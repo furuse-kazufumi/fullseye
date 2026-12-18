@@ -8,6 +8,7 @@
   "in",
   "out",
   "halcon",
+  "speed",
   "path"
  ],
  "n_ops": 3853,
@@ -1588,6 +1589,67 @@
     "in": "image",
     "out": "image",
     "halcon": "sobel_amp",
+    "speed": [
+     {
+      "id": "fusion-gaussian-sobel-amp",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['uint8'], threads=1; median 3.811x, worst 8.612x; source raw JSON and report support an exact explicit prototype.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['uint8']、threads=1。中央値 3.811x、最悪 8.612x。source raw JSON and report support an exact explicit prototype。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 3.8111007752254964,
+       "worst": 8.61237950166151,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 4.545027696532552,
+        "threads1/1024x1024": 3.077173853918441
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 4.545027696532552,
+         "worst": 8.61237950166151,
+         "best": 3.35474244083663,
+         "rounds": 7
+        },
+        "threads1/1024x1024": {
+         "median": 3.077173853918441,
+         "worst": 3.9210862656792353,
+         "best": 2.9156693756194283,
+         "rounds": 7
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": false,
+       "kind": "not_equal",
+       "max_abs": null,
+       "different_elements": [
+        65192,
+        1045499
+       ]
+      }
+     }
+    ],
     "path": "docs/ops/2d/edges/sobel_amp.md"
    }
   ],
@@ -1951,6 +2013,83 @@
     "in": "region",
     "out": "match",
     "halcon": "area_center",
+    "speed": [
+     {
+      "id": "rle-area-center",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['bool'], threads=1; median 0.253x, worst 3.110x; exact internal candidate; keep explicit because it is not a public/default route.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['bool']、threads=1。中央値 0.253x、最悪 3.110x。exact internal candidate; keep explicit because it is not a public/default route。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.2531018269732973,
+       "worst": 3.1102791229217863,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 0.2831328769532737,
+        "threads1/1024x1024": 0.22307077699332092,
+        "default/256x256": 0.1958241632280971,
+        "default/1024x1024": 0.21563362550160947
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 0.2831328769532737,
+         "worst": 2.946143692322294,
+         "best": 0.04962800131019798,
+         "cells": 9
+        },
+        "threads1/1024x1024": {
+         "median": 0.22307077699332092,
+         "worst": 3.1102791229217863,
+         "best": 0.027589554574194427,
+         "cells": 9
+        },
+        "default/256x256": {
+         "median": 0.1958241632280971,
+         "worst": 1.5421840767529158,
+         "best": 0.03850095810516337,
+         "cells": 9
+        },
+        "default/1024x1024": {
+         "median": 0.21563362550160947,
+         "worst": 2.9215091857475732,
+         "best": 0.05507554052846235,
+         "cells": 9
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/features/area_center.md"
    }
   ],
@@ -1973,6 +2112,83 @@
     "in": "region",
     "out": "feature",
     "halcon": "area_center",
+    "speed": [
+     {
+      "id": "rle-area-frac",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['bool'], threads=1; median 0.842x, worst 27.578x; 256x256 median is not below 0.9 against raw NumPy.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['bool']、threads=1。中央値 0.842x、最悪 27.578x。256x256 median is not below 0.9 against raw NumPy。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.8424096284202155,
+       "worst": 27.578243547011596,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 0.9033773929087059,
+        "threads1/1024x1024": 0.7814418639317251,
+        "default/256x256": 1.262885281894238,
+        "default/1024x1024": 0.8082616892649023
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 0.9033773929087059,
+         "worst": 10.807007427838917,
+         "best": 0.1275783061939904,
+         "cells": 9
+        },
+        "threads1/1024x1024": {
+         "median": 0.7814418639317251,
+         "worst": 27.578243547011596,
+         "best": 0.1802131729961924,
+         "cells": 9
+        },
+        "default/256x256": {
+         "median": 1.262885281894238,
+         "worst": 13.136623496940803,
+         "best": 0.10151684728932688,
+         "cells": 9
+        },
+        "default/1024x1024": {
+         "median": 0.8082616892649023,
+         "worst": 16.329685734792893,
+         "best": 0.22574602809166436,
+         "cells": 9
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/features/area_frac.md"
    }
   ],
@@ -2116,6 +2332,138 @@
     "in": "region",
     "out": "feature",
     "halcon": "count_obj",
+    "speed": [
+     {
+      "id": "fusion-otsu-count-obj",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['uint8'], threads=1; median 0.742x, worst 1.008x; source raw JSON and report support an exact explicit prototype.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['uint8']、threads=1。中央値 0.742x、最悪 1.008x。source raw JSON and report support an exact explicit prototype。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.7420043926265992,
+       "worst": 1.0077918394165244,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 0.7656143488919196,
+        "threads1/1024x1024": 0.7183944363612789
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 0.7656143488919196,
+         "worst": 0.7959009189919838,
+         "best": 0.5954349607191443,
+         "rounds": 7
+        },
+        "threads1/1024x1024": {
+         "median": 0.7183944363612789,
+         "worst": 1.0077918394165244,
+         "best": 0.6070663390497288,
+         "rounds": 7
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     },
+     {
+      "id": "rle-count-obj",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['bool'], threads=1; median 0.358x, worst 16.769x; exact internal candidate; keep explicit because it is not a public/default route.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['bool']、threads=1。中央値 0.358x、最悪 16.769x。exact internal candidate; keep explicit because it is not a public/default route。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.3581446639221048,
+       "worst": 16.768886152184663,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 0.3642694938602781,
+        "threads1/1024x1024": 0.3520198339839315,
+        "default/256x256": 0.396810138045398,
+        "default/1024x1024": 0.39841445652400725
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 0.3642694938602781,
+         "worst": 16.768886152184663,
+         "best": 0.04914649839239445,
+         "cells": 9
+        },
+        "threads1/1024x1024": {
+         "median": 0.3520198339839315,
+         "worst": 11.990952740507579,
+         "best": 0.04882101720226294,
+         "cells": 9
+        },
+        "default/256x256": {
+         "median": 0.396810138045398,
+         "worst": 8.800335191247923,
+         "best": 0.012047139809249745,
+         "cells": 9
+        },
+        "default/1024x1024": {
+         "median": 0.39841445652400725,
+         "worst": 10.629865673054518,
+         "best": 0.07129923694432291,
+         "cells": 9
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/features/count_obj.md"
    }
   ],
@@ -3432,6 +3780,63 @@
     "in": "image",
     "out": "image",
     "halcon": "pow_image",
+    "speed": [
+     {
+      "id": "fusion-scale-gamma-invert",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['uint8'], threads=1; median 0.799x, worst 4.558x; source raw JSON and report support an exact explicit prototype.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['uint8']、threads=1。中央値 0.799x、最悪 4.558x。source raw JSON and report support an exact explicit prototype。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.7988064800907287,
+       "worst": 4.558027181485123,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 0.6592241111959668,
+        "threads1/1024x1024": 0.9383888489854907
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 0.6592241111959668,
+         "worst": 4.558027181485123,
+         "best": 0.49399849356325753,
+         "rounds": 7
+        },
+        "threads1/1024x1024": {
+         "median": 0.9383888489854907,
+         "worst": 1.1369394016724703,
+         "best": 0.7115729109116885,
+         "rounds": 7
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/gray/gamma.md"
    }
   ],
@@ -3475,6 +3880,63 @@
     "in": "image",
     "out": "image",
     "halcon": "invert_image",
+    "speed": [
+     {
+      "id": "fusion-scale-gamma-invert",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['uint8'], threads=1; median 0.799x, worst 4.558x; source raw JSON and report support an exact explicit prototype.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['uint8']、threads=1。中央値 0.799x、最悪 4.558x。source raw JSON and report support an exact explicit prototype。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.7988064800907287,
+       "worst": 4.558027181485123,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 0.6592241111959668,
+        "threads1/1024x1024": 0.9383888489854907
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 0.6592241111959668,
+         "worst": 4.558027181485123,
+         "best": 0.49399849356325753,
+         "rounds": 7
+        },
+        "threads1/1024x1024": {
+         "median": 0.9383888489854907,
+         "worst": 1.1369394016724703,
+         "best": 0.7115729109116885,
+         "rounds": 7
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/gray/invert.md"
    }
   ],
@@ -3593,6 +4055,63 @@
     "in": "image",
     "out": "image",
     "halcon": "scale_image",
+    "speed": [
+     {
+      "id": "fusion-scale-gamma-invert",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['uint8'], threads=1; median 0.799x, worst 4.558x; source raw JSON and report support an exact explicit prototype.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['uint8']、threads=1。中央値 0.799x、最悪 4.558x。source raw JSON and report support an exact explicit prototype。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.7988064800907287,
+       "worst": 4.558027181485123,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 0.6592241111959668,
+        "threads1/1024x1024": 0.9383888489854907
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 0.6592241111959668,
+         "worst": 4.558027181485123,
+         "best": 0.49399849356325753,
+         "rounds": 7
+        },
+        "threads1/1024x1024": {
+         "median": 0.9383888489854907,
+         "worst": 1.1369394016724703,
+         "best": 0.7115729109116885,
+         "rounds": 7
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/gray/scale_clip.md"
    }
   ],
@@ -4740,6 +5259,53 @@
     "in": "image",
     "out": "match",
     "halcon": "find_ncc_model",
+    "speed": [
+     {
+      "id": "coarse-to-fine-ncc",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=SPD2 benchmark, dtype=['float64'], threads=1; median 0.911x, worst 20.594x; robust sweep has silent wrong results.",
+       "ja": "not_adopted: size=SPD2 benchmark、dtype=['float64']、threads=1。中央値 0.911x、最悪 20.594x。robust sweep has silent wrong results。"
+      },
+      "conditions": {
+       "size": "SPD2 benchmark",
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "Python"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.9106993414507849,
+       "worst": 20.59436407658018,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/robust_sweep": 0.9106993414507849
+       },
+       "bucket_details": {
+        "threads1/robust_sweep": {
+         "median": 0.9106993414507849,
+         "worst": 20.59436407658018,
+         "best": 0.01789918798936533,
+         "cases": 300
+        }
+       },
+       "decisive_buckets": [
+        "threads1/robust_sweep"
+       ]
+      },
+      "parity": {
+       "ok": false,
+       "kind": "silent_wrong",
+       "max_abs": null,
+       "wrong_rate": 0.1233
+      }
+     }
+    ],
     "path": "docs/ops/2d/matching/ncc_locate.md"
    }
   ],
@@ -4751,6 +5317,53 @@
     "in": "image",
     "out": "match",
     "halcon": "find_shape_model",
+    "speed": [
+     {
+      "id": "coarse-to-fine-shape",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=SPD2 benchmark, dtype=['float64'], threads=1; median 0.579x, worst 1.696x; robust sweep has silent wrong results.",
+       "ja": "not_adopted: size=SPD2 benchmark、dtype=['float64']、threads=1。中央値 0.579x、最悪 1.696x。robust sweep has silent wrong results。"
+      },
+      "conditions": {
+       "size": "SPD2 benchmark",
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "Python"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.5785049995864675,
+       "worst": 1.6957260627726225,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/robust_sweep": 0.5785049995864675
+       },
+       "bucket_details": {
+        "threads1/robust_sweep": {
+         "median": 0.5785049995864675,
+         "worst": 1.6957260627726225,
+         "best": 0.024067450738826414,
+         "cases": 300
+        }
+       },
+       "decisive_buckets": [
+        "threads1/robust_sweep"
+       ]
+      },
+      "parity": {
+       "ok": false,
+       "kind": "silent_wrong",
+       "max_abs": null,
+       "wrong_rate": 0.1667
+      }
+     }
+    ],
     "path": "docs/ops/2d/matching/shape_locate.md"
    }
   ],
@@ -4828,6 +5441,160 @@
     "in": "image",
     "out": "image",
     "halcon": "gray_bothat",
+    "speed": [
+     {
+      "id": "native-bothat",
+      "classification": "explicit",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 1.4859134551868745,
+       "worst": 2.6187983237184325,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 1.4341552097064645,
+        "numerical1_rayon1/1024x1024": 1.5376717006672844,
+        "all_default/256x256": 1.4098293577848575,
+        "all_default/1024x1024": 0.9527831733535518
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 1.4341552097064645,
+         "worst": 2.6187983237184325,
+         "best": 0.4783501041962069,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 1.5376717006672844,
+         "worst": 1.95738380819586,
+         "best": 1.309932493839266,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 1.4098293577848575,
+         "worst": 1.9664172562160342,
+         "best": 0.2173339580935971,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 0.9527831733535518,
+         "worst": 1.2049110878788687,
+         "best": 0.8373704413525371,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "representative_buckets": {
+        "256x256": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          256,
+          256
+         ],
+         "shape_b": [
+          256,
+          256
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        },
+        "1024x1024": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          1024,
+          1024
+         ],
+         "shape_b": [
+          1024,
+          1024
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        }
+       }
+      }
+     }
+    ],
     "path": "docs/ops/2d/morphology/bothat.md"
    }
   ],
@@ -4938,6 +5705,160 @@
     "in": "image",
     "out": "image",
     "halcon": "gray_closing",
+    "speed": [
+     {
+      "id": "native-gclose",
+      "classification": "explicit",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 1.5914602628672585,
+       "worst": 2.0305654775423805,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 1.6074718432935646,
+        "numerical1_rayon1/1024x1024": 1.5754486824409524,
+        "all_default/256x256": 0.7305685719540912,
+        "all_default/1024x1024": 1.033217400590676
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 1.6074718432935646,
+         "worst": 2.0305654775423805,
+         "best": 0.8303946268350823,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 1.5754486824409524,
+         "worst": 1.973590956583752,
+         "best": 1.024369388184064,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 0.7305685719540912,
+         "worst": 4.3600233872456435,
+         "best": 0.3352143312438299,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 1.033217400590676,
+         "worst": 1.3689030220137217,
+         "best": 0.7742410053164233,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "representative_buckets": {
+        "256x256": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          256,
+          256
+         ],
+         "shape_b": [
+          256,
+          256
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        },
+        "1024x1024": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          1024,
+          1024
+         ],
+         "shape_b": [
+          1024,
+          1024
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        }
+       }
+      }
+     }
+    ],
     "path": "docs/ops/2d/morphology/gclose.md"
    }
   ],
@@ -4949,6 +5870,160 @@
     "in": "image",
     "out": "image",
     "halcon": "gray_dilation",
+    "speed": [
+     {
+      "id": "native-gdilate",
+      "classification": "explicit",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 1.5938171190725023,
+       "worst": 3.1433392378850527,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 1.7100559650312421,
+        "numerical1_rayon1/1024x1024": 1.4775782731137626,
+        "all_default/256x256": 1.3676387066491718,
+        "all_default/1024x1024": 0.9066503176708001
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 1.7100559650312421,
+         "worst": 3.1433392378850527,
+         "best": 1.1564298137908697,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 1.4775782731137626,
+         "worst": 2.068288689959356,
+         "best": 1.1100171075312872,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 1.3676387066491718,
+         "worst": 1.8573325007989288,
+         "best": 0.46635436357402427,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 0.9066503176708001,
+         "worst": 1.0112144153079687,
+         "best": 0.6168161499917036,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "representative_buckets": {
+        "256x256": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          256,
+          256
+         ],
+         "shape_b": [
+          256,
+          256
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        },
+        "1024x1024": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          1024,
+          1024
+         ],
+         "shape_b": [
+          1024,
+          1024
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        }
+       }
+      }
+     }
+    ],
     "path": "docs/ops/2d/morphology/gdilate.md"
    }
   ],
@@ -4960,6 +6035,160 @@
     "in": "image",
     "out": "image",
     "halcon": "gray_erosion",
+    "speed": [
+     {
+      "id": "native-gerode",
+      "classification": "explicit",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 1.6289422768285045,
+       "worst": 3.8397805597368047,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 1.7249029141315628,
+        "numerical1_rayon1/1024x1024": 1.5329816395254463,
+        "all_default/256x256": 0.990073245332202,
+        "all_default/1024x1024": 0.9583055128987719
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 1.7249029141315628,
+         "worst": 3.8397805597368047,
+         "best": 0.6111751411844778,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 1.5329816395254463,
+         "worst": 1.982735806184339,
+         "best": 1.0891251365794798,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 0.990073245332202,
+         "worst": 5.965492248419792,
+         "best": 0.33190988716188985,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 0.9583055128987719,
+         "worst": 1.2580429973512037,
+         "best": 0.5827917718717524,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "representative_buckets": {
+        "256x256": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          256,
+          256
+         ],
+         "shape_b": [
+          256,
+          256
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        },
+        "1024x1024": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          1024,
+          1024
+         ],
+         "shape_b": [
+          1024,
+          1024
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        }
+       }
+      }
+     }
+    ],
     "path": "docs/ops/2d/morphology/gerode.md"
    }
   ],
@@ -4971,6 +6200,160 @@
     "in": "image",
     "out": "image",
     "halcon": "gray_opening",
+    "speed": [
+     {
+      "id": "native-gopen",
+      "classification": "explicit",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 1.9634885007331833,
+       "worst": 4.068460560789416,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 2.2338307941810642,
+        "numerical1_rayon1/1024x1024": 1.6931462072853025,
+        "all_default/256x256": 1.60153315058185,
+        "all_default/1024x1024": 0.8523081499941915
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 2.2338307941810642,
+         "worst": 4.068460560789416,
+         "best": 1.1130778224781692,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 1.6931462072853025,
+         "worst": 2.273698102898131,
+         "best": 1.1711216870295376,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 1.60153315058185,
+         "worst": 2.1561322176240307,
+         "best": 0.6333072041552832,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 0.8523081499941915,
+         "worst": 1.2746365711372472,
+         "best": 0.7486154327860159,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "representative_buckets": {
+        "256x256": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          256,
+          256
+         ],
+         "shape_b": [
+          256,
+          256
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        },
+        "1024x1024": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          1024,
+          1024
+         ],
+         "shape_b": [
+          1024,
+          1024
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        }
+       }
+      }
+     }
+    ],
     "path": "docs/ops/2d/morphology/gopen.md"
    }
   ],
@@ -5165,6 +6548,160 @@
     "in": "image",
     "out": "image",
     "halcon": "gray_tophat",
+    "speed": [
+     {
+      "id": "native-tophat",
+      "classification": "explicit",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 1.5264171073189592,
+       "worst": 3.6154514547407843,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 1.4924284347943904,
+        "numerical1_rayon1/1024x1024": 1.560405779843528,
+        "all_default/256x256": 0.919222603967901,
+        "all_default/1024x1024": 1.05862199900485
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 1.4924284347943904,
+         "worst": 3.6154514547407843,
+         "best": 0.8919051673210187,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 1.560405779843528,
+         "worst": 2.133941808477899,
+         "best": 1.1625645604375487,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 0.919222603967901,
+         "worst": 1.8253083168264803,
+         "best": 0.25249582493157574,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 1.05862199900485,
+         "worst": 1.4722064148162137,
+         "best": 0.8086674429173454,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "representative_buckets": {
+        "256x256": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          256,
+          256
+         ],
+         "shape_b": [
+          256,
+          256
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        },
+        "1024x1024": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          1024,
+          1024
+         ],
+         "shape_b": [
+          1024,
+          1024
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        }
+       }
+      }
+     }
+    ],
     "path": "docs/ops/2d/morphology/tophat.md"
    }
   ],
@@ -5281,6 +6818,83 @@
     "in": "region × region",
     "out": "region",
     "halcon": "difference",
+    "speed": [
+     {
+      "id": "rle-difference",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['bool'], threads=1; median 6.415x, worst 123.920x; slower than raw NumPy in both representative sizes.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['bool']、threads=1。中央値 6.415x、最悪 123.920x。slower than raw NumPy in both representative sizes。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 6.4152168578976525,
+       "worst": 123.91965937357445,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 11.140656702441746,
+        "threads1/1024x1024": 1.68977701335356,
+        "default/256x256": 8.353942502854864,
+        "default/1024x1024": 2.0989975017490745
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 11.140656702441746,
+         "worst": 123.91965937357445,
+         "best": 0.41066168960603017,
+         "cells": 9
+        },
+        "threads1/1024x1024": {
+         "median": 1.68977701335356,
+         "worst": 11.163958595048943,
+         "best": 0.39905412099623055,
+         "cells": 9
+        },
+        "default/256x256": {
+         "median": 8.353942502854864,
+         "worst": 134.58787736605316,
+         "best": 0.44916609549496567,
+         "cells": 9
+        },
+        "default/1024x1024": {
+         "median": 2.0989975017490745,
+         "worst": 11.415224556245551,
+         "best": 0.3478944855023992,
+         "cells": 9
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/nary/difference.md"
    }
   ],
@@ -5303,6 +6917,83 @@
     "in": "region × region",
     "out": "region",
     "halcon": "intersection",
+    "speed": [
+     {
+      "id": "rle-intersection",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['bool'], threads=1; median 6.195x, worst 152.340x; slower than raw NumPy in both representative sizes.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['bool']、threads=1。中央値 6.195x、最悪 152.340x。slower than raw NumPy in both representative sizes。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 6.194679558776411,
+       "worst": 152.3396408678535,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 9.812833927628756,
+        "threads1/1024x1024": 2.576525189924065,
+        "default/256x256": 12.220565305736425,
+        "default/1024x1024": 1.9886061177225367
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 9.812833927628756,
+         "worst": 152.3396408678535,
+         "best": 0.5735702241526104,
+         "cells": 9
+        },
+        "threads1/1024x1024": {
+         "median": 2.576525189924065,
+         "worst": 15.854631784958828,
+         "best": 0.3300062781517959,
+         "cells": 9
+        },
+        "default/256x256": {
+         "median": 12.220565305736425,
+         "worst": 108.33056324380907,
+         "best": 0.4741937882451194,
+         "cells": 9
+        },
+        "default/1024x1024": {
+         "median": 1.9886061177225367,
+         "worst": 12.659125274920175,
+         "best": 0.3867769992906724,
+         "cells": 9
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/nary/intersection.md"
    }
   ],
@@ -5402,6 +7093,83 @@
     "in": "region × region",
     "out": "region",
     "halcon": "union2",
+    "speed": [
+     {
+      "id": "rle-union2",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['bool'], threads=1; median 5.146x, worst 220.214x; slower than raw NumPy in both representative sizes.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['bool']、threads=1。中央値 5.146x、最悪 220.214x。slower than raw NumPy in both representative sizes。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 5.146068351378261,
+       "worst": 220.21350970986427,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 8.487385567703154,
+        "threads1/1024x1024": 1.804751135053369,
+        "default/256x256": 8.211953436273316,
+        "default/1024x1024": 2.2333741602172057
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 8.487385567703154,
+         "worst": 220.21350970986427,
+         "best": 1.1723013194362704,
+         "cells": 9
+        },
+        "threads1/1024x1024": {
+         "median": 1.804751135053369,
+         "worst": 12.413511901952422,
+         "best": 0.34612697633108924,
+         "cells": 9
+        },
+        "default/256x256": {
+         "median": 8.211953436273316,
+         "worst": 113.28286393526214,
+         "best": 0.41172620060743376,
+         "cells": 9
+        },
+        "default/1024x1024": {
+         "median": 2.2333741602172057,
+         "worst": 10.72917699310722,
+         "best": 0.27934226716671423,
+         "cells": 9
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/nary/union2.md"
    }
   ],
@@ -5594,6 +7362,221 @@
     "in": "image",
     "out": "image",
     "halcon": "median_image",
+    "speed": [
+     {
+      "id": "native-median",
+      "classification": "default_auto",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ],
+        "python_buckets": []
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.3795423010482174,
+       "worst": 0.47827286492524107,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 0.40939187741835104,
+        "numerical1_rayon1/1024x1024": 0.3496927246780838,
+        "all_default/256x256": 0.026982793428254,
+        "all_default/1024x1024": 0.056836968726644774
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 0.40939187741835104,
+         "worst": 0.47827286492524107,
+         "best": 0.2996344530559302,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 0.3496927246780838,
+         "worst": 0.37815826363117516,
+         "best": 0.327507823854483,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 0.026982793428254,
+         "worst": 0.16072418780936285,
+         "best": 0.020931628142568905,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 0.056836968726644774,
+         "worst": 0.0720598379133257,
+         "best": 0.042074278579779203,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "representative_buckets": {
+        "256x256": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          256,
+          256
+         ],
+         "shape_b": [
+          256,
+          256
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        },
+        "1024x1024": {
+         "ok": true,
+         "strict_exact": true,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          1024,
+          1024
+         ],
+         "shape_b": [
+          1024,
+          1024
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 0.0,
+         "nonzero": 0
+        }
+       }
+      }
+     },
+     {
+      "id": "opencv-median",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=SPD4 sweep, dtype=['uint8', 'float64'], threads=1; median 0.013x, worst 0.035x; candidate is faster but every compared output differs; it cannot replace the default operation.",
+       "ja": "not_adopted: size=SPD4 sweep、dtype=['uint8', 'float64']、threads=1。中央値 0.013x、最悪 0.035x。candidate is faster but every compared output differs; it cannot replace the default operation。"
+      },
+      "conditions": {
+       "size": "SPD4 sweep",
+       "dtype": [
+        "uint8",
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.01324671714425288,
+       "worst": 0.03481200925964104,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256/float64": 0.005643771113194293,
+        "threads1/256x256/uint8": 0.006634611537492968,
+        "threads1/1024x1024/float64": 0.019858822751012792,
+        "threads1/1024x1024/uint8": 0.03481200925964104
+       },
+       "bucket_details": {
+        "threads1/256x256/float64": {
+         "median": 0.005643771113194293,
+         "worst": 0.005643771113194293
+        },
+        "threads1/256x256/uint8": {
+         "median": 0.006634611537492968,
+         "worst": 0.006634611537492968
+        },
+        "threads1/1024x1024/float64": {
+         "median": 0.019858822751012792,
+         "worst": 0.019858822751012792
+        },
+        "threads1/1024x1024/uint8": {
+         "median": 0.03481200925964104,
+         "worst": 0.03481200925964104
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256/float64",
+        "threads1/256x256/uint8",
+        "threads1/1024x1024/float64",
+        "threads1/1024x1024/uint8"
+       ]
+      },
+      "parity": {
+       "ok": false,
+       "kind": "not_equal",
+       "max_abs": null,
+       "different_cases": "0/76 exact"
+      }
+     }
+    ],
     "path": "docs/ops/2d/rank/median.md"
    }
   ],
@@ -5972,6 +7955,63 @@
     "in": "region",
     "out": "region",
     "halcon": "fill_up",
+    "speed": [
+     {
+      "id": "fusion-otsu-fill-up",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['uint8'], threads=1; median 0.825x, worst 1.117x; source raw JSON and report support an exact explicit prototype.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['uint8']、threads=1。中央値 0.825x、最悪 1.117x。source raw JSON and report support an exact explicit prototype。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.8252647038388405,
+       "worst": 1.117184595621065,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 0.8472531708975116,
+        "threads1/1024x1024": 0.8032762367801696
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 0.8472531708975116,
+         "worst": 1.0634803765494991,
+         "best": 0.6961050217397758,
+         "rounds": 7
+        },
+        "threads1/1024x1024": {
+         "median": 0.8032762367801696,
+         "worst": 1.117184595621065,
+         "best": 0.6571860366075791,
+         "rounds": 7
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/region/fill_up.md"
    }
   ],
@@ -6136,6 +8176,83 @@
     "in": "region",
     "out": "feature",
     "halcon": "runlength_features",
+    "speed": [
+     {
+      "id": "rle-r2-runlength-features",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['bool'], threads=1; median 1.564x, worst 28.938x; slower than the direct transition-count NumPy reference at 256x256.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['bool']、threads=1。中央値 1.564x、最悪 28.938x。slower than the direct transition-count NumPy reference at 256x256。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 1.5638612745953493,
+       "worst": 28.938040116879364,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 2.5248301794543773,
+        "threads1/1024x1024": 0.6028923697363212,
+        "default/256x256": 2.821097208630577,
+        "default/1024x1024": 0.6670312252208478
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 2.5248301794543773,
+         "worst": 28.938040116879364,
+         "best": 0.2328412542608753,
+         "cells": 9
+        },
+        "threads1/1024x1024": {
+         "median": 0.6028923697363212,
+         "worst": 12.215169200699695,
+         "best": 0.03472834830708321,
+         "cells": 9
+        },
+        "default/256x256": {
+         "median": 2.821097208630577,
+         "worst": 38.74558828414904,
+         "best": 0.36927940259287323,
+         "cells": 9
+        },
+        "default/1024x1024": {
+         "median": 0.6670312252208478,
+         "worst": 14.339405898073068,
+         "best": 0.118044637025412,
+         "cells": 9
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/region/r2_runlength_features.md"
    }
   ],
@@ -6530,6 +8647,83 @@
     "in": "region",
     "out": "region",
     "halcon": "smallest_rectangle1",
+    "speed": [
+     {
+      "id": "rle-smallest-rectangle1",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['bool'], threads=1; median 0.722x, worst 3.912x; exact internal candidate; keep explicit because it is not a public/default route.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['bool']、threads=1。中央値 0.722x、最悪 3.912x。exact internal candidate; keep explicit because it is not a public/default route。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "bool"
+       ],
+       "shape": "2-D",
+       "fill": [
+        0.01,
+        0.2,
+        0.7
+       ],
+       "channels": 1,
+       "threads": 1,
+       "native_package": "internal candidate"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.7219198311428152,
+       "worst": 3.911904960099188,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 0.7232929353426839,
+        "threads1/1024x1024": 0.7205467269429466,
+        "default/256x256": 0.5624417485765222,
+        "default/1024x1024": 0.8734163462174585
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 0.7232929353426839,
+         "worst": 3.911904960099188,
+         "best": 0.16348553170412577,
+         "cells": 9
+        },
+        "threads1/1024x1024": {
+         "median": 0.7205467269429466,
+         "worst": 3.1674963436055545,
+         "best": 0.17903203954490193,
+         "cells": 9
+        },
+        "default/256x256": {
+         "median": 0.5624417485765222,
+         "worst": 3.752400192848599,
+         "best": 0.06758841980412789,
+         "cells": 9
+        },
+        "default/1024x1024": {
+         "median": 0.8734163462174585,
+         "worst": 3.3565606735196623,
+         "best": 0.22057625420574745,
+         "cells": 9
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "strict_exact": true,
+       "within_tolerance": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/region/smallest_rectangle1.md"
    }
   ],
@@ -7044,6 +9238,173 @@
     "in": "image",
     "out": "region",
     "halcon": "binary_threshold",
+    "speed": [
+     {
+      "id": "fusion-gaussian-otsu",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['uint8'], threads=1; median 0.896x, worst 1.044x; source raw JSON and report support an exact explicit prototype.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['uint8']、threads=1。中央値 0.896x、最悪 1.044x。source raw JSON and report support an exact explicit prototype。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.8959907492461516,
+       "worst": 1.0444248708233155,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 0.9031280815428894,
+        "threads1/1024x1024": 0.8888534169494139
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 0.9031280815428894,
+         "worst": 1.0444248708233155,
+         "best": 0.7076846320982881,
+         "rounds": 7
+        },
+        "threads1/1024x1024": {
+         "median": 0.8888534169494139,
+         "worst": 0.9188243466608242,
+         "best": 0.7359505207904018,
+         "rounds": 7
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     },
+     {
+      "id": "fusion-otsu-count-obj",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['uint8'], threads=1; median 0.742x, worst 1.008x; source raw JSON and report support an exact explicit prototype.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['uint8']、threads=1。中央値 0.742x、最悪 1.008x。source raw JSON and report support an exact explicit prototype。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.7420043926265992,
+       "worst": 1.0077918394165244,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 0.7656143488919196,
+        "threads1/1024x1024": 0.7183944363612789
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 0.7656143488919196,
+         "worst": 0.7959009189919838,
+         "best": 0.5954349607191443,
+         "rounds": 7
+        },
+        "threads1/1024x1024": {
+         "median": 0.7183944363612789,
+         "worst": 1.0077918394165244,
+         "best": 0.6070663390497288,
+         "rounds": 7
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     },
+     {
+      "id": "fusion-otsu-fill-up",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['uint8'], threads=1; median 0.825x, worst 1.117x; source raw JSON and report support an exact explicit prototype.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['uint8']、threads=1。中央値 0.825x、最悪 1.117x。source raw JSON and report support an exact explicit prototype。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.8252647038388405,
+       "worst": 1.117184595621065,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 0.8472531708975116,
+        "threads1/1024x1024": 0.8032762367801696
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 0.8472531708975116,
+         "worst": 1.0634803765494991,
+         "best": 0.6961050217397758,
+         "rounds": 7
+        },
+        "threads1/1024x1024": {
+         "median": 0.8032762367801696,
+         "worst": 1.117184595621065,
+         "best": 0.6571860366075791,
+         "rounds": 7
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     }
+    ],
     "path": "docs/ops/2d/segmentation/otsu.md"
    }
   ],
@@ -7444,6 +9805,221 @@
     "in": "image",
     "out": "image",
     "halcon": "bilateral_filter",
+    "speed": [
+     {
+      "id": "native-bilateral",
+      "classification": "explicit",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.4592897702082372,
+       "worst": 1.3742135291285806,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 0.7237297961256227,
+        "numerical1_rayon1/1024x1024": 0.1948497442908517,
+        "all_default/256x256": 0.081100738749654,
+        "all_default/1024x1024": 0.026673565478753075
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 0.7237297961256227,
+         "worst": 1.3742135291285806,
+         "best": 0.5254906616868833,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 0.1948497442908517,
+         "worst": 0.23503973926381605,
+         "best": 0.16824313114858547,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 0.081100738749654,
+         "worst": 0.2982660433318593,
+         "best": 0.037585801088532905,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 0.026673565478753075,
+         "worst": 0.036036647701050924,
+         "best": 0.023799016098417412,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": false,
+       "strict_exact": false,
+       "within_tolerance": true,
+       "representative_buckets": {
+        "256x256": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          256,
+          256
+         ],
+         "shape_b": [
+          256,
+          256
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 8.881784197001252e-16,
+         "nonzero": 50440
+        },
+        "1024x1024": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          1024,
+          1024
+         ],
+         "shape_b": [
+          1024,
+          1024
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 1.2212453270876722e-15,
+         "nonzero": 806366
+        }
+       }
+      }
+     },
+     {
+      "id": "opencv-bilateral",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=SPD4 sweep, dtype=['uint8', 'float64'], threads=1; median 0.018x, worst 0.040x; candidate is faster but every compared output differs; it cannot replace the default operation.",
+       "ja": "not_adopted: size=SPD4 sweep、dtype=['uint8', 'float64']、threads=1。中央値 0.018x、最悪 0.040x。candidate is faster but every compared output differs; it cannot replace the default operation。"
+      },
+      "conditions": {
+       "size": "SPD4 sweep",
+       "dtype": [
+        "uint8",
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.01774344606182568,
+       "worst": 0.03975899474232827,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256/float64": 0.03975899474232827,
+        "threads1/256x256/uint8": 0.019265848852464157,
+        "threads1/1024x1024/float64": 0.016221043271187206,
+        "threads1/1024x1024/uint8": 0.013848821057928605
+       },
+       "bucket_details": {
+        "threads1/256x256/float64": {
+         "median": 0.03975899474232827,
+         "worst": 0.03975899474232827
+        },
+        "threads1/256x256/uint8": {
+         "median": 0.019265848852464157,
+         "worst": 0.019265848852464157
+        },
+        "threads1/1024x1024/float64": {
+         "median": 0.016221043271187206,
+         "worst": 0.016221043271187206
+        },
+        "threads1/1024x1024/uint8": {
+         "median": 0.013848821057928605,
+         "worst": 0.013848821057928605
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256/float64",
+        "threads1/256x256/uint8",
+        "threads1/1024x1024/float64",
+        "threads1/1024x1024/uint8"
+       ]
+      },
+      "parity": {
+       "ok": false,
+       "kind": "not_equal",
+       "max_abs": null,
+       "different_cases": "0/76 exact"
+      }
+     }
+    ],
     "path": "docs/ops/2d/smoothing/bilateral.md"
    }
   ],
@@ -7575,6 +10151,160 @@
     "in": "image",
     "out": "image",
     "halcon": "gauss_filter",
+    "speed": [
+     {
+      "id": "native-gauss_filter",
+      "classification": "explicit",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 5.602100352415561,
+       "worst": 8.12074437877529,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 6.393935384815757,
+        "numerical1_rayon1/1024x1024": 4.810265320015365,
+        "all_default/256x256": 3.1011913212779585,
+        "all_default/1024x1024": 1.1996515224660274
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 6.393935384815757,
+         "worst": 8.12074437877529,
+         "best": 4.141942171295291,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 4.810265320015365,
+         "worst": 5.195065626229254,
+         "best": 3.616417511999327,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 3.1011913212779585,
+         "worst": 3.544985702929756,
+         "best": 2.5230616261559935,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 1.1996515224660274,
+         "worst": 2.2833314370518534,
+         "best": 0.9123796324428337,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": false,
+       "strict_exact": false,
+       "within_tolerance": true,
+       "representative_buckets": {
+        "256x256": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          256,
+          256
+         ],
+         "shape_b": [
+          256,
+          256
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 4.440892098500626e-16,
+         "nonzero": 41834
+        },
+        "1024x1024": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          1024,
+          1024
+         ],
+         "shape_b": [
+          1024,
+          1024
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 4.440892098500626e-16,
+         "nonzero": 670536
+        }
+       }
+      }
+     }
+    ],
     "path": "docs/ops/2d/smoothing/gauss_filter.md"
    }
   ],
@@ -7597,6 +10327,122 @@
     "in": "image",
     "out": "image",
     "halcon": "gauss_filter",
+    "speed": [
+     {
+      "id": "fusion-gaussian-otsu",
+      "classification": "explicit",
+      "summary": {
+       "en": "explicit: size=['256x256', '1024x1024'], dtype=['uint8'], threads=1; median 0.896x, worst 1.044x; source raw JSON and report support an exact explicit prototype.",
+       "ja": "explicit: size=['256x256', '1024x1024']、dtype=['uint8']、threads=1。中央値 0.896x、最悪 1.044x。source raw JSON and report support an exact explicit prototype。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.8959907492461516,
+       "worst": 1.0444248708233155,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 0.9031280815428894,
+        "threads1/1024x1024": 0.8888534169494139
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 0.9031280815428894,
+         "worst": 1.0444248708233155,
+         "best": 0.7076846320982881,
+         "rounds": 7
+        },
+        "threads1/1024x1024": {
+         "median": 0.8888534169494139,
+         "worst": 0.9188243466608242,
+         "best": 0.7359505207904018,
+         "rounds": 7
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": true,
+       "kind": "exact",
+       "max_abs": 0.0
+      }
+     },
+     {
+      "id": "fusion-gaussian-sobel-amp",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "not_adopted: size=['256x256', '1024x1024'], dtype=['uint8'], threads=1; median 3.811x, worst 8.612x; source raw JSON and report support an exact explicit prototype.",
+       "ja": "not_adopted: size=['256x256', '1024x1024']、dtype=['uint8']、threads=1。中央値 3.811x、最悪 8.612x。source raw JSON and report support an exact explicit prototype。"
+      },
+      "conditions": {
+       "size": [
+        "256x256",
+        "1024x1024"
+       ],
+       "dtype": [
+        "uint8"
+       ],
+       "shape": "2-D",
+       "fill": "not recorded",
+       "channels": 1,
+       "threads": 1,
+       "native_package": "not public"
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 3.8111007752254964,
+       "worst": 8.61237950166151,
+       "worst_status": null,
+       "by_bucket": {
+        "threads1/256x256": 4.545027696532552,
+        "threads1/1024x1024": 3.077173853918441
+       },
+       "bucket_details": {
+        "threads1/256x256": {
+         "median": 4.545027696532552,
+         "worst": 8.61237950166151,
+         "best": 3.35474244083663,
+         "rounds": 7
+        },
+        "threads1/1024x1024": {
+         "median": 3.077173853918441,
+         "worst": 3.9210862656792353,
+         "best": 2.9156693756194283,
+         "rounds": 7
+        }
+       },
+       "decisive_buckets": [
+        "threads1/256x256",
+        "threads1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": false,
+       "kind": "not_equal",
+       "max_abs": null,
+       "different_elements": [
+        65192,
+        1045499
+       ]
+      }
+     }
+    ],
     "path": "docs/ops/2d/smoothing/gaussian.md"
    }
   ],
@@ -7640,6 +10486,160 @@
     "in": "image",
     "out": "image",
     "halcon": "mean_image",
+    "speed": [
+     {
+      "id": "native-mean_box",
+      "classification": "explicit",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 1.9998564779988692,
+       "worst": 4.063808705827025,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 1.776189894980184,
+        "numerical1_rayon1/1024x1024": 2.2235230610175543,
+        "all_default/256x256": 2.399475678291266,
+        "all_default/1024x1024": 1.6635774561694383
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 1.776189894980184,
+         "worst": 4.063808705827025,
+         "best": 1.3591562163361839,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 2.2235230610175543,
+         "worst": 3.009931670198989,
+         "best": 1.770628745380835,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 2.399475678291266,
+         "worst": 2.8086648623299735,
+         "best": 1.1853427346452887,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 1.6635774561694383,
+         "worst": 2.257160930173153,
+         "best": 1.3870173882014478,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": false,
+       "strict_exact": false,
+       "within_tolerance": true,
+       "representative_buckets": {
+        "256x256": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          256,
+          256
+         ],
+         "shape_b": [
+          256,
+          256
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 1.6653345369377348e-15,
+         "nonzero": 58838
+        },
+        "1024x1024": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          1024,
+          1024
+         ],
+         "shape_b": [
+          1024,
+          1024
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 4.3298697960381105e-15,
+         "nonzero": 998438
+        }
+       }
+      }
+     }
+    ],
     "path": "docs/ops/2d/smoothing/mean_box.md"
    }
   ],
@@ -7778,6 +10778,160 @@
     "in": "image",
     "out": "image",
     "halcon": "emphasize",
+    "speed": [
+     {
+      "id": "native-unsharp",
+      "classification": "explicit",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 2.8709380258547674,
+       "worst": 12.991699747071666,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 3.8511013566843717,
+        "numerical1_rayon1/1024x1024": 1.8907746950251634,
+        "all_default/256x256": 7.821015774827401,
+        "all_default/1024x1024": 0.8527150758994136
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 3.8511013566843717,
+         "worst": 12.991699747071666,
+         "best": 1.8191557491809425,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 1.8907746950251634,
+         "worst": 2.4329637342514108,
+         "best": 1.5418962920351929,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 7.821015774827401,
+         "worst": 21.979604329582145,
+         "best": 0.7913825829448898,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 0.8527150758994136,
+         "worst": 1.0836434215955877,
+         "best": 0.6621290038269293,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": false,
+       "strict_exact": false,
+       "within_tolerance": true,
+       "representative_buckets": {
+        "256x256": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          256,
+          256
+         ],
+         "shape_b": [
+          256,
+          256
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 3.3306690738754696e-16,
+         "nonzero": 17914
+        },
+        "1024x1024": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": true,
+         "atol": 1e-09,
+         "shape_a": [
+          1024,
+          1024
+         ],
+         "shape_b": [
+          1024,
+          1024
+         ],
+         "dtype_a": "float64",
+         "dtype_b": "float64",
+         "max_abs": 4.440892098500626e-16,
+         "nonzero": 287310
+        }
+       }
+      }
+     }
+    ],
     "path": "docs/ops/2d/smoothing/unsharp.md"
    }
   ],
@@ -26515,6 +29669,375 @@
     "category": "featmatch",
     "in": "table × table",
     "out": "table",
+    "speed": [
+     {
+      "id": "native-features_match",
+      "classification": "not_adopted",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64",
+        "synthetic scene dtype as measured"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 2.7250319913105274,
+       "worst": 7.200085951355673,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 2.628474699824009,
+        "numerical1_rayon1/1024x1024": 2.821589282797046,
+        "all_default/256x256": 1.1642081518262024,
+        "all_default/1024x1024": 1.2758161341194254
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 2.628474699824009,
+         "worst": 6.093766845576843,
+         "best": 0.20604932340517904,
+         "rounds": 18,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 2.821589282797046,
+         "worst": 7.200085951355673,
+         "best": 0.28233884938066955,
+         "rounds": 18,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 1.1642081518262024,
+         "worst": 3.2874285069902442,
+         "best": 0.17802641021118862,
+         "rounds": 18,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 1.2758161341194254,
+         "worst": 4.658198790802755,
+         "best": 0.2577337223189417,
+         "rounds": 18,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": false,
+       "strict_exact": false,
+       "within_tolerance": false,
+       "representative_buckets": {
+        "256x256": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": false,
+         "cases": {
+          "float": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": false,
+           "n_left": 256,
+           "n_right": 256,
+           "fields": {
+            "idx": {
+             "ok": true,
+             "strict_exact": true,
+             "within_tolerance": true,
+             "atol": 0.0,
+             "shape_a": [
+              256,
+              2
+             ],
+             "shape_b": [
+              256,
+              2
+             ],
+             "dtype_a": "int64",
+             "dtype_b": "int64",
+             "max_abs": 0.0,
+             "nonzero": 0
+            },
+            "distance": {
+             "ok": false,
+             "strict_exact": false,
+             "within_tolerance": false,
+             "atol": 0.0,
+             "shape_a": [
+              256
+             ],
+             "shape_b": [
+              256
+             ],
+             "dtype_a": "float64",
+             "dtype_b": "float64",
+             "max_abs": 4.010598277093269e-13,
+             "nonzero": 256
+            },
+            "ratio_value": {
+             "ok": false,
+             "strict_exact": false,
+             "within_tolerance": false,
+             "atol": 0.0,
+             "shape_a": [
+              256
+             ],
+             "shape_b": [
+              256
+             ],
+             "dtype_a": "float64",
+             "dtype_b": "float64",
+             "max_abs": 3.2672584256154824e-13,
+             "nonzero": 256
+            }
+           }
+          },
+          "binary": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "n_left": 256,
+           "n_right": 256,
+           "fields": {
+            "idx": {
+             "ok": true,
+             "strict_exact": true,
+             "within_tolerance": true,
+             "atol": 0.0,
+             "shape_a": [
+              256,
+              2
+             ],
+             "shape_b": [
+              256,
+              2
+             ],
+             "dtype_a": "int64",
+             "dtype_b": "int64",
+             "max_abs": 0.0,
+             "nonzero": 0
+            },
+            "distance": {
+             "ok": true,
+             "strict_exact": true,
+             "within_tolerance": true,
+             "atol": 0.0,
+             "shape_a": [
+              256
+             ],
+             "shape_b": [
+              256
+             ],
+             "dtype_a": "float64",
+             "dtype_b": "float64",
+             "max_abs": 0.0,
+             "nonzero": 0
+            },
+            "ratio_value": {
+             "ok": true,
+             "strict_exact": true,
+             "within_tolerance": true,
+             "atol": 0.0,
+             "shape_a": [
+              256
+             ],
+             "shape_b": [
+              256
+             ],
+             "dtype_a": "float64",
+             "dtype_b": "float64",
+             "max_abs": 0.0,
+             "nonzero": 0
+            }
+           }
+          }
+         }
+        },
+        "1024x1024": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": false,
+         "cases": {
+          "float": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": false,
+           "n_left": 256,
+           "n_right": 256,
+           "fields": {
+            "idx": {
+             "ok": true,
+             "strict_exact": true,
+             "within_tolerance": true,
+             "atol": 0.0,
+             "shape_a": [
+              256,
+              2
+             ],
+             "shape_b": [
+              256,
+              2
+             ],
+             "dtype_a": "int64",
+             "dtype_b": "int64",
+             "max_abs": 0.0,
+             "nonzero": 0
+            },
+            "distance": {
+             "ok": false,
+             "strict_exact": false,
+             "within_tolerance": false,
+             "atol": 0.0,
+             "shape_a": [
+              256
+             ],
+             "shape_b": [
+              256
+             ],
+             "dtype_a": "float64",
+             "dtype_b": "float64",
+             "max_abs": 3.179162662292345e-13,
+             "nonzero": 256
+            },
+            "ratio_value": {
+             "ok": false,
+             "strict_exact": false,
+             "within_tolerance": false,
+             "atol": 0.0,
+             "shape_a": [
+              256
+             ],
+             "shape_b": [
+              256
+             ],
+             "dtype_a": "float64",
+             "dtype_b": "float64",
+             "max_abs": 2.6383084085479513e-13,
+             "nonzero": 256
+            }
+           }
+          },
+          "binary": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "n_left": 256,
+           "n_right": 256,
+           "fields": {
+            "idx": {
+             "ok": true,
+             "strict_exact": true,
+             "within_tolerance": true,
+             "atol": 0.0,
+             "shape_a": [
+              256,
+              2
+             ],
+             "shape_b": [
+              256,
+              2
+             ],
+             "dtype_a": "int64",
+             "dtype_b": "int64",
+             "max_abs": 0.0,
+             "nonzero": 0
+            },
+            "distance": {
+             "ok": true,
+             "strict_exact": true,
+             "within_tolerance": true,
+             "atol": 0.0,
+             "shape_a": [
+              256
+             ],
+             "shape_b": [
+              256
+             ],
+             "dtype_a": "float64",
+             "dtype_b": "float64",
+             "max_abs": 0.0,
+             "nonzero": 0
+            },
+            "ratio_value": {
+             "ok": true,
+             "strict_exact": true,
+             "within_tolerance": true,
+             "atol": 0.0,
+             "shape_a": [
+              256
+             ],
+             "shape_b": [
+              256
+             ],
+             "dtype_a": "float64",
+             "dtype_b": "float64",
+             "max_abs": 0.0,
+             "nonzero": 0
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    ],
     "path": "docs/ops/matchreg/featmatch/features_match.md"
    }
   ],
@@ -26525,6 +30048,345 @@
     "category": "featmatch",
     "in": "image2d",
     "out": "table",
+    "speed": [
+     {
+      "id": "native-features_orb",
+      "classification": "explicit",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64",
+        "synthetic scene dtype as measured"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.9410794294058742,
+       "worst": 1.278804145649335,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 1.1932528422219766,
+        "numerical1_rayon1/1024x1024": 0.6889060165897718,
+        "all_default/256x256": 0.7981441737283422,
+        "all_default/1024x1024": 0.2565541641864567
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 1.1932528422219766,
+         "worst": 1.278804145649335,
+         "best": 0.9622719178156756,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 0.6889060165897718,
+         "worst": 0.7359285415046256,
+         "best": 0.6562391155884046,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 0.7981441737283422,
+         "worst": 0.9363116847628377,
+         "best": 0.5366163934438806,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 0.2565541641864567,
+         "worst": 0.28182811217811415,
+         "best": 0.24117848022965294,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": false,
+       "strict_exact": false,
+       "within_tolerance": true,
+       "representative_buckets": {
+        "256x256": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": true,
+         "tolerance_budget": "absolute 1e-9 for floating fields; exact for integer/descriptors",
+         "n_left": 999,
+         "n_right": 999,
+         "fields": {
+          "xy": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            999,
+            2
+           ],
+           "shape_b": [
+            999,
+            2
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 0.0,
+           "nonzero": 0
+          },
+          "scale": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            999
+           ],
+           "shape_b": [
+            999
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 0.0,
+           "nonzero": 0
+          },
+          "angle": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            999
+           ],
+           "shape_b": [
+            999
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 6.139089236967266e-12,
+           "nonzero": 861
+          },
+          "response": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            999
+           ],
+           "shape_b": [
+            999
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 1.4907779871675686e-19,
+           "nonzero": 863
+          },
+          "octave": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "atol": 0.0,
+           "shape_a": [
+            999
+           ],
+           "shape_b": [
+            999
+           ],
+           "dtype_a": "int64",
+           "dtype_b": "int64",
+           "max_abs": 0.0,
+           "nonzero": 0
+          },
+          "descriptors": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "atol": 0.0,
+           "shape_a": [
+            999,
+            32
+           ],
+           "shape_b": [
+            999,
+            32
+           ],
+           "dtype_a": "uint8",
+           "dtype_b": "uint8",
+           "max_abs": 0.0,
+           "nonzero": 0
+          }
+         }
+        },
+        "1024x1024": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": true,
+         "tolerance_budget": "absolute 1e-9 for floating fields; exact for integer/descriptors",
+         "n_left": 29,
+         "n_right": 29,
+         "fields": {
+          "xy": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            29,
+            2
+           ],
+           "shape_b": [
+            29,
+            2
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 0.0,
+           "nonzero": 0
+          },
+          "scale": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            29
+           ],
+           "shape_b": [
+            29
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 0.0,
+           "nonzero": 0
+          },
+          "angle": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            29
+           ],
+           "shape_b": [
+            29
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 1.1368683772161603e-13,
+           "nonzero": 20
+          },
+          "response": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            29
+           ],
+           "shape_b": [
+            29
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 2.752857078576476e-21,
+           "nonzero": 27
+          },
+          "octave": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "atol": 0.0,
+           "shape_a": [
+            29
+           ],
+           "shape_b": [
+            29
+           ],
+           "dtype_a": "int64",
+           "dtype_b": "int64",
+           "max_abs": 0.0,
+           "nonzero": 0
+          },
+          "descriptors": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "atol": 0.0,
+           "shape_a": [
+            29,
+            32
+           ],
+           "shape_b": [
+            29,
+            32
+           ],
+           "dtype_a": "uint8",
+           "dtype_b": "uint8",
+           "max_abs": 0.0,
+           "nonzero": 0
+          }
+         }
+        }
+       }
+      }
+     }
+    ],
     "path": "docs/ops/matchreg/featmatch/features_orb.md"
    }
   ],
@@ -26535,6 +30397,345 @@
     "category": "featmatch",
     "in": "image2d",
     "out": "table",
+    "speed": [
+     {
+      "id": "native-features_sift",
+      "classification": "explicit",
+      "summary": {
+       "en": "Fullseye 1.3.0 ships without the Rust/C core. Its native benchmark ratios do not apply to this release. The core is planned as the standard fullseye-core dependency in 1.3.1.",
+       "ja": "Fullseye 1.3.0 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は 1.3.1 で fullseye-core という名前の標準依存として提供する予定です。"
+      },
+      "conditions": {
+       "size": {
+        "native_buckets": [],
+        "python_buckets": [
+         "1024x1024",
+         "128x128",
+         "2048x2048",
+         "256x256",
+         "4096x64",
+         "512x512",
+         "64x4096",
+         "64x64"
+        ]
+       },
+       "dtype": [
+        "float64",
+        "synthetic scene dtype as measured"
+       ],
+       "shape": "2-D",
+       "fill": "SPD6i deterministic input; fill sweep not measured",
+       "channels": 1,
+       "threads": {
+        "decisive": {
+         "numerical_libraries": 1,
+         "rayon": 1
+        },
+        "comparison": {
+         "numerical_libraries": "default",
+         "rayon": "default"
+        }
+       }
+      },
+      "ratios": {
+       "orientation": "candidate/reference; lower is faster",
+       "median": 0.39861437693558427,
+       "worst": 0.4646114938251434,
+       "worst_status": null,
+       "by_bucket": {
+        "numerical1_rayon1/256x256": 0.3660771963126787,
+        "numerical1_rayon1/1024x1024": 0.43115155755848983,
+        "all_default/256x256": 0.2594942712749083,
+        "all_default/1024x1024": 0.15713839306105903
+       },
+       "bucket_details": {
+        "numerical1_rayon1/256x256": {
+         "median": 0.3660771963126787,
+         "worst": 0.39422586579500557,
+         "best": 0.3370127845306972,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "numerical1_rayon1/1024x1024": {
+         "median": 0.43115155755848983,
+         "worst": 0.4646114938251434,
+         "best": 0.4105753501452101,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": 1,
+          "MKL_NUM_THREADS": 1,
+          "NUMBA_NUM_THREADS": 1,
+          "OPENBLAS_NUM_THREADS": 1,
+          "RAYON_NUM_THREADS": 1
+         }
+        },
+        "all_default/256x256": {
+         "median": 0.2594942712749083,
+         "worst": 0.30602718615144686,
+         "best": 0.24683497181618383,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        },
+        "all_default/1024x1024": {
+         "median": 0.15713839306105903,
+         "worst": 0.18445056228668913,
+         "best": 0.13369255887992398,
+         "rounds": 9,
+         "thread_profile": {
+          "OMP_NUM_THREADS": "default",
+          "MKL_NUM_THREADS": "default",
+          "NUMBA_NUM_THREADS": "default",
+          "OPENBLAS_NUM_THREADS": "default",
+          "RAYON_NUM_THREADS": "default"
+         }
+        }
+       },
+       "decisive_buckets": [
+        "numerical1_rayon1/256x256",
+        "numerical1_rayon1/1024x1024"
+       ]
+      },
+      "parity": {
+       "ok": false,
+       "strict_exact": false,
+       "within_tolerance": true,
+       "representative_buckets": {
+        "256x256": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": true,
+         "tolerance_budget": "absolute 1e-9 for floating fields; exact for integer/descriptors",
+         "n_left": 404,
+         "n_right": 404,
+         "fields": {
+          "xy": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            404,
+            2
+           ],
+           "shape_b": [
+            404,
+            2
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 3.339550858072471e-13,
+           "nonzero": 580
+          },
+          "scale": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            404
+           ],
+           "shape_b": [
+            404
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 1.1368683772161603e-13,
+           "nonzero": 391
+          },
+          "angle": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            404
+           ],
+           "shape_b": [
+            404
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 4.263256414560601e-13,
+           "nonzero": 136
+          },
+          "response": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            404
+           ],
+           "shape_b": [
+            404
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 5.551115123125783e-16,
+           "nonzero": 404
+          },
+          "octave": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "atol": 0.0,
+           "shape_a": [
+            404
+           ],
+           "shape_b": [
+            404
+           ],
+           "dtype_a": "int64",
+           "dtype_b": "int64",
+           "max_abs": 0.0,
+           "nonzero": 0
+          },
+          "descriptors": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            404,
+            128
+           ],
+           "shape_b": [
+            404,
+            128
+           ],
+           "dtype_a": "float32",
+           "dtype_b": "float32",
+           "max_abs": 0.0,
+           "nonzero": 0
+          }
+         }
+        },
+        "1024x1024": {
+         "ok": false,
+         "strict_exact": false,
+         "within_tolerance": true,
+         "tolerance_budget": "absolute 1e-9 for floating fields; exact for integer/descriptors",
+         "n_left": 419,
+         "n_right": 419,
+         "fields": {
+          "xy": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            419,
+            2
+           ],
+           "shape_b": [
+            419,
+            2
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 1.8758328224066645e-12,
+           "nonzero": 663
+          },
+          "scale": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            419
+           ],
+           "shape_b": [
+            419
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 4.2099657093785936e-13,
+           "nonzero": 412
+          },
+          "angle": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            419
+           ],
+           "shape_b": [
+            419
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 2.4158453015843406e-13,
+           "nonzero": 154
+          },
+          "response": {
+           "ok": false,
+           "strict_exact": false,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            419
+           ],
+           "shape_b": [
+            419
+           ],
+           "dtype_a": "float64",
+           "dtype_b": "float64",
+           "max_abs": 5.48172618408671e-16,
+           "nonzero": 416
+          },
+          "octave": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "atol": 0.0,
+           "shape_a": [
+            419
+           ],
+           "shape_b": [
+            419
+           ],
+           "dtype_a": "int64",
+           "dtype_b": "int64",
+           "max_abs": 0.0,
+           "nonzero": 0
+          },
+          "descriptors": {
+           "ok": true,
+           "strict_exact": true,
+           "within_tolerance": true,
+           "atol": 1e-09,
+           "shape_a": [
+            419,
+            128
+           ],
+           "shape_b": [
+            419,
+            128
+           ],
+           "dtype_a": "float32",
+           "dtype_b": "float32",
+           "max_abs": 0.0,
+           "nonzero": 0
+          }
+         }
+        }
+       }
+      }
+     }
+    ],
     "path": "docs/ops/matchreg/featmatch/features_sift.md"
    }
   ],

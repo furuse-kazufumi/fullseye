@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_part_locate_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.11  # fullseye lib version this note was generated for
+version: 1.3.0  # fullseye lib version this note was generated for
 ---
 
 # features_orb — MATCHREG `featmatch` op
@@ -47,6 +47,8 @@ Returns:
 Raises:
     ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外
         (``scale_factor <= 1``、安全な ``n_levels`` 上限超過など)。
+
+経路 / Route: 1.3.0 の PyPI 版ではコアを配布せず、Python で実行します。 native 経路は 1.3.1 の予定です。 The 1.3.0 PyPI distribution uses Python. Native routing is planned for 1.3.1.
 
 ## 詳しい使い方ガイド
 

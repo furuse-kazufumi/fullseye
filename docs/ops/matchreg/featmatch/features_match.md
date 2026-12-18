@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_part_locate_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.2.11  # fullseye lib version this note was generated for
+version: 1.3.0  # fullseye lib version this note was generated for
 ---
 
 # features_match — MATCHREG `featmatch` op
@@ -42,6 +42,11 @@ Returns:
 
 Raises:
     ValueError: 表の種類が違う / 記述子の種類か次元が違う / 引数が値域外。
+        実数系の記述子に NaN・Inf・非ゼロの虚部があるか、2 値記述子が -128..255 の整数や bool 以外。
+        Float descriptors reject NaN, Inf and nonzero imaginary parts. Binary descriptors
+        accept integer values in -128..255 and bools.
+
+経路 / Route: 1.3.0 の PyPI 版ではコアを配布せず、Python で実行します。 native 経路は 1.3.1 の予定です。 The 1.3.0 PyPI distribution uses Python. Native routing is planned for 1.3.1.
 
 ## 詳しい使い方ガイド
 

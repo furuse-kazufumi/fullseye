@@ -29,6 +29,7 @@ from typing import Callable, Optional
 import numpy as np
 from lazy_scipy import ndimage
 import normalized_threshold as _normalized_threshold
+from native_filters import _try_native_filter
 
 from fslib import FsValueError
 
@@ -207,6 +208,9 @@ def _gaussian(v, a, b):
     """等方ガウシアン平滑化。HALCON の ``gauss_filter``（Smooth using discrete Gauss functions.）に相当。
 
 ``a`` が標準偏差 σ を ``0.3〜3.0`` に線形に振る（``σ = 0.3 + 2.7a``）。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**σ が 0.375 未満(``a`` が約 0.028 未満)だと ``reflect`` と ``nearest`` が原理的に一致する**(``scipy`` の窓の半径は ``int(4σ + 0.5)`` で、ここでは 1 画素。はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず σ の小ささを疑うこと(σ = 1 では最大 0.05 程度変わる)。実装は ``scipy.ndimage.gaussian_filter``。ノイズ除去や後段のエッジ検出前のぼかしに使う。σ が大きいほど細部が失われる。"""
+    native = _try_native_filter("gauss_filter", v, a, b)
+    if native is not None:
+        return native
     return ndimage.gaussian_filter(v, sigma=0.3 + 2.7 * a, mode=_border(b))
 def _mean_box(v, a, b):
     """矩形窓の単純平均（box）フィルタ。HALCON の ``mean_image``（Smooth by averaging.）に相当。
@@ -214,6 +218,9 @@ def _mean_box(v, a, b):
 ``a`` が窓の一辺を ``3,5,7,9`` の4段階（``_k(a)``、``a`` を4分割して丸める）に切り替える。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**窓が 3 のときは ``reflect`` と ``nearest`` が原理的に一致する**(はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず窓の大きさを疑うこと(窓 9 では 3 通りとも変わる)。ガウシアンより計算は軽いがリンギングが出やすく、エッジがぼやける。
 
 **端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(2026-09-16 に実測して記録)。"""
+    native = _try_native_filter("mean_box", v, a, b)
+    if native is not None:
+        return native
     return ndimage.uniform_filter(v, size=_k(a), mode=_border(b))
 
 
@@ -236,6 +243,9 @@ def _median(v, a, b):
 ``a`` が窓サイズを ``3,5,7,9``（``_k(a)``）に振る。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**窓が 3 のときは ``reflect`` と ``nearest`` が原理的に一致する**(はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず窓の大きさを疑うこと(窓 9 では 3 通りとも変わる)。塩胡椒ノイズなど外れ値に強く、ガウシアン平滑よりエッジを保ちやすい。
 
 NaN を含む画像では scipy の中央値選択により NaN が一部の窓の出力へ伝播する。"""
+    native = _try_native_filter("median", v, a, b)
+    if native is not None:
+        return native
     return ndimage.median_filter(v, size=_k(a), mode=_border(b))
 def _min_filter(v, a, b):
     """矩形窓内の最小値フィルタ（グレースケール侵食に相当）。HALCON の ``gray_erosion_rect``（Determine the minimum gray value within a rectangle.）に相当。
@@ -256,31 +266,49 @@ def _erode_g(v, a, b):
     """グレースケール侵食（暗い側に広げる）。HALCON の ``gray_erosion``（Perform a gray value erosion on an image.）に相当。
 
 ``a`` が構造要素の一辺を ``3,5,7,9``（``_k(a)``）に振る。``b`` が**構造要素の形**を選ぶ: ``b <= 0.5`` で正方形(2026-09-17 までの挙動、分離可能なので最速)、以降 ``十字`` / ``円板`` / ``水平線``。円板は HALCON の ``gen_disc_se`` に、水平線は方向性のある欠陥(横筋・スジ)を残したまま縦方向だけ均すのに使う。★正方形以外は footprint 経由になるので**目に見えて遅い**。正方形のときは矩形窓の最小値フィルタと等価（``_min_filter``）。"""
+    native = _try_native_filter("gerode", v, a, b)
+    if native is not None:
+        return native
     return _morph(ndimage.grey_erosion, v, a, b)
 def _dilate_g(v, a, b):
     """グレースケール膨張（明るい側に広げる）。HALCON の ``gray_dilation``（Perform a gray value dilation on an image.）に相当。
 
 ``a`` が構造要素の一辺を ``3,5,7,9``（``_k(a)``）に振る。``b`` が**構造要素の形**を選ぶ: ``b <= 0.5`` で正方形(2026-09-17 までの挙動、分離可能なので最速)、以降 ``十字`` / ``円板`` / ``水平線``。円板は HALCON の ``gen_disc_se`` に、水平線は方向性のある欠陥(横筋・スジ)を残したまま縦方向だけ均すのに使う。★正方形以外は footprint 経由になるので**目に見えて遅い**。正方形のときは矩形窓の最大値フィルタと等価（``_max_filter``）。"""
+    native = _try_native_filter("gdilate", v, a, b)
+    if native is not None:
+        return native
     return _morph(ndimage.grey_dilation, v, a, b)
 def _open_g(v, a, b):
     """グレースケールオープニング（侵食してから膨張）。HALCON の ``gray_opening``（Perform a gray value opening on an image.）に相当。
 
 ``a`` が構造要素の一辺を ``3,5,7,9``（``_k(a)``）に振る。``b`` が**構造要素の形**を選ぶ: ``b <= 0.5`` で正方形(2026-09-17 までの挙動、分離可能なので最速)、以降 ``十字`` / ``円板`` / ``水平線``。円板は HALCON の ``gen_disc_se`` に、水平線は方向性のある欠陥(横筋・スジ)を残したまま縦方向だけ均すのに使う。★正方形以外は footprint 経由になるので**目に見えて遅い**。明るい小さな突起（ノイズ状の輝点）を除去しつつ、大きな明域の形はほぼ保つ。"""
+    native = _try_native_filter("gopen", v, a, b)
+    if native is not None:
+        return native
     return _morph(ndimage.grey_opening, v, a, b)
 def _close_g(v, a, b):
     """グレースケールクロージング（膨張してから侵食）。HALCON の ``gray_closing``（Perform a gray value closing on an image.）に相当。
 
 ``a`` が構造要素の一辺を ``3,5,7,9``（``_k(a)``）に振る。``b`` が**構造要素の形**を選ぶ: ``b <= 0.5`` で正方形(2026-09-17 までの挙動、分離可能なので最速)、以降 ``十字`` / ``円板`` / ``水平線``。円板は HALCON の ``gen_disc_se`` に、水平線は方向性のある欠陥(横筋・スジ)を残したまま縦方向だけ均すのに使う。★正方形以外は footprint 経由になるので**目に見えて遅い**。暗い小さな欠け（ノイズ状の暗点）を埋めつつ、大きな暗域の形はほぼ保つ。"""
+    native = _try_native_filter("gclose", v, a, b)
+    if native is not None:
+        return native
     return _morph(ndimage.grey_closing, v, a, b)
 def _tophat(v, a, b):
     """ホワイトトップハット（原画像 − オープニング）。HALCON の ``gray_tophat``（Perform a gray value top hat transformation on an image.）に相当。
 
 ``a`` が構造要素の一辺を ``3,5,7,9``（``_k(a)``）に振る。``b`` は未使用。背景より明るく、構造要素より小さい局所的な輝点だけを浮き上がらせる（照明ムラを消して欠陥だけ残す用途）。結果は ``_norm`` で最大絶対値 1 に正規化される。"""
+    native = _try_native_filter("tophat", v, a, b)
+    if native is not None:
+        return native
     return _norm(ndimage.white_tophat(v, size=_k(a)))
 def _bothat(v, a, b):
     """ブラックトップハット（クロージング − 原画像）。HALCON の ``gray_bothat``（Perform a gray value bottom hat transformation on an image.）に相当。
 
 ``a`` が構造要素の一辺を ``3,5,7,9``（``_k(a)``）に振る。``b`` は未使用。背景より暗く、構造要素より小さい局所的な暗点だけを浮き上がらせる。結果は ``_norm`` で正規化される。"""
+    native = _try_native_filter("bothat", v, a, b)
+    if native is not None:
+        return native
     return _norm(ndimage.black_tophat(v, size=_k(a)))
 def _morph_grad(v, a, b):
     """モルフォロジー勾配（膨張 − 侵食）。HALCON の ``gray_range_rect``（Determine the gray value range within a rectangle.）に相当。
@@ -454,6 +482,9 @@ def _bilateral(v, a, b):
 ``a`` が空間方向の広がり ``σ_s = 1.0 + 3.0a`` を、``b`` が明るさ方向の許容差 ``σ_r = 0.05 + 0.4b`` を振る。近傍窓は半径 ``r=2``（5×5）固定で ``a`` では変わらない。近傍の重みは ``exp(-距離²/2σ_s²) × exp(-明度差²/2σ_r²)`` の積で、明度差が大きい（=エッジをまたぐ）画素は重みが小さくなるため、平滑化しつつ輪郭を保てる。窓内を Python の二重ループで回すため他の平滑化 op より遅い。
 
 **端の扱い**: 端の画素を複製する(最近傍)(2026-09-16 に実測して記録)。"""
+    native = _try_native_filter("bilateral", v, a, b)
+    if native is not None:
+        return native
     ss, sr, r = 1.0 + 3.0 * a, 0.05 + 0.4 * b, 2
     out = np.zeros_like(v, np.float64); wsum = np.zeros_like(v, np.float64)
     for dy in range(-r, r + 1):
@@ -1385,6 +1416,9 @@ def _unsharp(v, a, b):
     (`accel._unsharp`)も同じ clip を持つ。
 
 **端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(2026-09-16 に実測して記録)。"""
+    native = _try_native_filter("unsharp", v, a, b)
+    if native is not None:
+        return native
     return np.clip(v + (1.5 * a) * (v - ndimage.gaussian_filter(v, 0.5 + 1.5 * b)), 0, 1)
 
 

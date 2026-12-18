@@ -82,7 +82,7 @@ lang: ko
 
 여기의 숫자는 손으로 쓰지 않습니다. `tools/gen_trust_block.py`가 `docs/`의 측정 데이터(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)로부터 이 절을 생성하며, 데이터와 어긋나면 `tests/test_trust_block.py`가 실패합니다. 모든 숫자에 측정한 버전과 날짜를 붙였습니다.
 
-**회귀 테스트 34,931건** — 1.2.11에 포함, commit `747fce2ed5`, 2026-12-10에 `pytest --collect-only`로 센 값(선택적 백엔드를 모두 설치한 환경. 설치하지 않으면 해당 백엔드를 쓰는 테스트가 수집되지 않아 건수가 줄어듭니다).
+**회귀 테스트 38,162건** — 1.3.0에 포함, commit `fa8f6271fa`, 2026-12-16에 `pytest --collect-only`로 센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다.
 
 ### 연산자를 하나 추가하면 무엇이 확인하는가
 
@@ -106,7 +106,7 @@ lang: ko
 
 ### 검증 단계
 
-능력 101건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.2.11)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
+능력 101건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.3.0)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
 
 | 단계 | 의미 | 능력 |
 |---|---|---|
@@ -136,9 +136,9 @@ lang: ko
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
-| 1.2.9 | 2026-12-08 | 3,853 | 2,889 | 1,017 | 318 | 34,408 |
 | 1.2.10 | 2026-12-09 | 3,853 | 2,889 | 1,017 | 318 | 34,477 |
 | 1.2.11 | 2026-12-10 | 3,853 | 2,889 | 1,017 | 318 | 34,931 |
+| 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
 
 - 0.1.0–0.1.8의 HALCON 대응 323은 당시의 기록값이며, 0.1.9부터는 개정된 계수 방식으로 979입니다(656개의 구현이 새로 늘어난 것이 아님).
 - 0.2.0에서 처음으로 타입 대장을 색인에 포함했습니다. 918 → 1,942는 세는 범위의 변경이며 새 구현이 아닙니다(대장은 0.1.6부터 있었으나 색인 밖에 있었음).
@@ -833,7 +833,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## 문서 지도 — 전 355건
+## 문서 지도 — 전 358건
 
 **색인에서 닿지 않는 문서를 만들지 않기** 위한 전체 지도입니다(`docs/ops/`의 연산자 노트 3,859건과 패밀리 가이드 73건은 위의 「연산자 찾기」에서, 기사는 [articles/](articles/README.md)에서). **본문은 대부분 일본어입니다.**
 
@@ -978,7 +978,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(269)
+**Other**(272)
 
 | 문서 | 내용 |
 |---|---|
@@ -1060,6 +1060,8 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`RECIPE_COVERAGE.md`](RECIPE_COVERAGE.md) | レシピの網羅(族・課題・型の繋がり・GPU 経路) _(ja)_ |
 | [`REGULATED_EXECUTION.md`](REGULATED_EXECUTION.md) | 規制実行記録の保証境界 / Regulated execution-record assurance boundary _(ja)_ |
 | [`SAMPLE_IMAGE_REFERENCES.en.md`](SAMPLE_IMAGE_REFERENCES.en.md) | Sample images — provenance, source papers & public repositories |
+| [`SPEED_GUIDE.en.md`](SPEED_GUIDE.en.md) | Speed-condition guide |
+| [`SPEED_GUIDE.md`](SPEED_GUIDE.md) | Speed-condition guide → [`SPEED_GUIDE.en.md`](SPEED_GUIDE.en.md) · 원문 _(ja)_ |
 | [`STUDIO_EDITOR_KEYS.md`](STUDIO_EDITOR_KEYS.md) | Studio のコードエディタ: 編集の操作とキー _(ja)_ |
 | [`STUDIO_GUIDE.de.md`](STUDIO_GUIDE.de.md) | Vollständiger Leitfaden zu Fullseye Studio |
 | [`STUDIO_GUIDE.en.md`](STUDIO_GUIDE.en.md) | The complete guide to Fullseye Studio |
@@ -1177,6 +1179,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`capabilities/water-transparent-media.md`](capabilities/water-transparent-media.md) | 水と透明媒質(海の波・水面のフレネルと屈折・水中の色と散乱・瓶のレンズ作用) _(ja)_ |
 | [`capabilities/what-a-picture-cannot-check.md`](capabilities/what-a-picture-cannot-check.md) | 絵では確かめられないもの(積分器の次数・リアプノフ指数・分岐・相関次元・極小曲面) _(ja)_ |
 | [`capabilities/xlsx-report.md`](capabilities/xlsx-report.md) | 型付きの検査結果を Excel(.xlsx)レポートに書き出す _(ja)_ |
+| [`design/NATIVE_CORE.md`](design/NATIVE_CORE.md) | Fullseye native core / ネイティブコア _(ja)_ |
 | [`hardening/carve-look-at-unreachable-and-silent.md`](hardening/carve-look-at-unreachable-and-silent.md) | 空間彫刻の姿勢ヘルパが引けず、同名の別規約を掴むと例外なく空の hull が返った _(ja)_ |
 | [`hardening/cli-help-and-subcommands-broke-in-the-wheel.md`](hardening/cli-help-and-subcommands-broke-in-the-wheel.md) | 配布物の CLI で、help が別の入口を案内し、3 つのサブコマンドが使えなかった _(ja)_ |
 | [`hardening/compactness-saturated-at-one.md`](hardening/compactness-saturated-at-one.md) | `compactness` が 1.0 で頭打ちし、長い傷を区別しなくなっていた _(ja)_ |

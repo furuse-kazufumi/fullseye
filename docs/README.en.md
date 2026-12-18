@@ -82,7 +82,7 @@ lang: en
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**34,931 regression tests** — included in 1.2.11, commit `747fce2ed5`, counted with `pytest --collect-only` on 2026-12-10 with every optional backend installed (without them, tests for the missing backends are not collected and the count is lower).
+**38,162 regression tests** — included in 1.3.0, commit `fa8f6271fa`, counted with `pytest --collect-only` on 2026-12-16. The count depends on which optional backends are installed.
 
 ### If you add one operator, what checks it
 
@@ -106,7 +106,7 @@ Not measured: plausible but wrong values (distance from ground truth), speed, OS
 
 ### Verification stage
 
-The 101 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.2.11); stage definitions in [MATURITY.md](MATURITY.md)).
+The 101 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.3.0); stage definitions in [MATURITY.md](MATURITY.md)).
 
 | stage | meaning | capabilities |
 |---|---|---|
@@ -136,9 +136,9 @@ Of 507 examples, 502 are actually run by a gate.
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
-| 1.2.9 | 2026-12-08 | 3,853 | 2,889 | 1,017 | 318 | 34,408 |
 | 1.2.10 | 2026-12-09 | 3,853 | 2,889 | 1,017 | 318 | 34,477 |
 | 1.2.11 | 2026-12-10 | 3,853 | 2,889 | 1,017 | 318 | 34,931 |
+| 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
 
 - The HALCON figure 323 for 0.1.0–0.1.8 is the value recorded at the time; from 0.1.9 it is 979 under a revised count (not 656 new implementations).
 - 0.2.0 is the first version whose index includes the typed ledger: 918 → 1,942 is a change in what is counted, not new implementation (the ledger existed from 0.1.6 but sat outside the index).
@@ -878,7 +878,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## Document map — all 355
+## Document map — all 358
 
 The complete map, so that **no document is unreachable from this index** (the 3,859 per-op notes and 73 family guides under `docs/ops/` are reached from the operator section above; articles from [articles/](articles/README.md)). One unreachable file fails `tests/test_docs_index_reachable.py`. **Most bodies are in Japanese.**
 
@@ -1023,7 +1023,7 @@ The complete map, so that **no document is unreachable from this index** (the 3,
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(269)
+**Other**(272)
 
 | document | what it covers |
 |---|---|
@@ -1105,6 +1105,8 @@ The complete map, so that **no document is unreachable from this index** (the 3,
 | [`RECIPE_COVERAGE.md`](RECIPE_COVERAGE.md) | レシピの網羅(族・課題・型の繋がり・GPU 経路) _(ja)_ |
 | [`REGULATED_EXECUTION.md`](REGULATED_EXECUTION.md) | 規制実行記録の保証境界 / Regulated execution-record assurance boundary _(ja)_ |
 | [`SAMPLE_IMAGE_REFERENCES.en.md`](SAMPLE_IMAGE_REFERENCES.en.md) | Sample images — provenance, source papers & public repositories |
+| [`SPEED_GUIDE.en.md`](SPEED_GUIDE.en.md) | Speed-condition guide |
+| [`SPEED_GUIDE.md`](SPEED_GUIDE.md) | Speed-condition guide → [`SPEED_GUIDE.en.md`](SPEED_GUIDE.en.md) · original _(ja)_ |
 | [`STUDIO_EDITOR_KEYS.md`](STUDIO_EDITOR_KEYS.md) | Studio のコードエディタ: 編集の操作とキー _(ja)_ |
 | [`STUDIO_GUIDE.de.md`](STUDIO_GUIDE.de.md) | Vollständiger Leitfaden zu Fullseye Studio |
 | [`STUDIO_GUIDE.en.md`](STUDIO_GUIDE.en.md) | The complete guide to Fullseye Studio |
@@ -1222,6 +1224,7 @@ The complete map, so that **no document is unreachable from this index** (the 3,
 | [`capabilities/water-transparent-media.md`](capabilities/water-transparent-media.md) | 水と透明媒質(海の波・水面のフレネルと屈折・水中の色と散乱・瓶のレンズ作用) _(ja)_ |
 | [`capabilities/what-a-picture-cannot-check.md`](capabilities/what-a-picture-cannot-check.md) | 絵では確かめられないもの(積分器の次数・リアプノフ指数・分岐・相関次元・極小曲面) _(ja)_ |
 | [`capabilities/xlsx-report.md`](capabilities/xlsx-report.md) | 型付きの検査結果を Excel(.xlsx)レポートに書き出す _(ja)_ |
+| [`design/NATIVE_CORE.md`](design/NATIVE_CORE.md) | Fullseye native core / ネイティブコア _(ja)_ |
 | [`hardening/carve-look-at-unreachable-and-silent.md`](hardening/carve-look-at-unreachable-and-silent.md) | 空間彫刻の姿勢ヘルパが引けず、同名の別規約を掴むと例外なく空の hull が返った _(ja)_ |
 | [`hardening/cli-help-and-subcommands-broke-in-the-wheel.md`](hardening/cli-help-and-subcommands-broke-in-the-wheel.md) | 配布物の CLI で、help が別の入口を案内し、3 つのサブコマンドが使えなかった _(ja)_ |
 | [`hardening/compactness-saturated-at-one.md`](hardening/compactness-saturated-at-one.md) | `compactness` が 1.0 で頭打ちし、長い傷を区別しなくなっていた _(ja)_ |

@@ -1,0 +1,4379 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-08T16:33:01.093609+00:00",
+  "source_commit": "c3104885e7b55e81f62a27c685c2879e351278ba",
+  "profile_id": "all_default",
+  "policy": {
+    "ratio_orientation": "candidate/reference (native/Python)",
+    "native_ratio_lt": 0.9,
+    "minimum_rounds": 9,
+    "order": "rotating order in one process",
+    "exactness": "same shape and dtype, with bit-for-bit element equality",
+    "representative_buckets": [
+      "256x256",
+      "1024x1024"
+    ],
+    "default_auto": "bit exact and median native/Python ratio < 0.9 at both representative buckets",
+    "explicit_tolerance": "absolute 1e-9 for floating feature fields and filter outputs; exact integer/descriptor fields",
+    "bucket_function": "native_gate.bucket_for_shape",
+    "4096_square_measured": false,
+    "filter_parameters": {
+      "a": 0.6,
+      "b": 0.4
+    },
+    "thread_profile": {
+      "OMP_NUM_THREADS": "default",
+      "MKL_NUM_THREADS": "default",
+      "NUMBA_NUM_THREADS": "default",
+      "OPENBLAS_NUM_THREADS": "default",
+      "RAYON_NUM_THREADS": "default"
+    }
+  },
+  "machine": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+    "cpu_count": 24,
+    "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+    "executable": "external/nk_rust/Scripts/python.exe",
+    "numpy": "2.4.6",
+    "fullseye_native": "1.3.0",
+    "rayon_num_threads": "default",
+    "omp_num_threads": null,
+    "mkl_num_threads": null,
+    "numba_num_threads": null,
+    "openblas_num_threads": null,
+    "scipy": "1.17.1"
+  },
+  "buckets": [
+    {
+      "id": "256x256",
+      "height": 256,
+      "width": 256,
+      "pixels": 65536,
+      "aspect_ratio": 1.0
+    },
+    {
+      "id": "1024x1024",
+      "height": 1024,
+      "width": 1024,
+      "pixels": 1048576,
+      "aspect_ratio": 1.0
+    }
+  ],
+  "default_auto_operators": [
+    "median"
+  ],
+  "operators": {
+    "median": {
+      "256x256": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.032855099998414516,
+          "q1_s": 0.03931020002346486,
+          "median_s": 0.04475630004890263,
+          "q3_s": 0.04668989998754114,
+          "iqr_s": 0.007379699964076281,
+          "max_s": 0.04881129995919764,
+          "samples_s": [
+            0.03931020002346486,
+            0.032855099998414516,
+            0.04668989998754114,
+            0.04866189998574555,
+            0.04475630004890263,
+            0.04587679996620864,
+            0.037880899966694415,
+            0.04881129995919764,
+            0.043873899965547025
+          ]
+        },
+        "native": {
+          "repeat": 2,
+          "n": 9,
+          "min_s": 0.0010216999799013138,
+          "q1_s": 0.0011559499544091523,
+          "median_s": 0.001207649998832494,
+          "q3_s": 0.003255799994803965,
+          "iqr_s": 0.002099850040394813,
+          "max_s": 0.006318099971394986,
+          "samples_s": [
+            0.006318099971394986,
+            0.0011962499702349305,
+            0.0011309499968774617,
+            0.0011559499544091523,
+            0.0016538500203751028,
+            0.001207649998832494,
+            0.005876399984117597,
+            0.0010216999799013138,
+            0.003255799994803965
+          ]
+        },
+        "ratio": 0.026982793428254,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.020931628142568905,
+          "max": 0.16072418780936285
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            256,
+            256
+          ],
+          "shape_b": [
+            256,
+            256
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": true,
+          "bucket_exact_and_fast": true
+        },
+        "decision": "native"
+      },
+      "1024x1024": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.6078236999455839,
+          "q1_s": 0.6683389999670908,
+          "median_s": 0.6793324999744073,
+          "q3_s": 0.7082457999931648,
+          "iqr_s": 0.03990680002607405,
+          "max_s": 0.7420661998912692,
+          "samples_s": [
+            0.6940525000682101,
+            0.6793324999744073,
+            0.7420661998912692,
+            0.6461447000037879,
+            0.7269820000510663,
+            0.7082457999931648,
+            0.6683389999670908,
+            0.6078236999455839,
+            0.6729451999999583
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.03122190001886338,
+          "q1_s": 0.03391809994354844,
+          "median_s": 0.0386112000560388,
+          "q3_s": 0.039390699937939644,
+          "iqr_s": 0.005472599994391203,
+          "max_s": 0.048160400008782744,
+          "samples_s": [
+            0.039390699937939644,
+            0.03391809994354844,
+            0.03122190001886338,
+            0.031881899922154844,
+            0.039297600043937564,
+            0.034818400046788156,
+            0.048160400008782744,
+            0.04085029999259859,
+            0.0386112000560388
+          ]
+        },
+        "ratio": 0.056836968726644774,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.042074278579779203,
+          "max": 0.0720598379133257
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            1024,
+            1024
+          ],
+          "shape_b": [
+            1024,
+            1024
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": true,
+          "bucket_exact_and_fast": true
+        },
+        "decision": "native"
+      }
+    },
+    "gdilate": {
+      "256x256": {
+        "python": {
+          "repeat": 4,
+          "n": 9,
+          "min_s": 0.001101600006222725,
+          "q1_s": 0.0011582999723032117,
+          "median_s": 0.0012276999768801033,
+          "q3_s": 0.0015529499796684831,
+          "iqr_s": 0.00039465000736527145,
+          "max_s": 0.0021737499919254333,
+          "samples_s": [
+            0.0012272250023670495,
+            0.0011582999723032117,
+            0.001619375019799918,
+            0.0012276999768801033,
+            0.0021737499919254333,
+            0.001101600006222725,
+            0.0011151749931741506,
+            0.0015250500000547618,
+            0.0015529499796684831
+          ]
+        },
+        "native": {
+          "repeat": 8,
+          "n": 9,
+          "min_s": 0.0007242249994305894,
+          "q1_s": 0.001396837513311766,
+          "median_s": 0.0016790500085335225,
+          "q3_s": 0.002046037494437769,
+          "iqr_s": 0.000649199981126003,
+          "max_s": 0.0021408625034382567,
+          "samples_s": [
+            0.001396837513311766,
+            0.0019313250086270273,
+            0.0014996875106589869,
+            0.0016790500085335225,
+            0.0021408625034382567,
+            0.002046037494437769,
+            0.0013949874992249534,
+            0.0020591499924194068,
+            0.0007242249994305894
+          ]
+        },
+        "ratio": 1.3676387066491718,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.46635436357402427,
+          "max": 1.8573325007989288
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            256,
+            256
+          ],
+          "shape_b": [
+            256,
+            256
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      },
+      "1024x1024": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.02533380000386387,
+          "q1_s": 0.027709700050763786,
+          "median_s": 0.028297899989411235,
+          "q3_s": 0.032556300051510334,
+          "iqr_s": 0.004846600000746548,
+          "max_s": 0.03482629999052733,
+          "samples_s": [
+            0.02663650002796203,
+            0.02533380000386387,
+            0.03482629999052733,
+            0.028297899989411235,
+            0.032445000018924475,
+            0.02804339991416782,
+            0.032556300051510334,
+            0.027709700050763786,
+            0.034733999986201525
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.020012599998153746,
+          "q1_s": 0.023297699983231723,
+          "median_s": 0.025656300014816225,
+          "q3_s": 0.025800400064326823,
+          "iqr_s": 0.0025027000810950994,
+          "max_s": 0.03292139992117882,
+          "samples_s": [
+            0.025800400064326823,
+            0.02221349999308586,
+            0.027701799990609288,
+            0.023297699983231723,
+            0.020012599998153746,
+            0.025688800029456615,
+            0.03292139992117882,
+            0.025656300014816225,
+            0.024606300052255392
+          ]
+        },
+        "ratio": 0.9066503176708001,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.6168161499917036,
+          "max": 1.0112144153079687
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            1024,
+            1024
+          ],
+          "shape_b": [
+            1024,
+            1024
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      }
+    },
+    "gerode": {
+      "256x256": {
+        "python": {
+          "repeat": 4,
+          "n": 9,
+          "min_s": 0.0009518500010017306,
+          "q1_s": 0.000967650004895404,
+          "median_s": 0.000999824987957254,
+          "q3_s": 0.0011006249987985939,
+          "iqr_s": 0.0001329749939031899,
+          "max_s": 0.00292127497959882,
+          "samples_s": [
+            0.0009651000145822763,
+            0.0009518500010017306,
+            0.0016384499904233962,
+            0.000999824987957254,
+            0.001031649997457862,
+            0.0009712500032037497,
+            0.00292127497959882,
+            0.000967650004895404,
+            0.0011006249987985939
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.0008930000476539135,
+          "q1_s": 0.0009696000488474965,
+          "median_s": 0.0009898999705910683,
+          "q3_s": 0.0012250998988747597,
+          "iqr_s": 0.00025549985002726316,
+          "max_s": 0.0063445999985560775,
+          "samples_s": [
+            0.0012250998988747597,
+            0.000966200022958219,
+            0.0009898999705910683,
+            0.001143599976785481,
+            0.006154300062917173,
+            0.0008930000476539135,
+            0.0009696000488474965,
+            0.0009794000070542097,
+            0.0063445999985560775
+          ]
+        },
+        "ratio": 0.990073245332202,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.33190988716188985,
+          "max": 5.965492248419792
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            256,
+            256
+          ],
+          "shape_b": [
+            256,
+            256
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      },
+      "1024x1024": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.021245599957183003,
+          "q1_s": 0.023479299969039857,
+          "median_s": 0.028454600018449128,
+          "q3_s": 0.03371969994623214,
+          "iqr_s": 0.010240399977192283,
+          "max_s": 0.047763200011104345,
+          "samples_s": [
+            0.02596200001426041,
+            0.023479299969039857,
+            0.0221839000005275,
+            0.03371969994623214,
+            0.047763200011104345,
+            0.021245599957183003,
+            0.045264999964274466,
+            0.0302261000033468,
+            0.028454600018449128
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.022113899933174253,
+          "q1_s": 0.026325899991206825,
+          "median_s": 0.027268200065009296,
+          "q3_s": 0.027835999964736402,
+          "iqr_s": 0.0015100999735295773,
+          "max_s": 0.02828939992468804,
+          "samples_s": [
+            0.026325899991206825,
+            0.027268200065009296,
+            0.027908300049602985,
+            0.023720799945294857,
+            0.027835999964736402,
+            0.022113899933174253,
+            0.02709270000923425,
+            0.027530700084753335,
+            0.02828939992468804
+          ]
+        },
+        "ratio": 0.9583055128987719,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.5827917718717524,
+          "max": 1.2580429973512037
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            1024,
+            1024
+          ],
+          "shape_b": [
+            1024,
+            1024
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      }
+    },
+    "gopen": {
+      "256x256": {
+        "python": {
+          "repeat": 4,
+          "n": 9,
+          "min_s": 0.0015170249971561134,
+          "q1_s": 0.001572225010022521,
+          "median_s": 0.0016240999975707382,
+          "q3_s": 0.0017603500164113939,
+          "iqr_s": 0.00018812500638887286,
+          "max_s": 0.0019132499874103814,
+          "samples_s": [
+            0.001677224994637072,
+            0.0017603500164113939,
+            0.00157714998931624,
+            0.001572225010022521,
+            0.001570950000314042,
+            0.0016240999975707382,
+            0.0019132499874103814,
+            0.0017732999986037612,
+            0.0015170249971561134
+          ]
+        },
+        "native": {
+          "repeat": 4,
+          "n": 9,
+          "min_s": 0.0012116750003769994,
+          "q1_s": 0.0017651249945629388,
+          "median_s": 0.002601049985969439,
+          "q3_s": 0.0033679750049486756,
+          "iqr_s": 0.0016028500103857368,
+          "max_s": 0.0034670500026550144,
+          "samples_s": [
+            0.002601049985969439,
+            0.0017651249945629388,
+            0.0033679750049486756,
+            0.0033899249974638224,
+            0.001883549994090572,
+            0.003266874991822988,
+            0.0012116750003769994,
+            0.0034670500026550144,
+            0.001354875013930723
+          ]
+        },
+        "ratio": 1.60153315058185,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.6333072041552832,
+          "max": 2.1561322176240307
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            256,
+            256
+          ],
+          "shape_b": [
+            256,
+            256
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      },
+      "1024x1024": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.04084299993701279,
+          "q1_s": 0.04668359993956983,
+          "median_s": 0.048920099972747266,
+          "q3_s": 0.0518814999377355,
+          "iqr_s": 0.005197899998165667,
+          "max_s": 0.05702139995992184,
+          "samples_s": [
+            0.05300309997983277,
+            0.045826700050383806,
+            0.0518814999377355,
+            0.05702139995992184,
+            0.048920099972747266,
+            0.04084299993701279,
+            0.05032729997765273,
+            0.04668359993956983,
+            0.04884709999896586
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.03725739999208599,
+          "q1_s": 0.040781699935905635,
+          "median_s": 0.04169499990530312,
+          "q3_s": 0.043247399968095124,
+          "iqr_s": 0.0024657000321894884,
+          "max_s": 0.062262300052680075,
+          "samples_s": [
+            0.04169499990530312,
+            0.04520050005521625,
+            0.043247399968095124,
+            0.042687100009061396,
+            0.040781699935905635,
+            0.03725739999208599,
+            0.041673999978229403,
+            0.039870799984782934,
+            0.062262300052680075
+          ]
+        },
+        "ratio": 0.8523081499941915,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.7486154327860159,
+          "max": 1.2746365711372472
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            1024,
+            1024
+          ],
+          "shape_b": [
+            1024,
+            1024
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": true
+        },
+        "decision": "python"
+      }
+    },
+    "gclose": {
+      "256x256": {
+        "python": {
+          "repeat": 4,
+          "n": 9,
+          "min_s": 0.0016391999961342663,
+          "q1_s": 0.0016710500058252364,
+          "median_s": 0.0017487750155851245,
+          "q3_s": 0.002174624998588115,
+          "iqr_s": 0.0005035749927628785,
+          "max_s": 0.0035398250038269907,
+          "samples_s": [
+            0.0016956749896053225,
+            0.0016391999961342663,
+            0.0016616249922662973,
+            0.0035398250038269907,
+            0.0017487750155851245,
+            0.0017740500043146312,
+            0.0016710500058252364,
+            0.0022429499949794263,
+            0.002174624998588115
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.00106819998472929,
+          "q1_s": 0.0011866000713780522,
+          "median_s": 0.001277600065805018,
+          "q3_s": 0.0014031999744474888,
+          "iqr_s": 0.00021659990306943655,
+          "max_s": 0.007624699966982007,
+          "samples_s": [
+            0.0021711000008508563,
+            0.0012353999773040414,
+            0.001277600065805018,
+            0.0011866000713780522,
+            0.007624699966982007,
+            0.0013868999667465687,
+            0.0011138999834656715,
+            0.00106819998472929,
+            0.0014031999744474888
+          ]
+        },
+        "ratio": 0.7305685719540912,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.3352143312438299,
+          "max": 4.3600233872456435
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            256,
+            256
+          ],
+          "shape_b": [
+            256,
+            256
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": true
+        },
+        "decision": "python"
+      },
+      "1024x1024": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.04180230002384633,
+          "q1_s": 0.046552799991331995,
+          "median_s": 0.048649200005456805,
+          "q3_s": 0.050517800031229854,
+          "iqr_s": 0.003965000039897859,
+          "max_s": 0.059445499908179045,
+          "samples_s": [
+            0.048649200005456805,
+            0.04922209994401783,
+            0.04570089990738779,
+            0.059445499908179045,
+            0.050517800031229854,
+            0.046552799991331995,
+            0.04682190006133169,
+            0.04180230002384633,
+            0.05281340004876256
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.04089029994793236,
+          "q1_s": 0.04923940007574856,
+          "median_s": 0.05026519997045398,
+          "q3_s": 0.06026529998052865,
+          "iqr_s": 0.01102589990478009,
+          "max_s": 0.06473350001033396,
+          "samples_s": [
+            0.05026519997045398,
+            0.06026529998052865,
+            0.06256009999196976,
+            0.06473350001033396,
+            0.04923940007574856,
+            0.0578478000825271,
+            0.05022179998923093,
+            0.04608230001758784,
+            0.04089029994793236
+          ]
+        },
+        "ratio": 1.033217400590676,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.7742410053164233,
+          "max": 1.3689030220137217
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            1024,
+            1024
+          ],
+          "shape_b": [
+            1024,
+            1024
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      }
+    },
+    "bothat": {
+      "256x256": {
+        "python": {
+          "repeat": 2,
+          "n": 9,
+          "min_s": 0.0017844000249169767,
+          "q1_s": 0.001879549992736429,
+          "median_s": 0.0021267999545671046,
+          "q3_s": 0.005219400045461953,
+          "iqr_s": 0.0033398500527255237,
+          "max_s": 0.006483850011136383,
+          "samples_s": [
+            0.002485250006429851,
+            0.0018104499904438853,
+            0.005534800002351403,
+            0.0017844000249169767,
+            0.006483850011136383,
+            0.001879549992736429,
+            0.005219400045461953,
+            0.0019856500439345837,
+            0.0021267999545671046
+          ]
+        },
+        "native": {
+          "repeat": 4,
+          "n": 9,
+          "min_s": 0.001202899991767481,
+          "q1_s": 0.0016158249927684665,
+          "median_s": 0.002998425014084205,
+          "q3_s": 0.0034041999897453934,
+          "iqr_s": 0.001788374996976927,
+          "max_s": 0.00353177500073798,
+          "samples_s": [
+            0.0034041999897453934,
+            0.003205899993190542,
+            0.001202899991767481,
+            0.0035088750009890646,
+            0.0016158249927684665,
+            0.002998425014084205,
+            0.0012793999921996146,
+            0.00353177500073798,
+            0.0021006000170018524
+          ]
+        },
+        "ratio": 1.4098293577848575,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.2173339580935971,
+          "max": 1.9664172562160342
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            256,
+            256
+          ],
+          "shape_b": [
+            256,
+            256
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      },
+      "1024x1024": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.05184690002351999,
+          "q1_s": 0.05833350005559623,
+          "median_s": 0.06266409996896982,
+          "q3_s": 0.06741050002165139,
+          "iqr_s": 0.009076999966055155,
+          "max_s": 0.07030340004712343,
+          "samples_s": [
+            0.05833350005559623,
+            0.05184690002351999,
+            0.06741050002165139,
+            0.05549480009358376,
+            0.06266409996896982,
+            0.06870160007383674,
+            0.06552130007185042,
+            0.06177380005829036,
+            0.07030340004712343
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.05486559995915741,
+          "q1_s": 0.056737300008535385,
+          "median_s": 0.05970530002377927,
+          "q3_s": 0.06163350003771484,
+          "iqr_s": 0.004896200029179454,
+          "max_s": 0.07001050002872944,
+          "samples_s": [
+            0.05671909998636693,
+            0.05970530002377927,
+            0.06163350003771484,
+            0.06686629995238036,
+            0.06085720006376505,
+            0.05792170006316155,
+            0.05486559995915741,
+            0.056737300008535385,
+            0.07001050002872944
+          ]
+        },
+        "ratio": 0.9527831733535518,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.8373704413525371,
+          "max": 1.2049110878788687
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            1024,
+            1024
+          ],
+          "shape_b": [
+            1024,
+            1024
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      }
+    },
+    "tophat": {
+      "256x256": {
+        "python": {
+          "repeat": 4,
+          "n": 9,
+          "min_s": 0.001584099984029308,
+          "q1_s": 0.0017502249975223094,
+          "median_s": 0.0018021749856416136,
+          "q3_s": 0.0026944999990519136,
+          "iqr_s": 0.0009442750015296042,
+          "max_s": 0.003736624988960102,
+          "samples_s": [
+            0.0029240000003483146,
+            0.003736624988960102,
+            0.001584099984029308,
+            0.0016212250047829002,
+            0.0017502249975223094,
+            0.0026944999990519136,
+            0.0018021749856416136,
+            0.0022287500032689422,
+            0.0017613000236451626
+          ]
+        },
+        "native": {
+          "repeat": 4,
+          "n": 9,
+          "min_s": 0.000680350000038743,
+          "q1_s": 0.001188549998914823,
+          "median_s": 0.0016565999831072986,
+          "q3_s": 0.0030724499956704676,
+          "iqr_s": 0.0018838999967556447,
+          "max_s": 0.0036468250036705285,
+          "samples_s": [
+            0.0015706249978393316,
+            0.0030724499956704676,
+            0.001713350007776171,
+            0.0016565999831072986,
+            0.00090970000019297,
+            0.000680350000038743,
+            0.00328952498966828,
+            0.0036468250036705285,
+            0.001188549998914823
+          ]
+        },
+        "ratio": 0.919222603967901,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.25249582493157574,
+          "max": 1.8253083168264803
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            256,
+            256
+          ],
+          "shape_b": [
+            256,
+            256
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      },
+      "1024x1024": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.0516666000476107,
+          "q1_s": 0.06167480000294745,
+          "median_s": 0.06246289995033294,
+          "q3_s": 0.06276880006771535,
+          "iqr_s": 0.0010940000647678971,
+          "max_s": 0.06449400004930794,
+          "samples_s": [
+            0.051904399995692074,
+            0.06374659994617105,
+            0.06167480000294745,
+            0.06257750000804663,
+            0.06246289995033294,
+            0.06276880006771535,
+            0.0516666000476107,
+            0.062023799982853234,
+            0.06449400004930794
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.05154979997314513,
+          "q1_s": 0.06356289994437248,
+          "median_s": 0.0661246000090614,
+          "q3_s": 0.06738539994694293,
+          "iqr_s": 0.0038225000025704503,
+          "max_s": 0.07606390002183616,
+          "samples_s": [
+            0.06738539994694293,
+            0.05154979997314513,
+            0.06665950000751764,
+            0.07164340000599623,
+            0.06366310000885278,
+            0.0661246000090614,
+            0.07606390002183616,
+            0.06274760002270341,
+            0.06356289994437248
+          ]
+        },
+        "ratio": 1.05862199900485,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.8086674429173454,
+          "max": 1.4722064148162137
+        },
+        "parity": {
+          "ok": true,
+          "strict_exact": true,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            1024,
+            1024
+          ],
+          "shape_b": [
+            1024,
+            1024
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 0.0,
+          "nonzero": 0
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      }
+    },
+    "mean_box": {
+      "256x256": {
+        "python": {
+          "repeat": 16,
+          "n": 9,
+          "min_s": 0.00034003749897237867,
+          "q1_s": 0.0003596437454689294,
+          "median_s": 0.0003623812517616898,
+          "q3_s": 0.0003912249958375469,
+          "iqr_s": 3.1581250368617475e-05,
+          "max_s": 0.0007845937507227063,
+          "samples_s": [
+            0.0003514187555992976,
+            0.0003912249958375469,
+            0.0005335750029189512,
+            0.0003623812517616898,
+            0.0003596437454689294,
+            0.0003892562526743859,
+            0.0003614187444327399,
+            0.0007845937507227063,
+            0.00034003749897237867
+          ]
+        },
+        "native": {
+          "repeat": 16,
+          "n": 9,
+          "min_s": 0.0005823062529088929,
+          "q1_s": 0.0007877500029280782,
+          "median_s": 0.0008695249998709187,
+          "q3_s": 0.000947281252592802,
+          "iqr_s": 0.00015953124966472387,
+          "max_s": 0.0010101187508553267,
+          "samples_s": [
+            0.000850187505420763,
+            0.0009791812553885393,
+            0.0007243000000016764,
+            0.0005823062529088929,
+            0.0010101187508553267,
+            0.0008695249998709187,
+            0.0007877500029280782,
+            0.0009300125020672567,
+            0.000947281252592802
+          ]
+        },
+        "ratio": 2.399475678291266,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 1.1853427346452887,
+          "max": 2.8086648623299735
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            256,
+            256
+          ],
+          "shape_b": [
+            256,
+            256
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 1.6653345369377348e-15,
+          "nonzero": 58838
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      },
+      "1024x1024": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.011419999995268881,
+          "q1_s": 0.01285429997369647,
+          "median_s": 0.013272000011056662,
+          "q3_s": 0.013649699976667762,
+          "iqr_s": 0.0007954000029712915,
+          "max_s": 0.014394099940545857,
+          "samples_s": [
+            0.011419999995268881,
+            0.0116584999486804,
+            0.014394099940545857,
+            0.01285429997369647,
+            0.013649699976667762,
+            0.01328700000885874,
+            0.013114799978211522,
+            0.013826900045387447,
+            0.013272000011056662
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.01681020006071776,
+          "q1_s": 0.020715399994514883,
+          "median_s": 0.0220790000166744,
+          "q3_s": 0.024086799938231707,
+          "iqr_s": 0.003371399943716824,
+          "max_s": 0.03248980001080781,
+          "samples_s": [
+            0.0220790000166744,
+            0.01681020006071776,
+            0.03248980001080781,
+            0.02622739993967116,
+            0.024086799938231707,
+            0.018429300049319863,
+            0.022017700015567243,
+            0.020715399994514883,
+            0.023683200008235872
+          ]
+        },
+        "ratio": 1.6635774561694383,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 1.3870173882014478,
+          "max": 2.257160930173153
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            1024,
+            1024
+          ],
+          "shape_b": [
+            1024,
+            1024
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 4.3298697960381105e-15,
+          "nonzero": 998438
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      }
+    },
+    "gauss_filter": {
+      "256x256": {
+        "python": {
+          "repeat": 8,
+          "n": 9,
+          "min_s": 0.0005076999950688332,
+          "q1_s": 0.0005096749955555424,
+          "median_s": 0.0005183250032132491,
+          "q3_s": 0.0005413750041043386,
+          "iqr_s": 3.170000854879618e-05,
+          "max_s": 0.0005824999971082434,
+          "samples_s": [
+            0.0005824999971082434,
+            0.0005477374943438917,
+            0.0005183250032132491,
+            0.0005076999950688332,
+            0.0005276625015540048,
+            0.0005413750041043386,
+            0.0005096749955555424,
+            0.0005089124897494912,
+            0.0005163875030120835
+          ]
+        },
+        "native": {
+          "repeat": 8,
+          "n": 9,
+          "min_s": 0.0013147124991519377,
+          "q1_s": 0.0014375375030795112,
+          "median_s": 0.0016074250015662983,
+          "q3_s": 0.0017356125026708469,
+          "iqr_s": 0.00029807499959133565,
+          "max_s": 0.0018040875002043322,
+          "samples_s": [
+            0.0016474125004606321,
+            0.0017356125026708469,
+            0.0014375375030795112,
+            0.0016074250015662983,
+            0.001331325009232387,
+            0.0017868499999167398,
+            0.001457974998629652,
+            0.0018040875002043322,
+            0.0013147124991519377
+          ]
+        },
+        "ratio": 3.1011913212779585,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 2.5230616261559935,
+          "max": 3.544985702929756
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            256,
+            256
+          ],
+          "shape_b": [
+            256,
+            256
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 4.440892098500626e-16,
+          "nonzero": 41834
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      },
+      "1024x1024": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.01411089999601245,
+          "q1_s": 0.014690500102005899,
+          "median_s": 0.01572539994958788,
+          "q3_s": 0.017412799992598593,
+          "iqr_s": 0.0027222998905926943,
+          "max_s": 0.020676700049079955,
+          "samples_s": [
+            0.015114099951460958,
+            0.018077599932439625,
+            0.01714380003977567,
+            0.01572539994958788,
+            0.014690500102005899,
+            0.01411089999601245,
+            0.014511900022625923,
+            0.020676700049079955,
+            0.017412799992598593
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.015821699984371662,
+          "q1_s": 0.017457000096328557,
+          "median_s": 0.01886499999091029,
+          "q3_s": 0.02622280002105981,
+          "iqr_s": 0.008765799924731255,
+          "max_s": 0.035906300065107644,
+          "samples_s": [
+            0.015821699984371662,
+            0.01734969997778535,
+            0.017457000096328557,
+            0.035906300065107644,
+            0.017962700105272233,
+            0.02728240005671978,
+            0.02622280002105981,
+            0.01886499999091029,
+            0.02451899996958673
+          ]
+        },
+        "ratio": 1.1996515224660274,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.9123796324428337,
+          "max": 2.2833314370518534
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            1024,
+            1024
+          ],
+          "shape_b": [
+            1024,
+            1024
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 4.440892098500626e-16,
+          "nonzero": 670536
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      }
+    },
+    "bilateral": {
+      "256x256": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.009833000018261373,
+          "q1_s": 0.010010899975895882,
+          "median_s": 0.01055200002156198,
+          "q3_s": 0.013664599973708391,
+          "iqr_s": 0.0036536999978125095,
+          "max_s": 0.017420100048184395,
+          "samples_s": [
+            0.009853800060227513,
+            0.010010899975895882,
+            0.009833000018261373,
+            0.010199200012721121,
+            0.01055200002156198,
+            0.015136700007133186,
+            0.017420100048184395,
+            0.012514800066128373,
+            0.013664599973708391
+          ]
+        },
+        "native": {
+          "repeat": 4,
+          "n": 9,
+          "min_s": 0.0005400750087574124,
+          "q1_s": 0.0005689249956049025,
+          "median_s": 0.0008557749970350415,
+          "q3_s": 0.002370424976106733,
+          "iqr_s": 0.0018014999805018306,
+          "max_s": 0.003023199999006465,
+          "samples_s": [
+            0.0008557749970350415,
+            0.0005400750087574124,
+            0.00293285000952892,
+            0.0005518749821931124,
+            0.002370424976106733,
+            0.0005689249956049025,
+            0.0008257500012405217,
+            0.003023199999006465,
+            0.0018353250052314252
+          ]
+        },
+        "ratio": 0.081100738749654,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.037585801088532905,
+          "max": 0.2982660433318593
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            256,
+            256
+          ],
+          "shape_b": [
+            256,
+            256
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 8.881784197001252e-16,
+          "nonzero": 50440
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      },
+      "1024x1024": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.9336519000353292,
+          "q1_s": 0.9535022000782192,
+          "median_s": 1.0005524000152946,
+          "q3_s": 1.013882300001569,
+          "iqr_s": 0.06038009992334992,
+          "max_s": 1.0719496000092477,
+          "samples_s": [
+            1.0719496000092477,
+            1.0005524000152946,
+            1.0284962999867275,
+            0.9631861000088975,
+            0.9336519000353292,
+            0.9496855000033975,
+            0.9535022000782192,
+            1.0030982999596745,
+            1.013882300001569
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.022717799991369247,
+          "q1_s": 0.02615030005108565,
+          "median_s": 0.026688299956731498,
+          "q3_s": 0.027903999900445342,
+          "iqr_s": 0.0017536998493596911,
+          "max_s": 0.03614830004516989,
+          "samples_s": [
+            0.027167299995198846,
+            0.027903999900445342,
+            0.024477200000546873,
+            0.02615030005108565,
+            0.026688299956731498,
+            0.022717799991369247,
+            0.02659480005968362,
+            0.03614830004516989,
+            0.03381729999091476
+          ]
+        },
+        "ratio": 0.026673565478753075,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.023799016098417412,
+          "max": 0.036036647701050924
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            1024,
+            1024
+          ],
+          "shape_b": [
+            1024,
+            1024
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 1.2212453270876722e-15,
+          "nonzero": 806366
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      }
+    },
+    "unsharp": {
+      "256x256": {
+        "python": {
+          "repeat": 8,
+          "n": 9,
+          "min_s": 0.00044372500269673765,
+          "q1_s": 0.0004512874875217676,
+          "median_s": 0.0004659624974010512,
+          "q3_s": 0.0004885374946752563,
+          "iqr_s": 3.7250007153488696e-05,
+          "max_s": 0.0005314750014804304,
+          "samples_s": [
+            0.0005276125011732802,
+            0.0005314750014804304,
+            0.00046572499559260905,
+            0.0004512874875217676,
+            0.0004683125007431954,
+            0.0004659624974010512,
+            0.0004885374946752563,
+            0.00044768750376533717,
+            0.00044372500269673765
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.0004206000594422221,
+          "q1_s": 0.000520500005222857,
+          "median_s": 0.0036443000426515937,
+          "q3_s": 0.0048732999712228775,
+          "iqr_s": 0.0043527999660000205,
+          "max_s": 0.009752899990417063,
+          "samples_s": [
+            0.000588799943216145,
+            0.0004206000594422221,
+            0.0048732999712228775,
+            0.0005086000310257077,
+            0.0036443000426515937,
+            0.004258899949491024,
+            0.009667900041677058,
+            0.000520500005222857,
+            0.009752899990417063
+          ]
+        },
+        "ratio": 7.821015774827401,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.7913825829448898,
+          "max": 21.979604329582145
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            256,
+            256
+          ],
+          "shape_b": [
+            256,
+            256
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 3.3306690738754696e-16,
+          "nonzero": 17914
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      },
+      "1024x1024": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.025664899963885546,
+          "q1_s": 0.027092200005427003,
+          "median_s": 0.029398799990303814,
+          "q3_s": 0.03224369999952614,
+          "iqr_s": 0.00515149999409914,
+          "max_s": 0.03430049994494766,
+          "samples_s": [
+            0.027281800052151084,
+            0.027053099940530956,
+            0.03430049994494766,
+            0.025664899963885546,
+            0.032147199963219464,
+            0.027092200005427003,
+            0.029398799990303814,
+            0.03423200000543147,
+            0.03224369999952614
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.020127099938690662,
+          "q1_s": 0.023662099963985384,
+          "median_s": 0.0250687999650836,
+          "q3_s": 0.02624639996793121,
+          "iqr_s": 0.0025843000039458275,
+          "max_s": 0.028606500010937452,
+          "samples_s": [
+            0.0250687999650836,
+            0.023662099963985384,
+            0.025419300072826445,
+            0.027811600011773407,
+            0.02624639996793121,
+            0.020127099938690662,
+            0.025045899907127023,
+            0.022666000062599778,
+            0.028606500010937452
+          ]
+        },
+        "ratio": 0.8527150758994136,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.6621290038269293,
+          "max": 1.0836434215955877
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": true,
+          "atol": 1e-09,
+          "shape_a": [
+            1024,
+            1024
+          ],
+          "shape_b": [
+            1024,
+            1024
+          ],
+          "dtype_a": "float64",
+          "dtype_b": "float64",
+          "max_abs": 4.440892098500626e-16,
+          "nonzero": 287310
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      }
+    },
+    "features_sift": {
+      "256x256": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.345338600105606,
+          "q1_s": 0.3515455999877304,
+          "median_s": 0.3605015999637544,
+          "q3_s": 0.366798699949868,
+          "iqr_s": 0.01525309996213764,
+          "max_s": 0.3922807000344619,
+          "samples_s": [
+            0.366798699949868,
+            0.345338600105606,
+            0.3497834000736475,
+            0.3660381000954658,
+            0.3922807000344619,
+            0.3801374000031501,
+            0.3515455999877304,
+            0.36002839996945113,
+            0.3605015999637544
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.0880824999185279,
+          "q1_s": 0.09071439993567765,
+          "median_s": 0.09354809997603297,
+          "q3_s": 0.1011894999537617,
+          "iqr_s": 0.01047510001808405,
+          "max_s": 0.10568300005979836,
+          "samples_s": [
+            0.09354809997603297,
+            0.10568300005979836,
+            0.0880824999185279,
+            0.0925508999498561,
+            0.0981688000028953,
+            0.10129250003956258,
+            0.1011894999537617,
+            0.08886759995948523,
+            0.09071439993567765
+          ]
+        },
+        "ratio": 0.2594942712749083,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.24683497181618383,
+          "max": 0.30602718615144686
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": true,
+          "tolerance_budget": "absolute 1e-9 for floating fields; exact for integer/descriptors",
+          "n_left": 404,
+          "n_right": 404,
+          "fields": {
+            "xy": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                404,
+                2
+              ],
+              "shape_b": [
+                404,
+                2
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 3.339550858072471e-13,
+              "nonzero": 580
+            },
+            "scale": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                404
+              ],
+              "shape_b": [
+                404
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 1.1368683772161603e-13,
+              "nonzero": 391
+            },
+            "angle": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                404
+              ],
+              "shape_b": [
+                404
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 4.263256414560601e-13,
+              "nonzero": 136
+            },
+            "response": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                404
+              ],
+              "shape_b": [
+                404
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 5.551115123125783e-16,
+              "nonzero": 404
+            },
+            "octave": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "atol": 0.0,
+              "shape_a": [
+                404
+              ],
+              "shape_b": [
+                404
+              ],
+              "dtype_a": "int64",
+              "dtype_b": "int64",
+              "max_abs": 0.0,
+              "nonzero": 0
+            },
+            "descriptors": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                404,
+                128
+              ],
+              "shape_b": [
+                404,
+                128
+              ],
+              "dtype_a": "float32",
+              "dtype_b": "float32",
+              "max_abs": 0.0,
+              "nonzero": 0
+            }
+          }
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      },
+      "1024x1024": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 2.417269399971701,
+          "q1_s": 2.5378409000113606,
+          "median_s": 2.6478144000284374,
+          "q3_s": 2.747040700051002,
+          "iqr_s": 0.20919980003964156,
+          "max_s": 2.8358041999163106,
+          "samples_s": [
+            2.773577700019814,
+            2.438943500048481,
+            2.5378409000113606,
+            2.417269399971701,
+            2.8358041999163106,
+            2.606952599948272,
+            2.6478144000284374,
+            2.747040700051002,
+            2.71556150005199
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.3622249000472948,
+          "q1_s": 0.37578090000897646,
+          "median_s": 0.4160732999444008,
+          "q3_s": 0.42308729991782457,
+          "iqr_s": 0.04730639990884811,
+          "max_s": 0.4710030999267474,
+          "samples_s": [
+            0.37080669996794313,
+            0.4498644999694079,
+            0.3622249000472948,
+            0.37578090000897646,
+            0.38843950000591576,
+            0.4160732999444008,
+            0.42308729991782457,
+            0.4212231000419706,
+            0.4710030999267474
+          ]
+        },
+        "ratio": 0.15713839306105903,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.13369255887992398,
+          "max": 0.18445056228668913
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": true,
+          "tolerance_budget": "absolute 1e-9 for floating fields; exact for integer/descriptors",
+          "n_left": 419,
+          "n_right": 419,
+          "fields": {
+            "xy": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                419,
+                2
+              ],
+              "shape_b": [
+                419,
+                2
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 1.8758328224066645e-12,
+              "nonzero": 663
+            },
+            "scale": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                419
+              ],
+              "shape_b": [
+                419
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 4.2099657093785936e-13,
+              "nonzero": 412
+            },
+            "angle": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                419
+              ],
+              "shape_b": [
+                419
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 2.4158453015843406e-13,
+              "nonzero": 154
+            },
+            "response": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                419
+              ],
+              "shape_b": [
+                419
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 5.48172618408671e-16,
+              "nonzero": 416
+            },
+            "octave": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "atol": 0.0,
+              "shape_a": [
+                419
+              ],
+              "shape_b": [
+                419
+              ],
+              "dtype_a": "int64",
+              "dtype_b": "int64",
+              "max_abs": 0.0,
+              "nonzero": 0
+            },
+            "descriptors": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                419,
+                128
+              ],
+              "shape_b": [
+                419,
+                128
+              ],
+              "dtype_a": "float32",
+              "dtype_b": "float32",
+              "max_abs": 0.0,
+              "nonzero": 0
+            }
+          }
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      }
+    },
+    "features_orb": {
+      "256x256": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.056153499986976385,
+          "q1_s": 0.06536949996370822,
+          "median_s": 0.06595449999440461,
+          "q3_s": 0.06730120000429451,
+          "iqr_s": 0.0019317000405862927,
+          "max_s": 0.09833710000384599,
+          "samples_s": [
+            0.06730120000429451,
+            0.06536949996370822,
+            0.09833710000384599,
+            0.0671779999975115,
+            0.07210970006417483,
+            0.06575239996891469,
+            0.06505570001900196,
+            0.06595449999440461,
+            0.056153499986976385
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.04537830001208931,
+          "q1_s": 0.04746769997291267,
+          "median_s": 0.05264119990170002,
+          "q3_s": 0.052846299950033426,
+          "iqr_s": 0.005378599977120757,
+          "max_s": 0.0630148999625817,
+          "samples_s": [
+            0.0630148999625817,
+            0.054088299977593124,
+            0.052769299945794046,
+            0.052846299950033426,
+            0.04611589992418885,
+            0.04537830001208931,
+            0.05264119990170002,
+            0.04746769997291267,
+            0.050449499976821244
+          ]
+        },
+        "ratio": 0.7981441737283422,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.5366163934438806,
+          "max": 0.9363116847628377
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": true,
+          "tolerance_budget": "absolute 1e-9 for floating fields; exact for integer/descriptors",
+          "n_left": 999,
+          "n_right": 999,
+          "fields": {
+            "xy": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                999,
+                2
+              ],
+              "shape_b": [
+                999,
+                2
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 0.0,
+              "nonzero": 0
+            },
+            "scale": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                999
+              ],
+              "shape_b": [
+                999
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 0.0,
+              "nonzero": 0
+            },
+            "angle": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                999
+              ],
+              "shape_b": [
+                999
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 6.139089236967266e-12,
+              "nonzero": 861
+            },
+            "response": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                999
+              ],
+              "shape_b": [
+                999
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 1.4907779871675686e-19,
+              "nonzero": 863
+            },
+            "octave": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "atol": 0.0,
+              "shape_a": [
+                999
+              ],
+              "shape_b": [
+                999
+              ],
+              "dtype_a": "int64",
+              "dtype_b": "int64",
+              "max_abs": 0.0,
+              "nonzero": 0
+            },
+            "descriptors": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "atol": 0.0,
+              "shape_a": [
+                999,
+                32
+              ],
+              "shape_b": [
+                999,
+                32
+              ],
+              "dtype_a": "uint8",
+              "dtype_b": "uint8",
+              "max_abs": 0.0,
+              "nonzero": 0
+            }
+          }
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      },
+      "1024x1024": {
+        "python": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 1.4971356999594718,
+          "q1_s": 1.5477358000352979,
+          "median_s": 1.5598670999752358,
+          "q3_s": 1.6264339999761432,
+          "iqr_s": 0.07869819994084537,
+          "max_s": 1.659611999988556,
+          "samples_s": [
+            1.551690399996005,
+            1.6264339999761432,
+            1.6399995998945087,
+            1.5327676999149844,
+            1.5598670999752358,
+            1.659611999988556,
+            1.5477358000352979,
+            1.4971356999594718,
+            1.6034853999735788
+          ]
+        },
+        "native": {
+          "repeat": 1,
+          "n": 9,
+          "min_s": 0.37606869998853654,
+          "q1_s": 0.39805850002449006,
+          "median_s": 0.40019040007609874,
+          "q3_s": 0.40159790008328855,
+          "iqr_s": 0.003539400058798492,
+          "max_s": 0.4496026000706479,
+          "samples_s": [
+            0.38251300004776567,
+            0.40009550005197525,
+            0.4496026000706479,
+            0.40019040007609874,
+            0.43961440003477037,
+            0.4002626999281347,
+            0.37606869998853654,
+            0.40159790008328855,
+            0.39805850002449006
+          ]
+        },
+        "ratio": 0.2565541641864567,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.24117848022965294,
+          "max": 0.28182811217811415
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": true,
+          "tolerance_budget": "absolute 1e-9 for floating fields; exact for integer/descriptors",
+          "n_left": 29,
+          "n_right": 29,
+          "fields": {
+            "xy": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                29,
+                2
+              ],
+              "shape_b": [
+                29,
+                2
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 0.0,
+              "nonzero": 0
+            },
+            "scale": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                29
+              ],
+              "shape_b": [
+                29
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 0.0,
+              "nonzero": 0
+            },
+            "angle": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                29
+              ],
+              "shape_b": [
+                29
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 1.1368683772161603e-13,
+              "nonzero": 20
+            },
+            "response": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": true,
+              "atol": 1e-09,
+              "shape_a": [
+                29
+              ],
+              "shape_b": [
+                29
+              ],
+              "dtype_a": "float64",
+              "dtype_b": "float64",
+              "max_abs": 2.752857078576476e-21,
+              "nonzero": 27
+            },
+            "octave": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "atol": 0.0,
+              "shape_a": [
+                29
+              ],
+              "shape_b": [
+                29
+              ],
+              "dtype_a": "int64",
+              "dtype_b": "int64",
+              "max_abs": 0.0,
+              "nonzero": 0
+            },
+            "descriptors": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "atol": 0.0,
+              "shape_a": [
+                29,
+                32
+              ],
+              "shape_b": [
+                29,
+                32
+              ],
+              "dtype_a": "uint8",
+              "dtype_b": "uint8",
+              "max_abs": 0.0,
+              "nonzero": 0
+            }
+          }
+        },
+        "measurement_order": [
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ],
+          [
+            "native",
+            "python"
+          ],
+          [
+            "python",
+            "native"
+          ]
+        ],
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      }
+    },
+    "features_match": {
+      "256x256": {
+        "python": {
+          "n": 18,
+          "min_s": 0.0017271250253543258,
+          "q1_s": 0.0026665000114007853,
+          "median_s": 0.00530548750248272,
+          "q3_s": 0.007538475008914247,
+          "iqr_s": 0.004871974997513462,
+          "max_s": 0.012267000041902065,
+          "samples_s": [
+            0.002142300014384091,
+            0.0019388750079087913,
+            0.0038087750144768506,
+            0.002341150015126914,
+            0.0037703999842051417,
+            0.0019533750019036233,
+            0.003784900007303804,
+            0.0017271250253543258,
+            0.0036425500002224,
+            0.006951099960133433,
+            0.007262700004503131,
+            0.007630400010384619,
+            0.008628500043414533,
+            0.011056399904191494,
+            0.008221699972636998,
+            0.006802199990488589,
+            0.006937899976037443,
+            0.012267000041902065
+          ]
+        },
+        "native": {
+          "n": 18,
+          "min_s": 0.0021715500042773783,
+          "q1_s": 0.002460724994307384,
+          "median_s": 0.004091375041753054,
+          "q3_s": 0.004691399983130395,
+          "iqr_s": 0.0022306749888230115,
+          "max_s": 0.005677800043486059,
+          "samples_s": [
+            0.004734799964353442,
+            0.004595700069330633,
+            0.004703699960373342,
+            0.0046545000514015555,
+            0.00475449999794364,
+            0.0046536000445485115,
+            0.004719899967312813,
+            0.005677800043486059,
+            0.0046264000702649355,
+            0.0035870500141754746,
+            0.0026557500241324306,
+            0.0024361999821849167,
+            0.003357799956575036,
+            0.0021715500042773783,
+            0.0025343000306747854,
+            0.002217350003775209,
+            0.002218450012151152,
+            0.002183849981520325
+          ]
+        },
+        "ratio": 1.1642081518262024,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.17802641021118862,
+          "max": 3.2874285069902442
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": false,
+          "cases": {
+            "float": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": false,
+              "n_left": 256,
+              "n_right": 256,
+              "fields": {
+                "idx": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256,
+                    2
+                  ],
+                  "shape_b": [
+                    256,
+                    2
+                  ],
+                  "dtype_a": "int64",
+                  "dtype_b": "int64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                },
+                "distance": {
+                  "ok": false,
+                  "strict_exact": false,
+                  "within_tolerance": false,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 4.010598277093269e-13,
+                  "nonzero": 256
+                },
+                "ratio_value": {
+                  "ok": false,
+                  "strict_exact": false,
+                  "within_tolerance": false,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 3.2672584256154824e-13,
+                  "nonzero": 256
+                }
+              }
+            },
+            "binary": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "n_left": 256,
+              "n_right": 256,
+              "fields": {
+                "idx": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256,
+                    2
+                  ],
+                  "shape_b": [
+                    256,
+                    2
+                  ],
+                  "dtype_a": "int64",
+                  "dtype_b": "int64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                },
+                "distance": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                },
+                "ratio_value": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                }
+              }
+            }
+          }
+        },
+        "measurement_order": [],
+        "cases": {
+          "float": {
+            "python": {
+              "repeat": 4,
+              "n": 9,
+              "min_s": 0.0017271250253543258,
+              "q1_s": 0.0019533750019036233,
+              "median_s": 0.002341150015126914,
+              "q3_s": 0.0037703999842051417,
+              "iqr_s": 0.0018170249823015183,
+              "max_s": 0.0038087750144768506,
+              "samples_s": [
+                0.002142300014384091,
+                0.0019388750079087913,
+                0.0038087750144768506,
+                0.002341150015126914,
+                0.0037703999842051417,
+                0.0019533750019036233,
+                0.003784900007303804,
+                0.0017271250253543258,
+                0.0036425500002224
+              ]
+            },
+            "native": {
+              "repeat": 1,
+              "n": 9,
+              "min_s": 0.004595700069330633,
+              "q1_s": 0.0046536000445485115,
+              "median_s": 0.004703699960373342,
+              "q3_s": 0.004734799964353442,
+              "iqr_s": 8.119991980493069e-05,
+              "max_s": 0.005677800043486059,
+              "samples_s": [
+                0.004734799964353442,
+                0.004595700069330633,
+                0.004703699960373342,
+                0.0046545000514015555,
+                0.00475449999794364,
+                0.0046536000445485115,
+                0.004719899967312813,
+                0.005677800043486059,
+                0.0046264000702649355
+              ]
+            },
+            "ratio": 2.009140776960572,
+            "ratio_orientation": "candidate/reference (native/Python)",
+            "ratio_range": {
+              "method": "per-round native/Python ratios from the alternating samples",
+              "min": 1.2349639825127379,
+              "max": 3.2874285069902442
+            },
+            "parity": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": false,
+              "n_left": 256,
+              "n_right": 256,
+              "fields": {
+                "idx": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256,
+                    2
+                  ],
+                  "shape_b": [
+                    256,
+                    2
+                  ],
+                  "dtype_a": "int64",
+                  "dtype_b": "int64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                },
+                "distance": {
+                  "ok": false,
+                  "strict_exact": false,
+                  "within_tolerance": false,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 4.010598277093269e-13,
+                  "nonzero": 256
+                },
+                "ratio_value": {
+                  "ok": false,
+                  "strict_exact": false,
+                  "within_tolerance": false,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 3.2672584256154824e-13,
+                  "nonzero": 256
+                }
+              }
+            },
+            "measurement_order": [
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ]
+            ]
+          },
+          "binary": {
+            "python": {
+              "repeat": 1,
+              "n": 9,
+              "min_s": 0.006802199990488589,
+              "q1_s": 0.006951099960133433,
+              "median_s": 0.007630400010384619,
+              "q3_s": 0.008628500043414533,
+              "iqr_s": 0.0016774000832810998,
+              "max_s": 0.012267000041902065,
+              "samples_s": [
+                0.006951099960133433,
+                0.007262700004503131,
+                0.007630400010384619,
+                0.008628500043414533,
+                0.011056399904191494,
+                0.008221699972636998,
+                0.006802199990488589,
+                0.006937899976037443,
+                0.012267000041902065
+              ]
+            },
+            "native": {
+              "repeat": 2,
+              "n": 9,
+              "min_s": 0.0021715500042773783,
+              "q1_s": 0.002217350003775209,
+              "median_s": 0.0024361999821849167,
+              "q3_s": 0.0026557500241324306,
+              "iqr_s": 0.00043840002035722136,
+              "max_s": 0.0035870500141754746,
+              "samples_s": [
+                0.0035870500141754746,
+                0.0026557500241324306,
+                0.0024361999821849167,
+                0.003357799956575036,
+                0.0021715500042773783,
+                0.0025343000306747854,
+                0.002217350003775209,
+                0.002218450012151152,
+                0.002183849981520325
+              ]
+            },
+            "ratio": 0.3192755266918329,
+            "ratio_orientation": "candidate/reference (native/Python)",
+            "ratio_range": {
+              "method": "per-round native/Python ratios from the alternating samples",
+              "min": 0.17802641021118862,
+              "max": 0.5160406316623618
+            },
+            "parity": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "n_left": 256,
+              "n_right": 256,
+              "fields": {
+                "idx": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256,
+                    2
+                  ],
+                  "shape_b": [
+                    256,
+                    2
+                  ],
+                  "dtype_a": "int64",
+                  "dtype_b": "int64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                },
+                "distance": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                },
+                "ratio_value": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                }
+              }
+            },
+            "measurement_order": [
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ]
+            ]
+          }
+        },
+        "public_parameters": {
+          "ratio": 0.8,
+          "mutual": true,
+          "max_distance": null
+        },
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      },
+      "1024x1024": {
+        "python": {
+          "n": 18,
+          "min_s": 0.0010104000102728605,
+          "q1_s": 0.0021474000241141766,
+          "median_s": 0.006762049975804985,
+          "q3_s": 0.008074074954492971,
+          "iqr_s": 0.005926674930378795,
+          "max_s": 0.008577500004321337,
+          "samples_s": [
+            0.0015042000450193882,
+            0.0011257999576628208,
+            0.0010377999860793352,
+            0.005473400000482798,
+            0.0010104000102728605,
+            0.0067149000242352486,
+            0.002247900003567338,
+            0.004405900021083653,
+            0.002113900030963123,
+            0.007736500003375113,
+            0.008186599938198924,
+            0.008577500004321337,
+            0.008553200052119792,
+            0.008396499906666577,
+            0.006845199968665838,
+            0.00847909995354712,
+            0.007404600037261844,
+            0.006809199927374721
+          ]
+        },
+        "native": {
+          "n": 18,
+          "min_s": 0.002185349992942065,
+          "q1_s": 0.002540412519010715,
+          "median_s": 0.0038199749833438545,
+          "q3_s": 0.00472822500159964,
+          "iqr_s": 0.0021878124825889245,
+          "max_s": 0.005244200001470745,
+          "samples_s": [
+            0.0048608999932184815,
+            0.005244200001470745,
+            0.004542300011962652,
+            0.004688699962571263,
+            0.004586000111885369,
+            0.0047414000146090984,
+            0.0050400999607518315,
+            0.004615899990312755,
+            0.004862900008447468,
+            0.002246399992145598,
+            0.0025807999772951007,
+            0.002869450021535158,
+            0.003097649954725057,
+            0.00222389999544248,
+            0.00252695003291592,
+            0.002185349992942065,
+            0.0023228999925777316,
+            0.0026004500105045736
+          ]
+        },
+        "ratio": 1.2758161341194254,
+        "ratio_orientation": "candidate/reference (native/Python)",
+        "ratio_range": {
+          "method": "per-round native/Python ratios from the alternating samples",
+          "min": 0.2577337223189417,
+          "max": 4.658198790802755
+        },
+        "parity": {
+          "ok": false,
+          "strict_exact": false,
+          "within_tolerance": false,
+          "cases": {
+            "float": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": false,
+              "n_left": 256,
+              "n_right": 256,
+              "fields": {
+                "idx": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256,
+                    2
+                  ],
+                  "shape_b": [
+                    256,
+                    2
+                  ],
+                  "dtype_a": "int64",
+                  "dtype_b": "int64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                },
+                "distance": {
+                  "ok": false,
+                  "strict_exact": false,
+                  "within_tolerance": false,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 3.179162662292345e-13,
+                  "nonzero": 256
+                },
+                "ratio_value": {
+                  "ok": false,
+                  "strict_exact": false,
+                  "within_tolerance": false,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 2.6383084085479513e-13,
+                  "nonzero": 256
+                }
+              }
+            },
+            "binary": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "n_left": 256,
+              "n_right": 256,
+              "fields": {
+                "idx": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256,
+                    2
+                  ],
+                  "shape_b": [
+                    256,
+                    2
+                  ],
+                  "dtype_a": "int64",
+                  "dtype_b": "int64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                },
+                "distance": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                },
+                "ratio_value": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                }
+              }
+            }
+          }
+        },
+        "measurement_order": [],
+        "cases": {
+          "float": {
+            "python": {
+              "repeat": 1,
+              "n": 9,
+              "min_s": 0.0010104000102728605,
+              "q1_s": 0.0011257999576628208,
+              "median_s": 0.002113900030963123,
+              "q3_s": 0.004405900021083653,
+              "iqr_s": 0.003280100063420832,
+              "max_s": 0.0067149000242352486,
+              "samples_s": [
+                0.0015042000450193882,
+                0.0011257999576628208,
+                0.0010377999860793352,
+                0.005473400000482798,
+                0.0010104000102728605,
+                0.0067149000242352486,
+                0.002247900003567338,
+                0.004405900021083653,
+                0.002113900030963123
+              ]
+            },
+            "native": {
+              "repeat": 1,
+              "n": 9,
+              "min_s": 0.004542300011962652,
+              "q1_s": 0.004615899990312755,
+              "median_s": 0.0047414000146090984,
+              "q3_s": 0.004862900008447468,
+              "iqr_s": 0.0002470000181347132,
+              "max_s": 0.005244200001470745,
+              "samples_s": [
+                0.0048608999932184815,
+                0.005244200001470745,
+                0.004542300011962652,
+                0.004688699962571263,
+                0.004586000111885369,
+                0.0047414000146090984,
+                0.0050400999607518315,
+                0.004615899990312755,
+                0.004862900008447468
+              ]
+            },
+            "ratio": 2.2429632173517917,
+            "ratio_orientation": "candidate/reference (native/Python)",
+            "ratio_range": {
+              "method": "per-round native/Python ratios from the alternating samples",
+              "min": 0.7061013563115692,
+              "max": 4.658198790802755
+            },
+            "parity": {
+              "ok": false,
+              "strict_exact": false,
+              "within_tolerance": false,
+              "n_left": 256,
+              "n_right": 256,
+              "fields": {
+                "idx": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256,
+                    2
+                  ],
+                  "shape_b": [
+                    256,
+                    2
+                  ],
+                  "dtype_a": "int64",
+                  "dtype_b": "int64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                },
+                "distance": {
+                  "ok": false,
+                  "strict_exact": false,
+                  "within_tolerance": false,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 3.179162662292345e-13,
+                  "nonzero": 256
+                },
+                "ratio_value": {
+                  "ok": false,
+                  "strict_exact": false,
+                  "within_tolerance": false,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 2.6383084085479513e-13,
+                  "nonzero": 256
+                }
+              }
+            },
+            "measurement_order": [
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ]
+            ]
+          },
+          "binary": {
+            "python": {
+              "repeat": 1,
+              "n": 9,
+              "min_s": 0.006809199927374721,
+              "q1_s": 0.007404600037261844,
+              "median_s": 0.008186599938198924,
+              "q3_s": 0.00847909995354712,
+              "iqr_s": 0.0010744999162852764,
+              "max_s": 0.008577500004321337,
+              "samples_s": [
+                0.007736500003375113,
+                0.008186599938198924,
+                0.008577500004321337,
+                0.008553200052119792,
+                0.008396499906666577,
+                0.006845199968665838,
+                0.00847909995354712,
+                0.007404600037261844,
+                0.006809199927374721
+              ]
+            },
+            "native": {
+              "repeat": 2,
+              "n": 9,
+              "min_s": 0.002185349992942065,
+              "q1_s": 0.002246399992145598,
+              "median_s": 0.00252695003291592,
+              "q3_s": 0.0026004500105045736,
+              "iqr_s": 0.00035405001835897565,
+              "max_s": 0.003097649954725057,
+              "samples_s": [
+                0.002246399992145598,
+                0.0025807999772951007,
+                0.002869450021535158,
+                0.003097649954725057,
+                0.00222389999544248,
+                0.00252695003291592,
+                0.002185349992942065,
+                0.0023228999925777316,
+                0.0026004500105045736
+              ]
+            },
+            "ratio": 0.30866905088705926,
+            "ratio_orientation": "candidate/reference (native/Python)",
+            "ratio_range": {
+              "method": "per-round native/Python ratios from the alternating samples",
+              "min": 0.2577337223189417,
+              "max": 0.3819024317453364
+            },
+            "parity": {
+              "ok": true,
+              "strict_exact": true,
+              "within_tolerance": true,
+              "n_left": 256,
+              "n_right": 256,
+              "fields": {
+                "idx": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256,
+                    2
+                  ],
+                  "shape_b": [
+                    256,
+                    2
+                  ],
+                  "dtype_a": "int64",
+                  "dtype_b": "int64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                },
+                "distance": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                },
+                "ratio_value": {
+                  "ok": true,
+                  "strict_exact": true,
+                  "within_tolerance": true,
+                  "atol": 0.0,
+                  "shape_a": [
+                    256
+                  ],
+                  "shape_b": [
+                    256
+                  ],
+                  "dtype_a": "float64",
+                  "dtype_b": "float64",
+                  "max_abs": 0.0,
+                  "nonzero": 0
+                }
+              }
+            },
+            "measurement_order": [
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ],
+              [
+                "native",
+                "python"
+              ],
+              [
+                "python",
+                "native"
+              ]
+            ]
+          }
+        },
+        "public_parameters": {
+          "ratio": 0.8,
+          "mutual": true,
+          "max_distance": null
+        },
+        "default_gate": {
+          "representative_exact_and_fast": false,
+          "bucket_exact_and_fast": false
+        },
+        "decision": "python"
+      }
+    }
+  }
+}

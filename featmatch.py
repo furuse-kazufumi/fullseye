@@ -71,19 +71,90 @@ numpy + ``scipy.ndimage`` だけで書いてあり、cv2・skimage を呼ばな�
 from __future__ import annotations
 
 import math
+import os
+from inspect import cleandoc
 
 import numpy as np
 from lazy_scipy import ndimage
 
 import features as _features
+import native_gate
 import twoview as _twoview
+
+_NATIVE_ROUTES = []
+_MATCH_NO_CORE_ROUTE = {
+    "op": "features_match", "route": "python", "reason": native_gate._CORE_NOT_FOUND,
+}
+_FEATURES_BACKEND_ENV = "FULLSEYE_FEATURES_BACKEND"
+
+# Fast read of the backend variable for the default path. It reads the live os.environ mapping, so a
+# later setenv/monkeypatch is seen; any other environ object falls back to os.environ.get.
+# 既定経路用の速い環境変数の読み取り。os.environ の実体を直接引くので、後からの設定も見える。
+# os.environ が差し替えられた時は os.environ.get に戻る。
+try:
+    _ENV_OBJ = os.environ
+    _ENV_DATA = _ENV_OBJ._data
+    _ENV_KEY = _ENV_OBJ.encodekey(_FEATURES_BACKEND_ENV)
+    _ENV_DECODE = _ENV_OBJ.decodevalue
+except AttributeError:  # pragma: no cover - a Python without the private mapping
+    _ENV_OBJ = None
+
+
+def _backend_env():
+    """Return the backend variable, "auto" when unset / 未設定なら "auto"。"""
+    if os.environ is _ENV_OBJ:
+        value = _ENV_DATA.get(_ENV_KEY)
+        return "auto" if value is None else _ENV_DECODE(value)
+    return os.environ.get(_FEATURES_BACKEND_ENV, "auto")
+
+_PYTHON_RELEASE_ROUTE = (
+    "\n\n経路 / Route: 1.3.0 の PyPI 版ではコアを配布せず、Python で実行します。"
+    " native 経路は 1.3.1 の予定です。 The 1.3.0 PyPI distribution uses Python."
+    " Native routing is planned for 1.3.1."
+)
+# SPD6d default-speed gate: default Rayon versus Python, seven alternating
+# calls in one process.  These ratios are the measured 256²/1024² medians;
+# the 512² and 2048² runs were also below 0.9, so no size split is needed.
+_NATIVE_FEATURE_PARITY_APPROVED = True  # SPD6c の20条件 gate remains green / 20-condition parity is green.
+_NATIVE_MATCH_DEFAULT_APPROVED = True
+
 
 __all__ = [
     "features_sift", "features_orb", "features_match",
     "ransac_homography", "ransac_fundamental", "features_accuracy_table",
     "synthetic_scene", "warp_homography", "corner_error", "condition_homography",
-    "DEFAULT_CONDITIONS", "HOMOGRAPHY_MODELS",
+    "DEFAULT_CONDITIONS", "HOMOGRAPHY_MODELS", "native_route_status", "native_routes",
+    "clear_native_routes", "features_sift_fast", "features_orb_fast", "features_match_fast",
 ]
+
+
+def _record_native_route(op, route, reason):
+    """選択した optional 経路を記録する。Record the route without changing the table contract."""
+    _NATIVE_ROUTES.append({"op": op, "route": route, "reason": str(reason)})
+    del _NATIVE_ROUTES[:-256]
+
+
+def native_route_status():
+    """native の可用性と gate を返す。Return availability, approval gates, and import reason."""
+    return {
+        **native_gate._native_status(),
+        "features_default": bool(_NATIVE_FEATURE_PARITY_APPROVED),
+        "match_default": bool(_NATIVE_MATCH_DEFAULT_APPROVED),
+        "speed_ledger": str(native_gate.LEDGER_PATH),
+        "feature_reason": ("native SIFT/ORB parity and speed gates approved"
+                           if _NATIVE_FEATURE_PARITY_APPROVED
+                           else "native SIFT/ORB parity gate is not approved; use *_fast explicitly"),
+    }
+
+
+def native_routes():
+    """経路台帳を古い順に返す。Return the bounded native/Python route ledger."""
+    return [dict(row) for row in _NATIVE_ROUTES]
+
+
+def clear_native_routes():
+    """optional 経路台帳を消す。Clear the optional-backend route ledger."""
+    _NATIVE_ROUTES.clear()
 
 # ---------------------------------------------------------------------------
 # 入口の検証 / input validation (fail-closed, English messages)
@@ -109,7 +180,14 @@ def _distance_chunk_rows(n_columns):
 
 
 def _image(img, name, op, min_side=16):
-    """2-D の有限な画像を float64 で返す。定数画像は拒む(特徴が無い)。"""
+    """2-D の有限な画像を float64 で返す。定数画像は拒む(特徴が無い)。
+
+    Preserve numeric sample values across dtypes.  In particular, a uint16 or
+    int64 array containing the same 0..255 samples as a uint8 image must retain
+    the 1.2.9 detector result.  Native entry points call this same gate before
+    crossing the extension boundary. / dtype が違っても画素値そのものを保ち、
+    native 経路も拡張へ渡す前に同じ入口を通す。
+    """
     a = np.asarray(img)
     if a.dtype == object:
         raise ValueError("%s: %s must be a numeric 2-D array" % (op, name))
@@ -400,7 +478,7 @@ def _sift_descriptor(gimg, y, x, angle, sigma_oct):
     return (v / max(nrm, 1e-12)).astype(np.float32)
 
 
-def features_sift(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_threshold=0.04,
+def _features_sift_python(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_threshold=0.04,
                   edge_threshold=10.0, max_features=2000, double_image=True):
     """SIFT の特徴点と 128 次元の記述子(DoG の極値、Lowe 2004)。→ table(``kind="features"``)。
 
@@ -521,6 +599,110 @@ def _empty_features(det, shape, dim, dkind):
             "descriptors": np.empty((0, dim), dt), "descriptor_kind": dkind, "image_shape": tuple(shape)}
 
 
+def _native_mode(mode):
+    """Read the requested backend / 指定のバックエンドを読む。"""
+    mode = mode.strip().lower()
+    if mode not in ("auto", "python", "native"):
+        raise native_gate._configuration_error(
+            ValueError("FULLSEYE_FEATURES_BACKEND must be 'auto', 'python', or 'native'")
+        )
+    return mode
+
+
+def _feature_route(op, mode, approved, shape):
+    """Resolve an eligible native route / 条件に合う native 経路を選ぶ。"""
+    if mode == "python":
+        return None, "explicit Python backend"
+    if not approved:
+        return None, "native parity gate is not approved"
+    if mode == "native":
+        module, reason = native_gate._explicit_native()
+        return (module, "explicit native") if module is not None else (None, reason)
+    if not native_gate._native_candidate():
+        return None, native_gate._unavailable_reason()
+    allowed, reason = native_gate.native_allowed(op, shape())
+    if not allowed:
+        return None, reason
+    module, compatibility = native_gate._load_native()
+    return (module, reason) if module is not None else (None, compatibility)
+
+
+def _require_native(op):
+    """Require the checkout's compatible core / 木に対応する核を要求する。"""
+    module, reason = native_gate._explicit_native()
+    if module is None:
+        raise RuntimeError(f"{op} requires a compatible native core (planned for 1.3.1): {reason}")
+    return module
+
+
+def _native_feature_table(raw, detector, shape):
+    """拡張の raw 結果を既存表へ変換する。Convert raw extension output to the feature table."""
+    return {
+        "kind": "features", "detector": detector,
+        "xy": np.asarray(raw["xy"], dtype=np.float64),
+        "scale": np.asarray(raw["scale"], dtype=np.float64),
+        "angle": np.asarray(raw["angle"], dtype=np.float64),
+        "response": np.asarray(raw["response"], dtype=np.float64),
+        "octave": np.asarray(raw["octave"], dtype=int),
+        "descriptors": np.asarray(raw["descriptors"],
+                                   dtype=np.float32 if detector == "sift" else np.uint8),
+        "descriptor_kind": "float" if detector == "sift" else "binary",
+        "image_shape": tuple(shape),
+    }
+
+
+def _features_sift_native(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_threshold=0.04,
+                          edge_threshold=10.0, max_features=2000, double_image=True, *, core=None):
+    op = "features_sift"
+    img = _image(image, "image", op)
+    no = None if n_octaves is None else _pos(n_octaves, "n_octaves", op, integer=True)
+    ns = _pos(n_scales, "n_scales", op, integer=True)
+    sig = _pos(sigma, "sigma", op)
+    contrast = _pos(contrast_threshold, "contrast_threshold", op)
+    edge = _pos(edge_threshold, "edge_threshold", op)
+    nmax = _pos(max_features, "max_features", op, integer=True)
+    if sig <= 2 * 0.5:
+        raise ValueError("%s: sigma must exceed 1.0 (twice the assumed camera blur 0.5)" % op)
+    if not isinstance(double_image, (bool, np.bool_)):
+        raise ValueError("%s: double_image must be a bool, got %r" % (op, double_image))
+    if core is None:
+        core = _require_native("features_sift_fast")
+    raw = core.features_sift_raw(np.asarray(img, dtype=np.float64), no, ns, sig, contrast,
+                                    edge, nmax, bool(double_image))
+    return _native_feature_table(raw, "sift", img.shape)
+
+
+def features_sift(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_threshold=0.04,
+                  edge_threshold=10.0, max_features=2000, double_image=True):
+    """厳密 SIFT 経路。Strict SIFT; native runs only after its measured parity gate is approved."""
+    mode = _native_mode(os.environ.get(_FEATURES_BACKEND_ENV, "auto"))
+    core, reason = _feature_route("features_sift", mode, _NATIVE_FEATURE_PARITY_APPROVED,
+                                  lambda: np.shape(image))
+    if core is not None:
+        _record_native_route("features_sift", "native", reason)
+        return _features_sift_native(image, n_octaves, n_scales, sigma, contrast_threshold, edge_threshold, max_features, double_image, core=core)
+    if mode == "native":
+        raise native_gate._configuration_error(
+            RuntimeError(f"native feature backend requested for features_sift but {reason}")
+        )
+    _record_native_route("features_sift", "python", reason)
+    return _features_sift_python(image, n_octaves, n_scales, sigma, contrast_threshold, edge_threshold, max_features, double_image)
+
+
+def features_sift_fast(image, n_octaves=None, n_scales=3, sigma=1.6, contrast_threshold=0.04,
+                       edge_threshold=10.0, max_features=2000, double_image=True):
+    """明示的な native SIFT。Explicit native SIFT with the measured float64 parity contract.
+
+    1.3.0 の PyPI 版では常に RuntimeError。Always raises RuntimeError in the 1.3.0 PyPI distribution.
+    """
+    core = _require_native("features_sift_fast")
+    _record_native_route("features_sift_fast", "native", "explicit fast operation")
+    return _features_sift_native(image, n_octaves, n_scales, sigma, contrast_threshold, edge_threshold, max_features, double_image, core=core)
+
+
+features_sift.__doc__ = cleandoc(_features_sift_python.__doc__) + _PYTHON_RELEASE_ROUTE
+
+
 # ---------------------------------------------------------------------------
 # ORB
 # ---------------------------------------------------------------------------
@@ -589,7 +771,7 @@ def _orb_descriptors_batch(L, S, kp, yy, xx, circ):
     return angles, np.packbits(bits, axis=1)
 
 
-def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_threshold=0.08,
+def _features_orb_python(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_threshold=0.08,
                  harris_k=0.04):
     """ORB の特徴点と 256 bit の 2 値記述子(Rublee et al. 2011)。→ table(``kind="features"``)。
 
@@ -693,6 +875,56 @@ def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_thre
     }
 
 
+def _features_orb_native(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_threshold=0.08,
+                         harris_k=0.04, *, core=None):
+    op = "features_orb"
+    img = _image(image, "image", op)
+    nfeat = _pos(n_features, "n_features", op, integer=True)
+    nlev = _pos(n_levels, "n_levels", op, integer=True)
+    sf = _pos(scale_factor, "scale_factor", op)
+    fth = _pos(fast_threshold, "fast_threshold", op)
+    hk = _pos(harris_k, "harris_k", op)
+    if sf <= 1.0:
+        raise ValueError("%s: scale_factor must be > 1, got %r" % (op, scale_factor))
+    if core is None:
+        core = _require_native("features_orb_fast")
+    raw = core.features_orb_raw(np.asarray(img, dtype=np.float64),
+                                   np.asarray(_ORB_PAIRS, dtype=np.float64),
+                                   nfeat, nlev, sf, fth, hk)
+    return _native_feature_table(raw, "orb", img.shape)
+
+
+def features_orb(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_threshold=0.08,
+                 harris_k=0.04):
+    """厳密 ORB 経路。Strict ORB; native runs only after its measured parity gate is approved."""
+    mode = _native_mode(os.environ.get(_FEATURES_BACKEND_ENV, "auto"))
+    core, reason = _feature_route("features_orb", mode, _NATIVE_FEATURE_PARITY_APPROVED,
+                                  lambda: np.shape(image))
+    if core is not None:
+        _record_native_route("features_orb", "native", reason)
+        return _features_orb_native(image, n_features, n_levels, scale_factor, fast_threshold, harris_k, core=core)
+    if mode == "native":
+        raise native_gate._configuration_error(
+            RuntimeError(f"native feature backend requested for features_orb but {reason}")
+        )
+    _record_native_route("features_orb", "python", reason)
+    return _features_orb_python(image, n_features, n_levels, scale_factor, fast_threshold, harris_k)
+
+
+def features_orb_fast(image, n_features=1000, n_levels=8, scale_factor=1.2, fast_threshold=0.08,
+                      harris_k=0.04):
+    """明示的な native ORB。Explicit native ORB with the measured parity contract.
+
+    1.3.0 の PyPI 版では常に RuntimeError。Always raises RuntimeError in the 1.3.0 PyPI distribution.
+    """
+    core = _require_native("features_orb_fast")
+    _record_native_route("features_orb_fast", "native", "explicit fast operation")
+    return _features_orb_native(image, n_features, n_levels, scale_factor, fast_threshold, harris_k, core=core)
+
+
+features_orb.__doc__ = cleandoc(_features_orb_python.__doc__) + _PYTHON_RELEASE_ROUTE
+
+
 # ---------------------------------------------------------------------------
 # 照合 / matching
 # ---------------------------------------------------------------------------
@@ -701,7 +933,7 @@ _POPCOUNT = np.array([bin(i).count("1") for i in range(256)], np.uint8)
 
 
 def _distances(A, B, kind):
-    """記述子の距離行列(L2 の 2 乗、または Hamming)。"""
+    """Squared L2 on float64 or Hamming on bytes / float64 の L2 二乗距離またはバイトの Hamming 距離。"""
     if kind == "binary":
         out = np.empty((A.shape[0], B.shape[0]), np.float64)
         xor_itemsize = np.result_type(A.dtype, B.dtype).itemsize
@@ -722,8 +954,6 @@ def _distances(A, B, kind):
                 x = np.bitwise_xor(A[i0:i1, None, k0:k1], B[None, :, k0:k1])
                 target += _POPCOUNT[x].sum(-1)
         return out
-    A = A.astype(np.float64, copy=False)
-    B = B.astype(np.float64, copy=False)
     d = (A ** 2).sum(1)[:, None] + (B ** 2).sum(1)[None, :] - 2.0 * A @ B.T
     return np.maximum(d, 0.0, out=d)
 
@@ -782,7 +1012,43 @@ def _nearest_two_chunked(A, B, kind, mutual):
     return best, best_distance, second_distance, back
 
 
-def features_match(features1, features2, ratio=0.8, mutual=True, max_distance=None):
+def _descriptor_arrays(f1, f2, op):
+    """Check shared table dimensions / 共通の表の次元を検査する。"""
+    kind = f1["descriptor_kind"]
+    if kind != f2["descriptor_kind"]:
+        raise ValueError(f"{op}: descriptor kinds differ ({kind} vs {f2['descriptor_kind']})")
+    A, B = np.asarray(f1["descriptors"]), np.asarray(f2["descriptors"])
+    if A.ndim != 2 or B.ndim != 2 or A.shape[1] != B.shape[1]:
+        raise ValueError(f"{op}: descriptor dimensions differ ({A.shape!r} vs {B.shape!r})")
+    return A, B, kind
+
+
+def _native_dtypes(A, B, kind):
+    """Check extension dtypes / 拡張の dtype を検査する。"""
+    if kind == "binary":
+        return A.dtype == B.dtype == np.dtype(np.uint8)
+    return kind == "float" and A.dtype in (np.float32, np.float64) and B.dtype in (np.float32, np.float64)
+
+
+def _as_binary_bytes(table, op):
+    """Map signed or unsigned bytes and bools to uint8 / 符号付き・符号なしのバイトと bool を uint8 に写す。"""
+    if table.dtype == np.uint8:
+        return table
+    if table.dtype.kind == "b":
+        return table.astype(np.uint8)
+    if table.dtype.kind not in "iu" or (table.size and (table.min() < -128 or table.max() > 255)):
+        raise ValueError(f"{op}: binary descriptors must contain integers in -128..255 or bools")
+    return (table.astype(np.int64) % 256).astype(np.uint8)
+
+
+def _real_descriptor(table, op):
+    """Use the real part of a real-valued complex table / 虚部がゼロの表から実部を得る。"""
+    if table.dtype.kind == "c" and np.any(table.imag != 0):
+        raise ValueError(f"{op}: float descriptors must be real (zero imaginary part)")
+    return table.real
+
+
+def _features_match_python(features1, features2, ratio=0.8, mutual=True, max_distance=None):
     """2 つの特徴の表を最近傍 + 比の検定(+ 相互最近傍)で照合する。→ table(``kind="feature_matches"``)。
 
     記述子が実数(SIFT)なら L2、2 値(ORB)なら Hamming。1 番目に近い相手が 2 番目より明らかに近い
@@ -806,22 +1072,19 @@ def features_match(features1, features2, ratio=0.8, mutual=True, max_distance=No
 
     Raises:
         ValueError: 表の種類が違う / 記述子の種類か次元が違う / 引数が値域外。
+            実数系の記述子に NaN・Inf・非ゼロの虚部があるか、2 値記述子が -128..255 の整数や bool 以外。
+            Float descriptors reject NaN, Inf and nonzero imaginary parts. Binary descriptors
+            accept integer values in -128..255 and bools.
     """
     op = "features_match"
     f1 = _table(features1, "features", op, "features1")
     f2 = _table(features2, "features", op, "features2")
-    if f1["descriptor_kind"] != f2["descriptor_kind"]:
-        raise ValueError("%s: descriptor kinds differ (%s vs %s)" % (op, f1["descriptor_kind"],
-                                                                     f2["descriptor_kind"]))
-    A, B = np.asarray(f1["descriptors"]), np.asarray(f2["descriptors"])
-    if A.ndim != 2 or B.ndim != 2 or A.shape[1] != B.shape[1]:
-        raise ValueError("%s: descriptor dimensions differ (%r vs %r)" % (op, A.shape, B.shape))
+    A, B, kind = _descriptor_arrays(f1, f2, op)
     r = _pos(ratio, "ratio", op)
     if r > 1.0:
         raise ValueError("%s: ratio must be <= 1, got %r" % (op, ratio))
     if not isinstance(mutual, (bool, np.bool_)):
         raise ValueError("%s: mutual must be a bool" % op)
-    kind = f1["descriptor_kind"]
     metric = "hamming" if kind == "binary" else "l2"
     empty = {"kind": "feature_matches", "idx": np.empty((0, 2), int), "pts1": np.empty((0, 2)),
              "pts2": np.empty((0, 2)), "distance": np.empty(0), "ratio_value": np.empty(0),
@@ -830,9 +1093,17 @@ def features_match(features1, features2, ratio=0.8, mutual=True, max_distance=No
     if A.shape[0] == 0 or B.shape[0] == 0:
         return empty
     _check_descriptor_counts(A.shape[0], B.shape[0], op)
-    if kind != "binary":
-        A = A.astype(np.float64, copy=False)
-        B = B.astype(np.float64, copy=False)
+    if kind == "binary":
+        A, B = _as_binary_bytes(A, op), _as_binary_bytes(B, op)
+    else:
+        if A.dtype.kind == "c" or B.dtype.kind == "c":
+            A, B = _real_descriptor(A, op), _real_descriptor(B, op)
+        A, B = A.astype(np.float64, copy=False), B.astype(np.float64, copy=False)
+        # A finite sum means every element is finite; only otherwise run the exact check.
+        # 合計が有限なら全要素が有限。そうでない時だけ厳密に調べる(結果は同じ)。
+        if not math.isfinite(np.add.reduce(A, axis=None) + np.add.reduce(B, axis=None)) and (
+                not np.isfinite(A).all() or not np.isfinite(B).all()):
+            raise ValueError(f"{op}: float descriptors must contain only finite values")
     best, dbest, dsecond, back = _nearest_two_chunked(A, B, kind, mutual)
     if metric == "l2":
         passes = np.where(np.isfinite(dsecond), dbest < r * r * dsecond, True)
@@ -857,6 +1128,104 @@ def features_match(features1, features2, ratio=0.8, mutual=True, max_distance=No
                pts2=np.asarray(f2["xy"])[j].astype(np.float64), distance=dist.astype(np.float64),
                ratio_value=rv.astype(np.float64))
     return out
+
+
+def _features_match_native(features1, features2, ratio=0.8, mutual=True, max_distance=None, *, core=None):
+    op = "features_match"
+    f1 = _table(features1, "features", op, "features1")
+    f2 = _table(features2, "features", op, "features2")
+    A, B, kind = _descriptor_arrays(f1, f2, op)
+    if kind not in ("float", "binary"):
+        raise ValueError(f"{op}: descriptor kind must be 'float' or 'binary'")
+    for features in (f1, f2):
+        native_gate.bucket_for_shape(features["image_shape"])
+    if not _native_dtypes(A, B, kind):
+        expected = "uint8" if kind == "binary" else "float32 or float64"
+        raise ValueError(f"{op}: {kind} descriptors must have dtype {expected}")
+    if kind == "float" and (not np.isfinite(A).all() or not np.isfinite(B).all()):
+        raise ValueError(f"{op}: float descriptors must contain only finite values")
+    if core is None:
+        core = _require_native("features_match_fast")
+    r = _pos(ratio, "ratio", op)
+    if r > 1.0:
+        raise ValueError("%s: ratio must be <= 1, got %r" % (op, ratio))
+    if not isinstance(mutual, (bool, np.bool_)):
+        raise ValueError("%s: mutual must be a bool" % op)
+    _check_descriptor_counts(A.shape[0], B.shape[0], op)
+    md = None if max_distance is None else _pos(max_distance, "max_distance", op, allow_zero=True)
+    metric = "hamming" if kind == "binary" else "l2"
+    if kind == "binary":
+        raw = core.match_hamming(np.asarray(A, dtype=np.uint8), np.asarray(B, dtype=np.uint8),
+                                    float(r), bool(mutual), md)
+    else:
+        match_l2 = (core.match_l2_f64
+                    if A.dtype == np.dtype(np.float64) or B.dtype == np.dtype(np.float64)
+                    else core.match_l2)
+        if match_l2 is core.match_l2_f64:
+            A, B = A.astype(np.float64, copy=False), B.astype(np.float64, copy=False)
+        raw = match_l2(A, B, float(r), bool(mutual), md)
+    idx = np.asarray(raw["idx"], dtype=int).reshape(-1, 2)
+    dist = np.asarray(raw["distance"], dtype=np.float64)
+    rv = np.asarray(raw["ratio_value"], dtype=np.float64)
+    return {"kind": "feature_matches", "idx": idx,
+            "pts1": np.asarray(f1["xy"])[idx[:, 0]].astype(np.float64) if len(idx) else np.empty((0, 2)),
+            "pts2": np.asarray(f2["xy"])[idx[:, 1]].astype(np.float64) if len(idx) else np.empty((0, 2)),
+            "distance": dist, "ratio_value": rv, "metric": metric,
+            "n1": int(A.shape[0]), "n2": int(B.shape[0]),
+            "image_shape1": tuple(f1["image_shape"]), "image_shape2": tuple(f2["image_shape"])}
+
+
+def features_match(features1, features2, ratio=0.8, mutual=True, max_distance=None):
+    """記述子を照合する。Match descriptors using native when its contract gate is approved."""
+    requested = _backend_env()
+    if requested == "auto" and _NATIVE_MATCH_DEFAULT_APPROVED and not native_gate._native_candidate():
+        reason = native_gate._unavailable_reason()
+        if reason == native_gate._CORE_NOT_FOUND:
+            _NATIVE_ROUTES.append(_MATCH_NO_CORE_ROUTE)
+            if len(_NATIVE_ROUTES) > 256:
+                del _NATIVE_ROUTES[:-256]
+        else:
+            _record_native_route("features_match", "python", reason)
+        return _features_match_python(features1, features2, ratio, mutual, max_distance)
+    mode = _native_mode(requested)
+    core, reason = _feature_route("features_match", mode, _NATIVE_MATCH_DEFAULT_APPROVED,
+                                  lambda: _match_native_shape(features1, features2))
+    if core is not None:
+        _record_native_route("features_match", "native", reason)
+        return _features_match_native(features1, features2, ratio, mutual, max_distance, core=core)
+    if mode == "native":
+        raise native_gate._configuration_error(
+            RuntimeError(f"native feature backend requested for features_match but {reason}")
+        )
+    _record_native_route("features_match", "python", reason)
+    return _features_match_python(features1, features2, ratio, mutual, max_distance)
+
+
+def _match_native_shape(features1, features2):
+    """Get a bucketable shape for native-compatible tables / native 対応表だけから区分用 shape を得る。"""
+    f1 = _table(features1, "features", "features_match", "features1")
+    f2 = _table(features2, "features", "features_match", "features2")
+    A, B, kind = _descriptor_arrays(f1, f2, "features_match")
+    if not _native_dtypes(A, B, kind):
+        return None
+    try:
+        native_gate.bucket_for_shape(f2["image_shape"])
+    except (TypeError, ValueError, OverflowError, KeyError, IndexError):
+        return None
+    return f1["image_shape"]
+
+
+def features_match_fast(features1, features2, ratio=0.8, mutual=True, max_distance=None):
+    """明示的な native L2/Hamming 照合。Explicit native matching; invalid values fail closed.
+
+    1.3.0 の PyPI 版では常に RuntimeError。Always raises RuntimeError in the 1.3.0 PyPI distribution.
+    """
+    core = _require_native("features_match_fast")
+    _record_native_route("features_match_fast", "native", "explicit fast operation")
+    return _features_match_native(features1, features2, ratio, mutual, max_distance, core=core)
+
+
+features_match.__doc__ = cleandoc(_features_match_python.__doc__) + _PYTHON_RELEASE_ROUTE
 
 
 # ---------------------------------------------------------------------------

@@ -4289,6 +4289,26 @@ def _impl_body(func):
     return body
 
 
+def _python_reference_body(body):
+    """Return the Python reference body after an optional native dispatch, or ``None``.
+
+    任意 native 経路の代わりに利用者へ見せる Python 参照実装を返す。
+    Keep any input preparation before the filter guard and the Python fallback.
+    """
+    import ast
+    for index, (assign, gate) in enumerate(zip(body, body[1:])):
+        match assign, gate:
+            case (
+                ast.Assign(targets=[ast.Name(id=target)],
+                           value=ast.Call(func=ast.Name(id="_try_native_filter"))),
+                ast.If(test=ast.Compare(left=ast.Name(id=checked), ops=[ast.IsNot()],
+                                        comparators=[ast.Constant(value=None)]),
+                       body=[ast.Return(value=ast.Name(id=result))], orelse=[]),
+            ) if target == checked == result:
+                return body[:index] + body[index + 2:]
+    return None
+
+
 def _dispatch_vars(func, selectors):
     """The closure variables *func* switches on at its top level (``{"kind"}``; empty for a plain function)."""
     import ast
@@ -4387,6 +4407,11 @@ def op_impl_source(name, limit=220, mark_cut=False):
     text = ""
     parsed = _impl_function(name)
     stmts = _kind_branch(*parsed) if parsed is not None else None
+    if parsed is not None:
+        body = _impl_body(parsed[0]) if stmts is None else stmts
+        reference = _python_reference_body(body)
+        if reference is not None:
+            stmts = reference
     if stmts:                                               # 族で共有する関数の、この op の枝
         try:
             if len(stmts) == 1 and isinstance(stmts[0], ast.Return) and stmts[0].value is not None:

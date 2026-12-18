@@ -241,8 +241,7 @@ def fiber_mode_field_diameter(core_radius_um=4.1, v_number=2.2):
     r_out = 1.0 + np.geomspace(1e-6, 40.0 / max(w, 1e-3), 8001)
     e = np.concatenate([special.jv(0, u * r_in) / special.jv(0, u), special.kv(0, w * r_out) / special.kv(0, w)])
     r = np.concatenate([r_in, r_out])
-    # NumPy 1.23 is supported, where the public spelling is still ``trapz``.
-    # Keep the numerical rule identical across supported releases / 対応する旧版でも同じ台形則を使う。
+    # Use the NumPy 2.0 trapezoidal rule / NumPy 2.0 の台形則を使う。
     ee = trapezoid(e * e * r, r)
 
     def overlap(w0):

@@ -123,6 +123,25 @@ def test_the_probe_key_moves_when_a_backend_version_moves(monkeypatch):
     assert B._probe_key() == before, "版を戻したら鍵も戻ること"
 
 
+def test_the_probe_key_separates_installed_but_blocked_backends(monkeypatch):
+    """A torch-less-style import blocker must not poison the full probe cache.
+
+    配布物の版が同じでも import 可否が違うプロセスは同じ探針結果を共有しない。
+    """
+    import backends_r3 as B
+
+    before = B._probe_key()
+    real_available = B.module_available
+
+    def blocked(name):
+        return False if name == "skimage" else real_available(name)
+
+    with monkeypatch.context() as context:
+        context.setattr(B, "module_available", blocked)
+        assert B._probe_key() != before
+    assert B._probe_key() == before
+
+
 def test_the_probe_cache_is_not_a_repo_artifact():
     """キャッシュは**環境ごとの答え**なので repo に置かない(commit されない)。"""
     import backends_r3 as B

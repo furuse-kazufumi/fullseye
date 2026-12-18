@@ -73,7 +73,7 @@ The package wheel does not vendor these distributions: pip installs them into th
 
 ## Transitive resolution snapshot
 
-This is a measured Windows resolver snapshot, captured with `py -3.11 -m pip install --dry-run --ignore-installed --report <file> .[all,dev,export-verify]` on Python 3.11 / win32. It contains 129 distributions: permissive 122, strong-copyleft 1, weak-copyleft 6. It is an audit snapshot rather than a lock file; regenerate and review it when dependency ranges change.
+This is a measured Windows resolver snapshot, captured with `py -3.11 -m pip install --dry-run --ignore-installed --report <file> .[all,dev,export-verify]` on Python 3.11 / win32. It contains 130 distributions: permissive 123, strong-copyleft 1, weak-copyleft 6. It is an audit snapshot rather than a lock file; regenerate and review it when dependency ranges change.
 
 | Distribution | resolved version | PyPI metadata licence evidence | class | metadata licence files |
 |---|---|---|---|---|
@@ -108,6 +108,7 @@ This is a measured Windows resolver snapshot, captured with `py -3.11 -m pip ins
 | fonttools | 4.69.1 | MIT | permissive | LICENSE, LICENSE.external |
 | fsspec | 2026.9.0 | BSD-3-Clause | permissive | LICENSE |
 | fullseye | 1.2.0 | Apache-2.0 | permissive | AUTHORS, LICENSE, NOTICE |
+| fullseye-native | 1.2.9 | Apache-2.0 | permissive | Cargo.toml license metadata |
 | hypothesis | 6.170.17 | MPL-2.0 | weak-copyleft | LICENSE.txt |
 | idna | 3.20 | BSD-3-Clause | permissive | LICENSE.md |
 | ImageIO | 2.38.2 | BSD-2-Clause | permissive | LICENSE |

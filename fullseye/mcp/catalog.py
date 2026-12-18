@@ -70,7 +70,7 @@ PKG_KNOBS = "op_knob.json"       # 実測したつまみの表(api.knob_summary 
 #: ★``dim`` は **docs/ops の族ディレクトリ名**(``2d`` / ``3d`` / ``oned`` のほか ``optics`` / ``annotate`` …
 #: 31 種)で、厳密な次元ではない —— volume を取る registry op は ``2d/3d/`` の下にあり ``dim: 2d``。
 #: 次元は ``in`` / ``out`` の sort から読む(2026-09-20、GenSpark 第 31 報 N109。族と次元の分離は 0.2.2)。
-NOTE_KEYS = ("op", "dim", "category", "in", "out", "halcon")
+NOTE_KEYS = ("op", "dim", "category", "in", "out", "halcon", "speed")
 
 
 def _packaged(name: str) -> str | None:
@@ -93,6 +93,21 @@ def scan_notes(ops_docs: str = OPS_DOCS) -> dict[str, list[dict]]:
     別々に書くと wheel だけ違う集合になる。
     """
     out: dict[str, list[dict]] = {}
+    speed_by_op: dict[str, list[dict]] = {}
+    speed_path = _packaged("SPEED_RULES.json")
+    if speed_path:
+        try:
+            with open(speed_path, encoding="utf-8") as f:
+                speed = json.load(f)
+            by_id = {row.get("id"): row for row in speed.get("rules") or ()}
+            for name, ids in (speed.get("by_operator") or {}).items():
+                speed_by_op[name] = [{"id": rule_id, "classification": by_id[rule_id].get("classification"),
+                                      "summary": by_id[rule_id].get("summary"),
+                                      "conditions": by_id[rule_id].get("conditions"),
+                                      "ratios": by_id[rule_id].get("ratios"),
+                                      "parity": by_id[rule_id].get("parity")} for rule_id in ids if rule_id in by_id]
+        except (OSError, ValueError, KeyError, TypeError):
+            speed_by_op = {}
     # ★2026-10-02: 区切り文字を "/" にそろえてから並べる。素の sorted() は Windows の "\\"(0x5C)と
     #   Linux の "/"(0x2F)で順序が変わり、``segmentation/watershed/`` と ``segmentation/watershed3d/`` の
     #   前後が入れ替わって OP_NOTES.json の鍵の順が OS ごとに違った(手元の regen は緑、CI の --check が赤)。
@@ -107,7 +122,9 @@ def scan_notes(ops_docs: str = OPS_DOCS) -> dict[str, list[dict]]:
         name = fm.get("op")
         if not name:
             continue
-        meta = {k: fm.get(k) for k in NOTE_KEYS if fm.get(k)}
+        meta = {k: fm.get(k) for k in NOTE_KEYS[:-1] if fm.get(k)}
+        if speed_by_op.get(name):
+            meta["speed"] = speed_by_op[name]
         meta["path"] = os.path.relpath(p, os.path.dirname(os.path.dirname(ops_docs))).replace(os.sep, "/")
         out.setdefault(name, []).append(meta)
     return out

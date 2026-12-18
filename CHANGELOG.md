@@ -5,6 +5,209 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.0 — 2026-12-17
+
+### Native routing (inactive in this release)
+
+- Added the top-level names `features_sift_fast`, `features_orb_fast`,
+  `features_match_fast`, `native_route_status`, `native_routes`, and
+  `clear_native_routes`.
+- Leave `FULLSEYE_FEATURES_BACKEND` and `FULLSEYE_FILTERS_BACKEND` unset or set
+  to `auto` in the 1.3.0 PyPI distribution. That distribution runs the Python
+  paths and its `native` extra has no dependencies. A `native` request raises
+  `RuntimeError` for direct calls and for gated filters through `fs.apply`,
+  including with its default fallback policy. Invalid backend values raise
+  `ValueError`. The feature `*_fast` functions always raise `RuntimeError` in
+  this distribution.
+- The Rust/C core is planned to ship as the standard `fullseye-core` dependency in 1.3.1.
+
+### Dependency floors and NumPy 2 compatibility
+
+- Raised the NumPy runtime and build floor to 2.0. The previous and new
+  required runtime minimums are NumPy 1.23 → 2.0 and SciPy 1.10 → 1.13.
+  Removed the NumPy 1.x CI jobs and compatibility branches while retaining the
+  public `numpy_compat` entry point.
+- Also raised these required dependency floors:
+  scikit-image 0.20 → 0.23.1, imageio 2.28 → 2.34.2,
+  tifffile 2023.1 → 2024.4.24, pandas 2.0 → 2.2.2, and
+  matplotlib 3.5 → 3.8.4.
+- Raised the floors for optional dependencies OpenCV (`opencv` extra)
+  4.8.1.78 → 4.10.0.84, PyWavelets (`wavelets`) 1.4 → 1.6, and
+  MediaPipe (`handpose`) 0.10 → 0.10.30.
+- The `all` and `all-cpu` extras omit MediaPipe on Intel macOS because
+  MediaPipe 0.10.30 and newer do not publish Intel Mac wheels. The `handpose`
+  extra remains explicit and unmarked so unsupported installs fail visibly.
+- Audited NumPy 2 / NEP 50 integer promotion at int32/Python-integer boundaries.
+  CSR endpoints and offsets, region runs, and volume indices now widen to
+  int64 before arithmetic, with regression coverage at overflow boundaries.
+
+### Behavior changes
+
+- `features_match` raises `ValueError` for float descriptors containing NaN,
+  Inf or a nonzero imaginary part. In 1.2.11, non-finite inputs could produce
+  matches at NaN distances, and casting complex inputs to real discarded their
+  imaginary parts. Binary descriptors accept integers in `-128..255` and bools.
+  Other binary inputs raise `ValueError`, including integers in
+  `-256..-129`, which wrapped in 1.2.11. In 1.2.11, values of 256 or higher
+  could raise `IndexError` and floating-point binary tables raised `TypeError`.
+- The input checks above add a fixed cost of about 4 µs per call to
+  `features_match`: 1.2.11 → 1.3.0 measures about 1.07x for a table of a few
+  descriptors, and the ratio falls toward 1.0x as the tables grow.
+
+### MCP
+
+- `fullseye_find_ops` includes a speed field in compact results when an
+  operator has speed information.
+
+### Exact-endpoint run regions
+
+Experimental: names, defaults and thresholds may change before 2.0.0.
+
+- Added the `realrun` package: `RunSet`/`RunFamily` construction and set
+  operations, binary and Domain grey morphology, boundary/topology and contour
+  operations, distance and geodesic transforms, hull/shape measurements, and
+  thinning/skeleton operations. The C/OpenMP accelerator is available when
+  built manually from a Git checkout. The 1.3.0 PyPI distribution uses the
+  NumPy paths, which produce the same results.
+- Added thickness and moment invariants, pixel-centre contours, flat disc/ball
+  grey morphology, 3-D Euler/convex-hull measures, and skeleton graph operations.
+- Added morphological skeletons, granulometry and reconstruction morphology,
+  region growth, dimension transforms, dynamic partitioning and shape selection.
+- Added polygon scan fill, transform chains, iso-surface and Crofton measures,
+  medial axes and touching splits, run-length/size distributions, Hausdorff and
+  nearest-region distances, mean breadth, intrinsic volumes and element adjacency.
+- Added `size_map` to split a region into a family by size.
+- Added the 8-direction `perimeter_crofton`; 2-D `intrinsic_volumes` returns the
+  Euler number, half-perimeter and area, while its 3-D form remains unchanged.
+  Use unit pitch for the Crofton measures in this release (see Known issues).
+
+### Public `realrun` API
+
+- Types `DomainImage`, `Frame`, `RunFamily`, `RunSet`, `StructElem`.
+- Constants `DEFAULT_QUANTUM`, `DENSE_RUNS_PER_ROW`, `GOLAY_LETTERS`.
+- Functions `area`, `area_close`, `area_open`, `ball`, `bbox`, `bottom_hat`, `boundary`,
+  `boundary_measure`, `box`, `central_moments`, `centroid`, `change_domain`,
+  `circularity`, `clear_border`, `clip`, `closing`, `closing_by_reconstruction`,
+  `complement`, `concat`, `connection`, `contains`, `contour_length`, `contours`,
+  `convex_fill`, `convex_hull`, `convex_hull3`, `convexity`, `count`, `crop_domain`,
+  `cross`, `diameter`, `difference`, `dilate`, `disc`, `distance_transform`, `drop_empty`,
+  `element_adjacency`, `erode`, `euler_number`, `expand_regions`, `extrude`, `family_of`,
+  `features`, `fill_up`, `fill_up_shape`, `from_footprint`, `from_labels`, `from_rows`,
+  `full_domain`, `geodesic_dilate`, `geodesic_erode`, `get_domain`, `golay_elements`,
+  `gradient`, `granulometry`, `grey_closing`, `grey_dilate`, `grey_erode`, `grey_opening`,
+  `hausdorff_distance`, `hit_or_miss`, `holes`, `hu_moments`, `hull_area`, `hull_volume`,
+  `influence_zones`, `inner_circle`, `inner_rectangle1`, `intersection`,
+  `intersection_all`, `intrinsic_volumes`, `is_connected`, `is_disjoint`, `is_empty`,
+  `is_family`, `iso_surface`, `last_path`, `line`, `map_chain`, `mean_breadth`,
+  `medial_axis`, `medial_axis_reconstruct`, `mesh_volume`, `min_distance`, `mirror`,
+  `moments`, `moments_2nd_invar`, `moments_2nd_rel_invar`, `moments_3rd_invar`,
+  `moments_central_invar`, `morph_skeleton`, `morph_skeleton_reconstruct`,
+  `nearest_element`, `only`, `opening`, `opening_by_reconstruction`, `partition`,
+  `partition_dynamic`, `pattern_spectrum`, `perimeter_crofton`, `pixel_contour`,
+  `point_distance`, `polygon_area`, `polygon_lengths`, `project`, `rank_region`,
+  `reconstruct`, `rectangle`, `reduce_domain`, `region_thickness`, `roundness`,
+  `run_lengths`, `run_stats`, `runlength_distribution`, `scan_fill`, `select`,
+  `select_point`, `select_runs`, `select_shape`, `select_shape_std`, `signed_distance`,
+  `size_map`, `skeleton`, `skeleton_endpoints`, `skeleton_junctions`, `slice_at`,
+  `smallest_circle`, `smallest_rectangle2`, `sort_by`, `sphere`, `sphericity`,
+  `sphericity_crofton`, `split_skeleton`, `split_touching`, `surface_area`,
+  `surface_area_crofton`, `symmetric_difference`, `thickening`, `thickening_golay`,
+  `thickening_seq`, `thinning`, `thinning_golay`, `thinning_seq`, `to_labels`, `top_hat`,
+  `translate`, `transpose`, `union`, `union_all`, `zoom`.
+
+### Known issues
+
+- At non-dyadic pitches such as `0.1`, `0.7`, or `1/3`, the realrun
+  distance transform can return an incorrect
+  distance and nearest pixel. This was reproduced in `distance_transform`,
+  `signed_distance`, `hausdorff_distance`, `inner_circle`, and
+  `split_touching`. `min_distance`, `nearest_element`, and `medial_axis`
+  use the same transform. Checks at pitches `1`, `0.5`, `0.25`, and
+  `(1, 2)` found no errors. A fix is planned for 1.3.1.
+- The `medial_axis` to `medial_axis_reconstruct(squared=True)` round trip
+  can differ from the original region at pitches `0.1`, `0.7`, `1/3`, and
+  `1e-6`. This issue is under investigation.
+- Binary `erode`, `grey_dilate`, and `grey_erode` can raise `ValueError` on
+  1-D regions with a flat structuring element.
+- `dilate` does not accept the `border=` keyword supported by `erode`,
+  `opening`, and `closing`.
+- Realrun's `perimeter_crofton` uses 8 directions and differs from scikit-image's
+  4-direction default.
+- Use pitch 1 for `circularity`, `perimeter_crofton`, `surface_area_crofton`,
+  `mean_breadth`, `sphericity_crofton`, and the perimeter, breadth and surface
+  terms of `intrinsic_volumes` in 1.3.0. These measures mix frame-unit areas
+  or volumes with run-unit lengths. A 10 × 20 pixel rectangle at pitch 2
+  has a physical perimeter of 120, while `perimeter_crofton` reports 229.2
+  and `circularity` is 2.04.
+
+### Planned for 1.3.1
+
+- Returned positions. In 1.3.0, pixel `c` spans `[c, c + 1)` in run
+  coordinates, with its center at `c + 0.5`. The returned positions use
+  that convention in `centroid`, the `center<i>` fields of `features`, the
+  `center` fields of `moments`, `inner_circle`, `smallest_circle`, and
+  `smallest_rectangle2`, the vertices of `convex_hull`, `convex_hull3`,
+  `contours`, and `iso_surface`, and the endpoints of `diameter`.
+  `inner_circle` uses the pitch to choose the center pixel and returns its
+  position in run coordinates. The plan is to return positions in frame
+  units, with pixel centers at integer coordinates in the default frame.
+  Remove any call to `Frame.to_physical` applied to these results when
+  migrating to the planned API. For example, at pitch `(2, 4)` and origin
+  `(10, 20)`, pixel `(2, 3)` has a 1.3.0 centroid of `(2.5, 3.5)`.
+  Applying `Frame.to_physical` gives the physical center `(15, 34)`, the
+  planned result.
+- Position inputs. In 1.3.0, `contains`, `select_point` and
+  `point_distance` take a run-coordinate `point`, `mirror` takes a
+  run-coordinate `center`, `scan_fill` takes run-coordinate vertices in
+  `rings`, `clip` takes a run-coordinate `box`, and `translate` takes
+  a run-coordinate `offset`. The plan is to use frame units for these
+  arguments. `contains` and `select_point` are planned to use the pixel
+  containing the point. Raw runs and `RunSet.from_rows` are expected to
+  retain run coordinates. In the default frame, reusing
+  `mirror(center=H/2)` would shift the result by one pixel under the
+  planned convention. Use `center=(H - 1)/2` along an axis of length `H`
+  for the image midpoint in that frame.
+- Boxes. In 1.3.0, `bbox` gives bounds in run coordinates. The plan is
+  to express the outer pixel edges in frame coordinates and provide integer
+  pixel indices through `bbox_index`. This covers `extent`, the eight
+  functions and two `to_dense` methods that take `box` (including `clip`),
+  `clear_border`, and the `rectangle1` criterion in `select_shape_std`.
+- Empty regions. `centroid` returns `None` in 1.3.0. NaN is planned.
+- Winding. `convex_hull` and the outer ring from `contours` have opposite
+  winding in 1.3.0. Matching winding is planned.
+- Signed zero. A horizontal region can yield a `moments` angle of `-0.0`,
+  and `pattern_spectrum` can return `-0.0` in a bin. The plan is to return
+  `0.0` in these cases.
+- Units. In 1.3.0, the `area` field of `moments`, `hull_area`,
+  `hull_volume`, `surface_area`, the length from `diameter`, and the radius
+  from `smallest_circle` use run units. The plan is to report measurements
+  in frame units and use consistent units in `circularity`,
+  `perimeter_crofton`, `surface_area_crofton`, `mean_breadth`,
+  `sphericity_crofton`, and the perimeter, breadth and surface terms of
+  `intrinsic_volumes`.
+- Equivalent ellipsoid radii. The 3-D `moments` radii in 1.3.0 use the 2-D
+  formula `2 * sqrt(λ)` for covariance eigenvalues `λ`. The planned 3-D
+  formula is `sqrt(5 * λ)`.
+- Input validation. NaN thresholds and negative indices are planned to
+  raise `ValueError`. In 1.3.0, a NaN lower threshold in `select_shape`
+  selects nothing, and `select(F, -1)` selects the last element of a
+  nonempty family.
+- Return values. The plan is to use records for dict and tuple results.
+  Key lookup and tuple unpacking are expected to keep yielding the same
+  values through a warning in 1.5.0 and to be retired in 2.0.0.
+
+### Planned for 1.3.2
+
+- `grey_dilate`, `grey_erode`, `grey_opening`, and `grey_closing` return
+  float64 in 1.3.0. They keep the requested output Domain (the input Domain
+  by default), including positions with no input Domain pixel in the
+  window. For example, with a zero-radius window and an expanded output
+  Domain, such positions can contain infinite values. The plan is to
+  preserve the input dtype and omit positions whose windows contain no
+  input Domain pixels from the output Domain.
+
+Name and spelling changes are planned for 2.0.0 after a `FutureWarning` in 1.5.0.
+
 ## 1.2.11 — 2026-12-14
 
 ### 断層撮影・体積・MCP の境界値

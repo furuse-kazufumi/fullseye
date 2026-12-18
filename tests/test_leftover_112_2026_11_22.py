@@ -137,7 +137,6 @@ def test_help_cache_removes_only_stale_versions_and_touches_current(tmp_path, mo
     cache = tmp_path / "cache"
     current = Path(helpstore._extract(str(archive)))
     current_marker = current / ".complete"
-    before_touch = current_marker.stat().st_mtime
     stale = cache / ("op_help-" + "0" * helpstore.CACHE_DIGEST_HEX_CHARS)
     fresh = cache / ("op_help-" + "1" * helpstore.CACHE_DIGEST_HEX_CHARS)
     unrelated = cache / "op_help-not-a-hash"
@@ -146,14 +145,17 @@ def test_help_cache_removes_only_stale_versions_and_touches_current(tmp_path, mo
         path.mkdir(parents=True)
         (path / ".complete").write_text("", encoding="utf-8")
     now = __import__("time").time()
-    os.utime(stale / ".complete", (now - stale_days * seconds_per_day,) * 2)
+    stale_mtime = now - stale_days * seconds_per_day
+    os.utime(stale / ".complete", (stale_mtime,) * 2)
     os.utime(fresh / ".complete", (now - fresh_days * seconds_per_day,) * 2)
-    os.utime(current_marker, (now - stale_days * seconds_per_day,) * 2)
+    os.utime(current_marker, (stale_mtime,) * 2)
 
     assert Path(helpstore._extract(str(archive))) == current
     assert not stale.exists()
     assert fresh.is_dir()
-    assert current.is_dir() and current_marker.stat().st_mtime > before_touch
+    # 作成と更新が同じ時計の刻みでも、古くした印からの更新は検出できる。
+    # Compare against the backdated marker even if creation and refresh share a clock tick.
+    assert current.is_dir() and current_marker.stat().st_mtime > stale_mtime + seconds_per_day
     assert unrelated.is_dir() and other.is_dir()
     err = capsys.readouterr().err
     assert stale.name in err and fresh.name not in err and current.name not in err

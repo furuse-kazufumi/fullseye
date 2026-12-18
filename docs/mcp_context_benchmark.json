@@ -48,8 +48,8 @@
     {
       "task": "locate a part for handling",
       "tool_schema_tokens": 1165,
-      "response_tokens": 335,
-      "total_tokens": 1500,
+      "response_tokens": 410,
+      "total_tokens": 1575,
       "planned": true,
       "expected": "shape_locate",
       "expected_rank": 1,

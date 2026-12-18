@@ -72,6 +72,12 @@ _INTERNAL = {
     # numpy_compat.trapezoid is a shipped internal compatibility shim for the
     # NumPy 1/2 integration-name change; it is not a public API and remains one hidden function.
     "numpy_compat": 1,
+    # 2026-12-15 1.3.0: optional Rust routing infrastructure. Applications use
+    # the stable feature/filter facade; these functions validate and query the
+    # measured route ledger or dispatch an already-selected native candidate.
+    # optional Rust 経路の内部基盤。利用者の入口は facade であり、ここは実測台帳の
+    # 検証・照会と選択済み native candidate の dispatch だけを担う。
+    "native_gate": 6,
     # 2026-12-09 1.2.10: lazy_optional の 5 本は optional dependency を遅延 import
     # する起動用の内部部品であり、利用者向け API ではない。
     # The five lazy_optional callables are startup infrastructure for optional imports,
@@ -573,7 +579,9 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-10 FIXBH3/11 の入力検査で baseline.validate_cfg と
 # fslib.check_nonnegative_count の内部補助 2 本を追加した後の実測は 1632。
 # 2026-12-10 FIXBH14 の Value Inspector の内部補助 3 本を追加した後の実測は 1635。
-_HIDDEN_FUNCTIONS_TODAY = 1635
+# 2026-12-15 1.3.0: native_gate の台帳検証・照会 6 本を上の _INTERNAL に分類し、
+# native_filters の dispatch は private 名にした後、この checkout で _hidden_total() を実測して 1641。
+_HIDDEN_FUNCTIONS_TODAY = 1641
 
 
 def _hidden_total():

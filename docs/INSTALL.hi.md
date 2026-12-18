@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — पूरी गाइड"
 description: "Fullseye के installation विकल्प, optional dependencies और verification steps।"
 lang: hi
 ---
-<!-- i18n-source-sha: 24670361950b -->
+<!-- i18n-source-sha: 470b74767966 -->
 # Installation / Environment Setup — पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -36,7 +36,7 @@ Standard install में सीधे `numpy`, `scipy`, `threadpoolctl`, `PySi
 |---|---|
 | Python | **3.11** (`pyproject.toml` में `requires-python = ">=3.11"` set है; development और testing 3.11 पर होती है) |
 | चलाने का command | Windows: `py -3.11` / Linux: `python3.11` |
-| Standard dependencies | `numpy>=1.23`, `scipy>=1.10`, `PySide6-Essentials>=6.5,!=6.12.0`, `Pillow>=13.0` (`pip install -e .` से अपने-आप install होती हैं) |
+| Standard dependencies | `numpy>=2.0`, `scipy>=1.13`, `PySide6-Essentials>=6.5,!=6.12.0`, `Pillow>=13.0` (`pip install -e .` से अपने-आप install होती हैं) |
 | OS | Windows 10/11, Linux (embedded सहित)। जहाँ Python चलता है, वहाँ macOS पर भी काम करता है |
 
 ---
@@ -57,16 +57,16 @@ py -3.11 -m pip install -e .            # standard: Python API + Studio + Pillow
 | Extra | pyproject.toml द्वारा जोड़ी गई dependencies |
 |---|---|
 | `native` | — |
-| `opencv` | `opencv-python>=4.8.1.78` |
+| `opencv` | `opencv-python>=4.10.0.84` |
 | `skimage` | — |
 | `pil` | — |
 | `yaml` | `PyYAML>=6.0` |
-| `wavelets` | `PyWavelets>=1.4` |
+| `wavelets` | `PyWavelets>=1.6` |
 | `gpu` | `torch>=2.13`<br>`kornia>=0.9`<br>`cupy-cuda12x>=14; platform_system != 'Darwin'` |
 | `gi` | `mitsuba>=3.5` |
 | `extra` | `mahotas>=1.4`<br>`SimpleITK>=2.2` |
 | `gui` | — |
-| `handpose` | `mediapipe>=0.10` |
+| `handpose` | `mediapipe>=0.10.30` |
 | `video` | — |
 | `audio` | — |
 | `volume` | `SimpleITK>=2.2` |
@@ -85,9 +85,11 @@ py -3.11 -m pip install -e .            # standard: Python API + Studio + Pillow
 | `mqtt` | — |
 | `opcua` | — |
 | `dev` | `pytest>=9.0.3`<br>`pytest-cov>=4`<br>`ruff>=0.4`<br>`pytest-timeout>=2.3`<br>`hypothesis>=6.100`<br>`pytest-randomly>=3.15`<br>`pytest-xdist>=3.5`<br>`pip-audit>=2.7` |
-| `all-cpu` | `opencv-python>=4.8.1.78`<br>`PyWavelets>=1.4`<br>`mitsuba>=3.5`<br>`mahotas>=1.4`<br>`SimpleITK>=2.2`<br>`mediapipe>=0.10`<br>`pye57>=0.4`<br>`astropy>=7.0` |
-| `all` | `opencv-python>=4.8.1.78`<br>`PyWavelets>=1.4`<br>`torch>=2.13`<br>`kornia>=0.9`<br>`cupy-cuda12x>=14; platform_system != 'Darwin'`<br>`mitsuba>=3.5`<br>`mahotas>=1.4`<br>`SimpleITK>=2.2`<br>`mediapipe>=0.10`<br>`pye57>=0.4`<br>`astropy>=7.0` |
+| `all-cpu` | `opencv-python>=4.10.0.84`<br>`PyWavelets>=1.6`<br>`mitsuba>=3.5`<br>`mahotas>=1.4`<br>`SimpleITK>=2.2`<br>`mediapipe>=0.10.30; platform_system != 'Darwin' or platform_machine == 'arm64'`<br>`pye57>=0.4`<br>`astropy>=7.0` |
+| `all` | `opencv-python>=4.10.0.84`<br>`PyWavelets>=1.6`<br>`torch>=2.13`<br>`kornia>=0.9`<br>`cupy-cuda12x>=14; platform_system != 'Darwin'`<br>`mitsuba>=3.5`<br>`mahotas>=1.4`<br>`SimpleITK>=2.2`<br>`mediapipe>=0.10.30; platform_system != 'Darwin' or platform_machine == 'arm64'`<br>`pye57>=0.4`<br>`astropy>=7.0` |
 <!-- extras-table:end -->
+
+Intel Mac (macOS x86_64) पर handpose उपलब्ध नहीं है, क्योंकि MediaPipe 0.10.30 और उसके बाद के संस्करणों के लिए Intel Mac wheel नहीं है।
 
 
 Studio की standard requirement `PySide6-Essentials>=6.5,!=6.12.0` है। Linux पर SIGABRT दोहराए जाने के कारण version 6.12.0 को बाहर रखा गया है।

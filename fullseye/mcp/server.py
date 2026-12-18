@@ -4649,11 +4649,18 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             lines = []
             for op in r["ops"]:
                 purpose = " ".join(op.get("summary", "").replace("\n", " ").split()[:12]) or "目的説明なし"
+                speed = op.get("speed_conditions") or []
+                speed_parts = []
+                for row in speed:
+                    summary = str((row.get("summary") or {}).get("en", row.get("summary", "")))
+                    package = str((row.get("conditions") or {}).get("native_package", ""))
+                    speed_parts.append((package + ": " if package and package not in summary else "") + summary)
+                speed_text = " | speed: " + " / ".join(speed_parts) if speed_parts else ""
                 aliases = op.get("same_as") or []
                 alias_text = (" = " + " = ".join(aliases)) if aliases else ""
                 lines.append("%s%s | %s → %s | %s | next: %s" %
                              (op["name"], alias_text, op.get("in_sort") or "?",
-                              op.get("out_sort") or "?", purpose, op.get("next_call", "?")))
+                              op.get("out_sort") or "?", purpose + speed_text, op.get("next_call", "?")))
             for op in r.get("retry_ops", []):
                 lines.append("retry[%s]: %s | %s → %s | next: %s" %
                              (op["retry_query"], op["name"], op.get("in_sort") or "?",

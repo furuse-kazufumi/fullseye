@@ -52,6 +52,10 @@ CHAIN = [
     #   spec を足して回し忘れても誰も気づけなかった)。
     (["gen_auto_specs_data.py"], "auto_specs_data.py(data/auto_specs/*.json の wheel 同梱用ミラー)"),
     (["tools/gen_sbom.py"], "docs/sbom/fullseye.cdx.json(pyproject.toml の宣言依存、未解決の CycloneDX SBOM)"),
+    (["tools/native_license_report.py", "--manifest-path", "rust/fullseye_native/Cargo.toml",
+      "--output", "rust/fullseye_native/THIRD_PARTY_NOTICES.md", "--sbom-output",
+      "rust/fullseye_native/SBOM.cdx.json"],
+     "Rust wheel の cargo metadata 由来ライセンス表と CycloneDX SBOM"),
     (["tools/sync_figure_provenance.py"], "docs/articles/assets/poc/**/figures.json(公開図の出典欄を監査台帳から同期)"),
     (["tools/license_audit.py"], "docs/licenses の棚卸し + THIRD_PARTY_NOTICES.md + wheel 用の写し"),
     # ★2026-11-03: GPU の台帳 2 本は op ノートより前に。op ノートの GPU 欄は gpu_route(この 2 本と許可リスト)
@@ -59,6 +63,7 @@ CHAIN = [
     #   (registry を組むときに op_knob.json を読むが、表の中身には入らない —— ORDER_EXEMPT)。
     (["tools/gen_device_rules.py"], "fullseye/data/DEVICE_RULES.json(device=auto の実測規則と許可リストの道)"),
     (["tools/gen_accel_use.py"], "fullseye/data/GPU_ACCEL_USE.json(手書き経路の場面: 領域の解析の族の実測から)"),
+    (["tools/gen_speed_rules.py"], "fullseye/data/SPEED_RULES.json(実測した native/fusion/RLE speed conditions)"),
     # ★`tools/` の外にある唯一の生成物。だから取りこぼしていた ——
     # 生成器を `tools/*.py` で探す限り、これは永久に見つからない。
     # ★2026-10-15: 16 番目から 2 番目へ上げた。入力は registry だけ(他の段の生成物を
@@ -182,6 +187,8 @@ CHAIN = [
 OUTPUTS = {
     "gen_auto_specs_data.py": ["auto_specs_data.py"],
     "tools/gen_sbom.py": ["docs/sbom/fullseye.cdx.json"],
+    "tools/native_license_report.py": ["rust/fullseye_native/THIRD_PARTY_NOTICES.md",
+                                         "rust/fullseye_native/SBOM.cdx.json"],
     "tools/sync_figure_provenance.py": ["docs/articles/assets/poc/*/figures.json"],
     "tools/license_audit.py": ["docs/licenses/DEPENDENCY_INVENTORY.md",
                                 "docs/licenses/THIRD_PARTY_INVENTORY.md",
@@ -256,6 +263,7 @@ OUTPUTS = {
     "tools/gen_device_rules.py": ["fullseye/data/DEVICE_RULES.json"],
     "tools/gen_gpu_routes.py": ["docs/perf/pipeline_routes.json", "docs/perf/pipeline_routes.md"],
     "tools/gen_accel_use.py": ["fullseye/data/GPU_ACCEL_USE.json"],
+    "tools/gen_speed_rules.py": ["fullseye/data/SPEED_RULES.json"],
     # 2026-10-23: 手で列挙していて #116 の文献 4 本が漏れ、regen が exit 1(--check は緑)だった。
     #   件数を打ち直す文献ノートの実ファイルと合わせる(OSS_LANDSCAPE.md は gen_oss_landscape.py の生成物、
     #   oss_landscape_notes.md は手書きの注で、どちらもこの段は書かない)。
@@ -349,8 +357,10 @@ READS = {
         "docs/perf/pipeline_routes.md",                 # 題だけ(ORDER_EXEMPT)
         "docs/MCP.md"],                                 # 題だけ(ORDER_EXEMPT、2026-11-05)
     # op ノートの GPU 欄・索引の gpu 欄は gpu_route(規則表の許可リストの道と場面の台帳)から書く
+    "tools/gen_speed_rules.py": ["fullseye/data/GPU_ACCEL_USE.json"],
     "tools/gen_mcp_data.py": ["docs/OP_INDEX.json", "docs/ops/*", "fullseye/data/DEVICE_RULES.json",
-                              "fullseye/data/GPU_ACCEL_USE.json", "fullseye/data/OP_GRAPH.json"],
+                              "fullseye/data/GPU_ACCEL_USE.json", "fullseye/data/OP_GRAPH.json",
+                              "fullseye/data/SPEED_RULES.json"],
     "tools/gen_op_facets.py": ["docs/OP_INDEX.json", "docs/ops/families.json",
                                   "docs/ops/families_timing.json"],
     "tools/gen_recipe_index.py": ["fullseye/data/OP_SEARCH.json", "fullseye/data/OP_GRAPH.json", "fullseye/data/OP_INDEX.json"],
@@ -491,6 +501,28 @@ _IMAGE_REASON = ("画像・動画の書き手。PNG/GIF のバイトは Pillow �
 _SPIKE_REASON = ("スパイク(実験)の記録。spikes/out_gallery/ の図は当時の証跡として凍結してあり、"
                  "再描画(matplotlib / GUI)はバイトが変わる。")
 EXCLUDED = {
+    # ---- 2026-12-15: realrun の機種依存ベンチ / machine-dependent realrun benches ----
+    "tools/bench_realrun.py": (
+        "Machine- and load-dependent benchmark; optional native and first-version builds are inputs, "
+        "and it writes only the user-selected --out file. Run it manually."),
+    "tools/calibrate_realrun_costs.py": (
+        "Machine-dependent timing calibration that prints candidate COSTS for human review; it does "
+        "not own a reproducible checked-in output."),
+    "tools/realrun_bench/rrb_family.py": (
+        "Machine- and load-dependent standalone family benchmark; JSONL and tables are manually named "
+        "measurements, not deterministic repository outputs."),
+    "tools/realrun_bench/rrb_core.py": (
+        "Machine- and load-dependent standalone core-structure benchmark; its caller-selected JSONL "
+        "is measured evidence, not a deterministic repository output."),
+    "tools/realrun_bench/rrbench.py": (
+        "Machine- and load-dependent standalone benchmark; its JSONL and table outputs are evidence "
+        "captured explicitly, not regen_all products."),
+    "tools/realrun_dense_breakdown.py": (
+        "Machine-dependent allocation, page-fault and kernel timing probe; its optional JSONL is a "
+        "manually named measurement."),
+    "tools/realrun_layout_report.py": (
+        "Report over manually captured, machine-dependent benchmark JSONL; there is no canonical input "
+        "or checked-in output for regen_all."),
     # ---- 2026-11-23: Studio 1.2.0 の共通の門の一方向の台帳(PR #340 の CI で未分類と出た) ----
     "tools/studio_interaction_ledger.py": ("Studio 1.2.0 の共通の門(tests/test_studio_interaction_gates_2026_11_13.py)が"
                                            "見つけた件数の一方向の台帳 tests/data/studio_interaction_ledger.json を書く道具。"
@@ -814,6 +846,18 @@ EXCLUDED = {
 #: だから**釣れたものは全部ここに名前と理由を書いて外す**(印は緩めない)。
 _OUT_REASON = "出力は out/(gitignore)で、コミット物を書かない。"
 NOT_A_GENERATOR = {
+    # ---- 2026-12-15: realrun のビルド・ベンチ補助 / realrun build and bench helpers ----
+    "tools/build_realrun_native.py": (
+        "Build helper for the optional native library; it writes only git-ignored platform binaries."),
+    "tools/realrun_bench/adapters/example_subprocess.py": (
+        "Benchmark adapter library that exchanges temporary files; it is not a repository generator."),
+    "tools/realrun_bench/examples/external_dense.py": (
+        "Example benchmark worker that reads and writes caller-selected temporary exchange files."),
+    "tools/realrun_bench/rrb_exchange.py": (
+        "Importable exchange-format library used by benchmarks and adapters, not a generator entry point."),
+    "tools/bench_spd6d_features.py": ("SIFT/ORB の Python・Rust・OpenCV 経路を交互に実測するベンチ。"
+                                       "書くのは必須の --output で指定した repo 外の生ログで、"
+                                       "時間は機械と負荷で変わるため生成鎖には入れない。"),
     "tools/poc_collection_pages.py": "共有ページ部品。生成器から呼ばれる同期・描画関数だけを持ち、単体ではリポジトリの生成物を書かない。",
     "tools/gpu_parity_audit.py": "CPU/torch/CUDA の小さな parity を監査する道具。%s" % _OUT_REASON,
     # ---- 2026-11-10: CI の道具(PR のテストの選択・依存の版の比較・全数の失敗の記録)。CI の作業場にだけ書く ----

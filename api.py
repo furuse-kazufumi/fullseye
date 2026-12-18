@@ -343,6 +343,8 @@ from deformreg import (  # noqa: E402,F401
 # 既知の変換・既知の変形場で対を作る側(精度の表・地図の真値の作り方そのもの)なので公開経路に載せる。
 from featmatch import (  # noqa: E402,F401
     synthetic_scene, warp_homography, corner_error, condition_homography,
+    features_sift_fast, features_orb_fast, features_match_fast,
+    native_routes, native_route_status, clear_native_routes,
 )
 from intensityreg import warp_parametric, synthesize_moving, smooth_test_field  # noqa: E402,F401
 from pose import pose_descriptor, skeleton_nodes, principal_axis  # noqa: E402,F401

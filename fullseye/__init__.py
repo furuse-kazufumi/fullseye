@@ -182,6 +182,8 @@ with warnings.catch_warnings():
         set_match_template, FAILED_BACKENDS, ambiguous_aliases, reset_gpu, gpu_open_ops,
         reset_fast, fast_open_ops, MissingBackendError, UnknownOperatorError, MissingDependencyError,
         read_image, write_image, RT, REGISTRY, __version__, version,
+        features_sift_fast, features_orb_fast, features_match_fast,
+        native_routes, native_route_status, clear_native_routes,
         stereo, disparity_map, disparity_subpixel, lr_consistency,
         depth_from_disparity, reproject_to_points,
         census_transform, disparity_census, disparity_sgm,

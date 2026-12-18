@@ -64,10 +64,12 @@ def render_brain(eb: eyebrain.EyeBrain, x: np.ndarray, stim: np.ndarray, peak: f
     return np.asarray(V)[0]
 
 
-def response_centroid(eb: eyebrain.EyeBrain, X: np.ndarray, stim: np.ndarray) -> np.ndarray:
-    """刺激ノードを除いた視葉ニューロンの |x| 重みつき重心(soma 座標)。"""
+def response_centroid(eb: eyebrain.EyeBrain, X: np.ndarray, stim: np.ndarray,
+                      input_floor: float = 0.0) -> np.ndarray:
+    """刺激を除いた視葉応答の重心。Return the optic-lobe response centroid above a relative input floor."""
     A = np.abs(X).max(axis=0)
-    A[stim > 0] = 0.0
+    floor = float(np.max(stim)) * float(input_floor)
+    A[stim > floor] = 0.0
     A[eb.node_col < 0] = 0.0
     w = A / max(A.sum(), 1e-12)
     return w @ eb.P
@@ -151,7 +153,11 @@ def main() -> int:
             if not (stim > 0).any():
                 continue
             X = eb.run_wave(stim, steps=6)
-            xs_b.append(lo); cx_b.append(response_centroid(eb, X, stim)[1])       # 像の左右は soma の y に写る
+            # Use the same half-LSB black floor for float and quantized inputs. Otherwise an
+            # arbitrarily small positive Gaussian tail is classified as input only before
+            # rounding, so the centroid compares different node sets rather than precision.
+            # 連続値と量子化値で共通の 8-bit 半 LSB 黒レベルを使い、同じノード集合を比較する。
+            xs_b.append(lo); cx_b.append(response_centroid(eb, X, stim, input_floor=0.5 / 255.0)[1])
         return float(abs(np.corrcoef(xs_b, cx_b)[0, 1])) if len(xs_b) >= 3 else float("nan")
     bits_list = [1, 2, 3, 4, 6, 8]
     corr_bits = [retinotopy_from_images(b) for b in bits_list]

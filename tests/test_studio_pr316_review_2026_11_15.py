@@ -691,6 +691,31 @@ def test_the_table_count_follows_the_tables_own_limits():
 # --------------------------------------------------------------------------- #
 # 「実装を見る」: 選んだ op の枝                                                    #
 # --------------------------------------------------------------------------- #
+def _registered_native_filter_ops(names):
+    """Read the selected implementations against the runtime route table / 実際の経路表と照合する。"""
+    import ast
+
+    from native_filters import _SUPPORTED
+
+    ops = set()
+    routes = set()
+    for name in names:
+        parsed = studio._impl_function(name)
+        if parsed is None:
+            continue
+        body = studio._kind_branch(*parsed) or studio._impl_body(parsed[0])
+        for stmt in body:
+            for call in ast.walk(stmt):
+                if (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+                        and call.func.id in {"_try_native_filter", "_try_apply"}
+                        and call.args and isinstance(call.args[0], ast.Constant)
+                        and call.args[0].value in _SUPPORTED):
+                    routes.add(call.args[0].value)
+                    ops.add(name)
+    assert routes == set(_SUPPORTED)
+    return ops
+
+
 def test_show_the_implementation_is_the_selected_ops_own_branch():
     """直す前: sobel_amp で押すと、族で共有する関数の全文(sobel_dir・prewitt・roberts・kirsch・frei の枝と内部の検証
     メモまで 1,738 字)、rotate_image・zoom_image_factor・mirror_image は 6,026 字が 1 段落で出た。"""
@@ -703,9 +728,19 @@ def test_show_the_implementation_is_the_selected_ops_own_branch():
     assert "ndimage.rotate" in rot and "affine_transform" not in rot and len(rot) < 300, rot
     # 族で共有していない関数は、従来どおり(最初の return の式)
     assert studio.op_impl_source("gaussian", None) == "ndimage.gaussian_filter(v, sigma=0.3 + 2.7 * a, mode=_border(b))"
+    # Show the Python reference for each route / 全経路で Python 参照実装を表示する。
+    names = [r["name"] for r in api.list_ops()]
+    native_ops = _registered_native_filter_ops(names)
+    assert native_ops
+    for name in sorted(native_ops):
+        source = studio.op_impl_source(name, None)
+        assert source and "native" not in source.lower() and "_try_apply" not in source, (name, source)
+    for name in ("gauss_filter", "gauss_image"):
+        assert studio.op_impl_source(name, None) == (
+            "x = np.asarray(v, np.float64); return ndimage.gaussian_filter(x, 0.3 + 2.7 * a)"
+        )
     assert studio.op_impl_source("no_such_op_xyz") == ""
     # 全部の op: 族で共有する関数のうち、枝を取り出せた割合(取り出せない物は従来の全文に戻る)
-    names = [r["name"] for r in api.list_ops()]
     assert len(names) > 500
     shared = [n for n in names if studio._impl_function(n) is not None
               and studio._dispatch_vars(*studio._impl_function(n))]

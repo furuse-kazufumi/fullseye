@@ -207,6 +207,20 @@ def test_browser_matches_gs_render(torus, tmp_path):
     hc = _chrome()
     if hc is None:
         pytest.skip("Chrome / Chromium not found")
+    # Chrome may create the port file before releasing its Windows write lock.
+    # Windows では存在確認直後の一時ロックを「未準備」として再試行する。
+    class LockedThenReady:
+        calls = 0
+
+        def read_text(self, **_kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                raise PermissionError("Chrome still owns the file")
+            return "9222\n/devtools/browser/id\n"
+
+    port_file = LockedThenReady()
+    assert hc._devtools_port(port_file) is None
+    assert hc._devtools_port(port_file) == 9222
     W, H = 240, 180
     r = gsviewer.gs_viewer_html(torus, tmp_path / "ok.html", lang="en")
     cam = r["camera"]

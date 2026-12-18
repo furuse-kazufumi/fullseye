@@ -41,6 +41,12 @@ connected_components = lazy_attribute("scipy.sparse.csgraph", "connected_compone
 
 __all__ = ["estimate_normals", "orient_normals", "estimate_oriented_normals"]
 
+
+def _csr_traversal_indices(matrix) -> tuple[np.ndarray, np.ndarray]:
+    """CSR の走査用端点を int64 にする / Return int64 CSR traversal arrays."""
+    return (np.asarray(matrix.indptr, dtype=np.int64),
+            np.asarray(matrix.indices, dtype=np.int64))
+
 # 種の向き付けで「基準方向と法線が(ほぼ)直交=向きが原理的に定まらない」と判定する
 # コサインしきい値。単位法線どうしの内積は無次元(コサイン)なのでスケール不変。
 _PERP_COS = 0.1
@@ -231,7 +237,10 @@ def _orient_normals_from_idx(P: np.ndarray, N: np.ndarray, idx: np.ndarray,
     W = W.maximum(W.T)                            # 無向グラフへ対称化
     mst = minimum_spanning_tree(W)                # 分断時は最小全域森
     M = (mst + mst.T).tocsr()                     # 無向隣接
-    indptr, indices = M.indptr, M.indices
+    # SciPy often stores CSR offsets as int32. Traverse through int64 copies so
+    # Python-int endpoint arithmetic cannot wrap under NumPy 2 / NEP 50.
+    # SciPy の CSR 端点を int64 化し、Python 整数との演算での折り返しを防ぐ。
+    indptr, indices = _csr_traversal_indices(M)
 
     ncomp, labels = connected_components(M, directed=False)
     centroid = P[valid].mean(0)
