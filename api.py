@@ -4034,11 +4034,11 @@ def ledger_rows() -> list[dict]:
     """Rows for the typed-ledger tier (``opassist._LEDGERS``), shaped like ``_rows()``.
 
     ★2026-09-25(外部レポート 第 58 報 N218 の一次検証から): ``list_ops()`` は
-    レジストリと n-ary しか並べず、**型付き台帳の 1,238 op(msa / gum / spc /
+    レジストリと n-ary しか並べず、**型付き台帳の op(当時 1,238、1.3.1 では 2,889。msa / gum / spc /
     stroke / halftone / optics / 3d …)を 1 つも返していなかった**。同じ欠陥は
     機械可読索引の側で 2026-09-15 に塞がれている(``imgevolve._ledger_rows``)のに、
     Python から呼ぶ探索関数だけが取り残されていた —— **片側だけ塞がった穴**である。
-    「op を並べる」と名乗る関数が黙って 1,238 op を落とすと、返った件数を数えた人は
+    「op を並べる」と名乗る関数が黙って 1,238 op(当時)を落とすと、返った件数を数えた人は
     「無い」と結論する([[feedback_registered_only_gates_miss_unregistered]])。
 
     台帳は ``fullseye.op_find``(語幹検索)・``fullseye.ledger``(属性呼び出し)・
@@ -4084,8 +4084,8 @@ def list_ops(sort: str | None = None, search: str | None = None,
     focus is unchanged for every existing caller) appends the general-algorithm tier.
 
     ★*include_ledger* (default False, same reason) appends the **typed-ledger tier** —
-    1,238 ops (``msa_*`` / ``gum_*`` / ``spc_*`` / ``stroke_*`` / optics / 3-D …) that
-    this function returned **nowhere** until 2026-09-25. Without it the count here is the
+    2,889 ops as of 1.3.1 (``msa_*`` / ``gum_*`` / ``spc_*`` / ``stroke_*`` / optics / 3-D …) that
+    this function returned **nowhere** until 2026-09-25 (1,238 ops then). Without it the count here is the
     image vocabulary (registry + n-ary), NOT the op count of the package: the machine-readable
     index (``docs/OP_INDEX.json``, what the CLI and MCP read) lists all four tiers. The ledger
     was always reachable through :func:`op_find`, :func:`op_assist` and ``fullseye.ledger`` —
