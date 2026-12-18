@@ -245,7 +245,12 @@ def cmd_ops(a):
     ledger = _api.ledger_rows()
     kw = _api._fold(a.search or "")                      # 大小とアクセントを畳む(GenSpark N85 / N132)
 
-    shown = rows + (ledger if a.include_ledger else [])
+    # A search or a sort filter looks in every tier: "0 ops match" must never be a statement about the image vocabulary
+    # alone (2026-12-18: `ops --search telecentric` said 0 while 7 ops exist; 2,889 of 3,853 ops are typed-ledger).
+    # A plain listing keeps the image vocabulary, and says how many ops it leaves out.
+    # 検索語や型の絞り込みがあれば全層を探す。素の一覧だけは従来の画像の語彙で、省いた件数を示す。
+    _all_tiers = bool(a.include_ledger or kw or a.sort) and not a.image_only
+    shown = rows + (ledger if _all_tiers else [])
     def _hit(r):
         if a.sort:
             from fullseye.opsearch import normalize_sort
@@ -265,10 +270,11 @@ def cmd_ops(a):
               % (r["name"], r["in_sort"] or "-", r["out_sort"] or "-", r["halcon"] or "-",
                  r["tier"], r["category"]))
     print("--- %d ops match ---" % sum(1 for r in shown if _hit(r)))
-    if not a.include_ledger:
+    if not _all_tiers:
         hidden = sum(1 for r in ledger if _hit(r))
         if hidden:
-            print("--- %d typed-ledger matches omitted; rerun with --include-ledger ---" % hidden)
+            print("--- %d more ops are in the typed ledger (not listed here); add --include-ledger to list all %d,"
+                  " or give --search to look in every tier ---" % (hidden, len(rows) + len(ledger)))
     return 0
 
 
@@ -931,7 +937,9 @@ def _main() -> int:
     p.add_argument("--sort", type=str, default="",
                    help="input sort (choices: %s)" % sort_choices)
     p.add_argument("--include-ledger", action="store_true",
-                   help="型付き台帳の op も並べる(既定は画像の語彙だけ)")
+                   help="型付き台帳の op も並べる(--search / --sort を付けた時は既定で全層を探す)")
+    p.add_argument("--image-only", action="store_true",
+                   help="画像の語彙(レジストリと n-ary)だけを探す・並べる(従来の挙動)")
     p.set_defaults(fn=cmd_ops)
 
     p = sub.add_parser("has", help="is a HALCON op implemented + how to call it")
