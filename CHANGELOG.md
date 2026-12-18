@@ -5,6 +5,38 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.1 — 2026-12-18
+
+### `fullseye ops`: a search looks in every tier
+
+- `fullseye ops --search <word>` and `fullseye ops --sort <kind>` now look in every tier of the
+  index, the typed ledger included. They used to look only in the image vocabulary (964 ops), so
+  `fullseye ops --search telecentric` answered "0 ops match" although seven typed-ledger ops
+  match. 2,889 of the 3,853 ops in the index are typed-ledger ops.
+- `fullseye ops` without a search still lists the image vocabulary (964 ops). It now ends with a
+  line that says how many more ops are in the typed ledger and how to reach them
+  (`--include-ledger` to list all of them, `--search` to look in every tier).
+- New flag `--image-only`: keeps a search or a `--sort` listing to the image vocabulary, which
+  is what these two options did before.
+
+### Studio: open files named on the command line
+
+- `fullseye-studio [FILE ...]` opens an image, a saved pipeline (`.json`) and a Python program
+  (`.py`) at start, at most one of each kind. The program is opened and is never run.
+- The paths are checked before the window opens. A path that does not exist, a folder, a file
+  type Studio does not open from the command line, or two files of one kind stops the start with
+  exit code 2 and a message, and nothing is opened. File paths cannot be combined with the
+  shortcut options (`--install-shortcuts`, `--desktop`, `--remove-shortcuts`): exit code 2.
+
+### Documentation
+
+- README: how to start Studio — the `fullseye-studio` command, `python -m studio` (or
+  `py -m studio`) for a shell that does not find the command, opening files from the command
+  line, and the Start-menu entry that the first start adds.
+- `help(fullseye.list_ops)` gave the size of the typed-ledger tier as 1,238 ops. That was the
+  count on 2026-09-25 (0.2.3); the tier has 2,889 ops. The docstrings of `list_ops` and
+  `ledger_rows` now give the current count and say which date the old one belongs to.
+
 ## 1.3.0 — 2026-12-17
 
 ### Native routing (inactive in this release)
