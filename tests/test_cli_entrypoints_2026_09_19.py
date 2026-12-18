@@ -209,19 +209,30 @@ def _assert_a_zero_is_not_a_silent_zero(out: str) -> None:
     同日に塞がれており、**この一覧だけが 3 面目として残っていた**。
     """
     assert "0 ops match" in out, out[-200:]
-    assert "typed-ledger matches omitted" in out, (
+    assert "more ops are in the typed ledger" in out, (
         "当たりが台帳に在るのに、一覧が黙って 0 件と答えている: %s" % out[-200:])
 
 
 def test_a_search_that_only_hits_the_ledger_says_so(monkeypatch, capsys):
-    _assert_a_zero_is_not_a_silent_zero(_ops_out(monkeypatch, capsys, "--search", "msa"))
+    # --image-only is the old image-vocabulary view: a 0 there must still say what it leaves out.
+    _assert_a_zero_is_not_a_silent_zero(_ops_out(monkeypatch, capsys, "--search", "msa", "--image-only"))
+
+
+def test_a_search_looks_in_every_tier_by_default(monkeypatch, capsys):
+    """2026-12-18: `ops --search telecentric` said 0 ops match while 7 exist (2,889 of 3,853 ops are typed-ledger).
+    A search must find them without a flag. / 検索は旗なしで全層を探す。"""
+    out = _ops_out(monkeypatch, capsys, "--search", "telecentric")
+    assert "telecentric_lens" in out and "telecentricity_error" in out
+    assert "--- 0 ops match ---" not in out
+    out = _ops_out(monkeypatch, capsys, "--search", "msa")
+    assert "msa_gauge_rr" in out
 
 
 def test_the_silent_zero_gate_catches_a_listing_that_hides_the_ledger(monkeypatch, capsys):
     """★門を壊して確かめる —— 添え書きを消した出力は落ちること。"""
-    out = _ops_out(monkeypatch, capsys, "--search", "msa")
+    out = _ops_out(monkeypatch, capsys, "--search", "msa", "--image-only")
     with pytest.raises(AssertionError):
-        _assert_a_zero_is_not_a_silent_zero(out.replace("typed-ledger matches omitted", "(removed)"))
+        _assert_a_zero_is_not_a_silent_zero(out.replace("more ops are in the typed ledger", "(removed)"))
 
 
 def test_the_ledger_is_reachable_from_the_listing(monkeypatch, capsys):
