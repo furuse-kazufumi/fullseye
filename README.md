@@ -195,6 +195,12 @@ fullseye setup --yes         # try every remaining backend independently + RAG; 
 # from a checkout: pip install -e .   (compatibility extras remain available: .[opencv] .[gpu] ...)
 ```
 
+**Start Studio** (the GUI): `fullseye-studio`. If your shell says the command is not found (the Python `Scripts`
+folder is not on `PATH`, common on Windows), use the Python you installed with: `python -m studio` (or `py -m studio`).
+Give it files to open at start: `fullseye-studio photo.png pipeline.json program.py` (one image, one saved pipeline and/or
+one `.py` program; a `.py` is opened in the Program box, never run). The first start also adds Fullseye Studio to the
+Start menu.
+
 `gui` remains a compatibility alias, so `pip install "fullseye[gui]"` still works but adds no
 duplicate dependency. `PySide6-Essentials` provides Studio's required Qt modules; its optional 3-D
 surface and audio playback features stay unavailable when their Qt add-ons are not installed. The
