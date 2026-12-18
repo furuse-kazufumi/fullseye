@@ -1,0 +1,209 @@
+"""初回案内の実行・同期・配布契約 / First-run command, drift and packaging contracts."""
+import argparse
+import importlib
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+import tomllib
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+SCRIPTS = PROJECT["scripts"]
+DISPATCH = """
+import importlib
+import sys
+entry, prog = sys.argv[1:3]
+sys.argv = [prog, *sys.argv[3:]]
+module, attr = entry.split(":")
+raise SystemExit(getattr(importlib.import_module(module), attr)())
+"""
+
+OFFLINE = """
+import runpy
+import sys
+
+qt = {"PySide6", "PySide2", "PyQt6", "PyQt5", "shiboken6", "qtpy"}
+blocked = []
+
+class RefuseQt:
+    def find_spec(self, name, *args):
+        if name.split(".")[0] in qt:
+            blocked.append(name)
+            raise ImportError(name)
+
+def audit(event, args):
+    # ホスト名の取得はローカル / Querying the local hostname does not use the network.
+    if (event.startswith("socket.") and event != "socket.gethostname") or event == "webbrowser.open":
+        blocked.append(event)
+        raise RuntimeError(event)
+
+sys.meta_path.insert(0, RefuseQt())
+sys.addaudithook(audit)
+try:
+    runpy.run_module("fullseye", run_name="__main__", alter_sys=True)
+except SystemExit as exc:
+    assert not blocked, blocked
+    assert not qt.intersection(name.split(".")[0] for name in sys.modules)
+    raise SystemExit(exc.code)
+"""
+
+
+def child(*args, cwd=ROOT, **env):
+    """隔離した Python 子プロセスで入口を呼ぶ / Invoke an entry in an isolated Python child."""
+    return subprocess.run(
+        [sys.executable, *args], cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
+        env=dict(os.environ, PYTHONPATH=str(ROOT), FULLSEYE_NO_SHORTCUTS="1",
+                 PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1", **env), timeout=120,
+    )
+
+
+def checked(result):
+    assert result.returncode == 0, (result.args, result.stdout, result.stderr)
+    return result.stdout
+
+
+@pytest.fixture(scope="module")
+def pages():
+    return {
+        mode: checked(child("-m", "fullseye", *args, FULLSEYE_LANG="en"))
+        for mode, args in (("welcome", ()), ("human", ("guide",)), ("llm", ("guide", "--for-llm")))
+    }
+
+
+def test_generated_guide_outputs_match(pages):
+    from tools.gen_first_run import render_readme
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert readme == render_readme(readme)
+    assert pages["llm"] == (ROOT / "fullseye" / "llms.txt").read_text(encoding="utf-8")
+
+
+def test_agent_guide_uses_the_live_tool_catalog(pages):
+    from fullseye.mcp.server import handle_tools_list
+
+    workflow, tool_list = pages["llm"].split("### MCP tools\n", 1)
+    listed = re.findall(r"^- `(fullseye_\w+)`$", tool_list, re.M)
+    actual = [tool["name"] for tool in handle_tools_list({"profile": "full"})["tools"]]
+    assert listed and listed == actual
+    used = set(re.findall(r"`(fullseye_\w+)`", workflow))
+    assert {"fullseye_find_ops", "fullseye_export_json"} <= used <= set(actual)
+
+
+def _documented_commands(pages):
+    # シェルのコードブロックとインラインの入口を検査 / Read fenced commands and inline entry points.
+    starts = r"(?:fullseye(?:-(?:studio|mcp|rag))?(?= |`)|python -m )"
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    block = readme.split("<!-- first-run:start -->")[1].split("<!-- first-run:end -->")[0]
+    commands = set()
+    for page in (pages["human"], pages["llm"], block):
+        for shell in re.findall(r"```sh\n(.*?)\n```", page, re.S):
+            commands.update(shell.splitlines())
+        commands.update(re.findall(rf"`({starts}[^`\n]*)`", page))
+    for line in pages["welcome"].splitlines():
+        if "  " in line:
+            commands.update(line.split("  ", 1)[1].split("  |  "))
+    return sorted(commands)
+
+
+def test_documented_commands_are_understood(pages):
+    import imgevolve
+
+    parser = imgevolve._argument_parser()
+    subparsers = next(action.choices for action in parser._actions
+                      if isinstance(action, argparse._SubParsersAction))
+    delegated = {"doctor", "setup"}
+    help_pages = {}
+    for line in _documented_commands(pages):
+        name, *args = shlex.split(line)
+        if name == "python":
+            assert args.pop(0) == "-m", line
+            module = args.pop(0)
+            if module == "pip":
+                command, requirement = args
+                package = re.fullmatch(r"fullseye(?:\[([\w-]+)\])?", requirement)
+                assert package and (package[1] is None or package[1] in PROJECT["optional-dependencies"]), line
+                assert command == "install", line
+                checked(child("-m", "pip", command, "--help"))
+                continue
+            name = {"fullseye": "fullseye", "studio": "fullseye-studio"}[module]
+            checked(child("-m", module, *args, "--help"))
+        assert name in SCRIPTS, line
+        module, func = SCRIPTS[name].split(":")
+        assert callable(getattr(importlib.import_module(module), func)), line
+
+        if name == "fullseye" and (not args or args[0] not in delegated):
+            if args == ["--version"]:
+                assert "fullseye " in checked(child("-c", DISPATCH, SCRIPTS[name], name, *args))
+            elif args:
+                parser.parse_args(args)
+                flags = {arg.split("=", 1)[0] for arg in args[1:] if arg.startswith("--")}
+                options = {opt for action in subparsers[args[0]]._actions for opt in action.option_strings}
+                assert flags <= options, line
+            continue
+
+        # 起動せず実物のヘルプを読む / Inspect the delegated parser without launching the operation.
+        route = args[:1] if args and not args[0].startswith("-") else []
+        key = (name, *route)
+        if key not in help_pages:
+            help_pages[key] = checked(child("-c", DISPATCH, SCRIPTS[name], name, *route, "--help"))
+        if route:
+            assert route[0] in help_pages[key], line
+        switches = set(re.findall(r"--[a-z][a-z-]*\b", help_pages[key]))
+        assert {arg for arg in args if arg.startswith("--")} <= switches, line
+
+
+@pytest.mark.parametrize("args, cue", [
+    ((), "fullseye-studio"),
+    (("guide",), "## Run an image pipeline"),
+    (("guide", "--for-llm"), "### MCP tools"),
+])
+def test_guide_works_without_qt_or_network(args, cue):
+    out = checked(child("-c", OFFLINE, *args, FULLSEYE_LANG="en"))
+    assert cue in out
+
+
+@pytest.mark.parametrize("client, extra", [
+    ("generic", {}),
+    ("qwen", {}),
+    ("claude", {"type": "stdio"}),
+    ("gemini", {}),
+    ("cursor", {"type": "stdio"}),
+    ("vscode", {"type": "stdio", "tools": ["*"]}),
+    ("copilot-cli", {"type": "local", "tools": ["*"]}),
+])
+def test_mcp_config_uses_the_running_python_and_only_prints_json(tmp_path, client, extra):
+    prefix = ("-m", "fullseye", "guide", "--mcp-config")
+    config = json.loads(checked(child(*prefix, client, cwd=tmp_path)))
+    if client != "generic":
+        config = config["mcpServers"]["fullseye"]
+    command = Path(config["command"])
+    assert command.is_absolute() and command.is_file() and command.samefile(sys.executable)
+    assert config == {"command": str(command), "args": ["-P", "-m", "fullseye.mcp"], **extra}
+    assert not list(tmp_path.iterdir())
+
+
+def test_mcp_config_refuses_unknown_client():
+    result = child("-m", "fullseye", "guide", "--mcp-config", "missing-client")
+    assert result.returncode == 2 and result.stdout == ""
+    assert all(word in result.stderr for word in ("missing-client", "generic", "qwen", "copilot-cli"))
+
+
+def test_documented_pipeline_writes_filtered_image(tmp_path, pages):
+    import numpy as np
+    from PIL import Image
+
+    source = np.zeros((16, 16), dtype=np.uint8)
+    source[:, 8:] = 255
+    Image.fromarray(source).save(tmp_path / "image.png")
+    command = next(line for line in _documented_commands(pages) if line.startswith("fullseye pipeline "))
+    out = checked(child("-m", "fullseye", *shlex.split(command)[1:], cwd=tmp_path))
+    result = np.asarray(Image.open(tmp_path / "result.png"))
+    assert "gaussian -> sobel_mag" in out
+    assert result.shape == source.shape
+    assert result[:, 7:9].min() > result[:, 0].max()

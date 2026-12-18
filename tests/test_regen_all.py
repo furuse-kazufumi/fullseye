@@ -118,6 +118,7 @@ _OLD_ORDER = [
     # 2026-11-03 に足した段。旧順序の探針としては「docs 索引より後ろ」に置く(題を先に読まれる逆順)。
     "tools/gen_recipe_coverage.py",
     "tools/gen_gpu_routes.py",
+    "tools/gen_first_run.py",
 ]
 
 

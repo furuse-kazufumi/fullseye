@@ -1,0 +1,165 @@
+# Fullseye
+
+> Fullseye processes images and measures 3D data with typed operators.
+
+### Install Fullseye
+
+**Commands**
+
+```sh
+python -m pip install fullseye
+python -m fullseye --version
+```
+
+**Expected**  The version command prints the installed Fullseye version. Studio is included in the standard install.
+
+**If it differs**  Use Python 3.11 or newer. Activate the environment you installed into and rerun the version check.
+
+### Add optional backends as needed
+
+**Commands**
+
+```sh
+python -m pip install "fullseye[opencv]"
+```
+
+**Expected**  This example adds OpenCV operators to the same environment.
+
+**If it differs**  If a backend is missing, install the extra named in the diagnostic. Use the standard install for the image example below.
+
+### Open Studio and load an image
+
+**Commands**
+
+```sh
+fullseye-studio
+python -m studio
+```
+
+**Expected**  Studio shows the bundled coins image on first launch. Press Ctrl+O or use File → Open image to load your own.
+
+**If it differs**  Use the second command if the Studio launcher is missing. If the window still fails to open, use the diagnosis step.
+
+### Find an operator and check its contract
+
+**Commands**
+
+```sh
+fullseye ops --search gaussian
+fullseye help gaussian
+```
+
+**Expected**  Search returns matches across the operator tiers. The help command shows the operator's input and output sorts and how to call it.
+
+**If it differs**  Search with other terms when the first query misses. Check the required backend and match each output sort to the next input sort.
+
+### Run an image pipeline
+
+**Commands**
+
+```sh
+fullseye pipeline image.png result.png --ops gaussian,sobel_mag
+```
+
+**Expected**  Use a local grayscale PNG as `image.png`. The example prints the stage names and output shape and writes the filtered image to `result.png`.
+
+**If it differs**  If the input cannot be read, check its path. If a stage fails, check its operator contract and fix the input before retrying.
+
+### Connect an MCP client
+
+**Commands**
+
+```sh
+fullseye-mcp --demo
+fullseye guide --mcp-config generic
+```
+
+**Expected**  The demo prints a sample MCP session. The second command prints the stdio server entry as JSON. Use the client-specific commands below to print complete JSON snippets and merge the `fullseye` entry into any existing server settings.
+
+**If it differs**  After registration, the client should list Fullseye's tools. If it cannot connect, approve the project server where prompted, or regenerate the entry from the installed Python environment and check the server's stderr.
+
+Official configuration references checked 2026-12-18
+
+- Qwen Code · `~/.qwen/settings.json` · `fullseye guide --mcp-config qwen` · [Official docs](https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/)
+- Claude Code · `.mcp.json` · `fullseye guide --mcp-config claude` · [Official docs](https://code.claude.com/docs/en/mcp)
+- Gemini CLI · `~/.gemini/settings.json` · `fullseye guide --mcp-config gemini` · [Official docs](https://geminicli.com/docs/tools/mcp-server/)
+- Cursor · `.cursor/mcp.json` · `fullseye guide --mcp-config cursor` · [Official docs](https://docs.grok.com/build/agents-window/mcp)
+- VS Code Copilot · `.mcp.json` · `fullseye guide --mcp-config vscode` · [Official docs](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
+- GitHub Copilot CLI · `~/.copilot/mcp-config.json` · `fullseye guide --mcp-config copilot-cli` · [Official docs](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers)
+- Codex CLI uses `~/.codex/config.toml`. Create the `[mcp_servers.fullseye]` table and copy the generic JSON entry's `command` string and `args` array into the corresponding TOML keys. JSON escapes Windows path separators. Use the decoded path when writing a TOML literal string. [Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+
+### Search the documentation
+
+**Commands**
+
+```sh
+fullseye-rag search "edge detection"
+```
+
+**Expected**  The local search prints ranked operators and documentation references.
+
+**If it differs**  Try a different phrase if results are sparse. Bare `fullseye-rag` installs the optional RAG skill. Use the `search` subcommand for lookup.
+
+### Diagnose startup
+
+**Commands**
+
+```sh
+fullseye doctor
+fullseye doctor --json
+```
+
+**Expected**  The first command prints startup checks. The second returns the diagnostics as JSON.
+
+**If it differs**  Follow the reported actions. If `fullseye` is missing from PATH, use the module entry point below with the same arguments.
+
+### Read the guide without console scripts on PATH
+
+**Commands**
+
+```sh
+python -m fullseye guide
+fullseye guide --for-llm
+```
+
+**Expected**  The first command shows the human guide. The second prints the agent guide as Markdown.
+
+**If it differs**  For the agent guide, add `--for-llm` to the first command if the launcher is missing. A wheel also includes `fullseye/llms.txt`.
+
+### MCP workflow
+
+- **Search and check.** Alongside CLI search, call `fullseye_find_ops` with a `query`, then `fullseye_describe` with `kind="op"` and the operator's `name`. Expect candidates and a contract with sorts and parameters. If a query misses, rephrase it and try the exact name. Search before deciding an operator is absent from the installation. Check availability in the active environment before choosing it.
+- **Execute and inspect.** Call `fullseye_load_image` with a local `path`, then pass its `handle` and a `stages` list of objects with an `op` to `fullseye_pipeline`. Expect an output handle and stage diagnostics. If a call fails or a stage degrades, inspect the reported reason and fix the inputs, sorts or backend before accepting the result.
+- **Save the result.** Keep the CLI's output image when using the pipeline command. With MCP, call `fullseye_export_json` with the output `handle` and save the returned `structuredContent` as JSON in the client. For a size-limit refusal, retain the handle for inspection in the current session or save a supported image through the CLI.
+- **Respect the sandbox.** Use the bundled samples or user-authorized local files under `FULLSEYE_MCP_ROOT`. Handle file access errors by checking that the file is under an allowed root. Operators must use local inputs and must never call the network or open a browser. Fetch authorized data in the host before passing local input to an operator.
+
+### MCP tools
+
+- `fullseye_apply`
+- `fullseye_catalog_coverage`
+- `fullseye_choose`
+- `fullseye_describe`
+- `fullseye_estimate_distortion`
+- `fullseye_export_json`
+- `fullseye_find_ops`
+- `fullseye_fix_text`
+- `fullseye_import_json`
+- `fullseye_inspect`
+- `fullseye_list_samples`
+- `fullseye_load_image`
+- `fullseye_load_stack`
+- `fullseye_load_template`
+- `fullseye_make_task`
+- `fullseye_op_cards`
+- `fullseye_op_help`
+- `fullseye_pipeline`
+- `fullseye_plan`
+- `fullseye_score_pipeline`
+- `fullseye_search_ops`
+- `fullseye_suggest_pipeline`
+- `fullseye_validate_pipeline`
+- `fullseye_write_viewer`
+
+## Documentation
+
+- [Operator catalog](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/fullseye/OP_CATALOG.en.md)

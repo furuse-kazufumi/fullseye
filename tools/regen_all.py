@@ -164,6 +164,7 @@ CHAIN = [
     # レシピ全部に explain_pipeline を当てた表。レシピの索引を読むので、その段の後
     # (規則表 DEVICE_RULES と場面の台帳 GPU_ACCEL_USE は鎖の先頭近くで作ってある)。
     (["tools/gen_gpu_routes.py"], "docs/perf/pipeline_routes.{json,md}(レシピ全部の GPU 経路)"),
+    (["tools/gen_first_run.py"], "README.md の初回案内と fullseye/llms.txt / first-run guides"),
 ]
 
 #: ---- 段の依存表(2026-10-15)------------------------------------------------------
@@ -262,6 +263,7 @@ OUTPUTS = {
     "tools/gen_rag_benchmark_report.py": ["docs/rag_synonym_gaps.json"],
     "tools/gen_device_rules.py": ["fullseye/data/DEVICE_RULES.json"],
     "tools/gen_gpu_routes.py": ["docs/perf/pipeline_routes.json", "docs/perf/pipeline_routes.md"],
+    "tools/gen_first_run.py": ["README.md", "fullseye/llms.txt"],
     "tools/gen_accel_use.py": ["fullseye/data/GPU_ACCEL_USE.json"],
     "tools/gen_speed_rules.py": ["fullseye/data/SPEED_RULES.json"],
     # 2026-10-23: 手で列挙していて #116 の文献 4 本が漏れ、regen が exit 1(--check は緑)だった。
@@ -386,6 +388,7 @@ READS = {
     "tools/gen_doc_counts.py": ["README.md", "docs/README.md", "docs/README.*.md",
                                   "docs/OP_INDEX.json", "fullseye/data/DEVICE_RULES.json",
                                   "fullseye/data/GPU_ACCEL_USE.json"],
+    "tools/gen_first_run.py": ["README.md", "pyproject.toml"],
     # registry(api)を組むときに op のつまみ表を読む(書く段 gen_mcp_data は鎖の前にある)
     "tools/gen_device_rules.py": ["fullseye/data/op_knob.json"],
     "tools/gen_gpu_routes.py": ["fullseye/data/DEVICE_RULES.json", "fullseye/data/RECIPE_INDEX.json",
@@ -444,6 +447,8 @@ ORDER_EXEMPT = {
     ("tools/gen_docs_index_ops.py", "docs/AI_RAG_GUIDE.md"): _DOCMAP_COUNT,
     ("tools/gen_docs_index_ops.py", "docs/AI_RAG_GUIDE.*.md"): _DOCMAP_COUNT,
     ("tools/gen_trust_block.py", "README.md"): _LATE_PUBLIC_COUNT,
+    ("tools/gen_doc_counts.py", "README.md"): (
+        "The first-run generator changes only its marked block. / 初回案内は件数とは別の区間だけを更新する。"),
     ("tools/gen_docs_index_ops.py", "docs/INTEGRATION.md"): _LATE_INTEGRATION_COUNT,
     # 文書地図は docs/perf/pipeline_routes.md の題(1 行目、生成器に固定の文)だけを読む。表の中身は
     # gen_gpu_routes が鎖の最後(規則表とレシピの索引の後)で書くが、題は変わらないので地図に影響しない。

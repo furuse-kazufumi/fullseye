@@ -104,6 +104,8 @@ def _dump(path: str) -> int:
     pkg_dir = os.path.dirname(fullseye.__file__)
     catalogs_missing = [n for n in ("OP_CATALOG.md", "OP_CATALOG.en.md", "OP_CATALOG.zh.md")
                         if not os.path.isfile(os.path.join(pkg_dir, n))]
+    guide_path = os.path.join(pkg_dir, "llms.txt")
+    guide_present = os.path.isfile(guide_path) and os.path.getsize(guide_path) > 0
     # 2026-11-12: Start メニューのアイコン(fullseye.ico / fullseye_256.png)が wheel に在るか。pyproject の文字列を
     # grep するだけの門は、package-data の書き方が効いているかを見ない。配布物の側で実在を数える。
     icons_missing = []
@@ -117,6 +119,7 @@ def _dump(path: str) -> int:
     payload = {
         "version": getattr(fullseye, "__version__", "?"),
         "catalogs_missing": catalogs_missing,
+        "guide_present": guide_present,
         "icons_missing": icons_missing,
         "unshipped_present": unshipped_present,
         "ops": names,
@@ -174,6 +177,8 @@ def _compare(a_path: str, b_path: str) -> int:
     if b.get("catalogs_missing"):
         problems.append("wheel に同梱の目録が無い: %s(pyproject の package-data を見る)"
                         % b["catalogs_missing"])
+    if b.get("guide_present") is False:
+        problems.append("The installed wheel has no nonempty fullseye/llms.txt. Check package-data.")
     if b.get("icons_missing"):
         problems.append("wheel に同梱のアイコンが無い: %s(Start メニューの .lnk が指す物。pyproject の package-data を見る)"
                         % b["icons_missing"])

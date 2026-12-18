@@ -889,26 +889,13 @@ class _CliArgumentParser(argparse.ArgumentParser):
         super().error(message)
 
 
-def _main() -> int:
-    _tolerate_unencodable_output()
-    _auto_register_studio_shortcut(sys.argv[1:])
+def _argument_parser(command="") -> argparse.ArgumentParser:
+    """通常の CLI 引数を定義する / Define the main CLI arguments."""
+    from fullseye import first_run
+
     # ★help の実行例(2026-09-19、GenSpark 第 6 報 N9 / K2): 配布物では console_script `fullseye` が入口で、
     # `py -3.11 imgevolve.py` は checkout 専用の綴り。呼ばれ方に合わせて例文を書き換える。
     # ★利用者向けの名乗りは fullseye(imgevolve は旧作業名)。checkout 開発者向けの綴りは epilog にだけ残す。
-    # ★2026-11-12: 引数なしは「必須引数が無い」エラー(rc=2)でなく、次に何をするかの案内を出す(rc=0)。
-    #   `fullseye setup` は対話的な初期設定(fullseye/setup_cmd.py)。自前の argparse に丸ごと渡す。
-    if len(sys.argv) == 1:
-        from fullseye import setup_cmd as _sc
-        # 大容量の optional backend は勝手に始めず、初回通常コマンドには明示入口だけを 1 行で出す。
-        # Never begin a large optional install from a normal first command: print its explicit one-line entry only.
-        print(_sc.full_install_hint(_sc.detect_lang()) or "fullseye setup --yes")
-        return 0
-    if sys.argv[1] == "setup":
-        from fullseye import setup_cmd as _sc
-        return _sc.main(sys.argv[2:])
-    if sys.argv[1] == "doctor":
-        from fullseye import doctor as _doctor
-        return _doctor.main(sys.argv[2:])
     ap = _CliArgumentParser(prog=_prog() if _prog().startswith("python -m") else None,
                                  description=__doc__.replace("py -3.11 imgevolve.py", _prog())
                                  .replace("imgevolve — single CLI", "fullseye — single CLI", 1),
@@ -918,7 +905,7 @@ def _main() -> int:
     import api as _api
     # The index generator runs before OP_GRAPH is generated; avoid making that
     # maintenance entry point depend on a later generated file.
-    if sys.argv[1] == "index":
+    if command == "index":
         sort_choices = "generated operator vocabulary"
         category_choices = "mesh, volume, reference, image"
     else:
@@ -945,6 +932,14 @@ def _main() -> int:
     p = sub.add_parser("has", help="is a HALCON op implemented + how to call it")
     p.add_argument("op")
     p.set_defaults(fn=cmd_has)
+
+    p = sub.add_parser("help", help="show an operator's sorts and how to call it")
+    p.add_argument("op")
+    p.set_defaults(fn=cmd_has)
+
+    p = sub.add_parser("guide", help="first-run guide, agent instructions and MCP configuration")
+    first_run.add_arguments(p)
+    p.set_defaults(fn=first_run.show)
 
     p = sub.add_parser("apply", help="apply one operator to an image (n-ary ops such as add_image: add --input2)")
     p.add_argument("op"); p.add_argument("inp"); p.add_argument("out")
@@ -1028,7 +1023,36 @@ def _main() -> int:
     p.add_argument("rest", nargs="*", help=argparse.SUPPRESS)
     p.set_defaults(fn=lambda a: __import__("fullseye.doctor", fromlist=["main"]).main(a.rest))
 
-    a = ap.parse_args()
+    return ap
+
+
+def _main() -> int:
+    _tolerate_unencodable_output()
+    argv = sys.argv[1:]
+    if argv[:1] == ["guide"]:
+        from fullseye import first_run
+
+        # 表示専用の入口では登録を起動しない / Keep the guide a read-only entry point.
+        parser = _CliArgumentParser(prog="fullseye guide")
+        first_run.add_arguments(parser)
+        return first_run.show(parser.parse_args(argv[1:]))
+    _auto_register_studio_shortcut(argv)
+    # ★2026-11-12: 引数なしは「必須引数が無い」エラー(rc=2)でなく、次に何をするかの案内を出す(rc=0)。
+    # `fullseye setup` は対話的な初期設定(fullseye/setup_cmd.py)。自前の argparse に丸ごと渡す。
+    if not argv:
+        from fullseye import first_run, setup_cmd
+
+        first_run.print_utf8(first_run.welcome(setup_cmd.detect_lang()) + "\n")
+        return 0
+    if argv[0] == "setup":
+        from fullseye import setup_cmd
+
+        return setup_cmd.main(argv[1:])
+    if argv[0] == "doctor":
+        from fullseye import doctor
+
+        return doctor.main(argv[1:])
+    a = _argument_parser(argv[0]).parse_args(argv)
     return a.fn(a)
 
 
