@@ -20929,16 +20929,58 @@ def build_window(model=None, start_mode="pipeline"):
 
 
 _USAGE = """usage: fullseye-studio [-h] [--version] [--install-shortcuts [--desktop] | --remove-shortcuts]
+                       [FILE ...]
 
 Fullseye Studio - an HDevelop-style IDE for the operator library (PySide6).
 Runs the GUI. On a machine without a display set QT_QPA_PLATFORM=offscreen
 (headless smoke) or use the CLI: fullseye --help.
+
+  FILE                  open at start: an image, a saved pipeline (.json) and/or a Python
+                        program (.py; it is opened, never run). At most one of each kind.
+                        A missing or unsupported file stops before the window opens (exit 2).
 
   --install-shortcuts   add 'Fullseye Studio' to the Start menu (Windows) / application
                         menu (Linux); runs without a console window. Safe to repeat.
   --desktop             with --install-shortcuts: also put a shortcut on the desktop
   --remove-shortcuts    remove what --install-shortcuts created
 """
+
+
+def _plan_startup_paths(paths):
+    """Sort command-line files into ``{"image"|"pipeline"|"python": absolute path}`` before any Qt object exists.
+
+    Returns ``(plan, None)`` or ``(None, message)``. Fail-closed: a missing path, a folder, a kind Studio does not open
+    from the command line, or two files of one kind is refused as a whole; nothing is opened and nothing is run.
+    コマンドラインのファイルを Qt を起こす前に種類別に振り分ける。1 つでも不正なら全部断る(開かない・実行しない)。"""
+    import studio_project
+    plan, given = {}, {}
+    for raw in paths:
+        full = os.path.abspath(os.path.expanduser(raw))
+        if not os.path.exists(full):
+            return None, "no such file: %s" % raw
+        if os.path.isdir(full):
+            return None, "%s is a folder; open a file (a folder is opened from Studio's Project panel)" % raw
+        kind = studio_project.classify_file(full, IMAGE_FILE_EXTS)
+        if kind not in ("image", "pipeline", "python"):
+            return None, ("cannot open %s from the command line (%s file); give an image, a pipeline .json or a .py program"
+                          % (raw, kind))
+        if kind in plan:
+            return None, "two %s files given (%s and %s); give at most one of each kind" % (kind, given[kind], raw)
+        plan[kind], given[kind] = full, raw
+    return plan, None
+
+
+def _open_startup_paths(win, plan):
+    """Open the planned files through the same doors the Project panel uses; returns the kinds that failed.
+
+    Order: pipeline, program, image - so a file given on the command line replaces the input a pipeline remembers.
+    プロジェクトのパネルと同じ入口で開く。画像を最後にして、パイプラインが覚えている入力より指定を優先する。"""
+    doors = (("pipeline", "_open_pipe_path"), ("python", "_open_python_file"), ("image", "_load_image_path"))
+    failed = []
+    for kind, attr in doors:
+        if kind in plan and getattr(win, attr)(plan[kind]) is False:
+            failed.append(kind)
+    return failed
 
 
 def _install_qt_message_handler(QtCore):
@@ -20989,7 +21031,20 @@ def main(argv=None) -> int:
         print("fullseye-studio %s" % api.__version__)
         return 0
     _sc_flags = {"--install-shortcuts", "--remove-shortcuts", "--desktop"}
-    if argv and set(argv) <= _sc_flags:
+    _flags = [a for a in argv if a.startswith("-")]
+    _paths = [a for a in argv if not a.startswith("-")]
+    if _paths and _flags:
+        _msg = ("%s cannot be combined with file paths" % " ".join(_flags) if set(_flags) <= _sc_flags
+                else "unknown argument(s): %s" % " ".join(_flags))
+        print(_USAGE + "fullseye-studio: " + _msg, file=sys.stderr)
+        return 2
+    _plan = {}
+    if _paths:
+        _plan, _err = _plan_startup_paths(_paths)
+        if _err:
+            print("fullseye-studio: " + _err, file=sys.stderr)
+            return 2
+    if argv and not _paths and set(argv) <= _sc_flags:
         if "--install-shortcuts" in argv and "--remove-shortcuts" in argv:
             print("fullseye-studio: --install-shortcuts and --remove-shortcuts cannot be used together", file=sys.stderr)
             return 2
@@ -20998,7 +21053,7 @@ def main(argv=None) -> int:
             return 2
         from fullseye import shortcuts as _shortcuts
         return _shortcuts.run_cli("--install-shortcuts" in argv, desktop="--desktop" in argv)
-    if argv:
+    if argv and not _paths:
         print(_USAGE + "fullseye-studio: unknown argument(s): %s" % " ".join(argv), file=sys.stderr)
         return 2
     if (sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY")
@@ -21050,6 +21105,8 @@ def main(argv=None) -> int:
         # M2: 最初の画面は同梱の coins。show 後に読んで状態欄との重なりを避ける。
         # Open the bundled coins sample after show() so the status widgets keep their layout.
         win._first_launch_scene()
+        if _plan:
+            _open_startup_paths(win, _plan)      # files named on the command line (errors are shown by the doors)
         return app.exec()
     except (ImportError, OSError, UnicodeError) as exc:
         from fullseye import startup_errors
