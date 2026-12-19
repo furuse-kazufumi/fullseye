@@ -1038,7 +1038,7 @@ def _main() -> int:
     if not argv:
         from fullseye import first_run, setup_cmd
 
-        first_run.print_utf8(first_run.welcome(setup_cmd.detect_lang()) + "\n")
+        first_run.emit(first_run.welcome(setup_cmd.detect_lang()) + "\n")
         return 0
     if argv[0] == "setup":
         from fullseye import setup_cmd

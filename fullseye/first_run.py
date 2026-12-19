@@ -50,7 +50,7 @@ EXTRAS = Step(
 STUDIO = Step(
     Text("Open Studio and load an image", "Studio を起動して最初の画像を開く"),
     ("fullseye-studio", "python -m studio"),
-    Text("Studio shows the bundled coins image on first launch. Press Ctrl+O or use File → Open image to load your own.",
+    Text("Studio shows the bundled coins image on first launch. Press Ctrl+O or use File > Open image to load your own.",
          "初回は同梱のコイン画像が表示されます。手元の画像は Ctrl+O または「ファイル → 画像を開く」で読み込みます。"),
     Text("Use the second command if the Studio launcher is missing. If the window still fails to open, use the diagnosis step.",
          "起動コマンドが見つからない時は 2 行目を使います。画面が開かない時は診断の手順に進みます。"),
@@ -143,7 +143,7 @@ CLIENT_NAMES = ("generic", *MCP_CLIENTS)
 
 def _client_instructions(lang: str) -> str:
     """確認済みの設定先と出典を表示する / Show verified configuration locations and sources."""
-    rows = [f"- {client.name} · `{client.path}` · `{GUIDE} --mcp-config {name}` · "
+    rows = [f"- {client.name} | `{client.path}` | `{GUIDE} --mcp-config {name}` | "
             f"[{Text('Official docs', '公式文書').in_lang(lang)}]({client.source})"
             for name, client in MCP_CLIENTS.items()]
     codex = Text(
@@ -245,9 +245,18 @@ def add_arguments(parser) -> None:
     parser.add_argument("--lang", choices=("ja", "en"), help="override the guide language")
 
 
-def print_utf8(value: str) -> None:
-    """リダイレクト先でも UTF-8 で出力する / Preserve UTF-8 in redirected output."""
-    if not sys.stdout.isatty() and hasattr(sys.stdout, "reconfigure"):
+def emit(value: str, *, utf8: bool = False) -> None:
+    """案内を標準出力へ出す / Write a guide page to stdout.
+
+    人向けの案内(引数なしの ``fullseye`` と ``fullseye guide``)は、他のコマンドと同じく標準出力の
+    符号化のまま出す。日本語 Windows のパイプやリダイレクトは cp932 で、ここだけ UTF-8 に付け替えると
+    ``fullseye guide > guide.md`` や ``| more`` が文字化けする。エージェントが読む Markdown
+    (``utf8=True``)だけ、端末でない時に UTF-8 に固定する(``llms.txt`` と同じバイト列)。
+
+    Human pages keep the stream's own encoding, like every other command. Only the
+    agent Markdown is pinned to UTF-8 when stdout is not a terminal.
+    """
+    if utf8 and not sys.stdout.isatty() and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     print(value, end="")
 
@@ -264,5 +273,5 @@ def show(args) -> int:
     else:
         from .setup_cmd import detect_lang
 
-        print_utf8(guide(detect_lang(override=args.lang), for_llm=args.for_llm))
+        emit(guide(detect_lang(override=args.lang), for_llm=args.for_llm), utf8=args.for_llm)
     return 0

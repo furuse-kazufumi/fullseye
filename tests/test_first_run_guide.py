@@ -68,6 +68,15 @@ def checked(result):
     return result.stdout
 
 
+def raw_child(*args, **env):
+    """UTF-8 モードを外した子プロセスの生のバイト列 / Raw bytes from a child outside UTF-8 mode."""
+    base = {key: value for key, value in os.environ.items() if key not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    base.update(PYTHONPATH=str(ROOT), FULLSEYE_NO_SHORTCUTS="1", PYTHONDONTWRITEBYTECODE="1",
+                PYTHONUTF8="0", **env)
+    return subprocess.run([sys.executable, "-m", "fullseye", *args], cwd=ROOT, stdin=subprocess.DEVNULL,
+                          capture_output=True, env=base, timeout=120)
+
+
 @pytest.fixture(scope="module")
 def pages():
     return {
@@ -228,3 +237,37 @@ def test_operator_lookup_in_the_guide_is_an_entry_this_cli_owns(pages):
     out = checked(child("-m", "fullseye", *shlex.split(lookups[0])[1:]))
     # 案内が約束する中身(入出力の型と呼び方)が実際に出る / The lookup prints sorts and a call line.
     assert "image->image" in out and "call:" in out, out
+
+
+@pytest.mark.parametrize("args, cue", [
+    ((), "演算子を探す"),
+    (("guide",), "## Fullseye をインストールする"),
+])
+def test_japanese_human_pages_keep_the_encoding_of_the_pipe(args, cue):
+    """R1-regress-1: 日本語 Windows のパイプ(cp932)で、人向けの案内が他のコマンドと同じ符号化で読める。
+
+    ``fullseye | more``・``fullseye guide > guide.md``・PowerShell 5.1 の変数への取り込みがこの経路。
+    UTF-8 に付け替えると「Fullseye 縺ｯ蝙倶ｻ倥″…」になる。cp932 に無い字が残ると ``?`` に替わる。
+    """
+    from fullseye import first_run
+
+    result = raw_child(*args, FULLSEYE_LANG="ja", PYTHONIOENCODING="cp932")
+    assert result.returncode == 0, result.stderr
+    text = result.stdout.decode("cp932").replace("\r\n", "\n")
+    assert cue in text, text[:400]
+    source = first_run.guide("ja") if args else first_run.welcome("ja") + "\n"
+    assert text == source          # 1 字も置き換わっていない / No character was replaced.
+
+
+def test_english_human_pages_are_ascii(pages):
+    """R1-regress-1: 英語の人向けの案内は ASCII だけ(どのコードページのパイプでも ``?`` にならない)。"""
+    for mode in ("welcome", "human"):
+        odd = sorted({char for char in pages[mode] if not char.isascii()})
+        assert not odd, (mode, odd)
+
+
+def test_agent_guide_stays_utf8_in_a_cp932_pipe():
+    """エージェントが読む Markdown は、パイプの符号化に関係なく UTF-8(``llms.txt`` と同じバイト列)。"""
+    result = raw_child("guide", "--for-llm", FULLSEYE_LANG="ja", PYTHONIOENCODING="cp932")
+    assert result.returncode == 0, result.stderr
+    assert "### MCP ツール" in result.stdout.decode("utf-8")
