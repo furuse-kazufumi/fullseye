@@ -234,9 +234,11 @@ def test_operator_lookup_in_the_guide_is_an_entry_this_cli_owns(pages):
     lookups = [line for line in _documented_commands(pages)
                if line.startswith("fullseye has ") and "<" not in line]
     assert lookups, _documented_commands(pages)
-    out = checked(child("-m", "fullseye", *shlex.split(lookups[0])[1:]))
-    # 案内が約束する中身(入出力の型と呼び方)が実際に出る / The lookup prints sorts and a call line.
-    assert "image->image" in out and "call:" in out, out
+    # R1-tests-1: 載せた例を全部実行する(README・案内のどれか 1 つが存在しない op を指しても落ちる)。
+    for lookup in lookups:
+        out = checked(child("-m", "fullseye", *shlex.split(lookup)[1:]))
+        # 案内が約束する中身(入出力の型と呼び方)が実際に出る / The lookup prints sorts and a call line.
+        assert "image->image" in out and "call:" in out, (lookup, out)
 
 
 @pytest.mark.parametrize("args, cue", [
