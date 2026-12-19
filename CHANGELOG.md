@@ -48,6 +48,24 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   count on 2026-09-25 (0.2.3); the tier has 2,889 ops. The docstrings of `list_ops` and
   `ledger_rows` now give the current count and say which date the old one belongs to.
 
+### Known limitations
+
+These are unchanged from 1.3.0 and are not fixed in this release.
+
+- The Python function `fullseye.list_ops` still looks only in the image vocabulary unless
+  `include_ledger=True` is passed; only the command line changed. `list_ops(search="telecentric")`
+  returns an empty list (seven ops with `include_ledger=True`), and `list_ops(sort="table")`
+  raises `unknown sort 'table'` (432 ops with `include_ledger=True`).
+- A search for two or more words finds nothing: `fullseye ops --search "telecentric lens"`
+  answers "0 ops match" although `telecentric_lens` exists, and so does a word with a space
+  before or after it. Search for one word (`--search telecentric`), or use
+  `fullseye.op_find("telecentric lens")`.
+- `--sort` with capital letters leaves out typed-ledger ops without saying so:
+  `fullseye ops --sort IMAGE` lists 571 ops, `fullseye ops --sort image` lists 973. Write the
+  kind in lower case.
+- `fullseye-studio` takes a file whose name begins with `-` for an option. Write it with a
+  folder in front (`./-name.png`).
+
 ## 1.3.0 — 2026-12-17
 
 ### Native routing (inactive in this release)
