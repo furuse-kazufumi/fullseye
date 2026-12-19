@@ -292,3 +292,19 @@ def test_guide_shows_how_to_let_the_mcp_server_read_local_files(tmp_path):
     name = next(iter(env))
     assert str(tmp_path) in checked(child("-c", probe, **{name: str(tmp_path)})).splitlines()
     assert str(tmp_path) not in checked(child("-c", probe, **{name: ""})).splitlines()
+
+
+def test_mcp_config_for_codex_prints_toml_to_paste(tmp_path):
+    """R1-brief-2: Codex CLI の設定は TOML。手で JSON から写させず、貼れる形を出す(ファイルは書かない)。"""
+    from fullseye import first_run
+
+    out = checked(child("-m", "fullseye", "guide", "--mcp-config", "codex", cwd=tmp_path))
+    entry = tomllib.loads(out)["mcp_servers"]["fullseye"]
+    command = Path(entry["command"])
+    assert command.is_absolute() and command.is_file() and command.samefile(sys.executable)
+    assert entry == {"command": str(command), "args": ["-P", "-m", "fullseye.mcp"]}
+    assert not list(tmp_path.iterdir())
+    # Windows のパスと、単一引用符を含むパスの両方が元の値に戻る / Both quoting forms round-trip.
+    for path in ("C:\\Users\\me\\venv\\Scripts\\python.exe", "C:\\it's here\\python.exe", "/opt/venv/bin/python"):
+        parsed = tomllib.loads(first_run.toml_entry(path, ["-P", "-m", "fullseye.mcp"]))
+        assert parsed == {"mcp_servers": {"fullseye": {"command": path, "args": ["-P", "-m", "fullseye.mcp"]}}}

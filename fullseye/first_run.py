@@ -117,6 +117,7 @@ class Client:
     path: str
     source: str
     settings: dict | None = None
+    toml: bool = False
 
 
 # 公式資料の確認台帳の日付 / Date of verification in the supplied official-source ledger.
@@ -137,8 +138,19 @@ MCP_CLIENTS = {
                           "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers",
                           {"type": "local", "tools": ["*"]}),
 }
-CODEX_SOURCE = "https://learn.chatgpt.com/docs/extend/mcp?surface=cli"
+MCP_CLIENTS["codex"] = Client("Codex CLI", "~/.codex/config.toml",
+                              "https://learn.chatgpt.com/docs/extend/mcp?surface=cli", toml=True)
 CLIENT_NAMES = ("generic", *MCP_CLIENTS)
+
+
+def toml_entry(command: str, args: list[str]) -> str:
+    """Codex CLI の ``config.toml`` に貼る表 / The table to paste into Codex CLI's ``config.toml``.
+
+    単一引用符のリテラル文字列は Windows のパスをそのまま書ける。単一引用符や制御文字を含む時だけ、
+    エスケープつきの基本文字列にする。
+    """
+    quoted = f"'{command}'" if "'" not in command and command.isprintable() else json.dumps(command, ensure_ascii=False)
+    return f"[mcp_servers.fullseye]\ncommand = {quoted}\nargs = {json.dumps(args)}\n"
 
 
 def _client_instructions(lang: str) -> str:
@@ -147,12 +159,11 @@ def _client_instructions(lang: str) -> str:
             f"[{Text('Official docs', '公式文書').in_lang(lang)}]({client.source})"
             for name, client in MCP_CLIENTS.items()]
     codex = Text(
-        "Codex CLI uses `~/.codex/config.toml`. Create the `[mcp_servers.fullseye]` table and copy the generic JSON entry's `command` string and `args` array into the corresponding TOML keys. JSON escapes Windows path separators. Use the decoded path when writing a TOML literal string.",
-        "Codex CLI は `~/.codex/config.toml` を使います。`[mcp_servers.fullseye]` テーブルを作り、汎用 JSON の `command` と `args` の値を対応する TOML キーに転記します。Windows のパスを TOML のリテラル文字列で書く時は JSON のエスケープを解除した値を使います。",
+        "The Codex CLI command prints the `[mcp_servers.fullseye]` table as TOML. The other commands print JSON.",
+        "Codex CLI のコマンドは `[mcp_servers.fullseye]` の表を TOML で表示します。他のコマンドは JSON を表示します。",
     )
-    rows.append(f"- {codex.in_lang(lang)} [Codex MCP]({CODEX_SOURCE})")
     verified = Text("Official configuration references checked", "公式の設定資料を確認した日").in_lang(lang)
-    return f"{verified} {MCP_VERIFIED}\n\n" + "\n".join(rows)
+    return f"{verified} {MCP_VERIFIED}\n\n" + "\n".join(rows) + "\n\n" + codex.in_lang(lang)
 
 
 # サーバーが根として読む環境変数(fullseye/mcp/handles.py の default_roots)。
@@ -278,7 +289,7 @@ def add_arguments(parser) -> None:
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--for-llm", action="store_true", help="print the agent guide as Markdown")
     modes.add_argument("--mcp-config", choices=CLIENT_NAMES, metavar="CLIENT",
-                       help="print MCP stdio configuration as JSON (choices: %(choices)s)")
+                       help="print MCP stdio configuration as JSON, or TOML for codex (choices: %(choices)s)")
     parser.add_argument("--lang", choices=("ja", "en"), help="override the guide language")
 
 
@@ -305,6 +316,10 @@ def show(args) -> int:
 
         entry = {"command": str(Path(sys.executable).absolute()), "args": ["-P", "-m", "fullseye.mcp"]}
         client = MCP_CLIENTS.get(args.mcp_config)
+        if client and client.toml:
+            # TOML の設定ファイルは UTF-8 / A TOML document is UTF-8.
+            emit(toml_entry(**entry), utf8=True)
+            return 0
         config = {"mcpServers": {"fullseye": {**entry, **(client.settings or {})}}} if client else entry
         print(json.dumps(config, indent=2))
     else:
