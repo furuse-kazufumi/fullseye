@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import sys
 from contextlib import redirect_stdout
 
@@ -251,3 +252,147 @@ def test_the_listing_and_the_index_agree_when_the_ledger_is_included(monkeypatch
     import api
     out = _ops_out(monkeypatch, capsys, "--include-ledger")
     assert "--- %d ops match ---" % len(api.list_ops(include_ledger=True)) in out
+
+
+# ---- 1.3.1 review (2026-12-18): the --sort half, the wording of the note, the flags' edges ------------------------ #
+# A-2: reverting the --sort part of the every-tier change left this file green, and so did a note that named a flag
+# which does not exist. A-3: under --image-only the note told the reader to add --include-ledger / --search, and
+# following it printed the same 0 again. The gates below read the note, do what it says, and count the result.
+# 添え書きを読み、書かれたとおりに打ち直し、件数が合うことを数える(文面を写すだけの門にしない)。
+_OPS_COUNT = re.compile(r"^--- (\d+) ops match ---$", re.M)
+_OPS_NOTE = re.compile(
+    r"^--- (\d+) more ops are in the typed ledger \(not listed here\); (.+) to list all (\d+)(, or .+)? ---$", re.M)
+
+
+def _ops_count(out: str) -> int:
+    found = _OPS_COUNT.findall(out)
+    assert len(found) == 1, out[-300:]
+    return int(found[0])
+
+
+def _ops_note(out: str):
+    """``(hidden, step, total)`` of the typed-ledger note, or ``None`` when the listing has no note."""
+    found = _OPS_NOTE.findall(out)
+    assert len(found) <= 1, out[-400:]
+    assert ("typed ledger (not listed here)" in out) == bool(found), "the note changed its form: %s" % out[-300:]
+    return (int(found[0][0]), found[0][1], int(found[0][2])) if found else None
+
+
+def _follow_the_note(args: tuple, step: str) -> tuple:
+    """Do literally what the note says to the command line. An unknown instruction fails the test."""
+    if step == "remove --image-only":
+        assert "--image-only" in args
+        return tuple(a for a in args if a != "--image-only")
+    if step == "replace --image-only with --include-ledger":
+        assert "--image-only" in args
+        return tuple("--include-ledger" if a == "--image-only" else a for a in args)
+    if step == "add --include-ledger":
+        assert "--include-ledger" not in args and "--image-only" not in args
+        return args + ("--include-ledger",)
+    raise AssertionError("the note names a step this gate does not know: %r" % step)
+
+
+def test_a_sort_filter_looks_in_every_tier_by_default(monkeypatch, capsys):
+    """`ops --sort table`: 432 ops take a table and every one of them is a typed-ledger op. The image vocabulary has
+    none, so before 1.3.1 the answer was "0 ops match". / --sort も旗なしで全層を探す。"""
+    import api
+    expected = len(api.list_ops(sort="table", include_ledger=True))
+    assert expected >= 400 and "chief_ray_angle" not in {r["name"] for r in api.list_ops()}
+    out = _ops_out(monkeypatch, capsys, "--sort", "table")
+    assert "chief_ray_angle" in out and "--- 0 ops match ---" not in out
+    assert _ops_count(out) == expected
+    assert _ops_note(out) is None                      # nothing is left out, so nothing to add
+
+
+def test_a_sort_filter_with_image_only_keeps_to_the_image_vocabulary_and_says_so(monkeypatch, capsys):
+    import api
+    out = _ops_out(monkeypatch, capsys, "--sort", "table", "--image-only")
+    assert "chief_ray_angle" not in out and _ops_count(out) == 0
+    hidden, step, total = _ops_note(out)
+    assert hidden == total == len(api.list_ops(sort="table", include_ledger=True))
+    assert step == "remove --image-only"
+
+
+@pytest.mark.parametrize("args", [
+    ("--search", "telecentric", "--image-only"),
+    ("--search", "msa", "--image-only"),
+    ("--sort", "table", "--image-only"),
+    ("--sort", "image", "--image-only"),                # some shown, some hidden: the total is neither
+    ("--sort", "image", "--search", "edge", "--image-only"),
+    ("--image-only",),
+    (),
+    ("list",),
+])
+def test_doing_what_the_note_says_lists_the_ops_it_counted(monkeypatch, capsys, args):
+    """The note is an instruction. Following it must list exactly the ops it promised, and leave no note behind."""
+    out = _ops_out(monkeypatch, capsys, *args)
+    shown, note = _ops_count(out), _ops_note(out)
+    assert note is not None, "ops are left out and the listing does not say so: %s" % out[-200:]
+    hidden, step, total = note
+    assert hidden > 0 and total == shown + hidden, (shown, note)
+    again = _ops_out(monkeypatch, capsys, *_follow_the_note(args, step))
+    assert _ops_count(again) == total, (args, step, again[-200:])
+    assert _ops_note(again) is None
+
+
+def test_the_image_only_note_does_not_send_the_reader_back_to_the_same_answer(monkeypatch, capsys):
+    """1.3.1 as first built: `--search telecentric --image-only` said "add --include-ledger ..., or give --search".
+    --search was already there, and --include-ledger changed nothing because --image-only wins."""
+    import api
+    n = len(api.list_ops(search="telecentric", include_ledger=True))
+    assert n >= 7
+    out = _ops_out(monkeypatch, capsys, "--search", "telecentric", "--image-only")
+    assert out.splitlines()[-2:] == [
+        "--- 0 ops match ---",
+        "--- %d more ops are in the typed ledger (not listed here); remove --image-only to list all %d ---" % (n, n)]
+    last = out.splitlines()[-1]
+    assert "--include-ledger" not in last and "--search" not in last
+
+
+def test_the_plain_listing_note_gives_the_total_of_the_index(monkeypatch, capsys):
+    import api
+    out = _ops_out(monkeypatch, capsys)
+    assert _ops_note(out) == (len(api.ledger_rows()), "add --include-ledger", len(api.list_ops(include_ledger=True)))
+    assert "or give --search <word> to look in every tier ---" in out.splitlines()[-1]
+
+
+def test_include_ledger_and_image_only_together_are_refused(monkeypatch, capsys):
+    """The two flags ask for opposite things. --image-only used to win without a word (rc 0)."""
+    monkeypatch.setattr(sys, "argv", ["fullseye", "ops", "--search", "msa", "--include-ledger", "--image-only"])
+    with pytest.raises(SystemExit) as ei:
+        imgevolve.main()
+    assert ei.value.code == 2
+    err = capsys.readouterr().err
+    assert "--include-ledger" in err and "--image-only" in err and "msa_gauge_rr" not in err
+
+
+def test_a_blank_search_is_the_plain_listing(monkeypatch, capsys):
+    """`ops --search " "` listed the image vocabulary in 1.3.0. A blank is not a search word, so it must not switch
+    the listing to all 3,853 ops. / 空白だけの検索語は検索として数えない(1.3.0 と同じ一覧)。"""
+    import api
+    plain = _ops_out(monkeypatch, capsys)
+    out = _ops_out(monkeypatch, capsys, "--search", " ")
+    assert _ops_count(out) == len(api.list_ops()) == _ops_count(plain)
+    assert _ops_note(out) == _ops_note(plain) and _ops_note(out) is not None
+
+
+def test_the_abbreviation_i_still_means_include_ledger(monkeypatch, capsys):
+    """`fullseye ops --i` worked in 1.3.0 (argparse prefix of --include-ledger). The new --image-only made the
+    prefix ambiguous (rc 2). / 1.3.0 で通った省略形を通す。"""
+    import api
+    out = _ops_out(monkeypatch, capsys, "--i")
+    assert _ops_count(out) == len(api.list_ops(include_ledger=True)) and _ops_note(out) is None
+    out = _ops_out(monkeypatch, capsys, "--im", "--search", "msa")          # the other prefix is --image-only
+    assert _ops_count(out) == 0
+
+
+def test_ops_help_describes_every_option(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["fullseye", "ops", "--help"])
+    buf = io.StringIO()
+    with redirect_stdout(buf), pytest.raises(SystemExit) as ei:
+        imgevolve.main()
+    assert ei.value.code == 0
+    text = " ".join(buf.getvalue().split())
+    assert "--search SEARCH part of an op name, HALCON name or category" in text
+    assert "every tier" in text and "--include-ledger" in text and "--image-only" in text
+    assert " --i " not in text and "--i," not in text                       # the kept abbreviation is not advertised

@@ -11,13 +11,19 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - `fullseye ops --search <word>` and `fullseye ops --sort <kind>` now look in every tier of the
   index, the typed ledger included. They used to look only in the image vocabulary (964 ops), so
-  `fullseye ops --search telecentric` answered "0 ops match" although seven typed-ledger ops
-  match. 2,889 of the 3,853 ops in the index are typed-ledger ops.
-- `fullseye ops` without a search still lists the image vocabulary (964 ops). It now ends with a
-  line that says how many more ops are in the typed ledger and how to reach them
-  (`--include-ledger` to list all of them, `--search` to look in every tier).
+  `fullseye ops --search telecentric` answered "0 ops match" and gave the seven matching
+  typed-ledger ops only as a count on the next line. 2,889 of the 3,853 ops in the index are
+  typed-ledger ops.
+- `fullseye ops` without a search or a `--sort` still lists the image vocabulary (964 ops). Its
+  last line says how many more ops are in the typed ledger and how to reach them
+  (`--include-ledger` to list all 3,853, `--search <word>` to look in every tier). A blank
+  search word (`--search " "`) is not a search and gives this same listing, as in 1.3.0.
 - New flag `--image-only`: keeps a search or a `--sort` listing to the image vocabulary, which
-  is what these two options did before.
+  is what these two options did before. When that leaves matching ops out, the last line gives
+  their number and says to remove `--image-only`. `--image-only` and `--include-ledger` ask for
+  opposite things and cannot be combined (exit code 2).
+- `fullseye ops --help` describes `--search`, and describes `--include-ledger` and `--image-only`
+  in English as well as Japanese.
 
 ### Studio: open files named on the command line
 

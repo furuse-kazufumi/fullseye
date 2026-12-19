@@ -241,6 +241,11 @@ def cmd_ops(a):
         except argparse.ArgumentTypeError as exc:
             print("%s: error: %s" % (_prog(), exc), file=sys.stderr)
             raise SystemExit(2) from None
+    if a.include_ledger and a.image_only:
+        # Opposite requests. --image-only used to win without a word. / 逆向きの 2 つの旗は黙って片方を勝たせない。
+        print("%s: error: --include-ledger and --image-only cannot be used together "
+              "(the first adds the typed-ledger ops, the second leaves them out)" % _prog(), file=sys.stderr)
+        raise SystemExit(2)
     rows = _all_ops()
     ledger = _api.ledger_rows()
     kw = _api._fold(a.search or "")                      # 大小とアクセントを畳む(GenSpark N85 / N132)
@@ -249,7 +254,10 @@ def cmd_ops(a):
     # alone (2026-12-18: `ops --search telecentric` said 0 while 7 ops exist; 2,889 of 3,853 ops are typed-ledger).
     # A plain listing keeps the image vocabulary, and says how many ops it leaves out.
     # 検索語や型の絞り込みがあれば全層を探す。素の一覧だけは従来の画像の語彙で、省いた件数を示す。
-    _all_tiers = bool(a.include_ledger or kw or a.sort) and not a.image_only
+    # A blank search word (`--search " "`) is not a filter: it lists the image vocabulary, as it did in 1.3.0.
+    # 空白だけの検索語は絞り込みに数えない(1.3.0 と同じ一覧)。照合そのものは変えない。
+    _filtered = bool(kw.strip() or a.sort)
+    _all_tiers = bool(a.include_ledger or _filtered) and not a.image_only
     shown = rows + (ledger if _all_tiers else [])
     def _hit(r):
         if a.sort:
@@ -269,12 +277,22 @@ def cmd_ops(a):
         print("%-26s %-8s->%-8s  halcon=%-24s [%s/%s]"
               % (r["name"], r["in_sort"] or "-", r["out_sort"] or "-", r["halcon"] or "-",
                  r["tier"], r["category"]))
-    print("--- %d ops match ---" % sum(1 for r in shown if _hit(r)))
+    n_shown = sum(1 for r in shown if _hit(r))
+    print("--- %d ops match ---" % n_shown)
     if not _all_tiers:
         hidden = sum(1 for r in ledger if _hit(r))
         if hidden:
-            print("--- %d more ops are in the typed ledger (not listed here); add --include-ledger to list all %d,"
-                  " or give --search to look in every tier ---" % (hidden, len(rows) + len(ledger)))
+            # The note names the step that works for THIS command line, and the count that step will print.
+            # (1.3.1 as first built told an --image-only search to add --include-ledger or --search: both were no-ops.)
+            # 添え書きは、今の指定で実際に効く手段と、その時に出る件数を言う。
+            if a.image_only and _filtered:
+                step = "remove --image-only to list all %d"
+            elif a.image_only:
+                step = "replace --image-only with --include-ledger to list all %d"
+            else:
+                step = "add --include-ledger to list all %d, or give --search <word> to look in every tier"
+            print("--- %d more ops are in the typed ledger (not listed here); %s ---"
+                  % (hidden, step % (n_shown + hidden)))
     return 0
 
 
@@ -933,13 +951,20 @@ def _main() -> int:
     #   rc=2(unrecognized arguments)だった。`list` は既定の動作と同じなので、語として受けて同じものを出す。
     p.add_argument("action", nargs="?", choices=["list"], default="list",
                    help="`list` (the default; accepted for symmetry with `fullseye algo list`)")
-    p.add_argument("--search", default="")
+    p.add_argument("--search", default="",
+                   help="part of an op name, HALCON name or category (case and accents ignored); looks in every tier"
+                        " / 名前・HALCON 名・分類の部分一致(全層を探す)")
     p.add_argument("--sort", type=str, default="",
                    help="input sort (choices: %s)" % sort_choices)
     p.add_argument("--include-ledger", action="store_true",
-                   help="型付き台帳の op も並べる(--search / --sort を付けた時は既定で全層を探す)")
+                   help="list the typed-ledger ops too (--search and --sort already look in every tier)"
+                        " / 型付き台帳の op も並べる(--search / --sort を付けた時は既定で全層を探す)")
+    # `--i` was an unambiguous argparse prefix of --include-ledger until --image-only arrived (1.3.1). Kept working,
+    # not advertised. / 1.3.0 で通った省略形 --i を通す(--image-only が増えて曖昧になった)。
+    p.add_argument("--i", dest="include_ledger", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--image-only", action="store_true",
-                   help="画像の語彙(レジストリと n-ary)だけを探す・並べる(従来の挙動)")
+                   help="keep to the image vocabulary (registry and n-ary), also with --search / --sort;"
+                        " not with --include-ledger / 画像の語彙(レジストリと n-ary)だけを探す・並べる")
     p.set_defaults(fn=cmd_ops)
 
     p = sub.add_parser("has", help="is a HALCON op implemented + how to call it")
