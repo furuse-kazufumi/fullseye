@@ -207,3 +207,24 @@ def test_documented_pipeline_writes_filtered_image(tmp_path, pages):
     assert "gaussian -> sobel_mag" in out
     assert result.shape == source.shape
     assert result[:, 7:9].min() > result[:, 0].max()
+
+
+def test_operator_lookup_in_the_guide_is_an_entry_this_cli_owns(pages):
+    """R1-brief-1: 案内は今ある入口 ``has`` を載せ、``help`` を ``has`` の別名として持たない。
+
+    ``fullseye help <op>`` は別の便が中身つきで足す名前。同じ名前の別名をここで持つと、統合の時に
+    argparse が ``conflicting subparser: help`` で全コマンドを止める。
+    """
+    import imgevolve
+
+    parser = imgevolve._argument_parser()
+    subparsers = next(action.choices for action in parser._actions
+                      if isinstance(action, argparse._SubParsersAction))
+    alias = subparsers.get("help")
+    assert alias is None or alias.get_default("fn") is not imgevolve.cmd_has
+    lookups = [line for line in _documented_commands(pages)
+               if line.startswith("fullseye has ") and "<" not in line]
+    assert lookups, _documented_commands(pages)
+    out = checked(child("-m", "fullseye", *shlex.split(lookups[0])[1:]))
+    # 案内が約束する中身(入出力の型と呼び方)が実際に出る / The lookup prints sorts and a call line.
+    assert "image->image" in out and "call:" in out, out

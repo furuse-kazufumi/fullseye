@@ -57,9 +57,9 @@ STUDIO = Step(
 )
 SEARCH = Step(
     Text("Find an operator and check its contract", "演算子を探して契約を確認する"),
-    ("fullseye ops --search gaussian", "fullseye help gaussian"),
-    Text("Search returns matches across the operator tiers. The help command shows the operator's input and output sorts and how to call it.",
-         "検索は全層を対象にします。ヘルプは演算子の入出力型と呼び出し方を表示します。"),
+    ("fullseye ops --search gaussian", "fullseye has gaussian"),
+    Text("Search returns matches across the operator tiers. The `has` command shows the operator's input and output sorts and how to call it.",
+         "検索は全層を対象にします。`has` は演算子の入出力型と呼び出し方を表示します。"),
     Text("Search with other terms when the first query misses. Check the required backend and match each output sort to the next input sort.",
          "見つからない時は言葉を変えて検索します。必要なバックエンドと、前段の出力型と次段の入力型が合うかを確認します。"),
 )
@@ -175,7 +175,7 @@ def welcome(lang: str) -> str:
     """入口だけを短く表示 / Show the entry points in a compact form."""
     choices = (
         (Text("Studio", "Studio"), STUDIO.commands),
-        (Text("Find operators", "演算子を探す"), ("fullseye ops --search <term>", "fullseye help <op>")),
+        (Text("Find operators", "演算子を探す"), ("fullseye ops --search <term>", "fullseye has <op>")),
         (Text("AI agents", "AI エージェント"), ("fullseye-mcp", ENTRY.commands[1])),
         (RAG.title, (RAG.commands[0],)),
         (DOCTOR.title, (DOCTOR.commands[0],)),

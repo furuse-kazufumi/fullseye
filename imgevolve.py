@@ -933,10 +933,6 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     p.add_argument("op")
     p.set_defaults(fn=cmd_has)
 
-    p = sub.add_parser("help", help="show an operator's sorts and how to call it")
-    p.add_argument("op")
-    p.set_defaults(fn=cmd_has)
-
     p = sub.add_parser("guide", help="first-run guide, agent instructions and MCP configuration")
     first_run.add_arguments(p)
     p.set_defaults(fn=first_run.show)

@@ -46,10 +46,10 @@ python -m studio
 
 ```sh
 fullseye ops --search gaussian
-fullseye help gaussian
+fullseye has gaussian
 ```
 
-**Expected**  Search returns matches across the operator tiers. The help command shows the operator's input and output sorts and how to call it.
+**Expected**  Search returns matches across the operator tiers. The `has` command shows the operator's input and output sorts and how to call it.
 
 **If it differs**  Search with other terms when the first query misses. Check the required backend and match each output sort to the next input sort.
 
