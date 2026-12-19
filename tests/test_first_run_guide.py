@@ -308,3 +308,28 @@ def test_mcp_config_for_codex_prints_toml_to_paste(tmp_path):
     for path in ("C:\\Users\\me\\venv\\Scripts\\python.exe", "C:\\it's here\\python.exe", "/opt/venv/bin/python"):
         parsed = tomllib.loads(first_run.toml_entry(path, ["-P", "-m", "fullseye.mcp"]))
         assert parsed == {"mcp_servers": {"fullseye": {"command": path, "args": ["-P", "-m", "fullseye.mcp"]}}}
+
+
+def test_guide_lists_the_verified_registration_commands():
+    """R1-brief-3: 公式文書で書式を確かめた登録コマンドと、登録後の確認のコマンドが案内に在る。
+
+    期待の文字列は確認台帳(2026-12-18)の写し。実装のデータから作らない。
+    """
+    from fullseye import first_run
+
+    verified = (
+        "qwen mcp add --scope user fullseye python -m fullseye.mcp", "qwen mcp list",
+        "claude mcp add --scope user fullseye -- python -m fullseye.mcp", "claude mcp list",
+        "gemini mcp add --scope user fullseye fullseye-mcp", "gemini mcp list",
+        "codex mcp add fullseye -- fullseye-mcp", "codex mcp list",
+    )
+    for lang in ("en", "ja"):
+        for for_llm in (False, True):
+            page = first_run.guide(lang, for_llm=for_llm)
+            missing = [command for command in verified if f"`{command}`" not in page]
+            assert not missing, (lang, for_llm, missing)
+            # Claude Code: user スコープの保存先と、共有される .mcp.json の注意
+            assert "`~/.claude.json`" in page and "`.mcp.json`" in page, (lang, for_llm)
+    # 登録コマンドが起動する入口は実在する / The registered launchers exist.
+    assert SCRIPTS["fullseye-mcp"] == "fullseye.mcp.server:main"
+    assert (ROOT / "fullseye" / "mcp" / "__main__.py").is_file()

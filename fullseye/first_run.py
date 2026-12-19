@@ -118,17 +118,23 @@ class Client:
     source: str
     settings: dict | None = None
     toml: bool = False
+    register: str = ""
+    check: str = ""
 
 
 # 公式資料の確認台帳の日付 / Date of verification in the supplied official-source ledger.
 MCP_VERIFIED = "2026-12-18"
 MCP_CLIENTS = {
     "qwen": Client("Qwen Code", "~/.qwen/settings.json",
-                   "https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/"),
+                   "https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/",
+                   register="qwen mcp add --scope user fullseye python -m fullseye.mcp", check="qwen mcp list"),
     "claude": Client("Claude Code", ".mcp.json", "https://code.claude.com/docs/en/mcp",
-                     {"type": "stdio"}),
+                     {"type": "stdio"},
+                     register="claude mcp add --scope user fullseye -- python -m fullseye.mcp",
+                     check="claude mcp list"),
     "gemini": Client("Gemini CLI", "~/.gemini/settings.json",
-                     "https://geminicli.com/docs/tools/mcp-server/"),
+                     "https://geminicli.com/docs/tools/mcp-server/",
+                     register="gemini mcp add --scope user fullseye fullseye-mcp", check="gemini mcp list"),
     "cursor": Client("Cursor", ".cursor/mcp.json", "https://docs.grok.com/build/agents-window/mcp",
                      {"type": "stdio"}),
     "vscode": Client("VS Code Copilot", ".mcp.json",
@@ -139,7 +145,8 @@ MCP_CLIENTS = {
                           {"type": "local", "tools": ["*"]}),
 }
 MCP_CLIENTS["codex"] = Client("Codex CLI", "~/.codex/config.toml",
-                              "https://learn.chatgpt.com/docs/extend/mcp?surface=cli", toml=True)
+                              "https://learn.chatgpt.com/docs/extend/mcp?surface=cli", toml=True,
+                              register="codex mcp add fullseye -- fullseye-mcp", check="codex mcp list")
 CLIENT_NAMES = ("generic", *MCP_CLIENTS)
 
 
@@ -155,9 +162,26 @@ def toml_entry(command: str, args: list[str]) -> str:
 
 def _client_instructions(lang: str) -> str:
     """確認済みの設定先と出典を表示する / Show verified configuration locations and sources."""
-    rows = [f"- {client.name} | `{client.path}` | `{GUIDE} --mcp-config {name}` | "
+    labels = Text("register: `{}` | check: `{}` | or edit ", "登録: `{}` | 確認: `{}` | 手で書くなら ").in_lang(lang)
+    rows = [f"- {client.name} | {labels.format(client.register, client.check) if client.register else ''}"
+            f"`{client.path}` | `{GUIDE} --mcp-config {name}` | "
             f"[{Text('Official docs', '公式文書').in_lang(lang)}]({client.source})"
             for name, client in MCP_CLIENTS.items()]
+    rows.append("")
+    rows.append(Text(
+        "The registration commands start `python` or `fullseye-mcp` through the client's PATH, so run them "
+        "in the environment where Fullseye is installed, then run the check command. If the client cannot "
+        "start the server, edit the file instead: the `--mcp-config` output holds the absolute path of this "
+        "Python. Add only the `fullseye` entry and keep the other entries of an existing file. "
+        "For Claude Code, `--scope user` saves to `~/.claude.json` for your own projects. `.mcp.json` is "
+        "shared with everyone who clones the repository, so do not commit this machine's absolute path there.",
+        "登録のコマンドは、クライアントの PATH から `python` か `fullseye-mcp` を起動します。Fullseye を入れた環境で"
+        "実行し、続けて確認のコマンドを打ちます。クライアントがサーバーを起動できない時は、ファイルを手で書きます。"
+        "`--mcp-config` の出力は、この Python の絶対パスを使います。足すのは `fullseye` の項目だけで、既にある"
+        "ファイルの他の項目は残します。Claude Code の `--scope user` は `~/.claude.json` に保存され、自分の全"
+        "プロジェクトで使えます。`.mcp.json` はリポジトリを clone した全員が共有するので、この機械の絶対パスを"
+        "そこに commit しません。",
+    ).in_lang(lang))
     codex = Text(
         "The Codex CLI command prints the `[mcp_servers.fullseye]` table as TOML. The other commands print JSON.",
         "Codex CLI のコマンドは `[mcp_servers.fullseye]` の表を TOML で表示します。他のコマンドは JSON を表示します。",

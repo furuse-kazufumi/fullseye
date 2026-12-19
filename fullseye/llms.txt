@@ -80,13 +80,15 @@ fullseye guide --mcp-config generic
 
 Official configuration references checked 2026-12-18
 
-- Qwen Code | `~/.qwen/settings.json` | `fullseye guide --mcp-config qwen` | [Official docs](https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/)
-- Claude Code | `.mcp.json` | `fullseye guide --mcp-config claude` | [Official docs](https://code.claude.com/docs/en/mcp)
-- Gemini CLI | `~/.gemini/settings.json` | `fullseye guide --mcp-config gemini` | [Official docs](https://geminicli.com/docs/tools/mcp-server/)
+- Qwen Code | register: `qwen mcp add --scope user fullseye python -m fullseye.mcp` | check: `qwen mcp list` | or edit `~/.qwen/settings.json` | `fullseye guide --mcp-config qwen` | [Official docs](https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/)
+- Claude Code | register: `claude mcp add --scope user fullseye -- python -m fullseye.mcp` | check: `claude mcp list` | or edit `.mcp.json` | `fullseye guide --mcp-config claude` | [Official docs](https://code.claude.com/docs/en/mcp)
+- Gemini CLI | register: `gemini mcp add --scope user fullseye fullseye-mcp` | check: `gemini mcp list` | or edit `~/.gemini/settings.json` | `fullseye guide --mcp-config gemini` | [Official docs](https://geminicli.com/docs/tools/mcp-server/)
 - Cursor | `.cursor/mcp.json` | `fullseye guide --mcp-config cursor` | [Official docs](https://docs.grok.com/build/agents-window/mcp)
 - VS Code Copilot | `.mcp.json` | `fullseye guide --mcp-config vscode` | [Official docs](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
 - GitHub Copilot CLI | `~/.copilot/mcp-config.json` | `fullseye guide --mcp-config copilot-cli` | [Official docs](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers)
-- Codex CLI | `~/.codex/config.toml` | `fullseye guide --mcp-config codex` | [Official docs](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+- Codex CLI | register: `codex mcp add fullseye -- fullseye-mcp` | check: `codex mcp list` | or edit `~/.codex/config.toml` | `fullseye guide --mcp-config codex` | [Official docs](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+
+The registration commands start `python` or `fullseye-mcp` through the client's PATH, so run them in the environment where Fullseye is installed, then run the check command. If the client cannot start the server, edit the file instead: the `--mcp-config` output holds the absolute path of this Python. Add only the `fullseye` entry and keep the other entries of an existing file. For Claude Code, `--scope user` saves to `~/.claude.json` for your own projects. `.mcp.json` is shared with everyone who clones the repository, so do not commit this machine's absolute path there.
 
 The Codex CLI command prints the `[mcp_servers.fullseye]` table as TOML. The other commands print JSON.
 
