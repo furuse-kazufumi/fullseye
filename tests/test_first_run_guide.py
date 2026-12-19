@@ -106,13 +106,17 @@ def test_agent_guide_uses_the_live_tool_catalog(pages):
 
 def _documented_commands(pages):
     # シェルのコードブロックとインラインの入口を検査 / Read fenced commands and inline entry points.
-    starts = r"(?:fullseye(?:-(?:studio|mcp|rag))?(?= |`)|python -m )"
+    # R1-tests-4: 起動名は `fullseye-*` を全部拾う(未知の名前は SCRIPTS に無いので落ちる)。
+    starts = r"(?:fullseye(?:-[a-z][a-z-]*)?(?= |`)|python -m )"
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     block = readme.split("<!-- first-run:start -->")[1].split("<!-- first-run:end -->")[0]
     commands = set()
-    for page in (pages["human"], pages["llm"], block):
-        for shell in re.findall(r"```sh\n(.*?)\n```", page, re.S):
-            commands.update(shell.splitlines())
+    for page, floor in ((pages["human"], 10), (pages["llm"], 10), (block, 2)):
+        # 囲みの言語名に依らず読む(JSON の例だけ除く)。取り出しが縮んだら落とす / Never read an empty set.
+        fenced = [line for lang, shell in re.findall(r"```(\w*)\n(.*?)\n```", page, re.S)
+                  if lang != "json" for line in shell.splitlines()]
+        assert len(fenced) >= floor, (floor, fenced)
+        commands.update(fenced)
         commands.update(re.findall(rf"`({starts}[^`\n]*)`", page))
     for line in pages["welcome"].splitlines():
         if "  " in line:
