@@ -367,3 +367,31 @@ def test_lang_flag_selects_the_guide_language(mode):
         assert "### MCP の手順" in ja and "### MCP workflow" in en
         tools = re.findall(r"^- `(fullseye_\w+)`$", ja, re.M)
         assert tools and tools == re.findall(r"^- `(fullseye_\w+)`$", en, re.M)
+
+
+@pytest.mark.parametrize("lang, titles", [
+    ("en", ("Studio", "Find operators", "AI agents", "Search the documentation", "Diagnose startup",
+            "Full guide")),
+    ("ja", ("Studio", "演算子を探す", "AI エージェント", "文書を検索する", "起動環境を診断する", "全体の案内")),
+])
+def test_welcome_lists_every_entry_point(lang, titles):
+    """R1-tests-3: 引数なしの ``fullseye`` が、依頼文の入口を全部、見出しとコマンドの組で出す。
+
+    期待は依頼文 G1 の 1 の一覧の写し(実装のデータから作らない)。``fullseye help <op>`` は、
+    今ある入口 ``fullseye has <op>`` に読み替えた(R1-brief-1)。
+    """
+    out = checked(child("-m", "fullseye", FULLSEYE_LANG=lang))
+    lines = out.splitlines()
+    assert len(lines) <= 25, len(lines)
+    entries = {line.split("  ", 1)[0]: set(line.split("  ", 1)[1].split("  |  "))
+               for line in lines if "  " in line}
+    expected = (
+        {"fullseye-studio", "python -m studio"},
+        {"fullseye ops --search <term>", "fullseye has <op>"},
+        {"fullseye-mcp", "fullseye guide --for-llm"},
+        {'fullseye-rag search "edge detection"'},
+        {"fullseye doctor"},
+        {"fullseye guide"},
+    )
+    for title, commands in zip(titles, expected):
+        assert commands <= entries.get(title, set()), (title, entries)
