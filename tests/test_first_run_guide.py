@@ -399,3 +399,51 @@ def test_welcome_lists_every_entry_point(lang, titles):
     )
     for title, commands in zip(titles, expected):
         assert commands <= entries.get(title, set()), (title, entries)
+
+
+def test_mcp_config_writes_nothing_to_home_or_cwd(tmp_path):
+    """R1-tests-7 (a): ``--mcp-config`` は表示だけ。ホーム・APPDATA・cwd のどこにも書かない。
+
+    探針のキャッシュ(``FULLSEYE_CACHE_DIR``)は別の場所へ逃がし、残りが空であることを見る。
+    """
+    from fullseye import first_run
+
+    home, cwd = tmp_path / "home", tmp_path / "cwd"
+    cwd.mkdir()
+    (home / "AppData" / "Roaming").mkdir(parents=True)
+    (home / "AppData" / "Local").mkdir()
+    env = dict(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "AppData" / "Roaming"),
+               LOCALAPPDATA=str(home / "AppData" / "Local"), XDG_CONFIG_HOME=str(home / ".config"),
+               FULLSEYE_CACHE_DIR=str(tmp_path / "cache"))
+    for client in first_run.CLIENT_NAMES:
+        checked(child("-m", "fullseye", "guide", "--mcp-config", client, cwd=cwd, **env))
+    written = [path for path in home.rglob("*") if path.is_file()] + list(cwd.iterdir())
+    assert not written, written
+
+
+def test_wheel_check_fails_when_the_agent_guide_is_missing(tmp_path):
+    """R1-tests-7 (b): 配布物の門は、wheel の側に空でない ``fullseye/llms.txt`` が無いと落ちる。"""
+    ops = ["tb_%d" % i for i in range(100)] + ["hx_%d" % i for i in range(50)]
+    base = {"root_modules": [], "ops": ops, "failed_backends": [], "catalogs_missing": [],
+            "unshipped_present": [], "py_modules_declared": [], "icons_missing": []}
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    a.write_text(json.dumps(base), encoding="utf-8")
+    tool = str(ROOT / "tools" / "ci_wheel_check.py")
+    for present, rc in ((True, 0), (False, 1)):
+        b.write_text(json.dumps(dict(base, guide_present=present)), encoding="utf-8")
+        result = child(tool, "--compare", str(a), str(b))
+        assert result.returncode == rc, (present, result.stdout, result.stderr)
+    assert "llms.txt" in result.stdout + result.stderr
+
+
+def test_guide_names_the_verified_configuration_files():
+    """R1-tests-7 (c): 設定ファイルの場所は確認台帳(2026-12-18、置き場所の早見表)の写し。"""
+    from fullseye import first_run
+
+    verified = ("~/.qwen/settings.json", ".mcp.json", "~/.gemini/settings.json", ".cursor/mcp.json",
+                "~/.copilot/mcp-config.json", "~/.codex/config.toml")
+    for lang in ("en", "ja"):
+        for for_llm in (False, True):
+            page = first_run.guide(lang, for_llm=for_llm)
+            missing = [path for path in verified if f"`{path}`" not in page]
+            assert not missing, (lang, for_llm, missing)
