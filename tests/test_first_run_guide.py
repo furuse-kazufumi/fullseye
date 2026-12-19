@@ -271,3 +271,24 @@ def test_agent_guide_stays_utf8_in_a_cp932_pipe():
     result = raw_child("guide", "--for-llm", FULLSEYE_LANG="ja", PYTHONIOENCODING="cp932")
     assert result.returncode == 0, result.stderr
     assert "### MCP ツール" in result.stdout.decode("utf-8")
+
+
+def test_guide_shows_how_to_let_the_mcp_server_read_local_files(tmp_path):
+    """R1-failclosed-1: 案内の設定のままでは、サーバーは同梱サンプルしか読めない。
+
+    案内が、根を足す環境変数の名前・設定の ``env`` に書くこと・起動し直すことを例つきで示し、
+    その例の変数名を、サーバーが実際に根として読む。
+    """
+    from fullseye import first_run
+
+    for lang, restart in (("en", "restart"), ("ja", "起動し直")):
+        for for_llm in (False, True):
+            page = first_run.guide(lang, for_llm=for_llm)
+            examples = [json.loads(block) for block in re.findall(r"```json\n(.*?)\n```", page, re.S)]
+            env = next(example["env"] for example in examples if "env" in example)
+            assert len(env) == 1, env
+            assert "`env`" in page and restart in page, (lang, for_llm)
+    probe = "from fullseye.mcp.handles import default_roots; print(*default_roots(), sep=chr(10))"
+    name = next(iter(env))
+    assert str(tmp_path) in checked(child("-c", probe, **{name: str(tmp_path)})).splitlines()
+    assert str(tmp_path) not in checked(child("-c", probe, **{name: ""})).splitlines()

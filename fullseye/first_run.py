@@ -155,15 +155,52 @@ def _client_instructions(lang: str) -> str:
     return f"{verified} {MCP_VERIFIED}\n\n" + "\n".join(rows)
 
 
+# サーバーが根として読む環境変数(fullseye/mcp/handles.py の default_roots)。
+# The environment variable the server reads for extra roots.
+MCP_ROOT_ENV = "FULLSEYE_MCP_ROOT"
+FILE_ACCESS = (
+    Text(
+        "**Let the server read your own files.** By default the server reads only the bundled samples. "
+        f"`{MCP_ROOT_ENV}` is an environment variable of the server process. It lists the folders the server "
+        "may read. Separate several folders with `;` on Windows and `:` elsewhere. The server reads it once "
+        "at startup, and a client may start the server without your shell's variables. Add it to the `env` "
+        "of the `fullseye` server entry in the client's configuration, then restart the server or start a "
+        "new client session. JSON example (in Codex CLI's TOML, use the same name in the `env` key of "
+        "`[mcp_servers.fullseye]`):",
+        "**サーバーに手元のファイルを読ませる。** 既定で読めるのは同梱サンプルだけです。"
+        f"`{MCP_ROOT_ENV}` はサーバーのプロセスの環境変数で、読んでよいフォルダを並べます。"
+        "複数のフォルダは Windows では `;`、それ以外では `:` で区切ります。サーバーは起動時に 1 回だけ読み、"
+        "クライアントはシェルの環境変数を渡さずにサーバーを起動することがあります。クライアントの設定の "
+        "`fullseye` の項目の `env` に書き、サーバーを起動し直すか、新しいセッションを始めます。"
+        "JSON の例(Codex CLI の TOML では `[mcp_servers.fullseye]` の `env` に同じ名前で書きます):",
+    ),
+    Text(
+        "After that, `fullseye_list_samples` also lists the files in those folders, and `fullseye_load_image` "
+        "accepts their names and paths. If a path is refused, or a file is reported missing together with a "
+        f"list of sample names, its folder is not in `{MCP_ROOT_ENV}`.",
+        "これで `fullseye_list_samples` にそのフォルダのファイルも並び、`fullseye_load_image` がその名前とパスを"
+        "受けます。パスが断られた時や、サンプル名の一覧つきでファイルが無いと返った時は、そのフォルダが "
+        f"`{MCP_ROOT_ENV}` に入っていません。",
+    ),
+)
+
+
+def _file_access(lang: str) -> str:
+    """手元のファイルを読ませる設定の例 / Show how to add a readable folder to the server entry."""
+    example = json.dumps({"env": {MCP_ROOT_ENV: "C:\\path\\to\\images"}}, indent=2)
+    before, after = (text.in_lang(lang) for text in FILE_ACCESS)
+    return f"{before}\n\n```json\n{example}\n```\n\n{after}"
+
+
 AGENT_WORKFLOW = Text(
     """- **Search and check.** Alongside CLI search, call `fullseye_find_ops` with a `query`, then `fullseye_describe` with `kind="op"` and the operator's `name`. Expect candidates and a contract with sorts and parameters. If a query misses, rephrase it and try the exact name. Search before deciding an operator is absent from the installation. Check availability in the active environment before choosing it.
 - **Execute and inspect.** Call `fullseye_load_image` with a local `path`, then pass its `handle` and a `stages` list of objects with an `op` to `fullseye_pipeline`. Expect an output handle and stage diagnostics. If a call fails or a stage degrades, inspect the reported reason and fix the inputs, sorts or backend before accepting the result.
 - **Save the result.** Keep the CLI's output image when using the pipeline command. With MCP, call `fullseye_export_json` with the output `handle` and save the returned `structuredContent` as JSON in the client. For a size-limit refusal, retain the handle for inspection in the current session or save a supported image through the CLI.
-- **Respect the sandbox.** Use the bundled samples or user-authorized local files under `FULLSEYE_MCP_ROOT`. Handle file access errors by checking that the file is under an allowed root. Operators must use local inputs and must never call the network or open a browser. Fetch authorized data in the host before passing local input to an operator.""",
+- **Respect the sandbox.** Use the bundled samples, or local files the user authorized in the folders listed in the server's `FULLSEYE_MCP_ROOT` environment variable. When file access is refused, add the folder to the server entry's `env` as shown above and restart the server. Operators must use local inputs and must never call the network or open a browser. Fetch authorized data in the host before passing local input to an operator.""",
     """- **探して確認する。** CLI 検索に加えて `fullseye_find_ops` に `query` を渡し、次に `fullseye_describe` に `kind="op"` と演算子名 `name` を渡します。候補と、型・引数の契約を確認します。見つからない時は言い換え、正確な名前でも探します。既定の一覧にないだけで演算子がないと判断せず、利用中の環境で実行できるか確認します。
 - **実行して点検する。** `fullseye_load_image` にローカルの `path` を渡し、その `handle` と、各要素に `op` を指定した `stages` を `fullseye_pipeline` に渡します。出力ハンドルと段ごとの診断が返ります。失敗や劣化が報告された時は原因を確認し、入力・型・バックエンドを直してから結果を採用します。
 - **結果を保存する。** CLI ではパイプラインで出力した画像を保存します。MCP では出力の `handle` を `fullseye_export_json` に渡し、返された `structuredContent` をクライアント側で JSON に保存します。サイズ制限で拒否された時は、今のセッションでハンドルを使って点検するか、対応画像を CLI で保存します。
-- **サンドボックスを守る。** 同梱サンプルまたは `FULLSEYE_MCP_ROOT` 配下で利用者が許可したファイルを使います。アクセスが拒否された時は許可されたルート内かを確認します。op の中からネットワークやブラウザを呼んではいけません。必要なデータはホスト側で許可を得て取得し、ローカル入力として op に渡します。""",
+- **サンドボックスを守る。** 同梱サンプル、またはサーバーの環境変数 `FULLSEYE_MCP_ROOT` に並べたフォルダの中で利用者が許可したファイルを使います。アクセスが拒否された時は、上の例のとおりサーバーの項目の `env` にフォルダを足し、サーバーを起動し直します。op の中からネットワークやブラウザを呼んではいけません。必要なデータはホスト側で許可を得て取得し、ローカル入力として op に渡します。""",
 )
 LINKS = Text(
     "- [Operator catalog](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/fullseye/OP_CATALOG.en.md)",
@@ -200,7 +237,7 @@ def guide(lang: str, *, for_llm: bool = False) -> str:
         text += (f"**{labels[1]}**  {expected}\n\n**{labels[2]}**  {recovery}"
                  if for_llm else f"{expected}\n\n{recovery}")
         if step is MCP:
-            text += "\n\n" + _client_instructions(lang)
+            text += "\n\n" + _client_instructions(lang) + "\n\n" + _file_access(lang)
         parts.append(f"{heading} {step.title.in_lang(lang)}{text}")
     if for_llm:
         from .mcp.server import handle_tools_list
