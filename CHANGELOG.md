@@ -33,6 +33,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   type Studio does not open from the command line, or two files of one kind stops the start with
   exit code 2 and a message, and nothing is opened. File paths cannot be combined with the
   shortcut options (`--install-shortcuts`, `--desktop`, `--remove-shortcuts`): exit code 2.
+  The check looks at the path, not into the file: a file that passes it but cannot be read (a
+  damaged image, a pipeline that names an unknown op) is reported in the window after it opens.
+- An image named on the command line replaces the input that the pipeline file remembers. Given
+  a pipeline and a `.py` together, Studio loads the pipeline's stages and shows the `.py` in the
+  Program box.
 
 ### Documentation
 

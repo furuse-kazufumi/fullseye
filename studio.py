@@ -19001,8 +19001,10 @@ def build_window(model=None, start_mode="pipeline"):
     }
 
     def _open_pipe_path(path):
+        """Open a saved pipeline. True = opened, False = refused (the error was shown), None = the user kept the
+        unsaved work. / 開けたら True、断ったら False(エラーは表示済み)、未保存を残すと答えたら None。"""
         if not confirm_discard(tr("Open pipeline")):
-            return
+            return None
         try:
             from json_strict import read_untrusted
             data = read_untrusted(path, label="pipeline JSON")
@@ -19015,7 +19017,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             # load_dict validates into a temporary list before assigning, so the
             # pipeline currently on screen survives a bad file untouched.
-            report_error("Could not open pipeline", e, open_path=path, file_kind="pipeline"); return
+            report_error("Could not open pipeline", e, open_path=path, file_kind="pipeline"); return False
         state["pipe_path"] = os.path.abspath(path)
         state["dirty"] = False                            # freshly loaded == matches the file
         state["sample_stages"] = None                     # 基準はファイル
@@ -19075,6 +19077,7 @@ def build_window(model=None, start_mode="pipeline"):
                 code_status.setText("ready")                 # directive が無いファイルは従来どおり
         if state.get("input_pending"):
             view.set_notice(_pending_notice())                # sync_program clears its own stale-result notice
+        return True
     win._open_pipe_path = _open_pipe_path
     win._refresh_stage_list = refresh_stage_list
 
@@ -20937,7 +20940,9 @@ Runs the GUI. On a machine without a display set QT_QPA_PLATFORM=offscreen
 
   FILE                  open at start: an image, a saved pipeline (.json) and/or a Python
                         program (.py; it is opened, never run). At most one of each kind.
-                        A missing or unsupported file stops before the window opens (exit 2).
+                        Checked before the window opens (exit 2, nothing is opened): each
+                        path exists, is a file, and is one of these kinds. A file that
+                        passes this check but cannot be read is reported in the window.
 
   --install-shortcuts   add 'Fullseye Studio' to the Start menu (Windows) / application
                         menu (Linux); runs without a console window. Safe to repeat.
@@ -20955,7 +20960,11 @@ def _plan_startup_paths(paths):
     import studio_project
     plan, given = {}, {}
     for raw in paths:
-        full = os.path.abspath(os.path.expanduser(raw))
+        if not raw.strip():
+            return None, "an empty file name was given"
+        # A file of this literal name wins: on Windows expanduser() turns `~name.png` into a path under the users'
+        # folder, and the file in the current folder was refused as missing. / 実在する名前を先に見る。
+        full = os.path.abspath(raw if os.path.exists(raw) else os.path.expanduser(raw))
         if not os.path.exists(full):
             return None, "no such file: %s" % raw
         if os.path.isdir(full):
