@@ -335,3 +335,35 @@ def test_guide_lists_the_verified_registration_commands():
     # 登録コマンドが起動する入口は実在する / The registered launchers exist.
     assert SCRIPTS["fullseye-mcp"] == "fullseye.mcp.server:main"
     assert (ROOT / "fullseye" / "mcp" / "__main__.py").is_file()
+
+
+@pytest.mark.parametrize("mode", [(), ("--for-llm",)])
+def test_lang_flag_selects_the_guide_language(mode):
+    """R1-tests-2: ``--lang`` が環境の言語より優先され、日本語の案内が全手順つきで描かれる。
+
+    子プロセスの環境は、わざと反対の言語にする(``--lang`` を無視すると落ちる)。
+    """
+    prefix = ("-m", "fullseye", "guide", *mode, "--lang")
+    ja = checked(child(*prefix, "ja", FULLSEYE_LANG="en"))
+    en = checked(child(*prefix, "en", FULLSEYE_LANG="ja"))
+    assert "Fullseye をインストールする" in ja and "Install Fullseye" not in ja
+    assert "Install Fullseye" in en and "インストール" not in en
+    heading = "### " if mode else "## "
+    for page in (ja, en):
+        sections = re.split(rf"^{heading}", page, flags=re.M)[1:]
+        # 9 つの手順(--for-llm は MCP の手順とツールの 2 節が続く) / Nine steps in both languages.
+        assert len(sections) == (11 if mode else 9), [section.splitlines()[0] for section in sections]
+        if page is ja:
+            # 9 つの手順の節が日本語で書かれている(ツールの一覧は名前だけ) / Every step is in Japanese.
+            assert all(re.search(r"[ぁ-ん]", section) for section in sections[:9])
+    # コマンドは言語に依らない / The commands do not depend on the language.
+    blocks = re.findall(r"```sh\n(.*?)\n```", ja, re.S)
+    assert len(blocks) == 9 and blocks == re.findall(r"```sh\n(.*?)\n```", en, re.S)
+    clients = ("Qwen Code", "Claude Code", "Gemini CLI", "Codex CLI", "Cursor", "VS Code Copilot",
+               "GitHub Copilot CLI")
+    assert all(f"- {name} |" in ja and f"- {name} |" in en for name in clients)
+    if mode:
+        assert all(ja.count(f"**{label}**") == 9 for label in ("打つコマンド", "期待する出力", "違った時の対処"))
+        assert "### MCP の手順" in ja and "### MCP workflow" in en
+        tools = re.findall(r"^- `(fullseye_\w+)`$", ja, re.M)
+        assert tools and tools == re.findall(r"^- `(fullseye_\w+)`$", en, re.M)
