@@ -780,6 +780,45 @@ int main(void) {
 
 ## 快捷命令
 
+### `pip install` 很慢或失败时
+
+中国大陆可以使用下列 PyPI 镜像（任选其一）。2026-12-20 在日本确认：六个镜像均列出 fullseye 1.3.0，sha256 与 PyPI 相同，pip 可通过 https（校验证书）读取，无需 `--trusted-host`；完整安装只在清华 TUNA 上试过；未在中国大陆实测速度。
+
+| 镜像 | 地址 |
+|---|---|
+| 清华大学 TUNA | `https://pypi.tuna.tsinghua.edu.cn/simple` |
+| 阿里云 | `https://mirrors.aliyun.com/pypi/simple/` |
+| 中国科学技术大学 USTC | `https://mirrors.ustc.edu.cn/pypi/simple`（索引同步自 TUNA） |
+| 腾讯云 | `https://mirrors.cloud.tencent.com/pypi/simple` |
+| 华为云 | `https://mirrors.huaweicloud.com/repository/pypi/simple` |
+| 北京外国语大学 BFSU | `https://mirrors.bfsu.edu.cn/pypi/web/simple` |
+
+只用于这一条命令：
+
+```bash
+python -m pip install fullseye -i https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
+设为默认（之后 `fullseye setup` 也会使用）：
+
+```bash
+python -m pip config --user set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
+撤销默认：
+
+```bash
+python -m pip config --user unset global.index-url
+```
+
+- **`-i` 只对这一条命令有效。** `fullseye setup` 会再次调用 pip 安装可选组件；没有设为默认（也没有设置环境变量 `PIP_INDEX_URL`）时，它仍会访问 pypi.org。默认设置保存在当前用户的 pip 配置中，不只对当前 venv 有效。
+- **镜像可能尚未同步新版本。** 不指定版本时，pip 会直接安装镜像上已有的最新版，不会提示，请用 `fullseye --version` 确认；指定 `fullseye==X.Y.Z` 时，镜像同步之前会出现 `No matching distribution found`。可以稍后再试、换一个镜像，或只在这一次加 `-i https://pypi.org/simple`。
+- **pip 显示 `(from versions: none)`** 也可能只是没有连上索引（网络或代理不通）。
+- **需要 Python 3.11 或更新版本。** 在 3.10 上，`pip install fullseye` 不会报错，而是选中旧的 0.8.0。`python -m pip` 会装进 `python` 命令对应的那个 Python；Windows 上 `py -0p` 列出已安装的 Python，`py -3.11 -m pip install fullseye` 使用其中的 3.11。
+- **公司代理：** 加 `--proxy http://<主机>:<端口>`，或设置 `HTTPS_PROXY`／`HTTP_PROXY`（`fullseye setup` 调用的 pip 也会使用）。证书错误见 [Windows 故障排除（英文）](TROUBLESHOOTING.en.md)。
+- **不能联网的电脑：** 在操作系统、CPU 架构（x86-64／ARM64）和 Python 版本都相同、能联网的电脑上运行 `python -m pip download fullseye -d wheelhouse`（需要时加同样的 `-i`），把文件夹拷过去后运行 `python -m pip install --no-index --find-links wheelhouse fullseye`。`fullseye setup` 安装的可选组件不在其中。在不能联网的电脑上运行 `fullseye setup` 前，先设置 `PIP_NO_INDEX=1`（PowerShell：`$env:PIP_NO_INDEX = "1"`；cmd：`set PIP_NO_INDEX=1`；bash：`export PIP_NO_INDEX=1`），它调用的 pip 就会立即失败，而不会先反复尝试联网。
+- **uv：** `uv pip install fullseye --default-index <镜像地址>`。uv 和 pip 互不读取对方的索引设置，而 `fullseye setup` 使用 pip。`uv venv` 创建的环境里没有 pip，`fullseye setup` 会因 `No module named pip` 失败，请改用 `python -m venv`（或 `uv venv --seed`）创建。
+
 ### `pip install` 后的第一分钟
 
 安装完成后先运行：
