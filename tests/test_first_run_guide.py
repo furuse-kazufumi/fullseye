@@ -380,6 +380,34 @@ def test_missing_file_advice_covers_a_typo_inside_the_root(tmp_path, lang, fix_n
     assert advice in first_run.guide(lang) and advice in first_run.guide(lang, for_llm=True)
 
 
+@pytest.mark.parametrize("lang, outside, extension", [
+    ("en", "If a path is refused as outside the readable folders", "If the reply lists the readable extensions"),
+    ("ja", "パスが根の外として断られた時", "読める拡張子が返った時"),
+])
+def test_file_advice_ties_only_the_outside_refusal_to_the_root(tmp_path, lang, outside, extension):
+    """R2-failclosed-5: 根に入れたフォルダの、読めない拡張子のファイルも断られる(読める拡張子の一覧つき)。
+
+    根の設定の問題と言えるのは「根の外」の断りだけ。拡張子の断りは、根の検査を通った後に出る。
+    """
+    from fullseye import first_run
+    from fullseye.mcp.handles import HandleError, HandleStore
+
+    images = tmp_path / "images"
+    images.mkdir()
+    (images / "photo.png").write_bytes(b"")
+    (images / "anim.gif").write_bytes(b"")
+    store = HandleStore(roots=[str(images)], thumb_dir=str(tmp_path / "thumbs"))
+    with pytest.raises(HandleError) as caught:
+        store.load("anim.gif")
+    assert str(caught.value).startswith("読める拡張子は"), caught.value
+    with pytest.raises(HandleError) as caught:
+        store.load(str(tmp_path / "photo.png"))
+    assert str(caught.value).startswith("根の外のパスは読まない"), caught.value
+    advice = first_run.FILE_ACCESS[1].in_lang(lang)
+    assert outside in advice and extension in advice, advice
+    assert advice in first_run.guide(lang) and advice in first_run.guide(lang, for_llm=True)
+
+
 def test_mcp_config_for_codex_prints_toml_to_paste(tmp_path):
     """R1-brief-2: Codex CLI の設定は TOML。手で JSON から写させず、貼れる形を出す(ファイルは書かない)。"""
     from fullseye import first_run
