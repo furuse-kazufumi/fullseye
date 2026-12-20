@@ -130,6 +130,23 @@ def test_a_dump_that_is_not_an_object_is_refused(tmp_path):
     assert any("wheel" in t for t in r.stdout.splitlines() if t.startswith("NG:")), r.stdout
 
 
+@pytest.mark.parametrize("side", ["editable", "wheel"])
+@pytest.mark.parametrize("raw", [b'{"ops": [', b"", b"\xef\xbb\xbf{}"], ids=["truncated", "empty", "bom"])
+def test_a_dump_that_is_not_json_is_a_verdict_not_a_traceback(tmp_path, side, raw):
+    """A dump cut short, empty, or written with a BOM is refused with one NG line that names the side, the file
+    and the fix, like a dump that is not an object (R2-failclosed-5)."""
+    pa, pb = tmp_path / "a.json", tmp_path / "b.json"
+    pa.write_text(json.dumps(CLEAN), encoding="utf-8")
+    pb.write_text(json.dumps(CLEAN), encoding="utf-8")
+    (pa if side == "editable" else pb).write_bytes(raw)
+    r = _run(tmp_path, "--compare", str(pa), str(pb))
+    assert r.returncode == 1 and "Traceback" not in r.stderr, (r.stdout, r.stderr)
+    line = [t for t in r.stdout.splitlines() if t.startswith("NG:")]
+    assert len(line) == 1, r.stdout
+    bad = pa if side == "editable" else pb
+    assert line[0].startswith("NG: %s 側" % side) and str(bad) in line[0] and "--dump" in line[0], line
+
+
 # ---- the side that makes guide_present: --dump's own detection of fullseye/llms.txt ------------------------------- #
 # The child loads the tool from its file and runs _dump() with small stand-ins for the registry modules (fullseye,
 # ops, ops3d, studio_assets), so the folder it inspects is a folder this test made. Nothing else is replaced.

@@ -154,10 +154,14 @@ DUMP_KEYS_READ = {
 DUMP_PROBLEM_LISTS = ("failed_backends", "catalogs_missing", "icons_missing", "unshipped_present")
 
 
+#: 集計の形が壊れている時の直し方(NG の文の末尾)。
+DUMP_FIX = ("—— --dump の版が古いか、検出が走っていない。両方の集計を、同じ版の "
+            "tools/ci_wheel_check.py --dump で作り直す")
+
+
 def _dump_key_problems(data, side: str, path: str) -> list:
     """集計 ``data``(``side`` = editable / wheel)に、``--compare`` が読む鍵が揃っているか。問題の文の list。"""
-    fix = ("—— --dump の版が古いか、検出が走っていない。両方の集計を、同じ版の "
-           "tools/ci_wheel_check.py --dump で作り直す")
+    fix = DUMP_FIX
     if not isinstance(data, dict):
         return ["%s 側の集計(%s)が JSON の object でない(%s)%s" % (side, path, type(data).__name__, fix)]
     out = []
@@ -195,8 +199,21 @@ def _compare(a_path: str, b_path: str) -> int:
             print("NG: 集計ファイルが無い: %s —— --dump が書けていない"
                   "(相対パスは %s 基準で解決している)" % (p, _ORIG_CWD))
             return 1
-    a = json.load(open(a_path, encoding="utf-8"))
-    b = json.load(open(b_path, encoding="utf-8"))
+    # 途中で切れた・空・BOM つきの集計は、traceback ではなく NG の 1 行にする(R2-failclosed-5)。
+    # json の JSONDecodeError と UnicodeDecodeError は ValueError の子。
+    loaded, problems = {}, []
+    for side, p in (("editable", a_path), ("wheel", b_path)):
+        try:
+            with open(p, encoding="utf-8") as f:
+                loaded[side] = json.load(f)
+        except ValueError as e:
+            problems.append("%s 側の集計(%s)を JSON として読めない(%s: %s)%s"
+                            % (side, p, type(e).__name__, e, DUMP_FIX))
+    if problems:
+        for t in problems:
+            print("NG:", t)
+        return 1
+    a, b = loaded["editable"], loaded["wheel"]
     problems = _dump_key_problems(a, "editable", a_path) + _dump_key_problems(b, "wheel", b_path)
     if problems:
         for t in problems:
