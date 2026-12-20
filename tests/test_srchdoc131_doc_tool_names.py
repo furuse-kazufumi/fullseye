@@ -127,6 +127,21 @@ def test_integration_doc_points_at_the_shipped_skill_and_ledger_tier():
     assert "9 tools, not" not in text
 
 
+def test_changelog_131_known_limitations_intro_counts_the_bullets():
+    # R1-docs-1: a bullet was added and the intro still said "The first four"
+    text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    start = text.index("\n## 1.3.1 ")
+    end = text.index("\n## ", start + 1)
+    section = text[start:end]
+    limits = section[section.index("\n### Known limitations"):]
+    bullets = re.findall(r"^- ", limits, re.M)
+    words = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
+    intro = " ".join(limits.split("\n- ", 1)[0].split())
+    m = re.search(r"The first (\w+) are unchanged from 1\.3\.0\. The last one is", intro)
+    assert m and m[1] in words, intro
+    assert words[m[1]] + 1 == len(bullets), (m[1], len(bullets))
+
+
 def test_changelog_131_says_name_search_is_english_only():
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
     start = text.index("\n## 1.3.1 ")

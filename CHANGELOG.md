@@ -114,7 +114,7 @@ convention and results, and its 1.3.0 known issues still apply.
 
 ### Known limitations
 
-None of these is fixed in this release. The first four are unchanged from 1.3.0. The last one
+None of these is fixed in this release. The first five are unchanged from 1.3.0. The last one
 is a limit of the command-line file arguments that 1.3.1 adds.
 
 - At non-dyadic pitches such as `0.1`, `0.7` or `1/3`, the realrun distance transform can
