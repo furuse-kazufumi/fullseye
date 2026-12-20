@@ -61,7 +61,7 @@ fullseye has gaussian
 fullseye pipeline image.png result.png --ops gaussian,sobel_mag
 ```
 
-**Expected**  Use a local grayscale PNG as `image.png`. The example prints the stage names and output shape and writes the filtered image to `result.png`.
+**Expected**  Use a local PNG or JPEG image as `image.png` (change the name in the command). A color image is read as grayscale. The example prints the stage names and output shape and writes the filtered image to `result.png`.
 
 **If it differs**  If the input cannot be read, check its path. If a stage fails, check its operator contract and fix the input before retrying.
 

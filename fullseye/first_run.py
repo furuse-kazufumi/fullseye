@@ -66,8 +66,8 @@ SEARCH = Step(
 PIPELINE = Step(
     Text("Run an image pipeline", "画像パイプラインを実行する"),
     ("fullseye pipeline image.png result.png --ops gaussian,sobel_mag",),
-    Text("Use a local grayscale PNG as `image.png`. The example prints the stage names and output shape and writes the filtered image to `result.png`.",
-         "手元のグレースケール PNG を `image.png` として使います。段の名前と出力形状が表示され、処理画像が `result.png` に保存されます。"),
+    Text("Use a local PNG or JPEG image as `image.png` (change the name in the command). A color image is read as grayscale. The example prints the stage names and output shape and writes the filtered image to `result.png`.",
+         "手元の PNG か JPEG の画像を `image.png` として使います(コマンドの名前を書き換えます)。カラーの画像は灰色に直して読みます。段の名前と出力形状が表示され、処理画像が `result.png` に保存されます。"),
     Text("If the input cannot be read, check its path. If a stage fails, check its operator contract and fix the input before retrying.",
          "画像を読めない時はパスを確認します。段が失敗した時は演算子の契約を調べ、入力を修正してから再試行します。"),
 )

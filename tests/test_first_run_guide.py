@@ -240,6 +240,26 @@ def test_documented_pipeline_writes_filtered_image(tmp_path, pages):
     assert result[:, 7:9].min() > result[:, 0].max()
 
 
+@pytest.mark.parametrize("lang, cue", [("en", "PNG or JPEG"), ("ja", "PNG か JPEG")])
+def test_documented_pipeline_takes_a_color_photo(tmp_path, pages, lang, cue):
+    """R1-handson-6: 案内は手元のカラーの写真(PNG・JPEG)で試せると書き、実際に通る(灰色に直して読む)。"""
+    import numpy as np
+    from PIL import Image
+    from fullseye import first_run
+
+    text = first_run.PIPELINE.expected.in_lang(lang)
+    assert cue in text and "grayscale PNG" not in text and "グレースケール PNG" not in text, text
+    color = np.zeros((16, 16, 3), dtype=np.uint8)
+    color[:, 8:] = (255, 128, 0)
+    command = next(line for line in _documented_commands(pages) if line.startswith("fullseye pipeline "))
+    for name in ("image.png", "image.jpg"):
+        Image.fromarray(color).save(tmp_path / name)
+        argv = [name if word == "image.png" else word for word in shlex.split(command)[1:]]
+        out = checked(child("-m", "fullseye", *argv, cwd=tmp_path))
+        assert "gaussian -> sobel_mag" in out and (tmp_path / "result.png").is_file()
+        (tmp_path / "result.png").unlink()
+
+
 def test_operator_lookup_in_the_guide_is_an_entry_this_cli_owns(pages):
     """R1-brief-1: 案内は今ある入口 ``has`` を載せ、``help`` を ``has`` の別名として持たない。
 
