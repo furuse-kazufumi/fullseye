@@ -166,6 +166,10 @@ def _dump_key_problems(data, side: str, path: str) -> list:
             out.append("%s 側の集計(%s)に鍵 %s が無い%s" % (side, path, key, fix))
         elif key in DUMP_PROBLEM_LISTS and not isinstance(data[key], list):
             out.append("%s 側の集計(%s)の %s が list でない(%r)%s" % (side, path, key, data[key], fix))
+        elif key == "guide_present" and not isinstance(data[key], bool):
+            # --dump はいつも bool を書く。bool でない値は集計の壊れで、package-data の直し方は当たらない(R2-failclosed-4)
+            out.append("%s 側の集計(%s)の guide_present(llms.txt の検出)が bool でない(%r)%s"
+                       % (side, path, data[key], fix))
     return out
 
 

@@ -101,6 +101,24 @@ def test_a_list_of_missing_things_must_be_a_list(tmp_path, side, key, value):
     assert any(t.startswith("NG: %s 側" % side) and key in t and "list" in t for t in r.stdout.splitlines()), r.stdout
 
 
+@pytest.mark.parametrize("value", [None, "yes", "true", 1, 0, [], {}])
+def test_a_guide_present_that_is_not_a_bool_is_a_broken_dump(tmp_path, value):
+    """--dump always writes a bool. Any other value means the dump is broken, so the fix is to write the dumps again,
+    not to look at package-data (R2-failclosed-4). False keeps the package-data advice (next test)."""
+    r = _compare(tmp_path, dict(CLEAN), dict(CLEAN, guide_present=value))
+    assert r.returncode == 1 and "Traceback" not in r.stderr, (value, r.stdout, r.stderr)
+    line = [t for t in r.stdout.splitlines() if t.startswith("NG:") and "guide_present" in t]
+    assert len(line) == 1, r.stdout
+    assert line[0].startswith("NG: wheel 側") and "bool" in line[0] and "--dump" in line[0], line
+    assert "package-data" not in r.stdout, r.stdout
+
+
+def test_a_wheel_without_the_guide_points_at_package_data(tmp_path):
+    r = _compare(tmp_path, dict(CLEAN), dict(CLEAN, guide_present=False))
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "llms.txt" in r.stdout and "package-data" in r.stdout and "bool" not in r.stdout, r.stdout
+
+
 def test_a_list_with_items_is_still_refused(tmp_path):
     r = _compare(tmp_path, dict(CLEAN), dict(CLEAN, catalogs_missing=["OP_CATALOG.md"]))
     assert r.returncode == 1 and "OP_CATALOG.md" in r.stdout, r.stdout
