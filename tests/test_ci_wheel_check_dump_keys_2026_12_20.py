@@ -124,10 +124,23 @@ def test_a_list_with_items_is_still_refused(tmp_path):
     assert r.returncode == 1 and "OP_CATALOG.md" in r.stdout, r.stdout
 
 
-def test_a_dump_that_is_not_an_object_is_refused(tmp_path):
-    r = _compare(tmp_path, dict(CLEAN), [])
-    assert r.returncode == 1 and "Traceback" not in r.stderr, r.stdout + r.stderr
-    assert any("wheel" in t for t in r.stdout.splitlines() if t.startswith("NG:")), r.stdout
+@pytest.mark.parametrize("side", ["editable", "wheel"])
+@pytest.mark.parametrize("value", [None, 5, "text", []], ids=["null", "number", "string", "list"])
+def test_a_dump_that_is_not_an_object_is_refused(tmp_path, side, value):
+    """A dump that is JSON but not an object gives one NG line that names the side and says so. With only ``[]``
+    the test could not tell whether the branch was there: every key read as absent, so rc=1 and NG lines came
+    anyway; null or 5 gave a TypeError traceback (R2-tests-3). The side is read from the start of the line, as in
+    the key tests: "wheel" is in every NG line through the fix text (R2-tests-2)."""
+    a, b = dict(CLEAN), dict(CLEAN)
+    if side == "editable":
+        a = value
+    else:
+        b = value
+    r = _compare(tmp_path, a, b)
+    assert r.returncode == 1 and "Traceback" not in r.stderr, (r.stdout, r.stderr)
+    line = [t for t in r.stdout.splitlines() if t.startswith("NG:")]
+    assert len(line) == 1, r.stdout
+    assert line[0].startswith("NG: %s 側" % side) and "object" in line[0] and "--dump" in line[0], line
 
 
 @pytest.mark.parametrize("side", ["editable", "wheel"])
