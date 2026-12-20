@@ -274,6 +274,7 @@ def test_a_search_lists_the_image_vocabulary_before_the_ledger(monkeypatch, caps
     tiers = [t for _, t in rows]
     assert "ledger" in tiers and tiers[0] != "ledger", rows[:5]
     first_ledger = tiers.index("ledger")
+    assert tiers, rows   # the debt gate: a non-empty list before all()
     assert all(t == "ledger" for t in tiers[first_ledger:]), rows
     # The image part is exactly the 1.3.0 view (--image-only), row for row.
     image_only = _listed_rows(_ops_out(monkeypatch, capsys, "--search", word, "--image-only"))
@@ -476,6 +477,7 @@ def test_ops_help_describes_every_option(monkeypatch):
     blocks = _ops_help_blocks(monkeypatch)
     # Every option is listed, and only these: the kept abbreviation `--i` is not advertised.
     assert set(blocks) == {"-h, --help", "--search SEARCH", "--sort SORT", "--include-ledger", "--image-only"}
+    assert blocks, blocks
     assert all(blocks.values()), blocks
     want = {
         "--search SEARCH": ["part of an op name, HALCON name or category", "(case and accents ignored)",
