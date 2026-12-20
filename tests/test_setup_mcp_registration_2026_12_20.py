@@ -675,3 +675,22 @@ def test_scripts_dir_and_server_command_follow_sysconfig_scripts(monkeypatch, tm
     monkeypatch.setattr(setup_cmd.sysconfig, "get_path", get_path)
     assert setup_cmd._mcp_scripts_dir() == fake
     assert setup_cmd.mcp_server_command() == [os.path.abspath(str(fake / SCRIPT_NAME))]
+
+
+# --------------------------------------------------------------------------- R1 review: the note is in each language
+# 上の試験は期待値を実装の辞書 ``M[lang]`` から取るので、ja の文が英語でも通った。依頼文 4. は
+# 「setup の既存の言語で」と求めるので、ja の注意が日本語(かな・漢字を含む)で、en と違う事を見る(R1-tests-5)。
+JAPANESE = re.compile(r"[぀-ヿ一-鿿]")
+
+
+def test_old_registration_note_is_japanese_in_ja_and_differs_from_en():
+    ja, en = setup_cmd.M["ja"]["mcp_stale_local"], setup_cmd.M["en"]["mcp_stale_local"]
+    assert ja != en
+    assert JAPANESE.search(ja), ja
+    assert not JAPANESE.search(en), en
+    for lang in setup_cmd.M:
+        if lang != "en":
+            assert setup_cmd.M[lang]["mcp_stale_local"] != en, lang
+    rc, out = _setup(["--yes", "--dry-run", "--lang", "ja"], info=_info(mcp=True, stale=True))
+    note = [x for x in out.splitlines() if "claude mcp remove fullseye -s local" in x]
+    assert rc == 0 and len(note) == 1 and JAPANESE.search(note[0]), out
