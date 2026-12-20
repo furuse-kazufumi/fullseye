@@ -322,6 +322,7 @@ def test_a_sort_filter_with_image_only_keeps_to_the_image_vocabulary_and_says_so
     ("--image-only",),
     (),
     ("list",),
+    ("--search", "  "),                                 # plain-listing mode, but fewer ops than the index (R2-regress-3)
 ])
 def test_doing_what_the_note_says_lists_the_ops_it_counted(monkeypatch, capsys, args):
     """The note is an instruction. Following it must list exactly the ops it promised, and leave no note behind."""
@@ -356,14 +357,33 @@ def test_the_plain_listing_note_gives_the_total_of_the_index(monkeypatch, capsys
     assert "or give --search <word> to look in every tier ---" in out.splitlines()[-1]
 
 
-def test_include_ledger_and_image_only_together_are_refused(monkeypatch, capsys):
-    """The two flags ask for opposite things. --image-only used to win without a word (rc 0)."""
-    monkeypatch.setattr(sys, "argv", ["fullseye", "ops", "--search", "msa", "--include-ledger", "--image-only"])
+@pytest.mark.parametrize("args", [
+    (),                                                  # the review's A-3 repro: no search word
+    ("--sort", "table"),
+    ("--search", "msa"),
+])
+def test_include_ledger_and_image_only_together_are_refused(monkeypatch, capsys, args):
+    """The two flags ask for opposite things. --image-only used to win without a word (rc 0).
+    Refused before anything is listed, with or without a search word or a sort (R131 R2-tests-1).
+    / 逆向きの 2 つの旗は、検索語や --sort の有無にかかわらず、何も並べる前に断る。"""
+    monkeypatch.setattr(sys, "argv", ["fullseye", "ops", *args, "--include-ledger", "--image-only"])
     with pytest.raises(SystemExit) as ei:
         imgevolve.main()
     assert ei.value.code == 2
-    err = capsys.readouterr().err
-    assert "--include-ledger" in err and "--image-only" in err and "msa_gauge_rr" not in err
+    cap = capsys.readouterr()
+    assert cap.out == "", "a refused command line printed a listing: %r" % cap.out[-300:]
+    assert "--include-ledger" in cap.err and "--image-only" in cap.err
+
+
+def test_no_note_when_image_only_leaves_nothing_out(monkeypatch, capsys):
+    """`--search otsu --image-only`: every match is in the image vocabulary, so there is nothing to add and no note
+    (R131 R2-tests-2). / 省いた当たりが 0 件なら添え書きを出さない。"""
+    import api
+    assert not [r for r in api.ledger_rows() if "otsu" in api._fold(
+        r["name"] + " " + (r["halcon"] or "") + " " + (r["category"] or ""))]
+    out = _ops_out(monkeypatch, capsys, "--search", "otsu", "--image-only")
+    assert _ops_count(out) > 0 and _ops_note(out) is None
+    assert "typed ledger" not in out
 
 
 def test_a_blank_search_is_the_plain_listing(monkeypatch, capsys):
@@ -395,4 +415,7 @@ def test_ops_help_describes_every_option(monkeypatch):
     text = " ".join(buf.getvalue().split())
     assert "--search SEARCH part of an op name, HALCON name or category" in text
     assert "every tier" in text and "--include-ledger" in text and "--image-only" in text
+    # The English half of the two descriptions (CHANGELOG 1.3.1 promises English as well as Japanese; R2-tests-3).
+    assert "--include-ledger list the typed-ledger ops too" in text
+    assert "--image-only keep to the image vocabulary" in text
     assert " --i " not in text and "--i," not in text                       # the kept abbreviation is not advertised
