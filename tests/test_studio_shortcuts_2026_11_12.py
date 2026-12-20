@@ -198,7 +198,8 @@ def test_interactive_answers_drive_every_step():
     rc, out = _run(["--lang", "en"], f, answers=["1,3", "y", "y", "y", "y", "y"])
     assert rc == 0
     assert not f.pip and f.sc == [True] and f.rag == [1] and f.launch == [1]
-    assert "claude mcp add fullseye" in out and '"mcpServers"' in out
+    assert "claude mcp add --scope user fullseye --" in out and '"mcpServers"' in out
+    assert "claude mcp add fullseye" not in out                 # 2026-12-20 MCPREG: no local-scope command
     assert "MCP setup" in out and out.index("MCP setup") < out.index("[What was done]")
 
 

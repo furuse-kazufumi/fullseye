@@ -1,0 +1,266 @@
+"""``fullseye setup`` の MCP 登録を、どのフォルダ・どのシェルからでも繋がる形にする(2026-12-20 MCPREG)。
+
+1.3.0 の setup は ``claude mcp add fullseye -- fullseye-mcp`` を ``--scope`` なしで回していた。
+Claude Code の既定は local スコープなので、登録は setup を回したフォルダだけに入り、
+しかも裸の名前 ``fullseye-mcp`` はクライアントの PATH で探されるため、venv を activate していない
+シェルでは繋がらなかった。ここでは次を確かめる(本物の ``~/.claude.json`` には触れない)。
+
+* 登録のコマンドは ``claude mcp add --scope user fullseye -- <絶対パス>``。
+* console script が scripts フォルダに無ければ ``<python の絶対パス> -P -m fullseye.mcp`` に落ちる。
+* 「登録済み」は user スコープ(最上位の ``mcpServers``)だけを数える。壊れた JSON は False。
+* setup が表示する手書きのコマンドと JSON の例にも、裸の ``-- fullseye-mcp`` を残さない。
+* 今のフォルダに 1.3.0 の形(command が裸の ``fullseye-mcp``)の local 登録があれば、消し方を添えて注意する。
+"""
+from __future__ import annotations
+
+import io
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+from fullseye import setup_cmd
+
+SCRIPT_NAME = "fullseye-mcp" + (".exe" if sys.platform == "win32" else "")
+BARE_TARGET = re.compile(r"--\s+fullseye-mcp(?:\s|$|\")")
+CLAUDE = str(Path(os.sep, "fake-bin", "claude.exe" if sys.platform == "win32" else "claude"))
+
+
+def _fake_scripts(monkeypatch, folder: Path, *, with_script: bool) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    script = folder / SCRIPT_NAME
+    if with_script:
+        script.write_bytes(b"")
+    monkeypatch.setattr(setup_cmd, "_mcp_scripts_dir", lambda: folder)
+    return script
+
+
+def _fake_claude(monkeypatch, path=CLAUDE):
+    monkeypatch.setattr(setup_cmd, "_path_executable", lambda name: path if name == "claude" else None)
+
+
+def _info(*, mcp=False, claude=False, stale=False):
+    probes = {name: {"installed": True, "version": "1.0"} for name, *_ in setup_cmd.PROBES}
+    return {"python": "3.11.0", "executable": sys.executable, "venv": False, "fullseye": "1.3.1",
+            "probes": probes, "qt": "ok", "skill": True, "mcp": mcp, "claude": claude,
+            "shortcut": False, "mcp_local_stale": stale}
+
+
+def _setup(argv, *, info, mcp_calls=None):
+    out = io.StringIO()
+    calls = [] if mcp_calls is None else mcp_calls
+    rc = setup_cmd.main(
+        argv, info=info, is_tty=False, out=out, cuda_fn=lambda: False,
+        run_fn=lambda cmd: 0, mcp_fn=lambda cmd: (calls.append(cmd), 0)[1],
+        shortcuts_fn=lambda desktop: ["menu"], rag_fn=lambda: "skill",
+        launch_fn=lambda: (_ for _ in ()).throw(AssertionError("must not open Studio")))
+    return rc, out.getvalue()
+
+
+def _write_claude_json(home: Path, data) -> None:
+    home.mkdir(parents=True, exist_ok=True)
+    text = data if isinstance(data, str) else json.dumps(data)
+    (home / ".claude.json").write_text(text, encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- mcp_add_command
+def test_registration_command_is_user_scope_and_absolute_console_script(monkeypatch, tmp_path):
+    _fake_claude(monkeypatch)
+    script = _fake_scripts(monkeypatch, tmp_path / "Scripts", with_script=True)
+    cmd = setup_cmd.mcp_add_command()
+    assert cmd[:6] == [CLAUDE, "mcp", "add", "--scope", "user", "fullseye"]
+    assert cmd[6] == "--"
+    assert cmd[7:] == [str(script)]
+    assert Path(cmd[7]).is_absolute()
+
+
+def test_registration_falls_back_to_absolute_python_with_safe_path_flag(monkeypatch, tmp_path):
+    _fake_claude(monkeypatch)
+    _fake_scripts(monkeypatch, tmp_path / "EmptyScripts", with_script=False)
+    cmd = setup_cmd.mcp_add_command()
+    assert cmd[:7] == [CLAUDE, "mcp", "add", "--scope", "user", "fullseye", "--"]
+    assert cmd[7:] == [os.path.abspath(sys.executable), "-P", "-m", "fullseye.mcp"]
+    assert Path(cmd[7]).is_absolute()
+
+
+def test_relative_python_and_scripts_dir_are_made_absolute(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "rel").mkdir()
+    monkeypatch.setattr(setup_cmd, "_mcp_scripts_dir", lambda: Path("rel"))
+    monkeypatch.setattr(setup_cmd.sys, "executable", os.path.join("venv", "python.exe"))
+    target = setup_cmd.mcp_server_command()
+    assert Path(target[0]).is_absolute() and target[1:] == ["-P", "-m", "fullseye.mcp"]
+    (tmp_path / "rel" / SCRIPT_NAME).write_bytes(b"")
+    target = setup_cmd.mcp_server_command()
+    assert target == [str(tmp_path / "rel" / SCRIPT_NAME)] and Path(target[0]).is_absolute()
+
+
+def test_a_directory_named_like_the_script_is_not_taken_for_the_script(monkeypatch, tmp_path):
+    folder = tmp_path / "Scripts"
+    (folder / SCRIPT_NAME).mkdir(parents=True)
+    monkeypatch.setattr(setup_cmd, "_mcp_scripts_dir", lambda: folder)
+    assert setup_cmd.mcp_server_command()[1:] == ["-P", "-m", "fullseye.mcp"]
+
+
+def test_no_claude_on_path_still_means_no_command(monkeypatch):
+    monkeypatch.setattr(setup_cmd, "_path_executable", lambda name: None)
+    assert setup_cmd.mcp_add_command() is None
+
+
+def test_setup_passes_the_user_scope_command_to_the_runner(monkeypatch, tmp_path):
+    _fake_claude(monkeypatch)
+    script = _fake_scripts(monkeypatch, tmp_path / "Scripts", with_script=True)
+    calls = []
+    rc, out = _setup(["--yes", "--lang", "en"], info=_info(claude=True), mcp_calls=calls)
+    assert rc == 0
+    assert calls == [[CLAUDE, "mcp", "add", "--scope", "user", "fullseye", "--", str(script)]]
+    assert not BARE_TARGET.search(out), out
+
+
+# --------------------------------------------------------------------------- _mcp_registered
+def test_user_scope_registration_counts(tmp_path):
+    _write_claude_json(tmp_path, {"mcpServers": {"fullseye": {"command": "x"}}})
+    assert setup_cmd._mcp_registered(tmp_path) is True
+
+
+def test_project_only_registration_does_not_count(tmp_path):
+    _write_claude_json(tmp_path, {"mcpServers": {}, "projects": {
+        "C:/work/a": {"mcpServers": {"fullseye": {"command": "fullseye-mcp", "args": []}}}}})
+    assert setup_cmd._mcp_registered(tmp_path) is False
+
+
+@pytest.mark.parametrize("payload", [
+    "{not json", "[]", json.dumps({"mcpServers": ["fullseye"]}), json.dumps({"mcpServers": None}),
+    json.dumps({"mcpServers": {"fullseye-old": {}}}),
+])
+def test_unreadable_or_odd_settings_are_not_registered(tmp_path, payload):
+    _write_claude_json(tmp_path, payload)
+    assert setup_cmd._mcp_registered(tmp_path) is False
+
+
+def test_missing_settings_file_is_not_registered(tmp_path):
+    assert setup_cmd._mcp_registered(tmp_path) is False
+
+
+# --------------------------------------------------------------------------- hand-written commands
+def test_guidance_shows_user_scope_and_no_bare_name(monkeypatch, tmp_path):
+    for with_script in (True, False):
+        _fake_scripts(monkeypatch, tmp_path / ("S%d" % with_script), with_script=with_script)
+        for lang in setup_cmd.M:
+            text = setup_cmd.guidance(lang)
+            assert "claude mcp add --scope user fullseye --" in text, text
+            assert not BARE_TARGET.search(text), text
+            assert "claude mcp add fullseye" not in text, text
+
+
+@pytest.mark.parametrize("lang", sorted(setup_cmd.M))
+def test_manual_setup_text_has_user_scope_absolute_command_and_json(monkeypatch, tmp_path, lang):
+    script = _fake_scripts(monkeypatch, tmp_path / "Scripts", with_script=True)
+    rc, out = _setup(["--yes", "--lang", lang], info=_info(claude=False))
+    assert rc == 0
+    assert not BARE_TARGET.search(out), out
+    assert "claude mcp add fullseye" not in out, out
+    assert "claude mcp add --scope user fullseye --" in out
+    line = next(x for x in out.splitlines() if '"mcpServers"' in x)
+    config = json.loads(line.strip())
+    assert config["mcpServers"]["fullseye"]["command"] == str(script)
+    assert Path(config["mcpServers"]["fullseye"]["command"]).is_absolute()
+
+
+def test_manual_json_falls_back_to_python_module_form(monkeypatch, tmp_path):
+    _fake_scripts(monkeypatch, tmp_path / "Empty", with_script=False)
+    rc, out = _setup(["--yes", "--lang", "en"], info=_info(claude=False))
+    line = next(x for x in out.splitlines() if '"mcpServers"' in x)
+    server = json.loads(line.strip())["mcpServers"]["fullseye"]
+    assert server == {"command": os.path.abspath(sys.executable), "args": ["-P", "-m", "fullseye.mcp"]}
+
+
+# --------------------------------------------------------------------------- old local registration
+def _project_entry(command):
+    return {"mcpServers": {"fullseye": {"type": "stdio", "command": command, "args": []}}}
+
+
+@pytest.mark.parametrize("command", ["fullseye-mcp", "fullseye-mcp.exe", "FULLSEYE-MCP"])
+def test_old_bare_local_registration_in_this_folder_is_detected(tmp_path, command):
+    cwd = tmp_path / "proj"
+    cwd.mkdir()
+    _write_claude_json(tmp_path / "home", {"projects": {cwd.as_posix(): _project_entry(command)}})
+    assert setup_cmd._stale_local_mcp(tmp_path / "home", cwd) is True
+
+
+@pytest.mark.parametrize("projects", [
+    {},
+    {"OTHER": _project_entry("fullseye-mcp")},                   # a different folder
+    {"HERE": _project_entry("ABS")},                             # already absolute
+    {"HERE": {"mcpServers": {"other": {"command": "fullseye-mcp"}}}},
+    {"HERE": {"mcpServers": {"fullseye": "fullseye-mcp"}}},       # odd shape
+])
+def test_no_warning_when_this_folder_has_no_old_bare_registration(tmp_path, projects):
+    cwd = tmp_path / "proj"
+    cwd.mkdir()
+    other = tmp_path / "other"
+    absolute = str(tmp_path / "Scripts" / SCRIPT_NAME)
+    real = {}
+    for key, value in projects.items():
+        value = json.loads(json.dumps(value).replace('"ABS"', json.dumps(absolute)))
+        real[{"HERE": cwd.as_posix(), "OTHER": other.as_posix()}[key]] = value
+    _write_claude_json(tmp_path / "home", {"projects": real})
+    assert setup_cmd._stale_local_mcp(tmp_path / "home", cwd) is False
+
+
+def test_broken_settings_never_raise_for_the_old_registration_check(tmp_path):
+    _write_claude_json(tmp_path, "{broken")
+    assert setup_cmd._stale_local_mcp(tmp_path, tmp_path) is False
+    _write_claude_json(tmp_path, json.dumps({"projects": []}))
+    assert setup_cmd._stale_local_mcp(tmp_path, tmp_path) is False
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows keys differ only by separators and case")
+def test_old_registration_key_matches_with_backslashes_and_case(tmp_path):
+    cwd = tmp_path / "Proj"
+    cwd.mkdir()
+    key = str(cwd).upper()
+    _write_claude_json(tmp_path / "home", {"projects": {key: _project_entry("fullseye-mcp")}})
+    assert setup_cmd._stale_local_mcp(tmp_path / "home", cwd) is True
+
+
+def test_collect_env_reports_the_old_local_registration(monkeypatch, tmp_path):
+    cwd = tmp_path / "proj"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    home = tmp_path / "home"
+    _write_claude_json(home, {"mcpServers": {"fullseye": {"command": "abs"}},
+                              "projects": {cwd.as_posix(): _project_entry("fullseye-mcp")}})
+    info = setup_cmd.collect_env(home)
+    assert info["mcp"] is True and info["mcp_local_stale"] is True
+
+
+@pytest.mark.parametrize("lang", sorted(setup_cmd.M))
+def test_setup_warns_about_the_old_local_registration_in_every_language(lang):
+    assert setup_cmd.M[lang]["mcp_stale_local"].strip()
+    for registered in (True, False):
+        rc, out = _setup(["--yes", "--dry-run", "--lang", lang], info=_info(mcp=registered, stale=True))
+        assert rc == 0
+        assert "claude mcp remove fullseye -s local" in out, out
+        assert setup_cmd.M[lang]["mcp_stale_local"] in out
+
+
+def test_no_old_registration_warning_without_the_fact():
+    rc, out = _setup(["--yes", "--dry-run", "--lang", "en"], info=_info(mcp=True, stale=False))
+    assert "claude mcp remove fullseye" not in out
+    info = _info(mcp=True)
+    del info["mcp_local_stale"]                        # info built by older callers
+    rc, out = _setup(["--yes", "--dry-run", "--lang", "en"], info=info)
+    assert rc == 0 and "claude mcp remove fullseye" not in out
+
+
+def test_setup_never_removes_or_rewrites_existing_registrations(monkeypatch, tmp_path):
+    _fake_claude(monkeypatch)
+    _fake_scripts(monkeypatch, tmp_path / "Scripts", with_script=True)
+    calls = []
+    _setup(["--yes", "--lang", "en"], info=_info(mcp=False, claude=True, stale=True), mcp_calls=calls)
+    assert len(calls) == 1 and calls[0][1:4] == ["mcp", "add", "--scope"]
+    assert not any("remove" in c for c in calls)
