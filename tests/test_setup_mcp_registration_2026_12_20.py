@@ -657,3 +657,21 @@ def test_path_search_keeps_the_folder_order_and_the_old_fallbacks(monkeypatch, t
     monkeypatch.setenv("PATH", str(only_bare))
     assert setup_cmd._path_executable("claude") == str(only_bare / "claude")        # unchanged when nothing else
     assert setup_cmd._path_executable("claude.exe") is None
+
+
+# --------------------------------------------------------------------------- R1 review: sysconfig decides the scripts folder
+# 依頼文 1. は scripts フォルダを ``sysconfig.get_path("scripts")`` と名指ししている。上の試験は本物の環境と
+# 比べるので、venv の中では「``sys.executable`` のフォルダ」と区別できない。偽の sysconfig の答えを使い、
+# 本物の環境に依らずに、選び方と ``mcp_server_command()`` がそこを使う事を確かめる(R1-tests-3)。
+def test_scripts_dir_and_server_command_follow_sysconfig_scripts(monkeypatch, tmp_path):
+    fake = tmp_path / "From sysconfig" / "Scripts"
+    fake.mkdir(parents=True)
+    (fake / SCRIPT_NAME).write_bytes(b"")
+    real_get_path = setup_cmd.sysconfig.get_path
+
+    def get_path(name, *args, **kwargs):
+        return str(fake) if name == "scripts" else real_get_path(name, *args, **kwargs)
+
+    monkeypatch.setattr(setup_cmd.sysconfig, "get_path", get_path)
+    assert setup_cmd._mcp_scripts_dir() == fake
+    assert setup_cmd.mcp_server_command() == [os.path.abspath(str(fake / SCRIPT_NAME))]
