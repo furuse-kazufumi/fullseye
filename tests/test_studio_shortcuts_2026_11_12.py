@@ -245,11 +245,13 @@ def _cli(*args, env_extra=None, stdin=subprocess.DEVNULL):
                           encoding="utf-8", env=env, stdin=stdin, timeout=120)
 
 
-def test_cli_no_args_prints_only_the_explicit_full_setup_command_and_exits_zero():
-    r = _cli()
-    assert r.returncode == 0
-    assert r.stdout == "fullseye setup --yes\n"
-    assert _cli(env_extra={"FULLSEYE_LANG": "ja"}).stdout == "fullseye setup --yes\n"
+@pytest.mark.parametrize("lang, label", [("en", "Find operators"), ("ja", "演算子を探す")])
+def test_cli_no_args_preserves_the_explicit_full_setup_command_and_exits_zero(lang, label):
+    r = _cli(env_extra={"FULLSEYE_LANG": lang})
+    assert r.returncode == 0 and r.stderr == ""
+    assert "fullseye setup --yes" in r.stdout
+    assert label in r.stdout
+    assert len(r.stdout.splitlines()) <= 25
 
 
 def test_cli_existing_behaviour_is_kept():
