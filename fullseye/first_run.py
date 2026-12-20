@@ -90,8 +90,12 @@ RAG = Step(
 DOCTOR = Step(
     Text("Diagnose startup", "起動環境を診断する"),
     ("fullseye doctor", "fullseye doctor --json"),
-    Text("The first command prints startup checks. The second returns the diagnostics as JSON.",
-         "1 行目は起動診断を表示し、2 行目は診断結果を JSON で返します。"),
+    Text("The first command prints startup checks under a summary line. Lines marked `[ACTION]` are problems to fix. "
+         "When there is one, both commands exit with code 1: this reports the problem and does not mean the command failed. "
+         "The second returns the same diagnostics as JSON, where those findings have the status `warning`.",
+         "1 行目は件数のまとめと起動診断を表示します。`[ACTION]` の行は直すべき問題です。1 つでもあると、"
+         "どちらのコマンドも終了コード 1 で終わります。これは問題があるという知らせで、コマンドの失敗ではありません。"
+         "2 行目は同じ診断を JSON で返し、その問題の status は `warning` です。"),
     Text("Follow the reported actions. If `fullseye` is missing from PATH, use the module entry point below with the same arguments.",
          "診断に表示された対処に従います。PATH に `fullseye` がない時は下のモジュール起動に同じ引数を渡します。"),
 )

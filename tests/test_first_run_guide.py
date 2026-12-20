@@ -465,3 +465,30 @@ def test_no_launcher_step_runs_only_module_commands():
             assert block == ["python -m fullseye guide", "python -m fullseye guide --for-llm"], (lang, for_llm, block)
     assert "fullseye guide --for-llm" in first_run.welcome("en")
     assert "`fullseye guide --for-llm`" in first_run.readme_section()
+
+
+def test_guide_says_doctor_exits_nonzero_when_it_reports_a_problem():
+    """R1-docs-7: ``fullseye doctor`` は ``[ACTION]`` が 1 つでもあると終了コード 1。案内がそれを書き、
+    エージェントが rc 1 をコマンドの失敗と読み違えない。終了コードは実物の ``doctor.main`` で確かめる。
+    """
+    import io
+
+    from fullseye import doctor, first_run
+
+    for lang, words in (("en", ("`[ACTION]`", "exit with code 1", "`warning`")),
+                        ("ja", ("`[ACTION]`", "終了コード 1", "`warning`"))):
+        for for_llm in (False, True):
+            page = first_run.guide(lang, for_llm=for_llm)
+            section = page.split(first_run.DOCTOR.title.in_lang(lang), 1)[1].split(first_run.ENTRY.title.in_lang(lang))[0]
+            assert all(word in section for word in words), (lang, for_llm, section)
+    real = doctor.collect()
+    for status, rc in (("ok", 0), ("warning", 1)):
+        findings = [dict(finding, status="ok") for finding in real["findings"]]
+        findings[0]["status"] = status
+        report = dict(real, findings=findings)
+        for args in ([], ["--json"]):
+            out = io.StringIO()
+            assert doctor.main(args, collect_fn=lambda: report, out=out) == rc, (status, args)
+            text = out.getvalue()
+            flagged = re.search(r"^\[ACTION\] ", text, re.M) or '"status": "warning"' in text
+            assert bool(flagged) == (status == "warning"), (status, args)
