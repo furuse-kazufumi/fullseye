@@ -864,8 +864,9 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
             say("  " + render_powershell_command(_claude_add_args(target)))
             if target != module:
                 say("  or: " + render_powershell_command(_claude_add_args(module)))
+            # ASCII だけで書く: UTF-8 でない出力(cp932 など)でも、貼れば元のパスに戻る / survives any encoding
             say("  " + json.dumps({"mcpServers": {"fullseye": {"command": target[0], "args": target[1:]}}},
-                                  ensure_ascii=False))
+                                  ensure_ascii=True))
     if info["probes"]["gpu"]["installed"] is False and "python" in uses:
         say()
         say(m["gpu_note"])

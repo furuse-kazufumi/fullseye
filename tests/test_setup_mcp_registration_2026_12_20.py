@@ -555,3 +555,22 @@ def test_setup_run_leaves_the_claude_settings_file_byte_for_byte(monkeypatch, tm
     assert "claude mcp remove fullseye -s local" in out.getvalue()
     assert calls == []                          # fullseye is already in the user scope
     assert (home / ".claude.json").read_bytes() == raw
+
+
+# --------------------------------------------------------------------------- R1 review: the JSON example survives any output encoding
+# 出力が UTF-8 でない(cp932・cp1252 のシェルやファイルへの書き出し)と、表示できない文字は ``?`` になる。
+# JSON の例は ASCII だけで書く(``\\u`` の形)ので、貼れば元のパスに戻る(R1-failclosed-3)。
+@pytest.mark.parametrize("encoding", ["cp932", "cp1252"])
+def test_manual_json_example_round_trips_through_a_non_utf8_output(monkeypatch, tmp_path, encoding):
+    script = _fake_scripts(monkeypatch, tmp_path / "José 山田 한글" / "Scripts", with_script=True)
+    raw = io.BytesIO()
+    out = io.TextIOWrapper(raw, encoding=encoding, errors="strict", newline="")
+    rc = setup_cmd.main(
+        ["--yes", "--lang", "en"], info=_info(claude=False), is_tty=False, out=out, cuda_fn=lambda: False,
+        run_fn=lambda cmd: 0, mcp_fn=lambda cmd: 0, shortcuts_fn=lambda desktop: [], rag_fn=lambda: "skill",
+        launch_fn=lambda: None)
+    out.flush()
+    assert rc == 0
+    line = next(x for x in raw.getvalue().decode(encoding).splitlines() if '"mcpServers"' in x)
+    assert line.strip().isascii(), line
+    assert json.loads(line.strip())["mcpServers"]["fullseye"]["command"] == str(script)
