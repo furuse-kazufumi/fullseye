@@ -72,13 +72,20 @@ def test_guide_present_passes_only_when_true(tmp_path, value):
     assert "llms.txt" in r.stdout
 
 
-@pytest.mark.parametrize("key", ["catalogs_missing", "icons_missing", "unshipped_present", "failed_backends"])
+# The lists whose items are problems, per side. The editable side reads failed_backends too (R2-regress-2).
+LISTS = [("wheel", k) for k in ("catalogs_missing", "icons_missing", "unshipped_present", "failed_backends")] + \
+        [("editable", "failed_backends")]
+
+
+@pytest.mark.parametrize("side,key", LISTS)
 @pytest.mark.parametrize("value", ["", None, {}, 0])
-def test_a_list_of_missing_things_must_be_a_list(tmp_path, key, value):
+def test_a_list_of_missing_things_must_be_a_list(tmp_path, side, key, value):
     """An empty list passes (the control above); a value that is not a list is not read as "nothing missing"."""
-    r = _compare(tmp_path, dict(CLEAN), dict(CLEAN, **{key: value}))
-    assert r.returncode == 1, (key, value, r.stdout, r.stderr)
-    assert any(key in t and "list" in t for t in r.stdout.splitlines() if t.startswith("NG:")), r.stdout
+    a, b = dict(CLEAN), dict(CLEAN)
+    (a if side == "editable" else b)[key] = value
+    r = _compare(tmp_path, a, b)
+    assert r.returncode == 1, (side, key, value, r.stdout, r.stderr)
+    assert any(t.startswith("NG: %s 側" % side) and key in t and "list" in t for t in r.stdout.splitlines()), r.stdout
 
 
 def test_a_list_with_items_is_still_refused(tmp_path):
