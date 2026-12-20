@@ -91,6 +91,18 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `help(fullseye.list_ops)` gave the size of the typed-ledger tier as 1,238 ops. That was the
   count on 2026-09-25 (0.2.3); the tier has 2,889 ops. The docstrings of `list_ops` and
   `ledger_rows` now give the current count and say which date the old one belongs to.
+- The `fullseye-ops` skill that `fullseye-rag` installs (SKILL.md) recommended
+  `fullseye_plan_chain`, an MCP tool that 1.3.0 had already removed. It now recommends
+  `fullseye_plan`, and it says how to find an op: the search by meaning takes seven languages
+  (Hindi added), zero hits does not mean the op is absent, the name searches read English
+  identifiers only, and the minimal MCP profile leaves out four tools.
+- MCP, full profile: the descriptions of `fullseye_find_ops` and `fullseye_search_ops` say which
+  search takes Japanese, that zero hits does not mean the op is absent, how to widen or narrow a
+  search, and that `fullseye_search_ops` also matches tier names. The full tools list grows from
+  4,497 to 4,611 tokens (`docs/MCP.md`); the minimal profile is unchanged at 1,165 tokens.
+- `fullseye-rag` lists Hindi among the languages of its search (seven in all).
+- `docs/INTEGRATION.md` pointed agents at `~/.claude/skills/image-processing/`, which Fullseye
+  does not install. It now names the `fullseye-ops` skill that `fullseye-rag` installs.
 
 ### What the 1.3.0 notes planned for 1.3.1
 

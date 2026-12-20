@@ -142,6 +142,19 @@ def test_changelog_131_known_limitations_intro_counts_the_bullets():
     assert words[m[1]] + 1 == len(bullets), (m[1], len(bullets))
 
 
+def test_changelog_131_documentation_records_the_srchdoc_fixes():
+    # R1-docs-3: the user-visible text fixes of this branch are listed under Documentation
+    text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    start = text.index("\n## 1.3.1 ")
+    end = text.index("\n## ", start + 1)
+    section = text[start:end]
+    docs = " ".join(section[section.index("\n### Documentation"):section.index("\n### ", section.index(
+        "\n### Documentation") + 1)].split())
+    for cue in ("`fullseye_plan_chain`", "`fullseye_plan`", "`fullseye_find_ops`", "`fullseye_search_ops`",
+                "`docs/MCP.md`", "Hindi", "`docs/INTEGRATION.md`", "`~/.claude/skills/image-processing/`"):
+        assert cue in docs, cue
+
+
 def test_changelog_131_says_name_search_is_english_only():
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
     start = text.index("\n## 1.3.1 ")
