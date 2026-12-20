@@ -266,11 +266,13 @@ def test_operator_lookup_in_the_guide_is_an_entry_this_cli_owns(pages):
 @pytest.mark.parametrize("args, cue", [
     ((), "演算子を探す"),
     (("guide",), "## Fullseye をインストールする"),
+    (("guide", "--for-llm"), "### MCP ツール"),
 ])
 def test_japanese_human_pages_keep_the_encoding_of_the_pipe(args, cue):
     """R1-regress-1: 日本語 Windows のパイプ(cp932)で、人向けの案内が他のコマンドと同じ符号化で読める。
 
     ``fullseye | more``・``fullseye guide > guide.md``・PowerShell 5.1 の変数への取り込みがこの経路。
+    R1-handson-2: ``fullseye guide --for-llm > llm.md`` も同じ(PowerShell 5.1 の ``>`` は cp932 で読み直す)。
     UTF-8 に付け替えると「Fullseye 縺ｯ蝙倶ｻ倥″…」になる。cp932 に無い字が残ると ``?`` に替わる。
     """
     from fullseye import first_run
@@ -279,7 +281,8 @@ def test_japanese_human_pages_keep_the_encoding_of_the_pipe(args, cue):
     assert result.returncode == 0, result.stderr
     text = result.stdout.decode("cp932").replace("\r\n", "\n")
     assert cue in text, text[:400]
-    source = first_run.guide("ja") if args else first_run.welcome("ja") + "\n"
+    source = (first_run.guide("ja", for_llm="--for-llm" in args) if args
+              else first_run.welcome("ja") + "\n")
     assert text == source          # 1 字も置き換わっていない / No character was replaced.
 
 
@@ -288,13 +291,6 @@ def test_english_human_pages_are_ascii(pages):
     for mode in ("welcome", "human"):
         odd = sorted({char for char in pages[mode] if not char.isascii()})
         assert not odd, (mode, odd)
-
-
-def test_agent_guide_stays_utf8_in_a_cp932_pipe():
-    """エージェントが読む Markdown は、パイプの符号化に関係なく UTF-8(``llms.txt`` と同じバイト列)。"""
-    result = raw_child("guide", "--for-llm", FULLSEYE_LANG="ja", PYTHONIOENCODING="cp932")
-    assert result.returncode == 0, result.stderr
-    assert "### MCP ツール" in result.stdout.decode("utf-8")
 
 
 def test_guide_shows_how_to_let_the_mcp_server_read_local_files(tmp_path):

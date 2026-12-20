@@ -349,13 +349,14 @@ def add_arguments(parser) -> None:
 def emit(value: str, *, utf8: bool = False) -> None:
     """案内を標準出力へ出す / Write a guide page to stdout.
 
-    人向けの案内(引数なしの ``fullseye`` と ``fullseye guide``)は、他のコマンドと同じく標準出力の
+    案内(引数なしの ``fullseye``・``fullseye guide``・``--for-llm``)は、他のコマンドと同じく標準出力の
     符号化のまま出す。日本語 Windows のパイプやリダイレクトは cp932 で、ここだけ UTF-8 に付け替えると
-    ``fullseye guide > guide.md`` や ``| more`` が文字化けする。エージェントが読む Markdown
-    (``utf8=True``)だけ、端末でない時に UTF-8 に固定する(``llms.txt`` と同じバイト列)。
+    ``fullseye guide > guide.md``・``guide --for-llm > llm.md``・``| more`` が文字化けする。
+    エージェントの側(Claude Code・Qwen Code)は UTF-8 と cp932 のどちらも読む。英語の案内は ASCII だけ。
+    ``utf8=True`` は TOML の設定(UTF-8 の文書)だけが使い、端末でない時に UTF-8 に固定する。
 
-    Human pages keep the stream's own encoding, like every other command. Only the
-    agent Markdown is pinned to UTF-8 when stdout is not a terminal.
+    Guide pages keep the stream's own encoding, like every other command. Only the
+    TOML configuration is pinned to UTF-8 when stdout is not a terminal.
     """
     if utf8 and not sys.stdout.isatty() and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -378,5 +379,5 @@ def show(args) -> int:
     else:
         from .setup_cmd import detect_lang
 
-        emit(guide(detect_lang(override=args.lang), for_llm=args.for_llm), utf8=args.for_llm)
+        emit(guide(detect_lang(override=args.lang), for_llm=args.for_llm))
     return 0
