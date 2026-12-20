@@ -104,6 +104,25 @@ def test_agent_guide_uses_the_live_tool_catalog(pages):
     assert {"fullseye_find_ops", "fullseye_export_json"} <= used <= set(actual)
 
 
+def _welcome_rows(text):
+    """引数なしの ``fullseye`` の行を (見出し, コマンド, コマンドが始まる表示の桁) に分ける。
+
+    説明の 1 行と空行の後は、全部の行が「見出し:」と 2 つ以上の空白とコマンドの形(R1-docs-6)。
+    形の合わない行があれば落とす(コマンドの取り出しが黙って縮まない)。全角は 2 桁と数える。
+    """
+    import unicodedata
+
+    lines = text.splitlines()
+    assert len(lines) > 3 and lines[1] == "", lines
+    rows = []
+    for line in lines[2:]:
+        match = re.fullmatch(r"( *)(\S[^:]*):( {2,})(\S.*)", line)
+        assert match, line
+        column = sum(2 if unicodedata.east_asian_width(char) in "WF" else 1 for char in line[:match.start(4)])
+        rows.append((match[2], match[4].split("  |  "), column))
+    return rows
+
+
 def _documented_commands(pages):
     # シェルのコードブロックとインラインの入口を検査 / Read fenced commands and inline entry points.
     # R1-tests-4: 起動名は `fullseye-*` を全部拾う(未知の名前は SCRIPTS に無いので落ちる)。
@@ -118,9 +137,8 @@ def _documented_commands(pages):
         assert len(fenced) >= floor, (floor, fenced)
         commands.update(fenced)
         commands.update(re.findall(rf"`({starts}[^`\n]*)`", page))
-    for line in pages["welcome"].splitlines():
-        if "  " in line:
-            commands.update(line.split("  ", 1)[1].split("  |  "))
+    for _, row, _ in _welcome_rows(pages["welcome"]):
+        commands.update(row)
     return sorted(commands)
 
 
@@ -387,10 +405,10 @@ def test_welcome_lists_every_entry_point(lang, titles):
     out = checked(child("-m", "fullseye", FULLSEYE_LANG=lang))
     lines = out.splitlines()
     assert len(lines) <= 25, len(lines)
-    entries = {line.split("  ", 1)[0]: set(line.split("  ", 1)[1].split("  |  "))
-               for line in lines if "  " in line}
+    entries = {title: set(commands) for title, commands, _ in _welcome_rows(out)}
     expected = (
-        {"fullseye-studio", "python -m studio"},
+        # ``python -m studio`` は次の行の「使えない時」(test_welcome_aligns_titles_and_commands)
+        {"fullseye-studio"},
         {"fullseye ops --search <term>", "fullseye has <op>"},
         {"fullseye-mcp", "fullseye guide --for-llm"},
         {'fullseye-rag search "edge detection"'},
@@ -509,3 +527,16 @@ def test_guide_explains_project_files_new_session_and_approval():
             missing = [word for word in (*words, "`qwen mcp approve fullseye`", "`.mcp.json`", "`.cursor/mcp.json`")
                        if word not in section]
             assert not missing, (lang, for_llm, missing)
+
+
+@pytest.mark.parametrize("lang, fallback", [("en", "If that fails"), ("ja", "使えない時")])
+def test_welcome_aligns_titles_and_commands(lang, fallback):
+    """R1-docs-6: 見出しはコロンで終わり、コマンドは全部の行で同じ桁から始まる。``python -m studio`` は
+    Studio の次の行に「使えない時」の見出しで出る(依頼文 1: 「使えない時は ``python -m studio``」)。
+    """
+    rows = _welcome_rows(checked(child("-m", "fullseye", FULLSEYE_LANG=lang)))
+    assert len({column for _, _, column in rows}) == 1, rows
+    titles = [title for title, _, _ in rows]
+    studio = titles.index("Studio")
+    assert rows[studio][1] == ["fullseye-studio"], rows
+    assert rows[studio + 1][:2] == (fallback, ["python -m studio"]), rows

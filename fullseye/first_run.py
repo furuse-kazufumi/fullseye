@@ -258,10 +258,22 @@ LINKS = Text(
 )
 
 
+def _width(text: str) -> int:
+    """端末での表示の幅(全角は 2 桁) / Display width in a terminal (wide characters take two cells)."""
+    import unicodedata
+
+    return sum(2 if unicodedata.east_asian_width(char) in "WF" else 1 for char in text)
+
+
 def welcome(lang: str) -> str:
-    """入口だけを短く表示 / Show the entry points in a compact form."""
+    """入口だけを短く表示 / Show the entry points in a compact form.
+
+    見出しはコロンで終わり、コマンドは全部の行で同じ桁から始まる。同じ行の ``  |  `` は、その用途の
+    コマンドが 2 つあること。Studio の代わりの起動は次の行に分けて書く。
+    """
     choices = (
-        (Text("Studio", "Studio"), STUDIO.commands),
+        (Text("Studio", "Studio"), STUDIO.commands[:1]),
+        (Text("  If that fails", "  使えない時"), STUDIO.commands[1:]),
         (Text("Find operators", "演算子を探す"), ("fullseye ops --search <term>", "fullseye has <op>")),
         (Text("AI agents", "AI エージェント"), ("fullseye-mcp", AGENT_GUIDE)),
         (RAG.title, (RAG.commands[0],)),
@@ -269,8 +281,10 @@ def welcome(lang: str) -> str:
         (Text("Full guide", "全体の案内"), (GUIDE,)),
         (Text("Optional setup", "オプションのセットアップ"), (SETUP,)),
     )
+    rows = [(f"{title.in_lang(lang)}:", "  |  ".join(commands)) for title, commands in choices]
+    column = max(_width(title) for title, _ in rows) + 2
     return "\n".join([DESCRIPTION.in_lang(lang), "",
-                      *(f"{title.in_lang(lang)}  {'  |  '.join(commands)}" for title, commands in choices)])
+                      *(title + " " * (column - _width(title)) + commands for title, commands in rows)])
 
 
 def guide(lang: str, *, for_llm: bool = False) -> str:
