@@ -139,3 +139,20 @@ def test_accented_words_the_index_has_are_kept():
     assert german, "the index has German words with umlauts"
     for tok in german[:50]:
         assert opsearch._vocab_tokens([tok], "", ix["idf"]) == [tok]
+
+
+# ---------------------------------------------------------------- FIND1 M5: Studio の検索の理由
+@pytest.mark.parametrize("query", ["ötsu", "ÖTSU", "GaussFilter", "gaussfilter", "Gauss-Filter", "MeanImage",
+                                   "telecentric lens", "fill holes", "テレセントリックレンズの歪みを測る", "穴を埋める"])
+def test_every_studio_search_row_says_why_it_matched(query):
+    """Studio の検索の全部の行で、当たった理由(``studio_search._why``)が空でない。
+
+    M5 (1) で、アクセントつき(``ötsu``)・CamelCase・詰めた形の問いが行を返すようになった。理由を作る
+    側が今の切り分けのままだと、その行の理由が空になる(``GaussFilter`` → ``gauss_filter`` の理由が空)。
+    """
+    import studio_search
+    res = studio_search.search_grouped(query, k=20)
+    rows = [h for g in ("applicable", "needs_preprocessing", "other") for h in res[g]]
+    assert rows, query
+    empty = [h["name"] for h in rows if not h.get("why")]
+    assert not empty, (query, empty)

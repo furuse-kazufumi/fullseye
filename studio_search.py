@@ -464,7 +464,11 @@ def _measured_works(name: str, cur_sort: str) -> bool:
 def _why(query: str, row: dict) -> list:
     """問い合わせのどの欄に当たったか: ``name`` / ``alias`` / ``summary`` / ``synonym`` / ``context`` / ``meta``。"""
     from fullseye import opsearch as so
+    from fullseye.opdiscover import query_words
     q = set(so.tokenize(query))
+    folded = so._strip_latin_marks(query)          # FIND1 M5: search_ops と同じく ötsu → otsu でも当てる
+    if folded != query:
+        q |= set(so.tokenize(folded))
     extra = set(so._synonym_tokens(query, set(q)))
     if not q and not extra:
         return []
@@ -478,7 +482,9 @@ def _why(query: str, row: dict) -> list:
         ctx_t |= set(so.tokenize(txt))
     meta_t = set(so.tokenize(" ".join(x for x in (row.get("d"), row.get("c"), row.get("i"), row.get("o")) if x)))
     out = []
-    if (q & name_t) or so._norm(query.strip()).replace(" ", "_") == so._norm(row["n"]):
+    words = query_words(query)                     # FIND1 M5: GaussFilter・gaussfilter も名前の一致
+    named = bool(words) and ("_".join(words) == row["n"] or "".join(words) == row["n"].replace("_", ""))
+    if (q & name_t) or so._norm(query.strip()).replace(" ", "_") == so._norm(row["n"]) or named:
         out.append("name")
     if q & alias_t:
         out.append("alias")
