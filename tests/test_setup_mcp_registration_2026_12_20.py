@@ -694,3 +694,53 @@ def test_old_registration_note_is_japanese_in_ja_and_differs_from_en():
     rc, out = _setup(["--yes", "--dry-run", "--lang", "ja"], info=_info(mcp=True, stale=True))
     note = [x for x in out.splitlines() if "claude mcp remove fullseye -s local" in x]
     assert rc == 0 and len(note) == 1 and JAPANESE.search(note[0]), out
+
+
+# --------------------------------------------------------------------------- R1 review: branches without a test
+# 裸の名前の .cmd/.bat と前後の空白、sysconfig が答えられない時、今のフォルダが消えている時、
+# 比べられないキーの時。どれも外すと落ちるように固める(R1-tests-6)。
+@pytest.mark.parametrize("command", ["fullseye-mcp.cmd", "fullseye-mcp.bat", " fullseye-mcp ", "fullseye-mcp.EXE\t"])
+def test_other_bare_forms_of_the_old_local_registration_are_detected(tmp_path, command):
+    cwd = tmp_path / "proj"
+    cwd.mkdir()
+    _write_claude_json(tmp_path / "home", {"projects": {cwd.as_posix(): _project_entry(command)}})
+    assert setup_cmd._stale_local_mcp(tmp_path / "home", cwd) is True
+
+
+@pytest.mark.parametrize("command", ["fullseye-mcp.sh", "fullseye-mcp-old", "x fullseye-mcp"])
+def test_names_that_only_start_like_the_bare_command_are_not_the_old_form(tmp_path, command):
+    cwd = tmp_path / "proj"
+    cwd.mkdir()
+    _write_claude_json(tmp_path / "home", {"projects": {cwd.as_posix(): _project_entry(command)}})
+    assert setup_cmd._stale_local_mcp(tmp_path / "home", cwd) is False
+
+
+@pytest.mark.parametrize("error", [OSError("no scripts"), KeyError("scripts"), None])
+def test_server_command_falls_back_when_the_scripts_folder_cannot_be_named(monkeypatch, error):
+    real_get_path = setup_cmd.sysconfig.get_path
+
+    def get_path(name, *args, **kwargs):
+        if name != "scripts":
+            return real_get_path(name, *args, **kwargs)
+        if error is None:
+            return None                                       # Path(None) -> TypeError
+        raise error
+
+    monkeypatch.setattr(setup_cmd.sysconfig, "get_path", get_path)
+    assert setup_cmd.mcp_server_command() == [os.path.abspath(sys.executable), "-P", "-m", "fullseye.mcp"]
+
+
+def test_a_vanished_current_folder_means_no_old_registration_warning(monkeypatch, tmp_path):
+    _write_claude_json(tmp_path / "home", {"projects": {tmp_path.as_posix(): _project_entry("fullseye-mcp")}})
+
+    def cwd(cls):
+        raise FileNotFoundError("the current folder was removed")
+
+    monkeypatch.setattr(Path, "cwd", classmethod(cwd))
+    assert setup_cmd._stale_local_mcp(tmp_path / "home") is False
+
+
+def test_folder_keys_that_cannot_be_compared_are_not_the_same_folder(tmp_path):
+    assert setup_cmd._same_folder(None, str(tmp_path)) is False
+    assert setup_cmd._same_folder(str(tmp_path), b"bytes") is False
+    assert setup_cmd._same_folder(str(tmp_path), str(tmp_path)) is True
