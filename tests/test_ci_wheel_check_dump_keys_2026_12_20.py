@@ -34,8 +34,9 @@ READ = [("editable", k) for k in ("py_modules_declared", "root_modules", "failed
 
 def _env(tmp_path, **extra):
     """The child's env, with its TEMP under ``tmp_path``. The tool moves into a new ``mkdtemp`` folder each time it
-    loads and leaves it there; without this, one run of this file left 48 empty fs_wheelcheck_* folders in the
-    machine's TEMP (R2-regress-3). pytest removes ``tmp_path`` with its old base folders."""
+    loads; it used to leave it there, and one run of this file left 48 empty fs_wheelcheck_* folders in the
+    machine's TEMP (R2-regress-3). The tool now removes it (R2-failclosed-6); TEMP stays here so that a
+    regression is seen by the tests below and not left in the machine's TEMP. pytest removes ``tmp_path``."""
     tmp = tmp_path / "child_tmp"
     tmp.mkdir(exist_ok=True)
     env = dict(os.environ, PYTHONUTF8="1", TEMP=str(tmp), TMP=str(tmp), TMPDIR=str(tmp))
@@ -60,8 +61,27 @@ def test_two_clean_dumps_pass(tmp_path):
     r = _compare(tmp_path, dict(CLEAN), dict(CLEAN))
     assert r.returncode == 0, r.stdout + r.stderr
     assert "OK:" in r.stdout
-    # The folder the tool moved into is under this test's tmp_path, not in the machine's TEMP (R2-regress-3).
-    assert len(list((tmp_path / "child_tmp").glob("fs_wheelcheck_*"))) == 1
+
+
+def _left_in_temp(tmp_path):
+    return sorted(p.name for p in (tmp_path / "child_tmp").glob("fs_wheelcheck_*"))
+
+
+@pytest.mark.parametrize("case", ["ok", "ng", "no_file"])
+def test_the_tool_leaves_no_folder_in_temp(tmp_path, case):
+    """The tool moves into a new fs_wheelcheck_* folder (so that the checkout is not importable) and left it in
+    TEMP on every run: 5053 of them on one machine (R2-failclosed-6). It removes it when it exits, on a pass,
+    on an NG, and on the early return for a missing dump."""
+    if case == "no_file":
+        r = _run(tmp_path, "--compare", str(tmp_path / "none_a.json"), str(tmp_path / "none_b.json"))
+    else:
+        b = dict(CLEAN)
+        if case == "ng":
+            del b["guide_present"]
+        r = _compare(tmp_path, dict(CLEAN), b)
+    assert r.returncode == (0 if case == "ok" else 1), (case, r.stdout, r.stderr)
+    assert "Traceback" not in r.stderr, r.stderr[-400:]
+    assert _left_in_temp(tmp_path) == [], case
 
 
 @pytest.mark.parametrize("side,key", READ)
@@ -219,6 +239,7 @@ def _dump(tmp_path, name, guide):
     r = subprocess.run([sys.executable, "-c", _CHILD, TOOL, str(pkg), str(assets), str(out)], capture_output=True,
                        text=True, encoding="utf-8", timeout=600, env=_env(tmp_path))
     assert r.returncode == 0, r.stdout + r.stderr
+    assert _left_in_temp(tmp_path) == []          # --dump removes its folder too (R2-failclosed-6)
     return out, json.loads(out.read_text(encoding="utf-8"))
 
 

@@ -20,8 +20,10 @@ from __future__ import annotations
 
 import argparse
 import ast
+import atexit
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -47,7 +49,27 @@ sys.path[:] = [p for p in sys.path
 # 「門は事故の起きる場所に立てる」の 3 度目。呼ぶ側を直すのではなく、
 # 相対パスで呼ばれても正しく動くようにして、この型ごと閉じる。
 _ORIG_CWD = os.getcwd()
-os.chdir(tempfile.mkdtemp(prefix="fs_wheelcheck_"))
+_WORK_DIR = tempfile.mkdtemp(prefix="fs_wheelcheck_")
+os.chdir(_WORK_DIR)
+
+
+def _remove_work_dir() -> None:
+    """終了時に、移った一時フォルダ ``_WORK_DIR`` を消す(R2-failclosed-6)。
+
+    消さずにいたので、実行のたびに空の fs_wheelcheck_* が TEMP に 1 つ残っていた(ある機械で 5053 個)。
+    Windows では cwd にしているフォルダを消せないので、先に元の cwd(無ければ TEMP)へ戻る。
+    / Remove the folder the tool moved into; go back to the original cwd first (Windows cannot remove the cwd).
+    """
+    for d in (_ORIG_CWD, os.path.dirname(_WORK_DIR)):
+        try:
+            os.chdir(d)
+            break
+        except OSError:
+            continue
+    shutil.rmtree(_WORK_DIR, ignore_errors=True)
+
+
+atexit.register(_remove_work_dir)
 
 
 def _at_orig(path: str) -> str:

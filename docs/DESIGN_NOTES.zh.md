@@ -3581,9 +3581,9 @@
 
 ## `tools/ci_wheel_check.py`
 
-- **L34** — ★**把这个脚本自身的所在位置从 sys.path 中移除。** Python 会把脚本的目录放到 sys.path[0]，所以从 checkout 的 `tools/` 启动时，即使在 wheel 侧的 venv 中也能 import 到 `tools/` 下（未随附的 chain_fuzz 等），于是就在「能看到 wheel 里没有的东西」的状态下计数。2026-09-05 的复查中，这个门**漏掉了 tb_* 143 op 的缺失**正是因为这个。同时也把 cwd 移到空的临时目录（cwd 是 checkout 的话会发生同样的事）。
-- **L43** — ★在移动 cwd **之前**记住原来的 cwd，此后把所有参数路径都相对它来解析。2026-09-05 实测：preflight 传的是绝对路径所以本地能通过，ci.yml 传的是相对路径，于是 dump 被写弃到临时 dir，compare 以 FileNotFoundError 崩溃 -- **门在生产的调用路径上一次也没有执行比较**。这是「门要立在事故发生的地方」的第 3 次。不是去修调用方，而是让它即使用相对路径调用也能正确运作，把这一整类关掉。
-- **L230** — ★2026-09-08：也看 editable 侧。在此之前 ``a["failed_backends"]`` **只是收集，谁也没读** -- 在同一轮里作为与 examplefig 的图失败同类型的漏洞被揪出。editable 的 venv 有**很多** optional 依赖，所以 backend 可能因版本不一致而 import 失败。这时 wheel 侧只是「因为依赖不存在，一开始就不在」，不记录失败，这个比较仍然绿着通过。掉落的 backend 的 op 就从注册表里悄然消失。
+- **L36** — ★**把这个脚本自身的所在位置从 sys.path 中移除。** Python 会把脚本的目录放到 sys.path[0]，所以从 checkout 的 `tools/` 启动时，即使在 wheel 侧的 venv 中也能 import 到 `tools/` 下（未随附的 chain_fuzz 等），于是就在「能看到 wheel 里没有的东西」的状态下计数。2026-09-05 的复查中，这个门**漏掉了 tb_* 143 op 的缺失**正是因为这个。同时也把 cwd 移到空的临时目录（cwd 是 checkout 的话会发生同样的事）。
+- **L45** — ★在移动 cwd **之前**记住原来的 cwd，此后把所有参数路径都相对它来解析。2026-09-05 实测：preflight 传的是绝对路径所以本地能通过，ci.yml 传的是相对路径，于是 dump 被写弃到临时 dir，compare 以 FileNotFoundError 崩溃 -- **门在生产的调用路径上一次也没有执行比较**。这是「门要立在事故发生的地方」的第 3 次。不是去修调用方，而是让它即使用相对路径调用也能正确运作，把这一整类关掉。
+- **L252** — ★2026-09-08：也看 editable 侧。在此之前 ``a["failed_backends"]`` **只是收集，谁也没读** -- 在同一轮里作为与 examplefig 的图失败同类型的漏洞被揪出。editable 的 venv 有**很多** optional 依赖，所以 backend 可能因版本不一致而 import 失败。这时 wheel 侧只是「因为依赖不存在，一开始就不在」，不记录失败，这个比较仍然绿着通过。掉落的 backend 的 op 就从注册表里悄然消失。
 
 ## `tools/conversion_matrix.py`
 
