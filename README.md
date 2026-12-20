@@ -40,7 +40,7 @@ Studio shows the bundled coins image on first launch. Press Ctrl+O or use File >
 Use `python -m studio` if the Studio launcher is missing.
 
 - Find operators with `fullseye ops --search gaussian` and `fullseye has gaussian`.
-- Search the documentation with `fullseye-rag search "edge detection"`.
+- Find operators by describing the task in words, in English or Japanese, with `fullseye-rag search "edge detection"`.
 - Read `fullseye guide` for pipeline, MCP and troubleshooting steps.
 - Give an AI agent `fullseye guide --for-llm` or [llms.txt](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/fullseye/llms.txt).
 

@@ -58,10 +58,10 @@ STUDIO = Step(
 SEARCH = Step(
     Text("Find an operator and check its contract", "演算子を探して契約を確認する"),
     ("fullseye ops --search gaussian", "fullseye has gaussian"),
-    Text("Search returns matches across the operator tiers. The `has` command shows the operator's input and output sorts and how to call it.",
-         "検索は全層を対象にします。`has` は演算子の入出力型と呼び出し方を表示します。"),
-    Text("Search with other terms when the first query misses. Check the required backend and match each output sort to the next input sort.",
-         "見つからない時は言葉を変えて検索します。必要なバックエンドと、前段の出力型と次段の入力型が合うかを確認します。"),
+    Text("Search returns matches across the operator tiers. It matches part of an operator name, HALCON name or category, so search for one English word. The `has` command needs the exact name and shows the operator's input and output sorts and how to call it.",
+         "検索は全層を対象に、演算子の名前・HALCON 名・分類の一部を照合します。英語の 1 語で探します。`has` は正確な名前で引き、演算子の入出力型と呼び出し方を表示します。"),
+    Text("Zero matches does not mean the operator is absent. Japanese finds nothing here and phrases rarely match: try one English word, or describe the task with `fullseye-rag search \"remove noise\"`, which also takes Japanese. Check the required backend and match each output sort to the next input sort.",
+         "0 件は演算子が無いという意味ではありません。ここでは日本語は当たらず、2 語以上もほとんど当たりません。英語の 1 語にするか、`fullseye-rag search \"ノイズ除去\"` のようにやりたい事を言葉で探します。必要なバックエンドと、前段の出力型と次段の入力型が合うかを確認します。"),
 )
 PIPELINE = Step(
     Text("Run an image pipeline", "画像パイプラインを実行する"),
@@ -82,10 +82,10 @@ MCP = Step(
 RAG = Step(
     Text("Search the documentation", "文書を検索する"),
     ('fullseye-rag search "edge detection"',),
-    Text("The local search prints ranked operators and documentation references.",
-         "ローカル検索が演算子の候補と文書の参照先を表示します。"),
-    Text("Try a different phrase if results are sparse. Bare `fullseye-rag` installs the optional RAG skill. Use the `search` subcommand for lookup.",
-         "候補が少ない時は別の言葉で引き直します。引数なしの `fullseye-rag` は任意の RAG スキルをインストールします。検索には `search` を使います。"),
+    Text("The local search finds operators by meaning, not only by name, in Japanese, English, Chinese, Korean, German or Hindi. It prints the number of matches, the top rows with documentation references, and a suggested next command.",
+         "ローカル検索は名前だけでなく意味で演算子を探します(日本語・英語・中国語・韓国語・ドイツ語・ヒンディー語)。当たった数と、上位の演算子と文書の参照先、次に打つコマンドの案を表示します。"),
+    Text("Try a different phrase or English if results are sparse, and add `-k 20` for more rows. Read each summary before following the suggested command. Bare `fullseye-rag` installs the optional RAG skill. Use the `search` subcommand for lookup.",
+         "候補が少ない時は別の言葉か英語で引き直し、`-k 20` で行を増やします。次に打つコマンドの案に従う前に、各行の要約を読みます。引数なしの `fullseye-rag` は任意の RAG スキルをインストールします。検索には `search` を使います。"),
 )
 DOCTOR = Step(
     Text("Diagnose startup", "起動環境を診断する"),
@@ -277,12 +277,12 @@ def _file_access(lang: str) -> str:
 
 
 AGENT_WORKFLOW = Text(
-    """- **Search and check.** Alongside CLI search, call `fullseye_find_ops` with a `query`, then `fullseye_describe` with `kind="op"` and the operator's `name`. Expect candidates and a contract with sorts and parameters. If a query misses, rephrase it and try the exact name. Search before deciding an operator is absent from the installation. Check availability in the active environment before choosing it.
-- **Execute and inspect.** Call `fullseye_load_image` with a local `path`, then pass its `handle` and a `stages` list of objects with an `op` to `fullseye_pipeline`. Expect an output handle and stage diagnostics. If a call fails or a stage degrades, inspect the reported reason and fix the inputs, sorts or backend before accepting the result.
+    """- **Search and check.** Fullseye has thousands of operators and no tool lists them all, so search before deciding one is absent. Call `fullseye_find_ops` with a `query` that describes the task in words (Japanese and other languages work), then `fullseye_describe` with `kind="op"` and the operator's `name`, or `fullseye_op_cards` for a shortlist. Expect candidates and a contract with sorts and parameters. `fullseye_search_ops` matches only part of an English name. If a query misses, rephrase it, use English, raise `limit`, or try the exact name. A row with `executable` false does not run through MCP. Check availability in the active environment before choosing it.
+- **Execute and inspect.** Call `fullseye_load_image` with a local `path`, then pass its `handle` and a `stages` list of objects with an `op` to `fullseye_pipeline`. Expect an output handle and stage diagnostics. If a call fails or a stage degrades, inspect the reported reason and fix the inputs, sorts or backend before accepting the result. Check the stages with `fullseye_validate_pipeline` before running them.
 - **Save the result.** Keep the CLI's output image when using the pipeline command. With MCP, call `fullseye_export_json` with the output `handle` and save the returned `structuredContent` as JSON in the client. For a size-limit refusal, retain the handle for inspection in the current session or save a supported image through the CLI.
 - **Respect the sandbox.** Use the bundled samples, or local files the user authorized in the folders listed in the server's `FULLSEYE_MCP_ROOT` environment variable. The user decides which folders are listed. When file access is refused, do not change the server entry or its `env` yourself: tell the user which path was refused and ask the user whether to add its folder. Only the user adds a folder as shown above and restarts the server. Do not add a folder to reach the target of a link that points outside the listed folders. Operators must use local inputs and must never call the network or open a browser. Fetch authorized data in the host before passing local input to an operator.""",
-    """- **探して確認する。** CLI 検索に加えて `fullseye_find_ops` に `query` を渡し、次に `fullseye_describe` に `kind="op"` と演算子名 `name` を渡します。候補と、型・引数の契約を確認します。見つからない時は言い換え、正確な名前でも探します。既定の一覧にないだけで演算子がないと判断せず、利用中の環境で実行できるか確認します。
-- **実行して点検する。** `fullseye_load_image` にローカルの `path` を渡し、その `handle` と、各要素に `op` を指定した `stages` を `fullseye_pipeline` に渡します。出力ハンドルと段ごとの診断が返ります。失敗や劣化が報告された時は原因を確認し、入力・型・バックエンドを直してから結果を採用します。
+    """- **探して確認する。** 演算子は数千あり、全部を並べるツールは無いので、無いと判断する前に探します。`fullseye_find_ops` にやりたい事を言葉で書いた `query` を渡し(日本語なども可)、次に `fullseye_describe` に `kind="op"` と演算子名 `name` を渡すか、候補を絞って `fullseye_op_cards` を呼びます。候補と、型・引数の契約を確認します。`fullseye_search_ops` は英語の名前の一部だけを照合します。見つからない時は、言い換える・英語にする・`limit` を上げる・正確な名前で探す、を試します。`executable` が偽の行は MCP では走りません。利用中の環境で実行できるか確認します。
+- **実行して点検する。** `fullseye_load_image` にローカルの `path` を渡し、その `handle` と、各要素に `op` を指定した `stages` を `fullseye_pipeline` に渡します。出力ハンドルと段ごとの診断が返ります。失敗や劣化が報告された時は原因を確認し、入力・型・バックエンドを直してから結果を採用します。走らせる前に `fullseye_validate_pipeline` で段を検査します。
 - **結果を保存する。** CLI ではパイプラインで出力した画像を保存します。MCP では出力の `handle` を `fullseye_export_json` に渡し、返された `structuredContent` をクライアント側で JSON に保存します。サイズ制限で拒否された時は、今のセッションでハンドルを使って点検するか、対応画像を CLI で保存します。
 - **サンドボックスを守る。** 同梱サンプル、またはサーバーの環境変数 `FULLSEYE_MCP_ROOT` に並べたフォルダの中で利用者が許可したファイルを使います。どのフォルダを並べるかは利用者が決めます。アクセスが拒否された時は、サーバーの項目やその `env` を自分で変えません。断られたパスを伝え、そのフォルダを足すかを利用者に尋ねます。フォルダを足すのは利用者で、上の例のとおりに書いてサーバーを起動し直します。並べたフォルダの外を指すリンクの先を読むために、フォルダを足しません。op の中からネットワークやブラウザを呼んではいけません。必要なデータはホスト側で許可を得て取得し、ローカル入力として op に渡します。""",
 )
@@ -364,7 +364,7 @@ def readme_section() -> str:
         f"Use `{STUDIO.commands[1]}` if the Studio launcher is missing.",
         "",
         f"- Find operators with `{SEARCH.commands[0]}` and `{SEARCH.commands[1]}`.",
-        f"- Search the documentation with `{RAG.commands[0]}`.",
+        f"- Find operators by describing the task in words, in English or Japanese, with `{RAG.commands[0]}`.",
         f"- Read `{GUIDE}` for pipeline, MCP and troubleshooting steps.",
         f"- Give an AI agent `{AGENT_GUIDE}` or "
         "[llms.txt](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/fullseye/llms.txt).",

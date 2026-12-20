@@ -201,21 +201,21 @@ TOOLS: dict[str, dict] = {
                                       }}},"required":["candidates"],"additionalProperties":False}},
     "fullseye_search_ops": {
         "description": (
-            "fullseye の op を探す。名前・HALCON 名・カテゴリ・次元の部分一致。"
+            "fullseye の op を名前の一部で探す。名前・HALCON 名・カテゴリ・次元・層の部分一致で、英語の識別子だけを見る(例: gauss、telecentric)。"
             "返り値の sources が出どころ: index=機械可読索引 / registry=fullseye_apply で"
             "実行できる / ledger=型付き台帳 / note=知識層ノートあり / facade=import fullseye で"
-            "呼べる関数。by_sources に層別の内訳が出る。"),
+            "呼べる関数。by_sources に層別の内訳が出る。日本語ややりたい事の文では当たらないので fullseye_find_ops を使う。0 件は op が無いという意味ではない。truncated が真なら limit(既定 20、最大 100)を上げる。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "maxLength": 200,
-                          "description": "空白区切りの語。全部含む op が該当"},
+                          "description": "空白かカンマで区切った英語の語。全部の語を含む op が該当"},
                 "in_sort": {"type": "string", "description": _SORT_DESC},
                 "out_sort": {"type": "string", "description": _SORT_DESC},
                 "dim": {"type": "string", "description": "operator dimension (2d / 3d / optics / piv)"},
                 "source": {"type": "string", "enum": list(SOURCES),
                            "description": "この層に居る op だけに絞る"},
-                "limit": {"type": "integer", "minimum": 1, "maximum": MAX_SEARCH_LIMIT},
+                "limit": {"type": "integer", "minimum": 1, "maximum": MAX_SEARCH_LIMIT, "description": "返す行の数(既定 20)"},
             },
             "additionalProperties": False,
         },
@@ -223,7 +223,7 @@ TOOLS: dict[str, dict] = {
     "fullseye_find_ops": {
         "description": (
             "やりたい事の言葉(日本語・英語・中文・한국어・Deutsch・हिन्दी)で op を探し、順位・要約・ノートの場所と"
-            "次の呼び出しの骨格を返す(MCP で走らない op は理由つき)。直接 0 件なら英語の言い換えと型の同義語で引き直す(retry_ops)。"),
+            "次の呼び出しの骨格を返す(MCP で走らない op は理由つき)。op は数千本あり、全部を並べる道具は無いのでここで探す。直接 0 件で、決まった現場の言い方か in_sort・out_sort がある時だけ、英語の言い換えと型の同義語で引き直す(retry_queries・retry_ops)。0 件は op が無いという意味ではない。言い換える・英語にする・limit(最大 100)を上げる。名前の一部が分かっているなら fullseye_search_ops。"),
         "inputSchema": {
             "type": "object",
             "properties": {
