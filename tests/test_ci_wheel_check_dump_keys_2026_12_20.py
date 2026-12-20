@@ -60,7 +60,9 @@ def test_a_dump_without_a_key_is_refused(tmp_path, side, key):
     assert "Traceback" not in r.stderr, r.stderr[-400:]
     line = [t for t in r.stdout.splitlines() if t.startswith("NG:") and key in t]
     assert line, r.stdout
-    assert side in line[0] and "--dump" in line[0], line                # which side, which key, and how to fix it
+    # which side, which key, and how to fix it. The side is read from the start of the line: the fix text names
+    # tools/ci_wheel_check.py, so "wheel" is somewhere in every NG line (R2-regress-1).
+    assert line[0].startswith("NG: %s 側" % side) and "--dump" in line[0], line
 
 
 @pytest.mark.parametrize("value", [False, None, "yes", "true", 1, 0, [], {}])
