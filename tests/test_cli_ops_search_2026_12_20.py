@@ -234,6 +234,7 @@ def test_description_stage_follows_the_name_stage(monkeypatch, capsys):
     assert "telecentric_lens" in names and _ops_count(out) == len(names)
     assert s["desc_head"] and int(_DESC_HEAD.match(s["desc_head"]).group(1)) == len(desc) > 0
     assert not set(desc) & set(names)                                  # 名前の段の行を 2 度出さない
+    assert len(s["desc"]) > 0
     assert all("  # " in ln for ln in s["desc"])                       # 説明の段の行は要約つき
     assert s["last"] == "--- next: fullseye help <op> ---"
     assert out.index(s["count"]) < out.index(s["desc_head"])
@@ -285,6 +286,7 @@ def test_functions_outside_the_index_are_listed_with_their_mark(monkeypatch, cap
     s = _sections(out)
     assert s["func_head"], out[-600:]
     assert s["func"][0].split(" ", 1)[0] == "connection_opts"
+    assert len(s["func"]) > 0
     assert all("fullseye." in ln and "(...)" in ln for ln in s["func"])
     assert s["last"] == "--- next: fullseye help <op> ---"
 

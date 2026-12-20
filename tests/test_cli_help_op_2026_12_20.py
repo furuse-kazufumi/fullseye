@@ -131,6 +131,7 @@ def test_halcon_alias_that_is_not_an_op_name():
     heads = [line for line in out.splitlines() if line.startswith("IMPLEMENTED")]
     assert heads and "name=%s " % first in heads[0] + " ", out[:300]   # find_op が選ぶ op が先
     assert "HALCON name %s" % alias in out
+    assert len(shared[alias]) >= 1, alias
     for name in shared[alias]:
         assert name in out
 
@@ -250,6 +251,7 @@ def test_op_assist_answers_every_tier():
         if tier != "ledger":
             assert info["ledger"] is None
             assert [p["name"] for p in info["params"]] == ["a", "b"]
+            assert len(info["params"]) == 2
             assert all(p["kind"] == "number" for p in info["params"])
             assert not any(p.get("kind") == "data" for p in info["params"])
 

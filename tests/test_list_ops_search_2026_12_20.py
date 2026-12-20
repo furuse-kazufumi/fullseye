@@ -50,7 +50,7 @@ def test_a_search_looks_in_every_tier_by_default():
 
 def test_explicit_false_keeps_the_image_vocabulary():
     rows = fs.list_ops(search="telecentric", include_ledger=False)
-    assert all(r["tier"] != "ledger" for r in rows)
+    assert [r["name"] for r in rows if r["tier"] == "ledger"] == []
     assert not rows
 
 
@@ -194,6 +194,7 @@ def test_search_in_takes_two_values(bad):
 
 def test_explicit_false_keeps_the_description_rows_in_the_image_vocabulary():
     rows = fs.list_ops(search="telecentric distortion", include_ledger=False)
+    assert rows                                   # description rows are there (9 at M6b)
     assert all(r["tier"] != "ledger" for r in rows)
 
 

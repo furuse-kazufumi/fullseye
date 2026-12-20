@@ -445,6 +445,7 @@ def test_ops_help_describes_every_option(monkeypatch):
     # Every option is listed, and only these: the kept abbreviation `--i` is not advertised.
     assert set(blocks) == {"-h, --help", "--search SEARCH", "--sort SORT", "--include-ledger", "--image-only",
                            "--name-only", "--limit N"}                           # FIND1 M1c / M2
+    assert len(blocks) == 7, blocks
     assert all(blocks.values()), blocks
     want = {
         "--search SEARCH": ["part of an op name, HALCON name or category", "(case and accents ignored)",

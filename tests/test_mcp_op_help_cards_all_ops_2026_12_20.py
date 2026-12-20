@@ -181,6 +181,7 @@ def test_op_cards_executable_matches_find_ops_for_every_card():
     by_name = collections.defaultdict(list)
     for c in cards:
         by_name[c["name"]].append(c)
+    assert len(by_name) >= 3800
     mismatch = []
     for name in sorted(by_name):
         got = S.op_cards([name], budget_tokens=10 ** 7)["cards"]

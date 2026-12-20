@@ -117,7 +117,9 @@ def test_mcp_instructions_come_from_the_parts_and_name_only_advertised_tools(pro
     # 数字は索引から数える(OP_INDEX.json の名前の数)
     assert _n_text() in text
     assert OD.MCP_INTRO.en.format(n=_n_text()) in text and OD.MCP_INTRO.ja.format(n=_n_text()) in text
-    for name in TOOL_NAME.findall(text):
+    named = TOOL_NAME.findall(text)
+    assert named, (profile, text[:200])
+    for name in named:
         assert name in tools, (profile, name)
     for item in ITEMS:
         shown, hidden = _mcp_parts(item, tools)

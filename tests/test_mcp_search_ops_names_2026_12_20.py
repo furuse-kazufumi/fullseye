@@ -107,6 +107,7 @@ def test_old_rows_keep_their_keys(cat):
 def test_empty_query_is_the_old_listing(cat):
     a = cat.search("", limit=100000)
     assert _keys(a["ops"]) == _old_search(cat, "")
+    assert len(a["ops"]) >= 3800
     assert all("match" not in r for r in a["ops"])
 
 

@@ -85,6 +85,7 @@ def test_facade_functions_are_the_callables_outside_the_index():
     assert len(names) == len(set(names)) >= 600
     assert not set(names) & _index_names()
     assert len(names) == Catalog.load().coverage()["facade_not_in_index"]
+    assert len(rows) >= 600
     for r in rows:
         assert r["kind"] == "function" and r["executable"] is False and r["call"] == "fullseye.%s(...)" % r["name"]
         assert "not an op" in r["note"]
@@ -158,6 +159,7 @@ def test_discover_puts_the_three_stages_together():
     assert "telecentric_lens" in names
     desc = [d["row"]["name"] for d in res["description_matches"]["ops"]]
     assert desc and not set(desc) & set(names)
+    assert len(res["description_matches"]["ops"]) > 0
     assert all(d["summary"] is not None and isinstance(d["score"], float) for d in res["description_matches"]["ops"])
     assert res["n_ops"] == od.op_count() == len(_index_names())
     assert res["hint"] is None
