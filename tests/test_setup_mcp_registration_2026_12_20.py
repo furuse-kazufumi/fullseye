@@ -769,15 +769,18 @@ FOLDER_SPECIALS = ["R&D", "a^b", "100%", "a!b", "a(1)"]
 @pytest.mark.parametrize("lang", sorted(setup_cmd.M))
 def test_claude_cmd_is_not_run_when_the_path_has_a_cmd_special_character(monkeypatch, tmp_path, folder, lang):
     _fake_claude(monkeypatch, NPM_CLAUDE)
-    script = _fake_scripts(monkeypatch, tmp_path / folder / "Scripts", with_script=True)
+    # 空白の無いパスに固定する(空白があると list2cmdline が " で囲み、& ^ ( ) は cmd.exe に読まれない)
+    # Keep the path free of spaces: a quoted part would hand & ^ ( ) over whole (see the MCPREG2 R1 tests below).
+    script = Path(os.sep, "work", folder, "Scripts", SCRIPT_NAME)
+    monkeypatch.setattr(setup_cmd, "mcp_server_command", lambda: [str(script)])
     calls = []
     rc, out = _setup(["--yes", "--lang", lang], info=_info(claude=True), mcp_calls=calls)
     assert rc == 0
     assert calls == []
-    assert setup_cmd.M[lang]["mcp_cmd_unsafe"] in out, out
+    assert len(_refused_lines(out, lang)) == 1, out
     assert setup_cmd.M[lang]["mcp_auto"] not in out, out
     assert "claude mcp add" not in out, out      # a hand-run add would go through the same claude.cmd
-    line = next(x for x in out.splitlines() if '"mcpServers"' in x)
+    line = next(x for x in out.splitlines() if x.strip().startswith('{"mcpServers"'))     # the reason names it too
     assert json.loads(line.strip())["mcpServers"]["fullseye"]["command"] == str(script)
 
 
@@ -789,7 +792,7 @@ def test_claude_cmd_with_an_ordinary_path_is_still_run(monkeypatch, tmp_path, fo
     rc, out = _setup(["--yes", "--lang", "en"], info=_info(claude=True), mcp_calls=calls)
     assert rc == 0
     assert calls == [[NPM_CLAUDE, "mcp", "add", "--scope", "user", "fullseye", "--", str(script)]]
-    assert setup_cmd.M["en"]["mcp_cmd_unsafe"] not in out, out
+    assert not _refused_lines(out, "en"), out
 
 
 def test_claude_exe_is_run_even_when_the_path_has_an_ampersand(monkeypatch, tmp_path):
@@ -807,8 +810,11 @@ def test_claude_exe_is_run_even_when_the_path_has_an_ampersand(monkeypatch, tmp_
 def test_cmd_special_characters_anywhere_in_a_cmd_launch_are_unsafe(launcher, special):
     target = "C:\\x\\a" + special + "b\\fullseye-mcp.exe"
     assert setup_cmd._cmd_shim_would_split(["C:\\npm\\" + launcher, "mcp", "add", "--", target])
-    # the launcher's own folder goes through cmd.exe too
-    assert setup_cmd._cmd_shim_would_split(["C:\\n" + special + "m\\" + launcher, "mcp", "add", "--", "C:\\ok.exe"])
+    # the launcher's own folder goes through cmd.exe too (npm's shim expands it unquoted: SET dp0=%~dp0).
+    # ( ) are fine there, because setup always starts the launcher quoted (MCPREG2 R1 tests below).
+    if special not in "()":
+        assert setup_cmd._cmd_shim_would_split(["C:\\n" + special + "m\\" + launcher, "mcp", "add", "--",
+                                                "C:\\ok.exe"])
 
 
 @pytest.mark.parametrize("cmd", [
@@ -834,3 +840,184 @@ def test_a_path_with_a_space_reaches_a_real_cmd_launcher_whole(tmp_path):
     assert setup_cmd._default_run(cmd) == 0
     seen = (folder / "args.txt").read_text(errors="replace").strip()
     assert seen == '[mcp add --scope user fullseye -- "%s"]' % target, seen
+
+
+# --------------------------------------------------------------------------- MCPREG2 R1: what cmd.exe really cuts
+# 守りは「list2cmdline が " で囲む部分(空白かタブを含む部分)」と「囲まない部分」を分けて見る。囲まれた部分の中では
+# & | < > ^ ( ) は cmd.exe に読まれず、% ! " と改行だけが危ない。claude.cmd 自身のパスは、いつも " で囲んで起動する
+# (cmd.exe は囲まれていない名前を、空白とタブの他に U+3000・U+00A0・, ; = でも切る)。npm のシムは自分のフォルダを
+# ``SET dp0=%~dp0`` で囲まずに展開するので、claude.cmd のフォルダでは ( ) の他の特別な文字を断る。
+def _npm_like_shim(folder: Path) -> Path:
+    """npm の cmd-shim と同じ骨組み(``SET dp0=%~dp0`` を囲まずに展開し、``%*`` をそのまま渡す)で、届いた引数を
+    自分のフォルダの args.txt に書く偽の claude.cmd / a fake claude.cmd shaped like npm's cmd-shim."""
+    folder.mkdir(parents=True, exist_ok=True)
+    shim = folder / "claude.cmd"
+    shim.write_bytes(b"@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\n"
+                     b"CALL :find_dp0\r\necho [%*]>\"%dp0%args.txt\"\r\n")
+    return shim
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="cmd.exe only")
+@pytest.mark.parametrize("ch", [",", ";", "=", "\u3000", "\u00a0", "(", ")"])
+def test_claude_cmd_in_a_folder_cmd_exe_would_cut_is_started_whole(tmp_path, ch):
+    # R1-failclosed-1: 囲まずに起動すると、cmd.exe は <case>\x までを名前と見なし、隣の x.cmd(身代わり)を走らせた。
+    case = tmp_path / "case"
+    shim = _npm_like_shim(case / ("x%sy" % ch))
+    (case / "x.cmd").write_bytes(b"@echo off\r\necho ran>\"%~dp0CANARY.txt\"\r\n")
+    target = str(tmp_path / "venv" / "Scripts" / "fullseye-mcp.exe")
+    cmd = [str(shim), "mcp", "add", "--scope", "user", "fullseye", "--", target]
+    assert not setup_cmd._cmd_shim_would_split(cmd)
+    assert setup_cmd._default_run(cmd) == 0
+    assert not (case / "CANARY.txt").exists(), "cmd.exe cut the claude.cmd path and ran the decoy"
+    seen = (shim.parent / "args.txt").read_text(errors="replace").strip()
+    assert seen == "[mcp add --scope user fullseye -- %s]" % target, seen
+
+
+def test_default_run_quotes_the_cmd_launcher_and_leaves_other_commands_alone(monkeypatch):
+    seen = []
+    monkeypatch.setattr(setup_cmd.sys, "platform", "win32")
+    monkeypatch.setattr(setup_cmd.subprocess, "call", lambda arg: (seen.append(arg), 0)[1])
+    shim = "C:\\x,y\\claude.cmd"
+    assert setup_cmd._default_run([shim, "mcp", "add", "--", "C:\\Taro Yamada\\x.exe"]) == 0
+    assert seen[-1] == '"C:\\x,y\\claude.cmd" mcp add -- "C:\\Taro Yamada\\x.exe"'
+    exe = ["C:\\py\\python.exe", "-m", "pip", "install", "x"]
+    assert setup_cmd._default_run(exe) == 0
+    assert seen[-1] == exe
+
+
+NPM_X86 = "C:\\Program Files (x86)\\nodejs\\claude.cmd"
+NPM_PLAIN = "C:\\Users\\taro\\AppData\\Roaming\\npm\\claude.cmd"
+
+
+def _add(launcher, *target):
+    return [launcher, "mcp", "add", "--scope", "user", "fullseye", "--", *target]
+
+
+@pytest.mark.parametrize("cmd", [
+    _add(NPM_X86, "C:\\venv\\Scripts\\fullseye-mcp.exe"),
+    _add(NPM_PLAIN, "C:\\Program Files (x86)\\Python311-32\\Scripts\\fullseye-mcp.exe"),
+    _add(NPM_PLAIN, "C:\\Program Files (x86)\\Python311-32\\python.exe", "-P", "-m", "fullseye.mcp"),
+    _add("C:\\Users\\Taro (Work)\\AppData\\Roaming\\npm\\claude.cmd",
+         "C:\\Users\\Taro (Work)\\venv\\Scripts\\fullseye-mcp.exe"),
+    _add(NPM_PLAIN, "C:\\work\\R&D Projects\\venv\\Scripts\\fullseye-mcp.exe"),
+    _add(NPM_PLAIN, "C:\\Users\\taro\\OneDrive - R & D Lab\\venv\\Scripts\\fullseye-mcp.exe"),
+    _add(NPM_PLAIN, "C:\\Users\\taro\\My Projects (2024)\\venv\\Scripts\\fullseye-mcp.exe"),
+    _add(NPM_PLAIN, "C:\\Users\\taro\\a ^b\\venv\\Scripts\\fullseye-mcp.exe"),
+    _add("C:\\a(1)\\npm\\claude.cmd", "C:\\venv\\Scripts\\fullseye-mcp.exe"),
+])
+def test_paths_cmd_exe_hands_over_whole_are_not_refused(cmd):
+    # R1-failclosed-2 / R1-regress-1 / R1-handson-1: 土台は本物の cmd.exe でこれらを丸ごと届けて登録できた。
+    assert not setup_cmd._cmd_shim_would_split(cmd), cmd
+
+
+@pytest.mark.parametrize("cmd", [
+    _add(NPM_PLAIN, "C:\\work\\R&D\\venv\\Scripts\\fullseye-mcp.exe"),        # & outside the quotes
+    _add(NPM_PLAIN, "C:\\x\\a^b\\fullseye-mcp.exe"),
+    _add(NPM_PLAIN, "C:\\x\\a(1)\\fullseye-mcp.exe"),
+    _add(NPM_PLAIN, "C:\\x %OS% y\\fullseye-mcp.exe"),                        # % expands inside quotes too
+    _add(NPM_PLAIN, "C:\\x !y\\fullseye-mcp.exe"),
+    _add(NPM_PLAIN, "C:\\a b\r\nx\\fullseye-mcp.exe"),
+    _add("C:\\R&D x\\npm\\claude.cmd", "C:\\venv\\Scripts\\fullseye-mcp.exe"),  # SET dp0=%~dp0 is not quoted
+    _add("C:\\a ^b\\npm\\claude.cmd", "C:\\venv\\Scripts\\fullseye-mcp.exe"),
+    _add("C:\\100% x\\npm\\claude.cmd", "C:\\venv\\Scripts\\fullseye-mcp.exe"),
+])
+def test_paths_cmd_exe_would_cut_are_still_refused(cmd):
+    assert setup_cmd._cmd_shim_would_split(cmd), cmd
+
+
+def test_setup_runs_claude_cmd_for_a_server_under_program_files_x86(monkeypatch, tmp_path):
+    _fake_claude(monkeypatch, NPM_CLAUDE)
+    script = _fake_scripts(monkeypatch, tmp_path / "Program Files (x86)" / "Python311-32" / "Scripts",
+                           with_script=True)
+    calls = []
+    rc, out = _setup(["--yes", "--lang", "en"], info=_info(claude=True), mcp_calls=calls)
+    assert rc == 0
+    assert calls == [[NPM_CLAUDE, "mcp", "add", "--scope", "user", "fullseye", "--", str(script)]]
+    assert "not registered automatically" not in out, out
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="cmd.exe only")
+@pytest.mark.parametrize("launcher_folder", ["npm", "Program Files (x86)/nodejs"])
+def test_a_quoted_path_with_specials_reaches_a_real_cmd_launcher_whole(tmp_path, launcher_folder):
+    shim = _npm_like_shim(tmp_path.joinpath(*launcher_folder.split("/")))
+    target = str(tmp_path / "work" / "R&D Projects (2024) a ^b" / "Scripts" / "fullseye-mcp.exe")
+    cmd = [str(shim), "mcp", "add", "--scope", "user", "fullseye", "--", target]
+    assert not setup_cmd._cmd_shim_would_split(cmd)
+    assert setup_cmd._default_run(cmd) == 0
+    seen = (shim.parent / "args.txt").read_text(errors="replace").strip()
+    assert seen == '[mcp add --scope user fullseye -- "%s"]' % target, seen
+
+
+def _refused_lines(out: str, lang: str):
+    head = setup_cmd.M[lang]["mcp_cmd_unsafe"].split("%")[0]
+    return [x for x in out.splitlines() if head in x]
+
+
+@pytest.mark.parametrize("lang", sorted(setup_cmd.M))
+def test_refusal_names_the_path_the_character_and_the_settings_file(monkeypatch, tmp_path, lang):
+    # R1-failclosed-3: 原因が claude.cmd のパスなら、そのパスを名指す(サーバーのパスを入れ直しても直らない)。
+    launcher = str(Path(os.sep, "R&D", "npm", "claude.cmd"))
+    _fake_claude(monkeypatch, launcher)
+    monkeypatch.setattr(setup_cmd, "mcp_server_command", lambda: [str(Path(os.sep, "venv", SCRIPT_NAME))])
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    rc, out = _setup(["--yes", "--lang", lang], info=_info(claude=True), mcp_calls=[])
+    lines = _refused_lines(out, lang)
+    assert len(lines) == 1, out
+    assert launcher in lines[0] and "'&'" in lines[0] and "~/.claude.json" in lines[0], lines
+    # 原因がサーバーのパスなら、そのパスを名指す。CLAUDE_CONFIG_DIR があれば、その下のファイルを名指す。
+    _fake_claude(monkeypatch, NPM_CLAUDE)
+    server = str(Path(os.sep, "work", "a^b", SCRIPT_NAME))
+    monkeypatch.setattr(setup_cmd, "mcp_server_command", lambda: [server])
+    cfg = tmp_path / "cfg"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(cfg))
+    rc, out = _setup(["--yes", "--lang", lang], info=_info(claude=True), mcp_calls=[])
+    lines = _refused_lines(out, lang)
+    assert len(lines) == 1, out
+    assert server in lines[0] and "'^'" in lines[0] and str(cfg / ".claude.json") in lines[0], lines
+    assert NPM_CLAUDE not in lines[0], lines
+
+
+@pytest.mark.parametrize("lang", sorted(setup_cmd.M))
+def test_refusal_is_in_the_results_table_and_the_next_steps(monkeypatch, lang):
+    # R1-failclosed-5: 断った事が結果の表にも残り、次の手順は登録されていない前提で書く。
+    _fake_claude(monkeypatch, NPM_CLAUDE)
+    server = str(Path(os.sep, "work", "R&D", SCRIPT_NAME))
+    monkeypatch.setattr(setup_cmd, "mcp_server_command", lambda: [server])
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    rc, out = _setup(["--yes", "--lang", lang], info=_info(claude=True), mcp_calls=[])
+    assert rc == 0
+    lines = out.splitlines()
+    rows = [x for x in lines if x.strip().startswith("mcp ")]
+    assert len(rows) == 1 and rows[0].split()[1] == "skipped" and server in rows[0], out
+    next_lines = lines[lines.index(setup_cmd.M[lang]["next_hdr"]) + 1:]
+    assert "  - " + setup_cmd.M[lang]["next_ai"] not in next_lines, next_lines
+    assert any("~/.claude.json" in x for x in next_lines), next_lines
+
+
+@pytest.mark.parametrize("lang", sorted(setup_cmd.M))
+def test_dry_run_plan_says_why_mcp_is_not_registered(monkeypatch, lang):
+    # R1-regress-2: --dry-run の計画にも、MCP を自動で登録しない理由を 1 行出す。
+    _fake_claude(monkeypatch, NPM_CLAUDE)
+    server = str(Path(os.sep, "work", "R&D", SCRIPT_NAME))
+    monkeypatch.setattr(setup_cmd, "mcp_server_command", lambda: [server])
+    calls = []
+    rc, out = _setup(["--yes", "--dry-run", "--lang", lang], info=_info(claude=True), mcp_calls=calls)
+    assert rc == 0 and calls == []
+    mcp = [x for x in _plan_lines(out) if "MCP" in x]
+    assert len(mcp) == 1 and server in mcp[0] and "'&'" in mcp[0], out
+
+
+@pytest.mark.parametrize("launcher", ["C:\\npm\\claude.cmd ", "C:\\npm\\claude.cmd.", "C:\\npm\\claude.bat . "])
+def test_guard_sees_a_cmd_launcher_with_trailing_spaces_or_dots(launcher):
+    # R1-failclosed-4: Windows は名前の後ろの空白と . を無視して claude.cmd を cmd.exe で起動する。
+    assert setup_cmd._cmd_shim_would_split([launcher, "mcp", "add", "--", "C:\\work\\R&D\\x.exe"])
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PATHEXT is Windows only")
+def test_pathext_entries_with_spaces_still_find_the_plain_name(monkeypatch, tmp_path):
+    npm = tmp_path / "npm"
+    npm.mkdir()
+    (npm / "claude.cmd").write_bytes(b"@echo off\r\n")
+    monkeypatch.setenv("PATH", str(npm))
+    monkeypatch.setenv("PATHEXT", ".EXE; .CMD ")
+    assert setup_cmd._path_executable("claude") == str(npm / "claude.cmd")

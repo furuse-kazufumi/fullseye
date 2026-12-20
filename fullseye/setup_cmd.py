@@ -24,7 +24,7 @@ import subprocess
 import sys
 import sysconfig
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from fullseye.license_policy import STRONG_COPYLEFT_EXTRAS
 from fullseye.shellquote import render_powershell_command
@@ -135,9 +135,12 @@ M = {
         "mcp_ex": "MCP の設定(Claude Code):",
         "mcp_auto": "Claude Code が見つかったので MCP を登録する",
         "mcp_manual": "Claude Code が見つからないため、MCP の登録コマンドだけを表示する",
-        "mcp_cmd_unsafe": ("Claude Code は見つかったが、MCP は自動では登録しない: パスに cmd.exe が特別に読む文字"
-                           "(& など)があり、claude.cmd に渡すとパスがそこで切れるため。"
-                           "下の JSON を Claude Code の設定に足すか、その文字を含まないフォルダに入れ直す"),
+        "mcp_cmd_unsafe": ("Claude Code は見つかったが、MCP は自動では登録しない: %(path)s に cmd.exe が特別に読む文字 "
+                           "%(ch)s があり、claude.cmd を通すとパスがそこで切れるため。下の JSON の \"mcpServers\" の中身を "
+                           "%(file)s の一番外の \"mcpServers\" に足すか、このパスにその文字が無いフォルダへ入れ直して "
+                           "setup をもう一度回す"),
+        "p_mcp_unsafe": "MCP は自動では登録しない(%(path)s の文字 %(ch)s で claude.cmd がパスを切るため)",
+        "skip_mcp": "%(path)s の文字 %(ch)s で claude.cmd がパスを切る。上の JSON を %(file)s に足す",
         "p_mcp": "MCP を登録する(Claude Code の user スコープ %s。どのフォルダでも使える)",
         "did_mcp": "MCP を登録した",
         "fail_mcp": "MCP の登録に失敗: %s",
@@ -149,6 +152,8 @@ M = {
         "next_studio": "Studio を開く: スタートメニューの Fullseye Studio、または  fullseye-studio",
         "next_py": "Python から: import fullseye; fullseye.apply(img, \"sobel_amp\")   (README の Quickstart)",
         "next_ai": "AI から: Claude Code を開いて画像処理の質問をする / fullseye-rag search \"ノイズ除去\"",
+        "next_ai_json": ("AI から: 上の JSON を %s に足してから、Claude Code を開いて画像処理の質問をする / "
+                         "fullseye-rag search \"ノイズ除去\""),
         "next_help": "コマンド一覧: fullseye --help    もう一度: fullseye setup",
         "noninter": "標準入力が端末でないため質問しません(案内だけ表示)。対話するには端末で fullseye setup、"
                     "無人なら fullseye setup --yes。",
@@ -213,10 +218,12 @@ M = {
         "mcp_ex": "MCP setup (Claude Code):",
         "mcp_auto": "Claude Code was found; register MCP",
         "mcp_manual": "Claude Code was not found; show the MCP command only",
-        "mcp_cmd_unsafe": ("Claude Code was found, but MCP is not registered automatically: a path has a character "
-                           "that cmd.exe treats specially (such as &), and claude.cmd would cut the path there. "
-                           "Add the JSON below to the Claude Code settings, or reinstall into a folder without "
-                           "that character"),
+        "mcp_cmd_unsafe": ("Claude Code was found, but MCP is not registered automatically: %(path)s has %(ch)s, a "
+                           "character that cmd.exe treats specially, and claude.cmd would cut the path there. Add what "
+                           "is inside \"mcpServers\" in the JSON below to the top-level \"mcpServers\" in %(file)s, or "
+                           "reinstall so that this path has no such character and run setup again"),
+        "p_mcp_unsafe": "MCP is not registered automatically (claude.cmd would cut %(path)s at %(ch)s)",
+        "skip_mcp": "claude.cmd would cut %(path)s at %(ch)s; add the JSON above to %(file)s",
         "p_mcp": "register MCP (Claude Code user scope in %s, used from every folder)",
         "did_mcp": "registered MCP",
         "fail_mcp": "could not register MCP: %s",
@@ -228,6 +235,8 @@ M = {
         "next_studio": "Open Studio: 'Fullseye Studio' in the Start menu, or  fullseye-studio",
         "next_py": "From Python: import fullseye; fullseye.apply(img, \"sobel_amp\")   (README Quickstart)",
         "next_ai": "From an AI: open Claude Code and ask an image-processing question / fullseye-rag search \"remove noise\"",
+        "next_ai_json": ("From an AI: add the JSON above to %s, then open Claude Code and ask an image-processing "
+                         "question / fullseye-rag search \"remove noise\""),
         "next_help": "All commands: fullseye --help    Run again: fullseye setup",
         "noninter": "stdin is not a terminal, so no questions are asked (guidance only). For the interactive flow run "
                     "fullseye setup in a terminal; for unattended use fullseye setup --yes.",
@@ -296,7 +305,9 @@ def _path_executable(name: str) -> Optional[str]:
     if sys.platform == "win32" and not Path(name).suffix:
         # Windows は拡張子の無い名前(npm が置く sh の台本など)を起動できないので、PATHEXT の名前を先に探す。
         # Prefer PATHEXT names: npm puts an extensionless sh shim next to claude.cmd (WinError 193).
-        names = [name + ext.lower() for ext in os.environ.get("PATHEXT", ".EXE;.CMD;.BAT").split(";") if ext] + names
+        # 項目の前後の空白は外す(".CMD " のままだと "claude.cmd " を返し、守りが .cmd と見なさない)。
+        exts = [ext.strip() for ext in os.environ.get("PATHEXT", ".EXE;.CMD;.BAT").split(";")]
+        names = [name + ext.lower() for ext in exts if ext] + names
     for raw in os.environ.get("PATH", "").split(os.pathsep):
         if not raw:
             continue
@@ -636,16 +647,57 @@ def _claude_add_args(target: Sequence[str], claude: str = "claude") -> List[str]
 # Characters cmd.exe interprets in the arguments of a .cmd/.bat launcher: an unquoted & cuts the path there and
 # runs the rest as another command; % and ! expand variables even inside quotes; " and ^ change the quoting.
 _CMD_SPECIAL = frozenset('&|<>^%!"()\r\n')
+# " で囲まれた部分の中でも危ない文字。subprocess.list2cmdline は空白かタブを含む引数を " で囲み、その中の
+# & | < > ^ ( ) は cmd.exe に読まれない。% と ! は囲みの中でも変数として展開されうる。" と改行は囲みを壊す。
+# Still special inside the double quotes list2cmdline puts around an argument with a space or a tab.
+_CMD_SPECIAL_QUOTED = frozenset('%!"\r\n')
+# claude.cmd 自身のパス。setup はいつも " で囲んで起動するが(_default_run)、npm のシムは自分のフォルダを
+# ``SET dp0=%~dp0`` で囲まずに展開するので、( ) の他は切れる。( ) は、シムの中でも " の中でしか使われない。
+# The launcher path itself: always started quoted, but npm's cmd-shim expands its folder unquoted (SET dp0=%~dp0).
+_CMD_SPECIAL_LAUNCHER = _CMD_SPECIAL - frozenset("()")
+
+
+def _is_cmd_launcher(path: str) -> bool:
+    """.cmd/.bat か(cmd.exe を通って起動するか)。Windows と同じく、名前の後ろの空白と ``.`` は無視する。
+
+    A ``.cmd``/``.bat`` launcher, ignoring trailing spaces and dots in the name as Windows does.
+    """
+    return os.path.splitext(str(path).rstrip(" ."))[1].lower() in (".cmd", ".bat")
+
+
+def _cmd_shim_problem(cmd: Sequence[str]) -> Optional[Tuple[str, str]]:
+    """cmd.exe が読み直してパスを切る部分と文字 ``(部分, 文字)``。無ければ None / the part and character cmd.exe would cut.
+
+    ``cmd[0]`` が .cmd/.bat の時だけ見る(.exe は cmd.exe を通らない)。部分ごとに、list2cmdline が " で囲むか
+    (空白かタブを含むか)で危ない文字が変わる。``cmd[0]`` は ``_CMD_SPECIAL_LAUNCHER`` で見る。
+    """
+    if not cmd or not _is_cmd_launcher(cmd[0]):
+        return None
+    for i, part in enumerate(cmd):
+        if i == 0:
+            special = _CMD_SPECIAL_LAUNCHER
+        elif " " in part or "\t" in part:       # list2cmdline と同じ条件で " で囲まれる / quoted by list2cmdline
+            special = _CMD_SPECIAL_QUOTED
+        else:
+            special = _CMD_SPECIAL
+        for ch in part:
+            if ch in special:
+                return part, ch
+    return None
 
 
 def _cmd_shim_would_split(cmd: Sequence[str]) -> bool:
-    """``cmd[0]`` が .cmd/.bat で、どこかに cmd.exe の特別な文字があるか / a .cmd/.bat launch cmd.exe would re-parse.
+    """``cmd[0]`` が .cmd/.bat で、cmd.exe が読み直してパスを切る部分があるか / a .cmd/.bat launch cmd.exe would re-parse.
 
     True の時は実行しない(fail-closed)。.exe は cmd.exe を通らないので対象外。
     """
-    if not cmd or Path(cmd[0]).suffix.lower() not in (".cmd", ".bat"):
-        return False
-    return any(ch in _CMD_SPECIAL for part in cmd for ch in part)
+    return _cmd_shim_problem(cmd) is not None
+
+
+def _mcp_unsafe_fields(problem: Tuple[str, str]) -> Dict[str, str]:
+    """断った理由の文に入れる値: 切れるパス・文字・JSON を足すファイル / fields for the refusal messages."""
+    part, ch = problem
+    return {"path": part.replace("\r", "\\r").replace("\n", "\\n"), "ch": repr(ch), "file": _claude_json_shown()}
 
 
 def mcp_add_command() -> Optional[List[str]]:
@@ -661,6 +713,15 @@ def mcp_add_command() -> Optional[List[str]]:
 
 
 def _default_run(cmd: List[str]) -> int:
+    """コマンドを走らせる。Windows の .cmd/.bat は、``cmd[0]`` をいつも " で囲んだ 1 行で起動する。
+
+    cmd.exe は囲まれていない名前を、空白とタブの他に U+3000・U+00A0・``,`` ``;`` ``=`` でも切り、その手前の名前
+    (例えば隣の ``x.cmd``)を走らせる。list2cmdline は空白とタブの時しか囲まない。
+    On Windows a .cmd/.bat is started with ``cmd[0]`` always in double quotes: cmd.exe also splits an unquoted
+    command name at U+3000, U+00A0, ``,``, ``;`` and ``=``, which list2cmdline does not quote.
+    """
+    if sys.platform == "win32" and cmd and _is_cmd_launcher(cmd[0]):
+        return subprocess.call('"%s" %s' % (cmd[0], subprocess.list2cmdline(cmd[1:])))
     return subprocess.call(cmd)
 
 
@@ -823,7 +884,9 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
     # npm の claude.cmd は cmd.exe を通るので、パスに & などがあると cmd.exe がそこで切り、後ろを別のコマンドとして
     # 走らせうる。その時は実行せず、JSON の手順だけを出す(fail-closed)。
     # Never run a .cmd launcher whose arguments cmd.exe would re-parse; show the JSON instead.
-    mcp_unsafe = bool(mcp_cmd) and _cmd_shim_would_split(mcp_cmd)
+    mcp_problem = _cmd_shim_problem(mcp_cmd) if mcp_cmd else None
+    mcp_unsafe = mcp_problem is not None
+    why: Dict[str, str] = _mcp_unsafe_fields(mcp_problem) if mcp_problem else {}
     if mcp_unsafe:
         mcp_cmd = None
 
@@ -836,6 +899,8 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
         plan.append(m["p_rag"] % "~/.claude/skills")
     if mcp_cmd:
         plan.append(m["p_mcp"] % _claude_json_shown())
+    elif mcp_unsafe:                    # --dry-run でも理由が分かるように / the reason also shows in --dry-run
+        plan.append(m["p_mcp_unsafe"] % why)
     say()
     say(m["plan"])
     for p in plan or [m["nothing"]]:
@@ -888,6 +953,8 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
             done.append(m["fail_mcp"] % e)
             results.append(("mcp", "failed", str(e)))
             failures += 1
+    elif mcp_unsafe:
+        results.append(("mcp", "skipped", m["skip_mcp"] % why))
 
     if "ai" in uses and not info["mcp"]:
         say()
@@ -896,7 +963,7 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
             say("  " + m["mcp_auto"])
             say("  " + render_powershell_command(mcp_cmd))
         else:
-            say("  " + m["mcp_cmd_unsafe" if mcp_unsafe else "mcp_manual"])
+            say("  " + (m["mcp_cmd_unsafe"] % why if mcp_unsafe else m["mcp_manual"]))
             target = mcp_server_command()
             module = _mcp_module_command()
             if not mcp_unsafe:      # 同じ claude.cmd を通る手書きのコマンドは出さない / it would hit the same cmd.exe
@@ -939,7 +1006,7 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
     if "python" in uses:
         say("  - " + m["next_py"])
     if "ai" in uses:
-        say("  - " + m["next_ai"])
+        say("  - " + (m["next_ai_json"] % _claude_json_shown() if mcp_unsafe else m["next_ai"]))
     say("  - " + m["next_help"])
     return 1 if failures else 0         # 0 = 選んだ段が全部できた(または何も選ばなかった)/ 1 = 失敗した段がある
 
