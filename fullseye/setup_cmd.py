@@ -100,7 +100,7 @@ M = {
         "skill_yes": "Claude Code の RAG skill: 登録済み",
         "skill_no": "Claude Code の RAG skill: 未登録",
         "mcp_yes": "MCP: 登録済み(Claude の user スコープに fullseye あり)",
-        "mcp_stale_local": ("注意: このフォルダには 1.3.0 の setup が書いた古い MCP 登録(local スコープ、"
+        "mcp_stale_local": ("注意: このフォルダには古い形の MCP 登録(local スコープ、"
                             "command が裸の fullseye-mcp)がある。local の登録は user より優先されるので、"
                             "このフォルダでは古い登録が使われる。消すには: claude mcp remove fullseye -s local"),
         "mcp_no": "MCP: 未登録",
@@ -174,7 +174,7 @@ M = {
         "skill_yes": "Claude Code RAG skill: registered",
         "skill_no": "Claude Code RAG skill: not registered",
         "mcp_yes": "MCP: registered (fullseye is in the Claude user scope)",
-        "mcp_stale_local": ("Note: this folder has an old MCP registration written by the 1.3.0 setup "
+        "mcp_stale_local": ("Note: this folder has an old-form MCP registration "
                             "(local scope, bare command fullseye-mcp). Local registrations take precedence "
                             "over user ones, so this folder still uses the old one. "
                             "To remove it: claude mcp remove fullseye -s local"),

@@ -744,3 +744,15 @@ def test_folder_keys_that_cannot_be_compared_are_not_the_same_folder(tmp_path):
     assert setup_cmd._same_folder(None, str(tmp_path)) is False
     assert setup_cmd._same_folder(str(tmp_path), b"bytes") is False
     assert setup_cmd._same_folder(str(tmp_path), str(tmp_path)) is True
+
+
+# --------------------------------------------------------------------------- R1 review: the note does not guess who wrote the entry
+# README・INSTALLATION.md のとおりに手で ``claude mcp add fullseye -- fullseye-mcp`` を打った人にも同じ注意が出る。
+# 注意は「古い形(裸の fullseye-mcp)の local 登録」とだけ言い、版や setup を出所と決めつけない(R1-handson-5)。
+@pytest.mark.parametrize("lang", sorted(setup_cmd.M))
+def test_old_registration_note_names_the_form_not_a_version(lang):
+    note = setup_cmd.M[lang]["mcp_stale_local"]
+    assert not re.search(r"\d+\.\d+\.\d+", note), note
+    assert "setup" not in note, note
+    assert "fullseye-mcp" in note and "local" in note
+    assert "claude mcp remove fullseye -s local" in note
