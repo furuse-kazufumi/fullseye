@@ -137,6 +137,8 @@ is a limit of the command-line file arguments that 1.3.1 adds.
   English identifiers only, so a Japanese word finds nothing and zero hits there does not mean
   the op is absent. Describe the task in words with `fullseye-rag search`, `fullseye.search_ops()`
   or MCP `fullseye_find_ops`, which take Japanese, English, Chinese, Korean, German and Hindi.
+  The Python `fullseye.search_ops()` is that search by meaning, not the MCP name search
+  `fullseye_search_ops`.
 - `--sort` with capital letters leaves out typed-ledger ops without saying so, as it did in
   1.3.0: `fullseye ops --sort IMAGE` lists 571 ops, all from the image vocabulary, while
   `fullseye ops --sort image` lists 973 in 1.3.1. Write the kind in lower case.

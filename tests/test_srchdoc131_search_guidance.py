@@ -194,6 +194,30 @@ def test_search_ops_description_claims_hold(server, catalog):
     assert call({"query": "gauss,2d"})["total"] == call({"query": "gauss 2d"})["total"] >= 1
 
 
+def test_python_search_ops_is_said_to_be_the_meaning_search(server, catalog):
+    # R1-handson-2: the Python ``fullseye.search_ops()`` and the MCP ``fullseye_search_ops`` share a
+    # name but do different things. The texts that name both must say which one is which.
+    import fullseye
+    from fullseye.mcp.handles import HandleStore
+
+    cue = "not the MCP name search `fullseye_search_ops`"
+    changelog = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    start = changelog.index("\n## 1.3.1 ")
+    texts = {"SKILL.md": (REPO / "fullseye" / "skill_template" / "SKILL.md").read_text(encoding="utf-8"),
+             "skills SKILL.md": (REPO / "skills" / "fullseye-ops" / "SKILL.md").read_text(encoding="utf-8"),
+             "CHANGELOG 1.3.1": changelog[start:changelog.index("\n## ", start + 1)],
+             "INTEGRATION.md": (REPO / "docs" / "INTEGRATION.md").read_text(encoding="utf-8")}
+    for where, text in texts.items():
+        assert cue in _flat(text), where
+    # the claim: Python search_ops gives what MCP find_ops gives; MCP search_ops does not
+    store = HandleStore(roots=[])
+    python_total = fullseye.search_ops("テレセントリック")["total"]
+    find = server.call_tool("fullseye_find_ops", {"query": "テレセントリック"}, catalog, store)["structuredContent"]
+    names = server.call_tool("fullseye_search_ops", {"query": "テレセントリック"}, catalog, store)["structuredContent"]
+    assert python_total >= 1 and python_total == find["total"], (python_total, find["total"])
+    assert names["total"] == 0, names["total"]
+
+
 def test_find_ops_description_says_when_retry_runs_and_zero_is_not_absence(server):
     text = server.TOOLS["fullseye_find_ops"]["description"]
     for cue in ("数千", "retry_queries", "retry_ops", "in_sort", "out_sort", "0 件は op が無いという意味ではない",

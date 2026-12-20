@@ -104,7 +104,8 @@ fullseye-rag search "remove noise" -k 8            # shell (pip install is enoug
 python -c "import fullseye; print(fullseye.search_ops('边缘检测', k=8))"
 ```
 
-MCP clients use the `fullseye_find_ops` tool. Each row gives the op, its family, in/out sorts,
+MCP clients use the `fullseye_find_ops` tool. The Python `fullseye.search_ops()` above is this
+same search, not the MCP name search `fullseye_search_ops`. Each row gives the op, its family, in/out sorts,
 the summary in the query's language and the note path — open that note next. The note bodies are
 Japanese, so grepping them for an English/German/Chinese/Korean word often finds nothing; this
 search does. It does not know synonyms: if the hits are thin, rephrase or use English, or raise
