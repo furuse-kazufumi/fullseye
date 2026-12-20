@@ -625,6 +625,32 @@ def test_guide_names_the_verified_configuration_files():
             assert not missing, (lang, for_llm, missing)
 
 
+def test_each_client_row_names_its_own_configuration_file():
+    """R2-tests-7: 設定ファイルの場所は、その client の行に書く(場所が紙面のどこかに在るだけでは足りない)。
+
+    台帳(2026-12-18)の写し: Qwen Code は ``~/.qwen/settings.json``、Gemini CLI は ``~/.gemini/settings.json``、
+    Claude Code と VS Code の Copilot はプロジェクトの ``.mcp.json``、Cursor は ``.cursor/mcp.json``、
+    GitHub Copilot CLI は ``~/.copilot/mcp-config.json``、Codex CLI は ``~/.codex/config.toml``。
+    """
+    from fullseye import first_run
+
+    ledger = {"qwen": ("Qwen Code", "~/.qwen/settings.json"), "claude": ("Claude Code", ".mcp.json"),
+              "gemini": ("Gemini CLI", "~/.gemini/settings.json"), "cursor": ("Cursor", ".cursor/mcp.json"),
+              "vscode": ("VS Code Copilot", ".mcp.json"),
+              "copilot-cli": ("GitHub Copilot CLI", "~/.copilot/mcp-config.json"),
+              "codex": ("Codex CLI", "~/.codex/config.toml")}
+    assert set(ledger) == set(first_run.MCP_CLIENTS)
+    paths = {path for _name, path in ledger.values()}
+    for lang in ("en", "ja"):
+        for for_llm in (False, True):
+            page = first_run.guide(lang, for_llm=for_llm)
+            for key, (name, path) in ledger.items():
+                rows = [line for line in page.splitlines() if f"`fullseye guide --mcp-config {key}`" in line]
+                assert len(rows) == 1, (lang, for_llm, key, rows)
+                named = sorted(other for other in paths if f"`{other}`" in rows[0])
+                assert rows[0].startswith(f"- {name} |") and named == [path], (lang, for_llm, key, rows[0])
+
+
 def test_no_launcher_step_runs_only_module_commands():
     """R1-docs-8: 「起動コマンドが PATH にない時」の節は、コマンド欄を全部 ``python -m`` で書く。
 
