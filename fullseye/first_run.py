@@ -254,11 +254,15 @@ FILE_ACCESS = (
     ),
     Text(
         "After that, `fullseye_list_samples` also lists the files in those folders, and `fullseye_load_image` "
-        f"accepts their names and paths. If a path is refused, its folder is not in `{MCP_ROOT_ENV}`. If a file "
+        f"accepts their names and paths. If a path is refused as outside the readable folders, its folder is not in "
+        f"`{MCP_ROOT_ENV}`. If the reply lists the readable extensions, the folder is readable but the server "
+        "does not read that file type: save the image in one of those formats. If a file "
         "is reported missing, the reply lists readable names, nearest first: if the file you meant is in that "
         f"list, correct the name; if it is not, check that its folder is in `{MCP_ROOT_ENV}`.",
         "これで `fullseye_list_samples` にそのフォルダのファイルも並び、`fullseye_load_image` がその名前とパスを"
-        f"受けます。パスが断られた時は、そのフォルダが `{MCP_ROOT_ENV}` に入っていません。ファイルが無いと"
+        f"受けます。パスが根の外として断られた時は、そのフォルダが `{MCP_ROOT_ENV}` に入っていません。"
+        "読める拡張子が返った時は、フォルダは読める場所にあり、サーバーがその種類のファイルを読みません。"
+        "画像をその中の形式で保存し直します。ファイルが無いと"
         "返った時は、読める名前が近い順に並びます。目当てのファイルが一覧にあれば名前を直し、無ければそのフォルダが "
         f"`{MCP_ROOT_ENV}` に入っているかを確かめます。",
     ),
