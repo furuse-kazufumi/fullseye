@@ -159,6 +159,31 @@ def test_integration_doc_points_at_the_shipped_skill_and_ledger_tier():
     assert "9 tools, not" not in text
 
 
+def test_integration_doc_keeps_exact_name_has_out_of_the_meaning_search():
+    # R1-handson-8: "to find an op by what it does, fs.search_ops(...) / imgevolve.py has <halcon_op> /
+    # docs/OP_INDEX.json" read as if ``has`` searched by meaning; it checks one exact name, and pip users
+    # have the console command ``fullseye`` (imgevolve:main), not imgevolve.py.
+    import subprocess
+    import sys
+    import tomllib
+
+    flat = " ".join((REPO / "docs" / "INTEGRATION.md").read_text(encoding="utf-8").split())
+    start = flat.index("to find an op by what it does, ")
+    meaning = flat[start:flat.index(";", start)]
+    assert "fs.search_ops(" in meaning and " has " not in meaning and "OP_INDEX" not in meaning, meaning
+    assert "to check one exact name, `fullseye has <halcon_op>`" in flat, flat[start:start + 600]
+    assert "`py -3.11 imgevolve.py has <halcon_op>` in a source checkout" in flat
+    scripts = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]["scripts"]
+    assert scripts["fullseye"] == "imgevolve:main", scripts
+    env = dict(__import__("os").environ, PYTHONIOENCODING="utf-8", FULLSEYE_LANG="en")
+    env["PYTHONPATH"] = str(REPO) + (__import__("os").pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    for argv in (["-m", "fullseye"], ["imgevolve.py"]):
+        out = subprocess.run([sys.executable, *argv, "has", "edges_sub_pix"], cwd=REPO, stdin=subprocess.DEVNULL,
+                             capture_output=True, encoding="utf-8", errors="replace", env=env, timeout=300)
+        assert out.returncode == 0 and out.stdout.startswith("IMPLEMENTED"), (argv, out.stdout[-500:],
+                                                                            out.stderr[-500:])
+
+
 def test_changelog_131_known_limitations_intro_counts_the_bullets():
     # R1-docs-1: a bullet was added and the intro still said "The first four"
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")

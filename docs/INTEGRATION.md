@@ -48,8 +48,9 @@ be reorganised. Everything a consumer needs is re-exported from `fullseye`.
 - **Op library programmatically:** `fs.list_ops(include_ledger=True)` (without it the
   typed-ledger tier is skipped) / `fs.op_names()` / `fs.find_op(name)`; to find an op by what
   it does, `fs.search_ops("remove noise")` (the search by meaning that MCP `fullseye_find_ops`
-  runs, not the MCP name search `fullseye_search_ops`)
-  / `imgevolve.py has <halcon_op>` / `docs/OP_INDEX.json`.
+  runs, not the MCP name search `fullseye_search_ops`); to check one exact name, `fullseye has
+  <halcon_op>` (`py -3.11 imgevolve.py has <halcon_op>` in a source checkout); the whole index is
+  `docs/OP_INDEX.json`.
 - **Runtime device/comm/acquire menu:** `fs.capabilities()`.
 - **Runnable template:** `examples/physical_ai_perception.py`.
 
