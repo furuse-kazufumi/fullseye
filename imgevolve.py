@@ -271,7 +271,10 @@ def cmd_ops(a):
         return not kw or kw in _api._fold(
             r["name"] + " " + (r["halcon"] or "") + " " + (r["category"] or ""))
 
-    for r in sorted(shown, key=lambda r: (r["tier"], r["in_sort"] or "", r["name"])):
+    # The image vocabulary first, in the 1.3.0 order; typed-ledger rows after it. Sorting on the tier name alone put
+    # "ledger" before "nary" / "registry", so once a search looked in every tier, `ops --search gaussian | head` showed
+    # 13 ledger rows before `gaussian` (RV-REG-1). / 画像の語彙を 1.3.0 の順で先に、台帳の行はその後に。
+    for r in sorted(shown, key=lambda r: (r["tier"] == "ledger", r["tier"], r["in_sort"] or "", r["name"])):
         if not _hit(r):
             continue
         print("%-26s %-8s->%-8s  halcon=%-24s [%s/%s]"

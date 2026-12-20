@@ -254,6 +254,38 @@ def test_the_listing_and_the_index_agree_when_the_ledger_is_included(monkeypatch
     assert "--- %d ops match ---" % len(api.list_ops(include_ledger=True)) in out
 
 
+def _listed_rows(out: str) -> list:
+    """(name, tier) of each op row of `fullseye ops` output."""
+    rows = []
+    for ln in out.splitlines():
+        m = re.match(r"^(\S+)\s.*\[([^/\]]+)/[^\]]*\]\s*$", ln)
+        if m:
+            rows.append((m.group(1), m.group(2)))
+    return rows
+
+
+@pytest.mark.parametrize("word", ["gaussian", "edge", "threshold"])
+def test_a_search_lists_the_image_vocabulary_before_the_ledger(monkeypatch, capsys, word):
+    """RV-REG-1 (2026-12-20): once a search looked in every tier, the typed-ledger rows sorted first ("ledger" <
+    "nary" < "registry"), so `fullseye ops --search gaussian | head` -- the example in the README and the guide --
+    began with 13 ledger rows and showed `gaussian` on row 14. The image vocabulary comes first, in the 1.3.0 order.
+    / 画像の語彙を先に、1.3.0 と同じ順で。"""
+    rows = _listed_rows(_ops_out(monkeypatch, capsys, "--search", word))
+    tiers = [t for _, t in rows]
+    assert "ledger" in tiers and tiers[0] != "ledger", rows[:5]
+    first_ledger = tiers.index("ledger")
+    assert all(t == "ledger" for t in tiers[first_ledger:]), rows
+    # The image part is exactly the 1.3.0 view (--image-only), row for row.
+    image_only = _listed_rows(_ops_out(monkeypatch, capsys, "--search", word, "--image-only"))
+    assert rows[:first_ledger] == image_only
+
+
+def test_gaussian_is_near_the_top_of_the_guide_example(monkeypatch, capsys):
+    """The guide tells a new user to type `fullseye ops --search gaussian`; `gaussian` itself is on the first screen."""
+    names = [n for n, _ in _listed_rows(_ops_out(monkeypatch, capsys, "--search", "gaussian"))]
+    assert "gaussian" in names[:5], names[:15]
+
+
 # ---- 1.3.1 review (2026-12-18): the --sort half, the wording of the note, the flags' edges ------------------------ #
 # A-2: reverting the --sort part of the every-tier change left this file green, and so did a note that named a flag
 # which does not exist. A-3: under --image-only the note told the reader to add --include-ledger / --search, and
