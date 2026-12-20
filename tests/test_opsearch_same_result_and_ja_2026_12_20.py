@@ -80,3 +80,62 @@ def test_purpose_groups_follow_a_replaced_group_table(monkeypatch):
     assert opsearch._row_purpose_groups_cached(rows, 0) == frozenset()
     monkeypatch.setattr(opsearch, "_PURPOSE_GROUPS", (("zz_test", ("zzqqx",)),))
     assert opsearch._row_purpose_groups_cached(rows, 0) == frozenset({"zz_test"})
+
+
+# ---------------------------------------------------------------- FIND1 M5 (1): 名前の書き方・ラテン文字のアクセント
+def _sample_names(step: int) -> list[str]:
+    """索引の op 名を等間隔に(詰めた形がほかの名前と重なる物は除く)。"""
+    rows = opsearch.load_index()["rows"]
+    names = sorted({r["n"] for r in rows})
+    joined: dict[str, set] = {}
+    for n in names:
+        joined.setdefault(n.replace("_", ""), set()).add(n)
+    return [n for n in names[::step] if len(joined[n.replace("_", "")]) == 1]
+
+
+def _forms(name: str) -> dict[str, str]:
+    return {"hyphen": name.replace("_", "-"),
+            "camel": "".join(w[:1].upper() + w[1:] for w in name.split("_")),
+            "joined": name.replace("_", ""),
+            "upper": name.upper()}
+
+
+@pytest.mark.parametrize("form", ["hyphen", "camel", "joined", "upper"])
+def test_an_op_name_written_any_way_is_the_first_row(form):
+    """ハイフン・CamelCase・詰めた形でも、名前の完全一致と同じく先頭(土台では CamelCase と詰めた形の 86% が外れた)。"""
+    names = _sample_names(64)
+    assert len(names) >= 50
+    bad = []
+    for name in names:
+        q = _forms(name)[form]
+        res = opsearch.search_ops(q, 1, _rescue=False)
+        top = res["ops"][0] if res["ops"] else {}
+        if top.get("name") != name and name not in (top.get("same_as") or ()):
+            bad.append((q, top.get("name")))
+    assert not bad, bad[:10]
+
+
+def test_a_name_with_separators_keeps_its_current_exact_row():
+    """今の鍵(空白 → ``_``)で当たっていた名前は、今と同じ行が先頭。"""
+    for q in ("gauss_filter", "gauss filter", "GAUSS FILTER", "telecentric lens"):
+        res = opsearch.search_ops(q, 1, _rescue=False)
+        assert res["ops"][0]["name"] == q.lower().replace(" ", "_"), q
+
+
+@pytest.mark.parametrize("query", ["ötsu", "ÖTSU", "Ötsu"])
+def test_latin_accents_in_the_query_find_the_same_ops(query):
+    """``ötsu``・``ÖTSU`` は ``otsu`` と同じ op(土台は 0 件。説明の段の ``desc_query`` と同じ畳み方)。"""
+    plain = [o["name"] for o in opsearch.search_ops("otsu", 10)["ops"]]
+    assert plain
+    assert [o["name"] for o in opsearch.search_ops(query, 10)["ops"]] == plain
+
+
+def test_accented_words_the_index_has_are_kept():
+    """語彙に在るアクセントつきの語(ドイツ語の要約の語)はそのまま。語彙に無い時だけ畳む。"""
+    vocab = {"glättu": 1.0, "otsu": 1.0}
+    assert opsearch._vocab_tokens(["glättu", "ötsu", "edge"], "", vocab) == ["glättu", "otsu", "edge"]
+    ix = opsearch.load_index()
+    german = [t for t in ix["idf"] if not t.isascii() and opsearch._strip_latin_marks(t) != t]
+    assert german, "the index has German words with umlauts"
+    for tok in german[:50]:
+        assert opsearch._vocab_tokens([tok], "", ix["idf"]) == [tok]

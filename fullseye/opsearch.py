@@ -1840,6 +1840,74 @@ def _fold(text: str) -> str:
     return "".join(c for c in t if not unicodedata.combining(c)).replace("ß", "ss")
 
 
+def _strip_latin_marks(text: str) -> str:
+    """ラテン文字の結合文字だけを落とす(``ötsu`` → ``otsu``)。仮名の濁点・半濁点は触らない。
+
+    説明の段の問い(:func:`fullseye.opdiscover.desc_query`)と同じ規則(FIND1 M5)。
+    """
+    from fullseye.opdiscover import desc_query
+    return desc_query(text)
+
+
+def _vocab_tokens(q: list[str], query: str, vocab, tokenizer=None) -> list[str]:
+    """FIND1 M5: 問いの語を、索引の語彙(``vocab``)に在る形へ寄せる(問い合わせの側だけ。索引は変えない)。
+
+    ラテン文字の結合文字: 語彙に無い語(``ötsu``)は、結合文字を落とした形が語彙に在れば置き換える。
+    語彙に在る語(ドイツ語の要約の ``glättu`` など)はそのまま —— 全部を畳むと、今ドイツ語で当たる語が外れる。
+    """
+    out: list[str] = []
+    for tok in q:
+        if tok not in vocab and not tok.isascii():
+            folded = _strip_latin_marks(tok)
+            if folded != tok and folded in vocab:
+                tok = folded
+        if tok not in out:
+            out.append(tok)
+    return out
+
+
+def _joined_name_tables(ix: dict) -> tuple[dict, dict]:
+    """``_`` を除いた op 名 → 行、``_`` を除いた別名 → 行(2 つ以上の名前が同じ形になる物は ``None``)。
+
+    索引の ``names``・``aliases`` と組で覚え、元が ``is`` で同じ時だけ使う(FIND1 M5)。
+    """
+    def build():
+        def joined(table: dict) -> dict:
+            out: dict = {}
+            for key, i in table.items():
+                j = key.replace("_", "")
+                if j in out and out[j] != i:
+                    out[j] = None
+                else:
+                    out.setdefault(j, i)
+            return out
+        return joined(ix["names"]), joined(ix.get("aliases") or {})
+    return _memo("joined_names", (ix["names"], ix.get("aliases")), build)
+
+
+def _exact_by_words(ix: dict, query: str) -> int | None:
+    """名前の書き方の違い(ハイフン・CamelCase・前後の空白・詰めた形)を吸収した、名前の完全一致の行。
+
+    鍵は :func:`fullseye.opdiscover.query_words` の語を ``_`` でつないだ物。優先は今と同じ
+    op 名 → 別名。それでも無ければ、区切りを除いた問いを「``_`` を除いた op 名」→ 別名と比べる(FIND1 M5)。
+    """
+    from fullseye.opdiscover import query_words
+    words = query_words(query)
+    if not words:
+        return None
+    key = "_".join(words)
+    hit = ix["names"].get(key)
+    if hit is None:
+        hit = (ix.get("aliases") or {}).get(key)
+    if hit is None:
+        joined_names, joined_aliases = _joined_name_tables(ix)
+        flat = "".join(words)
+        hit = joined_names.get(flat)
+        if hit is None:
+            hit = joined_aliases.get(flat)
+    return hit
+
+
 def _synonym_tokens(query: str, have: set, tokenizer=tokenize) -> list[str]:
     """問い合わせに含まれる言い換え表の語について、同じ組の他の語の検索語(既にあるものは除く)。"""
     fq = _fold(query)
@@ -2218,6 +2286,8 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     ix = load_index(index_path)
     q, extra = _query_tokens(query)
     base_q, base_extra = _query_tokens(query, tokenizer=_legacy_tokenize)
+    q = _vocab_tokens(q, query, ix["idf"])                             # FIND1 M5: 語彙に在る形へ寄せる
+    base_q = _vocab_tokens(base_q, query, ix["idf"], tokenizer=_legacy_tokenize)
     rows = ix["rows"]
     inferred_lang = detect_lang(query)
     ja_cjk_evidence = False
@@ -2235,6 +2305,8 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     exact = ix["names"].get(key)                                       # op 名そのものが先
     if exact is None:
         exact = ix.get("aliases", {}).get(key)                         # 次に、apply が走らせる別名先
+    if exact is None:
+        exact = _exact_by_words(ix, query)                             # FIND1 M5: ハイフン・CamelCase・詰めた形
     api_family, preferred = _api_family(query)
     purpose = set(_purpose_groups(query))
     base_scores, base_matched = _bm25_scores(ix["docs"], ix["lens"], ix["avg"], ix["idf"], base_q, base_extra)
