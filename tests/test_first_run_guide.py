@@ -338,6 +338,24 @@ def test_guide_shows_how_to_let_the_mcp_server_read_local_files(tmp_path):
     assert str(tmp_path) not in checked(child("-c", probe, **{name: ""})).splitlines()
 
 
+@pytest.mark.parametrize("lang, title, ask, keep", [
+    ("en", "- **Respect the sandbox.**", "ask the user", "do not change the server entry"),
+    ("ja", "- **サンドボックスを守る。**", "利用者に尋ね", "自分で変えません"),
+])
+def test_agent_guide_leaves_the_readable_folders_to_the_user(lang, title, ask, keep):
+    """R2-failclosed-1: 読み込みを断られた時、エージェントは根を自分で広げず、利用者に尋ねる。
+
+    根の外へのリンク(ジャンクション)も、根の外の絶対パスも、サーバーは断る(``_check_path``)。
+    どのフォルダを読ませるかは利用者が決める。
+    """
+    from fullseye import first_run
+
+    page = first_run.guide(lang, for_llm=True)
+    bullet = next(line for line in page.splitlines() if line.startswith(title))
+    assert ask in bullet and keep in bullet, bullet
+    assert "add the folder to the server entry" not in bullet and "`env` にフォルダを足し" not in bullet, bullet
+
+
 def test_mcp_config_for_codex_prints_toml_to_paste(tmp_path):
     """R1-brief-2: Codex CLI の設定は TOML。手で JSON から写させず、貼れる形を出す(ファイルは書かない)。"""
     from fullseye import first_run
