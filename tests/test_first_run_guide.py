@@ -417,7 +417,9 @@ def test_codex_toml_is_ascii_so_a_cp932_pipe_keeps_the_python_path(tmp_path):
     entry = tomllib.loads(result.stdout.decode("cp932"))["mcp_servers"]["fullseye"]
     assert entry == {"command": str(Path(python).absolute()), "args": ["-P", "-m", "fullseye.mcp"]}
     for path in ("C:\\Users\\ユーザー山田\\venv\\Scripts\\python.exe", "/home/\U00020bb7/venv/bin/python",
-                 "C:\\it's 山田\\python.exe", "C:\\a\"b\\python.exe", "C:\\tab\there\\python.exe"):
+                 "C:\\it's 山田\\python.exe", "C:\\a\"b\\python.exe", "C:\\tab\there\\python.exe",
+                 # R2-failclosed-7: DEL(U+007F)は TOML の基本文字列に生で置けない / DEL must be escaped.
+                 "C:\\a\x7fb\\python.exe", "C:\\it's\x7f\\python.exe"):
         text = first_run.toml_entry(path, ["-P", "-m", "fullseye.mcp"])
         assert text.isascii(), text
         assert tomllib.loads(text) == {"mcp_servers": {"fullseye": {"command": path,
