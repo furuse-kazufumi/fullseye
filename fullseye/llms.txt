@@ -135,12 +135,12 @@ fullseye doctor --json
 
 ```sh
 python -m fullseye guide
-fullseye guide --for-llm
+python -m fullseye guide --for-llm
 ```
 
 **Expected**  The first command shows the human guide. The second prints the agent guide as Markdown.
 
-**If it differs**  For the agent guide, add `--for-llm` to the first command if the launcher is missing. A wheel also includes `fullseye/llms.txt`.
+**If it differs**  If Python cannot find the module, run both commands with the Python of the environment where Fullseye is installed. A wheel also includes `fullseye/llms.txt`.
 
 ### MCP workflow
 

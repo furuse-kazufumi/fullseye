@@ -97,12 +97,14 @@ DOCTOR = Step(
 )
 ENTRY = Step(
     Text("Read the guide without console scripts on PATH", "起動コマンドが PATH にない時に案内を開く"),
-    ("python -m fullseye guide", "fullseye guide --for-llm"),
+    ("python -m fullseye guide", "python -m fullseye guide --for-llm"),
     Text("The first command shows the human guide. The second prints the agent guide as Markdown.",
          "1 行目は人向けの案内、2 行目はエージェント向けの Markdown を表示します。"),
-    Text("For the agent guide, add `--for-llm` to the first command if the launcher is missing. A wheel also includes `fullseye/llms.txt`.",
-         "起動コマンドが見つからない時は 1 行目に `--for-llm` を付けます。wheel にも `fullseye/llms.txt` が入っています。"),
+    Text("If Python cannot find the module, run both commands with the Python of the environment where Fullseye is installed. A wheel also includes `fullseye/llms.txt`.",
+         "モジュールが見つからない時は、Fullseye を入れた環境の Python で 2 つのコマンドを打ちます。wheel にも `fullseye/llms.txt` が入っています。"),
 )
+# 起動コマンドの形のエージェント向けの案内(引数なしの表示と README) / The launcher form of the agent guide.
+AGENT_GUIDE = "fullseye guide --for-llm"
 
 STEPS = (INSTALL, EXTRAS, STUDIO, SEARCH, PIPELINE, MCP, RAG, DOCTOR, ENTRY)
 GUIDE = "fullseye guide"
@@ -248,7 +250,7 @@ def welcome(lang: str) -> str:
     choices = (
         (Text("Studio", "Studio"), STUDIO.commands),
         (Text("Find operators", "演算子を探す"), ("fullseye ops --search <term>", "fullseye has <op>")),
-        (Text("AI agents", "AI エージェント"), ("fullseye-mcp", ENTRY.commands[1])),
+        (Text("AI agents", "AI エージェント"), ("fullseye-mcp", AGENT_GUIDE)),
         (RAG.title, (RAG.commands[0],)),
         (DOCTOR.title, (DOCTOR.commands[0],)),
         (Text("Full guide", "全体の案内"), (GUIDE,)),
@@ -303,7 +305,7 @@ def readme_section() -> str:
         f"- Find operators with `{SEARCH.commands[0]}` and `{SEARCH.commands[1]}`.",
         f"- Search the documentation with `{RAG.commands[0]}`.",
         f"- Read `{GUIDE}` for pipeline, MCP and troubleshooting steps.",
-        f"- Give an AI agent `{ENTRY.commands[1]}` or "
+        f"- Give an AI agent `{AGENT_GUIDE}` or "
         "[llms.txt](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/fullseye/llms.txt).",
     ]) + "\n"
 

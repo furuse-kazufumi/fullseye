@@ -447,3 +447,21 @@ def test_guide_names_the_verified_configuration_files():
             page = first_run.guide(lang, for_llm=for_llm)
             missing = [path for path in verified if f"`{path}`" not in page]
             assert not missing, (lang, for_llm, missing)
+
+
+def test_no_launcher_step_runs_only_module_commands():
+    """R1-docs-8: 「起動コマンドが PATH にない時」の節は、コマンド欄を全部 ``python -m`` で書く。
+
+    コマンド欄をそのまま打つエージェントが、2 行目で無い起動コマンドを呼ばない。引数なしの
+    ``fullseye`` と README は起動コマンドの形(``fullseye guide --for-llm``)のまま。
+    """
+    from fullseye import first_run
+
+    for lang in ("en", "ja"):
+        for for_llm in (False, True):
+            page = first_run.guide(lang, for_llm=for_llm)
+            section = page.split(first_run.ENTRY.title.in_lang(lang), 1)[1]
+            block = re.search(r"```sh\n(.*?)\n```", section, re.S)[1].splitlines()
+            assert block == ["python -m fullseye guide", "python -m fullseye guide --for-llm"], (lang, for_llm, block)
+    assert "fullseye guide --for-llm" in first_run.welcome("en")
+    assert "`fullseye guide --for-llm`" in first_run.readme_section()
