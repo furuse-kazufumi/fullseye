@@ -356,6 +356,30 @@ def test_agent_guide_leaves_the_readable_folders_to_the_user(lang, title, ask, k
     assert "add the folder to the server entry" not in bullet and "`env` にフォルダを足し" not in bullet, bullet
 
 
+@pytest.mark.parametrize("lang, fix_name, check_root", [
+    ("en", "if the file you meant is in that list, correct the name", "check that its folder is in"),
+    ("ja", "目当てのファイルが一覧にあれば名前を直し", "入っているかを確かめます"),
+])
+def test_missing_file_advice_covers_a_typo_inside_the_root(tmp_path, lang, fix_name, check_root):
+    """R2-regress-4: 根に入れたフォルダでの名前の打ち間違いも「ファイルが無い」と読める名前の一覧を返す。
+
+    案内はそれを根の設定の問題と決めつけず、一覧に目当てのファイルがあるかで分ける。
+    """
+    from fullseye import first_run
+    from fullseye.mcp.handles import HandleError, HandleStore
+
+    images = tmp_path / "images"
+    images.mkdir()
+    (images / "photo.png").write_bytes(b"")
+    store = HandleStore(roots=[str(images)], thumb_dir=str(tmp_path / "thumbs"))
+    with pytest.raises(HandleError) as caught:
+        store.load("phot.png")
+    assert "ファイルが無い" in str(caught.value) and "photo.png" in str(caught.value), caught.value
+    advice = first_run.FILE_ACCESS[1].in_lang(lang)
+    assert fix_name in advice and check_root in advice, advice
+    assert advice in first_run.guide(lang) and advice in first_run.guide(lang, for_llm=True)
+
+
 def test_mcp_config_for_codex_prints_toml_to_paste(tmp_path):
     """R1-brief-2: Codex CLI の設定は TOML。手で JSON から写させず、貼れる形を出す(ファイルは書かない)。"""
     from fullseye import first_run

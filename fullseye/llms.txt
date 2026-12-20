@@ -102,7 +102,7 @@ The Codex CLI command prints the `[mcp_servers.fullseye]` table as TOML. The oth
 }
 ```
 
-After that, `fullseye_list_samples` also lists the files in those folders, and `fullseye_load_image` accepts their names and paths. If a path is refused, or a file is reported missing together with a list of sample names, its folder is not in `FULLSEYE_MCP_ROOT`.
+After that, `fullseye_list_samples` also lists the files in those folders, and `fullseye_load_image` accepts their names and paths. If a path is refused, its folder is not in `FULLSEYE_MCP_ROOT`. If a file is reported missing, the reply lists readable names, nearest first: if the file you meant is in that list, correct the name; if it is not, check that its folder is in `FULLSEYE_MCP_ROOT`.
 
 ### Search the documentation
 
