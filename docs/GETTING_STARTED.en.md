@@ -3,7 +3,7 @@ title: "Getting started (running in 5 minutes)"
 description: "Install Fullseye and run your first operator in five minutes."
 lang: en
 ---
-<!-- i18n-source-sha: ed6a7b80c348 -->
+<!-- i18n-source-sha: 4228cc7aefa3 -->
 # Getting started (running in 5 minutes)
 
 <!-- i18n-switcher -->
@@ -154,7 +154,7 @@ You can discover what operators exist like this:
 
 ```python
 fullseye.op_names()                 # all registry operator names
-fullseye.list_ops(search="edge")    # substring search over name / HALCON name / category
+fullseye.list_ops(search="edge")    # name / HALCON name / category matches, then description matches (every tier)
 fullseye.list_ops(sort="region")    # filter by input sort
 fullseye.categories()               # list of categories
 ```
@@ -268,6 +268,7 @@ for image I/O).
 
 ```powershell
 python -m fullseye ops --search edge                    # search operators
+python -m fullseye help gaussian                        # one operator's description (no argument: how to search)
 python -m fullseye has gauss_filter                     # is the HALCON name implemented + how to call it
 python -m fullseye apply gauss_filter in.png out.png --a 0.6
 python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"

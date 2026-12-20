@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 6946b0bc470f -->
+<!-- i18n-source-sha: fe9042d5d60e -->
 # Fullseye를 AI 어시스턴트의 RAG로 사용하는 방법(Claude Code용)
 
 <!-- i18n-switcher -->
@@ -41,6 +41,13 @@ op 이름·HALCON 이름·입출력 타입과 함께 대조해 순위대로 "요
 노트 본문은 일본어라 grep 으로 "잡음"을 찾으면 0건이지만, 이 검색으로는 모국어로 찾을 수 있습니다.
 임베딩이나 외부 서비스는 쓰지 않습니다(BM25, 표준 라이브러리만). **동의어는 인식하지 않으므로**
 결과가 적으면 다른 표현이나 영어로 다시 찾으세요. 실행 예: `py -3.11 examples/find_ops_by_meaning.py`.
+
+이름의 일부로 찾는 입구(CLI `fullseye ops --search <말>`, Python `fullseye.list_ops(search=...)`,
+MCP `fullseye_search_ops`)도 이름 일치 뒤에, 설명이 말과 맞는 연산자를 순위대로 보여 줍니다(일본어·영어).
+이름은 공백·하이픈·CamelCase 로 써도 찾습니다. 찾은 연산자는 `fullseye help <op>`(MCP 는
+`fullseye_op_help`)로 설명을 읽고, `fullseye.op_run('<op>')` 또는 `fullseye.apply(img, '<op>')`(MCP 는
+`fullseye_pipeline`)로 시험합니다. **0 건은 연산자가 없다는 뜻이 아닙니다**: 다른 말로·영어로·이름의 일부로
+찾거나 다른 입구를 쓰세요. 인수 없는 `fullseye help` 와 MCP `initialize` 의 `instructions` 에도 같은 방법이 나옵니다.
 
 ---
 

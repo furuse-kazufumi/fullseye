@@ -48,6 +48,7 @@ def test_all_getting_started_translations_use_installed_module_entrypoints():
     (("run", "gaussian,sobel_amp,otsu", "--describe"), "image -> region"),
     (("ops", "--search", "edge"), "ops match"),
     (("has", "gauss_filter"), "gauss_filter"),
+    (("help", "gaussian"), "summary:"),                    # FIND1: documented next to ops --search
 ])
 def test_documented_cli_entrypoints_run_from_an_empty_working_directory(tmp_path, args, expected):
     done = subprocess.run([sys.executable, "-m", "fullseye", *args], cwd=tmp_path,

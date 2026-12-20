@@ -384,6 +384,7 @@ Coverage against HALCON's 2313 operators is measured, not asserted
 
 ```bash
 python -m fullseye ops --search edge      # search implemented operators
+python -m fullseye help gaussian          # read one operator; no argument: how to search
 python -m fullseye apply gaussian in.png out.png --a 0.6
 python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 python -m fullseye coverage               # honest coverage numbers
@@ -393,6 +394,20 @@ In the PyPI wheel, `coverage` exits successfully but explains that the detailed 
 report needs the checkout-only `data/halcon_operators.json`. Use `fullseye ops --search <word>`,
 `fullseye has <op>`, or `fullseye doctor` in a wheel installation; run `coverage` from a checkout
 when the detailed report is needed.
+
+**Finding an operator.** Search with `fullseye ops --search <words>` (CLI), `fullseye.search_ops("<words>")`
+(Python), or MCP `fullseye_find_ops` (describe the task) and `fullseye_search_ops` (part of a name). Japanese or
+English in the words of the shop floor both work (`"measure surface roughness"`, or the Japanese in the
+example below); a name may be written with spaces or hyphens. `ops --search` lists the name
+matches first, then the ops whose description matches. Then read one operator with `fullseye help <op>`
+(MCP `fullseye_op_help`) and try it with `fullseye.op_run('<op>')` or `fullseye.apply(img, '<op>')`. Zero hits
+does not mean the operator is absent: reword, put it in English, search for part of the name, or use another
+entry. `fullseye help` with no argument prints this guide, and the MCP server sends it in `initialize`.
+
+```bash
+python -m fullseye ops --search "テレセントリックレンズの歪みを測る"   # measure the distortion of a telecentric lens
+python -m fullseye ops --search "telecentric lens"                 # a name with a space
+```
 
 Adding one operator makes evolution, code generation, the catalog, and the
 machine-readable index (`docs/OP_INDEX.json`) follow automatically.

@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 6946b0bc470f -->
+<!-- i18n-source-sha: fe9042d5d60e -->
 # 將 Fullseye 用作 AI 助理 RAG 的方法（針對 Claude Code）
 
 <!-- i18n-switcher -->
@@ -41,6 +41,13 @@ fullseye.search_ops("邊緣", k=5, lang="tw")    # Python；MCP 中為 fullseye_
 文字種類區分，請以 `--lang tw` 指定。筆記本文為日文，用 grep 搜尋母語詞彙常得到 0 筆，而此搜尋可以用
 母語查找。不使用嵌入向量或外部服務(BM25，僅標準函式庫)。**不辨識同義詞**(摘要寫「偵測」時，
 「檢測」的命中會較弱)：命中較少時請換個說法或改用英文。可執行範例：`py -3.11 examples/find_ops_by_meaning.py`。
+
+依名稱一部分查找的入口(CLI `fullseye ops --search <詞>`、Python `fullseye.list_ops(search=...)`、
+MCP `fullseye_search_ops`)也會在名稱比對之後，依排名列出說明與詞語相符的運算子(日文或英文)。
+名稱可以用空格、連字號或 CamelCase 書寫。找到的運算子用 `fullseye help <op>`(MCP 為 `fullseye_op_help`)
+閱讀說明，用 `fullseye.op_run('<op>')` 或 `fullseye.apply(img, '<op>')`(MCP 為 `fullseye_pipeline`)試用。
+**0 筆並不表示沒有該運算子**：換個說法、改用英文、依名稱的一部分查找，或換一個入口。不帶參數的
+`fullseye help` 與 MCP `initialize` 的 `instructions` 也給出同樣的查找方法。
 
 ---
 

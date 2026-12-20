@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 6946b0bc470f -->
+<!-- i18n-source-sha: fe9042d5d60e -->
 # Fullseye als RAG eines KI-Assistenten nutzen (für Claude Code)
 
 <!-- i18n-switcher -->
@@ -43,6 +43,15 @@ der Sprache der Anfrage und dem Pfad der Notiz. Die Notizen selbst sind japanisc
 „Rauschen" findet 0 Treffer, diese Suche findet Ops in Ihrer Sprache. Keine Embeddings, kein externer
 Dienst (BM25, nur Standardbibliothek). **Synonyme werden nicht erkannt**: bei dünnen Treffern anders
 formulieren oder Englisch versuchen. Ausführbares Beispiel: `py -3.11 examples/find_ops_by_meaning.py`.
+
+Auch die Zugänge, die nach einem Teil des Namens suchen (CLI `fullseye ops --search <Wörter>`, Python
+`fullseye.list_ops(search=...)`, MCP `fullseye_search_ops`), listen nach den Namenstreffern die Operatoren,
+deren Beschreibung zu den Wörtern passt, nach Rang geordnet (Japanisch oder Englisch). Ein Name darf mit
+Leerzeichen, Bindestrichen oder in CamelCase geschrieben werden. Einen gefundenen Operator liest man mit
+`fullseye help <op>` (MCP: `fullseye_op_help`) und probiert ihn mit `fullseye.op_run('<op>')` oder
+`fullseye.apply(img, '<op>')` (MCP: `fullseye_pipeline`). **Null Treffer heißt nicht, dass es den Operator
+nicht gibt**: anders formulieren, auf Englisch suchen, nach einem Teil des Namens suchen oder einen anderen
+Zugang nehmen. `fullseye help` ohne Argument und die `instructions` des MCP-`initialize` zeigen dieselbe Anleitung.
 
 ---
 

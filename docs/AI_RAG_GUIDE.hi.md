@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 6946b0bc470f -->
+<!-- i18n-source-sha: fe9042d5d60e -->
 # Fullseye को AI assistant के RAG के रूप में इस्तेमाल करना (Claude Code के लिए)
 
 <!-- i18n-switcher -->
@@ -53,6 +53,14 @@ Note bodies Japanese में हैं, इसलिए "Rauschen", "降噪" �
 **यह synonyms नहीं जानती**: अगर hits कम लगें, तो दूसरे शब्दों में लिखें या English आज़माएँ। अगर आपको
 name पहले से पता है, तो MCP `fullseye_search_ops` (substring match) तेज़ है। चलाने लायक example:
 `py -3.11 examples/find_ops_by_meaning.py`।
+
+name के हिस्से से खोजने वाले entry (CLI `fullseye ops --search <words>`, Python `fullseye.list_ops(search=...)`,
+MCP `fullseye_search_ops`) भी name matches के बाद उन ops को rank करके दिखाते हैं जिनका description शब्दों से
+मिलता है (Japanese या English)। name को spaces, hyphens या CamelCase में लिखा जा सकता है। मिले हुए op का
+description `fullseye help <op>` (MCP: `fullseye_op_help`) से पढ़ें, और `fullseye.op_run('<op>')` या
+`fullseye.apply(img, '<op>')` (MCP: `fullseye_pipeline`) से आज़माएँ। **0 hits का मतलब यह नहीं कि op नहीं है**:
+दूसरे शब्द लें, English में लिखें, name के हिस्से से खोजें, या दूसरा entry इस्तेमाल करें। बिना argument के
+`fullseye help` और MCP `initialize` के `instructions` में भी यही तरीका दिया है।
 
 ---
 

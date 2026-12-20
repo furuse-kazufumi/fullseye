@@ -27,6 +27,56 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `fullseye ops --help` describes `--search`, and describes `--include-ledger` and `--image-only`
   in English as well as Japanese.
 
+### Finding an op by its name or by words, from every entry
+
+- `fullseye ops --search`, `fullseye.list_ops(search=...)` and MCP `fullseye_search_ops` match a name in
+  one way. A name may be written with spaces or hyphens, in CamelCase or run together: `"telecentric lens"`,
+  `telecentric-lens` and `TelecentricLens` all find `telecentric_lens`. A space before or after the word is
+  dropped, and Latin accents that the index does not have are folded (`ÖTSU` finds `otsu`). The ops that the
+  1.3.1 rule found come first, in the same order as before.
+- After the name matches, these three entries list the ops whose description matches the words, in Japanese
+  or English (`fullseye ops --search "テレセントリックレンズの歪みを測る"`), ranked as in
+  `fullseye.search_ops`, 10 by default (`--limit N`). `--name-only` (CLI) and `search_in="name"` (Python)
+  give the name matches only; `--image-only` implies `--name-only`. In `list_ops` these rows carry
+  `match="description"`, a `summary` and a `score`; MCP `fullseye_search_ops` returns them under the new key
+  `description_matches`. The CLI also lists functions that are called as `fullseye.<name>` but are not typed
+  ops, and, when something matched, ends with `--- next: fullseye help <op> ---`.
+- `fullseye.list_ops(search=...)` now looks in every tier, as `fullseye ops --search` does:
+  `list_ops(search="telecentric")` returns 7 rows (an empty list in 1.3.0). `include_ledger=False` keeps the
+  image vocabulary. Without a search, `list_ops` looks in the same tiers as before.
+  `list_ops(sort="table")` still raises, and its message now gives the number of typed-ledger ops of that kind
+  and says to pass `include_ledger=True`.
+- `fullseye ops --sort` compares the kind in any case: `--sort IMAGE` lists the same 973 ops as `--sort image`.
+- When nothing matches, the CLI, `list_ops` (a `fullseye.opdiscover.NoOpMatchWarning`, which is a
+  `UserWarning`) and MCP (`hint`) say so in one line, name the filters in effect, and say what to try next:
+  reword, put it in English, search for part of the name, use another entry. Zero hits does not mean the op is
+  absent.
+- New command `fullseye help <op>`: the op's summary in English and Japanese, how to call it, whether MCP runs
+  it, its parameters, and where to read more. Exit code 0 for every op in the index; a name that is not an op
+  exits 1 and gives close names. `fullseye help` with no argument prints how to find an op. `fullseye has <op>`
+  adds one summary line; its other lines and its exit code do not change.
+- `fullseye.op_assist` answers for ops of every tier (registry, n-ary, color, typed ledger), with the new keys
+  `tier`, `call` and `summary`. `fullseye.search_ops` shows the Japanese summary for a Japanese query and
+  returns `returned`, `truncated`, `more`, `functions` and `n_ops`.
+- The same guide (where to search, what words, what to do next, what to try at zero hits) is written once in
+  `fullseye.opdiscover.HOW_TO_FIND` and shown by `fullseye help`, `fullseye ops --help`, the zero-hit line and
+  the MCP server.
+
+### MCP: instructions, more rows from `fullseye_find_ops`, `op_help` for every op
+
+- `initialize` (and `server/discover`) return `instructions`: the number of ops, where to search, what words
+  work, what to do after, and what to try at zero hits, in English and Japanese. Only the tools that the
+  profile advertises are named.
+- `fullseye_find_ops`: the default `limit` is 12 (10 ops and 2 recipes) instead of 7. It comes from the new
+  system value `mcp_find_ops_k`; a tighter `find_ops_k` still caps it. The answer gains `returned`,
+  `truncated`, `more`, `functions` and `n_ops`.
+- `fullseye_op_help` answers for every op name in the wheel (in 1.3.0 it failed with an exception for 888
+  names whose notes are not in the wheel). It takes optional `in_sort` and `out_sort`, and returns every
+  variant when one name has several.
+- `fullseye_op_cards` writes NaN and infinite defaults as `null` (strict JSON), with their places in
+  `non_finite` and the values in `non_finite_values`. Its `executable` agrees with `fullseye_find_ops`.
+- Tool schemas only gain keys. The one changed value is the default of `fullseye_find_ops.limit`.
+
 ### Studio: open files named on the command line
 
 - `fullseye-studio [FILE ...]` opens an image, a saved pipeline (`.json`) and a Python program
@@ -55,7 +105,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Known limitations
 
-None of these is fixed in this release. The first four are unchanged from 1.3.0. The last one
+None of these is fixed in this release. The first two are unchanged from 1.3.0. The last one
 is a limit of the command-line file arguments that 1.3.1 adds.
 
 - Three changes that the 1.3.0 notes planned for 1.3.1 are not in this release: the fix of the
@@ -64,19 +114,9 @@ is a limit of the command-line file arguments that 1.3.1 adds.
   1.3.1"), and the Rust/C core as the standard `fullseye-core` dependency (1.3.0, "Native
   routing"; native routing stays inactive, as in 1.3.0). `realrun` has not changed since 1.3.0,
   so its 1.3.0 known issues still apply.
-- The Python function `fullseye.list_ops` still looks only in the image vocabulary unless
-  `include_ledger=True` is passed; only the command line changed. `list_ops(search="telecentric")`
-  returns an empty list (seven ops with `include_ledger=True`), and `list_ops(sort="table")`
-  raises `unknown sort 'table'` (432 ops with `include_ledger=True`).
-- A search for two or more words finds nothing: `fullseye ops --search "telecentric lens"`
-  answers "0 ops match" although `telecentric_lens` exists. The search word is matched as
-  written, spaces included, so a space before or after it can leave ops out without saying so:
-  `--search "telecentric "` finds nothing, and `--search " edge"` finds fewer ops than
-  `--search edge`. Search for one word (`--search telecentric`), or use
-  `fullseye.op_find("telecentric lens")`.
-- `--sort` with capital letters leaves out typed-ledger ops without saying so, as it did in
-  1.3.0: `fullseye ops --sort IMAGE` lists 571 ops, all from the image vocabulary, while
-  `fullseye ops --sort image` lists 973 in 1.3.1. Write the kind in lower case.
+- `fullseye.list_ops(sort=...)` without a search still looks only in the image vocabulary unless
+  `include_ledger=True` is passed: `list_ops(sort="table")` raises (432 ops with `include_ledger=True`).
+  A search (`list_ops(search=...)`) looks in every tier.
 - `fullseye-studio` takes a file whose name begins with `-` for an option. Write it with a
   folder in front (`./-name.png`).
 

@@ -184,16 +184,22 @@ op はデータで、tool は「探す・読む・読み込む・走らせる・
 tool を 1,942 個並べると LLM の文脈を食い潰す(TheMCPCompany の実測: 18,000 tool は
 retrieval 無しでは使えない)。
 
+`initialize`(と `server/discover`)の返りの `instructions` に、op の数(`OP_INDEX.json` の名前の数)と
+探し方を英語と日本語で書く: (1) どこで探すか、(2) 何語で・どんな言葉で(例「テレセントリックレンズの歪みを測る」
+「measure surface roughness」)、(3) 見つけた後(`fullseye_op_help` で読む → `fullseye_pipeline` で試す)、
+0 件の時に次に試す事。文は `fullseye/opdiscover.py` の `HOW_TO_FIND` の 1 か所から作り、CLI の
+`fullseye help`・`fullseye ops --help` と同じ文を使う。その profile が広告していない道具の名前は書かない。
+
 | tool | 何をするか |
 |---|---|
-| `fullseye_search_ops` | 名前・HALCON 名・カテゴリ・次元の部分一致。返り値の `sources` が出どころ(index / registry / ledger / note / facade)、`by_sources` が層別の内訳 |
-| `fullseye_find_ops` | やりたいことの言葉で探す。候補ごとに loader + pipeline の次呼び出し骨格を返す。直接0件なら業務表現の英語候補と型同義語で再検索し、`retry_queries` / `retry_ops` を同じ応答に載せる。`limit`(既定 7)は提案の総数: レシピは最大 `find_ops_recipe_max`(2)件で op の枠を必ず 1 つ残し、残りが op。limit を増やして op が減ることはない |
+| `fullseye_search_ops` | 名前・HALCON 名・カテゴリ・次元の部分一致。返り値の `sources` が出どころ(index / registry / ledger / note / facade)、`by_sources` が層別の内訳。名前は空白・ハイフン・CamelCase・詰めて書いてもよい。名前の当たりの後に、説明が言葉に当たる op を `description_matches`(`total` / `returned` / `truncated` / `ops`)に順位つきで返す(日本語・英語)。`in_sort` / `out_sort` / `source` / `dim` は両方の段に効く。0 件の時は `hint` に次に試す事 |
+| `fullseye_find_ops` | やりたいことの言葉で探す。候補ごとに loader + pipeline の次呼び出し骨格を返す。直接0件なら業務表現の英語候補と型同義語で再検索し、`retry_queries` / `retry_ops` を同じ応答に載せる。`limit`(既定 12 = op 10 + レシピ 2。システムの値 `mcp_find_ops_k`。`find_ops_k` を締めてあればその値が上限)は提案の総数: レシピは最大 `find_ops_recipe_max`(2)件で op の枠を必ず 1 つ残し、残りが op。limit を増やして op が減ることはない。返りの `returned` / `truncated` / `more`(続きがある時の 1 文)・`functions`(op ではない `fullseye.<名前>` の関数)・`n_ops` |
 | `fullseye_plan` | have・want・goalから型付きDAGを返す。「暗い欠陥」「照明むら」「細い傷」等がop説明に一致したときは、`evidence` に一致語・op・説明・固定加点を返す |
 | `fullseye_describe` | sort・op・族を1件だけ説明する |
-| `fullseye_op_cards` | 候補 op の短いカードを token 予算内で返す。カードの途中では切らない |
+| `fullseye_op_cards` | 候補 op の短いカードを token 予算内で返す。カードの途中では切らない。NaN・inf の既定値は `null` にし(厳密な JSON)、場所を `non_finite`、元の値を `non_finite_values` に書く。`executable` は `fullseye_find_ops` と同じ判定 |
 | `fullseye_suggest_pipeline` | 検索候補が一意なときだけ、カードと検証済み一段pipeline案を一手で返す。曖昧なら`candidate_not_unique`で選ばない |
 | `fullseye_validate_pipeline` | op 名、型連鎖、a/b の範囲、段数を実行せず検査し、段番号つきの理由と候補を返す |
-| `fullseye_op_help` | op の知識層ノート(使い方・つまみ a/b の実効・HALCON 相当)+ 生成済みで実行が検証された図を `resource_link` で |
+| `fullseye_op_help` | op の知識層ノート(使い方・つまみ a/b の実効・HALCON 相当)+ 生成済みで実行が検証された図を `resource_link` で。ノートの無い op(wheel)も説明を返す。同じ名前で型の違う版があれば、`in_sort` / `out_sort` を省くと全部の版を返す |
 | `fullseye_catalog_coverage` | カタログ 5 層の交差。検索がどれだけの機能を見えているか |
 | `fullseye_list_samples` | `samples` = 同梱サンプル(来歴・ライセンスつき)、`files` = 作業場所(`FULLSEYE_MCP_ROOT`)の読める画像の名前(根からの相対名、根の直下と 1 段下まで、`.` で始まる名前は出さない、最大 200 件)。どちらも `load_image` の `path` にそのまま渡せる。ホストのパスは出さない |
 | `fullseye_load_image` | 画像 → ハンドル。画素は返さず、数値統計 + 判定。無い名前・読めない拡張子は、読める名前(作業場所のファイル名と同梱サンプル名)を近い順に 8 件まで添えて断る(根の外のパスには添えない) |

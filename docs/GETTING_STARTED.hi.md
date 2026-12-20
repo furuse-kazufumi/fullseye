@@ -3,7 +3,7 @@ title: "शुरुआत करें (5 मिनट में चालू)"
 description: "Fullseye इंस्टॉल करके पाँच मिनट में अपना पहला operator चलाने की प्रक्रिया।"
 lang: hi
 ---
-<!-- i18n-source-sha: ed6a7b80c348 -->
+<!-- i18n-source-sha: 4228cc7aefa3 -->
 # शुरुआत करें (5 मिनट में चालू)
 
 <!-- i18n-switcher -->
@@ -149,7 +149,7 @@ Integer images का handling इस प्रकार है।
 
 ```python
 fullseye.op_names()                 # all registry operator names
-fullseye.list_ops(search="edge")    # substring search over name / HALCON name / category
+fullseye.list_ops(search="edge")    # name / HALCON name / category matches, then description matches (every tier)
 fullseye.list_ops(sort="region")    # filter by input sort
 fullseye.categories()               # list of categories
 ```
@@ -261,6 +261,7 @@ steps = eng.run_stepwise(frame)                     # intermediate result of eac
 
 ```powershell
 python -m fullseye ops --search edge                    # search operators
+python -m fullseye help gaussian                        # one operator's description (no argument: how to search)
 python -m fullseye has gauss_filter                     # is the HALCON name implemented + how to call it
 python -m fullseye apply gauss_filter in.png out.png --a 0.6
 python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"

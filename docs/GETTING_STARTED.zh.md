@@ -3,7 +3,7 @@ title: "快速上手（5 分钟运行起来）"
 description: "本页介绍如何安装Fullseye并在五分钟内运行第一个算子。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: ed6a7b80c348 -->
+<!-- i18n-source-sha: 4228cc7aefa3 -->
 # 快速上手（5 分钟运行起来）
 
 <!-- i18n-switcher -->
@@ -120,7 +120,7 @@ print(n)                                       # 例如: 25.0
 
 ```python
 fullseye.op_names()                 # 全部注册的算子名
-fullseye.list_ops(search="edge")    # 按名称 / HALCON 名 / 分类做部分匹配搜索
+fullseye.list_ops(search="edge")    # 名称 / HALCON 名 / 分类的匹配，之后是说明的匹配(全部层)
 fullseye.list_ops(sort="region")    # 按输入 sort 筛选
 fullseye.categories()               # 分类列表
 ```
@@ -204,6 +204,7 @@ steps = eng.run_stepwise(frame)                     # 各阶段的中间结果�
 
 ```powershell
 python -m fullseye ops --search edge                    # 搜索算子
+python -m fullseye help gaussian                        # 单个算子的说明(不带参数时显示查找方法)
 python -m fullseye has gauss_filter                     # 该 HALCON 名是否已实现 + 调用方式
 python -m fullseye apply gauss_filter in.png out.png --a 0.6
 python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"

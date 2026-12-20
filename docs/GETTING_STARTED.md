@@ -120,7 +120,7 @@ print(n)                                       # 例: 25.0
 
 ```python
 fullseye.op_names()                 # 全レジストリ・オペレータ名
-fullseye.list_ops(search="edge")    # 名前 / HALCON 名 / カテゴリを部分一致で検索
+fullseye.list_ops(search="edge")    # 名前・HALCON 名・カテゴリの当たり、続けて説明の当たり(全部の層)
 fullseye.list_ops(sort="region")    # 入力 sort で絞り込み
 fullseye.categories()               # カテゴリの一覧
 ```
@@ -204,6 +204,7 @@ steps = eng.run_stepwise(frame)                     # 各段の途中結果（�
 
 ```powershell
 python -m fullseye ops --search edge                    # オペレータを検索
+python -m fullseye help gaussian                        # op 1 件の説明(引数なしなら探し方)
 python -m fullseye has gauss_filter                     # HALCON 名が実装済みか + 呼び方
 python -m fullseye apply gauss_filter in.png out.png --a 0.6
 python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"

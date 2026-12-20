@@ -48,6 +48,14 @@ op の要約は **7 言語**(日本語の原文 + 英語・中文 簡体 / 繁�
 別の言い方か英語で引き直してください。名前が分かっているなら MCP の `fullseye_search_ops`(部分一致)が速いです。
 実行できる例: `py -3.11 examples/find_ops_by_meaning.py`。
 
+名前の一部で探す入口(CLI `fullseye ops --search <言葉>`、Python `fullseye.list_ops(search=...)`、
+MCP `fullseye_search_ops`)も、名前の当たりの後に、説明が言葉に当たる op を順位つきで並べます(日本語・英語)。
+名前は空白・ハイフン・CamelCase で書いても当たります。見つけた op は `fullseye help <op>`(MCP は
+`fullseye_op_help`)で説明を読み、`fullseye.op_run('<op>')` か `fullseye.apply(img, '<op>')`(MCP は
+`fullseye_pipeline`)で試します。**0 件は op が無いという意味ではありません**: 言い換える・英語にする・
+名前の一部で探す・別の入口を使う。引数なしの `fullseye help` と、MCP の `initialize` の `instructions` にも、
+同じ探し方が出ます。
+
 ---
 
 ## Tier 0: リポジトリを開くだけ(手順ゼロ)

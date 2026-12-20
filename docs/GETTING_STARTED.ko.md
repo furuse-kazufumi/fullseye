@@ -3,7 +3,7 @@ title: "시작하기 (5분 만에 실행하기)"
 description: "Fullseye를 설치하고5분 안에 첫 연산자를 실행하는 방법을 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: ed6a7b80c348 -->
+<!-- i18n-source-sha: 4228cc7aefa3 -->
 # 시작하기 (5분 만에 실행하기)
 
 <!-- i18n-switcher -->
@@ -142,7 +142,7 @@ print(n)                                       # 예: 25.0
 
 ```python
 fullseye.op_names()                 # 전체 레지스트리 연산자 이름
-fullseye.list_ops(search="edge")    # 이름 / HALCON 이름 / 카테고리로 부분 일치 검색
+fullseye.list_ops(search="edge")    # 이름 / HALCON 이름 / 카테고리 일치, 이어서 설명 일치(모든 계층)
 fullseye.list_ops(sort="region")    # 입력 sort로 필터링
 fullseye.categories()               # 카테고리 목록
 ```
@@ -245,6 +245,7 @@ steps = eng.run_stepwise(frame)                     # 각 단계의 중간 결�
 
 ```powershell
 python -m fullseye ops --search edge                    # 연산자 검색
+python -m fullseye help gaussian                        # 연산자 하나의 설명(인수가 없으면 찾는 방법)
 python -m fullseye has gauss_filter                     # 해당 HALCON 이름이 구현되어 있는지 + 호출 방법
 python -m fullseye apply gauss_filter in.png out.png --a 0.6
 python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"

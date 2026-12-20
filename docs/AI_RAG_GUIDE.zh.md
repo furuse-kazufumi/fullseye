@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 6946b0bc470f -->
+<!-- i18n-source-sha: fe9042d5d60e -->
 # 将 Fullseye 用作 AI 助手 RAG 的方法（面向 Claude Code）
 
 <!-- i18n-switcher -->
@@ -41,6 +41,13 @@ fullseye.search_ops("边缘检测", k=5)          # Python；MCP 中为 fullseye
 笔记正文为日语，用 grep 搜"降噪"会得到 0 条，而此搜索可以用母语查找。不使用嵌入向量或外部服务
 (BM25，仅标准库)。**不识别同义词**：命中较少时请换个说法或改用英语。已知名称时，MCP 的
 `fullseye_search_ops`(部分匹配)更快。可运行示例：`py -3.11 examples/find_ops_by_meaning.py`。
+
+按名称一部分查找的入口(CLI `fullseye ops --search <词>`、Python `fullseye.list_ops(search=...)`、
+MCP `fullseye_search_ops`)也会在名称匹配之后，按排名列出说明与词语相符的算子(日语或英语)。
+名称可以用空格、连字符或 CamelCase 书写。找到的算子用 `fullseye help <op>`(MCP 为 `fullseye_op_help`)
+阅读说明，用 `fullseye.op_run('<op>')` 或 `fullseye.apply(img, '<op>')`(MCP 为 `fullseye_pipeline`)试用。
+**0 条并不表示没有该算子**：换个说法、改用英语、按名称的一部分查找，或换一个入口。不带参数的
+`fullseye help` 和 MCP `initialize` 的 `instructions` 也给出同样的查找方法。
 
 ---
 

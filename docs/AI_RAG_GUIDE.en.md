@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 6946b0bc470f -->
+<!-- i18n-source-sha: fe9042d5d60e -->
 # Using Fullseye as an AI assistant's RAG (for Claude Code)
 
 <!-- i18n-switcher -->
@@ -53,6 +53,14 @@ ops in your own language. No embeddings and no external service (BM25, standard 
 **It does not know synonyms**: if the hits look thin, rephrase or try English. If you already know the
 name, MCP `fullseye_search_ops` (substring match) is faster. Runnable example:
 `py -3.11 examples/find_ops_by_meaning.py`.
+
+The entries that search by part of a name (CLI `fullseye ops --search <words>`, Python
+`fullseye.list_ops(search=...)`, MCP `fullseye_search_ops`) also list, after the name matches, the ops whose
+description matches the words, ranked (Japanese or English). A name may be written with spaces, hyphens or in
+CamelCase. Read an op you found with `fullseye help <op>` (MCP: `fullseye_op_help`) and try it with
+`fullseye.op_run('<op>')` or `fullseye.apply(img, '<op>')` (MCP: `fullseye_pipeline`). **Zero hits does not
+mean the op is absent**: reword, put it in English, search for part of the name, or use another entry.
+`fullseye help` with no argument and the `instructions` of the MCP `initialize` give the same guide.
 
 ---
 
