@@ -358,8 +358,8 @@ def test_guide_lists_the_verified_registration_commands():
     from fullseye import first_run
 
     verified = (
-        "qwen mcp add --scope user fullseye python -m fullseye.mcp", "qwen mcp list",
-        "claude mcp add --scope user fullseye -- python -m fullseye.mcp", "claude mcp list",
+        "qwen mcp add --scope user fullseye fullseye-mcp", "qwen mcp list",
+        "claude mcp add --scope user fullseye -- fullseye-mcp", "claude mcp list",
         "gemini mcp add --scope user fullseye fullseye-mcp", "gemini mcp list",
         "codex mcp add fullseye -- fullseye-mcp", "codex mcp list",
     )
@@ -373,6 +373,26 @@ def test_guide_lists_the_verified_registration_commands():
     # 登録コマンドが起動する入口は実在する / The registered launchers exist.
     assert SCRIPTS["fullseye-mcp"] == "fullseye.mcp.server:main"
     assert (ROOT / "fullseye" / "mcp" / "__main__.py").is_file()
+
+
+def test_registration_keeps_the_project_folder_out_of_the_server_import():
+    """R2-regress-1 / R2-failclosed-2: 案内の登録は、開いたプロジェクトの ``fullseye/`` を読まない形だけ。
+
+    クライアントはサーバーをプロジェクトのフォルダで起動する。``-P`` の無い ``python -m fullseye.mcp`` は
+    そこの ``fullseye/`` を入れたパッケージより先に読む(偽物のコードが走るか、起動を断られる)。
+    ``--scope user`` の登録は全プロジェクトで起動されるので、案内のどこにもこの形を置かない。
+    """
+    from fullseye import first_run
+
+    bare = re.compile(r"\bpython\S* -m fullseye\.mcp\b")
+    for lang in ("en", "ja"):
+        for for_llm in (False, True):
+            page = first_run.guide(lang, for_llm=for_llm)
+            assert not bare.findall(page), (lang, for_llm, bare.findall(page))
+    registered = [client.register for client in first_run.MCP_CLIENTS.values() if client.register]
+    assert len(registered) >= 4, registered
+    for command in registered:
+        assert command.endswith(" fullseye-mcp") or "-P -m fullseye.mcp" in command, command
 
 
 @pytest.mark.parametrize("mode", [(), ("--for-llm",)])

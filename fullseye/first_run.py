@@ -133,10 +133,10 @@ MCP_VERIFIED = "2026-12-18"
 MCP_CLIENTS = {
     "qwen": Client("Qwen Code", "~/.qwen/settings.json",
                    "https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/",
-                   register="qwen mcp add --scope user fullseye python -m fullseye.mcp", check="qwen mcp list"),
+                   register="qwen mcp add --scope user fullseye fullseye-mcp", check="qwen mcp list"),
     "claude": Client("Claude Code", ".mcp.json", "https://code.claude.com/docs/en/mcp",
                      {"type": "stdio"},
-                     register="claude mcp add --scope user fullseye -- python -m fullseye.mcp",
+                     register="claude mcp add --scope user fullseye -- fullseye-mcp",
                      check="claude mcp list"),
     "gemini": Client("Gemini CLI", "~/.gemini/settings.json",
                      "https://geminicli.com/docs/tools/mcp-server/",
@@ -175,10 +175,13 @@ def _client_instructions(lang: str) -> str:
             for name, client in MCP_CLIENTS.items()]
     rows.append("")
     rows.append(Text(
-        "The registration commands start `python` or `fullseye-mcp` through the client's PATH, so run them "
+        "The registration commands start `fullseye-mcp` through the client's PATH, so run them "
         "in the environment where Fullseye is installed, then run the check command. If the client cannot "
-        "start the server, edit the file instead: the `--mcp-config` output holds the absolute path of this "
-        "Python. Add only the `fullseye` entry and keep the other entries of an existing file. "
+        "start the server, edit the file instead: the `--mcp-config` output starts this Python by its "
+        "absolute path as `python -P -m fullseye.mcp`. Keep `-P` whenever Python starts the server: the "
+        "client starts it in the project folder, and without `-P` Python imports a `fullseye` folder found "
+        "there before the installed package. Add only the `fullseye` entry and keep the other entries of an "
+        "existing file. "
         "For Claude Code, `--scope user` saves to `~/.claude.json` for your own projects, and Cursor also reads "
         "`~/.cursor/mcp.json` for all your projects. `.mcp.json` and `.cursor/mcp.json` are "
         "shared with everyone who clones the repository, so do not commit this machine's absolute path there. "
@@ -187,9 +190,12 @@ def _client_instructions(lang: str) -> str:
         "`.mcp.json` when a session starts and ask you to approve a server from a project file: after saving it, "
         "start a new session in that project and approve `fullseye` when asked. From the shell, Qwen Code takes "
         "`qwen mcp approve fullseye`, followed by a new session.",
-        "登録のコマンドは、クライアントの PATH から `python` か `fullseye-mcp` を起動します。Fullseye を入れた環境で"
+        "登録のコマンドは、クライアントの PATH から `fullseye-mcp` を起動します。Fullseye を入れた環境で"
         "実行し、続けて確認のコマンドを打ちます。クライアントがサーバーを起動できない時は、ファイルを手で書きます。"
-        "`--mcp-config` の出力は、この Python の絶対パスを使います。足すのは `fullseye` の項目だけで、既にある"
+        "`--mcp-config` の出力は、この Python を絶対パスで `python -P -m fullseye.mcp` の形で起動します。"
+        "Python でサーバーを起動する時は `-P` を外しません。クライアントはサーバーをプロジェクトのフォルダで起動し、"
+        "`-P` が無いと Python はそこにある `fullseye` フォルダを、入れたパッケージより先に読みます。"
+        "足すのは `fullseye` の項目だけで、既にある"
         "ファイルの他の項目は残します。Claude Code の `--scope user` は `~/.claude.json` に保存され、自分の全"
         "プロジェクトで使えます。Cursor も自分の全プロジェクト用に `~/.cursor/mcp.json` を読みます。"
         "`.mcp.json` と `.cursor/mcp.json` はリポジトリを clone した全員が共有するので、この機械の絶対パスを"
