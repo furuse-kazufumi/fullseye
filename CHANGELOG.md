@@ -9,11 +9,21 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### `fullseye ops`: a search looks in every tier
 
+The op counts in this section were taken in an environment with the optional backends
+installed (OpenCV, kornia, mahotas, SimpleITK, PyWavelets and others). With the base
+`pip install fullseye`, the 99 ops that need those backends (`cv_*`, `xkor_*`, `xsitk_*` and
+others) are not listed, so `fullseye ops` lists 865 ops of 3,754 and `fullseye ops --sort image`
+lists 880.
+
 - `fullseye ops --search <word>` and `fullseye ops --sort <kind>` now look in every tier of the
   index, the typed ledger included. They used to look only in the image vocabulary (964 ops), so
   `fullseye ops --search telecentric` answered "0 ops match" and gave the seven matching
   typed-ledger ops only as a count on the next line. 2,889 of the 3,853 ops in the index are
   typed-ledger ops.
+- In a search, the image-vocabulary ops come first, in the same order as in 1.3.0, and the
+  typed-ledger ops after them, so `fullseye ops --search gaussian | head` starts with
+  `cv_gaussian` and `gaussian`. `--include-ledger` also lists the typed ledger last now (1.3.0
+  listed it first).
 - `fullseye ops` without a search or a `--sort` still lists the image vocabulary (964 ops). Its
   last line says how many more ops are in the typed ledger and how to reach them
   (`--include-ledger` to list all 3,853, `--search <word>` to look in every tier). A search
@@ -37,12 +47,22 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   shortcut options (`--install-shortcuts`, `--desktop`, `--remove-shortcuts`): exit code 2.
   The check looks at the path; a `.json` file is also read, to tell a saved pipeline from other
   JSON, so a `.json` that is not valid JSON or is not shaped like a saved pipeline is refused in
-  the same way (the message calls it a params file). Images are not opened and op names are not
-  looked up before the window opens: a file that passes the check but cannot be opened (a damaged
-  image, a pipeline that names an unknown op) is reported in the window after it opens.
+  the same way. The message says why: not valid JSON (with the line and column), JSON without a
+  `stages` list, or larger than the 4,000,000-byte limit for this check. Images are not opened
+  and op names are not looked up before the window opens: a file that passes the check but cannot
+  be opened (a damaged image, a pipeline that names an unknown op) is reported in the window after
+  it opens.
 - An image named on the command line replaces the input that the pipeline file remembers. Given
   a pipeline and a `.py` together, Studio loads the pipeline's stages and shows the `.py` in the
   Program box.
+- `--` ends the options: `fullseye-studio -- -name.png` opens a file whose name begins with `-`
+  (so does `./-name.png`). Without `--`, such a name is refused as an unknown argument, and the
+  message says how to open it.
+- If the last session left an unsaved program or pipeline, Studio asks before it replaces it with
+  a file named on the command line. When you keep your work (Cancel), or when Studio runs without
+  a display (`QT_QPA_PLATFORM=offscreen`, where it does not ask and keeps the work), the named file
+  is not opened and Studio says so on the status bar and on stderr. Before this change an offscreen
+  start stopped for ever at that question.
 
 ### First-run guide
 
@@ -60,8 +80,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   when the console scripts are not on `PATH` (`python -m fullseye guide`). Each step gives the
   commands, what you should see, and what to do when it differs. It only prints.
 - `fullseye guide --for-llm` prints the same steps as Markdown for an AI agent, with the MCP
-  workflow, the list of MCP tools and links to the documentation. The wheel also includes it as
-  `fullseye/llms.txt`.
+  workflow, the list of MCP tools and links to the documentation. Like `fullseye guide`, it
+  chooses English or Japanese from the environment. The wheel also includes the English text as
+  `fullseye/llms.txt` (the same as `fullseye guide --for-llm --lang en`). For an image result, the
+  agent steps save the image with `fullseye pipeline`; `fullseye_export_json` is for small results
+  such as measurements, because a full-size image is usually over its response limit.
 - `fullseye guide --mcp-config <client>` prints the MCP server entry for the Python that runs it:
   JSON for `generic`, `qwen`, `claude`, `gemini`, `cursor`, `vscode` and `copilot-cli`, and the
   `[mcp_servers.fullseye]` TOML table for `codex`. The guide gives the registration and check
@@ -87,10 +110,24 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   fullseye 1.3.0 with the same sha256 as PyPI; a full install was tried from TUNA only); their
   speed from mainland China was not measured.
 - README, Install: comments are on their own lines and the checkout install is three lines, so
-  the commands also work when pasted into cmd.exe or Windows PowerShell 5.1.
+  the block can be pasted into Windows PowerShell 5.1. In cmd.exe each comment line prints
+  "'#' is not recognized as an internal or external command", and the commands still run.
 - `help(fullseye.list_ops)` gave the size of the typed-ledger tier as 1,238 ops. That was the
   count on 2026-09-25 (0.2.3); the tier has 2,889 ops. The docstrings of `list_ops` and
   `ledger_rows` now give the current count and say which date the old one belongs to.
+
+### GPU (CuPy)
+
+- Fixed: with CuPy installed, `device="cuda"` (and `device="auto"` on a computer with a CUDA GPU,
+  for large enough images) could return the input image unchanged instead of the result. This
+  affected operators on the GPU allow-list that use SciPy's `ndimage` (`frei_amp`, `gabor`,
+  `dots_image`, `gray_opening_shape` and others); the cause came in with 1.2.10 and is in 1.3.0.
+  A warning was printed once per operator, but `fullseye.fallbacks()` stayed empty and
+  `on_error="raise"` did not raise. On a 256×256 test image, 57 allow-listed operators returned
+  their input before this fix. These
+  operators now run on the GPU and match the CPU, and any failure inside the GPU path is recorded
+  in `fullseye.fallbacks()` (`source="gpu"`) and the operator runs on the CPU, or raises under
+  `on_error="raise"`. The default `device="cpu"` was not affected.
 
 ### What the 1.3.0 notes planned for 1.3.1
 
@@ -114,8 +151,7 @@ convention and results, and its 1.3.0 known issues still apply.
 
 ### Known limitations
 
-None of these is fixed in this release. The first four are unchanged from 1.3.0. The last one
-is a limit of the command-line file arguments that 1.3.1 adds.
+None of these is fixed in this release. All four are unchanged from 1.3.0.
 
 - At non-dyadic pitches such as `0.1`, `0.7` or `1/3`, the realrun distance transform can
   still return an incorrect distance and nearest pixel, as in 1.3.0. This affects
@@ -135,9 +171,8 @@ is a limit of the command-line file arguments that 1.3.1 adds.
   `fullseye.op_find("telecentric lens")`.
 - `--sort` with capital letters leaves out typed-ledger ops without saying so, as it did in
   1.3.0: `fullseye ops --sort IMAGE` lists 571 ops, all from the image vocabulary, while
-  `fullseye ops --sort image` lists 973 in 1.3.1. Write the kind in lower case.
-- `fullseye-studio` takes a file whose name begins with `-` for an option. Write it with a
-  folder in front (`./-name.png`).
+  `fullseye ops --sort image` lists 973 in 1.3.1 (478 and 880 with the base install). Write the
+  kind in lower case.
 
 ## 1.3.0 — 2026-12-17
 
