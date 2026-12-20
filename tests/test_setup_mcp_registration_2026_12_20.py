@@ -591,3 +591,35 @@ def test_very_deeply_nested_settings_are_unreadable_not_a_crash(monkeypatch, tmp
     assert setup_cmd._stale_local_mcp(home, cwd) is False
     info = setup_cmd.collect_env(home)
     assert info["mcp"] is False and info["mcp_local_stale"] is False
+
+
+# --------------------------------------------------------------------------- R1 review: the plan names the user scope
+# MCP には y/n の問いが無く、--yes でも Claude Code の user スコープ(全部のフォルダ)に書く。
+# --dry-run の予定だけで書き先が分かるように、予定の行に user スコープと設定ファイルを出す(R1-failclosed-6)。
+def _plan_lines(out: str):
+    lines = out.splitlines()
+    start = next(i for i, x in enumerate(lines) if x.strip() in (setup_cmd.M["ja"]["plan"], setup_cmd.M["en"]["plan"]))
+    return [x.strip() for x in lines[start + 1:] if x.strip().startswith("- ")]
+
+
+@pytest.mark.parametrize("lang", sorted(setup_cmd.M))
+def test_plan_line_for_mcp_names_the_user_scope_and_the_settings_file(monkeypatch, tmp_path, lang):
+    _fake_claude(monkeypatch)
+    _fake_scripts(monkeypatch, tmp_path / "Scripts", with_script=True)
+    rc, out = _setup(["--yes", "--dry-run", "--lang", lang], info=_info(claude=True))
+    assert rc == 0
+    mcp = [x for x in _plan_lines(out) if "MCP" in x]
+    assert len(mcp) == 1, out
+    assert "user" in mcp[0] and "~/.claude.json" in mcp[0], mcp
+    cfg = tmp_path / "cfg"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(cfg))
+    rc, out = _setup(["--yes", "--dry-run", "--lang", lang], info=_info(claude=True))
+    mcp = [x for x in _plan_lines(out) if "MCP" in x]
+    assert len(mcp) == 1 and str(cfg / ".claude.json") in mcp[0], mcp
+
+
+def test_no_mcp_plan_line_when_already_registered(monkeypatch, tmp_path):
+    _fake_claude(monkeypatch)
+    _fake_scripts(monkeypatch, tmp_path / "Scripts", with_script=True)
+    rc, out = _setup(["--yes", "--dry-run", "--lang", "en"], info=_info(claude=True, mcp=True))
+    assert rc == 0 and not [x for x in _plan_lines(out) if "MCP" in x], out

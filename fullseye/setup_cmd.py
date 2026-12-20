@@ -135,7 +135,7 @@ M = {
         "mcp_ex": "MCP の設定(Claude Code):",
         "mcp_auto": "Claude Code が見つかったので MCP を登録する",
         "mcp_manual": "Claude Code が見つからないため、MCP の登録コマンドだけを表示する",
-        "p_mcp": "MCP を登録する",
+        "p_mcp": "MCP を登録する(Claude Code の user スコープ %s。どのフォルダでも使える)",
         "did_mcp": "MCP を登録した",
         "fail_mcp": "MCP の登録に失敗: %s",
         "pip_hdr": "[依存の導入予定] (各行は独立に実行します。サイズは direct wheel の目安)",
@@ -210,7 +210,7 @@ M = {
         "mcp_ex": "MCP setup (Claude Code):",
         "mcp_auto": "Claude Code was found; register MCP",
         "mcp_manual": "Claude Code was not found; show the MCP command only",
-        "p_mcp": "register MCP",
+        "p_mcp": "register MCP (Claude Code user scope in %s, used from every folder)",
         "did_mcp": "registered MCP",
         "fail_mcp": "could not register MCP: %s",
         "pip_hdr": "[Dependency plan] (each row runs independently; size is a direct-wheel estimate)",
@@ -319,6 +319,12 @@ def _claude_json_path(home: Path) -> Path:
     """
     config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
     return (Path(config_dir) if config_dir else home) / ".claude.json"
+
+
+def _claude_json_shown() -> str:
+    """予定の行に出す書き先(``CLAUDE_CONFIG_DIR`` があればその下の実パス)/ where the user scope lives, for display."""
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
+    return str(Path(config_dir) / ".claude.json") if config_dir else "~/.claude.json"
 
 
 def _read_claude_json(home: Path) -> Dict[str, object]:
@@ -797,7 +803,7 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
     if do_rag:
         plan.append(m["p_rag"] % "~/.claude/skills")
     if mcp_cmd:
-        plan.append(m["p_mcp"])
+        plan.append(m["p_mcp"] % _claude_json_shown())
     say()
     say(m["plan"])
     for p in plan or [m["nothing"]]:
