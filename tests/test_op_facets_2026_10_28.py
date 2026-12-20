@@ -520,8 +520,8 @@ def test_minimal_context_six_tasks_stay_under_2800_tokens():
     from fullseye.mcp.server import call_tool
     found=call_tool("fullseye_find_ops",{"query":"remove noise"},Catalog.load(),HandleStore(roots=[]))
     body=found["structuredContent"]
-    assert len(body["proposals"]) == 7
-    assert len(body["ops"]) + len(body["recipes"]) == 7
+    assert len(body["proposals"]) == 12          # FIND1 M4 (F5): the MCP default is 12 (was 7)
+    assert len(body["ops"]) + len(body["recipes"]) == 12
     report=json.loads((ROOT/"docs/mcp_context_benchmark.json").read_text(encoding="utf-8"))
     assert len(report["tasks"]) == 6 and report["max_tokens"] <= 2800
     assert report["recall_at_7"] >= 4/6

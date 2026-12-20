@@ -1,0 +1,1210 @@
+{
+ "note": "tools/list inputSchema of the base (FIND1 M4); the current schema may only add to it (find_ops limit default 7 -> 12 is named in the test)",
+ "profiles": {
+  "full": {
+   "fullseye_apply": {
+    "additionalProperties": false,
+    "properties": {
+     "a": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "type": "number"
+     },
+     "allow_degraded": {
+      "type": "boolean"
+     },
+     "b": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "type": "number"
+     },
+     "device": {
+      "enum": [
+       "auto",
+       "cpu",
+       "cuda"
+      ],
+      "type": "string"
+     },
+     "handle": {
+      "description": "fullseye://img/<16 hex>",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "op": {
+      "maxLength": 120,
+      "type": "string"
+     },
+     "params": {
+      "description": "op台帳で公開された名前つき物理量(例: sigma_px/window_px/radius_px)",
+      "type": "object"
+     },
+     "parity_check": {
+      "type": "boolean"
+     },
+     "vision": {
+      "description": "auto=判定が ok でないときだけ対比の小図を出す / none=出さない / thumb=必ず出す",
+      "enum": [
+       "auto",
+       "none",
+       "thumb"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "op"
+    ],
+    "type": "object"
+   },
+   "fullseye_catalog_coverage": {
+    "additionalProperties": false,
+    "properties": {
+     "detail": {
+      "default": false,
+      "description": "true なら op 名の一覧も返す",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "fullseye_choose": {
+    "additionalProperties": false,
+    "properties": {
+     "candidates": {
+      "items": {
+       "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+     },
+     "constraints": {
+      "description": "測定済みの絞り込み条件 / measured selection constraints",
+      "properties": {
+       "batch": {
+        "description": "バッチ数 / batch size"
+       },
+       "device": {
+        "description": "実行装置 / execution device (cpu or cuda)",
+        "type": "string"
+       },
+       "edge_preserving": {
+        "description": "輪郭保持を優先 / prefer edge preservation"
+       },
+       "exact": {
+        "description": "厳密さを優先 / prefer exactness"
+       },
+       "stable": {
+        "description": "安定性を優先 / prefer stability"
+       },
+       "time_budget_ms": {
+        "description": "許容時間(ms) / time budget in milliseconds"
+       }
+      },
+      "type": "object"
+     }
+    },
+    "required": [
+     "candidates"
+    ],
+    "type": "object"
+   },
+   "fullseye_describe": {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "enum": [
+       "sort",
+       "op",
+       "family"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "name"
+    ],
+    "type": "object"
+   },
+   "fullseye_estimate_distortion": {
+    "additionalProperties": false,
+    "properties": {
+     "K": {
+      "description": "3x3 内部行列(行の配列)。主点が歪み中心",
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+     },
+     "lines": {
+      "description": "各線の点列 [[x,y],…](x=col,y=row)。2 本以上、各線 3 点以上",
+      "minItems": 2,
+      "type": "array"
+     },
+     "radial": {
+      "description": "放射次数(1=k1 / 2=k1,k2 / 3=k1,k2,k3)。既定 2",
+      "maximum": 3,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "tangential": {
+      "description": "p1,p2 も推定するか。既定 true",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "lines",
+     "K"
+    ],
+    "type": "object"
+   },
+   "fullseye_export_json": {
+    "additionalProperties": false,
+    "properties": {
+     "handle": {
+      "description": "fullseye://img/<16 hex>",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "readable": {
+      "description": "数を base64 でなくリストで出す(小さい値向け・往復は厳密)",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "handle"
+    ],
+    "type": "object"
+   },
+   "fullseye_find_ops": {
+    "additionalProperties": false,
+    "properties": {
+     "detail": {
+      "default": false,
+      "description": "true なら候補の要約・出典を本文にも展開する",
+      "type": "boolean"
+     },
+     "dim": {
+      "description": "operator dimension (2d / 3d / optics / piv)",
+      "type": "string"
+     },
+     "executable_only": {
+      "default": false,
+      "description": "true なら MCP で実行できる op だけを返す",
+      "type": "boolean"
+     },
+     "in_sort": {
+      "description": "型(image / region / points / volume …)。知らない型は断る",
+      "type": "string"
+     },
+     "lang": {
+      "description": "要約の言語(省略時は問い合わせの文字から判定)",
+      "enum": [
+       "ja",
+       "en",
+       "zh",
+       "tw",
+       "ko",
+       "de",
+       "hi"
+      ],
+      "type": "string"
+     },
+     "limit": {
+      "default": 7,
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "out_sort": {
+      "description": "型(image / region / points / volume …)。知らない型は断る",
+      "type": "string"
+     },
+     "query": {
+      "description": "やりたいこと(例: ノイズ除去 / remove noise / 边缘检测)",
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "type": "object"
+   },
+   "fullseye_fix_text": {
+    "additionalProperties": false,
+    "properties": {
+     "handle": {
+      "description": "fullseye://img/<16 hex>",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "items": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "bbox": {
+         "description": "[x, y, w, h] 画素。行に密着した箱。省くと暗い字の行を上から検出して items の順に当てる(全行そろえて付けるか省く)。版面が取れなければ isError で断る",
+         "items": {
+          "type": "number"
+         },
+         "maxItems": 4,
+         "minItems": 4,
+         "type": "array"
+        },
+        "text": {
+         "description": "その行に本当に書いてあるべき文字列",
+         "maxLength": 200,
+         "type": "string"
+        }
+       },
+       "required": [
+        "text"
+       ],
+       "type": "object"
+      },
+      "maxItems": 64,
+      "minItems": 1,
+      "type": "array"
+     },
+     "mode": {
+      "enum": [
+       "repair_flagged",
+       "rewrite_line"
+      ],
+      "type": "string"
+     },
+     "threshold": {
+      "description": "省略すれば環境の書体の散らばりから床を測る(推奨)",
+      "maximum": 10.0,
+      "minimum": 0.0,
+      "type": "number"
+     },
+     "vision": {
+      "description": "auto=判定が ok でないときだけ対比の小図を出す / none=出さない / thumb=必ず出す",
+      "enum": [
+       "auto",
+       "none",
+       "thumb"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "handle",
+     "items"
+    ],
+    "type": "object"
+   },
+   "fullseye_import_json": {
+    "additionalProperties": false,
+    "properties": {
+     "envelope": {
+      "description": "fullseye.to_jsonable が作る封筒(オブジェクト)。json とは排他",
+      "type": "object"
+     },
+     "json": {
+      "description": "fullseye.to_json が作る JSON 文字列(封筒)",
+      "maxLength": 512000,
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "fullseye_inspect": {
+    "additionalProperties": false,
+    "properties": {
+     "handle": {
+      "description": "fullseye://img/<16 hex>",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "vision": {
+      "description": "auto=判定が ok でないときだけ対比の小図を出す / none=出さない / thumb=必ず出す",
+      "enum": [
+       "auto",
+       "none",
+       "thumb"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "handle"
+    ],
+    "type": "object"
+   },
+   "fullseye_list_samples": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "fullseye_load_image": {
+    "additionalProperties": false,
+    "properties": {
+     "color": {
+      "description": "true なら (H,W,3) の color として読む",
+      "type": "boolean"
+     },
+     "force_color": {
+      "description": "灰色ファイルも明示的に3チャンネル color として読む",
+      "type": "boolean"
+     },
+     "path": {
+      "maxLength": 1024,
+      "type": "string"
+     },
+     "vision": {
+      "description": "auto=判定が ok でないときだけ対比の小図を出す / none=出さない / thumb=必ず出す",
+      "enum": [
+       "auto",
+       "none",
+       "thumb"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "fullseye_load_stack": {
+    "additionalProperties": false,
+    "properties": {
+     "color": {
+      "type": "boolean"
+     },
+     "force_color": {
+      "type": "boolean"
+     },
+     "paths": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 256,
+      "minItems": 1,
+      "type": "array"
+     },
+     "sort": {
+      "enum": [
+       "seq<image>",
+       "images",
+       "polsweep"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "paths",
+     "sort"
+    ],
+    "type": "object"
+   },
+   "fullseye_load_template": {
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "maxLength": 1024,
+      "type": "string"
+     },
+     "vision": {
+      "description": "auto=判定が ok でないときだけ対比の小図を出す / none=出さない / thumb=必ず出す",
+      "enum": [
+       "auto",
+       "none",
+       "thumb"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "fullseye_make_task": {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "enum": [
+       "blob_count",
+       "defect_inspect",
+       "edge_subpixel",
+       "fringe_phase"
+      ],
+      "type": "string"
+     },
+     "params": {
+      "description": "族ごとの難度つまみ(真値を決めない量だけ)。知らない名前・範囲外は -32602",
+      "type": "object"
+     },
+     "seed": {
+      "maximum": 2147483647,
+      "minimum": 0,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "kind",
+     "seed"
+    ],
+    "type": "object"
+   },
+   "fullseye_op_cards": {
+    "additionalProperties": false,
+    "properties": {
+     "budget_tokens": {
+      "default": 500,
+      "description": "token budget for all cards; names that do not fit are listed in missing",
+      "maximum": 20000,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "names": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "type": "array"
+     }
+    },
+    "required": [
+     "names"
+    ],
+    "type": "object"
+   },
+   "fullseye_op_help": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "maxLength": 120,
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "fullseye_pipeline": {
+    "additionalProperties": false,
+    "properties": {
+     "assume_cuda": {
+      "description": "dry_run のとき、GPU の無い機械でも CUDA・CuPy のある機械として経路表だけで決める",
+      "type": "boolean"
+     },
+     "bindings": {
+      "additionalProperties": {
+       "description": "fullseye://img/<16 hex>",
+       "maxLength": 64,
+       "type": "string"
+      },
+      "type": "object"
+     },
+     "device": {
+      "enum": [
+       "auto",
+       "cpu",
+       "cuda"
+      ],
+      "type": "string"
+     },
+     "dry_run": {
+      "description": "true なら 1 段も走らせず、経路の検査だけを返す(段ごとの path/reason、型の切れ目、区間、切り替わり、n_transfers)。入力の形は handle の配列から取る",
+      "type": "boolean"
+     },
+     "handle": {
+      "description": "fullseye://img/<16 hex>",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "outputs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "parity_check": {
+      "type": "boolean"
+     },
+     "stages": {
+      "description": "[{op, params?, inputs?}, …]。入力の無いopだけならhandle不要",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "a": {
+         "description": "互換用つまみ0〜1(物理量はparams)",
+         "maximum": 1.0,
+         "minimum": 0.0,
+         "type": "number"
+        },
+        "allow_reuse": {
+         "type": "boolean"
+        },
+        "b": {
+         "maximum": 1.0,
+         "minimum": 0.0,
+         "type": "number"
+        },
+        "inputs": {
+         "description": "入力: handle / have:<型> / stage:N",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "op": {
+         "maxLength": 120,
+         "type": "string"
+        },
+        "params": {
+         "description": "名前つき引数(op_cards の parameters)",
+         "type": "object"
+        }
+       },
+       "required": [
+        "op"
+       ],
+       "type": "object"
+      },
+      "maxItems": 512,
+      "minItems": 1,
+      "type": "array"
+     },
+     "template_handle": {
+      "description": "fullseye://img/<16 hex>",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "vision": {
+      "description": "auto=判定が ok でないときだけ対比の小図を出す / none=出さない / thumb=必ず出す",
+      "enum": [
+       "auto",
+       "none",
+       "thumb"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "stages"
+    ],
+    "type": "object"
+   },
+   "fullseye_plan": {
+    "additionalProperties": false,
+    "properties": {
+     "direction": {
+      "enum": [
+       "forward",
+       "backward"
+      ],
+      "type": "string"
+     },
+     "goal": {
+      "description": "やりたい事(候補の順位に使う)",
+      "maxLength": 400,
+      "type": "string"
+     },
+     "have": {
+      "description": "持っている型(例 image)",
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       }
+      ]
+     },
+     "pattern": {
+      "type": "string"
+     },
+     "want": {
+      "description": "欲しい型(例 table)",
+      "type": "string"
+     }
+    },
+    "required": [
+     "have",
+     "want"
+    ],
+    "type": "object"
+   },
+   "fullseye_score_pipeline": {
+    "additionalProperties": false,
+    "properties": {
+     "feedback": {
+      "description": "detailed=誤差の大きさ / coarse=許容の何倍かの段階 / pass_fail=合否だけ",
+      "enum": [
+       "detailed",
+       "coarse",
+       "pass_fail"
+      ],
+      "type": "string"
+     },
+     "stages": {
+      "description": "[{op, params?, inputs?}, …]。入力の無いopだけならhandle不要",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "a": {
+         "description": "互換用つまみ0〜1(物理量はparams)",
+         "maximum": 1.0,
+         "minimum": 0.0,
+         "type": "number"
+        },
+        "allow_reuse": {
+         "type": "boolean"
+        },
+        "b": {
+         "maximum": 1.0,
+         "minimum": 0.0,
+         "type": "number"
+        },
+        "inputs": {
+         "description": "入力: handle / have:<型> / stage:N",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "op": {
+         "maxLength": 120,
+         "type": "string"
+        },
+        "params": {
+         "description": "名前つき引数(op_cards の parameters)",
+         "type": "object"
+        }
+       },
+       "required": [
+        "op"
+       ],
+       "type": "object"
+      },
+      "maxItems": 512,
+      "minItems": 1,
+      "type": "array"
+     },
+     "task_id": {
+      "description": "fullseye://task/<16 hex>。fullseye_make_task が返す",
+      "maxLength": 64,
+      "type": "string"
+     }
+    },
+    "required": [
+     "task_id",
+     "stages"
+    ],
+    "type": "object"
+   },
+   "fullseye_search_ops": {
+    "additionalProperties": false,
+    "properties": {
+     "dim": {
+      "description": "operator dimension (2d / 3d / optics / piv)",
+      "type": "string"
+     },
+     "in_sort": {
+      "description": "型(image / region / points / volume …)。知らない型は断る",
+      "type": "string"
+     },
+     "limit": {
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "out_sort": {
+      "description": "型(image / region / points / volume …)。知らない型は断る",
+      "type": "string"
+     },
+     "query": {
+      "description": "空白区切りの語。全部含む op が該当",
+      "maxLength": 200,
+      "type": "string"
+     },
+     "source": {
+      "description": "この層に居る op だけに絞る",
+      "enum": [
+       "index",
+       "registry",
+       "ledger",
+       "note",
+       "facade"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "fullseye_suggest_pipeline": {
+    "additionalProperties": false,
+    "properties": {
+     "goal_sort": {
+      "type": "string"
+     },
+     "query": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+     },
+     "start_sort": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "query",
+     "start_sort",
+     "goal_sort"
+    ],
+    "type": "object"
+   },
+   "fullseye_validate_pipeline": {
+    "additionalProperties": false,
+    "properties": {
+     "bindings": {
+      "additionalProperties": {
+       "description": "fullseye://img/<16 hex>",
+       "maxLength": 64,
+       "type": "string"
+      },
+      "type": "object"
+     },
+     "stages": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "a": {
+         "description": "互換用つまみ0〜1(物理量はparams)",
+         "type": "number"
+        },
+        "allow_reuse": {
+         "type": "boolean"
+        },
+        "b": {
+         "type": "number"
+        },
+        "inputs": {
+         "description": "入力: handle / have:<型> / stage:N",
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "op": {
+         "maxLength": 120,
+         "type": "string"
+        },
+        "params": {
+         "description": "名前つき引数(op_cards の parameters)",
+         "type": "object"
+        }
+       },
+       "required": [
+        "op"
+       ],
+       "type": "object"
+      },
+      "maxItems": 512,
+      "minItems": 1,
+      "type": "array"
+     },
+     "start_sort": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "stages"
+    ],
+    "type": "object"
+   },
+   "fullseye_write_viewer": {
+    "additionalProperties": false,
+    "properties": {
+     "lang": {
+      "description": "言語の配列。既定 [\"ja\"]。先頭が既定の表示言語",
+      "maxItems": 8,
+      "minItems": 1,
+      "type": "array"
+     },
+     "name": {
+      "description": "ファイル名の素(英数字と _ - だけ)。既定は spec.id",
+      "maxLength": 64,
+      "type": "string"
+     },
+     "spec": {
+      "description": "{id, title, subtitle, hint, tabs:[{id,label,badge,text,numbers,kind,...}], credit?}。kind は mesh / points / frames / split。各文字列は {言語: 文}",
+      "type": "object"
+     }
+    },
+    "required": [
+     "spec"
+    ],
+    "type": "object"
+   }
+  },
+  "minimal": {
+   "fullseye_describe": {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "enum": [
+       "sort",
+       "op",
+       "family"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "name"
+    ],
+    "type": "object"
+   },
+   "fullseye_find_ops": {
+    "additionalProperties": false,
+    "properties": {
+     "detail": {
+      "default": false,
+      "type": "boolean"
+     },
+     "dim": {
+      "type": "string"
+     },
+     "in_sort": {
+      "type": "string"
+     },
+     "limit": {
+      "default": 7,
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "out_sort": {
+      "type": "string"
+     },
+     "query": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "type": "object"
+   },
+   "fullseye_inspect": {
+    "additionalProperties": false,
+    "properties": {
+     "handle": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "vision": {
+      "enum": [
+       "auto",
+       "none",
+       "thumb"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "handle"
+    ],
+    "type": "object"
+   },
+   "fullseye_list_samples": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "fullseye_load_image": {
+    "additionalProperties": false,
+    "properties": {
+     "color": {
+      "type": "boolean"
+     },
+     "force_color": {
+      "type": "boolean"
+     },
+     "path": {
+      "maxLength": 1024,
+      "type": "string"
+     },
+     "vision": {
+      "enum": [
+       "auto",
+       "none",
+       "thumb"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "fullseye_load_stack": {
+    "additionalProperties": false,
+    "properties": {
+     "color": {
+      "type": "boolean"
+     },
+     "force_color": {
+      "type": "boolean"
+     },
+     "paths": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 256,
+      "minItems": 1,
+      "type": "array"
+     },
+     "sort": {
+      "enum": [
+       "seq<image>",
+       "images",
+       "polsweep"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "paths",
+     "sort"
+    ],
+    "type": "object"
+   },
+   "fullseye_load_template": {
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "maxLength": 1024,
+      "type": "string"
+     },
+     "vision": {
+      "enum": [
+       "auto",
+       "none",
+       "thumb"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   },
+   "fullseye_op_cards": {
+    "additionalProperties": false,
+    "properties": {
+     "names": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "type": "array"
+     }
+    },
+    "required": [
+     "names"
+    ],
+    "type": "object"
+   },
+   "fullseye_pipeline": {
+    "additionalProperties": false,
+    "properties": {
+     "bindings": {
+      "additionalProperties": {
+       "maxLength": 64,
+       "type": "string"
+      },
+      "type": "object"
+     },
+     "handle": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "outputs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "stages": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "a": {
+         "maximum": 1.0,
+         "minimum": 0.0,
+         "type": "number"
+        },
+        "allow_reuse": {
+         "type": "boolean"
+        },
+        "b": {
+         "maximum": 1.0,
+         "minimum": 0.0,
+         "type": "number"
+        },
+        "inputs": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "op": {
+         "maxLength": 120,
+         "type": "string"
+        },
+        "params": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "op"
+       ],
+       "type": "object"
+      },
+      "maxItems": 512,
+      "minItems": 1,
+      "type": "array"
+     },
+     "template_handle": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "vision": {
+      "enum": [
+       "auto",
+       "none",
+       "thumb"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "stages"
+    ],
+    "type": "object"
+   },
+   "fullseye_plan": {
+    "additionalProperties": false,
+    "properties": {
+     "direction": {
+      "enum": [
+       "forward",
+       "backward"
+      ],
+      "type": "string"
+     },
+     "goal": {
+      "maxLength": 400,
+      "type": "string"
+     },
+     "have": {
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       }
+      ]
+     },
+     "pattern": {
+      "type": "string"
+     },
+     "want": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "have",
+     "want"
+    ],
+    "type": "object"
+   },
+   "fullseye_validate_pipeline": {
+    "additionalProperties": false,
+    "properties": {
+     "bindings": {
+      "additionalProperties": {
+       "maxLength": 64,
+       "type": "string"
+      },
+      "type": "object"
+     },
+     "stages": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "a": {
+         "type": "number"
+        },
+        "allow_reuse": {
+         "type": "boolean"
+        },
+        "b": {
+         "type": "number"
+        },
+        "inputs": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "op": {
+         "maxLength": 120,
+         "type": "string"
+        },
+        "params": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "op"
+       ],
+       "type": "object"
+      },
+      "maxItems": 512,
+      "minItems": 1,
+      "type": "array"
+     },
+     "start_sort": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "stages"
+    ],
+    "type": "object"
+   }
+  }
+ },
+ "source_commit": "dc76d90b0c"
+}

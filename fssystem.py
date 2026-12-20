@@ -174,6 +174,12 @@ SYSTEM_PARAMS = {
     },
     "find_ops_k": {"values": (3, 5, 7), "default": 7, "tightens_only": True,
                    "affects_numbers": False, "applied_by": ("fullseye/opsearch.py", "fullseye/mcp/server.py"), "doc": "Default number of diverse operator proposals."},
+    # FIND1 M4 (F5): the MCP fullseye_find_ops default total (ops + recipes) when `limit` is omitted. 12 = 10 op rows
+    #   + 2 recipes. A find_ops_k tightened below its default also caps it (the handler takes the smaller).
+    #   / MCP find_ops の既定の提案数。find_ops_k を既定より締めた時は、その値も上限(締めを緩めない)。
+    "mcp_find_ops_k": {"values": (3, 5, 7, 12), "default": 12, "tightens_only": True,
+                       "affects_numbers": False, "applied_by": ("fullseye/mcp/server.py",),
+                       "doc": "Default total proposals (ops + recipes) of MCP fullseye_find_ops when limit is omitted."},
     "find_ops_recipe_max": {"values": (0, 1, 2), "default": 2, "tightens_only": True,
                             "affects_numbers": False, "applied_by": ("fullseye/mcp/server.py",), "doc": "Maximum recipe-derived proposals within the find_ops total."},
     "plan_k": {"values": (1, 3, 5, 7), "default": 7, "tightens_only": True,

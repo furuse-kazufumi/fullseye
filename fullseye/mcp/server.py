@@ -232,7 +232,9 @@ TOOLS: dict[str, dict] = {
                 "in_sort": {"type": "string", "description": _SORT_DESC},
                 "out_sort": {"type": "string", "description": _SORT_DESC},
                 "dim": {"type": "string", "description": "operator dimension (2d / 3d / optics / piv)"},
-                "limit": {"type":"integer","minimum":1,"maximum":MAX_SEARCH_LIMIT,"default":7},
+                # FIND1 M4 (F5): 7 -> 12 (10 op rows + 2 recipes). tools/list advertises the value in effect
+                #   (_find_ops_default_limit: system value mcp_find_ops_k, capped by a tightened find_ops_k).
+                "limit": {"type":"integer","minimum":1,"maximum":MAX_SEARCH_LIMIT,"default":12},
                 "detail": {"type":"boolean","default":False,
                            "description":"true なら候補の要約・出典を本文にも展開する"},
                 # ★2026-11-05(敵対的検証 第 2 巡 D10): ハンドラは a.get("lang") を読むのに schema に無く、
@@ -3904,9 +3906,44 @@ def handle_initialize(params: dict) -> dict:
     """
     requested = params.get("protocolVersion")
     negotiated = requested if requested in LEGACY_VERSIONS else LEGACY_VERSIONS[-1]
-    return {"protocolVersion": negotiated,
-            "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": SERVER_NAME, "version": _version()}}
+    result = {"protocolVersion": negotiated,
+              "capabilities": {"tools": {"listChanged": False}},
+              "serverInfo": {"name": SERVER_NAME, "version": _version()}}
+    result["instructions"] = _instructions()
+    return result
+
+
+def _instructions(profile: str | None = None) -> str:
+    """``initialize``・``server/discover`` の ``instructions``(FIND1 M4、F7)。
+
+    話題ごとの部品を並べる。FIND1 は「op の探し方」の部品だけ(``opdiscover.how_to_find("mcp_instructions")``。
+    op の本数は索引から数え、その profile が広告する道具の名前だけを書く)。他の話題は別の部品として足す。
+    *profile* が ``None`` ならサーバの既定(``FULLSEYE_MCP_PROFILE``、無ければ ``full``)。知らない profile でも
+    例外にせず、道具の名前を書かない文にする(``tools/list`` は今どおり -32602)。
+    """
+    if profile is None:
+        profile = os.environ.get("FULLSEYE_MCP_PROFILE", "full")
+    parts = []
+    try:
+        from fullseye import opdiscover as _od
+        parts.append(_od.how_to_find("mcp_instructions", profile=profile))
+    except Exception:                                   # noqa: BLE001 - initialize を説明の失敗で止めない
+        parts.append("Fullseye operators are found by search (fullseye_find_ops); zero hits does not mean absent.")
+    return "\n\n".join(p for p in parts if p)
+
+
+def _find_ops_default_limit() -> int:
+    """``fullseye_find_ops`` の ``limit`` を省いた時の提案の総数(FIND1 M4、F5)。
+
+    システムの値 ``mcp_find_ops_k``(既定 12)。``find_ops_k`` が既定より締めてあれば、その値も上限にする
+    (1.3.0 までの既定は ``find_ops_k`` だったので、締めた設定を緩めない)。
+    """
+    from fssystem import SYSTEM_PARAMS, get_system
+    limit = int(get_system("mcp_find_ops_k"))
+    k = int(get_system("find_ops_k"))
+    if k < int(SYSTEM_PARAMS["find_ops_k"]["default"]):
+        limit = min(limit, k)
+    return limit
 
 
 def _server_info() -> dict:
@@ -3950,7 +3987,7 @@ def handle_server_discover(params: dict) -> dict:
     extra = set(params) - {"_meta"}
     if extra:
         raise ProtocolRequestError(-32602, "server/discover params only accepts _meta")
-    return {
+    result = {
         "resultType": "complete",
         "supportedVersions": list(MODERN_VERSIONS),
         "capabilities": {"tools": {}},
@@ -3959,6 +3996,8 @@ def handle_server_discover(params: dict) -> dict:
         "ttlMs": DISCOVERY_TTL_MS,
         "cacheScope": CACHE_SCOPE,
     }
+    result["instructions"] = _instructions()          # FIND1 M4 (F7): the same text as initialize
+    return result
 
 
 def _modern_result(result: dict, *, cacheable_list: bool = False) -> dict:
@@ -4028,9 +4067,25 @@ def handle_tools_list(params: dict) -> dict:
     import copy
     import re
     rows = []
+    # FIND1 M4 (F7): the search tools end with one sentence (op count; no tool lists them all; zero hits is not
+    #   absence). Numbers are added here, not written in TOOLS. / 数字は広告する時に足す(TOOLS に書かない)。
+    from fullseye import opdiscover as _od
+    tool_note = _od.how_to_find("mcp_tool")
     for n in sorted(names):
         description = TOOLS[n]["description"]
         schema = _advertised_schema(n, profile)
+        if n == "fullseye_find_ops":
+            schema = copy.deepcopy(schema)
+            limit_schema = schema.get("properties", {}).get("limit")
+            if isinstance(limit_schema, dict):
+                default = _find_ops_default_limit()
+                from fssystem import get_system
+                recipes = max(0, min(int(get_system("find_ops_recipe_max")), default - 1))
+                limit_schema["default"] = default
+                limit_schema["description"] = (
+                    "total proposals (op rows + recipes); default %d = %d op rows + up to %d recipes; max %d. "
+                    "The result says `truncated` and `more` when more ops match. %s"
+                    % (default, default - recipes, recipes, MAX_SEARCH_LIMIT, tool_note))
         if profile == "minimal":
             # Keep the minimal advertisement callable under its fixed context
             # budget. Detailed property prose remains in the full profile.
@@ -4046,6 +4101,8 @@ def handle_tools_list(params: dict) -> dict:
                     for child in node:
                         trim(child)
             trim(schema)
+        if n in ("fullseye_find_ops", "fullseye_search_ops"):
+            description = description.rstrip() + " " + tool_note
         rows.append({"name": n, "description": description, "inputSchema": schema})
     return {"tools": rows, "profile": profile,
             "estimated_tokens": math.ceil(len(json.dumps(rows, ensure_ascii=False)) / 4)}
@@ -4711,7 +4768,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             return _opsearch.mcp_row_runnable(row, runnable)
         try:
             from fssystem import get_system
-            total_limit = int(a.get("limit", get_system("find_ops_k")))
+            # FIND1 M4 (F5): default 12 (system value mcp_find_ops_k; a tightened find_ops_k also caps it)
+            total_limit = int(a.get("limit", _find_ops_default_limit()))
             # limit = the total number of proposals (ops + recipes) for every value,
             # not only the default.  Recipes take at most find_ops_recipe_max slots
             # and always leave one for an operator; the rest are operator rows.  The
@@ -4729,7 +4787,12 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                            else mcp_search_pool(op_limit),
                            lang=a.get("lang"), in_sort=a.get("in_sort"), out_sort=a.get("out_sort"),
                            dim=a.get("dim"), _surface="mcp")
+            # FIND1 M4 (F5): more ops match when the drawn pool holds rows that are not returned (executable_only:
+            #   runnable rows), or the search itself had more. `.get`: test doubles of search_ops lack the key.
+            #   / 引いた候補に返していない行(executable_only は走る行)が在るか、検索の当たりが引いた数より多い。
+            search_truncated = bool(r.get("truncated", False))
             if executable_only:
+                pool_left = sum(1 for row in r["ops"] if row_runnable(row)) > op_limit
                 r["ops"] = [dict(row, executable=True) for row in r["ops"]
                             if row_runnable(row)][:op_limit]
                 # ★2026-11-22(独立レビュー): retry_ops は op_limit で切っていなかった(search_ops は k = op_limit*8 まで
@@ -4738,6 +4801,7 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                                   if row_runnable(row)][:op_limit]
                 r["executable_only"] = True
             else:
+                pool_left = len(r["ops"]) > op_limit
                 r["ops"] = prefer_mcp_executable(r["ops"], runnable, op_limit)
                 if r.get("retry_ops"):
                     r["retry_ops"] = prefer_mcp_executable(r["retry_ops"], runnable, op_limit)
@@ -4749,6 +4813,16 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         r["recipes"] = find_recipes(a["query"], limit=recipe_limit, lang=a.get("lang"),
                                       in_sort=a.get("in_sort"), out_sort=a.get("out_sort"), runner="mcp")
         r["tuning_cards"] = tuning_cards(a["query"], [row["name"] for row in r["ops"]], limit=3)
+        from fullseye import opdiscover as _od
+        r["returned"] = len(r["ops"])
+        r["truncated"] = bool(pool_left or search_truncated)
+        r.pop("more", None)
+        if r["truncated"]:
+            r["more"] = _od.more_hint("limit", MAX_SEARCH_LIMIT, lang=a.get("lang") if a.get("lang") in ("en", "ja")
+                                      else None)
+        if "functions" not in r:
+            r["functions"] = _od.function_stage(a["query"])["functions"]
+        r["n_ops"] = _od.op_count()
         if executable_only:
             # 索引検索の total はフィルタ前の件数。MCP の実行可能フィルタ後は、次のツールへ渡せる候補だけを報告する。
             # The search total describes unfiltered index hits; after MCP filtering, report only passable candidates.
@@ -4792,6 +4866,11 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                 lines.append("recipe: %s | %d stages | %s" %
                              (recipe["name"], len(ops), " → ".join(ops)))
             text = "\n".join(lines) or _format(r)
+            if r.get("functions"):
+                text += ("\nfunctions (not ops; call fullseye.<name>(...), not in a pipeline): "
+                         + ", ".join(f["name"] for f in r["functions"]))
+        if r.get("more"):
+            text += "\nmore: " + r["more"]           # FIND1 M4: the same line as the `more` key, last
         # ★2026-11-13(報告 6): proposals は ops / retry_ops / recipes の行を丸ごと写していて、応答の半分が重複だった
         #   (検証の 1 回で ops 2.6 KB に proposals 4.3 KB)。順番と種類だけの参照にする(中身は元の一覧を読む)。
         r["proposals"] = ([{"kind": "op", "name": row["name"], "executable": row_runnable(row)}

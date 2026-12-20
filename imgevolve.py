@@ -1160,7 +1160,12 @@ def _main() -> int:
     ap.add_argument("--version", action="version", version="fullseye %s" % _api.__version__)   # N19: 無かった
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p = sub.add_parser("ops", help="list/search implemented operators")
+    # FIND1 M4 (F9): `ops --help` ends with how to find an op (items 1-3 of opdiscover.HOW_TO_FIND, one source).
+    from fullseye import opdiscover as _od_help
+    from fullseye.setup_cmd import detect_lang as _detect_lang_help
+    p = sub.add_parser("ops", help="list/search implemented operators",
+                       formatter_class=argparse.RawDescriptionHelpFormatter,
+                       epilog=_od_help.how_to_find("cli_epilog", _detect_lang_help()))
     # ★2026-10-18(外部レビュー 0.6.0 N217): `fullseye algo list` に倣って `fullseye ops list` と打つと
     #   rc=2(unrecognized arguments)だった。`list` は既定の動作と同じなので、語として受けて同じものを出す。
     p.add_argument("action", nargs="?", choices=["list"], default="list",

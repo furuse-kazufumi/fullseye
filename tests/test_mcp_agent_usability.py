@@ -155,6 +155,10 @@ def test_discovery_and_plan_text_keep_one_proposal_per_line():
     cat = Catalog.load()
     found = call_tool("fullseye_find_ops", {"query": "remove noise", "limit": 7}, cat)
     lines = found["content"][0]["text"].splitlines()
+    # FIND1 M4: after the proposal lines, at most a `functions (...)` line and a last `more: ...` line.
+    if found["structuredContent"].get("more"):
+        assert lines[-1] == "more: " + found["structuredContent"]["more"]
+    lines = [line for line in lines if not line.startswith(("more: ", "functions ("))]
     assert len(lines) == len(found["structuredContent"]["proposals"]) == 7
     assert all(" | " in line for line in lines)
     detailed = call_tool("fullseye_find_ops", {"query": "remove noise", "limit": 7,

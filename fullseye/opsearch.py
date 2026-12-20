@@ -2271,11 +2271,18 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     out = []
     identity, groups = _identity_tables()
     seen_identity = set()
+    # FIND1 M4 (F5): `truncated` is counted after merging the same op (`total` counts the hits before merging), so
+    #   the loop does not stop at the k-th row: it stops at the next new op, which proves there is more.
+    #   / 同じ物をまとめた後の行で「続きがある」を決める(k 行目で止めず、次の新しい op が来たら印を立てて抜ける)。
+    truncated = False
     for neg, _, i in hits:
         r = rows[i]
         ident = identity.get(r["n"], "op:" + r["n"])
         if ident in seen_identity:
             continue
+        if len(out) == k:
+            truncated = True
+            break
         seen_identity.add(ident)
         summary = _display_summary(r, show)
         summary = summary.replace("\n", " ")
@@ -2294,8 +2301,6 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         if same:
             row["same_as"] = same
         out.append(row)
-        if len(out) == k:
-            break
     try:
         probes = _probe_map()
     except (FileNotFoundError, ValueError):
@@ -2385,6 +2390,12 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
                         "operators found by deterministic retry" if retry_ops else "no matching operator"),
              "query": query, "lang": show, "total": len(hits), "n_ops_indexed": ix["n_ops"],
             "ops": out, "hint": hint_value}
+    # FIND1 M4 (F5): rows returned and whether more ops match, after merging. / まとめた後の行数と続きの有無。
+    result["returned"] = len(out)
+    result["truncated"] = truncated
+    if truncated:
+        from fullseye import opdiscover as _od_more
+        result["more"] = _od_more.more_hint("k")
     # 1.2.5 compatibility: the key is present on every surface / 1.2.5 互換: 鍵はどの面にも残す。
     result["next_tool"] = "fullseye_plan" if (out or retry_ops) else "fullseye_find_ops"
     if alternatives:

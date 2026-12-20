@@ -197,13 +197,18 @@ def test_l3_find_ops_more_limit_never_returns_fewer_ops(_mcp, query):
     assert n_prop == limits
 
 
-def test_l3_find_ops_default_limit_is_the_same_as_limit_seven(_mcp):
-    """既定(limit 省略)は find_ops_k = 7 を渡したのと 1 件も違わない。"""
+def test_l3_find_ops_default_limit_is_the_same_as_limit_mcp_find_ops_k(_mcp):
+    """既定(limit 省略)は mcp_find_ops_k を渡したのと 1 件も違わない。
+
+    FIND1 M4(F5): MCP の既定は find_ops_k(7、Python・CLI の既定のまま)から mcp_find_ops_k(12)へ。
+    """
     from fssystem import get_system
 
     k = int(get_system("find_ops_k"))
     assert k == 7
-    a, b = _mcp("edge detection"), _mcp("edge detection", k)
+    mk = int(get_system("mcp_find_ops_k"))
+    assert mk == 12
+    a, b = _mcp("edge detection"), _mcp("edge detection", mk)
     assert [o["name"] for o in a["ops"]] == [o["name"] for o in b["ops"]]
     assert [x["name"] for x in a["recipes"]] == [x["name"] for x in b["recipes"]]
-    assert len(a["proposals"]) == len(b["proposals"]) == 7
+    assert len(a["proposals"]) == len(b["proposals"]) == 12

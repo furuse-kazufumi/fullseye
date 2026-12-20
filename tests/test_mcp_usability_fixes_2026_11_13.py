@@ -141,7 +141,7 @@ def test_find_ops_proposals_are_references_and_executable_only_filters(cat, stor
     MCP で走る op だけに絞る手が無かった。"""
     r = S.call_tool("fullseye_find_ops", {"query": "illumination design glossy metal"}, cat, store)
     sc = r["structuredContent"]
-    assert len(sc["proposals"]) == 7
+    assert len(sc["proposals"]) == 12            # FIND1 M4 (F5): the MCP default is 12 (was 7)
     assert all(set(p) == {"kind", "name", "executable"} for p in sc["proposals"])
     assert [p["name"] for p in sc["proposals"] if p["kind"] == "op"] == [o["name"] for o in sc["ops"]]
     assert len(json.dumps(sc["proposals"], ensure_ascii=False)) < len(json.dumps(sc["ops"], ensure_ascii=False)) / 3
@@ -149,7 +149,7 @@ def test_find_ops_proposals_are_references_and_executable_only_filters(cat, stor
     assert only["executable_only"] is True and len(only["ops"]) >= 3
     assert all(p["executable"] for p in only["proposals"] if p["kind"] == "op")
     plain = S.call_tool("fullseye_find_ops", {"query": "lens"}, cat, store)["structuredContent"]
-    assert "executable_only" not in plain and 3 <= len(plain["proposals"]) <= 7 and 3 <= len(only["proposals"]) <= 7
+    assert "executable_only" not in plain and 3 <= len(plain["proposals"]) <= 12 and 3 <= len(only["proposals"]) <= 12
     assert any(not p["executable"] for p in plain["proposals"])     # 絞らなければ走らない op も混ざる
     assert not plain["proposals"][0]["executable"] or plain["proposals"][0]["name"] in {o["name"] for o in only["ops"]}
 

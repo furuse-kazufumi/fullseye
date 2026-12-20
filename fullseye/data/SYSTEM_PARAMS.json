@@ -103,6 +103,22 @@
       "affects_numbers": false,
       "status": "applied"
     },
+    "mcp_find_ops_k": {
+      "default": 12,
+      "values": [
+        3,
+        5,
+        7,
+        12
+      ],
+      "meaning": "Default total proposals (ops + recipes) of MCP fullseye_find_ops when limit is omitted.",
+      "hide_from_ai": true,
+      "applied_by": [
+        "fullseye/mcp/server.py"
+      ],
+      "affects_numbers": false,
+      "status": "applied"
+    },
     "mcp_handle_max_bytes": {
       "default": 134217728,
       "values": [

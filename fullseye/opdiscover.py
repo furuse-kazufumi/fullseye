@@ -55,6 +55,9 @@ __all__ = [
     "zero_hint", "description_stage", "facade_functions", "function_stage", "discover",
     # M3: op 1 件の説明と、探し方の説明を入口の長さで出す関数
     "DESCRIBE_KINDS", "describe_op", "how_to_find",
+    # M4: the parts table behind every surface, the MCP faces and the "more" line / 部品の表・MCP の面・続きの 1 文
+    "Part", "Item", "HOW_TO_FIND_ITEMS", "MCP_INTRO", "MCP_TOOL_NOTE", "MORE_TEXT", "part_shown", "render_item",
+    "more_hint",
 ]
 
 #: ``name_match`` の返りの値(優先の順)。
@@ -319,32 +322,156 @@ class Text(NamedTuple):
         return self.ja if lang == "ja" else self.en
 
 
+class Part(NamedTuple):
+    """探し方の 1 項目の部品(FIND1 M4)。
+
+    ``text`` は英日の組。``local_only`` が真の部品は CLI・Python の面(``fullseye help``・``ops --help``・0 件の
+    1 行)だけに出し、MCP の面には出さない。``tool`` は部品が名を出す MCP の道具で、MCP の面ではその profile が
+    広告している時だけ出す。``entries`` を持つ部品は ``text`` の ``{}`` に、その面に出る入れ子の部品を並べて
+    入れる。並ぶ物が ``min_entries`` に満たなければ部品ごと出さない(「別の入口」が 1 つしか無い面など)。
+    """
+    text: Text
+    local_only: bool = False
+    tool: Optional[str] = None
+    entries: tuple = ()
+    min_entries: int = 1
+
+
+class Item(NamedTuple):
+    """探し方の 1 項目: 頭の句 + 面に出る部品を ``sep`` でつないだ物 + 末尾。最後の部品の前に ``last`` を置く。"""
+    lead: Text
+    parts: tuple
+    sep: Text
+    tail: Text
+    last: Text = Text("", "")
+
+
 #: 探し方の説明の唯一の元(設計 5.9 節)。入口ごとに文を書き写さない。
-#: M2 は 4 項目目「0 件の時に次に試す事」(``"zero"``)を置いた。M3 は引数なしの ``fullseye help`` のために
-#: 1〜3 項目目(``"where"``・``"words"``・``"then"``)と :func:`how_to_find` の CLI の面を足した(MCP の面は M4)。
-HOW_TO_FIND: dict = {
-    "where": Text(
-        "Where to search: CLI fullseye ops --search <words>, Python fullseye.search_ops(\"<words>\"), "
-        "MCP fullseye_find_ops (describe the task) or fullseye_search_ops (part of a name).",
-        "どこで探すか: CLI は fullseye ops --search <言葉>、Python は fullseye.search_ops(\"<言葉>\")、"
-        "MCP は fullseye_find_ops(やりたい事を言葉で)か fullseye_search_ops(名前の一部)。"),
-    "words": Text(
-        "What words: Japanese or English, the words of the shop floor, e.g. \"テレセントリックレンズの歪みを測る\" "
-        "or \"measure surface roughness\". A name may be written with spaces or hyphens.",
-        "何語で、どんな言葉で: 日本語でも英語でも、現場の言い方でよい。例「テレセントリックレンズの歪みを測る」"
-        "「measure surface roughness」。名前は空白やハイフンで書いてもよい。"),
-    "then": Text(
-        "Then: read one op with fullseye help <op> (MCP fullseye_op_help), and try it with "
-        "fullseye.op_run('<op>') or fullseye.apply(img, '<op>') (MCP fullseye_pipeline).",
-        "見つけた後: fullseye help <op>(MCP は fullseye_op_help)で説明を読み、fullseye.op_run('<op>') か "
-        "fullseye.apply(img, '<op>')(MCP は fullseye_pipeline)で試す。"),
-    "zero": Text(
-        "Zero hits does not mean the op is absent: reword the query or put it in English, search for part of "
-        "the name, try another entry (fullseye ops --search, fullseye.search_ops, MCP fullseye_find_ops), "
-        "or raise the limit.",
-        "0 件は op が無いという意味ではない。言い換える・英語にする・名前の一部で探す・別の入口"
-        "(fullseye ops --search、fullseye.search_ops、MCP fullseye_find_ops)を使う・limit を上げる。"),
+#: どの面の文も、この部品の表から :func:`render_item` が組む。CLI・Python の面(local)は全部の部品、
+#: MCP の面は local_only でなく、名を出す道具をその profile が広告している部品だけ(5.7 節: minimal は
+#: 広告しない道具の名前を書かない)。M2 は 4 項目目、M3 は 1〜3 項目目と CLI の面、M4 は部品の表と MCP の面。
+HOW_TO_FIND_ITEMS: dict = {
+    "where": Item(
+        lead=Text("Where to search: ", "どこで探すか: "),
+        parts=(
+            Part(Text("CLI fullseye ops --search <words>", "CLI は fullseye ops --search <言葉>"), local_only=True),
+            Part(Text("Python fullseye.search_ops(\"<words>\")", "Python は fullseye.search_ops(\"<言葉>\")"),
+                 local_only=True),
+            Part(Text("MCP fullseye_find_ops (describe the task)", "MCP は fullseye_find_ops(やりたい事を言葉で)"),
+                 tool="fullseye_find_ops"),
+            Part(Text("MCP fullseye_search_ops (part of a name)", "MCP は fullseye_search_ops(名前の一部)"),
+                 tool="fullseye_search_ops"),
+        ),
+        sep=Text(", ", "、"), tail=Text(".", "。")),
+    "words": Item(
+        lead=Text("What words: ", "何語で、どんな言葉で: "),
+        parts=(
+            Part(Text("Japanese or English, the words of the shop floor, e.g. \"テレセントリックレンズの歪みを測る\" "
+                      "or \"measure surface roughness\"",
+                      "日本語でも英語でも、現場の言い方でよい。例「テレセントリックレンズの歪みを測る」"
+                      "「measure surface roughness」")),
+            Part(Text("A name may be written with spaces or hyphens", "名前は空白やハイフンで書いてもよい")),
+        ),
+        sep=Text(". ", "。"), tail=Text(".", "。")),
+    "then": Item(
+        lead=Text("Then: ", "見つけた後: "),
+        parts=(
+            Part(Text("read one op with fullseye help <op>", "fullseye help <op> で説明を読む"), local_only=True),
+            Part(Text("read one op with MCP fullseye_op_help", "MCP fullseye_op_help で説明を読む"),
+                 tool="fullseye_op_help"),
+            Part(Text("read its card with MCP fullseye_op_cards", "MCP fullseye_op_cards でカードを読む"),
+                 tool="fullseye_op_cards"),
+            Part(Text("try it with fullseye.op_run('<op>') or fullseye.apply(img, '<op>')",
+                      "fullseye.op_run('<op>') か fullseye.apply(img, '<op>') で試す"), local_only=True),
+            Part(Text("try it with MCP fullseye_pipeline", "MCP fullseye_pipeline で試す"),
+                 tool="fullseye_pipeline"),
+        ),
+        sep=Text("; ", "・"), tail=Text(".", "。")),
+    "zero": Item(
+        lead=Text("Zero hits does not mean the op is absent: ", "0 件は op が無いという意味ではない。"),
+        parts=(
+            Part(Text("reword the query or put it in English", "言い換える・英語にする")),
+            Part(Text("search for part of the name", "名前の一部で探す")),
+            Part(Text("try another entry ({})", "別の入口({})を使う"), min_entries=2, entries=(
+                Part(Text("fullseye ops --search", "fullseye ops --search"), local_only=True),
+                Part(Text("fullseye.search_ops", "fullseye.search_ops"), local_only=True),
+                Part(Text("MCP fullseye_find_ops", "MCP fullseye_find_ops"), tool="fullseye_find_ops"),
+                Part(Text("MCP fullseye_search_ops", "MCP fullseye_search_ops"), tool="fullseye_search_ops"),
+            )),
+            Part(Text("raise the limit", "limit を上げる")),
+        ),
+        sep=Text(", ", "・"), tail=Text(".", "。"), last=Text("or ", "")),
 }
+
+#: 入れ子の部品(``entries``)をつなぐ句。
+_ENTRY_SEP = Text(", ", "、")
+
+#: MCP の ``instructions`` の頭の 1 文(``{n}`` は ``OP_INDEX.json`` の名前の数。道具の名前を書かない)。
+MCP_INTRO = Text("Fullseye has {n} typed operators (image processing, 3-D, optics, metrology). "
+                 "No tool lists them all: search for them.",
+                 "Fullseye には型つきの op が {n} 本ある(画像処理・3-D・光学・計測)。全部を並べる道具は無いので、"
+                 "検索で探す。")
+#: 道具の説明の末尾の 1 文(``mcp_tool`` の面)。``{zero}`` は 0 件の項目の頭の句から作る。
+MCP_TOOL_NOTE = Text("Fullseye has {n} ops and no tool lists them all; {zero}.",
+                     "Fullseye の op は {n} 本で、全部を並べる道具は無い。{zero}。")
+#: 返した行の後ろに続きがある時の 1 文(``more``)。``{param}`` は行数の引数の名前、``{cap}`` は上限の句。
+MORE_TEXT = Text("More ops match: raise {param}{cap} or narrow the query.",
+                 "続きがある: {param} を上げる{cap}か、問いを絞る。")
+
+FACES = ("local", "mcp")
+
+
+def part_shown(part: Part, face: str, tools: Iterable[str] = ()) -> bool:
+    """部品 *part* が面 *face*(``"local"``・``"mcp"``)に出るか。*tools* は MCP の面で広告している道具の名前。"""
+    if face not in FACES:
+        raise ValueError("part_shown: face must be local or mcp, got %r" % (face,))
+    if face == "local":
+        return True
+    return not part.local_only and (part.tool is None or part.tool in set(tools))
+
+
+def _render_part(part: Part, face: str, tools: frozenset, lang: str) -> Optional[str]:
+    if not part_shown(part, face, tools):
+        return None
+    text = part.text.in_lang(lang)
+    if not part.entries:
+        return text
+    shown = [e.text.in_lang(lang) for e in part.entries if part_shown(e, face, tools)]
+    if len(shown) < part.min_entries:
+        return None
+    return text.format(_ENTRY_SEP.in_lang(lang).join(shown))
+
+
+def render_item(key: str, face: str = "local", *, tools: Iterable[str] = (), lang: str = "en") -> str:
+    """項目 *key* を面 *face* の文にする。出る部品が 1 つも無ければ空の文字列。"""
+    item = HOW_TO_FIND_ITEMS[key]
+    tools = frozenset(tools)
+    parts = [t for t in (_render_part(p, face, tools, lang) for p in item.parts) if t is not None]
+    if not parts:
+        return ""
+    if len(parts) > 1:
+        sep = item.sep.in_lang(lang)
+        body = sep.join(parts[:-1]) + sep + item.last.in_lang(lang) + parts[-1]
+    else:
+        body = parts[0]
+    return item.lead.in_lang(lang) + body + item.tail.in_lang(lang)
+
+
+#: CLI・Python の面(local)の文。:func:`zero_hint`・:func:`how_to_find` の CLI の面はここを読む。
+HOW_TO_FIND: dict = {k: Text(render_item(k, "local", lang="en"), render_item(k, "local", lang="ja"))
+                     for k in HOW_TO_FIND_ITEMS}
+
+
+def more_hint(param: str = "limit", maximum: Optional[int] = None, lang: Optional[str] = None) -> str:
+    """続きがある時の 1 文(``more``)。*lang* が ``None`` なら英語と日本語を `` / `` でつなぐ。"""
+    en = MORE_TEXT.en.format(param=param, cap=(" (max %d)" % maximum) if maximum else "")
+    ja = MORE_TEXT.ja.format(param=param, cap=("(最大 %d)" % maximum) if maximum else "")
+    if lang == "en":
+        return en
+    if lang == "ja":
+        return ja
+    return en + " / " + ja
+
 
 #: 説明の段の既定の行数(CLI ``--limit``・``list_ops``・MCP ``search_ops`` の ``description_matches``)。
 DESC_LIMIT = 10
@@ -586,28 +713,80 @@ def discover(query: Any, rows: Iterable[Any], *, legacy: Callable[[Any], bool],
 DESCRIBE_KINDS = ("op", "alias", "algo", "reference_only", "unknown")
 
 
-def how_to_find(surface: str, lang: Optional[str] = None, *, profile: Optional[str] = None) -> str:
-    """探し方の説明(:data:`HOW_TO_FIND`)を入口の長さに切って返す(設計 5.9 節)。
+def _profile_tools(profile: Optional[str]) -> frozenset:
+    """MCP の profile が広告する道具の名前。知らない profile は空(道具の名前を書かない文になる。例外にしない)。"""
+    if profile is None:
+        profile = os.environ.get("FULLSEYE_MCP_PROFILE", "full")
+    try:
+        from fullseye.mcp.server import _profile_tool_names
+        return frozenset(_profile_tool_names(profile))
+    except Exception:                                   # noqa: BLE001 - 知らない profile(ArgError)など
+        return frozenset()
+
+
+def _op_count_text() -> Optional[str]:
+    try:
+        return "{:,}".format(op_count())
+    except Exception:                                   # noqa: BLE001 - 索引が読めなくても説明は出す
+        return None
+
+
+def how_to_find(surface: str, lang: Optional[str] = None, *, profile: Optional[str] = None,
+                tools: Optional[Iterable[str]] = None) -> str:
+    """探し方の説明(:data:`HOW_TO_FIND_ITEMS` の部品)を入口の長さに切って返す(設計 5.9 節)。
 
     *surface*:
 
     * ``"cli_help"``(引数なしの ``fullseye help``)— 4 項目全部。
     * ``"cli_epilog"``(``ops --help`` の後ろ)— 1〜3 項目。
     * ``"zero"``(0 件の時)— 4 項目目だけ。
+    * ``"mcp_instructions"``(``initialize``・``server/discover`` の ``instructions``)— 頭の 1 文(op の本数)と
+      4 項目。英語と日本語の両方(*lang* で片方)。
+    * ``"mcp_tool"``(道具の説明の末尾)— op の本数と「0 件は無いではない」の 1 文。道具の名前を書かない。
 
-    MCP の面(``mcp_instructions``・``mcp_tool``)は、その profile で広告している道具の名前だけで文を作る
-    必要があるので M4 で足す(*profile* はそのための引数。今は受けて使わない)。知らない *surface* は
-    ``ValueError``。*lang* が ``"ja"`` なら日本語、``"en"`` なら英語、``None`` なら英語と日本語の両方。
+    MCP の面は、*tools*(広告している道具の名前)か、無ければ *profile*(``None`` はサーバの既定
+    ``FULLSEYE_MCP_PROFILE``、無ければ ``full``)が広告する道具の部品だけで組む。知らない profile は道具なしの
+    扱いで、例外にしない。知らない *surface* は ``ValueError``。*lang* が ``"ja"`` なら日本語、``"en"`` なら英語、
+    ``None`` なら英語と日本語の両方。
     """
     keys = {"cli_help": ("where", "words", "then", "zero"),
             "cli_epilog": ("where", "words", "then"),
-            "zero": ("zero",)}.get(surface)
+            "zero": ("zero",),
+            "mcp_instructions": ("where", "words", "then", "zero"),
+            "mcp_tool": ()}.get(surface)
     if keys is None:
-        raise ValueError("how_to_find: surface must be one of cli_help, cli_epilog, zero; got %r" % (surface,))
-    texts = [HOW_TO_FIND[k] for k in keys]
-    if lang in ("en", "ja"):
-        return "\n".join(t.in_lang(lang) for t in texts)
-    return "\n".join(t.en for t in texts) + "\n\n" + "\n".join(t.ja for t in texts)
+        raise ValueError("how_to_find: surface must be one of cli_help, cli_epilog, zero, mcp_instructions, "
+                         "mcp_tool; got %r" % (surface,))
+    langs = (lang,) if lang in ("en", "ja") else ("en", "ja")
+    if surface in ("cli_help", "cli_epilog", "zero"):
+        blocks = ["\n".join(HOW_TO_FIND[k].in_lang(lg) for k in keys) for lg in langs]
+        return "\n\n".join(blocks)
+    tool_set = frozenset(tools) if tools is not None else _profile_tools(profile)
+    n = _op_count_text()
+    if surface == "mcp_tool":
+        out = []
+        for lg in langs:
+            zero = HOW_TO_FIND_ITEMS["zero"].lead.in_lang(lg).strip().rstrip(":。")
+            if lg == "en":
+                zero = zero[:1].lower() + zero[1:]
+            note = MCP_TOOL_NOTE.in_lang(lg).format(n=n or ("many" if lg == "en" else "多数"), zero=zero)
+            out.append(note)
+        return " ".join(out)
+    blocks = []
+    for lg in langs:
+        lines = [MCP_INTRO.in_lang(lg).format(n=n or ("many" if lg == "en" else "多数"))]
+        number = 0
+        for k in keys:
+            text = render_item(k, "mcp", tools=tool_set, lang=lg)
+            if not text:
+                continue
+            if k == "zero":
+                lines.append(text)
+            else:
+                number += 1
+                lines.append("(%d) %s" % (number, text))
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
 
 
 def _repo_root() -> str:
