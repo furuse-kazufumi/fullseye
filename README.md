@@ -193,6 +193,9 @@ Two more doors, both new since 0.1.11 and both honest about their limits:
 pip install fullseye         # portable Studio, image/video/scientific I/O, 3-D interchange, reports and device adapters
 fullseye setup --yes         # try every remaining backend independently + RAG; CUDA group only when CUDA is detected
 # from a checkout: pip install -e .   (compatibility extras remain available: .[opencv] .[gpu] ...)
+
+# 中国大陆用户可使用清华大学 TUNA 镜像安装 (mainland China: via the Tsinghua TUNA mirror)
+pip install fullseye -i https://pypi.tuna.tsinghua.edu.cn/simple
 ```
 
 **Start Studio** (the GUI): `fullseye-studio`. If your shell says the command is not found (the Python `Scripts`
