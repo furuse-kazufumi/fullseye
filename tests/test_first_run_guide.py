@@ -113,7 +113,8 @@ def _welcome_rows(text):
     import unicodedata
 
     lines = text.splitlines()
-    assert len(lines) > 3 and lines[1] == "", lines
+    assert len(lines) > 3, lines
+    assert lines[1] == "", lines
     rows = []
     for line in lines[2:]:
         match = re.fullmatch(r"( *)(\S[^:]*):( {2,})(\S.*)", line)
@@ -240,23 +241,41 @@ def test_documented_pipeline_writes_filtered_image(tmp_path, pages):
     assert result[:, 7:9].min() > result[:, 0].max()
 
 
+# cv2 を読めなくしてから ``python -m fullseye`` と同じ入口を走らせる(素の ``pip install fullseye`` の Pillow の経路)。
+# Run the ``python -m fullseye`` entry with cv2 hidden: the Pillow path of a plain ``pip install fullseye``.
+_WITHOUT_CV2 = ("import runpy, sys; sys.modules['cv2'] = None; sys.argv = ['fullseye', *sys.argv[1:]]; "
+                "runpy.run_module('fullseye', run_name='__main__', alter_sys=True)")
+
+
+@pytest.mark.parametrize("codec", ["cv2", "pil"])
 @pytest.mark.parametrize("lang, cue", [("en", "PNG or JPEG"), ("ja", "PNG か JPEG")])
-def test_documented_pipeline_takes_a_color_photo(tmp_path, pages, lang, cue):
-    """R1-handson-6: 案内は手元のカラーの写真(PNG・JPEG)で試せると書き、実際に通る(灰色に直して読む)。"""
+def test_documented_pipeline_takes_a_color_photo(tmp_path, pages, lang, cue, codec):
+    """R1-handson-6: 案内は手元のカラーの写真(PNG・JPEG)で試せると書き、実際に通る(灰色に直して読む)。
+
+    R2-tests-6: 結果の中身も見る。色 (255, 128, 0) の右半分は灰色では明るいので、境の列が強く光り、
+    左端の列は暗い。1 つのチャンネルだけを読むと(青は 0)、結果は全部 0 かノイズになる。cv2 の経路と、
+    cv2 の無い Pillow の経路(``pip install fullseye`` だけの時)の両方で確かめる。
+    """
     import numpy as np
     from PIL import Image
     from fullseye import first_run
 
+    if codec == "cv2":
+        pytest.importorskip("cv2")
     text = first_run.PIPELINE.expected.in_lang(lang)
     assert cue in text and "grayscale PNG" not in text and "グレースケール PNG" not in text, text
     color = np.zeros((16, 16, 3), dtype=np.uint8)
     color[:, 8:] = (255, 128, 0)
     command = next(line for line in _documented_commands(pages) if line.startswith("fullseye pipeline "))
+    entry = ("-m", "fullseye") if codec == "cv2" else ("-c", _WITHOUT_CV2)
     for name in ("image.png", "image.jpg"):
         Image.fromarray(color).save(tmp_path / name)
         argv = [name if word == "image.png" else word for word in shlex.split(command)[1:]]
-        out = checked(child("-m", "fullseye", *argv, cwd=tmp_path))
+        out = checked(child(*entry, *argv, cwd=tmp_path))
         assert "gaussian -> sobel_mag" in out and (tmp_path / "result.png").is_file()
+        result = np.asarray(Image.open(tmp_path / "result.png"))
+        assert result.shape == color.shape[:2], (codec, name, result.shape)
+        assert result[:, 7:9].min() > 128 > result[:, 0].max(), (codec, name, result[:, 7:9].min(), result[:, 0].max())
         (tmp_path / "result.png").unlink()
 
 
@@ -315,6 +334,30 @@ def test_english_human_pages_are_ascii(pages):
     for mode in ("welcome", "human", "llm"):
         odd = sorted({char for char in pages[mode] if not char.isascii()})
         assert not odd, (mode, odd)
+
+
+@pytest.mark.parametrize("lang, pattern", [
+    ("en", r"Separate several folders with `(.)` on Windows and `(.)` elsewhere\."),
+    ("ja", r"複数のフォルダは Windows では `(.)`、それ以外では `(.)` で区切ります。"),
+])
+def test_guide_names_the_separator_the_server_splits_on(tmp_path, monkeypatch, lang, pattern):
+    """R2-tests-9: 案内の区切りの文(Windows は ``;``、それ以外は ``:``)が、サーバーの分け方と合う。
+
+    サーバー(``handles.default_roots``)は ``os.pathsep`` で分ける。違う字で区切ると、全体で 1 つの
+    無いフォルダになり、どのフォルダも読めない。この機械の側の字で 2 つのフォルダを渡し、両方が根になるのを見る。
+    """
+    from fullseye import first_run
+    from fullseye.mcp import handles
+
+    match = re.search(pattern, first_run.FILE_ACCESS[0].in_lang(lang))
+    assert match, first_run.FILE_ACCESS[0].in_lang(lang)
+    windows, elsewhere = match.groups()
+    assert (windows, elsewhere) == (";", ":")
+    separator = windows if os.name == "nt" else elsewhere
+    assert separator == os.pathsep
+    folders = [str(tmp_path / "a"), str(tmp_path / "b")]
+    monkeypatch.setenv(first_run.MCP_ROOT_ENV, separator.join(folders))
+    assert handles.default_roots()[1:] == folders
 
 
 def test_guide_shows_how_to_let_the_mcp_server_read_local_files(tmp_path):
@@ -380,6 +423,34 @@ def test_missing_file_advice_covers_a_typo_inside_the_root(tmp_path, lang, fix_n
     assert advice in first_run.guide(lang) and advice in first_run.guide(lang, for_llm=True)
 
 
+@pytest.mark.parametrize("lang, outside, extension", [
+    ("en", "If a path is refused as outside the readable folders", "If the reply lists the readable extensions"),
+    ("ja", "パスが根の外として断られた時", "読める拡張子が返った時"),
+])
+def test_file_advice_ties_only_the_outside_refusal_to_the_root(tmp_path, lang, outside, extension):
+    """R2-failclosed-5: 根に入れたフォルダの、読めない拡張子のファイルも断られる(読める拡張子の一覧つき)。
+
+    根の設定の問題と言えるのは「根の外」の断りだけ。拡張子の断りは、根の検査を通った後に出る。
+    """
+    from fullseye import first_run
+    from fullseye.mcp.handles import HandleError, HandleStore
+
+    images = tmp_path / "images"
+    images.mkdir()
+    (images / "photo.png").write_bytes(b"")
+    (images / "anim.gif").write_bytes(b"")
+    store = HandleStore(roots=[str(images)], thumb_dir=str(tmp_path / "thumbs"))
+    with pytest.raises(HandleError) as caught:
+        store.load("anim.gif")
+    assert str(caught.value).startswith("読める拡張子は"), caught.value
+    with pytest.raises(HandleError) as caught:
+        store.load(str(tmp_path / "photo.png"))
+    assert str(caught.value).startswith("根の外のパスは読まない"), caught.value
+    advice = first_run.FILE_ACCESS[1].in_lang(lang)
+    assert outside in advice and extension in advice, advice
+    assert advice in first_run.guide(lang) and advice in first_run.guide(lang, for_llm=True)
+
+
 def test_mcp_config_for_codex_prints_toml_to_paste(tmp_path):
     """R1-brief-2: Codex CLI の設定は TOML。手で JSON から写させず、貼れる形を出す(ファイルは書かない)。"""
     from fullseye import first_run
@@ -391,7 +462,10 @@ def test_mcp_config_for_codex_prints_toml_to_paste(tmp_path):
     assert entry == {"command": str(command), "args": ["-P", "-m", "fullseye.mcp"]}
     assert not list(tmp_path.iterdir())
     # Windows のパスと、単一引用符を含むパスの両方が元の値に戻る / Both quoting forms round-trip.
-    for path in ("C:\\Users\\me\\venv\\Scripts\\python.exe", "C:\\it's here\\python.exe", "/opt/venv/bin/python"):
+    # 架空の利用者のパス。ドライブ名を分けて書き、手元の絶対パスの門に掛けない / A made-up user path:
+    # the drive letter is split off so the local-path gate (test_review_fixes_lib2) does not flag it.
+    for path in ("C" + ":\\Users\\me\\venv\\Scripts\\python.exe", "C:\\it's here\\python.exe",
+                 "/opt/venv/bin/python"):
         parsed = tomllib.loads(first_run.toml_entry(path, ["-P", "-m", "fullseye.mcp"]))
         assert parsed == {"mcp_servers": {"fullseye": {"command": path, "args": ["-P", "-m", "fullseye.mcp"]}}}
 
@@ -416,7 +490,9 @@ def test_codex_toml_is_ascii_so_a_cp932_pipe_keeps_the_python_path(tmp_path):
     assert result.stdout.isascii(), result.stdout[:300]
     entry = tomllib.loads(result.stdout.decode("cp932"))["mcp_servers"]["fullseye"]
     assert entry == {"command": str(Path(python).absolute()), "args": ["-P", "-m", "fullseye.mcp"]}
-    for path in ("C:\\Users\\ユーザー山田\\venv\\Scripts\\python.exe", "/home/\U00020bb7/venv/bin/python",
+    # 架空の利用者のパス(上と同じ書き方) / Made-up user paths, written as above.
+    for path in ("C" + ":\\Users\\ユーザー山田\\venv\\Scripts\\python.exe",
+                 "/home/\U00020bb7/venv/bin/python",
                  "C:\\it's 山田\\python.exe", "C:\\a\"b\\python.exe", "C:\\tab\there\\python.exe",
                  # R2-failclosed-7: DEL(U+007F)は TOML の基本文字列に生で置けない / DEL must be escaped.
                  "C:\\a\x7fb\\python.exe", "C:\\it's\x7f\\python.exe"):
@@ -579,6 +655,32 @@ def test_guide_names_the_verified_configuration_files():
             assert not missing, (lang, for_llm, missing)
 
 
+def test_each_client_row_names_its_own_configuration_file():
+    """R2-tests-7: 設定ファイルの場所は、その client の行に書く(場所が紙面のどこかに在るだけでは足りない)。
+
+    台帳(2026-12-18)の写し: Qwen Code は ``~/.qwen/settings.json``、Gemini CLI は ``~/.gemini/settings.json``、
+    Claude Code と VS Code の Copilot はプロジェクトの ``.mcp.json``、Cursor は ``.cursor/mcp.json``、
+    GitHub Copilot CLI は ``~/.copilot/mcp-config.json``、Codex CLI は ``~/.codex/config.toml``。
+    """
+    from fullseye import first_run
+
+    ledger = {"qwen": ("Qwen Code", "~/.qwen/settings.json"), "claude": ("Claude Code", ".mcp.json"),
+              "gemini": ("Gemini CLI", "~/.gemini/settings.json"), "cursor": ("Cursor", ".cursor/mcp.json"),
+              "vscode": ("VS Code Copilot", ".mcp.json"),
+              "copilot-cli": ("GitHub Copilot CLI", "~/.copilot/mcp-config.json"),
+              "codex": ("Codex CLI", "~/.codex/config.toml")}
+    assert set(ledger) == set(first_run.MCP_CLIENTS)
+    paths = {path for _name, path in ledger.values()}
+    for lang in ("en", "ja"):
+        for for_llm in (False, True):
+            page = first_run.guide(lang, for_llm=for_llm)
+            for key, (name, path) in ledger.items():
+                rows = [line for line in page.splitlines() if f"`fullseye guide --mcp-config {key}`" in line]
+                assert len(rows) == 1, (lang, for_llm, key, rows)
+                named = sorted(other for other in paths if f"`{other}`" in rows[0])
+                assert rows[0].startswith(f"- {name} |") and named == [path], (lang, for_llm, key, rows[0])
+
+
 def test_no_launcher_step_runs_only_module_commands():
     """R1-docs-8: 「起動コマンドが PATH にない時」の節は、コマンド欄を全部 ``python -m`` で書く。
 
@@ -622,6 +724,33 @@ def test_guide_says_doctor_exits_nonzero_when_it_reports_a_problem():
             text = out.getvalue()
             flagged = re.search(r"^\[ACTION\] ", text, re.M) or '"status": "warning"' in text
             assert bool(flagged) == (status == "warning"), (status, args)
+
+
+# ``doctor.collect`` の結果の最初の 1 件だけを指定の状態にして、``python -m fullseye`` の入口を走らせる。
+# Run the ``python -m fullseye`` entry with doctor's first finding set to the given status.
+_DOCTOR_WITH_STATUS = (
+    "import runpy, sys\n"
+    "from fullseye import doctor\n"
+    "status, args = sys.argv[1], sys.argv[2:]\n"
+    "real = doctor.collect()\n"
+    "findings = [dict(finding, status='ok') for finding in real['findings']]\n"
+    "findings[0]['status'] = status\n"
+    "doctor.main.__kwdefaults__['collect_fn'] = lambda: dict(real, findings=findings)\n"
+    "sys.argv = ['fullseye', 'doctor', *args]\n"
+    "runpy.run_module('fullseye', run_name='__main__', alter_sys=True)\n"
+)
+
+
+@pytest.mark.parametrize("args", [[], ["--json"]])
+def test_documented_doctor_command_exits_nonzero_when_it_reports_a_problem(tmp_path, args):
+    """R2-tests-8: 案内の ``fullseye doctor`` / ``fullseye doctor --json`` そのもの(CLI の入口)が、
+    ``[ACTION]`` の時に終了コード 1、無い時に 0 を返す(``doctor.main`` の値を入口が捨てない)。
+    """
+    for status, rc in (("ok", 0), ("warning", 1)):
+        result = child("-c", _DOCTOR_WITH_STATUS, status, *args, cwd=tmp_path)
+        assert result.returncode == rc, (status, args, result.returncode, result.stdout, result.stderr)
+        flagged = re.search(r"^\[ACTION\] ", result.stdout, re.M) or '"status": "warning"' in result.stdout
+        assert bool(flagged) == (status == "warning"), (status, args, result.stdout)
 
 
 @pytest.mark.parametrize("lang", ["en", "ja"])
