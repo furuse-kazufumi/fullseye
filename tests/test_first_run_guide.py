@@ -240,23 +240,41 @@ def test_documented_pipeline_writes_filtered_image(tmp_path, pages):
     assert result[:, 7:9].min() > result[:, 0].max()
 
 
+# cv2 を読めなくしてから ``python -m fullseye`` と同じ入口を走らせる(素の ``pip install fullseye`` の Pillow の経路)。
+# Run the ``python -m fullseye`` entry with cv2 hidden: the Pillow path of a plain ``pip install fullseye``.
+_WITHOUT_CV2 = ("import runpy, sys; sys.modules['cv2'] = None; sys.argv = ['fullseye', *sys.argv[1:]]; "
+                "runpy.run_module('fullseye', run_name='__main__', alter_sys=True)")
+
+
+@pytest.mark.parametrize("codec", ["cv2", "pil"])
 @pytest.mark.parametrize("lang, cue", [("en", "PNG or JPEG"), ("ja", "PNG か JPEG")])
-def test_documented_pipeline_takes_a_color_photo(tmp_path, pages, lang, cue):
-    """R1-handson-6: 案内は手元のカラーの写真(PNG・JPEG)で試せると書き、実際に通る(灰色に直して読む)。"""
+def test_documented_pipeline_takes_a_color_photo(tmp_path, pages, lang, cue, codec):
+    """R1-handson-6: 案内は手元のカラーの写真(PNG・JPEG)で試せると書き、実際に通る(灰色に直して読む)。
+
+    R2-tests-6: 結果の中身も見る。色 (255, 128, 0) の右半分は灰色では明るいので、境の列が強く光り、
+    左端の列は暗い。1 つのチャンネルだけを読むと(青は 0)、結果は全部 0 かノイズになる。cv2 の経路と、
+    cv2 の無い Pillow の経路(``pip install fullseye`` だけの時)の両方で確かめる。
+    """
     import numpy as np
     from PIL import Image
     from fullseye import first_run
 
+    if codec == "cv2":
+        pytest.importorskip("cv2")
     text = first_run.PIPELINE.expected.in_lang(lang)
     assert cue in text and "grayscale PNG" not in text and "グレースケール PNG" not in text, text
     color = np.zeros((16, 16, 3), dtype=np.uint8)
     color[:, 8:] = (255, 128, 0)
     command = next(line for line in _documented_commands(pages) if line.startswith("fullseye pipeline "))
+    entry = ("-m", "fullseye") if codec == "cv2" else ("-c", _WITHOUT_CV2)
     for name in ("image.png", "image.jpg"):
         Image.fromarray(color).save(tmp_path / name)
         argv = [name if word == "image.png" else word for word in shlex.split(command)[1:]]
-        out = checked(child("-m", "fullseye", *argv, cwd=tmp_path))
+        out = checked(child(*entry, *argv, cwd=tmp_path))
         assert "gaussian -> sobel_mag" in out and (tmp_path / "result.png").is_file()
+        result = np.asarray(Image.open(tmp_path / "result.png"))
+        assert result.shape == color.shape[:2], (codec, name, result.shape)
+        assert result[:, 7:9].min() > 128 > result[:, 0].max(), (codec, name, result[:, 7:9].min(), result[:, 0].max())
         (tmp_path / "result.png").unlink()
 
 
