@@ -180,13 +180,22 @@ def _client_instructions(lang: str) -> str:
         "start the server, edit the file instead: the `--mcp-config` output holds the absolute path of this "
         "Python. Add only the `fullseye` entry and keep the other entries of an existing file. "
         "For Claude Code, `--scope user` saves to `~/.claude.json` for your own projects. `.mcp.json` is "
-        "shared with everyone who clones the repository, so do not commit this machine's absolute path there.",
+        "shared with everyone who clones the repository, so do not commit this machine's absolute path there. "
+        "Paths that start with `.` (`.mcp.json`, `.cursor/mcp.json`) are relative to the root of the project you "
+        "open in the client, and paths that start with `~` are in your home folder. Claude Code and Qwen Code read "
+        "`.mcp.json` when a session starts and ask you to approve a server from a project file: after saving it, "
+        "start a new session in that project and approve `fullseye` when asked. From the shell, Qwen Code takes "
+        "`qwen mcp approve fullseye`, followed by a new session.",
         "登録のコマンドは、クライアントの PATH から `python` か `fullseye-mcp` を起動します。Fullseye を入れた環境で"
         "実行し、続けて確認のコマンドを打ちます。クライアントがサーバーを起動できない時は、ファイルを手で書きます。"
         "`--mcp-config` の出力は、この Python の絶対パスを使います。足すのは `fullseye` の項目だけで、既にある"
         "ファイルの他の項目は残します。Claude Code の `--scope user` は `~/.claude.json` に保存され、自分の全"
         "プロジェクトで使えます。`.mcp.json` はリポジトリを clone した全員が共有するので、この機械の絶対パスを"
-        "そこに commit しません。",
+        "そこに commit しません。`.` で始まるパス(`.mcp.json`、`.cursor/mcp.json`)は、クライアントで開く"
+        "プロジェクトのルートからのパスで、`~` で始まるパスはホームのフォルダです。Claude Code と Qwen Code は"
+        " `.mcp.json` をセッションの開始時に読み、プロジェクトのファイルにあるサーバーの承認を求めます。保存したら、"
+        "そのプロジェクトで新しいセッションを始め、聞かれたら `fullseye` を承認します。Qwen Code はシェルから "
+        "`qwen mcp approve fullseye` でも承認でき、その後に新しいセッションを始めます。",
     ).in_lang(lang))
     codex = Text(
         "The Codex CLI command prints the `[mcp_servers.fullseye]` table as TOML. The other commands print JSON.",

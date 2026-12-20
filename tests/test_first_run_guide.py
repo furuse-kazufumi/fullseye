@@ -492,3 +492,20 @@ def test_guide_says_doctor_exits_nonzero_when_it_reports_a_problem():
             text = out.getvalue()
             flagged = re.search(r"^\[ACTION\] ", text, re.M) or '"status": "warning"' in text
             assert bool(flagged) == (status == "warning"), (status, args)
+
+
+def test_guide_explains_project_files_new_session_and_approval():
+    """R1-docs-1: ``.mcp.json``・``.cursor/mcp.json`` はプロジェクトのルートからのパスで、``~`` はホーム。
+    Claude Code と Qwen Code は ``.mcp.json`` をセッションの開始時に読み、プロジェクトのサーバーの承認を
+    求める。期待の文言と ``qwen mcp approve`` は確認台帳(2026-12-18)の 71・178・190・192 行の写し。
+    """
+    from fullseye import first_run
+
+    for lang, words in (("en", ("root of the project", "home folder", "new session", "approve")),
+                        ("ja", ("プロジェクトのルート", "ホーム", "新しいセッション", "承認"))):
+        for for_llm in (False, True):
+            page = first_run.guide(lang, for_llm=for_llm)
+            section = page.split(first_run.MCP.title.in_lang(lang), 1)[1].split(first_run.RAG.title.in_lang(lang))[0]
+            missing = [word for word in (*words, "`qwen mcp approve fullseye`", "`.mcp.json`", "`.cursor/mcp.json`")
+                       if word not in section]
+            assert not missing, (lang, for_llm, missing)
