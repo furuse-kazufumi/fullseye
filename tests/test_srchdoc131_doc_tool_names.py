@@ -1,0 +1,113 @@
+"""SRCHDOC-131: the shipped AI-facing texts must name only tools that exist.
+
+1.3.0 / 1.3.1 shipped a SKILL.md that recommended ``fullseye_plan_chain`` although the
+server had already removed it from ``TOOLS`` (server.py pops it as an internal tool).
+An AI that follows the skill calls a tool that does not exist. These tests read the
+texts an AI is given (the two bundled SKILL.md copies and ``fullseye/llms.txt``) and
+check every ``fullseye_*`` tool name against the full profile, with a lower bound on
+the number of names so that an empty or unreadable file cannot pass.
+
+They also pin the factual claims the 1.3.1 text fixes make (minimal-profile contents,
+the language list of ``fullseye-rag search``), so the texts cannot drift from the code.
+"""
+from __future__ import annotations
+
+import inspect
+import re
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+SKILL_FILES = (REPO / "fullseye" / "skill_template" / "SKILL.md",
+               REPO / "skills" / "fullseye-ops" / "SKILL.md")
+LLMS_TXT = REPO / "fullseye" / "llms.txt"
+
+# lower-case only: FULLSEYE_MCP_PROFILE and other environment variables are not tools.
+_TOOL_RE = re.compile(r"(?<![A-Za-z0-9_])fullseye_[a-z0-9_]+")
+
+# Lower bounds measured on 2026-12-20 (each SKILL.md names 11 distinct tools, llms.txt 21).
+# They are floors, not exact counts: adding a tool name to a text must not break the test,
+# but losing most of them (empty file, wrong path, regex broken) must.
+MIN_SKILL_NAMES = 8
+MIN_LLMS_NAMES = 18
+
+
+def _tool_names(path: Path) -> set[str]:
+    text = path.read_text(encoding="utf-8")
+    return set(_TOOL_RE.findall(text))
+
+
+@pytest.fixture(scope="module")
+def server():
+    from fullseye.mcp import server as srv
+    return srv
+
+
+@pytest.mark.parametrize("path", SKILL_FILES + (LLMS_TXT,), ids=lambda p: p.relative_to(REPO).as_posix())
+def test_every_named_tool_exists_in_the_full_profile(server, path):
+    names = _tool_names(path)
+    floor = MIN_LLMS_NAMES if path == LLMS_TXT else MIN_SKILL_NAMES
+    assert len(names) >= floor, (path, sorted(names))
+    full = server._profile_tool_names("full")
+    assert len(full) >= 20, sorted(full)
+    missing = sorted(names - full)
+    assert missing == [], "%s names tools the server does not have: %s" % (path.name, missing)
+
+
+def test_removed_plan_chain_is_not_recommended(server):
+    # the removed tool stays removed, and no AI-facing text points at it
+    assert "fullseye_plan_chain" not in server.TOOLS
+    for path in SKILL_FILES + (LLMS_TXT,):
+        assert "fullseye_plan_chain" not in path.read_text(encoding="utf-8"), path
+
+
+def test_skill_minimal_profile_sentence_matches_the_server(server):
+    text = SKILL_FILES[0].read_text(encoding="utf-8")
+    m = re.search(r"minimal MCP profile.*?it omits (.*?)\.", text, re.S)
+    assert m, "the minimal-profile sentence is missing from SKILL.md"
+    omitted = set(_TOOL_RE.findall(m.group(1)))
+    assert len(omitted) >= 4, sorted(omitted)
+    minimal = server._profile_tool_names("minimal")
+    full = server._profile_tool_names("full")
+    assert omitted <= full, sorted(omitted - full)
+    assert not (omitted & minimal), sorted(omitted & minimal)
+    # "does not advertise budget_tokens (still accepted)"
+    assert "budget_tokens" in text
+    assert "budget_tokens" not in server._advertised_schema("fullseye_op_cards", "minimal").get("properties", {})
+    assert "budget_tokens" in server._advertised_schema("fullseye_op_cards", "full").get("properties", {})
+
+
+def test_skill_list_ops_example_uses_a_real_keyword():
+    import fullseye
+    text = SKILL_FILES[0].read_text(encoding="utf-8")
+    assert "include_ledger=True" in text
+    assert "include_ledger" in inspect.signature(fullseye.list_ops).parameters
+
+
+def test_rag_setup_language_lists_match_the_search_index():
+    from fullseye.opsearch import LANGS
+    assert len(LANGS) >= 7, LANGS
+    src = (REPO / "fullseye" / "rag_setup.py").read_text(encoding="utf-8")
+    lists = re.findall(r"\bja/en(?:/[a-z]{2})+", src)
+    assert len(lists) >= 2, lists
+    for found in lists:
+        assert found == "/".join(LANGS), (found, LANGS)
+
+
+def test_integration_doc_points_at_the_shipped_skill_and_ledger_tier():
+    text = (REPO / "docs" / "INTEGRATION.md").read_text(encoding="utf-8")
+    assert "`fullseye-ops` skill" in text
+    assert "~/.claude/skills/image-processing/" not in text
+    assert "fs.list_ops(include_ledger=True)" in text
+    assert "9 tools, not" not in text
+
+
+def test_changelog_131_says_name_search_is_english_only():
+    text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    start = text.index("\n## 1.3.1 ")
+    end = text.index("\n## ", start + 1)
+    section = " ".join(text[start:end].split())   # the entries are wrapped at ~100 columns
+    assert "read English identifiers only" in section
+    assert "fullseye_find_ops" in section
+    assert "usually finds nothing" in section

@@ -19,7 +19,7 @@ fail-closed: どちらのモードでもコーパス実体が見つからなけ�
     fullseye-rag                # インストール(再実行=更新)
     fullseye-rag --uninstall    # 退避してから削除
     fullseye-rag --target DIR   # テスト/別環境用
-    fullseye-rag search "ノイズ除去"   # 意味で op を引く(ja/en/zh/tw/ko/de、fullseye.opsearch)
+    fullseye-rag search "ノイズ除去"   # 意味で op を引く(ja/en/zh/tw/ko/de/hi、fullseye.opsearch)
 """
 from __future__ import annotations
 
@@ -370,7 +370,7 @@ def main(argv=None) -> int:
           "the 'fullseye-ops' skill routes it through the corpus")
     print("register MCP: claude mcp add fullseye -- fullseye-mcp")
     print("alternative: claude mcp add fullseye -- %s -P -m fullseye.mcp" % sys.executable)
-    print('try:  fullseye-rag search "remove noise"   (any of ja/en/zh/tw/ko/de)')
+    print('try:  fullseye-rag search "remove noise"   (any of ja/en/zh/tw/ko/de/hi)')
     return 0
 
 

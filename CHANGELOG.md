@@ -127,12 +127,16 @@ is a limit of the command-line file arguments that 1.3.1 adds.
   `include_ledger=True` is passed; only the command line changed. `list_ops(search="telecentric")`
   returns an empty list (seven ops with `include_ledger=True`), and `list_ops(sort="table")`
   raises `unknown sort 'table'` (432 ops with `include_ledger=True`).
-- A search for two or more words finds nothing: `fullseye ops --search "telecentric lens"`
+- A search for two or more words usually finds nothing: `fullseye ops --search "telecentric lens"`
   answers "0 ops match" although `telecentric_lens` exists. The search word is matched as
   written, spaces included, so a space before or after it can leave ops out without saying so:
   `--search "telecentric "` finds nothing, and `--search " edge"` finds fewer ops than
   `--search edge`. Search for one word (`--search telecentric`), or use
   `fullseye.op_find("telecentric lens")`.
+- The name searches (`fullseye ops --search`, `fullseye has`, MCP `fullseye_search_ops`) read
+  English identifiers only, so a Japanese word finds nothing and zero hits there does not mean
+  the op is absent. Describe the task in words with `fullseye-rag search`, `fullseye.search_ops()`
+  or MCP `fullseye_find_ops`, which take Japanese, English, Chinese, Korean, German and Hindi.
 - `--sort` with capital letters leaves out typed-ledger ops without saying so, as it did in
   1.3.0: `fullseye ops --sort IMAGE` lists 571 ops, all from the image vocabulary, while
   `fullseye ops --sort image` lists 973 in 1.3.1. Write the kind in lower case.
