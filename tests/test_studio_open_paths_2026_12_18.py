@@ -339,3 +339,145 @@ def test_an_empty_argument_is_refused_by_name(tmp_path, monkeypatch):
     for empty in ("", "   "):
         plan, err = studio._plan_startup_paths([empty])
         assert plan is None and err == "an empty file name was given"
+
+
+# ---- REL131 review (2026-12-20): FC-1, FC-2, HO-1 ------------------------------------------------------------------ #
+@pytest.mark.parametrize("body,reason", [
+    ('{"stages": [ {"op": "gaussian"}  ', "not valid JSON"),
+    ('{"stages": 5}', "'stages' is not a list"),
+    ('{"threshold": 0.5}', "without a 'stages' list"),
+    ("[1, 2, 3]", "JSON array"),
+])
+def test_a_json_refused_before_the_window_says_why(tmp_path, body, reason):
+    """FC-1: a pipeline .json with a syntax error was refused as "(params file)", which hid the cause. The message
+    names it: invalid JSON (with line and column), JSON of another shape. / 断る理由を言う。"""
+    bad = tmp_path / "pipe.json"
+    bad.write_text(body, encoding="utf-8")
+    plan, err = studio._plan_startup_paths([str(bad)])
+    assert plan is None and "cannot open" in err and reason in err, err
+    assert "params file" not in err
+    if reason == "not valid JSON":
+        assert "line 1, column" in err
+
+
+def test_a_json_over_the_size_limit_says_so(tmp_path, monkeypatch):
+    import studio_project
+    # Over the head size (read whole below it) and over a lowered limit: the check refuses without parsing.
+    limit = studio_project.HEAD_BYTES + 1000
+    monkeypatch.setattr(studio_project, "JSON_CLASSIFICATION_MAX_BYTES", limit)
+    big = tmp_path / "big.json"
+    big.write_text(json.dumps({"fullseye_pipeline": 1, "stages": [["gaussian", 0.5, 0.5]] * 4000}), encoding="utf-8")
+    assert big.stat().st_size > limit
+    plan, err = studio._plan_startup_paths([str(big)])
+    assert plan is None and "larger than the %d-byte limit" % limit in err, err
+
+
+def test_other_refused_kinds_keep_their_wording(tmp_path):
+    """Only a .json gets the new reason; a .toml is still named as a params file (1.3.1 wording)."""
+    t = tmp_path / "p.toml"
+    t.write_text("a = 1\n", encoding="utf-8")
+    plan, err = studio._plan_startup_paths([str(t)])
+    assert plan is None and "(params file)" in err
+
+
+def test_a_file_whose_name_starts_with_a_dash_needs_dash_dash(no_shortcut_side_effects, tmp_path, monkeypatch,
+                                                                 capsys):
+    """FC-2: `fullseye-studio -weird.png` said only "unknown argument(s)". It now says how to open such a file."""
+    _png(tmp_path / "-weird.png")
+    monkeypatch.chdir(tmp_path)
+    assert studio.main(["-weird.png"]) == 2
+    err = capsys.readouterr().err
+    assert "unknown argument(s): -weird.png" in err and "./-weird.png" in err and "put -- before it" in err
+    # A real unknown option gets no file hint.
+    assert studio.main(["--bogus"]) == 2
+    assert "put -- before it" not in capsys.readouterr().err
+    assert "[--] [FILE ...]" in studio._USAGE
+
+
+def test_dash_dash_opens_a_file_whose_name_starts_with_a_dash(run_main, tmp_path, monkeypatch):
+    run, seen = run_main
+    img = _png_sized(tmp_path / "-weird.png", 37, 41, seed=4)
+    monkeypatch.chdir(tmp_path)
+    rc, win, model = run(["--", "-weird.png"])
+    assert rc == 0 and seen["exec"] == 1 and seen["errors"] == []
+    assert _same_file(model.input_path, img)
+
+
+def test_dash_dash_alone_starts_like_no_arguments(run_main):
+    run, seen = run_main
+    rc, win, model = run(["--"])
+    assert rc == 0 and seen["exec"] == 1
+    assert not model.input_path and not win._pymode.file
+
+
+def _no_modal_dialogs(monkeypatch):
+    """A modal box offscreen blocks for ever (HO-1); make one fail the test at once instead."""
+    from PySide6 import QtWidgets
+
+    def _boom(*_a, **_k):
+        raise AssertionError("a modal dialog was opened in an offscreen run")
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", staticmethod(_boom))
+    monkeypatch.setattr(QtWidgets.QMessageBox, "exec", _boom)
+
+
+def test_the_unsaved_program_question_does_not_block_offscreen(monkeypatch):
+    """HO-1: `_default_save` had no offscreen escape (unlike `_default_trust`). Offscreen it keeps the program."""
+    import studio_pymode
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    _no_modal_dialogs(monkeypatch)
+    assert studio_pymode._default_save(None, "Open Python program", "unsaved") == "cancel"
+    assert studio._default_confirm(None, "Open pipeline", "unsaved") is False
+
+
+def test_main_says_which_named_file_was_not_opened(run_main, tmp_path, monkeypatch, capsys):
+    """HO-1: with an unsaved program left from the last session, `fullseye-studio other.py` stopped for ever offscreen
+    on the Save/Discard/Cancel box; on Cancel the named file was dropped without a word (main() threw away the list
+    of kinds that failed). Offscreen the box is not shown, the unsaved program stays, and main() says what it did not
+    open."""
+    import studio_pymode
+    from PySide6 import QtCore
+    prog = tmp_path / "prog.py"
+    prog.write_text("x = 1\n", encoding="utf-8")
+    other = tmp_path / "other.py"
+    other.write_text("y = 2\n", encoding="utf-8")
+    ini = QtCore.QSettings(str(tmp_path / "main.ini"), QtCore.QSettings.IniFormat)
+    for k, v in {"start": "last", "mode": "python", "file": str(prog), "buffer": "x = 1\n# edited, not saved\n",
+                 "origin": "file"}.items():
+        ini.setValue(studio_pymode.SETTINGS_PREFIX + k, v)
+    ini.sync()
+    del ini
+    monkeypatch.setattr(studio_pymode, "SAVE_HOOK", studio_pymode._default_save)
+    _no_modal_dialogs(monkeypatch)
+    run, seen = run_main
+    rc, win, model = run([other])
+    assert rc == 0 and seen["exec"] == 1
+    if not win._pymode.unsaved():
+        pytest.skip("the saved settings did not restore an unsaved program here")
+    assert _same_file(win._pymode.file, str(prog))          # the unsaved work is kept on screen
+    err = capsys.readouterr().err
+    assert "not opened: other.py" in err, err
+
+
+def test_main_still_opens_a_program_when_nothing_is_unsaved(run_main, tmp_path):
+    """The 1.3.1 use that worked must keep working: no unsaved program, the named .py is opened (not run)."""
+    run, seen = run_main
+    other = tmp_path / "other.py"
+    other.write_text("y = 2\n", encoding="utf-8")
+    rc, win, model = run([other])
+    assert rc == 0 and seen["errors"] == []
+    assert _same_file(win._pymode.file, str(other))
+
+
+def test_open_startup_paths_counts_kept_work_as_not_opened():
+    """HO-1: the pipeline door returns None when the user keeps unsaved work; that file was not opened either."""
+    class _Win:
+        def _open_pipe_path(self, _p):
+            return None            # the user kept the unsaved pipeline
+
+        def _open_python_file(self, _p):
+            return True
+
+        def _load_image_path(self, _p):
+            return False           # refused (the door shows the error)
+    plan = {"pipeline": "p.json", "python": "p.py", "image": "i.png"}
+    assert studio._open_startup_paths(_Win(), plan) == ["pipeline", "image"]
