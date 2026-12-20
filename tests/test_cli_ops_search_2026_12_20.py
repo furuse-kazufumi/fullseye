@@ -235,7 +235,7 @@ def test_description_stage_follows_the_name_stage(monkeypatch, capsys):
     assert s["desc_head"] and int(_DESC_HEAD.match(s["desc_head"]).group(1)) == len(desc) > 0
     assert not set(desc) & set(names)                                  # 名前の段の行を 2 度出さない
     assert all("  # " in ln for ln in s["desc"])                       # 説明の段の行は要約つき
-    assert s["last"] == "--- next: fullseye has <op> ---"
+    assert s["last"] == "--- next: fullseye help <op> ---"
     assert out.index(s["count"]) < out.index(s["desc_head"])
 
 
@@ -277,7 +277,7 @@ def test_name_only_output_is_the_name_stage_and_the_closing_line(monkeypatch, ca
     out = _ops_out(monkeypatch, capsys, "--search", "telecentric lens", "--name-only")
     lines = out.splitlines()
     assert lines[-2] == "--- %d ops match ---" % (len(lines) - 2)
-    assert lines[-1] == "--- next: fullseye has <op> ---"
+    assert lines[-1] == "--- next: fullseye help <op> ---"
 
 
 def test_functions_outside_the_index_are_listed_with_their_mark(monkeypatch, capsys):
@@ -286,7 +286,7 @@ def test_functions_outside_the_index_are_listed_with_their_mark(monkeypatch, cap
     assert s["func_head"], out[-600:]
     assert s["func"][0].split(" ", 1)[0] == "connection_opts"
     assert all("fullseye." in ln and "(...)" in ln for ln in s["func"])
-    assert s["last"] == "--- next: fullseye has <op> ---"
+    assert s["last"] == "--- next: fullseye help <op> ---"
 
 
 @pytest.mark.parametrize("lang", ["en", "ja"])
@@ -320,7 +320,7 @@ def test_a_failed_description_search_is_not_reported_as_zero(monkeypatch, capsys
     assert "or description matched" not in out
     out = _ops_out(monkeypatch, capsys, "--search", "telecentric lens")
     assert "--- description search did not run: OSError: index unreadable ---" in out
-    assert out.splitlines()[-1] == "--- next: fullseye has <op> ---"
+    assert out.splitlines()[-1] == "--- next: fullseye help <op> ---"
 
 
 def test_the_search_help_mentions_the_description_stage(monkeypatch, capsys):

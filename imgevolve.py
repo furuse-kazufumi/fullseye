@@ -379,7 +379,128 @@ def cmd_ops(a):
         print("--- %s ---" % _od.zero_hint(query, "cli", filters=filters, name_only=name_only,
                                           description_error=found["description_error"], lang=detect_lang()))
     elif searching:
-        print("--- next: fullseye has <op> ---")
+        print("--- next: fullseye help <op> ---")
+    return 0
+
+
+def _json_safe(value):
+    """``--json`` の出力を厳密な JSON にする(NaN・無限大の既定値は文字列)。"""
+    import math as _math
+    if isinstance(value, float) and not _math.isfinite(value):
+        return "NaN" if _math.isnan(value) else ("Infinity" if value > 0 else "-Infinity")
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    return value
+
+
+def _help_param_text(p):
+    default = p.get("default")
+    text = "%s=%r" % (p.get("name"), default) if default is not None else "%s" % p.get("name")
+    return text + (" [%s]" % p["unit"] if p.get("unit") else "")
+
+
+def _summary_one_line(text, limit=200):
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+
+
+def _has_summary_line(name):
+    """``fullseye has`` の最後に足す 1 行(FIND1 M3)。要約が無ければ何も出さない。"""
+    from fullseye import opdiscover as _od
+    from fullseye.setup_cmd import detect_lang
+    try:
+        d = _od.describe_op(name, lang=detect_lang())
+    except Exception:                                    # noqa: BLE001 - 足す 1 行のために has を落とさない
+        return
+    text = next((v["summary"] for v in d["variants"] if v.get("summary")), "") if d["found"] else ""
+    if not text and d.get("algo"):
+        text = d["algo"].get("doc") or ""
+    if text:
+        print("  summary: %s (details: %s help %s)" % (_summary_one_line(text), _prog(), d["name"]))
+
+
+def cmd_help(a):
+    """``fullseye help <op>``: op 1 件の説明(FIND1 M3、F6)。
+
+    同梱の索引とカードから作る(生きた registry でなく配布物の側。optional の依存が無い環境でも説明は出る)。
+    終了コード: op・別名・汎用アルゴリズムの層は 0(この環境で使えない op も、説明を出して 0。``has`` は 1)。
+    呼べる op が無い名前(HALCON の参照だけ)と知らない名前は 1。引数なしは探し方を出して 0。
+    """
+    from fullseye import opdiscover as _od
+    from fullseye.setup_cmd import detect_lang
+    lang = detect_lang()
+    prog = _prog()
+    if not (a.op or "").strip():
+        print(_od.how_to_find("cli_help", lang))
+        print()
+        print("%s help <op>   read one op: summary, how to call it, whether MCP runs it, its parameters"
+              " / op 1 件の説明(要約・呼び方・MCP で走るか・引数)" % prog)
+        print("  (the same with fullseye help <op> in an installed CLI; JSON: --json)")
+        return 0
+    d = _od.describe_op(a.op, lang=lang)
+    if getattr(a, "json", False):
+        print(json.dumps(_json_safe(d), ensure_ascii=False, indent=1, allow_nan=False))
+        return 0 if d["found"] else 1
+    if d["kind"] == "algo":
+        al = d["algo"]
+        print("IMPLEMENTED (general-algorithm tier): name=%s  %s->%s  tier=algo" % (d["name"], al["in_sort"], al["out_sort"]))
+        print("  summary: %s" % _summary_one_line(al.get("doc") or al.get("category") or d["name"], 400))
+        print("  call:    %s algo run %s --seq 3,1,2   (python: fullseye.run_algo(%r, ...); not an image op)"
+              % (prog, d["name"], d["name"]))
+        return 0
+    if d["kind"] == "reference_only":
+        disp = d.get("disposition") or {}
+        print("NOT genuinely implemented: %s" % d["query"])
+        print("  disposition: %s" % disp.get("status"))
+        print("  reason: %s  [chapter=%s, arity=%s]" % (disp.get("reason"), disp.get("chapter"), disp.get("arity")))
+        if d["near"]:
+            print("  near ops: %s" % ", ".join(d["near"]))
+        print("  search: %s ops --search <words>" % prog)
+        return 1
+    if not d["found"]:
+        print("unknown op: %s" % d["query"])
+        if d["near"]:
+            print("  did you mean: %s" % ", ".join(d["near"]))
+        print("  search: %s ops --search <words>   (%s)" % (prog, _od.HOW_TO_FIND["zero"].in_lang(lang)))
+        return 1
+    name = d["name"]
+    if not d["available"]:
+        print("NOT AVAILABLE in this environment: %s" % d["unavailable"])
+    if d["kind"] == "alias":
+        if d.get("alias_kind") == "halcon":
+            others = d["shared_alias"]
+            print("%s is the HALCON name %s; shown: %s%s" % (
+                d["query"], d["alias"], name,
+                ("; %d other ops take the same HALCON name: %s" % (len(others), ", ".join(others))) if others else ""))
+        else:
+            print("%s is an alias of %s" % (d["query"], name))
+    for v in d["variants"]:
+        if v["tier"] == "ledger":
+            print("IMPLEMENTED (typed ledger): name=%s  %s->%s  ledger=%s  module=%s  tier=ledger"
+                  % (name, v["in_sort"] or "?", v["out_sort"] or "?", v["ledger"], v["module"]))
+        else:
+            print("IMPLEMENTED: halcon=%s  name=%s  %s->%s  tier=%s"
+                  % (v["halcon"] or "-", name, v["in_sort"] or "?", v["out_sort"] or "?", v["tier"]))
+        if v["summary_en"]:
+            print("  summary: %s" % _summary_one_line(v["summary_en"], 400))
+        if v["summary_ja"]:
+            print("  要約:    %s" % _summary_one_line(v["summary_ja"], 400))
+        if v["call"]:
+            print("  call:    %s" % v["call"])
+        print("  MCP:     %s" % ("runs in fullseye_pipeline" if v["mcp_executable"]
+                                 else "not executable in MCP (%s)" % _summary_one_line(v["mcp_reason"], 160)))
+        if v["parameters"]:
+            print("  parameters: %s" % _summary_one_line("; ".join(_help_param_text(p) for p in v["parameters"]), 400))
+        if v["cautions"]:
+            print("  cautions: %s" % "; ".join(v["cautions"]))
+        if v["note"]:
+            print("  note:    %s" % v["note"])
+    if d.get("also_halcon_of"):
+        print("  also the HALCON name of: %s" % ", ".join(d["also_halcon_of"]))
+    print("  more:    MCP fullseye_op_help {\"name\": %s}   |   Python: fullseye.op_assist(%r)"
+          % (json.dumps(name), name))
     return 0
 
 
@@ -405,6 +526,7 @@ def cmd_has(a):
                   % (a.op, row.get("in_sort") or "?", row.get("out_sort") or "?", row.get("ledger"), row.get("module")))
             print("  call: python: fullseye.op_run(%r, <inputs>)   — fullseye.op_assist(%r) shows inputs and parameters"
                   % (a.op, a.op))
+            _has_summary_line(a.op)
             return 0
         try:
             import algo as _algo
@@ -415,6 +537,7 @@ def cmd_has(a):
             print("IMPLEMENTED (general-algorithm tier): name=%s  %s->%s  tier=algo" % (aop.name, aop.in_sort, aop.out_sort))
             print("  call: %s algo run %s --seq 3,1,2   (python: fullseye.list_ops(include_algo=True); not an image op)"
                   % (_prog(), aop.name))
+            _has_summary_line(aop.name)
             return 0
         # ★2026-11-11(外部監査 v1.0.0): 索引に在る op が optional 依存(extra)の不足で登録されていないとき、
         #   「unknown op」と言っていた(`apply` は MissingBackendError で正しく案内する)。在るが足りない、と言う。
@@ -423,6 +546,7 @@ def cmd_has(a):
         hint = _api._explain_unregistered(_opnames.REGISTRY_ALIASES.get(a.op, a.op))
         if hint is not None:
             print("EXISTS but not available in this environment: %s" % hint)
+            _has_summary_line(a.op)
             return 1
         # Every one of the 2313 real ops still gets a truthful response.
         d = _disposition(a.op)
@@ -450,6 +574,9 @@ def cmd_has(a):
             print("        python: fullseye.apply(img, %r, a, b)" % r["name"])
         else:
             print("  n-ary (%d inputs) — use imgops_nary.build_nary() programmatically" % r.get("arity", 2))
+    # FIND1 M3: the last line(s) say what the op does and where to read more. / 最後に要約と、詳しい説明の入口。
+    for nm in dict.fromkeys(r["name"] for r in hits):
+        _has_summary_line(nm)
     return 0
 
 
@@ -1060,6 +1187,13 @@ def _main() -> int:
                    help="how many description matches to show after the name matches (default 10)"
                         " / 名前の段の後ろに出す、説明で当たった op の行数(既定 10)")
     p.set_defaults(fn=cmd_ops)
+
+    # FIND1 M3: read one op (defined right after `ops`; G1 adds `guide` after `has`). / op 1 件の説明。
+    p = sub.add_parser("help", help="read one op: summary, how to call it, whether MCP runs it, its parameters"
+                                    " (no argument: how to find an op)")
+    p.add_argument("op", nargs="?", default="", help="op name, HALCON name or alias (omit to see how to search)")
+    p.add_argument("--json", action="store_true", help="print the description as JSON")
+    p.set_defaults(fn=cmd_help)
 
     p = sub.add_parser("has", help="is a HALCON op implemented + how to call it")
     p.add_argument("op")

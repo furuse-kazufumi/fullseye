@@ -1744,6 +1744,61 @@ def assist(op_name: str, measure: bool = True) -> dict:
     }
 
 
+def assist_any(op_name: str, measure: bool = True) -> dict:
+    """:func:`assist` を台帳の外の層(registry・n 項・color)へ広げた物。公開名 ``fullseye.op_assist``(FIND1 M3)。
+
+    * 台帳の op: :func:`assist` の返りそのままに、``tier="ledger"``・``call``・``summary`` を足す。
+    * registry・n 項・color の op: ``fullseye.opdiscover.describe_op`` から同じ鍵の dict を作る
+      (``ledger=None``、``params`` はつまみ ``a``・``b`` だけで ``kind`` は ``number``、``presets``・``inputs``・
+      ``accepts`` は ``{}``、``next``・``preflight`` は ``[]``)。``params`` に ``kind == "data"`` の行は入れない
+      (``fullseye.parambundle._auto_data_names`` の結果を変えないため)。
+    * どの層にも無い名前は :func:`assist` と同じ ``ValueError``(近い名前つき)。
+
+    :func:`assist` そのものは変えない。Studio の ``opassist_html`` は台帳の外で ``assist`` が断ることに頼る
+    (registry の op のヘルプに入力補助のカードを付けない)。
+    """
+    mod_name, entry = _ledger_entry(op_name)
+    if entry is not None:
+        out = assist(op_name, measure=measure)
+        out["tier"] = "ledger"
+        try:
+            from fullseye import opdiscover as _od
+            d = _od.describe_op(op_name)
+        except Exception:                                   # noqa: BLE001 - 足す鍵のために台帳の答えを落とさない
+            d = {"found": False, "variants": []}
+        v = d["variants"][0] if d.get("found") and d.get("variants") else {}
+        out["call"] = v.get("call") or "fullseye.op_run(%r)" % op_name
+        out["summary"] = v.get("summary_en") or v.get("summary_ja") or entry.get("doc") or ""
+        return out
+    from fullseye import opdiscover as _od
+    d = _od.describe_op(op_name) if isinstance(op_name, str) else {"found": False}
+    if not d.get("found") or d.get("kind") not in ("op", "alias") or not d.get("variants"):
+        return assist(op_name, measure=measure)            # 同じ断り方(ValueError と近い名前)
+    v = d["variants"][0]
+    knobs = {p["name"]: p for p in v["parameters"] if p.get("name") in ("a", "b")}
+    params = [{"name": k, "kind": "number", "default": (knobs.get(k) or {}).get("default", 0.5),
+               "doc": (knobs.get(k) or {}).get("doc")} for k in ("a", "b")]
+    return {
+        "op": d["name"],
+        "ledger": None,
+        "module": v.get("module"),
+        "category": v.get("category"),
+        "doc": v.get("summary_en") or v.get("summary_ja") or "",
+        "params": params,
+        "presets": {},
+        "inputs": {},
+        "next": [],
+        "preflight": [],
+        "accepts": {},
+        "tier": v.get("tier"),
+        "call": v.get("call") or "fullseye.apply(img, %r)" % d["name"],
+        "summary": v.get("summary_en") or v.get("summary_ja") or "",
+        "variants": [{"in_sort": x["in_sort"], "out_sort": x["out_sort"], "call": x["call"],
+                      "mcp_executable": x["mcp_executable"]} for x in d["variants"]],
+        "available": d.get("available"),
+    }
+
+
 # --------------------------------------------------------------------------- #
 # `fullseye.*` へ出す別名(名前が一般語すぎるものに op_ を付ける)                #
 # --------------------------------------------------------------------------- #
@@ -1752,7 +1807,8 @@ def assist(op_name: str, measure: bool = True) -> dict:
 op_find = find
 op_run = run
 op_path = path
-op_assist = assist
+#: 公開名は台帳の外の層も答える :func:`assist_any`(FIND1 M3)。``opassist.assist`` は今のまま台帳だけ。
+op_assist = assist_any
 op_presets = presets
 op_producers = producers
 op_consumers = consumers

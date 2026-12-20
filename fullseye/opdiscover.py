@@ -53,6 +53,8 @@ __all__ = [
     # M2: the description stage, the function stage and the zero-hit line / 説明の段・関数の段・0 件の 1 行
     "Text", "HOW_TO_FIND", "DESC_LIMIT", "FUNCTION_LIMIT", "FUNCTION_NOTE", "NoOpMatchWarning", "desc_query",
     "zero_hint", "description_stage", "facade_functions", "function_stage", "discover",
+    # M3: op 1 件の説明と、探し方の説明を入口の長さで出す関数
+    "DESCRIBE_KINDS", "describe_op", "how_to_find",
 ]
 
 #: ``name_match`` の返りの値(優先の順)。
@@ -318,8 +320,24 @@ class Text(NamedTuple):
 
 
 #: 探し方の説明の唯一の元(設計 5.9 節)。入口ごとに文を書き写さない。
-#: M2 は 4 項目目「0 件の時に次に試す事」(``"zero"``)だけを置く。1〜3 項目目と ``how_to_find`` は M4 が足す。
+#: M2 は 4 項目目「0 件の時に次に試す事」(``"zero"``)を置いた。M3 は引数なしの ``fullseye help`` のために
+#: 1〜3 項目目(``"where"``・``"words"``・``"then"``)と :func:`how_to_find` の CLI の面を足した(MCP の面は M4)。
 HOW_TO_FIND: dict = {
+    "where": Text(
+        "Where to search: CLI fullseye ops --search <words>, Python fullseye.search_ops(\"<words>\"), "
+        "MCP fullseye_find_ops (describe the task) or fullseye_search_ops (part of a name).",
+        "どこで探すか: CLI は fullseye ops --search <言葉>、Python は fullseye.search_ops(\"<言葉>\")、"
+        "MCP は fullseye_find_ops(やりたい事を言葉で)か fullseye_search_ops(名前の一部)。"),
+    "words": Text(
+        "What words: Japanese or English, the words of the shop floor, e.g. \"テレセントリックレンズの歪みを測る\" "
+        "or \"measure surface roughness\". A name may be written with spaces or hyphens.",
+        "何語で、どんな言葉で: 日本語でも英語でも、現場の言い方でよい。例「テレセントリックレンズの歪みを測る」"
+        "「measure surface roughness」。名前は空白やハイフンで書いてもよい。"),
+    "then": Text(
+        "Then: read one op with fullseye help <op> (MCP fullseye_op_help), and try it with "
+        "fullseye.op_run('<op>') or fullseye.apply(img, '<op>') (MCP fullseye_pipeline).",
+        "見つけた後: fullseye help <op>(MCP は fullseye_op_help)で説明を読み、fullseye.op_run('<op>') か "
+        "fullseye.apply(img, '<op>')(MCP は fullseye_pipeline)で試す。"),
     "zero": Text(
         "Zero hits does not mean the op is absent: reword the query or put it in English, search for part of "
         "the name, try another entry (fullseye ops --search, fullseye.search_ops, MCP fullseye_find_ops), "
@@ -560,3 +578,256 @@ def discover(query: Any, rows: Iterable[Any], *, legacy: Callable[[Any], bool],
                          filters=filters, name_only=name_only, description_error=error, lang=lang)
     return {"name_matches": names, "description_matches": desc, "description_error": error,
             "functions": functions, "n_ops": op_count(), "hint": hint}
+
+
+# ================================================================ op 1 件の説明(FIND1 M3、F6)
+#: ``describe_op`` の ``kind``。``op``・``alias``・``algo`` は呼べる物(CLI の終了コード 0)、
+#: ``reference_only``・``unknown`` は呼べる op が無い(終了コード 1)。
+DESCRIBE_KINDS = ("op", "alias", "algo", "reference_only", "unknown")
+
+
+def how_to_find(surface: str, lang: Optional[str] = None, *, profile: Optional[str] = None) -> str:
+    """探し方の説明(:data:`HOW_TO_FIND`)を入口の長さに切って返す(設計 5.9 節)。
+
+    *surface*:
+
+    * ``"cli_help"``(引数なしの ``fullseye help``)— 4 項目全部。
+    * ``"cli_epilog"``(``ops --help`` の後ろ)— 1〜3 項目。
+    * ``"zero"``(0 件の時)— 4 項目目だけ。
+
+    MCP の面(``mcp_instructions``・``mcp_tool``)は、その profile で広告している道具の名前だけで文を作る
+    必要があるので M4 で足す(*profile* はそのための引数。今は受けて使わない)。知らない *surface* は
+    ``ValueError``。*lang* が ``"ja"`` なら日本語、``"en"`` なら英語、``None`` なら英語と日本語の両方。
+    """
+    keys = {"cli_help": ("where", "words", "then", "zero"),
+            "cli_epilog": ("where", "words", "then"),
+            "zero": ("zero",)}.get(surface)
+    if keys is None:
+        raise ValueError("how_to_find: surface must be one of cli_help, cli_epilog, zero; got %r" % (surface,))
+    texts = [HOW_TO_FIND[k] for k in keys]
+    if lang in ("en", "ja"):
+        return "\n".join(t.in_lang(lang) for t in texts)
+    return "\n".join(t.en for t in texts) + "\n\n" + "\n".join(t.ja for t in texts)
+
+
+def _repo_root() -> str:
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _registered_names() -> frozenset:
+    """この環境で 2-D の registry に登録された op 名(optional の依存が無い op は入らない)。
+
+    試験はこの関数を差し替えて「この環境では使えない op」を作る。
+    """
+    import ops as _ops
+    return frozenset(o.name for o in _ops.REGISTRY)
+
+
+def _describe_tables() -> dict:
+    """``describe_op`` が引く表(索引・カード・検索の行・HALCON 別名)。元の表が同じ間は覚えた値を使う。"""
+    from fullseye import opsearch as S
+    cards = S._load_data(S.PKG_CARDS)
+    search = S._load_data(S.PKG_SEARCH)
+    path = _index_path()
+    st = os.stat(path)
+
+    def build() -> dict:
+        with open(path, encoding="utf-8") as fh:
+            index = {row["name"]: row for row in json.load(fh)["ops"] if isinstance(row, dict) and row.get("name")}
+        by_card: dict = {}
+        for row in cards["ops"]:
+            by_card.setdefault(row["name"], []).append(row)
+        by_search: dict = {}
+        for row in search["ops"]:
+            by_search.setdefault(row["n"], []).append(row)
+        by_halcon: dict = {}
+        for row in index.values():
+            if row.get("halcon"):
+                by_halcon.setdefault(row["halcon"], []).append(row["name"])
+        folded = {name.lower().replace("-", "_"): name for name in index}
+        folded_halcon = {}
+        for alias in by_halcon:
+            folded_halcon.setdefault(alias.lower().replace("-", "_"), alias)
+        return {"index": index, "cards": by_card, "search": by_search, "halcon": by_halcon,
+                "folded": folded, "folded_halcon": folded_halcon}
+    return S._memo("describe_op:%s:%d:%d" % (path, st.st_mtime_ns, st.st_size), (cards, search), build)
+
+
+def _search_row_for(tables: dict, name: str, in_sort: Optional[str], out_sort: Optional[str]) -> dict:
+    from fullseye import opsearch as S
+    rows = tables["search"].get(name) or []
+    want = (S.normalize_sort(in_sort), S.normalize_sort(out_sort))
+    for row in rows:
+        if (S.normalize_sort(row.get("i")), S.normalize_sort(row.get("o"))) == want:
+            return row
+    return rows[0] if rows else {}
+
+
+def _variant(tables: dict, name: str, card: dict, runnable: frozenset) -> dict:
+    """1 つの版の説明(カード・要約・MCP で走るか・引数・ノートの場所)。"""
+    from fullseye import opsearch as S
+    row = tables["index"].get(name) or {}
+    in_sort, out_sort = card.get("in_sort"), card.get("out_sort")
+    srow = _search_row_for(tables, name, in_sort, out_sort)
+    en = S._display_summary(srow, "en") if srow else ""
+    ja = S._display_summary(srow, "ja") if srow else ""
+    summary_en = en or card.get("summary") or ""
+    summary_ja = ja if S._CJK.search(ja or "") else ""
+    mcp = S.mcp_row_runnable({"name": name, "in_sort": in_sort, "out_sort": out_sort}, runnable)
+    mcp_reason = None
+    if not mcp:
+        info = S.mcp_unavailable(name, in_sort=in_sort, out_sort=out_sort) or {}
+        mcp_reason = info.get("why") or info.get("reason") or "no verified MCP execution edge for this variant"
+    edge = S._graph_edge_for_card(name, in_sort, out_sort) or {}
+    params = []
+    for p in edge.get("parameter_schema") or ():
+        unit = p.get("unit")
+        params.append({"name": p.get("name"), "default": p.get("default"), "kind": p.get("kind"),
+                       "unit": None if unit in (None, "", "undocumented") else unit})
+    if not params and isinstance(card.get("knobs"), dict):
+        params = [{"name": k, "default": 0.5, "kind": "number", "unit": None, "doc": v}
+                  for k, v in card["knobs"].items()]
+    note = srow.get("p") if srow else None
+    if note and not os.path.exists(os.path.join(_repo_root(), note)):
+        note = None                                  # wheel には docs/ops が入らない。在る時だけ書く
+    return {"in_sort": in_sort, "out_sort": out_sort, "tier": row.get("tier"), "halcon": row.get("halcon") or None,
+            "ledger": row.get("ledger"), "module": row.get("module"), "category": row.get("category"),
+            "dim": row.get("dim"), "summary_en": summary_en, "summary_ja": summary_ja,
+            "call": card.get("call"), "entry": card.get("entry"), "cautions": list(card.get("cautions") or ()),
+            "mcp_executable": bool(mcp), "mcp_reason": mcp_reason, "parameters": params, "note": note}
+
+
+def _availability(tables: dict, name: str) -> Optional[str]:
+    """この環境で使えない時、その理由と入れる extra の 1 文(使える時は ``None``)。"""
+    row = tables["index"].get(name) or {}
+    tier = row.get("tier")
+    if tier == "registry":
+        if name in _registered_names():
+            return None
+        try:
+            import api as _api
+            return _api._explain_unregistered(name) or "operator %r is not registered in this environment" % name
+        except Exception as exc:  # noqa: BLE001 - 案内の失敗で説明を止めない
+            return "operator %r is not registered in this environment (%s)" % (name, type(exc).__name__)
+    if tier == "ledger":
+        try:
+            import opassist as _opassist
+            if _opassist._ledger_entry(name)[1] is not None:
+                return None
+        except Exception:  # noqa: BLE001
+            pass
+        return ("ledger op %r is in the shipped index, but its ledger module %r did not load here "
+                "(an optional dependency may be missing; see fullseye.FAILED_BACKENDS)" % (name, row.get("ledger")))
+    return None
+
+
+def _near(name: str) -> list:
+    try:
+        import api as _api
+        return list(_api.near_op_names(name))
+    except Exception:  # noqa: BLE001 - 近い名前は手がかり。無くても答えは返す
+        return []
+
+
+def _disposition(name: str) -> Optional[dict]:
+    """checkout の ``docs/OP_DISPOSITION.json``(HALCON の参照 op の扱い)。wheel には無い(``None``)。"""
+    path = os.path.join(_repo_root(), "docs", "OP_DISPOSITION.json")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as fh:
+        return (json.load(fh).get("dispositions") or {}).get(name)
+
+
+def _alias_target(tables: dict, query: str) -> tuple[Optional[str], list, Optional[str]]:
+    """別名 → (先に出す op, 同じ別名を名乗る他の op, 別名の種類 ``canonical``・``halcon``)。
+
+    別名でなければ ``(None, [], None)``。"""
+    import opnames as _opnames
+    target = _opnames.REGISTRY_ALIASES.get(query)
+    if target in tables["index"]:
+        return target, [], "canonical"
+    ledger = _opnames.LEDGER_ALIASES.get(query)
+    if ledger is not None and ledger[1] in tables["index"]:
+        return ledger[1], [], "canonical"
+    alias = query if query in tables["halcon"] else tables["folded_halcon"].get(query.lower().replace("-", "_"))
+    if alias is None:
+        return None, [], None
+    names = sorted(tables["halcon"][alias])
+    first = None
+    try:
+        import api as _api
+        op = _api.find_op(alias)
+        first = op.name if op is not None and op.name in names else None
+    except Exception:  # noqa: BLE001
+        first = None
+    if first is None:
+        first = alias if alias in names else names[0]
+    return first, [n for n in names if n != first], "halcon"
+
+
+def describe_op(name: Any, *, lang: Optional[str] = None) -> dict:
+    """op 1 件の説明(``fullseye help``・``has`` の要約の行・``op_assist`` の台帳の外の層が共有する)。
+
+    同梱の索引(``OP_INDEX.json``)とカード(``OP_CARDS.json``)・検索の行(``OP_SEARCH.json``)から作る。
+    実装のモジュールを import しないので、optional の依存が無い環境でも説明は出る(使えるかどうかは
+    ``available``・``unavailable`` に書く)。引く順(設計 5.6 節):
+
+    1. 索引の op 名そのもの(大小とハイフンの違いは畳む)→ ``kind="op"``。同名で型違いは全部の版。
+       同じ名前を HALCON 名に名乗る他の op は ``also_halcon_of``。
+    2. 別名(``opnames`` の正規の別名・HALCON 名)→ ``kind="alias"``。``api.find_op`` が選ぶ op を先に、
+       同じ別名を名乗る他の op を ``shared_alias`` に。
+    3. 汎用アルゴリズムの層 → ``kind="algo"``。
+    4. 呼べる op が無い HALCON の参照の名前(checkout の ``OP_DISPOSITION``)→ ``kind="reference_only"``。
+    5. どれにも無い → ``kind="unknown"`` と ``near``(近い名前)。推測で別の op の説明を出さない。
+
+    *lang* は ``variants[*].summary`` に入れる言語(``"ja"`` なら日本語の要約があればそれ、他は英語)。
+    英語と日本語の両方は ``summary_en``・``summary_ja`` にいつも入る。
+    """
+    from fullseye import opsearch as S
+    query = "" if name is None else str(name).strip()
+    out: dict = {"query": query, "found": False, "kind": "unknown", "name": None, "variants": [],
+                 "available": None, "unavailable": None, "alias": None, "shared_alias": [], "also_halcon_of": [],
+                 "near": [], "reason": None, "algo": None, "n_ops": None}
+    if not query:
+        out["reason"] = "empty name"
+        return out
+    tables = _describe_tables()
+    out["n_ops"] = len(tables["index"])
+    target = query if query in tables["index"] else tables["folded"].get(query.lower().replace("-", "_"))
+    kind = "op" if target is not None else None
+    if target is None:
+        target, shared, alias_kind = _alias_target(tables, query)
+        if target is not None:
+            kind = "alias"
+            out["alias"] = query
+            out["alias_kind"] = alias_kind
+            out["shared_alias"] = shared
+    if target is not None:
+        runnable = S.mcp_runnable_keys()
+        cards = tables["cards"].get(target) or [{"name": target, "in_sort": tables["index"][target].get("in_sort"),
+                                                 "out_sort": tables["index"][target].get("out_sort")}]
+        variants = [_variant(tables, target, card, runnable) for card in cards]
+        for v in variants:
+            v["summary"] = (v["summary_ja"] or v["summary_en"]) if lang == "ja" else (v["summary_en"] or v["summary_ja"])
+        unavailable = _availability(tables, target)
+        out.update(found=True, kind=kind, name=target, variants=variants, available=unavailable is None,
+                   unavailable=unavailable)
+        if kind == "op":
+            out["also_halcon_of"] = sorted(n for n in tables["halcon"].get(target, ()) if n != target)
+        return out
+    try:
+        import algo as _algo
+        aop = _algo.find_algo(query)
+    except Exception:  # noqa: BLE001 - algo tier optional
+        aop = None
+    if aop is not None:
+        out.update(found=True, kind="algo", name=aop.name, available=True,
+                   algo={"in_sort": aop.in_sort, "out_sort": aop.out_sort, "category": aop.category,
+                         "doc": aop.doc, "provenance": getattr(aop, "provenance", None)})
+        return out
+    disp = _disposition(query)
+    if disp and disp.get("status") != "implemented":
+        out.update(kind="reference_only", reason=disp.get("reason"), disposition=disp, near=_near(query))
+        return out
+    out["near"] = _near(query)
+    return out

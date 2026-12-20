@@ -96,7 +96,8 @@ _INTERNAL = {
     "examples2d": 11, "examples3d": 11, "fast": 31,
     "fscript": 29, "fsruntime": 8,
     "gi_render": 2, "graph": 3, "graph_seed": 2, "halcon_coverage": 10,
-    "halcon_scrape": 9, "honest_summary": 1, "imgevolve": 14, "lib_coverage": 3,
+    # imgevolve 15: 2026-12-20 FIND1 M3 の cmd_help(`fullseye help <op>` の入口。他の cmd_* と同じく CLI から呼ぶ)。
+    "halcon_scrape": 9, "honest_summary": 1, "imgevolve": 15, "lib_coverage": 3,
     # 2026-11-12 safe_xml(1.1.1): XML を DOCTYPE・実体の増幅なしで読む内部の層 4 本(UnsafeXMLError /
     # safe_xml_parse / safe_xml_parse_zip_member / safe_xml_iterparse)。利用者は各形式の読み込み(CommonRoad・OSM・
     # OME-TIFF・SVG・3MF・CityGML …)から使う。公開の op にするかは 1.2.0 の定義ファイルの層で決める。
@@ -581,7 +582,8 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-10 FIXBH14 の Value Inspector の内部補助 3 本を追加した後の実測は 1635。
 # 2026-12-15 1.3.0: native_gate の台帳検証・照会 6 本を上の _INTERNAL に分類し、
 # native_filters の dispatch は private 名にした後、この checkout で _hidden_total() を実測して 1641。
-_HIDDEN_FUNCTIONS_TODAY = 1641
+# 2026-12-20 FIND1 M3: imgevolve.cmd_help(CLI の入口)と opassist.assist_any(公開名 fullseye.op_assist の本体)で 1643。
+_HIDDEN_FUNCTIONS_TODAY = 1643
 
 
 def _hidden_total():
