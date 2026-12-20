@@ -489,14 +489,8 @@ def _default_error(parent, title, text):                      # pragma: no cover
 
 
 def _default_confirm(parent, title, text):                    # pragma: no cover - GUI
-    """「捨てる / キャンセル」の確認。ボタンの字は UI の言語(Qt の標準ボタンは Qt の翻訳が無いと英語のまま)。
-
-    画面の無い実行(offscreen)では窓を出せず、出すと永久に止まる(HO-1)。安全な側(捨てない)を返し、
-    stderr に残す。/ Offscreen: never block; keep what is on screen and say so on stderr."""
+    """「捨てる / キャンセル」の確認。ボタンの字は UI の言語(Qt の標準ボタンは Qt の翻訳が無いと英語のまま)。"""
     from PySide6 import QtWidgets
-    if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
-        print("%s: %s (offscreen: kept, nothing discarded)" % (title, text), file=sys.stderr)
-        return False
     box = QtWidgets.QMessageBox(parent)
     box.setIcon(QtWidgets.QMessageBox.Question)
     box.setWindowTitle(title); box.setText(text)

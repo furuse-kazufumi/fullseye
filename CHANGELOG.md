@@ -59,10 +59,10 @@ lists 880.
   (so does `./-name.png`). Without `--`, such a name is refused as an unknown argument, and the
   message says how to open it.
 - If the last session left an unsaved program or pipeline, Studio asks before it replaces it with
-  a file named on the command line. When you keep your work (Cancel), or when Studio runs without
-  a display (`QT_QPA_PLATFORM=offscreen`, where it does not ask and keeps the work), the named file
-  is not opened and Studio says so on the status bar and on stderr. Before this change an offscreen
-  start stopped for ever at that question.
+  a file named on the command line. When you keep your work (Cancel), the named file is not
+  opened, and Studio says so on the status bar and on stderr. Without a display
+  (`QT_QPA_PLATFORM=offscreen`), the question about an unsaved program is not shown and the
+  program is kept; before this change such a start stopped for ever at that question.
 
 ### First-run guide
 

@@ -5105,6 +5105,9 @@
     "loaded sample image: %s": {
      "ja": "見本の画像を読み込みました: %s"
     },
+    "not opened: %s": {
+     "ja": "開いていません: %s"
+    },
     "saved %s  ·  (Ctrl+Shift+S saves the pipeline itself)": {
      "ja": "%s を保存しました(処理手順そのものは Ctrl+Shift+S で保存)"
     },

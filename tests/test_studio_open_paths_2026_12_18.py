@@ -421,12 +421,12 @@ def _no_modal_dialogs(monkeypatch):
 
 
 def test_the_unsaved_program_question_does_not_block_offscreen(monkeypatch):
-    """HO-1: `_default_save` had no offscreen escape (unlike `_default_trust`). Offscreen it keeps the program."""
+    """HO-1: `_default_save` had no offscreen escape (unlike `_default_trust`). Offscreen it keeps the program.
+    (The pipeline's discard question is left as it was: offscreen it did not block in the Studio tests.)"""
     import studio_pymode
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     _no_modal_dialogs(monkeypatch)
     assert studio_pymode._default_save(None, "Open Python program", "unsaved") == "cancel"
-    assert studio._default_confirm(None, "Open pipeline", "unsaved") is False
 
 
 def test_main_says_which_named_file_was_not_opened(run_main, tmp_path, monkeypatch, capsys):
