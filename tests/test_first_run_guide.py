@@ -793,3 +793,19 @@ def test_welcome_aligns_titles_and_commands(lang, fallback):
     studio = titles.index("Studio")
     assert rows[studio][1] == ["fullseye-studio"], rows
     assert rows[studio + 1][:2] == (fallback, ["python -m studio"]), rows
+
+
+def test_the_agent_guide_saves_an_output_image_through_the_cli():
+    """HO-5 (2026-12-20): the guide made `fullseye_export_json` the main way to save, but an output image of the bundled
+    303x384 coins is already refused by its response limit. The CLI command comes first; export_json is named for
+    small results. Both languages, and llms.txt (the English text) the same.
+    / 画像は CLI で保存、export_json は小さい結果に(日英とも)。"""
+    from fullseye import first_run
+
+    for lang, cli_first in (("en", "To save an output image, run the same stages with the CLI"),
+                            ("ja", "出力画像を保存する時は、同じ段を CLI で走らせます")):
+        text = first_run.AGENT_WORKFLOW.in_lang(lang)
+        step = next(ln for ln in text.splitlines() if cli_first in ln)
+        assert step.index("fullseye pipeline image.png result.png") < step.index("fullseye_export_json"), step
+    llms = (Path(first_run.__file__).with_name("llms.txt")).read_text(encoding="utf-8")
+    assert "To save an output image, run the same stages with the CLI" in llms
