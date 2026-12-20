@@ -327,7 +327,12 @@ TOOLS: dict[str, dict] = {
             "図は resource_link で、本文には載せない。"),
         "inputSchema": {
             "type": "object",
-            "properties": {"name": {"type": "string", "maxLength": 120}},
+            "properties": {"name": {"type": "string", "maxLength": 120},
+                           # FIND1 M3: 同名で型違いの版を 1 つ選ぶ(無ければ全部の版を返す)
+                           "in_sort": {"type": "string", "maxLength": 120,
+                                       "description": "input sort of one variant (optional; default: every variant)"},
+                           "out_sort": {"type": "string", "maxLength": 120,
+                                        "description": "output sort of one variant (optional)"}},
             "required": ["name"],
             "additionalProperties": False,
         },
@@ -1372,9 +1377,74 @@ def _search_description_stage(r: dict, a: dict, cat: Catalog, limit: int) -> Non
         r["hint"] = _od.zero_hint(query, "mcp", filters=filters, description_error=stage["error"])
 
 
+def _strict_json_cards(r: dict) -> dict:
+    """``fullseye_op_cards`` の返りを厳密な JSON にする(FIND1 M3、設計 D7)。
+
+    NaN・無限大の既定値(7 枚)は MCP の返りでだけ ``null`` にし、場所(``fullseye_inspect`` と同じ、
+    場所の文字列の list)を ``non_finite``、元の値(``"NaN"``・``"Infinity"``・``"-Infinity"``)を
+    ``non_finite_values`` に書く。黙って消さない。Python の ``opsearch.op_cards`` と同梱の JSON は変えない。
+    非有限の値が無ければ、返りは元のまま(鍵も足さない)。
+    """
+    found: dict[str, str] = {}
+
+    def conv(item, path: str):
+        if isinstance(item, float) and not math.isfinite(item):
+            found[path] = "NaN" if math.isnan(item) else ("Infinity" if item > 0 else "-Infinity")
+            return None
+        if isinstance(item, dict):
+            return {k: conv(v, "%s.%s" % (path, k) if path else str(k)) for k, v in item.items()}
+        if isinstance(item, (list, tuple)):
+            return [conv(v, "%s[%d]" % (path, i)) for i, v in enumerate(item)]
+        return item
+
+    out = conv(r, "")
+    if not found:
+        return r
+    out["non_finite"] = sorted(found)
+    out["non_finite_values"] = {k: found[k] for k in sorted(found)}
+    return out
+
+
+def _op_help_all_variants(cat: Catalog, name: str, in_sort: str | None, out_sort: str | None) -> dict:
+    """``fullseye_op_help`` の返り(FIND1 M3、設計 D8)。``Catalog.help`` は変えない。
+
+    型の指定が無く版を選べない時(同名で型違い。wheel ではノートが無いので 888 本)は、エラーにせず
+    全部の版を返す: ``{"found": True, "name", "variants": [版ごとの help], "n_variants"}``。
+    型を指定した時はその版だけ。指定した型の版が無い時は ``found: False`` と在る版の一覧のまま。
+    """
+    h = cat.help(name, in_sort=in_sort, out_sort=out_sort)
+    if h["found"] or in_sort is not None or out_sort is not None or not h.get("variants"):
+        return h
+    parts: list[dict] = []
+    seen: set = set()
+    for row in h["variants"]:
+        key = (row.get("in_sort"), row.get("out_sort"))
+        if key in seen:
+            continue
+        seen.add(key)
+        part = cat.help(name, in_sort=key[0], out_sort=key[1])
+        if not part["found"]:
+            # 同じ型の組の版が 2 つある時など。版の情報だけを本文なしで返す(黙って落とさない)。
+            part = dict(row, found=True, body=None, body_format=None, body_source=None, body_chars=0,
+                        figures=[], note_body_unavailable="この版の本文は型の組だけでは選べない")
+        parts.append(part)
+    return {"found": True, "name": name, "variants": parts, "n_variants": len(parts),
+            "note": "型の指定が無いので全部の版を返した。1 つを選ぶ時は in_sort・out_sort を渡す"}
+
+
 def _help_text(h: dict) -> str:
     if not h["found"]:
-        return "%s: %s。近い名前: %s" % (h["name"], h["reason"], h["nearest"])
+        text = "%s: %s。" % (h.get("name"), h.get("reason") or "見つからない")
+        if h.get("nearest"):
+            text += "近い名前: %s" % ", ".join(h["nearest"])
+        if h.get("variants"):
+            text += "在る版(in_sort → out_sort): %s。版を選ぶ時は in_sort・out_sort を渡す" % " / ".join(
+                "%s → %s" % (v.get("in_sort"), v.get("out_sort")) for v in h["variants"])
+        return text
+    if "variants" in h:
+        return ("%s には型の違う版が %d つある(%s)。全部の版を順に返す。\n\n" % (
+            h["name"], len(h["variants"]), h.get("note", "")) +
+            "\n\n".join(_help_text(part) for part in h["variants"]))
     head = "# %s  [%s]  %s → %s\n(本文 %d 文字、%s、出典 %s。図 %d 枚は resource_link)\n\n" % (
         h["name"], "+".join(h["sources"]), h["in_sort"], h["out_sort"],
         h["body_chars"], h["body_format"] or "本文なし", h["body_source"] or "-", len(h["figures"]))
@@ -4630,29 +4700,15 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         _search_description_stage(r, a, cat, limit)
         return tool_result(_search_text(r), r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_find_ops":
-        from collections import Counter
-        from fullseye.opsearch import (_format, _graph, _load_data, mcp_search_pool, normalize_sort,
+        from fullseye import opsearch as _opsearch
+        from fullseye.opsearch import (_format, mcp_search_pool, normalize_sort,
                                       prefer_mcp_executable, search_ops, tuning_cards)
         # 走る op の集合は try の外で読む(グラフの読み込みの ValueError を引数違反 -32602 にしない)。
-        card_counts = Counter(row["name"] for row in _load_data("OP_CARDS.json")["ops"])
-        overloaded = {name for name, count in card_counts.items() if count > 1}
-        runnable = set()
-        for edge in _graph()["edges"]:
-            if not edge.get("verified_executable"):
-                continue
-            inputs = [normalize_sort(value) for value in edge.get("inputs", ())]
-            output = normalize_sort(edge.get("output"))
-            # Keep both the one-input public key and the complete n-ary key.
-            # A name alone is deliberately not runnable: overloaded names may
-            # have a Python-only sibling with no MCP graph edge.
-            if len(inputs) == 1:
-                runnable.add((edge["op"], inputs[0], output))
-            runnable.add((edge["op"], "×".join(inputs), output))
-            if edge["op"] not in overloaded:
-                runnable.add(edge["op"])
+        # FIND1 M3: 式は opsearch.mcp_runnable_keys() へ移した(op_cards の executable と同じ鍵)。
+        runnable = _opsearch.mcp_runnable_keys()
 
         def row_runnable(row):
-            return row["name"] in runnable or (row["name"], row.get("in_sort"), row.get("out_sort")) in runnable
+            return _opsearch.mcp_row_runnable(row, runnable)
         try:
             from fssystem import get_system
             total_limit = int(a.get("limit", get_system("find_ops_k")))
@@ -4831,7 +4887,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             r = op_cards(a["names"], a.get("budget_tokens", 500))
         except ValueError as exc:
             raise ArgError(str(exc)) from exc
-        text = json.dumps(r, ensure_ascii=False, indent=2)
+        r = _strict_json_cards(r)
+        text = json.dumps(r, ensure_ascii=False, indent=2, allow_nan=False)
         if r["missing"]:
             # ★2026-11-13(報告 5): 落とした名前が structuredContent の奥にしか無かった。本文の先頭に 1 行で書く
             def _why(m):
@@ -4851,11 +4908,18 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         return (tool_result(text, r, max_structured_bytes=max_structured_bytes) if r["valid"]
                 else _tool_error(text, r))
     if name == "fullseye_op_help":
-        h = cat.help(a["name"])
+        in_sort = _check_vocab(a.get("in_sort"), "in_sort") or None
+        out_sort = _check_vocab(a.get("out_sort"), "out_sort") or None
+        h = _op_help_all_variants(cat, a["name"], in_sort, out_sort)
         if not h["found"]:
-            return _tool_error(_help_text(h))
-        links = [_figure_link(f) for f in h["figures"]]
-        structured = {k: v for k, v in h.items() if k != "body"}   # 本文は text 側に
+            # 知らない名前・指定した型の版が無い時は isError と、近い名前か在る版の一覧(structuredContent にも)
+            return _tool_error(_help_text(h), h, max_structured_bytes=max_structured_bytes)
+        parts = h["variants"] if "variants" in h else [h]
+        links = [_figure_link(f) for part in parts for f in part.get("figures", ())]
+        if "variants" in h:
+            structured = dict(h, variants=[{k: v for k, v in part.items() if k != "body"} for part in parts])
+        else:
+            structured = {k: v for k, v in h.items() if k != "body"}   # 本文は text 側に
         return tool_result(_help_text(h), structured, links=links,
                            max_structured_bytes=max_structured_bytes)
     if name == "fullseye_catalog_coverage":

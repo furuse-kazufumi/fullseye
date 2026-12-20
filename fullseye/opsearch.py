@@ -1225,6 +1225,66 @@ def _graph_edge_for_variant(name: str, in_sort: str | None = None,
     return matches[0] if len(matches) == 1 else None
 
 
+def _graph_edge_for_card(name: str, in_sort: str | None = None,
+                         out_sort: str | None = None) -> dict | None:
+    """The graph edge for one ``op_cards`` card (FIND1 M3) / ``op_cards`` だけが使う引き当て。
+
+    先に :func:`_graph_edge_for_variant`。見つからず、カードの入力の型が ``×`` でつないだ物
+    (``image2d × image2d`` など、n 項の op)の時だけ、edge の入力の並び全体と比べる。
+    ``_graph_edge_for_variant`` そのものは変えない(``_python_next_call_skeleton``・``_next_call_skeleton``
+    も呼ぶ。変えると n 項の Python の骨格が ``fullseye.apply([img, img], ...)`` から誤った形になる)。
+    """
+    edge = _graph_edge_for_variant(name, in_sort, out_sort)
+    if edge is not None or not in_sort or "×" not in in_sort:
+        return edge
+    try:
+        edges = [e for e in _graph()["edges"] if e["op"] == name]
+    except (FileNotFoundError, ValueError):
+        return None
+    want = [normalize_sort(part.strip()) for part in in_sort.split("×")]
+    out = normalize_sort(out_sort)
+    matches = [e for e in edges
+               if [normalize_sort(value) for value in e.get("inputs", ())] == want
+               and (out is None or normalize_sort(e.get("output")) == out)]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _build_mcp_runnable_keys() -> frozenset:
+    card_counts = Counter(row["name"] for row in _load_data(PKG_CARDS)["ops"])
+    overloaded = {name for name, count in card_counts.items() if count > 1}
+    runnable = set()
+    for edge in _graph()["edges"]:
+        if not edge.get("verified_executable"):
+            continue
+        inputs = [normalize_sort(value) for value in edge.get("inputs", ())]
+        output = normalize_sort(edge.get("output"))
+        # Keep both the one-input public key and the complete n-ary key.
+        # A name alone is deliberately not runnable: overloaded names may
+        # have a Python-only sibling with no MCP graph edge.
+        if len(inputs) == 1:
+            runnable.add((edge["op"], inputs[0], output))
+        runnable.add((edge["op"], "×".join(inputs), output))
+        if edge["op"] not in overloaded:
+            runnable.add(edge["op"])
+    return frozenset(runnable)
+
+
+def mcp_runnable_keys() -> frozenset:
+    """MCP の ``fullseye_pipeline`` で走る op の鍵の集合(``find_ops`` と ``op_cards`` が同じ物を使う)。
+
+    鍵は、型違いの版を持たない op の名前と、``(名前, 入力の型, 出力の型)``(入力が 1 つの版と、
+    入力を ``×`` でつないだ版)。FIND1 M3 で ``find_ops`` のハンドラの中の式をそのまま移した
+    (挙動は同じ)。グラフとカードの表が同じ物の間は覚えた値を返す(読むだけに使うこと)。
+    """
+    return _memo("mcp_runnable", (_graph(), _load_data(PKG_CARDS)), _build_mcp_runnable_keys)
+
+
+def mcp_row_runnable(row: dict, runnable=None) -> bool:
+    """検索の行・カード(``name``・``in_sort``・``out_sort``)が MCP で走るか。``find_ops`` と同じ判定。"""
+    keys = mcp_runnable_keys() if runnable is None else runnable
+    return row["name"] in keys or (row["name"], row.get("in_sort"), row.get("out_sort")) in keys
+
+
 def _card_for_variant(name: str, in_sort: str | None = None,
                       out_sort: str | None = None) -> dict | None:
     rows = [row for row in _load_data(PKG_CARDS)["ops"] if row.get("name") == name]
@@ -2397,6 +2457,7 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
     except (ImportError, KeyError):
         physical = {}
     cards, missing, omitted = [], [], []
+    runnable = mcp_runnable_keys()
     for n_name, name in enumerate(names):
         variants = table.get(name)
         if variants is None:
@@ -2405,18 +2466,22 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
             continue
         for variant_index, source_card in enumerate(variants):
             card=dict(source_card)
-            edge = _graph_edge_for_variant(name, card.get("in_sort"), card.get("out_sort"))
+            # FIND1 M3: n 項のカード(入力の型が × でつないだ物)にも edge を引き当てる(op_cards だけの引き当て)。
+            edge = _graph_edge_for_card(name, card.get("in_sort"), card.get("out_sort"))
             # ★2026-11-13(報告 5): executable は「Python の関数として呼べるか」で、MCP で走るかと食い違っていた
             #   (true のカードの op を pipeline に渡すと not_executable_in_mcp)。executable = MCP で走るか、
             #   以前の意味は python_executable に残す。型の違う graph edge は混ぜない。
+            # ★2026-12-20(FIND1 M3、F8): executable は find_ops と同じ鍵(mcp_runnable_keys)で判定する。
+            #   edge の引き当てで決めていた頃は、× の入力の 318 枚と identity が find_ops と食い違っていた
+            #   (319 枚とも MCP の fullseye_pipeline で走ることを確かめてから直した)。
             edge = edge or {}
             card.update({"inputs": edge.get("inputs") or [card.get("in_sort")],
                          "output": edge.get("output") or card.get("out_sort"),
-                         "executable":bool(edge.get("verified_executable")),
+                         "executable": mcp_row_runnable(card, runnable),
                          "python_executable":bool(edge.get("executable")),
                          "executable_reason":edge.get("executable_reason"),
                          "parameters":edge.get("parameter_schema",[])})
-            if not edge.get("verified_executable"):
+            if not card["executable"]:
                 info = mcp_unavailable(name, in_sort=card.get("in_sort"),
                                        out_sort=card.get("out_sort")) or {}
                 card["mcp_unavailable"] = {k: info.get(k) for k in ("reason", "why")}

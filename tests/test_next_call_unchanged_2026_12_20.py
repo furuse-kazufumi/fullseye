@@ -10,8 +10,8 @@
   ``search_ops`` が行に付ける ``_next_call_skeleton(row, surface)`` の値。1 つも変わってはいけない
   (設計 5.8 節: ``_graph_edge_for_variant`` を変えると n 項の Python の骨格が誤りになる)。
 * ``op_cards``: 全部の名前のカード(``json.dumps(sort_keys=True, allow_nan=True)`` の sha256)。
-  変わってよいのは ``CARDS_ALLOWED_TO_CHANGE`` に名指しした名前だけ(M3 で ``executable`` を
-  直す時に、その名前と件数をここへ書く。今は空)。
+  変わってよいのは ``CARDS_ALLOWED_TO_CHANGE`` に名指しした名前だけ(M3 で ``executable`` と n 項の
+  カードの引き当てを直した 798 枚)。
 * ``search_ops``・``find_ops`` の行の鍵: 土台で全部の行に在った鍵は、今も全部の行に在る(足すのはよい)。
 """
 from __future__ import annotations
@@ -28,7 +28,12 @@ BASELINE = os.path.join(HERE, "data", "find1_next_call_baseline_2026_12_20.json"
 SURFACES = ("python", "mcp", "cli")
 
 #: M3(``op_cards`` だけの引き当て)で変わってよいカードの名前。名指しの外が変わったら落ちる。
-CARDS_ALLOWED_TO_CHANGE: frozenset[str] = frozenset()
+#: 一覧は ``tests/data/find1_op_cards_changed_2026_12_20.json``(798 枚、前後の中身は記録の ``OP_CARDS_DIFF.json``)。
+#: 内訳: n 項(入力が × でつないだ型)のカードに edge が引き当たった物(``inputs``・``output``・``parameters``・
+#: ``python_call`` が埋まる。そのうち 318 枚は ``executable`` が偽 → 真)と、``identity``(名前で走る op。偽 → 真)。
+with open(os.path.join(HERE, "data", "find1_op_cards_changed_2026_12_20.json"), encoding="utf-8") as _fh:
+    CARDS_ALLOWED_TO_CHANGE: frozenset[str] = frozenset(json.load(_fh)["changed"])
+assert len(CARDS_ALLOWED_TO_CHANGE) == 798, len(CARDS_ALLOWED_TO_CHANGE)
 
 #: 行の鍵を見る問い(英語・日本語・名前・n 項の op が出る問い)
 KEY_QUERIES = ("threshold", "remove noise", "edges", "telecentric lens", "円の直径を測る",
