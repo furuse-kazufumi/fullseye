@@ -307,8 +307,12 @@ def test_japanese_human_pages_keep_the_encoding_of_the_pipe(args, cue):
 
 
 def test_english_human_pages_are_ascii(pages):
-    """R1-regress-1: 英語の人向けの案内は ASCII だけ(どのコードページのパイプでも ``?`` にならない)。"""
-    for mode in ("welcome", "human"):
+    """R1-regress-1: 英語の人向けの案内は ASCII だけ(どのコードページのパイプでも ``?`` にならない)。
+
+    R2-regress-5: 英語のエージェント向けの案内(``--for-llm`` と ``llms.txt``)も同じ。``emit`` は
+    符号化を付け替えないので、ASCII の外の字が入ると cp932 のパイプで ``?`` に替わる。
+    """
+    for mode in ("welcome", "human", "llm"):
         odd = sorted({char for char in pages[mode] if not char.isascii()})
         assert not odd, (mode, odd)
 
