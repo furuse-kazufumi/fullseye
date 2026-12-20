@@ -158,6 +158,42 @@ def test_agent_workflow_claims_hold_for_the_server(server):
     assert all("executable" in row for row in rows), rows[0]
 
 
+def test_execute_step_validates_first_and_says_validate_takes_start_sort_not_handle(first_run, server, catalog,
+                                                                                    tmp_path):
+    # R1-handson-5: the step told the reader to run ``fullseye_pipeline`` and only then said "check the
+    # stages with fullseye_validate_pipeline before running them"; read in order, the reader passed the
+    # handle to validate_pipeline as well and was refused (-32602, unknown argument ``handle``).
+    from fullseye.mcp.handles import SAMPLE_DIR, HandleStore
+
+    llms = _flat((REPO / "fullseye" / "llms.txt").read_text(encoding="utf-8"))
+    en, ja = _flat(first_run.AGENT_WORKFLOW.en), _flat(first_run.AGENT_WORKFLOW.ja)
+    assert en in llms
+    for text, head in ((en, "**Execute and inspect.**"), (ja, "**実行して点検する。**")):
+        step = text[text.index(head):]
+        assert step.index("`fullseye_validate_pipeline`") < step.index("`fullseye_pipeline`"), step
+        assert "`start_sort`" in step and "`\"image\"`" in step, step
+    assert "takes no `handle`" in en, en
+    assert "`handle` を受け取らない" in ja, ja
+
+    # the claims hold: validate_pipeline has no ``handle`` argument, ``start_sort`` = the loaded sort passes,
+    # and the pipeline then runs the same stages from the handle
+    schema = server.TOOLS["fullseye_validate_pipeline"]["inputSchema"]
+    assert "start_sort" in schema["properties"] and "handle" not in schema["properties"]
+    assert schema["additionalProperties"] is False
+    store = HandleStore(roots=[SAMPLE_DIR], thumb_dir=str(tmp_path / "thumbs"))
+    loaded = server.call_tool("fullseye_load_image", {"path": "coins"}, catalog, store)["structuredContent"]
+    assert loaded["sort"] == "image", loaded
+    stages = [{"op": "edges_sub_pix"}]
+    with pytest.raises(server.ArgError, match="handle"):
+        server.call_tool("fullseye_validate_pipeline", {"handle": loaded["handle"], "stages": stages},
+                         catalog, store)
+    checked = server.call_tool("fullseye_validate_pipeline", {"start_sort": loaded["sort"], "stages": stages},
+                               catalog, store)
+    assert not checked.get("isError") and checked["structuredContent"]["valid"], checked
+    ran = server.call_tool("fullseye_pipeline", {"handle": loaded["handle"], "stages": stages}, catalog, store)
+    assert not ran.get("isError"), ran["content"][0]["text"][:500]
+
+
 def test_readme_line_points_at_the_meaning_search(first_run):
     line = "- Find operators by describing the task in words, in English or Japanese, with `fullseye-rag search"
     assert line in first_run.readme_section()
