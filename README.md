@@ -187,16 +187,64 @@ Two more doors, both new since 0.1.11 and both honest about their limits:
 
 > **This README follows `master`; the PyPI release can lag behind it.** If a command described here
 > is missing after `pip install fullseye` (check `fullseye --version` against the [release notes](https://github.com/furuse-kazufumi/fullseye/blob/master/CHANGELOG.md)),
-> install the checkout instead: `git clone https://github.com/furuse-kazufumi/fullseye && cd fullseye && pip install -e .`
+> install the checkout instead:
+>
+> ```bash
+> git clone https://github.com/furuse-kazufumi/fullseye
+> cd fullseye
+> pip install -e .
+> ```
 
 ```bash
-pip install fullseye         # portable Studio, image/video/scientific I/O, 3-D interchange, reports and device adapters
-fullseye setup --yes         # try every remaining backend independently + RAG; CUDA group only when CUDA is detected
+# portable Studio, image/video/scientific I/O, 3-D interchange, reports and device adapters
+pip install fullseye
+# try every remaining backend independently + RAG; CUDA group only when CUDA is detected
+fullseye setup --yes
 # from a checkout: pip install -e .   (compatibility extras remain available: .[opencv] .[gpu] ...)
 
-# 中国大陆用户可使用清华大学 TUNA 镜像安装 (mainland China: via the Tsinghua TUNA mirror)
+# 中国大陆用户可使用清华大学 TUNA 镜像安装。运行 fullseye setup 前，请先按下方说明设为默认
+# (mainland China: via the Tsinghua TUNA mirror; before fullseye setup, make it the default as shown below)
 pip install fullseye -i https://pypi.tuna.tsinghua.edu.cn/simple
 ```
+
+<details>
+<summary>If <code>pip install</code> is slow or fails / 安装很慢或失败时 (mirrors, proxy, offline PC, uv)</summary>
+
+Mainland China mirrors, any one (with `-i`, or as the default below) / 中国大陆镜像，任选其一（用于 `-i`，或设为默认）:
+
+| Mirror / 镜像 | Index URL / 地址 |
+|---|---|
+| 清华大学 TUNA (Tsinghua University) | `https://pypi.tuna.tsinghua.edu.cn/simple` |
+| 阿里云 (Alibaba Cloud) | `https://mirrors.aliyun.com/pypi/simple/` |
+| 中国科学技术大学 USTC | `https://mirrors.ustc.edu.cn/pypi/simple` (index synced from TUNA / 索引同步自 TUNA) |
+| 腾讯云 (Tencent Cloud) | `https://mirrors.cloud.tencent.com/pypi/simple` |
+| 华为云 (Huawei Cloud) | `https://mirrors.huaweicloud.com/repository/pypi/simple` |
+| 北京外国语大学 BFSU | `https://mirrors.bfsu.edu.cn/pypi/web/simple` |
+
+Checked on 2026-12-20 from Japan: all six listed fullseye 1.3.0 with the same sha256 as PyPI, and pip read them over https (certificate checked) without `--trusted-host`; a full install was done from TUNA only. Speed inside mainland China was not measured.
+2026-12-20 在日本确认：六个镜像均列出 fullseye 1.3.0，sha256 与 PyPI 相同，pip 可通过 https（校验证书）读取，无需 `--trusted-host`；完整安装只在清华 TUNA 上试过；未在中国大陆实测速度。完整中文说明见 [docs/README.zh.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/README.zh.md#pip-install-很慢或失败时)。
+
+Make a mirror the default (TUNA shown; `fullseye setup` then uses it too) / 设为默认（以 TUNA 为例；之后 `fullseye setup` 也会使用）:
+
+```bash
+python -m pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
+Undo / 撤销:
+
+```bash
+python -m pip config unset global.index-url
+```
+
+- **`-i` covers one command / `-i` 只对本条命令有效：** `fullseye setup` runs pip again for its optional parts and goes to pypi.org unless the default above (or the `PIP_INDEX_URL` environment variable) is set; the default is saved for your user account, not only for this venv. 只用 `-i` 时 `fullseye setup` 仍会访问 pypi.org，请先设为默认。
+- **A mirror can lag a new release / 镜像可能尚未同步新版本：** without a version, pip quietly installs the newest one the mirror has, so check `fullseye --version`; `fullseye==X.Y.Z` stops with `No matching distribution found` until the mirror has it. Wait, try another mirror, or add `-i https://pypi.org/simple` once. 请用 `fullseye --version` 确认版本。
+- **`(from versions: none)`** from pip can also mean that it never reached the index (network or proxy blocked). pip 显示 `(from versions: none)` 也可能只是没有连上索引。
+- **Python 3.11 or newer:** on 3.10, `pip install fullseye` picks the old 0.8.0 without any error. `python -m pip` installs into the same Python that `python` starts; on Windows, `py -0p` lists your Pythons and `py -3.11 -m pip install fullseye` uses 3.11.
+- **Company proxy:** add `--proxy http://<host>:<port>`, or set `HTTPS_PROXY` / `HTTP_PROXY` (the pip that `fullseye setup` runs uses them too). For certificate errors see [Windows troubleshooting](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/TROUBLESHOOTING.en.md).
+- **Offline PC:** on a connected PC with the same OS, CPU type (x86-64 / ARM64) and Python version, run `python -m pip download fullseye -d wheelhouse` (add the same `-i` if needed), copy the folder, then run `python -m pip install --no-index --find-links wheelhouse fullseye`. The optional parts that `fullseye setup` adds are not in that folder. Before `fullseye setup` on the offline PC, set `PIP_NO_INDEX=1` (PowerShell `$env:PIP_NO_INDEX = "1"`, cmd `set PIP_NO_INDEX=1`, bash `export PIP_NO_INDEX=1`) so that its pip runs fail at once instead of retrying the network first.
+- **uv:** `uv pip install fullseye --default-index <mirror>`. uv and pip do not read each other's index settings, and `fullseye setup` uses pip. A venv made by `uv venv` has no pip, so `fullseye setup` stops with `No module named pip`: create the venv with `python -m venv` instead.
+
+</details>
 
 **Start Studio** (the GUI): `fullseye-studio`. If your shell says the command is not found (the Python `Scripts`
 folder is not on `PATH`, common on Windows), use the Python you installed with: `python -m studio` (or `py -m studio`).
