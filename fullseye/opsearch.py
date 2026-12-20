@@ -338,8 +338,32 @@ def _graph() -> dict:
     return g
 
 
+#: Derived tables remembered next to the objects they were built from.
+#: 作った元の物(索引の行・グラフ・カード・見本の表)と組で持ち、取り出す時に元が
+#: ``is`` で同じかを確かめる。``_CACHE`` を消した時・試験が ``_CACHE`` の中身を差し替えた
+#: 時は元が別の物になるので、古い値を返さずに作り直す。返す値は読むだけに使うこと。
+_MEMO: dict = {}
+
+
+def _memo(key: str, sources: tuple, build):
+    """Return ``build()`` remembered for these exact source objects / 元が同じ物なら覚えた値を返す。"""
+    hit = _MEMO.get(key)
+    if hit is not None and len(hit[0]) == len(sources) and all(a is b for a, b in zip(hit[0], sources)):
+        return hit[1]
+    value = build()
+    _MEMO[key] = (tuple(sources), value)
+    return value
+
+
 def _identity_tables() -> tuple[dict[str, str], dict[str, list[str]]]:
-    """Return a stable semantic/runtime identity and its aliases for every op."""
+    """Return a stable semantic/runtime identity and its aliases for every op.
+
+    The result is remembered with the graph and card tables it was built from
+    (read-only for callers). / 返りは読むだけに使う(覚えた値を共有する)。"""
+    return _memo("identity", (_graph(), _load_json(PKG_CARDS)), _build_identity_tables)
+
+
+def _build_identity_tables() -> tuple[dict[str, str], dict[str, list[str]]]:
     edges = {e["op"]: e for e in _graph()["edges"]}
     summaries = {r["name"]: r.get("summary", "") for r in _load_json(PKG_CARDS).get("ops", [])}
     keys = {name: "op:" + name for name in edges}
@@ -1042,8 +1066,12 @@ def _variant_rows(rows: list[dict]) -> dict[tuple[str, str | None, str | None], 
 
 
 def _probe_map() -> dict:
-    """Index probes by variant, never by public name alone."""
-    return _variant_rows(_load_data(PKG_PROBE)["ops"])
+    """Index probes by variant, never by public name alone.
+
+    Remembered with the probe table and the graph (its sort aliases make the
+    keys); read-only for callers. / 見本の表とグラフが同じ物の間は覚えた値を返す。"""
+    data = _load_data(PKG_PROBE)
+    return _memo("probe_map", (data, _graph()), lambda: _variant_rows(data["ops"]))
 
 
 def _with_probe(row: dict, probes: dict) -> dict:
@@ -1604,6 +1632,26 @@ def _row_purpose_groups(row: dict) -> set[str]:
             if any(_fold(term) in folded for term in terms)}
 
 
+def _row_purpose_groups_cached(rows: list[dict], i: int) -> frozenset:
+    """``_row_purpose_groups(rows[i])``, computed once per row object / 行ごとに 1 回だけ畳む。
+
+    The memo is keyed by the rows list and checked with ``is`` against both the
+    list, the row and ``_PURPOSE_GROUPS``, so a reloaded index or a replaced
+    table is never served stale values."""
+    memos = _MEMO.setdefault("purpose_rows", {})
+    memo = memos.get(id(rows))
+    if memo is None or memo[0] is not rows or memo[1] is not _PURPOSE_GROUPS or len(memo[2]) != len(rows):
+        if len(memos) >= 4:
+            memos.clear()
+        memo = (rows, _PURPOSE_GROUPS, [None] * len(rows))
+        memos[id(rows)] = memo
+    slot = memo[2][i]
+    if slot is None or slot[0] is not rows[i]:
+        slot = (rows[i], frozenset(_row_purpose_groups(rows[i])))
+        memo[2][i] = slot
+    return slot[1]
+
+
 #: ヒンディー語の日常語 → 英語の術語(訳の方針で術語は英語のまま書いたので、日常語で引いても当たるように)。
 #: 言語をまたぐ組はこの表だけ(他の言語は要約自体が訳語で書かれている)。
 HI_TERMS: tuple = (
@@ -1963,7 +2011,7 @@ def _apply_search_boosts(scores: dict[int, float], matched: Counter, rows: list[
             scores[i] += 10.0 * (ordered - 1)
     if purpose:
         for i in scores:
-            scores[i] += _W_PURPOSE * len(purpose & _row_purpose_groups(rows[i]))
+            scores[i] += _W_PURPOSE * len(purpose & _row_purpose_groups_cached(rows, i))
     query_mentions_metric = bool(_METRIC_TEXT.search(query) or _METRIC_NAME.search(_norm(query)))
     action_intent = purpose & _ACTION_PURPOSES
     if action_intent and (query_mentions_metric or len(action_intent) >= 2):
