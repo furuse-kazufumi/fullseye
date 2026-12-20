@@ -464,3 +464,11 @@ def test_collect_env_reads_the_claude_settings_once(monkeypatch, tmp_path):
     info = setup_cmd.collect_env(home)
     assert info["mcp"] is True and info["mcp_local_stale"] is True
     assert reads == [home]
+
+
+# --------------------------------------------------------------------------- R1 review: the real scripts folder
+# 他の試験は ``_mcp_scripts_dir`` を差し替えている。依頼文 1. の選び方(いま動いている Python の
+# ``sysconfig.get_path("scripts")``)そのものを確かめる(R1-brief-2)。
+def test_scripts_dir_is_the_running_interpreters_scripts_path():
+    import sysconfig
+    assert setup_cmd._mcp_scripts_dir() == Path(sysconfig.get_path("scripts"))
