@@ -287,7 +287,9 @@ def _path_executable(name: str) -> Optional[str]:
     """PATH の絶対ディレクトリだけから実行物を探す(cwd は探索しない) / search absolute PATH entries only."""
     names = [name]
     if sys.platform == "win32" and not Path(name).suffix:
-        names += [name + ext.lower() for ext in os.environ.get("PATHEXT", ".EXE;.CMD;.BAT").split(";") if ext]
+        # Windows は拡張子の無い名前(npm が置く sh の台本など)を起動できないので、PATHEXT の名前を先に探す。
+        # Prefer PATHEXT names: npm puts an extensionless sh shim next to claude.cmd (WinError 193).
+        names = [name + ext.lower() for ext in os.environ.get("PATHEXT", ".EXE;.CMD;.BAT").split(";") if ext] + names
     for raw in os.environ.get("PATH", "").split(os.pathsep):
         if not raw:
             continue

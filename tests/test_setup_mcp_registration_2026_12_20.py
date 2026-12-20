@@ -623,3 +623,37 @@ def test_no_mcp_plan_line_when_already_registered(monkeypatch, tmp_path):
     _fake_scripts(monkeypatch, tmp_path / "Scripts", with_script=True)
     rc, out = _setup(["--yes", "--dry-run", "--lang", "en"], info=_info(claude=True, mcp=True))
     assert rc == 0 and not [x for x in _plan_lines(out) if "MCP" in x], out
+
+
+# --------------------------------------------------------------------------- R1 review: npm's extensionless sh shim
+# npm で入れた Claude Code は、同じフォルダに ``claude``(sh の台本)・``claude.cmd``・``claude.ps1`` を置く。
+# Windows は拡張子の無い ``claude`` を起動できない(WinError 193)ので、PATHEXT の名前を先に選ぶ(R1-failclosed-7)。
+@pytest.mark.skipif(sys.platform != "win32", reason="PATHEXT is Windows only")
+def test_npm_style_folder_picks_the_cmd_shim_not_the_sh_script(monkeypatch, tmp_path):
+    npm = tmp_path / "npm"
+    npm.mkdir()
+    (npm / "claude").write_bytes(b"#!/bin/sh\nexec node cli.js \"$@\"\n")
+    (npm / "claude.cmd").write_bytes(b"@echo off\r\n")
+    (npm / "claude.ps1").write_bytes(b"")
+    monkeypatch.setenv("PATH", str(npm))
+    monkeypatch.setenv("PATHEXT", ".COM;.EXE;.BAT;.CMD;.VBS;.JS")
+    assert setup_cmd._path_executable("claude") == str(npm / "claude.cmd")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PATHEXT is Windows only")
+def test_path_search_keeps_the_folder_order_and_the_old_fallbacks(monkeypatch, tmp_path):
+    first, second = tmp_path / "a", tmp_path / "b"
+    first.mkdir()
+    second.mkdir()
+    (second / "claude.exe").write_bytes(b"")
+    monkeypatch.setenv("PATHEXT", ".COM;.EXE;.BAT;.CMD")
+    monkeypatch.setenv("PATH", os.pathsep.join([str(first), str(second)]))
+    assert setup_cmd._path_executable("claude") == str(second / "claude.exe")
+    (first / "claude.cmd").write_bytes(b"")
+    assert setup_cmd._path_executable("claude") == str(first / "claude.cmd")       # earlier folder wins
+    only_bare = tmp_path / "bare"
+    only_bare.mkdir()
+    (only_bare / "claude").write_bytes(b"")
+    monkeypatch.setenv("PATH", str(only_bare))
+    assert setup_cmd._path_executable("claude") == str(only_bare / "claude")        # unchanged when nothing else
+    assert setup_cmd._path_executable("claude.exe") is None
