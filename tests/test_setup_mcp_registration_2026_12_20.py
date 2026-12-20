@@ -310,3 +310,77 @@ def test_recorded_claude_code_settings_after_removing_the_local_entry(tmp_path):
     home, _setup_dir, _other, stale = _recorded_settings(tmp_path, local_command=None)
     assert setup_cmd._mcp_registered(home) is True
     assert setup_cmd._stale_local_mcp(home, stale) is False
+
+
+# --------------------------------------------------------------------------- R1 review: which project key Claude Code uses
+# Claude Code は、git の中の下のフォルダで ``claude mcp add`` を回すと、キーを git の根にする
+# (2.1.351 で ``[project: <git の根>]``)。junction の下では、キーを実パス(junction の先)にする。
+# 1.3.0 の setup を下のフォルダで回した人にも、同じ下のフォルダで注意が出ること(R1-brief-1 / R1-regress-2 / R1-failclosed-1)。
+# Claude Code keys a folder inside a git repository by the repository root, and a junction by its real path.
+def _git_repo(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    deeper = repo / "sub" / "deeper"
+    deeper.mkdir(parents=True)
+    return repo, repo / "sub", deeper
+
+
+@pytest.mark.parametrize("where", ["root", "sub", "deeper"])
+def test_old_registration_under_the_git_root_is_detected_from_a_subfolder(tmp_path, where):
+    repo, sub, deeper = _git_repo(tmp_path)
+    home = tmp_path / "home"
+    _write_claude_json(home, {"projects": {repo.as_posix(): _project_entry("fullseye-mcp")}})
+    cwd = {"root": repo, "sub": sub, "deeper": deeper}[where]
+    assert setup_cmd._stale_local_mcp(home, cwd) is True
+
+
+def test_git_root_entry_that_is_already_absolute_is_not_warned_about(tmp_path):
+    repo, sub, _deeper = _git_repo(tmp_path)
+    home = tmp_path / "home"
+    absolute = str(tmp_path / "Scripts" / SCRIPT_NAME)
+    _write_claude_json(home, {"projects": {repo.as_posix(): _project_entry(absolute)}})
+    assert setup_cmd._stale_local_mcp(home, sub) is False
+
+
+def test_folders_above_the_git_root_are_not_used(tmp_path):
+    # git の根より上のフォルダの登録は、Claude Code はこのフォルダでは使わない。注意も出さない。
+    outer = tmp_path / "outer"
+    repo = outer / "repo"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "sub").mkdir()
+    home = tmp_path / "home"
+    _write_claude_json(home, {"projects": {outer.as_posix(): _project_entry("fullseye-mcp")}})
+    assert setup_cmd._stale_local_mcp(home, repo / "sub") is False
+
+
+def test_without_git_a_parent_folder_entry_is_not_used(tmp_path):
+    parent = tmp_path / "plain"
+    (parent / "child").mkdir(parents=True)
+    home = tmp_path / "home"
+    _write_claude_json(home, {"projects": {parent.as_posix(): _project_entry("fullseye-mcp")}})
+    assert setup_cmd._stale_local_mcp(home, parent / "child") is False
+
+
+def test_collect_env_reports_the_old_registration_from_a_git_subfolder(monkeypatch, tmp_path):
+    repo, sub, _deeper = _git_repo(tmp_path)
+    monkeypatch.chdir(sub)
+    home = tmp_path / "home"
+    _write_claude_json(home, {"mcpServers": {"fullseye": {"command": "abs"}},
+                              "projects": {repo.as_posix(): _project_entry("fullseye-mcp")}})
+    info = setup_cmd.collect_env(home)
+    assert info["mcp"] is True and info["mcp_local_stale"] is True
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="NTFS junction")
+def test_old_registration_under_the_real_path_of_a_junction_is_detected(tmp_path):
+    import _winapi
+    real = tmp_path / "realdir"
+    real.mkdir()
+    junction = tmp_path / "junc"
+    _winapi.CreateJunction(str(real), str(junction))
+    try:
+        home = tmp_path / "home"
+        _write_claude_json(home, {"projects": {real.as_posix(): _project_entry("fullseye-mcp")}})
+        assert setup_cmd._stale_local_mcp(home, junction) is True
+    finally:
+        os.rmdir(junction)

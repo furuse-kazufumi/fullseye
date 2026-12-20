@@ -344,10 +344,45 @@ def _same_folder(a: str, b: str) -> bool:
         return False
 
 
+def _git_root(folder: Path) -> Optional[Path]:
+    """``folder`` から上へたどって、最初に ``.git`` がある所(git の根)。無ければ None / nearest ``.git`` folder."""
+    for candidate in (folder, *folder.parents):
+        try:
+            if (candidate / ".git").exists():
+                return candidate
+        except OSError:
+            return None
+    return None
+
+
+def _project_key_candidates(here: Path) -> List[str]:
+    """Claude Code がこのフォルダで使うプロジェクトのキーの候補。
+
+    Claude Code は、junction などをたどった実パスと、そこから上へたどった git の根をキーにする
+    (2.1.351 で確かめた: git の下のフォルダで ``claude mcp add`` を回すと ``[project: <git の根>]``)。
+    今のフォルダそのものも候補に残す。
+    The folder itself, its real path, and the git root above either one.
+    """
+    here = Path(os.path.abspath(str(here)))
+    folders = [here]
+    try:
+        real = Path(os.path.realpath(str(here)))
+    except (OSError, ValueError):
+        real = here
+    if real not in folders:
+        folders.append(real)
+    for folder in list(folders):
+        root = _git_root(folder)
+        if root is not None and root not in folders:
+            folders.append(root)
+    return [str(folder) for folder in folders]
+
+
 def _stale_local_mcp(home: Path, cwd: Optional[Path] = None) -> bool:
     """今のフォルダの local スコープに、1.3.0 の setup が書いた形(裸の ``fullseye-mcp``)の登録があるか。
 
     local の登録は user より優先されるので、あるとこのフォルダでは古い登録が使われ続ける。
+    「今のフォルダ」のキーは Claude Code と同じく、実パスと git の根も候補にする(``_project_key_candidates``)。
     読むだけで、書き換えも削除もしない。読めない設定は False。
     Detect (never rewrite) an old local-scope ``fullseye`` entry whose command is the bare console name.
     """
@@ -355,11 +390,13 @@ def _stale_local_mcp(home: Path, cwd: Optional[Path] = None) -> bool:
     if not isinstance(projects, dict):
         return False
     try:
-        here = str(cwd if cwd is not None else Path.cwd())
-    except OSError:
+        candidates = _project_key_candidates(cwd if cwd is not None else Path.cwd())
+    except (OSError, ValueError):
         return False
     for key, project in projects.items():
-        if not isinstance(key, str) or not isinstance(project, dict) or not _same_folder(key, here):
+        if not isinstance(key, str) or not isinstance(project, dict):
+            continue
+        if not any(_same_folder(key, here) for here in candidates):
             continue
         servers = project.get("mcpServers")
         server = servers.get("fullseye") if isinstance(servers, dict) else None
