@@ -788,6 +788,17 @@ class _ImportlibProxy:
     def import_module(self, name, package=None):
         if self._s.is_project(name):
             return self._s.load(name)
+        # ★2026-12-20(GPU-PRE-1): ``lazy_scipy.ndimage`` などの遅延 proxy
+        # (``lazy_optional.LazyOptionalModule``)は、最初の属性参照でここを通って実体を引く。
+        # 本物の ``scipy.ndimage`` を返していたので、1.2.10 で ``from lazy_scipy import ndimage``
+        # に変わった op は影の中でも CPU の scipy に CuPy 配列を渡して落ちていた。``import`` 文
+        # (:meth:`ShadowImporter._import`)と同じ規則で、scipy(と cuCIM に向けた skimage)は
+        # 影の名前空間を返す。The lazy proxies resolve through here: give them the same
+        # GPU-routed namespace an ``import`` statement in shadow code gets.
+        if package is None and isinstance(name, str):
+            top = name.split(".")[0]
+            if top == "scipy" or (top == "skimage" and _skimage_routed()):
+                return self._s.namespace(name)
         return importlib.import_module(name, package)
 
     def __getattr__(self, name):
@@ -856,6 +867,19 @@ def pipeline_ops() -> dict:
         return {}
 
 
+def _shadow_strict():
+    """The shadow world's own ``backend_safe.strict_mode(True)``.
+
+    ★2026-12-20(GPU-PRE-1): 影の世界は ``backend_safe`` を別に読み込むので、op の中の
+    ``guard`` が例外を握って入力を返しても、本物の台帳には何も残らず ``on_error="raise"``
+    も効かなかった(185 op が ``device="cuda"`` で入力をそのまま返した)。影の中の失敗は
+    例外のまま外へ出し、呼ぶ側(``api._try_shadow`` / ``api.run_pipeline``)が本物の台帳に
+    ``source="gpu"`` で記録して CPU で走らせ直す。A failure inside the shadow must reach
+    the caller as an exception, never as a quietly substituted fallback value.
+    """
+    return get_shadow().load("backend_safe").strict_mode(True)
+
+
 def run_chain(stages, imgs):
     """Run consecutive allow-listed registry stages on the GPU: one upload and one download per image.
 
@@ -884,7 +908,8 @@ def run_chain(stages, imgs):
         for st, fn in zip(stages, fns):
             if isinstance(x, _np.ndarray):
                 x = to_gpu(x)
-            x = fn(x, st.a, st.b)
+            with _shadow_strict():
+                x = fn(x, st.a, st.b)
             if _is_gpu(x) and x.ndim in (2, 3) and \
                     real_ops._effective_out_sort(st) not in real_ops._UNCLIPPED_SORTS:
                 x = cp.clip(x, 0.0, 1.0)
@@ -896,7 +921,9 @@ def run_allowed(name: str, *args, **kwargs):
     """Run allow-listed op *name* on the GPU; numpy in, numpy out.
 
     Fail-closed: an op outside the list, or a host without CuPy/CUDA, raises
-    :class:`GpuAutoError` instead of quietly running somewhere else.
+    :class:`GpuAutoError` instead of quietly running somewhere else.  A failure
+    inside the op raises too (the shadow runs in strict mode), so the caller can
+    record it and rerun on the CPU instead of receiving a substituted value.
     許可リスト外は黙って CPU へ落とさず拒否する(呼ぶ側が選ぶ)。
     """
     if name not in allowed_ops():
@@ -907,7 +934,8 @@ def run_allowed(name: str, *args, **kwargs):
     fn = shadow_fn(name)
     if fn is None:
         raise GpuAutoError("%r has no shadow callable" % (name,))
-    return to_cpu(fn(*to_gpu(args), **to_gpu(kwargs)))
+    with _shadow_strict():
+        return to_cpu(fn(*to_gpu(args), **to_gpu(kwargs)))
 
 
 def apply(image, name: str, a: float = 0.5, b: float = 0.5, device: str = "cuda"):
