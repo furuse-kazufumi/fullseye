@@ -260,7 +260,8 @@ def test_main_without_arguments_opens_no_file(run_main):
 
 
 def test_a_file_that_passes_the_check_but_cannot_be_read_is_reported_in_the_window(run_main, tmp_path):
-    """The check before the window looks at the path, not into the file (b-5). The usage text says so."""
+    """The check before the window does not open the image (b-5): a damaged image passes it and is reported in the
+    window. The usage text says so. (Only a `.json` is read before the window, to tell its kind; see below.)"""
     run, seen = run_main
     bad = tmp_path / "corrupt.png"
     bad.write_bytes(b"this is not a picture")
@@ -269,6 +270,21 @@ def test_a_file_that_passes_the_check_but_cannot_be_read_is_reported_in_the_wind
     assert seen["errors"] == ["Could not open image"]
     assert not _same_file(model.input_path, str(bad))
     assert "exists, is a file" in studio._USAGE and "cannot be read is reported in the window" in studio._USAGE
+
+
+@pytest.mark.parametrize("body", ['{"stages": [ {"op": "gaussian"', "[1, 2, 3]"])
+def test_a_json_that_is_not_a_saved_pipeline_is_refused_before_the_window(no_shortcut_side_effects, tmp_path,
+                                                                          capsys, body):
+    """The check reads a `.json` (and only a `.json`) to tell a saved pipeline from other JSON, so a damaged `.json`
+    or one of another shape stops the start with exit 2 (CHANGELOG 1.3.1; R131 R2-docs-3).
+    / .json だけは窓の前に中身を読み、壊れた物・形の違う物は窓を開かずに断る。"""
+    bad = tmp_path / "broken.json"
+    bad.write_text(body, encoding="utf-8")
+    plan, err = studio._plan_startup_paths([str(bad)])
+    assert plan is None and "cannot open" in err
+    assert studio.main([str(bad)]) == 2
+    err = capsys.readouterr().err
+    assert "cannot open" in err and "broken.json" in err
 
 
 def test_open_startup_paths_reports_a_pipeline_that_could_not_be_opened(run_main, tmp_path):
@@ -281,7 +297,7 @@ def test_open_startup_paths_reports_a_pipeline_that_could_not_be_opened(run_main
     bad = tmp_path / "badop.json"
     bad.write_text(json.dumps({"fullseye_pipeline": 1, "stages": [["no_such_op_xyz", 0.5, 0.5]]}), encoding="utf-8")
     plan, err = studio._plan_startup_paths([str(bad)])
-    assert err is None and set(plan) == {"pipeline"}        # the check before the window does not look inside
+    assert err is None and set(plan) == {"pipeline"}        # the check before the window does not look up op names
     assert studio._open_startup_paths(win, plan) == ["pipeline"]
     assert seen["errors"] == ["Could not open pipeline"]
     assert [st[0] for st in model.stages] == before         # the pipeline on screen is untouched
