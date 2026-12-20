@@ -147,6 +147,23 @@ def test_a_dump_that_is_not_json_is_a_verdict_not_a_traceback(tmp_path, side, ra
     assert line[0].startswith("NG: %s 側" % side) and str(bad) in line[0] and "--dump" in line[0], line
 
 
+def test_the_ng_line_survives_a_cp932_pipe(tmp_path):
+    """On a Japanese Windows, output sent to a pipe or a file is cp932, which has no U+2014 (the dash in the fix
+    text). The NG line was lost to a UnicodeEncodeError (R2-failclosed-3). It is printed, and the gate stays shut."""
+    pa, pb = tmp_path / "a.json", tmp_path / "b.json"
+    pa.write_text(json.dumps(CLEAN), encoding="utf-8")
+    b = dict(CLEAN)
+    del b["guide_present"]
+    pb.write_text(json.dumps(b), encoding="utf-8")
+    r = subprocess.run([sys.executable, TOOL, "--compare", str(pa), str(pb)], capture_output=True, text=True,
+                       encoding="cp932", errors="replace", timeout=600,
+                       env=_env(tmp_path, PYTHONUTF8="0", PYTHONIOENCODING="cp932"))
+    assert r.returncode == 1 and "Traceback" not in r.stderr, (r.stdout, r.stderr)
+    line = [t for t in r.stdout.splitlines() if t.startswith("NG:")]
+    assert len(line) == 1, r.stdout
+    assert line[0].startswith("NG: wheel 側") and "guide_present" in line[0] and "--dump" in line[0], line
+
+
 # ---- the side that makes guide_present: --dump's own detection of fullseye/llms.txt ------------------------------- #
 # The child loads the tool from its file and runs _dump() with small stand-ins for the registry modules (fullseye,
 # ops, ops3d, studio_assets), so the folder it inspects is a folder this test made. Nothing else is replaced.

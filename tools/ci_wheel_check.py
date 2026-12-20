@@ -498,6 +498,14 @@ def _package_data(wheel: str, repo: str = "") -> int:
 
 
 def main(argv=None) -> int:
+    # 日本語の Windows でパイプやファイルへ流すと stdout は cp932 になり、NG の文の「——」(U+2014)で
+    # UnicodeEncodeError になって、原因と直し方が消えていた(R2-failclosed-3)。符号化はそのままにし、
+    # 表せない文字だけを \uXXXX にして、表示で落ちないようにする。
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError):
+            pass
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dump", metavar="OUT")
     ap.add_argument("--compare", nargs=2, metavar=("EDITABLE", "WHEEL"))
