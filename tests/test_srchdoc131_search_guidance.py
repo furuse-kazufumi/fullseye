@@ -83,6 +83,20 @@ def test_search_step_claims_hold_for_the_cli():
     assert hits and int(hits[1]) >= 1
 
 
+def test_search_step_says_names_use_halcon_spellings(first_run):
+    # R1-handson-3: "subpixel" finds no ``*_sub_pix`` op; the names are spelled the HALCON way
+    en, ja = first_run.SEARCH.expected.en, first_run.SEARCH.expected.ja
+    assert "HALCON-style spellings" in en and "`sub_pix`" in en, en
+    assert "HALCON 流の綴り" in ja and "`sub_pix`" in ja, ja
+    assert "HALCON-style spellings" in _flat((REPO / "fullseye" / "llms.txt").read_text(encoding="utf-8"))
+    halcon = _run("-m", "fullseye", "ops", "--search", "sub_pix")
+    assert re.search(r"^edges_sub_pix ", halcon, re.M), halcon[-2000:]
+    plain = _run("-m", "fullseye", "ops", "--search", "subpixel")
+    count = lambda out: int(re.search(r"--- (\d+) ops match ---", out)[1])
+    assert count(plain) < count(halcon), (count(plain), count(halcon))
+    assert not re.search(r"^edges_sub_pix ", plain, re.M)
+
+
 # --- first_run.py: the RAG step (``fullseye-rag search``) -----------------------------------------
 
 def test_rag_step_names_the_languages_of_the_search_index(first_run):

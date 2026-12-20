@@ -49,7 +49,7 @@ fullseye ops --search gaussian
 fullseye has gaussian
 ```
 
-**Expected**  Search returns matches across the operator tiers. It matches part of an operator name, HALCON name or category, so search for one English word. The `has` command needs the exact name and shows the operator's input and output sorts and how to call it.
+**Expected**  Search returns matches across the operator tiers. It matches part of an operator name, HALCON name or category, so search for one English word. Names use HALCON-style spellings such as `sub_pix` for subpixel. The `has` command needs the exact name and shows the operator's input and output sorts and how to call it.
 
 **If it differs**  Zero matches does not mean the operator is absent. Japanese finds nothing here and phrases rarely match: try one English word, or describe the task with `fullseye-rag search "remove noise"`, which also takes Japanese. Check the required backend and match each output sort to the next input sort.
 

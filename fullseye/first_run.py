@@ -58,8 +58,8 @@ STUDIO = Step(
 SEARCH = Step(
     Text("Find an operator and check its contract", "演算子を探して契約を確認する"),
     ("fullseye ops --search gaussian", "fullseye has gaussian"),
-    Text("Search returns matches across the operator tiers. It matches part of an operator name, HALCON name or category, so search for one English word. The `has` command needs the exact name and shows the operator's input and output sorts and how to call it.",
-         "検索は全層を対象に、演算子の名前・HALCON 名・分類の一部を照合します。英語の 1 語で探します。`has` は正確な名前で引き、演算子の入出力型と呼び出し方を表示します。"),
+    Text("Search returns matches across the operator tiers. It matches part of an operator name, HALCON name or category, so search for one English word. Names use HALCON-style spellings such as `sub_pix` for subpixel. The `has` command needs the exact name and shows the operator's input and output sorts and how to call it.",
+         "検索は全層を対象に、演算子の名前・HALCON 名・分類の一部を照合します。英語の 1 語で探します。名前は HALCON 流の綴りです(例: サブピクセルは `sub_pix`)。`has` は正確な名前で引き、演算子の入出力型と呼び出し方を表示します。"),
     Text("Zero matches does not mean the operator is absent. Japanese finds nothing here and phrases rarely match: try one English word, or describe the task with `fullseye-rag search \"remove noise\"`, which also takes Japanese. Check the required backend and match each output sort to the next input sort.",
          "0 件は演算子が無いという意味ではありません。ここでは日本語は当たらず、2 語以上もほとんど当たりません。英語の 1 語にするか、`fullseye-rag search \"ノイズ除去\"` のようにやりたい事を言葉で探します。必要なバックエンドと、前段の出力型と次段の入力型が合うかを確認します。"),
 )
