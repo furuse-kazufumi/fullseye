@@ -26,7 +26,7 @@ LLMS_TXT = REPO / "fullseye" / "llms.txt"
 # lower-case only: FULLSEYE_MCP_PROFILE and other environment variables are not tools.
 _TOOL_RE = re.compile(r"(?<![A-Za-z0-9_])fullseye_[a-z0-9_]+")
 
-# Lower bounds measured on 2026-12-20 (each SKILL.md names 9 distinct tools, llms.txt 24).
+# Lower bounds measured on 2026-12-20 (each SKILL.md names 10 distinct tools, llms.txt 24).
 # They are floors, not exact counts: adding a tool name to a text must not break the test,
 # but losing most of them (empty file, wrong path, regex broken) must.
 MIN_SKILL_NAMES = 8
@@ -107,6 +107,38 @@ def test_skill_scopes_no_tool_lists_them_all_to_mcp(server):
                          env=env, timeout=300)
     assert out.returncode == 0, out.stderr[-2000:]
     assert "--- %d ops match ---" % every in out.stdout, out.stdout[-500:]
+
+
+def test_skill_and_llms_give_the_same_order_after_the_search():
+    # R1-handson-6: SKILL.md said "search with find_ops (or plan), then follow the order below" and the
+    # order below began with plan; llms.txt said find_ops, then describe or op_cards. A reader could not
+    # tell whether plan is a step after find_ops. Both now give one order: find_ops or plan (when the
+    # input and goal sorts are known), then op_cards (or describe for one op), validate, pipeline.
+    import fullseye.first_run as first_run
+
+    def flat(text: str) -> str:
+        return " ".join(text.split())
+
+    passages = {}
+    for path in SKILL_FILES:
+        text = flat(path.read_text(encoding="utf-8"))
+        assert "Prefer `fullseye_plan` →" not in text, path
+        start = text.index("# Typed op selection")
+        passages[str(path)] = text[start:text.index("Treat unmeasured timing", start)]
+    workflow = flat(first_run.AGENT_WORKFLOW.en)
+    assert workflow in flat(LLMS_TXT.read_text(encoding="utf-8"))
+    passages["AGENT_WORKFLOW.en"] = workflow
+    order = ("`fullseye_find_ops`", "`fullseye_plan`", "`fullseye_op_cards`", "`fullseye_validate_pipeline`",
+             "`fullseye_pipeline`")
+    for where, passage in passages.items():
+        found = [passage.find(name) for name in order]
+        assert -1 not in found and found == sorted(found), (where, dict(zip(order, found)), passage)
+        assert "when the input and goal sorts are known" in passage, (where, passage)
+        assert "`fullseye_describe`" in passage, (where, passage)
+    ja = flat(first_run.AGENT_WORKFLOW.ja)
+    found = [ja.find(name) for name in order]
+    assert -1 not in found and found == sorted(found), (dict(zip(order, found)), ja)
+    assert "入力と欲しい型が分かっている時" in ja, ja
 
 
 def test_rag_setup_language_lists_match_the_search_index():

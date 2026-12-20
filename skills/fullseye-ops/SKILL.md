@@ -159,10 +159,12 @@ graphics windows the user can inspect; programs can open and place multiple wind
 (`dev_open_window` etc. — see `docs/HDEVELOP_DEV_OPS.md` and `docs/STUDIO_GUIDE.md`).
 # Typed op selection
 
-Before execution, search with `fullseye_find_ops` (or `fullseye_plan` when the sorts are known), then follow the order below.
+Before execution, follow the numbered order above: `fullseye_find_ops` (the task in words) or `fullseye_plan`
+(when the input and goal sorts are known; it replaces the search, it is not a step after it), then
+`fullseye_op_cards` (or `fullseye_describe` for one op), `fullseye_validate_pipeline` and `fullseye_pipeline`.
 Treat unmeasured timing or undocumented guidance as unknown; do not infer it.
 
-Prefer `fullseye_plan` → `fullseye_op_cards` → `fullseye_validate_pipeline`. Use the minimal MCP profile
+Use the minimal MCP profile
 (`FULLSEYE_MCP_PROFILE=minimal`) for small contexts; it omits `fullseye_search_ops`,
 `fullseye_make_task`, `fullseye_score_pipeline` and `fullseye_choose`, and does not advertise
 `budget_tokens` (still accepted). `choose` filters measured facts and does not rank incomparable candidates. Pattern data with
