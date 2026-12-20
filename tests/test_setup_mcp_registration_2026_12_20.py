@@ -472,3 +472,86 @@ def test_collect_env_reads_the_claude_settings_once(monkeypatch, tmp_path):
 def test_scripts_dir_is_the_running_interpreters_scripts_path():
     import sysconfig
     assert setup_cmd._mcp_scripts_dir() == Path(sysconfig.get_path("scripts"))
+
+
+# --------------------------------------------------------------------------- R1 review: the shown lines name the absolute target
+# setup が表示する ``claude mcp add`` の行(引数なしの案内と、Claude Code が無い時の手書きの案内)は、
+# 登録に使う ``mcp_server_command()`` と同じ絶対パスでなければならない。1.3.0 では表示の文が登録と
+# 別に手で書かれていて食い違った(R1-tests-1)。行全体を比べ、相対の ``python`` や裸の ``fullseye-mcp.exe`` を落とす。
+def _shown_add_lines(script: Path, with_script: bool):
+    from fullseye.shellquote import quote_powershell_arg
+    head = "claude mcp add --scope user fullseye -- "
+    module = head + " ".join([quote_powershell_arg(os.path.abspath(sys.executable)), "-P", "-m", "fullseye.mcp"])
+    if not with_script:
+        return [module]
+    return [head + quote_powershell_arg(str(script)), "or: " + module]
+
+
+@pytest.mark.parametrize("with_script", [True, False])
+@pytest.mark.parametrize("lang", sorted(setup_cmd.M))
+def test_guidance_add_lines_name_the_absolute_target(monkeypatch, tmp_path, lang, with_script):
+    script = _fake_scripts(monkeypatch, tmp_path / "Scripts", with_script=with_script)
+    lines = [x.strip() for x in setup_cmd.guidance(lang).splitlines() if "mcp add" in x]
+    assert lines == _shown_add_lines(script, with_script)
+
+
+@pytest.mark.parametrize("with_script", [True, False])
+@pytest.mark.parametrize("lang", sorted(setup_cmd.M))
+def test_manual_add_lines_name_the_absolute_target(monkeypatch, tmp_path, lang, with_script):
+    script = _fake_scripts(monkeypatch, tmp_path / "Scripts", with_script=with_script)
+    rc, out = _setup(["--yes", "--lang", lang], info=_info(claude=False))
+    assert rc == 0
+    lines = [x.strip() for x in out.splitlines() if "mcp add" in x]
+    assert lines == _shown_add_lines(script, with_script), out
+
+
+# --------------------------------------------------------------------------- R1 review: reading never rewrites ~/.claude.json
+# 依頼文 4.: 既にある登録は書き換えない・消さない。collect_env は setup のたび(--dry-run を含む)と
+# 初回の案内で呼ばれるので、設定ファイルのバイト列が前後で同じことを確かめる(R1-tests-2)。
+def _settings_with_everything(cwd: Path) -> bytes:
+    data = {"mcpServers": {"fullseye": {"command": "abs"}, "other": {"command": "x"}},
+            "projects": {cwd.as_posix(): _project_entry("fullseye-mcp"),
+                         "C:/elsewhere": {"mcpServers": {"another": {"command": "y"}}}},
+            "someUserSetting": 1}
+    return json.dumps(data, indent=2).encode("utf-8")
+
+
+def test_reading_the_claude_settings_never_rewrites_them(monkeypatch, tmp_path):
+    cwd = tmp_path / "proj"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    home = tmp_path / "home"
+    home.mkdir()
+    raw = _settings_with_everything(cwd)
+    (home / ".claude.json").write_bytes(raw)
+    assert setup_cmd._stale_local_mcp(home, cwd) is True
+    assert setup_cmd._mcp_registered(home) is True
+    info = setup_cmd.collect_env(home)
+    assert info["mcp"] is True and info["mcp_local_stale"] is True
+    assert (home / ".claude.json").read_bytes() == raw
+    assert sorted(p.name for p in home.iterdir()) == [".claude.json"]
+
+
+@pytest.mark.parametrize("argv", [["--yes", "--dry-run"], ["--yes"]])
+def test_setup_run_leaves_the_claude_settings_file_byte_for_byte(monkeypatch, tmp_path, argv):
+    cwd = tmp_path / "proj"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    home = tmp_path / "home"
+    home.mkdir()
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(home))
+    raw = _settings_with_everything(cwd)
+    (home / ".claude.json").write_bytes(raw)
+    _fake_claude(monkeypatch)
+    _fake_scripts(monkeypatch, tmp_path / "Scripts", with_script=True)
+    calls = []
+    out = io.StringIO()
+    rc = setup_cmd.main(
+        argv + ["--lang", "en"], is_tty=False, out=out, cuda_fn=lambda: False,
+        run_fn=lambda cmd: 0, mcp_fn=lambda cmd: (calls.append(cmd), 0)[1],
+        shortcuts_fn=lambda desktop: [], rag_fn=lambda: "skill", launch_fn=lambda: None)
+    assert rc == 0, out.getvalue()
+    assert "claude mcp remove fullseye -s local" in out.getvalue()
+    assert calls == []                          # fullseye is already in the user scope
+    assert (home / ".claude.json").read_bytes() == raw
