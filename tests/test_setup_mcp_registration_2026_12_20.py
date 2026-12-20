@@ -264,3 +264,49 @@ def test_setup_never_removes_or_rewrites_existing_registrations(monkeypatch, tmp
     _setup(["--yes", "--lang", "en"], info=_info(mcp=False, claude=True, stale=True), mcp_calls=calls)
     assert len(calls) == 1 and calls[0][1:4] == ["mcp", "add", "--scope"]
     assert not any("remove" in c for c in calls)
+
+
+# --------------------------------------------------------------------------- shapes written by the real Claude Code
+# M2(2026-12-20)の端から端までの確認で、Claude Code 2.1.351 が偽の home の ``~/.claude.json`` に
+# 実際に書いた形をそのまま写した。フォルダ名に日本語と空白を含めた。キーは ``E:/x/y`` の形(前向きの斜線)。
+# Shapes recorded from Claude Code 2.1.351 in the M2 sandbox (user-scope add, then a 1.3.0-style local add).
+def _recorded_server(command):
+    return {"type": "stdio", "command": command, "args": [], "env": {}}
+
+
+def _recorded_settings(tmp_path, *, user=True, local_command="fullseye-mcp"):
+    setup_dir, other, stale = tmp_path / "作業 dir", tmp_path / "other_project", tmp_path / "stale_project"
+    for folder in (setup_dir, other, stale):
+        folder.mkdir()
+    data = {"projects": {
+        setup_dir.as_posix(): {"hasTrustDialogAccepted": True},
+        other.as_posix(): {"hasTrustDialogAccepted": True},
+        stale.as_posix(): {"hasTrustDialogAccepted": True, "mcpServers": (
+            {"fullseye": _recorded_server(local_command)} if local_command else {})},
+    }}
+    if user:
+        data["mcpServers"] = {"fullseye": _recorded_server(str(tmp_path / "venv" / "Scripts" / SCRIPT_NAME))}
+    _write_claude_json(tmp_path / "home", data)
+    return tmp_path / "home", setup_dir, other, stale
+
+
+def test_recorded_claude_code_settings_after_the_new_setup(tmp_path):
+    home, setup_dir, other, stale = _recorded_settings(tmp_path)
+    assert setup_cmd._mcp_registered(home) is True
+    assert setup_cmd._stale_local_mcp(home, setup_dir) is False
+    assert setup_cmd._stale_local_mcp(home, other) is False
+    assert setup_cmd._stale_local_mcp(home, stale) is True        # 1.3.0 の local 登録が残るフォルダだけ
+
+
+def test_recorded_claude_code_settings_left_by_the_old_setup_are_not_registered(tmp_path):
+    # 1.3.0 の setup だけを回した後: local の登録しか無い。新しい setup は user スコープに登録し直す必要がある。
+    home, _setup_dir, _other, stale = _recorded_settings(tmp_path, user=False)
+    assert setup_cmd._mcp_registered(home) is False
+    assert setup_cmd._stale_local_mcp(home, stale) is True
+
+
+def test_recorded_claude_code_settings_after_removing_the_local_entry(tmp_path):
+    # ``claude mcp remove fullseye -s local`` の後、Claude Code は空の mcpServers を残す。
+    home, _setup_dir, _other, stale = _recorded_settings(tmp_path, local_command=None)
+    assert setup_cmd._mcp_registered(home) is True
+    assert setup_cmd._stale_local_mcp(home, stale) is False
