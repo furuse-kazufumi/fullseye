@@ -32,16 +32,27 @@ READ = [("editable", k) for k in ("py_modules_declared", "root_modules", "failed
                                "icons_missing", "unshipped_present")]
 
 
-def _run(*args, cwd=None):
+def _env(tmp_path, **extra):
+    """The child's env, with its TEMP under ``tmp_path``. The tool moves into a new ``mkdtemp`` folder each time it
+    loads and leaves it there; without this, one run of this file left 48 empty fs_wheelcheck_* folders in the
+    machine's TEMP (R2-regress-3). pytest removes ``tmp_path`` with its old base folders."""
+    tmp = tmp_path / "child_tmp"
+    tmp.mkdir(exist_ok=True)
+    env = dict(os.environ, PYTHONUTF8="1", TEMP=str(tmp), TMP=str(tmp), TMPDIR=str(tmp))
+    env.update(extra)
+    return env
+
+
+def _run(tmp_path, *args):
     return subprocess.run([sys.executable, TOOL, *args], capture_output=True, text=True, encoding="utf-8",
-                          timeout=600, cwd=cwd, env=dict(os.environ, PYTHONUTF8="1"))
+                          timeout=600, env=_env(tmp_path))
 
 
 def _compare(tmp_path, a, b):
     pa, pb = tmp_path / "a.json", tmp_path / "b.json"
     pa.write_text(json.dumps(a), encoding="utf-8")
     pb.write_text(json.dumps(b), encoding="utf-8")
-    return _run("--compare", str(pa), str(pb))
+    return _run(tmp_path, "--compare", str(pa), str(pb))
 
 
 def test_two_clean_dumps_pass(tmp_path):
@@ -49,6 +60,8 @@ def test_two_clean_dumps_pass(tmp_path):
     r = _compare(tmp_path, dict(CLEAN), dict(CLEAN))
     assert r.returncode == 0, r.stdout + r.stderr
     assert "OK:" in r.stdout
+    # The folder the tool moved into is under this test's tmp_path, not in the machine's TEMP (R2-regress-3).
+    assert len(list((tmp_path / "child_tmp").glob("fs_wheelcheck_*"))) == 1
 
 
 @pytest.mark.parametrize("side,key", READ)
@@ -139,7 +152,7 @@ def _dump(tmp_path, name, guide):
     pkg, assets = _fake_install(tmp_path / name, guide)
     out = tmp_path / (name + ".json")
     r = subprocess.run([sys.executable, "-c", _CHILD, TOOL, str(pkg), str(assets), str(out)], capture_output=True,
-                       text=True, encoding="utf-8", timeout=600, env=dict(os.environ, PYTHONUTF8="1"))
+                       text=True, encoding="utf-8", timeout=600, env=_env(tmp_path))
     assert r.returncode == 0, r.stdout + r.stderr
     return out, json.loads(out.read_text(encoding="utf-8"))
 
@@ -158,9 +171,9 @@ def test_dumps_of_one_version_pass_and_a_missing_guide_is_refused(tmp_path):
     a, data_a = _dump(tmp_path, "editable", b"guide\n")
     b, _ = _dump(tmp_path, "wheel", b"guide\n")
     assert set(data_a) >= {k for _side, k in READ}, sorted(data_a)          # --dump writes every key that is read
-    r = _run("--compare", str(a), str(b))
+    r = _run(tmp_path, "--compare", str(a), str(b))
     assert r.returncode == 0, r.stdout + r.stderr
     for name, guide in (("no_guide", None), ("empty_guide", b"")):
         c, _ = _dump(tmp_path, name, guide)
-        r = _run("--compare", str(a), str(c))
+        r = _run(tmp_path, "--compare", str(a), str(c))
         assert r.returncode == 1 and "llms.txt" in r.stdout, (name, r.stdout, r.stderr)
