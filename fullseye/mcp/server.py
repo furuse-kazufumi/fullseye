@@ -204,7 +204,8 @@ TOOLS: dict[str, dict] = {
             "fullseye の op を名前の一部で探す。名前・HALCON 名・カテゴリ・次元・層の部分一致で、英語の識別子だけを見る(例: gauss、telecentric)。"
             "返り値の sources が出どころ: index=機械可読索引 / registry=fullseye_apply で"
             "実行できる / ledger=型付き台帳 / note=知識層ノートあり / facade=import fullseye で"
-            "呼べる関数。by_sources に層別の内訳が出る。日本語ややりたい事の文では当たらないので fullseye_find_ops を使う。0 件は op が無いという意味ではない。truncated が真なら limit(既定 20、最大 100)を上げる。"),
+            "呼べる関数。by_sources に層別の内訳が出る。日本語ややりたい事の文では当たらないので fullseye_find_ops を使う。0 件は op が無いという意味ではない。truncated が真なら limit(既定 20、最大 100)を上げる。"
+            "層の名前にも当たる(例: edge は ledger に含まれ、台帳の op が全部当たる)。total が最大を大きく超える時は、limit でなく語を足すか source・in_sort で絞る。"),
         "inputSchema": {
             "type": "object",
             "properties": {

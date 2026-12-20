@@ -232,6 +232,28 @@ def test_python_search_ops_is_said_to_be_the_meaning_search(server, catalog):
     assert names["total"] == 0, names["total"]
 
 
+def test_search_ops_description_says_tier_names_match_and_how_to_narrow(server, catalog):
+    # R1-handson-4: "edge" also matches the tier name "ledger", so every typed-ledger op is a hit
+    # and raising ``limit`` only adds ledger rows. The description says so and how to narrow.
+    from fullseye.mcp.handles import HandleStore
+
+    text = server.TOOLS["fullseye_search_ops"]["description"]
+    assert "edge は ledger に含まれ" in text and "source・in_sort で絞る" in text, text
+    store = HandleStore(roots=[])
+
+    def total(args):
+        result = server.call_tool("fullseye_search_ops", args, catalog, store)
+        assert not result.get("isError"), result
+        return result["structuredContent"]["total"]
+
+    ledger = total({"query": "ledger"})
+    edge = total({"query": "edge", "limit": server.MAX_SEARCH_LIMIT})
+    assert ledger > server.MAX_SEARCH_LIMIT and edge >= ledger, (ledger, edge)
+    for narrower in ({"query": "edge sub"}, {"query": "edge", "source": "registry"},
+                     {"query": "edge", "in_sort": "image"}):
+        assert 1 <= total(narrower) < edge, narrower
+
+
 def test_find_ops_description_says_when_retry_runs_and_zero_is_not_absence(server):
     text = server.TOOLS["fullseye_find_ops"]["description"]
     for cue in ("数千", "retry_queries", "retry_ops", "in_sort", "out_sort", "0 件は op が無いという意味ではない",
