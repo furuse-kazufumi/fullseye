@@ -135,6 +135,9 @@ M = {
         "mcp_ex": "MCP の設定(Claude Code):",
         "mcp_auto": "Claude Code が見つかったので MCP を登録する",
         "mcp_manual": "Claude Code が見つからないため、MCP の登録コマンドだけを表示する",
+        "mcp_cmd_unsafe": ("Claude Code は見つかったが、MCP は自動では登録しない: パスに cmd.exe が特別に読む文字"
+                           "(& など)があり、claude.cmd に渡すとパスがそこで切れるため。"
+                           "下の JSON を Claude Code の設定に足すか、その文字を含まないフォルダに入れ直す"),
         "p_mcp": "MCP を登録する(Claude Code の user スコープ %s。どのフォルダでも使える)",
         "did_mcp": "MCP を登録した",
         "fail_mcp": "MCP の登録に失敗: %s",
@@ -210,6 +213,10 @@ M = {
         "mcp_ex": "MCP setup (Claude Code):",
         "mcp_auto": "Claude Code was found; register MCP",
         "mcp_manual": "Claude Code was not found; show the MCP command only",
+        "mcp_cmd_unsafe": ("Claude Code was found, but MCP is not registered automatically: a path has a character "
+                           "that cmd.exe treats specially (such as &), and claude.cmd would cut the path there. "
+                           "Add the JSON below to the Claude Code settings, or reinstall into a folder without "
+                           "that character"),
         "p_mcp": "register MCP (Claude Code user scope in %s, used from every folder)",
         "did_mcp": "registered MCP",
         "fail_mcp": "could not register MCP: %s",
@@ -624,6 +631,23 @@ def _claude_add_args(target: Sequence[str], claude: str = "claude") -> List[str]
     return [claude, "mcp", "add", "--scope", "user", "fullseye", "--", *target]
 
 
+# cmd.exe が引数の中で特別に読む文字。.cmd/.bat(npm の claude.cmd など)は cmd.exe を通って起動するので、
+# 引数にこれがあると、パスがそこで切れたり、後ろが別のコマンドとして走ったりする(BatBadBut の型)。
+# Characters cmd.exe interprets in the arguments of a .cmd/.bat launcher: an unquoted & cuts the path there and
+# runs the rest as another command; % and ! expand variables even inside quotes; " and ^ change the quoting.
+_CMD_SPECIAL = frozenset('&|<>^%!"()\r\n')
+
+
+def _cmd_shim_would_split(cmd: Sequence[str]) -> bool:
+    """``cmd[0]`` が .cmd/.bat で、どこかに cmd.exe の特別な文字があるか / a .cmd/.bat launch cmd.exe would re-parse.
+
+    True の時は実行しない(fail-closed)。.exe は cmd.exe を通らないので対象外。
+    """
+    if not cmd or Path(cmd[0]).suffix.lower() not in (".cmd", ".bat"):
+        return False
+    return any(ch in _CMD_SPECIAL for part in cmd for ch in part)
+
+
 def mcp_add_command() -> Optional[List[str]]:
     """Claude Code 用の MCP 登録コマンド(user スコープ・絶対パス)。``claude`` が無ければ None。
 
@@ -796,6 +820,12 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
     # Tests and embedders must explicitly report Claude Code as present; never let a
     # host executable turn a fake setup run into a real ~/.claude.json mutation.
     mcp_cmd = mcp_add_command() if "ai" in uses and not info["mcp"] and info.get("claude", False) else None
+    # npm の claude.cmd は cmd.exe を通るので、パスに & などがあると cmd.exe がそこで切り、後ろを別のコマンドとして
+    # 走らせうる。その時は実行せず、JSON の手順だけを出す(fail-closed)。
+    # Never run a .cmd launcher whose arguments cmd.exe would re-parse; show the JSON instead.
+    mcp_unsafe = bool(mcp_cmd) and _cmd_shim_would_split(mcp_cmd)
+    if mcp_unsafe:
+        mcp_cmd = None
 
     plan = []
     if do_pip:
@@ -866,12 +896,13 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
             say("  " + m["mcp_auto"])
             say("  " + render_powershell_command(mcp_cmd))
         else:
-            say("  " + m["mcp_manual"])
+            say("  " + m["mcp_cmd_unsafe" if mcp_unsafe else "mcp_manual"])
             target = mcp_server_command()
             module = _mcp_module_command()
-            say("  " + render_powershell_command(_claude_add_args(target)))
-            if target != module:
-                say("  or: " + render_powershell_command(_claude_add_args(module)))
+            if not mcp_unsafe:      # 同じ claude.cmd を通る手書きのコマンドは出さない / it would hit the same cmd.exe
+                say("  " + render_powershell_command(_claude_add_args(target)))
+                if target != module:
+                    say("  or: " + render_powershell_command(_claude_add_args(module)))
             # ASCII だけで書く: UTF-8 でない出力(cp932 など)でも、貼れば元のパスに戻る / survives any encoding
             say("  " + json.dumps({"mcpServers": {"fullseye": {"command": target[0], "args": target[1:]}}},
                                   ensure_ascii=True))

@@ -756,3 +756,81 @@ def test_old_registration_note_names_the_form_not_a_version(lang):
     assert "setup" not in note, note
     assert "fullseye-mcp" in note and "local" in note
     assert "claude mcp remove fullseye -s local" in note
+
+
+# --------------------------------------------------------------------------- claude.cmd and cmd.exe (N3)
+# npm の claude.cmd は cmd.exe を通る。cmd.exe は引数を読み直すので、パスの & で切れて後ろが別のコマンドになる。
+NPM_CLAUDE = str(Path(os.sep, "fake-npm", "claude.cmd"))
+# Windows のフォルダ名に使える特別な文字だけ(| < > " は名前に使えないので、下の関数の試験で見る)
+FOLDER_SPECIALS = ["R&D", "a^b", "100%", "a!b", "a(1)"]
+
+
+@pytest.mark.parametrize("folder", FOLDER_SPECIALS)
+@pytest.mark.parametrize("lang", sorted(setup_cmd.M))
+def test_claude_cmd_is_not_run_when_the_path_has_a_cmd_special_character(monkeypatch, tmp_path, folder, lang):
+    _fake_claude(monkeypatch, NPM_CLAUDE)
+    script = _fake_scripts(monkeypatch, tmp_path / folder / "Scripts", with_script=True)
+    calls = []
+    rc, out = _setup(["--yes", "--lang", lang], info=_info(claude=True), mcp_calls=calls)
+    assert rc == 0
+    assert calls == []
+    assert setup_cmd.M[lang]["mcp_cmd_unsafe"] in out, out
+    assert setup_cmd.M[lang]["mcp_auto"] not in out, out
+    assert "claude mcp add" not in out, out      # a hand-run add would go through the same claude.cmd
+    line = next(x for x in out.splitlines() if '"mcpServers"' in x)
+    assert json.loads(line.strip())["mcpServers"]["fullseye"]["command"] == str(script)
+
+
+@pytest.mark.parametrize("folder", ["Taro Yamada", "plain"])
+def test_claude_cmd_with_an_ordinary_path_is_still_run(monkeypatch, tmp_path, folder):
+    _fake_claude(monkeypatch, NPM_CLAUDE)
+    script = _fake_scripts(monkeypatch, tmp_path / folder / "Scripts", with_script=True)
+    calls = []
+    rc, out = _setup(["--yes", "--lang", "en"], info=_info(claude=True), mcp_calls=calls)
+    assert rc == 0
+    assert calls == [[NPM_CLAUDE, "mcp", "add", "--scope", "user", "fullseye", "--", str(script)]]
+    assert setup_cmd.M["en"]["mcp_cmd_unsafe"] not in out, out
+
+
+def test_claude_exe_is_run_even_when_the_path_has_an_ampersand(monkeypatch, tmp_path):
+    # claude.exe は cmd.exe を通らないので、& はそのまま 1 つの引数として届く
+    _fake_claude(monkeypatch, CLAUDE)
+    script = _fake_scripts(monkeypatch, tmp_path / "R&D" / "Scripts", with_script=True)
+    calls = []
+    rc, _out = _setup(["--yes", "--lang", "en"], info=_info(claude=True), mcp_calls=calls)
+    assert rc == 0
+    assert calls == [[CLAUDE, "mcp", "add", "--scope", "user", "fullseye", "--", str(script)]]
+
+
+@pytest.mark.parametrize("special", sorted(set('&|<>^%!"()') | {"\r", "\n"}))
+@pytest.mark.parametrize("launcher", ["claude.cmd", "claude.CMD", "claude.bat"])
+def test_cmd_special_characters_anywhere_in_a_cmd_launch_are_unsafe(launcher, special):
+    target = "C:\\x\\a" + special + "b\\fullseye-mcp.exe"
+    assert setup_cmd._cmd_shim_would_split(["C:\\npm\\" + launcher, "mcp", "add", "--", target])
+    # the launcher's own folder goes through cmd.exe too
+    assert setup_cmd._cmd_shim_would_split(["C:\\n" + special + "m\\" + launcher, "mcp", "add", "--", "C:\\ok.exe"])
+
+
+@pytest.mark.parametrize("cmd", [
+    ["C:\\npm\\claude.cmd", "mcp", "add", "--scope", "user", "fullseye", "--", "C:\\Users\\Taro Yamada\\x.exe"],
+    ["C:\\bin\\claude.exe", "mcp", "add", "--", "C:\\R&D\\x.exe"],
+    ["/usr/local/bin/claude", "mcp", "add", "--", "/home/r&d/x"],
+    [],
+])
+def test_launches_that_cmd_exe_does_not_reparse_are_safe(cmd):
+    assert not setup_cmd._cmd_shim_would_split(cmd)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="cmd.exe only")
+def test_a_path_with_a_space_reaches_a_real_cmd_launcher_whole(tmp_path):
+    # The guard lets a path with spaces through: make sure cmd.exe really hands it over in one piece.
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    shim = folder / "claude.cmd"
+    shim.write_bytes(b'@echo off\r\necho [%*]>"%~dp0args.txt"\r\n')
+    target = str(tmp_path / "Taro Yamada" / "Scripts" / "fullseye-mcp.exe")
+    cmd = [str(shim), "mcp", "add", "--scope", "user", "fullseye", "--", target]
+    assert not setup_cmd._cmd_shim_would_split(cmd)
+    assert setup_cmd._default_run(cmd) == 0
+    seen = (folder / "args.txt").read_text(errors="replace").strip()
+    assert seen == '[mcp add --scope user fullseye -- "%s"]' % target, seen
