@@ -109,7 +109,8 @@ the summary in the query's language and the note path — open that note next. T
 Japanese, so grepping them for an English/German/Chinese/Korean word often finds nothing; this
 search does. It does not know synonyms: if the hits are thin, rephrase or use English, or raise
 `limit` (up to 100), then fall back to the grep recipes below. Zero hits does not mean the op is
-absent: there are thousands of ops and no tool lists them all. The name-only entries (MCP
+absent: there are thousands of ops and no MCP tool lists them all (the shell
+`fullseye ops --include-ledger` and `fullseye.list_ops(include_ledger=True)` do). The name-only entries (MCP
 `fullseye_search_ops`, `fullseye ops --search <word>`, exact-name `fullseye has <op>`) match
 English identifiers only, so use one English word there and use this search for Japanese or
 phrases.

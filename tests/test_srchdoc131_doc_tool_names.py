@@ -85,6 +85,30 @@ def test_skill_list_ops_example_uses_a_real_keyword():
     assert "include_ledger" in inspect.signature(fullseye.list_ops).parameters
 
 
+def test_skill_scopes_no_tool_lists_them_all_to_mcp(server):
+    # R1-handson-1 / R1-docs-2: "no tool lists them all" was false for the shell and Python
+    # (``fullseye ops --include-ledger`` and ``list_ops(include_ledger=True)`` list every op).
+    # Only MCP has no tool that lists them all (its searches stop at MAX_SEARCH_LIMIT rows).
+    import subprocess
+    import sys
+    import fullseye
+
+    for path in SKILL_FILES:
+        flat = " ".join(path.read_text(encoding="utf-8").split())
+        assert "no tool lists them all" not in flat.replace("no MCP tool lists them all", ""), path
+        assert "no MCP tool lists them all" in flat, path
+        assert "`fullseye ops --include-ledger`" in flat and "`fullseye.list_ops(include_ledger=True)`" in flat, path
+    every = len(fullseye.list_ops(include_ledger=True))
+    assert every > 10 * server.MAX_SEARCH_LIMIT, every
+    env = dict(__import__("os").environ, PYTHONIOENCODING="utf-8", FULLSEYE_LANG="en")
+    env["PYTHONPATH"] = str(REPO) + (__import__("os").pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    out = subprocess.run([sys.executable, "-m", "fullseye", "ops", "--include-ledger"], cwd=REPO,
+                         stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace",
+                         env=env, timeout=300)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert "--- %d ops match ---" % every in out.stdout, out.stdout[-500:]
+
+
 def test_rag_setup_language_lists_match_the_search_index():
     from fullseye.opsearch import LANGS
     assert len(LANGS) >= 7, LANGS
