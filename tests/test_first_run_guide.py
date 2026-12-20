@@ -335,6 +335,30 @@ def test_english_human_pages_are_ascii(pages):
         assert not odd, (mode, odd)
 
 
+@pytest.mark.parametrize("lang, pattern", [
+    ("en", r"Separate several folders with `(.)` on Windows and `(.)` elsewhere\."),
+    ("ja", r"複数のフォルダは Windows では `(.)`、それ以外では `(.)` で区切ります。"),
+])
+def test_guide_names_the_separator_the_server_splits_on(tmp_path, monkeypatch, lang, pattern):
+    """R2-tests-9: 案内の区切りの文(Windows は ``;``、それ以外は ``:``)が、サーバーの分け方と合う。
+
+    サーバー(``handles.default_roots``)は ``os.pathsep`` で分ける。違う字で区切ると、全体で 1 つの
+    無いフォルダになり、どのフォルダも読めない。この機械の側の字で 2 つのフォルダを渡し、両方が根になるのを見る。
+    """
+    from fullseye import first_run
+    from fullseye.mcp import handles
+
+    match = re.search(pattern, first_run.FILE_ACCESS[0].in_lang(lang))
+    assert match, first_run.FILE_ACCESS[0].in_lang(lang)
+    windows, elsewhere = match.groups()
+    assert (windows, elsewhere) == (";", ":")
+    separator = windows if os.name == "nt" else elsewhere
+    assert separator == os.pathsep
+    folders = [str(tmp_path / "a"), str(tmp_path / "b")]
+    monkeypatch.setenv(first_run.MCP_ROOT_ENV, separator.join(folders))
+    assert handles.default_roots()[1:] == folders
+
+
 def test_guide_shows_how_to_let_the_mcp_server_read_local_files(tmp_path):
     """R1-failclosed-1: 案内の設定のままでは、サーバーは同梱サンプルしか読めない。
 
