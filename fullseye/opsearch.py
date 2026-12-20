@@ -1848,6 +1848,23 @@ def _query_tokens(query: str, tokenizer=tokenize) -> tuple[list[str], list[str]]
     return q, _synonym_tokens(query, set(q), tokenizer=tokenizer)
 
 
+def _display_summary(row: dict, show: str) -> str:
+    """行に見せる要約(切る前)。今の順は ``s[show]`` → ``s.en`` → ``s.ja``。
+
+    日本語で見せる時(``show == "ja"``)、その文に日本語の文字が無く、索引の ``ja_summary`` に
+    日本語があれば ``ja_summary`` を見せる。表示の欄 ``s.ja`` に英語の原文が入っている op が
+    約 950 本あり、その全部に日本語の要約が ``ja_summary`` に既にある(FIND1、依頼文の追記 08:30)。
+    ``s.ja`` が日本語の op と、日本語以外で見せる時は今のまま。
+    """
+    summ = row.get("s") or {}
+    summary = summ.get(show) or summ.get("en") or summ.get("ja") or ""
+    if show == "ja" and not _CJK.search(summary):
+        ja_summary = row.get("ja_summary") or ""
+        if _CJK.search(ja_summary):
+            return ja_summary
+    return summary
+
+
 def _pick_lang(query: str, qtok: list, top_rows: list) -> str:
     """表示言語: ハングル → ko、仮名 → ja は文字で決まる。それ以外(漢字だけ・ラテン文字)は
     文字種では ja / zh / tw、en / de を分けられないので、**上位の op の要約のうち問い合わせの語を
@@ -2200,8 +2217,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         if ident in seen_identity:
             continue
         seen_identity.add(ident)
-        summ = r.get("s") or {}
-        summary = summ.get(show) or summ.get("en") or summ.get("ja") or ""
+        summary = _display_summary(r, show)
         summary = summary.replace("\n", " ")
         if len(summary) > 160:
             summary = summary[:157] + "..."
