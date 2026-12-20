@@ -36,7 +36,7 @@ python -m pip install fullseye
 fullseye-studio
 ```
 
-Studio shows the bundled coins image on first launch. Press Ctrl+O or use File > Open image to load your own.
+The first start can take a minute or two before the window appears, while Studio unpacks its help pages. Studio then shows the bundled coins image. Press Ctrl+O or use File > Open image to load your own.
 Use `python -m studio` if the Studio launcher is missing.
 
 - Find operators with `fullseye ops --search gaussian` and `fullseye has gaussian`.

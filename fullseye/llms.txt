@@ -36,7 +36,7 @@ fullseye-studio
 python -m studio
 ```
 
-**Expected**  Studio shows the bundled coins image on first launch. Press Ctrl+O or use File > Open image to load your own.
+**Expected**  The first start can take a minute or two before the window appears, while Studio unpacks its help pages. Studio then shows the bundled coins image. Press Ctrl+O or use File > Open image to load your own.
 
 **If it differs**  Use the second command if the Studio launcher is missing. If the window still fails to open, use the diagnosis step.
 

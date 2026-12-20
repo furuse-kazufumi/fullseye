@@ -809,3 +809,16 @@ def test_the_agent_guide_saves_an_output_image_through_the_cli():
         assert step.index("fullseye pipeline image.png result.png") < step.index("fullseye_export_json"), step
     llms = (Path(first_run.__file__).with_name("llms.txt")).read_text(encoding="utf-8")
     assert "To save an output image, run the same stages with the CLI" in llms
+
+
+def test_the_guide_says_the_first_studio_start_can_take_a_while():
+    """HO-4 (2026-12-20): the first `fullseye-studio` unpacks the help pages before the window appears (85 s measured on
+    an NVMe drive). The guide promised the coins image and said nothing of the wait, so a user could think the start
+    had failed. / 初回の待ち時間を案内に書く。"""
+    from fullseye import first_run
+
+    assert "can take a minute or two before the window appears" in first_run.STUDIO.expected.in_lang("en")
+    assert "窓が出るまで 1 分から 2 分かかる事があります" in first_run.STUDIO.expected.in_lang("ja")
+    readme = (Path(first_run.__file__).resolve().parents[1] / "README.md")
+    if readme.exists():                                   # a checkout: the generated README says it too
+        assert "can take a minute or two before the window appears" in readme.read_text(encoding="utf-8")

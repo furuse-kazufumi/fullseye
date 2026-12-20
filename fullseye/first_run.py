@@ -50,8 +50,10 @@ EXTRAS = Step(
 STUDIO = Step(
     Text("Open Studio and load an image", "Studio を起動して最初の画像を開く"),
     ("fullseye-studio", "python -m studio"),
-    Text("Studio shows the bundled coins image on first launch. Press Ctrl+O or use File > Open image to load your own.",
-         "初回は同梱のコイン画像が表示されます。手元の画像は Ctrl+O または「ファイル → 画像を開く」で読み込みます。"),
+    Text("The first start can take a minute or two before the window appears, while Studio unpacks its help pages. "
+         "Studio then shows the bundled coins image. Press Ctrl+O or use File > Open image to load your own.",
+         "初回の起動では説明のページを展開するので、窓が出るまで 1 分から 2 分かかる事があります。"
+         "その後、同梱のコイン画像が表示されます。手元の画像は Ctrl+O または「ファイル → 画像を開く」で読み込みます。"),
     Text("Use the second command if the Studio launcher is missing. If the window still fails to open, use the diagnosis step.",
          "起動コマンドが見つからない時は 2 行目を使います。画面が開かない時は診断の手順に進みます。"),
 )
