@@ -384,3 +384,65 @@ def test_old_registration_under_the_real_path_of_a_junction_is_detected(tmp_path
         assert setup_cmd._stale_local_mcp(home, junction) is True
     finally:
         os.rmdir(junction)
+
+
+# --------------------------------------------------------------------------- R1 review: CLAUDE_CONFIG_DIR
+# Claude Code は ``CLAUDE_CONFIG_DIR`` があると、user スコープも projects も ``$CLAUDE_CONFIG_DIR/.claude.json``
+# に書く(2.1.351 で確かめた)。setup も同じ所を読まないと、2 回目の setup が「未登録」と誤って
+# ``claude mcp add --scope user`` を回し、'already exists in user config' で exit 1 になる(R1-regress-1)。
+# With CLAUDE_CONFIG_DIR, Claude Code keeps ``.claude.json`` there; setup must read the same file.
+def test_user_scope_registration_is_read_from_claude_config_dir(monkeypatch, tmp_path):
+    home, config = tmp_path / "home", tmp_path / "cfg"
+    _write_claude_json(config, {"mcpServers": {"fullseye": {"command": "abs"}}})
+    home.mkdir()
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config))
+    assert setup_cmd._mcp_registered(home) is True
+
+
+def test_with_claude_config_dir_the_home_file_is_not_used(monkeypatch, tmp_path):
+    # Claude Code はこの時 ``~/.claude.json`` を読まない。そこにある登録で「登録済み」とは言わない。
+    home, config = tmp_path / "home", tmp_path / "cfg"
+    _write_claude_json(home, {"mcpServers": {"fullseye": {"command": "abs"}}})
+    config.mkdir()
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config))
+    assert setup_cmd._mcp_registered(home) is False
+
+
+def test_empty_claude_config_dir_means_the_home_file(monkeypatch, tmp_path):
+    _write_claude_json(tmp_path, {"mcpServers": {"fullseye": {"command": "abs"}}})
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "")
+    assert setup_cmd._mcp_registered(tmp_path) is True
+
+
+def test_old_local_registration_is_read_from_claude_config_dir(monkeypatch, tmp_path):
+    cwd = tmp_path / "proj"
+    cwd.mkdir()
+    home, config = tmp_path / "home", tmp_path / "cfg"
+    home.mkdir()
+    _write_claude_json(config, {"projects": {cwd.as_posix(): _project_entry("fullseye-mcp")}})
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config))
+    assert setup_cmd._stale_local_mcp(home, cwd) is True
+
+
+def test_second_setup_with_claude_config_dir_does_not_add_again(monkeypatch, tmp_path):
+    # 1 回目の setup が user スコープに書いた後(Claude Code はそれを CLAUDE_CONFIG_DIR の下に書く)、
+    # 別のフォルダでの 2 回目は「登録済み」と数えて claude mcp add を回さない。
+    home, config, other = tmp_path / "home", tmp_path / "cfg", tmp_path / "d2"
+    home.mkdir()
+    other.mkdir()
+    _write_claude_json(config, {"mcpServers": {"fullseye": {"type": "stdio", "command": "abs", "args": []}}})
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config))
+    monkeypatch.chdir(other)
+    _fake_claude(monkeypatch)
+    _fake_scripts(monkeypatch, tmp_path / "Scripts", with_script=True)
+    info = setup_cmd.collect_env(home)
+    assert info["mcp"] is True and info["claude"] is True
+    calls = []
+    rc, out = _setup(["--yes", "--lang", "en"], info=info, mcp_calls=calls)
+    assert rc == 0 and calls == [], out
+
+
+@pytest.fixture(autouse=True)
+def _no_claude_config_dir(monkeypatch):
+    """この試験ファイルは、利用者の ``CLAUDE_CONFIG_DIR`` に依らない / ignore the caller's CLAUDE_CONFIG_DIR."""
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)

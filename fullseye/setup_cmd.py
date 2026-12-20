@@ -311,10 +311,20 @@ def _ver(dist: str) -> str:
         return ""
 
 
+def _claude_json_path(home: Path) -> Path:
+    """Claude Code の設定ファイル。``CLAUDE_CONFIG_DIR`` があればその下、無ければ ``<home>/.claude.json``。
+
+    Claude Code は ``CLAUDE_CONFIG_DIR`` があると、user スコープも projects もその下の ``.claude.json`` に書く。
+    Same file Claude Code uses: ``$CLAUDE_CONFIG_DIR/.claude.json`` when set, else ``~/.claude.json``.
+    """
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
+    return (Path(config_dir) if config_dir else home) / ".claude.json"
+
+
 def _read_claude_json(home: Path) -> Dict[str, object]:
-    """``~/.claude.json`` を読む。読めない・壊れている・dict でなければ空の dict / never raises."""
+    """Claude Code の設定(``_claude_json_path``)を読む。読めない・壊れている・dict でなければ空の dict / never raises."""
     try:
-        data = json.loads((home / ".claude.json").read_text(encoding="utf-8"))
+        data = json.loads(_claude_json_path(home).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
