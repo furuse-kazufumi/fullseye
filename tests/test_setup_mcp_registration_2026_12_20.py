@@ -1021,3 +1021,24 @@ def test_pathext_entries_with_spaces_still_find_the_plain_name(monkeypatch, tmp_
     monkeypatch.setenv("PATH", str(npm))
     monkeypatch.setenv("PATHEXT", ".EXE; .CMD ")
     assert setup_cmd._path_executable("claude") == str(npm / "claude.cmd")
+
+
+@pytest.mark.parametrize("lang", sorted(setup_cmd.M))
+def test_refusal_says_which_install_to_move(monkeypatch, lang):
+    # R1-handson-4: 原因が claude.cmd のパスなら Claude Code を、サーバーのパスなら Fullseye の環境を入れ直すと言う
+    # (claude.cmd の側に文字がある時に Fullseye を入れ直しても直らない)。
+    # Say what to reinstall: Claude Code when its claude.cmd path is the cause, the Fullseye environment otherwise.
+    m = setup_cmd.M[lang]
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    _fake_claude(monkeypatch, str(Path(os.sep, "R&D", "npm", "claude.cmd")))
+    monkeypatch.setattr(setup_cmd, "mcp_server_command", lambda: [str(Path(os.sep, "venv", SCRIPT_NAME))])
+    rc, out = _setup(["--yes", "--lang", lang], info=_info(claude=True), mcp_calls=[])
+    lines = _refused_lines(out, lang)
+    assert rc == 0 and len(lines) == 1, out
+    assert m["mcp_move_claude"] in lines[0] and m["mcp_move_fullseye"] not in lines[0], lines
+    _fake_claude(monkeypatch, NPM_CLAUDE)
+    monkeypatch.setattr(setup_cmd, "mcp_server_command", lambda: [str(Path(os.sep, "work", "R&D", SCRIPT_NAME))])
+    rc, out = _setup(["--yes", "--lang", lang], info=_info(claude=True), mcp_calls=[])
+    lines = _refused_lines(out, lang)
+    assert rc == 0 and len(lines) == 1, out
+    assert m["mcp_move_fullseye"] in lines[0] and m["mcp_move_claude"] not in lines[0], lines

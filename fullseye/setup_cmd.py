@@ -137,8 +137,10 @@ M = {
         "mcp_manual": "Claude Code が見つからないため、MCP の登録コマンドだけを表示する",
         "mcp_cmd_unsafe": ("Claude Code は見つかったが、MCP は自動では登録しない: %(path)s に cmd.exe が特別に読む文字 "
                            "%(ch)s があり、claude.cmd を通すとパスがそこで切れるため。下の JSON の \"mcpServers\" の中身を "
-                           "%(file)s の一番外の \"mcpServers\" に足すか、このパスにその文字が無いフォルダへ入れ直して "
+                           "%(file)s の一番外の \"mcpServers\" に足すか、%(move)sをその文字が無いフォルダへ入れ直して "
                            "setup をもう一度回す"),
+        "mcp_move_claude": "Claude Code(claude.cmd)",
+        "mcp_move_fullseye": "Fullseye の入った Python 環境",
         "p_mcp_unsafe": "MCP は自動では登録しない(%(path)s の文字 %(ch)s で claude.cmd がパスを切るため)",
         "skip_mcp": "%(path)s の文字 %(ch)s で claude.cmd がパスを切る。上の JSON を %(file)s に足す",
         "p_mcp": "MCP を登録する(Claude Code の user スコープ %s。どのフォルダでも使える)",
@@ -221,7 +223,9 @@ M = {
         "mcp_cmd_unsafe": ("Claude Code was found, but MCP is not registered automatically: %(path)s has %(ch)s, a "
                            "character that cmd.exe treats specially, and claude.cmd would cut the path there. Add what "
                            "is inside \"mcpServers\" in the JSON below to the top-level \"mcpServers\" in %(file)s, or "
-                           "reinstall so that this path has no such character and run setup again"),
+                           "reinstall %(move)s in a folder without that character and run setup again"),
+        "mcp_move_claude": "Claude Code (claude.cmd)",
+        "mcp_move_fullseye": "the Python environment that has Fullseye",
         "p_mcp_unsafe": "MCP is not registered automatically (claude.cmd would cut %(path)s at %(ch)s)",
         "skip_mcp": "claude.cmd would cut %(path)s at %(ch)s; add the JSON above to %(file)s",
         "p_mcp": "register MCP (Claude Code user scope in %s, used from every folder)",
@@ -665,8 +669,8 @@ def _is_cmd_launcher(path: str) -> bool:
     return os.path.splitext(str(path).rstrip(" ."))[1].lower() in (".cmd", ".bat")
 
 
-def _cmd_shim_problem(cmd: Sequence[str]) -> Optional[Tuple[str, str]]:
-    """cmd.exe が読み直してパスを切る部分と文字 ``(部分, 文字)``。無ければ None / the part and character cmd.exe would cut.
+def _cmd_shim_problem(cmd: Sequence[str]) -> Optional[Tuple[int, str, str]]:
+    """cmd.exe が読み直してパスを切る ``(部分の番号, 部分, 文字)``。無ければ None / the part and character cmd.exe would cut.
 
     ``cmd[0]`` が .cmd/.bat の時だけ見る(.exe は cmd.exe を通らない)。部分ごとに、list2cmdline が " で囲むか
     (空白かタブを含むか)で危ない文字が変わる。``cmd[0]`` は ``_CMD_SPECIAL_LAUNCHER`` で見る。
@@ -682,7 +686,7 @@ def _cmd_shim_problem(cmd: Sequence[str]) -> Optional[Tuple[str, str]]:
             special = _CMD_SPECIAL
         for ch in part:
             if ch in special:
-                return part, ch
+                return i, part, ch
     return None
 
 
@@ -694,10 +698,15 @@ def _cmd_shim_would_split(cmd: Sequence[str]) -> bool:
     return _cmd_shim_problem(cmd) is not None
 
 
-def _mcp_unsafe_fields(problem: Tuple[str, str]) -> Dict[str, str]:
-    """断った理由の文に入れる値: 切れるパス・文字・JSON を足すファイル / fields for the refusal messages."""
-    part, ch = problem
-    return {"path": part.replace("\r", "\\r").replace("\n", "\\n"), "ch": repr(ch), "file": _claude_json_shown()}
+def _mcp_unsafe_fields(problem: Tuple[int, str, str], m: Dict[str, str]) -> Dict[str, str]:
+    """断った理由の文に入れる値: 切れるパス・文字・JSON を足すファイル・入れ直す物 / fields for the refusal messages.
+
+    入れ直す物は、原因が claude.cmd 自身のパス(番号 0)なら Claude Code、他の部分なら Fullseye の入った環境。
+    What to reinstall: Claude Code when the cause is the claude.cmd path itself, else the Fullseye environment.
+    """
+    index, part, ch = problem
+    return {"path": part.replace("\r", "\\r").replace("\n", "\\n"), "ch": repr(ch), "file": _claude_json_shown(),
+            "move": m["mcp_move_claude"] if index == 0 else m["mcp_move_fullseye"]}
 
 
 def mcp_add_command() -> Optional[List[str]]:
@@ -886,7 +895,7 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
     # Never run a .cmd launcher whose arguments cmd.exe would re-parse; show the JSON instead.
     mcp_problem = _cmd_shim_problem(mcp_cmd) if mcp_cmd else None
     mcp_unsafe = mcp_problem is not None
-    why: Dict[str, str] = _mcp_unsafe_fields(mcp_problem) if mcp_problem else {}
+    why: Dict[str, str] = _mcp_unsafe_fields(mcp_problem, m) if mcp_problem else {}
     if mcp_unsafe:
         mcp_cmd = None
 
