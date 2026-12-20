@@ -35,8 +35,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   type Studio does not open from the command line, or two files of one kind stops the start with
   exit code 2 and a message, and nothing is opened. File paths cannot be combined with the
   shortcut options (`--install-shortcuts`, `--desktop`, `--remove-shortcuts`): exit code 2.
-  The check looks at the path, not into the file: a file that passes it but cannot be read (a
-  damaged image, a pipeline that names an unknown op) is reported in the window after it opens.
+  The check looks at the path; a `.json` file is also read, to tell a saved pipeline from other
+  JSON, so a `.json` that is not valid JSON or is not shaped like a saved pipeline is refused in
+  the same way (the message calls it a params file). Images are not opened and op names are not
+  looked up before the window opens: a file that passes the check but cannot be opened (a damaged
+  image, a pipeline that names an unknown op) is reported in the window after it opens.
 - An image named on the command line replaces the input that the pipeline file remembers. Given
   a pipeline and a `.py` together, Studio loads the pipeline's stages and shows the `.py` in the
   Program box.
@@ -52,16 +55,22 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Known limitations
 
-None of these is fixed in this release. The first three are unchanged from 1.3.0. The last one
+None of these is fixed in this release. The first four are unchanged from 1.3.0. The last one
 is a limit of the command-line file arguments that 1.3.1 adds.
 
+- Three changes that the 1.3.0 notes planned for 1.3.1 are not in this release: the fix of the
+  realrun distance transform at non-dyadic pitches such as `0.1` (1.3.0, "Known issues"), the
+  move of the positions that realrun returns and takes to frame units (1.3.0, "Planned for
+  1.3.1"), and the Rust/C core as the standard `fullseye-core` dependency (1.3.0, "Native
+  routing"; native routing stays inactive, as in 1.3.0). `realrun` has not changed since 1.3.0,
+  so its 1.3.0 known issues still apply.
 - The Python function `fullseye.list_ops` still looks only in the image vocabulary unless
   `include_ledger=True` is passed; only the command line changed. `list_ops(search="telecentric")`
   returns an empty list (seven ops with `include_ledger=True`), and `list_ops(sort="table")`
   raises `unknown sort 'table'` (432 ops with `include_ledger=True`).
 - A search for two or more words finds nothing: `fullseye ops --search "telecentric lens"`
   answers "0 ops match" although `telecentric_lens` exists. The search word is matched as
-  written, spaces included, so a space before or after it changes the answer:
+  written, spaces included, so a space before or after it can leave ops out without saying so:
   `--search "telecentric "` finds nothing, and `--search " edge"` finds fewer ops than
   `--search edge`. Search for one word (`--search telecentric`), or use
   `fullseye.op_find("telecentric lens")`.

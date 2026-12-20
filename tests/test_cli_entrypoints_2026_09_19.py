@@ -406,16 +406,56 @@ def test_the_abbreviation_i_still_means_include_ledger(monkeypatch, capsys):
     assert _ops_count(out) == 0
 
 
-def test_ops_help_describes_every_option(monkeypatch):
+def _ops_help_blocks(monkeypatch):
+    """The `options:` section of `fullseye ops --help`, one entry per option: {option column: its description}.
+
+    COLUMNS is wide so that argparse does not wrap (textwrap may split a word at a hyphen, `typed-` / `ledger`).
+    / 折り返しで語が切れないように幅を広げ、旗ごとの説明を取り出す。
+    """
+    monkeypatch.setenv("COLUMNS", "400")
     monkeypatch.setattr(sys, "argv", ["fullseye", "ops", "--help"])
     buf = io.StringIO()
     with redirect_stdout(buf), pytest.raises(SystemExit) as ei:
         imgevolve.main()
     assert ei.value.code == 0
-    text = " ".join(buf.getvalue().split())
-    assert "--search SEARCH part of an op name, HALCON name or category" in text
-    assert "every tier" in text and "--include-ledger" in text and "--image-only" in text
-    # The English half of the two descriptions (CHANGELOG 1.3.1 promises English as well as Japanese; R2-tests-3).
-    assert "--include-ledger list the typed-ledger ops too" in text
-    assert "--image-only keep to the image vocabulary" in text
-    assert " --i " not in text and "--i," not in text                       # the kept abbreviation is not advertised
+    lines = buf.getvalue().splitlines()
+    start = next(i for i, ln in enumerate(lines) if ln.rstrip() in ("options:", "optional arguments:"))
+    blocks, key = {}, None
+    for ln in lines[start + 1:]:
+        if not ln.strip():
+            break
+        m = re.match(r"^  (-\S.*?)(?:\s{2,}(\S.*))?$", ln)
+        if m:
+            key = m.group(1).strip()
+            blocks[key] = m.group(2) or ""
+        else:
+            assert key is not None, ln
+            blocks[key] += " " + ln.strip()
+    return {k: " ".join(v.split()) for k, v in blocks.items()}
+
+
+def test_ops_help_describes_every_option(monkeypatch):
+    """Each option of `fullseye ops` has its own description, and the description says what the option does.
+
+    A name that is only in the usage line, or a phrase that is somewhere else in the help, does not count (R131
+    R2-docs-4: the old checks passed with the two flags' help removed or saying the opposite).
+    / 旗ごとの説明の中を見る(usage 行や他の旗の説明に同じ語があっても数えない)。
+    """
+    blocks = _ops_help_blocks(monkeypatch)
+    # Every option is listed, and only these: the kept abbreviation `--i` is not advertised.
+    assert set(blocks) == {"-h, --help", "--search SEARCH", "--sort SORT", "--include-ledger", "--image-only"}
+    assert all(blocks.values()), blocks
+    want = {
+        "--search SEARCH": ["part of an op name, HALCON name or category", "(case and accents ignored)",
+                            "looks in every tier"],
+        "--sort SORT": ["input sort (choices:", " image,", " table,"],
+        # English as well as Japanese (CHANGELOG 1.3.1).
+        "--include-ledger": ["list the typed-ledger ops too", "(--search and --sort already look in every tier)"],
+        "--image-only": ["keep to the image vocabulary (registry and n-ary)", "also with --search / --sort",
+                         "not with --include-ledger"],
+    }
+    for opt, phrases in want.items():
+        for phrase in phrases:
+            assert phrase in blocks[opt], (opt, phrase, blocks[opt])
+    for opt in ("--search SEARCH", "--include-ledger", "--image-only"):
+        assert re.search("[぀-ヿ一-鿿]", blocks[opt]), (opt, blocks[opt])   # the Japanese half
