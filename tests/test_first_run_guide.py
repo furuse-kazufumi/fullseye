@@ -696,6 +696,33 @@ def test_guide_says_doctor_exits_nonzero_when_it_reports_a_problem():
             assert bool(flagged) == (status == "warning"), (status, args)
 
 
+# ``doctor.collect`` の結果の最初の 1 件だけを指定の状態にして、``python -m fullseye`` の入口を走らせる。
+# Run the ``python -m fullseye`` entry with doctor's first finding set to the given status.
+_DOCTOR_WITH_STATUS = (
+    "import runpy, sys\n"
+    "from fullseye import doctor\n"
+    "status, args = sys.argv[1], sys.argv[2:]\n"
+    "real = doctor.collect()\n"
+    "findings = [dict(finding, status='ok') for finding in real['findings']]\n"
+    "findings[0]['status'] = status\n"
+    "doctor.main.__kwdefaults__['collect_fn'] = lambda: dict(real, findings=findings)\n"
+    "sys.argv = ['fullseye', 'doctor', *args]\n"
+    "runpy.run_module('fullseye', run_name='__main__', alter_sys=True)\n"
+)
+
+
+@pytest.mark.parametrize("args", [[], ["--json"]])
+def test_documented_doctor_command_exits_nonzero_when_it_reports_a_problem(tmp_path, args):
+    """R2-tests-8: 案内の ``fullseye doctor`` / ``fullseye doctor --json`` そのもの(CLI の入口)が、
+    ``[ACTION]`` の時に終了コード 1、無い時に 0 を返す(``doctor.main`` の値を入口が捨てない)。
+    """
+    for status, rc in (("ok", 0), ("warning", 1)):
+        result = child("-c", _DOCTOR_WITH_STATUS, status, *args, cwd=tmp_path)
+        assert result.returncode == rc, (status, args, result.returncode, result.stdout, result.stderr)
+        flagged = re.search(r"^\[ACTION\] ", result.stdout, re.M) or '"status": "warning"' in result.stdout
+        assert bool(flagged) == (status == "warning"), (status, args, result.stdout)
+
+
 @pytest.mark.parametrize("lang", ["en", "ja"])
 def test_guide_warns_about_every_shared_project_file(lang):
     """R1-handson-4: 絶対パスの設定を共有のファイルに commit しない注意が `.cursor/mcp.json` にも及び、
