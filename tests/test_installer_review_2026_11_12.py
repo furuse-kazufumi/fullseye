@@ -788,7 +788,7 @@ def _wheel_check(*args):
 def test_16_wheel_check_fails_when_the_icons_are_missing_from_the_wheel(tmp_path):
     ops = ["tb_%d" % i for i in range(100)] + ["hx_%d" % i for i in range(50)]
     base = {"root_modules": [], "ops": ops, "failed_backends": [], "catalogs_missing": [], "unshipped_present": [],
-            "py_modules_declared": []}
+            "py_modules_declared": [], "guide_present": True}       # every key --compare reads (S2FIX C2)
     a, b = tmp_path / "a.json", tmp_path / "b.json"
     a.write_text(json.dumps(base), encoding="utf-8")
     b.write_text(json.dumps(dict(base, icons_missing=[])), encoding="utf-8")

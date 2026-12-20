@@ -3583,7 +3583,7 @@
 
 - **L34** — ★**把這個腳本自身的所在位置從 sys.path 中移除。** Python 會把腳本的目錄放到 sys.path[0]，所以從 checkout 的 `tools/` 啟動時，即使在 wheel 側的 venv 中也能 import 到 `tools/` 下（未隨附的 chain_fuzz 等），於是就在「能看到 wheel 裡沒有的東西」的狀態下計數。2026-09-05 的複查中，這個門**漏掉了 tb_* 143 op 的缺失**正是因為這個。同時也把 cwd 移到空的暫存目錄（cwd 是 checkout 的話會發生同樣的事）。
 - **L43** — ★在移動 cwd **之前**記住原來的 cwd，此後把所有引數路徑都相對它來解析。2026-09-05 實測：preflight 傳的是絕對路徑所以本地能通過，ci.yml 傳的是相對路徑，於是 dump 被寫棄到暫存 dir，compare 以 FileNotFoundError 崩潰 -- **門在正式的呼叫路徑上一次也沒有執行比較**。這是「門要立在事故發生的地方」的第 3 次。不是去修呼叫方，而是讓它即使用相對路徑呼叫也能正確運作，把這一整類關掉。
-- **L168** — ★2026-09-08：也看 editable 側。在此之前 ``a["failed_backends"]`` **只是收集，誰也沒讀** -- 在同一輪裡作為與 examplefig 的圖失敗同型別的漏洞被揪出。editable 的 venv 有**很多** optional 依賴，所以 backend 可能因版本不一致而 import 失敗。這時 wheel 側只是「因為依賴不存在，一開始就不在」，不記錄失敗，這個比較仍然綠著通過。掉落的 backend 的 op 就從登錄檔裡悄然消失。
+- **L209** — ★2026-09-08：也看 editable 側。在此之前 ``a["failed_backends"]`` **只是收集，誰也沒讀** -- 在同一輪裡作為與 examplefig 的圖失敗同型別的漏洞被揪出。editable 的 venv 有**很多** optional 依賴，所以 backend 可能因版本不一致而 import 失敗。這時 wheel 側只是「因為依賴不存在，一開始就不在」，不記錄失敗，這個比較仍然綠著通過。掉落的 backend 的 op 就從登錄檔裡悄然消失。
 
 ## `tools/conversion_matrix.py`
 

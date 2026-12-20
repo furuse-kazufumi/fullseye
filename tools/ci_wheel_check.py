@@ -71,6 +71,15 @@ def _loaded_root_modules() -> list:
     return sorted(out)
 
 
+def _guide_present(pkg_dir: str) -> bool:
+    """``pkg_dir`` に空でない ``llms.txt``(エージェント向けの手引き)が在るか。``--dump`` の ``guide_present``。
+
+    無い・空(0 バイト)・フォルダ は False。/ True only for a nonempty regular file ``pkg_dir/llms.txt``.
+    """
+    guide_path = os.path.join(pkg_dir, "llms.txt")
+    return os.path.isfile(guide_path) and os.path.getsize(guide_path) > 0
+
+
 def _dump(path: str) -> int:
     path = _at_orig(path)
     import fullseye
@@ -104,8 +113,7 @@ def _dump(path: str) -> int:
     pkg_dir = os.path.dirname(fullseye.__file__)
     catalogs_missing = [n for n in ("OP_CATALOG.md", "OP_CATALOG.en.md", "OP_CATALOG.zh.md")
                         if not os.path.isfile(os.path.join(pkg_dir, n))]
-    guide_path = os.path.join(pkg_dir, "llms.txt")
-    guide_present = os.path.isfile(guide_path) and os.path.getsize(guide_path) > 0
+    guide_present = _guide_present(pkg_dir)
     # 2026-11-12: Start メニューのアイコン(fullseye.ico / fullseye_256.png)が wheel に在るか。pyproject の文字列を
     # grep するだけの門は、package-data の書き方が効いているかを見ない。配布物の側で実在を数える。
     icons_missing = []
@@ -134,6 +142,33 @@ def _dump(path: str) -> int:
     return 0
 
 
+#: ``--dump`` が書く鍵のうち、``--compare`` が側ごとに読む物。
+#: 2026-12-20(S2FIX C2): 以前は ``.get()`` で読んでいたので、鍵の無い集計(古い版の ``--dump``、または
+#: 検出が走っていない集計)を「問題なし」と読んで通していた(fail-open)。鍵が無ければ NG にする。
+DUMP_KEYS_READ = {
+    "editable": ("py_modules_declared", "root_modules", "failed_backends", "ops"),
+    "wheel": ("root_modules", "failed_backends", "ops", "catalogs_missing", "guide_present",
+              "icons_missing", "unshipped_present"),
+}
+#: 中身があれば NG にする一覧の鍵。list 以外(文字列・null・dict)は、空として黙って通さない。
+DUMP_PROBLEM_LISTS = ("failed_backends", "catalogs_missing", "icons_missing", "unshipped_present")
+
+
+def _dump_key_problems(data, side: str, path: str) -> list:
+    """集計 ``data``(``side`` = editable / wheel)に、``--compare`` が読む鍵が揃っているか。問題の文の list。"""
+    fix = ("—— --dump の版が古いか、検出が走っていない。両方の集計を、同じ版の "
+           "tools/ci_wheel_check.py --dump で作り直す")
+    if not isinstance(data, dict):
+        return ["%s 側の集計(%s)が JSON の object でない(%s)%s" % (side, path, type(data).__name__, fix)]
+    out = []
+    for key in DUMP_KEYS_READ[side]:
+        if key not in data:
+            out.append("%s 側の集計(%s)に鍵 %s が無い%s" % (side, path, key, fix))
+        elif key in DUMP_PROBLEM_LISTS and not isinstance(data[key], list):
+            out.append("%s 側の集計(%s)の %s が list でない(%r)%s" % (side, path, key, data[key], fix))
+    return out
+
+
 def _compare(a_path: str, b_path: str) -> int:
     """editable(a)と wheel(b)を突き合わせる。
 
@@ -147,6 +182,8 @@ def _compare(a_path: str, b_path: str) -> int:
     2. wheel 側の ``FAILED_BACKENDS`` が空(backend が import/build で失敗していない)
     3. numpy/scipy だけで成立する族(``tb_*`` / ``hx_*``)が wheel に**床の数**だけ在る
        (``backends_typed`` が黙って [] を返す型の再発をここで止める)
+
+    比べる前に、両方の集計に :data:`DUMP_KEYS_READ` の鍵が在ることを確かめる(無ければ NG)。
     """
     a_path, b_path = _at_orig(a_path), _at_orig(b_path)
     for p in (a_path, b_path):
@@ -156,8 +193,12 @@ def _compare(a_path: str, b_path: str) -> int:
             return 1
     a = json.load(open(a_path, encoding="utf-8"))
     b = json.load(open(b_path, encoding="utf-8"))
-    problems = []
-    declared = set(a.get("py_modules_declared") or [])
+    problems = _dump_key_problems(a, "editable", a_path) + _dump_key_problems(b, "wheel", b_path)
+    if problems:
+        for t in problems:
+            print("NG:", t)
+        return 1
+    declared = set(a["py_modules_declared"] or [])
     ea, wb = set(a["root_modules"]), set(b["root_modules"])
     missing = sorted((ea & declared) - wb)
     if missing:
@@ -171,18 +212,19 @@ def _compare(a_path: str, b_path: str) -> int:
     # 版の食い違いで backend が import に失敗しうる。そのとき wheel 側は
     # 「依存が無いから最初から居ない」だけで失敗を記録せず、この比較は緑のまま
     # 通ってしまう。落ちた backend の op はレジストリから黙って消える。
-    if a.get("failed_backends"):
+    if a["failed_backends"]:
         problems.append("editable 側で backend が失敗(その族の op がレジストリから"
                         "黙って消えている): %s" % (a["failed_backends"],))
-    if b.get("catalogs_missing"):
+    if b["catalogs_missing"]:
         problems.append("wheel に同梱の目録が無い: %s(pyproject の package-data を見る)"
                         % b["catalogs_missing"])
-    if b.get("guide_present") is False:
-        problems.append("The installed wheel has no nonempty fullseye/llms.txt. Check package-data.")
-    if b.get("icons_missing"):
+    if b["guide_present"] is not True:                 # True の時だけ通す(null・文字列・0/1 も NG)
+        problems.append("The installed wheel has no nonempty fullseye/llms.txt (guide_present=%r). "
+                        "Check package-data." % (b["guide_present"],))
+    if b["icons_missing"]:
         problems.append("wheel に同梱のアイコンが無い: %s(Start メニューの .lnk が指す物。pyproject の package-data を見る)"
                         % b["icons_missing"])
-    if b.get("unshipped_present"):
+    if b["unshipped_present"]:
         problems.append("同梱しないはずの資産が wheel に乗っている: %s "
                         "(pyproject の exclude-package-data を見る)" % b["unshipped_present"])
     wo = set(b["ops"])

@@ -1,0 +1,157 @@
+# -*- coding: utf-8 -*-
+"""The wheel gate refuses a dump that lacks a key it reads / 集計の鍵が無ければ wheel の門は NG (S2FIX C2, 2026-12-20).
+
+``tools/ci_wheel_check.py --compare`` read the summary keys with ``.get()``. A dump without ``guide_present``,
+``catalogs_missing``, ``icons_missing`` or ``unshipped_present`` on the wheel side, or without ``failed_backends`` on
+the editable side, was read as "no problem" and passed (exit 0). The gate now says which side lacks which key and how
+to fix it. The detection of ``fullseye/llms.txt`` (what makes ``guide_present``) is tested through ``--dump`` itself.
+/ 鍵の無い集計を「問題なし」と読んでいた。どちらの側のどの鍵が無いかを出して NG にする。llms.txt の検出も試験で通す。
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOL = os.path.join(ROOT, "tools", "ci_wheel_check.py")
+
+pytestmark = pytest.mark.skipif(not os.path.exists(TOOL), reason="tools/ci_wheel_check.py is not here (installed copy)")
+
+OPS = ["tb_%d" % i for i in range(100)] + ["hx_%d" % i for i in range(50)]
+# Every key --dump writes, with the values of a clean wheel. Written out here, not taken from the tool.
+CLEAN = {"version": "0.0.0", "catalogs_missing": [], "guide_present": True, "icons_missing": [],
+         "unshipped_present": [], "ops": OPS, "failed_backends": [], "root_modules": ["fullseye"],
+         "py_modules_declared": ["fullseye"]}
+# The keys the comparison reads, per side (the ones the finding named are among them).
+READ = [("editable", k) for k in ("py_modules_declared", "root_modules", "failed_backends", "ops")] + \
+       [("wheel", k) for k in ("root_modules", "failed_backends", "ops", "catalogs_missing", "guide_present",
+                               "icons_missing", "unshipped_present")]
+
+
+def _run(*args, cwd=None):
+    return subprocess.run([sys.executable, TOOL, *args], capture_output=True, text=True, encoding="utf-8",
+                          timeout=600, cwd=cwd, env=dict(os.environ, PYTHONUTF8="1"))
+
+
+def _compare(tmp_path, a, b):
+    pa, pb = tmp_path / "a.json", tmp_path / "b.json"
+    pa.write_text(json.dumps(a), encoding="utf-8")
+    pb.write_text(json.dumps(b), encoding="utf-8")
+    return _run("--compare", str(pa), str(pb))
+
+
+def test_two_clean_dumps_pass(tmp_path):
+    """The control for the tests below: the complete dumps they start from pass."""
+    r = _compare(tmp_path, dict(CLEAN), dict(CLEAN))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "OK:" in r.stdout
+
+
+@pytest.mark.parametrize("side,key", READ)
+def test_a_dump_without_a_key_is_refused(tmp_path, side, key):
+    a, b = dict(CLEAN), dict(CLEAN)
+    del (a if side == "editable" else b)[key]
+    r = _compare(tmp_path, a, b)
+    assert r.returncode == 1, (side, key, r.stdout, r.stderr)
+    assert "Traceback" not in r.stderr, r.stderr[-400:]
+    line = [t for t in r.stdout.splitlines() if t.startswith("NG:") and key in t]
+    assert line, r.stdout
+    assert side in line[0] and "--dump" in line[0], line                # which side, which key, and how to fix it
+
+
+@pytest.mark.parametrize("value", [False, None, "yes", "true", 1, 0, [], {}])
+def test_guide_present_passes_only_when_true(tmp_path, value):
+    r = _compare(tmp_path, dict(CLEAN), dict(CLEAN, guide_present=value))
+    assert r.returncode == 1, (value, r.stdout, r.stderr)
+    assert "llms.txt" in r.stdout
+
+
+@pytest.mark.parametrize("key", ["catalogs_missing", "icons_missing", "unshipped_present", "failed_backends"])
+@pytest.mark.parametrize("value", ["", None, {}, 0])
+def test_a_list_of_missing_things_must_be_a_list(tmp_path, key, value):
+    """An empty list passes (the control above); a value that is not a list is not read as "nothing missing"."""
+    r = _compare(tmp_path, dict(CLEAN), dict(CLEAN, **{key: value}))
+    assert r.returncode == 1, (key, value, r.stdout, r.stderr)
+    assert any(key in t and "list" in t for t in r.stdout.splitlines() if t.startswith("NG:")), r.stdout
+
+
+def test_a_list_with_items_is_still_refused(tmp_path):
+    r = _compare(tmp_path, dict(CLEAN), dict(CLEAN, catalogs_missing=["OP_CATALOG.md"]))
+    assert r.returncode == 1 and "OP_CATALOG.md" in r.stdout, r.stdout
+
+
+def test_a_dump_that_is_not_an_object_is_refused(tmp_path):
+    r = _compare(tmp_path, dict(CLEAN), [])
+    assert r.returncode == 1 and "Traceback" not in r.stderr, r.stdout + r.stderr
+    assert any("wheel" in t for t in r.stdout.splitlines() if t.startswith("NG:")), r.stdout
+
+
+# ---- the side that makes guide_present: --dump's own detection of fullseye/llms.txt ------------------------------- #
+# The child loads the tool from its file and runs _dump() with small stand-ins for the registry modules (fullseye,
+# ops, ops3d, studio_assets), so the folder it inspects is a folder this test made. Nothing else is replaced.
+_CHILD = r'''
+import importlib.util, os, sys, types
+tool, pkg, assets, out = sys.argv[1:5]
+spec = importlib.util.spec_from_file_location("ci_wheel_check_under_test", tool)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+fs = types.ModuleType("fullseye")
+fs.__file__ = os.path.join(pkg, "__init__.py")
+fs.__version__ = "0.0.0"
+fs.op_names = lambda: ["tb_%d" % i for i in range(100)] + ["hx_%d" % i for i in range(50)]
+ops = types.ModuleType("ops")
+ops.FAILED_BACKENDS = []
+sa = types.ModuleType("studio_assets")
+sa.__file__ = os.path.join(assets, "__init__.py")
+sys.modules.update({"fullseye": fs, "ops": ops, "ops3d": types.ModuleType("ops3d"), "studio_assets": sa})
+sys.exit(mod._dump(out))
+'''
+
+
+def _fake_install(base, guide):
+    """A package folder with the catalogs and icons; ``guide`` = None (no llms.txt), b"" (empty) or the text."""
+    pkg, assets = base / "fullseye", base / "studio_assets"
+    pkg.mkdir(parents=True)
+    assets.mkdir()
+    for name in ("OP_CATALOG.md", "OP_CATALOG.en.md", "OP_CATALOG.zh.md"):
+        (pkg / name).write_text("# catalog\n", encoding="utf-8")
+    for name in ("fullseye.ico", "fullseye_256.png"):
+        (assets / name).write_bytes(b"icon")
+    if guide is not None:
+        (pkg / "llms.txt").write_bytes(guide)
+    return pkg, assets
+
+
+def _dump(tmp_path, name, guide):
+    pkg, assets = _fake_install(tmp_path / name, guide)
+    out = tmp_path / (name + ".json")
+    r = subprocess.run([sys.executable, "-c", _CHILD, TOOL, str(pkg), str(assets), str(out)], capture_output=True,
+                       text=True, encoding="utf-8", timeout=600, env=dict(os.environ, PYTHONUTF8="1"))
+    assert r.returncode == 0, r.stdout + r.stderr
+    return out, json.loads(out.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("guide,present", [(None, False), (b"", False), (b"# Fullseye\n> guide for agents\n", True)])
+def test_dump_detects_the_agent_guide(tmp_path, guide, present):
+    """no llms.txt / an empty llms.txt / a nonempty llms.txt -> guide_present False / False / True."""
+    _out, data = _dump(tmp_path, "pkg", guide)
+    assert data["guide_present"] is present, data
+    assert data["catalogs_missing"] == [] and data["icons_missing"] == [], data   # the stand-in install is complete
+
+
+def test_dumps_of_one_version_pass_and_a_missing_guide_is_refused(tmp_path):
+    """Two dumps written by --dump of the same version pass --compare (the CI's `Wheel completeness` flow);
+    a wheel dump whose folder has no llms.txt, or an empty one, is refused."""
+    a, data_a = _dump(tmp_path, "editable", b"guide\n")
+    b, _ = _dump(tmp_path, "wheel", b"guide\n")
+    assert set(data_a) >= {k for _side, k in READ}, sorted(data_a)          # --dump writes every key that is read
+    r = _run("--compare", str(a), str(b))
+    assert r.returncode == 0, r.stdout + r.stderr
+    for name, guide in (("no_guide", None), ("empty_guide", b"")):
+        c, _ = _dump(tmp_path, name, guide)
+        r = _run("--compare", str(a), str(c))
+        assert r.returncode == 1 and "llms.txt" in r.stdout, (name, r.stdout, r.stderr)
