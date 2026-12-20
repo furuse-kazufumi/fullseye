@@ -4078,7 +4078,7 @@ def _fold(text: str) -> str:
 
 
 def list_ops(sort: str | None = None, search: str | None = None,
-             include_algo: bool = False, include_ledger: bool = False) -> list[dict]:
+             include_algo: bool = False, include_ledger: bool | None = None) -> list[dict]:
     """Every operator as a uniform dict. Filter by input *sort* and/or *search*
     (substring over name/halcon/category). *include_algo* (default False, so the image
     focus is unchanged for every existing caller) appends the general-algorithm tier.
@@ -4102,40 +4102,76 @@ def list_ops(sort: str | None = None, search: str | None = None,
     first hit.
 
     *sort* and *search* are both case-insensitive, and *search* ignores accents
-    (``"ötsu"`` finds ``otsu``; 2026-09-20, GenSpark N85 — ``sort="IMAGE"`` used to match nothing)."""
+    (``"ötsu"`` finds ``otsu``; 2026-09-20, GenSpark N85 — ``sort="IMAGE"`` used to match nothing).
+
+    ★2026-12-20 (FIND1; REVIEW 131 A-4, A-5, A-6): *include_ledger* defaults to ``None``: with a
+    non-blank *search* every tier is searched (as ``fullseye ops --search`` does — ``search="telecentric"``
+    returned 0 rows while 7 ops exist); without one the listing is the image vocabulary as before, and
+    ``sort=`` alone does not widen the tiers. ``True`` / ``False`` keep their meaning. Names match however
+    they are written — spaces, hyphens, CamelCase, run together, plurals, surrounding blanks
+    (``"telecentric lens"``, ``"GaussFilter"``; :mod:`fullseye.opdiscover`). The rows the old rule finds
+    (the whole folded *search* is a substring of name / HALCON name / category) come first, in the old
+    order (with the default ``None`` the image-vocabulary rows keep the place they had before the ledger
+    rows), then the rows only the new spellings find (the exact name first). With a *search* every row is
+    a copy carrying ``"match": "name"``; without one the rows are unchanged. *sort* is compared in its
+    canonical form (``"IMAGE"`` dropped the 402 ledger ops whose sort is ``image2d``). A sort only the typed
+    ledger has, asked without the ledger, says how many ops it has and to pass ``include_ledger=True``."""
+    from fullseye import opdiscover as _od
     kw = _fold(search or "")
+    searching = bool(kw.strip())
+    ledger_on = bool(include_ledger) if include_ledger is not None else searching
     requested_sort = sort
     if sort and _fold(sort) != "any":
-        from fullseye.opsearch import check_vocab, normalize_sort
+        from fullseye.opsearch import check_vocab
         sort = check_vocab(sort, "sort")
     sort_key = _fold(sort or "")
     rows = (_rows() + (algo_rows() if include_algo else [])
             #: ``knobs`` はここで足す —— 台帳の行は**機械可読索引と 1 バイト同じ形**に
             #: 保つ(``imgevolve._ledger_rows`` がこの関数に委譲するため、鍵を 1 つ足すと
             #: ``docs/OP_INDEX.json`` が動く)。台帳 op は ``a`` / ``b`` を取らないので常に None。
-            + [dict(r, knobs=None) for r in (ledger_rows() if include_ledger else [])])
+            + [dict(r, knobs=None) for r in (ledger_rows() if ledger_on else [])])
+    raw_key = _fold(requested_sort or "")
+    canonical_key = None
+    if sort_key:
+        from fullseye.opsearch import normalize_sort
+        # Canonical form of the request (A-5): "IMAGE" -> "image", like check_vocab. / 要求を正規形にして比べる。
+        canonical_key = normalize_sort((requested_sort or "").lower())
+
+    def _sort_ok(r) -> bool:
+        if not sort_key:
+            return True
+        return raw_key == _fold(r["in_sort"] or "") or normalize_sort(r["in_sort"]) == canonical_key
+
     if sort_key:
         known = sorted({r["in_sort"] for r in rows if r["in_sort"]})
-        raw_key = _fold(requested_sort or "")
         if raw_key not in {_fold(k) for k in known} and sort_key not in {_fold(k) for k in known} \
-                and normalize_sort(requested_sort) not in {normalize_sort(k) for k in known}:
+                and canonical_key not in {normalize_sort(k) for k in known}:
+            if not ledger_on:
+                # ★A-4: 台帳にだけ在る型を「知らない型」と言い切らない(``sort="table"`` は台帳に 432 本)。
+                n_ledger = sum(1 for r in ledger_rows() if _sort_ok(r))
+                if n_ledger:
+                    raise ValueError("list_ops: sort %r has %d typed-ledger ops and none in the image vocabulary;"
+                                     " pass include_ledger=True" % (sort, n_ledger))
             # ★2026-09-20(GenSpark 第 24 報 N95): 綴り違いの sort が黙って 0 行だった(「該当なし」と区別できない)。
             raise ValueError("list_ops: unknown sort %r; choose from: %s" % (sort, ", ".join(known)))
-    out = []
-    for r in rows:
-        if sort_key:
-            raw_match = _fold(requested_sort or "") == _fold(r["in_sort"] or "")
-            canonical_match = normalize_sort(r["in_sort"]) == normalize_sort(requested_sort)
-            if not (raw_match or canonical_match):
-                continue
-        hay = _fold(r["name"] + " " + (r["halcon"] or "") + " " + r["category"])
-        if kw and kw not in hay:
-            continue
-        out.append(r)
+    # 前後の空白は切る(``"  telecentric  "`` が 0 行だった)。空白だけの語は今と同じ扱い(下の検索なしの道)。
+    query = (search or "").strip() or (search or "")
+    legacy = _od.legacy_substring(query)
     #: ★台帳には**入力ゼロ**の op(カタログを返すだけ)が在り ``in_sort`` が None になる。
     #: 生の None を並べ替えの鍵に混ぜると TypeError で落ちる —— レジストリと n-ary だけ
     #: だった頃は None が現れなかったので、この鍵は 2026-09-25 まで壊れずに済んでいた。
-    return sorted(out, key=lambda r: (r["tier"], r["in_sort"] or "", r["name"]))
+    ordered = sorted(rows, key=lambda r: (r["tier"], r["in_sort"] or "", r["name"]))
+    if not searching:
+        # 検索語が無い(空・空白だけ)時は今と 1 バイト同じ行と並び。
+        return [r for r in ordered if _sort_ok(r) and legacy(r)]
+    found = _od.name_stage(query, ordered, legacy=legacy, keep=_sort_ok)
+    old = [h.row for h in found if h.legacy]
+    if include_ledger is None:
+        # 検索語で層が広がった時は、前の既定(画像の語彙)の当たりが前と同じ位置に残る。台帳の当たりはその後ろ。
+        old = [r for r in old if r["tier"] != "ledger"] + [r for r in old if r["tier"] == "ledger"]
+    new = ([h.row for h in found if not h.legacy and h.match == "exact"]
+           + [h.row for h in found if not h.legacy and h.match != "exact"])
+    return [dict(r, match="name") for r in old + new]
 
 
 def op_names(include_nary: bool = False) -> list[str]:

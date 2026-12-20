@@ -34,7 +34,6 @@ wheel に同梱される ``studio_assets/op_help/<op>.html`` に落ちる。**�
 from __future__ import annotations
 
 import glob
-import inspect
 import json
 import os
 import re
@@ -410,6 +409,7 @@ class Catalog:
         if with_facade:
             import fullseye
             import opnames
+            from fullseye.opdiscover import is_facade_function   # 判定の式は核に 1 つ(FIND1)
 
             def _entry_pair(candidate):
                 """Return one declared contract; 宣言が一意なときだけ型組を返す。"""
@@ -439,7 +439,7 @@ class Catalog:
                 #   halcon_facade_map.json(HALCON 対応表、鍵は `camera.xxx` の名前空間つき)との比較で、
                 #   残る 460 件は `import fullseye` で呼べる実関数 —— 表の目的が違うので設計のまま。
                 obj = getattr(fullseye, n, None)
-                if callable(obj) and not inspect.isclass(obj) and not inspect.ismodule(obj):
+                if is_facade_function(obj):
                     e = ent(n)
                     e.sources.add("facade")
                     canonical = opnames.RENAMED.get(n, {}).get("facade")
@@ -479,11 +479,22 @@ class Catalog:
 
         返り値には**層別の内訳**(``by_sources``)を付ける —— 「該当 5 件」だけでは
         その 5 件が実行できる op なのかノートだけなのか分からない。
+
+        ★2026-12-20(FIND1): 名前の照合は ``fullseye.opdiscover`` の核を通す。今の規則(空白と
+        コンマで割った語が全部「名前 HALCON 名 分類 次元 層」の部分文字列)の当たりは今の順位の鍵の
+        まま。ただし名前そのもの(``gauss filter``・``gauss-filter``・``GaussFilter`` → ``gauss_filter``)の
+        行は ``"match": "exact"`` を付けて先頭へ上げる —— 空白で書いた名前は語の AND で数十行に当たり、
+        既定の 20 行から落ちていた。今の規則で当たらず、語形(単数形)・詰めた形で名前か HALCON 名に
+        当たる行は、その後ろに ``"match": "words"`` / ``"joined"`` を付けて足す。今の規則の行には
+        ``match`` の鍵を足さない(返りの形は今と同じ)。
         """
+        from fullseye.opdiscover import NameQuery, legacy_mcp, mcp_haystack
         from fullseye.opsearch import normalize_sort
         in_sort, out_sort = normalize_sort(in_sort), normalize_sort(out_sort)
         q = (query or "").strip().lower()
-        toks = [t for t in re.split(r"[\s,]+", q) if t]
+        toks = [t for t in re.split(r"[\s,]+", q) if t]          # 順位の鍵(今の式のまま)
+        legacy = legacy_mcp(query)
+        names = NameQuery(query)
         hits = []
         for e in self.entries.values():
             variants = e.variants or [Variant(in_sort=e.in_sort, out_sort=e.out_sort,
@@ -498,8 +509,10 @@ class Catalog:
                 variant_sources = v.sources or e.sources
                 if source and source not in variant_sources:
                     continue
-                hay = " ".join(x for x in (e.name, v.halcon, v.category, v.dim, v.tier) if x).lower()
-                if toks and not all(t in hay for t in toks):
+                hay = mcp_haystack(e.name, v.halcon, v.category, v.dim, v.tier)
+                was = legacy(hay)
+                kind = names.match(e.name, v.halcon, legacy=was)
+                if kind is None:
                     continue
                 if not toks:
                     rank = 2
@@ -512,13 +525,20 @@ class Catalog:
                 # ★同点の割り方は `api.find_op` と同じにする: 別名を複数 op が共有するとき
                 #   `name == halcon` の**正典**を先に。次に層が多い(実行もノートもある)方。
                 canonical = 0 if (v.halcon and v.halcon == e.name) else 1
-                hits.append(((rank, canonical, -e.quality(), e.name,
-                              v.in_sort or "", v.out_sort or ""), e, v))
+                # 段: 名前そのもの(0)→ 今の規則の当たり(1)→ 新しい照合だけの当たり(2)。段の中は今の鍵。
+                stage = 0 if kind == "exact" else (1 if was else 2)
+                hits.append(((stage, rank, canonical, -e.quality(), e.name,
+                              v.in_sort or "", v.out_sort or ""), e, v, None if kind == "legacy" else kind))
         hits.sort(key=lambda t: t[0])
         total = len(hits)
-        rows = [v.row(e.name, e.sources) for _, e, v in hits[:limit]]
+        rows = []
+        for _, e, v, kind in hits[:limit]:
+            row = v.row(e.name, e.sources)
+            if kind is not None:
+                row["match"] = kind
+            rows.append(row)
         by_sources: dict[str, int] = {}
-        for _, e, v in hits:
+        for _, e, v, _kind in hits:
             k = "+".join(sorted(v.sources or e.sources))
             by_sources[k] = by_sources.get(k, 0) + 1
         return {"query": query, "total": total, "returned": len(rows),

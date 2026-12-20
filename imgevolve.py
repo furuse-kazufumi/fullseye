@@ -223,6 +223,14 @@ def _imwrite(path, v):
 
 
 # ---- subcommands ----------------------------------------------------------- #
+def _ops_row_line(r, extra=""):
+    """One line of `fullseye ops`: name, sorts, HALCON name, tier/category; *extra* is appended at the end.
+    / ``fullseye ops`` の 1 行を作る唯一の関数(行末に足す物は *extra* で渡す)。"""
+    return ("%-26s %-8s->%-8s  halcon=%-24s [%s/%s]"
+            % (r["name"], r["in_sort"] or "-", r["out_sort"] or "-", r["halcon"] or "-",
+               r["tier"], r["category"])) + extra
+
+
 def cmd_ops(a):
     """op の一覧。
 
@@ -233,8 +241,15 @@ def cmd_ops(a):
 
     既定の並びは据え置き(画像の語彙)。ただし**台帳に当たりが在るのに黙らない** ——
     件数の下に何件隠れているかを出す。0 件と「0 件に見えているだけ」は別物である。
+
+    ★2026-12-20(FIND1、REVIEW 131 の A-5・A-6): 名前の照合は ``fullseye.opdiscover`` の核を通す。
+    今の規則(畳んだ問い全体が「名前 HALCON 名 分類」の部分文字列)で当たる op を今の並びで先に出し、
+    その後ろに、空白・ハイフン・CamelCase・詰めた形・単複・前後の空白で書いた名前で当たる op
+    (名前そのものが先)を足す。``"telecentric lens"`` は 0 件だった。``--sort`` は正規形で比べる
+    (``IMAGE`` が台帳の ``image2d`` を落としていた)。
     """
     import api as _api
+    from fullseye import opdiscover as _od
     if a.sort:
         try:
             _vocab_type("sort")(a.sort)
@@ -259,28 +274,44 @@ def cmd_ops(a):
     _filtered = bool(kw.strip() or a.sort)
     _all_tiers = bool(a.include_ledger or _filtered) and not a.image_only
     shown = rows + (ledger if _all_tiers else [])
-    def _hit(r):
-        if a.sort:
-            from fullseye.opsearch import normalize_sort
-            # Preserve an exact legacy row spelling (mask/video/seq) before
-            # falling back to the graph alias. / 行に実在する語を優先する。
-            exact = _api._fold(a.sort) == _api._fold(r["in_sort"] or "")
-            canonical = normalize_sort(a.sort) == normalize_sort(r["in_sort"])
-            if not (exact or canonical):
-                return False
-        return not kw or kw in _api._fold(
-            r["name"] + " " + (r["halcon"] or "") + " " + (r["category"] or ""))
+    canonical_sort = None
+    if a.sort:
+        from fullseye.opsearch import normalize_sort
+        # Compare in the canonical form: `--sort IMAGE` used to drop the 402 ledger ops whose sort is `image2d`
+        # (A-5). / 正規形で比べる(大文字の IMAGE が台帳の image2d を落としていた)。
+        canonical_sort = normalize_sort(a.sort.lower())
 
-    for r in sorted(shown, key=lambda r: (r["tier"], r["in_sort"] or "", r["name"])):
-        if not _hit(r):
-            continue
-        print("%-26s %-8s->%-8s  halcon=%-24s [%s/%s]"
-              % (r["name"], r["in_sort"] or "-", r["out_sort"] or "-", r["halcon"] or "-",
-                 r["tier"], r["category"]))
-    n_shown = sum(1 for r in shown if _hit(r))
+    def _keep(r):
+        if not a.sort:
+            return True
+        # Preserve an exact legacy row spelling (mask/video/seq) before
+        # falling back to the graph alias. / 行に実在する語を優先する。
+        exact = _api._fold(a.sort) == _api._fold(r["in_sort"] or "")
+        return exact or canonical_sort == normalize_sort(r["in_sort"])
+
+    # Surrounding blanks are cut from a search word ("  telecentric  " found nothing, A-6). A blank-only word keeps
+    # its 1.3.1 meaning (the plain listing). / 前後の空白は切る(空白だけの語は 1.3.1 のまま)。
+    query = (a.search or "").strip() or (a.search or "")
+    legacy = _od.legacy_substring(query)
+
+    def _hits(pool):
+        """The name stage: the old rule's hits in the old order, then the new spellings (the exact name first).
+        / 名前の段: 今の規則の当たりを今の並びで先に、新しい照合の当たり(名前そのものが先)を後ろに。"""
+        ordered = sorted(pool, key=lambda r: (r["tier"], r["in_sort"] or "", r["name"]))
+        found = _od.name_stage(query, ordered, legacy=legacy, keep=_keep)
+        return ([h.row for h in found if h.legacy]
+                + [h.row for h in found if not h.legacy and h.match == "exact"]
+                + [h.row for h in found if not h.legacy and h.match != "exact"])
+
+    # `--name-only` skips the description stage; the name stage below is the same with or without it.
+    # / --name-only は説明の段を省く旗。名前の段はどちらでも同じ。
+    listed = _hits(shown)
+    for r in listed:
+        print(_ops_row_line(r))
+    n_shown = len(listed)
     print("--- %d ops match ---" % n_shown)
     if not _all_tiers:
-        hidden = sum(1 for r in ledger if _hit(r))
+        hidden = len(_hits(ledger))
         if hidden:
             # The note names the step that works for THIS command line, and the count that step will print.
             # (1.3.1 as first built told an --image-only search to add --include-ledger or --search: both were no-ops.)
@@ -965,6 +996,9 @@ def _main() -> int:
     p.add_argument("--image-only", action="store_true",
                    help="keep to the image vocabulary (registry and n-ary), also with --search / --sort;"
                         " not with --include-ledger / 画像の語彙(レジストリと n-ary)だけを探す・並べる")
+    p.add_argument("--name-only", action="store_true",
+                   help="match op names only (spaces, hyphens and CamelCase are read as parts of a name);"
+                        " skip the description search / 名前だけで探す(説明の検索をしない)")
     p.set_defaults(fn=cmd_ops)
 
     p = sub.add_parser("has", help="is a HALCON op implemented + how to call it")
