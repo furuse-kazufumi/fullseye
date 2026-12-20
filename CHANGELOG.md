@@ -16,8 +16,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   typed-ledger ops.
 - `fullseye ops` without a search or a `--sort` still lists the image vocabulary (964 ops). Its
   last line says how many more ops are in the typed ledger and how to reach them
-  (`--include-ledger` to list all 3,853, `--search <word>` to look in every tier). A blank
-  search word (`--search " "`) is not a search and gives this same listing, as in 1.3.0.
+  (`--include-ledger` to list all 3,853, `--search <word>` to look in every tier). A search
+  word of spaces only does not switch to every tier: `--search " "` gives this same listing, as
+  in 1.3.0. The spaces are still matched as written, as in 1.3.0, so two spaces or a tab list
+  fewer ops or none.
 - New flag `--image-only`: keeps a search or a `--sort` listing to the image vocabulary, which
   is what these two options did before. When that leaves matching ops out, the last line gives
   their number and says to remove `--image-only`. `--image-only` and `--include-ledger` ask for
@@ -50,19 +52,22 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Known limitations
 
-These are unchanged from 1.3.0 and are not fixed in this release.
+None of these is fixed in this release. The first three are unchanged from 1.3.0. The last one
+is a limit of the command-line file arguments that 1.3.1 adds.
 
 - The Python function `fullseye.list_ops` still looks only in the image vocabulary unless
   `include_ledger=True` is passed; only the command line changed. `list_ops(search="telecentric")`
   returns an empty list (seven ops with `include_ledger=True`), and `list_ops(sort="table")`
   raises `unknown sort 'table'` (432 ops with `include_ledger=True`).
 - A search for two or more words finds nothing: `fullseye ops --search "telecentric lens"`
-  answers "0 ops match" although `telecentric_lens` exists, and so does a word with a space
-  before or after it. Search for one word (`--search telecentric`), or use
+  answers "0 ops match" although `telecentric_lens` exists. The search word is matched as
+  written, spaces included, so a space before or after it changes the answer:
+  `--search "telecentric "` finds nothing, and `--search " edge"` finds fewer ops than
+  `--search edge`. Search for one word (`--search telecentric`), or use
   `fullseye.op_find("telecentric lens")`.
-- `--sort` with capital letters leaves out typed-ledger ops without saying so:
-  `fullseye ops --sort IMAGE` lists 571 ops, `fullseye ops --sort image` lists 973. Write the
-  kind in lower case.
+- `--sort` with capital letters leaves out typed-ledger ops without saying so, as it did in
+  1.3.0: `fullseye ops --sort IMAGE` lists 571 ops, all from the image vocabulary, while
+  `fullseye ops --sort image` lists 973 in 1.3.1. Write the kind in lower case.
 - `fullseye-studio` takes a file whose name begins with `-` for an option. Write it with a
   folder in front (`./-name.png`).
 
