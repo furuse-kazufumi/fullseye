@@ -223,6 +223,17 @@ def _imwrite(path, v):
 
 
 # ---- subcommands ----------------------------------------------------------- #
+def _positive_int(text):
+    """argparse type: an int of 1 or more (`ops --limit`). / 1 以上の整数。"""
+    try:
+        value = int(text)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError("expected an integer of 1 or more, got %r" % (text,)) from None
+    if value < 1:
+        raise argparse.ArgumentTypeError("expected an integer of 1 or more, got %r" % (text,))
+    return value
+
+
 def _ops_row_line(r, extra=""):
     """One line of `fullseye ops`: name, sorts, HALCON name, tier/category; *extra* is appended at the end.
     / ``fullseye ops`` の 1 行を作る唯一の関数(行末に足す物は *extra* で渡す)。"""
@@ -247,6 +258,13 @@ def cmd_ops(a):
     その後ろに、空白・ハイフン・CamelCase・詰めた形・単複・前後の空白で書いた名前で当たる op
     (名前そのものが先)を足す。``"telecentric lens"`` は 0 件だった。``--sort`` は正規形で比べる
     (``IMAGE`` が台帳の ``image2d`` を落としていた)。
+
+    ★2026-12-20(FIND1 M2、F1・F2): 名前の段の後ろに、説明で当たる op(``search_ops`` の順位のまま、名前の段に
+    無い物を ``--limit`` 行、要約つき)と、索引の外の ``import fullseye`` で呼べる関数(op ではない印つき)を足す。
+    出力の順: 名前の段 → ``--- N ops match ---``(N は名前の段の数。この形の行は 1 本だけ)→ 説明の段 → 関数の段
+    → 締めの 1 行(台帳の添え書き・0 件の行・``next:`` のどれか 1 つ)。0 件の行は効いている絞り込みを書き、
+    「無い」とは言わない。説明の検索が走らなかった時は理由を言い、0 件と言わない。``--name-only`` は説明の段と
+    関数の段を省き、``--image-only`` は ``--name-only`` を含む(画像の語彙の従来の一覧)。素の一覧は変えない。
     """
     import api as _api
     from fullseye import opdiscover as _od
@@ -294,22 +312,50 @@ def cmd_ops(a):
     query = (a.search or "").strip() or (a.search or "")
     legacy = _od.legacy_substring(query)
 
-    def _hits(pool):
+    def _order(found):
         """The name stage: the old rule's hits in the old order, then the new spellings (the exact name first).
         / 名前の段: 今の規則の当たりを今の並びで先に、新しい照合の当たり(名前そのものが先)を後ろに。"""
-        ordered = sorted(pool, key=lambda r: (r["tier"], r["in_sort"] or "", r["name"]))
-        found = _od.name_stage(query, ordered, legacy=legacy, keep=_keep)
         return ([h.row for h in found if h.legacy]
                 + [h.row for h in found if not h.legacy and h.match == "exact"]
                 + [h.row for h in found if not h.legacy and h.match != "exact"])
 
-    # `--name-only` skips the description stage; the name stage below is the same with or without it.
-    # / --name-only は説明の段を省く旗。名前の段はどちらでも同じ。
-    listed = _hits(shown)
+    def _pool(pool):
+        return sorted(pool, key=lambda r: (r["tier"], r["in_sort"] or "", r["name"]))
+
+    def _hits(pool):
+        return _order(_od.name_stage(query, _pool(pool), legacy=legacy, keep=_keep))
+
+    # `--name-only` skips the description and function stages; `--image-only` implies it (the image vocabulary only;
+    # the description stage looks in every tier). / --name-only は説明の段と関数の段を省く。--image-only はそれを含む。
+    name_only = bool(a.name_only or a.image_only)
+    searching = bool(query.strip())
+    found = _od.discover(query, _pool(shown), legacy=legacy, keep=_keep, limit=a.limit, name_only=name_only,
+                         surface="cli")
+    listed = _order(found["name_matches"])
     for r in listed:
         print(_ops_row_line(r))
     n_shown = len(listed)
     print("--- %d ops match ---" % n_shown)
+    if found["description_error"]:
+        # Not "0 by description": the description index could not be read. / 説明の検索が走らなかった(0 件ではない)。
+        print("--- description search did not run: %s ---" % found["description_error"])
+    desc = found["description_matches"]
+    n_desc = len(desc["ops"]) if desc else 0
+    if n_desc:
+        more = ("; %d index rows matched a word; --limit N for more" % desc["total"]) if desc["truncated"] else ""
+        print("--- %d more by description (ranked%s) ---" % (n_desc, more))
+        for d in desc["ops"]:
+            print(_ops_row_line(d["row"], ("  # " + d["summary"]) if d["summary"] else ""))
+    fns = found["functions"]
+    n_fns = len(fns["functions"]) if fns else 0
+    if n_fns:
+        cut = ("; %d of %d shown" % (n_fns, fns["total"])) if fns["truncated"] else ""
+        print("--- %d functions callable as fullseye.<name> (not typed ops; they do not go in a pipeline)%s ---"
+              % (n_fns, cut))
+        for f in fns["functions"]:
+            print("%-26s function  %s%s" % (f["name"], f["call"], ("  # " + f["doc"]) if f["doc"] else ""))
+    # The closing line is one of three: the typed-ledger note, the zero-hit line, or `next:`.
+    # / 締めの行は 3 つのどれか 1 つ(台帳の添え書き・0 件の行・next:)。
     if not _all_tiers:
         hidden = len(_hits(ledger))
         if hidden:
@@ -324,6 +370,16 @@ def cmd_ops(a):
                 step = "add --include-ledger to list all %d, or give --search <word> to look in every tier"
             print("--- %d more ops are in the typed ledger (not listed here); %s ---"
                   % (hidden, step % (n_shown + hidden)))
+            return 0
+    filters = (["--sort %s" % a.sort] if a.sort else []) + (["--image-only"] if a.image_only else [])
+    if not (n_shown or n_desc or n_fns) and (searching or filters):
+        from fullseye.setup_cmd import detect_lang
+        # Zero hits are not "absent": name the filters in force and what to try next (HOW_TO_FIND).
+        # / 0 件は「無い」ではない。効いている絞り込みと次に試す事を言う。
+        print("--- %s ---" % _od.zero_hint(query, "cli", filters=filters, name_only=name_only,
+                                          description_error=found["description_error"], lang=detect_lang()))
+    elif searching:
+        print("--- next: fullseye has <op> ---")
     return 0
 
 
@@ -983,8 +1039,9 @@ def _main() -> int:
     p.add_argument("action", nargs="?", choices=["list"], default="list",
                    help="`list` (the default; accepted for symmetry with `fullseye algo list`)")
     p.add_argument("--search", default="",
-                   help="part of an op name, HALCON name or category (case and accents ignored); looks in every tier"
-                        " / 名前・HALCON 名・分類の部分一致(全層を探す)")
+                   help="part of an op name, HALCON name or category (case and accents ignored); looks in every tier;"
+                        " then ops whose description matches (Japanese or English; --name-only to skip)"
+                        " / 名前・HALCON 名・分類の部分一致(全層を探す)。続けて説明で当たる op(日本語・英語)")
     p.add_argument("--sort", type=str, default="",
                    help="input sort (choices: %s)" % sort_choices)
     p.add_argument("--include-ledger", action="store_true",
@@ -999,6 +1056,9 @@ def _main() -> int:
     p.add_argument("--name-only", action="store_true",
                    help="match op names only (spaces, hyphens and CamelCase are read as parts of a name);"
                         " skip the description search / 名前だけで探す(説明の検索をしない)")
+    p.add_argument("--limit", type=_positive_int, default=10, metavar="N",
+                   help="how many description matches to show after the name matches (default 10)"
+                        " / 名前の段の後ろに出す、説明で当たった op の行数(既定 10)")
     p.set_defaults(fn=cmd_ops)
 
     p = sub.add_parser("has", help="is a HALCON op implemented + how to call it")

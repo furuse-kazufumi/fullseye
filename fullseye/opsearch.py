@@ -2321,6 +2321,12 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         result["retry_ops"] = retry_ops
     if near:
         result["near"] = near
+    if _rescue:
+        # FIND1 M2 (F2): the functions `import fullseye` can call that are not ops (outside OP_INDEX; never in a
+        # pipeline), and the op count of the index. / 索引の外の関数(op ではない)と op の本数。
+        from fullseye import opdiscover as _od
+        result["functions"] = _od.function_stage(query)["functions"]
+        result["n_ops"] = _od.op_count()
     return result
 
 
@@ -2493,6 +2499,9 @@ def _format(res: dict) -> str:
             (("%s → %s は %s" if labels is _FORMAT_LABELS["ja"] else "from %s to %s via %s") %
              (path["from"], path["to"], " → ".join(path["ops"])))
             for path in paths))
+    if res.get("functions"):
+        lines.append("functions (not ops; call fullseye.<name>(...), not in a pipeline): "
+                     + ", ".join(f["name"] for f in res["functions"]))
     if res.get("hint"):
         lines.append("hint: " + res["hint"])
     return "\n".join(lines)

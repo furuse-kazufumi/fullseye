@@ -117,9 +117,15 @@ def test_filters_still_apply_to_the_new_rows(cat):
     assert all("ledger" in r["sources"] for r in rows)
 
 
-def test_three_name_forms_are_in_the_default_rows_sampled(cat):
+def test_three_name_forms_are_in_the_default_rows_sampled(cat, monkeypatch):
     from fullseye.mcp import server as M
+    from fullseye import opdiscover
     import fullseye
+    # The name forms do not lean on the description stage: run the handler as is, with that stage empty (M2).
+    # / 名前の 3 形は説明の段に頼らない。ハンドラはそのまま、説明の段だけを空にする。
+    monkeypatch.setattr(opdiscover, "description_stage",
+                        lambda *a, **k: {"ops": [], "total": 0, "returned": 0, "truncated": False,
+                                         "error": None, "ran": True})
     with open(os.path.join(os.path.dirname(fullseye.__file__), "data", "OP_INDEX.json"), encoding="utf-8") as fh:
         names = sorted(r["name"] for r in json.load(fh)["ops"])
     assert len(names) >= 3853

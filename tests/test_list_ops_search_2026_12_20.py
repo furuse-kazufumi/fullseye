@@ -70,7 +70,8 @@ def test_sort_alone_does_not_widen_the_tiers():
 
 def test_rows_with_a_search_carry_match_name_on_a_copy():
     rows = fs.list_ops(search="gauss")
-    assert rows and all(r["match"] == "name" for r in rows)
+    # M2: the name rows carry "name", the description rows after them "description" (design D10).
+    assert rows and rows[0]["match"] == "name" and all(r["match"] in ("name", "description") for r in rows)
     assert all("match" not in r for r in api._rows())                # 元の行(索引と同じ形)に鍵を足さない
     assert all("match" not in r for r in api.ledger_rows())
 
@@ -150,6 +151,83 @@ def test_three_name_forms_are_found_sampled():
     missed = []
     for n in names[::16]:
         for form in (n, n.replace("_", " "), n.replace("_", "-")):
-            if n not in _names(fs.list_ops(search=form)):
+            if n not in _names(fs.list_ops(search=form, search_in="name")):
                 missed.append(form)
     assert not missed, missed[:10]
+
+
+# ================================================================ M2: 説明の段・search_in・0 件の警告
+import warnings  # noqa: E402
+
+from fullseye import opdiscover as _od  # noqa: E402
+from fullseye import opsearch as _opsearch  # noqa: E402
+
+
+def test_description_rows_follow_the_name_rows():
+    rows = fs.list_ops(search="telecentric lens")
+    kinds = [r["match"] for r in rows]
+    assert kinds == sorted(kinds, key=lambda k: k != "name")              # name の行が先、description が後ろ
+    names = [r["name"] for r in rows if r["match"] == "name"]
+    desc = [r for r in rows if r["match"] == "description"]
+    assert "telecentric_lens" in names and desc
+    assert not {r["name"] for r in desc} & set(names)
+    assert all(isinstance(r["summary"], str) and isinstance(r["score"], float) for r in desc)
+    assert len(desc) <= 10
+
+
+def test_search_in_name_is_the_name_stage_only(monkeypatch):
+    allrows = fs.list_ops(search="telecentric lens")
+
+    def boom(*a, **k):
+        raise AssertionError("the description index must not be read")
+    monkeypatch.setattr(_opsearch, "search_ops", boom)
+    only = fs.list_ops(search="telecentric lens", search_in="name")
+    assert [r["name"] for r in only] == [r["name"] for r in allrows if r["match"] == "name"]
+    assert {r["match"] for r in only} == {"name"}
+
+
+@pytest.mark.parametrize("bad", ["names", "", None, "description"])
+def test_search_in_takes_two_values(bad):
+    with pytest.raises(ValueError, match="search_in"):
+        fs.list_ops(search="gauss", search_in=bad)
+
+
+def test_explicit_false_keeps_the_description_rows_in_the_image_vocabulary():
+    rows = fs.list_ops(search="telecentric distortion", include_ledger=False)
+    assert all(r["tier"] != "ledger" for r in rows)
+
+
+def test_description_rows_respect_the_sort():
+    rows = fs.list_ops(search="absolute difference of two images", sort="image")
+    desc = [r for r in rows if r["match"] == "description"]
+    assert desc
+    from fullseye.opsearch import normalize_sort
+    assert all(normalize_sort(r["in_sort"]) == "image" or _fold(r["in_sort"]) == "image" for r in desc)
+
+
+def test_zero_rows_warn_once_with_a_way_to_silence_it():
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        assert fs.list_ops(search="zzzzqqxxv") == []
+    got = [x for x in w if issubclass(x.category, _od.NoOpMatchWarning)]
+    assert len(got) == 1 and issubclass(_od.NoOpMatchWarning, UserWarning)
+    msg = str(got[0].message)
+    assert '"zzzzqqxxv"' in msg and "filterwarnings" in msg and _od.HOW_TO_FIND["zero"].en in msg
+    assert "NoOpMatchWarning" not in getattr(fs, "__all__", ())
+
+
+def test_no_search_no_warning():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", _od.NoOpMatchWarning)
+        assert fs.list_ops()
+        # A blank-only word is not a search (1.3.1 returns [] for it, as before): no stages, no warning.
+        assert fs.list_ops(search="   ") == []
+
+
+def test_a_failed_description_search_raises_in_python(monkeypatch):
+    def broken(*a, **k):
+        raise OSError("index unreadable")
+    monkeypatch.setattr(_opsearch, "search_ops", broken)
+    with pytest.raises(OSError, match="index unreadable"):
+        fs.list_ops(search="telecentric lens")
+    assert fs.list_ops(search="telecentric lens", search_in="name")

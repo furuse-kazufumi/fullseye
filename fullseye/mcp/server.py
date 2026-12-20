@@ -1305,7 +1305,71 @@ def _search_text(r: dict) -> str:
             o["name"], "+".join(o["sources"]), io,
             ("halcon=%s " % o["halcon"]) if o["halcon"] else "",
             "ノートあり" if o["has_note"] else "ノートなし"))
+    # FIND1 M2: the description stage after the name rows, and the zero-hit line. / 説明の段と 0 件の 1 行。
+    dm = r.get("description_matches")
+    if dm and dm.get("ops"):
+        lines.append("説明で当たった op(名前の段に無い物、順位つき): %d 件返却%s" % (
+            dm["returned"], "、続きあり(言葉で探すなら fullseye_find_ops の limit を上げる)" if dm["truncated"] else ""))
+        for o in dm["ops"]:
+            io = ("%s → %s" % (o["in_sort"], o["out_sort"])) if o["in_sort"] or o["out_sort"] else "(型なし)"
+            lines.append("- %s  [%s]  %s  %s" % (o["name"], "+".join(o["sources"]), io, o.get("summary") or ""))
+    if r.get("description_error"):
+        lines.append("説明の検索は走らなかった(0 件ではない): %s" % r["description_error"])
+    if r.get("hint"):
+        lines.append("hint: " + r["hint"])
     return "\n".join(lines)
+
+
+def _search_description_stage(r: dict, a: dict, cat: Catalog, limit: int) -> None:
+    """``fullseye_search_ops`` の名前の段(``r["ops"]``)の後ろに、説明の段・``n_ops``・0 件の ``hint`` を足す(FIND1 M2)。
+
+    名前の段の行は今のまま。説明で当たった op は ``description_matches: {total, returned, truncated, ops}`` に別に出す
+    (返した名前の段の行は除く。行は Catalog の項目に引き当て、``in_sort``・``out_sort``・``source``・``dim`` を名前の段と
+    同じ述語で当てる。引き当てられない行は出さない)。説明の検索が走らなかった時は ``description_matches: null`` と
+    ``description_error``(「説明で 0 件」と言わない)。空の問いは今と同じ一覧で、説明の段を走らせない。
+    """
+    from fullseye import opdiscover as _od
+    from .catalog import Variant
+    r["n_ops"] = _od.op_count()
+    query = a.get("query", "") or ""
+    if not query.strip():
+        return
+    in_sort, out_sort = a.get("in_sort"), a.get("out_sort")
+    source, dim = a.get("source"), a.get("dim")
+
+    def _ok(row: dict) -> bool:
+        """The one predicate of the name stage, for a catalog row. / 名前の段と同じ述語。"""
+        return ((not in_sort or row["in_sort"] == in_sort) and (not out_sort or row["out_sort"] == out_sort)
+                and (not source or source in row["sources"])
+                and (not dim or str(row.get("dim") or "").lower() == dim))
+
+    def _catalog_row(srow: dict):
+        e = cat.entries.get(srow.get("name"))
+        if e is None:
+            return None
+        variants = e.variants or [Variant(in_sort=e.in_sort, out_sort=e.out_sort, category=e.category, tier=e.tier,
+                                          halcon=e.halcon, dim=e.dim, sources=set(e.sources),
+                                          note_paths=list(e.note_paths), note_refs=list(e.note_refs))]
+        rows = [row for row in (v.row(e.name, e.sources) for v in variants) if _ok(row)]
+        if not rows:
+            return None
+        want = srow.get("in_sort")
+        return next((row for row in rows if row["in_sort"] == want), rows[0])
+
+    shown = {row["name"] for row in r.get("ops", ())}
+    stage = _od.description_stage(query, exclude=shown, keep=lambda s: _catalog_row(s) is not None,
+                                  limit=min(limit, _od.DESC_LIMIT))
+    if stage["error"]:
+        r["description_matches"] = None
+        r["description_error"] = stage["error"]
+    else:
+        r["description_matches"] = {
+            "total": stage["total"], "returned": stage["returned"], "truncated": stage["truncated"],
+            "ops": [dict(_catalog_row(s), match="description", summary=s.get("summary") or "", score=s.get("score"))
+                    for s in stage["ops"]]}
+    if not r.get("ops") and not (r.get("description_matches") or {}).get("ops"):
+        filters = ["%s=%s" % (k, a[k]) for k in ("in_sort", "out_sort", "dim", "source") if a.get(k)]
+        r["hint"] = _od.zero_hint(query, "mcp", filters=filters, description_error=stage["error"])
 
 
 def _help_text(h: dict) -> str:
@@ -4563,6 +4627,7 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             r["ops"] = r.get("ops", [])[:limit]
             r["returned"] = len(r["ops"])
             r["truncated"] = r["total"] > r["returned"]
+        _search_description_stage(r, a, cat, limit)
         return tool_result(_search_text(r), r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_find_ops":
         from collections import Counter

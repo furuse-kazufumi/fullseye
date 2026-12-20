@@ -340,7 +340,7 @@ def test_the_image_only_note_does_not_send_the_reader_back_to_the_same_answer(mo
     """1.3.1 as first built: `--search telecentric --image-only` said "add --include-ledger ..., or give --search".
     --search was already there, and --include-ledger changed nothing because --image-only wins."""
     import api
-    n = len(api.list_ops(search="telecentric", include_ledger=True))
+    n = len(api.list_ops(search="telecentric", include_ledger=True, search_in="name"))   # FIND1 M2: names only
     assert n >= 7
     out = _ops_out(monkeypatch, capsys, "--search", "telecentric", "--image-only")
     assert out.splitlines()[-2:] == [
@@ -443,7 +443,8 @@ def test_ops_help_describes_every_option(monkeypatch):
     """
     blocks = _ops_help_blocks(monkeypatch)
     # Every option is listed, and only these: the kept abbreviation `--i` is not advertised.
-    assert set(blocks) == {"-h, --help", "--search SEARCH", "--sort SORT", "--include-ledger", "--image-only"}
+    assert set(blocks) == {"-h, --help", "--search SEARCH", "--sort SORT", "--include-ledger", "--image-only",
+                           "--name-only", "--limit N"}                           # FIND1 M1c / M2
     assert all(blocks.values()), blocks
     want = {
         "--search SEARCH": ["part of an op name, HALCON name or category", "(case and accents ignored)",
@@ -453,9 +454,11 @@ def test_ops_help_describes_every_option(monkeypatch):
         "--include-ledger": ["list the typed-ledger ops too", "(--search and --sort already look in every tier)"],
         "--image-only": ["keep to the image vocabulary (registry and n-ary)", "also with --search / --sort",
                          "not with --include-ledger"],
+        "--name-only": ["match op names only", "skip the description search"],
+        "--limit N": ["description matches", "(default 10)"],
     }
     for opt, phrases in want.items():
         for phrase in phrases:
             assert phrase in blocks[opt], (opt, phrase, blocks[opt])
-    for opt in ("--search SEARCH", "--include-ledger", "--image-only"):
+    for opt in ("--search SEARCH", "--include-ledger", "--image-only", "--name-only", "--limit N"):
         assert re.search("[぀-ヿ一-鿿]", blocks[opt]), (opt, blocks[opt])   # the Japanese half

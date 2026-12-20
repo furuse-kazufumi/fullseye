@@ -4078,7 +4078,8 @@ def _fold(text: str) -> str:
 
 
 def list_ops(sort: str | None = None, search: str | None = None,
-             include_algo: bool = False, include_ledger: bool | None = None) -> list[dict]:
+             include_algo: bool = False, include_ledger: bool | None = None, *,
+             search_in: str = "all") -> list[dict]:
     """Every operator as a uniform dict. Filter by input *sort* and/or *search*
     (substring over name/halcon/category). *include_algo* (default False, so the image
     focus is unchanged for every existing caller) appends the general-algorithm tier.
@@ -4115,8 +4116,20 @@ def list_ops(sort: str | None = None, search: str | None = None,
     rows), then the rows only the new spellings find (the exact name first). With a *search* every row is
     a copy carrying ``"match": "name"``; without one the rows are unchanged. *sort* is compared in its
     canonical form (``"IMAGE"`` dropped the 402 ledger ops whose sort is ``image2d``). A sort only the typed
-    ledger has, asked without the ledger, says how many ops it has and to pass ``include_ledger=True``."""
+    ledger has, asked without the ledger, says how many ops it has and to pass ``include_ledger=True``.
+
+    ★2026-12-20 (FIND1 M2, F1): with a *search* and ``search_in="all"`` (the default), the rows whose
+    description matches follow the name rows: ranked as :func:`fullseye.search_ops` ranks them, at most 10,
+    none of them a name row again, in the same tiers and *sort* as the name rows. They are copies carrying
+    ``"match": "description"``, ``"summary"`` and ``"score"``. ``search_in="name"`` keeps to the names. When
+    nothing matches, the result is ``[]`` and one :class:`fullseye.opdiscover.NoOpMatchWarning` (a
+    ``UserWarning``) says what to try next — zero rows do not mean the op is absent; silence it with
+    ``warnings.filterwarnings("ignore", category=fullseye.opdiscover.NoOpMatchWarning)``. An error of the
+    description index is raised as it is (it is not reported as zero rows). The 1.3.1 result is
+    ``include_ledger=False, search_in="name"``."""
     from fullseye import opdiscover as _od
+    if search_in not in ("all", "name"):
+        raise ValueError("list_ops: search_in must be 'all' or 'name', got %r" % (search_in,))
     kw = _fold(search or "")
     searching = bool(kw.strip())
     ledger_on = bool(include_ledger) if include_ledger is not None else searching
@@ -4164,14 +4177,30 @@ def list_ops(sort: str | None = None, search: str | None = None,
     if not searching:
         # 検索語が無い(空・空白だけ)時は今と 1 バイト同じ行と並び。
         return [r for r in ordered if _sort_ok(r) and legacy(r)]
-    found = _od.name_stage(query, ordered, legacy=legacy, keep=_sort_ok)
+    stages = _od.discover(query, ordered, legacy=legacy, keep=_sort_ok, name_only=(search_in == "name"),
+                          surface="python")
+    found = stages["name_matches"]
     old = [h.row for h in found if h.legacy]
     if include_ledger is None:
         # 検索語で層が広がった時は、前の既定(画像の語彙)の当たりが前と同じ位置に残る。台帳の当たりはその後ろ。
         old = [r for r in old if r["tier"] != "ledger"] + [r for r in old if r["tier"] == "ledger"]
     new = ([h.row for h in found if not h.legacy and h.match == "exact"]
            + [h.row for h in found if not h.legacy and h.match != "exact"])
-    return [dict(r, match="name") for r in old + new]
+    out = [dict(r, match="name") for r in old + new]
+    desc = stages["description_matches"]
+    if desc:
+        # 説明の段の行も写しに鍵を足す(台帳の行の元の dict は ``docs/OP_INDEX.json`` と同じ形のまま)。
+        out += [dict(d["row"], match="description", summary=d["summary"], score=d["score"]) for d in desc["ops"]]
+    if not out:
+        import warnings
+        filters = (["sort=%r" % requested_sort] if requested_sort else []) \
+            + (["include_ledger=False"] if include_ledger is False else []) \
+            + (["search_in='name'"] if search_in == "name" else [])
+        warnings.warn("list_ops: %s Silence: warnings.filterwarnings('ignore', "
+                      "category=fullseye.opdiscover.NoOpMatchWarning)."
+                      % _od.zero_hint(query, "python", filters=filters, name_only=(search_in == "name"), lang="en"),
+                      _od.NoOpMatchWarning, stacklevel=2)
+    return out
 
 
 def op_names(include_nary: bool = False) -> list[str]:

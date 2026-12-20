@@ -198,3 +198,136 @@ def test_three_name_forms_are_found_sampled(monkeypatch, capsys):
             if n not in _names(_ops_out(monkeypatch, capsys, "--search", form, "--name-only")):
                 missed.append(form)
     assert not missed, missed[:10]
+
+
+# ================================================================ M2: 説明の段・関数の段・締めの 1 行・--limit
+_DESC_HEAD = re.compile(r"^--- (\d+) more by description \(ranked(?:; (\d+) index rows matched a word; --limit N for more)?\) ---$")
+_FUNC_HEAD = re.compile(r"^--- (\d+) functions callable as fullseye\.<name> \(not typed ops; they do not go in a pipeline\)"
+                        r"(?:; \d+ of \d+ shown)? ---$")
+
+
+def _sections(out: str) -> dict:
+    """出力を段に分ける: name(名前の段の行)・count・desc_head・desc(行)・func_head・func(行)・last。"""
+    lines = out.splitlines()
+    sec = {"name": [], "desc": [], "func": [], "desc_head": None, "func_head": None, "count": None,
+           "last": lines[-1] if lines else ""}
+    where = "name"
+    for ln in lines:
+        if _OPS_COUNT.match(ln):
+            sec["count"], where = ln, "after"
+        elif _DESC_HEAD.match(ln):
+            sec["desc_head"], where = ln, "desc"
+        elif _FUNC_HEAD.match(ln):
+            sec["func_head"], where = ln, "func"
+        elif ln.startswith("--- "):
+            where = "after"
+        elif where in ("name", "desc", "func"):
+            sec[where].append(ln)
+    return sec
+
+
+def test_description_stage_follows_the_name_stage(monkeypatch, capsys):
+    out = _ops_out(monkeypatch, capsys, "--search", "telecentric lens")
+    s = _sections(out)
+    names = [ln.split(" ", 1)[0] for ln in s["name"]]
+    desc = [ln.split(" ", 1)[0] for ln in s["desc"]]
+    assert "telecentric_lens" in names and _ops_count(out) == len(names)
+    assert s["desc_head"] and int(_DESC_HEAD.match(s["desc_head"]).group(1)) == len(desc) > 0
+    assert not set(desc) & set(names)                                  # 名前の段の行を 2 度出さない
+    assert all("  # " in ln for ln in s["desc"])                       # 説明の段の行は要約つき
+    assert s["last"] == "--- next: fullseye has <op> ---"
+    assert out.index(s["count"]) < out.index(s["desc_head"])
+
+
+def test_the_count_line_is_the_name_stage_only(monkeypatch, capsys):
+    out = _ops_out(monkeypatch, capsys, "--search", "edge detection")
+    s = _sections(out)
+    assert _ops_count(out) == len(s["name"])
+    assert len(_OPS_COUNT.findall(out)) == 1
+
+
+def test_limit_bounds_the_description_stage(monkeypatch, capsys):
+    s3 = _sections(_ops_out(monkeypatch, capsys, "--search", "edge detection", "--limit", "3"))
+    s10 = _sections(_ops_out(monkeypatch, capsys, "--search", "edge detection"))
+    assert len(s3["desc"]) == 3 and len(s10["desc"]) == 10
+    assert [ln.split(" ", 1)[0] for ln in s3["desc"]] == [ln.split(" ", 1)[0] for ln in s10["desc"]][:3]
+    assert "--limit N for more" in s3["desc_head"]
+
+
+@pytest.mark.parametrize("bad", ["0", "-1", "x", "1.5"])
+def test_limit_must_be_a_positive_int(monkeypatch, capsys, bad):
+    monkeypatch.setattr(sys, "argv", ["fullseye", "ops", "--search", "edge", "--limit", bad])
+    with pytest.raises(SystemExit) as ei:
+        imgevolve.main()
+    assert ei.value.code == 2
+
+
+@pytest.mark.parametrize("flag", ["--name-only", "--image-only"])
+def test_name_only_and_image_only_skip_the_description_and_function_stages(monkeypatch, capsys, flag):
+    def boom(*a, **k):
+        raise AssertionError("the description index must not be read")
+    from fullseye import opsearch
+    monkeypatch.setattr(opsearch, "search_ops", boom)
+    out = _ops_out(monkeypatch, capsys, "--search", "telecentric lens", flag)
+    s = _sections(out)
+    assert s["desc_head"] is None and s["func_head"] is None and not s["desc"]
+
+
+def test_name_only_output_is_the_name_stage_and_the_closing_line(monkeypatch, capsys):
+    out = _ops_out(monkeypatch, capsys, "--search", "telecentric lens", "--name-only")
+    lines = out.splitlines()
+    assert lines[-2] == "--- %d ops match ---" % (len(lines) - 2)
+    assert lines[-1] == "--- next: fullseye has <op> ---"
+
+
+def test_functions_outside_the_index_are_listed_with_their_mark(monkeypatch, capsys):
+    out = _ops_out(monkeypatch, capsys, "--search", "connection opts")
+    s = _sections(out)
+    assert s["func_head"], out[-600:]
+    assert s["func"][0].split(" ", 1)[0] == "connection_opts"
+    assert all("fullseye." in ln and "(...)" in ln for ln in s["func"])
+    assert s["last"] == "--- next: fullseye has <op> ---"
+
+
+@pytest.mark.parametrize("lang", ["en", "ja"])
+def test_zero_hits_say_what_to_try_and_never_that_the_op_is_absent(monkeypatch, capsys, lang):
+    from fullseye import opdiscover as od
+    monkeypatch.setenv("FULLSEYE_LANG", lang)
+    out = _ops_out(monkeypatch, capsys, "--search", "zzzzqqxxv", "--sort", "image")
+    lines = out.splitlines()
+    assert "--- 0 ops match ---" in lines
+    last = lines[-1]
+    assert last.startswith("--- ") and last.endswith(" ---") and '"zzzzqqxxv"' in last and "--sort image" in last
+    assert od.HOW_TO_FIND["zero"].in_lang(lang) in last
+
+
+def test_zero_hits_with_image_only_names_the_filter_and_says_only_names_were_searched(monkeypatch, capsys):
+    monkeypatch.setenv("FULLSEYE_LANG", "en")
+    out = _ops_out(monkeypatch, capsys, "--search", "zzzzqqxxv", "--image-only")
+    last = out.splitlines()[-1]
+    assert "--image-only" in last and "no op name matched" in last and "typed ledger" not in out
+
+
+def test_a_failed_description_search_is_not_reported_as_zero(monkeypatch, capsys):
+    from fullseye import opsearch
+
+    def broken(*a, **k):
+        raise OSError("index unreadable")
+    monkeypatch.setattr(opsearch, "search_ops", broken)
+    monkeypatch.setenv("FULLSEYE_LANG", "en")
+    out = _ops_out(monkeypatch, capsys, "--search", "zzzzqqxxv")
+    assert "--- description search did not run: OSError: index unreadable ---" in out
+    assert "or description matched" not in out
+    out = _ops_out(monkeypatch, capsys, "--search", "telecentric lens")
+    assert "--- description search did not run: OSError: index unreadable ---" in out
+    assert out.splitlines()[-1] == "--- next: fullseye has <op> ---"
+
+
+def test_the_search_help_mentions_the_description_stage(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "400")
+    monkeypatch.setattr(sys, "argv", ["fullseye", "ops", "--help"])
+    with pytest.raises(SystemExit):
+        imgevolve.main()
+    text = " ".join(capsys.readouterr().out.split())
+    assert "then ops whose description matches (Japanese or English; --name-only to skip)" in text
+    assert "--limit" in text

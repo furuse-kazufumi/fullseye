@@ -371,11 +371,13 @@ READS = {
     "tools/gen_recipe_retrieval_report.py": ["fullseye/data/RECIPE_INDEX.json",
                                               "fullseye/data/OP_GRAPH.json"],
     # 2026-11-13: plan が入力の中身を読まない op(MCP_INPUT_INDEPENDENT)を経路から外す
-    "tools/measure_mcp_context.py": ["fullseye/data/OP_GRAPH.json", "fullseye/data/OP_SEARCH.json",
+    "tools/measure_mcp_context.py": ["fullseye/data/OP_INDEX.json",  # FIND1 M2: op_count() / 関数の段
+                                     "fullseye/data/OP_GRAPH.json", "fullseye/data/OP_SEARCH.json",
                                       "fullseye/data/OP_CARDS.json", "fullseye/data/OP_PROBE.json",
                                       "fullseye/data/RECIPE_INDEX.json", "fullseye/data/TUNING_CARDS.json",
                                       "fullseye/data/MCP_INPUT_INDEPENDENT.json"],
-    "tools/gen_rag_benchmark_report.py": ["docs/ops/rag_benchmark.json",
+    "tools/gen_rag_benchmark_report.py": ["fullseye/data/OP_INDEX.json",  # FIND1 M2: search_ops の n_ops・functions
+                                          "docs/ops/rag_benchmark.json",
                                              "fullseye/data/OP_SEARCH.json",
                                              "fullseye/data/OP_CARDS.json",
                                              "fullseye/data/OP_PROBE.json",
