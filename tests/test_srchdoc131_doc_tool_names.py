@@ -26,7 +26,7 @@ LLMS_TXT = REPO / "fullseye" / "llms.txt"
 # lower-case only: FULLSEYE_MCP_PROFILE and other environment variables are not tools.
 _TOOL_RE = re.compile(r"(?<![A-Za-z0-9_])fullseye_[a-z0-9_]+")
 
-# Lower bounds measured on 2026-12-20 (each SKILL.md names 11 distinct tools, llms.txt 21).
+# Lower bounds measured on 2026-12-20 (each SKILL.md names 9 distinct tools, llms.txt 24).
 # They are floors, not exact counts: adding a tool name to a text must not break the test,
 # but losing most of them (empty file, wrong path, regex broken) must.
 MIN_SKILL_NAMES = 8
