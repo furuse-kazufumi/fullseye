@@ -227,13 +227,13 @@ Checked on 2026-12-20 from Japan: all six listed fullseye 1.3.0 with the same sh
 Make a mirror the default (TUNA shown; `fullseye setup` then uses it too) / 设为默认（以 TUNA 为例；之后 `fullseye setup` 也会使用）:
 
 ```bash
-python -m pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
+python -m pip config --user set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
 ```
 
 Undo / 撤销:
 
 ```bash
-python -m pip config unset global.index-url
+python -m pip config --user unset global.index-url
 ```
 
 - **`-i` covers one command / `-i` 只对本条命令有效：** `fullseye setup` runs pip again for its optional parts and goes to pypi.org unless the default above (or the `PIP_INDEX_URL` environment variable) is set; the default is saved for your user account, not only for this venv. 只用 `-i` 时 `fullseye setup` 仍会访问 pypi.org，请先设为默认。
@@ -242,7 +242,7 @@ python -m pip config unset global.index-url
 - **Python 3.11 or newer:** on 3.10, `pip install fullseye` picks the old 0.8.0 without any error. `python -m pip` installs into the same Python that `python` starts; on Windows, `py -0p` lists your Pythons and `py -3.11 -m pip install fullseye` uses 3.11.
 - **Company proxy:** add `--proxy http://<host>:<port>`, or set `HTTPS_PROXY` / `HTTP_PROXY` (the pip that `fullseye setup` runs uses them too). For certificate errors see [Windows troubleshooting](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/TROUBLESHOOTING.en.md).
 - **Offline PC:** on a connected PC with the same OS, CPU type (x86-64 / ARM64) and Python version, run `python -m pip download fullseye -d wheelhouse` (add the same `-i` if needed), copy the folder, then run `python -m pip install --no-index --find-links wheelhouse fullseye`. The optional parts that `fullseye setup` adds are not in that folder. Before `fullseye setup` on the offline PC, set `PIP_NO_INDEX=1` (PowerShell `$env:PIP_NO_INDEX = "1"`, cmd `set PIP_NO_INDEX=1`, bash `export PIP_NO_INDEX=1`) so that its pip runs fail at once instead of retrying the network first.
-- **uv:** `uv pip install fullseye --default-index <mirror>`. uv and pip do not read each other's index settings, and `fullseye setup` uses pip. A venv made by `uv venv` has no pip, so `fullseye setup` stops with `No module named pip`: create the venv with `python -m venv` instead.
+- **uv:** `uv pip install fullseye --default-index <mirror>`. uv and pip do not read each other's index settings, and `fullseye setup` uses pip. A venv made by `uv venv` has no pip, so `fullseye setup` stops with `No module named pip`: create the venv with `python -m venv` (or `uv venv --seed`) instead.
 
 </details>
 
