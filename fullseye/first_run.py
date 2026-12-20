@@ -156,13 +156,33 @@ MCP_CLIENTS["codex"] = Client("Codex CLI", "~/.codex/config.toml",
 CLIENT_NAMES = ("generic", *MCP_CLIENTS)
 
 
+def _toml_basic_string(text: str) -> str:
+    """ASCII だけの TOML の基本文字列 / A TOML basic string written in ASCII only.
+
+    ``"`` と ``\\`` はエスケープし、ASCII の表示できる字の外は ``\\uXXXX`` か ``\\UXXXXXXXX`` で書く
+    (TOML はサロゲートの組を受けないので、BMP の外は 8 桁の形)。
+    """
+    out = []
+    for char in text:
+        code = ord(char)
+        if char in '"\\':
+            out.append("\\" + char)
+        elif 0x20 <= code < 0x7F:
+            out.append(char)
+        else:
+            out.append(f"\\u{code:04X}" if code <= 0xFFFF else f"\\U{code:08X}")
+    return '"' + "".join(out) + '"'
+
+
 def toml_entry(command: str, args: list[str]) -> str:
     """Codex CLI の ``config.toml`` に貼る表 / The table to paste into Codex CLI's ``config.toml``.
 
-    単一引用符のリテラル文字列は Windows のパスをそのまま書ける。単一引用符や制御文字を含む時だけ、
-    エスケープつきの基本文字列にする。
+    単一引用符のリテラル文字列は Windows のパスをそのまま書ける。単一引用符・制御文字・ASCII の外の字を
+    含む時だけ、エスケープつきの基本文字列にする。出力は ASCII だけなので、日本語 Windows のパイプや
+    リダイレクト(cp932)で受けても、日本語の名前のフォルダのパスが元に戻る。
     """
-    quoted = f"'{command}'" if "'" not in command and command.isprintable() else json.dumps(command, ensure_ascii=False)
+    plain = command.isascii() and command.isprintable() and "'" not in command
+    quoted = f"'{command}'" if plain else _toml_basic_string(command)
     return f"[mcp_servers.fullseye]\ncommand = {quoted}\nargs = {json.dumps(args)}\n"
 
 
@@ -354,20 +374,17 @@ def add_arguments(parser) -> None:
     parser.add_argument("--lang", choices=("ja", "en"), help="override the guide language")
 
 
-def emit(value: str, *, utf8: bool = False) -> None:
+def emit(value: str) -> None:
     """案内を標準出力へ出す / Write a guide page to stdout.
 
-    案内(引数なしの ``fullseye``・``fullseye guide``・``--for-llm``)は、他のコマンドと同じく標準出力の
-    符号化のまま出す。日本語 Windows のパイプやリダイレクトは cp932 で、ここだけ UTF-8 に付け替えると
-    ``fullseye guide > guide.md``・``guide --for-llm > llm.md``・``| more`` が文字化けする。
-    エージェントの側(Claude Code・Qwen Code)は UTF-8 と cp932 のどちらも読む。英語の案内は ASCII だけ。
-    ``utf8=True`` は TOML の設定(UTF-8 の文書)だけが使い、端末でない時に UTF-8 に固定する。
+    案内(引数なしの ``fullseye``・``fullseye guide``・``--for-llm``)と Codex CLI の TOML は、他のコマンドと
+    同じく標準出力の符号化のまま出す。日本語 Windows のパイプやリダイレクトは cp932 で、ここだけ UTF-8 に
+    付け替えると ``fullseye guide > guide.md``・``guide --for-llm > llm.md``・``| more`` が文字化けする。
+    エージェントの側(Claude Code・Qwen Code)は UTF-8 と cp932 のどちらも読む。英語の案内と TOML は ASCII だけ。
 
-    Guide pages keep the stream's own encoding, like every other command. Only the
-    TOML configuration is pinned to UTF-8 when stdout is not a terminal.
+    Guide pages and the TOML configuration keep the stream's own encoding, like every
+    other command. The English guide and the TOML are ASCII only.
     """
-    if utf8 and not sys.stdout.isatty() and hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
     print(value, end="")
 
 
@@ -379,8 +396,8 @@ def show(args) -> int:
         entry = {"command": str(Path(sys.executable).absolute()), "args": ["-P", "-m", "fullseye.mcp"]}
         client = MCP_CLIENTS.get(args.mcp_config)
         if client and client.toml:
-            # TOML の設定ファイルは UTF-8 / A TOML document is UTF-8.
-            emit(toml_entry(**entry), utf8=True)
+            # ASCII だけの TOML / The TOML is ASCII only, so any code page reads it.
+            emit(toml_entry(**entry))
             return 0
         config = {"mcpServers": {"fullseye": {**entry, **(client.settings or {})}}} if client else entry
         print(json.dumps(config, indent=2))

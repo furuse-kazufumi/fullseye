@@ -350,6 +350,34 @@ def test_mcp_config_for_codex_prints_toml_to_paste(tmp_path):
         assert parsed == {"mcp_servers": {"fullseye": {"command": path, "args": ["-P", "-m", "fullseye.mcp"]}}}
 
 
+def test_codex_toml_is_ascii_so_a_cp932_pipe_keeps_the_python_path(tmp_path):
+    """R2-regress-2 / R2-regress-3 / R2-failclosed-3: Codex CLI の TOML は ASCII だけで出す。
+
+    日本語の名前のフォルダの Python でも、PowerShell 5.1 のパイプ・リダイレクト(cp932)で受けて
+    元のパスに戻る。非 ASCII は TOML の ``\\uXXXX`` / ``\\UXXXXXXXX`` で書く(サロゲートの組にしない)。
+    """
+    from fullseye import first_run
+
+    python = str(tmp_path / "ユーザー山田" / "venv" / "Scripts" / "python.exe")
+    probe = ("import argparse, sys; sys.executable = sys.argv[1]; from fullseye import first_run; "
+             "raise SystemExit(first_run.show(argparse.Namespace(mcp_config='codex', for_llm=False, lang=None)))")
+    env = {key: value for key, value in os.environ.items() if key not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    env.update(PYTHONPATH=str(ROOT), FULLSEYE_NO_SHORTCUTS="1", PYTHONDONTWRITEBYTECODE="1",
+               PYTHONUTF8="0", PYTHONIOENCODING="cp932")
+    result = subprocess.run([sys.executable, "-c", probe, python], cwd=tmp_path, stdin=subprocess.DEVNULL,
+                            capture_output=True, env=env, timeout=120)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.isascii(), result.stdout[:300]
+    entry = tomllib.loads(result.stdout.decode("cp932"))["mcp_servers"]["fullseye"]
+    assert entry == {"command": str(Path(python).absolute()), "args": ["-P", "-m", "fullseye.mcp"]}
+    for path in ("C:\\Users\\ユーザー山田\\venv\\Scripts\\python.exe", "/home/\U00020bb7/venv/bin/python",
+                 "C:\\it's 山田\\python.exe", "C:\\a\"b\\python.exe", "C:\\tab\there\\python.exe"):
+        text = first_run.toml_entry(path, ["-P", "-m", "fullseye.mcp"])
+        assert text.isascii(), text
+        assert tomllib.loads(text) == {"mcp_servers": {"fullseye": {"command": path,
+                                                                     "args": ["-P", "-m", "fullseye.mcp"]}}}
+
+
 def test_guide_lists_the_verified_registration_commands():
     """R1-brief-3: 公式文書で書式を確かめた登録コマンドと、登録後の確認のコマンドが案内に在る。
 
