@@ -69,17 +69,23 @@ def test_main_stops_before_the_window(no_shortcut_side_effects, capsys, argv, ne
 
 
 def test_python_file_is_opened_not_run(no_shortcut_side_effects, tmp_path, monkeypatch, capsys):
-    """The program is shown in the Program box; importing/executing it would leave this marker behind."""
+    """The program is shown in the Program box; importing/executing it would leave this marker behind.
+
+    S2FIX B2 (2026-12-20): the return value ``[]`` alone stayed green when the program door opened nothing. The test
+    now reads the Program box and compares it with the text written to the file (not with anything Studio computes).
+    / 戻り値だけでは「何も開かない」変異が通った。編集欄の中身を、ファイルに書いた既知の文面と比べる。"""
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("FULLSEYE_STUDIO_SETTINGS", str(tmp_path / "s.ini"))
     from PySide6 import QtWidgets
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     marker = tmp_path / "ran.txt"
     prog = tmp_path / "prog.py"
-    prog.write_text("open(%r, 'w').write('ran')\n" % str(marker), encoding="utf-8")
+    line = "open(%r, 'w').write('ran')  # S2FIX-B2 known program text" % str(marker)
+    prog.write_text(line + "\n", encoding="utf-8")
     monkeypatch.setattr(studio, "ERROR_HOOK", lambda parent, title, text: None)
-    win, _model = studio.build_window(start_mode="auto")
+    win, model = studio.build_window(start_mode="auto")
     win.show()
+    assert line not in win._pymode.edit.toPlainText()                   # control: not there before the door is used
     plan, err = studio._plan_startup_paths([str(prog), _png(tmp_path / "in.png")])
     assert err is None
     failed = studio._open_startup_paths(win, plan)
@@ -87,11 +93,18 @@ def test_python_file_is_opened_not_run(no_shortcut_side_effects, tmp_path, monke
     while time.time() < end:
         QtWidgets.QApplication.processEvents()
     assert failed == []
-    assert not marker.exists()
+    assert win._pymode.active and _same_file(win._pymode.file, str(prog)), win._pymode.file
+    assert win._pymode.edit.toPlainText().splitlines() == [line]        # the file's text is in the Program box ...
+    assert not marker.exists()                                          # ... and it was not run
+    assert _same_file(model.input_path, str(tmp_path / "in.png")), model.input_path
     win.close()
 
 
 def test_pipeline_json_is_opened(no_shortcut_side_effects, tmp_path, monkeypatch):
+    """S2FIX B2 (2026-12-20): the file used to be the window's own pipeline written back, and only the return value
+    ``[]`` was checked, so a pipeline door that opened nothing stayed green. The file now holds a known list of steps,
+    written by hand, and the test reads the steps and the file name from the window.
+    / 既知の段の列を手で書いたファイルを開き、窓のパイプラインに入ったことを読む。"""
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("FULLSEYE_STUDIO_SETTINGS", str(tmp_path / "s.ini"))
     from PySide6 import QtWidgets
@@ -99,11 +112,16 @@ def test_pipeline_json_is_opened(no_shortcut_side_effects, tmp_path, monkeypatch
     monkeypatch.setattr(studio, "ERROR_HOOK", lambda parent, title, text: None)
     win, model = studio.build_window(start_mode="pipeline")
     win.show()
+    steps = ["median", "gaussian", "otsu"]
+    assert [st[0] for st in model.stages] != steps                      # control: not the window's pipeline already
     saved = tmp_path / "pipe.json"
-    saved.write_text(json.dumps(model.to_dict()), encoding="utf-8")
+    saved.write_text(json.dumps({"fullseye_pipeline": 1, "stages": [[op, 0.5, 0.5] for op in steps]}),
+                     encoding="utf-8")
     plan, err = studio._plan_startup_paths([str(saved)])
     assert err is None and set(plan) == {"pipeline"}
     assert studio._open_startup_paths(win, plan) == []
+    assert [st[0] for st in model.stages] == steps
+    assert _same_file(win._state.get("pipe_path"), str(saved)), win._state.get("pipe_path")
     win.close()
 
 
