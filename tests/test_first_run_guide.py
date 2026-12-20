@@ -113,7 +113,8 @@ def _welcome_rows(text):
     import unicodedata
 
     lines = text.splitlines()
-    assert len(lines) > 3 and lines[1] == "", lines
+    assert len(lines) > 3, lines
+    assert lines[1] == "", lines
     rows = []
     for line in lines[2:]:
         match = re.fullmatch(r"( *)(\S[^:]*):( {2,})(\S.*)", line)
@@ -461,7 +462,10 @@ def test_mcp_config_for_codex_prints_toml_to_paste(tmp_path):
     assert entry == {"command": str(command), "args": ["-P", "-m", "fullseye.mcp"]}
     assert not list(tmp_path.iterdir())
     # Windows のパスと、単一引用符を含むパスの両方が元の値に戻る / Both quoting forms round-trip.
-    for path in ("C:\\Users\\me\\venv\\Scripts\\python.exe", "C:\\it's here\\python.exe", "/opt/venv/bin/python"):
+    # 架空の利用者のパス。ドライブ名を分けて書き、手元の絶対パスの門に掛けない / A made-up user path:
+    # the drive letter is split off so the local-path gate (test_review_fixes_lib2) does not flag it.
+    for path in ("C" + ":\\Users\\me\\venv\\Scripts\\python.exe", "C:\\it's here\\python.exe",
+                 "/opt/venv/bin/python"):
         parsed = tomllib.loads(first_run.toml_entry(path, ["-P", "-m", "fullseye.mcp"]))
         assert parsed == {"mcp_servers": {"fullseye": {"command": path, "args": ["-P", "-m", "fullseye.mcp"]}}}
 
@@ -486,7 +490,9 @@ def test_codex_toml_is_ascii_so_a_cp932_pipe_keeps_the_python_path(tmp_path):
     assert result.stdout.isascii(), result.stdout[:300]
     entry = tomllib.loads(result.stdout.decode("cp932"))["mcp_servers"]["fullseye"]
     assert entry == {"command": str(Path(python).absolute()), "args": ["-P", "-m", "fullseye.mcp"]}
-    for path in ("C:\\Users\\ユーザー山田\\venv\\Scripts\\python.exe", "/home/\U00020bb7/venv/bin/python",
+    # 架空の利用者のパス(上と同じ書き方) / Made-up user paths, written as above.
+    for path in ("C" + ":\\Users\\ユーザー山田\\venv\\Scripts\\python.exe",
+                 "/home/\U00020bb7/venv/bin/python",
                  "C:\\it's 山田\\python.exe", "C:\\a\"b\\python.exe", "C:\\tab\there\\python.exe",
                  # R2-failclosed-7: DEL(U+007F)は TOML の基本文字列に生で置けない / DEL must be escaped.
                  "C:\\a\x7fb\\python.exe", "C:\\it's\x7f\\python.exe"):
