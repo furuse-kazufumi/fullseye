@@ -5,7 +5,7 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.3.1 — 2026-12-18
+## 1.3.1 — 2026-12-20
 
 ### `fullseye ops`: a search looks in every tier
 
@@ -44,26 +44,85 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   a pipeline and a `.py` together, Studio loads the pipeline's stages and shows the `.py` in the
   Program box.
 
+### First-run guide
+
+- `fullseye` with no arguments prints a short page of where to start: Studio
+  (`fullseye-studio`, or `python -m studio` when the shell does not find that command), finding
+  operators (`fullseye ops --search <term>`, `fullseye has <op>`), AI agents (`fullseye-mcp`,
+  `fullseye guide --for-llm`), the documentation search (`fullseye-rag search`),
+  `fullseye doctor`, the full guide (`fullseye guide`) and the optional setup
+  (`fullseye setup --yes`). In 1.3.0 it printed only `fullseye setup --yes`. It exits with
+  code 0 and does not start the setup.
+- New command `fullseye guide`: the first steps in English or Japanese (chosen from the
+  environment; `--lang en` or `--lang ja` to choose) — install, optional backends, Studio,
+  finding an operator and checking its inputs and outputs, running a pipeline on your own image,
+  connecting an MCP client, the documentation search, `fullseye doctor`, and reading the guide
+  when the console scripts are not on `PATH` (`python -m fullseye guide`). Each step gives the
+  commands, what you should see, and what to do when it differs. It only prints.
+- `fullseye guide --for-llm` prints the same steps as Markdown for an AI agent, with the MCP
+  workflow, the list of MCP tools and links to the documentation. The wheel also includes it as
+  `fullseye/llms.txt`.
+- `fullseye guide --mcp-config <client>` prints the MCP server entry for the Python that runs it:
+  JSON for `generic`, `qwen`, `claude`, `gemini`, `cursor`, `vscode` and `copilot-cli`, and the
+  `[mcp_servers.fullseye]` TOML table for `codex`. The guide gives the registration and check
+  commands for Qwen Code, Claude Code, Gemini CLI and Codex CLI (checked against each client's
+  documentation on 2026-12-18), says which settings file each client reads, warns against
+  committing this PC's paths into project files that others share (`.mcp.json`,
+  `.cursor/mcp.json`), and shows how to let the MCP server read your own files
+  (`FULLSEYE_MCP_ROOT` in the `env` of the server entry, then restart the client).
+- README: a "First 5 minutes" section near the top — install, start Studio, and where to go next.
+
 ### Documentation
 
 - README: how to start Studio — the `fullseye-studio` command, `python -m studio` (or
   `py -m studio`) for a shell that does not find the command, opening files from the command
   line, and the Start-menu entry that the first start adds.
+- README, Install: a line for installing from the Tsinghua TUNA mirror in mainland China, and a
+  collapsed section "If `pip install` is slow or fails" — six mainland-China PyPI mirrors
+  (Tsinghua TUNA, Alibaba Cloud, USTC, Tencent Cloud, Huawei Cloud, BFSU), how to make one the
+  default so that `fullseye setup` uses it too and how to undo that, and notes on a mirror that
+  lags a new release, company proxies, a PC without a network connection
+  (`pip download`, then `pip install --no-index --find-links`) and uv. `docs/README.zh.md` has
+  the same section in Chinese. The mirrors were checked from Japan on 2026-12-20 (each listed
+  fullseye 1.3.0 with the same sha256 as PyPI; a full install was tried from TUNA only); their
+  speed from mainland China was not measured.
+- README, Install: comments are on their own lines and the checkout install is three lines, so
+  the commands also work when pasted into cmd.exe or Windows PowerShell 5.1.
 - `help(fullseye.list_ops)` gave the size of the typed-ledger tier as 1,238 ops. That was the
   count on 2026-09-25 (0.2.3); the tier has 2,889 ops. The docstrings of `list_ops` and
   `ledger_rows` now give the current count and say which date the old one belongs to.
+
+### What the 1.3.0 notes planned for 1.3.1
+
+None of these is in 1.3.1. `realrun` has not changed since 1.3.0: it keeps the 1.3.0 coordinate
+convention and results, and its 1.3.0 known issues still apply.
+
+| Item in the 1.3.0 notes | Where it went |
+|---|---|
+| Native routing: the Rust/C core as the standard `fullseye-core` dependency | Planned for 1.3.2. Native routing stays inactive, as in 1.3.0. |
+| Known issues: incorrect distance and nearest pixel from the realrun distance transform at non-dyadic pitches | Not fixed in 1.3.1 (see Known limitations). Planned for a 1.3.x patch release if the fix can be separated from the change of returned positions, otherwise for 1.4.0. |
+| Planned for 1.3.1: returned positions in frame units | Planned for 1.4.0 |
+| Planned for 1.3.1: position inputs in frame units | Planned for 1.4.0 |
+| Planned for 1.3.1: boxes in frame coordinates and `bbox_index` | Planned for 1.4.0 |
+| Planned for 1.3.1: NaN from `centroid` for an empty region | Planned for 1.4.0 |
+| Planned for 1.3.1: matching winding of `convex_hull` and `contours` | Planned for 1.4.0 |
+| Planned for 1.3.1: `0.0` instead of `-0.0` | Planned for 1.4.0 |
+| Planned for 1.3.1: measurements in frame units | Planned for 1.4.0 |
+| Planned for 1.3.1: 3-D equivalent ellipsoid radii | Planned for 1.4.0 |
+| Planned for 1.3.1: `ValueError` for NaN thresholds and negative indices | Not in 1.3.1 |
+| Planned for 1.3.1: records for dict and tuple results | Not in 1.3.1 |
 
 ### Known limitations
 
 None of these is fixed in this release. The first four are unchanged from 1.3.0. The last one
 is a limit of the command-line file arguments that 1.3.1 adds.
 
-- Three changes that the 1.3.0 notes planned for 1.3.1 are not in this release: the fix of the
-  realrun distance transform at non-dyadic pitches such as `0.1` (1.3.0, "Known issues"), the
-  move of the positions that realrun returns and takes to frame units (1.3.0, "Planned for
-  1.3.1"), and the Rust/C core as the standard `fullseye-core` dependency (1.3.0, "Native
-  routing"; native routing stays inactive, as in 1.3.0). `realrun` has not changed since 1.3.0,
-  so its 1.3.0 known issues still apply.
+- At non-dyadic pitches such as `0.1`, `0.7` or `1/3`, the realrun distance transform can
+  still return an incorrect distance and nearest pixel, as in 1.3.0. This affects
+  `distance_transform`, `signed_distance`, `hausdorff_distance`, `inner_circle` and
+  `split_touching`, and `min_distance`, `nearest_element` and `medial_axis`, which use the same
+  transform. Checks at pitches `1`, `0.5`, `0.25` and `(1, 2)` found no errors. The fix that the
+  1.3.0 notes planned for 1.3.1 is not in this release (see the table above).
 - The Python function `fullseye.list_ops` still looks only in the image vocabulary unless
   `include_ledger=True` is passed; only the command line changed. `list_ops(search="telecentric")`
   returns an empty list (seven ops with `include_ledger=True`), and `list_ops(sort="table")`

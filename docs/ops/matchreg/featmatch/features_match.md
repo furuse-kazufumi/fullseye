@@ -46,7 +46,7 @@ Raises:
         Float descriptors reject NaN, Inf and nonzero imaginary parts. Binary descriptors
         accept integer values in -128..255 and bools.
 
-経路 / Route: 1.3.0 の PyPI 版ではコアを配布せず、Python で実行します。 native 経路は 1.3.1 の予定です。 The 1.3.0 PyPI distribution uses Python. Native routing is planned for 1.3.1.
+経路 / Route: 1.3.0 と 1.3.1 の PyPI 版ではコアを配布せず、Python で実行します。 native 経路は 1.3.2 の予定です。 The 1.3.0 PyPI distribution uses Python. So does 1.3.1. Native routing is planned for 1.3.2.
 
 ## 詳しい使い方ガイド
 
