@@ -446,3 +446,21 @@ def test_second_setup_with_claude_config_dir_does_not_add_again(monkeypatch, tmp
 def _no_claude_config_dir(monkeypatch):
     """この試験ファイルは、利用者の ``CLAUDE_CONFIG_DIR`` に依らない / ignore the caller's CLAUDE_CONFIG_DIR."""
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+
+
+# --------------------------------------------------------------------------- R1 review: read the settings once
+# collect_env は fullseye setup・doctor・引数なしの Studio の起動から呼ばれる。大きい ``.claude.json``
+# (数 MB)を 2 回読むと起動が遅くなるので、1 回だけ読む(R1-regress-4)。
+def test_collect_env_reads_the_claude_settings_once(monkeypatch, tmp_path):
+    cwd = tmp_path / "proj"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    home = tmp_path / "home"
+    _write_claude_json(home, {"mcpServers": {"fullseye": {"command": "abs"}},
+                              "projects": {cwd.as_posix(): _project_entry("fullseye-mcp")}})
+    reads = []
+    real_read = setup_cmd._read_claude_json
+    monkeypatch.setattr(setup_cmd, "_read_claude_json", lambda h: (reads.append(h), real_read(h))[1])
+    info = setup_cmd.collect_env(home)
+    assert info["mcp"] is True and info["mcp_local_stale"] is True
+    assert reads == [home]

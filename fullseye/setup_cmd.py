@@ -330,14 +330,15 @@ def _read_claude_json(home: Path) -> Dict[str, object]:
     return data if isinstance(data, dict) else {}
 
 
-def _mcp_registered(home: Path) -> bool:
+def _mcp_registered(home: Path, settings: Optional[Dict[str, object]] = None) -> bool:
     """Claude Code の user スコープ(``~/.claude.json`` の最上位の ``mcpServers``)に ``fullseye`` があるか。
 
     プロジェクト(local スコープ)だけにある登録は数えない。そのフォルダの外では繋がらないため。
     読めない・壊れた JSON は False(「登録済み」と誤って言わない向き)。
     Only the user scope counts; project-only (local) entries and unreadable settings are "not registered".
+    ``settings`` は読み済みの設定(``collect_env`` が 1 回だけ読んで渡す)/ already-read settings, if any.
     """
-    servers = _read_claude_json(home).get("mcpServers")
+    servers = (_read_claude_json(home) if settings is None else settings).get("mcpServers")
     return isinstance(servers, dict) and "fullseye" in servers
 
 
@@ -388,15 +389,17 @@ def _project_key_candidates(here: Path) -> List[str]:
     return [str(folder) for folder in folders]
 
 
-def _stale_local_mcp(home: Path, cwd: Optional[Path] = None) -> bool:
+def _stale_local_mcp(home: Path, cwd: Optional[Path] = None,
+                     settings: Optional[Dict[str, object]] = None) -> bool:
     """今のフォルダの local スコープに、1.3.0 の setup が書いた形(裸の ``fullseye-mcp``)の登録があるか。
 
     local の登録は user より優先されるので、あるとこのフォルダでは古い登録が使われ続ける。
     「今のフォルダ」のキーは Claude Code と同じく、実パスと git の根も候補にする(``_project_key_candidates``)。
     読むだけで、書き換えも削除もしない。読めない設定は False。
     Detect (never rewrite) an old local-scope ``fullseye`` entry whose command is the bare console name.
+    ``settings`` は読み済みの設定(``collect_env`` が 1 回だけ読んで渡す)/ already-read settings, if any.
     """
-    projects = _read_claude_json(home).get("projects")
+    projects = (_read_claude_json(home) if settings is None else settings).get("projects")
     if not isinstance(projects, dict):
         return False
     try:
@@ -439,8 +442,9 @@ def collect_env(home: Optional[Path] = None) -> Dict[str, object]:
         info["skill"] = (rag_setup.default_target() / rag_setup.SKILL_NAME).exists()
     except Exception:           # noqa: BLE001
         info["skill"] = False
-    info["mcp"] = _mcp_registered(home)
-    info["mcp_local_stale"] = _stale_local_mcp(home)
+    claude_settings = _read_claude_json(home)          # 大きいことがあるので 1 回だけ読む / read once
+    info["mcp"] = _mcp_registered(home, claude_settings)
+    info["mcp_local_stale"] = _stale_local_mcp(home, settings=claude_settings)
     info["claude"] = _path_executable("claude") is not None
     try:
         from fullseye import shortcuts as sc
