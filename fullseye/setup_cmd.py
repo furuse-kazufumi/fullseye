@@ -325,7 +325,7 @@ def _read_claude_json(home: Path) -> Dict[str, object]:
     """Claude Code の設定(``_claude_json_path``)を読む。読めない・壊れている・dict でなければ空の dict / never raises."""
     try:
         data = json.loads(_claude_json_path(home).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):      # 深すぎる入れ子は RecursionError / too deeply nested
         return {}
     return data if isinstance(data, dict) else {}
 

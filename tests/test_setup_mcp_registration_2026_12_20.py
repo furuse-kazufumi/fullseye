@@ -574,3 +574,20 @@ def test_manual_json_example_round_trips_through_a_non_utf8_output(monkeypatch, 
     line = next(x for x in raw.getvalue().decode(encoding).splitlines() if '"mcpServers"' in x)
     assert line.strip().isascii(), line
     assert json.loads(line.strip())["mcpServers"]["fullseye"]["command"] == str(script)
+
+
+# --------------------------------------------------------------------------- R1 review: very deep JSON is "unreadable", not a crash
+# json は深い入れ子で ValueError でなく RecursionError を出す。読めない設定は {} として扱い、
+# 未登録・注意なしで続ける(R1-failclosed-5)。
+@pytest.mark.parametrize("payload", ["[" * 100000 + "]" * 100000, '{"a":' * 100000 + "1" + "}" * 100000])
+def test_very_deeply_nested_settings_are_unreadable_not_a_crash(monkeypatch, tmp_path, payload):
+    cwd = tmp_path / "proj"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    home = tmp_path / "home"
+    _write_claude_json(home, payload)
+    assert setup_cmd._read_claude_json(home) == {}
+    assert setup_cmd._mcp_registered(home) is False
+    assert setup_cmd._stale_local_mcp(home, cwd) is False
+    info = setup_cmd.collect_env(home)
+    assert info["mcp"] is False and info["mcp_local_stale"] is False
