@@ -528,6 +528,18 @@ def test_guide_says_doctor_exits_nonzero_when_it_reports_a_problem():
             assert bool(flagged) == (status == "warning"), (status, args)
 
 
+@pytest.mark.parametrize("lang", ["en", "ja"])
+def test_guide_warns_about_every_shared_project_file(lang):
+    """R1-handson-4: 絶対パスの設定を共有のファイルに commit しない注意が `.cursor/mcp.json` にも及び、
+    Cursor の自分用の置き場所 `~/.cursor/mcp.json`(GUIDE_FACTS 3.3)を示す。"""
+    from fullseye import first_run
+
+    text = first_run.guide(lang)
+    sentence = next(line for line in text.split("\n") if "commit" in line)
+    for cue in ("`.mcp.json` ", "`.cursor/mcp.json`", "`~/.cursor/mcp.json`"):
+        assert cue in sentence, (cue, sentence)
+
+
 def test_guide_explains_project_files_new_session_and_approval():
     """R1-docs-1: ``.mcp.json``・``.cursor/mcp.json`` はプロジェクトのルートからのパスで、``~`` はホーム。
     Claude Code と Qwen Code は ``.mcp.json`` をセッションの開始時に読み、プロジェクトのサーバーの承認を
