@@ -20,8 +20,10 @@ from __future__ import annotations
 
 import argparse
 import ast
+import atexit
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -47,7 +49,27 @@ sys.path[:] = [p for p in sys.path
 # 「門は事故の起きる場所に立てる」の 3 度目。呼ぶ側を直すのではなく、
 # 相対パスで呼ばれても正しく動くようにして、この型ごと閉じる。
 _ORIG_CWD = os.getcwd()
-os.chdir(tempfile.mkdtemp(prefix="fs_wheelcheck_"))
+_WORK_DIR = tempfile.mkdtemp(prefix="fs_wheelcheck_")
+os.chdir(_WORK_DIR)
+
+
+def _remove_work_dir() -> None:
+    """終了時に、移った一時フォルダ ``_WORK_DIR`` を消す(R2-failclosed-6)。
+
+    消さずにいたので、実行のたびに空の fs_wheelcheck_* が TEMP に 1 つ残っていた(ある機械で 5053 個)。
+    Windows では cwd にしているフォルダを消せないので、先に元の cwd(無ければ TEMP)へ戻る。
+    / Remove the folder the tool moved into; go back to the original cwd first (Windows cannot remove the cwd).
+    """
+    for d in (_ORIG_CWD, os.path.dirname(_WORK_DIR)):
+        try:
+            os.chdir(d)
+            break
+        except OSError:
+            continue
+    shutil.rmtree(_WORK_DIR, ignore_errors=True)
+
+
+atexit.register(_remove_work_dir)
 
 
 def _at_orig(path: str) -> str:
@@ -69,6 +91,15 @@ def _loaded_root_modules() -> list:
             continue
         out.add(name)
     return sorted(out)
+
+
+def _guide_present(pkg_dir: str) -> bool:
+    """``pkg_dir`` に空でない ``llms.txt``(エージェント向けの手引き)が在るか。``--dump`` の ``guide_present``。
+
+    無い・空(0 バイト)・フォルダ は False。/ True only for a nonempty regular file ``pkg_dir/llms.txt``.
+    """
+    guide_path = os.path.join(pkg_dir, "llms.txt")
+    return os.path.isfile(guide_path) and os.path.getsize(guide_path) > 0
 
 
 def _dump(path: str) -> int:
@@ -104,8 +135,7 @@ def _dump(path: str) -> int:
     pkg_dir = os.path.dirname(fullseye.__file__)
     catalogs_missing = [n for n in ("OP_CATALOG.md", "OP_CATALOG.en.md", "OP_CATALOG.zh.md")
                         if not os.path.isfile(os.path.join(pkg_dir, n))]
-    guide_path = os.path.join(pkg_dir, "llms.txt")
-    guide_present = os.path.isfile(guide_path) and os.path.getsize(guide_path) > 0
+    guide_present = _guide_present(pkg_dir)
     # 2026-11-12: Start メニューのアイコン(fullseye.ico / fullseye_256.png)が wheel に在るか。pyproject の文字列を
     # grep するだけの門は、package-data の書き方が効いているかを見ない。配布物の側で実在を数える。
     icons_missing = []
@@ -134,6 +164,41 @@ def _dump(path: str) -> int:
     return 0
 
 
+#: ``--dump`` が書く鍵のうち、``--compare`` が側ごとに読む物。
+#: 2026-12-20(S2FIX C2): 以前は ``.get()`` で読んでいたので、鍵の無い集計(古い版の ``--dump``、または
+#: 検出が走っていない集計)を「問題なし」と読んで通していた(fail-open)。鍵が無ければ NG にする。
+DUMP_KEYS_READ = {
+    "editable": ("py_modules_declared", "root_modules", "failed_backends", "ops"),
+    "wheel": ("root_modules", "failed_backends", "ops", "catalogs_missing", "guide_present",
+              "icons_missing", "unshipped_present"),
+}
+#: 中身があれば NG にする一覧の鍵。list 以外(文字列・null・dict)は、空として黙って通さない。
+DUMP_PROBLEM_LISTS = ("failed_backends", "catalogs_missing", "icons_missing", "unshipped_present")
+
+
+#: 集計の形が壊れている時の直し方(NG の文の末尾)。
+DUMP_FIX = ("—— --dump の版が古いか、検出が走っていない。両方の集計を、同じ版の "
+            "tools/ci_wheel_check.py --dump で作り直す")
+
+
+def _dump_key_problems(data, side: str, path: str) -> list:
+    """集計 ``data``(``side`` = editable / wheel)に、``--compare`` が読む鍵が揃っているか。問題の文の list。"""
+    fix = DUMP_FIX
+    if not isinstance(data, dict):
+        return ["%s 側の集計(%s)が JSON の object でない(%s)%s" % (side, path, type(data).__name__, fix)]
+    out = []
+    for key in DUMP_KEYS_READ[side]:
+        if key not in data:
+            out.append("%s 側の集計(%s)に鍵 %s が無い%s" % (side, path, key, fix))
+        elif key in DUMP_PROBLEM_LISTS and not isinstance(data[key], list):
+            out.append("%s 側の集計(%s)の %s が list でない(%r)%s" % (side, path, key, data[key], fix))
+        elif key == "guide_present" and not isinstance(data[key], bool):
+            # --dump はいつも bool を書く。bool でない値は集計の壊れで、package-data の直し方は当たらない(R2-failclosed-4)
+            out.append("%s 側の集計(%s)の guide_present(llms.txt の検出)が bool でない(%r)%s"
+                       % (side, path, data[key], fix))
+    return out
+
+
 def _compare(a_path: str, b_path: str) -> int:
     """editable(a)と wheel(b)を突き合わせる。
 
@@ -147,6 +212,8 @@ def _compare(a_path: str, b_path: str) -> int:
     2. wheel 側の ``FAILED_BACKENDS`` が空(backend が import/build で失敗していない)
     3. numpy/scipy だけで成立する族(``tb_*`` / ``hx_*``)が wheel に**床の数**だけ在る
        (``backends_typed`` が黙って [] を返す型の再発をここで止める)
+
+    比べる前に、両方の集計に :data:`DUMP_KEYS_READ` の鍵が在ることを確かめる(無ければ NG)。
     """
     a_path, b_path = _at_orig(a_path), _at_orig(b_path)
     for p in (a_path, b_path):
@@ -154,10 +221,27 @@ def _compare(a_path: str, b_path: str) -> int:
             print("NG: 集計ファイルが無い: %s —— --dump が書けていない"
                   "(相対パスは %s 基準で解決している)" % (p, _ORIG_CWD))
             return 1
-    a = json.load(open(a_path, encoding="utf-8"))
-    b = json.load(open(b_path, encoding="utf-8"))
-    problems = []
-    declared = set(a.get("py_modules_declared") or [])
+    # 途中で切れた・空・BOM つきの集計は、traceback ではなく NG の 1 行にする(R2-failclosed-5)。
+    # json の JSONDecodeError と UnicodeDecodeError は ValueError の子。
+    loaded, problems = {}, []
+    for side, p in (("editable", a_path), ("wheel", b_path)):
+        try:
+            with open(p, encoding="utf-8") as f:
+                loaded[side] = json.load(f)
+        except ValueError as e:
+            problems.append("%s 側の集計(%s)を JSON として読めない(%s: %s)%s"
+                            % (side, p, type(e).__name__, e, DUMP_FIX))
+    if problems:
+        for t in problems:
+            print("NG:", t)
+        return 1
+    a, b = loaded["editable"], loaded["wheel"]
+    problems = _dump_key_problems(a, "editable", a_path) + _dump_key_problems(b, "wheel", b_path)
+    if problems:
+        for t in problems:
+            print("NG:", t)
+        return 1
+    declared = set(a["py_modules_declared"] or [])
     ea, wb = set(a["root_modules"]), set(b["root_modules"])
     missing = sorted((ea & declared) - wb)
     if missing:
@@ -171,18 +255,19 @@ def _compare(a_path: str, b_path: str) -> int:
     # 版の食い違いで backend が import に失敗しうる。そのとき wheel 側は
     # 「依存が無いから最初から居ない」だけで失敗を記録せず、この比較は緑のまま
     # 通ってしまう。落ちた backend の op はレジストリから黙って消える。
-    if a.get("failed_backends"):
+    if a["failed_backends"]:
         problems.append("editable 側で backend が失敗(その族の op がレジストリから"
                         "黙って消えている): %s" % (a["failed_backends"],))
-    if b.get("catalogs_missing"):
+    if b["catalogs_missing"]:
         problems.append("wheel に同梱の目録が無い: %s(pyproject の package-data を見る)"
                         % b["catalogs_missing"])
-    if b.get("guide_present") is False:
-        problems.append("The installed wheel has no nonempty fullseye/llms.txt. Check package-data.")
-    if b.get("icons_missing"):
+    if b["guide_present"] is not True:                 # True の時だけ通す(null・文字列・0/1 も NG)
+        problems.append("The installed wheel has no nonempty fullseye/llms.txt (guide_present=%r). "
+                        "Check package-data." % (b["guide_present"],))
+    if b["icons_missing"]:
         problems.append("wheel に同梱のアイコンが無い: %s(Start メニューの .lnk が指す物。pyproject の package-data を見る)"
                         % b["icons_missing"])
-    if b.get("unshipped_present"):
+    if b["unshipped_present"]:
         problems.append("同梱しないはずの資産が wheel に乗っている: %s "
                         "(pyproject の exclude-package-data を見る)" % b["unshipped_present"])
     wo = set(b["ops"])
@@ -435,6 +520,14 @@ def _package_data(wheel: str, repo: str = "") -> int:
 
 
 def main(argv=None) -> int:
+    # 日本語の Windows でパイプやファイルへ流すと stdout は cp932 になり、NG の文の「——」(U+2014)で
+    # UnicodeEncodeError になって、原因と直し方が消えていた(R2-failclosed-3)。符号化はそのままにし、
+    # 表せない文字だけを \uXXXX にして、表示で落ちないようにする。
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError):
+            pass
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dump", metavar="OUT")
     ap.add_argument("--compare", nargs=2, metavar=("EDITABLE", "WHEEL"))
