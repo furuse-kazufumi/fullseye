@@ -3,7 +3,7 @@ title: "安装 / 环境搭建完全指南"
 description: "本页说明Fullseye的安装方式、可选依赖项和验证步骤。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: 194143a28f62 -->
+<!-- i18n-source-sha: 7c1c2e77f76b -->
 # 安装 / 环境搭建完全指南
 
 <!-- i18n-switcher -->
@@ -241,7 +241,7 @@ python3.11 -m pip install -e .        # 标准安装含 Studio/Pillow；不需�
 ## 运行确认
 
 ```powershell
-py -3.11 imgevolve.py coverage        # 诚实的覆盖数(979/2313 个 HALCON op 已作真实实现)
+py -3.11 imgevolve.py coverage        # 诚实的覆盖数(HALCON 全部 2,313 个算子中已作真实实现的数量)
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```

@@ -3,7 +3,7 @@ title: "The complete guide to Fullseye Studio"
 description: "A guide to Fullseye Studio features and keyboard controls."
 lang: en
 ---
-<!-- i18n-source-sha: 6bf027be7317 -->
+<!-- i18n-source-sha: 79ebe4a15bd3 -->
 # The complete guide to Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -84,7 +84,7 @@ pipeline with that recipe. Examples: "Edge — Sobel + Otsu", "Denoise — bilat
 to run something first and then look at what it does.
 
 ### The operator browser (OPERATORS)
-- **Category filter**: "all categories" plus 31 categories (smoothing / edges / morphology /
+- **Category filter**: "all categories" plus every category in the op list (the `category` of `api.list_ops(include_algo=True)`: smoothing / edges / morphology /
   segmentation / features / texture / region / contour / color / frequency / restoration / 3d …).
 - **Search box**: filters operator names, HALCON aliases and categories by substring match (with a
   clear button).
@@ -262,8 +262,10 @@ that a test shows finds the defects, and is regenerated with `tools/gen_fa_sampl
 
 ---
 
-## Multi-language support (en / ja / zh, table-driven)
+## Multi-language support (table-driven)
 
+The languages you can choose are those listed under `languages` in `studio_assets/i18n.json` (en / ja / zh / tw / ko / de / hi
+as of 2026-12-21).
 The UI language is switched at **Tools ▸ Language / 言語 / 语言** (it is remembered). The
 translations are a table **centralised in `studio_assets/i18n.json`**, and can be added without a
 code change:

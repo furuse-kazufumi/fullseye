@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — Complete Guide"
 description: "Fullseye installation options, optional dependencies, and verification steps."
 lang: en
 ---
-<!-- i18n-source-sha: 194143a28f62 -->
+<!-- i18n-source-sha: 7c1c2e77f76b -->
 # Installation / Environment Setup — Complete Guide
 
 <!-- i18n-switcher -->
@@ -276,7 +276,7 @@ I/O backend at all** (they run on the core numpy + scipy alone).
 ## Sanity check
 
 ```powershell
-py -3.11 imgevolve.py coverage        # honest coverage count (979/2313 HALCON ops genuinely implemented)
+py -3.11 imgevolve.py coverage        # honest coverage count (how many of the 2,313 HALCON operators are genuinely implemented)
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```

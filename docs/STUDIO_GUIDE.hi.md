@@ -3,7 +3,7 @@ title: "Fullseye Studio की पूरी गाइड"
 description: "Fullseye Studio की सुविधाओं और keyboard controls की मार्गदर्शिका।"
 lang: hi
 ---
-<!-- i18n-source-sha: 6bf027be7317 -->
+<!-- i18n-source-sha: 79ebe4a15bd3 -->
 # Fullseye Studio की पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -83,7 +83,7 @@ pipeline उस recipe से बदल जाती है। Examples: "Edge �
 कि वह क्या करता है, यह एक अच्छा शुरुआती बिंदु है।
 
 ### Operator browser (OPERATORS)
-- **Category filter**: "all categories" के साथ 31 categories (smoothing / edges / morphology /
+- **Category filter**: "all categories" के साथ op list की सारी categories (`api.list_ops(include_algo=True)` की `category`: smoothing / edges / morphology /
   segmentation / features / texture / region / contour / color / frequency / restoration / 3d …)।
 - **Search box**: operator names, HALCON aliases और categories को substring match से filter करता है (एक
   clear button के साथ)।
@@ -261,8 +261,9 @@ defects ढूँढता है), और `tools/gen_fa_samples.py` से फ�
 
 ---
 
-## कई भाषाओं का support (en / ja / zh, table-driven)
+## कई भाषाओं का support (table-driven)
 
+चुनी जा सकने वाली भाषाएँ वे हैं जो `studio_assets/i18n.json` के `languages` में दी गई हैं (2026-12-21 तक en / ja / zh / tw / ko / de / hi)।
 UI की भाषा **Tools ▸ Language / 言語 / 语言** पर बदली जाती है (यह याद रखी जाती है)।
 Translations एक table हैं जो **`studio_assets/i18n.json` में केंद्रित** है, और इन्हें
 code बदले बिना जोड़ा जा सकता है:
