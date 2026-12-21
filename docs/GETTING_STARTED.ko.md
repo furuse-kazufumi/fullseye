@@ -3,7 +3,7 @@ title: "시작하기 (5분 만에 실행하기)"
 description: "Fullseye를 설치하고5분 안에 첫 연산자를 실행하는 방법을 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: d3023e2bfe90 -->
+<!-- i18n-source-sha: a5c2d4da52c5 -->
 # 시작하기 (5분 만에 실행하기)
 
 <!-- i18n-switcher -->
@@ -50,8 +50,9 @@ py -3.11 -m pip install fullseye
 python -m fullseye --version
 ```
 
-코어 API는 **numpy와 scipy**로 동작하며, 표준 `pip install fullseye`는 Studio용 PySide6-Essentials와 이미지 I/O용
-Pillow도 설치합니다. OpenCV / scikit-image 같은 무거운 추가 백엔드만 선택 사항이며, 없으면 해당 백엔드 고유의
+코어 API는 **numpy와 scipy**로 동작합니다. 표준 `pip install fullseye`는 Studio용 PySide6-Essentials, 이미지 I/O용
+Pillow, scikit-image 등도 함께 설치합니다(직접 의존성 목록은 `pyproject.toml`의 `dependencies`). OpenCV, PyWavelets,
+mahotas / SimpleITK 같은 무거운 추가 백엔드만 선택 사항이며, 없으면 해당 백엔드 고유의
 연산자만 비활성화됩니다(우아한 저하, graceful degradation).
 
 ```powershell
@@ -270,7 +271,7 @@ python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 | `fullseye` / `fullseye-studio` 명령이 없음 | Fullseye를 설치한 Python에서 `python -m fullseye ...` / `python -m studio`를 사용하세요. 작업 폴더에 소스 파일은 필요 없습니다 |
 | Studio가 실행되지 않음 | 표준 의존성이 손상됨. `pip install --force-reinstall fullseye` |
 | `apply` / `pipeline`에서 `cannot read ...` | 메시지가 경로 없음, 권한 실패, 지원하지 않거나 디코드할 수 없는 형식을 구분한다. 경로/현재 디렉터리, 권한과 PNG/JPEG/BMP/TIFF(또는 설치된 다른 리더 형식)를 확인한 뒤 `fullseye doctor`를 실행한다 |
-| 추가 백엔드의 연산자가 "unknown"으로 표시됨 | 해당 백엔드가 미설치. `.[skimage]` `.[wavelets]` `.[extra]` 등을 추가 |
+| 추가 백엔드의 연산자가 "unknown"으로 표시됨 | 해당 백엔드가 미설치. `python -m fullseye has <op>`가 부족한 extra를 알려 주므로 `.[opencv]` `.[wavelets]` `.[extra]` 등을 추가(scikit-image는 표준 의존성이고 `.[skimage]`는 빈 호환 별칭) |
 
 더 상세한 문제 해결은 [INSTALL.md](INSTALL.ko.md)를 참조하세요.
 

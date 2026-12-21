@@ -3,7 +3,7 @@ title: "Getting started (running in 5 minutes)"
 description: "Install Fullseye and run your first operator in five minutes."
 lang: en
 ---
-<!-- i18n-source-sha: d3023e2bfe90 -->
+<!-- i18n-source-sha: a5c2d4da52c5 -->
 # Getting started (running in 5 minutes)
 
 <!-- i18n-switcher -->
@@ -54,10 +54,11 @@ py -3.11 -m pip install fullseye
 python -m fullseye --version
 ```
 
-The core API runs on **numpy and scipy**, and a standard `pip install fullseye` also installs
-PySide6-Essentials for Studio and Pillow for image I/O. Only heavier extra backends such as OpenCV
-and scikit-image are optional; if one isn't installed, only that backend's own operators are
-disabled (graceful degradation).
+The core API runs on **numpy and scipy**. A standard `pip install fullseye` also installs
+PySide6-Essentials for Studio, Pillow for image I/O, scikit-image and more (the direct dependencies are
+listed under `dependencies` in `pyproject.toml`). Only heavier extra backends such as OpenCV,
+PyWavelets and mahotas / SimpleITK are optional; if one isn't installed, only that backend's own
+operators are disabled (graceful degradation).
 
 ```powershell
 py -3.11 -m pip install "fullseye[opencv]" # OpenCV-only image API and cv_* operators
@@ -294,7 +295,7 @@ stage, use `run_pipeline` (Python) above, or Studio.
 | no `fullseye` / `fullseye-studio` command | use `python -m fullseye ...` / `python -m studio` with the Python where Fullseye is installed; no source file is needed in the working directory |
 | Studio won't start | broken standard dependency. `pip install --force-reinstall fullseye` |
 | `cannot read ...` in `apply` / `pipeline` | the message distinguishes a missing path, permission failure, and unsupported/undecodable format. Check the path/current directory, permissions, and PNG/JPEG/BMP/TIFF (or another installed-reader format), then run `python -m fullseye doctor` |
-| an extra backend's operator is "unknown" | that backend isn't installed. Add `.[skimage]` `.[wavelets]` `.[extra]`, etc. |
+| an extra backend's operator is "unknown" | that backend isn't installed. `python -m fullseye has <op>` names the missing extra; add `.[opencv]` `.[wavelets]` `.[extra]`, etc. (scikit-image is a standard dependency, and `.[skimage]` is an empty compatibility alias) |
 
 For fuller troubleshooting see [INSTALL.md](INSTALL.en.md).
 

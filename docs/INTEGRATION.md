@@ -33,9 +33,12 @@ be reorganised. Everything a consumer needs is re-exported from `fullseye`.
    project is caught before it lands. To intentionally rename/remove a public
    function, update `GOLDEN` in that test in the same commit (makes it explicit).
 4. **Versioning.** `fullseye.__version__` / `fs.version()`. Consumers may pin.
-5. **No heavy hard deps.** Core is numpy + scipy; opencv/skimage/torch/SimpleITK/etc.
-   are optional extras — a consumer that only needs core perception installs nothing
-   extra. Missing optional backends only disable their own ops (fail-closed).
+5. **Dependencies.** The API core runs on numpy + scipy, but `pip install fullseye`
+   installs every standard dependency in `pyproject.toml` (`dependencies`: among them
+   PySide6-Essentials for Studio, Pillow, scikit-image, pandas, matplotlib and trimesh);
+   there is no core-only install. OpenCV, PyWavelets, mahotas/SimpleITK and
+   torch/kornia/CuPy are optional extras. Missing optional backends only disable their
+   own ops (fail-closed).
 
 ## Discovering what's available (as it grows)
 

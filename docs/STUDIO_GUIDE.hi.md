@@ -3,7 +3,7 @@ title: "Fullseye Studio की पूरी गाइड"
 description: "Fullseye Studio की सुविधाओं और keyboard controls की मार्गदर्शिका।"
 lang: hi
 ---
-<!-- i18n-source-sha: acbab0b061d0 -->
+<!-- i18n-source-sha: 6bf027be7317 -->
 # Fullseye Studio की पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -29,7 +29,8 @@ perception panel की पृष्ठभूमि [V14.md](V14.md) / [PERCEPTI
 
 ## Launch कैसे करें
 
-आपको GUI extras (PySide6) चाहिए (`pip install -e ".[gui]"`)।
+Studio standard install का हिस्सा है (PySide6-Essentials standard dependency है)। `.[gui]` पुराने install commands के लिए रखा
+गया खाली compatibility alias है; Studio इसके बिना भी शुरू होता है।
 
 ```powershell
 fullseye-studio                        # after pip install fullseye (or pip install -e .), via the console script
@@ -46,7 +47,8 @@ File paths को shortcut options (`--install-shortcuts` / `--desktop` / `--rem
 के साथ Studio शुरू करता है।
 
 Launch करने पर 1320×860 की main window खुलती है (title: Fullseye Studio)। अगर `assets/fullseye.ico`
-मौजूद है, तो उसे window/taskbar icon के रूप में इस्तेमाल किया जाता है। शुरू में एक synthetic demo image load होती है
+मौजूद है, तो उसे window/taskbar icon के रूप में इस्तेमाल किया जाता है। Start पर bundled sample image `coins` खुलती है
+(File ▸ Sample images की पहली entry)। जहाँ samples bundled नहीं हैं, वहाँ synthetic demo image ही रहती है
 (`demo_image`, एक 256×256 image जिसमें edges, blobs और एक gradient हैं)।
 
 ---

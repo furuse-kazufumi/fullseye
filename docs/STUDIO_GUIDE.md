@@ -20,7 +20,7 @@ lang: ja
 
 ## 起動方法
 
-GUI extras（PySide6）が必要です（`pip install -e ".[gui]"`）。
+Studio は標準インストールに含まれます（PySide6-Essentials は標準依存）。`.[gui]` は既存の install 指定を壊さないための空の互換別名で、付けなくても起動できます。
 
 ```powershell
 fullseye-studio                        # pip install fullseye(または pip install -e .)の後、コンソールスクリプトで
@@ -31,7 +31,7 @@ python -m studio                       # シェルが fullseye-studio を見つ�
 
 コマンドラインのファイルは窓を開く前に検査します。無いパス・フォルダ・コマンドラインからは開かない種類・同じ種類が 2 つ、のどれかなら何も開かずに終了コード 2 で止まります。`.py` は開くだけで実行しません。画像とパイプラインを一緒に渡すと、パイプラインのファイルが覚えている入力の代わりにその画像を使います。ショートカットの旗(`--install-shortcuts` / `--desktop` / `--remove-shortcuts`)とは併用できません(終了コード 2)。リポジトリを checkout しただけでインストールしていないときは、根から `py -3.11 studio.py` でも同じ引数で起動できます。
 
-起動すると 1320×860 のメインウィンドウが開きます（タイトル: Fullseye Studio）。`assets/fullseye.ico` があればウィンドウ/タスクバーアイコンとして付きます。初期状態では合成デモ画像（`demo_image`、エッジ・ブロブ・グラデーションを含む 256×256）が読み込まれています。
+起動すると 1320×860 のメインウィンドウが開きます（タイトル: Fullseye Studio）。`assets/fullseye.ico` があればウィンドウ/タスクバーアイコンとして付きます。起動すると同梱の見本画像 `coins`（File ▸ Sample images の先頭と同じもの）が開きます。見本が同梱されていない環境では、合成デモ画像（`demo_image`、エッジ・ブロブ・グラデーションを含む 256×256）のままです。
 
 `QT_QPA_PLATFORM=offscreen` は画面のない CI や端末で**起動確認をするためだけ**の設定です。
 offscreen では Qt のファイルダイアログを操作できないことがあるため、保存/読込の確認には
