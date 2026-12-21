@@ -1172,6 +1172,13 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
     op = "lens_element_drawing"
     _system(system, op)
     grp = _element(system, element, op)
+    for i in grp:
+        if RT._xtra(system["surfaces"][i]) is not None:
+            # a2 / odd の面は外形・sag の表・式・EFL・縁の厚さを揃えて描く実装がまだ無い(REV131C/D)。
+            # 球面として黙って描かず断る(fail-closed)。描くのは次のパッチ版。
+            raise ValueError("%s: surface %d has an a2 or odd sag term — manufacturing drawings of such surfaces "
+                             "are not supported yet (planned for the next patch release); lens_section_drawing "
+                             "draws it" % (op, i))
     if len(grp) > 2:
         return _cemented_drawing(system, grp, element, tolerances, outer_diameter_mm, clear_aperture_mm,
                                  chamfer_mm, scale, title, op)
@@ -1229,9 +1236,11 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
         else:
             def z(Rx):
                 return _sag_exact(Rx, y)
-        d = max(abs(z(R * (1 + tol["radius_pct"] / 100.0)) - z(R)),
-                abs(z(R * (1 - tol["radius_pct"] / 100.0)) - z(R)))
-        if not np.isfinite(d):
+        if tol["radius_pct"] >= 100.0:
+            raise ValueError("%s: radius_pct %.4g %% would take R through zero" % (op, tol["radius_pct"]))
+        ends = [z(R * (1 + tol["radius_pct"] / 100.0)), z(R), z(R * (1 - tol["radius_pct"] / 100.0))]
+        d = max(abs(ends[0] - ends[1]), abs(ends[2] - ends[1]))
+        if not all(np.isfinite(ends)):
             raise ValueError("%s: the radius tolerance %.4g %% moves the conic (R %.4g, k %.4g) off the clear "
                              "aperture %.4g — reduce radius_pct or the aperture" % (op, tol["radius_pct"], R, sf["k"], ce))
         return d / (0.5 * lam_mm)
@@ -1251,10 +1260,8 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
             raise ValueError("%s: %s must be an ISO 10110 code like '1/3x0.16', got %r" % (op, lab, val))
     # 同じ公差の Monte-Carlo(単レンズだけを空気中で)
     def shape(sf):
-        """面の形の鍵(k・asph・a2・odd)を Monte-Carlo の単レンズへ引き継ぐ(落とすと EFL が別の面になる)。"""
-        out = {"k": sf["k"], "asph": list(sf["asph"])}
-        out.update({key: sf[key] for key in ("a2", "odd") if key in sf})
-        return out
+        """面の形の鍵(k・asph)を Monte-Carlo の単レンズへ引き継ぐ(球面に置き換えると円錐の外で計算が壊れる)。"""
+        return {"k": sf["k"], "asph": list(sf["asph"])}
 
     single = RT.lens_system([dict({"R": s1["R"], "t": ct, "n": s1["n"], "ap": 0.5 * ce}, **shape(s1)),
                              dict({"R": s2["R"], "t": None, "n": 1.0}, **shape(s2))], stop=0,
@@ -1368,12 +1375,7 @@ SAG_TABLE_ROWS = 11
 
 
 def _is_asph(sf):
-    """非球面か(円錐 k・偶数次 asph・r^2 の a2・奇数次も含む冪級数 odd のどれかがある)。
-
-    An aspheric surface: a conic ``k``, even terms ``asph``, the r^2 term ``a2`` or the power series ``odd``.
-    ``a2`` / ``odd`` are included since 1.3.1 (REV131C B2): before, such a surface was drawn as a sphere.
-    """
-    return (sf["R"] != RT.INF and sf["k"] != 0.0) or bool(sf["asph"]) or RT._xtra(sf) is not None
+    return sf["R"] != RT.INF and (sf["k"] != 0.0 or bool(sf["asph"])) or (sf["R"] == RT.INF and bool(sf["asph"]))
 
 
 def _zs(sf, y):
@@ -1402,16 +1404,9 @@ def _sag_table(sf, h_max, rows=None):
 
 def _draw_sag_table(sh, x0, top, side, sf, tab, hrow, th):
     """sag の表を図に書き、次の欄の上端を返す。式と係数(ASCII)を表の上に書く。"""
-    # 式と係数は表の数字(_sag_profile)と同じ項を全部書く(a2・odd を落とすと表と式が別の面になる)
-    a2, odd = RT._xtra(sf) or (0.0, ())
-    parts = (["A2 %.6e" % a2] if a2 != 0.0 else []) + \
-        ["A%d %.6e" % (4 + 2 * i, a) for i, a in enumerate(sf["asph"])] + \
-        ["B%d %.6e" % (j + 1, b) for j, b in enumerate(odd) if b != 0.0]
-    coef = "  ".join(parts) or "A4.. 0"
-    eq = "z = c h^2/(1+SQRT(1-(1+k) c^2 h^2))" + (" + A2 h^2" if a2 != 0.0 else "") + \
-        " + A4 h^4 + A6 h^6 + ..." + (" + SUM Bj h^j" if odd else "")
+    coef = "  ".join("A%d %.6e" % (4 + 2 * i, a) for i, a in enumerate(sf["asph"])) or "A4.. 0"
     lines = ["12/ SURFACE %d ASPHERIC SAG TABLE (ISO 10110-12)" % side,
-             eq,
+             "z = c h^2/(1+SQRT(1-(1+k) c^2 h^2)) + A4 h^4 + A6 h^6 + ...",
              "R %.6f  k %.6f  %s" % (sf["R"], sf["k"], coef),
              "     h [mm]       z [mm]"]
     y = top - hrow

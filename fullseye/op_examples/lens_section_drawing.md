@@ -2,7 +2,7 @@
 
 op: `optdraw.lens_section_drawing` · 例 5 本 / 5 examples
 
-鏡・傾き・偏心のある処方を渡すと `noncoaxial_drawing` の投影図を返す(投影図は縁の厚さを確かめない)。鏡・傾き・偏心の無い処方で縁の厚さが有効径で負になるものは ValueError。
+鏡・傾き・偏心のある処方と `raytrace3d.noncoaxial_system` の系は `noncoaxial_drawing` の投影図を返す(投影図は縁の厚さを確かめない)。縁の厚さが有効径で負になる処方を ValueError で断るのは、鏡・傾き・偏心の無い `raytrace.lens_system` の表を渡した時だけ。
 
 ## 単レンズの断面図を SVG と DXF に / Single lens to SVG and DXF
 

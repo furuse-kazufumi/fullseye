@@ -178,18 +178,20 @@ lists 880.
   `lens_element_drawing` draws a cemented group as one assembly drawing and an asphere with an
   ISO 10110-12 sag table, and `lens_section_drawing` hands a tilted or mirrored prescription to
   `noncoaxial_drawing`. The page and `docs/CAPABILITIES*.md` now say so. A negative edge
-  thickness is refused (`ValueError`) only by a section without mirrors, tilts or decentres (at
-  the clear aperture) and by an element drawing (at the outer diameter). A section handed to
-  `noncoaxial_drawing`, including one whose only change is a decentre, does not check the edge
-  thickness; this is to be fixed in a patch release.
+  thickness is refused (`ValueError`) only for a `raytrace.lens_system` table without mirrors,
+  tilts or decentres, by its section (at the clear aperture) and by its element drawing (at the
+  outer diameter). A section handed to `noncoaxial_drawing` — any mirror, tilt or decentre, or a
+  `raytrace3d.noncoaxial_system` even when centred — does not check the edge thickness; this is to
+  be fixed in a patch release. The op page of `lens_section_drawing`, generated from its
+  docstring, still states the refusal without this scope until then.
 - `lens_element_drawing` drew a surface with an `a2` term or the `odd` power series as a sphere,
-  with no sag table, and when such a term sat beside `k` or `asph` its sag table included the term
-  but the printed equation and coefficients did not. Such a surface is now aspheric throughout:
-  the outline, the ISO 10110-12 sag table and the printed equation and coefficients (`A2`, `Bj`)
-  describe the same surface. The Monte-Carlo EFL note now keeps the surface shape (`k`, `asph`,
-  `a2`, `odd`) instead of tolerancing spheres, so a paraboloid wider than its radius draws instead
-  of raising a math domain error. A conic that does not reach the clear aperture still raises
-  `ValueError` (`tests/test_optdraw_asph_terms_2026_12_22.py`).
+  with an empty sag table. It now refuses such a surface (`ValueError`); drawing it, with an
+  outline, sag table, equation, EFL and edge check that agree, is planned for a patch release.
+  The radius-tolerance fringes now require the sag at both perturbed radii (a conic that the
+  tolerance moves off the clear aperture raises `ValueError` instead of printing a one-sided
+  callout), and the Monte-Carlo EFL note keeps the conic and even terms, so a paraboloid wider
+  than its radius draws instead of raising a math domain error
+  (`tests/test_optdraw_asph_terms_2026_12_22.py`).
 - `fullseye-rag` lists Hindi among the languages of its search (seven in all).
 - `docs/INTEGRATION.md` pointed agents at `~/.claude/skills/image-processing/`, which Fullseye
   does not install. It now names the `fullseye-ops` skill that `fullseye-rag` installs.
