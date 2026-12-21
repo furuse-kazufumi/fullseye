@@ -34,11 +34,11 @@ checkout from the compact pip-wheel index.
 
 For a 14B–32B local model, keep context short and use this order:
 
-1. `fullseye_find_ops` for one stage, or `fullseye_plan_chain` when the input and goal sorts are known.
+1. `fullseye_find_ops` for one stage, or `fullseye_plan` when the input and goal sorts are known.
 2. `fullseye_op_cards` only for shortlisted names, with a token budget.
 3. `fullseye_validate_pipeline`; repair every machine-readable error.
 4. `fullseye_pipeline` only after validation succeeds.
-5. To check a pipeline against ground truth, `fullseye_make_task` (simulated task, truth stays on the server)
+5. To check a pipeline against ground truth (full profile only), `fullseye_make_task` (simulated task, truth stays on the server)
    then `fullseye_score_pipeline` (same `stages`); fix the stage the per-metric errors point at.
 
 Search and planning include representative-input probe status. A failed probe means the
@@ -104,11 +104,17 @@ fullseye-rag search "remove noise" -k 8            # shell (pip install is enoug
 python -c "import fullseye; print(fullseye.search_ops('边缘检测', k=8))"
 ```
 
-MCP clients use the `fullseye_find_ops` tool. Each row gives the op, its family, in/out sorts,
+MCP clients use the `fullseye_find_ops` tool. The Python `fullseye.search_ops()` above is this
+same search, not the MCP name search `fullseye_search_ops`. Each row gives the op, its family, in/out sorts,
 the summary in the query's language and the note path — open that note next. The note bodies are
 Japanese, so grepping them for an English/German/Chinese/Korean word often finds nothing; this
-search does. It does not know synonyms: if the hits are thin, rephrase or use English, then fall
-back to the grep recipes below.
+search does. It does not know synonyms: if the hits are thin, rephrase or use English, or raise
+`limit` (up to 100), then fall back to the grep recipes below. Zero hits does not mean the op is
+absent: there are thousands of ops and no MCP tool lists them all (the shell
+`fullseye ops --include-ledger` and `fullseye.list_ops(include_ledger=True)` do). The name-only entries (MCP
+`fullseye_search_ops`, `fullseye ops --search <word>`, exact-name `fullseye has <op>`) match
+English identifiers only, so use one English word there and use this search for Japanese or
+phrases.
 
 ## Retrieval recipes
 
@@ -129,7 +135,7 @@ back to the grep recipes below.
 import fullseye, numpy as np
 out = fullseye.apply(img, "gaussian", 0.5, 0.5)        # 2 knobs in [0,1]
 out = fullseye.run_pipeline(img, ["gaussian", "sobel_amp", "otsu"])
-fullseye.list_ops(sort="region"); fullseye.op_names()  # discover programmatically
+fullseye.list_ops(sort="region", include_ledger=True); fullseye.op_names()  # include_ledger=True also lists the typed-ledger tier
 ```
 
 3-D and family ops are plain functions re-exported through the facade (see each
@@ -153,9 +159,13 @@ graphics windows the user can inspect; programs can open and place multiple wind
 (`dev_open_window` etc. — see `docs/HDEVELOP_DEV_OPS.md` and `docs/STUDIO_GUIDE.md`).
 # Typed op selection
 
-Before execution, call pipeline shape, required inputs, family choice, pattern skeleton, and parameter space in that order.
+Before execution, follow the numbered order above: `fullseye_find_ops` (the task in words) or `fullseye_plan`
+(when the input and goal sorts are known; it replaces the search, it is not a step after it), then
+`fullseye_op_cards` (or `fullseye_describe` for one op), `fullseye_validate_pipeline` and `fullseye_pipeline`.
 Treat unmeasured timing or undocumented guidance as unknown; do not infer it.
 
-Prefer `fullseye_plan` → `fullseye_op_cards` → `fullseye_validate_pipeline`. Use the minimal MCP profile
-for small contexts. `choose` filters measured facts and does not rank incomparable candidates. Pattern data with
+Use the minimal MCP profile
+(`FULLSEYE_MCP_PROFILE=minimal`) for small contexts; it omits `fullseye_search_ops`,
+`fullseye_make_task`, `fullseye_score_pipeline` and `fullseye_choose`, and does not advertise
+`budget_tokens` (still accepted). `choose` filters measured facts and does not rank incomparable candidates. Pattern data with
 `grounded: false` is documentation only and must not be proposed as an executable template.

@@ -39,14 +39,18 @@ be reorganised. Everything a consumer needs is re-exported from `fullseye`.
 
 ## Discovering what's available (as it grows)
 
-- **Agents / humans:** the `image-processing` skill (`~/.claude/skills/image-processing/`)
-  — the agent-facing entry with the full API + worked pipelines; auto-triggers on
+- **Agents / humans:** the `fullseye-ops` skill, installed by running `fullseye-rag` once
+  — how to find an op by what it does (any of seven languages) and run it; auto-triggers on
   image/perception tasks.
 - **Perception catalog:** [`docs/PERCEPTION_PHYSICAL_AI.md`](PERCEPTION_PHYSICAL_AI.md)
   (module/function/reference table + pipelines).
 - **Per-project applications:** [`docs/CONSUMER_APPLICATIONS.md`](CONSUMER_APPLICATIONS.md).
-- **Op library programmatically:** `fs.list_ops()` / `fs.op_names()` / `fs.find_op(name)`
-  / `imgevolve.py has <halcon_op>` / `docs/OP_INDEX.json`.
+- **Op library programmatically:** `fs.list_ops(include_ledger=True)` (without it the
+  typed-ledger tier is skipped) / `fs.op_names()` / `fs.find_op(name)`; to find an op by what
+  it does, `fs.search_ops("remove noise")` (the search by meaning that MCP `fullseye_find_ops`
+  runs, not the MCP name search `fullseye_search_ops`); to check one exact name, `fullseye has
+  <halcon_op>` (`py -3.11 imgevolve.py has <halcon_op>` in a source checkout); the whole index is
+  `docs/OP_INDEX.json`.
 - **Runtime device/comm/acquire menu:** `fs.capabilities()`.
 - **Runnable template:** `examples/physical_ai_perception.py`.
 
@@ -64,7 +68,7 @@ capabilities in every request's `_meta`, with no `initialize` handshake. Handsha
 clients remain compatible through `initialize`; Fullseye negotiates `2025-11-25` and
 `2025-06-18`, returning the requested revision when supported. A client that supports
 both eras can probe `server/discover` and continue modern when it succeeds, while older
-clients keep their existing wire behavior. It exposes **9 tools, not 1,942**: search the catalog, read an operator's
+clients keep their existing wire behavior. It exposes **a small fixed set of tools, not one per operator**: search the catalog, read an operator's
 knowledge-layer note (with its pre-rendered, gate-verified figures as `resource_link`s),
 load a sample or a sandboxed image into a handle, apply one operator or a pipeline, and
 inspect a handle, and fix the text inside an image against the string it should read

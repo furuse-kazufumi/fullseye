@@ -115,6 +115,18 @@ lists 880.
 - `help(fullseye.list_ops)` gave the size of the typed-ledger tier as 1,238 ops. That was the
   count on 2026-09-25 (0.2.3); the tier has 2,889 ops. The docstrings of `list_ops` and
   `ledger_rows` now give the current count and say which date the old one belongs to.
+- The `fullseye-ops` skill that `fullseye-rag` installs (SKILL.md) recommended
+  `fullseye_plan_chain`, an MCP tool that 1.3.0 had already removed. It now recommends
+  `fullseye_plan`, and it says how to find an op: the search by meaning takes seven languages
+  (Hindi added), zero hits does not mean the op is absent, the name searches read English
+  identifiers only, and the minimal MCP profile leaves out four tools.
+- MCP, full profile: the descriptions of `fullseye_find_ops` and `fullseye_search_ops` say which
+  search takes Japanese, that zero hits does not mean the op is absent, how to widen or narrow a
+  search, and that `fullseye_search_ops` also matches tier names. The full tools list grows from
+  4,497 to 4,611 tokens (`docs/MCP.md`); the minimal profile is unchanged at 1,165 tokens.
+- `fullseye-rag` lists Hindi among the languages of its search (seven in all).
+- `docs/INTEGRATION.md` pointed agents at `~/.claude/skills/image-processing/`, which Fullseye
+  does not install. It now names the `fullseye-ops` skill that `fullseye-rag` installs.
 
 ### GPU (CuPy)
 
@@ -151,7 +163,7 @@ convention and results, and its 1.3.0 known issues still apply.
 
 ### Known limitations
 
-None of these is fixed in this release. All four are unchanged from 1.3.0.
+None of these is fixed in this release. All five are unchanged from 1.3.0.
 
 - At non-dyadic pitches such as `0.1`, `0.7` or `1/3`, the realrun distance transform can
   still return an incorrect distance and nearest pixel, as in 1.3.0. This affects
@@ -163,12 +175,18 @@ None of these is fixed in this release. All four are unchanged from 1.3.0.
   `include_ledger=True` is passed; only the command line changed. `list_ops(search="telecentric")`
   returns an empty list (seven ops with `include_ledger=True`), and `list_ops(sort="table")`
   raises `unknown sort 'table'` (432 ops with `include_ledger=True`).
-- A search for two or more words finds nothing: `fullseye ops --search "telecentric lens"`
+- A search for two or more words usually finds nothing: `fullseye ops --search "telecentric lens"`
   answers "0 ops match" although `telecentric_lens` exists. The search word is matched as
   written, spaces included, so a space before or after it can leave ops out without saying so:
   `--search "telecentric "` finds nothing, and `--search " edge"` finds fewer ops than
   `--search edge`. Search for one word (`--search telecentric`), or use
   `fullseye.op_find("telecentric lens")`.
+- The name searches (`fullseye ops --search`, `fullseye has`, MCP `fullseye_search_ops`) read
+  English identifiers only, so a Japanese word finds nothing and zero hits there does not mean
+  the op is absent. Describe the task in words with `fullseye-rag search`, `fullseye.search_ops()`
+  or MCP `fullseye_find_ops`, which take Japanese, English, Chinese, Korean, German and Hindi.
+  The Python `fullseye.search_ops()` is that search by meaning, not the MCP name search
+  `fullseye_search_ops`.
 - `--sort` with capital letters leaves out typed-ledger ops without saying so, as it did in
   1.3.0: `fullseye ops --sort IMAGE` lists 571 ops, all from the image vocabulary, while
   `fullseye ops --sort image` lists 973 in 1.3.1 (478 and 880 with the base install). Write the
