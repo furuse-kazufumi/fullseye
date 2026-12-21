@@ -108,13 +108,19 @@ reservoir の状態列 (T, n) は数字の表のままでは何も見えない�
 `graph_layout_spectral` の配置)があれば、**刺激の波が配線を伝わる様子**にできる:
 
 ```python
+# 上の例の W と P の続き。実データでは P = soma の座標、side_rgb = ノードの色、P_all = 背景に敷く全 soma
+n = W.shape[0]
+stim = np.arange(n) < 3                                   # 刺激するノード(ここでは集団 0 の 3 個)
+side_rgb = np.where((np.arange(n) < 6)[:, None], [1.0, 0.5, 0.2], [0.2, 0.6, 1.0])   # 集団ごとの色 (n, 3)
+P_all = P
+
 w_in = np.zeros((n, 1)); w_in[stim, 0] = 2.0            # 刺激するノードの指示子(列 = 入力チャネル)
 U = np.zeros((36, 1)); U[0:3, 0] = 1.0                    # t = 0..2 にパルス
-X = fs.reservoir_states(fs.reservoir_from_graph(W, rho=1.0), U, leak=0.6, W_in=w_in)
-lat = fs.graph_activation_latency(X)                      # 各ノードが初めて点いたステップ(−1 = 点かない)
-tab = fs.graph_activity_spread(X, P, stim.astype(int))    # step / mean_distance / active_fraction / source_fraction
-V = fs.points_activity_video(P, X, colors=side_rgb, substeps=2, background=P_all)   # (F, H, W, 3) 回る動画
-V3 = fs.points_activity_video(P, X, colors=side_rgb, views=((0, 0), (90, 0), (0, 90)))   # 背側・側面・体軸方向を横に並べる
+X = fs.ledger.reservoir_states(fs.ledger.reservoir_from_graph(W, rho=1.0), U, leak=0.6, W_in=w_in)
+lat = fs.ledger.graph_activation_latency(X)               # 各ノードが初めて点いたステップ(−1 = 点かない)
+tab = fs.ledger.graph_activity_spread(X, P, stim.astype(int))   # step / mean_distance / active_fraction / source_fraction
+V = fs.ledger.points_activity_video(P, X, colors=side_rgb, substeps=2, background=P_all)   # (F, H, W, 3) 回る動画
+V3 = fs.ledger.points_activity_video(P, X, colors=side_rgb, views=((0, 0), (90, 0), (0, 90)))   # 背側・側面・体軸方向を横に並べる
 ```
 
 尺度は 3 op とも **1 つ**(全体の最大値)。ノードごとに伸ばすと動かないノードの丸め屑が

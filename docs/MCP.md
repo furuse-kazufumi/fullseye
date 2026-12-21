@@ -142,9 +142,13 @@ asyncio.run(main())
   (`FULLSEYE_MCP_ROOT`)や、checkout を読ませる `PYTHONPATH` は `env=` に書く。書かないとサーバはそれを知らずに起動する。
 - `py -3.11 -m fullseye.mcp` が読む fullseye が 1.1.0 以前だと、改行区切りの initialize に応えず、クライアントは
   時間切れか `Connection closed` で終わる。どの木を読んでいるかは `py -3.11 -c "import fullseye; print(fullseye.__file__)"`。
-- Claude Desktop の `claude_desktop_config.json` に書く形は、上と同じ command・args・env:
-  `{"mcpServers": {"fullseye": {"command": "fullseye-mcp", "args": [], "env": {"PYTHONUTF8": "1"}}}}`
-  (この形を Claude Desktop の実物では確かめていない。確かめたのは公式クライアントで、同じ command・args・env)。
+- Claude Desktop の `claude_desktop_config.json` には、`fullseye setup` と同じくサーバを**絶対パス**で書く。
+  裸の `fullseye-mcp` は、環境を activate していないクライアントの PATH では見つからない(1.3.1 で登録の形を絶対パスにそろえた):
+  `{"mcpServers": {"fullseye": {"command": "<fullseye-mcp の絶対パス>", "args": [], "env": {"PYTHONUTF8": "1"}}}}`
+  console script が無い環境では `"command": "<python の絶対パス>", "args": ["-P", "-m", "fullseye.mcp"]`。
+  `fullseye guide --mcp-config claude` を Fullseye を入れた Python で実行すると、この後者の形を、その Python の絶対パス入りで出す
+  (`"type": "stdio"` 付き。`env` は自分で足す)。
+  (この形を Claude Desktop の実物では確かめていない。確かめたのは公式クライアントで、同じ args・env)。
 
 ## MCP から実行できる op と、実行できない op
 
