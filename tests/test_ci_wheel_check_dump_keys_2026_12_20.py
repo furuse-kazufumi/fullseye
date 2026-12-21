@@ -118,7 +118,9 @@ def test_a_list_of_missing_things_must_be_a_list(tmp_path, side, key, value):
     (a if side == "editable" else b)[key] = value
     r = _compare(tmp_path, a, b)
     assert r.returncode == 1, (side, key, value, r.stdout, r.stderr)
-    assert any(t.startswith("NG: %s 側" % side) and key in t and "list" in t for t in r.stdout.splitlines()), r.stdout
+    out_lines = r.stdout.splitlines()
+    assert out_lines, (side, key, value, r.stderr)   # any() over no lines is False, but say why
+    assert any(t.startswith("NG: %s 側" % side) and key in t and "list" in t for t in out_lines), r.stdout
 
 
 @pytest.mark.parametrize("value", [None, "yes", "true", 1, 0, [], {}])
