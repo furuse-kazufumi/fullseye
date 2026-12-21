@@ -46,10 +46,10 @@ print(d["name"])                                     # noncoaxial_layout
 assert d["name"] == "noncoaxial_layout"
 ```
 
-## 同軸落射照明のビームスプリッタ / Coaxial epi-illumination with a beamsplitter
+## 同軸落射の撮像の光路(45° の半透鏡) / Imaging path of a coaxial epi-illumination lens
 
-やりたいこと: 同軸落射照明のビームスプリッタ。`noncoaxial_drawing` を使う走る例(コピーしてそのまま動く)。
-Task: Coaxial epi-illumination with a beamsplitter with `noncoaxial_drawing` (runnable as is).
+やりたいこと: 同軸落射の撮像の光路(45° の半透鏡)。`noncoaxial_drawing` を使う走る例(コピーしてそのまま動く)。
+Task: Imaging path of a coaxial epi-illumination lens with `noncoaxial_drawing` (runnable as is).
 
 ```python
 import raytrace3d as R3

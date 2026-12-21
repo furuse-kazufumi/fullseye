@@ -9,7 +9,7 @@ version: 0.6.1
 inputs: [table]
 pipeline: [lens_section_drawing, drawing_svg, drawing_dxf, svg_entities, dxf_entities]
 alternatives: [vision_setup_drawing, lens_element_drawing, drawing_raster, paraxial_trace, tolerance_analysis]
-limits: 鏡・傾き・偏心のある処方は `lens_section_drawing` が `noncoaxial_drawing`(投影した断面図)へ回す。製作図は単レンズ・接合レンズ群(組図)・非球面(ISO 10110-12 の sag の表)まで。縁の厚さが負になる処方は描かない(ValueError)。製作図の ISO 10110 の表記は公開の解説で確かめた範囲。設置図の鏡筒とカメラ本体の大きさは仮の寸法で、作動距離は物体から主点まで(薄肉の模型)。
+limits: 鏡・傾き・偏心のある処方は `lens_section_drawing` が `noncoaxial_drawing`(投影した断面図)へ回す。製作図は単レンズ・接合レンズ群(組図)・非球面(円錐 + `asph` の偶数次。ISO 10110-12 の sag の表)まで。縁の厚さが負になる処方は傾きの無い断面図と製作図で描かない(ValueError)。★傾き・鏡の投影図は縁の厚さを確かめない。製作図は `a2`・奇数次の非球面の項を描かない(球面として描き、sag の表が空になる)。製作図の ISO 10110 の表記は公開の解説で確かめた範囲。設置図の鏡筒とカメラ本体の大きさは仮の寸法で、作動距離は物体から主点まで(薄肉の模型)。
 calibration: 図は計算値そのものを実寸の mm で描くので、尺度の校正は要らない。SVG は紙の大きさ = 図 × 縮尺(100 % 表示・印刷で縮尺どおり)、DXF はモデル空間の 1 単位 = 1 mm。
 ---
 
@@ -46,7 +46,9 @@ Eight ops in `optdraw` (category `drawing` of `opsoptics`) that draw what the op
 ## 限界
 
 - 鏡・傾き・偏心のある処方は子午断面の 2-D 図に正しく載らないので、`noncoaxial_drawing` の投影図になる(投影面から大きく外れる配置は `view` で面を選ぶ)。
-- 製作図は単レンズ(球面・平面・非球面)と接合レンズ群の組図。非球面の sag の表は有効半径までの等間隔 11 行。`element` は接合の群を 1 つと数える。
+- 製作図は単レンズ(球面・平面・非球面)と接合レンズ群の組図。非球面の sag の表は有効半径までの等間隔 11 行。`element` は接合の群を 1 つと数える(群の一覧は `lens_section_drawing(system)["meta"]["groups"]`)。
+- ★製作図の非球面は円錐係数 `k` と `asph`(r^4 からの偶数次)だけ。`a2`・奇数次の項(`odd`)だけの面は球面として描かれ、sag の表が空になる(直しは次のパッチ版)。製作図の `sag_tables` が空でないことを確かめる。
+- ★傾き・鏡のある処方の投影図(`noncoaxial_drawing`)は縁の厚さを確かめない。作れない処方でも外形が交差したまま描かれる(直しは次のパッチ版)。
 - DXF の文字は ASCII と ⌀ ° ± だけ(それ以外の文字は ValueError、∞ は INF と書く)。
 
 ## 実寸校正

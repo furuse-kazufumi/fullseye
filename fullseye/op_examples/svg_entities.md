@@ -16,9 +16,9 @@ import optdraw as OD
 
 d = OD.lens_section_drawing(system)
 ents = OD.svg_entities(OD.drawing_svg(d))["entities"]
-texts = [e["text"] for e in ents if e.get("kind") == "text" or "text" in e]
-print([t for t in texts if t.startswith("EFL")])     # ['EFL 100.00']
-assert any(t.startswith("EFL") for t in texts)
+efl = [e["text"] for e in ents if e["type"] == "text" and e.get("tag") == "dim:EFL"]   # EFL の寸法線の文字
+print(efl)                                           # ['EFL 100.00']
+assert efl == ["EFL 100.00"]
 ```
 
 ## 関連 / Related

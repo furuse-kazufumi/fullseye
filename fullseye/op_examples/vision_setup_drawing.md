@@ -42,10 +42,10 @@ d = OD.vision_setup_drawing(lay, view="side")
 assert d["entities"]
 ```
 
-## 低角度のバー照明とバックライト / Low-angle bar light and a backlight
+## バー照明とバックライトを別々の図に / Bar light and backlight as two drawings
 
-やりたいこと: 低角度のバー照明とバックライト。`vision_setup_drawing` を使う走る例(コピーしてそのまま動く)。
-Task: Low-angle bar light and a backlight with `vision_setup_drawing` (runnable as is).
+やりたいこと: バー照明とバックライトを別々の図に。`vision_setup_drawing` を使う走る例(コピーしてそのまま動く)。
+Task: Bar light and backlight as two drawings with `vision_setup_drawing` (runnable as is).
 
 ```python
 import optscene as OS

@@ -71,7 +71,7 @@ Task: Object-side telecentric lens layout with `lens_section_drawing` (runnable 
 import telecentric as TC
 import optdraw as OD
 
-# same singlet, stop moved to the back focal point: chief rays parallel to the axis on the object side
+# 等凸の単レンズの後側焦点に絞り(物体側の主光線が光軸に平行) / equiconvex singlet, stop at the back focal point
 system = TC.telecentric_lens("object", focal_mm=100.0, magnification=-0.5)
 d = OD.lens_section_drawing(system)
 open("telecentric_object.svg", "w", encoding="utf-8").write(OD.drawing_svg(d))

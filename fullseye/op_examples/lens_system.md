@@ -2,7 +2,7 @@
 
 op: `raytrace.lens_system` · 例 4 本 / 4 examples
 
-各面は `R`(曲率半径 mm、平面は `float("inf")`)・`t`(次の面までの厚さ mm、最後は `None`)・`n`(面の後ろの媒質: ガラス名か屈折率、空気は 1.0)・`ap`(有効半径 mm)。非球面は `k`(円錐係数)と `asph`(r^4 から始まる偶数次の係数)。
+各面は `R`(曲率半径 mm、平面は `float("inf")`)・`t`(次の面までの厚さ mm、最後の `None` は焦点に像面を置く。数を書くとその距離)・`n`(面の後ろの媒質: ガラス名か屈折率、空気は 1.0)・`ap`(有効半径 mm)。非球面は `k`(円錐係数)と `asph`(r^4 から始まる偶数次の係数)。
 
 ## 単レンズの処方 / A single lens
 
@@ -45,7 +45,7 @@ Task: A cemented doublet with `lens_system` (runnable as is).
 ```python
 import raytrace as RT
 
-# cemented achromat: BK7 then F2 glued at R = -44.64 (no air gap = one cemented group)
+# cemented doublet (接合レンズ): BK7 then F2 glued at R = -44.64 (no air gap = one cemented group)
 system = RT.lens_system([{"R": 61.47, "t": 6.0, "n": "BK7", "ap": 12.5},
                          {"R": -44.64, "t": 2.5, "n": "F2", "ap": 12.5},
                          {"R": -129.0, "t": None, "n": 1.0, "ap": 12.5}], stop=0, field=2.0)

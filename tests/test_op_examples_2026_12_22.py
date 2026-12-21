@@ -1,4 +1,7 @@
-"""Every example in fullseye/op_examples/*.md runs (OPEX1, 2026-12-22).
+"""fullseye/op_examples/*.md の例が全部走る(OPEX1、2026-12-22)/ Every example in fullseye/op_examples/*.md runs.
+
+頁は op ごとに 1 枚、見出し 1 つに例 1 本。例が走らないのは、写して使う人と AI への約束違反なので、
+例ごとに新しいプロセスと新しいフォルダで走らせる。
 
 Each page holds the runnable examples of one op, one per "## 日本語 / English" heading (the page is the
 single source the op cards, op_help and an exported workspace read). An example that no longer runs is a
@@ -37,8 +40,20 @@ def test_examples_are_found():
     assert len(EXAMPLES) >= MIN_EXAMPLES, len(EXAMPLES)
 
 
+def test_every_example_is_a_real_program_and_headings_are_unique():
+    # 空の例・同じ見出しの重複は門を素通りする(REV131B N2)/ empty blocks and duplicate headings slip through
+    seen = set()
+    for op, head, code in EXAMPLES:
+        assert code.strip() and "assert" in code, (op, head)
+        assert (op, head) not in seen, (op, head)
+        seen.add((op, head))
+        assert "# requires:" not in code, (op, head)   # 基本のインストールで走る / runs on the base install
+
+
 def test_every_page_is_listed_and_every_link_resolves():
     index = (PAGES / "README.md").read_text(encoding="utf-8")
+    for target in re.findall(r"\]\(([a-z0-9_]+\.md)\)", index):   # 索引から頁へ / index to pages
+        assert (PAGES / target).is_file(), target
     for md in PAGES.glob("*.md"):
         if md.name == "README.md":
             continue

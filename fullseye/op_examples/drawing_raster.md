@@ -2,7 +2,7 @@
 
 op: `optdraw.drawing_raster` · 例 1 本 / 1 examples
 
-matplotlib が要る(任意の依存)。
+matplotlib と Pillow は基本のインストールに入っている。
 
 ## 断面図を PNG に / Layout to PNG
 
@@ -10,7 +10,6 @@ matplotlib が要る(任意の依存)。
 Task: Layout to PNG with `drawing_raster` (runnable as is).
 
 ```python
-# requires: matplotlib
 import raytrace as RT
 
 system = RT.lens_system([{"R": 51.68, "t": 5.0, "n": "BK7", "ap": 12.5},

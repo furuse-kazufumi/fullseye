@@ -38,16 +38,13 @@ system = RT.lens_system([
 ], stop=3, field=10.0)
 import optdraw as OD
 
-element = 0
-while True:                                          # element counts lenses (a cemented group counts as one)
-    try:
-        d = OD.lens_element_drawing(system, element=element)
-    except ValueError:                               # past the last element
-        break
+groups = OD.lens_section_drawing(system)["meta"]["groups"]   # レンズ(接合は 1 群)ごとの面 / surfaces per element
+for element, surfaces in enumerate(groups):
+    d = OD.lens_element_drawing(system, element=element)       # errors are not swallowed / 失敗は握りつぶさない
+    assert d["values"]["surfaces"] == surfaces
     open("triplet_element_%d.svg" % element, "w", encoding="utf-8").write(OD.drawing_svg(d))
-    element += 1
-print(element)                                       # 3 drawings
-assert element == 3
+print(groups)                                        # [[0, 1], [2, 3], [4, 5]]
+assert len(groups) == 3
 ```
 
 ## 接合レンズの組図 / Assembly drawing of a cemented doublet
@@ -58,7 +55,7 @@ Task: Assembly drawing of a cemented doublet with `lens_element_drawing` (runnab
 ```python
 import raytrace as RT
 
-# cemented achromat: BK7 then F2 glued at R = -44.64 (no air gap = one cemented group)
+# cemented doublet (接合レンズ): BK7 then F2 glued at R = -44.64 (no air gap = one cemented group)
 system = RT.lens_system([{"R": 61.47, "t": 6.0, "n": "BK7", "ap": 12.5},
                          {"R": -44.64, "t": 2.5, "n": "F2", "ap": 12.5},
                          {"R": -129.0, "t": None, "n": 1.0, "ap": 12.5}], stop=0, field=2.0)
