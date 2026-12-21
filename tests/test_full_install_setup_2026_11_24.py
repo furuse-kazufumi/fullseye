@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import subprocess
 import sys
 
@@ -69,12 +70,14 @@ def test_claude_present_registers_mcp_through_an_injected_command_only(monkeypat
     assert "Claude Code was found" in out and "registered MCP" in out
 
 
-def test_mcp_command_uses_safe_module_fallback_when_no_console_script(monkeypatch):
+def test_mcp_command_uses_safe_module_fallback_when_no_console_script(monkeypatch, tmp_path):
+    # 2026-12-20 MCPREG: user スコープ・絶対パス。偽の(空の)scripts フォルダで本物の環境に依らない。
     monkeypatch.setattr(setup_cmd, "_path_executable", lambda name: "claude.exe" if name == "claude" else None)
-    monkeypatch.setattr(setup_cmd, "_has_fullseye_mcp_script", lambda: False)
+    monkeypatch.setattr(setup_cmd, "_mcp_scripts_dir", lambda: tmp_path)
     cmd = setup_cmd.mcp_add_command()
-    assert cmd[:5] == ["claude.exe", "mcp", "add", "fullseye", "--"]
+    assert cmd[:7] == ["claude.exe", "mcp", "add", "--scope", "user", "fullseye", "--"]
     assert cmd[-3:] == ["-P", "-m", "fullseye.mcp"]
+    assert cmd[7] == os.path.abspath(sys.executable)
 
 
 def test_first_run_hint_is_a_single_explicit_command():
