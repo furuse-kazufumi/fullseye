@@ -71,3 +71,15 @@ def test_radius_tolerance_needs_both_endpoints():
     with pytest.raises(ValueError, match="through zero"):
         OD.lens_element_drawing(_system({"k": -1.0}, R=(10.0, float("inf")), t=20.0, ap=12.0),
                                 tolerances={"radius_pct": 100.0}, trials=8)
+
+
+def test_mc_note_counts_failed_trials_instead_of_printing_inf():
+    """光線が像面に届かない試行は数を書く(p5 inf を書かない)/ failed Monte-Carlo trials are counted (REV131E)."""
+    front = {"R": 20.0, "t": 60.0, "n": "N-BK7", "ap": 1.0}
+    rear = {"R": -5.0, "k": 20.0, "asph": [1e-4], "t": None, "n": 1.0, "ap": 1.0}
+    d = OD.lens_element_drawing(RT.lens_system([front, rear], stop=0), outer_diameter_mm=2.08, chamfer_mm=0,
+                                tolerances={"tilt_deg": 6.0}, trials=8, seed=5)
+    note = next(e["text"] for e in d["entities"] if e.get("tag") == "note:3")
+    assert "ALL FAILED" in note and "inf" not in note
+    ok = next(e["text"] for e in OD.lens_element_drawing(_system(), trials=8)["entities"] if e.get("tag") == "note:3")
+    assert "p5 " in ok and "FAILED" not in ok

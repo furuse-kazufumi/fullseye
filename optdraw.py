@@ -1336,9 +1336,7 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
     ny = y0 - hrow * (rows + 1.0)
     notes = ["NOTES", "1. PROTECTIVE CHAMFER %s x 45° MAX" % _fmt(ch),
              "2. EDGE THICKNESS %s (REFERENCE)" % _fmt(edge),
-             "3. EFL %s (d-line, paraxial)  MC %d trials: p5 %s / p95 %s" % (_fmt(efl, 3), trials,
-                                                                            _fmt(mc["efl"]["p5"], 3),
-                                                                            _fmt(mc["efl"]["p95"], 3)),
+             _mc_note(efl, trials, mc),
              "4. TOLERANCES FROM tolerance_analysis: R ±%g %%, CT ±%g, n ±%g, TILT ±%g°"
              % (tol["radius_pct"], tol["thickness_mm"], tol["index"], tol["tilt_deg"]),
              "5. 3/ IN FRINGES AT 546.07 nm" + "".join(
@@ -1372,6 +1370,20 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
 
 #: ISO 10110-12 の sag の表の行数(高さ 0 から有効半径まで等間隔、両端を含む)。
 SAG_TABLE_ROWS = 11
+
+
+def _mc_note(efl, trials, mc):
+    """製作図の注記 3: EFL と Monte-Carlo の幅。光線が像面に届かなかった試行の数を必ず書く(REV131E)。
+
+    Note 3 of an element drawing. Failed trials are always counted; when every trial failed the
+    percentiles do not exist, so the note says so instead of printing ``p5 inf / p95 inf``.
+    """
+    failed = int(mc.get("failed", 0))
+    head = "3. EFL %s (d-line, paraxial)  MC %d trials" % (_fmt(efl, 3), trials)
+    if failed >= trials:
+        return head + ": ALL FAILED (NO RAY REACHED THE IMAGE)"
+    tail = ": p5 %s / p95 %s" % (_fmt(mc["efl"]["p5"], 3), _fmt(mc["efl"]["p95"], 3))
+    return head + tail + ("  (%d FAILED)" % failed if failed else "")
 
 
 def _is_asph(sf):
