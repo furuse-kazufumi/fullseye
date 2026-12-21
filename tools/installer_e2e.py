@@ -123,8 +123,9 @@ def run_e2e(wheel: Path, root: Path, dry_run: bool) -> int:
     e.run("03-version", [fs, "--version"])
     e.run("04-import", [py, "-c", "import fullseye; print(fullseye.version())"])
     first = e.run("05-first-command", [fs])
-    if not dry_run and first.stdout != "fullseye setup --yes\n":
-        raise RuntimeError("first normal command did not print exactly the explicit all-in entry")
+    # 1.3.1: the bare command prints the welcome page; it must still name the explicit all-in entry on its own line.
+    if not dry_run and not any(ln.rstrip().endswith("fullseye setup --yes") for ln in first.stdout.splitlines()):
+        raise RuntimeError("first normal command did not print the explicit all-in entry")
     shortcut = _shortcut_path(root)
     if not dry_run and shortcut is not None:
         _assert(shortcut, "first-run Studio menu shortcut")

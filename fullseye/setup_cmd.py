@@ -375,7 +375,7 @@ _BARE_MCP_COMMAND = re.compile(r"fullseye-mcp(?:\.exe|\.cmd|\.bat)?", re.IGNOREC
 
 
 def _same_folder(a: str, b: str) -> bool:
-    """Claude Code の projects のキー(``C:/x/y`` の形)と今のフォルダを比べる / compare folder keys."""
+    """Claude Code の projects のキー(ドライブ名とスラッシュの形)と今のフォルダを比べる / compare folder keys."""
     def norm(p: str) -> str:
         return os.path.normcase(os.path.normpath(os.path.abspath(p)))
     try:
