@@ -14,7 +14,7 @@ version: 1.3.1  # fullseye lib version this note was generated for
 # lens_element_drawing — OPTICS `drawing` op
 
 - **データ種**: `table` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=None, clear_aperture_mm=None, chamfer_mm=0.2, irregularity_fringes=None, surface_imperfections=None, stress_birefringence=20.0, bubbles='1/3x0.16', inhomogeneity='2/1;1', trials=200, seed=0, radius_tolerance='radius', plane_power_fringes=2.0, scale=None, title=None)` (実装を直接呼ぶなら `import optdraw; optdraw.lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=None, clear_aperture_mm=None, chamfer_mm=0.2, irregularity_fringes=None, surface_imperfections=None, stress_birefringence=20.0, bubbles='1/3x0.16', inhomogeneity='2/1;1', trials=200, seed=0, radius_tolerance='radius', plane_power_fringes=2.0, scale=None, title=None)`、台帳から引くなら `opsoptics.get("lens_element_drawing")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=None, clear_aperture_mm=None, chamfer_mm=0.2, irregularity_fringes=None, surface_imperfections=None, stress_birefringence=20.0, bubbles='1/3x0.16', inhomogeneity='2/1;1', trials=200, seed=0, radius_tolerance='radius', plane_power_fringes=2.0, scale=None, title=None, laser_damage=None, surface_texture=None, wavefront=None, general_note=False)` (実装を直接呼ぶなら `import optdraw; optdraw.lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=None, clear_aperture_mm=None, chamfer_mm=0.2, irregularity_fringes=None, surface_imperfections=None, stress_birefringence=20.0, bubbles='1/3x0.16', inhomogeneity='2/1;1', trials=200, seed=0, radius_tolerance='radius', plane_power_fringes=2.0, scale=None, title=None, laser_damage=None, surface_texture=None, wavefront=None, general_note=False)`、台帳から引くなら `opsoptics.get("lens_element_drawing")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -47,6 +47,19 @@ R の欄に ±ΔR を書いて ``3/-(B)`` とし、縞の換算は注記に残�
 有効径と、レンズごとの材料(n_d・ν_d)と中心厚(``values`` の ``R`` / ``center_thickness`` / ``nd`` / ``vd`` は
 列)。非球面・円錐面は ISO 10110-12 の sag の表(高さ h と sag z(h)、式と係数)を図に足し、``values`` の
 ``sag_tables`` に同じ数を残す(門は図から読み戻して ``raytrace`` の sag の式と突き合わせる)。
+
+規格の残りの欄(どれも既定は書かない = 前と同じ図。単レンズだけ。接合の組図に渡すと ValueError):
+
+* *laser_damage* → 面の欄の ``6/``(ISO 10110-17、レーザ照射の損傷閾値)。``{"H_th": 10, "wavelength_nm": 1064,
+  "pulse_ns": 10}`` は ``6/ 10 J/cm²; λ = 1064 nm; τ = 10 ns``、連続光は ``E_th`` [W/cm²] か ``F_th`` [W/cm]。
+* *surface_texture* → 面の欄の質感(ISO 10110-8)。``"P3"`` か ``{"grade": "P3", "rq_um": 0.002,
+  "band_mm": (1.0, 0.0025)}`` で ``P3 Rq 0.002 1/0.0025``。
+* *wavefront* → 材料の欄の ``13/``(ISO 10110-14、透過波面の変形、波長の数)。``{"A": None, "rms": ("t", 0.04),
+  "wavelength_nm": 632.8}`` で ``13/ - RMSt < 0.04; λ = 632.8 nm``。
+* *general_note* → 注記に「書いていない公差は ISO 10110-11 の既定、20 °C、寸法は mm」の 1 行。
+
+面ごとに変える時は ``(第 1 面, 第 2 面)`` の組で渡す(*laser_damage* と *surface_texture*)。``values`` の
+``iso_codes`` に書いた文字列を残す。
 
 ## ファミリ共通の入力契約(fail-closed)
 

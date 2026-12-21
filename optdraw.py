@@ -41,7 +41,10 @@ JIS Z 8114 の太い実線・細い実線・細い一点鎖線・細い破線)�
 DXF R12 の公開仕様(グループコード)。門は図を**書いた文字列から読み戻して**採点し、描画に使った関数を
 もう一度呼んで比べることはしない(両辺に同じ入力を食わせる門は入力の誤りを通すため)。
 
-来歴: ISO 10110-1/-5/-6/-7(光学素子の製図。有料規格なので公開の解説で表記を確かめた)/ ISO 128・JIS Z 8114
+来歴: ISO 10110-1/-5/-6/-7、2026-12-21 から -8(面の質感)/-11(公差を書かない時の既定)/-14(透過波面の変形、
+13/)/-17(レーザ照射の損傷閾値、6/)(光学素子の製図。有料規格なので公開の解説で表記を確かめた: 米国の光学標準の
+評議会 OEOSC の ISO 10110 の図解ポスター(2023)、アリゾナ大学の ISO 10110 の講義資料、光学部品の販売元の面粗さの
+解説。規格の本文と表の数値は写していない)/ ISO 128・JIS Z 8114
 (線の種類と太さ)/ ISO 129-1・JIS Z 8317-1(寸法の記入)/ Smith, *Modern Lens Design*、Kingslake, *Lens Design
 Fundamentals*(Cooke triplet)/ DXF Reference R12(グループコード)。
 """
@@ -112,8 +115,14 @@ _SCALES = (10.0, 5.0, 2.0, 1.0, 0.5, 0.2, 0.1, 0.05, 0.02)
 #: ISO 10110-5 の干渉縞の既定の波長 [µm](水銀の e 線)。1 本の縞 = 面の高さで λ/2。
 FRINGE_WL_UM = 0.54607
 #: DXF の文字に許す記号(→ AutoCAD の制御コード)。ほかの非 ASCII は書けない。
-_DXF_SPECIAL = {"⌀": "%%c", "°": "%%d", "±": "%%p", "∞": "INF"}
-_DXF_BACK = {"%%c": "⌀", "%%C": "⌀", "%%d": "°", "%%D": "°", "%%p": "±", "%%P": "±"}
+_DXF_SPECIAL = {"⌀": "%%c", "°": "%%d", "±": "%%p", "∞": "INF", "λ": "\\U+03BB", "τ": "\\U+03C4",
+                "²": "\\U+00B2"}
+_DXF_BACK = {"%%c": "⌀", "%%C": "⌀", "%%d": "°", "%%D": "°", "%%p": "±", "%%P": "±", "\\U+03BB": "λ",
+             "\\U+03C4": "τ", "\\U+00B2": "²"}
+#: ISO 10110-17 の 6/ の閾値の種類 → 単位(パルスのエネルギー密度・連続光の出力密度・線状の出力密度)。
+_LASER_UNITS = {"H_th": "J/cm²", "E_th": "W/cm²", "F_th": "W/cm"}
+#: ISO 10110-8 の面の質感の記号: G = 砂かけ(研削)、P = 研磨(P1〜P4 は微小欠陥の少なさの級、P4 が最も滑らか)。
+_TEXTURE_GRADES = ("G", "P", "P1", "P2", "P3", "P4")
 
 
 # --------------------------------------------------------------------------- #
@@ -1135,11 +1144,116 @@ def _sag_exact(R, y):
     return 0.0 if R == RT.INF else R - math.copysign(math.sqrt(R * R - y * y), R)
 
 
+def _g(v):
+    """図の数の書き方(有効数字 6 桁、指数を使わない範囲は普通に)。"""
+    return "%g" % v
+
+
+def _per_side(v, name, op):
+    """面ごとの指定: 1 つの値なら両面に、``(第 1 面, 第 2 面)`` の組なら面ごとに(``None`` は書かない)。"""
+    if isinstance(v, (tuple, list)):
+        if len(v) != 2:
+            raise ValueError("%s: %s as a pair must have 2 entries (surface 1, surface 2), got %d" % (op, name, len(v)))
+        return list(v)
+    return [v, v]
+
+
+def _laser_code(v, op):
+    """ISO 10110-17 の 6/(レーザ照射の損傷閾値): ``6/ Xth; λ; τ``。
+
+    *v* は ``{"H_th": J/cm², "wavelength_nm": …, "pulse_ns": …}``(パルス)、``{"E_th": W/cm², "wavelength_nm": …}``
+    (連続光)、``{"F_th": W/cm, "wavelength_nm": …}``(連続光の線状の出力密度)のどれか。パルス幅はパルスの時だけ。
+    ``None`` は ``6/ -``(指定なし)。"""
+    if v is None:
+        return "6/ -"
+    if not isinstance(v, dict):
+        raise ValueError("%s: laser_damage must be a dict like {'H_th': 10, 'wavelength_nm': 1064, 'pulse_ns': 10}"
+                         % op)
+    kinds = [k for k in _LASER_UNITS if k in v]
+    extra = set(v) - set(_LASER_UNITS) - {"wavelength_nm", "pulse_ns"}
+    if len(kinds) != 1 or extra:
+        raise ValueError("%s: laser_damage needs exactly one of %s and 'wavelength_nm' (got keys %s)"
+                         % (op, ", ".join(_LASER_UNITS), sorted(v)))
+    k = kinds[0]
+    th = _num(v[k], "laser_damage %s" % k, op, positive=True)
+    if "wavelength_nm" not in v:
+        raise ValueError("%s: laser_damage needs 'wavelength_nm'" % op)
+    wl = _num(v["wavelength_nm"], "laser_damage wavelength_nm", op, positive=True)
+    parts = ["%s %s" % (_g(th), _LASER_UNITS[k]), "λ = %s nm" % _g(wl)]
+    if "pulse_ns" in v:
+        if k != "H_th":
+            raise ValueError("%s: laser_damage pulse_ns goes with H_th (a pulsed threshold), not %s" % (op, k))
+        parts.append("τ = %s ns" % _g(_num(v["pulse_ns"], "laser_damage pulse_ns", op, positive=True)))
+    elif k == "H_th":
+        raise ValueError("%s: laser_damage H_th (pulsed) needs 'pulse_ns'" % op)
+    return "6/ " + "; ".join(parts)
+
+
+def _texture_code(v, op):
+    """ISO 10110-8 の面の質感: ``P3 Rq 0.002 1/0.0025``(記号、Rq [µm]、空間波長の帯 上限/下限 [mm])。
+
+    *v* は記号だけ(``"P3"``)か ``{"grade": "P3", "rq_um": 0.002, "band_mm": (1.0, 0.0025)}``。``None`` は書かない。"""
+    if v is None:
+        return None
+    if isinstance(v, str):
+        v = {"grade": v}
+    if not isinstance(v, dict) or set(v) - {"grade", "rq_um", "band_mm"} or "grade" not in v:
+        raise ValueError("%s: surface_texture must be a grade like 'P3' or a dict with 'grade', 'rq_um', 'band_mm'"
+                         % op)
+    if v["grade"] not in _TEXTURE_GRADES:
+        raise ValueError("%s: surface_texture grade must be one of %s, got %r" % (op, ", ".join(_TEXTURE_GRADES),
+                                                                                  v["grade"]))
+    out = [v["grade"]]
+    if "rq_um" in v:
+        out.append("Rq %s" % _g(_num(v["rq_um"], "surface_texture rq_um", op, positive=True)))
+    if "band_mm" in v:
+        b = v["band_mm"]
+        if "rq_um" not in v or not isinstance(b, (tuple, list)) or len(b) != 2:
+            raise ValueError("%s: surface_texture band_mm is (upper, lower) spatial wavelengths in mm and needs rq_um"
+                             % op)
+        up = _num(b[0], "surface_texture band_mm upper", op, positive=True)
+        lo = _num(b[1], "surface_texture band_mm lower", op, positive=True)
+        if lo >= up:
+            raise ValueError("%s: surface_texture band_mm needs upper > lower, got %r" % (op, tuple(b)))
+        out.append("%s/%s" % (_g(up), _g(lo)))
+    return " ".join(out)
+
+
+def _wavefront_code(v, op):
+    """ISO 10110-14 の 13/(透過波面の変形): ``13/ A(B/C) RMSx < D; λ = E nm``(A・B・C・D は波長の数)。
+
+    *v* は ``{"A": …, "B": …, "C": …, "rms": ("t", 0.04), "wavelength_nm": 632.8}``。A(power)を寸法の公差で
+    決める時は ``None`` で ``-``。B を省くと括弧を書かず、C は B がある時だけ。``None`` は書かない。"""
+    if v is None:
+        return None
+    if not isinstance(v, dict) or set(v) - {"A", "B", "C", "rms", "wavelength_nm"}:
+        raise ValueError("%s: wavefront must be a dict with 'A', 'B', 'C', 'rms', 'wavelength_nm'" % op)
+    a = v.get("A")
+    out = "13/ " + ("-" if a is None else _g(_num(a, "wavefront A", op, nonneg=True)))
+    if v.get("B") is not None:
+        inner = _g(_num(v["B"], "wavefront B", op, nonneg=True))
+        if v.get("C") is not None:
+            inner += "/" + _g(_num(v["C"], "wavefront C", op, nonneg=True))
+        out += "(%s)" % inner
+    elif v.get("C") is not None:
+        raise ValueError("%s: wavefront C needs B" % op)
+    if v.get("rms") is not None:
+        r = v["rms"]
+        if not (isinstance(r, (tuple, list)) and len(r) == 2 and r[0] in ("t", "i", "a")):
+            raise ValueError("%s: wavefront rms is (kind, value) with kind 't', 'i' or 'a', got %r" % (op, r))
+        out += " RMS%s < %s" % (r[0], _g(_num(r[1], "wavefront rms", op, positive=True)))
+    if out == "13/ -":
+        raise ValueError("%s: wavefront gives no tolerance (A is None and there is no B or rms)" % op)
+    if "wavelength_nm" not in v:
+        raise ValueError("%s: wavefront needs 'wavelength_nm' (the test wavelength)" % op)
+    return out + "; λ = %s nm" % _g(_num(v["wavelength_nm"], "wavefront wavelength_nm", op, positive=True))
+
+
 def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=None, clear_aperture_mm=None,
                          chamfer_mm=0.2, irregularity_fringes=None, surface_imperfections=None,
                          stress_birefringence=20.0, bubbles="1/3x0.16", inhomogeneity="2/1;1",
                          trials=200, seed=0, radius_tolerance="radius", plane_power_fringes=2.0, scale=None,
-                         title=None):
+                         title=None, laser_damage=None, surface_texture=None, wavefront=None, general_note=False):
     """単レンズの製作図(``table``、図の dict)—— ISO 10110 の表記で、断面図と 3 分割のデータ欄と表題欄。
 
     *system* の *element* 番目のガラス(前から 0, 1, …)を描く。データ欄は左が第 1 面、右が第 2 面、中央が材料:
@@ -1168,6 +1282,19 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
     有効径と、レンズごとの材料(n_d・ν_d)と中心厚(``values`` の ``R`` / ``center_thickness`` / ``nd`` / ``vd`` は
     列)。非球面・円錐面は ISO 10110-12 の sag の表(高さ h と sag z(h)、式と係数)を図に足し、``values`` の
     ``sag_tables`` に同じ数を残す(門は図から読み戻して ``raytrace`` の sag の式と突き合わせる)。
+
+    規格の残りの欄(どれも既定は書かない = 前と同じ図。単レンズだけ。接合の組図に渡すと ValueError):
+
+    * *laser_damage* → 面の欄の ``6/``(ISO 10110-17、レーザ照射の損傷閾値)。``{"H_th": 10, "wavelength_nm": 1064,
+      "pulse_ns": 10}`` は ``6/ 10 J/cm²; λ = 1064 nm; τ = 10 ns``、連続光は ``E_th`` [W/cm²] か ``F_th`` [W/cm]。
+    * *surface_texture* → 面の欄の質感(ISO 10110-8)。``"P3"`` か ``{"grade": "P3", "rq_um": 0.002,
+      "band_mm": (1.0, 0.0025)}`` で ``P3 Rq 0.002 1/0.0025``。
+    * *wavefront* → 材料の欄の ``13/``(ISO 10110-14、透過波面の変形、波長の数)。``{"A": None, "rms": ("t", 0.04),
+      "wavelength_nm": 632.8}`` で ``13/ - RMSt < 0.04; λ = 632.8 nm``。
+    * *general_note* → 注記に「書いていない公差は ISO 10110-11 の既定、20 °C、寸法は mm」の 1 行。
+
+    面ごとに変える時は ``(第 1 面, 第 2 面)`` の組で渡す(*laser_damage* と *surface_texture*)。``values`` の
+    ``iso_codes`` に書いた文字列を残す。
     """
     op = "lens_element_drawing"
     _system(system, op)
@@ -1179,7 +1306,12 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
             raise ValueError("%s: surface %d has an a2 or odd sag term — manufacturing drawings of such surfaces "
                              "are not supported yet (planned for the next patch release); lens_section_drawing "
                              "draws it" % (op, i))
+    extra_codes = {"laser_damage": laser_damage, "surface_texture": surface_texture, "wavefront": wavefront}
     if len(grp) > 2:
+        given = [k for k, v in extra_codes.items() if v is not None] + (["general_note"] if general_note else [])
+        if given:
+            raise ValueError("%s: %s are written on single-element drawings only, not on a cemented group"
+                             % (op, ", ".join(given)))
         return _cemented_drawing(system, grp, element, tolerances, outer_diameter_mm, clear_aperture_mm,
                                  chamfer_mm, scale, title, op)
     a, b = grp
@@ -1258,6 +1390,11 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
     for lab, val in (("bubbles", bubbles), ("inhomogeneity", inhomogeneity), ("surface_imperfections", si)):
         if not isinstance(val, str) or not re.fullmatch(r"[0-9/x;.,() ]{1,40}", val):
             raise ValueError("%s: %s must be an ISO 10110 code like '1/3x0.16', got %r" % (op, lab, val))
+    if not isinstance(general_note, bool):
+        raise ValueError("%s: general_note must be True or False, got %r" % (op, general_note))
+    six = [_laser_code(v, op) for v in _per_side(laser_damage, "laser_damage", op)]
+    tex = [_texture_code(v, op) for v in _per_side(surface_texture, "surface_texture", op)]
+    wf = _wavefront_code(wavefront, op)
     # 同じ公差の Monte-Carlo(単レンズだけを空気中で)
     def shape(sf):
         """面の形の鍵(k・asph)を Monte-Carlo の単レンズへ引き継ぐ(球面に置き換えると円錐の外で計算が壊れる)。"""
@@ -1317,12 +1454,12 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
         a = "-" if (radius_tolerance == "radius" and R != RT.INF) else _fringe(fr[k])
         return "3/%s(%s)" % (a, _fringe(irr[k]))
     left = ["LEFT SURFACE", rspec(s1["R"], 1), "⌀e %s" % _fmt(ce), form(0, s1["R"]),
-            "4/%s'" % _fringe(tilt_min), si, "6/ -"]
+            "4/%s'" % _fringe(tilt_min), si, six[0]] + ([tex[0]] if tex[0] else [])
     right = ["RIGHT SURFACE", rspec(s2["R"], 2), "⌀e %s" % _fmt(ce), form(1, s2["R"]),
-             "4/%s'" % _fringe(tilt_min), si, "6/ -"]
+             "4/%s'" % _fringe(tilt_min), si, six[1]] + ([tex[1]] if tex[1] else [])
     vds = ("%.2f" % vd) if math.isfinite(vd) else "-"
     mid = ["MATERIAL SPECIFICATION", "n_d %.5f ±%.4f" % (nd, tol["index"]), "v_d %s ±0.8%%" % vds,
-           "0/%g" % sb, bubbles, inhomogeneity]
+           "0/%g" % sb, bubbles, inhomogeneity] + ([wf] if wf else [])
     rows = max(len(left), len(mid), len(right))
     hrow = 1.8 * th
     for ci, colv in enumerate((left, mid, right)):
@@ -1342,6 +1479,8 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
              "5. 3/ IN FRINGES AT 546.07 nm" + "".join(
                  "; R%d ±%g %% = %s FRINGES OF SAGITTA OVER ⌀e" % (k + 1, tol["radius_pct"], _fringe(fr[k]))
                  for k, ss in enumerate((s1, s2)) if ss["R"] != RT.INF)]
+    if general_note:
+        notes.append("%d. UNLESS STATED: TOLERANCES PER ISO 10110-11, TEMPERATURE 20°C, DIMENSIONS IN mm" % len(notes))
     for k, txt in enumerate(notes):
         sh.text((x0, ny - hrow * k), txt, height=th, tag="note:%d" % k)
     tb = ny - hrow * (len(notes) + 1.0)
@@ -1362,7 +1501,8 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
               "nd": nd, "vd": vd, "fringes_power": fr, "irregularity": irr, "tilt_arcmin": tilt_min,
               "edge_thickness": edge, "efl": efl, "efl_p5": mc["efl"]["p5"], "efl_p95": mc["efl"]["p95"],
               "tolerances": tol, "chamfer": ch, "scale": s, "surfaces": [a, b], "radius_tolerance": radius_tolerance,
-              "sag_tables": sag_tables}
+              "sag_tables": sag_tables,
+              "iso_codes": {"6/": six, "texture": tex, "13/": wf, "general_note": bool(general_note)}}
     meta = {"standard": "ISO 10110 (notation from public explanations; the standard text is not reproduced)",
             "fringe_wavelength_um": FRINGE_WL_UM}
     return _finish(sh, title or "lens_element", values, meta, [])
@@ -1947,7 +2087,7 @@ def _dxf_text(s):
         elif 32 <= ord(ch) < 127:
             out.append(ch)
         else:
-            raise ValueError("drawing_dxf: the character %r cannot be written to DXF R12 text (ASCII, ⌀, °, ± only)"
+            raise ValueError("drawing_dxf: the character %r cannot be written to DXF R12 text (ASCII, ⌀, °, ±, λ, τ, ² only)"
                              % ch)
     return "".join(out)
 
