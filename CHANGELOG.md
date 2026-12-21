@@ -184,10 +184,10 @@ lists 880.
   `raytrace3d.noncoaxial_system` even when centred — does not check the edge thickness; this is to
   be fixed in a patch release. The op page of `lens_section_drawing`, generated from its
   docstring, still states the refusal without this scope until then.
-- `lens_element_drawing` drew a surface with only an `a2` term or the `odd` power series as a
-  sphere and a plane-base surface with them as a plane, both with an empty sag table, and a
-  finite-radius surface that had them beside `k` or `asph` with an outline and sag table that
-  included them but a printed equation and coefficients that did not. It now
+- `lens_element_drawing` drew a surface with an `a2` term or the `odd` power series in ways that
+  did not match the prescription: depending on its other terms, as a sphere or a plane with an
+  empty sag table, or with an outline and sag table that included the terms but a printed
+  equation and coefficients that did not. It now
   refuses any surface with an `a2` or `odd` term (`ValueError`); drawing it, with an outline, sag
   table, equation, EFL and edge check that agree, is planned for a patch release. The op page of
   `lens_element_drawing`, generated from its docstring, still promises a sag table for every
