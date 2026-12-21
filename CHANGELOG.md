@@ -185,8 +185,9 @@ lists 880.
   be fixed in a patch release. The op page of `lens_section_drawing`, generated from its
   docstring, still states the refusal without this scope until then.
 - `lens_element_drawing` drew a surface with only an `a2` term or the `odd` power series as a
-  sphere with an empty sag table, and a surface that had them beside `k` or `asph` with an outline
-  and sag table that included them but a printed equation and coefficients that did not. It now
+  sphere and a plane-base surface with them as a plane, both with an empty sag table, and a
+  finite-radius surface that had them beside `k` or `asph` with an outline and sag table that
+  included them but a printed equation and coefficients that did not. It now
   refuses any surface with an `a2` or `odd` term (`ValueError`); drawing it, with an outline, sag
   table, equation, EFL and edge check that agree, is planned for a patch release. The op page of
   `lens_element_drawing`, generated from its docstring, still promises a sag table for every
@@ -196,9 +197,16 @@ lists 880.
   callout) on a single-element drawing — a cemented assembly drawing does not check the range
   of its radius tolerance yet. The Monte-Carlo EFL note keeps the conic and even terms, so a
   paraboloid wider than its radius draws instead of raising a math domain error, and it counts
-  the trials whose rays missed the image (`ALL FAILED` when none reached it, instead of
-  `p5 inf / p95 inf`)
-  (`tests/test_optdraw_asph_terms_2026_12_22.py`).
+  the failed trials — a perturbed prescription that cannot be built or rays that miss the
+  image (`ALL FAILED` when no trial succeeded, instead of `p5 inf / p95 inf`)
+  (`tests/test_optdraw_asph_terms_2026_12_22.py`). Not fixed yet (next patch release): the
+  CX / CC label of a plane-base aspheric face follows the sign of R = ∞ rather than its sag, so a
+  concave face can be labelled CX.
+- The recommended pipeline of the optical-drawings capability page lists `drawing_svg`,
+  `drawing_dxf`, `svg_entities` and `dxf_entities` one after another, but each writer takes the
+  drawing dict and each reader the file its writer wrote, so the steps do not chain as listed
+  (`drawing_dxf(drawing_svg(d))` raises `ValueError`). The page's text describes the right use;
+  the recipe line is to be redrawn in a patch release.
 - `fullseye-rag` lists Hindi among the languages of its search (seven in all).
 - `docs/INTEGRATION.md` pointed agents at `~/.claude/skills/image-processing/`, which Fullseye
   does not install. It now names the `fullseye-ops` skill that `fullseye-rag` installs.

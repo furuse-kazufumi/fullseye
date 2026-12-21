@@ -1373,15 +1373,16 @@ SAG_TABLE_ROWS = 11
 
 
 def _mc_note(efl, trials, mc):
-    """製作図の注記 3: EFL と Monte-Carlo の幅。光線が像面に届かなかった試行の数を必ず書く(REV131E)。
+    """製作図の注記 3: EFL と Monte-Carlo の幅。失敗した試行(処方が組めない・光線が像面に届かない)の数を必ず書く(REV131E/F)。
 
-    Note 3 of an element drawing. Failed trials are always counted; when every trial failed the
+    Note 3 of an element drawing. Failed trials (a perturbed prescription that cannot be built, or rays
+    that miss the image) are always counted; when every trial failed the
     percentiles do not exist, so the note says so instead of printing ``p5 inf / p95 inf``.
     """
     failed = int(mc.get("failed", 0))
     head = "3. EFL %s (d-line, paraxial)  MC %d trials" % (_fmt(efl, 3), trials)
     if failed >= trials:
-        return head + ": ALL FAILED (NO RAY REACHED THE IMAGE)"
+        return head + ": ALL FAILED (NO VALID TRIAL)"
     tail = ": p5 %s / p95 %s" % (_fmt(mc["efl"]["p5"], 3), _fmt(mc["efl"]["p95"], 3))
     return head + tail + ("  (%d FAILED)" % failed if failed else "")
 

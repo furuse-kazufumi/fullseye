@@ -74,7 +74,7 @@ def test_radius_tolerance_needs_both_endpoints():
 
 
 def test_mc_note_counts_failed_trials_instead_of_printing_inf():
-    """光線が像面に届かない試行は数を書く(p5 inf を書かない)/ failed Monte-Carlo trials are counted (REV131E)."""
+    """失敗した試行は数を書く(p5 inf を書かない)/ failed Monte-Carlo trials are counted (REV131E/F)."""
     front = {"R": 20.0, "t": 60.0, "n": "N-BK7", "ap": 1.0}
     rear = {"R": -5.0, "k": 20.0, "asph": [1e-4], "t": None, "n": 1.0, "ap": 1.0}
     d = OD.lens_element_drawing(RT.lens_system([front, rear], stop=0), outer_diameter_mm=2.08, chamfer_mm=0,
