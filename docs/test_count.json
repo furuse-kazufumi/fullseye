@@ -4,14 +4,14 @@
   "en": "Measured regression-test count. Collection depends on the environment (which optional backends are installed) and takes about 40 s, so regen_all --check does not run it; it is measured per version and recorded here. tests/test_trust_block.py checks version against pyproject, so a version bump fails the gate until this is re-measured."
  },
  "version": "1.3.1",
- "count": 38295,
- "date": "2026-12-18",
- "commit": "8987c5bd84",
+ "count": 38696,
+ "date": "2026-12-21",
+ "commit": "77be92da45",
  "relation": "in_release",
  "command": "python -X utf8 -m pytest --collect-only -q -p no:xdist -p no:randomly -p no:cacheprovider tests",
  "environment": {
   "os": "Windows 11",
   "python": "3.11.9",
-  "optional_backends": "Windows release-verification environment; collection includes the optional backends available in this environment"
+  "optional_backends": "Windows release-verification environment (OpenCV, kornia, mahotas, SimpleITK, PyWavelets, scikit-image, torch CPU build and PySide6 installed; CuPy not installed); collection includes the optional backends available in this environment"
  }
 }
