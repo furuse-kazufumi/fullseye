@@ -28,7 +28,8 @@ Standard install में सीधे `numpy`, `scipy`, `threadpoolctl`, `PySi
 `lazrs`, `pypcd4`, `openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`, `nibabel`,
 `matplotlib`, `pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua`, `pybind11` आते हैं।
 `all-cpu` स्पष्ट CPU-only समूह है। मौजूदा `all` का अर्थ वही है और उसमें Torch/Kornia/CuPy भी हैं;
-मापी हुई `all` environment **2,401,711,170 bytes (2.237 GiB, लगभग 2.2 GiB)** थी।
+मापी हुई `all` environment **2,401,711,170 bytes (2.237 GiB, लगभग 2.2 GiB)** थी। जिस machine पर CUDA नहीं है, उस पर
+`py -3.11 -m pip install "fullseye[all-cpu]"` चुनें।
 
 ## (a) Prerequisites
 

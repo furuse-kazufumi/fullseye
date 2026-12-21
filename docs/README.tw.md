@@ -793,6 +793,16 @@ Studio 選單項目並顯示執行計畫。`--yes` 接受預設值，`--dry-run`
 `--lang ja|en` 選擇互動語言。Studio 已包含在標準的 `pip install fullseye` 中，
 可直接執行 `fullseye-studio`。
 
+不帶參數的 `fullseye` 不會啟動 setup，只輸出一頁簡短的入門指引（Studio、尋找運算子、AI 代理、文件搜尋、
+`fullseye doctor`、`fullseye guide`、`fullseye setup --yes`）。也可以逐項進行：
+
+| 想做的事 | 執行 |
+|---|---|
+| 在畫面上操作 | `fullseye-studio`（包含在標準的 `pip install fullseye` 中） |
+| 放到開始功能表 / 桌面 | `fullseye-studio --install-shortcuts`（加 `--desktop` 也放到桌面），復原 = `--remove-shortcuts` |
+| 用 Python 寫 3 行 | `import fullseye, numpy as np` / `img = np.random.rand(64, 64)` / `fullseye.apply(img, "sobel_amp")` |
+| 從 AI（Claude Code）使用 | `fullseye-rag`（skill）和 `fullseye setup`（以 `claude mcp add --scope user fullseye -- <fullseye-mcp 的絕對路徑>` 註冊 MCP 伺服器） |
+
 ### 解除安裝
 
 ```bash
@@ -802,6 +812,12 @@ fullseye setup --uninstall      # 先列出並確認，再移除 setup 登記的
 此指令只移除安裝台帳記錄且通過允許清單檢查的項目。預設保留 Studio 設定與快取；
 `--yes` 與 `--dry-run` 同樣有效。若已手動執行 `pip uninstall fullseye`，捷徑與 setup
 台帳不會自動刪除，請依照[英文版清理清單](README.en.md#if-you-already-ran-pip-uninstall-fullseye-by-hand)手動清理。
+
+`fullseye setup --uninstall` 的**結束代碼**：`0` = 選取的項目已全部移除（需要 pip 步驟時已啟動），或 `--dry-run`／沒有終端機因而什麼都沒做，
+或不需要 pip 步驟（此 Python 中的 fullseye 不是以 pip 安裝的，或以 pip 安裝的是與正在執行的不同的副本）；`1` = 有項目無法移除，
+或台帳中有不允許的項目（被手動修改的台帳）；`3` = 登記已移除，但無法提供 pip 步驟（此 Python 沒有 pip，例如 uv 的 venv），
+fullseye 本體仍然存在——請執行它顯示的 `uv pip uninstall` 指令。`fullseye setup` 本身在選取的步驟（安裝相依套件、捷徑、
+RAG skill、開啟 Studio）有任何一步失敗時傳回 `1`，全部成功時傳回 `0`。
 
 ```powershell
 py -3.11 -m pip install -e ".[opencv,gui]"     # 安裝（影像 I/O + Studio）

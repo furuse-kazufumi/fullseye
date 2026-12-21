@@ -24,7 +24,8 @@ Fullseye 的 Python API 核心使用 **numpy + scipy**。标准的 `pip install 
 `lazrs`、`pypcd4`、`openpyxl`、`pandas`、`trimesh`、`numpy-stl`、`mrcfile`、`pynrrd`、
 `nibabel`、`matplotlib`、`pyserial`、`pymodbus`、`zxing-cpp`、`paho-mqtt`、`asyncua`、`pybind11`。
 `all-cpu` 是明确的 CPU 集合；现有 `all` 继续包含 Torch/Kornia/CuPy。实测 `all` 环境为
-**2,401,711,170 bytes（2.237 GiB，约 2.2 GiB）**。
+**2,401,711,170 bytes（2.237 GiB，约 2.2 GiB）**。没有 CUDA 的电脑请选择
+`py -3.11 -m pip install "fullseye[all-cpu]"`。
 
 ## (a) 前提条件
 
