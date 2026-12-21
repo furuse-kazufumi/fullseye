@@ -40,3 +40,13 @@ def test_an_unknown_argument_prints_the_usage_and_exits_non_zero():
     assert "usage: fullseye-mcp" in p.stderr and "--no-such-flag" in p.stderr, p.stderr[-800:]
     assert p.stdout == "", p.stdout[:400]
     assert "ready:" not in p.stderr
+
+
+@pytest.mark.parametrize("path", ["/opt/a%b/fullseye-mcp", "/opt/a%(prog)s/fullseye-mcp"])
+def test_the_help_shows_a_path_with_a_percent_sign_as_it_is(monkeypatch, path):
+    # 2026-12-21: the epilog was escaped for %-formatting that argparse does only when the text has %(prog)
+    import fullseye.setup_cmd as setup_cmd
+    from fullseye.mcp import server
+    monkeypatch.setattr(setup_cmd, "claude_register_commands", lambda: ["claude mcp add --scope user fullseye -- " + path])
+    text = server._arg_parser().format_help()
+    assert "claude mcp add --scope user fullseye -- " + path in text, text[-600:]
