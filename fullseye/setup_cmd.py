@@ -280,9 +280,8 @@ def detect_lang(env: Optional[Dict[str, str]] = None, override: Optional[str] = 
 def guidance(lang: str) -> str:
     """引数なしの ``fullseye`` と、非端末の ``fullseye setup`` が出す案内。"""
     m = M[lang]
-    target = mcp_server_command()
-    module = _mcp_module_command()
-    alt = [] if target == module else ["      or: " + render_powershell_command(_claude_add_args(module))]
+    register = claude_register_commands()
+    alt = ["      or: " + command for command in register[1:]]
     return "\n".join([
         m["g_head"], "", m["g_title"],
         "  " + m["g_1"], "      fullseye-studio",
@@ -291,7 +290,7 @@ def guidance(lang: str) -> str:
         "      img = np.random.rand(64, 64)",
         "      print(fullseye.apply(img, \"sobel_amp\").shape)",
         "  " + m["g_3"], "      fullseye-rag",
-        "      " + render_powershell_command(_claude_add_args(target)), *alt,
+        "      " + register[0], *alt,
         "", m["g_tail"], ""])
 
 
@@ -644,6 +643,22 @@ def mcp_server_command() -> List[str]:
 def _claude_add_args(target: Sequence[str], claude: str = "claude") -> List[str]:
     """``claude mcp add --scope user fullseye -- <target>``(``--scope`` は名前の前)/ user scope add."""
     return [claude, "mcp", "add", "--scope", "user", "fullseye", "--", *target]
+
+
+def claude_register_commands() -> List[str]:
+    """Claude Code に貼る MCP 登録コマンド(user スコープ・絶対パス・PowerShell で貼れる引用)。
+
+    1 つ目が既定(``fullseye-mcp`` の絶対パス。無ければ ``<python> -P -m fullseye.mcp``)、2 つ目は
+    ``-P -m`` の代替(1 つ目と同じなら無い)。setup の案内・``fullseye-rag`` の最後の案内・``fullseye-mcp --help``
+    が同じ形を出すための共通の組み立て(F2, 2026-12-21: 他の入口が 1.3.0 の裸の local 登録を勧めていた)。
+    The pasteable Claude Code registration commands shared by setup, ``fullseye-rag`` and ``fullseye-mcp --help``.
+    """
+    target = mcp_server_command()
+    module = _mcp_module_command()
+    commands = [render_powershell_command(_claude_add_args(target))]
+    if target != module:
+        commands.append(render_powershell_command(_claude_add_args(module)))
+    return commands
 
 
 # cmd.exe が引数の中で特別に読む文字。.cmd/.bat(npm の claude.cmd など)は cmd.exe を通って起動するので、

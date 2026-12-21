@@ -28,7 +28,8 @@ def test_help_prints_the_usage_and_exits_0_without_starting_the_server(flag):
     p = _run(flag)
     assert p.returncode == 0, p.stderr[-800:]
     assert "usage: fullseye-mcp" in p.stdout, p.stdout[:800]
-    assert "--demo" in p.stdout and "--coverage" in p.stdout and "claude mcp add fullseye" in p.stdout
+    assert "--demo" in p.stdout and "--coverage" in p.stdout and "claude mcp add --scope user fullseye --" in p.stdout
+    assert "claude mcp add fullseye" not in p.stdout               # F2 2026-12-21: not the 1.3.0 local-scope form
     assert "ready:" not in p.stderr, p.stderr[-800:]          # サーバの起動の行(stderr)が無い = 起動していない
     assert "jsonrpc" not in p.stdout
 

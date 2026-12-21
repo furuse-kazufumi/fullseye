@@ -343,7 +343,7 @@ avoids adding strong copyleft to a product install by accident; explicitly opt i
 | open the GUI | `fullseye-studio` |
 | put Studio in the Start menu / on the desktop | `fullseye-studio --install-shortcuts` (add `--desktop`); undo: `--remove-shortcuts` |
 | use it from Python (3 lines) | `import fullseye, numpy as np` / `img = np.random.rand(64, 64)` / `fullseye.apply(img, "sobel_amp")` |
-| use it from an AI (Claude Code) | `fullseye-rag` (skill + `RAG_MANIFEST.json`) and `claude mcp add fullseye -- fullseye-mcp` (or `claude mcp add fullseye -- python -P -m fullseye.mcp`) |
+| use it from an AI (Claude Code) | `fullseye-rag` (skill + `RAG_MANIFEST.json`) and `fullseye setup` (registers the MCP server with `claude mcp add --scope user fullseye -- <absolute path of fullseye-mcp>`) |
 
 To suppress the one-time automatic registration, set `FULLSEYE_NO_SHORTCUTS=1`, or set the following item in the
 INI file named by `FULLSEYE_STUDIO_SETTINGS` (on Linux, the normal Studio config is

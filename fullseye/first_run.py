@@ -138,7 +138,7 @@ MCP_CLIENTS = {
                    register="qwen mcp add --scope user fullseye fullseye-mcp", check="qwen mcp list"),
     "claude": Client("Claude Code", ".mcp.json", "https://code.claude.com/docs/en/mcp",
                      {"type": "stdio"},
-                     register="claude mcp add --scope user fullseye -- fullseye-mcp",
+                     register="claude mcp add --scope user fullseye -- <absolute path of python> -P -m fullseye.mcp",
                      check="claude mcp list"),
     "gemini": Client("Gemini CLI", "~/.gemini/settings.json",
                      "https://geminicli.com/docs/tools/mcp-server/",
@@ -197,7 +197,9 @@ def _client_instructions(lang: str) -> str:
             for name, client in MCP_CLIENTS.items()]
     rows.append("")
     rows.append(Text(
-        "The registration commands start `fullseye-mcp` through the client's PATH, so run them "
+        "The Claude Code command names the server by absolute path: replace `<absolute path of python>` with "
+        "the `command` that the Claude Code row's `--mcp-config` command prints, or run `fullseye setup`, which registers "
+        "it in this form. The other registration commands start `fullseye-mcp` through the client's PATH, so run them "
         "in the environment where Fullseye is installed, then run the check command. If the client cannot "
         "start the server, edit the file instead: the `--mcp-config` output starts this Python by its "
         "absolute path as `python -P -m fullseye.mcp`. Keep `-P` whenever Python starts the server: the "
@@ -212,7 +214,9 @@ def _client_instructions(lang: str) -> str:
         "`.mcp.json` when a session starts and ask you to approve a server from a project file: after saving it, "
         "start a new session in that project and approve `fullseye` when asked. From the shell, Qwen Code takes "
         "`qwen mcp approve fullseye`, followed by a new session.",
-        "登録のコマンドは、クライアントの PATH から `fullseye-mcp` を起動します。Fullseye を入れた環境で"
+        "Claude Code のコマンドはサーバーを絶対パスで指定します。`<absolute path of python>` を "
+        "Claude Code の行の `--mcp-config` のコマンドが表示する `command` に置き換えるか、この形で登録する "
+        "`fullseye setup` を実行します。他の登録のコマンドは、クライアントの PATH から `fullseye-mcp` を起動します。Fullseye を入れた環境で"
         "実行し、続けて確認のコマンドを打ちます。クライアントがサーバーを起動できない時は、ファイルを手で書きます。"
         "`--mcp-config` の出力は、この Python を絶対パスで `python -P -m fullseye.mcp` の形で起動します。"
         "Python でサーバーを起動する時は `-P` を外しません。クライアントはサーバーをプロジェクトのフォルダで起動し、"

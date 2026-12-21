@@ -29,8 +29,11 @@ wheel ではノート本文の代わりに同梱の Studio help HTML(`studio_ass
 
 ## Claude Code への登録
 
+`fullseye setup` が user スコープに、サーバを絶対パスで登録する(どのフォルダ・activate していないシェルからでも繋がる)。
+手で登録する時は、`fullseye-rag` の最後の行や `fullseye-mcp --help` が出す同じ形のコマンドを使う:
+
 ```
-claude mcp add fullseye -- fullseye-mcp
+claude mcp add --scope user fullseye -- <fullseye-mcp の絶対パス>
 ```
 
 `pip install fullseye` した環境でも checkout でも同じ。checkout なら `docs/ops` の
@@ -39,7 +42,7 @@ claude mcp add fullseye -- fullseye-mcp
 クライアントはサーバをプロジェクトのフォルダ(cwd)で起動する。`fullseye-mcp` は console script の場所から起動するので、
 cwd の `fullseye/` や同名の `.py`(`scipy.py` など)を import の先頭に置かない。Python を直接指定する必要がある場合だけ、
 safe path の `-P` を付けて登録する:
-`claude mcp add fullseye -- py -3.11 -P -m fullseye.mcp`。
+`claude mcp add --scope user fullseye -- <python の絶対パス> -P -m fullseye.mcp`。
 裸の `python -m fullseye.mcp` は登録に使わない。MCP 側は、`-m` で実行された package が cwd / `PYTHONPATH` を問わず
 installed wheel または PEP 610 editable install の場所と一致しなければ起動を拒否する。ただし Python が最初に完全な偽
 `fullseye/` を選んだ場合、そのコードは MCP 側の検査より先に実行される。このため `fullseye-mcp` と `-P` のどちらかが入口である。

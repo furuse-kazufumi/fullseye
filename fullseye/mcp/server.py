@@ -5071,6 +5071,16 @@ def _arg_parser():
     ``--help`` waited for stdio input; now help exits 0, unknown arguments exit 2, and no arguments run the server.
     """
     import argparse
+    try:        # setup と同じ組み立て(user スコープ・絶対パス)/ the same commands `fullseye setup` shows (F2)
+        from fullseye.setup_cmd import claude_register_commands
+        register = claude_register_commands()
+    except Exception:       # noqa: BLE001 -- the help must still print
+        register = ["fullseye setup"]
+    epilog = ["register it with Claude Code (user scope, absolute path; `fullseye setup` runs this):",
+              "  " + register[0]]
+    for command in register[1:]:
+        epilog += ["or, with Python safe-path mode:", "  " + command]
+    epilog += ["try it without a client:", "  fullseye-mcp --demo"]
     ap = argparse.ArgumentParser(
         prog="fullseye-mcp",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -5078,12 +5088,7 @@ def _arg_parser():
                      "With no arguments it runs as an MCP stdio server: it waits for messages on stdin\n"
                      "(newline-delimited JSON, or Content-Length framing) and answers on stdout until EOF.\n"
                      "An MCP client starts it; typed at a terminal it just waits for input."),
-        epilog=("register it with Claude Code:\n"
-                "  claude mcp add fullseye -- fullseye-mcp\n"
-                "or, with Python safe-path mode:\n"
-                '  claude mcp add fullseye -- "%s" -P -m fullseye.mcp\n'
-                "try it without a client:\n"
-                "  fullseye-mcp --demo" % (sys.executable or "python")))
+        epilog="\n".join(epilog).replace("%", "%%"))
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--demo", action="store_true",
                    help="start a server, run a short scripted session against it, print it and exit")

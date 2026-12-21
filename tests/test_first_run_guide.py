@@ -511,7 +511,8 @@ def test_guide_lists_the_verified_registration_commands():
 
     verified = (
         "qwen mcp add --scope user fullseye fullseye-mcp", "qwen mcp list",
-        "claude mcp add --scope user fullseye -- fullseye-mcp", "claude mcp list",
+        # Claude Code: 1.3.1 の setup と同じく絶対パス(F2 2026-12-21)/ absolute path, as setup registers it
+        "claude mcp add --scope user fullseye -- <absolute path of python> -P -m fullseye.mcp", "claude mcp list",
         "gemini mcp add --scope user fullseye fullseye-mcp", "gemini mcp list",
         "codex mcp add fullseye -- fullseye-mcp", "codex mcp list",
     )
@@ -520,6 +521,8 @@ def test_guide_lists_the_verified_registration_commands():
             page = first_run.guide(lang, for_llm=for_llm)
             missing = [command for command in verified if f"`{command}`" not in page]
             assert not missing, (lang, for_llm, missing)
+            assert "claude mcp add --scope user fullseye -- fullseye-mcp" not in page, (lang, for_llm)
+            assert "`fullseye guide --mcp-config claude`" in page and "`fullseye setup`" in page, (lang, for_llm)
             # Claude Code: user スコープの保存先と、共有される .mcp.json の注意
             assert "`~/.claude.json`" in page and "`.mcp.json`" in page, (lang, for_llm)
     # 登録コマンドが起動する入口は実在する / The registered launchers exist.

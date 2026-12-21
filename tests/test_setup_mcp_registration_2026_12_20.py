@@ -156,6 +156,40 @@ def test_guidance_shows_user_scope_and_no_bare_name(monkeypatch, tmp_path):
             assert "claude mcp add fullseye" not in text, text
 
 
+def test_rag_setup_and_mcp_help_show_the_same_register_commands_as_setup(monkeypatch, tmp_path, capsys):
+    """F2 (2026-12-21): ``fullseye-rag`` ended with the 1.3.0 form ``claude mcp add fullseye -- fullseye-mcp`` and an
+    unquoted python path, and ``fullseye-mcp --help`` showed the same bare form, while setup warns about it.
+    / setup と同じ組み立て(user スコープ・絶対パス・引用符)を、rag の最後の案内と --help も出す。"""
+    from fullseye import rag_setup, shortcuts
+    from fullseye.mcp import server
+    monkeypatch.setattr(shortcuts, "ledger_record", lambda *a, **k: None)     # no real ledger / 本物の台帳に書かない
+    for with_script, folder in ((True, "S 1"), (False, "S 2")):      # a space in the path: it must be quoted
+        script = _fake_scripts(monkeypatch, tmp_path / folder, with_script=with_script)
+        register = setup_cmd.claude_register_commands()
+        assert len(register) == (2 if with_script else 1), register
+        target = setup_cmd.mcp_server_command()
+        assert register[0] == setup_cmd.render_powershell_command(setup_cmd._claude_add_args(target))
+        if with_script:
+            assert target == [str(script)] and "'%s'" % script in register[0], register
+        monkeypatch.setattr(rag_setup, "install", lambda *a, **k: _fake_skill(tmp_path / "skill"))
+        assert rag_setup.main(["--target", str(tmp_path / "skill")]) == 0
+        out = capsys.readouterr().out
+        assert ("register MCP: %s" % register[0]) in out, out
+        for command in register[1:]:
+            assert ("alternative: %s" % command) in out, out
+        helptext = server._arg_parser().format_help()
+        for text in (out, helptext):
+            assert not BARE_TARGET.search(text), text
+            assert "claude mcp add fullseye" not in text, text
+            assert all(command in text for command in register), text
+
+
+def _fake_skill(dest: Path) -> Path:
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "RAG_MANIFEST.json").write_text(json.dumps({"components": [], "mode": "test"}), encoding="utf-8")
+    return dest
+
+
 @pytest.mark.parametrize("lang", sorted(setup_cmd.M))
 def test_manual_setup_text_has_user_scope_absolute_command_and_json(monkeypatch, tmp_path, lang):
     script = _fake_scripts(monkeypatch, tmp_path / "Scripts", with_script=True)

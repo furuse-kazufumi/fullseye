@@ -20987,25 +20987,46 @@ def _why_json_is_not_a_pipeline(path):
 
     The check used to say "(params file)" for a pipeline with a syntax error too, which hid the cause. The file is
     read only up to the same size limit the check uses; nothing is opened or run.
-    コマンドラインの .json がパイプラインでない理由を 1 句で(壊れた JSON は行と列、形の違い、大きさの上限)。"""
+
+    It reads the JSON through the same bounded reader as ``studio_project.classify_file``
+    (``json_safety._loads_limited``), so the reason matches what the classifier refused: the 2 MiB size limit, a
+    duplicate key, nesting deeper than 64 levels or a ``NaN``/``Infinity`` constant are named as such instead of
+    "without a 'stages' list" (F1, 2026-12-21).
+    コマンドラインの .json がパイプラインでない理由を 1 句で(壊れた JSON は行と列、形の違い、大きさの上限)。
+    分類と同じ上限つきの読み込みを使い、大きさ・重複キー・深さ・NaN で断った時はその理由を言う。"""
     import json
+    import json_safety
     import studio_project
-    limit = studio_project.JSON_CLASSIFICATION_MAX_BYTES
+    read_limit = studio_project.JSON_CLASSIFICATION_MAX_BYTES
+    limit = min(read_limit, json_safety.MAX_JSON_BYTES)      # what classify_file accepts in effect / 実効の上限
+    too_big = "larger than the {:,}-byte limit for a pipeline file".format(limit)
     try:
         size = os.path.getsize(path)
-        if size > limit:
-            return "larger than the %d-byte limit for a pipeline file" % limit
+        if size > read_limit:
+            return too_big
         with open(path, "rb") as fh:
-            text = fh.read(limit + 1).decode("utf-8-sig")
+            text = fh.read(read_limit + 1).decode("utf-8-sig")
     except UnicodeDecodeError:
         return "not UTF-8 text"
     except OSError as e:
         return "could not be read: %s" % (e.strerror or type(e).__name__)
+    label = "pipeline JSON"
     try:
-        value = json.loads(text)
+        value = json_safety._loads_limited(text, label=label)
     except json.JSONDecodeError as e:
         return "not valid JSON: %s at line %d, column %d" % (e.msg, e.lineno, e.colno)
-    except (ValueError, RecursionError):
+    except ValueError as e:
+        msg = str(e)
+        if msg.startswith(label + " is ") and "bytes; limit is" in msg:
+            return too_big
+        if msg.startswith("duplicate key ") and msg.endswith(" in JSON object"):
+            return "JSON with a duplicate key %s" % msg[len("duplicate key "):-len(" in JSON object")][:60]
+        if msg.startswith(label + " nesting is"):
+            return "JSON nested deeper than the limit of %d levels" % json_safety.MAX_JSON_DEPTH
+        if msg.startswith("JSON constant "):
+            return "not valid JSON: the constant %s is not allowed" % msg[len("JSON constant "):].split(" ")[0][:20]
+        return "not valid JSON"
+    except RecursionError:
         return "not valid JSON"
     if isinstance(value, dict):
         k = value.get("fullseye_kind")

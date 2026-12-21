@@ -305,6 +305,44 @@ def test_a_json_that_is_not_a_saved_pipeline_is_refused_before_the_window(no_sho
     assert "cannot open" in err and "broken.json" in err
 
 
+def _padded_pipeline(path, n):
+    """A valid saved pipeline of exactly *n* bytes / ちょうど n バイトの正しいパイプライン。"""
+    head, tail = '{"stages":[{"op":"gaussian","params":{}}],"pad":"', '"}'
+    path.write_bytes((head + "a" * (n - len(head) - len(tail)) + tail).encode("ascii"))
+    assert path.stat().st_size == n
+    return str(path)
+
+
+@pytest.mark.parametrize("body, reason", [
+    ('{"stages":[{"op":"gaussian"}],"stages":[{"op":"gaussian"}]}', "duplicate key 'stages'"),
+    ('{"stages":[{"op":"gaussian","params":{"x":' + "[" * 70 + "]" * 70 + '}}]}',
+     "nested deeper than the limit of 64 levels"),
+    ('{"stages":[{"op":"gaussian","params":{"x":NaN}}]}', "the constant NaN is not allowed"),
+])
+def test_a_pipeline_json_refused_by_the_bounded_reader_names_the_real_reason(tmp_path, body, reason):
+    """F1 (2026-12-21): the classifier reads a `.json` through json_safety (duplicate keys, depth 64, NaN), but the
+    reason used plain json.loads and said "JSON without a 'stages' list" for all of them.
+    / 分類が断った本当の理由(重複キー・深さ・NaN)を言う。"""
+    bad = tmp_path / "p.json"
+    bad.write_text(body, encoding="utf-8")
+    plan, err = studio._plan_startup_paths([str(bad)])
+    assert plan is None and reason in err, err
+    assert "without a 'stages' list" not in err
+
+
+def test_a_pipeline_json_over_2_mib_is_refused_with_the_2_mib_limit(tmp_path):
+    """F1 (2026-12-21): 2,097,153..4,000,000 bytes was refused as "JSON without a 'stages' list", and a larger file
+    was refused with a 4,000,000-byte "limit for a pipeline file" that is not the limit Studio opens.
+    / 2 MiB を超えたら、実際の上限 2,097,152 バイトを理由に断る(境界のすぐ下は通る)。"""
+    ok = _padded_pipeline(tmp_path / "ok.json", 2_097_152)
+    plan, err = studio._plan_startup_paths([ok])
+    assert err is None and set(plan) == {"pipeline"}
+    for i, n in enumerate((2_097_153, 4_000_000, 4_000_001)):
+        plan, err = studio._plan_startup_paths([_padded_pipeline(tmp_path / ("big_%s.json" % "abc"[i]), n)])
+        assert plan is None and "larger than the 2,097,152-byte limit for a pipeline file" in err, (n, err)
+        assert "4000000" not in err and "4,000,000" not in err
+
+
 def test_open_startup_paths_reports_a_pipeline_that_could_not_be_opened(run_main, tmp_path):
     """b-1: the pipeline door returned None for success and for failure, so a refused pipeline was never in the list
     that `_open_startup_paths` promises ("returns the kinds that failed")."""
@@ -387,7 +425,7 @@ def test_a_json_over_the_size_limit_says_so(tmp_path, monkeypatch):
     big.write_text(json.dumps({"fullseye_pipeline": 1, "stages": [["gaussian", 0.5, 0.5]] * 4000}), encoding="utf-8")
     assert big.stat().st_size > limit
     plan, err = studio._plan_startup_paths([str(big)])
-    assert plan is None and "larger than the %d-byte limit" % limit in err, err
+    assert plan is None and "larger than the {:,}-byte limit".format(limit) in err, err
 
 
 def test_other_refused_kinds_keep_their_wording(tmp_path):

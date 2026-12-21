@@ -47,10 +47,11 @@ lists 880.
   shortcut options (`--install-shortcuts`, `--desktop`, `--remove-shortcuts`): exit code 2.
   The check looks at the path; a `.json` file is also read, to tell a saved pipeline from other
   JSON, so a `.json` that is not valid JSON or is not shaped like a saved pipeline is refused in
-  the same way. The message says why: not valid JSON (with the line and column), JSON without a
-  `stages` list, or larger than the 4,000,000-byte limit for this check. A `.json` named on the
-  command line that is larger than 4,000,000 bytes is refused without being read, even when it is
-  a saved pipeline. Images are not opened
+  the same way. The message says why: not valid JSON (with the line and column, or the constant
+  `NaN`/`Infinity`), JSON without a `stages` list, JSON with a duplicate key, JSON nested deeper
+  than 64 levels, or larger than the 2,097,152-byte limit for a pipeline file. That is the same
+  2 MiB limit as opening a pipeline in Studio, so a larger `.json` is refused even when it is a
+  saved pipeline; one larger than 4,000,000 bytes is refused without being read. Images are not opened
   and op names are not looked up before the window opens: a file that passes the check but cannot
   be opened (a damaged image, a pipeline that names an unknown op) is reported in the window after
   it opens.
@@ -109,8 +110,9 @@ lists 880.
   setup, or `<that python> -P -m fullseye.mcp` when the script is missing. The bare name
   `fullseye-mcp` that 1.3.0 wrote was looked up on the client's `PATH` and was not found when the
   environment was not activated. The registration commands and the JSON example that setup shows
-  use the same form, and the JSON is written in ASCII so that a folder name with other letters
-  survives a cp932 or cp1252 console.
+  use the same form, as do the commands that `fullseye-rag` and `fullseye-mcp --help` print, the
+  Claude Code row of `fullseye guide` and the README tables. The JSON is written in ASCII so that
+  a folder name with other letters survives a cp932 or cp1252 console.
 - Only a user-scope entry counts as registered, so running setup in another folder no longer
   skips the registration because of a local entry. When the current folder (its real path, or the
   git folder above it) still has the old local entry with the bare `fullseye-mcp`, setup says so
@@ -235,10 +237,8 @@ is a limit of the command-line file arguments that 1.3.1 adds.
   (`torch.__version__` ends in `+cpu`). An extra that includes torch, such as `fullseye[gpu]`,
   therefore gives a torch that does not use the GPU. For the CUDA build, install torch from the
   PyTorch index first (https://pytorch.org/get-started/locally/), then install Fullseye.
-- Studio opens a saved pipeline of at most 2,097,152 bytes (2 MiB), as in 1.3.0. Named on the
-  command line, a pipeline of 2,097,153 to 4,000,000 bytes is also refused, but the message gives
-  the wrong reason ("JSON without a 'stages' list"); a larger one is refused as larger than the
-  4,000,000-byte limit.
+- Studio opens a saved pipeline of at most 2,097,152 bytes (2 MiB), as in 1.3.0. A larger one
+  named on the command line is refused with that limit as the reason.
 
 ## 1.3.0 — 2026-12-17
 

@@ -368,8 +368,16 @@ def main(argv=None) -> int:
           (available, len(manifest["components"]), manifest["mode"], dest / MANIFEST_NAME))
     print("next: open Claude Code anywhere and ask an image-processing question — "
           "the 'fullseye-ops' skill routes it through the corpus")
-    print("register MCP: claude mcp add fullseye -- fullseye-mcp")
-    print("alternative: claude mcp add fullseye -- %s -P -m fullseye.mcp" % sys.executable)
+    # setup と同じ組み立て(user スコープ・絶対パス・引用符)/ the same commands `fullseye setup` shows (F2)
+    try:
+        from fullseye.setup_cmd import claude_register_commands
+        register = claude_register_commands()
+    except Exception:       # noqa: BLE001 -- the skill is installed; only the hint falls back
+        register = ["fullseye setup"]
+    print("register MCP: %s   (or run `fullseye setup`)" % register[0] if register[0] != "fullseye setup"
+          else "register MCP: fullseye setup")
+    for command in register[1:]:
+        print("alternative: %s" % command)
     print('try:  fullseye-rag search "remove noise"   (any of ja/en/zh/tw/ko/de/hi)')
     return 0
 
