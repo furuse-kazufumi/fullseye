@@ -185,9 +185,9 @@ lists 880.
   be fixed in a patch release. The op page of `lens_section_drawing`, generated from its
   docstring, still states the refusal without this scope until then.
 - `lens_element_drawing` drew a surface with an `a2` term or the `odd` power series in ways that
-  did not match the prescription: depending on its other terms, as a sphere or a plane with an
-  empty sag table, or with an outline and sag table that included the terms but a printed
-  equation and coefficients that did not. It now
+  did not match the prescription — for example as a sphere or a plane with an empty sag table,
+  or with an outline and sag table that included the terms but a printed equation and
+  coefficients that did not. It now
   refuses any surface with an `a2` or `odd` term (`ValueError`); drawing it, with an outline, sag
   table, equation, EFL and edge check that agree, is planned for a patch release. The op page of
   `lens_element_drawing`, generated from its docstring, still promises a sag table for every
