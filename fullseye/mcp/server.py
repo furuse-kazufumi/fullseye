@@ -5062,6 +5062,13 @@ def demo() -> int:
     return 0 if rc == 0 and not failed else 1
 
 
+def _argparse_literal(text):
+    """argparse は説明文に ``%(prog)`` がある時だけ ``%`` で整形する。その時だけ ``%`` を逃がす。
+    argparse %-formats a description or epilog only when it contains ``%(prog)``, so escape ``%`` only then;
+    an unconditional escape printed a path such as ``C:\\a%b`` as ``C:\\a%%b``."""
+    return text.replace("%", "%%") if "%(prog)" in text else text
+
+
 def _arg_parser():
     """``fullseye-mcp`` の引数 / arguments (ASCII help works through cp932 pipes).
 
@@ -5088,7 +5095,7 @@ def _arg_parser():
                      "With no arguments it runs as an MCP stdio server: it waits for messages on stdin\n"
                      "(newline-delimited JSON, or Content-Length framing) and answers on stdout until EOF.\n"
                      "An MCP client starts it; typed at a terminal it just waits for input."),
-        epilog="\n".join(epilog).replace("%", "%%"))
+        epilog=_argparse_literal("\n".join(epilog)))
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--demo", action="store_true",
                    help="start a server, run a short scripted session against it, print it and exit")
