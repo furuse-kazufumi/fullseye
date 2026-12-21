@@ -3,7 +3,7 @@ title: "Fullseye Studio 完全指南"
 description: "本指南介紹Fullseye Studio的功能與鍵盤操作。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: 6bf027be7317 -->
+<!-- i18n-source-sha: 79ebe4a15bd3 -->
 # Fullseye Studio 完全指南
 
 <!-- i18n-switcher -->
@@ -62,7 +62,7 @@ Save/Open 時請使用一般視窗，或改用 JSON/CLI/API。若 Qt 找不到�
 從下拉選單中選擇 **25 個**現成配方（`recipes.py`）之一，流水線就會替換為該配方。例如「Edge — Sobel + Otsu」「Denoise — bilateral + unsharp」「Segment — blob / coin」「Count — blobs」「Texture — Gabor」等。是先跑起來再觀察內容的便利起點。
 
 ### 運算子瀏覽器（OPERATORS）
-- **分類篩選**: 「all categories」+ 31 個分類（smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d ……）。
+- **分類篩選**: 「all categories」+ 運算子清單中的全部分類（`api.list_ops(include_algo=True)` 的 category：smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d ……）。
 - **搜尋欄**: 依運算子名稱·HALCON 別名·分類做部分比對過濾（附清除按鈕）。
 - **清單**: 每行顯示 `name [in_sort → out_sort]`。**雙擊插入**。滑鼠停留會以工具提示顯示「名稱 / HALCON 別名 / 分類 / sort 轉換 / 旋鈕 a,b 的說明」。
 
@@ -205,8 +205,9 @@ Save/Open 時請使用一般視窗，或改用 JSON/CLI/API。若 Qt 找不到�
 
 ---
 
-## 多語言支援(en / ja / zh，表格驅動)
+## 多語言支援(表格驅動)
 
+可選的語言為 `studio_assets/i18n.json` 的 `languages` 中列出的語言(截至 2026-12-21 為 en / ja / zh / tw / ko / de / hi)。
 介面語言可透過 **Tools ▸ Language / 言語 / 语言** 切換(會被記住)。對照譯文統一收錄在
 **`studio_assets/i18n.json`** 這張表中，不需修改程式碼即可新增語言:
 

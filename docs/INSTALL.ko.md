@@ -3,7 +3,7 @@ title: "설치 / 환경 구축 완전 가이드"
 description: "Fullseye 설치 방법, 선택 의존성, 설치 확인 절차를 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: 194143a28f62 -->
+<!-- i18n-source-sha: 7c1c2e77f76b -->
 # 설치 / 환경 구축 완전 가이드
 
 <!-- i18n-switcher -->
@@ -241,7 +241,7 @@ numpy 배열을 직접 전달하는 `apply` / `run_pipeline` / `FullseyeEngine.r
 ## 동작 확인
 
 ```powershell
-py -3.11 imgevolve.py coverage        # 정직한 커버리지 수치(979/2313개 HALCON op를 실제로 구현)
+py -3.11 imgevolve.py coverage        # 정직한 커버리지 수치(HALCON 연산자 2,313개 중 실제로 구현한 수)
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```

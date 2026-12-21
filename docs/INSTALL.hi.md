@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — पूरी गाइड"
 description: "Fullseye के installation विकल्प, optional dependencies और verification steps।"
 lang: hi
 ---
-<!-- i18n-source-sha: 194143a28f62 -->
+<!-- i18n-source-sha: 7c1c2e77f76b -->
 # Installation / Environment Setup — पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -259,7 +259,7 @@ I/O backend की ज़रूरत नहीं** (ये सिर्फ़ 
 ## Sanity check
 
 ```powershell
-py -3.11 imgevolve.py coverage        # honest coverage count (979/2313 HALCON ops genuinely implemented)
+py -3.11 imgevolve.py coverage        # honest coverage count (2,313 HALCON operators में से कितने genuinely implemented हैं)
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```

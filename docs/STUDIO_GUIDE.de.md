@@ -3,7 +3,7 @@ title: "Vollständiger Leitfaden zu Fullseye Studio"
 description: "Ein Leitfaden zu den Funktionen und Tastaturbefehlen von Fullseye Studio."
 lang: de
 ---
-<!-- i18n-source-sha: 6bf027be7317 -->
+<!-- i18n-source-sha: 79ebe4a15bd3 -->
 # Vollständiger Leitfaden zu Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -82,7 +82,7 @@ ersetzt. Beispiele: "Edge — Sobel + Otsu", "Denoise — bilateral + unsharp", 
 den Inhalt zu studieren.
 
 ### Operator-Browser (OPERATORS)
-- **Kategoriefilter**: "all categories" + 31 Kategorien (smoothing / edges / morphology / segmentation / features /
+- **Kategoriefilter**: "all categories" + alle Kategorien der Op-Liste (die `category` von `api.list_ops(include_algo=True)`: smoothing / edges / morphology / segmentation / features /
   texture / region / contour / color / frequency / restoration / 3d …).
 - **Suchfeld**: Teilstring-Filterung über Operatorname · HALCON-Alias · Kategorie (mit Lösch-Schaltfläche).
 - **Liste**: Jede Zeile zeigt `name [in_sort → out_sort]`. **Per Doppelklick einfügen**. Beim Überfahren mit der
@@ -257,8 +257,10 @@ Fehlermaske (`<name>.truth.png`) und eine Beschreibung im Manifest, gehört zu e
 
 ---
 
-## Mehrsprachigkeit (en / ja / zh, tabellengesteuert)
+## Mehrsprachigkeit (tabellengesteuert)
 
+Die UI-Sprachen sind die unter `languages` in `studio_assets/i18n.json` aufgeführten (Stand 2026-12-21: en / ja / zh /
+tw / ko / de / hi).
 Die Oberflächensprache lässt sich über **Tools ▸ Language / 言語 / 语言** umschalten (wird gespeichert). Die
 Übersetzungen sind zentral in **`studio_assets/i18n.json`** als Tabelle abgelegt und können ohne Codeänderung
 erweitert werden:

@@ -61,7 +61,7 @@ offscreen では Qt のファイルダイアログを操作できないことが
 ドロップダウンから **25 個**の既製レシピ（`recipes.py`）を選ぶと、パイプラインがそのレシピに置き換わります。例: 「Edge — Sobel + Otsu」「Denoise — bilateral + unsharp」「Segment — blob / coin」「Count — blobs」「Texture — Gabor」など。まず動かして中身を見る出発点に便利です。「FA — 」で始まる 5 個は外観検査用で、それぞれ対になるサンプル画像（下記）で欠陥を拾えることをテストで確かめてあります。
 
 ### オペレータ・ブラウザ（OPERATORS）
-- **カテゴリ絞り込み**: 「all categories」＋ 31 カテゴリ（smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d …）。
+- **カテゴリ絞り込み**: 「all categories」＋ op 一覧にあるカテゴリ全部（`api.list_ops(include_algo=True)` の category。smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d …）。
 - **検索ボックス**: オペレータ名・HALCON エイリアス・カテゴリを部分一致でフィルタ（クリアボタン付き）。
 - **一覧**: 各行に `name [in_sort → out_sort]` を表示。**ダブルクリックで挿入**。ホバーすると tooltip で「名前 / HALCON エイリアス / カテゴリ / sort 変換 / つまみ a,b の説明」が出ます。
 
@@ -204,8 +204,9 @@ PoC の撮像モデルで作ったもの: ヘアライン金属の傷・樹脂�
 
 ---
 
-## 多言語対応(en / ja / zh、テーブル駆動)
+## 多言語対応(テーブル駆動)
 
+選べる言語は `studio_assets/i18n.json` の `languages` に並ぶもの(2026-12-21 の時点で en / ja / zh / tw / ko / de / hi)。
 UI の言語は **Tools ▸ Language / 言語 / 语言** で切替(記憶されます)。対訳は
 **`studio_assets/i18n.json` に一元化**されたテーブルで、コード変更なしで追加できます:
 

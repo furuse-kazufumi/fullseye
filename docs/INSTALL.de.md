@@ -3,7 +3,7 @@ title: "Installations- und Einrichtungshandbuch"
 description: "Installationswege, optionale Abhängigkeiten und Prüfschritte für Fullseye."
 lang: de
 ---
-<!-- i18n-source-sha: 194143a28f62 -->
+<!-- i18n-source-sha: 7c1c2e77f76b -->
 # Installations- und Einrichtungshandbuch
 
 <!-- i18n-switcher -->
@@ -241,7 +241,7 @@ Welches Backend zum Lesen/Schreiben von Dateien benötigt wird, hängt vom jewei
 ## Funktionsprüfung
 
 ```powershell
-py -3.11 imgevolve.py coverage        # ehrliche Abdeckungszahl (979/2313 HALCON-Operatoren echt implementiert)
+py -3.11 imgevolve.py coverage        # ehrliche Abdeckungszahl (wie viele der 2.313 HALCON-Operatoren echt implementiert sind)
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```

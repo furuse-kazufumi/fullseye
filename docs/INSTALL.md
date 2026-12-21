@@ -247,7 +247,7 @@ numpy 配列を直接渡す `apply` / `run_pipeline` / `FullseyeEngine.run` は�
 ## 動作確認
 
 ```powershell
-py -3.11 imgevolve.py coverage        # honest な被覆数（979/2313 HALCON op を genuine 実装）
+py -3.11 imgevolve.py coverage        # honest な被覆数（HALCON 全 2,313 演算子のうち genuine に実装した数）
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```
