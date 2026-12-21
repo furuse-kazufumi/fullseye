@@ -47,6 +47,24 @@ safe path の `-P` を付けて登録する:
 installed wheel または PEP 610 editable install の場所と一致しなければ起動を拒否する。ただし Python が最初に完全な偽
 `fullseye/` を選んだ場合、そのコードは MCP 側の検査より先に実行される。このため `fullseye-mcp` と `-P` のどちらかが入口である。
 
+### ほかの MCP クライアント(Qwen Code・Gemini CLI・Codex CLI・Cursor・VS Code・Copilot CLI)
+
+`fullseye guide --mcp-config <client>` が、それを実行した Python を絶対パスで指すサーバの項目を出す
+(`<python の絶対パス> -P -m fullseye.mcp` の形)。`<client>` は `generic`・`qwen`・`claude`・`gemini`・`cursor`・
+`vscode`・`copilot-cli`・`codex` のどれか(`codex` は `[mcp_servers.fullseye]` の TOML、ほかは JSON)。Fullseye を入れた
+Python で実行し、出た `fullseye` の項目をクライアントの設定ファイルに足して(既にある項目は残す)、クライアントを起動し直す。
+
+```
+fullseye guide --mcp-config qwen         # JSON(~/.qwen/settings.json の mcpServers へ)
+fullseye guide --mcp-config codex        # TOML(~/.codex/config.toml へ)
+python -m fullseye guide --mcp-config cursor   # コマンドが PATH に無い時
+```
+
+クライアントごとの登録・確認のコマンド、読む設定ファイル、公式文書は `fullseye guide` の「MCP クライアントを接続する」の段にある
+(AI エージェントに渡す Markdown は `fullseye guide --for-llm`)。リポジトリで共有するファイル(`.mcp.json`・`.cursor/mcp.json`)には
+この PC の絶対パスを commit しない。手元の画像を読ませる `FULLSEYE_MCP_ROOT` は、サーバの項目の `env` に書く
+(クライアントはシェルの環境変数を渡さずにサーバを起動することがある)。
+
 ### 脅威の範囲 / Threat scope
 
 プロジェクトのフォルダ(cwd)と、そこから相対パスで辿れるファイルは untrusted input として扱う。`-m` の位置照合は、

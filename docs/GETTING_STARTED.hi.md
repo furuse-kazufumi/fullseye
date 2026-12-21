@@ -3,7 +3,7 @@ title: "शुरुआत करें (5 मिनट में चालू)"
 description: "Fullseye इंस्टॉल करके पाँच मिनट में अपना पहला operator चलाने की प्रक्रिया।"
 lang: hi
 ---
-<!-- i18n-source-sha: ed6a7b80c348 -->
+<!-- i18n-source-sha: d3023e2bfe90 -->
 # शुरुआत करें (5 मिनट में चालू)
 
 <!-- i18n-switcher -->
@@ -63,6 +63,8 @@ python -m studio                           # Studio starts after standard instal
 ```
 
 Extras की list और हर एक का मतलब [INSTALL.md](INSTALL.hi.md) में इकट्ठा है। `gui` और `pil` पुराने install commands के लिए खाली compatibility aliases हैं।
+
+Install के बाद के steps terminal में भी पढ़े जा सकते हैं। `fullseye guide` पहले steps (Studio, operator ढूँढना, अपनी image पर pipeline, MCP, documentation search, `fullseye doctor`) English या Japanese में print करता है (`--lang en` / `--lang ja`), और `fullseye guide --for-llm` वही steps AI agent के लिए Markdown में print करता है। `fullseye guide --mcp-config <client>` MCP client में paste करने के लिए server entry print करता है (`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`; `codex` के लिए TOML, बाकी के लिए JSON)। अगर command `PATH` पर नहीं है, तो `python -m fullseye guide` चलाएँ। बिना arguments के `fullseye` सिर्फ़ एक छोटा page print करता है कि कहाँ से शुरू करें।
 
 Fullseye पर development करने वाले लोग repository कोclone करकेeditable install का उपयोग करें:
 

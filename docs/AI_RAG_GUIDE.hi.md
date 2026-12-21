@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 6946b0bc470f -->
+<!-- i18n-source-sha: b701d80e595d -->
 # Fullseye को AI assistant के RAG के रूप में इस्तेमाल करना (Claude Code के लिए)
 
 <!-- i18n-switcher -->
@@ -140,7 +140,7 @@ Optical metrology और inspection की विश्वसनीयता (PO
    AI pipeline को **type-check करते हुए** जोड़ सके।
 3. **Verifiable**: हर op का एक ground-truth worked example है (`examples/` / `examples_3d/`), ताकि
    AI अपना proposal खुद चलाकर जाँच सके।
-4. **Display तक end to end**: Studio (`py -3.11 studio.py`) खोलें, और AI ने जो जोड़ा है उसे इंसान
+4. **Display तक end to end**: Studio (`fullseye-studio`, या shell को command न मिले तो `python -m studio`; install न किए गए checkout में root से `py -3.11 studio.py`) खोलें, और AI ने जो जोड़ा है उसे इंसान
    उसी screen पर image windows और 3-D views के रूप में देख सकता है (scripts `dev_open_window` आदि से कई
    windows रख सकती हैं)।
 

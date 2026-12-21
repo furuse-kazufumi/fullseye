@@ -23,9 +23,13 @@ lang: ja
 GUI extras（PySide6）が必要です（`pip install -e ".[gui]"`）。
 
 ```powershell
-py -3.11 studio.py          # リポジトリ直下から直接
-fullseye-studio             # pip install -e . 済みなら、コンソールスクリプトで
+fullseye-studio                        # pip install fullseye(または pip install -e .)の後、コンソールスクリプトで
+fullseye-studio part.png edge.json     # 画像・保存したパイプライン(.json)・Python(.py)を各 1 つまで開いて起動
+fullseye-studio -- -name.png           # `--` の後ろは全部ファイル(`-` で始まる名前を開く。./-name.png でも可)
+python -m studio                       # シェルが fullseye-studio を見つけない時(インストールした Python で)
 ```
+
+コマンドラインのファイルは窓を開く前に検査します。無いパス・フォルダ・コマンドラインからは開かない種類・同じ種類が 2 つ、のどれかなら何も開かずに終了コード 2 で止まります。`.py` は開くだけで実行しません。画像とパイプラインを一緒に渡すと、パイプラインのファイルが覚えている入力の代わりにその画像を使います。ショートカットの旗(`--install-shortcuts` / `--desktop` / `--remove-shortcuts`)とは併用できません(終了コード 2)。リポジトリを checkout しただけでインストールしていないときは、根から `py -3.11 studio.py` でも同じ引数で起動できます。
 
 起動すると 1320×860 のメインウィンドウが開きます（タイトル: Fullseye Studio）。`assets/fullseye.ico` があればウィンドウ/タスクバーアイコンとして付きます。初期状態では合成デモ画像（`demo_image`、エッジ・ブロブ・グラデーションを含む 256×256）が読み込まれています。
 

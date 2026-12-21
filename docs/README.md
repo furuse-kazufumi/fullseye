@@ -795,7 +795,7 @@ Python / fullseye / Qt / 任意依存 / Claude Code 連携の状態を表示し�
 **Fullseye Studio をスタートメニューに登録**(Linux ではアプリケーションメニュー)、足りない任意パッケージの導入
 (実行する `pip` コマンドを見せてから実行)、最後に「やったこと」と「次の一手」を出します。`--yes` は全部既定で無人実行、
 `--dry-run` は予定だけ表示、`--lang ja|en` で言語指定。標準入力が端末でない(CI・パイプ)ときは質問せず案内だけ出します。
-引数なしの `fullseye` も同じ案内を出します。1 つずつやる場合:
+引数なしの `fullseye` は setup を始めず、どこから始めるかの短い 1 ページ(Studio・op の検索・AI エージェント・文書検索・`fullseye doctor`・`fullseye guide`・`fullseye setup --yes`)を出すだけです。1 つずつやる場合:
 
 | やりたいこと | 実行 |
 |---|---|

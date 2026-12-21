@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 6946b0bc470f -->
+<!-- i18n-source-sha: b701d80e595d -->
 # Using Fullseye as an AI assistant's RAG (for Claude Code)
 
 <!-- i18n-switcher -->
@@ -140,7 +140,7 @@ Optical metrology and inspection reliability (POD, laser speckle, shape from pol
    the AI can assemble a pipeline **while type-checking** it.
 3. **Verifiable**: every op has a ground-truth worked example (`examples/` / `examples_3d/`), so the
    AI can run its own proposal and check it.
-4. **End to end through to display**: open Studio (`py -3.11 studio.py`) and a human can inspect what
+4. **End to end through to display**: open Studio (`fullseye-studio`, or `python -m studio` when the shell does not find it; `py -3.11 studio.py` from the root of a checkout that is not installed) and a human can inspect what
    the AI assembled as image windows and 3-D views on the same screen (scripts can place multiple
    windows via `dev_open_window`, etc.).
 

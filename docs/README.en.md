@@ -793,7 +793,8 @@ It reports your Python / fullseye / Qt / optional dependencies / Claude Code int
 installs missing optional packages (it shows the `pip` command before running it), and prints "what was done" and
 "next steps". `--yes` accepts every default unattended, `--dry-run` only shows the plan, `--lang ja|en` picks the
 language; with no terminal (CI, a pipe) it asks nothing and prints the guidance. Running `fullseye` with no
-arguments prints the same guidance. The pieces, if you prefer them one by one:
+arguments does not start setup: it prints a short page of where to start (Studio, finding operators, AI agents, the
+documentation search, `fullseye doctor`, `fullseye guide` and `fullseye setup --yes`). The pieces, if you prefer them one by one:
 
 | I want to... | Run |
 |---|---|

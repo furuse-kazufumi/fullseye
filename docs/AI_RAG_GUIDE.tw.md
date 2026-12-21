@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 6946b0bc470f -->
+<!-- i18n-source-sha: b701d80e595d -->
 # 將 Fullseye 用作 AI 助理 RAG 的方法（針對 Claude Code）
 
 <!-- i18n-switcher -->
@@ -105,7 +105,7 @@ op 筆記回答「這個 op 做什麼」，卻不回答「在這道工序、這�
 1. **md = 單一真實來源**：筆記由登錄庫確定性地自動產生，CI 的 drift 測試會強制要求「已提交的筆記 == 由目前程式碼產生的筆記」一致。**AI 讀取的文件與實際程式碼永遠是同一版本**（frontmatter 的 `version` + fingerprint）。
 2. **型別（sort）契約**：每篇筆記都帶有 `in:`/`out:` 以及「型別相銜接的相關 op」，因此 AI 能在**進行型別檢查的同時**組裝管線。
 3. **可驗證**：所有 op 都附有帶 ground truth 的 worked example（`examples/` / `examples_3d/`），AI 可以自行執行其提案並加以確認。
-4. **一路貫通到顯示**：開啟 Studio（`py -3.11 studio.py`），人類就能在同一畫面上以影像視窗、3D 顯示的形式檢查 AI 組裝的結果（也能透過 `dev_open_window` 等從指令碼中配置多個視窗）。
+4. **一路貫通到顯示**：開啟 Studio（`fullseye-studio`；shell 找不到該指令時用 `python -m studio`；未安裝的 checkout 在根目錄用 `py -3.11 studio.py`），人類就能在同一畫面上以影像視窗、3D 顯示的形式檢查 AI 組裝的結果（也能透過 `dev_open_window` 等從指令碼中配置多個視窗）。
 
 ## op 圖的使用步驟
 

@@ -3,7 +3,7 @@ title: "快速上手（5 分鐘跑起來）"
 description: "本頁說明如何安裝Fullseye，並在五分鐘內執行第一個運算子。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: ed6a7b80c348 -->
+<!-- i18n-source-sha: d3023e2bfe90 -->
 # 快速上手（5 分鐘跑起來）
 
 <!-- i18n-switcher -->
@@ -52,6 +52,8 @@ python -m studio                           # 標準安裝後即可啟動 Studio
 ```
 
 extras 的清單與說明整理在 [INSTALL.md](INSTALL.tw.md)。`gui` 與 `pil` 是相容舊安裝命令的空別名。
+
+安裝後的步驟也可以在終端機中閱讀。`fullseye guide` 以英文或日文輸出最初的步驟（Studio、尋找運算子、在自己的影像上執行管線、MCP、文件搜尋、`fullseye doctor`）（`--lang en` / `--lang ja`），`fullseye guide --for-llm` 則以給 AI 代理的 Markdown 輸出同樣的步驟。`fullseye guide --mcp-config <client>` 輸出要貼到 MCP 用戶端的伺服器項目（`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`；`codex` 為 TOML，其餘為 JSON）。指令不在 PATH 中時，使用 `python -m fullseye guide`。不帶參數的 `fullseye` 只會輸出一頁簡短的入門指引。
 
 開發Fullseye時，請clone儲存庫並使用editable install：
 

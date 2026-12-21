@@ -3,7 +3,7 @@ title: "Erste Schritte (in 5 Minuten startklar)"
 description: "Installieren Sie Fullseye und führen Sie in fünf Minuten Ihren ersten Operator aus."
 lang: de
 ---
-<!-- i18n-source-sha: ed6a7b80c348 -->
+<!-- i18n-source-sha: d3023e2bfe90 -->
 # Erste Schritte (in 5 Minuten startklar)
 
 <!-- i18n-switcher -->
@@ -64,6 +64,14 @@ python -m studio                           # Studio startet nach der Standardins
 
 Die Liste der Extras samt Bedeutung ist in [INSTALL.md](INSTALL.de.md) zusammengefasst. `gui` und `pil` sind leere
 Kompatibilitätsaliase für bestehende Installationsbefehle.
+
+Die nächsten Schritte lassen sich auch im Terminal lesen. `fullseye guide` gibt die ersten Schritte (Studio, einen
+Operator finden, eine Pipeline auf dem eigenen Bild, MCP, die Dokumentationssuche, `fullseye doctor`) auf Englisch oder
+Japanisch aus (`--lang en` / `--lang ja`); `fullseye guide --for-llm` gibt dieselben Schritte als Markdown für einen
+KI-Agenten aus. `fullseye guide --mcp-config <client>` gibt den Servereintrag für einen MCP-Client aus (`<client>` =
+`generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`; TOML für `codex`, sonst JSON).
+Liegt der Befehl nicht im `PATH`, verwenden Sie `python -m fullseye guide`. `fullseye` ohne Argumente gibt nur eine
+kurze Seite aus, die zeigt, wo man anfängt.
 
 Wer Fullseye entwickelt, klont das Repository und verwendet eine bearbeitbare Installation:
 

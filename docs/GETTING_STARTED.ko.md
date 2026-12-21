@@ -3,7 +3,7 @@ title: "시작하기 (5분 만에 실행하기)"
 description: "Fullseye를 설치하고5분 안에 첫 연산자를 실행하는 방법을 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: ed6a7b80c348 -->
+<!-- i18n-source-sha: d3023e2bfe90 -->
 # 시작하기 (5분 만에 실행하기)
 
 <!-- i18n-switcher -->
@@ -60,6 +60,13 @@ python -m studio                           # 표준 설치 뒤 Studio를 바로 
 ```
 
 extras 목록과 의미는 [INSTALL.md](INSTALL.ko.md)에 정리되어 있습니다. `gui`와 `pil`은 기존 설치 명령을 위한 빈 호환 별칭입니다.
+
+설치 후의 단계는 터미널에서도 읽을 수 있습니다. `fullseye guide`는 첫 단계(Studio, 연산자 찾기, 자신의 이미지로
+파이프라인 실행, MCP, 문서 검색, `fullseye doctor`)를 영어 또는 일본어로 출력하고(`--lang en` / `--lang ja`),
+`fullseye guide --for-llm`은 같은 단계를 AI 에이전트용 Markdown으로 출력합니다. `fullseye guide --mcp-config <client>`는
+MCP 클라이언트에 붙여 넣을 서버 항목을 출력합니다(`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` /
+`vscode` / `copilot-cli` / `codex`, `codex`는 TOML, 나머지는 JSON). 명령이 PATH에 없으면 `python -m fullseye guide`를
+사용합니다. 인수 없는 `fullseye`는 어디서 시작할지 알려 주는 짧은 한 페이지만 출력합니다.
 
 Fullseye를 개발할 때는 저장소를clone하고editable install을 사용합니다.
 
