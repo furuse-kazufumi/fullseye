@@ -3,7 +3,7 @@ title: "Fullseye Studio की पूरी गाइड"
 description: "Fullseye Studio की सुविधाओं और keyboard controls की मार्गदर्शिका।"
 lang: hi
 ---
-<!-- i18n-source-sha: 5f3f0a90d3f3 -->
+<!-- i18n-source-sha: acbab0b061d0 -->
 # Fullseye Studio की पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -32,9 +32,18 @@ perception panel की पृष्ठभूमि [V14.md](V14.md) / [PERCEPTI
 आपको GUI extras (PySide6) चाहिए (`pip install -e ".[gui]"`)।
 
 ```powershell
-py -3.11 studio.py          # directly from the repository root
-fullseye-studio             # if you have run pip install -e ., via the console script
+fullseye-studio                        # after pip install fullseye (or pip install -e .), via the console script
+fullseye-studio part.png edge.json     # open an image, a saved pipeline (.json) and a Python program (.py), at most one of each
+fullseye-studio -- -name.png           # everything after `--` is a file (opens a name that starts with `-`; ./-name.png works too)
+python -m studio                       # when the shell does not find fullseye-studio (with the Python you installed into)
 ```
+
+Command line पर दी गई files window खुलने से पहले check होती हैं। अगर path मौजूद नहीं है, folder है, ऐसी kind है जिसे Studio
+command line से नहीं खोलता, या एक ही kind की दो files हैं, तो कुछ नहीं खुलता और start exit code 2 के साथ रुक जाता है।
+`.py` सिर्फ़ खुलती है, कभी run नहीं होती। Image को pipeline के साथ देने पर वह pipeline file में याद रखे गए input की जगह लेती है।
+File paths को shortcut options (`--install-shortcuts` / `--desktop` / `--remove-shortcuts`) के साथ नहीं मिलाया जा सकता
+(exit code 2)। अगर repository सिर्फ़ checkout है और install नहीं, तो repository root से `py -3.11 studio.py` भी उन्हीं arguments
+के साथ Studio शुरू करता है।
 
 Launch करने पर 1320×860 की main window खुलती है (title: Fullseye Studio)। अगर `assets/fullseye.ico`
 मौजूद है, तो उसे window/taskbar icon के रूप में इस्तेमाल किया जाता है। शुरू में एक synthetic demo image load होती है

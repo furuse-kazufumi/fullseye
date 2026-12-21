@@ -3,7 +3,7 @@ title: "Getting started (running in 5 minutes)"
 description: "Install Fullseye and run your first operator in five minutes."
 lang: en
 ---
-<!-- i18n-source-sha: ed6a7b80c348 -->
+<!-- i18n-source-sha: d3023e2bfe90 -->
 # Getting started (running in 5 minutes)
 
 <!-- i18n-switcher -->
@@ -66,6 +66,14 @@ python -m studio                           # Studio starts after the standard in
 
 The list of extras and what each means is collected in [INSTALL.md](INSTALL.en.md). `gui` and `pil`
 are empty compatibility aliases for existing install commands.
+
+The next steps can also be read in the terminal. `fullseye guide` prints the first steps (Studio, finding an
+operator, a pipeline on your own image, MCP, the documentation search, `fullseye doctor`) in English or Japanese
+(`--lang en` / `--lang ja`), and `fullseye guide --for-llm` prints the same steps as Markdown for an AI agent.
+`fullseye guide --mcp-config <client>` prints the server entry to paste into an MCP client (`<client>` = `generic` /
+`qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`; TOML for `codex`, JSON for the others).
+When the command is not on `PATH`, use `python -m fullseye guide`. `fullseye` with no arguments only prints a short
+page of where to start.
 
 ### Running code examples in Windows PowerShell
 

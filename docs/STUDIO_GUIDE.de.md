@@ -3,7 +3,7 @@ title: "Vollständiger Leitfaden zu Fullseye Studio"
 description: "Ein Leitfaden zu den Funktionen und Tastaturbefehlen von Fullseye Studio."
 lang: de
 ---
-<!-- i18n-source-sha: 5f3f0a90d3f3 -->
+<!-- i18n-source-sha: acbab0b061d0 -->
 # Vollständiger Leitfaden zu Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -31,9 +31,18 @@ Hintergrund der Wahrnehmungspanels aus v14 in [V14.md](V14.md) / [PERCEPTION.md]
 Die GUI-Extras (PySide6) werden benötigt (`pip install -e ".[gui]"`).
 
 ```powershell
-py -3.11 studio.py          # direkt aus dem Repository-Wurzelverzeichnis
-fullseye-studio             # bei bereits erfolgtem pip install -e . über das Konsolen-Skript
+fullseye-studio                        # nach pip install fullseye (oder pip install -e .) über das Konsolen-Skript
+fullseye-studio part.png edge.json     # beim Start ein Bild, eine gespeicherte Pipeline (.json) und ein Python-Programm (.py) öffnen, je höchstens eins
+fullseye-studio -- -name.png           # alles nach `--` ist eine Datei (öffnet einen Namen, der mit `-` beginnt; ./-name.png geht auch)
+python -m studio                       # wenn die Shell fullseye-studio nicht findet (mit dem Python, in das installiert wurde)
 ```
+
+Auf der Kommandozeile genannte Dateien werden geprüft, bevor das Fenster aufgeht. Ein nicht vorhandener Pfad, ein
+Ordner, eine Art, die Studio nicht von der Kommandozeile öffnet, oder zwei Dateien derselben Art beenden den Start mit
+Exit-Code 2, und nichts wird geöffnet. Eine `.py` wird geöffnet, nie ausgeführt. Ein Bild zusammen mit einer Pipeline
+ersetzt die Eingabe, die sich die Pipeline-Datei merkt. Dateipfade lassen sich nicht mit den Verknüpfungsoptionen
+(`--install-shortcuts` / `--desktop` / `--remove-shortcuts`) kombinieren (Exit-Code 2). In einem Checkout ohne
+Installation startet `py -3.11 studio.py` aus dem Repository-Wurzelverzeichnis Studio ebenfalls, mit denselben Argumenten.
 
 Beim Start öffnet sich ein Hauptfenster mit 1320×860 (Titel: Fullseye Studio). Existiert `assets/fullseye.ico`, wird
 es als Fenster-/Taskleistensymbol verwendet. Im Ausgangszustand ist bereits ein synthetisches Demobild geladen

@@ -132,7 +132,7 @@ wheel(pip install)にも `docs/literature` は入っていません。
    パイプラインを**型検査しながら**組めます。
 3. **検証可能**: 全 op に ground-truth 付き worked example(`examples/` /
    `examples_3d/`)があり、AI が自分の提案を実行して確かめられます。
-4. **表示まで一気通貫**: Studio(`py -3.11 studio.py`)を開けば、AI が組んだ結果を
+4. **表示まで一気通貫**: Studio(`fullseye-studio`。コマンドが無いシェルでは `python -m studio`、インストールしていない checkout では根から `py -3.11 studio.py`)を開けば、AI が組んだ結果を
    画像ウィンドウ・3D 表示として人間が同じ画面で検査できます(`dev_open_window` 等で
    スクリプトから複数窓の配置も可能)。
 # op グラフを使う手順

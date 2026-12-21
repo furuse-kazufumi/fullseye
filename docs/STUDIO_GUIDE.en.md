@@ -3,7 +3,7 @@ title: "The complete guide to Fullseye Studio"
 description: "A guide to Fullseye Studio features and keyboard controls."
 lang: en
 ---
-<!-- i18n-source-sha: 5f3f0a90d3f3 -->
+<!-- i18n-source-sha: acbab0b061d0 -->
 # The complete guide to Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -32,9 +32,18 @@ perception panel is in [V14.md](V14.md) / [PERCEPTION.md](PERCEPTION.md).
 You need the GUI extras (PySide6) (`pip install -e ".[gui]"`).
 
 ```powershell
-py -3.11 studio.py          # directly from the repository root
-fullseye-studio             # if you have run pip install -e ., via the console script
+fullseye-studio                        # after pip install fullseye (or pip install -e .), via the console script
+fullseye-studio part.png edge.json     # open an image, a saved pipeline (.json) and a Python program (.py), at most one of each
+fullseye-studio -- -name.png           # everything after `--` is a file (opens a name that starts with `-`; ./-name.png works too)
+python -m studio                       # when the shell does not find fullseye-studio (with the Python you installed into)
 ```
+
+Files named on the command line are checked before the window opens. A path that does not exist, a folder, a kind
+that Studio does not open from the command line, or two files of one kind stops the start with exit code 2, and
+nothing is opened. A `.py` is opened, never run. An image given together with a pipeline replaces the input that the
+pipeline file remembers. File paths cannot be combined with the shortcut options (`--install-shortcuts` /
+`--desktop` / `--remove-shortcuts`; exit code 2). In a checkout that is not installed, `py -3.11 studio.py` from the
+repository root starts Studio too and takes the same arguments.
 
 On launch a 1320×860 main window opens (title: Fullseye Studio). If `assets/fullseye.ico` is
 present it is used as the window/taskbar icon. Initially a synthetic demo image is loaded

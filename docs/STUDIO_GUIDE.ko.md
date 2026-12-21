@@ -3,7 +3,7 @@ title: "Fullseye Studio 완전 가이드"
 description: "Fullseye Studio 기능과 키보드 조작을 설명하는 안내서입니다."
 lang: ko
 ---
-<!-- i18n-source-sha: 5f3f0a90d3f3 -->
+<!-- i18n-source-sha: acbab0b061d0 -->
 # Fullseye Studio 완전 가이드
 
 <!-- i18n-switcher -->
@@ -25,9 +25,13 @@ lang: ko
 GUI extras(PySide6)가 필요합니다(`pip install -e ".[gui]"`).
 
 ```powershell
-py -3.11 studio.py          # 저장소 루트에서 직접
-fullseye-studio             # pip install -e .가 되어 있다면 콘솔 스크립트로
+fullseye-studio                        # pip install fullseye(또는 pip install -e .) 후 콘솔 스크립트로
+fullseye-studio part.png edge.json     # 이미지·저장한 파이프라인(.json)·Python 프로그램(.py)을 종류마다 1개까지 열고 시작
+fullseye-studio -- -name.png           # `--` 뒤는 모두 파일(`-`로 시작하는 이름을 엶. ./-name.png도 가능)
+python -m studio                       # 셸이 fullseye-studio를 찾지 못할 때(설치한 Python으로)
 ```
+
+명령줄의 파일은 창을 열기 전에 검사합니다. 없는 경로, 폴더, 명령줄에서 열지 않는 종류, 같은 종류 2개 중 하나라도 있으면 아무것도 열지 않고 종료 코드 2로 멈춥니다. `.py`는 열기만 하고 실행하지 않습니다. 이미지와 파이프라인을 함께 주면 파이프라인 파일이 기억하는 입력 대신 그 이미지를 씁니다. 바로 가기 옵션(`--install-shortcuts` / `--desktop` / `--remove-shortcuts`)과는 함께 쓸 수 없습니다(종료 코드 2). 저장소를 checkout만 하고 설치하지 않았다면 루트에서 `py -3.11 studio.py`로도 같은 인수로 시작할 수 있습니다.
 
 실행하면 1320×860 크기의 메인 창이 열립니다(제목: Fullseye Studio). `assets/fullseye.ico`가 있으면 창/작업 표시줄 아이콘으로 붙습니다. 초기 상태에서는 합성 데모 이미지(`demo_image`, 에지·블롭·그라디언트를 포함한 256×256)가 로드되어 있습니다.
 

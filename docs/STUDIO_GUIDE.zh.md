@@ -3,7 +3,7 @@ title: "Fullseye Studio 完全指南"
 description: "本指南介绍Fullseye Studio的功能和键盘操作。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: 5f3f0a90d3f3 -->
+<!-- i18n-source-sha: acbab0b061d0 -->
 # Fullseye Studio 完全指南
 
 <!-- i18n-switcher -->
@@ -25,9 +25,13 @@ lang: zh-CN
 需要 GUI extras（PySide6）（`pip install -e ".[gui]"`）。
 
 ```powershell
-py -3.11 studio.py          # 直接从仓库根目录运行
-fullseye-studio             # 若已 pip install -e .，可用控制台脚本
+fullseye-studio                        # pip install fullseye（或 pip install -e .）之后，用控制台脚本
+fullseye-studio part.png edge.json     # 启动时打开图像、保存的流水线（.json）、Python 程序（.py），每种最多 1 个
+fullseye-studio -- -name.png           # `--` 之后都是文件（打开以 `-` 开头的文件名；也可写 ./-name.png）
+python -m studio                       # shell 找不到 fullseye-studio 时（用安装时的 Python）
 ```
+
+命令行中的文件会在窗口打开前检查。路径不存在、是文件夹、是不能从命令行打开的类型、或同一类型有 2 个时，什么都不打开，以退出码 2 结束。`.py` 只打开，不运行。同时给出图像和流水线时，用该图像代替流水线文件记住的输入。文件路径不能与快捷方式选项（`--install-shortcuts` / `--desktop` / `--remove-shortcuts`）同时使用（退出码 2）。只 checkout 了仓库而未安装时，也可以在仓库根目录用 `py -3.11 studio.py` 以相同参数启动。
 
 启动后会打开一个 1320×860 的主窗口（标题: Fullseye Studio）。如果存在 `assets/fullseye.ico`，会作为窗口/任务栏图标出现。初始状态下已加载合成演示图像（`demo_image`，包含边缘·斑点·渐变的 256×256 图像）。
 

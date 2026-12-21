@@ -52,6 +52,8 @@ python -m studio                           # Studio は標準インストール�
 
 extras の一覧と意味は [INSTALL.md](INSTALL.md) にまとめてあります。`gui` と `pil` は既存の install 指定を壊さない空の互換別名です。
 
+インストールの後の手順は、端末でも読めます。`fullseye guide` が最初の手順(Studio・op の探し方・自分の画像でのパイプライン・MCP・文書検索・`fullseye doctor`)を英語か日本語で出し(`--lang en` / `--lang ja`)、`fullseye guide --for-llm` は同じ手順を AI エージェント向けの Markdown で出します。`fullseye guide --mcp-config <client>` は MCP クライアントに貼るサーバの項目を出します(`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`。`codex` は TOML、ほかは JSON)。コマンドが PATH に無いときは `python -m fullseye guide`。引数なしの `fullseye` は、どこから始めるかの短い 1 ページを出すだけです。
+
 ### Windows PowerShell でコード例を実行する
 
 複数行の Python を PowerShell に直接貼ると、シェルが引用符を解釈してコードを壊すことがあります。
