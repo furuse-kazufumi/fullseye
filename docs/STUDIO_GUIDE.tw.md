@@ -3,7 +3,7 @@ title: "Fullseye Studio 完全指南"
 description: "本指南介紹Fullseye Studio的功能與鍵盤操作。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: acbab0b061d0 -->
+<!-- i18n-source-sha: 6bf027be7317 -->
 # Fullseye Studio 完全指南
 
 <!-- i18n-switcher -->
@@ -22,7 +22,7 @@ lang: zh-Hant
 
 ## 啟動方式
 
-需要 GUI extras（PySide6）（`pip install -e ".[gui]"`）。
+Studio 包含在標準安裝中（PySide6-Essentials 是標準相依套件）。`.[gui]` 是為相容舊安裝命令保留的空別名，不加也能啟動。
 
 ```powershell
 fullseye-studio                        # pip install fullseye（或 pip install -e .）之後，用主控台腳本
@@ -33,7 +33,7 @@ python -m studio                       # shell 找不到 fullseye-studio 時（�
 
 命令列中的檔案會在視窗開啟前檢查。路徑不存在、是資料夾、是不能從命令列開啟的類型、或同一類型有 2 個時，什麼都不開啟，以結束代碼 2 結束。`.py` 只開啟，不執行。同時給出影像和管線時，以該影像取代管線檔案記住的輸入。檔案路徑不能與捷徑選項（`--install-shortcuts` / `--desktop` / `--remove-shortcuts`）同時使用（結束代碼 2）。只 checkout 了儲存庫而未安裝時，也可以在儲存庫根目錄用 `py -3.11 studio.py` 以相同參數啟動。
 
-啟動後會開啟一個 1320×860 的主視窗（標題: Fullseye Studio）。若存在 `assets/fullseye.ico`，會作為視窗/工作列圖示出現。初始狀態下已載入合成展示影像（`demo_image`，包含邊緣·斑點·漸層的 256×256 影像）。
+啟動後會開啟一個 1320×860 的主視窗（標題: Fullseye Studio）。若存在 `assets/fullseye.ico`，會作為視窗/工作列圖示出現。啟動後會開啟隨附的範例影像 `coins`（與 File ▸ Sample images 的第一項相同）。在沒有隨附範例的環境中，保持合成展示影像（`demo_image`，包含邊緣·斑點·漸層的 256×256 影像）。
 
 ---
 

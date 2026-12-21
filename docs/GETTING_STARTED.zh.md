@@ -3,7 +3,7 @@ title: "快速上手（5 分钟运行起来）"
 description: "本页介绍如何安装Fullseye并在五分钟内运行第一个算子。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: d3023e2bfe90 -->
+<!-- i18n-source-sha: a5c2d4da52c5 -->
 # 快速上手（5 分钟运行起来）
 
 <!-- i18n-switcher -->
@@ -44,7 +44,7 @@ py -3.11 -m pip install fullseye
 python -m fullseye --version
 ```
 
-核心 API 以 **numpy 和 scipy** 运行，标准 `pip install fullseye` 还会安装 Studio 的 PySide6-Essentials 与图像 I/O 的 Pillow。只有 OpenCV / scikit-image 等较重的后端是可选的；未安装时仅该后端特有的算子会被禁用（优雅降级）。
+核心 API 以 **numpy 和 scipy** 运行。标准 `pip install fullseye` 还会一并安装 Studio 的 PySide6-Essentials、图像 I/O 的 Pillow、scikit-image 等（直接依赖的清单见 `pyproject.toml` 的 `dependencies`）。只有 OpenCV、PyWavelets、mahotas / SimpleITK 等较重的后端是可选的；未安装时仅该后端特有的算子会被禁用（优雅降级）。
 
 ```powershell
 py -3.11 -m pip install "fullseye[opencv]" # OpenCV 专用图像 API 与 cv_* 算子
@@ -223,7 +223,7 @@ python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 | 没有 `fullseye` / `fullseye-studio` 命令 | 请用安装 Fullseye 的 Python 运行 `python -m fullseye ...` / `python -m studio`；工作目录中无需源码文件 |
 | Studio 无法启动 | 标准依赖损坏。`pip install --force-reinstall fullseye` |
 | `apply` / `pipeline` 报 `cannot read ...` | 消息会区分路径不存在、权限失败和不支持/无法解码的格式。检查路径/当前目录、权限及 PNG/JPEG/BMP/TIFF（或其他已安装的读取器格式），然后运行 `fullseye doctor` |
-| 额外后端的算子显示为"unknown" | 该后端未安装。追加 `.[skimage]` `.[wavelets]` `.[extra]` 等 |
+| 额外后端的算子显示为"unknown" | 该后端未安装。`python -m fullseye has <op>` 会说出缺少的 extra，追加 `.[opencv]` `.[wavelets]` `.[extra]` 等(scikit-image 是标准依赖，`.[skimage]` 是空的兼容别名) |
 
 更详细的故障排查请参见 [INSTALL.md](INSTALL.zh.md)。
 

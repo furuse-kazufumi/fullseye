@@ -3,7 +3,7 @@ title: "The complete guide to Fullseye Studio"
 description: "A guide to Fullseye Studio features and keyboard controls."
 lang: en
 ---
-<!-- i18n-source-sha: acbab0b061d0 -->
+<!-- i18n-source-sha: 6bf027be7317 -->
 # The complete guide to Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -29,7 +29,8 @@ perception panel is in [V14.md](V14.md) / [PERCEPTION.md](PERCEPTION.md).
 
 ## How to launch
 
-You need the GUI extras (PySide6) (`pip install -e ".[gui]"`).
+Studio is part of the standard install (PySide6-Essentials is a standard dependency). `.[gui]` is an empty
+compatibility alias kept for existing install commands; Studio starts without it.
 
 ```powershell
 fullseye-studio                        # after pip install fullseye (or pip install -e .), via the console script
@@ -46,7 +47,8 @@ pipeline file remembers. File paths cannot be combined with the shortcut options
 repository root starts Studio too and takes the same arguments.
 
 On launch a 1320×860 main window opens (title: Fullseye Studio). If `assets/fullseye.ico` is
-present it is used as the window/taskbar icon. Initially a synthetic demo image is loaded
+present it is used as the window/taskbar icon. At start the bundled sample image `coins` opens
+(the first entry of File ▸ Sample images). Where the samples are not bundled, the synthetic demo image stays
 (`demo_image`, a 256×256 that includes edges, blobs and a gradient).
 
 `QT_QPA_PLATFORM=offscreen` is for **startup checks only** on CI or a machine without a display.

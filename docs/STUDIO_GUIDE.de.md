@@ -3,7 +3,7 @@ title: "Vollständiger Leitfaden zu Fullseye Studio"
 description: "Ein Leitfaden zu den Funktionen und Tastaturbefehlen von Fullseye Studio."
 lang: de
 ---
-<!-- i18n-source-sha: acbab0b061d0 -->
+<!-- i18n-source-sha: 6bf027be7317 -->
 # Vollständiger Leitfaden zu Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -28,7 +28,8 @@ Hintergrund der Wahrnehmungspanels aus v14 in [V14.md](V14.md) / [PERCEPTION.md]
 
 ## Starten
 
-Die GUI-Extras (PySide6) werden benötigt (`pip install -e ".[gui]"`).
+Studio gehört zur Standardinstallation (PySide6-Essentials ist eine Standardabhängigkeit). `.[gui]` ist ein leerer
+Kompatibilitätsalias für bestehende Installationsbefehle; Studio startet auch ohne ihn.
 
 ```powershell
 fullseye-studio                        # nach pip install fullseye (oder pip install -e .) über das Konsolen-Skript
@@ -45,7 +46,8 @@ ersetzt die Eingabe, die sich die Pipeline-Datei merkt. Dateipfade lassen sich n
 Installation startet `py -3.11 studio.py` aus dem Repository-Wurzelverzeichnis Studio ebenfalls, mit denselben Argumenten.
 
 Beim Start öffnet sich ein Hauptfenster mit 1320×860 (Titel: Fullseye Studio). Existiert `assets/fullseye.ico`, wird
-es als Fenster-/Taskleistensymbol verwendet. Im Ausgangszustand ist bereits ein synthetisches Demobild geladen
+es als Fenster-/Taskleistensymbol verwendet. Beim Start öffnet sich das mitgelieferte Beispielbild `coins`
+(der erste Eintrag von File ▸ Sample images). Sind die Beispiele nicht mitgeliefert, bleibt das synthetische Demobild
 (`demo_image`, 256×256 mit Kanten, Blobs und Farbverlauf).
 
 ---
