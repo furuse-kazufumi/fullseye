@@ -125,6 +125,24 @@ lists 880.
   reinstall Claude Code or the Python environment that has Fullseye. Paths with spaces, such as
   `Program Files (x86)`, still run.
 
+### Runnable op examples
+
+- New `fullseye/op_examples/`, shipped in the wheel: one page per op with every example that runs
+  as it is, each under a Japanese / English heading with a one-line task in both languages, so a
+  local search (for example zvec-grep, which Qwen Code uses) or an MCP client finds an example by
+  what you want to do. The first family is the optical drawings: `lens_system`,
+  `lens_section_drawing`, `lens_element_drawing`, `noncoaxial_drawing`, `vision_setup_drawing`,
+  `drawing_svg`, `drawing_dxf`, `drawing_raster`, `svg_entities` and `dxf_entities` — 28 examples
+  (a single lens, a Cooke triplet, a cemented doublet, an asphere with its ISO 10110-12 sag table,
+  tolerances, object-side and bi-telecentric lenses, a fold mirror, a periscope, an epi
+  beamsplitter, Scheimpflug, an off-axis parabola and machine-vision setups). The examples come from
+  the calls of the PoCs. `tests/test_op_examples_2026_12_22.py` runs every one in a fresh process.
+  More families follow in the next patch releases.
+- Writing them found that the two prescriptions of `linescan.linescan_lens_example` (`"linescan"`,
+  `"cmount"`) have a negative edge thickness on their first and third elements, so the drawing ops
+  refuse them (ValueError, as they should); they have no drawing example. To be fixed in a patch
+  release.
+
 ### Documentation
 
 - README: how to start Studio — the `fullseye-studio` command, `python -m studio` (or
@@ -155,6 +173,11 @@ lists 880.
   search takes Japanese, that zero hits does not mean the op is absent, how to widen or narrow a
   search, and that `fullseye_search_ops` also matches tier names. The full tools list grows from
   4,497 to 4,611 tokens (`docs/MCP.md`); the minimal profile is unchanged at 1,165 tokens.
+- The optical-drawings capability page said that cemented and aspheric element drawings and
+  sections of tilted or mirrored systems are refused. They have been drawn since 2026-10-15:
+  `lens_element_drawing` draws a cemented group as one assembly drawing and an asphere with an
+  ISO 10110-12 sag table, and `lens_section_drawing` hands a tilted or mirrored prescription to
+  `noncoaxial_drawing`. The page and `docs/CAPABILITIES*.md` now say so.
 - `fullseye-rag` lists Hindi among the languages of its search (seven in all).
 - `docs/INTEGRATION.md` pointed agents at `~/.claude/skills/image-processing/`, which Fullseye
   does not install. It now names the `fullseye-ops` skill that `fullseye-rag` installs.
