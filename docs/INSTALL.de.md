@@ -24,7 +24,8 @@ Die Standardinstallation enthält direkt `numpy`, `scipy`, `threadpoolctl`, `PyS
 `laspy`, `lazrs`, `pypcd4`, `openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`,
 `nibabel`, `matplotlib`, `pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua` und `pybind11`.
 `all-cpu` ist die CPU-only-Sammlung. `all` behält seine bisherige Bedeutung und enthält zusätzlich
-Torch/Kornia/CuPy; eine gemessene `all`-Umgebung belegte **2.401.711.170 Bytes (2,237 GiB, etwa 2,2 GiB)**.
+Torch/Kornia/CuPy; eine gemessene `all`-Umgebung belegte **2.401.711.170 Bytes (2,237 GiB, etwa 2,2 GiB)**. Auf einem Rechner ohne CUDA
+wählen Sie `py -3.11 -m pip install "fullseye[all-cpu]"`.
 
 ## (a) Voraussetzungen
 

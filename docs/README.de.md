@@ -794,6 +794,17 @@ Claude-Code-Integration, registriert bei Bedarf den Studio-Menüeintrag und zeig
 Dialogsprache. Studio gehört zur Standardinstallation mit `pip install fullseye`; starten Sie es
 direkt mit `fullseye-studio`.
 
+`fullseye` ohne Argumente startet das Setup nicht, sondern gibt nur eine kurze Seite aus, wo man anfängt (Studio,
+Operatoren finden, KI-Agenten, Dokumentationssuche, `fullseye doctor`, `fullseye guide`, `fullseye setup --yes`).
+Die einzelnen Schritte, wenn Sie sie lieber einzeln ausführen:
+
+| Ich möchte … | Ausführen |
+|---|---|
+| die Oberfläche öffnen | `fullseye-studio` (in der Standardinstallation `pip install fullseye` enthalten) |
+| Studio ins Startmenü / auf den Desktop legen | `fullseye-studio --install-shortcuts` (mit `--desktop` auch auf den Desktop); rückgängig: `--remove-shortcuts` |
+| es aus Python nutzen (3 Zeilen) | `import fullseye, numpy as np` / `img = np.random.rand(64, 64)` / `fullseye.apply(img, "sobel_amp")` |
+| es aus einer KI (Claude Code) nutzen | `fullseye-rag` (Skill) und `fullseye setup` (registriert den MCP-Server mit `claude mcp add --scope user fullseye -- <absoluter Pfad von fullseye-mcp>`) |
+
 ### Deinstallation
 
 ```bash
@@ -805,6 +816,14 @@ Studio-Einstellungen und Cache bleiben standardmäßig erhalten; `--yes` und `--
 ebenfalls. Wurde `pip uninstall fullseye` bereits von Hand ausgeführt, bleiben Verknüpfungen und das
 Setup-Verzeichnis zurück. Entfernen Sie sie anhand der
 [englischen Prüfliste](README.en.md#if-you-already-ran-pip-uninstall-fullseye-by-hand) von Hand.
+
+**Exit-Codes** von `fullseye setup --uninstall`: `0` = alles Ausgewählte wurde entfernt (und der pip-Schritt gestartet, wenn er nötig ist),
+oder `--dry-run` / kein Terminal, sodass nichts getan wurde, oder kein pip-Schritt nötig (fullseye ist in diesem Python nicht per pip
+installiert, oder die per pip installierte Kopie ist eine andere als die laufende); `1` = ein Eintrag ließ sich nicht entfernen, oder das
+Verzeichnis enthielt einen nicht erlaubten Eintrag (ein von Hand geändertes Verzeichnis); `3` = die Registrierungen wurden entfernt, aber der
+pip-Schritt konnte nicht angeboten werden (dieses Python hat kein pip, z. B. eine uv-venv), sodass fullseye selbst noch installiert ist —
+führen Sie den ausgegebenen Befehl `uv pip uninstall` aus. `fullseye setup` selbst endet mit `1`, wenn ein gewählter Schritt fehlschlug
+(Abhängigkeiten installieren, Verknüpfungen, RAG-Skill, Studio öffnen), sonst mit `0`.
 
 ```powershell
 py -3.11 -m pip install -e ".[opencv,gui]"     # Installation (Bild-I/O + Studio)

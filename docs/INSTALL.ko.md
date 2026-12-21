@@ -24,7 +24,8 @@ Fullseye의 Python API 코어는 **numpy + scipy**로 동작합니다. 표준 `p
 `openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`, `nibabel`, `matplotlib`,
 `pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua`, `pybind11`이 직접 들어간다.
 `all-cpu`는 명시적인 CPU 전용 모음이고, 기존 `all`은 Torch/Kornia/CuPy를 포함하는 의미를 유지한다.
-측정한 `all` 환경은 **2,401,711,170 bytes(2.237 GiB, 약 2.2 GiB)**였다.
+측정한 `all` 환경은 **2,401,711,170 bytes(2.237 GiB, 약 2.2 GiB)**였다. CUDA가 없는 PC에서는
+`py -3.11 -m pip install "fullseye[all-cpu]"`를 선택한다.
 
 ## (a) 전제 조건
 

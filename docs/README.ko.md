@@ -793,6 +793,16 @@ Python, Fullseye, Qt, 선택 의존성과 Claude Code 연동 상태를 보고하
 계획만 표시하며 `--lang ja|en`은 대화 언어를 정합니다. Studio는 표준
 `pip install fullseye`에 포함되므로 `fullseye-studio`를 바로 실행할 수 있습니다.
 
+인수 없는 `fullseye`는 setup을 시작하지 않고, 어디서 시작할지 알려 주는 짧은 한 페이지(Studio, 연산자 찾기,
+AI 에이전트, 문서 검색, `fullseye doctor`, `fullseye guide`, `fullseye setup --yes`)만 출력합니다. 하나씩 하려면:
+
+| 하고 싶은 일 | 실행 |
+|---|---|
+| 화면에서 다루기 | `fullseye-studio`(표준 `pip install fullseye`에 포함) |
+| 시작 메뉴 / 바탕 화면에 두기 | `fullseye-studio --install-shortcuts`(`--desktop`을 붙이면 바탕 화면에도), 되돌리기 = `--remove-shortcuts` |
+| Python에서 3줄로 | `import fullseye, numpy as np` / `img = np.random.rand(64, 64)` / `fullseye.apply(img, "sobel_amp")` |
+| AI(Claude Code)에서 | `fullseye-rag`(skill)와 `fullseye setup`(MCP 서버를 `claude mcp add --scope user fullseye -- <fullseye-mcp의 절대 경로>`로 등록) |
+
 ### 제거
 
 ```bash
@@ -803,6 +813,12 @@ fullseye setup --uninstall      # setup이 기록한 항목을 확인한 뒤 지
 기본적으로 유지하며 `--yes`와 `--dry-run`도 사용할 수 있습니다. 이미
 `pip uninstall fullseye`를 직접 실행했다면 바로 가기와 setup 원장은 남으므로
 [영문 정리 목록](README.en.md#if-you-already-ran-pip-uninstall-fullseye-by-hand)에 따라 수동으로 정리하십시오.
+
+`fullseye setup --uninstall`의 **종료 코드**: `0` = 선택한 항목을 모두 지움(pip 단계가 필요하면 시작함), 또는 `--dry-run`/단말 없음이라
+아무것도 하지 않음, 또는 pip 단계가 필요 없음(이 Python에 fullseye가 pip로 설치되어 있지 않거나, pip로 설치된 것이 실행 중인 것과 다른 사본).
+`1` = 지우지 못한 항목이 있거나 원장에 허용되지 않은 항목이 있었음(직접 고친 원장). `3` = 등록은 지웠지만 pip 단계를 내지 못해
+(이 Python에 pip가 없음, 예: uv의 venv) fullseye 본체가 남아 있음 — 안내된 `uv pip uninstall`을 실행하십시오. `fullseye setup` 자체는
+선택한 단계(의존성 설치, 바로 가기, RAG skill, Studio 열기) 중 하나라도 실패하면 `1`, 모두 성공하면 `0`입니다.
 
 ```powershell
 py -3.11 -m pip install -e ".[opencv,gui]"     # 설치(이미지 I/O + Studio)
