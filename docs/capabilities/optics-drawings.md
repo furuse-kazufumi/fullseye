@@ -9,7 +9,7 @@ version: 0.6.1
 inputs: [table]
 pipeline: [lens_section_drawing, drawing_svg, drawing_dxf, svg_entities, dxf_entities]
 alternatives: [vision_setup_drawing, lens_element_drawing, drawing_raster, paraxial_trace, tolerance_analysis]
-limits: 鏡・傾き・偏心のある処方の断面図、接合レンズと非球面の製作図は描かない(ValueError)。製作図の ISO 10110 の表記は公開の解説で確かめた範囲。設置図の鏡筒とカメラ本体の大きさは仮の寸法で、作動距離は物体から主点まで(薄肉の模型)。
+limits: 鏡・傾き・偏心のある処方は `lens_section_drawing` が `noncoaxial_drawing`(投影した断面図)へ回す。製作図は単レンズ・接合レンズ群(組図)・非球面(ISO 10110-12 の sag の表)まで。縁の厚さが負になる処方は描かない(ValueError)。製作図の ISO 10110 の表記は公開の解説で確かめた範囲。設置図の鏡筒とカメラ本体の大きさは仮の寸法で、作動距離は物体から主点まで(薄肉の模型)。
 calibration: 図は計算値そのものを実寸の mm で描くので、尺度の校正は要らない。SVG は紙の大きさ = 図 × 縮尺(100 % 表示・印刷で縮尺どおり)、DXF はモデル空間の 1 単位 = 1 mm。
 ---
 
@@ -25,13 +25,13 @@ PoC `poc_optics_drawings` は、図を書いたファイルから読み戻した
 
 ## What it does
 
-Eight ops in `optdraw` (category `drawing` of `opsoptics`) that draw what the optics ops compute: a meridional lens layout from a `raytrace` prescription (conic + aspheric sags, edges, stop, image plane, real rays aimed at the stop and coloured by field, EFL / BFL / track / image-height dimensions, a prescription table), a side + top view of a machine-vision setup from `vision_layout` (field-of-view cone, working distance, depth-of-field band, five light families with positions and elevation angles), and an ISO 10110-style element drawing whose tolerances come from the `tolerance_analysis` dictionary. Writers for SVG and DXF R12 use only the standard library; readers bring coordinates and text back so the gates score the written file, not the picture.
+Eight ops in `optdraw` (category `drawing` of `opsoptics`) that draw what the optics ops compute: a meridional lens layout from a `raytrace` prescription (conic + aspheric sags, edges, stop, image plane, real rays aimed at the stop and coloured by field, EFL / BFL / track / image-height dimensions, a prescription table), a side + top view of a machine-vision setup from `vision_layout` (field-of-view cone, working distance, depth-of-field band, five light families with positions and elevation angles), and an ISO 10110-style element drawing whose tolerances come from the `tolerance_analysis` dictionary (single lenses, cemented groups as one assembly drawing, and aspheres with an ISO 10110-12 sag table; prescriptions with mirrors, tilts or decentres are handed to `noncoaxial_drawing`). Writers for SVG and DXF R12 use only the standard library; readers bring coordinates and text back so the gates score the written file, not the picture.
 
 ## 向くところ / 向かないところ
 
 **向く**: 光学系の打ち合わせ資料、検査装置の設置図(作動距離・視野・照明の角度)のたたき台、レンズの製作の見積りに出す単レンズの図、CAD(DXF)への持ち込み、計算結果と図の数字を一致させたままの資料づくり。
 
-**向かない**: ★鏡・傾き・偏心のある処方の断面図、接合レンズや非球面の製作図(ISO 10110-12 の sag の表)は描きません(ValueError)。製作図の表記は公開の解説で確かめた範囲で、規格の全項目(6/ のレーザー損傷、コーティング)は欄だけです。設置図の鏡筒とカメラ本体の大きさは `lens_spec` に無いので仮の寸法、作動距離は薄肉の模型どおり物体から主点までです。
+**向かない**: 縁の厚さが負になる(作れない)処方は描きません(ValueError)。鏡・傾き・偏心のある処方は 2-D の子午断面に載らないので、`lens_section_drawing` が `noncoaxial_drawing`(系の配置を面へ投影した断面図)へ回します。接合レンズ群は `lens_element_drawing` が 1 枚の組図に、非球面(円錐 + 偶数次の係数)は製作図に ISO 10110-12 の sag の表を付けます。製作図の表記は公開の解説で確かめた範囲で、規格の全項目(6/ のレーザー損傷、コーティング)は欄だけです。設置図の鏡筒とカメラ本体の大きさは `lens_spec` に無いので仮の寸法、作動距離は薄肉の模型どおり物体から主点までです。
 
 ## 推奨パイプライン
 
@@ -45,8 +45,8 @@ Eight ops in `optdraw` (category `drawing` of `opsoptics`) that draw what the op
 
 ## 限界
 
-- 鏡・傾き・偏心のある処方は子午断面の 2-D 図に正しく載らないので拒否する。
-- 製作図は単レンズの球面・平面だけ(接合レンズ、ISO 10110-12 の非球面の sag の表は無い)。
+- 鏡・傾き・偏心のある処方は子午断面の 2-D 図に正しく載らないので、`noncoaxial_drawing` の投影図になる(投影面から大きく外れる配置は `view` で面を選ぶ)。
+- 製作図は単レンズ(球面・平面・非球面)と接合レンズ群の組図。非球面の sag の表は有効半径までの等間隔 11 行。`element` は接合の群を 1 つと数える。
 - DXF の文字は ASCII と ⌀ ° ± だけ(それ以外の文字は ValueError、∞ は INF と書く)。
 
 ## 実寸校正
