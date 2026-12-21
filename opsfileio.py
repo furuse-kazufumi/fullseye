@@ -53,6 +53,12 @@ _CATALOG = {
         ("ome_tiff_write", ["any"], "any"),
         ("ome_tiff_read", ["any"], "any"),
     ],
+    "surface": [
+        ("surface_write_x3p", ["depth"], "any"),
+        ("surface_read_x3p", ["any"], "any"),
+        ("surface_write_sdf", ["depth"], "text"),
+        ("surface_read_sdf", ["text"], "any"),
+    ],
 }
 
 

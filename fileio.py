@@ -52,6 +52,7 @@ __all__ = [
     "nrrd_write", "nrrd_read",
     "nifti_write", "nifti_read",
     "ome_tiff_write", "ome_tiff_read",
+    "surface_write_x3p", "surface_read_x3p", "surface_write_sdf", "surface_read_sdf",
 ]
 
 _CSV_META_REQUIRED = ("source", "generated_at", "coordinate_meaning")
@@ -2688,3 +2689,367 @@ def ome_tiff_read(data):
                          f"found {page_count}")
     parsed = _ome_xml_meta(xml, array.shape, axes, array.dtype, op)
     return array, {"format": "OME-TIFF", "axes": axes, **parsed}
+
+
+# --------------------------------------------------------------------------- #
+# 面の形状データ: X3P(ISO 25178-72 / ISO 5436-2 の XML)と SDF(ISO 25178-71 の ASCII)
+# --------------------------------------------------------------------------- #
+# 動機(2026-12-21、利用者の言葉「規格通りにデータ出力可能なopを増やして」): 粗さの op(roughness)は測った高さ場から
+# Sa・Sq を求めるが、その高さ場を計測器や解析ソフトと受け渡す規格の形で書けなかった。ここは X3P と SDF の読み書き。
+# 書式は公開の資料で確かめた(規格の本文は有料なので写していない): X3P は openGPS の wiki(容器の構成、bindata/data.bin、
+# x が最も速く回る並び、型の文字 I/L/F/D、無効点は NaN か valid.bin)と XSD の解説(根の要素と名前空間、Record1〜4)、
+# R の x3pr の見出しの組み立て、itom の解説(軸と値の単位は常にメートル)、openGPS の 2008 年の資料(md5checksum.hex に
+# 「ハッシュ *main.xml」)。SDF は NIST の表面計測のサイトの SDF の解説(見出しの項目と型の番号、* で挟む値の並び、
+# 高さ = 値 × Zscale、Xscale = 標本間隔 [m])。
+# 規約: 高さ場は roughness と同じ ``z[i, j]``(i = 行 = y、j = 列 = x)。行 0 が y の最小(``y_offset``)で、上下は
+# 反転しない。長さの単位は ``meta["unit"]``(``m`` / ``mm`` / ``um`` / ``nm``)で明示し、ファイルにはメートルで書く。
+
+_SURF_UNITS = {"m": 1.0, "mm": 1e-3, "um": 1e-6, "µm": 1e-6, "nm": 1e-9}
+_X3P_NS = "http://www.opengps.eu/2008/ISO5436_2"
+_X3P_REVISION = "ISO5436 - 2000"
+_X3P_TYPES = {"I": "<i2", "L": "<i4", "F": "<f4", "D": "<f8"}
+_X3P_PROBING = ("Contacting", "NonContacting", "Software")
+_X3P_MAX_POINTS = 400_000_000
+_X3P_MAX_MEMBER = 4 * 1024 * 1024 * 1024
+_SDF_VERSION = "aBCR-1.0"
+
+
+def _surface_field(z, op: str) -> np.ndarray:
+    a = np.asarray(z)
+    if a.ndim != 2 or min(a.shape) < 1:
+        raise ValueError(f"{op}: z must be a non-empty 2-D height field z[i, j] (i = y, j = x), got shape {a.shape!r}")
+    if a.dtype.kind not in "biuf":
+        raise ValueError(f"{op}: z must be numeric, got dtype {a.dtype}")
+    if a.size > _X3P_MAX_POINTS:
+        raise ValueError(f"{op}: {a.size} points exceed the limit {_X3P_MAX_POINTS}")
+    a = a.astype(np.float64)
+    if np.isinf(a).any():
+        raise ValueError(f"{op}: z holds an infinite height")
+    return a
+
+
+def _surface_geometry(meta, op: str):
+    """``meta`` の dx・dy・unit・x_offset・y_offset → メートルの (dx, dy, x0, y0, 換算係数)。"""
+    if not isinstance(meta, Mapping):
+        raise ValueError(f"{op}: meta must be a dict with at least 'dx' and 'unit', got {type(meta).__name__}")
+    unit = meta.get("unit")
+    if unit not in _SURF_UNITS:
+        raise ValueError(f"{op}: meta['unit'] must be one of {sorted(set(_SURF_UNITS) - {'µm'})}, got {unit!r}")
+    k = _SURF_UNITS[unit]
+
+    def length(key, default=None, positive=False):
+        v = meta.get(key, default)
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            raise ValueError(f"{op}: meta[{key!r}] must be a number, got {v!r}") from None
+        if not math.isfinite(f) or (positive and f <= 0.0):
+            raise ValueError(f"{op}: meta[{key!r}] must be {'positive and ' if positive else ''}finite, got {v!r}")
+        return f * k
+    if "dx" not in meta:
+        raise ValueError(f"{op}: meta needs 'dx' (the sample spacing along x, in meta['unit'])")
+    dx = length("dx", positive=True)
+    dy = length("dy", positive=True) if meta.get("dy") is not None else dx
+    return dx, dy, length("x_offset", 0.0), length("y_offset", 0.0), k
+
+
+def _x3p_float(v: float) -> str:
+    return repr(float(v))
+
+
+def _x3p_record2(r2, op: str) -> list[str]:
+    if r2 is None:
+        return []
+    if not isinstance(r2, Mapping):
+        raise ValueError(f"{op}: meta['record2'] must be a dict")
+    need = ("date", "manufacturer", "model", "serial", "version", "calibration_date", "probing")
+    missing = [k for k in need if k not in r2]
+    extra = sorted(set(r2) - set(need) - {"creator", "probing_id", "comment"})
+    if missing or extra:
+        raise ValueError(f"{op}: meta['record2'] needs {', '.join(need)} (creator, probing_id, comment optional); "
+                         f"missing {missing}, unknown {extra}")
+    if r2["probing"] not in _X3P_PROBING:
+        raise ValueError(f"{op}: meta['record2']['probing'] must be one of {_X3P_PROBING}, got {r2['probing']!r}")
+
+    def when(key):
+        v = r2[key]
+        if isinstance(v, _datetime.datetime):
+            return v.isoformat()
+        if isinstance(v, str):
+            try:
+                _datetime.datetime.fromisoformat(v)
+            except ValueError:
+                raise ValueError(f"{op}: meta['record2'][{key!r}] must be an ISO 8601 date-time, got {v!r}") from None
+            return v
+        raise ValueError(f"{op}: meta['record2'][{key!r}] must be a datetime or an ISO 8601 string, got {v!r}")
+
+    def esc(v):
+        return (str(v).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+    out = ["  <Record2>", f"    <Date>{esc(when('date'))}</Date>"]
+    if r2.get("creator") is not None:
+        out.append(f"    <Creator>{esc(r2['creator'])}</Creator>")
+    out += ["    <Instrument>",
+            f"      <Manufacturer>{esc(r2['manufacturer'])}</Manufacturer>",
+            f"      <Model>{esc(r2['model'])}</Model>",
+            f"      <Serial>{esc(r2['serial'])}</Serial>",
+            f"      <Version>{esc(r2['version'])}</Version>",
+            "    </Instrument>",
+            f"    <CalibrationDate>{esc(when('calibration_date'))}</CalibrationDate>",
+            "    <ProbingSystem>",
+            f"      <Type>{r2['probing']}</Type>",
+            f"      <Identification>{esc(r2.get('probing_id', ''))}</Identification>",
+            "    </ProbingSystem>"]
+    if r2.get("comment") is not None:
+        out.append(f"    <Comment>{esc(r2['comment'])}</Comment>")
+    out.append("  </Record2>")
+    return out
+
+
+def surface_write_x3p(z, *, meta):
+    """高さ場を X3P(ISO 25178-72、ISO 5436-2 の XML を zip に入れた容器)の ``bytes`` にする。
+
+    ``z[i, j]`` は i = 行 = y、j = 列 = x の高さ。``meta`` は ``dx``(x の標本間隔)と ``unit``(``m`` / ``mm`` / ``um``
+    / ``nm``、高さと間隔の共通の単位)が必須で、``dy``(既定 ``dx``)・``x_offset``・``y_offset`` と ``record2`` を
+    任意に持つ。ファイルには規格どおり**メートル**で書く(x と y は等間隔の軸 ``I``、z は値の軸 ``A`` で 64 bit 浮動小数
+    ``D``、リトルエンディアン、x が最も速く回る)。``NaN`` の点は無効点として NaN のまま書く。
+    ``record2``(計測の記録)は ``date``・``manufacturer``・``model``・``serial``・``version``・``calibration_date``・
+    ``probing``(``Contacting`` / ``NonContacting`` / ``Software``)が必須、``creator``・``probing_id``・``comment`` が
+    任意。省くと Record2 を書かない(規格で任意)。zip の中は ``main.xml``・``bindata/data.bin``・``md5checksum.hex``
+    (``main.xml`` の MD5)で、``main.xml`` は ``data.bin`` の MD5 を持つ。日付を入れない限り同じ入力から同じ bytes。
+    呼び出し例: ``surface_write_x3p(z, meta={"dx": 0.5, "unit": "um"})``。
+    """
+    op = "surface_write_x3p"
+    a = _surface_field(z, op)
+    dx, dy, x0, y0, k = _surface_geometry(meta, op)
+    extra = sorted(set(meta) - {"dx", "dy", "unit", "x_offset", "y_offset", "record2"})
+    if extra:
+        raise ValueError(f"{op}: unknown meta keys {extra}")
+    data = np.ascontiguousarray(a * k, dtype="<f8").tobytes(order="C")
+    md5_data = hashlib.md5(data).hexdigest()
+    ny, nx = a.shape
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+             f'<p:ISO5436_2 xmlns:p="{_X3P_NS}">',
+             "  <Record1>", f"    <Revision>{_X3P_REVISION}</Revision>", "    <FeatureType>SUR</FeatureType>",
+             "    <Axes>"]
+    for name, inc, off in (("CX", dx, x0), ("CY", dy, y0)):
+        lines += [f"      <{name}>", "        <AxisType>I</AxisType>", "        <DataType>D</DataType>",
+                  f"        <Increment>{_x3p_float(inc)}</Increment>", f"        <Offset>{_x3p_float(off)}</Offset>",
+                  f"      </{name}>"]
+    lines += ["      <CZ>", "        <AxisType>A</AxisType>", "        <DataType>D</DataType>",
+              "        <Increment>1.0</Increment>", "        <Offset>0.0</Offset>", "      </CZ>",
+              "    </Axes>", "  </Record1>"]
+    lines += _x3p_record2(meta.get("record2"), op)
+    lines += ["  <Record3>", "    <MatrixDimension>", f"      <SizeX>{nx}</SizeX>", f"      <SizeY>{ny}</SizeY>",
+              "      <SizeZ>1</SizeZ>", "    </MatrixDimension>", "    <DataLink>",
+              "      <PointDataLink>bindata/data.bin</PointDataLink>",
+              f"      <MD5ChecksumPointData>{md5_data}</MD5ChecksumPointData>", "    </DataLink>", "  </Record3>",
+              "  <Record4>", "    <ChecksumFile>md5checksum.hex</ChecksumFile>", "  </Record4>",
+              "</p:ISO5436_2>", ""]
+    main = "\n".join(lines).encode("utf-8")
+    out = io.BytesIO()
+    stamp = (1980, 1, 1, 0, 0, 0)
+    with zipfile.ZipFile(out, "w") as zf:
+        for name, payload in (("main.xml", main), ("bindata/data.bin", data),
+                              ("md5checksum.hex", ("%s *main.xml\n" % hashlib.md5(main).hexdigest()).encode("ascii"))):
+            info = zipfile.ZipInfo(name, date_time=stamp)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            zf.writestr(info, payload)
+    return out.getvalue()
+
+
+def _x3p_text(node, path: str, op: str, required=True):
+    el = node.find(path)
+    if el is None or el.text is None:
+        if required:
+            raise ValueError(f"{op}: main.xml lacks {path.replace('{%s}' % _X3P_NS, '')}")
+        return None
+    return el.text.strip()
+
+
+def _x3p_member(zf, name: str, op: str, limit: int) -> bytes:
+    try:
+        info = zf.getinfo(name)
+    except KeyError:
+        raise ValueError(f"{op}: the X3P container has no {name}") from None
+    if info.file_size > limit:
+        raise ValueError(f"{op}: {name} declares {info.file_size} bytes, over the limit {limit}")
+    with zf.open(info) as fh:
+        raw = fh.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"{op}: {name} is over the limit {limit} bytes")
+    return raw
+
+
+def surface_read_x3p(data):
+    """X3P の ``bytes`` を高さ場に読み戻す: ``(z, meta)``。``z`` はメートル、``meta`` は ``dx``・``dy``・
+    ``x_offset``・``y_offset``(メートル)・``unit`` = ``"m"``・``feature_type``・``record2``(あれば dict)。
+
+    読むのは等間隔の x・y を持つ行列(``SUR``、または ``PRF`` で SizeY = 1)の z だけ(点の並び ``DataList`` と
+    絶対座標の x・y は ValueError)。z の型は ``I`` / ``L`` / ``F`` / ``D``(整数は CZ の Increment を掛けて Offset を
+    足す)。``md5checksum.hex`` と ``MD5ChecksumPointData`` を確かめ、合わなければ ValueError。``bindata/valid.bin``
+    (1 = 有効のビット列)があれば、無効の点を NaN にする。
+    """
+    op = "surface_read_x3p"
+    raw = _file_bytes(data, op)
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile as exc:
+        raise ValueError(f"{op}: not an X3P container (zip): {exc}") from exc
+    with zf:
+        main = _x3p_member(zf, "main.xml", op, 64 * 1024 * 1024)
+        names = set(zf.namelist())
+        if "md5checksum.hex" in names:
+            line = _x3p_member(zf, "md5checksum.hex", op, 4096).decode("ascii", "replace").split()
+            if not line or line[0].lower() != hashlib.md5(main).hexdigest():
+                raise ValueError(f"{op}: the MD5 of main.xml does not match md5checksum.hex")
+        root = _safe_xml_parse(main, kind="data", op=op)
+        if root.tag != "{%s}ISO5436_2" % _X3P_NS:
+            raise ValueError(f"{op}: the root of main.xml is {root.tag!r}, not ISO5436_2 in {_X3P_NS}")
+        r1 = root.find("Record1")
+        r3 = root.find("Record3")
+        if r1 is None or r3 is None:
+            raise ValueError(f"{op}: main.xml lacks Record1 or Record3")
+        ftype = _x3p_text(r1, "FeatureType", op)
+        if ftype not in ("SUR", "PRF"):
+            raise ValueError(f"{op}: FeatureType {ftype!r} is not a matrix of heights (SUR or PRF)")
+        ax = {}
+        for name in ("CX", "CY", "CZ"):
+            node = r1.find("Axes/" + name)
+            if node is None:
+                raise ValueError(f"{op}: main.xml lacks the axis {name}")
+            ax[name] = {"type": _x3p_text(node, "AxisType", op), "dtype": _x3p_text(node, "DataType", op, False),
+                        "inc": float(_x3p_text(node, "Increment", op, False) or 1.0),
+                        "off": float(_x3p_text(node, "Offset", op, False) or 0.0)}
+        if ax["CX"]["type"] != "I" or ax["CY"]["type"] != "I":
+            raise ValueError(f"{op}: only incremental x and y axes (AxisType I) are read")
+        if ax["CZ"]["type"] != "A" or ax["CZ"]["dtype"] not in _X3P_TYPES:
+            raise ValueError(f"{op}: the z axis must be absolute (A) with DataType I, L, F or D")
+        md = r3.find("MatrixDimension")
+        link = r3.find("DataLink")
+        if md is None or link is None:
+            raise ValueError(f"{op}: only a matrix with a binary data link is read (not a point list)")
+        nx, ny, nz = (int(_x3p_text(md, t, op)) for t in ("SizeX", "SizeY", "SizeZ"))
+        if nz != 1 or nx < 1 or ny < 1 or nx * ny > _X3P_MAX_POINTS:
+            raise ValueError(f"{op}: matrix {nx}x{ny}x{nz} is not a single layer of at most {_X3P_MAX_POINTS} points")
+        dt = np.dtype(_X3P_TYPES[ax["CZ"]["dtype"]])
+        member = _x3p_text(link, "PointDataLink", op)
+        blob = _x3p_member(zf, member, op, min(_X3P_MAX_MEMBER, nx * ny * dt.itemsize))
+        want = _x3p_text(link, "MD5ChecksumPointData", op, False)
+        if want is not None and want.lower() != hashlib.md5(blob).hexdigest():
+            raise ValueError(f"{op}: the MD5 of {member} does not match MD5ChecksumPointData")
+        if len(blob) != nx * ny * dt.itemsize:
+            raise ValueError(f"{op}: {member} has {len(blob)} bytes, expected {nx * ny * dt.itemsize}")
+        z = np.frombuffer(blob, dtype=dt).astype(np.float64).reshape(ny, nx)
+        if dt.kind == "i":
+            z = z * ax["CZ"]["inc"] + ax["CZ"]["off"]
+        vlink = _x3p_text(link, "ValidPointsLink", op, False)
+        vname = vlink if vlink else ("bindata/valid.bin" if "bindata/valid.bin" in names else None)
+        if vname is not None:
+            bits = np.unpackbits(np.frombuffer(_x3p_member(zf, vname, op, (nx * ny + 7) // 8), np.uint8),
+                                 bitorder="little")
+            if bits.size < nx * ny:
+                raise ValueError(f"{op}: {vname} holds {bits.size} bits, expected {nx * ny}")
+            z[bits[:nx * ny].reshape(ny, nx) == 0] = np.nan
+    r2 = root.find("Record2")
+    rec2 = None
+    if r2 is not None:
+        rec2 = {"date": _x3p_text(r2, "Date", op, False), "creator": _x3p_text(r2, "Creator", op, False),
+                "manufacturer": _x3p_text(r2, "Instrument/Manufacturer", op, False),
+                "model": _x3p_text(r2, "Instrument/Model", op, False),
+                "serial": _x3p_text(r2, "Instrument/Serial", op, False),
+                "version": _x3p_text(r2, "Instrument/Version", op, False),
+                "calibration_date": _x3p_text(r2, "CalibrationDate", op, False),
+                "probing": _x3p_text(r2, "ProbingSystem/Type", op, False),
+                "probing_id": _x3p_text(r2, "ProbingSystem/Identification", op, False),
+                "comment": _x3p_text(r2, "Comment", op, False)}
+    return z, {"format": "X3P", "unit": "m", "dx": ax["CX"]["inc"], "dy": ax["CY"]["inc"],
+               "x_offset": ax["CX"]["off"], "y_offset": ax["CY"]["off"], "feature_type": ftype, "record2": rec2}
+
+
+def surface_write_sdf(z, *, meta):
+    """高さ場を SDF(ISO 25178-71 の ASCII、元は欧州の BCR 報告の Surface Data File)の文字列にする。
+
+    見出しは ``aBCR-1.0`` と ``ManufacID``・``CreateDate``・``ModDate``(``DDMMYYYYHHMM``)・``NumPoints``(1 断面の点
+    の数 = 列の数)・``NumProfiles``(断面の数 = 行の数)・``Xscale``・``Yscale``(標本間隔 [m])・``Zscale``
+    (高さ = 値 × Zscale)・``Zresolution``・``Compression``・``DataType``(7 = 64 bit 浮動小数)・``CheckType``、
+    ``*`` の行のあとに断面ごとの値を 1 行 1 つ、最後に ``*``。高さはメートルの値をそのまま書き、Zscale = 1。
+    ``meta`` は ``dx``・``unit`` が必須、``dy``・``manufacturer``(10 字までの ASCII、既定 ``fullseye``)・
+    ``date``(datetime、既定は 1970-01-01 00:00 で、同じ入力から同じ文字列)を任意に持つ。SDF には無効点の印が
+    無いので、``NaN`` があれば ValueError(X3P なら書ける)。
+    """
+    op = "surface_write_sdf"
+    a = _surface_field(z, op)
+    dx, dy, _, _, k = _surface_geometry(meta, op)
+    extra = sorted(set(meta) - {"dx", "dy", "unit", "manufacturer", "date"})
+    if extra:
+        raise ValueError(f"{op}: unknown meta keys {extra}")
+    if np.isnan(a).any():
+        raise ValueError(f"{op}: SDF has no mark for missing points; z holds NaN (write X3P instead)")
+    man = str(meta.get("manufacturer", "fullseye"))
+    if not man or len(man) > 10 or not all(33 <= ord(c) < 127 for c in man):
+        raise ValueError(f"{op}: meta['manufacturer'] must be 1 to 10 ASCII characters without spaces, got {man!r}")
+    when = meta.get("date", _datetime.datetime(1970, 1, 1))
+    if not isinstance(when, _datetime.datetime):
+        raise ValueError(f"{op}: meta['date'] must be a datetime, got {when!r}")
+    stamp = when.strftime("%d%m%Y%H%M")
+    ny, nx = a.shape
+    if nx > 65535 or ny > 65535:
+        raise ValueError(f"{op}: SDF counts points and profiles in 16 bits; {nx} x {ny} is too large")
+    head = [_SDF_VERSION, f"ManufacID = {man}", f"CreateDate = {stamp}", f"ModDate = {stamp}",
+            f"NumPoints = {nx}", f"NumProfiles = {ny}", f"Xscale = {dx!r}", f"Yscale = {dy!r}", "Zscale = 1.0",
+            "Zresolution = -1", "Compression = 0", "DataType = 7", "CheckType = 0", "*"]
+    body = [repr(float(v)) for v in (a * k).ravel(order="C")]
+    return "\n".join(head + body + ["*", ""])
+
+
+def surface_read_sdf(text):
+    """SDF の ASCII(``aBCR-1.0`` / ``aISO-1.0``)を高さ場に読み戻す: ``(z, meta)``。``z`` はメートル
+    (値 × Zscale)、``meta`` は ``dx``・``dy``(Xscale・Yscale)・``unit`` = ``"m"``・``manufacturer``。
+    値の数が NumPoints × NumProfiles と合わなければ ValueError。バイナリの SDF(``b`` で始まる)は読まない。"""
+    op = "surface_read_sdf"
+    raw = _file_bytes(text, op, ascii_only=True).decode("ascii")
+    if len(raw) > 2_000_000_000:
+        raise ValueError(f"{op}: input is too large")
+    lines = raw.splitlines()
+    if not lines or not re.fullmatch(r"a(BCR|ISO)-1\.0", lines[0].strip()):
+        raise ValueError(f"{op}: the first line must be aBCR-1.0 or aISO-1.0 (ASCII SDF), got {lines[:1]!r}")
+    head = {}
+    i = 1
+    while i < len(lines) and lines[i].strip() != "*":
+        line = lines[i].strip()
+        if line:
+            if "=" not in line:
+                raise ValueError(f"{op}: header line {i + 1} is not 'key = value': {line!r}")
+            key, _, val = line.partition("=")
+            head[key.strip()] = val.strip()
+        i += 1
+    if i >= len(lines):
+        raise ValueError(f"{op}: no '*' line ends the header")
+    try:
+        nx, ny = int(head["NumPoints"]), int(head["NumProfiles"])
+        dx, dy, zs = float(head["Xscale"]), float(head.get("Yscale", head["Xscale"])), float(head["Zscale"])
+    except KeyError as exc:
+        raise ValueError(f"{op}: the header lacks {exc.args[0]}") from None
+    except ValueError as exc:
+        raise ValueError(f"{op}: a header number does not parse: {exc}") from None
+    if nx < 1 or ny < 1 or nx * ny > _X3P_MAX_POINTS:
+        raise ValueError(f"{op}: NumPoints x NumProfiles = {nx} x {ny} is out of range")
+    vals = []
+    for j in range(i + 1, len(lines)):
+        s = lines[j].strip()
+        if s == "*":
+            break
+        if s:
+            vals.extend(s.split())
+    else:
+        raise ValueError(f"{op}: no '*' line ends the data")
+    if len(vals) != nx * ny:
+        raise ValueError(f"{op}: {len(vals)} values, expected NumPoints x NumProfiles = {nx * ny}")
+    try:
+        z = np.array(vals, dtype=np.float64).reshape(ny, nx) * zs
+    except ValueError as exc:
+        raise ValueError(f"{op}: a value does not parse as a number: {exc}") from None
+    if not (dy > 0.0):
+        dy = dx
+    return z, {"format": "SDF", "unit": "m", "dx": dx, "dy": dy, "manufacturer": head.get("ManufacID")}
