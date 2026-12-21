@@ -4,7 +4,7 @@
 例ごとに新しいプロセスと新しいフォルダで走らせる。
 
 Each page holds the runnable examples of one op, one per "## 日本語 / English" heading (the page is the
-single source the op cards, op_help and an exported workspace read). An example that no longer runs is a
+single source for these examples; op cards, op_help and the MCP help do not link to it yet). An example that no longer runs is a
 broken promise to a user or an AI client copying it, so each one is run in a fresh process and a fresh
 folder, and must end without an exception (every example ends with an assert on its output).
 """
