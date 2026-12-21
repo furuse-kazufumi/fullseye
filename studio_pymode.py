@@ -358,6 +358,13 @@ def _default_trust(parent, title, text):
 
 
 def _default_save(parent, title, text):                      # pragma: no cover - GUI
+    """未保存のプログラムを閉じる前の問い。画面の無い実行(offscreen)では窓を出すと永久に止まる(HO-1:
+    `fullseye-studio other.py` が前回の未保存の Program で止まった)。安全な側(キャンセル = 保存も破棄も
+    しない)を返し、stderr に残す。/ Offscreen: never block; keep the unsaved program and say so."""
+    if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+        import sys
+        print("%s: %s (offscreen: cancelled, the unsaved program is kept)" % (title, text), file=sys.stderr)
+        return "cancel"
     b = QtWidgets.QMessageBox.question(parent, title, text,
                                        QtWidgets.QMessageBox.Save | QtWidgets.QMessageBox.Discard
                                        | QtWidgets.QMessageBox.Cancel, QtWidgets.QMessageBox.Save)

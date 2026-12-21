@@ -22,8 +22,9 @@ import os
 import re
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from fullseye.license_policy import STRONG_COPYLEFT_EXTRAS
 from fullseye.shellquote import render_powershell_command
@@ -98,7 +99,10 @@ M = {
         "ai": "[AI 連携]",
         "skill_yes": "Claude Code の RAG skill: 登録済み",
         "skill_no": "Claude Code の RAG skill: 未登録",
-        "mcp_yes": "MCP: 登録済み(Claude の設定に fullseye あり)",
+        "mcp_yes": "MCP: 登録済み(Claude の user スコープに fullseye あり)",
+        "mcp_stale_local": ("注意: このフォルダには古い形の MCP 登録(local スコープ、"
+                            "command が裸の fullseye-mcp)がある。local の登録は user より優先されるので、"
+                            "このフォルダでは古い登録が使われる。消すには: claude mcp remove fullseye -s local"),
         "mcp_no": "MCP: 未登録",
         "sc": "[ショートカット]",
         "sc_yes": "Studio: 登録済み",
@@ -131,7 +135,15 @@ M = {
         "mcp_ex": "MCP の設定(Claude Code):",
         "mcp_auto": "Claude Code が見つかったので MCP を登録する",
         "mcp_manual": "Claude Code が見つからないため、MCP の登録コマンドだけを表示する",
-        "p_mcp": "MCP を登録する",
+        "mcp_cmd_unsafe": ("Claude Code は見つかったが、MCP は自動では登録しない: %(path)s に cmd.exe が特別に読む文字 "
+                           "%(ch)s があり、claude.cmd を通すとパスがそこで切れるため。下の JSON の \"mcpServers\" の中身を "
+                           "%(file)s の一番外の \"mcpServers\" に足すか、%(move)sをその文字が無いフォルダへ入れ直して "
+                           "setup をもう一度回す"),
+        "mcp_move_claude": "Claude Code(claude.cmd)",
+        "mcp_move_fullseye": "Fullseye の入った Python 環境",
+        "p_mcp_unsafe": "MCP は自動では登録しない(%(path)s の文字 %(ch)s で claude.cmd がパスを切るため)",
+        "skip_mcp": "%(path)s の文字 %(ch)s で claude.cmd がパスを切る。上の JSON を %(file)s に足す",
+        "p_mcp": "MCP を登録する(Claude Code の user スコープ %s。どのフォルダでも使える)",
         "did_mcp": "MCP を登録した",
         "fail_mcp": "MCP の登録に失敗: %s",
         "pip_hdr": "[依存の導入予定] (各行は独立に実行します。サイズは direct wheel の目安)",
@@ -142,6 +154,8 @@ M = {
         "next_studio": "Studio を開く: スタートメニューの Fullseye Studio、または  fullseye-studio",
         "next_py": "Python から: import fullseye; fullseye.apply(img, \"sobel_amp\")   (README の Quickstart)",
         "next_ai": "AI から: Claude Code を開いて画像処理の質問をする / fullseye-rag search \"ノイズ除去\"",
+        "next_ai_json": ("AI から: 上の JSON を %s に足してから、Claude Code を開いて画像処理の質問をする / "
+                         "fullseye-rag search \"ノイズ除去\""),
         "next_help": "コマンド一覧: fullseye --help    もう一度: fullseye setup",
         "noninter": "標準入力が端末でないため質問しません(案内だけ表示)。対話するには端末で fullseye setup、"
                     "無人なら fullseye setup --yes。",
@@ -169,7 +183,11 @@ M = {
         "ai": "[AI integration]",
         "skill_yes": "Claude Code RAG skill: registered",
         "skill_no": "Claude Code RAG skill: not registered",
-        "mcp_yes": "MCP: registered (fullseye is in the Claude settings)",
+        "mcp_yes": "MCP: registered (fullseye is in the Claude user scope)",
+        "mcp_stale_local": ("Note: this folder has an old-form MCP registration "
+                            "(local scope, bare command fullseye-mcp). Local registrations take precedence "
+                            "over user ones, so this folder still uses the old one. "
+                            "To remove it: claude mcp remove fullseye -s local"),
         "mcp_no": "MCP: not registered",
         "sc": "[Shortcuts]",
         "sc_yes": "Studio: registered",
@@ -202,7 +220,15 @@ M = {
         "mcp_ex": "MCP setup (Claude Code):",
         "mcp_auto": "Claude Code was found; register MCP",
         "mcp_manual": "Claude Code was not found; show the MCP command only",
-        "p_mcp": "register MCP",
+        "mcp_cmd_unsafe": ("Claude Code was found, but MCP is not registered automatically: %(path)s has %(ch)s, a "
+                           "character that cmd.exe treats specially, and claude.cmd would cut the path there. Add what "
+                           "is inside \"mcpServers\" in the JSON below to the top-level \"mcpServers\" in %(file)s, or "
+                           "reinstall %(move)s in a folder without that character and run setup again"),
+        "mcp_move_claude": "Claude Code (claude.cmd)",
+        "mcp_move_fullseye": "the Python environment that has Fullseye",
+        "p_mcp_unsafe": "MCP is not registered automatically (claude.cmd would cut %(path)s at %(ch)s)",
+        "skip_mcp": "claude.cmd would cut %(path)s at %(ch)s; add the JSON above to %(file)s",
+        "p_mcp": "register MCP (Claude Code user scope in %s, used from every folder)",
         "did_mcp": "registered MCP",
         "fail_mcp": "could not register MCP: %s",
         "pip_hdr": "[Dependency plan] (each row runs independently; size is a direct-wheel estimate)",
@@ -213,6 +239,8 @@ M = {
         "next_studio": "Open Studio: 'Fullseye Studio' in the Start menu, or  fullseye-studio",
         "next_py": "From Python: import fullseye; fullseye.apply(img, \"sobel_amp\")   (README Quickstart)",
         "next_ai": "From an AI: open Claude Code and ask an image-processing question / fullseye-rag search \"remove noise\"",
+        "next_ai_json": ("From an AI: add the JSON above to %s, then open Claude Code and ask an image-processing "
+                         "question / fullseye-rag search \"remove noise\""),
         "next_help": "All commands: fullseye --help    Run again: fullseye setup",
         "noninter": "stdin is not a terminal, so no questions are asked (guidance only). For the interactive flow run "
                     "fullseye setup in a terminal; for unattended use fullseye setup --yes.",
@@ -252,7 +280,8 @@ def detect_lang(env: Optional[Dict[str, str]] = None, override: Optional[str] = 
 def guidance(lang: str) -> str:
     """引数なしの ``fullseye`` と、非端末の ``fullseye setup`` が出す案内。"""
     m = M[lang]
-    exe = sys.executable
+    register = claude_register_commands()
+    alt = ["      or: " + command for command in register[1:]]
     return "\n".join([
         m["g_head"], "", m["g_title"],
         "  " + m["g_1"], "      fullseye-studio",
@@ -260,9 +289,8 @@ def guidance(lang: str) -> str:
         "  " + m["g_2"], "      import fullseye, numpy as np",
         "      img = np.random.rand(64, 64)",
         "      print(fullseye.apply(img, \"sobel_amp\").shape)",
-        "  " + m["g_3"], "      fullseye-rag     |     claude mcp add fullseye -- fullseye-mcp",
-        " " * 26 + "or: " + render_powershell_command(
-            ("claude", "mcp", "add", "fullseye", "--", exe, "-P", "-m", "fullseye.mcp")),
+        "  " + m["g_3"], "      fullseye-rag",
+        "      " + register[0], *alt,
         "", m["g_tail"], ""])
 
 
@@ -278,7 +306,11 @@ def _path_executable(name: str) -> Optional[str]:
     """PATH の絶対ディレクトリだけから実行物を探す(cwd は探索しない) / search absolute PATH entries only."""
     names = [name]
     if sys.platform == "win32" and not Path(name).suffix:
-        names += [name + ext.lower() for ext in os.environ.get("PATHEXT", ".EXE;.CMD;.BAT").split(";") if ext]
+        # Windows は拡張子の無い名前(npm が置く sh の台本など)を起動できないので、PATHEXT の名前を先に探す。
+        # Prefer PATHEXT names: npm puts an extensionless sh shim next to claude.cmd (WinError 193).
+        # 項目の前後の空白は外す(".CMD " のままだと "claude.cmd " を返し、守りが .cmd と見なさない)。
+        exts = [ext.strip() for ext in os.environ.get("PATHEXT", ".EXE;.CMD;.BAT").split(";")]
+        names = [name + ext.lower() for ext in exts if ext] + names
     for raw in os.environ.get("PATH", "").split(os.pathsep):
         if not raw:
             continue
@@ -302,18 +334,118 @@ def _ver(dist: str) -> str:
         return ""
 
 
-def _mcp_registered(home: Path) -> bool:
-    """Claude Code の設定(~/.claude.json)の mcpServers に fullseye があるか(読めなければ False)。"""
+def _claude_json_path(home: Path) -> Path:
+    """Claude Code の設定ファイル。``CLAUDE_CONFIG_DIR`` があればその下、無ければ ``<home>/.claude.json``。
+
+    Claude Code は ``CLAUDE_CONFIG_DIR`` があると、user スコープも projects もその下の ``.claude.json`` に書く。
+    Same file Claude Code uses: ``$CLAUDE_CONFIG_DIR/.claude.json`` when set, else ``~/.claude.json``.
+    """
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
+    return (Path(config_dir) if config_dir else home) / ".claude.json"
+
+
+def _claude_json_shown() -> str:
+    """予定の行に出す書き先(``CLAUDE_CONFIG_DIR`` があればその下の実パス)/ where the user scope lives, for display."""
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
+    return str(Path(config_dir) / ".claude.json") if config_dir else "~/.claude.json"
+
+
+def _read_claude_json(home: Path) -> Dict[str, object]:
+    """Claude Code の設定(``_claude_json_path``)を読む。読めない・壊れている・dict でなければ空の dict / never raises."""
     try:
-        data = json.loads((home / ".claude.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        data = json.loads(_claude_json_path(home).read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):      # 深すぎる入れ子は RecursionError / too deeply nested
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _mcp_registered(home: Path, settings: Optional[Dict[str, object]] = None) -> bool:
+    """Claude Code の user スコープ(``~/.claude.json`` の最上位の ``mcpServers``)に ``fullseye`` があるか。
+
+    プロジェクト(local スコープ)だけにある登録は数えない。そのフォルダの外では繋がらないため。
+    読めない・壊れた JSON は False(「登録済み」と誤って言わない向き)。
+    Only the user scope counts; project-only (local) entries and unreadable settings are "not registered".
+    ``settings`` は読み済みの設定(``collect_env`` が 1 回だけ読んで渡す)/ already-read settings, if any.
+    """
+    servers = (_read_claude_json(home) if settings is None else settings).get("mcpServers")
+    return isinstance(servers, dict) and "fullseye" in servers
+
+
+_BARE_MCP_COMMAND = re.compile(r"fullseye-mcp(?:\.exe|\.cmd|\.bat)?", re.IGNORECASE)
+
+
+def _same_folder(a: str, b: str) -> bool:
+    """Claude Code の projects のキー(ドライブ名とスラッシュの形)と今のフォルダを比べる / compare folder keys."""
+    def norm(p: str) -> str:
+        return os.path.normcase(os.path.normpath(os.path.abspath(p)))
+    try:
+        return norm(a) == norm(b)
+    except (TypeError, ValueError, OSError):
         return False
 
-    def has(d) -> bool:
-        return isinstance(d, dict) and any("fullseye" in str(k).lower() for k in (d.get("mcpServers") or {}))
-    if has(data):
-        return True
-    return any(has(v) for v in (data.get("projects") or {}).values())
+
+def _git_root(folder: Path) -> Optional[Path]:
+    """``folder`` から上へたどって、最初に ``.git`` がある所(git の根)。無ければ None / nearest ``.git`` folder."""
+    for candidate in (folder, *folder.parents):
+        try:
+            if (candidate / ".git").exists():
+                return candidate
+        except OSError:
+            return None
+    return None
+
+
+def _project_key_candidates(here: Path) -> List[str]:
+    """Claude Code がこのフォルダで使うプロジェクトのキーの候補。
+
+    Claude Code は、junction などをたどった実パスと、そこから上へたどった git の根をキーにする
+    (2.1.351 で確かめた: git の下のフォルダで ``claude mcp add`` を回すと ``[project: <git の根>]``)。
+    今のフォルダそのものも候補に残す。
+    The folder itself, its real path, and the git root above either one.
+    """
+    here = Path(os.path.abspath(str(here)))
+    folders = [here]
+    try:
+        real = Path(os.path.realpath(str(here)))
+    except (OSError, ValueError):
+        real = here
+    if real not in folders:
+        folders.append(real)
+    for folder in list(folders):
+        root = _git_root(folder)
+        if root is not None and root not in folders:
+            folders.append(root)
+    return [str(folder) for folder in folders]
+
+
+def _stale_local_mcp(home: Path, cwd: Optional[Path] = None,
+                     settings: Optional[Dict[str, object]] = None) -> bool:
+    """今のフォルダの local スコープに、1.3.0 の setup が書いた形(裸の ``fullseye-mcp``)の登録があるか。
+
+    local の登録は user より優先されるので、あるとこのフォルダでは古い登録が使われ続ける。
+    「今のフォルダ」のキーは Claude Code と同じく、実パスと git の根も候補にする(``_project_key_candidates``)。
+    読むだけで、書き換えも削除もしない。読めない設定は False。
+    Detect (never rewrite) an old local-scope ``fullseye`` entry whose command is the bare console name.
+    ``settings`` は読み済みの設定(``collect_env`` が 1 回だけ読んで渡す)/ already-read settings, if any.
+    """
+    projects = (_read_claude_json(home) if settings is None else settings).get("projects")
+    if not isinstance(projects, dict):
+        return False
+    try:
+        candidates = _project_key_candidates(cwd if cwd is not None else Path.cwd())
+    except (OSError, ValueError):
+        return False
+    for key, project in projects.items():
+        if not isinstance(key, str) or not isinstance(project, dict):
+            continue
+        if not any(_same_folder(key, here) for here in candidates):
+            continue
+        servers = project.get("mcpServers")
+        server = servers.get("fullseye") if isinstance(servers, dict) else None
+        command = server.get("command") if isinstance(server, dict) else None
+        if isinstance(command, str) and _BARE_MCP_COMMAND.fullmatch(command.strip()):
+            return True
+    return False
 
 
 def collect_env(home: Optional[Path] = None) -> Dict[str, object]:
@@ -339,7 +471,9 @@ def collect_env(home: Optional[Path] = None) -> Dict[str, object]:
         info["skill"] = (rag_setup.default_target() / rag_setup.SKILL_NAME).exists()
     except Exception:           # noqa: BLE001
         info["skill"] = False
-    info["mcp"] = _mcp_registered(home)
+    claude_settings = _read_claude_json(home)          # 大きいことがあるので 1 回だけ読む / read once
+    info["mcp"] = _mcp_registered(home, claude_settings)
+    info["mcp_local_stale"] = _stale_local_mcp(home, settings=claude_settings)
     info["claude"] = _path_executable("claude") is not None
     try:
         from fullseye import shortcuts as sc
@@ -371,7 +505,10 @@ def format_report(info: Dict[str, object], lang: str) -> str:
         L.append("  %-14s %-4s %s" % (dist, m["have"] if p["installed"] else m["miss"],
                                       (p["version"] + "  " if p["version"] else "") + (ja if lang == "ja" else en)))
     L += ["", m["ai"], "  " + (m["skill_yes"] if info["skill"] else m["skill_no"]),
-          "  " + (m["mcp_yes"] if info["mcp"] else m["mcp_no"]), "", m["sc"]]
+          "  " + (m["mcp_yes"] if info["mcp"] else m["mcp_no"])]
+    if info.get("mcp_local_stale"):
+        L.append("  " + m["mcp_stale_local"])
+    L += ["", m["sc"]]
     sc = info["shortcut"]
     L.append("  " + (m["sc_na"] if sc is None else (m["sc_yes"] if sc else m["sc_no"])))
     return "\n".join(L) + "\n"
@@ -472,25 +609,143 @@ def full_install_hint(lang: str, info: Optional[Dict[str, object]] = None) -> st
     return "fullseye setup --yes"
 
 
-def _has_fullseye_mcp_script() -> bool:
-    """別便の console script を優先する / prefer the safe console entry point when it is installed."""
+def _mcp_scripts_dir() -> Path:
+    """いま動いている Python の scripts フォルダ / the running interpreter's console-script folder."""
+    return Path(sysconfig.get_path("scripts"))
+
+
+def _mcp_module_command() -> List[str]:
+    """絶対パスの Python で ``-P -m fullseye.mcp`` を起動する形 / absolute interpreter + ``-P``.
+
+    ``-P`` は外さない: クライアントはプロジェクトのフォルダでサーバーを起動するので、無いとそこの
+    ``fullseye/`` フォルダを先に読む。Keep ``-P`` so a project-local ``fullseye/`` folder is never imported.
+    """
+    return [os.path.abspath(sys.executable), "-P", "-m", "fullseye.mcp"]
+
+
+def mcp_server_command() -> List[str]:
+    """MCP クライアントに登録するサーバーの起動コマンド(常に絶対パス、裸の名前は使わない)。
+
+    scripts フォルダに console script ``fullseye-mcp`` が実在すればその絶対パス 1 つ、無ければ
+    ``<python の絶対パス> -P -m fullseye.mcp``。クライアントの PATH や activate に依らずに繋がる。
+    Absolute console script when it exists next to this interpreter, else the absolute ``-P -m`` form.
+    """
+    name = "fullseye-mcp" + (".exe" if sys.platform == "win32" else "")
     try:
-        eps = importlib.metadata.distribution("fullseye").entry_points
-        return any(e.group == "console_scripts" and e.name == "fullseye-mcp" for e in eps)
-    except importlib.metadata.PackageNotFoundError:
-        return False
+        script = _mcp_scripts_dir() / name
+        if script.is_file():
+            return [os.path.abspath(str(script))]
+    except (OSError, TypeError, KeyError):
+        pass
+    return _mcp_module_command()
+
+
+def _claude_add_args(target: Sequence[str], claude: str = "claude") -> List[str]:
+    """``claude mcp add --scope user fullseye -- <target>``(``--scope`` は名前の前)/ user scope add."""
+    return [claude, "mcp", "add", "--scope", "user", "fullseye", "--", *target]
+
+
+def claude_register_commands() -> List[str]:
+    """Claude Code に貼る MCP 登録コマンド(user スコープ・絶対パス・PowerShell で貼れる引用)。
+
+    1 つ目が既定(``fullseye-mcp`` の絶対パス。無ければ ``<python> -P -m fullseye.mcp``)、2 つ目は
+    ``-P -m`` の代替(1 つ目と同じなら無い)。setup の案内・``fullseye-rag`` の最後の案内・``fullseye-mcp --help``
+    が同じ形を出すための共通の組み立て(F2, 2026-12-21: 他の入口が 1.3.0 の裸の local 登録を勧めていた)。
+    The pasteable Claude Code registration commands shared by setup, ``fullseye-rag`` and ``fullseye-mcp --help``.
+    """
+    target = mcp_server_command()
+    module = _mcp_module_command()
+    commands = [render_powershell_command(_claude_add_args(target))]
+    if target != module:
+        commands.append(render_powershell_command(_claude_add_args(module)))
+    return commands
+
+
+# cmd.exe が引数の中で特別に読む文字。.cmd/.bat(npm の claude.cmd など)は cmd.exe を通って起動するので、
+# 引数にこれがあると、パスがそこで切れたり、後ろが別のコマンドとして走ったりする(BatBadBut の型)。
+# Characters cmd.exe interprets in the arguments of a .cmd/.bat launcher: an unquoted & cuts the path there and
+# runs the rest as another command; % and ! expand variables even inside quotes; " and ^ change the quoting.
+_CMD_SPECIAL = frozenset('&|<>^%!"()\r\n')
+# " で囲まれた部分の中でも危ない文字。subprocess.list2cmdline は空白かタブを含む引数を " で囲み、その中の
+# & | < > ^ ( ) は cmd.exe に読まれない。% と ! は囲みの中でも変数として展開されうる。" と改行は囲みを壊す。
+# Still special inside the double quotes list2cmdline puts around an argument with a space or a tab.
+_CMD_SPECIAL_QUOTED = frozenset('%!"\r\n')
+# claude.cmd 自身のパス。setup はいつも " で囲んで起動するが(_default_run)、npm のシムは自分のフォルダを
+# ``SET dp0=%~dp0`` で囲まずに展開するので、( ) の他は切れる。( ) は、シムの中でも " の中でしか使われない。
+# The launcher path itself: always started quoted, but npm's cmd-shim expands its folder unquoted (SET dp0=%~dp0).
+_CMD_SPECIAL_LAUNCHER = _CMD_SPECIAL - frozenset("()")
+
+
+def _is_cmd_launcher(path: str) -> bool:
+    """.cmd/.bat か(cmd.exe を通って起動するか)。Windows と同じく、名前の後ろの空白と ``.`` は無視する。
+
+    A ``.cmd``/``.bat`` launcher, ignoring trailing spaces and dots in the name as Windows does.
+    """
+    return os.path.splitext(str(path).rstrip(" ."))[1].lower() in (".cmd", ".bat")
+
+
+def _cmd_shim_problem(cmd: Sequence[str]) -> Optional[Tuple[int, str, str]]:
+    """cmd.exe が読み直してパスを切る ``(部分の番号, 部分, 文字)``。無ければ None / the part and character cmd.exe would cut.
+
+    ``cmd[0]`` が .cmd/.bat の時だけ見る(.exe は cmd.exe を通らない)。部分ごとに、list2cmdline が " で囲むか
+    (空白かタブを含むか)で危ない文字が変わる。``cmd[0]`` は ``_CMD_SPECIAL_LAUNCHER`` で見る。
+    """
+    if not cmd or not _is_cmd_launcher(cmd[0]):
+        return None
+    for i, part in enumerate(cmd):
+        if i == 0:
+            special = _CMD_SPECIAL_LAUNCHER
+        elif " " in part or "\t" in part:       # list2cmdline と同じ条件で " で囲まれる / quoted by list2cmdline
+            special = _CMD_SPECIAL_QUOTED
+        else:
+            special = _CMD_SPECIAL
+        for ch in part:
+            if ch in special:
+                return i, part, ch
+    return None
+
+
+def _cmd_shim_would_split(cmd: Sequence[str]) -> bool:
+    """``cmd[0]`` が .cmd/.bat で、cmd.exe が読み直してパスを切る部分があるか / a .cmd/.bat launch cmd.exe would re-parse.
+
+    True の時は実行しない(fail-closed)。.exe は cmd.exe を通らないので対象外。
+    """
+    return _cmd_shim_problem(cmd) is not None
+
+
+def _mcp_unsafe_fields(problem: Tuple[int, str, str], m: Dict[str, str]) -> Dict[str, str]:
+    """断った理由の文に入れる値: 切れるパス・文字・JSON を足すファイル・入れ直す物 / fields for the refusal messages.
+
+    入れ直す物は、原因が claude.cmd 自身のパス(番号 0)なら Claude Code、他の部分なら Fullseye の入った環境。
+    What to reinstall: Claude Code when the cause is the claude.cmd path itself, else the Fullseye environment.
+    """
+    index, part, ch = problem
+    return {"path": part.replace("\r", "\\r").replace("\n", "\\n"), "ch": repr(ch), "file": _claude_json_shown(),
+            "move": m["mcp_move_claude"] if index == 0 else m["mcp_move_fullseye"]}
 
 
 def mcp_add_command() -> Optional[List[str]]:
-    """Claude Code 用の安全な MCP 登録コマンド / never import a cwd ``fullseye/`` directory."""
+    """Claude Code 用の MCP 登録コマンド(user スコープ・絶対パス)。``claude`` が無ければ None。
+
+    user スコープなので、どのフォルダで Claude Code を始めても繋がる。cwd の ``fullseye/`` は読まない。
+    User scope + absolute server path: works from any folder and any shell, activated or not.
+    """
     claude = _path_executable("claude")
     if not claude:
         return None
-    target = ["fullseye-mcp"] if _has_fullseye_mcp_script() else [sys.executable, "-P", "-m", "fullseye.mcp"]
-    return [claude, "mcp", "add", "fullseye", "--", *target]
+    return _claude_add_args(mcp_server_command(), claude)
 
 
 def _default_run(cmd: List[str]) -> int:
+    """コマンドを走らせる。Windows の .cmd/.bat は、``cmd[0]`` をいつも " で囲んだ 1 行で起動する。
+
+    cmd.exe は囲まれていない名前を、空白とタブの他に U+3000・U+00A0・``,`` ``;`` ``=`` でも切り、その手前の名前
+    (例えば隣の ``x.cmd``)を走らせる。list2cmdline は空白とタブの時しか囲まない。
+    On Windows a .cmd/.bat is started with ``cmd[0]`` always in double quotes: cmd.exe also splits an unquoted
+    command name at U+3000, U+00A0, ``,``, ``;`` and ``=``, which list2cmdline does not quote.
+    """
+    if sys.platform == "win32" and cmd and _is_cmd_launcher(cmd[0]):
+        return subprocess.call('"%s" %s' % (cmd[0], subprocess.list2cmdline(cmd[1:])))
     return subprocess.call(cmd)
 
 
@@ -650,6 +905,14 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
     # Tests and embedders must explicitly report Claude Code as present; never let a
     # host executable turn a fake setup run into a real ~/.claude.json mutation.
     mcp_cmd = mcp_add_command() if "ai" in uses and not info["mcp"] and info.get("claude", False) else None
+    # npm の claude.cmd は cmd.exe を通るので、パスに & などがあると cmd.exe がそこで切り、後ろを別のコマンドとして
+    # 走らせうる。その時は実行せず、JSON の手順だけを出す(fail-closed)。
+    # Never run a .cmd launcher whose arguments cmd.exe would re-parse; show the JSON instead.
+    mcp_problem = _cmd_shim_problem(mcp_cmd) if mcp_cmd else None
+    mcp_unsafe = mcp_problem is not None
+    why: Dict[str, str] = _mcp_unsafe_fields(mcp_problem, m) if mcp_problem else {}
+    if mcp_unsafe:
+        mcp_cmd = None
 
     plan = []
     if do_pip:
@@ -659,7 +922,9 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
     if do_rag:
         plan.append(m["p_rag"] % "~/.claude/skills")
     if mcp_cmd:
-        plan.append(m["p_mcp"])
+        plan.append(m["p_mcp"] % _claude_json_shown())
+    elif mcp_unsafe:                    # --dry-run でも理由が分かるように / the reason also shows in --dry-run
+        plan.append(m["p_mcp_unsafe"] % why)
     say()
     say(m["plan"])
     for p in plan or [m["nothing"]]:
@@ -712,6 +977,8 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
             done.append(m["fail_mcp"] % e)
             results.append(("mcp", "failed", str(e)))
             failures += 1
+    elif mcp_unsafe:
+        results.append(("mcp", "skipped", m["skip_mcp"] % why))
 
     if "ai" in uses and not info["mcp"]:
         say()
@@ -720,12 +987,16 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
             say("  " + m["mcp_auto"])
             say("  " + render_powershell_command(mcp_cmd))
         else:
-            say("  " + m["mcp_manual"])
-            say("  claude mcp add fullseye -- fullseye-mcp")
-            say("  or: " + render_powershell_command(
-                ("claude", "mcp", "add", "fullseye", "--", sys.executable,
-                 "-P", "-m", "fullseye.mcp")))
-            say('  {"mcpServers": {"fullseye": {"command": "fullseye-mcp", "args": []}}}')
+            say("  " + (m["mcp_cmd_unsafe"] % why if mcp_unsafe else m["mcp_manual"]))
+            target = mcp_server_command()
+            module = _mcp_module_command()
+            if not mcp_unsafe:      # 同じ claude.cmd を通る手書きのコマンドは出さない / it would hit the same cmd.exe
+                say("  " + render_powershell_command(_claude_add_args(target)))
+                if target != module:
+                    say("  or: " + render_powershell_command(_claude_add_args(module)))
+            # ASCII だけで書く: UTF-8 でない出力(cp932 など)でも、貼れば元のパスに戻る / survives any encoding
+            say("  " + json.dumps({"mcpServers": {"fullseye": {"command": target[0], "args": target[1:]}}},
+                                  ensure_ascii=True))
     if info["probes"]["gpu"]["installed"] is False and "python" in uses:
         say()
         say(m["gpu_note"])
@@ -759,7 +1030,7 @@ def main(argv: Optional[Sequence[str]] = None, *, input_fn: Optional[Callable[[s
     if "python" in uses:
         say("  - " + m["next_py"])
     if "ai" in uses:
-        say("  - " + m["next_ai"])
+        say("  - " + (m["next_ai_json"] % _claude_json_shown() if mcp_unsafe else m["next_ai"]))
     say("  - " + m["next_help"])
     return 1 if failures else 0         # 0 = 選んだ段が全部できた(または何も選ばなかった)/ 1 = 失敗した段がある
 

@@ -29,8 +29,11 @@ wheel ではノート本文の代わりに同梱の Studio help HTML(`studio_ass
 
 ## Claude Code への登録
 
+`fullseye setup` が user スコープに、サーバを絶対パスで登録する(どのフォルダ・activate していないシェルからでも繋がる)。
+手で登録する時は、`fullseye-rag` の最後の行や `fullseye-mcp --help` が出す同じ形のコマンドを使う:
+
 ```
-claude mcp add fullseye -- fullseye-mcp
+claude mcp add --scope user fullseye -- <fullseye-mcp の絶対パス>
 ```
 
 `pip install fullseye` した環境でも checkout でも同じ。checkout なら `docs/ops` の
@@ -39,7 +42,7 @@ claude mcp add fullseye -- fullseye-mcp
 クライアントはサーバをプロジェクトのフォルダ(cwd)で起動する。`fullseye-mcp` は console script の場所から起動するので、
 cwd の `fullseye/` や同名の `.py`(`scipy.py` など)を import の先頭に置かない。Python を直接指定する必要がある場合だけ、
 safe path の `-P` を付けて登録する:
-`claude mcp add fullseye -- py -3.11 -P -m fullseye.mcp`。
+`claude mcp add --scope user fullseye -- <python の絶対パス> -P -m fullseye.mcp`。
 裸の `python -m fullseye.mcp` は登録に使わない。MCP 側は、`-m` で実行された package が cwd / `PYTHONPATH` を問わず
 installed wheel または PEP 610 editable install の場所と一致しなければ起動を拒否する。ただし Python が最初に完全な偽
 `fullseye/` を選んだ場合、そのコードは MCP 側の検査より先に実行される。このため `fullseye-mcp` と `-P` のどちらかが入口である。
@@ -532,5 +535,5 @@ Function Hijacking(tool 選択の乗っ取り ASR 70〜100 %)—— と、TRIZ �
 公開する計画入口は `fullseye_plan`、`fullseye_describe`、`fullseye_choose` の3つだけである。
 未計測の制約は推測で補わず、fail-closedの理由として返す。`tools/list` に
 `{"profile":"minimal"}` を渡すか、`FULLSEYE_MCP_PROFILE=minimal`を設定すると実行に必要な11道具を公開する。
-`docs/mcp_context_benchmark.json`を生成する実測では、全24道具が4,497トークン、最小11道具が1,165トークンである。
+`docs/mcp_context_benchmark.json`を生成する実測では、全24道具が4,611トークン、最小11道具が1,165トークンである。
 未検証の設計パターンと重複した計画入口はMCP一覧に出さない。

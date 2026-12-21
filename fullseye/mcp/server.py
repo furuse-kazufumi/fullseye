@@ -201,21 +201,22 @@ TOOLS: dict[str, dict] = {
                                       }}},"required":["candidates"],"additionalProperties":False}},
     "fullseye_search_ops": {
         "description": (
-            "fullseye の op を探す。名前・HALCON 名・カテゴリ・次元の部分一致。"
+            "fullseye の op を名前の一部で探す。名前・HALCON 名・カテゴリ・次元・層の部分一致で、英語の識別子だけを見る(例: gauss、telecentric)。"
             "返り値の sources が出どころ: index=機械可読索引 / registry=fullseye_apply で"
             "実行できる / ledger=型付き台帳 / note=知識層ノートあり / facade=import fullseye で"
-            "呼べる関数。by_sources に層別の内訳が出る。"),
+            "呼べる関数。by_sources に層別の内訳が出る。日本語ややりたい事の文では当たらないので fullseye_find_ops を使う。0 件は op が無いという意味ではない。truncated が真なら limit(既定 20、最大 100)を上げる。"
+            "層の名前にも当たる(例: edge は ledger に含まれ、台帳の op が全部当たる)。total が最大を大きく超える時は、limit でなく語を足すか source・in_sort で絞る。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "maxLength": 200,
-                          "description": "空白区切りの語。全部含む op が該当"},
+                          "description": "空白かカンマで区切った英語の語。全部の語を含む op が該当"},
                 "in_sort": {"type": "string", "description": _SORT_DESC},
                 "out_sort": {"type": "string", "description": _SORT_DESC},
                 "dim": {"type": "string", "description": "operator dimension (2d / 3d / optics / piv)"},
                 "source": {"type": "string", "enum": list(SOURCES),
                            "description": "この層に居る op だけに絞る"},
-                "limit": {"type": "integer", "minimum": 1, "maximum": MAX_SEARCH_LIMIT},
+                "limit": {"type": "integer", "minimum": 1, "maximum": MAX_SEARCH_LIMIT, "description": "返す行の数(既定 20)"},
             },
             "additionalProperties": False,
         },
@@ -223,7 +224,7 @@ TOOLS: dict[str, dict] = {
     "fullseye_find_ops": {
         "description": (
             "やりたい事の言葉(日本語・英語・中文・한국어・Deutsch・हिन्दी)で op を探し、順位・要約・ノートの場所と"
-            "次の呼び出しの骨格を返す(MCP で走らない op は理由つき)。直接 0 件なら英語の言い換えと型の同義語で引き直す(retry_ops)。"),
+            "次の呼び出しの骨格を返す(MCP で走らない op は理由つき)。op は数千本あり、全部を並べる道具は無いのでここで探す。直接 0 件で、決まった現場の言い方か in_sort・out_sort がある時だけ、英語の言い換えと型の同義語で引き直す(retry_queries・retry_ops)。0 件は op が無いという意味ではない。言い換える・英語にする・limit(最大 100)を上げる。名前の一部が分かっているなら fullseye_search_ops。"),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -5070,6 +5071,16 @@ def _arg_parser():
     ``--help`` waited for stdio input; now help exits 0, unknown arguments exit 2, and no arguments run the server.
     """
     import argparse
+    try:        # setup と同じ組み立て(user スコープ・絶対パス)/ the same commands `fullseye setup` shows (F2)
+        from fullseye.setup_cmd import claude_register_commands
+        register = claude_register_commands()
+    except Exception:       # noqa: BLE001 -- the help must still print
+        register = ["fullseye setup"]
+    epilog = ["register it with Claude Code (user scope, absolute path; `fullseye setup` runs this):",
+              "  " + register[0]]
+    for command in register[1:]:
+        epilog += ["or, with Python safe-path mode:", "  " + command]
+    epilog += ["try it without a client:", "  fullseye-mcp --demo"]
     ap = argparse.ArgumentParser(
         prog="fullseye-mcp",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -5077,12 +5088,7 @@ def _arg_parser():
                      "With no arguments it runs as an MCP stdio server: it waits for messages on stdin\n"
                      "(newline-delimited JSON, or Content-Length framing) and answers on stdout until EOF.\n"
                      "An MCP client starts it; typed at a terminal it just waits for input."),
-        epilog=("register it with Claude Code:\n"
-                "  claude mcp add fullseye -- fullseye-mcp\n"
-                "or, with Python safe-path mode:\n"
-                '  claude mcp add fullseye -- "%s" -P -m fullseye.mcp\n'
-                "try it without a client:\n"
-                "  fullseye-mcp --demo" % (sys.executable or "python")))
+        epilog="\n".join(epilog).replace("%", "%%"))
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--demo", action="store_true",
                    help="start a server, run a short scripted session against it, print it and exit")

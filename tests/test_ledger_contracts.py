@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""型付き台帳の**全 op**(索引の ledger 層、2,130 本)に契約の門を立てる。
+"""型付き台帳の**全 op**(索引の ledger 層、0.6.0 で 2,130 本、1.3.1 で 2,889 本)に契約の門を立てる。
 
 ★2026-10-11: 変異探針(わざと壊した op を各層へ差し込み、どのテストが捕まえるかを
 数えた)で、**tb_* に橋の無い台帳 op はほぼ無検査**だと分かった。橋のある op は橋経由で

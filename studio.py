@@ -19001,8 +19001,10 @@ def build_window(model=None, start_mode="pipeline"):
     }
 
     def _open_pipe_path(path):
+        """Open a saved pipeline. True = opened, False = refused (the error was shown), None = the user kept the
+        unsaved work. / 開けたら True、断ったら False(エラーは表示済み)、未保存を残すと答えたら None。"""
         if not confirm_discard(tr("Open pipeline")):
-            return
+            return None
         try:
             from json_strict import read_untrusted
             data = read_untrusted(path, label="pipeline JSON")
@@ -19015,7 +19017,7 @@ def build_window(model=None, start_mode="pipeline"):
         except Exception as e:
             # load_dict validates into a temporary list before assigning, so the
             # pipeline currently on screen survives a bad file untouched.
-            report_error("Could not open pipeline", e, open_path=path, file_kind="pipeline"); return
+            report_error("Could not open pipeline", e, open_path=path, file_kind="pipeline"); return False
         state["pipe_path"] = os.path.abspath(path)
         state["dirty"] = False                            # freshly loaded == matches the file
         state["sample_stages"] = None                     # 基準はファイル
@@ -19075,6 +19077,7 @@ def build_window(model=None, start_mode="pipeline"):
                 code_status.setText("ready")                 # directive が無いファイルは従来どおり
         if state.get("input_pending"):
             view.set_notice(_pending_notice())                # sync_program clears its own stale-result notice
+        return True
     win._open_pipe_path = _open_pipe_path
     win._refresh_stage_list = refresh_stage_list
 
@@ -20929,16 +20932,127 @@ def build_window(model=None, start_mode="pipeline"):
 
 
 _USAGE = """usage: fullseye-studio [-h] [--version] [--install-shortcuts [--desktop] | --remove-shortcuts]
+                       [--] [FILE ...]
 
 Fullseye Studio - an HDevelop-style IDE for the operator library (PySide6).
 Runs the GUI. On a machine without a display set QT_QPA_PLATFORM=offscreen
 (headless smoke) or use the CLI: fullseye --help.
+
+  FILE                  open at start: an image, a saved pipeline (.json) and/or a Python
+                        program (.py; it is opened, never run). At most one of each kind.
+                        Checked before the window opens (exit 2, nothing is opened): each
+                        path exists, is a file, and is one of these kinds. A file that
+                        passes this check but cannot be read is reported in the window.
+  --                    every argument after it is a FILE, also one whose name starts
+                        with '-' (or write it as ./-name)
 
   --install-shortcuts   add 'Fullseye Studio' to the Start menu (Windows) / application
                         menu (Linux); runs without a console window. Safe to repeat.
   --desktop             with --install-shortcuts: also put a shortcut on the desktop
   --remove-shortcuts    remove what --install-shortcuts created
 """
+
+
+def _plan_startup_paths(paths):
+    """Sort command-line files into ``{"image"|"pipeline"|"python": absolute path}`` before any Qt object exists.
+
+    Returns ``(plan, None)`` or ``(None, message)``. Fail-closed: a missing path, a folder, a kind Studio does not open
+    from the command line, or two files of one kind is refused as a whole; nothing is opened and nothing is run.
+    コマンドラインのファイルを Qt を起こす前に種類別に振り分ける。1 つでも不正なら全部断る(開かない・実行しない)。"""
+    import studio_project
+    plan, given = {}, {}
+    for raw in paths:
+        if not raw.strip():
+            return None, "an empty file name was given"
+        # A file of this literal name wins: on Windows expanduser() turns `~name.png` into a path under the users'
+        # folder, and the file in the current folder was refused as missing. / 実在する名前を先に見る。
+        full = os.path.abspath(raw if os.path.exists(raw) else os.path.expanduser(raw))
+        if not os.path.exists(full):
+            return None, "no such file: %s" % raw
+        if os.path.isdir(full):
+            return None, "%s is a folder; open a file (a folder is opened from Studio's Project panel)" % raw
+        kind = studio_project.classify_file(full, IMAGE_FILE_EXTS)
+        if kind not in ("image", "pipeline", "python"):
+            why = _why_json_is_not_a_pipeline(full) if os.path.splitext(full)[1].lower() == ".json" else None
+            return None, ("cannot open %s from the command line (%s); give an image, a pipeline .json or a .py program"
+                          % (raw, why or "%s file" % kind))
+        if kind in plan:
+            return None, "two %s files given (%s and %s); give at most one of each kind" % (kind, given[kind], raw)
+        plan[kind], given[kind] = full, raw
+    return plan, None
+
+
+def _why_json_is_not_a_pipeline(path):
+    """Why a ``.json`` named on the command line is not a saved pipeline, in one phrase (FC-1, 2026-12-20).
+
+    The check used to say "(params file)" for a pipeline with a syntax error too, which hid the cause. The file is
+    read only up to the same size limit the check uses; nothing is opened or run.
+
+    It reads the JSON through the same bounded reader as ``studio_project.classify_file``
+    (``json_safety._loads_limited``), so the reason matches what the classifier refused: the 2 MiB size limit, a
+    duplicate key, nesting deeper than 64 levels or a ``NaN``/``Infinity`` constant are named as such instead of
+    "without a 'stages' list" (F1, 2026-12-21).
+    コマンドラインの .json がパイプラインでない理由を 1 句で(壊れた JSON は行と列、形の違い、大きさの上限)。
+    分類と同じ上限つきの読み込みを使い、大きさ・重複キー・深さ・NaN で断った時はその理由を言う。"""
+    import json
+    import json_safety
+    import studio_project
+    read_limit = studio_project.JSON_CLASSIFICATION_MAX_BYTES
+    limit = min(read_limit, json_safety.MAX_JSON_BYTES)      # what classify_file accepts in effect / 実効の上限
+    too_big = "larger than the {:,}-byte limit for a pipeline file".format(limit)
+    try:
+        size = os.path.getsize(path)
+        if size > read_limit:
+            return too_big
+        with open(path, "rb") as fh:
+            text = fh.read(read_limit + 1).decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return "not UTF-8 text"
+    except OSError as e:
+        return "could not be read: %s" % (e.strerror or type(e).__name__)
+    label = "pipeline JSON"
+    try:
+        value = json_safety._loads_limited(text, label=label)
+    except json.JSONDecodeError as e:
+        return "not valid JSON: %s at line %d, column %d" % (e.msg, e.lineno, e.colno)
+    except ValueError as e:
+        msg = str(e)
+        if msg.startswith(label + " is ") and "bytes; limit is" in msg:
+            return too_big
+        if msg.startswith("duplicate key ") and msg.endswith(" in JSON object"):
+            return "JSON with a duplicate key %s" % msg[len("duplicate key "):-len(" in JSON object")][:60]
+        if msg.startswith(label + " nesting is"):
+            return "JSON nested deeper than the limit of %d levels" % json_safety.MAX_JSON_DEPTH
+        if msg.startswith("JSON constant "):
+            return "not valid JSON: the constant %s is not allowed" % msg[len("JSON constant "):].split(" ")[0][:20]
+        return "not valid JSON"
+    except RecursionError:
+        return "not valid JSON"
+    if isinstance(value, dict):
+        k = value.get("fullseye_kind")
+        if isinstance(k, str) and k != "pipeline":
+            return "JSON of kind %r, not a saved pipeline" % k[:40]
+        if "stages" in value and not isinstance(value.get("stages"), list):
+            return "JSON, but 'stages' is not a list, so it is not a saved pipeline"
+        return "JSON without a 'stages' list, not a saved pipeline"
+    return "JSON %s, not a saved pipeline (a pipeline is an object with a 'stages' list)" % (
+        "array" if isinstance(value, list) else "value")
+
+
+def _open_startup_paths(win, plan):
+    """Open the planned files through the same doors the Project panel uses; returns the kinds that were not opened.
+
+    Order: pipeline, program, image - so a file given on the command line replaces the input a pipeline remembers.
+    A door returns True when it opened the file, False when it refused it (the error is shown), and the pipeline door
+    None when the user kept unsaved work; anything but True counts as not opened (HO-1, 2026-12-20).
+    プロジェクトのパネルと同じ入口で開く。画像を最後にして、パイプラインが覚えている入力より指定を優先する。
+    True 以外(断った・未保存を残した)は開いていない種類として返す。"""
+    doors = (("pipeline", "_open_pipe_path"), ("python", "_open_python_file"), ("image", "_load_image_path"))
+    failed = []
+    for kind, attr in doors:
+        if kind in plan and getattr(win, attr)(plan[kind]) is not True:
+            failed.append(kind)
+    return failed
 
 
 def _install_qt_message_handler(QtCore):
@@ -20982,6 +21096,12 @@ def main(argv=None) -> int:
                 print(hint)
         except Exception:       # noqa: BLE001 -- a hint must never block Studio
             pass
+    # `--` ends the options: every argument after it is a file, also one whose name starts with '-' (FC-2).
+    # `--` 以降は全部ファイル(名前が - で始まる物も開ける)。
+    _after = []
+    if "--" in argv:
+        _i = argv.index("--")
+        argv, _after = argv[:_i], argv[_i + 1:]
     if any(a in ("-h", "--help") for a in argv):
         print(_USAGE, end="")
         return 0
@@ -20989,7 +21109,27 @@ def main(argv=None) -> int:
         print("fullseye-studio %s" % api.__version__)
         return 0
     _sc_flags = {"--install-shortcuts", "--remove-shortcuts", "--desktop"}
-    if argv and set(argv) <= _sc_flags:
+    _flags = [a for a in argv if a.startswith("-")]
+    _paths = [a for a in argv if not a.startswith("-")] + _after
+
+    def _unknown(args):
+        _m = "unknown argument(s): %s" % " ".join(args)
+        _files = [a for a in args if a not in _sc_flags and os.path.isfile(a)]
+        if _files:
+            _m += ("\n(to open a file whose name starts with '-', write ./%s or put -- before it)" % _files[0])
+        return _m
+    if _paths and _flags:
+        _msg = ("%s cannot be combined with file paths" % " ".join(_flags) if set(_flags) <= _sc_flags
+                else _unknown(_flags))
+        print(_USAGE + "fullseye-studio: " + _msg, file=sys.stderr)
+        return 2
+    _plan = {}
+    if _paths:
+        _plan, _err = _plan_startup_paths(_paths)
+        if _err:
+            print("fullseye-studio: " + _err, file=sys.stderr)
+            return 2
+    if argv and not _paths and set(argv) <= _sc_flags:
         if "--install-shortcuts" in argv and "--remove-shortcuts" in argv:
             print("fullseye-studio: --install-shortcuts and --remove-shortcuts cannot be used together", file=sys.stderr)
             return 2
@@ -20998,8 +21138,8 @@ def main(argv=None) -> int:
             return 2
         from fullseye import shortcuts as _shortcuts
         return _shortcuts.run_cli("--install-shortcuts" in argv, desktop="--desktop" in argv)
-    if argv:
-        print(_USAGE + "fullseye-studio: unknown argument(s): %s" % " ".join(argv), file=sys.stderr)
+    if argv and not _paths:
+        print(_USAGE + "fullseye-studio: " + _unknown(argv), file=sys.stderr)
         return 2
     if (sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY")
             and not os.environ.get("QT_QPA_PLATFORM")):
@@ -21050,6 +21190,18 @@ def main(argv=None) -> int:
         # M2: 最初の画面は同梱の coins。show 後に読んで状態欄との重なりを避ける。
         # Open the bundled coins sample after show() so the status widgets keep their layout.
         win._first_launch_scene()
+        if _plan:
+            # Files named on the command line. A door reports a read error itself; a kind that still did not open
+            # (e.g. the user kept unsaved work on screen) is said here, not dropped (HO-1, 2026-12-20).
+            # 開けなかった種類は黙って捨てない(読めない理由は各入口が窓に出す)。
+            _failed = _open_startup_paths(win, _plan)
+            if _failed:
+                _note = "not opened: " + ", ".join(os.path.basename(_plan[k]) for k in _failed)
+                print("fullseye-studio: " + _note, file=sys.stderr)
+                try:
+                    win._flash(tr("not opened: %s") % ", ".join(os.path.basename(_plan[k]) for k in _failed))
+                except Exception:       # noqa: BLE001 - the stderr line above already says it
+                    pass
         return app.exec()
     except (ImportError, OSError, UnicodeError) as exc:
         from fullseye import startup_errors

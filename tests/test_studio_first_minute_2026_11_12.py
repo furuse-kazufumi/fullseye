@@ -214,6 +214,7 @@ PENDING_ROWS -= 1    # 2026-12-06 UX-L2d: 古い行の整理で 1 行減った(�
 PENDING_ROWS += 16   # 2026-12-08: Open image/Open pipeline を移して -2。12-09 FIXK: tr() 済みで日本語行が無かった 18 文を足して +18
 PENDING_ROWS -= 3    # 2026-12-11: Export / folder batch / Run batch は 6 言語訳が strings にあるため pending から移した
 # 2026-12-10: レポート用コピーの 3 文は 6 言語訳を付けて strings へ移した。
+PENDING_ROWS += 1    # 2026-12-20 1.3.1 HO-1: 開けなかったファイルの「not opened: %s」(ステータスバー)
 
 
 # --------------------------------------------------------------------------- #

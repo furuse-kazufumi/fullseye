@@ -78,9 +78,23 @@ recipes, examples, exhibits and literature.  A PyPI wheel provides the compact
 catalog and retrieval indexes, packaged examples and Studio help; clone the repository
 when the full per-operator note corpus is needed.
 
-When the `claude` command is on `PATH`, setup registers MCP by default.  It uses
-`claude mcp add fullseye -- fullseye-mcp` if that console script is installed; until
-then it uses the safe fallback `claude mcp add fullseye -- python -P -m fullseye.mcp`.
+When the `claude` command is on `PATH`, setup registers MCP by default in the Claude
+Code user scope (the top-level `mcpServers` in `~/.claude.json`, or in
+`$CLAUDE_CONFIG_DIR/.claude.json` when `CLAUDE_CONFIG_DIR` is set), so it works from every
+folder.  It runs `claude mcp add --scope user fullseye -- <absolute path of fullseye-mcp>`
+when that console script is next to the running Python; otherwise it uses the safe
+fallback `claude mcp add --scope user fullseye -- <absolute path of python> -P -m fullseye.mcp`.
 `-P` prevents a project-local directory named `fullseye/` from taking over the import.
 If Claude Code is not installed, setup prints that command and changes no Claude
 configuration.
+
+On Windows, Claude Code installed with npm starts through `claude.cmd`, and `cmd.exe`
+reads its arguments again.  If a path that setup would pass has a character `cmd.exe`
+treats specially (for example `&` or `^` in a folder name without a space, or `%`, `!` or
+`"` anywhere), setup does not run `claude.cmd`.  It names the path and the character and
+prints a JSON entry instead.  Add what is inside its `"mcpServers"` to the top-level
+`"mcpServers"` in `~/.claude.json` (or `$CLAUDE_CONFIG_DIR/.claude.json`); Claude Code does
+not read MCP servers from `settings.json`.  Or reinstall Claude Code (when the path is
+that of `claude.cmd`) or the Python environment that has Fullseye in a folder without
+that character, and run setup again.  `claude.exe` from the native installer does not go
+through `cmd.exe` and is registered as before.

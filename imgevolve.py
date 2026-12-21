@@ -241,11 +241,24 @@ def cmd_ops(a):
         except argparse.ArgumentTypeError as exc:
             print("%s: error: %s" % (_prog(), exc), file=sys.stderr)
             raise SystemExit(2) from None
+    if a.include_ledger and a.image_only:
+        # Opposite requests. --image-only used to win without a word. / 逆向きの 2 つの旗は黙って片方を勝たせない。
+        print("%s: error: --include-ledger and --image-only cannot be used together "
+              "(the first adds the typed-ledger ops, the second leaves them out)" % _prog(), file=sys.stderr)
+        raise SystemExit(2)
     rows = _all_ops()
     ledger = _api.ledger_rows()
     kw = _api._fold(a.search or "")                      # 大小とアクセントを畳む(GenSpark N85 / N132)
 
-    shown = rows + (ledger if a.include_ledger else [])
+    # A search or a sort filter looks in every tier: "0 ops match" must never be a statement about the image vocabulary
+    # alone (2026-12-18: `ops --search telecentric` said 0 while 7 ops exist; 2,889 of 3,853 ops are typed-ledger).
+    # A plain listing keeps the image vocabulary, and says how many ops it leaves out.
+    # 検索語や型の絞り込みがあれば全層を探す。素の一覧だけは従来の画像の語彙で、省いた件数を示す。
+    # A blank search word (`--search " "`) is not a filter: it lists the image vocabulary, as it did in 1.3.0.
+    # 空白だけの検索語は絞り込みに数えない(1.3.0 と同じ一覧)。照合そのものは変えない。
+    _filtered = bool(kw.strip() or a.sort)
+    _all_tiers = bool(a.include_ledger or _filtered) and not a.image_only
+    shown = rows + (ledger if _all_tiers else [])
     def _hit(r):
         if a.sort:
             from fullseye.opsearch import normalize_sort
@@ -258,17 +271,31 @@ def cmd_ops(a):
         return not kw or kw in _api._fold(
             r["name"] + " " + (r["halcon"] or "") + " " + (r["category"] or ""))
 
-    for r in sorted(shown, key=lambda r: (r["tier"], r["in_sort"] or "", r["name"])):
+    # The image vocabulary first, in the 1.3.0 order; typed-ledger rows after it. Sorting on the tier name alone put
+    # "ledger" before "nary" / "registry", so once a search looked in every tier, `ops --search gaussian | head` showed
+    # 13 ledger rows before `gaussian` (RV-REG-1). / 画像の語彙を 1.3.0 の順で先に、台帳の行はその後に。
+    for r in sorted(shown, key=lambda r: (r["tier"] == "ledger", r["tier"], r["in_sort"] or "", r["name"])):
         if not _hit(r):
             continue
         print("%-26s %-8s->%-8s  halcon=%-24s [%s/%s]"
               % (r["name"], r["in_sort"] or "-", r["out_sort"] or "-", r["halcon"] or "-",
                  r["tier"], r["category"]))
-    print("--- %d ops match ---" % sum(1 for r in shown if _hit(r)))
-    if not a.include_ledger:
+    n_shown = sum(1 for r in shown if _hit(r))
+    print("--- %d ops match ---" % n_shown)
+    if not _all_tiers:
         hidden = sum(1 for r in ledger if _hit(r))
         if hidden:
-            print("--- %d typed-ledger matches omitted; rerun with --include-ledger ---" % hidden)
+            # The note names the step that works for THIS command line, and the count that step will print.
+            # (1.3.1 as first built told an --image-only search to add --include-ledger or --search: both were no-ops.)
+            # 添え書きは、今の指定で実際に効く手段と、その時に出る件数を言う。
+            if a.image_only and _filtered:
+                step = "remove --image-only to list all %d"
+            elif a.image_only:
+                step = "replace --image-only with --include-ledger to list all %d"
+            else:
+                step = "add --include-ledger to list all %d, or give --search <word> to look in every tier"
+            print("--- %d more ops are in the typed ledger (not listed here); %s ---"
+                  % (hidden, step % (n_shown + hidden)))
     return 0
 
 
@@ -883,26 +910,13 @@ class _CliArgumentParser(argparse.ArgumentParser):
         super().error(message)
 
 
-def _main() -> int:
-    _tolerate_unencodable_output()
-    _auto_register_studio_shortcut(sys.argv[1:])
+def _argument_parser(command="") -> argparse.ArgumentParser:
+    """通常の CLI 引数を定義する / Define the main CLI arguments."""
+    from fullseye import first_run
+
     # ★help の実行例(2026-09-19、GenSpark 第 6 報 N9 / K2): 配布物では console_script `fullseye` が入口で、
     # `py -3.11 imgevolve.py` は checkout 専用の綴り。呼ばれ方に合わせて例文を書き換える。
     # ★利用者向けの名乗りは fullseye(imgevolve は旧作業名)。checkout 開発者向けの綴りは epilog にだけ残す。
-    # ★2026-11-12: 引数なしは「必須引数が無い」エラー(rc=2)でなく、次に何をするかの案内を出す(rc=0)。
-    #   `fullseye setup` は対話的な初期設定(fullseye/setup_cmd.py)。自前の argparse に丸ごと渡す。
-    if len(sys.argv) == 1:
-        from fullseye import setup_cmd as _sc
-        # 大容量の optional backend は勝手に始めず、初回通常コマンドには明示入口だけを 1 行で出す。
-        # Never begin a large optional install from a normal first command: print its explicit one-line entry only.
-        print(_sc.full_install_hint(_sc.detect_lang()) or "fullseye setup --yes")
-        return 0
-    if sys.argv[1] == "setup":
-        from fullseye import setup_cmd as _sc
-        return _sc.main(sys.argv[2:])
-    if sys.argv[1] == "doctor":
-        from fullseye import doctor as _doctor
-        return _doctor.main(sys.argv[2:])
     ap = _CliArgumentParser(prog=_prog() if _prog().startswith("python -m") else None,
                                  description=__doc__.replace("py -3.11 imgevolve.py", _prog())
                                  .replace("imgevolve — single CLI", "fullseye — single CLI", 1),
@@ -912,7 +926,7 @@ def _main() -> int:
     import api as _api
     # The index generator runs before OP_GRAPH is generated; avoid making that
     # maintenance entry point depend on a later generated file.
-    if sys.argv[1] == "index":
+    if command == "index":
         sort_choices = "generated operator vocabulary"
         category_choices = "mesh, volume, reference, image"
     else:
@@ -927,16 +941,29 @@ def _main() -> int:
     #   rc=2(unrecognized arguments)だった。`list` は既定の動作と同じなので、語として受けて同じものを出す。
     p.add_argument("action", nargs="?", choices=["list"], default="list",
                    help="`list` (the default; accepted for symmetry with `fullseye algo list`)")
-    p.add_argument("--search", default="")
+    p.add_argument("--search", default="",
+                   help="part of an op name, HALCON name or category (case and accents ignored); looks in every tier"
+                        " / 名前・HALCON 名・分類の部分一致(全層を探す)")
     p.add_argument("--sort", type=str, default="",
                    help="input sort (choices: %s)" % sort_choices)
     p.add_argument("--include-ledger", action="store_true",
-                   help="型付き台帳の op も並べる(既定は画像の語彙だけ)")
+                   help="list the typed-ledger ops too (--search and --sort already look in every tier)"
+                        " / 型付き台帳の op も並べる(--search / --sort を付けた時は既定で全層を探す)")
+    # `--i` was an unambiguous argparse prefix of --include-ledger until --image-only arrived (1.3.1). Kept working,
+    # not advertised. / 1.3.0 で通った省略形 --i を通す(--image-only が増えて曖昧になった)。
+    p.add_argument("--i", dest="include_ledger", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--image-only", action="store_true",
+                   help="keep to the image vocabulary (registry and n-ary), also with --search / --sort;"
+                        " not with --include-ledger / 画像の語彙(レジストリと n-ary)だけを探す・並べる")
     p.set_defaults(fn=cmd_ops)
 
     p = sub.add_parser("has", help="is a HALCON op implemented + how to call it")
     p.add_argument("op")
     p.set_defaults(fn=cmd_has)
+
+    p = sub.add_parser("guide", help="first-run guide, agent instructions and MCP configuration")
+    first_run.add_arguments(p)
+    p.set_defaults(fn=first_run.show)
 
     p = sub.add_parser("apply", help="apply one operator to an image (n-ary ops such as add_image: add --input2)")
     p.add_argument("op"); p.add_argument("inp"); p.add_argument("out")
@@ -1020,7 +1047,36 @@ def _main() -> int:
     p.add_argument("rest", nargs="*", help=argparse.SUPPRESS)
     p.set_defaults(fn=lambda a: __import__("fullseye.doctor", fromlist=["main"]).main(a.rest))
 
-    a = ap.parse_args()
+    return ap
+
+
+def _main() -> int:
+    _tolerate_unencodable_output()
+    argv = sys.argv[1:]
+    if argv[:1] == ["guide"]:
+        from fullseye import first_run
+
+        # 表示専用の入口では登録を起動しない / Keep the guide a read-only entry point.
+        parser = _CliArgumentParser(prog="fullseye guide")
+        first_run.add_arguments(parser)
+        return first_run.show(parser.parse_args(argv[1:]))
+    _auto_register_studio_shortcut(argv)
+    # ★2026-11-12: 引数なしは「必須引数が無い」エラー(rc=2)でなく、次に何をするかの案内を出す(rc=0)。
+    # `fullseye setup` は対話的な初期設定(fullseye/setup_cmd.py)。自前の argparse に丸ごと渡す。
+    if not argv:
+        from fullseye import first_run, setup_cmd
+
+        first_run.emit(first_run.welcome(setup_cmd.detect_lang()) + "\n")
+        return 0
+    if argv[0] == "setup":
+        from fullseye import setup_cmd
+
+        return setup_cmd.main(argv[1:])
+    if argv[0] == "doctor":
+        from fullseye import doctor
+
+        return doctor.main(argv[1:])
+    a = _argument_parser(argv[0]).parse_args(argv)
     return a.fn(a)
 
 
