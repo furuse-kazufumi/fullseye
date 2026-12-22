@@ -5,6 +5,12 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.2 — Unreleased
+
+### Optical drawings (`optdraw`): the fixes that the 1.3.1 notes promised
+
+- Projected sections (`noncoaxial_drawing`, which `lens_section_drawing` uses for a prescription with a mirror, tilt or decentre and for any `raytrace3d.noncoaxial_system`) now check the edge thickness at the clear aperture, as the section does: the minimum over 72 rim azimuths of the distance between neighbouring glass surfaces, projected on the element axis. Zero or less raises `ValueError` naming the records and the thickness; before, such a prescription was drawn with crossing outlines. A centred system gives the same number as the section (1.931 mm on a 51.68 / 5 mm BK7 biconvex with a 12.5 mm semi-aperture), the 1.3.1 example systems still draw, and `values["edge_thickness"]` lists the measured edges (`tests/test_optdraw_fix132_2026_12_22.py`). The section of a centred `raytrace.lens_system` table still refuses only a negative edge.
+
 ## 1.3.1 — 2026-12-21
 
 ### `fullseye ops`: a search looks in every tier

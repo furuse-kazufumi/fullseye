@@ -483,7 +483,10 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
     平面の ``R`` は ``lens_system`` の規約どおり ``inf``、無焦点の系(両側テレセン)の ``efl`` / ``bfl`` も ``inf``
     (非有限は契約。図には描かず、描かなかった寸法の名前を ``dimensions_skipped`` に残す)。
     鏡・傾き・偏心のある処方(と ``raytrace3d.noncoaxial_system`` の系)は ``noncoaxial_drawing`` に回す(折り返した系の
-    断面図)。★縁の厚さが負になる処方は ValueError。
+    断面図)。★縁の厚さが負になる処方は ValueError(この関数では有効径で。``noncoaxial_drawing`` へ回した投影図
+    では有効径の縁で 0 以下を断る —— 同じ op のどちらの道でも、作れない処方は描かない)。
+    / A prescription whose edge thickness is negative at the clear aperture raises ValueError; a section handed to
+    ``noncoaxial_drawing`` refuses an edge thickness of zero or less at the clear aperture.
     """
     op = "lens_section_drawing"
     if isinstance(system, dict) and system.get("kind") == "noncoaxial_system":
@@ -1717,7 +1720,17 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
 
     寸法: 装置の占有の幅 ``W`` と高さ ``H``(面・像面・光線の外接矩形)。注記: 光路長(第 1 面 → 像面の軸の長さ)、
     折り返しの角度。``values``: ``path_length`` / ``footprint`` / ``fold_angles_deg`` / 面ごとの大域の頂点
-    ``surfaces`` / 光線の大域の折れ線 ``rays`` / ``image_center``。
+    ``surfaces`` / 光線の大域の折れ線 ``rays`` / ``image_center`` / 群の隣り合う面の縁の厚さ ``edge_thickness``。
+
+    ★縁の厚さ: ガラスの群の隣り合う面の、有効径の縁の点(局所の方位 72 本)の差を素子の軸(面の入口の座標系の
+    z = 光の進む向き)へ射影した長さの最小。0 以下(作れない処方)は理由つきの ValueError —— 傾き・偏心の無い系
+    では ``lens_section_drawing`` の有効径での縁の厚さと同じ数。傾いた面では方位ごとの縁の点の組で近似する
+    (くさびの最も薄い所を見るための検査で、機械の図面の厚さの定義ではない)。重ねる系(*overlays*)は光線だけを
+    描くので検査しない。
+    / Edge thickness: the minimum over 72 azimuths of the rim points (clear aperture) of neighbouring surfaces of a
+    glass group, differenced and projected on the element axis. Zero or less raises ValueError. Centred, it equals
+    the section's edge thickness at the clear aperture; tilted, it pairs rim points by azimuth (an approximation
+    that finds the thin side of a wedge). Overlays draw rays only and are not checked.
     """
     op = "noncoaxial_drawing"
     import raytrace3d as R3
@@ -1791,6 +1804,37 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         R = 1.05 * max(sd[k] for k in g)
         for k in g:
             r_out[k] = R
+    # 縁の厚さ: 断面図と同じく有効径で、群の隣り合う面の縁の点の差を素子の軸(面 a の入口の座標系の z = 光の
+    #   進む向き)へ射影した長さ。傾き・偏心があると縁で厚さが変わるので、縁を 72 の方位で見て最小を取る。
+    #   0 以下(作れない処方)は ValueError。 / Edge thickness: as in the section, at the clear aperture; the rim
+    #   points of neighbouring surfaces of a group, differenced and projected on the element axis (z of the frame
+    #   surface a is entered in = the direction of travel), minimum over 72 azimuths. Zero or negative raises.
+    phis = np.linspace(0.0, 2.0 * math.pi, 72, endpoint=False)
+
+    def rim(k, h):
+        r = recs[k]
+        c = 0.0 if r["R"] == RT.INF else 1.0 / r["R"]
+        z = float(RT._sag(np.array([h * h]), c, r["k"], r["asph"])[0])
+        if not math.isfinite(z):
+            raise ValueError("%s: record %d sag is not finite at its semi-diameter %.4g" % (op, k, h))
+        loc = np.stack([h * np.cos(phis), h * np.sin(phis), np.full(len(phis), z)], 1)
+        Rm, o = lay["poses"][k]
+        return loc @ Rm.T + o
+
+    edge_t = []
+    for g in groups:
+        for a, b in zip(g[:-1], g[1:]):
+            u = lay["entry"][a][0][:, 2]
+            th = (rim(b, sd[b]) - rim(a, sd[a])) @ u
+            j = int(np.argmin(th))
+            if not th[j] > 0.0:
+                raise ValueError("%s: records %d-%d (%s-%s): the edge thickness %.4g mm at the clear aperture "
+                                 "(azimuth %.0f deg) is not positive — the element cannot be made (thicken it or "
+                                 "reduce the aperture)"
+                                 % (op, a, b, _ascii_label(recs[a]["label"], "S%d" % (pos[a] + 1)),
+                                    _ascii_label(recs[b]["label"], "S%d" % (pos[b] + 1)), float(th[j]),
+                                    math.degrees(phis[j])))
+            edge_t.append({"records": [a, b], "edge_thickness_mm": float(th[j])})
 
     def to2(P):
         P = np.asarray(P, float)
@@ -1975,7 +2019,8 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         sh.text((x0, ytab - 1.7 * th * k), ln, height=th, tag="spec:%d" % k)
     values = {"path_length": path_len, "footprint": [W, H], "fold_angles_deg": folds, "surfaces": surf_rec,
               "rays": rays_rec, "rays_vignetted": n_vig, "image_center": oi.tolist(), "fields": [list(f) for f in flds],
-              "view": view, "scale": s, "horizontal": "z", "rotate_deg": int(rotate_deg), "overlays": ov_rec}
+              "view": view, "scale": s, "horizontal": "z", "rotate_deg": int(rotate_deg), "overlays": ov_rec,
+              "edge_thickness": edge_t}
     meta = {"source": "raytrace3d.noncoaxial_system", "groups": groups, "stop": stop,
             "conventions": "horizontal = global z, vertical = global %s; mm" % ("y" if vi == 1 else "x")}
     title_lines = [title or "OPTICAL LAYOUT (FOLDED SYSTEM, VIEW %s)" % view.upper(),
