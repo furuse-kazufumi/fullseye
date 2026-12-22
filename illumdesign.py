@@ -733,7 +733,9 @@ def solid_angle_light(half_angle_deg=10.0, tilt_deg=0.0, azimuth_deg=0.0, radian
     :func:`solid_angle_render`; the dict also holds *n* emitters on a disc at
     *distance_mm* that subtends the same cone at the origin, so
     :func:`irradiance_map` and :func:`defect_contrast` accept it as well (they
-    then see a near-field disc, not the far-field cone).
+    then see a near-field disc, not the far-field cone). The disc is a flat
+    Lambertian emitter of radiance *radiance* facing the origin, so
+    :func:`irradiance_map` there gives ``radiance · π sin²α · cos(tilt)``.
 
     Returns the light dict (``kind = "solid_angle"``) with ``solid_angle`` =
     ``{half_angle_deg, tilt_deg, azimuth_deg, radiance, axis, solid_angle_sr,
@@ -760,7 +762,11 @@ def solid_angle_light(half_angle_deg=10.0, tilt_deg=0.0, azimuth_deg=0.0, radian
     rr = r * np.sqrt((k + 0.5) / nn)
     ph = k * math.pi * (3.0 - math.sqrt(5.0))
     E = dist * axis[None, :] + rr[:, None] * (np.cos(ph)[:, None] * u[None, :] + np.sin(ph)[:, None] * w[None, :])
-    D = -E / np.linalg.norm(E, axis=1, keepdims=True)
+    # every emitter is a patch of a flat Lambertian disc, so it points along the
+    # disc normal (-axis), not at the origin: aiming each patch at the origin
+    # drops the cosine at the source and turns the irradiance at the origin into
+    # L * 2pi(1 - cos a) (the plain solid angle) instead of L * pi sin^2 a
+    D = np.tile(-axis, (nn, 1))
     sa = math.radians(a)
     rec = {"half_angle_deg": a, "tilt_deg": t, "azimuth_deg": az, "radiance": L,
            "axis": [float(v) for v in axis], "solid_angle_sr": 2.0 * math.pi * (1.0 - math.cos(sa)),

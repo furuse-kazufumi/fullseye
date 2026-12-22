@@ -408,9 +408,64 @@ def test_solid_angle_render_matches_the_brightness_op_and_the_diffuse_closed_for
     assert im2[2, 0] < 0.8 * im2[0, 0]
 
 
+@pytest.mark.parametrize("alpha,tilt", [(10.0, 0.0), (30.0, 0.0), (45.0, 0.0), (60.0, 0.0), (30.0, 30.0), (20.0, 60.0)])
+def test_solid_angle_light_irradiance_at_the_origin_is_radiance_times_projected_solid_angle(alpha, tilt):
+    # a uniform cone of radiance L (half-angle a, axis tilted psi) puts
+    # E = L * pi sin^2 a * cos psi on the part plane at the origin (the projected
+    # solid angle); the disc of emitters must reproduce it, not L * 2pi(1 - cos a)
+    L = 2.5
+    lt = ID.solid_angle_light(alpha, tilt_deg=tilt, radiance=L, distance_mm=100.0, n=4096)
+    e = ID.irradiance_map(lt, size_mm=(1.0, 1.0), shape=(1, 1))[0, 0]
+    a, t = math.radians(alpha), math.radians(tilt)
+    assert e == pytest.approx(L * math.pi * math.sin(a) ** 2 * math.cos(t), rel=2e-4)
+    assert e == pytest.approx(L * lt["solid_angle"]["projected_solid_angle_sr"] * math.cos(t), rel=2e-4)
+    if alpha >= 30.0:
+        assert abs(e / (L * 2.0 * math.pi * (1.0 - math.cos(a)) * math.cos(t)) - 1.0) > 0.05
+
+
+def test_solid_angle_light_disc_is_a_flat_lambertian_disc_of_the_stated_radiance():
+    # the same emitter positions as a custom light pointing along the disc normal
+    # (cos_exponent 1, I = L * pi r^2 / n): every pixel of the map, not only the
+    # origin, and the defect contrast must agree
+    lt = ID.solid_angle_light(25.0, tilt_deg=10.0, azimuth_deg=30.0, radiance=1.0, n=256)
+    n = len(lt["emitters"])
+    axis = np.array(lt["solid_angle"]["axis"])
+    disc = ID.light_source("custom", emitters=lt["emitters"], directions=np.tile(-axis, (n, 1)),
+                           intensity=math.pi * lt["radius_mm"] ** 2 / n, cos_exponent=1.0)
+    m1 = ID.irradiance_map(lt, size_mm=(80.0, 60.0), shape=(5, 4))
+    m2 = ID.irradiance_map(disc, size_mm=(80.0, 60.0), shape=(5, 4))
+    np.testing.assert_allclose(m1, m2, rtol=1e-12, atol=0)
+    c1 = ID.defect_contrast(lt, surface="satin", slopes_deg=[5.0], n_azimuth=4)
+    c2 = ID.defect_contrast(disc, surface="satin", slopes_deg=[5.0], n_azimuth=4)
+    assert c1["per_slope"][0]["mean"] == pytest.approx(c2["per_slope"][0]["mean"], rel=1e-12, abs=1e-15)
+
+
+def test_solid_angle_light_cone_record_and_cone_ops_keep_their_values():
+    # the cone record, the emitter positions / intensity and the cone ops read only
+    # the record: none of them moves with the emitter pointing directions
+    lt = ID.solid_angle_light(10.0, tilt_deg=20.0, azimuth_deg=45.0, n=32)
+    assert lt["intensity"] == pytest.approx(30.52371827273716, rel=1e-13)
+    assert lt["radius_mm"] == pytest.approx(17.632698070846498, rel=1e-13)
+    assert lt["height_mm"] == pytest.approx(94.06306677795175, rel=1e-13)
+    assert float(lt["emitters"].sum()) == pytest.approx(4546.161257220334, rel=1e-12)
+    rec = lt["solid_angle"]
+    assert rec["solid_angle_sr"] == pytest.approx(0.0954557030567379, rel=1e-13)
+    assert rec["projected_solid_angle_sr"] == pytest.approx(0.09473060974812199, rel=1e-13)
+    b = ID.solid_angle_boundaries(lt, view_na=0.1)
+    assert b["dark_beyond_deg"] == pytest.approx(17.86958523863339, rel=1e-12)
+    assert b["regime"] == "dark_field"
+    rows = ID.solid_angle_brightness(ID.solid_angle_light(8.0), view_na=0.1, slopes_deg=[0.0, 2.0], n_samples=1024)["rows"]
+    assert rows[0]["closed_form"] == pytest.approx(1.0, abs=1e-15)
+    assert rows[1]["closed_form"] == pytest.approx(0.8575527239862383, rel=1e-12)
+    assert rows[1]["numeric"] == pytest.approx(0.8583984375, rel=1e-12)
+    N = np.dstack([np.zeros((3, 3)), np.zeros((3, 3)), np.ones((3, 3))])
+    assert ID.solid_angle_render(N, ID.solid_angle_light(8.0), view_na=0.1, n_samples=256)[0, 0] == pytest.approx(0.9, rel=1e-12)
+
+
 def test_solid_angle_light_is_a_light_for_the_other_ops_and_rejects_bad_input():
     lt = ID.solid_angle_light(10.0, tilt_deg=20.0, azimuth_deg=45.0, n=32)
-    ang = np.degrees(np.arccos(np.clip(-lt["directions"] @ np.array(lt["solid_angle"]["axis"]), -1, 1)))
+    pos = lt["emitters"] / np.linalg.norm(lt["emitters"], axis=1, keepdims=True)
+    ang = np.degrees(np.arccos(np.clip(pos @ np.array(lt["solid_angle"]["axis"]), -1, 1)))
     assert ang.max() < 10.0 + 1e-9                      # the emitter disc subtends the cone at the origin
     assert lt["solid_angle"]["projected_solid_angle_sr"] == pytest.approx(math.pi * math.sin(math.radians(10.0)) ** 2)
     assert ID.irradiance_map(lt, size_mm=(10, 10), shape=(4, 4)).min() > 0
