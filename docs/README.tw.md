@@ -848,7 +848,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## 文件地圖 — 共 358 篇
+## 文件地圖 — 共 359 篇
 
 完整地圖，確保**沒有任何文件無法從索引到達**(`docs/ops/` 下的 3,859 篇運算子說明與 73 篇族群指南從上面的「尋找運算子」進入; 文章見 [articles/](articles/README.md))。**內文多為日文。**
 
@@ -977,7 +977,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`EVIS_VISION_OSS_GAP.md`](EVIS_VISION_OSS_GAP.md) | evis Vision Components — OSS/ROS2 Gap Analysis (2026-08-17) → [`EVIS_VISION_OSS_GAP.en.md`](EVIS_VISION_OSS_GAP.en.md) · 原文 _(ja)_ |
 | [`INDUSTRY_SIGNALS.md`](INDUSTRY_SIGNALS.md) | 業界シグナル — 展示会・アワードを op 発想の恒常的な入力にする _(ja)_ |
 
-**Working notes and plans (historical; numbers are as of their date)**(11)
+**Working notes and plans (historical; numbers are as of their date)**(12)
 
 | 文件 | 內容 |
 |---|---|
@@ -992,6 +992,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_RESTRUCTURE_PLAN.md`](ARTICLE_RESTRUCTURE_PLAN.md) | Qiita 記事の章構成 組み替え計画(2026-09-02 起票 / **同日 実施済み** = commit 32e47171) _(ja)_ |
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
+| [`plans/op_examples_coverage_to_1_5_0.md`](plans/op_examples_coverage_to_1_5_0.md) | 全 op の例の頁 — 1.5.0 までの割り付け計画 _(ja)_ |
 
 **Other**(272)
 

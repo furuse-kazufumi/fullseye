@@ -1074,7 +1074,8 @@ DOC_GROUPS = [
         "STUDIO_REVIEW_2026_08_14.md", "NEXT_SESSION.md",
         "NEXT_OPS_PLAN_2026-08-31.md", "PLAN_0_1_9.md",
         "ARTICLE_INTEGRATION_TODO.md", "ARTICLE_RESTRUCTURE_PLAN.md",
-        "ARTICLE_GPU_SHAPEMATCH.md", "FULLSEYE_OP_ARTICLE_SPEC.md"]),
+        "ARTICLE_GPU_SHAPEMATCH.md", "FULLSEYE_OP_ARTICLE_SPEC.md",
+        "plans/op_examples_coverage_to_1_5_0.md"]),
 ]
 
 DOC_L10N = {
