@@ -198,10 +198,12 @@ def test_changelog_131_known_limitations_intro_counts_the_bullets():
     # last bullet is new in 1.3.1, and "All N are unchanged from 1.3.0." when none is. Either way N must
     # match the bullets below the intro.
     assert len(bullets) >= 2, limits
-    m = re.search(r"The first (\w+) are unchanged from 1\.3\.0\. The last one is", intro)
+    # Bullets new in 1.3.1 may each get a sentence between the two, e.g. "The seventh is ...".
+    m = re.search(r"The first (\w+) are unchanged from 1\.3\.0\.(.*?) The last one is", intro)
     if m:
         assert m[1] in words, intro
-        assert words[m[1]] + 1 == len(bullets), (m[1], len(bullets))
+        middle = len(re.findall(r" The \w+ is ", m[2]))
+        assert words[m[1]] + middle + 1 == len(bullets), (m[1], middle, len(bullets))
     else:
         m = re.search(r"\bAll (\w+) are unchanged from 1\.3\.0\.", intro)
         assert m and m[1] in words, intro
