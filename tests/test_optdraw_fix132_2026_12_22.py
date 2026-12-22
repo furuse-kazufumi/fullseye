@@ -149,7 +149,9 @@ def test_still_works_cemented_with_reachable_tolerance(pct):
     """★届く範囲の公差(既定 0.5 %、0、5 %、60 %: 61.47 × 0.4 = 24.6 > 12.5)は今も描け、注記に写る。"""
     d = OD.lens_element_drawing(_doublet(), tolerances={"radius_pct": pct})
     assert d["values"]["cemented"] is True and d["values"]["tolerances"]["radius_pct"] == pct
-    assert any(t.startswith("4. TOLERANCES") and ("R ±%g %%" % pct) in t for t in _texts(d))
+    texts = _texts(d)
+    assert texts                                       # 空で通さない / never vacuous
+    assert any(t.startswith("4. TOLERANCES") and ("R ±%g %%" % pct) in t for t in texts)
 
 
 def test_still_works_cemented_default():
@@ -178,8 +180,9 @@ def test_plane_base_asphere_label_follows_sag(a4, side, label):
     assert z == pytest.approx(a4 * 5.0 ** 4, rel=1e-12)
     d = OD.lens_element_drawing(s)
     assert ("R ∞ %s  ASPH (12/)" % label) in _texts(d)
-    dx = OD.dxf_entities(OD.drawing_dxf(d))           # DXF では ∞ を INF と書く
-    assert any(("R INF %s  ASPH (12/)" % label) in str(e.get("text", "")) for e in dx["entities"])
+    ents = OD.dxf_entities(OD.drawing_dxf(d))["entities"]   # DXF では ∞ を INF と書く
+    assert ents                                        # 空で通さない / never vacuous
+    assert any(("R INF %s  ASPH (12/)" % label) in str(e.get("text", "")) for e in ents)
 
 
 def test_still_works_curved_base_asphere_and_sphere_labels():
