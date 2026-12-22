@@ -66,6 +66,15 @@
       "package": "torch",
       "reason": "OSV に修正版の記録が無い(last_affected 2.10.0 のみ)。下限 2.13 は記録上は範囲外だが、修正を確かめた版は無い。内容: pt2 の読み込みでの逆シリアル化、局所攻撃。fullseye は pt2 を読まない。dl_* は利用者が置いた TorchScript を torch.jit.load するので、信頼できるモデルファイルだけを置くこと。",
       "expires": "2027-04-24"
+    },
+    {
+      "id": "GHSA-rr9w-vmjp-9cg9",
+      "aliases": [
+        "CVE-2026-137940"
+      ],
+      "package": "pillow",
+      "reason": "OSV/GHSA に修正版が無い(<= 13.0.0、2026-12-22 公表)。内容: ImageMath の整数の除算・剰余で INT32_MIN / -1 がハードウェア例外になり、プロセスが落ちる(DoS)。モード I の画像は細工した TIFF から作れる。fullseye は PIL.ImageMath を使わない(2026-12-22 に grep で 0 件を確認)。修正版が出たら下限を上げてこの項目を消す。",
+      "expires": "2027-03-22"
     }
   ]
 }
