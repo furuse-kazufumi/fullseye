@@ -22,7 +22,9 @@ print(round(g["beta_deg"], 4), round(g["angular_dispersion_deg_per_nm"], 5), rou
 d_nm = 1e6 / G                                           # 溝の間隔 / groove spacing (nm)
 beta = math.asin(m * lam / d_nm - math.sin(math.radians(alpha)))
 assert abs(g["beta_deg"] - math.degrees(beta)) < 1e-9
-assert abs(g["angular_dispersion_rad_per_nm"] - m / (d_nm * math.cos(beta))) < 1e-15
+angular_rad = m / (d_nm * math.cos(beta))
+assert abs(g["angular_dispersion_rad_per_nm"] - angular_rad) < 1e-15
+assert abs(g["angular_dispersion_deg_per_nm"] - math.degrees(angular_rad)) < 1e-12
 assert abs(g["reciprocal_linear_dispersion_nm_per_mm"] - d_nm * math.cos(beta) / (m * f)) < 1e-9   # nm/mm
 ```
 
@@ -46,8 +48,8 @@ assert abs(g["littrow_deg"] - math.degrees(math.asin(2 * 500.0 / (2 * 1e6 / 1200
 
 ## 2 次・3 次の迷光の波長(次数の重なり) / Stray wavelengths from higher orders (order overlap)
 
-やりたいこと: 1 次の 550 nm と同じ角度に、2 次の 275 nm と 3 次の 183.3 nm が出る(mλ が同じ)。`overlaps` がそれを返し、自由スペクトル領域が λ/|m| であることを確かめる。分光器の前に次数カットのフィルタが要る理由。
-Task: The same angle as 550 nm in first order also receives 275 nm in second and 183.3 nm in third order (equal m lambda). `overlaps` lists them, and the free spectral range is lambda/|m|. This is why a spectrometer needs an order-sorting filter.
+やりたいこと: 1 次の 550 nm と同じ角度に、2 次の 275 nm と 3 次の 183.3 nm が出る(mλ が同じ)。`overlaps` がそれを返し、`free_spectral_range_nm` はこの op の慣用指標 λ/|m|。同一角度に重なる隣の高次との波長差は λ/(|m| + 1)。分光器の前に次数カットのフィルタが要る理由。
+Task: The same angle as 550 nm in first order also receives 275 nm in second and 183.3 nm in third order (equal m lambda). `overlaps` lists them, and `free_spectral_range_nm` gives the conventional indicator λ/|m|. The wavelength gap to the adjacent higher order at the same angle is λ/(|m| + 1). This is why a spectrometer needs an order-sorting filter.
 
 ```python
 import gratingspec

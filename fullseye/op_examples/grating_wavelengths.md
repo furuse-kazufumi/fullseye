@@ -18,7 +18,7 @@ lam = matappear.grating_wavelengths(pitch_um=1.6, sin_in=0.0, sin_out=np.array([
 print(lam)                                  # [[480. 240.] [800. 400.]]
 truth = np.array([[1600 * 0.3 / 1, 1600 * 0.3 / 2], [1600 * 0.5 / 1, 1600 * 0.5 / 2]])
 assert lam.shape == (2, 2)
-assert np.allclose(lam, truth, atol=1e-9)
+assert np.allclose(lam, truth, rtol=0, atol=1e-9)
 ```
 
 ## DVD は溝が細かいので同じ向きでも波長が短い / A DVD's finer pitch gives shorter wavelengths in the same direction

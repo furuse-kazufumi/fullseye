@@ -11,20 +11,22 @@ Solves d (sin theta_out - sin theta_in) = m lambda for the angle. Orders with |s
 Task: Angles of the ±1, ±2, ±3 orders of 550 nm light at normal incidence, compared with sin theta = m lambda/d; ±3 has |sin| = 1.031 > 1 and does not propagate.
 
 ```python
-import math
 import numpy as np
 import mathops
 
 t = mathops.wave_grating_orders(pitch_um=1.6, wavelength_nm=550.0, sin_in=0.0, orders=(-3, -2, -1, 1, 2, 3))
 print(t["order"], np.round(t["angle_deg"], 4), t["propagates"])
-for m, a, ok in zip(t["order"], t["angle_deg"], t["propagates"]):
-    s = m * 0.550 / 1.6                                     # 真値 sin θ = mλ/d / ground truth
-    assert ok == (abs(s) <= 1.0)
-    if ok:
-        assert abs(a - math.degrees(math.asin(s))) < 1e-9
-    else:
-        assert math.isnan(a)
-assert list(t["propagates"]) == [False, True, True, True, True, False]
+orders = np.array([-3, -2, -1, 1, 2, 3])
+for key in ("order", "angle_deg", "sin_out", "propagates"):
+    assert np.shape(t[key]) == (6,), key
+assert np.array_equal(t["order"], orders)
+s = orders * 0.550 / 1.6
+propagates = np.abs(s) <= 1
+angles = np.asarray(t["angle_deg"])
+assert np.allclose(t["sin_out"], s, rtol=0, atol=1e-12)
+assert np.array_equal(t["propagates"], propagates)
+assert np.allclose(angles[propagates], np.degrees(np.arcsin(s[propagates])), rtol=0, atol=1e-9)
+assert np.isnan(angles[~propagates]).all()
 ```
 
 ## 斜めに入ると次数が消える(DVD、溝 0.74 µm) / Oblique incidence removes orders (DVD, 0.74 um pitch)
@@ -45,8 +47,8 @@ assert abs(t["angle_deg"][0] - math.degrees(math.asin(0.2 - 0.650 / 0.74))) < 1e
 
 ## grating_wavelengths との往復で波長が戻る / A round trip with grating_wavelengths returns the wavelength
 
-やりたいこと: この op で出した角度を `grating_wavelengths` に渡して波長を解き直すと、出発の 532 nm に戻ることを確かめる(2 つの op は互いの逆)。
-Task: Feed the angles from this op back to `grating_wavelengths`; solving for lambda returns the starting 532 nm (the two ops invert each other).
+やりたいこと: まず出射角を格子の式で別に検算する。この op で出した角度を `grating_wavelengths` に渡して波長を解き直すと、出発の 532 nm に戻ることを確かめる(2 つの op は互いの逆)。
+Task: First check the output angles against the grating equation. Feed the angle sines from this op back to `grating_wavelengths`; solving for lambda returns the starting 532 nm (the two ops invert each other).
 
 ```python
 import numpy as np
@@ -55,9 +57,19 @@ import mathops
 
 lam, d, s_in = 532.0, 1.6, 0.1
 t = mathops.wave_grating_orders(pitch_um=d, wavelength_nm=lam, sin_in=s_in, orders=(1, 2))
-back = [matappear.grating_wavelengths(d, s_in, s_out, orders=(m,))[0] for m, s_out in zip(t["order"], t["sin_out"])]
+orders = np.array([1, 2])
+for key in ("order", "angle_deg", "sin_out", "propagates"):
+    assert np.shape(t[key]) == (2,), key
+assert np.array_equal(t["order"], orders)
+expected_sin = s_in + orders * (lam / 1000.0) / d
+assert np.array_equal(t["propagates"], [True, True])
+assert np.allclose(t["sin_out"], expected_sin, rtol=0, atol=1e-12)
+assert np.allclose(t["angle_deg"], np.degrees(np.arcsin(expected_sin)), rtol=0, atol=1e-9)
+back = np.array([matappear.grating_wavelengths(d, s_in, s_out, orders=(m,))[0]
+                 for m, s_out in zip(orders, t["sin_out"], strict=True)])
+assert back.shape == (2,)
 print(np.round(back, 9))                    # [532. 532.]
-assert np.allclose(back, lam, atol=1e-9)
+assert np.allclose(back, lam, rtol=0, atol=1e-9)
 ```
 
 ## 関連 / Related

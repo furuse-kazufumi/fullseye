@@ -16,7 +16,9 @@ import matappear
 
 R = matappear.thin_film_reflectance([450.0, 550.0, 650.0], thickness_nm=0.0, n_film=1.38, n_sub=1.5)
 print(R)                                     # [0.04 0.04 0.04]
-assert np.allclose(R, ((1.0 - 1.5) / (1.0 + 1.5)) ** 2, atol=1e-15)
+assert R.shape == (3,)
+assert np.all((0 <= R) & (R <= 1))
+assert np.allclose(R, ((1.0 - 1.5) / (1.0 + 1.5)) ** 2, rtol=0, atol=1e-15)
 ```
 
 ## λ/4 の反射防止膜は設計の波長で反射 0 / A quarter-wave AR coating reflects nothing at its design wavelength
@@ -26,13 +28,21 @@ Task: A film of index sqrt(1.5) and quarter-wave thickness at 550 nm (550/(4n)) 
 
 ```python
 import math
+import numpy as np
 import matappear
 
 n_film = math.sqrt(1.5)
 R = matappear.thin_film_reflectance([450.0, 550.0, 650.0], thickness_nm=550.0 / (4 * n_film), n_film=n_film, n_sub=1.5)
 print(R)                                     # about [0.0049, 0, 0.0024]
-assert R[1] < 1e-20                          # 真値 R = ((n_sub - n_f^2)/(n_sub + n_f^2))^2 = 0
-assert 0.0 < R[0] < 0.04 and 0.0 < R[2] < 0.04
+assert R.shape == (3,)
+assert np.all((0 <= R) & (R <= 1))
+# 四分の一波長の光学膜厚での Airy 反射率 / Airy reflectance at quarter-wave optical thickness.
+r01 = (1.0 - n_film) / (1.0 + n_film)
+r12 = (n_film - 1.5) / (n_film + 1.5)
+phase = np.exp(1j * np.pi * 550.0 / np.array([450.0, 550.0, 650.0]))
+expected = np.abs((r01 + r12 * phase) / (1 + r01 * r12 * phase)) ** 2
+assert np.allclose(R, expected, rtol=0, atol=1e-12)
+assert R[1] < 1e-20
 ```
 
 ## シャボン玉の膜を Airy の式で検算 / A soap film against the Airy formula
@@ -48,12 +58,15 @@ lam = np.linspace(400.0, 700.0, 31)
 n, d = 1.33, 350.0
 R = matappear.thin_film_reflectance(lam, thickness_nm=d, n_film=n, n_sub=1.0)
 
+assert R.shape == (31,)
+assert np.all((0 <= R) & (R <= 1))
+
 r1 = (1.0 - n) / (1.0 + n)                   # 空気 → 膜 / air to film
 r2 = (n - 1.0) / (n + 1.0)                   # 膜 → 空気 / film to air
 e = np.exp(2j * (2 * np.pi * n * d / lam))
 airy = np.abs(r1 + r2 * e) ** 2 / np.abs(1 + r1 * r2 * e) ** 2
 print(round(float(R.max()), 4), round(float(lam[np.argmax(R)]), 1))
-assert np.allclose(R, airy, atol=1e-12)
+assert np.allclose(R, airy, rtol=0, atol=1e-12)
 ```
 
 ## 材料名 "BK7" は Schott の Sellmeier 式の屈折率 / The material name "BK7" uses the Schott Sellmeier index
