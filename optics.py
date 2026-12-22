@@ -1416,9 +1416,24 @@ def psf_to_mtf(psf, pixel_pitch_um=1.0):
     unaffected — but the *phase* transfer function, which is where a
     decentred/asymmetric PSF shows up, is deliberately not summarised here.
 
+    The PSF must be **non-negative**. ``|OTF(f)| <= OTF(0)`` — and so an MTF in
+    [0, 1] — follows from the triangle inequality only for non-negative
+    samples; with negative ones the bound becomes ``sum|PSF| / sum(PSF)``, and
+    a difference image passes the positive-sum test while its "MTF" is
+    meaningless (a 16x16 array holding 1.0 and -0.9 side by side summed to 0.1
+    and came back with a curve peaking at 13.97). The rule is the one
+    :func:`mtf_tangential_sagittal` and :func:`encircled_energy` already apply:
+    round-off negatives down to ``-1e-9 * max`` (an FFT convolution leaves them)
+    are set to 0, anything more negative is refused. A background-subtracted
+    measurement whose noise dips below zero is refused too: whether to clip
+    the noise (which adds a positive pedestal and pulls every non-zero
+    frequency down) or to keep part of the background is a choice about the
+    measurement, so it is left to the caller rather than made here silently.
+
     **Raises** ``ValueError``: *psf* is not 2-D / smaller than 2x2 / over the
     size cap / complex / masked / non-finite; a PSF that sums to zero or less
-    (the DC normalisation would be 0/0 — an all-zero "PSF" is not a PSF);
+    (the DC normalisation would be 0/0 — an all-zero "PSF" is not a PSF); a
+    PSF with a sample below ``-1e-9 * max`` (negative energy — see above);
     non-positive or non-finite *pixel_pitch_um*.
     """
     p = _require_image(psf, "psf", "psf_to_mtf")
@@ -1429,6 +1444,24 @@ def psf_to_mtf(psf, pixel_pitch_um=1.0):
         raise ValueError("psf_to_mtf: the PSF sums to %g — the DC normalisation "
                          "|OTF(0)| would be 0/0. An all-zero or net-negative "
                          "array is not a point-spread function" % (total,))
+    pmin = float(p.min())
+    if pmin < 0.0:
+        # Confirmed 2026-12-22: a 16x16 array holding 1.0 and -0.9 side by side
+        # sums to 0.1 > 0, so the test above let it through, and the curve
+        # came back peaking at 13.97 while the documented range is [0, 1].
+        # Same tolerance as _psf_array (mtf_tangential_sagittal and the
+        # energy curves): round-off negatives are zeroed, real ones refused.
+        pmax = float(p.max())
+        if pmin < -1e-9 * max(pmax, 0.0):
+            raise ValueError("psf_to_mtf: the PSF has negative samples (min %g, "
+                             "max %g) — energy cannot be negative, and |OTF| "
+                             "<= |OTF(0)| (an MTF in [0, 1]) holds only for a "
+                             "non-negative PSF. For a background-subtracted "
+                             "measurement, decide how to treat the noise below "
+                             "zero (np.clip(psf, 0, None) adds a positive "
+                             "pedestal that lowers the curve) before passing it "
+                             "here" % (pmin, pmax))
+        p = np.clip(p, 0.0, None)
     with np.errstate(over="ignore", invalid="ignore"):
         otf = np.fft.fft2(p)
     dc = abs(complex(otf[0, 0]))

@@ -599,6 +599,77 @@ def test_psf_to_mtf_refuses_a_non_psf():
         O.psf_to_mtf(np.ones((8, 8)), 0.0)
 
 
+def test_psf_to_mtf_refuses_negative_samples_instead_of_exceeding_one():
+    """A PSF with real negative samples passed the positive-sum test and the
+    documented [0, 1] range broke: this 16x16 pair (1.0 beside -0.9) sums to
+    0.1 and came back with a curve peaking at 13.97. ``|OTF| <= OTF(0)`` holds
+    only for a non-negative PSF, so negative energy is now refused, with the
+    same tolerance as mtf_tangential_sagittal."""
+    dipole = np.zeros((16, 16))
+    dipole[8, 8] = 1.0
+    dipole[8, 9] = -0.9
+    with pytest.raises(ValueError, match="negative samples"):
+        O.psf_to_mtf(dipole)
+    # A background-subtracted measurement whose noise dips below zero is
+    # refused too: how to treat that noise is the caller's decision.
+    n = 64
+    ax = np.arange(n) - n // 2
+    yy, xx = np.meshgrid(ax, ax, indexing="ij")
+    spot = np.exp(-(yy ** 2 + xx ** 2) / (2.0 * 2.0 ** 2))
+    noisy = spot + np.random.default_rng(0).normal(0.0, 0.01, spot.shape)
+    assert noisy.min() < -1e-3
+    with pytest.raises(ValueError, match="negative samples"):
+        O.psf_to_mtf(noisy)
+    # The caller's explicit choice (clip) goes through and stays in [0, 1].
+    clipped = O.psf_to_mtf(np.clip(noisy, 0.0, None))
+    assert clipped[:, 1].min() >= 0.0 and clipped[:, 1].max() <= 1.0
+
+
+def test_psf_to_mtf_zeroes_round_off_negatives_like_the_other_psf_ops():
+    """Round-off negatives (down to -1e-9 * max, what an FFT convolution
+    leaves) are set to 0 rather than refused: the curve is the one of the
+    clipped array, bit for bit, and within 1e-15 of what it was before."""
+    n = 32
+    ax = np.fft.fftfreq(n) * n
+    yy, xx = np.meshgrid(ax, ax, indexing="ij")
+    psf = np.exp(-(yy ** 2 + xx ** 2) / (2.0 * 1.5 ** 2))
+    psf /= psf.sum()
+    dirty = psf.copy()
+    dirty[16, 3:9] = -1e-12 * psf.max()
+    curve = O.psf_to_mtf(dirty, 2.0)
+    assert np.array_equal(curve, O.psf_to_mtf(np.clip(dirty, 0.0, None), 2.0))
+    assert curve[:, 1].min() >= 0.0 and curve[:, 1].max() <= 1.0
+    assert np.abs(curve - O.psf_to_mtf(psf, 2.0)).max() < 1e-12
+
+
+def test_psf_to_mtf_values_of_non_negative_psfs_are_unchanged():
+    """Pinned values from before negative samples were refused: a normalised
+    Gaussian (sigma 1.5 px, 32x32, pitch 2 um) and an off-centre two-pixel
+    spot. A non-negative PSF never reaches the new branch."""
+    n = 32
+    ax = np.fft.fftfreq(n) * n
+    yy, xx = np.meshgrid(ax, ax, indexing="ij")
+    psf = np.exp(-(yy ** 2 + xx ** 2) / (2.0 * 1.5 ** 2))
+    psf /= psf.sum()
+    curve = O.psf_to_mtf(psf, 2.0)
+    assert curve.shape == (16, 2)
+    rows = [1, 4, 8, 15]
+    assert np.allclose(curve[rows, 0], [18.86104345603981, 66.23209335508791,
+                                        131.03564365471198, 240.438913657659],
+                       rtol=1e-12, atol=0.0)
+    assert np.allclose(curve[rows, 1], [9.3723305643215904e-01,
+                                        4.5908440272306589e-01,
+                                        4.8358837292310705e-02,
+                                        3.8216292128748175e-05],
+                       rtol=1e-12, atol=1e-17)
+    spot = np.zeros((16, 16))
+    spot[3, 5] = 2.0
+    spot[3, 6] = 1.0
+    assert np.allclose(O.psf_to_mtf(spot)[[0, 3, 7], 1],
+                       [1.0, 0.9090382746243121, 0.6307855260639667],
+                       rtol=1e-12, atol=0.0)
+
+
 def test_mtf_diffraction_reproduces_the_textbook_curve():
     curve = O.mtf_diffraction(5.6, 0.55, 101)
     assert curve[0, 1] == pytest.approx(1.0, rel=1e-12)
