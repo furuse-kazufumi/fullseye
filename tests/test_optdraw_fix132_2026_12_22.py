@@ -226,3 +226,29 @@ def test_capability_pipeline_is_a_strict_type_chain():
     assert len(chain) >= 3
     for prev, nxt in zip(chain[:-1], chain[1:]):
         assert G.canonical(idx[prev]["out_sort"]) in {G.canonical(s) for s in G.op_ins(idx[nxt])}, (prev, nxt)
+
+
+# --------------------------------------------------------------------------- #
+# 5. 同軸の断面図もちょうど 0 を断る / the centred section refuses an exact zero edge too
+# --------------------------------------------------------------------------- #
+def _zero_edge_planoconvex():
+    sag = float(RT._sag(np.array([8.0 ** 2]), 1.0 / 20.0, 0.0, [])[0])
+    return RT.lens_system([{"R": 20.0, "t": sag, "n": "BK7", "ap": 8.0},
+                           {"R": INF, "t": 30.0, "n": 1.0}], stop=0, field=0.0)
+
+
+def test_centred_section_refuses_an_exact_zero_edge():
+    """1.3.1 は縁ちょうど 0 の平凸を同軸の断面図で描いた —— 投影図・製作図と揃えて断る。"""
+    with pytest.raises(ValueError, match=r"surfaces 0-1: the edge thickness 0 mm is zero"):
+        OD.lens_section_drawing(_zero_edge_planoconvex())
+
+
+@pytest.mark.parametrize("extra", [1e-9, 1e-3, 0.5])
+def test_still_works_centred_section_with_a_thin_positive_edge(extra):
+    """★縁が正なら、どれほど薄くても描ける(断りすぎない)。縁の値はそのまま記録に出る。"""
+    sag = float(RT._sag(np.array([8.0 ** 2]), 1.0 / 20.0, 0.0, [])[0])
+    s = RT.lens_system([{"R": 20.0, "t": sag + extra, "n": "BK7", "ap": 8.0},
+                        {"R": INF, "t": 30.0, "n": 1.0}], stop=0, field=0.0)
+    edges = OD.lens_section_drawing(s)["values"]["edge_thickness"]
+    assert len(edges) == 1
+    assert edges[0]["edge_thickness_mm"] == pytest.approx(extra, rel=1e-6, abs=1e-12)

@@ -490,10 +490,10 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
     平面の ``R`` は ``lens_system`` の規約どおり ``inf``、無焦点の系(両側テレセン)の ``efl`` / ``bfl`` も ``inf``
     (非有限は契約。図には描かず、描かなかった寸法の名前を ``dimensions_skipped`` に残す)。
     鏡・傾き・偏心のある処方(と ``raytrace3d.noncoaxial_system`` の系)は ``noncoaxial_drawing`` に回す(折り返した系の
-    断面図)。★縁の厚さが負になる処方は ValueError(この関数では有効径で。``noncoaxial_drawing`` へ回した投影図
-    では有効径の縁で 0 以下を断る —— 同じ op のどちらの道でも、作れない処方は描かない)。
-    / A prescription whose edge thickness is negative at the clear aperture raises ValueError; a section handed to
-    ``noncoaxial_drawing`` refuses an edge thickness of zero or less at the clear aperture.
+    断面図)。★縁の厚さが 0 以下になる処方は ValueError(有効径で。``noncoaxial_drawing`` へ回した投影図も同じく
+    有効径の縁で 0 以下を断る —— 同じ op のどちらの道でも、作れない処方は描かない。1.3.1 まではちょうど 0 を通した)。
+    / A prescription whose edge thickness is zero or less at the clear aperture raises ValueError, on this path and on
+    the projected sections handed to ``noncoaxial_drawing`` alike (up to 1.3.1 an edge of exactly zero was drawn).
     """
     op = "lens_section_drawing"
     if isinstance(system, dict) and system.get("kind") == "noncoaxial_system":
@@ -565,9 +565,11 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
         for a, b in zip(g[:-1], g[1:]):
             za = zv[a] + float(_sag_profile(surf[a], [sd[a]])[0])
             zb = zv[b] + float(_sag_profile(surf[b], [sd[b]])[0])
-            if zb - za < 0.0:
-                raise ValueError("%s: surfaces %d-%d: the edge thickness %.4g mm is negative — the element cannot be "
-                                 "made (thicken it or reduce the aperture)" % (op, a, b, zb - za))
+            e = zb - za
+            if not e > 0.0:                             # 0 も断る(投影図・製作図と同じ) / zero too, like the other drawings
+                why = "negative" if e < 0.0 else ("zero" if e == 0.0 else "not a number")
+                raise ValueError("%s: surfaces %d-%d: the edge thickness %.4g mm is %s — the element cannot be "
+                                 "made (thicken it or reduce the aperture)" % (op, a, b, e, why))
             edge_t.append({"surfaces": [a, b], "edge_thickness_mm": zb - za})
     # --- 縮尺 ---
     span_z = max(z_img, zv[-1]) - min(0.0, float(min(_sag_profile(surf[0], [sd[0]])[0], 0.0)))
