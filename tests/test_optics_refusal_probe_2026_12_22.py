@@ -143,17 +143,15 @@ def test_lens_element_drawing_refuses_overlapping_lenses():
         OD.lens_element_drawing(RT.lens_system(_airgap_overlap(), stop=0), trials=10, seed=0)
 
 
-@pytest.mark.xfail(strict=True, reason="noncoaxial_drawing draws a negative-edge element that lens_section_drawing "
-                                       "refuses (the two drawings disagree on the same prescription); to be fixed by "
-                                       "the 1.3.2 drawing fix that refuses a negative edge thickness in the "
-                                       "projection drawing")
+# 1.3.2 の図面の直しで、投影図も縁の厚さが負の処方を断るようになった(xfail を外した)。
+# Since the 1.3.2 drawing fix the projection drawing refuses a negative edge too (xfail removed).
 def test_noncoaxial_drawing_refuses_a_negative_edge_thickness_like_the_section_drawing():
     import optdraw as OD
     s = RT.lens_system(_edge_negative(), stop=0)
     with pytest.raises(ValueError, match=r"edge thickness"):
         OD.lens_section_drawing(s)                      # 今日も断る / refuses today
     with pytest.raises(ValueError, match=r"edge thickness"):
-        OD.noncoaxial_drawing(s)                        # 今日は描く / draws today
+        OD.noncoaxial_drawing(s)                        # 1.3.2 から断る / refuses since 1.3.2
 
 
 @pytest.mark.xfail(strict=True, reason="a diverging lens with t=None puts the image plane 11 mm in front of the lens; "
