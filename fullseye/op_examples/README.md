@@ -44,3 +44,39 @@ op ごとに走る例を全部載せた頁。見出し 1 つに例 1 本。/ One
 - [mtf_diffraction](mtf_diffraction.md) — 回折限界の MTF / Diffraction-limited MTF
 - [mtf_tangential_sagittal](mtf_tangential_sagittal.md) — PSF からタンジェンシャル・サジタルの MTF / Tangential and sagittal MTF from a PSF
 - [through_focus_mtf](through_focus_mtf.md) — 焦点の前後での MTF / Through-focus MTF
+
+## 偏光(Jones・Mueller・Stokes・Fresnel) / Polarisation
+
+- [jones_element](jones_element.md) — 偏光素子の Jones 行列 / Jones matrix of a polarisation element
+- [jones_apply](jones_apply.md) — Jones ベクトルを素子に通す(マリュスの法則) / Push a Jones vector through an element (Malus's law)
+- [stokes_from_jones](stokes_from_jones.md) — Jones ベクトルから Stokes ベクトルへ / Jones vector to Stokes vector
+- [mueller_element](mueller_element.md) — 偏光素子の Mueller 行列 / Mueller matrix of a polarisation element
+- [mueller_apply](mueller_apply.md) — Stokes ベクトルを Mueller 行列に通す / Push a Stokes vector through a Mueller matrix
+- [stokes_analyze](stokes_analyze.md) — 偏光度・向き・楕円率を読む / Degree of polarisation, azimuth, ellipticity
+- [mueller_partial_polarizer](mueller_partial_polarizer.md) — 消光比が有限の偏光板 / Polariser with a finite extinction ratio
+- [mueller_from_intensities](mueller_from_intensities.md) — 強度の測定から Mueller 行列を求める / Mueller matrix from measured intensities
+- [brewster_angle_deg](brewster_angle_deg.md) — ブリュースター角 / Brewster angle
+- [fresnel_dielectric](fresnel_dielectric.md) — 誘電体界面の Fresnel 反射率 / Fresnel reflectance of a dielectric interface
+
+## 照明・放射測定 / Illumination and radiometry
+
+- [relative_illumination](relative_illumination.md) — 周辺光量の自然な低下(cos⁴ 則) / Natural vignetting (cosine-fourth law)
+- [irradiance_map](irradiance_map.md) — 照明から部品の面への照度(逆二乗則・cos³・cos⁴・E = πL) / Irradiance on the part plane
+- [illumination_uniformity](illumination_uniformity.md) — 照度の均一さの数字 / Uniformity figures of an irradiance map
+- [render_lambertian](render_lambertian.md) — ランバート面の画像(cos 則) / Lambertian rendering (cosine law)
+- [blackbody_spectrum](blackbody_spectrum.md) — 黒体の分光放射輝度(Planck の式) / Blackbody spectral radiance (Planck's law)
+- [emva_photon_exposure](emva_photon_exposure.md) — 照度から画素あたりの光子数 / Photons per pixel from the sensor irradiance
+
+## 干渉(位相シフト・フーリエ変換法・白色干渉) / Interferometry
+
+- [synthesize_fringes](synthesize_fringes.md) — 既知の高さから位相シフト縞を作る / Synthesise phase-shifted fringes
+- [wrapped_phase](wrapped_phase.md) — 位相シフト縞から巻き込み位相 / Wrapped phase from phase-shifted fringes
+- [decode_fringe](decode_fringe.md) — 位相シフト縞から高さまで一括 / Phase-shifted fringes to height
+- [fringe_ftp_phase](fringe_ftp_phase.md) — 縞 1 枚から高さ(フーリエ変換法) / Height from one fringe image (FTP)
+- [csi_peak_position](csi_peak_position.md) — 白色干渉の包絡線の頂点から高さ / Height from the white-light coherence envelope
+
+## カメラモデル / Camera model
+
+- [project_points](project_points.md) — ピンホールの投影・視野・画素の分解能 / Pinhole projection, field of view, pixel size
+- [depth_of_field](depth_of_field.md) — 被写界深度 / Depth of field
+- [gen_radial_distortion_map](gen_radial_distortion_map.md) — 半径方向の歪みの逆マップ / Inverse map of radial distortion
