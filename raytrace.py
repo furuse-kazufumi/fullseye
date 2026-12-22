@@ -1351,8 +1351,77 @@ def _launch_stop_aimed(system, px, py, field, pupil_fill=1.0, wavelength_um=None
     return P, D, opl0, ok
 
 
+def _surface_z_range(s, r):
+    """Global z range ``(lo, hi)`` (mm) of the first surface *s* (vertex at the origin) within local radius *r*.
+
+    The sag (conic, even and odd aspheric terms) is sampled from the vertex out to *r* (or to the conic's rim when
+    *r* passes it); the astigmatic sag adds at most ``(|a0| + |a45|) r²/ap²``; a tilt adds the lateral reach
+    ``(|R20| + |R21|) r``. A bound, not the exact extremes: it only has to keep the launch plane in front.
+    """
+    if s.get("f") is not None or s["R"] == INF:
+        c = 0.0
+    else:
+        c = 1.0 / s["R"]
+    k = s["k"]
+    rr = float(r)
+    if c != 0.0 and 1.0 + k > 0.0:
+        rr = min(rr, 1.0 / (abs(c) * math.sqrt(1.0 + k)))
+    if s.get("f") is not None:
+        z = np.zeros(1)
+    else:
+        g = np.linspace(0.0, rr, 257)
+        z = _sag(g * g, c, k, s["asph"], _xtra(s))
+        z = z[np.isfinite(z)]
+        if z.size == 0:
+            z = np.zeros(1)
+    lo, hi = float(np.min(z)), float(np.max(z))
+    if "zernike_sag" in s:
+        b = (abs(s["zernike_sag"][0]) + abs(s["zernike_sag"][1])) * r * r / (s["ap"] * s["ap"])
+        lo, hi = lo - b, hi + b
+    row = _rot(*s["tilt"])[2]
+    reach = (abs(row[0]) + abs(row[1])) * r
+    return min(row[2] * lo, row[2] * hi) - reach, max(row[2] * lo, row[2] * hi) + reach
+
+
+def _front_clear_z(system, X, Y, ep_z, th):
+    """A z (mm) in front of every point of the first surface that the collimated rays through ``(X, Y, ep_z)``
+    at the field angle *th* (rad) can meet.
+
+    The region is the surface's ``ap`` when it has one (rays outside it are vignetted anyway, so the bound is the
+    same for every call on the system); without one it is the reach of these rays, widened by the surface's own
+    depth until it stops growing. A tilted surface takes the 3-D distance from its vertex as the local radius.
+    """
+    s = system["surfaces"][0]
+    if s["ap"] is not None:
+        return _surface_z_range(s, s["ap"])[0]
+    dx, dy = s["decenter"]
+    tilted = s["tilt"][0] != 0.0 or s["tilt"][1] != 0.0
+    tn = math.tan(th)
+    lo = hi = 0.0
+    r = 0.0
+    for _ in range(20):
+        rq = 0.0
+        for zz in (lo, hi):
+            ly = Y + (zz - ep_z) * tn - dy
+            d2 = (X - dx) ** 2 + ly * ly
+            if tilted:
+                d2 = d2 + zz * zz
+            rq = max(rq, float(np.sqrt(np.max(d2))) if len(d2) else 0.0)
+        if rq <= r * (1.0 + 1e-9):
+            break
+        r = rq
+        lo, hi = _surface_z_range(s, r)
+    return lo
+
+
 def _launch(system, px, py, field, para, pupil_fill=1.0):
-    """Object-space origins/directions for normalised pupil coords at one field."""
+    """Object-space origins/directions for normalised pupil coords at one field.
+
+    A collimated beam starts on a plane ``z = z0`` at least 10 mm in front of the first vertex, 1 mm in front
+    of the entrance pupil and 1 mm in front of the first surface wherever these rays can meet it (``opl0``
+    refers every ray to the plane through the origin, so where the start sits does not change the optical path
+    to any surface).
+    """
     obj = system["object_mm"]
     ep_z, ep_r = para["ep_position"], para["ep_radius"]
     if not math.isfinite(ep_r):
@@ -1364,6 +1433,10 @@ def _launch(system, px, py, field, para, pupil_fill=1.0):
         D = np.tile([0.0, math.sin(th), math.cos(th)], (len(px), 1))
         # ray through the entrance-pupil point (X, Y, ep_z); start 1 mm (or more) in front
         z0 = min(ep_z, 0.0) - max(10.0, abs(ep_z) + 1.0)
+        # ★2026-12-22: 以前は上の z0 だけで、第 1 面が物体側へ 10 mm より深く凹む系(R -200・ap 70 の放物面鏡、
+        #   縁の sag -12.25 mm)では縁の光線が面の後ろから出て、48 本がケラレ扱いになった。光線が当たり得る
+        #   第 1 面の範囲より 1 mm 前まで下げる(その場合だけ z0 が変わる。opl0 が出発点を打ち消すので光路は同じ)。
+        z0 = min(z0, _front_clear_z(system, X, Y, ep_z, th) - 1.0)
         s = (z0 - ep_z) / D[:, 2]
         P = np.stack([X, Y, np.full(len(px), ep_z)], 1) + s[:, None] * D
         # common wavefront: optical path measured from the plane through the origin

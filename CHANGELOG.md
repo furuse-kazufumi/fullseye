@@ -23,6 +23,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `lens_element_drawing` labels a plane-base aspheric face CX or CC by the direction of its sag at the clear aperture, and prints its radius as `R ∞` (DXF: `R INF`) like a plane face; before, the label followed the sign of R = ∞, so a concave face could read `R inf CX`. A face whose sag is zero at the clear aperture has no CX / CC. Curved-base aspheres and spheres keep their labels.
 - The recommended pipeline of the optical-drawings capability page is now a chain whose types connect: `lens_section_drawing` → `drawing_svg` → `svg_entities`, with DXF as a branch from the same drawing (`drawing_dxf(d)` → `dxf_entities`). The writers keep taking the drawing dict; given the text of a written file (`drawing_dxf(drawing_svg(d))`), `drawing_svg`, `drawing_dxf` and `drawing_raster` raise a `ValueError` that says to pass the dict.
 
+### Ray tracing (`raytrace`)
+
+- A collimated beam now starts in front of a first surface that curves toward the object by more than 10 mm. Before, the beam started on the plane `z = min(ep_z, 0) - max(10, |ep_z| + 1)`, so on such a surface the outer rays started behind it and were counted as vignetted: 48 of 217 rays on an f/1.4 paraboloid mirror (R -200 mm, semi-aperture 70 mm, edge sag -12.25 mm), and `aim="stop"` failed to converge. When needed, the start plane now moves to 1 mm in front of the deepest point of the first surface that the rays can meet (its `ap`, or the reach of the rays when it has none; conic, aspheric and astigmatic sag, decentre and tilt included). Systems that the old plane already cleared start on the same plane and give the same numbers, bit for bit, for every example system and every prescription of the optics gallery; the optical path is referred to the plane through the origin as before, so OPD does not depend on the start plane. A prescription no longer needs an air flat in front of a deep first surface (`tests/test_raytrace_launch_deep_first_surface_2026_12_22.py`).
+
 ## 1.3.1 — 2026-12-21
 
 ### `fullseye ops`: a search looks in every tier
