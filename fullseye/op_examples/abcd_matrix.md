@@ -35,24 +35,25 @@ import optics
 f = 75.0
 M = optics.abcd_matrix([("free", f), ("lens", f), ("free", f)])
 print(np.round(M, 6))
-assert np.allclose(M, [[0.0, f], [-1.0 / f, 0.0]], atol=1e-12)   # 真値 / ground truth (closed form)
+assert M.shape == (2, 2)
+assert np.allclose(M, [[0.0, f], [-1.0 / f, 0.0]], rtol=0, atol=1e-12)   # 真値 / ground truth (closed form)
 ```
 
-## 4f のリレー(像の反転)と行列の積 / A 4f relay (inverted image) equals the product of two 2f matrices
+## 焦点距離の異なるリレーで行列の順序を検算 / Check matrix order in an unequal-focal-length relay
 
-やりたいこと: 4f のリレーは倍率 −1 の結像系 [[−1, 0], [0, −1]]。また、系を 2 つに分けて作った行列の積(後に出会う方を左に掛ける)と一致することを確かめる。
-Task: A 4f relay is the magnification -1 imaging matrix [[-1, 0], [0, -1]], and equals the product of the two halves (the later half multiplies from the left).
+焦点距離 f₁ = 40 mm と f₂ = 60 mm のフーリエ変換を光が出会う順に並べる。各半系の閉形式 [[0, fᵢ], [−1/fᵢ, 0]] を後半 × 前半の順に掛けると、像の倍率は −f₂/f₁、角度の倍率は −f₁/f₂ になる。
+Put Fourier sections of focal lengths f₁ = 40 mm and f₂ = 60 mm in the order light meets them. Multiplying their closed-form matrices [[0, fᵢ], [−1/fᵢ, 0]] with the second section on the left gives image magnification −f₂/f₁ and angular magnification −f₁/f₂.
 
 ```python
 import numpy as np
 import optics
 
-f = 40.0
-half = [("free", f), ("lens", f), ("free", f)]
-relay = optics.abcd_matrix(half + half)
-product = optics.abcd_matrix(half) @ optics.abcd_matrix(half)   # 後の半分 @ 前の半分 / second @ first
-assert np.allclose(relay, product, atol=1e-12)
-assert np.allclose(relay, [[-1.0, 0.0], [0.0, -1.0]], atol=1e-12)   # 真値 / ground truth
+f1, f2 = 40.0, 60.0
+first = [("free", f1), ("lens", f1), ("free", f1)]
+second = [("free", f2), ("lens", f2), ("free", f2)]
+relay = optics.abcd_matrix(first + second)
+assert relay.shape == (2, 2)
+assert np.allclose(relay, np.diag([-f2 / f1, -f1 / f2]), rtol=0, atol=1e-12)
 ```
 
 ## ガウスビームを薄レンズで集光(q パラメータの ABCD 則) / Focus a Gaussian beam with a thin lens (ABCD law for q)

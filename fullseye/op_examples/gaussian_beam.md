@@ -1,11 +1,11 @@
-# gaussian_beam — ガウスビームの広がり(スポット径・波面の曲率・Gouy 位相) / Gaussian-beam spot size, wavefront curvature and Gouy phase
+# gaussian_beam — ガウスビームの広がり(スポット半径・波面の曲率・Gouy 位相) / Gaussian-beam spot radius, wavefront curvature and Gouy phase
 
 op: `optics.gaussian_beam` · 例 3 本 / 3 examples
 
-単位: くびれの半径 `waist_um` と波長 `wavelength_um` は µm、くびれからの距離 `distance_mm` は mm。半径はどれも 1/e² の場の半径(直径ではない)。基本モード(TEM00)だけで、M² は受けない。
-Units: `waist_um` and `wavelength_um` in µm, `distance_mm` from the waist in mm. Every radius is the 1/e² field radius (not a diameter). Fundamental mode (TEM00) only; no M² factor.
+単位: くびれの半径 `waist_um` と波長 `wavelength_um` は µm、くびれからの距離 `distance_mm` は mm。ビーム半径 w は強度 I/I₀ = exp(−2r²/w²) が 1/e²、場の振幅 E/E₀ = exp(−r²/w²) が 1/e になる半径。強度の 1/e² 直径は 2w、強度 FWHM の直径は w√(2 ln 2)。基本モード(TEM00)だけで、M² は受けない。
+Units: `waist_um` and `wavelength_um` in µm, `distance_mm` from the waist in mm. The beam radius w is where intensity I/I₀ = exp(−2r²/w²) is 1/e² and field amplitude E/E₀ = exp(−r²/w²) is 1/e. The 1/e² intensity diameter is 2w, and the intensity FWHM diameter is w√(2 ln 2). Fundamental mode (TEM00) only; no M² factor.
 
-## レイリー長とスポット径を閉形式で検算 / Rayleigh length and spot size against the closed form
+## レイリー長とスポット半径を閉形式で検算 / Rayleigh length and spot radius against the closed form
 
 やりたいこと: Nd:YAG(1.064 µm)のくびれ半径 100 µm のビームが 10 mm 先でどれだけ広がるかを出し、教科書の式で検算する。
 Task: Find how far a 100 µm-waist Nd:YAG (1.064 µm) beam has spread 10 mm from the waist, checked against the textbook formulas.
@@ -35,7 +35,7 @@ import math
 import optics
 
 w0_um, lam_um = 50.0, 0.633                       # He-Ne, 50 um waist / He-Ne レーザー、くびれ半径 50 um
-zr_mm = optics.gaussian_beam(w0_um, lam_um, 0.0)["rayleigh_mm"]
+zr_mm = math.pi * w0_um ** 2 / lam_um * 1e-3
 at_zr = optics.gaussian_beam(w0_um, lam_um, zr_mm)
 at_waist = optics.gaussian_beam(w0_um, lam_um, 0.0)
 
@@ -44,7 +44,8 @@ at_waist = optics.gaussian_beam(w0_um, lam_um, 0.0)
 zs = [zr_mm * f for f in (0.5, 0.8, 0.95, 1.05, 1.2, 2.0)]
 radii = [optics.gaussian_beam(w0_um, lam_um, z)["wavefront_radius_mm"] for z in zs]
 assert min(radii) > at_zr["wavefront_radius_mm"]
-assert math.isinf(at_waist["wavefront_radius_mm"]) and at_waist["curvature_per_mm"] == 0.0
+assert abs(at_waist["rayleigh_mm"] - zr_mm) < 1e-9
+assert at_waist["wavefront_radius_mm"] == math.inf and at_waist["curvature_per_mm"] == 0.0
 assert abs(at_zr["radius_um"] - math.sqrt(2.0) * w0_um) < 1e-9
 assert abs(at_zr["wavefront_radius_mm"] - 2.0 * zr_mm) < 1e-9
 assert abs(at_zr["gouy_deg"] - 45.0) < 1e-9
@@ -65,9 +66,11 @@ glass = optics.gaussian_beam(w0_um, lam_um, 0.0, n_medium=n)
 print(round(air["divergence_mrad"], 2), round(glass["divergence_mrad"], 2))   # 24.67 mrad, 16.45 mrad
 
 # 真値 / ground truth: theta = lambda / (pi n w0)  (half angle, rad), z_R = pi w0^2 n / lambda
-theta_glass_mrad = lam_um / (math.pi * n * w0_um) * 1e3
-assert abs(glass["divergence_mrad"] - theta_glass_mrad) < 1e-9
-assert abs(glass["rayleigh_mm"] / air["rayleigh_mm"] - n) < 1e-12
+for beam, index in ((air, 1.0), (glass, n)):
+    theta_mrad = lam_um / (math.pi * index * w0_um) * 1e3
+    zr_mm = math.pi * w0_um ** 2 * index / lam_um * 1e-3
+    assert abs(beam["divergence_mrad"] - theta_mrad) < 1e-9
+    assert abs(beam["rayleigh_mm"] - zr_mm) < 1e-12
 assert abs(glass["waist_um"] * glass["divergence_mrad"] * 1e-3 - lam_um / (math.pi * n)) < 1e-12
 ```
 
