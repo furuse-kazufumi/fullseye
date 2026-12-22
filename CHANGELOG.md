@@ -125,6 +125,24 @@ lists 880.
   reinstall Claude Code or the Python environment that has Fullseye. Paths with spaces, such as
   `Program Files (x86)`, still run.
 
+### Runnable op examples
+
+- New `fullseye/op_examples/`, shipped in the wheel: one page per op with every example that runs
+  as it is, each under a Japanese / English heading with a one-line task in both languages, so a
+  local search over files (for example zvec-grep, which Qwen Code uses) finds an example by what
+  you want to do. The pages are installed with the package; MCP help does not link them yet. The first family is the optical drawings: `lens_system`,
+  `lens_section_drawing`, `lens_element_drawing`, `noncoaxial_drawing`, `vision_setup_drawing`,
+  `drawing_svg`, `drawing_dxf`, `drawing_raster`, `svg_entities` and `dxf_entities` — 28 examples
+  (a single lens, a Cooke triplet, a cemented doublet, an asphere with its ISO 10110-12 sag table,
+  tolerances, object-side and bi-telecentric lenses, a fold mirror, a periscope, an epi
+  beamsplitter, Scheimpflug, an off-axis parabola and machine-vision setups). The examples come from
+  the calls of the PoCs. `tests/test_op_examples_2026_12_22.py` runs every one in a fresh process.
+  More families follow in the next patch releases.
+- Writing them found that the two prescriptions of `linescan.linescan_lens_example` (`"linescan"`,
+  `"cmount"`) have a negative edge thickness on their first element at the clear aperture and on
+  their third element at the default outer diameter, so the drawing ops refuse them (ValueError, as they should); they have no drawing example. To be fixed in a patch
+  release.
+
 ### Documentation
 
 - README: how to start Studio — the `fullseye-studio` command, `python -m studio` (or
@@ -155,6 +173,40 @@ lists 880.
   search takes Japanese, that zero hits does not mean the op is absent, how to widen or narrow a
   search, and that `fullseye_search_ops` also matches tier names. The full tools list grows from
   4,497 to 4,611 tokens (`docs/MCP.md`); the minimal profile is unchanged at 1,165 tokens.
+- The optical-drawings capability page said that cemented and aspheric element drawings and
+  sections of tilted or mirrored systems are refused. They have been drawn since 2026-10-18:
+  `lens_element_drawing` draws a cemented group as one assembly drawing and an asphere with an
+  ISO 10110-12 sag table, and `lens_section_drawing` hands a tilted or mirrored prescription to
+  `noncoaxial_drawing`. The page and `docs/CAPABILITIES*.md` now say so. A negative edge
+  thickness is refused (`ValueError`) only for a `raytrace.lens_system` table without mirrors,
+  tilts or decentres, by its section (at the clear aperture) and by its element drawing (at the
+  outer diameter). A section handed to `noncoaxial_drawing` — any mirror, tilt or decentre, or a
+  `raytrace3d.noncoaxial_system` even when centred — does not check the edge thickness; this is to
+  be fixed in a patch release. The op page of `lens_section_drawing`, generated from its
+  docstring, still states the refusal without this scope until then.
+- `lens_element_drawing` drew a surface with an `a2` term or the `odd` power series in ways that
+  did not match the prescription — for example as a sphere or a plane with an empty sag table,
+  or with an outline and sag table that included the terms but a printed equation and
+  coefficients that did not. It now
+  refuses any surface with an `a2` or `odd` term (`ValueError`); drawing it, with an outline, sag
+  table, equation, EFL and edge check that agree, is planned for a patch release. The op page of
+  `lens_element_drawing`, generated from its docstring, still promises a sag table for every
+  aspheric face until then.
+  The radius-tolerance fringes now require the sag at both perturbed radii (a conic that the
+  tolerance moves off the clear aperture raises `ValueError` instead of printing a one-sided
+  callout) on a single-element drawing — a cemented assembly drawing does not check the range
+  of its radius tolerance yet. The Monte-Carlo EFL note keeps the conic and even terms, so a
+  paraboloid wider than its radius draws instead of raising a math domain error, and it counts
+  the failed trials — a perturbed prescription that cannot be built or rays that miss the
+  image (`ALL FAILED` when no trial succeeded, instead of `p5 inf / p95 inf`)
+  (`tests/test_optdraw_asph_terms_2026_12_22.py`). Not fixed yet (next patch release): the
+  CX / CC label of a plane-base aspheric face follows the sign of R = ∞ rather than its sag, so a
+  concave face can be labelled CX.
+- The recommended pipeline of the optical-drawings capability page lists `drawing_svg`,
+  `drawing_dxf`, `svg_entities` and `dxf_entities` one after another, but each writer takes the
+  drawing dict and each reader the file its writer wrote, so the steps do not chain as listed
+  (`drawing_dxf(drawing_svg(d))` raises `ValueError`). The page's text describes the right use;
+  the recipe line is to be redrawn in a patch release.
 - `fullseye-rag` lists Hindi among the languages of its search (seven in all).
 - `docs/INTEGRATION.md` pointed agents at `~/.claude/skills/image-processing/`, which Fullseye
   does not install. It now names the `fullseye-ops` skill that `fullseye-rag` installs.

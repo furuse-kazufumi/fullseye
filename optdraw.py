@@ -1172,6 +1172,13 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
     op = "lens_element_drawing"
     _system(system, op)
     grp = _element(system, element, op)
+    for i in grp:
+        if RT._xtra(system["surfaces"][i]) is not None:
+            # a2 / odd の面は外形・sag の表・式・EFL・縁の厚さを揃えて描く実装がまだ無い(REV131C/D)。
+            # 球面として黙って描かず断る(fail-closed)。描くのは次のパッチ版。
+            raise ValueError("%s: surface %d has an a2 or odd sag term — manufacturing drawings of such surfaces "
+                             "are not supported yet (planned for the next patch release); lens_section_drawing "
+                             "draws it" % (op, i))
     if len(grp) > 2:
         return _cemented_drawing(system, grp, element, tolerances, outer_diameter_mm, clear_aperture_mm,
                                  chamfer_mm, scale, title, op)
@@ -1215,16 +1222,29 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
 
     ppf = _num(plane_power_fringes, "plane_power_fringes", op, nonneg=True)
 
-    def fringes(R):
+    def fringes(sf):
+        R = sf["R"]
         if R == RT.INF:
             return ppf
         if tol["radius_pct"] == 0.0:
             return 0.0
         y = 0.5 * ce
-        d = max(abs(_sag_exact(R * (1 + tol["radius_pct"] / 100.0), y) - _sag_exact(R, y)),
-                abs(_sag_exact(R * (1 - tol["radius_pct"] / 100.0), y) - _sag_exact(R, y)))
+        if _is_asph(sf):
+            # 非球面は R だけを動かした面の sag の差(放物面などで |R| < y でも計算できる)
+            def z(Rx):
+                return float(_sag_profile(dict(sf, R=Rx), [y])[0])
+        else:
+            def z(Rx):
+                return _sag_exact(Rx, y)
+        if tol["radius_pct"] >= 100.0:
+            raise ValueError("%s: radius_pct %.4g %% would take R through zero" % (op, tol["radius_pct"]))
+        ends = [z(R * (1 + tol["radius_pct"] / 100.0)), z(R), z(R * (1 - tol["radius_pct"] / 100.0))]
+        d = max(abs(ends[0] - ends[1]), abs(ends[2] - ends[1]))
+        if not all(np.isfinite(ends)):
+            raise ValueError("%s: the radius tolerance %.4g %% moves the conic (R %.4g, k %.4g) off the clear "
+                             "aperture %.4g — reduce radius_pct or the aperture" % (op, tol["radius_pct"], R, sf["k"], ce))
         return d / (0.5 * lam_mm)
-    fr = [fringes(s1["R"]), fringes(s2["R"])]
+    fr = [fringes(s1), fringes(s2)]
     if radius_tolerance not in ("radius", "fringes"):
         raise ValueError("%s: radius_tolerance must be 'radius' or 'fringes', got %r" % (op, radius_tolerance))
     if irregularity_fringes is None:
@@ -1239,8 +1259,12 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
         if not isinstance(val, str) or not re.fullmatch(r"[0-9/x;.,() ]{1,40}", val):
             raise ValueError("%s: %s must be an ISO 10110 code like '1/3x0.16', got %r" % (op, lab, val))
     # 同じ公差の Monte-Carlo(単レンズだけを空気中で)
-    single = RT.lens_system([{"R": s1["R"], "t": ct, "n": s1["n"], "ap": 0.5 * ce},
-                             {"R": s2["R"], "t": None, "n": 1.0}], stop=0,
+    def shape(sf):
+        """面の形の鍵(k・asph)を Monte-Carlo の単レンズへ引き継ぐ(球面に置き換えると円錐の外で計算が壊れる)。"""
+        return {"k": sf["k"], "asph": list(sf["asph"])}
+
+    single = RT.lens_system([dict({"R": s1["R"], "t": ct, "n": s1["n"], "ap": 0.5 * ce}, **shape(s1)),
+                             dict({"R": s2["R"], "t": None, "n": 1.0}, **shape(s2))], stop=0,
                             wavelength_um=system["wavelength_um"])
     mc = RT.tolerance_analysis(single, tolerances={k: v for k, v in tol.items()}, trials=trials, seed=seed)
     efl = RT.paraxial_trace(single)["efl"]
@@ -1312,9 +1336,7 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
     ny = y0 - hrow * (rows + 1.0)
     notes = ["NOTES", "1. PROTECTIVE CHAMFER %s x 45° MAX" % _fmt(ch),
              "2. EDGE THICKNESS %s (REFERENCE)" % _fmt(edge),
-             "3. EFL %s (d-line, paraxial)  MC %d trials: p5 %s / p95 %s" % (_fmt(efl, 3), trials,
-                                                                            _fmt(mc["efl"]["p5"], 3),
-                                                                            _fmt(mc["efl"]["p95"], 3)),
+             _mc_note(efl, trials, mc),
              "4. TOLERANCES FROM tolerance_analysis: R ±%g %%, CT ±%g, n ±%g, TILT ±%g°"
              % (tol["radius_pct"], tol["thickness_mm"], tol["index"], tol["tilt_deg"]),
              "5. 3/ IN FRINGES AT 546.07 nm" + "".join(
@@ -1348,6 +1370,21 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
 
 #: ISO 10110-12 の sag の表の行数(高さ 0 から有効半径まで等間隔、両端を含む)。
 SAG_TABLE_ROWS = 11
+
+
+def _mc_note(efl, trials, mc):
+    """製作図の注記 3: EFL と Monte-Carlo の幅。失敗した試行(処方が組めない・光線が像面に届かない)の数を必ず書く(REV131E/F)。
+
+    Note 3 of an element drawing. Failed trials (a perturbed prescription that cannot be built, or rays
+    that miss the image) are always counted; when every trial failed the
+    percentiles do not exist, so the note says so instead of printing ``p5 inf / p95 inf``.
+    """
+    failed = int(mc.get("failed", 0))
+    head = "3. EFL %s (d-line, paraxial)  MC %d trials" % (_fmt(efl, 3), trials)
+    if failed >= trials:
+        return head + ": ALL FAILED (NO VALID TRIAL)"
+    tail = ": p5 %s / p95 %s" % (_fmt(mc["efl"]["p5"], 3), _fmt(mc["efl"]["p95"], 3))
+    return head + tail + ("  (%d FAILED)" % failed if failed else "")
 
 
 def _is_asph(sf):

@@ -350,11 +350,41 @@ def _claude_json_shown() -> str:
     return str(Path(config_dir) / ".claude.json") if config_dir else "~/.claude.json"
 
 
+#: 設定の JSON の入れ子の上限。Python 3.14 の json は深い入れ子でも RecursionError を出さずに読むので、
+#: 版によらず同じ結果になるよう、読む前に数えて断る / a version-independent nesting limit.
+_CLAUDE_JSON_MAX_DEPTH = 512
+
+
+def _json_depth_exceeds(text: str, limit: int) -> bool:
+    """文字列の外の ``[`` と ``{`` の入れ子が ``limit`` を超えるか / bracket depth outside strings."""
+    depth, in_str, esc = 0, False, False
+    for ch in text:
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch in "[{":
+            depth += 1
+            if depth > limit:
+                return True
+        elif ch in "]}":
+            depth -= 1
+    return False
+
+
 def _read_claude_json(home: Path) -> Dict[str, object]:
-    """Claude Code の設定(``_claude_json_path``)を読む。読めない・壊れている・dict でなければ空の dict / never raises."""
+    """Claude Code の設定(``_claude_json_path``)を読む。読めない・壊れている・深すぎる・dict でなければ空の dict / never raises."""
     try:
-        data = json.loads(_claude_json_path(home).read_text(encoding="utf-8"))
-    except (OSError, ValueError, RecursionError):      # 深すぎる入れ子は RecursionError / too deeply nested
+        text = _claude_json_path(home).read_text(encoding="utf-8")
+        if _json_depth_exceeds(text, _CLAUDE_JSON_MAX_DEPTH):
+            return {}
+        data = json.loads(text)
+    except (OSError, ValueError, RecursionError):      # 古い版の深すぎる入れ子は RecursionError / too deeply nested
         return {}
     return data if isinstance(data, dict) else {}
 
