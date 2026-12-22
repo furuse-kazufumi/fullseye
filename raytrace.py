@@ -89,6 +89,29 @@ def _finite(x, name, positive=False, nonneg=False):
     return v
 
 
+def _check_rings(rings, op="pupil grid"):
+    """Validate the ring count of the hexapolar / grid pupil sample: a whole number >= 1, returned as ``int``.
+
+    ``rings`` <= 0 used to leave the chief ray alone in the bundle (RMS spot 0 for any lens) and a
+    fractional count put the outermost ring inside the pupil (2.5 rings reached 0.8 of its radius), so
+    both are refused here with ``ValueError``. A float with a whole value (``6.0``) is the same count
+    as the integer; ``bool`` and strings are refused like every other number argument of this module.
+    """
+    bad = "%s: rings must be a whole number >= 1 (rings of the pupil sample), got %r" % (op, rings)
+    if isinstance(rings, (bool, np.bool_)) or not isinstance(rings, (int, float, np.integer, np.floating)):
+        raise ValueError(bad)
+    if isinstance(rings, (int, np.integer)):
+        n = int(rings)
+    else:
+        x = float(rings)
+        if not math.isfinite(x) or x != math.floor(x):
+            raise ValueError(bad)
+        n = int(x)
+    if n < 1:
+        raise ValueError(bad)
+    return n
+
+
 def _radius(x, name):
     if x is None:
         return INF
@@ -1283,17 +1306,19 @@ def _exit_angles_arcmin(tr):
     return np.stack([ax, ay], 1)
 
 
-def _pupil_grid(rings=6, kind="hexapolar"):
-    """Normalised pupil coordinates (px, py) in the unit disk."""
+def _pupil_grid(rings=6, kind="hexapolar", op="pupil grid"):
+    """Normalised pupil coordinates (px, py) in the unit disk. *rings* must be a whole number >= 1
+    (:func:`_check_rings`; *op* names the caller in the error)."""
+    rings = _check_rings(rings, op)
     if kind == "grid":
-        m = int(rings) * 2 + 1
+        m = rings * 2 + 1
         g = np.linspace(-1.0, 1.0, m)
         px, py = np.meshgrid(g, g)
         px, py = px.ravel(), py.ravel()
         keep = px * px + py * py <= 1.0 + 1e-12
         return px[keep], py[keep]
     pts = [(0.0, 0.0)]
-    for r in range(1, int(rings) + 1):
+    for r in range(1, rings + 1):
         rad = r / float(rings)
         for j in range(6 * r):
             a = 2.0 * math.pi * j / (6 * r)
@@ -1707,10 +1732,12 @@ def spot_diagram(system, field=None, rings=8, wavelength_um=None, image_mm=None,
     Returns ``(N,2)`` ``(x, y)`` positions in mm relative to the **chief ray**
     (so the pattern is centred; use ``ray_bundle`` for absolute positions).
     Statistics are obtained separately with :func:`spot_stats`.
-    Rays that miss / vignette are dropped. Pupil: hexapolar, ``rings`` rings.
+    Rays that miss / vignette are dropped. Pupil: hexapolar, ``rings`` rings (a whole number >= 1;
+    anything else raises ``ValueError``).
     *aim* (``"paraxial"`` / ``"stop"``, default the system's own) and *vignetting* are those of
     :func:`ray_bundle`.
     """
+    rings = _check_rings(rings, "spot_diagram")
     b = ray_bundle(system, field=field, rings=rings, wavelength_um=wavelength_um, image_mm=image_mm,
                    aim=aim, vignetting=vignetting)
     xy = b["image_xy"][b["valid"]] - b["chief_xy"]
@@ -1726,9 +1753,12 @@ def spot_stats(system, field=None, rings=8, wavelength_um=None, image_mm=None, p
     edge and any perturbation (tilt, decenter) vignettes half of them, which
     makes the RMS *drop* — :func:`tolerance_analysis` uses 0.99 for that reason.
     ``n_vignetted`` reports how many rays were lost either way.
+    *rings*: rings of the hexapolar pupil sample, a whole number >= 1 (``ValueError`` otherwise: with no
+    ring the chief ray alone would give an RMS of 0 for any lens).
     *aim* / *vignetting*: see :func:`ray_bundle` — with ``aim="stop"`` and the field's vignetting
     factors this is the spot a lens-design program reports (no marginal rays lost to pupil aberration).
     """
+    rings = _check_rings(rings, "spot_stats")
     b = ray_bundle(system, field=field, rings=rings, wavelength_um=wavelength_um, image_mm=image_mm,
                    pupil_fill=pupil_fill, aim=aim, vignetting=vignetting)
     xy = b["image_xy"][b["valid"]]
@@ -1750,6 +1780,9 @@ def ray_bundle(system, field=None, rings=8, wavelength_um=None, image_mm=None, k
     ``image_xy`` (N,2), ``chief_xy`` (2,), ``pupil`` (N,2) normalised coordinates
     and ``opl0`` (start-of-ray optical path offsets).
 
+    *rings*: rings of the pupil sample (``kind="hexapolar"``: 6k points on ring k; ``"grid"``: a square
+    grid of 2·rings + 1 points across, kept inside the disk), a whole number >= 1 — ``ValueError`` otherwise.
+
     *aim*: ``"paraxial"`` launches the rays at the paraxial entrance pupil (only the chief ray is moved
     onto the stop centre — the behaviour of every earlier version and the default of a system built
     without ``aim``), ``"stop"`` is real-ray aiming (each ray is iterated until it crosses the stop at
@@ -1768,7 +1801,7 @@ def ray_bundle(system, field=None, rings=8, wavelength_um=None, image_mm=None, k
     field = system["field"] if field is None else _finite(field, "field")
     aim = _resolve_aim(system, aim)
     para = _para_at(system, wavelength_um)
-    px, py = _pupil_grid(rings, kind)
+    px, py = _pupil_grid(rings, kind, op="ray_bundle")
     v = _vig_at(system, field, vignetting)
     if v is None:
         qx, qy = px, py
@@ -1862,6 +1895,7 @@ def ray_aiming(system, field=None, rings=8, wavelength_um=None, aim="stop", vign
     ``stop_x`` / ``stop_y`` = ``(min, max)`` over the rays that passed. With vignetting factors in force
     the extent is ``(VD − (1 − VC), VD + (1 − VC))`` — compression 0.3 gives a pupil 0.7 as tall.
     """
+    rings = _check_rings(rings, "ray_aiming")
     b = ray_bundle(system, field=field, rings=rings, wavelength_um=wavelength_um, aim=aim, vignetting=vignetting)
     ap = float(system["surfaces"][system["stop"]]["ap"])
     sxy = b["stop_xy"]
@@ -1906,9 +1940,7 @@ def set_vignetting(system, fields=None, rings=8, wavelength_um=None, mode="four"
     fl = [_finite(f, "field") for f in fields]
     if not fl:
         raise ValueError("fields must not be empty")
-    rings = int(rings)
-    if rings < 1:
-        raise ValueError("rings must be >= 1")
+    rings = _check_rings(rings, "set_vignetting")
     if mode not in ("four", "grid"):
         raise ValueError("mode must be 'four' (the four marginal rays) or 'grid' (every ray of the grid), got %r" % (mode,))
     wl = system["wavelength_um"] if wavelength_um is None else _finite(wavelength_um, "wavelength_um", positive=True)
@@ -2281,6 +2313,7 @@ def tolerance_analysis(system, tolerances=None, trials=100, seed=0, field=None, 
     trials = int(trials)
     if trials < 1:
         raise ValueError("trials must be >= 1")
+    rings = _check_rings(rings, "tolerance_analysis")
     rng = np.random.default_rng(int(seed))
     field = system["field"] if field is None else _finite(field, "field")
     if compensator not in ("auto", "back_focus", "none"):
@@ -2394,6 +2427,7 @@ def chromatic_shift(system, wavelengths=(WL_F, WL_D, WL_C), field=None, rings=6)
     wls = [_finite(w, "wavelength", positive=True) for w in (wavelengths if isinstance(wavelengths, (list, tuple)) else [wavelengths])]
     if len(wls) < 2:
         raise ValueError("chromatic_shift needs at least two wavelengths")
+    rings = _check_rings(rings, "chromatic_shift")
     field = system["field"] if field is None else _finite(field, "field")
     ref = paraxial_trace(system)
     img_ref = system["image_mm"] if system["image_mm"] is not None else \

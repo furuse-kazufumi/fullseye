@@ -7,6 +7,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.3.2 — Unreleased
 
+### Ray tracing: the pupil sample's ring count
+
+- `spot_stats`, `spot_diagram` and every op that samples the pupil on rings now refuse a `rings` that is not a whole number ≥ 1, with `ValueError` naming the op. Before, `rings` ≤ 0 left only the chief ray (an RMS spot of 0 for any lens) and a fractional count put the outer ring inside the pupil (2.5 rings reached 0.8 of its radius). Whole counts, including a float such as `6.0`, give the same results as before.
+
 ### Optical drawings (`optdraw`): the fixes that the 1.3.1 notes promised
 
 - Projected sections (`noncoaxial_drawing`, which `lens_section_drawing` uses for a prescription with a mirror, tilt or decentre and for any `raytrace3d.noncoaxial_system`) now check the edge thickness at the clear aperture, as the section does: the minimum over 72 rim azimuths of the distance between neighbouring glass surfaces, projected on the element axis. Zero or less raises `ValueError` naming the records and the thickness; before, such a prescription was drawn with crossing outlines. A centred system gives the same number as the section (1.931 mm on a 51.68 / 5 mm BK7 biconvex with a 12.5 mm semi-aperture), the 1.3.1 example systems still draw, and `values["edge_thickness"]` lists the measured edges (`tests/test_optdraw_fix132_2026_12_22.py`).

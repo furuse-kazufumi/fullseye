@@ -1004,7 +1004,7 @@ def noncoaxial_trace(system, fields=None, rings=4, pupil_fill=1.0, branch=None):
     sysd = _check(system, op)
     if branch is not None:
         sysd = _with_branch(sysd, branch, op)
-    rings = int(_num(rings, "rings", op, positive=True))
+    rings = RT._check_rings(rings, op)
     if rings > 40:
         raise ValueError("%s: rings must be <= 40" % op)
     pf = _num(pupil_fill, "pupil_fill", op, positive=True)
@@ -1031,7 +1031,7 @@ def noncoaxial_spot(system, field=None, rings=6, pupil_fill=1.0):
     sysd = _check(system, op)
     f = _fields(sysd, None if field is None else [field], op)[0]
     pf = _num(pupil_fill, "pupil_fill", op, positive=True)
-    b = _bundle(sysd, f, rings=int(_num(rings, "rings", op, positive=True)), pupil_fill=pf)
+    b = _bundle(sysd, f, rings=RT._check_rings(rings, op), pupil_fill=pf)
     xy = b["image_xy"][b["valid"]]
     if len(xy) == 0:
         raise ValueError("%s: no ray reached the image plane" % op)
@@ -1522,7 +1522,7 @@ def ghost_analysis(system, coatings=None, field=None, rings=6, pupil_fill=0.98, 
     Rk = {k: _surface_R(sysd, k, co, wl, angles[k]) for k in surf}
     nom = _nominal_path(sysd)
     e_img = _path_energy(sysd, nom, Rk)
-    base = _bundle(sysd, f, rings=int(rings), pupil_fill=pf)
+    base = _bundle(sysd, f, rings=RT._check_rings(rings, op), pupil_fill=pf)
     P0, D0 = base["points"][:, 0, :], base["dirs"][:, 0, :]
     ok0 = base["valid"].copy()
     Fi = lay["image_plane"]                     # 傾いた像面の基底(xy と同じ座標系で法線方向の進みを測る)
@@ -1615,7 +1615,7 @@ def ghost_path(system, i=None, j=None, field=None, rings=3, pupil_fill=0.98):
     i, j = int(i), int(j)
     if not i < j:
         raise ValueError("%s: need i < j" % op)
-    base = _bundle(sysd, f, rings=int(rings), pupil_fill=_num(pupil_fill, "pupil_fill", op, positive=True))
+    base = _bundle(sysd, f, rings=RT._check_rings(rings, op), pupil_fill=_num(pupil_fill, "pupil_fill", op, positive=True))
     ok = base["valid"]
     steps = _ghost_steps(sysd, i, j)
     tr = _trace(sysd, base["points"][ok, 0, :], base["dirs"][ok, 0, :], path=steps)
@@ -1641,7 +1641,7 @@ def ghost_image(system, coatings=None, field=None, size=128, extent_mm=None, rin
         raise ValueError("%s: size must lie in [8, 1024]" % op)
     ga = ghost_analysis(sysd, coatings=coatings, field=f, rings=3)
     lay = _layout(sysd)
-    base = _bundle(sysd, f, rings=int(rings), pupil_fill=0.98)
+    base = _bundle(sysd, f, rings=RT._check_rings(rings, op), pupil_fill=0.98)
     ok = base["valid"]
     c = base["chief_xy"]
     if extent_mm is None:
