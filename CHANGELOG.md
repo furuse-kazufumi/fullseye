@@ -13,6 +13,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Optics and illumination: values that were wrong
 
+- `psf_to_mtf` refuses a PSF with negative samples below `-1e-9 × max` (round-off negatives above that are set to 0, as `mtf_tangential_sagittal` does). Before, such an array passed the positive-sum check and the MTF could reach about 14, outside the documented [0, 1]. Non-negative PSFs give the same curve.
 - `solid_angle_light` used with `irradiance_map` or `defect_contrast`: each emitter of the near-field disc now points along the disc normal, as a patch of a flat Lambertian disc does, so the irradiance at the origin is the documented `L·π·sin²α·cos(tilt)` (projected solid angle). **The value changes**: before it was `L·2π(1−cos α)·cos(tilt)` (the plain solid angle), 0.8 % too high at α = 10°, 7.2 % at 30°, 17 % at 45°, 33 % at 60° and 70 % at 80°. `solid_angle_render` (the far-field cone) is unchanged.
 
 ### Optical drawings (`optdraw`): the fixes that the 1.3.1 notes promised
