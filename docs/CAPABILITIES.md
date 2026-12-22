@@ -1409,7 +1409,7 @@ PoC や計測の結果を、**自己完結した 1 枚の HTML ビューア**に
 
 代替: [`vision_setup_drawing`](ops/optics/drawing/vision_setup_drawing.md), [`lens_element_drawing`](ops/optics/drawing/lens_element_drawing.md), [`drawing_raster`](ops/optics/drawing/drawing_raster.md), [`paraxial_trace`](ops/optics/design/paraxial_trace.md), [`tolerance_analysis`](ops/optics/design/tolerance_analysis.md)
 
-限界: 鏡・傾き・偏心のある処方と `raytrace3d.noncoaxial_system` の系は `lens_section_drawing` が `noncoaxial_drawing`(投影した断面図)へ回す。製作図は単レンズ・接合レンズ群(組図)・非球面(円錐 `k` + 偶数次 `asph`。ISO 10110-12 の sag の表)まで。`a2`・`odd` の項のある面の製作図は ValueError(次のパッチ版で対応)。縁の厚さが負になる(作れない)処方は ValueError —— 断面図は有効径で、製作図は外径で、投影図(`noncoaxial_drawing`)は有効径の縁(方位 72 本の最小)で 0 以下を断る。円錐が有効径まで届かない面は製作図で ValueError。製作図の ISO 10110 の表記は公開の解説で確かめた範囲。
+限界: 鏡・傾き・偏心のある処方と `raytrace3d.noncoaxial_system` の系は `lens_section_drawing` が `noncoaxial_drawing`(投影した断面図)へ回す。製作図は単レンズ・接合レンズ群(組図)・非球面(円錐 `k` + 偶数次 `asph`。ISO 10110-12 の sag の表)まで。`a2`・`odd` の項のある面の製作図は ValueError(描けるようにするのは後のパッチ版)。縁の厚さが負になる(作れない)処方は ValueError —— 断面図は有効径で、製作図は外径で、投影図(`noncoaxial_drawing`)は有効径の縁(方位 72 本の最小)で 0 以下を断る。円錐が有効径まで届かない面は製作図で ValueError。製作図の ISO 10110 の表記は公開の解説で確かめた範囲。
 
 実寸校正: 図は計算値そのものを実寸の mm で描くので、尺度の校正は要らない。SVG は紙の大きさ = 図 × 縮尺(100 % 表示・印刷で縮尺どおり)、DXF はモデル空間の 1 単位 = 1 mm。
 

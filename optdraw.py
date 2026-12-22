@@ -1261,7 +1261,8 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
 
     *system* の *element* 番目のガラス(前から 0, 1, …)を描く。データ欄は左が第 1 面、右が第 2 面、中央が材料:
 
-    * 面: ``R``(曲率半径、凸は CX・凹は CC、平面は ∞)と公差、``⌀e``(有効径)、``3/A(B)``(面形状の公差:
+    * 面: ``R``(曲率半径、凸は CX・凹は CC、平面は ∞。平面ベースの非球面の CX / CC は有効径の縁の sag の
+      向き)と公差、``⌀e``(有効径)、``3/A(B)``(面形状の公差:
       A = 曲率の誤差による sag の誤差、B = 不規則性、どちらも λ = 546.07 nm の干渉縞の本数。R の公差を寸法で
       書くときは A を ``-`` にする —— ISO 10110-5 の慣行)、``4/σ``(面の傾き = 偏心の公差、分)、``5/N×A``
       (表面のきず)。
@@ -1437,6 +1438,13 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
     def rspec(R, side):
         sf = s1 if side == 1 else s2
         if _is_asph(sf):
+            if R == RT.INF:
+                # 平面ベースの非球面: CX / CC は有効径の縁の sag の向きで決める(R = ∞ の符号では決まらない)
+                #   / plane-base asphere: CX / CC from the direction of the sag at the clear aperture
+                zc = _zs(sf, 0.5 * ce)
+                if zc == 0.0:
+                    return "R ∞  ASPH (12/)"
+                return "R ∞ %s  ASPH (12/)" % ("CX" if ((zc > 0) if side == 1 else (zc < 0)) else "CC")
             return "R %.3f %s  ASPH (12/)" % (abs(R), "CX" if ((R > 0) if side == 1 else (R < 0)) else "CC")
         if R == RT.INF:
             return "R ∞"

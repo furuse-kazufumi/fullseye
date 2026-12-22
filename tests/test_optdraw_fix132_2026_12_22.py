@@ -1,8 +1,9 @@
-"""光学の図面の 1.3.2 の直し(2 / 4)(2026-12-22)/ 1.3.2 fixes (2 of 4) of the optical drawings.
+"""光学の図面の 1.3.2 の直し(3 / 4)(2026-12-22)/ 1.3.2 fixes (3 of 4) of the optical drawings.
 
 1. 投影図(``noncoaxial_drawing``、鏡・傾き・偏心のある処方と ``raytrace3d`` の系)が縁の厚さを確かめる:
    有効径の縁で 0 以下は理由つきの ValueError。
 2. 接合群の組図が R の公差の範囲を単レンズと同じに確かめる。
+3. 平面ベースの非球面の CX / CC は有効径の縁の sag の向き。
 
 ★どの直しにも「1.3.0 / 1.3.1 で動いていた正しい使い方が今も通る」試験を対で置く(直しの枝は断りすぎて
 退行しやすい)。/ Every fix is paired with a test that a correct 1.3.0 / 1.3.1 call still works.
@@ -154,3 +155,39 @@ def test_still_works_cemented_default():
     """★1.3.1 の op の例そのまま(公差の既定)。"""
     d = OD.lens_element_drawing(_doublet(), element=0)
     assert d["values"]["surfaces"] == [0, 1, 2]
+
+
+# --------------------------------------------------------------------------- #
+# 3. 平面ベースの非球面の CX / CC / CX / CC of a plane-base asphere
+# --------------------------------------------------------------------------- #
+def _plane_asph(a4, side):
+    if side == 1:
+        pres = [{"R": INF, "t": 5.0, "n": "BK7", "ap": 10.0, "asph": [a4]}, {"R": -60.0, "t": None, "n": 1.0}]
+    else:
+        pres = [{"R": 60.0, "t": 5.0, "n": "BK7", "ap": 10.0}, {"R": INF, "t": None, "n": 1.0, "asph": [a4]}]
+    return RT.lens_system(pres, stop=0, field=0.0)
+
+
+@pytest.mark.parametrize("a4, side, label", [(-1e-4, 1, "CC"), (1e-4, 1, "CX"),
+                                             (-1e-4, 2, "CX"), (1e-4, 2, "CC")])
+def test_plane_base_asphere_label_follows_sag(a4, side, label):
+    """sag z(5) = A4 · 5^4 = ∓0.0625 mm。左の面は z > 0 で凸、右の面は z < 0 で凸。"""
+    s = _plane_asph(a4, side)
+    z = OD._zs(s["surfaces"][side - 1], 5.0)
+    assert z == pytest.approx(a4 * 5.0 ** 4, rel=1e-12)
+    d = OD.lens_element_drawing(s)
+    assert ("R ∞ %s  ASPH (12/)" % label) in _texts(d)
+    dx = OD.dxf_entities(OD.drawing_dxf(d))           # DXF では ∞ を INF と書く
+    assert any(("R INF %s  ASPH (12/)" % label) in str(e.get("text", "")) for e in dx["entities"])
+
+
+def test_still_works_curved_base_asphere_and_sphere_labels():
+    """★曲面ベースの非球面(R の符号)と球面の表記は 1.3.1 のまま。"""
+    s = RT.lens_system([{"R": 40.0, "t": 6.0, "n": "BK7", "ap": 10.0, "k": -0.5},
+                        {"R": -60.0, "t": None, "n": 1.0}], stop=0, field=0.0)
+    T = _texts(OD.lens_element_drawing(s))
+    assert "R 40.000 CX  ASPH (12/)" in T and "R 60.000 CX  ±0.300" in T
+    s = RT.lens_system([{"R": -40.0, "t": 6.0, "n": "BK7", "ap": 10.0},
+                        {"R": INF, "t": None, "n": 1.0}], stop=0, field=0.0)
+    T = _texts(OD.lens_element_drawing(s))
+    assert "R 40.000 CC  ±0.200" in T and "R ∞" in T
