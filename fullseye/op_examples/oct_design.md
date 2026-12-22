@@ -2,8 +2,8 @@
 
 op: `octscan.oct_design` · 例 3 本 / 3 examples
 
-軸分解能 δz = (2 ln 2/π) λ0²/Δλ(空気中、ガウス光源、窓なし。媒質の中は ÷ n_g)、深さ範囲 z_max = π/(2 δk)、roll-off、SNR、横分解能 2 w0 と焦点深度 2 z_R。`mode="sd"`(分光器)か `"ss"`(波長掃引)。
-Axial resolution delta_z = (2 ln 2/pi) lambda0^2/Δlambda (air, Gaussian source, no window; divide by n_g in a medium), depth range z_max = pi/(2 delta_k), roll-off, SNR, lateral resolution 2 w0 and depth of focus 2 z_R. `mode="sd"` (spectrometer) or `"ss"` (swept source).
+軸分解能 δz = (2 ln 2/π) λ0²/Δλ(A スキャンの振幅 FWHM。空気中、波数でガウスの光源、窓なし。媒質の中は ÷ n_g)、深さ範囲 z_max = π/(2 δk)、roll-off、SNR、横方向の 1/e² 強度直径 2 w₀ と焦点深度 2 z_R。`mode="sd"`(分光器)か `"ss"`(波長掃引)。
+Axial resolution delta_z = (2 ln 2/pi) lambda0^2/Δlambda (A-scan amplitude FWHM in air for a Gaussian spectrum in wavenumber without a window, divided by n_g in a medium), depth range z_max = pi/(2 delta_k), roll-off, SNR, lateral 1/e² intensity diameter 2 w₀ and depth of focus 2 z_R. `mode="sd"` (spectrometer) or `"ss"` (swept source).
 
 ## 840 nm・帯域 50 nm の軸分解能 / Axial resolution at 840 nm with 50 nm bandwidth
 
@@ -12,6 +12,8 @@ Task: Check the axial resolution of an 840 nm, 50 nm-bandwidth source against th
 
 ```python
 import math
+import numpy as np
+from scipy.optimize import brentq
 import octscan
 
 d = octscan.oct_design(center_nm=840.0, bandwidth_nm=50.0, n_pixels=2048, grid="k", n_group=1.4)
@@ -19,15 +21,31 @@ closed_um = 2.0 * math.log(2.0) / math.pi * 0.840 ** 2 / 0.050          # 真値
 print(round(d["axial_resolution_air_um"], 3), round(d["axial_resolution_um"], 3))   # 6.227 4.448
 assert abs(d["axial_resolution_air_um"] - closed_um) < 1e-9
 assert abs(d["axial_resolution_um"] - closed_um / 1.4) < 1e-9
-# hann の窓の広がり(試料の中の値に掛かる)/ the hann broadening applies to the in-sample value
-assert d["window_broadening"] > 1.0
-assert abs(d["axial_resolution_windowed_um"] - d["axial_resolution_um"] * d["window_broadening"]) < 1e-9
+# 片道深さ z に対する往復位相 2kz の有限和 / Finite Fourier sum for round-trip phase 2kz at one-way depth z.
+k0 = 2 * np.pi / 0.840
+k = np.linspace(2 * np.pi / 0.920, 2 * np.pi / 0.760, 2048)
+dk_fwhm = 2 * np.pi * 0.050 / 0.840 ** 2
+source = np.exp(-4 * np.log(2) * ((k - k0) / dk_fwhm) ** 2)
+
+
+def fwhm(weights):
+    """ピークを規格化した振幅の半値全幅 / FWHM of the peak-normalised amplitude."""
+    def half_crossing(z):
+        return abs(np.dot(weights, np.exp(2j * (k - k0) * z))) / weights.sum() - 0.5
+    return 2 * brentq(half_crossing, 0, 10)
+
+
+unwindowed = fwhm(source)
+windowed = fwhm(source * np.hanning(k.size))
+# 実装の離散格子での半値計数を許す / Allow for the operator's half-height bin counting.
+assert abs(d["window_broadening"] - windowed / unwindowed) < 0.003
+assert abs(d["axial_resolution_windowed_um"] - windowed / 1.4) < 0.015
 ```
 
 ## 深さ範囲(ナイキスト)と横分解能・焦点深度 / Depth range (Nyquist), lateral resolution and depth of focus
 
-やりたいこと: k 等間隔の分光器で深さ範囲が π/(2 δk) であること、ビームのくびれ半径 6 µm で横分解能 2 w0 = 12 µm、焦点深度 2 z_R = 2π w0² n/λ であることを確かめる。
-Task: With a k-linear spectrometer the depth range is pi/(2 delta_k); a 6 um beam waist gives lateral resolution 2 w0 = 12 um and depth of focus 2 z_R = 2 pi w0^2 n/lambda.
+やりたいこと: k 等間隔の分光器で深さ範囲が π/(2 δk) であること、ビームのくびれ半径 6 µm で横分解能 2 w0 = 12 µm、焦点深度 2 z_R = 2π w₀² n/λ であることを確かめる。n は位相屈折率で、ここでは無分散として API の群屈折率 n_g と等しく置く。横方向の振幅 FWHM は w₀√(2 ln 2)。
+Task: With a k-linear spectrometer the depth range is pi/(2 delta_k); a 6 µm beam waist gives a 1/e² intensity diameter 2 w₀ = 12 µm, a lateral amplitude FWHM w₀√(2 ln 2) and a depth of focus 2 z_R = 2πw₀²n/λ. The phase index n equals the API's group index n_g in this nondispersive example.
 
 ```python
 import math
@@ -35,7 +53,12 @@ import octscan
 
 d = octscan.oct_design(840.0, 50.0, 2048, grid="k", beam_waist_um=6.0, n_group=1.5)
 print(round(d["depth_range_air_um"], 1), d["lateral_resolution_um"], round(d["depth_of_focus_um"], 2))
-assert abs(d["depth_range_air_um"] - math.pi / (2.0 * d["dk_pixel"])) < 1e-9
+dk = (2 * math.pi / 0.760 - 2 * math.pi / 0.920) / (2048 - 1)
+z_max = math.pi / (2 * dk)
+assert abs(d["dk_pixel"] - dk) < 1e-12
+assert abs(d["depth_range_air_um"] - z_max) < 1e-9
+assert abs(d["depth_range_um"] - z_max / 1.5) < 1e-9
+assert abs(d["lateral_fwhm_um"] - math.sqrt(2 * math.log(2)) * 6.0) < 1e-9
 assert d["lateral_resolution_um"] == 2 * 6.0
 assert abs(d["depth_of_focus_um"] - 2.0 * math.pi * 6.0 ** 2 * 1.5 / 0.840) < 1e-9
 ```

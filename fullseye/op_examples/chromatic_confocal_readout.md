@@ -24,19 +24,37 @@ for z_true in (80.0, 500.0, 1000.0):
 
 ## ガラス板の厚さ(屈折率と NA の補正) / Thickness of a glass plate (index and NA correction)
 
-やりたいこと: 空気の中の厚さ 500 µm のクラウンガラスの板(表が 300 µm の所)の 2 つのピークから厚さを読む。補正を入れた `thickness_um` は 500 µm に 0.3 µm 以内、近軸だけの値はそれより大きく外れる。
-Task: Read the thickness of a 500 um crown-glass plate in air (front face at 300 um) from its two peaks: the corrected `thickness_um` is within 0.3 um of 500, the paraxial-only value is further off.
+やりたいこと: 空気の中の厚さ 500 µm のクラウンガラスの板(表が 300 µm の所)の 2 つのピークから厚さを読む。補正を入れた `thickness_um` は 500 µm に 0.3 µm 以内、位相屈折率で補正する。別に、屈折率 1.5、NA 0.3 の板の近軸光線と縁光線の深さを Snell の式で求め、その中点の深さを使う 2 ピークで補正式を検算する。
+Task: Read the thickness of a 500 um crown-glass plate in air (front face at 300 um) from its two peaks: the corrected `thickness_um` is within 0.3 um of 500, the correction uses the phase index. Separately use Snell's law for a plate of index 1.5 at NA 0.3 and provide two peaks spaced by the mean of the paraxial and marginal depths.
 
 ```python
+import math
+import numpy as np
 import chromconf
 
 probe = chromconf.chromatic_confocal_probe()
 glass = chromconf.GLASS_CROWN
 spectrum = chromconf.chromatic_confocal_spectrum(probe, 300.0, stack=((glass, 500.0),), substrate=1.0)
-r = chromconf.chromatic_confocal_readout(chromconf.chromatic_confocal_peaks(spectrum), probe, glass)
-print(round(r["thickness_um"], 3), round(r["thickness_paraxial_um"], 3))
+peaks = chromconf.chromatic_confocal_peaks(spectrum)
+assert len(peaks) == 2
+r = chromconf.chromatic_confocal_readout(peaks, probe, glass)
 assert abs(r["thickness_um"] - 500.0) < 0.3
-assert abs(r["thickness_paraxial_um"] - 500.0) > 3 * abs(r["thickness_um"] - 500.0)
+
+# z = 4(λ − 450) の既知較正 / Prescribed linear calibration z = 4(λ − 450).
+wl_nm = np.linspace(450.0, 700.0, 26)
+z_um = 4 * (wl_nm - 450.0)
+na, n, thickness = 0.3, 1.5, 500.0
+reference_probe = {"wavelength_nm": wl_nm, "calibration_um": z_um, "paraxial_um": z_um,
+                   "lsa_um": np.zeros_like(wl_nm), "na": np.full_like(wl_nm, na)}
+alpha, beta = math.asin(na), math.asin(na / n)
+apparent = 0.5 * thickness * (1 / n + math.tan(beta) / math.tan(alpha))
+peaks_nm = [525.0, 525.0 + apparent / 4]
+read = chromconf.chromatic_confocal_readout(peaks_nm, reference_probe, n)
+assert len(read["heights_um"]) == 2
+assert np.allclose(read["heights_um"], [300.0, 300.0 + apparent], rtol=0, atol=1e-9)
+assert abs(read["thickness_paraxial_um"] - n * apparent) < 1e-9
+assert abs(read["thickness_um"] - thickness) < 1e-9
+print(round(read["thickness_um"], 3), round(read["thickness_paraxial_um"], 3))
 ```
 
 ## 関連 / Related

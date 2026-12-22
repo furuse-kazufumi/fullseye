@@ -18,10 +18,13 @@ import chromconf
 na, lam_um = 0.3, 0.55
 r = chromconf.confocal_axial_response(-20.0, 20.0, 801, lam_um * 1e3, na)
 s2 = (1.0 - math.sqrt(1.0 - na * na)) / 2.0            # sin^2(alpha/2)
-u = 8.0 * math.pi * r[:, 0] * s2 / lam_um
-closed = np.sinc(u / 2.0 / math.pi) ** 2               # np.sinc(x) = sin(pi x)/(pi x)
-print(r.shape, float(r[400, 1]))                       # (801, 2) 1.0 at z = 0
-assert np.max(np.abs(r[:, 1] - closed)) < 1e-12
+assert r.shape == (801, 2)
+z_um = np.linspace(-20.0, 20.0, 801)
+closed = np.sinc(4.0 * z_um * s2 / lam_um) ** 2      # np.sinc(x) = sin(pi x)/(pi x)
+assert np.allclose(r[:, 0], z_um, rtol=0, atol=1e-12)
+assert np.all((0 <= r[:, 1]) & (r[:, 1] <= 1.0 + 1e-12))
+assert np.allclose(r[:, 1], closed, rtol=0, atol=1e-12)
+print(r.shape, float(r[400, 1]))
 ```
 
 ## 半値全幅は λ/NA² に比例(深さの分解能) / The FWHM scales as lambda/NA^2 (depth resolution)
