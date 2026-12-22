@@ -851,7 +851,9 @@ jobs:
         #   ノード id(台本の門のパラメータ)は conftest が一覧から絞るので、引数にはそのファイルを渡す。
         run: |
           args=(-ra "--junitxml=junit-py$PYV-shard$SHARD.xml" --durations-path .test_durations --store-durations)
-          if [[ "$PYV" == 3.12 && "$SHARD" == 4 ]]; then args+=(-v --timeout-method=signal); else args+=(-q); fi
+          # py3.11 shard 1 stopped twice on master after the 2026-12-22 .test_durations refresh
+          # (runs 51037259097, 51137488256); name each node there too.
+          if [[ ( "$PYV" == 3.12 && "$SHARD" == 4 ) || ( "$PYV" == 3.11 && "$SHARD" == 1 ) ]]; then args+=(-v --timeout-method=signal); else args+=(-q); fi
           if [[ "$PYV" == 3.11 && "$MODE" == full ]]; then args+=(--cov); fi
           if [[ "$MODE" == selected ]]; then
             mapfile -t files < <(grep -v '^#' "$FULLSEYE_CI_SELECTION" | sed -e 's/::.*$//' -e '/^$/d' | sort -u)
