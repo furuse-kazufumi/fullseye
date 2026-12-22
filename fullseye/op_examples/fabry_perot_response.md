@@ -75,4 +75,4 @@ assert abs(fp["power_gain"] - 0.014 / (1.0 - r1 * r2) ** 2) < 1e-6
 ## 関連 / Related
 
 - [gaussian_beam](gaussian_beam.md)
-- https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_gw_detector_pseudo_simulation.py
+- PoC: `examples/poc_gw_detector_pseudo_simulation.py`

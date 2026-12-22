@@ -54,4 +54,4 @@ assert np.max(np.abs(r["row"][ok] - true_rows[ok])) < 1e-9
 - [laser_line_center_centroid](laser_line_center_centroid.md)
 - [laser_line_center_steger](laser_line_center_steger.md)
 - [light_section_profile](light_section_profile.md)
-- https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_light_section_step_weld_floor.py
+- PoC: `examples/poc_light_section_step_weld_floor.py`

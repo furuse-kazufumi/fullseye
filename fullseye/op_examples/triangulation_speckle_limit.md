@@ -49,4 +49,4 @@ assert abs(ratio - (0.405 / 0.65) * 0.5) < 1e-12
 
 - [speckle_reduction](speckle_reduction.md)
 - [light_section_profile](light_section_profile.md)
-- https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_laser_line_speckle_floor.py
+- PoC: `examples/poc_laser_line_speckle_floor.py`

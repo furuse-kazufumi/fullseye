@@ -31,3 +31,18 @@ op ごとに走る例を全部載せた頁。見出し 1 つに例 1 本。/ One
 - [light_section_rig](light_section_rig.md) — 光切断の装置の幾何 / Light-section rig geometry
 - [light_section_render](light_section_render.md) — 断面に当たった光条の像 / Image of the laser line on a profile
 - [light_section_profile](light_section_profile.md) — 光条の中心から 3-D の断面へ / Triangulate line centres into a 3-D profile
+
+## 分光・回折格子・薄膜・共焦点・OCT / Spectroscopy, gratings, thin films, confocal and OCT
+
+- [grating_dispersion](grating_dispersion.md) — 回折格子の式・角分散・分解能・重なる次数 / Grating equation, dispersion, resolving power, order overlap
+- [czerny_turner_design](czerny_turner_design.md) — Czerny–Turner 分光器の 1 次設計 / First-order Czerny–Turner spectrometer design
+- [spectrometer_bandpass](spectrometer_bandpass.md) — 分光器の帯域の幅(スリット・画素・回折) / Spectrometer bandpass from slit, pixel and diffraction
+- [wave_grating_orders](wave_grating_orders.md) — 回折格子が各次数を送る角度 / Where a grating sends each order
+- [grating_wavelengths](grating_wavelengths.md) — 回折格子の式を波長について解く / Solve the grating equation for the wavelength
+- [thin_film_reflectance](thin_film_reflectance.md) — 薄膜の分光反射率 / Spectral reflectance of a thin film
+- [confocal_axial_response](confocal_axial_response.md) — 共焦点の軸方向の応答 / Confocal axial response
+- [chromatic_confocal_probe](chromatic_confocal_probe.md) — クロマティック共焦点の較正表 / Chromatic confocal calibration table
+- [chromatic_confocal_readout](chromatic_confocal_readout.md) — ピークの波長を高さ・厚さに読む / Peak wavelengths to heights and thickness
+- [oct_design](oct_design.md) — OCT の性能を撮る前に閉形式で / OCT performance in closed form
+- [oct_ascan](oct_ascan.md) — 干渉スペクトルから A スキャン / Spectral interferogram to an A-scan
+- [oct_layer_thickness](oct_layer_thickness.md) — A スキャンから層の厚さ / Layer thicknesses from an A-scan
