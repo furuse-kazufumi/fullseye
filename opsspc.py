@@ -114,6 +114,8 @@ _CATALOG = {
         ("gum_monte_carlo", "spc", ["table"], "table"),
         # 検証は**2 つの表を突き合わせる** —— 伝播則の結果とモンテカルロの結果。
         ("gum_validate", "spc", ["table", "table"], "table"),
+        # 報告の形(GUM 7.2): 拡張不確かさの表 -> 報告の文と丸めた数。
+        ("gum_report", "spc", ["table"], "table"),
     ],
     # 検出確率(POD、MIL-HDBK-1823A)。入力は「1 行 = 1 つの欠陥」の表(大きさ / 応答 or
     # 検出の有無)と、無欠陥部位の応答の 1-D 列(signal)。返りはすべて表。

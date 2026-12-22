@@ -61,6 +61,9 @@ rule forbids any product or company name):
 """
 from __future__ import annotations
 
+import math
+from collections.abc import Mapping
+
 import numpy as np
 from backend_safe import require_int_param, require_positive_finite
 
@@ -2011,6 +2014,106 @@ def spc_mt_sn_ratio(md):
     }
 
 
+
+# =========================================================================== #
+# GUM の報告の形(JCGM 100:2008 の 7.2)
+# =========================================================================== #
+# 動機(2026-12-21、利用者の言葉「規格通りにデータ出力可能なopを増やして」): ``gum_expanded`` は u_c・k・U・自由度を
+# 数で返すが、報告書に載せる「結果 ± U、単位、k、信頼の水準とその決め方」の文は呼ぶ側が組んでいた。GUM(JCGM 100、
+# BIPM が無料で公開)の 7.2.3 が報告に要る物(Y = y ± U と単位、k、区間の信頼の水準とその決め方)、7.2.2 が u_c を
+# 括弧で書く形(例 ``100,021 47(35) g``)、7.2.6 が桁(u_c と U は多くとも有効数字 2 桁、推定値は不確かさに桁を揃える)
+# を定める。ここはそれを文字列にする層で、数の計算は ``gum_expanded`` のまま。
+
+
+def _gum_quantum(u: float, digits: int):
+    """``u`` を有効数字 ``digits`` 桁に丸めた時の最後の桁の大きさ(Decimal の 10 のべき)。"""
+    import decimal
+    e = math.floor(math.log10(abs(u)))
+    return decimal.Decimal(1).scaleb(e - digits + 1)
+
+
+def _gum_round(x: float, quantum, up: bool = False) -> str:
+    import decimal
+    mode = decimal.ROUND_UP if up else decimal.ROUND_HALF_UP
+    d = decimal.Decimal(repr(float(x))).quantize(quantum, rounding=mode)
+    if d == 0:
+        d = abs(d)
+    return format(d, "f")
+
+
+def gum_report(expanded, estimate=None, unit="", name="Y", digits=2, round_up=False):
+    """``gum_expanded`` の結果を GUM(JCGM 100)7.2 の形の報告にする(``table``)。
+
+    返り値: ``text``(``Y = (y ± U) unit`` と、U = k·u_c、u_c、k、その決め方(t 分布と有効自由度、または正規分布)、
+    区間の信頼の水準を 1 文で)、``concise``(7.2.2 の括弧の形 ``Y = y(u_c) unit``、括弧の数は y の最後の桁の単位で
+    数えた u_c)、``y`` / ``U`` / ``u_c``(丸めた文字列)、``k``(小数 2 桁の文字列)、``level_percent``、
+    ``distribution``(``t`` か ``normal``)、``dof``(使った自由度、正規なら ``inf``)。
+
+    丸め(7.2.6): U と u_c は有効数字 *digits* 桁(既定 2、1〜3)、y は U と同じ桁(``concise`` の y は u_c と同じ桁)。
+    丸めは四捨五入で、*round_up* = True なら U と u_c を切り上げる(7.2.6 が「切り上げた方がよい時がある」とする場合)。
+    推定値は *estimate* か、*expanded* に ``low`` / ``high`` があればその中点。どちらも無ければ ValueError。
+    *unit* は単位の文字列(空でもよい)、*name* は量の記号。計算はしない(``gum_expanded`` の数をそのまま使う)。
+    """
+    op = "gum_report"
+    if not isinstance(expanded, Mapping):
+        raise ValueError("%s: expanded must be the dict returned by gum_expanded" % op)
+    try:
+        uc = float(np.asarray(expanded["u_combined"]).ravel()[0])
+        k = float(np.asarray(expanded["coverage_factor"]).ravel()[0])
+        U = float(np.asarray(expanded["expanded"]).ravel()[0])
+        level = float(np.asarray(expanded["level"]).ravel()[0])
+        dof = float(np.asarray(expanded["dof_used"]).ravel()[0])
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise ValueError("%s: expanded needs u_combined, coverage_factor, expanded, level and dof_used "
+                         "(the dict returned by gum_expanded)" % op) from None
+    if not all(math.isfinite(v) for v in (uc, k, U, level)) or uc <= 0 or k <= 0 or U <= 0 or not 0 < level < 1:
+        raise ValueError("%s: u_combined, coverage_factor and expanded must be positive and finite, and level "
+                         "in (0, 1)" % op)
+    if abs(U - k * uc) > 1e-9 * max(1.0, abs(U)):
+        raise ValueError("%s: expanded %r is not coverage_factor x u_combined = %r" % (op, U, k * uc))
+    if isinstance(digits, bool) or not isinstance(digits, (int, np.integer)) or not 1 <= int(digits) <= 3:
+        raise ValueError("%s: digits must be 1, 2 or 3, got %r" % (op, digits))
+    digits = int(digits)
+    if estimate is None:
+        if "low" in expanded and "high" in expanded:
+            y = 0.5 * (float(np.asarray(expanded["low"]).ravel()[0]) + float(np.asarray(expanded["high"]).ravel()[0]))
+        else:
+            raise ValueError("%s: give estimate (the measured value y), or call gum_expanded with estimate=" % op)
+    else:
+        try:
+            y = float(estimate)
+        except (TypeError, ValueError):
+            raise ValueError("%s: estimate must be a number, got %r" % (op, estimate)) from None
+    if not math.isfinite(y):
+        raise ValueError("%s: estimate must be finite, got %r" % (op, y))
+    if not isinstance(unit, str) or not isinstance(name, str) or not name.strip():
+        raise ValueError("%s: unit must be a string and name a non-empty string" % op)
+    qU = _gum_quantum(U, digits)
+    U_s = _gum_round(U, qU, round_up)
+    qU = _gum_quantum(float(U_s), digits)        # 丸めで桁が上がった時(0.995 → 1.00)は有効数字を揃え直す
+    U_s = _gum_round(float(U_s), qU)
+    y_s = _gum_round(y, qU)
+    quc = _gum_quantum(uc, digits)
+    uc_s = _gum_round(uc, quc, round_up)
+    quc = _gum_quantum(float(uc_s), digits)
+    uc_s = _gum_round(float(uc_s), quc)
+    y_c = _gum_round(y, quc)
+    paren = int((__import__("decimal").Decimal(uc_s) / quc).to_integral_value())
+    u = (" " + unit) if unit else ""
+    pct = level * 100.0
+    if math.isfinite(dof):
+        how = "the t-distribution for %d degrees of freedom" % int(dof)
+        dist = "t"
+    else:
+        how = "the normal distribution"
+        dist = "normal"
+    text = ("%s = (%s ± %s)%s, where the number following ± is the expanded uncertainty U = k·u_c, with u_c = %s%s "
+            "and k = %.2f based on %s; the interval has a level of confidence of approximately %g percent."
+            % (name, y_s, U_s, u, uc_s, u, k, how, pct))
+    return {"text": text, "concise": "%s = %s(%d)%s" % (name, y_c, paren, u), "y": y_s, "U": U_s, "u_c": uc_s,
+            "k": "%.2f" % k, "level_percent": pct, "distribution": dist, "dof": dof, "unit": unit}
+
+
 SPC = _registry()
 
 
@@ -2021,3 +2124,4 @@ if __name__ == "__main__":                                # pragma: no cover
     print("  xbar_r in_control:", spc_xbar_r(sg)["in_control"])
     print("  cusum first_alarm:", spc_cusum(rng.normal(0, 1, 50), target=0.0)["first_alarm"])
     print("  cpk:", round(spc_capability(rng.normal(10, 1, 200), 6.0, 14.0)["cpk"], 3))
+
