@@ -1066,6 +1066,7 @@ DOC_GROUPS = [
     ("design", "設計・アーキテクチャ", "Design and architecture", [
         "ENGINE.md", "EVOLUTION_ENVIRONMENT.md", "INTEGRATION.md",
         "UNIFIED_API_REQUIREMENTS.md", "design/TRIZ_DESIGN_PATTERN_MATRIX.md",
+        "design/optics_prescription_guard.md",
         "EVIS_VISION_OSS_GAP.md", "INDUSTRY_SIGNALS.md"]),
     ("history", "作業記録・計画(履歴。**その日付時点の値**で、いまの値ではない)",
      "Working notes and plans (historical; numbers are as of their date)", [
