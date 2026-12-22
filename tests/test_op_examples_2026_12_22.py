@@ -52,7 +52,10 @@ def test_every_example_is_a_real_program_and_headings_are_unique():
 
 def test_every_page_is_listed_and_every_link_resolves():
     index = (PAGES / "README.md").read_text(encoding="utf-8")
-    for target in re.findall(r"\]\(([a-z0-9_]+\.md)\)", index):   # 索引から頁へ / index to pages
+    targets = re.findall(r"\]\(([a-z0-9_]+\.md)\)", index)       # 索引から頁へ / index to pages
+    pages = [md for md in PAGES.glob("*.md") if md.name != "README.md"]
+    assert len(targets) >= len(pages) >= 10, (len(pages), len(targets))   # 空で通さない / never vacuous
+    for target in targets:
         assert (PAGES / target).is_file(), target
     for md in PAGES.glob("*.md"):
         if md.name == "README.md":
