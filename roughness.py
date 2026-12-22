@@ -43,7 +43,7 @@ from lazy_scipy import ndimage
 from backend_safe import require_int_param
 
 __all__ = [
-    "surface_params", "profile_params", "surface_filter",
+    "surface_params", "profile_params", "profile_params_21920", "roughness_setting_class", "surface_filter",
     "surface_form_remove", "surface_synth_psd", "surface_psd",
     "robust_gaussian_profile", "robust_spline_profile", "robust_gaussian_surface",
     "GAUSS_ALPHA", "ROBUST_C",
@@ -563,6 +563,116 @@ def profile_params(p, dx=1.0, n_sampling=5):
         "dropped_samples": int(a.size - seg * ns),
     }
 
+
+#: ISO 21920-3 の既定の設定の組(設定クラス Sc1〜Sc5)。S フィルタの入れ子の指数 Nis [mm]、L フィルタの入れ子の指数
+#: Nic [mm](= 区間の長さ lsc)、区間の数 nsc、最大の標本間隔 [mm]、その組を選ぶ Ra と Rz の上限 [mm](Sc5 は上限なし)。
+#: 2026-12-22 に公開の解説(計測器の販売元の ISO 21920 の技術資料)で確かめた。規格の本文は写していない。
+ROUGHNESS_SETTING_CLASSES = {
+    "Sc1": {"Nis": 0.0025, "Nic": 0.08, "nsc": 5, "dx_max": 0.0005, "Ra_max": 0.00002, "Rz_max": 0.00016},
+    "Sc2": {"Nis": 0.0025, "Nic": 0.25, "nsc": 5, "dx_max": 0.0005, "Ra_max": 0.0001, "Rz_max": 0.0008},
+    "Sc3": {"Nis": 0.0025, "Nic": 0.8, "nsc": 5, "dx_max": 0.0005, "Ra_max": 0.002, "Rz_max": 0.016},
+    "Sc4": {"Nis": 0.008, "Nic": 2.5, "nsc": 5, "dx_max": 0.0015, "Ra_max": 0.01, "Rz_max": 0.08},
+    "Sc5": {"Nis": 0.025, "Nic": 8.0, "nsc": 5, "dx_max": 0.005, "Ra_max": math.inf, "Rz_max": math.inf},
+}
+
+
+def roughness_setting_class(Ra=None, Rz=None):
+    """見込みの Ra か Rz [mm] から ISO 21920-3 の既定の設定クラス(Sc1〜Sc5)を選ぶ(``table``)。
+
+    返り値は ``class``(``"Sc3"`` など)と ``Nis``・``Nic``・``lsc``・``nsc``・``le``(評価長さ = nsc × lsc)・
+    ``dx_max``(すべて mm)。Ra と Rz の両方を渡すと、細かい方(番号の小さい方)ではなく**粗い方**を選ぶ(両方の値を
+    収める組)。値は表の上限以下で判定する(Sc1 は Ra ≤ 0.02 µm、Sc3 は Ra ≤ 2 µm …)。
+    """
+    op = "roughness_setting_class"
+    if Ra is None and Rz is None:
+        raise ValueError(f"{op}: give Ra or Rz (the expected value, in mm)")
+    names = list(ROUGHNESS_SETTING_CLASSES)
+    pick = 0
+    for key, v in (("Ra", Ra), ("Rz", Rz)):
+        if v is None:
+            continue
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            raise ValueError(f"{op}: {key} must be a number in mm, got {v!r}") from None
+        if not math.isfinite(f) or f < 0.0:
+            raise ValueError(f"{op}: {key} must be finite and non-negative, got {v!r}")
+        i = next(i for i, n in enumerate(names) if f <= ROUGHNESS_SETTING_CLASSES[n][key + "_max"])
+        pick = max(pick, i)
+    name = names[pick]
+    c = ROUGHNESS_SETTING_CLASSES[name]
+    return {"class": name, "Nis": c["Nis"], "Nic": c["Nic"], "lsc": c["Nic"], "nsc": c["nsc"],
+            "le": c["nsc"] * c["Nic"], "dx_max": c["dx_max"]}
+
+
+def profile_params_21920(p, dx, nic, nsc=5, nis=None):
+    """断面の粗さパラメータを ISO 21920-2 の数え方で(``table``)。長さはすべて mm。
+
+    ISO 21920(2021、ISO 4287・4288・1302 を置き換え)では、多くのパラメータを**評価長さ全体で 1 つ**求め、
+    Rp・Rv・Rz だけを長さ *nic*(L フィルタの入れ子の指数 Nic = 区間の長さ lsc)の区間ごとに求めて平均する。
+    ここは帯域処理済みの断面 *p*(標本間隔 *dx*)の先頭 ``nsc`` 区間 = 評価長さ ``le = nsc × nic`` を使い:
+
+    * 評価長さ全体: ``Ra``・``Rq``・``Rsk``・``Rku``・``Rt``(平均線は評価長さの平均)。
+    * 区間の平均: ``Rp``(区間で最も高い山)・``Rv``(区間で最も深い谷、正の大きさ)・``Rz``(区間の最大高さ)。
+      ``Rz = Rp + Rv``。
+
+    返り値には ``settings``(``Nis``・``Nic``・``lsc``・``nsc``・``le``・``dx``・``standard`` = ``"ISO 21920-2"``)と、
+    *nic* と *nis* が ISO 21920-3 の設定クラスの組と一致すれば ``setting_class``、*dx* がそのクラスの最大の標本間隔を
+    超えていれば ``dx_exceeds_class_max`` = True を添える。*nis* は記録のためだけ(フィルタは掛けない)。
+    断面の帯域処理(S フィルタ・形の除去・L フィルタ)は ``surface_filter`` などで先に済ませておくこと。
+
+    既存の ``profile_params``(ISO 4287 の基準長さの数え方、Rp・Rv は評価長さ全体)とは Rp・Rv・Rz の値が違い得る。
+    そちらの値は変えない。
+
+    fail-closed: 1 次元でない・非有限、*dx*・*nic* が正の有限でない、*nsc* が 1 未満、断面が評価長さより短い、
+    区間が 4 点未満、断面が完全に平坦。
+    """
+    op = "profile_params_21920"
+    a = _as_profile(p, op)
+    fx, _ = _pitch(dx, None, op)
+    try:
+        lsc = float(nic)
+    except (TypeError, ValueError):
+        raise ValueError(f"{op}: nic must be a number in mm, got {nic!r}") from None
+    if not math.isfinite(lsc) or lsc <= 0.0:
+        raise ValueError(f"{op}: nic must be positive and finite, got {nic!r}")
+    ns = require_int_param(nsc, "nsc", op, minimum=1)
+    seg = int(round(lsc / fx))
+    if seg < 4:
+        raise ValueError(f"{op}: a section of {lsc} mm holds only {seg} samples at dx = {fx}; need at least 4")
+    if abs(seg * fx - lsc) > 1e-6 * lsc:
+        raise ValueError(f"{op}: nic = {lsc} mm is not a whole number of samples at dx = {fx}")
+    if a.size < seg * ns:
+        raise ValueError(f"{op}: the profile has {a.size} samples, the evaluation length needs {seg * ns} "
+                         f"({ns} sections of {seg})")
+    sis = None
+    if nis is not None:
+        try:
+            sis = float(nis)
+        except (TypeError, ValueError):
+            raise ValueError(f"{op}: nis must be a number in mm, got {nis!r}") from None
+        if not math.isfinite(sis) or sis <= 0.0 or sis >= lsc:
+            raise ValueError(f"{op}: nis must be positive, finite and below nic, got {nis!r}")
+    h = a[:seg * ns]
+    h = h - h.mean()
+    rq = float(math.sqrt(float(np.mean(h ** 2))))
+    if rq <= 0.0:
+        raise ValueError(f"{op}: p is perfectly flat over the evaluation length (Rq = 0)")
+    blocks = h.reshape(ns, seg)
+    rp = float(np.mean(blocks.max(axis=1)))
+    rv = float(np.mean(-blocks.min(axis=1)))
+    settings = {"Nis": sis, "Nic": lsc, "lsc": lsc, "nsc": ns, "le": lsc * ns, "dx": fx, "standard": "ISO 21920-2"}
+    out = {
+        "Ra": float(np.mean(np.abs(h))), "Rq": rq, "Rsk": float(np.mean(h ** 3) / rq ** 3),
+        "Rku": float(np.mean(h ** 4) / rq ** 4), "Rt": float(h.max() - h.min()),
+        "Rp": rp, "Rv": rv, "Rz": rp + rv, "settings": settings,
+    }
+    for name, c in ROUGHNESS_SETTING_CLASSES.items():
+        if abs(c["Nic"] - lsc) <= 1e-9 * lsc and (sis is None or abs(c["Nis"] - sis) <= 1e-9 * c["Nis"]):
+            out["setting_class"] = name
+            out["dx_exceeds_class_max"] = bool(fx > c["dx_max"] * (1 + 1e-9))
+            break
+    return out
 
 # --------------------------------------------------------------------------- #
 # 形状除去(格子のまま)                                                        #

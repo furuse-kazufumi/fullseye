@@ -67,6 +67,9 @@ _CATALOG = {
     "measure": [
         ("surface_params", "roughness", ["depth"], "table"),
         ("profile_params", "roughness", ["signal"], "table"),
+        # ISO 21920-2 の数え方(評価長さで 1 つ、Rp・Rv・Rz は区間の平均)と、既定の設定クラスの選び方(ISO 21920-3)。
+        ("profile_params_21920", "roughness", ["signal"], "table"),
+        ("roughness_setting_class", "roughness", [], "table"),
         ("surface_psd", "roughness", ["depth"], "pairs"),
     ],
 }
