@@ -1298,6 +1298,11 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
 
     面ごとに変える時は ``(第 1 面, 第 2 面)`` の組で渡す(*laser_damage* と *surface_texture*)。``values`` の
     ``iso_codes`` に書いた文字列を残す。
+
+    R の公差の範囲は単レンズと接合群の組図で同じ: ``radius_pct`` ≥ 100 と、R を ±``radius_pct`` % 動かした面が
+    有効径に届かない処方は ValueError。
+    / The radius-tolerance range is checked alike on a single element and on a cemented group: radius_pct ≥ 100,
+    or a surface moved by ±radius_pct % that does not reach the clear aperture, raises ValueError.
     """
     op = "lens_element_drawing"
     _system(system, op)
@@ -1363,21 +1368,8 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
             return ppf
         if tol["radius_pct"] == 0.0:
             return 0.0
-        y = 0.5 * ce
-        if _is_asph(sf):
-            # 非球面は R だけを動かした面の sag の差(放物面などで |R| < y でも計算できる)
-            def z(Rx):
-                return float(_sag_profile(dict(sf, R=Rx), [y])[0])
-        else:
-            def z(Rx):
-                return _sag_exact(Rx, y)
-        if tol["radius_pct"] >= 100.0:
-            raise ValueError("%s: radius_pct %.4g %% would take R through zero" % (op, tol["radius_pct"]))
-        ends = [z(R * (1 + tol["radius_pct"] / 100.0)), z(R), z(R * (1 - tol["radius_pct"] / 100.0))]
+        ends = _radius_tol_sags(sf, tol["radius_pct"], ce, op)
         d = max(abs(ends[0] - ends[1]), abs(ends[2] - ends[1]))
-        if not all(np.isfinite(ends)):
-            raise ValueError("%s: the radius tolerance %.4g %% moves the conic (R %.4g, k %.4g) off the clear "
-                             "aperture %.4g — reduce radius_pct or the aperture" % (op, tol["radius_pct"], R, sf["k"], ce))
         return d / (0.5 * lam_mm)
     fr = [fringes(s1), fringes(s2)]
     if radius_tolerance not in ("radius", "fringes"):
@@ -1574,6 +1566,33 @@ def _draw_sag_table(sh, x0, top, side, sf, tab, hrow, th):
     return y - hrow * (len(tab) + 1.0)
 
 
+def _radius_tol_sags(sf, pct, ce, op):
+    """R の公差 ±*pct* % で動かした面の、有効半径 ce/2 での sag ``[z(R(1+p)), z(R), z(R(1-p))]``。
+
+    単レンズの製作図と接合群の組図が共有する範囲の検査: *pct* ≥ 100(R が 0 を越える)と、動かした面が有効半径に
+    届かない(球面は |R(1-p)| < ce/2、円錐・非球面は sag が有限でない)場合は ValueError。平面(R = ∞)は呼ばない。
+    / Sags at the clear semi-aperture of the surface with R moved by ±pct %. Shared range check of the element
+    and the cemented-group drawings: pct ≥ 100 (R through zero) or a moved surface that does not reach the clear
+    aperture raises ValueError. Not called for a plane (R = inf).
+    """
+    R = sf["R"]
+    y = 0.5 * ce
+    if pct >= 100.0:
+        raise ValueError("%s: radius_pct %.4g %% would take R through zero" % (op, pct))
+    if _is_asph(sf):
+        # 非球面は R だけを動かした面の sag の差(放物面などで |R| < y でも計算できる)
+        def z(Rx):
+            return float(_sag_profile(dict(sf, R=Rx), [y])[0])
+    else:
+        def z(Rx):
+            return _sag_exact(Rx, y) if abs(Rx) >= y else float("nan")
+    ends = [z(R * (1 + pct / 100.0)), z(R), z(R * (1 - pct / 100.0))]
+    if not all(np.isfinite(ends)):
+        raise ValueError("%s: the radius tolerance %.4g %% moves the surface (R %.4g, k %.4g) off the clear "
+                         "aperture %.4g — reduce radius_pct or the aperture" % (op, pct, R, sf["k"], ce))
+    return ends
+
+
 def _cemented_drawing(system, grp, element, tolerances, outer_diameter_mm, clear_aperture_mm, chamfer_mm,
                       scale, title, op):
     """接合レンズ群の組図(断面・接合面・面ごとの R と有効径・レンズごとの材料と中心厚・sag の表)。"""
@@ -1601,6 +1620,11 @@ def _cemented_drawing(system, grp, element, tolerances, outer_diameter_mm, clear
         raise ValueError("%s: outer diameter %.4g is smaller than the clear aperture %.4g" % (op, D, ce))
     for i in grp:
         _check_extent(surf[i], 0.5 * D, op)
+    # R の公差の範囲(単レンズの製作図と同じ検査) / radius-tolerance range, as on a single-element drawing
+    if tol["radius_pct"] > 0.0:
+        for i in grp:
+            if surf[i]["R"] != RT.INF:
+                _radius_tol_sags(surf[i], tol["radius_pct"], ce, op)
     zv = [0.0]
     for i in grp[:-1]:
         zv.append(zv[-1] + float(surf[i]["t"]))

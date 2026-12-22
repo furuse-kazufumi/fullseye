@@ -1,7 +1,8 @@
-"""光学の図面の 1.3.2 の直し(1 / 4)(2026-12-22)/ 1.3.2 fixes (1 of 4) of the optical drawings.
+"""光学の図面の 1.3.2 の直し(2 / 4)(2026-12-22)/ 1.3.2 fixes (2 of 4) of the optical drawings.
 
 1. 投影図(``noncoaxial_drawing``、鏡・傾き・偏心のある処方と ``raytrace3d`` の系)が縁の厚さを確かめる:
    有効径の縁で 0 以下は理由つきの ValueError。
+2. 接合群の組図が R の公差の範囲を単レンズと同じに確かめる。
 
 ★どの直しにも「1.3.0 / 1.3.1 で動いていた正しい使い方が今も通る」試験を対で置く(直しの枝は断りすぎて
 退行しやすい)。/ Every fix is paired with a test that a correct 1.3.0 / 1.3.1 call still works.
@@ -108,3 +109,48 @@ def test_still_works_tilted_lens_routed_from_section():
                              {"R": -50.0, "t": None, "n": 1.0, "ap": 10.0}], stop=0, field=1.0)
     d = OD.lens_section_drawing(system)
     assert d["name"] == "noncoaxial_layout"
+
+
+# --------------------------------------------------------------------------- #
+# 2. 接合群の R の公差の範囲 / radius-tolerance range on a cemented group
+# --------------------------------------------------------------------------- #
+def _doublet():
+    return RT.lens_system([{"R": 61.47, "t": 6.0, "n": "BK7", "ap": 12.5},
+                           {"R": -44.64, "t": 2.5, "n": "F2", "ap": 12.5},
+                           {"R": -129.0, "t": None, "n": 1.0, "ap": 12.5}], stop=0, field=2.0)
+
+
+def test_cemented_radius_pct_through_zero_is_refused():
+    """1.3.1 は R ±150 % を組図に印字した。単レンズと同じく ValueError。"""
+    with pytest.raises(ValueError, match="through zero"):
+        OD.lens_element_drawing(_doublet(), tolerances={"radius_pct": 150.0})
+    with pytest.raises(ValueError, match="through zero"):
+        OD.lens_element_drawing(_doublet(), tolerances={"radius_pct": 100.0})
+
+
+def test_cemented_radius_tolerance_off_aperture_is_refused():
+    """R 61.47 を 80 % 縮めると 12.29 mm < 有効半径 12.5 —— 第 1 面が有効径に届かない。"""
+    with pytest.raises(ValueError, match=r"radius tolerance 80 % moves the surface \(R 61\.47"):
+        OD.lens_element_drawing(_doublet(), tolerances={"radius_pct": 80.0})
+
+
+def test_single_and_cemented_refuse_alike():
+    """単レンズの製作図も同じ文で断る(1.3.1 では球面の場合 'math domain error' だった)。"""
+    single = RT.lens_system([{"R": 30.0, "t": 6.0, "n": "BK7", "ap": 10.0},
+                             {"R": -30.0, "t": None, "n": 1.0}], stop=0, field=0.0)
+    with pytest.raises(ValueError, match="radius tolerance 70 % moves the surface"):
+        OD.lens_element_drawing(single, tolerances={"radius_pct": 70.0})
+
+
+@pytest.mark.parametrize("pct", [0.0, 0.5, 5.0, 60.0])
+def test_still_works_cemented_with_reachable_tolerance(pct):
+    """★届く範囲の公差(既定 0.5 %、0、5 %、60 %: 61.47 × 0.4 = 24.6 > 12.5)は今も描け、注記に写る。"""
+    d = OD.lens_element_drawing(_doublet(), tolerances={"radius_pct": pct})
+    assert d["values"]["cemented"] is True and d["values"]["tolerances"]["radius_pct"] == pct
+    assert any(t.startswith("4. TOLERANCES") and ("R ±%g %%" % pct) in t for t in _texts(d))
+
+
+def test_still_works_cemented_default():
+    """★1.3.1 の op の例そのまま(公差の既定)。"""
+    d = OD.lens_element_drawing(_doublet(), element=0)
+    assert d["values"]["surfaces"] == [0, 1, 2]
