@@ -54,7 +54,7 @@ op 名は全部レジストリに実在し、**型(in → out)が前段から後
 | [非共軸の光学系(折り返しミラー・半透鏡・傾いた平板・シャインプルーフ・ゴースト)](capabilities/noncoaxial-optics.md) | `noncoaxial_system` → `noncoaxial_trace` → `image_orientation` → `ghost_analysis` → `noncoaxial_drawing` | `poc_noncoaxial_optics` |
 | [OCR の前処理(傾き補正・局所 2 値化・行の切り出し)](capabilities/ocr-preprocessing.md) | `median` → `rotate_image` → `sk_sauvola` → `invert_region` → `remove_small` → `select_shape` → `dilation_rectangle1` | `gallery2d_segmentation` |
 | [光の反射・屈折・干渉を計算する](capabilities/optics-and-materials.md) | `fresnel_dielectric` → `thin_film_reflectance` → `thin_film_rgb` | `glass_and_mirror_optics` |
-| [光学系の図面(レンズ断面図・撮像系の設置図・単レンズの製作図を SVG / DXF で)](capabilities/optics-drawings.md) | `lens_section_drawing` → `drawing_svg` → `drawing_dxf` → `svg_entities` → `dxf_entities` | `poc_optics_drawings` |
+| [光学系の図面(レンズ断面図・撮像系の設置図・単レンズの製作図を SVG / DXF で)](capabilities/optics-drawings.md) | `lens_section_drawing` → `drawing_svg` → `svg_entities` | `poc_optics_drawings` |
 | [良品だけから学んで外れたパッチを指す(古典特徴の「位置ごとの正規分布」と「記憶バンク」、再現率を保証する運用点)](capabilities/patch-feature-anomaly-detection.md) | `patchbank_fit` → `patchbank_score` | `poc_patch_anomaly` |
 | [1-D 信号の周期欠陥を見つける](capabilities/periodic-defects-in-1d-signals.md) | `smooth_funct_1d_gauss` → `bandpass` → `spectrum` → `find_peaks` → `peak_subbin` → `envelope` → `local_min_max_funct_1d` | `poc_web_roll_periodicity` |
 | [光沢面の µm の凹みを縞の鏡像で測る(位相計測デフレクトメトリ: 縞 → 位相 → 傾き → 曲率)](capabilities/phase-measuring-deflectometry.md) | `deflectometry_rig` → `deflectometry_sensitivity` → `wrapped_phase` → `absolute_phase` → `deflectometry_phase_to_slope` → `slope_to_curvature` | `poc_phase_measuring_deflectometry` |
@@ -1405,9 +1405,9 @@ PoC や計測の結果を、**自己完結した 1 枚の HTML ビューア**に
 
 使う op: `lens_section_drawing`, `vision_setup_drawing`, `lens_element_drawing`, `drawing_svg`, `drawing_dxf`, `drawing_raster`, `svg_entities`, `dxf_entities`
 
-推奨パイプライン: [`lens_section_drawing`](ops/optics/drawing/lens_section_drawing.md) → [`drawing_svg`](ops/optics/drawing/drawing_svg.md) → [`drawing_dxf`](ops/optics/drawing/drawing_dxf.md) → [`svg_entities`](ops/optics/drawing/svg_entities.md) → [`dxf_entities`](ops/optics/drawing/dxf_entities.md)
+推奨パイプライン: [`lens_section_drawing`](ops/optics/drawing/lens_section_drawing.md) → [`drawing_svg`](ops/optics/drawing/drawing_svg.md) → [`svg_entities`](ops/optics/drawing/svg_entities.md)
 
-代替: [`vision_setup_drawing`](ops/optics/drawing/vision_setup_drawing.md), [`lens_element_drawing`](ops/optics/drawing/lens_element_drawing.md), [`drawing_raster`](ops/optics/drawing/drawing_raster.md), [`paraxial_trace`](ops/optics/design/paraxial_trace.md), [`tolerance_analysis`](ops/optics/design/tolerance_analysis.md)
+代替: [`drawing_dxf`](ops/optics/drawing/drawing_dxf.md), [`dxf_entities`](ops/optics/drawing/dxf_entities.md), [`vision_setup_drawing`](ops/optics/drawing/vision_setup_drawing.md), [`lens_element_drawing`](ops/optics/drawing/lens_element_drawing.md), [`drawing_raster`](ops/optics/drawing/drawing_raster.md), [`paraxial_trace`](ops/optics/design/paraxial_trace.md), [`tolerance_analysis`](ops/optics/design/tolerance_analysis.md)
 
 限界: 鏡・傾き・偏心のある処方と `raytrace3d.noncoaxial_system` の系は `lens_section_drawing` が `noncoaxial_drawing`(投影した断面図)へ回す。製作図は単レンズ・接合レンズ群(組図)・非球面(円錐 `k` + 偶数次 `asph`。ISO 10110-12 の sag の表)まで。`a2`・`odd` の項のある面の製作図は ValueError(描けるようにするのは後のパッチ版)。縁の厚さが負になる(作れない)処方は ValueError —— 断面図は有効径で、製作図は外径で、投影図(`noncoaxial_drawing`)は有効径の縁(方位 72 本の最小)で 0 以下を断る。円錐が有効径まで届かない面は製作図で ValueError。製作図の ISO 10110 の表記は公開の解説で確かめた範囲。
 

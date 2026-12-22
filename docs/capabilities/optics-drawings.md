@@ -7,8 +7,8 @@ ops: [lens_section_drawing, vision_setup_drawing, lens_element_drawing, drawing_
 examples: [poc_optics_drawings]
 version: 0.6.2
 inputs: [table]
-pipeline: [lens_section_drawing, drawing_svg, drawing_dxf, svg_entities, dxf_entities]
-alternatives: [vision_setup_drawing, lens_element_drawing, drawing_raster, paraxial_trace, tolerance_analysis]
+pipeline: [lens_section_drawing, drawing_svg, svg_entities]
+alternatives: [drawing_dxf, dxf_entities, vision_setup_drawing, lens_element_drawing, drawing_raster, paraxial_trace, tolerance_analysis]
 limits: 鏡・傾き・偏心のある処方と `raytrace3d.noncoaxial_system` の系は `lens_section_drawing` が `noncoaxial_drawing`(投影した断面図)へ回す。製作図は単レンズ・接合レンズ群(組図)・非球面(円錐 `k` + 偶数次 `asph`。ISO 10110-12 の sag の表)まで。`a2`・`odd` の項のある面の製作図は ValueError(描けるようにするのは後のパッチ版)。縁の厚さが負になる(作れない)処方は ValueError —— 断面図は有効径で、製作図は外径で、投影図(`noncoaxial_drawing`)は有効径の縁(方位 72 本の最小)で 0 以下を断る。円錐が有効径まで届かない面は製作図で ValueError。製作図の ISO 10110 の表記は公開の解説で確かめた範囲。
 calibration: 図は計算値そのものを実寸の mm で描くので、尺度の校正は要らない。SVG は紙の大きさ = 図 × 縮尺(100 % 表示・印刷で縮尺どおり)、DXF はモデル空間の 1 単位 = 1 mm。
 ---
@@ -35,9 +35,11 @@ Eight ops in `optdraw` (category `drawing` of `opsoptics`) that draw what the op
 
 ## 推奨パイプライン
 
-`lens_section_drawing` → `drawing_svg` → `drawing_dxf` → `svg_entities` → `dxf_entities`
+`lens_section_drawing` → `drawing_svg` → `svg_entities`
 
-`raytrace.lens_system` の処方から `lens_section_drawing` で断面図の dict を組み → `drawing_svg` で打ち合わせ用の SVG → `drawing_dxf` で CAD に持ち込む DXF → `svg_entities` / `dxf_entities` で書いたファイルを読み戻し、面の座標と寸法の数字を計算値に突き合わせる(図を配る前の検査)。
+`raytrace.lens_system` の処方から `lens_section_drawing` で断面図の dict を組み → `drawing_svg` で打ち合わせ用の SVG の文字列 → `svg_entities` でその SVG を読み戻し、面の座標と寸法の数字を計算値に突き合わせる(図を配る前の検査)。CAD に持ち込む DXF は同じ dict からの枝: `drawing_dxf(d)` → `dxf_entities`。書き手(`drawing_svg` / `drawing_dxf` / `drawing_raster`)はどれも図の dict を受け、読み手は書き手の書いた文字列を受ける。`drawing_dxf(drawing_svg(d))` のように書き手を重ねると ValueError(書き手の出力は次の書き手の入力にならない)。
+
+Build the drawing dict, write it with `drawing_svg`, read the file back with `svg_entities`. DXF is a branch from the same dict: `drawing_dxf(d)` → `dxf_entities`. Writers take the dict, readers take the text a writer wrote; `drawing_dxf(drawing_svg(d))` raises `ValueError`.
 
 ## 代替
 

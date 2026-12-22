@@ -1,9 +1,10 @@
-"""光学の図面の 1.3.2 の直し(3 / 4)(2026-12-22)/ 1.3.2 fixes (3 of 4) of the optical drawings.
+"""光学の図面の 1.3.2 の直し 4 件(2026-12-22)/ Four 1.3.2 fixes of the optical drawings.
 
 1. 投影図(``noncoaxial_drawing``、鏡・傾き・偏心のある処方と ``raytrace3d`` の系)が縁の厚さを確かめる:
    有効径の縁で 0 以下は理由つきの ValueError。
 2. 接合群の組図が R の公差の範囲を単レンズと同じに確かめる。
 3. 平面ベースの非球面の CX / CC は有効径の縁の sag の向き。
+4. ``drawing_dxf(drawing_svg(d))`` の取り違えを名指しで断り、推奨パイプラインは型のつながる鎖にする。
 
 ★どの直しにも「1.3.0 / 1.3.1 で動いていた正しい使い方が今も通る」試験を対で置く(直しの枝は断りすぎて
 退行しやすい)。/ Every fix is paired with a test that a correct 1.3.0 / 1.3.1 call still works.
@@ -191,3 +192,34 @@ def test_still_works_curved_base_asphere_and_sphere_labels():
                         {"R": INF, "t": None, "n": 1.0}], stop=0, field=0.0)
     T = _texts(OD.lens_element_drawing(s))
     assert "R 40.000 CC  ±0.200" in T and "R ∞" in T
+
+
+# --------------------------------------------------------------------------- #
+# 4. 推奨パイプラインの型 / the recommended pipeline chains
+# --------------------------------------------------------------------------- #
+def test_writer_of_writer_output_is_refused_by_name():
+    d = OD.lens_section_drawing(_doublet())
+    for w in (OD.drawing_dxf, OD.drawing_svg, OD.drawing_raster):
+        with pytest.raises(ValueError, match="takes the drawing dict itself"):
+            w(OD.drawing_svg(d))
+
+
+def test_still_works_documented_pipeline_and_branch():
+    """★文書の鎖 lens_section_drawing → drawing_svg → svg_entities と、DXF の枝 drawing_dxf(d) → dxf_entities。"""
+    d = OD.lens_section_drawing(_doublet())
+    sv = OD.svg_entities(OD.drawing_svg(d))
+    dx = OD.dxf_entities(OD.drawing_dxf(d))
+    assert sv["entities"] and dx["entities"]
+
+
+def test_capability_pipeline_is_a_strict_type_chain():
+    """能力の頁の pipeline は、各段の入力の型 = 前段の出力の型(集合でなく鎖)。"""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import gen_capabilities_index as G
+    cap = next(c for c in G.load_all() if c["id"] == "optics-drawings")
+    assert G.pipeline_errors(cap) == []
+    idx = G.op_index()
+    chain = cap["pipeline"]
+    assert len(chain) >= 3
+    for prev, nxt in zip(chain[:-1], chain[1:]):
+        assert G.canonical(idx[prev]["out_sort"]) in {G.canonical(s) for s in G.op_ins(idx[nxt])}, (prev, nxt)

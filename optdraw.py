@@ -168,6 +168,13 @@ def _system(system, op):
 
 
 def _drawing(d, op):
+    if isinstance(d, (str, bytes)):
+        # 書き出した SVG / DXF の文字列を次の書き手に渡す取り違え(drawing_dxf(drawing_svg(d)))を名指しで断る
+        #   / name the mix-up of passing a written file to another writer
+        raise ValueError("%s: got the text of a written file, not a drawing — every writer (drawing_svg / "
+                         "drawing_dxf / drawing_raster) takes the drawing dict itself (e.g. drawing_dxf(d), not "
+                         "drawing_dxf(drawing_svg(d))); read a written file back with svg_entities / dxf_entities"
+                         % op)
     if not isinstance(d, dict) or d.get("kind") != "optdraw" or not isinstance(d.get("entities"), list):
         raise ValueError("%s: expected a drawing (the dict returned by lens_section_drawing / "
                          "vision_setup_drawing / lens_element_drawing), got %r" % (op, type(d).__name__))
@@ -2177,6 +2184,8 @@ def drawing_dxf(drawing):
     (``LINE`` / ``POLYLINE`` + ``VERTEX`` + ``SEQEND`` / ``CIRCLE`` / ``ARC`` / ``TEXT`` / 矢印は ``SOLID``)、
     ``EOF``。座標は実物の mm(縮尺 1:1 のモデル空間)。文字は ASCII と ⌀ ° ±(→ ``%%c`` ``%%d`` ``%%p``)だけで、
     ほかの非 ASCII は ValueError(R12 の文字はコードページ依存で、黙って化けるより止める)。行末は CRLF。
+    *drawing* は図の dict(``drawing_svg`` の書いた文字列ではない。``drawing_dxf(drawing_svg(d))`` は ValueError、
+    ``drawing_dxf(d)`` と書く)。/ Takes the drawing dict, not the SVG text another writer returned.
     """
     op = "drawing_dxf"
     _drawing(drawing, op)
