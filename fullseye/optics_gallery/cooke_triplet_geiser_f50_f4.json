@@ -1,0 +1,49 @@
+{
+  "name": "cooke_triplet_geiser_f50_f4",
+  "title_ja": "Cooke トリプレット(Geiser の例)f = 50 mm、F/4、半画角 20°",
+  "title_en": "Cooke triplet (Geiser's example), f = 50 mm, F/4, 20 deg half field",
+  "kind": "cooke_triplet",
+  "lens_system": {
+    "surfaces": [
+      {"R": 23.713, "t": 4.831, "n": "N-LAK9"},
+      {"R": 7331.288, "t": 5.86, "n": 1.0},
+      {"R": -24.456, "t": 0.975, "n": "N-SF5", "ap": 4.66559},
+      {"R": 21.896, "t": 4.822, "n": 1.0},
+      {"R": 86.759, "t": 3.127, "n": "N-LAK9"},
+      {"R": -20.4942, "t": 41.10346, "n": 1.0}
+    ],
+    "stop": 2,
+    "wavelength_um": 0.5875618,
+    "field": 20.0
+  },
+  "published": {
+    "efl_kind": "nominal",
+    "efl_mm": 50.0,
+    "efl_printed_decimals": null,
+    "efl_wavelength_um": 0.5875618,
+    "bfl_mm": null,
+    "fno": 4.0,
+    "epd_mm": 12.5,
+    "half_field_deg": 20.0,
+    "sources": [
+      "J. Sasian, OPTI 517 Lens Design, Lecture 20 'Cooke triplet' (University of Arizona, public course notes, 2016): Geiser's example, f = 50 mm, f/4, +/-20 deg, LAK9 / SF5, stop on the front of the negative element"
+    ]
+  },
+  "printed_decimals": {
+    "R": 3,
+    "t": 3,
+    "unit_mm": 1.0
+  },
+  "glass_note": "LAK9 / SF5 are replaced by N-LAK9 / N-SF5 of Fullseye's glass table (n_d 1.69100 / 1.67271).",
+  "notes": [
+    "the lecture gives f = 50 mm and f/4; the entrance pupil diameter 12.5 mm = 50 / 4 follows from them",
+    "stop semi-aperture 'ap' is derived here from the published F-number (or entrance-pupil diameter); other clear apertures are left to the ray trace (the sources' clear diameters are not transcribed)"
+  ],
+  "measured_2026_12_22": {
+    "efl_mm": 50.000989,
+    "bfl_mm": 41.237649,
+    "fno": 4.000079,
+    "vertex_to_image_mm": 60.71846,
+    "n_surfaces": 6
+  }
+}

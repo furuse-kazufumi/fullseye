@@ -418,6 +418,9 @@ py-modules = ["numpy_compat", "pharmaparticle",
 "fullseye" = ["OP_CATALOG.md", "OP_CATALOG.en.md", "OP_CATALOG.zh.md", "SENSOR_PLAYBOOK.md", "llms.txt",
               # Runnable examples, one page per op (OPEX1, 2026-12-22; tests/test_op_examples_2026_12_22.py runs them).
               "op_examples/*.md",
+              # Verified optical prescriptions with their sources and pages (2026-12-22;
+              # tests/test_optics_gallery_2026_12_22.py checks every one against its published values).
+              "optics_gallery/*.json", "optics_gallery/*.md",
               # Generated third-party material notice copied into every wheel.
               "THIRD_PARTY_NOTICES.md",
               # Claude Code RAG skill template — lets a PyPI (wheel) install run

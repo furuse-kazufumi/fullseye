@@ -1,0 +1,46 @@
+{
+  "name": "achromat_telescope_48in_f8",
+  "title_ja": "望遠鏡の対物の色消し 2 枚玉(Fraunhofer 型、空気間隔)EFL 48 in、f/8",
+  "title_en": "Telescope objective achromat (Fraunhofer, air-spaced), EFL 48 in, f/8",
+  "kind": "achromatic_doublet_fraunhofer",
+  "lens_system": {
+    "surfaces": [
+      {"R": 744.958632, "t": 17.78, "n": "N-BK7", "ap": 76.217047},
+      {"R": -509.737868, "t": 0.8128, "n": 1.0},
+      {"R": -510.22758, "t": 14.6812, "n": {"name": "SF2", "sellmeier": [1.40301821, 0.231767504, 0.939056586, 0.0105795466, 0.0493226978, 112.405955], "offset": 0.0}},
+      {"R": -1690.312596, "t": 1202.84748, "n": 1.0}
+    ],
+    "stop": 0,
+    "wavelength_um": 0.5875618,
+    "field": 0.75
+  },
+  "published": {
+    "efl_kind": "nominal",
+    "efl_mm": 1219.2,
+    "efl_printed_decimals": null,
+    "efl_wavelength_um": 0.5875618,
+    "bfl_mm": null,
+    "fno": 8.0,
+    "half_field_deg": 0.75,
+    "sources": [
+      "M. Laikin, Lens Design, 4th ed., CRC Press, Boca Raton, 2007 (ISBN 978-0-8493-8278-9), ch. 2, p. 44 (48 in EFL, f/8 telescope objective, 1.5 deg field, BK7 / SF2); surface data as transcribed from the book in the optiland sample set (optiland.samples, MIT licence); not re-checked against the printed page here"
+    ]
+  },
+  "printed_decimals": {
+    "R": 5,
+    "t": 4,
+    "unit_mm": 25.4
+  },
+  "glass_note": "N-BK7 by name; SF2 (lead flint) by its Sellmeier constants (SCHOTT Zemax catalog 2017-01-20b, as mirrored in the refractiveindex.info database (CC0 1.0)).",
+  "notes": [
+    "source in inches; every length here is x 25.4 (mm)",
+    "stop semi-aperture 'ap' is derived here from the published F-number (or entrance-pupil diameter); other clear apertures are left to the ray trace (the sources' clear diameters are not transcribed)"
+  ],
+  "measured_2026_12_22": {
+    "efl_mm": 1219.47276,
+    "bfl_mm": 1203.069037,
+    "fno": 8.0,
+    "vertex_to_image_mm": 1236.12148,
+    "n_surfaces": 4
+  }
+}

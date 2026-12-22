@@ -1,0 +1,50 @@
+{
+  "name": "tessar_4in_f4p5",
+  "title_ja": "Tessar 型 EFL 4 in、f/4.5、半画角 20.5°",
+  "title_en": "Tessar, EFL 4 in, f/4.5, 20.5 deg half field",
+  "kind": "tessar",
+  "lens_system": {
+    "surfaces": [
+      {"R": 33.85566, "t": 7.08914, "n": {"name": "N-SK15", "sellmeier": [1.30417786, 0.28584116, 0.974781572, 0.00695051276, 0.0232023703, 99.016884], "offset": 0.0}},
+      {"R": -253.37516, "t": 5.21716, "n": 1.0},
+      {"R": -53.12918, "t": 2.286, "n": {"name": "F2", "sellmeier": [1.34533359, 0.209073176, 0.937357162, 0.00997743871, 0.0470450767, 111.886764], "offset": 0.0}},
+      {"R": 30.79242, "t": 1.80086, "n": 1.0},
+      {"R": "inf", "t": 3.89636, "n": 1.0, "ap": 9.079867},
+      {"R": -191.0207, "t": 2.286, "n": {"name": "K10", "sellmeier": [1.15687082, 0.0642625444, 0.872376139, 0.00809424251, 0.0386051284, 104.74773], "offset": 0.0}},
+      {"R": 33.0454, "t": 8.60806, "n": {"name": "N-SK15", "sellmeier": [1.30417786, 0.28584116, 0.974781572, 0.00695051276, 0.0232023703, 99.016884], "offset": 0.0}},
+      {"R": -38.65372, "t": 86.4235, "n": 1.0}
+    ],
+    "stop": 4,
+    "wavelength_um": 0.5875618,
+    "field": 20.5
+  },
+  "published": {
+    "efl_kind": "nominal",
+    "efl_mm": 101.6,
+    "efl_printed_decimals": null,
+    "efl_wavelength_um": 0.5875618,
+    "bfl_mm": null,
+    "fno": 4.5,
+    "half_field_deg": 20.5,
+    "sources": [
+      "M. Laikin, Lens Design, 4th ed., CRC Press, Boca Raton, 2007 (ISBN 978-0-8493-8278-9), ch. 4, p. 63 (Table 4.2: 4-in. focal length, f/4.5 Tessar, 3.0 in image diameter); surface data as transcribed from the book in the optiland sample set (optiland.samples, MIT licence); not re-checked against the printed page here"
+    ]
+  },
+  "printed_decimals": {
+    "R": 4,
+    "t": 4,
+    "unit_mm": 25.4
+  },
+  "glass_note": "N-SK15, F2 (lead flint) and K10 by their Sellmeier constants (SCHOTT Zemax catalog 2017-01-20b, as mirrored in the refractiveindex.info database (CC0 1.0)).",
+  "notes": [
+    "source in inches; every length here is x 25.4 (mm)",
+    "stop semi-aperture 'ap' is derived here from the published F-number (or entrance-pupil diameter); other clear apertures are left to the ray trace (the sources' clear diameters are not transcribed)"
+  ],
+  "measured_2026_12_22": {
+    "efl_mm": 101.543555,
+    "bfl_mm": 86.836387,
+    "fno": 4.5,
+    "vertex_to_image_mm": 117.60708,
+    "n_surfaces": 8
+  }
+}

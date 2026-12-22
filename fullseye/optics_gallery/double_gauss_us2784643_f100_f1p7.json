@@ -1,0 +1,56 @@
+{
+  "name": "double_gauss_us2784643_f100_f1p7",
+  "title_ja": "ダブルガウス(US 2,784,643 の系統)f = 100.2 mm、f/1.7",
+  "title_en": "Double Gauss (after US 2,784,643), f = 100.2 mm, f/1.7",
+  "kind": "double_gauss",
+  "lens_system": {
+    "surfaces": [
+      {"R": 75.05, "t": 9.0, "n": {"name": "S-LAM3", "sellmeier": [1.64258713, 0.23963461, 1.22483026, 0.0086824602, 0.0351226242, 116.604369], "offset": 0.0}},
+      {"R": 270.7, "t": 0.1, "n": 1.0},
+      {"R": 39.27, "t": 16.51, "n": "S-BAH11"},
+      {"R": "inf", "t": 2.0, "n": "N-SF5"},
+      {"R": 25.65, "t": 10.99, "n": 1.0},
+      {"R": "inf", "t": 13.0, "n": 1.0, "ap": 18.756558},
+      {"R": -31.87, "t": 7.03, "n": "N-SF5"},
+      {"R": "inf", "t": 8.98, "n": {"name": "S-LAM3", "sellmeier": [1.64258713, 0.23963461, 1.22483026, 0.0086824602, 0.0351226242, 116.604369], "offset": 0.0}},
+      {"R": -43.51, "t": 0.1, "n": 1.0},
+      {"R": 221.14, "t": 7.98, "n": "S-BAH11"},
+      {"R": -88.79, "t": 61.418, "n": 1.0}
+    ],
+    "stop": 5,
+    "wavelength_um": 0.55,
+    "field": 9.5
+  },
+  "published": {
+    "efl_kind": "numeric",
+    "efl_mm": 100.2,
+    "efl_printed_decimals": 1,
+    "efl_wavelength_um": null,
+    "bfl_mm": null,
+    "fno": 1.7,
+    "epd_mm": 58.941,
+    "half_field_deg": null,
+    "sources": [
+      "Lens data (radii, thicknesses, glasses S-LAM3 / S-BAH11 / N-SF5), focal length 100.2 mm, f/1.7, entrance pupil 58.941 mm, 19 deg field of view, nominal wavelength 550 nm: COMSOL Ray Optics Module application 'Double Gauss Lens' (doc.comsol.com, model documentation, version 6.3)",
+      "That documentation gives the design as Lautenbacher and Brendel (Agfa Camera-Werk), US patent 2,784,643 (1957, expired), as tabulated in W. J. Smith, Modern Lens Design, 2nd ed., McGraw-Hill, 2005, p. 323, with some glasses replaced by equivalents"
+    ]
+  },
+  "printed_decimals": {
+    "R": 3,
+    "t": 3,
+    "unit_mm": 1.0
+  },
+  "glass_note": "N-SF5 by name; S-BAH11 from Fullseye's material table; S-LAM3 by its Sellmeier constants (OHARA Zemax catalog 2017-11-30, as mirrored in the refractiveindex.info database (CC0 1.0)). The glasses are the documentation's substitutes, not the patent's melts.",
+  "notes": [
+    "the source does not say at which wavelength the 100.2 mm holds; it is checked at the documentation's nominal 550 nm",
+    "half field 9.5 deg (half of the stated 19 deg field of view) is used for the drawing only",
+    "stop semi-aperture 'ap' is derived here from the published F-number (or entrance-pupil diameter); other clear apertures are left to the ray trace (the sources' clear diameters are not transcribed)"
+  ],
+  "measured_2026_12_22": {
+    "efl_mm": 100.15113,
+    "bfl_mm": 61.35736,
+    "fno": 1.699176,
+    "vertex_to_image_mm": 137.108,
+    "n_surfaces": 11
+  }
+}

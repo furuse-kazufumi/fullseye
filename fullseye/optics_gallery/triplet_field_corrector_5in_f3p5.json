@@ -1,0 +1,53 @@
+{
+  "name": "triplet_field_corrector_5in_f3p5",
+  "title_ja": "像面補正レンズつき 3 枚玉 EFL 5 in、f/3.5、半画角 9.65°",
+  "title_en": "Triplet with field corrector, EFL 5 in, f/3.5, 9.65 deg half field",
+  "kind": "triplet_with_field_corrector",
+  "lens_system": {
+    "surfaces": [
+      {"R": 50.45202, "t": 12.7, "n": "N-SK16"},
+      {"R": 159.76854, "t": 12.39012, "n": 1.0},
+      {"R": "inf", "t": 2.58064, "n": 1.0, "ap": 14.425374},
+      {"R": -65.96634, "t": 4.68122, "n": {"name": "F5", "sellmeier": [1.3104463, 0.19603426, 0.96612977, 0.00958633048, 0.0457627627, 115.011883], "offset": 0.0}},
+      {"R": 61.14542, "t": 1.82626, "n": 1.0},
+      {"R": 147.69338, "t": 8.00862, "n": "N-SK16"},
+      {"R": -55.69204, "t": 68.1863, "n": 1.0},
+      {"R": 48.44034, "t": 12.7508, "n": "N-SK16"},
+      {"R": 58.79592, "t": 0.381, "n": 1.0},
+      {"R": 30.24378, "t": 5.08, "n": {"name": "N-SK4", "sellmeier": [1.32993741, 0.228542996, 0.988465211, 0.00716874107, 0.0246455892, 100.886364], "offset": 0.0}},
+      {"R": 25.17394, "t": 29.4386, "n": 1.0}
+    ],
+    "stop": 2,
+    "wavelength_um": 0.5875618,
+    "field": 9.65
+  },
+  "published": {
+    "efl_kind": "nominal",
+    "efl_mm": 127.0,
+    "efl_printed_decimals": null,
+    "efl_wavelength_um": 0.5875618,
+    "bfl_mm": null,
+    "fno": 3.5,
+    "half_field_deg": 9.65,
+    "sources": [
+      "M. Laikin, Lens Design, 4th ed., CRC Press, Boca Raton, 2007 (ISBN 978-0-8493-8278-9), p. 66 ('5-in. focal length, f/3.5 lens with field corrector'); surface data as transcribed from the book in the optiland sample set (optiland.samples, MIT licence); not re-checked against the printed page here"
+    ]
+  },
+  "printed_decimals": {
+    "R": 4,
+    "t": 4,
+    "unit_mm": 25.4
+  },
+  "glass_note": "N-SK16 by name; F5 (lead flint) and N-SK4 by their Sellmeier constants (SCHOTT Zemax catalog 2017-01-20b, as mirrored in the refractiveindex.info database (CC0 1.0)).",
+  "notes": [
+    "source in inches; every length here is x 25.4 (mm)",
+    "stop semi-aperture 'ap' is derived here from the published F-number (or entrance-pupil diameter); other clear apertures are left to the ray trace (the sources' clear diameters are not transcribed)"
+  ],
+  "measured_2026_12_22": {
+    "efl_mm": 127.058051,
+    "bfl_mm": 29.742128,
+    "fno": 3.5,
+    "vertex_to_image_mm": 158.02356,
+    "n_surfaces": 11
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "name": "paraboloid_mirror_f100_f2",
+  "title_ja": "放物面鏡 f = 100 mm、f/2(軸上は無収差)",
+  "title_en": "Paraboloidal mirror, f = 100 mm, f/2 (stigmatic on axis)",
+  "kind": "paraboloid_mirror",
+  "lens_system": {
+    "surfaces": [
+      {"R": -200.0, "t": 100.0, "n": 1.0, "k": -1.0, "mirror": true, "ap": 25.0}
+    ],
+    "stop": 0,
+    "field": 0.0
+  },
+  "published": {
+    "efl_kind": "closed_form",
+    "efl_mm": 100.0,
+    "bfl_mm": 100.0,
+    "formula_efl": "f = |R| / 2",
+    "formula_bfl": "BFL = |R| / 2",
+    "efl_printed_decimals": null,
+    "efl_wavelength_um": 0.58756,
+    "fno": 2.0,
+    "epd_mm": 50.0,
+    "half_field_deg": 0.0,
+    "sources": [
+      "Closed form f = |R| / 2 for a mirror and k = -1 for the paraboloid (e.g. W. J. Smith, Modern Optical Engineering, 4th ed., McGraw-Hill, 2008; any optics textbook); raytrace.example_system('paraboloid') uses the same numbers"
+    ]
+  },
+  "printed_decimals": null,
+  "glass_note": "mirror only",
+  "notes": [
+    "mirrors: lens_section_drawing hands this to noncoaxial_drawing (folded projection)",
+    "stop semi-aperture 'ap' is derived here from the published F-number (or entrance-pupil diameter); other clear apertures are left to the ray trace (the sources' clear diameters are not transcribed)"
+  ],
+  "measured_2026_12_22": {
+    "efl_mm": 100.0,
+    "bfl_mm": 100.0,
+    "fno": 2.0,
+    "vertex_to_image_mm": 100.0,
+    "n_surfaces": 1
+  }
+}

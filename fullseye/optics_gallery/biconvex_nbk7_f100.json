@@ -1,0 +1,42 @@
+{
+  "name": "biconvex_nbk7_f100",
+  "title_ja": "等凸単レンズ N-BK7、f ≈ 100 mm、F/4",
+  "title_en": "Equi-convex singlet, N-BK7, f ~ 100 mm, F/4",
+  "kind": "singlet_biconvex",
+  "lens_system": {
+    "surfaces": [
+      {"R": 103.0, "t": 5.0, "n": "N-BK7", "ap": 12.560332},
+      {"R": -103.0, "t": 98.820706278, "n": 1.0}
+    ],
+    "stop": 0,
+    "field": 2.0
+  },
+  "published": {
+    "efl_kind": "closed_form",
+    "efl_mm": 100.482656974,
+    "bfl_mm": 98.820706278,
+    "formula_efl": "1/f = (n-1) (1/R1 - 1/R2 + (n-1) t / (n R1 R2))",
+    "formula_bfl": "BFL = f (1 - (n-1) t / (n R1))",
+    "efl_printed_decimals": null,
+    "efl_wavelength_um": 0.58756,
+    "fno": 4.0,
+    "half_field_deg": 2.0,
+    "sources": [
+      "Thick-lens (lensmaker) equation and back focal distance (e.g. E. Hecht, Optics, 5th ed., Pearson, 2017, sec. 6.2; W. J. Smith, Modern Optical Engineering, 4th ed., McGraw-Hill, 2008, ch. 2)",
+      "N-BK7: Fullseye's own glass table (SCHOTT data sheet constants)"
+    ]
+  },
+  "printed_decimals": null,
+  "glass_note": "N-BK7 by name (raytrace.glass_catalog).",
+  "notes": [
+    "R 103.0 mm and t 5.0 mm are round numbers chosen here, not a catalogue part; the check is the closed form, not a published table",
+    "stop semi-aperture 'ap' is derived here from the published F-number (or entrance-pupil diameter); other clear apertures are left to the ray trace (the sources' clear diameters are not transcribed)"
+  ],
+  "measured_2026_12_22": {
+    "efl_mm": 100.482657,
+    "bfl_mm": 98.820706,
+    "fno": 4.0,
+    "vertex_to_image_mm": 103.820706,
+    "n_surfaces": 2
+  }
+}

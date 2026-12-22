@@ -1,0 +1,51 @@
+{
+  "name": "hubble_ritchey_chretien_f24",
+  "title_ja": "Hubble 宇宙望遠鏡(Ritchey-Chretien 型カセグレン)EFL 57.6 m、f/24",
+  "title_en": "Hubble Space Telescope (Ritchey-Chretien Cassegrain), EFL 57.6 m, f/24",
+  "kind": "cassegrain_ritchey_chretien",
+  "lens_system": {
+    "surfaces": [
+      {"R": "inf", "t": 4906.071, "n": 1.0},
+      {"R": -11040.0, "t": 4906.071, "n": 1.0, "k": -1.0022985, "mirror": true, "ap": 1200.0},
+      {"R": -1358.0, "t": 6406.071, "n": 1.0, "k": -1.496, "mirror": true}
+    ],
+    "stop": 1,
+    "wavelength_um": 0.55,
+    "field": 0.1
+  },
+  "published": {
+    "efl_kind": "numeric",
+    "efl_mm": 57600.0,
+    "efl_printed_decimals": 0,
+    "efl_wavelength_um": null,
+    "bfl_mm": 6406.071,
+    "bfl_note": "published as focus 1500.0 mm behind the primary vertex = 1500.0 + 4906.071 mm from the secondary",
+    "fno": 24.0,
+    "epd_mm": 2400.0,
+    "half_field_deg": null,
+    "sources": [
+      "Nominal pre-launch design (primary R -11040.0 mm, k -1.0022985; secondary R 1358.0 mm, k -1.49600; separation 4906.071 mm; focus 1500.0 mm behind the primary vertex; entrance pupil 2400 mm) as tabulated in the COMSOL Ray Optics Module application 'Hubble Space Telescope' (doc.comsol.com, version 6.1), which cites C. Burrows, Hubble Space Telescope Optical Telescope Assembly Handbook, STScI, 1990, and D. Schroeder, Astronomical Optics, 2nd ed., Academic Press, 2000",
+      "System focal length 57600 mm, f/24, mirror separation 4906.9 mm: 'Experience with the Hubble Space Telescope: 20 years of an archetype', arXiv:1203.0002"
+    ]
+  },
+  "printed_decimals": {
+    "R": 1,
+    "t": 3,
+    "unit_mm": 1.0
+  },
+  "glass_note": "mirrors only",
+  "notes": [
+    "sign: the source's secondary radius +1358.0 is written -1358.0 here (Fullseye: R > 0 when the centre of curvature lies at +z; the convex secondary faces the primary, which lies at +z)",
+    "surface 0 is a dummy plane 4906.071 mm in front of the primary (at the secondary's plane), so that the collimated rays start in front of the primary's rim (rim sag about -65 mm); without it the ray trace launches the rays 10 mm in front of the primary vertex and drops the outer zone of the pupil",
+    "half field 0.1 deg is a drawing choice, not a published value",
+    "mirrors: lens_section_drawing hands this to noncoaxial_drawing (folded projection)",
+    "stop semi-aperture 'ap' is derived here from the published F-number (or entrance-pupil diameter); other clear apertures are left to the ray trace (the sources' clear diameters are not transcribed)"
+  ],
+  "measured_2026_12_22": {
+    "efl_mm": 57599.852469,
+    "bfl_mm": 6406.199244,
+    "fno": 23.999939,
+    "vertex_to_image_mm": 16218.213,
+    "n_surfaces": 3
+  }
+}
