@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">roughness_setting_class — ROUGHNESS <code style="color:#22d3bf">measure</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">कोई नहीं</code> → <code style="color:#22d3bf">table</code> (केवल arguments से तय होने वाला op — यह कोई image या data input नहीं लेता)</p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.roughness_setting_class(Ra=None, Rz=None)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import roughness; roughness.roughness_setting_class(Ra=None, Rz=None)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsroughness.get(&quot;roughness_setting_class&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>&gt; इस op के विवरण का अभी अनुवाद नहीं हुआ है। मूल text जैसा है वैसा दिया गया है।</p>
+<p>見込みの Ra か Rz [mm] から ISO 21920-3 の既定の設定クラス(Sc1〜Sc5)を選ぶ(<code style="color:#22d3bf">table</code>)。</p>
+<p>返り値は <code style="color:#22d3bf">class</code>(<code style="color:#22d3bf">&quot;Sc3&quot;</code> など)と <code style="color:#22d3bf">Nis</code>・<code style="color:#22d3bf">Nic</code>・<code style="color:#22d3bf">lsc</code>・<code style="color:#22d3bf">nsc</code>・<code style="color:#22d3bf">le</code>(評価長さ = nsc × lsc)・ <code style="color:#22d3bf">dx_max</code>(すべて mm)。Ra と Rz の両方を渡すと、細かい方(番号の小さい方)ではなく<b>粗い方</b>を選ぶ(両方の値を収める組)。値は表の上限以下で判定する(Sc1 は Ra ≤ 0.02 µm、Sc3 は Ra ≤ 2 µm …)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideroughness:surface_roughness">surface_roughness family guide</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• (अभी कुछ नहीं)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">measure</code>)</h3>
+<p><a style="color:#22d3bf" href="oproughness:surface_params">surface_params</a> · <a style="color:#22d3bf" href="oproughness:profile_params">profile_params</a> · <a style="color:#22d3bf" href="oproughness:profile_params_21920">profile_params_21920</a> · <a style="color:#22d3bf" href="oproughness:surface_psd">surface_psd</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: roughness.py — ROUGHNESS operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -59,7 +59,7 @@ for VDI/VDE 2634 Part 2 — the normative text is not reproduced; this is not a 
 
 ## 同カテゴリ(`evaluate`)
 
-[sphere_spacing_error](sphere_spacing_error.md) · [plane_flatness_error](plane_flatness_error.md) · [acceptance_verdict](acceptance_verdict.md)
+[sphere_spacing_error](sphere_spacing_error.md) · [plane_flatness_error](plane_flatness_error.md) · [flatness_parameters](flatness_parameters.md) · [acceptance_verdict](acceptance_verdict.md)
 
 ---
 *Provenance: acceptance3d.py — ACCEPTANCE operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">gum_report — SPC <code style="color:#22d3bf">uncertainty</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.gum_report(expanded, estimate=None, unit=&#x27;&#x27;, name=&#x27;Y&#x27;, digits=2, round_up=False)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import spc; spc.gum_report(expanded, estimate=None, unit=&#x27;&#x27;, name=&#x27;Y&#x27;, digits=2, round_up=False)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsspc.get(&quot;gum_report&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>&gt; इस op के विवरण का अभी अनुवाद नहीं हुआ है। मूल text जैसा है वैसा दिया गया है।</p>
+<p><code style="color:#22d3bf">gum_expanded</code> の結果を GUM(JCGM 100)7.2 の形の報告にする(<code style="color:#22d3bf">table</code>)。</p>
+<p>返り値: <code style="color:#22d3bf">text</code>(<code style="color:#22d3bf">Y = (y ± U) unit</code> と、U = k·u_c、u_c、k、その決め方(t 分布と有効自由度、または正規分布)、区間の信頼の水準を 1 文で)、<code style="color:#22d3bf">concise</code>(7.2.2 の括弧の形 <code style="color:#22d3bf">Y = y(u_c) unit</code>、括弧の数は y の最後の桁の単位で数えた u_c)、<code style="color:#22d3bf">y</code> / <code style="color:#22d3bf">U</code> / <code style="color:#22d3bf">u_c</code>(丸めた文字列)、<code style="color:#22d3bf">k</code>(小数 2 桁の文字列)、<code style="color:#22d3bf">level_percent</code>、<code style="color:#22d3bf">distribution</code>(<code style="color:#22d3bf">t</code> か <code style="color:#22d3bf">normal</code>)、<code style="color:#22d3bf">dof</code>(使った自由度、正規なら <code style="color:#22d3bf">inf</code>)。</p>
+<p>丸め(7.2.6): U と u_c は有効数字 *digits* 桁(既定 2、1〜3)、y は U と同じ桁(<code style="color:#22d3bf">concise</code> の y は u_c と同じ桁)。丸めは四捨五入で、*round_up* = True なら U と u_c を切り上げる(7.2.6 が「切り上げた方がよい時がある」とする場合)。推定値は *estimate* か、*expanded* に <code style="color:#22d3bf">low</code> / <code style="color:#22d3bf">high</code> があればその中点。どちらも無ければ ValueError。*unit* は単位の文字列(空でもよい)、*name* は量の記号。計算はしない(<code style="color:#22d3bf">gum_expanded</code> の数をそのまま使う)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• (अभी कुछ नहीं)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_gauge_rr">msa_gauge_rr</a> · <a style="color:#22d3bf" href="opspc:msa_bias_linearity">msa_bias_linearity</a> · <a style="color:#22d3bf" href="opspc:msa_attribute_agreement">msa_attribute_agreement</a> · <a style="color:#22d3bf" href="opspc:gum_standard_uncertainty">gum_standard_uncertainty</a> · <a style="color:#22d3bf" href="opspc:gum_propagate">gum_propagate</a> · <a style="color:#22d3bf" href="opspc:gum_expanded">gum_expanded</a> · <a style="color:#22d3bf" href="opspc:gum_monte_carlo">gum_monte_carlo</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">uncertainty</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:gum_standard_uncertainty">gum_standard_uncertainty</a> · <a style="color:#22d3bf" href="opspc:gum_propagate">gum_propagate</a> · <a style="color:#22d3bf" href="opspc:gum_expanded">gum_expanded</a> · <a style="color:#22d3bf" href="opspc:gum_monte_carlo">gum_monte_carlo</a> · <a style="color:#22d3bf" href="opspc:gum_validate">gum_validate</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: spc.py — SPC operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

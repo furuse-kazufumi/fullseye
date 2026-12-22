@@ -1,0 +1,28 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">profile_params_21920 — ROUGHNESS <code style="color:#22d3bf">measure</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">signal</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.profile_params_21920(p, dx, nic, nsc=5, nis=None)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import roughness; roughness.profile_params_21920(p, dx, nic, nsc=5, nis=None)</code>、台帳から引くなら <code style="color:#22d3bf">opsroughness.get(&quot;profile_params_21920&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>断面の粗さパラメータを ISO 21920-2 の数え方で(<code style="color:#22d3bf">table</code>)。長さはすべて mm。</p>
+<p>ISO 21920(2021、ISO 4287・4288・1302 を置き換え)では、多くのパラメータを<b>評価長さ全体で 1 つ</b>求め、Rp・Rv・Rz だけを長さ *nic*(L フィルタの入れ子の指数 Nic = 区間の長さ lsc)の区間ごとに求めて平均する。ここは帯域処理済みの断面 *p*(標本間隔 *dx*)の先頭 <code style="color:#22d3bf">nsc</code> 区間 = 評価長さ <code style="color:#22d3bf">le = nsc × nic</code> を使い:</p>
+<p style="margin:2px 0 2px 12px">• 評価長さ全体: <code style="color:#22d3bf">Ra</code>・<code style="color:#22d3bf">Rq</code>・<code style="color:#22d3bf">Rsk</code>・<code style="color:#22d3bf">Rku</code>・<code style="color:#22d3bf">Rt</code>(平均線は評価長さの平均)。</p>
+<p style="margin:2px 0 2px 12px">• 区間の平均: <code style="color:#22d3bf">Rp</code>(区間で最も高い山)・<code style="color:#22d3bf">Rv</code>(区間で最も深い谷、正の大きさ)・<code style="color:#22d3bf">Rz</code>(区間の最大高さ)。<code style="color:#22d3bf">Rz = Rp + Rv</code>。</p>
+<p>返り値には <code style="color:#22d3bf">settings</code>(<code style="color:#22d3bf">Nis</code>・<code style="color:#22d3bf">Nic</code>・<code style="color:#22d3bf">lsc</code>・<code style="color:#22d3bf">nsc</code>・<code style="color:#22d3bf">le</code>・<code style="color:#22d3bf">dx</code>・<code style="color:#22d3bf">standard</code> = <code style="color:#22d3bf">&quot;ISO 21920-2&quot;</code>)と、*nic* と *nis* が ISO 21920-3 の設定クラスの組と一致すれば <code style="color:#22d3bf">setting_class</code>、*dx* がそのクラスの最大の標本間隔を超えていれば <code style="color:#22d3bf">dx_exceeds_class_max</code> = True を添える。*nis* は記録のためだけ(フィルタは掛けない)。断面の帯域処理(S フィルタ・形の除去・L フィルタ)は <code style="color:#22d3bf">surface_filter</code> などで先に済ませておくこと。</p>
+<p>既存の <code style="color:#22d3bf">profile_params</code>(ISO 4287 の基準長さの数え方、Rp・Rv は評価長さ全体)とは Rp・Rv・Rz の値が違い得る。そちらの値は変えない。</p>
+<p>fail-closed: 1 次元でない・非有限、*dx*・*nic* が正の有限でない、*nsc* が 1 未満、断面が評価長さより短い、区間が 4 点未満、断面が完全に平坦。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideroughness:surface_roughness">surface_roughness ファミリ ガイド</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• (まだありません)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">measure</code>)</h3>
+<p><a style="color:#22d3bf" href="oproughness:surface_params">surface_params</a> · <a style="color:#22d3bf" href="oproughness:profile_params">profile_params</a> · <a style="color:#22d3bf" href="oproughness:roughness_setting_class">roughness_setting_class</a> · <a style="color:#22d3bf" href="oproughness:surface_psd">surface_psd</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: roughness.py — ROUGHNESS operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

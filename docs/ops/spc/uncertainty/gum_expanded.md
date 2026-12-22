@@ -67,7 +67,7 @@ r=+1 の等しい 2 成分が nu になるのと一致)。自由度の違う成�
 
 ## 同カテゴリ(`uncertainty`)
 
-[gum_standard_uncertainty](gum_standard_uncertainty.md) · [gum_propagate](gum_propagate.md) · [gum_monte_carlo](gum_monte_carlo.md) · [gum_validate](gum_validate.md)
+[gum_standard_uncertainty](gum_standard_uncertainty.md) · [gum_propagate](gum_propagate.md) · [gum_monte_carlo](gum_monte_carlo.md) · [gum_validate](gum_validate.md) · [gum_report](gum_report.md)
 
 ---
 *Provenance: spc.py — SPC operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

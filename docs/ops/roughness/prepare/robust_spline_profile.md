@@ -51,7 +51,7 @@ version: 1.3.1  # fullseye lib version this note was generated for
 
 ## 型が繋がる次の op(`signal` を入力に取れる)
 
-[robust_gaussian_profile](robust_gaussian_profile.md) · [profile_params](../measure/profile_params.md)
+[robust_gaussian_profile](robust_gaussian_profile.md) · [profile_params](../measure/profile_params.md) · [profile_params_21920](../measure/profile_params_21920.md)
 
 ## 同カテゴリ(`prepare`)
 

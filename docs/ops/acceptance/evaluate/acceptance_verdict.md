@@ -53,7 +53,7 @@ MPE が正でない、未知の量の名前。
 
 ## 同カテゴリ(`evaluate`)
 
-[sphere_probing_error](sphere_probing_error.md) · [sphere_spacing_error](sphere_spacing_error.md) · [plane_flatness_error](plane_flatness_error.md)
+[sphere_probing_error](sphere_probing_error.md) · [sphere_spacing_error](sphere_spacing_error.md) · [plane_flatness_error](plane_flatness_error.md) · [flatness_parameters](flatness_parameters.md)
 
 ---
 *Provenance: acceptance3d.py — ACCEPTANCE operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

@@ -55,7 +55,7 @@ spheres are concatenated in the order a, b (use :func:`virtual_acceptance_test` 
 
 ## 型が繋がる次の op(`points` を入力に取れる)
 
-[sphere_probing_error](../evaluate/sphere_probing_error.md) · [sphere_spacing_error](../evaluate/sphere_spacing_error.md) · [plane_flatness_error](../evaluate/plane_flatness_error.md)
+[sphere_probing_error](../evaluate/sphere_probing_error.md) · [sphere_spacing_error](../evaluate/sphere_spacing_error.md) · [plane_flatness_error](../evaluate/plane_flatness_error.md) · [flatness_parameters](../evaluate/flatness_parameters.md)
 
 ## 同カテゴリ(`simulate`)
 

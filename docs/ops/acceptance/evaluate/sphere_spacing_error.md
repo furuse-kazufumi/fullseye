@@ -56,7 +56,7 @@ Each sphere is fitted as in :func:`sphere_probing_error`; ``fixed_diameter`` fix
 
 ## 同カテゴリ(`evaluate`)
 
-[sphere_probing_error](sphere_probing_error.md) · [plane_flatness_error](plane_flatness_error.md) · [acceptance_verdict](acceptance_verdict.md)
+[sphere_probing_error](sphere_probing_error.md) · [plane_flatness_error](plane_flatness_error.md) · [flatness_parameters](flatness_parameters.md) · [acceptance_verdict](acceptance_verdict.md)
 
 ---
 *Provenance: acceptance3d.py — ACCEPTANCE operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

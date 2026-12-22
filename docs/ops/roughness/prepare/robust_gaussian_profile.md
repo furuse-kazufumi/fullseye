@@ -72,7 +72,7 @@ fail-closed
 
 ## 型が繋がる次の op(`signal` を入力に取れる)
 
-[robust_spline_profile](robust_spline_profile.md) · [profile_params](../measure/profile_params.md)
+[robust_spline_profile](robust_spline_profile.md) · [profile_params](../measure/profile_params.md) · [profile_params_21920](../measure/profile_params_21920.md)
 
 ## 同カテゴリ(`prepare`)
 

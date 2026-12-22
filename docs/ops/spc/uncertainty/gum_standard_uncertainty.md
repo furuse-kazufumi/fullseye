@@ -50,7 +50,7 @@ version: 1.3.1  # fullseye lib version this note was generated for
 
 ## 同カテゴリ(`uncertainty`)
 
-[gum_propagate](gum_propagate.md) · [gum_expanded](gum_expanded.md) · [gum_monte_carlo](gum_monte_carlo.md) · [gum_validate](gum_validate.md)
+[gum_propagate](gum_propagate.md) · [gum_expanded](gum_expanded.md) · [gum_monte_carlo](gum_monte_carlo.md) · [gum_validate](gum_validate.md) · [gum_report](gum_report.md)
 
 ---
 *Provenance: spc.py — SPC operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

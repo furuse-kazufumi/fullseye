@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">roughness_setting_class — ROUGHNESS <code style="color:#22d3bf">measure</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">keine</code> → <code style="color:#22d3bf">table</code> (ein Operator, der allein durch seine Argumente bestimmt ist — er nimmt kein Bild und keine Daten entgegen)</p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.roughness_setting_class(Ra=None, Rz=None)</code> (die Implementierung direkt: <code style="color:#22d3bf">import roughness; roughness.roughness_setting_class(Ra=None, Rz=None)</code>; aus dem Register: <code style="color:#22d3bf">opsroughness.get(&quot;roughness_setting_class&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>&gt; Für diesen Operator gibt es noch keine Übersetzung. Es folgt der Originaltext unverändert.</p>
+<p>見込みの Ra か Rz [mm] から ISO 21920-3 の既定の設定クラス(Sc1〜Sc5)を選ぶ(<code style="color:#22d3bf">table</code>)。</p>
+<p>返り値は <code style="color:#22d3bf">class</code>(<code style="color:#22d3bf">&quot;Sc3&quot;</code> など)と <code style="color:#22d3bf">Nis</code>・<code style="color:#22d3bf">Nic</code>・<code style="color:#22d3bf">lsc</code>・<code style="color:#22d3bf">nsc</code>・<code style="color:#22d3bf">le</code>(評価長さ = nsc × lsc)・ <code style="color:#22d3bf">dx_max</code>(すべて mm)。Ra と Rz の両方を渡すと、細かい方(番号の小さい方)ではなく<b>粗い方</b>を選ぶ(両方の値を収める組)。値は表の上限以下で判定する(Sc1 は Ra ≤ 0.02 µm、Sc3 は Ra ≤ 2 µm …)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideroughness:surface_roughness">Leitfaden zur Familie surface_roughness</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• (noch keine)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">measure</code>)</h3>
+<p><a style="color:#22d3bf" href="oproughness:surface_params">surface_params</a> · <a style="color:#22d3bf" href="oproughness:profile_params">profile_params</a> · <a style="color:#22d3bf" href="oproughness:profile_params_21920">profile_params_21920</a> · <a style="color:#22d3bf" href="oproughness:surface_psd">surface_psd</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: roughness.py — ROUGHNESS Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

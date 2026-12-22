@@ -102,7 +102,7 @@ fail-closed
 
 ## 同カテゴリ(`measure`)
 
-[surface_params](surface_params.md) · [profile_params](profile_params.md)
+[surface_params](surface_params.md) · [profile_params](profile_params.md) · [profile_params_21920](profile_params_21920.md) · [roughness_setting_class](roughness_setting_class.md)
 
 ---
 *Provenance: roughness.py — ROUGHNESS operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

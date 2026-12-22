@@ -85,7 +85,7 @@ n=1,000,000 でも)。規格の比較損失の例でモンテカルロが公表�
 
 ## 同カテゴリ(`uncertainty`)
 
-[gum_standard_uncertainty](gum_standard_uncertainty.md) · [gum_propagate](gum_propagate.md) · [gum_expanded](gum_expanded.md) · [gum_monte_carlo](gum_monte_carlo.md)
+[gum_standard_uncertainty](gum_standard_uncertainty.md) · [gum_propagate](gum_propagate.md) · [gum_expanded](gum_expanded.md) · [gum_monte_carlo](gum_monte_carlo.md) · [gum_report](gum_report.md)
 
 ---
 *Provenance: spc.py — SPC operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*
