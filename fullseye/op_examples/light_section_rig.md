@@ -7,8 +7,8 @@ World: X along the line, Y the scan direction, Z up; the laser plane is Y = 0. T
 
 ## カメラの位置と角度を幾何で検算 / Check the camera position and angle geometrically
 
-やりたいこと: カメラの中心 −Rᵀt が原点から `standoff_mm` の所にあり、カメラの光軸と光の面(Y = 0)のなす角が `theta_deg` であることを確かめる。
-Task: The camera centre -R^T t is `standoff_mm` from the origin, and the angle between the optical axis and the laser plane (Y = 0) is `theta_deg`.
+やりたいこと: カメラの中心 −Rᵀt が原点から `standoff_mm` の所にあり、カメラの光軸と光の面(Y = 0)のなす角が `theta_deg` であることを確かめる。中心の符号付き座標と右手系の回転 det R = +1 も検査する。
+Task: The camera centre -R^T t is `standoff_mm` from the origin, and the angle between the optical axis and the laser plane (Y = 0) is `theta_deg`. Check the signed camera centre and the right-handed rotation det R = +1.
 
 ```python
 import math
@@ -17,13 +17,17 @@ import lightsection
 
 rig = lightsection.light_section_rig(theta_deg=30.0, standoff_mm=200.0, focal_px=2000.0, image_shape=(480, 640))
 R, t = rig["R"], rig["t"]
+assert R.shape == (3, 3) and t.shape == (3,)
 centre = -R.T @ t                                   # カメラの中心(世界)/ camera centre in world
 axis = R.T @ np.array([0.0, 0.0, 1.0])              # 光軸の向き(世界)/ optical axis in world
 tilt = math.degrees(math.asin(abs(axis[1])))         # 面 Y = 0 からの傾き / tilt from the plane Y = 0
 print(np.round(centre, 6), round(tilt, 9))
-assert abs(np.linalg.norm(centre) - 200.0) < 1e-9
+theta = math.radians(30.0)
+expected_centre = [0.0, -200.0 * math.sin(theta), 200.0 * math.cos(theta)]
+assert np.allclose(centre, expected_centre, rtol=0, atol=1e-9)
 assert abs(tilt - 30.0) < 1e-9
-assert np.allclose(R @ R.T, np.eye(3), atol=1e-12)   # 回転行列 / a rotation
+assert abs(np.linalg.det(R) - 1.0) < 1e-12
+assert np.allclose(R @ R.T, np.eye(3), rtol=0, atol=1e-12)   # 回転行列 / a rotation
 ```
 
 ## 光の面の上の点は面の式を満たす / Points on the laser plane satisfy the plane equation

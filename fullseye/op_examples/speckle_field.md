@@ -7,8 +7,8 @@ op: `coherent.speckle_field` · 例 3 本 / 3 examples
 
 ## 十分に発達したスペックルは指数分布 / Fully developed speckle follows the exponential law
 
-やりたいこと: 1 枚のスペックルのコントラスト σ/⟨I⟩ が 1、強度が指数分布(平均を超える画素の割合が e⁻¹ ≈ 0.368)になることを確かめる(Goodman の 1 次統計)。
-Task: One speckle pattern has contrast sigma/<I> = 1 and exponential intensity (the fraction of pixels above the mean is e^-1 ≈ 0.368), Goodman's first-order statistics.
+やりたいこと: 1 枚のスペックルのコントラスト σ/⟨I⟩ が 1、平均強度が 1 になることを確かめる。指数分布の確認には平均を超える画素の割合 e⁻¹ ≈ 0.368 を使う(Goodman の 1 次統計)。
+Task: One speckle pattern has contrast sigma/<I> = 1 and mean intensity 1 in expectation. Check the exponential law at the mean, where the exceedance fraction is e^-1 ≈ 0.368 (Goodman's first-order statistics).
 
 ```python
 import math
@@ -16,6 +16,9 @@ import numpy as np
 import coherent
 
 I = coherent.speckle_field(shape=(512, 512), cutoff=0.125, seed=1)
+assert I.shape == (512, 512)
+assert np.all(np.isfinite(I) & (I >= 0))
+assert abs(I.mean() - 1.0) < 0.03
 contrast = I.std() / I.mean()
 frac_above_mean = float(np.mean(I > I.mean()))
 print(I.shape, round(contrast, 3), round(frac_above_mean, 3))   # (512, 512) about 1.0 and 0.37

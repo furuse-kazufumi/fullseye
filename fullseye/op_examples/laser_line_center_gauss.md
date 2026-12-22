@@ -20,10 +20,13 @@ y = np.arange(ny, dtype=float)[:, None]
 image = np.exp(-0.5 * ((y - true_rows) / sigma) ** 2)
 
 r = lightsection.laser_line_center_gauss(image, half_window=2)
+assert r["row"].shape == r["sigma_px"].shape == r["valid"].shape == r["col"].shape == (nx,)
+assert r["n_valid"] == nx and r["valid"].all()
+assert np.array_equal(r["col"], np.arange(nx))
+assert np.allclose(r["row"], true_rows, rtol=0, atol=1e-9)
+assert np.all(r["sigma_px"] > 0)
+assert np.allclose(r["sigma_px"], sigma, rtol=0, atol=1e-9)
 print(r["n_valid"], float(np.max(np.abs(r["row"] - true_rows))))
-assert r["n_valid"] == nx
-assert np.max(np.abs(r["row"] - true_rows)) < 1e-9
-assert np.allclose(r["sigma_px"], sigma, atol=1e-9)
 ```
 
 ## 光の無い列は推測せず無効にする / Dark columns are marked invalid, not guessed

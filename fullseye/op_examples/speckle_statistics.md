@@ -7,8 +7,8 @@ Returns `mean`, `std`, `contrast` (= sigma/<I>), `gamma_order` (= 1/C^2), the gr
 
 ## 粒の大きさを Airy の閉形式と比べる / Speckle grain size against the Airy closed form
 
-やりたいこと: 円い瞳(遮断 ρc 周期/画素)のスペックルの強度の自己相関は |2 J1(x)/x|²、x = 2π ρc r。その半値全幅を閉形式から解き、測った `speckle_fwhm_px` と比べる。
-Task: For a circular pupil with cut-off rho_c (cycles/pixel) the intensity autocorrelation is |2 J1(x)/x|^2 with x = 2 pi rho_c r. Solve its FWHM from the closed form and compare with the measured `speckle_fwhm_px`.
+やりたいこと: 円い瞳(遮断 ρc 周期/画素)のスペックルの強度の自己相関 g₂ は 1 + |2 J1(x)/x|²、x = 2π ρc r。背景 1 を引いてゼロラグで規格化した自己共分散の半値全幅を解き、測った `speckle_fwhm_px` と比べる。
+Task: For a circular pupil with cut-off rho_c (cycles/pixel) the intensity autocorrelation g₂ is 1 + |2 J1(x)/x|² with x = 2πρc r. Subtract the baseline 1 and normalise at zero lag to obtain the autocovariance shape. Solve its FWHM and compare with the measured `speckle_fwhm_px`.
 
 ```python
 import math
@@ -24,7 +24,7 @@ st = coherent.speckle_statistics(I)
 x_half = brentq(lambda x: (2.0 * j1(x) / x) ** 2 - 0.5, 0.5, 3.0)
 fwhm_closed_px = 2.0 * x_half / (2.0 * math.pi * cutoff)
 print(round(st["speckle_fwhm_px"], 3), round(fwhm_closed_px, 3))   # about 4.1 and 4.116
-assert abs(st["speckle_fwhm_px"] - fwhm_closed_px) / fwhm_closed_px < 0.05
+assert abs(st["speckle_fwhm_px"] - fwhm_closed_px) < 0.2
 assert abs(st["contrast"] - 1.0) < 0.05
 ```
 

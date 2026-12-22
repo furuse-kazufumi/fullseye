@@ -18,8 +18,12 @@ rig = lightsection.light_section_rig(30.0, 200.0, 2000.0, (480, 640))
 x = np.linspace(-15.0, 15.0, 601)
 image = lightsection.light_section_render(rig, np.column_stack([x, np.zeros_like(x)]), line_sigma_px=1.5)
 
+assert image.shape == (480, 640)
 col = image[:, 320]                                   # 中央の列 / the centre column
-rows = np.arange(image.shape[0])
+rows = np.arange(480)
+expected = np.exp(-0.5 * ((rows - 239.5) / 1.5) ** 2)
+assert np.all((0 <= col) & (col <= 1))
+assert np.allclose(col, expected, rtol=0, atol=1e-12)
 centroid = float((rows * col).sum() / col.sum())
 print(image.shape, round(centroid, 9))               # (480, 640) 239.5
 assert abs(centroid - (480 - 1) / 2) < 1e-9

@@ -22,19 +22,33 @@ assert r["contrast_pixel"] == 1.0                            # 点の標本 / po
 
 ## 画素の積分の効果をスペックルのシミュと比べる / Pixel integration against a speckle simulation
 
-やりたいこと: 粒が画素に比べて小さい(遮断 0.25 周期/画素)と、画素の面積で平均されてコントラストが下がる。予測 `contrast` を、4 倍細かい格子で作って画素ごとに平均した `speckle_field(pixel_oversample=4)` の測った値と比べる。
-Task: When grains are small against the pixel (cut-off 0.25 cycles/pixel) the pixel area averages them and lowers the contrast. Compare the predicted `contrast` with the value measured on `speckle_field(pixel_oversample=4)` (drawn 4× finer and averaged per pixel).
+やりたいこと: 粒が小さいほど画素平均によるコントラスト低下が強くなる。この例は遮断 0.25 周期/画素で、粒の自己共分散の FWHM は約 2.06 画素。円形瞳の自己共分散を単位画素上の点の組で積分した基準値に、予測と 4 倍細かい格子からのシミュレーションを突き合わせる。
+Task: Pixel averaging lowers the contrast more as grains get smaller. Here the cut-off is 0.25 cycles/pixel and the grain autocovariance FWHM is about 2.06 pixels. Check the prediction and the simulation on a 4× finer grid against an integral of the circular-pupil autocovariance over pairs of points in a unit pixel.
 
 ```python
+import numpy as np
+from scipy.integrate import dblquad
+from scipy.special import j1
 import coherent
 
 cutoff = 0.25
 pred = coherent.speckle_reduction(cutoff=cutoff)
 I = coherent.speckle_field(shape=(512, 512), cutoff=cutoff, pixel_oversample=4, seed=3)
+assert I.shape == (512, 512)
+assert np.all(np.isfinite(I) & (I >= 0)) and I.mean() > 0
 measured = I.std() / I.mean()
 print(round(pred["contrast"], 4), round(measured, 4))   # 0.9063 and about 0.91
-assert pred["contrast"] < 1.0
-assert abs(measured - pred["contrast"]) < 0.02
+# 基準の遮断周波数 0.25 周期/画素での積分 / Integral at the reference 0.25 cycles/pixel.
+def covariance_weight(y, x):
+    phase = 2 * np.pi * 0.25 * np.hypot(x, y)
+    return (1 - x) * (1 - y) * (2 * j1(phase) / phase) ** 2
+
+
+variance, _ = dblquad(covariance_weight, 0, 1, 0, 1)
+expected = np.sqrt(4 * variance)
+assert 0 < pred["contrast"] <= 1
+assert abs(pred["contrast"] - expected) < 1e-5
+assert abs(measured - expected) < 0.02
 ```
 
 ## 関連 / Related
