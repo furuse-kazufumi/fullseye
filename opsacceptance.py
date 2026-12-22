@@ -47,6 +47,8 @@ _CATALOG = {
         ("sphere_probing_error", "acceptance3d", ["points"], "table"),
         ("sphere_spacing_error", "acceptance3d", ["points", "points"], "table"),
         ("plane_flatness_error", "acceptance3d", ["points"], "table"),
+        # ISO 12781 の名前(FLTt・FLTq と、材料の側を渡せば FLTp・FLTv)。基準は最小二乗の平面 LSPL。
+        ("flatness_parameters", "acceptance3d", ["points"], "table"),
         ("acceptance_verdict", "acceptance3d", ["table", "table"], "table"),
     ],
     # シミュレーションのセンサで撮る —— 真値は場面の解析解。

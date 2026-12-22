@@ -269,7 +269,7 @@ def test_ledger_is_complete_and_declares_existing_sorts():
     assert opsacceptance.missing() == []
     assert sorted(opsacceptance.list_ops()) == sorted([
         "acceptance_layout", "sphere_probing_error", "sphere_spacing_error", "plane_flatness_error",
-        "acceptance_verdict", "acceptance_scan", "virtual_acceptance_test", "acceptance_error_budget"])
+        "flatness_parameters", "acceptance_verdict", "acceptance_scan", "virtual_acceptance_test", "acceptance_error_budget"])
     sorts = {s for m in opsacceptance.OPSACCEPTANCE.values() for s in m["in"] + [m["out"]]}
     assert sorts <= {"points", "table"}
 

@@ -11,7 +11,7 @@ the guideline (cited per function), and the placement rule is a Fullseye convent
 1. 試験体(球・球間距離のバー = ダンベル・平面)を測定体積の中に置く規則(:func:`acceptance_layout`)。
 2. 点群から評価量を計算する(実機の点群でもシミュレーションの点群でも同じ op):
    探針の誤差の形状 PF と寸法 PS(:func:`sphere_probing_error`)、球間距離の誤差 SD
-   (:func:`sphere_spacing_error`)、平面度の誤差 F(:func:`plane_flatness_error`)。
+   (:func:`sphere_spacing_error`)、平面度の誤差 F(:func:`plane_flatness_error`)、ISO 12781 の名前の平面度のパラメータ(:func:`flatness_parameters`)。
 3. MPE(最大許容誤差)に対する合否(:func:`acceptance_verdict`)。
 4. **Fullseye だけの層**: シミュレーションのセンサ(理想 / 三角測量の雑音則 / 既存 :mod:`itof` の物理モデル)
    で試験体を「測って」受入試験を回す(:func:`acceptance_scan`、:func:`virtual_acceptance_test`)。
@@ -287,6 +287,48 @@ def plane_flatness_error(points, exclude_fraction=DEFAULT_EXCLUDE):
             "residual_rms": float(np.sqrt(np.mean(d ** 2))), "n_points": int(len(P)),
             "n_used": int(len(Pk)), "n_excluded": int(k)}
 
+
+
+def flatness_parameters(points, outward=None):
+    """平面の点群の平面度のパラメータを ISO 12781 の名前で返す(``table``)。基準は最小二乗の平面 LSPL。
+
+    ``FLTt``(基準面から最も高い山と最も深い谷までの距離の和)と ``FLTq``(基準面からの距離の二乗平均平方根)を返す。
+    ``FLTp``(基準面から最も高い山まで)と ``FLTv``(基準面から最も深い谷まで、正の大きさ)は、どちらが材料の側かで
+    入れ替わるので、*outward*(材料の外を向く向き、長さは問わない 3 成分)を渡した時だけ返す。局所の偏差は基準面に
+    垂直に測り、材料の側を負とする(ISO 12781-1 の約束)。``FLTt = FLTp + FLTv``。
+
+    ``plane_flatness_error``(VDI/VDE 2634 の F、最大偏差の点を除いて当て直す)と違い、点を除かない(全点で評価する)。
+    最小領域の平面 MZPL は求めない(``FLTt`` は MZPL で測った値以上になる)。
+
+    返す ``dict``: ``FLTt``・``FLTq``・(*outward* があれば)``FLTp``・``FLTv``、``reference`` = ``"LSPL"``、
+    ``normal``(*outward* があればその側を向く)、``center``、``n_points``、``labels``(``"FLTt 0.012 (LSPL)"`` の形の
+    文字列の dict、数は有効数字 6 桁)。
+
+    **Raises** ``ValueError``: 点が (N, 3) でない・10 点未満・非有限、共線、*outward* が 3 成分の有限で 0 でない
+    ベクトルでない、*outward* が基準面とほぼ平行(どちらの側か決まらない)。
+    """
+    op = "flatness_parameters"
+    P = _points(points, "points", op, 10)
+    try:
+        c, n, d = _plane_lsq(P)
+    except ValueError as e:
+        raise ValueError("%s: %s" % (op, e)) from None
+    out = {"FLTt": float(d.max() - d.min()), "FLTq": float(np.sqrt(np.mean(d ** 2))), "reference": "LSPL",
+           "center": c, "n_points": int(len(P))}
+    if outward is not None:
+        w = np.asarray(outward, dtype=float).reshape(-1)
+        if w.shape != (3,) or not np.all(np.isfinite(w)) or not np.linalg.norm(w) > 0:
+            raise ValueError("%s: outward must be a finite non-zero 3-vector, got %r" % (op, outward))
+        cosang = float(n @ w) / float(np.linalg.norm(w))
+        if abs(cosang) < 1e-6:
+            raise ValueError("%s: outward is parallel to the reference plane; the material side is undefined" % op)
+        if cosang < 0:
+            n, d = -n, -d
+        out["FLTp"] = float(max(d.max(), 0.0))
+        out["FLTv"] = float(max(-d.min(), 0.0))
+    out["normal"] = n
+    out["labels"] = {k: "%s %.6g (LSPL)" % (k, out[k]) for k in ("FLTt", "FLTp", "FLTv", "FLTq") if k in out}
+    return out
 
 def _expected_range_of_normal(n):
     """正規標本 n 個の範囲の期待値 d2(n)(Tippett 1925 の積分を数値で)。
