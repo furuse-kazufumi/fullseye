@@ -256,8 +256,9 @@ convention and results, and its 1.3.0 known issues still apply.
 
 ### Known limitations
 
-None of these is fixed in this release. The first six are unchanged from 1.3.0. The last one
-is a limit of the command-line file arguments that 1.3.1 adds.
+None of these is fixed in this release. The first six are unchanged from 1.3.0. The seventh
+is a limit of the command-line file arguments that 1.3.1 adds. The last one is a Pillow
+advisory published on the day of the release check.
 
 - At non-dyadic pitches such as `0.1`, `0.7` or `1/3`, the realrun distance transform can
   still return an incorrect distance and nearest pixel, as in 1.3.0. This affects
@@ -291,6 +292,12 @@ is a limit of the command-line file arguments that 1.3.1 adds.
   PyTorch index first (https://pytorch.org/get-started/locally/), then install Fullseye.
 - Studio opens a saved pipeline of at most 2,097,152 bytes (2 MiB), as in 1.3.0. A larger one
   named on the command line is refused with that limit as the reason.
+- Pillow 13.0.0 is affected by GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940,
+  published 2026-12-22): integer division or modulo in `PIL.ImageMath` of `INT32_MIN` by `-1`
+  crashes the process. No fixed Pillow exists yet. Fullseye does not call `PIL.ImageMath`, so
+  the release check lists it as an accepted exception until 2027-03-22
+  (`docs/security/pip_audit_allowlist.json`). Code of your own that runs `ImageMath` on
+  32-bit integer images from untrusted TIFF files is still exposed.
 
 ## 1.3.0 — 2026-12-17
 
