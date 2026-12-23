@@ -2952,6 +2952,23 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
     return out
 
 
+def _warn_call_fallbacks(name, mark, *, stacklevel):
+    """呼び出しの劣化を一度に通知する。 / Report all fallbacks from one call together."""
+    events = _bs.events_since(mark)
+    if not events:
+        return
+    if all(_bs._is_dtype_conversion(event["error"]) for event in events):
+        # 通常の型変換には中立の文面を使う。 / Use neutral wording for ordinary conversions.
+        details = "; ".join(event["error"].split("dtype_converted:", 1)[1].strip() for event in events)
+        warnings.warn("fullseye: %r input converted (%s); use fullseye.apply(img, %r, "
+                      "on_error='raise') to refuse integer input." % (name, details, name),
+                      FullseyeFallbackWarning, stacklevel=stacklevel)
+    else:
+        warnings.warn("fullseye: %r degraded to a fallback (%s)"
+                      % (name, "; ".join(event["error"] for event in events)),
+                      FullseyeFallbackWarning, stacklevel=stacklevel)
+
+
 def _run_guarded(name, fn, policy, out_sort=None, v=None):
     """Run ``fn()`` under the error policy, attributing any fallback to *name*.
 
@@ -2988,18 +3005,7 @@ def _run_guarded(name, fn, policy, out_sort=None, v=None):
                 _bs.record(name, e, out_sort, source="op")
             out = _bs.fallback(v, out_sort)
     if policy == "warn":
-        evs = _bs.events_since(m)
-        if evs:
-            if all(_bs._is_dtype_conversion(e["error"]) for e in evs):
-                # on_error="warn" は呼び出しごとに出す方針(明示の指定)。通常の型変換は劣化ではないので中立の文面。
-                warnings.warn("fullseye: %r input converted (%s); use fullseye.apply(img, %r, "
-                              "on_error='raise') to refuse integer input."
-                              % (name, "; ".join(e["error"].split("dtype_converted:", 1)[1].strip() for e in evs), name),
-                              FullseyeFallbackWarning, stacklevel=4)
-            else:
-                warnings.warn("fullseye: %r degraded to a fallback (%s)"
-                              % (name, "; ".join(e["error"] for e in evs)),
-                              FullseyeFallbackWarning, stacklevel=4)
+        _warn_call_fallbacks(name, m, stacklevel=5)
     return out
 
 
@@ -3309,14 +3315,22 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
                                                  template, fast, False),
             degraded_reader=_bs.fallbacks,
         )
-    return _apply_unrecorded(image, name, a, b, coerce, device, on_error,
+    policy = _policy(on_error)
+    if policy == "warn":
+        # 入力検査と実行の記録をまとめる。 / Include input checks and execution in one report.
+        mark = _bs.mark()
+        with _bs.quiet_warnings():
+            out = _apply_unrecorded(image, name, a, b, coerce, device, "fallback",
+                                     template, fast, allow_nonfinite)
+        _warn_call_fallbacks(name, mark, stacklevel=3)
+        return out
+    return _apply_unrecorded(image, name, a, b, coerce, device, policy,
                              template, fast, allow_nonfinite)
 
 
-def _apply_unrecorded(image, name, a, b, coerce, device, on_error, template, fast,
+def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
                       allow_nonfinite):
     """既存の apply 本体 / The pre-existing unrecorded apply implementation."""
-    policy = _policy(on_error)
     decision = _decide(device, (name,), getattr(image, "shape", None), 1)
     _DECISION.value = decision
     device = decision["resolved"]
