@@ -214,7 +214,7 @@ def _text_mask(H: int, W: int, text: str, cu: float, cv: float, font_size: int, 
     """文字を中心 (cu, cv) に置いた [0,1] マスク。フォントに字形が無ければ ValueError(annotate._require_glyphs)。"""
     import annotate
     Image, ImageDraw, _ = annotate._pil()
-    font = annotate._font(int(font_size), font_path)
+    font = annotate._font_for_text(int(font_size), str(text), font_path)
     annotate._require_glyphs(font, text, font_path)
     im = Image.new("L", (W, H), 0)
     ImageDraw.Draw(im).text((float(cu), float(cv)), text, fill=255, font=font, anchor="mm")

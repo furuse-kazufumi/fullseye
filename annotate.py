@@ -128,6 +128,30 @@ FONT_CANDIDATES = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
 )
 
+#: :data:`FONT_CANDIDATES` の最初のフォントに字が無い文字列のときだけ探す、**追加**の候補(固定順)。
+#: 韓国語・簡体字・デーヴァナーガリー・記号(≤ ≥ ⌀ など)を持つものを並べる。最初のフォントで描ける
+#: 文字列には使わないので、これまで描けていた文字列の見た目は変わらない(描けずに例外だった物だけが描ける)。
+FONT_FALLBACKS = (
+    r"C:\Windows\Fonts\malgun.ttf",
+    r"C:\Windows\Fonts\msyh.ttc",
+    r"C:\Windows\Fonts\msjh.ttc",
+    r"C:\Windows\Fonts\Nirmala.ttc",
+    r"C:\Windows\Fonts\Nirmala.ttf",
+    r"C:\Windows\Fonts\seguisym.ttf",
+    r"C:\Windows\Fonts\segoeui.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+    "/usr/share/fonts/truetype/unfonts-core/UnDotum.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+    "/usr/share/fonts/truetype/lohit-devanagari/Lohit-Devanagari.ttf",
+    "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+    "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+    "/System/Library/Fonts/Kohinoor.ttc",
+    "/System/Library/Fonts/Apple Symbols.ttf",
+)
+
 #: :func:`text_box` の既定の下敷き色(暗い板)と文字色。役割色ではないのは、
 #: 「板」と「文字」は図の**意味**ではなく**読ませるための地と図**だから。
 _PLATE_RGB = (0.05, 0.05, 0.08)
@@ -410,8 +434,68 @@ def _missing_glyphs(font, text):
     return tuple(out)
 
 
+#: 字を並べ替え・つなげて組む必要がある文字(書記素の形成・右から左)。Pillow の BASIC の組版
+#: (libraqm が無い時)では、字は出ても並びと形が崩れる(例: デーヴァナーガリーの「ि」が後ろに付き、
+#: 結合子音がばらける)。豆腐と同じく**読めない絵が成功として出る**ので、描く前に止める。
+_SHAPING_RANGES = (
+    (0x0590, 0x08FF),   # ヘブライ・アラビア・シリア・ターナ・ンコ など(右から左・連結)
+    (0x0900, 0x0DFF),   # インド系(デーヴァナーガリー〜シンハラ)
+    (0x0E00, 0x0FFF),   # タイ・ラオ・チベット
+    (0x1000, 0x109F),   # ミャンマー
+    (0x1780, 0x17FF),   # クメール
+    (0xFB1D, 0xFDFF),   # ヘブライ・アラビアの表示形
+    (0xFE70, 0xFEFF),   # アラビアの表示形 B
+)
+
+
+def _needs_shaping(text):
+    """``text`` が組版(libraqm)無しでは正しく描けないか。1 文字だけなら並べ替えが起きないので False。"""
+    chars = [c for c in str(text) if not c.isspace()]
+    if len(chars) < 2:
+        return False
+    return any(lo <= ord(c) <= hi for c in chars for lo, hi in _SHAPING_RANGES)
+
+
+def _layout_is_basic(font):
+    """``font`` が Pillow の BASIC の組版で組まれるか(libraqm が無い・使えない)。"""
+    _, _, ImageFont = _pil()
+    basic = getattr(getattr(ImageFont, "Layout", None), "BASIC", 0)
+    return getattr(font, "layout_engine", basic) == basic
+
+
+@functools.lru_cache(maxsize=256)
+def _font_for_text(size, text, font_path=None):
+    """``text`` を描くフォント(固定順で決まる)。
+
+    *font_path* を渡したらそれだけを使う(字が無ければ :func:`_require_glyphs` が止める)。渡さなければ、
+    まず :func:`_font` と同じ最初のフォント(:data:`FONT_CANDIDATES` の順)を使い、そこに字が全部あれば
+    それを返す —— これまで描けていた文字列は、これまでと同じフォントで描かれる。最初のフォントに無い字が
+    あるときだけ、:data:`FONT_CANDIDATES` と :data:`FONT_FALLBACKS` を順に見て、**字が全部ある**最初の
+    フォントを返す。どれにも無ければ最初のフォントを返す(:func:`_require_glyphs` が例外にする)。
+    """
+    first = _font(size, font_path)
+    if font_path is not None or not _missing_glyphs(first, str(text)):
+        return first
+    _, _, ImageFont = _pil()
+    for path in FONT_CANDIDATES + FONT_FALLBACKS:
+        try:
+            font = ImageFont.truetype(path, int(size))
+        except OSError:
+            continue
+        if not _missing_glyphs(font, str(text)):
+            return font
+    return first
+
+
 def _require_glyphs(font, text, font_path=None):
     """``text`` が実際に描けることを確かめる。描けないなら**豆腐を出さずに例外**。"""
+    if _needs_shaping(text) and _layout_is_basic(font):
+        where = font_path or getattr(font, "path", "the selected font")
+        raise ValueError(
+            f"the text {str(text)[:24]!r} needs complex shaping (Indic, Arabic, Hebrew, Thai, ...) but "
+            f"Pillow lays it out without libraqm here — the letters would be reordered or broken. "
+            f"Font: {where}. Install Pillow with libraqm (check: python -c \"from PIL import features; "
+            "print(features.check('raqm'))\") or draw the text in a script that needs no shaping.")
     missing = _missing_glyphs(font, str(text))
     if not missing:
         return
@@ -531,7 +615,7 @@ def measure_text(text, font_size=14, font_path=None, max_width=None,
         raise ValueError(f"line_spacing must be positive and finite (got: {line_spacing})")
 
     for size in range(font_size, min_font_size - 1, -1):
-        font = _font(size, font_path)
+        font = _font_for_text(size, str(text), font_path)
         _require_glyphs(font, text, font_path)
         # 改行(``\n``)は max_width / wrap と**無関係に常に**効く。PIL の textlength
         # は複数行を測れないので、ここで分けないと "a\nb" は幅なしで例外になる。
@@ -2529,7 +2613,7 @@ def _numbered_marker(a, xy, text, radius, color, text_color, font_size, font_pat
             f"marker colour (minimum {min_contrast}) — the number would be invisible")
     # 文字の**インクの箱**(行送りではなく実際に塗られる範囲)が円に入るか。
     Image, ImageDraw, _ = _pil()
-    font = _font(int(font_size), font_path)
+    font = _font_for_text(int(font_size), str(text), font_path)
     _require_glyphs(font, text, font_path)
     l, t, r, b = font.getbbox(text)
     iw, ih = float(r - l), float(b - t)
@@ -3309,7 +3393,7 @@ def annotate_text_path(img, text, path, font_size=13, color="neutral", spacing=1
             start=start, anchor=anchor, offset=offset, upright=upright,
             line_spacing=line_spacing)
     Image, ImageDraw, _ = _pil()
-    font = _font(int(font_size), font_path)
+    font = _font_for_text(int(font_size), str(text).replace("\n", ""), font_path)
     _require_glyphs(font, str(text).replace("\n", ""), font_path)
     H, W = a.shape[:2]
     if _flag(draw_path, "draw_path"):
