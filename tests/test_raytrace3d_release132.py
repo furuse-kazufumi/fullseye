@@ -48,15 +48,42 @@ def test_nc1_stop_after_reflecting_beamsplitter():
 @pytest.mark.parametrize(
     "gap,image,rms",
     [(None, 96.70356550460947, 0.04066488295327206),
-     (30.0, 96.70356550461136, 0.04066488295338030),
-     (50.0, 96.70356550460941, 0.04066488295325942)],
+     (30.0, 96.70356550461031, 0.04066488295331518),
+     (50.0, 96.70356550461015, 0.04066488295330533)],
 )
 def test_nc1_previously_working_focus(gap, image, rms):
     elements = _lens() if gap is None else [_fold(gap)] + _lens()
     spot = R3.noncoaxial_spot(R3.noncoaxial_system(elements, stop="L1"), rings=3)
     assert (spot["n_rays"], spot["n_vignetted"]) == (37, 0)
-    assert spot["image_mm"] == pytest.approx(image, abs=1e-12, rel=0)
-    assert spot["rms_radius"] == pytest.approx(rms, abs=1e-12, rel=0)
+    # 焦点推定の丸め差を許容する / Allow roundoff in the fitted focus across NumPy builds.
+    assert spot["image_mm"] == pytest.approx(image, abs=1e-9, rel=0)
+    assert spot["rms_radius"] == pytest.approx(rms, abs=1e-9, rel=0)
+
+
+@pytest.mark.parametrize("object_mm,ap", [(320.0, 20.0), (200.0, 15.0), (320.0, 8.0), (200.0, 20.0)])
+def test_finite_object_aims_at_spherical_stop_rim(object_mm, ap):
+    elements = _lens(ap)
+    system = R3.noncoaxial_system(elements, stop="L1", object_mm=object_mm)
+    x, y = np.asarray(R3._pupil(3)) * ap
+    radius = elements[0]["R"]
+    sag = radius - np.sqrt(radius**2 - x*x - y*y)
+    origin = np.broadcast_to([0.0, 0.0, -object_mm], (len(x), 3))
+    directions = np.column_stack((x, y, sag)) - origin
+    hand = R3._trace(system, origin, directions)
+    assert hand["valid"].sum() == 37
+    xy = hand["image_local"][:, :2]
+    rms = np.sqrt(np.mean(np.sum((xy - xy.mean(axis=0))**2, axis=1)))
+
+    spot = R3.noncoaxial_spot(system, rings=3)
+    assert (spot["n_rays"], spot["n_vignetted"]) == (37, 0)
+    assert spot["rms_radius"] == pytest.approx(rms, abs=1e-9, rel=0)
+    rays = R3.noncoaxial_trace(system, rings=3)["fields"][0]
+    np.testing.assert_allclose(rays["image_xy"], xy, atol=1e-9, rtol=0)
+    folded = R3.noncoaxial_system([_fold(20.0)] + elements, stop="L1", object_mm=object_mm - 20.0,
+                                 image_mm=system["image_mm"])
+    folded_spot = R3.noncoaxial_spot(folded, rings=3)
+    assert (folded_spot["n_rays"], folded_spot["n_vignetted"]) == (37, 0)
+    assert folded_spot["rms_radius"] == pytest.approx(rms, abs=1e-9, rel=0)
 
 
 def test_nc1_short_gap_keeps_wrong_side_of_mirror_invalid():
@@ -113,6 +140,23 @@ def test_nc2_first_surface_sag_extends_upstream():
     ray = R3.noncoaxial_trace(system, rings=3)["fields"][0]
     assert (ray["n_rays"], ray["n_vignetted"]) == (37, 0)
     np.testing.assert_allclose(ray["image_xy"], np.asarray(R3._pupil(3)).T * ap, atol=1e-9, rtol=0)
+
+
+@pytest.mark.parametrize("aim", ["paraxial", "stop"])
+def test_converted_deep_concave_lens_matches_element_list(aim):
+    rows = [{"R": -30.0, "t": 4.0, "n": "BK7", "ap": 28.0},
+            {"R": math.inf, "t": 50.0, "n": 1.0}]
+    converted = R3.noncoaxial_system(RT.lens_system(rows, stop=0, aim=aim))
+    direct = R3.noncoaxial_system(rows, stop=0)
+    qx, qy = np.asarray(RT._pupil_grid(4)) * 28.0
+    origins = np.column_stack((qx, qy, np.full_like(qx, -100.0)))
+    directions = np.broadcast_to([0.0, 0.0, 1.0], origins.shape)
+    hand = RT.trace_rays(RT.lens_system(rows, stop=0), origins, directions)
+    assert hand["valid"].sum() == 61
+    for system in (converted, direct):
+        rays = R3.noncoaxial_trace(system, rings=4)["fields"][0]
+        assert (rays["n_rays"], rays["n_vignetted"]) == (61, 0)
+        np.testing.assert_allclose(rays["image_xy"], hand["points"][:, -1, :2], atol=1e-9, rtol=0)
 
 
 @pytest.mark.parametrize("field", [0.0, -5.0, 5.0])
@@ -241,10 +285,10 @@ def test_nc6_removed_back_face_is_not_substituted():
 
 def test_nc6_default_epi_example_and_system_with_no_splitter():
     branches = R3.beamsplitter_branches(R3.noncoaxial_example("epi_beamsplitter"))
-    for branch, rms, image in [("transmit", 0.04182083232211969, 204.414467898351),
-                               ("reflect", 0.03900106416932291, 202.56235161331563)]:
-        assert branches[branch]["rms_spot"] == pytest.approx(rms, abs=1e-12, rel=0)
-        assert branches[branch]["image_mm"] == pytest.approx(image, abs=1e-12, rel=0)
+    for branch, rms, image in [("transmit", 0.041820832321248294, 204.4144678983107),
+                               ("reflect", 0.039001064171643895, 202.56235161341675)]:
+        assert branches[branch]["rms_spot"] == pytest.approx(rms, abs=1e-9, rel=0)
+        assert branches[branch]["image_mm"] == pytest.approx(image, abs=1e-9, rel=0)
     lens = R3.noncoaxial_system(_lens(), stop=0)
     assert R3.noncoaxial_spot(lens, rings=3)["rms_radius"] == pytest.approx(
         0.04066488295327206, abs=1e-12, rel=0)

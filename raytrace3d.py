@@ -767,10 +767,10 @@ def _launch_xy(sysd, X, Y, field, z_ref=0.0, layout=None):
         c = 0.0 if r["R"] == INF else 1.0 / r["R"]
         t = RT._intersect_surface((P - off) @ Rm, D @ Rm, c, r["k"], r["asph"])
         # 旧始点より手前の交点から打ち出す / Start just upstream of the hit if it lies behind the old launch point.
-        move = np.isfinite(t) & (t < -1e-9)
-        s = t[move] - 1.0
-        P[move] += s[:, None] * D[move]
-        opl0[move] += s * float(sysd["index_object"])
+        shift = RT._launch_shift(t, np)
+        move = shift != 0.0
+        P[move] += shift[move, None] * D[move]
+        opl0[move] += shift[move] * float(sysd["index_object"])
     return P, D, opl0
 
 
@@ -806,21 +806,21 @@ def _stop_xy(sysd, P, D, layout=None):
 def _aim(sysd, targets, field, layout=None, z_ref=0.0, iters=30):
     """各光線を絞りの局所の点 *targets* (N,2) へ狙う(ベクトル化した Newton 法、差分のヤコビアン)。"""
     lay = layout if layout is not None else _layout(sysd)
-    result = _aim_newton(sysd, targets, field, lay, z_ref, iters)
-    failed = ~result[-1]
-    if np.any(failed):
-        mirrors = [lay["poses"][k] for k, r in enumerate(sysd["records"][:sysd["stop"]])
-                   if r["kind"] == "surface" and r["reflect"]]
-        if mirrors:
-            retry = _aim_newton(sysd, np.asarray(targets)[failed], field, lay, z_ref, iters, mirrors)
-            recovered = retry[-1]
-            replace = np.flatnonzero(failed)[recovered]
-            for original, replacement in zip(result, retry):
-                original[replace] = replacement[recovered]
+    mirrors = [lay["poses"][k] for k, r in enumerate(sysd["records"][:sysd["stop"]])
+               if r["kind"] == "surface" and r["reflect"]]
+    check_rim = sysd["object_mm"] != INF and not mirrors
+    result, usable = _aim_newton(sysd, targets, field, lay, z_ref, iters, check_rim=check_rim)
+    failed = ~usable
+    if (mirrors or check_rim) and np.any(failed):
+        retry, recovered = _aim_newton(sysd, np.asarray(targets)[failed], field, lay, z_ref, iters, mirrors,
+                                       retry=True, check_rim=check_rim)
+        replace = np.flatnonzero(failed)[recovered]
+        for original, replacement in zip(result, retry):
+            original[replace] = replacement[recovered]
     return result
 
 
-def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=()):
+def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=(), *, retry=False, check_rim=False):
     tg = np.asarray(targets, float)
     stop = sysd["records"][sysd["stop"]]
     ap = stop["ap"]
@@ -828,7 +828,7 @@ def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=()):
     #   (絞りの前の面の屈折は無視 —— 偏心した絞りでも最初の光線が絞りに当たるように)
     Rs, os_ = layout["poses"][sysd["stop"]]
     sag = np.zeros(len(tg))
-    if mirrors:
+    if retry:
         c = 0.0 if stop["R"] == INF else 1.0 / stop["R"]
         sag = RT._sag(np.sum(tg * tg, axis=1), c, stop["k"], stop["asph"])
     T = np.stack([tg[:, 0], tg[:, 1], sag], 1) @ Rs.T + os_
@@ -848,6 +848,7 @@ def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=()):
         u = (z_ref - P0[2]) / (T[:, 2] - P0[2])
         X, Y = P0[0] + u * (T[:, 0] - P0[0]), P0[1] + u * (T[:, 1] - P0[1])
     h = 1e-5 * max(ap, 1.0)
+    goal = 1e-13 * ap if retry and check_rim else 1e-11 * max(ap, 1.0)
     ok = np.ones(len(X), bool)
     for _ in range(iters):
         P, D, _ = _launch_xy(sysd, X, Y, field, z_ref, layout)
@@ -855,7 +856,7 @@ def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=()):
         e = q - tg
         fin = np.all(np.isfinite(e), 1)
         ok &= fin
-        if np.all(np.abs(e[ok]) < 1e-11 * max(ap, 1.0)):
+        if np.all(np.abs(e[ok]) < goal):
             break
         P1, D1, _ = _launch_xy(sysd, X + h, Y, field, z_ref, layout)
         P2, D2, _ = _launch_xy(sysd, X, Y + h, field, z_ref, layout)
@@ -868,7 +869,7 @@ def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=()):
             sx = (d * e[:, 0] - b * e[:, 1]) / det
             sy = (-c * e[:, 0] + a * e[:, 1]) / det
         good = np.isfinite(sx) & np.isfinite(sy)
-        if mirrors and np.any(ok & good):
+        if retry and np.any(ok & good):
             # 無効な Newton ステップを縮めて再試行 / Backtrack when a trial step loses the stop.
             active = np.flatnonzero(ok & good)
             for _ in range(8):
@@ -886,7 +887,12 @@ def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=()):
     P, D, opl0 = _launch_xy(sysd, X, Y, field, z_ref, layout)
     q = _stop_xy(sysd, P, D, layout)
     ok &= np.all(np.isfinite(q), 1) & (np.hypot(*(q - tg).T) < 1e-6 * max(ap, 1.0))
-    return P, D, opl0, ok
+    usable = ok
+    if check_rim:
+        # 開口判定は再試行の基準にする / Use the aperture check to decide which rim rays need a retry.
+        edge = ap * (1.0 + 1e-12)
+        usable = ok & ((np.hypot(*tg.T) > edge) | (np.hypot(*q.T) <= edge))
+    return (P, D, opl0, ok), usable
 
 
 def _pupil(rings, kind="hexapolar"):

@@ -678,6 +678,39 @@ def _ideal_phase(P0, D0, Q, f, n, obj_z=None):
     return n * torch.where(on_obj, sph, plane / n)
 
 
+def _surface_pose(lens, i):
+    dx = None if lens.dec is None else lens.dec[:, i, 0][:, None, None]
+    dy = None if lens.dec is None else lens.dec[:, i, 1][:, None, None]
+    if dx is not None and not bool(torch.any(dx != 0) or torch.any(dy != 0)):
+        dx = dy = None
+    r = _rot(lens, i) if lens.tilt is not None and bool(torch.any(lens.tilt[:, i] != 0)) else None
+    return dx, dy, r
+
+
+def _surface_ray(P, D, pose):
+    x, y, z = P
+    L, Mm, N = D
+    dx, dy, r = pose
+    if dx is not None:
+        x, y = x - dx, y - dy
+    if r is not None:
+        x, y, z = (x * r[0] + y * r[3] + z * r[6], x * r[1] + y * r[4] + z * r[7],
+                   x * r[2] + y * r[5] + z * r[8])
+        L, Mm, N = (L * r[0] + Mm * r[3] + N * r[6], L * r[1] + Mm * r[4] + N * r[7],
+                    L * r[2] + Mm * r[5] + N * r[8])
+    return (x, y, z), (L, Mm, N)
+
+
+def _surface_distance(lens, i, P, D, c, k, asph, astig):
+    if lens.ideal[i]:  # 理想レンズの頂点面 / Vertex plane of an ideal lens.
+        t = -P[2] / D[2]
+    else:
+        t = _hit_conic(*P, *D, c, k)
+    if lens.newton[i]:
+        t = _hit_asphere(*P, *D, c, k, asph, lens.a2[i], lens.odd[i], t, astig)
+    return t
+
+
 def trace_batch(lens, P, D, image_mm=None, opl=True, points=False, upto=None, visitor=None):
     """実光線の追跡。*P*, *D*: ``(x, y, z)`` の組で各 ``(M, W, R)`` に放送できるテンソル、D は単位ベクトル。
 
@@ -707,28 +740,13 @@ def trace_batch(lens, P, D, image_mm=None, opl=True, points=False, upto=None, vi
         c = lens.c[:, None, i:i + 1]
         k = lens.k_at(i)
         asph_i = lens.asph_at(i)
-        dx = None if lens.dec is None else lens.dec[:, i, 0][:, None, None]
-        dy = None if lens.dec is None else lens.dec[:, i, 1][:, None, None]
-        moved = dx is not None and bool(torch.any(dx != 0) or torch.any(dy != 0))
-        tilted = lens.tilt is not None and bool(torch.any(lens.tilt[:, i] != 0))
-        xl = x - dx if moved else x
-        yl = y - dy if moved else y
-        zl = z - zv
-        Ll, Ml, Nl = L, Mm, N
-        if tilted:
-            r = _rot(lens, i)
-            xl, yl, zl = (xl * r[0] + yl * r[3] + zl * r[6], xl * r[1] + yl * r[4] + zl * r[7],
-                          xl * r[2] + yl * r[5] + zl * r[8])
-            Ll, Ml, Nl = (L * r[0] + Mm * r[3] + N * r[6], L * r[1] + Mm * r[4] + N * r[7],
-                          L * r[2] + Mm * r[5] + N * r[8])
+        pose = _surface_pose(lens, i)
+        dx, dy, r = pose
+        moved, tilted = dx is not None, r is not None
+        (xl, yl, zl), (Ll, Ml, Nl) = _surface_ray((x, y, z - zv), (L, Mm, N), pose)
         ideal = lens.ideal[i]
         astig = (lens.astig[i, 0], lens.astig[i, 1], lens.ap[i]) if lens.has_astig[i] else None
-        if ideal:                                         # 理想レンズ: 頂点面(z = 0)と交わる
-            t = -zl / Nl
-        else:
-            t = _hit_conic(xl, yl, zl, Ll, Ml, Nl, c, k)
-        if lens.newton[i]:
-            t = _hit_asphere(xl, yl, zl, Ll, Ml, Nl, c, k, asph_i, lens.a2[i], lens.odd[i], t, astig)
+        t = _surface_distance(lens, i, (xl, yl, zl), (Ll, Ml, Nl), c, k, asph_i, astig)
         bad = ~torch.isfinite(t) | (t < -1e-9)
         t = t.masked_fill(bad, nan)
         qx, qy, qz = xl + t * Ll, yl + t * Ml, zl + t * Nl
@@ -851,8 +869,16 @@ def launch_batch(lens, px, py, field, para, pupil_fill=1.0):
         z0 = torch.minimum(ep_z, torch.zeros_like(ep_z)) - torch.maximum(lens.tensor(10.0).expand_as(ep_z), ep_z.abs() + 1.0)
         s = (z0 - ep_z) / Dz
         Px, Py, Pz = X, Y + s * Dy, ep_z + s * Dz
+        D = (torch.zeros_like(X), Dyt, Dzt)
+        pl, dl = _surface_ray((Px, Py, Pz), D, _surface_pose(lens, 0))
+        astig = (lens.astig[0, 0], lens.astig[0, 1], lens.ap[0]) if lens.has_astig[0] else None
+        hit = _surface_distance(lens, 0, pl, dl, lens.c[:, None, :1], lens.k_at(0), lens.asph_at(0), astig)
+        shift = RT._launch_shift(hit, torch)
+        move = shift != 0.0
+        Py = torch.where(move, Py + shift * Dy, Py)
+        Pz = torch.where(move, Pz + shift * Dz, Pz)
         opl0 = n0 * (Py * Dy + Pz * Dz)
-        return (Px, Py, Pz.expand_as(X)), (torch.zeros_like(X), Dyt, Dzt), opl0
+        return (Px, Py, Pz), D, opl0
     P0y = lens.tensor(float(field))
     P0z = lens.tensor(-float(obj))
     dx, dy, dz = X, Y - P0y, ep_z - P0z
