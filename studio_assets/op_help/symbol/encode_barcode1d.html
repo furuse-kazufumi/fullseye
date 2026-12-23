@@ -1,7 +1,7 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">encode_barcode1d — SYMBOL <code style="color:#22d3bf">barcode1d</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">なし</code> → <code style="color:#22d3bf">table</code>(引数だけで決まる op —— 画像やデータの入力を取らない)</p>
-<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.encode_barcode1d(text, symbology=&#x27;code128&#x27;, *, wide_ratio=2.5, check_digit=False, gs1=False)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import barcode1d; barcode1d.encode_barcode1d(text, symbology=&#x27;code128&#x27;, *, wide_ratio=2.5, check_digit=False, gs1=False)</code>、台帳から引くなら <code style="color:#22d3bf">opssymbol.get(&quot;encode_barcode1d&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.encode_barcode1d(text: &#x27;str&#x27;, symbology=&#x27;code128&#x27;, *, wide_ratio=2.5, check_digit=False, gs1=False)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import barcode1d; barcode1d.encode_barcode1d(text: &#x27;str&#x27;, symbology=&#x27;code128&#x27;, *, wide_ratio=2.5, check_digit=False, gs1=False)</code>、台帳から引くなら <code style="color:#22d3bf">opssymbol.get(&quot;encode_barcode1d&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>文字列を 1 次元バーコードの要素幅(モジュール単位)へ符号化する(<code style="color:#22d3bf">table</code>)。</p>

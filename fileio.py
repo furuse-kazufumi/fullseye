@@ -1978,7 +1978,7 @@ def _nrrd_vector_text(vector) -> str:
     return "(" + ",".join("%.17g" % float(value) for value in vector) + ")"
 
 
-def nrrd_write(array, *, meta, encoding):
+def nrrd_write(array, *, meta, encoding: str):
     """多次元配列と ``space directions`` を raw/gzip NRRD の ``bytes`` にする。
 
     ``meta`` は各配列軸の方向ベクトル(非空間軸は ``None``)、``space_origin``、

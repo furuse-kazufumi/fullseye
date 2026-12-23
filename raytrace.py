@@ -257,6 +257,8 @@ def sellmeier(B1, B2, B3, C1, C2, C3, name="custom"):
 def glass_catalog(name=None):
     """A catalogue glass by name (``table``), or the list of names when *name* is None.
 
+    name: str or None. Name of the glass / ガラスの名前。
+
     Names: 17 glasses from a public glass catalogue (coefficients as published;
     ``glass_catalog()`` lists their keys) and the crystals ``"SILICA"`` (fused),
     ``"CAF2"``, ``"SAPPHIRE"`` (ordinary ray); case-insensitive, a few aliases (``"BK7"``, ``"SF11"``,
@@ -2072,7 +2074,8 @@ def opd_map(system, field=None, size=64, wavelength_um=None, image_mm=None, fill
     return out
 
 
-def opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None, aim=None, vignetting=None):
+def opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None,
+                aim: str | None = None, vignetting=None):
     """OPD (waves) at grid pupil samples: returns ``(px, py, opd, valid)``.
 
     The grid is ``linspace(-1, 1, size)`` in each pupil coordinate, so the

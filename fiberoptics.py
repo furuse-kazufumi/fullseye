@@ -119,7 +119,7 @@ def material_gvd(material="SILICA", wl_min_nm=1000.0, wl_max_nm=1700.0, n_points
 # --------------------------------------------------------------------------- #
 # 2. ステップ型ファイバ                                                          #
 # --------------------------------------------------------------------------- #
-def fiber_numerical_aperture(n_core=1.4682, n_clad=1.4629, wavelength_nm=None):
+def fiber_numerical_aperture(n_core: float | str = 1.4682, n_clad: float | str = 1.4629, wavelength_nm=None):
     """開口数 NA = √(n_core² − n_clad²) と受け入れ半角(度)、比屈折率差 Δ。屈折率は数か材料名。
 
     wavelength_nm は屈折率を**材料名**で渡したときだけ要る(その波長の n を表から引く)。数で渡すなら使わない。

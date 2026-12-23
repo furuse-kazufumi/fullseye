@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # sfr_from_edge — OPTICS `imaging` op
 
 - **データ種**: `table` → `pairs`
-- **呼び出し**: `import fullseye as fs; fs.ledger.sfr_from_edge(esf, window, *, correction, ends=1.0, apodize='none')` (実装を直接呼ぶなら `import edgesfr; edgesfr.sfr_from_edge(esf, window, *, correction, ends=1.0, apodize='none')`、台帳から引くなら `opsoptics.get("sfr_from_edge")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.sfr_from_edge(esf, window, *, correction: 'str', ends=1.0, apodize='none')` (実装を直接呼ぶなら `import edgesfr; edgesfr.sfr_from_edge(esf, window, *, correction: 'str', ends=1.0, apodize='none')`、台帳から引くなら `opsoptics.get("sfr_from_edge")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

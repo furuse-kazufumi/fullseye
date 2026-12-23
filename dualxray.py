@@ -523,7 +523,7 @@ def _emission_model_text(geometry, comps, rows):
 def scintillator_sensor_qe(scintillator="CSI:TL", thickness_mm: float = 0.6, e_min_kev: float = 10.0,
                            e_max_kev: float = 150.0, n_points: int = 141, photodetector_qe=None,
                            emission_spectrum=None, light_yield_per_mev=None, light_collection: float = 1.0,
-                           emission_geometry=None) -> dict:
+                           emission_geometry: str | None = None) -> dict:
     """シンチレータ積層のセンサの量子効率: X 線 1 個 → シンチレータの吸収 → 発光 → 光検出器の電子の数。
 
     エネルギー E の X 線 1 個あたり:

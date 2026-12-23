@@ -311,7 +311,8 @@ def equirect_defect_unwrap_pipe(equi, axis="horizontal", radius_m=None, length_m
     return {"image":strip,"metres_per_pixel_circumference":None if radius_m is None else 2*np.pi*radius_m/strip.shape[1],"metres_per_pixel_axis":None if length_m is None else length_m/strip.shape[0]}
 
 
-def viewport_from_equirect(equi,yaw=0,pitch=0,roll=0,fov_deg=90,size=(256,256)):
+def viewport_from_equirect(equi, yaw: float = 0, pitch: float = 0, roll: float = 0,
+                            fov_deg=90, size=(256, 256)):
     """Extract a rectilinear viewer viewport from an equirectangular image."""
     h,w=(size,size) if np.isscalar(size) else size; yy,xx=np.mgrid[0:h,0:w]
     d=perspective_unproject(np.stack((xx+.5,yy+.5),axis=-1),fov_deg,(h,w)); R=_ypr(yaw,pitch,roll)
@@ -528,12 +529,13 @@ def stereo_unpack(packed,layout="sbs"):
     raise ValueError("layout is not reversibly packed")
 
 
-def anaglyph_from_ods(left,right,yaw=0,pitch=0,fov=90,size=(256,256),method="dubois"):
+def anaglyph_from_ods(left, right, yaw: float = 0, pitch: float = 0, fov: float = 90,
+                      size=(256, 256), method="dubois"):
     """Extract an ODS viewport pair and compose a colour-filter view."""
     return omni_anaglyph_compose(viewport_from_equirect(left,yaw,pitch,0,fov,size),viewport_from_equirect(right,yaw,pitch,0,fov,size),method)
 
 
-def video360_viewport_track(frames,yaw,pitch,fov=90,size=(256,256)):
+def video360_viewport_track(frames, yaw, pitch, fov: float = 90, size=(256, 256)):
     """Extract a moving viewport from an equirectangular frame sequence."""
     n=len(frames); ys=np.asarray(yaw(n) if callable(yaw) else yaw,float); ps=np.asarray(pitch(n) if callable(pitch) else pitch,float)
     if ys.size!=n or ps.size!=n: raise ValueError("view path length must equal frame count")

@@ -24,6 +24,8 @@ POD ではない)。
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 import numpy as np
 
 import pod as _pod
@@ -91,7 +93,7 @@ def _reader_for(symbol, reader):
     return reader
 
 
-def symbol_read(image, reader="barcode1d", symbologies=None):
+def symbol_read(image, reader="barcode1d", symbologies: str | Iterable[str] | None = None):
     """画像を指定の読み取り器で読み、``{"ok", "text", "error", "conflict"}`` を返す(``table``)。
 
     Read an image with one of the family's readers (``"barcode1d"`` =
@@ -184,8 +186,9 @@ def _levels(levels, op):
     return np.sort(lv)
 
 
-def symbol_read_trials(symbol, factor, levels, *, trials=20, reader="auto", symbologies=None,
-                       truth=None, module_px=4.0, render=None, capture=None, rotate="random",
+def symbol_read_trials(symbol, factor: str, levels, *, trials=20, reader="auto",
+                       symbologies: str | Iterable[str] | None = None,
+                       truth: str | None = None, module_px=4.0, render=None, capture=None, rotate="random",
                        rotate_jitter_deg=5.0, level_jitter=0.0, refine=False, seed=0):
     """劣化量の各水準でシンボルを ``trials`` 回撮って読み、1 行 = 1 回の結果の表を返す(``table``)。
 
@@ -469,7 +472,7 @@ OCR_FACTORS = {
 }
 
 
-def ocr_read_trials(text, factor, levels, *, model, font=None, char_height_px=24.0, trials=20,
+def ocr_read_trials(text, factor: str, levels, *, model, font=None, char_height_px=24.0, trials=20,
                     render=None, capture=None, level_jitter=0.0, refine=False, seed=0):
     """印字した文字列を劣化量の各水準で ``trials`` 回撮って OCR で読み、1 行 = 1 回の表を返す(``table``)。
 

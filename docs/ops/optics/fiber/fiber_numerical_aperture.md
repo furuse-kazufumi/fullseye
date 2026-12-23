@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # fiber_numerical_aperture — OPTICS `fiber` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.fiber_numerical_aperture(n_core=1.4682, n_clad=1.4629, wavelength_nm=None)` (実装を直接呼ぶなら `import fiberoptics; fiberoptics.fiber_numerical_aperture(n_core=1.4682, n_clad=1.4629, wavelength_nm=None)`、台帳から引くなら `opsoptics.get("fiber_numerical_aperture")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.fiber_numerical_aperture(n_core: 'float | str' = 1.4682, n_clad: 'float | str' = 1.4629, wavelength_nm=None)` (実装を直接呼ぶなら `import fiberoptics; fiberoptics.fiber_numerical_aperture(n_core: 'float | str' = 1.4682, n_clad: 'float | str' = 1.4629, wavelength_nm=None)`、台帳から引くなら `opsoptics.get("fiber_numerical_aperture")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

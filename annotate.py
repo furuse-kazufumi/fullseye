@@ -1003,8 +1003,8 @@ def crosshair(img, xy, color="emphasis", width=1, gap=6, extent=None,
         交点。
     gap : int
         中心を空ける半径 [px] (0 で全通し)。
-    extent : int or None
-        中心からの腕の長さ[px]。None なら画像の端まで。
+    extent : float or None
+        中心からの腕の長さ[px]。None なら画像の端まで。 / Arm length in pixels, or to the edge.
 
     Raises
     ------
@@ -1651,7 +1651,7 @@ def _mask_weights(a, mask):
 
 
 def overlay_mask(img, mask, color="wrong", alpha=0.45, outline=0,
-                 outline_color=None, scheme="okabe_ito", style=None):
+                 outline_color=None, scheme="okabe_ito", style: str | None = None):
     """2 値マスクを α で重ねる。**厳密に ``a*f + (1-a)*b``**。
 
     Parameters

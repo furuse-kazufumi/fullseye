@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # symbol_read_trials — SYMBOL `read_pod` op
 
 - **データ種**: `table` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.symbol_read_trials(symbol, factor, levels, *, trials=20, reader='auto', symbologies=None, truth=None, module_px=4.0, render=None, capture=None, rotate='random', rotate_jitter_deg=5.0, level_jitter=0.0, refine=False, seed=0)` (実装を直接呼ぶなら `import symbolpod; symbolpod.symbol_read_trials(symbol, factor, levels, *, trials=20, reader='auto', symbologies=None, truth=None, module_px=4.0, render=None, capture=None, rotate='random', rotate_jitter_deg=5.0, level_jitter=0.0, refine=False, seed=0)`、台帳から引くなら `opssymbol.get("symbol_read_trials")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.symbol_read_trials(symbol, factor: 'str', levels, *, trials=20, reader='auto', symbologies: 'str | Iterable[str] | None' = None, truth: 'str | None' = None, module_px=4.0, render=None, capture=None, rotate='random', rotate_jitter_deg=5.0, level_jitter=0.0, refine=False, seed=0)` (実装を直接呼ぶなら `import symbolpod; symbolpod.symbol_read_trials(symbol, factor: 'str', levels, *, trials=20, reader='auto', symbologies: 'str | Iterable[str] | None' = None, truth: 'str | None' = None, module_px=4.0, render=None, capture=None, rotate='random', rotate_jitter_deg=5.0, level_jitter=0.0, refine=False, seed=0)`、台帳から引くなら `opssymbol.get("symbol_read_trials")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

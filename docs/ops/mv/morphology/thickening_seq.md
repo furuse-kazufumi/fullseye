@@ -15,7 +15,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # thickening_seq — MV `morphology` op
 
 - **データ種**: `mask` → `mask`
-- **呼び出し**: `import fullseye as fs; fs.ledger.thickening_seq(region, letter, iterations=0)` (実装を直接呼ぶなら `import mvmorph; mvmorph.thickening_seq(region, letter, iterations=0)`、台帳から引くなら `opsmv.get("thickening_seq")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.thickening_seq(region, letter: 'str', iterations=0)` (実装を直接呼ぶなら `import mvmorph; mvmorph.thickening_seq(region, letter: 'str', iterations=0)`、台帳から引くなら `opsmv.get("thickening_seq")`)
 - **HALCON 相当**: `thickening_seq`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 

@@ -382,8 +382,9 @@ def _from_lens_system(system, op):
     return recs
 
 
-def noncoaxial_system(elements=None, stop=None, object_mm=INF, wavelength_um=WL_D, index_object=1.0, field=(0.0, 0.0),
-             image_mm=None, image_tilt=(0.0, 0.0), object_tilt=(0.0, 0.0)):
+def noncoaxial_system(elements=None, stop: str | int | None = None, object_mm=INF,
+                      wavelength_um=WL_D, index_object=1.0, field=(0.0, 0.0),
+                      image_mm=None, image_tilt=(0.0, 0.0), object_tilt=(0.0, 0.0)):
     """Build a validated non-coaxial sequential system (``table``) — surfaces, coordinate breaks, folds, plates.
 
     *elements* is a list of dicts (``"type"`` defaults to ``"surface"``), or the dict returned by

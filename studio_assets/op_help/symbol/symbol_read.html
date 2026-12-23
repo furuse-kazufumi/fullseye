@@ -1,7 +1,7 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">symbol_read — SYMBOL <code style="color:#22d3bf">read_pod</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
-<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.symbol_read(image, reader=&#x27;barcode1d&#x27;, symbologies=None)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import symbolpod; symbolpod.symbol_read(image, reader=&#x27;barcode1d&#x27;, symbologies=None)</code>、台帳から引くなら <code style="color:#22d3bf">opssymbol.get(&quot;symbol_read&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.symbol_read(image, reader=&#x27;barcode1d&#x27;, symbologies: &#x27;str | Iterable[str] | None&#x27; = None)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import symbolpod; symbolpod.symbol_read(image, reader=&#x27;barcode1d&#x27;, symbologies: &#x27;str | Iterable[str] | None&#x27; = None)</code>、台帳から引くなら <code style="color:#22d3bf">opssymbol.get(&quot;symbol_read&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>画像を指定の読み取り器で読み、<code style="color:#22d3bf">{&quot;ok&quot;, &quot;text&quot;, &quot;error&quot;, &quot;conflict&quot;}</code> を返す(<code style="color:#22d3bf">table</code>)。</p>

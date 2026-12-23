@@ -1,7 +1,7 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">symbol_read — SYMBOL <code style="color:#22d3bf">read_pod</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
-<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.symbol_read(image, reader=&#x27;barcode1d&#x27;, symbologies=None)</code>(要直接调用实现,<code style="color:#22d3bf">import symbolpod; symbolpod.symbol_read(image, reader=&#x27;barcode1d&#x27;, symbologies=None)</code>;从台账取用则 <code style="color:#22d3bf">opssymbol.get(&quot;symbol_read&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.symbol_read(image, reader=&#x27;barcode1d&#x27;, symbologies: &#x27;str | Iterable[str] | None&#x27; = None)</code>(要直接调用实现,<code style="color:#22d3bf">import symbolpod; symbolpod.symbol_read(image, reader=&#x27;barcode1d&#x27;, symbologies: &#x27;str | Iterable[str] | None&#x27; = None)</code>;从台账取用则 <code style="color:#22d3bf">opssymbol.get(&quot;symbol_read&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>用指定的读取器读取图像并返回 <code style="color:#22d3bf">{&quot;ok&quot;, &quot;text&quot;, &quot;error&quot;, &quot;conflict&quot;}</code>(<code style="color:#22d3bf">table</code>)。</p>

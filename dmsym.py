@@ -382,7 +382,7 @@ def _sizes_for_shape(shape):
     raise ValueError("dm_encode: shape must be 'square', 'rectangle' or 'any', got %r" % (shape,))
 
 
-def dm_encode(text, size=None, shape: str = "square", encodation: str = "auto") -> dict:
+def dm_encode(text: str | bytes, size=None, shape: str = "square", encodation: str = "auto") -> dict:
     """文字列を Data Matrix ECC200 のモジュール格子と符号語の対応に符号化する(``table``)。
 
     Encode ``text`` (str with code points <= 255, or bytes) as an ECC200 symbol.

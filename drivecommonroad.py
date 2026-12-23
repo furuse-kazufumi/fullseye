@@ -720,7 +720,8 @@ def _goal_state_ok(scene: dict, goal: dict, t: int, cx: float, cy: float, v: flo
 
 
 def cr_drive(scene, pp_index: int = 0, *, route=None, v_cruise=None, a_max: float = 1.5, b_max: float = 3.0,
-             lookahead: float = 5.0, dt=None, stop_lines=None, hold_s: float = 2.0, goal_inset: float = 0.2,
+             lookahead: float = 5.0, dt=None, stop_lines: str | list[float] | tuple[float, ...] | None = None,
+             hold_s: float = 2.0, goal_inset: float = 0.2,
              idm_T: float = 1.2, stop_margin: float = 0.6, a_lat: float = 2.5, k_v: float = 0.6, follow_width: float = 2.0,
              follow_obstacles: bool = True, curvature_window: float = 10.0, horizon=None, params=None) -> dict:
     """自分の運転手(縦 IDM + pure pursuit)を CommonRoad の planning problem で走らせる。

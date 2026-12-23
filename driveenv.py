@@ -154,7 +154,7 @@ def sun_at(when, lat: float, lon: float, *, refraction: bool = True) -> Dict[str
 
 
 def sun_events(year: int, month: int, day: int, lat: float, lon: float, tz_hours: float = 9.0,
-               *, h0: float = H0_SUNRISE) -> Dict[str, object]:
+               *, h0: float | str = H0_SUNRISE) -> Dict[str, object]:
     """その日(地方の暦日)の日の出・南中・日の入りの時刻と、日の出入りの方位・南中の高度。
 
     日の出入り = 太陽の中心の **幾何の** 高度が ``h0``(既定 −0.8333° = 大気差 34′ + 視半径 16′、上辺が地平線に接する)を

@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # read_symbols_zxing — SYMBOL `symbol_bridge` op
 
 - **データ種**: `image2d` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.read_symbols_zxing(image, formats=None, *, try_rotate=True, try_invert=True)` (実装を直接呼ぶなら `import symzxing; symzxing.read_symbols_zxing(image, formats=None, *, try_rotate=True, try_invert=True)`、台帳から引くなら `opssymbol.get("read_symbols_zxing")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.read_symbols_zxing(image, formats: 'str | list[str] | None' = None, *, try_rotate=True, try_invert=True)` (実装を直接呼ぶなら `import symzxing; symzxing.read_symbols_zxing(image, formats: 'str | list[str] | None' = None, *, try_rotate=True, try_invert=True)`、台帳から引くなら `opssymbol.get("read_symbols_zxing")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -22,7 +22,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 zxing-cpp で画像の記号(1-D / 2-D)を全部読む(``table``)。
 
 Read every symbol zxing-cpp finds in a 2-D reflectance image (values in [0, 1],
-converted to 8-bit). ``formats`` is None (all) or a list of zxing format names
+converted to 8-bit). ``formats`` is None (all), one format name, or a list of names
 (``"QRCode"``, ``"DataMatrix"``, ``"EAN13"``, ``"Code128"`` …). Returns ``n``,
 ``texts``, ``formats``, ``positions`` (4 corners (row, col) per symbol, top-left
 first as zxing reports them), ``valid`` and ``reader`` = ``"zxing-cpp <version>"``.

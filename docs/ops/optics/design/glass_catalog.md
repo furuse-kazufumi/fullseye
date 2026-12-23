@@ -21,6 +21,8 @@ version: 1.3.2  # fullseye lib version this note was generated for
 
 A catalogue glass by name (``table``), or the list of names when *name* is None.
 
+name: str or None. Name of the glass / ガラスの名前。
+
 Names: 17 glasses from a public glass catalogue (coefficients as published;
 ``glass_catalog()`` lists their keys) and the crystals ``"SILICA"`` (fused),
 ``"CAF2"``, ``"SAPPHIRE"`` (ordinary ray); case-insensitive, a few aliases (``"BK7"``, ``"SF11"``,

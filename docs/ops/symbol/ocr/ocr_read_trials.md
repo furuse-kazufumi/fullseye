@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # ocr_read_trials — SYMBOL `ocr` op
 
 - **データ種**: `table` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.ocr_read_trials(text, factor, levels, *, model, font=None, char_height_px=24.0, trials=20, render=None, capture=None, level_jitter=0.0, refine=False, seed=0)` (実装を直接呼ぶなら `import symbolpod; symbolpod.ocr_read_trials(text, factor, levels, *, model, font=None, char_height_px=24.0, trials=20, render=None, capture=None, level_jitter=0.0, refine=False, seed=0)`、台帳から引くなら `opssymbol.get("ocr_read_trials")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.ocr_read_trials(text, factor: 'str', levels, *, model, font=None, char_height_px=24.0, trials=20, render=None, capture=None, level_jitter=0.0, refine=False, seed=0)` (実装を直接呼ぶなら `import symbolpod; symbolpod.ocr_read_trials(text, factor: 'str', levels, *, model, font=None, char_height_px=24.0, trials=20, render=None, capture=None, level_jitter=0.0, refine=False, seed=0)`、台帳から引くなら `opssymbol.get("ocr_read_trials")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # noncoaxial_system — OPTICS `noncoaxial` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.noncoaxial_system(elements=None, stop=None, object_mm=inf, wavelength_um=0.58756, index_object=1.0, field=(0.0, 0.0), image_mm=None, image_tilt=(0.0, 0.0), object_tilt=(0.0, 0.0))` (実装を直接呼ぶなら `import raytrace3d; raytrace3d.noncoaxial_system(elements=None, stop=None, object_mm=inf, wavelength_um=0.58756, index_object=1.0, field=(0.0, 0.0), image_mm=None, image_tilt=(0.0, 0.0), object_tilt=(0.0, 0.0))`、台帳から引くなら `opsoptics.get("noncoaxial_system")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.noncoaxial_system(elements=None, stop: 'str | int | None' = None, object_mm=inf, wavelength_um=0.58756, index_object=1.0, field=(0.0, 0.0), image_mm=None, image_tilt=(0.0, 0.0), object_tilt=(0.0, 0.0))` (実装を直接呼ぶなら `import raytrace3d; raytrace3d.noncoaxial_system(elements=None, stop: 'str | int | None' = None, object_mm=inf, wavelength_um=0.58756, index_object=1.0, field=(0.0, 0.0), image_mm=None, image_tilt=(0.0, 0.0), object_tilt=(0.0, 0.0))`、台帳から引くなら `opsoptics.get("noncoaxial_system")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

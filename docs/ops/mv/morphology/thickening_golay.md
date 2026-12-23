@@ -15,7 +15,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # thickening_golay — MV `morphology` op
 
 - **データ種**: `mask` → `mask`
-- **呼び出し**: `import fullseye as fs; fs.ledger.thickening_golay(region, letter, rotation=0, iterations=1)` (実装を直接呼ぶなら `import mvmorph; mvmorph.thickening_golay(region, letter, rotation=0, iterations=1)`、台帳から引くなら `opsmv.get("thickening_golay")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.thickening_golay(region, letter: 'str', rotation=0, iterations=1)` (実装を直接呼ぶなら `import mvmorph; mvmorph.thickening_golay(region, letter: 'str', rotation=0, iterations=1)`、台帳から引くなら `opsmv.get("thickening_golay")`)
 - **HALCON 相当**: `thickening_golay`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 

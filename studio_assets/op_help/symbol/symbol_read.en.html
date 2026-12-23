@@ -1,7 +1,7 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">symbol_read — SYMBOL <code style="color:#22d3bf">read_pod</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.symbol_read(image, reader=&#x27;barcode1d&#x27;, symbologies=None)</code> (to call the implementation directly, <code style="color:#22d3bf">import symbolpod; symbolpod.symbol_read(image, reader=&#x27;barcode1d&#x27;, symbologies=None)</code>; from the registry, <code style="color:#22d3bf">opssymbol.get(&quot;symbol_read&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.symbol_read(image, reader=&#x27;barcode1d&#x27;, symbologies: &#x27;str | Iterable[str] | None&#x27; = None)</code> (to call the implementation directly, <code style="color:#22d3bf">import symbolpod; symbolpod.symbol_read(image, reader=&#x27;barcode1d&#x27;, symbologies: &#x27;str | Iterable[str] | None&#x27; = None)</code>; from the registry, <code style="color:#22d3bf">opssymbol.get(&quot;symbol_read&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Read an image with the chosen reader and return <code style="color:#22d3bf">{&quot;ok&quot;, &quot;text&quot;, &quot;error&quot;, &quot;conflict&quot;}</code> (<code style="color:#22d3bf">table</code>).</p>

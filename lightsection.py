@@ -1091,7 +1091,7 @@ def light_section_uncertainty_budget(wavelength_um=0.65, sin_u_obs=0.1, sin_thet
             "unit": "um", "contrast": C_sp}
 
 
-def light_section_floor_sweep(parameter, values, n_trials=6, method="centroid", seed=0, **base):
+def light_section_floor_sweep(parameter: str, values, n_trials=6, method="centroid", seed=0, **base):
     """Sweep one quantity and return simulated vs closed-form height uncertainty (``table``).
 
     ``parameter`` は ``wavelength_um`` / ``sin_u_obs`` / ``sin_theta`` / ``n_patterns`` /
