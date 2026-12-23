@@ -625,22 +625,233 @@ def _shaping_char(c):
     return unicodedata.category(c)[0] in ("L", "M")
 
 
+# 双方向の括弧の組(UAX#9 BD16)。開き括弧の次の符号位置が閉じ括弧の物は自動で組にし、そうでない物をここに書く
+_BIDI_BRACKETS = {0x005B: 0x005D, 0x007B: 0x007D, 0xFF3B: 0xFF3D, 0xFF5B: 0xFF5D}
+# 明示の埋め込み・上書き・隔離の書式文字。行の向きが変わるので、組版無しでは描かない
+_BIDI_EXPLICIT = frozenset(("LRE", "RLE", "LRO", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"))
+# 向きの印(LRM・RLM・ALM)。向きを変えるためだけの字なので、組版無しでは意味を成さない
+_BIDI_MARKS = frozenset("\u200e\u200f\u061c")
+
+
+def _bidi_close(c):
+    """``c`` が開き括弧なら組になる閉じ括弧、でなければ None。"""
+    import unicodedata
+    o = ord(c)
+    if o in _BIDI_BRACKETS:
+        return chr(_BIDI_BRACKETS[o])
+    if unicodedata.category(c) == "Ps" and o < 0x10FFFF and unicodedata.category(chr(o + 1)) == "Pe":
+        return chr(o + 1)
+    return None
+
+
+def _bidi_levels(line):
+    """1 行(段落の区切りを含まない)の UAX#9 の埋め込みの深さ。明示の書式文字が無い行だけを扱う。
+
+    P2・P3(行の向きは最初の強い字)、W1〜W7、N0(括弧の組)、N1・N2、I1・I2、L1(行末と区切りの前の空白は
+    行の深さ)を当てる。類 BN の字(ゼロ幅の結合子など)は X9 のとおり外し、前の字の深さを付ける。
+    """
+    import unicodedata
+    keep = [i for i, c in enumerate(line) if unicodedata.bidirectional(c) != "BN"]
+    chars = [line[i] for i in keep]
+    orig = [unicodedata.bidirectional(c) for c in chars]
+    para = 0
+    for b in orig:
+        if b in ("L", "R", "AL"):
+            para = 0 if b == "L" else 1
+            break
+    e = "R" if para else "L"
+    t = list(orig)
+    n = len(t)
+    # W1: 結合する印は前の字の類(行頭は行の向き)
+    for i in range(n):
+        if t[i] == "NSM":
+            t[i] = t[i - 1] if i else e
+    # W2: 数字の前の強い字が AL なら AN。W3: AL は R
+    last = e
+    for i in range(n):
+        if t[i] in ("L", "R", "AL"):
+            last = t[i]
+        elif t[i] == "EN" and last == "AL":
+            t[i] = "AN"
+    t = ["R" if b == "AL" else b for b in t]
+    # W4: 数字に挟まれた区切り 1 つ
+    for i in range(1, n - 1):
+        if t[i] == "ES" and t[i - 1] == "EN" and t[i + 1] == "EN":
+            t[i] = "EN"
+        elif t[i] == "CS" and t[i - 1] == t[i + 1] and t[i - 1] in ("EN", "AN"):
+            t[i] = t[i - 1]
+    # W5: EN に接する ET の並びは EN
+    i = 0
+    while i < n:
+        if t[i] == "ET":
+            j = i
+            while j < n and t[j] == "ET":
+                j += 1
+            if (i > 0 and t[i - 1] == "EN") or (j < n and t[j] == "EN"):
+                for k in range(i, j):
+                    t[k] = "EN"
+            i = j
+        else:
+            i += 1
+    # W6: 残りの区切りは ON
+    t = ["ON" if b in ("ES", "ET", "CS") else b for b in t]
+    # W7: 前の強い字が L の EN は L
+    last = e
+    for i in range(n):
+        if t[i] in ("L", "R"):
+            last = t[i]
+        elif t[i] == "EN" and last == "L":
+            t[i] = "L"
+
+    def strong(b):
+        return "L" if b == "L" else ("R" if b in ("R", "EN", "AN") else None)
+
+    # N0: 括弧の組(BD16、深さ 63 まで)
+    pairs, stack = [], []
+    for i in range(n):
+        if t[i] != "ON":
+            continue
+        close = _bidi_close(chars[i])
+        if close is not None:
+            if len(stack) >= 63:
+                break
+            stack.append((close, i))
+            continue
+        for k in range(len(stack) - 1, -1, -1):
+            if stack[k][0] == chars[i]:
+                pairs.append((stack[k][1], i))
+                del stack[k:]
+                break
+    for o, c in sorted(pairs):
+        inside = [strong(t[k]) for k in range(o + 1, c)]
+        if e in inside:
+            d = e
+        elif any(s is not None for s in inside):
+            before = next((strong(t[k]) for k in range(o - 1, -1, -1) if strong(t[k])), e)
+            d = before if before != e else e
+        else:
+            continue
+        for k in (o, c):
+            t[k] = d
+            m = k + 1
+            while m < n and orig[m] == "NSM":
+                t[m] = d
+                m += 1
+    # N1・N2: 中立の並びは両側の強い字が同じ向きならその向き、でなければ行の向き
+    i = 0
+    while i < n:
+        if t[i] in ("B", "S", "WS", "ON"):
+            j = i
+            while j < n and t[j] in ("B", "S", "WS", "ON"):
+                j += 1
+            a = next((strong(t[k]) for k in range(i - 1, -1, -1) if strong(t[k])), e) if i else e
+            b = strong(t[j]) if j < n else e
+            d = a if a == b else e
+            for k in range(i, j):
+                t[k] = d
+            i = j
+        else:
+            i += 1
+    # I1・I2
+    lv = []
+    for b in t:
+        if para == 0:
+            lv.append(0 + (1 if b == "R" else 2 if b in ("AN", "EN") else 0))
+        else:
+            lv.append(1 + (1 if b in ("L", "EN", "AN") else 0))
+    # L1: 区切り(S)と、その前と行末の空白は行の深さ
+    tail = True
+    for i in range(n - 1, -1, -1):
+        if orig[i] in ("S", "B"):
+            lv[i] = para
+            tail = True
+        elif orig[i] == "WS" and tail:
+            lv[i] = para
+        else:
+            tail = False
+    full, k = [], 0
+    for i in range(len(line)):
+        if k < len(keep) and keep[k] == i:
+            full.append(lv[k])
+            k += 1
+        else:
+            full.append(full[-1] if full else para)
+    return full
+
+
+def _bidi_strip_bn(s):
+    """類 BN の字(ゼロ幅の結合子・ソフトハイフンなど、幅の無い字)を除いた文字列。"""
+    import unicodedata
+    return "".join(c for c in s if unicodedata.bidirectional(c) != "BN")
+
+
+def _bidi_nsm_bracket(line):
+    """右から左の字(類 R・AL・AN)・括弧・結合する印(類 NSM)が 1 行にそろうか。
+
+    括弧の組(N0)と結合する印の扱いは、組版の実装(FriBidi)と規格の間で食い違う場合があり、見た目の順を
+    ここで確かめきれないので、この組み合わせの行は描かない。
+    """
+    import unicodedata
+    bidi = [unicodedata.bidirectional(c) for c in line]
+    if "NSM" not in bidi or not any(b in ("R", "AL", "AN") for b in bidi):
+        return False
+    return any(b == "ON" and (_bidi_close(c) is not None or unicodedata.category(c) == "Pe")
+               for c, b in zip(line, bidi))
+
+
+def _bidi_visual(line):
+    """1 行の見た目の順の文字列(UAX#9 L2、鏡写しの字は印 ``None`` を返す)。"""
+    import unicodedata
+    lv = _bidi_levels(line)
+    order = list(range(len(line)))
+    if lv:
+        top = max(lv)
+        low = min(x for x in lv if x % 2) if any(x % 2 for x in lv) else top + 1
+        for level in range(top, low - 1, -1):
+            i = 0
+            while i < len(order):
+                if lv[order[i]] >= level:
+                    j = i
+                    while j < len(order) and lv[order[j]] >= level:
+                        j += 1
+                    order[i:j] = order[i:j][::-1]
+                    i = j
+                else:
+                    i += 1
+    if any(lv[i] % 2 and unicodedata.mirrored(line[i]) for i in range(len(line))):
+        return None
+    return "".join(line[i] for i in order)
+
+
 def _needs_shaping(text):
     """``text`` が組版(libraqm)無しでは正しく描けないか。
 
-    - 右から左の文字(ヘブライ・アラビア文字などの字で、双方向の類 R・AL)が **2 つ以上**ある行、または右から左の字と
-      アラビア数字(類 AN)が両方ある行は、間に空白・記号・数字が挟まっても並べ替えが要るので True
-      (``"א ב ג"``・``"٥ م"``)。
+    - 行ごとに UAX#9 の暗黙の規則(行の向きは最初の強い字)で見た目の順を求め、論理の順と違う行、鏡写しに描く字
+      (右から左の中の括弧など)がある行、明示の書式文字(埋め込み・上書き・隔離)か向きの印(LRM・RLM・ALM)がある行は True
+      (``"א ב ג"``・``"٥ م"``・``"א 12"``・``"ה׳"``・``"﷼ 100"``)。Pillow の BASIC の組版は字を論理の順に
+      左から並べるだけなので、見た目の順が同じ行だけがそのまま描ける。
+    - 右から左の字が 1 つずつ、左から右の行の中にあるだけ(``"Point א, Point ב"``・``"a א b ב c"``)、
+      行ごとに 1 字(``"א\nב"``)は、見た目の順が論理の順と同じなので False。
     - それ以外は、範囲の中の字か結合する印が **2 つ以上続く**所(連結・印の位置決めが起きる所)があるときだけ True。
-    範囲の中の字が 1 つずつ離れているだけ(``"100 ฿"``・``"Size ก"``・``"﷼ 100"``)、数字だけの並び
-    (``"١٢٣ mm"``・``"๑๒๓"``)は、組版が無くても 1.3.1 と同じに描けるので False。
+      範囲の中の字が 1 つずつ離れているだけ(``"100 ฿"``・``"Size ก"``)、数字だけの並び
+      (``"١٢٣ mm"``・``"๑๒๓"``)は False。
     """
     import unicodedata
     text = str(text)
-    bidi = [unicodedata.bidirectional(c) for c in text]
-    rtl = sum(1 for c, b in zip(text, bidi) if b in ("R", "AL") and unicodedata.category(c)[0] == "L")
-    if rtl >= 2 or (rtl and "AN" in bidi):
-        return True
+    line = []
+    for c in text + "\n":
+        if c == "\n" or unicodedata.bidirectional(c) == "B":
+            s = "".join(line)
+            line = []
+            if any(unicodedata.bidirectional(x) in _BIDI_EXPLICIT or x in _BIDI_MARKS for x in s):
+                return True
+            v = _bidi_visual(s)
+            if v is None or _bidi_strip_bn(v) != _bidi_strip_bn(s):
+                return True
+            if _bidi_nsm_bracket(s):
+                return True
+        else:
+            line.append(c)
     prev = False
     for c in text:
         cur = _shaping_char(c)
