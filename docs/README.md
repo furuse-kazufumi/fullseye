@@ -109,7 +109,7 @@ permalink: /
 
 ### 検証の段
 
-能力 101 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.3.1)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
+能力 101 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.3.2)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
 
 | 段 | 意味 | 能力 |
 |---|---|---|

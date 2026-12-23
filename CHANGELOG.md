@@ -5,6 +5,54 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.2 — 2026-12-23
+
+### Op examples: lasers, speckle, light sections, spectroscopy, thin films, confocal and OCT
+
+- 26 new op example pages with 63 runnable examples. Lasers and light sections (14 pages,
+  34 examples): `gaussian_beam`, `abcd_matrix`, `abcd_trace`, `fabry_perot_response`,
+  `speckle_field`, `speckle_statistics`, `speckle_reduction`, `triangulation_speckle_limit`,
+  `laser_line_center_centroid` / `_gauss` / `_steger` and `light_section_rig` / `_render` /
+  `_profile`. Spectroscopy and depth probes (12 pages, 29 examples): `grating_dispersion`,
+  `czerny_turner_design`, `spectrometer_bandpass`, `wave_grating_orders`,
+  `grating_wavelengths`, `thin_film_reflectance`, `confocal_axial_response`,
+  `chromatic_confocal_probe`, `chromatic_confocal_readout`, `oct_design`, `oct_ascan` and
+  `oct_layer_thickness`.
+- Every example ends with an `assert` against a truth that does not come from the op itself:
+  a closed form, a published value (Schott Sellmeier coefficients, for example), another op
+  (the paraxial trace of `raytrace`) or the input of a synthesis. The examples index groups the
+  pages by family.
+
+### Manuals: examples that run, and statements that match 1.3.1
+
+- Three examples stopped with an error when copied as written. The connection-graph guide
+  called five activity ops as `fullseye.<name>`; they are reached as `fullseye.ledger.<name>`.
+  The inspection pages called an op `area` that does not exist; they now use `area_center`.
+  The Claude Desktop entry in `docs/MCP.md` used the bare command `fullseye-mcp`; it now uses
+  the absolute path, as 1.3.1 registers it.
+- The manuals now describe the 1.3.1 first-run guide (`fullseye guide`, `--for-llm`,
+  `--mcp-config CLIENT`) and the Studio command line (`fullseye-studio [FILE ...]`,
+  `--install-shortcuts`, `python -m studio`).
+- Dependency statements follow `pyproject.toml`: Studio and scikit-image are standard
+  dependencies, the `gui` and `skimage` extras are empty, there are four console scripts, and
+  reading and writing images works without OpenCV (only 16-bit and float writing needs it).
+- Counts written by hand that had fallen behind the code are corrected or no longer carry a
+  number (Studio's category list, the facade count in the README, the MCP tool table with a
+  "minimal" column), and the op-count history gives 1.3.1 its release date.
+- The German, Korean, Traditional and Simplified Chinese README pages and five INSTALL
+  translations carry the passages they were missing.
+
+### MCP
+
+- `fullseye-mcp --help` shows a path that contains `%` as it is. It used to print `/opt/a%b`
+  as `/opt/a%%b`, so a pasted command named a folder that does not exist.
+
+### Rust/C core
+
+- 1.3.2 ships without the Rust/C core, as 1.3.0 and 1.3.1 did. The messages, the speed guide
+  and `docs/design/NATIVE_CORE.md` now say that the core is planned for a later release
+  instead of naming 1.3.2.
+
 ## 1.3.1 — 2026-12-21
 
 ### `fullseye ops`: a search looks in every tier

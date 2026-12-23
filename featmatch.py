@@ -108,9 +108,9 @@ def _backend_env():
     return os.environ.get(_FEATURES_BACKEND_ENV, "auto")
 
 _PYTHON_RELEASE_ROUTE = (
-    "\n\n経路 / Route: 1.3.0 と 1.3.1 の PyPI 版ではコアを配布せず、Python で実行します。"
-    " native 経路は 1.3.2 の予定です。 The 1.3.0 PyPI distribution uses Python."
-    " So does 1.3.1. Native routing is planned for 1.3.2."
+    "\n\n経路 / Route: 1.3.0 から 1.3.2 の PyPI 版ではコアを配布せず、Python で実行します。"
+    " native 経路は後の版の予定です。 The 1.3.0 PyPI distribution uses Python."
+    " So do 1.3.1 and 1.3.2. Native routing is planned for a later release."
 )
 # SPD6d default-speed gate: default Rayon versus Python, seven alternating
 # calls in one process.  These ratios are the measured 256²/1024² medians;
@@ -631,7 +631,7 @@ def _require_native(op):
     """Require the checkout's compatible core / 木に対応する核を要求する。"""
     module, reason = native_gate._explicit_native()
     if module is None:
-        raise RuntimeError(f"{op} requires a compatible native core (planned for 1.3.2): {reason}")
+        raise RuntimeError(f"{op} requires a compatible native core (planned for a later release): {reason}")
     return module
 
 

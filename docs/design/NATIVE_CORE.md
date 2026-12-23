@@ -1,10 +1,10 @@
 # Fullseye native core / ネイティブコア
 
-Fullseye 1.3.0 and 1.3.1 ship without the Rust/C core. The core is unpublished and is
-planned as the standard `fullseye-core` dependency in 1.3.2 (moved from 1.3.1).
+Fullseye 1.3.0, 1.3.1 and 1.3.2 ship without the Rust/C core. The core is unpublished and is
+planned as the standard `fullseye-core` dependency in a later release (moved from 1.3.1 and then 1.3.2).
 
-Fullseye 1.3.0 と 1.3.1 では Rust/C コアを配布しません。コアは未公開で、1.3.2 で
-`fullseye-core` として標準の依存にする予定です(1.3.1 の予定から移しました)。
+Fullseye 1.3.0 から 1.3.2 では Rust/C コアを配布しません。コアは未公開で、後の版で
+`fullseye-core` として標準の依存にする予定です(1.3.1、1.3.2 の予定から移しました)。
 
 ## Purpose / 目的
 
@@ -104,12 +104,12 @@ descriptor は厳密一致。VSPD1 では SIFT/ORB がこの範囲に収まっ�
 `features_orb_fast` で選べるが、許容差内という理由で `auto` には入れない。
 `features_match` は bit 不一致かつ両サイズで遅いため不採用。
 
-## Planned distribution in 1.3.2 / 1.3.2 の配布予定
+## Planned distribution / 配布の予定
 
 The Rust build configuration and wheel workflow still use the distribution
-name `fullseye-native`. The rename to `fullseye-core` is planned for 1.3.2.
+name `fullseye-native`. The rename to `fullseye-core` is planned for the release that ships the core.
 
-The plan is for installing Fullseye 1.3.2 to install the Rust/C core as a
+The plan is for installing that Fullseye release to install the Rust/C core as a
 standard dependency. The release design uses an abi3 wheel for Python 3.11
 and newer compatible CPython versions. The manual workflow covers Windows
 x86_64, Linux x86_64 and aarch64 when the hosted runner is available, and
@@ -122,11 +122,11 @@ CycloneDX `SBOM.cdx.json`, generated from Cargo metadata. The package license
 is Apache-2.0 and the dependency notices identify the Rust crates used by the
 extension.
 
-The `native` extra in 1.3.0 and 1.3.1 has an empty dependency list. The wheel uses the
+The `native` extra in 1.3.0 through 1.3.2 has an empty dependency list. The wheel uses the
 Python, SciPy and NumPy implementations for feature extraction, matching and filters.
 
-1.3.2 では Fullseye のインストール時に標準の依存としてコアを入れる予定です。
-1.3.0 と 1.3.1 の `native` extra の依存リストは空です。
+コアを配布する版では、Fullseye のインストール時に標準の依存としてコアを入れる予定です。
+1.3.0 から 1.3.2 の `native` extra の依存リストは空です。
 
 ## Verification / 検証
 
