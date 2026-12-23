@@ -131,3 +131,38 @@ def test_lf2_unedited_apertures_keep_writer_behavior(aperture):
     for output in (plain, explicit):
         q = L.lens_file_read(output)
         assert q["system"]["surfaces"][0]["ap"] == pytest.approx(p["system"]["surfaces"][0]["ap"])
+
+
+@pytest.mark.parametrize("name", ["MODEL_A.zmx", "SURFACE1.zmx", "VERSION2.zmx"])
+@pytest.mark.parametrize("load", [L.lens_file_read, L.lens_file_report])
+def test_lf3_keyword_prefix_paths(tmp_path, monkeypatch, name, load):
+    (tmp_path / name).write_bytes(SINGLET.encode("ascii"))
+    monkeypatch.chdir(tmp_path)
+    result = load(name)
+    assert result["source"] == name
+    if load is L.lens_file_report:
+        assert result["importable"] and result["error"] is None
+    else:
+        p1, p2 = (1.5 - 1.0) / 50.0, (1.0 - 1.5) / -50.0
+        efl = 1.0 / (p1 + p2 - (5.0 / 1.5) * p1 * p2)
+        assert RT.paraxial_trace(result["system"])["efl"] == pytest.approx(efl)
+
+
+@pytest.mark.parametrize("prefix", ["VERS 0", "MODE SEQ", "SURF 0"])
+def test_lf3_prescription_strings_keep_working(prefix):
+    lines = SINGLET.splitlines()
+    lines.remove(prefix)
+    for separator in ("\n", "\r"):
+        text = separator.join([prefix, *lines])
+        result = L.lens_file_read(text)
+        assert result["source"] == "<text>"
+        assert result["surfaces"] == L.lens_file_read(SINGLET)["surfaces"]
+        assert L.lens_file_report(text)["importable"]
+
+
+def test_lf3_bytes_and_non_prescription_strings():
+    result = L.lens_file_read(SINGLET.encode("utf-16"))
+    assert result["source"] == "<bytes>" and result["encoding"] == "utf-16"
+    assert result["surfaces"] == L.lens_file_read(SINGLET)["surfaces"]
+    with pytest.raises(ValueError, match="neither an existing .zmx file nor prescription text"):
+        L.lens_file_read("not_a_prescription.zmx")

@@ -315,17 +315,17 @@ def _source_text(source, op):
     if not isinstance(source, str):
         raise ValueError("%s: source must be a .zmx path, the file's text, bytes or None (the bundled example), "
                          "got %r" % (op, type(source).__name__))
+    if "\n" not in source and os.path.isfile(source):
+        with io.open(source, "rb") as fh:
+            raw = fh.read()
+        text, enc = _decode(raw, op)
+        return text, os.path.basename(source), enc
     if "\n" in source or source.lstrip().startswith(("VERS", "MODE", "SURF")):
         if "\x00" in source:
             raise ValueError("%s: the text contains NUL characters — decode the file as UTF-16 first, or pass its "
                              "path / bytes" % op)
         return source, "<text>", "str"
-    if not os.path.isfile(source):
-        raise ValueError("%s: %r is neither an existing .zmx file nor prescription text" % (op, source))
-    with io.open(source, "rb") as fh:
-        raw = fh.read()
-    text, enc = _decode(raw, op)
-    return text, os.path.basename(source), enc
+    raise ValueError("%s: %r is neither an existing .zmx file nor prescription text" % (op, source))
 
 
 class _Report:
