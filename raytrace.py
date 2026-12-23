@@ -783,7 +783,8 @@ def paraxial_trace(system):
     y_r, u_r = _trace_paraxial(c_r, t_r, n_r, 1.0, 0.0, pw=pw[::-1])
     ffl = (y_r[-1] / u_r[-1]) if (abs(u_r[-1]) > 1e-15 and not afocal) else -INF
     pp_rear = bfl - efl if math.isfinite(efl) else INF
-    pp_front = ffl + efl if math.isfinite(efl) else -INF
+    # 物体側焦点距離には符号付き屈折率の比が掛かる。 / Use signed indices before converting efl to the travel direction.
+    pp_front = ffl + efl * (n[0] / n[-1]) if math.isfinite(efl) else -INF
     # --- pupils: the stop imaged into object / image space --- #
     stop = system["stop"]
     stop_r = system["surfaces"][stop]["ap"]

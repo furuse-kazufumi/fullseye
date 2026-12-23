@@ -434,7 +434,8 @@ def paraxial_batch(lens):
     t_r = torch.cat([torch.flip(t, (-1,))[..., 1:], torch.zeros_like(t[..., :1])], -1)
     y_r, u_r = _ptrace(c_r, t_r, n_r, one, zero, None if pw is None else torch.flip(pw, (0,)))
     ffl = torch.where((u_r[..., -1].abs() > 1e-15) & (not afocal), y_r[..., -1] / u_r[..., -1], zero - INF)
-    pp_front = torch.where(torch.isfinite(efl), ffl + efl, zero - INF)
+    # 符号付きの焦点距離を物体側に換算。 / Convert the signed focal length to object space.
+    pp_front = torch.where(torch.isfinite(efl), ffl + efl * (n[..., 0] / n[..., -1]), zero - INF)
     stop = sysd["stop"]
     stop_r = lens.ap[stop]
     obj = sysd["object_mm"]
