@@ -6,6 +6,7 @@ import math
 import numpy as np
 import pytest
 
+import optdraw as OD
 import raytrace as RT
 import raytrace3d as R3
 
@@ -146,14 +147,44 @@ def test_distant_finite_stop_rim(object_mm, field, ap, fill):
     # 長距離の未補正光線には球面交差の丸めが残る / Allow intersection roundoff on unretried long-distance rays.
     atol = 2e-6 if object_mm == 1_000_000.0 else 2e-8
     _assert_spot(system, 3, fill, targets, expected, atol=atol)
-    # 打ち出し点を移した光線も物点からの光路長を保つ / A shifted tracing origin preserves the path from the object.
+    # 物点から像面までの光路長 / Optical path length from the object to the image.
     bundle = R3._bundle(system, field, rings=3, pupil_fill=fill)
-    moved = bundle["points"][:, 0, 2] > -object_mm
-    if object_mm == 1_000_000.0 and fill == 1.0:
-        assert np.any(moved)
-    first_leg = np.linalg.norm(bundle["points"][moved, 1] - bundle["points"][moved, 0], axis=1)
-    object_leg = np.linalg.norm(_on_sphere(targets[moved], 51.68) - [*field, -object_mm], axis=1)
-    np.testing.assert_allclose(first_leg + bundle["opl0"][moved], object_leg, atol=2e-9, rtol=0)
+    origin = np.array([*field, -object_mm])
+    np.testing.assert_array_equal(bundle["points"][:, 0], np.tile(origin, (len(targets), 1)))
+    np.testing.assert_array_equal(bundle["opl0"], np.zeros(len(targets)))
+    segment_lengths = np.linalg.norm(np.diff(bundle["points"], axis=1), axis=2)
+    segment_lengths[:, 1] *= RT.refractive_index("BK7")
+    np.testing.assert_allclose(bundle["opl"], segment_lengths.sum(axis=1), atol=2e-9, rtol=0)
+
+
+@pytest.mark.parametrize("radius,ap,object_mm,field", [
+    (51.68, 10.0, 20_000.0, (0.0, 600.0)),
+    (40.0, 6.0, 15_000.0, (0.0, -400.0)),
+    (51.68, 10.0, 2_000.0, (0.0, 60.0)),
+])
+def test_finite_trace_and_drawing_start_at_object(radius, ap, object_mm, field):
+    system = R3.noncoaxial_system(_lens(radius, ap, 90.0), stop="L1", object_mm=object_mm, field=field)
+    origin = np.array([*field, -object_mm])
+    targets = np.array([[0.0, -ap], [0.0, ap]])
+    start, _, opl0, aimed = R3._aim(system, targets, field)
+    assert aimed.all()
+    np.testing.assert_array_equal(start, np.tile(origin, (len(targets), 1)))
+    np.testing.assert_array_equal(opl0, np.zeros(len(targets)))
+
+    bundle = R3.noncoaxial_trace(system, rings=3)["fields"][0]
+    assert bundle["n_rays"] == len(_pupil_targets(ap, 3, 1.0))
+    np.testing.assert_array_equal(bundle["points"][:, 0], np.tile(origin, (bundle["n_rays"], 1)))
+
+    main = R3.noncoaxial_system(_lens(51.68, 10.0, None), stop="L1", object_mm=300.0)
+    drawing = OD.noncoaxial_drawing(main, overlays=[system], rays=len(targets))
+    projected = origin[[2, 1]]
+    marker, = [e for e in drawing["entities"] if e.get("tag") == "overlay-source:0"]
+    np.testing.assert_array_equal(marker["center"], projected)
+    rays = [e for e in drawing["entities"] if e.get("tag", "").startswith("overlay:0:")]
+    assert len(rays) == len(targets)
+    np.testing.assert_array_equal([ray["points"][0] for ray in rays], np.tile(projected, (len(rays), 1)))
+    expected = _front_stop_reference(targets, radius, 90.0, field, object_mm, RT.refractive_index("BK7"))
+    np.testing.assert_allclose([ray["points"][-1][1] for ray in rays], expected[:, 1], atol=1e-9, rtol=0)
 
 
 @pytest.mark.parametrize("fill", [1.0, 1.0 - 1e-9], ids=["rim", "inside"])

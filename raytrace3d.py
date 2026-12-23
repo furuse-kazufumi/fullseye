@@ -831,25 +831,51 @@ def _stop_xy(sysd, P, D, layout=None, *, local=False):
 
 
 def _aim(sysd, targets, field, layout=None, z_ref=0.0, iters=30):
-    """各光線を絞りの局所の点 *targets* (N,2) へ狙う(ベクトル化した Newton 法、差分のヤコビアン)。"""
+    """絞りを狙う光線の始点と方向 / Return the aimed rays with their physical origins."""
+    P, D, opl0, ok, origins = _aim_launch(sysd, targets, field, layout, z_ref, iters)
+    if origins is not None:
+        return origins, D, np.zeros_like(opl0), ok
+    return P, D, opl0, ok
+
+
+def _aim_launch(sysd, targets, field, layout=None, z_ref=0.0, iters=30):
+    """Newton 法で絞りを狙い、必要なら追跡始点を移す / Aim by Newton iteration, rebasing the trace when needed."""
     lay = layout if layout is not None else _layout(sysd)
     mirrors = [lay["poses"][k] for k, r in enumerate(sysd["records"][:sysd["stop"]])
                if r["kind"] == "surface" and r["reflect"]]
     finite_object = sysd["object_mm"] != INF
     result, usable = _aim_newton(sysd, targets, field, lay, z_ref, iters)
     failed = ~usable & (result[3] | bool(mirrors) | finite_object)
+    origins = None
     for rebase in (False, True) if finite_object else (False,):
         if not np.any(failed):
             break
         retry, recovered = _aim_newton(sysd, np.asarray(targets)[failed], field, lay, z_ref, iters, mirrors,
                                        retry=True, rebase=rebase)
         replace = np.flatnonzero(failed)[recovered]
+        if rebase and len(replace):
+            # 物点を出力するために保管 / Retain the object points for the reported ray starts.
+            origins = result[0].copy()
         for original, replacement in zip(result, retry):
             original[replace] = replacement[recovered]
         # 物点からの伝播で丸め誤差が残る縁だけを再試行 / Rebase rim rays that still miss after the tight solve.
         failed[replace] = False
         failed &= result[3]
-    return result
+    return (*result, origins)
+
+
+def _trace_aimed(sysd, targets, field, layout=None, path=None):
+    """絞りを狙った光線を追跡する / Trace stop-aimed rays and report the full path from the object."""
+    P, D, opl0, ok, origins = _aim_launch(sysd, targets, field, layout)
+    tr = _trace(sysd, P, D, path=path, layout=layout)
+    if origins is not None:
+        tr["points"][:, 0] = origins
+        moved = opl0 != 0.0
+        tr["opl"][moved] += opl0[moved]
+        opl0 = np.zeros_like(opl0)
+        # ゴーストの再追跡にも実際の追跡始点を使う / Keep the numerical launch for tracing ghost paths.
+        tr["trace_origin"] = P
+    return tr, opl0, ok
 
 
 def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=(), *, retry=False, rebase=False):
@@ -955,11 +981,11 @@ def _bundle(sysd, field, rings=6, pupil_fill=1.0, kind="hexapolar", path=None, i
             qx, qy = np.append(qx, 0.0), np.append(qy, 0.0)
         P, D, opl0, ok, _ = RT._launch_pupil(src, qx, qy, field[1], para, pupil_fill, None,
                                              RT._resolve_aim(src, None))
+        tr = _trace(sysd, P, D, path=path, layout=lay)
     else:
         ap = sysd["records"][sysd["stop"]]["ap"]
         tg = np.stack([px, py], 1) * ap * pupil_fill
-        P, D, opl0, ok = _aim(sysd, tg, field, layout=lay)
-    tr = _trace(sysd, P, D, path=path, layout=lay)
+        tr, opl0, ok = _trace_aimed(sysd, tg, field, layout=lay, path=path)
     tr["valid"] &= ok
     loc = tr["image_local"].copy()
     loc[~tr["valid"]] = np.nan
@@ -1185,12 +1211,12 @@ def _chief(sysd, f, layout=None, path=None):
         src = sysd["source"]
         para = RT._para_at(src)
         P, D, _, ok, _ = RT._launch_pupil(src, [0.0], [0.0], f[1], para, 1.0, None, RT._resolve_aim(src, None))
+        if not ok[0]:
+            return None
+        tr = _trace(sysd, P, D, path=path, layout=layout)
     else:
-        P, D, _, ok = _aim(sysd, np.zeros((1, 2)), f, layout=layout)
-    if not ok[0]:
-        return None
-    tr = _trace(sysd, P, D, path=path, layout=layout)
-    if not tr["valid"][0]:
+        tr, _, ok = _trace_aimed(sysd, np.zeros((1, 2)), f, layout=layout, path=path)
+    if not (ok[0] and tr["valid"][0]):
         return None
     return tr
 
@@ -1451,7 +1477,7 @@ def _foci(sysd, f, rel=0.01):
     res = []
     for h in (rel * ap, 2.0 * rel * ap):
         tg = np.array([[0.0, h], [0.0, -h], [h, 0.0], [-h, 0.0]])
-        P, D, _, ok = _aim(sysd, tg, f, layout=lay)
+        P, D, _, ok, _ = _aim_launch(sysd, tg, f, layout=lay)
         if not np.all(ok):
             return None
         tr = _trace(sysd, P, D, layout=lay)
@@ -1670,7 +1696,7 @@ def ghost_analysis(system, coatings=None, field=None, rings=6, pupil_fill=0.98, 
     nom = _nominal_path(sysd)
     e_img = _path_energy(sysd, nom, Rk)
     base = _bundle(sysd, f, rings=int(rings), pupil_fill=pf)
-    P0, D0 = base["points"][:, 0, :], base["dirs"][:, 0, :]
+    P0, D0 = base.get("trace_origin", base["points"][:, 0]), base["dirs"][:, 0, :]
     ok0 = base["valid"].copy()
     Fi = lay["image_plane"]                     # 傾いた像面の基底(xy と同じ座標系で法線方向の進みを測る)
     Jn = _jacobian(sysd, f, nom, lay)
@@ -1731,7 +1757,7 @@ def _jacobian(sysd, f, path, lay, h=None):
             dpx, dpy = RT._chief_offset(src, ff[1], para)
             P, D, _ = RT._launch(src, np.array([dpx]), np.array([dpy]), ff[1], para)
         else:
-            P, D, _, ok = _aim(sysd, np.zeros((1, 2)), ff, layout=lay)
+            P, D, _, ok, _ = _aim_launch(sysd, np.zeros((1, 2)), ff, layout=lay)
             if not ok[0]:
                 return None
         tr = _trace(sysd, P, D, path=path, layout=lay)
@@ -1765,7 +1791,9 @@ def ghost_path(system, i=None, j=None, field=None, rings=3, pupil_fill=0.98):
     base = _bundle(sysd, f, rings=int(rings), pupil_fill=_num(pupil_fill, "pupil_fill", op, positive=True))
     ok = base["valid"]
     steps = _ghost_steps(sysd, i, j)
-    tr = _trace(sysd, base["points"][ok, 0, :], base["dirs"][ok, 0, :], path=steps)
+    P0 = base.get("trace_origin", base["points"][:, 0])
+    tr = _trace(sysd, P0[ok], base["dirs"][ok, 0, :], path=steps)
+    tr["points"][:, 0] = base["points"][ok, 0]
     return {"i": i, "j": j, "steps": [list(s) for s in steps], "points": tr["points"], "valid": tr["valid"],
             "image_xy": tr["image_local"][:, :2], "field": list(f)}
 
@@ -1789,6 +1817,7 @@ def ghost_image(system, coatings=None, field=None, size=128, extent_mm=None, rin
     ga = ghost_analysis(sysd, coatings=coatings, field=f, rings=3)
     lay = _layout(sysd)
     base = _bundle(sysd, f, rings=int(rings), pupil_fill=0.98)
+    P0 = base.get("trace_origin", base["points"][:, 0])
     ok = base["valid"]
     c = base["chief_xy"]
     if extent_mm is None:
@@ -1810,7 +1839,7 @@ def ghost_image(system, coatings=None, field=None, size=128, extent_mm=None, rin
     add(base["image_xy"][ok], 1.0 / nray)
     peak = img.max()
     for g in ga["ghosts"]:
-        tr = _trace(sysd, base["points"][ok, 0, :], base["dirs"][ok, 0, :], path=_ghost_steps(sysd, g["i"], g["j"]),
+        tr = _trace(sysd, P0[ok], base["dirs"][ok, 0, :], path=_ghost_steps(sysd, g["i"], g["j"]),
                     layout=lay)
         add(tr["image_local"][tr["valid"], :2], g["energy_ratio"] / nray)
     out = img / peak if peak > 0 else img
