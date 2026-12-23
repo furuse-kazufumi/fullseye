@@ -2096,8 +2096,9 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     面の端など名前が指す点、``home`` は名前のふつうの位置)。渡すと、どれかの名前が重なっている時に限り、
     指す点のある名前を**全部**、ふつうの位置の左から順に、ふつうの位置に近い空いた所へ置き直す(図を組む時に
     上へ積まれた名前も)。ふつうの位置から文字の高さ 1 つ分より離れる名前には、指す点から名前の枠の縁まで
-    引き出し線を引き、その線がほかの文字から 1 字(``CHAR_W`` × 高さ)以上離れる位置だけを使う。名前どうしも
-    1 字以上あける(隣の名前と続けて読まないため)。置き直した
+    引き出し線を引き、その線がほかの文字から 1 字(``CHAR_W`` × 高さ)以上離れる位置だけを使う。名前どうしは
+    半字以上あける(隣の名前と続けて読まないため)。置き直す名前は、線(光線を含む)からも高さ × 0.3
+    以上離す(*clearance* がそれより大きければ *clearance*)。置き直した
     名前は ``moved`` に挙げる。どの名前も重なっていなければ何も動かさない。
 
     同じ図なら必ず同じ配置になる(乱数も反復の打ち切りも使わない)。どの候補でもぶつかる名前があれば、
@@ -2221,6 +2222,9 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     return out
 
 
+_ANCHOR_LINE_CLEAR = 0.3   # 置き直す面の名前と線(光線を含む)の間、文字の高さの比(光線が文字をかすめないため)
+
+
 def _anchored_leader(q, tip, k, ents, boxes, h):
     """名前の枠 *q* へ、指す点 *tip* から引く引き出し線。ほかの文字の枠から 1 字(``CHAR_W`` × 高さ)以内を
     通るなら None(どの名前の線か見まちがえないため)。"""
@@ -2256,7 +2260,7 @@ def _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_ste
             at = [float(home[0] + i * st), float(home[1] + j * st)]
             cand = dict(e, at=at)
             q = _text_box(cand)
-            if _text_conflicts(cand, q, others, segs, frame, clearance, max(gap, 0.5 * CHAR_W)):
+            if _text_conflicts(cand, q, others, segs, frame, max(clearance, _ANCHOR_LINE_CLEAR), max(gap, 0.5 * CHAR_W)):
                 continue
             seg = None
             if math.hypot(at[0] - home[0], at[1] - home[1]) > h:

@@ -420,3 +420,16 @@ def test_folded_labels_far_from_their_surface_get_a_leader_from_the_surface():
                 assert not OD._seg_hits_poly(seg[0], seg[1], OD._text_box(e, -OD.CHAR_W * h)), (name, other)
     n = sum(1 for e in d["entities"] if str(e.get("tag", "")).startswith("leader:"))
     assert n == len(got)
+
+
+def test_re_placed_folded_names_keep_clear_of_the_rays():
+    # 置き直した面の名前に光線がかすめない(PC-064): 線は名前の枠から高さ × 0.3 以上離れる
+    d = OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter"))
+    moved = {m["text"] for m in d["meta"]["declutter"]["moved"]}
+    assert "S5" in moved
+    segs = [(a, b) for e in d["entities"] if e["type"] != "text" and e.get("tag") != "frame"
+            and not str(e.get("tag", "")).startswith("leader:") for a, b in OD._segments(e)]
+    for e in d["entities"]:
+        if e["type"] == "text" and e["tag"] == "label:surface" and e["text"] in moved:
+            outer = OD._text_box(e, -0.3 * e["height"])
+            assert not any(OD._seg_hits_poly(a, b, outer) for a, b in segs), e["text"]
