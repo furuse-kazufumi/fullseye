@@ -694,7 +694,7 @@ def _require_glyphs(font, text, font_path=None):
             "font_path= pointing at one.")))
 
 
-def _split_hint(text):
+def _split_hint(text, first=()):
     """どのフォントにも全部は無い時の手がかり: 字ごとに、それを持つ最初のフォントの名前。
 
     どの字も**どれかの**フォントにはあるのに、全部を持つフォントが 1 つも無い時(``"日本語 ⌀12"`` で、
@@ -706,7 +706,7 @@ def _split_hint(text):
     wanted = [ch for ch in dict.fromkeys(text)
               if not (ch.isspace() or unicodedata.category(ch) in ("Cf", "Mn", "Me", "Cc"))]
     owner = {}
-    for path in FONT_CANDIDATES + FONT_FALLBACKS:
+    for path in tuple(first) + FONT_CANDIDATES + FONT_FALLBACKS:
         if len(owner) == len(wanted):
             break
         try:

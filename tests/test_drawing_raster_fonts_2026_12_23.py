@@ -156,3 +156,26 @@ def test_a_mixed_text_entity_is_drawn_or_refused_never_boxes():
             return
     missing = [str(w.message) for w in caught if "missing from" in str(w.message).lower()]
     assert not missing, missing
+
+
+def test_one_thai_or_currency_sign_in_a_title_is_not_refused():
+    # PC-066 F1: 1.3.1 で描けた "100 ฿" を組版の要る文字として断らない
+    try:
+        OD._raster_font_for("100 \u0e3f", _mono())
+    except ValueError as exc:
+        assert "complex shaping" not in str(exc)
+
+
+def test_kanji_with_a_symbol_the_cjk_font_lacks_names_the_fonts(monkeypatch):
+    # PC-066 F3: 字ごとにどのフォントにあるかを文面に出す
+    mono, cjk = _mono(), _cjk_font()
+    if cjk is None:
+        pytest.skip("no CJK font installed")
+    lacks = next((c for c in "\u2300\u2316\u2a00\u2318" if ord(c) not in annotate._cmap_codepoints(cjk, 0)
+                  and ord(c) in annotate._cmap_codepoints(mono, 0)), None)
+    if lacks is None:
+        pytest.skip("no symbol that the monospaced font has and the CJK font lacks")
+    monkeypatch.setattr(annotate, "FONT_CANDIDATES", (cjk,))
+    monkeypatch.setattr(annotate, "FONT_FALLBACKS", ())
+    with pytest.raises(ValueError, match="separate items"):
+        OD._raster_font_for("単レンズ %s12" % lacks, mono)

@@ -2989,9 +2989,10 @@ def _raster_font_for(text, default_path):
             continue
         if not annotate._missing_glyphs(font, text):
             return None if i == 0 and default_path else path
-    raise ValueError("%s: no installed font has every glyph of %r — it would be drawn as blank boxes. Install a "
-                     "font that covers it (Debian/Ubuntu: apt-get install fonts-noto-cjk) or use drawing_svg"
-                     % (op, text[:24]))
+    split = annotate._split_hint(text, (default_path,) if default_path else ())
+    raise ValueError("%s: no installed font has every glyph of %r — it would be drawn as blank boxes. %s"
+                     % (op, text[:24], split or "Install a font that covers it (Debian/Ubuntu: apt-get install "
+                                                 "fonts-noto-cjk) or use drawing_svg"))
 
 
 def drawing_raster(drawing, dpi=150):
