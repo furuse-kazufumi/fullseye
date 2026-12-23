@@ -116,7 +116,8 @@ configuration (the surface blocks hold the active one), keeps the first as the s
 as sparse overrides in ``system["configurations"]``; resolve them with ``lensconfig.lens_configurations``.
 ``SDIA`` (semi-diameter, not read by this importer either), ``MOFF`` and ``MCOM`` are ignored and reported; any
 other operand is unsupported (``allow_partial=True`` drops it and marks the result approximate). A row must
-list every configuration (a partial row is refused). ``lens_file_write`` of a system that carries
+list every configuration (a partial row is refused). The file can declare up to 1000 configurations
+(最大構成数は 1000)。 ``lens_file_write`` of a system that carries
 ``configurations`` writes configuration 1 as the surface blocks, ``MNUM n 1`` and the rows of every operand
 that varies; it refuses (``ValueError``) what these lines cannot carry: a different aperture, field,
 wavelength, stop, conic constant, clear aperture or surface type in a later configuration, a model glass in a
@@ -169,6 +170,7 @@ def _write_bytes(path, data):
 
 #: Length of one file unit in millimetres.
 _UNITS = {"MM": 1.0, "CM": 10.0, "IN": 25.4, "INCH": 25.4, "METER": 1000.0, "M": 1000.0}
+_MAX_CONFIGURATIONS = 1000
 
 #: Aperture keywords and field-type codes this module understands.
 _FIELD_TYPES = {0: "angle", 1: "object_height", 2: "paraxial_image_height", 3: "real_image_height"}
@@ -283,6 +285,16 @@ def _int_num(tok, what, op="lens_file_read"):
     return require_int_param(_num(tok, what, op), what, op)
 
 
+def _enpd_mm(diameter, scale, op):
+    """Convert ENPD to millimetres / 入射瞳径 ENPD を mm に換算する。"""
+    if not diameter > 0.0:
+        raise ValueError("%s: ENPD must be > 0" % op)
+    scaled = diameter * scale
+    if not math.isfinite(scaled):
+        raise ValueError("%s: ENPD overflows when converted to millimetres" % op)
+    return scaled
+
+
 def _decode(raw: bytes, op: str):
     """Bytes of a .zmx file -> (text, encoding name). Refuses archives and binary data."""
     if raw[:2] in (b"\xea\x00", b"\xec\x03"):
@@ -369,7 +381,9 @@ def _split_fullseye_notes(notes, op):
                 j, rule = int(d["surface"]), d["rule"]
                 if not isinstance(rule, dict):
                     raise TypeError("rule is not a dict")
-            except (ValueError, KeyError, TypeError) as e:
+                if not isinstance(rule.get("kind"), str):
+                    raise TypeError("rule kind is not a string")
+            except (ValueError, KeyError, TypeError, OverflowError, RecursionError) as e:
                 raise ValueError("%s: a FULLSEYE-SOLVE note is not valid (%s): %r" % (op, e, nt[:80])) from None
             rules.append((j, rule))
         elif nt.startswith("FULLSEYE-AFOCAL"):
@@ -935,6 +949,8 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
         if sf["curv_solve"]:
             st = _int_num(sf["curv_solve"][0], "%s CURV solve" % where, op)
             if st == 4:
+                if len(sf["curv_solve"]) < 2:
+                    raise ValueError("%s: %s: CURV pickup needs a source surface" % (op, where))
                 src = _int_num(sf["curv_solve"][1], "%s pickup source" % where, op)
                 scale = _num(sf["curv_solve"][2], "%s pickup scale" % where, op) if len(sf["curv_solve"]) > 2 else 1.0
                 off = _num(sf["curv_solve"][3], "%s pickup offset" % where, op) if len(sf["curv_solve"]) > 3 else 0.0
@@ -1090,9 +1106,7 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
     if top.get("fs_afocal") and kind != "ENPD":
         raise ValueError("%s: an afocal system has no F/# or object-space NA; its aperture is given as ENPD" % op)
     if kind == "ENPD":
-        if not val > 0.0:
-            raise ValueError("%s: ENPD must be > 0" % op)
-        stop_r = (val * s / 2.0) / p1["ep_radius"]
+        stop_r = (_enpd_mm(val, s, op) / 2.0) / p1["ep_radius"]
     elif kind == "FNUM":
         if sub != 0:
             rep.u("system", "FNUM", "FNUM kind %d (paraxial working F/#) is converted as image-space F/#" % sub,
@@ -1122,6 +1136,8 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
         stop_r = ep_r / p1["ep_radius"]
     else:                                                  # pragma: no cover - parse only yields the above
         raise ValueError("%s: aperture %s not supported" % (op, kind))
+    if not math.isfinite(stop_r):
+        raise ValueError("%s: %s gives a non-finite stop radius" % (op, kind))
     if stop_given is not None and abs(stop_given - stop_r) > 1e-9 * max(1.0, stop_r) and kind != "FLOA":
         rep.notes.append("the stop's own aperture (%.6g mm) is replaced by the system aperture (%.6g mm)" %
                          (stop_given, stop_r))
@@ -1138,6 +1154,9 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
     try:
         system = RT.lens_system(final, stop=stop, object_mm=object_mm, wavelength_um=wl0, index_object=index_object,
                                 **ikw)
+    except OverflowError:
+        raise ValueError("%s: numerical overflow while building the prescription (system aperture: %s)" %
+                         (op, kind)) from None
     except ValueError as e:
         raise ValueError("%s: the prescription cannot be built: %s" % (op, e)) from None
     for j, rule in rules.items():                         # the numbers in the file must be what the rule gives
@@ -1424,9 +1443,7 @@ def _build_nc(top, surfs, rep, op, allow_partial, media, mirrors, s, solves, gdi
         detj = abs(float(np.linalg.det(Jo)))
         pupil["efl_mm"] = (1.0 / math.sqrt(detj)) if detj > 1e-18 else None
     if kind == "ENPD":
-        if not val > 0.0:
-            raise ValueError("%s: ENPD must be > 0" % op)
-        pupil["entrance_radius_mm"] = val * s / 2.0
+        pupil["entrance_radius_mm"] = _enpd_mm(val, s, op) / 2.0
         stop_r = pupil["entrance_radius_mm"] * scale
     elif kind == "FNUM":
         if sub != 0:
@@ -1446,6 +1463,8 @@ def _build_nc(top, surfs, rep, op, allow_partial, media, mirrors, s, solves, gdi
         stop_r = d
         if scale is not None:
             pupil["entrance_radius_mm"] = stop_r / scale
+    if not math.isfinite(stop_r):
+        raise ValueError("%s: %s gives a non-finite stop radius" % (op, kind))
     pupil["stop_radius_mm"] = float(stop_r)
     if pupil["anisotropy"] is not None and pupil["anisotropy"] > 1.0 + 1e-6:
         rep.notes.append("the stop is tilted or anamorphic (entrance-to-stop scale differs by %.4g between its two "
@@ -1459,6 +1478,9 @@ def _build_nc(top, surfs, rep, op, allow_partial, media, mirrors, s, solves, gdi
     try:
         system = R3.noncoaxial_system(elements, stop=stop, object_mm=object_mm, wavelength_um=wl0,
                                       index_object=index_object, field=fields[0]["field"])
+    except OverflowError:
+        raise ValueError("%s: numerical overflow while building the prescription (system aperture: %s)" %
+                         (op, kind)) from None
     except ValueError as e:
         raise ValueError("%s: the prescription cannot be built: %s" % (op, e)) from None
     approx = bool(rep.unsupported)
@@ -1533,6 +1555,9 @@ def lens_file_read(source=None, allow_partial: bool = False, glass_dir=None) -> 
     top, surfs, rep = _parse(text, op)
     if not surfs:
         raise ValueError("%s: no SURF record — not a sequential prescription" % op)
+    if top["mnum"] > _MAX_CONFIGURATIONS:
+        raise ValueError("%s: MNUM declares %d configurations; the maximum is %d" %
+                         (op, top["mnum"], _MAX_CONFIGURATIONS))
     top["notes"], top["fs_rules"], top["fs_afocal"] = _split_fullseye_notes(top["notes"], op)
     configs = None
     if top["mce_ok"]:
@@ -2014,6 +2039,8 @@ def _glass_row_value(g, where, number, op):
 
 def _write_multi(p, sysd, path, encoding, op):
     """Write a system that carries ``configurations``: configuration 1 as the surface blocks, the rest as table rows."""
+    if len(sysd["configurations"]) > _MAX_CONFIGURATIONS:
+        raise ValueError("%s: MNUM can hold up to %d configurations" % (op, _MAX_CONFIGURATIONS))
     resolved = LC.lens_configurations(sysd)
     n = len(resolved)
     frozen = [dict(sf, curv_solve=None, pzup=None, ppar=[]) for sf in (p["surfaces"] or [])]

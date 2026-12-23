@@ -193,3 +193,54 @@ def test_lf4_default_and_explicit_prescription_headers():
     assert [line for line in edited.splitlines() if line.startswith(keys)] == [
         line for line in default.splitlines() if line.startswith(keys)
     ]
+
+
+@pytest.mark.parametrize("load", [L.lens_file_read, L.lens_file_report])
+@pytest.mark.parametrize(("original", "replacement", "keyword"), [
+    ("CURV -0.02", "CURV -0.02 4", "CURV"),
+    ("NAME t", 'NAME t\nNOTE 0 FULLSEYE-SOLVE {"surface":1e400,"rule":{}}', "FULLSEYE-SOLVE"),
+    ("NAME t", 'NAME t\nNOTE 0 FULLSEYE-SOLVE {"surface":0,"rule":'
+     + "[" * 200000 + "]" * 200000 + "}", "FULLSEYE-SOLVE"),
+    ("NAME t", 'NAME t\nNOTE 0 FULLSEYE-SOLVE {"surface":0,"rule":{"kind":["a"]}}', "FULLSEYE-SOLVE"),
+    ("ENPD 10", "ENPD 1e300", "ENPD"),
+], ids=["missing-pickup-source", "overflowing-solve-surface", "deep-solve-note", "non-string-rule-kind", "huge-enpd"])
+def test_lf5_malformed_files_fail_with_keyword(original, replacement, keyword, load):
+    text = SINGLET.replace(original, replacement)
+    if load is L.lens_file_read:
+        with pytest.raises(ValueError, match=keyword):
+            load(text)
+    else:
+        report = load(text)
+        assert not report["importable"] and not report["needs_allow_partial"]
+        assert keyword in report["error"]
+
+
+@pytest.mark.parametrize("load", [L.lens_file_read, L.lens_file_report])
+def test_lf5_excessive_configuration_count_is_refused(load):
+    text = SINGLET + "MNUM 1001 1\n"
+    started = perf_counter()
+    if load is L.lens_file_read:
+        with pytest.raises(ValueError, match="MNUM"):
+            load(text)
+    else:
+        report = load(text)
+        assert not report["importable"] and not report["needs_allow_partial"]
+        assert "MNUM" in report["error"]
+    assert perf_counter() - started < 1.0
+
+
+def test_lf5_normal_enpd_and_curvature_pickup():
+    p = L.lens_file_read(SINGLET.replace("CURV -0.02", "CURV -0.02 4 1 -1 0"))
+    assert p["aperture"]["value"] == 10.0
+    assert p["system"]["surfaces"][p["system"]["stop"]]["ap"] == 5.0
+    s = p["system"]["surfaces"][1]
+    assert s["R"] == -50.0 and s["solve"]["kind"] == "pickup" and s["solve"]["source"] == 0
+
+
+@pytest.mark.parametrize("count", [2, 20])
+def test_lf5_multi_configuration_files_with_rows(count):
+    text = SINGLET + f"MNUM {count} 2\n" + "".join(f"THIC 1 {k} {4 + k}\n" for k in range(1, count + 1))
+    p = L.lens_file_read(text)
+    assert p["n_configurations"] == count and p["active_configuration"] == 1
+    assert p["system"]["surfaces"][0]["t"] == 6.0
+    assert [s["surfaces"][0]["t"] for s in LC.lens_configurations(p["system"])] == list(range(5, 5 + count))
