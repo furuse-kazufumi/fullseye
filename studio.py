@@ -2059,6 +2059,9 @@ def parse_ledger_param(spec, text):
     ``container`` が列(``form != "scalar"``)なら ``"1, 2, 3"`` を tuple にする。
     ``None`` と書けば None。読めない値は ValueError(**黙って既定値に戻さない** ——
     入れた値が効いていないのに結果だけ出ると、学生は値が効いたと思う)。
+
+    A blank field uses the default. For an untyped field with no default, preserve
+    integers and pass text through for the operator to validate.
     """
     s = ("" if text is None else str(text)).strip()
     if s == "":
@@ -2079,10 +2082,26 @@ def parse_ledger_param(spec, text):
         if kind == "int":
             return int(s)
         if kind == "number":
+            if spec.get("default") is None:
+                try:
+                    return int(s)
+                except ValueError:
+                    pass
             return float(s)
         if kind == "bool":
             return s.lower() in ("1", "true", "yes", "on")
+        if kind == "text_list":
+            return [part.strip() for part in s.split(",") if part.strip()]
+        if kind == "mapping":
+            value = _loads_limited(s, label=spec["name"])
+            if not isinstance(value, dict):
+                raise ValueError
+            return value
+        if kind == "callable":
+            raise ValueError
     except ValueError:
+        if kind == "number" and spec.get("default") is None and not spec.get("type_known"):
+            return s
         raise ValueError("%s: expected %s, got %r" % (spec["name"], kind, text))
     return s
 
@@ -20402,7 +20421,7 @@ def build_window(model=None, start_mode="pipeline"):
         def widget_for(spec):
             kind, d = spec.get("kind"), spec.get("default")
             form_ = (spec.get("container") or {}).get("form", "scalar")
-            if kind == "bool" and form_ == "scalar":
+            if kind == "bool" and form_ == "scalar" and isinstance(d, bool):
                 w = QtWidgets.QCheckBox(); w.setChecked(bool(d)); w.toggled.connect(lambda _=0: changed())
                 return w
             if kind == "choice":
