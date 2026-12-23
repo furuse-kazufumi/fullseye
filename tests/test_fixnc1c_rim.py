@@ -110,3 +110,28 @@ def test_finite_stop_rim_after_fold(gap, object_mm, ap, rings, fill):
         expected = _front_stop_reference(targets, radius, system["image_mm"], (0.0, 0.0), object_mm + gap, index)
         _assert_spot(system, rings, fill, targets, expected)
     assert folded["image_mm"] == pytest.approx(unfolded["image_mm"], abs=2e-8, rel=0)
+
+
+@pytest.mark.parametrize("fill", [1.0, 1.0 - 1e-9], ids=["rim", "inside"])
+@pytest.mark.parametrize("object_mm,field,ap", [
+    (30_000.0, (0.0, 750.0), 12.0),
+    (100_000.0, (1667.0, -2857.0), 12.0),
+    (1_000_000.0, (0.0, 25_000.0), 12.0),
+    (100_000.0, (0.0, 2500.0), 20.0),
+    (1_000_000.0, (16667.0, -28571.0), 20.0),
+])
+def test_distant_finite_stop_rim(object_mm, field, ap, fill):
+    system = R3.noncoaxial_system(_lens(51.68, ap, 90.0), stop="L1", object_mm=object_mm, field=field)
+    targets = _pupil_targets(ap, 3, fill)
+    expected = _front_stop_reference(targets, 51.68, 90.0, field, object_mm, RT.refractive_index("BK7"))
+    # 長距離の未補正光線には球面交差の丸めが残る / Allow intersection roundoff on unretried long-distance rays.
+    atol = 2e-6 if object_mm == 1_000_000.0 else 2e-8
+    _assert_spot(system, 3, fill, targets, expected, atol=atol)
+    # 打ち出し点を移した光線も物点からの光路長を保つ / A shifted tracing origin preserves the path from the object.
+    bundle = R3._bundle(system, field, rings=3, pupil_fill=fill)
+    moved = bundle["points"][:, 0, 2] > -object_mm
+    if object_mm == 1_000_000.0 and fill == 1.0:
+        assert np.any(moved)
+    first_leg = np.linalg.norm(bundle["points"][moved, 1] - bundle["points"][moved, 0], axis=1)
+    object_leg = np.linalg.norm(_on_sphere(targets[moved], 51.68) - [*field, -object_mm], axis=1)
+    np.testing.assert_allclose(first_leg + bundle["opl0"][moved], object_leg, atol=2e-9, rtol=0)
