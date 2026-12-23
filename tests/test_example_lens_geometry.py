@@ -125,6 +125,7 @@ def test_linescan_examples_preserve_the_poc_profiles(kind):
     for grid in (heights, heights[::2]):
         before = linescan.lens_field_profile(previous, grid)
         after = linescan.lens_field_profile(system, grid)
+        assert before
         assert after.keys() == before.keys()
         for key in before:
             assert np.asarray(after[key]).tobytes() == np.asarray(before[key]).tobytes(), key

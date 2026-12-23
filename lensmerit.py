@@ -1010,13 +1010,14 @@ def _candidates(glass_candidates, gvars):
 
 
 def _lm(system, varlist, resid, bounds, iterations, lam, tolerance):
-    """Levenberg–Marquardt with lensopt's variables, forward-difference Jacobian and step rules."""
+    """lensopt と同じ境界処理を使う。 / Use lensopt's bound handling for Levenberg–Marquardt."""
     if not varlist:
         r = resid(system)
         m = float(np.dot(r, r))
         return {"system": system, "merit": m, "history": [m], "iterations": 0, "converged": True, "status": "converged",
                 "rejected": 0, "lam": lam}
     x = np.array([LO._get(system, v) for v in varlist], dtype=np.float64)
+    lower, upper = LO._variable_limits(varlist, bounds)
     cur = LO._rebuild(system, x, varlist, bounds)            # the start obeys the bounds too
     x = np.array([LO._get(cur, v) for v in varlist], dtype=np.float64)
     r = resid(cur)
@@ -1032,15 +1033,20 @@ def _lm(system, varlist, resid, bounds, iterations, lam, tolerance):
                 h = 1e-4 / (ap_scale ** (4 + 2 * var[2]))
             else:
                 h = steps[var[0]] * max(1.0, abs(x[j]))
+            h, reverse = LO._difference_steps(x[j], h, lower[j], upper[j])
+            if not h:
+                continue
             xp = x.copy()
             xp[j] += h
             try:
                 rp = resid(LO._rebuild(cur, xp, varlist, bounds))
             except (ValueError, FloatingPointError):
+                if not reverse:
+                    continue
+                h = reverse
                 xp = x.copy()
-                xp[j] -= h
+                xp[j] += h
                 rp = resid(LO._rebuild(cur, xp, varlist, bounds))
-                h = -h
             J[:, j] = (rp - r) / h
         JtJ = J.T @ J
         Jtr = J.T @ r
@@ -1049,7 +1055,7 @@ def _lm(system, varlist, resid, bounds, iterations, lam, tolerance):
         accepted = False
         for _ in range(6):
             try:
-                delta = np.linalg.solve(JtJ + lam * np.diag(diag), -Jtr)
+                delta = LO._damped_step(JtJ + lam * np.diag(diag), Jtr, x, lower, upper)
             except np.linalg.LinAlgError:
                 lam *= 4.0
                 rejected += 1
@@ -1100,7 +1106,7 @@ def optimize_lens_operands(system=None, operands=None, variables=None, iteration
 
     The residual vector is the stack of the table's rows (:func:`merit_evaluate`); *variables* are those of
     :func:`lensopt.optimize_lens` (``"c<i>"`` / ``"R<i>"`` curvature, ``"t<i>"``, ``"k<i>"``, ``"A4_<i>"`` ...; default every
-    finite radius) plus **glass variables** ``"g<i>"``. The continuous steps are lensopt's: forward-difference Jacobian,
+    finite radius) plus **glass variables** ``"g<i>"``. The continuous steps use lensopt's bounded differences,
     ``(JtJ + lambda diag(JtJ)) delta = -Jt r``, a step is kept only if the merit falls (lambda /3, else x4, six tries),
     stalled after two iterations without an accepted step. *min_thickness*, *max_thickness* and *min_radius* clamp the
     variables as in ``optimize_lens`` (the table's bound rows are what keep edges, centres and gaps in range).

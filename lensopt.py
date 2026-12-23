@@ -108,6 +108,52 @@ def _bounded_value(value, kind, bounds):
     return value
 
 
+def _variable_limits(variables, bounds):
+    """処方の再構築と同じ上下限を使う。 / Use the same limits as prescription rebuilding."""
+    return np.array([[_bounded_value(v, kind, bounds) for kind, _, _ in variables] for v in (-INF, INF)])
+
+
+def _difference_steps(value, h, low, high):
+    """範囲内の差分刻みと逆方向の予備を返す。 / Return a feasible probe and its reverse fallback."""
+    if low == high:
+        return 0.0, 0.0
+    backward = min(0.0, max(-h, low - value))
+    if value + h <= high:
+        return h, backward
+    forward = max(0.0, high - value)
+    return (backward, forward) if backward < 0.0 else (forward, 0.0)
+
+
+def _damped_step(matrix, gradient, x, lower, upper):
+    """境界上で外向きの変位を禁止する。 / Disallow outward motion from an active bound."""
+    at_lower, at_upper = x <= lower, x >= upper
+    delta = np.linalg.solve(matrix, -gradient)
+    if not np.any((at_lower & (delta < 0)) | (at_upper & (delta > 0))):
+        return delta
+
+    # 境界が一つなら、その変数を固定して縮約系を解く。 / With one active bound, solve the reduced system directly.
+    if np.count_nonzero(at_lower | at_upper) == 1:
+        free = ~(at_lower | at_upper)
+        delta[~free] = 0.0
+        delta[free] = np.linalg.solve(matrix[np.ix_(free, free)], -gradient[free])
+        return delta
+
+    # 複数の境界では、連成で内向きに転じる変数もある。 / Coupling can turn a step inward at another bound.
+    from scipy.optimize import lsq_linear
+
+    free = ~(at_lower & at_upper)
+    delta.fill(0.0)
+    if np.any(free):
+        factor = np.linalg.cholesky(matrix[np.ix_(free, free)])
+        rhs = np.linalg.solve(factor, -gradient[free])
+        limits = (np.where(at_lower[free], 0.0, -INF), np.where(at_upper[free], 0.0, INF))
+        result = lsq_linear(factor.T, rhs, bounds=limits, method="bvls")
+        if not result.success:
+            raise np.linalg.LinAlgError("bound-constrained LM step did not converge")
+        delta[free] = result.x
+    return delta
+
+
 def _rebuild(system, values, variables, bounds):
     """A new validated system with *variables* set to *values* (ValueError if impossible)."""
     surf = [dict(s) for s in system["surfaces"]]
@@ -398,6 +444,7 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
               "min_radius": RT._finite(min_radius, "min_radius", positive=True)}
     if bounds["max_thickness"] is not None and bounds["max_thickness"] < bounds["min_thickness"]:
         raise ValueError("max_thickness < min_thickness")
+    lower, upper = _variable_limits(varlist, bounds)
     if efl_target is None:
         efl_target = RT.paraxial_trace(system)["efl"]
         if not math.isfinite(efl_target) or efl_target == 0.0:
@@ -425,43 +472,47 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
                 return rb[0]
         return _residuals(sys_, fl, wls, int(rings), efl_target, ew, fw, pupil_fill)[0]
 
-    def difference_step(value, var):
+    def difference_steps(x_now, j, var):
         kind, _, order = var
         if kind == "A":
             # 絞り縁のサグが約 1e-4 mm 動く刻み。 / Move the sag at the stop edge by about 1e-4 mm.
-            return 1e-4 / (ap_scale ** (4 + 2 * order))
-        h = steps[kind] * max(1.0, abs(value))
-        forward = value + h
-        return -h if _bounded_value(forward, kind, bounds) != forward else h
+            h = 1e-4 / (ap_scale ** (4 + 2 * order))
+        else:
+            h = steps[kind] * max(1.0, abs(x_now[j]))
+        return _difference_steps(x_now[j], h, lower[j], upper[j])
 
     def jacobian_batch(cur_sys, x_now, r_now):
         """差分をまとめて評価する。 / Evaluate the finite-difference columns in a batch."""
-        cand, hs, order = [], [], []
+        cand, probes = [], []
         J_ = np.zeros((len(r_now), len(x_now)))
+
+        def reverse_column(j, h):
+            if h:
+                xp_ = x_now.copy()
+                xp_[j] += h
+                J_[:, j] = (resid(_rebuild(cur_sys, xp_, varlist, bounds)) - r_now) / h
+
         for j, var in enumerate(varlist):
-            h_ = difference_step(x_now[j], var)
+            h_, reverse = difference_steps(x_now, j, var)
+            if not h_:
+                continue
             xp_ = x_now.copy()
             xp_[j] += h_
             try:
                 cand.append(_rebuild(cur_sys, xp_, varlist, bounds))
-                hs.append(h_)
-                order.append(j)
+                probes.append((j, h_, reverse))
             except (ValueError, FloatingPointError):
-                xp_ = x_now.copy()
-                xp_[j] -= h_
-                J_[:, j] = (resid(_rebuild(cur_sys, xp_, varlist, bounds)) - r_now) / (-h_)
+                reverse_column(j, reverse)
         if cand:
             rb, _l, okb, _b, _ss = _batch_residuals(cand, fl, wls, int(rings), efl_target, ew, fw, pupil_fill, dev)
-            for q, j in enumerate(order):
+            for q, (j, h_, reverse) in enumerate(probes):
                 if bool(okb[q]):
-                    J_[:, j] = (rb[q] - r_now) / hs[q]
+                    J_[:, j] = (rb[q] - r_now) / h_
                     continue
                 try:                                             # 一括で追えなかった列は CPU の経路で
-                    J_[:, j] = (_residuals(cand[q], fl, wls, int(rings), efl_target, ew, fw, pupil_fill)[0] - r_now) / hs[q]
+                    J_[:, j] = (_residuals(cand[q], fl, wls, int(rings), efl_target, ew, fw, pupil_fill)[0] - r_now) / h_
                 except (ValueError, FloatingPointError):
-                    xp_ = x_now.copy()
-                    xp_[j] -= hs[q]
-                    J_[:, j] = (resid(_rebuild(cur_sys, xp_, varlist, bounds)) - r_now) / (-hs[q])
+                    reverse_column(j, reverse)
         return J_
 
     x = np.array([_get(system, v) for v in varlist], dtype=np.float64)
@@ -480,14 +531,18 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
         # 差分でヤコビアンを組む。 / Build the Jacobian by finite differences.
         J = np.zeros((len(r), len(x))) if dev is None else jacobian_batch(cur, x, r)
         for j, var in enumerate(varlist if dev is None else ()):
-            h = difference_step(x[j], var)
+            h, reverse = difference_steps(x, j, var)
+            if not h:
+                continue
             xp = x.copy(); xp[j] += h
             try:
                 rp = resid(_rebuild(cur, xp, varlist, bounds))
             except (ValueError, FloatingPointError):
-                xp = x.copy(); xp[j] -= h
+                if not reverse:
+                    continue
+                h = reverse
+                xp = x.copy(); xp[j] += h
                 rp = resid(_rebuild(cur, xp, varlist, bounds))
-                h = -h
             J[:, j] = (rp - r) / h
         JtJ = J.T @ J
         Jtr = J.T @ r
@@ -497,7 +552,7 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
         for _ in range(6):
             A = JtJ + lam * np.diag(diag)
             try:
-                delta = np.linalg.solve(A, -Jtr)
+                delta = _damped_step(A, Jtr, x, lower, upper)
             except np.linalg.LinAlgError:
                 lam *= 4.0
                 continue
