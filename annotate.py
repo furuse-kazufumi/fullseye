@@ -396,12 +396,78 @@ def _mask_signature(mask):
     return (w, h, tuple(mask[i] for i in range(w * h)))
 
 
+_MAX_CP = 0x10FFFF
+
+
+class _Coverage:
+    """cmap 表が字形を割り当てている符号位置。区間のまま持ち、問われた字だけを調べる(``ord(c) in cov``)。
+
+    ★2026-12-23(PC-066 F2): 以前は全部の符号位置を集合に展開していたので、形式 12・13 の群 1 つ
+    (0x20..0x3FFFFF など)で数百万点の集合を作り、群の終わりが 0xFFFFFFFF の細工したファイルでは戻らなかった。
+    今は区間の表と二分探索で調べ、群の終わりは U+10FFFF で切る。
+    """
+
+    def __init__(self):
+        self._fmt4 = []        # (ends, starts, deltas, ranges, ro_pos, data)
+        self._groups = []      # [(start, end, glyph, is_fmt13)] 始まりの順
+        self._arrays = []      # (first, glyph_ids)
+
+    def __contains__(self, cp):
+        import bisect
+        import struct
+        cp = int(cp)
+        if not 0 <= cp <= _MAX_CP:
+            return False
+        for ends, starts, deltas, ranges, ro_pos, data in self._fmt4:
+            if cp > 0xFFFE:
+                continue
+            i = bisect.bisect_left(ends, cp)
+            if i < len(ends) and starts[i] <= cp:
+                if ranges[i] == 0:
+                    g = (cp + deltas[i]) & 0xFFFF
+                else:
+                    try:
+                        g = struct.unpack_from(">H", data, ro_pos + 2 * i + ranges[i] + 2 * (cp - starts[i]))[0]
+                    except struct.error:
+                        g = 0
+                    if g:
+                        g = (g + deltas[i]) & 0xFFFF
+                if g:
+                    return True
+        for first, gl in self._arrays:
+            if first <= cp < first + len(gl) and gl[cp - first]:
+                return True
+        if self._groups:
+            starts = self._group_starts
+            k = bisect.bisect_right(starts, cp) - 1
+            # 群は重なり得るので、始まりが cp 以下の群を後ろから、終わりが cp に届く物だけ見る
+            while k >= 0:
+                s, e, g, f13 = self._groups[k]
+                if s <= cp <= e and (g if f13 else (g + (cp - s))):
+                    return True
+                if self._group_maxend[k] < cp:
+                    break
+                k -= 1
+        return False
+
+    def finish(self):
+        self._groups.sort()
+        self._group_starts = [g[0] for g in self._groups]
+        m, self._group_maxend = -1, []
+        for g in self._groups:
+            m = max(m, g[1])
+            self._group_maxend.append(m)
+        return self
+
+
 @functools.lru_cache(maxsize=32)
 def _cmap_codepoints(path, index=0):
-    """フォントファイルの cmap 表(Unicode の部分表)が字形を割り当てている符号位置の集合。読めなければ None。
+    """フォントファイルの cmap 表(Unicode の部分表)が字形を割り当てている符号位置(``ord(c) in`` で調べる
+    :class:`_Coverage`)。読めなければ None。
 
     OpenType / TrueType(.ttf・.otf)と TrueType Collection(.ttc の *index* 番目の書体)の
     cmap の形式 4・6・10・12・13 を読む。字形 0(.notdef)への割り当ては数えない。追加の依存は要らない。
+    符号位置を全部は展開しないので、細工した大きな群でも時間と記憶は表の大きさに比例するだけ。
     """
     import struct
     try:
@@ -425,20 +491,20 @@ def _cmap_codepoints(path, index=0):
         if cmap is None:
             return None
         nsub = struct.unpack_from(">H", data, cmap + 2)[0]
-        cps = set()
+        cov = _Coverage()
         seen = set()
         for k in range(nsub):
             pid, eid, off = struct.unpack_from(">HHI", data, cmap + 4 + 8 * k)
             if not (pid == 0 or (pid == 3 and eid in (1, 10))) or off in seen:
                 continue
             seen.add(off)
-            _cmap_subtable(data, cmap + off, cps, struct)
-        return frozenset(cps)
-    except (struct.error, IndexError, ValueError):
+            _cmap_subtable(data, cmap + off, cov, struct)
+        return cov.finish()
+    except (struct.error, IndexError, ValueError, OverflowError, MemoryError):
         return None
 
 
-def _cmap_subtable(data, o, cps, struct):
+def _cmap_subtable(data, o, cov, struct):
     fmt = struct.unpack_from(">H", data, o)[0]
     if fmt == 4:
         segx2 = struct.unpack_from(">H", data, o + 6)[0]
@@ -448,37 +514,34 @@ def _cmap_subtable(data, o, cps, struct):
         deltas = struct.unpack_from(">%dh" % seg, data, o + 16 + 2 * segx2)
         ro_pos = o + 16 + 3 * segx2
         ranges = struct.unpack_from(">%dH" % seg, data, ro_pos)
-        for i in range(seg):
-            for c in range(starts[i], ends[i] + 1):
-                if c == 0xFFFF:
-                    continue
-                if ranges[i] == 0:
-                    g = (c + deltas[i]) & 0xFFFF
-                else:
-                    gpos = ro_pos + 2 * i + ranges[i] + 2 * (c - starts[i])
-                    g = struct.unpack_from(">H", data, gpos)[0]
-                    if g:
-                        g = (g + deltas[i]) & 0xFFFF
-                if g:
-                    cps.add(c)
+        order = sorted(range(seg), key=lambda i: ends[i])
+        cov._fmt4.append(([ends[i] for i in order], [starts[i] for i in order], [deltas[i] for i in order],
+                          [ranges[i] for i in order], ro_pos, data) if order == list(range(seg))
+                         else _fmt4_sorted(ends, starts, deltas, ranges, ro_pos, data, order))
     elif fmt in (12, 13):
         n = struct.unpack_from(">I", data, o + 12)[0]
+        if 16 + 12 * n > len(data) - o:
+            raise ValueError("cmap group count past the end of the table")
         for i in range(n):
             s, e, g = struct.unpack_from(">III", data, o + 16 + 12 * i)
-            for c in range(s, e + 1):
-                if fmt == 13:
-                    if g:
-                        cps.add(c)
-                elif g + (c - s):
-                    cps.add(c)
+            e = min(e, _MAX_CP)
+            if s <= e:
+                cov._groups.append((s, e, g, fmt == 13))
     elif fmt == 6:
         first, count = struct.unpack_from(">HH", data, o + 6)
-        gl = struct.unpack_from(">%dH" % count, data, o + 10)
-        cps.update(first + i for i, g in enumerate(gl) if g)
+        cov._arrays.append((first, struct.unpack_from(">%dH" % count, data, o + 10)))
     elif fmt == 10:
         first, count = struct.unpack_from(">II", data, o + 12)
-        gl = struct.unpack_from(">%dH" % count, data, o + 20)
-        cps.update(first + i for i, g in enumerate(gl) if g)
+        if first > _MAX_CP or 20 + 2 * count > len(data) - o:
+            raise ValueError("cmap format 10 past the end of the table")
+        cov._arrays.append((first, struct.unpack_from(">%dH" % count, data, o + 20)))
+
+
+def _fmt4_sorted(ends, starts, deltas, ranges, ro_pos, data, order):
+    # 区間が終わりの順に並んでいない表: 二分探索のために並べ替えるが、範囲の位置の計算は元の番号 i で行う
+    # 必要があるので、並べ替えた表の要素ごとに位置を直しておく(idRangeOffset は自分の位置からの距離)
+    adj = [ranges[i] + 2 * (i - j) if ranges[i] else 0 for j, i in enumerate(order)]
+    return ([ends[i] for i in order], [starts[i] for i in order], [deltas[i] for i in order], adj, ro_pos, data)
 
 
 #: .notdef の絵を取る参照の文字の組(どの書体でも字形を持たないはずの所)。前の組で 2 つの絵が食い違えば

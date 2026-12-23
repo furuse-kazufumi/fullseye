@@ -175,3 +175,43 @@ def test_one_complex_script_letter_among_others_is_not_refused():
     # 範囲の中の字が続く所は、並べ替え・連結・印の位置決めが要るので断る
     for s in ("\u0e01\u0e34", "\u0645\u0631\u062d\u0628\u0627", "ab \u05e9\u05dc\u05d5\u05dd", "\ufefb\ufefc"):
         assert annotate._needs_shaping(s) is True, s
+
+
+def _font_with_cmap(tmp_path, sub, pid=3, eid=10):
+    import struct
+    cmap = struct.pack(">HHHHI", 0, 1, pid, eid, 12) + sub
+    head = struct.pack(">IHHHH", 0x00010000, 1, 16, 0, 0) + struct.pack(">4sIII", b"cmap", 0, 28, len(cmap))
+    p = tmp_path / "crafted.ttf"
+    p.write_bytes(head + cmap)
+    return str(p)
+
+
+def test_a_huge_cmap_group_is_not_expanded(tmp_path):
+    # PC-066 F2: 形式 12 の群 1 つ(0x20..0xFFFFFFFF)で戻らなかった。今は問われた字だけを調べる
+    import struct
+    import time
+    annotate._cmap_codepoints.cache_clear()
+    sub = struct.pack(">HHIII", 12, 0, 16 + 12, 0, 1) + struct.pack(">III", 0x20, 0xFFFFFFFF, 3)
+    p = _font_with_cmap(tmp_path, sub)
+    t0 = time.perf_counter()
+    cov = annotate._cmap_codepoints(p, 0)
+    assert cov is not None
+    assert ord("A") in cov and 0x10FFFF in cov and 0x1F not in cov and 0x110000 not in cov
+    assert time.perf_counter() - t0 < 1.0
+
+
+def test_a_format_4_table_with_many_wide_segments_is_fast(tmp_path):
+    import struct
+    import time
+    annotate._cmap_codepoints.cache_clear()
+    seg = 2000
+    ends = [0xFFFF] * (seg - 1) + [0xFFFF]
+    starts = [0] * seg
+    body = (struct.pack(">%dH" % seg, *ends) + b"\0\0" + struct.pack(">%dH" % seg, *starts)
+            + struct.pack(">%dh" % seg, *([1] * seg)) + struct.pack(">%dH" % seg, *([0] * seg)))
+    sub = struct.pack(">HHHHHHH", 4, 14 + len(body), 0, 2 * seg, 0, 0, 0) + body
+    p = _font_with_cmap(tmp_path, sub)
+    t0 = time.perf_counter()
+    cov = annotate._cmap_codepoints(p, 0)
+    assert cov is not None and ord("A") in cov
+    assert time.perf_counter() - t0 < 1.0
