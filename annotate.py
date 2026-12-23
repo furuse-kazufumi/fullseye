@@ -494,8 +494,12 @@ def _require_glyphs(font, text, font_path=None):
         raise ValueError(
             f"the text {str(text)[:24]!r} needs complex shaping (Indic, Arabic, Hebrew, Thai, ...) but "
             f"Pillow lays it out without libraqm here — the letters would be reordered or broken. "
-            f"Font: {where}. Install Pillow with libraqm (check: python -c \"from PIL import features; "
-            "print(features.check('raqm'))\") or draw the text in a script that needs no shaping.")
+            f"Font: {where}. Pillow's wheels carry libraqm but load the FriBiDi library at run time; "
+            "install it (Debian/Ubuntu: apt-get install libfribidi0; macOS: brew install fribidi; "
+            "Windows: put fribidi.dll in a folder on the DLL search path, then check with "
+            "python -c \"from PIL import features; print(features.check('raqm'))\"), or show the text "
+            "where the viewer shapes it (an SVG or HTML page, or the Studio window), or write it in a script "
+            "that needs no shaping.")
     missing = _missing_glyphs(font, str(text))
     if not missing:
         return

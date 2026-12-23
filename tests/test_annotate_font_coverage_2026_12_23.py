@@ -104,3 +104,12 @@ def test_single_letters_and_simple_scripts_are_not_refused():
     assert annotate._needs_shaping("क") is False
     assert annotate._needs_shaping("व्यास") is True
     assert annotate._needs_shaping("日本語 ≤ 1") is False
+
+
+def test_the_shaping_error_says_how_to_get_shaping():
+    lat = _latin_font()
+    basic = ImageFont.truetype(lat, 20, layout_engine=ImageFont.Layout.BASIC)
+    with pytest.raises(ValueError) as exc:
+        annotate._require_glyphs(basic, "व्यास")
+    msg = str(exc.value)
+    assert "FriBiDi" in msg and "features.check('raqm')" in msg and "SVG" in msg
