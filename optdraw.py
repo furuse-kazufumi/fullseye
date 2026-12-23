@@ -454,7 +454,7 @@ def _fmt(v, nd=2):
 
 
 def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_pct=5.0, scale=None,
-                         profile_points=121, title=None):
+                         profile_points=121, title=None, declutter=True):
     """レンズの子午断面図(``table``、図の dict)—— 処方の面・コバ・絞り・像面と、視野ごとに色を分けた実光線と寸法。
 
     *system* は ``raytrace.lens_system`` の処方。*fields* は視野の列(物体が無限遠なら度、有限なら物体の高さ mm、
@@ -476,15 +476,20 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
     (非有限は契約。図には描かず、描かなかった寸法の名前を ``dimensions_skipped`` に残す)。
     鏡・傾き・偏心のある処方(と ``raytrace3d.noncoaxial_system`` の系)は ``noncoaxial_drawing`` に回す(折り返した系の
     断面図)。★縁の厚さが負になる処方は ValueError。
+
+    名前(面の番号・STO・IMA・H'・F' など)が、ほかの文字に重なるか線に横切られる時は、:func:`drawing_declutter`
+    でその名前だけを空いている位置へずらす(*declutter* = True、既定)。重なっていない図は前と同じ dict のまま。
+    *declutter* = False で、名前を元の位置のまま描く(前の並び)。
     """
     op = "lens_section_drawing"
     if isinstance(system, dict) and system.get("kind") == "noncoaxial_system":
-        return noncoaxial_drawing(system, fields=fields, rays=rays, scale=scale, title=title)
+        return noncoaxial_drawing(system, fields=fields, rays=rays, scale=scale, title=title, declutter=declutter)
     if isinstance(system, dict) and "surfaces" in system and any(
             s.get("mirror") or tuple(s.get("tilt", (0.0, 0.0))) != (0.0, 0.0)
             or tuple(s.get("decenter", (0.0, 0.0))) != (0.0, 0.0) for s in system["surfaces"]):
         import raytrace3d as R3
-        return noncoaxial_drawing(R3.noncoaxial_system(system), fields=fields, rays=rays, scale=scale, title=title)
+        return noncoaxial_drawing(R3.noncoaxial_system(system), fields=fields, rays=rays, scale=scale, title=title,
+                                  declutter=declutter)
     _system(system, op)
     nr = _int(rays, "rays", op, 1, _MAX_RAYS)
     npf = _int(profile_points, "profile_points", op, 11, _MAX_PROFILE)
@@ -705,7 +710,7 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
     meta = {"source": "raytrace.lens_system", "groups": groups, "stop": st,
             "conventions": "x = optical axis z (light left to right), y = meridional height; mm"}
     title_lines = [title or "LENS LAYOUT (MERIDIONAL SECTION)", "UNITS mm   SCALE " + _scale_label(s)]
-    return _finish(sh, title or "lens_section", values, meta, title_lines)
+    return _declutter_default(_finish(sh, title or "lens_section", values, meta, title_lines), declutter)
 
 
 def _nd_vd(medium):
@@ -1201,7 +1206,7 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
     if clear_aperture_mm is None:
         aps = [s["ap"] for s in (s1, s2) if s["ap"] is not None]
         if not aps:
-            sec = lens_section_drawing(system, rays=3)
+            sec = lens_section_drawing(system, rays=3, declutter=False)
             ce = 2.0 * max(sec["values"]["surfaces"][a]["semi_diameter"], sec["values"]["surfaces"][b]["semi_diameter"])
         else:
             ce = 2.0 * max(aps)
@@ -1450,7 +1455,7 @@ def _cemented_drawing(system, grp, element, tolerances, outer_diameter_mm, clear
         if aps:
             ce = 2.0 * max(aps)
         else:
-            sec = lens_section_drawing(system, rays=3)
+            sec = lens_section_drawing(system, rays=3, declutter=False)
             ce = 2.0 * max(sec["values"]["surfaces"][i]["semi_diameter"] for i in grp)
     else:
         ce = _num(clear_aperture_mm, "clear_aperture_mm", op, positive=True)
@@ -1561,7 +1566,7 @@ def _ascii_label(txt, fallback):
 
 
 def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title=None, profile_points=61,
-                     rotate_deg=0, overlays=None):
+                     rotate_deg=0, overlays=None, declutter=True):
     """折り返した系の断面図・設置図(``table``、図の dict)—— ``raytrace3d`` の系の面・鏡・半透鏡・像面・光線を、
     大域の座標で子午面に投影して描く。
 
@@ -1579,6 +1584,10 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     寸法: 装置の占有の幅 ``W`` と高さ ``H``(面・像面・光線の外接矩形)。注記: 光路長(第 1 面 → 像面の軸の長さ)、
     折り返しの角度。``values``: ``path_length`` / ``footprint`` / ``fold_angles_deg`` / 面ごとの大域の頂点
     ``surfaces`` / 光線の大域の折れ線 ``rays`` / ``image_center``。
+
+    名前(面・鏡・半透鏡・OBJ・IMA など)が、ほかの文字に重なるか線に横切られる時は、:func:`drawing_declutter`
+    でその名前だけを空いている位置へずらす(*declutter* = True、既定)。重なっていない図は前と同じ dict のまま。
+    *declutter* = False で、名前を元の位置のまま描く(前の並び)。
     """
     op = "noncoaxial_drawing"
     import raytrace3d as R3
@@ -1841,7 +1850,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
             "conventions": "horizontal = global z, vertical = global %s; mm" % ("y" if vi == 1 else "x")}
     title_lines = [title or "OPTICAL LAYOUT (FOLDED SYSTEM, VIEW %s)" % view.upper(),
                    "UNITS mm   SCALE " + _scale_label(s)]
-    return _finish(sh, title or "noncoaxial_layout", values, meta, title_lines)
+    return _declutter_default(_finish(sh, title or "noncoaxial_layout", values, meta, title_lines), declutter)
 
 
 def _fringe(v):
@@ -2159,6 +2168,22 @@ def _leader_end(q, origin, centre):
         if den > 0.0:
             t_in = max(t_in, -num / den)
     return a + d * min(1.0, t_in)
+
+
+def _declutter_default(d, declutter):
+    """断面図・折り返した系の既定の仕上げ: 名前が重なる時だけ :func:`drawing_declutter` でずらす。
+
+    名前が何ともぶつからない図は、:func:`drawing_declutter` を通さない時と**同じ dict**(``meta`` に
+    ``declutter`` の欄も足さない)を返す。置き場所の無い名前は元の位置に残して ``meta["declutter"]
+    ["unplaced"]`` に挙げる(既定の図を例外にしない)。*declutter* = False で前の並びのまま返す。
+    """
+    if not declutter:
+        return d
+    out = drawing_declutter(d, on_fail="keep")
+    rec = out["meta"]["declutter"]
+    if not rec["moved"] and not rec["unplaced"]:
+        return d
+    return out
 
 
 def drawing_svg(drawing):

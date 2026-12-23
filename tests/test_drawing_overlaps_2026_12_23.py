@@ -105,13 +105,13 @@ def _setup(kind):
 
 
 CASES = {
-    "section_singlet": lambda: OD.lens_section_drawing(RT.example_system("singlet")),
-    "section_doublet": lambda: OD.lens_section_drawing(RT.example_system("doublet")),
-    "section_cooke": lambda: OD.lens_section_drawing(_cooke(), rays=5),
+    "section_singlet": lambda: OD.lens_section_drawing(RT.example_system("singlet"), declutter=False),
+    "section_doublet": lambda: OD.lens_section_drawing(RT.example_system("doublet"), declutter=False),
+    "section_cooke": lambda: OD.lens_section_drawing(_cooke(), rays=5, declutter=False),
     "element_cooke0": lambda: OD.lens_element_drawing(_cooke(), element=0),
     "element_long_title": lambda: OD.lens_element_drawing(
         _cooke(), element=0, title="FRONT POSITIVE ELEMENT OF THE COOKE TRIPLET, PROTOTYPE LOT 2026-12"),
-    "folded_epi": lambda: OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter")),
+    "folded_epi": lambda: OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter"), declutter=False),
     "setup_dome": lambda: OD.vision_setup_drawing(_setup("dome")),
 }
 
@@ -273,3 +273,48 @@ def test_a_label_that_only_grazes_a_line_is_not_moved():
     out = OD.drawing_declutter(d)
     assert out["entities"] == d["entities"]
     assert out["meta"]["declutter"]["moved"] == []
+
+
+# --------------------------------------------------------------------------- #
+# 断面図・折り返した系は既定で名前をずらす(declutter=True)。重なっていない図は今と同じ。
+# --------------------------------------------------------------------------- #
+_DEFAULT_CASES = {
+    "singlet": lambda **kw: OD.lens_section_drawing(RT.example_system("singlet"), **kw),
+    "doublet": lambda **kw: OD.lens_section_drawing(RT.example_system("doublet"), **kw),
+    "paraboloid": lambda **kw: OD.lens_section_drawing(RT.example_system("paraboloid"), **kw),
+    "cooke": lambda **kw: OD.lens_section_drawing(_cooke(), rays=5, **kw),
+    "epi": lambda **kw: OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter"), **kw),
+    "folded_singlet": lambda **kw: OD.noncoaxial_drawing(R3.noncoaxial_example("folded_singlet"), **kw),
+    "periscope": lambda **kw: OD.noncoaxial_drawing(R3.noncoaxial_example("periscope"), **kw),
+    "scheimpflug": lambda **kw: OD.noncoaxial_drawing(R3.noncoaxial_example("scheimpflug"), **kw),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_DEFAULT_CASES))
+def test_default_drawings_move_exactly_the_colliding_labels(name):
+    raw = _DEFAULT_CASES[name](declutter=False)
+    out = _DEFAULT_CASES[name]()
+    colliding = {(i["tag"], i["text"]) for i in OD.drawing_overlaps(raw)["issues"] if i["tag"].startswith("label:")}
+    if not colliding:
+        assert out == raw                       # 重なっていない図は、前と同じ dict(meta も同じ)
+        return
+    moved = {(m["tag"], m["text"]) for m in out["meta"]["declutter"]["moved"]}
+    assert moved == colliding
+    assert out["meta"]["declutter"]["unplaced"] == []
+    assert _label_issues(out) == []
+    n = len(raw["entities"])
+    for e0, e1 in zip(raw["entities"], out["entities"][:n]):
+        if (e0.get("tag"), e0.get("text")) not in moved:
+            assert e0 == e1
+
+
+def test_drawings_without_collisions_are_unchanged_by_default():
+    same = [k for k in sorted(_DEFAULT_CASES) if _DEFAULT_CASES[k]() == _DEFAULT_CASES[k](declutter=False)]
+    assert set(same) >= {"folded_singlet", "periscope", "scheimpflug"}
+
+
+def test_declutter_false_gives_the_old_layout():
+    raw = OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter"), declutter=False)
+    assert "declutter" not in raw["meta"]
+    pairs = {(i["text"], i["other_text"]) for i in OD.drawing_overlaps(raw)["issues"] if i["kind"] == "text_overlap"}
+    assert pairs == {("BS:front", "L2"), ("BS:back", "S5")}
