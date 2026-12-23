@@ -215,3 +215,16 @@ def test_a_format_4_table_with_many_wide_segments_is_fast(tmp_path):
     cov = annotate._cmap_codepoints(p, 0)
     assert cov is not None and ord("A") in cov
     assert time.perf_counter() - t0 < 1.0
+
+
+def test_the_error_names_which_font_has_which_characters(latin_first):
+    # PC-066 F3: どのフォントにも全部は無い時、どの字がどのフォントにあるかと「分けて描く」を文面に入れる
+    lat, cjk = latin_first
+    lacks = next((c for c in "\u2300\u2316\u2a00\u2318\u2325" if ord(c) not in annotate._cmap_codepoints(cjk, 0)
+                  and ord(c) in annotate._cmap_codepoints(lat, 0)), None)
+    if lacks is None:
+        pytest.skip("no symbol that the Latin font has and the CJK font lacks")
+    with pytest.raises(ValueError) as ei:
+        annotate.measure_text("日本語 %s12" % lacks, font_size=20)
+    msg = str(ei.value)
+    assert "separate items" in msg and os.path.basename(cjk) in msg and os.path.basename(lat) in msg

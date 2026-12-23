@@ -686,11 +686,46 @@ def _require_glyphs(font, text, font_path=None):
         return
     shown = "".join(missing[:8])
     where = font_path or getattr(font, "path", "the selected font")
+    split = "" if font_path is not None else _split_hint(str(text))
     raise ValueError(
         f"the font has no glyph for {shown!r} ({len(missing)} distinct characters) — "
-        f"they would be drawn as blank/.notdef boxes, not as text. Font: {where}. "
-        "Install a CJK font (Debian/Ubuntu: apt-get install fonts-noto-cjk) or pass "
-        "font_path= pointing at one.")
+        f"they would be drawn as blank/.notdef boxes, not as text. Font: {where}. " + (split or (
+            "Install a font that has them (for CJK, Debian/Ubuntu: apt-get install fonts-noto-cjk) or pass "
+            "font_path= pointing at one.")))
+
+
+def _split_hint(text):
+    """どのフォントにも全部は無い時の手がかり: 字ごとに、それを持つ最初のフォントの名前。
+
+    どの字も**どれかの**フォントにはあるのに、全部を持つフォントが 1 つも無い時(``"日本語 ⌀12"`` で、
+    CJK のフォントに ⌀ が無く、記号のフォントに漢字が無い)だけ文を返す。そうでなければ空。
+    """
+    import os
+    _, _, ImageFont = _pil()
+    import unicodedata
+    wanted = [ch for ch in dict.fromkeys(text)
+              if not (ch.isspace() or unicodedata.category(ch) in ("Cf", "Mn", "Me", "Cc"))]
+    owner = {}
+    for path in FONT_CANDIDATES + FONT_FALLBACKS:
+        if len(owner) == len(wanted):
+            break
+        try:
+            f = ImageFont.truetype(path, 12)
+        except OSError:
+            continue
+        lacks = set(_missing_glyphs(f, "".join(ch for ch in wanted if ch not in owner)))
+        for ch in wanted:
+            if ch not in owner and ch not in lacks:
+                owner[ch] = os.path.basename(path)
+    if len(owner) < len(wanted):
+        return ""
+    groups = {}
+    for ch in wanted:
+        groups.setdefault(owner[ch], []).append(ch)
+    parts = "; ".join("%r in %s" % ("".join(chs), name) for name, chs in groups.items())
+    return ("No single installed font has all of these characters, but each is in one of them: " + parts
+            + ". Draw the text as separate items, one per font (pass font_path= for each), or install a "
+              "font that has all of them.")
 
 
 @functools.lru_cache(maxsize=8)
