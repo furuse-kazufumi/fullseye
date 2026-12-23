@@ -1,0 +1,49 @@
+"""drawing_declutter の名前の置き方(第102回のレビューの指摘 R102_FOLDED)。"""
+import optdraw as OD
+
+
+def _drawing(entities, frame=(0.0, 0.0, 60.0, 60.0)):
+    return {"kind": "optdraw", "entities": entities, "frame": list(frame), "scale": 1.0}
+
+
+def _text(at, s, tag):
+    return {"type": "text", "at": list(at), "text": s, "height": 3.5, "align": "left", "angle": 0.0,
+            "tag": tag, "layer": "TEXT"}
+
+
+def _line(a, b, tag):
+    return {"type": "line", "layer": "PART", "points": [list(a), list(b)], "tag": tag}
+
+
+def _cluster():
+    # 固まった 5 つの名前と線 4 本。引き出し線どうしが交わらない置き場が足りない
+    return _drawing([
+        _line((28.707753905175856, 8.654175874660481), (46.55128437554167, 67.76573416104159), "l0"),
+        _line((57.544048576955106, 52.89371332024771), (43.91485864339003, 65.10963580405827), "l1"),
+        _line((78.99574921844948, 45.5600435218536), (7.57223267667273, 28.53005922965196), "l2"),
+        _line((63.883121240297776, 58.256670878085366), (60.93701946733881, 13.677818306899745), "l3"),
+        _text((42.93451894716266, 20.087423445690927), "Lens 0", "label:L0"),
+        _text((41.97441265057198, 23.26141481136215), "BS:1", "label:L1"),
+        _text((46.283376120752834, 19.688662008726507), "L2", "label:L2"),
+        _text((42.83752259344765, 18.24639901452297), "L3", "label:L3"),
+        _text((45.73778945232875, 23.161401244586994), "Lens 4", "label:L4"),
+    ], frame=(0.0, 0.0, 80.0, 80.0))
+
+
+def test_crossing_leaders_are_the_last_resort_not_a_reason_to_fail():
+    # R102_FOLDED-1: 引き出し線の交差を避けるために、前は置けた名前で no free place を出さない
+    out = OD.drawing_declutter(_cluster())
+    assert out["meta"]["declutter"]["unplaced"] == []
+    labels = [e for e in out["entities"] if e["type"] == "text"]
+    boxes = [OD._text_box(e) for e in labels]
+    for i in range(len(boxes)):
+        for j in range(i + 1, len(boxes)):
+            assert OD._sat_depth(boxes[i], boxes[j]) == 0.0, (labels[i]["text"], labels[j]["text"])
+
+
+def test_leaders_still_avoid_each_other_when_they_can():
+    out = OD.drawing_declutter(_cluster())
+    lead = [e["points"] for e in out["entities"] if str(e.get("tag", "")).startswith("leader:")]
+    n = sum(1 for i in range(len(lead)) for j in range(i + 1, len(lead))
+            if OD._segs_cross(lead[i][0], lead[i][1], lead[j][0], lead[j][1]))
+    assert n <= 1

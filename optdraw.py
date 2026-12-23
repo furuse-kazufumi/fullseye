@@ -2115,7 +2115,8 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     間が *gap* × 高さ 以上あり、どの線も枠から *clearance* × 高さ 以上離れ(縁をかすめる線も避ける)、図の枠の
     内側にあること。元の位置から *leader_min* × 高さ より遠くへ、
     元の枠と重ならない所まで移した名前には、元の枠の中心から新しい枠の縁へ引き出し線(層 THIN、``tag`` は
-    ``leader:`` + 名前の tag)を引く。引き出し線もほかの文字を横切らない位置だけを選ぶ。
+    ``leader:`` + 名前の tag)を引く。引き出し線もほかの文字を横切らない位置だけを選ぶ。先に引いた引き出し線と
+    交わる位置は、交わらない位置が無い時だけ使う(置けない名前を出すより良い)。
 
     寸法の数字(``tag`` が ``dim:`` で始まる文字、*tags* に ``"dim:"`` を渡した時)は、自分の寸法線(角度の
     寸法は円弧)に沿ってだけ、近い順に ±1, ±2 … 歩ずらす。数字と線の間の距離は変えず、引き出し線も引かない。
@@ -2240,6 +2241,7 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                 if placed is None:
                     failed.append(i)
                     continue
+            crossing = None
             for k in range(1, max_steps + 1):
                 if placed:
                     break
@@ -2258,9 +2260,15 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                             continue
                         if any(_segs_cross(leader[0], leader[1], *x["points"][:2]) for x in leaders
                                if str(x.get("tag", "")).startswith("leader:")):
-                            continue                        # 引き出し線どうしを交えない(PC-068 FOLDED-3)
+                            # 引き出し線どうしを交えない(FOLDED-3)。交わらない位置が無い時だけ、
+                            # 最初に見つけた交わる位置を使う(置けない名前を出さない、R102_FOLDED-1)
+                            if crossing is None:
+                                crossing = (cand, q, leader, [])
+                            continue
                     placed = (cand, q, leader, [])
                     break
+            if placed is None:
+                placed = crossing
             if placed is None:
                 failed.append(i)
                 continue
