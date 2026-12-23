@@ -46,6 +46,25 @@ def _front_stop_reference(targets, radius, image_mm, field, object_mm, index):
     return back[:, :2] + image_mm * out[:, :2] / out[:, 2, None]
 
 
+def _back_stop_reference(targets, front_radius, back_radius, thickness, front_ap, index):
+    # 軸上平行光束は子午面内にある / An axial collimated bundle stays in each ray's meridional plane.
+    back = _on_sphere(targets, back_radius)
+    back_height = np.linalg.norm(targets, axis=1)
+    axis = targets / np.where(back_height == 0.0, 1.0, back_height)[:, None]
+    low, high = np.zeros_like(back_height), np.full_like(back_height, front_ap)
+    incoming = np.broadcast_to([0.0, 0.0, 1.0], back.shape)
+    for _ in range(50):
+        height = (low + high) / 2.0
+        front = _on_sphere(height[:, None] * axis, front_radius)
+        glass = _refract(incoming, (front - [0.0, 0.0, front_radius]) / front_radius, 1.0 / index)
+        y = height + (thickness + back[:, 2] - front[:, 2]) * np.sum(glass[:, :2] * axis, axis=1) / glass[:, 2]
+        low, high = np.where(y < back_height, height, low), np.where(y >= back_height, height, high)
+    assert np.all(height < front_ap)
+    np.testing.assert_allclose(y, back_height, atol=1e-12, rtol=0)
+    out = _refract(glass, (back - [0.0, 0.0, back_radius]) / back_radius, index)
+    return back[:, :2] + (80.0 - back[:, 2, None]) * out[:, :2] / out[:, 2, None]
+
+
 def _lens(radius, ap, image_mm):
     return [{"R": radius, "t": 5.0, "n": "BK7", "ap": ap, "label": "L1"},
             {"R": math.inf, "t": image_mm, "n": 1.0}]
@@ -135,3 +154,18 @@ def test_distant_finite_stop_rim(object_mm, field, ap, fill):
     first_leg = np.linalg.norm(bundle["points"][moved, 1] - bundle["points"][moved, 0], axis=1)
     object_leg = np.linalg.norm(_on_sphere(targets[moved], 51.68) - [*field, -object_mm], axis=1)
     np.testing.assert_allclose(first_leg + bundle["opl0"][moved], object_leg, atol=2e-9, rtol=0)
+
+
+@pytest.mark.parametrize("fill", [1.0, 1.0 - 1e-9], ids=["rim", "inside"])
+@pytest.mark.parametrize("rings", [3, 4, 6])
+@pytest.mark.parametrize("front_r,back_r,thickness,front_ap,back_ap", [
+    (60.0, -45.0, 5.0, 14.0, 10.0),
+    (100.0, -100.0, 8.0, 26.0, 24.0),
+])
+def test_axial_collimated_back_stop_rim(front_r, back_r, thickness, front_ap, back_ap, rings, fill):
+    rows = [{"R": front_r, "t": thickness, "n": "BK7", "ap": front_ap},
+            {"R": back_r, "t": 80.0, "n": 1.0, "ap": back_ap, "label": "S"}]
+    system = R3.noncoaxial_system(rows, stop="S")
+    targets = _pupil_targets(back_ap, rings, fill)
+    expected = _back_stop_reference(targets, front_r, back_r, thickness, front_ap, RT.refractive_index("BK7"))
+    _assert_spot(system, rings, fill, targets, expected)
