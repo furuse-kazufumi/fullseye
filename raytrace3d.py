@@ -760,13 +760,37 @@ def _stop_xy(sysd, P, D, layout=None):
 
 def _aim(sysd, targets, field, layout=None, z_ref=0.0, iters=30):
     """各光線を絞りの局所の点 *targets* (N,2) へ狙う(ベクトル化した Newton 法、差分のヤコビアン)。"""
+    lay = layout if layout is not None else _layout(sysd)
+    result = _aim_newton(sysd, targets, field, lay, z_ref, iters)
+    failed = ~result[-1]
+    if np.any(failed):
+        mirrors = [lay["poses"][k] for k, r in enumerate(sysd["records"][:sysd["stop"]])
+                   if r["kind"] == "surface" and r["reflect"]]
+        if mirrors:
+            retry = _aim_newton(sysd, np.asarray(targets)[failed], field, lay, z_ref, iters, mirrors)
+            recovered = retry[-1]
+            replace = np.flatnonzero(failed)[recovered]
+            for original, replacement in zip(result, retry):
+                original[replace] = replacement[recovered]
+    return result
+
+
+def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=()):
     tg = np.asarray(targets, float)
-    ap = sysd["records"][sysd["stop"]]["ap"]
+    stop = sysd["records"][sysd["stop"]]
+    ap = stop["ap"]
     # 初期値: 絞りの点を大域へ置き、光線の向き(無限遠)か物点(有限)から基準面 z_ref へ直線で引き戻す
     #   (絞りの前の面の屈折は無視 —— 偏心した絞りでも最初の光線が絞りに当たるように)
-    lay0 = layout if layout is not None else _layout(sysd)
-    Rs, os_ = lay0["poses"][sysd["stop"]]
-    T = np.stack([tg[:, 0], tg[:, 1], np.zeros(len(tg))], 1) @ Rs.T + os_
+    Rs, os_ = layout["poses"][sysd["stop"]]
+    sag = np.zeros(len(tg))
+    if mirrors:
+        c = 0.0 if stop["R"] == INF else 1.0 / stop["R"]
+        sag = RT._sag(np.sum(tg * tg, axis=1), c, stop["k"], stop["asph"])
+    T = np.stack([tg[:, 0], tg[:, 1], sag], 1) @ Rs.T + os_
+    # 鏡を逆順に展開 (曲面鏡は頂点の接平面で近似) / Unfold in reverse order using each mirror's vertex plane.
+    for Rm, off in reversed(mirrors):
+        n = Rm[:, 2]
+        T -= 2.0 * ((T - off) @ n)[:, None] * n
     fr = _object_frame(sysd)
     if fr is not None:
         T = (T - fr[1]) @ fr[0]
@@ -799,6 +823,18 @@ def _aim(sysd, targets, field, layout=None, z_ref=0.0, iters=30):
             sx = (d * e[:, 0] - b * e[:, 1]) / det
             sy = (-c * e[:, 0] + a * e[:, 1]) / det
         good = np.isfinite(sx) & np.isfinite(sy)
+        if mirrors and np.any(ok & good):
+            # 無効な Newton ステップを縮めて再試行 / Backtrack when a trial step loses the stop.
+            active = np.flatnonzero(ok & good)
+            for _ in range(8):
+                p, v, _ = _launch_xy(sysd, X[active] - sx[active], Y[active] - sy[active], field, z_ref)
+                lost = ~np.all(np.isfinite(_stop_xy(sysd, p, v, layout)), axis=1)
+                active = active[lost]
+                if not len(active):
+                    break
+                sx[active] *= 0.5
+                sy[active] *= 0.5
+            good[active] = False
         ok &= good
         X = np.where(good, X - sx, X)
         Y = np.where(good, Y - sy, Y)
