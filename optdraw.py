@@ -2323,12 +2323,50 @@ def svg_entities(text):
 # --------------------------------------------------------------------------- #
 # 6. 画像(任意依存 matplotlib)
 # --------------------------------------------------------------------------- #
+#: drawing_raster の既定の字(matplotlib に同梱の等幅)。英字・数字・記号の図はこれで描く。
+_RASTER_FAMILY = "DejaVu Sans Mono"
+
+
+def _raster_font_for(text, default_path):
+    """``drawing_raster`` で *text* を描くフォントのファイル。既定の字(*default_path*)で描けるなら None。
+
+    既定のフォントに字が無い時だけ、``annotate`` のフォントの候補(固定順)から、字が**全部ある**最初の
+    フォントを返す。どれにも無い字・組版(libraqm)が要る文字(matplotlib は字の並べ替えをしない)は、
+    豆腐や崩れた字を描かずに ValueError。英字の図は今と同じフォントで描くので、画素も変わらない。
+    """
+    import annotate
+    text = str(text)
+    if all(ord(ch) < 128 for ch in text):
+        return None
+    op = "drawing_raster"
+    if annotate._needs_shaping(text):
+        raise ValueError("%s: the text %r needs complex shaping (Indic, Arabic, Hebrew, Thai, ...), which "
+                         "matplotlib does not do — the letters would be reordered or broken. Use drawing_svg "
+                         "(a browser shapes it) or write the text in a script that needs no shaping" % (op, text[:24]))
+    _, _, ImageFont = annotate._pil()
+    paths = ([default_path] if default_path else []) + list(annotate.FONT_CANDIDATES + annotate.FONT_FALLBACKS)
+    for i, path in enumerate(paths):
+        try:
+            font = ImageFont.truetype(path, 24)
+        except OSError:
+            continue
+        if not annotate._missing_glyphs(font, text):
+            return None if i == 0 and default_path else path
+    raise ValueError("%s: no installed font has every glyph of %r — it would be drawn as blank boxes. Install a "
+                     "font that covers it (Debian/Ubuntu: apt-get install fonts-noto-cjk) or use drawing_svg"
+                     % (op, text[:24]))
+
+
 def drawing_raster(drawing, dpi=150):
     """図を RGB の画像(uint8、(H, W, 3))にする(``rgbimage``)—— matplotlib(任意依存)で、紙の大きさ × *dpi*。
 
     縮尺どおりの紙の大きさ(``frame`` × ``scale``)で描くので、*dpi* = 25.4 なら 1 画素 = 紙の 1 mm。線の太さは
     層の紙の mm、一点鎖線と破線も層どおり。PNG に保存するなら ``imgio`` か PIL で書く。matplotlib が無ければ
     ImportError(``pip install matplotlib``)。
+
+    文字は matplotlib に同梱の DejaVu Sans Mono で描く。その字に無い文字(日本語の題名など)は、``annotate`` の
+    フォントの候補から字が全部あるフォントを選んで描く。どのフォントにも無い字と、組版の要る文字(デーヴァナー
+    ガリー・アラビア文字など。matplotlib は字を並べ替えない)は、豆腐や崩れた字を描かずに ValueError。
     """
     op = "drawing_raster"
     _drawing(drawing, op)
@@ -2356,6 +2394,17 @@ def drawing_raster(drawing, dpi=150):
     ax.set_aspect("equal")
     ax.axis("off")
     pt_per_mm = 72.0 / 25.4
+    fonts = {}
+    if any(e["type"] == "text" and any(ord(ch) >= 128 for ch in e["text"]) for e in drawing["entities"]):
+        from matplotlib import font_manager
+        try:
+            default_path = font_manager.findfont(font_manager.FontProperties(family=_RASTER_FAMILY),
+                                                 fallback_to_default=False)
+        except ValueError:                                    # pragma: no cover - 同梱のはず
+            default_path = None
+        for e in drawing["entities"]:
+            if e["type"] == "text" and e["text"] not in fonts:
+                fonts[e["text"]] = _raster_font_for(e["text"], default_path)
     for e in drawing["entities"]:
         lw, _, lt, color = LAYERS[e["layer"]]
         ls = "-"
@@ -2384,9 +2433,15 @@ def drawing_raster(drawing, dpi=150):
                              ls=ls))
         else:
             ha = {"left": "left", "center": "center", "right": "right"}[e.get("align", "left")]
-            ax.text(e["at"][0], e["at"][1], e["text"], fontsize=e["height"] * s * pt_per_mm / CAP_EM,
-                    ha=ha, va="baseline", rotation=e.get("angle", 0.0), rotation_mode="anchor", color=color,
-                    family="DejaVu Sans Mono")
+            size = e["height"] * s * pt_per_mm / CAP_EM
+            path = fonts.get(e["text"])
+            if path is None:
+                ax.text(e["at"][0], e["at"][1], e["text"], fontsize=size, ha=ha, va="baseline",
+                        rotation=e.get("angle", 0.0), rotation_mode="anchor", color=color, family=_RASTER_FAMILY)
+            else:
+                ax.text(e["at"][0], e["at"][1], e["text"], ha=ha, va="baseline", rotation=e.get("angle", 0.0),
+                        rotation_mode="anchor", color=color,
+                        fontproperties=font_manager.FontProperties(fname=path, size=size))
     canvas.draw()
     img = np.asarray(canvas.buffer_rgba())[:, :, :3].copy()
     return img
