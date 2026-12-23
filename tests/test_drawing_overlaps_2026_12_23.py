@@ -376,10 +376,12 @@ def test_dimension_texts_slide_along_their_own_dimension_line(kind):
     assert OD.drawing_overlaps(o)["issues"] == []
     assert o["dimensions"] == d["dimensions"]
     for m in rec["moved"]:
-        assert m["leader"] is None
         own = [e for e in d["entities"] if e.get("tag") == m["tag"] and e["type"] in ("line", "arc")]
         assert len(own) == 1
         f = own[0]
+        # 引き出し線は、弧から外へ離した角度の数字を弧に結ぶ線だけ(PC-067 F2)
+        assert m["leader"] is None or (f["type"] == "arc" and np.linalg.norm(
+            np.asarray(m["leader"][0]) - np.asarray(f["center"])) == pytest.approx(f["r"]))
         if f["type"] == "line":
             a, b = f["points"]
             assert _line_dist(m["to"], a, b) == pytest.approx(_line_dist(m["from"], a, b), abs=1e-9)
@@ -390,7 +392,8 @@ def test_dimension_texts_slide_along_their_own_dimension_line(kind):
         else:                                   # 円弧に沿うか、円弧から外へ離す(第99回)
             c = np.asarray(f["center"])
             assert np.linalg.norm(np.asarray(m["to"]) - c) >= np.linalg.norm(np.asarray(m["from"]) - c) - 1e-9
-    assert not [e for e in o["entities"] if str(e.get("tag", "")).startswith("leader:")]
+    assert len([e for e in o["entities"] if str(e.get("tag", "")).startswith("leader:")]) == \
+        sum(1 for m in rec["moved"] if m["leader"])
 
 
 def test_dimension_texts_without_collisions_stay():
@@ -456,8 +459,9 @@ def test_dimension_texts_do_not_cross_the_work_plane(kind):
         arc = [e for e in d["entities"] if e.get("tag") == m["tag"] and e["type"] == "arc"]
         if arc:
             r = np.linalg.norm(np.asarray(m["to"]) - np.asarray(arc[0]["center"]))
+            st = 0.6 * before[m["tag"]]["height"]      # 文字 8 つ分を歩(既定 0.6 × 高さ)に切り上げた所まで
             assert r <= np.linalg.norm(np.asarray(m["from"]) - np.asarray(arc[0]["center"])) \
-                + 8.0 * before[m["tag"]]["height"] + 1e-9
+                + 8.0 * before[m["tag"]]["height"] + st + 1e-9
 
 
 def _epi(tilt, thick, t):
@@ -621,3 +625,21 @@ def test_a_dimension_text_blocked_on_the_first_pass_is_placed_on_the_second():
     d = OD.vision_setup_drawing(_setup_bar(30.0, 20.0, 60.0))
     o = OD.drawing_declutter(d, tags=("dim:",))               # 既定の on_fail="raise" で例外にならない
     assert not o["meta"]["declutter"]["unplaced"]
+
+
+@pytest.mark.parametrize("radius,height,wd", [(60.0, 40.0, 200.0), (30.0, 20.0, 60.0), (90.0, 80.0, 120.0)])
+def test_an_angle_text_moved_off_its_arc_has_no_other_line_between_or_is_linked(radius, height, wd):
+    # PC-067 F2: 弧から外へ離した角度の数字と弧の間に H・WD の寸法線が入り、ほかの寸法の値に見えた
+    d = OD.vision_setup_drawing(_setup_bar(radius, height, wd))
+    o = OD.drawing_declutter(d, tags=("dim:",), on_fail="keep")
+    segs = [(a, b) for e in o["entities"] if e["type"] != "text" and e.get("tag") != "frame"
+            and not str(e.get("tag", "")).startswith("leader:") for a, b in OD._segments(e)]
+    for m in o["meta"]["declutter"]["moved"]:
+        arc = [e for e in o["entities"] if e.get("tag") == m["tag"] and e["type"] == "arc"]
+        if not arc:
+            continue
+        te = next(e for e in o["entities"] if e["type"] == "text" and e.get("tag") == m["tag"])
+        if OD._off_arc_blocked(OD._text_box(te), arc[0], segs, te["height"]):
+            assert m["leader"] is not None, m["text"]
+            c = np.asarray(arc[0]["center"])
+            assert np.linalg.norm(np.asarray(m["leader"][0]) - c) == pytest.approx(arc[0]["r"])

@@ -2120,9 +2120,10 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     寸法の数字(``tag`` が ``dim:`` で始まる文字、*tags* に ``"dim:"`` を渡した時)は、自分の寸法線(角度の
     寸法は円弧)に沿ってだけ、近い順に ±1, ±2 … 歩ずらす。数字と線の間の距離は変えず、引き出し線も引かない。
     数字が線の端より外へ出た時は、端から数字の下まで寸法線を延ばす(同じ層・同じ ``tag`` の線を足す)。
-    角度の寸法は、弧の中で沿わせる位置、同じ角度で弧から外へ離す位置(文字の高さ 8 つ分まで)、弧を延ばす
-    位置(45° まで)の順に試す。1 回目に置けなかった文字は、ほかの文字を動かした後でもう一度試す(置けるか
-    どうかが文字の順に依らない)。どの寸法でも、数字を形体(層 PART・OUTLINE の線、作業面など)の向こう側へは
+    角度の寸法は、弧の中で沿わせる位置、同じ角度で弧から外へ離す位置(文字の高さ 8 つ分を歩に切り上げた所まで)、
+    弧を延ばす位置(45° まで)の順に試す。弧から外へ離した数字と弧の間にほかの線が入る位置は、ほかに置き場が
+    無い時だけ使い、弧から数字へ引き出し線を引く(数字がその線の寸法の値に見えないため)。1 回目に置けなかった
+    文字は、ほかの文字を動かした後でもう一度試す(置けるかどうかが文字の順に依らない)。どの寸法でも、数字を形体(層 PART・OUTLINE の線、作業面など)の向こう側へは
     出さない(寸法線の中点から数字までの間に、元の位置より多く形体の線が入る位置は使わない)。
 
     *anchors* は名前が指す点の一覧 ``[{"index", "point", "home"}]``(``index`` は名前の要素の番号、``point`` は
@@ -2214,6 +2215,8 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
             if str(e.get("tag", "")).startswith("dim:"):
                 # 寸法の数字は自分の寸法線(角度の寸法は円弧)に沿ってだけずらす。線の外へ出たら線を延ばす
                 dmid = _dim_mid(e, ents)
+                arc = next((f for f in ents if f.get("tag") == e.get("tag") and f["type"] == "arc"), None)
+                linked = None
                 for cand, q, extra in _dim_slides(e, ents, st):
                     if _text_conflicts(cand, q, others, segs, frame, clearance, gap):
                         continue
@@ -2222,8 +2225,18 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                     if any(_seg_hits_poly(a, b, _shrink_box(r, 0.15 * h)) for x in extra for a, b in _segments(x)
                            for r in others):
                         continue
+                    if arc is not None and _off_arc_blocked(q, arc, segs, h):
+                        # 弧から外へ離した数字と弧の間にほかの線が入る位置は、ほかに置き場が無い時だけ、
+                        # 弧から数字へ引き出し線を引いて使う(どの弧の値か分かるように、PC-067 F2)
+                        if linked is None:
+                            ln = _arc_link(q, arc)
+                            if not any(_seg_hits_poly(ln[0], ln[1], _shrink_box(r, 0.15 * h)) for r in others):
+                                linked = (cand, q, ln, extra)
+                        continue
                     placed = (cand, q, None, extra)
                     break
+                if placed is None and linked is not None:
+                    placed = linked
                 if placed is None:
                     failed.append(i)
                     continue
@@ -2467,7 +2480,7 @@ def _dim_slides(e, ents, st):
                     cands.append((0, k, sgn, phi, rr))
                 elif min(rel - span, 360.0 - rel) <= 45.0:          # 弧を延ばすのは 45° まで
                     cands.append((2, k, sgn, phi, rr))
-        for k in range(1, int(math.ceil(8.0 * float(e["height"]) / st)) + 1):   # 外へは文字 8 つ分まで
+        for k in range(1, int(math.ceil(8.0 * float(e["height"]) / st)) + 1):   # 外へは文字 8 つ分まで(歩は切り上げ)
             cands.append((1, k, 1.0, phi0, rr + k * st))
         cands.sort(key=lambda x: (x[0], x[1], -x[2]))
         for cat, k, sgn, phi, r in cands:
@@ -2482,6 +2495,33 @@ def _dim_slides(e, ents, st):
                 else:
                     extra.append(dict(f, start_deg=phi % 360.0, end_deg=a0 % 360.0))
             yield cand, q, extra
+
+
+def _off_arc_blocked(q, arc, segs, h):
+    """角度の数字の枠 *q* を円弧 *arc* から外へ離した時、弧と数字の間にほかの線が入るか。
+
+    数字の枠の中心から円の中心へ向かう線が、弧の半径に届くまでの間に横切る線(寸法線・補助線・形体の線)を
+    数える。間に線が入ると、数字がその線の寸法の値に見える。弧の近く(文字の高さの半分以内)の数字は数えない。
+    """
+    c = np.asarray(arc["center"], float)
+    m = q.mean(axis=0)
+    v = m - c
+    d = float(np.hypot(*v))
+    r = float(arc["r"])
+    if d <= r + 0.5 * h:
+        return False
+    p0 = c + v * (r / d)
+    return _ncross(p0, m, segs) > 0
+
+
+def _arc_link(q, arc):
+    """円弧 *arc* から外へ離した角度の数字(枠 *q*)へ、弧の上の点から数字の枠の縁まで引く線。"""
+    c = np.asarray(arc["center"], float)
+    m = q.mean(axis=0)
+    v = m - c
+    p0 = c + v * (float(arc["r"]) / float(np.hypot(*v)))
+    end = _leader_end(q, p0, m)
+    return [[float(p0[0]), float(p0[1])], [float(end[0]), float(end[1])]]
 
 
 def _dim_mid(e, ents):
