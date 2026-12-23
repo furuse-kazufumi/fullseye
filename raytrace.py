@@ -709,6 +709,22 @@ def _paraxial_model(system, wavelength_um=None):
     return c, t_signed, n
 
 
+def _paraxial_index_ratio(system):
+    """無限遠物体の角度から像高への屈折率補正。 / Index factor for angular fields at infinity."""
+    if system["object_mm"] != INF:
+        return 1.0
+    # EFL は光の進行方向を基準とした像側焦点距離。 / Rear EFL uses the image index magnitude.
+    _, _, n = _paraxial_model(system)
+    return float(n[0] / abs(n[-1]))
+
+
+def _paraxial_image_height(para, field, obj_inf, index_ratio):
+    """理想像高（符号付き）。 / Signed ideal image height for an angular field or object height."""
+    if obj_inf:
+        return index_ratio * para["efl"] * math.tan(math.radians(field))
+    return para["magnification"] * field
+
+
 def _paraxial_power(system):
     """Power 1/f of each ideal-lens surface (0 for the others) for :func:`_trace_paraxial`."""
     return np.array([0.0 if s.get("f") is None else 1.0 / s["f"] for s in system["surfaces"]])
@@ -1356,6 +1372,15 @@ def _launch_stop_aimed(system, px, py, field, para, pupil_fill=1.0, wavelength_u
     return P, D, opl0, ok
 
 
+def _finite_pupil_directions(origin, x, y, pupil_z):
+    """物点から有限入射瞳を通る順方向。 / Forward directions along the lines from an object point to the pupil."""
+    target = np.stack([x, y, np.full(len(x), pupil_z)], 1)
+    directions = target - origin
+    if pupil_z < origin[2]:
+        directions = -directions
+    return directions / np.linalg.norm(directions, axis=1, keepdims=True)
+
+
 def _launch(system, px, py, field, para, pupil_fill=1.0):
     """Object-space origins/directions for normalised pupil coords at one field."""
     obj = system["object_mm"]
@@ -1381,12 +1406,7 @@ def _launch(system, px, py, field, para, pupil_fill=1.0):
         opl0 = system["index_object"] * np.sum(P * D, axis=1)
     else:
         P0 = np.array([0.0, field, -obj])
-        target = np.stack([X, Y, np.full(len(px), ep_z)], 1)
-        D = target - P0
-        # 瞳が物点より後方でも光線はレンズに向ける。 / Follow the pupil line towards the lens.
-        if ep_z < -obj:
-            D = -D
-        D = D / np.linalg.norm(D, axis=1, keepdims=True)
+        D = _finite_pupil_directions(P0, X, Y, ep_z)
         P = np.tile(P0, (len(px), 1))
         opl0 = np.zeros(len(px))
     return P, D, opl0
