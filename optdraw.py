@@ -1360,7 +1360,8 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
         tb = _draw_sag_table(sh, x0, tb, side, sf, tab, hrow, th)
     sh.poly([(x0, tb), (x0 + 3 * col, tb), (x0 + 3 * col, tb - 3.2 * hrow), (x0, tb - 3.2 * hrow)], "FRAME",
             closed=True, tag="titleblock")
-    sh.text((x0 + sh.p(2.0), tb - hrow), title or "LENS ELEMENT %d" % (element + 1), height=sh.p(TEXT_H),
+    name = title or "LENS ELEMENT %d" % (element + 1)
+    sh.text((x0 + sh.p(2.0), tb - hrow), name, height=_fit_height(name, sh.p(TEXT_H), 3 * col - sh.p(4.0)),
             tag="titleblock:name")
     sh.text((x0 + sh.p(2.0), tb - 2.4 * hrow), "ISO 10110   UNITS mm   SCALE %s   SHEET 1/1" % _scale_label(s),
             height=th, tag="titleblock:info")
@@ -1550,7 +1551,8 @@ def _cemented_drawing(system, grp, element, tolerances, outer_diameter_mm, clear
             tb = _draw_sag_table(sh, x0, tb, k + 1, surf[i], tab, hrow, th)
     sh.poly([(x0, tb), (x0 + sh.p(186.0), tb), (x0 + sh.p(186.0), tb - 3.2 * hrow), (x0, tb - 3.2 * hrow)],
             "FRAME", closed=True, tag="titleblock")
-    sh.text((x0 + sh.p(2.0), tb - hrow), title or "CEMENTED GROUP %d" % (element + 1), height=sh.p(TEXT_H),
+    name = title or "CEMENTED GROUP %d" % (element + 1)
+    sh.text((x0 + sh.p(2.0), tb - hrow), name, height=_fit_height(name, sh.p(TEXT_H), sh.p(186.0) - sh.p(4.0)),
             tag="titleblock:name")
     sh.text((x0 + sh.p(2.0), tb - 2.4 * hrow), "ISO 10110   UNITS mm   SCALE %s   SHEET 1/1" % _scale_label(s),
             height=th, tag="titleblock:info")
@@ -1883,6 +1885,16 @@ def _esc(s):
 _DESCENDERS = frozenset("gjpqy()[]{}|,;_")
 #: 下がりの深さ(em)。DejaVu Sans Mono の値。
 _DESCENT_EM = 0.24
+
+
+def _fit_height(text, height, width):
+    """表題欄の題名の字の高さ。等幅の字送りで *width* [mm] に収まらない長さの時だけ、収まるまで縮める。
+
+    収まる題名は *height* のまま返すので、今までの図は変わらない。
+    """
+    w = _text_box({"at": (0.0, 0.0), "text": text, "height": height})
+    tw = float(w[1, 0] - w[0, 0])
+    return height if tw <= width else height * width / tw
 
 
 def _text_box(e, inset=0.0):

@@ -131,9 +131,7 @@ _KNOWN = {
         ('text_overlap', "label:F'", 'dim:IMH'),
     },
     'element_cooke0': set(),
-    'element_long_title': {
-        ('text_crosses_line', 'titleblock:name', 'titleblock'),
-    },
+    'element_long_title': set(),
     'folded_epi': {
         ('text_crosses_line', 'label:surface', 'stop'),
         ('text_overlap', 'label:surface', 'label:surface'),
@@ -318,3 +316,35 @@ def test_declutter_false_gives_the_old_layout():
     assert "declutter" not in raw["meta"]
     pairs = {(i["text"], i["other_text"]) for i in OD.drawing_overlaps(raw)["issues"] if i["kind"] == "text_overlap"}
     assert pairs == {("BS:front", "L2"), ("BS:back", "S5")}
+
+
+# ---- 表題欄の題名(第96回): 長い題名だけ縮めて枠に収める ----
+
+def _name_entity(d):
+    return next(e for e in d["entities"] if e.get("tag") == "titleblock:name")
+
+
+@pytest.mark.parametrize("make", [
+    lambda t: OD.lens_element_drawing(_cooke(), element=0, title=t),
+    lambda t: OD.lens_element_drawing(RT.example_system("doublet"), element=0, title=t),
+], ids=["element", "cemented"])
+def test_a_long_title_is_shrunk_to_fit_the_title_block(make):
+    short = _name_entity(make(None))
+    for title in ("FRONT POSITIVE ELEMENT OF THE COOKE TRIPLET, PROTOTYPE LOT 2026-12",
+                  "試作ロット 2026-12 のクック三枚玉の前群の正レンズ(研磨の前の受け入れ検査と面精度の確認に使う図)"):
+        d = make(title)
+        name = _name_entity(d)
+        assert name["height"] < short["height"]
+        assert not [i for i in OD.drawing_overlaps(d)["issues"] if "titleblock:name" in (i["tag"], i["other_tag"])]
+        frame = next(e for e in d["entities"] if e.get("tag") == "titleblock")
+        right = max(p[0] for p in frame["points"])
+        assert OD._text_box(name)[:, 0].max() <= right
+
+
+def test_a_title_that_fits_keeps_its_height():
+    a = _name_entity(OD.lens_element_drawing(_cooke(), element=0))
+    b = _name_entity(OD.lens_element_drawing(_cooke(), element=0, title="L1"))
+    assert a["height"] == b["height"] == pytest.approx(a["height"])
+    info = next(e for e in OD.lens_element_drawing(_cooke(), element=0)["entities"]
+                if e.get("tag") == "titleblock:info")
+    assert a["height"] > info["height"]
