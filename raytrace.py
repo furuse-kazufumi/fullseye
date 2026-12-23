@@ -2223,14 +2223,19 @@ def seidel_coefficients(system, field=None):
     H = n[0] * (uc_before[0] * ym[0] - um_before[0] * yc[0])
     rows = []
     tot = np.zeros(7)
+    dispersion_ratio = 0.0
     for i in range(len(c)):
         A = n[i] * (ym[i] * c[i] + um_before[i])
         Ab = n[i] * (yc[i] * c[i] + uc_before[i])
         dun = um_after[i] / n[i + 1] - um_before[i] / n[i]
         d1n = 1.0 / n[i + 1] - 1.0 / n[i]
-        dn_after = surf[i]["dn"] if not surf[i]["mirror"] else 0.0
-        dn_before = surf[i - 1]["dn"] if i > 0 and not surf[i - 1]["mirror"] else 0.0
-        ddn = dn_after / n[i + 1] - dn_before / n[i]
+        # 反射で n と δn の符号が変わっても比は同じ。 / Reflection flips both n and δn, preserving their ratio.
+        if surf[i]["mirror"]:
+            ddn = math.copysign(0.0, n[i + 1])
+        else:
+            next_ratio = surf[i]["dn"] / abs(n[i + 1])
+            ddn = next_ratio - dispersion_ratio
+            dispersion_ratio = next_ratio
         SI = -A * A * ym[i] * dun
         SII = -A * Ab * ym[i] * dun
         SIII = -Ab * Ab * ym[i] * dun
