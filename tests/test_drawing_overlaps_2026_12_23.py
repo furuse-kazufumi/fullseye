@@ -456,3 +456,23 @@ def test_dimension_texts_do_not_cross_the_work_plane(kind):
             r = np.linalg.norm(np.asarray(m["to"]) - np.asarray(arc[0]["center"]))
             assert r <= np.linalg.norm(np.asarray(m["from"]) - np.asarray(arc[0]["center"])) \
                 + 8.0 * before[m["tag"]]["height"] + 1e-9
+
+
+def _epi(tilt, thick, t):
+    return R3.noncoaxial_system([{"type": "plate", "thickness": thick, "n": "BK7", "tilt": (tilt, 0.0), "ap": 30.0,
+                                  "beamsplitter": 0.5, "branch": "transmit", "t": t, "label": "BS"},
+                                 {"R": 61.47, "t": 6.0, "n": "BK7", "ap": 12.5, "label": "L1"},
+                                 {"R": -44.64, "t": 2.5, "n": "SF2", "label": "L2"},
+                                 {"R": -129.94, "t": None, "n": 1.0}], stop="L1", object_mm=150.0, field=(0.0, 0.0))
+
+
+@pytest.mark.parametrize("tilt,thick,t", [(30.0, 3.0, 30.0), (20.0, 1.0, 5.0)])
+def test_re_placing_folded_names_never_adds_overlaps(tilt, thick, t):
+    # PC-066 L-1: 板の傾き 30°(と 20°・厚さ 1・間隔 5)で、置き直しが前の自動配置に無かった重なりを作っていた
+    s = _epi(tilt, thick, t)
+    raw = OD.noncoaxial_drawing(s, declutter=False)
+    plain = OD.drawing_declutter(raw, on_fail="keep")
+    d = OD.noncoaxial_drawing(s)
+    assert d["meta"]["declutter"]["unplaced"] == []
+    assert len(_label_issues(d)) <= len(_label_issues(plain))
+    assert _label_issues(d) == []

@@ -2102,7 +2102,8 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     引き出し線を引き、その線がほかの文字から 1 字(``CHAR_W`` × 高さ)以上離れる位置だけを使う。名前どうしは
     半字以上あける(隣の名前と続けて読まないため)。置き直す名前は、線(光線を含む)からも高さ × 0.3
     以上離す(*clearance* がそれより大きければ *clearance*)。置き直した
-    名前は ``moved`` に挙げる。どの名前も重なっていなければ何も動かさない。
+    名前は ``moved`` に挙げる。どの名前も重なっていなければ何も動かさない。置き直せない名前が 1 つでも出たら、
+    置き直しはやめて元の配置から上の普通のずらし方で置く(約束の守れない名前を残さない)。
 
     同じ図なら必ず同じ配置になる(乱数も反復の打ち切りも使わない)。どの候補でもぶつかる名前があれば、
     *on_fail* = ``"raise"``(既定)なら ValueError で名前を挙げ、``"keep"`` なら元の位置のまま残して
@@ -2146,7 +2147,16 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     if anc and any(_text_collides(ents[i], boxes[i], [q for j, q in boxes.items() if j != i], segs, frame,
                                   line_clear) for i in movable):
         before = {k: list(ents[k]["at"]) for k in anc}
+        saved = (dict(boxes), list(segs), {k: ents[k] for k in anc})
         placed_k, anc_leaders = _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_steps)
+        if len(placed_k) < len(anc):
+            # 置けない名前が出たら、置き直しをやめて元の配置から普通にずらす(約束の守れない名前を残さない、L-2)
+            boxes.clear()
+            boxes.update(saved[0])
+            segs[:] = saved[1]
+            for k, e0 in saved[2].items():
+                ents[k] = e0
+            placed_k, anc_leaders = [], {}
         for k in placed_k:
             if list(ents[k]["at"]) == before[k] and k not in anc_leaders:
                 continue
@@ -2424,6 +2434,16 @@ def _declutter_default(d, declutter, anchors=None):
     if not declutter:
         return d
     out = drawing_declutter(d, on_fail="keep", anchors=anchors)
+    if anchors:
+        # 置き直し(anchors)は、置き直さない自動配置より悪くしない: 置けない名前や名前の重なりが増える図では、
+        # 置き直さない結果を使う(PC-066 L-1)
+        plain = drawing_declutter(d, on_fail="keep")
+
+        def bad(x):
+            return (len(x["meta"]["declutter"]["unplaced"]),
+                    sum(1 for i in drawing_overlaps(x)["issues"] if str(i["tag"]).startswith("label:")))
+        if bad(out) > bad(plain):
+            out = plain
     rec = out["meta"]["declutter"]
     if not rec["moved"] and not rec["unplaced"]:
         return d
