@@ -361,7 +361,10 @@ def _expand(elements, wl, op):
 
 
 def _from_lens_system(system, op):
-    """``raytrace.lens_system`` の処方 → 素の記録。鏡の後は座標系が反転するので R・非球面・偏心 y・傾き y の符号を返す。"""
+    """``raytrace.lens_system`` の処方 → 素の記録。鏡の後は座標系が反転するので R・非球面・偏心 y・傾き y の符号を返す。
+
+    理想レンズの焦点距離を保持する / Ideal lenses retain their focal length.
+    """
     recs = []
     sign = 1.0
     system = RT._solved(system)
@@ -377,6 +380,8 @@ def _from_lens_system(system, op):
                      "n_value": s["n_value"], "ap": s["ap"], "mirror": bool(s["mirror"]), "beamsplitter": None,
                      "reflect": bool(s["mirror"]), "decenter": dec, "tilt": tilt, "coating": None,
                      "t": s["t"], "label": ""})
+        if s.get("f") is not None:
+            recs[-1]["f"] = s["f"]
         if s["mirror"]:
             sign = -sign
     return recs
@@ -572,7 +577,7 @@ def _media(sysd):
         if r["kind"] != "surface":
             continue
         before[k] = n
-        if not r["reflect"]:
+        if not r["reflect"] and "f" not in r:
             if r["n"] is None:
                 raise ValueError("record %d: a refracting surface needs n" % k)
             n = RT.refractive_index(r["n"], wl)
@@ -613,6 +618,7 @@ def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None
     valid = np.ones(N, bool)
     for (k, act, sense) in path:
         r = recs[k]
+        f = r.get("f")
         Rm, off = lay["poses"][k]
         c = 0.0 if r["R"] == INF else 1.0 / r["R"]
         Pl = (P - off) @ Rm
@@ -631,6 +637,12 @@ def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None
         if act == "reflect":
             Dn = Dl - 2.0 * np.sum(nrm * Dl, axis=1)[:, None] * nrm
             n_after = n_before
+        elif f is not None:
+            # 理想レンズの傾きの変化 / The ideal lens changes the transverse slope by -height/f.
+            n_after = n_before
+            dz = Dl[:, 2:3]
+            slope = Dl[:, :2] / np.abs(dz) - Q[:, :2] / f
+            Dn = np.concatenate([slope, np.where(dz >= 0.0, 1.0, -1.0)], axis=1)
         else:
             n_after = after[k] if sense > 0 else before[k]
             eta = n_before / n_after
@@ -640,6 +652,9 @@ def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None
             Dn = eta * Dl + (eta * cos_i - cos_t)[:, None] * nrm
         Dn = Dn / np.linalg.norm(Dn, axis=1, keepdims=True)
         opl += n_before * np.abs(t)
+        if f is not None and act != "reflect":
+            obj = sysd["object_mm"]
+            opl += RT._ideal_phase(Pl, Dl, Q, f, n_before, -obj if k == 0 and sense > 0 and obj != INF else None)
         Pg = Q @ Rm.T + off
         Dg = Dn @ Rm.T
         valid &= ~bad

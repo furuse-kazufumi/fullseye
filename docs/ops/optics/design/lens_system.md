@@ -43,8 +43,8 @@ Build a validated sequential prescription (the ``table`` every other op consumes
   quadratic phase ``−h²/(2f)`` at small ``h``; a first surface with a finite
   object uses that object and its Gaussian image instead), so spot, OPD and
   PSF analyses of an aberration-free lens read zero aberration. It adds no
-  Seidel terms and no dispersion, takes no mirror / conic / asph, and the
-  non-coaxial ``raytrace3d`` does not read it.
+  Seidel terms and no dispersion, takes no mirror / conic / asph, and retains
+  its power when converted by ``raytrace3d.noncoaxial_system``.
 * *stop*: index of the aperture-stop surface (default: the first surface).
   The stop's ``ap`` is the stop radius. If omitted, the smallest non-null
   aperture on any surface is used; an error is raised only if none exists.

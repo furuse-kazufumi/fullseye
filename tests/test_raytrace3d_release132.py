@@ -6,6 +6,7 @@ import math
 import numpy as np
 import pytest
 
+import raytrace as RT
 import raytrace3d as R3
 
 
@@ -112,3 +113,26 @@ def test_nc2_first_surface_sag_extends_upstream():
     ray = R3.noncoaxial_trace(system, rings=3)["fields"][0]
     assert (ray["n_rays"], ray["n_vignetted"]) == (37, 0)
     np.testing.assert_allclose(ray["image_xy"], np.asarray(R3._pupil(3)).T * ap, atol=1e-9, rtol=0)
+
+
+@pytest.mark.parametrize("field", [0.0, -5.0, 5.0])
+def test_nc3_ideal_lens_focus_and_signed_image_height(field):
+    source = RT.lens_system([{"f": 50.0, "t": None, "ap": 5.0}])
+    spot = R3.noncoaxial_spot(source, field=field, pupil_fill=0.9)
+    assert spot["image_mm"] == 50.0
+    assert spot["rms_radius"] < 1e-12
+    assert spot["chief_y"] == pytest.approx(50.0 * math.tan(math.radians(field)), abs=1e-12, rel=0)
+    assert spot["n_rays"] == 127
+
+
+@pytest.mark.parametrize("name", ["singlet", "doublet", "cooke"])
+def test_nc3_converted_glass_lenses_match_raytrace(name):
+    if name == "cooke":
+        from lensfile import lens_file_read
+        source = lens_file_read()["system"]
+    else:
+        source = RT.example_system(name)
+    spot = R3.noncoaxial_spot(source, field=5.0, rings=6)
+    ref = RT.spot_stats(source, field=5.0, rings=6)
+    assert (spot["n_rays"], spot["n_vignetted"]) == (ref["n_rays"], ref["n_vignetted"])
+    assert spot["rms_radius"] == pytest.approx(ref["rms_radius"], abs=1e-12, rel=0)
