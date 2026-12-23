@@ -59,6 +59,7 @@ import raytrace as RT
 __all__ = [
     "lens_section_drawing", "vision_setup_drawing", "lens_element_drawing", "noncoaxial_drawing",
     "drawing_svg", "drawing_dxf", "drawing_raster", "svg_entities", "dxf_entities",
+    "drawing_overlaps",
 ]
 
 #: 層 → (線の太さ [紙の mm], DXF の色番号 ACI, 線種, SVG の色)。太い線 : 細い線 = 2 : 1(ISO 128 / JIS Z 8114)。
@@ -1864,6 +1865,152 @@ def _f(v):
 
 def _esc(s):
     return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"))
+
+
+# --------------------------------------------------------------------------- #
+# 重なりの検査(文字どうし・文字と線・枠の外)
+# --------------------------------------------------------------------------- #
+#: 下へ伸びる字(これを含む文字だけ、字の枠を基準線の下へ伸ばす)。数字と大文字だけの寸法は伸ばさない。
+_DESCENDERS = frozenset("gjpqy()[]{}|,;_")
+#: 下がりの深さ(em)。DejaVu Sans Mono の値。
+_DESCENT_EM = 0.24
+
+
+def _text_box(e, inset=0.0):
+    """文字の外接枠(4 隅、実物の mm、反時計回り)。等幅で 1 字 = ``CHAR_W`` × 高さ、全角は 1 em。
+
+    *inset* [mm] を渡すと、4 辺をそれだけ内側へ寄せた枠(幅・高さが尽きたら中心の線)を返す。
+    """
+    import unicodedata
+    h = float(e["height"])
+    w = 0.0
+    for ch in e["text"]:
+        w += h / CAP_EM if unicodedata.east_asian_width(ch) in ("W", "F") else CHAR_W * h
+    x0 = {"left": 0.0, "center": -0.5 * w, "right": -w}[e.get("align", "left")]
+    dn = _DESCENT_EM * h / CAP_EM if any(ch in _DESCENDERS for ch in e["text"]) else 0.0
+    ix = min(float(inset), 0.5 * w)
+    iy = min(float(inset), 0.5 * (h + dn))
+    q = np.array([[x0 + ix, -dn + iy], [x0 + w - ix, -dn + iy], [x0 + w - ix, h - iy], [x0 + ix, h - iy]])
+    a = math.radians(float(e.get("angle", 0.0)))
+    rot = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
+    return q @ rot.T + np.asarray(e["at"], float)
+
+
+def _sat_depth(p, q):
+    """2 つの凸多角形の重なりの深さ(分離軸の上の最小の重なり、重ならなければ 0)。"""
+    depth = math.inf
+    for poly in (p, q):
+        for i in range(len(poly)):
+            d = poly[(i + 1) % len(poly)] - poly[i]
+            n = np.array([-d[1], d[0]])
+            ln = math.hypot(n[0], n[1])
+            if ln == 0.0:
+                continue
+            n = n / ln
+            a, b = p @ n, q @ n
+            ov = min(a.max(), b.max()) - max(a.min(), b.min())
+            if ov <= 0.0:
+                return 0.0
+            depth = min(depth, ov)
+    return 0.0 if depth == math.inf else float(depth)
+
+
+def _seg_hits_poly(a, b, q):
+    """線分 a-b が凸多角形 q(反時計回り)の内側を通るか(Cyrus–Beck の切り取り)。"""
+    a = np.asarray(a, float)
+    d = np.asarray(b, float) - a
+    t0, t1 = 0.0, 1.0
+    for i in range(len(q)):
+        e = q[(i + 1) % len(q)] - q[i]
+        n = np.array([-e[1], e[0]])                         # 反時計回りの多角形の内向きの法線
+        num = float(n @ (a - q[i]))
+        den = float(n @ d)
+        if den == 0.0:
+            if num < 0.0:
+                return False
+            continue
+        t = -num / den
+        if den > 0.0:
+            t0 = max(t0, t)
+        else:
+            t1 = min(t1, t)
+        if t0 > t1:
+            return False
+    return t1 - t0 > 1e-12
+
+
+def _segments(e):
+    t = e["type"]
+    if t == "line":
+        p = e["points"]
+        return [(p[0], p[1])]
+    if t == "polyline":
+        p = e["points"]
+        segs = list(zip(p[:-1], p[1:]))
+        if e.get("closed") and len(p) > 2:
+            segs.append((p[-1], p[0]))
+        return segs
+    if t in ("circle", "arc"):
+        c, r = e["center"], float(e["r"])
+        a0, a1 = (0.0, 360.0) if t == "circle" else (e["start_deg"], e["end_deg"])
+        if a1 <= a0:
+            a1 += 360.0
+        n = max(2, int(math.ceil((a1 - a0) / 5.0)))
+        ang = np.radians(np.linspace(a0, a1, n + 1))
+        pts = [(c[0] + r * math.cos(u), c[1] + r * math.sin(u)) for u in ang]
+        return list(zip(pts[:-1], pts[1:]))
+    return []
+
+
+def drawing_overlaps(drawing, text_gap=0.0, line_clear=0.15):
+    """図の重なりを表で返す(``table``)—— 描く前に、読めなくなる重なりを見つける検査。
+
+    文字の枠は等幅の字送り(``CHAR_W`` × 高さ、全角は 1 em)と字の高さから計算する(下へ伸びる字を含む
+    文字だけ、下がりの分を足す)。調べるのは 3 種類:
+
+    - ``text_overlap``: 2 つの文字の枠が重なる(重なりの深さが *text_gap* × 小さい方の高さを超える)。
+    - ``text_crosses_line``: 線(線分・折れ線・円・円弧)が文字の枠の内側を通る。枠の縁から
+      *line_clear* × 高さ の内側だけを見るので、寸法線の上に置いた数字や、文字の脇で止まる引き出し線は数えない。
+      図の外枠(``tag == "frame"``)は除く。表題欄の枠は数える(題名のはみ出しを見つけるため)。
+    - ``text_outside_frame``: 文字の枠が図の ``frame`` の外へ出る。
+
+    返り値: ``{"issues": [{"kind", "index", "tag", "text", "other_index", "other_tag", "other_text"}, ...],
+    "counts": {kind: 件数}}``。並びは要素の順で決まる(同じ図なら同じ表)。図は変えない。
+    """
+    op = "drawing_overlaps"
+    _drawing(drawing, op)
+    text_gap = _num(text_gap, "text_gap", op)
+    line_clear = _num(line_clear, "line_clear", op)
+    if text_gap < 0.0 or line_clear < 0.0:
+        raise ValueError("%s: text_gap and line_clear must be >= 0" % op)
+    ents = drawing["entities"]
+    texts = [(i, e, _text_box(e)) for i, e in enumerate(ents) if e["type"] == "text" and e["text"].strip()]
+    issues = []
+
+    def add(kind, i, e, j=None, f=None):
+        issues.append({"kind": kind, "index": i, "tag": e.get("tag", ""), "text": e["text"],
+                       "other_index": j, "other_tag": None if f is None else f.get("tag", ""),
+                       "other_text": None if f is None or f["type"] != "text" else f["text"]})
+
+    fx0, fy0, fx1, fy1 = (float(v) for v in drawing["frame"])
+    eps = 1e-9
+    for k, (i, e, q) in enumerate(texts):
+        if q[:, 0].min() < fx0 - eps or q[:, 0].max() > fx1 + eps or q[:, 1].min() < fy0 - eps or q[:, 1].max() > fy1 + eps:
+            add("text_outside_frame", i, e)
+        for j, f, r in texts[k + 1:]:
+            if _sat_depth(q, r) > text_gap * min(float(e["height"]), float(f["height"])):
+                add("text_overlap", i, e, j, f)
+    for i, e, q in texts:
+        inner = _text_box(e, line_clear * float(e["height"]))
+        for j, f in enumerate(ents):
+            if f["type"] == "text" or f.get("tag") == "frame":
+                continue
+            if any(_seg_hits_poly(a, b, inner) for a, b in _segments(f)):
+                add("text_crosses_line", i, e, j, f)
+    counts = {}
+    for it in issues:
+        counts[it["kind"]] = counts.get(it["kind"], 0) + 1
+    return {"issues": issues, "counts": counts}
 
 
 def drawing_svg(drawing):
