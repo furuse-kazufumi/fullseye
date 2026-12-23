@@ -385,9 +385,9 @@ def test_dimension_texts_slide_along_their_own_dimension_line(kind):
                 if x.get("tag") == m["tag"]:
                     for p in x["points"]:
                         assert _line_dist(p, a, b) == pytest.approx(0.0, abs=1e-9)
-        else:
+        else:                                   # 円弧に沿うか、円弧から外へ離す(第99回)
             c = np.asarray(f["center"])
-            assert np.linalg.norm(np.asarray(m["to"]) - c) == pytest.approx(np.linalg.norm(np.asarray(m["from"]) - c))
+            assert np.linalg.norm(np.asarray(m["to"]) - c) >= np.linalg.norm(np.asarray(m["from"]) - c) - 1e-9
     assert not [e for e in o["entities"] if str(e.get("tag", "")).startswith("leader:")]
 
 
@@ -433,3 +433,26 @@ def test_re_placed_folded_names_keep_clear_of_the_rays():
         if e["type"] == "text" and e["tag"] == "label:surface" and e["text"] in moved:
             outer = OD._text_box(e, -0.3 * e["height"])
             assert not any(OD._seg_hits_poly(a, b, outer) for a, b in segs), e["text"]
+
+
+@pytest.mark.parametrize("kind", ["dome", "ring", "coaxial", "bar"])
+def test_dimension_texts_do_not_cross_the_work_plane(kind):
+    # 寸法の数字は、ずらしても作業面の線の向こう側へ出ない(第99回)。角度の数字は円弧から文字 8 つ分まで外へ
+    d = OD.vision_setup_drawing(_setup(kind))
+    o = OD.drawing_declutter(d, tags=("dim:",))
+    plane = next(e for e in d["entities"] if e.get("tag") == "side:work_plane")
+    (x0, y0), (x1, _) = plane["points"]
+    texts = {e["tag"]: e for e in o["entities"] if e["type"] == "text"}
+    before = {e["tag"]: e for e in d["entities"] if e["type"] == "text"}
+    for m in o["meta"]["declutter"]["moved"]:
+        c0 = OD._text_box(before[m["tag"]]).mean(axis=0)
+        c1 = OD._text_box(texts[m["tag"]]).mean(axis=0)
+        own = [e for e in d["entities"] if e.get("tag") == m["tag"] and e["type"] == "line"]
+        spans_plane = bool(own) and min(p[1] for p in own[0]["points"]) <= y0 <= max(p[1] for p in own[0]["points"])
+        if not spans_plane and min(c0[0], c1[0]) <= max(x0, x1) and max(c0[0], c1[0]) >= min(x0, x1):
+            assert (c0[1] - y0) * (c1[1] - y0) > 0 or abs(c0[1] - y0) < 1e-9, m["text"]
+        arc = [e for e in d["entities"] if e.get("tag") == m["tag"] and e["type"] == "arc"]
+        if arc:
+            r = np.linalg.norm(np.asarray(m["to"]) - np.asarray(arc[0]["center"]))
+            assert r <= np.linalg.norm(np.asarray(m["from"]) - np.asarray(arc[0]["center"])) \
+                + 8.0 * before[m["tag"]]["height"] + 1e-9

@@ -2091,6 +2091,9 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     寸法の数字(``tag`` が ``dim:`` で始まる文字、*tags* に ``"dim:"`` を渡した時)は、自分の寸法線(角度の
     寸法は円弧)に沿ってだけ、近い順に ±1, ±2 … 歩ずらす。数字と線の間の距離は変えず、引き出し線も引かない。
     数字が線の端より外へ出た時は、端から数字の下まで寸法線を延ばす(同じ層・同じ ``tag`` の線を足す)。
+    角度の寸法は、弧の中で沿わせる位置、同じ角度で弧から外へ離す位置(文字の高さ 8 つ分まで)、弧を延ばす
+    位置(45° まで)の順に試す。どの寸法でも、数字を形体(層 PART・OUTLINE の線、作業面など)の向こう側へは
+    出さない(寸法線の中点から数字までの間に、元の位置より多く形体の線が入る位置は使わない)。
 
     *anchors* は名前が指す点の一覧 ``[{"index", "point", "home"}]``(``index`` は名前の要素の番号、``point`` は
     面の端など名前が指す点、``home`` は名前のふつうの位置)。渡すと、どれかの名前が重なっている時に限り、
@@ -2131,6 +2134,8 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     segs = [(a, b) for e in ents if e["type"] != "text" and e.get("tag") != "frame" for a, b in _segments(e)]
     boxes = {i: _text_box(e) for i, e in enumerate(ents) if e["type"] == "text" and e["text"].strip()}
     dirs = ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (1, -1), (-1, -1))
+    solid = [(a, b) for x in ents if x["type"] != "text" and x.get("layer") in ("PART", "OUTLINE")
+             for a, b in _segments(x)]
     moved, unplaced, leaders = [], [], []
     moved_idx = set()
     anc = {}
@@ -2168,9 +2173,12 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
         placed = None
         if str(e.get("tag", "")).startswith("dim:"):
             # 寸法の数字は自分の寸法線(角度の寸法は円弧)に沿ってだけずらす。線の外へ出たら線を延ばす
+            dmid = _dim_mid(e, ents)
             for cand, q, extra in _dim_slides(e, ents, st):
                 if _text_conflicts(cand, q, others, segs, frame, clearance, gap):
                     continue
+                if _ncross(dmid, q.mean(axis=0), solid) > _ncross(dmid, old_box.mean(axis=0), solid):
+                    continue                            # 数字を形体(作業面・部品の輪郭)の向こう側へ出さない
                 if any(_seg_hits_poly(a, b, _shrink_box(r, 0.15 * h)) for x in extra for a, b in _segments(x)
                        for r in others):
                     continue
@@ -2322,20 +2330,61 @@ def _dim_slides(e, ents, st):
         span = (float(f["end_deg"]) - a0) % 360.0
         dphi = math.degrees(st / rr)
         n = int(min(200, math.ceil(180.0 / dphi)))
+        cands = []
+        # 円弧に沿う(弧の中、次に弧の外へ延ばす)候補と、同じ角度で円弧から外へ離す候補。弧の中を先に、
+        # 延ばす線の要らない外へ離す候補を次に、弧を延ばす候補を最後に試す
         for k in range(1, n + 1):
             for sgn in (1.0, -1.0):
                 phi = phi0 + sgn * k * dphi
-                p = c + rr * np.array([math.cos(math.radians(phi)), math.sin(math.radians(phi))])
-                cand = dict(e, at=[float(p[0]), float(p[1])])
-                q = _text_box(cand)
                 rel = (phi - a0) % 360.0
-                extra = []
-                if rel > span:
-                    if rel - span <= 0.5 * (360.0 - span):
-                        extra.append(dict(f, start_deg=(a0 + span) % 360.0, end_deg=phi % 360.0))
-                    else:
-                        extra.append(dict(f, start_deg=phi % 360.0, end_deg=a0 % 360.0))
-                yield cand, q, extra
+                if rel <= span:
+                    cands.append((0, k, sgn, phi, rr))
+                elif min(rel - span, 360.0 - rel) <= 45.0:          # 弧を延ばすのは 45° まで
+                    cands.append((2, k, sgn, phi, rr))
+        for k in range(1, int(math.ceil(8.0 * float(e["height"]) / st)) + 1):   # 外へは文字 8 つ分まで
+            cands.append((1, k, 1.0, phi0, rr + k * st))
+        cands.sort(key=lambda x: (x[0], x[1], -x[2]))
+        for cat, k, sgn, phi, r in cands:
+            p = c + r * np.array([math.cos(math.radians(phi)), math.sin(math.radians(phi))])
+            cand = dict(e, at=[float(p[0]), float(p[1])])
+            q = _text_box(cand)
+            extra = []
+            if cat == 2:
+                rel = (phi - a0) % 360.0
+                if rel - span <= 0.5 * (360.0 - span):
+                    extra.append(dict(f, start_deg=(a0 + span) % 360.0, end_deg=phi % 360.0))
+                else:
+                    extra.append(dict(f, start_deg=phi % 360.0, end_deg=a0 % 360.0))
+            yield cand, q, extra
+
+
+def _dim_mid(e, ents):
+    """寸法の数字 *e* の寸法線(円弧)の中点。見つからなければ数字の位置。"""
+    own = [f for f in ents if f.get("tag") == e.get("tag", "") and f["type"] in ("line", "arc")]
+    if len(own) != 1:
+        return np.asarray(e["at"], float)
+    f = own[0]
+    if f["type"] == "line":
+        return 0.5 * (np.asarray(f["points"][0], float) + np.asarray(f["points"][1], float))
+    a0 = float(f["start_deg"])
+    am = math.radians(a0 + 0.5 * ((float(f["end_deg"]) - a0) % 360.0))
+    return np.asarray(f["center"], float) + float(f["r"]) * np.array([math.cos(am), math.sin(am)])
+
+
+def _ncross(p, q, segs):
+    return sum(1 for c, d in segs if _segs_cross(p, q, c, d))
+
+
+def _segs_cross(a, b, c, d):
+    """線分 a-b と c-d が交わるか(端が相手の上に乗る時も交わると見る)。"""
+    a, b, c, d = (np.asarray(v, float) for v in (a, b, c, d))
+
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    d1, d2, d3, d4 = side(c, d, a), side(c, d, b), side(a, b, c), side(a, b, d)
+    if ((d1 > 0) != (d2 > 0)) and ((d3 > 0) != (d4 > 0)) and d1 * d2 < 0 and d3 * d4 < 0:
+        return True
+    return False
 
 
 def _seg_like(f, p, q):
