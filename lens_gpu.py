@@ -434,7 +434,8 @@ def paraxial_batch(lens):
     t_r = torch.cat([torch.flip(t, (-1,))[..., 1:], torch.zeros_like(t[..., :1])], -1)
     y_r, u_r = _ptrace(c_r, t_r, n_r, one, zero, None if pw is None else torch.flip(pw, (0,)))
     ffl = torch.where((u_r[..., -1].abs() > 1e-15) & (not afocal), y_r[..., -1] / u_r[..., -1], zero - INF)
-    pp_front = torch.where(torch.isfinite(efl), ffl + efl, zero - INF)
+    # 符号付きの焦点距離を物体側に換算。 / Convert the signed focal length to object space.
+    pp_front = torch.where(torch.isfinite(efl), ffl + efl * (n[..., 0] / n[..., -1]), zero - INF)
     stop = sysd["stop"]
     stop_r = lens.ap[stop]
     obj = sysd["object_mm"]
@@ -486,37 +487,36 @@ def paraxial_batch(lens):
     return out
 
 
-def _reference_image(lens):
+def _reference_image(lens, *, fallback="image_mm"):
     """``raytrace.trace_rays`` が既定で使う像面: ``image_mm`` → 最後の ``t`` → 設計波長の近軸像。(M, 1)。"""
     sysd = lens.system
     if sysd["image_mm"] is not None:
         return lens.tensor([[sysd["image_mm"]]]).expand(lens.M, 1)
     if not lens.t_none[-1]:
         return lens.t[:, -1:]
-    if sysd.get("afocal"):
+    if fallback == "image_mm" and sysd.get("afocal"):
         return torch.zeros((lens.M, 1), dtype=lens.dtype, device=lens.device)   # 射出は平行光: 読むのは角度
-    return paraxial_batch(_at_wavelengths(lens, [sysd["wavelength_um"]]))["image_mm"]
+    return paraxial_batch(_at_wavelengths(lens, [sysd["wavelength_um"]]))[fallback]
 
 
 def _chromatic_image(lens):
-    """``raytrace.chromatic_shift`` の基準像面(最後の候補が近軸像でなく BFL)。(M, 1)。"""
-    sysd = lens.system
-    if sysd["image_mm"] is not None or not lens.t_none[-1]:
-        return _reference_image(lens)
-    return paraxial_batch(_at_wavelengths(lens, [sysd["wavelength_um"]]))["bfl"]
+    """設計波長の基準像面。 / Reference image plane at the design wavelength (M, 1)."""
+    fallback = "bfl" if lens.system["object_mm"] == INF else "image_mm"
+    return _reference_image(lens, fallback=fallback)
 
 
 def paraxial_color(lens, field=None, image_mm=None):
     """近軸の色収差: ``efl`` ``bfl``(M, W)、``axial_color`` = BFL(最初) − BFL(最後)(M,)、
     ``chief_height``(基準像面の近軸主光線の高さ、M, W)、``lateral_color`` = 高さ(最初) − 高さ(最後)(M,)。
 
-    基準像面は ``chromatic_shift`` と同じ(*image_mm* > ``t`` > 設計波長の BFL)。主光線の傾きは
+    基準像面は *image_mm* > ``t`` > 設計波長の BFL。 / Reference plane defaults to the design-wavelength BFL.
+    主光線の傾きは
     無限物体で ``tan(field)``、有限物体で物体高 *field*。
     """
     sysd = lens.system
     field = sysd["field"] if field is None else RT._finite(field, "field")
     p = paraxial_batch(lens)
-    img = _chromatic_image(lens) if image_mm is None else lens.tensor([[float(image_mm)]]).expand(lens.M, 1)
+    img = _reference_image(lens, fallback="bfl") if image_mm is None else lens.tensor([[float(image_mm)]]).expand(lens.M, 1)
     # raytrace の主光線は物体側の単位傾き / 単位物体高に正規化されている
     scale = math.tan(math.radians(field)) if sysd["object_mm"] == INF else field
     h = scale * (p["chief_y"][..., -1] + p["chief_u"][..., -1] * img * lens.sign[-1])
@@ -857,6 +857,8 @@ def launch_batch(lens, px, py, field, para, pupil_fill=1.0):
     P0z = lens.tensor(-float(obj))
     dx, dy, dz = X, Y - P0y, ep_z - P0z
     nn = torch.sqrt(dx * dx + dy * dy + dz * dz)
+    # 物点より後ろの瞳でもレンズに向ける。 / Follow the pupil line towards the lens.
+    nn = torch.where(dz < 0.0, -nn, nn)
     return ((torch.zeros_like(X), P0y.expand_as(X), P0z.expand_as(X)), (dx / nn, dy / nn, dz / nn),
             torch.zeros_like(X))
 

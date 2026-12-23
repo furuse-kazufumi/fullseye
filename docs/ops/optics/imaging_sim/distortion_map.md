@@ -24,8 +24,9 @@ Real chief-ray height versus the paraxial one, and the remap grid (``table``).
 Fields (degrees for an object at infinity, object heights in mm otherwise)
 default to 9 values from the axis to the sensor corner
 (``hypot(H, W)/2 · pitch``). For each, the real chief ray is traced to the
-image plane (``r_real``) and compared with the ideal height ``f·tanθ``
-(or ``m·H``); ``distortion_pct = (r_real − r_ideal)/r_ideal · 100`` —
+image plane (``r_real``) and compared with ``(n_obj/n_img)·f·tanθ`` (or ``m·H``).
+Here ``f`` is the rear effective focal length. / ``f`` は像側の有効焦点距離。
+``distortion_pct = (r_real − r_ideal)/r_ideal · 100`` —
 negative is barrel. A radial polynomial ``r_real = r(1 + k1 r² + k2 r⁴ …)``
 (*order* even terms) is fitted and inverted on a dense table to build
 ``grid_rows`` / ``grid_cols`` — for every **real** sensor pixel, the
