@@ -125,29 +125,21 @@ def _difference_steps(value, h, low, high):
 
 
 def _damped_step(matrix, gradient, x, lower, upper):
-    """境界上で外向きの変位を禁止する。 / Disallow outward motion from an active bound."""
-    at_lower, at_upper = x <= lower, x >= upper
+    """上下限内で連成した変位を解く。 / Solve the coupled step within the variable bounds."""
+    low, high = lower - x, upper - x
     delta = np.linalg.solve(matrix, -gradient)
-    if not np.any((at_lower & (delta < 0)) | (at_upper & (delta > 0))):
+    if np.all((low <= delta) & (delta <= high)):
         return delta
 
-    # 境界が一つなら、その変数を固定して縮約系を解く。 / With one active bound, solve the reduced system directly.
-    if np.count_nonzero(at_lower | at_upper) == 1:
-        free = ~(at_lower | at_upper)
-        delta[~free] = 0.0
-        delta[free] = np.linalg.solve(matrix[np.ix_(free, free)], -gradient[free])
-        return delta
-
-    # 複数の境界では、連成で内向きに転じる変数もある。 / Coupling can turn a step inward at another bound.
     from scipy.optimize import lsq_linear
 
-    free = ~(at_lower & at_upper)
-    delta.fill(0.0)
+    # 固定変数を消去し、残りは変位の上下限を含めて解く。 / Eliminate fixed variables and solve within the remaining step limits.
+    free = low < high
+    delta[~free] = low[~free]
     if np.any(free):
         factor = np.linalg.cholesky(matrix[np.ix_(free, free)])
-        rhs = np.linalg.solve(factor, -gradient[free])
-        limits = (np.where(at_lower[free], 0.0, -INF), np.where(at_upper[free], 0.0, INF))
-        result = lsq_linear(factor.T, rhs, bounds=limits, method="bvls")
+        rhs = np.linalg.solve(factor, -gradient[free] - matrix[np.ix_(free, ~free)] @ delta[~free])
+        result = lsq_linear(factor.T, rhs, bounds=(low[free], high[free]), method="bvls")
         if not result.success:
             raise np.linalg.LinAlgError("bound-constrained LM step did not converge")
         delta[free] = result.x

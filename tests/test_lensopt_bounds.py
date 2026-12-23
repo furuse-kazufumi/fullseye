@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """上限での差分の回帰テスト。 / Regression tests for finite differences at upper bounds."""
 
+import numpy as np
 import pytest
 
 import lensmerit as LM
@@ -52,6 +53,32 @@ def test_inactive_bound_preserves_every_accepted_merit(device):
     system = _air_gap(40.0)
     opts = dict(variables=["t1"], efl_target=0, device=device)
     assert LO.optimize_lens(system, max_thickness=60.0, **opts) == LO.optimize_lens(system, **opts)
+
+
+@pytest.mark.parametrize("start", [0.5, 1.0])
+def test_crossing_a_bound_recomputes_the_coupled_step(start):
+    matrix = np.array([[2.0, 1.0], [1.0, 2.0]])
+    gradient = np.array([4.0, -1.0])
+    x = np.array([start, 0.0])
+    upper = np.array([1.0, np.inf])
+    # 第1変数は下限、第2変数はそこでの停留点。 / At the first variable's lower bound, set the second gradient component to zero.
+    delta = LO._damped_step(matrix, gradient, x, np.array([0.0, -np.inf]), upper)
+    assert delta == pytest.approx([-start, (1.0 + start) / 2.0])
+
+
+@pytest.mark.parametrize("limit, min_radius, expected", [
+    (5.0, 1.0, 0.19730419), (10.0, 40.0, 0.17496552), (12.0, 1.0, 0.14318759),
+])
+def test_coupled_thickness_limits_converge_with_default_iterations(device, limit, min_radius, expected):
+    system = _air_gap(40.0)
+    result = LO.optimize_lens(system, ["R0", "R1", "R2", "R3", "t0", "t1", "t2"],
+                              min_radius=min_radius, max_thickness=limit, device=device)
+    # レビューの独立解。 / Reference from the independent review.
+    assert result["merit_final"] == pytest.approx(expected, abs=3e-7)
+    assert result["status"] == "converged"
+    thicknesses = [s["t"] for s in result["system"]["surfaces"][:3]]
+    assert len(thicknesses) == 3
+    assert all(0.5 <= value <= limit for value in thicknesses)
 
 
 def test_optimum_on_the_upper_bound_stays_there(device):
