@@ -1589,8 +1589,8 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
 
     名前(面・鏡・半透鏡・OBJ・IMA など)が、ほかの文字に重なるか線に横切られる時は、:func:`drawing_declutter`
     で空いている位置へずらす(*declutter* = True、既定)。その時は面の名前を全部、ふつうの位置(面の上の端の上)に
-    近い所へ置き直し、ふつうの位置から文字の高さ 1 つ分より離れた名前には、面の上の端から引き出し線を引く
-    (線はほかの文字から 1 字以上離す)。重なっていない図は前と同じ dict のまま。*declutter* = False で、
+    近い所へ置き直し、ふつうの位置から文字の高さ 1 つ分より離れた名前には、面の端(名前に近い方)から引き出し線を
+    引く(線はほかの文字から 1 字以上離す。名前は光線の束の中に置かない)。重なっていない図は前と同じ dict のまま。*declutter* = False で、
     名前を元の位置のまま描く(前の並び)。
     """
     op = "noncoaxial_drawing"
@@ -1750,8 +1750,9 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         surf_rec.append({"record": k, "label": lab, "vertex": o.tolist(), "semi_diameter": float(sd[k]),
                          "outer_radius": float(r_out[k]), "R": r["R"], "k": r["k"], "mirror": r["mirror"],
                          "beamsplitter": r["beamsplitter"], "normal": Rm[:, 2].tolist()})
+        low = pp[np.argmin(pp[:, 1])]
         anchors.append({"index": len(sh.ents), "point": [float(tip[0]), float(tip[1])],
-                        "home": [float(home[0]), float(home[1])]})
+                        "home": [float(home[0]), float(home[1])], "point2": [float(low[0]), float(low[1])]})
         sh.text((top[0], top[1]), lab, height=sh.p(TEXT_SMALL), align="center", tag="label:surface")
     for g in groups:
         for a, b in zip(g[:-1], g[1:]):
@@ -2096,13 +2097,14 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     出さない(寸法線の中点から数字までの間に、元の位置より多く形体の線が入る位置は使わない)。
 
     *anchors* は名前が指す点の一覧 ``[{"index", "point", "home"}]``(``index`` は名前の要素の番号、``point`` は
-    面の端など名前が指す点、``home`` は名前のふつうの位置)。渡すと、どれかの名前が重なっている時に限り、
+    面の端など名前が指す点、``home`` は名前のふつうの位置。任意の ``point2`` は面のもう一方の端で、引き出し線は
+    名前に近い方の端から引く)。渡すと、どれかの名前が重なっている時に限り、
     指す点のある名前を**全部**、ふつうの位置の左から順に、ふつうの位置に近い空いた所へ置き直す(図を組む時に
     上へ積まれた名前も)。ふつうの位置から文字の高さ 1 つ分より離れる名前には、指す点から名前の枠の縁まで
     引き出し線を引き、その線がほかの文字から 1 字(``CHAR_W`` × 高さ)以上離れる位置だけを使う。名前どうしは
     半字以上あける(隣の名前と続けて読まないため)。置き直す名前は、線(光線を含む)からも高さ × 0.3
-    以上離す(*clearance* がそれより大きければ *clearance*)。置き直した
-    名前は ``moved`` に挙げる。どの名前も重なっていなければ何も動かさない。置き直せない名前が 1 つでも出たら、
+    以上離す(*clearance* がそれより大きければ *clearance*)。光線の束(同じ視野の光線に挟まれた所)の中にも
+    置かない。引き出し線は光線を横切らない位置を先に使い、無い時だけ横切る線を使う。置き直した名前は ``moved`` に挙げる。どの名前も重なっていなければ何も動かさない。置き直せない名前が 1 つでも出たら、
     置き直しはやめて元の配置から上の普通のずらし方で置く(約束の守れない名前を残さない)。
 
     同じ図なら必ず同じ配置になる(乱数も反復の打ち切りも使わない)。どの候補でもぶつかる名前があれば、
@@ -2143,7 +2145,8 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     for a in anchors or ():
         k = int(a["index"])
         if k in movable:
-            anc[k] = (np.asarray(a["home"], float), np.asarray(a["point"], float))
+            anc[k] = (np.asarray(a["home"], float),
+                      [np.asarray(a[key], float) for key in ("point", "point2") if key in a])
     if anc and any(_text_collides(ents[i], boxes[i], [q for j, q in boxes.items() if j != i], segs, frame,
                                   line_clear) for i in movable):
         before = {k: list(ents[k]["at"]) for k in anc}
@@ -2255,6 +2258,38 @@ def _anchored_leader(q, tip, k, ents, boxes, h):
     return seg
 
 
+def _ray_bundles(ents):
+    """光線の束の領域(多角形の列): 同じ層(視野ごとの ``RAY_*``)の光線の折れ線を 2 本ずつ組み、片方の点の列と
+    もう片方の逆順の点の列をつないだ多角形。名前をこの中に置かないために使う。"""
+    by = {}
+    for e in ents:
+        if e["type"] == "polyline" and str(e.get("layer", "")).startswith("RAY") and len(e["points"]) >= 2:
+            by.setdefault(e["layer"], []).append([tuple(map(float, p)) for p in e["points"]])
+    polys = []
+    for rays in by.values():
+        for i in range(len(rays)):
+            for j in range(i + 1, len(rays)):
+                polys.append(rays[i] + rays[j][::-1])
+    return polys
+
+
+def _in_poly(pt, poly):
+    x, y = float(pt[0]), float(pt[1])
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
+
+
+def _in_bundle(q, bundles):
+    pts = list(q) + [q.mean(axis=0)]
+    return any(_in_poly(p, poly) for poly in bundles for p in pts)
+
+
 def _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_steps):
     """指す点のある名前を、ふつうの位置の左から順に、ふつうの位置に近い空いた所へ置き直す。
 
@@ -2262,6 +2297,8 @@ def _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_ste
     1 字以上離れる)を条件にする。置けない名前は元の位置に残す。返り値は (置き直した名前の番号, 引き出し線)。
     """
     order = sorted(anc, key=lambda k: (anc[k][0][0], anc[k][0][1], k))
+    bundles = _ray_bundles(ents)
+    ray_segs = [(a, b) for e in ents if str(e.get("layer", "")).startswith("RAY") for a, b in _segments(e)]
     pending = set(order)
     placed, leaders = [], {}
     for k in order:
@@ -2269,20 +2306,29 @@ def _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_ste
         e = ents[k]
         h = float(e["height"])
         st = step if step is not None else 0.6 * h
-        home, tip = anc[k]
+        home, tips = anc[k]
         live = {j: q for j, q in boxes.items() if j != k and j not in pending}
         others = list(live.values())
         offs = sorted(((i, j) for i in range(-max_steps, max_steps + 1) for j in range(-max_steps, max_steps + 1)),
                       key=lambda o: (o[0] * o[0] + o[1] * o[1], -o[1], o[0]))
-        for i, j in offs:
+        # 1 回目は光線を横切らない引き出し線だけ、置けなければ 2 回目は横切る線も使う
+        for strict, i, j in [(True, i, j) for i, j in offs] + [(False, i, j) for i, j in offs]:
             at = [float(home[0] + i * st), float(home[1] + j * st)]
             cand = dict(e, at=at)
             q = _text_box(cand)
             if _text_conflicts(cand, q, others, segs, frame, max(clearance, _ANCHOR_LINE_CLEAR), max(gap, 0.5 * CHAR_W)):
                 continue
+            if bundles and _in_bundle(q, bundles):
+                continue                                # 光線の束の中には置かない(PC-066 L-3)
             seg = None
             if math.hypot(at[0] - home[0], at[1] - home[1]) > h:
-                seg = _anchored_leader(q, tip, k, ents, live, h)
+                c = q.mean(axis=0)
+                for tip in sorted(tips, key=lambda p: float(np.hypot(*(p - c)))):   # 近い方の端から
+                    seg = _anchored_leader(q, tip, k, ents, live, h)
+                    if seg is not None and strict and any(_segs_cross(seg[0], seg[1], a, b) for a, b in ray_segs):
+                        seg = None                      # 光線を横切る引き出し線は使わない
+                    if seg is not None:
+                        break
                 if seg is None:
                     continue
             ents[k] = cand

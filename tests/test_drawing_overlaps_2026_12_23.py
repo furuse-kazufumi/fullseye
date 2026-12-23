@@ -405,8 +405,8 @@ def test_folded_labels_far_from_their_surface_get_a_leader_from_the_surface():
     d = OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter"))
     assert OD.drawing_overlaps(d)["issues"] == []
     texts = {e["text"]: e for e in d["entities"] if e["type"] == "text" and e["text"].strip()}
-    tops = [max(map(tuple, e["points"]), key=lambda p: p[1]) for e in raw["entities"]
-            if str(e.get("tag", "")).startswith("surface:")]
+    tops = [f(map(tuple, e["points"]), key=lambda p: p[1]) for e in raw["entities"]
+            if str(e.get("tag", "")).startswith("surface:") for f in (max, min)]   # 面の上の端か下の端
     got = {m["text"]: m["leader"] for m in d["meta"]["declutter"]["moved"] if m["leader"]}
     # 半透鏡の裏の名前と、レンズの間の面の名前(L2)は、線で面が分かる(PC-062・063)
     assert {"BS:back", "L2"} <= set(got)
@@ -476,3 +476,20 @@ def test_re_placing_folded_names_never_adds_overlaps(tilt, thick, t):
     assert d["meta"]["declutter"]["unplaced"] == []
     assert len(_label_issues(d)) <= len(_label_issues(plain))
     assert _label_issues(d) == []
+
+
+@pytest.mark.parametrize("rot", [0, 90, 180, 270])
+def test_re_placed_folded_names_are_not_inside_the_ray_bundle(rot):
+    # PC-066 L-3: S5(と回した図の L1)が光線の束の中に置かれ、引き出し線が周辺光線を横切っていた
+    d = OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter"), rotate_deg=rot)
+    bundles = OD._ray_bundles(d["entities"])
+    assert bundles
+    for e in d["entities"]:
+        if e["type"] == "text" and e["tag"] == "label:surface":
+            assert not OD._in_bundle(OD._text_box(e), bundles), (rot, e["text"])
+    if rot == 0:                                # 横向きの図では、どの引き出し線も光線を横切らない
+        rays = [(a, b) for e in d["entities"] if str(e.get("layer", "")).startswith("RAY") for a, b in OD._segments(e)]
+        for e in d["entities"]:
+            if str(e.get("tag", "")).startswith("leader:"):
+                (a, b) = e["points"]
+                assert not any(OD._segs_cross(a, b, c, f) for c, f in rays), e["tag"]
