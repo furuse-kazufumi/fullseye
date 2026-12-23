@@ -167,3 +167,31 @@ def test_nc4_default_arguments_keep_source_settings():
     assert R3.noncoaxial_system(source, object_mm=math.inf, wavelength_um=RT.WL_D,
                                index_object=1.0) == converted
     assert R3.noncoaxial_system(source, object_mm=250.0)["image_mm"] == source["image_mm"]
+
+
+@pytest.mark.parametrize("name,mode,factors", [
+    ("doublet", "stop", None), ("singlet", "stop", None),
+    ("doublet", "paraxial", [{"field": 5.0, "vdx": 0.06, "vdy": -0.08, "vcx": 0.2, "vcy": 0.25, "van": 12.0}]),
+])
+def test_nc5_converted_bundle_and_chief_match_raytrace(name, mode, factors):
+    source = RT.with_aiming(RT.example_system(name), mode, vignetting=factors)
+    system = R3.noncoaxial_system(source)
+    ref = RT.ray_bundle(source, field=5.0, rings=6)
+    want = RT.spot_stats(source, field=5.0, rings=6)
+    rays = R3.noncoaxial_trace(system, fields=5.0, rings=6)["fields"][0]
+    spot = R3.noncoaxial_spot(system, field=5.0, rings=6)
+    assert (spot["n_rays"], spot["n_vignetted"]) == (want["n_rays"], want["n_vignetted"])
+    assert spot["rms_radius"] == pytest.approx(want["rms_radius"], abs=1e-12, rel=0)
+    np.testing.assert_array_equal(rays["valid"], ref["valid"])
+    np.testing.assert_allclose(rays["image_xy"], ref["image_xy"], atol=1e-12, rtol=0)
+    np.testing.assert_allclose(rays["chief"]["image_xy"], ref["chief_xy"], atol=1e-12, rtol=0)
+    chief = RT.chief_ray(source, field=5.0)
+    np.testing.assert_allclose(rays["chief"]["points"], chief["points"], atol=1e-12, rtol=0)
+    np.testing.assert_allclose(R3._chief(system, (0.0, 5.0))["points"][0], chief["points"], atol=1e-12, rtol=0)
+
+
+@pytest.mark.parametrize("name,rms", [("doublet", 0.12606181257459986), ("singlet", 0.19487219624260857)])
+def test_nc5_unvignetted_paraxial_aim_is_unchanged(name, rms):
+    spot = R3.noncoaxial_spot(RT.example_system(name), field=5.0, rings=6)
+    assert (spot["n_rays"], spot["n_vignetted"]) == (108, 19)
+    assert spot["rms_radius"] == pytest.approx(rms, abs=1e-12, rel=0)

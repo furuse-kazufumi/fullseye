@@ -892,17 +892,22 @@ def _pupil(rings, kind="hexapolar"):
 
 
 def _bundle(sysd, field, rings=6, pupil_fill=1.0, kind="hexapolar", path=None, image_mm=None):
-    """視野 *field* の瞳を満たす束。共軸の処方から作った系は ``raytrace`` の打ち出し(近軸の入射瞳 + 主光線の補正)と
-    同じ光線を、それ以外は絞りの点を 1 本ずつ狙った光線を出す。"""
+    """視野の瞳を満たす束 / A pupil-filling bundle using the source's aiming mode for converted prescriptions."""
     px, py = _pupil(rings, kind)
     src = sysd["source"]
     lay = _layout(sysd, image_mm)
+    vig = None
     if src is not None and field[0] == 0.0 and src["object_mm"] == sysd["object_mm"] and \
             sysd["object_tilt"] == (0.0, 0.0):
         para = RT._para_at(src)
-        dpx, dpy = RT._chief_offset(src, field[1], para)
-        P, D, opl0 = RT._launch(src, px + dpx, py + dpy, field[1], para, pupil_fill)
-        ok = np.ones(len(px), bool)
+        vig = RT._vig_at(src, field[1])
+        qx, qy = px, py
+        if vig is not None:
+            qx, qy = RT._vig_forward(px, py, vig)
+            # ケラレ補正なしの主光線を末尾に足す / Append the unvignetted chief ray.
+            qx, qy = np.append(qx, 0.0), np.append(qy, 0.0)
+        P, D, opl0, ok, _ = RT._launch_pupil(src, qx, qy, field[1], para, pupil_fill, None,
+                                             RT._resolve_aim(src, None))
     else:
         ap = sysd["records"][sysd["stop"]]["ap"]
         tg = np.stack([px, py], 1) * ap * pupil_fill
@@ -911,9 +916,14 @@ def _bundle(sysd, field, rings=6, pupil_fill=1.0, kind="hexapolar", path=None, i
     tr["valid"] &= ok
     loc = tr["image_local"].copy()
     loc[~tr["valid"]] = np.nan
-    ic = int(np.argmin(px * px + py * py))
-    tr.update({"pupil": np.stack([px, py], 1), "opl0": opl0, "chief_index": ic, "image_xy": loc[:, :2],
-               "chief_xy": loc[ic, :2].copy(), "field": tuple(field)})
+    ic = -1 if vig is not None else int(np.argmin(px * px + py * py))
+    chief_points, chief_xy = tr["points"][ic], loc[ic, :2].copy()
+    if vig is not None:
+        for key in ("points", "dirs", "opl", "valid", "image_local"):
+            tr[key] = tr[key][:-1]
+        loc, opl0 = loc[:-1], opl0[:-1]
+    tr.update({"pupil": np.stack([px, py], 1), "opl0": opl0, "image_xy": loc[:, :2],
+               "chief_xy": chief_xy, "chief_points": chief_points, "field": tuple(field)})
     return tr
 
 
@@ -1092,9 +1102,8 @@ def noncoaxial_trace(system, fields=None, rings=4, pupil_fill=1.0, branch=None):
     out = []
     for f in _fields(sysd, fields, op):
         b = _bundle(sysd, f, rings=rings, pupil_fill=pf)
-        ic = b["chief_index"]
         out.append({"field": list(f), "image_xy": b["image_xy"], "valid": b["valid"],
-                    "points": b["points"], "chief": {"points": b["points"][ic], "image_xy": b["chief_xy"]},
+                    "points": b["points"], "chief": {"points": b["chief_points"], "image_xy": b["chief_xy"]},
                     "n_vignetted": int((~b["valid"]).sum()), "n_rays": int(b["valid"].sum())})
     return {"fields": out, "image_mm": _layout(sysd)["image_mm"], "stop": sysd["stop"]}
 
@@ -1128,12 +1137,11 @@ def _chief(sysd, f, layout=None, path=None):
     if sysd["source"] is not None and f[0] == 0.0 and sysd["object_tilt"] == (0.0, 0.0):
         src = sysd["source"]
         para = RT._para_at(src)
-        dpx, dpy = RT._chief_offset(src, f[1], para)
-        P, D, _ = RT._launch(src, np.array([dpx]), np.array([dpy]), f[1], para)
+        P, D, _, ok, _ = RT._launch_pupil(src, [0.0], [0.0], f[1], para, 1.0, None, RT._resolve_aim(src, None))
     else:
         P, D, _, ok = _aim(sysd, np.zeros((1, 2)), f, layout=layout)
-        if not ok[0]:
-            return None
+    if not ok[0]:
+        return None
     tr = _trace(sysd, P, D, path=path, layout=layout)
     if not tr["valid"][0]:
         return None
