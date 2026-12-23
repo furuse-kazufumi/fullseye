@@ -137,8 +137,9 @@ def fabry_perot_response(length_m: float = 3994.5, wavelength_nm: float = 1064.0
         ``linewidth_approx_hz`` = FSR/F、``pole_hz`` = 線幅の半分(共振器の極)、
         ``storage_time_s`` = 1/(2π·pole)、``power_gain`` = 共振での循環光量/入射光量
         = T₁/(1 − r₁r₂)²、``transmission_max`` = T₁T₂/(1 − r₁r₂)²、
-        ``reflection_min`` = 共振での反射率 ``((r₁ − r₂(1−ℓ₁... ))/(1 − r₁r₂))²`` の
-        損失なし形 ``((r₁ − r₂)/(1 − r₁r₂))²``、``r1`` / ``r2``、``round_trip_phase_per_hz``
+        ``reflection_min`` = 共振での反射率 ``((r₁ − r₂(1 − ℓ₁))/(1 − r₁r₂))²``
+        (ℓ₁ は入力鏡の強度損失 / ℓ₁ is the input mirror's power loss)、
+        ``r1`` / ``r2``、``round_trip_phase_per_hz``
         = 4πL/c、``mode_number`` = 2L/λ(共振の次数、参考値)。
 
     Notes
@@ -172,7 +173,7 @@ def fabry_perot_response(length_m: float = 3994.5, wavelength_nm: float = 1064.0
         "storage_time_s": float(1.0 / (2.0 * np.pi * pole)),
         "power_gain": float(T1 / (1.0 - rr) ** 2),
         "transmission_max": float(T1 * T2 / (1.0 - rr) ** 2),
-        "reflection_min": float(((r1 - r2) / (1.0 - rr)) ** 2),
+        "reflection_min": float(((r1 - r2 * (1.0 - float(itm_loss))) / (1.0 - rr)) ** 2),
         "r1": float(r1),
         "r2": float(r2),
         "round_trip_phase_per_hz": float(4.0 * np.pi * L / C_LIGHT),
