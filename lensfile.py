@@ -2131,8 +2131,10 @@ def _glass_key(g):
 def lens_file_write(prescription=None, system=None, path=None, encoding: str = "ascii") -> dict:
     """処方を、:func:`lens_file_read` と設計ソフトが読める ``.zmx`` のテキストに書く(``table``)。
 
-    *prescription* is the dict from :func:`lens_file_read` (``None``: the
-    bundled example). *system* — optional — is an edited ``raytrace.lens_system``
+    *prescription* is the dict from :func:`lens_file_read`. With ``prescription=None``,
+    the header comes from *system* when supplied and the bundled example when both
+    arguments are omitted. 処方を省略すると、指定した光学系からヘッダーを作ります。
+    *system* — optional — is an edited ``raytrace.lens_system``
     (for example the output of ``lensopt.optimize_lens``): its radii, thicknesses,
     conics, aspheric terms and media replace the prescription's surfaces while
     the fields, wavelengths, aperture type, comments and still-valid solves are
@@ -2169,10 +2171,14 @@ def lens_file_write(prescription=None, system=None, path=None, encoding: str = "
         lens_file_write(p, system=best, path="triplet_reoptimised.zmx")
     """
     op = "lens_file_write"
-    if prescription is None and system is not None and _is_nc(system):
+    if prescription is not None:
+        p = _check_prescription(prescription, op)
+    elif system is None:
+        p = lens_file_read(None)
+    elif _is_nc(system):
         p = _header_from_nc(system, op)
     else:
-        p = lens_file_read(None) if prescription is None else _check_prescription(prescription, op)
+        p = _prescription_from_system(system)
     if encoding not in ("ascii", "utf-16"):
         raise ValueError("%s: encoding must be 'ascii' or 'utf-16', got %r" % (op, encoding))
     sys_in = system if system is not None else p["system"]

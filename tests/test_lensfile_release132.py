@@ -166,3 +166,30 @@ def test_lf3_bytes_and_non_prescription_strings():
     assert result["surfaces"] == L.lens_file_read(SINGLET)["surfaces"]
     with pytest.raises(ValueError, match="neither an existing .zmx file nor prescription text"):
         L.lens_file_read("not_a_prescription.zmx")
+
+
+def _finite_infrared_singlet():
+    return RT.lens_system([{"R": 80.0, "t": 4.0, "n": 1.45, "ap": 6.0},
+                           {"R": -80.0, "t": None, "n": 1.0}],
+                          stop=0, object_mm=300.0, wavelength_um=1.55, field=2.0)
+
+
+def test_lf4_bare_coaxial_writer_uses_its_own_header():
+    text = L.lens_file_write(system=_finite_infrared_singlet())["text"]
+    p = L.lens_file_read(text)
+    assert [w["um"] for w in p["wavelengths"]] == [1.55]
+    assert p["primary"] == 0 and p["field_type"] == "object_height"
+    assert [(f["x"], f["y"]) for f in p["fields"]] == [(0.0, 2.0)]
+    assert p["system"]["object_mm"] == 300.0
+    assert not any(line.startswith(("NAME ", "NOTE ")) for line in text.splitlines())
+
+
+def test_lf4_default_and_explicit_prescription_headers():
+    p = L.lens_file_read()
+    default = L.lens_file_write()["text"]
+    assert default == L.lens_file_write(p)["text"]
+    edited = L.lens_file_write(p, system=_finite_infrared_singlet())["text"]
+    keys = ("NAME ", "NOTE ", "FTYP ", "XFLN ", "YFLN ", "FWGN ", "WAVM ", "PWAV ")
+    assert [line for line in edited.splitlines() if line.startswith(keys)] == [
+        line for line in default.splitlines() if line.startswith(keys)
+    ]
