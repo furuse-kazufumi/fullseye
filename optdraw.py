@@ -1588,8 +1588,9 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     ``surfaces`` / 光線の大域の折れ線 ``rays`` / ``image_center``。
 
     名前(面・鏡・半透鏡・OBJ・IMA など)が、ほかの文字に重なるか線に横切られる時は、:func:`drawing_declutter`
-    でその名前だけを空いている位置へずらす(*declutter* = True、既定)。重なっていない図は前と同じ dict のまま。
-    *declutter* = False で、名前を元の位置のまま描く(前の並び)。
+    でその名前だけを空いている位置へずらす(*declutter* = True、既定)。ずらした図では、ふつうの位置から文字の
+    高さ 1 つ分より離れた面の名前に、面の上の端から引き出し線を引く(ほかの文字を横切らない時)。重なっていない
+    図は前と同じ dict のまま。*declutter* = False で、名前を元の位置のまま描く(前の並び)。
     """
     op = "noncoaxial_drawing"
     import raytrace3d as R3
@@ -1712,6 +1713,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     # 面
     surf_rec = []
     placed = []
+    anchors = []
     ingroup = {k for g in groups for k in g}
     for k, j in pos.items():
         r = recs[k]
@@ -1735,8 +1737,10 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         lab = _ascii_label(r["label"], "S%d" % (j + 1))
         if r["beamsplitter"] is not None and "BS" not in lab:
             lab += " BS"
-        top = pp[np.argmax(pp[:, 1])].copy()
+        tip = pp[np.argmax(pp[:, 1])].copy()
+        top = tip.copy()
         top[1] += sh.p(3.0)
+        home = top.copy()
         wlab = CHAR_W * sh.p(TEXT_SMALL) * len(lab)
         for (lx, ly, lw) in placed:
             if abs(top[0] - lx) < 0.5 * (wlab + lw) + sh.p(1.0) and abs(top[1] - ly) < sh.p(1.8 * TEXT_SMALL):
@@ -1745,6 +1749,8 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         surf_rec.append({"record": k, "label": lab, "vertex": o.tolist(), "semi_diameter": float(sd[k]),
                          "outer_radius": float(r_out[k]), "R": r["R"], "k": r["k"], "mirror": r["mirror"],
                          "beamsplitter": r["beamsplitter"], "normal": Rm[:, 2].tolist()})
+        anchors.append({"index": len(sh.ents), "point": [float(tip[0]), float(tip[1])],
+                        "home": [float(home[0]), float(home[1])]})
         sh.text((top[0], top[1]), lab, height=sh.p(TEXT_SMALL), align="center", tag="label:surface")
     for g in groups:
         for a, b in zip(g[:-1], g[1:]):
@@ -1852,7 +1858,8 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
             "conventions": "horizontal = global z, vertical = global %s; mm" % ("y" if vi == 1 else "x")}
     title_lines = [title or "OPTICAL LAYOUT (FOLDED SYSTEM, VIEW %s)" % view.upper(),
                    "UNITS mm   SCALE " + _scale_label(s)]
-    return _declutter_default(_finish(sh, title or "noncoaxial_layout", values, meta, title_lines), declutter)
+    return _declutter_default(_finish(sh, title or "noncoaxial_layout", values, meta, title_lines), declutter,
+                              anchors)
 
 
 def _fringe(v):
@@ -2066,7 +2073,7 @@ def _text_collides(e, q, others, segs, frame, line_clear):
 
 
 def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.2, clearance=0.15,
-                      leader_min=2.0, on_fail="raise", line_clear=0.15):
+                      leader_min=2.0, on_fail="raise", line_clear=0.15, anchors=None):
     """名前の文字を、重ならない位置へずらした**新しい図**を返す(``table``)—— 任意で使う配置の部品。
 
     ずらすのは ``tag`` が *tags* のどれかで始まる文字(既定は断面図・折り返した系の名前 ``label:``)。ほかの
@@ -2083,6 +2090,12 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     寸法の数字(``tag`` が ``dim:`` で始まる文字、*tags* に ``"dim:"`` を渡した時)は、自分の寸法線(角度の
     寸法は円弧)に沿ってだけ、近い順に ±1, ±2 … 歩ずらす。数字と線の間の距離は変えず、引き出し線も引かない。
     数字が線の端より外へ出た時は、端から数字の下まで寸法線を延ばす(同じ層・同じ ``tag`` の線を足す)。
+
+    *anchors* は名前が指す点の一覧 ``[{"index", "point", "home"}]``(``index`` は名前の要素の番号、``point`` は
+    面の端など名前が指す点、``home`` は名前のふつうの位置)。渡すと、その名前の引き出し線は元の枠の中心からでは
+    なく *point* から引き、名前が *home* から文字の高さ 1 つ分より離れた所にあれば引く(動かした名前も、図を
+    組む時に上へ積まれて離れた名前も)。ほかの文字を横切る引き出し線は引かない(動かす名前ではその候補を
+    使わない)。引き出し線を足した動かさない名前は ``meta["declutter"]["led"]`` に挙げる。
 
     同じ図なら必ず同じ配置になる(乱数も反復の打ち切りも使わない)。どの候補でもぶつかる名前があれば、
     *on_fail* = ``"raise"``(既定)なら ValueError で名前を挙げ、``"keep"`` なら元の位置のまま残して
@@ -2114,7 +2127,13 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     segs = [(a, b) for e in ents if e["type"] != "text" and e.get("tag") != "frame" for a, b in _segments(e)]
     boxes = {i: _text_box(e) for i, e in enumerate(ents) if e["type"] == "text" and e["text"].strip()}
     dirs = ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (1, -1), (-1, -1))
-    moved, unplaced, leaders = [], [], []
+    moved, unplaced, leaders, led = [], [], [], []
+    moved_idx = set()
+    anc = {}
+    for a in anchors or ():
+        k = int(a["index"])
+        if k in movable:
+            anc[k] = (np.asarray(a["home"], float), np.asarray(a["point"], float))
     for i in movable:
         e = ents[i]
         h = float(e["height"])
@@ -2148,7 +2167,14 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                     continue
                 dist = math.hypot(cand["at"][0] - origin[0], cand["at"][1] - origin[1])
                 leader = None
-                if dist > leader_min * h and _sat_depth(old_box, q) == 0.0:
+                if i in anc:
+                    home, tip = anc[i]
+                    if math.hypot(cand["at"][0] - home[0], cand["at"][1] - home[1]) > h:
+                        end = _leader_end(q, tip, q.mean(axis=0))
+                        leader = [[float(tip[0]), float(tip[1])], [float(end[0]), float(end[1])]]
+                        if any(_seg_hits_poly(leader[0], leader[1], _shrink_box(r, 0.15 * h)) for r in others):
+                            continue
+                elif dist > leader_min * h and _sat_depth(old_box, q) == 0.0:
                     start = old_box.mean(axis=0)
                     end = _leader_end(q, start, q.mean(axis=0))
                     leader = [[float(start[0]), float(start[1])], [float(end[0]), float(end[1])]]
@@ -2164,18 +2190,34 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
         boxes[i] = q
         moved.append({"tag": e.get("tag", ""), "text": e["text"], "from": origin, "to": list(cand["at"]),
                       "leader": leader})
+        moved_idx.add(i)
         if leader is not None:
             leaders.append({"type": "line", "layer": "THIN", "points": leader, "tag": "leader:" + e.get("tag", "")})
             segs.append((leader[0], leader[1]))
         for x in extra:
             leaders.append(x)
             segs.extend(_segments(x))
+    for k, (home, tip) in sorted(anc.items()):
+        e = ents[k]
+        h = float(e["height"])
+        if k in moved_idx or math.hypot(e["at"][0] - home[0], e["at"][1] - home[1]) <= h:
+            continue
+        q = boxes[k]
+        end = _leader_end(q, tip, q.mean(axis=0))
+        seg = [[float(tip[0]), float(tip[1])], [float(end[0]), float(end[1])]]
+        if any(_seg_hits_poly(seg[0], seg[1], _shrink_box(r, 0.15 * h)) for j, r in boxes.items() if j != k):
+            continue
+        leaders.append({"type": "line", "layer": "THIN", "points": seg, "tag": "leader:" + e.get("tag", "")})
+        segs.append((seg[0], seg[1]))
+        led.append({"tag": e.get("tag", ""), "text": e["text"], "leader": seg})
     if unplaced and on_fail == "raise":
         raise ValueError("%s: no free place for %s — enlarge the sheet, lower gap / max_steps limits, or pass "
                          "on_fail='keep' to list them instead" % (op, ", ".join(repr(u["text"]) for u in unplaced)))
     ents.extend(leaders)
     meta = dict(out.get("meta") or {})
     meta["declutter"] = {"moved": moved, "unplaced": unplaced}
+    if anc:
+        meta["declutter"]["led"] = led
     out["meta"] = meta
     return out
 
@@ -2268,7 +2310,7 @@ def _leader_end(q, origin, centre):
     return a + d * min(1.0, t_in)
 
 
-def _declutter_default(d, declutter):
+def _declutter_default(d, declutter, anchors=None):
     """断面図・折り返した系の既定の仕上げ: 名前が重なる時だけ :func:`drawing_declutter` でずらす。
 
     名前が何ともぶつからない図は、:func:`drawing_declutter` を通さない時と**同じ dict**(``meta`` に
@@ -2277,7 +2319,7 @@ def _declutter_default(d, declutter):
     """
     if not declutter:
         return d
-    out = drawing_declutter(d, on_fail="keep")
+    out = drawing_declutter(d, on_fail="keep", anchors=anchors)
     rec = out["meta"]["declutter"]
     if not rec["moved"] and not rec["unplaced"]:
         return d

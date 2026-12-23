@@ -392,3 +392,25 @@ def test_dimension_texts_without_collisions_stay():
     o = OD.drawing_declutter(d, tags=("dim:",))
     assert o["meta"]["declutter"] == {"moved": [], "unplaced": []}
     assert o["entities"] == d["entities"]
+
+
+# ---- 折り返した系の名前の引き出し線(第97回): 面の端から引く ----
+
+def test_folded_labels_far_from_their_surface_get_a_leader_from_the_surface():
+    raw = OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter"), declutter=False)
+    d = OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter"))
+    assert OD.drawing_overlaps(d)["issues"] == []
+    leaders = {e["tag"]: e for e in d["entities"] if str(e.get("tag", "")).startswith("leader:")}
+    assert leaders
+    texts = {e["text"]: e for e in d["entities"] if e["type"] == "text" and e["tag"] == "label:surface"}
+    tops = [max(map(tuple, e["points"]), key=lambda p: p[1]) for e in raw["entities"]
+            if str(e.get("tag", "")).startswith("surface:")]
+    got = {m["text"]: m["leader"] for m in d["meta"]["declutter"]["moved"] if m["leader"]}
+    got.update({m["text"]: m["leader"] for m in d["meta"]["declutter"]["led"]})
+    assert {"BS:front", "BS:back"} <= set(got)
+    for name, seg in got.items():
+        assert any(abs(seg[0][0] - p[0]) < 1e-9 and abs(seg[0][1] - p[1]) < 1e-9 for p in tops), name
+        box = OD._text_box(texts[name])
+        assert box[:, 0].min() - 1e-9 <= seg[1][0] <= box[:, 0].max() + 1e-9
+    n = sum(1 for e in d["entities"] if str(e.get("tag", "")).startswith("leader:"))
+    assert n == len(got)
