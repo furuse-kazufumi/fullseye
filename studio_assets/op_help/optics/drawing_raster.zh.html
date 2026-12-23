@@ -7,6 +7,7 @@
 <p>把图渲染为 RGB 图像(uint8,(H, W, 3))(<code style="color:#22d3bf">rgbimage</code>)—— 使用 matplotlib(可选依赖),纸面大小 × *dpi*。</p>
 <p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
 <p>縮尺どおりの紙の大きさ(<code style="color:#22d3bf">frame</code> × <code style="color:#22d3bf">scale</code>)で描くので、*dpi* = 25.4 なら 1 画素 = 紙の 1 mm。線の太さは層の紙の mm、一点鎖線と破線も層どおり。PNG に保存するなら <code style="color:#22d3bf">imgio</code> か PIL で書く。matplotlib が無ければ ImportError(<code style="color:#22d3bf">pip install matplotlib</code>)。</p>
+<p>文字は matplotlib に同梱の DejaVu Sans Mono で描く。その字に無い文字(日本語の題名など)は、<code style="color:#22d3bf">annotate</code> のフォントの候補から字が全部あるフォントを選んで描く。どのフォントにも無い字と、組版の要る文字(デーヴァナーガリー・アラビア文字など。matplotlib は字を並べ替えない)は、豆腐や崩れた字を描かずに ValueError。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">该族通用的输入契约(fail-closed)</h3>
 <p>optics 的每个算子都先校验输入再计算(不让任何东西无声通过):</p>
 <p style="margin:2px 0 2px 12px">• <b>单位写进参数名</b> —— <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。把 mm 和 µm 弄混不会崩溃,而是给出「看着合理却是错的答案」,所以用命名来防。这里绝不从数值大小去猜单位。</p>
