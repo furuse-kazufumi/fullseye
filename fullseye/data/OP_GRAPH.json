@@ -25384,8 +25384,8 @@
       "parameter_schema": [
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -46222,8 +46222,8 @@
       "parameter_schema": [
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -46327,8 +46327,8 @@
       "parameter_schema": [
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -46575,8 +46575,8 @@
       "parameter_schema": [
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -124412,8 +124412,8 @@
       "parameter_schema": [
         {
           "name": "value",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -128031,8 +128031,8 @@
         },
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -138343,8 +138343,8 @@
         },
         {
           "name": "width",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -138352,8 +138352,8 @@
         },
         {
           "name": "height",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -144718,8 +144718,8 @@
       "parameter_schema": [
         {
           "name": "i",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -144727,8 +144727,8 @@
         },
         {
           "name": "j",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -144736,8 +144736,8 @@
         },
         {
           "name": "seed",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -144825,8 +144825,8 @@
       "parameter_schema": [
         {
           "name": "i",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -144834,8 +144834,8 @@
         },
         {
           "name": "j",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -144843,8 +144843,8 @@
         },
         {
           "name": "seed",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -206723,8 +206723,8 @@
       "parameter_schema": [
         {
           "name": "index",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -245432,8 +245432,8 @@
       "parameter_schema": [
         {
           "name": "index",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -246460,8 +246460,8 @@
       "parameter_schema": [
         {
           "name": "k",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -255528,8 +255528,8 @@
       "parameter_schema": [
         {
           "name": "n_heads",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -255538,8 +255538,8 @@
         },
         {
           "name": "n_kv_heads",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",

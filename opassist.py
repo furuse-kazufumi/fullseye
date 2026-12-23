@@ -171,6 +171,16 @@ _CHOICE_LITERAL = {
     ("thin_film_rgb", "polarization"): ("unpolarized", "s", "p"),
 }
 
+#: 見本に使える公開の候補 / Published choices for required text samples.
+_TEXT_SAMPLE_CHOICES = {
+    ("blob_select", "feature"): ("blob2d", "FEATURE_KEYS"),
+    ("driver_style", "kind"): ("drivetraffic", "DRIVER_KINDS"),
+    ("load_asset", "name"): ("driveworld", "ASSETS"),
+    ("sign_image", "kind"): ("roadjp", "SIGN_KINDS"),
+    ("sign_mesh", "kind"): ("roadjp", "SIGN_KINDS"),
+    ("sign_params", "kind"): ("roadjp", "SIGN_KINDS"),
+}
+
 #: **プリセット** = 実在の設定に名前を付けたもの。数値を知らなくても試せるための導線。
 #: 出典は各 op の docstring(CD/DVD/BD のピッチ、実硝材、材質の n,k)。
 PRESETS: dict[str, dict[str, dict[str, Any]]] = {
@@ -622,7 +632,7 @@ def param_spec(op_name: str) -> list[dict]:
         spec["required"] = p.default is inspect.Parameter.empty
         choices = _choices_for(op_name, p.name)
         declared = None
-        if p.default is None:
+        if default is None:
             declared = _annotation_kind(p.annotation) or _documented_kind(spec["doc"])
         if is_path:
             spec["kind"] = "text"                      # 書き先のパス名(サンプルは発明しない)
@@ -802,8 +812,10 @@ def _sample_value(spec: dict):
     import numpy as np
     c = spec.get("container") or {}
     role, shape = c.get("role"), c.get("shape") or ()
-    if spec["kind"] == "choice":
-        return (spec.get("choices") or ["default"])[0]
+    if spec["kind"] in ("choice", "text"):
+        return next(iter(spec.get("choices") or ()), None)
+    if spec["kind"] in ("mapping", "callable", "text_list"):
+        return None
     if role == "shape":
         return (64, 64)
     if role == "bounds":
@@ -823,8 +835,6 @@ def _sample_value(spec: dict):
         return tuple([1.0] * shape[0]) if spec["kind"] == "number" else tuple([1] * shape[0])
     if spec["kind"] == "bool":
         return False
-    if spec["kind"] == "text":
-        return ""
     return 1.0 if spec["kind"] == "number" else 1
 
 
@@ -833,6 +843,10 @@ def sample_input(op_name: str):
 
     データ引数は宣言 sort に応じた最小の種を作る。作れない sort は ``None`` を入れて
     返す(黙って別の型を渡すより、埋められなかったことが見える方がよい)。
+
+    有効な値の分からない必須引数は省く。
+    Return runnable example arguments when seeds are available. Omit required parameters
+    with no known example, so the caller can supply a value.
     """
     import numpy as np
 
@@ -900,8 +914,24 @@ def sample_input(op_name: str):
                 maker = seeds.get(spec.get("sort"))
             args.append(maker() if maker is not None else None)
         elif spec["required"]:
-            # 書き先のパス名は発明しない —— None を渡し、op が「path is None — pass a file path」と言う。
-            kwargs[spec["name"]] = None if (writes_file and spec["name"] in _PATH_PARAMS) else _sample_value(spec)
+            name = spec["name"]
+            if writes_file and name in _PATH_PARAMS:
+                # 書き先は利用者が指定 / Keep the write destination unset.
+                kwargs[name] = None
+                continue
+            key = (_ledger_key(op_name), name)
+            source = _TEXT_SAMPLE_CHOICES.get(key)
+            if source is not None:
+                spec = dict(spec, choices=getattr(importlib.import_module(source[0]), source[1]))
+            value = _sample_value(spec)
+            if key in {("register_light", "maker"), ("register_light", "model")}:
+                # 既存の見本と同じキー / Preserve the catalogue key of the previous example.
+                value = "1.0"
+            if value is not None:
+                kwargs[name] = value
+    if _ledger_key(op_name) == "blob_select":
+        # 見本では最初の領域を除く / The sample excludes the first labelled region.
+        kwargs["vmin"] = 2
     return args, kwargs
 
 
