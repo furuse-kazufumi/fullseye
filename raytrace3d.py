@@ -80,6 +80,7 @@ _REV = np.diag([1.0, -1.0, -1.0])
 _MAX_RECORDS = 400
 #: 像面に届いたと見なす、像面の法線方向の方向余弦の下限(これ以下は像面とほぼ平行 = 89.94° 超)。
 _MIN_DZ = 1e-3
+_APERTURE_EDGE = 1.0 + 1e-12
 _MAX_RAYS = 20000
 _KINDS = ("surface", "break", "return")
 _SURFACE_KEYS = frozenset(("type", "R", "t", "n", "k", "ap", "mirror", "decenter", "tilt", "asph",
@@ -611,11 +612,14 @@ def _nominal_path(sysd):
 # --------------------------------------------------------------------------- #
 # 追跡の核
 # --------------------------------------------------------------------------- #
-def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None, apertures=True):
+def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None, apertures=True,
+           *, stop_xy=False):
     """光線 (P, D) を経路 *path*(記録の番号・働き・向き)に沿って像面まで追う。
 
     ``raytrace.trace_rays`` と同じ演算(局所へ ``(P − o) @ R``、``_intersect_surface``、法線を入射に向けて
     反転、屈折 ``η D + (η cos i − cos t) N``・反射 ``D − 2(N·D)N``、正規化、大域へ ``Q @ Rᵀ + o``)。
+
+    ``stop_xy`` は絞りの開口判定に使う局所座標を返す。 / Return the local aperture coordinates when ``stop_xy`` is set.
     """
     if path is None:
         path = _nominal_path(sysd)
@@ -647,7 +651,7 @@ def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None
         Q = Pl + t[:, None] * Dl
         if apertures and r["ap"] is not None:
             rr = np.hypot(Q[:, 0], Q[:, 1])
-            bad |= rr > r["ap"] * (1.0 + 1e-12)
+            bad |= rr > r["ap"] * _APERTURE_EDGE
         nrm = RT._surface_normal(Q, c, r["k"], r["asph"])
         flip = np.sum(nrm * Dl, axis=1) > 0
         nrm[flip] *= -1.0
@@ -668,6 +672,10 @@ def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None
             bad |= sin2_t > 1.0
             cos_t = np.sqrt(np.clip(1.0 - sin2_t, 0.0, None))
             Dn = eta * Dl + (eta * cos_i - cos_t)[:, None] * nrm
+        if stop_xy and k == sysd["stop"]:
+            # 開口判定と同じ局所点 / Return the local point used by the aperture test.
+            Q[~valid | bad] = np.nan
+            return Q[:, :2]
         Dn = Dn / np.linalg.norm(Dn, axis=1, keepdims=True)
         opl += n_before * np.abs(t)
         if f is not None and act != "reflect":
@@ -747,19 +755,29 @@ def _object_frame(sysd):
     return (F, o) if moved else None
 
 
-def _launch_xy(sysd, X, Y, field, z_ref=0.0, layout=None):
+def _launch_xy(sysd, X, Y, field, z_ref=0.0, layout=None, *, rebase=False):
     """物体空間の座標系の基準面 z = z_ref の点 (X, Y) を通る光線(無限遠なら視野の方向、有限なら物点から)。
 
     物体空間の座標系は、最初の面より前に座標の切り替えがあればそれを当てたもの(照明の枝のように横から入る系)。
     無ければ大域そのもの(共軸の処方の打ち出しは raytrace と同じ数になる)。
     """
     P, D, opl0 = _launch_local(sysd, X, Y, field, z_ref)
+    object_origins = None
+    if rebase and len(P):
+        z0 = min(z_ref, 0.0) - max(10.0, abs(z_ref) + 1.0)
+        if z0 > P[0, 2]:
+            # 物点からの長い積算を避ける / Form the nearby origin from the reference-plane point.
+            object_origins = P
+            travel = (z0 - P[:, 2]) / D[:, 2]
+            P = np.column_stack((X, Y, np.full(len(X), z0)))
+            P[:, :2] += ((z0 - z_ref) / D[:, 2])[:, None] * D[:, :2]
+            opl0 = travel * float(sysd["index_object"])  # 省略した光路 / Omitted optical path.
     fr = _object_frame(sysd)
     if fr is not None:
         F, o = fr
         P = P @ F.T + o
         D = D @ F.T
-    if sysd["object_mm"] == INF:
+    if sysd["object_mm"] == INF or object_origins is not None:
         lay = layout if layout is not None else _layout(sysd)
         first = next(k for k, r in enumerate(sysd["records"]) if r["kind"] == "surface")
         r = sysd["records"][first]
@@ -771,6 +789,12 @@ def _launch_xy(sysd, X, Y, field, z_ref=0.0, layout=None):
         move = shift != 0.0
         P[move] += shift[move, None] * D[move]
         opl0[move] += shift[move] * float(sysd["index_object"])
+        if object_origins is not None:
+            # 元の物点より前から追跡してはいけない / The finite ray cannot start before its object.
+            before_object = shift < -travel
+            origins = object_origins if fr is None else object_origins @ F.T + o
+            P[before_object] = origins[before_object]
+            opl0[before_object] = 0.0
     return P, D, opl0
 
 
@@ -794,10 +818,13 @@ def _launch_local(sysd, X, Y, field, z_ref=0.0):
     return P, D, opl0
 
 
-def _stop_xy(sysd, P, D, layout=None):
+def _stop_xy(sysd, P, D, layout=None, *, local=False):
     stop = sysd["stop"]
     path = [p for p in _nominal_path(sysd) if p[0] <= stop]
-    tr = _trace(sysd, P, D, path=path, layout=layout, apertures=False)    # 狙いの途中は口径で切らない
+    # 狙いの途中は口径で切らない / Ignore apertures during the solve.
+    tr = _trace(sysd, P, D, path=path, layout=layout, apertures=False, stop_xy=local)
+    if local:
+        return tr
     Rm, off = tr["layout"]["poses"][stop]
     q = (tr["points"][:, -2, :] - off) @ Rm                  # the point on the stop surface, local
     return q[:, :2]
@@ -808,19 +835,24 @@ def _aim(sysd, targets, field, layout=None, z_ref=0.0, iters=30):
     lay = layout if layout is not None else _layout(sysd)
     mirrors = [lay["poses"][k] for k, r in enumerate(sysd["records"][:sysd["stop"]])
                if r["kind"] == "surface" and r["reflect"]]
-    check_rim = sysd["object_mm"] != INF and not mirrors
-    result, usable = _aim_newton(sysd, targets, field, lay, z_ref, iters, check_rim=check_rim)
-    failed = ~usable
-    if (mirrors or check_rim) and np.any(failed):
+    finite_object = sysd["object_mm"] != INF
+    result, usable = _aim_newton(sysd, targets, field, lay, z_ref, iters)
+    failed = ~usable & (result[3] | bool(mirrors) | finite_object)
+    for rebase in (False, True) if finite_object else (False,):
+        if not np.any(failed):
+            break
         retry, recovered = _aim_newton(sysd, np.asarray(targets)[failed], field, lay, z_ref, iters, mirrors,
-                                       retry=True, check_rim=check_rim)
+                                       retry=True, rebase=rebase)
         replace = np.flatnonzero(failed)[recovered]
         for original, replacement in zip(result, retry):
             original[replace] = replacement[recovered]
+        # 物点からの伝播で丸め誤差が残る縁だけを再試行 / Rebase rim rays that still miss after the tight solve.
+        failed[replace] = False
+        failed &= result[3]
     return result
 
 
-def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=(), *, retry=False, check_rim=False):
+def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=(), *, retry=False, rebase=False):
     tg = np.asarray(targets, float)
     stop = sysd["records"][sysd["stop"]]
     ap = stop["ap"]
@@ -845,23 +877,25 @@ def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=(), *, retry
         X, Y = T[:, 0] + s0 * d[0], T[:, 1] + s0 * d[1]
     else:
         P0 = _object_point(sysd, *field)
-        u = (z_ref - P0[2]) / (T[:, 2] - P0[2])
-        X, Y = P0[0] + u * (T[:, 0] - P0[0]), P0[1] + u * (T[:, 1] - P0[1])
+        origin = T if retry else P0
+        u = (z_ref - origin[..., 2]) / (T[:, 2] - P0[2])
+        X, Y = (origin[..., :2] + u[:, None] * (T[:, :2] - P0[:2])).T
     h = 1e-5 * max(ap, 1.0)
-    goal = 1e-13 * ap if retry and check_rim else 1e-11 * max(ap, 1.0)
+    goal = 1e-13 * ap if retry else 1e-11 * max(ap, 1.0)
     ok = np.ones(len(X), bool)
     for _ in range(iters):
-        P, D, _ = _launch_xy(sysd, X, Y, field, z_ref, layout)
-        q = _stop_xy(sysd, P, D, layout)
+        P, D, _ = _launch_xy(sysd, X, Y, field, z_ref, layout, rebase=rebase)
+        q = _stop_xy(sysd, P, D, layout, local=retry)
         e = q - tg
         fin = np.all(np.isfinite(e), 1)
         ok &= fin
-        if np.all(np.abs(e[ok]) < goal):
+        converged = np.all(np.abs(e) < goal, axis=1)
+        if np.all(converged[ok]):
             break
-        P1, D1, _ = _launch_xy(sysd, X + h, Y, field, z_ref, layout)
-        P2, D2, _ = _launch_xy(sysd, X, Y + h, field, z_ref, layout)
-        qx = _stop_xy(sysd, P1, D1, layout)
-        qy = _stop_xy(sysd, P2, D2, layout)
+        P1, D1, _ = _launch_xy(sysd, X + h, Y, field, z_ref, layout, rebase=rebase)
+        P2, D2, _ = _launch_xy(sysd, X, Y + h, field, z_ref, layout, rebase=rebase)
+        qx = _stop_xy(sysd, P1, D1, layout, local=retry)
+        qy = _stop_xy(sysd, P2, D2, layout, local=retry)
         a, b = (qx[:, 0] - q[:, 0]) / h, (qy[:, 0] - q[:, 0]) / h
         c, d = (qx[:, 1] - q[:, 1]) / h, (qy[:, 1] - q[:, 1]) / h
         det = a * d - b * c
@@ -869,29 +903,34 @@ def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=(), *, retry
             sx = (d * e[:, 0] - b * e[:, 1]) / det
             sy = (-c * e[:, 0] + a * e[:, 1]) / det
         good = np.isfinite(sx) & np.isfinite(sy)
-        if retry and np.any(ok & good):
+        if retry:
             # 無効な Newton ステップを縮めて再試行 / Backtrack when a trial step loses the stop.
-            active = np.flatnonzero(ok & good)
+            active = np.flatnonzero(ok & good & ~converged)
             for _ in range(8):
-                p, v, _ = _launch_xy(sysd, X[active] - sx[active], Y[active] - sy[active], field, z_ref, layout)
-                lost = ~np.all(np.isfinite(_stop_xy(sysd, p, v, layout)), axis=1)
-                active = active[lost]
                 if not len(active):
                     break
+                p, v, _ = _launch_xy(sysd, X[active] - sx[active], Y[active] - sy[active],
+                                     field, z_ref, layout, rebase=rebase)
+                lost = ~np.all(np.isfinite(_stop_xy(sysd, p, v, layout, local=True)), axis=1)
+                active = active[lost]
                 sx[active] *= 0.5
                 sy[active] *= 0.5
             good[active] = False
-        ok &= good
-        X = np.where(good, X - sx, X)
-        Y = np.where(good, Y - sy, Y)
-    P, D, opl0 = _launch_xy(sysd, X, Y, field, z_ref, layout)
-    q = _stop_xy(sysd, P, D, layout)
-    ok &= np.all(np.isfinite(q), 1) & (np.hypot(*(q - tg).T) < 1e-6 * max(ap, 1.0))
-    usable = ok
-    if check_rim:
-        # 開口判定は再試行の基準にする / Use the aperture check to decide which rim rays need a retry.
-        edge = ap * (1.0 + 1e-12)
-        usable = ok & ((np.hypot(*tg.T) > edge) | (np.hypot(*q.T) <= edge))
+        ok &= good | (retry & converged)
+        step = good & ~(retry & converged)
+        X = np.where(step, X - sx, X)
+        Y = np.where(step, Y - sy, Y)
+    P, D, opl0 = _launch_xy(sysd, X, Y, field, z_ref, layout, rebase=rebase)
+    q = _stop_xy(sysd, P, D, layout, local=True)
+    residual = np.hypot(*(q - tg).T)
+    ok &= np.all(np.isfinite(q), 1) & (residual < 1e-6 * max(ap, 1.0))
+    # 開口端は追跡の許容差で照準する / Aim at the rim within the trace's aperture tolerance.
+    edge = ap * _APERTURE_EDGE
+    tolerance = edge - ap
+    radius = np.hypot(*tg.T)
+    rim = np.abs(radius - ap) <= tolerance
+    fits = (radius > edge) | (np.hypot(*q.T) <= edge)
+    usable = ok & fits & (~rim | (residual <= tolerance))
     return (P, D, opl0, ok), usable
 
 

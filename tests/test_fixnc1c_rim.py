@@ -1,0 +1,88 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""絞り縁の実光線照準 / Real-ray aiming at the stop rim."""
+
+import math
+
+import numpy as np
+import pytest
+
+import raytrace as RT
+import raytrace3d as R3
+
+
+def _pupil_targets(ap, rings, fill):
+    xy = [(0.0, 0.0)]
+    for ring in range(1, rings + 1):
+        radius = ap * (ring / rings) * fill
+        for j in range(6 * ring):
+            angle = 2.0 * math.pi * j / (6 * ring)
+            xy.append((radius * math.cos(angle), radius * math.sin(angle)))
+    return np.array(xy)
+
+
+def _on_sphere(xy, radius):
+    sag = radius - np.copysign(np.sqrt(radius**2 - np.sum(xy**2, axis=1)), radius)
+    return np.column_stack((xy, sag))
+
+
+def _refract(direction, normal, index_ratio):
+    direction = direction / np.linalg.norm(direction, axis=1, keepdims=True)
+    cos_i = -np.sum(direction * normal, axis=1, keepdims=True)
+    cos_t = np.sqrt(1.0 - index_ratio**2 * (1.0 - cos_i**2))
+    return index_ratio * direction + (index_ratio * cos_i - cos_t) * normal
+
+
+def _front_stop_reference(targets, radius, image_mm, field, object_mm, index):
+    # 前面上の厳密な点を通す / Launch through the exact points on the first surface.
+    front = _on_sphere(targets, radius)
+    if math.isinf(object_mm):
+        tx, ty = np.tan(np.radians(field))
+        incoming = np.broadcast_to([tx, ty, 1.0], front.shape)
+    else:
+        incoming = front - [*field, -object_mm]
+    glass = _refract(incoming, (front - [0.0, 0.0, radius]) / radius, 1.0 / index)
+    back = front + ((5.0 - front[:, 2]) / glass[:, 2])[:, None] * glass
+    out = _refract(glass, np.broadcast_to([0.0, 0.0, -1.0], back.shape), index)
+    return back[:, :2] + image_mm * out[:, :2] / out[:, 2, None]
+
+
+def _lens(radius, ap, image_mm):
+    return [{"R": radius, "t": 5.0, "n": "BK7", "ap": ap, "label": "L1"},
+            {"R": math.inf, "t": image_mm, "n": 1.0}]
+
+
+def _assert_spot(system, rings, fill, targets, expected, *, atol=2e-9):
+    spot = R3.noncoaxial_spot(system, rings=rings, pupil_fill=fill)
+    assert (spot["n_rays"], spot["n_vignetted"]) == (len(targets), 0)
+    rms = np.sqrt(np.mean(np.sum((expected - expected.mean(axis=0))**2, axis=1)))
+    assert spot["rms_radius"] == pytest.approx(rms, abs=atol, rel=0)
+    rays = R3.noncoaxial_trace(system, rings=rings, pupil_fill=fill)["fields"][0]
+    np.testing.assert_allclose(rays["image_xy"], expected, atol=atol, rtol=0)
+
+    stop = system["stop"]
+    rotation, origin = R3._layout(system)["poses"][stop]
+    surface_number = sum(r["kind"] == "surface" for r in system["records"][:stop + 1])
+    hits = (rays["points"][:, surface_number] - origin) @ rotation
+    np.testing.assert_allclose(hits[:, :2], targets, atol=atol, rtol=0)
+    ap = system["records"][stop]["ap"]
+    edge = ap * (1.0 + 1e-12)
+    assert np.all(np.hypot(*hits[:, :2].T) <= edge)
+    if fill == 1.0:
+        rim = np.abs(np.hypot(*targets.T) - ap) <= edge - ap
+        error = np.linalg.norm(hits[rim, :2] - targets[rim], axis=1)
+        assert np.all(error <= edge - ap)
+
+
+@pytest.mark.parametrize("fill", [1.0, 1.0 - 1e-9], ids=["rim", "inside"])
+@pytest.mark.parametrize("radius,ap,field,rings", [
+    (51.68, 12.0, (0.0, 8.0), 3),
+    (51.68, 20.0, (3.0, -5.0), 4),
+    (40.0, 15.0, (3.0, -5.0), 6),
+    (-60.0, 20.0, (3.0, -5.0), 3),
+    (33.0, 11.0, (-2.0, 6.0), 4),
+])
+def test_off_axis_collimated_stop_rim(radius, ap, field, rings, fill):
+    system = R3.noncoaxial_system(_lens(radius, ap, 60.0), stop="L1", field=field)
+    targets = _pupil_targets(ap, rings, fill)
+    expected = _front_stop_reference(targets, radius, 60.0, field, math.inf, RT.refractive_index("BK7"))
+    _assert_spot(system, rings, fill, targets, expected)
