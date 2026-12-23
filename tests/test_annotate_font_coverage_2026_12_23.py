@@ -228,3 +228,13 @@ def test_the_error_names_which_font_has_which_characters(latin_first):
         annotate.measure_text("日本語 %s12" % lacks, font_size=20)
     msg = str(ei.value)
     assert "separate items" in msg and os.path.basename(cjk) in msg and os.path.basename(lat) in msg
+
+
+def test_digit_runs_and_lone_rtl_letters_follow_the_bidi_rules():
+    # PC-068 FONT-2: 数字の並びは整形も並べ替えも要らない(1.3.1 で描けた)
+    for s in ("\u0661\u0662\u0663 mm", "\u06f1\u06f2\u06f3", "\u0e51\u0e52\u0e53", "\u0967\u0968\u0969",
+              "a\u05be\u05c0b"):
+        assert annotate._needs_shaping(s) is False, s
+    # PC-068 FONT-3: 右から左の字が 2 つ以上ある行は、間に空白・記号・数字があっても並べ替えが要る
+    for s in ("\u05d0 \u05d1 \u05d2", "\u0628 \u062c", "\u05d0-\u05d1", "\u05d0 1 \u05d1", "\u0665 \u0645"):
+        assert annotate._needs_shaping(s) is True, s

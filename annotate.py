@@ -617,19 +617,32 @@ _NO_SHAPING = frozenset((0x0E3F,    # タイのバーツ記号
 
 
 def _shaping_char(c):
+    """組版の要る字か(範囲の中の**字か結合する印**。数字・句読点・記号と :data:`_NO_SHAPING` は数えない)。"""
+    import unicodedata
     o = ord(c)
-    return o not in _NO_SHAPING and any(lo <= o <= hi for lo, hi in _SHAPING_RANGES)
+    if o in _NO_SHAPING or not any(lo <= o <= hi for lo, hi in _SHAPING_RANGES):
+        return False
+    return unicodedata.category(c)[0] in ("L", "M")
 
 
 def _needs_shaping(text):
     """``text`` が組版(libraqm)無しでは正しく描けないか。
 
-    範囲の中の字が**2 つ以上続く**所(字の並べ替え・連結・結合する印の位置決めが起きる所)があるときだけ True。
-    範囲の中の字が 1 つずつ離れているだけ(``"100 ฿"``・``"Size ก"``・``"﷼ 100"``)なら、組版が無くても
-    1.3.1 と同じに描けるので False。通貨記号など 1 字で完結する字(:data:`_NO_SHAPING`)は数えない。
+    - 右から左の文字(ヘブライ・アラビア文字などの字で、双方向の類 R・AL)が **2 つ以上**ある行、または右から左の字と
+      アラビア数字(類 AN)が両方ある行は、間に空白・記号・数字が挟まっても並べ替えが要るので True
+      (``"א ב ג"``・``"٥ م"``)。
+    - それ以外は、範囲の中の字か結合する印が **2 つ以上続く**所(連結・印の位置決めが起きる所)があるときだけ True。
+    範囲の中の字が 1 つずつ離れているだけ(``"100 ฿"``・``"Size ก"``・``"﷼ 100"``)、数字だけの並び
+    (``"١٢٣ mm"``・``"๑๒๓"``)は、組版が無くても 1.3.1 と同じに描けるので False。
     """
+    import unicodedata
+    text = str(text)
+    bidi = [unicodedata.bidirectional(c) for c in text]
+    rtl = sum(1 for c, b in zip(text, bidi) if b in ("R", "AL") and unicodedata.category(c)[0] == "L")
+    if rtl >= 2 or (rtl and "AN" in bidi):
+        return True
     prev = False
-    for c in str(text):
+    for c in text:
         cur = _shaping_char(c)
         if cur and prev:
             return True
