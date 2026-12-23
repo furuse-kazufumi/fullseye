@@ -515,3 +515,41 @@ def test_a_shrunk_title_fits_with_the_real_font_advance(title):
     width = max(ImageFont.truetype(p, 100).getlength(title) for p in (mono, sans)) / 100.0 * name["height"] / OD.CAP_EM
     px = 25.4 / 100.0 / d["scale"]
     assert name["at"][0] + width + px <= right + 1e-9
+
+
+# ---- 折り返した系の名前(PC-068) ----
+
+def test_names_that_were_re_placed_stay_when_another_name_cannot_be():
+    # PC-068 FOLDED-1: 置き直せない名前が 1 つあると置き直し全体を捨て、回した図で名前が寸法の数字に重なった
+    a = _text((20.0, 50.0), "AAAA", tag="label:surface")
+    b = _text((22.0, 50.0), "BBBB", tag="label:surface")
+    d = _drawing([a, b])
+    anchors = [{"index": 0, "point": [20.0, 40.0], "home": [20.0, 50.0]},
+               {"index": 1, "point": [22.0, 40.0], "home": [500.0, 500.0]}]     # B の置き場所は図の外だけ
+    out = OD.drawing_declutter(d, on_fail="keep", anchors=anchors)
+    assert out["entities"][0]["at"] == [20.0, 50.0]       # A は置き直した位置(ふつうの位置)のまま
+    assert out["entities"][1]["at"] != [22.0, 50.0]       # B は普通のずらし方で動く
+    assert not out["meta"]["declutter"]["unplaced"]
+    assert not [i for i in OD.drawing_overlaps(out)["issues"] if i["kind"] == "text_overlap"]
+
+
+def test_the_tilted_plate_turned_on_its_side_places_every_name():
+    # PC-068 FOLDED-2: P:front が寸法の数字 'H 119.25' に重なっていた(面が横向きで、引き出し線を引く
+    # 「もう一方の端」が同じ端になっていた)
+    d = OD.noncoaxial_drawing(R3.noncoaxial_example("tilted_plate"), rotate_deg=90, scale=0.5, view="zx")
+    assert not d["meta"]["declutter"]["unplaced"]
+    assert not [i for i in OD.drawing_overlaps(d)["issues"]
+                if "label:surface" in (i["tag"], i["other_tag"])]
+
+
+@pytest.mark.parametrize("example,rot,scale,view", [("coaxial_doublet", 180, 0.5, "yz"),
+                                                    ("coaxial_doublet", 180, 0.5, "zx"),
+                                                    ("epi_beamsplitter", 90, None, "yz"),
+                                                    ("scheimpflug", 270, None, "yz")])
+def test_leaders_of_re_placed_names_do_not_cross(example, rot, scale, view):
+    # PC-068 FOLDED-3: 置き直した名前の引き出し線どうしが交わっていた(回した図で、左の名前が右の面を指す)
+    d = OD.noncoaxial_drawing(R3.noncoaxial_example(example), rotate_deg=rot, scale=scale, view=view)
+    lead = [e["points"] for e in d["entities"] if str(e.get("tag", "")).startswith("leader:")]
+    for i, (a, b) in enumerate(lead):
+        for c, f in lead[i + 1:]:
+            assert not OD._segs_cross(a, b, c, f), (a, b, c, f)

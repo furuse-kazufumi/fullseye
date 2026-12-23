@@ -1751,8 +1751,11 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
                          "outer_radius": float(r_out[k]), "R": r["R"], "k": r["k"], "mirror": r["mirror"],
                          "beamsplitter": r["beamsplitter"], "normal": Rm[:, 2].tolist()})
         low = pp[np.argmin(pp[:, 1])]
+        # 面の両端も、引き出し線を引ける点に足す(横向きの面では tip と low が同じ点・面の中ほどになる、
+        # PC-068 FOLDED-2)
         anchors.append({"index": len(sh.ents), "point": [float(tip[0]), float(tip[1])],
-                        "home": [float(home[0]), float(home[1])], "point2": [float(low[0]), float(low[1])]})
+                        "home": [float(home[0]), float(home[1])], "point2": [float(low[0]), float(low[1])],
+                        "ends": [[float(pp[0][0]), float(pp[0][1])], [float(pp[-1][0]), float(pp[-1][1])]]})
         sh.text((top[0], top[1]), lab, height=sh.p(TEXT_SMALL), align="center", tag="label:surface")
     for g in groups:
         for a, b in zip(g[:-1], g[1:]):
@@ -2104,15 +2107,17 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     出さない(寸法線の中点から数字までの間に、元の位置より多く形体の線が入る位置は使わない)。
 
     *anchors* は名前が指す点の一覧 ``[{"index", "point", "home"}]``(``index`` は名前の要素の番号、``point`` は
-    面の端など名前が指す点、``home`` は名前のふつうの位置。任意の ``point2`` は面のもう一方の端で、引き出し線は
-    名前に近い方の端から引く)。渡すと、どれかの名前が重なっている時に限り、
+    面の端など名前が指す点、``home`` は名前のふつうの位置。任意の ``point2`` は面のもう一方の端、任意の ``ends`` は
+    面の両端の点の列で、引き出し線はこれらのうち名前に近い点から引く)。渡すと、どれかの名前が重なっている時に限り、
     指す点のある名前を**全部**、ふつうの位置の左から順に、ふつうの位置に近い空いた所へ置き直す(図を組む時に
     上へ積まれた名前も)。ふつうの位置から文字の高さ 1 つ分より離れる名前には、指す点から名前の枠の縁まで
     引き出し線を引き、その線がほかの文字から 1 字(``CHAR_W`` × 高さ)以上離れる位置だけを使う。名前どうしは
     半字以上あける(隣の名前と続けて読まないため)。置き直す名前は、線(光線を含む)からも高さ × 0.3
     以上離す(*clearance* がそれより大きければ *clearance*)。光線の束(同じ視野の光線に挟まれた所)の中にも
-    置かない。引き出し線は光線を横切らない位置を先に使い、無い時だけ横切る線を使う。置き直した名前は ``moved`` に挙げる。どの名前も重なっていなければ何も動かさない。置き直せない名前が 1 つでも出たら、
-    置き直しはやめて元の配置から上の普通のずらし方で置く(約束の守れない名前を残さない)。
+    置かない。引き出し線どうしは交えない。まず全部の名前を、光線と部品の線(層 PART・OUTLINE)を横切らない
+    引き出し線で置き、そこで置けなかった名前だけ光線を横切る線も使い(部品の線はどの時も横切らない)、それでも置けない名前は探す範囲を 2 倍に広げる。
+    置き直した名前は ``moved`` に挙げる。どの名前も重なっていなければ何も動かさない。置き直せない名前は
+    元の位置から上の普通のずらし方で置く(置き直せた名前はそのまま残す)。
 
     同じ図なら必ず同じ配置になる(乱数も反復の打ち切りも使わない)。どの候補でもぶつかる名前があれば、
     *on_fail* = ``"raise"``(既定)なら ValueError で名前を挙げ、``"keep"`` なら元の位置のまま残して
@@ -2153,20 +2158,13 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
         k = int(a["index"])
         if k in movable:
             anc[k] = (np.asarray(a["home"], float),
-                      [np.asarray(a[key], float) for key in ("point", "point2") if key in a])
+                      [np.asarray(a[key], float) for key in ("point", "point2") if key in a]
+                      + [np.asarray(p, float) for p in a.get("ends", ())])
     if anc and any(_text_collides(ents[i], boxes[i], [q for j, q in boxes.items() if j != i], segs, frame,
                                   line_clear) for i in movable):
         before = {k: list(ents[k]["at"]) for k in anc}
-        saved = (dict(boxes), list(segs), {k: ents[k] for k in anc})
+        # 置き直せた名前は残す。置けなかった名前は元の位置のまま、下の普通のずらし方に回す(PC-068 FOLDED-1)
         placed_k, anc_leaders = _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_steps)
-        if len(placed_k) < len(anc):
-            # 置けない名前が出たら、置き直しをやめて元の配置から普通にずらす(約束の守れない名前を残さない、L-2)
-            boxes.clear()
-            boxes.update(saved[0])
-            segs[:] = saved[1]
-            for k, e0 in saved[2].items():
-                ents[k] = e0
-            placed_k, anc_leaders = [], {}
         for k in placed_k:
             if list(ents[k]["at"]) == before[k] and k not in anc_leaders:
                 continue
@@ -2223,6 +2221,9 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                     leader = [[float(start[0]), float(start[1])], [float(end[0]), float(end[1])]]
                     if any(_seg_hits_poly(leader[0], leader[1], _shrink_box(r, 0.15 * h)) for r in others):
                         continue
+                    if any(_segs_cross(leader[0], leader[1], *x["points"][:2]) for x in leaders
+                           if str(x.get("tag", "")).startswith("leader:")):
+                        continue                        # 引き出し線どうしを交えない(PC-068 FOLDED-3)
                 placed = (cand, q, leader, [])
                 break
         if placed is None:
@@ -2263,6 +2264,26 @@ def _anchored_leader(q, tip, k, ents, boxes, h):
         if j != k and _seg_hits_poly(seg[0], seg[1], _text_box(ents[j], -g)):
             return None
     return seg
+
+
+def _leader_crosses(seg, segs, near):
+    """引き出し線 *seg* が線の列 *segs* のどれかを横切るか。指す点から *near* [mm] 以内で交わるだけの線
+    (面の角の隣の縁、半透鏡の板の裏の面を指す線が通る表の面など、同じ部品の近くの線)は数えない。"""
+    a = np.asarray(seg[0], float)
+    d = np.asarray(seg[1], float) - a
+    L = float(np.hypot(*d))
+    for c, e in segs:
+        if not _segs_cross(seg[0], seg[1], c, e):
+            continue
+        c = np.asarray(c, float)
+        f = np.asarray(e, float) - c
+        den = d[0] * f[1] - d[1] * f[0]
+        if den == 0.0:
+            return True
+        s = ((c[0] - a[0]) * f[1] - (c[1] - a[1]) * f[0]) / den
+        if s * L > near:
+            return True
+    return False
 
 
 def _ray_bundles(ents):
@@ -2306,45 +2327,60 @@ def _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_ste
     order = sorted(anc, key=lambda k: (anc[k][0][0], anc[k][0][1], k))
     bundles = _ray_bundles(ents)
     ray_segs = [(a, b) for e in ents if str(e.get("layer", "")).startswith("RAY") for a, b in _segments(e)]
-    pending = set(order)
+    solid = [(a, b) for e in ents if e["type"] != "text" and e.get("layer") in ("PART", "OUTLINE")
+             for a, b in _segments(e)]
     placed, leaders = [], {}
-    for k in order:
-        pending.discard(k)
-        e = ents[k]
-        h = float(e["height"])
-        st = step if step is not None else 0.6 * h
-        home, tips = anc[k]
-        live = {j: q for j, q in boxes.items() if j != k and j not in pending}
-        others = list(live.values())
-        offs = sorted(((i, j) for i in range(-max_steps, max_steps + 1) for j in range(-max_steps, max_steps + 1)),
-                      key=lambda o: (o[0] * o[0] + o[1] * o[1], -o[1], o[0]))
-        # 1 回目は光線を横切らない引き出し線だけ、置けなければ 2 回目は横切る線も使う
-        for strict, i, j in [(True, i, j) for i, j in offs] + [(False, i, j) for i, j in offs]:
-            at = [float(home[0] + i * st), float(home[1] + j * st)]
-            cand = dict(e, at=at)
-            q = _text_box(cand)
-            if _text_conflicts(cand, q, others, segs, frame, max(clearance, _ANCHOR_LINE_CLEAR), max(gap, 0.5 * CHAR_W)):
-                continue
-            if bundles and _in_bundle(q, bundles):
-                continue                                # 光線の束の中には置かない(PC-066 L-3)
-            seg = None
-            if math.hypot(at[0] - home[0], at[1] - home[1]) > h:
-                c = q.mean(axis=0)
-                for tip in sorted(tips, key=lambda p: float(np.hypot(*(p - c)))):   # 近い方の端から
-                    seg = _anchored_leader(q, tip, k, ents, live, h)
-                    if seg is not None and strict and any(_segs_cross(seg[0], seg[1], a, b) for a, b in ray_segs):
-                        seg = None                      # 光線を横切る引き出し線は使わない
-                    if seg is not None:
-                        break
-                if seg is None:
-                    continue
-            ents[k] = cand
-            boxes[k] = q
-            placed.append(k)
-            if seg is not None:
-                leaders[k] = seg
-                segs.append((seg[0], seg[1]))
+    # 1 回目は全部の名前を、光線・部品の線を横切らない引き出し線だけで置く。置けなかった名前を 2 回目に、
+    # 横切る線も使って置く(先の名前が横切る線で場所を取らないため、PC-068 FOLDED-3)。それでも置けない名前は
+    # 3 回目に、探す範囲を 2 倍に広げる(狭い所に挟まれた名前を、離れた空きへ引き出し線で出す、FOLDED-2)
+    for strict, reach in ((True, max_steps), (False, max_steps), (False, 2 * max_steps)):
+        order = [k for k in order if k not in placed]
+        if not order:
             break
+        pending = set(order)
+        for k in order:
+            pending.discard(k)
+            e = ents[k]
+            h = float(e["height"])
+            st = step if step is not None else 0.6 * h
+            home, tips = anc[k]
+            live = {j: q for j, q in boxes.items() if j != k and j not in pending}
+            others = list(live.values())
+            offs = sorted(((i, j) for i in range(-reach, reach + 1) for j in range(-reach, reach + 1)),
+                          key=lambda o: (o[0] * o[0] + o[1] * o[1], -o[1], o[0]))
+            for i, j in offs:
+                if reach > max_steps and max(abs(i), abs(j)) <= max_steps:
+                    continue                            # 近い所は 2 回目に見た
+                at = [float(home[0] + i * st), float(home[1] + j * st)]
+                cand = dict(e, at=at)
+                q = _text_box(cand)
+                if _text_conflicts(cand, q, others, segs, frame, max(clearance, _ANCHOR_LINE_CLEAR),
+                                   max(gap, 0.5 * CHAR_W)):
+                    continue
+                if bundles and _in_bundle(q, bundles):
+                    continue                            # 光線の束の中には置かない(PC-066 L-3)
+                if any(_seg_hits_poly(a, b, _text_box(cand, -CHAR_W * h)) for a, b in leaders.values()):
+                    continue                            # 先に引いた引き出し線から 1 字以上離す(PC-068 FOLDED-3)
+                seg = None
+                if math.hypot(at[0] - home[0], at[1] - home[1]) > h:
+                    c = q.mean(axis=0)
+                    for tip in sorted(tips, key=lambda p: float(np.hypot(*(p - c)))):   # 近い方の端から
+                        seg = _anchored_leader(q, tip, k, ents, live, h)
+                        if seg is not None and any(_segs_cross(seg[0], seg[1], a, b) for a, b in leaders.values()):
+                            seg = None                  # 引き出し線どうしを交えない(PC-068 FOLDED-3)
+                        if seg is not None and _leader_crosses(seg, ray_segs + solid if strict else solid, h):
+                            seg = None                  # 部品の線は横切らない。光線は 1 回目だけ避ける
+                        if seg is not None:
+                            break
+                    if seg is None:
+                        continue
+                ents[k] = cand
+                boxes[k] = q
+                placed.append(k)
+                if seg is not None:
+                    leaders[k] = seg
+                    segs.append((seg[0], seg[1]))
+                break
     return placed, leaders
 
 
