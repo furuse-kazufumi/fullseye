@@ -434,6 +434,8 @@ def _op_rsan(ctx, a):
 
 def _op_dimx(ctx, a):
     s, para = ctx.system, ctx.para()
+    obj_inf = s["object_mm"] == INF
+    index_ratio = RT._paraxial_index_ratio(s)
     worst = 0.0
     for f in ctx.fields:
         if f == 0.0:
@@ -441,7 +443,7 @@ def _op_dimx(ctx, a):
         ch = RT.chief_ray(s, field=f, image_mm=para["image_mm"])
         if not ch["valid"]:
             raise ValueError("the chief ray is lost at field %r" % f)
-        ideal = para["efl"] * math.tan(math.radians(f)) if s["object_mm"] == INF else para["magnification"] * f
+        ideal = RT._paraxial_image_height(para, f, obj_inf, index_ratio)
         if ideal == 0.0 or not math.isfinite(ideal):
             raise ValueError("the ideal image height is zero or not finite at field %r" % f)
         worst = max(worst, abs(100.0 * (ch["image_y"] - ideal) / ideal))

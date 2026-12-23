@@ -354,6 +354,8 @@ def _evaluate(system, cfg):
     wavelengths = cfg["wavelengths"] or [system["wavelength_um"]]
     values = {k: [] for k in specs}
     para = RT.paraxial_trace(system)
+    obj_inf = system["object_mm"] == INF
+    index_ratio = RT._paraxial_index_ratio(system) if "distortion" in specs else 1.0
     for name, spec in specs.items():
         if name == "efl":
             values[name].append(float(para["efl"])); continue
@@ -376,7 +378,7 @@ def _evaluate(system, cfg):
                     _check_mtf_physical(system, spec["frequency_cpmm"], val, field, wl, cfg["psf_size"])
                     values[name].append(val)
                 elif name == "distortion":
-                    ideal = abs(para["efl"] * math.tan(math.radians(field))) if system["object_mm"] == INF else abs(para["magnification"] * field)
+                    ideal = abs(RT._paraxial_image_height(para, field, obj_inf, index_ratio))
                     if ideal <= 1e-15:
                         values[name].append(0.0)
                     else:

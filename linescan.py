@@ -403,10 +403,8 @@ def _flux_trace(system, H, para, grid, op):
     obj = system["object_mm"]
     P0 = np.array([0.0, H, -obj])
     ang = np.linspace(0.0, 2.0 * math.pi, 96, endpoint=False)
-    rim = np.stack([para["ep_radius"] * np.cos(ang), para["ep_radius"] * np.sin(ang),
-                    np.full(96, para["ep_position"])], 1)
-    d = rim - P0
-    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    r = para["ep_radius"]
+    d = RT._finite_pupil_directions(P0, r * np.cos(ang), r * np.sin(ang), para["ep_position"])
     cL, cM = 0.5 * (d[:, 0].min() + d[:, 0].max()), 0.5 * (d[:, 1].min() + d[:, 1].max())
     hw = 0.75 * max(d[:, 0].max() - d[:, 0].min(), d[:, 1].max() - d[:, 1].min())
     g = (np.arange(grid) + 0.5) / grid * 2.0 - 1.0

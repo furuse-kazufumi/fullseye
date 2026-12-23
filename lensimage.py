@@ -402,20 +402,6 @@ def _chief_image_y(system, field, para):
     return cr["image_y"]
 
 
-def _radius_index_ratio(system):
-    if system["object_mm"] != INF:
-        return 1.0
-    # EFL は像側焦点距離。 / EFL is the rear focal length, using the image-space index.
-    _, _, n = RT._paraxial_model(system)
-    return float(n[0] / abs(n[-1]))
-
-
-def _ideal_radius(para, field, obj_inf, index_ratio=1.0):
-    if obj_inf:
-        return abs(index_ratio * para["efl"] * math.tan(math.radians(field)))
-    return abs(para["magnification"] * field)
-
-
 def _field_for_radius(para, r_mm, obj_inf, index_ratio=1.0):
     """Sensor radius (mm) to field (deg or object height in mm). / センサー半径から視野角または物高へ。"""
     if obj_inf:
@@ -450,7 +436,7 @@ def distortion_map(system, image_size=(256, 256), pixel_pitch_um=5.5, fields=Non
     order = _int(order, "order", 1, 4)
     para = RT.paraxial_trace(system)
     obj_inf = system["object_mm"] == INF
-    index_ratio = _radius_index_ratio(system)
+    index_ratio = RT._paraxial_index_ratio(system)
     if not math.isfinite(para["efl"]):
         raise ValueError("afocal system: no image-plane distortion to map")
     r_corner = 0.5 * math.hypot(h, w) * pitch * 1e-3
@@ -464,7 +450,7 @@ def distortion_map(system, image_size=(256, 256), pixel_pitch_um=5.5, fields=Non
             raise ValueError("fields must be an iterable of numbers, got %r" % (fields,)) from e
         if len(fl) < 2:
             raise ValueError("at least two fields are needed (the axis and one off-axis point)")
-    r_ideal = np.array([_ideal_radius(para, f, obj_inf, index_ratio) for f in fl])
+    r_ideal = np.array([abs(RT._paraxial_image_height(para, f, obj_inf, index_ratio)) for f in fl])
     r_real = np.array([abs(_chief_image_y(system, f, para)) for f in fl])
     with np.errstate(divide="ignore", invalid="ignore"):
         pct = np.where(r_ideal > 1e-12, (r_real - r_ideal) / r_ideal * 100.0, 0.0)
@@ -542,7 +528,7 @@ def _lens_model(system, shape, pitch, zones, fov, size, oversample, illumination
     h, w = shape
     para = RT.paraxial_trace(system)
     obj_inf = system["object_mm"] == INF
-    index_ratio = _radius_index_ratio(system)
+    index_ratio = RT._paraxial_index_ratio(system)
     if oversample is None:                      # >= 2 PSF samples per pixel
         oversample = int(max(4, math.ceil(2.0 * system["wavelength_um"] * _working_fno(para) / pitch)))
     r_corner = 0.5 * math.hypot(h, w) * pitch * 1e-3
@@ -551,7 +537,7 @@ def _lens_model(system, shape, pitch, zones, fov, size, oversample, illumination
     # a zoomed copy of the input (zoom < 1 shrinks the picture onto the sensor)
     zoom = 1.0
     if fov is not None:
-        r_fov = _ideal_radius(para, fov, obj_inf, index_ratio)
+        r_fov = abs(RT._paraxial_image_height(para, fov, obj_inf, index_ratio))
         if r_fov <= 0:
             raise ValueError("field_of_view must be > 0")
         zoom = r_corner / r_fov
@@ -778,7 +764,7 @@ def defect_dataset(n=8, system=None, size=(256, 256), kinds=_KINDS, pixel_pitch_
         os.makedirs(out_dir, exist_ok=True)
     para = RT.paraxial_trace(system)
     r_corner = 0.5 * math.hypot(*shape) * pitch * 1e-3
-    f_corner = _field_for_radius(para, r_corner, system["object_mm"] == INF, _radius_index_ratio(system))
+    f_corner = _field_for_radius(para, r_corner, system["object_mm"] == INF, RT._paraxial_index_ratio(system))
     lens = {"efl": para["efl"], "fno": _working_fno(para),
             "rms_spot_center": RT.spot_stats(system)["rms_radius"],
             "rms_spot_corner": RT.spot_stats(system, field=f_corner)["rms_radius"]}

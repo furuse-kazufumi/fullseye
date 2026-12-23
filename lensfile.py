@@ -812,8 +812,8 @@ def _wavelengths(top, op):
     return wl, primary
 
 
-def _radial_field(ftype, f, efl, mag, obj_inf):
-    """(x, y) field of the file -> the scalar radial field raytrace takes (deg or mm)."""
+def _radial_field(ftype, f, angular_scale, mag, obj_inf):
+    """ファイルの (x, y) 視野を半径方向へ。 / Convert a file's (x, y) field to a radial field (deg or mm)."""
     if ftype == "angle":
         tx, ty = math.tan(math.radians(f["x"])), math.tan(math.radians(f["y"]))
         return math.degrees(math.atan(math.hypot(tx, ty)))
@@ -822,7 +822,7 @@ def _radial_field(ftype, f, efl, mag, obj_inf):
         return h
     # paraxial / real image height -> object space through the paraxial chief ray
     if obj_inf:
-        return math.degrees(math.atan(h / abs(efl)))
+        return math.degrees(math.atan(h / abs(angular_scale)))
     return h / abs(mag)
 
 
@@ -1177,8 +1177,12 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
             raise ValueError("%s: surface %d: its solve %r gives %s — stale or corrupted file" %
                              (op, j + 1, rule["kind"], bad))
     para = RT.paraxial_trace(system)
+    obj_inf = object_mm == INF
+    angular_scale = para["efl"]
+    if obj_inf and fields_type in ("paraxial_image_height", "real_image_height"):
+        angular_scale *= RT._paraxial_index_ratio(system)
     for f in fields:
-        f["field"] = _radial_field(fields_type, f, para["efl"], para["magnification"], object_mm == INF)
+        f["field"] = _radial_field(fields_type, f, angular_scale, para["magnification"], obj_inf)
     _attach_vignetting(system, fields, rep)
     if fields_type == "real_image_height":
         rep.u("system", "FTYP", "real-image-height fields converted through the paraxial chief ray", approximable=True)
