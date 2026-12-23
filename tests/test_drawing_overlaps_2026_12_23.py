@@ -298,7 +298,11 @@ def test_default_drawings_move_exactly_the_colliding_labels(name):
         assert out == raw                       # 重なっていない図は、前と同じ dict(meta も同じ)
         return
     moved = {(m["tag"], m["text"]) for m in out["meta"]["declutter"]["moved"]}
-    assert moved == colliding
+    if name in ("epi",):
+        # 折り返した系は、重なりがある時、面の名前を全部ふつうの位置の近くへ置き直す(第98回)
+        assert all(tag == "label:surface" or (tag, text) in colliding for tag, text in moved)
+    else:
+        assert moved == colliding
     assert out["meta"]["declutter"]["unplaced"] == []
     assert _label_issues(out) == []
     n = len(raw["entities"])
@@ -400,17 +404,19 @@ def test_folded_labels_far_from_their_surface_get_a_leader_from_the_surface():
     raw = OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter"), declutter=False)
     d = OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter"))
     assert OD.drawing_overlaps(d)["issues"] == []
-    leaders = {e["tag"]: e for e in d["entities"] if str(e.get("tag", "")).startswith("leader:")}
-    assert leaders
-    texts = {e["text"]: e for e in d["entities"] if e["type"] == "text" and e["tag"] == "label:surface"}
+    texts = {e["text"]: e for e in d["entities"] if e["type"] == "text" and e["text"].strip()}
     tops = [max(map(tuple, e["points"]), key=lambda p: p[1]) for e in raw["entities"]
             if str(e.get("tag", "")).startswith("surface:")]
     got = {m["text"]: m["leader"] for m in d["meta"]["declutter"]["moved"] if m["leader"]}
-    got.update({m["text"]: m["leader"] for m in d["meta"]["declutter"]["led"]})
-    assert {"BS:front", "BS:back"} <= set(got)
+    # 半透鏡の裏の名前と、レンズの間の面の名前(L2)は、線で面が分かる(PC-062・063)
+    assert {"BS:back", "L2"} <= set(got)
     for name, seg in got.items():
         assert any(abs(seg[0][0] - p[0]) < 1e-9 and abs(seg[0][1] - p[1]) < 1e-9 for p in tops), name
         box = OD._text_box(texts[name])
         assert box[:, 0].min() - 1e-9 <= seg[1][0] <= box[:, 0].max() + 1e-9
+        h = texts[name]["height"]
+        for other, e in texts.items():
+            if other != name:                   # ほかの名前から 1 字以上離れて通る
+                assert not OD._seg_hits_poly(seg[0], seg[1], OD._text_box(e, -OD.CHAR_W * h)), (name, other)
     n = sum(1 for e in d["entities"] if str(e.get("tag", "")).startswith("leader:"))
     assert n == len(got)

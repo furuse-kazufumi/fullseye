@@ -1588,9 +1588,10 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     ``surfaces`` / 光線の大域の折れ線 ``rays`` / ``image_center``。
 
     名前(面・鏡・半透鏡・OBJ・IMA など)が、ほかの文字に重なるか線に横切られる時は、:func:`drawing_declutter`
-    でその名前だけを空いている位置へずらす(*declutter* = True、既定)。ずらした図では、ふつうの位置から文字の
-    高さ 1 つ分より離れた面の名前に、面の上の端から引き出し線を引く(ほかの文字を横切らない時)。重なっていない
-    図は前と同じ dict のまま。*declutter* = False で、名前を元の位置のまま描く(前の並び)。
+    で空いている位置へずらす(*declutter* = True、既定)。その時は面の名前を全部、ふつうの位置(面の上の端の上)に
+    近い所へ置き直し、ふつうの位置から文字の高さ 1 つ分より離れた名前には、面の上の端から引き出し線を引く
+    (線はほかの文字から 1 字以上離す)。重なっていない図は前と同じ dict のまま。*declutter* = False で、
+    名前を元の位置のまま描く(前の並び)。
     """
     op = "noncoaxial_drawing"
     import raytrace3d as R3
@@ -2092,10 +2093,12 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     数字が線の端より外へ出た時は、端から数字の下まで寸法線を延ばす(同じ層・同じ ``tag`` の線を足す)。
 
     *anchors* は名前が指す点の一覧 ``[{"index", "point", "home"}]``(``index`` は名前の要素の番号、``point`` は
-    面の端など名前が指す点、``home`` は名前のふつうの位置)。渡すと、その名前の引き出し線は元の枠の中心からでは
-    なく *point* から引き、名前が *home* から文字の高さ 1 つ分より離れた所にあれば引く(動かした名前も、図を
-    組む時に上へ積まれて離れた名前も)。ほかの文字を横切る引き出し線は引かない(動かす名前ではその候補を
-    使わない)。引き出し線を足した動かさない名前は ``meta["declutter"]["led"]`` に挙げる。
+    面の端など名前が指す点、``home`` は名前のふつうの位置)。渡すと、どれかの名前が重なっている時に限り、
+    指す点のある名前を**全部**、ふつうの位置の左から順に、ふつうの位置に近い空いた所へ置き直す(図を組む時に
+    上へ積まれた名前も)。ふつうの位置から文字の高さ 1 つ分より離れる名前には、指す点から名前の枠の縁まで
+    引き出し線を引き、その線がほかの文字から 1 字(``CHAR_W`` × 高さ)以上離れる位置だけを使う。名前どうしも
+    1 字以上あける(隣の名前と続けて読まないため)。置き直した
+    名前は ``moved`` に挙げる。どの名前も重なっていなければ何も動かさない。
 
     同じ図なら必ず同じ配置になる(乱数も反復の打ち切りも使わない)。どの候補でもぶつかる名前があれば、
     *on_fail* = ``"raise"``(既定)なら ValueError で名前を挙げ、``"keep"`` なら元の位置のまま残して
@@ -2127,14 +2130,32 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     segs = [(a, b) for e in ents if e["type"] != "text" and e.get("tag") != "frame" for a, b in _segments(e)]
     boxes = {i: _text_box(e) for i, e in enumerate(ents) if e["type"] == "text" and e["text"].strip()}
     dirs = ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (1, -1), (-1, -1))
-    moved, unplaced, leaders, led = [], [], [], []
+    moved, unplaced, leaders = [], [], []
     moved_idx = set()
     anc = {}
     for a in anchors or ():
         k = int(a["index"])
         if k in movable:
             anc[k] = (np.asarray(a["home"], float), np.asarray(a["point"], float))
+    if anc and any(_text_collides(ents[i], boxes[i], [q for j, q in boxes.items() if j != i], segs, frame,
+                                  line_clear) for i in movable):
+        before = {k: list(ents[k]["at"]) for k in anc}
+        placed_k, anc_leaders = _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_steps)
+        for k in placed_k:
+            if list(ents[k]["at"]) == before[k] and k not in anc_leaders:
+                continue
+            moved.append({"tag": ents[k].get("tag", ""), "text": ents[k]["text"], "from": before[k],
+                          "to": list(ents[k]["at"]), "leader": anc_leaders.get(k)})
+            moved_idx.add(k)
+            if k in anc_leaders:
+                leaders.append({"type": "line", "layer": "THIN", "points": anc_leaders[k],
+                                "tag": "leader:" + ents[k].get("tag", "")})
+        anc_done = set(placed_k)
+    else:
+        anc_done = set()
     for i in movable:
+        if i in anc_done:
+            continue
         e = ents[i]
         h = float(e["height"])
         st = step if step is not None else 0.6 * h
@@ -2167,14 +2188,7 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                     continue
                 dist = math.hypot(cand["at"][0] - origin[0], cand["at"][1] - origin[1])
                 leader = None
-                if i in anc:
-                    home, tip = anc[i]
-                    if math.hypot(cand["at"][0] - home[0], cand["at"][1] - home[1]) > h:
-                        end = _leader_end(q, tip, q.mean(axis=0))
-                        leader = [[float(tip[0]), float(tip[1])], [float(end[0]), float(end[1])]]
-                        if any(_seg_hits_poly(leader[0], leader[1], _shrink_box(r, 0.15 * h)) for r in others):
-                            continue
-                elif dist > leader_min * h and _sat_depth(old_box, q) == 0.0:
+                if dist > leader_min * h and _sat_depth(old_box, q) == 0.0:
                     start = old_box.mean(axis=0)
                     end = _leader_end(q, start, q.mean(axis=0))
                     leader = [[float(start[0]), float(start[1])], [float(end[0]), float(end[1])]]
@@ -2197,29 +2211,66 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
         for x in extra:
             leaders.append(x)
             segs.extend(_segments(x))
-    for k, (home, tip) in sorted(anc.items()):
-        e = ents[k]
-        h = float(e["height"])
-        if k in moved_idx or math.hypot(e["at"][0] - home[0], e["at"][1] - home[1]) <= h:
-            continue
-        q = boxes[k]
-        end = _leader_end(q, tip, q.mean(axis=0))
-        seg = [[float(tip[0]), float(tip[1])], [float(end[0]), float(end[1])]]
-        if any(_seg_hits_poly(seg[0], seg[1], _shrink_box(r, 0.15 * h)) for j, r in boxes.items() if j != k):
-            continue
-        leaders.append({"type": "line", "layer": "THIN", "points": seg, "tag": "leader:" + e.get("tag", "")})
-        segs.append((seg[0], seg[1]))
-        led.append({"tag": e.get("tag", ""), "text": e["text"], "leader": seg})
     if unplaced and on_fail == "raise":
         raise ValueError("%s: no free place for %s — enlarge the sheet, lower gap / max_steps limits, or pass "
                          "on_fail='keep' to list them instead" % (op, ", ".join(repr(u["text"]) for u in unplaced)))
     ents.extend(leaders)
     meta = dict(out.get("meta") or {})
     meta["declutter"] = {"moved": moved, "unplaced": unplaced}
-    if anc:
-        meta["declutter"]["led"] = led
     out["meta"] = meta
     return out
+
+
+def _anchored_leader(q, tip, k, ents, boxes, h):
+    """名前の枠 *q* へ、指す点 *tip* から引く引き出し線。ほかの文字の枠から 1 字(``CHAR_W`` × 高さ)以内を
+    通るなら None(どの名前の線か見まちがえないため)。"""
+    end = _leader_end(q, tip, q.mean(axis=0))
+    seg = [[float(tip[0]), float(tip[1])], [float(end[0]), float(end[1])]]
+    g = CHAR_W * h
+    for j in boxes:
+        if j != k and _seg_hits_poly(seg[0], seg[1], _text_box(ents[j], -g)):
+            return None
+    return seg
+
+
+def _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_steps):
+    """指す点のある名前を、ふつうの位置の左から順に、ふつうの位置に近い空いた所へ置き直す。
+
+    ふつうの位置から文字の高さ 1 つ分より離れる名前には、指す点から引き出し線を引けること(ほかの文字から
+    1 字以上離れる)を条件にする。置けない名前は元の位置に残す。返り値は (置き直した名前の番号, 引き出し線)。
+    """
+    order = sorted(anc, key=lambda k: (anc[k][0][0], anc[k][0][1], k))
+    pending = set(order)
+    placed, leaders = [], {}
+    for k in order:
+        pending.discard(k)
+        e = ents[k]
+        h = float(e["height"])
+        st = step if step is not None else 0.6 * h
+        home, tip = anc[k]
+        live = {j: q for j, q in boxes.items() if j != k and j not in pending}
+        others = list(live.values())
+        offs = sorted(((i, j) for i in range(-max_steps, max_steps + 1) for j in range(-max_steps, max_steps + 1)),
+                      key=lambda o: (o[0] * o[0] + o[1] * o[1], -o[1], o[0]))
+        for i, j in offs:
+            at = [float(home[0] + i * st), float(home[1] + j * st)]
+            cand = dict(e, at=at)
+            q = _text_box(cand)
+            if _text_conflicts(cand, q, others, segs, frame, clearance, max(gap, 0.5 * CHAR_W)):
+                continue
+            seg = None
+            if math.hypot(at[0] - home[0], at[1] - home[1]) > h:
+                seg = _anchored_leader(q, tip, k, ents, live, h)
+                if seg is None:
+                    continue
+            ents[k] = cand
+            boxes[k] = q
+            placed.append(k)
+            if seg is not None:
+                leaders[k] = seg
+                segs.append((seg[0], seg[1]))
+            break
+    return placed, leaders
 
 
 def _dim_slides(e, ents, st):
