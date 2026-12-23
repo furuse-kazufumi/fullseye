@@ -20,6 +20,7 @@ import pytest
 
 import lensconfig as LC
 import lensfile as LF
+import lenssolve as LS
 import raytrace as RT
 
 INF = float("inf")
@@ -128,6 +129,32 @@ def test_add_configuration_appends_and_validates():
     assert abs(RT.paraxial_trace(LC.lens_with_configuration(z, 3))["efl"] - F1 * F2 / (F1 + F2 - 15.0)) < 1e-9
     with pytest.raises(ValueError, match="does not exist"):
         LC.lens_add_configuration(_zoom(), {7: {"t": 1.0}})
+
+
+@pytest.mark.parametrize("kind, solve_args, field, value", [
+    ("paraxial_image", {}, "t", 50.0),
+    ("pickup", {"source": 0, "quantity": "c", "scale": -1.0}, "R", -300.0),
+])
+def test_configuration_refuses_an_override_of_a_solved_quantity(kind, solve_args, field, value):
+    base = LS.lens_solve_set(RT.example_system("doublet"), 2, kind, **solve_args)
+    overrides = {2: {field: value}}
+    message = rf"configuration 0.*conflict.*surface 2.*{field}.*{kind}.*solve"
+    with pytest.raises(ValueError, match=message):
+        LC.lens_add_configuration(base, overrides, name="conflict")
+
+    configured = dict(base, configurations=[{"name": "conflict", "surfaces": overrides}])
+    with pytest.raises(ValueError, match=message):
+        LC.lens_with_configuration(configured)
+
+
+def test_configuration_resolves_a_solve_after_an_independent_override():
+    base = LS.lens_solve_set(RT.example_system("doublet"), 2, "pickup", source=0, quantity="c", scale=-1.0)
+    zoom = LC.lens_add_configuration(base, {0: {"R": 80.0}, 2: {"t": 50.0}}, name="independent")
+    surf = LC.lens_with_configuration(zoom)["surfaces"]
+    assert surf[0]["R"] == 80.0
+    assert surf[2]["t"] == 50.0
+    assert surf[2]["R"] == pytest.approx(-80.0)
+    assert surf[2]["solve"] == base["surfaces"][2]["solve"]
 
 
 # ---------------------------------------------------------------- independence

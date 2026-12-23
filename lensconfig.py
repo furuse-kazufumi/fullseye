@@ -121,6 +121,15 @@ def _resolve(system, k, op):
     surf, sysf = _validate_config(cfgs[k], k, system, op)
     lens = [dict(s) for s in system["surfaces"]]
     for i, fields in surf.items():
+        rule = lens[i].get("solve")
+        if rule is not None and ("R" in fields or "t" in fields):
+            from lenssolve import _check_rule
+
+            where = "%s: configuration %d (%r): surface %d" % (op, k, cfgs[k].get("name", "config %d" % (k + 1)), i)
+            rule = _check_rule(rule, i, len(lens), where)
+            controlled = {"c": "R", "t": "t"}.get(rule["target"])
+            if controlled in fields:
+                raise ValueError("%s: cannot override %s controlled by the %r solve" % (where, controlled, rule["kind"]))
         for key, val in fields.items():
             lens[i][key] = copy.deepcopy(val)
         if "f" in fields and fields["f"] is not None:
@@ -301,7 +310,8 @@ def lens_add_configuration(system, surfaces=None, system_fields=None, name=None)
 
     *surfaces* is ``{index: {field: value}}``, *system_fields* ``{field: value}``; both are checked
     with the same rules as the resolution (a bad entry is a ``ValueError`` and nothing is added).
-    The input is not modified.
+    A solve-controlled radius or thickness cannot be overridden.
+    解法が決める曲率半径や厚みは上書きできない。 The input is not modified.
 
     Example::
 

@@ -23,7 +23,8 @@ Return a copy of *system* with one more configuration appended (``table``).
 
 *surfaces* is ``{index: {field: value}}``, *system_fields* ``{field: value}``; both are checked
 with the same rules as the resolution (a bad entry is a ``ValueError`` and nothing is added).
-The input is not modified.
+A solve-controlled radius or thickness cannot be overridden.
+解法が決める曲率半径や厚みは上書きできない。 The input is not modified.
 
 Example::
 
