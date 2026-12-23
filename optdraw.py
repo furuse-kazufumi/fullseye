@@ -1899,19 +1899,37 @@ _DESCENDERS = frozenset("gjpqy()[]{}|,;_")
 _DESCENT_EM = 0.24
 
 
+def _title_em(ch):
+    """表題の 1 字の字送りの見積もり(em)。
+
+    - 全角・幅広の字(漢字・かな・全角記号。東アジアの幅の類 W・F)は 1 em。
+    - 結合する印(アクセントなど)は 0。
+    - 英数字と、等幅のフォント(DejaVu Sans Mono など)が持つ字(ラテン文字の拡張・ギリシャ文字・キリル文字)、
+      半角カナは等幅の字送り(``CHAR_W`` × ``CAP_EM`` = 0.6 em)。
+    - それ以外(⌀・∅ などの記号。等幅のフォントに無く、字送りの広いフォントで描かれることがある)は 1 em。
+    """
+    import unicodedata
+    o = ord(ch)
+    if o < 128:
+        return CHAR_W * CAP_EM
+    if unicodedata.east_asian_width(ch) in ("W", "F"):
+        return 1.0
+    cat = unicodedata.category(ch)
+    if cat[0] == "M":
+        return 0.0
+    if (cat[0] in ("L", "N") and (0x00A0 <= o <= 0x052F or 0x1E00 <= o <= 0x1FFF)) or 0xFF61 <= o <= 0xFFDC:
+        return CHAR_W * CAP_EM
+    return 1.0
+
+
 def _fit_height(text, height, width):
     """表題欄の題名の字の高さ。見積もった幅で *width* [mm] に収まらない長さの時だけ、収まるまで縮める。
 
     収まる題名は *height* のまま返すので、今までの図は変わらない。
     """
     # 描くフォントの字送りは等幅の見積もりより広いことがある(等幅のフォントに無い字は別のフォントで描かれる、
-    # 画素への丸め)。英数字は等幅の字送り、それ以外は 1 字 1 em と見て、さらに 3 % の余裕を取る(PC-066 L-4)
-    em = 0.0
-    for ch in str(text):
-        if ord(ch) < 128:
-            em += CHAR_W * CAP_EM
-        else:
-            em += 1.0
+    # 画素への丸め)。字の類ごとに見積もり、さらに 3 % の余裕を取る(PC-066 L-4、PC-068 FOLDED-4)
+    em = sum(_title_em(ch) for ch in str(text))
     tw = 1.03 * em * height / CAP_EM
     return height if tw <= width else height * width / tw
 

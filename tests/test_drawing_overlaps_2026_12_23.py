@@ -497,24 +497,77 @@ def test_re_placed_folded_names_are_not_inside_the_ray_bundle(rot):
                 assert not any(OD._segs_cross(a, b, c, f) for c, f in rays), e["tag"]
 
 
+def _find_font(filename):
+    """フォントのファイルを探す(matplotlib に同梱の物、Linux・macOS・Windows のフォントの置き場所)。無ければ None。"""
+    import glob
+    dirs = []
+    try:
+        import matplotlib
+        dirs.append(os.path.join(matplotlib.get_data_path(), "fonts", "ttf"))
+    except Exception:
+        pass
+    home = os.path.expanduser("~")
+    dirs += ["/usr/share/fonts", "/usr/local/share/fonts", os.path.join(home, ".fonts"),
+             os.path.join(home, ".local", "share", "fonts"), "/Library/Fonts", os.path.join(home, "Library", "Fonts"),
+             os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"),
+             os.path.join(os.environ.get("LOCALAPPDATA", home), "Microsoft", "Windows", "Fonts")]
+    for d in dirs:
+        if os.path.isfile(os.path.join(d, filename)):
+            return os.path.join(d, filename)
+        hits = glob.glob(os.path.join(d, "**", filename), recursive=True)
+        if hits:
+            return hits[0]
+    return None
+
+
+def _drawn_width_em(title, mono, sans):
+    """題を描いた時の幅(em): 等幅のフォントが持つ字はその字送り、持たない字は字送りの広い方のフォントの字送り。"""
+    from PIL import Image, ImageDraw
+
+    def glyph(ch):
+        img = Image.new("L", (3 * mono.size, 2 * mono.size))
+        ImageDraw.Draw(img).text((mono.size // 2, mono.size // 4), ch, font=mono, fill=255)
+        return img.tobytes()
+    missing = glyph("\uffff")
+    w = 0.0
+    for ch in title:
+        has = glyph(ch) != missing
+        w += mono.getlength(ch) if has else max(mono.getlength(ch), sans.getlength(ch))
+    return w / mono.size
+
+
 @pytest.mark.parametrize("title", ["FRONT POSITIVE ELEMENT OF THE COOKE TRIPLET, PROTOTYPE LOT 2026-12",
-                                   "\u03a9\u00b1\u00b0\u00d7\u2192" * 20])
+                                   "\u03a9\u00b1\u00b0\u00d7\u2192" * 20, "\u2300\u2205\u221e\u2248\u2260" * 20])
 def test_a_shrunk_title_fits_with_the_real_font_advance(title):
     # PC-066 L-4: 等幅の見積もりだけで縮めると、描いた題が枠に届いた(66 字で 0.06 mm、記号 100 字で 2.09 mm)
     ImageFont = pytest.importorskip("PIL.ImageFont")
-    mono = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
-    sans = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-    if not (os.path.exists(mono) and os.path.exists(sans)):
-        pytest.skip("DejaVu fonts not installed")
+    mono, sans = _find_font("DejaVuSansMono.ttf"), _find_font("DejaVuSans.ttf")
+    if not (mono and sans):
+        pytest.skip("DejaVu fonts not found")
+    mono, sans = ImageFont.truetype(mono, 100), ImageFont.truetype(sans, 100)
     d = OD.lens_element_drawing(_cooke(), element=0, title=title)
     name = _name_entity(d)
     frame = next(e for e in d["entities"] if e.get("tag") == "titleblock")
     right = max(p[0] for p in frame["points"])
-    # 等幅の字に無い字は別のフォントで描かれ得るので、等幅と字送りの広い方の両方で測り、広い方に dpi 100 の
+    # 等幅のフォントに無い字は別のフォントで描かれ得るので、その字は等幅と字送りの広い方で測り、dpi 100 の
     # 1 画素(紙の 0.254 mm)の丸めを足しても枠に収まること
-    width = max(ImageFont.truetype(p, 100).getlength(title) for p in (mono, sans)) / 100.0 * name["height"] / OD.CAP_EM
+    width = _drawn_width_em(title, mono, sans) * name["height"] / OD.CAP_EM
     px = 25.4 / 100.0 / d["scale"]
     assert name["at"][0] + width + px <= right + 1e-9
+
+
+@pytest.mark.parametrize("letters", ["\u03b1\u03b2\u03b3\u03b4\u0394\u03a3\u03a9\u03bb",      # ギリシャ文字
+                                     "\u0416\u0428\u0449\u044e\u0431\u0434\u042f\u0444",      # キリル文字
+                                     "\u00e9\u00e8\u00fc\u00f1\u00e7\u00e5\u00f8\u00df",      # アクセントつき
+                                     "\uff76\uff9e\uff7d\uff83\uff70\uff8c\uff9f\uff9b"])     # 半角カナ
+def test_a_title_of_half_width_letters_is_estimated_like_latin(letters):
+    # PC-068 FOLDED-4: 全角と同じ 1 em と見ていたので、収まる題が最大 40 % ほど小さくなっていた
+    for n in (8, 24, 64):
+        h_latin = _name_entity(OD.lens_element_drawing(_cooke(), element=0, title="A" * (8 * (n // 8))))["height"]
+        h = _name_entity(OD.lens_element_drawing(_cooke(), element=0, title=letters * (n // 8)))["height"]
+        assert h == pytest.approx(h_latin), (n, h, h_latin)
+    for ch in "\u5186\u3042\uff21":                      # 全角は 1 em のまま
+        assert OD._title_em(ch) == 1.0
 
 
 # ---- 折り返した系の名前(PC-068) ----
