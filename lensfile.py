@@ -130,8 +130,9 @@ and by reading real zoom files back after a write.
 Conventions: lengths in mm, wavelengths in µm (the file's own unit), field
 angles in degrees. For coaxial files fields are folded to their radial
 magnitude (``hypot(x, y)`` for heights, the angle whose tangent is
-``hypot(tan θx, tan θy)`` for angles), which is exact for the rotationally
-symmetric systems of that path; with coordinate breaks fields stay ``(x, y)``
+``hypot(tan θx, tan θy)`` for angles). Folding a meridional field from -y to +y
+also reflects its pupil vignetting (VDY and VAN change sign). Vignetting at
+other azimuths is reported as approximate. With coordinate breaks fields stay ``(x, y)``
 (ray direction cosines ∝ ``(tan θx, tan θy, 1)``, positive = towards +x / +y).
 
 Round trip: ``lens_file_read(lens_file_write(p))`` reproduces the surfaces,
@@ -1176,6 +1177,14 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
 _VIG_FIELD_KEYS = ("vdx", "vdy", "vcx", "vcy", "van")
 
 
+def _reflect_meridional_vignetting(field, factors):
+    """Reflect the pupil across the x-axis for a -y field / -y 視野では瞳を x 軸対称にする。"""
+    if field["x"] == 0.0 and field["y"] < 0.0 and field["field"] >= 0.0:
+        for key in ("vdy", "van"):
+            if factors[key] != 0.0:
+                factors[key] = -factors[key]
+
+
 def _attach_vignetting(system, fields, rep):
     """Put the per-field vignetting factors on the system as ``system["vignetting"]`` (radial-field keyed)."""
     recs = {}
@@ -1183,6 +1192,7 @@ def _attach_vignetting(system, fields, rep):
         vals = {k: f[k] for k in _VIG_FIELD_KEYS}
         if not any(v != 0.0 for v in vals.values()):
             continue
+        _reflect_meridional_vignetting(f, vals)
         key = f["field"]
         if key in recs and recs[key] != vals:
             raise ValueError("lens_file_read: fields 1..%d include two with the same radial field %g but different "
@@ -1982,6 +1992,8 @@ def _vignetting_for_write(fields, system):
         for r in recs:
             if abs(r["field"] - f["field"]) <= 1e-9 * max(1.0, abs(f["field"])):
                 v = {k: float(r[k]) for k in _VIG_FIELD_KEYS}
+                # ファイルの符号付き座標に戻す。 / Restore the file's signed field coordinates.
+                _reflect_meridional_vignetting(f, v)
         out.append(v)
     return out
 
