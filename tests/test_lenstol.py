@@ -224,6 +224,19 @@ def test_pure_gap_compensation_travel_and_second_compensator_not_worse():
     assert abs(LT._evaluate(pure, back)["back_focus"] - LT._evaluate(s, back)["back_focus"]) < 1e-9
 
 
+@pytest.mark.parametrize("start", [999999.0, 1000000.0])
+def test_compensator_moves_curvature_inward_to_recover_efl(start):
+    system = RT.lens_system([{"R": 1 / start, "t": 0.0, "n": 1.5, "ap": 1e-7},
+                             {"R": 1 / 999980.0, "t": None, "n": 1.0}], stop=0)
+    # 接触する面の合成屈折力は (n - 1) × (c0 - c1)。 / Coincident surfaces have power (n - 1) × (c0 - c1).
+    target = 2.0 / 15.0
+    criteria = LT.tolerance_criteria(efl={})
+    comp = LT.tolerance_compensators("c0", criterion="efl", iterations=50)
+    corrected, travel = LT._compensate(system, {"efl": target}, criteria, comp)
+    assert travel["c0"] == pytest.approx(999995.0 - start, abs=1e-6)
+    assert RT.paraxial_trace(corrected)["efl"] == pytest.approx(target, abs=1e-8)
+
+
 def test_uniform_back_focus_rms_matches_legacy_2000_trials():
     s = RT.example_system("singlet")
     tolerances = {"radius_pct": 0.01, "thickness_mm": 0.0, "index": 0.0,

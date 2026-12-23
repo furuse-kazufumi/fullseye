@@ -397,6 +397,7 @@ def _compensate(system, nominal, cfg, comp):
         return system, {}
     variables = [LO._parse_variable(v, len(system["surfaces"])) for v in comp["variables"]]
     bounds = {"min_thickness": 0.0, "max_thickness": None, "min_radius": 1e-6}
+    lower, upper = LO._variable_limits(variables, bounds)
     bspec = comp.get("bounds", {})
     x = np.array([LO._get(system, v) for v in variables], float)
     x_start = x.copy()
@@ -416,13 +417,15 @@ def _compensate(system, nominal, cfg, comp):
     r = residual(cur)
     lam = 1e-5
     for _ in range(comp["iterations"]):
-        J = np.empty((len(r), len(x)))
-        for j, var in enumerate(variables):
-            h = 1e-5 * max(1.0, abs(x[j]))
+        J = np.zeros((len(r), len(x)))
+        for j, value in enumerate(x):
+            h, _ = LO._difference_steps(value, 1e-5 * max(1.0, abs(value)), lower[j], upper[j])
+            if not h:
+                continue
             xp = x.copy(); xp[j] += h
             J[:, j] = (residual(LO._rebuild(cur, xp, variables, bounds)) - r) / h
         A = J.T @ J + lam * np.eye(len(x))
-        delta = np.linalg.solve(A, -J.T @ r)
+        delta = LO._damped_step(A, J.T @ r, x, lower, upper)
         xn = x + delta
         # Optional per-variable [low, high] bounds are in physical variable units.
         for j, spec in enumerate(comp["variables"]):

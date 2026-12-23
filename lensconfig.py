@@ -120,7 +120,22 @@ def _resolve(system, k, op):
     k = int(k)
     surf, sysf = _validate_config(cfgs[k], k, system, op)
     lens = [dict(s) for s in system["surfaces"]]
+    asphere_pickups = []
     for i, fields in surf.items():
+        rule = lens[i].get("solve")
+        if rule is not None and fields.keys() & {"R", "t", "a2", "asph"}:
+            from lenssolve import _check_rule
+
+            where = "%s: configuration %d (%r): surface %d" % (op, k, cfgs[k].get("name", "config %d" % (k + 1)), i)
+            rule = _check_rule(rule, i, len(lens), where)
+            controlled = {"c": "R", "t": "t"}.get(rule["target"])
+            if controlled in fields:
+                raise ValueError("%s: cannot override %s controlled by the %r solve" % (where, controlled, rule["kind"]))
+            if rule["target"] == "A":
+                quantity = rule["quantity"]
+                field = "a2" if quantity == "A2" else "asph"
+                if field in fields:
+                    asphere_pickups.append((where, i, field, quantity))
         for key, val in fields.items():
             lens[i][key] = copy.deepcopy(val)
         if "f" in fields and fields["f"] is not None:
@@ -141,6 +156,31 @@ def _resolve(system, k, op):
                              vignetting=system.get("vignetting"), **kw)
     except ValueError as e:
         raise ValueError("%s: configuration %d cannot be built: %s" % (op, k, e)) from None
+    if asphere_pickups:
+        from lenssolve import _coef
+
+        # ソース側の上書きも反映した解と比べる。 / Compare with the pickup after applying source overrides.
+        conflicts, corrected_system = [], "system"
+        for where, i, field, quantity in asphere_pickups:
+            value = copy.deepcopy(surf[i][field])
+            if field == "asph":
+                j = (int(quantity[1:]) - 4) // 2
+                terms = () if value is None else tuple(value)
+                if j >= len(terms):
+                    continue
+                value = terms[j]
+            if float(value) != _coef(out["surfaces"][i], quantity):
+                conflicts.append("%s: cannot override %s coefficient %s controlled by the pickup solve"
+                                 % (where, field, quantity))
+                corrected_system = "lens_solve_clear(%s, %d)" % (corrected_system, i)
+        if conflicts:
+            args = {"lens_add_configuration": ", surfaces, system_fields, name",
+                    "lens_with_configuration": ", k"}.get(op, "")
+            corrected_system = ("dict({key: value for key, value in system.items() if key != 'solve_report'}, **%s)"
+                                % corrected_system)
+            raise ValueError(". ".join(conflicts) + ". To keep the requested overrides, run %s(%s%s). "
+                             "This clears the listed pickups on the base and all configurations."
+                             % (op, corrected_system, args))
     for key, val in system.items():
         if key not in out and key != "configurations":
             out[key] = copy.deepcopy(val)
@@ -300,8 +340,8 @@ def lens_add_configuration(system, surfaces=None, system_fields=None, name=None)
     """Return a copy of *system* with one more configuration appended (``table``).
 
     *surfaces* is ``{index: {field: value}}``, *system_fields* ``{field: value}``; both are checked
-    with the same rules as the resolution (a bad entry is a ``ValueError`` and nothing is added).
-    The input is not modified.
+    like resolved configurations. Conflicts with a solve raise ``ValueError``.
+    解と競合する上書きはエラーになる。 The input is not modified.
 
     Example::
 

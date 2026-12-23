@@ -23,7 +23,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 
 The residual vector is the stack of the table's rows (:func:`merit_evaluate`); *variables* are those of
 :func:`lensopt.optimize_lens` (``"c<i>"`` / ``"R<i>"`` curvature, ``"t<i>"``, ``"k<i>"``, ``"A4_<i>"`` ...; default every
-finite radius) plus **glass variables** ``"g<i>"``. The continuous steps are lensopt's: forward-difference Jacobian,
+finite radius) plus **glass variables** ``"g<i>"``. The continuous steps use lensopt's bounded differences,
 ``(JtJ + lambda diag(JtJ)) delta = -Jt r``, a step is kept only if the merit falls (lambda /3, else x4, six tries),
 stalled after two iterations without an accepted step. *min_thickness*, *max_thickness* and *min_radius* clamp the
 variables as in ``optimize_lens`` (the table's bound rows are what keep edges, centres and gaps in range).

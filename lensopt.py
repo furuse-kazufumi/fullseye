@@ -96,6 +96,64 @@ def _get(system, var):
     return float(a[j]) if j < len(a) else 0.0
 
 
+def _bounded_value(value, kind, bounds):
+    """変数を許容範囲に収める。 / Clamp an optimization variable to its limits."""
+    if kind == "c":
+        cmax = 1.0 / bounds["min_radius"]
+        return max(-cmax, min(cmax, value))
+    if kind == "t":
+        value = max(bounds["min_thickness"], value)
+        if bounds["max_thickness"] is not None:
+            value = min(bounds["max_thickness"], value)
+    return value
+
+
+def _variable_limits(variables, bounds):
+    """処方の再構築と同じ上下限を使う。 / Use the same limits as prescription rebuilding."""
+    return np.array([[_bounded_value(v, kind, bounds) for kind, _, _ in variables] for v in (-INF, INF)])
+
+
+def _difference_steps(value, h, low, high):
+    """範囲内の差分刻みと逆方向の予備を返す。 / Return a feasible probe and its reverse fallback."""
+    if low == high:
+        return 0.0, 0.0
+    backward = min(0.0, max(-h, low - value))
+    if value + h <= high:
+        return h, backward
+    forward = max(0.0, high - value)
+    return (backward, forward) if backward < 0.0 else (forward, 0.0)
+
+
+def _damped_step(matrix, gradient, x, lower, upper):
+    """境界上で外向きの変位を禁止する。 / Disallow outward motion from an active bound."""
+    at_lower, at_upper = x <= lower, x >= upper
+    delta = np.linalg.solve(matrix, -gradient)
+    if not np.any((at_lower & (delta < 0)) | (at_upper & (delta > 0))):
+        return delta
+
+    # 境界が一つなら、その変数を固定して縮約系を解く。 / With one active bound, solve the reduced system directly.
+    if np.count_nonzero(at_lower | at_upper) == 1:
+        free = ~(at_lower | at_upper)
+        delta[~free] = 0.0
+        delta[free] = np.linalg.solve(matrix[np.ix_(free, free)], -gradient[free])
+        return delta
+
+    # 複数の境界では、連成で内向きに転じる変数もある。 / Coupling can turn a step inward at another bound.
+    from scipy.optimize import lsq_linear
+
+    free = ~(at_lower & at_upper)
+    delta.fill(0.0)
+    if np.any(free):
+        factor = np.linalg.cholesky(matrix[np.ix_(free, free)])
+        rhs = np.linalg.solve(factor, -gradient[free])
+        limits = (np.where(at_lower[free], 0.0, -INF), np.where(at_upper[free], 0.0, INF))
+        result = lsq_linear(factor.T, rhs, bounds=limits, method="bvls")
+        if not result.success:
+            raise np.linalg.LinAlgError("bound-constrained LM step did not converge")
+        delta[free] = result.x
+    return delta
+
+
 def _rebuild(system, values, variables, bounds):
     """A new validated system with *variables* set to *values* (ValueError if impossible)."""
     surf = [dict(s) for s in system["surfaces"]]
@@ -107,16 +165,10 @@ def _rebuild(system, values, variables, bounds):
             raise ValueError("variable %s%d is set by a %r solve on that surface; clear the solve "
                              "(lenssolve.lens_solve_clear) before making it a variable" % (kind, i, rule["kind"]))
         if kind == "c":
-            c = float(v)
-            cmax = 1.0 / bounds["min_radius"]
-            c = max(-cmax, min(cmax, c))
+            c = _bounded_value(float(v), kind, bounds)
             s["R"] = INF if abs(c) < 1e-12 else 1.0 / c
         elif kind == "t":
-            t = float(v)
-            t = max(bounds["min_thickness"], t)
-            if bounds["max_thickness"] is not None:
-                t = min(bounds["max_thickness"], t)
-            s["t"] = t
+            s["t"] = _bounded_value(float(v), kind, bounds)
         elif kind == "k":
             s["k"] = float(v)
         else:
@@ -184,11 +236,13 @@ def _residuals(system, fields, wavelengths, rings, efl_target, efl_weight, field
     return r, lost
 
 
-def _batch_residuals(systems, fields, wavelengths, rings, efl_target, efl_weight, field_weights, pupil_fill, device):
+def _batch_residuals(systems, fields, wavelengths, rings, efl_target, efl_weight, field_weights, pupil_fill, device,
+                     measure_spot=False):
     """:func:`_residuals` を設計案 × 視野 × 波長 × 光線で一括に(``lens_gpu``)。
 
-    返り値 ``(r, lost, ok, by_field)``: r (M, 残差)、lost (M,)、ok (M,) は False なら CPU の経路へ回す案
+    返り値 ``(r, lost, ok, by_field, spot_squares)``: r (M, 残差)、lost (M,)、ok (M,) は False なら CPU の経路へ回す案
     (主光線が届かない・テレセン)、by_field は視野ごとの RMS (M, F)。残差の並びは :func:`_residuals` と同じ。
+    With *measure_spot*, ``spot_squares`` sums the unweighted squared offsets of valid rays (M,).
     """
     import lens_gpu as LG
     import torch
@@ -199,6 +253,7 @@ def _batch_residuals(systems, fields, wavelengths, rings, efl_target, efl_weight
     lost = torch.zeros(M, dtype=torch.int64, device=lens.device)
     ok = torch.ones(M, dtype=torch.bool, device=lens.device)
     rms = []
+    spot_squares = []
     for fw, field in zip(field_weights, fields):
         b = LG.bundle_batch(lens, field=field, rings=rings, pupil_fill=pupil_fill, para=para)
         cx, cy = b["chief_x"][..., None], b["chief_y"][..., None]
@@ -212,12 +267,15 @@ def _batch_residuals(systems, fields, wavelengths, rings, efl_target, efl_weight
         n = m.sum((1, 2))
         s2 = ((dx * dx + dy * dy) * m).sum((1, 2))
         rms.append(torch.where(n > 0, torch.sqrt(s2 / n.clamp(min=1.0)), torch.full_like(n, INF)))
+        if measure_spot:
+            spot_squares.append(s2)
     r = torch.cat(res, 1)
     if efl_target is not None:
         p = LG.paraxial_batch(LG._at_wavelengths(lens, [lens.system["wavelength_um"]]))
         r = torch.cat([r, efl_weight * (p["efl"][:, :1] - efl_target) / abs(efl_target)], 1)
+    total_squares = torch.stack(spot_squares, 1).sum(1).detach().cpu().numpy() if measure_spot else None
     return (r.detach().cpu().numpy(), lost.detach().cpu().numpy(), ok.detach().cpu().numpy(),
-            torch.stack(rms, 1).detach().cpu().numpy())
+            torch.stack(rms, 1).detach().cpu().numpy(), total_squares)
 
 
 def _resolved_device(device, n_designs, n_fields, n_wl, rings, n_surfaces):
@@ -236,8 +294,12 @@ def merit_function(system, fields=None, wavelengths=None, rings=4, efl_target=No
     *fields* (default: on axis, or 0 / 0.7 / 1.0 of the system field) and
     *wavelengths* (default: the system wavelength), plus ``efl_weight·(EFL −
     efl_target)/efl_target`` when a target is given. Returns ``merit``,
-    ``rms_spot`` (RMS over all rays, mm), ``rms_by_field``, ``efl``,
+    ``rms_spot`` (unweighted RMS over valid rays in mm, infinity when none reach
+    the image), ``rms_by_field``, ``efl``,
     ``rays_lost`` and the residual count.
+
+    スポット RMS は像に届いた光線で計算し、視野の重みと欠損光線の罰則は merit にだけ使う。
+    Field weights and lost-ray penalties contribute only to the merit.
 
     *device*: ``None`` (the default) is the per-ray-bundle path; ``"auto"`` / ``"cpu"`` / ``"cuda"`` evaluates
     the same residuals as one tensor (``lens_gpu``), which needs torch.
@@ -272,27 +334,40 @@ def merit_function(system, fields=None, wavelengths=None, rings=4, efl_target=No
     else:
         efl_weight = RT._finite(efl_weight, "efl_weight", nonneg=True)
     done = False
+    unit_weights = all(w == 1.0 for w in fw)
+    spot_squares = 0.0
     dev = _resolved_device(device, 1, len(fl), len(wls), rings, len(system["surfaces"]))
     if dev is not None:
-        rb, lb, okb, bf = _batch_residuals([system], fl, wls, rings, efl_target, efl_weight, fw, pupil_fill, dev)
+        rb, lb, okb, bf, ss = _batch_residuals([system], fl, wls, rings, efl_target, efl_weight, fw, pupil_fill, dev,
+                                               measure_spot=True)
         if bool(okb[0]):
             r, lost = rb[0], int(lb[0])
             by_field = {float(f): float(v) for f, v in zip(fl, bf[0])}
+            spot_squares = float(ss[0])
             done = True
     if not done:
         r, lost = _residuals(system, fl, wls, rings, efl_target, efl_weight, fw, pupil_fill)
         by_field = {}
-        for fw_i, field in zip(fw, fl):
+        for field in fl:
             st = []
             for wl in wls:
                 b = RT.ray_bundle(system, field=field, rings=rings, wavelength_um=wl, pupil_fill=pupil_fill)
                 d = (b["image_xy"] - b["chief_xy"])[b["valid"]]
                 st.append(d)
             d = np.concatenate(st) if st else np.zeros((0, 2))
-            by_field[float(field)] = float(np.sqrt(np.mean(d[:, 0] ** 2 + d[:, 1] ** 2))) if len(d) else INF
-    ray_part = r[:-1] if efl_target is not None else r
+            squares = d[:, 0] ** 2 + d[:, 1] ** 2
+            by_field[float(field)] = float(np.sqrt(np.mean(squares))) if len(d) else INF
+            if lost or not unit_weights:
+                spot_squares += float(np.sum(squares))
+    if unit_weights and lost == 0:
+        # 既定経路の丸めを保つ。 / Keep the original reduction order for the default case.
+        ray_part = r[:-1] if efl_target is not None else r
+        rms_spot = float(np.sqrt(np.mean(ray_part * ray_part) * 2.0))
+    else:
+        valid = n_rays - lost
+        rms_spot = math.sqrt(spot_squares / valid) if valid else INF
     p = RT.paraxial_trace(system)
-    return {"merit": float(np.dot(r, r)), "rms_spot": float(np.sqrt(np.mean(ray_part * ray_part) * 2.0)),
+    return {"merit": float(np.dot(r, r)), "rms_spot": rms_spot,
             "rms_by_field": by_field, "efl": p["efl"], "rays_lost": int(lost),
             "n_residuals": int(len(r)), "fields": fl, "wavelengths": wls,
             "efl_target": efl_target, "efl_weight": float(efl_weight)}
@@ -315,7 +390,8 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
     "improve" by getting longer); pass ``0`` / ``False`` to leave it free.
     Fields / wavelengths / rings / weights as in :func:`merit_function`.
 
-    Each iteration builds the Jacobian by forward differences, solves
+    Each iteration builds the Jacobian by finite differences (backward if the forward
+    step crosses an upper bound or is invalid), solves
     ``(JᵀJ + λ diag(JᵀJ)) δ = −Jᵀr`` and accepts the step only if the merit
     falls (then λ /= 3; otherwise λ ×= 4 and retried, up to 6 times); a step
     that yields an invalid prescription counts as a failure. Stops when the
@@ -368,6 +444,7 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
               "min_radius": RT._finite(min_radius, "min_radius", positive=True)}
     if bounds["max_thickness"] is not None and bounds["max_thickness"] < bounds["min_thickness"]:
         raise ValueError("max_thickness < min_thickness")
+    lower, upper = _variable_limits(varlist, bounds)
     if efl_target is None:
         efl_target = RT.paraxial_trace(system)["efl"]
         if not math.isfinite(efl_target) or efl_target == 0.0:
@@ -390,39 +467,52 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
 
     def resid(sys_):
         if dev is not None:
-            rb, _l, okb, _b = _batch_residuals([sys_], fl, wls, int(rings), efl_target, ew, fw, pupil_fill, dev)
+            rb, _l, okb, _b, _ss = _batch_residuals([sys_], fl, wls, int(rings), efl_target, ew, fw, pupil_fill, dev)
             if bool(okb[0]):
                 return rb[0]
         return _residuals(sys_, fl, wls, int(rings), efl_target, ew, fw, pupil_fill)[0]
 
+    def difference_steps(x_now, j, var):
+        kind, _, order = var
+        if kind == "A":
+            # 絞り縁のサグが約 1e-4 mm 動く刻み。 / Move the sag at the stop edge by about 1e-4 mm.
+            h = 1e-4 / (ap_scale ** (4 + 2 * order))
+        else:
+            h = steps[kind] * max(1.0, abs(x_now[j]))
+        return _difference_steps(x_now[j], h, lower[j], upper[j])
+
     def jacobian_batch(cur_sys, x_now, r_now):
-        """全列を 1 回で評価する。前進差分が使えない列だけ、CPU の経路と同じく後退差分へ回す。"""
-        cand, hs, order = [], [], []
+        """差分をまとめて評価する。 / Evaluate the finite-difference columns in a batch."""
+        cand, probes = [], []
         J_ = np.zeros((len(r_now), len(x_now)))
+
+        def reverse_column(j, h):
+            if h:
+                xp_ = x_now.copy()
+                xp_[j] += h
+                J_[:, j] = (resid(_rebuild(cur_sys, xp_, varlist, bounds)) - r_now) / h
+
         for j, var in enumerate(varlist):
-            h_ = 1e-4 / (ap_scale ** (4 + 2 * var[2])) if var[0] == "A" else steps[var[0]] * max(1.0, abs(x_now[j]))
+            h_, reverse = difference_steps(x_now, j, var)
+            if not h_:
+                continue
             xp_ = x_now.copy()
             xp_[j] += h_
             try:
                 cand.append(_rebuild(cur_sys, xp_, varlist, bounds))
-                hs.append(h_)
-                order.append(j)
+                probes.append((j, h_, reverse))
             except (ValueError, FloatingPointError):
-                xp_ = x_now.copy()
-                xp_[j] -= h_
-                J_[:, j] = (resid(_rebuild(cur_sys, xp_, varlist, bounds)) - r_now) / (-h_)
+                reverse_column(j, reverse)
         if cand:
-            rb, _l, okb, _b = _batch_residuals(cand, fl, wls, int(rings), efl_target, ew, fw, pupil_fill, dev)
-            for q, j in enumerate(order):
+            rb, _l, okb, _b, _ss = _batch_residuals(cand, fl, wls, int(rings), efl_target, ew, fw, pupil_fill, dev)
+            for q, (j, h_, reverse) in enumerate(probes):
                 if bool(okb[q]):
-                    J_[:, j] = (rb[q] - r_now) / hs[q]
+                    J_[:, j] = (rb[q] - r_now) / h_
                     continue
                 try:                                             # 一括で追えなかった列は CPU の経路で
-                    J_[:, j] = (_residuals(cand[q], fl, wls, int(rings), efl_target, ew, fw, pupil_fill)[0] - r_now) / hs[q]
+                    J_[:, j] = (_residuals(cand[q], fl, wls, int(rings), efl_target, ew, fw, pupil_fill)[0] - r_now) / h_
                 except (ValueError, FloatingPointError):
-                    xp_ = x_now.copy()
-                    xp_[j] -= hs[q]
-                    J_[:, j] = (resid(_rebuild(cur_sys, xp_, varlist, bounds)) - r_now) / (-hs[q])
+                    reverse_column(j, reverse)
         return J_
 
     x = np.array([_get(system, v) for v in varlist], dtype=np.float64)
@@ -438,24 +528,21 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
     rejected = 0
     it = 0
     for it in range(1, iterations + 1):
-        # Jacobian by forward differences
+        # 差分でヤコビアンを組む。 / Build the Jacobian by finite differences.
         J = np.zeros((len(r), len(x))) if dev is None else jacobian_batch(cur, x, r)
         for j, var in enumerate(varlist if dev is None else ()):
-            kind = var[0]
-            if kind == "A":
-                # a coefficient step that moves the sag at the stop edge by ~1e-4 mm
-                # (A4 of a 50 mm radius is ~1e-6 mm^-3: an absolute step would be
-                # either useless or wildly nonlinear)
-                h = 1e-4 / (ap_scale ** (4 + 2 * var[2]))
-            else:
-                h = steps[kind] * max(1.0, abs(x[j]))
+            h, reverse = difference_steps(x, j, var)
+            if not h:
+                continue
             xp = x.copy(); xp[j] += h
             try:
                 rp = resid(_rebuild(cur, xp, varlist, bounds))
             except (ValueError, FloatingPointError):
-                xp = x.copy(); xp[j] -= h
+                if not reverse:
+                    continue
+                h = reverse
+                xp = x.copy(); xp[j] += h
                 rp = resid(_rebuild(cur, xp, varlist, bounds))
-                h = -h
             J[:, j] = (rp - r) / h
         JtJ = J.T @ J
         Jtr = J.T @ r
@@ -465,7 +552,7 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
         for _ in range(6):
             A = JtJ + lam * np.diag(diag)
             try:
-                delta = np.linalg.solve(A, -Jtr)
+                delta = _damped_step(A, Jtr, x, lower, upper)
             except np.linalg.LinAlgError:
                 lam *= 4.0
                 continue
