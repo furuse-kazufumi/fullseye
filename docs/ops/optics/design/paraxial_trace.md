@@ -33,6 +33,11 @@ vertex → front focus, negative when in front), ``pp_front`` / ``pp_rear``
 for the system's default field), ``marginal`` / ``chief`` (the two paraxial
 rays: heights and post-surface slopes at every surface).
 
+If the finite object lies in the entrance-pupil plane, a first-vertex
+reference pencil supplies the image and magnification. Real rays aim at
+the stop. / 物面と入射瞳面が一致するとき、像距離と倍率は第１頂点での
+基準光束から求め、実光線は絞りを狙う。
+
 Verified against the closed forms: single refracting surface
 ``n'/s' = n/s + (n' − n)/R``, the thick-lens lensmaker equation and its
 thin-lens limit, and a mirror ``f = −R/2`` (see ``tests/test_raytrace.py``).

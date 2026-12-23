@@ -747,6 +747,11 @@ def paraxial_trace(system):
     for the system's default field), ``marginal`` / ``chief`` (the two paraxial
     rays: heights and post-surface slopes at every surface).
 
+    If the finite object lies in the entrance-pupil plane, a first-vertex
+    reference pencil supplies the image and magnification. Real rays aim at
+    the stop. / 物面と入射瞳面が一致するとき、像距離と倍率は第１頂点での
+    基準光束から求め、実光線は絞りを狙う。
+
     Verified against the closed forms: single refracting surface
     ``n'/s' = n/s + (n' − n)/R``, the thick-lens lensmaker equation and its
     thin-lens limit, and a mirror ``f = −R/2`` (see ``tests/test_raytrace.py``).
@@ -794,6 +799,7 @@ def paraxial_trace(system):
         yy, _ = _trace_paraxial(c, t, n, y0, u0, pw=pw)
         return yy[stop]
     obj = system["object_mm"]
+    pupil_at_object = False
     if obj == INF:
         # object at infinity: chief rays are parallel; entrance pupil = plane where the
         # chief ray (y_stop = 0) crosses the axis. Trace ray with u0=slope s, y0=h:
@@ -811,13 +817,18 @@ def paraxial_trace(system):
         b = y_at_stop(1.0, 0.0)
         # chief ray from object height H: y0 = H + s*obj, u0 = s -> y_stop = b*H + a*s = 0
         # entrance pupil: where does that chief ray cross the axis? y(z) = H + s*(obj+z) = 0
-        if abs(a) < 1e-15:
-            raise ValueError("the stop cannot be imaged into object space (degenerate system)")
-        s_per_H = -b / a                                  # chief-ray slope per unit object height
+        s_per_H = -b / a if abs(a) >= 1e-15 else 0.0
         ep_pos = -obj - 1.0 / s_per_H if abs(s_per_H) > 1e-15 else -INF
-        # marginal ray slope s_m = stop_r / a ; EP radius = |s_m| * (obj + ep_pos)
-        s_m = stop_r / abs(a)
-        ep_radius = abs(s_m * (obj + ep_pos)) if math.isfinite(ep_pos) else INF
+        pupil_at_object = abs(a) < 1e-15 or ep_pos == -obj
+        if pupil_at_object:
+            if abs(b) < 1e-15:
+                raise ValueError("the stop cannot be imaged into object space (degenerate system)")
+            # 絞り像は物面上。焦点計算には基準光束を使う。 / The stop is conjugate to the object; use a reference pencil for focus.
+            ep_pos, ep_radius = -obj, stop_r / abs(b)
+            s_per_H, s_m = 0.0, ep_radius / obj
+        else:
+            s_m = stop_r / abs(a)
+            ep_radius = abs(s_m * (obj + ep_pos)) if math.isfinite(ep_pos) else INF
         mag = None
     # exit pupil: trace the (paraxial) chief ray forward and find where it crosses the axis
     if obj == INF:
@@ -829,13 +840,17 @@ def paraxial_trace(system):
     else:
         s0 = s_per_H                                      # chief slope per unit object height
         yc, uc = _trace_paraxial(c, t, n, 1.0 + s0 * obj, s0, pw=pw)   # H = 1
-        s_m = stop_r / abs(a)
         ym, um = _trace_paraxial(c, t, n, s_m * obj, s_m, pw=pw)
         img = -ym[-1] / um[-1] if abs(um[-1]) > 1e-15 else INF
         mag = (yc[-1] + uc[-1] * img) / 1.0 if math.isfinite(img) else INF
         lagrange = n[0] * (s0 * (s_m * obj) - s_m * (1.0 + s0 * obj))
-    xp_pos = -yc[-1] / uc[-1] if abs(uc[-1]) > 1e-15 else INF   # from last vertex
-    xp_radius = abs(ym[-1] + um[-1] * xp_pos) if math.isfinite(xp_pos) else INF
+    if pupil_at_object:
+        # 軸上の基準光線が絞り中心を通る。 / The axial reference ray passes through the stop centre.
+        xp_pos = img
+        xp_radius = ep_radius * abs(mag)
+    else:
+        xp_pos = -yc[-1] / uc[-1] if abs(uc[-1]) > 1e-15 else INF   # from last vertex
+        xp_radius = abs(ym[-1] + um[-1] * xp_pos) if math.isfinite(xp_pos) else INF
     # after an odd number of mirrors the signed paraxial axis points against the
     # light: report distances along the direction of travel (physical) and the
     # focal length converging-positive, so a concave mirror reads f = -R/2 > 0.
@@ -1307,23 +1322,37 @@ def _pupil_at_infinity(para):
     return not (math.isfinite(para["ep_radius"]) and math.isfinite(para["ep_position"]))
 
 
-def _launch_stop_aimed(system, px, py, field, pupil_fill=1.0, wavelength_um=None):
+def _pupil_at_object(system, para):
+    return system["object_mm"] != INF and para["ep_position"] == -system["object_mm"]
+
+
+def _launch_stop_aimed(system, px, py, field, para, pupil_fill=1.0, wavelength_um=None):
     """光線を**絞りの点**へ狙って打ち出す(入射瞳が無限遠 = 物体側テレセンの系)。
 
     ★2026-10-15: 以前は入射瞳を狙う ``_launch`` だけで、入射瞳が無限遠の系では ``chief_ray`` /
     ``ray_bundle`` / ``spot_stats`` が ValueError で止まった(``telecentric`` は自前の狙いで回避していた)。
     狙いは ``raytrace3d`` のベクトル化した Newton 法(絞りの局所座標の (px, py)·ap に当てる)。
     狙えない光線(ケラレ・全反射)は NaN の方向で返し、追跡で無効になる。
+
+    Also used for an entrance pupil on the finite object plane. / 入射瞳が有限物面上にある場合にも使う。
     """
     import raytrace3d as _R3
     if any(sf.get("f") is not None for sf in system["surfaces"]):
-        raise ValueError("a system with an ideal lens (f) and an object-side telecentric pupil cannot be aimed at the stop")
+        if not _pupil_at_object(system, para):
+            raise ValueError("a system with an ideal lens (f) and an object-side telecentric pupil cannot be aimed at the stop")
+        # 理想レンズは共軸で追跡し、第１頂点の面で方向を指定する。 / Parameterize ideal-lens rays at the first vertex.
+        ref = dict(para, ep_position=0.0)
+        P, D, opl0, _, _ = _launch_aimed(system, px, py, field, ref, pupil_fill, wavelength_um)
+        return P, D, opl0, np.ones(len(px), bool)
     sysw = system if wavelength_um is None or float(wavelength_um) == float(system["wavelength_um"]) \
         else with_wavelength(system, wavelength_um)
     s3 = _R3.noncoaxial_system(sysw)
     ap = s3["records"][s3["stop"]]["ap"]
     tg = np.stack([np.asarray(px, float), np.asarray(py, float)], 1) * ap * pupil_fill
     P, D, opl0, ok = _R3._aim(s3, tg, (0.0, float(field)))
+    if _pupil_at_object(system, para):
+        # 追跡には有限な方向が必要。 / Supply a finite direction for rays that callers mask out.
+        D[~ok] = (0.0, 0.0, 1.0)
     return P, D, opl0, ok
 
 
@@ -1331,6 +1360,11 @@ def _launch(system, px, py, field, para, pupil_fill=1.0):
     """Object-space origins/directions for normalised pupil coords at one field."""
     obj = system["object_mm"]
     ep_z, ep_r = para["ep_position"], para["ep_radius"]
+    if _pupil_at_object(system, para):
+        P, D, opl0, aimed = _launch_stop_aimed(system, px, py, field, para, pupil_fill)
+        if not aimed.all():
+            raise ValueError("real-ray aiming did not converge at the object-plane pupil")
+        return P, D, opl0
     if not math.isfinite(ep_r):
         raise ValueError("the entrance pupil is not finite; check the stop")
     X = px * ep_r * pupil_fill
@@ -1349,6 +1383,9 @@ def _launch(system, px, py, field, para, pupil_fill=1.0):
         P0 = np.array([0.0, field, -obj])
         target = np.stack([X, Y, np.full(len(px), ep_z)], 1)
         D = target - P0
+        # 瞳が物点より後方でも光線はレンズに向ける。 / Follow the pupil line towards the lens.
+        if ep_z < -obj:
+            D = -D
         D = D / np.linalg.norm(D, axis=1, keepdims=True)
         P = np.tile(P0, (len(px), 1))
         opl0 = np.zeros(len(px))
@@ -1601,8 +1638,8 @@ def _launch_pupil(system, qx, qy, field, para, pupil_fill, wavelength_um, aim):
     """
     qx = np.asarray(qx, float)
     qy = np.asarray(qy, float)
-    if _pupil_at_infinity(para):                       # 物体側テレセン: 光線を 1 本ずつ絞りの点へ狙う
-        P, D, opl0, aimed = _launch_stop_aimed(system, qx, qy, field, pupil_fill, wavelength_um)
+    if _pupil_at_infinity(para) or _pupil_at_object(system, para):
+        P, D, opl0, aimed = _launch_stop_aimed(system, qx, qy, field, para, pupil_fill, wavelength_um)
         return P, D, opl0, aimed, None
     if aim == "stop":
         P, D, opl0, err, _u = _launch_aimed(system, qx, qy, field, para, pupil_fill, wavelength_um)
@@ -1625,8 +1662,8 @@ def chief_ray(system, field=None, wavelength_um=None, image_mm=None):
     _check_system(system)
     field = system["field"] if field is None else _finite(field, "field")
     para = _para_at(system, wavelength_um)
-    if _pupil_at_infinity(para):                       # 物体側テレセン: 絞りの中心を狙う
-        P, D, opl0, aimed = _launch_stop_aimed(system, [0.0], [0.0], field, wavelength_um=wavelength_um)
+    if _pupil_at_infinity(para) or _pupil_at_object(system, para):
+        P, D, opl0, aimed = _launch_stop_aimed(system, [0.0], [0.0], field, para, wavelength_um=wavelength_um)
     elif system.get("aim", "paraxial") == "stop":      # 実光線の照準: 絞りの中心へ(収束するまで)
         P, D, opl0, _e, _u = _launch_aimed(system, [0.0], [0.0], field, para, 1.0, wavelength_um)
         aimed = np.ones(1, bool)
@@ -1665,7 +1702,7 @@ def _chief_offset(system, field, para, wavelength_um=None):
     stop centre. A 2-D Newton iteration on the launch point fixes that (a few
     single-ray traces). On axis the offset is zero by symmetry.
     """
-    if field == 0.0 or not math.isfinite(para["ep_radius"]):
+    if field == 0.0 or not math.isfinite(para["ep_radius"]) or _pupil_at_object(system, para):
         return 0.0, 0.0
     stop = system["stop"]
     surf = system["surfaces"]
@@ -2043,9 +2080,16 @@ def opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None, 
     if v is not None:
         x0, y0 = _vig_inverse(px, py, v)
         inside &= x0 * x0 + y0 * y0 <= 1.0 + 1e-12
-    if aim == "stop":                                          # only aim where the pupil is (corners may not be reachable)
+    pupil_at_object = _pupil_at_object(system, para)
+    if aim == "stop" or pupil_at_object:                         # only aim where the pupil is (corners may not be reachable)
         px_a = np.append(np.where(inside, px, 0.0), 0.0); py_a = np.append(np.where(inside, py, 0.0), 0.0)
-        P, D, opl0, _e, _u = _launch_aimed(system, px_a, py_a, field, para, 1.0, wl)
+        if pupil_at_object:
+            P, D, opl0, aimed = _launch_stop_aimed(system, px_a, py_a, field, para, wavelength_um=wl)
+            if not aimed[-1]:
+                raise ValueError("the chief ray could not be aimed at the stop")
+            inside &= aimed[:-1]
+        else:
+            P, D, opl0, _e, _u = _launch_aimed(system, px_a, py_a, field, para, 1.0, wl)
     else:
         px_a = np.append(px, 0.0); py_a = np.append(py, 0.0)    # chief last
         dpx, dpy = _chief_offset(system, field, para, wavelength_um)
