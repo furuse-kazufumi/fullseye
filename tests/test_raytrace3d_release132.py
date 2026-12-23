@@ -195,3 +195,58 @@ def test_nc5_unvignetted_paraxial_aim_is_unchanged(name, rms):
     spot = R3.noncoaxial_spot(RT.example_system(name), field=5.0, rings=6)
     assert (spot["n_rays"], spot["n_vignetted"]) == (108, 19)
     assert spot["rms_radius"] == pytest.approx(rms, abs=1e-12, rel=0)
+
+
+def _splitter(branch):
+    return [{"type": "plate", "thickness": 3.0, "tilt": (30.0, 0.0), "ap": 30.0,
+             "beamsplitter": 0.5, "branch": branch, "t": 15.0, "label": "BS"},
+            {"R": math.inf, "t": 20.0, "n": 1.0, "ap": 3.0, "label": "A"},
+            {"R": math.inf, "t": 20.0, "n": 1.0, "ap": 6.0, "label": "B"}]
+
+
+@pytest.mark.parametrize("stop", [4, "A"])
+def test_nc6_branch_override_retains_stop(stop):
+    transmit = R3.noncoaxial_system(_splitter("transmit"), stop=stop)
+    direct = R3.noncoaxial_system(_splitter("reflect"), stop="A")
+    rays = R3.noncoaxial_trace(transmit, branch="reflect", rings=3)
+    ref = R3.noncoaxial_trace(direct, rings=3)
+    f, want = rays["fields"][0], ref["fields"][0]
+    assert (f["n_rays"], f["n_vignetted"]) == (37, 0)
+    assert rays["stop"] == ref["stop"]
+    np.testing.assert_array_equal(f["image_xy"], want["image_xy"])
+    x, y = f["image_xy"].T
+    assert np.hypot(x, y).max() == pytest.approx(3.0, abs=1e-12, rel=0)
+    labelled = R3.noncoaxial_system(_splitter("transmit"), stop="A")
+    assert R3.beamsplitter_branches(transmit) == R3.beamsplitter_branches(labelled)
+
+
+def test_nc6_reverse_switch_retains_unlabelled_stop():
+    elements = _splitter("reflect")
+    del elements[1]["label"]
+    reflect = R3.noncoaxial_system(elements, stop=3)
+    elements[0]["branch"] = "transmit"
+    transmit = R3.noncoaxial_system(elements, stop=4)
+    rays = R3.noncoaxial_trace(reflect, branch="transmit", rings=3, pupil_fill=0.9)
+    ref = R3.noncoaxial_trace(transmit, rings=3, pupil_fill=0.9)
+    assert rays["stop"] == ref["stop"]
+    assert ref["fields"][0]["n_rays"] == 37
+    np.testing.assert_array_equal(rays["fields"][0]["image_xy"], ref["fields"][0]["image_xy"])
+
+
+def test_nc6_removed_back_face_is_not_substituted():
+    transmit = R3.noncoaxial_system(_splitter("transmit"), stop=2)
+    with pytest.raises(ValueError, match=r"stop record 2.*reflect"):
+        R3.noncoaxial_trace(transmit, branch="reflect")
+
+
+def test_nc6_default_epi_example_and_system_with_no_splitter():
+    branches = R3.beamsplitter_branches(R3.noncoaxial_example("epi_beamsplitter"))
+    for branch, rms, image in [("transmit", 0.04182083232211969, 204.414467898351),
+                               ("reflect", 0.03900106416932291, 202.56235161331563)]:
+        assert branches[branch]["rms_spot"] == pytest.approx(rms, abs=1e-12, rel=0)
+        assert branches[branch]["image_mm"] == pytest.approx(image, abs=1e-12, rel=0)
+    lens = R3.noncoaxial_system(_lens(), stop=0)
+    assert R3.noncoaxial_spot(lens, rings=3)["rms_radius"] == pytest.approx(
+        0.04066488295327206, abs=1e-12, rel=0)
+    with pytest.raises(ValueError, match="has no beamsplitter"):
+        R3.noncoaxial_trace(lens, branch="reflect")

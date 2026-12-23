@@ -278,10 +278,12 @@ def _break_record(s, i, recs, op):
             "label": str(s.get("label", ""))}
 
 
-def _expand(elements, wl, op):
-    """利用者の要素の列 → 素の記録(surface / break / return)の列。"""
+def _expand(elements, wl, op, starts=None):
+    """要素を展開 / Expand elements into records and optionally collect their starting indices."""
     recs = []
     for i, s in enumerate(elements):
+        if starts is not None:
+            starts.append(len(recs))
         if isinstance(s, (tuple, list)):
             keys = ("R", "t", "n", "k", "ap")
             if len(s) > len(keys):
@@ -1192,17 +1194,30 @@ def _with_branch(sysd, branch, op):
     has = els is not None and any(isinstance(e, dict) and e.get("beamsplitter") is not None for e in els)
     if not has:
         raise ValueError("%s: the system has no beamsplitter" % op)
+    stop = sysd["stop_arg"]
+    starts = None
+    if isinstance(stop, (int, np.integer)):
+        starts = []
+        _expand(els, sysd["wavelength_um"], op, starts=starts)
     new = []
-    for e in els:
+    for i, e in enumerate(els):
         if isinstance(e, dict) and e.get("beamsplitter") is not None:
             e = dict(e)
             if e.get("type", "surface") == "plate":
+                if starts is not None and e.get("branch", "transmit") != branch:
+                    # 裏面の増減を反映 / Only a plate's back face is inserted or removed.
+                    back = starts[i] + 2
+                    if branch == "reflect" and sysd["stop"] == back:
+                        raise ValueError("%s: stop record %d is a plate back face absent from the reflect branch"
+                                         % (op, back))
+                    if sysd["stop"] >= back:
+                        stop += 1 if branch == "transmit" else -1
                 e["branch"] = branch
             else:
                 bs = e["beamsplitter"]
                 e["beamsplitter"] = dict(bs, branch=branch) if isinstance(bs, dict) else {"R": bs, "branch": branch}
         new.append(e)
-    return noncoaxial_system(new, stop=sysd["stop_arg"], object_mm=sysd["object_mm"], wavelength_um=sysd["wavelength_um"],
+    return noncoaxial_system(new, stop=stop, object_mm=sysd["object_mm"], wavelength_um=sysd["wavelength_um"],
                     index_object=sysd["index_object_arg"], field=sysd["field"], image_mm=sysd["image_mm_arg"],
                     image_tilt=sysd["image_tilt"], object_tilt=sysd["object_tilt"])
 
