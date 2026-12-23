@@ -60,7 +60,8 @@ def latin_first(monkeypatch):
 
 def test_text_the_first_font_lacks_is_drawn_with_a_fallback(latin_first):
     lat, cjk = latin_first
-    img = np.zeros((40, 300, 3))
+    # 代わりのフォントは字の箱の高さが違うことがある(Windows で 37 px)ので、絵には余裕を持たせる。
+    img = np.zeros((80, 300, 3))
     out = annotate.text_box(img, "日本語ラベル", (2, 2), font_size=16)
     a = np.asarray(out["image"] if isinstance(out, dict) else out)
     assert a.shape == img.shape
@@ -113,3 +114,50 @@ def test_the_shaping_error_says_how_to_get_shaping():
         annotate._require_glyphs(basic, "व्यास")
     msg = str(exc.value)
     assert "FriBiDi" in msg and "features.check('raqm')" in msg and "SVG" in msg
+
+
+def _fonts_with_private_use_glyphs():
+    """私用領域(U+E000・U+F8FF)に字形を持つ書体。前の判定はこれらで「全部描ける」と答えていた。"""
+    import glob
+    out = []
+    pats = ("/usr/share/fonts/**/*.ttf", "/usr/share/fonts/**/*.otf", r"C:\Windows\Fonts\*.ttf")
+    for pat in pats:
+        for p in sorted(glob.glob(pat, recursive=True)):
+            try:
+                f = ImageFont.truetype(p, 24)
+            except OSError:
+                continue
+            if annotate._mask_signature(f.getmask("\ue000")) != annotate._mask_signature(f.getmask("\uf8ff")):
+                cps = annotate._cmap_codepoints(p, 0)
+                if cps is not None and 0x65E5 not in cps:
+                    out.append(p)
+    return out[:3]
+
+
+def test_a_font_with_private_use_glyphs_is_not_taken_as_covering_cjk():
+    fonts = _fonts_with_private_use_glyphs()
+    if not fonts:
+        pytest.skip("no font with private-use glyphs and without CJK installed")
+    for p in fonts:
+        f = ImageFont.truetype(p, 24)
+        assert set(annotate._missing_glyphs(f, "日本렌즈镜")) == set("日本렌즈镜"), p
+
+
+def test_glyph_coverage_comes_from_the_cmap_table():
+    lat = _latin_font()
+    cps = annotate._cmap_codepoints(lat, 0)
+    assert cps is not None and ord("A") in cps and 0x65E5 not in cps
+    f = ImageFont.truetype(lat, 20)
+    assert annotate._missing_glyphs(f, "A日") == ("日",)
+    assert annotate._cmap_codepoints("/no/such/font.ttf", 0) is None
+
+
+def test_mixed_scripts_take_a_font_that_has_all_of_them_or_raise(latin_first, monkeypatch):
+    lat, cjk = latin_first
+    text = "Hxg 断面図 光学 렌즈 镜头 Hxg"
+    f = annotate._font_for_text(16, text)
+    if annotate._missing_glyphs(f, text):
+        with pytest.raises(ValueError, match="no glyph"):
+            annotate.measure_text(text, font_size=16)
+    else:
+        assert not annotate._missing_glyphs(ImageFont.truetype(f.path, 16, index=getattr(f, "index", 0)), text)

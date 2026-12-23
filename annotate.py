@@ -396,6 +396,96 @@ def _mask_signature(mask):
     return (w, h, tuple(mask[i] for i in range(w * h)))
 
 
+@functools.lru_cache(maxsize=32)
+def _cmap_codepoints(path, index=0):
+    """フォントファイルの cmap 表(Unicode の部分表)が字形を割り当てている符号位置の集合。読めなければ None。
+
+    OpenType / TrueType(.ttf・.otf)と TrueType Collection(.ttc の *index* 番目の書体)の
+    cmap の形式 4・6・10・12・13 を読む。字形 0(.notdef)への割り当ては数えない。追加の依存は要らない。
+    """
+    import struct
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except (OSError, TypeError, ValueError):
+        return None
+    try:
+        base = 0
+        if data[:4] == b"ttcf":
+            n = struct.unpack_from(">I", data, 8)[0]
+            if not 0 <= int(index) < n:
+                return None
+            base = struct.unpack_from(">I", data, 12 + 4 * int(index))[0]
+        ntab = struct.unpack_from(">H", data, base + 4)[0]
+        cmap = None
+        for k in range(ntab):
+            tag, _, off, _ = struct.unpack_from(">4sIII", data, base + 12 + 16 * k)
+            if tag == b"cmap":
+                cmap = off
+        if cmap is None:
+            return None
+        nsub = struct.unpack_from(">H", data, cmap + 2)[0]
+        cps = set()
+        seen = set()
+        for k in range(nsub):
+            pid, eid, off = struct.unpack_from(">HHI", data, cmap + 4 + 8 * k)
+            if not (pid == 0 or (pid == 3 and eid in (1, 10))) or off in seen:
+                continue
+            seen.add(off)
+            _cmap_subtable(data, cmap + off, cps, struct)
+        return frozenset(cps)
+    except (struct.error, IndexError, ValueError):
+        return None
+
+
+def _cmap_subtable(data, o, cps, struct):
+    fmt = struct.unpack_from(">H", data, o)[0]
+    if fmt == 4:
+        segx2 = struct.unpack_from(">H", data, o + 6)[0]
+        seg = segx2 // 2
+        ends = struct.unpack_from(">%dH" % seg, data, o + 14)
+        starts = struct.unpack_from(">%dH" % seg, data, o + 16 + segx2)
+        deltas = struct.unpack_from(">%dh" % seg, data, o + 16 + 2 * segx2)
+        ro_pos = o + 16 + 3 * segx2
+        ranges = struct.unpack_from(">%dH" % seg, data, ro_pos)
+        for i in range(seg):
+            for c in range(starts[i], ends[i] + 1):
+                if c == 0xFFFF:
+                    continue
+                if ranges[i] == 0:
+                    g = (c + deltas[i]) & 0xFFFF
+                else:
+                    gpos = ro_pos + 2 * i + ranges[i] + 2 * (c - starts[i])
+                    g = struct.unpack_from(">H", data, gpos)[0]
+                    if g:
+                        g = (g + deltas[i]) & 0xFFFF
+                if g:
+                    cps.add(c)
+    elif fmt in (12, 13):
+        n = struct.unpack_from(">I", data, o + 12)[0]
+        for i in range(n):
+            s, e, g = struct.unpack_from(">III", data, o + 16 + 12 * i)
+            for c in range(s, e + 1):
+                if fmt == 13:
+                    if g:
+                        cps.add(c)
+                elif g + (c - s):
+                    cps.add(c)
+    elif fmt == 6:
+        first, count = struct.unpack_from(">HH", data, o + 6)
+        gl = struct.unpack_from(">%dH" % count, data, o + 10)
+        cps.update(first + i for i, g in enumerate(gl) if g)
+    elif fmt == 10:
+        first, count = struct.unpack_from(">II", data, o + 12)
+        gl = struct.unpack_from(">%dH" % count, data, o + 20)
+        cps.update(first + i for i, g in enumerate(gl) if g)
+
+
+#: .notdef の絵を取る参照の文字の組(どの書体でも字形を持たないはずの所)。前の組で 2 つの絵が食い違えば
+#: 次の組を試す。U+0378・U+0379 は Unicode で未割り当て、U+E000・U+F8FF は私用領域の両端。
+_NOTDEF_PROBES = (("\u0378", "\u0379"), ("\ue000", "\uf8ff"), ("\U0010fffd", "\U000ffffd"))
+
+
 @functools.lru_cache(maxsize=256)
 def _missing_glyphs(font, text):
     """``font`` が**描けない**文字を、出現順で重複なく返す。
@@ -408,29 +498,39 @@ def _missing_glyphs(font, text):
     2026-09-05 実測(素の Ubuntu + DejaVuSans): ``日本語ラベル`` の 6 文字が
     1 文字あたり 121 画素で**すべて同一**のインクになった = 全部同じ豆腐だった。
 
-    判定は私用領域の文字(まず定義されない)の ``.notdef`` と描画結果を突き合わせる。
+    判定はまずフォントファイルの cmap 表(:func:`_cmap_codepoints`)で行う。読めない時だけ、
+    どの書体でも字形を持たないはずの文字(:data:`_NOTDEF_PROBES`)の絵を .notdef と見て、描画結果と
+    突き合わせる。★2026-12-23: 以前は私用領域の 2 字だけを参照にしており、私用領域に字形を持つ
+    書体(Inter・Carlito・Segoe UI Symbol など)では参照が取れず「全部描ける」と答えて、豆腐を通していた。
+    参照がどれも取れない時は、判定できない字を**描けない**として返す(黙って通さない)。
     fontTools のような追加依存を要らなくするため。
     """
     import unicodedata
+    wanted = [ch for ch in dict.fromkeys(text)
+              if not (ch.isspace() or unicodedata.category(ch) in ("Cf", "Mn", "Me", "Cc"))]
+    if not wanted:
+        return ()
+    cps = _cmap_codepoints(getattr(font, "path", None), int(getattr(font, "index", 0) or 0))
+    if cps is not None:
+        return tuple(ch for ch in wanted if ord(ch) not in cps)
+    ref = None
     try:
-        # 私用領域を 2 つ。**両方が同じ絵**になったときだけ .notdef と見なす
-        # (アイコンフォントのように私用領域を実際に使うフォントで誤判定しないため)。
-        ref = _mask_signature(font.getmask(""))
-        ref2 = _mask_signature(font.getmask(""))
+        for a, b in _NOTDEF_PROBES:
+            ra = _mask_signature(font.getmask(a))
+            if ra == _mask_signature(font.getmask(b)):
+                ref = ra
+                break
     except Exception:                                            # noqa: BLE001
-        return ()                                                # 判定できないなら黙る
-    if ref != ref2:
-        return ()                                                # 参照が取れない = 判定しない
+        return tuple(wanted)
+    if ref is None:
+        return tuple(wanted)                                     # 参照が取れない = 描けるとは言えない
     out = []
-    for ch in dict.fromkeys(text):
-        # 空白と、そもそも絵を持たない種別(書式指定・結合文字)は対象外。
-        if ch.isspace() or unicodedata.category(ch) in ("Cf", "Mn", "Me", "Cc"):
-            continue
+    for ch in wanted:
         try:
             if _mask_signature(font.getmask(ch)) == ref:
                 out.append(ch)
         except Exception:                                        # noqa: BLE001
-            continue
+            out.append(ch)
     return tuple(out)
 
 
