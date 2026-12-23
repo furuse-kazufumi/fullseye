@@ -190,11 +190,13 @@ def _residuals(system, fields, wavelengths, rings, efl_target, efl_weight, field
     return r, lost
 
 
-def _batch_residuals(systems, fields, wavelengths, rings, efl_target, efl_weight, field_weights, pupil_fill, device):
+def _batch_residuals(systems, fields, wavelengths, rings, efl_target, efl_weight, field_weights, pupil_fill, device,
+                     measure_spot=False):
     """:func:`_residuals` を設計案 × 視野 × 波長 × 光線で一括に(``lens_gpu``)。
 
-    返り値 ``(r, lost, ok, by_field)``: r (M, 残差)、lost (M,)、ok (M,) は False なら CPU の経路へ回す案
+    返り値 ``(r, lost, ok, by_field, spot_squares)``: r (M, 残差)、lost (M,)、ok (M,) は False なら CPU の経路へ回す案
     (主光線が届かない・テレセン)、by_field は視野ごとの RMS (M, F)。残差の並びは :func:`_residuals` と同じ。
+    With *measure_spot*, ``spot_squares`` sums the unweighted squared offsets of valid rays (M,).
     """
     import lens_gpu as LG
     import torch
@@ -205,6 +207,7 @@ def _batch_residuals(systems, fields, wavelengths, rings, efl_target, efl_weight
     lost = torch.zeros(M, dtype=torch.int64, device=lens.device)
     ok = torch.ones(M, dtype=torch.bool, device=lens.device)
     rms = []
+    spot_squares = []
     for fw, field in zip(field_weights, fields):
         b = LG.bundle_batch(lens, field=field, rings=rings, pupil_fill=pupil_fill, para=para)
         cx, cy = b["chief_x"][..., None], b["chief_y"][..., None]
@@ -218,12 +221,15 @@ def _batch_residuals(systems, fields, wavelengths, rings, efl_target, efl_weight
         n = m.sum((1, 2))
         s2 = ((dx * dx + dy * dy) * m).sum((1, 2))
         rms.append(torch.where(n > 0, torch.sqrt(s2 / n.clamp(min=1.0)), torch.full_like(n, INF)))
+        if measure_spot:
+            spot_squares.append(s2)
     r = torch.cat(res, 1)
     if efl_target is not None:
         p = LG.paraxial_batch(LG._at_wavelengths(lens, [lens.system["wavelength_um"]]))
         r = torch.cat([r, efl_weight * (p["efl"][:, :1] - efl_target) / abs(efl_target)], 1)
+    total_squares = torch.stack(spot_squares, 1).sum(1).detach().cpu().numpy() if measure_spot else None
     return (r.detach().cpu().numpy(), lost.detach().cpu().numpy(), ok.detach().cpu().numpy(),
-            torch.stack(rms, 1).detach().cpu().numpy())
+            torch.stack(rms, 1).detach().cpu().numpy(), total_squares)
 
 
 def _resolved_device(device, n_designs, n_fields, n_wl, rings, n_surfaces):
@@ -242,8 +248,12 @@ def merit_function(system, fields=None, wavelengths=None, rings=4, efl_target=No
     *fields* (default: on axis, or 0 / 0.7 / 1.0 of the system field) and
     *wavelengths* (default: the system wavelength), plus ``efl_weight·(EFL −
     efl_target)/efl_target`` when a target is given. Returns ``merit``,
-    ``rms_spot`` (RMS over all rays, mm), ``rms_by_field``, ``efl``,
+    ``rms_spot`` (unweighted RMS over valid rays in mm, infinity when none reach
+    the image), ``rms_by_field``, ``efl``,
     ``rays_lost`` and the residual count.
+
+    スポット RMS は像に届いた光線で計算し、視野の重みと欠損光線の罰則は merit にだけ使う。
+    Field weights and lost-ray penalties contribute only to the merit.
 
     *device*: ``None`` (the default) is the per-ray-bundle path; ``"auto"`` / ``"cpu"`` / ``"cuda"`` evaluates
     the same residuals as one tensor (``lens_gpu``), which needs torch.
@@ -278,27 +288,40 @@ def merit_function(system, fields=None, wavelengths=None, rings=4, efl_target=No
     else:
         efl_weight = RT._finite(efl_weight, "efl_weight", nonneg=True)
     done = False
+    unit_weights = all(w == 1.0 for w in fw)
+    spot_squares = 0.0
     dev = _resolved_device(device, 1, len(fl), len(wls), rings, len(system["surfaces"]))
     if dev is not None:
-        rb, lb, okb, bf = _batch_residuals([system], fl, wls, rings, efl_target, efl_weight, fw, pupil_fill, dev)
+        rb, lb, okb, bf, ss = _batch_residuals([system], fl, wls, rings, efl_target, efl_weight, fw, pupil_fill, dev,
+                                               measure_spot=True)
         if bool(okb[0]):
             r, lost = rb[0], int(lb[0])
             by_field = {float(f): float(v) for f, v in zip(fl, bf[0])}
+            spot_squares = float(ss[0])
             done = True
     if not done:
         r, lost = _residuals(system, fl, wls, rings, efl_target, efl_weight, fw, pupil_fill)
         by_field = {}
-        for fw_i, field in zip(fw, fl):
+        for field in fl:
             st = []
             for wl in wls:
                 b = RT.ray_bundle(system, field=field, rings=rings, wavelength_um=wl, pupil_fill=pupil_fill)
                 d = (b["image_xy"] - b["chief_xy"])[b["valid"]]
                 st.append(d)
             d = np.concatenate(st) if st else np.zeros((0, 2))
-            by_field[float(field)] = float(np.sqrt(np.mean(d[:, 0] ** 2 + d[:, 1] ** 2))) if len(d) else INF
-    ray_part = r[:-1] if efl_target is not None else r
+            squares = d[:, 0] ** 2 + d[:, 1] ** 2
+            by_field[float(field)] = float(np.sqrt(np.mean(squares))) if len(d) else INF
+            if lost or not unit_weights:
+                spot_squares += float(np.sum(squares))
+    if unit_weights and lost == 0:
+        # 既定経路の丸めを保つ。 / Keep the original reduction order for the default case.
+        ray_part = r[:-1] if efl_target is not None else r
+        rms_spot = float(np.sqrt(np.mean(ray_part * ray_part) * 2.0))
+    else:
+        valid = n_rays - lost
+        rms_spot = math.sqrt(spot_squares / valid) if valid else INF
     p = RT.paraxial_trace(system)
-    return {"merit": float(np.dot(r, r)), "rms_spot": float(np.sqrt(np.mean(ray_part * ray_part) * 2.0)),
+    return {"merit": float(np.dot(r, r)), "rms_spot": rms_spot,
             "rms_by_field": by_field, "efl": p["efl"], "rays_lost": int(lost),
             "n_residuals": int(len(r)), "fields": fl, "wavelengths": wls,
             "efl_target": efl_target, "efl_weight": float(efl_weight)}
@@ -397,7 +420,7 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
 
     def resid(sys_):
         if dev is not None:
-            rb, _l, okb, _b = _batch_residuals([sys_], fl, wls, int(rings), efl_target, ew, fw, pupil_fill, dev)
+            rb, _l, okb, _b, _ss = _batch_residuals([sys_], fl, wls, int(rings), efl_target, ew, fw, pupil_fill, dev)
             if bool(okb[0]):
                 return rb[0]
         return _residuals(sys_, fl, wls, int(rings), efl_target, ew, fw, pupil_fill)[0]
@@ -428,7 +451,7 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
                 xp_[j] -= h_
                 J_[:, j] = (resid(_rebuild(cur_sys, xp_, varlist, bounds)) - r_now) / (-h_)
         if cand:
-            rb, _l, okb, _b = _batch_residuals(cand, fl, wls, int(rings), efl_target, ew, fw, pupil_fill, dev)
+            rb, _l, okb, _b, _ss = _batch_residuals(cand, fl, wls, int(rings), efl_target, ew, fw, pupil_fill, dev)
             for q, j in enumerate(order):
                 if bool(okb[q]):
                     J_[:, j] = (rb[q] - r_now) / hs[q]
