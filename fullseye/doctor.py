@@ -337,14 +337,14 @@ def collect(*, env: Optional[dict[str, str]] = None, executable: Optional[str] =
     qt_spec = importlib.util.find_spec("PySide6")
     plugin_path = environment.get("QT_PLUGIN_PATH", "")
     stale_plugin_paths = _stale_qt_plugin_entries(plugin_path, ";" if windows else os.pathsep)
-    native_status = "warning" if stale_plugin_paths else "ok"
+    native_status = "warning" if qt_spec is None or stale_plugin_paths else "ok"
     native = _item(
         "native_dll", native_status, "Native DLL and Qt plugin loading",
         "PySide6=%s; stale QT_PLUGIN_PATH entries=%s" %
         ("found" if qt_spec else "not installed", "; ".join(stale_plugin_paths) or "none"),
         "Install the matching package with this Python. For DLL errors install Microsoft Visual C++ 2015-2022 x64,"
         " then run doctor again.",
-        commands["native_dll"] if qt_spec or plugin_path else (),
+        commands["native_dll"],
         fixable=bool(windows and stale_plugin_paths),
     )
     native["stale_qt_plugin_paths"] = stale_plugin_paths
