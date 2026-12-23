@@ -694,7 +694,7 @@ def _require_glyphs(font, text, font_path=None):
             "font_path= pointing at one.")))
 
 
-def _split_hint(text, first=()):
+def _split_hint(text, first=(), how=None):
     """どのフォントにも全部は無い時の手がかり: 字ごとに、それを持つ最初のフォントの名前。
 
     どの字も**どれかの**フォントにはあるのに、全部を持つフォントが 1 つも無い時(``"日本語 ⌀12"`` で、
@@ -723,9 +723,9 @@ def _split_hint(text, first=()):
     for ch in wanted:
         groups.setdefault(owner[ch], []).append(ch)
     parts = "; ".join("%r in %s" % ("".join(chs), name) for name, chs in groups.items())
+    how = how or "Draw the text as separate items, one per font (pass font_path= for each)"
     return ("No single installed font has all of these characters, but each is in one of them: " + parts
-            + ". Draw the text as separate items, one per font (pass font_path= for each), or install a "
-              "font that has all of them.")
+            + ". " + how + ", or install a font that has all of them.")
 
 
 @functools.lru_cache(maxsize=8)

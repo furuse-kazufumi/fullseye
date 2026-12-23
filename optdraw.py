@@ -2989,7 +2989,10 @@ def _raster_font_for(text, default_path):
             continue
         if not annotate._missing_glyphs(font, text):
             return None if i == 0 and default_path else path
-    split = annotate._split_hint(text, (default_path,) if default_path else ())
+    split = annotate._split_hint(text, (default_path,) if default_path else (),
+                                 how="Split the drawing's text entity into separate text entities, one per font "
+                                     "(each is drawn with a font that has all of its characters), or use "
+                                     "drawing_svg (the viewer picks a font per character)")
     raise ValueError("%s: no installed font has every glyph of %r — it would be drawn as blank boxes. %s"
                      % (op, text[:24], split or "Install a font that covers it (Debian/Ubuntu: apt-get install "
                                                  "fonts-noto-cjk) or use drawing_svg"))

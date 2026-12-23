@@ -177,5 +177,8 @@ def test_kanji_with_a_symbol_the_cjk_font_lacks_names_the_fonts(monkeypatch):
         pytest.skip("no symbol that the monospaced font has and the CJK font lacks")
     monkeypatch.setattr(annotate, "FONT_CANDIDATES", (cjk,))
     monkeypatch.setattr(annotate, "FONT_FALLBACKS", ())
-    with pytest.raises(ValueError, match="separate items"):
+    with pytest.raises(ValueError) as ei:
         OD._raster_font_for("単レンズ %s12" % lacks, mono)
+    msg = str(ei.value)
+    # PC-068 FONT-1: optdraw の関数は font_path= を受け取らないので勧めない。文字の要素を分けるか SVG を案内する
+    assert "separate text entities" in msg and "drawing_svg" in msg and "font_path" not in msg
