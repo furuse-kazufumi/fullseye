@@ -127,7 +127,12 @@ def _fonts_with_private_use_glyphs():
                 f = ImageFont.truetype(p, 24)
             except OSError:
                 continue
-            if annotate._mask_signature(f.getmask("\ue000")) != annotate._mask_signature(f.getmask("\uf8ff")):
+            try:                                            # 一部の書体は私用領域を描く所で OSError を出す
+                a = annotate._mask_signature(f.getmask("\ue000"))
+                b = annotate._mask_signature(f.getmask("\uf8ff"))
+            except (OSError, ValueError):
+                continue
+            if a != b:
                 cps = annotate._cmap_codepoints(p, 0)
                 if cps is not None and 0x65E5 not in cps:
                     out.append(p)
