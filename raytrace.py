@@ -2235,10 +2235,9 @@ def seidel_coefficients(system, field=None):
         SII = -A * Ab * ym[i] * dun
         SIII = -Ab * Ab * ym[i] * dun
         SIV = -H * H * c[i] * d1n
-        if abs(A) > 1e-12:
-            SV = -(Ab / A) * (Ab * Ab * ym[i] * dun + H * H * c[i] * d1n)
-        else:
-            SV = 0.0
+        # A=0 でも有限な形に展開する。 / Expand Welford's distortion term to remove the singularity at A=0.
+        d1n2 = 1.0 / n[i + 1] ** 2 - 1.0 / n[i] ** 2
+        SV = -Ab**3 * ym[i] * d1n2 + Ab * yc[i] * c[i] * d1n * (2.0 * Ab * ym[i] - A * yc[i])
         CL = -A * ym[i] * ddn
         CT = -Ab * ym[i] * ddn
         kk = surf[i]["k"]
