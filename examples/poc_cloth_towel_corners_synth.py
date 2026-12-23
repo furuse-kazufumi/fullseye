@@ -478,7 +478,9 @@ def segment(img, chroma_only=False, sigma_a=0.5):
         d = np.linalg.norm(img / s - med / med.sum(), axis=2)
     else:
         d = np.linalg.norm(img - med, axis=2)
-    ds = np.asarray(fs.apply(d, "gaussian", a=sigma_a))      # σ = 0.3 + 2.7 a(a = 0.5 で 1.65 px)
+    # RGB 距離は 2 未満。線形平滑化の前後で 2 のべき乗を使い尺度を戻す。
+    # RGB distance is below 2. Scale by a power of two around the linear filter.
+    ds = 2.0 * np.asarray(fs.apply(0.5 * d, "gaussian", a=sigma_a))
     ds = ds / max(float(ds.max()), 1e-9)                     # 最大で割る(等値線の op は値の幅に敏感)
     m = np.asarray(fs.apply(ds, "otsu")) > 0.5
     m = np.asarray(fs.apply(m.astype(float), "fill_up")) > 0.5
