@@ -62,3 +62,69 @@ def test_required_text_sample_uses_a_known_choice_and_omits_an_unknown_value():
     assert kwargs["feature"] == FEATURE_KEYS[0]
     np.testing.assert_array_equal(blob_select(*args, **kwargs) > 0, args[0] >= 2)
     assert "digits" not in opassist.sample_input("ean_check_digit")[1]
+
+
+@pytest.mark.parametrize(("op", "names"), [
+    ("encode_barcode1d", ["text"]), ("dm_encode", ["text"]), ("golay_elements", ["letter"]),
+    ("lookup_lexicon", ["word"]), ("ocr_score", ["read_text", "true_text"]),
+    ("quat_color_filter", ["mode"]), ("suggest_lexicon", ["word"]),
+    ("hit_or_miss_golay", ["letter"]), ("hit_or_miss_seq", ["letter"]),
+    ("thickening_golay", ["letter"]), ("thickening_seq", ["letter"]),
+    ("sfr_from_edge", ["correction"]), ("vx_phase", ["mapping"]),
+])
+def test_required_text_twins_have_text_cards_and_no_placeholder_floats(op, names):
+    from fullseye.opsearch import _card_for_variant
+
+    card = _card_for_variant(op)
+    _, kwargs = opassist.sample_input(op)
+    for name in names:
+        assert f"{name}=<text>" in card["call"]
+        assert name not in kwargs or isinstance(kwargs[name], str)
+
+
+def test_required_text_twins_keep_their_original_results():
+    from barcode1d import encode_barcode1d
+    from dmsym import dm_encode
+    from edgesfr import sfr_from_edge
+    from mvclass import create_lexicon, lookup_lexicon, suggest_lexicon
+    from mvmorph import golay_elements, hit_or_miss_golay, hit_or_miss_seq, thickening_golay, thickening_seq
+    from ocrclassic import ocr_score
+    from quatimage import quat_color_filter
+    from vxcore import vx_phase
+
+    ean = encode_barcode1d("400638133393", symbology="ean13")
+    assert ean["text"] == "4006381333931" and sum(ean["widths"]) == 95
+
+    dm = dm_encode("A", encodation="ascii")
+    assert dm["codewords"][0] == 66
+    np.testing.assert_array_equal(dm_encode(b"A", encodation="ascii")["modules"], dm["modules"])
+
+    golay = golay_elements(letter="L")
+    np.testing.assert_array_equal(golay["hit"], [[0, 0, 0], [0, 1, 0], [1, 1, 1]])
+    np.testing.assert_array_equal(golay["miss"], [[1, 1, 1], [0, 0, 0], [0, 0, 0]])
+    spot = np.zeros((5, 5), dtype=bool)
+    spot[2, 2] = True
+    np.testing.assert_array_equal(hit_or_miss_golay(spot, letter="i"), spot)
+    np.testing.assert_array_equal(hit_or_miss_seq(spot, letter="i"), spot)
+    corner = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0]], dtype=bool)
+    filled = np.array([[0, 0, 0], [1, 1, 0], [1, 1, 0]], dtype=bool)
+    np.testing.assert_array_equal(thickening_golay(corner, letter="c"), filled)
+    np.testing.assert_array_equal(thickening_seq(corner, letter="c"), filled)
+
+    lexicon = create_lexicon(["cat", "dog"])
+    assert lookup_lexicon(lexicon, word="cat") == 1.0
+    assert lookup_lexicon(lexicon, word="Cat") == 0.0
+    assert suggest_lexicon(lexicon, word="car") == {"suggestion": "cat", "distance": 1}
+
+    score = ocr_score(read_text="a?d", true_text="abc")
+    assert (score["correct"], score["rejected"], score["substituted"]) == (1, 1, 1)
+
+    qimage = np.array([[[0.0, 0.25, 0.5, 0.75]]])
+    np.testing.assert_array_equal(quat_color_filter(qimage, [1, 0, 0], mode="keep"), [[[0, 0.25, 0, 0]]])
+    np.testing.assert_array_equal(quat_color_filter(qimage, [1, 0, 0], mode="remove"), [[[0, 0, 0.5, 0.75]]])
+
+    edge = np.r_[np.zeros(8), np.ones(8)]
+    np.testing.assert_allclose(sfr_from_edge(edge, 4, correction="none")[:, 1], 1, atol=1e-15, rtol=0)
+    gx = np.array([[1, 0, -1, 0]], dtype=np.int16)
+    gy = np.array([[0, 1, 0, -1]], dtype=np.int16)
+    np.testing.assert_array_equal(vx_phase(gx, gy, mapping="floor"), [[0, 64, 128, 192]])

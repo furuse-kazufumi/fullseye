@@ -108,7 +108,7 @@ def vx_magnitude(gx, gy):
     return np.minimum(z, 32767).astype(np.int16)
 
 
-def vx_phase(gx, gy, *, mapping):
+def vx_phase(gx, gy, *, mapping: str):
     """勾配の位相(3.41 節): ϕ = atan2(gy, gx) を 0 ≤ ϕ < 2π に移し、0〜255 に写す(REQ-0364)。出力 U8。
 
     *mapping*(必須): 規格は写し方の丸めを書いていない。``"floor"`` = ⌊ϕ·256/(2π)⌋(0 ≤ 値 ≤ 255 が自動で成り立つ)、

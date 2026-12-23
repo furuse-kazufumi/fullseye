@@ -1697,20 +1697,21 @@ def _check_isolated_param(op: str, row: dict, value) -> str | None:
         return None if value in choices else "%s=%r is not one of %s" % (name, value, choices)
     if kind == "bool":
         return None if isinstance(value, bool) else "%s must be true or false" % name
-    if kind in ("text", "text_list"):
+    if kind in ("text", "text_list", "text_or_list"):
         def short_name(item):
             return isinstance(item, str) and _ISOLATED_TEXT_RX.fullmatch(item) and ".." not in item
 
-        if kind == "text_list":
+        if kind != "text_list" and short_name(value):
+            return None
+        if kind != "text":
             if isinstance(value, list) and len(value) <= _ISOLATED_MAX_ELEMENTS and all(map(short_name, value)):
                 return None
-            return "%s must be a list of short names (at most %d)" % (name, _ISOLATED_MAX_ELEMENTS)
-        if short_name(value):
-            return None
+            allowed = "a short name or a list of short names" if kind == "text_or_list" else "a list of short names"
+            return "%s must be %s (at most %d list elements)" % (name, allowed, _ISOLATED_MAX_ELEMENTS)
         return ("%s must be a short name (letters, digits, space, _ . + - ( ) %% , =; at most 80 characters); "
                 "default %r" % (name, row.get("default")))
-    if kind in ("mapping", "callable"):
-        return "%s takes a %s, which cannot be passed as an MCP parameter" % (name, kind)
+    if kind not in ("int", "number"):
+        return "%s cannot be passed as an MCP parameter with a non-null value" % name
     count = [0]
 
     def numeric(item, depth) -> bool:
@@ -3282,6 +3283,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         remaining.update(v["ref"] for v in normalized_stage.get("params",{}).values()
                          if isinstance(v,dict) and "ref" in v)
     values={ref:store.get(handle) for ref,handle in bindings.items()}; records=[]; failed=set(); links=[]
+    narrow_wedges = []
     intermediate_bytes=0
     intermediate_limit=int(get_system("mcp_pipeline_max_intermediate_bytes"))
 
@@ -3424,8 +3426,14 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                           "a": normalized_spec.get("a", 0.5), "b": normalized_spec.get("b", 0.5),
                           "status":"failed",
                           "reason":reason,"error":error}
-            if _is_isolated(edge) and edge.get("example"):
-                failed_rec["example"] = edge["example"]
+            if _is_isolated(edge):
+                if (error["type"] == "ValueError"
+                        and re.match(r"^\w+: the \d+ angles span only \d+\.\d+ degrees, a deliberately narrow scan wedge",
+                                     error["message"])
+                        and any(row["name"] == "allow_narrow_wedge" for row in edge["parameter_schema"])):
+                    narrow_wedges.append(i)
+                elif edge.get("example"):
+                    failed_rec["example"] = edge["example"]
             records.append(failed_rec)
             release(refs + param_refs)
             continue
@@ -3595,6 +3603,18 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             else:
                 lines.append("段 %d %s: 走らせていない(%s、止めたのは %s)" % (
                     r["stage"], r["op"], r.get("reason"), ", ".join(r.get("blocked_by", []))))
+        if narrow_wedges and len(narrow_wedges) == result["failed"]:
+            # 角度や入出力をそのまま再試行する / Keep the original angles and input/output references.
+            stages = list(a["stages"])
+            for index in narrow_wedges:
+                stage = stages[index - 1]
+                stages[index - 1] = dict(stage, params=dict(stage.get("params", {}), allow_narrow_wedge=True))
+            retry_args = dict(a, stages=stages)
+            change = ("If the narrow degree span is intentional, set only allow_narrow_wedge=true "
+                      "in stage(s) %s. Angles stay in degrees." % ", ".join(map(str, narrow_wedges)))
+            result["retry"] = {"tool": "fullseye_pipeline", "arguments": retry_args, "change": change}
+            lines.append("  " + change)
+            lines.append("  fullseye_pipeline " + json.dumps(retry_args, ensure_ascii=False, separators=(",", ":")))
         return _tool_error("\n".join(lines), result, max_structured_bytes=max_structured_bytes)
     text=(("パイプライン %d 段 完走: "%sum(r.get("status")=="ok" for r in records)) +
           " -> ".join(r["op"] for r in records if r.get("status")=="ok"))

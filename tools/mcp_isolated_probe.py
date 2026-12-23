@@ -32,6 +32,7 @@ import collections
 import json
 import os
 import sys
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,6 +65,8 @@ EXAMPLES: dict[str, dict] = {
     "scene_box": {"kwargs": {"center_mm": [0.0, 0.0, 5.0], "half_size_mm": [10.0, 10.0, 5.0]}},
     "scene_sphere": {"kwargs": {"center_mm": [0.0, 0.0, 10.0], "radius_mm": 10.0}},
     "scene_cylinder": {"kwargs": {"center_mm": [0.0, 0.0, 10.0], "radius_mm": 10.0, "half_height_mm": 10.0}},
+    # 小さな断面を使い同じ再構成を通す / Exercise the same reconstruction with a smaller scan.
+    "oct_bscan_simulate": {"kwargs": {"n_columns": 12, "n_pixels": 256, "width_um": 200.0}},
     # 入力の型(table)は同じでも、作る op を決めないと別の表が入って落ちる物: 入力ごとに作る op を名指しする
     "illumination_visibility": {"producers": ["scene_box", None, "light_source"]},
     "trace_rays": {"producers": ["scene_box", None, None]},
@@ -104,7 +107,9 @@ def _param_rows(spec: list[dict]) -> list[dict]:
     for sp in spec:
         if sp["kind"] == "data":
             continue
-        row = {"name": sp["name"], "kind": sp["kind"], "required": bool(sp.get("required")),
+        # 省略可能な非対応型には null だけ渡せる / Only null can cross for optional unsupported kinds.
+        kind = "null" if sp["kind"] in ("mapping", "callable") else sp["kind"]
+        row = {"name": sp["name"], "kind": kind, "required": bool(sp.get("required")),
                "unit": _unit(sp["name"], sp.get("unit"))}
         if sp["name"] == "device":
             row.update(kind="choice", choices=list(CPU_ONLY))
@@ -358,6 +363,7 @@ def probe(only: set[str] | None = None, verbose: bool = False) -> dict:
     finally:
         worker.close()
     return {"schema": 1, "generated_by": "tools/mcp_isolated_probe.py",
+            "generated_date": date.today().isoformat(), "numpy_version": np.__version__,
             "limits": {"verify_time_s": VERIFY_TIME_S, "verify_rss_bytes": VERIFY_RSS},
             "checks": ["ran_in_the_mcp_worker", "no_file_outside_scratch", "no_network", "declared_output_type",
                        "finite", "json_tree_and_numeric_arrays_only", "within_time_and_memory"],

@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # overlay_mask — ANNOTATE `overlay` op
 
 - **データ種**: `image2d × mask` → `image2d`
-- **呼び出し**: `import fullseye as fs; fs.ledger.overlay_mask(img, mask, color='wrong', alpha=0.45, outline=0, outline_color=None, scheme='okabe_ito', style=None)` (実装を直接呼ぶなら `import annotate; annotate.overlay_mask(img, mask, color='wrong', alpha=0.45, outline=0, outline_color=None, scheme='okabe_ito', style=None)`、台帳から引くなら `opsannotate.get("overlay_mask")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.overlay_mask(img, mask, color='wrong', alpha=0.45, outline=0, outline_color=None, scheme='okabe_ito', style: 'str | None' = None)` (実装を直接呼ぶなら `import annotate; annotate.overlay_mask(img, mask, color='wrong', alpha=0.45, outline=0, outline_color=None, scheme='okabe_ito', style: 'str | None' = None)`、台帳から引くなら `opsannotate.get("overlay_mask")`)
 - **GPU**: あり(許可リストの機械的 GPU 経路、CuPy)。`device="auto"` は測った大きさ(4,194,304 画素)以上で GPU を選ぶ
 
 ## 使い方

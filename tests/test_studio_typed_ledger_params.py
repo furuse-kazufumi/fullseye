@@ -42,12 +42,46 @@ def test_studio_still_validates_numeric_fields_with_declared_types():
 
 def test_studio_reads_structured_ledger_parameters():
     assert studio.parse_ledger_param(_spec("metrics_table", "order"), "psnr, ssim") == ["psnr", "ssim"]
+    formats = _spec("read_symbols_zxing", "formats")
+    assert studio.parse_ledger_param(formats, "QRCode") == "QRCode"
+    assert studio.parse_ledger_param(formats, "QRCode, EAN13") == ["QRCode", "EAN13"]
     material = _spec("scene_plane", "material")
     assert studio.parse_ledger_param(material, '{"kind": "lambert", "albedo": 0.6}') == {
         "kind": "lambert", "albedo": 0.6,
     }
     with pytest.raises(ValueError, match="expected mapping"):
         studio.parse_ledger_param(material, "12")
+
+
+def test_studio_runs_and_emits_the_named_ledger_calls(monkeypatch):
+    import fullseye as fs
+
+    qt, app = _app()
+    monkeypatch.setattr(qt.QDialog, "show", lambda self: None)
+    win, _ = studio.build_window(studio.PipelineModel(studio.demo_image(48)))
+    try:
+        dlg = win._open_ledger_runner("glass_catalog")
+        dlg._state["widgets"]["name"].setText("N-BK7")
+        result = dlg._run()
+        assert result is not None, dlg._state["error"]
+        assert result["name"] == "N-BK7" and result["nd"] == pytest.approx(1.5168)
+        ns = {"fs": fs}
+        exec(dlg._code.toPlainText(), ns)
+        assert ns["result"] == result == fs.ledger.glass_catalog("N-BK7")
+
+        assert dlg._select("load_asset")
+        assert dlg._state["widgets"]["name"].text() == "sedan"
+        result = dlg._run()
+        assert result is not None, dlg._state["error"]
+        exec(dlg._code.toPlainText(), ns)
+        expected = fs.ledger.load_asset("sedan")
+        assert result["name"] == "sedan"
+        np.testing.assert_allclose(np.ptp(result["V"], axis=0), [4.5, 1.8, 1.45])
+        assert result["V"][:, 2].min() == 0
+        np.testing.assert_array_equal(result["V"], expected["V"])
+        np.testing.assert_array_equal(ns["result"]["V"], expected["V"])
+    finally:
+        win.close()
 
 
 def test_studio_builds_and_uses_the_ledger_widgets_without_showing_them(monkeypatch):

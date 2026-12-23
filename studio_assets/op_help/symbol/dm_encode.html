@@ -1,7 +1,7 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">dm_encode — SYMBOL <code style="color:#22d3bf">datacode2d</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">なし</code> → <code style="color:#22d3bf">table</code>(引数だけで決まる op —— 画像やデータの入力を取らない)</p>
-<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.dm_encode(text, size=None, shape: &#x27;str&#x27; = &#x27;square&#x27;, encodation: &#x27;str&#x27; = &#x27;auto&#x27;) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import dmsym; dmsym.dm_encode(text, size=None, shape: &#x27;str&#x27; = &#x27;square&#x27;, encodation: &#x27;str&#x27; = &#x27;auto&#x27;) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opssymbol.get(&quot;dm_encode&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.dm_encode(text: &#x27;str | bytes&#x27;, size=None, shape: &#x27;str&#x27; = &#x27;square&#x27;, encodation: &#x27;str&#x27; = &#x27;auto&#x27;) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import dmsym; dmsym.dm_encode(text: &#x27;str | bytes&#x27;, size=None, shape: &#x27;str&#x27; = &#x27;square&#x27;, encodation: &#x27;str&#x27; = &#x27;auto&#x27;) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opssymbol.get(&quot;dm_encode&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>文字列を Data Matrix ECC200 のモジュール格子と符号語の対応に符号化する(<code style="color:#22d3bf">table</code>)。</p>

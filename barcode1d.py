@@ -223,7 +223,7 @@ def _c128_values(text: str, gs1: bool):
     return vals
 
 
-def encode_barcode1d(text, symbology="code128", *, wide_ratio=2.5, check_digit=False, gs1=False):
+def encode_barcode1d(text: str, symbology="code128", *, wide_ratio=2.5, check_digit=False, gs1=False):
     """文字列を 1 次元バーコードの要素幅(モジュール単位)へ符号化する(``table``)。
 
     Encode ``text`` as a 1-D symbol. Returns a table: ``symbology``, ``text`` (the

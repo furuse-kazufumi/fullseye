@@ -15,7 +15,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # lookup_lexicon — MV `classify` op
 
 - **データ種**: `table` → `scalar`
-- **呼び出し**: `import fullseye as fs; fs.ledger.lookup_lexicon(lexicon, word)` (実装を直接呼ぶなら `import mvclass; mvclass.lookup_lexicon(lexicon, word)`、台帳から引くなら `opsmv.get("lookup_lexicon")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.lookup_lexicon(lexicon, word: 'str')` (実装を直接呼ぶなら `import mvclass; mvclass.lookup_lexicon(lexicon, word: 'str')`、台帳から引くなら `opsmv.get("lookup_lexicon")`)
 - **HALCON 相当**: `lookup_lexicon`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 

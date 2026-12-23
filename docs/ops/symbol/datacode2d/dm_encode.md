@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # dm_encode — SYMBOL `datacode2d` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.dm_encode(text, size=None, shape: 'str' = 'square', encodation: 'str' = 'auto') -> 'dict'` (実装を直接呼ぶなら `import dmsym; dmsym.dm_encode(text, size=None, shape: 'str' = 'square', encodation: 'str' = 'auto') -> 'dict'`、台帳から引くなら `opssymbol.get("dm_encode")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.dm_encode(text: 'str | bytes', size=None, shape: 'str' = 'square', encodation: 'str' = 'auto') -> 'dict'` (実装を直接呼ぶなら `import dmsym; dmsym.dm_encode(text: 'str | bytes', size=None, shape: 'str' = 'square', encodation: 'str' = 'auto') -> 'dict'`、台帳から引くなら `opssymbol.get("dm_encode")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

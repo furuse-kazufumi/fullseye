@@ -313,7 +313,7 @@ def _lexicon(lexicon, op):
     return lexicon["words"]
 
 
-def lookup_lexicon(lexicon, word):
+def lookup_lexicon(lexicon, word: str):
     """語が一覧にあるかを完全一致で調べ、あれば 1.0、無ければ 0.0 を返す。
 
     空の入力(``word`` が空文字)は ValueError。
@@ -332,7 +332,7 @@ def lookup_lexicon(lexicon, word):
     return 1.0 if word in words else 0.0
 
 
-def suggest_lexicon(lexicon, word):
+def suggest_lexicon(lexicon, word: str):
     """編集距離が最小の語と、その距離を返す(同距離は一覧の順で最初の語)。
 
     空の入力(``word`` が空文字)は ValueError。

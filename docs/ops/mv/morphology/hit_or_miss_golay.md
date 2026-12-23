@@ -15,7 +15,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # hit_or_miss_golay — MV `morphology` op
 
 - **データ種**: `mask` → `mask`
-- **呼び出し**: `import fullseye as fs; fs.ledger.hit_or_miss_golay(region, letter, rotation=0)` (実装を直接呼ぶなら `import mvmorph; mvmorph.hit_or_miss_golay(region, letter, rotation=0)`、台帳から引くなら `opsmv.get("hit_or_miss_golay")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.hit_or_miss_golay(region, letter: 'str', rotation=0)` (実装を直接呼ぶなら `import mvmorph; mvmorph.hit_or_miss_golay(region, letter: 'str', rotation=0)`、台帳から引くなら `opsmv.get("hit_or_miss_golay")`)
 - **HALCON 相当**: `hit_or_miss_golay`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 

@@ -1,7 +1,7 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">quantize — ONED <code style="color:#22d3bf">signal</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">signal</code> → <code style="color:#22d3bf">signal</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.quantize(x, bits=8, mode=&#x27;round&#x27;, dither=None, seed=0)</code> (to call the implementation directly, <code style="color:#22d3bf">import dsp; dsp.quantize(x, bits=8, mode=&#x27;round&#x27;, dither=None, seed=0)</code>; from the registry, <code style="color:#22d3bf">ops1d.get(&quot;quantize&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.quantize(x, bits=8, mode=&#x27;round&#x27;, dither: &#x27;str | None&#x27; = None, seed=0)</code> (to call the implementation directly, <code style="color:#22d3bf">import dsp; dsp.quantize(x, bits=8, mode=&#x27;round&#x27;, dither: &#x27;str | None&#x27; = None, seed=0)</code>; from the registry, <code style="color:#22d3bf">ops1d.get(&quot;quantize&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Scalar quantiser with the error model stated, plus optional dither.</p>

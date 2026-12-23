@@ -55,7 +55,7 @@ def _se_pair(hit, miss, op):
     return h, m
 
 
-def golay_elements(letter, rotation=0):
+def golay_elements(letter: str, rotation=0):
     """Golay の文字の 3x3 構造要素組(ヒット、ミス)を 45 度刻みの回転つきで作る。
 
     ``letter`` は ``l`` / ``m`` / ``e`` / ``i`` / ``c``。``rotation`` は 45 度の時計回りの回数。
@@ -96,7 +96,7 @@ def _hmt(a, hit, miss):
     return out
 
 
-def hit_or_miss_golay(region, letter, rotation=0):
+def hit_or_miss_golay(region, letter: str, rotation=0):
     """Golay の文字 1 つでヒットオアミス変換を掛ける(一致した中心の画素を返す)。
 
     画像の外は背景と見なす。空の入力(``region`` が 0 要素)は ValueError。
@@ -114,7 +114,7 @@ def hit_or_miss_golay(region, letter, rotation=0):
     return _hmt(a, pair["hit"], pair["miss"])
 
 
-def hit_or_miss_seq(region, letter):
+def hit_or_miss_seq(region, letter: str):
     """Golay の文字の 8 回転すべてのヒットオアミスの和を返す。
 
     空の入力(``region`` が 0 要素)は ValueError。
@@ -164,7 +164,7 @@ def thickening_hit_miss(region, hit, miss, iterations=1):
     return a
 
 
-def thickening_golay(region, letter, rotation=0, iterations=1):
+def thickening_golay(region, letter: str, rotation=0, iterations=1):
     """Golay の文字 1 つで肥厚を掛ける。
 
     空の入力(``region`` が 0 要素)は ValueError。
@@ -183,7 +183,7 @@ def thickening_golay(region, letter, rotation=0, iterations=1):
     return thickening_hit_miss(a, pair["hit"], pair["miss"], iterations)
 
 
-def thickening_seq(region, letter, iterations=0):
+def thickening_seq(region, letter: str, iterations=0):
     """Golay の文字の回転を順に掛ける肥厚を、変化が止まるまで続ける。
 
     ``letter="c"`` は 90 度ずつ 4 回転で凹の角を埋め、4 連結の領域は外接矩形へ収束する(斜めの

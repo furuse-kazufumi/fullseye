@@ -931,12 +931,19 @@ class _LedgerNamespace:
         if name in _opnames.AMBIGUOUS_NAMES:
             _warn_ambiguous_ledger_name(name)
 
+        fn = entry.get("func")
+
         def _call(*args, **kw):
-            return mod.call(key, *args, **kw)
+            if "name" not in kw:
+                return mod.call(key, *args, **kw)
+            # 台帳の選択名との衝突を避け、出力アダプターを保つ。
+            # Avoid binding the dispatcher name twice and keep the result adapter.
+            result = fn(*args, **kw)
+            adapter = getattr(mod, "RESULT_ADAPTERS", {}).get(key)
+            return result if adapter is None else adapter(result)
 
         _call.__name__ = name
         _call.__qualname__ = "fullseye.ledger." + name
-        fn = entry.get("func")
         # ★ 宣言 out 型に合わせる adapter は、タプルを返す op の**2 番目以降を
         #   捨てる**(``drizzle_resample`` の ``wht``、``piv_cross_correlate`` の
         #   ``info``)。捨てられた側が必要なとき、台帳の入口からは届かなかった。
@@ -947,7 +954,7 @@ class _LedgerNamespace:
         _call.raw = fn
         # ★ 署名の注釈(表示専用): ラッパーは (*args, **kw) だが、実体 ``fn`` の署名を
         #   ``__signature__`` に載せ、補完 / ``inspect.signature`` / help() で引数名と既定値が見えるようにする。
-        #   呼び出し契約は変えない(受け方は ``mod.call(key, *args, **kw)`` のまま。束縛は実体が行う)。
+        #   束縛は実体が行う。 / The underlying op binds its arguments.
         #   アクセス時にだけ作る(import 時には何もしない)。署名が取れない実体は注釈なしで素通し。
         #   Display-only signature annotation; the call contract is unchanged; built lazily per access.
         try:

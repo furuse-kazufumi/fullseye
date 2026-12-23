@@ -2090,7 +2090,7 @@ def parse_ledger_param(spec, text):
             return float(s)
         if kind == "bool":
             return s.lower() in ("1", "true", "yes", "on")
-        if kind == "text_list":
+        if kind == "text_list" or (kind == "text_or_list" and "," in s):
             return [part.strip() for part in s.split(",") if part.strip()]
         if kind == "mapping":
             value = _loads_limited(s, label=spec["name"])

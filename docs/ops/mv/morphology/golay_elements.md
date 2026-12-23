@@ -15,7 +15,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # golay_elements — MV `morphology` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.golay_elements(letter, rotation=0)` (実装を直接呼ぶなら `import mvmorph; mvmorph.golay_elements(letter, rotation=0)`、台帳から引くなら `opsmv.get("golay_elements")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.golay_elements(letter: 'str', rotation=0)` (実装を直接呼ぶなら `import mvmorph; mvmorph.golay_elements(letter: 'str', rotation=0)`、台帳から引くなら `opsmv.get("golay_elements")`)
 - **HALCON 相当**: `golay_elements`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 

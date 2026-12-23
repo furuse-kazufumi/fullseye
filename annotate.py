@@ -1651,7 +1651,7 @@ def _mask_weights(a, mask):
 
 
 def overlay_mask(img, mask, color="wrong", alpha=0.45, outline=0,
-                 outline_color=None, scheme="okabe_ito", style=None):
+                 outline_color=None, scheme="okabe_ito", style: str | None = None):
     """2 値マスクを α で重ねる。**厳密に ``a*f + (1-a)*b``**。
 
     Parameters

@@ -560,12 +560,15 @@ def _annotation_kind(annotation):
     if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
         return _annotation_kind(expr.value)
     if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
-        if isinstance(expr.left, ast.Constant) and expr.left.value is None:
-            expr = expr.right
-        elif isinstance(expr.right, ast.Constant) and expr.right.value is None:
-            expr = expr.left
+        left, right = ast.unparse(expr.left), ast.unparse(expr.right)
+        if left == "None" or right == "None":
+            return _annotation_kind(right if left == "None" else left)
+        if {left, right} == {"str", "bytes"}:
+            return "text"
+        kinds = {_annotation_kind(left), _annotation_kind(right)}
+        return "text_or_list" if kinds == {"text", "text_list"} else None
     if isinstance(expr, ast.Subscript) and ast.unparse(expr.value) in ("Optional", "typing.Optional"):
-        expr = expr.slice
+        return _annotation_kind(ast.unparse(expr.slice))
     if isinstance(expr, ast.Subscript):
         generic = ast.unparse(expr.value).rsplit(".", 1)[-1]
         if generic in ("list", "Sequence") and ast.unparse(expr.slice) == "str":
@@ -589,7 +592,7 @@ def param_spec(op_name: str) -> list[dict]:
 
     返り値: 引数ごとの dict のリスト。キーは
     ``name`` / ``kind``("data" = 入力データ、"number" / "int" / "bool" / "choice" /
-    "text" / "text_list" / "mapping" / "callable")/ ``default`` / ``required`` / ``unit`` / ``choices`` / ``doc``。
+    "text" / "text_list" / "text_or_list" / "mapping" / "callable")/ ``default`` / ``required`` / ``unit`` / ``choices`` / ``doc``。
 
     第 1 引数から順に、台帳の宣言 in 型の本数だけを **データ入力**(``kind="data"``、
     ``sort`` に型名)として扱い、残りをパラメータとする ―― 台帳が「何本のデータを
@@ -814,7 +817,7 @@ def _sample_value(spec: dict):
     role, shape = c.get("role"), c.get("shape") or ()
     if spec["kind"] in ("choice", "text"):
         return next(iter(spec.get("choices") or ()), None)
-    if spec["kind"] in ("mapping", "callable", "text_list"):
+    if spec["kind"] in ("mapping", "callable", "text_list", "text_or_list"):
         return None
     if role == "shape":
         return (64, 64)
