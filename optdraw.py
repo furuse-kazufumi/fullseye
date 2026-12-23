@@ -2121,7 +2121,8 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     寸法は円弧)に沿ってだけ、近い順に ±1, ±2 … 歩ずらす。数字と線の間の距離は変えず、引き出し線も引かない。
     数字が線の端より外へ出た時は、端から数字の下まで寸法線を延ばす(同じ層・同じ ``tag`` の線を足す)。
     角度の寸法は、弧の中で沿わせる位置、同じ角度で弧から外へ離す位置(文字の高さ 8 つ分まで)、弧を延ばす
-    位置(45° まで)の順に試す。どの寸法でも、数字を形体(層 PART・OUTLINE の線、作業面など)の向こう側へは
+    位置(45° まで)の順に試す。1 回目に置けなかった文字は、ほかの文字を動かした後でもう一度試す(置けるか
+    どうかが文字の順に依らない)。どの寸法でも、数字を形体(層 PART・OUTLINE の線、作業面など)の向こう側へは
     出さない(寸法線の中点から数字までの間に、元の位置より多く形体の線が入る位置は使わない)。
 
     *anchors* は名前が指す点の一覧 ``[{"index", "point", "home"}]``(``index`` は名前の要素の番号、``point`` は
@@ -2195,70 +2196,78 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
         anc_done = set(placed_k)
     else:
         anc_done = set()
-    for i in movable:
-        if i in anc_done:
-            continue
-        e = ents[i]
-        h = float(e["height"])
-        st = step if step is not None else 0.6 * h
-        others = [q for j, q in boxes.items() if j != i]
-        origin = list(e["at"])
-        old_box = boxes[i]
-        if not _text_collides(e, boxes[i], others, segs, frame, line_clear):
-            continue
-        placed = None
-        if str(e.get("tag", "")).startswith("dim:"):
-            # 寸法の数字は自分の寸法線(角度の寸法は円弧)に沿ってだけずらす。線の外へ出たら線を延ばす
-            dmid = _dim_mid(e, ents)
-            for cand, q, extra in _dim_slides(e, ents, st):
-                if _text_conflicts(cand, q, others, segs, frame, clearance, gap):
-                    continue
-                if _ncross(dmid, q.mean(axis=0), solid) > _ncross(dmid, old_box.mean(axis=0), solid):
-                    continue                            # 数字を形体(作業面・部品の輪郭)の向こう側へ出さない
-                if any(_seg_hits_poly(a, b, _shrink_box(r, 0.15 * h)) for x in extra for a, b in _segments(x)
-                       for r in others):
-                    continue
-                placed = (cand, q, None, extra)
-                break
-            if placed is None:
-                unplaced.append({"tag": e.get("tag", ""), "text": e["text"]})
+    # 2 回まわす: 1 回目に置けなかった文字を、ほかの文字が動いた後でもう一度試す(置けるかどうかが
+    # 文字の順に依らないように、PC-067 F1)
+    todo = [i for i in movable if i not in anc_done]
+    for _round in (0, 1):
+        failed = []
+        for i in todo:
+            e = ents[i]
+            h = float(e["height"])
+            st = step if step is not None else 0.6 * h
+            others = [q for j, q in boxes.items() if j != i]
+            origin = list(e["at"])
+            old_box = boxes[i]
+            if not _text_collides(e, boxes[i], others, segs, frame, line_clear):
                 continue
-        for k in range(1, max_steps + 1):
-            if placed:
-                break
-            for dx, dy in dirs:
-                cand = dict(e, at=[origin[0] + dx * k * st, origin[1] + dy * k * st])
-                q = _text_box(cand)
-                if _text_conflicts(cand, q, others, segs, frame, clearance, gap):
-                    continue
-                dist = math.hypot(cand["at"][0] - origin[0], cand["at"][1] - origin[1])
-                leader = None
-                if dist > leader_min * h and _sat_depth(old_box, q) == 0.0:
-                    start = old_box.mean(axis=0)
-                    end = _leader_end(q, start, q.mean(axis=0))
-                    leader = [[float(start[0]), float(start[1])], [float(end[0]), float(end[1])]]
-                    if any(_seg_hits_poly(leader[0], leader[1], _shrink_box(r, 0.15 * h)) for r in others):
+            placed = None
+            if str(e.get("tag", "")).startswith("dim:"):
+                # 寸法の数字は自分の寸法線(角度の寸法は円弧)に沿ってだけずらす。線の外へ出たら線を延ばす
+                dmid = _dim_mid(e, ents)
+                for cand, q, extra in _dim_slides(e, ents, st):
+                    if _text_conflicts(cand, q, others, segs, frame, clearance, gap):
                         continue
-                    if any(_segs_cross(leader[0], leader[1], *x["points"][:2]) for x in leaders
-                           if str(x.get("tag", "")).startswith("leader:")):
-                        continue                        # 引き出し線どうしを交えない(PC-068 FOLDED-3)
-                placed = (cand, q, leader, [])
-                break
-        if placed is None:
-            unplaced.append({"tag": e.get("tag", ""), "text": e["text"]})
-            continue
-        cand, q, leader, extra = placed
-        ents[i] = cand
-        boxes[i] = q
-        moved.append({"tag": e.get("tag", ""), "text": e["text"], "from": origin, "to": list(cand["at"]),
-                      "leader": leader})
-        moved_idx.add(i)
-        if leader is not None:
-            leaders.append({"type": "line", "layer": "THIN", "points": leader, "tag": "leader:" + e.get("tag", "")})
-            segs.append((leader[0], leader[1]))
-        for x in extra:
-            leaders.append(x)
-            segs.extend(_segments(x))
+                    if _ncross(dmid, q.mean(axis=0), solid) > _ncross(dmid, old_box.mean(axis=0), solid):
+                        continue                            # 数字を形体(作業面・部品の輪郭)の向こう側へ出さない
+                    if any(_seg_hits_poly(a, b, _shrink_box(r, 0.15 * h)) for x in extra for a, b in _segments(x)
+                           for r in others):
+                        continue
+                    placed = (cand, q, None, extra)
+                    break
+                if placed is None:
+                    failed.append(i)
+                    continue
+            for k in range(1, max_steps + 1):
+                if placed:
+                    break
+                for dx, dy in dirs:
+                    cand = dict(e, at=[origin[0] + dx * k * st, origin[1] + dy * k * st])
+                    q = _text_box(cand)
+                    if _text_conflicts(cand, q, others, segs, frame, clearance, gap):
+                        continue
+                    dist = math.hypot(cand["at"][0] - origin[0], cand["at"][1] - origin[1])
+                    leader = None
+                    if dist > leader_min * h and _sat_depth(old_box, q) == 0.0:
+                        start = old_box.mean(axis=0)
+                        end = _leader_end(q, start, q.mean(axis=0))
+                        leader = [[float(start[0]), float(start[1])], [float(end[0]), float(end[1])]]
+                        if any(_seg_hits_poly(leader[0], leader[1], _shrink_box(r, 0.15 * h)) for r in others):
+                            continue
+                        if any(_segs_cross(leader[0], leader[1], *x["points"][:2]) for x in leaders
+                               if str(x.get("tag", "")).startswith("leader:")):
+                            continue                        # 引き出し線どうしを交えない(PC-068 FOLDED-3)
+                    placed = (cand, q, leader, [])
+                    break
+            if placed is None:
+                failed.append(i)
+                continue
+            cand, q, leader, extra = placed
+            ents[i] = cand
+            boxes[i] = q
+            moved.append({"tag": e.get("tag", ""), "text": e["text"], "from": origin, "to": list(cand["at"]),
+                          "leader": leader})
+            moved_idx.add(i)
+            if leader is not None:
+                leaders.append({"type": "line", "layer": "THIN", "points": leader, "tag": "leader:" + e.get("tag", "")})
+                segs.append((leader[0], leader[1]))
+            for x in extra:
+                leaders.append(x)
+                segs.extend(_segments(x))
+        todo = failed
+        if not todo:
+            break
+    for i in todo:
+        unplaced.append({"tag": ents[i].get("tag", ""), "text": ents[i]["text"]})
     if unplaced and on_fail == "raise":
         raise ValueError("%s: no free place for %s — enlarge the sheet, lower gap / max_steps limits, or pass "
                          "on_fail='keep' to list them instead" % (op, ", ".join(repr(u["text"]) for u in unplaced)))

@@ -606,3 +606,18 @@ def test_leaders_of_re_placed_names_do_not_cross(example, rot, scale, view):
     for i, (a, b) in enumerate(lead):
         for c, f in lead[i + 1:]:
             assert not OD._segs_cross(a, b, c, f), (a, b, c, f)
+
+
+# ---- 寸法の数字(PC-067) ----
+
+def _setup_bar(radius, height, wd):
+    sensor = OS.sensor_spec(pixel_um=3.45, resolution=(1024, 768))
+    lens = OS.lens_spec(focal_mm=25.0, f_number=4.0, working_distance_mm=wd)
+    return OS.vision_layout(sensor, lens, [OS.light_spec("bar", radius_mm=radius, height_mm=height, n=12)])
+
+
+def test_a_dimension_text_blocked_on_the_first_pass_is_placed_on_the_second():
+    # PC-067 F1: 1 回の走査が順に依存し、後の数字がまだ動いていない位置を相手に「置けない」と決めていた
+    d = OD.vision_setup_drawing(_setup_bar(30.0, 20.0, 60.0))
+    o = OD.drawing_declutter(d, tags=("dim:",))               # 既定の on_fail="raise" で例外にならない
+    assert not o["meta"]["declutter"]["unplaced"]
