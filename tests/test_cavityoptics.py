@@ -60,6 +60,26 @@ def test_a_symmetric_lossless_cavity_transmits_everything_on_resonance():
     assert r["reflection_min"] == pytest.approx(0.0, abs=1e-12)
 
 
+@pytest.mark.parametrize(("mirrors", "expected"), [
+    ({"itm_transmittance": 0.05, "etm_transmittance": 0.05, "itm_loss": 0.01, "etm_loss": 0.01}, 0.02611),
+    ({"itm_loss": 37.5e-6, "etm_loss": 37.5e-6}, 0.97752),
+])
+def test_lossy_cavity_reflection_matches_resonant_field_sum(mirrors, expected):
+    assert C.fabry_perot_response(**mirrors)["reflection_min"] == pytest.approx(expected, abs=1e-5)
+
+
+@pytest.mark.parametrize("loss1", [0.0, 37.5e-6, 0.01, 0.2])
+@pytest.mark.parametrize("loss2", [0.0, 37.5e-6, 0.01, 0.2])
+def test_resonant_reflection_transmission_and_absorption_close_power_balance(loss1, loss2):
+    T1, T2 = 0.05, 0.02
+    result = C.fabry_perot_response(itm_transmittance=T1, etm_transmittance=T2, itm_loss=loss1, etm_loss=loss2)
+    r1, r2 = np.sqrt(1 - T1 - loss1), np.sqrt(1 - T2 - loss2)
+    absorbed = loss1 + result["power_gain"] * (loss2 + r2**2 * loss1)
+    assert result["reflection_min"] + result["transmission_max"] + absorbed == pytest.approx(1.0, abs=1e-9)
+    if loss1 == 0:
+        assert result["reflection_min"] == ((r1 - r2) / (1 - r1 * r2))**2
+
+
 @pytest.mark.parametrize("kw", [dict(length_m=0.0), dict(length_m=-1.0), dict(itm_transmittance=1.0),
                                 dict(itm_transmittance=0.5, itm_loss=0.5), dict(etm_transmittance=-0.1),
                                 dict(itm_transmittance=0.0, etm_transmittance=0.0),

@@ -2,7 +2,9 @@
 """Windows の差し替え再現: doctor と起動エラーが事実・修復・詳細を同時に出すことを確かめる。"""
 from __future__ import annotations
 
+import importlib.util
 import io
+import json
 import os
 import re
 import shutil
@@ -56,6 +58,44 @@ def test_missing_qt_plugin_path_is_a_safe_fix_but_pipe_cannot_apply_it(monkeypat
     rc = doctor.main(["--lang", "en", "--fix"], collect_fn=lambda: report, is_tty=False, out=out)
     assert rc == 1 and os.environ["QT_PLUGIN_PATH"] == bad
     assert "made no changes" in out.getvalue()
+
+
+def test_missing_pyside6_is_an_action_with_a_repair_and_nonzero_exit(monkeypatch, tmp_path):
+    monkeypatch.setattr(doctor, "_distribution_root", lambda: ROOT)
+    find_spec = importlib.util.find_spec
+    qt_spec = importlib.machinery.ModuleSpec("PySide6", loader=None)
+    (tmp_path / "python").touch()
+    env = {"PATH": str(tmp_path)}
+
+    def collect(qt):
+        def find_with_qt_state(name, *args, **kwargs):
+            if name.partition(".")[0] == "PySide6":
+                return qt
+            return find_spec(name, *args, **kwargs)
+
+        monkeypatch.setattr(importlib.util, "find_spec", find_with_qt_state)
+        return doctor.collect(env=env, executable=sys.executable, platform="linux", include_sdk=False)
+
+    healthy = collect(qt_spec)
+    missing = collect(None)
+    for args in ([], ["--json"]):
+        present_out, missing_out = io.StringIO(), io.StringIO()
+        assert doctor.main(["--lang", "en", *args], collect_fn=lambda: healthy, out=present_out) == 0
+        assert doctor.main(["--lang", "en", *args], collect_fn=lambda: missing, out=missing_out) == 1
+        if args:
+            present_json, missing_json = json.loads(present_out.getvalue()), json.loads(missing_out.getvalue())
+            good, bad = _finding(present_json, "native_dll"), _finding(missing_json, "native_dll")
+            assert good["status"] == "ok"
+            assert bad["status"] == "warning"
+            assert bad["checked"] == "PySide6=not installed; stale QT_PLUGIN_PATH entries=none"
+            assert bad["commands"][0] == doctor._render_command(doctor._argv(
+                sys.executable, "-m", "pip", "install", "--upgrade", "fullseye[gui]"))
+        else:
+            assert "[OK] native_dll" in present_out.getvalue()
+            assert "[ACTION] native_dll" in missing_out.getvalue()
+            assert "  Fix: <python> -m pip install --upgrade fullseye[gui]" in missing_out.getvalue()
+    assert sum(f["status"] == "warning" for f in missing["findings"]) == (
+        sum(f["status"] == "warning" for f in healthy["findings"]) + 1)
 
 
 def test_qt_plugin_path_reports_only_missing_entries_and_preserves_valid_ones(tmp_path):

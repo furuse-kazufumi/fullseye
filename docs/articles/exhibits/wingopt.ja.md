@@ -9,7 +9,7 @@
 
 ![設計から判定までの一本道](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/media/wingopt_pipeline_flow.gif)
 
-*↑ **設計から判定までの一本道** ―― 「設計 → 限界 → 仮想の部品 → 撮像 → 検査 → 判定」の 6 工程を、1 コマずつ止めて読めるコマ送りにしました。系が決まると **16.264 µm/画素**が確定し、そこから光学限界 **32.53 µm**(sampling 律速)が出て、120 µm の傷は 7.38 画素になり、最後に IoU **0.4228** で 検出と判定される —— **正解マスクは撮像でぼけても動かない**ので、この採点が成立します(判定は `marginal`)。 使用 op: `system_geometry`, `resolving_power`, `system_feasibility`, `surface_texture`, `defect_scratch`, `composite_defect`, `defect_stats`, `image_formation`, `draw_polyline`, `draw_circle`。*
+*↑ **設計から判定までの一本道** ―― 「設計 → 限界 → 仮想の部品 → 撮像 → 検査 → 判定」の 6 工程を、1 コマずつ止めて読めるコマ送りにしました。系が決まると **16.264 µm/画素**が確定し、そこから光学限界 **32.53 µm**(sampling 律速)が出て、120 µm の傷は 7.38 画素になり、最後に IoU **0.4094** で 検出と判定される —— **正解マスクは撮像でぼけても動かない**ので、この採点が成立します(判定は `marginal`)。 使用 op: `system_geometry`, `resolving_power`, `system_feasibility`, `surface_texture`, `defect_scratch`, `composite_defect`, `defect_stats`, `image_formation`, `draw_polyline`, `draw_circle`。*
 
 <small>静止フレームでも読めます(静止サムネ: [wingopt_pipeline_flow_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_pipeline_flow_thumb.jpg))。6 フレーム / 700 ms/コマ / 940×514 px / 0.30 MB。</small>
 
@@ -19,7 +19,7 @@
 
 *↑ **欠陥ジェネレータの見本帳** ―― 欠陥 5 種(scratch / pits / crack / blob / composite)を同じ系(**16.264 µm/画素**)で撮り、左列が撮れる画像、右列が**画素完全な正解マスク**です。マスクは撮像前の幾何から作るので、撮像でぼけても正解は動かず、**注釈作業が存在しません** —— 各行のマスク面積は実測で 682 / 949 / 441 / 2318 / 1749 画素、光学限界は 32.53 µm(sampling 律速)です。 使用 op: `defect_scratch`, `defect_pits`, `defect_crack`, `defect_blob`, `surface_texture`, `composite_defect`, `defect_stats`, `image_formation`。*
 
-<small>クリックで原寸 (998×882 px / 146 kB)。</small>
+<small>クリックで原寸 (998×882 px / 149 kB)。</small>
 
 ## 律速の入れ替わり
 
@@ -73,9 +73,9 @@
 
 ![偏光で金属のテカりを消す](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/media/wingopt_polarizer.gif)
 
-*↑ **偏光で金属のテカりを消す** ―― 鏡面反射(完全偏光)を Jones 行列で、拡散反射(無偏光)を Mueller 行列で通し、検光子を 0° → 180° で回します。鏡面成分の透過強度は Malus 則で **1.0000 → 0.0000(厳密に 0)**、拡散成分は角度に依らず 0.5 のまま —— 飽和画素が **18.14 % → 0.00 %** に減り、テカりに埋もれていた傷の IoU が **0.140 → 0.787** へ回復して検出に転じます。 使用 op: `jones_element`, `jones_apply`, `stokes_from_jones`, `mueller_element`, `mueller_apply`, `defect_scratch`, `surface_texture`, `image_formation`, `draw_circle`。*
+*↑ **偏光で金属のテカりを消す** ―― 鏡面反射(完全偏光)を Jones 行列で、拡散反射(無偏光)を Mueller 行列で通し、検光子を 0° → 180° で回します。鏡面成分の透過強度は Malus 則で **1.0000 → 0.0000**、拡散成分は角度に依らず 0.5 のまま。飽和画素率は 0° で **0.00 %**、90° で **0.00 %**。テカりに埋もれていた傷の IoU が **0.139 → 0.787** に上がります。 使用 op: `jones_element`, `jones_apply`, `stokes_from_jones`, `mueller_element`, `mueller_apply`, `defect_scratch`, `surface_texture`, `image_formation`, `draw_circle`。*
 
-<small>静止フレームでも読めます(静止サムネ: [wingopt_polarizer_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_polarizer_thumb.jpg))。31 フレーム / 10 fps / 1000×492 px / 2.65 MB。</small>
+<small>静止フレームでも読めます(静止サムネ: [wingopt_polarizer_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_polarizer_thumb.jpg))。31 フレーム / 10 fps / 1000×492 px / 2.63 MB。</small>
 
 ## thin lens / ABCD 行列
 
@@ -89,7 +89,7 @@
 
 [![検出限界マップ](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/wingopt_detect_map_thumb.jpg)](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/wingopt_detect_map.png)
 
-*↑ **検出限界マップ** ―― 欠陥サイズ(横・対数)とコントラスト(縦)の平面で検出率を測ると、**光学限界 32.53 µm(sampling 律速)は縦の直線として動かず**、実際の検出境界(白線 = 実測 50 % 等高線)はコントラストだけで 53.2 → 27.7 µm と動きます。コントラスト 0.06 では 53 µm(限界の 1.64 倍)必要なのに、0.40 まで上げると 28 µm(0.85 倍)で足ります —— 13 段のうち 4 段は境界が限界より**左**に出ます(ここの検出は IoU ≥ 0.1 の当たり判定であって、2 画素に分かれて見えること = 解像ではありません)。**右側はレンズの問題ではありません**。 使用 op: `render_part`, `system_geometry`, `resolving_power`, `draw_polyline`, `draw_line`。*
+*↑ **検出限界マップ** ―― 欠陥サイズ(横・対数)とコントラスト(縦)の平面で検出率を測ると、**光学限界 32.53 µm(sampling 律速)は縦の直線として動かず**、実際の検出境界(白線 = 実測 50 % 等高線)はコントラストだけで 53.2 → 27.7 µm と動きます。コントラスト 0.06 では 53 µm(限界の 1.64 倍)必要なのに、0.40 まで上げると 28 µm(0.85 倍)で足ります —— 13 段のうち 2 段は境界が限界より**左**に出ます(ここの検出は IoU ≥ 0.1 の当たり判定であって、2 画素に分かれて見えること = 解像ではありません)。**右側はレンズの問題ではありません**。 使用 op: `render_part`, `system_geometry`, `resolving_power`, `draw_polyline`, `draw_line`。*
 
 <small>クリックで原寸 (1028×488 px / 40 kB)。</small>
 
@@ -97,9 +97,9 @@
 
 ![照明を変えると何が見えるか](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/media/wingopt_illumination.gif)
 
-*↑ **照明を変えると何が見えるか** ―― 同じ幾何の 60 µm の傷を、明視野風(明るい面に暗い傷)と暗視野風(暗い場に光る傷)で並べ、コントラストを掃きます。50 % 検出に届くのは明視野風が |contrast| **0.044**、暗視野風が **0.018** で、光学限界 32.53 µm は両方とも余裕で超えています —— **差はレンズではなく見せ方**です(これは `defectgen` の appearance モデル = 符号と露光であって、リング照明の光輸送計算ではありません)。 使用 op: `render_part`, `defect_scratch`, `image_formation`, `draw_polyline`。*
+*↑ **照明を変えると何が見えるか** ―― 同じ幾何の 60 µm の傷を、明視野風(明るい面に暗い傷)と暗視野風(暗い場に光る傷)で並べ、コントラストを掃きます。50 % 検出に届くのは明視野風が |contrast| **0.048**、暗視野風が **0.018** で、光学限界 32.53 µm は両方とも余裕で超えています —— **差はレンズではなく見せ方**です(これは `defectgen` の appearance モデル = 符号と露光であって、リング照明の光輸送計算ではありません)。 使用 op: `render_part`, `defect_scratch`, `image_formation`, `draw_polyline`。*
 
-<small>静止フレームでも読めます(静止サムネ: [wingopt_illumination_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_illumination_thumb.jpg))。33 フレーム / 10 fps / 1000×502 px / 0.30 MB。</small>
+<small>静止フレームでも読めます(静止サムネ: [wingopt_illumination_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_illumination_thumb.jpg))。33 フレーム / 10 fps / 1000×502 px / 0.32 MB。</small>
 
 ## 画素ピッチとサンプリング
 
@@ -107,7 +107,7 @@
 
 *↑ **画素ピッチとサンプリング** ―― 130 µm の傷を固定して画素ピッチだけを粗くすると、欠陥が **2 画素を割るのはピッチ 13.79 µm** (Nyquist の境界)で、実測の 50 % 検出が保つのはピッチ **15.02 µm** までです。拡大は最近傍なので**見えている四角は本物の画素**で、滑らかに見せるための補間は入れていません。 使用 op: `render_part`, `system_geometry`, `resolving_power`, `draw_polyline`。*
 
-<small>静止フレームでも読めます(静止サムネ: [wingopt_pixel_pitch_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_pixel_pitch_thumb.jpg))。40 フレーム / 10 fps / 1000×502 px / 0.58 MB。</small>
+<small>静止フレームでも読めます(静止サムネ: [wingopt_pixel_pitch_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_pixel_pitch_thumb.jpg))。40 フレーム / 10 fps / 1000×502 px / 0.60 MB。</small>
 
 ---
 
@@ -115,16 +115,16 @@
 
 | 展示 | 形式 | 画素 | フレーム | サイズ | SHA-256(先頭 16) |
 |---|---|---|---|---|---|
-| 設計から判定までの一本道 | GIF | 940×514 | 6 | 303 kB | `46c1de110827b53c` |
-| 欠陥ジェネレータの見本帳 | PNG | 998×882 | 1 | 146 kB | `c732c5100726f75c` |
+| 設計から判定までの一本道 | GIF | 940×514 | 6 | 302 kB | `4288d245eb6fdabc` |
+| 欠陥ジェネレータの見本帳 | PNG | 998×882 | 1 | 149 kB | `d8692216160280f2` |
 | 律速の入れ替わり | GIF | 1000×474 | 42 | 459 kB | `353cbabaa24686ab` |
 | cos⁴ 則の周辺光量落ち | GIF | 1000×494 | 36 | 1661 kB | `50142cb5931e55a0` |
 | 回折限界の MTF | GIF | 1000×536 | 34 | 991 kB | `b52ec1dd5cf66bd8` |
 | 被写界深度と錯乱円 | GIF | 1000×496 | 37 | 439 kB | `0f2b9c69b1bb6dc5` |
 | 横分解能 対 被写界深度 | GIF | 1000×548 | 43 | 327 kB | `b89bed20b13b8978` |
 | Airy パターンと Rayleigh 基準 | GIF | 1000×516 | 33 | 2312 kB | `5d8a032aef0b8560` |
-| 偏光で金属のテカりを消す | GIF | 1000×492 | 31 | 2651 kB | `7201c5f510b43e36` |
+| 偏光で金属のテカりを消す | GIF | 1000×492 | 31 | 2627 kB | `962a9e3e1670e5cf` |
 | thin lens / ABCD 行列 | GIF | 1000×474 | 39 | 533 kB | `9b69c483a02265f2` |
-| 検出限界マップ | PNG | 1028×488 | 1 | 40 kB | `81b870b0b2bbbd90` |
-| 照明を変えると何が見えるか | GIF | 1000×502 | 33 | 297 kB | `9de5ff51d03720e0` |
-| 画素ピッチとサンプリング | GIF | 1000×502 | 40 | 577 kB | `54e2158fdb88a94a` |
+| 検出限界マップ | PNG | 1028×488 | 1 | 40 kB | `a531d8e11f25b9f9` |
+| 照明を変えると何が見えるか | GIF | 1000×502 | 33 | 315 kB | `7d0793c0db4827e6` |
+| 画素ピッチとサンプリング | GIF | 1000×502 | 40 | 602 kB | `b4e60a7915756fc8` |

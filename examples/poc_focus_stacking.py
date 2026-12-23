@@ -199,6 +199,16 @@ def focal_stack(tex, depth, focus_mm, f_number=F_NUMBER, layers=24):
 _POOL = 0.25
 
 
+def _pool_score(v):
+    """評価値の尺度を保って平均する。 / Pool scores while preserving their scale."""
+    peak = float(np.max(v))
+    if peak <= 1.0:
+        return fs.op.mean_image(v, a=_POOL)
+    exponent = int(np.frexp(peak)[1])
+    pooled = fs.op.mean_image(np.ldexp(v, -exponent), a=_POOL)
+    return np.ldexp(pooled, exponent)
+
+
 def _laplacian(v):
     return np.abs(-4.0 * v + np.roll(v, 1, 0) + np.roll(v, -1, 0)
                   + np.roll(v, 1, 1) + np.roll(v, -1, 1))
@@ -206,29 +216,29 @@ def _laplacian(v):
 
 def fm_laplacian(v):
     """ラプラシアン分散(局所窓のラプラシアン二乗和)。"""
-    return fs.op.mean_image(_laplacian(v) ** 2, a=_POOL)
+    return _pool_score(_laplacian(v) ** 2)
 
 
 def fm_tenengrad(v):
     """Tenengrad(局所窓の勾配エネルギー)。"""
     gy, gx = np.gradient(v)
-    return fs.op.mean_image(gx * gx + gy * gy, a=_POOL)
+    return _pool_score(gx * gx + gy * gy)
 
 
 def fm_local_variance(v):
     """局所分散 E[x^2] - E[x]^2。"""
-    m = fs.op.mean_image(v, a=_POOL)
-    return np.maximum(fs.op.mean_image(v * v, a=_POOL) - m * m, 0.0)
+    m = _pool_score(v)
+    return np.maximum(_pool_score(v * v) - m * m, 0.0)
 
 
 def fm_op_laplace(v):
     """``fs.op.laplace`` 経由(**フレームごとに正規化される**)。"""
-    return fs.op.mean_image(fs.op.laplace(v) ** 2, a=_POOL)
+    return _pool_score(fs.op.laplace(v) ** 2)
 
 
 def fm_op_sobel(v):
     """``fs.op.sobel_amp`` 経由(**フレームごとに正規化される**)。"""
-    return fs.op.mean_image(fs.op.sobel_amp(v) ** 2, a=_POOL)
+    return _pool_score(fs.op.sobel_amp(v) ** 2)
 
 
 MEASURES = (("ラプラシアン分散", fm_laplacian),
