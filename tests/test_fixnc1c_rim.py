@@ -86,3 +86,27 @@ def test_off_axis_collimated_stop_rim(radius, ap, field, rings, fill):
     targets = _pupil_targets(ap, rings, fill)
     expected = _front_stop_reference(targets, radius, 60.0, field, math.inf, RT.refractive_index("BK7"))
     _assert_spot(system, rings, fill, targets, expected)
+
+
+@pytest.mark.parametrize("fill", [1.0, 1.0 - 1e-9], ids=["rim", "inside"])
+@pytest.mark.parametrize("gap,object_mm,ap,rings", [
+    (20.0, 500.0, 10.0, 3),
+    (30.0, 150.0, 10.0, 3),
+    (30.0, 150.0, 10.0, 6),
+    (15.0, 260.0, 7.0, 5),
+])
+def test_finite_stop_rim_after_fold(gap, object_mm, ap, rings, fill):
+    radius = 51.68
+    lens = _lens(radius, ap, None)
+    mirror = {"type": "fold_mirror", "tilt": (45.0, 0.0), "ap": 300.0, "t": gap}
+    folded = R3.noncoaxial_system([mirror] + lens, stop="L1", object_mm=object_mm)
+    unfolded = R3.noncoaxial_system(lens, stop="L1", object_mm=object_mm + gap)
+    targets = _pupil_targets(ap, rings, fill)
+    index = RT.refractive_index("BK7")
+    # 展開した物体距離からガウス像を求める / Use the unfolded object distance to predict Gaussian focus.
+    conjugate = 1.0 / ((index - 1.0) / radius - 1.0 / (object_mm + gap)) - 5.0 / index
+    for system in (folded, unfolded):
+        assert system["image_mm"] == pytest.approx(conjugate, abs=2e-6, rel=0)
+        expected = _front_stop_reference(targets, radius, system["image_mm"], (0.0, 0.0), object_mm + gap, index)
+        _assert_spot(system, rings, fill, targets, expected)
+    assert folded["image_mm"] == pytest.approx(unfolded["image_mm"], abs=2e-8, rel=0)
