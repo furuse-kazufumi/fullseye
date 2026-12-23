@@ -1897,12 +1897,19 @@ _DESCENT_EM = 0.24
 
 
 def _fit_height(text, height, width):
-    """表題欄の題名の字の高さ。等幅の字送りで *width* [mm] に収まらない長さの時だけ、収まるまで縮める。
+    """表題欄の題名の字の高さ。見積もった幅で *width* [mm] に収まらない長さの時だけ、収まるまで縮める。
 
     収まる題名は *height* のまま返すので、今までの図は変わらない。
     """
-    w = _text_box({"at": (0.0, 0.0), "text": text, "height": height})
-    tw = float(w[1, 0] - w[0, 0])
+    # 描くフォントの字送りは等幅の見積もりより広いことがある(等幅のフォントに無い字は別のフォントで描かれる、
+    # 画素への丸め)。英数字は等幅の字送り、それ以外は 1 字 1 em と見て、さらに 3 % の余裕を取る(PC-066 L-4)
+    em = 0.0
+    for ch in str(text):
+        if ord(ch) < 128:
+            em += CHAR_W * CAP_EM
+        else:
+            em += 1.0
+    tw = 1.03 * em * height / CAP_EM
     return height if tw <= width else height * width / tw
 
 

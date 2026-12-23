@@ -8,6 +8,8 @@
 _KNOWN から消す(消し忘れると、直したことが記録に残らない)。
 """
 
+import os
+
 import numpy as np
 import pytest
 
@@ -493,3 +495,23 @@ def test_re_placed_folded_names_are_not_inside_the_ray_bundle(rot):
             if str(e.get("tag", "")).startswith("leader:"):
                 (a, b) = e["points"]
                 assert not any(OD._segs_cross(a, b, c, f) for c, f in rays), e["tag"]
+
+
+@pytest.mark.parametrize("title", ["FRONT POSITIVE ELEMENT OF THE COOKE TRIPLET, PROTOTYPE LOT 2026-12",
+                                   "\u03a9\u00b1\u00b0\u00d7\u2192" * 20])
+def test_a_shrunk_title_fits_with_the_real_font_advance(title):
+    # PC-066 L-4: 等幅の見積もりだけで縮めると、描いた題が枠に届いた(66 字で 0.06 mm、記号 100 字で 2.09 mm)
+    ImageFont = pytest.importorskip("PIL.ImageFont")
+    mono = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
+    sans = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    if not (os.path.exists(mono) and os.path.exists(sans)):
+        pytest.skip("DejaVu fonts not installed")
+    d = OD.lens_element_drawing(_cooke(), element=0, title=title)
+    name = _name_entity(d)
+    frame = next(e for e in d["entities"] if e.get("tag") == "titleblock")
+    right = max(p[0] for p in frame["points"])
+    # 等幅の字に無い字は別のフォントで描かれ得るので、等幅と字送りの広い方の両方で測り、広い方に dpi 100 の
+    # 1 画素(紙の 0.254 mm)の丸めを足しても枠に収まること
+    width = max(ImageFont.truetype(p, 100).getlength(title) for p in (mono, sans)) / 100.0 * name["height"] / OD.CAP_EM
+    px = 25.4 / 100.0 / d["scale"]
+    assert name["at"][0] + width + px <= right + 1e-9
