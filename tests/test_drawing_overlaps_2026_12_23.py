@@ -253,11 +253,23 @@ def test_a_label_moved_far_gets_a_leader_from_its_old_place():
 
 
 @pytest.mark.parametrize("name", ["section_singlet", "section_doublet", "section_cooke", "folded_epi"])
-def test_declutter_keeps_lines_clear_of_every_label(name):
+def test_declutter_keeps_lines_clear_of_every_moved_label(name):
     out = OD.drawing_declutter(CASES[name]())
     segs = [(a, b) for e in out["entities"] if e["type"] != "text" and e.get("tag") != "frame"
             and not str(e.get("tag", "")).startswith("leader:") for a, b in OD._segments(e)]
+    moved = {(m["tag"], m["text"]) for m in out["meta"]["declutter"]["moved"]}
+    assert moved
     for e in out["entities"]:
-        if e["type"] == "text" and e["tag"].startswith("label:"):
+        if e["type"] == "text" and (e["tag"], e["text"]) in moved:
             outer = OD._text_box(e, -0.15 * e["height"])
             assert not any(OD._seg_hits_poly(a, b, outer) for a, b in segs), (e["text"], e["at"])
+
+
+def test_a_label_that_only_grazes_a_line_is_not_moved():
+    """重なっていない名前は動かさない(線が枠の縁の近くを通るだけなら、drawing_overlaps でも 0 件)。"""
+    t = _text((10, 10), "S1", tag="label:surface")
+    d = _drawing([t, _line((5, 10.2), (40, 10.2), tag="graze")])
+    assert _kinds(d) == []
+    out = OD.drawing_declutter(d)
+    assert out["entities"] == d["entities"]
+    assert out["meta"]["declutter"]["moved"] == []

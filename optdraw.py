@@ -2032,16 +2032,30 @@ def _text_conflicts(e, q, others, segs, frame, clearance, gap):
     return any(_seg_hits_poly(a, b, outer) for a, b in segs)
 
 
+def _text_collides(e, q, others, segs, frame, line_clear):
+    """文字 *e*(枠 *q*)が :func:`drawing_overlaps` の見方で重なっているか(動かすかどうかの判断)。"""
+    fx0, fy0, fx1, fy1 = frame
+    eps = 1e-9
+    if q[:, 0].min() < fx0 - eps or q[:, 0].max() > fx1 + eps or q[:, 1].min() < fy0 - eps or q[:, 1].max() > fy1 + eps:
+        return True
+    if any(_sat_depth(q, r) > 0.0 for r in others):
+        return True
+    inner = _text_box(e, line_clear * float(e["height"]))
+    return any(_seg_hits_poly(a, b, inner) for a, b in segs)
+
+
 def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.2, clearance=0.15,
-                      leader_min=2.0, on_fail="raise"):
+                      leader_min=2.0, on_fail="raise", line_clear=0.15):
     """名前の文字を、重ならない位置へずらした**新しい図**を返す(``table``)—— 任意で使う配置の部品。
 
     ずらすのは ``tag`` が *tags* のどれかで始まる文字(既定は断面図・折り返した系の名前 ``label:``)。ほかの
-    文字・線・図の枠は動かさず、避ける相手にする。名前は要素の順に 1 つずつ見て、今の位置で何ともぶつから
-    なければ(ほかの文字との間が *gap* × 高さ 以上、どの線も枠から *clearance* × 高さ 以上離れている、図の枠の
-    内側)動かさない。
-    ぶつかる時は、候補の位置を**固定の順**(上・下・右・左・斜め、1 歩 = *step*、既定は 0.6 × 高さ、
-    *max_steps* 歩まで)に試し、最初にぶつからない位置へ移す。元の位置から *leader_min* × 高さ より遠くへ、
+    文字・線・図の枠は動かさず、避ける相手にする。名前は要素の順に 1 つずつ見て、今の位置で**重なって
+    いなければ**動かさない。重なりの見方は :func:`drawing_overlaps` と同じ(ほかの文字の枠と重なる、線が枠の縁から
+    *line_clear* × 高さ の内側を通る、図の枠の外へ出る)。
+    重なっている時は、候補の位置を**固定の順**(上・下・右・左・斜め、1 歩 = *step*、既定は 0.6 × 高さ、
+    *max_steps* 歩まで)に試し、最初に空いている位置へ移す。移す先は重なりの見方より厳しく選ぶ: ほかの文字との
+    間が *gap* × 高さ 以上あり、どの線も枠から *clearance* × 高さ 以上離れ(縁をかすめる線も避ける)、図の枠の
+    内側にあること。元の位置から *leader_min* × 高さ より遠くへ、
     元の枠と重ならない所まで移した名前には、元の枠の中心から新しい枠の縁へ引き出し線(層 THIN、``tag`` は
     ``leader:`` + 名前の tag)を引く。引き出し線もほかの文字を横切らない位置だけを選ぶ。
 
@@ -2061,6 +2075,7 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     max_steps = int(_num(max_steps, "max_steps", op, positive=True))
     gap = _num(gap, "gap", op, nonneg=True)
     clearance = _num(clearance, "clearance", op, nonneg=True)
+    line_clear = _num(line_clear, "line_clear", op, nonneg=True)
     leader_min = _num(leader_min, "leader_min", op, nonneg=True)
     if step is not None:
         step = _num(step, "step", op, positive=True)
@@ -2082,7 +2097,7 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
         others = [q for j, q in boxes.items() if j != i]
         origin = list(e["at"])
         old_box = boxes[i]
-        if not _text_conflicts(e, boxes[i], others, segs, frame, clearance, gap):
+        if not _text_collides(e, boxes[i], others, segs, frame, line_clear):
             continue
         placed = None
         for k in range(1, max_steps + 1):
