@@ -266,7 +266,7 @@ def _splitter_transmittance(lights):
     return t
 
 
-def scene_plane(z_mm: float = 0.0, material=None, half_size_mm=None) -> dict:
+def scene_plane(z_mm: float = 0.0, material: dict | None = None, half_size_mm=None) -> dict:
     """z = ``z_mm`` の水平面(ステージ/コンベア)。``half_size_mm`` で有限の板にできる。
 
     有限板は (hx, hy) の半サイズ [mm]。省略すると無限平面(背景として使う)。
@@ -294,7 +294,7 @@ def scene_plane(z_mm: float = 0.0, material=None, half_size_mm=None) -> dict:
             "material": material or scene_material("lambert", 0.2)}
 
 
-def scene_sphere(center_mm, radius_mm: float, material=None) -> dict:
+def scene_sphere(center_mm, radius_mm: float, material: dict | None = None) -> dict:
     """球の部品。``center_mm`` は (x, y, z) [mm]、``radius_mm`` > 0。
 
     - ``center_mm``: 長さ 3 の有限値 [mm]。右手系、z が上(``scene_plane`` と同じ)。
@@ -312,7 +312,7 @@ def scene_sphere(center_mm, radius_mm: float, material=None) -> dict:
             "material": material or scene_material("lambert", 0.6)}
 
 
-def scene_box(center_mm, half_size_mm, material=None) -> dict:
+def scene_box(center_mm, half_size_mm, material: dict | None = None) -> dict:
     """軸平行な直方体の部品(AABB)。``half_size_mm`` は各軸の半サイズ [mm]。
 
     辺が x / y / z 軸に平行な箱で、回転は持たない(斜めに置く手段は無い)。
@@ -335,7 +335,7 @@ def scene_box(center_mm, half_size_mm, material=None) -> dict:
             "material": material or scene_material("lambert", 0.6)}
 
 
-def scene_cylinder(center_mm, radius_mm: float, half_height_mm: float, material=None) -> dict:
+def scene_cylinder(center_mm, radius_mm: float, half_height_mm: float, material: dict | None = None) -> dict:
     """z 軸に平行な有限円筒(端面つき)。**加工仕上げが実際に載る形**。
 
     旋盤の同心目は端面(円盤)に、ヘアラインとローレットは側面に出る ―― 球に

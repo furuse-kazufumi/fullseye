@@ -1003,8 +1003,8 @@ def crosshair(img, xy, color="emphasis", width=1, gap=6, extent=None,
         交点。
     gap : int
         中心を空ける半径 [px] (0 で全通し)。
-    extent : int or None
-        中心からの腕の長さ[px]。None なら画像の端まで。
+    extent : float or None
+        中心からの腕の長さ[px]。None なら画像の端まで。 / Arm length in pixels, or to the edge.
 
     Raises
     ------

@@ -1279,7 +1279,7 @@ def measure_with(report, a, b, ms=False):
     return out
 
 
-def metrics_table(report, order=None):
+def metrics_table(report, order: list[str] | None = None):
     """報告を ``(名前, 値)`` の表にする ―― 条件の行も**必ず一緒に**並べる。
 
     数値だけの表を作れないようにしてあるのがこの op の主旨。``contract`` の

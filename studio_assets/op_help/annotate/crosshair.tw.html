@@ -5,16 +5,17 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(許可清單中的機械式 GPU 路徑,CuPy)。<code style="color:#22d3bf">device=&quot;auto&quot;</code> 在實測尺寸(4,194,304 像素)以上選擇 GPU</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>斷面的交叉線(用於 MPR)。留出 <code style="color:#22d3bf">gap</code> 讓中心空出,不遮擋視點。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
 <p>xy : (x, y)</p>
-<p>交點。</p>
+<p>交点。</p>
 <p>gap : int</p>
-<p>中心留空的半徑 [px] (0 為全貫通)。</p>
-<p>extent : int or None</p>
-<p>從中心起的臂長[px]。None 時延伸到影像邊緣。</p>
+<p>中心を空ける半径 [px] (0 で全通し)。</p>
+<p>extent : float or None</p>
+<p>中心からの腕の長さ[px]。None なら画像の端まで。 / Arm length in pixels, or to the edge.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Raises</h4>
 <p>ValueError</p>
-<p>交點在影像外、負的 gap/extent。</p>
+<p>交点が画像の外、負の gap/extent。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:figure_annotation">figure_annotation 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識指南(該運算子背後的物理與規範)</h3>

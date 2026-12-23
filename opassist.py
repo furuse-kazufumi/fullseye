@@ -23,6 +23,7 @@
 """
 from __future__ import annotations
 
+import ast
 import importlib
 import inspect
 import io
@@ -532,18 +533,60 @@ _PATH_PARAMS = frozenset({"path", "filename", "fname", "file", "out_path", "outp
 _PATH_PARAMS = frozenset({"path", "filename", "fname", "file", "out_path", "outpath"})
 
 
+_ANNOTATION_KINDS = {"str": "text", "int": "int", "bool": "bool", "float": "number",
+                     "dict": "mapping", "Mapping": "mapping", "Callable": "callable"}
+
+
+def _annotation_kind(annotation):
+    """単純型と None との共用型を読む / Read simple and nullable annotations without evaluating them."""
+    if annotation is inspect.Parameter.empty:
+        return None
+    source = annotation if isinstance(annotation, str) else inspect.formatannotation(annotation)
+    try:
+        expr = ast.parse(source, mode="eval").body
+    except SyntaxError:
+        return None
+    if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+        return _annotation_kind(expr.value)
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
+        if isinstance(expr.left, ast.Constant) and expr.left.value is None:
+            expr = expr.right
+        elif isinstance(expr.right, ast.Constant) and expr.right.value is None:
+            expr = expr.left
+    if isinstance(expr, ast.Subscript) and ast.unparse(expr.value) in ("Optional", "typing.Optional"):
+        expr = expr.slice
+    if isinstance(expr, ast.Subscript):
+        generic = ast.unparse(expr.value).rsplit(".", 1)[-1]
+        if generic in ("list", "Sequence") and ast.unparse(expr.slice) == "str":
+            return "text_list"
+        return _ANNOTATION_KINDS.get(generic)
+    return _ANNOTATION_KINDS.get(ast.unparse(expr))
+
+
+def _documented_kind(line):
+    """行頭に明記された型を読む / Read an explicit type at the start of a parameter's doc line."""
+    if not line:
+        return None
+    match = re.match(
+        r"`{0,2}(str|int|float|bool|dict|Mapping|Callable)\b`{0,2}"
+        r"(?=\s*(?:$|[,.(]|None\b|(?:or|または|\|)\s*None\b|\s{2}))", line)
+    return _ANNOTATION_KINDS[match[1]] if match else None
+
+
 def param_spec(op_name: str) -> list[dict]:
     """台帳 op の**実引数**の仕様を返す(UI がフォームを組める形)。
 
     返り値: 引数ごとの dict のリスト。キーは
     ``name`` / ``kind``("data" = 入力データ、"number" / "int" / "bool" / "choice" /
-    "text" / "seq")/ ``default`` / ``required`` / ``unit`` / ``choices`` / ``doc``。
+    "text" / "text_list" / "mapping" / "callable")/ ``default`` / ``required`` / ``unit`` / ``choices`` / ``doc``。
 
     第 1 引数から順に、台帳の宣言 in 型の本数だけを **データ入力**(``kind="data"``、
     ``sort`` に型名)として扱い、残りをパラメータとする ―― 台帳が「何本のデータを
     取るか」を持っているので、そこは推測せずに宣言に従う。
 
     未知の op には ``ValueError``(黙って空を返すと「引数が無い op」と区別できない)。
+
+    Parameter kinds follow the ledger input sorts, explicit choices, defaults and signature documentation.
     """
     mod_name, entry = _ledger_entry(op_name)
     if entry is None:
@@ -577,6 +620,9 @@ def param_spec(op_name: str) -> list[dict]:
         spec["default"] = default
         spec["required"] = p.default is inspect.Parameter.empty
         choices = _choices_for(op_name, p.name)
+        declared = None
+        if p.default is None:
+            declared = _annotation_kind(p.annotation) or _documented_kind(spec["doc"])
         if is_path:
             spec["kind"] = "text"                      # 書き先のパス名(サンプルは発明しない)
         elif choices is not None:
@@ -593,6 +639,9 @@ def param_spec(op_name: str) -> list[dict]:
             st = _seq_structure(p.name, default)
             spec["kind"] = {"int": "int", "bool": "bool", "text": "text"}.get(st["elem"], "number")
             spec["container"] = _container_from_structure(st)
+        elif declared is not None:
+            spec["kind"] = declared
+            spec["type_known"] = True
         else:
             # ★ ここが要点: **既定値が tuple で与えられていない**引数がある。
             # `center=None`(省略可の (row,col))、必須の `trans`(3 ベクトル)、

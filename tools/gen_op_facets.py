@@ -217,11 +217,13 @@ def _isolated_ops() -> dict:
     return data
 
 
-def _isolated_parameter_schema(rows: list[dict]) -> list[dict]:
-    """実測の台帳の引数の行を、OP_GRAPH の parameter_schema の形(従来の鍵 + kind / choices / doc)にする。"""
+def _isolated_parameter_schema(rows: list[dict], specs: list[dict]) -> list[dict]:
+    """実測済みの引数の型は現行署名から取る / Use current kinds for the probed parameters."""
+    kinds = {sp["name"]: sp["kind"] for sp in specs if sp["kind"] != "data"}
     out = []
     for row in rows:
-        rec = {"name": row["name"], "type": row["kind"], "kind": row["kind"], "required": bool(row["required"]),
+        kind = row["kind"] if row["name"] == "device" else kinds.get(row["name"], row["kind"])
+        rec = {"name": row["name"], "type": kind, "kind": kind, "required": bool(row["required"]),
                "range": "undocumented", "unit": row.get("unit") or "undocumented"}
         if not row.get("unit"):
             rec["unit"] = "undocumented"
@@ -505,6 +507,7 @@ def build() -> dict[str, object]:
         produced["sequence"] += 1; consumed["sequence"] += 1
 
     executable_reasons = Counter()
+    import opassist
     ledger_functions = _ledger_functions()
     isolated_ledger = _isolated_ops()
     isolated_ops, isolated_refused = isolated_ledger["ops"], isolated_ledger.get("refused", {})
@@ -555,7 +558,7 @@ def build() -> dict[str, object]:
                                     data_names=[d["name"] for d in iso["data"]],
                                     literal_inputs=[d["name"] for d in iso["data"] if d.get("literal")],
                                     array_params=list(iso.get("array_params", [])))
-            edge["parameter_schema"] = _isolated_parameter_schema(iso["params"])
+            edge["parameter_schema"] = _isolated_parameter_schema(iso["params"], opassist.param_spec(edge["op"]))
             edge["example"] = iso["example"]
             edge["verification"] = {"source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
                                     "status": "ok", "checks": list(isolated_ledger.get("checks", []))}

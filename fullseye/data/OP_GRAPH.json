@@ -17051,8 +17051,8 @@
         },
         {
           "name": "chunk",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -17336,8 +17336,8 @@
         },
         {
           "name": "chunk",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -20992,8 +20992,8 @@
       "parameter_schema": [
         {
           "name": "chunk",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -23031,8 +23031,8 @@
         },
         {
           "name": "nest",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -38873,8 +38873,8 @@
         },
         {
           "name": "template_ref_index",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -40423,8 +40423,8 @@
         },
         {
           "name": "neighbors",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -45550,8 +45550,8 @@
         },
         {
           "name": "memory_budget",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -46611,8 +46611,8 @@
         },
         {
           "name": "seed",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -46773,8 +46773,8 @@
       "parameter_schema": [
         {
           "name": "nodes",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -47112,8 +47112,8 @@
       "parameter_schema": [
         {
           "name": "n_sources",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -47212,8 +47212,8 @@
       "parameter_schema": [
         {
           "name": "n_sources",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -57913,8 +57913,8 @@
       "parameter_schema": [
         {
           "name": "name",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -62964,8 +62964,8 @@
         },
         {
           "name": "material",
-          "type": "number",
-          "kind": "number",
+          "type": "mapping",
+          "kind": "mapping",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -63066,8 +63066,8 @@
         },
         {
           "name": "material",
-          "type": "number",
-          "kind": "number",
+          "type": "mapping",
+          "kind": "mapping",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -63167,8 +63167,8 @@
         },
         {
           "name": "material",
-          "type": "number",
-          "kind": "number",
+          "type": "mapping",
+          "kind": "mapping",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -63281,8 +63281,8 @@
         },
         {
           "name": "material",
-          "type": "number",
-          "kind": "number",
+          "type": "mapping",
+          "kind": "mapping",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -64964,8 +64964,8 @@
       "parameter_schema": [
         {
           "name": "status",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -64973,8 +64973,8 @@
         },
         {
           "name": "maker",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65120,8 +65120,8 @@
         },
         {
           "name": "shutter",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65129,8 +65129,8 @@
         },
         {
           "name": "model",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65231,8 +65231,8 @@
       "parameter_schema": [
         {
           "name": "maker",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65240,8 +65240,8 @@
         },
         {
           "name": "mount",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65499,8 +65499,8 @@
         },
         {
           "name": "model",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65508,8 +65508,8 @@
         },
         {
           "name": "maker",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65605,8 +65605,8 @@
       "parameter_schema": [
         {
           "name": "maker",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65614,8 +65614,8 @@
         },
         {
           "name": "kind",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -67435,8 +67435,8 @@
       "parameter_schema": [
         {
           "name": "material_class",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -68477,8 +68477,8 @@
       "parameter_schema": [
         {
           "name": "material_class",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -165900,8 +165900,8 @@
         },
         {
           "name": "model",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -169441,8 +169441,8 @@
       "parameter_schema": [
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171961,8 +171961,8 @@
         },
         {
           "name": "seed",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -200982,8 +200982,8 @@
         },
         {
           "name": "size",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -226447,8 +226447,8 @@
       "parameter_schema": [
         {
           "name": "order",
-          "type": "number",
-          "kind": "number",
+          "type": "text_list",
+          "kind": "text_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -245683,8 +245683,8 @@
       "parameter_schema": [
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -245774,8 +245774,8 @@
       "parameter_schema": [
         {
           "name": "n_swaps",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -249597,8 +249597,8 @@
         },
         {
           "name": "depth_samples",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -249835,8 +249835,8 @@
         },
         {
           "name": "min_gap",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",

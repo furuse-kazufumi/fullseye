@@ -1697,11 +1697,20 @@ def _check_isolated_param(op: str, row: dict, value) -> str | None:
         return None if value in choices else "%s=%r is not one of %s" % (name, value, choices)
     if kind == "bool":
         return None if isinstance(value, bool) else "%s must be true or false" % name
-    if kind == "text":
-        if isinstance(value, str) and _ISOLATED_TEXT_RX.fullmatch(value) and ".." not in value:
+    if kind in ("text", "text_list"):
+        def short_name(item):
+            return isinstance(item, str) and _ISOLATED_TEXT_RX.fullmatch(item) and ".." not in item
+
+        if kind == "text_list":
+            if isinstance(value, list) and len(value) <= _ISOLATED_MAX_ELEMENTS and all(map(short_name, value)):
+                return None
+            return "%s must be a list of short names (at most %d)" % (name, _ISOLATED_MAX_ELEMENTS)
+        if short_name(value):
             return None
         return ("%s must be a short name (letters, digits, space, _ . + - ( ) %% , =; at most 80 characters); "
                 "default %r" % (name, row.get("default")))
+    if kind in ("mapping", "callable"):
+        return "%s takes a %s, which cannot be passed as an MCP parameter" % (name, kind)
     count = [0]
 
     def numeric(item, depth) -> bool:
