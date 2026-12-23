@@ -77,3 +77,38 @@ def test_nc1_physical_mirror_aperture_still_clips():
     # 鏡面上では y 成分が伸びる / The mirror-plane y coordinate is stretched by 1/cos(45°).
     np.testing.assert_array_equal(rays["valid"], x*x + 2*y*y <= 4.0**2)
     assert 0 < rays["n_vignetted"] < len(x)
+
+
+@pytest.mark.parametrize(
+    "ap,unfolded_rms",
+    [(9.9, 0.028704939578048698), (10.5, 0.03949553992237692),
+     (12.5, 0.09235657878451468), (20.0, 0.5881277408658656)],
+)
+def test_nc2_wide_collimated_beam_at_tilted_mirror(ap, unfolded_rms):
+    folded, unfolded = _check_folded_spot([_fold(30.0)], _lens(ap, image=96.0))
+    assert unfolded["rms_radius"] == pytest.approx(unfolded_rms, abs=1e-12, rel=0)
+    if ap == 9.9:
+        assert folded["rms_radius"] == pytest.approx(0.028704939578042068, abs=1e-12, rel=0)
+        elements = [_fold(30.0)] + _lens(ap, image=96.0)
+        rays = R3.noncoaxial_trace(R3.noncoaxial_system(elements, stop="L1"), rings=3)["fields"][0]
+        np.testing.assert_array_equal(rays["points"][:, 0, 2], -10.0)
+
+
+def test_nc2_wide_mirror_is_the_stop():
+    ap = 16.0
+    system = R3.noncoaxial_system([_fold(50.0, ap=ap)], stop=1)
+    spot = R3.noncoaxial_spot(system, rings=3)
+    assert (spot["n_rays"], spot["n_vignetted"]) == (37, 0)
+    x, y = np.asarray(R3._pupil(3)) * ap
+    # 反射束への投影で y が縮む / Projection onto the reflected beam contracts the mirror-local y.
+    rms = np.sqrt(np.mean(x*x + (y * math.cos(math.pi / 4.0))**2))
+    assert spot["rms_radius"] == pytest.approx(rms, abs=1e-9, rel=0)
+
+
+def test_nc2_first_surface_sag_extends_upstream():
+    ap = 15.9
+    stop = {"R": -16.0, "n": 1.0, "ap": ap, "t": 20.0}
+    system = R3.noncoaxial_system([stop], stop=0)
+    ray = R3.noncoaxial_trace(system, rings=3)["fields"][0]
+    assert (ray["n_rays"], ray["n_vignetted"]) == (37, 0)
+    np.testing.assert_allclose(ray["image_xy"], np.asarray(R3._pupil(3)).T * ap, atol=1e-9, rtol=0)

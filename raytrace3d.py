@@ -714,7 +714,7 @@ def _object_frame(sysd):
     return (F, o) if moved else None
 
 
-def _launch_xy(sysd, X, Y, field, z_ref=0.0):
+def _launch_xy(sysd, X, Y, field, z_ref=0.0, layout=None):
     """物体空間の座標系の基準面 z = z_ref の点 (X, Y) を通る光線(無限遠なら視野の方向、有限なら物点から)。
 
     物体空間の座標系は、最初の面より前に座標の切り替えがあればそれを当てたもの(照明の枝のように横から入る系)。
@@ -726,6 +726,18 @@ def _launch_xy(sysd, X, Y, field, z_ref=0.0):
         F, o = fr
         P = P @ F.T + o
         D = D @ F.T
+    if sysd["object_mm"] == INF:
+        lay = layout if layout is not None else _layout(sysd)
+        first = next(k for k, r in enumerate(sysd["records"]) if r["kind"] == "surface")
+        r = sysd["records"][first]
+        Rm, off = lay["poses"][first]
+        c = 0.0 if r["R"] == INF else 1.0 / r["R"]
+        t = RT._intersect_surface((P - off) @ Rm, D @ Rm, c, r["k"], r["asph"])
+        # 旧始点より手前の交点から打ち出す / Start just upstream of the hit if it lies behind the old launch point.
+        move = np.isfinite(t) & (t < -1e-9)
+        s = t[move] - 1.0
+        P[move] += s[:, None] * D[move]
+        opl0[move] += s * float(sysd["index_object"])
     return P, D, opl0
 
 
@@ -805,15 +817,15 @@ def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=()):
     h = 1e-5 * max(ap, 1.0)
     ok = np.ones(len(X), bool)
     for _ in range(iters):
-        P, D, _ = _launch_xy(sysd, X, Y, field, z_ref)
+        P, D, _ = _launch_xy(sysd, X, Y, field, z_ref, layout)
         q = _stop_xy(sysd, P, D, layout)
         e = q - tg
         fin = np.all(np.isfinite(e), 1)
         ok &= fin
         if np.all(np.abs(e[ok]) < 1e-11 * max(ap, 1.0)):
             break
-        P1, D1, _ = _launch_xy(sysd, X + h, Y, field, z_ref)
-        P2, D2, _ = _launch_xy(sysd, X, Y + h, field, z_ref)
+        P1, D1, _ = _launch_xy(sysd, X + h, Y, field, z_ref, layout)
+        P2, D2, _ = _launch_xy(sysd, X, Y + h, field, z_ref, layout)
         qx = _stop_xy(sysd, P1, D1, layout)
         qy = _stop_xy(sysd, P2, D2, layout)
         a, b = (qx[:, 0] - q[:, 0]) / h, (qy[:, 0] - q[:, 0]) / h
@@ -827,7 +839,7 @@ def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=()):
             # 無効な Newton ステップを縮めて再試行 / Backtrack when a trial step loses the stop.
             active = np.flatnonzero(ok & good)
             for _ in range(8):
-                p, v, _ = _launch_xy(sysd, X[active] - sx[active], Y[active] - sy[active], field, z_ref)
+                p, v, _ = _launch_xy(sysd, X[active] - sx[active], Y[active] - sy[active], field, z_ref, layout)
                 lost = ~np.all(np.isfinite(_stop_xy(sysd, p, v, layout)), axis=1)
                 active = active[lost]
                 if not len(active):
@@ -838,7 +850,7 @@ def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=()):
         ok &= good
         X = np.where(good, X - sx, X)
         Y = np.where(good, Y - sy, Y)
-    P, D, opl0 = _launch_xy(sysd, X, Y, field, z_ref)
+    P, D, opl0 = _launch_xy(sysd, X, Y, field, z_ref, layout)
     q = _stop_xy(sysd, P, D, layout)
     ok &= np.all(np.isfinite(q), 1) & (np.hypot(*(q - tg).T) < 1e-6 * max(ap, 1.0))
     return P, D, opl0, ok
@@ -895,7 +907,7 @@ def _axis_jacobians(sysd, field=(0.0, 0.0), h=1e-4):
     lay = _layout(sysd)
     X = np.array([h, -h, 0.0, 0.0, 0.0])
     Y = np.array([0.0, 0.0, h, -h, 0.0])
-    P, D, _ = _launch_xy(sysd, X, Y, field, 0.0)
+    P, D, _ = _launch_xy(sysd, X, Y, field, 0.0, lay)
     q = _stop_xy(sysd, P, D, lay)
     tr = _trace(sysd, P, D, layout=lay, apertures=False)
     Do = tr["dirs"][:, -1, :]
