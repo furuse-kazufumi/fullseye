@@ -96,6 +96,18 @@ def _get(system, var):
     return float(a[j]) if j < len(a) else 0.0
 
 
+def _bounded_value(value, kind, bounds):
+    """変数を許容範囲に収める。 / Clamp an optimization variable to its limits."""
+    if kind == "c":
+        cmax = 1.0 / bounds["min_radius"]
+        return max(-cmax, min(cmax, value))
+    if kind == "t":
+        value = max(bounds["min_thickness"], value)
+        if bounds["max_thickness"] is not None:
+            value = min(bounds["max_thickness"], value)
+    return value
+
+
 def _rebuild(system, values, variables, bounds):
     """A new validated system with *variables* set to *values* (ValueError if impossible)."""
     surf = [dict(s) for s in system["surfaces"]]
@@ -107,16 +119,10 @@ def _rebuild(system, values, variables, bounds):
             raise ValueError("variable %s%d is set by a %r solve on that surface; clear the solve "
                              "(lenssolve.lens_solve_clear) before making it a variable" % (kind, i, rule["kind"]))
         if kind == "c":
-            c = float(v)
-            cmax = 1.0 / bounds["min_radius"]
-            c = max(-cmax, min(cmax, c))
+            c = _bounded_value(float(v), kind, bounds)
             s["R"] = INF if abs(c) < 1e-12 else 1.0 / c
         elif kind == "t":
-            t = float(v)
-            t = max(bounds["min_thickness"], t)
-            if bounds["max_thickness"] is not None:
-                t = min(bounds["max_thickness"], t)
-            s["t"] = t
+            s["t"] = _bounded_value(float(v), kind, bounds)
         elif kind == "k":
             s["k"] = float(v)
         else:
@@ -315,7 +321,8 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
     "improve" by getting longer); pass ``0`` / ``False`` to leave it free.
     Fields / wavelengths / rings / weights as in :func:`merit_function`.
 
-    Each iteration builds the Jacobian by forward differences, solves
+    Each iteration builds the Jacobian by finite differences (backward if the forward
+    step crosses an upper bound or is invalid), solves
     ``(JᵀJ + λ diag(JᵀJ)) δ = −Jᵀr`` and accepts the step only if the merit
     falls (then λ /= 3; otherwise λ ×= 4 and retried, up to 6 times); a step
     that yields an invalid prescription counts as a failure. Stops when the
@@ -395,12 +402,21 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
                 return rb[0]
         return _residuals(sys_, fl, wls, int(rings), efl_target, ew, fw, pupil_fill)[0]
 
+    def difference_step(value, var):
+        kind, _, order = var
+        if kind == "A":
+            # 絞り縁のサグが約 1e-4 mm 動く刻み。 / Move the sag at the stop edge by about 1e-4 mm.
+            return 1e-4 / (ap_scale ** (4 + 2 * order))
+        h = steps[kind] * max(1.0, abs(value))
+        forward = value + h
+        return -h if _bounded_value(forward, kind, bounds) != forward else h
+
     def jacobian_batch(cur_sys, x_now, r_now):
-        """全列を 1 回で評価する。前進差分が使えない列だけ、CPU の経路と同じく後退差分へ回す。"""
+        """差分をまとめて評価する。 / Evaluate the finite-difference columns in a batch."""
         cand, hs, order = [], [], []
         J_ = np.zeros((len(r_now), len(x_now)))
         for j, var in enumerate(varlist):
-            h_ = 1e-4 / (ap_scale ** (4 + 2 * var[2])) if var[0] == "A" else steps[var[0]] * max(1.0, abs(x_now[j]))
+            h_ = difference_step(x_now[j], var)
             xp_ = x_now.copy()
             xp_[j] += h_
             try:
@@ -438,17 +454,10 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
     rejected = 0
     it = 0
     for it in range(1, iterations + 1):
-        # Jacobian by forward differences
+        # 差分でヤコビアンを組む。 / Build the Jacobian by finite differences.
         J = np.zeros((len(r), len(x))) if dev is None else jacobian_batch(cur, x, r)
         for j, var in enumerate(varlist if dev is None else ()):
-            kind = var[0]
-            if kind == "A":
-                # a coefficient step that moves the sag at the stop edge by ~1e-4 mm
-                # (A4 of a 50 mm radius is ~1e-6 mm^-3: an absolute step would be
-                # either useless or wildly nonlinear)
-                h = 1e-4 / (ap_scale ** (4 + 2 * var[2]))
-            else:
-                h = steps[kind] * max(1.0, abs(x[j]))
+            h = difference_step(x[j], var)
             xp = x.copy(); xp[j] += h
             try:
                 rp = resid(_rebuild(cur, xp, varlist, bounds))

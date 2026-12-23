@@ -29,7 +29,8 @@ effective focal length (default: the starting EFL, so a design does not
 "improve" by getting longer); pass ``0`` / ``False`` to leave it free.
 Fields / wavelengths / rings / weights as in :func:`merit_function`.
 
-Each iteration builds the Jacobian by forward differences, solves
+Each iteration builds the Jacobian by finite differences (backward if the forward
+step crosses an upper bound or is invalid), solves
 ``(JᵀJ + λ diag(JᵀJ)) δ = −Jᵀr`` and accepts the step only if the merit
 falls (then λ /= 3; otherwise λ ×= 4 and retried, up to 6 times); a step
 that yields an invalid prescription counts as a failure. Stops when the
