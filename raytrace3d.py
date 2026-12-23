@@ -428,12 +428,28 @@ def noncoaxial_system(elements=None, stop=None, object_mm=INF, wavelength_um=WL_
         stop = 0 if stop is None else stop
     if isinstance(elements, dict) and "surfaces" in elements and "stop" in elements:
         source = elements
+        if object_mm == INF:
+            object_mm = source["object_mm"]
+        if wl == WL_D:
+            wl = source["wavelength_um"]
+        if index_object == 1.0:
+            index_object = source["index_object"]
+        if (object_mm, wl, index_object) != (source["object_mm"], source["wavelength_um"], source["index_object"]):
+            # 変更後の入射瞳と焦点を使う / Launch and focus must use the effective object and media.
+            source = RT._freeze_solves(source)
+            surfaces = []
+            medium = index_object
+            for row in source["surfaces"]:
+                surface = dict(row, n=medium) if row.get("f") is not None else row
+                surfaces.append(surface)
+                medium = surface["n"]
+            source = RT.lens_system(surfaces, stop=source["stop"], object_mm=object_mm, wavelength_um=wl,
+                                    index_object=index_object, image_mm=source["image_mm"], field=source["field"],
+                                    aim=source.get("aim", "paraxial"), vignetting=source.get("vignetting"),
+                                    **RT._system_extras(source))
         recs = _from_lens_system(source, op)
         if stop is None:
             stop = source["stop"]
-        object_mm = source["object_mm"]
-        wl = source["wavelength_um"]
-        index_object = source["index_object"]
         if field == (0.0, 0.0):
             field = (0.0, source["field"])
         if image_mm is None:

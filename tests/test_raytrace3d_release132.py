@@ -136,3 +136,34 @@ def test_nc3_converted_glass_lenses_match_raytrace(name):
     ref = RT.spot_stats(source, field=5.0, rings=6)
     assert (spot["n_rays"], spot["n_vignetted"]) == (ref["n_rays"], ref["n_vignetted"])
     assert spot["rms_radius"] == pytest.approx(ref["rms_radius"], abs=1e-12, rel=0)
+
+
+@pytest.mark.parametrize("changes", [
+    {"object_mm": 200.0}, {"wavelength_um": 0.45}, {"index_object": 1.33},
+    {"object_mm": 200.0, "wavelength_um": 0.45, "index_object": 1.33},
+])
+def test_nc4_converted_prescription_honours_explicit_settings(changes):
+    source = RT.example_system("doublet")
+    elements = [{key: row[key] for key in ("R", "t", "n", "ap")} for row in source["surfaces"]]
+    direct = R3.noncoaxial_system(elements, stop=source["stop"], **changes)
+    converted = R3.noncoaxial_system(source, **changes)
+    for key in changes:
+        assert converted[key] == direct[key] == changes[key]
+    # 要素列は実光線で焦点を外挿する / The element list extrapolates its focus from real rays.
+    assert converted["image_mm"] == pytest.approx(direct["image_mm"], abs=1e-6, rel=2e-9)
+    ref = RT.lens_system(source["surfaces"], stop=source["stop"], **changes)
+    assert converted["image_mm"] == RT.paraxial_trace(ref)["image_mm"]
+    spot = R3.noncoaxial_spot(converted, rings=6)
+    assert spot["rms_radius"] == pytest.approx(RT.spot_stats(ref, rings=6)["rms_radius"], abs=1e-12, rel=0)
+
+
+def test_nc4_default_arguments_keep_source_settings():
+    rows = RT.example_system("doublet")["surfaces"]
+    source = RT.lens_system(rows, object_mm=200.0, wavelength_um=0.45, index_object=1.33, image_mm=180.0)
+    converted = R3.noncoaxial_system(source)
+    assert converted["source"] is source
+    for key in ("object_mm", "wavelength_um", "index_object", "image_mm"):
+        assert converted[key] == source[key]
+    assert R3.noncoaxial_system(source, object_mm=math.inf, wavelength_um=RT.WL_D,
+                               index_object=1.0) == converted
+    assert R3.noncoaxial_system(source, object_mm=250.0)["image_mm"] == source["image_mm"]
