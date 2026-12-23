@@ -17,8 +17,18 @@ import annotate
 PIL = pytest.importorskip("PIL")
 from PIL import ImageFont  # noqa: E402
 
-_LATIN_ONLY = ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-               r"C:\Windows\Fonts\arial.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf")
+def _mpl_font(name):
+    try:
+        import matplotlib
+        return os.path.join(matplotlib.get_data_path(), "fonts", "ttf", name)
+    except Exception:
+        return name
+
+
+# 日本語を持たない書体(matplotlib に同梱の物を先に。Windows・macOS・Debian の置き場所も見る)
+_LATIN_ONLY = (_mpl_font("DejaVuSans.ttf"), "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+               os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "arial.ttf"),
+               "/System/Library/Fonts/Supplemental/Arial.ttf")
 _CJK = annotate.FONT_CANDIDATES + annotate.FONT_FALLBACKS
 
 
@@ -120,7 +130,9 @@ def _fonts_with_private_use_glyphs():
     """私用領域(U+E000・U+F8FF)に字形を持つ書体。前の判定はこれらで「全部描ける」と答えていた。"""
     import glob
     out = []
-    pats = ("/usr/share/fonts/**/*.ttf", "/usr/share/fonts/**/*.otf", r"C:\Windows\Fonts\*.ttf")
+    win = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+    pats = ("/usr/share/fonts/**/*.ttf", "/usr/share/fonts/**/*.otf", os.path.join(win, "*.ttf"),
+            os.path.join(win, "*.otf"))
     for pat in pats:
         for p in sorted(glob.glob(pat, recursive=True)):
             try:
