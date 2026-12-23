@@ -1560,7 +1560,7 @@ def _ascii_label(txt, fallback):
 
 
 def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title=None, profile_points=61,
-                     rotate_deg=0, overlays=None):
+                     rotate_deg: int = 0, overlays=None):
     """折り返した系の断面図・設置図(``table``、図の dict)—— ``raytrace3d`` の系の面・鏡・半透鏡・像面・光線を、
     大域の座標で子午面に投影して描く。
 

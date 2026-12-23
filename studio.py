@@ -20416,7 +20416,7 @@ def build_window(model=None, start_mode="pipeline"):
                 w.valueChanged.connect(lambda _=0: changed())
                 return w
             # 既定値が nan / inf の引数(「指定なし」の印)は数の箱に入らないので行入力にする
-            if kind == "number" and form_ == "scalar" and isinstance(d, float) and math.isfinite(d):
+            if kind == "number" and form_ == "scalar" and isinstance(d, (int, float)) and math.isfinite(d):
                 w = QtWidgets.QDoubleSpinBox()
                 mag = abs(d)
                 dec = 3 if mag == 0 or mag >= 0.1 else min(10, int(-np.floor(np.log10(mag))) + 3)

@@ -535,6 +535,7 @@ _PATH_PARAMS = frozenset({"path", "filename", "fname", "file", "out_path", "outp
 
 _ANNOTATION_KINDS = {"str": "text", "int": "int", "bool": "bool", "float": "number",
                      "dict": "mapping", "Mapping": "mapping", "Callable": "callable"}
+_CONTINUOUS_UNITS = frozenset({"°", "mm", "µm", "nm"})
 
 
 def _annotation_kind(annotation):
@@ -630,7 +631,9 @@ def param_spec(op_name: str) -> list[dict]:
         elif isinstance(default, bool):
             spec["kind"] = "bool"
         elif isinstance(default, int):
-            spec["kind"] = "int"
+            annotated = _annotation_kind(p.annotation)
+            continuous = annotated == "number" or (annotated is None and spec["unit"] in _CONTINUOUS_UNITS)
+            spec["kind"] = "number" if continuous else "int"
         elif isinstance(default, float):
             spec["kind"] = "number"
         elif isinstance(default, str):

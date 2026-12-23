@@ -46135,8 +46135,8 @@
       "parameter_schema": [
         {
           "name": "order",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -79970,8 +79970,8 @@
       "parameter_schema": [
         {
           "name": "yaw",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -79979,8 +79979,8 @@
         },
         {
           "name": "pitch",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -79988,8 +79988,8 @@
         },
         {
           "name": "roll",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -79997,8 +79997,8 @@
         },
         {
           "name": "fov_deg",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "°",
@@ -81566,8 +81566,8 @@
       "parameter_schema": [
         {
           "name": "yaw",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -81575,8 +81575,8 @@
         },
         {
           "name": "pitch",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -81584,8 +81584,8 @@
         },
         {
           "name": "fov",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -81693,7 +81693,7 @@
         },
         {
           "name": "fov",
-          "type": "unannotated",
+          "type": "float",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -86919,7 +86919,7 @@
         },
         {
           "name": "rotate_deg",
-          "type": "unannotated",
+          "type": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",

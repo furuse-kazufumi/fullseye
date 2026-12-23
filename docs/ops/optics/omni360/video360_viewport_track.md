@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # video360_viewport_track — OPTICS `omni360` op
 
 - **データ種**: `rgbvideo` → `rgbvideo`
-- **呼び出し**: `import fullseye as fs; fs.ledger.video360_viewport_track(frames, yaw, pitch, fov=90, size=(256, 256))` (実装を直接呼ぶなら `import omni360; omni360.video360_viewport_track(frames, yaw, pitch, fov=90, size=(256, 256))`、台帳から引くなら `opsoptics.get("video360_viewport_track")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.video360_viewport_track(frames, yaw, pitch, fov: 'float' = 90, size=(256, 256))` (実装を直接呼ぶなら `import omni360; omni360.video360_viewport_track(frames, yaw, pitch, fov: 'float' = 90, size=(256, 256))`、台帳から引くなら `opsoptics.get("video360_viewport_track")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
