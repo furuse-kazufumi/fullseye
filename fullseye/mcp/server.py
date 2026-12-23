@@ -1677,6 +1677,9 @@ def _isolated_limits() -> dict:
             "max_result_bytes": int(get_system("mcp_pipeline_max_intermediate_bytes"))}
 
 
+_TEXT_NUMERIC_KINDS = {"text_or_number": "number", "text_or_int": "int"}
+
+
 def _check_isolated_param(op: str, row: dict, value) -> str | None:
     """台帳 op の引数 1 個を、台帳の仕様(``opassist.param_spec`` 由来の kind / choices / 単位)で検査する。
 
@@ -1697,6 +1700,8 @@ def _check_isolated_param(op: str, row: dict, value) -> str | None:
         return None if value in choices else "%s=%r is not one of %s" % (name, value, choices)
     if kind == "bool":
         return None if isinstance(value, bool) else "%s must be true or false" % name
+    if kind in _TEXT_NUMERIC_KINDS:
+        kind = "text" if isinstance(value, str) else _TEXT_NUMERIC_KINDS[kind]
     if kind in ("text", "text_list", "text_or_list"):
         def short_name(item):
             return isinstance(item, str) and _ISOLATED_TEXT_RX.fullmatch(item) and ".." not in item
@@ -3226,6 +3231,13 @@ def _pipeline_dag(a: dict, cat: Catalog, store: HandleStore, *, max_structured_b
     return result
 
 
+# 各 op の再試行を検査で実行する / The retry tests execute a returned call for each operator.
+_NARROW_WEDGE_RETRY_OPS = frozenset({
+    "radon_transform", "radon_volume", "backproject_sinogram", "ellipse_sinogram",
+    "fbp_volume", "filtered_backprojection", "metal_trace_interpolate",
+})
+
+
 def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structured_bytes: int) -> dict:
     """Execute the same reference vocabulary emitted by the planner."""
     import importlib
@@ -3427,11 +3439,15 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                           "status":"failed",
                           "reason":reason,"error":error}
             if _is_isolated(edge):
-                if (error["type"] == "ValueError"
-                        and re.match(r"^\w+: the \d+ angles span only \d+\.\d+ degrees, a deliberately narrow scan wedge",
-                                     error["message"])
-                        and any(row["name"] == "allow_narrow_wedge" for row in edge["parameter_schema"])):
-                    narrow_wedges.append(i)
+                wedge = re.match(r"^(\w+: the \d+ angles span only \d+\.\d+ degrees), a deliberately narrow scan wedge",
+                                 error["message"]) if error["type"] == "ValueError" else None
+                if wedge and any(row["name"] == "allow_narrow_wedge" for row in edge["parameter_schema"]):
+                    if edge["op"] in _NARROW_WEDGE_RETRY_OPS:
+                        narrow_wedges.append(i)
+                    elif edge["op"] == "sinogram_center_of_rotation":
+                        error["message"] = (wedge[1] + ". Use a wider span in degrees. For an intentional narrow "
+                                            "scan, pass allow_narrow_wedge=true and choose a min_condition "
+                                            "appropriate to the scan's conditioning.")
                 elif edge.get("example"):
                     failed_rec["example"] = edge["example"]
             records.append(failed_rec)

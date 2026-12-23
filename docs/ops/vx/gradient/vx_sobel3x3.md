@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # vx_sobel3x3 — VX `gradient` op
 
 - **データ種**: `image2d` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.vx_sobel3x3(image, *, border, constant_value=0)` (実装を直接呼ぶなら `import vxcore; vxcore.vx_sobel3x3(image, *, border, constant_value=0)`、台帳から引くなら `opsvx.get("vx_sobel3x3")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.vx_sobel3x3(image, *, border: 'str', constant_value=0)` (実装を直接呼ぶなら `import vxcore; vxcore.vx_sobel3x3(image, *, border: 'str', constant_value=0)`、台帳から引くなら `opsvx.get("vx_sobel3x3")`)
 - **GPU**: あり(許可リストの機械的 GPU 経路、CuPy)。`device="auto"` は測った大きさ(4,194,304 画素)以上で GPU を選ぶ
 
 ## 使い方

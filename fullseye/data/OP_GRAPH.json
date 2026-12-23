@@ -53082,7 +53082,7 @@
         },
         {
           "name": "highpass",
-          "type": "unannotated",
+          "type": "str | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -54352,8 +54352,8 @@
         },
         {
           "name": "n_film",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -54362,8 +54362,8 @@
         },
         {
           "name": "n_sub",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -54382,8 +54382,8 @@
         },
         {
           "name": "n_out",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -54787,8 +54787,8 @@
         },
         {
           "name": "n_film",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -54797,8 +54797,8 @@
         },
         {
           "name": "n_sub",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -54862,8 +54862,8 @@
         },
         {
           "name": "n_out",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -60528,7 +60528,7 @@
         },
         {
           "name": "aim",
-          "type": "unannotated",
+          "type": "str | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -60998,7 +60998,7 @@
       "parameter_schema": [
         {
           "name": "variables",
-          "type": "unannotated",
+          "type": "str | dict | Iterable[str | dict] | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -63755,7 +63755,7 @@
         },
         {
           "name": "out_dir",
-          "type": "unannotated",
+          "type": "str | os.PathLike | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -70274,7 +70274,7 @@
       "parameter_schema": [
         {
           "name": "source",
-          "type": "unannotated",
+          "type": "str | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -76728,7 +76728,7 @@
       "parameter_schema": [
         {
           "name": "variables",
-          "type": "unannotated",
+          "type": "str | dict | Iterable[str | dict] | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -77202,7 +77202,7 @@
         },
         {
           "name": "variables",
-          "type": "unannotated",
+          "type": "str | dict | Iterable[str | dict] | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -77931,7 +77931,7 @@
       "parameter_schema": [
         {
           "name": "R",
-          "type": "unannotated",
+          "type": "float | str",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -84936,8 +84936,8 @@
       "parameter_schema": [
         {
           "name": "n_core",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -84945,8 +84945,8 @@
         },
         {
           "name": "n_clad",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -88155,8 +88155,8 @@
         },
         {
           "name": "stop",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_int",
+          "kind": "text_or_int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -101324,7 +101324,7 @@
       "parameter_schema": [
         {
           "name": "parameter",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -121355,7 +121355,7 @@
         },
         {
           "name": "plane",
-          "type": "unannotated",
+          "type": "str | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -122918,7 +122918,7 @@
       "parameter_schema": [
         {
           "name": "border",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -123448,14 +123448,14 @@
       "parameter_schema": [
         {
           "name": "function",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
         },
         {
           "name": "border",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -125044,8 +125044,8 @@
         },
         {
           "name": "root",
-          "type": "number",
-          "kind": "number",
+          "type": "null",
+          "kind": "null",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -125053,8 +125053,8 @@
         },
         {
           "name": "paint",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -128746,8 +128746,8 @@
         },
         {
           "name": "cd",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -143510,7 +143510,7 @@
         },
         {
           "name": "stop_lines",
-          "type": "unannotated",
+          "type": "str | list[float] | tuple[float, ...] | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -145095,7 +145095,7 @@
         },
         {
           "name": "h0",
-          "type": "float",
+          "type": "float | str",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -189443,7 +189443,7 @@
       "example": {
         "stages": [
           {
-            "op": "register_ecc",
+            "op": "register_ffd",
             "inputs": [
               "have:image",
               "have:image"
@@ -192882,7 +192882,7 @@
       "parameter_schema": [
         {
           "name": "text",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -192913,7 +192913,7 @@
         },
         {
           "name": "mode",
-          "type": "unannotated",
+          "type": "str | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -194007,7 +194007,7 @@
         },
         {
           "name": "symbologies",
-          "type": "unannotated",
+          "type": "str | Iterable[str] | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -194058,7 +194058,7 @@
       "parameter_schema": [
         {
           "name": "factor",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -194088,7 +194088,7 @@
         },
         {
           "name": "symbologies",
-          "type": "unannotated",
+          "type": "str | Iterable[str] | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -194096,7 +194096,7 @@
         },
         {
           "name": "truth",
-          "type": "unannotated",
+          "type": "str | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -194897,7 +194897,7 @@
       "parameter_schema": [
         {
           "name": "factor",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -198112,7 +198112,7 @@
       "parameter_schema": [
         {
           "name": "words",
-          "type": "unannotated",
+          "type": "str | Iterable[str]",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -227037,7 +227037,8 @@
       },
       "executable_reason": "unknown_input_or_output_sort",
       "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: root",
       "bundle_semantics": "unknown",
       "source_ref": "S00040"
     },
@@ -227086,7 +227087,8 @@
       },
       "executable_reason": "unknown_input_or_output_sort",
       "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: root",
       "bundle_semantics": "unknown",
       "source_ref": "S00040"
     },
@@ -227140,7 +227142,8 @@
       },
       "executable_reason": "unknown_input_or_output_sort",
       "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: root",
       "bundle_semantics": "unknown",
       "source_ref": "S00040"
     },
@@ -227195,7 +227198,7 @@
       "executable_reason": "unknown_input_or_output_sort",
       "verified_executable": false,
       "not_executable_in_mcp": "io_side_effect",
-      "mcp_rejection_detail": "unsafe parameter: fn",
+      "mcp_rejection_detail": "unsafe parameter: root",
       "bundle_semantics": "unknown",
       "source_ref": "S00040"
     },

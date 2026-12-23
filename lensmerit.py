@@ -46,6 +46,8 @@ from __future__ import annotations
 import copy
 import math
 
+from collections.abc import Iterable
+
 import numpy as np
 
 import lensopt as LO
@@ -1091,7 +1093,8 @@ def _var_name(v):
     return ("A%d_%d" % (4 + 2 * j, i)) if kind == "A" else {"c": "R%d", "t": "t%d", "k": "k%d"}[kind] % i
 
 
-def optimize_lens_operands(system=None, operands=None, variables=None, iterations: int = 30, fields=None,
+def optimize_lens_operands(system=None, operands=None, variables: str | dict | Iterable[str | dict] | None = None,
+                           iterations: int = 30, fields=None,
                            wavelengths=None, field_weights=None, wavelength_weights=None, damping: float = 1e-3,
                            tolerance: float = 1e-7, min_thickness: float = 0.5, max_thickness=None,
                            min_radius: float = 1.0, glass_candidates=None, glass_iterations: int = 12,

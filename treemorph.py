@@ -177,7 +177,7 @@ def _topological(pidx, root):
     return np.array(order)
 
 
-def tree_sholl(tree, radii=None, n_radii=50, plane=None, center=None):
+def tree_sholl(tree, radii=None, n_radii=50, plane: str | None = None, center=None):
     """Sholl analysis: segments crossing spheres (3-D) or circles (a projection) around the root.
 
     ``radii`` are the shell radii (ascending, positive); if omitted, ``n_radii`` shells at

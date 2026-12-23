@@ -2069,6 +2069,9 @@ def parse_ledger_param(spec, text):
     if s.lower() == "none":
         return None
     kind = spec.get("kind")
+    mixed_numeric = kind in ("text_or_int", "text_or_number")
+    if mixed_numeric:
+        kind = "int" if kind == "text_or_int" else "number"
     form = (spec.get("container") or {}).get("form", "scalar")
     if form not in ("scalar", "data") and kind in ("number", "int", "bool", "text"):
         parts = [p.strip() for p in s.strip("()[]").split(",") if p.strip()]
@@ -2082,6 +2085,8 @@ def parse_ledger_param(spec, text):
         if kind == "int":
             return int(s)
         if kind == "number":
+            if mixed_numeric and "," in s:
+                return tuple(float(part) for part in s.strip("()[]").split(","))
             if spec.get("default") is None:
                 try:
                     return int(s)
@@ -2100,7 +2105,7 @@ def parse_ledger_param(spec, text):
         if kind == "callable":
             raise ValueError
     except ValueError:
-        if kind == "number" and spec.get("default") is None and not spec.get("type_known"):
+        if mixed_numeric or (kind == "number" and spec.get("default") is None and not spec.get("type_known")):
             return s
         raise ValueError("%s: expected %s, got %r" % (spec["name"], kind, text))
     return s

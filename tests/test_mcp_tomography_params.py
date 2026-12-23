@@ -38,18 +38,47 @@ def test_tomography_explicit_false_matches_default(catalog, store, op, sort, sha
     np.testing.assert_array_equal(actual, baseline)
 
 
-@pytest.mark.parametrize("op", ["ellipse_sinogram", "radon_transform"])
+RETRY_OPS = (
+    "ellipse_sinogram", "radon_transform", "radon_volume", "backproject_sinogram",
+    "filtered_backprojection", "fbp_volume", "metal_trace_interpolate",
+)
+
+
+def test_retry_cases_cover_every_allowed_operator():
+    assert set(RETRY_OPS) == server._NARROW_WEDGE_RETRY_OPS
+
+
+@pytest.mark.parametrize("op", RETRY_OPS)
 @pytest.mark.parametrize("explicit_false", [False, True])
 def test_narrow_wedge_retry_keeps_input_angles_and_other_parameters(catalog, store, op, explicit_false):
-    params = {"angles_deg": [0.0, 1.0, 2.0, 3.5], "n_detectors": 9}
+    params = {"angles_deg": [0.0, 1.0, 2.0, 3.5]}
     stage = {"op": op, "params": params}
+    values = None
     if op == "ellipse_sinogram":
-        params.update(size=8, ellipses=DISK)
+        params.update(size=8, ellipses=DISK, n_detectors=9)
+    elif op in ("radon_transform", "radon_volume"):
+        params.update(n_detectors=17)
+        values = np.zeros((9, 9))
+        values[4, 4] = 1
+        sort = "image"
+        if op == "radon_volume":
+            values = np.stack([values, -2 * values])
+            sort = "voxel"
     else:
-        params["n_detectors"] = 17
-        image = np.zeros((9, 9))
-        image[4, 4] = 1
-        stage["inputs"] = [store.put(image, sort="image", provenance=[])["handle"]]
+        values = np.tile(np.arange(1.0, 5.0)[:, None], (1, 17))
+        params.update(size=9)
+        sort = "sinogram"
+        if op == "metal_trace_interpolate":
+            params.update(image_threshold=100.0)
+        else:
+            params.update(span_deg=4.0)
+            if op in ("filtered_backprojection", "fbp_volume"):
+                params.update(filter_name="none")
+            if op == "fbp_volume":
+                values = np.stack([values, -2 * values])
+                sort = "sinostack"
+    if values is not None:
+        stage["inputs"] = [store.put(values, sort=sort, provenance=[])["handle"]]
     if explicit_false:
         params["allow_narrow_wedge"] = False
     args = {"stages": [stage], "outputs": ["stage:1"], "vision": "none"}
@@ -64,7 +93,7 @@ def test_narrow_wedge_retry_keeps_input_angles_and_other_parameters(catalog, sto
     result = store.get(reply["structuredContent"]["handle"])[1]
     if op == "ellipse_sinogram":
         expected = DISK_PROJECTION
-    else:
+    elif op in ("radon_transform", "radon_volume"):
         # 単一画素の双線形補間はテント関数の積 / The interpolated impulse is a product of tent functions.
         extent = 9 / math.sqrt(2) + 1
         intervals = math.ceil(2 * extent)
@@ -78,7 +107,69 @@ def test_narrow_wedge_retry_keeps_input_angles_and_other_parameters(catalog, sto
                 dt * sum(max(0, 1 - abs(det * c - t * s)) * max(0, 1 - abs(det * s + t * c)) for t in samples)
                 for det in range(-8, 9)
             ])
+        if op == "radon_volume":
+            expected = np.stack([expected, -2 * np.asarray(expected)])
+    elif op == "metal_trace_interpolate":
+        expected = values
+    else:
+        # 各投影は検出器軸に沿って一定 / The projections are constant along the detector axis.
+        expected = np.full((9, 9), 2.5 * math.radians(4.0))
+        if op == "fbp_volume":
+            expected = np.stack([expected, -2 * expected])
     np.testing.assert_allclose(result, expected, rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize("angles", [
+    [20.0, 20.7, 21.9, 23.0, 24.5],
+    [100.0, 100.3, 100.9, 101.2, 101.6, 102.0],
+    np.linspace(0, 6.28, 9).tolist(),
+])
+def test_center_of_rotation_omits_unusable_retry(catalog, store, angles):
+    detector = np.arange(-16.0, 17.0)
+    theta = np.deg2rad(angles)
+    center = 4 * np.cos(theta) + 3 * np.sin(theta) + 2.25
+    sinogram = np.exp(-0.5 * ((detector[None, :] - center[:, None]) / 1.1) ** 2)
+    handle = store.put(sinogram, sort="sinogram", provenance=[])["handle"]
+    params = {"angles_deg": angles}
+    stage = {"op": "sinogram_center_of_rotation", "inputs": [handle], "params": params}
+    refused = _run(catalog, store, [stage])
+    assert refused["isError"]
+    assert "retry" not in refused["structuredContent"]
+    assert "min_condition appropriate to the scan" in refused["content"][0]["text"]
+
+    params["allow_narrow_wedge"] = True
+    refused = _run(catalog, store, [stage])
+    assert refused["isError"]
+    assert "reciprocal condition number" in refused["content"][0]["text"]
+    assert "retry" not in refused["structuredContent"]
+
+    params["min_condition"] = 1e-9
+    assert _result(catalog, store, [stage]) == pytest.approx(2.25, abs=3e-6)
+
+
+def test_narrow_wedge_retries_preserve_links_and_requested_output(catalog, store):
+    angles = [0.0, 1.0, 2.0, 3.5]
+    args = {"vision": "none", "outputs": ["stage:2"], "stages": [
+        {"op": "ellipse_sinogram", "params": {
+            "angles_deg": angles, "size": 8, "ellipses": DISK, "n_detectors": 9,
+        }},
+        {"op": "metal_trace_interpolate", "inputs": ["stage:1"], "params": {
+            "angles_deg": angles, "image_threshold": 100.0,
+        }},
+    ]}
+    for index in range(len(args["stages"])):
+        reply = server.call_tool("fullseye_pipeline", args, catalog, store)
+        assert reply["isError"]
+        retry = reply["structuredContent"]["retry"]
+        stages = list(args["stages"])
+        stage = stages[index]
+        stages[index] = dict(stage, params=dict(stage["params"], allow_narrow_wedge=True))
+        assert retry["tool"] == "fullseye_pipeline"
+        assert retry["arguments"] == dict(args, stages=stages)
+        args = retry["arguments"]
+    reply = server.call_tool("fullseye_pipeline", args, catalog, store)
+    assert not reply["isError"], reply["content"]
+    np.testing.assert_allclose(store.get(reply["structuredContent"]["handle"])[1], DISK_PROJECTION, atol=1e-12, rtol=0)
 
 
 def test_tomography_refuses_an_unknown_parameter(catalog, store):

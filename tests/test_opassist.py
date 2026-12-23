@@ -127,7 +127,8 @@ def test_every_ledger_op_has_a_spec_and_no_crash():
         for s in specs:
             # 値型と容器型が直交していること(統一スキーマ)
             assert s["kind"] in ("data", "number", "int", "bool", "choice", "text",
-                                 "mapping", "callable", "text_list", "text_or_list"), (name, s)
+                                 "mapping", "callable", "text_list", "text_or_list", "text_or_int",
+                                 "text_or_number"), (name, s)
             c = s["container"]
             assert c["form"] in ("scalar", "vector", "matrix", "list", "nested", "data"), (name, s)
             assert isinstance(c["shape"], tuple), (name, s)

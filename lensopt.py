@@ -33,6 +33,8 @@ from __future__ import annotations
 
 import math
 
+from collections.abc import Iterable
+
 import numpy as np
 
 import raytrace as RT
@@ -301,7 +303,8 @@ def merit_function(system, fields=None, wavelengths=None, rings=4, efl_target=No
 # --------------------------------------------------------------------------- #
 # optimiser
 # --------------------------------------------------------------------------- #
-def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4,
+def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = None,
+                  fields=None, wavelengths=None, rings=4,
                   efl_target=None, efl_weight=None, field_weights=None, iterations=30,
                   damping=1e-3, tolerance=1e-7, min_thickness=0.5, max_thickness=None,
                   min_radius=1.0, pupil_fill=0.98, device=None):

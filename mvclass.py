@@ -10,6 +10,8 @@ V. I. Levenshtein, Sov. Phys. Dokl. 10(8), 707-710 (1966)。
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 import numpy as np
 
 
@@ -287,7 +289,7 @@ def _levenshtein(a, b, limit=None):
     return prev[-1]
 
 
-def create_lexicon(words):
+def create_lexicon(words: str | Iterable[str]):
     """照合に使う語の一覧を作る(重複を除き、順を固定する)。
 
     空の入力(``words`` が 0 要素)は ValueError。

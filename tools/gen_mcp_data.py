@@ -344,7 +344,8 @@ def card_call(name: str, in_sort, tiers: dict) -> dict:
             raise SystemExit("op カード: %s は list_ops で ledger だが op_run が引けない" % name)
         spec = opassist.param_spec(name)
         data = ["<%s>" % (sp.get("sort") or sp["name"]) for sp in spec if sp["kind"] == "data" and sp.get("required")]
-        kw = ["%s=<%s>" % (sp["name"], sp["kind"]) for sp in spec if sp["kind"] != "data" and sp.get("required")]
+        kw = ["%s=<%s>" % (sp["name"], "text" if sp["kind"] == "text_or_list" else sp["kind"])
+              for sp in spec if sp["kind"] != "data" and sp.get("required")]
         return {"entry": "op_run", "call": "fullseye.op_run(%s)" % ", ".join([repr(name)] + data + kw)}
     raise SystemExit("op カード: %s を呼べる入口が無い(list_ops の階層 %s)" % (name, sorted(map(str, t))))
 

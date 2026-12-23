@@ -71,6 +71,10 @@ def test_required_text_sample_uses_a_known_choice_and_omits_an_unknown_value():
     ("hit_or_miss_golay", ["letter"]), ("hit_or_miss_seq", ["letter"]),
     ("thickening_golay", ["letter"]), ("thickening_seq", ["letter"]),
     ("sfr_from_edge", ["correction"]), ("vx_phase", ["mapping"]),
+    ("vx_sobel3x3", ["border"]), ("vx_nonlinear_filter", ["function", "border"]),
+    ("create_lexicon", ["words"]), ("nrrd_write", ["encoding"]),
+    ("symbol_read_trials", ["factor"]), ("ocr_read_trials", ["factor"]),
+    ("qr_encode", ["text"]), ("light_section_floor_sweep", ["parameter"]),
 ])
 def test_required_text_twins_have_text_cards_and_no_placeholder_floats(op, names):
     from fullseye.opsearch import _card_for_variant
@@ -128,3 +132,53 @@ def test_required_text_twins_keep_their_original_results():
     gx = np.array([[1, 0, -1, 0]], dtype=np.int16)
     gy = np.array([[0, 1, 0, -1]], dtype=np.int16)
     np.testing.assert_array_equal(vx_phase(gx, gy, mapping="floor"), [[0, 64, 128, 192]])
+
+
+def test_required_text_controls_keep_signed_pixels_and_lexicon_order():
+    from mvclass import create_lexicon
+    from vxcore import vx_nonlinear_filter, vx_sobel3x3
+
+    image = np.tile(np.array([4, 2, 0], dtype=np.uint8), (3, 1))
+    sobel = vx_sobel3x3(image, border="replicate")
+    np.testing.assert_array_equal(sobel["gx"], [[-8, -16, -8]] * 3)
+    np.testing.assert_array_equal(sobel["gy"], np.zeros((3, 3)))
+    undefined = vx_sobel3x3(image, border="undefined")
+    assert undefined["valid"] == (1, 2, 1, 2)
+    assert undefined["gx"][1, 1] == -16
+
+    mask = np.ones((1, 3), dtype=bool)
+    np.testing.assert_array_equal(vx_nonlinear_filter(image, mask, function="max", border="replicate"),
+                                  [[4, 4, 2]] * 3)
+    np.testing.assert_array_equal(vx_nonlinear_filter(image, mask, function="min", border="constant",
+                                                     constant_value=1), [[1, 0, 0]] * 3)
+    assert create_lexicon("dog") == {"words": ["dog"]}
+    assert create_lexicon(iter(["dog", "cat", "dog"])) == {"words": ["cat", "dog"]}
+
+
+@pytest.mark.parametrize("encoding", ["raw", "GZIP"])
+def test_nrrd_text_encoding_preserves_fortran_order_payload(encoding):
+    import gzip
+
+    from fileio import nrrd_write
+
+    array = np.array([[1, 2], [3, 4]], dtype=np.uint8)
+    meta = {"space_directions": np.eye(2), "space_unit": "mm"}
+    header, payload = nrrd_write(array, meta=meta, encoding=encoding).split(b"\n\n", 1)
+    assert b"encoding: " + encoding.lower().encode("ascii") in header.splitlines()
+    assert (payload if encoding == "raw" else gzip.decompress(payload)) == bytes([1, 3, 2, 4])
+
+
+def test_trial_factor_choices_preserve_the_requested_levels_and_ground_truth():
+    from barcode1d import encode_barcode1d
+    from ocrclassic import ocr_train
+    from symbolpod import ocr_read_trials, symbol_read_trials
+
+    levels = [0.0, 1.0, 2.0]
+    symbol = encode_barcode1d("4901234567894", "ean13")
+    barcode = symbol_read_trials(symbol, "defocus_px", levels, trials=1, rotate=0, seed=3)
+    ocr = ocr_read_trials("LOT2611A", "defocus_px", levels, model=ocr_train("dot5x7"), trials=1, seed=3)
+    for table, truth in [(barcode, "4901234567894"), (ocr, "LOT2611A")]:
+        assert table["factor"] == "defocus_px" and table["truth"] == truth
+        np.testing.assert_array_equal(table["level"], levels)
+        assert table["hit"][0]
+        assert table["text"][0] == truth

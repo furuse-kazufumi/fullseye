@@ -393,7 +393,7 @@ def _nonuniformity_variances_stream(dark_frames, bright_frames, highpass, fn):
     return out
 
 
-def emva_spatial_nonuniformity(dark_stack, bright_stack, K, highpass=None):
+def emva_spatial_nonuniformity(dark_stack, bright_stack, K, highpass: str | None = None):
     """DSNU と PRNU(式 33〜42・65〜67)。
 
     *dark_stack*, *bright_stack*: 同じ露光で撮った L 枚(``(L, M, N)``、L ≥ 2)。bright は飽和の約 50 % で撮る。

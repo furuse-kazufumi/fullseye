@@ -53,6 +53,19 @@ def test_studio_reads_structured_ledger_parameters():
         studio.parse_ledger_param(material, "12")
 
 
+@pytest.mark.parametrize(("op", "name", "text", "expected"), [
+    ("noncoaxial_system", "stop", "3", 3),
+    ("noncoaxial_system", "stop", "M1", "M1"),
+    ("ball_params", "cd", "0.25", 0.25),
+    ("ball_params", "cd", "sphere", "sphere"),
+    ("load_asset", "paint", "0.74, 0.09, 0.11", (0.74, 0.09, 0.11)),
+    ("load_asset", "paint", "red", "red"),
+])
+def test_studio_preserves_both_forms_of_mixed_parameters(op, name, text, expected):
+    actual = studio.parse_ledger_param(_spec(op, name), text)
+    assert type(actual) is type(expected) and actual == expected
+
+
 def test_studio_runs_and_emits_the_named_ledger_calls(monkeypatch):
     import fullseye as fs
 

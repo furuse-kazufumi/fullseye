@@ -30,6 +30,8 @@ from __future__ import annotations
 import copy
 import math
 
+from collections.abc import Iterable
+
 import numpy as np
 
 import lensopt as LO
@@ -228,7 +230,8 @@ def _check_merit(merit, op):
     return dict(merit)
 
 
-def lens_global_search(system=None, variables=None, merit=None, n_starts: int = 8, seed: int = 0,
+def lens_global_search(system=None, variables: str | dict | Iterable[str | dict] | None = None,
+                       merit=None, n_starts: int = 8, seed: int = 0,
                        spread: float = 0.5, iterations: int = 40, duplicate_tolerance: float = 1e-3,
                        device=None) -> dict:
     """多始点の局所最適化(lensopt.optimize_lens)で局所解を集め、merit 順に返す(``table``)。

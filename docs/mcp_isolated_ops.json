@@ -3294,7 +3294,7 @@
     },
     {
      "name": "cd",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 0.4
@@ -20617,14 +20617,14 @@
    "params": [
     {
      "name": "n_core",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.4682
     },
     {
      "name": "n_clad",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.4629
@@ -36956,14 +36956,14 @@
     },
     {
      "name": "root",
-     "kind": "number",
+     "kind": "null",
      "required": false,
      "unit": null,
      "default": null
     },
     {
      "name": "paint",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": null
@@ -43894,7 +43894,7 @@
     },
     {
      "name": "stop",
-     "kind": "number",
+     "kind": "text_or_int",
      "required": false,
      "unit": null,
      "default": null
@@ -58397,7 +58397,7 @@
    "example": {
     "stages": [
      {
-      "op": "register_ecc",
+      "op": "register_ffd",
       "inputs": [
        "have:image",
        "have:image"
@@ -76074,7 +76074,7 @@
     },
     {
      "name": "n_film",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.33,
@@ -76082,7 +76082,7 @@
     },
     {
      "name": "n_sub",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0,
@@ -76098,7 +76098,7 @@
     },
     {
      "name": "n_out",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0,
@@ -76174,7 +76174,7 @@
     },
     {
      "name": "n_film",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.33,
@@ -76182,7 +76182,7 @@
     },
     {
      "name": "n_sub",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0,
@@ -76235,7 +76235,7 @@
     },
     {
      "name": "n_out",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0,

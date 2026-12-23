@@ -387,7 +387,7 @@ def _place_version(m: np.ndarray, version: int):
         m[b[i]] = v
 
 
-def qr_encode(text, ec_level="M", version=None, mask=None, mode=None) -> dict:
+def qr_encode(text: str, ec_level="M", version=None, mask=None, mode: str | None = None) -> dict:
     """文字列を QR Code(Model 2)のモジュール格子と符号語の対応に符号化する(``table``)。
 
     Encode ``text`` as a QR Code (Model 2) module grid.

@@ -165,10 +165,13 @@ def test_isolated_edges_never_take_file_or_callable_arguments():
     bad = []
     for name, edge in isolated.items():
         for row in edge["parameter_schema"]:
-            if row["kind"] not in ("number", "int", "bool", "choice", "text", "text_list", "text_or_list", "null"):
+            if row["kind"] not in ("number", "int", "bool", "choice", "text", "text_list", "text_or_list",
+                                   "text_or_number", "text_or_int", "null"):
                 bad.append((name, row["name"], row["kind"]))
             if row["name"] in ("path", "filename", "file", "url", "callback", "out_path"):
                 bad.append((name, row["name"], "io name"))
+            if row["name"] == "root" and (row["kind"] != "null" or row.get("default") is not None):
+                bad.append((name, row["name"], "caller-supplied root"))
     assert not bad, bad[:10]
 
 

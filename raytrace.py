@@ -2016,7 +2016,8 @@ def opd_map(system, field=None, size=64, wavelength_um=None, image_mm=None, fill
     return out
 
 
-def opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None, aim=None, vignetting=None):
+def opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None,
+                aim: str | None = None, vignetting=None):
     """OPD (waves) at grid pupil samples: returns ``(px, py, opd, valid)``.
 
     The grid is ``linspace(-1, 1, size)`` in each pupil coordinate, so the

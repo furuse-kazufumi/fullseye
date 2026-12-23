@@ -222,8 +222,11 @@ def _thickness(v, name, op):
     return a
 
 
-def thin_film_reflectance(nm, thickness_nm=350.0, n_film=1.33, n_sub=1.0,
-                          cos_theta=1.0, n_out=1.0, polarization="unpolarized", under_layers=()) -> np.ndarray:
+def thin_film_reflectance(nm, thickness_nm=350.0,
+                          n_film: float | complex | str | dict | np.ndarray = 1.33,
+                          n_sub: float | complex | str | dict | np.ndarray = 1.0,
+                          cos_theta=1.0, n_out: float | str | dict | np.ndarray = 1.0,
+                          polarization="unpolarized", under_layers=()) -> np.ndarray:
     """薄膜(厚さ d、屈折率 n_film)の分光反射率。特性行列法の厳密解(多重反射をすべて含む)。
 
     nm:           波長 [nm] (配列可)。
@@ -370,9 +373,12 @@ def grating_rgb(normals, light=(0.0, 0.0, 1.0), view=(0.0, 0.0, 1.0), tangent=(1
 FILM_RGB_NM = tuple(float(x) for x in np.linspace(380.0, 720.0, 69))
 
 
-def thin_film_rgb(normals, view=(0.0, 0.0, 1.0), thickness_nm=350.0, n_film=1.33,
-                  n_sub=1.0, strength=1.0, light=None, nm=None, illuminant=None,
-                  polarization="unpolarized", n_out=1.0, under_layers=()) -> np.ndarray:
+def thin_film_rgb(normals, view=(0.0, 0.0, 1.0), thickness_nm=350.0,
+                  n_film: float | complex | str | dict | np.ndarray = 1.33,
+                  n_sub: float | complex | str | dict | np.ndarray = 1.0,
+                  strength=1.0, light=None, nm=None, illuminant=None,
+                  polarization="unpolarized", n_out: float | str | dict | np.ndarray = 1.0,
+                  under_layers=()) -> np.ndarray:
     """法線マップ + 視線 → **薄膜干渉の色** (H, W, 3) の線形 sRGB。
 
     面が視線に対して寝ているほど膜内の光路が伸び、色が短波長側へ動く ―― シャボン玉や

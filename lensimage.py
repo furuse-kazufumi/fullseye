@@ -729,7 +729,7 @@ def _bbox(mask):
 
 
 def defect_dataset(n=8, system=None, size=(256, 256), kinds=_KINDS, pixel_pitch_um=5.5,
-                   noise=True, seed=0, out_dir=None, zones=3, field_of_view=None,
+                   noise=True, seed=0, out_dir: str | os.PathLike | None = None, zones=3, field_of_view=None,
                    texture="orange_peel", max_defects=2):
     """Synthetic defect images through a designed lens, with aligned masks (``table``).
 

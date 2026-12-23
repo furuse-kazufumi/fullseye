@@ -75,7 +75,8 @@ def drag_coefficient_sphere(reynolds) -> np.ndarray:
     return 24.0 / Re + 2.6 * a / (1.0 + a ** 1.52) + 0.411 * b ** (-7.94) / (1.0 + b ** (-8.0)) + 0.25 * c / (1.0 + c)
 
 
-def ball_params(radius: float = 0.02, mass: float = 0.0027, cd=0.4, cl=None, rho: float = 1.2, g: float = G,
+def ball_params(radius: float = 0.02, mass: float = 0.0027, cd: float | str = 0.4,
+                cl=None, rho: float = 1.2, g: float = G,
                 shell: bool = True, spin_decay: float = 0.0) -> dict:
     """球の表。既定は卓球の球(ITTF: 直径 40 mm、2.7 g、薄殻)。
 

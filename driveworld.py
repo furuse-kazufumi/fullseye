@@ -258,7 +258,8 @@ def _repaint_car(mesh: dict, paint) -> dict:
 _ASSET_CACHE: dict = {}
 
 
-def load_asset(name: str, dims=None, *, root=None, paint=None) -> dict:
+def load_asset(name: str, dims=None, *, root: str | os.PathLike | None = None,
+               paint: str | tuple[float, float, float] | list[float] | None = None) -> dict:
     """同梱資産をメッシュ dict に: ``{"V", "F", "color", "label", "name", "dims"}``。
 
     z-up に直し、箱の寸法を ``dims``(既定 = :data:`ASSETS` の実寸)に軸ごとに合わせ、原点を箱の底面中心に置く。

@@ -152,7 +152,7 @@ def _python_functions() -> dict[str, dict]:
 
 
 _IO_PARAM_RX = re.compile(
-    r"(?:^|_)(?:path|paths|file|files|filename|filepath|dir|directory|folder|url|uri|"
+    r"^root$|(?:^|_)(?:path|paths|file|files|filename|filepath|dir|directory|folder|url|uri|"
     r"source|destination|target|callback|callable|function|func|writer|reader|stream|socket)(?:$|_)", re.I)
 
 

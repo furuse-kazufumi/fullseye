@@ -546,6 +546,7 @@ _PATH_PARAMS = frozenset({"path", "filename", "fname", "file", "out_path", "outp
 _ANNOTATION_KINDS = {"str": "text", "int": "int", "bool": "bool", "float": "number",
                      "dict": "mapping", "Mapping": "mapping", "Callable": "callable"}
 _CONTINUOUS_UNITS = frozenset({"°", "mm", "µm", "nm"})
+_TEXT_NUMERIC_KINDS = {"text_or_number": "number", "text_or_int": "int"}
 
 
 def _annotation_kind(annotation):
@@ -560,10 +561,24 @@ def _annotation_kind(annotation):
     if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
         return _annotation_kind(expr.value)
     if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
+        # JSON で受け取れる文字列と数値の枝を保持する / Preserve the text and numeric branches representable in JSON.
+        members = [expr.left, expr.right]
+        for member in members:
+            if isinstance(member, ast.BinOp) and isinstance(member.op, ast.BitOr):
+                members.extend((member.left, member.right))
+        types = {ast.unparse(member) for member in members}
+        if "str" in types:
+            if "float" in types or any(re.fullmatch(r"(?:list|tuple)\[float(?:, (?:float|\.\.\.))*\]", t)
+                                       for t in types):
+                return "text_or_number"
+            if "int" in types:
+                return "text_or_int"
+            if any(_annotation_kind(t) == "text_list" for t in types if t != "str"):
+                return "text_or_list"
         left, right = ast.unparse(expr.left), ast.unparse(expr.right)
         if left == "None" or right == "None":
             return _annotation_kind(right if left == "None" else left)
-        if {left, right} == {"str", "bytes"}:
+        if {left, right} in ({"str", "bytes"}, {"str", "os.PathLike"}):
             return "text"
         kinds = {_annotation_kind(left), _annotation_kind(right)}
         return "text_or_list" if kinds == {"text", "text_list"} else None
@@ -571,7 +586,7 @@ def _annotation_kind(annotation):
         return _annotation_kind(ast.unparse(expr.slice))
     if isinstance(expr, ast.Subscript):
         generic = ast.unparse(expr.value).rsplit(".", 1)[-1]
-        if generic in ("list", "Sequence") and ast.unparse(expr.slice) == "str":
+        if generic in ("list", "Sequence", "Iterable") and ast.unparse(expr.slice) in ("str", "str | dict"):
             return "text_list"
         return _ANNOTATION_KINDS.get(generic)
     return _ANNOTATION_KINDS.get(ast.unparse(expr))
@@ -592,7 +607,8 @@ def param_spec(op_name: str) -> list[dict]:
 
     返り値: 引数ごとの dict のリスト。キーは
     ``name`` / ``kind``("data" = 入力データ、"number" / "int" / "bool" / "choice" /
-    "text" / "text_list" / "text_or_list" / "mapping" / "callable")/ ``default`` / ``required`` / ``unit`` / ``choices`` / ``doc``。
+    "text" / "text_list" / "text_or_list" / "text_or_int" / "text_or_number" /
+    "mapping" / "callable")/ ``default`` / ``required`` / ``unit`` / ``choices`` / ``doc``。
 
     第 1 引数から順に、台帳の宣言 in 型の本数だけを **データ入力**(``kind="data"``、
     ``sort`` に型名)として扱い、残りをパラメータとする ―― 台帳が「何本のデータを
@@ -634,17 +650,20 @@ def param_spec(op_name: str) -> list[dict]:
         spec["default"] = default
         spec["required"] = p.default is inspect.Parameter.empty
         choices = _choices_for(op_name, p.name)
-        declared = None
+        annotated = _annotation_kind(p.annotation)
+        declared = annotated if annotated in _TEXT_NUMERIC_KINDS else None
         if default is None:
             declared = _annotation_kind(p.annotation) or _documented_kind(spec["doc"])
         if is_path:
             spec["kind"] = "text"                      # 書き先のパス名(サンプルは発明しない)
         elif choices is not None:
             spec.update(kind="choice", choices=choices)
+        elif declared in _TEXT_NUMERIC_KINDS:
+            spec["kind"] = declared
+            spec["type_known"] = True
         elif isinstance(default, bool):
             spec["kind"] = "bool"
         elif isinstance(default, int):
-            annotated = _annotation_kind(p.annotation)
             continuous = annotated == "number" or (annotated is None and spec["unit"] in _CONTINUOUS_UNITS)
             spec["kind"] = "number" if continuous else "int"
         elif isinstance(default, float):
@@ -817,7 +836,7 @@ def _sample_value(spec: dict):
     role, shape = c.get("role"), c.get("shape") or ()
     if spec["kind"] in ("choice", "text"):
         return next(iter(spec.get("choices") or ()), None)
-    if spec["kind"] in ("mapping", "callable", "text_list", "text_or_list"):
+    if spec["kind"] in ("mapping", "callable", "text_list", "text_or_list", *_TEXT_NUMERIC_KINDS):
         return None
     if role == "shape":
         return (64, 64)
@@ -932,7 +951,14 @@ def sample_input(op_name: str):
                 value = "1.0"
             if value is not None:
                 kwargs[name] = value
-    if _ledger_key(op_name) == "blob_select":
+    key = _ledger_key(op_name)
+    if key == "register_ecc":
+        # 両軸に勾配のある画像でアフィン変換を拘束する / Use texture along both axes to constrain the affine fit.
+        from scipy.ndimage import gaussian_filter
+
+        image = gaussian_filter(np.random.default_rng(11).random((64, 64)), 2.0)
+        args = [image, image.copy()]
+    if key == "blob_select":
         # 見本では最初の領域を除く / The sample excludes the first labelled region.
         kwargs["vmin"] = 2
     return args, kwargs
