@@ -59,7 +59,7 @@ import raytrace as RT
 __all__ = [
     "lens_section_drawing", "vision_setup_drawing", "lens_element_drawing", "noncoaxial_drawing",
     "drawing_svg", "drawing_dxf", "drawing_raster", "svg_entities", "dxf_entities",
-    "drawing_overlaps",
+    "drawing_overlaps", "drawing_declutter",
 ]
 
 #: 層 → (線の太さ [紙の mm], DXF の色番号 ACI, 線種, SVG の色)。太い線 : 細い線 = 2 : 1(ISO 128 / JIS Z 8114)。
@@ -2011,6 +2011,139 @@ def drawing_overlaps(drawing, text_gap=0.0, line_clear=0.15):
     for it in issues:
         counts[it["kind"]] = counts.get(it["kind"], 0) + 1
     return {"issues": issues, "counts": counts}
+
+
+def _text_conflicts(e, q, others, segs, frame, clearance, gap):
+    """文字 *e*(枠 *q*)が、ほかの文字の枠・線・図の枠とぶつかるか。
+
+    線は、文字の枠を *clearance* × 高さ だけ外へ広げた枠に触れたら、ぶつかったと見る(枠の縁をかすめる線も
+    避ける。検査の ``drawing_overlaps`` は寸法線の上の数字のために縁の内側だけを見るが、置き場所を選ぶ時は
+    離す)。
+    """
+    h = float(e["height"])
+    fx0, fy0, fx1, fy1 = frame
+    if q[:, 0].min() < fx0 or q[:, 0].max() > fx1 or q[:, 1].min() < fy0 or q[:, 1].max() > fy1:
+        return True
+    grown = _text_box(e, -gap * h)
+    for r in others:
+        if _sat_depth(grown, r) > 0.0:
+            return True
+    outer = _text_box(e, -clearance * h)
+    return any(_seg_hits_poly(a, b, outer) for a, b in segs)
+
+
+def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.2, clearance=0.15,
+                      leader_min=2.0, on_fail="raise"):
+    """名前の文字を、重ならない位置へずらした**新しい図**を返す(``table``)—— 任意で使う配置の部品。
+
+    ずらすのは ``tag`` が *tags* のどれかで始まる文字(既定は断面図・折り返した系の名前 ``label:``)。ほかの
+    文字・線・図の枠は動かさず、避ける相手にする。名前は要素の順に 1 つずつ見て、今の位置で何ともぶつから
+    なければ(ほかの文字との間が *gap* × 高さ 以上、どの線も枠から *clearance* × 高さ 以上離れている、図の枠の
+    内側)動かさない。
+    ぶつかる時は、候補の位置を**固定の順**(上・下・右・左・斜め、1 歩 = *step*、既定は 0.6 × 高さ、
+    *max_steps* 歩まで)に試し、最初にぶつからない位置へ移す。元の位置から *leader_min* × 高さ より遠くへ、
+    元の枠と重ならない所まで移した名前には、元の枠の中心から新しい枠の縁へ引き出し線(層 THIN、``tag`` は
+    ``leader:`` + 名前の tag)を引く。引き出し線もほかの文字を横切らない位置だけを選ぶ。
+
+    同じ図なら必ず同じ配置になる(乱数も反復の打ち切りも使わない)。どの候補でもぶつかる名前があれば、
+    *on_fail* = ``"raise"``(既定)なら ValueError で名前を挙げ、``"keep"`` なら元の位置のまま残して
+    ``meta["declutter"]["unplaced"]`` に挙げる(黙って重ねない)。元の図は変えない。
+
+    返り値の図の ``meta["declutter"]`` は ``{"moved": [{"tag", "text", "from", "to", "leader"}],
+    "unplaced": [...]}``。図の関数は既定ではこれを呼ばないので、今の図の見た目は変わらない。
+    """
+    import copy
+    op = "drawing_declutter"
+    _drawing(drawing, op)
+    if isinstance(tags, str):
+        tags = (tags,)
+    tags = tuple(str(x) for x in tags)
+    max_steps = int(_num(max_steps, "max_steps", op, positive=True))
+    gap = _num(gap, "gap", op, nonneg=True)
+    clearance = _num(clearance, "clearance", op, nonneg=True)
+    leader_min = _num(leader_min, "leader_min", op, nonneg=True)
+    if step is not None:
+        step = _num(step, "step", op, positive=True)
+    if on_fail not in ("raise", "keep"):
+        raise ValueError("%s: on_fail must be 'raise' or 'keep', got %r" % (op, on_fail))
+    out = copy.deepcopy(drawing)
+    ents = out["entities"]
+    frame = tuple(float(v) for v in out["frame"])
+    movable = [i for i, e in enumerate(ents)
+               if e["type"] == "text" and e["text"].strip() and str(e.get("tag", "")).startswith(tags)]
+    segs = [(a, b) for e in ents if e["type"] != "text" and e.get("tag") != "frame" for a, b in _segments(e)]
+    boxes = {i: _text_box(e) for i, e in enumerate(ents) if e["type"] == "text" and e["text"].strip()}
+    dirs = ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (1, -1), (-1, -1))
+    moved, unplaced, leaders = [], [], []
+    for i in movable:
+        e = ents[i]
+        h = float(e["height"])
+        st = step if step is not None else 0.6 * h
+        others = [q for j, q in boxes.items() if j != i]
+        origin = list(e["at"])
+        old_box = boxes[i]
+        if not _text_conflicts(e, boxes[i], others, segs, frame, clearance, gap):
+            continue
+        placed = None
+        for k in range(1, max_steps + 1):
+            for dx, dy in dirs:
+                cand = dict(e, at=[origin[0] + dx * k * st, origin[1] + dy * k * st])
+                q = _text_box(cand)
+                if _text_conflicts(cand, q, others, segs, frame, clearance, gap):
+                    continue
+                dist = math.hypot(cand["at"][0] - origin[0], cand["at"][1] - origin[1])
+                leader = None
+                if dist > leader_min * h and _sat_depth(old_box, q) == 0.0:
+                    start = old_box.mean(axis=0)
+                    end = _leader_end(q, start, q.mean(axis=0))
+                    leader = [[float(start[0]), float(start[1])], [float(end[0]), float(end[1])]]
+                    if any(_seg_hits_poly(leader[0], leader[1], _shrink_box(r, 0.15 * h)) for r in others):
+                        continue
+                placed = (cand, q, leader)
+                break
+            if placed:
+                break
+        if placed is None:
+            unplaced.append({"tag": e.get("tag", ""), "text": e["text"]})
+            continue
+        cand, q, leader = placed
+        ents[i] = cand
+        boxes[i] = q
+        moved.append({"tag": e.get("tag", ""), "text": e["text"], "from": origin, "to": list(cand["at"]),
+                      "leader": leader})
+        if leader is not None:
+            leaders.append({"type": "line", "layer": "THIN", "points": leader, "tag": "leader:" + e.get("tag", "")})
+            segs.append((leader[0], leader[1]))
+    if unplaced and on_fail == "raise":
+        raise ValueError("%s: no free place for %s — enlarge the sheet, lower gap / max_steps limits, or pass "
+                         "on_fail='keep' to list them instead" % (op, ", ".join(repr(u["text"]) for u in unplaced)))
+    ents.extend(leaders)
+    meta = dict(out.get("meta") or {})
+    meta["declutter"] = {"moved": moved, "unplaced": unplaced}
+    out["meta"] = meta
+    return out
+
+
+def _shrink_box(q, by):
+    c = q.mean(axis=0)
+    v = q - c
+    n = np.linalg.norm(v, axis=1, keepdims=True)
+    return c + v * np.maximum(0.0, 1.0 - by / np.maximum(n, 1e-12))
+
+
+def _leader_end(q, origin, centre):
+    """引き出し線の終わり: 元の位置から名前の枠の中心へ向かう線が、枠の縁に当たる点。"""
+    a = np.asarray(origin, float)
+    d = np.asarray(centre, float) - a
+    t_in = 0.0
+    for i in range(len(q)):
+        e = q[(i + 1) % len(q)] - q[i]
+        n = np.array([-e[1], e[0]])
+        num = float(n @ (a - q[i]))
+        den = float(n @ d)
+        if den > 0.0:
+            t_in = max(t_in, -num / den)
+    return a + d * min(1.0, t_in)
 
 
 def drawing_svg(drawing):

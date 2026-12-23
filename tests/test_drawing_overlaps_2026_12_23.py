@@ -163,3 +163,101 @@ def test_the_known_label_collision_is_found():
     pairs = {(i["text"], i["other_text"]) for i in r["issues"] if i["kind"] == "text_overlap"}
     assert pairs == {("BS:front", "L2"), ("BS:back", "S5")}
     assert r["counts"]["text_overlap"] == 2
+
+
+# --------------------------------------------------------------------------- #
+# drawing_declutter: 名前を重ならない位置へずらす(任意で使う配置の部品)
+# --------------------------------------------------------------------------- #
+def _label_issues(d):
+    return [i for i in OD.drawing_overlaps(d)["issues"]
+            if i["kind"] in ("text_overlap", "text_crosses_line") and i["tag"].startswith("label:")]
+
+
+@pytest.mark.parametrize("name", ["section_singlet", "section_doublet", "section_cooke", "folded_epi"])
+def test_declutter_removes_every_label_collision(name):
+    d = CASES[name]()
+    assert _label_issues(d)
+    out = OD.drawing_declutter(d)
+    assert _label_issues(out) == []
+    assert out["meta"]["declutter"]["unplaced"] == []
+
+
+def test_declutter_is_deterministic_and_leaves_the_input_alone():
+    d = CASES["folded_epi"]()
+    before = repr(d)
+    a = OD.drawing_declutter(d)
+    b = OD.drawing_declutter(d)
+    assert repr(d) == before
+    assert repr(a) == repr(b)
+
+
+def test_declutter_moves_only_the_labels_and_adds_leaders_for_far_moves():
+    d = CASES["folded_epi"]()
+    out = OD.drawing_declutter(d)
+    n = len(d["entities"])
+    for e0, e1 in zip(d["entities"], out["entities"][:n]):
+        if not str(e0.get("tag", "")).startswith("label:"):
+            assert e0 == e1
+    moved = out["meta"]["declutter"]["moved"]
+    assert {m["text"] for m in moved} >= {"BS:front", "BS:back"}
+    leaders = [e for e in out["entities"][n:] if e["tag"].startswith("leader:")]
+    assert len(leaders) == sum(1 for m in moved if m["leader"] is not None)
+    for m in moved:
+        if m["leader"] is not None:
+            e = next(x for x in d["entities"] if x.get("tag") == m["tag"] and x["text"] == m["text"])
+            c = OD._text_box(e).mean(axis=0)
+            assert m["leader"][0] == pytest.approx([float(c[0]), float(c[1])])
+            q = OD._text_box(dict(e, at=m["to"]))
+            assert OD._sat_depth(OD._text_box(e), q) == 0.0
+    assert OD.svg_entities(OD.drawing_svg(out))["entities"]
+
+
+def test_declutter_keeps_a_drawing_without_collisions():
+    d = CASES["element_cooke0"]()
+    out = OD.drawing_declutter(d)
+    assert out["entities"] == d["entities"]
+    assert out["meta"]["declutter"] == {"moved": [], "unplaced": []}
+
+
+def test_declutter_says_so_when_a_label_has_no_free_place():
+    walls = [_line((0, y), (100, y), tag="w%d" % k) for k, y in enumerate(range(1, 100, 2))]
+    d = _drawing([_text((40, 50), "S1", tag="label:surface")] + walls)
+    with pytest.raises(ValueError, match="no free place for 'S1'"):
+        OD.drawing_declutter(d)
+    out = OD.drawing_declutter(d, on_fail="keep")
+    assert out["meta"]["declutter"]["unplaced"] == [{"tag": "label:surface", "text": "S1"}]
+    assert out["entities"][0]["at"] == [40, 50]
+
+
+def test_declutter_arguments_are_checked():
+    d = CASES["section_singlet"]()
+    for bad in ({"on_fail": "ignore"}, {"max_steps": 0}, {"gap": -1.0}, {"step": 0.0}):
+        with pytest.raises(ValueError):
+            OD.drawing_declutter(d, **bad)
+
+
+def test_a_label_moved_far_gets_a_leader_from_its_old_place():
+    walls = [_line((40, y), (70, y), tag="w%d" % y) for y in range(46, 61)]
+    d = _drawing([_text((50, 50), "S1", tag="label:surface")] + walls)
+    out = OD.drawing_declutter(d)
+    (m,) = out["meta"]["declutter"]["moved"]
+    assert m["to"][0] == 50 and (m["to"][1] > 60.0 or m["to"][1] + 3.5 < 46.0)
+    leader = [e for e in out["entities"] if e["tag"] == "leader:label:surface"]
+    assert len(leader) == 1 and leader[0]["layer"] == "THIN"
+    c = OD._text_box(d["entities"][0]).mean(axis=0)
+    assert leader[0]["points"][0] == pytest.approx([float(c[0]), float(c[1])])
+    q = OD._text_box(out["entities"][0])
+    end = leader[0]["points"][1]
+    assert q[:, 1].min() - 1e-9 <= end[1] <= q[:, 1].max() + 1e-9
+    assert [i for i in OD.drawing_overlaps(out)["issues"] if i["tag"] == "label:surface"] == []
+
+
+@pytest.mark.parametrize("name", ["section_singlet", "section_doublet", "section_cooke", "folded_epi"])
+def test_declutter_keeps_lines_clear_of_every_label(name):
+    out = OD.drawing_declutter(CASES[name]())
+    segs = [(a, b) for e in out["entities"] if e["type"] != "text" and e.get("tag") != "frame"
+            and not str(e.get("tag", "")).startswith("leader:") for a, b in OD._segments(e)]
+    for e in out["entities"]:
+        if e["type"] == "text" and e["tag"].startswith("label:"):
+            outer = OD._text_box(e, -0.15 * e["height"])
+            assert not any(OD._seg_hits_poly(a, b, outer) for a, b in segs), (e["text"], e["at"])
