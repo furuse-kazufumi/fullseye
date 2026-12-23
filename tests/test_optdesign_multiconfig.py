@@ -20,6 +20,7 @@ import pytest
 
 import lensconfig as LC
 import lensfile as LF
+import lenssolve as LS
 import raytrace as RT
 
 INF = float("inf")
@@ -128,6 +129,84 @@ def test_add_configuration_appends_and_validates():
     assert abs(RT.paraxial_trace(LC.lens_with_configuration(z, 3))["efl"] - F1 * F2 / (F1 + F2 - 15.0)) < 1e-9
     with pytest.raises(ValueError, match="does not exist"):
         LC.lens_add_configuration(_zoom(), {7: {"t": 1.0}})
+
+
+@pytest.mark.parametrize("kind, solve_args, field, value", [
+    ("paraxial_image", {}, "t", 50.0),
+    ("pickup", {"source": 0, "quantity": "c", "scale": -1.0}, "R", -300.0),
+])
+def test_configuration_refuses_an_override_of_a_solved_quantity(kind, solve_args, field, value):
+    base = LS.lens_solve_set(RT.example_system("doublet"), 2, kind, **solve_args)
+    overrides = {2: {field: value}}
+    message = rf"configuration 0.*conflict.*surface 2.*{field}.*{kind}.*solve"
+    with pytest.raises(ValueError, match=message):
+        LC.lens_add_configuration(base, overrides, name="conflict")
+
+    configured = dict(base, configurations=[{"name": "conflict", "surfaces": overrides}])
+    with pytest.raises(ValueError, match=message):
+        LC.lens_with_configuration(configured)
+
+
+def test_configuration_resolves_a_solve_after_an_independent_override():
+    base = LS.lens_solve_set(RT.example_system("doublet"), 2, "pickup", source=0, quantity="c", scale=-1.0)
+    zoom = LC.lens_add_configuration(base, {0: {"R": 80.0}, 2: {"t": 50.0}}, name="independent")
+    surf = LC.lens_with_configuration(zoom)["surfaces"]
+    assert surf[0]["R"] == 80.0
+    assert surf[2]["t"] == 50.0
+    assert surf[2]["R"] == pytest.approx(-80.0)
+    assert surf[2]["solve"] == base["surfaces"][2]["solve"]
+
+
+@pytest.mark.parametrize("quantity, field, source, override, expected", [
+    ("A4", "asph", (1e-6,), (5e-6, 2e-8), (-1e-6,)),
+    ("A2", "a2", 1e-4, 7e-4, -1e-4),
+])
+def test_configuration_refuses_a_conflicting_asphere_pickup(quantity, field, source, override, expected):
+    doublet = RT.example_system("doublet")
+    surfaces = [dict(s) for s in doublet["surfaces"]]
+    surfaces[0][field] = source
+    base = LS.lens_solve_set(RT.lens_system(surfaces, stop=0), 2, "pickup", source=0, quantity=quantity, scale=-1.0)
+    overrides = {2: {field: override, "t": 80.0}}
+    message = rf"configuration 0.*conflict.*surface 2.*{field}.*{quantity}.*pickup"
+    with pytest.raises(ValueError, match=message) as error:
+        LC.lens_add_configuration(base, overrides, {"field": 2.0}, name="conflict")
+
+    stored = dict(base, configurations=[{"name": "conflict", "surfaces": overrides, "system": {"field": 2.0}}])
+    repair = "dict({key: value for key, value in system.items() if key != 'solve_report'}, **lens_solve_clear(system, 2))"
+    assert f"lens_add_configuration({repair}, surfaces, system_fields, name)" in str(error.value)
+
+    def clear_pickup(system):
+        return dict({key: value for key, value in system.items() if key != 'solve_report'}, **LS.lens_solve_clear(system, 2))
+
+    fixed_base = LC.lens_add_configuration(clear_pickup(base), overrides, {"field": 2.0}, name="conflict")
+    for operation, args, suffix in [(LC.lens_configurations, (), ""),
+                                    (LC.lens_configuration_table, (), ""),
+                                    (LC.lens_with_configuration, (0,), ", k")]:
+        with pytest.raises(ValueError, match=message) as error:
+            operation(stored, *args)
+        assert f"{operation.__name__}({repair}{suffix})" in str(error.value)
+        assert "clears the listed pickups on the base and all configurations" in str(error.value)
+        assert operation(clear_pickup(stored), *args) == operation(fixed_base, *args)
+
+    for corrected in (LC.lens_with_configuration(fixed_base), LC.lens_with_configuration(clear_pickup(stored))):
+        assert corrected["surfaces"][2][field] == override
+        assert corrected["surfaces"][2]["t"] == 80.0
+        assert corrected["configuration_name"] == "conflict"
+        assert corrected["field"] == 2.0
+        assert "solve" not in corrected["surfaces"][2]
+    assert base["surfaces"][2][field] == expected
+
+
+def test_configuration_can_override_other_asphere_terms_with_a_pickup():
+    surfaces = [dict(s) for s in RT.example_system("doublet")["surfaces"]]
+    surfaces[0]["asph"] = (1e-6, 2e-8)
+    base = LS.lens_solve_set(RT.lens_system(surfaces, stop=0), 2, "pickup", source=0, quantity="A6", scale=-1.0)
+    for terms in [(5e-6,), (5e-6, -3e-8, 4e-10)]:
+        configured = LC.lens_add_configuration(base, {0: {"asph": (1e-6, 3e-8)}, 2: {"asph": terms, "a2": 7e-4}})
+        surface = LC.lens_with_configuration(configured)["surfaces"][2]
+        assert surface["asph"] == (5e-6, -3e-8) + terms[2:]
+        assert surface["a2"] == 7e-4
+        assert surface["solve"] == base["surfaces"][2]["solve"]
 
 
 # ---------------------------------------------------------------- independence

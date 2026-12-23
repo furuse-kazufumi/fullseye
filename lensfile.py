@@ -116,7 +116,8 @@ configuration (the surface blocks hold the active one), keeps the first as the s
 as sparse overrides in ``system["configurations"]``; resolve them with ``lensconfig.lens_configurations``.
 ``SDIA`` (semi-diameter, not read by this importer either), ``MOFF`` and ``MCOM`` are ignored and reported; any
 other operand is unsupported (``allow_partial=True`` drops it and marks the result approximate). A row must
-list every configuration (a partial row is refused). ``lens_file_write`` of a system that carries
+list every configuration (a partial row is refused). The file can declare up to 1000 configurations
+(最大構成数は 1000)。 ``lens_file_write`` of a system that carries
 ``configurations`` writes configuration 1 as the surface blocks, ``MNUM n 1`` and the rows of every operand
 that varies; it refuses (``ValueError``) what these lines cannot carry: a different aperture, field,
 wavelength, stop, conic constant, clear aperture or surface type in a later configuration, a model glass in a
@@ -130,8 +131,9 @@ and by reading real zoom files back after a write.
 Conventions: lengths in mm, wavelengths in µm (the file's own unit), field
 angles in degrees. For coaxial files fields are folded to their radial
 magnitude (``hypot(x, y)`` for heights, the angle whose tangent is
-``hypot(tan θx, tan θy)`` for angles), which is exact for the rotationally
-symmetric systems of that path; with coordinate breaks fields stay ``(x, y)``
+``hypot(tan θx, tan θy)`` for angles). Folding a meridional field from -y to +y
+also reflects its pupil vignetting (VDY and VAN change sign). Vignetting at
+other azimuths is reported as approximate. With coordinate breaks fields stay ``(x, y)``
 (ray direction cosines ∝ ``(tan θx, tan θy, 1)``, positive = towards +x / +y).
 
 Round trip: ``lens_file_read(lens_file_write(p))`` reproduces the surfaces,
@@ -168,6 +170,7 @@ def _write_bytes(path, data):
 
 #: Length of one file unit in millimetres.
 _UNITS = {"MM": 1.0, "CM": 10.0, "IN": 25.4, "INCH": 25.4, "METER": 1000.0, "M": 1000.0}
+_MAX_CONFIGURATIONS = 1000
 
 #: Aperture keywords and field-type codes this module understands.
 _FIELD_TYPES = {0: "angle", 1: "object_height", 2: "paraxial_image_height", 3: "real_image_height"}
@@ -282,6 +285,16 @@ def _int_num(tok, what, op="lens_file_read"):
     return require_int_param(_num(tok, what, op), what, op)
 
 
+def _enpd_mm(diameter, scale, op):
+    """Convert ENPD to millimetres / 入射瞳径 ENPD を mm に換算する。"""
+    if not diameter > 0.0:
+        raise ValueError("%s: ENPD must be > 0" % op)
+    scaled = diameter * scale
+    if not math.isfinite(scaled):
+        raise ValueError("%s: ENPD overflows when converted to millimetres" % op)
+    return scaled
+
+
 def _decode(raw: bytes, op: str):
     """Bytes of a .zmx file -> (text, encoding name). Refuses archives and binary data."""
     if raw[:2] in (b"\xea\x00", b"\xec\x03"):
@@ -314,17 +327,17 @@ def _source_text(source, op):
     if not isinstance(source, str):
         raise ValueError("%s: source must be a .zmx path, the file's text, bytes or None (the bundled example), "
                          "got %r" % (op, type(source).__name__))
+    if "\n" not in source and os.path.isfile(source):
+        with io.open(source, "rb") as fh:
+            raw = fh.read()
+        text, enc = _decode(raw, op)
+        return text, os.path.basename(source), enc
     if "\n" in source or source.lstrip().startswith(("VERS", "MODE", "SURF")):
         if "\x00" in source:
             raise ValueError("%s: the text contains NUL characters — decode the file as UTF-16 first, or pass its "
                              "path / bytes" % op)
         return source, "<text>", "str"
-    if not os.path.isfile(source):
-        raise ValueError("%s: %r is neither an existing .zmx file nor prescription text" % (op, source))
-    with io.open(source, "rb") as fh:
-        raw = fh.read()
-    text, enc = _decode(raw, op)
-    return text, os.path.basename(source), enc
+    raise ValueError("%s: %r is neither an existing .zmx file nor prescription text" % (op, source))
 
 
 class _Report:
@@ -368,7 +381,9 @@ def _split_fullseye_notes(notes, op):
                 j, rule = int(d["surface"]), d["rule"]
                 if not isinstance(rule, dict):
                     raise TypeError("rule is not a dict")
-            except (ValueError, KeyError, TypeError) as e:
+                if not isinstance(rule.get("kind"), str):
+                    raise TypeError("rule kind is not a string")
+            except (ValueError, KeyError, TypeError, OverflowError, RecursionError) as e:
                 raise ValueError("%s: a FULLSEYE-SOLVE note is not valid (%s): %r" % (op, e, nt[:80])) from None
             rules.append((j, rule))
         elif nt.startswith("FULLSEYE-AFOCAL"):
@@ -797,8 +812,8 @@ def _wavelengths(top, op):
     return wl, primary
 
 
-def _radial_field(ftype, f, efl, mag, obj_inf):
-    """(x, y) field of the file -> the scalar radial field raytrace takes (deg or mm)."""
+def _radial_field(ftype, f, angular_scale, mag, obj_inf):
+    """ファイルの (x, y) 視野を半径方向へ。 / Convert a file's (x, y) field to a radial field (deg or mm)."""
     if ftype == "angle":
         tx, ty = math.tan(math.radians(f["x"])), math.tan(math.radians(f["y"]))
         return math.degrees(math.atan(math.hypot(tx, ty)))
@@ -807,7 +822,7 @@ def _radial_field(ftype, f, efl, mag, obj_inf):
         return h
     # paraxial / real image height -> object space through the paraxial chief ray
     if obj_inf:
-        return math.degrees(math.atan(h / abs(efl)))
+        return math.degrees(math.atan(h / abs(angular_scale)))
     return h / abs(mag)
 
 
@@ -934,6 +949,8 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
         if sf["curv_solve"]:
             st = _int_num(sf["curv_solve"][0], "%s CURV solve" % where, op)
             if st == 4:
+                if len(sf["curv_solve"]) < 2:
+                    raise ValueError("%s: %s: CURV pickup needs a source surface" % (op, where))
                 src = _int_num(sf["curv_solve"][1], "%s pickup source" % where, op)
                 scale = _num(sf["curv_solve"][2], "%s pickup scale" % where, op) if len(sf["curv_solve"]) > 2 else 1.0
                 off = _num(sf["curv_solve"][3], "%s pickup offset" % where, op) if len(sf["curv_solve"]) > 3 else 0.0
@@ -1089,9 +1106,7 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
     if top.get("fs_afocal") and kind != "ENPD":
         raise ValueError("%s: an afocal system has no F/# or object-space NA; its aperture is given as ENPD" % op)
     if kind == "ENPD":
-        if not val > 0.0:
-            raise ValueError("%s: ENPD must be > 0" % op)
-        stop_r = (val * s / 2.0) / p1["ep_radius"]
+        stop_r = (_enpd_mm(val, s, op) / 2.0) / p1["ep_radius"]
     elif kind == "FNUM":
         if sub != 0:
             rep.u("system", "FNUM", "FNUM kind %d (paraxial working F/#) is converted as image-space F/#" % sub,
@@ -1121,6 +1136,8 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
         stop_r = ep_r / p1["ep_radius"]
     else:                                                  # pragma: no cover - parse only yields the above
         raise ValueError("%s: aperture %s not supported" % (op, kind))
+    if not math.isfinite(stop_r):
+        raise ValueError("%s: %s gives a non-finite stop radius" % (op, kind))
     if stop_given is not None and abs(stop_given - stop_r) > 1e-9 * max(1.0, stop_r) and kind != "FLOA":
         rep.notes.append("the stop's own aperture (%.6g mm) is replaced by the system aperture (%.6g mm)" %
                          (stop_given, stop_r))
@@ -1137,6 +1154,9 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
     try:
         system = RT.lens_system(final, stop=stop, object_mm=object_mm, wavelength_um=wl0, index_object=index_object,
                                 **ikw)
+    except OverflowError:
+        raise ValueError("%s: numerical overflow while building the prescription (system aperture: %s)" %
+                         (op, kind)) from None
     except ValueError as e:
         raise ValueError("%s: the prescription cannot be built: %s" % (op, e)) from None
     for j, rule in rules.items():                         # the numbers in the file must be what the rule gives
@@ -1157,8 +1177,12 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
             raise ValueError("%s: surface %d: its solve %r gives %s — stale or corrupted file" %
                              (op, j + 1, rule["kind"], bad))
     para = RT.paraxial_trace(system)
+    obj_inf = object_mm == INF
+    angular_scale = para["efl"]
+    if obj_inf and fields_type in ("paraxial_image_height", "real_image_height"):
+        angular_scale *= RT._paraxial_index_ratio(system)
     for f in fields:
-        f["field"] = _radial_field(fields_type, f, para["efl"], para["magnification"], object_mm == INF)
+        f["field"] = _radial_field(fields_type, f, angular_scale, para["magnification"], obj_inf)
     _attach_vignetting(system, fields, rep)
     if fields_type == "real_image_height":
         rep.u("system", "FTYP", "real-image-height fields converted through the paraxial chief ray", approximable=True)
@@ -1176,6 +1200,14 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
 _VIG_FIELD_KEYS = ("vdx", "vdy", "vcx", "vcy", "van")
 
 
+def _reflect_meridional_vignetting(field, factors):
+    """Reflect the pupil across the x-axis for a -y field / -y 視野では瞳を x 軸対称にする。"""
+    if field["x"] == 0.0 and field["y"] < 0.0 and field["field"] >= 0.0:
+        for key in ("vdy", "van"):
+            if factors[key] != 0.0:
+                factors[key] = -factors[key]
+
+
 def _attach_vignetting(system, fields, rep):
     """Put the per-field vignetting factors on the system as ``system["vignetting"]`` (radial-field keyed)."""
     recs = {}
@@ -1183,6 +1215,7 @@ def _attach_vignetting(system, fields, rep):
         vals = {k: f[k] for k in _VIG_FIELD_KEYS}
         if not any(v != 0.0 for v in vals.values()):
             continue
+        _reflect_meridional_vignetting(f, vals)
         key = f["field"]
         if key in recs and recs[key] != vals:
             raise ValueError("lens_file_read: fields 1..%d include two with the same radial field %g but different "
@@ -1414,9 +1447,7 @@ def _build_nc(top, surfs, rep, op, allow_partial, media, mirrors, s, solves, gdi
         detj = abs(float(np.linalg.det(Jo)))
         pupil["efl_mm"] = (1.0 / math.sqrt(detj)) if detj > 1e-18 else None
     if kind == "ENPD":
-        if not val > 0.0:
-            raise ValueError("%s: ENPD must be > 0" % op)
-        pupil["entrance_radius_mm"] = val * s / 2.0
+        pupil["entrance_radius_mm"] = _enpd_mm(val, s, op) / 2.0
         stop_r = pupil["entrance_radius_mm"] * scale
     elif kind == "FNUM":
         if sub != 0:
@@ -1436,6 +1467,8 @@ def _build_nc(top, surfs, rep, op, allow_partial, media, mirrors, s, solves, gdi
         stop_r = d
         if scale is not None:
             pupil["entrance_radius_mm"] = stop_r / scale
+    if not math.isfinite(stop_r):
+        raise ValueError("%s: %s gives a non-finite stop radius" % (op, kind))
     pupil["stop_radius_mm"] = float(stop_r)
     if pupil["anisotropy"] is not None and pupil["anisotropy"] > 1.0 + 1e-6:
         rep.notes.append("the stop is tilted or anamorphic (entrance-to-stop scale differs by %.4g between its two "
@@ -1449,6 +1482,9 @@ def _build_nc(top, surfs, rep, op, allow_partial, media, mirrors, s, solves, gdi
     try:
         system = R3.noncoaxial_system(elements, stop=stop, object_mm=object_mm, wavelength_um=wl0,
                                       index_object=index_object, field=fields[0]["field"])
+    except OverflowError:
+        raise ValueError("%s: numerical overflow while building the prescription (system aperture: %s)" %
+                         (op, kind)) from None
     except ValueError as e:
         raise ValueError("%s: the prescription cannot be built: %s" % (op, e)) from None
     approx = bool(rep.unsupported)
@@ -1523,6 +1559,9 @@ def lens_file_read(source=None, allow_partial: bool = False, glass_dir=None) -> 
     top, surfs, rep = _parse(text, op)
     if not surfs:
         raise ValueError("%s: no SURF record — not a sequential prescription" % op)
+    if top["mnum"] > _MAX_CONFIGURATIONS:
+        raise ValueError("%s: MNUM declares %d configurations; the maximum is %d" %
+                         (op, top["mnum"], _MAX_CONFIGURATIONS))
     top["notes"], top["fs_rules"], top["fs_afocal"] = _split_fullseye_notes(top["notes"], op)
     configs = None
     if top["mce_ok"]:
@@ -1877,7 +1916,7 @@ def _prescription_from_system(system):
             "surfaces": None, "system": system, "solves": [], "approximate": False, "noncoaxial": False}
 
 
-def _surfaces_from_system(system, template, op):
+def _surfaces_from_system(system, template, op, *, float_by_stop_size):
     """Geometry of an (edited) lens_system -> file-level surfaces, keeping the template's extras."""
     if _is_nc(system):
         return _surfaces_from_nc(system, template, op)
@@ -1935,6 +1974,8 @@ def _surfaces_from_system(system, template, op):
         ap = base.get("aperture")
         if i == system["stop"]:
             ap = None                                            # the system aperture sets the stop
+            if float_by_stop_size:
+                base["diam"] = float(s["ap"])
         elif s["ap"] is not None:
             ap = {"kind": (ap or {}).get("kind", "CLAP"), "r": float(s["ap"])}
         else:
@@ -1982,6 +2023,8 @@ def _vignetting_for_write(fields, system):
         for r in recs:
             if abs(r["field"] - f["field"]) <= 1e-9 * max(1.0, abs(f["field"])):
                 v = {k: float(r[k]) for k in _VIG_FIELD_KEYS}
+                # ファイルの符号付き座標に戻す。 / Restore the file's signed field coordinates.
+                _reflect_meridional_vignetting(f, v)
         out.append(v)
     return out
 
@@ -2000,6 +2043,8 @@ def _glass_row_value(g, where, number, op):
 
 def _write_multi(p, sysd, path, encoding, op):
     """Write a system that carries ``configurations``: configuration 1 as the surface blocks, the rest as table rows."""
+    if len(sysd["configurations"]) > _MAX_CONFIGURATIONS:
+        raise ValueError("%s: MNUM can hold up to %d configurations" % (op, _MAX_CONFIGURATIONS))
     resolved = LC.lens_configurations(sysd)
     n = len(resolved)
     frozen = [dict(sf, curv_solve=None, pzup=None, ppar=[]) for sf in (p["surfaces"] or [])]
@@ -2117,8 +2162,10 @@ def _glass_key(g):
 def lens_file_write(prescription=None, system=None, path=None, encoding: str = "ascii") -> dict:
     """処方を、:func:`lens_file_read` と設計ソフトが読める ``.zmx`` のテキストに書く(``table``)。
 
-    *prescription* is the dict from :func:`lens_file_read` (``None``: the
-    bundled example). *system* — optional — is an edited ``raytrace.lens_system``
+    *prescription* is the dict from :func:`lens_file_read`. With ``prescription=None``,
+    the header comes from *system* when supplied and the bundled example when both
+    arguments are omitted. 処方を省略すると、指定した光学系からヘッダーを作ります。
+    *system* — optional — is an edited ``raytrace.lens_system``
     (for example the output of ``lensopt.optimize_lens``): its radii, thicknesses,
     conics, aspheric terms and media replace the prescription's surfaces while
     the fields, wavelengths, aperture type, comments and still-valid solves are
@@ -2155,10 +2202,14 @@ def lens_file_write(prescription=None, system=None, path=None, encoding: str = "
         lens_file_write(p, system=best, path="triplet_reoptimised.zmx")
     """
     op = "lens_file_write"
-    if prescription is None and system is not None and _is_nc(system):
+    if prescription is not None:
+        p = _check_prescription(prescription, op)
+    elif system is None:
+        p = lens_file_read(None)
+    elif _is_nc(system):
         p = _header_from_nc(system, op)
     else:
-        p = lens_file_read(None) if prescription is None else _check_prescription(prescription, op)
+        p = _prescription_from_system(system)
     if encoding not in ("ascii", "utf-16"):
         raise ValueError("%s: encoding must be 'ascii' or 'utf-16', got %r" % (op, encoding))
     sys_in = system if system is not None else p["system"]
@@ -2168,7 +2219,7 @@ def lens_file_write(prescription=None, system=None, path=None, encoding: str = "
         system = LC.lens_with_configuration(sys_in, 0)            # one configuration: a plain single-config file
     dropped = []
     if system is not None:
-        surfs = _surfaces_from_system(system, p["surfaces"], op)
+        surfs = _surfaces_from_system(system, p["surfaces"], op, float_by_stop_size=p["aperture"]["type"] == "FLOA")
         for a, b in zip(p["surfaces"] or [], surfs):
             if a.get("curv_solve") and not b.get("curv_solve"):
                 dropped.append({"surface": a["index"], "what": "curvature solve"})

@@ -22,8 +22,8 @@ version: 1.3.2  # fullseye lib version this note was generated for
 Return a copy of *system* with one more configuration appended (``table``).
 
 *surfaces* is ``{index: {field: value}}``, *system_fields* ``{field: value}``; both are checked
-with the same rules as the resolution (a bad entry is a ``ValueError`` and nothing is added).
-The input is not modified.
+like resolved configurations. Conflicts with a solve raise ``ValueError``.
+解と競合する上書きはエラーになる。 The input is not modified.
 
 Example::
 

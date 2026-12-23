@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>Return a copy of *system* with one more configuration appended (<code style="color:#22d3bf">table</code>).</p>
-<p>*surfaces* is <code style="color:#22d3bf">{index: {field: value}}</code>, *system_fields* <code style="color:#22d3bf">{field: value}</code>; both are checked with the same rules as the resolution (a bad entry is a <code style="color:#22d3bf">ValueError</code> and nothing is added). The input is not modified.</p>
+<p>*surfaces* is <code style="color:#22d3bf">{index: {field: value}}</code>, *system_fields* <code style="color:#22d3bf">{field: value}</code>; both are checked like resolved configurations. Conflicts with a solve raise <code style="color:#22d3bf">ValueError</code>. 解と競合する上書きはエラーになる。 The input is not modified.</p>
 <p>Example::</p>
 <p>zoom = lens_add_configuration(zoom, {2: {&quot;t&quot;: 12.0}}, name=&quot;mid&quot;)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">ファミリ共通の入力契約(fail-closed)</h3>
