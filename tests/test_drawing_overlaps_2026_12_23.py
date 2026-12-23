@@ -8,6 +8,7 @@
 _KNOWN から消す(消し忘れると、直したことが記録に残らない)。
 """
 
+import numpy as np
 import pytest
 
 import optdraw as OD
@@ -348,3 +349,46 @@ def test_a_title_that_fits_keeps_its_height():
     info = next(e for e in OD.lens_element_drawing(_cooke(), element=0)["entities"]
                 if e.get("tag") == "titleblock:info")
     assert a["height"] > info["height"]
+
+
+# ---- 寸法の数字(第96回): 自分の寸法線に沿ってだけずらす ----
+
+def _line_dist(p, a, b):
+    a, b, p = (np.asarray(v, float) for v in (a, b, p))
+    u = (b - a) / np.linalg.norm(b - a)
+    v = p - a
+    return float(v[0] * u[1] - v[1] * u[0])
+
+
+@pytest.mark.parametrize("kind", ["dome", "ring", "coaxial", "bar"])
+def test_dimension_texts_slide_along_their_own_dimension_line(kind):
+    d = OD.vision_setup_drawing(_setup(kind))
+    assert OD.drawing_overlaps(d)["issues"]
+    o = OD.drawing_declutter(d, tags=("dim:",))
+    rec = o["meta"]["declutter"]
+    assert rec["moved"] and not rec["unplaced"]
+    assert OD.drawing_overlaps(o)["issues"] == []
+    assert o["dimensions"] == d["dimensions"]
+    for m in rec["moved"]:
+        assert m["leader"] is None
+        own = [e for e in d["entities"] if e.get("tag") == m["tag"] and e["type"] in ("line", "arc")]
+        assert len(own) == 1
+        f = own[0]
+        if f["type"] == "line":
+            a, b = f["points"]
+            assert _line_dist(m["to"], a, b) == pytest.approx(_line_dist(m["from"], a, b), abs=1e-9)
+            for x in o["entities"][len(d["entities"]):]:
+                if x.get("tag") == m["tag"]:
+                    for p in x["points"]:
+                        assert _line_dist(p, a, b) == pytest.approx(0.0, abs=1e-9)
+        else:
+            c = np.asarray(f["center"])
+            assert np.linalg.norm(np.asarray(m["to"]) - c) == pytest.approx(np.linalg.norm(np.asarray(m["from"]) - c))
+    assert not [e for e in o["entities"] if str(e.get("tag", "")).startswith("leader:")]
+
+
+def test_dimension_texts_without_collisions_stay():
+    d = OD.vision_setup_drawing(_setup("backlight"))
+    o = OD.drawing_declutter(d, tags=("dim:",))
+    assert o["meta"]["declutter"] == {"moved": [], "unplaced": []}
+    assert o["entities"] == d["entities"]

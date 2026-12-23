@@ -2080,6 +2080,10 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     元の枠と重ならない所まで移した名前には、元の枠の中心から新しい枠の縁へ引き出し線(層 THIN、``tag`` は
     ``leader:`` + 名前の tag)を引く。引き出し線もほかの文字を横切らない位置だけを選ぶ。
 
+    寸法の数字(``tag`` が ``dim:`` で始まる文字、*tags* に ``"dim:"`` を渡した時)は、自分の寸法線(角度の
+    寸法は円弧)に沿ってだけ、近い順に ±1, ±2 … 歩ずらす。数字と線の間の距離は変えず、引き出し線も引かない。
+    数字が線の端より外へ出た時は、端から数字の下まで寸法線を延ばす(同じ層・同じ ``tag`` の線を足す)。
+
     同じ図なら必ず同じ配置になる(乱数も反復の打ち切りも使わない)。どの候補でもぶつかる名前があれば、
     *on_fail* = ``"raise"``(既定)なら ValueError で名前を挙げ、``"keep"`` なら元の位置のまま残して
     ``meta["declutter"]["unplaced"]`` に挙げる(黙って重ねない)。元の図は変えない。
@@ -2121,7 +2125,22 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
         if not _text_collides(e, boxes[i], others, segs, frame, line_clear):
             continue
         placed = None
+        if str(e.get("tag", "")).startswith("dim:"):
+            # 寸法の数字は自分の寸法線(角度の寸法は円弧)に沿ってだけずらす。線の外へ出たら線を延ばす
+            for cand, q, extra in _dim_slides(e, ents, st):
+                if _text_conflicts(cand, q, others, segs, frame, clearance, gap):
+                    continue
+                if any(_seg_hits_poly(a, b, _shrink_box(r, 0.15 * h)) for x in extra for a, b in _segments(x)
+                       for r in others):
+                    continue
+                placed = (cand, q, None, extra)
+                break
+            if placed is None:
+                unplaced.append({"tag": e.get("tag", ""), "text": e["text"]})
+                continue
         for k in range(1, max_steps + 1):
+            if placed:
+                break
             for dx, dy in dirs:
                 cand = dict(e, at=[origin[0] + dx * k * st, origin[1] + dy * k * st])
                 q = _text_box(cand)
@@ -2135,14 +2154,12 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                     leader = [[float(start[0]), float(start[1])], [float(end[0]), float(end[1])]]
                     if any(_seg_hits_poly(leader[0], leader[1], _shrink_box(r, 0.15 * h)) for r in others):
                         continue
-                placed = (cand, q, leader)
-                break
-            if placed:
+                placed = (cand, q, leader, [])
                 break
         if placed is None:
             unplaced.append({"tag": e.get("tag", ""), "text": e["text"]})
             continue
-        cand, q, leader = placed
+        cand, q, leader, extra = placed
         ents[i] = cand
         boxes[i] = q
         moved.append({"tag": e.get("tag", ""), "text": e["text"], "from": origin, "to": list(cand["at"]),
@@ -2150,6 +2167,9 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
         if leader is not None:
             leaders.append({"type": "line", "layer": "THIN", "points": leader, "tag": "leader:" + e.get("tag", "")})
             segs.append((leader[0], leader[1]))
+        for x in extra:
+            leaders.append(x)
+            segs.extend(_segments(x))
     if unplaced and on_fail == "raise":
         raise ValueError("%s: no free place for %s — enlarge the sheet, lower gap / max_steps limits, or pass "
                          "on_fail='keep' to list them instead" % (op, ", ".join(repr(u["text"]) for u in unplaced)))
@@ -2158,6 +2178,72 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     meta["declutter"] = {"moved": moved, "unplaced": unplaced}
     out["meta"] = meta
     return out
+
+
+def _dim_slides(e, ents, st):
+    """寸法の数字 *e* を、自分の寸法線に沿って ±1, ±2 … 歩(1 歩 = *st*)ずらした候補を近い順に返す。
+
+    寸法線は数字と同じ ``tag`` の線 1 本(角度の寸法は円弧 1 本)。数字が線の端より外へ出る候補には、端から数字の
+    下まで線を延ばす要素(同じ層・同じ ``tag``)を添える(ISO 129-1 の、数字を寸法線の延長の上に置く書き方)。
+    数字と線の間の距離は変えない。線が見つからなければ候補は無い。
+    """
+    tag = e.get("tag", "")
+    own = [f for f in ents if f.get("tag") == tag and f["type"] in ("line", "arc")]
+    if len(own) != 1:
+        return
+    f = own[0]
+    at = np.asarray(e["at"], float)
+    tw = float(np.ptp(_text_box(e)[:, 0])) + float(np.ptp(_text_box(e)[:, 1]))
+    if f["type"] == "line":
+        a = np.asarray(f["points"][0], float)
+        b = np.asarray(f["points"][1], float)
+        L = float(np.linalg.norm(b - a))
+        if not L > 0.0:
+            return
+        u = (b - a) / L
+        n = int(min(200, math.ceil((L + 2.0 * tw) / st)))
+        for k in range(1, n + 1):
+            for sgn in (1.0, -1.0):
+                p = at + sgn * k * st * u
+                cand = dict(e, at=[float(p[0]), float(p[1])])
+                q = _text_box(cand)
+                s = (q - a) @ u
+                extra = []
+                if s.max() > L:
+                    extra.append(_seg_like(f, b, a + float(s.max()) * u))
+                if s.min() < 0.0:
+                    extra.append(_seg_like(f, a + float(s.min()) * u, a))
+                yield cand, q, extra
+    else:
+        c = np.asarray(f["center"], float)
+        v = at - c
+        rr = float(np.linalg.norm(v))
+        if not rr > 0.0:
+            return
+        phi0 = math.degrees(math.atan2(v[1], v[0]))
+        a0 = float(f["start_deg"])
+        span = (float(f["end_deg"]) - a0) % 360.0
+        dphi = math.degrees(st / rr)
+        n = int(min(200, math.ceil(180.0 / dphi)))
+        for k in range(1, n + 1):
+            for sgn in (1.0, -1.0):
+                phi = phi0 + sgn * k * dphi
+                p = c + rr * np.array([math.cos(math.radians(phi)), math.sin(math.radians(phi))])
+                cand = dict(e, at=[float(p[0]), float(p[1])])
+                q = _text_box(cand)
+                rel = (phi - a0) % 360.0
+                extra = []
+                if rel > span:
+                    if rel - span <= 0.5 * (360.0 - span):
+                        extra.append(dict(f, start_deg=(a0 + span) % 360.0, end_deg=phi % 360.0))
+                    else:
+                        extra.append(dict(f, start_deg=phi % 360.0, end_deg=a0 % 360.0))
+                yield cand, q, extra
+
+
+def _seg_like(f, p, q):
+    return {"type": "line", "layer": f["layer"], "points": [[float(p[0]), float(p[1])], [float(q[0]), float(q[1])]],
+            "tag": f.get("tag", "")}
 
 
 def _shrink_box(q, by):
