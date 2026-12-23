@@ -2441,7 +2441,7 @@ def chromatic_shift(system, wavelengths=(WL_F, WL_D, WL_C), field=None, rings=6)
     field = system["field"] if field is None else _finite(field, "field")
     ref = paraxial_trace(system)
     img_ref = system["image_mm"] if system["image_mm"] is not None else \
-        (system["surfaces"][-1]["t"] if system["surfaces"][-1]["t"] is not None else ref["bfl"])
+        (system["surfaces"][-1]["t"] if system["surfaces"][-1]["t"] is not None else ref["image_mm"])
     rows = []
     pool = []
     for wl in wls:
