@@ -543,17 +543,35 @@ _SHAPING_RANGES = (
     (0x0E00, 0x0FFF),   # タイ・ラオ・チベット
     (0x1000, 0x109F),   # ミャンマー
     (0x1780, 0x17FF),   # クメール
-    (0xFB1D, 0xFDFF),   # ヘブライ・アラビアの表示形
-    (0xFE70, 0xFEFF),   # アラビアの表示形 B
+    (0xFB1D, 0xFDFF),   # ヘブライ・アラビアの表示形(並べ替えは要る)
+    (0xFE70, 0xFEFE),   # アラビアの表示形 B
 )
+# 範囲の中でも、字形の処理も並べ替えも要らない字(1 字で完結する記号)
+_NO_SHAPING = frozenset((0x0E3F,    # タイのバーツ記号
+                         0x0E5A, 0x0E5B,    # タイの句読点
+                         0xFDFC,    # リヤル記号(合字済み)
+                         0xFDFD))   # 合字済みのバスマラ
+
+
+def _shaping_char(c):
+    o = ord(c)
+    return o not in _NO_SHAPING and any(lo <= o <= hi for lo, hi in _SHAPING_RANGES)
 
 
 def _needs_shaping(text):
-    """``text`` が組版(libraqm)無しでは正しく描けないか。1 文字だけなら並べ替えが起きないので False。"""
-    chars = [c for c in str(text) if not c.isspace()]
-    if len(chars) < 2:
-        return False
-    return any(lo <= ord(c) <= hi for c in chars for lo, hi in _SHAPING_RANGES)
+    """``text`` が組版(libraqm)無しでは正しく描けないか。
+
+    範囲の中の字が**2 つ以上続く**所(字の並べ替え・連結・結合する印の位置決めが起きる所)があるときだけ True。
+    範囲の中の字が 1 つずつ離れているだけ(``"100 ฿"``・``"Size ก"``・``"﷼ 100"``)なら、組版が無くても
+    1.3.1 と同じに描けるので False。通貨記号など 1 字で完結する字(:data:`_NO_SHAPING`)は数えない。
+    """
+    prev = False
+    for c in str(text):
+        cur = _shaping_char(c)
+        if cur and prev:
+            return True
+        prev = cur
+    return False
 
 
 def _layout_is_basic(font):

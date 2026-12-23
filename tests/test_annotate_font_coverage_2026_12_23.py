@@ -166,3 +166,12 @@ def test_mixed_scripts_take_a_font_that_has_all_of_them_or_raise(latin_first, mo
             annotate.measure_text(text, font_size=16)
     else:
         assert not annotate._missing_glyphs(ImageFont.truetype(f.path, 16, index=getattr(f, "index", 0)), text)
+
+
+def test_one_complex_script_letter_among_others_is_not_refused():
+    # PC-066 F1(1.3.1 からの退行): 範囲の中の字が 1 つあるだけの文字列は、組版が無くても 1.3.1 と同じに描ける
+    for s in ("100 \u0e3f", "Size \u0e01", "\ufdfc 100", "\u0e3f\u0e3f 5", "A\u05d0B", "x \ufefb y"):
+        assert annotate._needs_shaping(s) is False, s
+    # 範囲の中の字が続く所は、並べ替え・連結・印の位置決めが要るので断る
+    for s in ("\u0e01\u0e34", "\u0645\u0631\u062d\u0628\u0627", "ab \u05e9\u05dc\u05d5\u05dd", "\ufefb\ufefc"):
+        assert annotate._needs_shaping(s) is True, s
