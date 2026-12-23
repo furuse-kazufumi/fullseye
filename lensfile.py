@@ -1887,7 +1887,7 @@ def _prescription_from_system(system):
             "surfaces": None, "system": system, "solves": [], "approximate": False, "noncoaxial": False}
 
 
-def _surfaces_from_system(system, template, op):
+def _surfaces_from_system(system, template, op, *, float_by_stop_size):
     """Geometry of an (edited) lens_system -> file-level surfaces, keeping the template's extras."""
     if _is_nc(system):
         return _surfaces_from_nc(system, template, op)
@@ -1945,6 +1945,8 @@ def _surfaces_from_system(system, template, op):
         ap = base.get("aperture")
         if i == system["stop"]:
             ap = None                                            # the system aperture sets the stop
+            if float_by_stop_size:
+                base["diam"] = float(s["ap"])
         elif s["ap"] is not None:
             ap = {"kind": (ap or {}).get("kind", "CLAP"), "r": float(s["ap"])}
         else:
@@ -2180,7 +2182,7 @@ def lens_file_write(prescription=None, system=None, path=None, encoding: str = "
         system = LC.lens_with_configuration(sys_in, 0)            # one configuration: a plain single-config file
     dropped = []
     if system is not None:
-        surfs = _surfaces_from_system(system, p["surfaces"], op)
+        surfs = _surfaces_from_system(system, p["surfaces"], op, float_by_stop_size=p["aperture"]["type"] == "FLOA")
         for a, b in zip(p["surfaces"] or [], surfs):
             if a.get("curv_solve") and not b.get("curv_solve"):
                 dropped.append({"surface": a["index"], "what": "curvature solve"})

@@ -97,3 +97,37 @@ def test_lf1_off_meridian_vignetting_still_requires_allow_partial():
         L.lens_file_read(text)
     p = L.lens_file_read(text, allow_partial=True)
     assert p["approximate"] and p["report"]["unsupported"][0]["approximable"]
+
+
+def _floating_singlet():
+    return SINGLET.replace("ENPD 10", "FLOA").replace("  CURV 0.02", "  CURV 0.02\n  DIAM 4 0 0 0 1")
+
+
+@pytest.mark.parametrize(("stop", "radius"), [(0, 8.0), (1, 3.0)])
+def test_lf2_edited_floating_stop_round_trips(stop, radius):
+    p = L.lens_file_read(_floating_singlet())
+    s = p["system"]
+    surfaces = [dict(surf, ap=radius if i == stop else None) for i, surf in enumerate(s["surfaces"])]
+    edited = RT.lens_system(surfaces, stop=stop, object_mm=s["object_mm"], wavelength_um=s["wavelength_um"])
+    w = L.lens_file_write(p, system=edited)
+    q = L.lens_file_read(w["text"])
+    assert q["aperture"]["type"] == "FLOA" and w["dropped_solves"] == []
+    assert q["system"]["stop"] == stop
+    assert q["system"]["surfaces"][stop]["ap"] == radius
+
+
+@pytest.mark.parametrize("aperture", ["FLOA", "ENPD", "FNUM"])
+def test_lf2_unedited_apertures_keep_writer_behavior(aperture):
+    text = {"FLOA": _floating_singlet(), "ENPD": SINGLET, "FNUM": SINGLET.replace("ENPD 10", "FNUM 5 0")}[aperture]
+    p = L.lens_file_read(text)
+    plain = L.lens_file_write(p)["text"]
+    explicit = L.lens_file_write(p, system=p["system"])["text"]
+    if aperture == "FNUM":
+        # 明示系の既存契約どおり ENPD に変換する。 / The explicit-system contract converts FNUM to ENPD.
+        epd = 2 * RT.paraxial_trace(p["system"])["ep_radius"]
+        assert explicit == plain.replace("FNUM 5 0\n", f"ENPD {epd!r}\n", 1)
+    else:
+        assert explicit == plain
+    for output in (plain, explicit):
+        q = L.lens_file_read(output)
+        assert q["system"]["surfaces"][0]["ap"] == pytest.approx(p["system"]["surfaces"][0]["ap"])
