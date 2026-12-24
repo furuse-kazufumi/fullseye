@@ -373,7 +373,7 @@ def lens_add_configuration(system, surfaces=None, system_fields=None, name=None)
 
     *surfaces* is ``{index: {field: value}}``, *system_fields* ``{field: value}``; both are checked
     like resolved configurations. Conflicts with a solve raise ``ValueError``.
-    解と競合する上書きはエラーになる。 The input is not modified.
+    The input is not modified.
 
     Example::
 

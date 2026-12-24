@@ -394,7 +394,7 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
     final check. ``status="converged"`` means the predicted gain from each feasible
     coordinate step is below *tolerance*, otherwise ``status="stalled"``.
     Budget exhaustion gives ``status="iterations"``.
-    収束判定は範囲内の予測改善量を使う。 Thickness is clamped to
+    The predicted gain counts only steps that stay within the bounds. Thickness is clamped to
     ``[min_thickness, max_thickness]`` and ``|R| >= min_radius`` — the start
     included, so the returned system always obeys the bounds.
 

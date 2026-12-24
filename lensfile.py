@@ -2193,7 +2193,7 @@ def lens_file_write(prescription=None, system=None, path=None, encoding: str = "
 
     *prescription* is the dict from :func:`lens_file_read`. With ``prescription=None``,
     the header comes from *system* when supplied and the bundled example when both
-    arguments are omitted. 処方を省略すると、指定した光学系からヘッダーを作ります。
+    arguments are omitted.
     *system* — optional — is an edited ``raytrace.lens_system``
     (for example the output of ``lensopt.optimize_lens``): its radii, thicknesses,
     conics, aspheric terms and media replace the prescription's surfaces while
