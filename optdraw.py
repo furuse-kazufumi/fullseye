@@ -2694,9 +2694,14 @@ def _dim_slides(e, ents, st):
         # 最後に、弧の角度の範囲の中で、外へ離しながら角度もずらす候補(元の位置に近い順)。固定の 1 本の線の上に
         # 空きが無い急な角度でも、近くの空いた所に置く(DIM-1)
         far = []
-        for kr in range(1, kout + 1):
-            r = rr + kr * st
-            dp = math.degrees(st / r)
+        # R122_DIM-1: この候補の数は (8 h / step) × (弧の長さ / step) で step の 2 乗に反比例して増える(step 0.02 で
+        #   数百万、6.9 GiB)。2000 を超える時は、この候補の歩だけを粗くして 2000 程度に抑える(既定の step では
+        #   700 程度なので変わらない)
+        n_far = kout * (span * math.pi / 180.0) * (rr + 0.5 * kout * st) / st
+        st_f = st * math.sqrt(n_far / 2000.0) if n_far > 2000.0 else st
+        for kr in range(1, int(math.ceil(8.0 * float(e["height"]) / st_f)) + 1):
+            r = rr + kr * st_f
+            dp = math.degrees(st_f / r)
             for j in range(1, int(span / dp) + 1):
                 phi = a0 + j * dp
                 if abs(((phi - phi0) + 180.0) % 360.0 - 180.0) < 0.5 * dp:
