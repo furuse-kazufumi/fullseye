@@ -22,7 +22,7 @@ This does not mean “1024² is always fast.” Use `ratios.by_bucket` and `usab
 
 ## Routes in 1.3.0
 
-The 1.3.0, 1.3.1 and 1.3.2 PyPI wheels do not ship the Rust/C core and use the Python routes. The Rust/C core is planned to become a standard dependency in a later release (moved from 1.3.1 and then 1.3.2), so the ledger's native ratios do not apply to 1.3.0 through 1.3.2.
+The 1.3.0 to 1.3.3 PyPI wheels do not ship the Rust/C core and use the Python routes. The Rust/C core is planned to become a standard dependency in a later release (moved from 1.3.1 and then 1.3.2), so the ledger's native ratios do not apply to 1.3.0 through 1.3.3.
 
 ## Explicit and rejected routes
 
