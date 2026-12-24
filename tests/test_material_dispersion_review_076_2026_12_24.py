@@ -86,7 +86,9 @@ def test_an_exactly_linear_or_constant_curve_gives_zero():
 
 
 def test_a_linear_curve_rounded_to_three_decimals_is_refused_with_its_uncertainty():
-    rec = M.material_from_curves(n_curve=[(w, round(1.6 - 1e-4 * (w - 500), 3)) for w in range(400, 1001, 50)])
+    # R121_DISP-2: 傾き 1e-4 の直線は 3 桁に丸めても丸めが値を変えない(正確な直線で、分散 0 を返す)。丸めの見える
+    # 傾きで、丸めた直線の分散が分からない事を見る
+    rec = M.material_from_curves(n_curve=[(w, round(1.6 - 1.234e-4 * (w - 500), 3)) for w in range(400, 1001, 50)])
     with pytest.raises(ValueError, match=r"known only to about \+-\d"):
         F.material_gvd(rec, 600, 800, 5)
 

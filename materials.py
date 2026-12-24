@@ -290,17 +290,52 @@ def _table_at(rec, lam):
 
 
 def _rounding_unit(y):
-    """表の値の丸めの単位(小数 d 桁に丸めてあれば 10^-d、丸めが見えなければ 1e-12)。
+    """表の値の丸めの単位(小数 d 桁に丸めてあれば 10^-d、丸めが見えなければ 1e-12)。*y* は波長の順。
 
-    違う値が 5 つ未満の列(一定の n など)からは丸めを読めないので、正確な値として 1e-12 を返す。
+    値が 1 つだけの列(一定の n)は正確な値として 1e-12。R121_DISP-1: 違う値が少ない列(2〜4 段の階段)も、小数の桁から
+    丸めを読む(以前は 5 つ未満を正確な値とみなし、平らな所で D = 0 を確かな値として返した)。さらに、隣の行と同じ値が
+    続く所(平らな段。隣の組の 1 割以上で、2 か所以上)があれば、段の高さの最小を丸めの単位の下限にする(float32 に直した値や、定数倍・平方根で小数の
+    桁が見えなくなった丸めも、段で分かる)。
     """
-    if len(np.unique(y)) < 5:
+    yu = np.unique(y)
+    if len(yu) < 2:
         return 1e-12
+    u = 1e-12
     for d in range(0, 12):
         z = y * 10.0 ** d
         if np.all(np.abs(z - np.round(z)) < 1e-6):
-            return 10.0 ** -d
-    return 1e-12
+            u = 10.0 ** -d
+            break
+    dy = np.abs(np.diff(y))
+    flat = dy <= 1e-12 * np.max(np.abs(y))
+    if np.sum(flat) >= max(2, 0.1 * len(dy)) and np.any(~flat):       # 偶然 1 か所だけ並んだ値は段と見ない
+        u = max(u, float(np.min(dy[~flat])))
+    return u
+
+
+def _straight_rows(x, y):
+    """行 (x, y) が直線に乗るなら (λ = 0 の値, 傾き, d²n/dλ² の誤差)、乗らなければ None(R121_DISP-2)。
+
+    5 行以上で、直線からの外れが値の 1e-12 以下なら正確な直線(誤差 0)。丸めの見える表で、外れが丸めの半分以下なら、
+    丸めた直線とみなし、誤差は表全体に当てた 2 次式の d²n/dλ² の標準偏差の 2 倍(丸めの一様な誤差 u/√12 から)。
+    """
+    if len(np.unique(x)) < 5:
+        return None
+    xm = float(np.mean(x))
+    V = np.vander(x - xm, 2, increasing=True)
+    c = np.linalg.lstsq(V, y, rcond=None)[0]
+    worst = float(np.max(np.abs(y - V @ c)))
+    a0, a1 = float(c[0] - c[1] * xm), float(c[1])
+    if worst <= 1e-12 * max(1.0, float(np.max(np.abs(y)))):
+        return a0, a1, 0.0
+    u = _rounding_unit(y)
+    if u <= 1e-12 or worst > 0.5 * u * (1.0 + 1e-6):
+        return None
+    h = 0.5 * float(x[-1] - x[0])
+    t = (x - xm) / h
+    V3 = np.vander(t, 3, increasing=True)
+    cov = np.linalg.inv(V3.T @ V3)
+    return a0, a1, 2.0 * (2.0 * u / math.sqrt(12.0) * math.sqrt(cov[2, 2]) / (h * h))
 
 
 def _formula_ranges(rec):
@@ -376,6 +411,10 @@ def _n_for_derivative(rec, center_um, points_um, order, op):
     tab = _rows(ds)
     o = np.argsort(tab[:, 0], kind="stable")
     x, y = tab[o, 0], tab[o, 1]
+    line = _straight_rows(x, y)
+    if line is not None and float(center_um) / _C_UM_PER_PS * line[2] * 1e6 <= TABLE_D_FLOOR:
+        # R121_DISP-2: 行が直線に乗る表(一定の n も)は、窓の当てはめを待たずに分散 0(表の端の近くや、行の少ない表でも)
+        return line[0] + line[1] * (pts - float(center_um))
     coef, d2, err, why = _table_fit(x, y, float(center_um), max(3, int(order)))   # 2 階も 3 階も同じ当てはめ(断るかが op で食い違わない)
     where = _formula_ranges(rec)
     hint = (("A dispersion formula covers %s." % where) if where else
