@@ -33994,6 +33994,15 @@
    "ko": "참조 영상의 정사각 격자에서 FBP를 재구성합니다。",
    "de": "Rekonstruiert FBP auf dem quadratischen Gitter eines Referenzbildes。",
    "hi": "संदर्भ image की वर्गाकार grid पर FBP reconstruct करता है。"
+  },
+  "display/show_image": {
+   "fp": "6a510c125540",
+   "en": "Show a picture in a window on the screen for the person to see and hand the same picture on unchanged (look at a result, open a PNG).",
+   "zh": "在屏幕上的窗口中向人显示图像，并原样返回同一图像（查看结果、打开并查看 PNG）。",
+   "tw": "在螢幕上的視窗中向人顯示影像，並原樣傳回同一影像（檢視結果、開啟並檢視 PNG）。",
+   "ko": "이미지를 화면의 창에 표시하여 사람에게 보여 주고 같은 이미지를 그대로 반환합니다(결과 보기, PNG 열어 보기).",
+   "de": "Zeigt ein Bild in einem Fenster auf dem Bildschirm und gibt dasselbe Bild unverändert weiter (Ergebnis ansehen, PNG öffnen).",
+   "hi": "चित्र को स्क्रीन की विंडो में व्यक्ति को दिखाता है और वही चित्र बिना बदले लौटाता है (परिणाम देखना, PNG खोलकर देखना)।"
   }
  }
 }

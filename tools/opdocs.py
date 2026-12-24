@@ -111,6 +111,9 @@ LEDGER_DIMS = {
                  "module": "reprconv", "family": "representation_conversion"},
     "fileio": {"registry": "opsfileio", "table": "OPSFILEIO",
                "module": "fileio", "family": "file_formats"},
+    # 2026-12-25: 画面の窓に見せる op(show_image)。窓を持つのは fullseye_view*。
+    "display": {"registry": "opsdisplay", "table": "OPSDISPLAY",
+                "module": "fullseye_view", "family": "picture_window"},
     "cadmap": {"registry": "opscadmap", "table": "OPSCADMAP",
                "module": "cadmap", "family": "cad_surface_mapping"},
     "annotate": {"registry": "opsannotate", "table": "OPSANNOTATE",

@@ -581,11 +581,11 @@ def _plain(value):
 
 
 def show_image(image, title=None, window=None, place=None):
-    """Show a picture in a window on the screen and hand it on unchanged (display, view, imshow; also PNG files that were read).
+    """画像を画面の窓に表示して人に見せ、同じ画像をそのまま返す(結果を見る・PNG を開いて見る)。 / Show a picture in a window (display, view, imshow) and hand it on unchanged.
 
     The person sees the picture at once; the next one replaces it in the same window, see :func:`show`. As a step of a
     pipeline it shows the picture at that point. Without a screen (server, CI, test) nothing opens: the picture is handed on and one
-    line on ``stderr`` says so.
+    line on ``stderr`` says so. Example: ``fullseye.show_image(img)``; files and results of any kind: ``fullseye.show("out.png")``.
 
     Parameters
     ----------
@@ -651,6 +651,7 @@ class Steps:
                         "run": "%d-%d" % (os.getpid(), time.time_ns()) if self.every else None}
         self.count, self.missing, self.answer, self.last = 0, [], None, 0.0
         self.names, self.result, self.rank = [], None, 0
+        self.asked = True                                        # False: only the steps show_image are shown, not the result
 
     def add(self, value, label, **options):
         """*value* after the next step; *label* is the name of the op with its values ("input" for the first)."""
@@ -667,9 +668,14 @@ class Steps:
             self.rank, self.missing = rank, []
             self.result = (value, " > ".join([n.split(" ")[0] for n in self.names[:-1]] + [label]), options)
 
-    def now(self):
-        """Show the last picture so far at once, also when only the result is wanted (the step ``show_image``)."""
-        if self.result is not None:
+    def now(self, value=None, label="", **options):
+        """Show the last picture so far at once, also when only the result is wanted (the step ``show_image``).
+
+        *value* with its *label*: the picture that this step was given, when that is another one than the last (steps that are
+        no simple chain)."""
+        if value is not None and not self.every and (self.result is None or self.result[0] is not value):
+            self._show(value, label, options)
+        elif self.result is not None:
             value, label, options = self.result
             self.result, missing = None, self.missing
             self._show(value, label, options)
@@ -694,7 +700,8 @@ class Steps:
 
     def done(self):
         """The answer for the whole processing."""
-        self.now()
+        if self.asked:
+            self.now()
         if self.answer is None:
             answer = Answer(shown=False, reason="; ".join(self.missing[:3]) or "nothing was computed")
         else:

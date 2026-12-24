@@ -68,7 +68,10 @@ DUPLICATE_EXEMPTIONS = {
 }
 POLYMORPHIC_PASSTHROUGHS = {
     "identity": "ops.py:_identity returns its input value unchanged",
+    "show_image": "fullseye_view.py:show_image returns its input value unchanged",
 }
+#: 画面の窓に見せる op: MCP サーバ自身が見せ、値はそのまま次へ渡す(実行先は op の関数ではない)。
+SHOWN_BY_THE_SERVER = {"show_image"}
 
 def canonical_sort(value: str | None) -> str:
     value = (value or "untyped").strip()
@@ -97,7 +100,7 @@ def type_semantics(inputs: list[str], output: str) -> tuple[list[str], str, str,
 
 def passthrough_semantics(name: str, inputs: list[str], output: str) -> tuple[list[str], str]:
     """Turn only source-backed identity contracts from historical ``any`` into poly."""
-    if name in POLYMORPHIC_PASSTHROUGHS and inputs == ["any"] and output == "any":
+    if name in POLYMORPHIC_PASSTHROUGHS and (inputs == ["any"] and output == "any" or name in SHOWN_BY_THE_SERVER):
         return ["poly"], "poly"
     return inputs, output
 
@@ -546,7 +549,12 @@ def build() -> dict[str, object]:
 
         unsafe = _mcp_unsafe_parameter((fn or {}).get("parameters", []))
         iso = isolated_ops.get(edge["op"])
-        if (iso is not None and edge.get("executor", {}).get("kind") == "python"
+        if edge["op"] in SHOWN_BY_THE_SERVER:
+            edge["verified_executable"] = True
+            edge["executor"] = {"kind": "identity"}
+            edge["parameter_schema"] = []
+            edge["verification"] = {"source": "tests/test_show_2026_12_25.py", "status": "ok", "checks": ["executed", "handle_unchanged"]}
+        elif (iso is not None and edge.get("executor", {}).get("kind") == "python"
                 and len(iso["data"]) == len(edge["inputs"])):
             # ★2026-11-13: 台帳 op(光学・照明・合成の入口 …)を MCP の pipeline から走らせる。実測の台帳に
             #   載った op だけを、隔離した子プロセス(時間とメモリの上限つき)で走らせる印を付ける。

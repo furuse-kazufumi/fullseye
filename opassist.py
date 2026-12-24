@@ -80,6 +80,8 @@ _LEDGERS = (
     ("opstomography", "OPSTOMOGRAPHY"), ("opsvolcolor", "OPSVOLCOLOR"),
     ("opsreprconv", "OPSREPRCONV"), ("opscadmap", "OPSCADMAP"),
     ("opsfileio", "OPSFILEIO"),
+    # 2026-12-25: what a person sees on the screen (show_image). No new type word.
+    ("opsdisplay", "OPSDISPLAY"),
     ("opsannotate", "OPSANNOTATE"), ("opsgfx2d", "OPSGFX2D"),
     ("opsimgmetrics", "OPSIMGMETRICS"), ("opscolortransport", "OPSCOLORTRANSPORT"),
     ("opsimgforensics", "OPSIMGFORENSICS"), ("opsastrostack", "OPSASTROSTACK"),
@@ -1272,6 +1274,7 @@ def _token_df() -> dict[str, int]:
     global _TOKEN_DF, _N_OPS
     if _TOKEN_DF is None:
         import collections
+        import fullseye_view_words
         names = [op.name for op in _registry_ops()]
         for mod_name, table in _LEDGERS:
             try:
@@ -1279,7 +1282,7 @@ def _token_df() -> dict[str, int]:
             except Exception:                            # noqa: BLE001
                 continue
             if isinstance(entries, dict):
-                names.extend(entries)
+                names.extend(n for n in entries if n not in fullseye_view_words.NAMES)      # not ranked by its words
         cnt: collections.Counter = collections.Counter()
         for nm in names:
             cnt.update(set(_WORD_RE.findall(nm.lower())))
@@ -1614,6 +1617,17 @@ def find(query: str, limit: int = 20) -> list[dict]:
                 continue
         hits.append({"op": fname, "ledger": "facade", "module": getattr(fobj, "__module__", None),
                      "category": "facade", "doc": doc, "call": "fullseye.%s(...)" % fname, "score": score})
+    # "結果を見せて", "save the image", "close the window": asked for as a whole, the function for the screen or the file comes first.
+    # 見せる・読む・保存する・窓を閉じる、と全体が読める問いだけ。ほかの問いの点は変えない。
+    import fullseye_view_words
+    hits = [hit for hit in hits if hit["op"] not in fullseye_view_words.NAMES or hit["op"].casefold() == q]
+    known = {hit["op"]: hit for hit in hits}
+    for place, row in enumerate(fullseye_view_words.rows(q, lang="ja" if _CJK_RE.search(q) else "en")):
+        if row["name"] in known:
+            known[row["name"]]["score"] = 100 - place
+        else:
+            hits.append({"op": row["name"], "ledger": "facade", "module": "fullseye_view", "category": "facade", "doc": row["summary"],
+                         "call": "fullseye.%s(...)" % row["name"], "score": 100 - place})
     exact_name_hit = any(hit["op"].casefold() == q for hit in hits)
     near_rank = {}
     if not exact_name_hit:

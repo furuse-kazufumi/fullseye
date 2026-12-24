@@ -344,16 +344,27 @@ def cmd_ops(a):
         return not kw or kw in _api._fold(
             r["name"] + " " + (r["halcon"] or "") + " " + (r["category"] or ""))
 
+    # "ops --search 'show a png'": showing, reading and saving a picture and the windows come first, with the command.
+    # 見せる・読む・保存する・窓を閉じる、と読める問いだけ、その関数と打ち方を先に出す。ほかの検索の出力は変わらない。
+    everyday = []
+    if kw.strip() and not a.sort and not a.image_only:
+        import fullseye_view_words
+        from fullseye.opsearch import detect_lang
+        everyday = fullseye_view_words.rows(a.search, "cli", detect_lang(a.search))
+    for row in everyday:
+        print("%s: %s\n    %s" % (row["name"], row["summary"], row["next_call"]))
+    everyday_names = {row["name"] for row in everyday}
+
     # The image vocabulary first, in the 1.3.0 order; typed-ledger rows after it. Sorting on the tier name alone put
     # "ledger" before "nary" / "registry", so once a search looked in every tier, `ops --search gaussian | head` showed
     # 13 ledger rows before `gaussian` (RV-REG-1). / 画像の語彙を 1.3.0 の順で先に、台帳の行はその後に。
     for r in sorted(shown, key=lambda r: (r["tier"] == "ledger", r["tier"], r["in_sort"] or "", r["name"])):
-        if not _hit(r):
+        if not _hit(r) or r["name"] in everyday_names:
             continue
         print("%-26s %-8s->%-8s  halcon=%-24s [%s/%s]"
               % (r["name"], r["in_sort"] or "-", r["out_sort"] or "-", r["halcon"] or "-",
                  r["tier"], r["category"]))
-    n_shown = sum(1 for r in shown if _hit(r))
+    n_shown = len(everyday) + sum(1 for r in shown if _hit(r) and r["name"] not in everyday_names)
     print("--- %d ops match ---" % n_shown)
     if not _all_tiers:
         hidden = sum(1 for r in ledger if _hit(r))

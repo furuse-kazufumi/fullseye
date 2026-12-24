@@ -1368,7 +1368,25 @@ def _search_text(r: dict) -> str:
             o["name"], "+".join(o["sources"]), io,
             ("halcon=%s " % o["halcon"]) if o["halcon"] else "",
             "ノートあり" if o["has_note"] else "ノートなし"))
+        if o.get("next_call"):
+            lines.append("  " + o["next_call"])
     return "\n".join(lines)
+
+
+def _everyday_first(r: dict) -> None:
+    """「PNG を表示する」「save the image」のような問いなら、その道具の呼び方を先頭に置く。ほかの問いは変えない。"""
+    import fullseye_view_words
+    from fullseye.opsearch import detect_lang
+    rows = fullseye_view_words.rows(r.get("query") or "", "mcp", detect_lang(r["query"])) if (r.get("query") or "").strip() else []
+    if rows:
+        known = {row["name"]: row for row in r["ops"]}
+        front = [dict(known.get(row["name"]) or {"name": row["name"], "sources": ["tool"], "in_sort": row["in_sort"], "out_sort": row["out_sort"],
+                                                 "category": row["category"], "tier": "tool", "halcon": None, "dim": row["dim"], "has_note": False},
+                      next_call=row["next_call"]) for row in rows]
+        r["total"] += sum(row["name"] not in known for row in rows)
+        if any(row["name"] not in known for row in rows):
+            r["by_sources"] = dict(r["by_sources"], tool=sum(row["name"] not in known for row in rows))
+        r["ops"] = front + [row for row in r["ops"] if row["name"] not in {x["name"] for x in rows}]
 
 
 def _help_text(h: dict) -> str:
@@ -3530,8 +3548,11 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                 out, isolated_info = _run_isolated_stage(edge, data_args, call_params)
                 if edge["output"] in _SEQUENCE_SORTS:
                     out = _stack_sequence(out, edge["op"])
-            elif executor["kind"]=="identity":
+            elif executor["kind"]=="identity":                      # show_image: the picture goes on unchanged
                 out=args[0]
+                if course is not None:
+                    course.now(out, _provenance_label(metas[0]), source=metas[0].get("handle"),
+                               labels=metas[0]["sort"] in _LABEL_SORTS)
             elif executor["kind"]=="registry":
                 import ops as runtime_ops
                 import backend_safe
@@ -3704,7 +3725,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         elif isolated_info is not None:
             rec["_array_lines"] = _array_lines(out, out_sort)
         records.append(rec)
-        if course is not None:
+        if course is not None and edge["executor"]["kind"] != "identity":
             course.add(out, _step_label(edge["op"], rec["a"], rec["b"], rec.get("named_params") or params),
                        source=handle, labels=out_sort in _LABEL_SORTS)
         release(refs + param_refs)
@@ -4070,12 +4091,18 @@ def _check_view_words(a: dict) -> None:
 
 
 def _course(a: dict):
-    """見せることを頼まれた呼び出しの :class:`fullseye_view.Steps`。頼まれていなければ None(窓の名前か場所を書いたら、頼まれている)。"""
-    if not (a.get("show") or a.get("show") is None and (a.get("window") or a.get("place"))):
+    """見せることを頼まれた呼び出しの :class:`fullseye_view.Steps`。頼まれていなければ None(窓の名前か場所を書いたら、頼まれている)。
+
+    段 ``show_image`` を持つ pipeline は、その段の絵だけを見せる(``show`` も書けば結果も)。"""
+    asked = bool(a.get("show") or a.get("show") is None and (a.get("window") or a.get("place")))
+    inside = any(isinstance(s, dict) and s.get("op") == "show_image" for s in a.get("stages") or ()) and not a.get("dry_run")
+    if not (asked or inside):
         return None
     import fullseye_view
     _check_view_words(a)
-    return fullseye_view.Steps(a.get("show") or True, window=a.get("window"), place=a.get("place"), server=_myself())
+    course = fullseye_view.Steps(a.get("show") or True, window=a.get("window"), place=a.get("place"), server=_myself())
+    course.asked = asked
+    return course
 
 
 def _step_label(op: str, a, b, params: dict | None) -> str:
@@ -5083,6 +5110,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             r["by_sources"] = dict(Counter("+".join(sorted(row.get("sources", [])))
                                               for row in filtered))
         else:
+            if not (a.get("in_sort") or a.get("out_sort") or a.get("source")):
+                _everyday_first(r)
             r["ops"] = r.get("ops", [])[:limit]
             r["returned"] = len(r["ops"])
             r["truncated"] = r["total"] > r["returned"]
@@ -5108,6 +5137,7 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             runnable.add((edge["op"], "×".join(inputs), output))
             if edge["op"] not in overloaded:
                 runnable.add(edge["op"])
+        runnable.update(("show_image", "windows", "read_image", "write_image"))     # answered by tools of this server, see next_call
 
         def row_runnable(row):
             return row["name"] in runnable or (row["name"], row.get("in_sort"), row.get("out_sort")) in runnable
@@ -5340,6 +5370,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         return tool_result(text, {"files": files, "samples": names, "sample_details": details},
                            max_structured_bytes=max_structured_bytes)
     try:
+        if name == "fullseye_apply" and a.get("op") == "show_image":
+            return _show({k: a[k] for k in ("handle", "window", "place") if k in a}, store, max_structured_bytes)
         if name in _SHOWING_TOOLS:
             course = _course(a)
             if name == "fullseye_load_image":
