@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 import opassist
+from conftest import requires_backend
 from fullseye.opsearch import _graph
 from test_mcp_ledger_params import _result, catalog, store
 
@@ -60,9 +61,15 @@ def test_newly_executable_volume_ops_match_a_single_voxel(catalog, store):
     euclidean = np.sqrt(np.sum(offset**2, axis=0))
     signed = euclidean.copy()
     signed[2, 2, 2] = -1
-    for op, expected in (
-        ("morph_dilate3d", cubes <= 1), ("edt_jfa", euclidean), ("signed_distance_field", signed),
-    ):
+    torch_ops = {"edt_jfa": euclidean, "signed_distance_field": signed}
+    for op, expected in (("morph_dilate3d", cubes <= 1), *torch_ops.items()):
+        if op in torch_ops:
+            # 距離場の 2 op は torch で計算する。torch の無い環境(CI の py3.12 / py3.14)では、上の op を確かめてから、
+            # 確かめていない op の名前を出して skip する。torch があるはずの環境(CI の py3.11)では失敗になる。
+            try:
+                requires_backend("torch")
+            except pytest.skip.Exception as skipped:
+                pytest.skip("%s (not checked: %s)" % (skipped.msg, ", ".join(torch_ops)))
         actual = _result(catalog, store, [{"op": op, "inputs": [handle]}])
         np.testing.assert_allclose(actual, expected, rtol=1e-7, atol=0)
 

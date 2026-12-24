@@ -348,6 +348,22 @@ def _missing_optional_dependency(name: str, bad: dict) -> bool:
             and need[1] in str(error.get("message")))
 
 
+def _missing_backend(bad: dict):
+    """段が断った理由が「optional の backend(torch など)が、この環境に無い」なら、その名前。それ以外は None。
+
+    torch で計算する op(3-D の対応付け・距離場など)は、torch を入れない CI の版(py3.12 / py3.14)では ImportError で
+    断る。上の表のように名指しにはしない: 表の漏れは PR の CI(py3.11、torch あり)では見えず、マージの後の master で
+    初めて落ちる(2026-12-24、run 51591217538)。backend が import できる環境で出た同じ誤りは、失敗のまま数える。
+    """
+    import importlib.util
+    import re
+    error = bad.get("error") or {}
+    hit = re.search(r"needs the optional '(\w+)' backend", str(error.get("message")))
+    if bad.get("reason") != "execution_failed" or error.get("type") != "ImportError" or hit is None:
+        return None
+    return hit.group(1) if importlib.util.find_spec(hit.group(1)) is None else None
+
+
 @pytest.mark.parametrize("shard", range(_SHARDS))
 def test_every_isolated_op_runs_its_recorded_example_through_the_pipeline_tool(cat, tmp_path, shard):
     """OP_GRAPH に「隔離して走らせる」と書いた op を**全部**(8 片に分けて)、記録した見本のとおりに道具から走らせる。"""
@@ -356,7 +372,7 @@ def test_every_isolated_op_runs_its_recorded_example_through_the_pipeline_tool(c
     assert set(_OPTIONAL_DEPENDENCY) <= set(isolated), sorted(set(_OPTIONAL_DEPENDENCY) - set(isolated))
     names = sorted(isolated)[shard::_SHARDS]
     assert len(names) >= len(isolated) // _SHARDS
-    failures = []
+    failures, absent = [], {}
     for name in names:
         edge = isolated[name]
         store = HandleStore(thumb_dir=str(tmp_path / "t"))
@@ -370,9 +386,22 @@ def test_every_isolated_op_runs_its_recorded_example_through_the_pipeline_tool(c
             bad = next((s for s in r["structuredContent"].get("stages", []) if s.get("status") == "failed"), {})
             if bad.get("op") == name and _missing_optional_dependency(name, bad):
                 continue                              # 依存が無い環境: 依存の名前を言って断った(見本つき)
+            backend = _missing_backend(bad)
+            if backend is not None:
+                absent[name] = backend                # 見本の前の段が断った物も入る(その段の結果が無いと走らない)
+                continue
             failures.append((name, bad.get("reason"), json.dumps(bad.get("error") or r["structuredContent"].get("errors"),
                                                                  ensure_ascii=False)[:200]))
     assert not failures, "%d of %d: %s" % (len(failures), len(names), failures[:8])
+    if absent:
+        # 「backend が 1 つ無いと op の多くが動かない」は別の不具合なので、skip に紛れさせない(1.3.2 では 1 片に 1〜6 op)。
+        assert len(absent) <= len(names) // 10, "%d of %d: %s" % (len(absent), len(names), absent)
+        from conftest import requires_backend
+        try:
+            requires_backend(*sorted(set(absent.values())))       # 全部そろうはずの環境(CI の py3.11)では失敗
+        except pytest.skip.Exception as skipped:
+            pytest.skip("%s (%d of %d ops ran; not run: %s)" % (
+                skipped.msg, len(names) - len(absent), len(names), ", ".join(absent)))
 
 
 def test_an_op_whose_optional_dependency_is_missing_says_which_one(cat, store, monkeypatch):
