@@ -4473,6 +4473,9 @@ def annotate_table_layout(text, xy, anchor="lt", font_size=13, font_path=None, p
     gap = int(round(lh * _COL_GAP_RATIO)) if col_gap is None else int(
         _num(col_gap, "col_gap", lo=0))
     row_h = lh + row_gap
+    # R123_FONT-1: CR・U+2028 などでセルの中が 2 行以上になった行は、その行の高さを行の数だけ広げる
+    #   (1 行の高さのままだと、2 行目が次の行に重なるか、表の外で切れた)。1 行のセルだけの表は今までと同じ
+    row_hs = [max(lh, max(int(meas[r][c]["height"]) for c in range(ncols))) + row_gap for r in range(nrows)]
     rule = lh // 3 if hdr else 0                       # 見出しの罫のぶんの隙間
 
     # auto: その桁が(見出しを除いて)すべて数に見えるなら右そろえ
@@ -4484,7 +4487,7 @@ def annotate_table_layout(text, xy, anchor="lt", font_size=13, font_path=None, p
         aligns[c] = "right" if (vals and all(_looks_numeric(v) for v in vals)) else "left"
 
     w = 2 * pad + sum(col_w) + gap * (ncols - 1)
-    h = 2 * pad + row_h * nrows + rule
+    h = 2 * pad + sum(row_hs) + rule
     x0, y0 = _anchor_origin(anchor, int(round(xy[0])), int(round(xy[1])), w, h)
 
     col_x, x = [], x0 + pad
@@ -4493,7 +4496,7 @@ def annotate_table_layout(text, xy, anchor="lt", font_size=13, font_path=None, p
         x += col_w[c] + gap
     row_y, out = [], []
     for r in range(nrows):
-        y = y0 + pad + r * row_h + (rule if (hdr and r > 0) else 0)
+        y = y0 + pad + sum(row_hs[:r]) + (rule if (hdr and r > 0) else 0)
         row_y.append(int(y))
         for c in range(ncols):
             cw = int(meas[r][c]["width"])
@@ -4507,7 +4510,7 @@ def annotate_table_layout(text, xy, anchor="lt", font_size=13, font_path=None, p
     return {"rect": (int(x0), int(y0), int(w), int(h)), "ncols": ncols, "nrows": nrows,
             "col_w": col_w, "col_x": col_x, "row_y": row_y, "row_h": int(row_h),
             "col_gap": int(gap), "align": aligns, "header": hdr,
-            "rule_y": (int(row_y[0] + row_h + rule // 2) if hdr else None),
+            "rule_y": (int(row_y[0] + row_hs[0] + rule // 2) if hdr else None),
             "cells": out}
 
 
