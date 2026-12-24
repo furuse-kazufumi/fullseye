@@ -227,3 +227,46 @@ def test_dict_variable_form_and_efl_free():
                          efl_target=False, iterations=10)
     assert r["efl_target"] is None
     assert r["rms_final"] <= r["rms_initial"]
+
+
+@pytest.mark.parametrize("optimise", ["optimize_lens", "optimize_lens_operands"])
+@pytest.mark.parametrize("name,span", [("A4_0", 2e-5), ("A6_0", 1e-7)])
+def test_an_aspheric_term_on_a_telecentric_lens_reaches_the_best_value(optimise, name, span):
+    """絞りの半径は 0.5 mm、レンズ上の光束は 6 mm を超える。差分の刻みは光束で決める。
+
+    The stop has a radius below 1 mm, the beam on the lens is several times as wide: the probe step follows the beam.
+    The reference is a scan and a scalar search over the one coefficient.
+    """
+    from scipy.optimize import minimize_scalar
+
+    import lensmerit as LM
+    from telecentric import telecentric_lens
+
+    lens = dict(telecentric_lens(), field=5.0)
+    term = {"A4_0": 0, "A6_0": 1}[name]
+
+    def merit(value):
+        surfaces = [dict(s) for s in lens["surfaces"]]
+        surfaces[0]["asph"] = (0.0,) * term + (float(value),)
+        try:
+            return LO.merit_function(dict(lens, surfaces=surfaces), efl_target=RT.paraxial_trace(lens)["efl"])["merit"]
+        except ValueError:
+            return INF
+
+    grid = np.linspace(-span, span, 41)
+    best = grid[int(np.argmin([merit(v) for v in grid]))]
+    step = grid[1] - grid[0]
+    reference = minimize_scalar(merit, bounds=(best - step, best + step), method="bounded",
+                                options={"xatol": 1e-6 * span}).fun
+    assert reference < 0.2 * merit(0.0)
+    run = LO.optimize_lens if optimise == "optimize_lens" else LM.optimize_lens_operands
+    result = run(lens, variables=[name])
+    assert result["merit_initial"] == pytest.approx(merit(0.0), rel=1e-9)
+    assert result["merit_final"] == pytest.approx(reference, rel=1e-3)
+
+
+def test_the_probe_step_of_an_asphere_on_the_stop_is_unchanged():
+    lens = _plano_convex_flat_first()
+    var = [LO._parse_variable("A4_0", 2)]
+    assert LO._asphere_scales(lens, var, [0.0, 3.0]) == {0: 12.5}          # 絞りの面では絞りの半径 / The stop's own radius.
+    assert LO._asphere_scales(lens, [LO._parse_variable("R1", 2)], [0.0]) == {}

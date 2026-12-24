@@ -126,6 +126,27 @@ def _difference_steps(value, h, low, high):
     return (backward, forward) if backward < 0.0 else (forward, 0.0)
 
 
+def _asphere_scales(system, variables, fields):
+    """非球面係数の差分刻みを決める高さ(mm、面ごと)。 / Height that sets the probe step of aspheric terms (mm, per surface).
+
+    絞りの半径だけで決めると、テレセントリックレンズのように絞りが小さくレンズ上の光束が広い系で、刻みが形を壊すほど
+    大きくなる。面に当たる光束の高さも見る。
+    The stop radius alone gives a step that ruins the surface when the stop is small and the beam on the lens is wide,
+    as in telecentric lenses, so the height of the beam on the surface counts too.
+    """
+    stop = max(1.0, float(system["surfaces"][system["stop"]]["ap"] or 1.0))
+    scales = {i: stop for kind, i, _ in variables if kind == "A"}
+    for field in fields if scales else ():
+        try:
+            points = RT.ray_bundle(system, field=field, rings=2, pupil_fill=0.98)["points"]
+        except ValueError:
+            continue
+        for i in scales:
+            heights = np.hypot(*(points[:, i + 1, :2] - system["surfaces"][i]["decenter"]).T)
+            scales[i] = max(scales[i], float(np.max(heights, initial=0.0, where=np.isfinite(heights))))
+    return scales
+
+
 def _damped_step(matrix, gradient, x, lower, upper):
     """上下限内で連成した変位を解く。 / Solve the coupled step within the variable bounds."""
     low, high = lower - x, upper - x
@@ -391,10 +412,10 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
     falls (then λ /= 3; otherwise λ ×= 4 and retried, up to 6 times); a step
     that yields an invalid prescription counts as a failure. Two small relative
     merit gains, two rejected iterations or a rejection with λ > 1e8 trigger a
-    final check. ``status="converged"`` means the predicted gain from each feasible
-    coordinate step is below *tolerance*, otherwise ``status="stalled"``.
-    Budget exhaustion gives ``status="iterations"``.
-    The predicted gain counts only steps that stay within the bounds. Thickness is clamped to
+    final check. ``status="converged"`` means that no variable alone gains *tolerance*
+    of the merit or more within its bounds: either its difference quotient predicts less,
+    or moves to both sides are tried and gain less. Otherwise ``status="stalled"``.
+    Budget exhaustion gives ``status="iterations"``. Thickness is clamped to
     ``[min_thickness, max_thickness]`` and ``|R| >= min_radius`` — the start
     included, so the returned system always obeys the bounds.
 
@@ -467,14 +488,15 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
                 return rb[0]
         return _residuals(sys_, fl, wls, int(rings), efl_target, ew, fw, pupil_fill)[0]
 
-    def difference_steps(x_now, j, var):
-        kind, _, order = var
+    def probe_step(x_now, j, var):
+        kind, i, order = var
         if kind == "A":
-            # 絞り縁のサグが約 1e-4 mm 動く刻み。 / Move the sag at the stop edge by about 1e-4 mm.
-            h = 1e-4 / (ap_scale ** (4 + 2 * order))
-        else:
-            h = steps[kind] * max(1.0, abs(x_now[j]))
-        return _difference_steps(x_now[j], h, lower[j], upper[j])
+            # 光束の縁のサグが約 1e-4 mm 動く刻み。 / Move the sag at the edge of the beam by about 1e-4 mm.
+            return 1e-4 / (ap_scales[i] ** (4 + 2 * order))
+        return steps[kind] * max(1.0, abs(x_now[j]))
+
+    def difference_steps(x_now, j, var):
+        return _difference_steps(x_now[j], probe_step(x_now, j, var), lower[j], upper[j])
 
     def jacobian_batch(cur_sys, x_now, r_now):
         """差分をまとめて評価する。 / Evaluate the finite-difference columns in a batch."""
@@ -532,13 +554,45 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
             J[:, j] = (rp - r_now) / h
         return J
 
+    def really_gains(j, predicted_step, enough):
+        """変数 j だけを実際に動かすと評価値が *enough* 以上下がるか。 / Does moving variable *j* alone gain *enough*?
+
+        予測された変位を試し、次に両側へ、差分の刻みから 4 分の 1 ずつ縮めながら試す。
+        Tries the predicted move, then moves to both sides, from the probe step down by factors of four.
+        """
+        def gain(h):
+            xp = x.copy()
+            xp[j] += h
+            try:
+                rp = resid(_rebuild(cur, xp, varlist, bounds))
+            except (ValueError, FloatingPointError):
+                return -INF
+            return merit - float(np.dot(rp, rp))
+
+        if gain(predicted_step) >= enough:
+            return True
+        probe = probe_step(x, j, varlist[j])
+        for room in (lower[j] - x[j], upper[j] - x[j]):
+            h, small = math.copysign(min(probe, abs(room)), room), 0
+            for _ in range(16 if room else 0):
+                g = gain(h)
+                if g >= enough:
+                    return True
+                # 変化が 2 度続けて小さければ、さらに小さな移動では届かない。
+                # Two changes in a row below *enough*: a smaller move cannot reach it.
+                small = small + 1 if abs(g) < enough else 0
+                if small == 2:
+                    break
+                h /= 4.0
+        return False
+
     x = np.array([_get(system, v) for v in varlist], dtype=np.float64)
     cur = system
     r = resid(cur)
     merit = float(np.dot(r, r))
     history = [merit]
     steps = {"c": 1e-5, "t": 1e-3, "k": 1e-3, "A": None}
-    ap_scale = max(1.0, float(system["surfaces"][system["stop"]]["ap"] or 1.0))
+    ap_scales = _asphere_scales(system, varlist, fl)
     small_count = 0
     rejected = 0
     for it in range(1, iterations + 1):
@@ -596,7 +650,11 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
             step = np.divide(-gradient, diagonal, out=np.zeros_like(gradient), where=diagonal > 0.0)
             step = np.clip(step, lower - x, upper - x)
             predicted_gain = -(2.0 * gradient + diagonal * step) * step
-            stationary = np.max(predicted_gain) / max(merit, 1e-300) < tolerance
+            # 差分の途中で光線が欠けると予測は意味を失う。大きな予測は実際に動かして確かめる。
+            # A ray lost within the difference spoils the prediction, so a large one is checked by real moves.
+            allowed = tolerance * max(merit, 1e-300)
+            stationary = not any(really_gains(j, step[j], allowed)
+                                 for j in np.flatnonzero(~(predicted_gain < allowed)))
     status = ("converged" if stationary else "stalled") if stopped else "iterations"
     mf = merit_function(cur, fields=fl, wavelengths=wls, rings=rings, efl_target=efl_target,
                         efl_weight=ew, field_weights=fw, pupil_fill=pupil_fill, device=device)
