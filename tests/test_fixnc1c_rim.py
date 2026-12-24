@@ -9,6 +9,7 @@ import pytest
 import optdraw as OD
 import raytrace as RT
 import raytrace3d as R3
+import telecentric as TC
 
 
 def _pupil_targets(ap, rings, fill):
@@ -185,6 +186,35 @@ def test_finite_trace_and_drawing_start_at_object(radius, ap, object_mm, field):
     np.testing.assert_array_equal([ray["points"][0] for ray in rays], np.tile(projected, (len(rays), 1)))
     expected = _front_stop_reference(targets, radius, 90.0, field, object_mm, RT.refractive_index("BK7"))
     np.testing.assert_allclose([ray["points"][-1][1] for ray in rays], expected[:, 1], atol=1e-9, rtol=0)
+
+
+@pytest.mark.parametrize("fill", [1.0, 1.0 - 1e-9, 0.999], ids=["rim", "near-rim", "inside"])
+@pytest.mark.parametrize("focal,mag,na_scale,field_y,rings", [
+    (100.0, -0.005, 0.3, 3.0, 3),
+    (50.0, -0.004, 0.7, 2.5, 6),
+    (90.0, -0.003, 0.45, -1.5, 5),
+    (120.0, -0.02, 0.2, -4.0, 4),
+    (50.0, -0.2, 0.7, 2.5, 4),
+    (200.0, -0.001, 0.7, 2.5, 4),
+])
+def test_converted_telecentric_trace_starts_at_object(focal, mag, na_scale, field_y, rings, fill):
+    na = na_scale * 12.5 / (focal * (1.0 + 1.0 / abs(mag)))
+    lens = TC.telecentric_lens("object", focal_mm=focal, magnification=mag, na_object=na)
+    system = R3.noncoaxial_system(lens)
+    rays = R3.noncoaxial_trace(system, fields=[(0.0, field_y)], rings=rings, pupil_fill=fill)["fields"][0]
+    valid = rays["valid"]
+    assert rays["n_rays"] > 0
+
+    # 処方の物体距離と視野から物点を求める / The prescription and field give the physical object point.
+    origin = [0.0, field_y, -lens["object_mm"]]
+    np.testing.assert_array_equal(rays["points"][valid, 0], np.tile(origin, (rays["n_rays"], 1)))
+    np.testing.assert_array_equal(rays["chief"]["points"][0], origin)
+
+    # 共軸追跡との互換性 / Preserve the coaxial validity mask and the traced vertices of valid rays.
+    coaxial = RT.ray_bundle(lens, field=field_y, rings=rings, pupil_fill=fill)
+    np.testing.assert_array_equal(valid, coaxial["valid"])
+    np.testing.assert_array_equal(rays["points"][valid, 1:], coaxial["points"][valid, 1:])
+    np.testing.assert_array_equal(rays["image_xy"], coaxial["image_xy"])
 
 
 @pytest.mark.parametrize("fill", [1.0, 1.0 - 1e-9], ids=["rim", "inside"])
