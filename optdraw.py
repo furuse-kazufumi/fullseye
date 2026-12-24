@@ -2151,7 +2151,8 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     引き出し線で置き、置けなかった名前は探す範囲を 2 倍に広げて(遠い所は 1 歩おき)また横切らない線で探す。それでも置けない
     名前だけ光線を横切る線も使い(部品の線はどの時も横切らない)、横切る本数の少ない置き場を選ぶ。
     置き直した名前は ``moved`` に挙げる。どの名前も重なっていなければ何も動かさない。置き直せない名前は
-    元の位置から上の普通のずらし方で置く(置き直せた名前はそのまま残す)。
+    元の位置から上の普通のずらし方で置く(置き直せた名前はそのまま残す。光線の束の中には置かず、引き出し線は
+    名前に近い面の端から引く)。
 
     同じ図なら必ず同じ配置になる(乱数も反復の打ち切りも使わない)。どの候補でもぶつかる名前があれば、
     *on_fail* = ``"raise"``(既定)なら ValueError で名前を挙げ、``"keep"`` なら元の位置のまま残して
@@ -2214,6 +2215,7 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     # 2 回まわす: 1 回目に置けなかった文字を、ほかの文字が動いた後でもう一度試す(置けるかどうかが
     # 文字の順に依らないように、PC-067 F1)
     todo = [i for i in movable if i not in anc_done]
+    bundles = _ray_bundles(ents) if anc else []
     for _round in (0, 1):
         failed = []
         for i in todo:
@@ -2263,10 +2265,16 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                     q = _text_box(cand)
                     if _text_conflicts(cand, q, others, segs, frame, clearance, gap):
                         continue
+                    if i in anc and bundles and _in_bundle(q, bundles):
+                        continue                        # 面の名前は光線の束の中に置かない(R102_FOLDED-3)
                     dist = math.hypot(cand["at"][0] - origin[0], cand["at"][1] - origin[1])
                     leader = None
                     if dist > leader_min * h and _sat_depth(old_box, q) == 0.0:
                         start = old_box.mean(axis=0)
+                        if i in anc:
+                            # 面の名前の引き出し線は、名前に近い面の端から引く(R102_FOLDED-3)
+                            c = q.mean(axis=0)
+                            start = min(anc[i][1], key=lambda p: float(np.hypot(*(p - c))))
                         end = _leader_end(q, start, q.mean(axis=0))
                         leader = [[float(start[0]), float(start[1])], [float(end[0]), float(end[1])]]
                         if any(_seg_hits_poly(leader[0], leader[1], _shrink_box(r, 0.15 * h)) for r in others):

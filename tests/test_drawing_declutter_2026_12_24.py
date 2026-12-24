@@ -49,10 +49,10 @@ def test_leaders_still_avoid_each_other_when_they_can():
     assert n <= 1
 
 
-def _epi(tilt, thick):
+def _epi(tilt, thick, t=30.0):
     import raytrace3d as R3
     return R3.noncoaxial_system([{"type": "plate", "thickness": thick, "n": "BK7", "tilt": (tilt, 0.0), "ap": 30.0,
-                                  "beamsplitter": 0.5, "branch": "transmit", "t": 30.0, "label": "BS"},
+                                  "beamsplitter": 0.5, "branch": "transmit", "t": t, "label": "BS"},
                                  {"R": 61.47, "t": 6.0, "n": "BK7", "ap": 12.5, "label": "L1"},
                                  {"R": -44.64, "t": 2.5, "n": "SF2", "label": "L2"},
                                  {"R": -129.94, "t": None, "n": 1.0}],
@@ -83,3 +83,14 @@ def test_the_segment_prefilter_keeps_every_segment_that_can_touch_the_box():
         full = [s for s in segs if OD._seg_hits_poly(s[0], s[1], box)]
         near = [s for s in OD._segs_near(segs, box) if OD._seg_hits_poly(s[0], s[1], box)]
         assert full == near
+
+
+def test_surface_names_that_fall_back_stay_out_of_the_ray_bundle():
+    # R102_FOLDED-3: 置き直せなかった面の名前が、普通のずらし方で光線の束の中に置かれていた。引き出し線も
+    # 面の途中(元の文字の中心)から出ていた
+    for args in ((-15.0, 2.0, 45.0), (-14.0, 2.5, 44.0), (10.0, 5.0, 45.0)):
+        d = OD.noncoaxial_drawing(_epi(*args), rotate_deg=270)
+        bundles = OD._ray_bundles(d["entities"])
+        for e in d["entities"]:
+            if e["type"] == "text" and str(e.get("tag", "")).startswith("label:"):
+                assert not OD._in_bundle(OD._text_box(e), bundles), (args, e["text"])
