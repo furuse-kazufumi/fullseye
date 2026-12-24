@@ -1389,6 +1389,18 @@ def _launch_stop_aimed(system, px, py, field, para, pupil_fill=1.0, wavelength_u
     return P, D, opl0, ok
 
 
+def _start_at_object(system, field, tr, opl0):
+    """レンズの近くから打ち出した光線の始点を物点へ戻す(``tr`` と ``opl0`` を書き換える)。
+
+    Report rays of a finite object that were launched near the lens from the object point (changes both in place).
+    """
+    if system["object_mm"] != INF:
+        moved = opl0 != 0.0
+        tr["points"][moved, 0] = (0.0, field, -system["object_mm"])
+        tr["opl"][moved] += opl0[moved]
+        opl0[moved] = 0.0
+
+
 def _launch_shift(hit, xp):
     """旧始点の背後にある交点の手前へ戻す距離 / Signed launch shift to just before a hit behind the old origin."""
     return xp.where(xp.isfinite(hit) & (hit < -1e-9), hit - 1.0, 0.0)
@@ -1575,7 +1587,16 @@ def _stop_xy(system, tr):
 
 
 def _no_apertures(system):
-    return dict(system, surfaces=[dict(s, ap=None) for s in system["surfaces"]])
+    """開口の無い写し。``zernike_sag`` は ``ap`` で割るので、その面だけは開口を広げ、同じ形になる係数にする。
+
+    A copy without apertures. ``zernike_sag`` is normalised by ``ap``: such a surface gets a much wider aperture
+    and the coefficients that keep its shape (powers of two, so the sag stays the same to the last bit).
+    """
+    wide = 2.0 ** 20
+    return dict(system, surfaces=[
+        dict(s, ap=None) if "zernike_sag" not in s else
+        dict(s, ap=s["ap"] * wide, zernike_sag=tuple(a * wide * wide for a in s["zernike_sag"]))
+        for s in system["surfaces"]])
 
 
 def _aim_at_stop(system, targets, field, para, guess, centre, wavelength_um=None):
@@ -1723,6 +1744,7 @@ def chief_ray(system, field=None, wavelength_um=None, image_mm=None):
         P, D, opl0 = _launch(system, np.array([dpx]), np.array([dpy]), field, para)
         aimed = np.ones(1, bool)
     tr = trace_rays(system, P, D, wavelength_um=wavelength_um, image_mm=image_mm)
+    _start_at_object(system, field, tr, opl0)
     ok = bool(tr["valid"][0]) and bool(aimed[0])
     return {"image_x": float(tr["points"][0, -1, 0]) if ok else float("nan"),
             "image_y": float(tr["points"][0, -1, 1]) if ok else float("nan"),
@@ -1867,6 +1889,7 @@ def ray_bundle(system, field=None, rings=8, wavelength_um=None, image_mm=None, k
         la_x, la_y = np.append(qx, 0.0), np.append(qy, 0.0)        # the unvignetted chief ray goes last
     P, D, opl0, aimed, res = _launch_pupil(system, la_x, la_y, field, para, pupil_fill, wavelength_um, aim)
     tr = trace_rays(system, P, D, wavelength_um=wavelength_um, image_mm=image_mm)
+    _start_at_object(system, field, tr, opl0)
     tr["valid"] &= aimed
     tr["points"][~aimed] = np.nan
     img = _exit_angles_arcmin(tr) if system.get("afocal") else tr["points"][:, -1, :2]
