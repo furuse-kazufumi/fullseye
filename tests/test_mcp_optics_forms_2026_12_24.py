@@ -4,9 +4,11 @@ import json
 import numpy as np
 import pytest
 
+import fullseye.mcp.server as server
 import raytrace as RT
 from fullseye.mcp.catalog import Catalog
 from fullseye.mcp.handles import HandleStore
+from fullseye.mcp.opworker import decode_tree, encode_tree
 from fullseye.mcp.server import call_tool
 
 
@@ -87,3 +89,82 @@ def test_a_refused_aim_is_not_echoed_at_full_length(env, aim):
 def test_a_huge_integer_in_a_coating_is_refused_without_an_overflow(env, coating):
     sc = _apply(env, "surface_reflectance", {"coating": coating}, handle=False)["structuredContent"]
     assert sc.get("valid") is False and "layer list" in sc["errors"][0]["detail"]
+
+
+NAN, INF = float("nan"), float("inf")
+
+
+@pytest.mark.parametrize("value", [np.float64(NAN), np.float64(INF), np.float64(-INF), np.float64(1.5), NAN, INF, 1.5,
+                                   np.complex128(complex(1.5, NAN)), complex(0.5, -INF), np.float32(NAN)], ids=repr)
+def test_every_scalar_survives_the_worker_boundary(tmp_path, value):
+    """np.float64 / np.complex128 are Python floats / complexes whose repr is not a number under numpy 2."""
+    node = json.loads(json.dumps(encode_tree({"v": value}, str(tmp_path)), allow_nan=False))
+    np.testing.assert_equal(decode_tree(node, str(tmp_path))["v"], value)
+
+
+@pytest.mark.parametrize("coatings", [{"R": 1}, {"0": {"R": 1}}])
+def test_a_perfect_mirror_coating_gives_the_table_with_its_undefined_ratios_as_null(env, coatings):
+    r = _apply(env, "ghost_analysis", {"coatings": coatings})
+    st = r["structuredContent"]["stages"][0]
+    json.dumps(r["structuredContent"], allow_nan=False)
+    assert st["status"] == "ok"
+    assert st["value"]["ghosts"][0]["energy_ratio"] is None and "energy_ratio" in st["non_finite"]
+    assert st["value"]["ghosts"][0]["R_i"] == 1.0
+
+
+def _with_result(monkeypatch, env, op, payload):
+    """The answer the client gets when the worker returns *payload* for *op*."""
+    real = server._run_isolated_stage
+
+    def fake(edge, args, params):
+        value, info = real(edge, args, params)
+        return (payload if edge["op"] == op else value), info
+    monkeypatch.setattr(server, "_run_isolated_stage", fake)
+    r = _apply(env, op, {})
+    json.dumps(r["structuredContent"], allow_nan=False)
+    return r, r["structuredContent"]["stages"][0]
+
+
+@pytest.mark.parametrize("rows, only_nan", [([[0.0, NAN], [2.0, 3.0]], True), ([[NAN, NAN], [NAN, NAN]], True),
+                                            ([[0.0, INF], [2.0, 3.0]], False), ([[0.0, -INF], [2.0, 3.0]], False),
+                                            ([[NAN, INF], [2.0, 3.0]], False)],
+                         ids=["nan", "all-nan", "inf", "minus-inf", "nan-and-inf"])
+@pytest.mark.parametrize("op", ["ray_fan", "spot_diagram"])
+def test_nan_passes_only_for_the_op_that_documents_it_and_infinity_never(monkeypatch, env, op, rows, only_nan):
+    _, st = _with_result(monkeypatch, env, op, np.array(rows))
+    if op == "ray_fan" and only_nan:
+        assert st["status"] == "ok" and "NaN" in st["value_null"]
+        assert [[x is None for x in row] for row in st["value"]] == np.isnan(np.array(rows)).tolist()
+    else:
+        assert st["status"] == "failed" and st["reason"] == "invalid_output" and "value" not in st
+
+
+def test_a_long_fan_does_not_announce_nulls_that_are_not_listed(env):
+    text = _apply(env, "ray_fan", {"field": 5.0, "n": 200})["content"][0]["text"]
+    assert "shape=[200, 2]" in text and "nonfinite=" in text
+    assert "null below" not in text and "values =" not in text
+    short = _apply(env, "ray_fan", {"field": 5.0})["content"][0]["text"]
+    assert "(null below)" in short and "null" in short.split("values =")[1]
+
+
+@pytest.mark.parametrize("coating", [True, "../x", "C:/x", [["MGF2", True]], [["../x", 1.0]], {"R": 0.5, "extra": 1}, {},
+                                     {"R": True}, {"quarter_wave": "../x"}, {"0": "MGF2"},
+                                     {"quarter_wave": "MGF2", "design_wavelength_um": 0.0}], ids=repr)
+def test_a_hostile_or_misplaced_coating_is_refused_before_the_op_runs(env, coating):
+    sc = _apply(env, "surface_reflectance", {"coating": coating}, handle=False)["structuredContent"]
+    assert sc.get("valid") is False and "layer list" in sc["errors"][0]["detail"]
+
+
+def test_a_record_key_must_be_a_decimal_number(env):
+    sc = _apply(env, "ghost_analysis", {"coatings": {"\u00b2": "MGF2"}})["structuredContent"]
+    assert sc.get("valid") is False and "record index" in sc["errors"][0]["detail"]
+    import raytrace3d as R3
+    with pytest.raises(ValueError, match="not a surface record index"):
+        R3.ghost_analysis(R3.noncoaxial_example(), coatings={"\u00b2": "MGF2"})
+
+
+def test_too_many_layers_are_refused_with_the_limit(env):
+    layers = [["MGF2", 1.0]] * (server._ISOLATED_MAX_ELEMENTS + 1)
+    sc = _apply(env, "surface_reflectance", {"coating": layers}, handle=False)["structuredContent"]
+    assert sc.get("valid") is False
+    assert "at most %d layers" % server._ISOLATED_MAX_ELEMENTS in sc["errors"][0]["detail"]

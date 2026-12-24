@@ -1626,7 +1626,7 @@ def _coatings_arg(sysd, coatings, op):
         raise ValueError("%s: coatings must be a coating spec or {record index: coating}" % op)
     out = {}
     for k, v in coatings.items():
-        if isinstance(k, str) and k.isdigit():
+        if isinstance(k, str) and k.isdecimal():
             k = int(k)
         if not isinstance(k, (int, np.integer)) or not 0 <= int(k) < len(sysd["records"]) or \
                 sysd["records"][int(k)]["kind"] != "surface":

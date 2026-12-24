@@ -104,9 +104,11 @@ def encode_tree(value, folder: str, _depth: int = 0, _counter: list | None = Non
     if isinstance(value, int):
         return value if -(2 ** 53) <= value <= 2 ** 53 else {"t": "i", "v": str(value)}
     if isinstance(value, float):
-        return {"t": "f", "v": repr(value)} if value != value or value in (float("inf"), float("-inf")) else value
+        # np.float64 も float なのでここへ来る。その repr は "np.float64(nan)" で、読み手は数に戻せない。
+        # np.float64 is a float and lands here; its repr is "np.float64(nan)", which the reader cannot parse.
+        return value if math.isfinite(value) else {"t": "f", "v": repr(float(value))}
     if isinstance(value, complex):
-        return {"t": "c", "v": [repr(value.real), repr(value.imag)]}
+        return {"t": "c", "v": [repr(float(value.real)), repr(float(value.imag))]}
     if isinstance(value, np.generic):
         if value.dtype.kind not in _NUMERIC_KINDS:
             raise TypeError("unsupported numpy scalar dtype %s" % value.dtype)

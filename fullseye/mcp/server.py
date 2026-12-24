@@ -1692,8 +1692,9 @@ _AIM_MODES = ("paraxial", "stop")
 _COATING_PARAMS = frozenset({("surface_reflectance", "coating"), ("ghost_analysis", "coatings"),
                              ("ghost_image", "coatings")})
 _COATING_FORMS = ('None, "bare", a material name (a quarter-wave layer, e.g. "MGF2"), a layer list '
-                  '[["MGF2", 100.0], ...] (material, thickness in nm, from the incident side), {"R": r} with r in 0 .. 1, '
-                  'or {"quarter_wave": material, "design_wavelength_um": w}')
+                  '[["MGF2", 100.0], ...] (material, thickness in nm, from the incident side, at most %d layers), '
+                  '{"R": r} with r in 0 .. 1, or {"quarter_wave": material, "design_wavelength_um": w}'
+                  % _ISOLATED_MAX_ELEMENTS)
 
 
 def _coating_problem(value, per_record: bool) -> bool:
@@ -1726,7 +1727,7 @@ def _coating_problem(value, per_record: bool) -> bool:
     if one(value):
         return False
     if per_record and isinstance(value, dict) and value:
-        return not all(isinstance(k, str) and k.isdigit() and one(v) for k, v in value.items())
+        return not all(isinstance(k, str) and k.isdecimal() and one(v) for k, v in value.items())
     return True
 
 
@@ -1990,13 +1991,16 @@ def _array_lines(out: np.ndarray, sort: str) -> list[str]:
     (lighting_sweep の角度とコントラストの組が本文から読めない)。handle は呼ぶ側が、残る物にだけ書き足す。"""
     head = "%s shape=%s" % (sort, list(out.shape))
     numeric = out.dtype.kind in "biuf"
-    finite = out[np.isfinite(out)] if numeric and out.dtype.kind == "f" else out
+    listed = numeric and 0 < out.size <= _ARRAY_TEXT_MAX_VALUES
+    finite = out
+    if out.dtype.kind == "f" and not np.isfinite(out).all():
+        finite = out[np.isfinite(out)]
     if numeric and finite.size:
         head += " min=%.6g max=%.6g" % (float(finite.min()), float(finite.max()))
-    if numeric and finite.size < out.size:
-        head += " nonfinite=%d (null below)" % (out.size - finite.size)     # R077-MCP: ray_fan の NaN の行
+    if numeric and finite.size < out.size:                                  # R077-MCP: ray_fan の NaN の行
+        head += " nonfinite=%d%s" % (out.size - finite.size, " (null below)" if listed else "")
     lines = [head]
-    if numeric and 0 < out.size <= _ARRAY_TEXT_MAX_VALUES:
+    if listed:
         lines.append("values = %s" % json.dumps(_nan_as_null(np.round(out.astype(np.float64), 6).tolist()),
                                                 separators=(",", ":")))
     return lines
