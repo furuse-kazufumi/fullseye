@@ -5,6 +5,20 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+### MCP: an off-axis `ray_fan`, and the coating and aim forms of the optics ops
+
+- `ray_fan` through `fullseye_apply` / `fullseye_pipeline` failed with `invalid_output` for any field
+  where a ray of the fan is vignetted, though the op documents NaN for such a ray. The NaN rows now come
+  back, written as `null` in the JSON (`value_null` says so); an infinite value is still refused.
+- `surface_reflectance.coating` and `ghost_analysis` / `ghost_image.coatings` were checked as numbers, so
+  every form the ops take (a material name, a layer list `[["MGF2", 100.0], ...]`, `{"R": r}`,
+  `{"quarter_wave": ...}`) was refused, with a message naming numbers, which the ops do not take. They now
+  take those forms, and a wrong one is refused with the list of forms.
+- The `aim` of `ray_fan`, `ray_bundle`, `spot_diagram`, `spot_stats` and `opd_samples` takes
+  `"paraxial"` or `"stop"` (it was checked as a number too).
+
 ## 1.3.1 — 2026-12-21
 
 ### `fullseye ops`: a search looks in every tier
