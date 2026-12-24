@@ -624,6 +624,8 @@ def show_image(image, title=None, window=None, place=None):
     ndarray
         The same picture, unchanged.
     """
+    if hasattr(image, "shape") and 0 in image.shape:             # like every op: with a screen and without
+        raise ValueError("show_image: the image is empty (%s)" % " x ".join(map(str, image.shape)))
     try:
         answer = show(image, title, window=window, place=place, label=title)
     except (TypeError, ValueError, OSError) as exc:

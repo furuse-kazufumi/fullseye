@@ -489,6 +489,11 @@ def test_names_from_elsewhere_lead_to_show(capsys):
 # --------------------------------------------------------------------------- #
 # no surprise
 # --------------------------------------------------------------------------- #
+def test_show_image_refuses_an_empty_picture_with_and_without_a_screen():
+    with pytest.raises(ValueError, match="empty"):
+        view.show_image(np.zeros((0, 5)))
+
+
 def test_no_window_without_a_screen(monkeypatch, tmp_path, capsys):
     import fullseye
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))      # no viewer belongs to this folder
