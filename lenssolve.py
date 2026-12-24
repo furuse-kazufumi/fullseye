@@ -249,8 +249,7 @@ def _fno_curve(ctx, i):
 
 
 def _extent_ok(s, c):
-    k = s["k"]
-    return not (c != 0.0 and k > -1.0 and s["ap"] is not None and (1.0 + k) * (s["ap"] * c) ** 2 > 1.0)
+    return c == 0.0 or not RT._outside_conic(s["ap"], 1.0 / c, s["k"])
 
 
 def _solve_fno(ctx, i, rule, s, extra=0.0):
@@ -481,7 +480,7 @@ def _resolve(system):
         raise ValueError("the solves did not settle after %d sweeps (last change %.3g); a solve in front of the stop "
                          "feeds back on the marginal ray" % (_MAX_SWEEPS, moved))
     for i, w in enumerate(work):
-        if w["R"] != INF and w["k"] > -1.0 and w["ap"] is not None and (1.0 + w["k"]) * (w["ap"] / w["R"]) ** 2 > 1.0:
+        if RT._outside_conic(w["ap"], w["R"], w["k"]):
             raise ValueError("surface %d: semi-aperture %.3g exceeds the conic's extent for the solved R=%.6g"
                              % (i, w["ap"], w["R"]))
     rows = _report(system, work, rules, info)

@@ -244,7 +244,7 @@ def _surface_record(s, i, wl, op):
             raise ValueError("%s: element %d: at most 8 aspheric coefficients" % (op, i))
         while asph and asph[-1] == 0.0:
             asph = asph[:-1]
-    if math.isfinite(R) and k > -1.0 and ap is not None and (1.0 + k) * (ap / R) ** 2 > 1.0:
+    if RT._outside_conic(ap, R, k):
         raise ValueError("%s: element %d: semi-aperture %.3g exceeds the conic's extent for R=%.3g" % (op, i, ap, R))
     t = s.get("t", None)
     t = None if t is None else _num(t, "element %d t" % i, op, nonneg=True)
