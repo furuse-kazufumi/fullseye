@@ -2954,18 +2954,18 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
 
 def _warn_call_fallbacks(name, mark, *, stacklevel):
     """呼び出しの劣化を一度に通知する。 / Report all fallbacks from one call together."""
-    events = _bs.events_since(mark)
-    if not events:
+    fallbacks = _bs.events_since(mark)
+    if not fallbacks:
         return
-    if all(_bs._is_dtype_conversion(event["error"]) for event in events):
+    if all(_bs._is_dtype_conversion(event["error"]) for event in fallbacks):
         # 通常の型変換には中立の文面を使う。 / Use neutral wording for ordinary conversions.
-        details = "; ".join(event["error"].split("dtype_converted:", 1)[1].strip() for event in events)
+        details = "; ".join(event["error"].split("dtype_converted:", 1)[1].strip() for event in fallbacks)
         warnings.warn("fullseye: %r input converted (%s); use fullseye.apply(img, %r, "
                       "on_error='raise') to refuse integer input." % (name, details, name),
                       FullseyeFallbackWarning, stacklevel=stacklevel)
     else:
         warnings.warn("fullseye: %r degraded to a fallback (%s)"
-                      % (name, "; ".join(event["error"] for event in events)),
+                      % (name, "; ".join(event["error"] for event in fallbacks)),
                       FullseyeFallbackWarning, stacklevel=stacklevel)
 
 
