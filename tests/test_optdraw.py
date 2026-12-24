@@ -381,6 +381,26 @@ def test_folded_layout_path_length_and_fold_angle_match_the_closed_form():
     assert len(OD.noncoaxial_drawing(p)["values"]["fold_angles_deg"]) == 2
 
 
+@pytest.mark.parametrize("ap", [25.0, 28.0])
+def test_a_deep_concave_face_ends_at_its_semi_diameter_and_gets_a_flat_rim(ap):
+    """後面で光線が前面の球の半径(30 mm)より外を通るレンズ。外径は前面の球の端を越えるが、図は描ける。
+
+    The rays cross the rear face outside the 30 mm radius of the front sphere, so the outer diameter of the lens lies
+    beyond the end of that sphere. The curve stops at the semi-diameter and a flat rim continues it.
+    """
+    s = RT.lens_system([{"R": -30.0, "t": 4.0, "n": 1.5168, "ap": ap}, {"R": -60.0, "t": None, "n": 1.0}], stop=0)
+    d = OD.noncoaxial_drawing(s)
+    front, rear = d["values"]["surfaces"]
+    assert front["semi_diameter"] == ap and front["outer_radius"] == rear["outer_radius"] > 30.0
+    ents = OD.svg_entities(OD.drawing_svg(d))["entities"]
+    p = np.asarray([e for e in ents if e.get("tag") == "surface:0"][0]["points"])
+    z, y = p[:, 0], np.abs(p[:, 1])
+    curve = y <= ap + 1e-6
+    assert (~curve).sum() == 2 and abs(y.max() - front["outer_radius"]) < 1e-5
+    assert np.max(np.abs(z[curve] - _sag(-30.0, 0.0, y[curve]))) < 1e-5
+    assert np.max(np.abs(z[~curve] - _sag(-30.0, 0.0, ap))) < 1e-5
+
+
 def test_probe_a_shifted_mirror_vertex_breaks_the_readback():
     import raytrace3d as R3
     s3 = R3.noncoaxial_example("folded_singlet")

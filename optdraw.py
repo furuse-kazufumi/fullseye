@@ -1661,6 +1661,12 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         yy = np.linspace(-rmax, rmax, npf)
         c = 0.0 if r["R"] == RT.INF else 1.0 / r["R"]
         zz = RT._sag(yy * yy, c, r["k"], r["asph"])
+        if rmax > sd[k] and not np.all(np.isfinite(zz)):
+            # 外径が曲面の端を越える面は、曲線を有効半径で止め、その外を平らな縁にする(lens_section_drawing と同じ形)。
+            # Where the outer radius lies beyond the end of the conic, the curve stops at the semi-diameter and the rim
+            # is flat, as in lens_section_drawing.
+            yy[1:-1] = np.linspace(-sd[k], sd[k], npf - 2)
+            zz = RT._sag(np.minimum(np.abs(yy), sd[k]) ** 2, c, r["k"], r["asph"])
         if not np.all(np.isfinite(zz)):
             raise ValueError("%s: record %d sag is not finite inside its semi-diameter" % (op, k))
         loc = np.zeros((npf, 3))
