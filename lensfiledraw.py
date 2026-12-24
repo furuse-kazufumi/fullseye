@@ -175,12 +175,13 @@ def lens_file_drawing(source=None, kind: str = "section", fields=None, wavelengt
     *format* ``"svg"`` or ``"dxf"`` adds the written text as ``text``; *path* writes the file by its extension
     (``.svg``, ``.dxf``, ``.png`` at *dpi*; PNG needs matplotlib).
 
-    Returns ``{"kind": "lens_file_drawing", "drawing", "drawing_op", "source", "encoding", "name", "noncoaxial",
+    Returns ``{"kind": "lens_file_drawing", "drawing", "drawing_op", "system", "source", "encoding", "name", "noncoaxial",
     "fields", "wavelength_um", "configuration", "n_configurations", "approximate", "notes", "report"}`` plus
     ``text`` / ``path`` when asked. ``fields`` lists the drawn fields as the file gives them (``x``, ``y``, the
     value the drawing used); ``notes`` holds every reader note and everything the drawing did not apply, the same
     lines that are written under the drawing; ``report`` is the reader's keyword inventory (read / ignored /
-    unsupported).
+    unsupported); ``system`` is the system the drawing was made from (the configuration asked for; a folded one when
+    the file has coordinate breaks or mirrors), for ``lens_outline``, ``optics_export`` and the other system ops.
 
     Example::
 
@@ -269,6 +270,8 @@ def lens_file_drawing(source=None, kind: str = "section", fields=None, wavelengt
         notes.append("THE FILE'S VIGNETTING FACTORS ARE NOT APPLIED: THE DRAWN RAYS FILL THE STOP")
     if ncfg > 1:
         notes.append("CONFIGURATION %d OF %d" % (cfg + 1, ncfg))
+    if title is not None and not isinstance(title, str):
+        raise ValueError("%s: title must be a text or None, got %r" % (op, title))     # R120_LENSDRAW-10
     if title is None:
         t = _ascii_title(p["name"])
         if t is None and p["name"]:
@@ -304,7 +307,7 @@ def lens_file_drawing(source=None, kind: str = "section", fields=None, wavelengt
                                                                          "IS" if nvig == 1 else "ARE"))
     _add_notes(d, notes)
 
-    out = {"kind": "lens_file_drawing", "drawing": d, "drawing_op": dop, "source": p["source"],
+    out = {"kind": "lens_file_drawing", "drawing": d, "drawing_op": dop, "system": sysd, "source": p["source"],
            "encoding": p["encoding"], "name": p["name"], "noncoaxial": nc, "fields": flds,
            "wavelength_um": float(p["wavelengths"][wi]["um"]), "configuration": cfg, "n_configurations": ncfg,
            "approximate": bool(p["approximate"]), "notes": list(notes), "report": p["report"]}
