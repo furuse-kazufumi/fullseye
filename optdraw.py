@@ -1899,25 +1899,88 @@ _DESCENDERS = frozenset("gjpqy()[]{}|,;_")
 _DESCENT_EM = 0.24
 
 
-def _title_em(ch):
+#: DejaVu Sans Mono(図の文字の既定のフォント、matplotlib に同梱)が持つ字の範囲(16 進、``a-b`` か ``a``)。
+#: 題名の字が全部この中なら、題名はこのフォントで等幅に描かれる。1 字でも外なら、字を全部持つ別のフォント
+#: (多くは字送りが字ごとに違う和文・汎用のフォント)で題名全体が描かれる(``drawing_raster``)。
+_MONO_RANGES = (
+    "20-7e a0-1c3 1cd-1e3 1e6-1f0 1f4-1f6 1f8-1f9 1fc-221 224-241 243-245 24c-24d 250-2b9 2bb-2c1 2c6-2c9 "
+    "2cc-2d3 2d6-2de 2e0-2e9 2ee 2f3 300-33f 343 358 361 374-377 37a-37f 384-38a 38c 38e-3a1 3a3-3ce 3d0-3e1 "
+    "3f0-45f 462-463 472-473 490-49b 4a2-4a5 4aa-4b3 4ba-4bb 4c0-4c4 4c7-4c8 4cb-4cc 4cf-4f9 510-511 51a-51d "
+    "531-556 559-55f 561-587 589-58a 606-607 609-60a 60c 615 61b 61f 621-63a 640-655 65a 660-66d 674 679-67b "
+    "67e-680 683-684 686-687 691 698 6a4 6a9 6af 6be 6cc 6f0-6f9 e3f e81-e82 e84 e87-e88 e8a e8d e94-e97 "
+    "e99-e9f ea1-ea3 ea5 ea7 eaa-eab ead-eb9 ebb-ebc ec8-ecd 10d0-10fc 1d02 1d08-1d09 1d14 1d16-1d17 "
+    "1d1d-1d1f 1d2c-1d2e 1d30-1d3c 1d3e-1d5b 1d62-1d65 1d77-1d78 1d7b 1d85 1d9b-1db7 1db9-1dbf 1e00-1e13 "
+    "1e18-1e2d 1e30-1e4d 1e54-1e63 1e68-1e79 1e7c-1e99 1e9b 1e9f-1ea1 1eac-1ead 1eb0-1eb1 1eb6-1eb9 1ebc-1ebd "
+    "1ec6-1ec7 1eca-1ecd 1ed8-1edd 1ee0-1ee5 1ee8-1eeb 1eee-1ef5 1ef8-1ef9 1f00-1f15 1f18-1f1d 1f20-1f45 "
+    "1f48-1f4d 1f50-1f57 1f59 1f5b 1f5d 1f5f-1f7d 1f80-1fb4 1fb6-1fc4 1fc6-1fd3 1fd6-1fdb 1fdd-1fef 1ff2-1ff4 "
+    "1ff6-1ffe 2000-200a 2010-2023 2026 202f-2037 2039-203a 203c-203f 2045-2049 204b 205f 2070-2071 2074-208e "
+    "2090-209c 20a0-20b5 20b8-20ba 20bd 2102 2105 210d-210f 2115-2117 2119-211a 211d 2122 2124 2126 212a-212b "
+    "212e 2148 2150-2151 2153-215f 2189 2190-2213 2215 2217-2220 2223 2227-222d 2234-223d 2241-2269 226d-228b "
+    "228d-22a5 22b2-22b5 22b8 22c2-22c6 22cd-22d1 22da-22e9 22ef 2300-2306 2308-2315 2318-2319 231c-2321 "
+    "2325-2328 232b 2335-237a 237d 2380-2383 2388-238b 2395 239b-23ae 23ce-23cf 2423 2500-262f 2638-268b "
+    "2690-269c 26a0-26a1 26b0-26b1 2701-2704 2706-2709 270c-2727 2729-274b 274d 274f-2752 2756 2758-275e "
+    "2761-2775 2794 2798-27af 27b1-27be 27c2 27c5-27c6 27dc 27e0 27e6-27eb 27f5-27f7 2987-2988 2997-2998 29eb "
+    "29fa-29fb 2a00 2a2f 2a6a-2a6b 2b05-2b0d 2b12-2b1a 2c64 2c6d-2c70 2c75-2c77 2c79-2c7a 2c7c-2c7f 2e18 2e1f "
+    "2e22-2e25 2e2e a708-a716 a71b-a71f a722-a727 a789-a78e a790-a791 a7aa a7f8-a7f9 f6c5 fb01-fb02 fb52-fb81 "
+    "fb8a-fb95 fb9e-fb9f fbaa-fbad fbe8-fbe9 fbfc-fbff fe70-fe74 fe76-fefc feff fff9-fffd 1d55a 1d670-1d6a3 "
+    "1d7f6-1d7ff ")
+_MONO = None
+
+
+def _in_mono(ch):
+    global _MONO
+    if _MONO is None:
+        import bisect
+        lo, hi = [], []
+        for w in _MONO_RANGES.split():
+            a, _, b = w.partition("-")
+            lo.append(int(a, 16))
+            hi.append(int(b or a, 16))
+        _MONO = (bisect, lo, hi)
+    bisect, lo, hi = _MONO
+    k = bisect.bisect_right(lo, ord(ch)) - 1
+    return k >= 0 and ord(ch) <= hi[k]
+
+
+#: 字送りが字ごとに違う汎用のフォントの ASCII の字送り(em、Helvetica の字幅、32〜126)。和文のフォントの英字は
+#: これより広いことがあり(DejaVu Sans の m は 1.17 倍)、半角が 0.5 em の等幅のこともあるので、使う時は
+#: ``max(0.5, 1.18 × 値)`` にする。
+_PROP_ASCII = (
+    0.278, 0.278, 0.355, 0.556, 0.556, 0.889, 0.667, 0.191, 0.333, 0.333, 0.389, 0.584, 0.278, 0.333, 0.278, 0.278,
+    0.556, 0.556, 0.556, 0.556, 0.556, 0.556, 0.556, 0.556, 0.556, 0.556, 0.278, 0.278, 0.584, 0.584, 0.584, 0.556,
+    1.015, 0.667, 0.667, 0.722, 0.722, 0.667, 0.611, 0.778, 0.722, 0.278, 0.500, 0.667, 0.556, 0.833, 0.722, 0.778,
+    0.667, 0.778, 0.722, 0.667, 0.611, 0.722, 0.667, 0.944, 0.667, 0.667, 0.611, 0.278, 0.278, 0.278, 0.469, 0.556,
+    0.333, 0.556, 0.556, 0.500, 0.556, 0.556, 0.278, 0.556, 0.556, 0.222, 0.222, 0.500, 0.222, 0.833, 0.556, 0.556,
+    0.556, 0.556, 0.333, 0.500, 0.278, 0.556, 0.500, 0.722, 0.500, 0.500, 0.500, 0.334, 0.260, 0.334, 0.584)
+
+
+def _title_em(ch, mono=True):
     """表題の 1 字の字送りの見積もり(em)。
 
-    - 全角・幅広の字(漢字・かな・全角記号。東アジアの幅の類 W・F)は 1 em。
-    - 結合する印(アクセントなど)は 0。
-    - 英数字と、等幅のフォント(DejaVu Sans Mono など)が持つ字(ラテン文字の拡張・ギリシャ文字・キリル文字)、
-      半角カナは等幅の字送り(``CHAR_W`` × ``CAP_EM`` = 0.6 em)。
-    - それ以外(⌀・∅ などの記号。等幅のフォントに無く、字送りの広いフォントで描かれることがある)は 1 em。
+    *mono* = 題名の字が全部 DejaVu Sans Mono にある(題名はそのフォントで描かれる):
+      結合する印は 0、全角・幅広の字(東アジアの幅の類 W・F)は 1 em、ほかは等幅の字送り
+      (``CHAR_W`` × ``CAP_EM`` = 0.6 em。⌀・∞・→ などの記号とギリシャ文字・キリル文字も)。
+    *mono* でない(題名全体が別のフォントで描かれる。字送りはフォントで違うので、広い方に見積もる):
+      全角・幅広の字は 1 em、結合する印は 0、ASCII は ``max(0.5, 1.18 × Helvetica の字幅)``(W 1.11、M 0.98)、
+      ラテン文字の拡張・ギリシャ文字・キリル文字は 0.75 em、タイ文字・ラオ文字の字は 0.65 em、半角カナは 0.6 em、
+      それ以外(記号など)は 1 em。
     """
     import unicodedata
     o = ord(ch)
-    if o < 128:
-        return CHAR_W * CAP_EM
-    if unicodedata.east_asian_width(ch) in ("W", "F"):
-        return 1.0
     cat = unicodedata.category(ch)
     if cat[0] == "M":
         return 0.0
-    if (cat[0] in ("L", "N") and (0x00A0 <= o <= 0x052F or 0x1E00 <= o <= 0x1FFF)) or 0xFF61 <= o <= 0xFFDC:
+    if unicodedata.east_asian_width(ch) in ("W", "F"):
+        return 1.0
+    if mono:
+        return CHAR_W * CAP_EM
+    if 32 <= o < 127:
+        return max(0.5, 1.18 * _PROP_ASCII[o - 32])
+    if cat[0] in ("L", "N") and (0x00A0 <= o <= 0x052F or 0x1E00 <= o <= 0x1FFF):
+        return 0.75
+    if cat[0] in ("L", "N") and 0x0E00 <= o <= 0x0EFF:
+        return 0.65
+    if 0xFF61 <= o <= 0xFFDC or o < 32:
         return CHAR_W * CAP_EM
     return 1.0
 
@@ -1927,9 +1990,12 @@ def _fit_height(text, height, width):
 
     収まる題名は *height* のまま返すので、今までの図は変わらない。
     """
-    # 描くフォントの字送りは等幅の見積もりより広いことがある(等幅のフォントに無い字は別のフォントで描かれる、
-    # 画素への丸め)。字の類ごとに見積もり、さらに 3 % の余裕を取る(PC-066 L-4、PC-068 FOLDED-4)
-    em = sum(_title_em(ch) for ch in str(text))
+    # 字が全部等幅のフォントにあれば等幅の字送り、1 字でも無ければ題名全体を描く別のフォントの広い方の字送りで
+    # 見積もり(R102_FOLDED-5)、画素への丸めの分の 3 % の余裕を取る(L-4、R100_FOLDED-4)
+    import unicodedata
+    text = str(text)
+    mono = all(_in_mono(ch) or unicodedata.category(ch)[0] == "M" for ch in text)
+    em = sum(_title_em(ch, mono) for ch in text)
     tw = 1.03 * em * height / CAP_EM
     return height if tw <= width else height * width / tw
 

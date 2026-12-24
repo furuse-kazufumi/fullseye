@@ -643,3 +643,34 @@ def test_an_angle_text_moved_off_its_arc_has_no_other_line_between_or_is_linked(
             assert m["leader"] is not None, m["text"]
             c = np.asarray(arc[0]["center"])
             assert np.linalg.norm(np.asarray(m["leader"][0]) - c) == pytest.approx(arc[0]["r"])
+
+
+@pytest.mark.parametrize("title", ["\u2300\u2205\u221e\u2248\u2260" * 13, "\u221a\u2211\u222b\u2202\u2206\u2192\u2190\u2191\u22a5" * 7])
+def test_a_title_of_symbols_the_monospace_font_has_is_not_shrunk_more_than_letters(title):
+    # R102_FOLDED-5 (a): 等幅のフォントにある記号は 0.6 em で描かれるのに 1 em と見て、収まる題を縮めすぎた
+    h = _name_entity(OD.lens_element_drawing(_cooke(), element=0, title=title))["height"]
+    h_latin = _name_entity(OD.lens_element_drawing(_cooke(), element=0, title="A" * len(title)))["height"]
+    assert h == pytest.approx(h_latin)
+
+
+def test_a_title_drawn_in_a_fallback_font_is_estimated_with_its_wider_letters():
+    # R102_FOLDED-5 (b): 題全体が和文などの別のフォントで描かれる時、幅の広い英大文字を 0.6 em と見て、
+    # 'WIDE MIRROR WINDOW MMWW ' の 63 字 + 1 字の漢字が枠から 11〜15 mm はみ出した
+    for ch, least in (("W", 0.944), ("M", 0.833), ("m", 0.974), ("i", 0.5)):
+        assert OD._title_em(ch, mono=False) >= least
+    assert OD._title_em("W", mono=True) == pytest.approx(0.6)
+    title = ("WIDE MIRROR WINDOW MMWW " * 3)[:63] + "\u56f3"
+    d = OD.lens_element_drawing(_cooke(), element=0, title=title)
+    name = _name_entity(d)
+    frame = next(e for e in d["entities"] if e.get("tag") == "titleblock")
+    right = max(p[0] for p in frame["points"])
+    ImageFont = pytest.importorskip("PIL.ImageFont")
+    found = [p for p in (_find_font(f) for f in ("meiryo.ttc", "YuGothM.ttc", "msgothic.ttc", "NotoSansCJK-Regular.ttc",
+                                                  "ipagp.ttf", "ipag.ttf", "wqy-zenhei.ttc")) if p]
+    if not found:
+        pytest.skip("no CJK font found")
+    for path in found:
+        f = ImageFont.truetype(path, 100)
+        l, t, r, b = f.getbbox("H")
+        width = f.getlength(title) / (b - t) * name["height"]        # 字の高さ = 大文字の高さ
+        assert name["at"][0] + width <= right + 1e-9, path
