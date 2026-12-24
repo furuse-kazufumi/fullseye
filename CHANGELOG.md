@@ -5,7 +5,7 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.3.2 — 2026-12-23
+## 1.3.2 — 2026-12-24
 
 ### Op examples: lasers, speckle, light sections, spectroscopy, thin films, confocal and OCT
 
@@ -46,6 +46,275 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - `fullseye-mcp --help` shows a path that contains `%` as it is. It used to print `/opt/a%b`
   as `/opt/a%%b`, so a pasted command named a folder that does not exist.
+- `fullseye_pipeline` accepts text for parameters that take a name. In 1.3.1 every such parameter
+  was described as a number, so `{"op": "lens_catalog", "params": {"maker": "Fujinon"}}` was
+  refused with `parameter_type_mismatch` ("`lens_catalog.maker` must be a finite number"). It now
+  returns the three Fujinon lenses. The same holds for `sensor_catalog`, `light_catalog`,
+  `glass_map`, `glass_catalog`, `lens_spec`, `sensor_spec`, `material_table`, the `style` of
+  `overlay_mask`, the `dither` of `quantize`, the `emission_geometry` of
+  `scintillator_sensor_qe`, the `order` of `metrics_table` (a list of names) and the `formats` of
+  `read_symbols_zxing` (one name or a list). A number for one of these parameters is now refused
+  with `parameter_type_mismatch` before the op runs: in 1.3.1 `lens_catalog` with `maker: 1.0`
+  reached the op and ended in an `AttributeError`, and `metrics_table` with `order: [1, 2]` ran
+  and ignored the numbers.
+- Parameters that take a name or a number accept both: the `stop` of `noncoaxial_system` (`"M1"`
+  or `3`, the same surface), the `cd` of `ball_params` (`"sphere"` or `0.25`), `n_core` and
+  `n_clad` of `fiber_numerical_aperture` (`"N-BK7"` gives 1.516798 at 587.6 nm), and `n_film`,
+  `n_sub` and `n_out` of `thin_film_reflectance` and `thin_film_rgb` (`"SILICA"`). 1.3.1 accepted
+  only the number.
+- Eight real-valued parameters with a whole-number default accept fractions. `bessel` with
+  `order: 0.5` was refused ("must be a finite integer") and now returns 0.671397 and 0.302005 for
+  x = 1.0 and 2.5. The others are `yaw`, `pitch`, `roll` and `fov_deg` of
+  `viewport_from_equirect` and `yaw`, `pitch` and `fov` of `anaglyph_from_ods`.
+- 36 integer parameters that had no default to read a type from (`n` of `gauss_quadrature` and
+  `seed` of `tile_hash` among them) are described as integers. `n: 2.5` is refused with
+  `parameter_type_mismatch` before the op starts, where 1.3.1 started `gauss_quadrature` and
+  reported its error. `n: 3` and `n: 3.0` work as before. Seven of these parameters ran with a
+  fractional value in 1.3.1 and refuse it now: `n_sources` of `esprit_doa` and `music_doa`,
+  `chunk` of `fit_ellipsoid`, `n_swaps` of `graph_degree_preserving_shuffle`, `n` of
+  `graph_from_synapses`, `memory_budget` of `hankel_image` and `seed` of `low_discrepancy`.
+- The eight tomography ops (`radon_transform`, `radon_volume`, `backproject_sinogram`,
+  `ellipse_sinogram`, `fbp_volume`, `filtered_backprojection`, `metal_trace_interpolate`,
+  `sinogram_center_of_rotation`) accept `allow_narrow_wedge`. 1.3.1 answered `unknown_parameter`
+  to it, also to an explicit `false`, so a scan over a few degrees could not be run through MCP.
+- When one of the first seven of these ops refuses a narrow span of angles and no stage of the
+  call fails for another reason, the answer carries the call to repeat:
+  `structuredContent.retry` holds the tool name and the complete arguments, with
+  `allow_narrow_wedge: true` set in the stages that failed and nothing else changed, and the
+  text says which stages. 1.3.1 printed the op's stock example, which did not contain the
+  caller's angles or inputs. `sinogram_center_of_rotation` gives no such call, because the flag
+  alone does not make its fit usable: its message says to use a wider span, or to pass
+  `allow_narrow_wedge=true` together with a `min_condition` chosen for the scan.
+- 42 more ops can be called through MCP (1,542, up from 1,500), all of which 1.3.1 refused with
+  `not_executable_in_mcp`: the seven 3-D morphology ops (`morph_dilate3d`, `morph_erode3d` and
+  five more), `signed_distance_field`, `convex_hull_gap`, six OCT ops (`oct_ascan`, `oct_bscan`,
+  `oct_bscan_simulate` and others), `register_ecc`, `load_asset`, `sign_params`,
+  `watermark_extract` and others. `load_asset` reads the bundled assets only: its `root` must be
+  left out or `null`.
+- The `material` of `scene_plane`, `scene_box`, `scene_sphere` and `scene_cylinder` takes a
+  mapping, which cannot be sent through MCP: leave it out or pass `null`, as before. The
+  refusal of any other value now says so ("cannot be passed as an MCP parameter with a non-null
+  value"); 1.3.1 said that it "must be a finite number" and let a number such as `1.0` through
+  to the op.
+- Op cards show text and integer parameters as such: the card of `blob_select` reads
+  `fullseye.op_run('blob_select', <labels2d>, feature=<text>)`. In 1.3.1 it read
+  `feature=<number>`, as did the cards of `qr_encode`, `create_lexicon` and `ean_check_digit`.
+
+### Lens files
+
+- `lens_file_read` gave a meridional field on the -y side the wrong pupil vignetting. The reader
+  folds such a field onto +y but kept `VDY` and `VAN` unreflected, so a singlet file with a field
+  at y = -10 and `VDY 0.3` traced to an RMS spot radius of 0.690 mm while its mirror image
+  (y = +10, `VDY -0.3`) gave 0.584 mm. Both now give 0.584 mm. A file with both of these fields
+  was refused with "two with the same radial field 10 but different vignetting factors"; it now
+  imports with one vignetting record. `lens_file_write` writes the file's own signs back.
+- `lens_file_write(p, system=edited)` of a float-by-stop-size (`FLOA`) file kept the old stop
+  size. A stop edited from 4 mm to 8 mm was read back as 4.0, and after moving the stop to the
+  next surface the written file could not be read at all ("float-by-stop-size (FLOA) needs the
+  stop's semi-diameter (DIAM > 0)"). The stop's `DIAM` now comes from the edited system, and
+  both edits read back (8.0 mm, and 3.0 mm on the new stop surface). With an unedited system the
+  written text is the same as before.
+- `lens_file_read` and `lens_file_report` took a path whose file name starts with `VERS`,
+  `MODE` or `SURF` (`MODEL_A.zmx`, `SURFACE1.zmx`, `VERSION2.zmx`) for prescription text and
+  stopped with "no SURF record — not a sequential prescription". A string without a line
+  break that names an existing file is now opened as that file.
+- `lens_file_write(system=s)` without a prescription wrote the header of the bundled Cooke
+  triplet for a coaxial system: a 1.55 µm singlet with a 2 mm object-height field came back
+  with wavelengths 0.48613 / 0.58756 / 0.65627 µm, angle fields 0 / 14 / 20 and the name
+  "Cooke triplet f/5 (model glasses)". The header now comes from the system (1.55 µm,
+  object-height field 2.0, no inherited name or note), so every such call writes different
+  text than in 1.3.1. `lens_file_write()` with no argument still writes the bundled example.
+- Five kinds of malformed file stopped `lens_file_read` with an internal error instead of a
+  `ValueError`, and `lens_file_report` raised the same error instead of reporting it: a
+  curvature pickup without its source surface (`CURV -0.02 4`, `IndexError`), `ENPD 1e300`
+  (`OverflowError`), and a `FULLSEYE-SOLVE` note with surface `1e400` (`OverflowError`), with
+  200,000 nested brackets (`RecursionError`) or with a list as the rule kind (`TypeError`).
+  All five are now a `ValueError` from `lens_file_read`, and `lens_file_report` returns
+  `importable=False` with the message in `error`.
+- A file may declare at most 1000 configurations. `MNUM 1001 1` was accepted (and
+  `lens_file_report` said `importable=True`); `lens_file_read` now refuses it with "MNUM
+  declares 1001 configurations; the maximum is 1000". `MNUM 1000 1` still imports.
+  `lens_file_write` refuses a system with more than 1000 configurations ("MNUM can hold up to
+  1000 configurations"); 1.3.1 wrote `MNUM 1001 1`.
+- Image-height fields of a file with the object at infinity were converted to angles with the
+  focal length alone, which is wrong when the object and image spaces have different indices.
+  In an `FTYP 2` file with an air object and an image space of index 1.33, fields of 0.5 and
+  2 mm became 0.205189° and 0.820705° and traced to 0.375939 and 1.503691 mm. They now become
+  0.272901° and 1.091481° and trace to 0.499997 and 1.999839 mm. Files with the same index on
+  both sides, and finite objects, read as before.
+
+### Ray tracing
+
+- `paraxial_trace` and `lens_gpu.paraxial_batch` returned a wrong `pp_front` (front principal
+  plane) when the object and image spaces differ in index or the system has an odd number of
+  mirrors. A concave mirror with R = -100 gave -100 mm (now 0), a single refracting surface
+  with R = 50 into n = 1.5 gave +50 mm (now 0), a biconvex lens with the object in water
+  (n = 1.33) gave -21.5003 mm (now +3.3367 mm), and `example_system("sphere_mirror")` and
+  `example_system("paraboloid")` gave -200 mm (now 0). Systems with the same index on both
+  sides and no odd mirror count are unchanged (the doublet example stays at
+  1.5236732631947945).
+- A finite object that lies between the first surface and the entrance pupil lost every ray:
+  the rays were launched away from the lens. For an ideal lens of f = 50 with the stop 60 mm
+  behind it and an object 200 mm in front (object height 3), `chief_ray` returned
+  `valid=False` and a NaN image height, `ray_bundle` had 0 valid rays of 37, `spot_stats`
+  raised "no ray reached the image plane", and with `aim="stop"` all three raised "real-ray
+  aiming did not converge". The chief ray now lands at -1 mm and all 37 rays are valid, in
+  both aiming modes. `lens_gpu.bundle_batch` had the same fault (0 of 37 valid and a NaN RMS
+  for a real singlet; now 37 of 37 and 0.068055 mm), and `linescan.lens_field_profile` marked
+  the outer fields of such a system as not covered with a flux ratio of 0
+  (`[1, 1.0010, 0, 0]`; now `[1, 0.9996, 0.9954, 0.9874]`, all covered).
+- `paraxial_trace` refused a finite object that lies in the entrance-pupil plane ("the stop
+  cannot be imaged into object space (degenerate system)"), and `chief_ray` and `ray_bundle`
+  stopped with the same error. `paraxial_trace` now returns the image distance and the
+  magnification, `chief_ray` returns the axial chief ray, and `ray_bundle` returns its rays
+  with those that cannot reach their point on the stop marked invalid (NaN image
+  coordinates) instead of raising. In this geometry most rays of a bundle can be invalid, so
+  check `valid` before using the result.
+- `seidel_coefficients` set the distortion term `S_V` of a surface to 0 whenever the marginal
+  ray met that surface at normal incidence, for example a flat first face at the stop with the
+  object at infinity. For a plano-convex lens at a 10° field the flat face now contributes
+  0.0154968 instead of 0 and the total `S_V` is +0.00248165 instead of -0.0130151 (`W311`
+  follows). An object at the centre of curvature of a surface gave 0 and now gives
+  -0.00180556. For `example_system("asphere")` at `field=5` the total `S_V` changes from
+  -0.0038027 to +0.00092964. For the singlet, doublet and triplet examples the sums agree
+  with 1.3.1 to a relative 1e-10.
+- `seidel_coefficients` gave wrong colour terms (`C_L`, `C_T`) for refracting surfaces that
+  come after a mirror inside glass or after an odd number of mirrors. For a Mangin mirror
+  (glass, mirror, back through the same glass) the axial colour from `C_L` was 0.235 mm
+  against 0.456 mm from paraxial traces at the F and C lines; it is now 0.455 mm. For a pair
+  of lenses folded by one flat mirror in air, the totals were `C_L` -0.006240 and `C_T`
+  +0.000535 against -0.006829 and -0.000779 for the same lenses unfolded; the folded system
+  now gives the unfolded values.
+- `chromatic_shift` measured the spots of a finite object in the plane of the back focal
+  length instead of the paraxial image. For a singlet with the object at 300 mm,
+  `reference_image_mm` was 96.7036 and `rms_polychromatic` 1.0572 mm; they are now 146.7036 and
+  0.03795 mm. `lens_gpu.chromatic_batch` and `lens_gpu.chromatic_sweep` had the same fault
+  (reference plane 33.1917 mm, now 47.6613 mm; F / d / C spot radii 0.688 / 0.743 / 0.767 mm,
+  now 0.105 / 0.027 / 0.011 mm). An object at infinity, an explicit last thickness and an
+  explicit `image_mm` give the same results as before.
+- `distortion_map` and `render_through_lens` took the ideal image height of an object at
+  infinity as `f·tanθ`, which is wrong when the object and image spaces have different
+  indices; it is now `(n_obj/n_img)·f·tanθ`. For a lens with the object in water (n = 1.33)
+  and the image in air, `distortion_map(system, fields=[0, 0.25, 0.5], order=1)` reported
+  33.0 % distortion (now 0.0013 %), and the default call raised "the fitted distortion
+  polynomial is not monotone up to 1.19 mm" (it now runs, with at most 0.0003 %). With the
+  object in air and the image in n = 1.33, the corner distortion of a 64 × 64 sensor was
+  -24.81 % (now -0.00019 %). `render_through_lens` of the water-to-air lens stopped with the
+  same "not monotone" error and now renders. Systems with the same index on both sides are
+  unchanged.
+
+### Lens optimisation, merit and tolerances
+
+- `optimize_lens` never moved a variable that started on its upper limit (`max_thickness`, or
+  a positive radius equal to `min_radius`), even when the better value lay inside the range.
+  An air gap of 40 mm with `max_thickness=40` stayed at 40.0 with the merit unchanged at
+  0.688075; it now goes to 30.4172 mm with merit 0.544217, as it does without the limit. A
+  radius of 10 mm with `min_radius=10` stayed at 10 (merit 0.037219); it now reaches
+  -82.98 mm (merit 0.002397). A start above the limit (45 mm) is clamped to 40 and then
+  optimised the same way. An optimum that really lies on the limit stays there. This holds
+  for the scalar path and for `device="cpu"`. Runs in which a variable starts on a limit or
+  reaches one can therefore return a different prescription, merit and status than in 1.3.1.
+- `optimize_lens_operands` had the same fault. A `TTHI` operand with target 31 mm, starting
+  from a gap of 40 mm with `max_thickness=40`, stayed at 40 (merit 81) and now reaches 31.0
+  (merit 0). With two thickness variables on their limit, the one that has to shrink now does
+  (`[4, 4]` with merit 5 became `[4, 2]` with merit 1). The compensators of the tolerance
+  analysis use the same step rule.
+- `merit_function` returned an `rms_spot` that depended on the field weights and on the
+  penalty for lost rays, and `optimize_lens` reported the same quantity as `rms_initial` and
+  `rms_final`. For a biconvex lens with an RMS spot radius of 0.19627 mm,
+  `field_weights=[4, 4, 4]` gave 0.39254 and `[1, 0, 0]` gave 0.08879. With a 4 mm rear
+  aperture that loses 129 rays, `field_weights=[1, 0, 4]` gave 1.5581 mm where the rays that
+  arrive have an RMS of 0.044257 mm. `rms_spot` is now the unweighted RMS over the rays that
+  reach the image, so all of these calls return 0.19627 and 0.044257. The `merit` itself is
+  unchanged: weights and lost-ray penalties still count there.
+- `lens_add_configuration` accepted an override of a quantity that a solve on the same surface
+  controls, and the override was then silently ignored: a thickness of 50 mm on a surface with
+  a `paraxial_image` solve resolved to 92.595 mm, a radius of -300 mm on a curvature pickup to
+  -61.47 mm, and an `A4` of 5e-6 on an asphere pickup to -1e-6. These overrides are now a
+  `ValueError` that names the configuration, the surface and the solve, both when the
+  configuration is added and when a stored one is resolved (`lens_with_configuration`,
+  `lens_configurations`, `lens_configuration_table`). An `R` or `t` override on such a surface
+  is refused even when it equals the value the solve gives. For an asphere pickup the message
+  gives the call that clears the pickup with `lens_solve_clear`. Overrides of other quantities
+  on a surface with a solve, and of the pickup's source surface, work as before.
+- The `DIMX` operand of `merit_evaluate` and the `distortion` criterion of the tolerance
+  analysis used `f·tanθ` as the ideal image height for an object at infinity, which is wrong
+  when the object and image spaces have different indices. For a lens with the object in air
+  and the image in n = 1.33, `DIMX` was 24.812339 % (now 0.000411 %) and the nominal
+  `distortion` of `tolerance_sensitivity` was -16.541482 % (now -0.000171 %). Systems with the
+  same index on both sides, and finite objects, are unchanged.
+- The two lenses of `linescan_lens_example` had front and rear clear apertures so large that
+  the surfaces crossed inside them, and `lens_section_drawing` refused both ("the edge
+  thickness -0.539 mm is negative" for `"linescan"`, -0.5032 mm for `"cmount"`). The front and
+  rear apertures are now 9.5 and 16 mm for `"linescan"` (they were 17 mm) and 6.408377 and
+  6.979160 mm for `"cmount"` (they were 7 mm), and both lenses can be drawn. Radii,
+  thicknesses, glasses and the stop are unchanged, and `lens_field_profile` returns the same
+  values at the 17 image heights from 0 to 28.672 mm that the tests compare. The `"cmount"`
+  apertures end just inside the crossing, so its outer elements have an edge thickness of
+  about 1e-6 mm.
+
+### Checks, warnings and diagnostics
+
+- `fullseye doctor` reports a missing PySide6. It used to print `[OK] native_dll` next to
+  `PySide6=not installed` and give no repair. It now prints `[ACTION] native_dll` with the
+  command `<python> -m pip install --upgrade fullseye[gui]` (the `gui` extra is empty; the
+  command reinstalls the standard dependencies, PySide6 among them), the JSON report gives
+  the status `warning`, and the exit code is 1 when this is the only finding (it was 0).
+  A script that gates on the exit code of `fullseye doctor` now fails where PySide6 cannot
+  be found.
+- With `extra_checks="on"`, an `image` input outside [0, 1] is refused whatever `on_error`
+  is. In 1.3.1 only `on_error="raise"` refused it: with the default and with `"warn"`,
+  `fullseye.apply(scene, "invert_image")` on values from -0.5 to 2 returned `[1, 1, 0.5, 0]`
+  per row. It now raises `ValueError` ("the 'image' contract is float in [0, 1] but this
+  input spans [-0.5, 2]"), and so does `fullseye.op.invert_image(scene)`. The same check now
+  covers a `PrecisionUnion` input, which 1.3.1 did not check at all. `abs_image` is exempt,
+  because it is documented to take signed values; in 1.3.1 it raised on a signed input under
+  `on_error="raise"`. Nothing changes with the default `extra_checks="off"`.
+- `fullseye.apply(..., on_error="warn")` warns on every call for a problem found in the input:
+  a knob outside 0..1 (`a=1.5`), an integer image that is converted, or an RGB array given to a
+  2-D op. In 1.3.1 these were warned about once per op, as under the default policy, so three
+  identical calls gave one warning and then none. A call now gives one
+  `FullseyeFallbackWarning` that names every problem of that call, from the input and from the
+  op run together; the message no longer ends with "Further fallbacks of this op are counted
+  silently". The returned arrays are the same, and the default policy still warns once per op.
+
+### Image formation and cavity models
+
+- `image_formation` blurs by the right amount when the pixel pitch is coarser than
+  `wavelength_um * f_number / 2`, which includes its default f-number, pitch and wavelength
+  (f/8, 3.45 µm, 0.55 µm). The Airy pattern was sampled at pixel centres, which is too coarse
+  there, so fine detail kept too much contrast: a stripe pattern of 0.5 cycles per pixel at
+  f/8 kept a modulation of 0.527, where the circular-pupil MTF gives 0.247. It now keeps
+  0.261; at f/2.8 the value goes from 0.997 to 0.724 (closed form 0.718). The mean brightness
+  of a scene inside [0, 1] is kept. Every call in this range returns different numbers than in
+  1.3.1; at finer pitches (f/16 at 3.45 µm, for example) the result is the same array.
+- `fabry_perot_response`: `reflection_min` takes the loss of the input mirror into account. With
+  `itm_transmittance=0.05, etm_transmittance=0.05, itm_loss=0.01, etm_loss=0.01` it returned 0
+  and now returns 0.02611; with the default mirrors and `itm_loss=37.5e-6, etm_loss=37.5e-6` it
+  returned 0.98805 and now returns 0.97752. Reflection, transmission and absorbed power now add
+  up to 1. With `itm_loss=0` the value is unchanged, and no other key changes.
+
+### Studio forms and `fullseye.ledger`
+
+- `fullseye.ledger.<op>(name=...)` works. `fullseye.ledger.glass_catalog(name="N-BK7")` and
+  `fullseye.ledger.load_asset(name="sedan")` raised
+  `TypeError: call() got multiple values for argument 'name'`. The fix is in the shared
+  wrapper, so it holds for the 22 typed-ledger ops that have a parameter called `name`
+  (`example_system`, `sellmeier` and `ocr_font` among them), and these ops can now be run
+  from the Studio form.
+- The Studio form for a typed-ledger op keeps what you type in an optional field. Text was
+  refused (`maker: expected number, got 'Fujinon'`), and `128` in the `hop` field of `stft`
+  became `128.0`, which the op refuses (`hop must be an int, got 'float'`). Text now reaches the
+  op as text and `128` as an integer. A field for a list of names reads `psnr, ssim`, a field
+  for a mapping reads JSON, and a field that takes a name or a number keeps either. The
+  `order` field of `bessel` accepts `0.5` (it was refused with `expected int`). Fields with a
+  declared numeric type still refuse text (`order: expected number, got 'abc'`).
+- The example values that Studio fills in for required parameters are valid or absent. For
+  `blob_select` the example was `feature=1.0`, and running it failed with
+  `unknown feature 1.0`; it is now `feature='label'`. `load_asset` gets `name='sedan'` and
+  `sign_image` gets `kind='stop'`. Where no valid example is known (the `digits` of
+  `ean_check_digit`, the `text` of `qr_encode`, the `words` of `create_lexicon`), no value is
+  filled in instead of `1.0`.
 
 ### Rust/C core
 
