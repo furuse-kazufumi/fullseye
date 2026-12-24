@@ -4,7 +4,7 @@
 Every rectangle is ``(x, y, width, height)`` in pixels of the desktop: one coordinate system for all
 screens and windows (a screen to the left of or above the main one has negative numbers). A *screen* is a
 dict ``{"number", "main", "x", "y", "width", "height", "free": [x, y, width, height], "scaling"}``; ``free``
-is the screen without the task bar.
+is the screen without the task bar. :func:`with_terminal` adds what the terminal of the conversation leaves free.
 """
 from __future__ import annotations
 
@@ -30,13 +30,18 @@ SAME = {"centre": "center", "middle": "center", "fullscreen": "full", "full-scre
 MIN_SIZE = (280, 200)
 #: Wanted outer size of a new window besides its picture (frame, title, status line), pixels at 100 %.
 CHROME = (22, 140)
+#: A side of the terminal has room when a window of this size fits into it (pixels at 100 % scaling).
+ROOM = (480, 360)
+#: A terminal without such a side (maximized) is covered in part, but never where the person types: what opens by itself leaves this
+#: share at its left free, and everything but "full", "center" and a place in pixels this share at the bottom.
+KEEP_LEFT, KEEP_BELOW = 0.54, 0.20
 
 HELP = ("place is one of %s, or four numbers x, y, width, height (pixels of the desktop, or fractions 0..1 of the free area)"
         % ", ".join(WORDS))
 
 
 def parse(place):
-    """*place* as ``("word", word)`` or ``("numbers", (x, y, width, height))``; ``None`` stays ``None``.
+    """*place* as ``("word", word)``, ``("part", (x, y, width, height))`` in fractions 0..1 or ``("pixels", ...)``; ``None`` stays ``None``.
 
     ``ValueError`` names the right words, so that the next try of an agent is right.
     """
@@ -68,7 +73,9 @@ def parse(place):
         raise ValueError("%d number%s for a place: %s" % (len(numbers), "" if len(numbers) == 1 else "s", HELP))
     if numbers[2] <= 0 or numbers[3] <= 0:
         raise ValueError("width and height of a place are larger than 0: %s" % HELP)
-    return "numbers", numbers
+    if numbers == (0, 0, 1, 1):
+        return "word", "full"
+    return "part" if all(0 <= v <= 1 for v in numbers) else "pixels", numbers
 
 
 def screen_by_number(screens, number):
@@ -105,9 +112,9 @@ def screen_of(rect, screens):
     return min(screens, key=distance)
 
 
-def clamp(rect, screen):
-    """*rect* moved and cut so that it lies inside the free area of *screen*, not smaller than ``MIN_SIZE``."""
-    fx, fy, fw, fh = screen["free"]
+def clamp(rect, screen, area=None):
+    """*rect* moved and cut so that it lies inside the free area of *screen* (or in *area* of it), not smaller than ``MIN_SIZE``."""
+    fx, fy, fw, fh = area or screen["free"]
     scale = float(screen.get("scaling") or 1.0)
     width = int(round(min(max(rect[2], min(MIN_SIZE[0] * scale, fw)), fw)))
     height = int(round(min(max(rect[3], min(MIN_SIZE[1] * scale, fh)), fh)))
@@ -120,7 +127,8 @@ def resolve(place, screens, screen=None, current=None):
     """A parsed place as a rectangle inside a screen.
 
     *screen* is a number or ``None`` (the screen of *current*, the rectangle the window has now, else the
-    main one). Fractions and words count in the free area of that screen; pixels are pixels of the desktop.
+    main one, or that which :func:`with_terminal` prefers). Fractions and words count in the free area of that screen, beside
+    a terminal in what it leaves free; pixels are pixels of the desktop.
     """
     kind, value = place
     if screen is not None:
@@ -128,8 +136,8 @@ def resolve(place, screens, screen=None, current=None):
     elif current is not None:
         target = screen_of(current, screens)
     else:
-        target = main_screen(screens)
-    if kind == "numbers" and not all(0 <= v <= 1 for v in value):
+        target = next((s for s in screens if s.get("prefer")), None) or main_screen(screens)
+    if kind == "pixels":
         rect = value
         if screen is None:
             target = screen_of(rect, screens)
@@ -137,10 +145,110 @@ def resolve(place, screens, screen=None, current=None):
             rect = (value[0] + target["x"], value[1] + target["y"], value[2], value[3])
         return clamp(rect, target)
     part = WORDS[value] if kind == "word" else value
-    fx, fy, fw, fh = target["free"]
+    area = target["free"] if value in target.get("asked", ()) else target.get("words") or target["free"]
+    fx, fy, fw, fh = area
     left, top = fx + round(part[0] * fw), fy + round(part[1] * fh)
     right, bottom = fx + round((part[0] + part[2]) * fw), fy + round((part[1] + part[3]) * fh)
-    return clamp((left, top, right - left, bottom - top), target)
+    return clamp((left, top, right - left, bottom - top), target, area)
+
+
+# --------------------------------------------------------------------------- #
+# beside the terminal
+# --------------------------------------------------------------------------- #
+def sides(free, rect):
+    """What *rect* leaves uncovered of *free*: ``{"right": [x, y, width, height], "left": ..., "below": ..., "above": ...}``."""
+    fx, fy, fw, fh = free
+    x0, y0 = max(fx, rect[0]), max(fy, rect[1])
+    x1, y1 = min(fx + fw, rect[0] + rect[2]), min(fy + fh, rect[1] + rect[3])
+    if x1 <= x0 or y1 <= y0:
+        return {"right": list(free)}
+    parts = {"right": [x1, fy, fx + fw - x1, fh], "left": [fx, fy, x0 - fx, fh],
+             "below": [fx, y1, fw, fy + fh - y1], "above": [fx, fy, fw, y0 - fy]}
+    return {name: part for name, part in parts.items() if part[2] > 0 and part[3] > 0}
+
+
+def seen(content, size, scale=1.0):
+    """How large a picture of *content* = (width, height) pixels is seen in a window of *size* (the zoom of "fit")."""
+    width, height = content if content and min(content) > 0 else (4, 3)
+    return min(max(1.0, size[0] - CHROME[0] * scale) / width, max(1.0, size[1] - CHROME[1] * scale) / height)
+
+
+def with_terminal(screens, terminal, content=None, near=()):
+    """The *screens* for a conversation that runs in the window *terminal* = (x, y, width, height), as copies.
+
+    The person types there, so it stays readable. Another screen takes the pictures (``"prefer"``). On the screen of the terminal
+    three keys are added: ``"words"`` = the area in which words, fractions and tiles count, ``"alone"`` = the area for windows without
+    a place, ``"asked"`` = the words that mean the whole screen all the same. The areas are the side of the terminal on which a picture
+    of *content* = (width, height) is seen largest; the side where the windows *near* (rectangles) stand already comes first. Where no
+    side has room for a window, "alone" is the right part of the screen, above the last lines of the terminal.
+    """
+    home = screen_of(terminal, screens)
+    result = [dict(s) for s in screens]
+    own = next(s for s in result if s["number"] == home["number"])
+    others = [s for s in result if s is not own]
+    if others:
+        cx, cy = terminal[0] + terminal[2] / 2, terminal[1] + terminal[3] / 2
+        min(others, key=lambda s: (not s.get("main"), math.hypot(s["x"] + s["width"] / 2 - cx, s["y"] + s["height"] / 2 - cy)))["prefer"] = True
+    fx, fy, fw, fh = own["free"]
+    scale = float(own.get("scaling") or 1.0)
+    fits = {name: part for name, part in sides(own["free"], terminal).items()
+            if part[2] >= ROOM[0] * scale and part[3] >= ROOM[1] * scale}
+    own["terminal"] = [int(v) for v in terminal]
+    if fits:
+        side = max(fits, key=lambda name: (sum(_overlap(rect, fits[name]) for rect in near), seen(content, fits[name][2:], scale)))
+        own.update(side=side, words=fits[side], alone=fits[side], asked=("full",))
+        return result
+    height = int(min(fh * (1 - KEEP_BELOW), terminal[1] + terminal[3] - fh * KEEP_BELOW - fy))
+    if height < ROOM[1] * scale:                                 # a flat terminal at the upper edge
+        height = int(fh * (1 - KEEP_BELOW))
+    left = fx + round(fw * KEEP_LEFT)
+    own.update(side="over", words=[fx, fy, fw, height], alone=[left, fy, fx + fw - left, height], asked=("full", "center"))
+    return result
+
+
+def shares(count, area, side="right", scale=1.0):
+    """*area* divided among *count* windows: one above the other in a high side of the terminal (right, left, over it), next to each
+    other in a wide one (below, above); more than three in two or more lanes."""
+    x, y, width, height = area
+    high = side not in ("below", "above")
+    length, across, least = (height, width, MIN_SIZE[::-1]) if high else (width, height, MIN_SIZE)
+    lanes = 1 if count <= 3 else 2
+    while lanes < count and length / math.ceil(count / lanes) < least[0] * scale and across / (lanes + 1) >= least[1] * scale:
+        lanes += 1
+    steps, result = math.ceil(count / lanes), []
+    for i in range(count):
+        step, lane = divmod(i, lanes)
+        a0, a1 = length * step // steps, length * (step + 1) // steps
+        b0, b1 = across * lane // lanes, across * (lane + 1) // lanes
+        result.append((x + b0, y + a0, b1 - b0, a1 - a0) if high else (x + a0, y + b0, a1 - a0, b1 - b0))
+    return result
+
+
+def mostly(rect, area):
+    """Does at least half of *rect* lie in *area*?"""
+    return 2 * _overlap(rect, area) >= rect[2] * rect[3]
+
+
+def empty_part(area, taken, content=None, scale=1.0):
+    """The part of *area* that covers no window in *taken* and shows a picture of *content* largest; ``None`` when none has room."""
+    x, y, width, height = area
+    taken = [r for r in taken if _overlap(area, r)]
+    if not taken:
+        return list(area)
+    if len(taken) > 8:
+        return None
+    xs = sorted({x, x + width} | {v for r in taken for v in (r[0], r[0] + r[2]) if x < v < x + width})
+    ys = sorted({y, y + height} | {v for r in taken for v in (r[1], r[1] + r[3]) if y < v < y + height})
+    parts = [[a, b, c - a, d - b] for i, a in enumerate(xs) for c in xs[i + 1:] if c - a >= ROOM[0] * scale
+             for j, b in enumerate(ys) for d in ys[j + 1:] if d - b >= ROOM[1] * scale]
+    parts = [p for p in parts if not any(_overlap(p, r) for r in taken)]
+    return max(parts, key=lambda p: (seen(content, p[2:], scale), p[0]), default=None)
+
+
+def stepped(area, taken, scale=1.0):
+    """*area* where it covers windows: a little to the right and below, so that their titles can still be seen."""
+    step = int(32 * scale) * min(4, sum(1 for r in taken if _overlap(area, r)))
+    return [area[0] + step, area[1] + step, area[2] - step, area[3] - step]
 
 
 def wanted_size(content, screen):
@@ -205,10 +313,10 @@ def free_spot(content, screens, taken, prefer=None):
 
 
 def tiles(count, screen):
-    """*count* rectangles that fill the free area side by side: one row up to three, then a grid."""
+    """*count* rectangles that fill the free area side by side (what a terminal leaves free): one row up to three, then a grid."""
     if count < 1:
         return []
-    fx, fy, fw, fh = screen["free"]
+    fx, fy, fw, fh = screen.get("words") or screen["free"]
     across = count if count <= 3 else {5: 3, 6: 3, 7: 4, 8: 4}.get(count, math.ceil(math.sqrt(count) - 1e-9))
     down = math.ceil(count / across)
     if fw < fh:
@@ -225,9 +333,10 @@ def tiles(count, screen):
 def word_for(rect, screens, slack=0.04):
     """The word that describes *rect* ("left", "top-right", ...) or ``None``: for the list of windows."""
     screen = screen_of(rect, screens)
-    fx, fy, fw, fh = screen["free"]
-    part = ((rect[0] - fx) / fw, (rect[1] - fy) / fh, rect[2] / fw, rect[3] / fh)
-    for word, want in WORDS.items():
-        if all(abs(a - b) <= slack for a, b in zip(part, want)):
-            return word
+    for area in (screen.get("words"), screen["free"]):
+        if area:
+            part = ((rect[0] - area[0]) / area[2], (rect[1] - area[1]) / area[3], rect[2] / area[2], rect[3] / area[3])
+            for word, want in WORDS.items():
+                if all(abs(a - b) <= slack for a, b in zip(part, want)):
+                    return word
     return None

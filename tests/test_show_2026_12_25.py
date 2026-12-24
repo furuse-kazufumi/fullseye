@@ -435,6 +435,53 @@ def test_places_stay_on_the_screen():
     assert places.resolve(places.parse("right"), screens, 2) == (-960, 300, 960, 1040)
 
 
+def test_a_new_picture_leaves_the_terminal_readable():
+    """Another screen, else the side of the terminal on which this picture is seen largest, else (maximized) the right part of the
+    screen without its last lines, where the person types. Only what is asked for by "full", "center" or pixels goes over them."""
+    wide = {"number": 1, "main": True, "x": 0, "y": 0, "width": 3840, "height": 2160, "free": [0, 0, 3840, 2064], "scaling": 2.0}
+    left = {"number": 2, "main": False, "x": -1920, "y": 300, "width": 1920, "height": 1080, "free": [-1920, 300, 1920, 1040], "scaling": 1.0}
+
+    def around(terminal, content=(640, 480), screens=(wide,)):
+        found = places.with_terminal(screens, terminal, content)
+        return found, next(s for s in found if "terminal" in s)
+    found, one = around((-13, -13, 3866, 2090))
+    assert one["alone"] == [2074, 0, 1766, 1651]
+    for asked, rect in (("left", (0, 0, 1920, 1651)), ("top-right", (1920, 0, 1920, 826)), ((0.5, 0, 0.5, 1), (1920, 0, 1920, 1651)),
+                        ("full", (0, 0, 3840, 2064)), ((10, 1500, 900, 500), (10, 1500, 900, 500))):
+        assert places.resolve(places.parse(asked), found) == rect, asked
+    assert places.tiles(2, one) == [(0, 0, 1920, 1651), (1920, 0, 1920, 1651)]
+    assert places.shares(2, one["alone"], one["side"], 2.0) == [(2074, 0, 1766, 825), (2074, 825, 1766, 826)]
+
+    corner = (0, 1200, 2400, 864)
+    for terminal, content, side, area in (((0, 0, 1920, 2064), (640, 480), "right", [1920, 0, 1920, 2064]),
+                                          ((0, 0, 3840, 1000), (640, 480), "below", [0, 1000, 3840, 1064]),
+                                          (corner, (2000, 300), "above", [0, 0, 3840, 1200]), (corner, (300, 2000), "right", [2400, 0, 1440, 2064])):
+        one = around(terminal, content)[1]
+        assert (one["side"], one["alone"]) == (side, area), terminal
+    assert places.shares(2, [0, 1000, 3840, 1064], "below", 2.0) == [(0, 1000, 1920, 1064), (1920, 1000, 1920, 1064)]
+    found, _ = around((-13, -13, 3866, 2090), screens=(wide, left))
+    assert places.resolve(places.parse("left"), found) == (-1920, 300, 960, 1040)      # the other screen, whole height
+
+
+def test_windows_share_the_room_beside_the_terminal_and_an_update_moves_nothing(desk, monkeypatch):
+    owner = dict(view._owner(), inside=[{"rect": [0, 0, 800, 800]}])                   # a terminal as large as the screen
+    monkeypatch.setattr(view, "_owner", lambda: owner)
+
+    def rects(answer):
+        return {w["name"]: w["place"] for w in answer["windows"]}
+    try:
+        assert rects(view.show(picture())) == {"main": [432, 0, 368, 640]}
+        both = view.show(picture(1), window="after")
+        assert rects(both) == {"main": [432, 0, 368, 320], "after": [432, 320, 368, 320]} and all(w["changed"] for w in both["windows"])
+        again = view.show(picture(2))
+        assert rects(again) == rects(both) and not any(w.get("changed") for w in again["windows"])
+        assert rects(view.windows("place", "after", "left"))["after"] == [0, 0, 400, 640]
+        view.windows("place", "after", (440, 10, 350, 300))      # by pixels: it stays when the next one comes
+        assert rects(view.show(picture(3), window="third"))["after"] == [440, 10, 350, 300]
+    finally:
+        view.windows("close", "all")
+
+
 def test_who_the_windows_belong_to(monkeypatch):
     monkeypatch.delenv("FULLSEYE_VIEW_OWNER", raising=False)
 
@@ -448,6 +495,9 @@ def test_who_the_windows_belong_to(monkeypatch):
     found = owners.owner(chain(python, *terminal))               # typed by a person: until the shell or the terminal is closed
     assert found["client"] == "PowerShell" and found["watch"][0]["pid"] == 101
     assert owners.owner(chain(python))["watch"] == []            # nobody known: the time limit
+    monkeypatch.delenv("WINDOWID", raising=False)
+    assert owners.inside(chain(python, wrapper, qwen, *terminal)) == [
+        {"pid": 100, "window": False}, {"pid": 101, "window": False}, *({"pid": 102 + i, "window": True} for i in range(3))]
 
 
 def test_nobody_known_closes_after_an_hour_and_a_wrapper_is_no_owner(monkeypatch):

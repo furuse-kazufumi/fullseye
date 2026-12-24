@@ -22,7 +22,7 @@ import unicodedata
 PROTOCOL = 1
 #: kind of content -> (module with ``pack(value, **options)``, module with ``pane_class(QtWidgets, QtGui, QtCore)``).
 KINDS = {"picture": ("fullseye_view_source", "fullseye_view_widget")}
-ACTIONS = ("list", "place", "tile", "zoom", "copy", "save", "rename", "close")
+ACTIONS = ("list", "place", "front", "tile", "zoom", "copy", "save", "rename", "close")
 START_SECONDS = 60.0                                             # a busy PC that starts it for the first time
 ANSWER_SECONDS = 45.0                                            # longer than a first window may take (FIRST_SECONDS of the service)
 _ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -135,9 +135,13 @@ def this_program(name):
 
 
 def _owner():
-    """Whose call this is: the program itself when it has given its name, else the AI client or terminal it was started from."""
-    from fullseye_view_owner import owner
-    return _program or owner()
+    """Whose call this is: the program itself when it has given its name, else the AI client or terminal it was started from.
+    With ``inside`` the viewer finds the window in which the person types; a program with a user interface of its own has none."""
+    from fullseye_view_owner import chain, inside, owner
+    if _program:
+        return _program
+    entries = chain()
+    return dict(owner(entries), inside=inside(entries))
 
 
 def source_window(value):
@@ -756,6 +760,7 @@ def action_word(text):
     return {"move": "place", "resize": "place", "position": "place", "arrange": "tile", "side-by-side": "tile", "layout": "tile",
             "ls": "list", "get": "list", "info": "list", "status": "list", "clear": "close", "remove": "close", "delete": "close",
             "hide": "close", "quit": "close", "destroy": "close", "close-all": "close", "fit": "zoom", "name": "rename",
+            "raise": "front", "to-front": "front", "bring-to-front": "front", "foreground": "front", "focus": "front", "activate": "front",
             "export": "save", "write": "save"}.get(word, word)
 
 
@@ -765,13 +770,14 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
 
     ``windows()`` lists them with place, size and zoom, and the screens. ``windows("close", "before")`` closes one,
     ``windows("close", "all")`` all; ``windows("tile")`` puts all side by side; ``windows("place", "before", "left")`` moves one,
-    ``windows("place", "before", (0, 0, 800, 600))`` with numbers; ``windows("zoom", "main", zoom=4, at=(x, y))`` zooms.
+    ``windows("place", "before", (0, 0, 800, 600))`` with numbers; ``windows("front")`` brings a covered one to the front;
+    ``windows("zoom", "main", zoom=4, at=(x, y))`` zooms.
     ``windows("before")`` gives the picture that the window shows, as an array.
 
     Parameters
     ----------
     action : str, optional
-        list, place, tile, zoom, copy (to the clipboard, only when the person asks for it), save, rename or close; or the
+        list, place, front, tile, zoom, copy (to the clipboard, only when the person asks for it), save, rename or close; or the
         number or name of a window: then its picture is returned.
     window : str, optional
         Number (W2), name or a part of the title of a window, a place ("left") or "all". Not needed when only one is open.
@@ -931,6 +937,8 @@ def sentence(answer):
             where = ("; %s" % answer["hint"] if answer.get("hint") else "; the file is %s" % answer["file"] if answer.get("file")
                      else '; save it with fullseye.write_image("result.png", image)' if answer.get("picture") else "")
             text.append("not shown: %s%s." % (answer.get("reason"), where))
+        if answer.get("covered"):
+            text.append('Another window covers it; the action "front" of the window tool brings it to the front.')
         if answer.get("note"):
             text.append(answer["note"][:1].upper() + answer["note"][1:] + ".")
         if answer.get("remark"):
@@ -1041,6 +1049,7 @@ def windows_parser(prog="fullseye windows"):
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="examples:\n  fullseye windows                       list the windows and the screens\n"
                "  fullseye windows place before left     move one (also: x,y,width,height)\n"
+               "  fullseye windows front before          bring one to the front\n"
                "  fullseye windows tile                  all side by side\n"
                "  fullseye windows zoom main 4 --at 120,80\n"
                "  fullseye windows save main out.png\n"

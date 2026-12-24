@@ -306,6 +306,18 @@ def _owner(watch, best):
             "client": best.get("client") or client_name(best["name"], best.get("command"))}
 
 
+def inside(entries):
+    """Where the window may be in which the person types, nearest first (for ``fullseye_view_terminal.find``): the processes of
+    :func:`chain` up to the desktop; ``window`` = a client or a terminal, whose own window counts, of the others only the console."""
+    result = [{"x11": int(os.environ["WINDOWID"])}] if os.name != "nt" and os.environ.get("WINDOWID", "").isdigit() else []
+    for entry in entries:
+        kind = kind_of(entry)
+        if kind == "root":
+            break
+        result.append({"pid": entry["pid"], "window": kind in ("agent", "terminal")})
+    return result
+
+
 def process(pid):
     """One entry like those of :func:`chain` for any process number, or ``None``."""
     if os.name == "nt":

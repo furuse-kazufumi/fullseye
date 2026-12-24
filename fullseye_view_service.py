@@ -18,6 +18,7 @@ import time
 
 import fullseye_view_owner as owners
 import fullseye_view_place as places
+import fullseye_view_terminal as terminals
 
 PANE = """What a window needs from the part inside it (a QWidget class made by ``pane_class(QtWidgets, QtGui, QtCore)``).
 
@@ -102,11 +103,20 @@ class QtDesktop:
     def front(self, window):
         window.raise_()
 
+    def covered(self, window):
+        """Do other windows cover (nearly) all of it? Only Windows tells."""
+        return False
+
+    def terminal(self, inside):
+        """The rectangle of the window in which the conversation runs, or ``None`` (see ``fullseye_view_terminal``)."""
+        return terminals.find(inside, self.QtGui.QGuiApplication.platformName())
+
     def restore(self, window):
         window.setWindowState(window.windowState() & ~window.windowState().WindowMinimized)
 
     def here(self, window):
-        """Bring the window to the virtual desktop on which the person is (Windows only)."""
+        """Bring the window to the virtual desktop on which the person is (Windows only). ``True`` when it had to come."""
+        return False
 
     def redraw(self, window):
         window.repaint()
@@ -137,6 +147,9 @@ class WindowsDesktop(QtDesktop):
         self.user.GetForegroundWindow.restype = w.HWND
         self.dwm.DwmGetWindowAttribute.argtypes = (w.HWND, w.DWORD, ctypes.c_void_p, w.DWORD)
         self.user.MonitorFromWindow.argtypes, self.user.MonitorFromWindow.restype = (w.HWND, w.DWORD), w.HANDLE
+        self.each = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+        self.user.EnumWindows.argtypes = (self.each, w.LPARAM)
+        self.user.GetWindowLongW.argtypes = (w.HWND, ctypes.c_int)
 
     def screens(self):
         c, w, found = self.c, self.w, []
@@ -195,14 +208,34 @@ class WindowsDesktop(QtDesktop):
         for after in (-1, -2):                                   # topmost and back again: on top, the keyboard stays where it is
             self.user.SetWindowPos(handle, self.w.HWND(after), 0, 0, 0, 0, 0x0013)
 
+    def covered(self, window):
+        """Looks at 25 points of the window. Whoever has clicked on a maximized terminal has it in front of the pictures."""
+        own, (x, y, width, height) = int(window.winId()), self.rect(window)
+        points = [(x + width * i // 10, y + height * j // 10) for i in range(1, 10, 2) for j in range(1, 10, 2)]
+
+        def one(handle, _):                                      # from the front to this window
+            if handle == own:
+                return False
+            hidden = self.w.DWORD(0)
+            if (self.user.IsWindowVisible(handle) and not self.user.IsIconic(handle)
+                    and not self.user.GetWindowLongW(handle, -20) & 0x08000020             # an overlay: click-through, never active
+                    and not (self.dwm.DwmGetWindowAttribute(handle, 14, self.c.byref(hidden), 4) == 0 and hidden.value)):
+                frame = self._frame(handle)[1]
+                points[:] = [p for p in points if not (frame.left <= p[0] < frame.right and frame.top <= p[1] < frame.bottom)]
+            return True
+        self.user.EnumWindows(self.each(one), 0)
+        return len(points) < 5
+
     def restore(self, window):
         self.user.ShowWindow(int(window.winId()), 4)
 
     def here(self, window):
         cloaked = self.w.DWORD(0)
-        if self.dwm.DwmGetWindowAttribute(int(window.winId()), 14, self.c.byref(cloaked), 4) == 0 and cloaked.value:
-            window.hide()                                        # a window that is shown again comes up on the desktop in use
-            window.show()
+        if self.dwm.DwmGetWindowAttribute(int(window.winId()), 14, self.c.byref(cloaked), 4) != 0 or not cloaked.value:
+            return False
+        window.hide()                                            # a window that is shown again comes up on the desktop in use
+        window.show()
+        return True
 
     def redraw(self, window):
         """Draw now: a desktop that is not on the screen at the moment sends no request to draw."""
@@ -392,7 +425,8 @@ def serve(endpoint):
             self.pane, self.tools = None, None
             self.serial_shown = 0                                # last serial that has really been drawn
             self.asked = None                                    # rectangle after the last change made by a call
-            self.word = None
+            self.wish = (None, None)                             # place (parsed) and screen that the last call asked for
+            self.word, self.fixed = None, False                  # word for the place it was given; was it given in pixels?
             self.keepers = Keepers()
             self.what = ""
             self.by_call = False                                 # closed by a call, not by the person
@@ -604,6 +638,10 @@ def serve(endpoint):
                 self.results.clear()
 
         # -- facts ---------------------------------------------------------------------- #
+        def size_seen(self):
+            """Width and height of what it shows, for a window in which that is seen large."""
+            return self.pane.describe().get("size")
+
         def moved(self):
             """Has the person moved or resized the window since the last call that placed it?"""
             if self.asked is None or self.isMinimized():
@@ -626,7 +664,7 @@ def serve(endpoint):
                 facts.update(("picture" if k == "size" else k, v) for k, v in self.pane.describe().items())
                 facts.update(self.pane.view())
             facts["place"] = list(rect)
-            word = places.word_for(rect, screens)
+            word = self.word if self.word and not self.moved() else places.word_for(rect, screens)
             if word:
                 facts["word"] = word
             facts["screen"] = screen["number"]
@@ -702,6 +740,8 @@ def serve(endpoint):
             self.quit_timer = QtCore.QTimer(self, singleShot=True, interval=STAY_SECONDS * 1000)
             self.quit_timer.timeout.connect(self.leave)
             self.quit_timer.start(20000)                         # started, but nobody asked for a window
+            for signal in (app.screenAdded, app.screenRemoved):  # Windows moves the windows of a screen that is gone: look afterwards
+                signal.connect(lambda _screen: QtCore.QTimer.singleShot(1500, self.screens_changed))
 
         # -- messages ------------------------------------------------------------------- #
         def accept(self):
@@ -862,15 +902,18 @@ def serve(endpoint):
                 window.add(item, self.serial, str(header.get("title") or "")[:200], header.get("run"))
                 for thing in (window, conversation):
                     thing.keepers.add(header)
+                front = fresh                                    # a new picture in an open window changes neither its place nor its order
                 if fresh:
                     conversation.windows[window.number] = window
-                    self.open(window, place, header, screens)
-                elif place is not None and not (window.word == header.get("place") and window.moved()):
-                    self.place(window, place, header, screens)
+                    job["changed"] += self.open(window, place, header, screens)
+                elif (place, header.get("screen")) not in (window.wish, (None, None)):
+                    job["changed"] += self.place(window, place, header, screens)
+                    front = True
                 if window.isMinimized():
                     desktop.restore(window)
-                desktop.here(window)
-                desktop.front(window)
+                    front = True
+                if desktop.here(window) or front:
+                    desktop.front(window)
             except Exception:
                 if fresh:
                     conversation.windows.pop(window.number, None)
@@ -898,7 +941,7 @@ def serve(endpoint):
                     drawn = window.serial_shown >= job["serial"] and window.pane.isVisible()
                     reason, late = desktop.hidden_reason(window) if drawn else "", time.monotonic() - job["start"]
                     if drawn and not reason:
-                        answer = {"shown": True}
+                        answer = {"shown": True, **({"covered": True} if desktop.covered(window) else {})}
                     elif drawn and late > HIDDEN_SECONDS:
                         answer = {"shown": False, "reason": reason}
                     elif late > FIRST_SECONDS:                   # it works on it: the picture comes, so never "not shown"
@@ -915,29 +958,73 @@ def serve(endpoint):
                     answer.update(self.short(window.conversation, job["changed"]))
                 self.reply(job["socket"], answer)
 
+        def room(self, header, screens, windows, content=None):
+            """The *screens*, with what the terminal of the caller leaves free; the side of it where *windows* stand comes first."""
+            terminal = desktop.terminal(header["owner"].get("inside") or ())
+            if terminal is None:
+                return screens
+            return places.with_terminal(screens, terminal, content, [desktop.rect(w) for w in windows])
+
+        def taken(self, window):
+            """The other windows on the screens, with their rectangles."""
+            return [(w, desktop.rect(w)) for c in self.conversations.values() for w in c.windows.values()
+                    if w is not window and w.isVisible() and not w.isMinimized()]
+
         def open(self, window, place, header, screens):
-            """Give a new window its place, then make it visible without taking the keyboard."""
-            taken = [desktop.rect(w) for c in self.conversations.values() for w in c.windows.values()
-                     if w is not window and w.isVisible() and not w.isMinimized()]
-            if place is not None:
-                rect = places.resolve(place, screens, header.get("screen"))
-            else:
-                near = next((places.screen_of(desktop.rect(w), screens) for w in reversed(list(window.conversation.windows.values()))
-                             if w is not window and w.isVisible()), None)
-                if header.get("screen") is not None:
-                    near = places.screen_by_number(screens, header["screen"])
-                rect = places.free_spot(window.pane.describe().get("size"), screens, taken, near or desktop.work_screen(screens))
-            desktop.move(window, rect)
-            window.show()
-            desktop.move(window, rect)                           # now with the real frame
-            window.asked, window.word = desktop.rect(window), header.get("place")
+            """Give a new window its place, then make it visible without taking the keyboard. Returns the windows that made room for it."""
+            taken = self.taken(window)
+            screens = self.room(header, screens, [w for w, _ in taken if w.conversation is window.conversation], window.size_seen())
+            return self.settle(window, place, header, screens, taken)
 
         def place(self, window, place, header, screens):
-            rect = places.resolve(place, screens, header.get("screen"), desktop.rect(window))
+            """Give an open window another place, or only another screen. Returns the windows that made room for it."""
             if window.isMinimized():
                 desktop.restore(window)
+            if place is None and window.word:
+                place = "word", window.word                      # the same place on another screen
+            return self.settle(window, place, header, self.room(header, screens, [window], window.size_seen()), self.taken(window))
+
+        def settle(self, window, place, header, screens, taken):
+            own = [(w, rect) for w, rect in taken if w.conversation is window.conversation]
+            number, others = header.get("screen"), []
+            if place is not None:
+                rect = places.resolve(place, screens, number, desktop.rect(window) if window.isVisible() else None)
+            else:
+                if number is not None:
+                    base = places.screen_by_number(screens, number)
+                elif own:
+                    base = places.screen_of(own[-1][1], screens)
+                else:
+                    base = next((s for s in screens if s.get("prefer")), None) or desktop.work_screen(screens)
+                if "alone" in base:
+                    rect, others = self.share(window, base, own, taken)
+                else:                                            # another screen than that of the terminal, or no terminal at all
+                    rect = places.free_spot(window.size_seen(), [s for s in screens if "alone" not in s], [r for _, r in taken], base)
             desktop.move(window, rect)
-            window.asked, window.word = desktop.rect(window), header.get("place")
+            if not window.isVisible():
+                window.show()
+                desktop.move(window, rect)                       # now with the real frame
+            window.asked, window.wish = desktop.rect(window), (places.parse(header.get("place")), number)
+            window.word = place[1] if place is not None and place[0] == "word" else None
+            window.fixed = place is not None and place[0] == "pixels"
+            return others
+
+        def share(self, window, screen, own, taken):
+            """A place for *window* in the area that a terminal leaves to pictures without a place, and the own windows that became
+            smaller for it. A window stays where the person has moved it, or where a call has put it by pixels."""
+            area, scale, content = screen["alone"], screen["scaling"], window.size_seen()
+            mine = sorted((w for w, rect in own if not w.fixed and not w.moved() and places.mostly(rect, area)),
+                          key=lambda w: desktop.rect(w)[1::-1])
+            gap = places.empty_part(area, [rect for _, rect in taken], content, scale)
+            rest = [rect for w, rect in taken if w not in mine]
+            free = places.empty_part(area, rest, content, scale) or places.stepped(area, rest, scale)
+            parts = places.shares(len(mine) + 1, free, screen["side"], scale)
+            if gap and places.seen(content, gap[2:], scale) >= 0.95 * places.seen(content, parts[-1][2:], scale):
+                return gap, []                                   # one was closed: nobody has to move
+            for one, part in zip(mine, parts):
+                desktop.move(one, part)
+                one.asked, one.word = desktop.rect(one), None
+            return parts[-1], mine
 
         # -- the window tool ------------------------------------------------------------ #
         def pick(self, conversation, name, single=False):
@@ -978,7 +1065,8 @@ def serve(endpoint):
             view = {k: header.get(k) for k in ("zoom", "at", "area")}
             place = places.parse(header.get("place"))
             if not action:
-                action = "place" if place is not None else "zoom" if any(v is not None for v in view.values()) else "list"
+                action = ("place" if place is not None or name and header.get("screen") is not None
+                          else "zoom" if any(v is not None for v in view.values()) else "list")
             if action == "rename" and isinstance(name, str) and plain(name) in CLIENT_WORDS:
                 self.rename_client(conversation, header.get("name") or "")
                 conversation.keepers.add(header)
@@ -998,6 +1086,7 @@ def serve(endpoint):
                 return {"done": "closed %s" % conversation.titles(chosen), **self.short(conversation)}
             if action == "tile":
                 chosen = [w for n in (name if isinstance(name, list) else [name or "all"]) for w in self.pick(conversation, n)]
+                screens = self.room(header, screens, chosen)
                 base = (places.screen_by_number(screens, header["screen"]) if header.get("screen") is not None
                         else places.screen_of(desktop.rect(chosen[0]), screens))
                 for window, rect in zip(chosen, places.tiles(len(chosen), base)):
@@ -1005,7 +1094,8 @@ def serve(endpoint):
                         desktop.restore(window)
                     desktop.move(window, rect)
                     desktop.front(window)
-                    window.asked, window.word = desktop.rect(window), None
+                    window.asked, window.wish = desktop.rect(window), (("pixels", rect), None)
+                    window.word, window.fixed = places.word_for(rect, screens), False
                 return {"done": "%d windows side by side" % len(chosen), **self.short(conversation, chosen)}
             chosen = self.pick(conversation, name, single=True)
             done = []
@@ -1014,12 +1104,19 @@ def serve(endpoint):
                     raise ValueError("one name for one window")
                 conversation.rename(chosen[0], header.get("name") or "")
                 return {"done": "W%d is now called %s" % (chosen[0].number, chosen[0].name), **self.short(conversation)}
-            if place is not None:
+            if action == "front":
+                for window in chosen:
+                    if window.isMinimized():
+                        desktop.restore(window)
+                    desktop.here(window)
+                    desktop.front(window)
+                done.append("brought %s to the front" % conversation.titles(chosen))
+            elif place is not None or action == "place" and header.get("screen") is not None:
                 if len(chosen) > 1:
                     raise ValueError("one place for one window; to arrange all of them use tile")
-                self.place(chosen[0], place, header, screens)
+                chosen += self.place(chosen[0], place, header, screens)
                 desktop.front(chosen[0])
-                done.append("placed %s" % conversation.titles(chosen))
+                done.append("placed %s" % conversation.titles(chosen[:1]))
             elif action == "place":
                 raise ValueError("where? %s" % places.HELP)
             if any(v is not None for v in view.values()):
@@ -1034,8 +1131,8 @@ def serve(endpoint):
             if action == "save":
                 chosen[0].pane.save(header["path"])
                 done.append("saved %s" % header["path"])
-            if action not in ("place", "zoom", "copy", "save"):
-                raise ValueError("unknown action %r: use list, place, tile, zoom, copy, save, rename or close" % (action,))
+            if action not in ("place", "front", "zoom", "copy", "save"):
+                raise ValueError("unknown action %r: use %s" % (action, ", ".join(fullseye_view.ACTIONS)))
             app.processEvents()
             return {"done": "; ".join(done), **self.short(conversation, chosen if action in ("place", "zoom") else ())}
 
@@ -1102,6 +1199,18 @@ def serve(endpoint):
                 if window.pane is not None:
                     window.pane.release()
                 window.deleteLater()
+
+        def screens_changed(self):
+            """A screen was plugged in or out: every window is on one that is there. The person has not moved them."""
+            screens = desktop.screens()
+            for conversation in self.conversations.values():
+                for window in conversation.windows.values():
+                    if window.isVisible() and not window.isMinimized() and not window.isMaximized():
+                        rect = desktop.rect(window)
+                        inside = places.clamp(rect, places.screen_of(rect, screens))
+                        if inside != rect:
+                            desktop.move(window, inside)
+                        window.asked = desktop.rect(window)
 
         # -- the end -------------------------------------------------------------------- #
         def bye(self, server):

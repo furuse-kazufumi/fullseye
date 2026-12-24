@@ -400,15 +400,15 @@ TOOLS: dict[str, dict] = {
     },
     "fullseye_windows": {
         "description": (
-            "出した窓を調べる・動かす・並べる・閉じる(list, place, tile, zoom, save, close)。"
+            "出した窓を調べる・動かす・並べる・閉じる(list, place, front, tile, zoom, save, close)。"
             "action を省くと一覧: 番号 W1 と名前、中身、場所と大きさ、倍率、人が印を付けた所、画面の大きさ。"
-            "close は window の 1 枚、window=\"all\" で全部。tile は全部を横に並べる。save は窓の絵を path に書く。"
+            "close は window の 1 枚、window=\"all\" で全部。tile は全部を横に並べる。front は隠れた窓を前に出す。save は窓の絵を path に書く。"
             "copy(クリップボードへ)は人に頼まれた時だけ。新しい窓は fullseye_show が開く。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {"type": "string",
-                           "enum": ["list", "place", "tile", "zoom", "copy", "save", "rename", "close"]},
+                           "enum": ["list", "place", "front", "tile", "zoom", "copy", "save", "rename", "close"]},
                 "window": {"type": "string", "maxLength": 80,
                            "description": "番号(W2)、名前、題の一部、または all。窓が 1 枚だけなら省ける。"
                                           "rename で client とすると、この会話の名前(窓の題の先頭)を変える"},
