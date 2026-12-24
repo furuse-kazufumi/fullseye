@@ -202,13 +202,25 @@ def lens_file_drawing(source=None, kind: str = "section", fields=None, wavelengt
         ext = os.path.splitext(path)[1].lower()
         if ext not in PATH_TYPES:
             raise ValueError("%s: path must end in %s, got %r" % (op, " / ".join(PATH_TYPES), path))
+        # R120_LENSDRAW-7: say so before the work, not as a raw OSError after it
+        if os.path.isdir(path):
+            raise ValueError("%s: path %r is a folder; give a file name ending in %s" % (op, path, ext))
+        folder = os.path.dirname(os.path.abspath(path))
+        if not os.path.isdir(folder):
+            raise ValueError("%s: the folder of path %r does not exist; create it first" % (op, path))
     if isinstance(source, str) and "\n" not in source:
         sext = os.path.splitext(source)[1].lower()
         if sext in _UNREADABLE:
             raise ValueError("%s: %s" % (op, _UNREADABLE[sext]))
     _check_size(source, op)
-    p = LF.lens_file_read(source, allow_partial=allow_partial, glass_dir=glass_dir)
+    try:
+        p = LF.lens_file_read(source, allow_partial=allow_partial, glass_dir=glass_dir)
+    except OverflowError as exc:
+        # R120_LENSDRAW-7: a number such as DISZ 1e308 overflows inside the reader's trace
+        raise ValueError("%s: a number in the file is too large to trace (%s); check the thicknesses and radii, "
+                         "e.g. a DISZ such as 1e308" % (op, exc)) from None
     nc = bool(p.get("noncoaxial"))
+    folded = nc                          # R120_LENSDRAW-5: decided after the system is built (a mirror folds it too)
     idx = _field_list(p, fields, op)
     nw = len(p["wavelengths"])
     if wavelength_index is not None and (isinstance(wavelength_index, (bool, np.bool_))
@@ -231,7 +243,10 @@ def lens_file_drawing(source=None, kind: str = "section", fields=None, wavelengt
     if nc and kind == "element":
         raise ValueError("%s: kind='element' draws one element of a coaxial lens; this file has coordinate breaks — "
                          "use kind='section'" % op)
-    if not nc and view != "yz":
+    if not nc and any(q.get("mirror") or tuple(q.get("tilt", (0.0, 0.0))) != (0.0, 0.0)
+                      or tuple(q.get("decenter", (0.0, 0.0))) != (0.0, 0.0) for q in sysd.get("surfaces", [])):
+        folded = True                    # optdraw draws a coaxial system with a mirror as a folded one
+    if not folded and view != "yz":
         raise ValueError("%s: view=%r applies to a folded system; a coaxial file is drawn in the yz plane" % (op, view))
 
     notes = []
@@ -265,7 +280,10 @@ def lens_file_drawing(source=None, kind: str = "section", fields=None, wavelengt
         title = t
 
     if kind == "section":
-        if nc:
+        if folded:
+            if not nc:
+                import raytrace3d as R3
+                sysd = R3.noncoaxial_system(sysd)
             d = OD.noncoaxial_drawing(sysd, fields=used, rays=rays, view=view, scale=scale, title=title)
             dop = "noncoaxial_drawing"
             off = _out_of_plane(d, view)
@@ -279,6 +297,11 @@ def lens_file_drawing(source=None, kind: str = "section", fields=None, wavelengt
         d = OD.lens_element_drawing(sysd, element=element, scale=scale, title=title)
         dop = "lens_element_drawing"
         flds, notes = [], [n for n in notes if not n.startswith("FIELD ")]
+    nvig = int((d.get("values") or {}).get("rays_vignetted") or 0)
+    if kind == "section" and nvig:
+        # R120_LENSDRAW-6: rays that do not reach the image are left out of the drawing
+        notes.append("%d RAY%s DID NOT REACH THE IMAGE AND %s NOT DRAWN" % (nvig, "" if nvig == 1 else "S",
+                                                                         "IS" if nvig == 1 else "ARE"))
     _add_notes(d, notes)
 
     out = {"kind": "lens_file_drawing", "drawing": d, "drawing_op": dop, "source": p["source"],
@@ -296,8 +319,11 @@ def lens_file_drawing(source=None, kind: str = "section", fields=None, wavelengt
             data = (out["text"] if format == "dxf" else OD.drawing_dxf(d)).encode("ascii")
         else:
             data = _png_bytes(OD.drawing_raster(d, dpi=dpi))
-        with open(path, "wb") as fh:
-            fh.write(data)
+        try:
+            with open(path, "wb") as fh:
+                fh.write(data)
+        except OSError as exc:
+            raise ValueError("%s: cannot write %r (%s)" % (op, path, exc.strerror or exc)) from None
         out["path"] = path
     return out
 

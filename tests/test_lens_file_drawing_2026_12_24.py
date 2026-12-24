@@ -86,8 +86,8 @@ def test_more_fields_than_a_drawing_shows_are_refused_unless_picked():
 def test_reader_notes_are_written_under_the_drawing_and_in_the_result():
     r = Z.lens_file_drawing(os.path.join(D, "cb_three_mirrors.zmx"))
     p = LF.lens_file_read(os.path.join(D, "cb_three_mirrors.zmx"))
-    assert r["notes"][:-1] == ["READER: " + n for n in p["report"]["notes"]]
-    assert r["notes"][-1].startswith("THE LAYOUT IS NOT IN THE YZ PLANE")
+    assert [n for n in r["notes"] if n.startswith("READER: ")] == ["READER: " + n for n in p["report"]["notes"]]
+    assert any(n.startswith("THE LAYOUT IS NOT IN THE YZ PLANE") for n in r["notes"])
     drawn = " ".join(e["text"].strip() for e in r["drawing"]["entities"] if e.get("tag") == "note:lens_file")
     for n in r["notes"]:
         assert " ".join(n.split()) in " ".join(drawn.split())
