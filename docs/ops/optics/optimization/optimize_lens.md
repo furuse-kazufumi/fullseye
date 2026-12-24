@@ -33,12 +33,12 @@ Each iteration builds the Jacobian by finite differences (backward if the forwar
 step crosses an upper bound or is invalid), solves
 ``(JᵀJ + λ diag(JᵀJ)) δ = −Jᵀr`` and accepts the step only if the merit
 falls (then λ /= 3; otherwise λ ×= 4 and retried, up to 6 times); a step
-that yields an invalid prescription counts as a failure. Stops when the
-relative merit change is below *tolerance* twice in a row, or once with no
-further step able to lower the merit (the rounding floor) (``converged``,
-``status="converged"``), when two iterations in a row accept no step or λ
-blows past 1e8 before that (``status="stalled"``, ``converged=False``), or after
-*iterations* (``status="iterations"``). Thickness is clamped to
+that yields an invalid prescription counts as a failure. Two small relative
+merit gains, two rejected iterations or a rejection with λ > 1e8 trigger a
+final check. ``status="converged"`` means the predicted gain from each feasible
+coordinate step is below *tolerance*, otherwise ``status="stalled"``.
+Budget exhaustion gives ``status="iterations"``.
+収束判定は範囲内の予測改善量を使う。 Thickness is clamped to
 ``[min_thickness, max_thickness]`` and ``|R| >= min_radius`` — the start
 included, so the returned system always obeys the bounds.
 

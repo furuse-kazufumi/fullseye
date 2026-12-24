@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """上限での差分の回帰テスト。 / Regression tests for finite differences at upper bounds."""
 
+import numpy as np
 import pytest
 
 import lensmerit as LM
@@ -54,6 +55,32 @@ def test_inactive_bound_preserves_every_accepted_merit(device):
     assert LO.optimize_lens(system, max_thickness=60.0, **opts) == LO.optimize_lens(system, **opts)
 
 
+@pytest.mark.parametrize("start", [0.5, 1.0])
+def test_crossing_a_bound_recomputes_the_coupled_step(start):
+    matrix = np.array([[2.0, 1.0], [1.0, 2.0]])
+    gradient = np.array([4.0, -1.0])
+    x = np.array([start, 0.0])
+    upper = np.array([1.0, np.inf])
+    # 第1変数は下限、第2変数はそこでの停留点。 / At the first variable's lower bound, set the second gradient component to zero.
+    delta = LO._damped_step(matrix, gradient, x, np.array([0.0, -np.inf]), upper)
+    assert delta == pytest.approx([-start, (1.0 + start) / 2.0])
+
+
+@pytest.mark.parametrize("limit, min_radius, expected", [
+    (5.0, 1.0, 0.19730419), (10.0, 40.0, 0.17496552), (12.0, 1.0, 0.14318759),
+])
+def test_coupled_thickness_limits_converge_with_default_iterations(device, limit, min_radius, expected):
+    system = _air_gap(40.0)
+    result = LO.optimize_lens(system, ["R0", "R1", "R2", "R3", "t0", "t1", "t2"],
+                              min_radius=min_radius, max_thickness=limit, device=device)
+    # レビューの独立解。 / Reference from the independent review.
+    assert result["merit_final"] == pytest.approx(expected, abs=3e-7)
+    assert result["status"] == "converged"
+    thicknesses = [s["t"] for s in result["system"]["surfaces"][:3]]
+    assert len(thicknesses) == 3
+    assert all(0.5 <= value <= limit for value in thicknesses)
+
+
 def test_optimum_on_the_upper_bound_stays_there(device):
     opts = dict(variables=["t1"], efl_target=0, device=device)
     free = LO.optimize_lens(_air_gap(25.0), **opts)
@@ -61,6 +88,69 @@ def test_optimum_on_the_upper_bound_stays_there(device):
     assert free["variables"][0]["final"] > 25.0
     assert bounded["variables"][0]["final"] == 25.0
     assert bounded["merit_final"] == bounded["merit_initial"]
+    assert bounded["status"] == "converged"
+    assert bounded["converged"] is True
+
+
+@pytest.mark.parametrize("cap, expected_r, expected_merit", [
+    (20.0, 51.69948619, 1.12495752197890),
+    (33.3, 51.69831590, 1.07146443104810),
+    (60.0, 51.69607017, 0.96799503141037),
+    (150.0, 51.68952234, 0.65781114899174),
+    (300.0, 51.68212893, 0.27339330063098),
+    (500.0, 51.67914729, 0.01918860455173),
+    (560.0, 51.67978750, 0.00055840224908),
+    (None, 51.68000084, 0.00002409116724),
+])
+def test_singlet_converges_to_independent_optimum(device, cap, expected_r, expected_merit):
+    # 固定厚みのスカラー探索と、上限なしの Nelder–Mead 解。 / Scalar minimization at the cap and unbounded Nelder–Mead.
+    result = LO.optimize_lens(RT.example_system("singlet"), ["R0", "t0"], max_thickness=cap, device=device)
+    assert result["merit_final"] < result["merit_initial"]
+    assert result["merit_final"] == pytest.approx(expected_merit, abs=1e-9)
+    radius, thickness = result["variables"]
+    assert radius["final"] == pytest.approx(expected_r, abs=2e-5)
+    assert thickness["final"] == (cap if cap is not None else pytest.approx(572.02731756, abs=2e-3))
+    assert result["status"] == "converged"
+    assert result["converged"] is True
+
+
+@pytest.mark.parametrize("cap, reference, reference_merit", [
+    (3.0, [61.20821258484, -43.47260942965, -129.60792545871, 3.0, 3.0], 0.03222073205),
+    (4.0, [53.48140759822, -44.09959639712, -173.39160922595, 4.0, 4.0], 0.00046548252),
+    (5.0, [55.35261766458, -43.09940877109, -155.49191253182, 5.0, 5.0], 0.00046619464),
+    (6.0, [52.58053514168, -43.59965631667, -180.76388686074, 6.0], 0.00046721095),
+    (None, [52.58053510221, -43.59965632902, -180.76388729237, 6.0], 0.00046721095),
+])
+def test_doublet_with_feasible_descent_does_not_report_convergence(device, cap, reference, reference_merit):
+    system = RT.example_system("doublet")
+    variables = ["R0", "R1", "R2", "t0", "t1"][:len(reference)]
+    result = LO.optimize_lens(system, variables, max_thickness=cap, device=device)
+
+    def merit(values):
+        surfaces = [dict(surface) for surface in system["surfaces"]]
+        for name, value in zip(variables, values):
+            surfaces[int(name[1])][name[0]] = value
+        candidate = RT.lens_system(surfaces, stop=system["stop"], field=system["field"])
+        return LO.merit_function(candidate, efl_target=RT.paraxial_trace(system)["efl"])["merit"]
+
+    # レビューの実行可能解に向かう微小ステップ。 / A small feasible step toward the reviewer's comparison lens.
+    assert merit(reference) == pytest.approx(reference_merit, abs=1e-10)
+    end = np.array([v["final"] for v in result["variables"]])
+    assert end[3:].max() <= (cap if cap is not None else np.inf)
+    final_merit = result["merit_final"]
+    assert final_merit == pytest.approx(merit(end), abs=1e-10)
+    if final_merit > reference_merit + 1e-9:
+        assert merit(end + 1e-3 * (reference - end)) < final_merit - 1e-5
+        assert result["status"] == "stalled"
+        assert result["converged"] is False
+
+
+def test_doublet_with_fixed_thicknesses_still_converges(device):
+    result = LO.optimize_lens(RT.example_system("doublet"), ["R0", "R1", "R2"], max_thickness=6.0, device=device)
+    # 曲率のみを動かしたレビューの比較解。 / Review reference varying only the curvatures.
+    assert result["merit_final"] == pytest.approx(0.00046721095, abs=2e-8)
+    assert result["status"] == "converged"
+    assert result["converged"] is True
 
 
 @pytest.mark.parametrize("limit, expected", [(6.0, 0.228843), (6.5, 0.163106), (8.0, 0.049028)])
