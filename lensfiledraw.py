@@ -94,6 +94,42 @@ def _out_of_plane(d, view):
     return spread if spread > 1e-6 * extent else None
 
 
+MAX_SURFACES = 5000
+MAX_CONFIG_SURFACES = 100000
+
+
+def _check_size(source, op):
+    """Refuse a file too large to draw before it is read: more than MAX_SURFACES surfaces (the section drawing takes
+    about 2 ms a surface, R120_LENSDRAW-3), or MNUM configurations x surfaces above MAX_CONFIG_SURFACES (the reader
+    builds one whole system per configuration; one line 'MNUM 1000000 1' ate memory without bound)."""
+    if isinstance(source, str) and "\n" not in source and not os.path.isfile(source):
+        return                                           # the reader's own message for a missing file
+    try:
+        text = LF._source_text(source, op)[0]
+    except ValueError:
+        return                                           # the reader refuses it with its own message
+    nsurf, mnum = 0, 1
+    for ln in text.splitlines():
+        t = ln.split()
+        if not t:
+            continue
+        if t[0] == "SURF":
+            nsurf += 1
+        elif t[0] == "MNUM" and len(t) > 1:
+            try:
+                mnum = max(1, int(float(t[1])))
+            except (ValueError, OverflowError):
+                pass
+    if nsurf > MAX_SURFACES:
+        raise ValueError("%s: the file has %d surfaces; at most %d are drawn in one call (about 2 ms a surface) — "
+                         "draw a part of the system, or use lens_file_read and optdraw on a shortened system"
+                         % (op, nsurf, MAX_SURFACES))
+    if mnum * max(nsurf, 1) > MAX_CONFIG_SURFACES:
+        raise ValueError("%s: MNUM %d declares %d configurations of %d surfaces (%d in all); at most %d are read in "
+                         "one call, since every configuration is built as a whole system — check the MNUM line"
+                         % (op, mnum, mnum, nsurf, mnum * nsurf, MAX_CONFIG_SURFACES))
+
+
 def _add_notes(d, lines):
     """Write *lines* under the drawing, inside the frame (the frame grows downwards)."""
     if not lines:
@@ -101,7 +137,9 @@ def _add_notes(d, lines):
     th = OD.TEXT_SMALL / float(d["scale"])
     fx0, fy0, fx1, fy1 = d["frame"]
     m = 8.0 / float(d["scale"])
-    width = max(40, int((fx1 - fx0 - 2.0 * m) / (0.7 * th)))      # characters that fit in the frame
+    # characters that fit in the frame, by the width optdraw draws a character with (R120_LENSDRAW-1: 0.7 x the
+    # height and a floor of 40 let the lines run past a narrow frame and be cut off in the PNG)
+    width = max(8, int((fx1 - fx0 - 2.0 * m) / (OD.CHAR_W * th)))
     wrapped = []
     for ln in lines:
         ln = "".join(c if 32 <= ord(c) < 127 else "?" for c in ln)  # a DXF R12 text holds ASCII only
@@ -168,6 +206,7 @@ def lens_file_drawing(source=None, kind: str = "section", fields=None, wavelengt
         sext = os.path.splitext(source)[1].lower()
         if sext in _UNREADABLE:
             raise ValueError("%s: %s" % (op, _UNREADABLE[sext]))
+    _check_size(source, op)
     p = LF.lens_file_read(source, allow_partial=allow_partial, glass_dir=glass_dir)
     nc = bool(p.get("noncoaxial"))
     idx = _field_list(p, fields, op)
@@ -204,6 +243,8 @@ def lens_file_drawing(source=None, kind: str = "section", fields=None, wavelengt
     for i in idx:
         f = p["fields"][i]
         val = f["field"]
+        if not nc and f["x"] == 0.0 and f["y"] < 0.0:
+            val = -abs(val)              # R120_LENSDRAW-2: a field below the axis is drawn below it, not at +|y|
         flds.append({"index": i, "x": f["x"], "y": f["y"], "drawn": val})
         used.append(val)
         if not nc and f["x"] != 0.0:
