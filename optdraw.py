@@ -2136,7 +2136,8 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     半字以上あける(隣の名前と続けて読まないため)。置き直す名前は、線(光線を含む)からも高さ × 0.3
     以上離す(*clearance* がそれより大きければ *clearance*)。光線の束(同じ視野の光線に挟まれた所)の中にも
     置かない。引き出し線どうしは交えない。まず全部の名前を、光線と部品の線(層 PART・OUTLINE)を横切らない
-    引き出し線で置き、そこで置けなかった名前だけ光線を横切る線も使い(部品の線はどの時も横切らない)、それでも置けない名前は探す範囲を 2 倍に広げる。
+    引き出し線で置き、置けなかった名前は探す範囲を 2 倍に広げて(遠い所は 1 歩おき)また横切らない線で探す。それでも置けない
+    名前だけ光線を横切る線も使い(部品の線はどの時も横切らない)、横切る本数の少ない置き場を選ぶ。
     置き直した名前は ``moved`` に挙げる。どの名前も重なっていなければ何も動かさない。置き直せない名前は
     元の位置から上の普通のずらし方で置く(置き直せた名前はそのまま残す)。
 
@@ -2299,6 +2300,7 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     return out
 
 
+_ANCHOR_RELAXED_CANDS = 12   # 光線を横切る引き出し線しか無い時に比べる候補の数(横切る本数の少ない物を使う)
 _ANCHOR_LINE_CLEAR = 0.3   # 置き直す面の名前と線(光線を含む)の間、文字の高さの比(光線が文字をかすめないため)
 
 
@@ -2378,15 +2380,18 @@ def _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_ste
     solid = [(a, b) for e in ents if e["type"] != "text" and e.get("layer") in ("PART", "OUTLINE")
              for a, b in _segments(e)]
     placed, leaders = [], {}
-    # 1 回目は全部の名前を、光線・部品の線を横切らない引き出し線だけで置く。置けなかった名前を 2 回目に、
-    # 横切る線も使って置く(先の名前が横切る線で場所を取らないため、PC-068 FOLDED-3)。それでも置けない名前は
-    # 3 回目に、探す範囲を 2 倍に広げる(狭い所に挟まれた名前を、離れた空きへ引き出し線で出す、FOLDED-2)
-    for strict, reach in ((True, max_steps), (False, max_steps), (False, 2 * max_steps)):
+    # 1 回目は全部の名前を、光線・部品の線を横切らない引き出し線だけで置く。置けなかった名前は 2 回目に、探す
+    # 範囲を 2 倍に広げて(遠い所は 1 歩おき)また横切らない線で探す(光線を横切る近い置き場より、離れた空きへ
+    # 引き出す方が読みやすい、R102_FOLDED-2)。それでも置けない名前は 3・4 回目に、横切る線も使って置く(先の
+    # 名前が横切る線で場所を取らないため、FOLDED-3)
+    for strict, reach in ((True, max_steps), (True, 2 * max_steps), (False, max_steps), (False, 2 * max_steps)):
         order = [k for k in order if k not in placed]
         if not order:
             break
         pending = set(order)
         for k in order:
+            best = None                                 # 緩い周: 光線を横切る本数の少ない候補(R102_FOLDED-2)
+            seen = 0
             pending.discard(k)
             e = ents[k]
             h = float(e["height"])
@@ -2399,6 +2404,8 @@ def _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_ste
             for i, j in offs:
                 if reach > max_steps and max(abs(i), abs(j)) <= max_steps:
                     continue                            # 近い所は 2 回目に見た
+                if strict and reach > max_steps and (i % 2 or j % 2):
+                    continue
                 at = [float(home[0] + i * st), float(home[1] + j * st)]
                 cand = dict(e, at=at)
                 q = _text_box(cand)
@@ -2417,19 +2424,35 @@ def _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_ste
                         if seg is not None and any(_segs_cross(seg[0], seg[1], a, b) for a, b in leaders.values()):
                             seg = None                  # 引き出し線どうしを交えない(PC-068 FOLDED-3)
                         if seg is not None and _leader_crosses(seg, ray_segs + solid if strict else solid, h):
-                            seg = None                  # 部品の線は横切らない。光線は 1 回目だけ避ける
+                            seg = None                  # 部品の線は横切らない。光線は厳しい周では避ける
                         if seg is not None:
                             break
                     if seg is None:
                         continue
-                ents[k] = cand
-                boxes[k] = q
-                placed.append(k)
-                if seg is not None:
-                    leaders[k] = seg
-                    segs.append((seg[0], seg[1]))
-                break
+                if strict:
+                    best = (cand, q, seg)
+                    break
+                n = _leader_ncross(seg, ray_segs, h) if seg is not None else 0
+                if best is None or n < best[3]:
+                    best = (cand, q, seg, n)
+                seen += 1
+                if n == 0 or seen >= _ANCHOR_RELAXED_CANDS:
+                    break
+            if best is None:
+                continue
+            cand, q, seg = best[:3]
+            ents[k] = cand
+            boxes[k] = q
+            placed.append(k)
+            if seg is not None:
+                leaders[k] = seg
+                segs.append((seg[0], seg[1]))
     return placed, leaders
+
+
+def _leader_ncross(seg, segs, near):
+    """引き出し線 *seg* が横切る線(*segs*)の本数。指す点から *near* 以内で交わるだけの線は数えない。"""
+    return sum(1 for a, b in segs if _leader_crosses(seg, [(a, b)], near))
 
 
 def _dim_slides(e, ents, st):

@@ -47,3 +47,25 @@ def test_leaders_still_avoid_each_other_when_they_can():
     n = sum(1 for i in range(len(lead)) for j in range(i + 1, len(lead))
             if OD._segs_cross(lead[i][0], lead[i][1], lead[j][0], lead[j][1]))
     assert n <= 1
+
+
+def _epi(tilt, thick):
+    import raytrace3d as R3
+    return R3.noncoaxial_system([{"type": "plate", "thickness": thick, "n": "BK7", "tilt": (tilt, 0.0), "ap": 30.0,
+                                  "beamsplitter": 0.5, "branch": "transmit", "t": 30.0, "label": "BS"},
+                                 {"R": 61.47, "t": 6.0, "n": "BK7", "ap": 12.5, "label": "L1"},
+                                 {"R": -44.64, "t": 2.5, "n": "SF2", "label": "L2"},
+                                 {"R": -129.94, "t": None, "n": 1.0}],
+                                stop="L1", object_mm=150.0, field=(0.0, 0.0))
+
+
+def test_surface_leaders_go_around_the_rays_when_a_farther_place_is_free():
+    # R102_FOLDED-2: 板の名前の引き出し線が板に沿って全部の光線を横切っていた(傾き -20°、厚み 8)
+    for rot in (0, 90, 270):
+        d = OD.noncoaxial_drawing(_epi(-20.0, 8.0), rotate_deg=rot)
+        ents = d["entities"]
+        rays = [s for e in ents if str(e.get("layer", "")).startswith("RAY") for s in OD._segments(e)]
+        for e in ents:
+            if str(e.get("tag", "")).startswith("leader:"):
+                a, b = e["points"][0], e["points"][-1]
+                assert not any(OD._segs_cross(a, b, c, f) for c, f in rays), (rot, e["tag"])
