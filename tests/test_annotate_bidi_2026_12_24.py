@@ -29,7 +29,7 @@ def test_rtl_punctuation_and_mirrored_brackets_are_refused():
 
 
 def test_direction_marks_and_explicit_formatting_are_refused():
-    for s in ("a\u200eb", "a\u200fb", "\u202bab", "\u2067ab\u2069", "\u061c1"):
+    for s in ("a\u200fb", "\u202bab", "\u2067ab\u2069", "\u061c1", "\u05d0\u200eb"):
         assert annotate._needs_shaping(s) is True, s
 
 

@@ -625,8 +625,20 @@ def _shaping_char(c):
     return unicodedata.category(c)[0] in ("L", "M")
 
 
-# 双方向の括弧の組(UAX#9 BD16)。開き括弧の次の符号位置が閉じ括弧の物は自動で組にし、そうでない物をここに書く
-_BIDI_BRACKETS = {0x005B: 0x005D, 0x007B: 0x007D, 0xFF3B: 0xFF3D, 0xFF5B: 0xFF5D}
+# 双方向の括弧の組(UAX#9 BD16、Unicode の BidiBrackets.txt の 64 組。開き・閉じの順に 4 桁ずつ)。表に無い Ps・Pe
+# (縦書きの表示形など)は組にならない。〈 U+2329・〉 U+232A は正準等価の U+3008・U+3009 と組になる
+_BIDI_PAIRS = (
+    "00280029 005B005D 007B007D 0F3A0F3B 0F3C0F3D 169B169C 20452046 207D207E "
+    "208D208E 23082309 230A230B 2329232A 27682769 276A276B 276C276D 276E276F "
+    "27702771 27722773 27742775 27C527C6 27E627E7 27E827E9 27EA27EB 27EC27ED "
+    "27EE27EF 29832984 29852986 29872988 2989298A 298B298C 298D2990 298F298E "
+    "29912992 29932994 29952996 29972998 29D829D9 29DA29DB 29FC29FD 2E222E23 "
+    "2E242E25 2E262E27 2E282E29 2E552E56 2E572E58 2E592E5A 2E5B2E5C 30083009 "
+    "300A300B 300C300D 300E300F 30103011 30143015 30163017 30183019 301A301B "
+    "FE59FE5A FE5BFE5C FE5DFE5E FF08FF09 FF3BFF3D FF5BFF5D FF5FFF60 FF62FF63")
+_BIDI_OPEN = {int(w[:4], 16): int(w[4:], 16) for w in _BIDI_PAIRS.split()}
+_BIDI_CLOSING = frozenset(_BIDI_OPEN.values())
+_BIDI_CANON = {0x2329: 0x3008, 0x232A: 0x3009}
 # 明示の埋め込み・上書き・隔離の書式文字。行の向きが変わるので、組版無しでは描かない
 _BIDI_EXPLICIT = frozenset(("LRE", "RLE", "LRO", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"))
 # 向きの印(LRM・RLM・ALM)。向きを変えるためだけの字なので、組版無しでは意味を成さない
@@ -634,14 +646,20 @@ _BIDI_MARKS = frozenset("\u200e\u200f\u061c")
 
 
 def _bidi_close(c):
-    """``c`` が開き括弧なら組になる閉じ括弧、でなければ None。"""
-    import unicodedata
+    """``c`` が開き括弧なら組になる閉じ括弧(正準等価に揃えた字)、でなければ None。"""
     o = ord(c)
-    if o in _BIDI_BRACKETS:
-        return chr(_BIDI_BRACKETS[o])
-    if unicodedata.category(c) == "Ps" and o < 0x10FFFF and unicodedata.category(chr(o + 1)) == "Pe":
-        return chr(o + 1)
-    return None
+    if o not in _BIDI_OPEN:
+        return None
+    close = _BIDI_OPEN[o]
+    return chr(_BIDI_CANON.get(close, close))
+
+
+def _bidi_closing(c):
+    """``c`` が閉じ括弧なら、組を探す時に比べる字(正準等価に揃えた字)、でなければ None。"""
+    o = ord(c)
+    if o not in _BIDI_CLOSING:
+        return None
+    return chr(_BIDI_CANON.get(o, o))
 
 
 def _bidi_levels(line):
@@ -717,8 +735,11 @@ def _bidi_levels(line):
                 break
             stack.append((close, i))
             continue
+        shut = _bidi_closing(chars[i])
+        if shut is None:
+            continue
         for k in range(len(stack) - 1, -1, -1):
-            if stack[k][0] == chars[i]:
+            if stack[k][0] == shut:
                 pairs.append((stack[k][1], i))
                 del stack[k:]
                 break
@@ -795,12 +816,18 @@ def _bidi_nsm_bracket(line):
     bidi = [unicodedata.bidirectional(c) for c in line]
     if "NSM" not in bidi or not any(b in ("R", "AL", "AN") for b in bidi):
         return False
-    return any(b == "ON" and (_bidi_close(c) is not None or unicodedata.category(c) == "Pe")
+    return any(b == "ON" and (_bidi_close(c) is not None or _bidi_closing(c) is not None)
                for c, b in zip(line, bidi))
 
 
 def _bidi_visual(line):
     """1 行の見た目の順の文字列(UAX#9 L2、鏡写しの字は印 ``None`` を返す)。"""
+    order = _bidi_order(line)
+    return None if order is None else "".join(line[i] for i in order)
+
+
+def _bidi_order(line):
+    """1 行の見た目の順(論理の順の位置の並び、UAX#9 L2)。鏡写しに描く字がある時は ``None``。"""
     import unicodedata
     lv = _bidi_levels(line)
     order = list(range(len(line)))
@@ -820,14 +847,60 @@ def _bidi_visual(line):
                     i += 1
     if any(lv[i] % 2 and unicodedata.mirrored(line[i]) for i in range(len(line))):
         return None
-    return "".join(line[i] for i in order)
+    return order
+
+
+def _bidi_line_needs(line):
+    """組版無しで描くと見た目の順が違う 1 行(\\n を含まない)か。"""
+    import unicodedata
+    # 描画は \n だけで行を分けるので、ほかの段落の区切り(CR・U+2029・NEL など)は行の中の空白として見る。
+    # 区切りは明示の書式文字を打ち切るので、両方がある行は見た目を決めきれず、描かない
+    bidi = [unicodedata.bidirectional(c) for c in line]
+    if "B" in bidi and (any(b in _BIDI_EXPLICIT for b in bidi) or any(c in _BIDI_MARKS for c in line)):
+        return True
+    line = "".join(" " if b == "B" else c for c, b in zip(line, bidi))
+    bidi = [unicodedata.bidirectional(c) for c in line]
+    rtl = any(b in ("R", "AL", "AN", "RLE", "RLO", "RLI") for b in bidi)
+    if any(b in _BIDI_EXPLICIT for b in bidi) or any(c in _BIDI_MARKS for c in line):
+        if rtl or any(c in "\u200f\u061c" for c in line):
+            return True
+        # 右から左の字の無い行では、左から右の印・書式文字は見た目を変えない(幅も無い)ので外して見る
+        line = "".join(c for c, b in zip(line, bidi) if b not in _BIDI_EXPLICIT and c not in _BIDI_MARKS)
+        bidi = [unicodedata.bidirectional(c) for c in line]
+    order = _bidi_order(line)
+    if order is None:
+        return True
+    # 文字列でなく位置で比べる(右から左の回文・結合する印・ZWJ の並びを通さない)
+    keep = [i for i in order if bidi[i] != "BN"]
+    if keep != sorted(keep):
+        return True
+    return _bidi_nsm_bracket(line)
+
+
+def _shaping_line(text):
+    """組版無しでは正しく描けない最初の行(なければ ``None``)。"""
+    text = str(text)
+    for s in text.split("\n"):
+        if _bidi_line_needs(s):
+            return s
+    prev = False
+    for s in text.split("\n"):
+        prev = False
+        for c in s:
+            cur = _shaping_char(c)
+            if cur and prev:
+                return s
+            prev = cur
+    return None
 
 
 def _needs_shaping(text):
     """``text`` が組版(libraqm)無しでは正しく描けないか。
 
     - 行ごとに UAX#9 の暗黙の規則(行の向きは最初の強い字)で見た目の順を求め、論理の順と違う行、鏡写しに描く字
-      (右から左の中の括弧など)がある行、明示の書式文字(埋め込み・上書き・隔離)か向きの印(LRM・RLM・ALM)がある行は True
+      (右から左の中の括弧など)がある行は True。見た目の順は位置で比べる(右から左の回文も断る)。明示の書式文字
+      (埋め込み・上書き・隔離)か向きの印(LRM・RLM・ALM)がある行は、右から左の字(か RLE・RLO・RLI・RLM・ALM)も
+      ある時だけ True(``"File\u200e name"`` は描く)。``\n`` 以外の段落の区切りは、行の中の空白として見る
       (``"א ב ג"``・``"٥ م"``・``"א 12"``・``"ה׳"``・``"﷼ 100"``)。Pillow の BASIC の組版は字を論理の順に
       左から並べるだけなので、見た目の順が同じ行だけがそのまま描ける。
     - 右から左の字が 1 つずつ、左から右の行の中にあるだけ(``"Point א, Point ב"``・``"a א b ב c"``)、
@@ -836,29 +909,7 @@ def _needs_shaping(text):
       範囲の中の字が 1 つずつ離れているだけ(``"100 ฿"``・``"Size ก"``)、数字だけの並び
       (``"١٢٣ mm"``・``"๑๒๓"``)は False。
     """
-    import unicodedata
-    text = str(text)
-    line = []
-    for c in text + "\n":
-        if c == "\n" or unicodedata.bidirectional(c) == "B":
-            s = "".join(line)
-            line = []
-            if any(unicodedata.bidirectional(x) in _BIDI_EXPLICIT or x in _BIDI_MARKS for x in s):
-                return True
-            v = _bidi_visual(s)
-            if v is None or _bidi_strip_bn(v) != _bidi_strip_bn(s):
-                return True
-            if _bidi_nsm_bracket(s):
-                return True
-        else:
-            line.append(c)
-    prev = False
-    for c in text:
-        cur = _shaping_char(c)
-        if cur and prev:
-            return True
-        prev = cur
-    return False
+    return _shaping_line(text) is not None
 
 
 def _layout_is_basic(font):
@@ -894,10 +945,11 @@ def _font_for_text(size, text, font_path=None):
 
 def _require_glyphs(font, text, font_path=None):
     """``text`` が実際に描けることを確かめる。描けないなら**豆腐を出さずに例外**。"""
-    if _needs_shaping(text) and _layout_is_basic(font):
+    bad = _shaping_line(text) if _layout_is_basic(font) else None
+    if bad is not None:
         where = font_path or getattr(font, "path", "the selected font")
         raise ValueError(
-            f"the text {str(text)[:24]!r} needs complex shaping (Indic, Arabic, Hebrew, Thai, ...) but "
+            f"the line {bad[:24]!r} of the text needs complex shaping (Indic, Arabic, Hebrew, Thai, ...) but "
             f"Pillow lays it out without libraqm here — the letters would be reordered or broken. "
             f"Font: {where}. Pillow's wheels carry libraqm but load the FriBiDi library at run time; "
             "install it (Debian/Ubuntu: apt-get install libfribidi0; macOS: brew install fribidi; "
@@ -1068,6 +1120,7 @@ def measure_text(text, font_size=14, font_path=None, max_width=None,
             lines = text.split("\n")
         else:
             lines = _wrap(text, font, max_width)
+            _require_glyphs(font, "\n".join(lines), font_path)    # 折り返した行ごとに(行の向きは行ごとに決まる)
         widths = [_text_width(s, font) for s in lines]
         w = max(widths) if widths else 0.0
         lh = int(round(_line_height(font) * line_spacing))
@@ -3838,7 +3891,7 @@ def annotate_text_path(img, text, path, font_size=13, color="neutral", spacing=1
             line_spacing=line_spacing)
     Image, ImageDraw, _ = _pil()
     font = _font_for_text(int(font_size), str(text).replace("\n", ""), font_path)
-    _require_glyphs(font, str(text).replace("\n", ""), font_path)
+    _require_glyphs(font, str(text), font_path)          # 行ごとに見る(後の行の向きはその行の最初の強い字で決まる)
     H, W = a.shape[:2]
     if _flag(draw_path, "draw_path"):
         a = _aa_polyline(a, _pts(path, "path", 2), color, width=width, scheme=scheme)
