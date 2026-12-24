@@ -33251,7 +33251,7 @@
     },
     {
      "name": "cd",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 0.4
