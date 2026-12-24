@@ -5,6 +5,19 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+### Op examples: a second family
+
+- `fullseye/op_examples/` has a second family: twelve optics ops with 24 examples (`thin_lens`,
+  `depth_of_field`, `relative_illumination`, `gaussian_beam`, `abcd_matrix`, `abcd_trace`,
+  `mtf_diffraction`, `jones_element`, `jones_apply`, `stokes_from_jones`, `mueller_apply` and
+  `stokes_analyze`).
+- `optics.stokes_analyze`, `optics.mueller_apply` and the batch versions in `polar_gpu` refused about
+  half of the fully polarised float32 Stokes vectors, because the degree-of-polarisation check allowed
+  a relative 1e-9 while float32 rounds at about 6e-8. The allowance now follows the precision of the
+  input (8 machine epsilons on top of 1e-9), so float64 input is judged as before.
+
 ## 1.3.1 — 2026-12-21
 
 ### `fullseye ops`: a search looks in every tier
@@ -137,10 +150,7 @@ lists 880.
   tolerances, object-side and bi-telecentric lenses, a fold mirror, a periscope, an epi
   beamsplitter, Scheimpflug, an off-axis parabola and machine-vision setups). The examples come from
   the calls of the PoCs. `tests/test_op_examples_2026_12_22.py` runs every one in a fresh process.
-  More families follow in the next patch releases. The second family is twelve optics ops with 24
-  examples: `thin_lens`, `depth_of_field`, `relative_illumination`, `gaussian_beam`, `abcd_matrix`,
-  `abcd_trace`, `mtf_diffraction`, `jones_element`, `jones_apply`, `stokes_from_jones`,
-  `mueller_apply` and `stokes_analyze`.
+  More families follow in the next patch releases.
 - Writing them found that the two prescriptions of `linescan.linescan_lens_example` (`"linescan"`,
   `"cmount"`) have a negative edge thickness on their first element at the clear aperture and on
   their third element at the default outer diameter, so the drawing ops refuse them (ValueError, as they should); they have no drawing example. To be fixed in a patch

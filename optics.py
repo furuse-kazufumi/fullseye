@@ -2523,7 +2523,19 @@ def _stokes_pol_norm(s1, s2, s3):
     return pol
 
 
+def _stokes_rel_tol(s) -> float:
+    """度合 DoP <= 1 の検査に許す相対の丸め: 1e-9 に、入力の精度の 8 ε を足す(float32 は約 1e-6)。
+    float32 で丸めた完全偏光の Stokes ベクトルの約半分を断っていた(OPEX、相対の丸めは約 6e-8)。"""
+    dt = getattr(s, "dtype", None)
+    try:
+        eps = float(np.finfo(dt).eps) if dt is not None and np.issubdtype(dt, np.floating) else 0.0
+    except TypeError:
+        eps = 0.0
+    return 1e-9 + 8.0 * max(eps - float(np.finfo(np.float64).eps), 0.0)
+
+
 def _require_stokes(s, op: str, name: str = "stokes") -> np.ndarray:
+    tol = _stokes_rel_tol(s)
     v = _require_vec(s, name, op, 4)
     pol = float(_stokes_pol_norm(v[1], v[2], v[3]))
     if v[0] < 0.0:
@@ -2532,7 +2544,7 @@ def _require_stokes(s, op: str, name: str = "stokes") -> np.ndarray:
     # ★2026-11-05(敵対的検証 第 2 巡 K3): 許容に絶対の +1e-12 が入っていて、DoP = 2 の
     # 状態でも S0 <= 1e-12 の桁なら受理され dop = 1.0 にクリップされていた。許容は S0 に
     # 対する相対量だけにする(強度の単位・桁に依らず同じ意味)。
-    if pol > v[0] * (1.0 + 1e-9):
+    if pol > v[0] * (1.0 + tol):
         raise ValueError("%s: %s is not physically realisable — the polarised "
                          "part sqrt(S1^2+S2^2+S3^2) = %g exceeds the total "
                          "intensity S0 = %g (degree of polarisation > 1)"
@@ -2585,7 +2597,7 @@ def mueller_apply(mueller, stokes):
     m = _as_float_array(mueller, "mueller")
     s_raw = _as_float_array(stokes, "stokes")
     if m.ndim > 2 or s_raw.ndim > 1:
-        return _mueller_apply_field(m, s_raw)
+        return _mueller_apply_field(m, s_raw, _stokes_rel_tol(stokes))
     if m.ndim != 2 or m.shape != (4, 4):
         raise ValueError("mueller_apply: mueller must be a (4, 4) matrix, got "
                          "shape %r — build one with mueller_element"
@@ -2598,7 +2610,7 @@ def mueller_apply(mueller, stokes):
     return np.ascontiguousarray(out, dtype=np.float64)
 
 
-def _mueller_apply_field(m, s):
+def _mueller_apply_field(m, s, tol=1e-9):
     """``mueller_apply`` の場版 —— ``(...,4,4) x (...,4) -> (...,4)``。"""
     if m.ndim < 2 or m.shape[-2:] != (4, 4):
         raise ValueError("mueller_apply: mueller must end in (4, 4), got shape %r"
@@ -2617,7 +2629,7 @@ def _mueller_apply_field(m, s):
     # ★2026-11-05(敵対的検証 第 2 巡 K3): 絶対の +1e-12 をやめ、場の明るさ(最大 S0)に
     # 対する相対の丸め屑だけを許す(暗い画素の屑は通し、場全体の桁を下げても DoP > 1 は通さない)。
     s0_scale = float(np.max(s0)) if s0.size else 0.0
-    bad = (s0 < 0) | (pol > s0 * (1.0 + 1e-9) + 1e-12 * max(s0_scale, 0.0))
+    bad = (s0 < 0) | (pol > s0 * (1.0 + tol) + 1e-12 * max(s0_scale, 0.0))
     n_bad = int(np.count_nonzero(bad))
     if n_bad:
         worst = float(np.max(np.where(bad, pol - s0, -np.inf)))

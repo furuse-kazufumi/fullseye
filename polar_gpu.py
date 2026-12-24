@@ -168,6 +168,15 @@ def _pol_norm(s1, s2, s3):
     return pol
 
 
+def _realisable_rel(t):
+    """DoP <= 1 の検査に許す相対の丸め: 1e-9 に、テンソルの精度の 8 ε を足す(``optics._stokes_rel_tol`` と同じ。
+    float32 の場の完全偏光の約半分を断っていた)。"""
+    import torch
+    if not t.dtype.is_floating_point:
+        return 1e-9
+    return 1e-9 + 8.0 * max(float(torch.finfo(t.dtype).eps) - float(torch.finfo(torch.float64).eps), 0.0)
+
+
 def _realisable_slack(s0):
     """DoP <= 1 の検査に許す丸め屑: 場の最大 S0 の 1e-12 倍(``optics._mueller_apply_field`` と同じ)。"""
     if s0.numel() == 0:
@@ -180,7 +189,7 @@ def mueller_apply_batch(mueller, stokes):
     s0 = stokes[..., 0]
     pol = _pol_norm(stokes[..., 1], stokes[..., 2], stokes[..., 3])
     # ★2026-11-05(敵対的検証 第 2 巡 K3): 絶対の +1e-12 → 場の最大 S0 に対する相対(optics と同じ)。
-    bad = (s0 < 0) | (pol > s0 * (1.0 + 1e-9) + _realisable_slack(s0))
+    bad = (s0 < 0) | (pol > s0 * (1.0 + _realisable_rel(s0)) + _realisable_slack(s0))
     n_bad = int(bad.sum())
     if n_bad:
         raise ValueError("mueller_apply_batch: %d of %d Stokes vectors are unphysical (S0 < 0 or DoP > 1)"
@@ -250,7 +259,7 @@ def stokes_analyze_batch(stokes):
         raise ValueError("stokes_analyze_batch: stokes has %d non-finite value(s) (NaN/Inf)" % count)
     s0, s1, s2, s3 = stokes[..., 0], stokes[..., 1], stokes[..., 2], stokes[..., 3]
     pol = _pol_norm(s1, s2, s3)
-    if bool(((s0 < 0) | (pol > s0 * (1.0 + 1e-9) + _realisable_slack(s0))).any()):
+    if bool(((s0 < 0) | (pol > s0 * (1.0 + _realisable_rel(s0)) + _realisable_slack(s0))).any()):
         raise ValueError("stokes_analyze_batch: unphysical Stokes vectors in the field")
     nan = float("nan")
     dark = s0 == 0
