@@ -35,10 +35,10 @@ step crosses an upper bound or is invalid), solves
 falls (then λ /= 3; otherwise λ ×= 4 and retried, up to 6 times); a step
 that yields an invalid prescription counts as a failure. Two small relative
 merit gains, two rejected iterations or a rejection with λ > 1e8 trigger a
-final check. ``status="converged"`` means the predicted gain from each feasible
-coordinate step is below *tolerance*, otherwise ``status="stalled"``.
-Budget exhaustion gives ``status="iterations"``.
-The predicted gain counts only steps that stay within the bounds. Thickness is clamped to
+final check. ``status="converged"`` means that no variable alone gains *tolerance*
+of the merit or more within its bounds: either its difference quotient predicts less,
+or moves to both sides are tried and gain less. Otherwise ``status="stalled"``.
+Budget exhaustion gives ``status="iterations"``. Thickness is clamped to
 ``[min_thickness, max_thickness]`` and ``|R| >= min_radius`` — the start
 included, so the returned system always obeys the bounds.
 
