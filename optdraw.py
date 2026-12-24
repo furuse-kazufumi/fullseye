@@ -670,10 +670,14 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
             continue
         sh.dim((za, ybase), (zb, ybase), -(k + 1) * step, nm + " " + _fmt(val), nm, val)
     # 像高(最大視野の主光線)
-    chief = [rr for rr in rays_rec if rr["pupil"] == 0.0 and rr["field_index"] == len(fields) - 1]
+    # R120_LENSDRAW (見落とし): 最大の |視野| の主光線(以前は列の最後の視野で、(20, 14) の順なら 14 度の像高、最後が軸上なら無し)
     img_h = None
-    if chief and abs(chief[0]["points_zy"][-1][1]) > 1e-9:
-        img_h = chief[0]["points_zy"][-1][1]
+    for fi in sorted(range(len(fields)), key=lambda i: (-abs(float(fields[i])), i)):
+        chief = [rr for rr in rays_rec if rr["pupil"] == 0.0 and rr["field_index"] == fi]
+        if chief and abs(chief[0]["points_zy"][-1][1]) > 1e-9:
+            img_h = chief[0]["points_zy"][-1][1]
+            break
+    if img_h is not None:
         sh.dim((z_img, 0.0), (z_img, img_h), -sh.p(10.0) if img_h > 0 else sh.p(10.0),
                "IMH " + _fmt(abs(img_h)), "IMH", abs(img_h))
     # 処方表と諸元
@@ -1632,6 +1636,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     q_draw = np.array([0.0]) if nr == 1 else np.linspace(-1.0, 1.0, nr)
     q_dense = np.linspace(-1.0, 1.0, 21)
     sd_ray = {k: 0.0 for k in pos}
+    lohi = {k: [math.inf, -math.inf] for k in pos}      # 描く面内の局所座標での光線の足跡(鏡の線の長さに使う)
     traced = []
     for f in flds:
         for qs, keep in ((q_dense, False), (q_draw, True)):
@@ -1647,6 +1652,8 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
                     Rm, o = lay["poses"][k]
                     loc = (tr["points"][v, j + 1, :] - o) @ Rm
                     sd_ray[k] = max(sd_ray[k], float(np.max(np.hypot(loc[:, 0], loc[:, 1]))))
+                    u = loc[:, 1 if view == "yz" else 0]
+                    lohi[k] = [min(lohi[k][0], float(np.min(u))), max(lohi[k][1], float(np.max(u)))]
             else:
                 traced.append((f, qs, tr, v))
     sd = {k: (recs[k]["ap"] if recs[k]["ap"] is not None else max(sd_ray[k], 1e-3)) for k in pos}
@@ -1665,6 +1672,15 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         R = 1.05 * max(sd[k] for k in g)
         for k in g:
             r_out[k] = R
+    # R120_LENSDRAW-4: 口径の無い鏡は、頂点から最も遠い光線の 3 次元の距離を半径に頂点の両側へ描いていた(足跡が頂点から
+    #   外れると 2 倍以上の長さ)。描く面内の足跡 + 両側 5 % に描く。群の中の面(裏面鏡など)と口径のある面は今のまま。
+    ingrp = {k for g in groups for k in g}
+    foot = {}
+    for k in pos:
+        if recs[k]["reflect"] and recs[k]["ap"] is None and k not in ingrp and lohi[k][0] <= lohi[k][1]:
+            lo, hi = lohi[k]
+            mg = max(0.05 * (hi - lo), 1e-3)
+            foot[k] = (lo - mg, hi + mg)
 
     def to2(P):
         P = np.asarray(P, float)
@@ -1673,7 +1689,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
 
     def prof(k, rmax):
         r = recs[k]
-        yy = np.linspace(-rmax, rmax, npf)
+        yy = np.linspace(foot[k][0], foot[k][1], npf) if k in foot else np.linspace(-rmax, rmax, npf)
         c = 0.0 if r["R"] == RT.INF else 1.0 / r["R"]
         zz = RT._sag(yy * yy, c, r["k"], r["asph"])
         if not np.all(np.isfinite(zz)):
