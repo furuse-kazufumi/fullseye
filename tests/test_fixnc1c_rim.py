@@ -216,6 +216,12 @@ def test_converted_telecentric_trace_starts_at_object(focal, mag, na_scale, fiel
     np.testing.assert_array_equal(rays["points"][valid, 1:], coaxial["points"][valid, 1:])
     np.testing.assert_array_equal(rays["image_xy"], coaxial["image_xy"])
 
+    # ゴーストの折れ線も物点から始まり、反射までは結像の光線と同じ点を通る。
+    # Ghost polylines start at the object point too and share the imaging ray's vertices up to the first reflection.
+    ghost = R3.ghost_path(system, 0, 1, field=(0.0, field_y), rings=rings, pupil_fill=fill)
+    np.testing.assert_array_equal(ghost["points"][:, 0], np.tile(origin, (rays["n_rays"], 1)))
+    np.testing.assert_allclose(ghost["points"][:, 1:3], rays["points"][valid, 1:3], atol=1e-12, rtol=0)
+
 
 @pytest.mark.parametrize("fill", [1.0, 1.0 - 1e-9], ids=["rim", "inside"])
 @pytest.mark.parametrize("rings", [3, 4, 6])

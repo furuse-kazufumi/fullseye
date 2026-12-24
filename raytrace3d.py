@@ -965,8 +965,7 @@ def _pupil(rings, kind="hexapolar"):
     return RT._pupil_grid(rings, kind)
 
 
-def _bundle(sysd, field, rings=6, pupil_fill=1.0, kind="hexapolar", path=None, image_mm=None,
-            *, report_object_start=False):
+def _bundle(sysd, field, rings=6, pupil_fill=1.0, kind="hexapolar", path=None, image_mm=None):
     """視野の瞳を満たす束 / A pupil-filling bundle using the source's aiming mode for converted prescriptions."""
     px, py = _pupil(rings, kind)
     src = sysd["source"]
@@ -984,9 +983,12 @@ def _bundle(sysd, field, rings=6, pupil_fill=1.0, kind="hexapolar", path=None, i
         P, D, opl0, ok, _ = RT._launch_pupil(src, qx, qy, field[1], para, pupil_fill, None,
                                              RT._resolve_aim(src, None))
         tr = _trace(sysd, P, D, path=path, layout=lay)
-        if report_object_start and sysd["object_mm"] != INF:
-            # 有限物体の移動した追跡始点だけを物点に戻す / Report the object point for rebased finite rays.
-            tr["points"][opl0 != 0.0, 0] = _object_point(sysd, *field)
+        moved = opl0 != 0.0
+        if sysd["object_mm"] != INF and np.any(moved):
+            # 有限物体の移動した追跡始点は物点として報告し、ゴーストの再追跡には実際の始点を残す。
+            # Report the object point for rebased finite rays and keep the numerical launch for ghost paths.
+            tr["trace_origin"] = P
+            tr["points"][moved, 0] = _object_point(sysd, *field)
     else:
         ap = sysd["records"][sysd["stop"]]["ap"]
         tg = np.stack([px, py], 1) * ap * pupil_fill
@@ -997,8 +999,9 @@ def _bundle(sysd, field, rings=6, pupil_fill=1.0, kind="hexapolar", path=None, i
     ic = -1 if vig is not None else int(np.argmin(px * px + py * py))
     chief_points, chief_xy = tr["points"][ic], loc[ic, :2].copy()
     if vig is not None:
-        for key in ("points", "dirs", "opl", "valid", "image_local"):
-            tr[key] = tr[key][:-1]
+        for key in ("points", "dirs", "opl", "valid", "image_local", "trace_origin"):
+            if key in tr:
+                tr[key] = tr[key][:-1]
         loc, opl0 = loc[:-1], opl0[:-1]
     tr.update({"pupil": np.stack([px, py], 1), "opl0": opl0, "image_xy": loc[:, :2],
                "chief_xy": chief_xy, "chief_points": chief_points, "field": tuple(field)})
@@ -1179,7 +1182,7 @@ def noncoaxial_trace(system, fields=None, rings=4, pupil_fill=1.0, branch: str |
         raise ValueError("%s: pupil_fill must be <= 1" % op)
     out = []
     for f in _fields(sysd, fields, op):
-        b = _bundle(sysd, f, rings=rings, pupil_fill=pf, report_object_start=True)
+        b = _bundle(sysd, f, rings=rings, pupil_fill=pf)
         out.append({"field": list(f), "image_xy": b["image_xy"], "valid": b["valid"],
                     "points": b["points"], "chief": {"points": b["chief_points"], "image_xy": b["chief_xy"]},
                     "n_vignetted": int((~b["valid"]).sum()), "n_rays": int(b["valid"].sum())})
