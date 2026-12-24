@@ -3905,7 +3905,7 @@
     },
     {
      "name": "index",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.5168
@@ -7412,7 +7412,7 @@
    "params": [
     {
      "name": "layer_material",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": null
@@ -34883,7 +34883,7 @@
     },
     {
      "name": "index_object",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0
@@ -43914,7 +43914,7 @@
     },
     {
      "name": "index_object",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0
@@ -72367,7 +72367,7 @@
    "params": [
     {
      "name": "n_before",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0

@@ -910,7 +910,7 @@ def chromatic_confocal_readout(peaks, probe, layer_material=None) -> dict:
     return out
 
 
-def chromatic_confocal_limits(probe, layer_material=None, tilt_max_deg: float = 30.0,
+def chromatic_confocal_limits(probe, layer_material: float | str | None = None, tilt_max_deg: float = 30.0,
                               n_tilt: int = 61) -> dict:
     """較正表から、測定範囲・軸方向分解能・戻る傾きの上限・最小の膜厚を閉形式で出す。
 

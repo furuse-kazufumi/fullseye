@@ -616,7 +616,8 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
             "rays_lost": mf["rays_lost"], "damping_final": float(lam)}
 
 
-def bend_singlet(focal_mm=100.0, index=1.5168, thickness_mm=3.0, semi_aperture_mm=5.0,
+def bend_singlet(focal_mm=100.0, index: float | tuple[float, float] | str = 1.5168,
+                 thickness_mm=3.0, semi_aperture_mm=5.0,
                  object_mm=INF, shape_factor=None):
     """A thin singlet of given focal length at a Coddington shape factor (``table``).
 

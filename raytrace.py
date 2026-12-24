@@ -384,7 +384,8 @@ _SURFACE_KEYS = frozenset(("R", "t", "n", "k", "ap", "mirror", "decenter", "tilt
 
 
 def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
-                index_object=1.0, image_mm=None, field=None, aim="paraxial", vignetting=None,
+                index_object: float | tuple[float, float] | str = 1.0,
+                image_mm=None, field=None, aim="paraxial", vignetting=None,
                 image_R=INF, image_k=0.0, afocal=False):
     """Build a validated sequential prescription (the ``table`` every other op consumes).
 
