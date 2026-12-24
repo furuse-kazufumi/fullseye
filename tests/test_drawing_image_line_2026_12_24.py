@@ -2,6 +2,7 @@
 import os
 
 import numpy as np
+import pytest
 
 import lensfile as LF
 import optdraw as OD
@@ -49,3 +50,59 @@ def test_an_image_line_round_its_vertex_is_unchanged():
     assert abs(float(img[:, 1].mean())) < 1e-9                   # centred on the vertex, at y = 0
     t = _along(img, ends)
     assert t.min() > 0.0 and t.max() < 1.0
+
+
+# --------------------------------------------------------------------------- #
+# review 078: the line moves only where the axis ray lands off the vertex, smoothly, in both views
+# --------------------------------------------------------------------------- #
+INF = float("inf")
+
+
+def _line_params(d):
+    """Parameters of every drawn ray end and of the axis end along the image line (0 .. 1 is on the line)."""
+    img, ends = _image_and_landings(d)
+    ax = np.array([e for e in d["entities"] if e.get("tag") == "axis"][0]["points"][-1], float)
+    return _along(img, np.vstack([ends, ax[None]])), float(np.hypot(*(img[1] - img[0])))
+
+
+def test_a_centred_singlet_with_an_off_axis_field_keeps_its_line_through_the_axis():
+    """R126_IMGLINE-1: one field on one side moved the line off the axis (6.25 mm stub at y 5.57 .. 11.82)."""
+    s = R3.noncoaxial_system([{"R": 51.68, "t": 5.0, "n": (1.5168, 64.17), "ap": 12.5, "label": "L1"},
+                              {"R": INF, "t": None, "n": 1.0}])
+    d = OD.noncoaxial_drawing(s, fields=5.0)
+    img, _ends = _image_and_landings(d)
+    assert np.allclose(img[:, 1], [-10.91, 10.91], atol=0.01)
+    assert d["values"]["image_line"]["through_vertex"] is True
+    d = OD.noncoaxial_drawing(R3.noncoaxial_system(), fields=[(0.0, 5.0)])
+    img, _ends = _image_and_landings(d)
+    assert np.allclose(sorted(img[:, 0]), [34.09, 55.91], atol=0.01)
+
+
+def test_the_line_moves_smoothly_with_the_decentre():
+    """R126_IMGLINE-2: a 1e-12 mm change of decentre moved the line by 7.7 mm; now nearby systems give nearby lines."""
+    def el(dec):
+        return [{"R": 51.68, "t": 5.0, "n": (1.5168, 64.17), "ap": 12.5, "label": "L1"}, {"R": INF, "t": 40.0, "n": 1.0},
+                {"type": "fold_mirror", "tilt": (45.0, 0.0), "ap": 30.0, "t": 10.0, "label": "M1"},
+                {"type": "break", "decenter": (0.0, dec), "t": 0.0}, {"R": INF, "t": 25.0, "n": 1.0, "label": "D"}]
+    prev = None
+    for dec in np.linspace(0.0, 20.0, 81):
+        img, _ = _image_and_landings(OD.noncoaxial_drawing(R3.noncoaxial_system(el(dec)), fields=[(0.0, 0.0)]))
+        if prev is not None:
+            assert np.max(np.abs(img - prev)) < 2.0
+        prev = img
+    a = _image_and_landings(OD.noncoaxial_drawing(R3.noncoaxial_system(el(7.7024)), fields=[(0.0, 0.0)]))[0]
+    b = _image_and_landings(OD.noncoaxial_drawing(R3.noncoaxial_system(el(7.7025)), fields=[(0.0, 0.0)]))[0]
+    assert np.max(np.abs(a - b)) < 0.01
+
+
+@pytest.mark.parametrize("view", ["yz", "zx"])
+@pytest.mark.parametrize("fields,rays", [([(0.0, 0.0), (1.0, 2.0), (-2.0, 0.5)], 3), ([(1.0, 2.0)], 1),
+                                         ([(1.0, 2.0), (-2.0, 0.5)], 1), ([(-2.0, 0.5)], 1), ([(-2.0, 0.5)], 3)])
+def test_every_ray_end_and_the_axis_end_lie_on_the_folded_image_line(view, fields, rays):
+    """R126_IMGLINE-3/-5 and the missed axis end: in both views, with any field subset."""
+    s = LF.lens_file_system(LF.lens_file_read(os.path.join(DATA, "cb_fold_two_axis.zmx")))
+    d = OD.noncoaxial_drawing(s, fields=fields, rays=rays, view=view)
+    t, length = _line_params(d)
+    assert t.min() >= 0.0 and t.max() <= 1.0
+    assert length < 40.0
+    assert d["values"]["image_line"]["through_vertex"] is False

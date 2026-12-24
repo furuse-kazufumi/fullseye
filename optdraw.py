@@ -1812,21 +1812,34 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
             sh.text((src[0], src[1] + sh.p(3.0)), "LIGHT", height=sh.p(TEXT_SMALL), align="center",
                     tag="label:light")
     # 像面
-    hs = [float(((np.array(rr["points"][-1]) - oi) @ Fi)[vi]) for rr in rays_rec]
-    lo, hi = (min(hs), max(hs)) if hs else (0.0, 0.0)
-    hh0 = max(1.2 * max(-lo, hi), 0.25 * max(sd.values()))
-    if lo <= 0.0 <= hi or min(abs(lo), abs(hi)) <= hi - lo or hh0 == 0.25 * max(sd.values()):
-        mid, hh = 0.0, hh0
-    else:
-        # 光が像面の頂点から、光の幅より遠くにだけ当たり、線の長さが光の当たる所で決まる(像面が偏心した系): 線は頂点の
-        # まわりでなく、光の当たる所のまわりに引く(頂点のまわりに引くと、光の当たる所の何倍も長く、図の高さいっぱいになった)
-        mid, hh = 0.5 * (lo + hi), max(0.6 * (hi - lo), 0.25 * max(sd.values()))
+    # R126_IMGLINE-1/-2/-5: 線をずらすかは、軸の光線(視野 0・絞りの中心)が像面のどこに当たるかで決める。頂点から
+    #   線の最小の半分の長さ h0 の 2 倍以内なら今までどおり頂点のまわり(w = 0。斜めの平板で光が少しずれる系も)、4 h0 より
+    #   遠ければ軸の光線の当たる所のまわり(w = 1)、その間はなめらかにつなぐ(しきい値で線が飛ばない)。ずらしは像面の中の両方の向き(図の外の向きも)に掛ける
+    h0 = 0.25 * max(sd.values())
+    p_ax = np.asarray(trc["points"][0, -1], dtype=np.float64)
+    off = (p_ax - oi) @ Fi
+    r_ax = float(math.hypot(off[0], off[1]))
+    w = min(1.0, max(0.0, (r_ax - 2.0 * h0) / (2.0 * h0))) if h0 > 0 else (1.0 if r_ax > 0 else 0.0)
+    base = oi + w * (p_ax - oi)
+    hs = [float(((np.array(rr["points"][-1]) - base) @ Fi)[vi]) for rr in rays_rec]
+    s_ax = float(((p_ax - base) @ Fi)[vi])
+    hh = max([1.2 * abs(h_) for h_ in hs] + [h0, w * 1.2 * abs(s_ax)])
     tx, ty = sysd["image_tilt"]
     slope = math.tan(math.radians(tx if view == "yz" else ty))
     e = np.zeros(3)
     e[vi] = 1.0
     e[2] = slope
-    a, b = to2(oi + (mid - hh) * (Fi @ e)), to2(oi + (mid + hh) * (Fi @ e))
+    a, b = to2(base - hh * (Fi @ e)), to2(base + hh * (Fi @ e))
+    if w > 0.0:
+        # R126_IMGLINE-3: 像面が図の面に対して斜めだと、図の外の向きの広がりも線に沿って映る。描いた光の終わりと軸の
+        #   光線の終わりが、線の両端から線の 5 % の内側に入るまで延ばす(w で重みを付け、w = 0 では今までの線のまま)
+        ab = b - a
+        L2 = float(ab @ ab)
+        if L2 > 0:
+            ts = [float((to2(np.array(rr["points"][-1])) - a) @ ab) / L2 for rr in rays_rec] + [float((to2(p_ax) - a) @ ab) / L2]
+            lo_t, hi_t = min(ts), max(ts)
+            a, b = a - w * max(0.0, 0.05 - lo_t) * ab, b + w * max(0.0, hi_t - 0.95) * ab
+    image_line = {"through_vertex": w == 0.0, "offset_mm": [float(w * off[0]), float(w * off[1])]}
     sh.line(a, b, "IMAGE", tag="image")
     sh.text((b[0], b[1] + sh.p(3.0)), "IMA", height=sh.p(TEXT_SMALL), align="center", tag="label:image")
     # 物面(有限で近ければ)
@@ -1864,7 +1877,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     for k, ln in enumerate(notes):
         sh.text((x0, ytab - 1.7 * th * k), ln, height=th, tag="spec:%d" % k)
     values = {"path_length": path_len, "footprint": [W, H], "fold_angles_deg": folds, "surfaces": surf_rec,
-              "rays": rays_rec, "rays_vignetted": n_vig, "image_center": oi.tolist(), "fields": [list(f) for f in flds],
+              "rays": rays_rec, "rays_vignetted": n_vig, "image_center": oi.tolist(), "image_line": image_line, "fields": [list(f) for f in flds],
               "view": view, "scale": s, "horizontal": "z", "rotate_deg": int(rotate_deg), "overlays": ov_rec}
     meta = {"source": "raytrace3d.noncoaxial_system", "groups": groups, "stop": stop,
             "conventions": "horizontal = global z, vertical = global %s; mm" % ("y" if vi == 1 else "x")}
