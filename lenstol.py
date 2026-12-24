@@ -432,8 +432,15 @@ def _compensate(system, nominal, cfg, comp):
                 continue
             xp = x.copy(); xp[j] += h
             J[:, j] = (residual(LO._rebuild(cur, xp, variables, bounds)) - r) / h
-        A = J.T @ J + lam * np.eye(len(x))
-        delta = LO._damped_step(A, J.T @ r, x, lower, upper)
+        normal = J.T @ J
+        gradient = J.T @ r
+        try:
+            delta = LO._damped_step(normal + lam * np.eye(len(x)), gradient, x, lower, upper)
+        except np.linalg.LinAlgError:
+            # 絶対減衰が丸めで消えた場合は列のスケールに合わせる。
+            # Retry with column-scaled damping when rounding erases the absolute shift.
+            shift = np.maximum(lam, np.sqrt(np.finfo(float).eps) * np.diag(normal))
+            delta = LO._damped_step(normal + np.diag(shift), gradient, x, lower, upper)
         xn = np.clip(x + delta, lower, upper)
         trial = LO._rebuild(cur, xn, variables, bounds)
         rn = residual(trial)

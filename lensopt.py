@@ -386,12 +386,12 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
     step crosses an upper bound or is invalid), solves
     ``(JᵀJ + λ diag(JᵀJ)) δ = −Jᵀr`` and accepts the step only if the merit
     falls (then λ /= 3; otherwise λ ×= 4 and retried, up to 6 times); a step
-    that yields an invalid prescription counts as a failure. Stops when the
-    relative merit change is below *tolerance* twice in a row, or once with no
-    further step able to lower the merit (the rounding floor) (``converged``,
-    ``status="converged"``), when two iterations in a row accept no step or λ
-    blows past 1e8 before that (``status="stalled"``, ``converged=False``), or after
-    *iterations* (``status="iterations"``). Thickness is clamped to
+    that yields an invalid prescription counts as a failure. Two small relative
+    merit gains, two rejected iterations or a rejection with λ > 1e8 trigger a
+    final check. ``status="converged"`` means the predicted gain from each feasible
+    coordinate step is below *tolerance*, otherwise ``status="stalled"``.
+    Budget exhaustion gives ``status="iterations"``.
+    収束判定は範囲内の予測改善量を使う。 Thickness is clamped to
     ``[min_thickness, max_thickness]`` and ``|R| >= min_radius`` — the start
     included, so the returned system always obeys the bounds.
 
@@ -507,6 +507,28 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
                     reverse_column(j, reverse)
         return J_
 
+    def jacobian(cur_sys, x_now, r_now):
+        """差分でヤコビアンを組む。 / Build the Jacobian by finite differences."""
+        if dev is not None:
+            return jacobian_batch(cur_sys, x_now, r_now)
+        J = np.zeros((len(r_now), len(x_now)))
+        for j, var in enumerate(varlist):
+            h, reverse = difference_steps(x_now, j, var)
+            if not h:
+                continue
+            xp = x_now.copy()
+            xp[j] += h
+            try:
+                rp = resid(_rebuild(cur_sys, xp, varlist, bounds))
+            except (ValueError, FloatingPointError):
+                if not reverse:
+                    continue
+                h = reverse
+                xp[j] = x_now[j] + h
+                rp = resid(_rebuild(cur_sys, xp, varlist, bounds))
+            J[:, j] = (rp - r_now) / h
+        return J
+
     x = np.array([_get(system, v) for v in varlist], dtype=np.float64)
     cur = system
     r = resid(cur)
@@ -514,28 +536,10 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
     history = [merit]
     steps = {"c": 1e-5, "t": 1e-3, "k": 1e-3, "A": None}
     ap_scale = max(1.0, float(system["surfaces"][system["stop"]]["ap"] or 1.0))
-    converged = False
-    status = "iterations"
     small_count = 0
     rejected = 0
-    it = 0
     for it in range(1, iterations + 1):
-        # 差分でヤコビアンを組む。 / Build the Jacobian by finite differences.
-        J = np.zeros((len(r), len(x))) if dev is None else jacobian_batch(cur, x, r)
-        for j, var in enumerate(varlist if dev is None else ()):
-            h, reverse = difference_steps(x, j, var)
-            if not h:
-                continue
-            xp = x.copy(); xp[j] += h
-            try:
-                rp = resid(_rebuild(cur, xp, varlist, bounds))
-            except (ValueError, FloatingPointError):
-                if not reverse:
-                    continue
-                h = reverse
-                xp = x.copy(); xp[j] += h
-                rp = resid(_rebuild(cur, xp, varlist, bounds))
-            J[:, j] = (rp - r) / h
+        J = jacobian(cur, x, r)
         JtJ = J.T @ J
         Jtr = J.T @ r
         diag = np.diag(JtJ).copy()
@@ -570,21 +574,27 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
             lam *= 4.0
         if not accepted:
             rejected += 1
-            if lam > 1e8 or rejected >= 2:
-                # ★2026-11-02: 相対改善が許容未満まで来たあとは、merit が丸めの床に当たって次の手が棄却される。
-                #   以前はこれも stalled にしていて、converged / stalled が最下位ビットの丸めで入れ替わった
-                #   (_intersect_conic の安定化で 1e-15 mm 動いただけで test_lensopt の判定が反転)。
-                #   許容未満の改善を見たあとで下げる手が尽きたなら収束、そうでなければ stalled。
-                if small_count >= 1:
-                    converged = True
-                    status = "converged"
-                else:
-                    status = "stalled"                           # no acceptable step: not convergence
-                break
-        if small_count >= 2:
-            converged = True
-            status = "converged"
+        stopped = small_count >= 2 or (not accepted and (lam > 1e8 or rejected >= 2))
+        if stopped:
             break
+
+    stationary = False
+    if stopped and merit <= history[0]:
+        # 最後に受理した点で、減衰なしの座標ごとの二次モデルを調べる。
+        # Check the undamped one-coordinate models at the returned prescription.
+        try:
+            if accepted:
+                J = jacobian(cur, x, r)
+        except (ValueError, FloatingPointError):
+            pass
+        else:
+            gradient = J.T @ r
+            diagonal = np.sum(J * J, axis=0)
+            step = np.divide(-gradient, diagonal, out=np.zeros_like(gradient), where=diagonal > 0.0)
+            step = np.clip(step, lower - x, upper - x)
+            predicted_gain = -(2.0 * gradient + diagonal * step) * step
+            stationary = np.max(predicted_gain) / max(merit, 1e-300) < tolerance
+    status = ("converged" if stationary else "stalled") if stopped else "iterations"
     mf = merit_function(cur, fields=fl, wavelengths=wls, rings=rings, efl_target=efl_target,
                         efl_weight=ew, field_weights=fw, pupil_fill=pupil_fill, device=device)
     names = {"c": "R%d", "t": "t%d", "k": "k%d"}
@@ -601,7 +611,7 @@ def optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4
             "rms_initial": m0["rms_spot"], "rms_final": mf["rms_spot"],
             "rms_by_field": mf["rms_by_field"], "efl_initial": m0["efl"], "efl_final": mf["efl"],
             "efl_target": efl_target, "history": [float(h) for h in history],
-            "iterations": int(it), "converged": bool(converged), "status": status, "variables": vars_out,
+            "iterations": int(it), "converged": status == "converged", "status": status, "variables": vars_out,
             "rays_lost": mf["rays_lost"], "damping_final": float(lam)}
 
 

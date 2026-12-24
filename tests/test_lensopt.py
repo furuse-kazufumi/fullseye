@@ -134,13 +134,23 @@ def test_start_outside_the_bounds_is_snapped_and_stalls_are_not_convergence():
     assert abs(r["system"]["surfaces"][0]["R"]) >= 1.0 - 1e-12
     assert r["variables"][0]["initial"] == pytest.approx(1.0)      # the snapped start, not 0.5
     stalled = LO.optimize_lens(RT.example_system("doublet"), variables=["R0"], iterations=3, damping=1e12)
-    if len(stalled["history"]) == 1:
-        assert not stalled["converged"] and stalled["status"] == "stalled"
-    assert stalled["status"] in ("stalled", "converged", "iterations")
+    assert stalled["history"] == [stalled["merit_initial"]]
+    assert stalled["merit_final"] == stalled["merit_initial"]
+    assert stalled["status"] == "stalled"
+    assert stalled["converged"] is False
     with pytest.raises(ValueError):
         LO.optimize_lens(s, iterations=True)
     with pytest.raises(ValueError):
         LO.merit_function(s, rings=True)
+
+
+def test_iteration_limit_reports_progress_without_convergence():
+    result = LO.optimize_lens(RT.example_system("singlet"), variables=["R0", "t0"], iterations=1)
+    assert result["iterations"] == 1
+    assert len(result["history"]) == 2
+    assert result["merit_final"] < result["merit_initial"]
+    assert result["status"] == "iterations"
+    assert result["converged"] is False
 
 
 def test_thickness_bounds_are_respected():

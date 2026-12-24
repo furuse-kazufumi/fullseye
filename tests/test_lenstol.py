@@ -244,11 +244,11 @@ def _two_elements(t0=4.0, t2=3.0):
                            {"R": 60.0, "t": 55.0, "n": 1.0, "ap": 8.0}], image_mm=55.0)
 
 
-def _two_element_power(t0, t2, t1=1.5):
+def _two_element_power(t0, t2, t1=1.5, c3=1.0 / 60.0):
     # 換算角を使う面・間隔行列。 / Surface and gap matrices in reduced-angle coordinates.
     ray = np.array([1.0, 0.0])
     for power, gap in [(0.52 / 40.0, t0 / 1.52), (0.52 / 30.0, t1),
-                       (-0.62 / 45.0, t2 / 1.62), (-0.62 / 60.0, 0.0)]:
+                       (-0.62 / 45.0, t2 / 1.62), (-0.62 * c3, 0.0)]:
         ray = np.array([[1.0, gap], [0.0, 1.0]]) @ np.array([[1.0, 0.0], [-power, 1.0]]) @ ray
     return -ray[1]
 
@@ -272,6 +272,46 @@ def test_compensator_at_a_user_limit_recovers_efl(variables, shift, limits):
         p3 = _two_element_power(t0, 3.0, t1)
         expected_travel = (power - p3) / (_two_element_power(t0, 4.0, t1) - p3)
         assert travel["t2"] == pytest.approx(expected_travel, abs=1e-9)
+
+
+@pytest.mark.parametrize("variables, bounds", [
+    (["R2", "R3"], {"R2": [-1.0 / 45.0, 0.0]}),
+    (["R2", "R3"], {"R2": [-1.0 / 45.0, -1.0 / 45.0]}),
+    (["R2", "R3"], None),
+    (["R3"], None),
+])
+def test_curvature_compensation_restores_efl_without_a_singular_step(variables, bounds):
+    criteria = LT.tolerance_criteria(efl={})
+    nominal = LT._evaluate(_two_elements(), criteria)
+    perturbed = _two_elements(t0=4.05)
+    comp = LT.tolerance_compensators(variables, criterion="efl", bounds=bounds)
+    corrected, travel = LT._compensate(perturbed, nominal, criteria, comp)
+    power = _two_element_power(4.0, 3.0)
+    assert RT.paraxial_trace(corrected)["efl"] == pytest.approx(1.0 / power, abs=1e-10)
+    assert travel["R3"] > 0.0
+    if bounds is not None or variables == ["R3"]:
+        # 最後の面の曲率に対し屈折力は一次式。 / Power is affine in the final curvature.
+        assert corrected["surfaces"][2]["R"] == -45.0
+        p_flat = _two_element_power(4.05, 3.0, c3=0.0)
+        p_original = _two_element_power(4.05, 3.0)
+        assert travel["R3"] == pytest.approx((power - p_original) / (60.0 * (p_original - p_flat)), abs=1e-12)
+
+
+@pytest.mark.parametrize("variables", [
+    ["R2", "R3"], ["R0", "R1"], ["R0", "R3"], ["R0", "R1", "R2"], ["R3", "t2"], ["R3"],
+])
+def test_monte_carlo_curvature_compensators_restore_all_efls(variables):
+    system = _two_elements()
+    criteria = LT.tolerance_criteria(efl={})
+    comp = LT.tolerance_compensators(variables, criterion="efl")
+    result = LT.tolerance_monte_carlo(system, LT.tolerance_table(system), criteria,
+                                     compensators=comp, trials=12, seed=11)
+    assert result["failed_trials"] == 0
+    assert result["failure_reasons"] == {}
+    stats = result["criteria"]["efl"]
+    assert stats["mean"] == pytest.approx(1.0 / _two_element_power(4.0, 3.0), abs=1e-10)
+    assert stats["std"] == pytest.approx(0.0, abs=1e-10)
+    assert sum(stats["histogram"]["counts"]) == 12
 
 
 @pytest.mark.parametrize("variable", ["R3", "t1"])
