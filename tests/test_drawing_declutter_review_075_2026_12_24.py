@@ -84,3 +84,28 @@ def test_the_last_resort_is_listed(monkeypatch):
     assert lr and all(set(x) == {"tag", "text"} for x in lr)
     for x in lr:
         assert not any(m["tag"] == x["tag"] and m["leader"] for m in out["meta"]["declutter"]["moved"])
+
+
+def _thin3():
+    import raytrace3d as R3
+    names = ["Lens1", "Lens2", "Mirror3", "Lens4", "Lens5", "Mirror6"]
+    surf = []
+    for i in range(3):
+        surf.append({"R": 220.0, "t": 3.0, "n": "BK7", "ap": 20.0, "label": names[2 * i]})
+        surf.append({"R": -220.0, "t": 10.0 if i < 2 else None, "n": 1.0, "label": names[2 * i + 1]})
+    return R3.noncoaxial_system(surf, field=(0.0, 0.0))
+
+
+def _in_bundle(d):
+    ents = d["entities"]
+    b = OD._ray_bundles(ents)
+    return sum(1 for e in ents if e["type"] == "text" and str(e.get("tag", "")).startswith("label:")
+               and OD._in_bundle(OD._text_box(e), b))
+
+
+@pytest.mark.parametrize("rot,most", [(270, 1), (90, 2)])
+def test_one_unplaced_name_does_not_send_the_whole_drawing_back(rot, most):
+    # FOLDED-1: 置き直しで名前が 1 つ置けないと、図全体が置き直さない配置に戻り、束の中の名前が 3 つになった
+    d = OD.noncoaxial_drawing(_thin3(), rotate_deg=rot)
+    assert _in_bundle(d) <= most
+    assert d["meta"]["declutter"]["unplaced"] == []

@@ -2344,6 +2344,7 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                     failed.append(i)
                     continue
             crossing = None
+            in_bundle = None
             for k in range(1, max_steps + 1):
                 if placed:
                     break
@@ -2353,7 +2354,11 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                     if _text_conflicts(cand, q, others, segs, frame, clearance, gap):
                         continue
                     if i in anc and bundles and _in_bundle(q, bundles):
-                        continue                        # 面の名前は光線の束の中に置かない(R102_FOLDED-3)
+                        # 面の名前は光線の束の中に置かない(R102_FOLDED-3)。ほかに置き場が無い時だけ、元の位置に
+                        # 重ねたまま残すより良いので使う(FOLDED-1)
+                        if in_bundle is None:
+                            in_bundle = (cand, q)
+                        continue
                     dist = math.hypot(cand["at"][0] - origin[0], cand["at"][1] - origin[1])
                     leader = None
                     if dist > leader_min * h and _sat_depth(old_box, q) == 0.0:
@@ -2377,6 +2382,16 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                     break
             if placed is None:
                 placed = crossing
+            if placed is None and in_bundle is not None and _round == 1:
+                cand, q = in_bundle                         # 2 回目でも置けない時の最後の手段(FOLDED-1)
+                leader = None
+                if math.hypot(cand["at"][0] - origin[0], cand["at"][1] - origin[1]) > leader_min * h \
+                        and _sat_depth(old_box, q) == 0.0:
+                    c = q.mean(axis=0)
+                    start = min(anc[i][1], key=lambda p: float(np.hypot(*(p - c))))
+                    end = _leader_end(q, start, c)
+                    leader = [[float(start[0]), float(start[1])], [float(end[0]), float(end[1])]]
+                placed = (cand, q, leader, [])
             if placed is None:
                 failed.append(i)
                 continue
@@ -2837,8 +2852,13 @@ def _declutter_default(d, declutter, anchors=None):
         plain = drawing_declutter(d, on_fail="keep")
 
         def bad(x):
-            return (len(x["meta"]["declutter"]["unplaced"]),
-                    sum(1 for i in drawing_overlaps(x)["issues"] if str(i["tag"]).startswith("label:")))
+            # 置けない名前・重なる名前・光線の束の中の名前を同じ重さで数える(置き直さない結果は束を見ないので、
+            # 置けない名前 1 つを減らすために束の中の名前を 3 つにしていた、FOLDED-1)
+            bundles = _ray_bundles(x["entities"])
+            inside = sum(1 for e in x["entities"] if e["type"] == "text" and str(e.get("tag", "")).startswith("label:")
+                         and _in_bundle(_text_box(e), bundles))
+            return (len(x["meta"]["declutter"]["unplaced"])
+                    + sum(1 for i in drawing_overlaps(x)["issues"] if str(i["tag"]).startswith("label:")) + inside)
         if bad(out) > bad(plain):
             out = plain
     rec = out["meta"]["declutter"]
