@@ -65,7 +65,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     direction. For a plano-convex lens (`R` 51.68 mm, 5 mm thick, index 1.5168, semi-aperture
     12.5 mm) with `field=8.0` and `aim="stop"`, `noncoaxial_spot` counted 19 of 127 rays as
     vignetted and gave an RMS radius of 0.341 mm. It now gives 0.397 mm with all rays, the same as
-    `spot_stats` with `rings=6`. A field with an x component is still traced without the factors.
+    `spot_stats` with `rings=6`. With `aim="stop"`, a lens whose rays cannot reach the rim of the
+    stop is now refused, as `spot_stats` does ("real-ray aiming did not converge"). A field with an
+    x component is still traced without the factors.
   - Object-side telecentric lenses can be traced. `noncoaxial_spot(telecentric_lens())` was refused
     with "the entrance pupil is not finite; check the stop"; it now gives an RMS radius of
     0.0028 mm with all 127 rays. `ghost_analysis`, `ghost_path` and `ghost_image` take these lenses
