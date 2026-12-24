@@ -174,6 +174,7 @@ def test_current_row_against_the_index(data):
     for k in ("registry", "nary", "color", "ledger"):
         grown["index"]["tiers"][k] = row[k] or 0
     grown["index"]["n_ops"] = row["index"]
+    row["ledger_families"] = G.ledger_families(grown["index"])
     assert G.stale_problems(grown, release=True) == []
     grown["index"]["n_ops"] += 1
     grown["index"]["tiers"]["ledger"] += 1
@@ -184,6 +185,51 @@ def test_current_row_against_the_index(data):
     shrunk["index"]["n_ops"] -= 1000
     shrunk["index"]["tiers"]["registry"] -= 1000
     assert len(G.stale_problems(shrunk)) == 2
+
+
+def test_release_check_counts_the_ledger_families_in_the_index(data):
+    """族の数は索引から数える。前の版の行を写した値や、2-D を含むヘルプの分類の数では通らない。
+
+    The family count comes from the index: neither a number carried over nor the number of help categories passes.
+    """
+    ops = [{"tier": "registry"}, {"tier": "ledger", "ledger": "A"}, {"tier": "ledger", "ledger": "B"},
+           {"tier": "ledger", "ledger": "A"}]
+    assert G.ledger_families({"ops": ops}) == 2
+    d = copy.deepcopy(data)
+    ver = d["version"]
+    d["history"]["rows"] = [r for r in d["history"]["rows"] if r["version"] != ver]
+    row = dict(d["history"]["rows"][-1], version=ver, index=d["index"]["n_ops"], ledger_families=G.ledger_families(d["index"]),
+               **{k: d["index"]["tiers"][k] for k in ("registry", "nary", "color", "ledger")})
+    d["history"]["rows"].append(row)
+    assert G.stale_problems(d, release=True) == []
+    row["ledger_families"] += 1
+    probs = G.stale_problems(d, release=True)
+    assert len(probs) == 1 and "族の数" in probs[0], probs
+    assert G.stale_problems(d) == []
+
+
+def test_the_family_recount_is_noted_on_the_page_only_and_takes_its_numbers_from_the_rows(data):
+    hist = copy.deepcopy(data["history"])
+    base = {"nary": 1, "color": 1, "registry": 1, "ledger": 9, "index": 12, "index_tiers": ["ledger"], "halcon": 1,
+            "poc": 1, "tests": 1, "date": "2030-01-01"}
+    counts = [("90.0.0", 5), ("90.1.0", 5), ("90.1.1", 5), ("90.1.2", 7), ("90.1.3", 7), ("90.1.4", 6)]
+    hist["rows"] += [dict(base, version=v, tag="v" + v, ledger_families=n) for v, n in counts]
+    ch = {"version": "90.1.4", "compare_with": "90.1.3", "kind": "ledger_families_recount", "since": "90.1.0"}
+    shown = G.summary_versions(hist)
+    hist["definition_changes"] = hist["definition_changes"] + [ch]
+    assert G.summary_versions(hist) == shown
+    en, ja = G._note(G.L10N["en"], hist, ch), G._note(G.L10N["ja"], hist, ch)
+    for text in (en, ja):
+        assert re.findall(r"90\.1\.\d–90\.1\.\d", text) == ["90.1.0–90.1.1", "90.1.2–90.1.3"]
+        assert text.count("90.1.0") == 2 and text.count("90.1.4") == 1
+    assert "90.1.0–90.1.1 (5)" in en and "90.1.2–90.1.3 (7)" in en and "ledgers, 6;" in en
+    assert "90.1.0–90.1.1 の 5" in ja and "90.1.2–90.1.3 の 7" in ja and "台帳の数 6 " in ja
+    d = dict(data, history=hist)
+    page = G.build_history_page(d)
+    assert en in page and ja in page
+    for lang in G.L10N:
+        assert G.build_block(lang, d) == G.build_block(lang, dict(d, history=dict(
+            hist, definition_changes=hist["definition_changes"][:-1])))
 
 
 def test_rows_out_of_order_fail(data):
@@ -321,8 +367,9 @@ def test_summary_shows_each_minor_release_and_both_sides_of_each_definition_chan
     minors = [r["version"] for r in hist["rows"] if r["version"].endswith(".0")]
     assert len(minors) >= 6
     assert set(minors) <= set(shown)
-    assert len(hist["definition_changes"]) == 2
-    for ch in hist["definition_changes"]:
+    shown_changes = [ch for ch in hist["definition_changes"] if ch["kind"] not in G._PAGE_ONLY]
+    assert len(shown_changes) == 2
+    for ch in shown_changes:
         assert ch["version"] in shown and ch["compare_with"] in shown, ch
     assert hist["rows"][-3]["version"] in shown
     assert hist["rows"][-2]["version"] in shown
