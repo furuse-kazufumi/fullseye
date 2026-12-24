@@ -260,7 +260,7 @@ def _sample(img, x0, y0, interpolation, border, constant_value, fn):
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
-def vx_warp_affine(image, matrix, *, interpolation, border, constant_value=0):
+def vx_warp_affine(image, matrix, *, interpolation: str, border: str, constant_value=0):
     """アフィン変換(3.56 節)。**逆写像**: 出力の画素 (x, y) は入力の (x0, y0) から取る(REQ-0498):
     ``x0 = M[0,0]·x + M[0,1]·y + M[0,2]``、``y0 = M[1,0]·x + M[1,1]·y + M[1,2]``。
 
@@ -283,7 +283,7 @@ def vx_warp_affine(image, matrix, *, interpolation, border, constant_value=0):
     return _sample(x, x0, y0, interpolation, border, constant_value, fn)
 
 
-def vx_warp_perspective(image, matrix, *, interpolation, border, constant_value=0):
+def vx_warp_perspective(image, matrix, *, interpolation: str, border: str, constant_value=0):
     """射影変換(3.57 節)。逆写像: ``x0 = M[0]·(x, y, 1)``、``y0 = M[1]·(x, y, 1)``、``z0 = M[2]·(x, y, 1)``、
     出力 (x, y) = 入力 (x0/z0, y0/z0)(REQ-0508)。z0 = 0 の画素は外として埋める。
 
@@ -307,7 +307,7 @@ def vx_warp_perspective(image, matrix, *, interpolation, border, constant_value=
     return _sample(x, u, v, interpolation, border, constant_value, fn)
 
 
-def vx_remap(image, map_x, map_y, *, interpolation, border, constant_value=0):
+def vx_remap(image, map_x, map_y, *, interpolation: str, border: str, constant_value=0):
     """remap(3.44 節): 出力 (x, y) = 入力 (map_x[y, x], map_y[y, x])(REQ-0392)。表は出力の形、座標は入力の画素の中心が整数。
 
     **Raises** ``ValueError``: U8 の 2-D でない / map_x と map_y が同じ形の 2-D の実数でない / interpolation・border が一覧に無い。

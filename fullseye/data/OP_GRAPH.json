@@ -58674,8 +58674,8 @@
         },
         {
           "name": "index_object",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -59451,8 +59451,8 @@
         },
         {
           "name": "aim",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -59793,8 +59793,8 @@
         },
         {
           "name": "aim",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -59932,8 +59932,8 @@
         },
         {
           "name": "aim",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -60411,8 +60411,8 @@
         },
         {
           "name": "aim",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -61282,8 +61282,8 @@
         },
         {
           "name": "index",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -73933,8 +73933,8 @@
       "parameter_schema": [
         {
           "name": "layer_material",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -83838,7 +83838,7 @@
       "parameter_schema": [
         {
           "name": "water_type",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -88181,8 +88181,8 @@
         },
         {
           "name": "index_object",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -88482,8 +88482,8 @@
         },
         {
           "name": "branch",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -89102,8 +89102,8 @@
       "parameter_schema": [
         {
           "name": "n_before",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -89120,8 +89120,8 @@
         },
         {
           "name": "coating",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -89217,8 +89217,8 @@
       "parameter_schema": [
         {
           "name": "coatings",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -89347,8 +89347,8 @@
       "parameter_schema": [
         {
           "name": "coatings",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -109015,7 +109015,7 @@
       "parameter_schema": [
         {
           "name": "side",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -109603,7 +109603,7 @@
       "parameter_schema": [
         {
           "name": "side",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -109660,7 +109660,7 @@
       "parameter_schema": [
         {
           "name": "side",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -123247,14 +123247,14 @@
       "parameter_schema": [
         {
           "name": "interpolation",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
         },
         {
           "name": "border",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -123312,14 +123312,14 @@
       "parameter_schema": [
         {
           "name": "interpolation",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
         },
         {
           "name": "border",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -123383,14 +123383,14 @@
       "parameter_schema": [
         {
           "name": "interpolation",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
         },
         {
           "name": "border",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -134762,8 +134762,8 @@
         },
         {
           "name": "cd",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -256891,8 +256891,8 @@
       "parameter_schema": [
         {
           "name": "mask",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -257068,8 +257068,8 @@
       "parameter_schema": [
         {
           "name": "mask",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -257192,8 +257192,8 @@
         },
         {
           "name": "mask",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -257420,8 +257420,8 @@
         },
         {
           "name": "mask",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",

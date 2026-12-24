@@ -1437,11 +1437,18 @@ def render_compare_prescriptions(systems=None, scene=None, sensor=None, labels=N
         images.append(res)
         para = RT.paraxial_trace(sysd)
         obj_inf = sysd["object_mm"] == INF
+        index_ratio = RT._paraxial_index_ratio(sysd)
+
+        def field_at(fraction):
+            if fmax is not None:
+                return fraction * fmax
+            return LI._field_for_radius(para, fraction * r_corner, obj_inf, index_ratio)
+
         row = {"label": str(lab), "efl_mm": para["efl"], "fno": para["fno"], "fields": fr}
         spots, fvals = [], []
         for fr_ in fr:
             try:
-                fv = (fr_ * fmax if fmax is not None else LI._field_for_radius(para, fr_ * r_corner, obj_inf)) if fr_ > 0 else 0.0
+                fv = field_at(fr_) if fr_ > 0 else 0.0
                 spots.append(1000.0 * RT.spot_stats(sysd, field=fv, rings=6)["rms_radius"])
             except ValueError:
                 fv = float("nan")
@@ -1450,7 +1457,7 @@ def render_compare_prescriptions(systems=None, scene=None, sensor=None, labels=N
         row["field_values"] = fvals
         row["rms_spot_um"] = spots
         try:
-            f_corner = fmax if fmax is not None else LI._field_for_radius(para, r_corner, obj_inf)
+            f_corner = field_at(1.0)
             row["relative_illumination_corner"] = float(LI._relative_illumination(sysd, para, [0.0, f_corner], obj_inf)[-1])
         except ValueError:
             row["relative_illumination_corner"] = float("nan")
@@ -1460,7 +1467,7 @@ def render_compare_prescriptions(systems=None, scene=None, sensor=None, labels=N
         except ValueError:
             row["distortion_pct"] = float("nan")
         try:
-            f07 = 0.7 * fmax if fmax is not None else LI._field_for_radius(para, 0.7 * r_corner, obj_inf)
+            f07 = field_at(0.7)
             row["lateral_color_um"] = 1000.0 * float(RT.chromatic_shift(sysd, field=f07)["lateral_color"])
         except ValueError:
             row["lateral_color_um"] = float("nan")

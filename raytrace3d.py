@@ -383,7 +383,7 @@ def _from_lens_system(system, op):
 
 
 def noncoaxial_system(elements=None, stop: str | int | None = None, object_mm=INF,
-                      wavelength_um=WL_D, index_object=1.0, field=(0.0, 0.0),
+                      wavelength_um=WL_D, index_object: float | tuple[float, float] | str = 1.0, field=(0.0, 0.0),
                       image_mm=None, image_tilt=(0.0, 0.0), object_tilt=(0.0, 0.0)):
     """Build a validated non-coaxial sequential system (``table``) — surfaces, coordinate breaks, folds, plates.
 
@@ -990,7 +990,7 @@ def _fields(sysd, fields, op):
     return out
 
 
-def noncoaxial_trace(system, fields=None, rings=4, pupil_fill=1.0, branch=None):
+def noncoaxial_trace(system, fields=None, rings=4, pupil_fill=1.0, branch: str | None = None):
     """Trace pupil-filling real-ray bundles through the 3-D system (``table``).
 
     Per field: ``image_xy`` (N,2) on the image plane in its local frame (with ``image_tilt``, coordinates on the
@@ -1321,7 +1321,8 @@ def _foci(sysd, f, rel=0.01):
     return ((4.0 * res[0][0] - res[1][0]) / 3.0, (4.0 * res[0][1] - res[1][1]) / 3.0)
 
 
-def surface_reflectance(n_before=1.0, n_after="BK7", coating=None, wavelength_um=WL_D, angle_deg=0.0):
+def surface_reflectance(n_before: float | tuple[float, float] | str = 1.0,
+                        n_after="BK7", coating=None, wavelength_um=WL_D, angle_deg=0.0):
     """Residual reflectance of one surface from the material table and its coating (``table``).
 
     *n_before* / *n_after*: the media (index, ``(nd, vd)``, a glass / material name). *coating*: None or

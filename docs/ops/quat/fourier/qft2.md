@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # qft2 — QUAT `fourier` op
 
 - **データ種**: `qimage` → `qimage`
-- **呼び出し**: `import fullseye as fs; fs.ledger.qft2(qimage, side, mu=None) -> 'np.ndarray'` (実装を直接呼ぶなら `import quatimage; quatimage.qft2(qimage, side, mu=None) -> 'np.ndarray'`、台帳から引くなら `opsquat.get("qft2")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.qft2(qimage, side: 'str', mu=None) -> 'np.ndarray'` (実装を直接呼ぶなら `import quatimage; quatimage.qft2(qimage, side: 'str', mu=None) -> 'np.ndarray'`、台帳から引くなら `opsquat.get("qft2")`)
 - **GPU**: あり(許可リストの機械的 GPU 経路、CuPy)。`device="auto"` は測った大きさ(16,777,216 画素)以上で GPU を選ぶ
 
 ## 使い方

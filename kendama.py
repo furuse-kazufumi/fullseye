@@ -154,7 +154,8 @@ def _pose_top(R, grip, geo) -> float:
 
 def kendama_params(preset: str = "jka_16_2", *, trick: str = "ozara", ball_radius: float = None, mass: float = 0.075,
                    string: float = 0.39, cup_radius_big: float = None, cup_depth: float = None, ken_length: float = None,
-                   width: float = None, rho: float = 1.2, cd=0.4, cup_offset=None, tie_offset=None, cup_axis=None,
+                   width: float = None, rho: float = 1.2, cd: float | str = 0.4,
+                   cup_offset=None, tie_offset=None, cup_axis=None,
                    g: float = G) -> dict:
     """けん玉の表。既定 = ``preset="jka_16_2"``(玉 60 mm、横幅 70 mm、全長 180 mm は日本けん玉協会の公表値、けんの高さ 160 mm と
     皿 42 / 38 / 35 mm はユーザー提供の JKA 16-2 型の説明(一次資料は未確認))。``"recommended_large_cup"`` = 大皿 49 mm・穴 24 mm。

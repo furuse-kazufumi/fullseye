@@ -2618,7 +2618,7 @@
     },
     {
      "name": "mask",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null,
@@ -2765,7 +2765,7 @@
    "params": [
     {
      "name": "mask",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null,
@@ -2836,7 +2836,7 @@
     },
     {
      "name": "mask",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null,
@@ -2889,7 +2889,7 @@
    "params": [
     {
      "name": "mask",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null,
@@ -3905,7 +3905,7 @@
     },
     {
      "name": "index",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.5168
@@ -7412,7 +7412,7 @@
    "params": [
     {
      "name": "layer_material",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": null
@@ -26089,7 +26089,7 @@
    "params": [
     {
      "name": "coatings",
-     "kind": "number",
+     "kind": "text_or_list",
      "required": false,
      "unit": null,
      "default": null
@@ -26161,7 +26161,7 @@
    "params": [
     {
      "name": "coatings",
-     "kind": "number",
+     "kind": "text_or_list",
      "required": false,
      "unit": null,
      "default": null
@@ -33251,7 +33251,7 @@
     },
     {
      "name": "cd",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 0.4
@@ -34883,7 +34883,7 @@
     },
     {
      "name": "index_object",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0
@@ -43914,7 +43914,7 @@
     },
     {
      "name": "index_object",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0
@@ -44003,7 +44003,7 @@
     },
     {
      "name": "branch",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -56824,7 +56824,7 @@
     },
     {
      "name": "aim",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -56903,7 +56903,7 @@
     },
     {
      "name": "aim",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -69594,7 +69594,7 @@
     },
     {
      "name": "aim",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -69673,7 +69673,7 @@
     },
     {
      "name": "aim",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -72367,7 +72367,7 @@
    "params": [
     {
      "name": "n_before",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0
@@ -72381,7 +72381,7 @@
     },
     {
      "name": "coating",
-     "kind": "number",
+     "kind": "text_or_list",
      "required": false,
      "unit": null,
      "default": null
