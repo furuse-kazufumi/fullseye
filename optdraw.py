@@ -2528,6 +2528,8 @@ def _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_ste
                             seg = None                  # 引き出し線どうしを交えない(PC-068 FOLDED-3)
                         if seg is not None and _leader_crosses(seg, ray_segs + solid if strict else solid, h):
                             seg = None                  # 部品の線は横切らない。光線は厳しい周では避ける
+                        if seg is not None and strict and _runs_along(seg, solid, h):
+                            seg = None                  # 部品の縁に沿う線は縁と見分けにくい(R102_FOLDED-4)
                         if seg is not None:
                             break
                     if seg is None:
@@ -2535,7 +2537,7 @@ def _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_ste
                 if strict:
                     best = (cand, q, seg)
                     break
-                n = _leader_ncross(seg, ray_segs, h) if seg is not None else 0
+                n = (_leader_ncross(seg, ray_segs, h) + (1 if _runs_along(seg, solid, h) else 0)) if seg is not None else 0
                 if best is None or n < best[3]:
                     best = (cand, q, seg, n)
                 seen += 1
@@ -2551,6 +2553,37 @@ def _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_ste
                 leaders[k] = seg
                 segs.append((seg[0], seg[1]))
     return placed, leaders
+
+
+def _leader_along(seg, segs, tol):
+    """引き出し線 *seg* のうち、線の列 *segs* のどれかから *tol* 以内を沿って走る長さ(重なって見えない部分)。"""
+    a = np.asarray(seg[0], float)
+    b = np.asarray(seg[1], float)
+    L = float(np.hypot(*(b - a)))
+    if not L > 0.0:
+        return 0.0
+    n = max(8, int(math.ceil(L / max(tol, 1e-9))))
+    P = a + (b - a) * ((np.arange(n) + 0.5) / n)[:, None]
+    on = np.zeros(n, bool)
+    lo, hi = np.minimum(a, b) - tol, np.maximum(a, b) + tol
+    for c, e in segs:
+        c = np.asarray(c, float)
+        e = np.asarray(e, float)
+        if np.any(np.maximum(c, e) < lo) or np.any(np.minimum(c, e) > hi):
+            continue
+        f = e - c
+        ff = float(f @ f)
+        if not ff > 0.0:
+            continue
+        u = np.clip(((P - c) @ f) / ff, 0.0, 1.0)
+        on |= np.hypot(*(P - (c + u[:, None] * f)).T) <= tol
+    return float(np.mean(on)) * L
+
+
+def _runs_along(seg, solid, h):
+    """引き出し線が部品の線に沿って走り、部品の縁と見分けにくいか(長さの 1/4 以上、かつ字の高さの半分以上)。"""
+    a = _leader_along(seg, solid, 0.15 * h)
+    return a >= 0.5 * h and a >= 0.25 * float(np.hypot(*(np.asarray(seg[1], float) - np.asarray(seg[0], float))))
 
 
 def _leader_ncross(seg, segs, near):

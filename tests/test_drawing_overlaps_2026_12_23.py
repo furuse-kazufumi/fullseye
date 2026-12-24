@@ -674,3 +674,17 @@ def test_a_title_drawn_in_a_fallback_font_is_estimated_with_its_wider_letters():
         l, t, r, b = f.getbbox("H")
         width = f.getlength(title) / (b - t) * name["height"]        # 字の高さ = 大文字の高さ
         assert name["at"][0] + width <= right + 1e-9, path
+
+
+@pytest.mark.parametrize("scale", [1.5, 2.0])
+def test_a_leader_does_not_run_along_the_edge_of_a_part(scale):
+    # R102_FOLDED-4: 板を立てた図で、P:back の引き出し線の 84〜88 % が板の縁の上にあり、名前が前の面を指して見えた
+    d = OD.noncoaxial_drawing(R3.noncoaxial_example("tilted_plate"), rotate_deg=270, scale=scale, view="zx")
+    solid = [(a, b) for e in d["entities"] if e["type"] != "text" and e.get("layer") in ("PART", "OUTLINE")
+             for a, b in OD._segments(e)]
+    leaders = [e for e in d["entities"] if str(e.get("tag", "")).startswith("leader:")]
+    assert leaders
+    for e in leaders:
+        a, b = e["points"][0], e["points"][-1]
+        length = float(np.hypot(b[0] - a[0], b[1] - a[1]))
+        assert OD._leader_along((a, b), solid, 0.3) < 0.5 * length, e["points"]
