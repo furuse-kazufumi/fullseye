@@ -74,8 +74,9 @@ def _n_real(material, lam_um, op):
 def _derivs(material, lam_um, op, h=None, order=2):
     """n, dn/dλ, d²n/dλ²(λ は µm)。微分は中心差分で、h は既定 λ·1e-3(表の継ぎ目を跨がない程度に小さく)。
 
-    n は材料の値のまま。微分の差分に使う n は ``materials._n_for_derivative``: 分散式が覆う区間は式から、
-    数表だけの区間では *order* = 2 のとき、丸めが粗すぎれば ValueError、そうでなければ前後の点に当てた 3 次式。
+    n は材料の値のまま。微分の差分に使う n は ``materials._n_for_derivative``: 分散式が覆う波長は式から、
+    数表だけの区間では *order* = 2 のとき、窓の幅を選んで当てた多項式から(誤差が値の 10 % と 2 ps/(nm·km) を
+    超える所と、表の端に近い所は ValueError)。波長の列のどれか 1 つが断られれば、列ごと断る(最初の波長を書く)。
     """
     import materials as _mat
     lam = np.asarray(lam_um, dtype=np.float64)
@@ -116,6 +117,9 @@ def material_gvd(material="SILICA", wl_min_nm=1000.0, wl_max_nm=1700.0, n_points
     """材料分散のパラメータ D(λ) = −(λ/c) d²n/dλ² [ps/(nm·km)] を ``pairs``(λ [nm], D)で。
 
     D = 0 の波長が材料分散の零点(溶融石英で ≈ 1.27 µm)。正(異常分散)ではグループ遅延が波長とともに増え、長い波長が遅い。
+    分散式が覆う波長は式から。数表(組み込みの表・``material_from_curves`` の曲線)だけの波長は、近くの行に当てた
+    多項式から取り、見積もった誤差が値の 10 % と 2 ps/(nm·km) を超える所と、表の端に近く両側に 2 行ずつ取れない所は
+    ValueError(誤差と、式が覆う区間を書く)。波長の列のどれか 1 つが断られれば、列ごと断る。
     """
     op = "material_gvd"
     wl = _grid(wl_min_nm, wl_max_nm, n_points, op)

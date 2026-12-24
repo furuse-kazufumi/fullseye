@@ -41,7 +41,7 @@ def test_the_index_itself_does_not_change():
     lambda: O.oct_dispersion_broadening("WATER", 1.0, 1300.0, 50.0),
 ])
 def test_coarse_tables_are_refused_with_the_usable_range(call):
-    with pytest.raises(ValueError, match="too coarse for a dispersion") as e:
+    with pytest.raises(ValueError, match="too coarse or too noisy for a dispersion|no dispersion .second derivative") as e:
         call()
     assert "formula covers" in str(e.value)
 
@@ -68,8 +68,6 @@ def test_user_curves_keep_their_interpolation_and_meet_the_same_rule():
     n = M.material_dispersion(rec, 400.0, 1000.0, 3)[:, 1]
     assert np.allclose(n, [1.530849, np.interp(0.7, [0.4, 0.55, 0.7, 1.0], [1.530849, 1.518522, 1.513064, 1.507502]),
                            1.507502])
-    d = F.material_gvd(rec, 500.0, 900.0, 5)[:, 1]
-    assert np.isfinite(d).all() and (np.abs(d) > 1.0).all()   # 線形補間の折れ線の 0 ではない
-    coarse = M.material_from_curves(n_curve=[(400, 1.53), (550, 1.52), (700, 1.51), (1000, 1.51)])
-    with pytest.raises(ValueError, match="too coarse"):
-        F.material_gvd(coarse, 500.0, 900.0, 5)
+    for curve in (rec, M.material_from_curves(n_curve=[(400, 1.53), (550, 1.52), (700, 1.51), (1000, 1.51)])):
+        with pytest.raises(ValueError, match="tabulated index"):   # 4 点では両側に窓が取れない
+            F.material_gvd(curve, 500.0, 900.0, 5)

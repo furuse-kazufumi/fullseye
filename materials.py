@@ -52,6 +52,7 @@ k(1.0 µm) = 5.09e-4 と k(1.2 µm) = 2.1e-7(Green 2008)、Ag の 500 nm で n =
 from __future__ import annotations
 
 import io
+import math
 import os
 import re
 
@@ -261,15 +262,21 @@ def _nk(rec: dict, lam_um, op: str):
     return n, k, n_src, k_src
 
 
-#: 表だけの区間で 2 階以上の微分を断る目安: 丸めの雑音 4q/s²(q は表の丸めの単位、s は点の間隔)が、
-#: 前後の点に当てた 2 次式の |d²n/dλ²| のこの割合を超えたら断る。
-TABLE_D2_NOISE_LIMIT = 0.2
+#: 表だけの区間で 2 階以上の微分を返す条件: 見積もった d²n/dλ² の誤差(丸めの雑音の 2σ と、窓の幅を変えた時の
+#: 値の動き)が、その値のこの割合以下か、分散 D に直して :data:`TABLE_D_FLOOR` ps/(nm·km) 以下。
+TABLE_D2_NOISE_LIMIT = 0.1
+#: 分散 D の誤差がこれ以下なら、相対の誤差が大きくても返す(分散が 0 に近い所・n が直線や一定の曲線で、正しい答え
+#: D ≈ 0 を断らないため)。
+TABLE_D_FLOOR = 2.0
+_C_UM_PER_PS = 299.792458
+#: 窓の半幅(表の点の間隔の何倍か)の候補。点の多い表は広い窓で雑音を均す(細かい表ほど断る、を避ける)。
+_WINDOW_STEPS = (2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256)
 
 
-def _formula_covering(rec, lo, hi):
-    """[lo, hi] µm を全部覆う分散式の出典(無ければ None)。"""
+def _formula_covering(rec, lam):
+    """λ µm を覆う分散式の出典(無ければ None)。差分の点が式の区間の端を少し越えても、式は滑らかなので使う。"""
     for ds in rec["datasets"]:
-        if ds["type"] == "formula" and ds["range_um"][0] <= lo and hi <= ds["range_um"][1]:
+        if ds["type"] == "formula" and ds["range_um"][0] - 1e-12 <= lam <= ds["range_um"][1] + 1e-12:
             return ds
     return None
 
@@ -283,7 +290,12 @@ def _table_at(rec, lam):
 
 
 def _rounding_unit(y):
-    """表の値の丸めの単位(小数 d 桁に丸めてあれば 10^-d、丸めが見えなければ 1e-12)。"""
+    """表の値の丸めの単位(小数 d 桁に丸めてあれば 10^-d、丸めが見えなければ 1e-12)。
+
+    違う値が 5 つ未満の列(一定の n など)からは丸めを読めないので、正確な値として 1e-12 を返す。
+    """
+    if len(np.unique(y)) < 5:
+        return 1e-12
     for d in range(0, 12):
         z = y * 10.0 ** d
         if np.all(np.abs(z - np.round(z)) < 1e-6):
@@ -291,56 +303,96 @@ def _rounding_unit(y):
     return 1e-12
 
 
-def _local_window(x, lam, half):
-    i = int(np.searchsorted(x, lam))
-    lo, hi = max(0, i - half), min(len(x), i + half)
-    need = 2 * half
-    if hi - lo < need:                                    # 表の端: 内側へ寄せる
-        lo, hi = max(0, hi - need), min(len(x), max(0, hi - need) + need)
-    return lo, hi
-
-
 def _formula_ranges(rec):
     out = ["%.4g-%.4g um" % tuple(ds["range_um"]) for ds in rec["datasets"] if ds["type"] == "formula"]
     return ", ".join(out)
 
 
+def _table_fit(x, y, x0, deg):
+    """表 (x, y) の λ = x0 のまわりに、窓の幅を変えて deg 次の多項式を当て、d²n/dλ² の誤差がいちばん小さい窓を選ぶ。
+
+    返り値 (係数(x − x0 の昇べき)、d2、誤差、理由)。窓は x0 の両側に 2 点以上と、両側に半幅の 0.8 倍以上の表が
+    要る(表の端で片側に切れた窓は、窓を広げるほど偏りが育ち、窓の比べ合いに偏りが出ないので使わない)。誤差 = 2 × 点のばらつきから伝わる d2 の標準偏差 + 1.8 ×(一つ狭い窓との
+    d2 の差)(窓を約 1.5 倍にした時の動きから、窓の幅による偏りを見積もる)。どの窓も取れなければ (None, …, 理由)。
+    """
+    u = _rounding_unit(y)
+    sig_r = u / math.sqrt(12.0) if u > 1e-12 else 1e-13
+    k = int(np.searchsorted(x, x0))
+    near = x[max(0, k - 10):k + 10]
+    step = float(np.median(np.diff(near))) if len(near) > 1 else float("nan")
+    if not step > 0:
+        return None, None, None, "the table has fewer than 2 distinct rows near this wavelength"
+    best, prev, why = None, None, ("the wavelength is too close to an end of the table, or the table has too few rows "
+                                   "around it (a second derivative needs a fit with at least 2 rows on each side)")
+    for m in _WINDOW_STEPS:
+        h = m * step
+        sel = np.abs(x - x0) <= h * (1 + 1e-9)
+        xs, ys = x[sel], y[sel]
+        nl, nr = int(np.sum(xs < x0 - 1e-12)), int(np.sum(xs > x0 + 1e-12))
+        if x0 - x[0] < 0.8 * h or x[-1] - x0 < 0.8 * h:
+            break                                             # 窓が表の端で片側に切れる: 偏りが窓の比べ合いに出ない
+        if nl < 2 or nr < 2 or len(np.unique(xs)) < deg + 3:
+            continue
+        t = (xs - x0) / h
+        V = np.vander(t, deg + 1, increasing=True)
+        coef, res, rank, _sv = np.linalg.lstsq(V, ys, rcond=None)
+        if rank < deg + 1:
+            continue
+        resid = ys - V @ coef
+        dof = len(xs) - deg - 1
+        # 点のばらつき: 表の丸めの単位 u の一様な誤差 u/√12 と、当てはめの残差の大きい方(丸めの粗い表は、残差が
+        # 0 でも丸めの分だけ曲がりが分からない。丸めの見えない正確な値の、直線・一定の n は 0 で、D = 0 を返す)
+        sig = max(sig_r, float(np.sqrt(np.sum(resid ** 2) / max(dof, 1))))
+        cov = np.linalg.inv(V.T @ V)
+        d2 = 2.0 * coef[2] / (h * h)
+        sd2 = 2.0 * sig * math.sqrt(cov[2, 2]) / (h * h)
+        if prev is not None:
+            err = 2.0 * sd2 + 3.0 * abs(d2 - prev)
+            if best is None or err < best[2]:
+                best = (coef / h ** np.arange(deg + 1), d2, err, "")
+        prev = d2
+    if best is None:
+        return None, None, None, why
+    return best
+
+
 def _n_for_derivative(rec, center_um, points_um, order, op):
     """λ = *center_um* での *order* 階の微分のために、*points_um* での n を返す(n の値そのものとは別)。
 
-    - 分散式が *points_um* を全部覆う出典があれば、その式の値(数表が n の値を出す区間でも、微分は式から)。
-    - 数表だけの区間では、1 階は ``_nk`` の値(線形補間、今までどおり)。2 階以上は、表の丸めの雑音が
-      :data:`TABLE_D2_NOISE_LIMIT` を超えれば ValueError(理由と、微分が取れる式の区間を書く)。超えなければ
-      前後の点に当てた 3 次式の値(線形補間の折れ線は 2 階微分を取れないので)。
+    - 分散式が λ を覆えば、その式の値(数表が n の値を出す区間でも、微分は式から。差分の点が式の区間の端を少し
+      越えても式を使う)。
+    - 数表だけの区間では、1 階は ``_nk`` の値(線形補間、今までどおり)。2 階以上は、窓の幅を選んで当てた多項式の
+      値(線形補間の折れ線からは 2 階微分が取れないので)。見積もった d²n/dλ² の誤差が値の
+      :data:`TABLE_D2_NOISE_LIMIT` を超え、しかも分散 D に直して :data:`TABLE_D_FLOOR` ps/(nm·km) を超えれば、
+      ValueError(理由と、微分が取れる式の区間を書く)。表の端に近く、両側に 2 点以上の窓が取れない時も断る。
     """
     pts = np.asarray(points_um, dtype=np.float64)
-    f = _formula_covering(rec, float(pts.min()), float(pts.max()))
+    f = _formula_covering(rec, float(center_um))
     if f is not None:
         return _formula(f["formula"], f["coefficients"], pts)
     ds = _table_at(rec, float(center_um))
     if order <= 1 or ds is None:
         return _nk(rec, pts.ravel(), op)[0].reshape(pts.shape)
     tab = _rows(ds)
-    o = np.argsort(tab[:, 0])
+    o = np.argsort(tab[:, 0], kind="stable")
     x, y = tab[o, 0], tab[o, 1]
-    lo, hi = _local_window(x, center_um, 3)
-    q = _rounding_unit(y[lo:hi])
-    s = float(np.median(np.diff(x[lo:hi])))
-    d2 = 2.0 * np.polyfit(x[lo:hi] - center_um, y[lo:hi], 2)[0]
-    noise = 4.0 * q / (s * s)
-    if not np.isfinite(d2) or noise > TABLE_D2_NOISE_LIMIT * abs(d2):
-        where = _formula_ranges(rec)
-        raise ValueError(
-            "%s: %s has only a tabulated index at %.4g um (%s), too coarse for a dispersion (second "
-            "derivative): values rounded to %.1g over steps of %.3g um give a noise of about %.0f%% of "
-            "d2n/dlambda2 there. %s" % (
-                op, rec["name"], center_um, ds.get("page") or ds.get("reference") or ds["type"], q, s,
-                100.0 * noise / max(abs(d2), 1e-300),
-                ("A dispersion formula covers %s." % where) if where else
-                "This record has no dispersion formula; give one with material_from_sellmeier."))
-    lo, hi = _local_window(x, center_um, 4)
-    p = np.polyfit(x[lo:hi] - center_um, y[lo:hi], 3)
-    return np.polyval(p, pts - center_um)
+    coef, d2, err, why = _table_fit(x, y, float(center_um), max(3, int(order)))   # 2 階も 3 階も同じ当てはめ(断るかが op で食い違わない)
+    where = _formula_ranges(rec)
+    hint = (("A dispersion formula covers %s." % where) if where else
+            "This record has no dispersion formula; give one with material_from_sellmeier, or give a finer curve.")
+    src = ds.get("page") or ds.get("reference") or ds["type"]
+    if coef is None:
+        raise ValueError("%s: %s has only a tabulated index at %.4g um (%s), and no dispersion (second derivative) "
+                         "can be taken there: %s. %s" % (op, rec["name"], center_um, src, why, hint))
+    err_d = float(center_um) / _C_UM_PER_PS * err * 1e6               # ps/(nm·km)
+    if not (np.isfinite(d2) and (err <= TABLE_D2_NOISE_LIMIT * abs(d2) or err_d <= TABLE_D_FLOOR)):
+        d_val = float(center_um) / _C_UM_PER_PS * abs(d2) * 1e6
+        raise ValueError("%s: %s has only a tabulated index at %.4g um (%s), too coarse or too noisy for a dispersion "
+                         "(second derivative): the dispersion there is known only to about +-%.3g ps/(nm km), against a "
+                         "fitted size of %.3g ps/(nm km) (it is returned within %.0f%% or %g ps/(nm km)). %s"
+                         % (op, rec["name"], center_um, src, err_d, d_val, 100.0 * TABLE_D2_NOISE_LIMIT,
+                            TABLE_D_FLOOR, hint))
+    return np.polyval(coef[::-1], pts - float(center_um))
 
 
 def _grid_nm(wl_min_nm, wl_max_nm, n_points, op):
