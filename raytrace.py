@@ -530,9 +530,15 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
                 asph = asph[:-1]
         if asph and R == INF and k != 0.0:
             raise ValueError("surface %d: a flat base with a conic constant is meaningless" % i)
-        if math.isfinite(R) and k > -1.0 and ap is not None and (1.0 + k) * (ap / R) ** 2 > 1.0 \
-                and not (rule is not None and rule["target"] == "c"):
-            raise ValueError("surface %d: semi-aperture %.3g exceeds the conic's extent for R=%.3g" % (i, ap, R))
+        if math.isfinite(R) and k > -1.0 and ap is not None and not (rule is not None and rule["target"] == "c"):
+            try:
+                outside = (1.0 + k) * (ap / R) ** 2 > 1.0
+            except OverflowError:
+                # 有限精度で k > -1 なら、比の二乗があふれる開口は範囲外。
+                # With representable k > -1, overflow of the squared ratio implies an out-of-domain aperture.
+                outside = True
+            if outside:
+                raise ValueError("surface %d: semi-aperture %.3g exceeds the conic's extent for R=%.3g" % (i, ap, R))
         a2 = _finite(s.get("a2", 0.0), "surface %d a2" % i)
         odd = s.get("odd", None)
         if odd is None:

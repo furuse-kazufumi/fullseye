@@ -440,6 +440,8 @@ def _parse(text, op):
             if idx != len(surfs):
                 raise ValueError("%s: line %d: SURF %d out of order (expected %d)" % (op, lineno, idx, len(surfs)))
             cur = _new_surface(idx)
+            cur["geometry_lines"] = {}
+            cur["parm_lines"] = {}
             surfs.append(cur)
             rep.r(kw)
             continue
@@ -451,6 +453,7 @@ def _parse(text, op):
                 cur["type"] = args[0].upper() if args else ""
             elif kw == "CURV":
                 cur["curv"] = _num(args[0], "%s CURV" % where, op)
+                cur["geometry_lines"]["CURV"] = "line %d" % lineno
                 st = _int_num(args[1], "%s CURV solve" % where, op) if len(args) > 1 else 0
                 if st not in (0, 1):
                     cur["curv_solve"] = [a for a in args[1:5]]
@@ -466,7 +469,9 @@ def _parse(text, op):
             elif kw == "PARM":
                 if len(args) < 2:
                     raise ValueError("%s: %s: PARM needs an index and a value" % (op, where))
-                cur["parm"][_int_num(args[0], "%s PARM index" % where, op)] = _num(args[1], "%s PARM" % where, op)
+                k = _int_num(args[0], "%s PARM index" % where, op)
+                cur["parm"][k] = _num(args[1], "%s PARM" % where, op)
+                cur["parm_lines"][k] = "line %d" % lineno
             elif kw == "DIAM":
                 cur["diam"] = _num(args[0], "%s DIAM" % where, op)
                 cur["diam_type"] = _int_num(args[1], "%s DIAM type" % where, op) if len(args) > 1 else 0
@@ -480,6 +485,7 @@ def _parse(text, op):
                 if rmin != 0.0:
                     rep.u(where, kw, "annular aperture (inner radius %g) is not supported" % rmin, approximable=True)
                 cur["aperture"] = {"kind": kw, "r": r}
+                cur["geometry_lines"]["aperture"] = "%s line %d" % (kw, lineno)
             elif kw == "PZUP":
                 cur["pzup"] = [a for a in args[:4]]
             elif kw == "PPAR":
@@ -626,11 +632,13 @@ def _mce_apply(surfs, rows, cfg, op):
         elif r["kw"] == "CRVT":
             sf["curv"] = v
             sf["curv_solve"] = None
+            sf["geometry_lines"]["CURV"] = r["where"]
         elif r["kw"] == "GLSS":
             name = v.strip('"')
             sf["glass"] = None if name == "" else {"name": name, "tokens": []}
         else:
             sf["parm"][r["p2"]] = v
+            sf["parm_lines"][r["p2"]] = r["where"]
             sf["ppar"] = [x for x in sf["ppar"] if x[0] != r["p2"]]
 
 
@@ -889,17 +897,21 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
                       "breaks (the non-coaxial tracer has no such term); refit it into the curvature first" % p1)
             bad = sorted(k for k in sf["parm"] if k < 1 or k > 9)
             if bad:
-                rep.u(where, "PARM", "even-asphere parameter(s) %s outside 1..9" % bad)
-            # coefficient of r^(2k) in file units -> mm: a * s^(1-2k)
-            sf["parm"] = {k: v * s ** (1 - 2 * k) for k, v in sf["parm"].items()}
+                lines = ", ".join(sf["parm_lines"][k] for k in bad)
+                rep.u(where, "PARM", "even-asphere PARM parameter(s) %s outside 1..9 (%s)" % (bad, lines))
+            else:
+                # ファイル単位から mm へ変換 / Convert the r^(2k) coefficient to mm.
+                sf["parm"] = {k: v * s ** (1 - 2 * k) for k, v in sf["parm"].items()}
         elif t == "ODDASPH":
             if has_cb:
                 rep.u(where, "TYPE", "an odd asphere (ODDASPH) is not supported in a file with coordinate breaks")
             bad = sorted(k for k in sf["parm"] if k < 1 or k > 8)
             if bad:
-                rep.u(where, "PARM", "odd-asphere parameter(s) %s outside 1..8" % bad)
-            # coefficient of r^i in file units -> mm: a * s^(1-i)
-            sf["parm"] = {k: v * s ** (1 - k) for k, v in sf["parm"].items()}
+                lines = ", ".join(sf["parm_lines"][k] for k in bad)
+                rep.u(where, "PARM", "odd-asphere PARM parameter(s) %s outside 1..8 (%s)" % (bad, lines))
+            else:
+                # ファイル単位から mm へ変換 / Convert the r^k coefficient to mm.
+                sf["parm"] = {k: v * s ** (1 - k) for k, v in sf["parm"].items()}
         elif sf["parm"] and any(v != 0.0 for v in sf["parm"].values()) and t == "STANDARD":
             rep.notes.append("%s: PARM values on a STANDARD surface have no effect and were not used" % where)
     # ---- environment / configurations / vignetting -------------------------
@@ -1095,12 +1107,29 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
     stop_given = lens[stop].get("ap")
     trial = [dict(r) for r in lens]
     trial[stop]["ap"] = 1.0
+
+    def prescription_error(error, aperture_kind=None):
+        """トレーサーの面番号を元の行へ対応させる / Map tracer surface numbers to file lines."""
+        detail = str(error)
+        match = re.match(r"surface (\d+): .*exceeds the conic's extent", detail)
+        if match:
+            surface = int(match[1])
+            records = surfs[surface + 1]["geometry_lines"]
+            lines = ["CURV %s" % records["CURV"]] if "CURV" in records else []
+            if surface == stop and aperture_kind is not None:
+                lines.append("system aperture: %s" % aperture_kind)
+            elif surface != stop and "aperture" in records:
+                lines.append(records["aperture"])
+            if lines:
+                detail += " (%s)" % ", ".join(lines)
+        return ValueError("%s: the prescription cannot be built: %s" % (op, detail))
+
     try:
         sys1 = RT.lens_system(trial, stop=stop, object_mm=object_mm, wavelength_um=wl0, index_object=index_object)
         for w in wls:                                     # every declared wavelength must be evaluable
             RT.with_wavelength(sys1, w["um"])
     except ValueError as e:
-        raise ValueError("%s: the prescription cannot be built: %s" % (op, e)) from None
+        raise prescription_error(e) from None
     p1 = RT.paraxial_trace(sys1)
     kind, val, sub = ap
     if top.get("fs_afocal") and kind != "ENPD":
@@ -1158,7 +1187,7 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
         raise ValueError("%s: numerical overflow while building the prescription (system aperture: %s)" %
                          (op, kind)) from None
     except ValueError as e:
-        raise ValueError("%s: the prescription cannot be built: %s" % (op, e)) from None
+        raise prescription_error(e, kind) from None
     for j, rule in rules.items():                         # the numbers in the file must be what the rule gives
         got = system["surfaces"][j]
         rule = got["solve"]

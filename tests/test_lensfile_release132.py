@@ -1,5 +1,6 @@
 """Release-candidate lens-file regressions / リリース候補版のレンズファイル回帰テスト。"""
 
+from pathlib import Path
 from time import perf_counter
 
 import pytest
@@ -38,6 +39,33 @@ SURF 3
   CURV 0
   DISZ 0
 """
+
+
+@pytest.mark.parametrize("record", ["CURV 1e154", "CURV 1e155", "CURV 1e200", "CURV 1e308",
+                                    "CLAP 0 1e200 0", "PARM 1e308 0"])
+def test_lens_file_out_of_domain_geometry_reports_the_source_line(record):
+    if record.startswith("PARM"):
+        original = (Path(__file__).parent / "data/lensfile/asphere_singlet.zmx").read_text(encoding="utf-8")
+        source = original.replace("PARM 1 0", record)
+    elif record.startswith("CLAP"):
+        original = SINGLET.replace("DISZ 40", "DISZ 40\n  CLAP 0 10 0")
+        source = original.replace("CLAP 0 10 0", record)
+    else:
+        original = SINGLET
+        source = original.replace("CURV 0.02", record)
+    line = next(i for i, entry in enumerate(source.splitlines(), 1) if entry.strip() == record)
+    with pytest.raises(ValueError, match=rf"\bline {line}\b") as error:
+        L.lens_file_read(source)
+    report = L.lens_file_report(source)
+    assert (report["importable"], report["needs_allow_partial"], report["error"]) == (False, False, str(error.value))
+    assert L.lens_file_report(original)["importable"]
+    parsed = L.lens_file_read(original)
+    if record.startswith("PARM"):
+        assert any(surface["parm"].get(1) == 0.0 for surface in parsed["surfaces"])
+    elif record.startswith("CLAP"):
+        assert parsed["system"]["surfaces"][1]["ap"] == 10.0
+    else:
+        assert parsed["system"]["surfaces"][0]["R"] == 50.0
 
 
 def _vignetted_singlet(y, vdy, van=None):
