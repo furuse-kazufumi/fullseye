@@ -951,6 +951,8 @@ def sentence(answer):
         text.append("no windows: %s." % answer["reason"])
     elif answer.get("done"):
         text.append(answer["done"] + ".")
+    if answer.get("placed_by_system"):
+        text.append("Under Wayland the system decides where a window goes.")
     if answer.get("closed_by_person"):
         text.append("Closed by the person: %s." % ", ".join(answer["closed_by_person"]))
     open_now = answer.get("windows")

@@ -321,6 +321,8 @@ def serve(endpoint):
     for name in list(os.environ):                                # variables of other Qt programs lead to foreign plugins
         if name.startswith(("QT_", "QML")) and name not in KEEP_ENVIRONMENT:
             del os.environ[name]
+    if os.environ.get("DISPLAY") and os.environ.get("WAYLAND_DISPLAY") and os.environ.get("QT_QPA_PLATFORM", "wayland").startswith("wayland"):
+        os.environ["QT_QPA_PLATFORM"] = "xcb;wayland"            # only through XWayland can a program say where its windows go
     from PySide6 import QtCore, QtGui, QtNetwork, QtWidgets
 
     import fullseye_view
@@ -424,7 +426,7 @@ def serve(endpoint):
             self.results, self.index, self.run, self.left_out = [], -1, None, 0
             self.pane, self.tools = None, None
             self.serial_shown = 0                                # last serial that has really been drawn
-            self.asked = None                                    # rectangle after the last change made by a call
+            self.asked, self.aim = None, None                    # rectangle after the last change made by a call; the one it aims at
             self.wish = (None, None)                             # place (parsed) and screen that the last call asked for
             self.word, self.fixed = None, False                  # word for the place it was given; was it given in pixels?
             self.keepers = Keepers()
@@ -643,13 +645,13 @@ def serve(endpoint):
             return self.pane.describe().get("size")
 
         def moved(self):
-            """Has the person moved or resized the window since the last call that placed it?"""
+            """Has the person moved or resized the window since the last call that placed it? (*asked* is ``None`` while it settles.)"""
             if self.asked is None or self.isMinimized():
                 return False
             return any(abs(a - b) > 2 for a, b in zip(desktop.rect(self), self.asked))
 
         def facts(self, screens):
-            rect = desktop.rect(self)
+            rect = desktop.rect(self) if self.asked or not self.aim else self.aim
             screen = places.screen_of(rect, screens)
             facts = {"window": "W%d" % self.number, "name": self.name}
             if self.results:
@@ -1000,14 +1002,33 @@ def serve(endpoint):
                     rect, others = self.share(window, base, own, taken)
                 else:                                            # another screen than that of the terminal, or no terminal at all
                     rect = places.free_spot(window.size_seen(), [s for s in screens if "alone" not in s], [r for _, r in taken], base)
-            desktop.move(window, rect)
             if not window.isVisible():
+                desktop.move(window, rect)
                 window.show()
-                desktop.move(window, rect)                       # now with the real frame
-            window.asked, window.wish = desktop.rect(window), (places.parse(header.get("place")), number)
+            self.put(window, rect)                               # now with the real frame
+            window.wish = places.parse(header.get("place")), number
             window.word = place[1] if place is not None and place[0] == "word" else None
             window.fixed = place is not None and place[0] == "pixels"
             return others
+
+        def put(self, window, rect):
+            """Move it. X11 adds the frame, and may change the place, a moment later: then once more, and what came out of it counts."""
+            desktop.move(window, rect)
+            window.asked, window.aim = desktop.rect(window), tuple(rect)
+            if app.platformName().startswith("wayland"):         # the system places it: nobody knows who has moved it
+                window.asked = window.aim = None
+            if app.platformName() != "xcb":
+                return
+            window.asked, aim = None, window.aim
+
+            def again(last):
+                if window.conversation.windows.get(window.number) is window and window.aim is aim:
+                    if last:
+                        window.asked = desktop.rect(window)
+                    else:
+                        desktop.move(window, aim)
+            for pause, last in ((60, False), (250, False), (700, True)):
+                QtCore.QTimer.singleShot(pause, lambda end=last: again(end))
 
         def share(self, window, screen, own, taken):
             """A place for *window* in the area that a terminal leaves to pictures without a place, and the own windows that became
@@ -1022,8 +1043,8 @@ def serve(endpoint):
             if gap and places.seen(content, gap[2:], scale) >= 0.95 * places.seen(content, parts[-1][2:], scale):
                 return gap, []                                   # one was closed: nobody has to move
             for one, part in zip(mine, parts):
-                desktop.move(one, part)
-                one.asked, one.word = desktop.rect(one), None
+                self.put(one, part)
+                one.word = None
             return parts[-1], mine
 
         # -- the window tool ------------------------------------------------------------ #
@@ -1092,9 +1113,9 @@ def serve(endpoint):
                 for window, rect in zip(chosen, places.tiles(len(chosen), base)):
                     if window.isMinimized():
                         desktop.restore(window)
-                    desktop.move(window, rect)
+                    self.put(window, rect)
                     desktop.front(window)
-                    window.asked, window.wish = desktop.rect(window), (("pixels", rect), None)
+                    window.wish = ("pixels", rect), None
                     window.word, window.fixed = places.word_for(rect, screens), False
                 return {"done": "%d windows side by side" % len(chosen), **self.short(conversation, chosen)}
             chosen = self.pick(conversation, name, single=True)
@@ -1151,7 +1172,8 @@ def serve(endpoint):
             if len(screens) == 1:
                 for one in facts:
                     one.pop("screen", None)
-            return self.news(conversation, {"windows": facts, "client": conversation.name})
+            itself = {"placed_by_system": True} if changed and app.platformName().startswith("wayland") else {}
+            return self.news(conversation, {"windows": facts, "client": conversation.name, **itself})
 
         def long(self, conversation, name=None, everyone=False):
             """The list. *everyone*: a section for each conversation that has windows; the others can only be looked at."""
@@ -1207,10 +1229,7 @@ def serve(endpoint):
                 for window in conversation.windows.values():
                     if window.isVisible() and not window.isMinimized() and not window.isMaximized():
                         rect = desktop.rect(window)
-                        inside = places.clamp(rect, places.screen_of(rect, screens))
-                        if inside != rect:
-                            desktop.move(window, inside)
-                        window.asked = desktop.rect(window)
+                        self.put(window, places.clamp(rect, places.screen_of(rect, screens)))
 
         # -- the end -------------------------------------------------------------------- #
         def bye(self, server):

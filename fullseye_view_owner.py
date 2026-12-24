@@ -36,7 +36,7 @@ LAUNCHERS = re.compile(r"^(python[\d.]*w?|py|pyw|pythonw[\d.]*|pypy[\d.]*|uv|uvx
 #: The session itself: whatever stands outside of these is not part of a conversation.
 ROOTS = frozenset(("explorer", "services", "svchost", "wininit", "winlogon", "sihost", "taskeng", "taskhostw", "userinit", "csrss", "smss",
                    "system", "registry", "init", "systemd", "launchd", "launchservicesd", "kthreadd", "runtimebroker", "gnome-shell",
-                   "plasmashell", "containerd-shim", "dockerd", "tini", "dumb-init"))
+                   "plasmashell", "containerd-shim", "dockerd", "tini", "dumb-init", "sessionleader"))
 _LIMIT = 40
 
 
@@ -213,7 +213,7 @@ def one_command(name, command):
 def kind_of(entry):
     """``"agent"``, ``"terminal"``, ``"skip"``, ``"root"`` or ``"unknown"`` for one entry of :func:`chain`."""
     name, command = entry["name"], entry.get("command")
-    if name in ROOTS or entry["pid"] in (0, 1, 4):
+    if name in ROOTS or entry["pid"] in (0, 1, 4) or name.startswith(("init(", "relay(")):       # the last two: WSL
         return "root"
     if name in AGENTS:
         return "agent"

@@ -29,7 +29,7 @@ def find(inside, platform):
             return _windows(inside)
         if platform == "xcb":
             return next(filter(None, (_x11(entry["x11"]) for entry in inside if entry.get("x11"))), None)
-    except (OSError, AttributeError, ValueError):                # without it a picture may cover a part of the terminal, no more
+    except Exception:                                            # noqa: BLE001 - without it a picture may cover a part of the terminal
         pass
     return None
 
@@ -107,7 +107,7 @@ def _x11(number):
                                *[ctypes.POINTER(ctypes.c_uint)] * 4)
     x.XFree.argtypes = x.XCloseDisplay.argtypes = (pointer,)
     calm = ctypes.CFUNCTYPE(ctypes.c_int, pointer, pointer)(lambda _display, _event: 0)       # a window that is gone ends no process
-    x.XSetErrorHandler.argtypes = x.XSetErrorHandler.restype = pointer
+    x.XSetErrorHandler.argtypes, x.XSetErrorHandler.restype = (pointer,), pointer
     display = x.XOpenDisplay(None)
     if not display:
         return None
