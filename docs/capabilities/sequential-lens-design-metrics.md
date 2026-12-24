@@ -9,7 +9,7 @@ version: 0.7.0
 inputs: [table]
 pipeline: [lens_system, psf_from_opd, encircled_energy, energy_radii, mtf_tangential_sagittal, through_focus_mtf]
 alternatives: [psf_to_mtf, mtf_diffraction, spot_stats, opd_map, wavefront_from_opd, lens_section_drawing]
-limits: 理想レンズ面の光路は軸上の物点(第 1 面で有限物体なら光線ごとの物点)に対して等光路で、途中の理想レンズでは平行入射を仮定する(収束光の中の理想レンズの OPD は近似)。理想レンズは非共軸の raytrace3d では読まず、鏡・円錐・非球面・硝材を持たない。囲み/四角エネルギーは PSF の窓の中の割合で、窓が翼を切ると高めに出る(切れて届かない割合は ValueError)。半径が 2 画素前後より小さいと PSF の点標本を画素に均等に広げた近似が効く。スルーフォーカス MTF は 1 視野 1 波長ずつ(多色は波長ごとに呼ぶ)。
+limits: 理想レンズ面の光路は軸上の物点(第 1 面で有限物体なら光線ごとの物点)に対して等光路で、途中の理想レンズでは平行入射を仮定する(収束光の中の理想レンズの OPD は近似)。理想レンズは鏡・円錐・非球面・硝材を持たず、非共軸の raytrace3d へは lens_system の処方として渡す(要素の列には書けない)。囲み/四角エネルギーは PSF の窓の中の割合で、窓が翼を切ると高めに出る(切れて届かない割合は ValueError)。半径が 2 画素前後より小さいと PSF の点標本を画素に均等に広げた近似が効く。スルーフォーカス MTF は 1 視野 1 波長ずつ(多色は波長ごとに呼ぶ)。
 calibration: 長さの尺度は PSF の画素ピッチ(psf_from_opd の pixel_pitch_um、または細かい格子の間隔 λ·F#·(size−1)/M)で決まり、周波数は cycles/mm。ピッチを間違えると半径が比例して狂う(探針で確認)。
 ---
 
@@ -93,7 +93,7 @@ Gates (`tests/test_lenssolve.py`): hand solutions of the paraxial linear equatio
 
 **向く**: 設計の出発点を理想レンズで置いて後ろの系の収差だけを見る、スポットの大きさを「何 % が画素に入るか」で言う、軸外の非点収差を子午/球欠の MTF で見る、像面のずれに対する MTF の余裕(焦点深度)を出す。
 
-**向かない**: 色のある多波長の MTF(波長ごとに呼ぶ)、Huygens の PSF。理想レンズは非共軸の `raytrace3d` では読めません。
+**向かない**: 色のある多波長の MTF(波長ごとに呼ぶ)、Huygens の PSF。非共軸の `raytrace3d` の要素の列に理想レンズを直接書くこと(`lens_system` の処方として渡せば、屈折力つきで追えます)。
 
 ## 推奨パイプライン
 
@@ -115,7 +115,7 @@ Gates (`tests/test_lenssolve.py`): hand solutions of the paraxial linear equatio
 - 大域探索: 多始点の局所最適化で、解の網羅は保証しない(始点の数と spread 次第)。局所最適化は減衰最小二乗なので、始点が光線を失う処方(縁の厚みが負など)だと merit が大きい解に止まる(`basins` に merit つきで出る)。EFL の既定の重みは開口の小さい系では硬すぎて収束が進まないので、そういう系は `merit={"efl_weight": 1.0}` で回す。
 - 多構成: 上書きは `R t n k ap f asph mirror decenter tilt`(面)と `wavelength_um field stop object_mm image_mm aim`(系)で、非共軸の `raytrace3d` の系は対象外。`.zmx` に書けるのは厚み・曲率・硝材名・非球面パラメータだけで、構成ごとに口径・視野・波長・円錐定数・面の型・モデル硝材が違う系は ValueError(黙って落とさない)。F/# で口径を決めたファイルは構成ごとの瞳が F/# どおりでなければ書けない。書くとき曲率・厚み・パラメータのピックアップは固定値にする(`dropped_solves` に出る)。
 - 理想レンズの光路は、軸上の物点(第 1 面で有限物体なら光線ごとの物点)に対して等光路にしてある。途中の理想レンズは平行入射を仮定するので、収束光の中に置いた理想レンズの OPD は近似になる。
-- 理想レンズは非共軸の `raytrace3d` では読めず、鏡・円錐・非球面・硝材を持たない(ValueError)。
+- 理想レンズは鏡・円錐・非球面・硝材を持たない(ValueError)。非共軸の `raytrace3d` では、`lens_system` の処方から写した理想レンズは屈折力を保つが、要素の列に `"f"` は書けない(ValueError)。
 - 囲み/四角エネルギーは PSF の窓の中の割合で、窓が翼を切ると高めに出る。窓が足りず指定の割合に届かないときは ValueError(`energy_radii`)。半径が 2 画素前後より小さいと、点標本を画素に均等に広げた近似が効く。
 - 実光線の照準は既定でなく(`aim="stop"` で入れる)、物体側テレセンの系は従来の絞り照準を使う。照準が収束しない光線(絞りに届かない大きな視野)は ValueError。ケラレ係数の定義は書式の利用者ガイド(Vignetting Factors の項)と KA-01393 に従う(拡縮・平行移動のあと全体を VAN で回す)。視野の間は係数を線形補間、範囲の外は最寄りの記録。OPD / PSF / MTF では係数は瞳の**マスク**(格子は物理瞳のまま)で、基準は暈されていない主光線。
 - スルーフォーカス MTF は 1 視野 1 波長ずつ。周波数は回折限界の格子の上限(カットオフ)までで、それを超えると ValueError。
