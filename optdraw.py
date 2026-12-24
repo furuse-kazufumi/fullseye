@@ -1812,14 +1812,21 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
             sh.text((src[0], src[1] + sh.p(3.0)), "LIGHT", height=sh.p(TEXT_SMALL), align="center",
                     tag="label:light")
     # 像面
-    ih = max([abs(float(((np.array(rr["points"][-1]) - oi) @ Fi)[vi])) for rr in rays_rec] + [0.0])
-    hh = max(1.2 * ih, 0.25 * max(sd.values()))
+    hs = [float(((np.array(rr["points"][-1]) - oi) @ Fi)[vi]) for rr in rays_rec]
+    lo, hi = (min(hs), max(hs)) if hs else (0.0, 0.0)
+    hh0 = max(1.2 * max(-lo, hi), 0.25 * max(sd.values()))
+    if lo <= 0.0 <= hi or min(abs(lo), abs(hi)) <= hi - lo or hh0 == 0.25 * max(sd.values()):
+        mid, hh = 0.0, hh0
+    else:
+        # 光が像面の頂点から、光の幅より遠くにだけ当たり、線の長さが光の当たる所で決まる(像面が偏心した系): 線は頂点の
+        # まわりでなく、光の当たる所のまわりに引く(頂点のまわりに引くと、光の当たる所の何倍も長く、図の高さいっぱいになった)
+        mid, hh = 0.5 * (lo + hi), max(0.6 * (hi - lo), 0.25 * max(sd.values()))
     tx, ty = sysd["image_tilt"]
     slope = math.tan(math.radians(tx if view == "yz" else ty))
     e = np.zeros(3)
     e[vi] = 1.0
     e[2] = slope
-    a, b = to2(oi - hh * (Fi @ e)), to2(oi + hh * (Fi @ e))
+    a, b = to2(oi + (mid - hh) * (Fi @ e)), to2(oi + (mid + hh) * (Fi @ e))
     sh.line(a, b, "IMAGE", tag="image")
     sh.text((b[0], b[1] + sh.p(3.0)), "IMA", height=sh.p(TEXT_SMALL), align="center", tag="label:image")
     # 物面(有限で近ければ)
