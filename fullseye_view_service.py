@@ -1169,7 +1169,10 @@ def single(endpoint, wait=4.0):
     while True:
         try:
             fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return fh
+            if os.path.exists(fh.name) and os.path.samestat(os.fstat(fh.fileno()), os.stat(fh.name)):
+                return fh
+            fh.close()                                           # the viewer before has just removed this file: take the new one
+            fh = open(endpoint + ".lock", "a")                   # noqa: SIM115
         except OSError:
             if time.monotonic() > end:
                 fh.close()

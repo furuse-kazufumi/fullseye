@@ -779,6 +779,10 @@ def save_picture(array, meta, path):
                 if kind is None:
                     raise ValueError("%s is not a format for saving: use .png, .tif, .jpg, .bmp, .webp or .npy" % ext)
                 image.save(fh, kind, **({"quality": 95} if kind == "JPEG" else {"lossless": True} if kind == "WEBP" else {}))
+        if os.name != "nt":                                      # a temporary file is private; the picture gets the usual rights
+            mask = os.umask(0)
+            os.umask(mask)
+            os.chmod(temporary, 0o666 & ~mask)
         os.replace(temporary, path)
     except BaseException:
         try:

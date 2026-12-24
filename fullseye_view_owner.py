@@ -231,20 +231,30 @@ def kind_of(entry):
 _NICE = (("qwen", "Qwen"), ("claude", "Claude"), ("codex", "Codex"), ("gemini", "Gemini"), ("copilot", "Copilot"), ("opencode", "OpenCode"),
          ("cursor", "Cursor"), ("windsurf", "Windsurf"), ("cline", "Cline"), ("lmstudio", "LM Studio"), ("lm studio", "LM Studio"),
          ("lm-studio", "LM Studio"), ("visual studio code", "VS Code"), ("vscode", "VS Code"), ("jetbrains", "JetBrains"), ("kimi", "Kimi"),
-         ("goose", "Goose"), ("crush", "Crush"), ("aider", "Aider"), ("inspector", "Inspector"))
+         ("goose", "Goose"), ("crush", "Crush"), ("aider", "Aider"), ("inspector", "Inspector"), ("powershell", "PowerShell"),
+         ("pwsh", "PowerShell"))
+
+
+def _known(name, command):
+    """The nice name when the program (or the script that an engine runs) is a known client, else ``None``."""
+    low, line = name.strip().lower(), (command or "").lower()
+    return next((nice for word, nice in _NICE if word in low or low in ENGINES and word in line), None)
 
 
 def client_name(name, command=""):
     """``"qwen-cli-mcp-client"`` and ``node .../qwen-code/cli.js`` are both "Qwen"; a program that is not known keeps its own name."""
-    low = str(name).strip().lower()
-    for word, nice in _NICE:
-        if word in low or low in ENGINES and word in (command or "").lower():
-            return nice
+    name = str(name)
+    low, nice = name.strip().lower(), _known(name, command)
+    if nice:
+        return nice
+    package = re.findall(r"node_modules[\\/](?:@[^\\/]+[\\/])?([^\\/\s\"]+)", command or "") if low in ENGINES else ()
+    if package:
+        name = package[-1]
     if low in ("code", "code - insiders", "code-insiders", "code-tunnel"):
         return "VS Code"
     if low in TERMINALS:
         return "Terminal"
-    words = [w for w in re.split(r"[^\w]+|_", str(name).strip()) if w and w.lower() not in ("mcp", "client", "cli", "server", "app", "the")]
+    words = [w for w in re.split(r"[^\w]+|_", name.strip()) if w and w.lower() not in ("mcp", "client", "cli", "server", "app", "the")]
     text = re.sub(r"\s+(\d+)$", r"\1", " ".join(words))[:20].strip()
     return (text[:1].upper() + text[1:]) if any(c.isalpha() for c in text) else "Python"
 
@@ -253,8 +263,8 @@ def owner(entries=None):
     """``{"key", "name", "client", "watch": [entry, ...]}`` for the caller; an empty ``watch`` when nobody could be found.
 
     ``key`` names the conversation: the nearest agent client, else the nearest terminal, else the outermost
-    program below the desktop; ``client`` is its name for people. ``watch`` lists who is watched, nearest first, up to the first one that is surely
-    an agent client or a terminal. ``FULLSEYE_VIEW_OWNER=<process number>`` names the owner outright.
+    program below the desktop; ``client`` is its name for people. ``watch`` is the agent client; where none is known, the programs that
+    may be one or only a wrapper, nearest first, up to the terminal. ``FULLSEYE_VIEW_OWNER=<process number>`` names the owner outright.
     """
     entries = chain() if entries is None else entries
     asked = os.environ.get("FULLSEYE_VIEW_OWNER", "").strip()
@@ -263,7 +273,7 @@ def owner(entries=None):
         if named:
             named["kind"] = "agent"
             return _owner([named], named)
-    watch, best, program = [], None, False
+    watch, best, program, terminal = [], None, False, False
     for index, entry in enumerate(entries):
         kind = kind_of(entry)
         if kind == "root":
@@ -276,15 +286,15 @@ def owner(entries=None):
         if index == 0:
             continue
         program = True
-        entry = {"pid": entry["pid"], "start": entry["start"], "name": entry["name"], "kind": kind,
+        engine = kind == "agent" and entry["name"] in ENGINES and not _known(entry["name"], entry.get("command"))
+        entry = {"pid": entry["pid"], "start": entry["start"], "name": entry["name"], "kind": "unknown" if engine else kind,
                  "client": client_name(entry["name"], entry.get("command"))}
-        if best is None:
+        if kind == "agent" and not engine:
+            return _owner([entry], entry)
+        if not terminal:
             watch.append(entry)
-        if kind == "agent":
-            if best is None or best["kind"] != "agent":
-                best = entry
-            break
-        if kind == "terminal" and best is None:
+        terminal = terminal or kind == "terminal"
+        if best is None and (engine or terminal):                # an unknown script may be the agent itself
             best = entry
     if not watch:
         return {"key": "alone", "name": "", "client": "Python", "watch": []}
