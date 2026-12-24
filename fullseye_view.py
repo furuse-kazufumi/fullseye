@@ -981,7 +981,7 @@ def show_parser(prog="fullseye show"):
     import argparse
     parser = argparse.ArgumentParser(prog=prog, description="Show a picture file in a window. The command returns at once; the window stays, "
                                      "and closes by itself when the terminal or the AI client is closed.",
-                                     epilog="More windows: fullseye windows (list, place, tile, zoom, copy, save, rename, close).")
+                                     epilog="More windows: fullseye windows (list, place, front, tile, zoom, copy, save, rename, close).")
     parser.add_argument("files", nargs="+", metavar="FILE", help="PNG, JPEG, BMP, TIFF, WebP, GIF, NPY; several files: side by side")
     parser.add_argument("--title", help="title of the window")
     add_show_options(parser)

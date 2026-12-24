@@ -13,7 +13,7 @@ without re-reading the source. Discover and invoke everything from here:
     py -3.11 imgevolve.py show out.png           # show a picture in a window (returns at once, the window stays)
     py -3.11 imgevolve.py apply gauss_filter in.png out.png --show          # compute, write and show
     py -3.11 imgevolve.py pipeline in.png out.png --ops "gauss_filter,otsu" --show steps   # ... every step
-    py -3.11 imgevolve.py windows                # the open windows: list, place, tile, zoom, save, close
+    py -3.11 imgevolve.py windows                # the open windows: list, place, front, tile, zoom, save, close
     py -3.11 imgevolve.py coverage               # honest coverage numbers
     py -3.11 imgevolve.py index                  # (re)write docs/OP_INDEX.json (machine-readable)
     py -3.11 imgevolve.py algo list              # general-algorithm tier (sorts/reductions)
@@ -1115,7 +1115,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     sub.add_parser("show", aliases=["view"], add_help=False, parents=[show_parser()],
                    help="show a picture file in a window (returns at once, the window stays)")
     sub.add_parser("windows", add_help=False, parents=[windows_parser()],
-                   help="the windows of this conversation: list, place, tile, zoom, copy, save, rename, close")
+                   help="the windows of this conversation: list, place, front, tile, zoom, copy, save, rename, close")
 
     p = sub.add_parser("run", help="run a saved pipeline (JSON or ops string) via FullseyeEngine")
     p.add_argument("pipeline", help="a pipeline .json (Studio 'Save pipeline') or a comma-separated ops string")
