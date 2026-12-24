@@ -1679,6 +1679,56 @@ def _isolated_limits() -> dict:
 
 _TEXT_NUMERIC_KINDS = {"text_or_number": "number", "text_or_int": "int"}
 
+#: 出力の NaN が op の説明どおりの値である台帳 op(R077-MCP)。ray_fan: ケラレた光線の行は NaN
+_NAN_IS_A_VALUE_OPS = frozenset({"ray_fan"})
+
+#: 台帳の kind では op が受ける形を書ききれない引数(R077-MCP)。text は知らない照準の名前を通し、text_or_list は厚みつきの
+#: 層の列と {"R": r} を断る。形はここで持ち、kind が何であっても op と引数の名前で引く。
+#: The ledger kind cannot spell these forms, so they are looked up by op and parameter name whatever the kind is.
+#: aim: raytrace の照準の名前。coating(s): raytrace3d の膜の指定(名前・層の列・{"R": r} など)
+_AIM_PARAMS = frozenset({("spot_stats", "aim"), ("spot_diagram", "aim"), ("ray_fan", "aim"), ("ray_bundle", "aim"),
+                         ("opd_samples", "aim")})
+_AIM_MODES = ("paraxial", "stop")
+_COATING_PARAMS = frozenset({("surface_reflectance", "coating"), ("ghost_analysis", "coatings"),
+                             ("ghost_image", "coatings")})
+_COATING_FORMS = ('None, "bare", a material name (a quarter-wave layer, e.g. "MGF2"), a layer list '
+                  '[["MGF2", 100.0], ...] (material, thickness in nm, from the incident side), {"R": r} with r in 0 .. 1, '
+                  'or {"quarter_wave": material, "design_wavelength_um": w}')
+
+
+def _coating_problem(value, per_record: bool) -> bool:
+    """True when *value* is not a coating form that raytrace3d takes (or, with *per_record*, {record index: form})."""
+    def name_ok(v):
+        return isinstance(v, str) and bool(_ISOLATED_TEXT_RX.fullmatch(v)) and ".." not in v
+
+    def num_ok(v, lo=None, hi=None):
+        # NaN・無限大・1e15 を超える数を断る(float() を通さないので巨大な整数でもあふれない)
+        # Refuses NaN, infinity and |v| > 1e15 without float(), which a huge integer would overflow.
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not abs(v) <= 1e15:
+            return False
+        return (lo is None or v >= lo) and (hi is None or v <= hi)
+
+    def one(v):
+        if v is None or name_ok(v):
+            return True
+        if isinstance(v, dict):
+            if set(v) == {"R"}:
+                return num_ok(v["R"], 0.0, 1.0)
+            if "quarter_wave" in v and set(v) <= {"quarter_wave", "design_wavelength_um"}:
+                return name_ok(v["quarter_wave"]) and ("design_wavelength_um" not in v
+                                                       or num_ok(v["design_wavelength_um"], 0.0) and v["design_wavelength_um"] > 0)
+            return False
+        if isinstance(v, list):
+            return len(v) <= _ISOLATED_MAX_ELEMENTS and all(
+                isinstance(l, list) and len(l) == 2 and name_ok(l[0]) and num_ok(l[1], 0.0) for l in v)
+        return False
+
+    if one(value):
+        return False
+    if per_record and isinstance(value, dict) and value:
+        return not all(isinstance(k, str) and k.isdigit() and one(v) for k, v in value.items())
+    return True
+
 
 def _check_isolated_param(op: str, row: dict, value) -> str | None:
     """台帳 op の引数 1 個を、台帳の仕様(``opassist.param_spec`` 由来の kind / choices / 単位)で検査する。
@@ -1688,6 +1738,17 @@ def _check_isolated_param(op: str, row: dict, value) -> str | None:
     kind = row.get("kind") or "number"
     unit = (" [%s]" % row["unit"]) if row.get("unit") else ""
     name = "%s.%s" % (op, row["name"])
+    if (op, row.get("name")) in _AIM_PARAMS:
+        if value is None or value in _AIM_MODES:
+            return None
+        # 短い名前だけを書き戻す(断りの文の長さを値に任せない) / Echo a short name only: the value must not size the text.
+        got = "=%r" % value if isinstance(value, str) and _ISOLATED_TEXT_RX.fullmatch(value) else ""
+        return "%s%s is not one of %s (or null for the system's own aim)" % (name, got, list(_AIM_MODES))
+    if (op, row.get("name")) in _COATING_PARAMS:
+        if not _coating_problem(value, per_record=row.get("name") == "coatings"):
+            return None
+        return "%s must be %s%s" % (name, _COATING_FORMS,
+                                    ", or {record index: one of these}" if row.get("name") == "coatings" else "")
     if value is None:
         if row.get("required") or row.get("default", None) is not None:
             return "%s must not be null (omit it to use the default %r)" % (name, row.get("default"))
@@ -1929,12 +1990,25 @@ def _array_lines(out: np.ndarray, sort: str) -> list[str]:
     (lighting_sweep の角度とコントラストの組が本文から読めない)。handle は呼ぶ側が、残る物にだけ書き足す。"""
     head = "%s shape=%s" % (sort, list(out.shape))
     numeric = out.dtype.kind in "biuf"
-    if numeric and out.size:
-        head += " min=%.6g max=%.6g" % (float(out.min()), float(out.max()))
+    finite = out[np.isfinite(out)] if numeric and out.dtype.kind == "f" else out
+    if numeric and finite.size:
+        head += " min=%.6g max=%.6g" % (float(finite.min()), float(finite.max()))
+    if numeric and finite.size < out.size:
+        head += " nonfinite=%d (null below)" % (out.size - finite.size)     # R077-MCP: ray_fan の NaN の行
     lines = [head]
     if numeric and 0 < out.size <= _ARRAY_TEXT_MAX_VALUES:
-        lines.append("values = %s" % json.dumps(np.round(out.astype(np.float64), 6).tolist(), separators=(",", ":")))
+        lines.append("values = %s" % json.dumps(_nan_as_null(np.round(out.astype(np.float64), 6).tolist()),
+                                                separators=(",", ":")))
     return lines
+
+
+def _nan_as_null(item):
+    """tolist() の木の NaN・無限大を None にする(JSON に書けるように。R077-MCP)。"""
+    if isinstance(item, list):
+        return [_nan_as_null(x) for x in item]
+    if isinstance(item, float) and not math.isfinite(item):
+        return None
+    return item
 
 
 #: 数 1 個を返す台帳 op の値の単位(鍵の名前から読めない物)。
@@ -3475,7 +3549,11 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             continue
         array_sorts={"image","color","region","images","seq<image>","points","volume","depth","normalmap"}
         invalid=(out_sort in array_sorts and not isinstance(out,np.ndarray))
-        invalid=invalid or (isinstance(out,np.ndarray) and out.dtype.kind in "fc" and not np.isfinite(out).all())
+        if isinstance(out,np.ndarray) and out.dtype.kind in "fc" and edge["op"] in _NAN_IS_A_VALUE_OPS:
+            # R077-MCP: NaN は op の説明どおりの値(ケラレた光線)。無限大だけを不正な出力とする
+            invalid=invalid or bool(np.isinf(out).any())
+        else:
+            invalid=invalid or (isinstance(out,np.ndarray) and out.dtype.kind in "fc" and not np.isfinite(out).all())
         if invalid:
             failed.add(ref); records.append({"stage":i,"ref":ref,"op":edge["op"],
                     "a": normalized_spec.get("a", 0.5), "b": normalized_spec.get("b", 0.5),
@@ -3497,7 +3575,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         if isinstance(out, np.ndarray) and out_sort not in _BULKY_SORTS and out.size <= 256:
             # ★2026-11-13: 複素数の配列(Jones ベクトルなど)をそのまま tolist すると JSON にできず、道具ごと落ちた
             rec["value"] = ({"re": out.real.tolist(), "im": out.imag.tolist()} if out.dtype.kind == "c"
-                            else out.tolist())
+                            else _nan_as_null(out.tolist()))
+            if out.dtype.kind == "f" and not np.isfinite(out).all():
+                rec["value_null"] = "null marks a NaN of the op's own result (a vignetted ray)"
         if normalized_spec.get("named_params"):
             rec["named_params"] = normalized_spec["named_params"]
         if isinstance(out,np.ndarray) and vd.get("escalate") and not links and a.get("vision","auto")!="none":
