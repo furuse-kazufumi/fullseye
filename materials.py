@@ -346,8 +346,9 @@ def _formula_ranges(rec):
 def _table_fit(x, y, x0, deg):
     """表 (x, y) の λ = x0 のまわりに、窓の幅を変えて deg 次の多項式を当て、d²n/dλ² の誤差がいちばん小さい窓を選ぶ。
 
-    返り値 (係数(x − x0 の昇べき)、d2、誤差、理由)。窓は x0 の両側に 2 点以上と、両側に半幅の 0.8 倍以上の表が
-    要る(表の端で片側に切れた窓は、窓を広げるほど偏りが育ち、窓の比べ合いに偏りが出ないので使わない)。誤差 = 2 × 点のばらつきから伝わる d2 の標準偏差 + 1.8 ×(一つ狭い窓との
+    返り値 (係数(x − x0 の昇べき)、d2、誤差、理由)。窓は x0 の両側に 2 点以上、異なる x が deg + 3 点以上、両側に
+    半幅の 0.8 倍以上の表が要り(表の端で片側に切れた窓は、窓を広げるほど偏りが育ち、窓の比べ合いに偏りが出ないので
+    使わない)、そういう窓が 2 つ以上無いと誤差が見積もれないので断る。誤差 = 2 × 点のばらつきから伝わる d2 の標準偏差 + 1.8 ×(一つ狭い窓との
     d2 の差)(窓を約 1.5 倍にした時の動きから、窓の幅による偏りを見積もる)。どの窓も取れなければ (None, …, 理由)。
     """
     u = _rounding_unit(y)
@@ -357,8 +358,11 @@ def _table_fit(x, y, x0, deg):
     step = float(np.median(np.diff(near))) if len(near) > 1 else float("nan")
     if not step > 0:
         return None, None, None, "the table has fewer than 2 distinct rows near this wavelength"
+    # R121_DISP-5: the message says the rule as the loop below applies it
     best, prev, why = None, None, ("the wavelength is too close to an end of the table, or the table has too few rows "
-                                   "around it (a second derivative needs a fit with at least 2 rows on each side)")
+                                   "around it: a derivative needs two window widths that each hold at least 2 rows "
+                                   "on each side and %d distinct rows, and stay inside the table by 0.8 of their "
+                                   "half-width" % (deg + 3))
     for m in _WINDOW_STEPS:
         h = m * step
         sel = np.abs(x - x0) <= h * (1 + 1e-9)
