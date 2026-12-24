@@ -33,6 +33,7 @@ _WORDS = {
     "Copy position and value": ("位置と値をコピー", "复制位置和数值", "複製位置與數值", "위치와 값 복사", "Position und Wert kopieren",
                                 "स्थिति और मान कॉपी करें"),
     "Close all windows": ("すべての窓を閉じる", "关闭所有窗口", "關閉所有視窗", "모든 창 닫기", "Alle Fenster schließen", "सभी विंडो बंद करें"),
+    "Rename the conversation": ("会話の名前を変える", "重命名此对话", "重新命名此對話", "대화 이름 바꾸기", "Gespräch umbenennen", "बातचीत का नाम बदलें"),
     "Rename": ("名前を変える", "重命名", "重新命名", "이름 바꾸기", "Umbenennen", "नाम बदलें"),
     "copied": ("コピーしました", "已复制", "已複製", "복사했습니다", "kopiert", "कॉपी किया गया"),
     "saved: %s": ("保存しました: %s", "已保存: %s", "已儲存: %s", "저장했습니다: %s", "gespeichert: %s", "सहेजा गया: %s"),

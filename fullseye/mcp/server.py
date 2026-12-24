@@ -410,7 +410,8 @@ TOOLS: dict[str, dict] = {
                 "action": {"type": "string",
                            "enum": ["list", "place", "tile", "zoom", "copy", "save", "rename", "close"]},
                 "window": {"type": "string", "maxLength": 80,
-                           "description": "番号(W2)、名前、題の一部、または all。窓が 1 枚だけなら省ける"},
+                           "description": "番号(W2)、名前、題の一部、または all。窓が 1 枚だけなら省ける。"
+                                          "rename で client とすると、この会話の名前(窓の題の先頭)を変える"},
                 "place": _PLACE, "screen": _SCREEN, "zoom": _ZOOM, "at": _AT, "area": _AREA,
                 "name": {"type": "string", "maxLength": 40, "description": "rename の新しい名前"},
                 "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png)"},
@@ -3976,15 +3977,42 @@ INSTRUCTIONS = (
     "fullseye_show(handle). fullseye_windows lists, arranges, saves and closes the windows. For an image file that you have "
     "written yourself, also with cv2 or matplotlib, run in the shell: fullseye show out.png")
 _MYSELF: dict | None = None
+_READY = False
+_CLIENT_INFO: dict = {}
+
+
+def _remember_client(info: Any) -> None:
+    """clientInfo.name(窓の題の先頭に出る、会話の名前の元)。"""
+    if isinstance(info, dict) and isinstance(info.get("name"), str) and info["name"].strip():
+        _CLIENT_INFO["name"] = info["name"][:200]
 
 
 def _myself() -> dict:
-    """このサーバのプロセス。窓はこれと一緒に閉じる。"""
+    """このサーバのプロセスと、つないでいるクライアントの呼び名。窓はこのプロセスと一緒に閉じる。"""
     global _MYSELF
+    import fullseye_view_owner
     if _MYSELF is None:
-        import fullseye_view_owner
         _MYSELF = fullseye_view_owner.myself()
-    return _MYSELF
+    return dict(_MYSELF, client=fullseye_view_owner.client_name(_CLIENT_INFO["name"]) if _CLIENT_INFO else None)
+
+
+def _get_ready() -> None:
+    """最初の道具の呼び出しで 1 回: 窓のプロセスを裏で用意し、最初の絵を待たせない。画面の無い所・試験の中では何もしない。
+    失敗しても何も言わない(理由は最初の表示の答えに出る)。"""
+    global _READY
+    if _READY:
+        return
+    _READY = True
+
+    def work():
+        try:
+            import fullseye_view
+            if not fullseye_view.why_not():
+                fullseye_view.prepare(_myself())
+        except Exception as exc:  # noqa: BLE001 - 道具の答えには関わらない
+            _log("viewer", "not ready", type(exc).__name__)
+
+    threading.Thread(target=work, name="fullseye-viewer", daemon=True).start()
 
 
 def _close_windows() -> None:
@@ -4035,8 +4063,8 @@ def _check_view_words(a: dict) -> None:
     import fullseye_view_place
     try:
         fullseye_view_place.parse(a.get("place"))
-        if a.get("window") is not None and fullseye_view.window_number(a["window"]) is None:
-            fullseye_view.good_name(a["window"])
+        if a.get("window") is not None:
+            fullseye_view.window_word(a["window"])
     except ValueError as exc:
         raise ArgError(str(exc)) from None
 
@@ -4204,8 +4232,9 @@ def _save_path(path: str | None, store: HandleStore) -> str:
         raise ArgError("this is no file name for saving: %s" % _json_value(path)) from None
     if not any(os.path.normcase(real).startswith(os.path.normcase(r).rstrip("\\/") + os.sep) for r in roots):
         raise ArgError("saving is possible only inside the folders in FULLSEYE_MCP_ROOT; a name such as result.png goes there")
-    if os.path.splitext(real)[1].lower() not in IMAGE_EXT:
-        raise ArgError("the file name ends in %s, not %s" % (" ".join(IMAGE_EXT), _json_value(os.path.basename(real))))
+    if os.path.splitext(real)[1].lower() not in (*IMAGE_EXT, ".ini"):
+        raise ArgError("the file name ends in %s (a picture) or .ini (the list of the windows), not %s"
+                       % (" ".join(IMAGE_EXT), _json_value(os.path.basename(real))))
     if os.path.lexists(real) and os.path.normcase(real) not in store.saved:
         stem, ext = os.path.splitext(real)
         free = next(n for n in range(2, 10 ** 6) if not os.path.lexists("%s-%d%s" % (stem, n, ext)))
@@ -4229,7 +4258,9 @@ def _windows(a: dict, store: HandleStore, max_structured_bytes: int | None = Non
         store.saved.add(os.path.normcase(real))
         answer["done"] = str(answer.get("done", "")).replace(real, store.display_path(real))
     answer.update(_shown_facts(answer, store))
-    return tool_result(str(answer), dict(answer), max_structured_bytes=max_structured_bytes)
+    result = tool_result("windows", dict(answer), max_structured_bytes=max_structured_bytes)
+    result["content"][0]["text"] = str(answer) + result["content"][0]["text"][len("windows"):]   # an ini text begins with [ like JSON
+    return result
 
 
 # --------------------------------------------------------------------------- #
@@ -4250,6 +4281,7 @@ def handle_initialize(params: dict) -> dict:
     必須の既定 dialect 2020-12 を使うため、2025-11-25 の必須項目は欠けない。
     既存 client の互換のため legacy の入力違反応答は維持し、modern 経路だけ tool error にする。
     """
+    _remember_client(params.get("clientInfo"))
     requested = params.get("protocolVersion")
     negotiated = requested if requested in LEGACY_VERSIONS else LEGACY_VERSIONS[-1]
     return {"protocolVersion": negotiated,
@@ -4285,6 +4317,7 @@ def _modern_version(params: dict) -> str | None:
         raise ProtocolRequestError(-32602, "%s %s" % (CLIENT_CAPABILITIES_META, detail))
     if CLIENT_INFO_META in meta and not isinstance(meta[CLIENT_INFO_META], dict):
         raise ProtocolRequestError(-32602, "%s must be an object" % CLIENT_INFO_META)
+    _remember_client(meta.get(CLIENT_INFO_META))
     if LOG_LEVEL_META in meta and not isinstance(meta[LOG_LEVEL_META], str):
         raise ProtocolRequestError(-32602, "%s must be a string" % LOG_LEVEL_META)
     if version not in MODERN_VERSIONS:
@@ -5402,6 +5435,7 @@ def dispatch(msg: dict, cat: Catalog, store: HandleStore | None = None) -> dict 
             if modern and (name not in TOOLS or name not in _profile_tool_names(
                     os.environ.get("FULLSEYE_MCP_PROFILE", "full"))):
                 raise ProtocolRequestError(-32602, "unknown or unavailable tool: %r" % name)
+            _get_ready()
             try:
                 res = call_tool(name, arguments, cat, store)
             except ArgError as exc:

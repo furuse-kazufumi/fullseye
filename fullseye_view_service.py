@@ -3,13 +3,15 @@
 
 One small Qt process per person and desktop. It listens on a local pipe, keeps the windows of every conversation
 apart, remembers the last results of each window, puts windows where they are asked to be, and closes them when the
-conversation they belong to is over. It ends itself after the last window. No file is written.
+conversation they belong to is over. It ends itself when no conversation is left that has used it. No file is written.
 
 What is *inside* a window is a pane, see :data:`PANE`; the window knows nothing else about it.
 """
 from __future__ import annotations
 
+import html
 import json
+import math
 import os
 import sys
 import time
@@ -50,7 +52,11 @@ MESSAGE_BYTES = 1 << 30
 HEADER_BYTES = 1 << 20
 IDLE_SECONDS = 60 * 60
 WRAPPER_SECONDS = 20                                             # an unknown program that ends this soon after a call was only a wrapper
-STAY_SECONDS = 3                                                 # the process waits this long for a new window after the last one
+STAY_SECONDS = 1                                                 # the process waits this long after the last conversation
+FIRST_SECONDS = 30                                               # a window may take this long to draw (busy PC, first start, fonts)
+HIDDEN_SECONDS = 4                                               # it has drawn, but Windows does not show it: then the answer says so
+#: Marks of the clients, always beside their names (told apart by people who do not see red and green, too).
+COLORS = ("#56B4E9", "#E69F00", "#009E73", "#CC79A7", "#F0E442", "#D55E00", "#0072B2", "#BBBBBB")
 
 
 # --------------------------------------------------------------------------- #
@@ -228,6 +234,52 @@ class WindowsDesktop(QtDesktop):
 # --------------------------------------------------------------------------- #
 # the service
 # --------------------------------------------------------------------------- #
+def same_item(one, other):
+    """The same picture with the same words."""
+    import numpy as np
+    return (one["kind"] == other["kind"] and one["label"] == other["label"] and len(one["arrays"]) == len(other["arrays"])
+            and all(a.dtype == b.dtype and a.shape == b.shape and np.array_equal(np.frombuffer(a, np.uint8), np.frombuffer(b, np.uint8))
+                    for a, b in zip(one["arrays"], other["arrays"])))
+
+
+class Keepers:
+    """Who keeps a window open: the MCP servers that have used it, and the client or terminal of the last call from a command line."""
+
+    def __init__(self):
+        self.servers, self.call, self.used = {}, None, time.monotonic()
+
+    @staticmethod
+    def _key(server):
+        return "%s-%s" % (server["pid"], server["start"])
+
+    def add(self, header):
+        self.used = time.monotonic()
+        server = header.get("server")
+        if server:
+            self.servers[self._key(server)] = server
+        else:
+            self.call = {"watch": list(header["owner"].get("watch") or []), "last": time.monotonic()}
+
+    def drop(self, server):
+        if self.servers.pop(self._key(server), None) is not None and not self.servers and self.call is None:
+            self.used = -math.inf                                # it was the only one
+
+    def left(self, known=False):
+        """Is somebody left? Where nobody can be watched the answer is yes for :data:`IDLE_SECONDS` after the last use.
+        *known* (no window is open): only while an MCP server runs, or for that time while the client of a command line runs."""
+        for key in [k for k, entry in self.servers.items() if not owners.alive(entry)]:
+            self.drop(self.servers[key])
+        call, now = self.call, time.monotonic()
+        while call is not None and call["watch"] and not owners.alive(call["watch"][0]):
+            entry = call["watch"].pop(0)
+            if entry.get("kind") != "unknown" or now - call["last"] > WRAPPER_SECONDS:
+                call = self.call = None                          # the client or the terminal itself has ended
+                self.used = self.used if self.servers else -math.inf
+        if self.servers or call is not None and call["watch"] and not known:
+            return True
+        return now - self.used <= IDLE_SECONDS and (not known or call is not None and bool(call["watch"]))
+
+
 def serve(endpoint):
     """Run the viewer until its last window is closed. Returns the exit code of the process."""
     lock = single(endpoint)
@@ -240,13 +292,13 @@ def serve(endpoint):
 
     import fullseye_view
     import studio_theme
-    from fullseye_view import good_name, plain, window_number
+    from fullseye_view import CLIENT_WORDS, RESERVED, good_client, good_name, plain, window_number, window_words
     from fullseye_view_widget import icon, tr
 
     Qt = QtCore.Qt
     app = QtWidgets.QApplication(["Fullseye"])
     app.setQuitOnLastWindowClosed(False)
-    app.setApplicationDisplayName("Fullseye")
+    app.setApplicationName("Fullseye")                           # no display name: Qt would write it behind every title
     offscreen = app.platformName() in ("offscreen", "minimal")
     if os.name == "nt" and not offscreen:
         import ctypes
@@ -290,20 +342,38 @@ def serve(endpoint):
             self.setMovement(QtWidgets.QListView.Movement.Static)
             self.setWrapping(False)
             self.setIconSize(self.SIZE)
-            self.setGridSize(QtCore.QSize(112, 70))
+            self.ensurePolished()
+            metrics = self.fontMetrics()                         # two lines: "median a=0.2 b=0.5" and "median a=0.8 b=0.5" differ inside
+            grid = QtCore.QSize(max(112, metrics.horizontalAdvance("median a=0.25") + 16), self.SIZE.height() + 2 * metrics.lineSpacing() + 14)
+            self.setGridSize(grid)
             self.setUniformItemSizes(True)
             self.setWordWrap(False)
-            self.setTextElideMode(Qt.TextElideMode.ElideRight)
+            self.setTextElideMode(Qt.TextElideMode.ElideNone)
             self.setHorizontalScrollMode(QtWidgets.QAbstractItemView.ScrollMode.ScrollPerPixel)
             self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            self.setFixedHeight(76)
+            self.setFixedHeight(grid.height() + 4)
             self.setStyleSheet(studio_theme.fill(
                 "QListWidget {{ background: {chrome}; border: none; border-top: 1px solid {line}; border-radius: 0; padding: 0; }}"
-                "QListWidget::item {{ height: 68px; padding: 2px; color: {muted}; }}"
-                "QListWidget::item:selected {{ background: {hover}; color: {text}; border: 1px solid {accent}; }}"))
+                "QListWidget::item {{ height: @px; padding: 2px; color: {muted}; }}"
+                "QListWidget::item:selected {{ background: {hover}; color: {text}; border: 1px solid {accent}; }}").replace("@", str(grid.height() - 4)))
             self.itemClicked.connect(lambda item: self.chosen.emit(self.row(item)))
+
+        def add_result(self, icon, label):
+            """One more small picture with its label on at most two lines. What does not fit is cut in the middle: steps differ at the end."""
+            metrics, width = self.fontMetrics(), self.gridSize().width() - 14
+            first, rest = "", label
+            if metrics.horizontalAdvance(label) > width:
+                pieces, glue = (label.split(" "), " ") if " " in label.strip() else (list(label), "")
+                fits = [n for n in range(1, len(pieces)) if metrics.horizontalAdvance(glue.join(pieces[:n])) <= width]
+                if fits:
+                    first, rest = glue.join(pieces[:fits[-1]]) + "\n", glue.join(pieces[fits[-1]:])
+            entry = QtWidgets.QListWidgetItem(icon, first + metrics.elidedText(rest, Qt.TextElideMode.ElideMiddle, width))
+            entry.setToolTip(label)
+            entry.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
+            entry.setSizeHint(self.gridSize() - QtCore.QSize(4, 2))
+            self.addItem(entry)
 
         def wheelEvent(self, event):
             bar = self.horizontalScrollBar()
@@ -313,11 +383,9 @@ def serve(endpoint):
     class Window(QtWidgets.QMainWindow):
         """One named window of a conversation."""
 
-        def __init__(self, conversation, name):
+        def __init__(self, conversation, name, number):
             super().__init__(None, Qt.WindowType.Window)
-            self.conversation, self.name = conversation, name
-            conversation.count += 1                              # a number is not used again in the same conversation
-            self.number = conversation.count
+            self.conversation, self.name, self.number = conversation, name, number
             self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
             self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
             self.results, self.index, self.run, self.left_out = [], -1, None, 0
@@ -325,8 +393,7 @@ def serve(endpoint):
             self.serial_shown = 0                                # last serial that has really been drawn
             self.asked = None                                    # rectangle after the last change made by a call
             self.word = None
-            self.call, self.servers = None, {}                   # who keeps this window open
-            self.used = time.monotonic()
+            self.keepers = Keepers()
             self.what = ""
             self.by_call = False                                 # closed by a call, not by the person
             body = QtWidgets.QWidget(self)
@@ -339,6 +406,8 @@ def serve(endpoint):
             self.line.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self.line.setMinimumWidth(1)
             self.badge = QtWidgets.QLabel(body)
+            self.badge.setTextFormat(Qt.TextFormat.RichText)
+            self.setWindowIcon(conversation.icon)
             foot = QtWidgets.QWidget(body)
             foot.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
             foot.setStyleSheet(studio_theme.fill("QWidget {{ background: {chrome}; }} QLabel {{ color: {muted}; padding: 3px 6px; }}"))
@@ -419,15 +488,17 @@ def serve(endpoint):
                     self.turn_to(self.index)
                 raise
             size = sum(a.nbytes for a in item["arrays"])
+            for index, old in enumerate(self.results):           # the same picture with the same title stays one: it moves to the end
+                if old["title"] == title and same_item(old["item"], item):
+                    del self.results[index]
+                    self.strip.takeItem(index)
+                    break
             self.results.append({"item": item, "title": title, "bytes": size, "run": run, "serial": serial})
             picture = self.pane.thumbnail(item, self.strip.SIZE.width(), self.strip.SIZE.height())
             small = QtGui.QPixmap.fromImage(picture)
             look = QtGui.QIcon(small)
             look.addPixmap(small, QtGui.QIcon.Mode.Selected)     # the chosen one keeps its own colours
-            entry = QtWidgets.QListWidgetItem(look, item["label"] or title or "")
-            entry.setToolTip(item["label"] or title or "")
-            entry.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom)
-            self.strip.addItem(entry)
+            self.strip.add_result(look, item["label"] or title or "")
             if run != self.run:
                 self.run, self.left_out = run, 0
             while len(self.results) > KEEP or (len(self.results) > 1 and sum(r["bytes"] for r in self.results) > KEEP_BYTES):
@@ -452,13 +523,14 @@ def serve(endpoint):
             self.name_it(self.name)
 
         def name_it(self, name):
-            """The title begins with what the person can say to the agent: number and name."""
+            """The title begins with what the person can say to the agent: the client, the number and the name."""
             self.name = name
-            self.setWindowTitle(self.called()[:200])
-            self.badge.setText("W%d %s" % (self.number, name if len(name) <= 24 else name[:23] + "…"))
+            self.setWindowTitle(self.called().replace("[*]", "[*][*]"))   # "[*]" alone is a sign of its own for Qt
+            words = "[%s] W%d  %s" % (self.conversation.name, self.number, name if len(name) <= 24 else name[:23] + "…")
+            self.badge.setText('<span style="color:%s">&#9679;</span> %s' % (self.conversation.color, html.escape(words)))
 
         def called(self):
-            return "W%d  %s" % (self.number, self.name) + (" - %s" % self.what if self.what else "")
+            return "[%s] W%d  %s" % (self.conversation.name, self.number, window_words({"name": self.name, "shows": self.what}))
 
         def turn_to(self, index):
             """Back and forth through the last results; zoom and position stay."""
@@ -487,23 +559,25 @@ def serve(endpoint):
                 menu.addSeparator() if action is None else menu.addAction(action)
             menu.addSeparator()
             menu.addAction(tr("Rename"), self.rename_dialog)
+            menu.addAction(tr("Rename the conversation"), lambda: self.rename_dialog(True))
             menu.addAction(tr("Close"), self.close)
             if len(self.conversation.windows) > 1:
                 menu.addAction(tr("Close all windows"), lambda: [w.close() for w in list(self.conversation.windows.values())])
             self.menu = menu
             menu.popup(self.pane.mapToGlobal(position))
 
-        def rename_dialog(self):
-            """The person gives the window another name (no nested event loop: the agent may close the window meanwhile)."""
+        def rename_dialog(self, client=False):
+            """The person gives the window (*client*: the whole conversation) another name. No nested event loop: the agent may close
+            the window meanwhile."""
             dialog = QtWidgets.QInputDialog(self)
             dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-            dialog.setWindowTitle(tr("Rename"))
-            dialog.setLabelText("W%d" % self.number)
-            dialog.setTextValue(self.name)
+            dialog.setWindowTitle(tr("Rename the conversation") if client else tr("Rename"))
+            dialog.setLabelText("[%s]" % self.conversation.name + ("" if client else " W%d" % self.number))
+            dialog.setTextValue(self.conversation.name if client else self.name)
 
             def take(text):
                 try:
-                    self.conversation.rename(self, text)
+                    service.rename_client(self.conversation, text) if client else self.conversation.rename(self, text)
                 except ValueError as exc:
                     self.say(str(exc))
             dialog.textValueSelected.connect(take)
@@ -524,7 +598,6 @@ def serve(endpoint):
                 if self.pane is not None:
                     self.pane.release()
                 self.results.clear()
-                service.window_closed()
 
         # -- facts ---------------------------------------------------------------------- #
         def moved(self):
@@ -565,11 +638,28 @@ def serve(endpoint):
             return facts
 
     class Conversation:
-        """The windows of one conversation, by their numbers."""
+        """The windows of one conversation, by their numbers. It goes on when all of them are closed: the next picture comes at
+        once, and the next answer says what the person has closed."""
 
-        def __init__(self, key):
+        def __init__(self, key, name, color, known=False):
             self.key, self.windows, self.closed = key, {}, []
-            self.count, self.clicked = 0, None
+            self.count, self.clicked, self.keepers = 0, None, Keepers()   # a number is not used again in the same conversation
+            self.name, self.color, self.known = name, color, known        # known: the client has told its name, or somebody has given it
+            sign = app.windowIcon().pixmap(64, 64)
+            if not sign.isNull():
+                pen = QtGui.QPainter(sign)
+                pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+                pen.setPen(QtGui.QPen(QtGui.QColor("white"), 3))
+                pen.setBrush(QtGui.QColor(color))
+                side = sign.width() / sign.devicePixelRatio()
+                pen.drawEllipse(QtCore.QRectF(side * 0.56, side * 0.56, side * 0.4, side * 0.4))
+                pen.end()
+            self.icon = QtGui.QIcon(sign)
+
+        def call_it(self, name):
+            self.name, self.known = name, True
+            for window in self.windows.values():
+                window.name_it(window.name)
 
         def named(self, name):
             """The window with this number or exactly this name, or ``None``."""
@@ -592,7 +682,7 @@ def serve(endpoint):
         def __init__(self):
             super().__init__()
             self.conversations, self.waiting = {}, []
-            self.serial, self.run = 0, 0
+            self.serial, self.used, self.warm = 0, False, False
             self.server = QtNetwork.QLocalServer(self)
             self.server.setSocketOptions(QtNetwork.QLocalServer.SocketOption.UserAccessOption)
             if os.name != "nt":
@@ -658,11 +748,9 @@ def serve(endpoint):
                 socket.flush()
 
         def handle(self, header, body, socket):
-            self.quit_timer.stop()
-            if not any(c.windows for c in self.conversations.values()):
-                self.quit_timer.start(STAY_SECONDS * 1000)
-            conversation = self.conversations.setdefault(header["owner"]["key"], Conversation(header["owner"]["key"]))
-            action = header.get("do")
+            self.quit_timer.start(20000)                         # look() decides
+            conversation = self.conversation(header)
+            action, self.used = header.get("do"), True
             if action == "show":
                 return self.show(conversation, header, body, socket)
             if action == "windows":
@@ -674,12 +762,60 @@ def serve(endpoint):
                 return {"dtype": array.dtype.str, "shape": list(array.shape), "bytes": array.nbytes, "bool": bool(meta.get("bool")),
                         "window": "W%d" % window.number, "name": window.name, "shows": window.what, "source": meta.get("source"),
                         "labels": bool(meta.get("labels")), "body": array.tobytes()}
+            if action == "ready":
+                conversation.keepers.add(header)
+                QtCore.QTimer.singleShot(0, self.warm_up)
+                return {"ok": True}
             if action == "bye":
                 self.bye(header["server"])
                 return {"ok": True}
             if action == "grab" and offscreen:
                 return self.grab(conversation, header)
             raise ValueError("unknown request %r" % (action,))
+
+        # -- conversations -------------------------------------------------------------- #
+        def conversation(self, header):
+            """The conversation of the caller. A new one gets a name and a colour that no other one has."""
+            key, told = header["owner"]["key"], (header.get("server") or {}).get("client")
+            name = told or header["owner"].get("client") or "Python"
+            one = self.conversations.get(key)
+            if one is None:
+                used = [c.color for c in self.conversations.values()]
+                color = next((c for c in COLORS if c not in used), COLORS[len(used) % len(COLORS)])
+                one = self.conversations[key] = Conversation(key, self.free_client(name), color, bool(told))
+            elif told and not one.known:                         # so far only the name of the program was known
+                one.call_it(self.free_client(name, one))
+            return one
+
+        def clients(self, but=None):
+            return {plain(c.name) for c in self.conversations.values() if c is not but} | RESERVED
+
+        def free_client(self, name, but=None):
+            """*name*, or with a number at its end when another client has it: Qwen, Qwen2, Qwen3."""
+            taken = self.clients(but)
+            return next(n for n in (name if i == 1 else "%s%d" % (name, i) for i in range(1, len(taken) + 2)) if plain(n) not in taken)
+
+        def rename_client(self, conversation, name):
+            name = good_client(name)
+            if plain(name) in self.clients(conversation):
+                raise ValueError("the name %s belongs to another client already" % name)
+            conversation.call_it(name)
+
+        def own(self, conversation, name):
+            """What *name* means among the own windows: "[Qwen] W1" is W1 for Qwen. A window of another client is refused."""
+            if not name or conversation.named(name) is not None:
+                return name
+            text = plain(name).lstrip("[")
+            for one in self.conversations.values():
+                client = plain(one.name)
+                rest = text[len(client):].lstrip(" /:]")
+                if text.startswith(client) and rest and rest != text[len(client):]:
+                    if one is conversation and (one.named(rest) is not None or window_number(rest) is not None):
+                        return rest
+                    if one is not conversation and one.named(rest) is not None:
+                        raise ValueError("%s belongs to %s. A conversation sees and changes only its own windows; open in this one: %s"
+                                         % (name, one.name, conversation.titles()))
+            return name
 
         # -- show ----------------------------------------------------------------------- #
         def item(self, header, body):
@@ -699,7 +835,7 @@ def serve(endpoint):
             return {"kind": one["kind"], "label": str(one.get("label") or "")[:200], "meta": one.get("meta") or {}, "arrays": arrays}
 
         def show(self, conversation, header, body, socket):
-            name = header.get("window") or "main"
+            name = self.own(conversation, header.get("window") or "main")
             window = conversation.named(name)
             if window is None:
                 if window_number(name) is not None:
@@ -712,12 +848,15 @@ def serve(endpoint):
             item = self.item(header, body)
             fresh = window is None
             if fresh:
-                window = Window(conversation, name)
+                conversation.count += 1
+                window = Window(conversation, name, conversation.count)
             self.serial += 1
-            job = {"socket": socket, "window": window, "until": time.monotonic() + 4, "serial": self.serial, "fresh": fresh}
+            job = {"socket": socket, "window": window, "start": time.monotonic(), "serial": self.serial, "fresh": fresh}
+            job["changed"] = [window] if fresh or any(header.get(k) is not None for k in ("place", "screen", "zoom", "at", "area")) else []
             try:
                 window.add(item, self.serial, str(header.get("title") or "")[:200], header.get("run"))
-                self.keep(window, header)
+                for thing in (window, conversation):
+                    thing.keepers.add(header)
                 if fresh:
                     conversation.windows[window.number] = window
                     self.open(window, place, header, screens)
@@ -732,7 +871,6 @@ def serve(endpoint):
                     conversation.windows.pop(window.number, None)
                     window.by_call = True
                     window.close()
-                    self.window_closed()
                 raise
             try:
                 if any(header.get(k) is not None for k in ("zoom", "at", "area")):
@@ -744,8 +882,7 @@ def serve(endpoint):
             QtCore.QTimer.singleShot(0, self.answer_waiting)
             for pause in (100, 400):
                 QtCore.QTimer.singleShot(pause, lambda: job in self.waiting and desktop.redraw(window))
-            QtCore.QTimer.singleShot(int((job["until"] - time.monotonic()) * 1000) + 20, self.answer_waiting)
-            return None                                          # answered when the picture has been drawn
+            return None                                          # answered when the picture has been drawn (look() asks again every second)
 
         def answer_waiting(self):
             for job in list(self.waiting):
@@ -754,11 +891,13 @@ def serve(endpoint):
                     answer = {"error": "the window was closed"}
                 else:
                     drawn = window.serial_shown >= job["serial"] and window.pane.isVisible()
-                    reason = desktop.hidden_reason(window) if drawn else "the window has not drawn the picture in time"
+                    reason, late = desktop.hidden_reason(window) if drawn else "", time.monotonic() - job["start"]
                     if drawn and not reason:
                         answer = {"shown": True}
-                    elif time.monotonic() >= job["until"]:
+                    elif drawn and late > HIDDEN_SECONDS:
                         answer = {"shown": False, "reason": reason}
+                    elif late > FIRST_SECONDS:                   # it works on it: the picture comes, so never "not shown"
+                        answer = {"shown": "opening"}
                 if answer is None:
                     continue
                 self.waiting.remove(job)
@@ -768,7 +907,7 @@ def serve(endpoint):
                         answer["remark"] = job["remark"]
                     if window.left_out:
                         answer["left_out"] = window.left_out
-                    answer.update(self.short(window.conversation))
+                    answer.update(self.short(window.conversation, job["changed"]))
                 self.reply(job["socket"], answer)
 
         def open(self, window, place, header, screens):
@@ -798,7 +937,7 @@ def serve(endpoint):
         # -- the window tool ------------------------------------------------------------ #
         def pick(self, conversation, name, single=False):
             """The windows meant by *name*: number, name, part of the title, a word for a place ("left"), or "all"."""
-            windows = conversation.windows
+            windows, name = conversation.windows, self.own(conversation, name)
             if name and plain(name) in ("all", "*", "every", "everything"):
                 return list(windows.values())
             if name:
@@ -835,12 +974,16 @@ def serve(endpoint):
             place = places.parse(header.get("place"))
             if not action:
                 action = "place" if place is not None else "zoom" if any(v is not None for v in view.values()) else "list"
+            if action == "rename" and isinstance(name, str) and plain(name) in CLIENT_WORDS:
+                self.rename_client(conversation, header.get("name") or "")
+                conversation.keepers.add(header)
+                return {"done": "this conversation is now called %s" % conversation.name, **self.short(conversation)}
             if action == "list" or not conversation.windows:
                 if action not in ("list", "close"):
                     raise ValueError("no window is open")
                 if action == "close":
                     return {"done": "no window was open", **self.short(conversation)}
-                return self.long(conversation, name)
+                return self.long(conversation, name, header.get("everyone"))
             screens = desktop.screens()
             if action == "close":
                 chosen = self.pick(conversation, name, single=True)
@@ -858,7 +1001,7 @@ def serve(endpoint):
                     desktop.move(window, rect)
                     desktop.front(window)
                     window.asked, window.word = desktop.rect(window), None
-                return {"done": "%d windows side by side" % len(chosen), **self.short(conversation)}
+                return {"done": "%d windows side by side" % len(chosen), **self.short(conversation, chosen)}
             chosen = self.pick(conversation, name, single=True)
             done = []
             if action == "rename":
@@ -889,28 +1032,35 @@ def serve(endpoint):
             if action not in ("place", "zoom", "copy", "save"):
                 raise ValueError("unknown action %r: use list, place, tile, zoom, copy, save, rename or close" % (action,))
             app.processEvents()
-            return {"done": "; ".join(done), **self.short(conversation)}
+            return {"done": "; ".join(done), **self.short(conversation, chosen if action in ("place", "zoom") else ())}
 
         def news(self, conversation, result):
             if conversation.closed:
                 result["closed_by_person"], conversation.closed = conversation.closed, []
             return result
 
-        def short(self, conversation):
-            """The windows that are open now, for the end of every answer."""
+        def short(self, conversation, changed=()):
+            """The windows that are open now, for the end of every answer; *changed*: those whose place or zoom this call has set."""
             screens = desktop.screens()
-            keep = ("window", "name", "shows", "place", "word", "screen", "zoom", "mode", "minimized", "moved_by_person", "clicked_last", "marked")
-            facts = [{k: v for k, v in w.facts(screens).items() if k in keep} for w in conversation.windows.values()]
+            keep = ("window", "name", "title", "shows", "place", "word", "screen", "zoom", "mode", "area", "minimized", "moved_by_person",
+                    "clicked_last", "marked")
+            facts = [{**{k: v for k, v in w.facts(screens).items() if k in keep}, **({"changed": True} if w in changed else {})}
+                     for w in conversation.windows.values()]
             if len(screens) == 1:
                 for one in facts:
                     one.pop("screen", None)
-            return self.news(conversation, {"windows": facts})
+            return self.news(conversation, {"windows": facts, "client": conversation.name})
 
-        def long(self, conversation, name=None):
+        def long(self, conversation, name=None, everyone=False):
+            """The list. *everyone*: a section for each conversation that has windows; the others can only be looked at."""
             screens = desktop.screens()
             chosen = self.pick(conversation, name) if name else conversation.windows.values()
-            return self.news(conversation, {"windows": [w.facts(screens) for w in chosen],
-                                            "screens": [{k: v for k, v in s.items() if k != "handle"} for s in screens]})
+            answer = {"client": conversation.name, "windows": [w.facts(screens) for w in chosen],
+                      "screens": [{k: v for k, v in s.items() if k != "handle"} for s in screens]}
+            if everyone:
+                answer["clients"] = [{"client": c.name, "windows": [w.facts(screens) for w in c.windows.values()]}
+                                     for c in self.conversations.values() if c.windows]
+            return self.news(conversation, answer)
 
         def grab(self, conversation, header):
             """For tests on the platform "offscreen": what the window shows, as a PNG in base64."""
@@ -920,71 +1070,61 @@ def serve(endpoint):
             space.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
             what.grab().toImage().save(space, "PNG")
             return {"png": bytes(space.data().toBase64()).decode("ascii"), "facts": window.facts(desktop.screens()),
-                    "strip": [window.strip.item(i).text() for i in range(window.strip.count())]}
+                    "strip": [window.strip.item(i).toolTip() for i in range(window.strip.count())]}
+
+        def warm_up(self):
+            """Lay out and draw one window that nobody ever sees: what Qt loads for the first window (fonts, icons, styles) is then
+            there when the first picture comes."""
+            if self.warm or any(c.windows for c in self.conversations.values()):
+                return
+            self.warm = True
+            import numpy as np
+            from PIL import PngImagePlugin  # noqa: F401 - for save and copy
+            window = Window(Conversation("", "Fullseye", COLORS[0]), "main", 0)
+            try:
+                window.add({"kind": "picture", "label": "0 Aa あ漢字 한 हि", "arrays": [np.zeros((48, 64), np.uint8)],
+                            "meta": {"type": "uint8", "low": 0, "high": 255, "note": "あ"}}, 0, "", None)
+                window.resize(640, 640)
+                window.winId()
+                window.grab()
+            finally:
+                window.by_call = True
+                if window.pane is not None:
+                    window.pane.release()
+                window.deleteLater()
 
         # -- the end -------------------------------------------------------------------- #
-        def keep(self, window, header):
-            window.used = time.monotonic()
-            server = header.get("server")
-            if server:
-                window.servers["%s-%s" % (server["pid"], server["start"])] = server
-            else:
-                window.call = {"watch": list(header["owner"].get("watch") or []), "last": time.monotonic()}
-
         def bye(self, server):
             """An MCP server ends: windows that only it has used close with it."""
-            key = "%s-%s" % (server["pid"], server["start"])
             for conversation in list(self.conversations.values()):
-                for window in list(conversation.windows.values()):
-                    if window.servers.pop(key, None) is not None:
-                        self.check(window)
+                for thing in [*conversation.windows.values(), conversation]:
+                    thing.keepers.drop(server)
+            self.look()
 
         def look(self):
-            for conversation in list(self.conversations.values()):
+            """Close every window that nobody keeps open any more; end the process when no conversation goes on."""
+            for job in self.waiting:
+                desktop.redraw(job["window"])
+            self.answer_waiting()
+            for key, conversation in list(self.conversations.items()):
                 for window in list(conversation.windows.values()):
-                    self.check(window)
-
-        def check(self, window):
-            """Close the window when nobody who used it is left."""
-            had = bool(window.servers) or window.call is not None and bool(window.call["watch"])
-            gone = [key for key, entry in window.servers.items() if not owners.alive(entry)]
-            for key in gone:
-                del window.servers[key]
-            kept = bool(window.servers)
-            call = window.call
-            if call is not None and call["watch"]:
-                now = time.monotonic()
-                while call["watch"] and not owners.alive(call["watch"][0]):
-                    entry = call["watch"].pop(0)
-                    if entry.get("kind") != "unknown" or now - call["last"] > WRAPPER_SECONDS:
-                        window.call = None                       # the client or the terminal itself has ended
-                        break
-                else:
-                    kept = kept or bool(call["watch"])
-                    if not call["watch"]:                        # only wrappers were found: the time limit counts from here on
-                        had = False
-            if had or window.servers:
-                if not kept:
-                    window.by_call = True
-                    window.close()
-            elif window.call is None or time.monotonic() - window.used > IDLE_SECONDS:
-                window.by_call = True
-                window.close()
+                    if not window.keepers.left():
+                        window.by_call = True
+                        window.close()
+                if not conversation.windows and not conversation.keepers.left(known=True):
+                    del self.conversations[key]
+            if self.conversations:
+                self.quit_timer.stop()
+            elif self.used and self.quit_timer.remainingTime() not in range(STAY_SECONDS * 1000 + 1):
+                self.quit_timer.start(STAY_SECONDS * 1000)
 
         def eventFilter(self, thing, event):
             if event.type() in (QtCore.QEvent.Type.MouseButtonPress, QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.Wheel):
                 window = thing.window() if isinstance(thing, QtWidgets.QWidget) else None
                 if isinstance(window, Window):
-                    window.used = time.monotonic()
+                    window.keepers.used = time.monotonic()
                     window.conversation.clicked = window
             return False
-
-        def window_closed(self):
-            for key, conversation in list(self.conversations.items()):
-                if not conversation.windows and not conversation.closed:
-                    del self.conversations[key]
-            if not any(c.windows for c in self.conversations.values()):
-                self.quit_timer.start(STAY_SECONDS * 1000)
 
         def leave(self):
             if not any(c.windows for c in self.conversations.values()):

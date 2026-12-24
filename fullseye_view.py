@@ -15,6 +15,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import unicodedata
 
@@ -22,8 +23,8 @@ PROTOCOL = 1
 #: kind of content -> (module with ``pack(value, **options)``, module with ``pane_class(QtWidgets, QtGui, QtCore)``).
 KINDS = {"picture": ("fullseye_view_source", "fullseye_view_widget")}
 ACTIONS = ("list", "place", "tile", "zoom", "copy", "save", "rename", "close")
-START_SECONDS = 25.0
-ANSWER_SECONDS = 15.0
+START_SECONDS = 60.0                                             # a busy PC that starts it for the first time
+ANSWER_SECONDS = 45.0                                            # longer than a first window may take (FIRST_SECONDS of the service)
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -71,11 +72,65 @@ def good_name(name):
         raise ValueError("a window needs a name, for example before")
     if window_number(text) is not None:
         raise ValueError("%s cannot be a name: it looks like the number of a window (W1, W2, ...); give a word such as before" % text)
-    if plain(text) in ("all", "*", "every", "everything"):
-        raise ValueError("%s cannot be a name: it stands for every window" % text)
+    if plain(text) in ("all", "*", "every", "everything", *CLIENT_WORDS):
+        raise ValueError("%s cannot be the name of a window: it stands for %s" % (
+            text, "the conversation" if plain(text) in CLIENT_WORDS else "every window"))
+    if re.search(r"\sw\d+$", plain(text)):
+        raise ValueError("%s cannot be a name: it ends like the number of a window" % text)
     if len(text) > 40:
         raise ValueError("the name of a window has at most 40 characters; use title for a longer text")
     return text
+
+
+#: What stands for the conversation itself where a window is asked for: ``windows("rename", "client", name="inspection A")``.
+CLIENT_WORDS = ("client", "conversation", "chat", "session", "会話", "クライアント")
+
+
+#: Names that a conversation cannot have: they are sections of the list of windows, or special for programs that read ini files.
+RESERVED = frozenset(("screens", "default", "fullseye"))
+
+
+def good_client(name):
+    """A name for a conversation (it stands in front of the number: "[Qwen] W1"), checked."""
+    text = " ".join(re.sub(r"[\[\]]", " ", str(name)).split())
+    text = re.sub(r"\s+(\d+)$", r"\1", text)                    # "inspection 2" would look like the number of the window
+    if not text or not any(c.isalpha() for c in text):
+        raise ValueError("a conversation needs a name with letters, for example inspection A")
+    if plain(text) in RESERVED:
+        raise ValueError("%s cannot be the name of a conversation: the list of the windows uses this word itself" % text)
+    if re.search(r"(?:^|\s)[w#]\d+$", plain(text)):
+        raise ValueError("%s cannot be the name of a conversation: it ends like the number of a window" % text)
+    if len(text) > 24:
+        raise ValueError("the name of a conversation has at most 24 characters")
+    return text
+
+
+def window_word(text):
+    """*text* as it may be sent for a window: a number, "Qwen W1" or a name. ``ValueError`` when it can be none of them."""
+    if window_number(text) is not None or re.search(r"\s[w#]?\d+$", plain(text)):
+        return str(text)
+    return good_name(text)
+
+
+_program = None
+
+
+def this_program(name):
+    """For a program with a user interface of its own, called once at its start: ``this_program("Studio")``.
+
+    What this process shows is then a conversation of its own: its windows are called ``[Studio] W1`` and close when the program ends,
+    whoever has started it.
+    """
+    global _program
+    from fullseye_view_owner import myself
+    me = dict(myself(), client=good_client(name))
+    _program = {"key": "%s-%s" % (me["pid"], me["start"]), "name": me["name"], "client": me["client"], "watch": [me]}
+
+
+def _owner():
+    """Whose call this is: the program itself when it has given its name, else the AI client or terminal it was started from."""
+    from fullseye_view_owner import owner
+    return _program or owner()
 
 
 def source_window(value):
@@ -288,6 +343,7 @@ def _environment():
     env["PYTHONPATH"] = os.pathsep.join([_ROOT] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p and p != _ROOT])
     env.pop("PYTHONSTARTUP", None)
     env.pop("PYTHONINSPECT", None)
+    env.update(dict.fromkeys(("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"), "1"))   # it computes nothing: no memory per core
     return env
 
 
@@ -322,6 +378,9 @@ def _reason(name):
     return (lines[-1] if lines else "exit code %d" % done.returncode)[:300]
 
 
+_starting = threading.Lock()                                     # prepare() and a first show at the same time start one process
+
+
 def _connect(start):
     """An open connection; starts the viewer when *start* and it does not run. ``None`` when it does not run."""
     name = endpoint()
@@ -331,6 +390,16 @@ def _connect(start):
     except OSError:
         if not start:
             return None
+    with _starting:
+        return _started(name, opener)
+
+
+def _started(name, opener):
+    """Start the viewer and connect to it."""
+    try:
+        return opener(name)                                      # another thread was quicker
+    except OSError:
+        pass
     process, end = _start(name), time.monotonic() + START_SECONDS
     again = time.monotonic() + 6
     while time.monotonic() < end:
@@ -463,8 +532,8 @@ def show(x, title=None, *, window=None, place=None, screen=None, zoom=None, at=N
     """
     if isinstance(x, Answer):
         raise TypeError("this is the answer of an earlier show, not a picture")
-    if window is not None and window_number(window) is None:
-        window = good_name(window)
+    if window is not None:
+        window = window_word(window)
     if source_window(x) is not None:
         x, facts = window_data(source_window(x))
         title, source = title or facts["shows"], source or "window:W%s" % facts["window"][1:]
@@ -491,8 +560,7 @@ def show(x, title=None, *, window=None, place=None, screen=None, zoom=None, at=N
     reason = why_not()
     if reason:
         return Answer(facts, shown=False, reason=reason)
-    from fullseye_view_owner import owner
-    header = {"do": "show", "owner": owner(), "window": window or "main", "title": title, "place": _plain(place),
+    header = {"do": "show", "owner": _owner(), "window": window or "main", "title": title, "place": _plain(place),
               "screen": screen, "zoom": zoom, "at": _plain(at), "area": _plain(area), "server": server, "run": run,
               "item": {"kind": item["kind"], "label": item["label"], "meta": item["meta"],
                        "arrays": [{"dtype": a.dtype.str, "shape": list(a.shape)} for a in item["arrays"]]}}
@@ -658,9 +726,8 @@ def window_data(window=None):
     """``(array, facts)``: the numbers that were given to a window, at full depth (not the drawn pixels)."""
     import numpy as np
 
-    from fullseye_view_owner import owner
     reason = why_not()
-    answer = None if reason else request({"do": "data", "owner": owner(), "window": window}, start=False)
+    answer = None if reason else request({"do": "data", "owner": _owner(), "window": window}, start=False)
     if answer is None:
         raise ValueError("no window is open" + (": " + reason if reason else ""))
     array = np.frombuffer(answer.pop("body", b""), np.dtype(answer["dtype"])).reshape(answer["shape"]).copy()
@@ -677,7 +744,7 @@ def action_word(text):
 
 
 def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=None, area=None, name=None, path=None, what=None,
-            server=None):
+            everyone=False, server=None):
     """List, move, arrange, zoom, rename and close the windows that ``show`` has opened in this conversation.
 
     ``windows()`` lists them with place, size and zoom, and the screens. ``windows("close", "before")`` closes one,
@@ -695,14 +762,17 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
     place, screen, zoom, at, area : optional
         As in :func:`show`.
     name : str, optional
-        New name for ``rename``.
+        New name for ``rename``. ``windows("rename", "client", name="inspection A")`` names the whole conversation, in front of every number.
     path : str, optional
-        File for ``save``.
+        File for ``save``: a picture, or a name with ``.ini`` for the list of the windows.
+    everyone : bool, optional
+        List the windows of the other conversations, too. They can be looked at in the list, never changed.
 
     Returns
     -------
     Answer
-        ``answer["windows"]`` lists the windows that are open now; ``str()`` says it in words.
+        ``answer["windows"]`` lists the windows that are open now. ``str()`` of the list is an ini text with one section for the
+        conversation (``W1=before - scene.png``, ``W1.place=0,0,1920,2064`` ...) and one for the screens.
     """
     if action is not None:
         asked, action = action, action_word(action)
@@ -714,7 +784,7 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
                     raise ValueError("%r is no action (%s) and no window: %s" % (asked, ", ".join(ACTIONS), exc)) from None
             raise ValueError("unknown action %r: use %s" % (action, ", ".join(ACTIONS)))
         if action == "rename":
-            name = good_name(name if name is not None else "")
+            name = (good_client if isinstance(window, str) and plain(window) in CLIENT_WORDS else good_name)(name if name is not None else "")
     if place is not None:
         from fullseye_view_place import parse
         parse(place)
@@ -722,18 +792,50 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
         if not path:
             raise ValueError('save needs a file name, for example path="result.png"')
         path = os.path.abspath(os.path.expanduser(os.fspath(path)))
-    from fullseye_view_owner import owner
-    header = {"do": "windows", "owner": owner(), "action": action, "window": window, "place": _plain(place), "screen": screen,
-              "zoom": zoom, "at": _plain(at), "area": _plain(area), "name": name, "path": path, "what": what, "server": server}
+        if path.lower().endswith(".ini"):
+            return _save_list(path, windows("list", window, everyone=everyone, server=server))
+    header = {"do": "windows", "owner": _owner(), "action": action, "window": window, "place": _plain(place), "screen": screen,
+              "zoom": zoom, "at": _plain(at), "area": _plain(area), "name": name, "path": path, "what": what, "server": server,
+              "everyone": bool(everyone)}
     reason = why_not()
     if reason:
         return Answer(windows=[], reason=reason)
-    answer = request(header, start=False)
+    asks = action == "list" or all(v is None for v in (action, window, place, screen, zoom, at, area))
+    try:                                                         # the list tells the size of the screens, also before the first window
+        answer = request(header, start=asks)
+    except ViewError as exc:
+        if not asks:
+            raise
+        return Answer(windows=[], reason=str(exc))
     if answer is None:                                           # the viewer does not run: nothing is open
         if action not in (None, "list", "close"):
             raise ValueError("no window is open")
         return Answer(windows=[], **({"done": "no window was open"} if action == "close" else {}))
     return Answer(answer)
+
+
+def _save_list(path, answer):
+    """The list of the windows as a file. The mark at its beginning lets Notepad and Excel read Japanese."""
+    if answer.get("reason"):
+        raise ValueError("no windows: %s" % answer["reason"])
+    with open(path, "w", encoding="utf-8-sig") as file:
+        file.write(str(answer) + "\n")
+    return Answer(done="saved the list of the windows: %s" % path, windows=answer["windows"], client=answer["client"])
+
+
+def prepare(server):
+    """Get the viewer ready without showing anything, so that the first picture of a conversation comes as quickly as the second.
+
+    The MCP server calls it in the background at its first tool call. Whatever goes wrong here is told by the first :func:`show`.
+    """
+    if why_not():
+        return
+    import numpy as np
+    pack(np.zeros((2, 2), np.uint8))                             # loads what a show needs in this process
+    try:
+        request({"do": "ready", "owner": _owner(), "server": server})
+    except (ViewError, ValueError, OSError):
+        pass
 
 
 def bye(server):
@@ -747,38 +849,67 @@ def bye(server):
 # --------------------------------------------------------------------------- #
 # sentences
 # --------------------------------------------------------------------------- #
-def _window_text(facts):
-    x, y, width, height = facts["place"]
-    parts = ["%s %s" % (facts["window"], facts["name"]) + (": %s" % facts["shows"] if facts.get("shows") else "")]
-    where = "%dx%d at %d,%d" % (width, height, x, y)
-    if facts.get("word"):
-        where = "%s, %s" % (facts["word"], where)
-    if facts.get("screen"):
-        where += " on screen %d" % facts["screen"]
-    parts.append(where)
-    if facts.get("minimized"):
-        parts.append("minimized")
-    elif facts.get("zoom"):
-        parts.append("zoom %s%s" % (facts["zoom"], "" if facts.get("mode") in (None, "free") else " (%s)" % facts["mode"]))
-    if facts.get("moved_by_person"):
-        parts.append("moved by the person")
-    if facts.get("clicked_last"):
-        parts.append("clicked last by the person")
-    if facts.get("marked"):
-        mark = facts["marked"]
-        parts.append("marked by the person: area %s" % ",".join(map(str, mark["area"])) if "area" in mark
-                     else "marked by the person: x=%d y=%d value %s" % (*mark["point"], mark["value"]))
-    return "[" + "; ".join(parts) + "]"
+def one_line(text):
+    return " ".join(str(text).split())
+
+
+def window_words(facts):
+    """What the title of a window says after its number, and the value of ``W1`` in the list: ``before - scene.png``."""
+    return one_line(" - ".join(str(facts[k]) for k in ("name", "title", "shows") if facts.get(k)))[:160]
+
+
+def window_lines(facts, full=True):
+    """One window as lines of an ini text. Not *full*: only its title, and what the person has done to it."""
+    numbers = {"place": ",".join(map(str, facts["place"])), "screen": facts.get("screen")}
+    zoom = {"zoom": facts.get("mode") if facts.get("mode") not in (None, "free") else "%g" % facts["zoom"]} if facts.get("zoom") else {}
+    if facts.get("mode") == "free" and facts.get("area"):
+        zoom["area"] = ",".join(map(str, facts["area"]))
+    state = [text for key, text in (("minimized", "minimized"), ("moved_by_person", "moved by the person")) if facts.get(key)]
+    if full:
+        state += ["clicked last by the person"] if facts.get("clicked_last") else []
+        rest = {**numbers, **zoom, "data": " ".join(filter(None, ("x".join(map(str, facts.get("picture") or ())), facts.get("type")))),
+                "note": facts.get("note"), "source": facts.get("source"), "result": facts.get("result")}
+        mark = facts.get("marked") or {}
+        rest.update(marked=",".join(map(str, mark.get("area") or mark.get("point") or ())), value=mark.get("value"))
+    else:
+        rest = {**(numbers if facts.get("changed") or state else {}), **(zoom if facts.get("changed") else {})}
+    rest["state"] = ", ".join(state)
+    number = facts["window"]
+    return ["%s=%s" % (number, window_words(facts))] + ["%s.%s=%s" % (number, k, one_line(v)) for k, v in rest.items() if v not in (None, "")]
+
+
+def list_text(answer):
+    """The list of the windows as an ini text: a section for the conversation (or for each of them) and one for the screens.
+
+    ``configparser.ConfigParser(interpolation=None, delimiters=("=",))`` with ``optionxform = str`` reads it back.
+    """
+    lines = ["; closed by the person: %s" % one_line(", ".join(answer["closed_by_person"]))] if answer.get("closed_by_person") else []
+    clients = answer["clients"] if "clients" in answer else [answer]
+    for client in clients:
+        lines += ["[%s]" % client["client"]] + [line for facts in client["windows"] for line in window_lines(facts)]
+    if not any(client["windows"] for client in clients):
+        lines.append("; no window is open")
+    lines.append("[screens]")
+    for screen in answer["screens"]:
+        number = "screen%d" % screen["number"]
+        lines += ["%s=%d,%d,%d,%d" % (number, screen["x"], screen["y"], screen["width"], screen["height"]),
+                  "%s.free=%s" % (number, ",".join(map(str, screen["free"]))), "%s.scaling=%g %%" % (number, screen["scaling"] * 100)]
+        lines += ["%s.main=yes" % number] if screen["main"] else []
+    return "\n".join(lines)
 
 
 def sentence(answer):
-    """The answer in words: shown or not, why, where the file is, and the windows that are open now."""
+    """The answer in words: shown or not, why, where the file is. Below it the windows that are open now, as in the list."""
+    if "screens" in answer:
+        return list_text(answer)
     text = []
     size = " (%d x %d, %s)" % (*answer["picture"], answer["type"]) if answer.get("picture") else ""
-    name = answer.get("title") or "the picture"
+    name = one_line(answer.get("title") or "the picture")
     if "shown" in answer:
         if answer["shown"]:
-            text.append("shown in window %s %s: %s%s." % (answer.get("window", ""), answer.get("name", ""), name, size))
+            opening = "window %s %s is opening, the picture comes in a moment: %s%s."
+            text.append(("shown in window %s %s: %s%s." if answer["shown"] is True else opening)
+                        % (answer.get("window", ""), answer.get("name", ""), name, size))
             if answer.get("steps"):
                 text.append("%d steps; the arrow keys and the strip in the window go through them." % answer["steps"])
         else:
@@ -799,13 +930,13 @@ def sentence(answer):
         text.append(answer["done"] + ".")
     if answer.get("closed_by_person"):
         text.append("Closed by the person: %s." % ", ".join(answer["closed_by_person"]))
-    if "windows" in answer and not answer.get("reason"):
-        text.append("Open now: %s" % (" ".join(map(_window_text, answer["windows"])) if answer["windows"] else "no window."))
-    for screen in answer.get("screens", ()):
-        text.append("Screen %d%s: %dx%d at %d,%d, free %dx%d at %d,%d, scaling %g %%."
-                    % (screen["number"], " (main)" if screen["main"] else "", screen["width"], screen["height"], screen["x"], screen["y"],
-                       screen["free"][2], screen["free"][3], screen["free"][0], screen["free"][1], screen["scaling"] * 100))
-    return " ".join(text)
+    open_now = answer.get("windows")
+    if open_now == [] and not answer.get("reason"):
+        text.append("No window is open now.")
+    lines = [" ".join(text)]
+    if open_now:
+        lines += ["[%s]" % answer.get("client", "windows")] + [line for facts in open_now for line in window_lines(facts, full=False)]
+    return "\n".join(lines)
 
 
 # --------------------------------------------------------------------------- #
@@ -898,6 +1029,7 @@ def windows_parser(prog="fullseye windows"):
                "  fullseye windows tile                  all side by side\n"
                "  fullseye windows zoom main 4 --at 120,80\n"
                "  fullseye windows save main out.png\n"
+               "  fullseye windows save list.ini         the list of the windows as a file\n"
                "  fullseye windows rename W2 result\n"
                "  fullseye windows close before          or: close all")
     parser.add_argument("action", nargs="?", metavar="ACTION", help=", ".join(ACTIONS))
@@ -907,6 +1039,7 @@ def windows_parser(prog="fullseye windows"):
     parser.add_argument("--zoom", help="fit, 1:1 or a factor such as 4")
     parser.add_argument("--at", metavar="X,Y", help="position in the picture that comes to the middle")
     parser.add_argument("--area", metavar="X,Y,W,H", help="part of the picture to show")
+    parser.add_argument("--all", action="store_true", help="list the windows of the other conversations, too")
     parser.add_argument("--json", action="store_true", help="answer as JSON")
     return parser
 
@@ -936,9 +1069,9 @@ def cli_windows(argv, prog="fullseye windows"):
             name = words[0] if words else None
             if len(words) > 1:
                 raise ValueError("one name or all, not %d names" % len(words))
-        if action not in ACTIONS and action not in ("ls", "arrange", "move", "resize", "remove", "clear", "hide", "fit"):
+        if action_word(action) not in ACTIONS:
             raise ValueError("unknown action %r: use %s" % (action, ", ".join(ACTIONS)))
-        answer = windows(action, name, place, screen=args.screen, zoom=zoom, at=args.at, area=args.area, name=new, path=path)
+        answer = windows(action, name, place, screen=args.screen, zoom=zoom, at=args.at, area=args.area, name=new, path=path, everyone=args.all)
     except (OSError, ValueError, TypeError, ViewError) as exc:
         return _fail(prog, exc)
     _print(answer, args.json)
