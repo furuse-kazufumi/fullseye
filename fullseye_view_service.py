@@ -1,0 +1,1060 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""The viewer process: owns the windows that ``fullseye.show`` opens. Started by ``fullseye_view`` when needed.
+
+One small Qt process per person and desktop. It listens on a local pipe, keeps the windows of every conversation
+apart, remembers the last results of each window, puts windows where they are asked to be, and closes them when the
+conversation they belong to is over. It ends itself after the last window. No file is written.
+
+What is *inside* a window is a pane, see :data:`PANE`; the window knows nothing else about it.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+
+import fullseye_view_owner as owners
+import fullseye_view_place as places
+
+PANE = """What a window needs from the part inside it (a QWidget class made by ``pane_class(QtWidgets, QtGui, QtCore)``).
+
+kind                                  name of the kind of content ("picture")
+painted = Signal(int)                 the content with this serial has really been drawn; emitted while drawing
+status = Signal(str)                  text for the line at the bottom of the window
+view_changed = Signal()               zoom or visible part changed, by the person or by set_view
+said = Signal(str)                    a short note for the person ("copied"), shown for two seconds
+set_content(item, serial, keep=True)  show an item {"kind", "label", "meta", "arrays"}; with keep the zoom and the position stay when
+                                      the new content fits the old one; ValueError with one plain sentence when it cannot be shown
+describe() -> dict                    short facts for the list of windows, plain JSON: {"size": [w, h], "type": "uint8", "note": ...}
+view() -> dict                        {"zoom": 2.0, "mode": "fit" | "1:1" | "free", "area": [x, y, width, height]}
+set_view(zoom=None, at=None, area=None)   ValueError names the right words
+thumbnail(item, width, height)        static; a small QImage for the strip of results
+tool_actions() -> [QAction]           buttons at the top left; menu_actions() -> [QAction or None] the right-click menu (None = line)
+copy(what=None) -> str                write the clipboard, return the note for the person ("copied"); only called when somebody asks for it.
+                                      ``COPIES`` (class attribute) lists the words for *what*, the usual one first: ("picture", "visible",
+                                      "value"); a table has ("cells", "tsv", "picture"), a text ("text", "picture")
+save(path)                            write what is shown
+data() -> [array, ...]                what was given to the window, at full depth (``window:NAME`` as a source hands on the first one)
+marked() -> dict or None              what the person has marked: {"point": [x, y], "value": ...} or {"area": [x, y, width, height]}
+release()                             the window closes: free memory, stop timers
+
+Optional, for later kinds: ``set_time(t)`` and the signal ``time_changed(float)`` (panes and windows that share one time cursor).
+A window has one pane today. The messages name the window and not the pane, so that a window with several panes can come later;
+``set_content`` with the next value or frame must therefore be quick and must not build anything again.
+"""
+
+KEEP = 20                                                        # results per window
+KEEP_BYTES = 512 << 20                                           # memory for the results of one window
+MESSAGE_BYTES = 1 << 30
+HEADER_BYTES = 1 << 20
+IDLE_SECONDS = 60 * 60
+WRAPPER_SECONDS = 20                                             # an unknown program that ends this soon after a call was only a wrapper
+STAY_SECONDS = 3                                                 # the process waits this long for a new window after the last one
+
+
+# --------------------------------------------------------------------------- #
+# desktop: screens and places in real pixels
+# --------------------------------------------------------------------------- #
+class QtDesktop:
+    """Screens and window places through Qt (every system but Windows, and the platform "offscreen")."""
+
+    def __init__(self, QtGui, widget):
+        self.QtGui, self.widget = QtGui, widget
+
+    def screens(self):
+        main = self.QtGui.QGuiApplication.primaryScreen()
+        result = []
+        for number, screen in enumerate(self.QtGui.QGuiApplication.screens(), 1):
+            ratio, whole, free = screen.devicePixelRatio(), screen.geometry(), screen.availableGeometry()
+            x, y = whole.x(), whole.y()
+            result.append({"number": number, "main": screen is main or screen == main, "x": x, "y": y,
+                           "width": round(whole.width() * ratio), "height": round(whole.height() * ratio),
+                           "free": [round(x + (free.x() - x) * ratio), round(y + (free.y() - y) * ratio),
+                                    round(free.width() * ratio), round(free.height() * ratio)], "scaling": round(ratio, 3)})
+        return result
+
+    def _ratio(self, window):
+        screen = window.screen()
+        return screen.devicePixelRatio(), screen.geometry().x(), screen.geometry().y()
+
+    def rect(self, window):
+        ratio, x0, y0 = self._ratio(window)
+        frame = window.frameGeometry()
+        return (round(x0 + (frame.x() - x0) * ratio), round(y0 + (frame.y() - y0) * ratio),
+                round(frame.width() * ratio), round(frame.height() * ratio))
+
+    def move(self, window, rect):
+        screens = self.screens()
+        target = places.screen_of(rect, screens)
+        ratio = target["scaling"]
+        frame, inner = window.frameGeometry(), window.geometry()
+        extra = frame.width() - inner.width(), frame.height() - inner.height()
+        window.resize(max(1, round(rect[2] / ratio) - extra[0]), max(1, round(rect[3] / ratio) - extra[1]))
+        window.move(round(target["x"] + (rect[0] - target["x"]) / ratio), round(target["y"] + (rect[1] - target["y"]) / ratio))
+
+    def front(self, window):
+        window.raise_()
+
+    def restore(self, window):
+        window.setWindowState(window.windowState() & ~window.windowState().WindowMinimized)
+
+    def here(self, window):
+        """Bring the window to the virtual desktop on which the person is (Windows only)."""
+
+    def redraw(self, window):
+        window.repaint()
+        for part in window.pane.findChildren(self.widget):
+            part.update()
+
+    def hidden_reason(self, window):
+        return "" if window.isVisible() and not window.isMinimized() else "the window is minimized or hidden"
+
+    def work_screen(self, screens):
+        return places.main_screen(screens)
+
+
+class WindowsDesktop(QtDesktop):
+    """The same through the Windows interface: real pixels on every screen, whatever its scaling."""
+
+    def __init__(self, QtGui, widget):
+        super().__init__(QtGui, widget)
+        import ctypes
+        from ctypes import wintypes as w
+        self.c, self.w = ctypes, w
+        self.user = ctypes.WinDLL("user32", use_last_error=True)
+        self.dwm = ctypes.WinDLL("dwmapi")
+        self.user.SetWindowPos.argtypes = (w.HWND, w.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, w.UINT)
+        self.user.GetWindowRect.argtypes = (w.HWND, ctypes.POINTER(w.RECT))
+        self.user.IsWindowVisible.argtypes = self.user.IsIconic.argtypes = (w.HWND,)
+        self.user.ShowWindow.argtypes = (w.HWND, ctypes.c_int)
+        self.user.GetForegroundWindow.restype = w.HWND
+        self.dwm.DwmGetWindowAttribute.argtypes = (w.HWND, w.DWORD, ctypes.c_void_p, w.DWORD)
+        self.user.MonitorFromWindow.argtypes, self.user.MonitorFromWindow.restype = (w.HWND, w.DWORD), w.HANDLE
+
+    def screens(self):
+        c, w, found = self.c, self.w, []
+
+        class Info(c.Structure):
+            _fields_ = [("size", w.DWORD), ("whole", w.RECT), ("free", w.RECT), ("flags", w.DWORD)]
+
+        def one(monitor, _dc, _rect, _data):
+            info = Info(c.sizeof(Info))
+            if self.user.GetMonitorInfoW(w.HANDLE(monitor), c.byref(info)):
+                x, y = w.UINT(96), w.UINT(96)
+                try:
+                    c.WinDLL("shcore").GetDpiForMonitor(w.HANDLE(monitor), 0, c.byref(x), c.byref(y))
+                except OSError:
+                    pass
+                a, b = info.whole, info.free
+                found.append({"number": 0, "main": bool(info.flags & 1), "x": a.left, "y": a.top, "width": a.right - a.left,
+                              "height": a.bottom - a.top, "free": [b.left, b.top, b.right - b.left, b.bottom - b.top],
+                              "scaling": round(x.value / 96, 3), "handle": monitor})
+            return 1
+        kind = c.WINFUNCTYPE(c.c_int, w.HANDLE, w.HDC, c.POINTER(w.RECT), w.LPARAM)
+        self.user.EnumDisplayMonitors(None, None, kind(one), 0)
+        if not found:
+            return super().screens()
+        found.sort(key=lambda s: (not s["main"], s["x"], s["y"]))
+        for number, screen in enumerate(found, 1):
+            screen["number"] = number
+        return found
+
+    def _frame(self, handle):
+        """``(window rectangle, visible frame)``: Windows adds an invisible border for the mouse."""
+        whole, seen = self.w.RECT(), self.w.RECT()
+        self.user.GetWindowRect(handle, self.c.byref(whole))
+        if self.dwm.DwmGetWindowAttribute(handle, 9, self.c.byref(seen), self.c.sizeof(seen)) != 0 or seen.right <= seen.left:
+            seen = whole
+        return whole, seen
+
+    def rect(self, window):
+        seen = self._frame(int(window.winId()))[1]
+        return seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top
+
+    def move(self, window, rect):
+        handle = int(window.winId())
+        if window.isMaximized() or window.isFullScreen():
+            self.user.ShowWindow(handle, 4)                      # back to a normal window, without focus
+        for _ in range(2):                                       # the second time after a change of the scaling
+            whole, seen = self._frame(handle)
+            left, top = seen.left - whole.left, seen.top - whole.top
+            right, bottom = whole.right - seen.right, whole.bottom - seen.bottom
+            if not all(0 <= v <= 40 for v in (left, top, right, bottom)):
+                left = top = right = bottom = 0
+            self.user.SetWindowPos(handle, None, rect[0] - left, rect[1] - top, rect[2] + left + right, rect[3] + top + bottom, 0x0014)
+
+    def front(self, window):
+        handle = int(window.winId())
+        for after in (-1, -2):                                   # topmost and back again: on top, the keyboard stays where it is
+            self.user.SetWindowPos(handle, self.w.HWND(after), 0, 0, 0, 0, 0x0013)
+
+    def restore(self, window):
+        self.user.ShowWindow(int(window.winId()), 4)
+
+    def here(self, window):
+        cloaked = self.w.DWORD(0)
+        if self.dwm.DwmGetWindowAttribute(int(window.winId()), 14, self.c.byref(cloaked), 4) == 0 and cloaked.value:
+            window.hide()                                        # a window that is shown again comes up on the desktop in use
+            window.show()
+
+    def redraw(self, window):
+        """Draw now: a desktop that is not on the screen at the moment sends no request to draw."""
+        self.user.RedrawWindow(self.w.HWND(int(window.winId())), None, None, 0x0181)
+        super().redraw(window)
+
+    def hidden_reason(self, window):
+        handle = int(window.winId())
+        if not self.user.IsWindowVisible(handle):
+            return "Windows does not show the window"
+        if self.user.IsIconic(handle):
+            return "the window is minimized"
+        cloaked = self.w.DWORD(0)
+        if self.dwm.DwmGetWindowAttribute(handle, 14, self.c.byref(cloaked), 4) == 0 and cloaked.value:
+            return "the window is on another virtual desktop"
+        return ""
+
+    def work_screen(self, screens):
+        """The screen on which the person works: the one with the window that has the keyboard."""
+        front = self.user.GetForegroundWindow()
+        if front:
+            handle = self.user.MonitorFromWindow(front, 2)
+            for screen in screens:
+                if screen.get("handle") == handle:
+                    return screen
+        return places.main_screen(screens)
+
+
+# --------------------------------------------------------------------------- #
+# the service
+# --------------------------------------------------------------------------- #
+def serve(endpoint):
+    """Run the viewer until its last window is closed. Returns the exit code of the process."""
+    lock = single(endpoint)
+    if lock is None:
+        return 3
+    for name in list(os.environ):                                # variables of other Qt programs lead to foreign plugins
+        if name.startswith(("QT_", "QML")) and name not in KEEP_ENVIRONMENT:
+            del os.environ[name]
+    from PySide6 import QtCore, QtGui, QtNetwork, QtWidgets
+
+    import fullseye_view
+    import studio_theme
+    from fullseye_view import good_name, plain, window_number
+    from fullseye_view_widget import icon, tr
+
+    Qt = QtCore.Qt
+    app = QtWidgets.QApplication(["Fullseye"])
+    app.setQuitOnLastWindowClosed(False)
+    app.setApplicationDisplayName("Fullseye")
+    offscreen = app.platformName() in ("offscreen", "minimal")
+    if os.name == "nt" and not offscreen:
+        import ctypes
+        try:
+            ctypes.WinDLL("shell32").SetCurrentProcessExplicitAppUserModelID("Fullseye.Viewer")
+        except (OSError, AttributeError):
+            pass
+        desktop = WindowsDesktop(QtGui, QtWidgets.QWidget)
+    else:
+        desktop = QtDesktop(QtGui, QtWidgets.QWidget)
+    try:
+        from studio_settings import open_settings
+        studio_theme.set_current(str(open_settings().value("ui/theme", studio_theme.DEFAULT_THEME)))
+    except Exception:                                            # noqa: BLE001 - the default colours are fine
+        pass
+    from fullseye_view_widget import language
+    app.setStyleSheet(studio_theme.build_qss(lang=language(), text_px=QtGui.QFontMetrics(app.font()).height()))
+    picture = os.path.join(os.path.dirname(os.path.abspath(__file__)), "studio_assets", "fullseye.ico")
+    if os.path.isfile(picture):
+        app.setWindowIcon(QtGui.QIcon(picture))
+    pane_classes = {}
+
+    def pane_class(kind):
+        if kind not in pane_classes:
+            if kind not in fullseye_view.KINDS:
+                raise ValueError("this viewer does not know content of the kind %r" % (kind,))
+            module = __import__(fullseye_view.KINDS[kind][1])
+            pane_classes[kind] = module.pane_class(QtWidgets, QtGui, QtCore)
+        return pane_classes[kind]
+
+    class Strip(QtWidgets.QListWidget):
+        """The last results as small pictures: click one, or use the arrow keys."""
+
+        chosen = QtCore.Signal(int)
+        SIZE = QtCore.QSize(76, 46)
+
+        def __init__(self, parent):
+            super().__init__(parent)
+            self.setViewMode(QtWidgets.QListView.ViewMode.IconMode)
+            self.setFlow(QtWidgets.QListView.Flow.LeftToRight)
+            self.setMovement(QtWidgets.QListView.Movement.Static)
+            self.setWrapping(False)
+            self.setIconSize(self.SIZE)
+            self.setGridSize(QtCore.QSize(112, 70))
+            self.setUniformItemSizes(True)
+            self.setWordWrap(False)
+            self.setTextElideMode(Qt.TextElideMode.ElideRight)
+            self.setHorizontalScrollMode(QtWidgets.QAbstractItemView.ScrollMode.ScrollPerPixel)
+            self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            self.setFixedHeight(76)
+            self.setStyleSheet(studio_theme.fill(
+                "QListWidget {{ background: {chrome}; border: none; border-top: 1px solid {line}; border-radius: 0; padding: 0; }}"
+                "QListWidget::item {{ height: 68px; padding: 2px; color: {muted}; }}"
+                "QListWidget::item:selected {{ background: {hover}; color: {text}; border: 1px solid {accent}; }}"))
+            self.itemClicked.connect(lambda item: self.chosen.emit(self.row(item)))
+
+        def wheelEvent(self, event):
+            bar = self.horizontalScrollBar()
+            bar.setValue(bar.value() - (event.angleDelta().y() or event.angleDelta().x()) // 2)
+            event.accept()
+
+    class Window(QtWidgets.QMainWindow):
+        """One named window of a conversation."""
+
+        def __init__(self, conversation, name):
+            super().__init__(None, Qt.WindowType.Window)
+            self.conversation, self.name = conversation, name
+            conversation.count += 1                              # a number is not used again in the same conversation
+            self.number = conversation.count
+            self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+            self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            self.results, self.index, self.run, self.left_out = [], -1, None, 0
+            self.pane, self.tools = None, None
+            self.serial_shown = 0                                # last serial that has really been drawn
+            self.asked = None                                    # rectangle after the last change made by a call
+            self.word = None
+            self.call, self.servers = None, {}                   # who keeps this window open
+            self.used = time.monotonic()
+            self.what = ""
+            self.by_call = False                                 # closed by a call, not by the person
+            body = QtWidgets.QWidget(self)
+            self.box = QtWidgets.QVBoxLayout(body)
+            self.box.setContentsMargins(0, 0, 0, 0)
+            self.box.setSpacing(0)
+            self.strip = Strip(body)
+            self.strip.chosen.connect(self.turn_to)
+            self.line = QtWidgets.QLabel(body)
+            self.line.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            self.line.setMinimumWidth(1)
+            self.badge = QtWidgets.QLabel(body)
+            foot = QtWidgets.QWidget(body)
+            foot.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+            foot.setStyleSheet(studio_theme.fill("QWidget {{ background: {chrome}; }} QLabel {{ color: {muted}; padding: 3px 6px; }}"))
+            self.badge.setStyleSheet(studio_theme.fill("QLabel {{ color: {accent_hi}; font-weight: 700; padding: 3px 4px 3px 8px; }}"))
+            row = QtWidgets.QHBoxLayout(foot)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(0)
+            row.addWidget(self.badge)
+            row.addWidget(self.line, 1)
+            self.box.addWidget(self.strip)
+            self.box.addWidget(foot)
+            self.setCentralWidget(body)
+            self.note = QtWidgets.QLabel(body)
+            self.note.setStyleSheet(studio_theme.fill(
+                "QLabel {{ background: {chrome}; color: {text}; border: 1px solid {accent}; border-radius: 5px; padding: 5px 12px; }}"))
+            self.note.hide()
+            self.note_timer = QtCore.QTimer(self, singleShot=True, interval=2000)
+            self.note_timer.timeout.connect(self.note.hide)
+            for keys, step in ((("Left", "Alt+Left"), -1), (("Right", "Alt+Right"), 1)):
+                for key in keys:
+                    QtGui.QShortcut(QtGui.QKeySequence(key), self, lambda s=step: self.turn_to(self.index + s))
+            QtGui.QShortcut(QtGui.QKeySequence("Ctrl+W"), self, self.close)
+
+        # -- content -------------------------------------------------------------------- #
+        def use_pane(self, kind):
+            if self.pane is not None and self.pane.kind == kind:
+                return
+            pane = pane_class(kind)(self.centralWidget())        # a parent from the start: a pane that was hidden once stays dark
+            if self.pane is not None:
+                self.pane.release()
+                self.pane.setParent(None)
+                self.pane.deleteLater()
+            self.pane = pane
+            self.box.insertWidget(0, pane, 1)
+            pane.painted.connect(self.painted)
+            pane.status.connect(self.line.setText)
+            pane.said.connect(self.say)
+            pane.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            pane.customContextMenuRequested.connect(self.menu_at)
+            for child in pane.findChildren(QtWidgets.QWidget):
+                child.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+            pane.show()
+            self.tools = QtWidgets.QWidget(pane)
+            self.tools.setObjectName("view_tools")
+            self.tools.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+            self.tools.setStyleSheet(studio_theme.fill("#view_tools {{ background: {chrome_rgba}; border-radius: 6px; }}"))
+            row = QtWidgets.QHBoxLayout(self.tools)
+            row.setContentsMargins(3, 3, 3, 3)
+            row.setSpacing(2)
+            for action in pane.tool_actions():
+                button = QtWidgets.QToolButton(self.tools)
+                button.setDefaultAction(action)
+                button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+                button.setIconSize(QtCore.QSize(16, 16))
+                button.setFixedSize(24, 24)
+                button.setProperty("iconOnly", True)
+                button.setAccessibleName(action.text())
+                button.setCursor(Qt.CursorShape.PointingHandCursor)
+                button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                row.addWidget(button)
+            self.tools.adjustSize()
+            self.tools.move(6, 6)
+            self.tools.show()
+            self.tools.raise_()
+
+        def painted(self, serial):
+            self.serial_shown = serial
+            QtCore.QTimer.singleShot(0, service.answer_waiting)
+
+        def add(self, item, serial, title, run):
+            """Show one more result. The old one stays when the new one cannot be shown (``ValueError``)."""
+            old = self.pane
+            self.use_pane(item["kind"])
+            try:
+                self.pane.set_content(item, serial, keep=old is self.pane)
+            except Exception:
+                if self.results:
+                    self.turn_to(self.index)
+                raise
+            size = sum(a.nbytes for a in item["arrays"])
+            self.results.append({"item": item, "title": title, "bytes": size, "run": run, "serial": serial})
+            picture = self.pane.thumbnail(item, self.strip.SIZE.width(), self.strip.SIZE.height())
+            small = QtGui.QPixmap.fromImage(picture)
+            look = QtGui.QIcon(small)
+            look.addPixmap(small, QtGui.QIcon.Mode.Selected)     # the chosen one keeps its own colours
+            entry = QtWidgets.QListWidgetItem(look, item["label"] or title or "")
+            entry.setToolTip(item["label"] or title or "")
+            entry.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom)
+            self.strip.addItem(entry)
+            if run != self.run:
+                self.run, self.left_out = run, 0
+            while len(self.results) > KEEP or (len(self.results) > 1 and sum(r["bytes"] for r in self.results) > KEEP_BYTES):
+                old = self.results.pop(0)
+                self.strip.takeItem(0)
+                if run and old["run"] == run:                    # steps of the run that is just shown
+                    self.left_out += 1
+            self._now(len(self.results) - 1)
+
+        def _now(self, index):
+            self.index = index
+            result = self.results[index]
+            self.strip.setCurrentRow(index)
+            self.strip.scrollToItem(self.strip.item(index))
+            label = result["item"]["label"] or result["title"] or ""
+            if hasattr(self.pane, "file_name"):
+                stem = os.path.splitext(os.path.basename(label))[0]
+                self.pane.file_name = "".join(c if c not in '<>:"/\\|?*' else "_" for c in stem)[:80].strip(" .") + ".png"
+            self.what = result["title"] or label
+            if result["title"] and label and label != result["title"]:
+                self.what = "%s - %s" % (result["title"], label)
+            self.name_it(self.name)
+
+        def name_it(self, name):
+            """The title begins with what the person can say to the agent: number and name."""
+            self.name = name
+            self.setWindowTitle(self.called()[:200])
+            self.badge.setText("W%d %s" % (self.number, name if len(name) <= 24 else name[:23] + "…"))
+
+        def called(self):
+            return "W%d  %s" % (self.number, self.name) + (" - %s" % self.what if self.what else "")
+
+        def turn_to(self, index):
+            """Back and forth through the last results; zoom and position stay."""
+            if not 0 <= index < len(self.results):
+                return
+            result = self.results[index]
+            self.use_pane(result["item"]["kind"])
+            self.pane.set_content(result["item"], result["serial"], keep=True)
+            self._now(index)
+
+        # -- person --------------------------------------------------------------------- #
+        def say(self, text):
+            self.note.setText(text)
+            self.note.adjustSize()
+            self.note.move((self.centralWidget().width() - self.note.width()) // 2, 14)
+            self.note.show()
+            self.note.raise_()
+            self.note_timer.start()
+
+        def menu_at(self, position):
+            if hasattr(self.pane, "canvas") and hasattr(self.pane.canvas, "point_at"):
+                self.pane.canvas.point_at(self.pane.canvas.viewport().mapFrom(self.pane, position))
+            menu = QtWidgets.QMenu(self)
+            menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            for action in self.pane.menu_actions():
+                menu.addSeparator() if action is None else menu.addAction(action)
+            menu.addSeparator()
+            menu.addAction(tr("Rename"), self.rename_dialog)
+            menu.addAction(tr("Close"), self.close)
+            if len(self.conversation.windows) > 1:
+                menu.addAction(tr("Close all windows"), lambda: [w.close() for w in list(self.conversation.windows.values())])
+            self.menu = menu
+            menu.popup(self.pane.mapToGlobal(position))
+
+        def rename_dialog(self):
+            """The person gives the window another name (no nested event loop: the agent may close the window meanwhile)."""
+            dialog = QtWidgets.QInputDialog(self)
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            dialog.setWindowTitle(tr("Rename"))
+            dialog.setLabelText("W%d" % self.number)
+            dialog.setTextValue(self.name)
+
+            def take(text):
+                try:
+                    self.conversation.rename(self, text)
+                except ValueError as exc:
+                    self.say(str(exc))
+            dialog.textValueSelected.connect(take)
+            self.dialog = dialog
+            dialog.open()
+
+        def resizeEvent(self, event):
+            super().resizeEvent(event)
+            self.strip.setVisible(self.height() >= 330)
+
+        def closeEvent(self, event):
+            event.accept()
+            if self.conversation.clicked is self:
+                self.conversation.clicked = None
+            if self.conversation.windows.pop(self.number, None) is not None:
+                if not self.by_call:
+                    self.conversation.closed.append("W%d %s" % (self.number, self.name))
+                if self.pane is not None:
+                    self.pane.release()
+                self.results.clear()
+                service.window_closed()
+
+        # -- facts ---------------------------------------------------------------------- #
+        def moved(self):
+            """Has the person moved or resized the window since the last call that placed it?"""
+            if self.asked is None or self.isMinimized():
+                return False
+            return any(abs(a - b) > 2 for a, b in zip(desktop.rect(self), self.asked))
+
+        def facts(self, screens):
+            rect = desktop.rect(self)
+            screen = places.screen_of(rect, screens)
+            facts = {"window": "W%d" % self.number, "name": self.name}
+            if self.results:
+                result = self.results[self.index]
+                facts["shows"] = result["item"]["label"] or result["title"]
+                if result["title"] and result["title"] != facts["shows"]:
+                    facts["title"] = result["title"]
+                if len(self.results) > 1:
+                    facts["result"] = "%d of %d" % (self.index + 1, len(self.results))
+                if result["item"]["meta"].get("source"):
+                    facts["source"] = result["item"]["meta"]["source"]
+                facts.update(("picture" if k == "size" else k, v) for k, v in self.pane.describe().items())
+                facts.update(self.pane.view())
+            facts["place"] = list(rect)
+            word = places.word_for(rect, screens)
+            if word:
+                facts["word"] = word
+            facts["screen"] = screen["number"]
+            if self.isMinimized():
+                facts["minimized"] = True
+            if self.moved():
+                facts["moved_by_person"] = True
+            if self.conversation.clicked is self:
+                facts["clicked_last"] = True
+            marked = self.pane.marked() if self.pane is not None else None
+            if marked:
+                facts["marked"] = marked
+            return facts
+
+    class Conversation:
+        """The windows of one conversation, by their numbers."""
+
+        def __init__(self, key):
+            self.key, self.windows, self.closed = key, {}, []
+            self.count, self.clicked = 0, None
+
+        def named(self, name):
+            """The window with this number or exactly this name, or ``None``."""
+            number = window_number(name)
+            if number is not None:
+                return self.windows.get(number)
+            return next((w for w in self.windows.values() if plain(w.name) == plain(name)), None)
+
+        def rename(self, window, name):
+            name = good_name(name)
+            other = self.named(name)
+            if other is not None and other is not window:
+                raise ValueError("the name %s belongs to W%d already" % (name, other.number))
+            window.name_it(name)
+
+        def titles(self, windows=None):
+            return ", ".join("W%d %s" % (w.number, w.name) for w in (self.windows.values() if windows is None else windows)) or "none"
+
+    class Service(QtCore.QObject):
+        def __init__(self):
+            super().__init__()
+            self.conversations, self.waiting = {}, []
+            self.serial, self.run = 0, 0
+            self.server = QtNetwork.QLocalServer(self)
+            self.server.setSocketOptions(QtNetwork.QLocalServer.SocketOption.UserAccessOption)
+            if os.name != "nt":
+                QtNetwork.QLocalServer.removeServer(endpoint)
+            self.server.newConnection.connect(self.accept)
+            if not self.server.listen(endpoint):
+                raise OSError("the viewer cannot listen: %s" % self.server.errorString())
+            self.accept()                                        # a call that came in before the signal was connected
+            self.watch = QtCore.QTimer(self, interval=1000)
+            self.watch.timeout.connect(self.look)
+            self.watch.start()
+            self.quit_timer = QtCore.QTimer(self, singleShot=True, interval=STAY_SECONDS * 1000)
+            self.quit_timer.timeout.connect(self.leave)
+            self.quit_timer.start(20000)                         # started, but nobody asked for a window
+
+        # -- messages ------------------------------------------------------------------- #
+        def accept(self):
+            while self.server.hasPendingConnections():
+                socket = self.server.nextPendingConnection()
+                state = {"parts": [], "size": 0, "need": None, "header": None}
+                socket.readyRead.connect(lambda s=socket, st=state: self.read(s, st))
+                socket.disconnected.connect(socket.deleteLater)
+                self.read(socket, state)
+
+        def read(self, socket, state):
+            while socket.bytesAvailable():
+                data = socket.readAll().data()
+                state["parts"].append(data)
+                state["size"] += len(data)
+                if state["header"] is None:
+                    if b"\n" not in data:
+                        if state["size"] > HEADER_BYTES:
+                            return self.reply(socket, {"error": "the message is too long"})
+                        continue
+                    whole = b"".join(state["parts"])
+                    line, rest = whole.split(b"\n", 1)
+                    try:
+                        state["header"] = json.loads(line)
+                        state["need"] = int(state["header"].get("bytes", 0))
+                    except (ValueError, AttributeError, TypeError):
+                        return self.reply(socket, {"error": "the message cannot be read"})
+                    state["parts"], state["size"] = [rest], len(rest)
+                    if not 0 <= state["need"] <= MESSAGE_BYTES:
+                        return self.reply(socket, {"error": "the picture is too large"})
+                if state["size"] >= state["need"]:
+                    header, body = state["header"], b"".join(state["parts"])
+                    state.update(parts=[], size=0, need=None, header=None)
+                    try:
+                        result = self.handle(header, body, socket)
+                    except (ValueError, OSError, MemoryError) as exc:
+                        result = {"error": str(exc) or type(exc).__name__}
+                    except Exception as exc:                     # noqa: BLE001 - one bad call must not end the windows of others
+                        result = {"error": "%s: %s" % (type(exc).__name__, exc)}
+                    if result is not None:
+                        self.reply(socket, result)
+
+        def reply(self, socket, result):
+            if socket.state() == QtNetwork.QLocalSocket.LocalSocketState.ConnectedState:
+                body = result.pop("body", b"")
+                socket.write(json.dumps(result, ensure_ascii=False).encode("utf-8") + b"\n")
+                if body:
+                    socket.write(body)
+                socket.flush()
+
+        def handle(self, header, body, socket):
+            self.quit_timer.stop()
+            if not any(c.windows for c in self.conversations.values()):
+                self.quit_timer.start(STAY_SECONDS * 1000)
+            conversation = self.conversations.setdefault(header["owner"]["key"], Conversation(header["owner"]["key"]))
+            action = header.get("do")
+            if action == "show":
+                return self.show(conversation, header, body, socket)
+            if action == "windows":
+                return self.change(conversation, header)
+            if action == "data":
+                window = self.pick(conversation, header.get("window"), single=True)[0]
+                array = window.pane.data()[0]
+                meta = window.results[window.index]["item"]["meta"]
+                return {"dtype": array.dtype.str, "shape": list(array.shape), "bytes": array.nbytes, "bool": bool(meta.get("bool")),
+                        "window": "W%d" % window.number, "name": window.name, "shows": window.what, "body": array.tobytes()}
+            if action == "bye":
+                self.bye(header["server"])
+                return {"ok": True}
+            if action == "grab" and offscreen:
+                return self.grab(conversation, header)
+            raise ValueError("unknown request %r" % (action,))
+
+        # -- show ----------------------------------------------------------------------- #
+        def item(self, header, body):
+            import numpy as np
+            one, arrays, at = header["item"], [], 0
+            for spec in one["arrays"]:
+                kind = np.dtype(spec["dtype"])
+                if kind.kind not in "biuf":
+                    raise ValueError("numbers of the type %s are not accepted" % spec["dtype"])
+                count = 1
+                for side in spec["shape"]:
+                    count *= int(side)
+                if count <= 0 or at + count * kind.itemsize > len(body):
+                    raise ValueError("the picture does not have the announced size")
+                arrays.append(np.frombuffer(body, kind, count, at).reshape(spec["shape"]))
+                at += count * kind.itemsize
+            return {"kind": one["kind"], "label": str(one.get("label") or "")[:200], "meta": one.get("meta") or {}, "arrays": arrays}
+
+        def show(self, conversation, header, body, socket):
+            name = header.get("window") or "main"
+            window = conversation.named(name)
+            if window is None:
+                if window_number(name) is not None:
+                    raise ValueError("there is no window %s; open are: %s" % (name, conversation.titles()))
+                name = good_name(name)
+            place = places.parse(header.get("place"))
+            screens = desktop.screens()
+            if header.get("screen") is not None:
+                places.screen_by_number(screens, header["screen"])
+            item = self.item(header, body)
+            fresh = window is None
+            if fresh:
+                window = Window(conversation, name)
+            self.serial += 1
+            job = {"socket": socket, "window": window, "until": time.monotonic() + 4, "serial": self.serial, "fresh": fresh}
+            try:
+                window.add(item, self.serial, str(header.get("title") or "")[:200], header.get("run"))
+                self.keep(window, header)
+                if fresh:
+                    conversation.windows[window.number] = window
+                    self.open(window, place, header, screens)
+                elif place is not None and not (window.word == header.get("place") and window.moved()):
+                    self.place(window, place, header, screens)
+                if window.isMinimized():
+                    desktop.restore(window)
+                desktop.here(window)
+                desktop.front(window)
+            except Exception:
+                if fresh:
+                    conversation.windows.pop(window.number, None)
+                    window.by_call = True
+                    window.close()
+                    self.window_closed()
+                raise
+            try:
+                if any(header.get(k) is not None for k in ("zoom", "at", "area")):
+                    window.pane.set_view(header.get("zoom"), header.get("at"), header.get("area"))
+            except ValueError as exc:
+                job["remark"] = str(exc)
+            self.waiting.append(job)
+            window.pane.update()
+            QtCore.QTimer.singleShot(0, self.answer_waiting)
+            for pause in (100, 400):
+                QtCore.QTimer.singleShot(pause, lambda: job in self.waiting and desktop.redraw(window))
+            QtCore.QTimer.singleShot(int((job["until"] - time.monotonic()) * 1000) + 20, self.answer_waiting)
+            return None                                          # answered when the picture has been drawn
+
+        def answer_waiting(self):
+            for job in list(self.waiting):
+                window, answer = job["window"], None
+                if window.conversation.windows.get(window.number) is not window:
+                    answer = {"error": "the window was closed"}
+                else:
+                    drawn = window.serial_shown >= job["serial"] and window.pane.isVisible()
+                    reason = desktop.hidden_reason(window) if drawn else "the window has not drawn the picture in time"
+                    if drawn and not reason:
+                        answer = {"shown": True}
+                    elif time.monotonic() >= job["until"]:
+                        answer = {"shown": False, "reason": reason}
+                if answer is None:
+                    continue
+                self.waiting.remove(job)
+                if "error" not in answer:
+                    answer.update(window="W%d" % window.number, name=window.name, new_window=job["fresh"])
+                    if job.get("remark"):
+                        answer["remark"] = job["remark"]
+                    if window.left_out:
+                        answer["left_out"] = window.left_out
+                    answer.update(self.short(window.conversation))
+                self.reply(job["socket"], answer)
+
+        def open(self, window, place, header, screens):
+            """Give a new window its place, then make it visible without taking the keyboard."""
+            taken = [desktop.rect(w) for c in self.conversations.values() for w in c.windows.values()
+                     if w is not window and w.isVisible() and not w.isMinimized()]
+            if place is not None:
+                rect = places.resolve(place, screens, header.get("screen"))
+            else:
+                near = next((places.screen_of(desktop.rect(w), screens) for w in reversed(list(window.conversation.windows.values()))
+                             if w is not window and w.isVisible()), None)
+                if header.get("screen") is not None:
+                    near = places.screen_by_number(screens, header["screen"])
+                rect = places.free_spot(window.pane.describe().get("size"), screens, taken, near or desktop.work_screen(screens))
+            desktop.move(window, rect)
+            window.show()
+            desktop.move(window, rect)                           # now with the real frame
+            window.asked, window.word = desktop.rect(window), header.get("place")
+
+        def place(self, window, place, header, screens):
+            rect = places.resolve(place, screens, header.get("screen"), desktop.rect(window))
+            if window.isMinimized():
+                desktop.restore(window)
+            desktop.move(window, rect)
+            window.asked, window.word = desktop.rect(window), header.get("place")
+
+        # -- the window tool ------------------------------------------------------------ #
+        def pick(self, conversation, name, single=False):
+            """The windows meant by *name*: number, name, part of the title, a word for a place ("left"), or "all"."""
+            windows = conversation.windows
+            if name and plain(name) in ("all", "*", "every", "everything"):
+                return list(windows.values())
+            if name:
+                window = conversation.named(name)
+                if window is not None:
+                    return [window]
+                if window_number(name) is not None:
+                    raise ValueError("there is no window %s; open are: %s" % (name, conversation.titles()))
+                part = [w for w in windows.values() if plain(name) in plain(w.called())]
+                if len(part) == 1:
+                    return part
+                if part:
+                    raise ValueError("%d windows fit %r: %s; say the number" % (len(part), name, conversation.titles(part)))
+                screens = desktop.screens()
+                word = places.SAME.get(plain(name), plain(name))
+                if word in places.WORDS:
+                    there = [w for w in windows.values() if word in (places.word_for(desktop.rect(w), screens), w.word)]
+                    if not there and word in ("left", "right", "top", "bottom") and len(windows) > 1:
+                        axis, last = (0 if word in ("left", "right") else 1), word in ("right", "bottom")
+                        order = sorted(windows.values(), key=lambda w: desktop.rect(w)[axis] + desktop.rect(w)[axis + 2] / 2)
+                        there = [order[-1 if last else 0]]
+                    if len(there) == 1:
+                        return there
+                raise ValueError("no window %r; open are: %s" % (name, conversation.titles()))
+            if not windows:
+                raise ValueError("no window is open")
+            if len(windows) == 1 or not single:
+                return list(windows.values())
+            raise ValueError("which window? open are: %s; or all (a # is a comment in a command line: write W2, not #2)" % conversation.titles())
+
+        def change(self, conversation, header):
+            action, name = header.get("action") or "", header.get("window")
+            view = {k: header.get(k) for k in ("zoom", "at", "area")}
+            place = places.parse(header.get("place"))
+            if not action:
+                action = "place" if place is not None else "zoom" if any(v is not None for v in view.values()) else "list"
+            if action == "list" or not conversation.windows:
+                if action not in ("list", "close"):
+                    raise ValueError("no window is open")
+                if action == "close":
+                    return {"done": "no window was open", **self.short(conversation)}
+                return self.long(conversation, name)
+            screens = desktop.screens()
+            if action == "close":
+                chosen = self.pick(conversation, name, single=True)
+                for window in chosen:
+                    window.by_call = True
+                    window.close()
+                return {"done": "closed %s" % conversation.titles(chosen), **self.short(conversation)}
+            if action == "tile":
+                chosen = [w for n in (name if isinstance(name, list) else [name or "all"]) for w in self.pick(conversation, n)]
+                base = (places.screen_by_number(screens, header["screen"]) if header.get("screen") is not None
+                        else places.screen_of(desktop.rect(chosen[0]), screens))
+                for window, rect in zip(chosen, places.tiles(len(chosen), base)):
+                    if window.isMinimized():
+                        desktop.restore(window)
+                    desktop.move(window, rect)
+                    desktop.front(window)
+                    window.asked, window.word = desktop.rect(window), None
+                return {"done": "%d windows side by side" % len(chosen), **self.short(conversation)}
+            chosen = self.pick(conversation, name, single=True)
+            done = []
+            if action == "rename":
+                if len(chosen) != 1:
+                    raise ValueError("one name for one window")
+                conversation.rename(chosen[0], header.get("name") or "")
+                return {"done": "W%d is now called %s" % (chosen[0].number, chosen[0].name), **self.short(conversation)}
+            if place is not None:
+                if len(chosen) > 1:
+                    raise ValueError("one place for one window; to arrange all of them use tile")
+                self.place(chosen[0], place, header, screens)
+                desktop.front(chosen[0])
+                done.append("placed %s" % conversation.titles(chosen))
+            elif action == "place":
+                raise ValueError("where? %s" % places.HELP)
+            if any(v is not None for v in view.values()):
+                for window in chosen:
+                    window.pane.set_view(**view)
+                done.append("changed the zoom of %s" % conversation.titles(chosen))
+            elif action == "zoom":
+                raise ValueError('zoom is "fit", "1:1" or a factor such as 4; at is x, y; area is x, y, width, height in pixels of the picture')
+            if action == "copy":
+                chosen[0].say(chosen[0].pane.copy(header.get("what")))
+                done.append("copied %s to the clipboard" % conversation.titles(chosen[:1]))
+            if action == "save":
+                chosen[0].pane.save(header["path"])
+                done.append("saved %s" % header["path"])
+            if action not in ("place", "zoom", "copy", "save"):
+                raise ValueError("unknown action %r: use list, place, tile, zoom, copy, save, rename or close" % (action,))
+            app.processEvents()
+            return {"done": "; ".join(done), **self.short(conversation)}
+
+        def news(self, conversation, result):
+            if conversation.closed:
+                result["closed_by_person"], conversation.closed = conversation.closed, []
+            return result
+
+        def short(self, conversation):
+            """The windows that are open now, for the end of every answer."""
+            screens = desktop.screens()
+            keep = ("window", "name", "shows", "place", "word", "screen", "zoom", "mode", "minimized", "moved_by_person", "clicked_last", "marked")
+            facts = [{k: v for k, v in w.facts(screens).items() if k in keep} for w in conversation.windows.values()]
+            if len(screens) == 1:
+                for one in facts:
+                    one.pop("screen", None)
+            return self.news(conversation, {"windows": facts})
+
+        def long(self, conversation, name=None):
+            screens = desktop.screens()
+            chosen = self.pick(conversation, name) if name else conversation.windows.values()
+            return self.news(conversation, {"windows": [w.facts(screens) for w in chosen],
+                                            "screens": [{k: v for k, v in s.items() if k != "handle"} for s in screens]})
+
+        def grab(self, conversation, header):
+            """For tests on the platform "offscreen": what the window shows, as a PNG in base64."""
+            window = self.pick(conversation, header.get("window") or "main")[0]
+            what = window if header.get("whole") else window.pane.canvas.viewport()
+            space = QtCore.QBuffer()
+            space.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
+            what.grab().toImage().save(space, "PNG")
+            return {"png": bytes(space.data().toBase64()).decode("ascii"), "facts": window.facts(desktop.screens()),
+                    "strip": [window.strip.item(i).text() for i in range(window.strip.count())]}
+
+        # -- the end -------------------------------------------------------------------- #
+        def keep(self, window, header):
+            window.used = time.monotonic()
+            server = header.get("server")
+            if server:
+                window.servers["%s-%s" % (server["pid"], server["start"])] = server
+            else:
+                window.call = {"watch": list(header["owner"].get("watch") or []), "last": time.monotonic()}
+
+        def bye(self, server):
+            """An MCP server ends: windows that only it has used close with it."""
+            key = "%s-%s" % (server["pid"], server["start"])
+            for conversation in list(self.conversations.values()):
+                for window in list(conversation.windows.values()):
+                    if window.servers.pop(key, None) is not None:
+                        self.check(window)
+
+        def look(self):
+            for conversation in list(self.conversations.values()):
+                for window in list(conversation.windows.values()):
+                    self.check(window)
+
+        def check(self, window):
+            """Close the window when nobody who used it is left."""
+            had = bool(window.servers) or window.call is not None and bool(window.call["watch"])
+            gone = [key for key, entry in window.servers.items() if not owners.alive(entry)]
+            for key in gone:
+                del window.servers[key]
+            kept = bool(window.servers)
+            call = window.call
+            if call is not None and call["watch"]:
+                now = time.monotonic()
+                while call["watch"] and not owners.alive(call["watch"][0]):
+                    entry = call["watch"].pop(0)
+                    if entry.get("kind") != "unknown" or now - call["last"] > WRAPPER_SECONDS:
+                        window.call = None                       # the client or the terminal itself has ended
+                        break
+                else:
+                    kept = kept or bool(call["watch"])
+                    if not call["watch"]:                        # only wrappers were found: the time limit counts from here on
+                        had = False
+            if had or window.servers:
+                if not kept:
+                    window.by_call = True
+                    window.close()
+            elif window.call is None or time.monotonic() - window.used > IDLE_SECONDS:
+                window.by_call = True
+                window.close()
+
+        def eventFilter(self, thing, event):
+            if event.type() in (QtCore.QEvent.Type.MouseButtonPress, QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.Wheel):
+                window = thing.window() if isinstance(thing, QtWidgets.QWidget) else None
+                if isinstance(window, Window):
+                    window.used = time.monotonic()
+                    window.conversation.clicked = window
+            return False
+
+        def window_closed(self):
+            for key, conversation in list(self.conversations.items()):
+                if not conversation.windows and not conversation.closed:
+                    del self.conversations[key]
+            if not any(c.windows for c in self.conversations.values()):
+                self.quit_timer.start(STAY_SECONDS * 1000)
+
+        def leave(self):
+            if not any(c.windows for c in self.conversations.values()):
+                self.server.close()
+                app.quit()
+
+    del icon
+    service = Service()
+    app.installEventFilter(service)
+    code = app.exec()
+    release(lock)
+    return code
+
+
+#: Qt variables of the person that concern the look or the platform and lead to no foreign plugin.
+KEEP_ENVIRONMENT = frozenset(("QT_QPA_PLATFORM", "QT_SCALE_FACTOR", "QT_FONT_DPI", "QT_ENABLE_HIGHDPI_SCALING", "QT_SCREEN_SCALE_FACTORS",
+                              "QT_AUTO_SCREEN_SCALE_FACTOR", "QT_SCALE_FACTOR_ROUNDING_POLICY", "QT_IM_MODULE", "QT_XCB_GL_INTEGRATION"))
+
+
+# --------------------------------------------------------------------------- #
+# only one viewer
+# --------------------------------------------------------------------------- #
+def single(endpoint, wait=4.0):
+    """Hold the name of this viewer; ``None`` when another one has it. The system frees it when the process ends."""
+    end = time.monotonic() + wait
+    if os.name == "nt":
+        import ctypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateMutexW.restype = ctypes.c_void_p
+        kernel.CloseHandle.argtypes = (ctypes.c_void_p,)
+        while True:
+            handle = kernel.CreateMutexW(None, False, "Local\\" + endpoint)
+            if handle and ctypes.get_last_error() != 183:         # already exists
+                return handle
+            if handle:
+                kernel.CloseHandle(handle)
+            if time.monotonic() > end:
+                return None
+            time.sleep(0.05)
+    import fcntl
+    fh = open(endpoint + ".lock", "a")                            # noqa: SIM115 - held as long as the process lives
+    while True:
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fh
+        except OSError:
+            if time.monotonic() > end:
+                fh.close()
+                return None
+            time.sleep(0.05)
+
+
+def release(lock):
+    if os.name != "nt":
+        try:
+            os.unlink(lock.name)
+        except OSError:
+            pass
+        lock.close()
+
+
+def main():
+    try:
+        return serve(sys.argv[1])
+    except Exception:                                            # noqa: BLE001 - the reason goes where the caller can read it
+        import traceback
+        text = traceback.format_exc()
+        if sys.stderr is not None:
+            sys.stderr.write(text)
+        return 4
+
+
+if __name__ == "__main__":
+    sys.exit(main())

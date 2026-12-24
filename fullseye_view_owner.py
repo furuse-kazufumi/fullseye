@@ -1,0 +1,321 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""Whose windows are these? Finds the AI client or the terminal from which a call came. Standard library only.
+
+A viewer window lives as long as the conversation it belongs to. The caller sends the chain of its parent
+processes (process number, start time, name); the viewer process watches the nearest one that is an agent
+client or a terminal. The script itself, the launchers of Python and a shell that runs one command
+(``cmd /c``, ``powershell -Command``, ``bash -c``) end right after the call and do not count. A program that
+is not known here counts when it still runs some time after the call; when it ends at once it was a wrapper
+and the next one outward is watched.
+"""
+from __future__ import annotations
+
+import os
+import re
+import sys
+
+#: Programs that run an AI agent (lower case, without ``.exe``).
+AGENTS = frozenset((
+    "claude", "claude-code", "codex", "qwen", "gemini", "opencode", "crush", "goose", "goosed", "aider", "cline", "copilot",
+    "kimi", "amp", "droid", "auggie", "kiro", "kiro-cli", "q", "cursor", "cursor-agent", "code", "code - insiders", "code-insiders",
+    "code-tunnel", "codium", "vscodium", "windsurf", "trae", "zed", "antigravity", "void", "warp", "lm studio", "lmstudio",
+    "jan", "cherry studio", "cherrystudio", "chatbox", "anythingllm", "msty", "5ire", "librechat", "open-webui", "witsy",
+    "jetbrains", "idea64", "pycharm64", "webstorm64", "clion64", "rider64", "devenv"))
+#: Script engines that agent clients are written for: an agent unless they only start another program.
+ENGINES = frozenset(("node", "bun", "deno", "electron"))
+_PACKAGE_RUNNER = re.compile(r"(npm-cli|npx-cli|npm-prefix|yarn|pnpm|corepack)(\.c?js)?\b", re.I)
+#: Terminal programs (they end when the person closes them).
+TERMINALS = frozenset((
+    "windowsterminal", "wt", "conhost", "openconsole", "mintty", "alacritty", "wezterm-gui", "wezterm", "kitty", "ghostty",
+    "conemu64", "conemu", "conemuc64", "hyper", "tabby", "gnome-terminal-", "gnome-terminal-server", "konsole", "xterm", "xfce4-terminal",
+    "terminator", "tilix", "foot", "iterm2", "terminal", "tmux: server", "tmux", "screen", "sshd", "sshd-session"))
+SHELLS = frozenset(("cmd", "powershell", "pwsh", "bash", "sh", "zsh", "fish", "dash", "ash", "ksh", "nu", "tcsh", "csh", "xonsh"))
+#: Ways to start Python: never the owner themselves.
+LAUNCHERS = re.compile(r"^(python[\d.]*w?|py|pyw|pythonw[\d.]*|pypy[\d.]*|uv|uvx|uvw|pipx|poetry|hatch|pdm|conda|mamba|micromamba|rye"
+                       r"|fullseye|fullseye-mcp|fullseye-studio|env|nohup|time|timeout|winpty|winpty-agent)$")
+#: The session itself: whatever stands outside of these is not part of a conversation.
+ROOTS = frozenset(("explorer", "services", "svchost", "wininit", "winlogon", "sihost", "taskeng", "taskhostw", "userinit", "csrss", "smss",
+                   "system", "registry", "init", "systemd", "launchd", "launchservicesd", "kthreadd", "runtimebroker", "gnome-shell",
+                   "plasmashell", "containerd-shim", "dockerd", "tini", "dumb-init"))
+_LIMIT = 40
+
+
+# --------------------------------------------------------------------------- #
+# reading the processes
+# --------------------------------------------------------------------------- #
+def _windows_api():
+    import ctypes
+    from ctypes import wintypes as w
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.argtypes, k.OpenProcess.restype = (w.DWORD, w.BOOL, w.DWORD), w.HANDLE
+    k.CloseHandle.argtypes = (w.HANDLE,)
+    k.WaitForSingleObject.argtypes, k.WaitForSingleObject.restype = (w.HANDLE, w.DWORD), w.DWORD
+    k.GetProcessTimes.argtypes = (w.HANDLE,) + (ctypes.POINTER(w.FILETIME),) * 4
+    k.CreateToolhelp32Snapshot.argtypes, k.CreateToolhelp32Snapshot.restype = (w.DWORD, w.DWORD), w.HANDLE
+    return ctypes, w, k
+
+
+def _windows_table():
+    """``{pid: (parent pid, name)}`` of all processes."""
+    ctypes, w, k = _windows_api()
+
+    class Entry(ctypes.Structure):
+        _fields_ = [("size", w.DWORD), ("usage", w.DWORD), ("pid", w.DWORD), ("heap", ctypes.c_size_t), ("module", w.DWORD),
+                    ("threads", w.DWORD), ("parent", w.DWORD), ("priority", w.LONG), ("flags", w.DWORD), ("name", w.WCHAR * 260)]
+    snapshot = k.CreateToolhelp32Snapshot(2, 0)
+    if snapshot in (None, w.HANDLE(-1).value):
+        return {}
+    table = {}
+    try:
+        k.Process32FirstW.argtypes = k.Process32NextW.argtypes = (w.HANDLE, ctypes.POINTER(Entry))
+        entry = Entry()
+        entry.size = ctypes.sizeof(Entry)
+        more = k.Process32FirstW(snapshot, ctypes.byref(entry))
+        while more:
+            table[entry.pid] = (entry.parent, entry.name)
+            more = k.Process32NextW(snapshot, ctypes.byref(entry))
+    finally:
+        k.CloseHandle(snapshot)
+    return table
+
+
+def _windows_facts(pid, command=True):
+    """``(start time, command line or None)`` of one process; ``None`` when it does not exist or may not be read."""
+    ctypes, w, k = _windows_api()
+    handle = k.OpenProcess(0x1000, False, pid)                    # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return None
+    try:
+        times = [w.FILETIME() for _ in range(4)]
+        if not k.GetProcessTimes(handle, *map(ctypes.byref, times)):
+            return None
+        start = times[0].dwHighDateTime << 32 | times[0].dwLowDateTime
+        line = None
+        if command:
+            query = ctypes.WinDLL("ntdll").NtQueryInformationProcess
+            query.argtypes = (w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.ULONG, ctypes.POINTER(w.ULONG))
+            need = w.ULONG(0)
+            query(handle, 60, None, 0, ctypes.byref(need))        # ProcessCommandLineInformation
+            if 0 < need.value <= 1 << 20:
+                space = ctypes.create_string_buffer(need.value)
+                if query(handle, 60, space, need.value, ctypes.byref(need)) >= 0:
+                    head = 2 * ctypes.sizeof(ctypes.c_void_p)     # UNICODE_STRING: length, maximum, pointer
+                    length = int.from_bytes(space.raw[:2], "little")
+                    line = space.raw[head:head + length].decode("utf-16-le", "replace")
+        return start, line
+    finally:
+        k.CloseHandle(handle)
+
+
+def _proc_facts(pid):
+    """Linux: ``(parent, name, start, command line, state)`` from ``/proc``; ``None`` when the process is gone."""
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as fh:
+            text = fh.read().decode("utf-8", "replace")
+        name = text[text.index("(") + 1:text.rindex(")")]
+        rest = text[text.rindex(")") + 2:].split()
+        with open("/proc/%d/cmdline" % pid, "rb") as fh:
+            line = fh.read().replace(b"\0", b" ").decode("utf-8", "replace").strip()
+        return int(rest[1]), name, int(rest[19]), line, rest[0]
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _ps_table():
+    """Other systems: ``{pid: (parent, name, start, command line)}`` from one call of ``ps``."""
+    import subprocess
+    table = {}
+    try:
+        text = subprocess.run(["ps", "-axo", "pid=,ppid=,lstart=,command="], capture_output=True, text=True, timeout=5,
+                              env={"LC_ALL": "C", "PATH": "/bin:/usr/bin"}).stdout
+    except (OSError, subprocess.SubprocessError):
+        return table
+    for row in text.splitlines():
+        part = row.split(None, 7)
+        if len(part) == 8 and part[0].isdigit():
+            line = part[7]
+            table[int(part[0])] = (int(part[1]), os.path.basename(line.split(" ")[0]), " ".join(part[2:7]), line)
+    return table
+
+
+def chain():
+    """The own process and its parents, nearest first: ``[{"pid", "start", "name", "command"}, ...]``."""
+    result, seen, pid = [], set(), os.getpid()
+    try:
+        if os.name == "nt":
+            table = _windows_table()
+            young = None
+            while pid and pid not in seen and len(result) < _LIMIT and pid in table:
+                seen.add(pid)
+                facts = _windows_facts(pid)
+                if facts is None:
+                    break
+                if young is not None and facts[0] > young:       # the number was given to a new process: the parent is gone
+                    break
+                young = facts[0]
+                result.append({"pid": pid, "start": facts[0], "name": _plain(table[pid][1]), "command": facts[1]})
+                pid = table[pid][0]
+        elif os.path.isdir("/proc/self"):
+            while pid > 0 and pid not in seen and len(result) < _LIMIT:
+                seen.add(pid)
+                facts = _proc_facts(pid)
+                if facts is None:
+                    break
+                result.append({"pid": pid, "start": facts[2], "name": _plain(facts[1]), "command": facts[3]})
+                pid = facts[0]
+        else:
+            table = _ps_table()
+            while pid in table and pid not in seen and len(result) < _LIMIT:
+                seen.add(pid)
+                parent, name, start, line = table[pid]
+                result.append({"pid": pid, "start": start, "name": _plain(name), "command": line})
+                pid = parent
+    except Exception:                                            # noqa: BLE001 - without a chain the viewer falls back to its time limit
+        pass
+    return result
+
+
+def _plain(name):
+    name = os.path.basename(str(name)).strip().lower().lstrip("-")
+    return name[:-4] if name.endswith((".exe", ".com")) else name
+
+
+# --------------------------------------------------------------------------- #
+# who counts
+# --------------------------------------------------------------------------- #
+def one_command(name, command):
+    """Does this shell run one command and end? ``None`` when that cannot be said."""
+    if command is None:
+        return None
+    words = re.sub(r'^\s*("[^"]*"|\S+)', "", command.lower()).split()
+    if name == "cmd":
+        for word in words:
+            if word.startswith("/k"):
+                return False
+            if word.startswith("/c") or word.endswith("/c"):
+                return True
+        return False
+    if name in ("powershell", "pwsh"):
+        if "-noexit" in words:
+            return False
+        return any(re.match(r"[-/](c(o(m(m(a(n(d)?)?)?)?)?)?|e|ec|en(c(odedcommand)?)?|f(i(l(e)?)?)?|noni\w*)$", w) for w in words)
+    for word in words:
+        if word.startswith("--"):
+            continue
+        if re.match(r"-[a-z]*c[a-z]*$", word):
+            return True
+        if not word.startswith(("-", "+")):
+            return None                                          # a script file: a wrapper or a long job
+    return False
+
+
+def kind_of(entry):
+    """``"agent"``, ``"terminal"``, ``"skip"``, ``"root"`` or ``"unknown"`` for one entry of :func:`chain`."""
+    name, command = entry["name"], entry.get("command")
+    if name in ROOTS or entry["pid"] in (0, 1, 4):
+        return "root"
+    if name in AGENTS:
+        return "agent"
+    if name in ENGINES:
+        return "unknown" if command and _PACKAGE_RUNNER.search(command) else "agent"
+    if name in TERMINALS:
+        return "terminal"
+    if name in SHELLS:
+        single = one_command(name, command)
+        return "skip" if single else "terminal" if single is False else "unknown"
+    return "unknown"
+
+
+def owner(entries=None):
+    """``{"key", "name", "watch": [entry, ...]}`` for the caller; an empty ``watch`` when nobody could be found.
+
+    ``key`` names the conversation: the nearest agent client, else the nearest terminal, else the outermost
+    program below the desktop. ``watch`` lists who is watched, nearest first, up to the first one that is surely
+    an agent client or a terminal. ``FULLSEYE_VIEW_OWNER=<process number>`` names the owner outright.
+    """
+    entries = chain() if entries is None else entries
+    asked = os.environ.get("FULLSEYE_VIEW_OWNER", "").strip()
+    if asked.isdigit():
+        named = next((dict(e) for e in entries if e["pid"] == int(asked)), None) or process(int(asked))
+        if named:
+            named["kind"] = "agent"
+            return _owner([named], named)
+    watch, best, program = [], None, False
+    for index, entry in enumerate(entries):
+        kind = kind_of(entry)
+        if kind == "root":
+            break
+        if LAUNCHERS.match(entry["name"]) and kind == "unknown" and not program:
+            continue                                             # the script itself and the launchers that started it
+        if kind == "skip":
+            program = True                                       # behind this shell another program begins
+            continue
+        if index == 0:
+            continue
+        program = True
+        entry = {"pid": entry["pid"], "start": entry["start"], "name": entry["name"], "kind": kind}
+        if best is None:
+            watch.append(entry)
+        if kind == "agent":
+            if best is None or best["kind"] != "agent":
+                best = entry
+            break
+        if kind == "terminal" and best is None:
+            best = entry
+    if not watch:
+        return {"key": "alone", "name": "", "watch": []}
+    return _owner(watch, best or watch[-1])
+
+
+def _owner(watch, best):
+    return {"key": "%s-%s" % (best["pid"], best["start"]), "name": best["name"], "watch": watch}
+
+
+def process(pid):
+    """One entry like those of :func:`chain` for any process number, or ``None``."""
+    if os.name == "nt":
+        facts = _windows_facts(pid, command=False)
+        name = _windows_table().get(pid, (0, ""))[1] if facts else ""
+        return {"pid": pid, "start": facts[0], "name": _plain(name)} if facts else None
+    if os.path.isdir("/proc/self"):
+        facts = _proc_facts(pid)
+        return {"pid": pid, "start": facts[2], "name": _plain(facts[1])} if facts else None
+    row = _ps_table().get(pid)
+    return {"pid": pid, "start": row[2], "name": _plain(row[1])} if row else None
+
+
+def myself():
+    """The own process as a keeper of windows (the MCP server: its windows end with it)."""
+    return dict(process(os.getpid()) or {"pid": os.getpid(), "start": 0, "name": _plain(sys.executable)}, kind="agent")
+
+
+# --------------------------------------------------------------------------- #
+# watching (viewer process)
+# --------------------------------------------------------------------------- #
+def alive(entry):
+    """Does this very process (number and start time) still run? In doubt ``True``."""
+    pid, start = int(entry["pid"]), entry.get("start")
+    if os.name == "nt":
+        ctypes, w, k = _windows_api()
+        handle = k.OpenProcess(0x1000 | 0x00100000, False, pid)   # QUERY_LIMITED_INFORMATION | SYNCHRONIZE
+        if not handle:
+            return ctypes.get_last_error() == 5                   # access denied: it is there; no such number: it is gone
+        try:
+            times = [w.FILETIME() for _ in range(4)]
+            if start and k.GetProcessTimes(handle, *map(ctypes.byref, times)):
+                if times[0].dwHighDateTime << 32 | times[0].dwLowDateTime != start:
+                    return False
+            return k.WaitForSingleObject(handle, 0) != 0
+        finally:
+            k.CloseHandle(handle)
+    if os.path.isdir("/proc/self"):
+        facts = _proc_facts(pid)
+        return facts is not None and facts[4] not in "ZX" and (not start or facts[2] == start)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        pass
+    return True

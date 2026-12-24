@@ -1,0 +1,787 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""The picture inside a viewer window: draw, zoom, drag, value under the mouse, copy, save.
+
+It looks and behaves like the image window of Fullseye Studio (same colours, icons, words and gestures) without
+loading Studio. Qt is handed in by the caller, so importing this module costs nothing. :func:`pane_class` returns
+the pane for pictures; what every pane offers is written in ``fullseye_view_service.PANE``.
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+import studio_theme
+
+# --------------------------------------------------------------------------- #
+# words
+# --------------------------------------------------------------------------- #
+LANGUAGES = ("en", "ja", "zh", "tw", "ko", "de", "hi")
+#: Words that the table of Studio (``studio_assets/i18n.json``) does not have: ja, zh, tw, ko, de, hi.
+_WORDS = {
+    "Fit to window": ("窓に合わせる", "适合窗口", "符合視窗", "창에 맞추기", "An Fenster anpassen", "विंडो में फ़िट करें"),
+    "Actual size (1:1)": ("実寸 (1:1)", "实际大小 (1:1)", "實際大小 (1:1)", "실제 크기 (1:1)", "Originalgröße (1:1)", "वास्तविक आकार (1:1)"),
+    "Zoom in": ("拡大", "放大", "放大", "확대", "Vergrößern", "ज़ूम इन"),
+    "Zoom out": ("縮小", "缩小", "縮小", "축소", "Verkleinern", "ज़ूम आउट"),
+    "Copy what is visible": ("見えている範囲をコピー", "复制可见部分", "複製可見範圍", "보이는 부분 복사", "Sichtbaren Ausschnitt kopieren",
+                             "दिख रहा भाग कॉपी करें"),
+    "Copy position and value": ("位置と値をコピー", "复制位置和数值", "複製位置與數值", "위치와 값 복사", "Position und Wert kopieren",
+                                "स्थिति और मान कॉपी करें"),
+    "Close all windows": ("すべての窓を閉じる", "关闭所有窗口", "關閉所有視窗", "모든 창 닫기", "Alle Fenster schließen", "सभी विंडो बंद करें"),
+    "Rename": ("名前を変える", "重命名", "重新命名", "이름 바꾸기", "Umbenennen", "नाम बदलें"),
+    "copied": ("コピーしました", "已复制", "已複製", "복사했습니다", "kopiert", "कॉपी किया गया"),
+    "saved: %s": ("保存しました: %s", "已保存: %s", "已儲存: %s", "저장했습니다: %s", "gespeichert: %s", "सहेजा गया: %s"),
+    "not saved: %s": ("保存できませんでした: %s", "未能保存: %s", "無法儲存: %s", "저장하지 못했습니다: %s", "nicht gespeichert: %s", "सहेजा नहीं गया: %s"),
+    "stretched: %s is black, %s is white": ("明るさを広げて表示: %s が黒、%s が白", "已拉伸显示: %s 为黑, %s 为白", "已拉伸顯示: %s 為黑, %s 為白",
+                                            "밝기를 늘려 표시: %s = 검정, %s = 흰색", "gespreizt: %s ist schwarz, %s ist weiß",
+                                            "फैलाकर दिखाया: %s काला, %s सफ़ेद"),
+    "%s of %s bits used": ("%s ビット使用(全 %s ビット)", "使用 %s 位(共 %s 位)", "使用 %s 位元(共 %s 位元)", "%s비트 사용(전체 %s비트)",
+                           "%s von %s Bit benutzt", "%s बिट उपयोग में (कुल %s)"),
+    "every pixel is %s": ("全画素が %s", "所有像素均为 %s", "所有像素皆為 %s", "모든 화소가 %s", "jedes Pixel ist %s", "हर पिक्सेल %s है"),
+    "values %s and %s shown as black and white": ("値 %s と %s を黒と白で表示", "值 %s 和 %s 显示为黑和白", "值 %s 與 %s 顯示為黑與白",
+                                                  "값 %s과 %s을 검정과 흰색으로 표시", "Werte %s und %s als Schwarz und Weiß",
+                                                  "मान %s और %s काले और सफ़ेद में"),
+    "NaN or infinite pixels are black": ("NaN・無限大の画素は黒", "NaN 或无穷像素为黑色", "NaN 或無限大像素為黑色", "NaN·무한대 화소는 검정",
+                                         "NaN und unendliche Pixel sind schwarz", "NaN या अनंत पिक्सेल काले हैं"),
+    "each number has its own colour": ("番号ごとに色分け", "每个编号一种颜色", "每個編號一種顏色", "번호마다 다른 색", "jede Nummer hat ihre Farbe",
+                                       "हर संख्या का अलग रंग"),
+    "first of %s pictures in the file": ("ファイル内 %s 枚の 1 枚目", "文件中 %s 张图的第 1 张", "檔案中 %s 張圖的第 1 張", "파일 안 %s장 중 첫 장",
+                                         "erstes von %s Bildern der Datei", "फ़ाइल की %s छवियों में पहली"),
+}
+_table = None
+_language = None
+
+
+def language(code=None):
+    """The language of the windows: asked for, ``FULLSEYE_LANG``, the one chosen in Studio, or that of the system."""
+    global _language
+    if code is not None:
+        _language = code if code in LANGUAGES else "en"
+    if _language is None:
+        asked = os.environ.get("FULLSEYE_LANG", "").strip().lower()
+        if not asked:
+            try:
+                from studio_settings import open_settings
+                asked = str(open_settings().value("lang") or "")
+            except Exception:                                    # noqa: BLE001 - no settings: the system decides
+                asked = ""
+        if asked not in LANGUAGES:
+            from PySide6 import QtCore
+            asked = QtCore.QLocale.system().name()
+        parts = asked.replace("-", "_").lower().split("_")
+        base = parts[0]
+        if base == "zh":
+            base = "tw" if set(parts[1:]) & {"tw", "hk", "mo", "hant"} else "zh"
+        _language = base if base in LANGUAGES else "en"
+    return _language
+
+
+def tr(text):
+    """A word of the user interface in the current language (the table of Studio first, then the words above)."""
+    global _table
+    code = language()
+    if code == "en" or not text:
+        return text
+    if _table is None:
+        try:
+            path = Path(__file__).resolve().parent / "studio_assets" / "i18n.json"
+            _table = json.loads(path.read_text("utf-8")).get("strings", {})
+        except (OSError, ValueError):
+            _table = {}
+    if text in _WORDS:
+        return _WORDS[text][LANGUAGES.index(code) - 1]
+    return _table.get(text, {}).get(code, text)
+
+
+def tr_note(note):
+    """A note of ``fullseye_view_source`` in the current language: the numbers in it stay."""
+    if language() == "en" or not note:
+        return note
+    done = []
+    for part in note.split("; "):
+        numbers = re.findall(r"-?\d[\d.]*(?:e[-+]?\d+)?", part)
+        template = re.sub(r"-?\d[\d.]*(?:e[-+]?\d+)?", "%s", part)
+        word = tr(template)
+        done.append(word % tuple(numbers) if word != template and word.count("%s") == len(numbers) else part)
+    return "; ".join(done)
+
+
+# --------------------------------------------------------------------------- #
+# icons (the drawings of Studio on their 20 x 20 grid)
+# --------------------------------------------------------------------------- #
+def icon(QtGui, QtCore, name, colour=None, px=40):
+    """A line icon in the style of Studio: fit, actual, zin, zout, save, copy, left, right."""
+    pm = QtGui.QPixmap(px * 2, px * 2)
+    pm.setDevicePixelRatio(2)
+    pm.fill(QtCore.Qt.GlobalColor.transparent)
+    p = QtGui.QPainter(pm)
+    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
+    s = px / 20.0
+    ink = QtGui.QColor(colour or studio_theme.colour("text"))
+    pen = QtGui.QPen(ink)
+    pen.setWidthF(1.8 * s)
+    pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(QtCore.Qt.PenJoinStyle.RoundJoin)
+    p.setPen(pen)
+
+    def line(*c):
+        p.drawLine(QtCore.QPointF(c[0] * s, c[1] * s), QtCore.QPointF(c[2] * s, c[3] * s))
+
+    def rect(x, y, w, h, r):
+        p.drawRoundedRect(QtCore.QRectF(x * s, y * s, w * s, h * s), r * s, r * s)
+
+    def ring(x, y, w, h, fill=False):
+        p.setBrush(ink if fill else QtCore.Qt.BrushStyle.NoBrush)
+        p.drawEllipse(QtCore.QRectF(x * s, y * s, w * s, h * s))
+        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+
+    if name in ("zin", "zout"):
+        ring(4, 4, 9, 9)
+        line(12, 12, 16.5, 16.5)
+        line(6, 8.5, 11, 8.5)
+        if name == "zin":
+            line(8.5, 6, 8.5, 11)
+    elif name == "fit":
+        for c in ((4, 7, 4, 4), (4, 4, 7, 4), (16, 7, 16, 4), (16, 4, 13, 4), (4, 13, 4, 16), (4, 16, 7, 16), (16, 13, 16, 16), (16, 16, 13, 16)):
+            line(*c)
+    elif name == "actual":
+        rect(6, 6, 8, 8, 1.0)
+        ring(9.2, 9.2, 1.6, 1.6, True)
+    elif name == "save":
+        rect(4, 4, 12, 12, 1.2)
+        rect(7, 4, 4.5, 3.6, 0.2)
+        rect(6.5, 10.5, 7, 4.5, 0.2)
+    elif name == "copy":
+        rect(7.5, 7.5, 8.5, 8.5, 1.2)
+        for c in ((4, 12, 4, 5.2), (5.2, 4, 12, 4), (4, 5.2, 5.2, 4), (12, 4, 12.6, 4.6)):
+            line(*c)
+    elif name == "left":
+        line(12.5, 5, 7, 10)
+        line(7, 10, 12.5, 15)
+    elif name == "right":
+        line(7.5, 5, 13, 10)
+        line(13, 10, 7.5, 15)
+    p.end()
+    return QtGui.QIcon(pm)
+
+
+# --------------------------------------------------------------------------- #
+# numbers -> 8 bit
+# --------------------------------------------------------------------------- #
+def _label_colours(count=1024):
+    """Black for 0, then well separated colours (golden angle of the hue)."""
+    index = np.arange(count, dtype=np.float64)
+    hue = (index * 0.61803398875) % 1.0
+    value = 0.78 + 0.22 * ((index * 0.37) % 1.0)
+    part = (hue[:, None] * 6 + np.array([0.0, 4.0, 2.0])) % 6
+    table = np.clip(np.abs(part - 3) - 1, 0, 1) * 0.75 + 0.25
+    table = np.round(table * value[:, None] * 255).astype(np.uint8)
+    table[0] = 0
+    return table
+
+
+def eight_bit(array, meta):
+    """(H, W) or (H, W, 3 or 4) uint8 as shown, from the numbers and ``low`` / ``high`` of the item."""
+    if meta.get("labels") and array.ndim == 2:
+        table = _label_colours()
+        numbers = array.astype(np.int64)
+        return table[np.where(numbers > 0, (numbers - 1) % (len(table) - 1) + 1, 0)]
+    low, high = float(meta.get("low", 0)), float(meta.get("high", 255))
+    if array.dtype == np.uint8 and (low, high) == (0.0, 255.0):
+        return array
+    out = np.empty(array.shape, np.uint8)
+    rows = max(1, (1 << 20) // max(1, array[0].size))
+    factor = 255.0 / (high - low) if high > low else 0.0
+    precise = np.float64 if array.dtype.itemsize >= 4 and array.dtype != np.float32 else np.float32
+    for start in range(0, array.shape[0], rows):
+        part = (array[start:start + rows].astype(precise) - precise(low)) * precise(factor)
+        if array.ndim == 3 and array.shape[2] == 4:              # alpha is not stretched
+            part[..., 3] = array[start:start + rows, :, 3].astype(precise) * precise(255.0 / (high if high > 1 else 1.0))
+        out[start:start + rows] = np.clip(np.nan_to_num(np.rint(part), nan=0.0, posinf=0.0, neginf=0.0), 0, 255).astype(np.uint8)
+    return out
+
+
+def qimage(QtGui, samples):
+    """A QImage with its own copy of the 8 bit samples."""
+    formats = QtGui.QImage.Format
+    samples = np.ascontiguousarray(samples)
+    channels = samples.shape[2] if samples.ndim == 3 else 1
+    kind = {1: formats.Format_Grayscale8, 3: formats.Format_RGB888, 4: formats.Format_RGBA8888}[channels]
+    return QtGui.QImage(samples.data, samples.shape[1], samples.shape[0], samples.strides[0], kind).copy()
+
+
+# --------------------------------------------------------------------------- #
+# the pane
+# --------------------------------------------------------------------------- #
+def pane_class(QtWidgets, QtGui, QtCore):
+    """The class of the pane for pictures (built once per process)."""
+    Qt = QtCore.Qt
+
+    class Picture:
+        """The numbers, the picture as shown, and smaller copies of it for a quick and smooth overview."""
+
+        def __init__(self, item):
+            self.item, self.meta = item, item["meta"]
+            self.array = item["arrays"][0]
+            self.height, self.width = self.array.shape[:2]
+            self.levels = [qimage(QtGui, eight_bit(self.array, self.meta))]
+
+        def level(self, scale):
+            """The smallest copy that still has a pixel for each pixel of the screen."""
+            index = 0
+            while scale < 0.5 and min(self.levels[index].width(), self.levels[index].height()) > 1:
+                scale *= 2
+                index += 1
+                if index == len(self.levels):
+                    old = self.levels[-1]
+                    self.levels.append(old.scaled(max(1, old.width() // 2), max(1, old.height() // 2),
+                                                  Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            return self.levels[index]
+
+        def value(self, x, y):
+            """The number at a pixel as text."""
+            number = self.array[y, x]
+            if self.meta.get("bool"):
+                return "true" if number else "false"
+            values = [number] if self.array.ndim == 2 else list(number)
+            texts = ["%d" % v if self.array.dtype.kind in "ui" else "%.5g" % float(v) for v in values]
+            return texts[0] if len(texts) == 1 else "(" + ", ".join(texts) + ")"
+
+    class RasterCanvas(QtWidgets.QGraphicsView):
+        """The drawing area. Wheel: zoom at the mouse; drag: move; double click: whole picture."""
+
+        drawn = QtCore.Signal()
+        view_changed = QtCore.Signal()
+
+        def __init__(self, parent=None):
+            super().__init__(parent)
+            self.picture = None
+            self.mode = "fit"                                    # "fit", "1:1" or "free"
+            self.cursor = None                                   # (x, y) under the mouse
+            self.mark = None                                     # (x, y) or (x, y, width, height) marked by the person
+            self._before, self._press, self._band = None, None, None
+            self._busy = False
+            self.setScene(QtWidgets.QGraphicsScene(self))
+            self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+            self.setDragMode(QtWidgets.QGraphicsView.DragMode.ScrollHandDrag)
+            self.setTransformationAnchor(QtWidgets.QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+            self.setViewportUpdateMode(QtWidgets.QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
+            self.setBackgroundBrush(QtGui.QColor(studio_theme.colour("surround")))
+            self.setMinimumSize(120, 80)
+            self.setMouseTracking(True)
+            tile = QtGui.QPixmap(16, 16)
+            tile.fill(QtGui.QColor("#c8c8c8"))
+            with QtGui.QPainter(tile) as p:
+                p.fillRect(0, 0, 8, 8, QtGui.QColor("#f0f0f0"))
+                p.fillRect(8, 8, 8, 8, QtGui.QColor("#f0f0f0"))
+            self._board = QtGui.QBrush(tile)
+            for bar in (self.horizontalScrollBar(), self.verticalScrollBar()):
+                bar.valueChanged.connect(self._moved)
+
+        # -- content -------------------------------------------------------------------- #
+        def set_picture(self, picture, keep):
+            old, self.picture = self.picture, picture
+            same = old is not None and (old.width, old.height) == (picture.width, picture.height)
+            if not same:
+                self.mark = None
+                self.scene().setSceneRect(0, 0, picture.width, picture.height)
+            if not (same and keep) or self.mode == "fit":
+                self.fit()
+            self.viewport().update()
+
+        # -- zoom ----------------------------------------------------------------------- #
+        def pixel_scale(self):
+            """Screen pixels per picture pixel (1.0 = one to one, also on a screen with 150 % scaling)."""
+            return self.transform().m11() * self.devicePixelRatioF()
+
+        def _set_scale(self, scale, mode="free"):
+            """*scale* in screen pixels per picture pixel."""
+            longest = max(self.picture.width, self.picture.height) if self.picture else 1
+            scale = min(256.0, max(min(0.02, 32.0 / longest), scale)) / self.devicePixelRatioF()
+            self._busy = True
+            try:
+                factor = scale / self.transform().m11()
+                self.scale(factor, factor)
+            finally:
+                self._busy = False
+            self.mode = mode
+            self._changed()
+
+        def zoom(self, factor):
+            self._set_scale(self.pixel_scale() * factor)
+
+        def reset_zoom(self):
+            """Actual size: one picture pixel on one pixel of the screen."""
+            self._set_scale(1.0, "1:1")
+
+        def fit(self):
+            self._busy = True
+            try:
+                self.fitInView(self.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+            finally:
+                self._busy = False
+            self.mode = "fit"
+            self._changed()
+
+        def show_area(self, x, y, width, height):
+            self._busy = True
+            try:
+                self.fitInView(QtCore.QRectF(x, y, width, height), Qt.AspectRatioMode.KeepAspectRatio)
+                self.centerOn(x + width / 2, y + height / 2)
+            finally:
+                self._busy = False
+            self.mode = "free"
+            self._changed()
+
+        def visible(self):
+            """The visible part of the picture as (x, y, width, height) in picture pixels."""
+            area = self.mapToScene(self.viewport().rect()).boundingRect().intersected(self.sceneRect())
+            return area.x(), area.y(), area.width(), area.height()
+
+        def _moved(self, _value=0):
+            if not self._busy:
+                self.view_changed.emit()
+
+        def _changed(self):
+            self.viewport().update()
+            self.view_changed.emit()
+
+        def resizeEvent(self, event):
+            self._busy = True
+            try:
+                super().resizeEvent(event)
+            finally:
+                self._busy = False
+            if self.mode == "fit" and self.picture is not None:
+                self.fit()
+            else:
+                self.view_changed.emit()
+
+        # -- drawing -------------------------------------------------------------------- #
+        def drawBackground(self, painter, area):
+            super().drawBackground(painter, area)
+            picture = self.picture
+            if picture is None:
+                return
+            visible = area.intersected(self.sceneRect())
+            if not visible.isEmpty():
+                scale = self.pixel_scale()
+                image = picture.level(scale)
+                fx, fy = image.width() / picture.width, image.height() / picture.height
+                painter.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform, scale < 1)
+                left, top = math.floor(visible.left()), math.floor(visible.top())
+                right, bottom = min(picture.width, math.ceil(visible.right())), min(picture.height, math.ceil(visible.bottom()))
+                target = QtCore.QRectF(left, top, right - left, bottom - top)
+                if image.hasAlphaChannel():
+                    painter.save()
+                    self._board.setTransform(QtGui.QTransform.fromScale(1 / self.transform().m11(), 1 / self.transform().m11()))
+                    painter.fillRect(target, self._board)
+                    painter.restore()
+                painter.drawImage(target, image, QtCore.QRectF(left * fx, top * fy, target.width() * fx, target.height() * fy))
+            self.drawn.emit()
+
+        def drawForeground(self, painter, area):
+            """The mark; from 12 screen pixels per picture pixel on the borders of the pixels; from 44 on their values."""
+            scale = self.transform().m11()
+            visible = area.intersected(self.sceneRect())
+            if self.mark is not None and self.picture is not None:
+                pen = QtGui.QPen(QtGui.QColor(studio_theme.colour("annot")))
+                pen.setCosmetic(True)
+                pen.setWidth(2)
+                if len(self.mark) == 4:
+                    pen.setStyle(Qt.PenStyle.DashLine)
+                    painter.setPen(pen)
+                    painter.drawRect(QtCore.QRectF(*self.mark))
+                else:
+                    x, y, arm = self.mark[0] + 0.5, self.mark[1] + 0.5, 9 / scale
+                    painter.setPen(pen)
+                    painter.drawLines([QtCore.QLineF(x - arm, y, x - arm / 3, y), QtCore.QLineF(x + arm / 3, y, x + arm, y),
+                                       QtCore.QLineF(x, y - arm, x, y - arm / 3), QtCore.QLineF(x, y + arm / 3, x, y + arm)])
+            if self.picture is None or scale < 12 or visible.isEmpty():
+                return
+            left, right = math.floor(visible.left()), math.ceil(visible.right())
+            top, bottom = math.floor(visible.top()), math.ceil(visible.bottom())
+            pen = QtGui.QPen(QtGui.QColor(128, 128, 128, 110))
+            pen.setCosmetic(True)
+            painter.setPen(pen)
+            painter.drawLines([QtCore.QLineF(x, visible.top(), x, visible.bottom()) for x in range(left, right + 1)]
+                              + [QtCore.QLineF(visible.left(), y, visible.right(), y) for y in range(top, bottom + 1)])
+            if scale < 44:
+                return
+            painter.save()
+            painter.resetTransform()
+            metrics = QtGui.QFontMetrics(painter.font())
+            for y in range(top, bottom):
+                for x in range(left, right):
+                    text = self.picture.value(x, y).strip("()").replace(", ", "\n")
+                    lines = text.split("\n")
+                    if max(map(metrics.horizontalAdvance, lines)) > scale - 4 or metrics.height() * len(lines) > scale - 4:
+                        continue
+                    corner = self.mapFromScene(QtCore.QPointF(x, y))
+                    colour = self.picture.levels[0].pixelColor(x, y)
+                    painter.setPen(QtGui.QColor("black" if colour.lightnessF() > 0.55 else "white"))
+                    painter.drawText(QtCore.QRectF(corner.x(), corner.y(), scale, scale), int(Qt.AlignmentFlag.AlignCenter), text)
+            painter.restore()
+
+        # -- mouse and keys ------------------------------------------------------------- #
+        def mousePressEvent(self, event):
+            self._press = event.position().toPoint()
+            if event.button() == Qt.MouseButton.LeftButton and event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                if self._band is None:                           # Shift + drag: a rectangle, as in Studio
+                    self._band = QtWidgets.QRubberBand(QtWidgets.QRubberBand.Shape.Rectangle, self.viewport())
+                self._band.setGeometry(QtCore.QRect(self._press, QtCore.QSize()))
+                self._band.show()
+                return
+            super().mousePressEvent(event)
+
+        def mouseReleaseEvent(self, event):
+            press, here, self._press = self._press, event.position().toPoint(), None
+            if self._band is not None and self._band.isVisible():
+                self._band.hide()
+                area = self.mapToScene(QtCore.QRect(press, here).normalized()).boundingRect().intersected(self.sceneRect())
+                x, y = math.floor(area.left()), math.floor(area.top())
+                width, height = math.ceil(area.right()) - x, math.ceil(area.bottom()) - y
+                self.mark = (x, y, width, height) if width >= 2 and height >= 2 else None     # Shift + click removes the mark
+                self._changed()
+                return
+            super().mouseReleaseEvent(event)
+            if event.button() == Qt.MouseButton.LeftButton and press is not None and (here - press).manhattanLength() <= 4:
+                self.point_at(here)                              # a click without a drag marks a point
+                if self.cursor is not None:
+                    self._before, self.mark = self.mark, self.cursor
+                    self._changed()
+
+        def wheelEvent(self, event):
+            step = event.angleDelta().y() or event.pixelDelta().y()
+            if step and self.picture is not None:
+                self.zoom(1.25 ** max(-4.0, min(4.0, step / 120)))
+            event.accept()
+
+        def mouseDoubleClickEvent(self, event):
+            self.mark, self._press = self._before, None          # the first click of a double click was no mark
+            self.fit()
+            event.accept()
+
+        def mouseMoveEvent(self, event):
+            if self._band is not None and self._band.isVisible():
+                self._band.setGeometry(QtCore.QRect(self._press, event.position().toPoint()).normalized())
+                return
+            super().mouseMoveEvent(event)
+            self.point_at(event.position().toPoint())
+
+        def point_at(self, position):
+            """Remember the picture pixel under a position of the viewport."""
+            self.cursor = None
+            if self.picture is not None:
+                point = self.mapToScene(position)
+                x, y = math.floor(point.x()), math.floor(point.y())
+                if 0 <= x < self.picture.width and 0 <= y < self.picture.height:
+                    self.cursor = (x, y)
+            self.view_changed.emit()
+
+        def leaveEvent(self, event):
+            super().leaveEvent(event)
+            self.cursor = None
+            self.view_changed.emit()
+
+        def viewportEvent(self, event):
+            if (event.type() == QtCore.QEvent.Type.NativeGesture
+                    and event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture):
+                self.zoom(math.exp(event.value()))
+                event.accept()
+                return True
+            return super().viewportEvent(event)
+
+        def keyPressEvent(self, event):
+            keys = {Qt.Key.Key_Plus: lambda: self.zoom(1.25), Qt.Key.Key_Equal: lambda: self.zoom(1.25),
+                    Qt.Key.Key_Minus: lambda: self.zoom(0.8), Qt.Key.Key_0: self.fit, Qt.Key.Key_1: self.reset_zoom}
+            action = keys.get(event.key())
+            if action is not None and self.picture is not None:
+                action()
+                event.accept()
+            else:
+                super().keyPressEvent(event)
+
+    class RasterPane(QtWidgets.QWidget):
+        """The pane for pictures; the methods are those of ``fullseye_view_service.PANE``."""
+
+        kind = "picture"
+        COPIES = ("picture", "visible", "value")
+        painted = QtCore.Signal(int)
+        status = QtCore.Signal(str)
+        view_changed = QtCore.Signal()
+        said = QtCore.Signal(str)
+
+        def __init__(self, parent=None):
+            super().__init__(parent)
+            self.canvas = RasterCanvas(self)
+            self.serial = 0
+            layout = QtWidgets.QVBoxLayout(self)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.addWidget(self.canvas)
+            self.setFocusProxy(self.canvas)
+            self.canvas.drawn.connect(lambda: self.painted.emit(self.serial))
+            self.canvas.view_changed.connect(self._view_changed)
+            self.actions_by_name = {
+                "fit": self._action("Fit to window", "Fit the image to this window", "fit", self.canvas.fit, "Ctrl+0"),
+                "actual_size": self._action("Actual size (1:1)", "Actual size (1:1)", "actual", self.canvas.reset_zoom, "Ctrl+Alt+1"),
+                "zoom_in": self._action("Zoom in", "Zoom this window in", "zin", lambda: self.canvas.zoom(1.25), "Ctrl+=", "Ctrl++"),
+                "zoom_out": self._action("Zoom out", "Zoom this window out", "zout", lambda: self.canvas.zoom(0.8), "Ctrl+-"),
+                "copy": self._action("Copy image", "Copy this window's image to the clipboard", "copy", lambda: self.said.emit(self.copy()), "Ctrl+C"),
+                "save": self._action("Save image…", "Save image…", "save", self.save_dialog, "Ctrl+S"),
+                "copy_visible": self._action("Copy what is visible", "Copy what is visible", None, lambda: self.said.emit(self.copy("visible"))),
+                "copy_value": self._action("Copy position and value", "Copy position and value", None, lambda: self.said.emit(self.copy("value"))),
+            }
+            self.file_name = "picture.png"
+
+        def _action(self, text, tip, picture, run, *keys):
+            action = QtGui.QAction(tr(text), self)
+            action.setToolTip(tr(tip) + (" (%s)" % keys[0] if keys else ""))
+            if picture:
+                action.setIcon(icon(QtGui, QtCore, picture))
+            if keys:
+                action.setShortcuts([QtGui.QKeySequence(k) for k in keys])
+            action.triggered.connect(lambda _checked=False: run())
+            self.addAction(action)
+            return action
+
+        # -- what every pane offers ----------------------------------------------------- #
+        def set_content(self, item, serial, keep=True):
+            self.serial = serial
+            self.canvas.set_picture(Picture(item), keep)
+            self._view_changed()
+
+        def describe(self):
+            picture = self.canvas.picture
+            if picture is None:
+                return {}
+            facts = {"size": [picture.width, picture.height], "type": picture.meta.get("type", str(picture.array.dtype))}
+            if picture.meta.get("note"):
+                facts["note"] = picture.meta["note"]
+            return facts
+
+        def view(self):
+            if self.canvas.picture is None:
+                return {}
+            x, y, width, height = self.canvas.visible()
+            return {"zoom": round(self.canvas.pixel_scale(), 3), "mode": self.canvas.mode,
+                    "area": [int(x), int(y), int(math.ceil(width)), int(math.ceil(height))]}
+
+        def set_view(self, zoom=None, at=None, area=None):
+            canvas, picture = self.canvas, self.canvas.picture
+            if picture is None:
+                raise ValueError("the window is empty")
+            size = (picture.width, picture.height)
+            if area is not None:
+                box = _numbers(area, 4, "area is x, y, width, height in pixels of the picture (%d x %d)" % size)
+                if max(box) <= 1:
+                    box = [v * size[i % 2] for i, v in enumerate(box)]
+                x, y = max(0.0, box[0]), max(0.0, box[1])
+                right, bottom = min(size[0], box[0] + box[2]), min(size[1], box[1] + box[3])
+                if right - x <= 0 or bottom - y <= 0:
+                    raise ValueError("this area is outside of the picture, which has %d x %d pixels" % size)
+                canvas.show_area(x, y, right - x, bottom - y)
+            if zoom is not None:
+                scale = _zoom(zoom)
+                if scale == "fit":
+                    canvas.fit()
+                elif scale == "1:1":
+                    canvas.reset_zoom()
+                elif isinstance(scale, tuple):
+                    canvas.zoom(scale[0])
+                else:
+                    canvas._set_scale(scale)
+            if at is not None:
+                point = _numbers(at, 2, "at is x, y in pixels of the picture (%d x %d)" % size)
+                if max(point) <= 1 and any(v != int(v) for v in point):
+                    point = [point[0] * size[0], point[1] * size[1]]
+                if not (0 <= point[0] <= size[0] and 0 <= point[1] <= size[1]):
+                    raise ValueError("this position is outside of the picture, which has %d x %d pixels" % size)
+                if zoom is None and area is None and canvas.mode == "fit":
+                    canvas.zoom(4)
+                canvas.centerOn(point[0], point[1])
+                self._view_changed()
+
+        @staticmethod
+        def thumbnail(item, width, height):
+            array = item["arrays"][0]
+            step = max(1, min(array.shape[0] // (3 * height), array.shape[1] // (3 * width)))
+            small = qimage(QtGui, eight_bit(np.ascontiguousarray(array[::step, ::step]), item["meta"]))
+            return small.scaled(width, height, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+
+        def tool_actions(self):
+            a = self.actions_by_name
+            return [a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], a["copy"], a["save"]]
+
+        def menu_actions(self):
+            a = self.actions_by_name
+            return [a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], None, a["copy"], a["copy_visible"], a["copy_value"], None, a["save"]]
+
+        def data(self):
+            return [self.canvas.picture.array] if self.canvas.picture is not None else []
+
+        def marked(self):
+            mark, picture = self.canvas.mark, self.canvas.picture
+            if mark is None or picture is None:
+                return None
+            if len(mark) == 4:
+                return {"area": list(mark)}
+            return {"point": list(mark), "value": picture.value(*mark)}
+
+        def copy(self, what=None):
+            """Write the clipboard and return the note for the person. Only called when somebody asks for it."""
+            what = what or "picture"
+            picture = self.canvas.picture
+            if picture is None:
+                raise ValueError("the window is empty")
+            data = QtCore.QMimeData()
+            if what == "value":
+                x, y = self.canvas.cursor or (picture.width // 2, picture.height // 2)
+                data.setText("x=%d y=%d value=%s" % (x, y, picture.value(x, y)))
+            elif what in ("picture", "visible"):
+                image = picture.levels[0]
+                if what == "visible":
+                    image = self.canvas.viewport().grab().toImage()
+                flat = image
+                if image.hasAlphaChannel():                      # programs that know no transparency get white, not black
+                    flat = QtGui.QImage(image.size(), QtGui.QImage.Format.Format_RGB32)
+                    flat.fill(Qt.GlobalColor.white)
+                    with QtGui.QPainter(flat) as p:
+                        p.drawImage(0, 0, image)
+                data.setImageData(flat.convertToFormat(QtGui.QImage.Format.Format_RGB32))
+                if image.width() * image.height() <= 40_000_000:
+                    space = QtCore.QBuffer()
+                    space.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
+                    if image.save(space, "PNG", 80):
+                        data.setData("image/png", space.data())
+                        data.setData('application/x-qt-windows-mime;value="PNG"', space.data())
+            else:
+                raise ValueError("copy takes picture, visible or value, not %r" % (what,))
+            QtGui.QGuiApplication.clipboard().setMimeData(data)
+            return tr("copied")
+
+        def save(self, path):
+            """Write the picture: the numbers themselves where the format can hold them, else as shown."""
+            picture = self.canvas.picture
+            if picture is None:
+                raise ValueError("the window is empty")
+            save_picture(picture.array, picture.meta, path)
+
+        def release(self):
+            self.canvas.picture = None
+
+        # -- for the window ------------------------------------------------------------- #
+        def save_dialog(self):
+            """Ask for a file name without blocking the viewer (no nested event loop)."""
+            dialog = QtWidgets.QFileDialog(self.window(), tr("Save image…").rstrip("…"), self.file_name,
+                                           "PNG (*.png);;TIFF (*.tif *.tiff);;JPEG (*.jpg *.jpeg);;BMP (*.bmp);;WebP (*.webp);;NumPy (*.npy)")
+            dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptMode.AcceptSave)
+            dialog.setDefaultSuffix("png")
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            dialog.fileSelected.connect(self._save_and_say)
+            self.dialog = dialog
+            dialog.open()
+
+        def _save_and_say(self, path):
+            try:
+                self.save(path)
+            except Exception as exc:                             # noqa: BLE001 - the person gets the reason, the window stays
+                self.said.emit(tr("not saved: %s") % (str(exc) or type(exc).__name__))
+            else:
+                self.said.emit(tr("saved: %s") % os.path.basename(path))
+
+        def _view_changed(self):
+            picture = self.canvas.picture
+            if picture is None:
+                return
+            parts = ["%d × %d" % (picture.width, picture.height), str(picture.meta.get("type", "")),
+                     "%.4g %%" % (self.canvas.pixel_scale() * 100)]
+            if self.canvas.cursor is not None:
+                x, y = self.canvas.cursor
+                parts.append("x=%d, y=%d: %s" % (x, y, picture.value(x, y)))
+            if picture.meta.get("note"):
+                parts.append(tr_note(picture.meta["note"]))
+            self.status.emit("   ·   ".join(p for p in parts if p))
+            self.view_changed.emit()
+
+    return RasterPane
+
+
+def _numbers(value, count, right):
+    if isinstance(value, str):
+        value = [p for p in re.split(r"[\s,;xX()\[\]]+", value) if p]
+    try:
+        numbers = [float(v) for v in value]
+    except (TypeError, ValueError):
+        numbers = []
+    if len(numbers) != count or not all(map(math.isfinite, numbers)):
+        raise ValueError(right)
+    return numbers
+
+
+def _zoom(value):
+    """``"fit"``, ``"1:1"``, a factor (4 = one picture pixel on 4 x 4 screen pixels) or ``(factor,)`` for in and out."""
+    right = 'zoom is "fit", "1:1", "in", "out" or a factor such as 4'
+    if isinstance(value, str):
+        word = value.strip().lower().replace(" ", "")
+        if word in ("fit", "whole", "all", "reset", "window"):
+            return "fit"
+        if word in ("1:1", "actual", "original", "100%", "1x"):
+            return "1:1"
+        if word in ("in", "+", "bigger", "larger"):
+            return (1.6,)
+        if word in ("out", "-", "smaller"):
+            return (1 / 1.6,)
+        percent = word.endswith("%")
+        try:
+            value = float(word.rstrip("x%")) / (100 if percent else 1)
+        except ValueError:
+            raise ValueError(right) from None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        raise ValueError(right)
+    return float(value)
+
+
+def save_picture(array, meta, path):
+    """Write *array* to *path* completely or not at all (a temporary file in the same folder, then a rename)."""
+    from PIL import Image
+
+    path = os.path.abspath(os.fspath(path))
+    ext = os.path.splitext(path)[1].lower()
+    folder = os.path.dirname(path)
+    if not os.path.isdir(folder):
+        raise FileNotFoundError("no folder %s" % folder)
+    handle, temporary = tempfile.mkstemp(suffix=ext or ".png", prefix=".fullseye-", dir=folder)
+    try:
+        with os.fdopen(handle, "wb") as fh:
+            if ext == ".npy":
+                np.save(fh, array.astype(bool) if meta.get("bool") else array)
+            elif ext in (".tif", ".tiff") and not meta.get("bool"):
+                import tifffile
+                tifffile.imwrite(fh, array, photometric="rgb" if array.ndim == 3 else "minisblack")
+            else:
+                shown = eight_bit(array, meta)
+                if ext == ".png" and array.dtype == np.uint16 and array.ndim == 2:
+                    shown = np.asarray(array)
+                image = Image.fromarray(shown)
+                if ext in (".jpg", ".jpeg", ".bmp") and image.mode == "RGBA":
+                    ground = Image.new("RGB", image.size, "white")
+                    ground.paste(image, mask=image.getchannel("A"))
+                    image = ground
+                kind = {".jpg": "JPEG", ".jpeg": "JPEG", ".bmp": "BMP", ".webp": "WEBP", ".gif": "GIF", ".png": "PNG", "": "PNG",
+                        ".tif": "TIFF", ".tiff": "TIFF"}.get(ext)
+                if kind is None:
+                    raise ValueError("%s is not a format for saving: use .png, .tif, .jpg, .bmp, .webp or .npy" % ext)
+                image.save(fh, kind, **({"quality": 95} if kind == "JPEG" else {"lossless": True} if kind == "WEBP" else {}))
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
