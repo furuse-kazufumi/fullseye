@@ -45,9 +45,12 @@ class Answer(dict):
 
 
 # --------------------------------------------------------------------------- #
-# how a window is called: W2, or its name
+# how a window is called: W2, or its name. No bare number where a person reads: "W2:" is a window, "step 2:" a step.
 # --------------------------------------------------------------------------- #
-_NUMBER = re.compile(r"(?:window|win|fenster|w|no\.?|nr\.?|窓|ウィンドウ|ウインドウ|窗口|窗|視窗|창|विंडो)?[\s:#-]*(\d{1,6})\s*(?:番|号|号窗口|번)?$")
+_WINDOW = r"(?:window|win|fenster|w|no\.?|nr\.?|窓|ウィンドウ|ウインドウ|窗口|窗|視窗|창|विंडो)"
+_NUMBER = re.compile(_WINDOW + r"?[\s:#-]*(\d{1,6})\s*(?:番|号窗口|号|번)?\s*[:=]?$")
+_TITLE = re.compile(_WINDOW + r"[\s:#-]*(\d{1,6})\s*[:=].")           # copied from the screen or the list: "W1: before - scene.png"
+_STEP = re.compile(r"(?:step|schritt|ステップ|手順|段|步骤|步驟|단계|चरण)\s*\d")
 
 
 def plain(text):
@@ -56,22 +59,25 @@ def plain(text):
 
 
 def window_number(text):
-    """The number in W2, w2, #2, 2, "window 2" or "窓2"; ``None`` when *text* is not a number of a window."""
+    """The number in W2, W2:, #2, 2, "window 2", "窓2" or "W2: before - scene.png"; ``None`` when *text* is not called like a window."""
     if isinstance(text, bool) or text is None:
         return None
     if isinstance(text, int):
         return text
-    found = _NUMBER.match(plain(text))
+    found = _NUMBER.match(plain(text)) or _TITLE.match(plain(text))
     return int(found.group(1)) if found else None
 
 
 def good_name(name):
-    """A name for a window, checked: it must not look like a number, or it would stand for two windows."""
+    """A name for a window, checked: it must not look like a number, or it would stand for two windows. A colon at its end is dropped."""
     text = " ".join(str(name).split())
-    if not text:
-        raise ValueError("a window needs a name, for example before")
     if window_number(text) is not None:
         raise ValueError("%s cannot be a name: it looks like the number of a window (W1, W2, ...); give a word such as before" % text)
+    text = text.rstrip(":： ")
+    if not text:
+        raise ValueError("a window needs a name, for example before")
+    if _STEP.match(plain(text)):
+        raise ValueError("%s cannot be the name of a window: it looks like a step of the processing; give a word such as before" % text)
     if plain(text) in ("all", "*", "every", "everything", *CLIENT_WORDS):
         raise ValueError("%s cannot be the name of a window: it stands for %s" % (
             text, "the conversation" if plain(text) in CLIENT_WORDS else "every window"))
@@ -92,7 +98,7 @@ RESERVED = frozenset(("screens", "default", "fullseye"))
 
 def good_client(name):
     """A name for a conversation (it stands in front of the number: "[Qwen] W1"), checked."""
-    text = " ".join(re.sub(r"[\[\]]", " ", str(name)).split())
+    text = " ".join(re.sub(r"[\[\]]", " ", str(name)).split()).rstrip(":： ")
     text = re.sub(r"\s+(\d+)$", r"\1", text)                    # "inspection 2" would look like the number of the window
     if not text or not any(c.isalpha() for c in text):
         raise ValueError("a conversation needs a name with letters, for example inspection A")
@@ -106,9 +112,10 @@ def good_client(name):
 
 
 def window_word(text):
-    """*text* as it may be sent for a window: a number, "Qwen W1" or a name. ``ValueError`` when it can be none of them."""
-    if window_number(text) is not None or re.search(r"\s[w#]?\d+$", plain(text)):
-        return str(text)
+    """*text* as it may be sent for a window: a number, "Qwen W1", a name, or copied from a title ("[Qwen] W1: before - scene.png",
+    "before - scene.png"). ``ValueError`` when it can be none of them."""
+    if window_number(text) is not None or re.search(r"\s[w#]?\d+\s*(?:[:=].*)?$|^\[.*\]| - ", plain(text)):
+        return str(text)                                         # the viewer knows the windows
     return good_name(text)
 
 
@@ -514,7 +521,7 @@ def show(x, title=None, *, window=None, place=None, screen=None, zoom=None, at=N
         Text for the title of the window.
     window : str, optional
         Name of the window, "main" when left out. Every name is a window of its own: ``show(a, window="before", place="left")``,
-        ``show(b, window="after", place="right")``. The title bar shows number and name ("W2  before"); both work here.
+        ``show(b, window="after", place="right")``. The title bar shows number and name ("W2: before"); both work here.
     place : str or four numbers, optional
         left, right, top, bottom, top-left, top-right, bottom-left, bottom-right, center, full, or x, y, width, height in pixels of
         the desktop or as fractions 0..1 of the free area. Left out: where it covers no other window.
@@ -649,15 +656,16 @@ class Steps:
         self.every, self.speak = word in ("steps", "step", "all"), speak
         self.options = {"title": title, "window": window, "place": place, "screen": screen, "server": server,
                         "run": "%d-%d" % (os.getpid(), time.time_ns()) if self.every else None}
-        self.count, self.missing, self.answer, self.last = 0, [], None, 0.0
+        self.count, self.seen, self.missing, self.answer, self.last = 0, 0, [], None, 0.0
         self.names, self.result, self.rank = [], None, 0
         self.asked = True                                        # False: only the steps show_image are shown, not the result
 
     def add(self, value, label, **options):
-        """*value* after the next step; *label* is the name of the op with its values ("input" for the first)."""
-        text = "%d %s" % (self.count, label) if self.every else label
-        self.count += 1
-        self.names += [] if label.startswith("input") else [label]
+        """*value* after the next step; *label* is the name of the op with its values ("input" for what goes in: it has no number)."""
+        first = label.startswith("input")
+        self.count += not first
+        text = "step %d: %s" % (self.count, label) if self.every and not first else label
+        self.names += [] if first else [label]
         rank = picture_rank(value)
         if not rank or rank < self.rank:                         # a number, or points after a picture
             self.missing.append("%s gives %s, no picture" % (text, _called(value)))
@@ -697,6 +705,7 @@ class Steps:
             return
         self.options["place"] = None                             # the place is asked for once
         self.last, self.answer = time.monotonic(), answer
+        self.seen += text.startswith("step ")
 
     def done(self):
         """The answer for the whole processing."""
@@ -707,7 +716,7 @@ class Steps:
         else:
             answer = Answer(self.answer)
             if self.every:
-                answer["steps"] = self.count - len(self.missing)
+                answer["steps"] = self.seen
             if self.missing:
                 answer["steps_without_picture"] = self.missing
         if self.speak:
@@ -911,14 +920,13 @@ def sentence(answer):
         return list_text(answer)
     text = []
     size = " (%d x %d, %s)" % (*answer["picture"], answer["type"]) if answer.get("picture") else ""
-    name = one_line(answer.get("title") or "the picture")
     if "shown" in answer:
         if answer["shown"]:
-            opening = "window %s %s is opening, the picture comes in a moment: %s%s."
-            text.append(("shown in window %s %s: %s%s." if answer["shown"] is True else opening)
-                        % (answer.get("window", ""), answer.get("name", ""), name, size))
+            text.append(("shown in window %s: %s%s." if answer["shown"] is True else "window %s: %s%s is opening, the picture comes in a moment.")
+                        % (answer.get("window", ""), window_words({"name": answer.get("name"), "title": answer.get("title")}), size))
             if answer.get("steps"):
-                text.append("%d steps; the arrow keys and the strip in the window go through them." % answer["steps"])
+                text.append("%d step%s; the arrow keys and the strip in the window go through the pictures."
+                            % (answer["steps"], "" if answer["steps"] == 1 else "s"))
         else:
             where = ("; %s" % answer["hint"] if answer.get("hint") else "; the file is %s" % answer["file"] if answer.get("file")
                      else '; save it with fullseye.write_image("result.png", image)' if answer.get("picture") else "")
@@ -928,7 +936,7 @@ def sentence(answer):
         if answer.get("remark"):
             text.append("Not done: %s." % answer["remark"])
         if answer.get("left_out"):
-            text.append("The first %d steps are no longer kept (at most 20)." % answer["left_out"])
+            text.append("The first %d pictures are no longer kept (at most 20)." % answer["left_out"])
         if answer.get("steps_without_picture"):
             text.append("Without a picture: %s." % "; ".join(answer["steps_without_picture"][:5]))
     elif answer.get("reason"):

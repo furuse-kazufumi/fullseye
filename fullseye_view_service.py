@@ -344,7 +344,7 @@ def serve(endpoint):
             self.setIconSize(self.SIZE)
             self.ensurePolished()
             metrics = self.fontMetrics()                         # two lines: "median a=0.2 b=0.5" and "median a=0.8 b=0.5" differ inside
-            grid = QtCore.QSize(max(112, metrics.horizontalAdvance("median a=0.25") + 16), self.SIZE.height() + 2 * metrics.lineSpacing() + 14)
+            grid = QtCore.QSize(max(112, metrics.horizontalAdvance("step 10: median") + 18), self.SIZE.height() + 2 * metrics.lineSpacing() + 14)
             self.setGridSize(grid)
             self.setUniformItemSizes(True)
             self.setWordWrap(False)
@@ -526,11 +526,15 @@ def serve(endpoint):
             """The title begins with what the person can say to the agent: the client, the number and the name."""
             self.name = name
             self.setWindowTitle(self.called().replace("[*]", "[*][*]"))   # "[*]" alone is a sign of its own for Qt
-            words = "[%s] W%d  %s" % (self.conversation.name, self.number, name if len(name) <= 24 else name[:23] + "…")
+            words = "[%s] W%d: %s" % (self.conversation.name, self.number, name if len(name) <= 24 else name[:23] + "…")
             self.badge.setText('<span style="color:%s">&#9679;</span> %s' % (self.conversation.color, html.escape(words)))
 
+        def words(self):
+            """What the title says after the number: "before - scene.png"."""
+            return window_words({"name": self.name, "shows": self.what})
+
         def called(self):
-            return "[%s] W%d  %s" % (self.conversation.name, self.number, window_words({"name": self.name, "shows": self.what}))
+            return "[%s] W%d: %s" % (self.conversation.name, self.number, self.words())
 
         def turn_to(self, index):
             """Back and forth through the last results; zoom and position stay."""
@@ -572,7 +576,7 @@ def serve(endpoint):
             dialog = QtWidgets.QInputDialog(self)
             dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
             dialog.setWindowTitle(tr("Rename the conversation") if client else tr("Rename"))
-            dialog.setLabelText("[%s]" % self.conversation.name + ("" if client else " W%d" % self.number))
+            dialog.setLabelText("[%s]" % self.conversation.name + ("" if client else " W%d:" % self.number))
             dialog.setTextValue(self.conversation.name if client else self.name)
 
             def take(text):
@@ -594,7 +598,7 @@ def serve(endpoint):
                 self.conversation.clicked = None
             if self.conversation.windows.pop(self.number, None) is not None:
                 if not self.by_call:
-                    self.conversation.closed.append("W%d %s" % (self.number, self.name))
+                    self.conversation.closed.append("W%d: %s" % (self.number, self.name))
                 if self.pane is not None:
                     self.pane.release()
                 self.results.clear()
@@ -662,11 +666,12 @@ def serve(endpoint):
                 window.name_it(window.name)
 
         def named(self, name):
-            """The window with this number or exactly this name, or ``None``."""
+            """The window with this number or exactly this name (or all of its title after the number), or ``None``."""
             number = window_number(name)
             if number is not None:
                 return self.windows.get(number)
-            return next((w for w in self.windows.values() if plain(w.name) == plain(name)), None)
+            name = plain(name).rstrip(": ")
+            return next((w for form in (lambda w: w.name, Window.words) for w in self.windows.values() if plain(form(w)) == name), None)
 
         def rename(self, window, name):
             name = good_name(name)
@@ -676,7 +681,7 @@ def serve(endpoint):
             window.name_it(name)
 
         def titles(self, windows=None):
-            return ", ".join("W%d %s" % (w.number, w.name) for w in (self.windows.values() if windows is None else windows)) or "none"
+            return ", ".join("W%d: %s" % (w.number, w.name) for w in (self.windows.values() if windows is None else windows)) or "none"
 
     class Service(QtCore.QObject):
         def __init__(self):
@@ -1082,7 +1087,7 @@ def serve(endpoint):
             from PIL import PngImagePlugin  # noqa: F401 - for save and copy
             window = Window(Conversation("", "Fullseye", COLORS[0]), "main", 0)
             try:
-                window.add({"kind": "picture", "label": "0 Aa あ漢字 한 हि", "arrays": [np.zeros((48, 64), np.uint8)],
+                window.add({"kind": "picture", "label": "step 1: Aa あ漢字 한 हि", "arrays": [np.zeros((48, 64), np.uint8)],
                             "meta": {"type": "uint8", "low": 0, "high": 255, "note": "あ"}}, 0, "", None)
                 window.resize(640, 640)
                 window.winId()
