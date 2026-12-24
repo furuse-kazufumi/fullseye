@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_nir_silicon_transmission, poc_optics_drawings, poc_pocket_interreflection, studio_raytrace_scene, vision_layout_from_catalog]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # scene_box — OPTICS `scene` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.scene_box(center_mm, half_size_mm, material=None) -> 'dict'` (実装を直接呼ぶなら `import optscene; optscene.scene_box(center_mm, half_size_mm, material=None) -> 'dict'`、台帳から引くなら `opsoptics.get("scene_box")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.scene_box(center_mm, half_size_mm, material: 'dict | None' = None) -> 'dict'` (実装を直接呼ぶなら `import optscene; optscene.scene_box(center_mm, half_size_mm, material: 'dict | None' = None) -> 'dict'`、台帳から引くなら `opsoptics.get("scene_box")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

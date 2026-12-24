@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [annotate_gallery, poc_air_hockey_intercept, poc_ball_bounce, poc_kendama, poc_table_tennis_bounce, poc_ttc_rss, poc_world_terrain]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # crosshair — ANNOTATE `pointer` op
@@ -27,8 +27,8 @@ xy : (x, y)
     交点。
 gap : int
     中心を空ける半径 [px] (0 で全通し)。
-extent : int or None
-    中心からの腕の長さ[px]。None なら画像の端まで。
+extent : float or None
+    中心からの腕の長さ[px]。None なら画像の端まで。 / Arm length in pixels, or to the edge.
 
 Raises
 ------

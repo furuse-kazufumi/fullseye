@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_symbol_part_dpm]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # qr_encode — SYMBOL `datacode2d` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.qr_encode(text, ec_level='M', version=None, mask=None, mode=None) -> 'dict'` (実装を直接呼ぶなら `import qrsym; qrsym.qr_encode(text, ec_level='M', version=None, mask=None, mode=None) -> 'dict'`、台帳から引くなら `opssymbol.get("qr_encode")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.qr_encode(text: 'str', ec_level='M', version=None, mask=None, mode: 'str | None' = None) -> 'dict'` (実装を直接呼ぶなら `import qrsym; qrsym.qr_encode(text: 'str', ec_level='M', version=None, mask=None, mode: 'str | None' = None) -> 'dict'`、台帳から引くなら `opssymbol.get("qr_encode")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

@@ -863,7 +863,7 @@ def quat_color_rotate(qimage, axis_rgb, angle_rad) -> np.ndarray:
     return out
 
 
-def quat_color_filter(qimage, direction_rgb, mode) -> np.ndarray:
+def quat_color_filter(qimage, direction_rgb, mode: str) -> np.ndarray:
     """Keep or remove one colour direction, exactly. → (H, W, 4).
 
     ``mode="remove"`` returns ``v - (v.g) g`` for the unit RGB direction ``g``:

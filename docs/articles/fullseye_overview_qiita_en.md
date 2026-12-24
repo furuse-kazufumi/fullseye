@@ -1748,7 +1748,7 @@ Every number burnt into a figure was measured by actually calling `optics` / `vi
 
 ![The one road from design to verdict](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/media/wingopt_pipeline_flow.gif)
 
-*↑ **The one road from design to verdict** — 6 steps, "design → limit → virtual part → capture → inspect → verdict", cut into frames you can stop on 1 at a time. Fixing the system fixes **16.264 µm/pixel**, out of which comes an optical limit of **32.53 µm** (sampling-bound); a 120 µm scratch is then 7.38 pixels, and at the end an IoU of **0.4228** calls it detected — the scoring works because **the ground-truth mask does not move when the capture blurs it** (the verdict is `marginal`). Ops used: `system_geometry`, `resolving_power`, `system_feasibility`, `surface_texture`, `defect_scratch`, `composite_defect`, `defect_stats`, `image_formation`, `draw_polyline`, `draw_circle`.*
+*↑ **The one road from design to verdict** — 6 steps, "design → limit → virtual part → capture → inspect → verdict", cut into frames you can stop on 1 at a time. Fixing the system fixes **16.264 µm/pixel**, out of which comes an optical limit of **32.53 µm** (sampling-bound); a 120 µm scratch is then 7.38 pixels, and at the end an IoU of **0.4094** calls it detected — the scoring works because **the ground-truth mask does not move when the capture blurs it** (the verdict is `marginal`). Ops used: `system_geometry`, `resolving_power`, `system_feasibility`, `surface_texture`, `defect_scratch`, `composite_defect`, `defect_stats`, `image_formation`, `draw_polyline`, `draw_circle`.*
 
 <small>A single frame still reads (still thumbnail: [wingopt_pipeline_flow_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_pipeline_flow_thumb.jpg)). 6 frames / 700 ms per frame / 940×514 px / 0.30 MB.</small>
 
@@ -1758,7 +1758,7 @@ Every number burnt into a figure was measured by actually calling `optics` / `vi
 
 *↑ **A sample book of the defect generator** — 5 defect kinds (scratch / pits / crack / blob / composite) captured through the same system (**16.264 µm/pixel**); the left column is what the camera sees, the right column is the **pixel-exact ground-truth mask**. The mask is built from the geometry *before* capture, so blur never moves the truth and **there is no annotation work at all** — the mask areas measure 682 / 949 / 441 / 2318 / 1749 pixels row by row, and the optical limit is 32.53 µm (sampling-bound). Ops used: `defect_scratch`, `defect_pits`, `defect_crack`, `defect_blob`, `surface_texture`, `composite_defect`, `defect_stats`, `image_formation`.*
 
-<small>Click for full size (998×882 px / 146 kB).</small>
+<small>Click for full size (998×882 px / 149 kB).</small>
 
 ## The limits change places
 
@@ -1812,9 +1812,9 @@ Every number burnt into a figure was measured by actually calling `optics` / `vi
 
 ![Killing the shine on metal with polarisation](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/media/wingopt_polarizer.gif)
 
-*↑ **Killing the shine on metal with polarisation** — the specular reflection (fully polarised) goes through a Jones matrix, the diffuse reflection (unpolarised) through a Mueller matrix, and the analyser turns from 0° to 180°. By Malus's law the transmitted specular intensity runs **1.0000 → 0.0000 (exactly 0)** while the diffuse component stays at 0.5 regardless of angle — clipped pixels fall from **18.14 % to 0.00 %**, and the scratch that was drowning in the glare recovers from an IoU of **0.140 to 0.787**, which turns it into a detection. Ops used: `jones_element`, `jones_apply`, `stokes_from_jones`, `mueller_element`, `mueller_apply`, `defect_scratch`, `surface_texture`, `image_formation`, `draw_circle`.*
+*↑ **Killing the shine on metal with polarisation** — the specular reflection (fully polarised) goes through a Jones matrix, the diffuse reflection (unpolarised) through a Mueller matrix, and the analyser turns from 0° to 180°. By Malus's law the transmitted specular intensity runs **1.0000 → 0.0000** while the diffuse component stays at 0.5. The clipped-pixel share is **0.00 % at 0° and 0.00 % at 90°**. The scratch IoU rises from **0.139 to 0.787**. Ops used: `jones_element`, `jones_apply`, `stokes_from_jones`, `mueller_element`, `mueller_apply`, `defect_scratch`, `surface_texture`, `image_formation`, `draw_circle`.*
 
-<small>A single frame still reads (still thumbnail: [wingopt_polarizer_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_polarizer_thumb.jpg)). 31 frames / 10 fps / 1000×492 px / 2.65 MB.</small>
+<small>A single frame still reads (still thumbnail: [wingopt_polarizer_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_polarizer_thumb.jpg)). 31 frames / 10 fps / 1000×492 px / 2.63 MB.</small>
 
 ## Thin lens / the ABCD matrix
 
@@ -1828,7 +1828,7 @@ Every number burnt into a figure was measured by actually calling `optics` / `vi
 
 [![A map of the detection limit](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/wingopt_detect_map_thumb.jpg)](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/wingopt_detect_map.png)
 
-*↑ **A map of the detection limit** — measure the detection rate over the plane of defect size (horizontal, logarithmic) against contrast (vertical) and **the optical limit of 32.53 µm (sampling-bound) stands still as a vertical line**, while the actual detection boundary (the white line = the measured 50 % contour) moves from 53.2 to 27.7 µm on contrast alone. At a contrast of 0.06 it takes 53 µm (1.64x the limit); raise the contrast to 0.40 and 28 µm (0.85x) is enough — in 4 of the 13 rows the boundary comes out **to the left** of the limit (detection here is a hit test at IoU ≥ 0.1, not resolution: not "resolved into two separate pixels"). **The right-hand side is not a lens problem**. Ops used: `render_part`, `system_geometry`, `resolving_power`, `draw_polyline`, `draw_line`.*
+*↑ **A map of the detection limit** — measure the detection rate over the plane of defect size (horizontal, logarithmic) against contrast (vertical) and **the optical limit of 32.53 µm (sampling-bound) stands still as a vertical line**, while the actual detection boundary (the white line = the measured 50 % contour) moves from 53.2 to 27.7 µm on contrast alone. At a contrast of 0.06 it takes 53 µm (1.64x the limit); raise the contrast to 0.40 and 28 µm (0.85x) is enough — in 2 of the 13 rows the boundary comes out **to the left** of the limit (detection here is a hit test at IoU ≥ 0.1, not resolution: not "resolved into two separate pixels"). **The right-hand side is not a lens problem**. Ops used: `render_part`, `system_geometry`, `resolving_power`, `draw_polyline`, `draw_line`.*
 
 <small>Click for full size (1028×488 px / 40 kB).</small>
 
@@ -1836,9 +1836,9 @@ Every number burnt into a figure was measured by actually calling `optics` / `vi
 
 ![What changing the illumination lets you see](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/media/wingopt_illumination.gif)
 
-*↑ **What changing the illumination lets you see** — the same 60 µm scratch, same geometry, shown bright-field style (a dark scratch on a bright surface) beside dark-field style (a glowing scratch on a dark ground), sweeping the contrast. Bright-field style reaches 50 % detection at |contrast| **0.044**, dark-field style at **0.018**, and both clear the 32.53 µm optical limit with room to spare — **the difference is not the lens, it is the presentation** (this is `defectgen`'s appearance model, that is, a sign and an exposure, not a light-transport calculation for a ring light). Ops used: `render_part`, `defect_scratch`, `image_formation`, `draw_polyline`.*
+*↑ **What changing the illumination lets you see** — the same 60 µm scratch, same geometry, shown bright-field style (a dark scratch on a bright surface) beside dark-field style (a glowing scratch on a dark ground), sweeping the contrast. Bright-field style reaches 50 % detection at |contrast| **0.048**, dark-field style at **0.018**, and both clear the 32.53 µm optical limit with room to spare — **the difference is not the lens, it is the presentation** (this is `defectgen`'s appearance model, that is, a sign and an exposure, not a light-transport calculation for a ring light). Ops used: `render_part`, `defect_scratch`, `image_formation`, `draw_polyline`.*
 
-<small>A single frame still reads (still thumbnail: [wingopt_illumination_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_illumination_thumb.jpg)). 33 frames / 10 fps / 1000×502 px / 0.30 MB.</small>
+<small>A single frame still reads (still thumbnail: [wingopt_illumination_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_illumination_thumb.jpg)). 33 frames / 10 fps / 1000×502 px / 0.32 MB.</small>
 
 ## Pixel pitch and sampling
 
@@ -1846,7 +1846,7 @@ Every number burnt into a figure was measured by actually calling `optics` / `vi
 
 *↑ **Pixel pitch and sampling** — hold a 130 µm scratch fixed and coarsen only the pixel pitch: the defect **drops below 2 pixels at a pitch of 13.79 µm** (the Nyquist boundary), while measured 50 % detection survives to a pitch of **15.02 µm**. The zoom is nearest-neighbour, so **the squares you see are the real pixels** — no interpolation was added to make them look smooth. Ops used: `render_part`, `system_geometry`, `resolving_power`, `draw_polyline`.*
 
-<small>A single frame still reads (still thumbnail: [wingopt_pixel_pitch_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_pixel_pitch_thumb.jpg)). 40 frames / 10 fps / 1000×502 px / 0.58 MB.</small>
+<small>A single frame still reads (still thumbnail: [wingopt_pixel_pitch_thumb.jpg](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/thumbs/wingopt_pixel_pitch_thumb.jpg)). 40 frames / 10 fps / 1000×502 px / 0.60 MB.</small>
 
 ---
 
@@ -1854,19 +1854,19 @@ Every number burnt into a figure was measured by actually calling `optics` / `vi
 
 | Exhibit | Format | Pixels | Frames | Size | SHA-256 (first 16) |
 |---|---|---|---|---|---|
-| The one road from design to verdict | GIF | 940×514 | 6 | 303 kB | `46c1de110827b53c` |
-| A sample book of the defect generator | PNG | 998×882 | 1 | 146 kB | `c732c5100726f75c` |
+| The one road from design to verdict | GIF | 940×514 | 6 | 302 kB | `4288d245eb6fdabc` |
+| A sample book of the defect generator | PNG | 998×882 | 1 | 149 kB | `d8692216160280f2` |
 | The limits change places | GIF | 1000×474 | 42 | 459 kB | `353cbabaa24686ab` |
 | The cos⁴ law of relative illumination | GIF | 1000×494 | 36 | 1661 kB | `50142cb5931e55a0` |
 | The diffraction-limited MTF | GIF | 1000×536 | 34 | 991 kB | `b52ec1dd5cf66bd8` |
 | Depth of field and the circle of confusion | GIF | 1000×496 | 37 | 439 kB | `0f2b9c69b1bb6dc5` |
 | Lateral resolution against depth of field | GIF | 1000×548 | 43 | 327 kB | `b89bed20b13b8978` |
 | The Airy pattern and the Rayleigh criterion | GIF | 1000×516 | 33 | 2312 kB | `5d8a032aef0b8560` |
-| Killing the shine on metal with polarisation | GIF | 1000×492 | 31 | 2651 kB | `7201c5f510b43e36` |
+| Killing the shine on metal with polarisation | GIF | 1000×492 | 31 | 2627 kB | `962a9e3e1670e5cf` |
 | Thin lens / the ABCD matrix | GIF | 1000×474 | 39 | 533 kB | `9b69c483a02265f2` |
-| A map of the detection limit | PNG | 1028×488 | 1 | 40 kB | `81b870b0b2bbbd90` |
-| What changing the illumination lets you see | GIF | 1000×502 | 33 | 297 kB | `9de5ff51d03720e0` |
-| Pixel pitch and sampling | GIF | 1000×502 | 40 | 577 kB | `54e2158fdb88a94a` |
+| A map of the detection limit | PNG | 1028×488 | 1 | 40 kB | `a531d8e11f25b9f9` |
+| What changing the illumination lets you see | GIF | 1000×502 | 33 | 315 kB | `7d0793c0db4827e6` |
+| Pixel pitch and sampling | GIF | 1000×502 | 40 | 602 kB | `b4e60a7915756fc8` |
 
 ### The Signal, Acoustics and 1-D Wing — Hearing the Fault in a Waveform
 

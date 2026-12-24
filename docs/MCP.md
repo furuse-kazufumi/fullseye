@@ -25,7 +25,7 @@ wheel ではノート本文の代わりに同梱の Studio help HTML(`studio_ass
 複製なので**ずれる**。`py -3.11 tools/regen_all.py --check`(CI で回る)と
 `tests/test_mcp_server.py` が「複製 = 正本」を件数ごと数え、`tests/test_mcp_wheel.py`
 (`FULLSEYE_WHEEL_GATE=1` で有効)が wheel を建てて別 venv に入れ、リポジトリの外の cwd から
-起動して索引 1,942 / ノート 1,942 が返ることを配布物の側で数える。
+起動して、索引とノートの件数が checkout の正本(`docs/OP_INDEX.json` と `fullseye/data/OP_NOTES.json` の `n_ops`)と同じだけ返ることを配布物の側で数える。
 
 ## Claude Code への登録
 
@@ -46,6 +46,24 @@ safe path の `-P` を付けて登録する:
 裸の `python -m fullseye.mcp` は登録に使わない。MCP 側は、`-m` で実行された package が cwd / `PYTHONPATH` を問わず
 installed wheel または PEP 610 editable install の場所と一致しなければ起動を拒否する。ただし Python が最初に完全な偽
 `fullseye/` を選んだ場合、そのコードは MCP 側の検査より先に実行される。このため `fullseye-mcp` と `-P` のどちらかが入口である。
+
+### ほかの MCP クライアント(Qwen Code・Gemini CLI・Codex CLI・Cursor・VS Code・Copilot CLI)
+
+`fullseye guide --mcp-config <client>` が、それを実行した Python を絶対パスで指すサーバの項目を出す
+(`<python の絶対パス> -P -m fullseye.mcp` の形)。`<client>` は `generic`・`qwen`・`claude`・`gemini`・`cursor`・
+`vscode`・`copilot-cli`・`codex` のどれか(`codex` は `[mcp_servers.fullseye]` の TOML、ほかは JSON)。Fullseye を入れた
+Python で実行し、出た `fullseye` の項目をクライアントの設定ファイルに足して(既にある項目は残す)、クライアントを起動し直す。
+
+```
+fullseye guide --mcp-config qwen         # JSON(~/.qwen/settings.json の mcpServers へ)
+fullseye guide --mcp-config codex        # TOML(~/.codex/config.toml へ)
+python -m fullseye guide --mcp-config cursor   # コマンドが PATH に無い時
+```
+
+クライアントごとの登録・確認のコマンド、読む設定ファイル、公式文書は `fullseye guide` の「MCP クライアントを接続する」の段にある
+(AI エージェントに渡す Markdown は `fullseye guide --for-llm`)。リポジトリで共有するファイル(`.mcp.json`・`.cursor/mcp.json`)には
+この PC の絶対パスを commit しない。手元の画像を読ませる `FULLSEYE_MCP_ROOT` は、サーバの項目の `env` に書く
+(クライアントはシェルの環境変数を渡さずにサーバを起動することがある)。
 
 ### 脅威の範囲 / Threat scope
 
@@ -142,9 +160,13 @@ asyncio.run(main())
   (`FULLSEYE_MCP_ROOT`)や、checkout を読ませる `PYTHONPATH` は `env=` に書く。書かないとサーバはそれを知らずに起動する。
 - `py -3.11 -m fullseye.mcp` が読む fullseye が 1.1.0 以前だと、改行区切りの initialize に応えず、クライアントは
   時間切れか `Connection closed` で終わる。どの木を読んでいるかは `py -3.11 -c "import fullseye; print(fullseye.__file__)"`。
-- Claude Desktop の `claude_desktop_config.json` に書く形は、上と同じ command・args・env:
-  `{"mcpServers": {"fullseye": {"command": "fullseye-mcp", "args": [], "env": {"PYTHONUTF8": "1"}}}}`
-  (この形を Claude Desktop の実物では確かめていない。確かめたのは公式クライアントで、同じ command・args・env)。
+- Claude Desktop の `claude_desktop_config.json` には、`fullseye setup` と同じくサーバを**絶対パス**で書く。
+  裸の `fullseye-mcp` は、環境を activate していないクライアントの PATH では見つからない(1.3.1 で登録の形を絶対パスにそろえた):
+  `{"mcpServers": {"fullseye": {"command": "<fullseye-mcp の絶対パス>", "args": [], "env": {"PYTHONUTF8": "1"}}}}`
+  console script が無い環境では `"command": "<python の絶対パス>", "args": ["-P", "-m", "fullseye.mcp"]`。
+  `fullseye guide --mcp-config claude` を Fullseye を入れた Python で実行すると、この後者の形を、その Python の絶対パス入りで出す
+  (`"type": "stdio"` 付き。`env` は自分で足す)。
+  (この形を Claude Desktop の実物では確かめていない。確かめたのは公式クライアントで、同じ args・env)。
 
 ## MCP から実行できる op と、実行できない op
 
@@ -184,34 +206,37 @@ asyncio.run(main())
 ## 最小プロファイルは11道具(opはデータとして検索する)
 
 op はデータで、tool は「探す・読む・読み込む・走らせる・観察する」の数個だけ。
-tool を 1,942 個並べると LLM の文脈を食い潰す(TheMCPCompany の実測: 18,000 tool は
+op を 1 つずつ tool にして数千個(索引の op の数)並べると LLM の文脈を食い潰す(TheMCPCompany の実測: 18,000 tool は
 retrieval 無しでは使えない)。
+既定(`full`)は下の表の全部、「最小」欄に ✓ のある 11 道具が最小プロファイル(`tools/list` に `{"profile":"minimal"}`、
+または `FULLSEYE_MCP_PROFILE=minimal`)。最小では `fullseye_apply` も出ないので、1 段でも `fullseye_pipeline` で走らせる。
 
-| tool | 何をするか |
-|---|---|
-| `fullseye_search_ops` | 名前・HALCON 名・カテゴリ・次元の部分一致。返り値の `sources` が出どころ(index / registry / ledger / note / facade)、`by_sources` が層別の内訳 |
-| `fullseye_find_ops` | やりたいことの言葉で探す。候補ごとに loader + pipeline の次呼び出し骨格を返す。直接0件なら業務表現の英語候補と型同義語で再検索し、`retry_queries` / `retry_ops` を同じ応答に載せる。`limit`(既定 7)は提案の総数: レシピは最大 `find_ops_recipe_max`(2)件で op の枠を必ず 1 つ残し、残りが op。limit を増やして op が減ることはない |
-| `fullseye_plan` | have・want・goalから型付きDAGを返す。「暗い欠陥」「照明むら」「細い傷」等がop説明に一致したときは、`evidence` に一致語・op・説明・固定加点を返す |
-| `fullseye_describe` | sort・op・族を1件だけ説明する |
-| `fullseye_op_cards` | 候補 op の短いカードを token 予算内で返す。カードの途中では切らない |
-| `fullseye_suggest_pipeline` | 検索候補が一意なときだけ、カードと検証済み一段pipeline案を一手で返す。曖昧なら`candidate_not_unique`で選ばない |
-| `fullseye_validate_pipeline` | op 名、型連鎖、a/b の範囲、段数を実行せず検査し、段番号つきの理由と候補を返す |
-| `fullseye_op_help` | op の知識層ノート(使い方・つまみ a/b の実効・HALCON 相当)+ 生成済みで実行が検証された図を `resource_link` で |
-| `fullseye_catalog_coverage` | カタログ 5 層の交差。検索がどれだけの機能を見えているか |
-| `fullseye_list_samples` | `samples` = 同梱サンプル(来歴・ライセンスつき)、`files` = 作業場所(`FULLSEYE_MCP_ROOT`)の読める画像の名前(根からの相対名、根の直下と 1 段下まで、`.` で始まる名前は出さない、最大 200 件)。どちらも `load_image` の `path` にそのまま渡せる。ホストのパスは出さない |
-| `fullseye_load_image` | 画像 → ハンドル。画素は返さず、数値統計 + 判定。無い名前・読めない拡張子は、読める名前(作業場所のファイル名と同梱サンプル名)を近い順に 8 件まで添えて断る(根の外のパスには添えない) |
-| `fullseye_load_template` | 位置決め用の登録見本 → ハンドル。`fullseye_pipeline.template_handle`へ明示的に渡す |
-| `fullseye_load_stack` | 複数画像 → `images` / `seq<image>` / `polsweep` の束ハンドル |
-| `fullseye_apply` | ハンドルに op を 1 つ。出力ハンドル + 数値統計 + 判定 + 劣化台帳 |
-| `fullseye_pipeline` | op を順に。段ごとに記録、型連鎖は走らせる前に検査、strict は失敗段で停止 |
-| `fullseye_inspect` | ハンドルの数値統計 + 判定(+ 小図) |
-| `fullseye_fix_text` | 画像の中の文字を「本当はこう書いてあるべき文字列」に合わせて直す。行ごとに `{text, bbox}`、`mode=repair_flagged`(床を超えた字だけ置換、正しい字に触らない)/ `rewrite_line`(行を丸ごと同じ書体で描き直す)。直した画像はハンドル + 全解像度 PNG、報告に `status` / `reason_code` / `mismatch`(typo か unrelated = 元の字が指示と無関係な疑い)。検証を通らない置換は元に戻す |
-| `fullseye_import_json` | 型付きの値を **JSON 封筒で引数に受け取り**、以後の op が使えるハンドルにする。`json`(文字列)か `envelope`(オブジェクト)のどちらか一方。配列 sort(image / color / region / points / matrix …)はハンドルに、feature / contour / table は値を返す。壊れた封筒・未知 sort は `-32602` |
-| `fullseye_export_json` | ハンドルの中身を **JSON 封筒で持ち出す**。`structuredContent` に `fullseye.from_jsonable` で bit そのまま戻せる封筒、本文に `fullseye.to_markdown` の読める描画。`readable=true` で数をリストに。上限(512 KB)超の大きな画像は `isError` で断る(画像はハンドル/小図で扱う) |
-| `fullseye_write_viewer` | PoC の結果を**自己完結した 1 枚の HTML ビューア**にして書く(タブ・正直なバッジ `passed` / `limit` / `null`・数字・3-D の点群/メッシュ・2-D 動画と時系列・前後の分割・ja/en/zh/tw/ko/de/hi/fr の切り替え)。`spec`(JSON)・`lang`(言語の配列、先頭が既定)・`name`。`spec` は信頼境界で再検証し、形違い・NaN・未知のバッジ/種類・欠けた訳は `-32602`。書き先はサンドボックスだけで、`resource_link` で返す |
-| `fullseye_estimate_distortion` | 本来まっすぐな**線群の点列**(`lines`=`[[x,y],…]` を並べた配列、2 本以上・各線 3 点以上)と 3x3 内部行列 `K` から Brown–Conrady 歪み係数 `dist=[k1,k2,p1,p2,k3]` を推定(plumb-line 法、チェッカー不要)。`radial`=1/2/3、`tangential` 真偽。返す `dist` は `undistort_image` にそのまま渡せる。`lines`/`K` は信頼境界で再検証し、形が違えば `-32602`、推定不能は `isError` |
-| `fullseye_make_task` | **真値付きの課題**を作る(`kind` = 族、`seed`、`params` = 族ごとの難度つまみ)。返すのは入力画像のハンドル・課題文・出力の型と単位・指標と許容範囲・`task_id`。**真値はサーバが持ち、返さない**。同じ `(kind, seed, params)` からは同じ課題・同じ `task_id`。知らない族・つまみ・範囲外は `-32602` |
-| `fullseye_score_pipeline` | `task_id` と `fullseye_pipeline` と同じ形の `stages` を受け、課題の入力で走らせて**真値で採点**する。型の門を先に通し、指標ごとの誤差の大きさ・許容範囲・合否と外れ方の説明を返す(真値と誤差の符号は返さない)。例外・型の不一致・NaN / 空 / 定数の出力・知らない / 期限切れの `task_id` は合格を返さず `reason` を書く |
+| tool | 最小 | 何をするか |
+|---|---|---|
+| `fullseye_search_ops` |  | 名前・HALCON 名・カテゴリ・次元の部分一致。返り値の `sources` が出どころ(index / registry / ledger / note / facade)、`by_sources` が層別の内訳 |
+| `fullseye_find_ops` | ✓ | やりたいことの言葉で探す。候補ごとに loader + pipeline の次呼び出し骨格を返す。直接0件なら業務表現の英語候補と型同義語で再検索し、`retry_queries` / `retry_ops` を同じ応答に載せる。`limit`(既定 7)は提案の総数: レシピは最大 `find_ops_recipe_max`(2)件で op の枠を必ず 1 つ残し、残りが op。limit を増やして op が減ることはない |
+| `fullseye_plan` | ✓ | have・want・goalから型付きDAGを返す。「暗い欠陥」「照明むら」「細い傷」等がop説明に一致したときは、`evidence` に一致語・op・説明・固定加点を返す |
+| `fullseye_describe` | ✓ | sort・op・族を1件だけ説明する |
+| `fullseye_choose` |  | 候補名が揃った後、候補を測定済みの制約(`device`・`batch`・`time_budget_ms`・`exact` など)だけで絞る。未計測の制約は推測で補わず、理由つきで断る。次は `fullseye_op_cards` |
+| `fullseye_op_cards` | ✓ | 候補 op の短いカードを token 予算内で返す。カードの途中では切らない |
+| `fullseye_suggest_pipeline` |  | 検索候補が一意なときだけ、カードと検証済み一段pipeline案を一手で返す。曖昧なら`candidate_not_unique`で選ばない |
+| `fullseye_validate_pipeline` | ✓ | op 名、型連鎖、a/b の範囲、段数を実行せず検査し、段番号つきの理由と候補を返す |
+| `fullseye_op_help` |  | op の知識層ノート(使い方・つまみ a/b の実効・HALCON 相当)+ 生成済みで実行が検証された図を `resource_link` で |
+| `fullseye_catalog_coverage` |  | カタログ 5 層の交差。検索がどれだけの機能を見えているか |
+| `fullseye_list_samples` | ✓ | `samples` = 同梱サンプル(来歴・ライセンスつき)、`files` = 作業場所(`FULLSEYE_MCP_ROOT`)の読める画像の名前(根からの相対名、根の直下と 1 段下まで、`.` で始まる名前は出さない、最大 200 件)。どちらも `load_image` の `path` にそのまま渡せる。ホストのパスは出さない |
+| `fullseye_load_image` | ✓ | 画像 → ハンドル。画素は返さず、数値統計 + 判定。無い名前・読めない拡張子は、読める名前(作業場所のファイル名と同梱サンプル名)を近い順に 8 件まで添えて断る(根の外のパスには添えない) |
+| `fullseye_load_template` | ✓ | 位置決め用の登録見本 → ハンドル。`fullseye_pipeline.template_handle`へ明示的に渡す |
+| `fullseye_load_stack` | ✓ | 複数画像 → `images` / `seq<image>` / `polsweep` の束ハンドル |
+| `fullseye_apply` |  | ハンドルに op を 1 つ。出力ハンドル + 数値統計 + 判定 + 劣化台帳 |
+| `fullseye_pipeline` | ✓ | op を順に。段ごとに記録、型連鎖は走らせる前に検査、strict は失敗段で停止 |
+| `fullseye_inspect` | ✓ | ハンドルの数値統計 + 判定(+ 小図) |
+| `fullseye_fix_text` |  | 画像の中の文字を「本当はこう書いてあるべき文字列」に合わせて直す。行ごとに `{text, bbox}`、`mode=repair_flagged`(床を超えた字だけ置換、正しい字に触らない)/ `rewrite_line`(行を丸ごと同じ書体で描き直す)。直した画像はハンドル + 全解像度 PNG、報告に `status` / `reason_code` / `mismatch`(typo か unrelated = 元の字が指示と無関係な疑い)。検証を通らない置換は元に戻す |
+| `fullseye_import_json` |  | 型付きの値を **JSON 封筒で引数に受け取り**、以後の op が使えるハンドルにする。`json`(文字列)か `envelope`(オブジェクト)のどちらか一方。配列 sort(image / color / region / points / matrix …)はハンドルに、feature / contour / table は値を返す。壊れた封筒・未知 sort は `-32602` |
+| `fullseye_export_json` |  | ハンドルの中身を **JSON 封筒で持ち出す**。`structuredContent` に `fullseye.from_jsonable` で bit そのまま戻せる封筒、本文に `fullseye.to_markdown` の読める描画。`readable=true` で数をリストに。上限(512 KB)超の大きな画像は `isError` で断る(画像はハンドル/小図で扱う) |
+| `fullseye_write_viewer` |  | PoC の結果を**自己完結した 1 枚の HTML ビューア**にして書く(タブ・正直なバッジ `passed` / `limit` / `null`・数字・3-D の点群/メッシュ・2-D 動画と時系列・前後の分割・ja/en/zh/tw/ko/de/hi/fr の切り替え)。`spec`(JSON)・`lang`(言語の配列、先頭が既定)・`name`。`spec` は信頼境界で再検証し、形違い・NaN・未知のバッジ/種類・欠けた訳は `-32602`。書き先はサンドボックスだけで、`resource_link` で返す |
+| `fullseye_estimate_distortion` |  | 本来まっすぐな**線群の点列**(`lines`=`[[x,y],…]` を並べた配列、2 本以上・各線 3 点以上)と 3x3 内部行列 `K` から Brown–Conrady 歪み係数 `dist=[k1,k2,p1,p2,k3]` を推定(plumb-line 法、チェッカー不要)。`radial`=1/2/3、`tangential` 真偽。返す `dist` は `undistort_image` にそのまま渡せる。`lines`/`K` は信頼境界で再検証し、形が違えば `-32602`、推定不能は `isError` |
+| `fullseye_make_task` |  | **真値付きの課題**を作る(`kind` = 族、`seed`、`params` = 族ごとの難度つまみ)。返すのは入力画像のハンドル・課題文・出力の型と単位・指標と許容範囲・`task_id`。**真値はサーバが持ち、返さない**。同じ `(kind, seed, params)` からは同じ課題・同じ `task_id`。知らない族・つまみ・範囲外は `-32602` |
+| `fullseye_score_pipeline` |  | `task_id` と `fullseye_pipeline` と同じ形の `stages` を受け、課題の入力で走らせて**真値で採点**する。型の門を先に通し、指標ごとの誤差の大きさ・許容範囲・合否と外れ方の説明を返す(真値と誤差の符号は返さない)。例外・型の不一致・NaN / 空 / 定数の出力・知らない / 期限切れの `task_id` は合格を返さず `reason` を書く |
 
 小さな LLM は、候補を絞ってから短い説明だけを渡す。推奨順は
 `find_ops / plan → op_cards → validate_pipeline → pipeline`。

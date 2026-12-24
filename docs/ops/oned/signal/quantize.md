@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_cold_chain_excursion, poc_solar_el_inspection]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # quantize — ONED `signal` op
 
 - **データ種**: `signal` → `signal`
-- **呼び出し**: `import fullseye as fs; fs.ledger.quantize(x, bits=8, mode='round', dither=None, seed=0)` (実装を直接呼ぶなら `import dsp; dsp.quantize(x, bits=8, mode='round', dither=None, seed=0)`、台帳から引くなら `ops1d.get("quantize")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.quantize(x, bits=8, mode='round', dither: 'str | None' = None, seed=0)` (実装を直接呼ぶなら `import dsp; dsp.quantize(x, bits=8, mode='round', dither: 'str | None' = None, seed=0)`、台帳から引くなら `ops1d.get("quantize")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

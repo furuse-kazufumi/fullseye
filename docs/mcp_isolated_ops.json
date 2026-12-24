@@ -1,6 +1,8 @@
 {
  "schema": 1,
  "generated_by": "tools/mcp_isolated_probe.py",
+ "generated_date": "2026-12-24",
+ "numpy_version": "2.4.6",
  "limits": {
   "verify_time_s": 5.0,
   "verify_rss_bytes": 1073741824
@@ -16,20 +18,20 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1500,
-  "refused": 1151,
+  "allowed": 1542,
+  "refused": 1124,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
    "io_parameter": 163,
    "mcp_pipeline_failed": 1,
    "memory_limit": 2,
-   "no_sample_input": 27,
+   "no_sample_input": 26,
    "nonfinite_output": 18,
    "output_type_differs_from_declared": 8,
-   "sample_run_failed": 897,
+   "sample_run_failed": 864,
    "time_limit": 8,
-   "unsupported_value": 9
+   "unsupported_value": 16
   }
  },
  "ops": {
@@ -1358,21 +1360,21 @@
    "params": [
     {
      "name": "yaw",
-     "kind": "int",
+     "kind": "number",
      "required": false,
      "unit": null,
      "default": 0
     },
     {
      "name": "pitch",
-     "kind": "int",
+     "kind": "number",
      "required": false,
      "unit": null,
      "default": 0
     },
     {
      "name": "fov",
-     "kind": "int",
+     "kind": "number",
      "required": false,
      "unit": null,
      "default": 90
@@ -2241,7 +2243,7 @@
     },
     {
      "name": "n",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
@@ -2254,7 +2256,7 @@
       "params": {
        "h0": 1.0,
        "e": 1.0,
-       "n": 1.0
+       "n": 1
       }
      }
     ]
@@ -2600,7 +2602,7 @@
    "params": [
     {
      "name": "n_heads",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null,
@@ -2608,7 +2610,7 @@
     },
     {
      "name": "n_kv_heads",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null,
@@ -2641,8 +2643,8 @@
        "have:tokens"
       ],
       "params": {
-       "n_heads": 1.0,
-       "n_kv_heads": 1.0
+       "n_heads": 1,
+       "n_kv_heads": 1
       }
      }
     ]
@@ -3093,6 +3095,13 @@
      ],
      "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
      "default": "cpu"
+    },
+    {
+     "name": "allow_narrow_wedge",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
     }
    ],
    "example": {
@@ -3285,7 +3294,7 @@
     },
     {
      "name": "cd",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 0.4
@@ -3954,7 +3963,7 @@
    "params": [
     {
      "name": "order",
-     "kind": "int",
+     "kind": "number",
      "required": false,
      "unit": null,
      "default": 0
@@ -4564,7 +4573,7 @@
    "params": [
     {
      "name": "index",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
@@ -4578,7 +4587,7 @@
        "have:labels2d"
       ],
       "params": {
-       "index": 1.0
+       "index": 1
       }
      }
     ]
@@ -6082,14 +6091,14 @@
     },
     {
      "name": "width",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
     },
     {
      "name": "height",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
@@ -6101,8 +6110,8 @@
       "op": "carla_intrinsics",
       "params": {
        "fov_deg": 1.0,
-       "width": 1.0,
-       "height": 1.0
+       "width": 1,
+       "height": 1
       }
      }
     ]
@@ -9635,6 +9644,63 @@
    },
    "array_params": []
   },
+  "convex_hull_gap": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "convex_hull_gap",
+   "data": [
+    {
+     "name": "points_a",
+     "sort": "points",
+     "literal": false
+    },
+    {
+     "name": "points_b",
+     "sort": "points",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "tol",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1e-09,
+     "doc": "float"
+    },
+    {
+     "name": "max_iter",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1000,
+     "doc": "int"
+    },
+    {
+     "name": "check",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "lp",
+     "doc": "{\"lp\", \"none\"}"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "convex_hull_gap",
+      "inputs": [
+       "have:points",
+       "have:points"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "convex_mirror_fov": {
    "ledger": [
     "opsdrive",
@@ -12443,7 +12509,7 @@
     },
     {
      "name": "model",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -17476,6 +17542,82 @@
    },
    "array_params": []
   },
+  "edt_jfa": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "edt_jfa",
+   "data": [
+    {
+     "name": "seed_bool",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "edt_jfa",
+      "inputs": [
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "edt_jfa_vector": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "edt_jfa_vector",
+   "data": [
+    {
+     "name": "seed_bool",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "edt_jfa_vector",
+      "inputs": [
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "elastic_deform": {
    "ledger": [
     "ops3d",
@@ -17815,6 +17957,13 @@
      "required": false,
      "unit": null,
      "default": null
+    },
+    {
+     "name": "allow_narrow_wedge",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
     }
    ],
    "example": {
@@ -18820,7 +18969,7 @@
    "params": [
     {
      "name": "n_sources",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null
@@ -19747,7 +19896,7 @@
    "params": [
     {
      "name": "n",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
@@ -19775,7 +19924,7 @@
        "have:points"
       ],
       "params": {
-       "n": 1.0
+       "n": 1
       }
      }
     ]
@@ -19942,6 +20091,13 @@
      ],
      "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
      "default": "cpu"
+    },
+    {
+     "name": "allow_narrow_wedge",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
     }
    ],
    "example": {
@@ -20198,7 +20354,7 @@
      "required": false,
      "unit": null,
      "default": 8,
-     "doc": "段の数。"
+     "doc": "段の数。既定 8、上限は画像辺・``scale_factor``・33 px の patch support"
     },
     {
      "name": "scale_factor",
@@ -20265,7 +20421,7 @@
      "required": false,
      "unit": null,
      "default": 3,
-     "doc": "1 オクターブあたりの尺度の数(Lowe の s、既定 3)。"
+     "doc": "1 オクターブあたりの尺度の数(Lowe の s、既定 3)。最短辺から決める安全上限まで。"
     },
     {
      "name": "sigma",
@@ -20461,14 +20617,14 @@
    "params": [
     {
      "name": "n_core",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.4682
     },
     {
      "name": "n_clad",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.4629
@@ -21010,7 +21166,7 @@
      "required": true,
      "unit": null,
      "default": null,
-     "doc": "int"
+     "doc": "float"
     },
     {
      "name": "connectivity",
@@ -21102,6 +21258,13 @@
      ],
      "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
      "default": "cpu"
+    },
+    {
+     "name": "allow_narrow_wedge",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
     }
    ],
    "example": {
@@ -21113,6 +21276,88 @@
       "op": "filtered_backprojection",
       "inputs": [
        "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "filtered_backprojection_like": {
+   "ledger": [
+    "opstomography",
+    "OPSTOMOGRAPHY"
+   ],
+   "key": "filtered_backprojection_like",
+   "data": [
+    {
+     "name": "sinogram",
+     "sort": "sinogram",
+     "literal": false
+    },
+    {
+     "name": "reference",
+     "sort": "image2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "angles_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": null
+    },
+    {
+     "name": "filter_name",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "ramp"
+    },
+    {
+     "name": "cutoff",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1.0
+    },
+    {
+     "name": "span_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": null
+    },
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "allow_narrow_wedge",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "ellipse_sinogram"
+     },
+     {
+      "op": "filtered_backprojection_like",
+      "inputs": [
+       "stage:1",
+       "have:image"
       ]
      }
     ]
@@ -21497,7 +21742,7 @@
     },
     {
      "name": "nest",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null,
@@ -21671,7 +21916,7 @@
    "params": [
     {
      "name": "chunk",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null,
@@ -22498,7 +22743,7 @@
    "example": {
     "stages": [
      {
-      "op": "vol_nearest_seed_vector",
+      "op": "edt_jfa_vector",
       "inputs": [
        "have:voxel"
       ]
@@ -22580,7 +22825,7 @@
    "example": {
     "stages": [
      {
-      "op": "vol_nearest_seed_vector",
+      "op": "edt_jfa_vector",
       "inputs": [
        "have:voxel"
       ]
@@ -24717,9 +24962,10 @@
    "example": {
     "stages": [
      {
-      "op": "surface_form_error",
+      "op": "match_sh_descriptor",
       "inputs": [
-       "have:image"
+       "have:voxel",
+       "have:voxel"
       ]
      },
      {
@@ -25110,7 +25356,7 @@
    "params": [
     {
      "name": "n",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
@@ -25142,7 +25388,7 @@
      {
       "op": "gauss_cubature",
       "params": {
-       "n": 1.0
+       "n": 1
       }
      }
     ]
@@ -25159,7 +25405,7 @@
    "params": [
     {
      "name": "n",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
@@ -25191,7 +25437,7 @@
      {
       "op": "gauss_quadrature",
       "params": {
-       "n": 1.0
+       "n": 1
       }
      }
     ]
@@ -26056,10 +26302,11 @@
    "params": [
     {
      "name": "name",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
-     "default": null
+     "default": null,
+     "doc": "str or None. Name of the glass / ガラスの名前。"
     }
    ],
    "example": {
@@ -26081,7 +26328,7 @@
    "params": [
     {
      "name": "material_class",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -26716,7 +26963,7 @@
    "params": [
     {
      "name": "n_swaps",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null
@@ -26783,7 +27030,7 @@
    "params": [
     {
      "name": "n",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null
@@ -26968,7 +27215,7 @@
    "params": [
     {
      "name": "k",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
@@ -26982,7 +27229,7 @@
        "have:conn_graph"
       ],
       "params": {
-       "k": 1.0
+       "k": 1
       }
      }
     ]
@@ -27913,7 +28160,7 @@
     },
     {
      "name": "memory_budget",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null
@@ -27986,6 +28233,100 @@
       "inputs": [
        "have:signal",
        "have:signal"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "harris3d_keypoints": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "harris3d_keypoints",
+   "data": [
+    {
+     "name": "vol",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "k",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.005,
+     "doc": "Harris の感度係数(response=\"harris\" 時のみ有効)。3D 密度場では"
+    },
+    {
+     "name": "nms",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 3,
+     "doc": "非最大抑制の立方体窓の一辺(奇数、標準 3 = 3x3x3 近傍)。"
+    },
+    {
+     "name": "topn",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 64,
+     "doc": "応答降順で返す keypoint の最大数。"
+    },
+    {
+     "name": "sigma_i",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1.5,
+     "doc": "構造テンソルの積分窓(gaussian)の標準偏差(voxel)。"
+    },
+    {
+     "name": "response",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "mineig",
+     "doc": "\"mineig\"(既定, 頑健)か \"harris\"。"
+    },
+    {
+     "name": "rel_thresh",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.01,
+     "doc": "応答の閾値 = rel_thresh × 有効領域の最大応答(雑音抑制)。"
+    },
+    {
+     "name": "border",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 2,
+     "doc": "端から border ボクセル以内は検出しない(勾配の端効果を除去)。"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "harris3d_keypoints",
+      "inputs": [
+       "have:voxel"
       ]
      }
     ]
@@ -29236,6 +29577,145 @@
        "have:signal",
        "have:signal",
        "stage:9"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "hough_plane_3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "hough_plane_3d",
+   "data": [
+    {
+     "name": "vol",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "ndir",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 200
+    },
+    {
+     "name": "nd",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 128
+    },
+    {
+     "name": "mc",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "iso",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.5
+    },
+    {
+     "name": "tol",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "hough_plane_3d",
+      "inputs": [
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "hough_sphere_3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "hough_sphere_3d",
+   "data": [
+    {
+     "name": "vol",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "radii",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "mc",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "iso",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.5
+    },
+    {
+     "name": "subvoxel",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": true
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "hough_sphere_3d",
+      "inputs": [
+       "have:voxel"
       ]
      }
     ]
@@ -31241,7 +31721,7 @@
    "params": [
     {
      "name": "nodes",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -31409,7 +31889,7 @@
     },
     {
      "name": "neighbors",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null,
@@ -33295,7 +33775,7 @@
    "params": [
     {
      "name": "value",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
@@ -33309,7 +33789,7 @@
        "have:labels2d"
       ],
       "params": {
-       "value": 1.0
+       "value": 1
       }
      }
     ]
@@ -34085,14 +34565,14 @@
    "params": [
     {
      "name": "maker",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
     },
     {
      "name": "mount",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -34326,14 +34806,14 @@
     },
     {
      "name": "model",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
     },
     {
      "name": "maker",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -35527,14 +36007,14 @@
    "params": [
     {
      "name": "maker",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
     },
     {
      "name": "kind",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -36452,6 +36932,55 @@
    },
    "array_params": []
   },
+  "load_asset": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "load_asset",
+   "data": [],
+   "params": [
+    {
+     "name": "name",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "dims",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "root",
+     "kind": "null",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "paint",
+     "kind": "text_or_number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "load_asset",
+      "params": {
+       "name": "sedan"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "local_min_max_funct_1d": {
    "ledger": [
     "ops1d",
@@ -36627,7 +37156,7 @@
    "params": [
     {
      "name": "n",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
@@ -36655,7 +37184,7 @@
     },
     {
      "name": "seed",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null
@@ -36666,7 +37195,7 @@
      {
       "op": "low_discrepancy",
       "params": {
-       "n": 1.0
+       "n": 1
       }
      }
     ]
@@ -37059,6 +37588,122 @@
    },
    "array_params": []
   },
+  "match_chamfer_3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "match_chamfer_3d",
+   "data": [
+    {
+     "name": "scene",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "template",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "thr",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.3
+    },
+    {
+     "name": "edt",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "scipy"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "match_chamfer_3d",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "match_curvature_3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "match_curvature_3d",
+   "data": [
+    {
+     "name": "scene",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "template",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "mc",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.000625
+    },
+    {
+     "name": "subvoxel",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": true
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "match_curvature_3d",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "match_funct_1d_trans": {
    "ledger": [
     "ops1d",
@@ -37085,6 +37730,194 @@
       "inputs": [
        "have:signal",
        "have:signal"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "match_hough_3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "match_hough_3d",
+   "data": [
+    {
+     "name": "scene",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "template",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "ndir",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 26
+    },
+    {
+     "name": "mc",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.05
+    },
+    {
+     "name": "topk",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "nms",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 3
+    },
+    {
+     "name": "subvoxel",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": true
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "match_hough_3d",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "match_logpolar_z": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "match_logpolar_z",
+   "data": [
+    {
+     "name": "a",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "b",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "project",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "mip"
+    },
+    {
+     "name": "nt",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 360
+    },
+    {
+     "name": "nr",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 192
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "match_logpolar_z",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "match_mip_2d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "match_mip_2d",
+   "data": [
+    {
+     "name": "scene_vol",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "model_vol",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "match_mip_2d",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
       ]
      }
     ]
@@ -37181,6 +38014,122 @@
    },
    "array_params": []
   },
+  "match_sh_descriptor": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "match_sh_descriptor",
+   "data": [
+    {
+     "name": "a",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "b",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "L",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 8
+    },
+    {
+     "name": "nradii",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 12
+    },
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "match_sh_descriptor",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "match_shape_3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "match_shape_3d",
+   "data": [
+    {
+     "name": "vol",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "template",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "mc",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.05
+    },
+    {
+     "name": "subvoxel",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": true
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "match_shape_3d",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "matched_filter_snr": {
    "ledger": [
     "ops1d",
@@ -37229,7 +38178,7 @@
     },
     {
      "name": "template_ref_index",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null,
@@ -38021,7 +38970,7 @@
    "params": [
     {
      "name": "material_class",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -39285,6 +40234,13 @@
      "required": false,
      "unit": null,
      "default": null
+    },
+    {
+     "name": "allow_narrow_wedge",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
     }
    ],
    "example": {
@@ -39385,7 +40341,7 @@
    "params": [
     {
      "name": "order",
-     "kind": "number",
+     "kind": "text_list",
      "required": false,
      "unit": null,
      "default": null
@@ -39825,7 +40781,7 @@
     },
     {
      "name": "chunk",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null,
@@ -40764,6 +41720,58 @@
    },
    "array_params": []
   },
+  "morph_blackhat3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "morph_blackhat3d",
+   "data": [
+    {
+     "name": "vol",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "r",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "se",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "cube"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "morph_blackhat3d",
+      "inputs": [
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "morph_chan_vese": {
    "ledger": [
     "opssegmentation",
@@ -40833,6 +41841,162 @@
       "inputs": [
        "have:image",
        "have:region"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "morph_close3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "morph_close3d",
+   "data": [
+    {
+     "name": "vol",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "r",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "se",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "cube"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "morph_close3d",
+      "inputs": [
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "morph_dilate3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "morph_dilate3d",
+   "data": [
+    {
+     "name": "vol",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "r",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "se",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "cube"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "morph_dilate3d",
+      "inputs": [
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "morph_erode3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "morph_erode3d",
+   "data": [
+    {
+     "name": "vol",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "r",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "se",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "cube"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "morph_erode3d",
+      "inputs": [
+       "have:voxel"
       ]
      }
     ]
@@ -40914,6 +42078,58 @@
    },
    "array_params": []
   },
+  "morph_gradient3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "morph_gradient3d",
+   "data": [
+    {
+     "name": "vol",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "r",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "se",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "cube"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "morph_gradient3d",
+      "inputs": [
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "morph_hat": {
    "ledger": [
     "opsmv",
@@ -40940,6 +42156,58 @@
       "inputs": [
        "have:region",
        "have:region"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "morph_open3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "morph_open3d",
+   "data": [
+    {
+     "name": "vol",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "r",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "se",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "cube"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "morph_open3d",
+      "inputs": [
+       "have:voxel"
       ]
      }
     ]
@@ -41111,6 +42379,58 @@
       "op": "morph_skiz",
       "inputs": [
        "have:region"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "morph_tophat3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "morph_tophat3d",
+   "data": [
+    {
+     "name": "vol",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "r",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "se",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "cube"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "morph_tophat3d",
+      "inputs": [
+       "have:voxel"
       ]
      }
     ]
@@ -41850,7 +43170,7 @@
    "params": [
     {
      "name": "n_sources",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null
@@ -42574,7 +43894,7 @@
     },
     {
      "name": "stop",
-     "kind": "number",
+     "kind": "text_or_int",
      "required": false,
      "unit": null,
      "default": null
@@ -43541,6 +44861,193 @@
    },
    "array_params": []
   },
+  "oct_ascan": {
+   "ledger": [
+    "opsoptics",
+    "OPSOPTICS"
+   ],
+   "key": "oct_ascan",
+   "data": [
+    {
+     "name": "interferogram",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "window",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "hann"
+    },
+    {
+     "name": "dc",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "reference"
+    },
+    {
+     "name": "zero_pad",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 2
+    },
+    {
+     "name": "quadrature",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "a2",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "a3",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "k_center",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "oct_bscan_simulate",
+      "params": {
+       "n_columns": 12,
+       "n_pixels": 256,
+       "width_um": 200.0
+      }
+     },
+     {
+      "op": "oct_k_linearize",
+      "inputs": [
+       "stage:1"
+      ]
+     },
+     {
+      "op": "oct_dispersion_compensate",
+      "inputs": [
+       "stage:2"
+      ]
+     },
+     {
+      "op": "oct_ascan",
+      "inputs": [
+       "stage:3"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "oct_bscan": {
+   "ledger": [
+    "opsoptics",
+    "OPSOPTICS"
+   ],
+   "key": "oct_bscan",
+   "data": [
+    {
+     "name": "spectra",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "window",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "hann"
+    },
+    {
+     "name": "dc",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "reference"
+    },
+    {
+     "name": "zero_pad",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "a2",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "a3",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "method",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "cubic"
+    },
+    {
+     "name": "db_range",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "k_center",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "oct_bscan_simulate",
+      "params": {
+       "n_columns": 12,
+       "n_pixels": 256,
+       "width_um": 200.0
+      }
+     },
+     {
+      "op": "oct_bscan",
+      "inputs": [
+       "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "oct_bscan_boundaries": {
    "ledger": [
     "opsoptics",
@@ -43647,6 +45154,197 @@
       "inputs": [
        "have:image"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "oct_bscan_simulate": {
+   "ledger": [
+    "opsoptics",
+    "OPSOPTICS"
+   ],
+   "key": "oct_bscan_simulate",
+   "data": [],
+   "params": [
+    {
+     "name": "sample2d",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "width_um",
+     "kind": "number",
+     "required": false,
+     "unit": "µm",
+     "default": 1500.0
+    },
+    {
+     "name": "n_columns",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 256
+    },
+    {
+     "name": "center_nm",
+     "kind": "number",
+     "required": false,
+     "unit": "nm",
+     "default": 840.0
+    },
+    {
+     "name": "bandwidth_nm",
+     "kind": "number",
+     "required": false,
+     "unit": "nm",
+     "default": 50.0
+    },
+    {
+     "name": "mode",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "sd"
+    },
+    {
+     "name": "n_pixels",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1024
+    },
+    {
+     "name": "wl_min_nm",
+     "kind": "number",
+     "required": false,
+     "unit": "nm",
+     "default": null
+    },
+    {
+     "name": "wl_max_nm",
+     "kind": "number",
+     "required": false,
+     "unit": "nm",
+     "default": null
+    },
+    {
+     "name": "spectrometer_fwhm_px",
+     "kind": "number",
+     "required": false,
+     "unit": "px",
+     "default": 1.0
+    },
+    {
+     "name": "linewidth_nm",
+     "kind": "number",
+     "required": false,
+     "unit": "nm",
+     "default": null
+    },
+    {
+     "name": "sweep_nonlinearity",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "photons_ref_per_pixel",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 20000.0
+    },
+    {
+     "name": "photons_mirror_per_pixel",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "eta",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.8
+    },
+    {
+     "name": "sigma_d",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 10.0
+    },
+    {
+     "name": "K",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1.0
+    },
+    {
+     "name": "beam_waist_um",
+     "kind": "number",
+     "required": false,
+     "unit": "µm",
+     "default": 6.0
+    },
+    {
+     "name": "focus_um",
+     "kind": "number",
+     "required": false,
+     "unit": "µm",
+     "default": null
+    },
+    {
+     "name": "illumination",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "point"
+    },
+    {
+     "name": "focus_medium_index",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1.5
+    },
+    {
+     "name": "oversample",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 4
+    },
+    {
+     "name": "noise",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": true
+    },
+    {
+     "name": "seed",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "oct_bscan_simulate",
+      "params": {
+       "n_columns": 12,
+       "n_pixels": 256,
+       "width_um": 200.0
+      }
      }
     ]
    },
@@ -43844,6 +45542,217 @@
     "stages": [
      {
       "op": "oct_dispersion_broadening"
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "oct_dispersion_compensate": {
+   "ledger": [
+    "opsoptics",
+    "OPSOPTICS"
+   ],
+   "key": "oct_dispersion_compensate",
+   "data": [
+    {
+     "name": "interferogram",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "a2",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "a3",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "k_center",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "dc",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "reference"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "oct_bscan_simulate",
+      "params": {
+       "n_columns": 12,
+       "n_pixels": 256,
+       "width_um": 200.0
+      }
+     },
+     {
+      "op": "oct_k_linearize",
+      "inputs": [
+       "stage:1"
+      ]
+     },
+     {
+      "op": "oct_dispersion_compensate",
+      "inputs": [
+       "stage:2"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "oct_dispersion_estimate": {
+   "ledger": [
+    "opsoptics",
+    "OPSOPTICS"
+   ],
+   "key": "oct_dispersion_estimate",
+   "data": [
+    {
+     "name": "interferogram",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "method",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "sharpness"
+    },
+    {
+     "name": "a2_range",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [
+      -2000.0,
+      2000.0
+     ]
+    },
+    {
+     "name": "a3_range",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "z_range_um",
+     "kind": "number",
+     "required": false,
+     "unit": "µm",
+     "default": null
+    },
+    {
+     "name": "dc",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "reference"
+    },
+    {
+     "name": "n_grid",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 81
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "oct_bscan_simulate",
+      "params": {
+       "n_columns": 12,
+       "n_pixels": 256,
+       "width_um": 200.0
+      }
+     },
+     {
+      "op": "oct_k_linearize",
+      "inputs": [
+       "stage:1"
+      ]
+     },
+     {
+      "op": "oct_dispersion_estimate",
+      "inputs": [
+       "stage:2"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "oct_k_linearize": {
+   "ledger": [
+    "opsoptics",
+    "OPSOPTICS"
+   ],
+   "key": "oct_k_linearize",
+   "data": [
+    {
+     "name": "interferogram",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "method",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "cubic"
+    },
+    {
+     "name": "n_out",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "k_calibration",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "oct_bscan_simulate",
+      "params": {
+       "n_columns": 12,
+       "n_pixels": 256,
+       "width_um": 200.0
+      }
+     },
+     {
+      "op": "oct_k_linearize",
+      "inputs": [
+       "stage:1"
+      ]
      }
     ]
    },
@@ -44527,7 +46436,7 @@
     },
     {
      "name": "style",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -48827,7 +50736,7 @@
     },
     {
      "name": "size",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null,
@@ -50538,7 +52447,7 @@
    "params": [
     {
      "name": "n",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null
@@ -50717,9 +52626,10 @@
    "example": {
     "stages": [
      {
-      "op": "points_to_position",
+      "op": "match_chamfer_3d",
       "inputs": [
-       "have:points"
+       "have:voxel",
+       "have:voxel"
       ]
      },
      {
@@ -52128,30 +54038,21 @@
    "example": {
     "stages": [
      {
-      "op": "profile_synth_naca4"
+      "op": "principal_curvatures",
+      "inputs": [
+       "have:points"
+      ]
      },
      {
-      "op": "profile_perturb",
+      "op": "curvature_to_shape_index",
       "inputs": [
        "stage:1"
       ]
      },
      {
-      "op": "profile_normalise",
-      "inputs": [
-       "stage:2"
-      ]
-     },
-     {
-      "op": "profile_resample",
-      "inputs": [
-       "stage:3"
-      ]
-     },
-     {
       "op": "profile_sides",
       "inputs": [
-       "stage:4"
+       "stage:2"
       ]
      }
     ]
@@ -53411,7 +55312,7 @@
     },
     {
      "name": "dither",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -54014,6 +55915,13 @@
      ],
      "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
      "default": "cpu"
+    },
+    {
+     "name": "allow_narrow_wedge",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
     }
    ],
    "example": {
@@ -54073,6 +55981,13 @@
      ],
      "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
      "default": "cpu"
+    },
+    {
+     "name": "allow_narrow_wedge",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
     }
    ],
    "example": {
@@ -55032,7 +56947,7 @@
    "params": [
     {
      "name": "formats",
-     "kind": "number",
+     "kind": "text_or_list",
      "required": false,
      "unit": null,
      "default": null
@@ -55163,6 +57078,248 @@
       "op": "reconstruct_surface_stereo",
       "inputs": [
        "have:image"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "refine_lm": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "refine_lm",
+   "data": [
+    {
+     "name": "scene",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "template",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "init_pos",
+     "sort": "position",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "iters",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 50,
+     "doc": "最大反復数(通常 4-6 で収束)。"
+    },
+    {
+     "name": "scale",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": true,
+     "doc": "True で等方スケール s を同時最適化(4パラメータ)。False なら並進のみ。"
+    },
+    {
+     "name": "gain",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false,
+     "doc": "True で輝度ゲイン g(残差 I(W)-g·T)を追加最適化。明るさ差/ノイズに頑健。"
+    },
+    {
+     "name": "lam0",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.001
+    },
+    {
+     "name": "tol",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1e-08
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "match_chamfer_3d",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
+     },
+     {
+      "op": "refine_lm",
+      "inputs": [
+       "have:voxel",
+       "have:voxel",
+       "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "refine_peak_newton": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "refine_peak_newton",
+   "data": [
+    {
+     "name": "score",
+     "sort": "score",
+     "literal": false
+    },
+    {
+     "name": "idx",
+     "sort": "position",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "max_iter",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 12,
+     "doc": "int"
+    },
+    {
+     "name": "tol",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0001,
+     "doc": "float"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "correlation_score",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
+     },
+     {
+      "op": "match_chamfer_3d",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
+     },
+     {
+      "op": "refine_peak_newton",
+      "inputs": [
+       "stage:1",
+       "stage:2"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "refine_translation_lk": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "refine_translation_lk",
+   "data": [
+    {
+     "name": "scene",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "template",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "init_pos",
+     "sort": "position",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "iters",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 30,
+     "doc": "int"
+    },
+    {
+     "name": "tol",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0001,
+     "doc": "float"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "match_chamfer_3d",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
+     },
+     {
+      "op": "refine_translation_lk",
+      "inputs": [
+       "have:voxel",
+       "have:voxel",
+       "stage:1"
       ]
      }
     ]
@@ -55411,6 +57568,40 @@
    },
    "array_params": []
   },
+  "region_perimeter_estimate": {
+   "ledger": [
+    "opsfit",
+    "OPSFIT"
+   ],
+   "key": "region_perimeter_estimate",
+   "data": [
+    {
+     "name": "region",
+     "sort": "mask",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "method",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "skimage"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "region_perimeter_estimate",
+      "inputs": [
+       "have:region"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "region_props": {
    "ledger": [
     "ops3d",
@@ -55532,7 +57723,7 @@
      "required": false,
      "unit": null,
      "default": 8,
-     "doc": "方向の数。"
+     "doc": "方向の数。``len(offsets_px) * n_directions`` は 360 試行以下。"
     },
     {
      "name": "success_px",
@@ -55654,6 +57845,103 @@
       "inputs": [
        "have:points",
        "have:points"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "register_ecc": {
+   "ledger": [
+    "opsmatchreg",
+    "OPSMATCHREG"
+   ],
+   "key": "register_ecc",
+   "data": [
+    {
+     "name": "fixed",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "moving",
+     "sort": "image2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "motion",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "affine",
+     "doc": ":data:`ECC_MOTIONS`。"
+    },
+    {
+     "name": "n_iter",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 200,
+     "doc": "段ごとの反復の上限。"
+    },
+    {
+     "name": "eps",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1e-06,
+     "doc": "相関係数の変化がこれ未満で収束。"
+    },
+    {
+     "name": "warp_init",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "初期の変換(2×3 / 3×3、fixed → moving)。``None`` なら恒等。"
+    },
+    {
+     "name": "levels",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1,
+     "doc": "ピラミッドの段数(1 = 原寸だけ、``None`` なら最も粗い段が 16 px 以上で最大 3 段)。"
+    },
+    {
+     "name": "smooth_sigma",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1.1,
+     "doc": "前処理のガウスの σ [px](OpenCV の ``gaussFiltSize=5`` は σ ≈ 1.1)。0 で無し。"
+    },
+    {
+     "name": "nonpositive",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "raise",
+     "doc": "相関の 2 次近似の分母が 0 以下になったとき(初期値が遠い・撮像が違う)。``\"raise\"``"
+    },
+    {
+     "name": "min_rho",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0,
+     "doc": "収束した相関係数がこれ未満なら ``ValueError``(``\"step\"`` で白黒反転の組を「合った」と"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "register_ecc",
+      "inputs": [
+       "have:image",
+       "have:image"
       ]
      }
     ]
@@ -55871,7 +58159,7 @@
      "required": false,
      "unit": null,
      "default": 32,
-     "doc": "ヒストグラムのビン数(2 以上)。"
+     "doc": "ヒストグラムのビン数(2 以上)。密な ``bins²`` 表の確保上限は"
     },
     {
      "name": "metric",
@@ -55975,6 +58263,114 @@
     "stages": [
      {
       "op": "register_nonrigid",
+      "inputs": [
+       "have:points",
+       "have:points"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "register_shot": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "register_shot",
+   "data": [
+    {
+     "name": "src",
+     "sort": "points",
+     "literal": false
+    },
+    {
+     "name": "dst",
+     "sort": "points",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "radius",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "SHOT 支持半径。None なら各点群自身の bbox 対角(小さい方)の 0.15 倍"
+    },
+    {
+     "name": "normal_k",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 16,
+     "doc": "法線推定の knn 数。"
+    },
+    {
+     "name": "ratio",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.9,
+     "doc": "Lowe 比率テスト閾値(小さいほど厳格)。"
+    },
+    {
+     "name": "ransac_iters",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 2000,
+     "doc": "RANSAC 反復数。"
+    },
+    {
+     "name": "inlier_thr",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "RANSAC インライア距離。None なら bbox 対角の 0.03 倍。"
+    },
+    {
+     "name": "refine_icp",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": true,
+     "doc": "True なら得た姿勢を初期値に Trimmed ICP(icp_point2point_3d)で精緻化。"
+    },
+    {
+     "name": "max_kp",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 400,
+     "doc": "キーポイント上限。"
+    },
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "seed",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 0,
+     "doc": "RANSAC 乱数種。"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "register_shot",
       "inputs": [
        "have:points",
        "have:points"
@@ -57738,6 +60134,39 @@
    },
    "array_params": []
   },
+  "rot_scale_to_matrix": {
+   "ledger": [
+    "opsreprconv",
+    "OPSREPRCONV"
+   ],
+   "key": "rot_scale_to_matrix",
+   "data": [
+    {
+     "name": "rot_scale",
+     "sort": "rot_scale",
+     "literal": false
+    }
+   ],
+   "params": [],
+   "example": {
+    "stages": [
+     {
+      "op": "match_logpolar_z",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
+     },
+     {
+      "op": "rot_scale_to_matrix",
+      "inputs": [
+       "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "rotation_search_plan": {
    "ledger": [
     "opsdrive",
@@ -58810,7 +61239,7 @@
     },
     {
      "name": "material",
-     "kind": "number",
+     "kind": "null",
      "required": false,
      "unit": null,
      "default": null
@@ -58933,7 +61362,7 @@
     },
     {
      "name": "material",
-     "kind": "number",
+     "kind": "null",
      "required": false,
      "unit": null,
      "default": null
@@ -58957,6 +61386,78 @@
    },
    "array_params": []
   },
+  "scene_flow_lk": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "scene_flow_lk",
+   "data": [
+    {
+     "name": "vol0",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "vol1",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "win",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 3
+    },
+    {
+     "name": "levels",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 3
+    },
+    {
+     "name": "iters",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 3
+    },
+    {
+     "name": "reg",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.001
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "scene_flow_lk",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "scene_plane": {
    "ledger": [
     "opsoptics",
@@ -58974,7 +61475,7 @@
     },
     {
      "name": "material",
-     "kind": "number",
+     "kind": "null",
      "required": false,
      "unit": null,
      "default": null
@@ -59020,7 +61521,7 @@
     },
     {
      "name": "material",
-     "kind": "number",
+     "kind": "null",
      "required": false,
      "unit": null,
      "default": null
@@ -59292,7 +61793,7 @@
     },
     {
      "name": "emission_geometry",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -59479,7 +61980,7 @@
     },
     {
      "name": "seed",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null
@@ -61579,14 +64080,14 @@
    "params": [
     {
      "name": "status",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
     },
     {
      "name": "maker",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -61744,14 +64245,14 @@
     },
     {
      "name": "shutter",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
     },
     {
      "name": "model",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -62048,6 +64549,72 @@
       "op": "sfp_normals",
       "inputs": [
        "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "sh_descriptor": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "sh_descriptor",
+   "data": [
+    {
+     "name": "vol",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "L",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 8
+    },
+    {
+     "name": "nradii",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 12
+    },
+    {
+     "name": "ntheta",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 32
+    },
+    {
+     "name": "nphi",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 64
+    },
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "sh_descriptor",
+      "inputs": [
+       "have:voxel"
       ]
      }
     ]
@@ -63044,6 +65611,41 @@
    },
    "array_params": []
   },
+  "sign_params": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "sign_params",
+   "data": [],
+   "params": [
+    {
+     "name": "kind",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "side",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "sign_params",
+      "params": {
+       "kind": "stop"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "signal_features": {
    "ledger": [
     "ops1d",
@@ -63119,6 +65721,51 @@
     "stages": [
      {
       "op": "signal_jp_mesh"
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "signed_distance_field": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "signed_distance_field",
+   "data": [
+    {
+     "name": "vol",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "iso",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.5
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "signed_distance_field",
+      "inputs": [
+       "have:voxel"
+      ]
      }
     ]
    },
@@ -63795,6 +66442,13 @@
      "required": false,
      "unit": null,
      "default": 0.02
+    },
+    {
+     "name": "allow_narrow_wedge",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
     }
    ],
    "example": {
@@ -64910,9 +67564,10 @@
    "example": {
     "stages": [
      {
-      "op": "surface_form_error",
+      "op": "match_sh_descriptor",
       "inputs": [
-       "have:image"
+       "have:voxel",
+       "have:voxel"
       ]
      },
      {
@@ -68054,7 +70709,7 @@
     },
     {
      "name": "chunk",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null,
@@ -73419,7 +76074,7 @@
     },
     {
      "name": "n_film",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.33,
@@ -73427,7 +76082,7 @@
     },
     {
      "name": "n_sub",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0,
@@ -73443,7 +76098,7 @@
     },
     {
      "name": "n_out",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0,
@@ -73519,7 +76174,7 @@
     },
     {
      "name": "n_film",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.33,
@@ -73527,7 +76182,7 @@
     },
     {
      "name": "n_sub",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0,
@@ -73580,7 +76235,7 @@
     },
     {
      "name": "n_out",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": 1.0,
@@ -73893,21 +76548,21 @@
    "params": [
     {
      "name": "i",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
     },
     {
      "name": "j",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
     },
     {
      "name": "seed",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
@@ -73925,9 +76580,9 @@
      {
       "op": "tile_hash",
       "params": {
-       "i": 1.0,
-       "j": 1.0,
-       "seed": 1.0
+       "i": 1,
+       "j": 1,
+       "seed": 1
       }
      }
     ]
@@ -74025,21 +76680,21 @@
    "params": [
     {
      "name": "i",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
     },
     {
      "name": "j",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
     },
     {
      "name": "seed",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
@@ -74057,9 +76712,9 @@
      {
       "op": "tile_uniform",
       "params": {
-       "i": 1.0,
-       "j": 1.0,
-       "seed": 1.0
+       "i": 1,
+       "j": 1,
+       "seed": 1
       }
      }
     ]
@@ -76001,6 +78656,160 @@
    },
    "array_params": []
   },
+  "vial_spin_stop_sequence": {
+   "ledger": [
+    "opspharma",
+    "OPSPHARMA"
+   ],
+   "key": "vial_spin_stop_sequence",
+   "data": [],
+   "params": [
+    {
+     "name": "shape",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": [
+      96,
+      72
+     ]
+    },
+    {
+     "name": "n_frames",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 18
+    },
+    {
+     "name": "frame_interval_s",
+     "kind": "number",
+     "required": false,
+     "unit": "s",
+     "default": 0.04
+    },
+    {
+     "name": "initial_omega_rad_s",
+     "kind": "number",
+     "required": false,
+     "unit": "s",
+     "default": 10.0
+    },
+    {
+     "name": "decay_time_s",
+     "kind": "number",
+     "required": false,
+     "unit": "s",
+     "default": 0.25
+    },
+    {
+     "name": "vial_radius_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": 10.0
+    },
+    {
+     "name": "liquid_height_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": 28.0
+    },
+    {
+     "name": "particle_diameter_um",
+     "kind": "number",
+     "required": false,
+     "unit": "µm",
+     "default": 80.0
+    },
+    {
+     "name": "particle_density_kg_m3",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1450.0
+    },
+    {
+     "name": "particle_contrast",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.16
+    },
+    {
+     "name": "illumination",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "back"
+    },
+    {
+     "name": "n_particles",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "n_bubbles",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "n_scratches",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "viscosity_pa_s",
+     "kind": "number",
+     "required": false,
+     "unit": "s",
+     "default": 0.003
+    },
+    {
+     "name": "fluid_density_kg_m3",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1000.0
+    },
+    {
+     "name": "pixel_size_um",
+     "kind": "number",
+     "required": false,
+     "unit": "µm",
+     "default": 280.0
+    },
+    {
+     "name": "noise_sigma",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.012
+    },
+    {
+     "name": "seed",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "vial_spin_stop_sequence"
+     }
+    ]
+   },
+   "array_params": []
+  },
   "video_cube_cut": {
    "ledger": [
     "opsvideocube",
@@ -76246,7 +79055,7 @@
     },
     {
      "name": "min_gap",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null
@@ -76311,28 +79120,28 @@
    "params": [
     {
      "name": "yaw",
-     "kind": "int",
+     "kind": "number",
      "required": false,
      "unit": null,
      "default": 0
     },
     {
      "name": "pitch",
-     "kind": "int",
+     "kind": "number",
      "required": false,
      "unit": null,
      "default": 0
     },
     {
      "name": "roll",
-     "kind": "int",
+     "kind": "number",
      "required": false,
      "unit": null,
      "default": 0
     },
     {
      "name": "fov_deg",
-     "kind": "int",
+     "kind": "number",
      "required": false,
      "unit": "°",
      "default": 90
@@ -77762,7 +80571,7 @@
    "params": [
     {
      "name": "index",
-     "kind": "number",
+     "kind": "int",
      "required": true,
      "unit": null,
      "default": null
@@ -77795,7 +80604,7 @@
        "stage:2"
       ],
       "params": {
-       "index": 1.0
+       "index": 1
       }
      }
     ]
@@ -78303,7 +81112,7 @@
     },
     {
      "name": "depth_samples",
-     "kind": "number",
+     "kind": "int",
      "required": false,
      "unit": null,
      "default": null
@@ -79781,6 +82590,133 @@
        "have:signal",
        "have:signal"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "watermark_capacity": {
+   "ledger": [
+    "opsimgforensics",
+    "OPSIMGFORENSICS"
+   ],
+   "key": "watermark_capacity",
+   "data": [
+    {
+     "name": "image",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "bits",
+     "sort": "phash",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "strengths",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [
+      0.02,
+      0.05,
+      0.1,
+      0.2,
+      0.4
+     ]
+    },
+    {
+     "name": "wavelet",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "haar"
+    },
+    {
+     "name": "level",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "jpeg_quality",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "watermark_extract",
+      "inputs": [
+       "have:image"
+      ],
+      "params": {
+       "n_bits": 1
+      }
+     },
+     {
+      "op": "watermark_capacity",
+      "inputs": [
+       "have:image",
+       "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "watermark_extract": {
+   "ledger": [
+    "opsimgforensics",
+    "OPSIMGFORENSICS"
+   ],
+   "key": "watermark_extract",
+   "data": [
+    {
+     "name": "image",
+     "sort": "image2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "n_bits",
+     "kind": "int",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "wavelet",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "haar"
+    },
+    {
+     "name": "level",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "watermark_extract",
+      "inputs": [
+       "have:image"
+      ],
+      "params": {
+       "n_bits": 1
+      }
      }
     ]
    },
@@ -81615,6 +84551,7 @@
   "clothoid_design": "io_parameter",
   "color_bar": "io_parameter",
   "color_correction_matrix": "sample_run_failed",
+  "color_rule_mask": "sample_run_failed",
   "color_transfer": "sample_run_failed",
   "com_from_silhouette": "output_type_differs_from_declared",
   "comminution_law_fit": "sample_run_failed",
@@ -81666,7 +84603,7 @@
   "cubic_index": "sample_run_failed",
   "cubic_photoelastic_birefringence": "sample_run_failed",
   "cup_catch_check": "sample_run_failed",
-  "curvature_maps": "sample_run_failed",
+  "curvature_maps": "unsupported_value",
   "cut_depth_from_side": "sample_run_failed",
   "cut_surface_roughness": "sample_run_failed",
   "cutout": "io_parameter",
@@ -81726,13 +84663,11 @@
   "dynnikov_coordinates": "sample_run_failed",
   "ean_check_digit": "sample_run_failed",
   "edge_spread": "sample_run_failed",
-  "edt_jfa": "sample_run_failed",
-  "edt_jfa_vector": "sample_run_failed",
   "effective_z_map": "sample_run_failed",
   "elevation_map": "output_type_differs_from_declared",
   "elevation_step_edges": "output_type_differs_from_declared",
   "ellipse": "sample_run_failed",
-  "ellipsoid_projections": "sample_run_failed",
+  "ellipsoid_projections": "time_limit",
   "elliptic_k_agm": "sample_run_failed",
   "emva_dark_current": "sample_run_failed",
   "emva_defect_pixels": "sample_run_failed",
@@ -81872,11 +84807,11 @@
   "gvf_field": "io_parameter",
   "hand_eye_calibration": "sample_run_failed",
   "harmonic_rotation": "sample_run_failed",
-  "harris3d_keypoints": "sample_run_failed",
   "hdr_merge": "sample_run_failed",
   "heap_scene_mjcf": "sample_run_failed",
   "heap_spheres_select": "sample_run_failed",
   "heap_synth_cone": "memory_limit",
+  "heightmap_depth_camera": "sample_run_failed",
   "hertz_cylinder": "example_chain_too_long",
   "hertz_force": "sample_run_failed",
   "hertz_pressure_shifted": "sample_run_failed",
@@ -81885,7 +84820,7 @@
   "hertz_surface_ur": "example_chain_too_long",
   "hertz_surface_uz": "sample_run_failed",
   "hertzian_tangential_inner": "example_chain_too_long",
-  "hessian3d": "sample_run_failed",
+  "hessian3d": "unsupported_value",
   "hierarchical_watershed": "io_parameter",
   "hill_meeting_yield": "io_parameter",
   "hill_start_rollback": "sample_run_failed",
@@ -81894,11 +84829,9 @@
   "hole_centre_from_rgbd": "sample_run_failed",
   "hole_detect": "sample_run_failed",
   "hom_vector_to_proj_hom_mat2d": "sample_run_failed",
-  "hough_plane_3d": "sample_run_failed",
-  "hough_sphere_3d": "sample_run_failed",
   "humanoid_clip_mesh": "sample_run_failed",
   "humanoid_impostors": "sample_run_failed",
-  "icp_point2point_3d": "sample_run_failed",
+  "icp_point2point_3d": "unsupported_value",
   "illuminant_from_dichromatic_planes": "sample_run_failed",
   "illusion_ground_truth": "unsupported_value",
   "image_points_to_world_plane": "sample_run_failed",
@@ -81945,6 +84878,8 @@
   "knife_load_from_pads": "sample_run_failed",
   "kv_cache_decode": "sample_run_failed",
   "kyosoku_summary": "io_parameter",
+  "lane_boundary_fit": "sample_run_failed",
+  "lane_center_path": "sample_run_failed",
   "lane_change_permitted": "io_parameter",
   "laplace_inverse_talbot": "sample_run_failed",
   "large_deformation_inverse": "sample_run_failed",
@@ -81995,7 +84930,6 @@
   "line_from_2points": "sample_run_failed",
   "linescan_capture": "sample_run_failed",
   "linescan_lens_columns": "sample_run_failed",
-  "load_asset": "sample_run_failed",
   "lockin_amplitude": "sample_run_failed",
   "lockin_demodulate": "sample_run_failed",
   "lockin_noise_floor": "sample_run_failed",
@@ -82025,15 +84959,8 @@
   "mat_logm": "sample_run_failed",
   "mat_lu": "sample_run_failed",
   "mat_solve": "sample_run_failed",
-  "match_chamfer_3d": "sample_run_failed",
   "match_component": "no_sample_input",
-  "match_curvature_3d": "sample_run_failed",
-  "match_hough_3d": "sample_run_failed",
-  "match_logpolar_z": "sample_run_failed",
-  "match_mip_2d": "sample_run_failed",
   "match_points_ncc": "sample_run_failed",
-  "match_sh_descriptor": "sample_run_failed",
-  "match_shape_3d": "sample_run_failed",
   "matmul_ozaki": "sample_run_failed",
   "matmul_reproducible": "sample_run_failed",
   "matrix_to_angle": "sample_run_failed",
@@ -82087,13 +85014,6 @@
   "mirror_road_coverage": "sample_run_failed",
   "moire_mark_read": "sample_run_failed",
   "moire_phase": "sample_run_failed",
-  "morph_blackhat3d": "sample_run_failed",
-  "morph_close3d": "sample_run_failed",
-  "morph_dilate3d": "sample_run_failed",
-  "morph_erode3d": "sample_run_failed",
-  "morph_gradient3d": "sample_run_failed",
-  "morph_open3d": "sample_run_failed",
-  "morph_tophat3d": "sample_run_failed",
   "motion_magnify": "sample_run_failed",
   "ms_ssim": "sample_run_failed",
   "msa_anova_table": "sample_run_failed",
@@ -82123,15 +85043,9 @@
   "ocr_render_text": "sample_run_failed",
   "ocr_score": "sample_run_failed",
   "ocr_train": "time_limit",
-  "oct_ascan": "sample_run_failed",
-  "oct_bscan": "sample_run_failed",
   "oct_bscan_flatten": "sample_run_failed",
-  "oct_bscan_simulate": "time_limit",
-  "oct_dispersion_compensate": "sample_run_failed",
-  "oct_dispersion_estimate": "sample_run_failed",
   "oct_from_spectra": "sample_run_failed",
   "oct_interferogram": "io_parameter",
-  "oct_k_linearize": "sample_run_failed",
   "oct_layer_thickness": "sample_run_failed",
   "octave_spectrum": "sample_run_failed",
   "ods_depth_to_disparity": "sample_run_failed",
@@ -82173,6 +85087,7 @@
   "particle_image_d50": "sample_run_failed",
   "particle_image_synth": "sample_run_failed",
   "particle_render": "sample_run_failed",
+  "particle_size_distribution": "sample_run_failed",
   "particle_size_dx": "sample_run_failed",
   "particle_size_oversize": "sample_run_failed",
   "particle_step": "sample_run_failed",
@@ -82211,6 +85126,7 @@
   "plane_sdf": "sample_run_failed",
   "plane_segmentation": "sample_run_failed",
   "plane_topview": "sample_run_failed",
+  "plane_topview_color": "sample_run_failed",
   "plenoptic_capture": "sample_run_failed",
   "plenoptic_decode": "sample_run_failed",
   "plenoptic_mla_calibrate": "sample_run_failed",
@@ -82232,9 +85148,11 @@
   "polygon_fit_check": "sample_run_failed",
   "polygon_offset": "sample_run_failed",
   "polygon_two_point_depth": "sample_run_failed",
+  "pose_nms_symmetry": "sample_run_failed",
   "pour_scene_mjcf": "sample_run_failed",
   "powder_reflections": "sample_run_failed",
   "powerlaw_linear_contact": "sample_run_failed",
+  "ppf_pose_hypotheses": "sample_run_failed",
   "predict_amber_onset": "io_parameter",
   "preston_removal_map": "io_parameter",
   "priority_rule": "sample_run_failed",
@@ -82293,20 +85211,15 @@
   "read_wav": "io_parameter",
   "recover_pose": "input_count_differs_from_graph",
   "rectify_to_world_plane": "sample_run_failed",
-  "refine_lm": "sample_run_failed",
-  "refine_peak_newton": "sample_run_failed",
   "refine_rotation_z": "no_sample_input",
-  "refine_translation_lk": "sample_run_failed",
   "reflect_points": "sample_run_failed",
   "reflection_axis": "sample_run_failed",
   "reflection_symmetry_score": "sample_run_failed",
   "refracted_view": "sample_run_failed",
   "register_accuracy_map": "sample_run_failed",
-  "register_ecc": "sample_run_failed",
-  "register_fpfh": "sample_run_failed",
+  "register_fpfh": "unsupported_value",
   "register_light": "io_parameter",
-  "register_shot": "sample_run_failed",
-  "register_spin": "sample_run_failed",
+  "register_spin": "unsupported_value",
   "registration_recall": "io_parameter",
   "relative_motion": "sample_run_failed",
   "relative_pose": "sample_run_failed",
@@ -82338,11 +85251,11 @@
   "rigid_rotation_fit": "sample_run_failed",
   "rmse_inliers": "io_parameter",
   "road_profile": "sample_run_failed",
+  "road_surface_heightmap": "sample_run_failed",
   "robust_gaussian_profile": "sample_run_failed",
   "robust_gaussian_surface": "sample_run_failed",
   "robust_spline_profile": "sample_run_failed",
   "roll_slide_state": "sample_run_failed",
-  "rot_scale_to_matrix": "no_sample_input",
   "rotation_from_omega": "sample_run_failed",
   "rotational_symmetry": "sample_run_failed",
   "roundabout_entry_check": "io_parameter",
@@ -82367,7 +85280,6 @@
   "scatter_offroad": "sample_run_failed",
   "scc_match": "sample_run_failed",
   "scene_difference": "sample_run_failed",
-  "scene_flow_lk": "sample_run_failed",
   "scene_material": "io_parameter",
   "scene_pair_table": "sample_run_failed",
   "scene_radiance": "nonfinite_output",
@@ -82392,7 +85304,6 @@
   "sfp_height": "sample_run_failed",
   "sfp_render": "sample_run_failed",
   "sfr_from_edge": "sample_run_failed",
-  "sh_descriptor": "sample_run_failed",
   "shadow_raycast": "sample_run_failed",
   "shape_reconstruct": "sample_run_failed",
   "shot_descriptor": "sample_run_failed",
@@ -82400,9 +85311,7 @@
   "sight_triangle_distance": "sample_run_failed",
   "sign_image": "io_parameter",
   "sign_mesh": "io_parameter",
-  "sign_params": "sample_run_failed",
   "signal_phase_plan": "io_parameter",
-  "signed_distance_field": "sample_run_failed",
   "silicon_piezo_optic_coefficients": "io_parameter",
   "sim_caltab": "sample_run_failed",
   "sim_checkerboard": "sample_run_failed",
@@ -82418,7 +85327,7 @@
   "slice_thickness_profile": "sample_run_failed",
   "slope_to_curvature": "sample_run_failed",
   "snake_evolve": "io_parameter",
-  "sobel3d": "sample_run_failed",
+  "sobel3d": "unsupported_value",
   "spc_capability": "sample_run_failed",
   "spc_cusum": "io_parameter",
   "spc_ewma": "io_parameter",
@@ -82444,6 +85353,7 @@
   "stereo_calibration_lm": "sample_run_failed",
   "stick_radius_modelfree": "sample_run_failed",
   "stipple_points_from_image": "sample_run_failed",
+  "stop_line_detect": "sample_run_failed",
   "stop_line_plan": "io_parameter",
   "strain_from_displacement": "sample_run_failed",
   "strategy_attacker": "sample_run_failed",
@@ -82520,6 +85430,7 @@
   "town_run": "io_parameter",
   "trace_rays": "nonfinite_output",
   "trace_sensor_rays": "sample_run_failed",
+  "track_moving_particles": "unsupported_value",
   "train_class_gmm": "sample_run_failed",
   "train_class_knn": "sample_run_failed",
   "train_class_mlp": "sample_run_failed",
@@ -82596,9 +85507,7 @@
   "vx_warp_perspective": "sample_run_failed",
   "warp_by_plane": "sample_run_failed",
   "water_attenuation": "sample_run_failed",
-  "watermark_capacity": "sample_run_failed",
   "watermark_embed": "sample_run_failed",
-  "watermark_extract": "sample_run_failed",
   "watershed_vol": "io_parameter",
   "wave_two_slit": "sample_run_failed",
   "wavefront_from_opd": "sample_run_failed",
@@ -82689,6 +85598,7 @@
   "caustic_floor_segmentation",
   "chebyshev_coeffs_nd",
   "cie_xyz_from_wavelength",
+  "complex_steerable_decompose",
   "compressed_size",
   "container_fill_level",
   "convex_hull",
@@ -82787,6 +85697,7 @@
   "halftone_screen",
   "hankel_image",
   "hatch_field",
+  "hilbert_analytic",
   "illumination_uniformity",
   "image_entropy",
   "increment_sign",
@@ -82901,7 +85812,9 @@
   "read_symbols_zxing",
   "reconstruct_surface_stereo",
   "region_growing",
+  "region_perimeter_estimate",
   "regiongrowing_n",
+  "register_capture_range",
   "retardation_convert",
   "rgb_to_lab",
   "rgb_to_quaternion",
@@ -82959,6 +85872,7 @@
   "synthesize_fringes",
   "tem_ctf_correct",
   "tem_image_weak_phase",
+  "tem_multislice",
   "tem_power_spectrum",
   "temporal_bilateral",
   "temporal_median_window",

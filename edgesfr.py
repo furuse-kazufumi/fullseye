@@ -125,7 +125,7 @@ def edge_spread(img, roi, *, oversample=4, orientation="auto"):
             "oversample": q, "orientation": orientation, "edge_x0": float(icpt)}
 
 
-def sfr_from_edge(esf, window, *, correction, ends=1.0, apodize="none"):
+def sfr_from_edge(esf, window, *, correction: str, ends=1.0, apodize="none"):
     """ESF から SFR(エッジから測る MTF)を出す。
 
     *esf* は :func:`edge_spread` の返り値(辞書)か、1 px 刻みの 1-D 配列(``oversample`` = 1 とみなす)。

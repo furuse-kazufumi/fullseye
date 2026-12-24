@@ -2291,29 +2291,66 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "signed_distance_field"
+        "callable": "signed_distance_field",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "signed_distance_field",
+        "data_names": [
+          "vol"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "iso",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0.5
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "signed_distance_field",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -2589,7 +2626,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "mcp_probe": "unsupported_value",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -2639,7 +2676,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "mcp_probe": "unsupported_value",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -2697,7 +2734,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "mcp_probe": "unsupported_value",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -2733,21 +2770,57 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "edt_jfa"
+        "callable": "edt_jfa",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "edt_jfa",
+        "data_names": [
+          "seed_bool"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "edt_jfa",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -2783,21 +2856,57 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "edt_jfa_vector"
+        "callable": "edt_jfa_vector",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "edt_jfa_vector",
+        "data_names": [
+          "seed_bool"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "edt_jfa_vector",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -6146,12 +6255,22 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "morph_dilate3d"
+        "callable": "morph_dilate3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "morph_dilate3d",
+        "data_names": [
+          "vol"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "r",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6159,24 +6278,52 @@
         },
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "se",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": "cube"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "morph_dilate3d",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -6212,12 +6359,22 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "morph_erode3d"
+        "callable": "morph_erode3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "morph_erode3d",
+        "data_names": [
+          "vol"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "r",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6225,24 +6382,52 @@
         },
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "se",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": "cube"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "morph_erode3d",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -6278,12 +6463,22 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "morph_open3d"
+        "callable": "morph_open3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "morph_open3d",
+        "data_names": [
+          "vol"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "r",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6291,24 +6486,52 @@
         },
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "se",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": "cube"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "morph_open3d",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -6344,12 +6567,22 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "morph_close3d"
+        "callable": "morph_close3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "morph_close3d",
+        "data_names": [
+          "vol"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "r",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6357,24 +6590,52 @@
         },
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "se",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": "cube"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "morph_close3d",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -6410,12 +6671,22 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "morph_gradient3d"
+        "callable": "morph_gradient3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "morph_gradient3d",
+        "data_names": [
+          "vol"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "r",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6423,24 +6694,52 @@
         },
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "se",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": "cube"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "morph_gradient3d",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -6476,12 +6775,22 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "morph_tophat3d"
+        "callable": "morph_tophat3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "morph_tophat3d",
+        "data_names": [
+          "vol"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "r",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6489,24 +6798,52 @@
         },
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "se",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": "cube"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "morph_tophat3d",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -6542,12 +6879,22 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "morph_blackhat3d"
+        "callable": "morph_blackhat3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "morph_blackhat3d",
+        "data_names": [
+          "vol"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "r",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6555,24 +6902,52 @@
         },
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "se",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": "cube"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "morph_blackhat3d",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -6613,20 +6988,36 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "match_shape_3d"
+        "callable": "match_shape_3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "match_shape_3d",
+        "data_names": [
+          "vol",
+          "template"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "mc",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6634,16 +7025,40 @@
         },
         {
           "name": "subvoxel",
-          "type": "unannotated",
+          "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": true
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "match_shape_3d",
+            "inputs": [
+              "have:voxel",
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -6684,20 +7099,36 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "match_chamfer_3d"
+        "callable": "match_chamfer_3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "match_chamfer_3d",
+        "data_names": [
+          "scene",
+          "template"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "thr",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6705,16 +7136,40 @@
         },
         {
           "name": "edt",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": "scipy"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "match_chamfer_3d",
+            "inputs": [
+              "have:voxel",
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -6755,20 +7210,36 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "match_curvature_3d"
+        "callable": "match_curvature_3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "match_curvature_3d",
+        "data_names": [
+          "scene",
+          "template"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "mc",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6776,16 +7247,40 @@
         },
         {
           "name": "subvoxel",
-          "type": "unannotated",
+          "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": true
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "match_curvature_3d",
+            "inputs": [
+              "have:voxel",
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -6826,20 +7321,36 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "match_hough_3d"
+        "callable": "match_hough_3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "match_hough_3d",
+        "data_names": [
+          "scene",
+          "template"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "ndir",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6847,7 +7358,8 @@
         },
         {
           "name": "mc",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6855,7 +7367,8 @@
         },
         {
           "name": "topk",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6863,7 +7376,8 @@
         },
         {
           "name": "nms",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -6871,16 +7385,40 @@
         },
         {
           "name": "subvoxel",
-          "type": "unannotated",
+          "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": true
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "match_hough_3d",
+            "inputs": [
+              "have:voxel",
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -6921,21 +7459,59 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "match_mip_2d"
+        "callable": "match_mip_2d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "match_mip_2d",
+        "data_names": [
+          "scene_vol",
+          "model_vol"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "match_mip_2d",
+            "inputs": [
+              "have:voxel",
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -7418,6 +7994,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -7482,6 +8059,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -7604,20 +8182,36 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "match_logpolar_z"
+        "callable": "match_logpolar_z",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "match_logpolar_z",
+        "data_names": [
+          "a",
+          "b"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "project",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7625,7 +8219,8 @@
         },
         {
           "name": "nt",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7633,16 +8228,40 @@
         },
         {
           "name": "nr",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 192
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "match_logpolar_z",
+            "inputs": [
+              "have:voxel",
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -7678,20 +8297,35 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "hough_plane_3d"
+        "callable": "hough_plane_3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "hough_plane_3d",
+        "data_names": [
+          "vol"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "ndir",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7699,7 +8333,8 @@
         },
         {
           "name": "nd",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7707,7 +8342,8 @@
         },
         {
           "name": "mc",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7715,7 +8351,8 @@
         },
         {
           "name": "iso",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7723,16 +8360,39 @@
         },
         {
           "name": "tol",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 1.0
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "hough_plane_3d",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -7768,20 +8428,35 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "hough_sphere_3d"
+        "callable": "hough_sphere_3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "hough_sphere_3d",
+        "data_names": [
+          "vol"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "radii",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7789,7 +8464,8 @@
         },
         {
           "name": "mc",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7797,7 +8473,8 @@
         },
         {
           "name": "iso",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7805,16 +8482,39 @@
         },
         {
           "name": "subvoxel",
-          "type": "unannotated",
+          "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": true
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "hough_sphere_3d",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -7850,12 +8550,22 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "sh_descriptor"
+        "callable": "sh_descriptor",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "sh_descriptor",
+        "data_names": [
+          "vol"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "L",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7863,7 +8573,8 @@
         },
         {
           "name": "nradii",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7871,7 +8582,8 @@
         },
         {
           "name": "ntheta",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7879,7 +8591,8 @@
         },
         {
           "name": "nphi",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7887,16 +8600,43 @@
         },
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "sh_descriptor",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -7937,12 +8677,23 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "match_sh_descriptor"
+        "callable": "match_sh_descriptor",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "match_sh_descriptor",
+        "data_names": [
+          "a",
+          "b"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "L",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7950,7 +8701,8 @@
         },
         {
           "name": "nradii",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -7958,16 +8710,44 @@
         },
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "match_sh_descriptor",
+            "inputs": [
+              "have:voxel",
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -8004,37 +8784,93 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "refine_peak_newton"
+        "callable": "refine_peak_newton",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "refine_peak_newton",
+        "data_names": [
+          "score",
+          "idx"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "max_iter",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 12
+          "default": 12,
+          "doc": "int"
         },
         {
           "name": "tol",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 0.0001
+          "default": 0.0001,
+          "doc": "float"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "correlation_score",
+            "inputs": [
+              "have:voxel",
+              "have:voxel"
+            ]
+          },
+          {
+            "op": "match_chamfer_3d",
+            "inputs": [
+              "have:voxel",
+              "have:voxel"
+            ]
+          },
+          {
+            "op": "refine_peak_newton",
+            "inputs": [
+              "stage:1",
+              "stage:2"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -8077,37 +8913,88 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "refine_translation_lk"
+        "callable": "refine_translation_lk",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "refine_translation_lk",
+        "data_names": [
+          "scene",
+          "template",
+          "init_pos"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "iters",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 30
+          "default": 30,
+          "doc": "int"
         },
         {
           "name": "tol",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 0.0001
+          "default": 0.0001,
+          "doc": "float"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "match_chamfer_3d",
+            "inputs": [
+              "have:voxel",
+              "have:voxel"
+            ]
+          },
+          {
+            "op": "refine_translation_lk",
+            "inputs": [
+              "have:voxel",
+              "have:voxel",
+              "stage:1"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -8150,44 +9037,67 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "refine_lm"
+        "callable": "refine_lm",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "refine_lm",
+        "data_names": [
+          "scene",
+          "template",
+          "init_pos"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "iters",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 50
+          "default": 50,
+          "doc": "最大反復数(通常 4-6 で収束)。"
         },
         {
           "name": "scale",
-          "type": "unannotated",
+          "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": true
+          "default": true,
+          "doc": "True で等方スケール s を同時最適化(4パラメータ)。False なら並進のみ。"
         },
         {
           "name": "gain",
-          "type": "unannotated",
+          "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": false
+          "default": false,
+          "doc": "True で輝度ゲイン g(残差 I(W)-g·T)を追加最適化。明るさ差/ノイズに頑健。"
         },
         {
           "name": "lam0",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -8195,16 +9105,48 @@
         },
         {
           "name": "tol",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 1e-08
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "match_chamfer_3d",
+            "inputs": [
+              "have:voxel",
+              "have:voxel"
+            ]
+          },
+          {
+            "op": "refine_lm",
+            "inputs": [
+              "have:voxel",
+              "have:voxel",
+              "stage:1"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -8396,7 +9338,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "mcp_probe": "unsupported_value",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -8588,20 +9530,36 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "scene_flow_lk"
+        "callable": "scene_flow_lk",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "scene_flow_lk",
+        "data_names": [
+          "vol0",
+          "vol1"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "win",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -8609,7 +9567,8 @@
         },
         {
           "name": "levels",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -8617,7 +9576,8 @@
         },
         {
           "name": "iters",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -8625,16 +9585,40 @@
         },
         {
           "name": "reg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0.001
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "scene_flow_lk",
+            "inputs": [
+              "have:voxel",
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -8670,77 +9654,127 @@
       "executor": {
         "kind": "python",
         "module": "feat_harris",
-        "callable": "harris3d_keypoints"
+        "callable": "harris3d_keypoints",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "harris3d_keypoints",
+        "data_names": [
+          "vol"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "k",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 0.005
+          "default": 0.005,
+          "doc": "Harris の感度係数(response=\"harris\" 時のみ有効)。3D 密度場では"
         },
         {
           "name": "nms",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 3
+          "default": 3,
+          "doc": "非最大抑制の立方体窓の一辺(奇数、標準 3 = 3x3x3 近傍)。"
         },
         {
           "name": "topn",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 64
+          "default": 64,
+          "doc": "応答降順で返す keypoint の最大数。"
         },
         {
           "name": "sigma_i",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 1.5
+          "default": 1.5,
+          "doc": "構造テンソルの積分窓(gaussian)の標準偏差(voxel)。"
         },
         {
           "name": "response",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "mineig"
+          "default": "mineig",
+          "doc": "\"mineig\"(既定, 頑健)か \"harris\"。"
         },
         {
           "name": "rel_thresh",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 0.01
+          "default": 0.01,
+          "doc": "応答の閾値 = rel_thresh × 有効領域の最大応答(雑音抑制)。"
         },
         {
           "name": "border",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 2
+          "default": 2,
+          "doc": "端から border ボクセル以内は検出しない(勾配の端効果を除去)。"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "harris3d_keypoints",
+            "inputs": [
+              "have:voxel"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -9209,7 +10243,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "mcp_probe": "unsupported_value",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -9360,7 +10394,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "mcp_probe": "unsupported_value",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -9401,85 +10435,139 @@
       "executor": {
         "kind": "python",
         "module": "feat_shot",
-        "callable": "register_shot"
+        "callable": "register_shot",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "register_shot",
+        "data_names": [
+          "src",
+          "dst"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "radius",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "SHOT 支持半径。None なら各点群自身の bbox 対角(小さい方)の 0.15 倍"
         },
         {
           "name": "normal_k",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 16
+          "default": 16,
+          "doc": "法線推定の knn 数。"
         },
         {
           "name": "ratio",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 0.9
+          "default": 0.9,
+          "doc": "Lowe 比率テスト閾値(小さいほど厳格)。"
         },
         {
           "name": "ransac_iters",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 2000
+          "default": 2000,
+          "doc": "RANSAC 反復数。"
         },
         {
           "name": "inlier_thr",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "RANSAC インライア距離。None なら bbox 対角の 0.03 倍。"
         },
         {
           "name": "refine_icp",
-          "type": "unannotated",
+          "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": true
+          "default": true,
+          "doc": "True なら得た姿勢を初期値に Trimmed ICP(icp_point2point_3d)で精緻化。"
         },
         {
           "name": "max_kp",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 400
+          "default": 400,
+          "doc": "キーポイント上限。"
         },
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "seed",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 0
+          "default": 0,
+          "doc": "RANSAC 乱数種。"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "register_shot",
+            "inputs": [
+              "have:points",
+              "have:points"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -12139,9 +13227,10 @@
       "example": {
         "stages": [
           {
-            "op": "surface_form_error",
+            "op": "match_sh_descriptor",
             "inputs": [
-              "have:image"
+              "have:voxel",
+              "have:voxel"
             ]
           },
           {
@@ -12329,9 +13418,10 @@
       "example": {
         "stages": [
           {
-            "op": "surface_form_error",
+            "op": "match_sh_descriptor",
             "inputs": [
-              "have:image"
+              "have:voxel",
+              "have:voxel"
             ]
           },
           {
@@ -17051,8 +18141,8 @@
         },
         {
           "name": "chunk",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -17336,8 +18426,8 @@
         },
         {
           "name": "chunk",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -20992,8 +22082,8 @@
       "parameter_schema": [
         {
           "name": "chunk",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -23031,8 +24121,8 @@
         },
         {
           "name": "nest",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -23918,7 +25008,7 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": null,
-          "doc": "int"
+          "doc": "float"
         },
         {
           "name": "connectivity",
@@ -25384,8 +26474,8 @@
       "parameter_schema": [
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -25419,7 +26509,7 @@
               "have:points"
             ],
             "params": {
-              "n": 1.0
+              "n": 1
             }
           }
         ]
@@ -31655,36 +32745,76 @@
       "executor": {
         "kind": "python",
         "module": "hull3d",
-        "callable": "convex_hull_gap"
+        "callable": "convex_hull_gap",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "convex_hull_gap",
+        "data_names": [
+          "points_a",
+          "points_b"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "tol",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 1e-09
+          "default": 1e-09,
+          "doc": "float"
         },
         {
           "name": "max_iter",
           "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 1000
+          "default": 1000,
+          "doc": "int"
         },
         {
           "name": "check",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "lp"
+          "default": "lp",
+          "doc": "{\"lp\", \"none\"}"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "convex_hull_gap",
+            "inputs": [
+              "have:points",
+              "have:points"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -34861,20 +35991,53 @@
       "executor": {
         "kind": "python",
         "module": "measure",
-        "callable": "region_perimeter_estimate"
+        "callable": "region_perimeter_estimate",
+        "isolation": "worker",
+        "ledger_module": "opsfit",
+        "ledger_table": "OPSFIT",
+        "key": "region_perimeter_estimate",
+        "data_names": [
+          "region"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "method",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": "skimage"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "region_perimeter_estimate",
+            "inputs": [
+              "have:region"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00003"
     },
@@ -37464,8 +38627,8 @@
         },
         {
           "name": "dither",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -38873,8 +40036,8 @@
         },
         {
           "name": "template_ref_index",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -40423,8 +41586,8 @@
         },
         {
           "name": "neighbors",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -45550,8 +46713,8 @@
         },
         {
           "name": "memory_budget",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -46135,8 +47298,8 @@
       "parameter_schema": [
         {
           "name": "order",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -46222,8 +47385,8 @@
       "parameter_schema": [
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -46263,7 +47426,7 @@
           {
             "op": "gauss_quadrature",
             "params": {
-              "n": 1.0
+              "n": 1
             }
           }
         ]
@@ -46327,8 +47490,8 @@
       "parameter_schema": [
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -46368,7 +47531,7 @@
           {
             "op": "gauss_cubature",
             "params": {
-              "n": 1.0
+              "n": 1
             }
           }
         ]
@@ -46575,8 +47738,8 @@
       "parameter_schema": [
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -46611,8 +47774,8 @@
         },
         {
           "name": "seed",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -46625,7 +47788,7 @@
           {
             "op": "low_discrepancy",
             "params": {
-              "n": 1.0
+              "n": 1
             }
           }
         ]
@@ -46773,8 +47936,8 @@
       "parameter_schema": [
         {
           "name": "nodes",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -47112,8 +48275,8 @@
       "parameter_schema": [
         {
           "name": "n_sources",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -47212,8 +48375,8 @@
       "parameter_schema": [
         {
           "name": "n_sources",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -51187,7 +52350,7 @@
         },
         {
           "name": "correction",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -51919,7 +53082,7 @@
         },
         {
           "name": "highpass",
-          "type": "unannotated",
+          "type": "str | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -53189,8 +54352,8 @@
         },
         {
           "name": "n_film",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -53199,8 +54362,8 @@
         },
         {
           "name": "n_sub",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -53219,8 +54382,8 @@
         },
         {
           "name": "n_out",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -53624,8 +54787,8 @@
         },
         {
           "name": "n_film",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -53634,8 +54797,8 @@
         },
         {
           "name": "n_sub",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -53699,8 +54862,8 @@
         },
         {
           "name": "n_out",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -57913,12 +59076,13 @@
       "parameter_schema": [
         {
           "name": "name",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "str or None. Name of the glass / ガラスの名前。"
         }
       ],
       "verified_executable": true,
@@ -59364,7 +60528,7 @@
         },
         {
           "name": "aim",
-          "type": "unannotated",
+          "type": "str | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -59834,7 +60998,7 @@
       "parameter_schema": [
         {
           "name": "variables",
-          "type": "unannotated",
+          "type": "str | dict | Iterable[str | dict] | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -62591,7 +63755,7 @@
         },
         {
           "name": "out_dir",
-          "type": "unannotated",
+          "type": "str | os.PathLike | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -62964,8 +64128,8 @@
         },
         {
           "name": "material",
-          "type": "number",
-          "kind": "number",
+          "type": "null",
+          "kind": "null",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -63066,8 +64230,8 @@
         },
         {
           "name": "material",
-          "type": "number",
-          "kind": "number",
+          "type": "null",
+          "kind": "null",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -63167,8 +64331,8 @@
         },
         {
           "name": "material",
-          "type": "number",
-          "kind": "number",
+          "type": "null",
+          "kind": "null",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -63281,8 +64445,8 @@
         },
         {
           "name": "material",
-          "type": "number",
-          "kind": "number",
+          "type": "null",
+          "kind": "null",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -64964,8 +66128,8 @@
       "parameter_schema": [
         {
           "name": "status",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -64973,8 +66137,8 @@
         },
         {
           "name": "maker",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65120,8 +66284,8 @@
         },
         {
           "name": "shutter",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65129,8 +66293,8 @@
         },
         {
           "name": "model",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65231,8 +66395,8 @@
       "parameter_schema": [
         {
           "name": "maker",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65240,8 +66404,8 @@
         },
         {
           "name": "mount",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65499,8 +66663,8 @@
         },
         {
           "name": "model",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65508,8 +66672,8 @@
         },
         {
           "name": "maker",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65605,8 +66769,8 @@
       "parameter_schema": [
         {
           "name": "maker",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -65614,8 +66778,8 @@
         },
         {
           "name": "kind",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -67435,8 +68599,8 @@
       "parameter_schema": [
         {
           "name": "material_class",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -68477,8 +69641,8 @@
       "parameter_schema": [
         {
           "name": "material_class",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -69110,7 +70274,7 @@
       "parameter_schema": [
         {
           "name": "source",
-          "type": "unannotated",
+          "type": "str | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -75564,7 +76728,7 @@
       "parameter_schema": [
         {
           "name": "variables",
-          "type": "unannotated",
+          "type": "str | dict | Iterable[str | dict] | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -76038,7 +77202,7 @@
         },
         {
           "name": "variables",
-          "type": "unannotated",
+          "type": "str | dict | Iterable[str | dict] | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -76767,7 +77931,7 @@
       "parameter_schema": [
         {
           "name": "R",
-          "type": "unannotated",
+          "type": "float | str",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -79970,8 +81134,8 @@
       "parameter_schema": [
         {
           "name": "yaw",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -79979,8 +81143,8 @@
         },
         {
           "name": "pitch",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -79988,8 +81152,8 @@
         },
         {
           "name": "roll",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -79997,8 +81161,8 @@
         },
         {
           "name": "fov_deg",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "°",
@@ -81566,8 +82730,8 @@
       "parameter_schema": [
         {
           "name": "yaw",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -81575,8 +82739,8 @@
         },
         {
           "name": "pitch",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -81584,8 +82748,8 @@
         },
         {
           "name": "fov",
-          "type": "int",
-          "kind": "int",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -81693,7 +82857,7 @@
         },
         {
           "name": "fov",
-          "type": "unannotated",
+          "type": "float",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -83772,8 +84936,8 @@
       "parameter_schema": [
         {
           "name": "n_core",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -83781,8 +84945,8 @@
         },
         {
           "name": "n_clad",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -86919,7 +88083,7 @@
         },
         {
           "name": "rotate_deg",
-          "type": "unannotated",
+          "type": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -86991,8 +88155,8 @@
         },
         {
           "name": "stop",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_int",
+          "kind": "text_or_int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91037,12 +92201,20 @@
       "executor": {
         "kind": "python",
         "module": "octscan",
-        "callable": "oct_bscan_simulate"
+        "callable": "oct_bscan_simulate",
+        "isolation": "worker",
+        "ledger_module": "opsoptics",
+        "ledger_table": "OPSOPTICS",
+        "key": "oct_bscan_simulate",
+        "data_names": [],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "sample2d",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91050,15 +92222,17 @@
         },
         {
           "name": "width_um",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "µm",
           "default": 1500.0
         },
         {
           "name": "n_columns",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91066,23 +92240,26 @@
         },
         {
           "name": "center_nm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "nm",
           "default": 840.0
         },
         {
           "name": "bandwidth_nm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "nm",
           "default": 50.0
         },
         {
           "name": "mode",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91090,7 +92267,8 @@
         },
         {
           "name": "n_pixels",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91098,39 +92276,44 @@
         },
         {
           "name": "wl_min_nm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "nm",
           "default": null
         },
         {
           "name": "wl_max_nm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "nm",
           "default": null
         },
         {
           "name": "spectrometer_fwhm_px",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "px",
           "default": 1.0
         },
         {
           "name": "linewidth_nm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "nm",
           "default": null
         },
         {
           "name": "sweep_nonlinearity",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91138,7 +92321,8 @@
         },
         {
           "name": "photons_ref_per_pixel",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91146,7 +92330,8 @@
         },
         {
           "name": "photons_mirror_per_pixel",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91154,7 +92339,8 @@
         },
         {
           "name": "eta",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91162,7 +92348,8 @@
         },
         {
           "name": "sigma_d",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91170,7 +92357,8 @@
         },
         {
           "name": "K",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91178,23 +92366,26 @@
         },
         {
           "name": "beam_waist_um",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "µm",
           "default": 6.0
         },
         {
           "name": "focus_um",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "µm",
           "default": null
         },
         {
           "name": "illumination",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91202,7 +92393,8 @@
         },
         {
           "name": "focus_medium_index",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91210,7 +92402,8 @@
         },
         {
           "name": "oversample",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91218,7 +92411,8 @@
         },
         {
           "name": "noise",
-          "type": "unannotated",
+          "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91226,16 +92420,41 @@
         },
         {
           "name": "seed",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "time_limit",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "oct_bscan_simulate",
+            "params": {
+              "n_columns": 12,
+              "n_pixels": 256,
+              "width_um": 200.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00006"
     },
@@ -91354,12 +92573,22 @@
       "executor": {
         "kind": "python",
         "module": "octscan",
-        "callable": "oct_k_linearize"
+        "callable": "oct_k_linearize",
+        "isolation": "worker",
+        "ledger_module": "opsoptics",
+        "ledger_table": "OPSOPTICS",
+        "key": "oct_k_linearize",
+        "data_names": [
+          "interferogram"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "method",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91367,7 +92596,8 @@
         },
         {
           "name": "n_out",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91375,16 +92605,47 @@
         },
         {
           "name": "k_calibration",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "oct_bscan_simulate",
+            "params": {
+              "n_columns": 12,
+              "n_pixels": 256,
+              "width_um": 200.0
+            }
+          },
+          {
+            "op": "oct_k_linearize",
+            "inputs": [
+              "stage:1"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00006"
     },
@@ -91420,12 +92681,22 @@
       "executor": {
         "kind": "python",
         "module": "octscan",
-        "callable": "oct_dispersion_estimate"
+        "callable": "oct_dispersion_estimate",
+        "isolation": "worker",
+        "ledger_module": "opsoptics",
+        "ledger_table": "OPSOPTICS",
+        "key": "oct_dispersion_estimate",
+        "data_names": [
+          "interferogram"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "method",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91433,7 +92704,8 @@
         },
         {
           "name": "a2_range",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91444,7 +92716,8 @@
         },
         {
           "name": "a3_range",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91452,15 +92725,17 @@
         },
         {
           "name": "z_range_um",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "µm",
           "default": null
         },
         {
           "name": "dc",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91468,16 +92743,53 @@
         },
         {
           "name": "n_grid",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 81
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "oct_bscan_simulate",
+            "params": {
+              "n_columns": 12,
+              "n_pixels": 256,
+              "width_um": 200.0
+            }
+          },
+          {
+            "op": "oct_k_linearize",
+            "inputs": [
+              "stage:1"
+            ]
+          },
+          {
+            "op": "oct_dispersion_estimate",
+            "inputs": [
+              "stage:2"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00006"
     },
@@ -91513,12 +92825,22 @@
       "executor": {
         "kind": "python",
         "module": "octscan",
-        "callable": "oct_dispersion_compensate"
+        "callable": "oct_dispersion_compensate",
+        "isolation": "worker",
+        "ledger_module": "opsoptics",
+        "ledger_table": "OPSOPTICS",
+        "key": "oct_dispersion_compensate",
+        "data_names": [
+          "interferogram"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "a2",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91526,7 +92848,8 @@
         },
         {
           "name": "a3",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91534,7 +92857,8 @@
         },
         {
           "name": "k_center",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91542,16 +92866,53 @@
         },
         {
           "name": "dc",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": "reference"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "oct_bscan_simulate",
+            "params": {
+              "n_columns": 12,
+              "n_pixels": 256,
+              "width_um": 200.0
+            }
+          },
+          {
+            "op": "oct_k_linearize",
+            "inputs": [
+              "stage:1"
+            ]
+          },
+          {
+            "op": "oct_dispersion_compensate",
+            "inputs": [
+              "stage:2"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00006"
     },
@@ -91587,12 +92948,22 @@
       "executor": {
         "kind": "python",
         "module": "octscan",
-        "callable": "oct_ascan"
+        "callable": "oct_ascan",
+        "isolation": "worker",
+        "ledger_module": "opsoptics",
+        "ledger_table": "OPSOPTICS",
+        "key": "oct_ascan",
+        "data_names": [
+          "interferogram"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "window",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91600,7 +92971,8 @@
         },
         {
           "name": "dc",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91608,7 +92980,8 @@
         },
         {
           "name": "zero_pad",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91616,7 +92989,8 @@
         },
         {
           "name": "quadrature",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91624,7 +92998,8 @@
         },
         {
           "name": "a2",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91632,7 +93007,8 @@
         },
         {
           "name": "a3",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91640,16 +93016,59 @@
         },
         {
           "name": "k_center",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "oct_bscan_simulate",
+            "params": {
+              "n_columns": 12,
+              "n_pixels": 256,
+              "width_um": 200.0
+            }
+          },
+          {
+            "op": "oct_k_linearize",
+            "inputs": [
+              "stage:1"
+            ]
+          },
+          {
+            "op": "oct_dispersion_compensate",
+            "inputs": [
+              "stage:2"
+            ]
+          },
+          {
+            "op": "oct_ascan",
+            "inputs": [
+              "stage:3"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00006"
     },
@@ -91685,12 +93104,22 @@
       "executor": {
         "kind": "python",
         "module": "octscan",
-        "callable": "oct_bscan"
+        "callable": "oct_bscan",
+        "isolation": "worker",
+        "ledger_module": "opsoptics",
+        "ledger_table": "OPSOPTICS",
+        "key": "oct_bscan",
+        "data_names": [
+          "spectra"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "window",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91698,7 +93127,8 @@
         },
         {
           "name": "dc",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91706,7 +93136,8 @@
         },
         {
           "name": "zero_pad",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91714,7 +93145,8 @@
         },
         {
           "name": "a2",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91722,7 +93154,8 @@
         },
         {
           "name": "a3",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91730,7 +93163,8 @@
         },
         {
           "name": "method",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91738,7 +93172,8 @@
         },
         {
           "name": "db_range",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -91746,16 +93181,47 @@
         },
         {
           "name": "k_center",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "oct_bscan_simulate",
+            "params": {
+              "n_columns": 12,
+              "n_pixels": 256,
+              "width_um": 200.0
+            }
+          },
+          {
+            "op": "oct_bscan",
+            "inputs": [
+              "stage:1"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00006"
     },
@@ -99858,7 +101324,7 @@
       "parameter_schema": [
         {
           "name": "parameter",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -108088,7 +109554,7 @@
         },
         {
           "name": "mode",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -118954,12 +120420,20 @@
       "executor": {
         "kind": "python",
         "module": "vialops",
-        "callable": "vial_spin_stop_sequence"
+        "callable": "vial_spin_stop_sequence",
+        "isolation": "worker",
+        "ledger_module": "opspharma",
+        "ledger_table": "OPSPHARMA",
+        "key": "vial_spin_stop_sequence",
+        "data_names": [],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "shape",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -118970,7 +120444,8 @@
         },
         {
           "name": "n_frames",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -118978,55 +120453,62 @@
         },
         {
           "name": "frame_interval_s",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "s",
           "default": 0.04
         },
         {
           "name": "initial_omega_rad_s",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "s",
           "default": 10.0
         },
         {
           "name": "decay_time_s",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "s",
           "default": 0.25
         },
         {
           "name": "vial_radius_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "mm",
           "default": 10.0
         },
         {
           "name": "liquid_height_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "mm",
           "default": 28.0
         },
         {
           "name": "particle_diameter_um",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "µm",
           "default": 80.0
         },
         {
           "name": "particle_density_kg_m3",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -119034,7 +120516,8 @@
         },
         {
           "name": "particle_contrast",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -119042,7 +120525,8 @@
         },
         {
           "name": "illumination",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -119050,7 +120534,8 @@
         },
         {
           "name": "n_particles",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -119058,7 +120543,8 @@
         },
         {
           "name": "n_bubbles",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -119066,7 +120552,8 @@
         },
         {
           "name": "n_scratches",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -119074,15 +120561,17 @@
         },
         {
           "name": "viscosity_pa_s",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "s",
           "default": 0.003
         },
         {
           "name": "fluid_density_kg_m3",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -119090,15 +120579,17 @@
         },
         {
           "name": "pixel_size_um",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "µm",
           "default": 280.0
         },
         {
           "name": "noise_sigma",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -119106,15 +120597,36 @@
         },
         {
           "name": "seed",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "vial_spin_stop_sequence"
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "stack_global",
       "source_ref": "S00017"
     },
@@ -119188,6 +120700,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "unsupported_value",
       "bundle_semantics": "stack_global",
       "source_ref": "S00017"
     },
@@ -119842,7 +121355,7 @@
         },
         {
           "name": "plane",
-          "type": "unannotated",
+          "type": "str | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -121405,7 +122918,7 @@
       "parameter_schema": [
         {
           "name": "border",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -121513,7 +123026,7 @@
       "parameter_schema": [
         {
           "name": "mapping",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -121935,14 +123448,14 @@
       "parameter_schema": [
         {
           "name": "function",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
         },
         {
           "name": "border",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -123501,19 +125014,29 @@
       "executor": {
         "kind": "python",
         "module": "driveworld",
-        "callable": "load_asset"
+        "callable": "load_asset",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "load_asset",
+        "data_names": [],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "name",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "dims",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -123521,7 +125044,8 @@
         },
         {
           "name": "root",
-          "type": "unannotated",
+          "type": "null",
+          "kind": "null",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -123529,16 +125053,39 @@
         },
         {
           "name": "paint",
-          "type": "unannotated",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "load_asset",
+            "params": {
+              "name": "sedan"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -124412,8 +125959,8 @@
       "parameter_schema": [
         {
           "name": "value",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -124429,7 +125976,7 @@
               "have:labels2d"
             ],
             "params": {
-              "value": 1.0
+              "value": 1
             }
           }
         ]
@@ -127199,8 +128746,8 @@
         },
         {
           "name": "cd",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -128031,8 +129578,8 @@
         },
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -128047,7 +129594,7 @@
             "params": {
               "h0": 1.0,
               "e": 1.0,
-              "n": 1.0
+              "n": 1
             }
           }
         ]
@@ -132362,28 +133909,60 @@
       "executor": {
         "kind": "python",
         "module": "roadjp",
-        "callable": "sign_params"
+        "callable": "sign_params",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "sign_params",
+        "data_names": [],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "kind",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "side",
-          "type": "float | None",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "sign_params",
+            "params": {
+              "kind": "stop"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -138343,8 +139922,8 @@
         },
         {
           "name": "width",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -138352,8 +139931,8 @@
         },
         {
           "name": "height",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -138367,8 +139946,8 @@
             "op": "carla_intrinsics",
             "params": {
               "fov_deg": 1.0,
-              "width": 1.0,
-              "height": 1.0
+              "width": 1,
+              "height": 1
             }
           }
         ]
@@ -141931,7 +143510,7 @@
         },
         {
           "name": "stop_lines",
-          "type": "unannotated",
+          "type": "str | list[float] | tuple[float, ...] | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -143516,7 +145095,7 @@
         },
         {
           "name": "h0",
-          "type": "float",
+          "type": "float | str",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -144718,8 +146297,8 @@
       "parameter_schema": [
         {
           "name": "i",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -144727,8 +146306,8 @@
         },
         {
           "name": "j",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -144736,8 +146315,8 @@
         },
         {
           "name": "seed",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -144759,9 +146338,9 @@
           {
             "op": "tile_hash",
             "params": {
-              "i": 1.0,
-              "j": 1.0,
-              "seed": 1.0
+              "i": 1,
+              "j": 1,
+              "seed": 1
             }
           }
         ]
@@ -144825,8 +146404,8 @@
       "parameter_schema": [
         {
           "name": "i",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -144834,8 +146413,8 @@
         },
         {
           "name": "j",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -144843,8 +146422,8 @@
         },
         {
           "name": "seed",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -144866,9 +146445,9 @@
           {
             "op": "tile_uniform",
             "params": {
-              "i": 1.0,
-              "j": 1.0,
-              "seed": 1.0
+              "i": 1,
+              "j": 1,
+              "seed": 1
             }
           }
         ]
@@ -149763,6 +151342,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -165900,8 +167480,8 @@
         },
         {
           "name": "model",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -169441,8 +171021,8 @@
       "parameter_schema": [
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171961,8 +173541,8 @@
         },
         {
           "name": "seed",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -174313,6 +175893,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -180398,6 +181979,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -181589,6 +183171,7 @@
       "parameter_schema": [],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -181686,6 +183269,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -181767,6 +183351,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -181837,6 +183422,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -181878,6 +183464,7 @@
       "parameter_schema": [],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -186675,7 +188262,7 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": 3,
-          "doc": "1 オクターブあたりの尺度の数(Lowe の s、既定 3)。"
+          "doc": "1 オクターブあたりの尺度の数(Lowe の s、既定 3)。最短辺から決める安全上限まで。"
         },
         {
           "name": "sigma",
@@ -186818,7 +188405,7 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": 8,
-          "doc": "段の数。"
+          "doc": "段の数。既定 8、上限は画像辺・``scale_factor``・33 px の patch support"
         },
         {
           "name": "scale_factor",
@@ -187375,77 +188962,126 @@
       "executor": {
         "kind": "python",
         "module": "intensityreg",
-        "callable": "register_ecc"
+        "callable": "register_ecc",
+        "isolation": "worker",
+        "ledger_module": "opsmatchreg",
+        "ledger_table": "OPSMATCHREG",
+        "key": "register_ecc",
+        "data_names": [
+          "fixed",
+          "moving"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "motion",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "affine"
+          "default": "affine",
+          "doc": ":data:`ECC_MOTIONS`。"
         },
         {
           "name": "n_iter",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 200
+          "default": 200,
+          "doc": "段ごとの反復の上限。"
         },
         {
           "name": "eps",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 1e-06
+          "default": 1e-06,
+          "doc": "相関係数の変化がこれ未満で収束。"
         },
         {
           "name": "warp_init",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "初期の変換(2×3 / 3×3、fixed → moving)。``None`` なら恒等。"
         },
         {
           "name": "levels",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 1
+          "default": 1,
+          "doc": "ピラミッドの段数(1 = 原寸だけ、``None`` なら最も粗い段が 16 px 以上で最大 3 段)。"
         },
         {
           "name": "smooth_sigma",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 1.1
+          "default": 1.1,
+          "doc": "前処理のガウスの σ [px](OpenCV の ``gaussFiltSize=5`` は σ ≈ 1.1)。0 で無し。"
         },
         {
           "name": "nonpositive",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "raise"
+          "default": "raise",
+          "doc": "相関の 2 次近似の分母が 0 以下になったとき(初期値が遠い・撮像が違う)。``\"raise\"``"
         },
         {
           "name": "min_rho",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 0.0
+          "default": 0.0,
+          "doc": "収束した相関係数がこれ未満なら ``ValueError``(``\"step\"`` で白黒反転の組を「合った」と"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "register_ecc",
+            "inputs": [
+              "have:image",
+              "have:image"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00028"
     },
@@ -187517,7 +189153,7 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": 32,
-          "doc": "ヒストグラムのビン数(2 以上)。"
+          "doc": "ヒストグラムのビン数(2 以上)。密な ``bins²`` 表の確保上限は"
         },
         {
           "name": "metric",
@@ -188010,7 +189646,7 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": 8,
-          "doc": "方向の数。"
+          "doc": "方向の数。``len(offsets_px) * n_directions`` は 360 試行以下。"
         },
         {
           "name": "success_px",
@@ -190860,7 +192496,7 @@
       "parameter_schema": [
         {
           "name": "text",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -191246,7 +192882,7 @@
       "parameter_schema": [
         {
           "name": "text",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -191277,7 +192913,7 @@
         },
         {
           "name": "mode",
-          "type": "unannotated",
+          "type": "str | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -191498,7 +193134,7 @@
       "parameter_schema": [
         {
           "name": "text",
-          "type": "unannotated",
+          "type": "str | bytes",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -192371,7 +194007,7 @@
         },
         {
           "name": "symbologies",
-          "type": "unannotated",
+          "type": "str | Iterable[str] | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -192422,7 +194058,7 @@
       "parameter_schema": [
         {
           "name": "factor",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -192452,7 +194088,7 @@
         },
         {
           "name": "symbologies",
-          "type": "unannotated",
+          "type": "str | Iterable[str] | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -192460,7 +194096,7 @@
         },
         {
           "name": "truth",
-          "type": "unannotated",
+          "type": "str | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -193205,14 +194841,14 @@
       "parameter_schema": [
         {
           "name": "read_text",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
         },
         {
           "name": "true_text",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -193261,7 +194897,7 @@
       "parameter_schema": [
         {
           "name": "factor",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -193397,8 +195033,8 @@
       "parameter_schema": [
         {
           "name": "formats",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -194880,7 +196516,7 @@
       "parameter_schema": [
         {
           "name": "letter",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -194937,7 +196573,7 @@
       "parameter_schema": [
         {
           "name": "letter",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -194994,7 +196630,7 @@
       "parameter_schema": [
         {
           "name": "letter",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -195100,7 +196736,7 @@
       "parameter_schema": [
         {
           "name": "letter",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -195165,7 +196801,7 @@
       "parameter_schema": [
         {
           "name": "letter",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -196476,7 +198112,7 @@
       "parameter_schema": [
         {
           "name": "words",
-          "type": "unannotated",
+          "type": "str | Iterable[str]",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -196525,7 +198161,7 @@
       "parameter_schema": [
         {
           "name": "word",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -196574,7 +198210,7 @@
       "parameter_schema": [
         {
           "name": "word",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -200982,8 +202618,8 @@
         },
         {
           "name": "size",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -202170,6 +203806,15 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
+        },
+        {
+          "name": "allow_narrow_wedge",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
         }
       ],
       "verified_executable": true,
@@ -202280,6 +203925,15 @@
             "cpu"
           ],
           "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
+        },
+        {
+          "name": "allow_narrow_wedge",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
         }
       ],
       "verified_executable": true,
@@ -202393,6 +204047,15 @@
             "cpu"
           ],
           "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
+        },
+        {
+          "name": "allow_narrow_wedge",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
         }
       ],
       "verified_executable": true,
@@ -202536,6 +204199,15 @@
             "cpu"
           ],
           "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
+        },
+        {
+          "name": "allow_narrow_wedge",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
         }
       ],
       "verified_executable": true,
@@ -202602,20 +204274,32 @@
       "executor": {
         "kind": "python",
         "module": "tomography",
-        "callable": "filtered_backprojection_like"
+        "callable": "filtered_backprojection_like",
+        "isolation": "worker",
+        "ledger_module": "opstomography",
+        "ledger_table": "OPSTOMOGRAPHY",
+        "key": "filtered_backprojection_like",
+        "data_names": [
+          "sinogram",
+          "reference"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "angles_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": null
         },
         {
           "name": "filter_name",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -202623,7 +204307,8 @@
         },
         {
           "name": "cutoff",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -202631,31 +204316,65 @@
         },
         {
           "name": "span_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": null
         },
         {
           "name": "device",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu"
+          "default": "cpu",
+          "choices": [
+            "cpu"
+          ],
+          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
         },
         {
           "name": "allow_narrow_wedge",
-          "type": "unannotated",
+          "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": false
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "ellipse_sinogram"
+          },
+          {
+            "op": "filtered_backprojection_like",
+            "inputs": [
+              "stage:1",
+              "have:image"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00035"
     },
@@ -203265,6 +204984,15 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
+        },
+        {
+          "name": "allow_narrow_wedge",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
         }
       ],
       "verified_executable": true,
@@ -203365,6 +205093,15 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0.02
+        },
+        {
+          "name": "allow_narrow_wedge",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
         }
       ],
       "verified_executable": true,
@@ -203587,6 +205324,15 @@
             "cpu"
           ],
           "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
+        },
+        {
+          "name": "allow_narrow_wedge",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
         }
       ],
       "verified_executable": true,
@@ -203718,6 +205464,15 @@
             "cpu"
           ],
           "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
+        },
+        {
+          "name": "allow_narrow_wedge",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
         }
       ],
       "verified_executable": true,
@@ -204221,7 +205976,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "mcp_probe": "time_limit",
       "bundle_semantics": "unknown",
       "source_ref": "S00035"
     },
@@ -206316,8 +208071,8 @@
         },
         {
           "name": "emission_geometry",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -206723,8 +208478,8 @@
       "parameter_schema": [
         {
           "name": "index",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -206761,7 +208516,7 @@
               "stage:2"
             ],
             "params": {
-              "index": 1.0
+              "index": 1
             }
           }
         ]
@@ -208748,9 +210503,10 @@
       "example": {
         "stages": [
           {
-            "op": "points_to_position",
+            "op": "match_chamfer_3d",
             "inputs": [
-              "have:points"
+              "have:voxel",
+              "have:voxel"
             ]
           },
           {
@@ -209584,7 +211340,7 @@
       "example": {
         "stages": [
           {
-            "op": "vol_nearest_seed_vector",
+            "op": "edt_jfa_vector",
             "inputs": [
               "have:voxel"
             ]
@@ -209683,7 +211439,7 @@
       "example": {
         "stages": [
           {
-            "op": "vol_nearest_seed_vector",
+            "op": "edt_jfa_vector",
             "inputs": [
               "have:voxel"
             ]
@@ -210407,12 +212163,50 @@
       "executor": {
         "kind": "python",
         "module": "reprconv",
-        "callable": "rot_scale_to_matrix"
+        "callable": "rot_scale_to_matrix",
+        "isolation": "worker",
+        "ledger_module": "opsreprconv",
+        "ledger_table": "OPSREPRCONV",
+        "key": "rot_scale_to_matrix",
+        "data_names": [
+          "rot_scale"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "no_sample_input",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "match_logpolar_z",
+            "inputs": [
+              "have:voxel",
+              "have:voxel"
+            ]
+          },
+          {
+            "op": "rot_scale_to_matrix",
+            "inputs": [
+              "stage:1"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00037"
     },
@@ -214621,8 +216415,8 @@
         },
         {
           "name": "style",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -225243,7 +227037,8 @@
       },
       "executable_reason": "unknown_input_or_output_sort",
       "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: root",
       "bundle_semantics": "unknown",
       "source_ref": "S00040"
     },
@@ -225292,7 +227087,8 @@
       },
       "executable_reason": "unknown_input_or_output_sort",
       "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: root",
       "bundle_semantics": "unknown",
       "source_ref": "S00040"
     },
@@ -225346,7 +227142,8 @@
       },
       "executable_reason": "unknown_input_or_output_sort",
       "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: root",
       "bundle_semantics": "unknown",
       "source_ref": "S00040"
     },
@@ -225401,7 +227198,7 @@
       "executable_reason": "unknown_input_or_output_sort",
       "verified_executable": false,
       "not_executable_in_mcp": "io_side_effect",
-      "mcp_rejection_detail": "unsafe parameter: fn",
+      "mcp_rejection_detail": "unsafe parameter: root",
       "bundle_semantics": "unknown",
       "source_ref": "S00040"
     },
@@ -226447,8 +228244,8 @@
       "parameter_schema": [
         {
           "name": "order",
-          "type": "number",
-          "kind": "number",
+          "type": "text_list",
+          "kind": "text_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -228607,19 +230404,31 @@
       "executor": {
         "kind": "python",
         "module": "imgforensics",
-        "callable": "watermark_extract"
+        "callable": "watermark_extract",
+        "isolation": "worker",
+        "ledger_module": "opsimgforensics",
+        "ledger_table": "OPSIMGFORENSICS",
+        "key": "watermark_extract",
+        "data_names": [
+          "image"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "n_bits",
           "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "wavelet",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -228628,15 +230437,41 @@
         {
           "name": "level",
           "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 1
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "watermark_extract",
+            "inputs": [
+              "have:image"
+            ],
+            "params": {
+              "n_bits": 1
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00042"
     },
@@ -228673,12 +230508,23 @@
       "executor": {
         "kind": "python",
         "module": "imgforensics",
-        "callable": "watermark_capacity"
+        "callable": "watermark_capacity",
+        "isolation": "worker",
+        "ledger_module": "opsimgforensics",
+        "ledger_table": "OPSIMGFORENSICS",
+        "key": "watermark_capacity",
+        "data_names": [
+          "image",
+          "bits"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "strengths",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -228692,7 +230538,8 @@
         },
         {
           "name": "wavelet",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -228701,6 +230548,7 @@
         {
           "name": "level",
           "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -228708,16 +230556,49 @@
         },
         {
           "name": "jpeg_quality",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "watermark_extract",
+            "inputs": [
+              "have:image"
+            ],
+            "params": {
+              "n_bits": 1
+            }
+          },
+          {
+            "op": "watermark_capacity",
+            "inputs": [
+              "have:image",
+              "stage:1"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00042"
     },
@@ -232673,30 +234554,21 @@
       "example": {
         "stages": [
           {
-            "op": "profile_synth_naca4"
+            "op": "principal_curvatures",
+            "inputs": [
+              "have:points"
+            ]
           },
           {
-            "op": "profile_perturb",
+            "op": "curvature_to_shape_index",
             "inputs": [
               "stage:1"
             ]
           },
           {
-            "op": "profile_normalise",
-            "inputs": [
-              "stage:2"
-            ]
-          },
-          {
-            "op": "profile_resample",
-            "inputs": [
-              "stage:3"
-            ]
-          },
-          {
             "op": "profile_sides",
             "inputs": [
-              "stage:4"
+              "stage:2"
             ]
           }
         ]
@@ -245432,8 +247304,8 @@
       "parameter_schema": [
         {
           "name": "index",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -245449,7 +247321,7 @@
               "have:labels2d"
             ],
             "params": {
-              "index": 1.0
+              "index": 1
             }
           }
         ]
@@ -245683,8 +247555,8 @@
       "parameter_schema": [
         {
           "name": "n",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -245774,8 +247646,8 @@
       "parameter_schema": [
         {
           "name": "n_swaps",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -246460,8 +248332,8 @@
       "parameter_schema": [
         {
           "name": "k",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -246477,7 +248349,7 @@
               "have:conn_graph"
             ],
             "params": {
-              "k": 1.0
+              "k": 1
             }
           }
         ]
@@ -249597,8 +251469,8 @@
         },
         {
           "name": "depth_samples",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -249835,8 +251707,8 @@
         },
         {
           "name": "min_gap",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -255528,8 +257400,8 @@
       "parameter_schema": [
         {
           "name": "n_heads",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -255538,8 +257410,8 @@
         },
         {
           "name": "n_kv_heads",
-          "type": "number",
-          "kind": "number",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented",
@@ -255578,8 +257450,8 @@
               "have:tokens"
             ],
             "params": {
-              "n_heads": 1.0,
-              "n_kv_heads": 1.0
+              "n_heads": 1,
+              "n_kv_heads": 1
             }
           }
         ]

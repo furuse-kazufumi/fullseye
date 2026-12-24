@@ -9,13 +9,13 @@ gpu: なし
 examples: [machine_vision_tour, poc_real_typewritten_ocr]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # create_lexicon — MV `classify` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.create_lexicon(words)` (実装を直接呼ぶなら `import mvclass; mvclass.create_lexicon(words)`、台帳から引くなら `opsmv.get("create_lexicon")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.create_lexicon(words: 'str | Iterable[str]')` (実装を直接呼ぶなら `import mvclass; mvclass.create_lexicon(words: 'str | Iterable[str]')`、台帳から引くなら `opsmv.get("create_lexicon")`)
 - **HALCON 相当**: `create_lexicon`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 

@@ -3,7 +3,7 @@ title: "Vollständiger Leitfaden zu Fullseye Studio"
 description: "Ein Leitfaden zu den Funktionen und Tastaturbefehlen von Fullseye Studio."
 lang: de
 ---
-<!-- i18n-source-sha: 5f3f0a90d3f3 -->
+<!-- i18n-source-sha: 79ebe4a15bd3 -->
 # Vollständiger Leitfaden zu Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -28,15 +28,26 @@ Hintergrund der Wahrnehmungspanels aus v14 in [V14.md](V14.md) / [PERCEPTION.md]
 
 ## Starten
 
-Die GUI-Extras (PySide6) werden benötigt (`pip install -e ".[gui]"`).
+Studio gehört zur Standardinstallation (PySide6-Essentials ist eine Standardabhängigkeit). `.[gui]` ist ein leerer
+Kompatibilitätsalias für bestehende Installationsbefehle; Studio startet auch ohne ihn.
 
 ```powershell
-py -3.11 studio.py          # direkt aus dem Repository-Wurzelverzeichnis
-fullseye-studio             # bei bereits erfolgtem pip install -e . über das Konsolen-Skript
+fullseye-studio                        # nach pip install fullseye (oder pip install -e .) über das Konsolen-Skript
+fullseye-studio part.png edge.json     # beim Start ein Bild, eine gespeicherte Pipeline (.json) und ein Python-Programm (.py) öffnen, je höchstens eins
+fullseye-studio -- -name.png           # alles nach `--` ist eine Datei (öffnet einen Namen, der mit `-` beginnt; ./-name.png geht auch)
+python -m studio                       # wenn die Shell fullseye-studio nicht findet (mit dem Python, in das installiert wurde)
 ```
 
+Auf der Kommandozeile genannte Dateien werden geprüft, bevor das Fenster aufgeht. Ein nicht vorhandener Pfad, ein
+Ordner, eine Art, die Studio nicht von der Kommandozeile öffnet, oder zwei Dateien derselben Art beenden den Start mit
+Exit-Code 2, und nichts wird geöffnet. Eine `.py` wird geöffnet, nie ausgeführt. Ein Bild zusammen mit einer Pipeline
+ersetzt die Eingabe, die sich die Pipeline-Datei merkt. Dateipfade lassen sich nicht mit den Verknüpfungsoptionen
+(`--install-shortcuts` / `--desktop` / `--remove-shortcuts`) kombinieren (Exit-Code 2). In einem Checkout ohne
+Installation startet `py -3.11 studio.py` aus dem Repository-Wurzelverzeichnis Studio ebenfalls, mit denselben Argumenten.
+
 Beim Start öffnet sich ein Hauptfenster mit 1320×860 (Titel: Fullseye Studio). Existiert `assets/fullseye.ico`, wird
-es als Fenster-/Taskleistensymbol verwendet. Im Ausgangszustand ist bereits ein synthetisches Demobild geladen
+es als Fenster-/Taskleistensymbol verwendet. Beim Start öffnet sich das mitgelieferte Beispielbild `coins`
+(der erste Eintrag von File ▸ Sample images). Sind die Beispiele nicht mitgeliefert, bleibt das synthetische Demobild
 (`demo_image`, 256×256 mit Kanten, Blobs und Farbverlauf).
 
 ---
@@ -71,7 +82,7 @@ ersetzt. Beispiele: "Edge — Sobel + Otsu", "Denoise — bilateral + unsharp", 
 den Inhalt zu studieren.
 
 ### Operator-Browser (OPERATORS)
-- **Kategoriefilter**: "all categories" + 31 Kategorien (smoothing / edges / morphology / segmentation / features /
+- **Kategoriefilter**: "all categories" + alle Kategorien der Op-Liste (die `category` von `api.list_ops(include_algo=True)`: smoothing / edges / morphology / segmentation / features /
   texture / region / contour / color / frequency / restoration / 3d …).
 - **Suchfeld**: Teilstring-Filterung über Operatorname · HALCON-Alias · Kategorie (mit Lösch-Schaltfläche).
 - **Liste**: Jede Zeile zeigt `name [in_sort → out_sort]`. **Per Doppelklick einfügen**. Beim Überfahren mit der
@@ -246,8 +257,10 @@ Fehlermaske (`<name>.truth.png`) und eine Beschreibung im Manifest, gehört zu e
 
 ---
 
-## Mehrsprachigkeit (en / ja / zh, tabellengesteuert)
+## Mehrsprachigkeit (tabellengesteuert)
 
+Die UI-Sprachen sind die unter `languages` in `studio_assets/i18n.json` aufgeführten (Stand 2026-12-21: en / ja / zh /
+tw / ko / de / hi).
 Die Oberflächensprache lässt sich über **Tools ▸ Language / 言語 / 语言** umschalten (wird gespeichert). Die
 Übersetzungen sind zentral in **`studio_assets/i18n.json`** als Tabelle abgelegt und können ohne Codeänderung
 erweitert werden:

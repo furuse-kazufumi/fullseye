@@ -30,13 +30,13 @@ OUTPUT = ROOT / "fullseye" / "data" / "SPEED_RULES.json"
 
 NATIVE_RELEASE_NOTE = {
     "en": (
-        "Fullseye 1.3.0 ships without the Rust/C core, and so does 1.3.1. Its native "
+        "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 and 1.3.2. Its native "
         "benchmark ratios do not apply to these releases. The core is planned as the "
-        "standard fullseye-core dependency in 1.3.2."
+        "standard fullseye-core dependency in a later release."
     ),
     "ja": (
-        "Fullseye 1.3.0 と 1.3.1 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。"
-        "核は 1.3.2 で fullseye-core という名前の標準依存として提供する予定です。"
+        "Fullseye 1.3.0 から 1.3.2 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。"
+        "核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
     ),
 }
 

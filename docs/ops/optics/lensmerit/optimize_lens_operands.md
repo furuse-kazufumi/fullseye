@@ -8,13 +8,13 @@ gpu: なし
 examples: [optimized_lens_tolerance_sensitivity, poc_lens_merit_operands]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # optimize_lens_operands — OPTICS `lensmerit` op
 
 - **データ種**: `table` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.optimize_lens_operands(system=None, operands=None, variables=None, iterations: 'int' = 30, fields=None, wavelengths=None, field_weights=None, wavelength_weights=None, damping: 'float' = 0.001, tolerance: 'float' = 1e-07, min_thickness: 'float' = 0.5, max_thickness=None, min_radius: 'float' = 1.0, glass_candidates=None, glass_iterations: 'int' = 12, outer_iterations: 'int' = 3) -> 'dict'` (実装を直接呼ぶなら `import lensmerit; lensmerit.optimize_lens_operands(system=None, operands=None, variables=None, iterations: 'int' = 30, fields=None, wavelengths=None, field_weights=None, wavelength_weights=None, damping: 'float' = 0.001, tolerance: 'float' = 1e-07, min_thickness: 'float' = 0.5, max_thickness=None, min_radius: 'float' = 1.0, glass_candidates=None, glass_iterations: 'int' = 12, outer_iterations: 'int' = 3) -> 'dict'`、台帳から引くなら `opsoptics.get("optimize_lens_operands")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.optimize_lens_operands(system=None, operands=None, variables: 'str | dict | Iterable[str | dict] | None' = None, iterations: 'int' = 30, fields=None, wavelengths=None, field_weights=None, wavelength_weights=None, damping: 'float' = 0.001, tolerance: 'float' = 1e-07, min_thickness: 'float' = 0.5, max_thickness=None, min_radius: 'float' = 1.0, glass_candidates=None, glass_iterations: 'int' = 12, outer_iterations: 'int' = 3) -> 'dict'` (実装を直接呼ぶなら `import lensmerit; lensmerit.optimize_lens_operands(system=None, operands=None, variables: 'str | dict | Iterable[str | dict] | None' = None, iterations: 'int' = 30, fields=None, wavelengths=None, field_weights=None, wavelength_weights=None, damping: 'float' = 0.001, tolerance: 'float' = 1e-07, min_thickness: 'float' = 0.5, max_thickness=None, min_radius: 'float' = 1.0, glass_candidates=None, glass_iterations: 'int' = 12, outer_iterations: 'int' = 3) -> 'dict'`、台帳から引くなら `opsoptics.get("optimize_lens_operands")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -23,7 +23,7 @@ version: 1.3.1  # fullseye lib version this note was generated for
 
 The residual vector is the stack of the table's rows (:func:`merit_evaluate`); *variables* are those of
 :func:`lensopt.optimize_lens` (``"c<i>"`` / ``"R<i>"`` curvature, ``"t<i>"``, ``"k<i>"``, ``"A4_<i>"`` ...; default every
-finite radius) plus **glass variables** ``"g<i>"``. The continuous steps are lensopt's: forward-difference Jacobian,
+finite radius) plus **glass variables** ``"g<i>"``. The continuous steps use lensopt's bounded differences,
 ``(JtJ + lambda diag(JtJ)) delta = -Jt r``, a step is kept only if the merit falls (lambda /3, else x4, six tries),
 stalled after two iterations without an accepted step. *min_thickness*, *max_thickness* and *min_radius* clamp the
 variables as in ``optimize_lens`` (the table's bound rows are what keep edges, centres and gaps in range).

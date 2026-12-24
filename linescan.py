@@ -403,10 +403,8 @@ def _flux_trace(system, H, para, grid, op):
     obj = system["object_mm"]
     P0 = np.array([0.0, H, -obj])
     ang = np.linspace(0.0, 2.0 * math.pi, 96, endpoint=False)
-    rim = np.stack([para["ep_radius"] * np.cos(ang), para["ep_radius"] * np.sin(ang),
-                    np.full(96, para["ep_position"])], 1)
-    d = rim - P0
-    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    r = para["ep_radius"]
+    d = RT._finite_pupil_directions(P0, r * np.cos(ang), r * np.sin(ang), para["ep_position"])
     cL, cM = 0.5 * (d[:, 0].min() + d[:, 0].max()), 0.5 * (d[:, 1].min() + d[:, 1].max())
     hw = 0.75 * max(d[:, 0].max() - d[:, 0].min(), d[:, 1].max() - d[:, 1].min())
     g = (np.arange(grid) + 0.5) / grid * 2.0 - 1.0
@@ -592,15 +590,17 @@ def linescan_lens_columns(profile=None, width=8192, pixel_um=7.0, frequency_inde
 
 #: 2 つのレンズの模型(Cooke の三枚玉 —— 教科書の f 50 mm を出発点に ``lensopt.optimize_lens`` で、倍率 −0.1911
 #: (57.344 mm のセンサで 300 mm の視野)の有限距離に合わせて最適化した処方。R, 次の面までの距離, 媒質)。
-#: "cmount": f 35 mm、2/3 型(像高 5.5 mm)の視野だけで最適化し、口径も 2/3 型用(縁の口径 7 mm、絞り 2.4 mm)。
-#: "linescan": f 90 mm、像高 28.7 mm まで最適化し、口径も大きい(縁の口径 17 mm、絞り 6.2 mm)。
+#: "cmount": f 35 mm、2/3 型(像高 5.5 mm)の視野だけで最適化。前後の玉は面が交わる直前で切る。
+#: C-mount: trim the front and rear elements just inside the surface crossings to preserve vignetting.
+#: "linescan": f 90 mm、像高 28.7 mm まで最適化。前後の玉の口径は通過光線に余裕を持たせる。
+#: Line scan: the front and rear clear apertures allow margin around the traced bundles.
 #: 同じ設計の形・同じ硝材 —— 違いは**どの像円のために作ったか**だけにしてある。
 _LENSES = {
-    "cmount": {"object_mm": 201.43533905907663, "ap": 7.0, "stop_ap": 2.4, "rows": [
+    "cmount": {"object_mm": 201.43533905907663, "ap": (6.408377, 6.408377, 7.0, 2.4, 6.979160, 6.979160), "rows": [
         (10.775748108000093, 2.281272, "N-SK16"), (-121.85069487882386, 3.289505479420517, 1.0),
         (-18.279445966501342, 0.69999853, "N-F2"), (8.611981158562877, 8.78859278581853, 1.0),
         (57.135484969452705, 2.0665525999999996, "N-SK16"), (-15.681390264329249, 34.93682403828906, 1.0)]},
-    "linescan": {"object_mm": 518.8192718882401, "ap": 17.0, "stop_ap": 6.2, "rows": [
+    "linescan": {"object_mm": 518.8192718882401, "ap": (9.5, 9.5, 17.0, 6.2, 16.0, 16.0), "rows": [
         (58.12948941947101, 5.866128000000001, "N-SK16"), (-39.330842208453596, 1.7934318596256156, 1.0),
         (-26.883036893641876, 1.79999622, "N-F2"), (30.979506592462233, 18.44180665488329, 1.0),
         (-1063.1929917515113, 5.3139924, "N-SK16"), (-29.591028222445807, 125.11406307066716, 1.0)]},
@@ -627,5 +627,5 @@ def linescan_lens_example(kind="linescan"):
     if kind not in _LENSES:
         raise ValueError("linescan_lens_example: kind must be one of %s, got %r" % (sorted(_LENSES), kind))
     d = _LENSES[kind]
-    surf = [{"R": R, "t": t, "n": n, "ap": (d["stop_ap"] if i == 3 else d["ap"])} for i, (R, t, n) in enumerate(d["rows"])]
+    surf = [{"R": R, "t": t, "n": n, "ap": ap} for (R, t, n), ap in zip(d["rows"], d["ap"])]
     return RT.lens_system(surf, stop=3, object_mm=d["object_mm"])

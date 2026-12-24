@@ -748,7 +748,7 @@ def _c4(n: int) -> float:
     return math.sqrt(2.0 / (n - 1)) * math.exp(gammaln(n / 2.0) - gammaln((n - 1) / 2.0))
 
 
-def quantize(x, bits=8, mode="round", dither=None, seed=0):
+def quantize(x, bits=8, mode="round", dither: str | None = None, seed=0):
     """Scalar quantiser with the error model stated, plus optional dither.
 
     *bits* sets the number of levels ``L = 2**bits`` over the signal's own

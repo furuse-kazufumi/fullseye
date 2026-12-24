@@ -2579,7 +2579,7 @@ _RANGE_CONTRACT_SORTS = frozenset({"image", "color"})
 _RANGE_SLACK = 1e-6
 
 
-def _check_input_range(v, op):
+def _check_input_range(v, op, *, in_sort=None):
     """``extra_checks='on'`` のとき、``image`` の値域 [0,1] を fail-closed で見る。
 
     ★なぜ要るか(2026-09-08 実測): 進化 op の**しきい値は絶対値**で書かれている。
@@ -2594,12 +2594,19 @@ def _check_input_range(v, op):
     """
     if _fssys().get_system("extra_checks") != "on":
         return None
-    if op.in_sort not in _RANGE_CONTRACT_SORTS:
+    in_sort = op.in_sort if in_sort is None else in_sort
+    # abs_image は符号つき中間画像を受け取る。 / abs_image documents signed intermediates.
+    if in_sort not in _RANGE_CONTRACT_SORTS or op.name == "abs_image":
         return None
-    a = np.asarray(v)
-    if a.dtype.kind != "f" or a.size == 0:
-        return None
-    lo, hi = float(np.nanmin(a)), float(np.nanmax(a))
+    if isinstance(v, PrecisionUnion):
+        if v.dtype.kind != "f" or 0 in v.shape:
+            return None
+        lo, hi = v.min(), v.max()
+    else:
+        a = np.asarray(v)
+        if a.dtype.kind != "f" or a.size == 0:
+            return None
+        lo, hi = float(np.nanmin(a)), float(np.nanmax(a))
     if lo >= -_RANGE_SLACK and hi <= 1.0 + _RANGE_SLACK:
         return None
     return ValueError(
@@ -2607,7 +2614,7 @@ def _check_input_range(v, op):
         "[%.6g, %.6g]. Absolute thresholds inside the op then cut in the wrong "
         "place with no error (measured: a height field in um gave 387 blobs "
         "against a true 256). Normalise first, or drop extra_checks='on' if the "
-        "range is deliberate" % (op.name, op.in_sort, lo, hi))
+        "range is deliberate" % (op.name, in_sort, lo, hi))
 
 
 #: 2-D 画像として読める 3-D 配列の最終軸の長さ(グレー 1 / RGB 3 / RGBA 4)。これ以外は体積。
@@ -2724,16 +2731,16 @@ def _guard_input(v, op, policy):
     channel_axis = _check_channel_axis(v, op)
     volume_axis = _check_image_volume_axis(v, op)
     color_axis = _check_color_channel_axis(v, op)
-    err = (_check_input_empty(v, op) or _check_input_sort(v, op) or channel_axis
-           or _check_input_range(v, op) or volume_axis or color_axis)
+    err = _check_input_empty(v, op) or _check_input_sort(v, op) or channel_axis
+    range_error = _check_input_range(v, op) if err is None else None
+    err = err or range_error or volume_axis or color_axis
     if err is None:
         return
-    # §34's opt-in is deliberately stronger than the normal fallback policy:
-    # the caller has asked the facade to distinguish colour/volume axes, so
-    # continuing with a plausible 2-D answer would contradict that request.
-    if (policy == "raise" or (_fssys().get_system("extra_checks") == "on"
-                               and (channel_axis is not None or volume_axis is not None
-                                    or color_axis is not None))):
+    # 厳格な入口検査はフォールバック方針に優先する。
+    # Opt-in range and axis checks take precedence over the fallback policy.
+    if (policy == "raise" or range_error is not None
+            or (_fssys().get_system("extra_checks") == "on"
+                and (channel_axis is not None or volume_axis is not None or color_axis is not None))):
         raise err
     _bs.record(op.name, err, op.out_sort, source="input")
 
@@ -2811,6 +2818,9 @@ def _pu_contract(pu, op, policy, *, in_sort=None, name=None):
     in_sort = op.in_sort if in_sort is None else in_sort      # NaryOp has in_sorts[i]
     name = op.name if name is None else name
     if np.issubdtype(pu.dtype, np.floating):
+        range_error = _check_input_range(pu, op, in_sort=in_sort)
+        if range_error is not None:
+            raise range_error
         return pu
     if in_sort not in _DTYPE_CONTRACT_SORTS:
         return pu                                    # no conversion on the dense path either
@@ -2942,6 +2952,23 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
     return out
 
 
+def _warn_call_fallbacks(name, mark, *, stacklevel):
+    """呼び出しの劣化を一度に通知する。 / Report all fallbacks from one call together."""
+    fallbacks = _bs.events_since(mark)
+    if not fallbacks:
+        return
+    if all(_bs._is_dtype_conversion(event["error"]) for event in fallbacks):
+        # 通常の型変換には中立の文面を使う。 / Use neutral wording for ordinary conversions.
+        details = "; ".join(event["error"].split("dtype_converted:", 1)[1].strip() for event in fallbacks)
+        warnings.warn("fullseye: %r input converted (%s); use fullseye.apply(img, %r, "
+                      "on_error='raise') to refuse integer input." % (name, details, name),
+                      FullseyeFallbackWarning, stacklevel=stacklevel)
+    else:
+        warnings.warn("fullseye: %r degraded to a fallback (%s)"
+                      % (name, "; ".join(event["error"] for event in fallbacks)),
+                      FullseyeFallbackWarning, stacklevel=stacklevel)
+
+
 def _run_guarded(name, fn, policy, out_sort=None, v=None):
     """Run ``fn()`` under the error policy, attributing any fallback to *name*.
 
@@ -2978,18 +3005,7 @@ def _run_guarded(name, fn, policy, out_sort=None, v=None):
                 _bs.record(name, e, out_sort, source="op")
             out = _bs.fallback(v, out_sort)
     if policy == "warn":
-        evs = _bs.events_since(m)
-        if evs:
-            if all(_bs._is_dtype_conversion(e["error"]) for e in evs):
-                # on_error="warn" は呼び出しごとに出す方針(明示の指定)。通常の型変換は劣化ではないので中立の文面。
-                warnings.warn("fullseye: %r input converted (%s); use fullseye.apply(img, %r, "
-                              "on_error='raise') to refuse integer input."
-                              % (name, "; ".join(e["error"].split("dtype_converted:", 1)[1].strip() for e in evs), name),
-                              FullseyeFallbackWarning, stacklevel=4)
-            else:
-                warnings.warn("fullseye: %r degraded to a fallback (%s)"
-                              % (name, "; ".join(e["error"] for e in evs)),
-                              FullseyeFallbackWarning, stacklevel=4)
+        _warn_call_fallbacks(name, m, stacklevel=5)
     return out
 
 
@@ -3299,14 +3315,22 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
                                                  template, fast, False),
             degraded_reader=_bs.fallbacks,
         )
-    return _apply_unrecorded(image, name, a, b, coerce, device, on_error,
+    policy = _policy(on_error)
+    if policy == "warn":
+        # 入力検査と実行の記録をまとめる。 / Include input checks and execution in one report.
+        mark = _bs.mark()
+        with _bs.quiet_warnings():
+            out = _apply_unrecorded(image, name, a, b, coerce, device, "fallback",
+                                     template, fast, allow_nonfinite)
+        _warn_call_fallbacks(name, mark, stacklevel=3)
+        return out
+    return _apply_unrecorded(image, name, a, b, coerce, device, policy,
                              template, fast, allow_nonfinite)
 
 
-def _apply_unrecorded(image, name, a, b, coerce, device, on_error, template, fast,
+def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
                       allow_nonfinite):
     """既存の apply 本体 / The pre-existing unrecorded apply implementation."""
-    policy = _policy(on_error)
     decision = _decide(device, (name,), getattr(image, "shape", None), 1)
     _DECISION.value = decision
     device = decision["resolved"]

@@ -3,7 +3,7 @@ title: "安裝 / 環境建置完整指南"
 description: "本頁說明Fullseye的安裝方式、選用相依套件與驗證步驟。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: 470b74767966 -->
+<!-- i18n-source-sha: 7c1c2e77f76b -->
 # 安裝 / 環境建置完整指南
 
 <!-- i18n-switcher -->
@@ -24,7 +24,8 @@ Fullseye 的 Python API 核心使用 **numpy + scipy**。標準的 `pip install 
 `lazrs`、`pypcd4`、`openpyxl`、`pandas`、`trimesh`、`numpy-stl`、`mrcfile`、`pynrrd`、
 `nibabel`、`matplotlib`、`pyserial`、`pymodbus`、`zxing-cpp`、`paho-mqtt`、`asyncua`、`pybind11`。
 `all-cpu` 是明確的 CPU 集合；既有的 `all` 仍包含 Torch/Kornia/CuPy。實測 `all` 環境為
-**2,401,711,170 bytes（2.237 GiB，約 2.2 GiB）**。
+**2,401,711,170 bytes（2.237 GiB，約 2.2 GiB）**。沒有 CUDA 的電腦請選擇
+`py -3.11 -m pip install "fullseye[all-cpu]"`。
 
 ## (a) 前提條件
 
@@ -107,12 +108,14 @@ py -3.11 -m pip install -e ".[gpu]"
 
 > Studio 和 Pillow 是標準相依套件。`gui` 與 `pil` 是為既有安裝指令保留的空相容別名。
 
-安裝成功後，以下 **兩個主控台指令稿** 即可使用(`[project.scripts]`)。
+安裝成功後，以下 **四個主控台指令稿** 即可使用(`[project.scripts]`)。
 
 | 指令 | 實體 | 對應的直接執行方式 |
 |---|---|---|
 | `fullseye` | `imgevolve:main`(CLI) | `py -3.11 imgevolve.py ...` |
 | `fullseye-studio` | `studio:main`(GUI) | `py -3.11 studio.py` |
+| `fullseye-rag` | `fullseye.rag_setup:main`(安裝 Claude Code 的 RAG skill) | `py -3.11 -m fullseye.rag_setup` |
+| `fullseye-mcp` | `fullseye.mcp.server:main`(MCP 的 stdio 伺服器) | `py -3.11 -P -m fullseye.mcp` |
 
 若不安裝也想嘗試，只要將儲存庫根目錄加入 `PYTHONPATH`，`import fullseye` 即可運作(但無法使用主控台指令稿)。
 
@@ -210,8 +213,8 @@ python3.11 -m pip install -e .        # 標準安裝含 Studio/Pillow；不需�
 | Studio 啟動時出現 PySide6 的 ImportError | 標準相依套件損壞 | `pip install --force-reinstall fullseye` |
 | 在 Linux 上啟動 Studio 時出現 `ImportError: libEGL.so.1` 等 | 缺少 Qt 所需的系統函式庫(pip 無法安裝) | Debian/Ubuntu: `sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0`(`libxcb-cursor0` 用於透過 xcb 在螢幕上顯示視窗;CI 以其餘 4 個確認 offscreen 啟動)。其他發行版請安裝對應的套件 |
 | `apply` / `pipeline` 出現 `cannot read <path>` | 訊息會區分路徑不存在、權限不足與不支援/無法解碼的影像 | 確認路徑/目前目錄、讀取權限及 PNG/JPEG/BMP/TIFF（或其他已安裝的讀取器格式），再執行 `fullseye doctor` |
-| `read_image` / `write_image`(API)出現 cv2 的 ImportError | 這兩者 **專屬於 OpenCV** | `pip install -e ".[opencv]"`。若只想用 Pillow，請改用 `fullseye.load` / `fullseye.save` |
-| `list_ops` 中缺少預期的運算子 / `has` 顯示 unknown | 對應後端未安裝 | 加入相應的 extras(`skimage`/`wavelets`/`extra` 等) |
+| `write_image` / `fullseye.save` 出現 `16-bit / float output needs opencv-python` | 只有 16 bit / float 的寫出(`depth=16` / `depth="float"`)需要 OpenCV；8 bit 的讀寫用 Pillow 即可 | `pip install -e ".[opencv]"`。8 bit 足夠時拿掉 `depth` |
+| `list_ops` 中缺少預期的運算子 / `has` 顯示 unknown | 對應後端未安裝 | `fullseye has <op>` 會說出缺少的 extra，加入它(`opencv`/`wavelets`/`extra` 等)。scikit-image 是標準相依套件，`skimage` 是空的相容別名(加入也不會改變什麼) |
 | GPU 批次(`accel`/`bench`)在 CPU 上很慢 | `torch` 為 CPU 版本 | GPU 上請使用 `--device cuda`。CPU 上單純的逐點運算因轉換成本而處於劣勢(設計本就如此) |
 | Studio 的 3D surface 無法開啟 | 缺少 `QtDataVisualization` | 屬盡力而為(best-effort)功能。依賴 PySide6 的版本/組態，缺少時會靜默跳過 |
 
@@ -222,8 +225,8 @@ python3.11 -m pip install -e .        # 標準安裝含 Studio/Pillow；不需�
 | 路徑 | 所需後端 |
 |---|---|
 | `fullseye.load` / `fullseye.save`(= `imgio`)、`imgevolve.py run`、examples | **OpenCV 或 Pillow**(擇一即可 / 自動回退) |
-| `imgevolve.py apply` / `pipeline` | **必須使用 OpenCV** |
-| `fullseye.read_image` / `fullseye.write_image`(API) | **必須使用 OpenCV** |
+| `imgevolve.py apply` / `pipeline` | **OpenCV 或 Pillow**(經由同一個 `imgio`) |
+| `fullseye.read_image` / `fullseye.write_image`(API) | **OpenCV 或 Pillow**(經由同一個 `imgio`；只有 16 bit / float 的寫出需要 OpenCV) |
 
 直接傳入 numpy 陣列的 `apply` / `run_pipeline` / `FullseyeEngine.run`，**完全不需要任何影像 I/O 後端**(僅靠核心的 numpy + scipy 即可運作)。
 
@@ -239,7 +242,7 @@ python3.11 -m pip install -e .        # 標準安裝含 Studio/Pillow；不需�
 ## 執行確認
 
 ```powershell
-py -3.11 imgevolve.py coverage        # 誠實的覆蓋數量(979/2313 個 HALCON op 已做真實實作)
+py -3.11 imgevolve.py coverage        # 誠實的覆蓋數量(HALCON 全 2,313 個運算子中已做真實實作的數量)
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```

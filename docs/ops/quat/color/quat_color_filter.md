@@ -8,13 +8,13 @@ gpu: なし
 examples: [quaternion_monogenic]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # quat_color_filter — QUAT `color` op
 
 - **データ種**: `qimage` → `qimage`
-- **呼び出し**: `import fullseye as fs; fs.ledger.quat_color_filter(qimage, direction_rgb, mode) -> 'np.ndarray'` (実装を直接呼ぶなら `import quatimage; quatimage.quat_color_filter(qimage, direction_rgb, mode) -> 'np.ndarray'`、台帳から引くなら `opsquat.get("quat_color_filter")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.quat_color_filter(qimage, direction_rgb, mode: 'str') -> 'np.ndarray'` (実装を直接呼ぶなら `import quatimage; quatimage.quat_color_filter(qimage, direction_rgb, mode: 'str') -> 'np.ndarray'`、台帳から引くなら `opsquat.get("quat_color_filter")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

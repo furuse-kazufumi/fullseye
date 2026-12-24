@@ -3,7 +3,7 @@ title: "安装 / 环境搭建完全指南"
 description: "本页说明Fullseye的安装方式、可选依赖项和验证步骤。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: 470b74767966 -->
+<!-- i18n-source-sha: 7c1c2e77f76b -->
 # 安装 / 环境搭建完全指南
 
 <!-- i18n-switcher -->
@@ -24,7 +24,8 @@ Fullseye 的 Python API 核心使用 **numpy + scipy**。标准的 `pip install 
 `lazrs`、`pypcd4`、`openpyxl`、`pandas`、`trimesh`、`numpy-stl`、`mrcfile`、`pynrrd`、
 `nibabel`、`matplotlib`、`pyserial`、`pymodbus`、`zxing-cpp`、`paho-mqtt`、`asyncua`、`pybind11`。
 `all-cpu` 是明确的 CPU 集合；现有 `all` 继续包含 Torch/Kornia/CuPy。实测 `all` 环境为
-**2,401,711,170 bytes（2.237 GiB，约 2.2 GiB）**。
+**2,401,711,170 bytes（2.237 GiB，约 2.2 GiB）**。没有 CUDA 的电脑请选择
+`py -3.11 -m pip install "fullseye[all-cpu]"`。
 
 ## (a) 前提条件
 
@@ -107,12 +108,14 @@ py -3.11 -m pip install -e ".[gpu]"
 
 > Studio 和 Pillow 是标准依赖。`gui` 与 `pil` 是兼容已有安装命令的空别名。
 
-安装成功后，以下 **两个控制台脚本** 即可使用(`[project.scripts]`)。
+安装成功后，以下 **四个控制台脚本** 即可使用(`[project.scripts]`)。
 
 | 命令 | 实体 | 对应的直接执行方式 |
 |---|---|---|
 | `fullseye` | `imgevolve:main`(CLI) | `py -3.11 imgevolve.py ...` |
 | `fullseye-studio` | `studio:main`(GUI) | `py -3.11 studio.py` |
+| `fullseye-rag` | `fullseye.rag_setup:main`(安装 Claude Code 的 RAG skill) | `py -3.11 -m fullseye.rag_setup` |
+| `fullseye-mcp` | `fullseye.mcp.server:main`(MCP 的 stdio 服务器) | `py -3.11 -P -m fullseye.mcp` |
 
 若不安装也想尝试，只需将仓库根目录加入 `PYTHONPATH`，`import fullseye` 即可运行(但无法使用控制台脚本)。
 
@@ -210,8 +213,8 @@ python3.11 -m pip install -e .        # 标准安装含 Studio/Pillow；不需�
 | Studio 启动时出现 PySide6 的 ImportError | 标准依赖损坏 | `pip install --force-reinstall fullseye` |
 | 在 Linux 上启动 Studio 时出现 `ImportError: libEGL.so.1` 等 | 缺少 Qt 所需的系统库(pip 无法安装) | Debian/Ubuntu: `sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0`(`libxcb-cursor0` 用于通过 xcb 在屏幕上显示窗口;CI 用其余 4 个确认 offscreen 启动)。其他发行版请安装对应的软件包 |
 | `apply` / `pipeline` 出现 `cannot read <path>` | 消息会区分路径不存在、权限不足和不支持/无法解码的图像 | 检查路径/当前目录、读取权限及 PNG/JPEG/BMP/TIFF（或其他已安装的读取器格式），然后运行 `fullseye doctor` |
-| `read_image` / `write_image`(API)出现 cv2 的 ImportError | 这两者 **专属于 OpenCV** | `pip install -e ".[opencv]"`。若只想用 Pillow，请改用 `fullseye.load` / `fullseye.save` |
-| `list_ops` 中缺少预期的算子 / `has` 显示 unknown | 对应后端未安装 | 添加相应的 extras(`skimage`/`wavelets`/`extra` 等) |
+| `write_image` / `fullseye.save` 出现 `16-bit / float output needs opencv-python` | 只有 16 bit / float 的写出(`depth=16` / `depth="float"`)需要 OpenCV；8 bit 的读写用 Pillow 即可 | `pip install -e ".[opencv]"`。8 bit 足够时去掉 `depth` |
+| `list_ops` 中缺少预期的算子 / `has` 显示 unknown | 对应后端未安装 | `fullseye has <op>` 会说出缺少的 extra，添加它(`opencv`/`wavelets`/`extra` 等)。scikit-image 是标准依赖，`skimage` 是空的兼容别名(添加也不会改变什么) |
 | GPU 批处理(`accel`/`bench`)在 CPU 上很慢 | `torch` 是 CPU 版本 | GPU 上使用 `--device cuda`。CPU 上简单的逐点运算因转换成本而处于劣势(属设计如此) |
 | Studio 的 3D surface 无法打开 | 缺少 `QtDataVisualization` | 属尽力而为(best-effort)功能。依赖 PySide6 的版本/构成，缺失时会静默跳过 |
 
@@ -222,8 +225,8 @@ python3.11 -m pip install -e .        # 标准安装含 Studio/Pillow；不需�
 | 路径 | 所需后端 |
 |---|---|
 | `fullseye.load` / `fullseye.save`(= `imgio`)、`imgevolve.py run`、examples | **OpenCV 或 Pillow**(任一即可 / 自动回退) |
-| `imgevolve.py apply` / `pipeline` | **必须使用 OpenCV** |
-| `fullseye.read_image` / `fullseye.write_image`(API) | **必须使用 OpenCV** |
+| `imgevolve.py apply` / `pipeline` | **OpenCV 或 Pillow**(经由同一个 `imgio`) |
+| `fullseye.read_image` / `fullseye.write_image`(API) | **OpenCV 或 Pillow**(经由同一个 `imgio`；只有 16 bit / float 的写出需要 OpenCV) |
 
 直接传入 numpy 数组的 `apply` / `run_pipeline` / `FullseyeEngine.run`，**完全不需要任何图像 I/O 后端**(仅靠核心的 numpy + scipy 即可运行)。
 
@@ -239,7 +242,7 @@ python3.11 -m pip install -e .        # 标准安装含 Studio/Pillow；不需�
 ## 运行确认
 
 ```powershell
-py -3.11 imgevolve.py coverage        # 诚实的覆盖数(979/2313 个 HALCON op 已作真实实现)
+py -3.11 imgevolve.py coverage        # 诚实的覆盖数(HALCON 全部 2,313 个算子中已作真实实现的数量)
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```

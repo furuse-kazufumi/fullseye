@@ -8,13 +8,13 @@ gpu: なし
 examples: [lens_optimize_demo, poc_lens_file_roundtrip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # optimize_lens — OPTICS `optimization` op
 
 - **データ種**: `table` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4, efl_target=None, efl_weight=None, field_weights=None, iterations=30, damping=0.001, tolerance=1e-07, min_thickness=0.5, max_thickness=None, min_radius=1.0, pupil_fill=0.98, device=None)` (実装を直接呼ぶなら `import lensopt; lensopt.optimize_lens(system, variables=None, fields=None, wavelengths=None, rings=4, efl_target=None, efl_weight=None, field_weights=None, iterations=30, damping=0.001, tolerance=1e-07, min_thickness=0.5, max_thickness=None, min_radius=1.0, pupil_fill=0.98, device=None)`、台帳から引くなら `opsoptics.get("optimize_lens")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.optimize_lens(system, variables: 'str | dict | Iterable[str | dict] | None' = None, fields=None, wavelengths=None, rings=4, efl_target=None, efl_weight=None, field_weights=None, iterations=30, damping=0.001, tolerance=1e-07, min_thickness=0.5, max_thickness=None, min_radius=1.0, pupil_fill=0.98, device=None)` (実装を直接呼ぶなら `import lensopt; lensopt.optimize_lens(system, variables: 'str | dict | Iterable[str | dict] | None' = None, fields=None, wavelengths=None, rings=4, efl_target=None, efl_weight=None, field_weights=None, iterations=30, damping=0.001, tolerance=1e-07, min_thickness=0.5, max_thickness=None, min_radius=1.0, pupil_fill=0.98, device=None)`、台帳から引くなら `opsoptics.get("optimize_lens")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -29,7 +29,8 @@ effective focal length (default: the starting EFL, so a design does not
 "improve" by getting longer); pass ``0`` / ``False`` to leave it free.
 Fields / wavelengths / rings / weights as in :func:`merit_function`.
 
-Each iteration builds the Jacobian by forward differences, solves
+Each iteration builds the Jacobian by finite differences (backward if the forward
+step crosses an upper bound or is invalid), solves
 ``(JᵀJ + λ diag(JᵀJ)) δ = −Jᵀr`` and accepts the step only if the merit
 falls (then λ /= 3; otherwise λ ×= 4 and retried, up to 6 times); a step
 that yields an invalid prescription counts as a failure. Stops when the

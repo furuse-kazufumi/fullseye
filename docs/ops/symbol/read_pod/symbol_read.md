@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_symbol_package_1d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # symbol_read — SYMBOL `read_pod` op
 
 - **データ種**: `image2d` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.symbol_read(image, reader='barcode1d', symbologies=None)` (実装を直接呼ぶなら `import symbolpod; symbolpod.symbol_read(image, reader='barcode1d', symbologies=None)`、台帳から引くなら `opssymbol.get("symbol_read")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.symbol_read(image, reader='barcode1d', symbologies: 'str | Iterable[str] | None' = None)` (実装を直接呼ぶなら `import symbolpod; symbolpod.symbol_read(image, reader='barcode1d', symbologies: 'str | Iterable[str] | None' = None)`、台帳から引くなら `opssymbol.get("symbol_read")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

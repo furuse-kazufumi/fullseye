@@ -110,7 +110,7 @@ on plain numpy arrays, so other projects can drop it into a vision pipeline dire
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**38,696 regression tests** — included in 1.3.1, commit `77be92da45`, counted with `pytest --collect-only` on 2026-12-21. The count depends on which optional backends are installed.
+**39,287 regression tests** — included in 1.3.2, commit `63c41809d3`, counted with `pytest --collect-only` on 2026-12-24. The count depends on which optional backends are installed.
 
 ### If you add one operator, what checks it
 
@@ -134,7 +134,7 @@ Not measured: plausible but wrong values (distance from ground truth), speed, OS
 
 ### Verification stage
 
-The 101 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.3.1); stage definitions in [MATURITY.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MATURITY.md)).
+The 101 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.3.2); stage definitions in [MATURITY.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MATURITY.md)).
 
 | stage | meaning | capabilities |
 |---|---|---|
@@ -164,9 +164,9 @@ Of 507 examples, 502 are actually run by a gate.
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
-| 1.2.11 | 2026-12-10 | 3,853 | 2,889 | 1,017 | 318 | 34,931 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.1 | 2026-12-18 | 3,853 | 2,889 | 1,017 | 318 | 38,295 |
+| 1.3.1 | 2026-12-21 | 3,853 | 2,889 | 1,017 | 318 | 38,295 |
+| 1.3.2 | 2026-12-24 | 3,853 | 2,889 | 1,017 | 318 | 39,287 |
 
 - The HALCON figure 323 for 0.1.0–0.1.8 is the value recorded at the time; from 0.1.9 it is 979 under a revised count (not 656 new implementations).
 - 0.2.0 is the first version whose index includes the typed ledger: 918 → 1,942 is a change in what is counted, not new implementation (the ledger existed from 0.1.6 but sat outside the index).
@@ -199,7 +199,7 @@ Two more doors, both new since 0.1.11 and both honest about their limits:
 
 | Door | For | Run this first | Status |
 |---|---|---|---|
-| **From an LLM (MCP)** | Claude Code / Claude Desktop users | `fullseye-mcp --demo` — search an op, read its note, load a sample, run a pipeline, get a verdict | PoC. A `full` and a smaller `minimal` tool profile (the tool list is `tools/list`; see docs/MCP.md), strict by default, runs from the wheel (the catalog index and the notes' front matter ship as package data; note bodies fall back to the shipped help HTML). From MCP, 2,456 can be run (the type graph has 3,842 entries) — the ledger ops (optics and lighting design, synthetic inputs, px→mm) in an isolated worker with a time and memory limit; the rest are read-only and say why. A verdict of ok checks the output's shape, not whether the value is right. Checked with the official `mcp` Python client (initialize → tools/list → tools/call). [`docs/MCP.md`](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MCP.md) |
+| **From an LLM (MCP)** | Claude Code / Claude Desktop users | `fullseye-mcp --demo` — search an op, read its note, load a sample, run a pipeline, get a verdict | PoC. A `full` and a smaller `minimal` tool profile (the tool list is `tools/list`; see docs/MCP.md), strict by default, runs from the wheel (the catalog index and the notes' front matter ship as package data; note bodies fall back to the shipped help HTML). As measured on 2026-11-13, 2,456 of the 3,842 entries of the type graph could be run from MCP (the breakdown is in docs/MCP.md) — the ledger ops (optics and lighting design, synthetic inputs, px→mm) in an isolated worker with a time and memory limit; the rest are read-only and say why. A verdict of ok checks the output's shape, not whether the value is right. Checked with the official `mcp` Python client (initialize → tools/list → tools/call). [`docs/MCP.md`](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MCP.md) |
 | **From C / C++ (native SDK)** | embedding into an existing product | `pip install fullseye`, then use `-Dfullseye_DIR="$(python -m fullseye.sdk --cmakedir)"` in a normal CMake consumer project | Preview: a development SDK. Header/source SDK and CMake Config ship in the standard wheel. The consumer compiler builds the pybind11 bridge for its own ABI; the bridge embeds CPython 3.11, so Python is needed at run time too, and `Runtime()` automatically uses the Python environment that located the Config. Checked: GCC on Linux by CI on every push and pull request; MSVC and MinGW-w64 gcc on a windows-2022 runner by CI on every push and pull request (the runner's versions); on Windows 11 x64, MSVC 19.38 / 19.44 and MinGW-w64 gcc 16.1.0, measured on one PC on 2026-11-30 with CMake 4.4.1 (from 1.2.1 the CMake bundled with Visual Studio 2022 configures too; with 1.2.0 on Windows use CMake 4.x). [Five-minute C/C++ start](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md) · [compilers, Windows steps and what is not verified](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md#compilers) |
 | **From C / C++ / C# / Lua** (and Python `ctypes`) | embedding into an existing product | `cargo build --release` in `rust/fullseye_core`, then one example per language in [`rust/fullseye_core/examples/`](https://github.com/furuse-kazufumi/fullseye/tree/master/rust/fullseye_core/examples) — all four print the same five lines | A C ABI (`fullseye_abi.h`) with **one generic entry point, `fs_apply`, that reaches the whole 2-D registry** (947 single-input operators, by name + JSON parameters; 0.2.0, the registry runs in an embedded CPython, `cargo build --features embed` — the n-ary 2-D operators and the typed-ledger operators (counts: the index line at the top), whose inputs are not one image or region, are refused with a reason, not yet routed), plus a **5-operator contract** that also has a native Rust route. The contract's job is to find specification bugs by being a second implementation (nine found so far); `fs_apply` always reports which route ran |
 
@@ -476,7 +476,7 @@ version (`fullseye.list_ops(include_ledger=True)`, then `hasattr` per name):
 | `fullseye.apply(img, "name")` / `fullseye.run_pipeline` | the 2-D registry (947 single-input + 17 n-ary, by name) | the evolvable vocabulary |
 | `fullseye.op.<name>(img)` | 947 (935 registry + 12 colour) | the same 2-D ops, by attribute |
 | `fullseye.ledger.<name>(...)` | all 2,889 typed-ledger ops | everything outside the 2-D registry |
-| `fullseye.<name>(...)` directly | only 770 of the 3,853 (767 ledger + 3 registry) | the rest raise `AttributeError` with a pointer to the right entry |
+| `fullseye.<name>(...)` directly | only 774 of the 3,853 (771 ledger + 3 registry) | the rest raise `AttributeError` with a pointer to the right entry |
 
 So `fullseye.<name>` is a convenience for a minority of names; when a name is not an attribute of
 `fullseye`, call it with `fullseye.apply` (2-D ops, `fullseye.op.<name>`) or `fullseye.ledger.<name>` /

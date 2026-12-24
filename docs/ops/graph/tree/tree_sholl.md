@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_swc_tree_truth, poc_worm_neurites_grow]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # tree_sholl — GRAPH `tree` op
 
 - **データ種**: `table` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.tree_sholl(tree, radii=None, n_radii=50, plane=None, center=None)` (実装を直接呼ぶなら `import treemorph; treemorph.tree_sholl(tree, radii=None, n_radii=50, plane=None, center=None)`、台帳から引くなら `opsgraph.get("tree_sholl")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.tree_sholl(tree, radii=None, n_radii=50, plane: 'str | None' = None, center=None)` (実装を直接呼ぶなら `import treemorph; treemorph.tree_sholl(tree, radii=None, n_radii=50, plane: 'str | None' = None, center=None)`、台帳から引くなら `opsgraph.get("tree_sholl")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

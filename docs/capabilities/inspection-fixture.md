@@ -31,8 +31,8 @@ fail-closed の約束: 空のセットは `ValueError`(0 枚で「全部通っ�
 ```python
 import fullseye as fs
 
-def measure(im):
-    return {"area": float(fs.apply(im, "area")), "mean": float(im.mean())}
+def measure(im):                                   # area_center = (面積 [px], 重心の行, 重心の列)、面積は > 0.5 の画素数
+    return {"area": float(fs.apply(im, "area_center")[0]), "mean": float(im.mean())}
 
 spec = {"area": {"nominal": 400.0, "tol": 60.0}, "mean": {"min": 0.2, "max": 0.6}}
 fx = fs.inspection_fixture("known_good/", "known_bad/", ["gaussian"], measure=measure, spec=spec,

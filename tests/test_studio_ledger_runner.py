@@ -44,6 +44,8 @@ def _app():
 
 
 def test_the_runner_builds_typed_fields_runs_a_sample_and_chains_results():
+    from pivops import piv_quiver
+
     QtWidgets, app = _app()
     win, _ = studio.build_window(studio.PipelineModel(studio.demo_image(48)))
     assert "Run a ledger op" in win._act_ledger_run.text()
@@ -67,8 +69,9 @@ def test_the_runner_builds_typed_fields_runs_a_sample_and_chains_results():
     sp.setText("4")
     img = dlg._run()
     assert img is not None and img.ndim == 3 and img.shape[2] == 3, dlg._state["error"]
+    np.testing.assert_array_equal(img, piv_quiver(flow, spacing=4.0))
     assert dlg._code.toPlainText().splitlines()[-1] == \
-        "result = fs.ledger.piv_quiver(result, spacing=4.0)"  # 台帳の宣言は実数
+        "result = fs.ledger.piv_quiver(result, spacing=4)"
 
 
 def test_a_bad_value_is_reported_in_the_window_not_raised():
@@ -77,7 +80,7 @@ def test_a_bad_value_is_reported_in_the_window_not_raised():
     dlg = win._open_ledger_runner("piv_quiver")
     dlg._state["widgets"]["spacing"].setText("many")
     assert dlg._run() is None
-    assert "spacing" in dlg._info.toPlainText() and "expected" in dlg._info.toPlainText()
+    assert "spacing must be an integer" in dlg._info.toPlainText()
     # 「直前の結果」をまだ持っていない新しい窓でそれを選ぶと、理由を言う
     dlg2 = win._open_ledger_runner("piv_flow_magnitude")
     dlg2._state["result"] = None

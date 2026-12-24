@@ -8,13 +8,13 @@ gpu: なし
 examples: [omni360_roundtrip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # anaglyph_from_ods — OPTICS `omni360` op
 
 - **データ種**: `rgbimage × rgbimage` → `rgbimage`
-- **呼び出し**: `import fullseye as fs; fs.ledger.anaglyph_from_ods(left, right, yaw=0, pitch=0, fov=90, size=(256, 256), method='dubois')` (実装を直接呼ぶなら `import omni360; omni360.anaglyph_from_ods(left, right, yaw=0, pitch=0, fov=90, size=(256, 256), method='dubois')`、台帳から引くなら `opsoptics.get("anaglyph_from_ods")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.anaglyph_from_ods(left, right, yaw: 'float' = 0, pitch: 'float' = 0, fov: 'float' = 90, size=(256, 256), method='dubois')` (実装を直接呼ぶなら `import omni360; omni360.anaglyph_from_ods(left, right, yaw: 'float' = 0, pitch: 'float' = 0, fov: 'float' = 90, size=(256, 256), method='dubois')`、台帳から引くなら `opsoptics.get("anaglyph_from_ods")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

@@ -3,7 +3,7 @@ title: "Fullseye Studio 完全指南"
 description: "本指南介绍Fullseye Studio的功能和键盘操作。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: 5f3f0a90d3f3 -->
+<!-- i18n-source-sha: 79ebe4a15bd3 -->
 # Fullseye Studio 完全指南
 
 <!-- i18n-switcher -->
@@ -22,14 +22,18 @@ lang: zh-CN
 
 ## 启动方式
 
-需要 GUI extras（PySide6）（`pip install -e ".[gui]"`）。
+Studio 包含在标准安装中（PySide6-Essentials 是标准依赖）。`.[gui]` 是为兼容旧安装命令保留的空别名，不加也能启动。
 
 ```powershell
-py -3.11 studio.py          # 直接从仓库根目录运行
-fullseye-studio             # 若已 pip install -e .，可用控制台脚本
+fullseye-studio                        # pip install fullseye（或 pip install -e .）之后，用控制台脚本
+fullseye-studio part.png edge.json     # 启动时打开图像、保存的流水线（.json）、Python 程序（.py），每种最多 1 个
+fullseye-studio -- -name.png           # `--` 之后都是文件（打开以 `-` 开头的文件名；也可写 ./-name.png）
+python -m studio                       # shell 找不到 fullseye-studio 时（用安装时的 Python）
 ```
 
-启动后会打开一个 1320×860 的主窗口（标题: Fullseye Studio）。如果存在 `assets/fullseye.ico`，会作为窗口/任务栏图标出现。初始状态下已加载合成演示图像（`demo_image`，包含边缘·斑点·渐变的 256×256 图像）。
+命令行中的文件会在窗口打开前检查。路径不存在、是文件夹、是不能从命令行打开的类型、或同一类型有 2 个时，什么都不打开，以退出码 2 结束。`.py` 只打开，不运行。同时给出图像和流水线时，用该图像代替流水线文件记住的输入。文件路径不能与快捷方式选项（`--install-shortcuts` / `--desktop` / `--remove-shortcuts`）同时使用（退出码 2）。只 checkout 了仓库而未安装时，也可以在仓库根目录用 `py -3.11 studio.py` 以相同参数启动。
+
+启动后会打开一个 1320×860 的主窗口（标题: Fullseye Studio）。如果存在 `assets/fullseye.ico`，会作为窗口/任务栏图标出现。启动后会打开随附的示例图像 `coins`（与 File ▸ Sample images 的第一项相同）。在没有随附示例的环境中，保持合成演示图像（`demo_image`，包含边缘·斑点·渐变的 256×256 图像）。
 
 ---
 
@@ -58,7 +62,7 @@ fullseye-studio             # 若已 pip install -e .，可用控制台脚本
 从下拉菜单中选择 **25 个**现成配方（`recipes.py`）之一，流水线就会替换为该配方。例如"Edge — Sobel + Otsu""Denoise — bilateral + unsharp""Segment — blob / coin""Count — blobs""Texture — Gabor"等。是先跑起来再看内容的便捷起点。
 
 ### 算子浏览器（OPERATORS）
-- **分类筛选**: "all categories" + 31 个分类（smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d ……）。
+- **分类筛选**: "all categories" + 算子列表中的全部分类（`api.list_ops(include_algo=True)` 的 category：smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d ……）。
 - **搜索框**: 按算子名·HALCON 别名·分类做部分匹配过滤（带清除按钮）。
 - **列表**: 每行显示 `name [in_sort → out_sort]`。**双击插入**。悬停会以工具提示显示"名称 / HALCON 别名 / 分类 / sort 转换 / 旋钮 a,b 的说明"。
 
@@ -201,8 +205,9 @@ fullseye-studio             # 若已 pip install -e .，可用控制台脚本
 
 ---
 
-## 多语言支持(en / ja / zh，表驱动)
+## 多语言支持(表驱动)
 
+可选的语言为 `studio_assets/i18n.json` 的 `languages` 中列出的语言(截至 2026-12-21 为 en / ja / zh / tw / ko / de / hi)。
 界面语言可通过 **Tools ▸ Language / 言語 / 语言** 切换(会被记住)。译文统一存放在
 **`studio_assets/i18n.json`** 这张表中，无需修改代码即可增加语言:
 

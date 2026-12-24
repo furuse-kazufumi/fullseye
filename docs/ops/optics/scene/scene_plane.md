@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_pocket_interreflection, virtual_machine_vision]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # scene_plane — OPTICS `scene` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.scene_plane(z_mm: 'float' = 0.0, material=None, half_size_mm=None) -> 'dict'` (実装を直接呼ぶなら `import optscene; optscene.scene_plane(z_mm: 'float' = 0.0, material=None, half_size_mm=None) -> 'dict'`、台帳から引くなら `opsoptics.get("scene_plane")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.scene_plane(z_mm: 'float' = 0.0, material: 'dict | None' = None, half_size_mm=None) -> 'dict'` (実装を直接呼ぶなら `import optscene; optscene.scene_plane(z_mm: 'float' = 0.0, material: 'dict | None' = None, half_size_mm=None) -> 'dict'`、台帳から引くなら `opsoptics.get("scene_plane")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

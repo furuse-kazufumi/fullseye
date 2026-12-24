@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_symbol_package_1d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # encode_barcode1d — SYMBOL `barcode1d` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.encode_barcode1d(text, symbology='code128', *, wide_ratio=2.5, check_digit=False, gs1=False)` (実装を直接呼ぶなら `import barcode1d; barcode1d.encode_barcode1d(text, symbology='code128', *, wide_ratio=2.5, check_digit=False, gs1=False)`、台帳から引くなら `opssymbol.get("encode_barcode1d")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.encode_barcode1d(text: 'str', symbology='code128', *, wide_ratio=2.5, check_digit=False, gs1=False)` (実装を直接呼ぶなら `import barcode1d; barcode1d.encode_barcode1d(text: 'str', symbology='code128', *, wide_ratio=2.5, check_digit=False, gs1=False)`、台帳から引くなら `opssymbol.get("encode_barcode1d")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

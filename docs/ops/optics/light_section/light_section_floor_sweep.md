@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_light_section_step_weld_floor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # light_section_floor_sweep — OPTICS `light_section` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.light_section_floor_sweep(parameter, values, n_trials=6, method='centroid', seed=0, **base)` (実装を直接呼ぶなら `import lightsection; lightsection.light_section_floor_sweep(parameter, values, n_trials=6, method='centroid', seed=0, **base)`、台帳から引くなら `opsoptics.get("light_section_floor_sweep")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.light_section_floor_sweep(parameter: 'str', values, n_trials=6, method='centroid', seed=0, **base)` (実装を直接呼ぶなら `import lightsection; lightsection.light_section_floor_sweep(parameter: 'str', values, n_trials=6, method='centroid', seed=0, **base)`、台帳から引くなら `opsoptics.get("light_section_floor_sweep")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

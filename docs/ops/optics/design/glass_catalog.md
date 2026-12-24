@@ -8,7 +8,7 @@ gpu: なし
 examples: [lens_optimize_demo, poc_material_optical_library, poc_telecentric_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # glass_catalog — OPTICS `design` op
@@ -20,6 +20,8 @@ version: 1.3.1  # fullseye lib version this note was generated for
 ## 使い方
 
 A catalogue glass by name (``table``), or the list of names when *name* is None.
+
+name: str or None. Name of the glass / ガラスの名前。
 
 Names: 17 glasses from a public glass catalogue (coefficients as published;
 ``glass_catalog()`` lists their keys) and the crystals ``"SILICA"`` (fused),

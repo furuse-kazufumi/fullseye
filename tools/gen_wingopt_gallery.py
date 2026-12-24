@@ -1442,7 +1442,7 @@ def ex_polarizer(log):
     log(f"  analyser at 0 deg: specular S0 = {parallel['spec']:.6f}, "
         f"{parallel['sat_frac'] * 100:.2f} % of the tile is clipped at 1.0, "
         f"scratch IoU {parallel['iou']:.3f}")
-    log(f"  analyser at 90 deg: specular S0 = {crossed['spec']:.6f} (exactly zero), "
+    log(f"  analyser at 90 deg: specular S0 = {crossed['spec']:.2e}, "
         f"{crossed['sat_frac'] * 100:.2f} % clipped, scratch IoU {crossed['iou']:.3f}")
 
     disp = tile * 2
@@ -1456,7 +1456,7 @@ def ex_polarizer(log):
         canvas = _canvas(h, w)
         labels = _header(
             canvas, w,
-            "CROSSED POLARISERS  --  the specular lobe goes to exactly 0.0",
+            "CROSSED POLARISERS  --  suppressing the specular lobe",
             "specular = fully polarised (Jones), diffuse = unpolarised (Mueller); "
             "ideal lossless elements, normal incidence")
         canvas[pan_y:pan_y + disp, x1:x1 + disp] = _upscale(_gray_to_rgb(r["img"]), 2)
@@ -1518,8 +1518,8 @@ def ex_polarizer(log):
                f"{crossed['iou']:.3f})",
              (C_HIT if r["det"] else C_BAD), 14, True),
             (18, yi + 44,
-             "the highlight is not dimmed by a tone curve -- the Jones product is "
-             "exactly zero at 90 deg, and the diffuse half never moves",
+             "the crossed analyser suppresses specular light at 90 deg. "
+             "the diffuse intensity stays constant",
              C_DIM, 11, False),
         ]
         frames.append(_text(_to_u8(canvas), labels))
@@ -2570,11 +2570,11 @@ def _caption(name: str, facts: dict, info: dict) -> str:
     if name == "polarizer":
         return (f"鏡面反射(完全偏光)を Jones 行列で、拡散反射(無偏光)を Mueller 行列で"
                 f"通し、検光子を 0° → 180° で回します。鏡面成分の透過強度は Malus 則で "
-                f"**{f['specular_at_0']:.4f} → {f['specular_at_90']:.4f}(厳密に 0)**、"
-                f"拡散成分は角度に依らず 0.5 のまま —— 飽和画素が "
-                f"**{f['clipped_at_0'] * 100:.2f} % → {f['clipped_at_90'] * 100:.2f} %** に減り、"
+                f"**{f['specular_at_0']:.4f} → {f['specular_at_90']:.4f}**、"
+                f"拡散成分は角度に依らず 0.5 のまま。飽和画素率は 0° で "
+                f"**{f['clipped_at_0'] * 100:.2f} %**、90° で **{f['clipped_at_90'] * 100:.2f} %**。"
                 f"テカりに埋もれていた傷の IoU が **{f['iou_at_0']:.3f} → "
-                f"{f['iou_at_90']:.3f}** へ回復して検出に転じます。")
+                f"{f['iou_at_90']:.3f}** に上がります。")
     if name == "abcd_rays":
         d = f["depth_of_field"]
         return (f"物体距離を動かしながら ABCD 行列で 3 本の光線を追うと、共役面では "
@@ -2667,9 +2667,10 @@ def _write_captions(results, log):
             lines.append("")
             pace = (f"{info['step_ms']} ms/コマ" if info.get("step_ms")
                     else f"{info['fps']} fps")
+            thumb = os.path.basename(info["thumb"])
             lines.append(
                 f"<small>静止フレームでも読めます(静止サムネ: "
-                f"`{RAW_BASE}thumbs/{os.path.basename(info['thumb'])}`)。"
+                f"[{thumb}]({RAW_BASE}thumbs/{thumb}))。"
                 f"{info['frames']} フレーム / {pace} / "
                 f"{info['size'][0]}×{info['size'][1]} px / "
                 f"{info['bytes'] / 1e6:.2f} MB。</small>")

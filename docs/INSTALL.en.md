@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — Complete Guide"
 description: "Fullseye installation options, optional dependencies, and verification steps."
 lang: en
 ---
-<!-- i18n-source-sha: 470b74767966 -->
+<!-- i18n-source-sha: 7c1c2e77f76b -->
 # Installation / Environment Setup — Complete Guide
 
 <!-- i18n-switcher -->
@@ -118,12 +118,14 @@ py -3.11 -m pip install -e ".[gpu]"
 > Studio and Pillow are standard dependencies. `gui` and `pil` are empty compatibility aliases
 > for existing install commands.
 
-A successful install gives you the following **two console scripts** (`[project.scripts]`).
+A successful install gives you the following **four console scripts** (`[project.scripts]`).
 
 | Command | Backing entry point | Equivalent direct invocation |
 |---|---|---|
 | `fullseye` | `imgevolve:main` (CLI) | `py -3.11 imgevolve.py ...` |
 | `fullseye-studio` | `studio:main` (GUI) | `py -3.11 studio.py` |
+| `fullseye-rag` | `fullseye.rag_setup:main` (installs the Claude Code RAG skill) | `py -3.11 -m fullseye.rag_setup` |
+| `fullseye-mcp` | `fullseye.mcp.server:main` (MCP stdio server) | `py -3.11 -P -m fullseye.mcp` |
 
 To try it without installing, put the repository root on `PYTHONPATH` and `import fullseye` works
 (the console scripts will not be available).
@@ -200,11 +202,12 @@ From then on you can launch Studio from your desktop environment's app list.
 
 ## (e) Minimal setup / embedded (embedded Linux)
 
-Fullseye's core is built to run on **numpy + scipy alone**. For embedded uses that need no GUI, no
-GPU, and no heavy backends, installing just the core is enough.
+Fullseye's Python API core is built to run on **numpy + scipy alone**; the standard install also brings
+Studio and Pillow. For embedded uses that need no GUI, no GPU and no heavy backends, you can still use
+only this part of the API.
 
 ```bash
-python3.11 -m pip install -e .        # numpy + scipy only. No GUI/torch/opencv needed
+python3.11 -m pip install -e .        # the standard install includes Studio/Pillow; no torch/opencv needed
 ```
 
 Key points for embedded use:
@@ -220,8 +223,8 @@ Key points for embedded use:
   ```
 
 - **When you do need file I/O** (`fullseye.load` / `fullseye.save`, `imgevolve.py run`, examples),
-  the standard Pillow dependency is available. OpenCV is needed only for `read_image` / `write_image`
-  and the `cv_*` family.
+  the standard Pillow dependency is available. OpenCV is needed only for the `cv_*` family and for
+  16-bit / float writing (`depth=16` / `depth="float"`).
 - You can split the work as **design on the dev machine, execution on the embedded machine.** Build
   the pipeline in Studio on the dev machine and export the JSON; on the embedded machine you just run
   `FullseyeEngine.load("pipeline.json").run(frame)` (no GUI). See [ENGINE.md](ENGINE.en.md) for details.
@@ -243,8 +246,8 @@ Key points for embedded use:
 | PySide6 ImportError when launching Studio | broken standard dependency | `pip install --force-reinstall fullseye` |
 | `ImportError: libEGL.so.1` (or similar) when launching Studio on Linux | system libraries Qt needs are missing (pip cannot install them) | Debian/Ubuntu: `sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0` (`libxcb-cursor0` is needed to show the window on screen via xcb; CI checks the offscreen start with the other four). Other distributions: the corresponding packages |
 | `cannot read <path>` on `apply` / `pipeline` | the message distinguishes a missing path, permission failure, and unsupported/undecodable image | check the path/current directory, read permission, and PNG/JPEG/BMP/TIFF (or another installed-reader format), then run `fullseye doctor` |
-| cv2 ImportError from `read_image` / `write_image` (API) | these are **OpenCV-only** | `pip install -e ".[opencv]"`. If you want to get by with Pillow, use `fullseye.load` / `fullseye.save` |
-| An operator you expected is missing from `list_ops` / `has` returns unknown | the relevant backend is not installed | add the matching extras (`skimage`/`wavelets`/`extra`, etc.) |
+| `16-bit / float output needs opencv-python` from `write_image` / `fullseye.save` | only 16-bit / float writing (`depth=16` / `depth="float"`) needs OpenCV; 8-bit reading and writing works with Pillow | `pip install -e ".[opencv]"`, or drop `depth` when 8 bit is enough |
+| An operator you expected is missing from `list_ops` / `has` returns unknown | the relevant backend is not installed | `fullseye has <op>` names the missing extra; add it (`opencv`/`wavelets`/`extra`, etc.). scikit-image is a standard dependency, and `skimage` is an empty compatibility alias (adding it changes nothing) |
 | GPU batch (`accel`/`bench`) is slow on the CPU | `torch` is the CPU build | on GPU use `--device cuda`. On CPU, trivially pointwise work loses to the conversion cost (by design) |
 | Studio's 3D surface won't open | `QtDataVisualization` absent | a best-effort feature. It depends on the PySide6 version/build and is silently skipped if absent |
 
@@ -255,8 +258,8 @@ The backend required for reading and writing files differs by path.
 | Path | Required backend |
 |---|---|
 | `fullseye.load` / `fullseye.save` (= `imgio`), `imgevolve.py run`, examples | **OpenCV or Pillow** (either one works / automatic fallback) |
-| `imgevolve.py apply` / `pipeline` | **OpenCV required** |
-| `fullseye.read_image` / `fullseye.write_image` (API) | **OpenCV required** |
+| `imgevolve.py apply` / `pipeline` | **OpenCV or Pillow** (through the same `imgio`) |
+| `fullseye.read_image` / `fullseye.write_image` (API) | **OpenCV or Pillow** (through the same `imgio`; only 16-bit / float writing needs OpenCV) |
 
 `apply` / `run_pipeline` / `FullseyeEngine.run`, which take a numpy array directly, need **no image
 I/O backend at all** (they run on the core numpy + scipy alone).
@@ -273,7 +276,7 @@ I/O backend at all** (they run on the core numpy + scipy alone).
 ## Sanity check
 
 ```powershell
-py -3.11 imgevolve.py coverage        # honest coverage count (979/2313 HALCON ops genuinely implemented)
+py -3.11 imgevolve.py coverage        # honest coverage count (how many of the 2,313 HALCON operators are genuinely implemented)
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```

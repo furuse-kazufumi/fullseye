@@ -23,6 +23,7 @@
 """
 from __future__ import annotations
 
+import ast
 import importlib
 import inspect
 import io
@@ -168,6 +169,16 @@ _CHOICE_LITERAL = {
     ("fresnel_conductor", "polarization"): ("unpolarized", "s", "p"),
     ("thin_film_reflectance", "polarization"): ("unpolarized", "s", "p"),
     ("thin_film_rgb", "polarization"): ("unpolarized", "s", "p"),
+}
+
+#: 見本に使える公開の候補 / Published choices for required text samples.
+_TEXT_SAMPLE_CHOICES = {
+    ("blob_select", "feature"): ("blob2d", "FEATURE_KEYS"),
+    ("driver_style", "kind"): ("drivetraffic", "DRIVER_KINDS"),
+    ("load_asset", "name"): ("driveworld", "ASSETS"),
+    ("sign_image", "kind"): ("roadjp", "SIGN_KINDS"),
+    ("sign_mesh", "kind"): ("roadjp", "SIGN_KINDS"),
+    ("sign_params", "kind"): ("roadjp", "SIGN_KINDS"),
 }
 
 #: **プリセット** = 実在の設定に名前を付けたもの。数値を知らなくても試せるための導線。
@@ -532,18 +543,80 @@ _PATH_PARAMS = frozenset({"path", "filename", "fname", "file", "out_path", "outp
 _PATH_PARAMS = frozenset({"path", "filename", "fname", "file", "out_path", "outpath"})
 
 
+_ANNOTATION_KINDS = {"str": "text", "int": "int", "bool": "bool", "float": "number",
+                     "dict": "mapping", "Mapping": "mapping", "Callable": "callable"}
+_CONTINUOUS_UNITS = frozenset({"°", "mm", "µm", "nm"})
+_TEXT_NUMERIC_KINDS = {"text_or_number": "number", "text_or_int": "int"}
+
+
+def _annotation_kind(annotation):
+    """単純型と None との共用型を読む / Read simple and nullable annotations without evaluating them."""
+    if annotation is inspect.Parameter.empty:
+        return None
+    source = annotation if isinstance(annotation, str) else inspect.formatannotation(annotation)
+    try:
+        expr = ast.parse(source, mode="eval").body
+    except SyntaxError:
+        return None
+    if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+        return _annotation_kind(expr.value)
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):
+        # JSON で受け取れる文字列と数値の枝を保持する / Preserve the text and numeric branches representable in JSON.
+        members = [expr.left, expr.right]
+        for member in members:
+            if isinstance(member, ast.BinOp) and isinstance(member.op, ast.BitOr):
+                members.extend((member.left, member.right))
+        types = {ast.unparse(member) for member in members}
+        if "str" in types:
+            if "float" in types or any(re.fullmatch(r"(?:list|tuple)\[float(?:, (?:float|\.\.\.))*\]", t)
+                                       for t in types):
+                return "text_or_number"
+            if "int" in types:
+                return "text_or_int"
+            if any(_annotation_kind(t) == "text_list" for t in types if t != "str"):
+                return "text_or_list"
+        left, right = ast.unparse(expr.left), ast.unparse(expr.right)
+        if left == "None" or right == "None":
+            return _annotation_kind(right if left == "None" else left)
+        if {left, right} in ({"str", "bytes"}, {"str", "os.PathLike"}):
+            return "text"
+        kinds = {_annotation_kind(left), _annotation_kind(right)}
+        return "text_or_list" if kinds == {"text", "text_list"} else None
+    if isinstance(expr, ast.Subscript) and ast.unparse(expr.value) in ("Optional", "typing.Optional"):
+        return _annotation_kind(ast.unparse(expr.slice))
+    if isinstance(expr, ast.Subscript):
+        generic = ast.unparse(expr.value).rsplit(".", 1)[-1]
+        if generic in ("list", "Sequence", "Iterable") and ast.unparse(expr.slice) in ("str", "str | dict"):
+            return "text_list"
+        return _ANNOTATION_KINDS.get(generic)
+    return _ANNOTATION_KINDS.get(ast.unparse(expr))
+
+
+def _documented_kind(line):
+    """行頭に明記された型を読む / Read an explicit type at the start of a parameter's doc line."""
+    if not line:
+        return None
+    match = re.match(
+        r"`{0,2}(str|int|float|bool|dict|Mapping|Callable)\b`{0,2}"
+        r"(?=\s*(?:$|[,.(]|None\b|(?:or|または|\|)\s*None\b|\s{2}))", line)
+    return _ANNOTATION_KINDS[match[1]] if match else None
+
+
 def param_spec(op_name: str) -> list[dict]:
     """台帳 op の**実引数**の仕様を返す(UI がフォームを組める形)。
 
     返り値: 引数ごとの dict のリスト。キーは
     ``name`` / ``kind``("data" = 入力データ、"number" / "int" / "bool" / "choice" /
-    "text" / "seq")/ ``default`` / ``required`` / ``unit`` / ``choices`` / ``doc``。
+    "text" / "text_list" / "text_or_list" / "text_or_int" / "text_or_number" /
+    "mapping" / "callable")/ ``default`` / ``required`` / ``unit`` / ``choices`` / ``doc``。
 
     第 1 引数から順に、台帳の宣言 in 型の本数だけを **データ入力**(``kind="data"``、
     ``sort`` に型名)として扱い、残りをパラメータとする ―― 台帳が「何本のデータを
     取るか」を持っているので、そこは推測せずに宣言に従う。
 
     未知の op には ``ValueError``(黙って空を返すと「引数が無い op」と区別できない)。
+
+    Parameter kinds follow the ledger input sorts, explicit choices, defaults and signature documentation.
     """
     mod_name, entry = _ledger_entry(op_name)
     if entry is None:
@@ -577,14 +650,22 @@ def param_spec(op_name: str) -> list[dict]:
         spec["default"] = default
         spec["required"] = p.default is inspect.Parameter.empty
         choices = _choices_for(op_name, p.name)
+        annotated = _annotation_kind(p.annotation)
+        declared = annotated if annotated in _TEXT_NUMERIC_KINDS else None
+        if default is None:
+            declared = _annotation_kind(p.annotation) or _documented_kind(spec["doc"])
         if is_path:
             spec["kind"] = "text"                      # 書き先のパス名(サンプルは発明しない)
         elif choices is not None:
             spec.update(kind="choice", choices=choices)
+        elif declared in _TEXT_NUMERIC_KINDS:
+            spec["kind"] = declared
+            spec["type_known"] = True
         elif isinstance(default, bool):
             spec["kind"] = "bool"
         elif isinstance(default, int):
-            spec["kind"] = "int"
+            continuous = annotated == "number" or (annotated is None and spec["unit"] in _CONTINUOUS_UNITS)
+            spec["kind"] = "number" if continuous else "int"
         elif isinstance(default, float):
             spec["kind"] = "number"
         elif isinstance(default, str):
@@ -593,6 +674,9 @@ def param_spec(op_name: str) -> list[dict]:
             st = _seq_structure(p.name, default)
             spec["kind"] = {"int": "int", "bool": "bool", "text": "text"}.get(st["elem"], "number")
             spec["container"] = _container_from_structure(st)
+        elif declared is not None:
+            spec["kind"] = declared
+            spec["type_known"] = True
         else:
             # ★ ここが要点: **既定値が tuple で与えられていない**引数がある。
             # `center=None`(省略可の (row,col))、必須の `trans`(3 ベクトル)、
@@ -750,8 +834,10 @@ def _sample_value(spec: dict):
     import numpy as np
     c = spec.get("container") or {}
     role, shape = c.get("role"), c.get("shape") or ()
-    if spec["kind"] == "choice":
-        return (spec.get("choices") or ["default"])[0]
+    if spec["kind"] in ("choice", "text"):
+        return next(iter(spec.get("choices") or ()), None)
+    if spec["kind"] in ("mapping", "callable", "text_list", "text_or_list", *_TEXT_NUMERIC_KINDS):
+        return None
     if role == "shape":
         return (64, 64)
     if role == "bounds":
@@ -771,8 +857,6 @@ def _sample_value(spec: dict):
         return tuple([1.0] * shape[0]) if spec["kind"] == "number" else tuple([1] * shape[0])
     if spec["kind"] == "bool":
         return False
-    if spec["kind"] == "text":
-        return ""
     return 1.0 if spec["kind"] == "number" else 1
 
 
@@ -781,6 +865,10 @@ def sample_input(op_name: str):
 
     データ引数は宣言 sort に応じた最小の種を作る。作れない sort は ``None`` を入れて
     返す(黙って別の型を渡すより、埋められなかったことが見える方がよい)。
+
+    有効な値の分からない必須引数は省く。
+    Return runnable example arguments when seeds are available. Omit required parameters
+    with no known example, so the caller can supply a value.
     """
     import numpy as np
 
@@ -848,8 +936,31 @@ def sample_input(op_name: str):
                 maker = seeds.get(spec.get("sort"))
             args.append(maker() if maker is not None else None)
         elif spec["required"]:
-            # 書き先のパス名は発明しない —— None を渡し、op が「path is None — pass a file path」と言う。
-            kwargs[spec["name"]] = None if (writes_file and spec["name"] in _PATH_PARAMS) else _sample_value(spec)
+            name = spec["name"]
+            if writes_file and name in _PATH_PARAMS:
+                # 書き先は利用者が指定 / Keep the write destination unset.
+                kwargs[name] = None
+                continue
+            key = (_ledger_key(op_name), name)
+            source = _TEXT_SAMPLE_CHOICES.get(key)
+            if source is not None:
+                spec = dict(spec, choices=getattr(importlib.import_module(source[0]), source[1]))
+            value = _sample_value(spec)
+            if key in {("register_light", "maker"), ("register_light", "model")}:
+                # 既存の見本と同じキー / Preserve the catalogue key of the previous example.
+                value = "1.0"
+            if value is not None:
+                kwargs[name] = value
+    key = _ledger_key(op_name)
+    if key == "register_ecc":
+        # 両軸に勾配のある画像でアフィン変換を拘束する / Use texture along both axes to constrain the affine fit.
+        from scipy.ndimage import gaussian_filter
+
+        image = gaussian_filter(np.random.default_rng(11).random((64, 64)), 2.0)
+        args = [image, image.copy()]
+    if key == "blob_select":
+        # 見本では最初の領域を除く / The sample excludes the first labelled region.
+        kwargs["vmin"] = 2
     return args, kwargs
 
 

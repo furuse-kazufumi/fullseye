@@ -1438,7 +1438,7 @@ def ocr_read_line(image, model, char_height_px=None, k=None) -> dict:
 # 採点 / Scoring                                                               #
 # --------------------------------------------------------------------------- #
 
-def ocr_score(read_text, true_text) -> dict:
+def ocr_score(read_text: str, true_text: str) -> dict:
     """読み取り結果を真値と Levenshtein 整列で採点し、誤読と棄却を分けて数える(``table``)。
 
     整列(置換・挿入・削除の費用 1)の後、整列した各対を数える:

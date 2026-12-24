@@ -43,7 +43,7 @@ py -3.11 -m pip install fullseye
 python -m fullseye --version
 ```
 
-コア API は **numpy と scipy**で動き、標準の `pip install fullseye` は Studio 用の PySide6-Essentials と画像 I/O 用 Pillow も導入します。OpenCV / scikit-image など重い追加バックエンドだけが任意で、入っていなくても、そのバックエンド固有のオペレータだけが無効になるだけです（graceful degradation）。
+コア API は **numpy と scipy**で動きます。標準の `pip install fullseye` は、Studio 用の PySide6-Essentials、画像 I/O 用の Pillow、scikit-image なども一緒に導入します(直接の依存の一覧は `pyproject.toml` の `dependencies`)。OpenCV・PyWavelets・mahotas / SimpleITK など重い追加バックエンドだけが任意で、入っていなくても、そのバックエンド固有のオペレータだけが無効になるだけです（graceful degradation）。
 
 ```powershell
 py -3.11 -m pip install "fullseye[opencv]" # OpenCV 固有の画像 API と cv_* 系
@@ -51,6 +51,8 @@ python -m studio                           # Studio は標準インストール�
 ```
 
 extras の一覧と意味は [INSTALL.md](INSTALL.md) にまとめてあります。`gui` と `pil` は既存の install 指定を壊さない空の互換別名です。
+
+インストールの後の手順は、端末でも読めます。`fullseye guide` が最初の手順(Studio・op の探し方・自分の画像でのパイプライン・MCP・文書検索・`fullseye doctor`)を英語か日本語で出し(`--lang en` / `--lang ja`)、`fullseye guide --for-llm` は同じ手順を AI エージェント向けの Markdown で出します。`fullseye guide --mcp-config <client>` は MCP クライアントに貼るサーバの項目を出します(`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`。`codex` は TOML、ほかは JSON)。コマンドが PATH に無いときは `python -m fullseye guide`。引数なしの `fullseye` は、どこから始めるかの短い 1 ページを出すだけです。
 
 ### Windows PowerShell でコード例を実行する
 
@@ -221,7 +223,7 @@ python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 | `fullseye` / `fullseye-studio` コマンドが無い | インストールした Python で `python -m fullseye ...` / `python -m studio` を使う。作業フォルダにソースファイルは要らない |
 | Studio が起動しない | 標準依存の破損。`pip install --force-reinstall fullseye` |
 | `apply` / `pipeline` で `cannot read ...` | 文面で「存在しない」「権限」「対応形式でない」を区別する。パス/カレントディレクトリ、読み取り権限、PNG/JPEG/BMP/TIFF 等の形式を確認し、最後に `python -m fullseye doctor` |
-| 追加バックエンドのオペレータが「unknown」 | そのバックンドが未導入。`.[skimage]` `.[wavelets]` `.[extra]` などを足す |
+| 追加バックエンドのオペレータが「unknown」 | そのバックエンドが未導入。`python -m fullseye has <op>` が足りない extra を言うので、`.[opencv]` `.[wavelets]` `.[extra]` などを足す(scikit-image は標準依存で、`.[skimage]` は空の互換別名) |
 
 より詳しいトラブルシュートは [INSTALL.md](INSTALL.md) を参照してください。
 

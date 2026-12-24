@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_driving_longitudinal, poc_driving_pass, poc_driving_school, poc_driving_weather, poc_ttc_rss]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # load_asset — DRIVE `world` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.load_asset(name: 'str', dims=None, *, root=None, paint=None) -> 'dict'` (実装を直接呼ぶなら `import driveworld; driveworld.load_asset(name: 'str', dims=None, *, root=None, paint=None) -> 'dict'`、台帳から引くなら `opsdrive.get("load_asset")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.load_asset(name: 'str', dims=None, *, root: 'str | os.PathLike | None' = None, paint: 'str | tuple[float, float, float] | list[float] | None' = None) -> 'dict'` (実装を直接呼ぶなら `import driveworld; driveworld.load_asset(name: 'str', dims=None, *, root: 'str | os.PathLike | None' = None, paint: 'str | tuple[float, float, float] | list[float] | None' = None) -> 'dict'`、台帳から引くなら `opsdrive.get("load_asset")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

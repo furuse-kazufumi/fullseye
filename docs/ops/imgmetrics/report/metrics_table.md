@@ -8,13 +8,13 @@ gpu: なし
 examples: [image_quality_metrics]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # metrics_table — IMGMETRICS `report` op
 
 - **データ種**: `metrics` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.metrics_table(report, order=None)` (実装を直接呼ぶなら `import imgmetrics; imgmetrics.metrics_table(report, order=None)`、台帳から引くなら `opsimgmetrics.get("metrics_table")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.metrics_table(report, order: 'list[str] | None' = None)` (実装を直接呼ぶなら `import imgmetrics; imgmetrics.metrics_table(report, order: 'list[str] | None' = None)`、台帳から引くなら `opsimgmetrics.get("metrics_table")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

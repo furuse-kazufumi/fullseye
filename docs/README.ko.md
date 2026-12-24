@@ -82,7 +82,7 @@ lang: ko
 
 여기의 숫자는 손으로 쓰지 않습니다. `tools/gen_trust_block.py`가 `docs/`의 측정 데이터(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)로부터 이 절을 생성하며, 데이터와 어긋나면 `tests/test_trust_block.py`가 실패합니다. 모든 숫자에 측정한 버전과 날짜를 붙였습니다.
 
-**회귀 테스트 38,696건** — 1.3.1에 포함, commit `77be92da45`, 2026-12-21에 `pytest --collect-only`로 센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다.
+**회귀 테스트 39,287건** — 1.3.2에 포함, commit `63c41809d3`, 2026-12-24에 `pytest --collect-only`로 센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다.
 
 ### 연산자를 하나 추가하면 무엇이 확인하는가
 
@@ -106,7 +106,7 @@ lang: ko
 
 ### 검증 단계
 
-능력 101건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.3.1)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
+능력 101건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.3.2)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
 
 | 단계 | 의미 | 능력 |
 |---|---|---|
@@ -136,9 +136,9 @@ lang: ko
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
-| 1.2.11 | 2026-12-10 | 3,853 | 2,889 | 1,017 | 318 | 34,931 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.1 | 2026-12-18 | 3,853 | 2,889 | 1,017 | 318 | 38,295 |
+| 1.3.1 | 2026-12-21 | 3,853 | 2,889 | 1,017 | 318 | 38,295 |
+| 1.3.2 | 2026-12-24 | 3,853 | 2,889 | 1,017 | 318 | 39,287 |
 
 - 0.1.0–0.1.8의 HALCON 대응 323은 당시의 기록값이며, 0.1.9부터는 개정된 계수 방식으로 979입니다(656개의 구현이 새로 늘어난 것이 아님).
 - 0.2.0에서 처음으로 타입 대장을 색인에 포함했습니다. 918 → 1,942는 세는 범위의 변경이며 새 구현이 아닙니다(대장은 0.1.6부터 있었으나 색인 밖에 있었음).
@@ -793,6 +793,16 @@ Python, Fullseye, Qt, 선택 의존성과 Claude Code 연동 상태를 보고하
 계획만 표시하며 `--lang ja|en`은 대화 언어를 정합니다. Studio는 표준
 `pip install fullseye`에 포함되므로 `fullseye-studio`를 바로 실행할 수 있습니다.
 
+인수 없는 `fullseye`는 setup을 시작하지 않고, 어디서 시작할지 알려 주는 짧은 한 페이지(Studio, 연산자 찾기,
+AI 에이전트, 문서 검색, `fullseye doctor`, `fullseye guide`, `fullseye setup --yes`)만 출력합니다. 하나씩 하려면:
+
+| 하고 싶은 일 | 실행 |
+|---|---|
+| 화면에서 다루기 | `fullseye-studio`(표준 `pip install fullseye`에 포함) |
+| 시작 메뉴 / 바탕 화면에 두기 | `fullseye-studio --install-shortcuts`(`--desktop`을 붙이면 바탕 화면에도), 되돌리기 = `--remove-shortcuts` |
+| Python에서 3줄로 | `import fullseye, numpy as np` / `img = np.random.rand(64, 64)` / `fullseye.apply(img, "sobel_amp")` |
+| AI(Claude Code)에서 | `fullseye-rag`(skill)와 `fullseye setup`(MCP 서버를 `claude mcp add --scope user fullseye -- <fullseye-mcp의 절대 경로>`로 등록) |
+
 ### 제거
 
 ```bash
@@ -803,6 +813,12 @@ fullseye setup --uninstall      # setup이 기록한 항목을 확인한 뒤 지
 기본적으로 유지하며 `--yes`와 `--dry-run`도 사용할 수 있습니다. 이미
 `pip uninstall fullseye`를 직접 실행했다면 바로 가기와 setup 원장은 남으므로
 [영문 정리 목록](README.en.md#if-you-already-ran-pip-uninstall-fullseye-by-hand)에 따라 수동으로 정리하십시오.
+
+`fullseye setup --uninstall`의 **종료 코드**: `0` = 선택한 항목을 모두 지움(pip 단계가 필요하면 시작함), 또는 `--dry-run`/단말 없음이라
+아무것도 하지 않음, 또는 pip 단계가 필요 없음(이 Python에 fullseye가 pip로 설치되어 있지 않거나, pip로 설치된 것이 실행 중인 것과 다른 사본).
+`1` = 지우지 못한 항목이 있거나 원장에 허용되지 않은 항목이 있었음(직접 고친 원장). `3` = 등록은 지웠지만 pip 단계를 내지 못해
+(이 Python에 pip가 없음, 예: uv의 venv) fullseye 본체가 남아 있음 — 안내된 `uv pip uninstall`을 실행하십시오. `fullseye setup` 자체는
+선택한 단계(의존성 설치, 바로 가기, RAG skill, Studio 열기) 중 하나라도 실패하면 `1`, 모두 성공하면 `0`입니다.
 
 ```powershell
 py -3.11 -m pip install -e ".[opencv,gui]"     # 설치(이미지 I/O + Studio)

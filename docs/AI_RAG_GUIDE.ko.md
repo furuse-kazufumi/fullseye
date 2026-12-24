@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 6946b0bc470f -->
+<!-- i18n-source-sha: b701d80e595d -->
 # Fullseye를 AI 어시스턴트의 RAG로 사용하는 방법(Claude Code용)
 
 <!-- i18n-switcher -->
@@ -106,7 +106,7 @@ op 노트(타입 계약·실행 가능한 예)→ 구현」. 초록은 옮기지
 1. **md = 단일 진실 원천**: 노트는 레지스트리로부터 결정론적으로 자동 생성되며, CI의 drift 테스트가 "커밋된 노트 == 현재 코드로부터 생성한 노트"임을 강제합니다. **AI가 읽는 문서와 실제 코드는 항상 같은 버전**입니다(frontmatter의 `version` + fingerprint).
 2. **타입(sort) 계약**: 각 노트는 `in:`/`out:`과 "타입이 이어지는 관련 op"를 가지고 있어, AI가 **타입을 검사하면서** 파이프라인을 구성할 수 있습니다.
 3. **검증 가능**: 모든 op에는 ground truth가 포함된 worked example(`examples/` / `examples_3d/`)이 있어, AI가 스스로 자신의 제안을 실행해 확인할 수 있습니다.
-4. **표시까지 일관되게 이어짐**: Studio(`py -3.11 studio.py`)를 열면, AI가 구성한 결과를 이미지 창·3D 표시로 사람이 같은 화면에서 검사할 수 있습니다(`dev_open_window` 등을 통해 스크립트에서 여러 창을 배치할 수도 있습니다).
+4. **표시까지 일관되게 이어짐**: Studio(`fullseye-studio`, 셸이 찾지 못하면 `python -m studio`, 설치하지 않은 checkout에서는 루트에서 `py -3.11 studio.py`)를 열면, AI가 구성한 결과를 이미지 창·3D 표시로 사람이 같은 화면에서 검사할 수 있습니다(`dev_open_window` 등을 통해 스크립트에서 여러 창을 배치할 수도 있습니다).
 
 ## op 그래프 사용 절차
 

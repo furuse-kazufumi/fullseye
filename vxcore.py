@@ -56,7 +56,7 @@ def _pad(x, border, value, fn):
     return np.pad(x, 1, mode="constant", constant_values=0)     # undefined: 端は計算するが「有効領域の外」として返す
 
 
-def vx_sobel3x3(image, *, border, constant_value=0):
+def vx_sobel3x3(image, *, border: str, constant_value=0):
     """Sobel 3×3(3.46 節): G_x = [[−1,0,1],[−2,0,2],[−1,0,1]]、G_y = [[−1,−2,−1],[0,0,0],[1,2,1]](REQ-0415)を相関として当てる。
 
     *image*: U8。*border*(必須): ``"replicate"`` / ``"constant"``(*constant_value* で埋める)/ ``"undefined"``(端 1 画素は
@@ -108,7 +108,7 @@ def vx_magnitude(gx, gy):
     return np.minimum(z, 32767).astype(np.int16)
 
 
-def vx_phase(gx, gy, *, mapping):
+def vx_phase(gx, gy, *, mapping: str):
     """勾配の位相(3.41 節): ϕ = atan2(gy, gx) を 0 ≤ ϕ < 2π に移し、0〜255 に写す(REQ-0364)。出力 U8。
 
     *mapping*(必須): 規格は写し方の丸めを書いていない。``"floor"`` = ⌊ϕ·256/(2π)⌋(0 ≤ 値 ≤ 255 が自動で成り立つ)、
@@ -321,7 +321,7 @@ def vx_remap(image, map_x, map_y, *, interpolation, border, constant_value=0):
     return _sample(x, mx, my, interpolation, border, constant_value, fn)
 
 
-def vx_nonlinear_filter(image, mask, *, function, border, constant_value=0, origin=None):
+def vx_nonlinear_filter(image, mask, *, function: str, border: str, constant_value=0, origin=None):
     """非線形フィルタ(3.38 節): マスクの真の画素の値の中央値 / 最小(収縮)/ 最大(膨張)(REQ-0325・0330)。
 
     *function*: ``"median"`` / ``"min"`` / ``"max"``(vx_non_linear_filter_e)。*mask*: 2-D の bool(BOX / CROSS / DISK / OTHER の

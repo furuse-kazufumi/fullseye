@@ -3,7 +3,7 @@ title: "Installations- und Einrichtungshandbuch"
 description: "Installationswege, optionale Abhängigkeiten und Prüfschritte für Fullseye."
 lang: de
 ---
-<!-- i18n-source-sha: 470b74767966 -->
+<!-- i18n-source-sha: 7c1c2e77f76b -->
 # Installations- und Einrichtungshandbuch
 
 <!-- i18n-switcher -->
@@ -24,7 +24,8 @@ Die Standardinstallation enthält direkt `numpy`, `scipy`, `threadpoolctl`, `PyS
 `laspy`, `lazrs`, `pypcd4`, `openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`,
 `nibabel`, `matplotlib`, `pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua` und `pybind11`.
 `all-cpu` ist die CPU-only-Sammlung. `all` behält seine bisherige Bedeutung und enthält zusätzlich
-Torch/Kornia/CuPy; eine gemessene `all`-Umgebung belegte **2.401.711.170 Bytes (2,237 GiB, etwa 2,2 GiB)**.
+Torch/Kornia/CuPy; eine gemessene `all`-Umgebung belegte **2.401.711.170 Bytes (2,237 GiB, etwa 2,2 GiB)**. Auf einem Rechner ohne CUDA
+wählen Sie `py -3.11 -m pip install "fullseye[all-cpu]"`.
 
 ## (a) Voraussetzungen
 
@@ -107,12 +108,14 @@ py -3.11 -m pip install -e ".[gpu]"
 
 > Studio und Pillow sind Standardabhängigkeiten. `gui` und `pil` sind leere Kompatibilitätsaliase für vorhandene Installationsbefehle.
 
-Nach erfolgreicher Installation stehen die folgenden **zwei Konsolenskripte** zur Verfügung (`[project.scripts]`).
+Nach erfolgreicher Installation stehen die folgenden **vier Konsolenskripte** zur Verfügung (`[project.scripts]`).
 
 | Befehl | Implementierung | entsprechende direkte Ausführung |
 |---|---|---|
 | `fullseye` | `imgevolve:main` (CLI) | `py -3.11 imgevolve.py ...` |
 | `fullseye-studio` | `studio:main` (GUI) | `py -3.11 studio.py` |
+| `fullseye-rag` | `fullseye.rag_setup:main` (installiert den RAG-Skill für Claude Code) | `py -3.11 -m fullseye.rag_setup` |
+| `fullseye-mcp` | `fullseye.mcp.server:main` (MCP-stdio-Server) | `py -3.11 -P -m fullseye.mcp` |
 
 Wer es ohne Installation ausprobieren möchte: Wird das Wurzelverzeichnis des Repositorys zu `PYTHONPATH` hinzugefügt, funktioniert `import fullseye` (die Konsolenskripte stehen dann jedoch nicht zur Verfügung).
 
@@ -210,8 +213,8 @@ Wichtige Punkte für den Einsatz im eingebetteten Umfeld:
 | ImportError für PySide6 beim Start von Studio | Standardabhängigkeit beschädigt | `pip install --force-reinstall fullseye` |
 | `ImportError: libEGL.so.1` o. Ä. beim Start von Studio unter Linux | von Qt benötigte Systembibliotheken fehlen (pip kann sie nicht installieren) | Debian/Ubuntu: `sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0` (`libxcb-cursor0` wird benötigt, um das Fenster über xcb auf dem Bildschirm anzuzeigen; CI prüft den Offscreen-Start mit den übrigen vier). Andere Distributionen: die entsprechenden Pakete |
 | `cannot read <path>` bei `apply` / `pipeline` | Die Meldung unterscheidet fehlenden Pfad, Berechtigungsfehler und nicht unterstütztes/nicht dekodierbares Bild | Pfad/aktuelles Verzeichnis, Leserechte und PNG/JPEG/BMP/TIFF (oder ein anderes installiertes Lesemodul) prüfen, danach `fullseye doctor` ausführen |
-| ImportError für cv2 bei `read_image` / `write_image` (API) | diese sind **ausschließlich für OpenCV** | `pip install -e ".[opencv]"`. Wer stattdessen Pillow nutzen möchte, verwendet `fullseye.load` / `fullseye.save` |
-| erwarteter Operator fehlt in `list_ops` / `has` liefert unknown | zugehöriges Backend nicht installiert | passendes Extra hinzufügen (`skimage`/`wavelets`/`extra` usw.) |
+| `16-bit / float output needs opencv-python` bei `write_image` / `fullseye.save` | nur das Schreiben in 16 bit / float (`depth=16` / `depth="float"`) braucht OpenCV; Lesen und Schreiben in 8 bit geht mit Pillow | `pip install -e ".[opencv]"`, oder `depth` weglassen, wenn 8 bit genügt |
+| erwarteter Operator fehlt in `list_ops` / `has` liefert unknown | zugehöriges Backend nicht installiert | `fullseye has <op>` nennt das fehlende Extra; dieses hinzufügen (`opencv`/`wavelets`/`extra` usw.). scikit-image ist Standardabhängigkeit, `skimage` ist ein leerer Kompatibilitätsalias (Hinzufügen ändert nichts) |
 | GPU-Batch (`accel`/`bench`) ist auf der CPU langsam | `torch` ist die CPU-Version | auf der GPU `--device cuda` verwenden. Auf der CPU sind einfache elementweise Operationen wegen der Konvertierungskosten im Nachteil (so vorgesehen) |
 | die 3D-Surface in Studio öffnet sich nicht | `QtDataVisualization` fehlt | Best-Effort-Funktion. Hängt von Version/Konfiguration von PySide6 ab und wird bei Fehlen stillschweigend übersprungen |
 
@@ -222,8 +225,8 @@ Welches Backend zum Lesen/Schreiben von Dateien benötigt wird, hängt vom jewei
 | Pfad | benötigtes Backend |
 |---|---|
 | `fullseye.load` / `fullseye.save` (= `imgio`), `imgevolve.py run`, examples | **OpenCV oder Pillow** (eines von beiden genügt / automatischer Fallback) |
-| `imgevolve.py apply` / `pipeline` | **OpenCV erforderlich** |
-| `fullseye.read_image` / `fullseye.write_image` (API) | **OpenCV erforderlich** |
+| `imgevolve.py apply` / `pipeline` | **OpenCV oder Pillow** (über dasselbe `imgio`) |
+| `fullseye.read_image` / `fullseye.write_image` (API) | **OpenCV oder Pillow** (über dasselbe `imgio`; nur Schreiben in 16 bit / float braucht OpenCV) |
 
 `apply` / `run_pipeline` / `FullseyeEngine.run`, die numpy-Arrays direkt übergeben, **benötigen überhaupt kein Bild-I/O-Backend** (laufen allein mit dem Kern aus numpy + scipy).
 
@@ -239,7 +242,7 @@ Welches Backend zum Lesen/Schreiben von Dateien benötigt wird, hängt vom jewei
 ## Funktionsprüfung
 
 ```powershell
-py -3.11 imgevolve.py coverage        # ehrliche Abdeckungszahl (979/2313 HALCON-Operatoren echt implementiert)
+py -3.11 imgevolve.py coverage        # ehrliche Abdeckungszahl (wie viele der 2.313 HALCON-Operatoren echt implementiert sind)
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```

@@ -32,7 +32,8 @@ op が何千本あっても、ライン担当が最初に触る形は「画像�
 import fullseye as fs
 
 def measure(im):                                   # 計測 op を束ねて dict に
-    return {"area": float(fs.apply(im, "area")), "mean": float(im.mean())}
+    return {"area": float(fs.apply(im, "area_center")[0]),   # area_center = (面積 [px], 行, 列)
+            "mean": float(im.mean())}
 
 spec = {"area": {"nominal": 400.0, "tol": 60.0},   # 公称 ± 公差
         "mean": {"min": 0.2, "max": 0.6}}          # 下限・上限

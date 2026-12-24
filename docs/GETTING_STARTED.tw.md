@@ -3,7 +3,7 @@ title: "快速上手（5 分鐘跑起來）"
 description: "本頁說明如何安裝Fullseye，並在五分鐘內執行第一個運算子。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: ed6a7b80c348 -->
+<!-- i18n-source-sha: a5c2d4da52c5 -->
 # 快速上手（5 分鐘跑起來）
 
 <!-- i18n-switcher -->
@@ -44,7 +44,7 @@ py -3.11 -m pip install fullseye
 python -m fullseye --version
 ```
 
-核心 API 以 **numpy 與 scipy** 運作，標準 `pip install fullseye` 還會安裝 Studio 的 PySide6-Essentials 與影像 I/O 的 Pillow。只有 OpenCV / scikit-image 等較重後端是選配；未安裝時僅該後端專屬的運算子會停用（優雅降級）。
+核心 API 以 **numpy 與 scipy** 運作。標準 `pip install fullseye` 還會一併安裝 Studio 的 PySide6-Essentials、影像 I/O 的 Pillow、scikit-image 等（直接相依套件的清單見 `pyproject.toml` 的 `dependencies`）。只有 OpenCV、PyWavelets、mahotas / SimpleITK 等較重後端是選配；未安裝時僅該後端專屬的運算子會停用（優雅降級）。
 
 ```powershell
 py -3.11 -m pip install "fullseye[opencv]" # OpenCV 專用影像 API 與 cv_* 運算子
@@ -52,6 +52,8 @@ python -m studio                           # 標準安裝後即可啟動 Studio
 ```
 
 extras 的清單與說明整理在 [INSTALL.md](INSTALL.tw.md)。`gui` 與 `pil` 是相容舊安裝命令的空別名。
+
+安裝後的步驟也可以在終端機中閱讀。`fullseye guide` 以英文或日文輸出最初的步驟（Studio、尋找運算子、在自己的影像上執行管線、MCP、文件搜尋、`fullseye doctor`）（`--lang en` / `--lang ja`），`fullseye guide --for-llm` 則以給 AI 代理的 Markdown 輸出同樣的步驟。`fullseye guide --mcp-config <client>` 輸出要貼到 MCP 用戶端的伺服器項目（`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`；`codex` 為 TOML，其餘為 JSON）。指令不在 PATH 中時，使用 `python -m fullseye guide`。不帶參數的 `fullseye` 只會輸出一頁簡短的入門指引。
 
 開發Fullseye時，請clone儲存庫並使用editable install：
 
@@ -221,7 +223,7 @@ python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 | 沒有 `fullseye` / `fullseye-studio` 指令 | 請用安裝 Fullseye 的 Python 執行 `python -m fullseye ...` / `python -m studio`；工作資料夾中不需要原始碼檔案 |
 | Studio 無法啟動 | 標準相依套件損壞。`pip install --force-reinstall fullseye` |
 | `apply` / `pipeline` 出現 `cannot read ...` | 訊息會區分路徑不存在、權限失敗與不支援/無法解碼的格式。確認路徑/目前目錄、權限及 PNG/JPEG/BMP/TIFF（或其他已安裝的讀取器格式），再執行 `fullseye doctor` |
-| 額外後端的運算子顯示為「unknown」 | 該後端尚未安裝。追加 `.[skimage]` `.[wavelets]` `.[extra]` 等 |
+| 額外後端的運算子顯示為「unknown」 | 該後端尚未安裝。`python -m fullseye has <op>` 會說出缺少的 extra，追加 `.[opencv]` `.[wavelets]` `.[extra]` 等(scikit-image 是標準相依套件，`.[skimage]` 是空的相容別名) |
 
 更詳細的疑難排解請參考 [INSTALL.md](INSTALL.tw.md)。
 

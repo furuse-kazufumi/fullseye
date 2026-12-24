@@ -8,7 +8,7 @@ gpu: なし
 examples: [lens_optimize_demo, poc_lens_file_roundtrip, poc_lens_merit_operands]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # merit_function — OPTICS `optimization` op
@@ -26,8 +26,12 @@ from the chief ray (mm) over a hexapolar pupil of *rings* rings at each of
 *fields* (default: on axis, or 0 / 0.7 / 1.0 of the system field) and
 *wavelengths* (default: the system wavelength), plus ``efl_weight·(EFL −
 efl_target)/efl_target`` when a target is given. Returns ``merit``,
-``rms_spot`` (RMS over all rays, mm), ``rms_by_field``, ``efl``,
+``rms_spot`` (unweighted RMS over valid rays in mm, infinity when none reach
+the image), ``rms_by_field``, ``efl``,
 ``rays_lost`` and the residual count.
+
+スポット RMS は像に届いた光線で計算し、視野の重みと欠損光線の罰則は merit にだけ使う。
+Field weights and lost-ray penalties contribute only to the merit.
 
 *device*: ``None`` (the default) is the per-ray-bundle path; ``"auto"`` / ``"cpu"`` / ``"cuda"`` evaluates
 the same residuals as one tensor (``lens_gpu``), which needs torch.

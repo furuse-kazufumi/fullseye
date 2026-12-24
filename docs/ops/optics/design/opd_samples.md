@@ -8,13 +8,13 @@ gpu: なし
 examples: [anim3d_lens_aberrations, poc_lens_tolerancing, poc_noncoaxial_optics]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # opd_samples — OPTICS `design` op
 
 - **データ種**: `table` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None, aim=None, vignetting=None)` (実装を直接呼ぶなら `import raytrace; raytrace.opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None, aim=None, vignetting=None)`、台帳から引くなら `opsoptics.get("opd_samples")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None, aim: 'str | None' = None, vignetting=None)` (実装を直接呼ぶなら `import raytrace; raytrace.opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None, aim: 'str | None' = None, vignetting=None)`、台帳から引くなら `opsoptics.get("opd_samples")`)
 - **台帳経由の戻り値**: `fullseye.ledger.opd_samples(...)` は**宣言 out 型 `table` の値だけ**を返す(本体は補助情報も返す)。捨てられた側が要るときは `fullseye.ledger.opd_samples.raw(...)`、または `raytrace.opd_samples` を直接呼ぶ。
 - **GPU**: なし(CPU 参照実装のみ)
 

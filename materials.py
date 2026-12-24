@@ -862,7 +862,7 @@ def _agf_text(source) -> str:
         return raw.decode("latin-1")
 
 
-def read_glass_catalog_agf(source=None) -> list:
+def read_glass_catalog_agf(source: str | None = None) -> list:
     """硝材カタログ(光学設計ソフトの .agf 形式)を読んで材料レコードの列(``table``)にする。
 
     ``source`` は .agf ファイルのパス、.agf を並べたディレクトリ(全部読む)、または

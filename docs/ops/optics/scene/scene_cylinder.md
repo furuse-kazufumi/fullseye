@@ -8,13 +8,13 @@ gpu: なし
 examples: [virtual_machine_vision]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # scene_cylinder — OPTICS `scene` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.scene_cylinder(center_mm, radius_mm: 'float', half_height_mm: 'float', material=None) -> 'dict'` (実装を直接呼ぶなら `import optscene; optscene.scene_cylinder(center_mm, radius_mm: 'float', half_height_mm: 'float', material=None) -> 'dict'`、台帳から引くなら `opsoptics.get("scene_cylinder")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.scene_cylinder(center_mm, radius_mm: 'float', half_height_mm: 'float', material: 'dict | None' = None) -> 'dict'` (実装を直接呼ぶなら `import optscene; optscene.scene_cylinder(center_mm, radius_mm: 'float', half_height_mm: 'float', material: 'dict | None' = None) -> 'dict'`、台帳から引くなら `opsoptics.get("scene_cylinder")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

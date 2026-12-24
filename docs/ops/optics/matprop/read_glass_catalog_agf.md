@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_material_optical_library]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # read_glass_catalog_agf — OPTICS `matprop` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.read_glass_catalog_agf(source=None) -> 'list'` (実装を直接呼ぶなら `import materials; materials.read_glass_catalog_agf(source=None) -> 'list'`、台帳から引くなら `opsoptics.get("read_glass_catalog_agf")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.read_glass_catalog_agf(source: 'str | None' = None) -> 'list'` (実装を直接呼ぶなら `import materials; materials.read_glass_catalog_agf(source: 'str | None' = None) -> 'list'`、台帳から引くなら `opsoptics.get("read_glass_catalog_agf")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

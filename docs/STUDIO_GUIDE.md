@@ -20,14 +20,18 @@ lang: ja
 
 ## 起動方法
 
-GUI extras（PySide6）が必要です（`pip install -e ".[gui]"`）。
+Studio は標準インストールに含まれます（PySide6-Essentials は標準依存）。`.[gui]` は既存の install 指定を壊さないための空の互換別名で、付けなくても起動できます。
 
 ```powershell
-py -3.11 studio.py          # リポジトリ直下から直接
-fullseye-studio             # pip install -e . 済みなら、コンソールスクリプトで
+fullseye-studio                        # pip install fullseye(または pip install -e .)の後、コンソールスクリプトで
+fullseye-studio part.png edge.json     # 画像・保存したパイプライン(.json)・Python(.py)を各 1 つまで開いて起動
+fullseye-studio -- -name.png           # `--` の後ろは全部ファイル(`-` で始まる名前を開く。./-name.png でも可)
+python -m studio                       # シェルが fullseye-studio を見つけない時(インストールした Python で)
 ```
 
-起動すると 1320×860 のメインウィンドウが開きます（タイトル: Fullseye Studio）。`assets/fullseye.ico` があればウィンドウ/タスクバーアイコンとして付きます。初期状態では合成デモ画像（`demo_image`、エッジ・ブロブ・グラデーションを含む 256×256）が読み込まれています。
+コマンドラインのファイルは窓を開く前に検査します。無いパス・フォルダ・コマンドラインからは開かない種類・同じ種類が 2 つ、のどれかなら何も開かずに終了コード 2 で止まります。`.py` は開くだけで実行しません。画像とパイプラインを一緒に渡すと、パイプラインのファイルが覚えている入力の代わりにその画像を使います。ショートカットの旗(`--install-shortcuts` / `--desktop` / `--remove-shortcuts`)とは併用できません(終了コード 2)。リポジトリを checkout しただけでインストールしていないときは、根から `py -3.11 studio.py` でも同じ引数で起動できます。
+
+起動すると 1320×860 のメインウィンドウが開きます（タイトル: Fullseye Studio）。`assets/fullseye.ico` があればウィンドウ/タスクバーアイコンとして付きます。起動すると同梱の見本画像 `coins`（File ▸ Sample images の先頭と同じもの）が開きます。見本が同梱されていない環境では、合成デモ画像（`demo_image`、エッジ・ブロブ・グラデーションを含む 256×256）のままです。
 
 `QT_QPA_PLATFORM=offscreen` は画面のない CI や端末で**起動確認をするためだけ**の設定です。
 offscreen では Qt のファイルダイアログを操作できないことがあるため、保存/読込の確認には
@@ -57,7 +61,7 @@ offscreen では Qt のファイルダイアログを操作できないことが
 ドロップダウンから **25 個**の既製レシピ（`recipes.py`）を選ぶと、パイプラインがそのレシピに置き換わります。例: 「Edge — Sobel + Otsu」「Denoise — bilateral + unsharp」「Segment — blob / coin」「Count — blobs」「Texture — Gabor」など。まず動かして中身を見る出発点に便利です。「FA — 」で始まる 5 個は外観検査用で、それぞれ対になるサンプル画像（下記）で欠陥を拾えることをテストで確かめてあります。
 
 ### オペレータ・ブラウザ（OPERATORS）
-- **カテゴリ絞り込み**: 「all categories」＋ 31 カテゴリ（smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d …）。
+- **カテゴリ絞り込み**: 「all categories」＋ op 一覧にあるカテゴリ全部（`api.list_ops(include_algo=True)` の category。smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d …）。
 - **検索ボックス**: オペレータ名・HALCON エイリアス・カテゴリを部分一致でフィルタ（クリアボタン付き）。
 - **一覧**: 各行に `name [in_sort → out_sort]` を表示。**ダブルクリックで挿入**。ホバーすると tooltip で「名前 / HALCON エイリアス / カテゴリ / sort 変換 / つまみ a,b の説明」が出ます。
 
@@ -200,8 +204,9 @@ PoC の撮像モデルで作ったもの: ヘアライン金属の傷・樹脂�
 
 ---
 
-## 多言語対応(en / ja / zh、テーブル駆動)
+## 多言語対応(テーブル駆動)
 
+選べる言語は `studio_assets/i18n.json` の `languages` に並ぶもの(2026-12-21 の時点で en / ja / zh / tw / ko / de / hi)。
 UI の言語は **Tools ▸ Language / 言語 / 语言** で切替(記憶されます)。対訳は
 **`studio_assets/i18n.json` に一元化**されたテーブルで、コード変更なしで追加できます:
 

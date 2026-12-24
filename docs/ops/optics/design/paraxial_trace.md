@@ -8,7 +8,7 @@ gpu: なし
 examples: [anim3d_lens_aberrations, lens_defect_dataset_demo, lens_design_demo, optical_design_metrics, poc_chromatic_confocal, poc_lens_file_roundtrip, poc_lens_global_search, poc_lens_merit_operands, poc_lens_solves_afocal, poc_material_optical_library, poc_noncoaxial_optics, poc_optics_drawings, poc_photograph_through_prescription, poc_plenoptic_camera, poc_tdi_linescan, poc_telecentric_metrology, poc_zmx_public_verify, poc_zoom_configurations]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # paraxial_trace — OPTICS `design` op
@@ -32,6 +32,11 @@ vertex → front focus, negative when in front), ``pp_front`` / ``pp_rear``
 ``|efl| / (2·ep_radius)``), ``na_image``, ``lagrange`` (the Lagrange invariant
 for the system's default field), ``marginal`` / ``chief`` (the two paraxial
 rays: heights and post-surface slopes at every surface).
+
+If the finite object lies in the entrance-pupil plane, a first-vertex
+reference pencil supplies the image and magnification. Real rays aim at
+the stop. / 物面と入射瞳面が一致するとき、像距離と倍率は第１頂点での
+基準光束から求め、実光線は絞りを狙う。
 
 Verified against the closed forms: single refracting surface
 ``n'/s' = n/s + (n' − n)/R``, the thick-lens lensmaker equation and its

@@ -258,6 +258,45 @@ def test_detectability_limit_rejects_a_degenerate_grid():
 # --------------------------------------------------------------------------- #
 # 5. 撮像シミュレーション                                                       #
 # --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("f_number", [2.8, 4.0, 5.6, 8.0])
+@pytest.mark.parametrize("cycles_per_px", [0.25, 0.5])
+def test_undersampled_diffraction_matches_circular_pupil_mtf(f_number, cycles_per_px):
+    pitch, wavelength = 3.45, 0.55
+    carrier = np.cos(2 * np.pi * cycles_per_px * np.arange(128))
+    scene = np.tile(0.5 + 0.4 * carrier, (48, 1))
+    captured = vd.image_formation(scene, f_number=f_number, pixel_pitch_um=pitch,
+                                  wavelength_um=wavelength, vignetting=False)
+    measured = (captured[24] - captured[24].mean()) @ carrier / (0.4 * (carrier @ carrier))
+    x = cycles_per_px * wavelength * f_number / pitch
+    expected = 2 / math.pi * (math.acos(x) - x * math.sqrt(1 - x * x))
+    assert measured == pytest.approx(expected, abs=0.02)
+    assert captured.mean() == pytest.approx(scene.mean(), abs=1e-6)
+    assert captured.shape == scene.shape and captured.dtype == np.float64
+    assert 0.0 <= captured.min() <= captured.max() <= 1.0
+
+
+def test_nyquist_sampled_diffraction_preserves_existing_convolution():
+    from scipy.signal import fftconvolve
+
+    f_number, pitch, wavelength = 16.0, 3.45, 0.55
+    scene = np.random.default_rng(0).uniform(0.1, 0.9, (48, 64))
+    pad = math.ceil(2.44 * wavelength * f_number / pitch)
+    psf = optics.airy_pattern(size=2 * pad + 1, wavelength_um=wavelength,
+                             f_number=f_number, pixel_pitch_um=pitch)
+    previous = fftconvolve(np.pad(scene, pad, mode="edge"), psf / psf.sum(), mode="valid")
+    captured = vd.image_formation(scene, f_number=f_number, pixel_pitch_um=pitch,
+                                  wavelength_um=wavelength, vignetting=False)
+    np.testing.assert_allclose(captured, previous, atol=1e-3, rtol=0)
+
+
+def test_coarse_diffraction_preserves_the_flux_of_a_bright_point():
+    scene = np.zeros((64, 64))
+    scene[32, 32] = 1.0
+    captured = vd.image_formation(scene, vignetting=False)
+    assert captured.mean() == pytest.approx(scene.mean(), abs=1e-6)
+    assert 0 <= captured.min() < captured.max() < 1
+
+
 def test_image_formation_preserves_shape_range_and_only_blurs():
     rng = np.random.default_rng(0)
     img = np.zeros((64, 64))

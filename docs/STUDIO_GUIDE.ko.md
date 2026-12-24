@@ -3,7 +3,7 @@ title: "Fullseye Studio 완전 가이드"
 description: "Fullseye Studio 기능과 키보드 조작을 설명하는 안내서입니다."
 lang: ko
 ---
-<!-- i18n-source-sha: 5f3f0a90d3f3 -->
+<!-- i18n-source-sha: 79ebe4a15bd3 -->
 # Fullseye Studio 완전 가이드
 
 <!-- i18n-switcher -->
@@ -22,14 +22,18 @@ lang: ko
 
 ## 실행 방법
 
-GUI extras(PySide6)가 필요합니다(`pip install -e ".[gui]"`).
+Studio는 표준 설치에 포함됩니다(PySide6-Essentials는 표준 의존성). `.[gui]`는 기존 설치 명령을 위한 빈 호환 별칭이며, 붙이지 않아도 실행됩니다.
 
 ```powershell
-py -3.11 studio.py          # 저장소 루트에서 직접
-fullseye-studio             # pip install -e .가 되어 있다면 콘솔 스크립트로
+fullseye-studio                        # pip install fullseye(또는 pip install -e .) 후 콘솔 스크립트로
+fullseye-studio part.png edge.json     # 이미지·저장한 파이프라인(.json)·Python 프로그램(.py)을 종류마다 1개까지 열고 시작
+fullseye-studio -- -name.png           # `--` 뒤는 모두 파일(`-`로 시작하는 이름을 엶. ./-name.png도 가능)
+python -m studio                       # 셸이 fullseye-studio를 찾지 못할 때(설치한 Python으로)
 ```
 
-실행하면 1320×860 크기의 메인 창이 열립니다(제목: Fullseye Studio). `assets/fullseye.ico`가 있으면 창/작업 표시줄 아이콘으로 붙습니다. 초기 상태에서는 합성 데모 이미지(`demo_image`, 에지·블롭·그라디언트를 포함한 256×256)가 로드되어 있습니다.
+명령줄의 파일은 창을 열기 전에 검사합니다. 없는 경로, 폴더, 명령줄에서 열지 않는 종류, 같은 종류 2개 중 하나라도 있으면 아무것도 열지 않고 종료 코드 2로 멈춥니다. `.py`는 열기만 하고 실행하지 않습니다. 이미지와 파이프라인을 함께 주면 파이프라인 파일이 기억하는 입력 대신 그 이미지를 씁니다. 바로 가기 옵션(`--install-shortcuts` / `--desktop` / `--remove-shortcuts`)과는 함께 쓸 수 없습니다(종료 코드 2). 저장소를 checkout만 하고 설치하지 않았다면 루트에서 `py -3.11 studio.py`로도 같은 인수로 시작할 수 있습니다.
+
+실행하면 1320×860 크기의 메인 창이 열립니다(제목: Fullseye Studio). `assets/fullseye.ico`가 있으면 창/작업 표시줄 아이콘으로 붙습니다. 시작하면 동봉된 샘플 이미지 `coins`(File ▸ Sample images의 첫 항목과 같음)가 열립니다. 샘플이 동봉되지 않은 환경에서는 합성 데모 이미지(`demo_image`, 에지·블롭·그라디언트를 포함한 256×256)가 그대로 남습니다.
 
 ---
 
@@ -58,7 +62,7 @@ font directory를 찾지 못하면 Studio는 `fullseye-studio: Qt font files are
 드롭다운에서 **25개**의 기성 레시피(`recipes.py`) 중 하나를 선택하면, 파이프라인이 그 레시피로 교체됩니다. 예: "Edge — Sobel + Otsu", "Denoise — bilateral + unsharp", "Segment — blob / coin", "Count — blobs", "Texture — Gabor" 등. 우선 실행해 보며 내용을 파악하는 출발점으로 편리합니다.
 
 ### 연산자 브라우저(OPERATORS)
-- **카테고리 필터**: "all categories" + 31개 카테고리(smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d …).
+- **카테고리 필터**: "all categories" + 연산자 목록에 있는 모든 카테고리(`api.list_ops(include_algo=True)`의 category: smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d …).
 - **검색란**: 연산자 이름·HALCON 별칭·카테고리를 부분 일치로 필터링(지우기 버튼 포함).
 - **목록**: 각 행에 `name [in_sort → out_sort]`를 표시. **더블클릭으로 삽입**. 마우스를 올리면 툴팁으로 "이름 / HALCON 별칭 / 카테고리 / sort 변환 / 다이얼 a,b 설명"이 나타납니다.
 
@@ -202,8 +206,9 @@ Apply 시 적용됩니다(`docs/HDEVELOP_DEV_OPS.md`에 전체 43개 `dev_*`가 
 
 ---
 
-## 다국어 지원(en / ja / zh, 표 기반)
+## 다국어 지원(표 기반)
 
+선택할 수 있는 언어는 `studio_assets/i18n.json`의 `languages`에 나열된 언어입니다(2026-12-21 기준 en / ja / zh / tw / ko / de / hi).
 UI 언어는 **Tools ▸ Language / 言語 / 语言**에서 전환할 수 있습니다(선택이 기억됩니다). 번역문은
 **`studio_assets/i18n.json`**에 일원화된 표로 관리되며, 코드 변경 없이 언어를 추가할 수 있습니다:
 

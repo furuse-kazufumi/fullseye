@@ -295,9 +295,15 @@ def image_formation(scene, f_number=8.0, pixel_pitch_um=3.45,
 
     The chain, in the order light actually meets it:
 
-      1. **Diffraction** — convolve with the Airy PSF for this f-number and
-         pixel pitch (``optics.airy_pattern``). This is the optical floor; no
-         amount of exposure recovers what it removes.
+      1. **Diffraction** — for pitch above ``wavelength_um * f_number / 2``,
+         multiply by the circular pupil's optical transfer function on a
+         reflected scene. Finer pitches keep the sampled Airy convolution.
+         Both paths model diffraction alone, with no pixel aperture averaging.
+         On coarse grids, bounding ringing to [0, 1] for normalized scenes
+         preserves the scene mean before the remaining capture stages.
+         回折だけを扱い、画素面積での積分は含めない。粗い画素ピッチでは鏡映境界の
+         円形瞳 OTF を使い、Nyquist 条件を満たす場合は標本化 Airy 畳み込みを使う。
+         正規化されたシーンでは、リンギングを [0, 1] に制限しても平均輝度を保つ。
       2. **Defocus** — an additional Gaussian of ``defocus_px``, for the part of
          the scene that sits outside the depth of field.
       3. **Vignetting** — the cos^4 falloff across the field.
@@ -359,26 +365,49 @@ def image_formation(scene, f_number=8.0, pixel_pitch_um=3.45,
         raise ValueError("defocus_px must be >= 0 and finite, got %r" % (defocus_px,))
 
     from scipy import ndimage
-    from scipy.signal import fftconvolve
 
-    # 1) 回折。PSF はカーネルとして使える最小の奇数サイズに切る(Airy の裾は
-    #    急速に落ちるので、実測で 99% 以上のエネルギーが入る範囲で足りる)。
-    ksize = int(min(31, max(3, 2 * int(np.ceil(2.44 * lam * n / pitch)) + 1)))
-    psf = np.asarray(optics.airy_pattern(size=ksize, wavelength_um=lam,
-                                         f_number=n, pixel_pitch_um=pitch),
-                     dtype=np.float64)
-    s = float(psf.sum())
-    if not np.isfinite(s) or s <= 0.0:
-        raise ValueError("the Airy PSF for f/%g at %g um pitch is degenerate "
-                         "(sum=%r) — check the parameters" % (n, pitch, s))
-    # 縁の扱い: ``mode="same"`` はセンサの外を 0 とみなすので、一様な面を撮ると
-    # **周辺光量落ちとは別の理由で縁が暗くなる**(実測: 一様 1.0 の面で角が
-    # 0.727 になった)。シーンはセンサの外にも続いているのが物理なので、
-    # カーネル半幅ぶんを端値で延長してから畳み込み、あとで切り戻す。
-    pad = ksize // 2
-    padded = np.pad(img, pad, mode="edge")
-    out = fftconvolve(padded, psf / s, mode="same")[pad:pad + img.shape[0],
-                                                    pad:pad + img.shape[1]]
+    # 1) 回折 / Diffraction.
+    if pitch > lam * n / 2.0:
+        from scipy.fft import dctn, idctn
+
+        # DCT は画素境界で鏡映し、反対側への回り込みを避けて DC を保存する。
+        # The DCT reflects at pixel boundaries, avoiding wraparound and preserving DC.
+        h, w = img.shape
+        scale = (lam * n / pitch) / 2.0
+        fy = np.arange(h) * (scale / h)
+        fx = np.arange(w) * (scale / w)
+        x = np.minimum(np.hypot(fy[:, None], fx), 1.0)
+        otf = (2.0 / np.pi) * (np.arccos(x) - x * np.sqrt(1.0 - x * x))
+        spectrum = dctn(img)
+        spectrum *= otf
+        out = idctn(spectrum, overwrite_x=True)
+        if (out.min() < 0.0 or out.max() > 1.0) and img.min() >= 0.0 and img.max() <= 1.0:
+            # リンギングを切った分は信号量または余裕に比例して戻す。
+            # Restore DC after bounding ringing, in proportion to signal or headroom.
+            target_mean = float(img.mean())
+            np.clip(out, 0.0, 1.0, out=out)
+            bounded_mean = float(out.mean())
+            if bounded_mean > target_mean:
+                out *= target_mean / bounded_mean
+            elif bounded_mean < target_mean:
+                out += (1.0 - out) * ((target_mean - bounded_mean) / (1.0 - bounded_mean))
+    else:
+        from scipy.signal import fftconvolve
+
+        # 十分に標本化できる場合は従来の Airy 核と端値の延長を使う。
+        # Preserve the existing sampled Airy kernel and edge extension at Nyquist or finer.
+        ksize = int(min(31, max(3, 2 * int(np.ceil(2.44 * lam * n / pitch)) + 1)))
+        psf = np.asarray(optics.airy_pattern(size=ksize, wavelength_um=lam,
+                                             f_number=n, pixel_pitch_um=pitch),
+                         dtype=np.float64)
+        s = float(psf.sum())
+        if not np.isfinite(s) or s <= 0.0:
+            raise ValueError("the Airy PSF for f/%g at %g um pitch is degenerate "
+                             "(sum=%r) — check the parameters" % (n, pitch, s))
+        pad = ksize // 2
+        padded = np.pad(img, pad, mode="edge")
+        out = fftconvolve(padded, psf / s, mode="same")[pad:pad + img.shape[0],
+                                                        pad:pad + img.shape[1]]
     # 2) デフォーカス(こちらも端値で延長 = 同じ理由)
     if blur > 0.0:
         out = ndimage.gaussian_filter(out, sigma=blur, mode="nearest")

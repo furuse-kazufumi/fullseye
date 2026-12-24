@@ -326,6 +326,10 @@ def chapter_nifti(g: Gates) -> dict:
     g.check("NIfTI", "傾き = ImageOrientationText の %.1f°" % want, abs(tilt - want) < 0.05, "%.3f°" % tilt)
 
     mosaic = vol.reshape(-1, vol.shape[-1]).astype(np.float64)
+    # 非負の振幅を 2 のべき乗で正規化してから大津に渡す。
+    # Scale the nonnegative magnitudes by a power of two before Otsu.
+    exponent = int(np.frexp(mosaic.max())[1])
+    mosaic = np.ldexp(mosaic, -exponent)
     head = np.asarray(fs.op.otsu(mosaic)).reshape(vol.shape) > 0.5
     ref_mask = vol > threshold_otsu(vol)
     agree = float((head == ref_mask).mean())

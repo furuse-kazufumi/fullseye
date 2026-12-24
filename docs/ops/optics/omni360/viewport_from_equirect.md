@@ -8,13 +8,13 @@ gpu: なし
 examples: [omni360_roundtrip, poc_omni360_inspection]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # viewport_from_equirect — OPTICS `omni360` op
 
 - **データ種**: `rgbimage` → `rgbimage`
-- **呼び出し**: `import fullseye as fs; fs.ledger.viewport_from_equirect(equi, yaw=0, pitch=0, roll=0, fov_deg=90, size=(256, 256))` (実装を直接呼ぶなら `import omni360; omni360.viewport_from_equirect(equi, yaw=0, pitch=0, roll=0, fov_deg=90, size=(256, 256))`、台帳から引くなら `opsoptics.get("viewport_from_equirect")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.viewport_from_equirect(equi, yaw: 'float' = 0, pitch: 'float' = 0, roll: 'float' = 0, fov_deg=90, size=(256, 256))` (実装を直接呼ぶなら `import omni360; omni360.viewport_from_equirect(equi, yaw: 'float' = 0, pitch: 'float' = 0, roll: 'float' = 0, fov_deg=90, size=(256, 256))`、台帳から引くなら `opsoptics.get("viewport_from_equirect")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_lens_file_roundtrip, poc_lens_solves_afocal, poc_zoom_configurations]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # lens_file_write — OPTICS `lensfile` op
@@ -21,8 +21,10 @@ version: 1.3.1  # fullseye lib version this note was generated for
 
 処方を、:func:`lens_file_read` と設計ソフトが読める ``.zmx`` のテキストに書く(``table``)。
 
-*prescription* is the dict from :func:`lens_file_read` (``None``: the
-bundled example). *system* — optional — is an edited ``raytrace.lens_system``
+*prescription* is the dict from :func:`lens_file_read`. With ``prescription=None``,
+the header comes from *system* when supplied and the bundled example when both
+arguments are omitted. 処方を省略すると、指定した光学系からヘッダーを作ります。
+*system* — optional — is an edited ``raytrace.lens_system``
 (for example the output of ``lensopt.optimize_lens``): its radii, thicknesses,
 conics, aspheric terms and media replace the prescription's surfaces while
 the fields, wavelengths, aperture type, comments and still-valid solves are

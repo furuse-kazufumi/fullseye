@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_emva1288_in_camera_processing, poc_emva1288_sensor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # emva_spatial_nonuniformity — OPTICS `sensorchar` op
 
 - **データ種**: `volume × volume` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.emva_spatial_nonuniformity(dark_stack, bright_stack, K, highpass=None)` (実装を直接呼ぶなら `import sensorchar; sensorchar.emva_spatial_nonuniformity(dark_stack, bright_stack, K, highpass=None)`、台帳から引くなら `opsoptics.get("emva_spatial_nonuniformity")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.emva_spatial_nonuniformity(dark_stack, bright_stack, K, highpass: 'str | None' = None)` (実装を直接呼ぶなら `import sensorchar; sensorchar.emva_spatial_nonuniformity(dark_stack, bright_stack, K, highpass: 'str | None' = None)`、台帳から引くなら `opsoptics.get("emva_spatial_nonuniformity")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

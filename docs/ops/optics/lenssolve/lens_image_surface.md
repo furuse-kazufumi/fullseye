@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_lens_solves_afocal]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # lens_image_surface — OPTICS `lenssolve` op
 
 - **データ種**: `table` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.lens_image_surface(system=None, R=inf, k: 'float' = 0.0) -> 'dict'` (実装を直接呼ぶなら `import lenssolve; lenssolve.lens_image_surface(system=None, R=inf, k: 'float' = 0.0) -> 'dict'`、台帳から引くなら `opsoptics.get("lens_image_surface")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.lens_image_surface(system=None, R: 'float | str' = inf, k: 'float' = 0.0) -> 'dict'` (実装を直接呼ぶなら `import lenssolve; lenssolve.lens_image_surface(system=None, R: 'float | str' = inf, k: 'float' = 0.0) -> 'dict'`、台帳から引くなら `opsoptics.get("lens_image_surface")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

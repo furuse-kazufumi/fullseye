@@ -3,7 +3,7 @@ title: "Fullseye Studio 完全指南"
 description: "本指南介紹Fullseye Studio的功能與鍵盤操作。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: 5f3f0a90d3f3 -->
+<!-- i18n-source-sha: 79ebe4a15bd3 -->
 # Fullseye Studio 完全指南
 
 <!-- i18n-switcher -->
@@ -22,14 +22,18 @@ lang: zh-Hant
 
 ## 啟動方式
 
-需要 GUI extras（PySide6）（`pip install -e ".[gui]"`）。
+Studio 包含在標準安裝中（PySide6-Essentials 是標準相依套件）。`.[gui]` 是為相容舊安裝命令保留的空別名，不加也能啟動。
 
 ```powershell
-py -3.11 studio.py          # 直接從儲存庫根目錄執行
-fullseye-studio             # 若已 pip install -e .，可用主控台腳本
+fullseye-studio                        # pip install fullseye（或 pip install -e .）之後，用主控台腳本
+fullseye-studio part.png edge.json     # 啟動時開啟影像、儲存的管線（.json）、Python 程式（.py），每種最多 1 個
+fullseye-studio -- -name.png           # `--` 之後都是檔案（開啟以 `-` 開頭的檔名；也可寫 ./-name.png）
+python -m studio                       # shell 找不到 fullseye-studio 時（用安裝時的 Python）
 ```
 
-啟動後會開啟一個 1320×860 的主視窗（標題: Fullseye Studio）。若存在 `assets/fullseye.ico`，會作為視窗/工作列圖示出現。初始狀態下已載入合成展示影像（`demo_image`，包含邊緣·斑點·漸層的 256×256 影像）。
+命令列中的檔案會在視窗開啟前檢查。路徑不存在、是資料夾、是不能從命令列開啟的類型、或同一類型有 2 個時，什麼都不開啟，以結束代碼 2 結束。`.py` 只開啟，不執行。同時給出影像和管線時，以該影像取代管線檔案記住的輸入。檔案路徑不能與捷徑選項（`--install-shortcuts` / `--desktop` / `--remove-shortcuts`）同時使用（結束代碼 2）。只 checkout 了儲存庫而未安裝時，也可以在儲存庫根目錄用 `py -3.11 studio.py` 以相同參數啟動。
+
+啟動後會開啟一個 1320×860 的主視窗（標題: Fullseye Studio）。若存在 `assets/fullseye.ico`，會作為視窗/工作列圖示出現。啟動後會開啟隨附的範例影像 `coins`（與 File ▸ Sample images 的第一項相同）。在沒有隨附範例的環境中，保持合成展示影像（`demo_image`，包含邊緣·斑點·漸層的 256×256 影像）。
 
 ---
 
@@ -58,7 +62,7 @@ Save/Open 時請使用一般視窗，或改用 JSON/CLI/API。若 Qt 找不到�
 從下拉選單中選擇 **25 個**現成配方（`recipes.py`）之一，流水線就會替換為該配方。例如「Edge — Sobel + Otsu」「Denoise — bilateral + unsharp」「Segment — blob / coin」「Count — blobs」「Texture — Gabor」等。是先跑起來再觀察內容的便利起點。
 
 ### 運算子瀏覽器（OPERATORS）
-- **分類篩選**: 「all categories」+ 31 個分類（smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d ……）。
+- **分類篩選**: 「all categories」+ 運算子清單中的全部分類（`api.list_ops(include_algo=True)` 的 category：smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d ……）。
 - **搜尋欄**: 依運算子名稱·HALCON 別名·分類做部分比對過濾（附清除按鈕）。
 - **清單**: 每行顯示 `name [in_sort → out_sort]`。**雙擊插入**。滑鼠停留會以工具提示顯示「名稱 / HALCON 別名 / 分類 / sort 轉換 / 旋鈕 a,b 的說明」。
 
@@ -201,8 +205,9 @@ Save/Open 時請使用一般視窗，或改用 JSON/CLI/API。若 Qt 找不到�
 
 ---
 
-## 多語言支援(en / ja / zh，表格驅動)
+## 多語言支援(表格驅動)
 
+可選的語言為 `studio_assets/i18n.json` 的 `languages` 中列出的語言(截至 2026-12-21 為 en / ja / zh / tw / ko / de / hi)。
 介面語言可透過 **Tools ▸ Language / 言語 / 语言** 切換(會被記住)。對照譯文統一收錄在
 **`studio_assets/i18n.json`** 這張表中，不需修改程式碼即可新增語言:
 

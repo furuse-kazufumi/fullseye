@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 6946b0bc470f -->
+<!-- i18n-source-sha: b701d80e595d -->
 # Fullseye als RAG eines KI-Assistenten nutzen (für Claude Code)
 
 <!-- i18n-switcher -->
@@ -110,7 +110,7 @@ Optische Messtechnik und Zuverlässigkeit der Sichtprüfung (POD, Laser-Speckle,
 1. **md = einzige Quelle der Wahrheit**: Die Notizen werden deterministisch automatisch aus der Registry erzeugt, und ein CI-Drift-Test erzwingt, dass die committete Notiz gleich der aus dem aktuellen Code erzeugten Notiz ist. **Das Dokument, das die KI liest, und der tatsächliche Code sind immer dieselbe Version** (Frontmatter `version` + Fingerprint).
 2. **Typ-(Sort-)Vertrag**: Jede Notiz trägt `in:`/`out:` sowie "verwandte Ops, deren Typen zusammenpassen", sodass die KI eine Pipeline **unter gleichzeitiger Typprüfung** zusammensetzen kann.
 3. **Verifizierbar**: Jeder Op verfügt über ein Worked Example mit Ground Truth (`examples/` / `examples_3d/`), sodass die KI ihren eigenen Vorschlag selbst ausführen und überprüfen kann.
-4. **Durchgängig bis zur Anzeige**: Öffnet man Studio (`py -3.11 studio.py`), kann ein Mensch das von der KI zusammengestellte Ergebnis als Bildfenster bzw. 3D-Ansicht auf demselben Bildschirm prüfen (über `dev_open_window` u. Ä. lassen sich auch mehrere Fenster aus einem Skript heraus anordnen).
+4. **Durchgängig bis zur Anzeige**: Öffnet man Studio (`fullseye-studio`, oder `python -m studio`, wenn die Shell den Befehl nicht findet; in einem nicht installierten Checkout `py -3.11 studio.py` aus dem Wurzelverzeichnis), kann ein Mensch das von der KI zusammengestellte Ergebnis als Bildfenster bzw. 3D-Ansicht auf demselben Bildschirm prüfen (über `dev_open_window` u. Ä. lassen sich auch mehrere Fenster aus einem Skript heraus anordnen).
 
 ## Verwendung des Op-Graphen
 

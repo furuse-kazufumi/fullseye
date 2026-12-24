@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_symbol_lot_ocr]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # ocr_score — SYMBOL `ocr` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.ocr_score(read_text, true_text) -> 'dict'` (実装を直接呼ぶなら `import ocrclassic; ocrclassic.ocr_score(read_text, true_text) -> 'dict'`、台帳から引くなら `opssymbol.get("ocr_score")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.ocr_score(read_text: 'str', true_text: 'str') -> 'dict'` (実装を直接呼ぶなら `import ocrclassic; ocrclassic.ocr_score(read_text: 'str', true_text: 'str') -> 'dict'`、台帳から引くなら `opssymbol.get("ocr_score")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

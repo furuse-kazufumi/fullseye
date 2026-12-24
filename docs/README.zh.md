@@ -82,7 +82,7 @@ lang: zh-CN
 
 这里的数字都不是手写的: `tools/gen_trust_block.py` 根据 `docs/` 中的测量数据(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)生成本节,若本节与数据不一致,`tests/test_trust_block.py` 就会失败。每个数字都附有测量时的版本和日期。
 
-**回归测试 38,696 个** — 包含在 1.3.1 中,commit `77be92da45`,2026-12-21 用 `pytest --collect-only` 统计。数量取决于环境中安装的可选后端。
+**回归测试 39,287 个** — 包含在 1.3.2 中,commit `63c41809d3`,2026-12-24 用 `pytest --collect-only` 统计。数量取决于环境中安装的可选后端。
 
 ### 新增一个算子时,有哪些检查会验证它
 
@@ -106,7 +106,7 @@ lang: zh-CN
 
 ### 验证阶段
 
-101 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.3.1)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
+101 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.3.2)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
 
 | 阶段 | 含义 | 能力 |
 |---|---|---|
@@ -136,9 +136,9 @@ lang: zh-CN
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
-| 1.2.11 | 2026-12-10 | 3,853 | 2,889 | 1,017 | 318 | 34,931 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.1 | 2026-12-18 | 3,853 | 2,889 | 1,017 | 318 | 38,295 |
+| 1.3.1 | 2026-12-21 | 3,853 | 2,889 | 1,017 | 318 | 38,295 |
+| 1.3.2 | 2026-12-24 | 3,853 | 2,889 | 1,017 | 318 | 39,287 |
 
 - 0.1.0–0.1.8 的 HALCON 对应数 323 是当时的记录值;自 0.1.9 起按修订后的计数方法为 979(并非新增了 656 个实现)。
 - 0.2.0 首次将类型化台账纳入索引: 918 → 1,942 是计数口径的变化,并非新的实现(台账自 0.1.6 起就存在,但在索引之外)。
@@ -832,6 +832,16 @@ fullseye setup          # 检查环境并逐项询问；Enter 采用默认值
 选择交互语言。Studio 已包含在标准的 `pip install fullseye` 中，可直接运行
 `fullseye-studio`。
 
+不带参数的 `fullseye` 不会启动 setup，只输出一页简短的入门指引（Studio、查找算子、AI 代理、文档搜索、
+`fullseye doctor`、`fullseye guide`、`fullseye setup --yes`）。也可以逐项进行：
+
+| 想做的事 | 运行 |
+|---|---|
+| 在界面上操作 | `fullseye-studio`（包含在标准的 `pip install fullseye` 中） |
+| 放到开始菜单 / 桌面 | `fullseye-studio --install-shortcuts`（加 `--desktop` 也放到桌面），撤销 = `--remove-shortcuts` |
+| 用 Python 写 3 行 | `import fullseye, numpy as np` / `img = np.random.rand(64, 64)` / `fullseye.apply(img, "sobel_amp")` |
+| 从 AI（Claude Code）使用 | `fullseye-rag`（skill）和 `fullseye setup`（用 `claude mcp add --scope user fullseye -- <fullseye-mcp 的绝对路径>` 注册 MCP 服务器） |
+
 ### 卸载
 
 ```bash
@@ -841,6 +851,12 @@ fullseye setup --uninstall      # 先列出并确认，再删除 setup 登记的
 该命令只删除安装台账记录且经过允许列表验证的项目。默认保留 Studio 设置和缓存；
 `--yes` 和 `--dry-run` 同样有效。若已手动运行 `pip uninstall fullseye`，快捷方式和
 setup 台账不会自动删除，请按 [英文版的清理清单](README.en.md#if-you-already-ran-pip-uninstall-fullseye-by-hand) 手动清理。
+
+`fullseye setup --uninstall` 的**退出码**：`0` = 选中的项目已全部删除（需要 pip 步骤时已启动），或 `--dry-run`／没有终端因而什么都没做，
+或不需要 pip 步骤（此 Python 中的 fullseye 不是用 pip 安装的，或用 pip 安装的是与正在运行的不同的副本）；`1` = 有项目无法删除，
+或台账中有不允许的项目（被手动修改的台账）；`3` = 登记已删除，但无法提供 pip 步骤（此 Python 没有 pip，例如 uv 的 venv），
+fullseye 本体仍然存在——请运行它显示的 `uv pip uninstall` 命令。`fullseye setup` 本身在选中的步骤（安装依赖、快捷方式、
+RAG skill、打开 Studio）有任何一步失败时返回 `1`，全部成功时返回 `0`。
 
 ```powershell
 py -3.11 -m pip install -e ".[opencv,gui]"     # 安装（图像 I/O + Studio）

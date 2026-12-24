@@ -82,7 +82,7 @@ lang: de
 
 Keine dieser Zahlen ist von Hand geschrieben: `tools/gen_trust_block.py` erzeugt diesen Abschnitt aus Messdateien in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), und `tests/test_trust_block.py` schlägt fehl, wenn er davon abweicht. Jede Zahl trägt Version und Datum ihrer Messung.
 
-**38,696 Regressionstests** — in 1.3.1 enthalten, Commit `77be92da45`, am 2026-12-21 mit `pytest --collect-only` gezählt. Die Anzahl hängt von den installierten optionalen Backends ab.
+**39,287 Regressionstests** — in 1.3.2 enthalten, Commit `63c41809d3`, am 2026-12-24 mit `pytest --collect-only` gezählt. Die Anzahl hängt von den installierten optionalen Backends ab.
 
 ### Was einen neu hinzugefügten Operator prüft
 
@@ -106,7 +106,7 @@ Nicht gemessen: plausible, aber falsche Werte (Abstand zur Grundwahrheit), Gesch
 
 ### Verifikationsstufe
 
-Die 101 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, von `tools/gen_maturity.py` aus dem aktuellen Stand (pyproject-Version 1.3.1) erzeugt; Stufen erklärt in [MATURITY.md](MATURITY.md)).
+Die 101 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, von `tools/gen_maturity.py` aus dem aktuellen Stand (pyproject-Version 1.3.2) erzeugt; Stufen erklärt in [MATURITY.md](MATURITY.md)).
 
 | Stufe | Bedeutung | Fähigkeiten |
 |---|---|---|
@@ -136,9 +136,9 @@ Von 507 Beispielen werden 502 tatsächlich von einem Gate ausgeführt.
 | 1.0.0 | 2026-11-06 | 3,811 | 2,847 | 1,017 | 299 | 27,660 |
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
-| 1.2.11 | 2026-12-10 | 3,853 | 2,889 | 1,017 | 318 | 34,931 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.1 | 2026-12-18 | 3,853 | 2,889 | 1,017 | 318 | 38,295 |
+| 1.3.1 | 2026-12-21 | 3,853 | 2,889 | 1,017 | 318 | 38,295 |
+| 1.3.2 | 2026-12-24 | 3,853 | 2,889 | 1,017 | 318 | 39,287 |
 
 - Der HALCON-Wert 323 für 0.1.0–0.1.8 ist der damals festgehaltene Wert; ab 0.1.9 beträgt er nach geänderter Zählung 979 (keine 656 neuen Implementierungen).
 - 0.2.0 ist die erste Version, deren Index das typisierte Register enthält: 918 → 1,942 ist eine Änderung der Zählweise, keine neue Implementierung (das Register gab es ab 0.1.6, aber außerhalb des Index).
@@ -794,6 +794,17 @@ Claude-Code-Integration, registriert bei Bedarf den Studio-Menüeintrag und zeig
 Dialogsprache. Studio gehört zur Standardinstallation mit `pip install fullseye`; starten Sie es
 direkt mit `fullseye-studio`.
 
+`fullseye` ohne Argumente startet das Setup nicht, sondern gibt nur eine kurze Seite aus, wo man anfängt (Studio,
+Operatoren finden, KI-Agenten, Dokumentationssuche, `fullseye doctor`, `fullseye guide`, `fullseye setup --yes`).
+Die einzelnen Schritte, wenn Sie sie lieber einzeln ausführen:
+
+| Ich möchte … | Ausführen |
+|---|---|
+| die Oberfläche öffnen | `fullseye-studio` (in der Standardinstallation `pip install fullseye` enthalten) |
+| Studio ins Startmenü / auf den Desktop legen | `fullseye-studio --install-shortcuts` (mit `--desktop` auch auf den Desktop); rückgängig: `--remove-shortcuts` |
+| es aus Python nutzen (3 Zeilen) | `import fullseye, numpy as np` / `img = np.random.rand(64, 64)` / `fullseye.apply(img, "sobel_amp")` |
+| es aus einer KI (Claude Code) nutzen | `fullseye-rag` (Skill) und `fullseye setup` (registriert den MCP-Server mit `claude mcp add --scope user fullseye -- <absoluter Pfad von fullseye-mcp>`) |
+
 ### Deinstallation
 
 ```bash
@@ -805,6 +816,14 @@ Studio-Einstellungen und Cache bleiben standardmäßig erhalten; `--yes` und `--
 ebenfalls. Wurde `pip uninstall fullseye` bereits von Hand ausgeführt, bleiben Verknüpfungen und das
 Setup-Verzeichnis zurück. Entfernen Sie sie anhand der
 [englischen Prüfliste](README.en.md#if-you-already-ran-pip-uninstall-fullseye-by-hand) von Hand.
+
+**Exit-Codes** von `fullseye setup --uninstall`: `0` = alles Ausgewählte wurde entfernt (und der pip-Schritt gestartet, wenn er nötig ist),
+oder `--dry-run` / kein Terminal, sodass nichts getan wurde, oder kein pip-Schritt nötig (fullseye ist in diesem Python nicht per pip
+installiert, oder die per pip installierte Kopie ist eine andere als die laufende); `1` = ein Eintrag ließ sich nicht entfernen, oder das
+Verzeichnis enthielt einen nicht erlaubten Eintrag (ein von Hand geändertes Verzeichnis); `3` = die Registrierungen wurden entfernt, aber der
+pip-Schritt konnte nicht angeboten werden (dieses Python hat kein pip, z. B. eine uv-venv), sodass fullseye selbst noch installiert ist —
+führen Sie den ausgegebenen Befehl `uv pip uninstall` aus. `fullseye setup` selbst endet mit `1`, wenn ein gewählter Schritt fehlschlug
+(Abhängigkeiten installieren, Verknüpfungen, RAG-Skill, Studio öffnen), sonst mit `0`.
 
 ```powershell
 py -3.11 -m pip install -e ".[opencv,gui]"     # Installation (Bild-I/O + Studio)

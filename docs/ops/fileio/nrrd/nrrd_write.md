@@ -8,13 +8,13 @@ gpu: なし
 examples: [fileio_scientific_roundtrip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # nrrd_write — FILEIO `nrrd` op
 
 - **データ種**: `any` → `any`
-- **呼び出し**: `import fullseye as fs; fs.ledger.nrrd_write(array, *, meta, encoding)` (実装を直接呼ぶなら `import fileio; fileio.nrrd_write(array, *, meta, encoding)`、台帳から引くなら `opsfileio.get("nrrd_write")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.nrrd_write(array, *, meta, encoding: 'str')` (実装を直接呼ぶなら `import fileio; fileio.nrrd_write(array, *, meta, encoding: 'str')`、台帳から引くなら `opsfileio.get("nrrd_write")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

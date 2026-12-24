@@ -111,12 +111,14 @@ py -3.11 -m pip install -e ".[gpu]"
 
 > Studio と Pillow は標準依存です。`gui` / `pil` は既存の install 指定を壊さないための空の互換別名です。
 
-インストールが成功すると、次の **2 つのコンソールスクリプト**が使えるようになります（`[project.scripts]`）。
+インストールが成功すると、次の **4 つのコンソールスクリプト**が使えるようになります（`[project.scripts]`）。
 
 | コマンド | 実体 | 相当する直接実行 |
 |---|---|---|
 | `fullseye` | `imgevolve:main`（CLI） | `py -3.11 imgevolve.py ...` |
 | `fullseye-studio` | `studio:main`（GUI） | `py -3.11 studio.py` |
+| `fullseye-rag` | `fullseye.rag_setup:main`（Claude Code の RAG skill を入れる） | `py -3.11 -m fullseye.rag_setup` |
+| `fullseye-mcp` | `fullseye.mcp.server:main`（MCP の stdio サーバ） | `py -3.11 -P -m fullseye.mcp` |
 
 未インストールで試したい場合は、リポジトリ直下を `PYTHONPATH` に通せば `import fullseye` は動きます（コンソールスクリプトは使えません）。
 
@@ -182,10 +184,10 @@ bash install/install.sh
 
 ## (e) 最小構成 / 組み込み（embedded Linux）
 
-Fullseye のコアは **numpy + scipy だけ**で動くよう作られています。GUI・GPU・重いバックエンドが不要な組み込み用途では、コアだけを入れれば十分です。
+Fullseye の Python API の核は **numpy + scipy だけ**で動くよう作られています。標準インストールは Studio と Pillow も入れます。GUI・GPU・重いバックエンドを使わない組み込み用途でも、使うのはこの API の部分だけで済みます。
 
 ```bash
-python3.11 -m pip install -e .        # numpy + scipy のみ。GUI/torch/opencv 不要
+python3.11 -m pip install -e .        # 標準インストールは Studio/Pillow を含む。torch/opencv は不要
 ```
 
 組み込みでの使い方の要点:
@@ -199,7 +201,7 @@ python3.11 -m pip install -e .        # numpy + scipy のみ。GUI/torch/opencv 
   out = fullseye.run_pipeline(frame, ["gaussian", "sobel_amp", "otsu"])
   ```
 
-- **ファイル I/O が必要なとき**（`fullseye.load` / `fullseye.save`、`imgevolve.py run`、examples）は、標準依存の Pillow が使えます。OpenCV が必要なのは `read_image` / `write_image` と `cv_*` 系だけです。
+- **ファイル I/O が必要なとき**（`fullseye.load` / `fullseye.save`、`imgevolve.py run`、examples）は、標準依存の Pillow が使えます。OpenCV が必要なのは `cv_*` 系と、16 bit / float での書き出し（`depth=16` / `depth="float"`）だけです。
 - **設計は開発機、実行は組み込み機**という分業ができます。開発機の Studio でパイプラインを組んで JSON を書き出し、組み込み機では `FullseyeEngine.load("pipeline.json").run(frame)` で実行するだけ（GUI 不要）。詳細は [ENGINE.md](ENGINE.md)。
 - **知覚スタック**（stereo / terrain / flow / detect / registration / pose）も numpy + scipy で動きます（`fullseye.disparity_map` など）。ロボット/ビジョン用途で追加依存なしに使えます。
 
@@ -216,8 +218,8 @@ python3.11 -m pip install -e .        # numpy + scipy のみ。GUI/torch/opencv 
 | Studio 起動時に PySide6 の ImportError | 標準依存の破損 | `pip install --force-reinstall fullseye` |
 | Linux で Studio 起動時に `ImportError: libEGL.so.1` など | Qt が使うシステムライブラリの不足(pip では入らない) | Debian/Ubuntu: `sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0`(`libxcb-cursor0` は画面に窓を出す xcb 起動に要る。CI は残りの 4 つで offscreen 起動を確かめている)。他のディストリでは対応するパッケージ |
 | `apply` / `pipeline` で `cannot read <path>` | メッセージで、存在しないパス・権限不足・対応形式でない/壊れた画像を区別 | パスとカレントディレクトリ、読み取り権限、PNG/JPEG/BMP/TIFF 等を確認し、`fullseye doctor` を実行 |
-| `read_image` / `write_image`（API）で cv2 の ImportError | これらは **OpenCV 専用** | `pip install -e ".[opencv]"`。Pillow で済ませたいなら `fullseye.load` / `fullseye.save` を使う |
-| `list_ops` に期待したオペレータが無い / `has` が unknown | 該当バックエンド未導入 | 対応する extras（`skimage`/`wavelets`/`extra` 等）を追加 |
+| `write_image` / `fullseye.save` で `16-bit / float output needs opencv-python` | 16 bit / float の書き出し（`depth=16` / `depth="float"`）だけは OpenCV が要る。8 bit の読み書きは Pillow で動く | `pip install -e ".[opencv]"`。8 bit で足りるなら `depth` を外す |
+| `list_ops` に期待したオペレータが無い / `has` が unknown | 該当バックエンド未導入 | `fullseye has <op>` が足りない extra を言うので、それ（`opencv`/`wavelets`/`extra` 等）を追加。scikit-image は標準依存で、`skimage` は空の互換別名（足しても変わらない） |
 | GPU バッチ（`accel`/`bench`）が CPU で遅い | `torch` が CPU 版 | GPU では `--device cuda`。CPU では自明な pointwise は変換コストで不利（設計どおり） |
 | Studio の 3D surface が開かない | `QtDataVisualization` 不在 | best-effort 機能。PySide6 のバージョン/構成に依存し、無ければ静かにスキップ |
 
@@ -228,8 +230,8 @@ python3.11 -m pip install -e .        # numpy + scipy のみ。GUI/torch/opencv 
 | 経路 | 必要バックエンド |
 |---|---|
 | `fullseye.load` / `fullseye.save`（= `imgio`）、`imgevolve.py run`、examples | **OpenCV または Pillow**（どちらか一方でよい／自動フォールバック） |
-| `imgevolve.py apply` / `pipeline` | **OpenCV 必須** |
-| `fullseye.read_image` / `fullseye.write_image`（API） | **OpenCV 必須** |
+| `imgevolve.py apply` / `pipeline` | **OpenCV または Pillow**（同じ `imgio` を通る） |
+| `fullseye.read_image` / `fullseye.write_image`（API） | **OpenCV または Pillow**（同じ `imgio` を通る。16 bit / float の書き出しだけ OpenCV） |
 
 numpy 配列を直接渡す `apply` / `run_pipeline` / `FullseyeEngine.run` は、**画像 I/O バックエンドを一切必要としません**（コアの numpy + scipy だけで動く）。
 
@@ -245,7 +247,7 @@ numpy 配列を直接渡す `apply` / `run_pipeline` / `FullseyeEngine.run` は�
 ## 動作確認
 
 ```powershell
-py -3.11 imgevolve.py coverage        # honest な被覆数（979/2313 HALCON op を genuine 実装）
+py -3.11 imgevolve.py coverage        # honest な被覆数（HALCON 全 2,313 演算子のうち genuine に実装した数）
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```

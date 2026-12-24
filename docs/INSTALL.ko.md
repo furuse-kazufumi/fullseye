@@ -3,7 +3,7 @@ title: "설치 / 환경 구축 완전 가이드"
 description: "Fullseye 설치 방법, 선택 의존성, 설치 확인 절차를 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: 470b74767966 -->
+<!-- i18n-source-sha: 7c1c2e77f76b -->
 # 설치 / 환경 구축 완전 가이드
 
 <!-- i18n-switcher -->
@@ -24,7 +24,8 @@ Fullseye의 Python API 코어는 **numpy + scipy**로 동작합니다. 표준 `p
 `openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`, `nibabel`, `matplotlib`,
 `pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua`, `pybind11`이 직접 들어간다.
 `all-cpu`는 명시적인 CPU 전용 모음이고, 기존 `all`은 Torch/Kornia/CuPy를 포함하는 의미를 유지한다.
-측정한 `all` 환경은 **2,401,711,170 bytes(2.237 GiB, 약 2.2 GiB)**였다.
+측정한 `all` 환경은 **2,401,711,170 bytes(2.237 GiB, 약 2.2 GiB)**였다. CUDA가 없는 PC에서는
+`py -3.11 -m pip install "fullseye[all-cpu]"`를 선택한다.
 
 ## (a) 전제 조건
 
@@ -107,12 +108,14 @@ py -3.11 -m pip install -e ".[gpu]"
 
 > Studio와 Pillow는 표준 의존성입니다. `gui`와 `pil`은 기존 설치 명령과의 호환성을 위한 빈 별칭입니다.
 
-설치가 성공하면 다음 **두 개의 콘솔 스크립트**를 사용할 수 있습니다(`[project.scripts]`).
+설치가 성공하면 다음 **네 개의 콘솔 스크립트**를 사용할 수 있습니다(`[project.scripts]`).
 
 | 명령 | 실체 | 대응하는 직접 실행 방법 |
 |---|---|---|
 | `fullseye` | `imgevolve:main`(CLI) | `py -3.11 imgevolve.py ...` |
 | `fullseye-studio` | `studio:main`(GUI) | `py -3.11 studio.py` |
+| `fullseye-rag` | `fullseye.rag_setup:main`(Claude Code의 RAG skill 설치) | `py -3.11 -m fullseye.rag_setup` |
+| `fullseye-mcp` | `fullseye.mcp.server:main`(MCP stdio 서버) | `py -3.11 -P -m fullseye.mcp` |
 
 설치 없이 시도하고 싶다면, 저장소 최상위 디렉터리를 `PYTHONPATH`에 추가하면 `import fullseye`는 동작합니다(콘솔 스크립트는 사용할 수 없습니다).
 
@@ -210,8 +213,8 @@ python3.11 -m pip install -e .        # 표준 설치에는 Studio/Pillow 포함
 | Studio 실행 시 PySide6의 ImportError | 표준 의존성 손상 | `pip install --force-reinstall fullseye` |
 | Linux에서 Studio 실행 시 `ImportError: libEGL.so.1` 등 | Qt가 쓰는 시스템 라이브러리 부족(pip로는 설치되지 않음) | Debian/Ubuntu: `sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0` (`libxcb-cursor0`은 xcb로 화면에 창을 띄울 때 필요. CI는 나머지 4개로 offscreen 실행을 확인). 다른 배포판은 해당 패키지 |
 | `apply` / `pipeline`에서 `cannot read <path>` | 메시지가 경로 없음, 권한 부족, 지원하지 않거나 디코드할 수 없는 이미지를 구분한다 | 경로/현재 디렉터리, 읽기 권한과 PNG/JPEG/BMP/TIFF(또는 설치된 다른 리더 형식)를 확인한 뒤 `fullseye doctor`를 실행한다 |
-| `read_image` / `write_image`(API)에서 cv2의 ImportError | 이들은 **OpenCV 전용** | `pip install -e ".[opencv]"`. Pillow만으로 해결하고 싶다면 `fullseye.load` / `fullseye.save`를 사용 |
-| `list_ops`에 기대한 오퍼레이터가 없음 / `has`가 unknown | 해당 백엔드 미도입 | 대응하는 extras(`skimage`/`wavelets`/`extra` 등)를 추가 |
+| `write_image` / `fullseye.save`에서 `16-bit / float output needs opencv-python` | 16 bit / float 쓰기(`depth=16` / `depth="float"`)만 OpenCV가 필요하고, 8 bit 읽기·쓰기는 Pillow로 동작 | `pip install -e ".[opencv]"`. 8 bit로 충분하면 `depth`를 뺀다 |
+| `list_ops`에 기대한 오퍼레이터가 없음 / `has`가 unknown | 해당 백엔드 미도입 | `fullseye has <op>`가 부족한 extra를 알려 주므로 그것(`opencv`/`wavelets`/`extra` 등)을 추가. scikit-image는 표준 의존성이고 `skimage`는 빈 호환 별칭(추가해도 달라지지 않음) |
 | GPU 배치(`accel`/`bench`)가 CPU에서 느림 | `torch`가 CPU 버전 | GPU에서는 `--device cuda`. CPU에서는 단순한 pointwise 연산이 변환 비용 때문에 불리함(설계상 그러함) |
 | Studio의 3D surface가 열리지 않음 | `QtDataVisualization` 부재 | best-effort 기능. PySide6의 버전/구성에 따라 다르며, 없으면 조용히 건너뜀 |
 
@@ -222,8 +225,8 @@ python3.11 -m pip install -e .        # 표준 설치에는 Studio/Pillow 포함
 | 경로 | 필요한 백엔드 |
 |---|---|
 | `fullseye.load` / `fullseye.save`(= `imgio`), `imgevolve.py run`, examples | **OpenCV 또는 Pillow**(둘 중 하나면 충분 / 자동 대체) |
-| `imgevolve.py apply` / `pipeline` | **OpenCV 필수** |
-| `fullseye.read_image` / `fullseye.write_image`(API) | **OpenCV 필수** |
+| `imgevolve.py apply` / `pipeline` | **OpenCV 또는 Pillow**(같은 `imgio`를 거침) |
+| `fullseye.read_image` / `fullseye.write_image`(API) | **OpenCV 또는 Pillow**(같은 `imgio`를 거침. 16 bit / float 쓰기만 OpenCV) |
 
 numpy 배열을 직접 전달하는 `apply` / `run_pipeline` / `FullseyeEngine.run`은 **이미지 I/O 백엔드가 전혀 필요하지 않습니다**(코어의 numpy + scipy만으로 동작).
 
@@ -239,7 +242,7 @@ numpy 배열을 직접 전달하는 `apply` / `run_pipeline` / `FullseyeEngine.r
 ## 동작 확인
 
 ```powershell
-py -3.11 imgevolve.py coverage        # 정직한 커버리지 수치(979/2313개 HALCON op를 실제로 구현)
+py -3.11 imgevolve.py coverage        # 정직한 커버리지 수치(HALCON 연산자 2,313개 중 실제로 구현한 수)
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```

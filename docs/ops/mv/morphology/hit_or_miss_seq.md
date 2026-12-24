@@ -9,13 +9,13 @@ gpu: なし
 examples: [machine_vision_tour, poc_real_grain_skiz]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # hit_or_miss_seq — MV `morphology` op
 
 - **データ種**: `mask` → `mask`
-- **呼び出し**: `import fullseye as fs; fs.ledger.hit_or_miss_seq(region, letter)` (実装を直接呼ぶなら `import mvmorph; mvmorph.hit_or_miss_seq(region, letter)`、台帳から引くなら `opsmv.get("hit_or_miss_seq")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.hit_or_miss_seq(region, letter: 'str')` (実装を直接呼ぶなら `import mvmorph; mvmorph.hit_or_miss_seq(region, letter: 'str')`、台帳から引くなら `opsmv.get("hit_or_miss_seq")`)
 - **HALCON 相当**: `hit_or_miss_seq`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 

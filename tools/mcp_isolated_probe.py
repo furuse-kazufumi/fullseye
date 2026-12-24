@@ -32,6 +32,7 @@ import collections
 import json
 import os
 import sys
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,13 +65,19 @@ EXAMPLES: dict[str, dict] = {
     "scene_box": {"kwargs": {"center_mm": [0.0, 0.0, 5.0], "half_size_mm": [10.0, 10.0, 5.0]}},
     "scene_sphere": {"kwargs": {"center_mm": [0.0, 0.0, 10.0], "radius_mm": 10.0}},
     "scene_cylinder": {"kwargs": {"center_mm": [0.0, 0.0, 10.0], "radius_mm": 10.0, "half_height_mm": 10.0}},
+    # 小さな断面を使い同じ再構成を通す / Exercise the same reconstruction with a smaller scan.
+    "oct_bscan_simulate": {"kwargs": {"n_columns": 12, "n_pixels": 256, "width_um": 200.0}},
     # 入力の型(table)は同じでも、作る op を決めないと別の表が入って落ちる物: 入力ごとに作る op を名指しする
     "illumination_visibility": {"producers": ["scene_box", None, "light_source"]},
     "trace_rays": {"producers": ["scene_box", None, None]},
+    # 変位変換には FFD の見本を固定する / Pin the displacement conversion example to FFD.
+    "registration_to_flow2d": {"producers": ["register_ffd"]},
 }
 #: 数 1 個を受けるデータ入力(JSON の数をそのまま params に書ける)。
 SCALAR_SORTS = frozenset({"measurement", "scalar"})
 _UNSAFE_TYPES = ("PathLike", "IO", "Callable", "URL")
+# 同梱資材だけを使う既定値 / The default uses only bundled assets.
+_NULL_ONLY_IO_PARAMS = {("load_asset", "root")}
 
 
 def _json_default(value):
@@ -99,12 +106,15 @@ def _unit(name: str, unit):
     return unit
 
 
-def _param_rows(spec: list[dict]) -> list[dict]:
+def _param_rows(spec: list[dict], *, op: str) -> list[dict]:
     rows = []
     for sp in spec:
         if sp["kind"] == "data":
             continue
-        row = {"name": sp["name"], "kind": sp["kind"], "required": bool(sp.get("required")),
+        # 省略可能な非対応型には null だけ渡せる / Only null can cross for optional unsupported kinds.
+        default_only = (op, sp["name"]) in _NULL_ONLY_IO_PARAMS and not sp["required"] and sp["default"] is None
+        kind = "null" if default_only or sp["kind"] in ("mapping", "callable") else sp["kind"]
+        row = {"name": sp["name"], "kind": kind, "required": bool(sp.get("required")),
                "unit": _unit(sp["name"], sp.get("unit"))}
         if sp["name"] == "device":
             row.update(kind="choice", choices=list(CPU_ONLY))
@@ -161,7 +171,7 @@ def _candidates():
         yield edge["op"], edge, mod_name, tables[mod_name], entry
 
 
-def _unsafe_params(entry) -> list[str]:
+def _unsafe_params(entry, *, op: str) -> list[str]:
     """ファイル・URL・関数を取る引数の名前(数の既定値を持つ物は数として扱う)。"""
     import inspect
     if str(ROOT / "tools") not in sys.path:
@@ -173,6 +183,8 @@ def _unsafe_params(entry) -> list[str]:
     except (TypeError, ValueError):
         return ["<signature>"]
     for p in params:
+        if (op, p.name) in _NULL_ONLY_IO_PARAMS and p.default is None:
+            continue
         annotation = "" if p.annotation is inspect.Parameter.empty else str(p.annotation)
         named = bool(gen_op_facets._IO_PARAM_RX.search(p.name))
         typed = any(t.lower() in annotation.lower().replace("ratio", "") for t in _UNSAFE_TYPES)
@@ -207,7 +219,7 @@ def probe(only: set[str] | None = None, verbose: bool = False) -> dict:
         if entry is None:
             refused[name] = "not_in_ledger"
             return True
-        unsafe = _unsafe_params(entry)
+        unsafe = _unsafe_params(entry, op=name)
         if unsafe:
             refused[name] = "io_parameter"
             return True
@@ -326,7 +338,7 @@ def probe(only: set[str] | None = None, verbose: bool = False) -> dict:
                 "ledger": [mod_name, table], "key": job["key"],
                 "data": [{"name": sp["name"], "sort": sp["sort"],
                           "literal": sp["sort"] in SCALAR_SORTS} for sp in data],
-                "params": _param_rows(spec), "example": {"stages": stages},
+                "params": _param_rows(spec, op=name), "example": {"stages": stages},
                 # 見本で配列だった引数(K など)。道具の JSON では list で届くので、渡す前に配列にする
                 "array_params": sorted(k for k, v in kwargs.items() if isinstance(v, np.ndarray)),
             }
@@ -358,6 +370,7 @@ def probe(only: set[str] | None = None, verbose: bool = False) -> dict:
     finally:
         worker.close()
     return {"schema": 1, "generated_by": "tools/mcp_isolated_probe.py",
+            "generated_date": date.today().isoformat(), "numpy_version": np.__version__,
             "limits": {"verify_time_s": VERIFY_TIME_S, "verify_rss_bytes": VERIFY_RSS},
             "checks": ["ran_in_the_mcp_worker", "no_file_outside_scratch", "no_network", "declared_output_type",
                        "finite", "json_tree_and_numeric_arrays_only", "within_time_and_memory"],

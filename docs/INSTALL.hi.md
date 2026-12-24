@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — पूरी गाइड"
 description: "Fullseye के installation विकल्प, optional dependencies और verification steps।"
 lang: hi
 ---
-<!-- i18n-source-sha: 470b74767966 -->
+<!-- i18n-source-sha: 7c1c2e77f76b -->
 # Installation / Environment Setup — पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -28,7 +28,8 @@ Standard install में सीधे `numpy`, `scipy`, `threadpoolctl`, `PySi
 `lazrs`, `pypcd4`, `openpyxl`, `pandas`, `trimesh`, `numpy-stl`, `mrcfile`, `pynrrd`, `nibabel`,
 `matplotlib`, `pyserial`, `pymodbus`, `zxing-cpp`, `paho-mqtt`, `asyncua`, `pybind11` आते हैं।
 `all-cpu` स्पष्ट CPU-only समूह है। मौजूदा `all` का अर्थ वही है और उसमें Torch/Kornia/CuPy भी हैं;
-मापी हुई `all` environment **2,401,711,170 bytes (2.237 GiB, लगभग 2.2 GiB)** थी।
+मापी हुई `all` environment **2,401,711,170 bytes (2.237 GiB, लगभग 2.2 GiB)** थी। जिस machine पर CUDA नहीं है, उस पर
+`py -3.11 -m pip install "fullseye[all-cpu]"` चुनें।
 
 ## (a) Prerequisites
 
@@ -112,12 +113,14 @@ py -3.11 -m pip install -e ".[gpu]"
 
 > Studio और Pillow standard dependencies हैं। `gui` और `pil` पुराने install commands के लिए खाली compatibility aliases हैं।
 
-Install सफल होने पर आपको ये **दो console scripts** मिलती हैं (`[project.scripts]`)।
+Install सफल होने पर आपको ये **चार console scripts** मिलती हैं (`[project.scripts]`)।
 
 | Command | पीछे का entry point | बराबर का direct invocation |
 |---|---|---|
 | `fullseye` | `imgevolve:main` (CLI) | `py -3.11 imgevolve.py ...` |
 | `fullseye-studio` | `studio:main` (GUI) | `py -3.11 studio.py` |
+| `fullseye-rag` | `fullseye.rag_setup:main` (Claude Code का RAG skill install करता है) | `py -3.11 -m fullseye.rag_setup` |
+| `fullseye-mcp` | `fullseye.mcp.server:main` (MCP stdio server) | `py -3.11 -P -m fullseye.mcp` |
 
 Install किए बिना आज़माने के लिए repository root को `PYTHONPATH` में डालें, तो `import fullseye` काम करता है
 (console scripts उपलब्ध नहीं होंगी)।
@@ -227,8 +230,8 @@ Embedded इस्तेमाल के मुख्य बिंदु:
 | Studio launch करते समय PySide6 ImportError | standard dependency टूटी हुई है | `pip install --force-reinstall fullseye` |
 | Linux पर Studio launch करते समय `ImportError: libEGL.so.1` आदि | Qt को चाहिए system libraries मौजूद नहीं (pip इन्हें install नहीं कर सकता) | Debian/Ubuntu: `sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0` (`libxcb-cursor0` xcb से screen पर window दिखाने के लिए चाहिए; CI बाकी 4 से offscreen launch जाँचता है)। दूसरे distributions में उनके समान packages |
 | `apply` / `pipeline` पर `cannot read <path>` | message missing path, permission failure और unsupported/undecodable image में अंतर बताता है | path/current directory, read permissions और PNG/JPEG/BMP/TIFF (या installed reader का कोई अन्य format) जाँचकर `fullseye doctor` चलाएँ |
-| `read_image` / `write_image` (API) से cv2 ImportError | ये **सिर्फ़ OpenCV** वाले हैं | `pip install -e ".[opencv]"`। अगर Pillow से काम चलाना है, तो `fullseye.load` / `fullseye.save` इस्तेमाल करें |
-| अपेक्षित operator `list_ops` में नहीं है / `has` unknown लौटाता है | संबंधित backend install नहीं | मेल खाते extras जोड़ें (`skimage`/`wavelets`/`extra` आदि) |
+| `write_image` / `fullseye.save` से `16-bit / float output needs opencv-python` | सिर्फ़ 16 bit / float writing (`depth=16` / `depth="float"`) को OpenCV चाहिए; 8 bit reading और writing Pillow से चलती है | `pip install -e ".[opencv]"`, या 8 bit काफ़ी हो तो `depth` हटा दें |
+| अपेक्षित operator `list_ops` में नहीं है / `has` unknown लौटाता है | संबंधित backend install नहीं | `fullseye has <op>` missing extra का नाम बताता है; उसे जोड़ें (`opencv`/`wavelets`/`extra` आदि)। scikit-image standard dependency है, और `skimage` खाली compatibility alias है (जोड़ने से कुछ नहीं बदलता) |
 | GPU batch (`accel`/`bench`) CPU पर धीमा है | `torch` CPU build है | GPU पर `--device cuda` इस्तेमाल करें। CPU पर साधारण pointwise काम conversion cost से हार जाता है (by design) |
 | Studio का 3D surface नहीं खुलता | `QtDataVisualization` मौजूद नहीं | best-effort feature है। यह PySide6 के version/build पर निर्भर है और न होने पर चुपचाप skip हो जाता है |
 
@@ -239,8 +242,8 @@ Files पढ़ने और लिखने के लिए ज़रूरी
 | Path | ज़रूरी backend |
 |---|---|
 | `fullseye.load` / `fullseye.save` (= `imgio`), `imgevolve.py run`, examples | **OpenCV या Pillow** (कोई भी एक चलेगा / automatic fallback) |
-| `imgevolve.py apply` / `pipeline` | **OpenCV ज़रूरी** |
-| `fullseye.read_image` / `fullseye.write_image` (API) | **OpenCV ज़रूरी** |
+| `imgevolve.py apply` / `pipeline` | **OpenCV या Pillow** (उसी `imgio` से होकर) |
+| `fullseye.read_image` / `fullseye.write_image` (API) | **OpenCV या Pillow** (उसी `imgio` से होकर; सिर्फ़ 16 bit / float writing को OpenCV चाहिए) |
 
 `apply` / `run_pipeline` / `FullseyeEngine.run`, जो सीधे numpy array लेते हैं, उन्हें **किसी भी image
 I/O backend की ज़रूरत नहीं** (ये सिर्फ़ core numpy + scipy पर चलते हैं)।
@@ -257,7 +260,7 @@ I/O backend की ज़रूरत नहीं** (ये सिर्फ़ 
 ## Sanity check
 
 ```powershell
-py -3.11 imgevolve.py coverage        # honest coverage count (979/2313 HALCON ops genuinely implemented)
+py -3.11 imgevolve.py coverage        # honest coverage count (2,313 HALCON operators में से कितने genuinely implemented हैं)
 py -3.11 imgevolve.py ops --search edge
 py -3.11 -c "import fullseye; print(fullseye.version(), len(fullseye.op_names()), 'ops')"
 ```

@@ -1677,6 +1677,9 @@ def _isolated_limits() -> dict:
             "max_result_bytes": int(get_system("mcp_pipeline_max_intermediate_bytes"))}
 
 
+_TEXT_NUMERIC_KINDS = {"text_or_number": "number", "text_or_int": "int"}
+
+
 def _check_isolated_param(op: str, row: dict, value) -> str | None:
     """台帳 op の引数 1 個を、台帳の仕様(``opassist.param_spec`` 由来の kind / choices / 単位)で検査する。
 
@@ -1697,11 +1700,23 @@ def _check_isolated_param(op: str, row: dict, value) -> str | None:
         return None if value in choices else "%s=%r is not one of %s" % (name, value, choices)
     if kind == "bool":
         return None if isinstance(value, bool) else "%s must be true or false" % name
-    if kind == "text":
-        if isinstance(value, str) and _ISOLATED_TEXT_RX.fullmatch(value) and ".." not in value:
+    if kind in _TEXT_NUMERIC_KINDS:
+        kind = "text" if isinstance(value, str) else _TEXT_NUMERIC_KINDS[kind]
+    if kind in ("text", "text_list", "text_or_list"):
+        def short_name(item):
+            return isinstance(item, str) and _ISOLATED_TEXT_RX.fullmatch(item) and ".." not in item
+
+        if kind != "text_list" and short_name(value):
             return None
+        if kind != "text":
+            if isinstance(value, list) and len(value) <= _ISOLATED_MAX_ELEMENTS and all(map(short_name, value)):
+                return None
+            allowed = "a short name or a list of short names" if kind == "text_or_list" else "a list of short names"
+            return "%s must be %s (at most %d list elements)" % (name, allowed, _ISOLATED_MAX_ELEMENTS)
         return ("%s must be a short name (letters, digits, space, _ . + - ( ) %% , =; at most 80 characters); "
                 "default %r" % (name, row.get("default")))
+    if kind not in ("int", "number"):
+        return "%s cannot be passed as an MCP parameter with a non-null value" % name
     count = [0]
 
     def numeric(item, depth) -> bool:
@@ -3216,6 +3231,13 @@ def _pipeline_dag(a: dict, cat: Catalog, store: HandleStore, *, max_structured_b
     return result
 
 
+# 各 op の再試行を検査で実行する / The retry tests execute a returned call for each operator.
+_NARROW_WEDGE_RETRY_OPS = frozenset({
+    "radon_transform", "radon_volume", "backproject_sinogram", "ellipse_sinogram",
+    "fbp_volume", "filtered_backprojection", "metal_trace_interpolate",
+})
+
+
 def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structured_bytes: int) -> dict:
     """Execute the same reference vocabulary emitted by the planner."""
     import importlib
@@ -3273,6 +3295,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         remaining.update(v["ref"] for v in normalized_stage.get("params",{}).values()
                          if isinstance(v,dict) and "ref" in v)
     values={ref:store.get(handle) for ref,handle in bindings.items()}; records=[]; failed=set(); links=[]
+    narrow_wedges = []
     intermediate_bytes=0
     intermediate_limit=int(get_system("mcp_pipeline_max_intermediate_bytes"))
 
@@ -3415,8 +3438,18 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                           "a": normalized_spec.get("a", 0.5), "b": normalized_spec.get("b", 0.5),
                           "status":"failed",
                           "reason":reason,"error":error}
-            if _is_isolated(edge) and edge.get("example"):
-                failed_rec["example"] = edge["example"]
+            if _is_isolated(edge):
+                wedge = re.match(r"^(\w+: the \d+ angles span only \d+\.\d+ degrees), a deliberately narrow scan wedge",
+                                 error["message"]) if error["type"] == "ValueError" else None
+                if wedge and any(row["name"] == "allow_narrow_wedge" for row in edge["parameter_schema"]):
+                    if edge["op"] in _NARROW_WEDGE_RETRY_OPS:
+                        narrow_wedges.append(i)
+                    elif edge["op"] == "sinogram_center_of_rotation":
+                        error["message"] = (wedge[1] + ". Use a wider span in degrees. For an intentional narrow "
+                                            "scan, pass allow_narrow_wedge=true and choose a min_condition "
+                                            "appropriate to the scan's conditioning.")
+                elif edge.get("example"):
+                    failed_rec["example"] = edge["example"]
             records.append(failed_rec)
             release(refs + param_refs)
             continue
@@ -3586,6 +3619,18 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             else:
                 lines.append("段 %d %s: 走らせていない(%s、止めたのは %s)" % (
                     r["stage"], r["op"], r.get("reason"), ", ".join(r.get("blocked_by", []))))
+        if narrow_wedges and len(narrow_wedges) == result["failed"]:
+            # 角度や入出力をそのまま再試行する / Keep the original angles and input/output references.
+            stages = list(a["stages"])
+            for index in narrow_wedges:
+                stage = stages[index - 1]
+                stages[index - 1] = dict(stage, params=dict(stage.get("params", {}), allow_narrow_wedge=True))
+            retry_args = dict(a, stages=stages)
+            change = ("If the narrow degree span is intentional, set only allow_narrow_wedge=true "
+                      "in stage(s) %s. Angles stay in degrees." % ", ".join(map(str, narrow_wedges)))
+            result["retry"] = {"tool": "fullseye_pipeline", "arguments": retry_args, "change": change}
+            lines.append("  " + change)
+            lines.append("  fullseye_pipeline " + json.dumps(retry_args, ensure_ascii=False, separators=(",", ":")))
         return _tool_error("\n".join(lines), result, max_structured_bytes=max_structured_bytes)
     text=(("パイプライン %d 段 完走: "%sum(r.get("status")=="ok" for r in records)) +
           " -> ".join(r["op"] for r in records if r.get("status")=="ok"))
@@ -5062,6 +5107,13 @@ def demo() -> int:
     return 0 if rc == 0 and not failed else 1
 
 
+def _argparse_literal(text):
+    """argparse は説明文に ``%(prog)`` がある時だけ ``%`` で整形する。その時だけ ``%`` を逃がす。
+    argparse %-formats a description or epilog only when it contains ``%(prog)``, so escape ``%`` only then;
+    an unconditional escape printed a path such as ``C:\\a%b`` as ``C:\\a%%b``."""
+    return text.replace("%", "%%") if "%(prog)" in text else text
+
+
 def _arg_parser():
     """``fullseye-mcp`` の引数 / arguments (ASCII help works through cp932 pipes).
 
@@ -5088,7 +5140,7 @@ def _arg_parser():
                      "With no arguments it runs as an MCP stdio server: it waits for messages on stdin\n"
                      "(newline-delimited JSON, or Content-Length framing) and answers on stdout until EOF.\n"
                      "An MCP client starts it; typed at a terminal it just waits for input."),
-        epilog="\n".join(epilog).replace("%", "%%"))
+        epilog=_argparse_literal("\n".join(epilog)))
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--demo", action="store_true",
                    help="start a server, run a short scripted session against it, print it and exit")

@@ -3,7 +3,7 @@ title: "शुरुआत करें (5 मिनट में चालू)"
 description: "Fullseye इंस्टॉल करके पाँच मिनट में अपना पहला operator चलाने की प्रक्रिया।"
 lang: hi
 ---
-<!-- i18n-source-sha: ed6a7b80c348 -->
+<!-- i18n-source-sha: a5c2d4da52c5 -->
 # शुरुआत करें (5 मिनट में चालू)
 
 <!-- i18n-switcher -->
@@ -53,8 +53,9 @@ py -3.11 -m pip install fullseye
 python -m fullseye --version
 ```
 
-Core API **numpy और scipy** पर चलता है, और सामान्य `pip install fullseye` Studio के लिए
-PySide6-Essentials तथा image I/O के लिए Pillow भी install करता है। सिर्फ़ OpenCV / scikit-image जैसे
+Core API **numpy और scipy** पर चलता है। सामान्य `pip install fullseye` Studio के लिए
+PySide6-Essentials, image I/O के लिए Pillow, scikit-image और कुछ और packages भी install करता है (direct dependencies
+`pyproject.toml` के `dependencies` में हैं)। सिर्फ़ OpenCV, PyWavelets और mahotas / SimpleITK जैसे
 भारी backends optional हैं; अगर कोई नहीं है तो केवल उसी backend के operators बंद होते हैं (graceful degradation)।
 
 ```powershell
@@ -63,6 +64,8 @@ python -m studio                           # Studio starts after standard instal
 ```
 
 Extras की list और हर एक का मतलब [INSTALL.md](INSTALL.hi.md) में इकट्ठा है। `gui` और `pil` पुराने install commands के लिए खाली compatibility aliases हैं।
+
+Install के बाद के steps terminal में भी पढ़े जा सकते हैं। `fullseye guide` पहले steps (Studio, operator ढूँढना, अपनी image पर pipeline, MCP, documentation search, `fullseye doctor`) English या Japanese में print करता है (`--lang en` / `--lang ja`), और `fullseye guide --for-llm` वही steps AI agent के लिए Markdown में print करता है। `fullseye guide --mcp-config <client>` MCP client में paste करने के लिए server entry print करता है (`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`; `codex` के लिए TOML, बाकी के लिए JSON)। अगर command `PATH` पर नहीं है, तो `python -m fullseye guide` चलाएँ। बिना arguments के `fullseye` सिर्फ़ एक छोटा page print करता है कि कहाँ से शुरू करें।
 
 Fullseye पर development करने वाले लोग repository कोclone करकेeditable install का उपयोग करें:
 
@@ -279,7 +282,7 @@ python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 | `fullseye` / `fullseye-studio` command नहीं है | जिस Python में Fullseye install है उससे `python -m fullseye ...` / `python -m studio` चलाएँ; working directory में source file की जरूरत नहीं है |
 | Studio शुरू नहीं होता | standard dependency टूटी हुई है। `pip install --force-reinstall fullseye` |
 | `apply` / `pipeline` में `cannot read ...` | message missing path, permission failure और unsupported/undecodable format में अंतर बताता है। path/current directory, permissions और PNG/JPEG/BMP/TIFF (या installed reader का कोई अन्य format) जाँचकर `fullseye doctor` चलाएँ |
-| किसी extra backend का operator "unknown" है | वह backend install नहीं है। `.[skimage]` `.[wavelets]` `.[extra]` आदि जोड़ें |
+| किसी extra backend का operator "unknown" है | वह backend install नहीं है। `python -m fullseye has <op>` missing extra का नाम बताता है; `.[opencv]` `.[wavelets]` `.[extra]` आदि जोड़ें (scikit-image standard dependency है, और `.[skimage]` खाली compatibility alias है) |
 
 ज़्यादा विस्तृत troubleshooting के लिए [INSTALL.md](INSTALL.hi.md) देखें।
 

@@ -152,7 +152,7 @@ def _python_functions() -> dict[str, dict]:
 
 
 _IO_PARAM_RX = re.compile(
-    r"(?:^|_)(?:path|paths|file|files|filename|filepath|dir|directory|folder|url|uri|"
+    r"^root$|(?:^|_)(?:path|paths|file|files|filename|filepath|dir|directory|folder|url|uri|"
     r"source|destination|target|callback|callable|function|func|writer|reader|stream|socket)(?:$|_)", re.I)
 
 
@@ -218,10 +218,11 @@ def _isolated_ops() -> dict:
 
 
 def _isolated_parameter_schema(rows: list[dict]) -> list[dict]:
-    """実測の台帳の引数の行を、OP_GRAPH の parameter_schema の形(従来の鍵 + kind / choices / doc)にする。"""
+    """実測台帳の引数型を写す / Copy parameter kinds from the measured ledger."""
     out = []
     for row in rows:
-        rec = {"name": row["name"], "type": row["kind"], "kind": row["kind"], "required": bool(row["required"]),
+        kind = row["kind"]
+        rec = {"name": row["name"], "type": kind, "kind": kind, "required": bool(row["required"]),
                "range": "undocumented", "unit": row.get("unit") or "undocumented"}
         if not row.get("unit"):
             rec["unit"] = "undocumented"

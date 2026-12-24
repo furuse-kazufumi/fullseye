@@ -835,7 +835,7 @@ def lens_petzval_radius(system=None) -> dict:
     return {"radius": float(R), "sum": float(P), "n_image": float(n_prev)}
 
 
-def lens_image_surface(system=None, R=INF, k: float = 0.0) -> dict:
+def lens_image_surface(system=None, R: float | str = INF, k: float = 0.0) -> dict:
     """像面を曲面にした処方を返す: 光線はこの面と交わり、スポット・OPD・MTF はこの面で測る(``table``)。
 
     *R* is the radius of the image surface (mm; ``inf`` flat; positive: centre of curvature to the right, in the

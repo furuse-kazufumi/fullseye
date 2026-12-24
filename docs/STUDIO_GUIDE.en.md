@@ -3,7 +3,7 @@ title: "The complete guide to Fullseye Studio"
 description: "A guide to Fullseye Studio features and keyboard controls."
 lang: en
 ---
-<!-- i18n-source-sha: 5f3f0a90d3f3 -->
+<!-- i18n-source-sha: 79ebe4a15bd3 -->
 # The complete guide to Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -29,15 +29,26 @@ perception panel is in [V14.md](V14.md) / [PERCEPTION.md](PERCEPTION.md).
 
 ## How to launch
 
-You need the GUI extras (PySide6) (`pip install -e ".[gui]"`).
+Studio is part of the standard install (PySide6-Essentials is a standard dependency). `.[gui]` is an empty
+compatibility alias kept for existing install commands; Studio starts without it.
 
 ```powershell
-py -3.11 studio.py          # directly from the repository root
-fullseye-studio             # if you have run pip install -e ., via the console script
+fullseye-studio                        # after pip install fullseye (or pip install -e .), via the console script
+fullseye-studio part.png edge.json     # open an image, a saved pipeline (.json) and a Python program (.py), at most one of each
+fullseye-studio -- -name.png           # everything after `--` is a file (opens a name that starts with `-`; ./-name.png works too)
+python -m studio                       # when the shell does not find fullseye-studio (with the Python you installed into)
 ```
 
+Files named on the command line are checked before the window opens. A path that does not exist, a folder, a kind
+that Studio does not open from the command line, or two files of one kind stops the start with exit code 2, and
+nothing is opened. A `.py` is opened, never run. An image given together with a pipeline replaces the input that the
+pipeline file remembers. File paths cannot be combined with the shortcut options (`--install-shortcuts` /
+`--desktop` / `--remove-shortcuts`; exit code 2). In a checkout that is not installed, `py -3.11 studio.py` from the
+repository root starts Studio too and takes the same arguments.
+
 On launch a 1320×860 main window opens (title: Fullseye Studio). If `assets/fullseye.ico` is
-present it is used as the window/taskbar icon. Initially a synthetic demo image is loaded
+present it is used as the window/taskbar icon. At start the bundled sample image `coins` opens
+(the first entry of File ▸ Sample images). Where the samples are not bundled, the synthetic demo image stays
 (`demo_image`, a 256×256 that includes edges, blobs and a gradient).
 
 `QT_QPA_PLATFORM=offscreen` is for **startup checks only** on CI or a machine without a display.
@@ -73,7 +84,7 @@ pipeline with that recipe. Examples: "Edge — Sobel + Otsu", "Denoise — bilat
 to run something first and then look at what it does.
 
 ### The operator browser (OPERATORS)
-- **Category filter**: "all categories" plus 31 categories (smoothing / edges / morphology /
+- **Category filter**: "all categories" plus every category in the op list (the `category` of `api.list_ops(include_algo=True)`: smoothing / edges / morphology /
   segmentation / features / texture / region / contour / color / frequency / restoration / 3d …).
 - **Search box**: filters operator names, HALCON aliases and categories by substring match (with a
   clear button).
@@ -251,8 +262,10 @@ that a test shows finds the defects, and is regenerated with `tools/gen_fa_sampl
 
 ---
 
-## Multi-language support (en / ja / zh, table-driven)
+## Multi-language support (table-driven)
 
+The languages you can choose are those listed under `languages` in `studio_assets/i18n.json` (en / ja / zh / tw / ko / de / hi
+as of 2026-12-21).
 The UI language is switched at **Tools ▸ Language / 言語 / 语言** (it is remembered). The
 translations are a table **centralised in `studio_assets/i18n.json`**, and can be added without a
 code change:

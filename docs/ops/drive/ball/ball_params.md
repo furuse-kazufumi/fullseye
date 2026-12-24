@@ -8,13 +8,13 @@ gpu: なし
 examples: [gallery_drive_ballistics, gallery_drive_kendama_racket, poc_ball_bounce, poc_cd_spin_joint, poc_table_tennis_bounce, poc_table_tennis_rally_loop, poc_table_tennis_spin, poc_video_physics_consistency]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.1  # fullseye lib version this note was generated for
+version: 1.3.2  # fullseye lib version this note was generated for
 ---
 
 # ball_params — DRIVE `ball` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.ball_params(radius: 'float' = 0.02, mass: 'float' = 0.0027, cd=0.4, cl=None, rho: 'float' = 1.2, g: 'float' = 9.81, shell: 'bool' = True, spin_decay: 'float' = 0.0) -> 'dict'` (実装を直接呼ぶなら `import ballistics; ballistics.ball_params(radius: 'float' = 0.02, mass: 'float' = 0.0027, cd=0.4, cl=None, rho: 'float' = 1.2, g: 'float' = 9.81, shell: 'bool' = True, spin_decay: 'float' = 0.0) -> 'dict'`、台帳から引くなら `opsdrive.get("ball_params")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.ball_params(radius: 'float' = 0.02, mass: 'float' = 0.0027, cd: 'float | str' = 0.4, cl=None, rho: 'float' = 1.2, g: 'float' = 9.81, shell: 'bool' = True, spin_decay: 'float' = 0.0) -> 'dict'` (実装を直接呼ぶなら `import ballistics; ballistics.ball_params(radius: 'float' = 0.02, mass: 'float' = 0.0027, cd: 'float | str' = 0.4, cl=None, rho: 'float' = 1.2, g: 'float' = 9.81, shell: 'bool' = True, spin_decay: 'float' = 0.0) -> 'dict'`、台帳から引くなら `opsdrive.get("ball_params")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
