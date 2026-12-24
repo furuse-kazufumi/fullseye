@@ -295,12 +295,13 @@ def image_formation(scene, f_number=8.0, pixel_pitch_um=3.45,
 
     The chain, in the order light actually meets it:
 
-      1. **Diffraction** ? apply the circular pupil's optical transfer
+      1. **Diffraction** — apply the circular pupil's optical transfer
          function to the reflected scene at every pixel pitch. This models
          diffraction without pixel aperture averaging. Bounding ringing to
          [0, 1] for normalized scenes preserves the mean before capture.
-         ??????????????? OTF ??????????????????
-         ?????????????????? [0, 1] ??????????????
+         回折だけを扱い、画素面積での積分は含めない。どの画素ピッチでも、鏡映境界の
+         シーンに円形瞳の OTF を掛ける。正規化されたシーンでは、リンギングを [0, 1] に
+         制限しても平均輝度を保つ。
       2. **Defocus** — an additional Gaussian of ``defocus_px``, for the part of
          the scene that sits outside the depth of field.
       3. **Vignetting** — the cos^4 falloff across the field.

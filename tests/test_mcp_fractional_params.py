@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""??? MCP ?? / Fractional MCP parameters."""
+"""小数の MCP パラメーター / Fractional MCP parameters."""
 
 import numpy as np
 import pytest
