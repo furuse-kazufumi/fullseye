@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: b701d80e595d -->
+<!-- i18n-source-sha: 8dea706e3247 -->
 # Fullseye를 AI 어시스턴트의 RAG로 사용하는 방법(Claude Code용)
 
 <!-- i18n-switcher -->
@@ -41,6 +41,25 @@ op 이름·HALCON 이름·입출력 타입과 함께 대조해 순위대로 "요
 노트 본문은 일본어라 grep 으로 "잡음"을 찾으면 0건이지만, 이 검색으로는 모국어로 찾을 수 있습니다.
 임베딩이나 외부 서비스는 쓰지 않습니다(BM25, 표준 라이브러리만). **동의어는 인식하지 않으므로**
 결과가 적으면 다른 표현이나 영어로 다시 찾으세요. 실행 예: `py -3.11 examples/find_ops_by_meaning.py`.
+
+---
+
+## 보여 주기: 사람에게는 보여 준 그림만 보입니다(모든 Tier에서 사용 가능)
+
+AI가 이미지를 저장해도 사람의 화면에는 아무것도 나타나지 않습니다. `show`로 창에 표시합니다.
+
+```
+fullseye show out.png                                  # 어떤 도구로 쓴 이미지든 가능(cv2, matplotlib 포함)
+fullseye apply median photo.png out.png --show         # 처리하고 저장하고 표시
+fullseye show photo.png --window before --place left   # 이름마다 별도의 창
+fullseye windows close all                             # 닫기(대화가 끝나면 자동으로도 닫힘)
+```
+```python
+fullseye.show(img, "noise removed")                    # Python: 경로, 배열 또는 op 결과
+```
+
+MCP에서는 `fullseye_load_image`, `fullseye_apply`, `fullseye_pipeline`에 `show=true`를 전달하거나 `fullseye_show`에
+핸들을 전달합니다. 다음 그림은 같은 창에서 바뀝니다. 창의 목록, 이동, 정렬, 저장, 닫기는 `fullseye_windows`입니다.
 
 ---
 

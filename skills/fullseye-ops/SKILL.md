@@ -38,6 +38,7 @@ For a 14B–32B local model, keep context short and use this order:
 2. `fullseye_op_cards` only for shortlisted names, with a token budget.
 3. `fullseye_validate_pipeline`; repair every machine-readable error.
 4. `fullseye_pipeline` only after validation succeeds.
+   The person sees only what you show: pass `show=true` on that call, or call `fullseye_show`.
 5. To check a pipeline against ground truth (full profile only), `fullseye_make_task` (simulated task, truth stays on the server)
    then `fullseye_score_pipeline` (same `stages`); fix the stage the per-metric errors point at.
 
@@ -154,9 +155,24 @@ reproject_to_points / elevation_map / segment_objects / ...`.
 
 ## Showing results to a human
 
-Launch Fullseye Studio (`py -3.11 studio.py`) to display images / 3-D results in
-graphics windows the user can inspect; programs can open and place multiple windows
-(`dev_open_window` etc. — see `docs/HDEVELOP_DEV_OPS.md` and `docs/STUDIO_GUIDE.md`).
+The person sees only what you show; a saved file or a handle is not on the screen.
+
+- Shell: `fullseye show out.png` opens a picture in a window, also a PNG that you wrote with cv2 or matplotlib.
+  `--show` on `fullseye apply` and `fullseye pipeline` computes and shows in one call.
+- Python: `fullseye.show(img, "noise removed")` takes a path, an array or the result of an op.
+- MCP: pass `show=true` to `fullseye_load_image`, `fullseye_apply` or `fullseye_pipeline`, or call
+  `fullseye_show` with the handle.
+
+The next picture replaces the one in the window. Two pictures side by side get names and places:
+`fullseye show photo.png --window before --place left`, then
+`fullseye show out.png --window after --place right`. `fullseye windows` (Python `fullseye.windows()`, MCP
+`fullseye_windows`) lists, moves, arranges, zooms, saves and closes the windows. They close by themselves when the
+conversation ends. Do not use `plt.show()`, `cv2.imshow` or an image viewer for this: `plt.show()` and
+`cv2.waitKey` block the call, and the windows have to be closed by hand.
+
+For work by hand there is Fullseye Studio (`fullseye-studio`, in a checkout `py -3.11 studio.py`); programs can open
+and place its graphics windows (`dev_open_window` etc. — see `docs/HDEVELOP_DEV_OPS.md` and `docs/STUDIO_GUIDE.md`).
+
 # Typed op selection
 
 Before execution, follow the numbered order above: `fullseye_find_ops` (the task in words) or `fullseye_plan`

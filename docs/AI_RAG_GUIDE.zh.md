@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: b701d80e595d -->
+<!-- i18n-source-sha: 8dea706e3247 -->
 # 将 Fullseye 用作 AI 助手 RAG 的方法（面向 Claude Code）
 
 <!-- i18n-switcher -->
@@ -41,6 +41,25 @@ fullseye.search_ops("边缘检测", k=5)          # Python；MCP 中为 fullseye
 笔记正文为日语，用 grep 搜"降噪"会得到 0 条，而此搜索可以用母语查找。不使用嵌入向量或外部服务
 (BM25，仅标准库)。**不识别同义词**：命中较少时请换个说法或改用英语。已知名称时，MCP 的
 `fullseye_search_ops`(部分匹配)更快。可运行示例：`py -3.11 examples/find_ops_by_meaning.py`。
+
+---
+
+## 显示结果：人只能看到你显示出来的图像(适用于所有 Tier)
+
+AI 保存了图像，人的屏幕上也不会出现任何东西。用 `show` 在窗口中显示。
+
+```
+fullseye show out.png                                  # 任何工具写出的图像都可以(包括 cv2、matplotlib)
+fullseye apply median photo.png out.png --show         # 处理、保存并显示
+fullseye show photo.png --window before --place left   # 每个名称对应一个窗口
+fullseye windows close all                             # 关闭(对话结束时也会自动关闭)
+```
+```python
+fullseye.show(img, "noise removed")                    # Python：路径、数组或 op 的结果
+```
+
+通过 MCP 时，给 `fullseye_load_image`、`fullseye_apply` 或 `fullseye_pipeline` 传入 `show=true`，或者把句柄传给
+`fullseye_show`。下一张图像会在同一个窗口中替换。窗口的列表、移动、排列、保存和关闭使用 `fullseye_windows`。
 
 ---
 

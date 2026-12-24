@@ -50,6 +50,25 @@ op の要約は **7 言語**(日本語の原文 + 英語・中文 簡体 / 繁�
 
 ---
 
+## 見せる: 人に見えるのは、見せた絵だけ(どの Tier でも使える)
+
+AI が画像を保存しても、人の画面には何も出ません。`show` で窓に出します。
+
+```
+fullseye show out.png                                  # どの道具で書いた画像でもよい(cv2・matplotlib も)
+fullseye apply median photo.png out.png --show         # 処理して、保存して、見せる
+fullseye show photo.png --window before --place left   # 名前ごとに別の窓
+fullseye windows close all                             # 閉じる(会話が終わると、自動でも閉じる)
+```
+```python
+fullseye.show(img, "noise removed")                    # Python。パス・配列・op の結果
+```
+
+MCP では `fullseye_load_image`・`fullseye_apply`・`fullseye_pipeline` に `show=true` を渡すか、`fullseye_show` に
+ハンドルを渡します。次の絵は同じ窓で入れ替わります。窓の一覧・移動・整列・保存・閉じるは `fullseye_windows` です。
+
+---
+
 ## Tier 0: リポジトリを開くだけ(手順ゼロ)
 
 Fullseye リポジトリのチェックアウトを Claude Code で開けば、`docs/ops/INDEX.md` と

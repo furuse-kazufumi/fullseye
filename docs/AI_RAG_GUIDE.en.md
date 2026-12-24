@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: b701d80e595d -->
+<!-- i18n-source-sha: 8dea706e3247 -->
 # Using Fullseye as an AI assistant's RAG (for Claude Code)
 
 <!-- i18n-switcher -->
@@ -53,6 +53,26 @@ ops in your own language. No embeddings and no external service (BM25, standard 
 **It does not know synonyms**: if the hits look thin, rephrase or try English. If you already know the
 name, MCP `fullseye_search_ops` (substring match) is faster. Runnable example:
 `py -3.11 examples/find_ops_by_meaning.py`.
+
+---
+
+## Show it: the person sees only what you show (works with every tier)
+
+When an AI saves a picture, nothing appears on the person's screen. `show` puts it into a window.
+
+```
+fullseye show out.png                                  # a picture written by any tool (cv2 and matplotlib, too)
+fullseye apply median photo.png out.png --show         # compute, save and show
+fullseye show photo.png --window before --place left   # every name is a window of its own
+fullseye windows close all                             # close (they also close when the conversation ends)
+```
+```python
+fullseye.show(img, "noise removed")                    # Python: a path, an array or the result of an op
+```
+
+Over MCP, pass `show=true` to `fullseye_load_image`, `fullseye_apply` or `fullseye_pipeline`, or call `fullseye_show`
+with the handle. The next picture replaces the one in the window. `fullseye_windows` lists, moves, arranges, saves and
+closes the windows.
 
 ---
 

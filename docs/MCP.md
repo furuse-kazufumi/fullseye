@@ -130,7 +130,7 @@ JSON Schema object で、2020-12 の既定 dialect を使う。このため tool
 id は UTF-8 で表せる文字列・数・null だけ(他は -32600)。文字列と dict の鍵の対になっていないサロゲートも -32700。
 Content-Length が分かる枠を断る時は、その本文を小さな塊で読み捨ててから次の枠を読む。1 行目が JSON object / array でも
 「名前: 値」の見出しでもなければ、その 1 行だけを -32700 にして次の行を新しい 1 通として読む。公式の `mcp` Python クライアント(1.23.3 で確認)で、
-次の例は明示的に legacy の initialize → tools/list(24 道具)→ tools/call(照明の設計)を通す。
+次の例は明示的に legacy の initialize → tools/list(26 道具)→ tools/call(照明の設計)を通す。
 modern 対応クライアントは先に `server/discover` を送り、成功すれば initialize 無しで進める:
 
 ```python
@@ -203,12 +203,12 @@ asyncio.run(main())
   `fullseye_score_pipeline` の合成の課題だけ。明らかな異常(画像の対角とほぼ同じ長さ、入力の中身を読まない段)には
   `cautions` が付く。
 
-## 最小プロファイルは11道具(opはデータとして検索する)
+## 最小プロファイルは13道具(opはデータとして検索する)
 
 op はデータで、tool は「探す・読む・読み込む・走らせる・観察する」の数個だけ。
 op を 1 つずつ tool にして数千個(索引の op の数)並べると LLM の文脈を食い潰す(TheMCPCompany の実測: 18,000 tool は
 retrieval 無しでは使えない)。
-既定(`full`)は下の表の全部、「最小」欄に ✓ のある 11 道具が最小プロファイル(`tools/list` に `{"profile":"minimal"}`、
+既定(`full`)は下の表の全部、「最小」欄に ✓ のある 13 道具が最小プロファイル(`tools/list` に `{"profile":"minimal"}`、
 または `FULLSEYE_MCP_PROFILE=minimal`)。最小では `fullseye_apply` も出ないので、1 段でも `fullseye_pipeline` で走らせる。
 
 | tool | 最小 | 何をするか |
@@ -230,6 +230,8 @@ retrieval 無しでは使えない)。
 | `fullseye_apply` |  | ハンドルに op を 1 つ。出力ハンドル + 数値統計 + 判定 + 劣化台帳 |
 | `fullseye_pipeline` | ✓ | op を順に。段ごとに記録、型連鎖は走らせる前に検査、strict は失敗段で停止 |
 | `fullseye_inspect` | ✓ | ハンドルの数値統計 + 判定(+ 小図) |
+| `fullseye_show` | ✓ | 絵を人の画面の窓に出す。`handle` か `path`(読める場所は `fullseye_load_image` と同じ)。`window` で名前、`place` で場所。下の「人の画面に出す」 |
+| `fullseye_windows` | ✓ | 出した窓の一覧・移動・整列・拡大・コピー・保存・改名・閉じる。`action` を省くと一覧 |
 | `fullseye_fix_text` |  | 画像の中の文字を「本当はこう書いてあるべき文字列」に合わせて直す。行ごとに `{text, bbox}`、`mode=repair_flagged`(床を超えた字だけ置換、正しい字に触らない)/ `rewrite_line`(行を丸ごと同じ書体で描き直す)。直した画像はハンドル + 全解像度 PNG、報告に `status` / `reason_code` / `mismatch`(typo か unrelated = 元の字が指示と無関係な疑い)。検証を通らない置換は元に戻す |
 | `fullseye_import_json` |  | 型付きの値を **JSON 封筒で引数に受け取り**、以後の op が使えるハンドルにする。`json`(文字列)か `envelope`(オブジェクト)のどちらか一方。配列 sort(image / color / region / points / matrix …)はハンドルに、feature / contour / table は値を返す。壊れた封筒・未知 sort は `-32602` |
 | `fullseye_export_json` |  | ハンドルの中身を **JSON 封筒で持ち出す**。`structuredContent` に `fullseye.from_jsonable` で bit そのまま戻せる封筒、本文に `fullseye.to_markdown` の読める描画。`readable=true` で数をリストに。上限(512 KB)超の大きな画像は `isError` で断る(画像はハンドル/小図で扱う) |
@@ -272,6 +274,40 @@ op台帳 `MCP_PHYSICAL_PARAMS` から列挙され、現在は14 opである。�
 
 `find_ops` の `probe` は既定入力での試し実行結果である。
 失敗は「その入力では動かなかった」という選択材料であり、op 自体の故障とは断定しない。
+
+## 人の画面に出す(`fullseye_show` / `fullseye_windows` / `show=true`)
+
+人に見えるのは、見せた絵だけ。ハンドルも、保存したファイルも、そのままでは画面に出ない。
+`fullseye_load_image`・`fullseye_apply`・`fullseye_pipeline` に `show=true` を足すと、1 回の呼び出しで処理して見せる。
+
+```json
+{"name":"fullseye_load_image","arguments":{"path":"scene.png","show":true}}
+{"name":"fullseye_pipeline","arguments":{"handle":"fullseye://img/<16 hex>","stages":[{"op":"median"}],"show":true}}
+{"name":"fullseye_show","arguments":{"handle":"fullseye://img/<16 hex>","window":"before","place":"left"}}
+{"name":"fullseye_windows","arguments":{"action":"close","window":"before"}}
+```
+
+- 名前を言わなければ窓は 1 枚(`main`)で、次の絵はそこで入れ替わる。場所・大きさ・拡大はそのまま残る。
+  左右の矢印キーと、下に並ぶ小さな絵で、前の絵(20 枚まで)に戻れる。
+- `window` に名前を付けると別の窓になる。`place` は `left` `right` `top` `bottom` `top-left` `top-right`
+  `bottom-left` `bottom-right` `center` `full`、または `"x,y,幅,高さ"`(画素、または画面の割合 0〜1)。
+  省くと、ほかの窓に重ならない場所に出る。
+- `fullseye_pipeline` の `show="steps"` は、途中の段も順に同じ窓へ出す。
+- 答えの最後に、この会話の窓の一覧が付く。番号 `W1` は同じ会話では使い回さない。窓は番号・名前・題のどれでも指せる。
+
+```ini
+[Qwen]
+W1=main - median a=0.2
+W2=before - scene.png
+W2.place=0,0,1920,2064
+W2.zoom=fit
+```
+
+- 窓は、サーバーかその接続が終わると自分で閉じる。人が閉じたり動かしたりした時は、次の答えにそう出る。
+- 頼まれない窓は開かない。画面の無い機械、CI、試験の中では開かず、答えに理由が出る。`FULLSEYE_SHOW=off` でいつも止まる。
+- `copy` は人のクリップボードを書き換えるので、人に頼まれた時だけ使う。
+- 自分で書いた画像ファイル(cv2 や matplotlib で書いた物も)は、シェルで `fullseye show out.png`。
+  窓の道具は `fullseye windows`。Python では `fullseye.show(img)` と `fullseye.windows()`。
 
 ## 触って見るビューアを書く(`fullseye_write_viewer`)
 
@@ -559,6 +595,6 @@ Function Hijacking(tool 選択の乗っ取り ASR 70〜100 %)—— と、TRIZ �
 
 公開する計画入口は `fullseye_plan`、`fullseye_describe`、`fullseye_choose` の3つだけである。
 未計測の制約は推測で補わず、fail-closedの理由として返す。`tools/list` に
-`{"profile":"minimal"}` を渡すか、`FULLSEYE_MCP_PROFILE=minimal`を設定すると実行に必要な11道具を公開する。
+`{"profile":"minimal"}` を渡すか、`FULLSEYE_MCP_PROFILE=minimal`を設定すると、実行と表示に必要な13道具を公開する。
 `docs/mcp_context_benchmark.json`を生成する実測では、全24道具が4,611トークン、最小11道具が1,165トークンである。
 未検証の設計パターンと重複した計画入口はMCP一覧に出さない。

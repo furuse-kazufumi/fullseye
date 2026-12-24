@@ -39,6 +39,7 @@ fullseye-studio
 The first start can take a minute or two before the window appears, while Studio unpacks its help pages. Studio then shows the bundled coins image. Press Ctrl+O or use File > Open image to load your own.
 Use `python -m studio` if the Studio launcher is missing.
 
+- Show a picture in a window with `fullseye show image.png`, from a script with `fullseye.show(img)`, from an AI agent over MCP with `fullseye_show`.
 - Find operators with `fullseye ops --search gaussian` and `fullseye has gaussian`.
 - Find operators by describing the task in words, in English or Japanese, with `fullseye-rag search "edge detection"`.
 - Read `fullseye guide` for pipeline, MCP and troubleshooting steps.
@@ -477,7 +478,7 @@ version (`fullseye.list_ops(include_ledger=True)`, then `hasattr` per name):
 | `fullseye.apply(img, "name")` / `fullseye.run_pipeline` | the 2-D registry (947 single-input + 17 n-ary, by name) | the evolvable vocabulary |
 | `fullseye.op.<name>(img)` | 947 (935 registry + 12 colour) | the same 2-D ops, by attribute |
 | `fullseye.ledger.<name>(...)` | all 2,889 typed-ledger ops | everything outside the 2-D registry |
-| `fullseye.<name>(...)` directly | only 774 of the 3,853 (771 ledger + 3 registry) | the rest raise `AttributeError` with a pointer to the right entry |
+| `fullseye.<name>(...)` directly | only 775 of the 3,853 (772 ledger + 3 registry) | the rest raise `AttributeError` with a pointer to the right entry |
 
 So `fullseye.<name>` is a convenience for a minority of names; when a name is not an attribute of
 `fullseye`, call it with `fullseye.apply` (2-D ops, `fullseye.op.<name>`) or `fullseye.ledger.<name>` /

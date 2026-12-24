@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: b701d80e595d -->
+<!-- i18n-source-sha: 8dea706e3247 -->
 # Fullseye को AI assistant के RAG के रूप में इस्तेमाल करना (Claude Code के लिए)
 
 <!-- i18n-switcher -->
@@ -53,6 +53,26 @@ Note bodies Japanese में हैं, इसलिए "Rauschen", "降噪" �
 **यह synonyms नहीं जानती**: अगर hits कम लगें, तो दूसरे शब्दों में लिखें या English आज़माएँ। अगर आपको
 name पहले से पता है, तो MCP `fullseye_search_ops` (substring match) तेज़ है। चलाने लायक example:
 `py -3.11 examples/find_ops_by_meaning.py`।
+
+---
+
+## दिखाएँ: व्यक्ति को केवल वही दिखता है जो आप दिखाते हैं (हर tier में काम करता है)
+
+AI जब picture save करता है, तो व्यक्ति की screen पर कुछ नहीं आता। `show` उसे window में दिखाता है।
+
+```
+fullseye show out.png                                  # किसी भी tool से लिखी picture (cv2 और matplotlib भी)
+fullseye apply median photo.png out.png --show         # compute, save और show
+fullseye show photo.png --window before --place left   # हर name की अपनी window
+fullseye windows close all                             # बंद करें (बातचीत ख़त्म होने पर अपने-आप भी बंद होती हैं)
+```
+```python
+fullseye.show(img, "noise removed")                    # Python: path, array या op का result
+```
+
+MCP में `fullseye_load_image`, `fullseye_apply` या `fullseye_pipeline` को `show=true` दें, या handle के साथ
+`fullseye_show` call करें। अगली picture उसी window में आती है। Windows की list, move, arrange, save और close के लिए
+`fullseye_windows` है।
 
 ---
 

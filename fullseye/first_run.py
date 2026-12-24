@@ -62,16 +62,16 @@ SEARCH = Step(
     ("fullseye ops --search gaussian", "fullseye has gaussian"),
     Text("Search returns matches across the operator tiers. It matches part of an operator name, HALCON name or category, so search for one English word. Names use HALCON-style spellings such as `sub_pix` for subpixel. The `has` command needs the exact name and shows the operator's input and output sorts and how to call it.",
          "検索は全層を対象に、演算子の名前・HALCON 名・分類の一部を照合します。英語の 1 語で探します。名前は HALCON 流の綴りです(例: サブピクセルは `sub_pix`)。`has` は正確な名前で引き、演算子の入出力型と呼び出し方を表示します。"),
-    Text("Zero matches does not mean the operator is absent. Japanese finds nothing here and phrases rarely match: try one English word, or describe the task with `fullseye-rag search \"remove noise\"`, which also takes Japanese. Check the required backend and match each output sort to the next input sort.",
-         "0 件は演算子が無いという意味ではありません。ここでは日本語は当たらず、2 語以上もほとんど当たりません。英語の 1 語にするか、`fullseye-rag search \"ノイズ除去\"` のようにやりたい事を言葉で探します。必要なバックエンドと、前段の出力型と次段の入力型が合うかを確認します。"),
+    Text("Zero matches does not mean the operator is absent. Apart from showing, reading and saving a picture, Japanese finds nothing here and phrases rarely match: try one English word, or describe the task with `fullseye-rag search \"remove noise\"`, which also takes Japanese. Check the required backend and match each output sort to the next input sort.",
+         "0 件は演算子が無いという意味ではありません。ここでは、画像の表示・読み込み・保存のほかは日本語が当たらず、2 語以上もほとんど当たりません。英語の 1 語にするか、`fullseye-rag search \"ノイズ除去\"` のようにやりたい事を言葉で探します。必要なバックエンドと、前段の出力型と次段の入力型が合うかを確認します。"),
 )
 PIPELINE = Step(
     Text("Run an image pipeline", "画像パイプラインを実行する"),
-    ("fullseye pipeline image.png result.png --ops gaussian,sobel_mag",),
-    Text("Use a local PNG or JPEG image as `image.png` (change the name in the command). A color image is read as grayscale. The example prints the stage names and output shape and writes the filtered image to `result.png`.",
-         "手元の PNG か JPEG の画像を `image.png` として使います(コマンドの名前を書き換えます)。カラーの画像は灰色に直して読みます。段の名前と出力形状が表示され、処理画像が `result.png` に保存されます。"),
-    Text("If the input cannot be read, check its path. If a stage fails, check its operator contract and fix the input before retrying.",
-         "画像を読めない時はパスを確認します。段が失敗した時は演算子の契約を調べ、入力を修正してから再試行します。"),
+    ("fullseye pipeline image.png result.png --ops gaussian,sobel_mag", "fullseye show result.png"),
+    Text("Use a local PNG or JPEG image as `image.png` (change the name in the command). A color image is read as grayscale. The example prints the stage names and output shape and writes the filtered image to `result.png`. The second command shows it in a window; `--show` on the first one does both. The window closes by itself when the terminal or the AI client is closed.",
+         "手元の PNG か JPEG の画像を `image.png` として使います(コマンドの名前を書き換えます)。カラーの画像は灰色に直して読みます。段の名前と出力形状が表示され、処理画像が `result.png` に保存されます。2 行目はその画像を窓に表示します。1 行目に `--show` を付けると 1 回で済みます。窓は、端末か AI のクライアントを閉じると自分で閉じます。"),
+    Text("If the input cannot be read, check its path. If a stage fails, check its operator contract and fix the input before retrying. If no window opens, the answer of the second command says why.",
+         "画像を読めない時はパスを確認します。段が失敗した時は演算子の契約を調べ、入力を修正してから再試行します。窓が開かない時は、2 行目の答えに理由が出ます。"),
 )
 MCP = Step(
     Text("Connect an MCP client", "MCP クライアントを接続する"),
@@ -285,10 +285,12 @@ def _file_access(lang: str) -> str:
 AGENT_WORKFLOW = Text(
     """- **Search and check.** Fullseye has thousands of operators and no tool lists them all, so search before deciding one is absent. Call `fullseye_find_ops` with a `query` that describes the task in words (Japanese and other languages work), or `fullseye_plan` instead when the input and goal sorts are known. Then read the contracts with `fullseye_op_cards` for a shortlist, or `fullseye_describe` with `kind="op"` and the operator's `name` for one operator. Expect candidates and a contract with sorts and parameters. `fullseye_search_ops` matches only part of an English name. If a query misses, rephrase it, use English, raise `limit`, or try the exact name. A row with `executable` false does not run through MCP. Check availability in the active environment before choosing it.
 - **Execute and inspect.** Call `fullseye_load_image` with a local `path`; it returns a `handle` and the image's `sort`. First check a `stages` list of objects with an `op` with `fullseye_validate_pipeline`: it takes no `handle`, so pass that `sort` as `start_sort` (for example `"image"`). Then pass the `handle` and the same `stages` to `fullseye_pipeline`. Expect an output handle and stage diagnostics. If a call fails or a stage degrades, inspect the reported reason and fix the inputs, sorts or backend before accepting the result.
+- **Show the picture.** The person sees only what you show; a handle or a saved file is not on the screen. Pass `show=true` to `fullseye_load_image`, `fullseye_apply` or `fullseye_pipeline`, or call `fullseye_show` with the `handle`. For an image file that you have written yourself, also with cv2 or matplotlib, run `fullseye show out.png` in the shell; in Python call `fullseye.show(img)`. The next picture replaces the one in the window. For two side by side pass `window="before"` with `place="left"` and `window="after"` with `place="right"`. `fullseye_windows` lists, moves, arranges, zooms, saves and closes the windows; they close by themselves when the conversation ends.
 - **Save the result.** To save an output image, run the same stages with the CLI: `fullseye pipeline image.png result.png --ops gaussian,sobel_mag` writes `result.png`. With MCP, `fullseye_export_json` with the output `handle` returns a small result (measurements, a region, a short table) as JSON in `structuredContent` for the client to save. A full-size image is usually larger than its response limit and is refused: keep the handle for inspection in the current session and save the image through the CLI.
 - **Respect the sandbox.** Use the bundled samples, or local files the user authorized in the folders listed in the server's `FULLSEYE_MCP_ROOT` environment variable. The user decides which folders are listed. When file access is refused, do not change the server entry or its `env` yourself: tell the user which path was refused and ask the user whether to add its folder. Only the user adds a folder as shown above and restarts the server. Do not add a folder to reach the target of a link that points outside the listed folders. Operators must use local inputs and must never call the network or open a browser. Fetch authorized data in the host before passing local input to an operator.""",
     """- **探して確認する。** 演算子は数千あり、全部を並べるツールは無いので、無いと判断する前に探します。`fullseye_find_ops` にやりたい事を言葉で書いた `query` を渡します(日本語なども可)。入力と欲しい型が分かっている時は、代わりに `fullseye_plan` を使えます。次に、絞った候補の契約を `fullseye_op_cards` で読みます(1 つの演算子なら `fullseye_describe` に `kind="op"` と演算子名 `name` を渡します)。候補と、型・引数の契約を確認します。`fullseye_search_ops` は英語の名前の一部だけを照合します。見つからない時は、言い換える・英語にする・`limit` を上げる・正確な名前で探す、を試します。`executable` が偽の行は MCP では走りません。利用中の環境で実行できるか確認します。
 - **実行して点検する。** `fullseye_load_image` にローカルの `path` を渡すと、`handle` と画像の型 `sort` が返ります。先に、各要素に `op` を指定した `stages` を `fullseye_validate_pipeline` で検査します。これは `handle` を受け取らないので、その `sort` を `start_sort` に渡します(例: `"image"`)。次に `handle` と同じ `stages` を `fullseye_pipeline` に渡します。出力ハンドルと段ごとの診断が返ります。失敗や劣化が報告された時は原因を確認し、入力・型・バックエンドを直してから結果を採用します。
+- **絵を見せる。** 人に見えるのは、見せた絵だけです。ハンドルや保存したファイルは、そのままでは画面に出ません。`fullseye_load_image`・`fullseye_apply`・`fullseye_pipeline` に `show=true` を渡すか、`fullseye_show` に `handle` を渡します。自分で書いた画像ファイル(cv2 や matplotlib で書いた物も)は、シェルで `fullseye show out.png` を走らせます。Python なら `fullseye.show(img)` です。次の絵は同じ窓で入れ替わります。2 枚を並べる時は、`window="before"` と `place="left"`、`window="after"` と `place="right"` を渡します。窓の一覧・移動・整列・拡大・保存・閉じるは `fullseye_windows` です。窓は会話が終わると自分で閉じます。
 - **結果を保存する。** 出力画像を保存する時は、同じ段を CLI で走らせます。`fullseye pipeline image.png result.png --ops gaussian,sobel_mag` で `result.png` に書かれます。MCP の `fullseye_export_json` に出力の `handle` を渡すと、小さい結果(測定値・領域・短い表)が `structuredContent` の JSON で返り、クライアント側で保存できます。原寸の画像はたいてい応答の上限を超えて断られます。今のセッションでハンドルを使って点検し、画像は CLI で保存します。
 - **サンドボックスを守る。** 同梱サンプル、またはサーバーの環境変数 `FULLSEYE_MCP_ROOT` に並べたフォルダの中で利用者が許可したファイルを使います。どのフォルダを並べるかは利用者が決めます。アクセスが拒否された時は、サーバーの項目やその `env` を自分で変えません。断られたパスを伝え、そのフォルダを足すかを利用者に尋ねます。フォルダを足すのは利用者で、上の例のとおりに書いてサーバーを起動し直します。並べたフォルダの外を指すリンクの先を読むために、フォルダを足しません。op の中からネットワークやブラウザを呼んではいけません。必要なデータはホスト側で許可を得て取得し、ローカル入力として op に渡します。""",
 )
@@ -315,6 +317,7 @@ def welcome(lang: str) -> str:
         (Text("Studio", "Studio"), STUDIO.commands[:1]),
         (Text("  If that fails", "  使えない時"), STUDIO.commands[1:]),
         (Text("Find operators", "演算子を探す"), ("fullseye ops --search <term>", "fullseye has <op>")),
+        (Text("Show a picture", "画像を表示する"), ("fullseye show image.png",)),
         (Text("AI agents", "AI エージェント"), ("fullseye-mcp", AGENT_GUIDE)),
         (RAG.title, (RAG.commands[0],)),
         (DOCTOR.title, (DOCTOR.commands[0],)),
@@ -369,6 +372,8 @@ def readme_section() -> str:
         STUDIO.expected.en,
         f"Use `{STUDIO.commands[1]}` if the Studio launcher is missing.",
         "",
+        "- Show a picture in a window with `fullseye show image.png`, from a script with `fullseye.show(img)`, from an AI "
+        "agent over MCP with `fullseye_show`.",
         f"- Find operators with `{SEARCH.commands[0]}` and `{SEARCH.commands[1]}`.",
         f"- Find operators by describing the task in words, in English or Japanese, with `{RAG.commands[0]}`.",
         f"- Read `{GUIDE}` for pipeline, MCP and troubleshooting steps.",

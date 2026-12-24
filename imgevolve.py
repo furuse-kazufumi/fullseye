@@ -434,6 +434,12 @@ def cmd_has(a):
         near_names = _api.near_op_names(a.op)
         if near_names:
             print("  did you mean: %s" % ", ".join(near_names))
+        # imshow・view・destroyAllWindows など、ほかの道具で覚えた名前には、打つコマンドまで答える。
+        import fullseye_view_words
+        word = "close windows" if a.op.lower() == "windows" else a.op.rsplit(".", 1)[-1].replace("_", " ")
+        for row in (fullseye_view_words.rows(word, "cli")
+                    or (fullseye_view_words.rows("show", "cli") if "show_image" in near_names else [])):
+            print("  %s: %s" % (row["summary"].rstrip("."), row["next_call"]))
         near = [r for r in rows if q in r["name"].lower() or q in (r["halcon"] or "").lower()]
         print("unknown op: %s — neither an op name, a HALCON alias, nor a HALCON reference operator "
               "(search: %s ops --search <word>, or fullseye.op_find('<words>'))" % (a.op, _prog()))
@@ -1105,8 +1111,11 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     p.set_defaults(fn=cmd_pipeline)
 
     # `show`, `view` and `windows` are answered in main() before the operators are loaded; here they are listed for --help.
-    sub.add_parser("show", aliases=["view"], add_help=False, help="show a picture file in a window (returns at once, the window stays)")
-    sub.add_parser("windows", add_help=False, help="the windows of this conversation: list, place, tile, zoom, copy, save, rename, close")
+    from fullseye_view import show_parser, windows_parser        # main() has answered these two before it comes here
+    sub.add_parser("show", aliases=["view"], add_help=False, parents=[show_parser()],
+                   help="show a picture file in a window (returns at once, the window stays)")
+    sub.add_parser("windows", add_help=False, parents=[windows_parser()],
+                   help="the windows of this conversation: list, place, tile, zoom, copy, save, rename, close")
 
     p = sub.add_parser("run", help="run a saved pipeline (JSON or ops string) via FullseyeEngine")
     p.add_argument("pipeline", help="a pipeline .json (Studio 'Save pipeline') or a comma-separated ops string")

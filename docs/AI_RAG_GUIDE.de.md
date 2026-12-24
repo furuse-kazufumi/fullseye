@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: b701d80e595d -->
+<!-- i18n-source-sha: 8dea706e3247 -->
 # Fullseye als RAG eines KI-Assistenten nutzen (für Claude Code)
 
 <!-- i18n-switcher -->
@@ -43,6 +43,26 @@ der Sprache der Anfrage und dem Pfad der Notiz. Die Notizen selbst sind japanisc
 „Rauschen" findet 0 Treffer, diese Suche findet Ops in Ihrer Sprache. Keine Embeddings, kein externer
 Dienst (BM25, nur Standardbibliothek). **Synonyme werden nicht erkannt**: bei dünnen Treffern anders
 formulieren oder Englisch versuchen. Ausführbares Beispiel: `py -3.11 examples/find_ops_by_meaning.py`.
+
+---
+
+## Zeigen: Der Mensch sieht nur, was gezeigt wird (für jede Stufe)
+
+Wenn eine KI ein Bild speichert, erscheint nichts auf dem Bildschirm. `show` zeigt es in einem Fenster.
+
+```
+fullseye show out.png                                  # ein Bild aus jedem Werkzeug (auch cv2 und matplotlib)
+fullseye apply median photo.png out.png --show         # berechnen, speichern und zeigen
+fullseye show photo.png --window before --place left   # jeder Name ist ein eigenes Fenster
+fullseye windows close all                             # schließen (am Ende des Gesprächs auch von selbst)
+```
+```python
+fullseye.show(img, "noise removed")                    # Python: Pfad, Array oder Ergebnis eines Ops
+```
+
+Über MCP `show=true` an `fullseye_load_image`, `fullseye_apply` oder `fullseye_pipeline` übergeben oder `fullseye_show`
+mit dem Handle aufrufen. Das nächste Bild ersetzt das vorige im selben Fenster. `fullseye_windows` listet, verschiebt,
+ordnet, speichert und schließt die Fenster.
 
 ---
 
