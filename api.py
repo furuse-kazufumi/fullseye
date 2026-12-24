@@ -1824,6 +1824,10 @@ def _nary_by_name() -> dict:
 
 _NEAR_OP_POOL: tuple[str, ...] | None = None
 
+#: What other libraries call it when a picture is shown. An unknown name of these leads to ``show_image`` / :func:`fullseye.show`.
+_SHOW_WORDS = frozenset(("show", "imshow", "display", "view", "plot", "imdisplay", "showimage", "image_show", "show_img", "show_png",
+                         "display_image", "view_image", "image_view", "image_display", "open_image", "open_window", "namedwindow"))
+
 
 def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
     """Return close public operator names. / 公開 op 名の近い候補を返す。
@@ -1835,6 +1839,8 @@ def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
     """
     if not isinstance(name, str) or not name or int(n) < 1:
         return []
+    if candidates is None and name.strip().lower().replace("-", "_").removeprefix("cv2.").removeprefix("plt.") in _SHOW_WORDS:
+        return [_SHOW]
     global _NEAR_OP_POOL
     if candidates is None and _NEAR_OP_POOL is None:
         candidates = {o.name for o in _ops.REGISTRY}
@@ -1858,6 +1864,8 @@ def _did_you_mean(name: str) -> str:
     near = near_op_names(name)
     if not near:
         return ""
+    if near == [_SHOW]:
+        return " — to show a picture to the person: fullseye.show(image) or fullseye.show('out.png'); as an op %r" % _SHOW
     quoted = ", ".join(repr(x) for x in near)
     return " — did you mean %s?" % quoted
 
@@ -1871,8 +1879,44 @@ class UnknownOperatorError(KeyError):
         return str(self.args[0]) if self.args else ""
 
 
+#: The step that shows the picture at its place in a chain. It is no registry op (evolution decodes genomes by the order of the
+#: registry) but a typed-ledger op; :func:`run_pipeline` and :func:`apply` know it by name.
+_SHOW = "show_image"
+_SHOW_OP = _ops.Op(_SHOW, "display", "", _ops.ANY, _ops.ANY, lambda v, a, b: v)
+
+
+def _course(show):
+    """What the person sees of a processing: ``None`` (nothing) or a :class:`fullseye_view.Steps`."""
+    if not show:
+        return None
+    import fullseye_view
+    return show if isinstance(show, fullseye_view.Steps) else fullseye_view.Steps(show, speak=True)
+
+
+def _stage_label(name, a, b) -> str:
+    """``"threshold a=0.6"``: a stage with the knobs that it uses, for the strip of steps in the window."""
+    knobs = knob_summary(name) or {}
+    used = [("a", a)] if knobs.get("a", "continuous") != "unused" else []
+    used += [("b", b)] if knobs.get("b", True) else []
+    return " ".join([str(name)] + ["%s=%.3g" % (k, v) for k, v in used])
+
+
+def _show_stage(value, course, label):
+    """The stage ``show_image``: into the *course* of the caller, or by itself. The value goes on unchanged."""
+    picture = value.to_dense() if isinstance(value, PrecisionUnion) else _unwrap_image(value)
+    label = label if isinstance(label, str) else _stage_label(*label)
+    if course is None:
+        import fullseye_view
+        fullseye_view.show_image(picture, label or None)
+    elif not course.every:                         # with show="steps" the step before has shown it already
+        course.add(picture, label)
+    return value
+
+
 def _resolve(name: str):
     op = find_op(name)
+    if op is None and name == _SHOW:
+        return _SHOW_OP
     if op is None:
         nop = _nary_by_name().get(name)
         if nop is not None:
@@ -3225,7 +3269,7 @@ def _audit_knob(value):
 def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
           device: str = "cpu", on_error: str | None = None, template=None,
           fast: bool | None = None, allow_nonfinite: bool = False,
-          execution_context=None, audit_sink=None):
+          execution_context=None, audit_sink=None, show=None):
     """Apply one operator to *image* and return its raw output.
 
     image  -> image/region  : returns a float64 ndarray
@@ -3293,7 +3337,20 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
     hold NaN and are not scanned; a :class:`PrecisionUnion` is not scanned either.
     ``allow_nonfinite=True`` hands the array to the op unchanged (the single escape
     hatch; the answer is then whatever the implementation does with NaN).
+
+    ``show=True`` also shows the result to the person in a window (:func:`fullseye.show`), ``show="steps"`` the
+    input and the result. What is returned is the same with and without it.
     """
+    if show:
+        course = _course(show)
+        out = apply(image, name, a, b, coerce, device, on_error, template, fast, allow_nonfinite, execution_context, audit_sink)
+        if course.every:
+            several = isinstance(image, (list, tuple)) and find_op(name) is None
+            for i, x in enumerate(image if several else [image], 1):
+                course.add(_unwrap_image(x), "input %d" % i if several else "input")
+        course.add(out, _stage_label(name, a, b))
+        course.done()
+        return out
     if _validation_enabled(execution_context):
         op_name = _audit_op_name(name)
         profile = execution_context.validation_profile
@@ -3331,6 +3388,8 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
 def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
                       allow_nonfinite):
     """既存の apply 本体 / The pre-existing unrecorded apply implementation."""
+    if name == _SHOW:                              # shows its picture and hands it on: nothing is computed
+        return _show_stage(image, None, "")
     decision = _decide(device, (name,), getattr(image, "shape", None), 1)
     _DECISION.value = decision
     device = decision["resolved"]
@@ -3825,7 +3884,7 @@ def _pipeline_entry(v, op, coerce, policy):
     return v
 
 
-def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True):
+def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True, course=None):
     """CPU の段実行の唯一の本体: 各段の後の値を順に yield する。
 
     ``run_pipeline`` は最後の値を、``FullseyeEngine.run_stepwise`` は全部を取る ——
@@ -3834,7 +3893,12 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True):
     """
     v = image
     first = bool(entry)       # entry=False: *image* is already a mid-chain value (Studio's stage cache resumes here)
+    label = "input"
     for (name, sa, sb), op in zip(norm, ops_):
+        if op is _SHOW_OP:
+            yield _show_stage(v, course, label)
+            continue
+        label = (name, sa, sb)
         if isinstance(v, PrecisionUnion):
             # lazy stages keep the union (see _apply_impl); the first non-lazy stage
             # materialises once and is then coerced/contracted as the entry array.
@@ -3863,7 +3927,7 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True):
 def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
                  coerce: bool = True, device: str = "cpu", on_error: str | None = None,
                  fast: bool | None = None, execution_context=None, audit_sink=None,
-                 _stage_offset: int = 0):
+                 _stage_offset: int = 0, show=None):
     """Apply a sequence of operators, threading the array through each.
 
     *stages* is either a list of names (one shared ``a``/``b`` for the whole
@@ -3891,6 +3955,11 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
     ``fast.py`` runs it. Ignored on the GPU path (the bridge is already the fast one).
 
     ``on_error``: as in :func:`apply`; fallbacks are attributed per stage.
+
+    ``show``: ``True`` shows the result to the person in a window (:func:`fullseye.show`), ``"steps"`` the input
+    and the picture after every stage, one after the other in the same window; the strip in the window and the arrow
+    keys go back through them. The stage ``"show_image"`` shows the picture at its place in the chain. What is returned
+    is the same with and without it.
 
     **Checked before any stage runs, whatever ``on_error`` is**: every op name resolves,
     adjacent stages agree on their sort (a ``ValueError`` names the stage and both sorts;
@@ -3927,17 +3996,47 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
                                    for name, _sa, _sb in prepared.get("norm", ())),
             prepare=_prepare_recorded_pipeline,
             operation=lambda: _run_pipeline_unrecorded(
-                image, prepared["stages"], a, b, coerce, "cpu", "raise", fast, _stage_offset),
+                image, prepared["stages"], a, b, coerce, "cpu", "raise", fast, _stage_offset, _course(show)),
             degraded_reader=_bs.fallbacks,
         )
-    return _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast, _stage_offset)
+    return _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast, _stage_offset, _course(show))
 
 
-def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast, stage_offset=0):
+def _bridge_steps(norm, course, entry, out, run):
+    """Show a chain that ran on the GPU. The bridge hands out only the last value *out*, so the ones in between are computed again
+    by *run* (stages -> value), only when somebody wants to see them. Returns *out*."""
+    every = course is not None and course.every
+    total = sum(s[0] != _SHOW for s in norm)
+    value, done, label = entry, [], "input"
+    if every:
+        course.add(entry, label)
+    for stage in norm:
+        shows = stage[0] == _SHOW
+        if not shows:
+            done.append(stage)
+            value, label = None, _stage_label(*stage)
+        if value is None and (shows or every):
+            try:
+                value = out if len(done) == total else run(done)
+            except Exception:                      # noqa: BLE001 - the result stands; this picture is left out
+                pass
+        if shows:
+            _show_stage(value, course, label)
+        elif every:
+            course.add(value, label)
+    if course is not None:
+        if not every:
+            course.add(out, " > ".join(s[0] for s in done) or "input")
+        course.done()
+    return out
+
+
+def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast, stage_offset=0, course=None):
     """既存の pipeline 本体 / The pre-existing unrecorded pipeline implementation."""
     policy = _policy(on_error)
     requested, device = device, resolve_device(device)      # 値の検査はここ(段の検査より先)
-    image, norm, ops_ = _prepare_pipeline(image, stages, a, b, policy, stage_offset)
+    image, full, ops_ = _prepare_pipeline(image, stages, a, b, policy, stage_offset)
+    norm = [s for s in full if s[0] != _SHOW]               # what computes; show_image only shows
     shadow_paths = None
     if norm:
         decision = _decide(requested, [s[0] for s in norm], getattr(image, "shape", None), 1)
@@ -3974,8 +4073,9 @@ def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast
                         raise precheck_error
                     if policy == "raise":
                         with _bs.strict_mode(True):
-                            return _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
-                    return _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
+                            v = _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
+                    else:
+                        v = _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
             except Exception as e:       # noqa: BLE001 - bridge failed: recorded, then the CPU path runs
                 # Explain only the deliberate no-CUDA pre-check (意図した CUDA
                 # 不在検査だけを説明する)。A bridge failure must keep its
@@ -3992,10 +4092,22 @@ def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast
                                   FullseyeFallbackWarning, stacklevel=2)
                 else:
                     _bs.record("run_pipeline[gpu]", explained, None, source="gpu")
+            else:
+                if course is None and len(norm) == len(full):
+                    return v
+                return _bridge_steps(full, course, v0, v, lambda part: _bridge.run(
+                    part, [v0], device=device, shadow=shadow_paths[:len(part)] if shadow_paths else None)[0])
 
     v = image
-    for v in _pipeline_steps(image, norm, ops_, coerce, policy, _fast_on(fast)):
-        pass
+    if course is not None and course.every:
+        course.add(image, "input")
+    for stage, v in zip(full, _pipeline_steps(image, full, ops_, coerce, policy, _fast_on(fast), course=course)):
+        if course is not None and course.every and stage[0] != _SHOW:
+            course.add(v, _stage_label(*stage))
+    if course is not None:
+        if not course.every:
+            course.add(v, " > ".join(s[0] for s in norm) or "input")
+        course.done()
     return v
 
 

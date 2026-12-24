@@ -550,20 +550,26 @@ def say(answer):
 
 
 class Steps:
-    """The course of a processing in one window: ``add`` shows one picture after the other, ``done`` gives the answer.
+    """What the person sees of a processing: only its result (*show* true) or every step (*show* "steps"), in one window.
 
-    A step that cannot be shown is left out and named in the answer; nothing here ever stops the processing.
+    ``add`` shows one picture, ``done`` gives the answer. A picture that cannot be shown is left out and named in the answer; nothing
+    here ever stops the processing or changes a value.
     """
 
     PAUSE = 0.12                                                 # seconds that a step can at least be seen
 
-    def __init__(self, title=None, window=None, place=None, server=None):
-        self.options = {"title": title, "window": window, "place": place, "server": server, "run": "%d-%d" % (os.getpid(), time.time_ns())}
+    def __init__(self, show=True, title=None, window=None, place=None, screen=None, server=None, speak=False):
+        word = plain(show) if isinstance(show, str) else "result" if show else ""
+        if word not in ("steps", "step", "all", "result", "true", "yes", "on", "1", "last"):
+            raise ValueError('show is true (the result) or "steps" (every step in the same window), not %r' % (show,))
+        self.every, self.speak = word in ("steps", "step", "all"), speak
+        self.options = {"title": title, "window": window, "place": place, "screen": screen, "server": server,
+                        "run": "%d-%d" % (os.getpid(), time.time_ns()) if self.every else None}
         self.count, self.missing, self.answer, self.last = 0, [], None, 0.0
 
     def add(self, value, label, **options):
         """Show *value* as the next step; *label* is the name of the op with its values ("input" for the first)."""
-        text = "%d %s" % (self.count, label)
+        text = "%d %s" % (self.count, label) if self.every else label
         self.count += 1
         if self.answer is not None and self.answer.get("shown") is False:
             return                                               # no screen: do not try again for every step
@@ -572,19 +578,39 @@ class Steps:
             time.sleep(wait)
         try:
             answer = show(value, label=text, **dict(self.options, **options))
+        except TypeError:
+            self.missing.append("%s gives %s, no picture" % (text, _called(value)))
+            return
         except Exception as exc:                                 # noqa: BLE001 - the processing goes on without this picture
-            self.missing.append("%s (%s)" % (text, exc))
+            self.missing.append("%s: %s" % (text, exc))
             return
         self.options["place"] = None                             # the place is asked for once
         self.last, self.answer = time.monotonic(), answer
 
     def done(self):
-        """The answer for the whole run."""
-        answer = Answer(self.answer or {"shown": False, "reason": "no step gave a picture"})
-        answer["steps"] = self.count - len(self.missing)
-        if self.missing:
-            answer["steps_without_picture"] = self.missing
+        """The answer for the whole processing."""
+        if self.answer is None:
+            answer = Answer(shown=False, reason="; ".join(self.missing[:3]) or "nothing was computed")
+        else:
+            answer = Answer(self.answer)
+            if self.every:
+                answer["steps"] = self.count - len(self.missing)
+            if self.missing:
+                answer["steps_without_picture"] = self.missing
+        if self.speak:
+            say(answer)
         return answer
+
+
+def _called(value):
+    """The kind of *value* in plain words: "a number", "a dict", "3 values"."""
+    if hasattr(value, "shape") and getattr(value, "ndim", 0):
+        return "an array of %s" % "x".join(map(str, value.shape))
+    if isinstance(value, (int, float)) or hasattr(value, "dtype"):
+        return "a number"
+    if isinstance(value, (list, tuple)):
+        return "%d values" % len(value)
+    return "nothing" if value is None else "a %s" % type(value).__name__
 
 
 # --------------------------------------------------------------------------- #
@@ -711,9 +737,9 @@ def sentence(answer):
             if answer.get("steps"):
                 text.append("%d steps; the arrow keys and the strip in the window go through them." % answer["steps"])
         else:
-            where = ("the file is %s" % answer["file"] if answer.get("file")
-                     else 'save it with fullseye.write_image("result.png", image)')
-            text.append("not shown: %s; %s." % (answer.get("reason"), where))
+            where = ("; the file is %s" % answer["file"] if answer.get("file")
+                     else '; save it with fullseye.write_image("result.png", image)' if answer.get("picture") else "")
+            text.append("not shown: %s%s." % (answer.get("reason"), where))
         if answer.get("note"):
             text.append(answer["note"][:1].upper() + answer["note"][1:] + ".")
         if answer.get("remark"):
@@ -781,6 +807,20 @@ def _fail(prog, exc):
     return 2
 
 
+def _name_of(file, taken):
+    """The name of the window for one of several files: the name of the file, unless it looks like the number of a window."""
+    if source_window(file) is not None:
+        return source_window(file)
+    base = os.path.basename(file)
+    for name in (os.path.splitext(base)[0][:40], base[:40], "file " + base[:35]):
+        try:
+            good_name(name)
+        except ValueError:
+            continue
+        return name if name not in taken else "%s %s" % (name[:36], chr(ord("a") + len(taken) % 26))
+    return "picture %s" % chr(ord("a") + len(taken) % 26)
+
+
 def cli_show(argv, prog="fullseye show"):
     """``fullseye show FILE``: exit code 0 = on the screen, 1 = not shown (the reason is printed), 2 = wrong file or option."""
     args = show_parser(prog).parse_args(argv)
@@ -790,8 +830,7 @@ def cli_show(argv, prog="fullseye show"):
         for file in args.files:
             name = args.window
             if several:
-                name = os.path.splitext(os.path.basename(file))[0] or "picture"
-                name = name if name not in names else "%s %d" % (name, len(names) + 1)
+                name = _name_of(file, names)
                 names.append(name)
             answer = show(file, args.title, window=name, place=None if several else args.place, screen=args.screen, zoom=args.zoom, at=args.at,
                           area=args.area, labels=args.labels)

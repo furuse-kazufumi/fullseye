@@ -175,8 +175,11 @@ def find_picture(value, depth=0):
         return value.get()
     if depth >= 2:
         return None
+    named = []                                                   # what is called a picture; everything else must also look like one
     if isinstance(value, dict):
-        items = [value[k] for k in _PICTURE_KEYS if k in value] + list(value.values())
+        if "cs" in value and "shape" in value:
+            return _drawn_lines(value)
+        named, items = [value[k] for k in _PICTURE_KEYS if k in value], list(value.values())
     elif isinstance(value, (list, tuple)):
         if value and all(isinstance(v, (int, float, np.number)) for v in value[:8]):
             return np.asarray(value)
@@ -191,25 +194,43 @@ def find_picture(value, depth=0):
     elif hasattr(value, "__array__"):
         return np.asarray(value)
     elif hasattr(value, "__dict__") or hasattr(value, "__dataclass_fields__"):
-        names = [k for k in _PICTURE_KEYS if hasattr(value, k)]
-        items = [getattr(value, k) for k in names] + list(getattr(value, "__dict__", {}).values())
+        named, items = [getattr(value, k) for k in _PICTURE_KEYS if hasattr(value, k)], list(getattr(value, "__dict__", {}).values())
     else:
         return None
-    for item in items:
+    for item in named:
         found = find_picture(item, depth + 1)
-        if found is not None and looks_like_picture(found):
+        if found is not None and looks_like_picture(found, 1):
             return found
-    return None
+    found = [x for x in (find_picture(item, depth + 1) for item in items) if x is not None and looks_like_picture(x, 5)]
+    return max(found, key=lambda x: np.asarray(x).size, default=None)
 
 
-def looks_like_picture(array):
-    """(H, W), (H, W, 1..4) or (1, 3 or 4, H, W) of numbers, larger than one row."""
+def looks_like_picture(array, least):
+    """(H, W), (H, W, 1..4) or (3 or 4, H, W) of numbers with at least *least* rows and columns: a table of points or boxes
+    inside a result (N x 2, N x 4) is no picture."""
     array = np.asarray(array)
-    if array.dtype.kind not in "buifc" or array.size == 0:
+    if array.dtype.kind not in "buifc" or array.size < 2:
         return False
     if array.ndim == 2:
-        return min(array.shape) >= 1 and array.size > 1
+        return min(array.shape) >= least
     return array.ndim == 3 and (array.shape[2] in (1, 2, 3, 4) or array.shape[0] in (1, 3, 4))
+
+
+def _drawn_lines(value):
+    """A result of contours, ``{"shape": (H, W), "cs": [array of (row, column), ...]}``, as white lines on black."""
+    from PIL import Image, ImageDraw
+    height, width = (int(n) for n in tuple(value["shape"])[:2])
+    if height < 1 or width < 1 or height * width > MAX_PIXELS:
+        return None
+    canvas = Image.new("L", (width, height))
+    pen = ImageDraw.Draw(canvas)
+    for line in value["cs"]:
+        points = [(float(x), float(y)) for y, x in np.asarray(line, np.float64).reshape(-1, np.shape(line)[-1])[:, :2] if x == x and y == y]
+        if len(points) > 1:
+            pen.line(points, fill=255)
+        elif points:
+            pen.point(points, fill=255)
+    return np.asarray(canvas)
 
 
 def as_picture(array):

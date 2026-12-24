@@ -10,6 +10,10 @@ without re-reading the source. Discover and invoke everything from here:
     py -3.11 imgevolve.py apply gauss_filter in.png out.png --a 0.6
     py -3.11 imgevolve.py apply add_image a.png out.png --input2 b.png   # n-ary op (two inputs)
     py -3.11 imgevolve.py pipeline in.png out.png --ops "gauss_filter,sobel_amp,otsu"
+    py -3.11 imgevolve.py show out.png           # show a picture in a window (returns at once, the window stays)
+    py -3.11 imgevolve.py apply gauss_filter in.png out.png --show          # compute, write and show
+    py -3.11 imgevolve.py pipeline in.png out.png --ops "gauss_filter,otsu" --show steps   # ... every step
+    py -3.11 imgevolve.py windows                # the open windows: list, place, tile, zoom, save, close
     py -3.11 imgevolve.py coverage               # honest coverage numbers
     py -3.11 imgevolve.py index                  # (re)write docs/OP_INDEX.json (machine-readable)
     py -3.11 imgevolve.py algo list              # general-algorithm tier (sorts/reductions)
@@ -160,7 +164,27 @@ def _imread_pil(path, sort):
     return (g > 0.5).astype(np.float64) if sort == "region" else g
 
 
+def _from_window(path, sort):
+    """``window:before`` as an input: the picture that this window shows (:func:`fullseye.windows`). ``None`` for a file."""
+    from fullseye_view import ViewError, source_window, window_data
+    name = source_window(path)
+    if name is None:
+        return None
+    import imgio
+    try:
+        v = _to01_by_dtype(window_data(name)[0])
+    except (ValueError, OSError, ViewError) as exc:
+        raise SystemExit("cannot read %s: %s" % (path, exc)) from None
+    if sort == "color":
+        return np.repeat(v[:, :, None], 3, axis=2) if v.ndim == 2 else v[:, :, :3]
+    g = v if v.ndim == 2 else imgio.ensure_gray(v[:, :, :3])
+    return (g > 0.5).astype(np.float64) if sort == "region" else g
+
+
 def _imread(path, sort):
+    shown = _from_window(path, sort)
+    if shown is not None:
+        return shown
     _check_cli_input_readable(path)
     if _image_codec() == "pil":
         return _imread_pil(path, sort)
@@ -220,6 +244,55 @@ def _imwrite(path, v):
         except OSError:
             pass
         raise SystemExit("cannot write %s (%s)" % (path, e)) from None
+
+
+# ---- the result: a file, a window, or both ---------------------------------- #
+def _add_show(p):
+    """``--show`` and the options of the window for a command that computes a picture."""
+    from fullseye_view import add_show_options
+    p.add_argument("--show", nargs="?", const="result", choices=("result", "steps"),
+                   help="show the result in a window; `--show steps` shows every step in the same window, one after the other"
+                        " / 結果を窓に出す(steps = 途中の画像も順に)")
+    add_show_options(p)
+    p.set_defaults(usage_error=p.error)
+
+
+def _course(a, title=None):
+    """What the person sees of this command: ``None`` (nothing) or a :class:`fullseye_view.Steps`.
+
+    ``window:NAME`` as the output, and ``--window`` / ``--place`` / ``--screen``, mean ``--show`` too.
+    """
+    from fullseye_view import Steps, ViewError, good_name, source_window, window_number
+    target = source_window(a.out) if a.out else None
+    if target is not None:
+        a.window, a.out = a.window or target, None
+    elif not (a.show or a.window or a.place or a.screen):
+        return None
+    try:
+        if a.window and window_number(a.window) is None:
+            good_name(a.window)
+        if a.place:
+            from fullseye_view_place import parse
+            parse(a.place)
+        return Steps(a.show or "result", title=title, window=a.window, place=a.place, screen=a.screen)
+    except (ValueError, ViewError) as exc:
+        a.usage_error(str(exc))
+
+
+def _tell(course, a):
+    """Print what the person sees now. A window that cannot open is no failure of the command: the file is written."""
+    if course is not None:
+        answer = course.done()
+        if a.out:
+            answer["file"] = os.path.abspath(a.out)
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(errors="backslashreplace")
+        print(answer)
+
+
+def _where(a):
+    return " -> %s" % a.out if a.out else ""
 
 
 # ---- subcommands ----------------------------------------------------------- #
@@ -403,14 +476,36 @@ def _apply_nary(a, nop):
     if nop.arity != 2:
         raise SystemExit("%r takes %d inputs; the CLI carries two (--input2). Use fullseye.apply([...], %r) in Python."
                          % (nop.name, nop.arity, nop.name))
+    course = _course(a)
+    if course is None and not a.out:
+        a.usage_error("the following arguments are required: out (a file to write; or --show)")
     xs = [_imread(a.inp, nop.in_sorts[0]), _imread(a.input2, nop.in_sorts[1])]
-    out = _api.apply(xs, nop.name, a.a, a.b, on_error="raise")
-    _imwrite(a.out, out)
-    print("applied %s (%s -> %s) -> %s" % (nop.name, " + ".join(nop.in_sorts), nop.out_sort, a.out))
+    out = _api.apply(xs, nop.name, a.a, a.b, on_error="raise", show=course)
+    if a.out:
+        _imwrite(a.out, out)
+    print("applied %s (%s -> %s)%s" % (nop.name, " + ".join(nop.in_sorts), nop.out_sort, _where(a)))
+    _tell(course, a)
     return 0
 
 
+def _apply_show(a):
+    """``fullseye apply show_image in.png [out.png]``: the same as ``fullseye show in.png``."""
+    from fullseye_view import cli_show, source_window
+    window = a.window or (source_window(a.out) if a.out else None)
+    if a.out and source_window(a.out) is None:
+        import api as _api
+        from fullseye_view_source import read_picture
+        _check_cli_input_readable(a.inp)
+        try:
+            _api.write_image(a.out, read_picture(a.inp)[0])
+        except (OSError, ValueError) as exc:
+            raise SystemExit("cannot write %s (%s)" % (a.out, exc)) from None
+    return cli_show([a.inp] + ["--%s=%s" % (k, v) for k, v in (("window", window), ("place", a.place), ("screen", a.screen)) if v])
+
+
 def cmd_apply(a):
+    if a.op == "show_image":                       # shows its picture; with a file name it also hands it on unchanged
+        return _apply_show(a)
     ops = _load_registry()
     op = _find_op(ops, a.op)
     if op is None:
@@ -422,14 +517,19 @@ def cmd_apply(a):
     if a.input2:
         raise SystemExit("%r takes one input; --input2 is for the n-ary ops (see: %s ops --search nary)"
                          % (op.name, _prog()))
+    course = _course(a)
+    if course is None and not a.out and op.out_sort != "feature":
+        a.usage_error("the following arguments are required: out (a file to write; or --show)")
     v = _imread(a.inp, op.in_sort)
     # ★2026-11-05(敵対的検証 C1 の兄弟): 以前は生の ops.RT を呼び、apply の入口の契約(ノブの有限性・
     #   0..1 の範囲、空・次元、extra_checks、fallback の guard と台帳)を飛ばしていた —— `--a 5` / `--a nan`
     #   が黙って通った。n 項の枝(_apply_nary)と同じく api.apply を on_error="raise" で通す(CLI は fail-closed)。
     import api as _api
-    out = _api.apply(v, op.name, a.a, a.b, on_error="raise")
+    out = _api.apply(v, op.name, a.a, a.b, on_error="raise", show=course)
     if op.out_sort == "feature":
         print("feature %s = %s" % (op.halcon or op.name, float(np.asarray(out).reshape(-1)[0])))
+        a.out = None                               # a number is not written to a file
+        _tell(course, a)
         return 0
     if op.out_sort == "contour":
         H, W = out["shape"]
@@ -437,11 +537,15 @@ def cmd_apply(a):
         for c in out["cs"]:
             idx = np.clip(np.round(c).astype(int), [0, 0], [H - 1, W - 1])
             mask[idx[:, 0], idx[:, 1]] = 1.0
-        _imwrite(a.out, mask)
-        print("contour %s: %d contours -> %s (rasterised)" % (op.halcon or op.name, len(out["cs"]), a.out))
+        if a.out:
+            _imwrite(a.out, mask)
+        print("contour %s: %d contours%s (rasterised)" % (op.halcon or op.name, len(out["cs"]), _where(a)))
+        _tell(course, a)
         return 0
-    _imwrite(a.out, out)
-    print("applied %s (%s->%s) -> %s" % (op.halcon or op.name, op.in_sort, op.out_sort, a.out))
+    if a.out:
+        _imwrite(a.out, out)
+    print("applied %s (%s->%s)%s" % (op.halcon or op.name, op.in_sort, op.out_sort, _where(a)))
+    _tell(course, a)
     return 0
 
 
@@ -451,22 +555,29 @@ def cmd_pipeline(a):
     if not names:
         raise SystemExit("--ops must name at least one op (comma-separated), got %r" % a.ops)   # GenSpark N146: 生の IndexError だった
     resolved = []
+    import api as _api
     for nm in names:
-        op = _find_op(ops, nm)
+        op = _api._SHOW_OP if nm == _api._SHOW else _find_op(ops, nm)      # show_image shows the picture at its place in the chain
         if op is None:
             raise SystemExit("unknown op in pipeline: %r" % nm)
         resolved.append(op)
-    v = _imread(a.inp, resolved[0].in_sort)
+    computing = [op for op in resolved if op is not _api._SHOW_OP]
+    course = _course(a)
+    if course is None and not a.out and len(computing) == len(resolved) and computing[-1].out_sort != "feature":
+        a.usage_error("the following arguments are required: out (a file to write; or --show)")
+    v = _imread(a.inp, computing[0].in_sort if computing else "color")
     # ★2026-11-05(敵対的検証 C1 の兄弟): 段ごとに生の ops.RT を呼んでいたので、型連鎖
     #   (gaussian,vol_gaussian)もノブも検査されなかった。run_pipeline(何も走らせる前に型連鎖とノブを
     #   検査する)を on_error="raise" で通す。
-    import api as _api
-    v = _api.run_pipeline(v, [(op.name, a.a, a.b) for op in resolved], on_error="raise")
+    v = _api.run_pipeline(v, [(op.name, a.a, a.b) for op in resolved], on_error="raise", show=course)
     if isinstance(v, np.ndarray):
-        _imwrite(a.out, v)
-        print("pipeline %s -> %s %s" % (" -> ".join(names), a.out, getattr(v, "shape", "")))
+        if a.out:
+            _imwrite(a.out, v)
+        print("pipeline %s%s %s" % (" -> ".join(names), _where(a), getattr(v, "shape", "")))
     else:
         print("pipeline %s -> %s" % (" -> ".join(names), type(v).__name__))
+        a.out = None
+    _tell(course, a)
     return 0
 
 
@@ -966,16 +1077,25 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     p.set_defaults(fn=first_run.show)
 
     p = sub.add_parser("apply", help="apply one operator to an image (n-ary ops such as add_image: add --input2)")
-    p.add_argument("op"); p.add_argument("inp"); p.add_argument("out")
+    p.add_argument("op"); p.add_argument("inp", help="image file, or window:NAME for the picture that a window shows")
+    p.add_argument("out", nargs="?", default=None, help="image file to write (may be left out with --show), or window:NAME")
     p.add_argument("--a", type=float, default=0.5); p.add_argument("--b", type=float, default=0.5)
     p.add_argument("--input2", default="", metavar="PATH",
                    help="second input for an n-ary op: apply add_image a.png out.png --input2 b.png")
+    _add_show(p)
     p.set_defaults(fn=cmd_apply)
 
     p = sub.add_parser("pipeline", help="apply a comma-separated op sequence")
-    p.add_argument("inp"); p.add_argument("out"); p.add_argument("--ops", required=True)
+    p.add_argument("inp", help="image file, or window:NAME for the picture that a window shows")
+    p.add_argument("out", nargs="?", default=None, help="image file to write (may be left out with --show), or window:NAME")
+    p.add_argument("--ops", required=True)
     p.add_argument("--a", type=float, default=0.5); p.add_argument("--b", type=float, default=0.5)
+    _add_show(p)
     p.set_defaults(fn=cmd_pipeline)
+
+    # `show`, `view` and `windows` are answered in main() before the operators are loaded; here they are listed for --help.
+    sub.add_parser("show", aliases=["view"], add_help=False, help="show a picture file in a window (returns at once, the window stays)")
+    sub.add_parser("windows", add_help=False, help="the windows of this conversation: list, place, tile, zoom, copy, save, rename, close")
 
     p = sub.add_parser("run", help="run a saved pipeline (JSON or ops string) via FullseyeEngine")
     p.add_argument("pipeline", help="a pipeline .json (Studio 'Save pipeline') or a comma-separated ops string")
@@ -1076,6 +1196,8 @@ def _main() -> int:
         from fullseye import doctor
 
         return doctor.main(argv[1:])
+    # `--show` alone means the result, so a file name after it stays a file name (argparse would take it as the value).
+    argv = ["--show=result" if w == "--show" and argv[i + 1:i + 2] not in (["steps"], ["result"]) else w for i, w in enumerate(argv)]
     a = _argument_parser(argv[0]).parse_args(argv)
     return a.fn(a)
 
@@ -1083,6 +1205,9 @@ def _main() -> int:
 def main() -> int:
     """CLI の入口で起動例外を案内へ変え、元の traceback も残す。 / Explain startup failures without hiding tracebacks."""
     try:
+        if sys.argv[1:2] in (["show"], ["view"], ["windows"]):       # answers at once: no operator is needed
+            from fullseye_view import cli
+            return cli(sys.argv[1:])
         return _main()
     except (ImportError, OSError, UnicodeError) as exc:
         from fullseye import startup_errors
