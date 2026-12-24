@@ -1368,7 +1368,7 @@ def _launch_stop_aimed(system, px, py, field, para, pupil_fill=1.0, wavelength_u
     s3 = _R3.noncoaxial_system(sysw)
     ap = s3["records"][s3["stop"]]["ap"]
     tg = np.stack([np.asarray(px, float), np.asarray(py, float)], 1) * ap * pupil_fill
-    P, D, opl0, ok = _R3._aim(s3, tg, (0.0, float(field)))
+    P, D, opl0, ok, _ = _R3._aim_launch(s3, tg, (0.0, float(field)))
     if _pupil_at_object(system, para):
         # 追跡には有限な方向が必要。 / Supply a finite direction for rays that callers mask out.
         D[~ok] = (0.0, 0.0, 1.0)

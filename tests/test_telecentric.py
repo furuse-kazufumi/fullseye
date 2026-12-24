@@ -49,6 +49,15 @@ def test_chief_ray_passes_the_stop_centre_even_with_the_pupil_at_infinity(lenses
     assert abs(c["object_angle_deg"] / -math.degrees(math.atan(0.5 / L)) - 1) < 1e-4
 
 
+def test_far_object_telecentric_spot_preserves_rim_rays():
+    lens = T.telecentric_lens(
+        "object", focal_mm=100, magnification=-0.005, na_object=0.3 * 12.5 / (100 * 201),
+    )
+    stats = RT.spot_stats(lens, field=3.0, rings=3, pupil_fill=1.0)
+    # FIXNC1D の直前の実測値。 / Counts measured at 639899721d, before FIXNC1D.
+    assert (stats["n_rays"], stats["n_vignetted"]) == (29, 8)
+
+
 def test_magnification_vs_depth_follows_the_pupil_distance(lenses):
     s = lenses["entocentric"]
     mv = T.magnification_vs_depth(s, 2.0, -5.0, 5.0, 11)
