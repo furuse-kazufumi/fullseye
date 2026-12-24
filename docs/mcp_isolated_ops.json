@@ -2618,7 +2618,7 @@
     },
     {
      "name": "mask",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null,
@@ -2765,7 +2765,7 @@
    "params": [
     {
      "name": "mask",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null,
@@ -2836,7 +2836,7 @@
     },
     {
      "name": "mask",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null,
@@ -2889,7 +2889,7 @@
    "params": [
     {
      "name": "mask",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null,
@@ -26089,7 +26089,7 @@
    "params": [
     {
      "name": "coatings",
-     "kind": "number",
+     "kind": "text_or_list",
      "required": false,
      "unit": null,
      "default": null
@@ -26161,7 +26161,7 @@
    "params": [
     {
      "name": "coatings",
-     "kind": "number",
+     "kind": "text_or_list",
      "required": false,
      "unit": null,
      "default": null
@@ -44003,7 +44003,7 @@
     },
     {
      "name": "branch",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -56824,7 +56824,7 @@
     },
     {
      "name": "aim",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -56903,7 +56903,7 @@
     },
     {
      "name": "aim",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -69594,7 +69594,7 @@
     },
     {
      "name": "aim",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -69673,7 +69673,7 @@
     },
     {
      "name": "aim",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -72381,7 +72381,7 @@
     },
     {
      "name": "coating",
-     "kind": "number",
+     "kind": "text_or_list",
      "required": false,
      "unit": null,
      "default": null

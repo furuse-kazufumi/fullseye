@@ -550,6 +550,14 @@ _ANNOTATION_KINDS = {"str": "text", "int": "int", "bool": "bool", "float": "numb
 _CONTINUOUS_UNITS = frozenset({"°", "mm", "µm", "nm"})
 _TEXT_NUMERIC_KINDS = {"text_or_number": "number", "text_or_int": "int"}
 
+#: 台帳で運べるオプション / Ledger forms for options that also take structured Python values.
+_TEXT_PARAM_KINDS = {
+    **{(op, "mask"): "text" for op in ("attention_weights", "attention_softmax", "attention_grouped", "attention_tiled")},
+    ("surface_reflectance", "coating"): "text_or_list",
+    ("ghost_analysis", "coatings"): "text_or_list",
+    ("ghost_image", "coatings"): "text_or_list",
+}
+
 
 def _annotation_kind(annotation):
     """単純型と None との共用型を読む / Read simple and nullable annotations without evaluating them."""
@@ -655,7 +663,8 @@ def param_spec(op_name: str) -> list[dict]:
         annotated = _annotation_kind(p.annotation)
         declared = annotated if annotated in _TEXT_NUMERIC_KINDS else None
         if default is None:
-            declared = _annotation_kind(p.annotation) or _documented_kind(spec["doc"])
+            declared = (_TEXT_PARAM_KINDS.get((_ledger_key(op_name), p.name))
+                        or annotated or _documented_kind(spec["doc"]))
         if is_path:
             spec["kind"] = "text"                      # 書き先のパス名(サンプルは発明しない)
         elif choices is not None:

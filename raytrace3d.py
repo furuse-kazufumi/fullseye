@@ -990,7 +990,7 @@ def _fields(sysd, fields, op):
     return out
 
 
-def noncoaxial_trace(system, fields=None, rings=4, pupil_fill=1.0, branch=None):
+def noncoaxial_trace(system, fields=None, rings=4, pupil_fill=1.0, branch: str | None = None):
     """Trace pupil-filling real-ray bundles through the 3-D system (``table``).
 
     Per field: ``image_xy`` (N,2) on the image plane in its local frame (with ``image_tilt``, coordinates on the

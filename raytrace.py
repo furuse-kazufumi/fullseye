@@ -1767,7 +1767,7 @@ def _chief_offset(system, field, para, wavelength_um=None):
 
 
 
-def spot_diagram(system, field=None, rings=8, wavelength_um=None, image_mm=None, aim=None, vignetting=None):
+def spot_diagram(system, field=None, rings=8, wavelength_um=None, image_mm=None, aim: str | None = None, vignetting=None):
     """Transverse ray intersections on the image plane for one field point.
 
     Returns ``(N,2)`` ``(x, y)`` positions in mm relative to the **chief ray**
@@ -1784,7 +1784,7 @@ def spot_diagram(system, field=None, rings=8, wavelength_um=None, image_mm=None,
 
 
 def spot_stats(system, field=None, rings=8, wavelength_um=None, image_mm=None, pupil_fill=1.0,
-               aim=None, vignetting=None):
+               aim: str | None = None, vignetting=None):
     """RMS / geometric spot radius (mm) and centroid for one field point (``table``).
 
     *pupil_fill* < 1 samples the pupil only up to that fraction of its radius:
@@ -1811,7 +1811,7 @@ def spot_stats(system, field=None, rings=8, wavelength_um=None, image_mm=None, p
 
 
 def ray_bundle(system, field=None, rings=8, wavelength_um=None, image_mm=None, kind="hexapolar", pupil_fill=1.0,
-               aim=None, vignetting=None):
+               aim: str | None = None, vignetting=None):
     """Trace a pupil-filling bundle at one field; returns the raw trace plus
     ``image_xy`` (N,2), ``chief_xy`` (2,), ``pupil`` (N,2) normalised coordinates
     and ``opl0`` (start-of-ray optical path offsets).
@@ -1866,7 +1866,7 @@ def ray_bundle(system, field=None, rings=8, wavelength_um=None, image_mm=None, k
     return tr
 
 
-def ray_fan(system, field=None, n=21, axis="y", wavelength_um=None, image_mm=None, aim=None, vignetting=None):
+def ray_fan(system, field=None, n=21, axis="y", wavelength_um=None, image_mm=None, aim: str | None = None, vignetting=None):
     """Transverse ray aberration along one pupil diameter (``pairs``).
 
     Returns ``(n,2)``: column 0 the normalised pupil coordinate (−1…1) along
