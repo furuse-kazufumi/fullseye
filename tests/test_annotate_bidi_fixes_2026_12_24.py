@@ -14,11 +14,14 @@ def basic(monkeypatch):
 
 
 def test_a_wrapped_line_is_judged_on_its_own(basic, monkeypatch):
-    # F-1: 'ab א cd' は 1 行なら描けるが、折り返した 2 行目 'א cd' は右から左の行(見た目は 'cd א')
+    # F-1: 折り返した行は行ごとに確かめる。行の向きは段落の向きのまま(UAX#9 P2 は段落ごと、FONT-5):
+    # 左から右の段落 'ab א cd' の 2 行目 'א cd' は見た目も 'א cd' なので描く。右から左の段落の行は断る
     assert annotate._needs_shaping("ab \u05d0 cd") is False
     monkeypatch.setattr(annotate, "_wrap", lambda text, font, w: ["ab", "\u05d0 cd"])
+    assert annotate.measure_text("ab \u05d0 cd", max_width=1000, font_size=14)["lines"] == ["ab", "\u05d0 cd"]
+    monkeypatch.setattr(annotate, "_wrap", lambda text, font, w: ["\u05d0", "ab cd"])
     with pytest.raises(ValueError, match="complex shaping"):
-        annotate.measure_text("ab \u05d0 cd", max_width=1000, font_size=14)
+        annotate.measure_text("\u05d0 ab cd", max_width=1000, font_size=14)
 
 
 def test_text_along_a_path_is_judged_line_by_line(basic):

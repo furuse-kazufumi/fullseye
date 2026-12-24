@@ -662,21 +662,29 @@ def _bidi_closing(c):
     return chr(_BIDI_CANON.get(o, o))
 
 
-def _bidi_levels(line):
+def _paragraph_level(text):
+    """段落の向き(UAX#9 P2・P3): 最初の強い字が右から左なら 1、それ以外は 0。"""
+    import unicodedata
+    for c in text:
+        b = unicodedata.bidirectional(c)
+        if b in ("L", "R", "AL"):
+            return 0 if b == "L" else 1
+    return 0
+
+
+def _bidi_levels(line, para=None):
     """1 行(段落の区切りを含まない)の UAX#9 の埋め込みの深さ。明示の書式文字が無い行だけを扱う。
 
-    P2・P3(行の向きは最初の強い字)、W1〜W7、N0(括弧の組)、N1・N2、I1・I2、L1(行末と区切りの前の空白は
-    行の深さ)を当てる。類 BN の字(ゼロ幅の結合子など)は X9 のとおり外し、前の字の深さを付ける。
+    P2・P3(行の向きは最初の強い字。折り返した行は *para* に段落の向きを渡す)、W1〜W7、N0(括弧の組)、N1・N2、
+    I1・I2、L1(行末と区切りの前の空白は行の深さ)を当てる。類 BN の字(ゼロ幅の結合子など)は X9 のとおり外し、
+    前の字の深さを付ける。
     """
     import unicodedata
     keep = [i for i, c in enumerate(line) if unicodedata.bidirectional(c) != "BN"]
     chars = [line[i] for i in keep]
     orig = [unicodedata.bidirectional(c) for c in chars]
-    para = 0
-    for b in orig:
-        if b in ("L", "R", "AL"):
-            para = 0 if b == "L" else 1
-            break
+    if para is None:
+        para = _paragraph_level(chars)
     e = "R" if para else "L"
     t = list(orig)
     n = len(t)
@@ -826,10 +834,10 @@ def _bidi_visual(line):
     return None if order is None else "".join(line[i] for i in order)
 
 
-def _bidi_order(line):
+def _bidi_order(line, para=None):
     """1 行の見た目の順(論理の順の位置の並び、UAX#9 L2)。鏡写しに描く字がある時は ``None``。"""
     import unicodedata
-    lv = _bidi_levels(line)
+    lv = _bidi_levels(line, para)
     order = list(range(len(line)))
     if lv:
         top = max(lv)
@@ -850,8 +858,8 @@ def _bidi_order(line):
     return order
 
 
-def _bidi_line_needs(line):
-    """組版無しで描くと見た目の順が違う 1 行(\\n を含まない)か。"""
+def _bidi_line_needs(line, para=None):
+    """組版無しで描くと見た目の順が違う 1 行(\\n を含まない)か(*para* は段落の向き、None なら行の最初の強い字)。"""
     import unicodedata
     # 描画は \n だけで行を分けるので、ほかの段落の区切り(CR・U+2029・NEL など)は行の中の空白として見る。
     # 区切りは明示の書式文字を打ち切るので、両方がある行は見た目を決めきれず、描かない
@@ -867,7 +875,7 @@ def _bidi_line_needs(line):
         # 右から左の字の無い行では、左から右の印・書式文字は見た目を変えない(幅も無い)ので外して見る
         line = "".join(c for c, b in zip(line, bidi) if b not in _BIDI_EXPLICIT and c not in _BIDI_MARKS)
         bidi = [unicodedata.bidirectional(c) for c in line]
-    order = _bidi_order(line)
+    order = _bidi_order(line, para)
     if order is None:
         return True
     # 文字列でなく位置で比べる(右から左の回文・結合する印・ZWJ の並びを通さない)
@@ -877,11 +885,11 @@ def _bidi_line_needs(line):
     return _bidi_nsm_bracket(line)
 
 
-def _shaping_line(text):
-    """組版無しでは正しく描けない最初の行(なければ ``None``)。"""
+def _shaping_line(text, levels=None):
+    """組版無しでは正しく描けない最初の行(なければ ``None``)。*levels* は行ごとの段落の向き(折り返した行)。"""
     text = str(text)
-    for s in text.split("\n"):
-        if _bidi_line_needs(s):
+    for k, s in enumerate(text.split("\n")):
+        if _bidi_line_needs(s, None if levels is None else levels[k]):
             return s
     prev = False
     for s in text.split("\n"):
@@ -943,9 +951,9 @@ def _font_for_text(size, text, font_path=None):
     return first
 
 
-def _require_glyphs(font, text, font_path=None):
+def _require_glyphs(font, text, font_path=None, levels=None):
     """``text`` が実際に描けることを確かめる。描けないなら**豆腐を出さずに例外**。"""
-    bad = _shaping_line(text) if _layout_is_basic(font) else None
+    bad = _shaping_line(text, levels) if _layout_is_basic(font) else None
     if bad is not None:
         where = font_path or getattr(font, "path", "the selected font")
         raise ValueError(
@@ -1047,6 +1055,31 @@ def _wrap(text, font, max_width):
     return lines or [""]
 
 
+#: 段落の区切り(UAX#9 の類 B: CR・U+001C〜001E・NEL・U+2029)と行の区切り U+2028。どれも描く時は改行
+_BREAKS = frozenset("\r\x1c\x1d\x1e\x85\u2028\u2029")
+#: 右から左の字の無い行では見た目を変えない、幅の無い向きの書式文字(LRM・埋め込み・上書き・隔離)
+_LTR_INVISIBLE = frozenset("\u200e\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+
+
+def _clean_text(text):
+    """描く前の文字列: CRLF・CR などの区切りは ``\n`` に(箱として描かない、FONT-3)。右から左の字の無い行では、
+    向きの書式文字と LRM を外す(見た目を変えず、フォントには幅のある箱として描かれていた、FONT-1・-2)。
+    右から左の字のある行は触らない(組版の要る行として断る)。"""
+    import unicodedata
+    text = str(text).replace("\r\n", "\n")
+    if any(c in _BREAKS for c in text):
+        text = "".join("\n" if c in _BREAKS else c for c in text)
+    out = []
+    for line in text.split("\n"):
+        if any(c in _LTR_INVISIBLE for c in line):
+            rtl = any(unicodedata.bidirectional(c) in ("R", "AL", "AN", "RLE", "RLO", "RLI") for c in line) \
+                or any(c in "\u200f\u061c" for c in line)
+            if not rtl:
+                line = "".join(c for c in line if c not in _LTR_INVISIBLE)
+        out.append(line)
+    return "\n".join(out)
+
+
 def measure_text(text, font_size=14, font_path=None, max_width=None,
                  min_font_size=9, line_spacing=1.15, wrap=True, bold=False,
                  italic=False):
@@ -1094,6 +1127,10 @@ def measure_text(text, font_size=14, font_path=None, max_width=None,
         ``max_width`` が非正 / ``min_font_size`` まで縮めても 1 行が入らない。
 
     空の入力(``text`` が空文字列)は空を返す(理由: 空のラベル・表の空欄は普通にあり、幅 0 の寸法が正しい答え)。
+
+    CRLF・CR・U+2028・U+2029 などの区切りは改行として扱い、右から左の字の無い行では幅の無い向きの書式文字
+    (LRM・埋め込み・上書き・隔離)を外す。``lines`` は外した後の行(描く行)。折り返した行の向きは、元の段落の
+    向き(最初の強い字)のまま確かめる。
     """
     if not isinstance(text, str):
         text = str(text)
@@ -1110,6 +1147,7 @@ def measure_text(text, font_size=14, font_path=None, max_width=None,
     if not (line_spacing > 0.0) or not math.isfinite(line_spacing):
         raise ValueError(f"line_spacing must be positive and finite (got: {line_spacing})")
 
+    text = _clean_text(text)
     for size in range(font_size, min_font_size - 1, -1):
         font = _font_for_text(size, str(text), font_path)
         _require_glyphs(font, text, font_path)
@@ -1119,8 +1157,15 @@ def measure_text(text, font_size=14, font_path=None, max_width=None,
         if max_width is None or not wrap:
             lines = text.split("\n")
         else:
-            lines = _wrap(text, font, max_width)
-            _require_glyphs(font, "\n".join(lines), font_path)    # 折り返した行ごとに(行の向きは行ごとに決まる)
+            lines, levels = [], []
+            for para in text.split("\n"):
+                lv = _paragraph_level(para)
+                for s in _wrap(para, font, max_width):
+                    lines.append(s)
+                    levels.append(lv)
+            # 折り返した行ごとに確かめる。行の向きは段落の向きのまま(UAX#9 は段落ごとに向きを決め、折り返しで
+            # 変わらない。行ごとに決めると、折り返す幅で描けたり断られたりした、FONT-5)
+            _require_glyphs(font, "\n".join(lines), font_path, levels)
         widths = [_text_width(s, font) for s in lines]
         w = max(widths) if widths else 0.0
         lh = int(round(_line_height(font) * line_spacing))
