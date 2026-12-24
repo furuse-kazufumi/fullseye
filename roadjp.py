@@ -213,6 +213,7 @@ def _segment(H: int, W: int, p0, p1, width: float, ss: int = 4) -> np.ndarray:
 def _text_mask(H: int, W: int, text: str, cu: float, cv: float, font_size: int, font_path=None) -> np.ndarray:
     """文字を中心 (cu, cv) に置いた [0,1] マスク。フォントに字形が無ければ ValueError(annotate._require_glyphs)。"""
     import annotate
+    text = annotate._clean_text(str(text))          # R123_FONT-2: line breaks and direction marks as in measure_text
     Image, ImageDraw, _ = annotate._pil()
     font = annotate._font_for_text(int(font_size), str(text), font_path)
     annotate._require_glyphs(font, text, font_path)

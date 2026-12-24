@@ -27,3 +27,23 @@ def test_a_table_of_one_line_cells_is_unchanged():
                                                            2 * lay["row_h"] + lay["row_h"] // 3]
     assert lay["rect"][3] == 2 * 6 + 3 * lay["row_h"] + lay["row_h"] // 3
 
+
+def test_text_along_a_path_markers_and_roads_clean_breaks_and_direction_marks():
+    """R123_FONT-2: these entry points judged and drew the raw string (boxes for LRE/PDF, refusal of LRM + CRLF)."""
+    import roadjp
+    img = np.zeros((220, 420, 3))
+    path = [(20, 150), (400, 150)]
+    a = annotate.annotate_text_path(img, "a\u202ab\u202c", path, font_size=24)
+    b = annotate.annotate_text_path(img, "ab", path, font_size=24)
+    assert np.array_equal(a, b)
+    annotate.annotate_text_path(img, "a\u200e\r\nb", path, font_size=24)          # was refused as needing shaping
+    m1 = annotate.annotate_markers(img, [(200, 110)], labels=["a\u202ab\u202c"], radius=80, font_size=20)
+    m2 = annotate.annotate_markers(img, [(200, 110)], labels=["ab"], radius=80, font_size=20)
+    assert np.array_equal(m1, m2)
+    assert np.array_equal(roadjp._text_mask(220, 420, "a\u202ab\u202c", 200, 110, 24),
+                          roadjp._text_mask(220, 420, "ab", 200, 110, 24))
+
+
+def test_the_raster_drawing_judges_the_cleaned_text():
+    import optdraw
+    optdraw._raster_font_for("a\u200e\r\nb", None)        # was refused as needing complex shaping

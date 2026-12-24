@@ -3154,6 +3154,7 @@ def _numbered_marker(a, xy, text, radius, color, text_color, font_size, font_pat
             f"marker text colour has contrast {_contrast_ratio(ink, plate):.2f} against the "
             f"marker colour (minimum {min_contrast}) — the number would be invisible")
     # 文字の**インクの箱**(行送りではなく実際に塗られる範囲)が円に入るか。
+    text = _clean_text(str(text))          # R123_FONT-2
     Image, ImageDraw, _ = _pil()
     font = _font_for_text(int(font_size), str(text), font_path)
     _require_glyphs(font, text, font_path)
@@ -3821,7 +3822,7 @@ def annotate_text_path_layout(text, path, font_size=13, font_path=None, spacing=
         文字が空、経路が 2 点未満か長さゼロ、非有限、行が経路より長い、
         アンカーと ``start`` の組み合わせで行が経路から外れる場合。
     """
-    text = str(text)
+    text = _clean_text(str(text))          # R123_FONT-2: the same line breaks and direction marks as measure_text
     if not text:
         raise ValueError("text is empty")
     rows = text.split("\n")
