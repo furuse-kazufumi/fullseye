@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # noncoaxial_trace — OPTICS `noncoaxial` op
 
 - **データ種**: `table` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.noncoaxial_trace(system, fields=None, rings=4, pupil_fill=1.0, branch=None)` (実装を直接呼ぶなら `import raytrace3d; raytrace3d.noncoaxial_trace(system, fields=None, rings=4, pupil_fill=1.0, branch=None)`、台帳から引くなら `opsoptics.get("noncoaxial_trace")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.noncoaxial_trace(system, fields=None, rings=4, pupil_fill=1.0, branch: 'str | None' = None)` (実装を直接呼ぶなら `import raytrace3d; raytrace3d.noncoaxial_trace(system, fields=None, rings=4, pupil_fill=1.0, branch: 'str | None' = None)`、台帳から引くなら `opsoptics.get("noncoaxial_trace")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

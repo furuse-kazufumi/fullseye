@@ -179,6 +179,7 @@ _TEXT_SAMPLE_CHOICES = {
     ("sign_image", "kind"): ("roadjp", "SIGN_KINDS"),
     ("sign_mesh", "kind"): ("roadjp", "SIGN_KINDS"),
     ("sign_params", "kind"): ("roadjp", "SIGN_KINDS"),
+    ("underwater_inspection_image", "water_type"): ("watermedia", "WATER_TYPES"),
     **{(op, "interpolation"): ("vxcore", "_INTERP") for op in ("vx_remap", "vx_warp_affine", "vx_warp_perspective")},
     **{(op, "border"): ("vxcore", "_GEOM_BORDERS") for op in ("vx_remap", "vx_warp_affine", "vx_warp_perspective")},
 }
@@ -985,6 +986,14 @@ def sample_input(op_name: str):
 
         image = gaussian_filter(np.random.default_rng(11).random((64, 64)), 2.0)
         args = [image, image.copy()]
+    if key == "underwater_inspection_image":
+        # 同じ寸法のアルベドと距離 / Albedo and distance map on the same grid.
+        args[1] = np.full(args[0].shape[:2], 1.5)
+    if key == "register_cross":
+        # 同一点群で恒等変換を検算 / Register identical clouds with a known identity transform.
+        points = seeds["points"]()
+        args = [points, "points"]
+        kwargs.update(dst=points.copy(), dst_kind="points", method="icp")
     if key == "blob_select":
         # 見本では最初の領域を除く / The sample excludes the first labelled region.
         kwargs["vmin"] = 2

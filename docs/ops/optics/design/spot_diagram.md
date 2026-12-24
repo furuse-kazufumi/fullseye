@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # spot_diagram — OPTICS `design` op
 
 - **データ種**: `table` → `pairs`
-- **呼び出し**: `import fullseye as fs; fs.ledger.spot_diagram(system, field=None, rings=8, wavelength_um=None, image_mm=None, aim=None, vignetting=None)` (実装を直接呼ぶなら `import raytrace; raytrace.spot_diagram(system, field=None, rings=8, wavelength_um=None, image_mm=None, aim=None, vignetting=None)`、台帳から引くなら `opsoptics.get("spot_diagram")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.spot_diagram(system, field=None, rings=8, wavelength_um=None, image_mm=None, aim: 'str | None' = None, vignetting=None)` (実装を直接呼ぶなら `import raytrace; raytrace.spot_diagram(system, field=None, rings=8, wavelength_um=None, image_mm=None, aim: 'str | None' = None, vignetting=None)`、台帳から引くなら `opsoptics.get("spot_diagram")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

@@ -14,7 +14,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 # vx_remap — VX `geometry` op
 
 - **データ種**: `image2d × matrix × matrix` → `image2d`
-- **呼び出し**: `import fullseye as fs; fs.ledger.vx_remap(image, map_x, map_y, *, interpolation, border, constant_value=0)` (実装を直接呼ぶなら `import vxcore; vxcore.vx_remap(image, map_x, map_y, *, interpolation, border, constant_value=0)`、台帳から引くなら `opsvx.get("vx_remap")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.vx_remap(image, map_x, map_y, *, interpolation: 'str', border: 'str', constant_value=0)` (実装を直接呼ぶなら `import vxcore; vxcore.vx_remap(image, map_x, map_y, *, interpolation: 'str', border: 'str', constant_value=0)`、台帳から引くなら `opsvx.get("vx_remap")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

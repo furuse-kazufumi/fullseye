@@ -1292,7 +1292,7 @@ def wet_dry_inspection_pair(texture, defect_mask, roughness, water_film_um, ligh
 
 
 # --------------------------------------------------------------------------- 4. a hull seen through water with a lamp
-def underwater_inspection_image(scene_albedo, distance_map_m, water_type, light="camera", lamp_power=1.0,
+def underwater_inspection_image(scene_albedo, distance_map_m, water_type: str, light="camera", lamp_power=1.0,
                                 camera_distance_m=None, depth_m=2.0, exposure_photons=1.0e4, fov_deg=60.0,
                                 beam_exponent=6.0) -> dict:
     """A hull or pipe inspection image: a lamp at the camera lights a wall through water -> dict (image, per-pixel SNR).

@@ -6,9 +6,15 @@ import inspect
 import json
 import re
 import textwrap
+from functools import lru_cache
+from itertools import takewhile
 from pathlib import Path
 
 import opassist
+import pytest
+
+
+_ROOT = Path(__file__).resolve().parents[1]
 
 
 # 後段の数値検査で文字列を拒否 / These guards route text to rejection in a subsequent numeric check.
@@ -17,6 +23,7 @@ _INDIRECT_REJECTIONS = {
     ("flat_field_correct", "dark"),
     ("itof_unwrap_error_rate", "phase_sigma_rad"),
     ("laser_line_coherent", "height_um"),
+    ("pixel_shift_capture", "shifts"),
     ("thin_film_rgb", "under_layers"),  # 要素内の材料名 / Material names are nested inside layer pairs.
 }
 
@@ -47,7 +54,8 @@ def _parameter_name(node):
     return None
 
 
-def _source_evidence(fn):
+@lru_cache(maxsize=None)
+def _source_evidence(fn, depth=2):
     evidence = {}
     tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
     nodes = list(ast.walk(tree))
@@ -77,6 +85,28 @@ def _source_evidence(fn):
             if node.func.attr in {"lower", "upper", "casefold", "strip", "encode", "startswith", "endswith"}:
                 if isinstance(node.func.value, ast.Name):
                     evidence[node.func.value.id] = ast.unparse(node)
+        if depth and isinstance(node, ast.Call):
+            callee = None
+            if isinstance(node.func, ast.Name):
+                callee = fn.__globals__.get(node.func.id)
+            elif isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
+                module = fn.__globals__.get(node.func.value.id)
+                if inspect.ismodule(module):
+                    callee = vars(module).get(node.func.attr)
+            if not inspect.isfunction(callee) or Path(callee.__code__.co_filename).parent != _ROOT:
+                continue
+            # 実引数を仮引数へ対応 / Match directly forwarded positional and keyword arguments.
+            positional = takewhile(lambda arg: not isinstance(arg, ast.Starred), node.args)
+            params = inspect.signature(callee).parameters
+            positional_names = (p.name for p in params.values()
+                                if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD))
+            forwards = list(zip(positional_names, positional)) + [(kw.arg, kw.value) for kw in node.keywords]
+            if not any(isinstance(arg, ast.Name) for _, arg in forwards):
+                continue
+            downstream = _source_evidence(callee, depth - 1)
+            for param, arg in forwards:
+                if param in params and param in downstream and isinstance(arg, ast.Name):
+                    evidence.setdefault(arg.id, f"{callee.__name__}: {downstream[param]}")
     return evidence
 
 
@@ -102,13 +132,13 @@ def _documented_text(fn, name):
 
 
 def _misclassified_text():
-    ledger_path = Path(__file__).resolve().parents[1] / "docs/mcp_isolated_ops.json"
+    ledger_path = _ROOT / "docs/mcp_isolated_ops.json"
     isolated = json.loads(ledger_path.read_text(encoding="utf-8"))["ops"]
     problems = []
     for op in opassist.known_ops():
         fn = opassist._ledger_entry(op)[1]["func"]
         signature = inspect.signature(fn)
-        source = _source_evidence(fn)
+        source = _source_evidence(fn, depth=0)
         isolated_kinds = {row["name"]: row["kind"] for row in isolated.get(op, {}).get("params", [])}
         for spec in opassist.param_spec(op):
             name, kind = spec["name"], spec["kind"]
@@ -121,6 +151,8 @@ def _misclassified_text():
                 reason = "default, choices or ledger kind"
             elif name in source:
                 reason = source[name]
+            elif spec["required"] and name in _source_evidence(fn):
+                reason = _source_evidence(fn)[name]
             elif _documented_text(fn, name):
                 reason = "parameter documentation"
             else:
@@ -131,3 +163,13 @@ def _misclassified_text():
 
 def test_no_text_parameter_is_typed_only_as_a_number():
     assert not (problems := _misclassified_text()), problems
+
+
+@pytest.mark.parametrize(("op", "parameter"), [
+    ("vx_remap", "interpolation"), ("qft2", "side"),
+    ("underwater_inspection_image", "water_type"), ("register_cross", "dst_kind"),
+    ("bend_singlet", "index"), ("kendama_params", "cd"),
+])
+def test_sweep_follows_text_parameters_into_helpers(op, parameter):
+    fn = opassist._ledger_entry(op)[1]["func"]
+    assert parameter in _source_evidence(fn)
