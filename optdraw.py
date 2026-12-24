@@ -2197,13 +2197,15 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     交わる位置は、交わらない位置が無い時だけ使う(置けない名前を出すより良い)。
 
     寸法の数字(``tag`` が ``dim:`` で始まる文字、*tags* に ``"dim:"`` を渡した時)は、自分の寸法線(角度の
-    寸法は円弧)に沿ってだけ、近い順に ±1, ±2 … 歩ずらす。数字と線の間の距離は変えず、引き出し線も引かない。
+    寸法は円弧)に沿ってだけ、近い順に ±1, ±2 … 歩ずらす。長さの寸法は数字と線の間の距離を変えず、引き出し線も
+    引かない(角度の寸法は下のとおり)。
     数字が線の端より外へ出た時は、端から数字の下まで寸法線を延ばす(同じ層・同じ ``tag`` の線を足す)。
     角度の寸法は、弧の中で沿わせる位置、同じ角度で弧から外へ離す位置(文字の高さ 8 つ分を歩に切り上げた所まで)、
-    弧を延ばす位置(45° まで)の順に試す。弧から外へ離した数字と弧の間にほかの線が入る位置と、自分の弧より
+    弧を延ばす位置(45° まで)、弧の角度の範囲の中で外へ離しながら角度もずらす位置(元の位置に近い順)の順に試す。
+    延ばした弧が数字にかかる時は、数字の手前で弧を止める。弧から外へ離した数字と弧の間にほかの線が入る位置と、自分の弧より
     ほかの寸法線の方が近い位置は、ほかに置き場が無い時だけ使い、弧から数字へ引き出し線を引く(数字がその線の
-    寸法の値に見えないため)。その引き出し線がほかの文字を横切る時は、線を引かずに最後の手段として使う。延ばした
-    弧が自分の数字に重なる位置は使わない。1 回目に置けなかった文字は、ほかの文字を動かした後でもう一度試す
+    寸法の値に見えないため)。その引き出し線がほかの文字を横切る時は、線を引かずに最後の手段として使い、
+    ``meta["declutter"]["last_resort"]`` に挙げる。1 回目に置けなかった文字は、ほかの文字を動かした後でもう一度試す
     (置けるかどうかが文字の順に依りにくくなる。全く依らないわけではない)。どの寸法でも、数字を形体(層 PART・OUTLINE の線、作業面など)の向こう側へは
     出さない(寸法線の中点から数字までの間に、元の位置より多く形体の線が入る位置は使わない)。
 
@@ -2227,7 +2229,7 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     ``meta["declutter"]["unplaced"]`` に挙げる(黙って重ねない)。元の図は変えない。
 
     返り値の図の ``meta["declutter"]`` は ``{"moved": [{"tag", "text", "from", "to", "leader"}],
-    "unplaced": [...]}``。図の関数は既定ではこれを呼ばないので、今の図の見た目は変わらない。
+    "unplaced": [...]}``(最後の手段で置いた数字があれば ``"last_resort": [{"tag", "text"}]`` も)。図の関数は既定ではこれを呼ばないので、今の図の見た目は変わらない。
     """
     import copy
     op = "drawing_declutter"
@@ -2254,7 +2256,7 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     dirs = ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (1, -1), (-1, -1))
     solid = [(a, b) for x in ents if x["type"] != "text" and x.get("layer") in ("PART", "OUTLINE")
              for a, b in _segments(x)]
-    moved, unplaced, leaders = [], [], []
+    moved, unplaced, leaders, last_resort = [], [], [], []
     moved_idx = set()
     anc = {}
     for a in anchors or ():
@@ -2336,6 +2338,8 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                     break
                 if placed is None:
                     placed = linked if linked is not None else plain
+                    if placed is not None and linked is None:
+                        last_resort.append({"tag": e.get("tag", ""), "text": e["text"]})
                 if placed is None:
                     failed.append(i)
                     continue
@@ -2399,6 +2403,8 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     ents.extend(leaders)
     meta = dict(out.get("meta") or {})
     meta["declutter"] = {"moved": moved, "unplaced": unplaced}
+    if last_resort:
+        meta["declutter"]["last_resort"] = last_resort
     out["meta"] = meta
     return out
 
@@ -2647,8 +2653,24 @@ def _dim_slides(e, ents, st):
                     cands.append((0, k, sgn, phi, rr))
                 elif min(rel - span, 360.0 - rel) <= 45.0:          # 弧を延ばすのは 45° まで
                     cands.append((2, k, sgn, phi, rr))
-        for k in range(1, int(math.ceil(8.0 * float(e["height"]) / st)) + 1):   # 外へは文字 8 つ分まで(歩は切り上げ)
+        kout = int(math.ceil(8.0 * float(e["height"]) / st))
+        for k in range(1, kout + 1):   # 外へは文字 8 つ分まで(歩は切り上げ)
             cands.append((1, k, 1.0, phi0, rr + k * st))
+        # 最後に、弧の角度の範囲の中で、外へ離しながら角度もずらす候補(元の位置に近い順)。固定の 1 本の線の上に
+        # 空きが無い急な角度でも、近くの空いた所に置く(DIM-1)
+        far = []
+        for kr in range(1, kout + 1):
+            r = rr + kr * st
+            dp = math.degrees(st / r)
+            for j in range(1, int(span / dp) + 1):
+                phi = a0 + j * dp
+                if abs(((phi - phi0) + 180.0) % 360.0 - 180.0) < 0.5 * dp:
+                    continue                                    # 同じ角度は上の候補にある
+                p = c + r * np.array([math.cos(math.radians(phi)), math.sin(math.radians(phi))])
+                far.append((float(np.hypot(*(p - at))), phi, r))
+        far.sort()
+        for dist, phi, r in far:
+            cands.append((3, dist, 1.0, phi, r))
         cands.sort(key=lambda x: (x[0], x[1], -x[2]))
         for cat, k, sgn, phi, r in cands:
             p = c + r * np.array([math.cos(math.radians(phi)), math.sin(math.radians(phi))])
@@ -2658,10 +2680,38 @@ def _dim_slides(e, ents, st):
             if cat == 2:
                 rel = (phi - a0) % 360.0
                 if rel - span <= 0.5 * (360.0 - span):
-                    extra.append(dict(f, start_deg=(a0 + span) % 360.0, end_deg=phi % 360.0))
+                    ext = _trim_arc_ext(f, (a0 + span) % 360.0, (rel - span), +1.0, q, float(e["height"]))
                 else:
-                    extra.append(dict(f, start_deg=phi % 360.0, end_deg=a0 % 360.0))
+                    ext = _trim_arc_ext(f, a0 % 360.0, 360.0 - rel, -1.0, q, float(e["height"]))
+                if ext is not None:
+                    extra.append(ext)
             yield cand, q, extra
+
+
+def _trim_arc_ext(f, from_deg, length_deg, sgn, q, h):
+    """円弧 *f* の端 *from_deg* から向き *sgn*(+1 は反時計回り)に *length_deg* だけ延ばす弧。延ばした弧が数字の
+    枠 *q* に触れる時は、触れる手前で止める(数字の上を線が通らないため、DIM-1)。
+    止めた弧が 0.5° に満たなければ None(数字が弧の端に接していて、延ばす線は要らない)。"""
+    def arc(t):
+        if sgn > 0:
+            return dict(f, start_deg=from_deg % 360.0, end_deg=(from_deg + t) % 360.0)
+        return dict(f, start_deg=(from_deg - t) % 360.0, end_deg=from_deg % 360.0)
+
+    inner = _shrink_box(q, -0.05 * h)                         # 枠より少し外で止める
+
+    def hits(t):
+        return any(_seg_hits_poly(a, b, inner) for a, b in _segments(arc(t)))
+
+    if not hits(length_deg):
+        return arc(length_deg)
+    lo, hi = 0.0, float(length_deg)
+    for _ in range(40):
+        mid = 0.5 * (lo + hi)
+        if hits(mid):
+            hi = mid
+        else:
+            lo = mid
+    return arc(lo) if lo >= 0.5 else None
 
 
 def _off_arc_blocked(q, arc, segs, h):
