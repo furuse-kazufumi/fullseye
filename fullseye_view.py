@@ -25,6 +25,7 @@ KINDS = {"picture": ("fullseye_view_source", "fullseye_view_widget")}
 ACTIONS = ("list", "place", "front", "tile", "zoom", "copy", "save", "rename", "close")
 START_SECONDS = 60.0                                             # a busy PC that starts it for the first time
 ANSWER_SECONDS = 45.0                                            # longer than a first window may take (FIRST_SECONDS of the service)
+MESSAGE_BYTES = 1 << 30                                          # the largest picture that goes to a window
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -429,14 +430,20 @@ def _started(name, opener):
 
 def request(header, arrays=(), start=True):
     """Send one message and wait for the answer. ``None`` when the viewer does not run and *start* is false."""
+    from fullseye_view_owner import processor_seconds
+
+    size = sum(a.nbytes for a in arrays)
+    if size > MESSAGE_BYTES:
+        raise ValueError("the picture has %.1f GB, a window takes 1 GB: show a part of it, or every second pixel" % (size / 2 ** 30))
     bodies = [memoryview(a).cast("B") if a.size else b"" for a in arrays]
-    header = dict(header, v=PROTOCOL, bytes=sum(len(b) for b in bodies))
+    header = dict(header, v=PROTOCOL, bytes=size)
     line = json.dumps(header, ensure_ascii=True).encode("ascii") + b"\n"
     for last in (False, False, True):
         connection = _connect(start)
         if connection is None:
             return None
         server = connection.server()
+        worked = processor_seconds(server) if server else None
         try:
             connection.send(line, ANSWER_SECONDS)
             for body in bodies:
@@ -454,7 +461,10 @@ def request(header, arrays=(), start=True):
             if need:
                 result["body"] = b"".join(parts)
         except TimeoutError:
-            _end_hung(server)
+            now = processor_seconds(server) if server else None
+            if None not in (worked, now) and now - worked > 0.02 * ANSWER_SECONDS:
+                raise ViewError("the viewer is busy and has not answered yet; try again in a moment") from None
+            _end_hung(server)                                    # it does nothing at all: it hangs, and the windows with it
             if last:
                 raise ViewError("the viewer does not answer") from None
         except OSError as exc:                                   # it was just closing: once more with a new one
@@ -708,6 +718,9 @@ class Steps:
             self.missing.append("%s: %s" % (text, exc))
             return
         self.options["place"] = None                             # the place is asked for once
+        gone = [*(self.answer or {}).get("closed_by_person", ()), *answer.get("closed_by_person", ())]
+        if gone:                                                 # said once, with the answer for the whole processing
+            answer["closed_by_person"] = gone
         self.last, self.answer = time.monotonic(), answer
         self.seen += text.startswith("step ")
 
@@ -944,7 +957,7 @@ def sentence(answer):
         if answer.get("remark"):
             text.append("Not done: %s." % answer["remark"])
         if answer.get("left_out"):
-            text.append("The first %d pictures are no longer kept (at most 20)." % answer["left_out"])
+            text.append("The first %d steps are no longer kept (a window keeps 20 pictures, at most 512 MB)." % answer["left_out"])
         if answer.get("steps_without_picture"):
             text.append("Without a picture: %s." % "; ".join(answer["steps_without_picture"][:5]))
     elif answer.get("reason"):

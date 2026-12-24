@@ -37,6 +37,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ON = {"QT_QPA_PLATFORM": "offscreen", "FULLSEYE_VIEW_OFFSCREEN": "1", "FULLSEYE_LANG": "en"}
 OFF = ("FULLSEYE_SHOW", "FULLSEYE_VIEW_OWNER", "QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH")
 _FLAGS = {"creationflags": 0x08000000} if os.name == "nt" else {}
+_KEPT = []
 
 
 class Desk:
@@ -259,6 +260,123 @@ def test_a_slow_first_window_is_opening_and_never_not_shown():
         if process is not None and not gone:
             process.kill()
     assert gone and left == []
+
+
+def test_a_window_that_is_not_drawn_repairs_itself_and_a_refused_picture_stays_out(monkeypatch):
+    """Seen on a busy PC: Qt's message "exposed" never came, the window stayed dark, and only a new viewer helped."""
+    pytest.importorskip("PySide6.QtWidgets")
+    code = """if 1:
+        import math, sys, types
+        import fullseye_view, fullseye_view_service as service, fullseye_view_widget as widget
+        from PySide6 import QtCore, QtWidgets
+        service.MEND_SECONDS, service.HIDDEN_SECONDS, fullseye_view.MESSAGE_BYTES = 0.1, 1.5, 1 << 20
+        class Eat(QtCore.QObject):
+            def eventFilter(self, thing, event):
+                return event.type() == QtCore.QEvent.Type.Expose
+        class Dark(QtWidgets.QMainWindow):
+            eat, count = None, 0
+            def showEvent(self, event):
+                super().showEvent(event)
+                if self.eat is None:
+                    Dark.count += 1
+                    self.eat = Eat(self)
+                    self.windowHandle().installEventFilter(self.eat)
+            def hideEvent(self, event):
+                super().hideEvent(event)
+                self.windowHandle().removeEventFilter(self.eat)
+        def floor(number):
+            if Dark.count > 1:
+                raise MemoryError("Unable to allocate 91.6 MiB")
+            return math.floor(number)
+        QtWidgets.QMainWindow = Dark
+        widget.math = types.SimpleNamespace(**{**vars(math), "floor": floor})
+        sys.exit(service.main())"""
+    one = Desk()
+    process = None
+    try:
+        process = subprocess.Popen([sys.executable, "-c", code, view.endpoint()], env=view._environment(), stderr=subprocess.DEVNULL, **_FLAGS)
+        assert wait_until(one.runs, 60)
+        answer = view.show(picture(), "scene.png", zoom=4)
+        assert answer and answer["shown"] is True, answer
+        assert_shows(one.look()[0], picture(), 4)
+        large = np.zeros((1100, 1000), np.uint8)                 # too large: refused, and really not shown
+        with pytest.raises(ValueError, match="too large"):
+            view.show(large)
+        monkeypatch.setattr(view, "MESSAGE_BYTES", 1 << 20)
+        with pytest.raises(ValueError, match="a window takes"):
+            view.show(large)
+        assert_shows(one.look()[0], picture(), 4)
+        failed = view.show(picture(), window="second")           # an error while drawing is told, not only its absence
+        assert not failed and "MemoryError: Unable to allocate" in failed["reason"], failed
+    finally:
+        gone, left = one.close()
+        if process is not None and not gone:
+            process.kill()
+    assert gone and left == []
+
+
+def test_only_a_viewer_that_does_nothing_is_ended(monkeypatch):
+    """A slow viewer holds the windows of other conversations, too: 45 seconds without an answer are not enough to end it."""
+    ended, seconds = [], iter([1.0, 3.0] + [3.0] * 6)
+    monkeypatch.setattr(view, "_connect", lambda start: SimpleNamespace(server=lambda: 4711, send=lambda *a: None, close=lambda: None, receive=late))
+    monkeypatch.setattr(view, "_end_hung", ended.append)
+    assert owners.processor_seconds(os.getpid()) is None or owners.processor_seconds(os.getpid()) > 0
+    monkeypatch.setattr(owners, "processor_seconds", lambda pid: next(seconds))
+
+    def late(seconds):
+        raise TimeoutError
+    with pytest.raises(view.ViewError, match="busy"):
+        view.request({"do": "windows"})
+    assert ended == []
+    with pytest.raises(view.ViewError, match="does not answer"):
+        view.request({"do": "windows"})
+    assert ended == [4711] * 3
+
+
+def test_what_the_person_has_closed_is_said_with_the_whole_processing(monkeypatch):
+    answers = iter([view.Answer(shown=True, closed_by_person=["W1: before"]), view.Answer(shown=True)])
+    monkeypatch.setattr(view, "show", lambda value, **options: next(answers))
+    monkeypatch.setattr(view.Steps, "PAUSE", 0)
+    steps = view.Steps("steps")
+    steps.add(picture(), "input")
+    steps.add(picture(), "median")
+    assert steps.done()["closed_by_person"] == ["W1: before"]
+
+
+def test_copy_takes_the_marked_value_and_save_the_numbers(monkeypatch, tmp_path):
+    """A value is copied from where the person has pointed, never from anywhere else; "copied" is said when it is there."""
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    from PySide6 import QtCore, QtGui
+
+    import fullseye_view_widget as widget
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    _KEPT.append(app)                                            # Qt ends badly when the application goes before its widgets
+    if app.platformName() != "offscreen":
+        pytest.skip("the clipboard of the person is not for tests")
+    deep = np.arange(48 * 64, dtype=np.uint16).reshape(48, 64) * 20
+    pane = widget.pane_class(QtWidgets, QtGui, QtCore)(None)
+    pane.set_content(source.pack(deep), 1)
+    with pytest.raises(ValueError, match="which value"):
+        pane.copy("value")
+    pane.canvas.mark = (7, 5)
+    assert pane.copy("value").endswith("x=7 y=5 value=%d" % deep[5, 7])
+    assert app.clipboard().text() == "x=7 y=5 value=%d" % deep[5, 7]
+    pane.canvas.mark = (8, 4, 3, 2)
+    assert "mean=%.6g min=%d max=%d" % (deep[4:6, 8:11].mean(), deep[4, 8], deep[5, 10]) in pane.copy("value")
+    pane.copy()
+    assert app.clipboard().image().size().toTuple() == (64, 48)
+    held = SimpleNamespace(setMimeData=lambda data: None, ownsClipboard=lambda: False)            # by another program
+    qt = SimpleNamespace(QGuiApplication=SimpleNamespace(clipboard=lambda: held, platformName=lambda: "windows"))
+    with pytest.raises(OSError, match="nothing was copied"):
+        widget.to_clipboard(qt, lambda: None, (0, 0))
+    for name in ("out.tif", "out.png", "out.npy"):
+        pane.save(str(tmp_path / name))
+        assert np.array_equal(source.pack(str(tmp_path / name))["arrays"][0], deep), name
+    pane.release()
+    app.clipboard().clear()
+    pane.deleteLater()
+    app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
 
 # --------------------------------------------------------------------------- #

@@ -12,6 +12,7 @@ import math
 import os
 import re
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -36,6 +37,7 @@ _WORDS = {
     "Rename the conversation": ("会話の名前を変える", "重命名此对话", "重新命名此對話", "대화 이름 바꾸기", "Gespräch umbenennen", "बातचीत का नाम बदलें"),
     "Rename": ("名前を変える", "重命名", "重新命名", "이름 바꾸기", "Umbenennen", "नाम बदलें"),
     "copied": ("コピーしました", "已复制", "已複製", "복사했습니다", "kopiert", "कॉपी किया गया"),
+    "not copied: %s": ("コピーできませんでした: %s", "未能复制: %s", "無法複製: %s", "복사하지 못했습니다: %s", "nicht kopiert: %s", "कॉपी नहीं हो सका: %s"),
     "saved: %s": ("保存しました: %s", "已保存: %s", "已儲存: %s", "저장했습니다: %s", "gespeichert: %s", "सहेजा गया: %s"),
     "not saved: %s": ("保存できませんでした: %s", "未能保存: %s", "無法儲存: %s", "저장하지 못했습니다: %s", "nicht gespeichert: %s", "सहेजा नहीं गया: %s"),
     "stretched: %s is black, %s is white": ("明るさを広げて表示: %s が黒、%s が白", "已拉伸显示: %s 为黑, %s 为白", "已拉伸顯示: %s 為黑, %s 為白",
@@ -231,6 +233,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.array = item["arrays"][0]
             self.height, self.width = self.array.shape[:2]
             self.levels = [qimage(QtGui, eight_bit(self.array, self.meta))]
+            if self.levels[0].isNull():                          # Qt says it this way when the memory is used up
+                raise MemoryError("not enough memory for a picture of %d x %d" % (self.width, self.height))
 
         def level(self, scale):
             """The smallest copy that still has a pixel for each pixel of the screen."""
@@ -240,8 +244,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 index += 1
                 if index == len(self.levels):
                     old = self.levels[-1]
-                    self.levels.append(old.scaled(max(1, old.width() // 2), max(1, old.height() // 2),
-                                                  Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation))
+                    small = old.scaled(max(1, old.width() // 2), max(1, old.height() // 2),
+                                       Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+                    if small.isNull():                           # no memory left: the larger one does it, too
+                        return old
+                    self.levels.append(small)
             return self.levels[index]
 
         def value(self, x, y):
@@ -264,6 +271,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.picture = None
             self.mode = "fit"                                    # "fit", "1:1" or "free"
             self.cursor = None                                   # (x, y) under the mouse
+            self.meant = None                                    # (x, y) of the right click whose menu is open
             self.mark = None                                     # (x, y) or (x, y, width, height) marked by the person
             self._before, self._press, self._band = None, None, None
             self._busy = False
@@ -533,10 +541,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 "actual_size": self._action("Actual size (1:1)", "Actual size (1:1)", "actual", self.canvas.reset_zoom, "Ctrl+Alt+1"),
                 "zoom_in": self._action("Zoom in", "Zoom this window in", "zin", lambda: self.canvas.zoom(1.25), "Ctrl+=", "Ctrl++"),
                 "zoom_out": self._action("Zoom out", "Zoom this window out", "zout", lambda: self.canvas.zoom(0.8), "Ctrl+-"),
-                "copy": self._action("Copy image", "Copy this window's image to the clipboard", "copy", lambda: self.said.emit(self.copy()), "Ctrl+C"),
+                "copy": self._action("Copy image", "Copy this window's image to the clipboard", "copy", self._copy_and_say, "Ctrl+C"),
                 "save": self._action("Save image…", "Save image…", "save", self.save_dialog, "Ctrl+S"),
-                "copy_visible": self._action("Copy what is visible", "Copy what is visible", None, lambda: self.said.emit(self.copy("visible"))),
-                "copy_value": self._action("Copy position and value", "Copy position and value", None, lambda: self.said.emit(self.copy("value"))),
+                "copy_visible": self._action("Copy what is visible", "Copy what is visible", None, lambda: self._copy_and_say("visible")),
+                "copy_value": self._action("Copy position and value", "Copy position and value", None, lambda: self._copy_and_say("value")),
             }
             self.file_name = "picture.png"
 
@@ -640,11 +648,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             picture = self.canvas.picture
             if picture is None:
                 raise ValueError("the window is empty")
-            data = QtCore.QMimeData()
             if what == "value":
-                x, y = self.canvas.cursor or (picture.width // 2, picture.height // 2)
-                data.setText("x=%d y=%d value=%s" % (x, y, picture.value(x, y)))
-            elif what in ("picture", "visible"):
+                text = self._value_text(picture)
+                to_clipboard(QtGui, lambda: _with_text(QtCore, text))
+                return "%s: %s" % (tr("copied"), text)
+            if what in ("picture", "visible"):
                 image = picture.levels[0]
                 if what == "visible":
                     image = self.canvas.viewport().grab().toImage()
@@ -654,17 +662,38 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     flat.fill(Qt.GlobalColor.white)
                     with QtGui.QPainter(flat) as p:
                         p.drawImage(0, 0, image)
-                data.setImageData(flat.convertToFormat(QtGui.QImage.Format.Format_RGB32))
-                if image.width() * image.height() <= 40_000_000:
-                    space = QtCore.QBuffer()
-                    space.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
-                    if image.save(space, "PNG", 80):
-                        data.setData("image/png", space.data())
-                        data.setData('application/x-qt-windows-mime;value="PNG"', space.data())
-            else:
-                raise ValueError("copy takes picture, visible or value, not %r" % (what,))
-            QtGui.QGuiApplication.clipboard().setMimeData(data)
-            return tr("copied")
+                flat, png = flat.convertToFormat(QtGui.QImage.Format.Format_RGB32), QtCore.QBuffer()
+                png.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
+                small = image.width() * image.height() <= 40_000_000 and image.save(png, "PNG", 80)
+
+                def content():
+                    data = QtCore.QMimeData()
+                    data.setImageData(flat)
+                    if small:
+                        data.setData("image/png", png.data())
+                        data.setData('application/x-qt-windows-mime;value="PNG"', png.data())
+                    return data
+                to_clipboard(QtGui, content)
+                return tr("copied")
+            raise ValueError("copy takes picture, visible or value, not %r" % (what,))
+
+        def _value_text(self, picture):
+            """The value that the person means: at the mark, else under the mouse. Never one that nobody has pointed at."""
+            mark = self.canvas.mark
+            if mark is not None and len(mark) == 4:
+                x, y, width, height = mark
+                part = picture.array[y:y + height, x:x + width]
+                part = (part != 0 if picture.meta.get("bool") else np.abs(part) if part.dtype.kind == "c" else part).astype(np.float64)
+                channels = [c[np.isfinite(c)] for c in ([part] if part.ndim == 2 else np.moveaxis(part, 2, 0))]
+                if not all(c.size for c in channels):
+                    raise ValueError("there is no number in the marked area")
+                texts = [", ".join("%.6g" % f(c) for c in channels) for f in (np.mean, np.min, np.max)]
+                return ("x=%d y=%d width=%d height=%d mean=%s min=%s max=%s" if len(channels) == 1 else
+                        "x=%d y=%d width=%d height=%d mean=(%s) min=(%s) max=(%s)") % (x, y, width, height, *texts)
+            point = mark or self.canvas.cursor or self.canvas.meant
+            if point is None:
+                raise ValueError("which value? Click on the point in the picture first")
+            return "x=%d y=%d value=%s" % (*point, picture.value(*point))
 
         def save(self, path):
             """Write the picture: the numbers themselves where the format can hold them, else as shown."""
@@ -687,6 +716,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
             dialog.fileSelected.connect(self._save_and_say)
             self.dialog = dialog
             dialog.open()
+
+        def _copy_and_say(self, what=None):
+            try:
+                self.said.emit(self.copy(what))
+            except Exception as exc:                             # noqa: BLE001 - the person gets the reason, the window stays
+                self.said.emit(tr("not copied: %s") % (str(exc) or type(exc).__name__))
 
         def _save_and_say(self, path):
             try:
@@ -748,6 +783,23 @@ def _zoom(value):
     return float(value)
 
 
+def _with_text(QtCore, text):
+    data = QtCore.QMimeData()
+    data.setText(text)
+    return data
+
+
+def to_clipboard(QtGui, content, pauses=(0.05, 0.1, 0.2, 0.3, 0)):
+    """Give ``content()`` to the clipboard and look whether it is there: another program may hold it for a moment."""
+    board = QtGui.QGuiApplication.clipboard()
+    for pause in pauses:
+        board.setMimeData(content())
+        if QtGui.QGuiApplication.platformName() in ("offscreen", "minimal") or board.ownsClipboard():
+            return
+        time.sleep(pause)
+    raise OSError("another program holds the clipboard; nothing was copied, try again")
+
+
 def save_picture(array, meta, path):
     """Write *array* to *path* completely or not at all (a temporary file in the same folder, then a rename)."""
     from PIL import Image
@@ -764,7 +816,8 @@ def save_picture(array, meta, path):
                 np.save(fh, array.astype(bool) if meta.get("bool") else array)
             elif ext in (".tif", ".tiff") and not meta.get("bool"):
                 import tifffile
-                tifffile.imwrite(fh, array, photometric="rgb" if array.ndim == 3 else "minisblack")
+                fh.close()                                       # tifffile wants the name: this file object has none
+                tifffile.imwrite(temporary, array, photometric="rgb" if array.ndim == 3 else "minisblack")
             else:
                 shown = eight_bit(array, meta)
                 if ext == ".png" and array.dtype == np.uint16 and array.ndim == 2:

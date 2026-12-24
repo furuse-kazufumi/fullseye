@@ -339,6 +339,28 @@ def myself():
 # --------------------------------------------------------------------------- #
 # watching (viewer process)
 # --------------------------------------------------------------------------- #
+def processor_seconds(pid):
+    """Processor time that a process has used so far; ``None`` when that cannot be found out."""
+    if os.name == "nt":
+        ctypes, w, k = _windows_api()
+        handle = k.OpenProcess(0x1000, False, int(pid))
+        if not handle:
+            return None
+        try:
+            times = [w.FILETIME() for _ in range(4)]
+            if not k.GetProcessTimes(handle, *map(ctypes.byref, times)):
+                return None
+            return sum(t.dwHighDateTime << 32 | t.dwLowDateTime for t in times[2:]) / 1e7      # kernel and user, in 100 ns
+        finally:
+            k.CloseHandle(handle)
+    try:
+        with open("/proc/%d/stat" % int(pid), "rb") as fh:
+            parts = fh.read().rsplit(b")", 1)[1].split()
+        return (int(parts[11]) + int(parts[12])) / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError):
+        return None
+
+
 def alive(entry):
     """Does this very process (number and start time) still run? In doubt ``True``."""
     pid, start = int(entry["pid"]), entry.get("start")

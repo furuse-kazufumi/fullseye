@@ -49,13 +49,13 @@ A window has one pane today. The messages name the window and not the pane, so t
 
 KEEP = 20                                                        # results per window
 KEEP_BYTES = 512 << 20                                           # memory for the results of one window
-MESSAGE_BYTES = 1 << 30
 HEADER_BYTES = 1 << 20
 IDLE_SECONDS = 60 * 60
 WRAPPER_SECONDS = 20                                             # an unknown program that ends this soon after a call was only a wrapper
 STAY_SECONDS = 1                                                 # the process waits this long after the last conversation
 FIRST_SECONDS = 30                                               # a window may take this long to draw (busy PC, first start, fonts)
 HIDDEN_SECONDS = 4                                               # it has drawn, but Windows does not show it: then the answer says so
+MEND_SECONDS = 3                                                 # it has not drawn although it was asked: then it is shown anew
 #: Marks of the clients, always beside their names (told apart by people who do not see red and green, too).
 COLORS = ("#56B4E9", "#E69F00", "#009E73", "#CC79A7", "#F0E442", "#D55E00", "#0072B2", "#BBBBBB")
 
@@ -117,6 +117,11 @@ class QtDesktop:
     def here(self, window):
         """Bring the window to the virtual desktop on which the person is (Windows only). ``True`` when it had to come."""
         return False
+
+    def mend(self, window):
+        """Show a window anew that does not draw although it was asked several times."""
+        window.hide()
+        window.show()
 
     def redraw(self, window):
         window.repaint()
@@ -582,6 +587,11 @@ def serve(endpoint):
             self._now(index)
 
         # -- person --------------------------------------------------------------------- #
+        def seen(self):
+            """Number, name and the picture that is in the window now, for an answer about it (the person may have gone back)."""
+            text = "W%d: %s" % (self.number, self.words())
+            return text if self.index == len(self.results) - 1 else "%s, result %d of %d" % (text, self.index + 1, len(self.results))
+
         def say(self, text):
             self.note.setText(text)
             self.note.adjustSize()
@@ -591,9 +601,11 @@ def serve(endpoint):
             self.note_timer.start()
 
         def menu_at(self, position):
-            if hasattr(self.pane, "canvas") and hasattr(self.pane.canvas, "point_at"):
-                self.pane.canvas.point_at(self.pane.canvas.viewport().mapFrom(self.pane, position))
-            menu = QtWidgets.QMenu(self)
+            menu, canvas = QtWidgets.QMenu(self), getattr(self.pane, "canvas", None)
+            if hasattr(canvas, "point_at"):
+                canvas.point_at(canvas.viewport().mapFrom(self.pane, position))
+                canvas.meant = canvas.cursor                     # the menu takes the mouse away from the picture
+                menu.aboutToHide.connect(lambda: QtCore.QTimer.singleShot(0, lambda: setattr(canvas, "meant", None)))
             menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
             for action in self.pane.menu_actions():
                 menu.addSeparator() if action is None else menu.addAction(action)
@@ -728,6 +740,7 @@ def serve(endpoint):
             super().__init__()
             self.conversations, self.waiting = {}, []
             self.serial, self.used, self.warm = 0, False, False
+            self.trouble = None                                  # (time, text) of the last error that Python could give to nobody
             self.server = QtNetwork.QLocalServer(self)
             self.server.setSocketOptions(QtNetwork.QLocalServer.SocketOption.UserAccessOption)
             if os.name != "nt":
@@ -749,7 +762,7 @@ def serve(endpoint):
         def accept(self):
             while self.server.hasPendingConnections():
                 socket = self.server.nextPendingConnection()
-                state = {"parts": [], "size": 0, "need": None, "header": None}
+                state = {"parts": [], "size": 0, "need": None, "header": None, "refused": False}
                 socket.readyRead.connect(lambda s=socket, st=state: self.read(s, st))
                 socket.disconnected.connect(socket.deleteLater)
                 self.read(socket, state)
@@ -757,12 +770,14 @@ def serve(endpoint):
         def read(self, socket, state):
             while socket.bytesAvailable():
                 data = socket.readAll().data()
+                if state["refused"]:                             # the answer is out; the rest of this message is not kept
+                    continue
                 state["parts"].append(data)
                 state["size"] += len(data)
                 if state["header"] is None:
                     if b"\n" not in data:
                         if state["size"] > HEADER_BYTES:
-                            return self.reply(socket, {"error": "the message is too long"})
+                            self.refuse(socket, state, "the message is too long")
                         continue
                     whole = b"".join(state["parts"])
                     line, rest = whole.split(b"\n", 1)
@@ -770,10 +785,12 @@ def serve(endpoint):
                         state["header"] = json.loads(line)
                         state["need"] = int(state["header"].get("bytes", 0))
                     except (ValueError, AttributeError, TypeError):
-                        return self.reply(socket, {"error": "the message cannot be read"})
+                        self.refuse(socket, state, "the message cannot be read")
+                        continue
                     state["parts"], state["size"] = [rest], len(rest)
-                    if not 0 <= state["need"] <= MESSAGE_BYTES:
-                        return self.reply(socket, {"error": "the picture is too large"})
+                    if not 0 <= state["need"] <= fullseye_view.MESSAGE_BYTES:
+                        self.refuse(socket, state, "the picture is too large")
+                        continue
                 if state["size"] >= state["need"]:
                     header, body = state["header"], b"".join(state["parts"])
                     state.update(parts=[], size=0, need=None, header=None)
@@ -785,6 +802,10 @@ def serve(endpoint):
                         result = {"error": "%s: %s" % (type(exc).__name__, exc)}
                     if result is not None:
                         self.reply(socket, result)
+
+        def refuse(self, socket, state, reason):
+            state.update(refused=True, parts=[], size=0)
+            self.reply(socket, {"error": reason})
 
         def reply(self, socket, result):
             if socket.state() == QtNetwork.QLocalSocket.LocalSocketState.ConnectedState:
@@ -946,6 +967,8 @@ def serve(endpoint):
                         answer = {"shown": True, **({"covered": True} if desktop.covered(window) else {})}
                     elif drawn and late > HIDDEN_SECONDS:
                         answer = {"shown": False, "reason": reason}
+                    elif late > HIDDEN_SECONDS and self.trouble and self.trouble[0] >= job["start"]:
+                        answer = {"shown": False, "reason": "the picture could not be drawn (%s)" % self.trouble[1]}
                     elif late > FIRST_SECONDS:                   # it works on it: the picture comes, so never "not shown"
                         answer = {"shown": "opening"}
                 if answer is None:
@@ -1147,11 +1170,13 @@ def serve(endpoint):
             elif action == "zoom":
                 raise ValueError('zoom is "fit", "1:1" or a factor such as 4; at is x, y; area is x, y, width, height in pixels of the picture')
             if action == "copy":
-                chosen[0].say(chosen[0].pane.copy(header.get("what")))
-                done.append("copied %s to the clipboard" % conversation.titles(chosen[:1]))
+                note = chosen[0].pane.copy(header.get("what"))
+                chosen[0].say(note)
+                value = note.partition(": ")[2]
+                done.append("copied %s%s to the clipboard" % (value and value + " of ", chosen[0].seen()))
             if action == "save":
                 chosen[0].pane.save(header["path"])
-                done.append("saved %s" % header["path"])
+                done.append("saved %s (%s)" % (header["path"], chosen[0].seen()))
             if action not in ("place", "front", "zoom", "copy", "save"):
                 raise ValueError("unknown action %r: use %s" % (action, ", ".join(fullseye_view.ACTIONS)))
             app.processEvents()
@@ -1242,7 +1267,14 @@ def serve(endpoint):
         def look(self):
             """Close every window that nobody keeps open any more; end the process when no conversation goes on."""
             for job in self.waiting:
-                desktop.redraw(job["window"])
+                window, late = job["window"], time.monotonic() - job["start"]
+                if window.serial_shown < job["serial"] and late > job.get("mend", MEND_SECONDS):
+                    job["mend"] = late + 2 * MEND_SECONDS
+                    desktop.mend(window)
+                try:
+                    desktop.redraw(window)
+                except Exception:                                # noqa: BLE001 - this window cannot be drawn; the others go on
+                    sys.excepthook(*sys.exc_info())
             self.answer_waiting()
             for key, conversation in list(self.conversations.items()):
                 for window in list(conversation.windows.values()):
@@ -1271,6 +1303,14 @@ def serve(endpoint):
 
     del icon
     service = Service()
+
+    def trouble(kind, value, where):
+        """An error while drawing has no caller: keep it for the answer to the one who waits for the picture."""
+        text = str(value).rsplit("Error calling Python override of ", 1)[-1].partition("(): ")     # Qt repeats this for every level
+        text = " ".join((text[2] or text[0]).split())[:200]
+        service.trouble = time.monotonic(), "%s: %s" % (kind.__name__, text) if text else kind.__name__
+        sys.__excepthook__(kind, value, where)
+    sys.excepthook = trouble
     app.installEventFilter(service)
     code = app.exec()
     release(lock)
