@@ -14,6 +14,8 @@
 (5) ``with_aiming`` / ``ray_aiming`` / ``set_vignetting``: 実光線の照準とケラレ係数。三枚玉の軸上では近軸の入射瞳へ打つと瞳の縁
     217 本中 48 本が絞りで失われるが、絞りの点へ狙えば 0 本になる。ケラレ係数 VCY=0.3 は瞳の高さを 0.7 倍にし、
     ``set_vignetting`` は開口から係数を求める。
+(6) ``lens_file_drawing``: ``.zmx`` のファイルから断面図まで 1 回で。ファイルの全部の視野を 1 色ずつ描き、図の op が描く
+    物と同じ図になる。書き出しは ``format="svg"`` / ``"dxf"`` か ``path``。
 
 【真値】
 理想レンズの焦点誤差(1e-12 mm 級)、結像公式 s' = f s/(s-f) と m = -s'/s、Airy の囲みエネルギー 83.8 %、
@@ -30,6 +32,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lensfile as LF  # noqa: E402
+import lensfiledraw as LFD  # noqa: E402
 import lensimage as LI  # noqa: E402
 import optics as O  # noqa: E402
 import raytrace as RT  # noqa: E402
@@ -121,6 +124,11 @@ def main():
               % (r["field"], r4["vdy"], r4["vcx"], r4["vcy"], r["vdy"], r["vcx"], r["vcy"]))
         assert RT.ray_aiming(vig, field=r["field"])["n_lost"] == 0
         assert r["vcy"] >= r4["vcy"] - 1e-12            # 格子の方が厳しい
+    drawn = LFD.lens_file_drawing(None, format="svg")               # 同梱の三枚玉の .zmx → 断面図と SVG
+    colours = {e["layer"] for e in drawn["drawing"]["entities"] if e["layer"].startswith("RAY_F")}
+    print("lens_file_drawing: %s, 視野 %d 本を %d 色、SVG %d 文字、注記 %d 行"
+          % (drawn["drawing_op"], len(drawn["fields"]), len(colours), len(drawn["text"]), len(drawn["notes"])))
+    assert len(colours) == len(drawn["fields"]) == 3 and drawn["notes"] == []
     print("PASS")
 
 

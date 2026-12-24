@@ -165,6 +165,7 @@ import moirealign
 import gratinginterf
 import telecentric
 import optdraw
+import lensfiledraw
 import raytrace3d
 import linescan
 import pixelshift
@@ -176,6 +177,7 @@ import fourierptycho
 _MOD = {"optics": optics, "raytrace": raytrace, "lensimage": lensimage, "cavityoptics": cavityoptics, "materials": materials, "spectralrad": spectralrad, "chromconf": chromconf, "gratingspec": gratingspec, "gratinginterf": gratinginterf, "fiberoptics": fiberoptics, "temsim": temsim, "lensfile": lensfile, "lensconfig": lensconfig, "lockin": lockin, "watermedia": watermedia, "watervision": watervision, "omni360": omni360, "lensglobal": lensglobal, "lensmerit": lensmerit, "lensrender": lensrender, "lenstol": lenstol, "plenoptic": plenoptic, "lenssolve": lenssolve, "filmoptics": filmoptics, "moirealign": moirealign,
         "telecentric": telecentric,
         "optdraw": optdraw,
+        "lensfiledraw": lensfiledraw,
         "raytrace3d": raytrace3d,
         "photoelastic": photoelastic,
         "linescan": linescan,
@@ -831,6 +833,8 @@ _CATALOG = {
         ("dxf_entities", "optdraw", ["text"], "table"),
         # 2026-10-15: 折り返した系の断面図・設置図(raytrace3d の系の大域の配置を子午面に投影)
         ("noncoaxial_drawing", "optdraw", ["table"], "table"),
+        # 2026-12-24: .zmx のファイルから図まで 1 回で(lensfile.lens_file_read → 断面図・折り返した系・製作図)
+        ("lens_file_drawing", "lensfiledraw", [], "table"),
     ],
     "noncoaxial": [  # 非共軸の光学系(raytrace3d、2026-10-15): 座標の切り替え・折り返しミラー・半透鏡・傾いた平板・
         # シャインプルーフ・ゴースト。系は印つきの dict(kind "noncoaxial_system"、table)。raytrace.lens_system の処方も受ける。
