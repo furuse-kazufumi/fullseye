@@ -3782,6 +3782,14 @@ def annotate_text_path_layout(text, path, font_size=13, font_path=None, spacing=
     rows = text.split("\n")
     if not any(r for r in rows):
         raise ValueError("text is empty (only line breaks)")
+    bad = _shaping_line(text)
+    if bad is not None:
+        # 字を 1 つずつ経路に置くので、組版(libraqm)があっても並べ替え・連結はされない
+        raise ValueError(
+            f"the line {bad[:24]!r} needs complex shaping (Indic, Arabic, Hebrew, Thai, ...) or right-to-left "
+            "reordering; text along a path places one character at a time in logical order, so it cannot "
+            "draw it even where Pillow has libraqm — put the label on a straight line (text_box), or in an "
+            "SVG or HTML page")
     p = _pts(path, "path", min_n=2)
     seg = np.hypot(np.diff(p[:, 0]), np.diff(p[:, 1]))
     cum = np.concatenate([[0.0], np.cumsum(seg)])

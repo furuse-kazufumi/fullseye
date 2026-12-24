@@ -62,3 +62,12 @@ def test_a_right_to_left_palindrome_is_refused():
 def test_the_message_names_the_line(basic):
     with pytest.raises(ValueError, match="'\u05d0 cd'"):
         annotate.measure_text("ab\n\u05d0 cd", font_size=14)
+
+
+def test_text_along_a_path_is_refused_even_with_libraqm():
+    # 元から: libraqm があると断らず、字を 1 つずつ論理の順に置いていた
+    with pytest.raises(ValueError, match="one character at a time"):
+        annotate.annotate_text_path_layout("\u05d0\u05d1", [(0, 0), (300, 0)])
+    with pytest.raises(ValueError, match="one character at a time"):
+        annotate.annotate_text_path_layout("\u0915\u093f", [(0, 0), (300, 0)])
+    assert annotate.annotate_text_path_layout("ab", [(0, 0), (300, 0)])["chars"]
