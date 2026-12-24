@@ -453,6 +453,32 @@ def _near_axis_crossing(system, object_mm):
     return float(P[2] - P[1] * D[2] / D[1] - z_last)
 
 
+@pytest.mark.parametrize("ap", [28.0, 20.0])
+@pytest.mark.parametrize("aim", ["paraxial", "stop"])
+def test_collimated_launch_reaches_deep_concave_first_surface(ap, aim):
+    system = RT.lens_system([{"R": -30.0, "t": 4.0, "n": "BK7", "ap": ap},
+                             {"R": math.inf, "t": 50.0, "n": 1.0}], stop=0, aim=aim)
+    x, y = np.asarray(RT._pupil_grid(4)) * ap
+    sag = np.sqrt(30.0**2 - x*x - y*y) - 30.0
+    origins = np.column_stack((x, y, np.full_like(x, -100.0)))
+    directions = np.broadcast_to([0.0, 0.0, 1.0], origins.shape)
+    hand = RT.trace_rays(system, origins, directions)
+    assert hand["valid"].sum() == 61
+    short = RT.trace_rays(system, np.column_stack((x, y, np.full_like(x, -10.0))), directions)
+    np.testing.assert_array_equal(short["valid"], sag >= -10.0)
+
+    bundle = RT.ray_bundle(system, field=0.0, rings=4)
+    np.testing.assert_array_equal(bundle["valid"], hand["valid"])
+    np.testing.assert_allclose(bundle["stop_xy"], origins[:, :2], atol=1e-10, rtol=0)
+    np.testing.assert_allclose(bundle["points"][:, 1, 2], sag, atol=1e-10, rtol=0)
+    np.testing.assert_allclose(bundle["image_xy"], hand["points"][:, -1, :2], atol=1e-10, rtol=0)
+    np.testing.assert_allclose(bundle["opl"] + bundle["opl0"], hand["opl"] - 100.0, atol=1e-10, rtol=0)
+    np.testing.assert_array_equal(bundle["points"][sag >= -10.0, 0, 2], -10.0)
+    assert np.all(bundle["points"][sag < -10.0, 0, 2] < sag[sag < -10.0])
+    spot = RT.spot_stats(system, field=0.0, rings=4)
+    assert (spot["n_rays"], spot["n_vignetted"]) == (61, 0)
+
+
 def test_a_gap_longer_than_the_next_concave_radius_still_transmits():
     """間隔 7 mm では通り、9 mm(> |R| = 8 mm)では軸に平行な光線まで valid = False になる(ValueError も出ない)。
     裏返した C マウントの模型(絞りの前の間隔 8.79 mm、R −8.61 mm)で、全光線が落ちて見つかった。"""

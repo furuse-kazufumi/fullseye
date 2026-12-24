@@ -161,6 +161,31 @@ def test_real_rays_match_trace_rays(name):
         assert np.isnan(got[~v][:, -1, :]).all()
 
 
+@pytest.mark.parametrize("ap", [28.0, 20.0])
+@pytest.mark.parametrize("aim", ["paraxial", "stop"])
+def test_batch_launch_reaches_deep_concave_first_surface(ap, aim):
+    system = RT.lens_system([{"R": -30.0, "t": 4.0, "n": "BK7", "ap": ap},
+                             {"R": math.inf, "t": 50.0, "n": 1.0}], stop=0, aim=aim)
+    lens = G.compile_lens(system, WL, device="cpu")
+    x, y = np.asarray(RT._pupil_grid(4)) * ap
+    sag = np.sqrt(30.0**2 - x*x - y*y) - 30.0
+    origins = np.column_stack((x, y, np.full_like(x, -100.0)))
+    directions = np.broadcast_to([0.0, 0.0, 1.0], origins.shape)
+    batch = G.bundle_batch(lens, field=0.0, rings=4, opl=True, points=True)
+    assert not batch["failed"].any()
+    for i, wl in enumerate(WL):
+        hand = RT.trace_rays(system, origins, directions, wavelength_um=wl)
+        assert hand["valid"].sum() == 61
+        np.testing.assert_array_equal(batch["valid"][0, i], hand["valid"])
+        points = batch["points"][0, i].numpy()
+        np.testing.assert_allclose(points[:, 1, 2], sag, atol=1e-10, rtol=0)
+        np.testing.assert_allclose(points[:, -1, :2], hand["points"][:, -1, :2], atol=1e-10, rtol=0)
+        total = batch["opl"][0, i] + batch["opl0"][0, i]
+        np.testing.assert_allclose(total, hand["opl"] - 100.0, atol=1e-10, rtol=0)
+        np.testing.assert_array_equal(points[sag >= -10.0, 0, 2], -10.0)
+        assert np.all(points[sag < -10.0, 0, 2] < sag[sag < -10.0])
+
+
 def test_gate_detects_a_wrong_lens():
     """負の対照: 近軸の差が厳密に 0 に出るのは式が同じだからで、門が盲目だからではない。"""
     s = triplet()

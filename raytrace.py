@@ -411,8 +411,8 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
       quadratic phase ``−h²/(2f)`` at small ``h``; a first surface with a finite
       object uses that object and its Gaussian image instead), so spot, OPD and
       PSF analyses of an aberration-free lens read zero aberration. It adds no
-      Seidel terms and no dispersion, takes no mirror / conic / asph, and the
-      non-coaxial ``raytrace3d`` does not read it.
+      Seidel terms and no dispersion, takes no mirror / conic / asph, and retains
+      its power when converted by ``raytrace3d.noncoaxial_system``.
     * *stop*: index of the aperture-stop surface (default: the first surface).
       The stop's ``ap`` is the stop radius. If omitted, the smallest non-null
       aperture on any surface is used; an error is raised only if none exists.
@@ -1102,6 +1102,13 @@ def _intersect_surface(P, D, c, k, asph=(), extra=None, astig=None):
     return t
 
 
+def _surface_distance(P, D, surface, c, astig):
+    if surface.get("f") is not None:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return -P[:, 2] / D[:, 2]
+    return _intersect_surface(P, D, c, surface["k"], surface["asph"], _xtra(surface), astig)
+
+
 def _surface_normal(Q, c, k, asph=(), extra=None, astig=None):
     if asph or extra is not None or astig is not None:
         r2 = Q[:, 0] ** 2 + Q[:, 1] ** 2
@@ -1206,11 +1213,7 @@ def trace_rays(system, origins, directions, wavelength_um=None, image_mm=None):
         Dl = D @ Rm
         ideal = s.get("f") is not None
         astig = None if "zernike_sag" not in s else (*s["zernike_sag"], s["ap"])
-        if ideal:                                         # 理想レンズ: 頂点面(z=0)と交わる
-            with np.errstate(divide="ignore", invalid="ignore"):
-                t = -Pl[:, 2] / Dl[:, 2]
-        else:
-            t = _intersect_surface(Pl, Dl, c, k, s["asph"], _xtra(s), astig)
+        t = _surface_distance(Pl, Dl, s, c, astig)
         # a ray must move forward along its travel direction to reach the surface
         # (allow a tiny negative tolerance for rays already on the vertex plane)
         bad = ~np.isfinite(t) | (t < -1e-9)
@@ -1374,11 +1377,16 @@ def _launch_stop_aimed(system, px, py, field, para, pupil_fill=1.0, wavelength_u
     s3 = _R3.noncoaxial_system(sysw)
     ap = s3["records"][s3["stop"]]["ap"]
     tg = np.stack([np.asarray(px, float), np.asarray(py, float)], 1) * ap * pupil_fill
-    P, D, opl0, ok = _R3._aim(s3, tg, (0.0, float(field)))
+    P, D, opl0, ok, _ = _R3._aim_launch(s3, tg, (0.0, float(field)))
     if _pupil_at_object(system, para):
         # 追跡には有限な方向が必要。 / Supply a finite direction for rays that callers mask out.
         D[~ok] = (0.0, 0.0, 1.0)
     return P, D, opl0, ok
+
+
+def _launch_shift(hit, xp):
+    """旧始点の背後にある交点の手前へ戻す距離 / Signed launch shift to just before a hit behind the old origin."""
+    return xp.where(xp.isfinite(hit) & (hit < -1e-9), hit - 1.0, 0.0)
 
 
 def _finite_pupil_directions(origin, x, y, pupil_z):
@@ -1410,6 +1418,15 @@ def _launch(system, px, py, field, para, pupil_fill=1.0):
         z0 = min(ep_z, 0.0) - max(10.0, abs(ep_z) + 1.0)
         s = (z0 - ep_z) / D[:, 2]
         P = np.stack([X, Y, np.full(len(px), ep_z)], 1) + s[:, None] * D
+        first = _solved(system)["surfaces"][0]
+        rm = _rot(*first["tilt"])
+        off = np.array([*first["decenter"], 0.0])
+        c = 0.0 if first["R"] == INF else 1.0 / first["R"]
+        astig = (*first["zernike_sag"], first["ap"]) if "zernike_sag" in first else None
+        hit = _surface_distance((P - off) @ rm, D @ rm, first, c, astig)
+        shift = _launch_shift(hit, np)
+        move = shift != 0.0
+        P[move] += shift[move, None] * D[move]
         # common wavefront: optical path measured from the plane through the origin
         # normal to D, so all rays of the collimated beam start in phase
         opl0 = system["index_object"] * np.sum(P * D, axis=1)

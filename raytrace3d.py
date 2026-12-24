@@ -80,6 +80,7 @@ _REV = np.diag([1.0, -1.0, -1.0])
 _MAX_RECORDS = 400
 #: 像面に届いたと見なす、像面の法線方向の方向余弦の下限(これ以下は像面とほぼ平行 = 89.94° 超)。
 _MIN_DZ = 1e-3
+_APERTURE_EDGE = 1.0 + 1e-12
 _MAX_RAYS = 20000
 _KINDS = ("surface", "break", "return")
 _SURFACE_KEYS = frozenset(("type", "R", "t", "n", "k", "ap", "mirror", "decenter", "tilt", "asph",
@@ -278,10 +279,12 @@ def _break_record(s, i, recs, op):
             "label": str(s.get("label", ""))}
 
 
-def _expand(elements, wl, op):
-    """利用者の要素の列 → 素の記録(surface / break / return)の列。"""
+def _expand(elements, wl, op, starts=None):
+    """要素を展開 / Expand elements into records and optionally collect their starting indices."""
     recs = []
     for i, s in enumerate(elements):
+        if starts is not None:
+            starts.append(len(recs))
         if isinstance(s, (tuple, list)):
             keys = ("R", "t", "n", "k", "ap")
             if len(s) > len(keys):
@@ -361,7 +364,10 @@ def _expand(elements, wl, op):
 
 
 def _from_lens_system(system, op):
-    """``raytrace.lens_system`` の処方 → 素の記録。鏡の後は座標系が反転するので R・非球面・偏心 y・傾き y の符号を返す。"""
+    """``raytrace.lens_system`` の処方 → 素の記録。鏡の後は座標系が反転するので R・非球面・偏心 y・傾き y の符号を返す。
+
+    理想レンズの焦点距離を保持する / Ideal lenses retain their focal length.
+    """
     recs = []
     sign = 1.0
     system = RT._solved(system)
@@ -377,6 +383,8 @@ def _from_lens_system(system, op):
                      "n_value": s["n_value"], "ap": s["ap"], "mirror": bool(s["mirror"]), "beamsplitter": None,
                      "reflect": bool(s["mirror"]), "decenter": dec, "tilt": tilt, "coating": None,
                      "t": s["t"], "label": ""})
+        if s.get("f") is not None:
+            recs[-1]["f"] = s["f"]
         if s["mirror"]:
             sign = -sign
     return recs
@@ -424,12 +432,28 @@ def noncoaxial_system(elements=None, stop: str | int | None = None, object_mm=IN
         stop = 0 if stop is None else stop
     if isinstance(elements, dict) and "surfaces" in elements and "stop" in elements:
         source = elements
+        if object_mm == INF:
+            object_mm = source["object_mm"]
+        if wl == WL_D:
+            wl = source["wavelength_um"]
+        if index_object == 1.0:
+            index_object = source["index_object"]
+        if (object_mm, wl, index_object) != (source["object_mm"], source["wavelength_um"], source["index_object"]):
+            # 変更後の入射瞳と焦点を使う / Launch and focus must use the effective object and media.
+            source = RT._freeze_solves(source)
+            surfaces = []
+            medium = index_object
+            for row in source["surfaces"]:
+                surface = dict(row, n=medium) if row.get("f") is not None else row
+                surfaces.append(surface)
+                medium = surface["n"]
+            source = RT.lens_system(surfaces, stop=source["stop"], object_mm=object_mm, wavelength_um=wl,
+                                    index_object=index_object, image_mm=source["image_mm"], field=source["field"],
+                                    aim=source.get("aim", "paraxial"), vignetting=source.get("vignetting"),
+                                    **RT._system_extras(source))
         recs = _from_lens_system(source, op)
         if stop is None:
             stop = source["stop"]
-        object_mm = source["object_mm"]
-        wl = source["wavelength_um"]
-        index_object = source["index_object"]
         if field == (0.0, 0.0):
             field = (0.0, source["field"])
         if image_mm is None:
@@ -573,7 +597,7 @@ def _media(sysd):
         if r["kind"] != "surface":
             continue
         before[k] = n
-        if not r["reflect"]:
+        if not r["reflect"] and "f" not in r:
             if r["n"] is None:
                 raise ValueError("record %d: a refracting surface needs n" % k)
             n = RT.refractive_index(r["n"], wl)
@@ -589,11 +613,14 @@ def _nominal_path(sysd):
 # --------------------------------------------------------------------------- #
 # 追跡の核
 # --------------------------------------------------------------------------- #
-def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None, apertures=True):
+def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None, apertures=True,
+           *, stop_xy=False):
     """光線 (P, D) を経路 *path*(記録の番号・働き・向き)に沿って像面まで追う。
 
     ``raytrace.trace_rays`` と同じ演算(局所へ ``(P − o) @ R``、``_intersect_surface``、法線を入射に向けて
     反転、屈折 ``η D + (η cos i − cos t) N``・反射 ``D − 2(N·D)N``、正規化、大域へ ``Q @ Rᵀ + o``)。
+
+    ``stop_xy`` は絞りの開口判定に使う局所座標を返す。 / Return the local aperture coordinates when ``stop_xy`` is set.
     """
     if path is None:
         path = _nominal_path(sysd)
@@ -614,6 +641,7 @@ def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None
     valid = np.ones(N, bool)
     for (k, act, sense) in path:
         r = recs[k]
+        f = r.get("f")
         Rm, off = lay["poses"][k]
         c = 0.0 if r["R"] == INF else 1.0 / r["R"]
         Pl = (P - off) @ Rm
@@ -624,7 +652,7 @@ def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None
         Q = Pl + t[:, None] * Dl
         if apertures and r["ap"] is not None:
             rr = np.hypot(Q[:, 0], Q[:, 1])
-            bad |= rr > r["ap"] * (1.0 + 1e-12)
+            bad |= rr > r["ap"] * _APERTURE_EDGE
         nrm = RT._surface_normal(Q, c, r["k"], r["asph"])
         flip = np.sum(nrm * Dl, axis=1) > 0
         nrm[flip] *= -1.0
@@ -632,6 +660,12 @@ def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None
         if act == "reflect":
             Dn = Dl - 2.0 * np.sum(nrm * Dl, axis=1)[:, None] * nrm
             n_after = n_before
+        elif f is not None:
+            # 理想レンズの傾きの変化 / The ideal lens changes the transverse slope by -height/f.
+            n_after = n_before
+            dz = Dl[:, 2:3]
+            slope = Dl[:, :2] / np.abs(dz) - Q[:, :2] / f
+            Dn = np.concatenate([slope, np.where(dz >= 0.0, 1.0, -1.0)], axis=1)
         else:
             n_after = after[k] if sense > 0 else before[k]
             eta = n_before / n_after
@@ -639,8 +673,15 @@ def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None
             bad |= sin2_t > 1.0
             cos_t = np.sqrt(np.clip(1.0 - sin2_t, 0.0, None))
             Dn = eta * Dl + (eta * cos_i - cos_t)[:, None] * nrm
+        if stop_xy and k == sysd["stop"]:
+            # 開口判定と同じ局所点 / Return the local point used by the aperture test.
+            Q[~valid | bad] = np.nan
+            return Q[:, :2]
         Dn = Dn / np.linalg.norm(Dn, axis=1, keepdims=True)
         opl += n_before * np.abs(t)
+        if f is not None and act != "reflect":
+            obj = sysd["object_mm"]
+            opl += RT._ideal_phase(Pl, Dl, Q, f, n_before, -obj if k == 0 and sense > 0 and obj != INF else None)
         Pg = Q @ Rm.T + off
         Dg = Dn @ Rm.T
         valid &= ~bad
@@ -715,18 +756,46 @@ def _object_frame(sysd):
     return (F, o) if moved else None
 
 
-def _launch_xy(sysd, X, Y, field, z_ref=0.0):
+def _launch_xy(sysd, X, Y, field, z_ref=0.0, layout=None, *, rebase=False):
     """物体空間の座標系の基準面 z = z_ref の点 (X, Y) を通る光線(無限遠なら視野の方向、有限なら物点から)。
 
     物体空間の座標系は、最初の面より前に座標の切り替えがあればそれを当てたもの(照明の枝のように横から入る系)。
     無ければ大域そのもの(共軸の処方の打ち出しは raytrace と同じ数になる)。
     """
     P, D, opl0 = _launch_local(sysd, X, Y, field, z_ref)
+    object_origins = None
+    if rebase and len(P):
+        z0 = min(z_ref, 0.0) - max(10.0, abs(z_ref) + 1.0)
+        if z0 > P[0, 2]:
+            # 物点からの長い積算を避ける / Form the nearby origin from the reference-plane point.
+            object_origins = P
+            travel = (z0 - P[:, 2]) / D[:, 2]
+            P = np.column_stack((X, Y, np.full(len(X), z0)))
+            P[:, :2] += ((z0 - z_ref) / D[:, 2])[:, None] * D[:, :2]
+            opl0 = travel * float(sysd["index_object"])  # 省略した光路 / Omitted optical path.
     fr = _object_frame(sysd)
     if fr is not None:
         F, o = fr
         P = P @ F.T + o
         D = D @ F.T
+    if sysd["object_mm"] == INF or object_origins is not None:
+        lay = layout if layout is not None else _layout(sysd)
+        first = next(k for k, r in enumerate(sysd["records"]) if r["kind"] == "surface")
+        r = sysd["records"][first]
+        Rm, off = lay["poses"][first]
+        c = 0.0 if r["R"] == INF else 1.0 / r["R"]
+        t = RT._intersect_surface((P - off) @ Rm, D @ Rm, c, r["k"], r["asph"])
+        # 旧始点より手前の交点から打ち出す / Start just upstream of the hit if it lies behind the old launch point.
+        shift = RT._launch_shift(t, np)
+        move = shift != 0.0
+        P[move] += shift[move, None] * D[move]
+        opl0[move] += shift[move] * float(sysd["index_object"])
+        if object_origins is not None:
+            # 元の物点より前から追跡してはいけない / The finite ray cannot start before its object.
+            before_object = shift < -travel
+            origins = object_origins if fr is None else object_origins @ F.T + o
+            P[before_object] = origins[before_object]
+            opl0[before_object] = 0.0
     return P, D, opl0
 
 
@@ -750,24 +819,82 @@ def _launch_local(sysd, X, Y, field, z_ref=0.0):
     return P, D, opl0
 
 
-def _stop_xy(sysd, P, D, layout=None):
+def _stop_xy(sysd, P, D, layout=None, *, local=False):
     stop = sysd["stop"]
     path = [p for p in _nominal_path(sysd) if p[0] <= stop]
-    tr = _trace(sysd, P, D, path=path, layout=layout, apertures=False)    # 狙いの途中は口径で切らない
+    # 狙いの途中は口径で切らない / Ignore apertures during the solve.
+    tr = _trace(sysd, P, D, path=path, layout=layout, apertures=False, stop_xy=local)
+    if local:
+        return tr
     Rm, off = tr["layout"]["poses"][stop]
     q = (tr["points"][:, -2, :] - off) @ Rm                  # the point on the stop surface, local
     return q[:, :2]
 
 
 def _aim(sysd, targets, field, layout=None, z_ref=0.0, iters=30):
-    """各光線を絞りの局所の点 *targets* (N,2) へ狙う(ベクトル化した Newton 法、差分のヤコビアン)。"""
+    """絞りを狙う光線の始点と方向 / Return the aimed rays with their physical origins."""
+    P, D, opl0, ok, origins = _aim_launch(sysd, targets, field, layout, z_ref, iters)
+    if origins is not None:
+        return origins, D, np.zeros_like(opl0), ok
+    return P, D, opl0, ok
+
+
+def _aim_launch(sysd, targets, field, layout=None, z_ref=0.0, iters=30):
+    """Newton 法で絞りを狙い、必要なら追跡始点を移す / Aim by Newton iteration, rebasing the trace when needed."""
+    lay = layout if layout is not None else _layout(sysd)
+    mirrors = [lay["poses"][k] for k, r in enumerate(sysd["records"][:sysd["stop"]])
+               if r["kind"] == "surface" and r["reflect"]]
+    finite_object = sysd["object_mm"] != INF
+    result, usable = _aim_newton(sysd, targets, field, lay, z_ref, iters)
+    failed = ~usable & (result[3] | bool(mirrors) | finite_object)
+    origins = None
+    for rebase in (False, True) if finite_object else (False,):
+        if not np.any(failed):
+            break
+        retry, recovered = _aim_newton(sysd, np.asarray(targets)[failed], field, lay, z_ref, iters, mirrors,
+                                       retry=True, rebase=rebase)
+        replace = np.flatnonzero(failed)[recovered]
+        if rebase and len(replace):
+            # 物点を出力するために保管 / Retain the object points for the reported ray starts.
+            origins = result[0].copy()
+        for original, replacement in zip(result, retry):
+            original[replace] = replacement[recovered]
+        # 物点からの伝播で丸め誤差が残る縁だけを再試行 / Rebase rim rays that still miss after the tight solve.
+        failed[replace] = False
+        failed &= result[3]
+    return (*result, origins)
+
+
+def _trace_aimed(sysd, targets, field, layout=None, path=None):
+    """絞りを狙った光線を追跡する / Trace stop-aimed rays and report the full path from the object."""
+    P, D, opl0, ok, origins = _aim_launch(sysd, targets, field, layout)
+    tr = _trace(sysd, P, D, path=path, layout=layout)
+    if origins is not None:
+        tr["points"][:, 0] = origins
+        moved = opl0 != 0.0
+        tr["opl"][moved] += opl0[moved]
+        opl0 = np.zeros_like(opl0)
+        # ゴーストの再追跡にも実際の追跡始点を使う / Keep the numerical launch for tracing ghost paths.
+        tr["trace_origin"] = P
+    return tr, opl0, ok
+
+
+def _aim_newton(sysd, targets, field, layout, z_ref, iters, mirrors=(), *, retry=False, rebase=False):
     tg = np.asarray(targets, float)
-    ap = sysd["records"][sysd["stop"]]["ap"]
+    stop = sysd["records"][sysd["stop"]]
+    ap = stop["ap"]
     # 初期値: 絞りの点を大域へ置き、光線の向き(無限遠)か物点(有限)から基準面 z_ref へ直線で引き戻す
     #   (絞りの前の面の屈折は無視 —— 偏心した絞りでも最初の光線が絞りに当たるように)
-    lay0 = layout if layout is not None else _layout(sysd)
-    Rs, os_ = lay0["poses"][sysd["stop"]]
-    T = np.stack([tg[:, 0], tg[:, 1], np.zeros(len(tg))], 1) @ Rs.T + os_
+    Rs, os_ = layout["poses"][sysd["stop"]]
+    sag = np.zeros(len(tg))
+    if retry:
+        c = 0.0 if stop["R"] == INF else 1.0 / stop["R"]
+        sag = RT._sag(np.sum(tg * tg, axis=1), c, stop["k"], stop["asph"])
+    T = np.stack([tg[:, 0], tg[:, 1], sag], 1) @ Rs.T + os_
+    # 鏡を逆順に展開 (曲面鏡は頂点の接平面で近似) / Unfold in reverse order using each mirror's vertex plane.
+    for Rm, off in reversed(mirrors):
+        n = Rm[:, 2]
+        T -= 2.0 * ((T - off) @ n)[:, None] * n
     fr = _object_frame(sysd)
     if fr is not None:
         T = (T - fr[1]) @ fr[0]
@@ -777,22 +904,25 @@ def _aim(sysd, targets, field, layout=None, z_ref=0.0, iters=30):
         X, Y = T[:, 0] + s0 * d[0], T[:, 1] + s0 * d[1]
     else:
         P0 = _object_point(sysd, *field)
-        u = (z_ref - P0[2]) / (T[:, 2] - P0[2])
-        X, Y = P0[0] + u * (T[:, 0] - P0[0]), P0[1] + u * (T[:, 1] - P0[1])
+        origin = T if retry else P0
+        u = (z_ref - origin[..., 2]) / (T[:, 2] - P0[2])
+        X, Y = (origin[..., :2] + u[:, None] * (T[:, :2] - P0[:2])).T
     h = 1e-5 * max(ap, 1.0)
+    goal = 1e-13 * ap if retry else 1e-11 * max(ap, 1.0)
     ok = np.ones(len(X), bool)
     for _ in range(iters):
-        P, D, _ = _launch_xy(sysd, X, Y, field, z_ref)
-        q = _stop_xy(sysd, P, D, layout)
+        P, D, _ = _launch_xy(sysd, X, Y, field, z_ref, layout, rebase=rebase)
+        q = _stop_xy(sysd, P, D, layout, local=retry)
         e = q - tg
         fin = np.all(np.isfinite(e), 1)
         ok &= fin
-        if np.all(np.abs(e[ok]) < 1e-11 * max(ap, 1.0)):
+        converged = np.all(np.abs(e) < goal, axis=1)
+        if np.all(converged[ok]):
             break
-        P1, D1, _ = _launch_xy(sysd, X + h, Y, field, z_ref)
-        P2, D2, _ = _launch_xy(sysd, X, Y + h, field, z_ref)
-        qx = _stop_xy(sysd, P1, D1, layout)
-        qy = _stop_xy(sysd, P2, D2, layout)
+        P1, D1, _ = _launch_xy(sysd, X + h, Y, field, z_ref, layout, rebase=rebase)
+        P2, D2, _ = _launch_xy(sysd, X, Y + h, field, z_ref, layout, rebase=rebase)
+        qx = _stop_xy(sysd, P1, D1, layout, local=retry)
+        qy = _stop_xy(sysd, P2, D2, layout, local=retry)
         a, b = (qx[:, 0] - q[:, 0]) / h, (qy[:, 0] - q[:, 0]) / h
         c, d = (qx[:, 1] - q[:, 1]) / h, (qy[:, 1] - q[:, 1]) / h
         det = a * d - b * c
@@ -800,42 +930,78 @@ def _aim(sysd, targets, field, layout=None, z_ref=0.0, iters=30):
             sx = (d * e[:, 0] - b * e[:, 1]) / det
             sy = (-c * e[:, 0] + a * e[:, 1]) / det
         good = np.isfinite(sx) & np.isfinite(sy)
-        ok &= good
-        X = np.where(good, X - sx, X)
-        Y = np.where(good, Y - sy, Y)
-    P, D, opl0 = _launch_xy(sysd, X, Y, field, z_ref)
-    q = _stop_xy(sysd, P, D, layout)
-    ok &= np.all(np.isfinite(q), 1) & (np.hypot(*(q - tg).T) < 1e-6 * max(ap, 1.0))
-    return P, D, opl0, ok
+        if retry:
+            # 無効な Newton ステップを縮めて再試行 / Backtrack when a trial step loses the stop.
+            active = np.flatnonzero(ok & good & ~converged)
+            for _ in range(8):
+                if not len(active):
+                    break
+                p, v, _ = _launch_xy(sysd, X[active] - sx[active], Y[active] - sy[active],
+                                     field, z_ref, layout, rebase=rebase)
+                lost = ~np.all(np.isfinite(_stop_xy(sysd, p, v, layout, local=True)), axis=1)
+                active = active[lost]
+                sx[active] *= 0.5
+                sy[active] *= 0.5
+            good[active] = False
+        ok &= good | (retry & converged)
+        step = good & ~(retry & converged)
+        X = np.where(step, X - sx, X)
+        Y = np.where(step, Y - sy, Y)
+    P, D, opl0 = _launch_xy(sysd, X, Y, field, z_ref, layout, rebase=rebase)
+    q = _stop_xy(sysd, P, D, layout, local=True)
+    residual = np.hypot(*(q - tg).T)
+    ok &= np.all(np.isfinite(q), 1) & (residual < 1e-6 * max(ap, 1.0))
+    # 開口端は追跡の許容差で照準する / Aim at the rim within the trace's aperture tolerance.
+    edge = ap * _APERTURE_EDGE
+    tolerance = edge - ap
+    radius = np.hypot(*tg.T)
+    rim = np.abs(radius - ap) <= tolerance
+    fits = (radius > edge) | (np.hypot(*q.T) <= edge)
+    usable = ok & fits & (~rim | (residual <= tolerance))
+    return (P, D, opl0, ok), usable
 
 
 def _pupil(rings, kind="hexapolar"):
     return RT._pupil_grid(rings, kind)
 
 
-def _bundle(sysd, field, rings=6, pupil_fill=1.0, kind="hexapolar", path=None, image_mm=None):
-    """視野 *field* の瞳を満たす束。共軸の処方から作った系は ``raytrace`` の打ち出し(近軸の入射瞳 + 主光線の補正)と
-    同じ光線を、それ以外は絞りの点を 1 本ずつ狙った光線を出す。"""
+def _bundle(sysd, field, rings=6, pupil_fill=1.0, kind="hexapolar", path=None, image_mm=None,
+            *, report_object_start=False):
+    """視野の瞳を満たす束 / A pupil-filling bundle using the source's aiming mode for converted prescriptions."""
     px, py = _pupil(rings, kind)
     src = sysd["source"]
     lay = _layout(sysd, image_mm)
+    vig = None
     if src is not None and field[0] == 0.0 and src["object_mm"] == sysd["object_mm"] and \
             sysd["object_tilt"] == (0.0, 0.0):
         para = RT._para_at(src)
-        dpx, dpy = RT._chief_offset(src, field[1], para)
-        P, D, opl0 = RT._launch(src, px + dpx, py + dpy, field[1], para, pupil_fill)
-        ok = np.ones(len(px), bool)
+        vig = RT._vig_at(src, field[1])
+        qx, qy = px, py
+        if vig is not None:
+            qx, qy = RT._vig_forward(px, py, vig)
+            # ケラレ補正なしの主光線を末尾に足す / Append the unvignetted chief ray.
+            qx, qy = np.append(qx, 0.0), np.append(qy, 0.0)
+        P, D, opl0, ok, _ = RT._launch_pupil(src, qx, qy, field[1], para, pupil_fill, None,
+                                             RT._resolve_aim(src, None))
+        tr = _trace(sysd, P, D, path=path, layout=lay)
+        if report_object_start and sysd["object_mm"] != INF:
+            # 有限物体の移動した追跡始点だけを物点に戻す / Report the object point for rebased finite rays.
+            tr["points"][opl0 != 0.0, 0] = _object_point(sysd, *field)
     else:
         ap = sysd["records"][sysd["stop"]]["ap"]
         tg = np.stack([px, py], 1) * ap * pupil_fill
-        P, D, opl0, ok = _aim(sysd, tg, field, layout=lay)
-    tr = _trace(sysd, P, D, path=path, layout=lay)
+        tr, opl0, ok = _trace_aimed(sysd, tg, field, layout=lay, path=path)
     tr["valid"] &= ok
     loc = tr["image_local"].copy()
     loc[~tr["valid"]] = np.nan
-    ic = int(np.argmin(px * px + py * py))
-    tr.update({"pupil": np.stack([px, py], 1), "opl0": opl0, "chief_index": ic, "image_xy": loc[:, :2],
-               "chief_xy": loc[ic, :2].copy(), "field": tuple(field)})
+    ic = -1 if vig is not None else int(np.argmin(px * px + py * py))
+    chief_points, chief_xy = tr["points"][ic], loc[ic, :2].copy()
+    if vig is not None:
+        for key in ("points", "dirs", "opl", "valid", "image_local"):
+            tr[key] = tr[key][:-1]
+        loc, opl0 = loc[:-1], opl0[:-1]
+    tr.update({"pupil": np.stack([px, py], 1), "opl0": opl0, "image_xy": loc[:, :2],
+               "chief_xy": chief_xy, "chief_points": chief_points, "field": tuple(field)})
     return tr
 
 
@@ -860,7 +1026,7 @@ def _axis_jacobians(sysd, field=(0.0, 0.0), h=1e-4):
     lay = _layout(sysd)
     X = np.array([h, -h, 0.0, 0.0, 0.0])
     Y = np.array([0.0, 0.0, h, -h, 0.0])
-    P, D, _ = _launch_xy(sysd, X, Y, field, 0.0)
+    P, D, _ = _launch_xy(sysd, X, Y, field, 0.0, lay)
     q = _stop_xy(sysd, P, D, lay)
     tr = _trace(sysd, P, D, layout=lay, apertures=False)
     Do = tr["dirs"][:, -1, :]
@@ -1013,10 +1179,9 @@ def noncoaxial_trace(system, fields=None, rings=4, pupil_fill=1.0, branch: str |
         raise ValueError("%s: pupil_fill must be <= 1" % op)
     out = []
     for f in _fields(sysd, fields, op):
-        b = _bundle(sysd, f, rings=rings, pupil_fill=pf)
-        ic = b["chief_index"]
+        b = _bundle(sysd, f, rings=rings, pupil_fill=pf, report_object_start=True)
         out.append({"field": list(f), "image_xy": b["image_xy"], "valid": b["valid"],
-                    "points": b["points"], "chief": {"points": b["points"][ic], "image_xy": b["chief_xy"]},
+                    "points": b["points"], "chief": {"points": b["chief_points"], "image_xy": b["chief_xy"]},
                     "n_vignetted": int((~b["valid"]).sum()), "n_rays": int(b["valid"].sum())})
     return {"fields": out, "image_mm": _layout(sysd)["image_mm"], "stop": sysd["stop"]}
 
@@ -1050,14 +1215,13 @@ def _chief(sysd, f, layout=None, path=None):
     if sysd["source"] is not None and f[0] == 0.0 and sysd["object_tilt"] == (0.0, 0.0):
         src = sysd["source"]
         para = RT._para_at(src)
-        dpx, dpy = RT._chief_offset(src, f[1], para)
-        P, D, _ = RT._launch(src, np.array([dpx]), np.array([dpy]), f[1], para)
-    else:
-        P, D, _, ok = _aim(sysd, np.zeros((1, 2)), f, layout=layout)
+        P, D, _, ok, _ = RT._launch_pupil(src, [0.0], [0.0], f[1], para, 1.0, None, RT._resolve_aim(src, None))
         if not ok[0]:
             return None
-    tr = _trace(sysd, P, D, path=path, layout=layout)
-    if not tr["valid"][0]:
+        tr = _trace(sysd, P, D, path=path, layout=layout)
+    else:
+        tr, _, ok = _trace_aimed(sysd, np.zeros((1, 2)), f, layout=layout, path=path)
+    if not (ok[0] and tr["valid"][0]):
         return None
     return tr
 
@@ -1106,17 +1270,30 @@ def _with_branch(sysd, branch, op):
     has = els is not None and any(isinstance(e, dict) and e.get("beamsplitter") is not None for e in els)
     if not has:
         raise ValueError("%s: the system has no beamsplitter" % op)
+    stop = sysd["stop_arg"]
+    starts = None
+    if isinstance(stop, (int, np.integer)):
+        starts = []
+        _expand(els, sysd["wavelength_um"], op, starts=starts)
     new = []
-    for e in els:
+    for i, e in enumerate(els):
         if isinstance(e, dict) and e.get("beamsplitter") is not None:
             e = dict(e)
             if e.get("type", "surface") == "plate":
+                if starts is not None and e.get("branch", "transmit") != branch:
+                    # 裏面の増減を反映 / Only a plate's back face is inserted or removed.
+                    back = starts[i] + 2
+                    if branch == "reflect" and sysd["stop"] == back:
+                        raise ValueError("%s: stop record %d is a plate back face absent from the reflect branch"
+                                         % (op, back))
+                    if sysd["stop"] >= back:
+                        stop += 1 if branch == "transmit" else -1
                 e["branch"] = branch
             else:
                 bs = e["beamsplitter"]
                 e["beamsplitter"] = dict(bs, branch=branch) if isinstance(bs, dict) else {"R": bs, "branch": branch}
         new.append(e)
-    return noncoaxial_system(new, stop=sysd["stop_arg"], object_mm=sysd["object_mm"], wavelength_um=sysd["wavelength_um"],
+    return noncoaxial_system(new, stop=stop, object_mm=sysd["object_mm"], wavelength_um=sysd["wavelength_um"],
                     index_object=sysd["index_object_arg"], field=sysd["field"], image_mm=sysd["image_mm_arg"],
                     image_tilt=sysd["image_tilt"], object_tilt=sysd["object_tilt"])
 
@@ -1305,7 +1482,7 @@ def _foci(sysd, f, rel=0.01):
     res = []
     for h in (rel * ap, 2.0 * rel * ap):
         tg = np.array([[0.0, h], [0.0, -h], [h, 0.0], [-h, 0.0]])
-        P, D, _, ok = _aim(sysd, tg, f, layout=lay)
+        P, D, _, ok, _ = _aim_launch(sysd, tg, f, layout=lay)
         if not np.all(ok):
             return None
         tr = _trace(sysd, P, D, layout=lay)
@@ -1525,7 +1702,7 @@ def ghost_analysis(system, coatings=None, field=None, rings=6, pupil_fill=0.98, 
     nom = _nominal_path(sysd)
     e_img = _path_energy(sysd, nom, Rk)
     base = _bundle(sysd, f, rings=int(rings), pupil_fill=pf)
-    P0, D0 = base["points"][:, 0, :], base["dirs"][:, 0, :]
+    P0, D0 = base.get("trace_origin", base["points"][:, 0]), base["dirs"][:, 0, :]
     ok0 = base["valid"].copy()
     Fi = lay["image_plane"]                     # 傾いた像面の基底(xy と同じ座標系で法線方向の進みを測る)
     Jn = _jacobian(sysd, f, nom, lay)
@@ -1586,7 +1763,7 @@ def _jacobian(sysd, f, path, lay, h=None):
             dpx, dpy = RT._chief_offset(src, ff[1], para)
             P, D, _ = RT._launch(src, np.array([dpx]), np.array([dpy]), ff[1], para)
         else:
-            P, D, _, ok = _aim(sysd, np.zeros((1, 2)), ff, layout=lay)
+            P, D, _, ok, _ = _aim_launch(sysd, np.zeros((1, 2)), ff, layout=lay)
             if not ok[0]:
                 return None
         tr = _trace(sysd, P, D, path=path, layout=lay)
@@ -1620,7 +1797,9 @@ def ghost_path(system, i=None, j=None, field=None, rings=3, pupil_fill=0.98):
     base = _bundle(sysd, f, rings=int(rings), pupil_fill=_num(pupil_fill, "pupil_fill", op, positive=True))
     ok = base["valid"]
     steps = _ghost_steps(sysd, i, j)
-    tr = _trace(sysd, base["points"][ok, 0, :], base["dirs"][ok, 0, :], path=steps)
+    P0 = base.get("trace_origin", base["points"][:, 0])
+    tr = _trace(sysd, P0[ok], base["dirs"][ok, 0, :], path=steps)
+    tr["points"][:, 0] = base["points"][ok, 0]
     return {"i": i, "j": j, "steps": [list(s) for s in steps], "points": tr["points"], "valid": tr["valid"],
             "image_xy": tr["image_local"][:, :2], "field": list(f)}
 
@@ -1644,6 +1823,7 @@ def ghost_image(system, coatings=None, field=None, size=128, extent_mm=None, rin
     ga = ghost_analysis(sysd, coatings=coatings, field=f, rings=3)
     lay = _layout(sysd)
     base = _bundle(sysd, f, rings=int(rings), pupil_fill=0.98)
+    P0 = base.get("trace_origin", base["points"][:, 0])
     ok = base["valid"]
     c = base["chief_xy"]
     if extent_mm is None:
@@ -1665,7 +1845,7 @@ def ghost_image(system, coatings=None, field=None, size=128, extent_mm=None, rin
     add(base["image_xy"][ok], 1.0 / nray)
     peak = img.max()
     for g in ga["ghosts"]:
-        tr = _trace(sysd, base["points"][ok, 0, :], base["dirs"][ok, 0, :], path=_ghost_steps(sysd, g["i"], g["j"]),
+        tr = _trace(sysd, P0[ok], base["dirs"][ok, 0, :], path=_ghost_steps(sysd, g["i"], g["j"]),
                     layout=lay)
         add(tr["image_local"][tr["valid"], :2], g["energy_ratio"] / nray)
     out = img / peak if peak > 0 else img
