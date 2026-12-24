@@ -3,9 +3,11 @@
 
 import math
 
+import numpy as np
 import pytest
 
-from test_mcp_ledger_params import _result, catalog, store
+from studio import parse_ledger_param
+from test_mcp_ledger_params import _result, _spec, catalog, store
 from test_mcp_parameter_ledger_regressions import _sellmeier
 
 
@@ -51,3 +53,27 @@ def test_isolated_optics_preserves_abbe_pairs(catalog, store, op, parameter, ind
     median_index = 1.62
     stages = [{"op": op, "params": {parameter: [median_index, 36.0]}}]
     assert _result(catalog, store, stages)[index_key] == pytest.approx(median_index, abs=1e-6)
+
+
+@pytest.mark.parametrize("medium, index", [(1.4, 1.4), ([1.62, 36.0], 1.62), ("N-BK7", None)])
+def test_the_medium_behind_a_surface_is_a_number_a_pair_or_a_name(catalog, store, medium, index):
+    result = _result(catalog, store, [{"op": "surface_reflectance", "params": {"n_after": medium}}])
+    if index is None:
+        index = _sellmeier(0.58756, [1.03961212, 0.231792344, 1.01046945], [0.00600069867, 0.0200179144, 103.560653])
+    assert result["n_after"] == pytest.approx(index, abs=1e-6)
+    # 空気からの垂直入射 / Fresnel at normal incidence from air.
+    assert result["R"] == pytest.approx(((index - 1.0) / (index + 1.0))**2, abs=1e-7)
+
+
+def test_a_prism_takes_its_index_as_a_number(catalog, store):
+    handle = store.put(np.array([550.0]), sort="signal", provenance=[])["handle"]
+    got = _result(catalog, store, [{"op": "prism_min_deviation_deg", "inputs": [handle], "params": {"glass": 1.5}}])
+    # 頂角 60°: 2 asin(1.5 sin 30°) − 60° / Minimum deviation of a 60 degree prism.
+    assert np.asarray(got).ravel()[0] == pytest.approx(2.0 * math.degrees(math.asin(0.75)) - 60.0, abs=1e-9)
+
+
+@pytest.mark.parametrize("op, parameter", [("surface_reflectance", "n_after"), ("prism_min_deviation_deg", "glass"),
+                                           ("chromatic_confocal_spectrum", "substrate")])
+@pytest.mark.parametrize("text, value", [("1.5", 1.5), ("SILICA", "SILICA")])
+def test_the_studio_form_reads_a_number_or_a_name(op, parameter, text, value):
+    assert parse_ledger_param(_spec(op, parameter), text) == value

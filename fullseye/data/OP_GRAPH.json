@@ -55910,8 +55910,8 @@
         },
         {
           "name": "glass",
-          "type": "text",
-          "kind": "text",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -73620,7 +73620,7 @@
         },
         {
           "name": "substrate",
-          "type": "unannotated",
+          "type": "float | str",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -89111,8 +89111,8 @@
         },
         {
           "name": "n_after",
-          "type": "text",
-          "kind": "text",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",

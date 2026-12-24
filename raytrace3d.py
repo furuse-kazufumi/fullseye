@@ -1499,7 +1499,8 @@ def _foci(sysd, f, rel=0.01):
 
 
 def surface_reflectance(n_before: float | tuple[float, float] | str = 1.0,
-                        n_after="BK7", coating=None, wavelength_um=WL_D, angle_deg=0.0):
+                        n_after: float | tuple[float, float] | str = "BK7",
+                        coating=None, wavelength_um=WL_D, angle_deg=0.0):
     """Residual reflectance of one surface from the material table and its coating (``table``).
 
     *n_before* / *n_after*: the media (index, ``(nd, vd)``, a glass / material name). *coating*: None or

@@ -53451,7 +53451,7 @@
     },
     {
      "name": "glass",
-     "kind": "text",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": "N-BK7"
@@ -72374,7 +72374,7 @@
     },
     {
      "name": "n_after",
-     "kind": "text",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": "BK7"
