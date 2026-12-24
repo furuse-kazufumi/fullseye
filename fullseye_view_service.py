@@ -1068,12 +1068,17 @@ def serve(endpoint):
             return self.news(conversation, answer)
 
         def grab(self, conversation, header):
-            """For tests on the platform "offscreen": what the window shows, as a PNG in base64."""
+            """For tests on the platform "offscreen": what the window shows (its drawing area, or the *whole* window), as a PNG in base64.
+
+            The window is photographed, not the drawing area alone: that one would also draw itself while it is hidden in the window."""
             window = self.pick(conversation, header.get("window") or "main")[0]
-            what = window if header.get("whole") else window.pane.canvas.viewport()
+            part = window.rect()
+            if not header.get("whole"):
+                canvas = window.pane.canvas.viewport()
+                part = QtCore.QRect(canvas.mapTo(window, QtCore.QPoint(0, 0)), canvas.size())
             space = QtCore.QBuffer()
             space.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
-            what.grab().toImage().save(space, "PNG")
+            window.grab(part).toImage().save(space, "PNG")
             return {"png": bytes(space.data().toBase64()).decode("ascii"), "facts": window.facts(desktop.screens()),
                     "strip": [window.strip.item(i).toolTip() for i in range(window.strip.count())]}
 
