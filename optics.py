@@ -2526,12 +2526,28 @@ def _stokes_pol_norm(s1, s2, s3):
 def _stokes_rel_tol(s) -> float:
     """度合 DoP <= 1 の検査に許す相対の丸め: 1e-9 に、入力の精度の 8 ε を足す(float32 は約 1e-6)。
     float32 で丸めた完全偏光の Stokes ベクトルの約半分を断っていた(OPEX、相対の丸めは約 6e-8)。"""
+    return 1e-9 + 8.0 * max(_input_eps(s) - float(np.finfo(np.float64).eps), 0.0)
+
+
+def _input_eps(s) -> float:
+    """The machine epsilon of the coarsest float the caller handed over: a numpy array or scalar, a torch tensor
+    (its dtype is not a numpy dtype), or a list / tuple of numpy floats (R123_OPEX-4). 0 when nothing says (Python
+    floats, ints): a value that was rounded to float32 and then widened carries no mark of it."""
     dt = getattr(s, "dtype", None)
-    try:
-        eps = float(np.finfo(dt).eps) if dt is not None and np.issubdtype(dt, np.floating) else 0.0
-    except TypeError:
-        eps = 0.0
-    return 1e-9 + 8.0 * max(eps - float(np.finfo(np.float64).eps), 0.0)
+    if dt is not None:
+        try:
+            if np.issubdtype(dt, np.floating):
+                return float(np.finfo(dt).eps)
+            return 0.0
+        except TypeError:
+            name = str(dt).rsplit(".", 1)[-1]                    # torch.float32 -> "float32"
+            try:
+                return float(np.finfo(np.dtype(name)).eps) if np.issubdtype(np.dtype(name), np.floating) else 0.0
+            except TypeError:
+                return 0.0
+    if isinstance(s, (list, tuple)):
+        return max((_input_eps(v) for v in s), default=0.0)
+    return 0.0
 
 
 def _require_stokes(s, op: str, name: str = "stokes") -> np.ndarray:

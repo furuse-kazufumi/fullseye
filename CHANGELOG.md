@@ -13,10 +13,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   `depth_of_field`, `relative_illumination`, `gaussian_beam`, `abcd_matrix`, `abcd_trace`,
   `mtf_diffraction`, `jones_element`, `jones_apply`, `stokes_from_jones`, `mueller_apply` and
   `stokes_analyze`).
-- `optics.stokes_analyze`, `optics.mueller_apply` and the batch versions in `polar_gpu` refused about
-  half of the fully polarised float32 Stokes vectors, because the degree-of-polarisation check allowed
-  a relative 1e-9 while float32 rounds at about 6e-8. The allowance now follows the precision of the
-  input (8 machine epsilons on top of 1e-9), so float64 input is judged as before.
+- `optics.stokes_analyze`, `optics.mueller_apply` and `polar_gpu.mueller_chain_apply` (with its default
+  dtype) refused about half of the fully polarised float32 Stokes vectors, because the
+  degree-of-polarisation check allowed a relative 1e-9 while float32 rounds at about 6e-8. The allowance
+  now follows the precision of the caller's input: 8 machine epsilons on top of 1e-9 for float32 (a numpy
+  array or scalar, a torch tensor, or a list of numpy floats). Float64 input, Python lists of floats and
+  float32 values already widened to float64 are judged at 1e-9 as before, whatever dtype
+  `mueller_chain_apply` computes in.
+- The `polar_gpu` batch checks on float32 tensors measured the polarised part with squares that
+  underflow below about 1e-19 and overflow above about 1.8e19, so DoP = 2 was accepted and fully
+  polarised light read dop 0 at small intensity, and every fully polarised vector was refused at large
+  intensity. The safe range now follows the tensor's precision.
 
 ## 1.3.1 — 2026-12-21
 
