@@ -69,3 +69,17 @@ def test_surface_leaders_go_around_the_rays_when_a_farther_place_is_free():
             if str(e.get("tag", "")).startswith("leader:"):
                 a, b = e["points"][0], e["points"][-1]
                 assert not any(OD._segs_cross(a, b, c, f) for c, f in rays), (rot, e["tag"])
+
+
+def test_the_segment_prefilter_keeps_every_segment_that_can_touch_the_box():
+    # R102_FOLDED-6: 当たり判定の前ふるいは結果を変えない(外接矩形が離れた線だけを外す)
+    import numpy as np
+    rng = np.random.default_rng(20261224)
+    for _ in range(200):
+        segs = [(list(rng.uniform(0, 50, 2)), list(rng.uniform(0, 50, 2))) for _ in range(40)]
+        e = _text(list(rng.uniform(5, 40, 2)), "Lens 3", "label:x")
+        e["angle"] = float(rng.uniform(0, 360))
+        box = OD._text_box(e, -0.15 * 3.5)
+        full = [s for s in segs if OD._seg_hits_poly(s[0], s[1], box)]
+        near = [s for s in OD._segs_near(segs, box) if OD._seg_hits_poly(s[0], s[1], box)]
+        assert full == near

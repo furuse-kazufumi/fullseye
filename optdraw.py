@@ -2087,7 +2087,19 @@ def _text_conflicts(e, q, others, segs, frame, clearance, gap):
         if _sat_depth(grown, r) > 0.0:
             return True
     outer = _text_box(e, -clearance * h)
-    return any(_seg_hits_poly(a, b, outer) for a, b in segs)
+    return any(_seg_hits_poly(a, b, outer) for a, b in _segs_near(segs, outer))
+
+
+def _segs_near(segs, poly):
+    """*segs* のうち、外接する矩形が多角形 *poly* の外接矩形と重なる線(それ以外は *poly* に触れ得ない)。"""
+    if len(segs) < 16:
+        return segs
+    s = np.asarray(segs, float).reshape(len(segs), 4)
+    lo = poly.min(axis=0)
+    hi = poly.max(axis=0)
+    keep = ((np.maximum(s[:, 0], s[:, 2]) >= lo[0]) & (np.minimum(s[:, 0], s[:, 2]) <= hi[0])
+            & (np.maximum(s[:, 1], s[:, 3]) >= lo[1]) & (np.minimum(s[:, 1], s[:, 3]) <= hi[1]))
+    return [segs[i] for i in np.flatnonzero(keep)]
 
 
 def _text_collides(e, q, others, segs, frame, line_clear):
@@ -2099,7 +2111,7 @@ def _text_collides(e, q, others, segs, frame, line_clear):
     if any(_sat_depth(q, r) > 0.0 for r in others):
         return True
     inner = _text_box(e, line_clear * float(e["height"]))
-    return any(_seg_hits_poly(a, b, inner) for a, b in segs)
+    return any(_seg_hits_poly(a, b, inner) for a, b in _segs_near(segs, inner))
 
 
 def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.2, clearance=0.15,
