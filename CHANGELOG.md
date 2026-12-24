@@ -137,7 +137,10 @@ lists 880.
   tolerances, object-side and bi-telecentric lenses, a fold mirror, a periscope, an epi
   beamsplitter, Scheimpflug, an off-axis parabola and machine-vision setups). The examples come from
   the calls of the PoCs. `tests/test_op_examples_2026_12_22.py` runs every one in a fresh process.
-  More families follow in the next patch releases.
+  More families follow in the next patch releases. The second family is twelve optics ops with 24
+  examples: `thin_lens`, `depth_of_field`, `relative_illumination`, `gaussian_beam`, `abcd_matrix`,
+  `abcd_trace`, `mtf_diffraction`, `jones_element`, `jones_apply`, `stokes_from_jones`,
+  `mueller_apply` and `stokes_analyze`.
 - Writing them found that the two prescriptions of `linescan.linescan_lens_example` (`"linescan"`,
   `"cmount"`) have a negative edge thickness on their first element at the clear aperture and on
   their third element at the default outer diameter, so the drawing ops refuse them (ValueError, as they should); they have no drawing example. To be fixed in a patch

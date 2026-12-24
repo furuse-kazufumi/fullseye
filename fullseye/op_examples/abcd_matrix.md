@@ -21,10 +21,10 @@ assert abs(-1.0 / M[1, 0] - f) < 1e-9
 assert abs(M[0, 0] * M[1, 1] - M[0, 1] * M[1, 0] - 1.0) < 1e-12    # 同じ媒質の中なので det = 1
 ```
 
-## 4f 系はフーリエ変換の行列 / A 4f arrangement is the Fourier-transform matrix
+## f・レンズ・f(2f 系)はフーリエ変換の行列 / An f-lens-f (2f) arrangement is the Fourier-transform matrix
 
-やりたいこと: 4f 系はフーリエ変換の行列。`abcd_matrix` を使う走る例(コピーしてそのまま動く)。
-Task: A 4f arrangement is the Fourier-transform matrix with `abcd_matrix` (runnable as is).
+やりたいこと: f・レンズ・f(2f 系)はフーリエ変換の行列。`abcd_matrix` を使う走る例(コピーしてそのまま動く)。
+Task: An f-lens-f (2f) arrangement is the Fourier-transform matrix with `abcd_matrix` (runnable as is).
 
 ```python
 import numpy as np

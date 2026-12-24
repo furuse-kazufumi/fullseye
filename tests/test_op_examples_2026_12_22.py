@@ -20,7 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 PAGES = ROOT / "fullseye" / "op_examples"
 BLOCK = re.compile(r"^## (.+?)\r?\n\r?\n(?:[^\r\n]*\r?\n)*?```python\r?\n(.*?)```", re.S | re.M)
 #: floor of the count: a parser that silently matches nothing must not pass (gate blind spot: an empty set).
-MIN_EXAMPLES = 28
+MIN_EXAMPLES = 52
 
 
 def _examples():

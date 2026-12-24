@@ -2,7 +2,7 @@
 
 op: `optics.stokes_from_jones` · 例 2 本 / 2 examples
 
-`S0 = |Ex|²+|Ey|²`・`S1 = |Ex|²-|Ey|²`・`S2 = 2 Re(Ex Ey*)`・`S3 = 2 Im(Ex Ey*)`。この慣例では `[1, -i]/√2` が `S3 = +1`(右回り)。
+`S0 = |Ex|²+|Ey|²`・`S1 = |Ex|²-|Ey|²`・`S2 = 2 Re(Ex Ey*)`・`S3 = 2 Im(Ex Ey*)`。この慣例では `[1, -i]/√2` が `S3 = +1`(右回り)。右回りは y が上向きの座標での呼び名で、画像(+y が下向き)に表示すると、受け手のカメラから見て反時計回りに回る(docstring の「What the sign means on an image」)。
 
 ## 45° の直線偏光 / Linear polarization at 45 degrees
 
