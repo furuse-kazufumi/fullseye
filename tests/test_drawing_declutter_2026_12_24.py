@@ -94,3 +94,48 @@ def test_surface_names_that_fall_back_stay_out_of_the_ray_bundle():
         for e in d["entities"]:
             if e["type"] == "text" and str(e.get("tag", "")).startswith("label:"):
                 assert not OD._in_bundle(OD._text_box(e), bundles), (args, e["text"])
+
+
+def _vision(kind, R, H, WD):
+    import optscene as OS
+    sensor = OS.sensor_spec(pixel_um=3.45, resolution=(1024, 768))
+    lens = OS.lens_spec(focal_mm=25.0, f_number=4.0, working_distance_mm=WD)
+    return OD.vision_setup_drawing(OS.vision_layout(sensor, lens, [OS.light_spec(kind, radius_mm=R, height_mm=H, n=12)]))
+
+
+def test_blocked_angle_values_are_still_placed_when_no_link_is_clear():
+    # R103-1: 弧から数字への線がほかの文字を横切る時も、置けた数字を断らない(線を引かずに最後の手段で置く)
+    for args in (("bar", 10, 40, 500), ("ring", 10, 20, 500), ("ring", 10, 100, 500), ("bar", 75, 60, 150)):
+        out = OD.drawing_declutter(_vision(*args), tags=("dim:",))
+        assert out["meta"]["declutter"]["unplaced"] == [], args
+
+
+def test_an_angle_value_does_not_sit_on_its_own_extended_arc():
+    # R103-3: 弧を延ばした位置で、数字が延ばした自分の弧に重なっていた
+    for args in (("ring", 10, 90, 480), ("ring", 15, 120, 400), ("ring", 15, 120, 250)):
+        out = OD.drawing_declutter(_vision(*args), tags=("dim:",))
+        for e in out["entities"]:
+            if e["type"] != "text" or not str(e.get("tag", "")).startswith("dim:"):
+                continue
+            q = OD._text_box(e)
+            for f in out["entities"]:
+                if f is not e and f.get("tag") == e["tag"] and f["type"] == "arc":
+                    assert not any(OD._seg_hits_poly(a, b, q) for a, b in OD._segments(f)), (args, e["text"])
+
+
+def test_an_angle_value_nearer_another_dimension_line_gets_a_link():
+    # R103-6: 弧を延ばして届く位置で、角度の数字がほかの寸法線(半径)のすぐ上にあり、その値に読めた
+    out = OD.drawing_declutter(_vision("ring", 50, 15, 150), tags=("dim:",))
+    ents = out["entities"]
+    links = {str(x.get("tag", ""))[len("leader:"):] for x in ents if str(x.get("tag", "")).startswith("leader:")}
+    for e in ents:
+        if e["type"] != "text" or not str(e.get("tag", "")).startswith("dim:"):
+            continue
+        arcs = [f for f in ents if f.get("tag") == e["tag"] and f["type"] == "arc"]
+        if not arcs or e["tag"] in links:
+            continue
+        other = [(a, b) for f in ents if f["type"] == "line" and str(f.get("tag", "")).startswith("dim:")
+                 and f["tag"] != e["tag"] for a, b in OD._segments(f)]
+        m = OD._text_box(e).mean(axis=0)
+        own = min(OD._point_seg_dist(m, a, b) for f in arcs for a, b in OD._segments(f))
+        assert not other or min(OD._point_seg_dist(m, a, b) for a, b in other) >= own, e["text"]

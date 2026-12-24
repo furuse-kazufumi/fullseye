@@ -2134,9 +2134,11 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     寸法は円弧)に沿ってだけ、近い順に ±1, ±2 … 歩ずらす。数字と線の間の距離は変えず、引き出し線も引かない。
     数字が線の端より外へ出た時は、端から数字の下まで寸法線を延ばす(同じ層・同じ ``tag`` の線を足す)。
     角度の寸法は、弧の中で沿わせる位置、同じ角度で弧から外へ離す位置(文字の高さ 8 つ分を歩に切り上げた所まで)、
-    弧を延ばす位置(45° まで)の順に試す。弧から外へ離した数字と弧の間にほかの線が入る位置は、ほかに置き場が
-    無い時だけ使い、弧から数字へ引き出し線を引く(数字がその線の寸法の値に見えないため)。1 回目に置けなかった
-    文字は、ほかの文字を動かした後でもう一度試す(置けるかどうかが文字の順に依らない)。どの寸法でも、数字を形体(層 PART・OUTLINE の線、作業面など)の向こう側へは
+    弧を延ばす位置(45° まで)の順に試す。弧から外へ離した数字と弧の間にほかの線が入る位置と、自分の弧より
+    ほかの寸法線の方が近い位置は、ほかに置き場が無い時だけ使い、弧から数字へ引き出し線を引く(数字がその線の
+    寸法の値に見えないため)。その引き出し線がほかの文字を横切る時は、線を引かずに最後の手段として使う。延ばした
+    弧が自分の数字に重なる位置は使わない。1 回目に置けなかった文字は、ほかの文字を動かした後でもう一度試す
+    (置けるかどうかが文字の順に依りにくくなる。全く依らないわけではない)。どの寸法でも、数字を形体(層 PART・OUTLINE の線、作業面など)の向こう側へは
     出さない(寸法線の中点から数字までの間に、元の位置より多く形体の線が入る位置は使わない)。
 
     *anchors* は名前が指す点の一覧 ``[{"index", "point", "home"}]``(``index`` は名前の要素の番号、``point`` は
@@ -2232,7 +2234,10 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                 # 寸法の数字は自分の寸法線(角度の寸法は円弧)に沿ってだけずらす。線の外へ出たら線を延ばす
                 dmid = _dim_mid(e, ents)
                 arc = next((f for f in ents if f.get("tag") == e.get("tag") and f["type"] == "arc"), None)
+                other_dims = ([(a, b) for f in ents if f["type"] == "line" and str(f.get("tag", "")).startswith("dim:")
+                               and f.get("tag") != e.get("tag") for a, b in _segments(f)] if arc is not None else [])
                 linked = None
+                plain = None
                 for cand, q, extra in _dim_slides(e, ents, st):
                     if _text_conflicts(cand, q, others, segs, frame, clearance, gap):
                         continue
@@ -2241,18 +2246,30 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
                     if any(_seg_hits_poly(a, b, _shrink_box(r, 0.15 * h)) for x in extra for a, b in _segments(x)
                            for r in others):
                         continue
-                    if arc is not None and _off_arc_blocked(q, arc, segs, h):
-                        # 弧から外へ離した数字と弧の間にほかの線が入る位置は、ほかに置き場が無い時だけ、
-                        # 弧から数字へ引き出し線を引いて使う(どの弧の値か分かるように、PC-067 F2)
+                    if any(_seg_hits_poly(a, b, _shrink_box(q, 0.15 * h)) for x in extra for a, b in _segments(x)):
+                        continue                            # 延ばした自分の線を自分の数字に重ねない(R103-3)
+                    if (arc is not None and not _off_arc(q, arc, h)
+                            and _nearer_other_dim(q, arc, extra, other_dims)):
+                        if plain is None:                   # 弧の上でも、ほかの寸法線の方が近い位置は最後の手段(R103-6)
+                            plain = (cand, q, None, extra)
+                        continue
+                    if arc is not None and (_off_arc_blocked(q, arc, segs, h)
+                                            or _nearer_other_dim(q, arc, extra, other_dims)):
+                        # 弧から外へ離した数字と弧の間にほかの線が入る位置、ほかの寸法線の方が近い位置(その線の
+                        # 寸法の値に見える、R103-6)は、ほかに置き場が無い時だけ、弧から数字へ引き出し線を引いて
+                        # 使う(どの弧の値か分かるように、F2)。引き出し線がほかの文字を横切る時は、
+                        # 線を引かずに最後の手段にする(置けない数字を出さない、R103-1)
                         if linked is None:
                             ln = _arc_link(q, arc)
                             if not any(_seg_hits_poly(ln[0], ln[1], _shrink_box(r, 0.15 * h)) for r in others):
                                 linked = (cand, q, ln, extra)
+                            elif plain is None:
+                                plain = (cand, q, None, extra)
                         continue
                     placed = (cand, q, None, extra)
                     break
-                if placed is None and linked is not None:
-                    placed = linked
+                if placed is None:
+                    placed = linked if linked is not None else plain
                 if placed is None:
                     failed.append(i)
                     continue
@@ -2563,6 +2580,30 @@ def _off_arc_blocked(q, arc, segs, h):
         return False
     p0 = c + v * (r / d)
     return _ncross(p0, m, segs) > 0
+
+
+def _off_arc(q, arc, h):
+    """角度の数字の枠 *q* の中心が、円弧 *arc* の半径から外へ文字の高さの半分より離れているか。"""
+    m = q.mean(axis=0)
+    return float(np.hypot(*(m - np.asarray(arc["center"], float)))) > float(arc["r"]) + 0.5 * h
+
+
+def _nearer_other_dim(q, arc, extra, other):
+    """角度の数字の枠 *q* の中心が、自分の弧(と延ばした弧 *extra*)よりも、ほかの寸法線 *other* の方に近いか。"""
+    m = q.mean(axis=0)
+    if not other:
+        return False
+    own = [(a, b) for x in [arc] + list(extra) for a, b in _segments(x)]
+    return min(_point_seg_dist(m, a, b) for a, b in other) < min(_point_seg_dist(m, a, b) for a, b in own)
+
+
+def _point_seg_dist(p, a, b):
+    """点 *p* と線分 a-b の距離。"""
+    a = np.asarray(a, float)
+    v = np.asarray(b, float) - a
+    L2 = float(v @ v)
+    t = 0.0 if L2 == 0.0 else min(1.0, max(0.0, float((p - a) @ v) / L2))
+    return float(np.hypot(*(p - a - t * v)))
 
 
 def _arc_link(q, arc):
