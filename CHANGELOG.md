@@ -5,6 +5,15 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.3)
+
+### Material dispersion: from the formula, or refused where the table is too coarse
+
+- `material_gvd`, `material_group_index` and `oct_dispersion_broadening` (and the group index the other OCT ops use) took derivatives of the refractive index by central differences of the material's data. Where the index came from a table (rounded to three decimals and interpolated linearly), the second derivative was zero between two table points and very large across one, so the dispersion changed sign 22 times for germanium between 2.05 and 2.45 µm, 15 times for silicon between 1.37 and 1.44 µm, and the OCT dispersion of water at 1300 nm was 0.
+- Where a dispersion formula of the material covers the wavelengths, the derivatives now come from that formula (germanium from 2.0 µm, silicon from 1.357 µm). For example, `material_gvd` of germanium at 2.3 µm is now −891 ps/(nm·km) (it was 0), and the group index of germanium at 2.1 µm is 4.3226 (it was 4.3377). The refractive index itself does not change anywhere.
+- Where only a table covers the wavelengths, a dispersion (second or third derivative) is refused with a `ValueError` when the table's rounding noise exceeds 20 % of the second derivative; the message gives the wavelength range a formula covers. This is the case for water beyond 1.129 µm, silicon below 1.357 µm and germanium below 2.0 µm. A table fine enough for a second derivative (a user curve given with more digits, for example) has its derivatives taken from a cubic fitted to the nearby points; its interpolated index does not change. The group index (first derivative) in table ranges is computed as before.
+- Materials with only a formula (fused silica, N-BK7 and the other glasses) give the same values as before.
+
 ## 1.3.1 — 2026-12-21
 
 ### `fullseye ops`: a search looks in every tier

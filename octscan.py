@@ -130,19 +130,28 @@ def _group_index_at(material, center_nm, op):
     if isinstance(material, (int, float, np.floating, np.integer)) and not isinstance(material, bool):
         return _pos(material, "n_group", op)
     k0 = 2.0 * np.pi / (center_nm / 1000.0)
-    f, _ = _index_fn(material, k0, op)
     h = k0 * 1e-4
     kk = np.array([k0 - h, k0 + h])
-    nk = f(kk) * kk
+    nk = _n_for_k_derivative(material, k0, kk, 1, op) * kk
     return float((nk[1] - nk[0]) / (2 * h))
+
+
+def _n_for_k_derivative(material, k0, kk, order, op):
+    """微分の差分に使う n(k)。材料名は ``materials._n_for_derivative``(式が覆う区間は式、数表だけの区間で
+    2 階以上は丸めが粗ければ ValueError)、数と模型は n(k) そのもの。"""
+    if isinstance(material, str) and material.strip().upper() not in ("AIR", "VACUUM"):
+        import materials as _mat
+        rec = _mat._record(material, op)
+        return _mat._n_for_derivative(rec, 2.0 * np.pi / k0, 2.0 * np.pi / np.asarray(kk, float), order, op)
+    f, _ = _index_fn(material, k0, op)
+    return f(kk)
 
 
 def _nk_derivs(material, k0, op):
     """(nk) の k に関する 2 階・3 階の微分(中心差分、材料表の継ぎ目を跨がない刻み)。"""
-    f, _ = _index_fn(material, k0, op)
     h = k0 * 2e-3
     kk = k0 + h * np.arange(-2, 3)
-    p = f(kk) * kk
+    p = _n_for_k_derivative(material, k0, kk, 3, op) * kk
     d2 = (p[3] - 2 * p[2] + p[1]) / h ** 2
     d3 = (p[4] - 2 * p[3] + 2 * p[1] - p[0]) / (2 * h ** 3)
     return float(d2), float(d3)

@@ -71,14 +71,24 @@ def _n_real(material, lam_um, op):
     return _mat._nk(rec, lam_um, op)[0]
 
 
-def _derivs(material, lam_um, op, h=None):
-    """n, dn/dλ, d²n/dλ²(λ は µm)を中心差分で。h は既定 λ·1e-3(表の継ぎ目を跨がない程度に小さく)。"""
+def _derivs(material, lam_um, op, h=None, order=2):
+    """n, dn/dλ, d²n/dλ²(λ は µm)。微分は中心差分で、h は既定 λ·1e-3(表の継ぎ目を跨がない程度に小さく)。
+
+    n は材料の値のまま。微分の差分に使う n は ``materials._n_for_derivative``: 分散式が覆う区間は式から、
+    数表だけの区間では *order* = 2 のとき、丸めが粗すぎれば ValueError、そうでなければ前後の点に当てた 3 次式。
+    """
+    import materials as _mat
     lam = np.asarray(lam_um, dtype=np.float64)
-    h = lam * 1e-3 if h is None else h
-    n0 = _n_real(material, lam, op)
-    np_ = _n_real(material, lam + h, op)
-    nm_ = _n_real(material, lam - h, op)
-    return n0, (np_ - nm_) / (2 * h), (np_ - 2 * n0 + nm_) / (h * h)
+    h = lam * 1e-3 if h is None else np.broadcast_to(np.asarray(h, dtype=np.float64), lam.shape)
+    rec = _mat._record(material, op)
+    n0 = _mat._nk(rec, lam, op)[0]
+    d1 = np.empty_like(lam)
+    d2 = np.empty_like(lam)
+    for i, (l, hh) in enumerate(zip(lam.ravel(), np.ravel(h))):
+        nm_, nc, np_ = _mat._n_for_derivative(rec, l, np.array([l - hh, l, l + hh]), order, op)
+        d1.flat[i] = (np_ - nm_) / (2 * hh)
+        d2.flat[i] = (np_ - 2 * nc + nm_) / (hh * hh)
+    return n0, d1, d2
 
 
 def _index(v, lam_um, name, op):
@@ -98,7 +108,7 @@ def material_group_index(material="SILICA", wl_min_nm=800.0, wl_max_nm=1700.0, n
     """
     op = "material_group_index"
     wl = _grid(wl_min_nm, wl_max_nm, n_points, op)
-    n, d1, _ = _derivs(material, wl / 1000.0, op)
+    n, d1, _ = _derivs(material, wl / 1000.0, op, order=1)
     return np.stack([wl, n - (wl / 1000.0) * d1], axis=1)
 
 
