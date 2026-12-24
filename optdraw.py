@@ -2898,8 +2898,11 @@ def _declutter_default(d, declutter, anchors=None):
             bundles = _ray_bundles(x["entities"])
             inside = sum(1 for e in x["entities"] if e["type"] == "text" and str(e.get("tag", "")).startswith("label:")
                          and _in_bundle(_text_box(e), bundles))
-            return (len(x["meta"]["declutter"]["unplaced"])
-                    + sum(1 for i in drawing_overlaps(x)["issues"] if str(i["tag"]).startswith("label:")) + inside)
+            unplaced = len(x["meta"]["declutter"]["unplaced"])
+            overlaps = sum(1 for i in drawing_overlaps(x)["issues"] if str(i["tag"]).startswith("label:"))
+            # R122_DIM-2: 和が同じなら、置けない名前・重なる名前の少ない方(和だけでは、束の中の名前 3 つを減らすのと
+            #   引き換えに置けない名前を 1 つ増やした置き直しを残していた)
+            return unplaced + overlaps + inside, unplaced, overlaps
         if bad(out) > bad(plain):
             out = plain
     rec = out["meta"]["declutter"]
