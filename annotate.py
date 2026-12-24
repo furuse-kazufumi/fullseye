@@ -1055,8 +1055,9 @@ def _wrap(text, font, max_width):
     return lines or [""]
 
 
-#: 段落の区切り(UAX#9 の類 B: CR・U+001C〜001E・NEL・U+2029)と行の区切り U+2028。どれも描く時は改行
-_BREAKS = frozenset("\r\x1c\x1d\x1e\x85\u2028\u2029")
+#: 段落の区切り(UAX#9 の類 B: CR・U+001C〜001E・NEL・U+2029)と行の区切り U+2028、それに str.splitlines が区切る
+#: VT・FF。どれも描く時は改行
+_BREAKS = frozenset("\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
 #: 右から左の字の無い行では見た目を変えない、幅の無い向きの書式文字(LRM・埋め込み・上書き・隔離)
 _LTR_INVISIBLE = frozenset("\u200e\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 
