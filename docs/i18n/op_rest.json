@@ -12598,13 +12598,13 @@
    "hi": "Parameters\n----------\npoints : (N,2)\n    **(x,y)** points का क्रम।\nlabels : sequence or None\n    हर point का text। None हो तो 1 से शुरू होने वाले नंबर।\nmarker_size : int\n    0 से बड़ा हो तो हर point पर cross marker भी लगाता है।\nallow_overlap : bool\n    True हो तो overlap की अनुमति देकर पहले candidate पर रखता है (default False = exception)।\n\nReturns\n-------\nndarray\n\nRaises\n------\nValueError\n    points खाली / non-finite / labels की संख्या मेल नहीं खाती / किसी भी candidate position पर\n    मौजूदा label से overlap (``allow_overlap=False`` होने पर)।"
   },
   "annotate/crosshair": {
-   "fp": "a6c6ba84570b",
-   "en": "Parameters\n----------\nxy : (x, y)\n    Intersection point.\ngap : int\n    Radius left empty at the centre [px] (0 for lines running all the way through).\nextent : int or None\n    Arm length from the centre [px]. If None, to the edge of the image.\n\nRaises\n------\nValueError\n    intersection outside the image, negative gap/extent.",
-   "zh": "Parameters\n----------\nxy : (x, y)\n    交点。\ngap : int\n    中心留空的半径 [px] (0 为全贯通)。\nextent : int or None\n    从中心起的臂长[px]。None 时延伸到图像边缘。\n\nRaises\n------\nValueError\n    交点在图像外、负的 gap/extent。",
-   "tw": "Parameters\n----------\nxy : (x, y)\n    交點。\ngap : int\n    中心留空的半徑 [px] (0 為全貫通)。\nextent : int or None\n    從中心起的臂長[px]。None 時延伸到影像邊緣。\n\nRaises\n------\nValueError\n    交點在影像外、負的 gap/extent。",
-   "ko": "Parameters\n----------\nxy : (x, y)\n    교점.\ngap : int\n    중심을 비우는 반경 [px] (0이면 끝까지 관통).\nextent : int or None\n    중심으로부터의 팔 길이[px]. None이면 영상 끝까지.\n\nRaises\n------\nValueError\n    교점이 영상 밖, 음의 gap/extent.",
-   "de": "Parameters\n----------\nxy : (x, y)\n    Schnittpunkt.\ngap : int\n    In der Mitte freigelassener Radius [px] (0 = durchgehend).\nextent : int or None\n    Armlänge ab der Mitte [px]. Bei None bis zum Bildrand.\n\nRaises\n------\nValueError\n    Schnittpunkt außerhalb des Bilds, negatives gap/extent.",
-   "hi": "Parameters\n----------\nxy : (x, y)\n    प्रतिच्छेद बिंदु (intersection point)।\ngap : int\n    केंद्र पर खाली छोड़ी गई radius [px] (0 पर पूरी तरह आर-पार)।\nextent : int or None\n    केंद्र से arm की लंबाई [px]। None हो तो image के किनारे तक।\n\nRaises\n------\nValueError\n    intersection point image के बाहर, negative gap/extent।"
+   "fp": "07d75197a3c9",
+   "en": "Parameters\n----------\nxy : (x, y)\n    Intersection point.\ngap : int\n    Radius left empty at the centre [px] (0 for lines running all the way through).\nextent : float or None\n    Arm length from the centre [px]. If None, to the edge of the image.\n\nRaises\n------\nValueError\n    intersection outside the image, negative gap/extent.",
+   "zh": "Parameters\n----------\nxy : (x, y)\n    交点。\ngap : int\n    中心留空的半径 [px] (0 为全贯通)。\nextent : float or None\n    从中心起的臂长[px]。None 时延伸到图像边缘。\n\nRaises\n------\nValueError\n    交点在图像外、负的 gap/extent。",
+   "tw": "Parameters\n----------\nxy : (x, y)\n    交點。\ngap : int\n    中心留空的半徑 [px] (0 為全貫通)。\nextent : float or None\n    從中心起的臂長[px]。None 時延伸到影像邊緣。\n\nRaises\n------\nValueError\n    交點在影像外、負的 gap/extent。",
+   "ko": "Parameters\n----------\nxy : (x, y)\n    교점.\ngap : int\n    중심을 비우는 반경 [px] (0이면 끝까지 관통).\nextent : float or None\n    중심으로부터의 팔 길이[px]. None이면 영상 끝까지.\n\nRaises\n------\nValueError\n    교점이 영상 밖, 음의 gap/extent.",
+   "de": "Parameters\n----------\nxy : (x, y)\n    Schnittpunkt.\ngap : int\n    In der Mitte freigelassener Radius [px] (0 = durchgehend).\nextent : float or None\n    Armlänge ab der Mitte [px]. Bei None bis zum Bildrand.\n\nRaises\n------\nValueError\n    Schnittpunkt außerhalb des Bilds, negatives gap/extent.",
+   "hi": "Parameters\n----------\nxy : (x, y)\n    प्रतिच्छेद बिंदु (intersection point)।\ngap : int\n    केंद्र पर खाली छोड़ी गई radius [px] (0 पर पूरी तरह आर-पार)।\nextent : float or None\n    केंद्र से arm की लंबाई [px]। None हो तो image के किनारे तक।\n\nRaises\n------\nValueError\n    intersection point image के बाहर, negative gap/extent।"
   },
   "annotate/legend_box": {
    "fp": "1c7a26c4098f",
