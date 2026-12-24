@@ -8,7 +8,7 @@ gpu: なし
 examples: [lens_optimize_demo, poc_lens_file_roundtrip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # optimize_lens — OPTICS `optimization` op
@@ -38,7 +38,7 @@ merit gains, two rejected iterations or a rejection with λ > 1e8 trigger a
 final check. ``status="converged"`` means the predicted gain from each feasible
 coordinate step is below *tolerance*, otherwise ``status="stalled"``.
 Budget exhaustion gives ``status="iterations"``.
-収束判定は範囲内の予測改善量を使う。 Thickness is clamped to
+The predicted gain counts only steps that stay within the bounds. Thickness is clamped to
 ``[min_thickness, max_thickness]`` and ``|R| >= min_radius`` — the start
 included, so the returned system always obeys the bounds.
 

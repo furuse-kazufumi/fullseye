@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_noncoaxial_optics]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # surface_reflectance — OPTICS `noncoaxial` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.surface_reflectance(n_before: 'float | tuple[float, float] | str' = 1.0, n_after='BK7', coating=None, wavelength_um=0.58756, angle_deg=0.0)` (実装を直接呼ぶなら `import raytrace3d; raytrace3d.surface_reflectance(n_before: 'float | tuple[float, float] | str' = 1.0, n_after='BK7', coating=None, wavelength_um=0.58756, angle_deg=0.0)`、台帳から引くなら `opsoptics.get("surface_reflectance")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.surface_reflectance(n_before: 'float | tuple[float, float] | str' = 1.0, n_after: 'float | tuple[float, float] | str' = 'BK7', coating=None, wavelength_um=0.58756, angle_deg=0.0)` (実装を直接呼ぶなら `import raytrace3d; raytrace3d.surface_reflectance(n_before: 'float | tuple[float, float] | str' = 1.0, n_after: 'float | tuple[float, float] | str' = 'BK7', coating=None, wavelength_um=0.58756, angle_deg=0.0)`、台帳から引くなら `opsoptics.get("surface_reflectance")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
