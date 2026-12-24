@@ -4,9 +4,11 @@
   "recipes_py": 25,
   "recipebook": 251,
   "multi_stage": 225,
-  "families_total": 61,
+  "families_total": 62,
   "families_covered": 61,
-  "families_uncovered": [],
+  "families_uncovered": [
+   "display"
+  ],
   "task_class": {
    "3d": 38,
    "analysis": 24,
@@ -182,6 +184,12 @@
    "ops": 25,
    "recipes": 2,
    "ops_used": 3
+  },
+  {
+   "family": "display",
+   "ops": 1,
+   "recipes": 0,
+   "ops_used": 0
   },
   {
    "family": "drive",

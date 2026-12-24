@@ -1228,7 +1228,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 </div>
 </div>
 
-[Liste des 189 exemples d'utilisation qui ne sont pas des PoC](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
+[Liste des 190 exemples d'utilisation qui ne sont pas des PoC](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
 
 ## Licences des figures (partage dans les mêmes conditions)
 

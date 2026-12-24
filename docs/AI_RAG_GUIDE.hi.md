@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 8dea706e3247 -->
+<!-- i18n-source-sha: 427c15f56f38 -->
 # Fullseye को AI assistant के RAG के रूप में इस्तेमाल करना (Claude Code के लिए)
 
 <!-- i18n-switcher -->
@@ -113,7 +113,7 @@ implement करें → bundled worked example से verify करें। 
 
 ## Tier 2 (optional): clustered corpus — external tools के साथ एक advanced रूप
 
-आप एक "navigable corpus" भी बना सकते हैं, जो **3,859 notes** को hierarchical तरीके से topic
+आप एक "navigable corpus" भी बना सकते हैं, जो **3,860 notes** को hierarchical तरीके से topic
 clusters में बाँटता है और हर cluster का LLM summary देता है। अंदर हम
 [RAPTOR](https://github.com/gadievron/raptor) fork का `corpus2skill` इस्तेमाल करते हैं (TF-IDF + k-means + LLM summary), लेकिन **यह
 एक optional optimization है, ज़रूरत नहीं**। एकमात्र ज़रूरत है "`docs/ops` को input के रूप में लेना और

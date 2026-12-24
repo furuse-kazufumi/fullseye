@@ -15,15 +15,10 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(498 例)
-
-**fileio**
-- `fileio_scientific_roundtrip` — op: `astro_fits_read`, `astro_fits_write`, `em_mrc_read`, `em_mrc_write`, `nifti_read`, `nifti_write`, `nrrd_read`, `nrrd_write`, `ome_tiff_read`, `ome_tiff_write` `py -3.11 examples/fileio_scientific_roundtrip.py`
-- `archive_roundtrip` — op: `archive_create`, `archive_extract`, `archive_list`, `archive_probe` `py -3.11 examples/archive_roundtrip.py`
-- `fileio_roundtrip` — op: `e57_read`, `e57_write`, `mesh_read_ply`, `mesh_write_ply`, `points_read_xyz`, `points_write_xyz`, `table_read_csv`, `table_write_csv` `py -3.11 examples/fileio_roundtrip.py`
-- `poc_real_file_formats` — op: `aperture_photometry`, `astro_fits_read`, `e57_read`, `ellipse`, `em_mrc_read`, `nifti_read`, `ome_tiff_read`, `otsu`, `star_detect` `py -3.11 examples/poc_real_file_formats.py`
+### 2-D 图像/信号/几何(499 例)
 
 **workflow**
+- `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
 - `mcp_usability` — op: `gaussian`, `ncc_locate` `py -3.11 examples/mcp_usability.py`
 - `mcp_task_score` — op: `blob_count`, `count_obj`, `gaussian`, `invert_image`, `m1_measure_pos`, `mean_box_wh`, `otsu`, `select_largest`, `threshold_sub_pix`, `tophat`, `xsitk_maxentropy_thresh` `py -3.11 examples/mcp_task_score.py`
 - `typed_results_markdown` — op:(没有 op 笔记链接到此例) `py -3.11 examples/typed_results_markdown.py`
@@ -39,6 +34,12 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `quickstart` — op: `bilateral`, `blob_count`, `contours_to_region`, `edges_sub_pix`, `gaussian`, `median`, `otsu`, `remove_small`, `select_contours` `py -3.11 examples/quickstart.py`
 - `find_ops_by_meaning` — op: `cv_median`, `cv_nlmeans`, `edges_image`, `gray_opening_rect`, `hx_detect_edge_segments`, `median`, `median_image`, `otsu`, `ph_total_variation_flow`, `prewitt_mag`, `remove_noise_region`, `roberts`(另有 16 个) `py -3.11 examples/find_ops_by_meaning.py`
 - `aoi_frontend_tour` — op: `flat_field_correct`, `register_image`, `tiled_map` `py -3.11 examples/aoi_frontend_tour.py`
+
+**fileio**
+- `fileio_scientific_roundtrip` — op: `astro_fits_read`, `astro_fits_write`, `em_mrc_read`, `em_mrc_write`, `nifti_read`, `nifti_write`, `nrrd_read`, `nrrd_write`, `ome_tiff_read`, `ome_tiff_write` `py -3.11 examples/fileio_scientific_roundtrip.py`
+- `archive_roundtrip` — op: `archive_create`, `archive_extract`, `archive_list`, `archive_probe` `py -3.11 examples/archive_roundtrip.py`
+- `fileio_roundtrip` — op: `e57_read`, `e57_write`, `mesh_read_ply`, `mesh_write_ply`, `points_read_xyz`, `points_write_xyz`, `table_read_csv`, `table_write_csv` `py -3.11 examples/fileio_roundtrip.py`
+- `poc_real_file_formats` — op: `aperture_photometry`, `astro_fits_read`, `e57_read`, `ellipse`, `em_mrc_read`, `nifti_read`, `ome_tiff_read`, `otsu`, `star_detect` `py -3.11 examples/poc_real_file_formats.py`
 
 **metrology**
 - `fit_ops_from_knowhow` — op: `fit_circle_geometric`, `fit_curve_principal_axis`, `phase_correlation_shift` `py -3.11 examples/fit_ops_from_knowhow.py`
@@ -853,9 +854,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 3859 ops / 61 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 3860 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 506 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 506 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -1445,7 +1446,7 @@ _共 3859 ops / 61 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `gray_range_rect` (halcon: `gray_range_rect`) `image → image` GPU: 有(gray_range_rect@twin) — 返回矩形窗口内最大值与最小值之差(局部范围)并归一化。可视化纹理局部起伏的剧烈程度(对比度量)。相当于 HALCON 的 ``gray_range_rect``(Determine the gray value range within a rectangle.)。 · 示例: `gallery2d_smoothing_rank`
 - `max_filter` (halcon: `gray_dilation_rect`) `image → image` GPU: 有(gray_dilation_rect) — 矩形窗口内的最大值滤波器（相当于灰度膨胀）。相当于 HALCON 的 ``gray_dilation_rect``（Determine the maximum gray value within a rectangle.）。 · 示例: `gallery2d_smoothing_rank`
 - `mean_sp` (halcon: `mean_sp`) `image → image` GPU: 有(许可列表) — 稳健平滑滤波器。返回窗口内 20 百分位与 80 百分位的平均值（截尾均值，trimmed mean），从而抑制极端明暗离群值（如椒盐噪声）的影响。a 将窗口大小分为 3/5/7/9（``_k(a)``）。b 未使用。 · 示例: `gallery2d_smoothing_rank`
-- `median` (halcon: `median_image`) `image → image` GPU: 有(median_image) — 中值滤波器。相当于 HALCON 的 ``median_image``（Compute a median filter with various masks.）。 · 示例: `astro_stacking`, `blas_thread_budget`, `ct_reconstruction`, `find_ops_by_meaning`, `gallery2d_smoothing_rank`, `genspark_external_review`, `lightfield_depth`, `photon_timeresolved`, `piv_flow_from_particles`, `poc_ai_built_inspection_scored`, `poc_am_thermal_to_ct`, `poc_astro_photometry`, `poc_compound_eye`, `poc_dtof_ranging`, `poc_geodetic_height_frames`, `poc_hyperspectral_foreign_matter`, `poc_lidar_terrain_change`, `poc_mixed_case_depalletizing`, `poc_nuclei_ploidy`, `poc_pv_thermal_survey`, `poc_river_surface_velocity`, `poc_sheet_deformation_ffd`, `poc_solar_el_inspection`, `poc_tacscalib_sphere_lut`, `poc_web_roll_periodicity`, `poc_weld_bead_profile`, `quickstart`, `specular_photometric`
+- `median` (halcon: `median_image`) `image → image` GPU: 有(median_image) — 中值滤波器。相当于 HALCON 的 ``median_image``（Compute a median filter with various masks.）。 · 示例: `astro_stacking`, `blas_thread_budget`, `ct_reconstruction`, `find_ops_by_meaning`, `gallery2d_smoothing_rank`, `genspark_external_review`, `lightfield_depth`, `photon_timeresolved`, `piv_flow_from_particles`, `poc_ai_built_inspection_scored`, `poc_am_thermal_to_ct`, `poc_astro_photometry`, `poc_compound_eye`, `poc_dtof_ranging`, `poc_geodetic_height_frames`, `poc_hyperspectral_foreign_matter`, `poc_lidar_terrain_change`, `poc_mixed_case_depalletizing`, `poc_nuclei_ploidy`, `poc_pv_thermal_survey`, `poc_river_surface_velocity`, `poc_sheet_deformation_ffd`, `poc_solar_el_inspection`, `poc_tacscalib_sphere_lut`, `poc_web_roll_periodicity`, `poc_weld_bead_profile`, `quickstart`, `show_in_windows`, `specular_photometric`
 - `median_image` (halcon: `median_image`) `image → image` GPU: 有(median_image@twin) — 中值滤波(``ndimage.median_filter``,方形窗)。这是一种以窗口内中位数替换像素的降噪方法,与均值滤波不同,它能在保留边缘的同时去除椒盐噪声。相当于 HALCON 的 ``median_image``(Compute a median filter with various masks.)(HALCON 可选择圆形、八边形等任意遮罩,这里固定为方形遮罩)。 · 示例: `degenerate_inputs`, `find_ops_by_meaning`, `gallery2d_smoothing_rank`, `genspark_external_review`, `poc_prnu_camera_fingerprint`
 - `median_rect` (halcon: `median_rect`) `image → image` GPU: 有(median_rect) — 矩形中值滤波。与 ``median_image`` 使用相同的 ``scipy`` 实现,但可以独立指定高度和宽度(``size=(k_a, k_b)``)。相当于 HALCON 的 ``median_rect``(Compute a median filter with rectangular masks.)。 · 示例: `gallery2d_smoothing_rank`, `poc_tree_ring_dendro`, `poc_weld_radiograph_porosity`
 - `median_separate` (halcon: `median_separate`) `image → image` GPU: 有(median_separate) — 实现与 ``median_image`` 相同(``kind: "median"``,方形窗的二维中值)。HALCON 的 ``median_separate``(Separated median filtering with rectangle masks.)是一种快速近似算子,将行方向和列方向分离的一维中值分两个通道执行,但此替代实现不作区分,直接返回普通的二维中值(结果多数情况下相近,但严格来说是不同的算法 —— 此近似的局限)。 · 示例: `gallery2d_smoothing_rank`
@@ -1591,7 +1592,7 @@ _共 3859 ops / 61 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `local_min` (halcon: `local_min`) `image → region` GPU: 无 — 局部极小点（区域极小）检测。把满足 ``x`` 等于窗口内最小值（``_k(a)``）且同时满足 ``x < 0.7-0.4*b`` 的像素判定为前景——是 ``local_max`` 的暗部版本。相当于 HALCON 的 ``local_min``（Detect all local minima in an image.）。 · 示例: `gallery2d_segmentation`
 - `local_threshold` (halcon: `local_threshold`) `image → region` GPU: 无 — 局部高斯平滑加偏移量的阈值处理(阈值为``gaussian_filter(x, 1+3*a)``加上偏移量``(b-0.5)*0.3``)。构想与``dyn_threshold``类似,不同之处在于局部平均值是以高斯而非矩形窗口求得。相当于HALCON的``local_threshold``(Segment an image using local thresholding.)。 · 示例: `gallery2d_segmentation`, `poc_segmentation_gauntlet`
 - `nonmax_suppression_amp` (halcon: `nonmax_suppression_amp`) `image → region` GPU: 无 — 提取局部极大值（local maxima）的非极大值抑制。只保留与窗口内最大值一致、且超过阈值 ``0.3+0.4b`` 的像素作为前景。a 将窗口大小分为 3/5/7/9。 · 示例: `gallery2d_segmentation`
-- `otsu` (halcon: `binary_threshold`) `image → region` GPU: 仅在链中(otsu) — 使用大津法（Otsu's method）进行的自动阈值处理。相当于 HALCON 的 ``binary_threshold``（Segment an image using binary thresholding.）。 · 示例: `ct_inspection`, `degenerate_inputs`, `example_inner_diameter_mm`, `find_ops_by_meaning`, `gallery2d_segmentation`, `genspark_external_review`, `line_handshake`, `mcp_task_score`, `poc_bone_trabecular_thickness`, `poc_cloth_towel_corners_synth`, `poc_colocalization_crosstalk`, `poc_dimensional_inspection`, `poc_document_scan`, `poc_fresco_craquelure`, `poc_matrix_code_reading`, `poc_metal_grain_size`, `poc_real_coin_metrology`, `poc_real_file_formats`, `poc_real_sem_metal_layer`, `poc_segmentation_gauntlet`, `poc_solar_el_inspection`, `poc_vegetation_cover`, `poc_water_inspection_images`, `quickstart`, `segment_and_classify`, `threshold_family_agreement`, `typed_results_json`
+- `otsu` (halcon: `binary_threshold`) `image → region` GPU: 仅在链中(otsu) — 使用大津法（Otsu's method）进行的自动阈值处理。相当于 HALCON 的 ``binary_threshold``（Segment an image using binary thresholding.）。 · 示例: `ct_inspection`, `degenerate_inputs`, `example_inner_diameter_mm`, `find_ops_by_meaning`, `gallery2d_segmentation`, `genspark_external_review`, `line_handshake`, `mcp_task_score`, `poc_bone_trabecular_thickness`, `poc_cloth_towel_corners_synth`, `poc_colocalization_crosstalk`, `poc_dimensional_inspection`, `poc_document_scan`, `poc_fresco_craquelure`, `poc_matrix_code_reading`, `poc_metal_grain_size`, `poc_real_coin_metrology`, `poc_real_file_formats`, `poc_real_sem_metal_layer`, `poc_segmentation_gauntlet`, `poc_solar_el_inspection`, `poc_vegetation_cover`, `poc_water_inspection_images`, `quickstart`, `segment_and_classify`, `show_in_windows`, `threshold_family_agreement`, `typed_results_json`
 - `pouring` (halcon: `pouring`) `image → region` GPU: 无 — 通过分水岭法（watershed）进行区域分割的边界提取。将梯度图像（Sobel 振幅）视为地形，以暗区（``x < 0.2+0.3a``）作为种子（标记）计算分水岭，并用 ``skimage.segmentation.find_boundaries`` 将边界作为前景返回。b 未使用。 · 示例: `gallery2d_segmentation`
 - `ptile_threshold` `image → feature` GPU: 无 — 将按面积比例选择的 P-tile 阈值作为特征返回。 · 示例: `poc_threshold_transfer_after_normalization`
 - `regiongrowing` (halcon: `regiongrowing`) `image → region` GPU: 无 — 区域生长的简易近似。首先以高阈值(``x > 0.5+0.3*a``)建立种子区域,再对其进行``1+4*b``次二值膨胀以扩大——这并非真正的区域生长(依序判定与邻近像素的相似度而扩展),而是以阈值+膨胀这种轻量方式代替(近似的局限)。是HALCON``regiongrowing``(Segment an image using region growing.)的代用。 · 示例: `gallery2d_segmentation`
@@ -4756,6 +4757,11 @@ _共 3859 ops / 61 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### fileio / table (2)
 - `table_read_csv` `text → table` GPU: 无 — 读取 :func:`table_write_csv` 生成的带单位 CSV，返回包含列、单位与元数据的 ``table``。 · 示例: `fileio_roundtrip`, `type_connectivity_tour`
 - `table_write_csv` `table → text` GPU: 无 — 把带单位和来源信息的表写成 pandas 与 MATLAB 均可读取的 CSV 字符串(``text``)。 · 示例: `fileio_roundtrip`
+
+### display (1 ops / 1 categories)
+
+#### display / window (1)
+- `show_image` `image2d → image2d` GPU: 无 — 在屏幕上的窗口中向人显示图像，并原样返回同一图像（查看结果、打开并查看 PNG）。 · 示例: `show_in_windows`
 
 ### cadmap (4 ops / 4 categories)
 

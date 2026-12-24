@@ -11645,9 +11645,9 @@
     },
     {
       "source": "docs/**/*.md",
-      "found": 4467,
+      "found": 4469,
       "included": 0,
-      "excluded": 4467,
+      "excluded": 4469,
       "reason": "Documentation contains prose and snippets, not a statically unambiguous inventory of MCP stages."
     }
   ]

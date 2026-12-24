@@ -1228,7 +1228,7 @@ PoC 285 個,另有機器人範例 2 個。點選圖片即可開啟圖或影片�
 </div>
 </div>
 
-[其他 189 個使用範例(非 PoC)的列表](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
+[其他 190 個使用範例(非 PoC)的列表](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
 
 ## 圖的授權(相同方式分享)
 

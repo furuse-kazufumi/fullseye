@@ -6,7 +6,7 @@ in: image
 out: image
 halcon: median_image
 gpu: あり(median_image)
-examples: [astro_stacking, blas_thread_budget, ct_reconstruction, find_ops_by_meaning, gallery2d_smoothing_rank, genspark_external_review, lightfield_depth, photon_timeresolved, piv_flow_from_particles, poc_ai_built_inspection_scored, poc_am_thermal_to_ct, poc_astro_photometry, poc_compound_eye, poc_dtof_ranging, poc_geodetic_height_frames, poc_hyperspectral_foreign_matter, poc_lidar_terrain_change, poc_mixed_case_depalletizing, poc_nuclei_ploidy, poc_pv_thermal_survey, poc_river_surface_velocity, poc_sheet_deformation_ffd, poc_solar_el_inspection, poc_tacscalib_sphere_lut, poc_web_roll_periodicity, poc_weld_bead_profile, quickstart, specular_photometric]
+examples: [astro_stacking, blas_thread_budget, ct_reconstruction, find_ops_by_meaning, gallery2d_smoothing_rank, genspark_external_review, lightfield_depth, photon_timeresolved, piv_flow_from_particles, poc_ai_built_inspection_scored, poc_am_thermal_to_ct, poc_astro_photometry, poc_compound_eye, poc_dtof_ranging, poc_geodetic_height_frames, poc_hyperspectral_foreign_matter, poc_lidar_terrain_change, poc_mixed_case_depalletizing, poc_nuclei_ploidy, poc_pv_thermal_survey, poc_river_surface_velocity, poc_sheet_deformation_ffd, poc_solar_el_inspection, poc_tacscalib_sphere_lut, poc_web_roll_periodicity, poc_weld_bead_profile, quickstart, show_in_windows, specular_photometric]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.3  # fullseye lib version this note was generated for
@@ -96,6 +96,7 @@ median 0.50 0.50
 - [poc_web_roll_periodicity](../../../../examples/poc_web_roll_periodicity.py) — `py -3.11 examples/poc_web_roll_periodicity.py`
 - [poc_weld_bead_profile](../../../../examples/poc_weld_bead_profile.py) — `py -3.11 examples/poc_weld_bead_profile.py`
 - [quickstart](../../../../examples/quickstart.py) — `py -3.11 examples/quickstart.py`
+- [show_in_windows](../../../../examples/show_in_windows.py) — `py -3.11 examples/show_in_windows.py`
 - [specular_photometric](../../../../examples/specular_photometric.py) — `py -3.11 examples/specular_photometric.py`
 
 ## 型が繋がる次の op(`image` を入力に取れる)

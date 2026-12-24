@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 3853,
- "n_notes": 3859,
+ "n_ops": 3854,
+ "n_notes": 3860,
  "notes": {
   "vol_dilate": [
    {
@@ -19415,6 +19415,16 @@
     "in": "depth",
     "out": "image2d",
     "path": "docs/ops/dem/visibility/dem_viewshed.md"
+   }
+  ],
+  "show_image": [
+   {
+    "op": "show_image",
+    "dim": "display",
+    "category": "window",
+    "in": "image2d",
+    "out": "image2d",
+    "path": "docs/ops/display/window/show_image.md"
    }
   ],
   "adg_build": [
