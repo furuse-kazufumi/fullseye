@@ -64,6 +64,32 @@ def test_required_text_sample_uses_a_known_choice_and_omits_an_unknown_value():
     assert "digits" not in opassist.sample_input("ean_check_digit")[1]
 
 
+@pytest.mark.parametrize("op", ["vx_remap", "vx_warp_affine", "vx_warp_perspective",
+                                "qft2", "iqft2", "quat_image_multiply"])
+def test_required_text_cards_and_runnable_geometry_and_quaternion_samples(op):
+    from fullseye import op_run
+    from fullseye.opsearch import _card_for_variant
+
+    args, kwargs = opassist.sample_input(op)
+    choices = ({"interpolation": "nearest", "border": "constant"} if op.startswith("vx_") else {"side": "left"})
+    assert kwargs == choices
+    for name in choices:
+        assert f"{name}=<text>" in _card_for_variant(op)["call"]
+    result, _ = op_run(op, *args, **kwargs)
+    if op == "qft2":
+        expected = np.zeros_like(result)
+        expected[..., 0] = 1
+    elif op == "iqft2":
+        expected = np.zeros_like(result)
+        expected[0, 0, 0] = 1
+    else:
+        expected = args[0]
+    np.testing.assert_allclose(result, expected, rtol=0, atol=1e-14)
+    other = {"interpolation": "bilinear", "border": "undefined"} if op.startswith("vx_") else {"side": "right"}
+    actual, _ = op_run(op, *args, **other)
+    np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-14)
+
+
 @pytest.mark.parametrize(("op", "names"), [
     ("encode_barcode1d", ["text"]), ("dm_encode", ["text"]), ("golay_elements", ["letter"]),
     ("lookup_lexicon", ["word"]), ("ocr_score", ["read_text", "true_text"]),

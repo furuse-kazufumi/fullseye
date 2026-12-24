@@ -179,6 +179,8 @@ _TEXT_SAMPLE_CHOICES = {
     ("sign_image", "kind"): ("roadjp", "SIGN_KINDS"),
     ("sign_mesh", "kind"): ("roadjp", "SIGN_KINDS"),
     ("sign_params", "kind"): ("roadjp", "SIGN_KINDS"),
+    **{(op, "interpolation"): ("vxcore", "_INTERP") for op in ("vx_remap", "vx_warp_affine", "vx_warp_perspective")},
+    **{(op, "border"): ("vxcore", "_GEOM_BORDERS") for op in ("vx_remap", "vx_warp_affine", "vx_warp_perspective")},
 }
 
 #: **プリセット** = 実在の設定に名前を付けたもの。数値を知らなくても試せるための導線。
@@ -952,6 +954,22 @@ def sample_input(op_name: str):
             if value is not None:
                 kwargs[name] = value
     key = _ledger_key(op_name)
+    if key in {"vx_remap", "vx_warp_affine", "vx_warp_perspective"}:
+        # 単位逆写像 / Identity inverse map.
+        image = np.arange(64, dtype=np.uint8).reshape(8, 8)
+        y, x = np.indices(image.shape, dtype=float)
+        geometry = {"vx_remap": [x, y], "vx_warp_affine": [np.eye(3)[:2]], "vx_warp_perspective": [np.eye(3)]}
+        args = [image, *geometry[key]]
+    if key in {"qft2", "iqft2", "quat_image_multiply"}:
+        # 実数成分のインパルスと単位クォータニオン / Real impulse and unit quaternion.
+        q = np.zeros((8, 8, 4))
+        q[0, 0, 0] = 1.0
+        args = [q]
+        kwargs["side"] = "left"
+        if key == "iqft2":
+            q[..., 0] = 1.0
+        elif key == "quat_image_multiply":
+            args.append(np.broadcast_to([1.0, 0.0, 0.0, 0.0], q.shape).copy())
     if key == "register_ecc":
         # 両軸に勾配のある画像でアフィン変換を拘束する / Use texture along both axes to constrain the affine fit.
         from scipy.ndimage import gaussian_filter

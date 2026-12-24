@@ -735,7 +735,7 @@ def quat_normalize_image(qimage) -> np.ndarray:
     return q / n[..., None]
 
 
-def quat_image_multiply(qimage, other, side) -> np.ndarray:
+def quat_image_multiply(qimage, other, side: str) -> np.ndarray:
     """Hamilton product of a quaternion image with a quaternion or a field. → (H, W, 4).
 
     ``side="left"`` computes ``other * qimage``; ``side="right"`` computes
@@ -982,7 +982,7 @@ def _from_symplectic(A: np.ndarray, B: np.ndarray, m, n, lam) -> np.ndarray:
     return out
 
 
-def qft2(qimage, side, mu=None) -> np.ndarray:
+def qft2(qimage, side: str, mu=None) -> np.ndarray:
     """Quaternion (hypercomplex) 2-D Fourier transform. → (H, W, 4) centred spectrum.
 
     The colour analogue of ``complexops.cx_fft``: a colour image is transformed
@@ -1058,7 +1058,7 @@ def qft2(qimage, side, mu=None) -> np.ndarray:
     return _from_symplectic(np.fft.fftshift(FA), np.fft.fftshift(FB), m, n, lam)
 
 
-def iqft2(spectrum, side, mu=None) -> np.ndarray:
+def iqft2(spectrum, side: str, mu=None) -> np.ndarray:
     """Inverse quaternion Fourier transform of a **centred** spectrum. → (H, W, 4).
 
     The exact inverse of :func:`qft2` **for the same side and the same mu**:
