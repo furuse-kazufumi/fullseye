@@ -1908,8 +1908,8 @@ def _show_stage(value, course, label):
     if course is None:
         import fullseye_view
         fullseye_view.show_image(picture, label or None)
-    elif not course.every:                         # with show="steps" the step before has shown it already
-        course.add(picture, label)
+    else:                                          # the step before has handed it in; with show="steps" it is on the screen already
+        course.now()
     return value
 
 
@@ -3344,10 +3344,9 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
     if show:
         course = _course(show)
         out = apply(image, name, a, b, coerce, device, on_error, template, fast, allow_nonfinite, execution_context, audit_sink)
-        if course.every:
-            several = isinstance(image, (list, tuple)) and find_op(name) is None
-            for i, x in enumerate(image if several else [image], 1):
-                course.add(_unwrap_image(x), "input %d" % i if several else "input")
+        several = isinstance(image, (list, tuple)) and find_op(name) is None
+        for i, x in enumerate(image if several else [image], 1):
+            course.add(_unwrap_image(x), "input %d" % i if several else "input")
         course.add(out, _stage_label(name, a, b))
         course.done()
         return out
@@ -4005,28 +4004,30 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
 def _bridge_steps(norm, course, entry, out, run):
     """Show a chain that ran on the GPU. The bridge hands out only the last value *out*, so the ones in between are computed again
     by *run* (stages -> value), only when somebody wants to see them. Returns *out*."""
-    every = course is not None and course.every
+    import fullseye_view
+    add = (lambda value, label: None) if course is None else course.add
+    every = course is not None and (course.every or not fullseye_view.picture_rank(out))
     total = sum(s[0] != _SHOW for s in norm)
     value, done, label = entry, [], "input"
-    if every:
-        course.add(entry, label)
+    add(entry, label)
+
+    def after(part):
+        try:
+            return out if len(part) == total else run(part)
+        except Exception:                          # noqa: BLE001 - the result stands; this picture is left out
+            return None
     for stage in norm:
-        shows = stage[0] == _SHOW
-        if not shows:
-            done.append(stage)
-            value, label = None, _stage_label(*stage)
-        if value is None and (shows or every):
-            try:
-                value = out if len(done) == total else run(done)
-            except Exception:                      # noqa: BLE001 - the result stands; this picture is left out
-                pass
-        if shows:
+        if stage[0] == _SHOW:
+            if value is None:
+                value = after(done)
+                add(value, label)
             _show_stage(value, course, label)
-        elif every:
-            course.add(value, label)
+            continue
+        done.append(stage)
+        value, label = after(done) if every or len(done) == total else None, _stage_label(*stage)
+        if value is not None:
+            add(value, label)
     if course is not None:
-        if not every:
-            course.add(out, " > ".join(s[0] for s in done) or "input")
         course.done()
     return out
 
@@ -4099,14 +4100,12 @@ def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast
                     part, [v0], device=device, shadow=shadow_paths[:len(part)] if shadow_paths else None)[0])
 
     v = image
-    if course is not None and course.every:
+    if course is not None:
         course.add(image, "input")
     for stage, v in zip(full, _pipeline_steps(image, full, ops_, coerce, policy, _fast_on(fast), course=course)):
-        if course is not None and course.every and stage[0] != _SHOW:
+        if course is not None and stage[0] != _SHOW:
             course.add(v, _stage_label(*stage))
     if course is not None:
-        if not course.every:
-            course.add(v, " > ".join(s[0] for s in norm) or "input")
         course.done()
     return v
 

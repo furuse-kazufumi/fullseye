@@ -210,6 +210,7 @@ class HandleStore:
         self._digests: dict[str, str] = {}                              # ハンドル → 中身の sha256(全桁)
         self._files: dict[str, set[str]] = {}                           # ハンドル → そのハンドルの小図
         self._viewers: OrderedDict[str, tuple[str, int]] = OrderedDict() # normcase(HTML) → (実際のパス, バイト)(古い順)
+        self.saved: set[str] = set()                                    # fullseye_windows(save) が書いたファイル(normcase)
         self.max_viewer_files = int(max_viewer_files)
         self.max_viewer_bytes = int(max_viewer_bytes)
         self._seq = 0

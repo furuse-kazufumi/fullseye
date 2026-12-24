@@ -162,5 +162,6 @@ def test_new_tools_stay_in_full_profile_without_broadening_minimal_or_execution_
     assert new_tools <= set(TOOLS)
     assert "fullseye_load_template" in MINIMAL_TOOLS
     assert "fullseye_suggest_pipeline" not in MINIMAL_TOOLS
-    assert len(MINIMAL_TOOLS) == 11
+    assert {"fullseye_show", "fullseye_windows"} <= MINIMAL_TOOLS      # 2026-12-25: 結果を人に見せる 2 道具
+    assert len(MINIMAL_TOOLS) == 13
     assert OP_EXECUTION_TOOLS == {"fullseye_apply", "fullseye_pipeline"}

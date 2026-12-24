@@ -407,14 +407,20 @@ def _end_hung(number):
 # --------------------------------------------------------------------------- #
 # show
 # --------------------------------------------------------------------------- #
+class Item(dict):
+    """Something made ready for a window by :func:`pack`: kind, label, meta, arrays. :func:`show` takes it as it is."""
+
+
 def pack(value, kind=None, **options):
     """The message for *value*: asks the kinds of content in turn. ``TypeError`` when none can show it."""
+    if isinstance(value, Item):
+        return value
     if kind is not None and kind not in KINDS:
         raise ValueError("unknown kind %r: use %s" % (kind, ", ".join(KINDS)))
     for name in [kind] if kind else list(KINDS):
         item = __import__(KINDS[name][0]).pack(value, **options)
         if item is not None:
-            return item
+            return Item(item)
     raise TypeError("there is no picture in this %s: give a file name, an array or a result that holds a picture" % type(value).__name__)
 
 
@@ -549,11 +555,21 @@ def say(answer):
         pass
 
 
+def picture_rank(value):
+    """2: *value* holds a picture; 1: numbers that could be one but look more like points or boxes (N x 2, N x 4); 0: no picture."""
+    if isinstance(value, (str, os.PathLike, Item)):
+        return 2
+    from fullseye_view_source import find_picture, looks_like_picture
+    found = find_picture(value)
+    return 0 if found is None else 2 if looks_like_picture(found, 5) else int(looks_like_picture(found, 1))
+
+
 class Steps:
     """What the person sees of a processing: only its result (*show* true) or every step (*show* "steps"), in one window.
 
-    ``add`` shows one picture, ``done`` gives the answer. A picture that cannot be shown is left out and named in the answer; nothing
-    here ever stops the processing or changes a value.
+    ``add`` takes the value after every step, ``done`` gives the answer. Asked for the result, ``add`` only remembers the last picture
+    and ``done`` shows it: when the last step gives a number, the person sees what was measured. A value that cannot be shown is left
+    out and named in the answer; nothing here ever stops the processing or changes a value.
     """
 
     PAUSE = 0.12                                                 # seconds that a step can at least be seen
@@ -566,11 +582,32 @@ class Steps:
         self.options = {"title": title, "window": window, "place": place, "screen": screen, "server": server,
                         "run": "%d-%d" % (os.getpid(), time.time_ns()) if self.every else None}
         self.count, self.missing, self.answer, self.last = 0, [], None, 0.0
+        self.names, self.result, self.rank = [], None, 0
 
     def add(self, value, label, **options):
-        """Show *value* as the next step; *label* is the name of the op with its values ("input" for the first)."""
+        """*value* after the next step; *label* is the name of the op with its values ("input" for the first)."""
         text = "%d %s" % (self.count, label) if self.every else label
         self.count += 1
+        self.names += [] if label.startswith("input") else [label]
+        rank = picture_rank(value)
+        if not rank or rank < self.rank:                         # a number, or points after a picture
+            self.missing.append("%s gives %s, no picture" % (text, _called(value)))
+        elif self.every:
+            self.rank = rank
+            self._show(value, text, options)
+        else:
+            self.rank, self.missing = rank, []
+            self.result = (value, " > ".join([n.split(" ")[0] for n in self.names[:-1]] + [label]), options)
+
+    def now(self):
+        """Show the last picture so far at once, also when only the result is wanted (the step ``show_image``)."""
+        if self.result is not None:
+            value, label, options = self.result
+            self.result, missing = None, self.missing
+            self._show(value, label, options)
+            self.missing = missing + [m for m in self.missing if m not in missing]
+
+    def _show(self, value, text, options):
         if self.answer is not None and self.answer.get("shown") is False:
             return                                               # no screen: do not try again for every step
         wait = self.last + self.PAUSE - time.monotonic()
@@ -589,6 +626,7 @@ class Steps:
 
     def done(self):
         """The answer for the whole processing."""
+        self.now()
         if self.answer is None:
             answer = Answer(shown=False, reason="; ".join(self.missing[:3]) or "nothing was computed")
         else:
@@ -629,6 +667,15 @@ def window_data(window=None):
     return (array.astype(bool) if answer.get("bool") else array), answer
 
 
+def action_word(text):
+    """The action meant by *text*: "move" is place, "arrange" is tile, "remove" is close; an unknown word comes back as it is."""
+    word = plain(text).replace("_", "-").replace(" ", "-")
+    return {"move": "place", "resize": "place", "position": "place", "arrange": "tile", "side-by-side": "tile", "layout": "tile",
+            "ls": "list", "get": "list", "info": "list", "status": "list", "clear": "close", "remove": "close", "delete": "close",
+            "hide": "close", "quit": "close", "destroy": "close", "close-all": "close", "fit": "zoom", "name": "rename",
+            "export": "save", "write": "save"}.get(word, word)
+
+
 def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=None, area=None, name=None, path=None, what=None,
             server=None):
     """List, move, arrange, zoom, rename and close the windows that ``show`` has opened in this conversation.
@@ -658,9 +705,7 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
         ``answer["windows"]`` lists the windows that are open now; ``str()`` says it in words.
     """
     if action is not None:
-        asked, action = action, str(action).strip().lower()
-        action = {"move": "place", "resize": "place", "arrange": "tile", "side-by-side": "tile", "ls": "list", "get": "list",
-                  "clear": "close", "remove": "close", "hide": "close", "quit": "close", "fit": "zoom"}.get(action, action)
+        asked, action = action, action_word(action)
         if action not in ACTIONS:
             if window is None and place is None:
                 try:
@@ -737,7 +782,7 @@ def sentence(answer):
             if answer.get("steps"):
                 text.append("%d steps; the arrow keys and the strip in the window go through them." % answer["steps"])
         else:
-            where = ("; the file is %s" % answer["file"] if answer.get("file")
+            where = ("; %s" % answer["hint"] if answer.get("hint") else "; the file is %s" % answer["file"] if answer.get("file")
                      else '; save it with fullseye.write_image("result.png", image)' if answer.get("picture") else "")
             text.append("not shown: %s%s." % (answer.get("reason"), where))
         if answer.get("note"):

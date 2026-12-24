@@ -672,7 +672,8 @@ def serve(endpoint):
                 array = window.pane.data()[0]
                 meta = window.results[window.index]["item"]["meta"]
                 return {"dtype": array.dtype.str, "shape": list(array.shape), "bytes": array.nbytes, "bool": bool(meta.get("bool")),
-                        "window": "W%d" % window.number, "name": window.name, "shows": window.what, "body": array.tobytes()}
+                        "window": "W%d" % window.number, "name": window.name, "shows": window.what, "source": meta.get("source"),
+                        "labels": bool(meta.get("labels")), "body": array.tobytes()}
             if action == "bye":
                 self.bye(header["server"])
                 return {"ok": True}

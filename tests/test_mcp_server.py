@@ -361,7 +361,8 @@ def test_every_declared_tool_has_a_body(cat):
              "fullseye_load_stack", "fullseye_apply", "fullseye_inspect",
              "fullseye_pipeline", "fullseye_fix_text",
              "fullseye_import_json", "fullseye_export_json", "fullseye_estimate_distortion",
-             "fullseye_write_viewer", "fullseye_make_task", "fullseye_score_pipeline"]
+             "fullseye_write_viewer", "fullseye_make_task", "fullseye_score_pipeline",
+             "fullseye_show", "fullseye_windows"]
     assert set(order) == set(TOOLS), "tool を足したらこの表にも足すこと: %s" % (set(TOOLS) ^ set(order))
     ctx: dict = {}
     for n in order:
@@ -405,6 +406,8 @@ def test_every_declared_tool_has_a_body(cat):
             a = {"paths": [ctx["sample_path"], ctx["sample_path"]], "sort": "images"}
         elif n == "fullseye_apply":
             a = {"handle": ctx["handle"], "op": "gaussian", "vision": "none"}
+        elif n == "fullseye_show":                       # 試験の中では窓は開かず、理由を言って返る
+            a = {"handle": ctx["handle"]}
         elif n == "fullseye_inspect":
             a = {"handle": ctx["handle_out"]}
         elif n == "fullseye_pipeline":
