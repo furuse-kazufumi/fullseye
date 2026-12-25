@@ -102,7 +102,7 @@ def index_array(medium, wl_um):
             raise ValueError("%s index is below 1 or non-finite in this band" % rec["name"])
         return n
     if isinstance(medium, dict) and "sellmeier" in medium:
-        lo, hi = RT._SELLMEIER_RANGE
+        lo, hi = RT._sellmeier_range(medium)
         if np.any(wl < lo) or np.any(wl > hi):
             raise ValueError("wavelengths %.4g-%.4g um leave the Sellmeier fit range %s" % (wl.min(), wl.max(), (lo, hi)))
         coef = medium["sellmeier"]

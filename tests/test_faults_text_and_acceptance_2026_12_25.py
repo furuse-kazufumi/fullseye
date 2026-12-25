@@ -57,3 +57,35 @@ def test_the_other_two_wavefront_routines_accept_it_as_well():
     b = lens_gpu.opd_batch(lens_gpu.compile_lens(s), field=3.0, size=16)
     assert not bool(np.asarray(b["degenerate"]).any())
     assert np.asarray(b["opd"]).ravel()[ok] == pytest.approx(want[ok], abs=1e-6)
+
+
+# --- the glass catalogue: each glass over its own published range -------------------------------------------- #
+#: Range of the Sellmeier fit in µm, from the makers' data sheets as listed on refractiveindex.info.
+_PUBLISHED = {"N-SF11": (0.37, 2.5), "N-SF57": (0.37, 2.5), "N-SF10": (0.38, 2.5), "N-BK7": (0.3, 2.5),
+              "SILICA": (0.21, 6.7)}
+
+
+@pytest.mark.parametrize("name", sorted(_PUBLISHED))
+def test_a_glass_is_accepted_over_its_published_range_only(name):
+    import raytrace as RT
+    lo, hi = _PUBLISHED[name]
+    calls = [lambda wl: float(RT.refractive_index(name, wl))]
+    try:
+        import lens_gpu
+        calls.append(lambda wl: float(np.ravel(lens_gpu.index_array(name, [wl]))[0]))
+    except ImportError:
+        pass
+    assert len(calls) >= 1
+    for f in calls:
+        assert 1.1 < f(hi) < f(lo) < 2.2                               # normal dispersion between the ends
+        for wl in (lo * 0.98, hi * 1.02):
+            with pytest.raises(ValueError):
+                f(wl)
+
+
+def test_constants_from_elsewhere_keep_the_general_range():
+    import raytrace as RT
+    own = RT.sellmeier(1.03961212, 0.231792344, 1.01046945, 0.00600069867, 0.0200179144, 103.560653, name="mine")
+    assert RT.refractive_index(own, 2.3) == pytest.approx(RT.refractive_index("N-BK7", 2.3), abs=1e-12)
+    with pytest.raises(ValueError):
+        RT.refractive_index(own, 2.4)

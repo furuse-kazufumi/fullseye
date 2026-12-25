@@ -59,6 +59,7 @@ intersection; ``seidel_coefficients`` includes the fourth-order term ``A4``.
 """
 from __future__ import annotations
 
+import functools
 import math
 import numbers
 
@@ -132,8 +133,8 @@ def glass(nd, vd):
 #: on 2026-09-03); fused silica is Malitson (1965), CaF2 Malitson (1963),
 #: sapphire (ordinary ray) Malitson & Dodge (1972). ``tests/test_raytrace.py`` checks every entry's d-line index
 #: and Abbe number against the catalogue figures, so a typo cannot survive.
-#: Valid over the visible / near infrared (≈0.3–2.3 µm); ``refractive_index``
-#: refuses wavelengths outside ``_SELLMEIER_RANGE``.
+#: Each glass has its own published range (N-SF11 0.37–2.5 µm, silica 0.21–6.7 µm);
+#: ``refractive_index`` refuses wavelengths outside it (``_sellmeier_range``).
 _SELLMEIER = {
     "N-BK7":   (1.03961212, 0.231792344, 1.01046945, 0.00600069867, 0.0200179144, 103.560653),
     "N-K5":    (1.08511833, 0.199562005, 0.930511663, 0.00661099503, 0.024110866, 111.982777),
@@ -157,6 +158,20 @@ _SELLMEIER = {
     "SAPPHIRE": (1.4313493, 0.65054713, 5.3414021, 0.0726631 ** 2, 0.1193242 ** 2, 18.028251 ** 2),
 }
 _SELLMEIER_RANGE = (0.3, 2.3)
+
+
+@functools.lru_cache(maxsize=None)
+def _catalog_range(name):
+    return _material_medium(name)["range_um"]
+
+
+def _sellmeier_range(medium):
+    """``(lo, hi)`` in µm where the Sellmeier *medium* holds: the published range of a glass of this catalogue (the one
+    ``materials`` has), ``_SELLMEIER_RANGE`` for constants from anywhere else."""
+    name, coef = medium.get("name"), medium["sellmeier"]
+    if isinstance(name, str) and isinstance(coef, (tuple, list)) and _SELLMEIER.get(name) == tuple(coef):
+        return _catalog_range(name)
+    return _SELLMEIER_RANGE
 _GLASS_ALIASES = {"BK7": "N-BK7", "FUSED_SILICA": "SILICA", "SIO2": "SILICA", "FLUORITE": "CAF2",
                   "AL2O3": "SAPPHIRE", "SF11": "N-SF11", "SF2": "N-SF2", "F2": "N-F2", "SK16": "N-SK16"}
 
@@ -328,8 +343,9 @@ def refractive_index(medium, wavelength_um=WL_D):
             raise ValueError("%s index %.4g at %.4g um is below 1 or non-finite" % (rec["name"], n, wl))
         return n
     if isinstance(medium, dict) and "sellmeier" in medium:
-        if not (_SELLMEIER_RANGE[0] <= wl <= _SELLMEIER_RANGE[1]):
-            raise ValueError("wavelength %.4g um is outside the Sellmeier fit range %s" % (wl, _SELLMEIER_RANGE))
+        lo, hi = _sellmeier_range(medium)
+        if not (lo <= wl <= hi):
+            raise ValueError("wavelength %.4g um is outside the Sellmeier fit range %s" % (wl, (lo, hi)))
         coef = medium["sellmeier"]
         if not isinstance(coef, (tuple, list)) or len(coef) != 6:
             raise ValueError("sellmeier must hold six coefficients (B1, B2, B3, C1, C2, C3)")
