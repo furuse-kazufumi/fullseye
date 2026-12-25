@@ -516,7 +516,9 @@ def _sh_linfilter(p):
                 y = ndimage.gaussian_filter(y, 0.6)
             return y
         if kind == "motion":                         # directional (linear) motion blur
-            ang, L = np.pi * a, 5 + int(b * 10)
+            # An odd side has a middle pixel. With an even one the kernel is centred between two pixels and the
+            # picture moved by up to a pixel (until 1.3.3, at half of the settings of b, the default included).
+            ang, L = np.pi * a, (5 + int(b * 10)) | 1
             ker = np.zeros((L, L))
             c = (L - 1) / 2
             for t in np.linspace(-c, c, L * 2):
@@ -2144,7 +2146,7 @@ SEED: list[tuple] = [
      'ブロック単位のヒストグラム平坦化。画像を ``nb x nb``(``nb=2+4*a``)\n個のブロックに分割し、各ブロックごとに独立して(64 ビンの)ヒストグラム\n平坦化を行う ―― 局所的な照明ムラに対して ``equ_histo_image``(画像全体を\n一括処理)より頑健だが、ブロック境界に段差(ブロックアーティファクト)が\n出ることがある。HALCON の ``equ_histo_image_rect``（Histogram\nlinearization within a rectangluar mask.）に相当。\n\n``a`` がブロック分割数を 2〜6 の範囲で振る。``b`` は未使用。'),
     # motion blur
     ("simulate_motion", "smoothing", IMG, IMG, "linfilter", {"kind": "motion"},
-     '線形の動きぼけ(モーションブラー)をシミュレートする。角度\n``π*a``(0〜180°)方向に長さ ``5+10*b`` 画素の線分カーネルを作り畳み込む。\nHALCON の ``simulate_motion``（Simulation of (linearly) motion blur.）に\n相当。\n\n``a`` がぶれの方向角を、``b`` がぶれの長さを振る。両方が使われる。'),
+     '線形の動きぼけ(モーションブラー)をシミュレートする。角度\n``π*a``(0〜180°)方向に長さ ``5+10*b`` 画素の線分カーネルを作り畳み込む(長さは 5・7・…・15 の\n奇数にそろえ、偶数なら 1 足す。画像の位置はずれない)。\nHALCON の ``simulate_motion``（Simulation of (linearly) motion blur.）に\n相当。\n\n``a`` がぶれの方向角を、``b`` がぶれの長さを振る。両方が使われる。'),
     # projective / inverse transforms
     ("projective_trans_image", "geometry", IMG, IMG, "geom", {"kind": "projective"},
      '透視(射影)変換(``cv2.warpPerspective``)。4 隅のうち上 2 隅を\n``d=0.06+0.12*a`` の比率で内側に寄せることで台形(パースがかかった)歪みを\n作る。枠外は反射で埋める。HALCON の ``projective_trans_image``（Apply a\nprojective transformation to an image.）に相当(HALCON は任意のホモグラフィ\n行列を渡せるが、ここでは台形歪み 1 パターンに限定した近似)。\n\n``a`` が歪みの強さを、``b`` が左右の非対称さ(どちら側をより歪ませるか)を\n振る。両方が使われる。'),

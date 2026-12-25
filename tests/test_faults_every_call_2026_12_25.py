@@ -85,3 +85,15 @@ def test_smoothing_contours_moves_with_the_contours():
 def test_the_blur_of_focus_stack_keeps_a_uniform_picture_uniform():
     import focus_stack as FS
     assert FS._gauss(np.full((20, 24, 3), 0.7), 2.0) == pytest.approx(0.7, abs=1e-12)
+
+
+# --- simulate_motion: the picture stays where it is -------------------------------------------------- #
+@pytest.mark.parametrize("a", [0.0, 0.25, 0.5, 0.75])
+def test_motion_blur_does_not_move_the_picture(a):
+    im = np.zeros((61, 61))
+    im[30, 30] = 1.0
+    r, c = np.indices(im.shape)
+    for b in np.linspace(0.0, 1.0, 11):
+        y = np.asarray(api.apply(im, "simulate_motion", a, float(b), on_error="raise"))
+        assert y.sum() == pytest.approx(1.0, abs=1e-9)
+        assert [(y * r).sum(), (y * c).sum()] == pytest.approx([30.0, 30.0], abs=1e-9), b
