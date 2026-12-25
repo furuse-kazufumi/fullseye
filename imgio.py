@@ -867,6 +867,21 @@ def _to01_by_depth(im):
     return np.clip(a.astype(np.float64), 0.0, 1.0)
 
 
+def _pil_to01(im, color: bool):
+    """A picture opened by Pillow as float64 [0, 1], with the rules of the OpenCV path.
+
+    ``convert("L")`` and ``convert("RGB")`` clip samples above 255, so without OpenCV a 16-bit picture was read as solid white.
+    OpenCV が無い環境で 16 bit の絵が真っ白に読まれていた。標本の深さを保って最大値で割る。
+    """
+    if im.mode == "I" or im.mode == "F" or im.mode.startswith("I;16"):
+        a = np.asarray(im)
+        if a.dtype.kind == "i" and a.size and a.min() >= 0 and a.max() <= 65535:
+            a = a.astype(np.uint16)                 # 16-bit samples in a 32-bit box (mode "I" of older Pillow)
+        grey = _to01_by_depth(a)
+        return np.repeat(grey[:, :, None], 3, axis=2) if color else grey
+    return np.asarray(im.convert("RGB") if color else im.convert("L"), np.float64) / 255.0
+
+
 def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed input>"):
     """同じ byte 列を再度ファイルへ触れず画像へ復号する。Decode in-memory image bytes.
 
@@ -903,9 +918,7 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
             return _to01_by_depth(im)
     try:
         from PIL import Image, ImageOps
-        im = ImageOps.exif_transpose(Image.open(io.BytesIO(data)))
-        im = im.convert("RGB") if color else im.convert("L")
-        return np.asarray(im, np.float64) / 255.0
+        return _pil_to01(ImageOps.exif_transpose(Image.open(io.BytesIO(data))), color)
     except Exception as exc:
         raise ValueError("cannot decode image bytes: %s (%s)" % (source, exc)) from exc
 
@@ -926,9 +939,7 @@ def _load_via_fallback(path: str, color: bool):
     if f is None:
         try:
             from PIL import Image, ImageOps
-            im = ImageOps.exif_transpose(Image.open(path))   # honour EXIF orientation
-            im = im.convert("RGB") if color else im.convert("L")
-            return np.asarray(im, np.float64) / 255.0
+            return _pil_to01(ImageOps.exif_transpose(Image.open(path)), color)   # honour EXIF orientation
         except FileNotFoundError:
             raise
         except Exception:
@@ -1024,9 +1035,7 @@ def load(path: str, color: bool = False):
         return _load_via_fallback(path, color)  # present -> undecodable by cv2
     try:
         from PIL import Image, ImageOps
-        im = ImageOps.exif_transpose(Image.open(path))   # honour EXIF orientation
-        im = im.convert("RGB") if color else im.convert("L")
-        return np.asarray(im, np.float64) / 255.0
+        return _pil_to01(ImageOps.exif_transpose(Image.open(path)), color)   # honour EXIF orientation
     except Exception as e:  # pragma: no cover
         raise ValueError("cannot decode image: %s (%s)" % (path, e))
 
