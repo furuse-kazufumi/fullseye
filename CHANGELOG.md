@@ -45,6 +45,22 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - The warning for an operator that mixes colours now names `channel_mode="split"`. `macro_edge`, which runs `sobel_mag`
   inside, warns too (212 operators in all). No result changed.
 
+### Image windows: pin, always in front, a mark that says what it is, and no window on top of another
+
+- A pin in every window (`fullseye windows pin W1`, `W1.pinned=yes`). New pictures still come into a pinned window, but no command, Python
+  or MCP call moves, resizes or closes it, also not `windows close all` or the end of the conversation; the answer says so. Only the person
+  can unpin or close it. New windows and `windows tile` go beside it, and the next conversation of the same client goes on with it.
+- "Always in front" is a second switch, off at first (`fullseye windows front W1 on`, `W1.front=yes`). It never takes the keyboard.
+- A click in the picture leaves a mark. A line now says what it is: the AI knows it as "here" (`W1.marked=x,y` in the list, `at="here"` for
+  the zoom). It goes away by a click on it, Esc or Shift + click. In a picture that is shown reduced, Shift + click drew a small
+  rectangle instead of removing the mark; fixed.
+- A new window no longer opens on top of an open one (three windows, `--place right` beside a window without a place,
+  `show a.png b.png` with another window open): they share the room. A window that the person has moved or resized stays.
+- The number of a counting result (`fullseye apply blob_count window:main --show`) stands in the window, below the picture it was
+  counted in.
+- On Windows a window that had to be hidden and shown again (it did not draw, or stood on another virtual desktop) shrank to its
+  smallest size; it keeps its size now.
+
 ### Defaults that changed since 1.3.3
 
 | call | 1.3.3 | now |

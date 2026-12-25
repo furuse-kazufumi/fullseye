@@ -172,7 +172,9 @@ The next picture replaces the one in the window. Two pictures side by side get n
 `fullseye show photo.png --window before --place left`, then
 `fullseye show out.png --window after --place right`. `fullseye windows` (Python `fullseye.windows()`, MCP
 `fullseye_windows`) lists, moves, arranges, zooms, saves and closes the windows. They close by themselves when the
-conversation ends. Do not use `plt.show()`, `cv2.imshow` or an image viewer for this: `plt.show()` and
+conversation ends. A pinned window (`fullseye windows pin W1`, only when the person asks)
+takes new pictures but is neither moved nor closed by any call; "here" is
+the point that the person has clicked (`W1.marked=x,y`, also `--at here`). Do not use `plt.show()`, `cv2.imshow` or an image viewer for this: `plt.show()` and
 `cv2.waitKey` block the call, and the windows have to be closed by hand.
 
 For work by hand there is Fullseye Studio (`fullseye-studio`, in a checkout `py -3.11 studio.py`); programs can open

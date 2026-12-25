@@ -176,8 +176,8 @@ _SHOW_ARGS = {"show": _SHOW,
               "place": {"type": "string", "maxLength": 80, "description": "見せる窓の場所(left、right など)"}}
 _SCREEN = {"type": "integer", "minimum": 1, "description": "画面の番号(fullseye_windows の一覧に出る)"}
 _ZOOM = {"type": "string", "maxLength": 20, "description": "fit(全体)、1:1(実寸)、または倍率(4 など)"}
-_AT = {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2,
-       "description": "窓の中央に置く画素 [x, y]"}
+_AT = {"oneOf": [{"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}, {"type": "string", "enum": ["here"]}],
+       "description": "窓の中央に置く画素 [x, y]、または \"here\"(人が印を付けた所)"}
 _AREA = {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4,
          "description": "窓いっぱいに見せる範囲 [x, y, 幅, 高さ](画素)"}
 #: 段(stage)の引数の 1 行の説明(fullseye_pipeline と fullseye_validate_pipeline で同じ)。★2026-11-13(報告 7)
@@ -401,14 +401,15 @@ TOOLS: dict[str, dict] = {
     "fullseye_windows": {
         "description": (
             "出した窓を調べる・動かす・並べる・閉じる(list, place, front, tile, zoom, save, close)。"
-            "action を省くと一覧: 番号 W1 と名前、中身、場所と大きさ、倍率、人が印を付けた所、画面の大きさ。"
+            "action を省くと一覧: 番号 W1 と名前、中身、場所と大きさ、倍率、人が印を付けた所(marked。人の「ここ」)、画面の大きさ。"
             "close は window の 1 枚、window=\"all\" で全部。tile は全部を横に並べる。front は隠れた窓を前に出す。save は窓の絵を path に書く。"
-            "copy(クリップボードへ)は人に頼まれた時だけ。新しい窓は fullseye_show が開く。"),
+            "ピン留めした窓(pinned)は絵だけ替わり、動かず閉じない。外す・閉じるは人だけ。"
+            "pin、front の on(いつも手前)、copy(クリップボードへ)は人に頼まれた時だけ。新しい窓は fullseye_show が開く。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {"type": "string",
-                           "enum": ["list", "place", "front", "tile", "zoom", "copy", "save", "rename", "close"]},
+                           "enum": ["list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close"]},
                 "window": {"type": "string", "maxLength": 80,
                            "description": "番号(W2)、名前、題の一部、または all。窓が 1 枚だけなら省ける。"
                                           "rename で client とすると、この会話の名前(窓の題の先頭)を変える"},
@@ -417,6 +418,7 @@ TOOLS: dict[str, dict] = {
                 "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png)"},
                 "what": {"type": "string", "enum": ["picture", "visible", "value"],
                          "description": "copy の中身: 絵の全体、見えている所、印の画素の位置と値"},
+                "on": {"type": "boolean", "description": "front: true でいつも手前、false でやめる"},
             },
             "additionalProperties": False,
         },
@@ -4236,7 +4238,7 @@ def _with_shown(result: dict, course, store: HandleStore) -> dict:
 
 def _shown_part(answer: dict) -> dict:
     """答えの ``shown``: 見せた結果。どの道具でも同じ形(dict)。"""
-    part = {k: answer[k] for k in ("shown", "reason", "window", "name", "title", "steps", "dropped", "dropped_why", "remark", "covered",
+    part = {k: answer[k] for k in ("shown", "reason", "window", "name", "title", "steps", "dropped", "dropped_why", "remark", "covered", "left_pinned",
                                    "lost", "closed_by_person", "viewer") if answer.get(k) is not None}
     if "viewer" not in part:                                    # 窓のプロセスが答えていない(画面が無い、など)
         import fullseye_view
@@ -4435,7 +4437,7 @@ def _save_path(path: str | None, store: HandleStore) -> str:
 def _windows(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
     """fullseye_windows: 窓の一覧、場所、整列、倍率、保存、名前、閉じる。"""
     import fullseye_view
-    options = {k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area", "name", "what")}
+    options = {k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area", "name", "what", "on")}
     real = _save_path(a.get("path"), store) if a.get("action") == "save" else None
     try:
         answer = fullseye_view.windows(a.get("action"), path=real, server=_myself(), **options)

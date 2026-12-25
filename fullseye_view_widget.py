@@ -35,6 +35,14 @@ _WORDS = {
                                 "स्थिति और मान कॉपी करें"),
     "Close all windows": ("すべての窓を閉じる", "关闭所有窗口", "關閉所有視窗", "모든 창 닫기", "Alle Fenster schließen", "सभी विंडो बंद करें"),
     "Rename the conversation": ("会話の名前を変える", "重命名此对话", "重新命名此對話", "대화 이름 바꾸기", "Gespräch umbenennen", "बातचीत का नाम बदलें"),
+    "Pin: it stays here until you close it": (
+        "ピン留め: 自分で閉じるまでここに残ります", "固定: 在您关闭之前一直留在这里", "釘選: 在您關閉之前一直留在這裡", "고정: 직접 닫을 때까지 여기에 남음",
+        "Anheften: bleibt hier, bis Sie es schließen", "पिन: जब तक आप बंद न करें, यहीं रहेगी"),
+    "Always in front": ("いつも手前に表示", "始终置顶", "永遠在最上層", "항상 위에", "Immer im Vordergrund", "हमेशा सबसे आगे"),
+    "mark: %s. The AI knows it as \"here\" (Esc removes it)": (
+        "印: %s。AI には「ここ」で伝わります(Esc で消す)", "标记: %s。对 AI 说“这里”即指此处(Esc 清除)", "標記: %s。對 AI 說「這裡」即指此處(Esc 清除)",
+        "표시: %s. AI에게 \"여기\"라고 하면 통합니다(Esc로 지움)", "Marke: %s. Die KI kennt sie als \"hier\" (Esc entfernt sie)",
+        "निशान: %s। AI इसे \"यहाँ\" के नाम से जानता है (Esc से हटाएँ)"),
     "Rename": ("名前を変える", "重命名", "重新命名", "이름 바꾸기", "Umbenennen", "नाम बदलें"),
     "copied": ("コピーしました", "已复制", "已複製", "복사했습니다", "kopiert", "कॉपी किया गया"),
     "not copied: %s": ("コピーできませんでした: %s", "未能复制: %s", "無法複製: %s", "복사하지 못했습니다: %s", "nicht kopiert: %s", "कॉपी नहीं हो सका: %s"),
@@ -118,7 +126,7 @@ def tr_note(note):
 # icons (the drawings of Studio on their 20 x 20 grid)
 # --------------------------------------------------------------------------- #
 def icon(QtGui, QtCore, name, colour=None, px=40):
-    """A line icon in the style of Studio: fit, actual, zin, zout, save, copy, left, right."""
+    """A line icon in the style of Studio: fit, actual, zin, zout, save, copy, pin, front, left, right."""
     pm = QtGui.QPixmap(px * 2, px * 2)
     pm.setDevicePixelRatio(2)
     pm.fill(QtCore.Qt.GlobalColor.transparent)
@@ -163,6 +171,17 @@ def icon(QtGui, QtCore, name, colour=None, px=40):
         rect(7.5, 7.5, 8.5, 8.5, 1.2)
         for c in ((4, 12, 4, 5.2), (5.2, 4, 12, 4), (4, 5.2, 5.2, 4), (12, 4, 12.6, 4.6)):
             line(*c)
+    elif name == "pin":
+        p.setBrush(ink)
+        p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((7.5, 3.5), (12.5, 3.5), (12, 9), (14.5, 11.5), (5.5, 11.5), (8, 9))])
+        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        line(10, 11.5, 10, 17)
+    elif name == "front":
+        for c in ((4, 4, 12, 4), (4, 4, 4, 11), (12, 4, 12, 5), (4, 11, 5, 11)):
+            line(*c)
+        p.setBrush(ink)
+        rect(8, 8, 8.5, 8.5, 1.0)
+        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
     elif name == "left":
         line(12.5, 5, 7, 10)
         line(7, 10, 12.5, 15)
@@ -525,7 +544,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 area = self.mapToScene(QtCore.QRect(press, here).normalized()).boundingRect().intersected(self.sceneRect())
                 x, y = math.floor(area.left()), math.floor(area.top())
                 width, height = math.ceil(area.right()) - x, math.ceil(area.bottom()) - y
-                self.mark = (x, y, width, height) if width >= 2 and height >= 2 else None     # Shift + click removes the mark
+                click = (here - press).manhattanLength() <= 4    # measured on the screen: one point of a reduced picture is many pixels
+                self.mark = (x, y, width, height) if not click and width >= 2 and height >= 2 else None    # Shift + click removes it
                 self._changed()
                 return
             super().mouseReleaseEvent(event)
@@ -533,8 +553,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if event.button() == Qt.MouseButton.LeftButton and press is not None and (here - press).manhattanLength() <= 4:
                 self.point_at(here)                              # a click without a drag marks a point
                 if self.cursor is not None:
-                    self._before, self.mark = self.mark, self.cursor
+                    self._before, self.mark = self.mark, None if self.on_mark(here) else self.cursor
                     self._changed()
+
+        def on_mark(self, position):
+            """Is this position of the viewport on the cross of the marked point? Then a click takes the mark away."""
+            if self.mark is None or len(self.mark) != 2:
+                return False
+            there = self.mapFromScene(QtCore.QPointF(self.mark[0] + 0.5, self.mark[1] + 0.5))
+            return self.cursor == self.mark or (there - position).manhattanLength() <= 7
 
         def wheelEvent(self, event):
             step = event.angleDelta().y() or event.pixelDelta().y()
@@ -579,6 +606,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return super().viewportEvent(event)
 
         def keyPressEvent(self, event):
+            if event.key() == Qt.Key.Key_Escape and self.mark is not None:
+                self.mark = None
+                self._changed()
+                event.accept()
+                return
             keys = {Qt.Key.Key_Plus: lambda: self.zoom(1.25), Qt.Key.Key_Equal: lambda: self.zoom(1.25),
                     Qt.Key.Key_Minus: lambda: self.zoom(0.8), Qt.Key.Key_0: self.fit, Qt.Key.Key_1: self.reset_zoom}
             action = keys.get(event.key())
@@ -658,6 +690,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if picture is None:
                 raise ValueError("the window is empty")
             size = (picture.width, picture.height)
+            if isinstance(at, str) and at.strip().lower() == "here":        # what the line below the mark says to the person
+                mark = canvas.mark
+                if mark is None:
+                    raise ValueError('nothing is marked in this window: "here" is the point on which the person has clicked')
+                at = (mark[0] + mark[2] / 2, mark[1] + mark[3] / 2) if len(mark) == 4 else (mark[0] + 0.5, mark[1] + 0.5)
+                at = tuple(max(1.0, v) for v in at)              # never taken for fractions of the picture
             if area is not None:
                 box = _numbers(area, 4, "area is x, y, width, height in pixels of the picture (%d x %d)" % size)
                 if max(box) <= 1:
@@ -678,7 +716,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 else:
                     canvas._set_scale(scale)
             if at is not None:
-                point = _numbers(at, 2, "at is x, y in pixels of the picture (%d x %d)" % size)
+                point = _numbers(at, 2, 'at is x, y in pixels of the picture (%d x %d), or "here": the mark of the person' % size)
                 if max(point) <= 1 and any(v != int(v) for v in point):
                     point = [point[0] * size[0], point[1] * size[1]]
                 if not (0 <= point[0] <= size[0] and 0 <= point[1] <= size[1]):
