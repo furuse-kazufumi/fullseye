@@ -2207,7 +2207,7 @@ def opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None,
     z_xp = z_last_vertex + dirn * para["xp_position"]
     C = chief_img
     Rref = abs(C[2] - z_xp)
-    if not math.isfinite(Rref) or Rref < 1e-9:
+    if math.isnan(Rref) or Rref < 1e-9:
         raise ValueError("exit pupil coincides with the image plane; OPD reference sphere undefined")
     # each ray in image space: its point after the last surface and its direction
     Pl = pts[:, -2, :]
@@ -2225,7 +2225,10 @@ def opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None,
     s1, s2 = -b - sq, -b + sq
     # choose the root on the exit-pupil side (closest in z to the pupil plane)
     z1 = Pl[:, 2] + s1 * Dl[:, 2]; z2 = Pl[:, 2] + s2 * Dl[:, 2]
-    s = np.where(np.abs(z1 - z_xp) <= np.abs(z2 - z_xp), s1, s2)
+    with np.errstate(invalid="ignore"):                       # inf - inf at an exit pupil at infinity
+        s = np.where(np.abs(z1 - z_xp) <= np.abs(z2 - z_xp), s1, s2)
+    if math.isinf(Rref):                                     # image-space telecentric: the sphere is a plane at the
+        s, ok = -b, np.ones_like(ok)                         # limit R -> inf, and s + R -> -b (R cancels in the difference)
     opl_ref = opl_last + n_img * s
     valid = tr["valid"] & ok
     # Welford sign: W = (chief path) - (ray path) on the reference sphere, so that an

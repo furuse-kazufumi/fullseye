@@ -1185,12 +1185,14 @@ def opd_batch(lens, field=None, size=64, image_mm=None):
     s1, s2 = -b - sq, -b + sq
     z1, z2 = Pz + s1 * Dz, Pz + s2 * Dz
     s = torch.where((z1 - z_xp).abs() <= (z2 - z_xp).abs(), s1, s2)
+    far = torch.isinf(Rref)                                        # 像側テレセントリック: 半径無限大の極限(raytrace.opd_samples と同じ)
+    s, ok = torch.where(far, -b, s), ok | far
     opl_ref = tr["opl_last"] + tr["opl0"] + tr["n_image"] * s
     valid = tr["valid"] & ok
     w = (opl_ref[..., -1:] - opl_ref) / (wl * 1e-3)
     w = w.masked_fill(~valid, float("nan"))
     return {"px": px, "py": py, "opd": w[..., :-1], "valid": valid[..., :-1] & inside, "para": para,
-            "degenerate": ~torch.isfinite(Rref[..., 0]) | (Rref[..., 0] < 1e-9) | tr["failed"]}
+            "degenerate": torch.isnan(Rref[..., 0]) | (Rref[..., 0] < 1e-9) | tr["failed"]}
 
 
 def _working_fno(para):
