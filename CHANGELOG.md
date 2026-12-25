@@ -135,6 +135,13 @@ The order in which `r2_sort_region` ranks equal areas changed as well.
   glyph, and by the `annotate` functions when `font_path` (or the first font) has the characters. Without libraqm the
   letters are neither reordered nor joined; `drawing_svg` leaves that to the viewer.
 
+### `orientation_region`: one value for one direction
+
+- A region whose main axis runs along the columns could return 0 or 1, which are the same direction; 1 is now
+  folded to 0, so the value lies in [0, 1). A region with no main axis (a disc, a square: equal second moments
+  along both axes and no cross moment, to 1e-12 of their sum) returns 0.5, where the value hung on the sign of
+  rounding dust.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances

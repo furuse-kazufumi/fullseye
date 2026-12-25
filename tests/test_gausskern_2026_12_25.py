@@ -1,5 +1,5 @@
 """Gaussian weights that are the same bits on every CPU (R131: canny and local_threshold changed by a pixel on a
-CPU whose numpy.exp differs in the last bit), see gausskern."""
+CPU whose numpy.exp differs in the last bit), and orientation_region at 0 / 1 and for shapes without an axis."""
 import decimal
 import math
 
@@ -79,3 +79,24 @@ def test_the_ops_do_not_take_their_weights_from_numpy_exp(monkeypatch, name):
     _no_numpy_exp(monkeypatch)
     assert np.array_equal(ops.RT[name](v, 0.4, 0.6), want)
 
+
+def _region(mask):
+    return mask.astype(np.float64)
+
+
+def test_orientation_region_folds_the_vertical_value_and_gives_axisless_shapes_one_value():
+    """R131: a horizontal bar could come back as 0 or 1 (the same direction), and a disc's value hung on the sign of
+    rounding dust."""
+    pytest.importorskip("skimage")
+    import ops
+    yy, xx = np.mgrid[0:64, 0:64]
+    bar = (np.abs(yy - 32) <= 4) & (np.abs(xx - 32) <= 25)          # long along the columns
+    disc = np.hypot(yy - 31.5, xx - 31.5) <= 20
+    square = (np.abs(yy - 31.5) <= 15) & (np.abs(xx - 31.5) <= 15)
+    for m in (bar, bar[:, ::-1], bar[::-1]):
+        v = float(ops.RT["orientation_region"](_region(m), 0.5, 0.5))
+        assert 0.0 <= v < 1.0 and min(v, 1.0 - v) < 1e-9
+    for m in (disc, square):
+        assert float(ops.RT["orientation_region"](_region(m), 0.5, 0.5)) == 0.5
+    tall = bar.T
+    assert float(ops.RT["orientation_region"](_region(tall), 0.5, 0.5)) == pytest.approx(0.5, abs=1e-9)
