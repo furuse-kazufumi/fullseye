@@ -5,6 +5,14 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+### `lens_file_drawing`: a `.zmx` lens file straight to a drawing
+
+- New op `lens_file_drawing` (category `drawing`, module `lensfiledraw`): reads a `.zmx` file with `lens_file_read` and draws it in one call. `kind="section"` draws the meridional section with real rays of every field of the file, one colour per field (`lens_section_drawing`); a file with coordinate breaks, mirrors, tilts or decentres is drawn as a folded system (`noncoaxial_drawing`, `view` `"yz"` or `"zx"`). `kind="element"` draws the manufacturing drawing of one glass element of a coaxial file (`lens_element_drawing`). `fields` (0-based indices; a file with more than six fields needs them), `wavelength_index`, `configuration`, `format` (`"svg"` / `"dxf"` add the text) and `path` (`.svg` / `.dxf` / `.png`) choose the rest.
+- The drawing is the one the drawing op draws for the same system and fields. What the reader noted, an approximate read (`allow_partial=True`), the file's vignetting factors (not applied to the drawn rays), a coaxial field with an x component (drawn at its radial value) and a file name a DXF cannot hold are written under the drawing and in `notes` of the result.
+- `.zar` and `.zos` files are refused with the reason (their layout is not publicly documented) and the advice to save the lens as a `.zmx` file. No other op changes.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances

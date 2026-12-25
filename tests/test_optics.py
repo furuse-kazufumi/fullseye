@@ -925,7 +925,8 @@ def test_ledger_is_complete_and_every_op_has_an_implementation():
     # 2026-10-23: fpm(フーリエ・タイコグラフィ、fourierptycho)6 op を新しい族として追加(477 → 483)。
     # 2026-11-03: light_section(光切断、lightsection)13 op と hdr(HDR・露出融合、hdrfusion)8 op を新しい族として追加(483 → 504)。
     # 2026-11-11: watervision に bottle_background_map・bottle_fit_from_pattern を追加(504 → 506)。
-    assert len(opsoptics.OPSOPTICS) == 506
+    # 2026-12-24: drawing に lens_file_drawing(.zmx のファイルから図まで 1 回で)を追加(506 → 507)。
+    assert len(opsoptics.OPSOPTICS) == 507
     assert len(opsoptics.list_ops("light_section")) == 13
     assert len(opsoptics.list_ops("hdr")) == 8
     assert len(opsoptics.list_ops("photoelastic")) == 12
@@ -936,7 +937,7 @@ def test_ledger_is_complete_and_every_op_has_an_implementation():
     assert len(opsoptics.list_ops("noncoaxial")) == 13
     assert len(opsoptics.list_ops("radiosity")) == 7
     assert len(opsoptics.list_ops("tem")) == 11
-    assert len(opsoptics.list_ops("drawing")) == 9
+    assert len(opsoptics.list_ops("drawing")) == 10                  # + lens_file_drawing(2026-12-24)
     assert len(opsoptics.list_ops("confocal")) == 6
     assert len(opsoptics.list_ops("spectrometer")) == 5
     assert len(opsoptics.list_ops("film")) == 5
