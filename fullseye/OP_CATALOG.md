@@ -5195,7 +5195,7 @@ _計 3862 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `rectify_to_world_plane` (halcon: `image_to_world_plane`) `image2d × table × matrix → image2d` GPU: なし — 画像をワールド平面 z=0 の正面図へ平行化する(1 画素 = ``scale`` のワールド単位)。 · 例: `machine_vision_tour`, `poc_real_chessboard_undistort`
 
 #### mv / stereo(3)
-- `binocular_disparity_ms` (halcon: `binocular_disparity_ms`) `image2d × image2d → table` GPU: なし — 平行化ステレオの視差を半大域マッチングで求め、左右一致で検査して小数へ補間する。 · 例: `machine_vision_tour`, `poc_3d_sensor_modalities`, `poc_real_stereo_multiscanline`
+- `binocular_disparity_ms` (halcon: `binocular_disparity_ms`) `image2d × image2d → table` GPU: なし — ステレオカメラの左右の画像(平行化済み)から視差を求める。距離を測る前の段。半大域マッチングで求め、左右一致で検査して小数へ補間する。 · 例: `machine_vision_tour`, `poc_3d_sensor_modalities`, `poc_real_stereo_multiscanline`
 - `binocular_distance_ms` (halcon: `binocular_distance_ms`) `image2d × image2d → table` GPU: なし — 平行化ステレオの距離画像を求める(``Z = focal * baseline / (disparity + doffs)``)。 · 例: `machine_vision_tour`, `poc_real_stereo_multiscanline`
 - `reconstruct_surface_stereo` (halcon: `reconstruct_surface_stereo`) `image2d → points` GPU: なし — 視差画像の有効な画素を 3-D の点へ写す(reconstruct_surface_stereo)。 · 例: `machine_vision_tour`, `poc_real_stereo_multiscanline`
 

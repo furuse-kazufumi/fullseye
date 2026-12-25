@@ -85,7 +85,7 @@ permalink: /
 
 ここの数字は手で書いていません。`docs/` の測定データ(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)から `tools/gen_trust_block.py` が描き、食い違えば `tests/test_trust_block.py` が落ちます。どの数にも、測った版と日付を添えています。
 
-**回帰テスト 41,714 件** — 1.3.4 に含まれる、commit `e16eeb7a72`、2026-12-25 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
+**回帰テスト 41,714 件** — 1.3.4 に含まれる、commit `7ffbfe8b58`、2026-12-26 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
 
 ### op を 1 本足すと、どんな門が確かめるか
 

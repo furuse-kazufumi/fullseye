@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>HALCON 相当</b>: <code style="color:#22d3bf">binocular_disparity_ms</code>(意味・パラメータは HALCON リファレンスが参考になる)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>平行化ステレオの視差を半大域マッチングで求め、左右一致で検査して小数へ補間する。</p>
+<p>ステレオカメラの左右の画像(平行化済み)から視差を求める。距離を測る前の段。半大域マッチングで求め、左右一致で検査して小数へ補間する。</p>
 <p>左基準と右基準の視差を <code style="color:#22d3bf">stereo.disparity_sgm</code> で 1 回ずつ計算し、対応点で <code style="color:#22d3bf">lr_tolerance</code> より食い違う画素と参照できない左端の列を無効にする。残りの画素は SAD の 3 点放物線で小数の視差へ補間する。無効の画素は <code style="color:#22d3bf">disparity</code> が NaN になる。空の入力(<code style="color:#22d3bf">left</code> が 0 要素)は ValueError。</p>
 <p>Args:</p>
 <p>left: 左の画像 (H, W)。視差はこの画像を基準にする。</p>

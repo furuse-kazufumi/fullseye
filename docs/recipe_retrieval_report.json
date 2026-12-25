@@ -570,7 +570,7 @@
       "top_3": [
         "3D — depth of a plane from a plenoptic camera raw image (refocus stack, depth from focus)",
         "Sense — direction of arrival of two sources with an antenna array (MUSIC)",
-        "Simulate — a depth camera over a height map, then the plane back from its point cloud"
+        "Optics — object-side telecentric lens: magnification and telecentricity error"
       ],
       "family_hit": true,
       "op_hit": false

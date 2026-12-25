@@ -5197,7 +5197,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `rectify_to_world_plane` (halcon: `image_to_world_plane`) `image2d × table × matrix → image2d` GPU: 无 — 把图像校正为世界平面 z=0 的正视图（1 像素 = `scale` 世界单位）。 · 示例: `machine_vision_tour`, `poc_real_chessboard_undistort`
 
 #### mv / stereo (3)
-- `binocular_disparity_ms` (halcon: `binocular_disparity_ms`) `image2d × image2d → table` GPU: 无 — 用半全局匹配计算校正立体的视差，做左右一致检查并插值到亚像素。 · 示例: `machine_vision_tour`, `poc_3d_sensor_modalities`, `poc_real_stereo_multiscanline`
+- `binocular_disparity_ms` (halcon: `binocular_disparity_ms`) `image2d × image2d → table` GPU: 无 — 由双目相机的左右图像（已校正）求视差，是测量距离的前一步。用半全局匹配计算，做左右一致检查并插值到亚像素。 · 示例: `machine_vision_tour`, `poc_3d_sensor_modalities`, `poc_real_stereo_multiscanline`
 - `binocular_distance_ms` (halcon: `binocular_distance_ms`) `image2d × image2d → table` GPU: 无 — 计算校正立体的距离图（`Z = focal * baseline / (disparity + doffs)`）。 · 示例: `machine_vision_tour`, `poc_real_stereo_multiscanline`
 - `reconstruct_surface_stereo` (halcon: `reconstruct_surface_stereo`) `image2d → points` GPU: 无 — 把视差图的有效像素映射为三维点。 · 示例: `machine_vision_tour`, `poc_real_stereo_multiscanline`
 

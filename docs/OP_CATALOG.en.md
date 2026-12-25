@@ -5197,7 +5197,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `rectify_to_world_plane` (halcon: `image_to_world_plane`) `image2d × table × matrix → image2d` GPU: none — Rectify an image to a fronto-parallel view of the world plane z=0 (one pixel = `scale` world units). · examples: `machine_vision_tour`, `poc_real_chessboard_undistort`
 
 #### mv / stereo (3)
-- `binocular_disparity_ms` (halcon: `binocular_disparity_ms`) `image2d × image2d → table` GPU: none — Compute rectified-stereo disparity with semi-global matching, verify it left-right and interpolate to subpixel. · examples: `machine_vision_tour`, `poc_3d_sensor_modalities`, `poc_real_stereo_multiscanline`
+- `binocular_disparity_ms` (halcon: `binocular_disparity_ms`) `image2d × image2d → table` GPU: none — Compute the disparity from the left and right images of a stereo camera (already rectified), the step before measuring distance. Uses semi-global matching, verifies it left-right and interpolates to subpixel. · examples: `machine_vision_tour`, `poc_3d_sensor_modalities`, `poc_real_stereo_multiscanline`
 - `binocular_distance_ms` (halcon: `binocular_distance_ms`) `image2d × image2d → table` GPU: none — Compute the distance image of a rectified stereo pair (`Z = focal * baseline / (disparity + doffs)`). · examples: `machine_vision_tour`, `poc_real_stereo_multiscanline`
 - `reconstruct_surface_stereo` (halcon: `reconstruct_surface_stereo`) `image2d → points` GPU: none — Map the valid pixels of a disparity image to 3-D points. · examples: `machine_vision_tour`, `poc_real_stereo_multiscanline`
 
