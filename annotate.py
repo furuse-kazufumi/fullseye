@@ -128,6 +128,30 @@ FONT_CANDIDATES = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
 )
 
+#: :data:`FONT_CANDIDATES` の最初のフォントに字が無い文字列のときだけ探す、**追加**の候補(固定順)。
+#: 韓国語・簡体字・デーヴァナーガリー・記号(≤ ≥ ⌀ など)を持つものを並べる。最初のフォントで描ける
+#: 文字列には使わないので、これまで描けていた文字列の見た目は変わらない(描けずに例外だった物だけが描ける)。
+FONT_FALLBACKS = (
+    r"C:\Windows\Fonts\malgun.ttf",
+    r"C:\Windows\Fonts\msyh.ttc",
+    r"C:\Windows\Fonts\msjh.ttc",
+    r"C:\Windows\Fonts\Nirmala.ttc",
+    r"C:\Windows\Fonts\Nirmala.ttf",
+    r"C:\Windows\Fonts\seguisym.ttf",
+    r"C:\Windows\Fonts\segoeui.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+    "/usr/share/fonts/truetype/unfonts-core/UnDotum.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+    "/usr/share/fonts/truetype/lohit-devanagari/Lohit-Devanagari.ttf",
+    "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+    "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+    "/System/Library/Fonts/Kohinoor.ttc",
+    "/System/Library/Fonts/Apple Symbols.ttf",
+)
+
 #: :func:`text_box` の既定の下敷き色(暗い板)と文字色。役割色ではないのは、
 #: 「板」と「文字」は図の**意味**ではなく**読ませるための地と図**だから。
 _PLATE_RGB = (0.05, 0.05, 0.08)
@@ -372,6 +396,159 @@ def _mask_signature(mask):
     return (w, h, tuple(mask[i] for i in range(w * h)))
 
 
+_MAX_CP = 0x10FFFF
+
+
+class _Coverage:
+    """cmap 表が字形を割り当てている符号位置。区間のまま持ち、問われた字だけを調べる(``ord(c) in cov``)。
+
+    ★2026-12-23(PC-066 F2): 以前は全部の符号位置を集合に展開していたので、形式 12・13 の群 1 つ
+    (0x20..0x3FFFFF など)で数百万点の集合を作り、群の終わりが 0xFFFFFFFF の細工したファイルでは戻らなかった。
+    今は区間の表と二分探索で調べ、群の終わりは U+10FFFF で切る。
+    """
+
+    def __init__(self):
+        self._fmt4 = []        # (ends, starts, deltas, ranges, ro_pos, data)
+        self._groups = []      # [(start, end, glyph, is_fmt13)] 始まりの順
+        self._arrays = []      # (first, glyph_ids)
+
+    def __contains__(self, cp):
+        import bisect
+        import struct
+        cp = int(cp)
+        if not 0 <= cp <= _MAX_CP:
+            return False
+        for ends, starts, deltas, ranges, ro_pos, data in self._fmt4:
+            if cp > 0xFFFE:
+                continue
+            i = bisect.bisect_left(ends, cp)
+            if i < len(ends) and starts[i] <= cp:
+                if ranges[i] == 0:
+                    g = (cp + deltas[i]) & 0xFFFF
+                else:
+                    try:
+                        g = struct.unpack_from(">H", data, ro_pos + 2 * i + ranges[i] + 2 * (cp - starts[i]))[0]
+                    except struct.error:
+                        g = 0
+                    if g:
+                        g = (g + deltas[i]) & 0xFFFF
+                if g:
+                    return True
+        for first, gl in self._arrays:
+            if first <= cp < first + len(gl) and gl[cp - first]:
+                return True
+        if self._groups:
+            starts = self._group_starts
+            k = bisect.bisect_right(starts, cp) - 1
+            # 群は重なり得るので、始まりが cp 以下の群を後ろから、終わりが cp に届く物だけ見る
+            while k >= 0:
+                s, e, g, f13 = self._groups[k]
+                if s <= cp <= e and (g if f13 else (g + (cp - s))):
+                    return True
+                if self._group_maxend[k] < cp:
+                    break
+                k -= 1
+        return False
+
+    def finish(self):
+        self._groups.sort()
+        self._group_starts = [g[0] for g in self._groups]
+        m, self._group_maxend = -1, []
+        for g in self._groups:
+            m = max(m, g[1])
+            self._group_maxend.append(m)
+        return self
+
+
+@functools.lru_cache(maxsize=32)
+def _cmap_codepoints(path, index=0):
+    """フォントファイルの cmap 表(Unicode の部分表)が字形を割り当てている符号位置(``ord(c) in`` で調べる
+    :class:`_Coverage`)。読めなければ None。
+
+    OpenType / TrueType(.ttf・.otf)と TrueType Collection(.ttc の *index* 番目の書体)の
+    cmap の形式 4・6・10・12・13 を読む。字形 0(.notdef)への割り当ては数えない。追加の依存は要らない。
+    符号位置を全部は展開しないので、細工した大きな群でも時間と記憶は表の大きさに比例するだけ。
+    """
+    import struct
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except (OSError, TypeError, ValueError):
+        return None
+    try:
+        base = 0
+        if data[:4] == b"ttcf":
+            n = struct.unpack_from(">I", data, 8)[0]
+            if not 0 <= int(index) < n:
+                return None
+            base = struct.unpack_from(">I", data, 12 + 4 * int(index))[0]
+        ntab = struct.unpack_from(">H", data, base + 4)[0]
+        cmap = None
+        for k in range(ntab):
+            tag, _, off, _ = struct.unpack_from(">4sIII", data, base + 12 + 16 * k)
+            if tag == b"cmap":
+                cmap = off
+        if cmap is None:
+            return None
+        nsub = struct.unpack_from(">H", data, cmap + 2)[0]
+        cov = _Coverage()
+        seen = set()
+        for k in range(nsub):
+            pid, eid, off = struct.unpack_from(">HHI", data, cmap + 4 + 8 * k)
+            if not (pid == 0 or (pid == 3 and eid in (1, 10))) or off in seen:
+                continue
+            seen.add(off)
+            _cmap_subtable(data, cmap + off, cov, struct)
+        return cov.finish()
+    except (struct.error, IndexError, ValueError, OverflowError, MemoryError):
+        return None
+
+
+def _cmap_subtable(data, o, cov, struct):
+    fmt = struct.unpack_from(">H", data, o)[0]
+    if fmt == 4:
+        segx2 = struct.unpack_from(">H", data, o + 6)[0]
+        seg = segx2 // 2
+        ends = struct.unpack_from(">%dH" % seg, data, o + 14)
+        starts = struct.unpack_from(">%dH" % seg, data, o + 16 + segx2)
+        deltas = struct.unpack_from(">%dh" % seg, data, o + 16 + 2 * segx2)
+        ro_pos = o + 16 + 3 * segx2
+        ranges = struct.unpack_from(">%dH" % seg, data, ro_pos)
+        order = sorted(range(seg), key=lambda i: ends[i])
+        cov._fmt4.append(([ends[i] for i in order], [starts[i] for i in order], [deltas[i] for i in order],
+                          [ranges[i] for i in order], ro_pos, data) if order == list(range(seg))
+                         else _fmt4_sorted(ends, starts, deltas, ranges, ro_pos, data, order))
+    elif fmt in (12, 13):
+        n = struct.unpack_from(">I", data, o + 12)[0]
+        if 16 + 12 * n > len(data) - o:
+            raise ValueError("cmap group count past the end of the table")
+        for i in range(n):
+            s, e, g = struct.unpack_from(">III", data, o + 16 + 12 * i)
+            e = min(e, _MAX_CP)
+            if s <= e:
+                cov._groups.append((s, e, g, fmt == 13))
+    elif fmt == 6:
+        first, count = struct.unpack_from(">HH", data, o + 6)
+        cov._arrays.append((first, struct.unpack_from(">%dH" % count, data, o + 10)))
+    elif fmt == 10:
+        first, count = struct.unpack_from(">II", data, o + 12)
+        if first > _MAX_CP or 20 + 2 * count > len(data) - o:
+            raise ValueError("cmap format 10 past the end of the table")
+        cov._arrays.append((first, struct.unpack_from(">%dH" % count, data, o + 20)))
+
+
+def _fmt4_sorted(ends, starts, deltas, ranges, ro_pos, data, order):
+    # 区間が終わりの順に並んでいない表: 二分探索のために並べ替えるが、範囲の位置の計算は元の番号 i で行う
+    # 必要があるので、並べ替えた表の要素ごとに位置を直しておく(idRangeOffset は自分の位置からの距離)
+    adj = [ranges[i] + 2 * (i - j) if ranges[i] else 0 for j, i in enumerate(order)]
+    return ([ends[i] for i in order], [starts[i] for i in order], [deltas[i] for i in order], adj, ro_pos, data)
+
+
+#: .notdef の絵を取る参照の文字の組(どの書体でも字形を持たないはずの所)。前の組で 2 つの絵が食い違えば
+#: 次の組を試す。U+0378・U+0379 は Unicode で未割り当て、U+E000・U+F8FF は私用領域の両端。
+_NOTDEF_PROBES = (("\u0378", "\u0379"), ("\ue000", "\uf8ff"), ("\U0010fffd", "\U000ffffd"))
+
+
 @functools.lru_cache(maxsize=256)
 def _missing_glyphs(font, text):
     """``font`` が**描けない**文字を、出現順で重複なく返す。
@@ -384,44 +561,184 @@ def _missing_glyphs(font, text):
     2026-09-05 実測(素の Ubuntu + DejaVuSans): ``日本語ラベル`` の 6 文字が
     1 文字あたり 121 画素で**すべて同一**のインクになった = 全部同じ豆腐だった。
 
-    判定は私用領域の文字(まず定義されない)の ``.notdef`` と描画結果を突き合わせる。
+    判定はまずフォントファイルの cmap 表(:func:`_cmap_codepoints`)で行う。読めない時だけ、
+    どの書体でも字形を持たないはずの文字(:data:`_NOTDEF_PROBES`)の絵を .notdef と見て、描画結果と
+    突き合わせる。★2026-12-23: 以前は私用領域の 2 字だけを参照にしており、私用領域に字形を持つ
+    書体(Inter・Carlito・Segoe UI Symbol など)では参照が取れず「全部描ける」と答えて、豆腐を通していた。
+    参照がどれも取れない時は、判定できない字を**描けない**として返す(黙って通さない)。
     fontTools のような追加依存を要らなくするため。
     """
     import unicodedata
+    wanted = [ch for ch in dict.fromkeys(text)
+              if not (ch.isspace() or unicodedata.category(ch) in ("Cf", "Mn", "Me", "Cc"))]
+    if not wanted:
+        return ()
+    cps = _cmap_codepoints(getattr(font, "path", None), int(getattr(font, "index", 0) or 0))
+    if cps is not None:
+        return tuple(ch for ch in wanted if ord(ch) not in cps)
+    ref = None
     try:
-        # 私用領域を 2 つ。**両方が同じ絵**になったときだけ .notdef と見なす
-        # (アイコンフォントのように私用領域を実際に使うフォントで誤判定しないため)。
-        ref = _mask_signature(font.getmask(""))
-        ref2 = _mask_signature(font.getmask(""))
+        for a, b in _NOTDEF_PROBES:
+            ra = _mask_signature(font.getmask(a))
+            if ra == _mask_signature(font.getmask(b)):
+                ref = ra
+                break
     except Exception:                                            # noqa: BLE001
-        return ()                                                # 判定できないなら黙る
-    if ref != ref2:
-        return ()                                                # 参照が取れない = 判定しない
+        return tuple(wanted)
+    if ref is None:
+        return tuple(wanted)                                     # 参照が取れない = 描けるとは言えない
     out = []
-    for ch in dict.fromkeys(text):
-        # 空白と、そもそも絵を持たない種別(書式指定・結合文字)は対象外。
-        if ch.isspace() or unicodedata.category(ch) in ("Cf", "Mn", "Me", "Cc"):
-            continue
+    for ch in wanted:
         try:
             if _mask_signature(font.getmask(ch)) == ref:
                 out.append(ch)
         except Exception:                                        # noqa: BLE001
-            continue
+            out.append(ch)
     return tuple(out)
+
+
+#: 字を並べ替え・つなげて組む必要がある文字(書記素の形成・右から左)。Pillow の BASIC の組版
+#: (libraqm が無い時)では、字は出ても並びと形が崩れる(例: デーヴァナーガリーの「ि」が後ろに付き、
+#: 結合子音がばらける)。豆腐と同じく**読めない絵が成功として出る**ので、描く前に止める。
+_SHAPING_RANGES = (
+    (0x0590, 0x08FF),   # ヘブライ・アラビア・シリア・ターナ・ンコ など(右から左・連結)
+    (0x0900, 0x0DFF),   # インド系(デーヴァナーガリー〜シンハラ)
+    (0x0E00, 0x0FFF),   # タイ・ラオ・チベット
+    (0x1000, 0x109F),   # ミャンマー
+    (0x1780, 0x17FF),   # クメール
+    (0xFB1D, 0xFDFF),   # ヘブライ・アラビアの表示形(並べ替えは要る)
+    (0xFE70, 0xFEFE),   # アラビアの表示形 B
+)
+# 範囲の中でも、字形の処理も並べ替えも要らない字(1 字で完結する記号)
+_NO_SHAPING = frozenset((0x0E3F,    # タイのバーツ記号
+                         0x0E5A, 0x0E5B,    # タイの句読点
+                         0xFDFC,    # リヤル記号(合字済み)
+                         0xFDFD))   # 合字済みのバスマラ
+
+
+def _shaping_char(c):
+    """組版の要る字か(範囲の中の**字か結合する印**。数字・句読点・記号と :data:`_NO_SHAPING` は数えない)。"""
+    import unicodedata
+    o = ord(c)
+    if o in _NO_SHAPING or not any(lo <= o <= hi for lo, hi in _SHAPING_RANGES):
+        return False
+    return unicodedata.category(c)[0] in ("L", "M")
+
+
+def _needs_shaping(text):
+    """``text`` が組版(libraqm)無しでは正しく描けないか。
+
+    - 右から左の文字(ヘブライ・アラビア文字などの字で、双方向の類 R・AL)が **2 つ以上**ある行、または右から左の字と
+      アラビア数字(類 AN)が両方ある行は、間に空白・記号・数字が挟まっても並べ替えが要るので True
+      (``"א ב ג"``・``"٥ م"``)。
+    - それ以外は、範囲の中の字か結合する印が **2 つ以上続く**所(連結・印の位置決めが起きる所)があるときだけ True。
+    範囲の中の字が 1 つずつ離れているだけ(``"100 ฿"``・``"Size ก"``・``"﷼ 100"``)、数字だけの並び
+    (``"١٢٣ mm"``・``"๑๒๓"``)は、組版が無くても 1.3.1 と同じに描けるので False。
+    """
+    import unicodedata
+    text = str(text)
+    bidi = [unicodedata.bidirectional(c) for c in text]
+    rtl = sum(1 for c, b in zip(text, bidi) if b in ("R", "AL") and unicodedata.category(c)[0] == "L")
+    if rtl >= 2 or (rtl and "AN" in bidi):
+        return True
+    prev = False
+    for c in text:
+        cur = _shaping_char(c)
+        if cur and prev:
+            return True
+        prev = cur
+    return False
+
+
+def _layout_is_basic(font):
+    """``font`` が Pillow の BASIC の組版で組まれるか(libraqm が無い・使えない)。"""
+    _, _, ImageFont = _pil()
+    basic = getattr(getattr(ImageFont, "Layout", None), "BASIC", 0)
+    return getattr(font, "layout_engine", basic) == basic
+
+
+@functools.lru_cache(maxsize=256)
+def _font_for_text(size, text, font_path=None):
+    """``text`` を描くフォント(固定順で決まる)。
+
+    *font_path* を渡したらそれだけを使う(字が無ければ :func:`_require_glyphs` が止める)。渡さなければ、
+    まず :func:`_font` と同じ最初のフォント(:data:`FONT_CANDIDATES` の順)を使い、そこに字が全部あれば
+    それを返す —— これまで描けていた文字列は、これまでと同じフォントで描かれる。最初のフォントに無い字が
+    あるときだけ、:data:`FONT_CANDIDATES` と :data:`FONT_FALLBACKS` を順に見て、**字が全部ある**最初の
+    フォントを返す。どれにも無ければ最初のフォントを返す(:func:`_require_glyphs` が例外にする)。
+    """
+    first = _font(size, font_path)
+    if font_path is not None or not _missing_glyphs(first, str(text)):
+        return first
+    _, _, ImageFont = _pil()
+    for path in FONT_CANDIDATES + FONT_FALLBACKS:
+        try:
+            font = ImageFont.truetype(path, int(size))
+        except OSError:
+            continue
+        if not _missing_glyphs(font, str(text)):
+            return font
+    return first
 
 
 def _require_glyphs(font, text, font_path=None):
     """``text`` が実際に描けることを確かめる。描けないなら**豆腐を出さずに例外**。"""
+    if _needs_shaping(text) and _layout_is_basic(font):
+        where = font_path or getattr(font, "path", "the selected font")
+        raise ValueError(
+            f"the text {str(text)[:24]!r} needs complex shaping (Indic, Arabic, Hebrew, Thai, ...) but "
+            f"Pillow lays it out without libraqm here — the letters would be reordered or broken. "
+            f"Font: {where}. Pillow's wheels carry libraqm but load the FriBiDi library at run time; "
+            "install it (Debian/Ubuntu: apt-get install libfribidi0; macOS: brew install fribidi; "
+            "Windows: put fribidi.dll in a folder on the DLL search path, then check with "
+            "python -c \"from PIL import features; print(features.check('raqm'))\"), or show the text "
+            "where the viewer shapes it (an SVG or HTML page, or the Studio window), or write it in a script "
+            "that needs no shaping.")
     missing = _missing_glyphs(font, str(text))
     if not missing:
         return
     shown = "".join(missing[:8])
     where = font_path or getattr(font, "path", "the selected font")
+    split = "" if font_path is not None else _split_hint(str(text))
     raise ValueError(
         f"the font has no glyph for {shown!r} ({len(missing)} distinct characters) — "
-        f"they would be drawn as blank/.notdef boxes, not as text. Font: {where}. "
-        "Install a CJK font (Debian/Ubuntu: apt-get install fonts-noto-cjk) or pass "
-        "font_path= pointing at one.")
+        f"they would be drawn as blank/.notdef boxes, not as text. Font: {where}. " + (split or (
+            "Install a font that has them (for CJK, Debian/Ubuntu: apt-get install fonts-noto-cjk) or pass "
+            "font_path= pointing at one.")))
+
+
+def _split_hint(text, first=(), how=None):
+    """どのフォントにも全部は無い時の手がかり: 字ごとに、それを持つ最初のフォントの名前。
+
+    どの字も**どれかの**フォントにはあるのに、全部を持つフォントが 1 つも無い時(``"日本語 ⌀12"`` で、
+    CJK のフォントに ⌀ が無く、記号のフォントに漢字が無い)だけ文を返す。そうでなければ空。
+    """
+    import os
+    _, _, ImageFont = _pil()
+    import unicodedata
+    wanted = [ch for ch in dict.fromkeys(text)
+              if not (ch.isspace() or unicodedata.category(ch) in ("Cf", "Mn", "Me", "Cc"))]
+    owner = {}
+    for path in tuple(first) + FONT_CANDIDATES + FONT_FALLBACKS:
+        if len(owner) == len(wanted):
+            break
+        try:
+            f = ImageFont.truetype(path, 12)
+        except OSError:
+            continue
+        lacks = set(_missing_glyphs(f, "".join(ch for ch in wanted if ch not in owner)))
+        for ch in wanted:
+            if ch not in owner and ch not in lacks:
+                owner[ch] = os.path.basename(path)
+    if len(owner) < len(wanted):
+        return ""
+    groups = {}
+    for ch in wanted:
+        groups.setdefault(owner[ch], []).append(ch)
+    parts = "; ".join("%r in %s" % ("".join(chs), name) for name, chs in groups.items())
+    how = how or "Draw the text as separate items, one per font (pass font_path= for each)"
+    return ("No single installed font has all of these characters, but each is in one of them: " + parts
+            + ". " + how + ", or install a font that has all of them.")
 
 
 @functools.lru_cache(maxsize=8)
@@ -531,7 +848,7 @@ def measure_text(text, font_size=14, font_path=None, max_width=None,
         raise ValueError(f"line_spacing must be positive and finite (got: {line_spacing})")
 
     for size in range(font_size, min_font_size - 1, -1):
-        font = _font(size, font_path)
+        font = _font_for_text(size, str(text), font_path)
         _require_glyphs(font, text, font_path)
         # 改行(``\n``)は max_width / wrap と**無関係に常に**効く。PIL の textlength
         # は複数行を測れないので、ここで分けないと "a\nb" は幅なしで例外になる。
@@ -2529,7 +2846,7 @@ def _numbered_marker(a, xy, text, radius, color, text_color, font_size, font_pat
             f"marker colour (minimum {min_contrast}) — the number would be invisible")
     # 文字の**インクの箱**(行送りではなく実際に塗られる範囲)が円に入るか。
     Image, ImageDraw, _ = _pil()
-    font = _font(int(font_size), font_path)
+    font = _font_for_text(int(font_size), str(text), font_path)
     _require_glyphs(font, text, font_path)
     l, t, r, b = font.getbbox(text)
     iw, ih = float(r - l), float(b - t)
@@ -3309,7 +3626,7 @@ def annotate_text_path(img, text, path, font_size=13, color="neutral", spacing=1
             start=start, anchor=anchor, offset=offset, upright=upright,
             line_spacing=line_spacing)
     Image, ImageDraw, _ = _pil()
-    font = _font(int(font_size), font_path)
+    font = _font_for_text(int(font_size), str(text).replace("\n", ""), font_path)
     _require_glyphs(font, str(text).replace("\n", ""), font_path)
     H, W = a.shape[:2]
     if _flag(draw_path, "draw_path"):
