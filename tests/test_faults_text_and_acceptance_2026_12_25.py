@@ -152,3 +152,19 @@ def test_the_inverse_curves_are_described_as_they_are():
     assert (asin[0], asin[-1], acos[0], acos[-1], atan[0], atan[-1]) == pytest.approx((0, 1, 0.5, 0, 0, 0.5), abs=1e-9)
     assert np.argmin(np.diff(asin)) == 0 and np.argmax(np.diff(atan)) == 0
     assert "[0,0.5]" in _doc("acos_image") and "[0,0.5]" in _doc("atan_image") and "x=0 で最小" in _doc("asin_image")
+
+
+# --- hx_radial_distort_contour: the corners, and where it folds ---------------------------------------------------------------- #
+def test_the_text_states_the_factor_at_the_corner_and_the_fold():
+    def radius(r, a):
+        """Distance from the centre, over 50, of a point *r* * 50 px from it along the diagonal of a 100 x 100 picture."""
+        p = 49.5 + r * 50 / math.sqrt(2) * np.ones((1, 2))
+        q = api.apply({"shape": (100, 100), "cs": [p]}, "hx_radial_distort_contour", a, 0.5, on_error="raise")["cs"][0][0]
+        return float((q[0] - 49.5) * math.sqrt(2) / 50)
+    corner = math.sqrt(2)
+    assert (radius(corner, 1.0) / corner, radius(corner, 0.0) / corner) == pytest.approx((2.5, -0.5), abs=1e-9)
+    r = np.linspace(0.01, corner, 600)
+    curve = np.array([radius(x, 0.0) for x in r])
+    assert r[np.argmax(curve)] == pytest.approx(2 / 3, abs=0.01)
+    assert np.all(np.diff([radius(x, 0.39) for x in r]) > 0) and not np.all(np.diff([radius(x, 0.38) for x in r]) > 0)
+    assert all(s in _doc("hx_radial_distort_contour") for s in ("2.5 倍", "0.67", "0.39"))
