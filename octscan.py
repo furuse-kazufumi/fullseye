@@ -23,7 +23,8 @@
 
 規約: 長さは µm、波長は nm、波数 k = 2π/λ は rad/µm。深さ z は**片道の光路長**(空気中の µm)で、
 物理厚 = 光学厚 / 群屈折率 n_g(位相屈折率 n ではない —— 包絡のピークは群遅延で動く)。
-層の材料は ``materials`` の名前(分散つき)、数(分散なし)、``{"n": …, "n_group": …}``(k について 1 次の模型)。
+層の材料は ``materials`` の名前か材料レコード(``material_from_sellmeier`` / ``material_from_curves``、分散つき)、
+数(分散なし)、``{"n": …, "n_group": …}``(k について 1 次の模型)。
 群屈折率と分散は ``fiberoptics.material_group_index`` と同じ定義(n − λ dn/dλ)。ピークの位置は
 ``dsp.find_peaks`` / ``dsp.peak_subbin``、鏡の位相のアンラップは ``complexops.phase_unwrap``、
 雑音は ``sensorchar`` の EMVA 1288 の線形模型(η・σ_d・K)と同じ規約。
@@ -104,10 +105,15 @@ def _table(t, kind, op):
 # --------------------------------------------------------------------------- #
 # 屈折率(材料表・数・1 次の模型)                                                #
 # --------------------------------------------------------------------------- #
+def _is_record(material):
+    """``materials`` の材料レコード(``material_from_sellmeier`` / ``material_from_curves`` の dict)か。"""
+    return isinstance(material, dict) and isinstance(material.get("datasets"), list)
+
+
 def _index_fn(material, k0, op):
     """材料 → n(k) を返す関数(k は rad/µm の配列)と、表示用の名前。"""
-    if isinstance(material, str):
-        if material.strip().upper() in ("AIR", "VACUUM"):
+    if isinstance(material, str) or _is_record(material):
+        if isinstance(material, str) and material.strip().upper() in ("AIR", "VACUUM"):
             return (lambda k: np.ones_like(np.asarray(k, float))), "air"
         import materials as _mat
         rec = _mat._record(material, op)
@@ -130,19 +136,28 @@ def _group_index_at(material, center_nm, op):
     if isinstance(material, (int, float, np.floating, np.integer)) and not isinstance(material, bool):
         return _pos(material, "n_group", op)
     k0 = 2.0 * np.pi / (center_nm / 1000.0)
-    f, _ = _index_fn(material, k0, op)
     h = k0 * 1e-4
     kk = np.array([k0 - h, k0 + h])
-    nk = f(kk) * kk
+    nk = _n_for_k_derivative(material, k0, kk, 1, op) * kk
     return float((nk[1] - nk[0]) / (2 * h))
+
+
+def _n_for_k_derivative(material, k0, kk, order, op):
+    """微分の差分に使う n(k)。材料名は ``materials._n_for_derivative``(式が覆う区間は式、数表だけの区間で
+    2 階以上は丸めが粗ければ ValueError)、数と模型は n(k) そのもの。"""
+    if (isinstance(material, str) and material.strip().upper() not in ("AIR", "VACUUM")) or _is_record(material):
+        import materials as _mat
+        rec = _mat._record(material, op)
+        return _mat._n_for_derivative(rec, 2.0 * np.pi / k0, 2.0 * np.pi / np.asarray(kk, float), order, op)
+    f, _ = _index_fn(material, k0, op)
+    return f(kk)
 
 
 def _nk_derivs(material, k0, op):
     """(nk) の k に関する 2 階・3 階の微分(中心差分、材料表の継ぎ目を跨がない刻み)。"""
-    f, _ = _index_fn(material, k0, op)
     h = k0 * 2e-3
     kk = k0 + h * np.arange(-2, 3)
-    p = f(kk) * kk
+    p = _n_for_k_derivative(material, k0, kk, 3, op) * kk
     d2 = (p[3] - 2 * p[2] + p[1]) / h ** 2
     d3 = (p[4] - 2 * p[3] + 2 * p[1] - p[0]) / (2 * h ** 3)
     return float(d2), float(d3)
@@ -331,7 +346,8 @@ def oct_dispersion_broadening(material="SILICA", length_mm=10.0, center_nm=840.0
     # 群速度分散 β2 = d²(n ω/c)/dω² = (1/c²) d²(nk)/dk² [fs²/µm] → ×1000 で fs²/mm(c = 0.299792458 µm/fs)
     c = 0.299792458
     gvd = d2 / (c * c) * 1000.0
-    return {"kind": "oct_dispersion", "material": material if isinstance(material, str) else str(material),
+    return {"kind": "oct_dispersion", "material": material if isinstance(material, str) else
+            (material.get("name", "custom") if _is_record(material) else str(material)),
             "length_mm": L_um / 1000.0, "center_nm": lam0, "bandwidth_nm": dlam,
             "group_index": _group_index_at(material, lam0, op),
             "phi2_um2": phi2, "phi3_um3": phi3, "a2": phi2 / 2.0, "a3": phi3 / 6.0,
