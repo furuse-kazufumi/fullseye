@@ -287,8 +287,10 @@ def test_nc6_default_epi_example_and_system_with_no_splitter():
     branches = R3.beamsplitter_branches(R3.noncoaxial_example("epi_beamsplitter"))
     for branch, rms, image in [("transmit", 0.041820832321248294, 204.4144678983107),
                                ("reflect", 0.039001064171643895, 202.56235161341675)]:
-        assert branches[branch]["rms_spot"] == pytest.approx(rms, abs=1e-9, rel=0)
-        assert branches[branch]["image_mm"] == pytest.approx(image, abs=1e-9, rel=0)
+        # 追跡の最後の 1 桁(1 ulp)の揺れだけで、焦点は 4.3e-8 mm、RMS は 9.8e-10 mm まで動く(乱数 60 通り)。
+        # Noise of one ulp in the trace moves the focus by up to 4.3e-8 mm and the RMS by up to 9.8e-10 mm (60 seeds).
+        assert branches[branch]["rms_spot"] == pytest.approx(rms, abs=1e-8, rel=0)
+        assert branches[branch]["image_mm"] == pytest.approx(image, abs=1e-6, rel=0)
     lens = R3.noncoaxial_system(_lens(), stop=0)
     assert R3.noncoaxial_spot(lens, rings=3)["rms_radius"] == pytest.approx(
         0.04066488295327206, abs=1e-12, rel=0)

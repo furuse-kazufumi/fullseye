@@ -37,7 +37,8 @@ that yields an invalid prescription counts as a failure. Two small relative
 merit gains, two rejected iterations or a rejection with λ > 1e8 trigger a
 final check. ``status="converged"`` means that no variable alone gains *tolerance*
 of the merit or more within its bounds: either its difference quotient predicts less,
-or moves to both sides are tried and gain less. Otherwise ``status="stalled"``.
+or moves to both sides are tried and gain less. Otherwise ``status="stalled"``, also when a field and
+wavelength have lost every ray but the chief ray: such an image cannot be judged.
 Budget exhaustion gives ``status="iterations"``. Thickness is clamped to
 ``[min_thickness, max_thickness]`` and ``|R| >= min_radius`` — the start
 included, so the returned system always obeys the bounds.

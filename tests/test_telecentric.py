@@ -54,9 +54,11 @@ def test_far_object_telecentric_spot_preserves_rim_rays():
         "object", focal_mm=100, magnification=-0.005, na_object=0.3 * 12.5 / (100 * 201),
     )
     stats = RT.spot_stats(lens, field=3.0, rings=3, pupil_fill=1.0)
-    # 639899721d(FIXNC1D の直前)では 29 本。瞳の収差が大きく、届かない狙い点もあるので、本数は下限で見る。
-    # 29 rays at 639899721d, before FIXNC1D. The pupil aberration puts some targets out of reach: a lower bound.
-    assert stats["n_rays"] >= 29
+    # 瞳の収差が大きく、届くかどうかの境目の狙い点がある。追跡の 1 ulp の揺れだけで 26〜31 本に変わる(乱数 200 通り、
+    # 揺れなしは 30 本)。1.3.2 は 21 本だった。下限はその間に置く。
+    # The pupil aberration puts some targets at the edge of reach: one ulp of noise in the trace gives 26 to 31 rays
+    # (200 seeds; 30 without noise). 1.3.2 gave 21. The lower bound lies between.
+    assert stats["n_rays"] >= 24
     assert stats["n_rays"] + stats["n_vignetted"] == 37
     # 数えた光線は、どれも絞りの狙った点を通る。 / Every counted ray passes its own point of the stop.
     bundle = RT.ray_bundle(lens, field=3.0, rings=3, pupil_fill=1.0)

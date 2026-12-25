@@ -301,5 +301,71 @@ def test_the_convergence_test_has_a_bounded_cost():
     x = np.zeros(3)
     wide = np.full(3, 1.0)
     assert LO._no_single_gain(np.ones((1, 3)), np.array([1.0]), 1.0, x, -wide, wide, 1e-7,
-                              lambda x_now, j: 1e-3, residual_at)
+                              lambda x_now, j: 1e-3, residual_at, lambda: False)
     assert len(count) == 3 * 33
+
+
+def _narrow_rear(ap):
+    return RT.lens_system([dict(R=70, t=5, n=1.6, ap=7), dict(R=-350, t=None, n=1.0, ap=ap)], stop=0)
+
+
+def _both(system, variables, rings=3, efl_target=None, fields=None, **limits):
+    """2 つの関数を、同じ視野・同じ輪数の評価で走らせる / Both functions on the same fields and rings."""
+    table = LM.merit_default(system, rings=rings, efl_target=efl_target, fields=fields)
+    return (LO.optimize_lens(system, variables, rings=rings, efl_target=efl_target, fields=fields, **limits),
+            LM.optimize_lens_operands(system, table, variables, **limits))
+
+
+@pytest.mark.parametrize("variables", [["c0"], ["c0", "c1"]])
+def test_a_lens_that_keeps_only_the_chief_ray_is_not_converged(variables):
+    direct, table = _both(_narrow_rear(1.5), variables, rings=2, efl_target=20.0, min_radius=60.0)
+    assert direct["rays_lost"] == 18
+    assert [row["rays_lost"] for row in table["table_after"]["table"] if "rays_lost" in row] == [18]
+    for result in (direct, table):
+        assert (result["status"], result["converged"]) == ("stalled", False)
+
+
+def _side_stop(ap):
+    """軸外の光束だけが後ろの絞り板で欠ける / Only the off-axis beams lose rays, at a plate far behind the stop."""
+    return RT.lens_system([dict(R=60.0, t=4.0, n=1.6, ap=4.0), dict(R=-150.0, t=30.0, n=1.0),
+                           dict(R=np.inf, t=35.0, n=1.0, ap=ap)], stop=0)
+
+
+def _rows_lost(result):
+    return [row["rays_lost"] for row in result["table_after"]["table"] if "rays_lost" in row]
+
+
+@pytest.mark.parametrize("weights, status", [(None, "stalled"), ([1.0, 1.0, 0.0], "converged")])
+@pytest.mark.parametrize("variables", [["c0"], ["c0", "c1"]])
+def test_one_lost_field_out_of_three_is_enough(variables, weights, status):
+    """3 視野のうち 1 つだけが主光線のみ。重み 0 の視野は評価に入らないので数えない / A field of weight 0 is no part of the merit."""
+    factors = [dict(field=0.0, vcx=0.85, vcy=0.85), dict(field=1.0, vcx=0.85, vcy=0.85), dict(field=3.0, vcx=0.0, vcy=0.0)]
+    system = RT.lens_system([dict(R=70, t=5, n=1.6, ap=7), dict(R=-350, t=70, n=1.0, ap=1.5)], stop=0, vignetting=factors)
+    fields = [0.0, 1.0, 3.0]
+    common = dict(rings=3, fields=fields, field_weights=weights)
+    direct = LO.optimize_lens(system, variables, efl_target=0, min_radius=60.0, **common)
+    table = LM.optimize_lens_operands(system, LM.merit_default(system, **common), variables, min_radius=60.0)
+    assert [int((~RT.ray_bundle(direct["system"], field=f, rings=3)["valid"]).sum()) for f in fields] == [0, 0, 36]
+    assert _rows_lost(table) == [0, 0, 36]
+    for result in (direct, table):
+        assert (result["status"], result["converged"]) == (status, status == "converged")
+
+
+def test_a_vignetted_lens_at_its_optimum_is_converged():
+    system, fields = _side_stop(4.0), [0.0, 2.0, 4.0]
+    direct, table = _both(system, ["R0"], fields=fields)
+    assert all(0 < lost < 36 for lost in _rows_lost(table)[2:]) and 0 < direct["rays_lost"] < 36
+    for result in (direct, table):
+        assert (result["status"], result["converged"]) == ("converged", True)
+
+
+@pytest.mark.parametrize("op", ["RSCE", "RSCH", "TRAN", "OPDW"])
+def test_every_row_that_samples_a_pupil_is_checked(op):
+    """主光線 1 本の RMS は 0 なので、判定が無ければ「完全な像」に見える / One ray has a spot of zero."""
+    system = _narrow_rear(0.01)
+    rows = [dict({"op": op, "rings": 2, "weight": 1.0}, **({"target": 0.0} if op.startswith("RSC") else {}))]
+    for variables in (["R0"], ["g0"]):
+        result = LM.optimize_lens_operands(system, rows, variables, iterations=60,
+                                           glass_candidates=[(1.6, 50.0)] if variables == ["g0"] else None)
+        assert result["status"] in ("stalled", "iterations")
+        assert result["converged"] is False
