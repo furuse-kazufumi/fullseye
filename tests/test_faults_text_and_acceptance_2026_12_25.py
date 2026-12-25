@@ -143,3 +143,12 @@ def test_no_keypoints_count_as_zero():
     x = np.zeros((96, 96))
     x[30:60, 30:60] = 1.0
     assert float(api.apply(x, "xsk_orb_count", 0.5, 0.5, on_error="raise")) > 0
+
+
+# --- acos_image, asin_image, atan_image: the curves as described ------------------------------------------------------------ #
+def test_the_inverse_curves_are_described_as_they_are():
+    x = np.linspace(0.0, 1.0, 101)[None, :]
+    asin, acos, atan = (np.asarray(api.apply(x, n, 0.5, 0.5, on_error="raise"))[0] for n in ("asin_image", "acos_image", "atan_image"))
+    assert (asin[0], asin[-1], acos[0], acos[-1], atan[0], atan[-1]) == pytest.approx((0, 1, 0.5, 0, 0, 0.5), abs=1e-9)
+    assert np.argmin(np.diff(asin)) == 0 and np.argmax(np.diff(atan)) == 0
+    assert "[0,0.5]" in _doc("acos_image") and "[0,0.5]" in _doc("atan_image") and "x=0 で最小" in _doc("asin_image")
