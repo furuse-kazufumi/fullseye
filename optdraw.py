@@ -465,7 +465,7 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
     コバ(レンズの外周)は有効半径の最大に *edge_margin_pct* % を足した半径で、有効半径の外は平らな座で描く
     (光学設計ソフトの断面図と同じ作法)。
 
-    寸法線: BFL(最終面 → 後側焦点 F′)・EFL(後側主点 H′ → F′)・全長(第 1 面 → 像面)・像高(最大視野の主光線)。
+    寸法線: BFL(最終面 → 後側焦点 F′)・EFL(後側主点 H′ → F′)・全長(第 1 面 → 像面)・像高(最大の |視野| の主光線。同じ大きさなら後の視野。その主光線がけられる時は像高を描かない)。
     処方表(面ごとの R・間隔・n_d・ν_d)と諸元(EFL・BFL・F 値・全長・視野・波長)を文字で書く。*scale* は
     紙の mm / 実物の mm(既定は ISO 5455 の推奨尺度から幅 250 mm に収まる最大)。
 
@@ -671,12 +671,22 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
         sh.dim((za, ybase), (zb, ybase), -(k + 1) * step, nm + " " + _fmt(val), nm, val)
     # 像高(最大視野の主光線)
     # R120_LENSDRAW (見落とし): 最大の |視野| の主光線(以前は列の最後の視野で、(20, 14) の順なら 14 度の像高、最後が軸上なら無し)
+    # R127 DRAW-DIM-1/-2, DRAW-MISSED-6: the largest |field| only (a tie goes to the later field, as 1.3.2 took the
+    #   last); no IMH when its chief ray is cut (a smaller field's height was printed as IMH). With an even number of
+    #   rays the chief ray is not among the drawn rays, so it is traced on its own (there was no IMH at all)
     img_h = None
-    for fi in sorted(range(len(fields)), key=lambda i: (-abs(float(fields[i])), i)):
-        chief = [rr for rr in rays_rec if rr["pupil"] == 0.0 and rr["field_index"] == fi]
-        if chief and abs(chief[0]["points_zy"][-1][1]) > 1e-9:
-            img_h = chief[0]["points_zy"][-1][1]
-            break
+    fi = max(range(len(fields)), key=lambda i: (abs(float(fields[i])), i))
+    chief = [rr for rr in rays_rec if rr["pupil"] == 0.0 and rr["field_index"] == fi]
+    y_chief = None
+    if chief:
+        y_chief = chief[0]["points_zy"][-1][1]
+    elif not np.any(q_draw == 0.0):
+        Pc_, Dc_, okc_ = _aim(system, fields[fi], np.array([0.0]))
+        trc_ = RT.trace_rays(system, Pc_, Dc_)
+        if okc_[0] and trc_["valid"][0]:
+            y_chief = float(trc_["points"][0, -1, 1])
+    if y_chief is not None and abs(y_chief) > 1e-9:
+        img_h = y_chief
     if img_h is not None:
         sh.dim((z_img, 0.0), (z_img, img_h), -sh.p(10.0) if img_h > 0 else sh.p(10.0),
                "IMH " + _fmt(abs(img_h)), "IMH", abs(img_h))
@@ -1571,6 +1581,23 @@ def _ascii_label(txt, fallback):
     return txt if txt and all(32 <= ord(ch) < 127 for ch in txt) else fallback
 
 
+#: The most 'far' candidates (off the arc and turned) tried for one dimension text in drawing_declutter (R122_DIM-1).
+_FAR_CANDIDATES = 2000.0
+
+
+def _foot_direction(Rm, view):
+    """The unit direction in a surface's local (x, y) plane that lies in the drawn plane (the local y axis for 'yz', x
+    for 'zx', in a frame not rolled about the axis; R127 DRAW-MISSED-2)."""
+    n = 0 if view == "yz" else 1                         # the global axis across the drawn plane
+    a, b = float(Rm[n, 0]), float(Rm[n, 1])              # how the local x and y axes point across it
+    d0 = np.array([0.0, 1.0]) if view == "yz" else np.array([1.0, 0.0])
+    off = b if view == "yz" else a                       # the default axis's share across the plane
+    if abs(off) <= 1e-9 or math.hypot(a, b) <= 1e-12:
+        return d0
+    d = np.array([b, -a]) / math.hypot(a, b)
+    return d if float(d @ d0) >= 0.0 else -d
+
+
 def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title=None, profile_points=61,
                      rotate_deg=0, overlays=None, declutter=True):
     """折り返した系の断面図・設置図(``table``、図の dict)—— ``raytrace3d`` の系の面・鏡・半透鏡・像面・光線を、
@@ -1589,7 +1616,13 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
 
     寸法: 装置の占有の幅 ``W`` と高さ ``H``(面・像面・光線の外接矩形)。注記: 光路長(第 1 面 → 像面の軸の長さ)、
     折り返しの角度。``values``: ``path_length`` / ``footprint`` / ``fold_angles_deg`` / 面ごとの大域の頂点
-    ``surfaces`` / 光線の大域の折れ線 ``rays`` / ``image_center``。
+    ``surfaces`` / 光線の大域の折れ線 ``rays`` / ``image_center`` / ``image_line``(``through_vertex``: 描いた像面の線が
+    像の頂点を通るか、``offset_mm``: 線の中心を頂点からずらした量)。
+
+    口径の無い鏡(ガラスの群の外)は、描く面に載る鏡の中の向きに沿って、光線(描く束・密な束・軸の光線)の当たる範囲と
+    その両側 5 % だけを描く(円錐の縁で止める)。その範囲は ``surfaces`` の ``drawn_extent``(局所の長さ、mm)。
+    ``semi_diameter`` は今までどおり頂点から最も遠い光線の距離。レンズの面・口径のある面・ガラスの中の鏡は頂点の両側に
+    有効半径まで描く。
 
     名前(面・鏡・半透鏡・OBJ・IMA など)が、ほかの文字に重なるか線に横切られる時は、:func:`drawing_declutter`
     で空いている位置へずらす(*declutter* = True、既定)。その時は面の名前を全部、ふつうの位置(面の上の端の上)に
@@ -1636,7 +1669,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     q_draw = np.array([0.0]) if nr == 1 else np.linspace(-1.0, 1.0, nr)
     q_dense = np.linspace(-1.0, 1.0, 21)
     sd_ray = {k: 0.0 for k in pos}
-    lohi = {k: [math.inf, -math.inf] for k in pos}      # 描く面内の局所座標での光線の足跡(鏡の線の長さに使う)
+    hits = {k: [] for k in pos}                         # 局所の (x, y) での光線の足跡(鏡の線の長さに使う)
     traced = []
     for f in flds:
         for qs, keep in ((q_dense, False), (q_draw, True)):
@@ -1652,8 +1685,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
                     Rm, o = lay["poses"][k]
                     loc = (tr["points"][v, j + 1, :] - o) @ Rm
                     sd_ray[k] = max(sd_ray[k], float(np.max(np.hypot(loc[:, 0], loc[:, 1]))))
-                    u = loc[:, 1 if view == "yz" else 0]
-                    lohi[k] = [min(lohi[k][0], float(np.min(u))), max(lohi[k][1], float(np.max(u)))]
+                    hits[k].append(loc[:, :2])
             else:
                 traced.append((f, qs, tr, v))
     sd = {k: (recs[k]["ap"] if recs[k]["ap"] is not None else max(sd_ray[k], 1e-3)) for k in pos}
@@ -1674,13 +1706,30 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
             r_out[k] = R
     # R120_LENSDRAW-4: 口径の無い鏡は、頂点から最も遠い光線の 3 次元の距離を半径に頂点の両側へ描いていた(足跡が頂点から
     #   外れると 2 倍以上の長さ)。描く面内の足跡 + 両側 5 % に描く。群の中の面(裏面鏡など)と口径のある面は今のまま。
+    #   R127 DRAW-MISSED-1: the axis ray (always drawn) is part of the footprint (with off-axis fields only, the drawn
+    #   axis turned in empty air beside the mirror). R127 DRAW-MISSED-2: the line runs along the direction in the
+    #   mirror that lies in the drawn plane (the local y or x axis lay across the view in a frame rolled about the axis,
+    #   and the mirror vanished). R127 DRAW-DIM-3: the margin stops at the edge of the conic (a deep mirror hit near
+    #   its edge was refused).
+    Pc, Dc, _, okc = R3._aim(sysd, np.zeros((1, 2)), (0.0, 0.0), layout=lay)
+    trc = R3._trace(sysd, Pc, Dc, layout=lay)
+    if not (okc[0] and trc["valid"][0]):
+        raise ValueError("%s: the axis ray (field 0, stop centre) does not reach the image" % op)
     ingrp = {k for g in groups for k in g}
     foot = {}
-    for k in pos:
-        if recs[k]["reflect"] and recs[k]["ap"] is None and k not in ingrp and lohi[k][0] <= lohi[k][1]:
-            lo, hi = lohi[k]
-            mg = max(0.05 * (hi - lo), 1e-3)
-            foot[k] = (lo - mg, hi + mg)
+    for k, j in pos.items():
+        if not (recs[k]["reflect"] and recs[k]["ap"] is None and k not in ingrp and hits[k]):
+            continue
+        Rm, o = lay["poses"][k]
+        dirn = _foot_direction(Rm, view)
+        loc_ax = (trc["points"][0, j + 1, :] - o) @ Rm
+        u = np.concatenate([np.concatenate(hits[k], 0), loc_ax[None, :2]], 0) @ dirn
+        lo, hi = float(np.min(u)), float(np.max(u))
+        mg = max(0.05 * (hi - lo), 1e-3)
+        r = recs[k]
+        c = 0.0 if r["R"] == RT.INF else 1.0 / r["R"]
+        edge = math.inf if (c == 0.0 or 1.0 + r["k"] <= 0.0) else (1.0 - 1e-9) / (abs(c) * math.sqrt(1.0 + r["k"]))
+        foot[k] = (max(lo - mg, min(lo, -edge)), min(hi + mg, max(hi, edge)), dirn)
 
     def to2(P):
         P = np.asarray(P, float)
@@ -1695,7 +1744,10 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         if not np.all(np.isfinite(zz)):
             raise ValueError("%s: record %d sag is not finite inside its semi-diameter" % (op, k))
         loc = np.zeros((npf, 3))
-        loc[:, 1 if view == "yz" else 0] = yy
+        if k in foot:
+            loc[:, 0], loc[:, 1] = yy * foot[k][2][0], yy * foot[k][2][1]
+        else:
+            loc[:, 1 if view == "yz" else 0] = yy
         loc[:, 2] = zz
         Rm, o = lay["poses"][k]
         return loc @ Rm.T + o
@@ -1716,10 +1768,6 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     lead = 0.15 * span
     # 光軸 = 視野 0 の主光線(絞りの中心を狙った実光線)の折れ線。座標系の原点の折れ線は平板の切り替えで
     #   ジグザグになるので使わない。光路長はその第 1 面 → 像面の長さ、折り返しの角度は反射の前後の向きの角。
-    Pc, Dc, _, okc = R3._aim(sysd, np.zeros((1, 2)), (0.0, 0.0), layout=lay)
-    trc = R3._trace(sysd, Pc, Dc, layout=lay)
-    if not (okc[0] and trc["valid"][0]):
-        raise ValueError("%s: the axis ray (field 0, stop centre) does not reach the image" % op)
     axis = [trc["points"][0, i] for i in range(1, trc["points"].shape[1])]
     first = to2(axis[0])
     d0 = to2(trc["dirs"][0, 0])
@@ -1766,6 +1814,8 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         surf_rec.append({"record": k, "label": lab, "vertex": o.tolist(), "semi_diameter": float(sd[k]),
                          "outer_radius": float(r_out[k]), "R": r["R"], "k": r["k"], "mirror": r["mirror"],
                          "beamsplitter": r["beamsplitter"], "normal": Rm[:, 2].tolist()})
+        if k in foot:                                    # R127 DRAW-DIM-4: the part of the mirror that is drawn
+            surf_rec[-1]["drawn_extent"] = [float(foot[k][0]), float(foot[k][1])]
         low = pp[np.argmin(pp[:, 1])]
         # 面の両端も、引き出し線を引ける点に足す(横向きの面では tip と low が同じ点・面の中ほどになる、
         # PC-068 FOLDED-2)
@@ -1855,7 +1905,14 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
             ts = [float((to2(np.array(rr["points"][-1])) - a) @ ab) / L2 for rr in rays_rec] + [float((to2(p_ax) - a) @ ab) / L2]
             lo_t, hi_t = min(ts), max(ts)
             a, b = a - w * max(0.0, 0.05 - lo_t) * ab, b + w * max(0.0, hi_t - 0.95) * ab
-    image_line = {"through_vertex": w == 0.0, "offset_mm": [float(w * off[0]), float(w * off[1])]}
+    # R127 DRAW-IMG-3: whether the drawn line passes through the image vertex, tested on the line (it was w == 0, so a
+    #   line moved a little along itself was said not to pass through it)
+    ab, pv = b - a, to2(oi) - a
+    L2 = float(ab @ ab)
+    t_v = float(pv @ ab) / L2 if L2 > 0 else 0.0
+    gap = float(np.hypot(*(pv - t_v * ab))) if L2 > 0 else float(np.hypot(*pv))
+    through = (-1e-9 <= t_v <= 1.0 + 1e-9) and gap <= 1e-9 * max(1.0, math.sqrt(L2))
+    image_line = {"through_vertex": bool(through), "offset_mm": [float(w * off[0]), float(w * off[1])]}
     sh.line(a, b, "IMAGE", tag="image")
     sh.text((b[0], b[1] + sh.p(3.0)), "IMA", height=sh.p(TEXT_SMALL), align="center", tag="label:image")
     # 物面(有限で近ければ)
@@ -2711,10 +2768,11 @@ def _dim_slides(e, ents, st):
         # 空きが無い急な角度でも、近くの空いた所に置く(DIM-1)
         far = []
         # R122_DIM-1: この候補の数は (8 h / step) × (弧の長さ / step) で step の 2 乗に反比例して増える(step 0.02 で
-        #   数百万、6.9 GiB)。2000 を超える時は、この候補の歩だけを粗くして 2000 程度に抑える(既定の step では
-        #   700 程度なので変わらない)
+        #   数百万、6.9 GiB)。_FAR_CANDIDATES を超える時は、この候補の歩だけを粗くしてその程度に抑える。R127 DRAW-DIM-5:
+        #   既定の step と自動の尺度では数百で変わらないが、大きい尺度を選んだ図では既定の step でも超えることがあり、
+        #   その時は候補の列が変わる(置き場所は同じことが多いが、同じとは限らない)
         n_far = kout * (span * math.pi / 180.0) * (rr + 0.5 * kout * st) / st
-        st_f = st * math.sqrt(n_far / 2000.0) if n_far > 2000.0 else st
+        st_f = st * math.sqrt(n_far / _FAR_CANDIDATES) if n_far > _FAR_CANDIDATES else st
         for kr in range(1, int(math.ceil(8.0 * float(e["height"]) / st_f)) + 1):
             r = rr + kr * st_f
             dp = math.degrees(st_f / r)

@@ -22,7 +22,12 @@ def test_a_small_step_does_not_build_millions_of_candidates():
     assert peak < 64 * 2 ** 20
 
 
-def test_the_default_step_is_unchanged():
+def test_the_default_step_is_unchanged(monkeypatch):
+    """At the default step and the automatic scale the cap is not reached: the result is that without the cap
+    (R127 DRAW-DIM-5: the test compared the function with itself)."""
     d = _figure()
     a = optdraw.drawing_declutter(d, tags=("dim:",), on_fail="keep")
-    assert a["meta"]["declutter"]["moved"] == optdraw.drawing_declutter(d, tags=("dim:",), on_fail="keep")["meta"]["declutter"]["moved"]
+    monkeypatch.setattr(optdraw, "_FAR_CANDIDATES", float("inf"))
+    b = optdraw.drawing_declutter(d, tags=("dim:",), on_fail="keep")
+    assert a["entities"] == b["entities"] and a["meta"]["declutter"]["moved"] == b["meta"]["declutter"]["moved"]
+
