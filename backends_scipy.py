@@ -52,6 +52,18 @@ def _chamfer_dist(v, a, b):
     return _norm(ndimage.distance_transform_cdt(m).astype(np.float64))
 
 
+def _cspline_smooth(sig, x, lam):
+    """``scipy.signal.cspline2d``. On a small picture its sum for the mirrored border does not converge and it raises;
+    only then the mirrored border is laid out in the array, which needs no such sum to be long."""
+    try:
+        return sig.cspline2d(x, lam)
+    except ValueError:
+        if np.ndim(x) != 2:                                      # a colour picture is refused as before: only two axes have a border
+            raise
+        m = 32
+        return sig.cspline2d(np.pad(x, m, mode="symmetric"), lam)[m:-m, m:-m]
+
+
 #: lambda で定義された op の説明（lambda に docstring は書けない）。
 #: ops.py の登録ループが Op.doc に積む。キーは op 名。
 DOCS = {
@@ -60,6 +72,7 @@ DOCS = {
         "``a`` は平滑化強度 lambda を 1.0〜11.0 に振る（``lambda = 1.0 + 10.0*a``、"
         "大きいほど強く均す）。``b`` は未使用。スプライン補間の平滑化項を直接使う"
         "フィルタで、ガウシアンぼかしに近い低域通過だが境界はミラー的に処理される。"
+        "scipy の境界計算が収束しない小さい画像では、折り返した縁を付けてから計算する。"
         "負の値を返しうる中間結果を最後に [0,1] にクリップしている。"
     ),
     "xsp_detrend_flatten": (
@@ -103,10 +116,15 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             自動推定する適応フィルタで、一様な強さで均すガウシアン/ミーンボックスと
             違い平坦な領域ほど強く均し、分散の大きい（エッジ/テクスチャの多い）領域は
             保存されやすい。ガウス性ノイズを仮定するので塩胡椒ノイズには不向き。
-            出力は [0,1] にクリップする。
+            出力は [0,1] にクリップする。画像の外は端の画素を折り返して埋める(1.3.3 までは
+            0 で埋めていて端が暗くなった)。一様な画像はそのまま返す。
             """
             k = 3 + 2 * int(a * 3)
-            return np.clip(signal.wiener(np.clip(v, 0, 1), (k, k)), 0, 1)
+            x = np.clip(np.asarray(v, np.float64), 0, 1)
+            if x.size == 0 or x.min() == x.max():            # nothing to filter; scipy divides 0 by 0 here
+                return x.copy()
+            q = k // 2                                        # scipy pads with zeros, which darkened the border
+            return np.clip(signal.wiener(np.pad(x, q, mode="symmetric"), (k, k))[q:-q, q:-q], 0, 1)
 
         def _savgol(v, a, b):
             """Savitzky-Golay フィルタで画像を平滑化する（列方向→行方向の順に 1 次元適用）。
@@ -199,8 +217,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                 # ★lambda >= ~12 で scipy が「boundary conditions did not converge」を投げ、
                 # guard の fallback = **恒等**になっていた(旧 1+40a は a>=0.3、既定 0.5 を
                 # 含む 7 割が恒等。2026-09-05 Fable レビュー)。説明も 1〜11 に合わせた。
-                lambda v, a, b: np.clip(_sig.cspline2d(np.clip(np.asarray(v, np.float64), 0, 1),
-                                                       1.0 + 10.0 * a), 0, 1))),
+                lambda v, a, b: np.clip(_cspline_smooth(_sig, np.clip(np.asarray(v, np.float64), 0, 1),
+                                                        1.0 + 10.0 * a), 0, 1))),
             Op("xsp_detrend_flatten", "gray", "", IMAGE, IMAGE, _safe(
                 lambda v, a, b: _norm(_sig.detrend(_sig.detrend(
                     np.clip(np.asarray(v, np.float64), 0, 1), axis=0), axis=1)) * 0.5 + 0.5)),

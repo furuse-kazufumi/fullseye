@@ -9636,6 +9636,8 @@ NONFINITE_BY_CONTRACT_PRESCRIPTION = {"lens_system", "example_system", "bend_sin
                                       # ★2026-10-18: .zmx から読んだ処方(lensfile)は lens_system そのもの(物体が無限遠
                                       #   なら object_mm = inf、平面の R = inf、ファイル側の面の表の DISZ = INFINITY)
                                       "lens_file_read", "lens_file_system",
+                                      # ★2026-12-24: 図(optdraw の values に平面の R = inf)と、読んだ報告をそのまま返す
+                                      "lens_file_drawing",
                                       # ★2026-10-19: 構成ごとに解決した処方も lens_system そのもの(R = inf、object_mm = inf)
                                       "lens_configurations", "lens_with_configuration", "lens_add_configuration",
                                       # ★2026-10-19: 硝材置換・大域探索は処方(R = inf)を入れ子で返す

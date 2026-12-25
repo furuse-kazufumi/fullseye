@@ -14,7 +14,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/simulate_motion.inputs.jpg">simulate_motion: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>Linear motion blur का simulation करता है। कोण <code style="color:#22d3bf">π*a</code> (0 से 180°) की दिशा में <code style="color:#22d3bf">5+10*b</code> pixels लंबाई वाला line segment kernel बनाकर convolution करता है। HALCON के <code style="color:#22d3bf">simulate_motion</code> (Simulation of (linearly) motion blur.) के समकक्ष है।</p>
+<p>Linear motion blur का simulation करता है। कोण <code style="color:#22d3bf">π*a</code> (0 से 180°) की दिशा में <code style="color:#22d3bf">5+10*b</code> pixels लंबाई वाला line segment kernel बनाकर convolution करता है। HALCON के <code style="color:#22d3bf">simulate_motion</code> (Simulation of (linearly) motion blur.) के समकक्ष है। लंबाई 5, 7, …, 15 की विषम संख्या रखी जाती है (सम हो तो 1 जोड़ा जाता है), इसलिए image की स्थिति नहीं खिसकती।</p>
 <p><code style="color:#22d3bf">a</code> motion blur के दिशा-कोण को, और <code style="color:#22d3bf">b</code> उसकी लंबाई को sweep करता है। दोनों उपयोग होते हैं।</p>
 <p><b>Border handling</b>: किनारे के pixel को दोहराकर mirror होता है (d c b a | a b c d, scipy का default <code style="color:#22d3bf">reflect</code>) (मापा गया; <code style="color:#22d3bf">tools/impl2/border_probe.py</code>)।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>

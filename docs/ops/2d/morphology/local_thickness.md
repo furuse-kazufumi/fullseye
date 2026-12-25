@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_morphology, poc_bone_trabecular_thickness]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # local_thickness — 2D `morphology` op
@@ -52,6 +52,8 @@ version: 1.3.3  # fullseye lib version this note was generated for
 偏る —— 先に ``local_threshold`` などで平坦化すること。(2) 上限 ``a`` より太い構造は
 **上限で頭打ちになる**(飽和しているかは出力の最大値が 1.0 に貼りついているかで分かる)。
 (3) 画素単位の量なので、直径が 3 画素を切ると量子化の刻みが 30% を超える。
+(4) 値は 2 画素刻み(半径が整数)で、幅が**奇数の帯は 1 画素太く**出る(幅 1 → 2、3 → 4、9 → 10)。
+偶数の幅はそのまま(4 → 4)。
 
 **用途**: 鋳巣・発泡体の気孔径分布、粉体の粒径、薄肉部の検出、繊維の太さ。
 3-D 版は ``ops3d`` の ``vol_wall_thickness``。HALCON に対応する単体 op は無い。

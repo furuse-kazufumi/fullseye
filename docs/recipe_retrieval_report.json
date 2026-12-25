@@ -536,8 +536,8 @@
       "query": "Check whether a photo submitted as evidence was edited, e.g. copy-pasted regions or double JPEG compression",
       "top_3": [
         "Inspect — locate a spliced patch with different sensor noise",
-        "Inspect — detect a copy-move forgery and its displacement",
-        "Measure — convex-hull area of a C-shaped part"
+        "Preprocess — rotate an image by a known angle and check the part angle",
+        "Inspect — detect a copy-move forgery and its displacement"
       ],
       "family_hit": true,
       "op_hit": true
@@ -570,7 +570,7 @@
       "top_3": [
         "3D — depth of a plane from a plenoptic camera raw image (refocus stack, depth from focus)",
         "Sense — direction of arrival of two sources with an antenna array (MUSIC)",
-        "Simulate — a depth camera over a height map, then the plane back from its point cloud"
+        "Optics — object-side telecentric lens: magnification and telecentricity error"
       ],
       "family_hit": true,
       "op_hit": false
@@ -592,7 +592,7 @@
       "top_3": [
         "Analyze — attention as a key-value lookup (RMSNorm → scores → softmax → mix)",
         "Inspect — embed and blindly recover an integrity watermark",
-        "Locate — find a fiducial mark by normalized cross-correlation"
+        "Preprocess — rotate an image by a known angle and check the part angle"
       ],
       "family_hit": true,
       "op_hit": true
@@ -964,9 +964,9 @@
     },
     {
       "source": "docs/**/*.md",
-      "found": 4469,
+      "found": 4472,
       "included": 0,
-      "excluded": 4469,
+      "excluded": 4472,
       "reason": "Documentation contains prose and snippets, not a statically unambiguous inventory of MCP stages."
     }
   ]

@@ -630,16 +630,24 @@ class Pipeline:
                 segs.append(("call", op, kw))
         return segs
 
-    def run(self, x, *, trace: bool = False):
+    def run(self, x, *, trace: bool = False, channel_mode: str | None = None):
         """入力 x を全段に順に流す。trace=True で各段の中間出力も返す。
 
         ★2026-11-05(敵対的検証 C1): registry op の段は生の ``op.fn`` ではなく
         ``fullseye.run_pipeline`` と同じ本体(``api._prepare_pipeline`` + ``api._pipeline_steps``)で
         走る —— 入口の dtype 契約・非有限の拒否・ノブ検査・台帳・strict が ``run_pipeline`` と同じ。
         **型の連鎖は何も走らせる前に**連続する registry 段ごとに検査する(``["gaussian",
-        "vol_gaussian"]`` は ``run_pipeline`` と同じ ValueError。以前は黙って走った)。"""
+        "vol_gaussian"]`` は ``run_pipeline`` と同じ ValueError。以前は黙って走った)。
+
+        ``channel_mode="split"`` = ``fullseye.run_pipeline(..., channel_mode="split")``, for a pipeline of registry
+        ops only: a facade function or a callable does not declare whether it may run on one channel. No *trace*."""
         import api
         segs = self._segments()
+        if api._check_channel_mode(channel_mode) and segs:
+            if trace or [kind for kind, *_ in segs] != ["registry"]:
+                raise api.ChannelModeError("channel_mode='split' needs trace=False and a pipeline in which every stage is a "
+                                           "registry operator (fullseye.op_names()); this one is %r" % (self,))
+            return api.run_pipeline(x, segs[0][1], channel_mode=channel_mode)
         for kind, *rest in segs:                      # 何も走らせない前検査: 型の連鎖
             if kind == "registry":
                 api._check_chain_sorts([api._resolve(n) for n, _, _ in rest[0]], where="fullseye.Pipeline")

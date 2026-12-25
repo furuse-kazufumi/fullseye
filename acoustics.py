@@ -1171,6 +1171,10 @@ def envelope_spectrum(x, rate, low, high, order=4, n_peaks=5):
     sig_rms = float(np.sqrt(np.mean(arr * arr)))
     band_rms = float(np.sqrt(np.mean(band * band)))
     loc_prom, loc_med = _local_prominence(mag, freqs, int(np.argmax(body)))
+    if band_rms <= 1e-12 * sig_rms:
+        # 帯域に残ったのはフィルタの丸め屑だけ(一定の信号で信号の 1e-13 倍以下)。その山は何も示さないので 0。
+        # Only the rounding dust of the filter is left in the band, and a peak of dust means nothing.
+        loc_prom = 0.0
     return {
         "freqs": freqs,
         "magnitude": mag,

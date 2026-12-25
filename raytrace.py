@@ -59,7 +59,9 @@ intersection; ``seidel_coefficients`` includes the fourth-order term ``A4``.
 """
 from __future__ import annotations
 
+import functools
 import math
+import numbers
 
 import numpy as np
 
@@ -131,8 +133,8 @@ def glass(nd, vd):
 #: on 2026-09-03); fused silica is Malitson (1965), CaF2 Malitson (1963),
 #: sapphire (ordinary ray) Malitson & Dodge (1972). ``tests/test_raytrace.py`` checks every entry's d-line index
 #: and Abbe number against the catalogue figures, so a typo cannot survive.
-#: Valid over the visible / near infrared (≈0.3–2.3 µm); ``refractive_index``
-#: refuses wavelengths outside ``_SELLMEIER_RANGE``.
+#: Each glass has its own published range (N-SF11 0.37–2.5 µm, silica 0.21–6.7 µm);
+#: ``refractive_index`` refuses wavelengths outside it (``_sellmeier_range``).
 _SELLMEIER = {
     "N-BK7":   (1.03961212, 0.231792344, 1.01046945, 0.00600069867, 0.0200179144, 103.560653),
     "N-K5":    (1.08511833, 0.199562005, 0.930511663, 0.00661099503, 0.024110866, 111.982777),
@@ -156,6 +158,20 @@ _SELLMEIER = {
     "SAPPHIRE": (1.4313493, 0.65054713, 5.3414021, 0.0726631 ** 2, 0.1193242 ** 2, 18.028251 ** 2),
 }
 _SELLMEIER_RANGE = (0.3, 2.3)
+
+
+@functools.lru_cache(maxsize=None)
+def _catalog_range(name):
+    return _material_medium(name)["range_um"]
+
+
+def _sellmeier_range(medium):
+    """``(lo, hi)`` in µm where the Sellmeier *medium* holds: the published range of a glass of this catalogue (the one
+    ``materials`` has), ``_SELLMEIER_RANGE`` for constants from anywhere else."""
+    name, coef = medium.get("name"), medium["sellmeier"]
+    if isinstance(name, str) and isinstance(coef, (tuple, list)) and _SELLMEIER.get(name) == tuple(coef):
+        return _catalog_range(name)
+    return _SELLMEIER_RANGE
 _GLASS_ALIASES = {"BK7": "N-BK7", "FUSED_SILICA": "SILICA", "SIO2": "SILICA", "FLUORITE": "CAF2",
                   "AL2O3": "SAPPHIRE", "SF11": "N-SF11", "SF2": "N-SF2", "F2": "N-F2", "SK16": "N-SK16"}
 
@@ -327,8 +343,9 @@ def refractive_index(medium, wavelength_um=WL_D):
             raise ValueError("%s index %.4g at %.4g um is below 1 or non-finite" % (rec["name"], n, wl))
         return n
     if isinstance(medium, dict) and "sellmeier" in medium:
-        if not (_SELLMEIER_RANGE[0] <= wl <= _SELLMEIER_RANGE[1]):
-            raise ValueError("wavelength %.4g um is outside the Sellmeier fit range %s" % (wl, _SELLMEIER_RANGE))
+        lo, hi = _sellmeier_range(medium)
+        if not (lo <= wl <= hi):
+            raise ValueError("wavelength %.4g um is outside the Sellmeier fit range %s" % (wl, (lo, hi)))
         coef = medium["sellmeier"]
         if not isinstance(coef, (tuple, list)) or len(coef) != 6:
             raise ValueError("sellmeier must hold six coefficients (B1, B2, B3, C1, C2, C3)")
@@ -606,6 +623,7 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
     n0 = refractive_index(index_object, wavelength_um)
     sysd = {"surfaces": out, "stop": stop, "object_mm": obj, "index_object": n0,
             "wavelength_um": _finite(wavelength_um, "wavelength_um", positive=True),
+            **({} if isinstance(index_object, numbers.Real) else {"index_object_medium": index_object}),
             "image_mm": None if image_mm is None else _finite(image_mm, "image_mm"),
             "field": 0.0 if field is None else _finite(field, "field"),
             "aim": _check_aim(aim), "vignetting": _vignetting_table(vignetting)}
@@ -682,7 +700,7 @@ def _freeze_solves(system):
             d["t"] = None
         surfs.append(d)
     return lens_system(surfs, stop=res["stop"], object_mm=res["object_mm"], wavelength_um=res["wavelength_um"],
-                       index_object=res["index_object"], image_mm=res["image_mm"], field=res["field"],
+                       index_object=_object_medium(res), image_mm=res["image_mm"], field=res["field"],
                        aim=res.get("aim", "paraxial"), vignetting=res.get("vignetting"), **_system_extras(res))
 
 
@@ -704,12 +722,33 @@ def _check_system(system):
 # --------------------------------------------------------------------------- #
 # paraxial model (signed indices / thicknesses for mirrors)
 # --------------------------------------------------------------------------- #
+def _object_medium(system):
+    """The medium in front of the first surface as it was given (a name, ``(nd, vd)``, a dict), else its index.
+
+    ``system["index_object"]`` is a number, the index at the system's own wavelength. A copy of the system built from
+    that number alone no longer knows the dispersion of the medium."""
+    return system.get("index_object_medium", system["index_object"])
+
+
+def _object_index(system, wavelength_um=None):
+    """Index of the object space at *wavelength_um* (the system's own when None or equal)."""
+    if wavelength_um is None or float(wavelength_um) == float(system["wavelength_um"]) or "index_object_medium" not in system:
+        return float(system["index_object"])
+    return refractive_index(system["index_object_medium"], wavelength_um)
+
+
+def _launch_medium(system, wavelength_um=None):
+    """*system* with the object-space index of *wavelength_um*, for the starting phase of the rays (:func:`_launch`)."""
+    n = _object_index(system, wavelength_um)
+    return system if n == system["index_object"] else dict(_solved(system), index_object=n)
+
+
 def _paraxial_model(system, wavelength_um=None):
     """Curvatures, signed thicknesses and signed indices for the (y, u) trace."""
     surf = system["surfaces"]
     wl = system["wavelength_um"] if wavelength_um is None else wavelength_um
     c = np.array([_c_par(s) for s in surf])
-    n = [system["index_object"]]
+    n = [_object_index(system, wl)]
     sign = 1.0
     for s in surf:
         if s["mirror"]:
@@ -1202,7 +1241,7 @@ def trace_rays(system, origins, directions, wavelength_um=None, image_mm=None):
     D = D / dn
     surf = system["surfaces"]
     N = len(P)
-    n_before = float(system["index_object"])
+    n_before = _object_index(system, wl)
     z_vertex = 0.0
     dirn = 1.0                                             # +1 travelling +z, -1 after a mirror
     pts = [P.copy()]
@@ -1693,7 +1732,7 @@ def _launch_aimed(system, qx, qy, field, para, pupil_fill=1.0, wavelength_um=Non
     cu, _ = _aim_at_stop(system, np.zeros((1, 2)), field, para, np.zeros((1, 2)), np.zeros(2), wavelength_um)
     guess = q * float(pupil_fill) + cu
     u, err = _aim_at_stop(system, q * ap * float(pupil_fill), field, para, guess, cu[0], wavelength_um)
-    P, D, opl0 = _launch(system, u[:, 0], u[:, 1], field, para)
+    P, D, opl0 = _launch(_launch_medium(system, wavelength_um), u[:, 0], u[:, 1], field, para)
     return P, D, opl0, err, u
 
 
@@ -1717,7 +1756,7 @@ def _launch_pupil(system, qx, qy, field, para, pupil_fill, wavelength_um, aim):
         P, D, opl0, err, _u = _launch_aimed(system, qx, qy, field, para, pupil_fill, wavelength_um)
         return P, D, opl0, np.ones(len(qx), bool), err
     dpx, dpy = _chief_offset(system, field, para, wavelength_um)   # centre the bundle on the real chief ray
-    P, D, opl0 = _launch(system, qx + dpx, qy + dpy, field, para, pupil_fill)
+    P, D, opl0 = _launch(_launch_medium(system, wavelength_um), qx + dpx, qy + dpy, field, para, pupil_fill)
     return P, D, opl0, np.ones(len(qx), bool), None
 
 
@@ -1741,7 +1780,7 @@ def chief_ray(system, field=None, wavelength_um=None, image_mm=None):
         aimed = np.ones(1, bool)
     else:
         dpx, dpy = _chief_offset(system, field, para, wavelength_um)
-        P, D, opl0 = _launch(system, np.array([dpx]), np.array([dpy]), field, para)
+        P, D, opl0 = _launch(_launch_medium(system, wavelength_um), np.array([dpx]), np.array([dpy]), field, para)
         aimed = np.ones(1, bool)
     tr = trace_rays(system, P, D, wavelength_um=wavelength_um, image_mm=image_mm)
     _start_at_object(system, field, tr, opl0)
@@ -2168,7 +2207,7 @@ def opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None,
     else:
         px_a = np.append(px, 0.0); py_a = np.append(py, 0.0)    # chief last
         dpx, dpy = _chief_offset(system, field, para, wavelength_um)
-        P, D, opl0 = _launch(system, px_a + dpx, py_a + dpy, field, para)
+        P, D, opl0 = _launch(_launch_medium(system, wavelength_um), px_a + dpx, py_a + dpy, field, para)
     tr = trace_rays(system, P, D, wavelength_um=wl, image_mm=image_mm)
     pts, dirs = tr["points"], tr["dirs"]
     n_img = tr["n_image"]
@@ -2184,7 +2223,7 @@ def opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None,
     z_xp = z_last_vertex + dirn * para["xp_position"]
     C = chief_img
     Rref = abs(C[2] - z_xp)
-    if not math.isfinite(Rref) or Rref < 1e-9:
+    if math.isnan(Rref) or Rref < 1e-9:
         raise ValueError("exit pupil coincides with the image plane; OPD reference sphere undefined")
     # each ray in image space: its point after the last surface and its direction
     Pl = pts[:, -2, :]
@@ -2202,7 +2241,10 @@ def opd_samples(system, field=None, size=64, wavelength_um=None, image_mm=None,
     s1, s2 = -b - sq, -b + sq
     # choose the root on the exit-pupil side (closest in z to the pupil plane)
     z1 = Pl[:, 2] + s1 * Dl[:, 2]; z2 = Pl[:, 2] + s2 * Dl[:, 2]
-    s = np.where(np.abs(z1 - z_xp) <= np.abs(z2 - z_xp), s1, s2)
+    with np.errstate(invalid="ignore"):                       # inf - inf at an exit pupil at infinity
+        s = np.where(np.abs(z1 - z_xp) <= np.abs(z2 - z_xp), s1, s2)
+    if math.isinf(Rref):                                     # image-space telecentric: the sphere is a plane at the
+        s, ok = -b, np.ones_like(ok)                         # limit R -> inf, and s + R -> -b (R cancels in the difference)
     opl_ref = opl_last + n_img * s
     valid = tr["valid"] & ok
     # Welford sign: W = (chief path) - (ray path) on the reference sphere, so that an
@@ -2342,7 +2384,7 @@ def seidel_coefficients(system, field=None):
                              "W311": total["S_V"] / 2},
             "waves": {k: float(v) / wl_mm for k, v in zip(keys, tot)},
             "lagrange": float(H), "field": field,
-            "petzval_radius": float(-1.0 / (total["S_IV"] / (H * H))) if H != 0 and total["S_IV"] != 0 else INF}
+            "petzval_radius": float(-1.0 / (n[-1] * total["S_IV"] / (H * H))) if H != 0 and total["S_IV"] != 0 else INF}
 
 
 # --------------------------------------------------------------------------- #
@@ -2367,7 +2409,7 @@ def _perturbed(system, rng, tol):
         surf.append(q)
     # ★2026-11-02: 以前は aim / vignetting / image_R / afocal を捨て、摂動した案だけ別の系を評価していた
     return lens_system(surf, stop=system["stop"], object_mm=system["object_mm"],
-                       wavelength_um=system["wavelength_um"], index_object=system["index_object"],
+                       wavelength_um=system["wavelength_um"], index_object=_object_medium(system),
                        image_mm=system["image_mm"], field=system["field"], aim=system.get("aim", "paraxial"),
                        vignetting=system.get("vignetting"), **_system_extras(system))
 
@@ -2471,7 +2513,7 @@ def tolerance_analysis(system, tolerances=None, trials=100, seed=0, field=None, 
                     q["tilt"] = (s["tilt"][0] + sgn * tol[tname], s["tilt"][1])
                 try:
                     sys_ = lens_system(surf, stop=system["stop"], object_mm=system["object_mm"],
-                                       wavelength_um=system["wavelength_um"], index_object=system["index_object"],
+                                       wavelength_um=system["wavelength_um"], index_object=_object_medium(system),
                                        image_mm=system["image_mm"], field=system["field"],
                                        aim=system.get("aim", "paraxial"), vignetting=system.get("vignetting"),
                                        **_system_extras(system))
@@ -2497,7 +2539,7 @@ def with_wavelength(system, wavelength_um=WL_F):
     system = _solved(system)                                  # the geometry is the one solved at the design wavelength
     return lens_system([{k: v for k, v in s.items() if k != "solve"} for s in system["surfaces"]], stop=system["stop"],
                        object_mm=system["object_mm"], wavelength_um=wavelength_um,
-                       index_object=system["index_object"], image_mm=system["image_mm"],
+                       index_object=_object_medium(system), image_mm=system["image_mm"],
                        field=system["field"], aim=system.get("aim", "paraxial"),
                        vignetting=system.get("vignetting"), **_system_extras(system))
 

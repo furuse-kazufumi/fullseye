@@ -71,14 +71,25 @@ def _n_real(material, lam_um, op):
     return _mat._nk(rec, lam_um, op)[0]
 
 
-def _derivs(material, lam_um, op, h=None):
-    """n, dn/dλ, d²n/dλ²(λ は µm)を中心差分で。h は既定 λ·1e-3(表の継ぎ目を跨がない程度に小さく)。"""
+def _derivs(material, lam_um, op, h=None, order=2):
+    """n, dn/dλ, d²n/dλ²(λ は µm)。微分は中心差分で、h は既定 λ·1e-3(表の継ぎ目を跨がない程度に小さく)。
+
+    n は材料の値のまま。微分の差分に使う n は ``materials._n_for_derivative``: 分散式が覆う波長は式から、
+    数表だけの区間では *order* = 2 のとき、窓の幅を選んで当てた多項式から(誤差が値の 10 % と 2 ps/(nm·km) を
+    超える所と、表の端に近い所は ValueError)。波長の列のどれか 1 つが断られれば、列ごと断る(最初の波長を書く)。
+    """
+    import materials as _mat
     lam = np.asarray(lam_um, dtype=np.float64)
-    h = lam * 1e-3 if h is None else h
-    n0 = _n_real(material, lam, op)
-    np_ = _n_real(material, lam + h, op)
-    nm_ = _n_real(material, lam - h, op)
-    return n0, (np_ - nm_) / (2 * h), (np_ - 2 * n0 + nm_) / (h * h)
+    h = lam * 1e-3 if h is None else np.broadcast_to(np.asarray(h, dtype=np.float64), lam.shape)
+    rec = _mat._record(material, op)
+    n0 = _mat._nk(rec, lam, op)[0]
+    d1 = np.empty_like(lam)
+    d2 = np.empty_like(lam)
+    for i, (l, hh) in enumerate(zip(lam.ravel(), np.ravel(h))):
+        nm_, nc, np_ = _mat._n_for_derivative(rec, l, np.array([l - hh, l, l + hh]), order, op)
+        d1.flat[i] = (np_ - nm_) / (2 * hh)
+        d2.flat[i] = (np_ - 2 * nc + nm_) / (hh * hh)
+    return n0, d1, d2
 
 
 def _index(v, lam_um, name, op):
@@ -98,7 +109,7 @@ def material_group_index(material="SILICA", wl_min_nm=800.0, wl_max_nm=1700.0, n
     """
     op = "material_group_index"
     wl = _grid(wl_min_nm, wl_max_nm, n_points, op)
-    n, d1, _ = _derivs(material, wl / 1000.0, op)
+    n, d1, _ = _derivs(material, wl / 1000.0, op, order=1)
     return np.stack([wl, n - (wl / 1000.0) * d1], axis=1)
 
 
@@ -106,6 +117,10 @@ def material_gvd(material="SILICA", wl_min_nm=1000.0, wl_max_nm=1700.0, n_points
     """材料分散のパラメータ D(λ) = −(λ/c) d²n/dλ² [ps/(nm·km)] を ``pairs``(λ [nm], D)で。
 
     D = 0 の波長が材料分散の零点(溶融石英で ≈ 1.27 µm)。正(異常分散)ではグループ遅延が波長とともに増え、長い波長が遅い。
+    分散式が覆う波長は式から。数表(組み込みの表・``material_from_curves`` の曲線)だけの波長は、近くの行に当てた
+    多項式から取り、見積もった誤差が値の 10 % と 2 ps/(nm·km) を超える所と、表の端に近く両側に 2 行ずつ取れない所は
+    ValueError(誤差と、式が覆う区間を書く)。行が直線に乗る表は、丸めから見積もった誤差が小さければ表の端まで 0。
+    波長の列のどれか 1 つが断られれば、列ごと断る。
     """
     op = "material_gvd"
     wl = _grid(wl_min_nm, wl_max_nm, n_points, op)

@@ -1,6 +1,6 @@
 [package]
 name = "fullseye_native"
-version = "1.3.3"
+version = "1.3.4"
 edition = "2021"
 description = "Typed image kernels for the Fullseye native-kernel bake-off"
 license = "Apache-2.0"

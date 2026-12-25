@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_lens_file_roundtrip, poc_optics_drawings]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # lens_section_drawing — OPTICS `drawing` op
 
 - **データ種**: `table` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_pct=5.0, scale=None, profile_points=121, title=None)` (実装を直接呼ぶなら `import optdraw; optdraw.lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_pct=5.0, scale=None, profile_points=121, title=None)`、台帳から引くなら `opsoptics.get("lens_section_drawing")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_pct=5.0, scale=None, profile_points=121, title=None, declutter=True)` (実装を直接呼ぶなら `import optdraw; optdraw.lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_pct=5.0, scale=None, profile_points=121, title=None, declutter=True)`、台帳から引くなら `opsoptics.get("lens_section_drawing")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -29,7 +29,7 @@ version: 1.3.3  # fullseye lib version this note was generated for
 コバ(レンズの外周)は有効半径の最大に *edge_margin_pct* % を足した半径で、有効半径の外は平らな座で描く
 (光学設計ソフトの断面図と同じ作法)。
 
-寸法線: BFL(最終面 → 後側焦点 F′)・EFL(後側主点 H′ → F′)・全長(第 1 面 → 像面)・像高(最大視野の主光線)。
+寸法線: BFL(最終面 → 後側焦点 F′)・EFL(後側主点 H′ → F′)・全長(第 1 面 → 像面)・像高(最大の |視野| の主光線。同じ大きさなら後の視野。その主光線がけられる時は像高を描かない)。
 処方表(面ごとの R・間隔・n_d・ν_d)と諸元(EFL・BFL・F 値・全長・視野・波長)を文字で書く。*scale* は
 紙の mm / 実物の mm(既定は ISO 5455 の推奨尺度から幅 250 mm に収まる最大)。
 
@@ -40,6 +40,10 @@ version: 1.3.3  # fullseye lib version this note was generated for
 (非有限は契約。図には描かず、描かなかった寸法の名前を ``dimensions_skipped`` に残す)。
 鏡・傾き・偏心のある処方(と ``raytrace3d.noncoaxial_system`` の系)は ``noncoaxial_drawing`` に回す(折り返した系の
 断面図)。★縁の厚さが負になる処方は ValueError。
+
+名前(面の番号・STO・IMA・H'・F' など)が、ほかの文字に重なるか線に横切られる時は、その名前だけを
+空いている位置へずらす(*declutter* = True、既定)。重なっていない図は前と同じ dict のまま。
+*declutter* = False で、名前を元の位置のまま描く(前の並び)。
 
 ## ファミリ共通の入力契約(fail-closed)
 

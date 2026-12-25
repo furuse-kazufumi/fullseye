@@ -18,6 +18,8 @@
 <p>입경·기공경·벽 두께를 &quot;1장의 지도&quot;로 내는 고전적인 양으로, 모폴로지의입도 측정(granulometry)과 같은 것이다: 어떤 화소의 값이 <code style="color:#22d3bf">r</code>이면 그 화소는 반경 <code style="color:#22d3bf">r</code>인원에 의한 열림 연산에서 살아남는다. 거리 변환으로 내접원의 반경을 구하고, 반경이 큰 순서로 그 원이덮는 범위에 기록하는 솔직한 구현이다.</p>
 <p><b>적용 조건</b>: (1) 전경을 1개의 임계값으로 정하므로, 조명 얼룩이 있으면 두께가 위치에 따라치우친다 —— 먼저 <code style="color:#22d3bf">local_threshold</code> 등으로 평탄화할 것. (2) 상한 <code style="color:#22d3bf">a</code>보다 굵은 구조는 <b>상한에서 포화된다</b>(포화 여부는 출력의 최댓값이 1.0에 붙어 있는지로 알 수 있다).</p>
 <p style="margin:2px 0 2px 12px">(3) 화소 단위의 양이므로 직경이 3화소 아래로 내려가면 양자화 스텝이 30%를 넘는다.</p>
+<p style="margin:2px 0 2px 12px">(4) 값은 2화소 단위(반지름이 정수)이므로 <b>홀수 폭의 띠는 1화소 두껍게</b> 나온다(폭 1 → 2, 3 → 4, 9 → 10).</p>
+<p>짝수 폭은 그대로다(4 → 4).</p>
 <p><b>용도</b>: 주조 기공·발포체의 기공경 분포, 분체의 입경, 얇은 벽 부위의 검출, 섬유의 굵기. 3-D 판은 <code style="color:#22d3bf">ops3d</code>의 <code style="color:#22d3bf">vol_wall_thickness</code>. HALCON에는 대응하는 단일 op가 없다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology 패밀리 가이드</a></p>

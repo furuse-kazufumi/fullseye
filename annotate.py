@@ -128,6 +128,30 @@ FONT_CANDIDATES = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
 )
 
+#: :data:`FONT_CANDIDATES` の最初のフォントに字が無い文字列のときだけ探す、**追加**の候補(固定順)。
+#: 韓国語・簡体字・デーヴァナーガリー・記号(≤ ≥ ⌀ など)を持つものを並べる。最初のフォントで描ける
+#: 文字列には使わないので、これまで描けていた文字列の見た目は変わらない(描けずに例外だった物だけが描ける)。
+FONT_FALLBACKS = (
+    r"C:\Windows\Fonts\malgun.ttf",
+    r"C:\Windows\Fonts\msyh.ttc",
+    r"C:\Windows\Fonts\msjh.ttc",
+    r"C:\Windows\Fonts\Nirmala.ttc",
+    r"C:\Windows\Fonts\Nirmala.ttf",
+    r"C:\Windows\Fonts\seguisym.ttf",
+    r"C:\Windows\Fonts\segoeui.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+    "/usr/share/fonts/truetype/unfonts-core/UnDotum.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+    "/usr/share/fonts/truetype/lohit-devanagari/Lohit-Devanagari.ttf",
+    "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+    "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+    "/System/Library/Fonts/Kohinoor.ttc",
+    "/System/Library/Fonts/Apple Symbols.ttf",
+)
+
 #: :func:`text_box` の既定の下敷き色(暗い板)と文字色。役割色ではないのは、
 #: 「板」と「文字」は図の**意味**ではなく**読ませるための地と図**だから。
 _PLATE_RGB = (0.05, 0.05, 0.08)
@@ -372,6 +396,159 @@ def _mask_signature(mask):
     return (w, h, tuple(mask[i] for i in range(w * h)))
 
 
+_MAX_CP = 0x10FFFF
+
+
+class _Coverage:
+    """cmap 表が字形を割り当てている符号位置。区間のまま持ち、問われた字だけを調べる(``ord(c) in cov``)。
+
+    ★2026-12-23(PC-066 F2): 以前は全部の符号位置を集合に展開していたので、形式 12・13 の群 1 つ
+    (0x20..0x3FFFFF など)で数百万点の集合を作り、群の終わりが 0xFFFFFFFF の細工したファイルでは戻らなかった。
+    今は区間の表と二分探索で調べ、群の終わりは U+10FFFF で切る。
+    """
+
+    def __init__(self):
+        self._fmt4 = []        # (ends, starts, deltas, ranges, ro_pos, data)
+        self._groups = []      # [(start, end, glyph, is_fmt13)] 始まりの順
+        self._arrays = []      # (first, glyph_ids)
+
+    def __contains__(self, cp):
+        import bisect
+        import struct
+        cp = int(cp)
+        if not 0 <= cp <= _MAX_CP:
+            return False
+        for ends, starts, deltas, ranges, ro_pos, data in self._fmt4:
+            if cp > 0xFFFE:
+                continue
+            i = bisect.bisect_left(ends, cp)
+            if i < len(ends) and starts[i] <= cp:
+                if ranges[i] == 0:
+                    g = (cp + deltas[i]) & 0xFFFF
+                else:
+                    try:
+                        g = struct.unpack_from(">H", data, ro_pos + 2 * i + ranges[i] + 2 * (cp - starts[i]))[0]
+                    except struct.error:
+                        g = 0
+                    if g:
+                        g = (g + deltas[i]) & 0xFFFF
+                if g:
+                    return True
+        for first, gl in self._arrays:
+            if first <= cp < first + len(gl) and gl[cp - first]:
+                return True
+        if self._groups:
+            starts = self._group_starts
+            k = bisect.bisect_right(starts, cp) - 1
+            # 群は重なり得るので、始まりが cp 以下の群を後ろから、終わりが cp に届く物だけ見る
+            while k >= 0:
+                s, e, g, f13 = self._groups[k]
+                if s <= cp <= e and (g if f13 else (g + (cp - s))):
+                    return True
+                if self._group_maxend[k] < cp:
+                    break
+                k -= 1
+        return False
+
+    def finish(self):
+        self._groups.sort()
+        self._group_starts = [g[0] for g in self._groups]
+        m, self._group_maxend = -1, []
+        for g in self._groups:
+            m = max(m, g[1])
+            self._group_maxend.append(m)
+        return self
+
+
+@functools.lru_cache(maxsize=32)
+def _cmap_codepoints(path, index=0):
+    """フォントファイルの cmap 表(Unicode の部分表)が字形を割り当てている符号位置(``ord(c) in`` で調べる
+    :class:`_Coverage`)。読めなければ None。
+
+    OpenType / TrueType(.ttf・.otf)と TrueType Collection(.ttc の *index* 番目の書体)の
+    cmap の形式 4・6・10・12・13 を読む。字形 0(.notdef)への割り当ては数えない。追加の依存は要らない。
+    符号位置を全部は展開しないので、細工した大きな群でも時間と記憶は表の大きさに比例するだけ。
+    """
+    import struct
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except (OSError, TypeError, ValueError):
+        return None
+    try:
+        base = 0
+        if data[:4] == b"ttcf":
+            n = struct.unpack_from(">I", data, 8)[0]
+            if not 0 <= int(index) < n:
+                return None
+            base = struct.unpack_from(">I", data, 12 + 4 * int(index))[0]
+        ntab = struct.unpack_from(">H", data, base + 4)[0]
+        cmap = None
+        for k in range(ntab):
+            tag, _, off, _ = struct.unpack_from(">4sIII", data, base + 12 + 16 * k)
+            if tag == b"cmap":
+                cmap = off
+        if cmap is None:
+            return None
+        nsub = struct.unpack_from(">H", data, cmap + 2)[0]
+        cov = _Coverage()
+        seen = set()
+        for k in range(nsub):
+            pid, eid, off = struct.unpack_from(">HHI", data, cmap + 4 + 8 * k)
+            if not (pid == 0 or (pid == 3 and eid in (1, 10))) or off in seen:
+                continue
+            seen.add(off)
+            _cmap_subtable(data, cmap + off, cov, struct)
+        return cov.finish()
+    except (struct.error, IndexError, ValueError, OverflowError, MemoryError):
+        return None
+
+
+def _cmap_subtable(data, o, cov, struct):
+    fmt = struct.unpack_from(">H", data, o)[0]
+    if fmt == 4:
+        segx2 = struct.unpack_from(">H", data, o + 6)[0]
+        seg = segx2 // 2
+        ends = struct.unpack_from(">%dH" % seg, data, o + 14)
+        starts = struct.unpack_from(">%dH" % seg, data, o + 16 + segx2)
+        deltas = struct.unpack_from(">%dh" % seg, data, o + 16 + 2 * segx2)
+        ro_pos = o + 16 + 3 * segx2
+        ranges = struct.unpack_from(">%dH" % seg, data, ro_pos)
+        order = sorted(range(seg), key=lambda i: ends[i])
+        cov._fmt4.append(([ends[i] for i in order], [starts[i] for i in order], [deltas[i] for i in order],
+                          [ranges[i] for i in order], ro_pos, data) if order == list(range(seg))
+                         else _fmt4_sorted(ends, starts, deltas, ranges, ro_pos, data, order))
+    elif fmt in (12, 13):
+        n = struct.unpack_from(">I", data, o + 12)[0]
+        if 16 + 12 * n > len(data) - o:
+            raise ValueError("cmap group count past the end of the table")
+        for i in range(n):
+            s, e, g = struct.unpack_from(">III", data, o + 16 + 12 * i)
+            e = min(e, _MAX_CP)
+            if s <= e:
+                cov._groups.append((s, e, g, fmt == 13))
+    elif fmt == 6:
+        first, count = struct.unpack_from(">HH", data, o + 6)
+        cov._arrays.append((first, struct.unpack_from(">%dH" % count, data, o + 10)))
+    elif fmt == 10:
+        first, count = struct.unpack_from(">II", data, o + 12)
+        if first > _MAX_CP or 20 + 2 * count > len(data) - o:
+            raise ValueError("cmap format 10 past the end of the table")
+        cov._arrays.append((first, struct.unpack_from(">%dH" % count, data, o + 20)))
+
+
+def _fmt4_sorted(ends, starts, deltas, ranges, ro_pos, data, order):
+    # 区間が終わりの順に並んでいない表: 二分探索のために並べ替えるが、範囲の位置の計算は元の番号 i で行う
+    # 必要があるので、並べ替えた表の要素ごとに位置を直しておく(idRangeOffset は自分の位置からの距離)
+    adj = [ranges[i] + 2 * (i - j) if ranges[i] else 0 for j, i in enumerate(order)]
+    return ([ends[i] for i in order], [starts[i] for i in order], [deltas[i] for i in order], adj, ro_pos, data)
+
+
+#: .notdef の絵を取る参照の文字の組(どの書体でも字形を持たないはずの所)。前の組で 2 つの絵が食い違えば
+#: 次の組を試す。U+0378・U+0379 は Unicode で未割り当て、U+E000・U+F8FF は私用領域の両端。
+_NOTDEF_PROBES = (("\u0378", "\u0379"), ("\ue000", "\uf8ff"), ("\U0010fffd", "\U000ffffd"))
+
+
 @functools.lru_cache(maxsize=256)
 def _missing_glyphs(font, text):
     """``font`` が**描けない**文字を、出現順で重複なく返す。
@@ -384,44 +561,467 @@ def _missing_glyphs(font, text):
     2026-09-05 実測(素の Ubuntu + DejaVuSans): ``日本語ラベル`` の 6 文字が
     1 文字あたり 121 画素で**すべて同一**のインクになった = 全部同じ豆腐だった。
 
-    判定は私用領域の文字(まず定義されない)の ``.notdef`` と描画結果を突き合わせる。
+    判定はまずフォントファイルの cmap 表(:func:`_cmap_codepoints`)で行う。読めない時だけ、
+    どの書体でも字形を持たないはずの文字(:data:`_NOTDEF_PROBES`)の絵を .notdef と見て、描画結果と
+    突き合わせる。★2026-12-23: 以前は私用領域の 2 字だけを参照にしており、私用領域に字形を持つ
+    書体(Inter・Carlito・Segoe UI Symbol など)では参照が取れず「全部描ける」と答えて、豆腐を通していた。
+    参照がどれも取れない時は、判定できない字を**描けない**として返す(黙って通さない)。
     fontTools のような追加依存を要らなくするため。
     """
     import unicodedata
+    wanted = [ch for ch in dict.fromkeys(text)
+              if not (ch.isspace() or unicodedata.category(ch) in ("Cf", "Mn", "Me", "Cc"))]
+    if not wanted:
+        return ()
+    cps = _cmap_codepoints(getattr(font, "path", None), int(getattr(font, "index", 0) or 0))
+    if cps is not None:
+        return tuple(ch for ch in wanted if ord(ch) not in cps)
+    ref = None
     try:
-        # 私用領域を 2 つ。**両方が同じ絵**になったときだけ .notdef と見なす
-        # (アイコンフォントのように私用領域を実際に使うフォントで誤判定しないため)。
-        ref = _mask_signature(font.getmask(""))
-        ref2 = _mask_signature(font.getmask(""))
+        for a, b in _NOTDEF_PROBES:
+            ra = _mask_signature(font.getmask(a))
+            if ra == _mask_signature(font.getmask(b)):
+                ref = ra
+                break
     except Exception:                                            # noqa: BLE001
-        return ()                                                # 判定できないなら黙る
-    if ref != ref2:
-        return ()                                                # 参照が取れない = 判定しない
+        return tuple(wanted)
+    if ref is None:
+        return tuple(wanted)                                     # 参照が取れない = 描けるとは言えない
     out = []
-    for ch in dict.fromkeys(text):
-        # 空白と、そもそも絵を持たない種別(書式指定・結合文字)は対象外。
-        if ch.isspace() or unicodedata.category(ch) in ("Cf", "Mn", "Me", "Cc"):
-            continue
+    for ch in wanted:
         try:
             if _mask_signature(font.getmask(ch)) == ref:
                 out.append(ch)
         except Exception:                                        # noqa: BLE001
-            continue
+            out.append(ch)
     return tuple(out)
 
 
-def _require_glyphs(font, text, font_path=None):
-    """``text`` が実際に描けることを確かめる。描けないなら**豆腐を出さずに例外**。"""
+#: 字を並べ替え・つなげて組む必要がある文字(書記素の形成・右から左)。Pillow の BASIC の組版
+#: (libraqm が無い時)では、字は出ても並びと形が崩れる(例: デーヴァナーガリーの「ि」が後ろに付き、
+#: 結合子音がばらける)。豆腐と同じく**読めない絵が成功として出る**ので、描く前に止める。
+_SHAPING_RANGES = (
+    (0x0590, 0x08FF),   # ヘブライ・アラビア・シリア・ターナ・ンコ など(右から左・連結)
+    (0x0900, 0x0DFF),   # インド系(デーヴァナーガリー〜シンハラ)
+    (0x0E00, 0x0FFF),   # タイ・ラオ・チベット
+    (0x1000, 0x109F),   # ミャンマー
+    (0x1780, 0x17FF),   # クメール
+    (0xFB1D, 0xFDFF),   # ヘブライ・アラビアの表示形(並べ替えは要る)
+    (0xFE70, 0xFEFE),   # アラビアの表示形 B
+)
+# 範囲の中でも、字形の処理も並べ替えも要らない字(1 字で完結する記号)
+_NO_SHAPING = frozenset((0x0E3F,    # タイのバーツ記号
+                         0x0E5A, 0x0E5B,    # タイの句読点
+                         0xFDFC,    # リヤル記号(合字済み)
+                         0xFDFD))   # 合字済みのバスマラ
+
+
+def _shaping_char(c):
+    """組版の要る字か(範囲の中の**字か結合する印**。数字・句読点・記号と :data:`_NO_SHAPING` は数えない)。"""
+    import unicodedata
+    o = ord(c)
+    if o in _NO_SHAPING or not any(lo <= o <= hi for lo, hi in _SHAPING_RANGES):
+        return False
+    return unicodedata.category(c)[0] in ("L", "M")
+
+
+# 双方向の括弧の組(UAX#9 BD16、Unicode の BidiBrackets.txt の 64 組。開き・閉じの順に 4 桁ずつ)。表に無い Ps・Pe
+# (縦書きの表示形など)は組にならない。〈 U+2329・〉 U+232A は正準等価の U+3008・U+3009 と組になる
+_BIDI_PAIRS = (
+    "00280029 005B005D 007B007D 0F3A0F3B 0F3C0F3D 169B169C 20452046 207D207E "
+    "208D208E 23082309 230A230B 2329232A 27682769 276A276B 276C276D 276E276F "
+    "27702771 27722773 27742775 27C527C6 27E627E7 27E827E9 27EA27EB 27EC27ED "
+    "27EE27EF 29832984 29852986 29872988 2989298A 298B298C 298D2990 298F298E "
+    "29912992 29932994 29952996 29972998 29D829D9 29DA29DB 29FC29FD 2E222E23 "
+    "2E242E25 2E262E27 2E282E29 2E552E56 2E572E58 2E592E5A 2E5B2E5C 30083009 "
+    "300A300B 300C300D 300E300F 30103011 30143015 30163017 30183019 301A301B "
+    "FE59FE5A FE5BFE5C FE5DFE5E FF08FF09 FF3BFF3D FF5BFF5D FF5FFF60 FF62FF63")
+_BIDI_OPEN = {int(w[:4], 16): int(w[4:], 16) for w in _BIDI_PAIRS.split()}
+_BIDI_CLOSING = frozenset(_BIDI_OPEN.values())
+_BIDI_CANON = {0x2329: 0x3008, 0x232A: 0x3009}
+# 明示の埋め込み・上書き・隔離の書式文字。行の向きが変わるので、組版無しでは描かない
+_BIDI_EXPLICIT = frozenset(("LRE", "RLE", "LRO", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"))
+# 向きの印(LRM・RLM・ALM)。向きを変えるためだけの字なので、組版無しでは意味を成さない
+_BIDI_MARKS = frozenset("\u200e\u200f\u061c")
+
+
+def _bidi_close(c):
+    """``c`` が開き括弧なら組になる閉じ括弧(正準等価に揃えた字)、でなければ None。"""
+    o = ord(c)
+    if o not in _BIDI_OPEN:
+        return None
+    close = _BIDI_OPEN[o]
+    return chr(_BIDI_CANON.get(close, close))
+
+
+def _bidi_closing(c):
+    """``c`` が閉じ括弧なら、組を探す時に比べる字(正準等価に揃えた字)、でなければ None。"""
+    o = ord(c)
+    if o not in _BIDI_CLOSING:
+        return None
+    return chr(_BIDI_CANON.get(o, o))
+
+
+def _paragraph_level(text):
+    """段落の向き(UAX#9 P2・P3): 最初の強い字が右から左なら 1、それ以外は 0。"""
+    import unicodedata
+    for c in text:
+        b = unicodedata.bidirectional(c)
+        if b in ("L", "R", "AL"):
+            return 0 if b == "L" else 1
+    return 0
+
+
+def _bidi_levels(line, para=None):
+    """1 行(段落の区切りを含まない)の UAX#9 の埋め込みの深さ。明示の書式文字が無い行だけを扱う。
+
+    P2・P3(行の向きは最初の強い字。折り返した行は *para* に段落の向きを渡す)、W1〜W7、N0(括弧の組)、N1・N2、
+    I1・I2、L1(行末と区切りの前の空白は行の深さ)を当てる。類 BN の字(ゼロ幅の結合子など)は X9 のとおり外し、
+    前の字の深さを付ける。
+    """
+    import unicodedata
+    keep = [i for i, c in enumerate(line) if unicodedata.bidirectional(c) != "BN"]
+    chars = [line[i] for i in keep]
+    orig = [unicodedata.bidirectional(c) for c in chars]
+    if para is None:
+        para = _paragraph_level(chars)
+    e = "R" if para else "L"
+    t = list(orig)
+    n = len(t)
+    # W1: 結合する印は前の字の類(行頭は行の向き)
+    for i in range(n):
+        if t[i] == "NSM":
+            t[i] = t[i - 1] if i else e
+    # W2: 数字の前の強い字が AL なら AN。W3: AL は R
+    last = e
+    for i in range(n):
+        if t[i] in ("L", "R", "AL"):
+            last = t[i]
+        elif t[i] == "EN" and last == "AL":
+            t[i] = "AN"
+    t = ["R" if b == "AL" else b for b in t]
+    # W4: 数字に挟まれた区切り 1 つ
+    for i in range(1, n - 1):
+        if t[i] == "ES" and t[i - 1] == "EN" and t[i + 1] == "EN":
+            t[i] = "EN"
+        elif t[i] == "CS" and t[i - 1] == t[i + 1] and t[i - 1] in ("EN", "AN"):
+            t[i] = t[i - 1]
+    # W5: EN に接する ET の並びは EN
+    i = 0
+    while i < n:
+        if t[i] == "ET":
+            j = i
+            while j < n and t[j] == "ET":
+                j += 1
+            if (i > 0 and t[i - 1] == "EN") or (j < n and t[j] == "EN"):
+                for k in range(i, j):
+                    t[k] = "EN"
+            i = j
+        else:
+            i += 1
+    # W6: 残りの区切りは ON
+    t = ["ON" if b in ("ES", "ET", "CS") else b for b in t]
+    # W7: 前の強い字が L の EN は L
+    last = e
+    for i in range(n):
+        if t[i] in ("L", "R"):
+            last = t[i]
+        elif t[i] == "EN" and last == "L":
+            t[i] = "L"
+
+    def strong(b):
+        return "L" if b == "L" else ("R" if b in ("R", "EN", "AN") else None)
+
+    # N0: 括弧の組(BD16、深さ 63 まで)
+    pairs, stack = [], []
+    for i in range(n):
+        if t[i] != "ON":
+            continue
+        close = _bidi_close(chars[i])
+        if close is not None:
+            if len(stack) >= 63:
+                break
+            stack.append((close, i))
+            continue
+        shut = _bidi_closing(chars[i])
+        if shut is None:
+            continue
+        for k in range(len(stack) - 1, -1, -1):
+            if stack[k][0] == shut:
+                pairs.append((stack[k][1], i))
+                del stack[k:]
+                break
+    for o, c in sorted(pairs):
+        inside = [strong(t[k]) for k in range(o + 1, c)]
+        if e in inside:
+            d = e
+        elif any(s is not None for s in inside):
+            before = next((strong(t[k]) for k in range(o - 1, -1, -1) if strong(t[k])), e)
+            d = before if before != e else e
+        else:
+            continue
+        for k in (o, c):
+            t[k] = d
+            m = k + 1
+            while m < n and orig[m] == "NSM":
+                t[m] = d
+                m += 1
+    # N1・N2: 中立の並びは両側の強い字が同じ向きならその向き、でなければ行の向き
+    i = 0
+    while i < n:
+        if t[i] in ("B", "S", "WS", "ON"):
+            j = i
+            while j < n and t[j] in ("B", "S", "WS", "ON"):
+                j += 1
+            a = next((strong(t[k]) for k in range(i - 1, -1, -1) if strong(t[k])), e) if i else e
+            b = strong(t[j]) if j < n else e
+            d = a if a == b else e
+            for k in range(i, j):
+                t[k] = d
+            i = j
+        else:
+            i += 1
+    # I1・I2
+    lv = []
+    for b in t:
+        if para == 0:
+            lv.append(0 + (1 if b == "R" else 2 if b in ("AN", "EN") else 0))
+        else:
+            lv.append(1 + (1 if b in ("L", "EN", "AN") else 0))
+    # L1: 区切り(S)と、その前と行末の空白は行の深さ
+    tail = True
+    for i in range(n - 1, -1, -1):
+        if orig[i] in ("S", "B"):
+            lv[i] = para
+            tail = True
+        elif orig[i] == "WS" and tail:
+            lv[i] = para
+        else:
+            tail = False
+    full, k = [], 0
+    for i in range(len(line)):
+        if k < len(keep) and keep[k] == i:
+            full.append(lv[k])
+            k += 1
+        else:
+            full.append(full[-1] if full else para)
+    return full
+
+
+def _bidi_strip_bn(s):
+    """類 BN の字(ゼロ幅の結合子・ソフトハイフンなど、幅の無い字)を除いた文字列。"""
+    import unicodedata
+    return "".join(c for c in s if unicodedata.bidirectional(c) != "BN")
+
+
+def _bidi_nsm_bracket(line):
+    """右から左の字(類 R・AL・AN)・括弧・結合する印(類 NSM)が 1 行にそろうか。
+
+    括弧の組(N0)と結合する印の扱いは、組版の実装(FriBidi)と規格の間で食い違う場合があり、見た目の順を
+    ここで確かめきれないので、この組み合わせの行は描かない。
+    """
+    import unicodedata
+    bidi = [unicodedata.bidirectional(c) for c in line]
+    if "NSM" not in bidi or not any(b in ("R", "AL", "AN") for b in bidi):
+        return False
+    return any(b == "ON" and (_bidi_close(c) is not None or _bidi_closing(c) is not None)
+               for c, b in zip(line, bidi))
+
+
+def _bidi_visual(line):
+    """1 行の見た目の順の文字列(UAX#9 L2、鏡写しの字は印 ``None`` を返す)。"""
+    order = _bidi_order(line)
+    return None if order is None else "".join(line[i] for i in order)
+
+
+def _bidi_order(line, para=None):
+    """1 行の見た目の順(論理の順の位置の並び、UAX#9 L2)。鏡写しに描く字がある時は ``None``。"""
+    import unicodedata
+    lv = _bidi_levels(line, para)
+    order = list(range(len(line)))
+    if lv:
+        top = max(lv)
+        low = min(x for x in lv if x % 2) if any(x % 2 for x in lv) else top + 1
+        for level in range(top, low - 1, -1):
+            i = 0
+            while i < len(order):
+                if lv[order[i]] >= level:
+                    j = i
+                    while j < len(order) and lv[order[j]] >= level:
+                        j += 1
+                    order[i:j] = order[i:j][::-1]
+                    i = j
+                else:
+                    i += 1
+    if any(lv[i] % 2 and unicodedata.mirrored(line[i]) for i in range(len(line))):
+        return None
+    return order
+
+
+def _bidi_line_needs(line, para=None):
+    """組版無しで描くと見た目の順が違う 1 行(\\n を含まない)か(*para* は段落の向き、None なら行の最初の強い字)。"""
+    import unicodedata
+    # 描画は \n だけで行を分けるので、ほかの段落の区切り(CR・U+2029・NEL など)は行の中の空白として見る。
+    # 区切りは明示の書式文字を打ち切るので、両方がある行は見た目を決めきれず、描かない
+    bidi = [unicodedata.bidirectional(c) for c in line]
+    if "B" in bidi and (any(b in _BIDI_EXPLICIT for b in bidi) or any(c in _BIDI_MARKS for c in line)):
+        return True
+    line = "".join(" " if b == "B" else c for c, b in zip(line, bidi))
+    bidi = [unicodedata.bidirectional(c) for c in line]
+    rtl = any(b in ("R", "AL", "AN", "RLE", "RLO", "RLI") for b in bidi)
+    if any(b in _BIDI_EXPLICIT for b in bidi) or any(c in _BIDI_MARKS for c in line):
+        if rtl or any(c in "\u200f\u061c" for c in line):
+            return True
+        # 右から左の字の無い行では、左から右の印・書式文字は見た目を変えない(幅も無い)ので外して見る
+        line = "".join(c for c, b in zip(line, bidi) if b not in _BIDI_EXPLICIT and c not in _BIDI_MARKS)
+        bidi = [unicodedata.bidirectional(c) for c in line]
+    order = _bidi_order(line, para)
+    if order is None:
+        return True
+    # 文字列でなく位置で比べる(右から左の回文・結合する印・ZWJ の並びを通さない)
+    keep = [i for i in order if bidi[i] != "BN"]
+    if keep != sorted(keep):
+        return True
+    return _bidi_nsm_bracket(line)
+
+
+def _shaping_line(text, levels=None):
+    """組版無しでは正しく描けない最初の行(なければ ``None``)。*levels* は行ごとの段落の向き(折り返した行)。"""
+    text = str(text)
+    for k, s in enumerate(text.split("\n")):
+        if _bidi_line_needs(s, None if levels is None else levels[k]):
+            return s
+    prev = False
+    for s in text.split("\n"):
+        prev = False
+        for c in s:
+            cur = _shaping_char(c)
+            if cur and prev:
+                return s
+            prev = cur
+    return None
+
+
+def _needs_shaping(text):
+    """``text`` が組版(libraqm)無しでは正しく描けないか。
+
+    - 行ごとに UAX#9 の暗黙の規則(行の向きは最初の強い字)で見た目の順を求め、論理の順と違う行、鏡写しに描く字
+      (右から左の中の括弧など)がある行は True。見た目の順は位置で比べる(右から左の回文も断る)。明示の書式文字
+      (埋め込み・上書き・隔離)か向きの印(LRM・RLM・ALM)がある行は、右から左の字(か RLE・RLO・RLI・RLM・ALM)も
+      ある時だけ True(``"File\u200e name"`` は描く)。``\n`` 以外の段落の区切りは、行の中の空白として見る
+      (``"א ב ג"``・``"٥ م"``・``"א 12"``・``"ה׳"``・``"﷼ 100"``)。Pillow の BASIC の組版は字を論理の順に
+      左から並べるだけなので、見た目の順が同じ行だけがそのまま描ける。
+    - 右から左の字が 1 つずつ、左から右の行の中にあるだけ(``"Point א, Point ב"``・``"a א b ב c"``)、
+      行ごとに 1 字(``"א\nב"``)は、見た目の順が論理の順と同じなので False。
+    - それ以外は、範囲の中の字か結合する印が **2 つ以上続く**所(連結・印の位置決めが起きる所)があるときだけ True。
+      範囲の中の字が 1 つずつ離れているだけ(``"100 ฿"``・``"Size ก"``)、数字だけの並び
+      (``"١٢٣ mm"``・``"๑๒๓"``)は False。
+    """
+    return _shaping_line(text) is not None
+
+
+def _layout_is_basic(font):
+    """``font`` が Pillow の BASIC の組版で組まれるか(libraqm が無い・使えない)。"""
+    _, _, ImageFont = _pil()
+    basic = getattr(getattr(ImageFont, "Layout", None), "BASIC", 0)
+    return getattr(font, "layout_engine", basic) == basic
+
+
+@functools.lru_cache(maxsize=256)
+def _font_for_text(size, text, font_path=None):
+    """``text`` を描くフォント(固定順で決まる)。
+
+    *font_path* を渡したらそれだけを使う(字が無ければ :func:`_require_glyphs` が止める)。渡さなければ、
+    まず :func:`_font` と同じ最初のフォント(:data:`FONT_CANDIDATES` の順)を使い、そこに字が全部あれば
+    それを返す —— これまで描けていた文字列は、これまでと同じフォントで描かれる。最初のフォントに無い字が
+    あるときだけ、:data:`FONT_CANDIDATES` と :data:`FONT_FALLBACKS` を順に見て、**字が全部ある**最初の
+    フォントを返す。どれにも無ければ最初のフォントを返す(:func:`_require_glyphs` が例外にする)。
+    """
+    first = _font(size, font_path)
+    if font_path is not None or not _missing_glyphs(first, str(text)):
+        return first
+    _, _, ImageFont = _pil()
+    for path in FONT_CANDIDATES + FONT_FALLBACKS:
+        try:
+            font = ImageFont.truetype(path, int(size))
+        except OSError:
+            continue
+        if not _missing_glyphs(font, str(text)):
+            return font
+    return first
+
+
+def _first_font_has(text, font_path=None):
+    """``text`` の字が全部、渡されたフォントか最初のフォント(:func:`_font`)にあるか。
+
+    True の文字列は 1.3.3 が描いていた。組版の要る文字(ヘブライ文字・タイ文字など)も、そのまま描き続ける。
+    """
+    return not _missing_glyphs(_font(12, font_path), str(text))
+
+
+def _require_glyphs(font, text, font_path=None, levels=None):
+    """``text`` が実際に描けることを確かめる。描けないなら**豆腐を出さずに例外**。
+
+    組版(libraqm)が要るのに無い時の例外は、字を持つフォントを代わりに探した時だけ。渡されたフォントか最初の
+    フォントに字が全部あれば、1.3.3 と同じく組版無しで描く。
+    """
+    bad = _shaping_line(text, levels) if _layout_is_basic(font) and not _first_font_has(text, font_path) else None
+    if bad is not None:
+        where = font_path or getattr(font, "path", "the selected font")
+        raise ValueError(
+            f"the line {bad[:24]!r} of the text needs complex shaping (Indic, Arabic, Hebrew, Thai, ...) but "
+            f"Pillow lays it out without libraqm here — the letters would be reordered or broken. "
+            f"Font: {where}. Pillow's wheels carry libraqm but load the FriBiDi library at run time; "
+            "install it (Debian/Ubuntu: apt-get install libfribidi0; macOS: brew install fribidi; "
+            "Windows: put fribidi.dll in a folder on the DLL search path, then check with "
+            "python -c \"from PIL import features; print(features.check('raqm'))\"), or show the text "
+            "where the viewer shapes it (an SVG or HTML page, or the Studio window), or write it in a script "
+            "that needs no shaping.")
     missing = _missing_glyphs(font, str(text))
     if not missing:
         return
     shown = "".join(missing[:8])
     where = font_path or getattr(font, "path", "the selected font")
+    split = "" if font_path is not None else _split_hint(str(text))
     raise ValueError(
         f"the font has no glyph for {shown!r} ({len(missing)} distinct characters) — "
-        f"they would be drawn as blank/.notdef boxes, not as text. Font: {where}. "
-        "Install a CJK font (Debian/Ubuntu: apt-get install fonts-noto-cjk) or pass "
-        "font_path= pointing at one.")
+        f"they would be drawn as blank/.notdef boxes, not as text. Font: {where}. " + (split or (
+            "Install a font that has them (for CJK, Debian/Ubuntu: apt-get install fonts-noto-cjk) or pass "
+            "font_path= pointing at one.")))
+
+
+def _split_hint(text, first=(), how=None):
+    """どのフォントにも全部は無い時の手がかり: 字ごとに、それを持つ最初のフォントの名前。
+
+    どの字も**どれかの**フォントにはあるのに、全部を持つフォントが 1 つも無い時(``"日本語 ⌀12"`` で、
+    CJK のフォントに ⌀ が無く、記号のフォントに漢字が無い)だけ文を返す。そうでなければ空。
+    """
+    import os
+    _, _, ImageFont = _pil()
+    import unicodedata
+    wanted = [ch for ch in dict.fromkeys(text)
+              if not (ch.isspace() or unicodedata.category(ch) in ("Cf", "Mn", "Me", "Cc"))]
+    owner = {}
+    for path in tuple(first) + FONT_CANDIDATES + FONT_FALLBACKS:
+        if len(owner) == len(wanted):
+            break
+        try:
+            f = ImageFont.truetype(path, 12)
+        except OSError:
+            continue
+        lacks = set(_missing_glyphs(f, "".join(ch for ch in wanted if ch not in owner)))
+        for ch in wanted:
+            if ch not in owner and ch not in lacks:
+                owner[ch] = os.path.basename(path)
+    if len(owner) < len(wanted):
+        return ""
+    groups = {}
+    for ch in wanted:
+        groups.setdefault(owner[ch], []).append(ch)
+    parts = "; ".join("%r in %s" % ("".join(chs), name) for name, chs in groups.items())
+    how = how or "Draw the text as separate items, one per font (pass font_path= for each)"
+    return ("No single installed font has all of these characters, but each is in one of them: " + parts
+            + ". " + how + ", or install a font that has all of them.")
 
 
 @functools.lru_cache(maxsize=8)
@@ -465,6 +1065,43 @@ def _wrap(text, font, max_width):
         if cur:
             lines.append(cur)
     return lines or [""]
+
+
+#: 段落の区切り(UAX#9 の類 B: CR・U+001C〜001E・NEL・U+2029)と行の区切り U+2028、それに str.splitlines が区切る
+#: VT・FF。どれも描く時は改行
+_BREAKS = frozenset("\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
+#: 右から左の字の無い行では見た目を変えない、幅の無い向きの書式文字(LRM・埋め込み・上書き・隔離)
+_LTR_INVISIBLE = frozenset("\u200e\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+
+
+def _clean_text(text):
+    """描く前の文字列: CRLF・CR などの区切りは ``\n`` に(箱として描かない、FONT-3)。右から左の字の無い行では、
+    向きの書式文字と LRM を外す(見た目を変えず、フォントには幅のある箱として描かれていた、FONT-1・-2)。
+    右から左の字のある行は触らない(組版の要る行として断る)。"""
+    import unicodedata
+    text = str(text).replace("\r\n", "\n")
+    if any(c in _BREAKS for c in text):
+        text = "".join("\n" if c in _BREAKS else c for c in text)
+    out = []
+    for line in text.split("\n"):
+        if any(c in _LTR_INVISIBLE for c in line):
+            rtl = any(unicodedata.bidirectional(c) in ("R", "AL", "AN", "RLE", "RLO", "RLI") for c in line) \
+                or any(c in "\u200f\u061c" for c in line)
+            if not rtl:
+                line = "".join(c for c in line if c not in _LTR_INVISIBLE)
+        out.append(line)
+    return "\n".join(out)
+
+
+def _clean_label(text, what):
+    """:func:`_clean_text` for a one-place label (a marker, a road sign): the empty lines at either end go, and a label
+    that held direction marks or other separators but is left with nothing is refused (R127 DRAW-MISSED-5: 1.3.3 drew
+    a box for them or refused them). ``"\\n"`` alone gives an empty label, as in 1.3.3."""
+    raw = str(text)
+    out = _clean_text(raw).strip("\n")
+    if raw.strip("\n") and not out:
+        raise ValueError(f"{what} {raw!r} has nothing to draw once line breaks and direction marks are removed")
+    return out
 
 
 def measure_text(text, font_size=14, font_path=None, max_width=None,
@@ -514,6 +1151,10 @@ def measure_text(text, font_size=14, font_path=None, max_width=None,
         ``max_width`` が非正 / ``min_font_size`` まで縮めても 1 行が入らない。
 
     空の入力(``text`` が空文字列)は空を返す(理由: 空のラベル・表の空欄は普通にあり、幅 0 の寸法が正しい答え)。
+
+    CRLF・CR・U+2028・U+2029 などの区切りは改行として扱い、右から左の字の無い行では幅の無い向きの書式文字
+    (LRM・埋め込み・上書き・隔離)を外す。``lines`` は外した後の行(描く行)。折り返した行の向きは、元の段落の
+    向き(最初の強い字)のまま確かめる。
     """
     if not isinstance(text, str):
         text = str(text)
@@ -530,8 +1171,9 @@ def measure_text(text, font_size=14, font_path=None, max_width=None,
     if not (line_spacing > 0.0) or not math.isfinite(line_spacing):
         raise ValueError(f"line_spacing must be positive and finite (got: {line_spacing})")
 
+    text = _clean_text(text)
     for size in range(font_size, min_font_size - 1, -1):
-        font = _font(size, font_path)
+        font = _font_for_text(size, str(text), font_path)
         _require_glyphs(font, text, font_path)
         # 改行(``\n``)は max_width / wrap と**無関係に常に**効く。PIL の textlength
         # は複数行を測れないので、ここで分けないと "a\nb" は幅なしで例外になる。
@@ -539,7 +1181,15 @@ def measure_text(text, font_size=14, font_path=None, max_width=None,
         if max_width is None or not wrap:
             lines = text.split("\n")
         else:
-            lines = _wrap(text, font, max_width)
+            lines, levels = [], []
+            for para in text.split("\n"):
+                lv = _paragraph_level(para)
+                for s in _wrap(para, font, max_width):
+                    lines.append(s)
+                    levels.append(lv)
+            # 折り返した行ごとに確かめる。行の向きは段落の向きのまま(UAX#9 は段落ごとに向きを決め、折り返しで
+            # 変わらない。行ごとに決めると、折り返す幅で描けたり断られたりした、FONT-5)
+            _require_glyphs(font, "\n".join(lines), font_path, levels)
         widths = [_text_width(s, font) for s in lines]
         w = max(widths) if widths else 0.0
         lh = int(round(_line_height(font) * line_spacing))
@@ -2528,18 +3178,28 @@ def _numbered_marker(a, xy, text, radius, color, text_color, font_size, font_pat
             f"marker text colour has contrast {_contrast_ratio(ink, plate):.2f} against the "
             f"marker colour (minimum {min_contrast}) — the number would be invisible")
     # 文字の**インクの箱**(行送りではなく実際に塗られる範囲)が円に入るか。
+    text = _clean_label(text, "marker text")          # R123_FONT-2, R127 DRAW-MISSED-5
     Image, ImageDraw, _ = _pil()
-    font = _font(int(font_size), font_path)
+    font = _font_for_text(int(font_size), str(text).replace("\n", ""), font_path)
     _require_glyphs(font, text, font_path)
-    l, t, r, b = font.getbbox(text)
+    im = Image.new("L", (int(a.shape[1]), int(a.shape[0])), 0)
+    draw = ImageDraw.Draw(im)
+    # R127 DRAW-FONT-3: a label of two lines is measured and drawn as two lines, centred (the one-line box put its
+    #   ink 24 px off centre and outside the disc without a word)
+    if "\n" in text:
+        l, t, r, b = draw.multiline_textbbox((0, 0), text, font=font, align="center")
+    else:
+        l, t, r, b = font.getbbox(text)
     iw, ih = float(r - l), float(b - t)
     if math.hypot(iw, ih) / 2.0 > radius + 0.5:
         raise ValueError(
             f"marker text {text!r} ({iw:g}x{ih:g}px of ink) does not fit in a radius "
             f"{radius:g} disk — enlarge radius or lower font_size")
-    im = Image.new("L", (int(a.shape[1]), int(a.shape[0])), 0)
-    ImageDraw.Draw(im).text((xy[0] - (l + r) / 2.0, xy[1] - (t + b) / 2.0), text,
-                            fill=255, font=font)
+    org = (xy[0] - (l + r) / 2.0, xy[1] - (t + b) / 2.0)
+    if "\n" in text:
+        draw.multiline_text(org, text, fill=255, font=font, align="center")
+    else:
+        draw.text(org, text, fill=255, font=font)
     mask = np.asarray(im, dtype=np.float64) / 255.0
     return _blend(a, mask, _channel_color(a, ink, scheme), 1.0)
 
@@ -3195,7 +3855,7 @@ def annotate_text_path_layout(text, path, font_size=13, font_path=None, spacing=
         文字が空、経路が 2 点未満か長さゼロ、非有限、行が経路より長い、
         アンカーと ``start`` の組み合わせで行が経路から外れる場合。
     """
-    text = str(text)
+    text = _clean_text(str(text))          # R123_FONT-2: the same line breaks and direction marks as measure_text
     if not text:
         raise ValueError("text is empty")
     rows = text.split("\n")
@@ -3309,8 +3969,20 @@ def annotate_text_path(img, text, path, font_size=13, color="neutral", spacing=1
             start=start, anchor=anchor, offset=offset, upright=upright,
             line_spacing=line_spacing)
     Image, ImageDraw, _ = _pil()
-    font = _font(int(font_size), font_path)
-    _require_glyphs(font, str(text).replace("\n", ""), font_path)
+    # R127 DRAW-FONT-2: the font and the glyph check see the cleaned text, as the layout does (LRM + CR LF was refused
+    #   as 'needs complex shaping' here while the layout took it)
+    clean = _clean_text(str(text))
+    bad = _shaping_line(clean)
+    if bad is not None and not _first_font_has(clean.replace("\n", ""), font_path):
+        # 字を 1 つずつ経路に置くので、組版(libraqm)があっても並べ替え・連結はされない。渡されたフォントか最初の
+        # フォントに字があれば、1.3.3 と同じく論理の順に描く
+        raise ValueError(
+            f"the line {bad[:24]!r} needs complex shaping (Indic, Arabic, Hebrew, Thai, ...) or right-to-left "
+            "reordering; text along a path places one character at a time in logical order, so it cannot "
+            "draw it even where Pillow has libraqm — put the label on a straight line (text_box), or in an "
+            "SVG or HTML page")
+    font = _font_for_text(int(font_size), clean.replace("\n", ""), font_path)
+    _require_glyphs(font, clean, font_path)          # 行ごとに見る(後の行の向きはその行の最初の強い字で決まる)
     H, W = a.shape[:2]
     if _flag(draw_path, "draw_path"):
         a = _aa_polyline(a, _pts(path, "path", 2), color, width=width, scheme=scheme)
@@ -3728,7 +4400,9 @@ def _table_cells(text):
     足りない桁を黙って空で埋めると、**表は出るが列がずれる** —— 数字が 1 つ
     隣の見出しの下に並ぶので、図としては最悪の壊れ方をする。
     """
-    body = str(text)
+    # R127 DRAW-FONT-1: a row ends at CR LF as at LF (csv.writer and Windows files); the CR stayed in the last cell and
+    #   counted as a second line, so the table was drawn at almost twice its height
+    body = str(text).replace("\r\n", "\n")
     while body.endswith("\n"):
         body = body[:-1]
     rows = body.split("\n")
@@ -3839,6 +4513,9 @@ def annotate_table_layout(text, xy, anchor="lt", font_size=13, font_path=None, p
     gap = int(round(lh * _COL_GAP_RATIO)) if col_gap is None else int(
         _num(col_gap, "col_gap", lo=0))
     row_h = lh + row_gap
+    # R123_FONT-1: CR・U+2028 などでセルの中が 2 行以上になった行は、その行の高さを行の数だけ広げる
+    #   (1 行の高さのままだと、2 行目が次の行に重なるか、表の外で切れた)。1 行のセルだけの表は今までと同じ
+    row_hs = [max(lh, max(int(meas[r][c]["height"]) for c in range(ncols))) + row_gap for r in range(nrows)]
     rule = lh // 3 if hdr else 0                       # 見出しの罫のぶんの隙間
 
     # auto: その桁が(見出しを除いて)すべて数に見えるなら右そろえ
@@ -3850,7 +4527,7 @@ def annotate_table_layout(text, xy, anchor="lt", font_size=13, font_path=None, p
         aligns[c] = "right" if (vals and all(_looks_numeric(v) for v in vals)) else "left"
 
     w = 2 * pad + sum(col_w) + gap * (ncols - 1)
-    h = 2 * pad + row_h * nrows + rule
+    h = 2 * pad + sum(row_hs) + rule
     x0, y0 = _anchor_origin(anchor, int(round(xy[0])), int(round(xy[1])), w, h)
 
     col_x, x = [], x0 + pad
@@ -3859,7 +4536,7 @@ def annotate_table_layout(text, xy, anchor="lt", font_size=13, font_path=None, p
         x += col_w[c] + gap
     row_y, out = [], []
     for r in range(nrows):
-        y = y0 + pad + r * row_h + (rule if (hdr and r > 0) else 0)
+        y = y0 + pad + sum(row_hs[:r]) + (rule if (hdr and r > 0) else 0)
         row_y.append(int(y))
         for c in range(ncols):
             cw = int(meas[r][c]["width"])
@@ -3872,8 +4549,9 @@ def annotate_table_layout(text, xy, anchor="lt", font_size=13, font_path=None, p
                         "bold": (True if (hdr and r == 0) else bold)})
     return {"rect": (int(x0), int(y0), int(w), int(h)), "ncols": ncols, "nrows": nrows,
             "col_w": col_w, "col_x": col_x, "row_y": row_y, "row_h": int(row_h),
+            "row_hs": [int(v) for v in row_hs],          # R127 DRAW-FONT-4: each row's own height
             "col_gap": int(gap), "align": aligns, "header": hdr,
-            "rule_y": (int(row_y[0] + row_h + rule // 2) if hdr else None),
+            "rule_y": (int(row_y[0] + row_hs[0] + rule // 2) if hdr else None),
             "cells": out}
 
 

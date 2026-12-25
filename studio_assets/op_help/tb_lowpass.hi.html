@@ -13,7 +13,7 @@
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/tb_lowpass.inputs.jpg">tb_lowpass: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>Butterworth low-pass (scipy, zero-phase filtfilt)। *cutoff* <code style="color:#22d3bf">(0, rate/2)</code> के अंदर होना चाहिए; Nyquist से बाहर का cutoff signal को आगे जाने देने के बजाय error raise करता है। zero-phase filtfilt के लिए बहुत छोटा signal भी raise करता है (message ठीक-ठीक न्यूनतम लंबाई बताता है), बजाय चुपचाप बिना filter के लौटने के।</p>
+<p>Butterworth low-pass (scipy, zero-phase, second-order sections में)। *cutoff* <code style="color:#22d3bf">(0, rate/2)</code> के अंदर होना चाहिए; Nyquist से बाहर का cutoff signal को आगे जाने देने के बजाय error raise करता है। zero-phase filtfilt के लिए बहुत छोटा signal भी raise करता है (message ठीक-ठीक न्यूनतम लंबाई बताता है), बजाय चुपचाप बिना filter के लौटने के।</p>
 <p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
 <p>Typed bridge of the 1d op <code style="color:#22d3bf">lowpass</code> into the 2-D evolution registry: the same implementation, called under the <code style="color:#22d3bf">op(v, a, b)</code> convention. <code style="color:#22d3bf">a</code> drives <code style="color:#22d3bf">order</code> (default 4); <code style="color:#22d3bf">b</code> is unused.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

@@ -9,7 +9,7 @@ gpu: あり(lbl_orientation_region)
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # orientation_region — 2D `features` op
@@ -34,10 +34,11 @@ version: 1.3.3  # fullseye lib version this note was generated for
 ## 使い方
 
 領域の主軸の向き θ / 180(θ は等価楕円の長軸の角、列軸から**画面上で反時計回り**・行は
-下向き、[0, 180] 度。× 180 で度。実装は ``regionprops`` の ``orientation`` を
-``(orientation + π/2) / π`` で写したもの)。HALCON の
+下向き、[0, 180) 度。× 180 で度。実装は ``regionprops`` の ``orientation`` を
+``(orientation + π/2) / π`` で写したもの。横向き(列軸の方向)は 0 と 1 の両方になりえたので
+0 に畳む。円や正方形のように主軸の無い形は 0.5)。HALCON の
 ``orientation_region``（Orientation of a region.）と同じ向きの角 —— HALCON は最遠点で
-向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1] に正規化している。
+向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1) に正規化している。
 ``elliptic_axis`` の Phi(ラジアン)とは θ ≡ Phi (mod π) で一致する。
 
 ``a``, ``b`` は未使用。

@@ -41,6 +41,7 @@
 <p>ValueError</p>
 <p><code style="color:#22d3bf">max_width</code>가 양이 아님 / <code style="color:#22d3bf">min_font_size</code>까지 줄여도 1행이 들어가지 않음.</p>
 <p>빈 입력(<code style="color:#22d3bf">text</code> 이(가) 빈 문자열)은 빈 결과를 반환한다(이유: 빈 라벨·표의 빈칸은 흔하며, 폭 0 의 치수가 올바른 답이다).</p>
+<p>CRLF·CR·U+2028·U+2029 등의 구분자는 줄바꿈으로 다루고, 오른쪽에서 왼쪽으로 쓰는 글자가 없는 행에서는 폭이 없는 방향 서식 문자(LRM·임베딩·오버라이드·격리)를 뺀다. <code style="color:#22d3bf">lines</code>는 뺀 뒤의 행(그리는 행)이다. 접힌 행의 방향은 원래 문단의방향(첫 강한 글자)대로 확인한다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:figure_annotation">figure_annotation 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">배경 지식 가이드(이 연산자 앞에 있는 물리·규약)</h3>

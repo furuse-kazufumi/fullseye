@@ -41,6 +41,11 @@ def _gen_circle(v, a, b):
     return ((Y - cy) ** 2 + (X - cx) ** 2 <= r * r).astype(np.float64)
 
 
+def _whole(x):
+    """``int(x)`` that does not lose a pixel to rounding: ``(0.6 - 0.5) * 100`` is 9.999999999999998 and means 10."""
+    return int(round(float(x), 9))
+
+
 def _gen_ellipse(v, a, b):
     """軸並行の楕円 region を生成する。HALCON の ``gen_ellipse``(楕円を生成する)
     に相当(向き固定の近似 —— 本家は回転角パラメータも取る)。
@@ -50,8 +55,8 @@ def _gen_ellipse(v, a, b):
     """
     h, w, Y, X = _grid(v.shape)
     cy, cx = (h - 1) / 2, (w - 1) / 2
-    ra = (0.1 + 0.4 * a) * w / 2 + 1e-6
-    rb = (0.1 + 0.4 * b) * h / 2 + 1e-6
+    ra = (0.1 + 0.4 * a) * w + 1e-6                      # half axes, as stated above (half of that until 1.3.3)
+    rb = (0.1 + 0.4 * b) * h + 1e-6
     return (((X - cx) / ra) ** 2 + ((Y - cy) / rb) ** 2 <= 1.0).astype(np.float64)
 
 
@@ -68,8 +73,8 @@ def _gen_rectangle2(v, a, b):
     dx, dy = X - cx, Y - cy
     xr = np.cos(th) * dx + np.sin(th) * dy
     yr = -np.sin(th) * dx + np.cos(th) * dy
-    hw = (0.1 + 0.4 * a) * w / 2
-    hh = (0.06 + 0.24 * a) * h / 2
+    hw = (0.1 + 0.4 * a) * w                             # half sides, as stated above (half of that until 1.3.3)
+    hh = (0.06 + 0.24 * a) * h
     return ((np.abs(xr) <= hw) & (np.abs(yr) <= hh)).astype(np.float64)
 
 
@@ -137,7 +142,12 @@ def _fit_surface(v, order):
         cols += [xn * xn, yn * yn, xn * yn]
     A = np.stack([c.ravel() for c in cols], axis=1)
     coef, *_ = np.linalg.lstsq(A, v.ravel(), rcond=None)
-    return _norm01((A @ coef).reshape(v.shape))
+    surface = (A @ coef).reshape(v.shape)
+    # R136 FIT-FLAT: a flat input fits to a surface that varies only by rounding;
+    # stretching that to [0, 1] gave a random tilt that changed with the CPU.
+    if float(np.ptp(surface)) <= 1e-9 * max(1.0, float(np.abs(surface).max())):
+        return np.zeros_like(surface)
+    return _norm01(surface)
 
 
 def _fit_surface_first_order(v, a, b):
@@ -881,7 +891,7 @@ def _rectangle1_domain(v, a, b):
     既存 region の周辺を削るなら ``hx_clip_region_rel``。
     """
     h, w = v.shape
-    hh, ww = int(h * (0.2 + 0.7 * a)), int(w * (0.2 + 0.7 * b))
+    hh, ww = _whole(h * (0.2 + 0.7 * a)), _whole(w * (0.2 + 0.7 * b))
     y0, x0 = (h - hh) // 2, (w - ww) // 2
     out = np.zeros_like(v, dtype=np.float64)
     out[y0:y0 + hh, x0:x0 + ww] = 1.0
@@ -945,8 +955,8 @@ def _move_region(v, a, b):
     進化 op の特徴量用途では循環で一様性を保つ設計を維持し、差異はここに開示する。
     """
     reg = v > 0.5
-    dy = int((a - 0.5) * v.shape[0])
-    dx = int((b - 0.5) * v.shape[1])
+    dy = _whole((a - 0.5) * v.shape[0])
+    dx = _whole((b - 0.5) * v.shape[1])
     return np.roll(np.roll(reg, dy, 0), dx, 1).astype(np.float64)
 
 
@@ -1293,28 +1303,24 @@ def _fit_ellipse_contour_xld(v, a, b):
 
 
 def _min_area_rect_ratio(p):
-    """角度掃引で最小面積外接矩形を求め、(点の広がり充填率, 面積) を返す。"""
-    best = None
-    for deg in range(0, 90, 6):
-        th = np.radians(deg)
-        R = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]])
-        q = p @ R.T
-        area = float((np.ptp(q[:, 0]) + 1e-9) * (np.ptp(q[:, 1]) + 1e-9))
-        if best is None or area < best[0]:
-            best = (area, np.ptp(q[:, 0]), np.ptp(q[:, 1]))
-    return best
+    """最小面積外接矩形の ``(面積, 辺長, 辺長)``(厳密、:func:`_min_area_rect_exact`)。
+
+    1.3.3 までは 6° 刻みの角度探索で、細長い形では面積が何倍も大きく出た(100×2 の矩形で最大 3.6 倍)。
+    """
+    _c, _e1, _e2, h1, h2 = _min_area_rect_exact(p)
+    s1, s2 = 2.0 * float(h1), 2.0 * float(h2)
+    return (s1 + 1e-9) * (s2 + 1e-9), s1, s2
 
 
 def _fit_rectangle2_contour_xld(v, a, b):
     """最小面積外接矩形を当て、そのアスペクト比(短辺/長辺)を返す(feature)。
 
-    全 contour の点をまとめ、0°〜84° を 6° 刻みで回転させたときの軸並行外接矩形の面積が最小になる角度を探し、
-    その矩形の短辺/長辺を ``np.float64`` で返す(``hx_smallest_rect2_xld`` と同じ探索)。
+    全 contour の点をまとめ、面積が最小の外接矩形(向きは自由、凸包の辺の向きから厳密に求める)の
+    短辺/長辺を ``np.float64`` で返す(``hx_smallest_rect2_xld`` と同じ矩形)。
 
     - ``a``, ``b`` は未使用。
     - 点が 3 個未満なら 0.0。長辺が 1e-9 未満(全点一致)でも 0.0。
 
-    角度は 15 通りの離散探索なので、真の最小面積矩形とは最大 3° ずれる(細長い形ほどアスペクト比への影響は小さい)。
     矩形の中心・角度・辺長は返さない。1 に近いほど正方形、0 に近いほど細長い。回転を伴わない外接矩形の面積比は
     ``hx_smallest_rect1_xld``、region 版(回転キャリパー)は ``r2_smallest_rectangle2``。
     """
@@ -1329,13 +1335,13 @@ def _fit_rectangle2_contour_xld(v, a, b):
 def _smallest_rectangle2_xld(v, a, b):
     """最小面積外接矩形の面積比(矩形面積 / 画像面積)を返す(feature)。
 
-    全 contour の点をまとめ、0°〜84° を 6° 刻みで回転させて軸並行外接矩形の面積を計算し、その最小値を画像面積
+    全 contour の点をまとめ、面積が最小の外接矩形(向きは自由、凸包の辺の向きから厳密に求める)の面積を画像面積
     ``H*W`` で割って 1 で頭打ちした ``np.float64`` で返す。
 
     - ``a``, ``b`` は未使用。
     - 点が 3 個未満なら 0.0。各辺には ``1e-9`` が足してあり、点が同一直線上でも面積は厳密には 0 でなく極小値。
 
-    角度探索が 6° 刻みなので真の最小面積より最大で数 % 大きく出ることがある。全 contour を 1 つの矩形で包むため、
+    全 contour を 1 つの矩形で包むため、
     離れた contour が複数あると間の空白も含む。アスペクト比は ``hx_fit_rectangle2_contour``、軸並行版は
     ``hx_smallest_rect1_xld``。
     """
@@ -1664,8 +1670,10 @@ def _change_radial_distortion_contours_xld(v, a, b):
     外へ広がる(糸巻き型)、a=0.5 で無変化。
     - ``b`` は未使用。
 
-    半径は画像長辺の半分で正規化しているので、画像の隅で ``r`` が 1 前後になり、``k = ±0.75`` なら隅の点は
-    1.75 倍/0.25 倍まで動く。逆変換は無い(``k`` の符号を反転しても厳密には戻らない)。レンズ歪みの影響を contour
+    半径は画像長辺の半分で正規化しているので、長辺の端の中央で ``r`` が約 1(``k = ±0.75`` で 1.75 倍/0.25 倍)、
+    正方形の画像の隅では約 1.41(2.5 倍/−0.5 倍)になる。``k < 0`` では ``r = 1/sqrt(3|k|)``(a=0 なら 0.67)より
+    外側の点が内側へ折り返し、隅の点は中心を越えて反対側へ出る。折り返しを避けるなら正方形で ``a`` を 0.39 以上に
+    すること。逆変換は無い(``k`` の符号を反転しても厳密には戻らない)。レンズ歪みの影響を contour
     計測(``hx_fit_circle_contour`` 等)で試す、あるいは合成的にデータを増やす用途。
     """
     h, w = _c_shape(v)
@@ -1733,8 +1741,7 @@ def _min_area_rect_exact(p):
 
     ``(center, e1, e2, h1, h2)`` を返す。``e1``/``e2`` は矩形の直交単位軸、``h1``/``h2`` は
     その軸方向の半辺長。点が 3 個未満・全点共線なら幅 0 の矩形(``h2 = 0``)になる。
-    最小面積矩形の 1 辺は凸包の辺と重なる(Freeman & Shapira 1975)ので、角度の離散探索
-    (``_min_area_rect_ratio`` の 6° 刻み)と違い取りこぼしが無い。
+    最小面積矩形の 1 辺は凸包の辺と重なる(Freeman & Shapira 1975)ので、角度の離散探索と違い取りこぼしが無い。
     """
     p = np.asarray(p, np.float64)
     hull = _convex_hull_2d(p)

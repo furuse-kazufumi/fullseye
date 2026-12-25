@@ -12,10 +12,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_fit_rectangle2_contour.chain.jpg">hx_fit_rectangle2_contour: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>न्यूनतम क्षेत्रफल वाला bounding rectangle fit करके उसका aspect ratio (छोटी भुजा/लंबी भुजा) लौटाता है (feature)।</p>
-<p>सभी contours के points को मिलाकर 0° से 84° तक 6° के step में घुमाते हुए वह angle खोजा जाता है जिस पर axis-parallel bounding rectangle का area सबसे छोटा हो, और उस rectangle की छोटी side / लंबी side <code style="color:#22d3bf">np.float64</code> के रूप में लौटाई जाती है (<code style="color:#22d3bf">hx_smallest_rect2_xld</code> जैसी ही search)।</p>
+<p>सभी contours के points को मिलाकर सबसे छोटे area वाले bounding rectangle (कोई भी orientation, convex hull की edges की दिशाओं से ठीक-ठीक निकाला गया) की छोटी side / लंबी side <code style="color:#22d3bf">np.float64</code> के रूप में लौटाता है (<code style="color:#22d3bf">hx_smallest_rect2_xld</code> वाला ही rectangle)।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> उपयोग नहीं होते।</p>
 <p style="margin:2px 0 2px 12px">• 3 से कम points हों तो 0.0। लंबी side 1e-9 से कम हो (सभी points एक ही जगह) तब भी 0.0।</p>
-<p>angle की search 15 discrete values पर होती है, इसलिए यह सच्चे minimum-area rectangle से अधिकतम 3° हट सकता है (shape जितना लंबा-पतला, aspect ratio पर असर उतना कम)। rectangle का centre, angle और side lengths नहीं लौटाए जाते। 1 के पास यानी square, 0 के पास यानी लंबा-पतला। बिना rotation वाले bounding rectangle का area ratio <code style="color:#22d3bf">hx_smallest_rect1_xld</code> है, region version (rotating calipers) <code style="color:#22d3bf">r2_smallest_rectangle2</code> है।</p>
+<p>rectangle का centre, angle और side lengths नहीं लौटाए जाते। 1 के पास यानी square, 0 के पास यानी लंबा-पतला। बिना rotation वाले bounding rectangle का area ratio <code style="color:#22d3bf">hx_smallest_rect1_xld</code> है, region version (rotating calipers) <code style="color:#22d3bf">r2_smallest_rectangle2</code> है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

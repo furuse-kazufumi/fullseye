@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>HALCON 대응</b>: <code style="color:#22d3bf">binocular_disparity_ms</code>(의미·매개변수는 HALCON 레퍼런스가 참고가 됩니다)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>반전역 정합으로 평행화 스테레오의 시차를 구하고 좌우 일치를 검사한 뒤 서브픽셀로 보간한다.</p>
+<p>스테레오 카메라의 좌우 영상(평행화 완료)에서 시차를 구한다. 거리를 재기 전 단계이다. 반전역 정합으로 구하고 좌우 일치를 검사한 뒤 서브픽셀로 보간한다.</p>
 <p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
 <p>左基準と右基準の視差を <code style="color:#22d3bf">stereo.disparity_sgm</code> で 1 回ずつ計算し、対応点で <code style="color:#22d3bf">lr_tolerance</code> より食い違う画素と参照できない左端の列を無効にする。残りの画素は SAD の 3 点放物線で小数の視差へ補間する。無効の画素は <code style="color:#22d3bf">disparity</code> が NaN になる。空の入力(<code style="color:#22d3bf">left</code> が 0 要素)は ValueError。</p>
 <p>Args:</p>

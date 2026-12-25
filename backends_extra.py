@@ -46,6 +46,39 @@ def _norm(x):
     return x / mx if mx > 1e-8 else x
 
 
+def _richardson_lucy(restoration, v, num_iter):
+    """Richardson-Lucy with a 3x3 box, on a picture mirrored at its border.
+
+    ``restoration.richardson_lucy`` fills the outside with zeros, which left bright and dark bands along the border.
+    Each iteration reaches 2 pixels further (two 3x3 filters), so a margin of ``2 * num_iter`` keeps the zeros out."""
+    x = np.clip(np.asarray(v, np.float64), 0, 1)
+    m = 2 * int(num_iter)
+    y = restoration.richardson_lucy(np.pad(x, m, mode="symmetric"), np.ones((3, 3)) / 9, num_iter=int(num_iter))
+    return np.clip(y[m:-m, m:-m], 0, 1)
+
+
+def _count_doh(feature, x, max_sigma, threshold):
+    """Number of ``feature.blob_doh`` blobs of a picture mirrored at its border, centres inside the picture only.
+
+    skimage takes the outside as black, so the edge of a bright picture was itself a blob. A blob on the border and its
+    mirror image overlap, and skimage keeps one of the two, whichever comes first: if that is the one outside, it is
+    counted for the one inside."""
+    m = int(np.ceil(3.0 * max_sigma))
+    bl = np.asarray(feature.blob_doh(np.pad(x, m, mode="symmetric"), max_sigma=max_sigma, threshold=threshold),
+                    np.float64).reshape(-1, 3)
+    size = np.array(x.shape, np.float64)
+    yx, reach = bl[:, :2] - m, bl[:, 2] * np.sqrt(2.0)
+    fold = np.where(yx < 0, -1.0 - yx, np.where(yx > size - 1, 2.0 * size - 1.0 - yx, yx))
+    out = np.abs(fold - yx).max(axis=1) > 0
+    inside = yx[~out]
+    n = len(inside)
+    for p in fold[out & (np.abs(fold - yx).max(axis=1) < 2.0 * reach)]:       # overlaps its own mirror image
+        if not (np.abs(inside - p).max(axis=1) <= 1.0).any():
+            inside = np.vstack([inside, p])
+            n += 1
+    return n
+
+
 #: lambda で定義された op の説明(lambda に docstring は書けないため)。
 #: ops.py の登録ループが fn.__doc__ が無い op について ここから Op.doc に積む。
 #: キーは op 名。
@@ -56,7 +89,9 @@ DOCS = {
         "``a`` が反復回数を 2〜17 回の範囲で振る(回数が多いほど強く先鋭化するが、\n"
         "ノイズ増幅やリンギングも増える)。``b`` は未使用。PSF は実際のぼけ量に関わらず\n"
         "固定の 3x3 box を仮定するため、真の劣化過程と一致しない画像では改善が限定的、\n"
-        "または悪化することがある。",
+        "または悪化することがある。\n\n"
+        "画像の外は端の画素を折り返して埋める。skimage は 0 で埋めるので、1.3.3 までは\n"
+        "端に明暗の縞が出ていた。",
     "xsk_unwrap_phase":
         "位相アンラップ(phase unwrapping)。入力 [0,1] を位相 [-pi, pi] とみなし、\n"
         "skimage.restoration.unwrap_phase で 2*pi の折返し(ラップ)を取り除いてから、\n"
@@ -134,10 +169,14 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                 0.02〜0.17 を当てていたので、``xsk_blob_doh`` はどの設定でも 0 個だった
                 (σ=3〜6 のガウス斑点 5 個を skimage の既定は 5 個と数える)。3 手法は速度・精度が異なる(LoG が最も正確
                 だが遅く、DoH はエッジに強い一方、小さいブロブを苦手とする、等)。
+                DoH では画像の端を折り返してから検出し、中心が画像の中にあるものだけを数える
+                (skimage は外を 0 とみなすので、1.3.3 までは一様に明るい画像でも四隅などを数えていた)。
                 """
                 x = np.clip(np.asarray(v, np.float64), 0, 1)
                 f = {"log": feature.blob_log, "dog": feature.blob_dog, "doh": feature.blob_doh}[kind]
                 thr = (0.001 * 100.0 ** float(b)) if kind == "doh" else (0.02 + 0.15 * b)
+                if kind == "doh":
+                    return np.float64(_count_doh(feature, x, 5 + 20 * a, thr))
                 bl = f(x, max_sigma=5 + 20 * a, threshold=thr)
                 return np.float64(len(bl))
             return fn
@@ -150,11 +189,16 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
 
             ``a`` が要求する最大キーポイント数 ``n_keypoints`` を 50〜450 の範囲で
             振る(上限であり、画像のコントラストや構造が乏しいと実際の検出数は
-            それより少なくなる)。``b`` は未使用。テクスチャの豊富さ・特徴点密度の
+            それより少なくなる。1 点も無ければ 0)。``b`` は未使用。テクスチャの豊富さ・特徴点密度の
             目安として使える。
             """
             orb = feature.ORB(n_keypoints=int(50 + 400 * a))
-            orb.detect_and_extract(np.clip(np.asarray(v, np.float64), 0, 1))
+            try:
+                orb.detect_and_extract(np.clip(np.asarray(v, np.float64), 0, 1))
+            except RuntimeError as e:
+                if "found no features" not in str(e):
+                    raise
+                return np.float64(0.0)
             return np.float64(len(orb.keypoints))
 
         def _random_walker(v, a, b):
@@ -260,8 +304,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         sk = [
             ("xsk_inpaint", "restoration", "", IMAGE, IMAGE, _inpaint),
             ("xsk_richardson_lucy", "restoration", "", IMAGE, IMAGE,
-             lambda v, a, b: np.clip(restoration.richardson_lucy(
-                 np.clip(v, 0, 1), np.ones((3, 3)) / 9, num_iter=2 + int(a * 15)), 0, 1)),
+             lambda v, a, b: _richardson_lucy(restoration, v, 2 + int(a * 15))),
             ("xsk_unwrap_phase", "restoration", "", IMAGE, IMAGE, _unwrap_phase),
             ("xsk_struct_coherence", "texture", "", IMAGE, IMAGE, _struct_coh),
             ("xsk_hessian_eig", "edges", "", IMAGE, IMAGE, _hessian_eig),

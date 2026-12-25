@@ -1029,7 +1029,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 <a id="capabilities"></a>
 ## Ce qu'il permet de faire
 
-101 sujets, chacun avec une page d'explication (utilisation et limites) et des liens vers des exemples exécutables.
+102 sujets, chacun avec une page d'explication (utilisation et limites) et des liens vers des exemples exécutables.
 
 <div class="vc vmc">
 <a class="vcard-media" href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><img src="../../articles/assets/poc/poc_surface_defect_classifiers/story.en.gif" alt="Trouver" loading="lazy" width="260" height="260"></picture></a>
@@ -1076,6 +1076,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 - Mesurer le diamètre intérieur d'une pièce circulaire jusqu'au mm: [explication](../../capabilities/inner-diameter-in-mm.md) _(ja)_ · exemples [`example_inner_diameter_mm`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/example_inner_diameter_mm.py) · [`poc_dimensional_inspection`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dimensional_inspection.py) · [`poc_real_coin_metrology`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_real_coin_metrology.py)
 - Temps de vol indirect (par phase) : déroulement multifréquence et modes de défaillance (repliement, trajets multiples, pixels de bord mélangés, harmoniques, lumière ambiante): [explication](../../capabilities/itof-multifreq.md) _(ja)_ · exemples [`poc_itof_multifreq`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_itof_multifreq.py)
 - Le plancher d'erreur de la coupe lumineuse laser est fixé par le speckle (imagerie cohérente, statistiques du speckle, incertitude de triangulation): [explication](../../capabilities/laser-speckle-floor.md) _(ja)_ · exemples [`poc_laser_line_speckle_floor`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_laser_line_speckle_floor.py)
+- Des exigences à l'objectif (faut-il le concevoir, ou un objectif courant suffit-il ?): [explication](../../capabilities/lens-choice-from-requirements.md) _(ja)_ · exemples [`lens_design_start`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/lens_design_start.py)
 - Prédire avant la prise de vue de combien les interréflexions dans les creux faussent la projection de franges et le ToF (transport global de la lumière, séparation direct/global, décalage de phase micro): [explication](../../capabilities/light-transport.md) _(ja)_ · exemples [`poc_interreflection_fringe_error`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_interreflection_fringe_error.py)
 - Démodulation lock-in par pixel (imagerie à corrélation temporelle : amplitude, phase et continu ; normales d'éclairage annulaire, séparation de lumière codée, ondes thermiques): [explication](../../capabilities/lockin-demodulation.md) _(ja)_ · exemples [`poc_lockin_imaging`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_lockin_imaging.py)
 - Quelle part de ce chiffre revient à la méthode de mesure (R&R du système de mesure et incertitude de mesure): [explication](../../capabilities/measurement-system-and-uncertainty.md) _(ja)_ · exemples [`poc_measurement_system_analysis`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_measurement_system_analysis.py)
@@ -1228,7 +1229,7 @@ Dans cette section, les titres et les résumés sont traduits ; les descriptions
 </div>
 </div>
 
-[Liste des 190 exemples d'utilisation qui ne sont pas des PoC](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
+[Liste des 191 exemples d'utilisation qui ne sont pas des PoC](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
 
 ## Licences des figures (partage dans les mêmes conditions)
 

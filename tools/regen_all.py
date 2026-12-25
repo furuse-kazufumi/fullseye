@@ -570,6 +570,11 @@ EXCLUDED = {
     "tools/snapshot_recipe_gpu_routes.py": ("レシピの段の op が pipeline 文脈の GPU 経路を持つかの snapshot(docs/recipe_gpu_routes.json)。"
                                              "gpu_route がまだ本線に無く、GPU の枝の worktree を読み取りで借りるので手で回して commit する"
                                              "(2026-11-03)。gen_recipe_coverage は snapshot だけを読むので --check は決定的。"),
+    "tools/butter_sos_diff.py": ("Butterworth の旧(多項式)と新(2 次の節)の差の表。値は SciPy の版と CPU で変わる実測で、"
+                                 "--json を付けた時だけ指定の場所に書く。コミットする生成物は無い。"),
+    "tools/spline_coef_diff.py": ("回転・拡大の op の 1.3.3(SciPy の前処理)と splinecoef の差の表。値は SciPy の版で変わる実測で、"
+                                  "--json を付けた時だけ指定の場所に書く。コミットする生成物は無い。"),
+    "tools/zero_crossing_diff.py": ("zero_crossing の旧と新の差の表。画面に出すだけで、コミットする生成物は無い。"),
     "tools/profile_ops.py": ("PoC を op 呼び出し単位で計る実測の計測器(時間×頻度)。数字は機械と負荷で変わるので "
                              "手で回し、docs/perf/op_time_ranking_<date>.json を日付つきで commit する(2026-11-02)。"),
     "tools/measure_op_families.py": ("CPU timing and peak memory are machine-dependent raw measurements; run manually, "

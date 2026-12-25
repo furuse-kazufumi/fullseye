@@ -41,6 +41,7 @@
 <p>ValueError</p>
 <p><code style="color:#22d3bf">max_width</code> が非正 / <code style="color:#22d3bf">min_font_size</code> まで縮めても 1 行が入らない。</p>
 <p>空の入力(<code style="color:#22d3bf">text</code> が空文字列)は空を返す(理由: 空のラベル・表の空欄は普通にあり、幅 0 の寸法が正しい答え)。</p>
+<p>CRLF・CR・U+2028・U+2029 などの区切りは改行として扱い、右から左の字の無い行では幅の無い向きの書式文字(LRM・埋め込み・上書き・隔離)を外す。<code style="color:#22d3bf">lines</code> は外した後の行(描く行)。折り返した行の向きは、元の段落の向き(最初の強い字)のまま確かめる。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:figure_annotation">figure_annotation ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識ガイド(この op の手前にある物理・規約)</h3>

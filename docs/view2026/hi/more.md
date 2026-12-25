@@ -1029,7 +1029,7 @@ li, p, code { overflow-wrap: anywhere; }
 <a id="capabilities"></a>
 ## यह क्या कर सकता है
 
-101 विषय, हर एक के साथ explanation page (उपयोग और सीमाएँ) और चलने वाले examples।
+102 विषय, हर एक के साथ explanation page (उपयोग और सीमाएँ) और चलने वाले examples।
 
 <div class="vc vmc">
 <a class="vcard-media" href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><img src="../../articles/assets/poc/poc_surface_defect_classifiers/story.en.gif" alt="ढूँढना" loading="lazy" width="260" height="260"></picture></a>
@@ -1076,6 +1076,7 @@ li, p, code { overflow-wrap: anywhere; }
 - गोल पुर्ज़े का भीतरी व्यास, mm तक: [explanation](../../capabilities/inner-diameter-in-mm.md) _(ja)_ · examples [`example_inner_diameter_mm`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/example_inner_diameter_mm.py) · [`poc_dimensional_inspection`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dimensional_inspection.py) · [`poc_real_coin_metrology`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_real_coin_metrology.py)
 - indirect ToF (phase-based) का multi-frequency unwrapping और वह कैसे टूटता है (wrapping, multipath, flying pixel, harmonics, ambient light): [explanation](../../capabilities/itof-multifreq.md) _(ja)_ · examples [`poc_itof_multifreq`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_itof_multifreq.py)
 - laser sheet-of-light की त्रुटि की निचली सीमा speckle तय करता है (coherent imaging, speckle आँकड़े और triangulation अनिश्चितता): [explanation](../../capabilities/laser-speckle-floor.md) _(ja)_ · examples [`poc_laser_line_speckle_floor`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_laser_line_speckle_floor.py)
+- आवश्यकताओं से lens तक (design चाहिए या बाज़ार का lens पर्याप्त है?): [explanation](../../capabilities/lens-choice-from-requirements.md) _(ja)_ · examples [`lens_design_start`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/lens_design_start.py)
 - मापने से पहले अनुमान लगाना कि अवतल हिस्सों का interreflection fringe projection और ToF को कितना भटकाता है (global light transport, direct/global पृथक्करण, micro phase shifting): [explanation](../../capabilities/light-transport.md) _(ja)_ · examples [`poc_interreflection_fringe_error`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_interreflection_fringe_error.py)
 - प्रति-pixel lock-in demodulation (time-correlation imaging: amplitude, phase और DC; ring-light normals, coded-light separation, thermal waves): [explanation](../../capabilities/lockin-demodulation.md) _(ja)_ · examples [`poc_lockin_imaging`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_lockin_imaging.py)
 - उस संख्या में कितना हिस्सा measurement का है, process का नहीं (gauge R&R और uncertainty): [explanation](../../capabilities/measurement-system-and-uncertainty.md) _(ja)_ · examples [`poc_measurement_system_analysis`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_measurement_system_analysis.py)
@@ -1228,7 +1229,7 @@ li, p, code { overflow-wrap: anywhere; }
 </div>
 </div>
 
-[PoC के अलावा 190 usage examples की सूची](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
+[PoC के अलावा 191 usage examples की सूची](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
 
 ## चित्रों का लाइसेंस (share-alike)
 

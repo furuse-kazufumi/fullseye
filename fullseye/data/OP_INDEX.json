@@ -1,8 +1,8 @@
 {
- "n_ops": 3854,
+ "n_ops": 3856,
  "tiers": {
   "color": 12,
-  "ledger": 2890,
+  "ledger": 2892,
   "nary": 17,
   "registry": 935
  },
@@ -18015,6 +18015,18 @@
    "gpu_tier": "none"
   },
   {
+   "name": "lens_design_start",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "lensstart",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
    "name": "lens_element_drawing",
    "halcon": "",
    "in_sort": "table",
@@ -18054,6 +18066,18 @@
    "in_sorts": [
     "table"
    ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "lens_file_drawing",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "drawing",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [],
    "gpu_tier": "none"
   },
   {

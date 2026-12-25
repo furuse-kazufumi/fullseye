@@ -298,11 +298,16 @@ def _butter_coefficients(rate, cutoff, order, btype):
     from scipy.signal import butter
     cut = np.asarray(cutoff, np.float64)
     wn = cut / (0.5 * rate)
-    return butter(order, wn if wn.size > 1 else wn[0], btype=btype)
+    # R134 DSP-SOS: second-order sections, not one polynomial. A narrow or
+    # high-order band (tb_bandpass at a = 1: order 16 at 0.001 of Nyquist)
+    # loses its poles to rounding in the polynomial form and returned up to
+    # 1e23 for an input in [0, 1], with a value that depended on the SciPy
+    # version and the CPU.
+    return butter(order, wn if wn.size > 1 else wn[0], btype=btype, output="sos")
 
 
 def _butter(x, rate, cutoff, btype, order=4):
-    from scipy.signal import filtfilt
+    from scipy.signal import sosfiltfilt
     rate = float(rate)
     if not np.isfinite(rate) or rate <= 0.0:
         raise ValueError("rate must be a positive finite sample rate, got %r" % (rate,))
@@ -314,19 +319,21 @@ def _butter(x, rate, cutoff, btype, order=4):
             "rate=%g Hz; an out-of-band cutoff cannot be filtered, it would only "
             "return the signal essentially unchanged" % (cut.tolist(), nyq, rate))
     key_cutoff = tuple(float(v) for v in cut)
-    b, a = _butter_coefficients(rate, key_cutoff, int(order), str(btype))
+    sos = _butter_coefficients(rate, key_cutoff, int(order), str(btype))
     x = _require_finite(x)
-    pad = 3 * max(len(a), len(b))                    # scipy filtfilt's default padlen
+    # The padding of the polynomial form, 3 * (filter order + 1), kept so that
+    # the shortest accepted signal stays the same. A band-pass doubles the order.
+    pad = 3 * (int(order) * (2 if str(btype) == "band" else 1) + 1)
     if len(x) <= pad:                                # filtfilt needs enough samples
         raise ValueError(
             "signal has %d sample(s); zero-phase filtfilt needs more than %d for an "
             "order-%d filter — use a longer signal or a lower order"
             % (len(x), pad, int(order)))
-    return filtfilt(b, a, x)
+    return sosfiltfilt(sos, x, padlen=pad)
 
 
 def lowpass(x, rate, cutoff, order=4):
-    """Butterworth low-pass (scipy, zero-phase filtfilt). *cutoff* must be inside
+    """Butterworth low-pass (scipy, zero-phase, in second-order sections). *cutoff* must be inside
     ``(0, rate/2)``; an out-of-Nyquist cutoff raises instead of passing the signal
     through. A signal too short for zero-phase filtfilt also raises (the message
     names the exact minimum) instead of silently coming back unfiltered."""

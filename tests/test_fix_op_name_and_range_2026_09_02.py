@@ -342,7 +342,12 @@ def test_rescale_img_default_b_is_bit_identical_to_the_old_cubic_default():
     off = ((v.shape[0] - 1) / 2 * (1 - 1 / s), (v.shape[1] - 1) / 2 * (1 - 1 / s))
     old = np.clip(ndimage.affine_transform(v, np.array([1 / s, 1 / s]), offset=off,
                                            mode="reflect"), 0, 1)
-    assert np.array_equal(old, np.asarray(RT["rescale_img"](v.copy(), 0.9, 0.5), np.float64))
+    # 2026-12-25 (R135 SPLINE-COEF): the spline coefficients come from the exact equations now, not from SciPy's own
+    # prefilter, whose border start changes with the SciPy version. From 16 px per side the two differ by at most
+    # 1.1e-15 (measured on 14 sizes up to 512 x 512), so the comparison is no longer bit for bit.
+    new = np.asarray(RT["rescale_img"](v.copy(), 0.9, 0.5), np.float64)
+    assert new.shape == old.shape
+    assert np.abs(new - old).max() <= 1.1e-15
 
 
 # --------------------------------------------------------------------------- #

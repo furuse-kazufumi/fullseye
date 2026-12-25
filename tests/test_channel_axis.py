@@ -423,9 +423,9 @@ def test_the_probe_sees_what_the_first_one_missed(name):
 
 
 def test_the_two_groups_of_the_list():
-    """89 本は raise で拒否、122 本は 1.3.x では警告だけ。"""
+    """89 本は raise で拒否、123 本(1.3.3 の 122 本と 1.3.4 の macro_edge)は 1.3.x では警告だけ。"""
     old = api._CHANNEL_UNSAFE_IMAGE_OPS | api._CHANNEL_UNSAFE_REGION_OPS
-    assert (len(old), len(api._CHANNEL_WARN_ONLY_OPS)) == (89, 122)
+    assert (len(old), len(api._CHANNEL_WARN_ONLY_OPS)) == (89, 123)
     assert not old & api._CHANNEL_WARN_ONLY_OPS
     assert api._CHANNEL_REFUSED_BY_RAISE == old
 
@@ -548,13 +548,13 @@ def test_a_black_green_channel_warns_when_sobel_fills_it():
 
 
 def test_counts_match_the_recorded_measurement():
-    """機械的に列挙した台帳が、測定済みの 211 本を下回らないこと。"""
+    """機械的に列挙した台帳が、測定済みの 212 本を下回らないこと。"""
     # xmh_regmin / xmh_selfmatch は mahotas が入った完全レジストリにだけ登録される。
     # これは全数の測定台帳と生きたレジストリを突き合わせる門なので、optional
     # backend を意図して入れない py3.12/3.14 では skip する。
     requires_full_registry()
     names = tuple(sorted(api._CHANNEL_UNSAFE_OPS))
-    assert len(names) >= 211
+    assert len(names) >= 212
     assert set(names) == (api._CHANNEL_UNSAFE_IMAGE_OPS | api._CHANNEL_UNSAFE_REGION_OPS
                           | api._CHANNEL_WARN_ONLY_OPS)
     missing = [name for name in names if api.find_op(name) is None]

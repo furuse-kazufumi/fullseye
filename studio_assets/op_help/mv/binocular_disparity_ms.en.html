@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>HALCON equivalent</b>: <code style="color:#22d3bf">binocular_disparity_ms</code> (the HALCON reference is a useful guide to its meaning and parameters)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>Compute rectified-stereo disparity with semi-global matching, verify it left-right and interpolate to subpixel.</p>
+<p>Compute the disparity from the left and right images of a stereo camera (already rectified), the step before measuring distance. Uses semi-global matching, verifies it left-right and interpolates to subpixel.</p>
 <p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
 <p>左基準と右基準の視差を <code style="color:#22d3bf">stereo.disparity_sgm</code> で 1 回ずつ計算し、対応点で <code style="color:#22d3bf">lr_tolerance</code> より食い違う画素と参照できない左端の列を無効にする。残りの画素は SAD の 3 点放物線で小数の視差へ補間する。無効の画素は <code style="color:#22d3bf">disparity</code> が NaN になる。空の入力(<code style="color:#22d3bf">left</code> が 0 要素)は ValueError。</p>
 <p>Args:</p>

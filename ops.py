@@ -29,7 +29,9 @@ from typing import Callable, Optional
 import numpy as np
 from lazy_scipy import ndimage
 import normalized_threshold as _normalized_threshold
+import gausskern
 from native_filters import _try_native_filter
+import splinecoef
 
 from fslib import FsValueError
 
@@ -453,7 +455,7 @@ def _scale_clip(v, a, b):
 def _equalize(v, a, b):
     """ヒストグラム均等化（線形化）。HALCON の ``equ_histo_image``（Histogram linearization of images）に相当。
 
-``a``, ``b`` は未使用。``[0,1]`` を 256 ビンに分けたヒストグラムの累積分布関数（CDF）を求め、各画素値をその CDF で置き換えることで、出力のヒストグラムがほぼ一様になるよう引き伸ばす。コントラストが低い（値域が狭い）画像を見やすくするのに使う。全画素が同一値だと CDF が定義できず ``cdf[-1]`` が 0 になり、変換は事実上恒等（変化なし）になる。"""
+``a``, ``b`` は未使用。``[0,1]`` を 256 ビンに分けたヒストグラムの累積分布関数（CDF）を求め、各画素値をその CDF で置き換えることで、出力のヒストグラムがほぼ一様になるよう引き伸ばす。コントラストが低い（値域が狭い）画像を見やすくするのに使う。全画素が同一値の画像には引き伸ばす階調が無いので、そのまま返す。"""
     x = np.asarray(v, np.float64)
     lo = float(np.nanmin(x)) if x.size else 0.0
     hi = float(np.nanmax(x)) if x.size else 1.0
@@ -464,6 +466,8 @@ def _equalize(v, a, b):
         span = (lo, hi) if hi > lo else (lo, lo + 1.0)
     else:
         x = np.clip(x, 0, 1); span = (0.0, 1.0)
+    if x.size and x.min() == x.max():                          # one grey value has no contrast to spread
+        return x.copy()
     hist, edges = np.histogram(x, 256, span)
     cdf = np.cumsum(hist).astype(np.float64); cdf = cdf / cdf[-1] if cdf[-1] > 0 else cdf
     return np.interp(x.ravel(), (edges[:-1] + edges[1:]) / 2, cdf).reshape(x.shape)
@@ -835,6 +839,8 @@ def _local_thickness(v, a, b):
 偏る —— 先に ``local_threshold`` などで平坦化すること。(2) 上限 ``a`` より太い構造は
 **上限で頭打ちになる**(飽和しているかは出力の最大値が 1.0 に貼りついているかで分かる)。
 (3) 画素単位の量なので、直径が 3 画素を切ると量子化の刻みが 30% を超える。
+(4) 値は 2 画素刻み(半径が整数)で、幅が**奇数の帯は 1 画素太く**出る(幅 1 → 2、3 → 4、9 → 10)。
+偶数の幅はそのまま(4 → 4)。
 
 **用途**: 鋳巣・発泡体の気孔径分布、粉体の粒径、薄肉部の検出、繊維の太さ。
 3-D 版は ``ops3d`` の ``vol_wall_thickness``。HALCON に対応する単体 op は無い。"""
@@ -994,7 +1000,7 @@ persistence とする(慣例)。**そのため背景は全体最大の値(1.0)�
 確かに全体成分に属する。**山の高さを読む地図であって、背景を 0 にする地図ではない**。
 背景を落としたいなら閾値 op と掛けるか、``a`` で下限を上げること(``a=0.45`` で
 高さ 0.3 の山だけが消え、1.0 と 0.6 は残ることを実測した)。(2) 平坦な台地(同じ値が続く)は 1 つの山として
-扱われる。(3) 計算は画素を降順に走査する union-find なので、大きな画像では
+扱われ、台地の画素はどれも同じ値になる。同じ高さの山どうしは、頂上の画素がラスタ順で先の方を年長とする。(3) 計算は画素を降順に走査する union-find なので、大きな画像では
 ``h_maxima`` より遅い。"""
     x = np.asarray(v, np.float64)
     if x.ndim == 3:
@@ -1006,6 +1012,7 @@ persistence とする(慣例)。**そのため背景は全体最大の値(1.0)�
     birth = np.zeros(n, np.float64)
     pers = np.zeros(n, np.float64)
     root_of = np.full(n, -1, np.int64)
+    low = np.arange(n, dtype=np.int64)      # first pixel of each peak's top plateau
     eight = float(b) >= 0.5
     offs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
     if eight:
@@ -1019,29 +1026,45 @@ persistence とする(慣例)。**そのため背景は全体最大の値(1.0)�
 
     flat = x.reshape(-1)
     seen = np.zeros(n, bool)
-    for p in order:
-        y0, x0 = divmod(int(p), w)
-        parent[p] = p
-        birth[p] = flat[p]
-        seen[p] = True
-        for dy, dx in offs:
-            yy, xx = y0 + dy, x0 + dx
-            if not (0 <= yy < h and 0 <= xx < w):
-                continue
-            q = yy * w + xx
-            if not seen[q]:
-                continue
-            rp, rq = find(int(p)), find(q)
-            if rp == rq:
-                continue
-            # 年長者(誕生が高いほう)が残る
-            if birth[rp] >= birth[rq]:
-                keep, die = rp, rq
-            else:
-                keep, die = rq, rp
-            pers[die] = birth[die] - flat[p]
-            parent[die] = keep
-        root_of[p] = find(int(p))
+    # R134 PLATEAU: pixels of equal value enter together, and each takes the
+    # component it belongs to once its whole level is in. Pixel by pixel, a
+    # plateau or a saddle level was split by the order of the equal values:
+    # all but one pixel of a flat peak showed 0, and which peak a pixel at a
+    # saddle level joined depended on that order (and so on the CPU).
+    start = 0
+    while start < n:
+        level = flat[order[start]]
+        stop = start + 1                    # NaN equals nothing, itself included: it is a level of its own
+        while stop < n and flat[order[stop]] == level:
+            stop += 1
+        for p in order[start:stop]:
+            y0, x0 = divmod(int(p), w)
+            parent[p] = p
+            birth[p] = flat[p]
+            seen[p] = True
+            for dy, dx in offs:
+                yy, xx = y0 + dy, x0 + dx
+                if not (0 <= yy < h and 0 <= xx < w):
+                    continue
+                q = yy * w + xx
+                if not seen[q]:
+                    continue
+                rp, rq = find(int(p)), find(q)
+                if rp == rq:
+                    continue
+                # 年長者(誕生が高いほう)が残る。誕生が同じなら、ラスタ順で
+                # 先の画素を持つ方が残る(等しい値の処理順に依らない)。
+                if birth[rp] > birth[rq] or (birth[rp] == birth[rq] and low[rp] < low[rq]):
+                    keep, die = rp, rq
+                else:
+                    keep, die = rq, rp
+                pers[die] = birth[die] - flat[p]
+                parent[die] = keep
+                if birth[keep] == flat[p]:           # two parts of one plateau
+                    low[keep] = min(low[keep], low[die])
+        for p in order[start:stop]:
+            root_of[p] = find(int(p))
+        start = stop
     span = float(flat.max() - flat.min())
     # 最後まで生き残った成分(全体の最大)は消滅しないので、慣例どおり span を持たせる
     for i in range(n):
@@ -1677,7 +1700,7 @@ def _canny(v, a, b):
     """簡易 Canny 風エッジ検出（region を返す）。HALCON の ``edges_image``（Extract edges using Deriche, Lanser, Shen, or Canny filters.）に対応付けられているが、非極大抑制やヒステリシスしきい値処理は行わない簡略版（近似）。
 
 ``a`` が事前平滑化のガウシアン σ を ``0.5〜2.0`` に、``b`` がしきい値を ``0.1〜0.6`` に振る。ガウシアンでぼかした画像に Sobel 勾配強度を掛け、正規化した値を ``b`` で二値化するだけ——本家 Canny の細線化（1画素幅への収束）は無いため、エッジは本来の Canny より太く、複数画素にまたがって残る。"""
-    g = ndimage.gaussian_filter(v, 0.5 + 1.5 * a)
+    g = gausskern._gaussian_filter(v, 0.5 + 1.5 * a)       # R131: the same weights on every CPU
     m = _norm(np.hypot(ndimage.sobel(g, 1), ndimage.sobel(g, 0)))
     return (m > (0.1 + 0.5 * b)).astype(np.float64)
 
@@ -2082,7 +2105,8 @@ def _rotate_img(v, a, b):
     同じ規約が backends_auto の ``rotate_image`` (``_sh_geom`` kind="rotate")にも
     そのまま当てはまる。
     """
-    return np.clip(ndimage.rotate(v, angle=-45 + 90 * a, reshape=False, mode="reflect"), 0, 1)
+    return np.clip(ndimage.rotate(splinecoef._cubic_coefficients_reflect(v, axes=(0, 1)), angle=-45 + 90 * a,
+                                  reshape=False, mode="reflect", prefilter=False), 0, 1)
 
 
 def _rescale_img(v, a, b):
@@ -2107,6 +2131,10 @@ def _rescale_img(v, a, b):
     order = (0, 1, 3, 3)[min(3, int(np.clip(b, 0.0, 1.0) * 4))]
     # 中心は ((H-1)/2, (W-1)/2)(画素中心の規約)。2026-11-05(敵対的検証 第 2 巡 P8 の兄弟)までは H/2。
     off = ((v.shape[0] - 1) / 2 * (1 - 1 / s), (v.shape[1] - 1) / 2 * (1 - 1 / s))
+    if order == 3:      # R135 SPLINE-COEF: exact spline coefficients (orders 0 and 1 use none)
+        return np.clip(ndimage.affine_transform(splinecoef._cubic_coefficients_reflect(v),
+                                                np.array([1 / s, 1 / s]), offset=off, order=3,
+                                                mode="reflect", prefilter=False), 0, 1)
     return np.clip(ndimage.affine_transform(v, np.array([1 / s, 1 / s]), offset=off,
                                             order=order, mode="reflect"), 0, 1)
 
@@ -2118,7 +2146,9 @@ def _affine_warp(v, a, b):
     ang = np.deg2rad(-20 + 40 * a); sh = (b - 0.5) * 0.4
     M = np.array([[np.cos(ang), -np.sin(ang) + sh], [np.sin(ang), np.cos(ang)]])
     c = (np.array(v.shape[:2], np.float64) - 1.0) / 2.0     # 画素中心の規約(2026-11-05 P8 の兄弟、以前は shape/2)
-    return np.clip(ndimage.affine_transform(v, M, offset=c - M @ c, mode="reflect"), 0, 1)
+    # R135 SPLINE-COEF: exact spline coefficients, the same on every SciPy version.
+    return np.clip(ndimage.affine_transform(splinecoef._cubic_coefficients_reflect(v), M,
+                                            offset=c - M @ c, mode="reflect", prefilter=False), 0, 1)
 
 
 # --- more filters (OpenCV/skimage families) ---------------------------------- #
@@ -2285,7 +2315,7 @@ def _adaptive_gauss_thresh(v, a, b):
     """ガウシアン平滑化した局所平均を基準にした適応的しきい値処理。HALCON の ``local_threshold``（Segment an image using local thresholding.）に相当。
 
 ``a`` が基準を作るガウシアンの σ を ``1.0〜4.0`` に、``b`` がオフセットを ``-0.15〜+0.15``（``(b-0.5)*0.3``）に振る。``v - gaussian_filter(v, σ) > offset`` を満たす画素を前景にする。**完全に平坦な面は(オフセットが 0 でも)前景にならない** —— 差が ``1e-9`` を超えたときだけ前景とするので、一様な面で平滑化が最下位 1 ビットずれても全面が前景に反転しない。照明ムラがある画像で大域しきい値（``_threshold``/``_otsu``）より安定する。近い op に ``_dyn_threshold`` があるが、そちらは箱型平均（``uniform_filter``）を基準にし、オフセット幅も異なる（``±0.2``）——同じ「適応的しきい値」でも基準の平滑化方式とパラメータ範囲が違う別実装。"""
-    return (v - ndimage.gaussian_filter(v, 1.0 + 3.0 * a)
+    return (v - gausskern._gaussian_filter(v, 1.0 + 3.0 * a)           # R131: the same weights on every CPU
             > (b - 0.5) * 0.3 + _FLAT_TOL).astype(np.float64)
 
 

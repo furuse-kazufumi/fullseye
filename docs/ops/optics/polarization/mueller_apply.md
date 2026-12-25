@@ -8,7 +8,7 @@ gpu: なし
 examples: [optics_imaging, poc_photoelasticity, poc_polarization_specular, polarization_camera_pipeline]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # mueller_apply — OPTICS `polarization` op
@@ -32,6 +32,10 @@ that means nothing, so it is refused instead. The **output** is not
 re-checked, deliberately: an unphysical output is real evidence that
 *mueller* is not a physical Mueller matrix, and swallowing it would hide
 the bug — inspect it with :func:`stokes_analyze`, which will say so.
+The one exception is rounding: for a float32 (or coarser) input, an output
+whose degree of polarisation exceeds 1 by no more than the input check
+allowed is scaled back to 1, so the float64 result can be handed to the
+next call (R127 OPT-8). A float64 input's result is returned as computed.
 
 Returns a ``(4,)`` float64 Stokes vector.
 

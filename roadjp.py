@@ -213,8 +213,9 @@ def _segment(H: int, W: int, p0, p1, width: float, ss: int = 4) -> np.ndarray:
 def _text_mask(H: int, W: int, text: str, cu: float, cv: float, font_size: int, font_path=None) -> np.ndarray:
     """文字を中心 (cu, cv) に置いた [0,1] マスク。フォントに字形が無ければ ValueError(annotate._require_glyphs)。"""
     import annotate
+    text = annotate._clean_label(text, "road text")          # R123_FONT-2, R127 DRAW-MISSED-5
     Image, ImageDraw, _ = annotate._pil()
-    font = annotate._font(int(font_size), font_path)
+    font = annotate._font_for_text(int(font_size), str(text), font_path)
     annotate._require_glyphs(font, text, font_path)
     im = Image.new("L", (W, H), 0)
     ImageDraw.Draw(im).text((float(cu), float(cv)), text, fill=255, font=font, anchor="mm")

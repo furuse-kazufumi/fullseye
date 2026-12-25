@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(lbl_sort_region)
 examples: [gallery2d_region]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # r2_sort_region — 2D `region` op
@@ -48,7 +48,7 @@ Keep the k-th largest connected component; k = round(a*(n-1)).
 ``b`` は未使用。
 
 返り値は入力と同形の float64 0/1 マスク。成分が無ければ全零。同面積の成分が
-複数あるときの順位は保証されない(``numpy.argsort`` の順序に依存)。成分数
+複数あるときは、最初の画素がラスタ順で後ろの成分が上位になる(どの CPU でも同じ)。成分数
 ``n`` が変わると同じ ``a`` でも選ばれる順位が変わる(相対指定)ので、
 「最大成分」を確実に取りたいだけなら ``a=0`` か ``select_largest`` を使う。
 斜め接続だけでつながった画素も同じ成分に数える(8 連結)。前段に

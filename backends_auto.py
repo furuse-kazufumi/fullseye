@@ -37,8 +37,10 @@ from fslib import FsValueError
 
 from backend_safe import gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
 from lazy_scipy import ndimage
+import gausskern
 from lazy_optional import lazy_module, module_available
 from native_filters import _try_native_filter
+import splinecoef
 
 # Keep lazy imports while making backend requirements explicit to the indexer.
 # 遅延 import を保ちつつ、索引生成器に backend の必要依存を明示する。
@@ -442,6 +444,8 @@ def _sh_lut(p):
         if kind == "invert":
             return 1.0 - x
         if kind == "equalize":
+            if x.size and x.min() == x.max():                  # one grey value has no contrast to spread
+                return x.copy()
             hist, edges = np.histogram(x, 256, (0, 1))
             cdf = np.cumsum(hist).astype(np.float64)
             cdf = cdf / cdf[-1] if cdf[-1] > 0 else cdf
@@ -464,17 +468,19 @@ def _sh_lut(p):
         if kind == "equalize_local":                 # windowed histogram equalisation (equ_histo_image_rect)
             nb = 2 + int(a * 4)
             H, W = x.shape
-            hs, ws = max(1, H // nb), max(1, W // nb)
+            # The edges are spread over the whole side. H // nb rows per block left the last H % nb rows and columns
+            # as they were (until 1.3.3).
+            ye, xe = (np.linspace(0, n, nb + 1).astype(int) for n in (H, W))
             out = x.copy()
             for i in range(nb):
                 for j in range(nb):
-                    blk = x[i * hs:(i + 1) * hs, j * ws:(j + 1) * ws]
-                    if blk.size:
+                    cut = (slice(ye[i], ye[i + 1]), slice(xe[j], xe[j + 1]))
+                    blk = x[cut]
+                    if blk.size and blk.min() < blk.max():     # a block of one grey value stays as it is
                         h, e = np.histogram(blk, 64, (0, 1))
                         c = np.cumsum(h).astype(np.float64)
                         c = c / c[-1] if c[-1] > 0 else c
-                        out[i * hs:(i + 1) * hs, j * ws:(j + 1) * ws] = \
-                            np.interp(blk.ravel(), (e[:-1] + e[1:]) / 2, c).reshape(blk.shape)
+                        out[cut] = np.interp(blk.ravel(), (e[:-1] + e[1:]) / 2, c).reshape(blk.shape)
             return out
         raise ValueError(kind)
     return fn
@@ -516,7 +522,9 @@ def _sh_linfilter(p):
                 y = ndimage.gaussian_filter(y, 0.6)
             return y
         if kind == "motion":                         # directional (linear) motion blur
-            ang, L = np.pi * a, 5 + int(b * 10)
+            # An odd side has a middle pixel. With an even one the kernel is centred between two pixels and the
+            # picture moved by up to a pixel (until 1.3.3, at half of the settings of b, the default included).
+            ang, L = np.pi * a, (5 + int(b * 10)) | 1
             ker = np.zeros((L, L))
             c = (L - 1) / 2
             for t in np.linspace(-c, c, L * 2):
@@ -646,7 +654,9 @@ def _sh_edge(p):
             r1 = [np.rot90(_ROBINSON[1], i) for i in range(4)]
             return _norm(_compass(x, r0 + r1))
         if kind == "robinson_dir":
-            r = [np.rot90(_ROBINSON[0], i) for i in range(4)] + [np.rot90(_ROBINSON[1], i) for i in range(4)]
+            # Numbered round the compass, each 45 degrees from the one before, as _KIRSCH is. Until 1.3.3 the four
+            # straight kernels came first and the four diagonal ones after them, so neighbours differed by 4.
+            r = [np.rot90(_ROBINSON[j], i) for i in range(4) for j in (0, 1)]
             resp = _kill_dust(np.stack([ndimage.convolve(x, k) for k in r]), x)
             return _argmax_ties_first(resp, x).astype(np.float64) / (len(r) - 1)   # 同点は小さい番号(P10 の兄弟)
         if kind == "laplace":
@@ -870,15 +880,17 @@ def _sh_geom(p):
             #   写り込むので、帳票の傾き補正 (deskew) のように「枠外は背景色で
             #   埋めたい」用途にはそのままでは向かない(既知の設計判断であって
             #   バグではない — 詳細と使い分けは `ops._rotate_img` の docstring)。
-            return np.clip(ndimage.rotate(x, -45 + 90 * a, reshape=False, mode="reflect"), 0, 1)
+            return np.clip(ndimage.rotate(splinecoef._cubic_coefficients_reflect(x, axes=(0, 1)), -45 + 90 * a,
+                                          reshape=False, mode="reflect", prefilter=False), 0, 1)
         if kind == "zoom":                            # 等方ズーム(zoom_region など)
             s = 0.7 + 0.6 * a
             # ★中心は ((H-1)/2, (W-1)/2)(画素中心の規約: 画素 i の中心が座標 i なので、画像の中心は ((H-1)/2, (W-1)/2))。2026-11-05(敵対的検証 第 2 巡 P8)
             #   までは H/2 で、中心の点が 1.3 倍で 0.15 px ずれ、180 度回転と可換でなかった。
             c = (np.array(x.shape[:2], np.float64) - 1.0) / 2.0
             off = tuple(c * (1 - 1 / s))
-            return np.clip(ndimage.affine_transform(x, np.diag([1 / s, 1 / s]),
-                                                    offset=off, mode="reflect"), 0, 1)
+            return np.clip(ndimage.affine_transform(splinecoef._cubic_coefficients_reflect(x),
+                                                    np.diag([1 / s, 1 / s]), offset=off,
+                                                    mode="reflect", prefilter=False), 0, 1)
         if kind == "zoom_factor":                     # HALCON zoom_image_factor
             # ScaleHeight = a, ScaleWidth = b の **2 つの倍率**(HALCON と同じ)。
             # キャンバスは保つ(内容だけを中心基準で拡大縮小)。
@@ -886,8 +898,9 @@ def _sh_geom(p):
             # ★中心は ((H-1)/2, (W-1)/2)(2026-11-05 P8 まで H/2)
             cy, cx = (x.shape[0] - 1) / 2.0, (x.shape[1] - 1) / 2.0
             off = (cy * (1 - 1 / sr), cx * (1 - 1 / sc))
-            return np.clip(ndimage.affine_transform(x, np.diag([1 / sr, 1 / sc]),
-                                                    offset=off, mode="reflect"), 0, 1)
+            return np.clip(ndimage.affine_transform(splinecoef._cubic_coefficients_reflect(x),
+                                                    np.diag([1 / sr, 1 / sc]), offset=off,
+                                                    mode="reflect", prefilter=False), 0, 1)
         if kind == "zoom_size":                       # HALCON zoom_image_size
             # **目標サイズ**指定: 入力画像 *全体* を (Ht, Wt) = (H(0.5+a), W(0.5+b))
             # 画素ちょうどへリサンプルする。決まるのは倍率ではなく **サイズ**で、
@@ -920,7 +933,9 @@ def _sh_geom(p):
             M = np.array([[np.cos(ang), -np.sin(ang) + (b - 0.5) * 0.4],
                           [np.sin(ang), np.cos(ang)]])
             c = (np.array(x.shape[:2], np.float64) - 1.0) / 2.0     # 画素中心の規約(2026-11-05 P8 まで shape/2)
-            return np.clip(ndimage.affine_transform(x, M, offset=c - M @ c, mode="reflect"), 0, 1)
+            return np.clip(ndimage.affine_transform(splinecoef._cubic_coefficients_reflect(x), M,
+                                                    offset=c - M @ c, mode="reflect",
+                                                    prefilter=False), 0, 1)
         if kind == "polar":
             _require_dep(_HAS_CV, "cv2", "cv2.warpPolar (bilinear, fixed-point)")
             h, w = x.shape
@@ -1022,7 +1037,7 @@ def _sh_threshold(p):
             return (x - ndimage.uniform_filter(x, _k(a))
                     > (b - 0.5) * 0.4 + _FLAT_TOL).astype(np.float64)
         if method == "local_gauss":
-            return (x - ndimage.gaussian_filter(x, 1 + 3 * a)
+            return (x - gausskern._gaussian_filter(x, 1 + 3 * a)      # R131: the same weights on every CPU
                     > (b - 0.5) * 0.3 + _FLAT_TOL).astype(np.float64)
         if method == "hysteresis":
             return _hysteresis_threshold(x, 0.2 + 0.3 * a, 0.5 + 0.3 * b).astype(np.float64)
@@ -1030,6 +1045,21 @@ def _sh_threshold(p):
             return (np.abs(x - 0.5) > (0.1 + 0.35 * a)).astype(np.float64)
         raise ValueError(method)
     return fn
+
+
+def _orientation01(pr):
+    """``orientation_region`` の値: 主軸の向き θ を [0, 1) に(θ / 180°、0 は列軸の向き)。
+
+    R131: 0 と 1 はどちらも横(列軸の方向)で同じ向きなので 1 を 0 に畳む(横長の形で丸め屑の符号により 0 と 1 が
+    入れ替わった)。主軸の無い形(2 次の中心モーメントが mu20 = mu02、mu11 = 0 を、その和の 1e-12 倍の内で満たす円・
+    正方形など)は向きが決まらないので 0.5(regionprops の orientation = 0 の値)を返す(丸め屑の符号で値が入れ替わりえた)。"""
+    mu = pr.moments_central
+    m20, m02, m11 = float(mu[2, 0]), float(mu[0, 2]), float(mu[1, 1])
+    tr = m20 + m02
+    if tr > 0 and abs(m20 - m02) <= 1e-12 * tr and abs(m11) <= 1e-12 * tr:
+        return 0.5
+    v = (pr.orientation + np.pi / 2) / np.pi
+    return 0.0 if v >= 1.0 else float(v)
 
 
 def _sh_segment(p):
@@ -1070,8 +1100,13 @@ def _sh_segment(p):
             return out.astype(np.float64)
         if kind == "zero_crossing":                  # Laplacian sign-changes (zero_crossing)
             lap = _log_dc_free(x, 0.5 + 2.0 * a)
-            s = np.sign(lap)
             al = np.abs(lap)
+            # R136 ZC-TIE: the last bits of the Laplacian change with the NumPy / SciPy
+            # version (the mean taken off, the kernel sums). Values within 1e-12 of the
+            # largest magnitude count as 0, and two magnitudes that close count as equal,
+            # so neither a rounding sign nor a rounding tie decides where the line goes.
+            tol = 1e-12 * float(al.max()) if al.size else 0.0
+            s = np.sign(np.where(al <= tol, 0.0, lap))
             zc = np.zeros_like(x, bool)
             # ★符号が変わる 4 近傍の対のうち、**0 に近い方**の画素に印を付ける(同じなら両方)。
             #   2026-11-05(敵対的検証 第 2 巡)までは対の上 / 左の画素に固定で印を付けていて、像を上下・
@@ -1083,8 +1118,8 @@ def _sh_segment(p):
                 lo[axis] = slice(None, -1)
                 hi[axis] = slice(1, None)
                 lo, hi = tuple(lo), tuple(hi)
-                zc[lo] |= ch & (al[lo] <= al[hi])
-                zc[hi] |= ch & (al[hi] <= al[lo])
+                zc[lo] |= ch & (al[lo] <= al[hi] + tol)
+                zc[hi] |= ch & (al[hi] <= al[lo] + tol)
             return zc.astype(np.float64)
         if kind == "local_min":                      # regional minima (local_min)
             return ((x <= ndimage.minimum_filter(x, _k(a))) & (x < (0.7 - 0.4 * b))).astype(np.float64)
@@ -1260,7 +1295,7 @@ def _sh_region_feat(p):
             return _halcon_eccentricity(pr.axis_major_length / 2.0,
                                         pr.axis_minor_length / 2.0, pr.area)
         if metric == "orientation":
-            return np.float64((pr.orientation + np.pi / 2) / np.pi)
+            return np.float64(_orientation01(pr))
         if metric == "roundness":
             # ★HALCON の roundness は ``1 - σ/μ``(重心→輪郭距離の平均と標準偏差)。
             # 以前は ``4A/(π·長軸²)`` という別の量で、16x64 の矩形で 0.239 対 0.577
@@ -1636,8 +1671,9 @@ def _sh_xld(p):
             out = []
             for c in cv["cs"]:
                 if len(c) > 2 * w + 1:
-                    out.append(np.stack([np.convolve(c[:, 0], ker, "same"),
-                                         np.convolve(c[:, 1], ker, "same")], 1))
+                    # The ends are filled with the end point, as in ops._smooth_contours. "same" filled them with
+                    # (0, 0), which pulled both ends of every contour towards the top left corner (until 1.3.3).
+                    out.append(np.stack([np.convolve(np.pad(c[:, i], w, mode="edge"), ker, "valid") for i in (0, 1)], 1))
                 else:
                     out.append(c)
             return {"shape": cv["shape"], "cs": out}
@@ -1859,11 +1895,11 @@ SEED: list[tuple] = [
     ("cos_image", "arithmetic", IMG, IMG, "pointwise", {"func": "cos"},
      '``(cos(2πx) + 1) / 2`` による周期 LUT。``sin_image`` と位相が π/2 ずれた\n版で、x=0 で最大(1)、x=0.5 で最小(0)に達してから再び上がる。HALCON の\n``cos_image``（Calculate the cosine of an image.）の代役。\n\n``a``, ``b`` は未使用。``sin_image`` と同じく非単調・非可逆な周期写像なので、\n一般のコントラスト補正ではなく擬似的な等高線表現などに使う。'),
     ("asin_image", "arithmetic", IMG, IMG, "pointwise", {"func": "asin"},
-     '``arcsin(x) / (π/2)`` で [0,1] を [0,1] に写す逆正弦 LUT。x=0 近傍と x=1\n近傍で傾きが急峻になり(定義域端で導関数が発散する)、中間階調を圧縮して\n両端のコントラストを強調する効果を持つ。HALCON の ``asin_image``\n（Calculate the arcsine of an image.）の代役。\n\n``a``, ``b`` は未使用。端点付近で数値的に敏感になる点に注意(x が 1 にごく\n近いとわずかな量子化誤差でも出力が大きく動く)。'),
+     '``arcsin(x) / (π/2)`` で [0,1] を [0,1] に写す逆正弦 LUT。傾きは x=0 で最小\n(約 0.64)、x=1 に近づくほど急になり(x=1 で導関数が発散する)、明るい側の\nコントラストを強調する効果を持つ(中間は暗くなる。x=0.5 で約 0.33)。HALCON の ``asin_image``\n（Calculate the arcsine of an image.）の代役。\n\n``a``, ``b`` は未使用。x=1 付近で数値的に敏感になる点に注意(x が 1 にごく\n近いとわずかな量子化誤差でも出力が大きく動く)。'),
     ("acos_image", "arithmetic", IMG, IMG, "pointwise", {"func": "acos"},
-     '``arccos(x) / π`` で [0,1] を [0,1] に写す逆余弦 LUT。``asin_image`` を\n反転させた形(単調減少)で、x=0 で最大(1)、x=1 で最小(0)になる。HALCON の\n``acos_image``（Calculate the arccosine of an image.）の代役。\n\n``a``, ``b`` は未使用。``asin_image`` と同様に端点近傍で傾きが急峻になる\n(数値的に敏感)。単純な階調反転がしたいだけなら ``invert_image`` の方が\n挙動が読みやすい。'),
+     '``arccos(x) / π`` で [0,1] を [0,0.5] に写す逆余弦 LUT。``asin_image`` を\n反転して半分にした形(単調減少)で、x=0 で最大(0.5)、x=1 で最小(0)になる。HALCON の\n``acos_image``（Calculate the arccosine of an image.）の代役。\n\n``a``, ``b`` は未使用。``asin_image`` と同様に x=1 の近傍で傾きが急峻になる\n(数値的に敏感)。単純な階調反転がしたいだけなら ``invert_image`` の方が\n挙動が読みやすい。'),
     ("atan_image", "arithmetic", IMG, IMG, "pointwise", {"func": "atan"},
-     '``arctan(x) / (π/2)`` で [0,1] を [0,1] に写す逆正接 LUT。中心付近\n(x≈0.5)で傾きが最大、両端に近づくほど傾きが緩やかになる ―― ``asin_image``\nとは逆に**両端でなく中間のコントラストを強調する**S字カーブ。HALCON の\n``atan_image``（Calculate the arctangent of an image.）の代役。\n\n``a``, ``b`` は未使用。傾きの急峻さを変える調整点は無い固定カーブ。'),
+     '``arctan(x) / (π/2)`` で [0,1] を [0,0.5] に写す逆正接 LUT。傾きは x=0 で\n最大(約 0.64)、x=1 に近づくほど緩やかになる(約 0.32) ―― ``asin_image``\nとは逆に**暗い側のコントラストを残し、明るい側を圧縮する**カーブ。HALCON の\n``atan_image``（Calculate the arctangent of an image.）の代役。\n\n``a``, ``b`` は未使用。傾きの急峻さを変える調整点は無い固定カーブ。'),
     # ---- Filters/Image: gray LUT -----------------------------------------
     ("gamma_image", "gray", IMG, IMG, "lut", {"kind": "gamma"},
      'ガンマ補正 ``x ** (0.3 + 2.5*a)``。``a`` が 0 に近いほど指数は 0.3 に\n近づき暗部を持ち上げ、``a`` が 1 に近いほど指数は 2.8 に近づき暗部を潰して\nコントラストを強める。HALCON の ``gamma_image``（Perform a gamma encoding or\ndecoding of an image.）の代役。\n\n``a`` はガンマ指数を 0.3〜2.8 の範囲で**線形に**振る（既定の ``a=0.5`` は γ=1.55 であって素通しではない。γ=1 が要るなら ``a=0.28``）。``b`` は未使用。HALCON の実装は\nEncode/Decode の切替や AmpFactor など複数パラメータを持つが、ここでは\n単純なべき乗写像 1 本に単純化している(近似)。'),
@@ -1874,7 +1910,7 @@ SEED: list[tuple] = [
     ("scale_image", "gray", IMG, IMG, "lut", {"kind": "scale"},
      '線形の階調スケーリング ``clip((0.5 + 1.5*a) * x + (b - 0.5), 0, 1)``。\n傾き(コントラスト)とオフセット(明るさ)を同時に動かすリニア LUT で、\nはみ出した値は [0,1] にクリップされる。HALCON の ``scale_image``（Scale the\ngray values of an image.）に相当。\n\n``a`` は傾き(Mult 相当)を 0.5〜2.0 の範囲で、``b`` はオフセット(Add 相当)を\n-0.5〜+0.5 の範囲で振る。両方が使われる。'),
     ("equ_histo_image", "gray", IMG, IMG, "lut", {"kind": "equalize"},
-     '画像全体のヒストグラム平坦化(累積分布関数によるトーンカーブ生成、256\nビン)。暗部・明部に偏った階調分布を均して見かけのコントラストを上げる古典的\nな手法。HALCON の ``equ_histo_image``（Histogram linearization of images）\nに相当。\n\n``a``, ``b`` は未使用。局所版(ブロックごとに平坦化)が欲しい場合は\n``equ_histo_image_rect`` を使う。'),
+     '画像全体のヒストグラム平坦化(累積分布関数によるトーンカーブ生成、256\nビン)。暗部・明部に偏った階調分布を均して見かけのコントラストを上げる古典的\nな手法。HALCON の ``equ_histo_image``（Histogram linearization of images）\nに相当。\n\n``a``, ``b`` は未使用。局所版(ブロックごとに平坦化)が欲しい場合は\n``equ_histo_image_rect`` を使う。全画素が同じ値の画像はそのまま返す。'),
     ("illuminate", "gray", IMG, IMG, "lut", {"kind": "illuminate"},
      'アンシャープマスク型の局所コントラスト強調。``sm`` = ガウシアンぼかし\n(半径 ``3+12*a``)を引いた差分 ``x - sm`` を元画像に足し戻すことで、\n低周波の照明ムラを残しつつ局所的なエッジ・テクスチャを持ち上げる。HALCON の\n``illuminate``（Illuminate image.）の代役。\n\n``a`` はぼかしの強さ(構造とみなすスケール、シグマ 3〜15)を、``b`` は強調の\n強さ(0.3〜1.0)を振る。両方が使われる。強すぎるとハローアーティファクトが\n出る。'),
     ("scale_image_max", "gray", IMG, IMG, "lut", {"kind": "rescale"},
@@ -2094,7 +2130,7 @@ SEED: list[tuple] = [
     ("eccentricity", "features", REG, MAT, "region_feat", {"metric": "eccentricity"},
      '楕円パラメータ由来の 3 つの形状指標 ``(Anisometry, Bulkiness, StructureFactor)``\nを、``match`` ソートの 3 成分ベクトルで返す(1 スカラーでは 3 値を表せないため、\n``area_center`` と同じ形)。\n\n``Ra``/``Rb`` を同じモーメントを持つ楕円の半径、``A`` を面積として\n\n  ``Anisometry = Ra/Rb``(細長さ。円で 1、下限 1)\n  ``Bulkiness = π·Ra·Rb / A``(楕円をどれだけ埋めていないか。円で 1)\n  ``StructureFactor = Anisometry·Bulkiness - 1``(円で 0)\n\nHALCON の ``eccentricity``（Shape features derived from the ellipse\nparameters.）**と同じ 3 値・同じ式**。3 つとも無次元なので正規化していない。\n\n★2026-09-26 まで skimage の離心率 ``sqrt(1-(b/a)²)`` という**3 つのどれでもない\n量**を 1 スカラーで返していた(円で 0.0 対 HALCON の 1.0、4x80 の棒で 0.999 対\n20.65)。1 スカラーでは 3 値を表せないため、``area_center`` と同じ ``match``\nソートに変えた。``docs/hardening/halcon-named-shape-factors.md``。\n\n領域が空のときは円の値 ``(1, 1, 0)`` を返す fail-soft 仕様(成分数は入力で\n変わらない)。``a``, ``b`` は未使用。'),
     ("orientation_region", "features", REG, FEA, "region_feat", {"metric": "orientation"},
-     '領域の主軸の向き θ / 180(θ は等価楕円の長軸の角、列軸から**画面上で反時計回り**・行は\n下向き、[0, 180] 度。× 180 で度。実装は ``regionprops`` の ``orientation`` を\n``(orientation + π/2) / π`` で写したもの)。HALCON の\n``orientation_region``（Orientation of a region.）と同じ向きの角 —— HALCON は最遠点で\n向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1] に正規化している。\n``elliptic_axis`` の Phi(ラジアン)とは θ ≡ Phi (mod π) で一致する。\n\n``a``, ``b`` は未使用。'),
+     '領域の主軸の向き θ / 180(θ は等価楕円の長軸の角、列軸から**画面上で反時計回り**・行は\n下向き、[0, 180) 度。× 180 で度。実装は ``regionprops`` の ``orientation`` を\n``(orientation + π/2) / π`` で写したもの。横向き(列軸の方向)は 0 と 1 の両方になりえたので\n0 に畳む。円や正方形のように主軸の無い形は 0.5)。HALCON の\n``orientation_region``（Orientation of a region.）と同じ向きの角 —— HALCON は最遠点で\n向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1) に正規化している。\n``elliptic_axis`` の Phi(ラジアン)とは θ ≡ Phi (mod π) で一致する。\n\n``a``, ``b`` は未使用。'),
     ("roundness", "features", REG, FEA, "region_feat", {"metric": "roundness"},
      '真円度 ``1 - σ/μ``。``μ`` と ``σ`` は**重心から輪郭画素までの距離**の平均と\n標準偏差で、距離が一様なほど(= 真円に近いほど)1 に近い。HALCON の\n``roundness``（Shape factors from contour.）**と同じ式**。\n\n★2026-09-26 まで ``4・面積/(π・長軸長²)`` という別の量を返していた\n(16x64 の矩形で 0.239 対 0.577)。``circularity`` が「面積が最大距離の円を\nどれだけ埋めるか」を見るのに対し、こちらは**縁の凸凹**を見る。\n\n``a``, ``b`` は未使用。'),
     ("diameter_region", "features", REG, FEA, "region_feat", {"metric": "diameter"},
@@ -2118,7 +2154,7 @@ SEED: list[tuple] = [
     ("select_contours_xld", "contour", CON, CON, "xld", {"kind": "select_contours"},
      '既存の輪郭(XLD contour)集合から、点数が閾値(``3+40*a``)以上のものだけ\nを残すフィルタ。HALCON の ``select_contours_xld``（Select XLD contours\naccording to several features.）は面積・円形度など任意の特徴で選別できる\n汎用演算子だが、この代役では点数(長さの代理指標)による足切り 1 種類に\n固定している(近似)。\n\n``a`` が点数のしきい値を振る。``b`` は未使用。'),
     ("smooth_contours_xld", "contour", CON, CON, "xld", {"kind": "smooth_contours"},
-     '輪郭の座標列を移動平均(窓幅 ``2*(1+3*a)+1``)で平滑化する。輪郭の\nギザギザ(画素境界由来のジグザグ)を滑らかにする。HALCON の\n``smooth_contours_xld``（Smooth an XLD contour.）に相当。\n\n``a`` が平滑化窓の幅を振る。``b`` は未使用。点数が窓幅以下の短い輪郭は\n平滑化されずそのまま返る。'),
+     '輪郭の座標列を移動平均(窓幅 ``2*(1+3*a)+1``)で平滑化する。輪郭の\nギザギザ(画素境界由来のジグザグ)を滑らかにする。HALCON の\n``smooth_contours_xld``（Smooth an XLD contour.）に相当。\n\n``a`` が平滑化窓の幅を振る。``b`` は未使用。点数が窓幅以下の短い輪郭は\n平滑化されずそのまま返る。両端は端の点の値で埋めて平均するので、端の点は\n少し内側へ寄るが、輪郭の外へは出ない。'),
     ("gen_region_contour_xld", "contour", CON, REG, "xld", {"kind": "to_region"},
      '輪郭(点列)を画素グリッドにラスタライズしてから、``1+2*a`` 回だけ\n二値膨張して太らせ、連結した領域マスクを作る(細い線のままだと ``region``\nの {0,1} 契約上「線が繋がって見えない」ことがあるための補強)。HALCON の\n``gen_region_contour_xld``（Create a region from an XLD contour.）に相当。\n\n``a`` が膨張の反復回数(=線の太さ)を振る。``b`` は未使用。'),
     ("length_xld", "features", CON, FEA, "xld", {"kind": "length"},
@@ -2140,10 +2176,10 @@ SEED: list[tuple] = [
      'グレーレベル共起行列(GLCM、``skimage.feature.graycomatrix``、16 階調\nに量子化、距離 ``1+3*a``、角度 0°)から Haralick テクスチャ特徴量\n``energy``(角二次モーメント、行列の値の集中度=テクスチャの均一性)を計算\nする。HALCON の ``cooc_feature_matrix``（Calculate gray value features\nfrom a co-occurrence matrix.）に相当(HALCON は複数の特徴量・複数角度を\n同時に返せるが、ここでは energy・角度 0° 固定に単純化)。\n\n``a`` が共起を取る画素間距離を 1〜4 の範囲で振る。\u2605``b >= 0.75`` で **0/45/90/135 度の 4 方向を平均**する(既定 ``b=0.5`` は従来どおり 0 度だけなので、既存の結果は 1 ビットも変わらない)。\n\n実写テクスチャ(brick / grass / gravel)を回して測ると(``poc_real_texture_invariance`` の節 6)、**効くかどうかは距離 ``a`` で変わる**:\n\n* まず ``a`` を伸ばすと**素材どうしの分解能そのものが潰れる**(0.0328 -> 0.0122、2.7 分の 1)。異方な brick の振れ幅は分解能の **0.30 -> 3.13 倍**へ膨らむ。\n* 4 方向平均は**等方な素材には短中距離で効く**(grass 0.23 -> 0.12、gravel 0.20 -> 0.11)。\n* 異方な brick には**距離 4 でだけ効き**(3.13 -> 1.54)、**距離 1 では逆に悪化する**(0.30 -> 0.56)。\n* 距離 4 まで来ると等方な grass すら改善しない(0.17 -> 0.19)—— 分解能が潰れたあとは平均しても取り返せない。\n\n**長い距離で使うときは、平均を掛ける前に素材がまだ分かれているかを確かめること。**なお「取り違えの回数」で測ると手順(補間の次数・切り出し方・角度の刻み)に敏感で、比(振れ幅 / 分解能)のほうが安定する。'),
     # windowed histogram equalisation
     ("equ_histo_image_rect", "gray", IMG, IMG, "lut", {"kind": "equalize_local"},
-     'ブロック単位のヒストグラム平坦化。画像を ``nb x nb``(``nb=2+4*a``)\n個のブロックに分割し、各ブロックごとに独立して(64 ビンの)ヒストグラム\n平坦化を行う ―― 局所的な照明ムラに対して ``equ_histo_image``(画像全体を\n一括処理)より頑健だが、ブロック境界に段差(ブロックアーティファクト)が\n出ることがある。HALCON の ``equ_histo_image_rect``（Histogram\nlinearization within a rectangluar mask.）に相当。\n\n``a`` がブロック分割数を 2〜6 の範囲で振る。``b`` は未使用。'),
+     'ブロック単位のヒストグラム平坦化。画像を ``nb x nb``(``nb=2+4*a``)\n個のブロックに分割し(割り切れない辺は幅が 1 画素違うブロックになる)、各ブロックごとに独立して(64 ビンの)ヒストグラム\n平坦化を行う ―― 局所的な照明ムラに対して ``equ_histo_image``(画像全体を\n一括処理)より頑健だが、ブロック境界に段差(ブロックアーティファクト)が\n出ることがある。全画素が同じ値のブロックはそのまま残す。HALCON の ``equ_histo_image_rect``（Histogram\nlinearization within a rectangluar mask.）に相当。\n\n``a`` がブロック分割数を 2〜6 の範囲で振る。``b`` は未使用。'),
     # motion blur
     ("simulate_motion", "smoothing", IMG, IMG, "linfilter", {"kind": "motion"},
-     '線形の動きぼけ(モーションブラー)をシミュレートする。角度\n``π*a``(0〜180°)方向に長さ ``5+10*b`` 画素の線分カーネルを作り畳み込む。\nHALCON の ``simulate_motion``（Simulation of (linearly) motion blur.）に\n相当。\n\n``a`` がぶれの方向角を、``b`` がぶれの長さを振る。両方が使われる。'),
+     '線形の動きぼけ(モーションブラー)をシミュレートする。角度\n``π*a``(0〜180°)方向に長さ ``5+10*b`` 画素の線分カーネルを作り畳み込む(長さは 5・7・…・15 の\n奇数にそろえ、偶数なら 1 足す。画像の位置はずれない)。\nHALCON の ``simulate_motion``（Simulation of (linearly) motion blur.）に\n相当。\n\n``a`` がぶれの方向角を、``b`` がぶれの長さを振る。両方が使われる。'),
     # projective / inverse transforms
     ("projective_trans_image", "geometry", IMG, IMG, "geom", {"kind": "projective"},
      '透視(射影)変換(``cv2.warpPerspective``)。4 隅のうち上 2 隅を\n``d=0.06+0.12*a`` の比率で内側に寄せることで台形(パースがかかった)歪みを\n作る。枠外は反射で埋める。HALCON の ``projective_trans_image``（Apply a\nprojective transformation to an image.）に相当(HALCON は任意のホモグラフィ\n行列を渡せるが、ここでは台形歪み 1 パターンに限定した近似)。\n\n``a`` が歪みの強さを、``b`` が左右の非対称さ(どちら側をより歪ませるか)を\n振る。両方が使われる。'),

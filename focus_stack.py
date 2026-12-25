@@ -55,8 +55,8 @@ def _gauss(img, sigma):
     x = np.arange(-rad, rad + 1)
     k = np.exp(-(x ** 2) / (2 * sigma ** 2)); k /= k.sum()
     out = img
-    for ax in (0, 1):
-        out = np.apply_along_axis(lambda mm: np.convolve(mm, k, mode="same"), ax, out)
+    for ax in (0, 1):                                # the border is repeated; "same" darkened it with zeros
+        out = np.apply_along_axis(lambda mm: np.convolve(np.pad(mm, rad, mode="edge"), k, mode="valid"), ax, out)
     return out
 
 

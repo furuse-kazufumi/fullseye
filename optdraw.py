@@ -453,7 +453,7 @@ def _fmt(v, nd=2):
 
 
 def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_pct=5.0, scale=None,
-                         profile_points=121, title=None):
+                         profile_points=121, title=None, declutter=True):
     """レンズの子午断面図(``table``、図の dict)—— 処方の面・コバ・絞り・像面と、視野ごとに色を分けた実光線と寸法。
 
     *system* は ``raytrace.lens_system`` の処方。*fields* は視野の列(物体が無限遠なら度、有限なら物体の高さ mm、
@@ -464,7 +464,7 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
     コバ(レンズの外周)は有効半径の最大に *edge_margin_pct* % を足した半径で、有効半径の外は平らな座で描く
     (光学設計ソフトの断面図と同じ作法)。
 
-    寸法線: BFL(最終面 → 後側焦点 F′)・EFL(後側主点 H′ → F′)・全長(第 1 面 → 像面)・像高(最大視野の主光線)。
+    寸法線: BFL(最終面 → 後側焦点 F′)・EFL(後側主点 H′ → F′)・全長(第 1 面 → 像面)・像高(最大の |視野| の主光線。同じ大きさなら後の視野。その主光線がけられる時は像高を描かない)。
     処方表(面ごとの R・間隔・n_d・ν_d)と諸元(EFL・BFL・F 値・全長・視野・波長)を文字で書く。*scale* は
     紙の mm / 実物の mm(既定は ISO 5455 の推奨尺度から幅 250 mm に収まる最大)。
 
@@ -475,15 +475,20 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
     (非有限は契約。図には描かず、描かなかった寸法の名前を ``dimensions_skipped`` に残す)。
     鏡・傾き・偏心のある処方(と ``raytrace3d.noncoaxial_system`` の系)は ``noncoaxial_drawing`` に回す(折り返した系の
     断面図)。★縁の厚さが負になる処方は ValueError。
+
+    名前(面の番号・STO・IMA・H'・F' など)が、ほかの文字に重なるか線に横切られる時は、その名前だけを
+    空いている位置へずらす(*declutter* = True、既定)。重なっていない図は前と同じ dict のまま。
+    *declutter* = False で、名前を元の位置のまま描く(前の並び)。
     """
     op = "lens_section_drawing"
     if isinstance(system, dict) and system.get("kind") == "noncoaxial_system":
-        return noncoaxial_drawing(system, fields=fields, rays=rays, scale=scale, title=title)
+        return noncoaxial_drawing(system, fields=fields, rays=rays, scale=scale, title=title, declutter=declutter)
     if isinstance(system, dict) and "surfaces" in system and any(
             s.get("mirror") or tuple(s.get("tilt", (0.0, 0.0))) != (0.0, 0.0)
             or tuple(s.get("decenter", (0.0, 0.0))) != (0.0, 0.0) for s in system["surfaces"]):
         import raytrace3d as R3
-        return noncoaxial_drawing(R3.noncoaxial_system(system), fields=fields, rays=rays, scale=scale, title=title)
+        return noncoaxial_drawing(R3.noncoaxial_system(system), fields=fields, rays=rays, scale=scale, title=title,
+                                  declutter=declutter)
     _system(system, op)
     nr = _int(rays, "rays", op, 1, _MAX_RAYS)
     npf = _int(profile_points, "profile_points", op, 11, _MAX_PROFILE)
@@ -664,10 +669,24 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
             continue
         sh.dim((za, ybase), (zb, ybase), -(k + 1) * step, nm + " " + _fmt(val), nm, val)
     # 像高(最大視野の主光線)
-    chief = [rr for rr in rays_rec if rr["pupil"] == 0.0 and rr["field_index"] == len(fields) - 1]
+    # R120_LENSDRAW (見落とし): 最大の |視野| の主光線(以前は列の最後の視野で、(20, 14) の順なら 14 度の像高、最後が軸上なら無し)
+    # R127 DRAW-DIM-1/-2, DRAW-MISSED-6: the largest |field| only (a tie goes to the later field, as 1.3.2 took the
+    #   last); no IMH when its chief ray is cut (a smaller field's height was printed as IMH). With an even number of
+    #   rays the chief ray is not among the drawn rays, so it is traced on its own (there was no IMH at all)
     img_h = None
-    if chief and abs(chief[0]["points_zy"][-1][1]) > 1e-9:
-        img_h = chief[0]["points_zy"][-1][1]
+    fi = max(range(len(fields)), key=lambda i: (abs(float(fields[i])), i))
+    chief = [rr for rr in rays_rec if rr["pupil"] == 0.0 and rr["field_index"] == fi]
+    y_chief = None
+    if chief:
+        y_chief = chief[0]["points_zy"][-1][1]
+    elif not np.any(q_draw == 0.0):
+        Pc_, Dc_, okc_ = _aim(system, fields[fi], np.array([0.0]))
+        trc_ = RT.trace_rays(system, Pc_, Dc_)
+        if okc_[0] and trc_["valid"][0]:
+            y_chief = float(trc_["points"][0, -1, 1])
+    if y_chief is not None and abs(y_chief) > 1e-9:
+        img_h = y_chief
+    if img_h is not None:
         sh.dim((z_img, 0.0), (z_img, img_h), -sh.p(10.0) if img_h > 0 else sh.p(10.0),
                "IMH " + _fmt(abs(img_h)), "IMH", abs(img_h))
     # 処方表と諸元
@@ -704,7 +723,7 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
     meta = {"source": "raytrace.lens_system", "groups": groups, "stop": st,
             "conventions": "x = optical axis z (light left to right), y = meridional height; mm"}
     title_lines = [title or "LENS LAYOUT (MERIDIONAL SECTION)", "UNITS mm   SCALE " + _scale_label(s)]
-    return _finish(sh, title or "lens_section", values, meta, title_lines)
+    return _declutter_default(_finish(sh, title or "lens_section", values, meta, title_lines), declutter)
 
 
 def _nd_vd(medium):
@@ -1200,7 +1219,7 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
     if clear_aperture_mm is None:
         aps = [s["ap"] for s in (s1, s2) if s["ap"] is not None]
         if not aps:
-            sec = lens_section_drawing(system, rays=3)
+            sec = lens_section_drawing(system, rays=3, declutter=False)
             ce = 2.0 * max(sec["values"]["surfaces"][a]["semi_diameter"], sec["values"]["surfaces"][b]["semi_diameter"])
         else:
             ce = 2.0 * max(aps)
@@ -1354,7 +1373,8 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
         tb = _draw_sag_table(sh, x0, tb, side, sf, tab, hrow, th)
     sh.poly([(x0, tb), (x0 + 3 * col, tb), (x0 + 3 * col, tb - 3.2 * hrow), (x0, tb - 3.2 * hrow)], "FRAME",
             closed=True, tag="titleblock")
-    sh.text((x0 + sh.p(2.0), tb - hrow), title or "LENS ELEMENT %d" % (element + 1), height=sh.p(TEXT_H),
+    name = title or "LENS ELEMENT %d" % (element + 1)
+    sh.text((x0 + sh.p(2.0), tb - hrow), name, height=_fit_height(name, sh.p(TEXT_H), 3 * col - sh.p(4.0)),
             tag="titleblock:name")
     sh.text((x0 + sh.p(2.0), tb - 2.4 * hrow), "ISO 10110   UNITS mm   SCALE %s   SHEET 1/1" % _scale_label(s),
             height=th, tag="titleblock:info")
@@ -1449,7 +1469,7 @@ def _cemented_drawing(system, grp, element, tolerances, outer_diameter_mm, clear
         if aps:
             ce = 2.0 * max(aps)
         else:
-            sec = lens_section_drawing(system, rays=3)
+            sec = lens_section_drawing(system, rays=3, declutter=False)
             ce = 2.0 * max(sec["values"]["surfaces"][i]["semi_diameter"] for i in grp)
     else:
         ce = _num(clear_aperture_mm, "clear_aperture_mm", op, positive=True)
@@ -1544,7 +1564,8 @@ def _cemented_drawing(system, grp, element, tolerances, outer_diameter_mm, clear
             tb = _draw_sag_table(sh, x0, tb, k + 1, surf[i], tab, hrow, th)
     sh.poly([(x0, tb), (x0 + sh.p(186.0), tb), (x0 + sh.p(186.0), tb - 3.2 * hrow), (x0, tb - 3.2 * hrow)],
             "FRAME", closed=True, tag="titleblock")
-    sh.text((x0 + sh.p(2.0), tb - hrow), title or "CEMENTED GROUP %d" % (element + 1), height=sh.p(TEXT_H),
+    name = title or "CEMENTED GROUP %d" % (element + 1)
+    sh.text((x0 + sh.p(2.0), tb - hrow), name, height=_fit_height(name, sh.p(TEXT_H), sh.p(186.0) - sh.p(4.0)),
             tag="titleblock:name")
     sh.text((x0 + sh.p(2.0), tb - 2.4 * hrow), "ISO 10110   UNITS mm   SCALE %s   SHEET 1/1" % _scale_label(s),
             height=th, tag="titleblock:info")
@@ -1559,8 +1580,25 @@ def _ascii_label(txt, fallback):
     return txt if txt and all(32 <= ord(ch) < 127 for ch in txt) else fallback
 
 
+#: The most 'far' candidates (off the arc and turned) tried for one dimension text in _drawing_declutter (R122_DIM-1).
+_FAR_CANDIDATES = 2000.0
+
+
+def _foot_direction(Rm, view):
+    """The unit direction in a surface's local (x, y) plane that lies in the drawn plane (the local y axis for 'yz', x
+    for 'zx', in a frame not rolled about the axis; R127 DRAW-MISSED-2)."""
+    n = 0 if view == "yz" else 1                         # the global axis across the drawn plane
+    a, b = float(Rm[n, 0]), float(Rm[n, 1])              # how the local x and y axes point across it
+    d0 = np.array([0.0, 1.0]) if view == "yz" else np.array([1.0, 0.0])
+    off = b if view == "yz" else a                       # the default axis's share across the plane
+    if abs(off) <= 1e-9 or math.hypot(a, b) <= 1e-12:
+        return d0
+    d = np.array([b, -a]) / math.hypot(a, b)
+    return d if float(d @ d0) >= 0.0 else -d
+
+
 def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title=None, profile_points=61,
-                     rotate_deg: int = 0, overlays=None):
+                     rotate_deg: int = 0, overlays=None, declutter=True):
     """折り返した系の断面図・設置図(``table``、図の dict)—— ``raytrace3d`` の系の面・鏡・半透鏡・像面・光線を、
     大域の座標で子午面に投影して描く。
 
@@ -1577,7 +1615,19 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
 
     寸法: 装置の占有の幅 ``W`` と高さ ``H``(面・像面・光線の外接矩形)。注記: 光路長(第 1 面 → 像面の軸の長さ)、
     折り返しの角度。``values``: ``path_length`` / ``footprint`` / ``fold_angles_deg`` / 面ごとの大域の頂点
-    ``surfaces`` / 光線の大域の折れ線 ``rays`` / ``image_center``。
+    ``surfaces`` / 光線の大域の折れ線 ``rays`` / ``image_center`` / ``image_line``(``through_vertex``: 描いた像面の線が
+    像の頂点を通るか、``offset_mm``: 線の中心を頂点からずらした量)。
+
+    口径の無い鏡(ガラスの群の外)は、描く面に載る鏡の中の向きに沿って、光線(描く束・密な束・軸の光線)の当たる範囲と
+    その両側 5 % だけを描く(円錐の縁で止める)。その範囲は ``surfaces`` の ``drawn_extent``(局所の長さ、mm)。
+    ``semi_diameter`` は今までどおり頂点から最も遠い光線の距離。レンズの面・口径のある面・ガラスの中の鏡は頂点の両側に
+    有効半径まで描く。
+
+    名前(面・鏡・半透鏡・OBJ・IMA など)が、ほかの文字に重なるか線に横切られる時は、名前を
+    空いている位置へずらす(*declutter* = True、既定)。その時は面の名前を全部、ふつうの位置(面の上の端の上)に
+    近い所へ置き直し、ふつうの位置から文字の高さ 1 つ分より離れた名前には、面の端(名前に近い方)から引き出し線を
+    引く(線はほかの文字から 1 字以上離す。名前は光線の束の中に置かない)。重なっていない図は前と同じ dict のまま。*declutter* = False で、
+    名前を元の位置のまま描く(前の並び)。
     """
     op = "noncoaxial_drawing"
     import raytrace3d as R3
@@ -1618,6 +1668,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     q_draw = np.array([0.0]) if nr == 1 else np.linspace(-1.0, 1.0, nr)
     q_dense = np.linspace(-1.0, 1.0, 21)
     sd_ray = {k: 0.0 for k in pos}
+    hits = {k: [] for k in pos}                         # 局所の (x, y) での光線の足跡(鏡の線の長さに使う)
     traced = []
     for f in flds:
         for qs, keep in ((q_dense, False), (q_draw, True)):
@@ -1632,6 +1683,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
                     Rm, o = lay["poses"][k]
                     loc = (tr["points"][v, j + 1, :] - o) @ Rm
                     sd_ray[k] = max(sd_ray[k], float(np.max(np.hypot(loc[:, 0], loc[:, 1]))))
+                    hits[k].append(loc[:, :2])
             else:
                 traced.append((f, qs, tr, v))
     sd = {k: (recs[k]["ap"] if recs[k]["ap"] is not None else max(sd_ray[k], 1e-3)) for k in pos}
@@ -1650,6 +1702,31 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         R = 1.05 * max(sd[k] for k in g)
         for k in g:
             r_out[k] = R
+    # R120_LENSDRAW-4: 口径の無い鏡は、頂点から最も遠い光線の 3 次元の距離を半径に頂点の両側へ描いていた(足跡が頂点から
+    #   外れると 2 倍以上の長さ)。描く面内の足跡 + 両側 5 % に描く。群の中の面(裏面鏡など)と口径のある面は今のまま。
+    #   R127 DRAW-MISSED-1: the axis ray (always drawn) is part of the footprint (with off-axis fields only, the drawn
+    #   axis turned in empty air beside the mirror). R127 DRAW-MISSED-2: the line runs along the direction in the
+    #   mirror that lies in the drawn plane (the local y or x axis lay across the view in a frame rolled about the axis,
+    #   and the mirror vanished). R127 DRAW-DIM-3: the margin stops at the edge of the conic (a deep mirror hit near
+    #   its edge was refused).
+    trc, _, okc = R3._trace_aimed(sysd, np.zeros((1, 2)), (0.0, 0.0), layout=lay)
+    if not (okc[0] and trc["valid"][0]):
+        raise ValueError("%s: the axis ray (field 0, stop centre) does not reach the image" % op)
+    ingrp = {k for g in groups for k in g}
+    foot = {}
+    for k, j in pos.items():
+        if not (recs[k]["reflect"] and recs[k]["ap"] is None and k not in ingrp and hits[k]):
+            continue
+        Rm, o = lay["poses"][k]
+        dirn = _foot_direction(Rm, view)
+        loc_ax = (trc["points"][0, j + 1, :] - o) @ Rm
+        u = np.concatenate([np.concatenate(hits[k], 0), loc_ax[None, :2]], 0) @ dirn
+        lo, hi = float(np.min(u)), float(np.max(u))
+        mg = max(0.05 * (hi - lo), 1e-3)
+        r = recs[k]
+        c = 0.0 if r["R"] == RT.INF else 1.0 / r["R"]
+        edge = math.inf if (c == 0.0 or 1.0 + r["k"] <= 0.0) else (1.0 - 1e-9) / (abs(c) * math.sqrt(1.0 + r["k"]))
+        foot[k] = (max(lo - mg, min(lo, -edge)), min(hi + mg, max(hi, edge)), dirn)
 
     def to2(P):
         P = np.asarray(P, float)
@@ -1658,7 +1735,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
 
     def prof(k, rmax):
         r = recs[k]
-        yy = np.linspace(-rmax, rmax, npf)
+        yy = np.linspace(foot[k][0], foot[k][1], npf) if k in foot else np.linspace(-rmax, rmax, npf)
         c = 0.0 if r["R"] == RT.INF else 1.0 / r["R"]
         zz = RT._sag(yy * yy, c, r["k"], r["asph"])
         if rmax > sd[k] and not np.all(np.isfinite(zz)):
@@ -1670,7 +1747,10 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         if not np.all(np.isfinite(zz)):
             raise ValueError("%s: record %d sag is not finite inside its semi-diameter" % (op, k))
         loc = np.zeros((npf, 3))
-        loc[:, 1 if view == "yz" else 0] = yy
+        if k in foot:
+            loc[:, 0], loc[:, 1] = yy * foot[k][2][0], yy * foot[k][2][1]
+        else:
+            loc[:, 1 if view == "yz" else 0] = yy
         loc[:, 2] = zz
         Rm, o = lay["poses"][k]
         return loc @ Rm.T + o
@@ -1691,9 +1771,6 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     lead = 0.15 * span
     # 光軸 = 視野 0 の主光線(絞りの中心を狙った実光線)の折れ線。座標系の原点の折れ線は平板の切り替えで
     #   ジグザグになるので使わない。光路長はその第 1 面 → 像面の長さ、折り返しの角度は反射の前後の向きの角。
-    trc, _, okc = R3._trace_aimed(sysd, np.zeros((1, 2)), (0.0, 0.0), layout=lay)
-    if not (okc[0] and trc["valid"][0]):
-        raise ValueError("%s: the axis ray (field 0, stop centre) does not reach the image" % op)
     axis = [trc["points"][0, i] for i in range(1, trc["points"].shape[1])]
     first = to2(axis[0])
     d0 = to2(trc["dirs"][0, 0])
@@ -1704,6 +1781,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     # 面
     surf_rec = []
     placed = []
+    anchors = []
     ingroup = {k for g in groups for k in g}
     for k, j in pos.items():
         r = recs[k]
@@ -1727,8 +1805,10 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         lab = _ascii_label(r["label"], "S%d" % (j + 1))
         if r["beamsplitter"] is not None and "BS" not in lab:
             lab += " BS"
-        top = pp[np.argmax(pp[:, 1])].copy()
+        tip = pp[np.argmax(pp[:, 1])].copy()
+        top = tip.copy()
         top[1] += sh.p(3.0)
+        home = top.copy()
         wlab = CHAR_W * sh.p(TEXT_SMALL) * len(lab)
         for (lx, ly, lw) in placed:
             if abs(top[0] - lx) < 0.5 * (wlab + lw) + sh.p(1.0) and abs(top[1] - ly) < sh.p(1.8 * TEXT_SMALL):
@@ -1737,6 +1817,14 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         surf_rec.append({"record": k, "label": lab, "vertex": o.tolist(), "semi_diameter": float(sd[k]),
                          "outer_radius": float(r_out[k]), "R": r["R"], "k": r["k"], "mirror": r["mirror"],
                          "beamsplitter": r["beamsplitter"], "normal": Rm[:, 2].tolist()})
+        if k in foot:                                    # R127 DRAW-DIM-4: the part of the mirror that is drawn
+            surf_rec[-1]["drawn_extent"] = [float(foot[k][0]), float(foot[k][1])]
+        low = pp[np.argmin(pp[:, 1])]
+        # 面の両端も、引き出し線を引ける点に足す(横向きの面では tip と low が同じ点・面の中ほどになる、
+        # PC-068 FOLDED-2)
+        anchors.append({"index": len(sh.ents), "point": [float(tip[0]), float(tip[1])],
+                        "home": [float(home[0]), float(home[1])], "point2": [float(low[0]), float(low[1])],
+                        "ends": [[float(pp[0][0]), float(pp[0][1])], [float(pp[-1][0]), float(pp[-1][1])]]})
         sh.text((top[0], top[1]), lab, height=sh.p(TEXT_SMALL), align="center", tag="label:surface")
     for g in groups:
         for a, b in zip(g[:-1], g[1:]):
@@ -1792,14 +1880,41 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
             sh.text((src[0], src[1] + sh.p(3.0)), "LIGHT", height=sh.p(TEXT_SMALL), align="center",
                     tag="label:light")
     # 像面
-    ih = max([abs(float(((np.array(rr["points"][-1]) - oi) @ Fi)[vi])) for rr in rays_rec] + [0.0])
-    hh = max(1.2 * ih, 0.25 * max(sd.values()))
+    # R126_IMGLINE-1/-2/-5: 線をずらすかは、軸の光線(視野 0・絞りの中心)が像面のどこに当たるかで決める。頂点から
+    #   線の最小の半分の長さ h0 の 2 倍以内なら今までどおり頂点のまわり(w = 0。斜めの平板で光が少しずれる系も)、4 h0 より
+    #   遠ければ軸の光線の当たる所のまわり(w = 1)、その間はなめらかにつなぐ(しきい値で線が飛ばない)。ずらしは像面の中の両方の向き(図の外の向きも)に掛ける
+    h0 = 0.25 * max(sd.values())
+    p_ax = np.asarray(trc["points"][0, -1], dtype=np.float64)
+    off = (p_ax - oi) @ Fi
+    r_ax = float(math.hypot(off[0], off[1]))
+    w = min(1.0, max(0.0, (r_ax - 2.0 * h0) / (2.0 * h0))) if h0 > 0 else (1.0 if r_ax > 0 else 0.0)
+    base = oi + w * (p_ax - oi)
+    hs = [float(((np.array(rr["points"][-1]) - base) @ Fi)[vi]) for rr in rays_rec]
+    s_ax = float(((p_ax - base) @ Fi)[vi])
+    hh = max([1.2 * abs(h_) for h_ in hs] + [h0, w * 1.2 * abs(s_ax)])
     tx, ty = sysd["image_tilt"]
     slope = math.tan(math.radians(tx if view == "yz" else ty))
     e = np.zeros(3)
     e[vi] = 1.0
     e[2] = slope
-    a, b = to2(oi - hh * (Fi @ e)), to2(oi + hh * (Fi @ e))
+    a, b = to2(base - hh * (Fi @ e)), to2(base + hh * (Fi @ e))
+    if w > 0.0:
+        # R126_IMGLINE-3: 像面が図の面に対して斜めだと、図の外の向きの広がりも線に沿って映る。描いた光の終わりと軸の
+        #   光線の終わりが、線の両端から線の 5 % の内側に入るまで延ばす(w で重みを付け、w = 0 では今までの線のまま)
+        ab = b - a
+        L2 = float(ab @ ab)
+        if L2 > 0:
+            ts = [float((to2(np.array(rr["points"][-1])) - a) @ ab) / L2 for rr in rays_rec] + [float((to2(p_ax) - a) @ ab) / L2]
+            lo_t, hi_t = min(ts), max(ts)
+            a, b = a - w * max(0.0, 0.05 - lo_t) * ab, b + w * max(0.0, hi_t - 0.95) * ab
+    # R127 DRAW-IMG-3: whether the drawn line passes through the image vertex, tested on the line (it was w == 0, so a
+    #   line moved a little along itself was said not to pass through it)
+    ab, pv = b - a, to2(oi) - a
+    L2 = float(ab @ ab)
+    t_v = float(pv @ ab) / L2 if L2 > 0 else 0.0
+    gap = float(np.hypot(*(pv - t_v * ab))) if L2 > 0 else float(np.hypot(*pv))
+    through = (-1e-9 <= t_v <= 1.0 + 1e-9) and gap <= 1e-9 * max(1.0, math.sqrt(L2))
+    image_line = {"through_vertex": bool(through), "offset_mm": [float(w * off[0]), float(w * off[1])]}
     sh.line(a, b, "IMAGE", tag="image")
     sh.text((b[0], b[1] + sh.p(3.0)), "IMA", height=sh.p(TEXT_SMALL), align="center", tag="label:image")
     # 物面(有限で近ければ)
@@ -1837,13 +1952,14 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     for k, ln in enumerate(notes):
         sh.text((x0, ytab - 1.7 * th * k), ln, height=th, tag="spec:%d" % k)
     values = {"path_length": path_len, "footprint": [W, H], "fold_angles_deg": folds, "surfaces": surf_rec,
-              "rays": rays_rec, "rays_vignetted": n_vig, "image_center": oi.tolist(), "fields": [list(f) for f in flds],
+              "rays": rays_rec, "rays_vignetted": n_vig, "image_center": oi.tolist(), "image_line": image_line, "fields": [list(f) for f in flds],
               "view": view, "scale": s, "horizontal": "z", "rotate_deg": int(rotate_deg), "overlays": ov_rec}
     meta = {"source": "raytrace3d.noncoaxial_system", "groups": groups, "stop": stop,
             "conventions": "horizontal = global z, vertical = global %s; mm" % ("y" if vi == 1 else "x")}
     title_lines = [title or "OPTICAL LAYOUT (FOLDED SYSTEM, VIEW %s)" % view.upper(),
                    "UNITS mm   SCALE " + _scale_label(s)]
-    return _finish(sh, title or "noncoaxial_layout", values, meta, title_lines)
+    return _declutter_default(_finish(sh, title or "noncoaxial_layout", values, meta, title_lines), declutter,
+                              anchors)
 
 
 def _fringe(v):
@@ -1867,6 +1983,1033 @@ def _f(v):
 
 def _esc(s):
     return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"))
+
+
+# --------------------------------------------------------------------------- #
+# 重なりの検査(文字どうし・文字と線・枠の外)
+# --------------------------------------------------------------------------- #
+#: 下へ伸びる字(これを含む文字だけ、字の枠を基準線の下へ伸ばす)。数字と大文字だけの寸法は伸ばさない。
+_DESCENDERS = frozenset("gjpqy()[]{}|,;_")
+#: 下がりの深さ(em)。DejaVu Sans Mono の値。
+_DESCENT_EM = 0.24
+
+
+#: DejaVu Sans Mono(図の文字の既定のフォント、matplotlib に同梱)が持つ字の範囲(16 進、``a-b`` か ``a``)。
+#: 題名の字が全部この中なら、題名はこのフォントで等幅に描かれる。1 字でも外なら、字を全部持つ別のフォント
+#: (多くは字送りが字ごとに違う和文・汎用のフォント)で題名全体が描かれる(``drawing_raster``)。
+_MONO_RANGES = (
+    "20-7e a0-1c3 1cd-1e3 1e6-1f0 1f4-1f6 1f8-1f9 1fc-221 224-241 243-245 24c-24d 250-2b9 2bb-2c1 2c6-2c9 "
+    "2cc-2d3 2d6-2de 2e0-2e9 2ee 2f3 300-33f 343 358 361 374-377 37a-37f 384-38a 38c 38e-3a1 3a3-3ce 3d0-3e1 "
+    "3f0-45f 462-463 472-473 490-49b 4a2-4a5 4aa-4b3 4ba-4bb 4c0-4c4 4c7-4c8 4cb-4cc 4cf-4f9 510-511 51a-51d "
+    "531-556 559-55f 561-587 589-58a 606-607 609-60a 60c 615 61b 61f 621-63a 640-655 65a 660-66d 674 679-67b "
+    "67e-680 683-684 686-687 691 698 6a4 6a9 6af 6be 6cc 6f0-6f9 e3f e81-e82 e84 e87-e88 e8a e8d e94-e97 "
+    "e99-e9f ea1-ea3 ea5 ea7 eaa-eab ead-eb9 ebb-ebc ec8-ecd 10d0-10fc 1d02 1d08-1d09 1d14 1d16-1d17 "
+    "1d1d-1d1f 1d2c-1d2e 1d30-1d3c 1d3e-1d5b 1d62-1d65 1d77-1d78 1d7b 1d85 1d9b-1db7 1db9-1dbf 1e00-1e13 "
+    "1e18-1e2d 1e30-1e4d 1e54-1e63 1e68-1e79 1e7c-1e99 1e9b 1e9f-1ea1 1eac-1ead 1eb0-1eb1 1eb6-1eb9 1ebc-1ebd "
+    "1ec6-1ec7 1eca-1ecd 1ed8-1edd 1ee0-1ee5 1ee8-1eeb 1eee-1ef5 1ef8-1ef9 1f00-1f15 1f18-1f1d 1f20-1f45 "
+    "1f48-1f4d 1f50-1f57 1f59 1f5b 1f5d 1f5f-1f7d 1f80-1fb4 1fb6-1fc4 1fc6-1fd3 1fd6-1fdb 1fdd-1fef 1ff2-1ff4 "
+    "1ff6-1ffe 2000-200a 2010-2023 2026 202f-2037 2039-203a 203c-203f 2045-2049 204b 205f 2070-2071 2074-208e "
+    "2090-209c 20a0-20b5 20b8-20ba 20bd 2102 2105 210d-210f 2115-2117 2119-211a 211d 2122 2124 2126 212a-212b "
+    "212e 2148 2150-2151 2153-215f 2189 2190-2213 2215 2217-2220 2223 2227-222d 2234-223d 2241-2269 226d-228b "
+    "228d-22a5 22b2-22b5 22b8 22c2-22c6 22cd-22d1 22da-22e9 22ef 2300-2306 2308-2315 2318-2319 231c-2321 "
+    "2325-2328 232b 2335-237a 237d 2380-2383 2388-238b 2395 239b-23ae 23ce-23cf 2423 2500-262f 2638-268b "
+    "2690-269c 26a0-26a1 26b0-26b1 2701-2704 2706-2709 270c-2727 2729-274b 274d 274f-2752 2756 2758-275e "
+    "2761-2775 2794 2798-27af 27b1-27be 27c2 27c5-27c6 27dc 27e0 27e6-27eb 27f5-27f7 2987-2988 2997-2998 29eb "
+    "29fa-29fb 2a00 2a2f 2a6a-2a6b 2b05-2b0d 2b12-2b1a 2c64 2c6d-2c70 2c75-2c77 2c79-2c7a 2c7c-2c7f 2e18 2e1f "
+    "2e22-2e25 2e2e a708-a716 a71b-a71f a722-a727 a789-a78e a790-a791 a7aa a7f8-a7f9 f6c5 fb01-fb02 fb52-fb81 "
+    "fb8a-fb95 fb9e-fb9f fbaa-fbad fbe8-fbe9 fbfc-fbff fe70-fe74 fe76-fefc feff fff9-fffd 1d55a 1d670-1d6a3 "
+    "1d7f6-1d7ff ")
+_MONO = None
+
+
+def _in_mono(ch):
+    global _MONO
+    if _MONO is None:
+        import bisect
+        lo, hi = [], []
+        for w in _MONO_RANGES.split():
+            a, _, b = w.partition("-")
+            lo.append(int(a, 16))
+            hi.append(int(b or a, 16))
+        _MONO = (bisect, lo, hi)
+    bisect, lo, hi = _MONO
+    k = bisect.bisect_right(lo, ord(ch)) - 1
+    return k >= 0 and ord(ch) <= hi[k]
+
+
+#: 字送りが字ごとに違う汎用のフォントの ASCII の字送り(em、Helvetica の字幅、32〜126)。和文のフォントの英字は
+#: これより広いことがあり(DejaVu Sans の m は 1.17 倍)、半角が 0.5 em の等幅のこともあるので、使う時は
+#: ``max(0.5, 1.18 × 値)`` にする。
+_PROP_ASCII = (
+    0.278, 0.278, 0.355, 0.556, 0.556, 0.889, 0.667, 0.191, 0.333, 0.333, 0.389, 0.584, 0.278, 0.333, 0.278, 0.278,
+    0.556, 0.556, 0.556, 0.556, 0.556, 0.556, 0.556, 0.556, 0.556, 0.556, 0.278, 0.278, 0.584, 0.584, 0.584, 0.556,
+    1.015, 0.667, 0.667, 0.722, 0.722, 0.667, 0.611, 0.778, 0.722, 0.278, 0.500, 0.667, 0.556, 0.833, 0.722, 0.778,
+    0.667, 0.778, 0.722, 0.667, 0.611, 0.722, 0.667, 0.944, 0.667, 0.667, 0.611, 0.278, 0.278, 0.278, 0.469, 0.556,
+    0.333, 0.556, 0.556, 0.500, 0.556, 0.556, 0.278, 0.556, 0.556, 0.222, 0.222, 0.500, 0.222, 0.833, 0.556, 0.556,
+    0.556, 0.556, 0.333, 0.500, 0.278, 0.556, 0.500, 0.722, 0.500, 0.500, 0.500, 0.334, 0.260, 0.334, 0.584)
+
+
+def _title_em(ch, mono=True):
+    """表題の 1 字の字送りの見積もり(em)。
+
+    *mono* = 題名の字が全部 DejaVu Sans Mono にある(題名はそのフォントで描かれる):
+      結合する印は 0、全角・幅広の字(東アジアの幅の類 W・F)は 1 em、ほかは等幅の字送り
+      (``CHAR_W`` × ``CAP_EM`` = 0.6 em。⌀・∞・→ などの記号とギリシャ文字・キリル文字も)。
+    *mono* でない(題名全体が別のフォントで描かれる。字送りはフォントで違うので、広い方に見積もる):
+      全角・幅広の字は 1 em、結合する印は 0、ASCII は ``max(0.5, 1.18 × Helvetica の字幅)``(W 1.11、M 0.98)、
+      ラテン文字の拡張・ギリシャ文字・キリル文字は 0.75 em、タイ文字・ラオ文字の字は 0.65 em、半角カナは 0.6 em、
+      それ以外(記号など)は 1 em。
+    """
+    import unicodedata
+    o = ord(ch)
+    cat = unicodedata.category(ch)
+    if cat[0] == "M":
+        return 0.0
+    if unicodedata.east_asian_width(ch) in ("W", "F"):
+        return 1.0
+    if mono:
+        return CHAR_W * CAP_EM
+    if 32 <= o < 127:
+        return max(0.5, 1.18 * _PROP_ASCII[o - 32])
+    if cat[0] in ("L", "N") and (0x00A0 <= o <= 0x052F or 0x1E00 <= o <= 0x1FFF):
+        return 0.75
+    if cat[0] in ("L", "N") and 0x0E00 <= o <= 0x0EFF:
+        return 0.65
+    if 0xFF61 <= o <= 0xFFDC or o < 32:
+        return CHAR_W * CAP_EM
+    return 1.0
+
+
+def _fit_height(text, height, width):
+    """表題欄の題名の字の高さ。見積もった幅で *width* [mm] に収まらない長さの時だけ、収まるまで縮める。
+
+    収まる題名は *height* のまま返すので、今までの図は変わらない。
+    """
+    # 字が全部等幅のフォントにあれば等幅の字送り、1 字でも無ければ題名全体を描く別のフォントの広い方の字送りで
+    # 見積もり(R102_FOLDED-5)、画素への丸めの分の 3 % の余裕を取る(L-4、R100_FOLDED-4)
+    import unicodedata
+    text = str(text)
+    mono = all(_in_mono(ch) or unicodedata.category(ch)[0] == "M" for ch in text)
+    em = sum(_title_em(ch, mono) for ch in text)
+    tw = 1.03 * em * height / CAP_EM
+    return height if tw <= width else height * width / tw
+
+
+def _text_box(e, inset=0.0):
+    """文字の外接枠(4 隅、実物の mm、反時計回り)。等幅で 1 字 = ``CHAR_W`` × 高さ、全角は 1 em。
+
+    *inset* [mm] を渡すと、4 辺をそれだけ内側へ寄せた枠(幅・高さが尽きたら中心の線)を返す。
+    """
+    import unicodedata
+    h = float(e["height"])
+    w = 0.0
+    for ch in e["text"]:
+        w += h / CAP_EM if unicodedata.east_asian_width(ch) in ("W", "F") else CHAR_W * h
+    x0 = {"left": 0.0, "center": -0.5 * w, "right": -w}[e.get("align", "left")]
+    dn = _DESCENT_EM * h / CAP_EM if any(ch in _DESCENDERS for ch in e["text"]) else 0.0
+    ix = min(float(inset), 0.5 * w)
+    iy = min(float(inset), 0.5 * (h + dn))
+    q = np.array([[x0 + ix, -dn + iy], [x0 + w - ix, -dn + iy], [x0 + w - ix, h - iy], [x0 + ix, h - iy]])
+    a = math.radians(float(e.get("angle", 0.0)))
+    rot = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
+    return q @ rot.T + np.asarray(e["at"], float)
+
+
+def _sat_depth(p, q):
+    """2 つの凸多角形の重なりの深さ(分離軸の上の最小の重なり、重ならなければ 0)。"""
+    depth = math.inf
+    for poly in (p, q):
+        for i in range(len(poly)):
+            d = poly[(i + 1) % len(poly)] - poly[i]
+            n = np.array([-d[1], d[0]])
+            ln = math.hypot(n[0], n[1])
+            if ln == 0.0:
+                continue
+            n = n / ln
+            a, b = p @ n, q @ n
+            ov = min(a.max(), b.max()) - max(a.min(), b.min())
+            if ov <= 0.0:
+                return 0.0
+            depth = min(depth, ov)
+    return 0.0 if depth == math.inf else float(depth)
+
+
+def _seg_hits_poly(a, b, q):
+    """線分 a-b が凸多角形 q(反時計回り)の内側を通るか(Cyrus–Beck の切り取り)。"""
+    a = np.asarray(a, float)
+    d = np.asarray(b, float) - a
+    t0, t1 = 0.0, 1.0
+    for i in range(len(q)):
+        e = q[(i + 1) % len(q)] - q[i]
+        n = np.array([-e[1], e[0]])                         # 反時計回りの多角形の内向きの法線
+        num = float(n @ (a - q[i]))
+        den = float(n @ d)
+        if den == 0.0:
+            if num < 0.0:
+                return False
+            continue
+        t = -num / den
+        if den > 0.0:
+            t0 = max(t0, t)
+        else:
+            t1 = min(t1, t)
+        if t0 > t1:
+            return False
+    return t1 - t0 > 1e-12
+
+
+def _segments(e):
+    t = e["type"]
+    if t == "line":
+        p = e["points"]
+        return [(p[0], p[1])]
+    if t == "polyline":
+        p = e["points"]
+        segs = list(zip(p[:-1], p[1:]))
+        if e.get("closed") and len(p) > 2:
+            segs.append((p[-1], p[0]))
+        return segs
+    if t in ("circle", "arc"):
+        c, r = e["center"], float(e["r"])
+        a0, a1 = (0.0, 360.0) if t == "circle" else (e["start_deg"], e["end_deg"])
+        if a1 <= a0:
+            a1 += 360.0
+        n = max(2, int(math.ceil((a1 - a0) / 5.0)))
+        ang = np.radians(np.linspace(a0, a1, n + 1))
+        pts = [(c[0] + r * math.cos(u), c[1] + r * math.sin(u)) for u in ang]
+        return list(zip(pts[:-1], pts[1:]))
+    return []
+
+
+def _drawing_overlaps(drawing, text_gap=0.0, line_clear=0.15):
+    """図の重なりを表で返す(``table``)—— 描く前に、読めなくなる重なりを見つける検査。
+
+    文字の枠は等幅の字送り(``CHAR_W`` × 高さ、全角は 1 em)と字の高さから計算する(下へ伸びる字を含む
+    文字だけ、下がりの分を足す)。調べるのは 3 種類:
+
+    - ``text_overlap``: 2 つの文字の枠が重なる(重なりの深さが *text_gap* × 小さい方の高さを超える)。
+    - ``text_crosses_line``: 線(線分・折れ線・円・円弧)が文字の枠の内側を通る。枠の縁から
+      *line_clear* × 高さ の内側だけを見るので、寸法線の上に置いた数字や、文字の脇で止まる引き出し線は数えない。
+      図の外枠(``tag == "frame"``)は除く。表題欄の枠は数える(題名のはみ出しを見つけるため)。
+    - ``text_outside_frame``: 文字の枠が図の ``frame`` の外へ出る。
+
+    返り値: ``{"issues": [{"kind", "index", "tag", "text", "other_index", "other_tag", "other_text"}, ...],
+    "counts": {kind: 件数}}``。並びは要素の順で決まる(同じ図なら同じ表)。図は変えない。
+    """
+    op = "_drawing_overlaps"
+    _drawing(drawing, op)
+    text_gap = _num(text_gap, "text_gap", op)
+    line_clear = _num(line_clear, "line_clear", op)
+    if text_gap < 0.0 or line_clear < 0.0:
+        raise ValueError("%s: text_gap and line_clear must be >= 0" % op)
+    ents = drawing["entities"]
+    texts = [(i, e, _text_box(e)) for i, e in enumerate(ents) if e["type"] == "text" and e["text"].strip()]
+    issues = []
+
+    def add(kind, i, e, j=None, f=None):
+        issues.append({"kind": kind, "index": i, "tag": e.get("tag", ""), "text": e["text"],
+                       "other_index": j, "other_tag": None if f is None else f.get("tag", ""),
+                       "other_text": None if f is None or f["type"] != "text" else f["text"]})
+
+    fx0, fy0, fx1, fy1 = (float(v) for v in drawing["frame"])
+    eps = 1e-9
+    for k, (i, e, q) in enumerate(texts):
+        if q[:, 0].min() < fx0 - eps or q[:, 0].max() > fx1 + eps or q[:, 1].min() < fy0 - eps or q[:, 1].max() > fy1 + eps:
+            add("text_outside_frame", i, e)
+        for j, f, r in texts[k + 1:]:
+            if _sat_depth(q, r) > text_gap * min(float(e["height"]), float(f["height"])):
+                add("text_overlap", i, e, j, f)
+    for i, e, q in texts:
+        inner = _text_box(e, line_clear * float(e["height"]))
+        for j, f in enumerate(ents):
+            if f["type"] == "text" or f.get("tag") == "frame":
+                continue
+            if any(_seg_hits_poly(a, b, inner) for a, b in _segments(f)):
+                add("text_crosses_line", i, e, j, f)
+    counts = {}
+    for it in issues:
+        counts[it["kind"]] = counts.get(it["kind"], 0) + 1
+    return {"issues": issues, "counts": counts}
+
+
+def _text_conflicts(e, q, others, segs, frame, clearance, gap):
+    """文字 *e*(枠 *q*)が、ほかの文字の枠・線・図の枠とぶつかるか。
+
+    線は、文字の枠を *clearance* × 高さ だけ外へ広げた枠に触れたら、ぶつかったと見る(枠の縁をかすめる線も
+    避ける。検査の ``_drawing_overlaps`` は寸法線の上の数字のために縁の内側だけを見るが、置き場所を選ぶ時は
+    離す)。
+    """
+    h = float(e["height"])
+    fx0, fy0, fx1, fy1 = frame
+    if q[:, 0].min() < fx0 or q[:, 0].max() > fx1 or q[:, 1].min() < fy0 or q[:, 1].max() > fy1:
+        return True
+    grown = _text_box(e, -gap * h)
+    for r in others:
+        if _sat_depth(grown, r) > 0.0:
+            return True
+    outer = _text_box(e, -clearance * h)
+    return any(_seg_hits_poly(a, b, outer) for a, b in _segs_near(segs, outer))
+
+
+_SEGS_CACHE = [None, None]                               # [the list, its (n, 4) array] of the last call
+
+
+def _segs_array(segs):
+    """*segs* as an (n, 4) float array, kept from the last call while the list only grows (R127 DRAW-LENS-3: a section
+    of 600 surfaces rebuilt the array on every test of a text, 9 of its 14 seconds)."""
+    lst, arr = _SEGS_CACHE
+    if lst is segs and arr is not None and arr.shape[0] <= len(segs):
+        if arr.shape[0] < len(segs):
+            arr = np.concatenate([arr, np.asarray(segs[arr.shape[0]:], float).reshape(-1, 4)], 0)
+            _SEGS_CACHE[1] = arr
+        return arr
+    arr = np.asarray(segs, float).reshape(len(segs), 4)
+    _SEGS_CACHE[0], _SEGS_CACHE[1] = segs, arr
+    return arr
+
+
+_BBOX_CACHE = {}                                         # id(box) -> (box, (x0, y0, x1, y1)) for the boxes of one call
+
+
+def _bboxes(polys):
+    """The (n, 4) bounding boxes of the convex polygons *polys*, each computed once per polygon object."""
+    out = np.empty((len(polys), 4))
+    for i, p in enumerate(polys):
+        hit = _BBOX_CACHE.get(id(p))
+        if hit is None or hit[0] is not p:
+            mn, mx = p.min(axis=0), p.max(axis=0)
+            hit = (p, (float(mn[0]), float(mn[1]), float(mx[0]), float(mx[1])))
+            if len(_BBOX_CACHE) > 100000:
+                _BBOX_CACHE.clear()
+            _BBOX_CACHE[id(p)] = hit
+        out[i] = hit[1]
+    return out
+
+
+def _segs_near(segs, poly):
+    """*segs* のうち、外接する矩形が多角形 *poly* の外接矩形と重なる線(それ以外は *poly* に触れ得ない)。"""
+    if len(segs) < 16:
+        return segs
+    s = _segs_array(segs)
+    lo = poly.min(axis=0)
+    hi = poly.max(axis=0)
+    keep = ((np.maximum(s[:, 0], s[:, 2]) >= lo[0]) & (np.minimum(s[:, 0], s[:, 2]) <= hi[0])
+            & (np.maximum(s[:, 1], s[:, 3]) >= lo[1]) & (np.minimum(s[:, 1], s[:, 3]) <= hi[1]))
+    return [segs[i] for i in np.flatnonzero(keep)]
+
+
+def _text_collides(e, q, others, segs, frame, line_clear):
+    """文字 *e*(枠 *q*)が :func:`_drawing_overlaps` の見方で重なっているか(動かすかどうかの判断)。"""
+    fx0, fy0, fx1, fy1 = frame
+    eps = 1e-9
+    if q[:, 0].min() < fx0 - eps or q[:, 0].max() > fx1 + eps or q[:, 1].min() < fy0 - eps or q[:, 1].max() > fy1 + eps:
+        return True
+    if others:
+        # R127 DRAW-LENS-3: only the boxes whose bounding boxes meet can overlap (the separating-axis test gives 0 for
+        #   the rest), so test those alone: a section of 600 surfaces made 375 000 such tests
+        bb = _bboxes(others)
+        lo, hi = q.min(axis=0), q.max(axis=0)
+        near = np.flatnonzero((bb[:, 2] >= lo[0]) & (bb[:, 0] <= hi[0]) & (bb[:, 3] >= lo[1]) & (bb[:, 1] <= hi[1]))
+        if any(_sat_depth(q, others[i]) > 0.0 for i in near):
+            return True
+    inner = _text_box(e, line_clear * float(e["height"]))
+    return any(_seg_hits_poly(a, b, inner) for a, b in _segs_near(segs, inner))
+
+
+def _drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.2, clearance=0.15,
+                      leader_min=2.0, on_fail="raise", line_clear=0.15, anchors=None):
+    """名前の文字を、重ならない位置へずらした**新しい図**を返す(``table``)—— 任意で使う配置の部品。
+
+    ずらすのは ``tag`` が *tags* のどれかで始まる文字(既定は断面図・折り返した系の名前 ``label:``)。ほかの
+    文字・線・図の枠は動かさず、避ける相手にする。名前は要素の順に 1 つずつ見て、今の位置で**重なって
+    いなければ**動かさない。重なりの見方は :func:`_drawing_overlaps` と同じ(ほかの文字の枠と重なる、線が枠の縁から
+    *line_clear* × 高さ の内側を通る、図の枠の外へ出る)。
+    重なっている時は、候補の位置を**固定の順**(上・下・右・左・斜め、1 歩 = *step*、既定は 0.6 × 高さ、
+    *max_steps* 歩まで)に試し、最初に空いている位置へ移す。移す先は重なりの見方より厳しく選ぶ: ほかの文字との
+    間が *gap* × 高さ 以上あり、どの線も枠から *clearance* × 高さ 以上離れ(縁をかすめる線も避ける)、図の枠の
+    内側にあること。元の位置から *leader_min* × 高さ より遠くへ、
+    元の枠と重ならない所まで移した名前には、元の枠の中心から新しい枠の縁へ引き出し線(層 THIN、``tag`` は
+    ``leader:`` + 名前の tag)を引く。引き出し線もほかの文字を横切らない位置だけを選ぶ。先に引いた引き出し線と
+    交わる位置は、交わらない位置が無い時だけ使う(置けない名前を出すより良い)。
+
+    寸法の数字(``tag`` が ``dim:`` で始まる文字、*tags* に ``"dim:"`` を渡した時)は、自分の寸法線(角度の
+    寸法は円弧)に沿ってだけ、近い順に ±1, ±2 … 歩ずらす。長さの寸法は数字と線の間の距離を変えず、引き出し線も
+    引かない(角度の寸法は下のとおり)。
+    数字が線の端より外へ出た時は、端から数字の下まで寸法線を延ばす(同じ層・同じ ``tag`` の線を足す)。
+    角度の寸法は、弧の中で沿わせる位置、同じ角度で弧から外へ離す位置(文字の高さ 8 つ分を歩に切り上げた所まで)、
+    弧を延ばす位置(45° まで)、弧の角度の範囲の中で外へ離しながら角度もずらす位置(元の位置に近い順)の順に試す。
+    延ばした弧が数字にかかる時は、数字の手前で弧を止める。弧から外へ離した数字と弧の間にほかの線が入る位置と、自分の弧より
+    ほかの寸法線の方が近い位置は、ほかに置き場が無い時だけ使い、弧から数字へ引き出し線を引く(数字がその線の
+    寸法の値に見えないため)。その引き出し線がほかの文字を横切る時は、線を引かずに最後の手段として使い、
+    ``meta["declutter"]["last_resort"]`` に挙げる。1 回目に置けなかった文字は、ほかの文字を動かした後でもう一度試す
+    (置けるかどうかが文字の順に依りにくくなる。全く依らないわけではない)。どの寸法でも、数字を形体(層 PART・OUTLINE の線、作業面など)の向こう側へは
+    出さない(寸法線の中点から数字までの間に、元の位置より多く形体の線が入る位置は使わない)。
+
+    *anchors* は名前が指す点の一覧 ``[{"index", "point", "home"}]``(``index`` は名前の要素の番号、``point`` は
+    面の端など名前が指す点、``home`` は名前のふつうの位置。任意の ``point2`` は面のもう一方の端、任意の ``ends`` は
+    面の両端の点の列で、引き出し線はこれらのうち名前に近い点から引く)。渡すと、どれかの名前が重なっている時に限り、
+    指す点のある名前を**全部**、ふつうの位置の左から順に、ふつうの位置に近い空いた所へ置き直す(図を組む時に
+    上へ積まれた名前も)。ふつうの位置から文字の高さ 1 つ分より離れる名前には、指す点から名前の枠の縁まで
+    引き出し線を引き、その線がほかの文字から 1 字(``CHAR_W`` × 高さ)以上離れる位置だけを使う。名前どうしは
+    半字以上あける(隣の名前と続けて読まないため)。置き直す名前は、線(光線を含む)からも高さ × 0.3
+    以上離す(*clearance* がそれより大きければ *clearance*)。光線の束(同じ視野の光線に挟まれた所)の中にも
+    置かない。引き出し線どうしは交えない。まず全部の名前を、光線と部品の線(層 PART・OUTLINE)を横切らない
+    引き出し線で置き、置けなかった名前は探す範囲を 2 倍に広げて(遠い所は 1 歩おき)また横切らない線で探す。それでも置けない
+    名前だけ光線を横切る線も使い(部品の線はどの時も横切らない)、横切る本数の少ない置き場を選ぶ。
+    置き直した名前は ``moved`` に挙げる。どの名前も重なっていなければ何も動かさない。置き直せない名前は
+    元の位置から上の普通のずらし方で置く(置き直せた名前はそのまま残す。光線の束の中には置かず、引き出し線は
+    名前に近い面の端から引く)。
+
+    同じ図なら必ず同じ配置になる(乱数も反復の打ち切りも使わない)。どの候補でもぶつかる名前があれば、
+    *on_fail* = ``"raise"``(既定)なら ValueError で名前を挙げ、``"keep"`` なら元の位置のまま残して
+    ``meta["declutter"]["unplaced"]`` に挙げる(黙って重ねない)。元の図は変えない。
+
+    返り値の図の ``meta["declutter"]`` は ``{"moved": [{"tag", "text", "from", "to", "leader"}],
+    "unplaced": [...]}``(最後の手段で置いた数字があれば ``"last_resort": [{"tag", "text"}]`` も)。図の関数は既定ではこれを呼ばないので、今の図の見た目は変わらない。
+    """
+    import copy
+    op = "_drawing_declutter"
+    _drawing(drawing, op)
+    if isinstance(tags, str):
+        tags = (tags,)
+    tags = tuple(str(x) for x in tags)
+    max_steps = int(_num(max_steps, "max_steps", op, positive=True))
+    gap = _num(gap, "gap", op, nonneg=True)
+    clearance = _num(clearance, "clearance", op, nonneg=True)
+    line_clear = _num(line_clear, "line_clear", op, nonneg=True)
+    leader_min = _num(leader_min, "leader_min", op, nonneg=True)
+    if step is not None:
+        step = _num(step, "step", op, positive=True)
+    if on_fail not in ("raise", "keep"):
+        raise ValueError("%s: on_fail must be 'raise' or 'keep', got %r" % (op, on_fail))
+    out = copy.deepcopy(drawing)
+    ents = out["entities"]
+    frame = tuple(float(v) for v in out["frame"])
+    movable = [i for i, e in enumerate(ents)
+               if e["type"] == "text" and e["text"].strip() and str(e.get("tag", "")).startswith(tags)]
+    segs = [(a, b) for e in ents if e["type"] != "text" and e.get("tag") != "frame" for a, b in _segments(e)]
+    boxes = {i: _text_box(e) for i, e in enumerate(ents) if e["type"] == "text" and e["text"].strip()}
+    dirs = ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (1, -1), (-1, -1))
+    solid = [(a, b) for x in ents if x["type"] != "text" and x.get("layer") in ("PART", "OUTLINE")
+             for a, b in _segments(x)]
+    moved, unplaced, leaders, last_resort = [], [], [], []
+    moved_idx = set()
+    anc = {}
+    for a in anchors or ():
+        k = int(a["index"])
+        if k in movable:
+            anc[k] = (np.asarray(a["home"], float),
+                      [np.asarray(a[key], float) for key in ("point", "point2") if key in a]
+                      + [np.asarray(p, float) for p in a.get("ends", ())])
+    if anc and any(_text_collides(ents[i], boxes[i], [q for j, q in boxes.items() if j != i], segs, frame,
+                                  line_clear) for i in movable):
+        before = {k: list(ents[k]["at"]) for k in anc}
+        # 置き直せた名前は残す。置けなかった名前は元の位置のまま、下の普通のずらし方に回す(PC-068 FOLDED-1)
+        placed_k, anc_leaders = _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_steps)
+        for k in placed_k:
+            if list(ents[k]["at"]) == before[k] and k not in anc_leaders:
+                continue
+            moved.append({"tag": ents[k].get("tag", ""), "text": ents[k]["text"], "from": before[k],
+                          "to": list(ents[k]["at"]), "leader": anc_leaders.get(k)})
+            moved_idx.add(k)
+            if k in anc_leaders:
+                leaders.append({"type": "line", "layer": "THIN", "points": anc_leaders[k],
+                                "tag": "leader:" + ents[k].get("tag", "")})
+        anc_done = set(placed_k)
+    else:
+        anc_done = set()
+    # 2 回まわす: 1 回目に置けなかった文字を、ほかの文字が動いた後でもう一度試す(置けるかどうかが
+    # 文字の順に依らないように、PC-067 F1)
+    todo = [i for i in movable if i not in anc_done]
+    bundles = _ray_bundles(ents) if anc else []
+    for _round in (0, 1):
+        failed = []
+        for i in todo:
+            e = ents[i]
+            h = float(e["height"])
+            st = step if step is not None else 0.6 * h
+            others = [q for j, q in boxes.items() if j != i]
+            origin = list(e["at"])
+            old_box = boxes[i]
+            if not _text_collides(e, boxes[i], others, segs, frame, line_clear):
+                continue
+            placed = None
+            if str(e.get("tag", "")).startswith("dim:"):
+                # 寸法の数字は自分の寸法線(角度の寸法は円弧)に沿ってだけずらす。線の外へ出たら線を延ばす
+                dmid = _dim_mid(e, ents)
+                arc = next((f for f in ents if f.get("tag") == e.get("tag") and f["type"] == "arc"), None)
+                other_dims = ([(a, b) for f in ents if f["type"] == "line" and str(f.get("tag", "")).startswith("dim:")
+                               and f.get("tag") != e.get("tag") for a, b in _segments(f)] if arc is not None else [])
+                linked = None
+                plain = None
+                for cand, q, extra in _dim_slides(e, ents, st):
+                    if _text_conflicts(cand, q, others, segs, frame, clearance, gap):
+                        continue
+                    if _ncross(dmid, q.mean(axis=0), solid) > _ncross(dmid, old_box.mean(axis=0), solid):
+                        continue                            # 数字を形体(作業面・部品の輪郭)の向こう側へ出さない
+                    if any(_seg_hits_poly(a, b, _shrink_box(r, 0.15 * h)) for x in extra for a, b in _segments(x)
+                           for r in others):
+                        continue
+                    if any(_seg_hits_poly(a, b, _shrink_box(q, 0.15 * h)) for x in extra for a, b in _segments(x)):
+                        continue                            # 延ばした自分の線を自分の数字に重ねない(R103-3)
+                    if (arc is not None and not _off_arc(q, arc, h)
+                            and _nearer_other_dim(q, arc, extra, other_dims)):
+                        if plain is None:                   # 弧の上でも、ほかの寸法線の方が近い位置は最後の手段(R103-6)
+                            plain = (cand, q, None, extra)
+                        continue
+                    if arc is not None and (_off_arc_blocked(q, arc, segs, h)
+                                            or _nearer_other_dim(q, arc, extra, other_dims)):
+                        # 弧から外へ離した数字と弧の間にほかの線が入る位置、ほかの寸法線の方が近い位置(その線の
+                        # 寸法の値に見える、R103-6)は、ほかに置き場が無い時だけ、弧から数字へ引き出し線を引いて
+                        # 使う(どの弧の値か分かるように、F2)。引き出し線がほかの文字を横切る時は、
+                        # 線を引かずに最後の手段にする(置けない数字を出さない、R103-1)
+                        if linked is None:
+                            ln = _arc_link(q, arc)
+                            if not any(_seg_hits_poly(ln[0], ln[1], _shrink_box(r, 0.15 * h)) for r in others):
+                                linked = (cand, q, ln, extra)
+                            elif plain is None:
+                                plain = (cand, q, None, extra)
+                        continue
+                    placed = (cand, q, None, extra)
+                    break
+                if placed is None:
+                    placed = linked if linked is not None else plain
+                    if placed is not None and linked is None:
+                        last_resort.append({"tag": e.get("tag", ""), "text": e["text"]})
+                if placed is None:
+                    failed.append(i)
+                    continue
+            crossing = None
+            in_bundle = None
+            for k in range(1, max_steps + 1):
+                if placed:
+                    break
+                for dx, dy in dirs:
+                    cand = dict(e, at=[origin[0] + dx * k * st, origin[1] + dy * k * st])
+                    q = _text_box(cand)
+                    if _text_conflicts(cand, q, others, segs, frame, clearance, gap):
+                        continue
+                    if i in anc and bundles and _in_bundle(q, bundles):
+                        # 面の名前は光線の束の中に置かない(R102_FOLDED-3)。ほかに置き場が無い時だけ、元の位置に
+                        # 重ねたまま残すより良いので使う(FOLDED-1)
+                        if in_bundle is None:
+                            in_bundle = (cand, q)
+                        continue
+                    dist = math.hypot(cand["at"][0] - origin[0], cand["at"][1] - origin[1])
+                    leader = None
+                    if dist > leader_min * h and _sat_depth(old_box, q) == 0.0:
+                        start = old_box.mean(axis=0)
+                        if i in anc:
+                            # 面の名前の引き出し線は、名前に近い面の端から引く(R102_FOLDED-3)
+                            c = q.mean(axis=0)
+                            start = min(anc[i][1], key=lambda p: float(np.hypot(*(p - c))))
+                        end = _leader_end(q, start, q.mean(axis=0))
+                        leader = [[float(start[0]), float(start[1])], [float(end[0]), float(end[1])]]
+                        if any(_seg_hits_poly(leader[0], leader[1], _shrink_box(r, 0.15 * h)) for r in others):
+                            continue
+                        if any(_segs_cross(leader[0], leader[1], *x["points"][:2]) for x in leaders
+                               if str(x.get("tag", "")).startswith("leader:")):
+                            # 引き出し線どうしを交えない(FOLDED-3)。交わらない位置が無い時だけ、
+                            # 最初に見つけた交わる位置を使う(置けない名前を出さない、R102_FOLDED-1)
+                            if crossing is None:
+                                crossing = (cand, q, leader, [])
+                            continue
+                    placed = (cand, q, leader, [])
+                    break
+            if placed is None:
+                placed = crossing
+            if placed is None and in_bundle is not None and _round == 1:
+                cand, q = in_bundle                         # 2 回目でも置けない時の最後の手段(FOLDED-1)
+                leader = None
+                if math.hypot(cand["at"][0] - origin[0], cand["at"][1] - origin[1]) > leader_min * h \
+                        and _sat_depth(old_box, q) == 0.0:
+                    c = q.mean(axis=0)
+                    start = min(anc[i][1], key=lambda p: float(np.hypot(*(p - c))))
+                    end = _leader_end(q, start, c)
+                    leader = [[float(start[0]), float(start[1])], [float(end[0]), float(end[1])]]
+                placed = (cand, q, leader, [])
+            if placed is None:
+                failed.append(i)
+                continue
+            cand, q, leader, extra = placed
+            ents[i] = cand
+            boxes[i] = q
+            moved.append({"tag": e.get("tag", ""), "text": e["text"], "from": origin, "to": list(cand["at"]),
+                          "leader": leader})
+            moved_idx.add(i)
+            if leader is not None:
+                leaders.append({"type": "line", "layer": "THIN", "points": leader, "tag": "leader:" + e.get("tag", "")})
+                segs.append((leader[0], leader[1]))
+            for x in extra:
+                leaders.append(x)
+                segs.extend(_segments(x))
+        todo = failed
+        if not todo:
+            break
+    for i in todo:
+        unplaced.append({"tag": ents[i].get("tag", ""), "text": ents[i]["text"]})
+    if unplaced and on_fail == "raise":
+        raise ValueError("%s: no free place for %s — enlarge the sheet, lower gap / max_steps limits, or pass "
+                         "on_fail='keep' to list them instead" % (op, ", ".join(repr(u["text"]) for u in unplaced)))
+    ents.extend(leaders)
+    meta = dict(out.get("meta") or {})
+    meta["declutter"] = {"moved": moved, "unplaced": unplaced}
+    if last_resort:
+        meta["declutter"]["last_resort"] = last_resort
+    out["meta"] = meta
+    return out
+
+
+_ANCHOR_RELAXED_CANDS = 12   # 光線を横切る引き出し線しか無い時に比べる候補の数(横切る本数の少ない物を使う)
+_ANCHOR_LINE_CLEAR = 0.3   # 置き直す面の名前と線(光線を含む)の間、文字の高さの比(光線が文字をかすめないため)
+
+
+def _anchored_leader(q, tip, k, ents, boxes, h):
+    """名前の枠 *q* へ、指す点 *tip* から引く引き出し線。ほかの文字の枠から 1 字(``CHAR_W`` × 高さ)以内を
+    通るなら None(どの名前の線か見まちがえないため)。"""
+    end = _leader_end(q, tip, q.mean(axis=0))
+    seg = [[float(tip[0]), float(tip[1])], [float(end[0]), float(end[1])]]
+    g = CHAR_W * h
+    for j in boxes:
+        if j != k and _seg_hits_poly(seg[0], seg[1], _text_box(ents[j], -g)):
+            return None
+    return seg
+
+
+def _leader_crosses(seg, segs, near):
+    """引き出し線 *seg* が線の列 *segs* のどれかを横切るか。指す点から *near* [mm] 以内で交わるだけの線
+    (面の角の隣の縁、半透鏡の板の裏の面を指す線が通る表の面など、同じ部品の近くの線)は数えない。"""
+    a = np.asarray(seg[0], float)
+    d = np.asarray(seg[1], float) - a
+    L = float(np.hypot(*d))
+    for c, e in segs:
+        if not _segs_cross(seg[0], seg[1], c, e):
+            continue
+        c = np.asarray(c, float)
+        f = np.asarray(e, float) - c
+        den = d[0] * f[1] - d[1] * f[0]
+        if den == 0.0:
+            return True
+        s = ((c[0] - a[0]) * f[1] - (c[1] - a[1]) * f[0]) / den
+        if s * L > near:
+            return True
+    return False
+
+
+def _ray_bundles(ents):
+    """光線の束の領域(多角形の列): 同じ層(視野ごとの ``RAY_*``)の光線の折れ線を 2 本ずつ組み、片方の点の列と
+    もう片方の逆順の点の列をつないだ多角形。名前をこの中に置かないために使う。"""
+    by = {}
+    for e in ents:
+        if e["type"] == "polyline" and str(e.get("layer", "")).startswith("RAY") and len(e["points"]) >= 2:
+            by.setdefault(e["layer"], []).append([tuple(map(float, p)) for p in e["points"]])
+    polys = []
+    for rays in by.values():
+        for i in range(len(rays)):
+            for j in range(i + 1, len(rays)):
+                polys.append(rays[i] + rays[j][::-1])
+    return polys
+
+
+def _in_poly(pt, poly):
+    x, y = float(pt[0]), float(pt[1])
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
+
+
+def _in_bundle(q, bundles):
+    pts = list(q) + [q.mean(axis=0)]
+    return any(_in_poly(p, poly) for poly in bundles for p in pts)
+
+
+def _place_anchored(ents, boxes, anc, segs, frame, clearance, gap, step, max_steps):
+    """指す点のある名前を、ふつうの位置の左から順に、ふつうの位置に近い空いた所へ置き直す。
+
+    ふつうの位置から文字の高さ 1 つ分より離れる名前には、指す点から引き出し線を引けること(ほかの文字から
+    1 字以上離れる)を条件にする。置けない名前は元の位置に残す。返り値は (置き直した名前の番号, 引き出し線)。
+    """
+    order = sorted(anc, key=lambda k: (anc[k][0][0], anc[k][0][1], k))
+    bundles = _ray_bundles(ents)
+    ray_segs = [(a, b) for e in ents if str(e.get("layer", "")).startswith("RAY") for a, b in _segments(e)]
+    solid = [(a, b) for e in ents if e["type"] != "text" and e.get("layer") in ("PART", "OUTLINE")
+             for a, b in _segments(e)]
+    placed, leaders = [], {}
+    # 1 回目は全部の名前を、光線・部品の線を横切らない引き出し線だけで置く。置けなかった名前は 2 回目に、探す
+    # 範囲を 2 倍に広げて(遠い所は 1 歩おき)また横切らない線で探す(光線を横切る近い置き場より、離れた空きへ
+    # 引き出す方が読みやすい、R102_FOLDED-2)。それでも置けない名前は 3・4 回目に、横切る線も使って置く(先の
+    # 名前が横切る線で場所を取らないため、FOLDED-3)
+    for strict, reach in ((True, max_steps), (True, 2 * max_steps), (False, max_steps), (False, 2 * max_steps)):
+        order = [k for k in order if k not in placed]
+        if not order:
+            break
+        pending = set(order)
+        for k in order:
+            best = None                                 # 緩い周: 光線を横切る本数の少ない候補(R102_FOLDED-2)
+            seen = 0
+            pending.discard(k)
+            e = ents[k]
+            h = float(e["height"])
+            st = step if step is not None else 0.6 * h
+            home, tips = anc[k]
+            live = {j: q for j, q in boxes.items() if j != k and j not in pending}
+            others = list(live.values())
+            offs = sorted(((i, j) for i in range(-reach, reach + 1) for j in range(-reach, reach + 1)),
+                          key=lambda o: (o[0] * o[0] + o[1] * o[1], -o[1], o[0]))
+            for i, j in offs:
+                if reach > max_steps and max(abs(i), abs(j)) <= max_steps:
+                    continue                            # 近い所は 2 回目に見た
+                if strict and reach > max_steps and (i % 2 or j % 2):
+                    continue
+                at = [float(home[0] + i * st), float(home[1] + j * st)]
+                cand = dict(e, at=at)
+                q = _text_box(cand)
+                if _text_conflicts(cand, q, others, segs, frame, max(clearance, _ANCHOR_LINE_CLEAR),
+                                   max(gap, 0.5 * CHAR_W)):
+                    continue
+                if bundles and _in_bundle(q, bundles):
+                    continue                            # 光線の束の中には置かない(PC-066 L-3)
+                if any(_seg_hits_poly(a, b, _text_box(cand, -CHAR_W * h)) for a, b in leaders.values()):
+                    continue                            # 先に引いた引き出し線から 1 字以上離す(PC-068 FOLDED-3)
+                seg = None
+                if math.hypot(at[0] - home[0], at[1] - home[1]) > h:
+                    c = q.mean(axis=0)
+                    for tip in sorted(tips, key=lambda p: float(np.hypot(*(p - c)))):   # 近い方の端から
+                        seg = _anchored_leader(q, tip, k, ents, live, h)
+                        if seg is not None and any(_segs_cross(seg[0], seg[1], a, b) for a, b in leaders.values()):
+                            seg = None                  # 引き出し線どうしを交えない(PC-068 FOLDED-3)
+                        if seg is not None and _leader_crosses(seg, ray_segs + solid if strict else solid, h):
+                            seg = None                  # 部品の線は横切らない。光線は厳しい周では避ける
+                        if seg is not None and strict and _runs_along(seg, solid, h):
+                            seg = None                  # 部品の縁に沿う線は縁と見分けにくい(R102_FOLDED-4)
+                        if seg is not None:
+                            break
+                    if seg is None:
+                        continue
+                if strict:
+                    best = (cand, q, seg)
+                    break
+                n = (_leader_ncross(seg, ray_segs, h) + (1 if _runs_along(seg, solid, h) else 0)) if seg is not None else 0
+                if best is None or n < best[3]:
+                    best = (cand, q, seg, n)
+                seen += 1
+                if n == 0 or seen >= _ANCHOR_RELAXED_CANDS:
+                    break
+            if best is None:
+                continue
+            cand, q, seg = best[:3]
+            ents[k] = cand
+            boxes[k] = q
+            placed.append(k)
+            if seg is not None:
+                leaders[k] = seg
+                segs.append((seg[0], seg[1]))
+    return placed, leaders
+
+
+def _leader_along(seg, segs, tol):
+    """引き出し線 *seg* のうち、線の列 *segs* のどれかから *tol* 以内を沿って走る長さ(重なって見えない部分)。"""
+    a = np.asarray(seg[0], float)
+    b = np.asarray(seg[1], float)
+    L = float(np.hypot(*(b - a)))
+    if not L > 0.0:
+        return 0.0
+    n = max(8, int(math.ceil(L / max(tol, 1e-9))))
+    P = a + (b - a) * ((np.arange(n) + 0.5) / n)[:, None]
+    on = np.zeros(n, bool)
+    lo, hi = np.minimum(a, b) - tol, np.maximum(a, b) + tol
+    for c, e in segs:
+        c = np.asarray(c, float)
+        e = np.asarray(e, float)
+        if np.any(np.maximum(c, e) < lo) or np.any(np.minimum(c, e) > hi):
+            continue
+        f = e - c
+        ff = float(f @ f)
+        if not ff > 0.0:
+            continue
+        u = np.clip(((P - c) @ f) / ff, 0.0, 1.0)
+        on |= np.hypot(*(P - (c + u[:, None] * f)).T) <= tol
+    return float(np.mean(on)) * L
+
+
+def _runs_along(seg, solid, h):
+    """引き出し線が部品の線に沿って走り、部品の縁と見分けにくいか(長さの 1/4 以上、かつ字の高さの半分以上)。"""
+    a = _leader_along(seg, solid, 0.15 * h)
+    return a >= 0.5 * h and a >= 0.25 * float(np.hypot(*(np.asarray(seg[1], float) - np.asarray(seg[0], float))))
+
+
+def _leader_ncross(seg, segs, near):
+    """引き出し線 *seg* が横切る線(*segs*)の本数。指す点から *near* 以内で交わるだけの線は数えない。"""
+    return sum(1 for a, b in segs if _leader_crosses(seg, [(a, b)], near))
+
+
+def _dim_slides(e, ents, st):
+    """寸法の数字 *e* を、自分の寸法線に沿って ±1, ±2 … 歩(1 歩 = *st*)ずらした候補を近い順に返す。
+
+    寸法線は数字と同じ ``tag`` の線 1 本(角度の寸法は円弧 1 本)。数字が線の端より外へ出る候補には、端から数字の
+    下まで線を延ばす要素(同じ層・同じ ``tag``)を添える(ISO 129-1 の、数字を寸法線の延長の上に置く書き方)。
+    数字と線の間の距離は変えない。線が見つからなければ候補は無い。
+    """
+    tag = e.get("tag", "")
+    own = [f for f in ents if f.get("tag") == tag and f["type"] in ("line", "arc")]
+    if len(own) != 1:
+        return
+    f = own[0]
+    at = np.asarray(e["at"], float)
+    tw = float(np.ptp(_text_box(e)[:, 0])) + float(np.ptp(_text_box(e)[:, 1]))
+    if f["type"] == "line":
+        a = np.asarray(f["points"][0], float)
+        b = np.asarray(f["points"][1], float)
+        L = float(np.linalg.norm(b - a))
+        if not L > 0.0:
+            return
+        u = (b - a) / L
+        n = int(min(200, math.ceil((L + 2.0 * tw) / st)))
+        for k in range(1, n + 1):
+            for sgn in (1.0, -1.0):
+                p = at + sgn * k * st * u
+                cand = dict(e, at=[float(p[0]), float(p[1])])
+                q = _text_box(cand)
+                s = (q - a) @ u
+                extra = []
+                if s.max() > L:
+                    extra.append(_seg_like(f, b, a + float(s.max()) * u))
+                if s.min() < 0.0:
+                    extra.append(_seg_like(f, a + float(s.min()) * u, a))
+                yield cand, q, extra
+    else:
+        c = np.asarray(f["center"], float)
+        v = at - c
+        rr = float(np.linalg.norm(v))
+        if not rr > 0.0:
+            return
+        phi0 = math.degrees(math.atan2(v[1], v[0]))
+        a0 = float(f["start_deg"])
+        span = (float(f["end_deg"]) - a0) % 360.0
+        dphi = math.degrees(st / rr)
+        n = int(min(200, math.ceil(180.0 / dphi)))
+        cands = []
+        # 円弧に沿う(弧の中、次に弧の外へ延ばす)候補と、同じ角度で円弧から外へ離す候補。弧の中を先に、
+        # 延ばす線の要らない外へ離す候補を次に、弧を延ばす候補を最後に試す
+        for k in range(1, n + 1):
+            for sgn in (1.0, -1.0):
+                phi = phi0 + sgn * k * dphi
+                rel = (phi - a0) % 360.0
+                if rel <= span:
+                    cands.append((0, k, sgn, phi, rr))
+                elif min(rel - span, 360.0 - rel) <= 45.0:          # 弧を延ばすのは 45° まで
+                    cands.append((2, k, sgn, phi, rr))
+        kout = int(math.ceil(8.0 * float(e["height"]) / st))
+        for k in range(1, kout + 1):   # 外へは文字 8 つ分まで(歩は切り上げ)
+            cands.append((1, k, 1.0, phi0, rr + k * st))
+        # 最後に、弧の角度の範囲の中で、外へ離しながら角度もずらす候補(元の位置に近い順)。固定の 1 本の線の上に
+        # 空きが無い急な角度でも、近くの空いた所に置く(DIM-1)
+        far = []
+        # R122_DIM-1: この候補の数は (8 h / step) × (弧の長さ / step) で step の 2 乗に反比例して増える(step 0.02 で
+        #   数百万、6.9 GiB)。_FAR_CANDIDATES を超える時は、この候補の歩だけを粗くしてその程度に抑える。R127 DRAW-DIM-5:
+        #   既定の step と自動の尺度では数百で変わらないが、大きい尺度を選んだ図では既定の step でも超えることがあり、
+        #   その時は候補の列が変わる(置き場所は同じことが多いが、同じとは限らない)
+        n_far = kout * (span * math.pi / 180.0) * (rr + 0.5 * kout * st) / st
+        st_f = st * math.sqrt(n_far / _FAR_CANDIDATES) if n_far > _FAR_CANDIDATES else st
+        for kr in range(1, int(math.ceil(8.0 * float(e["height"]) / st_f)) + 1):
+            r = rr + kr * st_f
+            dp = math.degrees(st_f / r)
+            for j in range(1, int(span / dp) + 1):
+                phi = a0 + j * dp
+                if abs(((phi - phi0) + 180.0) % 360.0 - 180.0) < 0.5 * dp:
+                    continue                                    # 同じ角度は上の候補にある
+                p = c + r * np.array([math.cos(math.radians(phi)), math.sin(math.radians(phi))])
+                far.append((float(np.hypot(*(p - at))), phi, r))
+        far.sort()
+        for dist, phi, r in far:
+            cands.append((3, dist, 1.0, phi, r))
+        cands.sort(key=lambda x: (x[0], x[1], -x[2]))
+        for cat, k, sgn, phi, r in cands:
+            p = c + r * np.array([math.cos(math.radians(phi)), math.sin(math.radians(phi))])
+            cand = dict(e, at=[float(p[0]), float(p[1])])
+            q = _text_box(cand)
+            extra = []
+            if cat == 2:
+                rel = (phi - a0) % 360.0
+                if rel - span <= 0.5 * (360.0 - span):
+                    ext = _trim_arc_ext(f, (a0 + span) % 360.0, (rel - span), +1.0, q, float(e["height"]))
+                else:
+                    ext = _trim_arc_ext(f, a0 % 360.0, 360.0 - rel, -1.0, q, float(e["height"]))
+                if ext is not None:
+                    extra.append(ext)
+            yield cand, q, extra
+
+
+def _trim_arc_ext(f, from_deg, length_deg, sgn, q, h):
+    """円弧 *f* の端 *from_deg* から向き *sgn*(+1 は反時計回り)に *length_deg* だけ延ばす弧。延ばした弧が数字の
+    枠 *q* に触れる時は、触れる手前で止める(数字の上を線が通らないため、DIM-1)。
+    止めた弧が 0.5° に満たなければ None(数字が弧の端に接していて、延ばす線は要らない)。"""
+    def arc(t):
+        if sgn > 0:
+            return dict(f, start_deg=from_deg % 360.0, end_deg=(from_deg + t) % 360.0)
+        return dict(f, start_deg=(from_deg - t) % 360.0, end_deg=from_deg % 360.0)
+
+    inner = _shrink_box(q, -0.05 * h)                         # 枠より少し外で止める
+
+    def hits(t):
+        return any(_seg_hits_poly(a, b, inner) for a, b in _segments(arc(t)))
+
+    if not hits(length_deg):
+        return arc(length_deg)
+    lo, hi = 0.0, float(length_deg)
+    for _ in range(40):
+        mid = 0.5 * (lo + hi)
+        if hits(mid):
+            hi = mid
+        else:
+            lo = mid
+    return arc(lo) if lo >= 0.5 else None
+
+
+def _off_arc_blocked(q, arc, segs, h):
+    """角度の数字の枠 *q* を円弧 *arc* から外へ離した時、弧と数字の間にほかの線が入るか。
+
+    数字の枠の中心から円の中心へ向かう線が、弧の半径に届くまでの間に横切る線(寸法線・補助線・形体の線)を
+    数える。間に線が入ると、数字がその線の寸法の値に見える。弧の近く(文字の高さの半分以内)の数字は数えない。
+    """
+    c = np.asarray(arc["center"], float)
+    m = q.mean(axis=0)
+    v = m - c
+    d = float(np.hypot(*v))
+    r = float(arc["r"])
+    if d <= r + 0.5 * h:
+        return False
+    p0 = c + v * (r / d)
+    return _ncross(p0, m, segs) > 0
+
+
+def _off_arc(q, arc, h):
+    """角度の数字の枠 *q* の中心が、円弧 *arc* の半径から外へ文字の高さの半分より離れているか。"""
+    m = q.mean(axis=0)
+    return float(np.hypot(*(m - np.asarray(arc["center"], float)))) > float(arc["r"]) + 0.5 * h
+
+
+def _nearer_other_dim(q, arc, extra, other):
+    """角度の数字の枠 *q* の中心が、自分の弧(と延ばした弧 *extra*)よりも、ほかの寸法線 *other* の方に近いか。"""
+    m = q.mean(axis=0)
+    if not other:
+        return False
+    own = [(a, b) for x in [arc] + list(extra) for a, b in _segments(x)]
+    return min(_point_seg_dist(m, a, b) for a, b in other) < min(_point_seg_dist(m, a, b) for a, b in own)
+
+
+def _point_seg_dist(p, a, b):
+    """点 *p* と線分 a-b の距離。"""
+    a = np.asarray(a, float)
+    v = np.asarray(b, float) - a
+    L2 = float(v @ v)
+    t = 0.0 if L2 == 0.0 else min(1.0, max(0.0, float((p - a) @ v) / L2))
+    return float(np.hypot(*(p - a - t * v)))
+
+
+def _arc_link(q, arc):
+    """円弧 *arc* から外へ離した角度の数字(枠 *q*)へ、弧の上の点から数字の枠の縁まで引く線。"""
+    c = np.asarray(arc["center"], float)
+    m = q.mean(axis=0)
+    v = m - c
+    p0 = c + v * (float(arc["r"]) / float(np.hypot(*v)))
+    end = _leader_end(q, p0, m)
+    return [[float(p0[0]), float(p0[1])], [float(end[0]), float(end[1])]]
+
+
+def _dim_mid(e, ents):
+    """寸法の数字 *e* の寸法線(円弧)の中点。見つからなければ数字の位置。"""
+    own = [f for f in ents if f.get("tag") == e.get("tag", "") and f["type"] in ("line", "arc")]
+    if len(own) != 1:
+        return np.asarray(e["at"], float)
+    f = own[0]
+    if f["type"] == "line":
+        return 0.5 * (np.asarray(f["points"][0], float) + np.asarray(f["points"][1], float))
+    a0 = float(f["start_deg"])
+    am = math.radians(a0 + 0.5 * ((float(f["end_deg"]) - a0) % 360.0))
+    return np.asarray(f["center"], float) + float(f["r"]) * np.array([math.cos(am), math.sin(am)])
+
+
+def _ncross(p, q, segs):
+    return sum(1 for c, d in segs if _segs_cross(p, q, c, d))
+
+
+def _segs_cross(a, b, c, d):
+    """線分 a-b と c-d が交わるか(端が相手の上に乗る時も交わると見る)。"""
+    a, b, c, d = (np.asarray(v, float) for v in (a, b, c, d))
+
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    d1, d2, d3, d4 = side(c, d, a), side(c, d, b), side(a, b, c), side(a, b, d)
+    if ((d1 > 0) != (d2 > 0)) and ((d3 > 0) != (d4 > 0)) and d1 * d2 < 0 and d3 * d4 < 0:
+        return True
+    return False
+
+
+def _seg_like(f, p, q):
+    return {"type": "line", "layer": f["layer"], "points": [[float(p[0]), float(p[1])], [float(q[0]), float(q[1])]],
+            "tag": f.get("tag", "")}
+
+
+def _shrink_box(q, by):
+    c = q.mean(axis=0)
+    v = q - c
+    n = np.linalg.norm(v, axis=1, keepdims=True)
+    return c + v * np.maximum(0.0, 1.0 - by / np.maximum(n, 1e-12))
+
+
+def _leader_end(q, origin, centre):
+    """引き出し線の終わり: 元の位置から名前の枠の中心へ向かう線が、枠の縁に当たる点。"""
+    a = np.asarray(origin, float)
+    d = np.asarray(centre, float) - a
+    t_in = 0.0
+    for i in range(len(q)):
+        e = q[(i + 1) % len(q)] - q[i]
+        n = np.array([-e[1], e[0]])
+        num = float(n @ (a - q[i]))
+        den = float(n @ d)
+        if den > 0.0:
+            t_in = max(t_in, -num / den)
+    return a + d * min(1.0, t_in)
+
+
+def _declutter_default(d, declutter, anchors=None):
+    """断面図・折り返した系の既定の仕上げ: 名前が重なる時だけ :func:`_drawing_declutter` でずらす。
+
+    名前が何ともぶつからない図は、:func:`_drawing_declutter` を通さない時と**同じ dict**(``meta`` に
+    ``declutter`` の欄も足さない)を返す。置き場所の無い名前は元の位置に残して ``meta["declutter"]
+    ["unplaced"]`` に挙げる(既定の図を例外にしない)。*declutter* = False で前の並びのまま返す。
+    """
+    if not declutter:
+        return d
+    out = _drawing_declutter(d, on_fail="keep", anchors=anchors)
+    if anchors:
+        # 置き直し(anchors)は、置き直さない自動配置より悪くしない: 置けない名前や名前の重なりが増える図では、
+        # 置き直さない結果を使う(PC-066 L-1)
+        plain = _drawing_declutter(d, on_fail="keep")
+
+        def bad(x):
+            # 置けない名前・重なる名前・光線の束の中の名前を同じ重さで数える(置き直さない結果は束を見ないので、
+            # 置けない名前 1 つを減らすために束の中の名前を 3 つにしていた、FOLDED-1)
+            bundles = _ray_bundles(x["entities"])
+            inside = sum(1 for e in x["entities"] if e["type"] == "text" and str(e.get("tag", "")).startswith("label:")
+                         and _in_bundle(_text_box(e), bundles))
+            unplaced = len(x["meta"]["declutter"]["unplaced"])
+            overlaps = sum(1 for i in _drawing_overlaps(x)["issues"] if str(i["tag"]).startswith("label:"))
+            # R122_DIM-2: 和が同じなら、置けない名前・重なる名前の少ない方(和だけでは、束の中の名前 3 つを減らすのと
+            #   引き換えに置けない名前を 1 つ増やした置き直しを残していた)
+            return unplaced + overlaps + inside, unplaced, overlaps
+        if bad(out) > bad(plain):
+            out = plain
+    rec = out["meta"]["declutter"]
+    if not rec["moved"] and not rec["unplaced"]:
+        return d
+    return out
 
 
 def drawing_svg(drawing):
@@ -2326,12 +3469,45 @@ def svg_entities(text):
 # --------------------------------------------------------------------------- #
 # 6. 画像(任意依存 matplotlib)
 # --------------------------------------------------------------------------- #
+#: drawing_raster の既定の字(matplotlib に同梱の等幅)。英字・数字・記号の図はこれで描く。
+_RASTER_FAMILY = "DejaVu Sans Mono"
+
+
+def _raster_font_for(text, default_path):
+    """``drawing_raster`` で *text* を描くフォントのファイル。既定の字(*default_path*)で描くなら None。
+
+    既定のフォントに字が無い時だけ、``annotate`` のフォントの候補(固定順)から、字が**全部ある**最初の
+    フォントを返す。どのフォントにも全部は無い文字と、組版(libraqm)が要る文字(matplotlib は字の並べ替えを
+    しない)は None: 1.3.3 と同じく既定の字で描き、無い字は matplotlib が警告して箱で描く。英字の図は今と同じ
+    フォントで描くので、画素も変わらない。
+    """
+    import annotate
+    text = annotate._clean_text(str(text))          # R123_FONT-2: drawn as drawing_raster draws it
+    if all(ord(ch) < 128 for ch in text) or annotate._needs_shaping(text):
+        return None
+    _, _, ImageFont = annotate._pil()
+    paths = ([default_path] if default_path else []) + list(annotate.FONT_CANDIDATES + annotate.FONT_FALLBACKS)
+    for i, path in enumerate(paths):
+        try:
+            font = ImageFont.truetype(path, 24)
+        except OSError:
+            continue
+        if not annotate._missing_glyphs(font, text):
+            return None if i == 0 and default_path else path
+    return None
+
+
 def drawing_raster(drawing, dpi=150):
     """図を RGB の画像(uint8、(H, W, 3))にする(``rgbimage``)—— matplotlib(任意依存)で、紙の大きさ × *dpi*。
 
     縮尺どおりの紙の大きさ(``frame`` × ``scale``)で描くので、*dpi* = 25.4 なら 1 画素 = 紙の 1 mm。線の太さは
     層の紙の mm、一点鎖線と破線も層どおり。PNG に保存するなら ``imgio`` か PIL で書く。matplotlib が無ければ
     ImportError(``pip install matplotlib``)。
+
+    文字は matplotlib に同梱の DejaVu Sans Mono で描く。その字に無い文字(日本語の題名など)は、``annotate`` の
+    フォントの候補から字が全部あるフォントを選んで描く。どのフォントにも全部は無い文字と、組版の要る文字
+    (デーヴァナーガリー・ヘブライ文字・タイ文字など。matplotlib は字を並べ替えない)は DejaVu Sans Mono のまま描き、
+    無い字は箱になって matplotlib が警告する(``Glyph ... missing from font``)。正しい字が要る図は drawing_svg で書く。
     """
     op = "drawing_raster"
     _drawing(drawing, op)
@@ -2359,6 +3535,18 @@ def drawing_raster(drawing, dpi=150):
     ax.set_aspect("equal")
     ax.axis("off")
     pt_per_mm = 72.0 / 25.4
+    import annotate
+    fonts = {}
+    if any(e["type"] == "text" and any(ord(ch) >= 128 for ch in e["text"]) for e in drawing["entities"]):
+        from matplotlib import font_manager
+        try:
+            default_path = font_manager.findfont(font_manager.FontProperties(family=_RASTER_FAMILY),
+                                                 fallback_to_default=False)
+        except ValueError:                                    # pragma: no cover - 同梱のはず
+            default_path = None
+        for e in drawing["entities"]:
+            if e["type"] == "text" and e["text"] not in fonts:
+                fonts[e["text"]] = _raster_font_for(e["text"], default_path)
     for e in drawing["entities"]:
         lw, _, lt, color = LAYERS[e["layer"]]
         ls = "-"
@@ -2387,9 +3575,17 @@ def drawing_raster(drawing, dpi=150):
                              ls=ls))
         else:
             ha = {"left": "left", "center": "center", "right": "right"}[e.get("align", "left")]
-            ax.text(e["at"][0], e["at"][1], e["text"], fontsize=e["height"] * s * pt_per_mm / CAP_EM,
-                    ha=ha, va="baseline", rotation=e.get("angle", 0.0), rotation_mode="anchor", color=color,
-                    family="DejaVu Sans Mono")
+            size = e["height"] * s * pt_per_mm / CAP_EM
+            path = fonts.get(e["text"])
+            shown = annotate._clean_text(e["text"]) if any(ord(ch) >= 128 or ch in "\r\x0b\x0c\x1c\x1d\x1e"
+                                                           for ch in e["text"]) else e["text"]   # R123_FONT-2
+            if path is None:
+                ax.text(e["at"][0], e["at"][1], shown, fontsize=size, ha=ha, va="baseline",
+                        rotation=e.get("angle", 0.0), rotation_mode="anchor", color=color, family=_RASTER_FAMILY)
+            else:
+                ax.text(e["at"][0], e["at"][1], shown, ha=ha, va="baseline", rotation=e.get("angle", 0.0),
+                        rotation_mode="anchor", color=color,
+                        fontproperties=font_manager.FontProperties(fname=path, size=size))
     canvas.draw()
     img = np.asarray(canvas.buffer_rgba())[:, :, :3].copy()
     return img

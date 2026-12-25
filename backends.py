@@ -152,7 +152,11 @@ DOCS: dict[str, str] = {
         "異なる(近似的に Frangi の代替として使える)。\n\n"
         "HALCON の `lines_gauss` に相当(近似)。a, b は未使用 —— スケールは "
         "``sigmas=range(1, 4)`` に固定。sk_frangi / sk_meijering と 3 兄弟で、同じ入力"
-        "に対する応答の違いを見比べる目的で並べてある。"
+        "に対する応答の違いを見比べる目的で並べてある。\n\n"
+        "暗い線(``black_ridges=True``)に反応する。明るい線を探すときは先に ``invert`` で"
+        "反転する。線の無い所は 0。skimage の ``filters.hessian`` はそこを 1 で返すので、"
+        "そのまま表示すると線が黒、地が白になる。ここではその 1 を 0 に置き換えてから"
+        "正規化する(1.3.3 までは置き換えていなかった)。"
     ),
     "sk_dog": (
         "DoG(Difference of Gaussians、ガウス差分)フィルタ。2 つの異なる σ でぼかした"
@@ -168,7 +172,8 @@ DOCS: dict[str, str] = {
         "空間周波数・方向を持つテクスチャに強く反応する古典的な特徴抽出器。\n\n"
         "HALCON の `gen_gabor`(Generate a Gabor filter.)に相当(近似。カーネル生成"
         "ではなく畳み込み結果を返す)。実装は ``filters.gabor(v, frequency=0.1+0.3*a)`` "
-        "の実部(戻り値の 1 番目、虚部は捨てている)を絶対値化して正規化したもの —— "
+        "の実部(戻り値の 1 番目、虚部は捨てている)から、カーネルの和が 0 になるように"
+        "平均ぶんを除いた応答を絶対値化して正規化したもの(一様な明るさには反応しない)。"
         "a は周波数を 0.1〜0.4 に振る。方向 ``theta`` は既定の 0(水平方向のしま模様に"
         "最も反応)に固定されており、b は未使用。方向を振りたい場合は本 op では"
         "できないので注意。"
@@ -832,6 +837,53 @@ DOCS: dict[str, str] = {
 }
 
 
+def _hessian_response(v):
+    """``skimage.filters.hessian`` with 0, not 1, where there is no ridge.
+
+    skimage computes a Frangi response and then writes 1 into every pixel whose response is not positive, so its
+    largest value means "nothing here". A real response stays below 1."""
+    from skimage import filters
+    y = np.asarray(filters.hessian(v, sigmas=range(1, 4)), np.float64)
+    return np.where(y >= 1.0, 0.0, y)
+
+
+def _gabor_real(filters, v, frequency):
+    """Convolution with the real Gabor kernel of ``skimage`` less its mean, the mirrored border laid out in the array.
+
+    skimage's kernel does not sum to zero (0.3 % is left at frequency 0.25), so an even brightness gave a small
+    response, which the normalisation then raised to full strength. The remainder is taken off in the shape of the
+    kernel's Gaussian envelope.
+
+    On an image much smaller than the kernel the convolution's own border handling gave values that changed from one
+    process to the next (up to 0.88 on a 2 x 2 image). ``np.pad(mode="symmetric")`` is the same border (half-sample
+    symmetric, repeated as often as needed).
+    """
+    v = np.asarray(v)
+    from scipy import ndimage
+    g = filters.gabor_kernel(frequency=frequency)
+    k, env = np.real(g), np.abs(g)
+    k = k - env * (k.sum() / env.sum())
+    ry, rx = (n // 2 for n in k.shape)
+    p = np.pad(v, ((ry, ry), (rx, rx)), mode="symmetric")
+    return ndimage.convolve(p, k, mode="reflect")[ry:ry + v.shape[0], rx:rx + v.shape[1]]
+
+
+def _tv_bregman(restoration, v, weight):
+    """``skimage.restoration.denoise_tv_bregman`` for an image with a side of 1 too.
+
+    scikit-image mirrors the border about the edge pixel, which needs a second pixel: with a side of 1 it read outside
+    the image (another answer, or NaN, in another process), and it dropped the axis. A side of 1 is repeated to 3 and
+    the middle taken. Other images go to scikit-image as they are.
+    """
+    v = np.asarray(v)
+    h, w = v.shape[:2]
+    if h > 1 and w > 1:
+        return restoration.denoise_tv_bregman(v, weight=weight)
+    ry, rx = (3 if h == 1 else 1), (3 if w == 1 else 1)
+    out = restoration.denoise_tv_bregman(np.repeat(np.repeat(v, ry, axis=0), rx, axis=1), weight=weight)
+    return np.reshape(out, (h * ry, w * rx))[ry // 2:ry // 2 + h, rx // 2:rx // 2 + w]
+
+
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
     ops_out = []
 
@@ -886,11 +938,11 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_meijering", "texture", "lines_gauss", IMAGE, IMAGE,
              lambda v, a, b: norm(filters.meijering(v, sigmas=range(1, 4)))),
             ("sk_hessian", "texture", "lines_gauss", IMAGE, IMAGE,
-             lambda v, a, b: norm(filters.hessian(v, sigmas=range(1, 4)))),
+             lambda v, a, b: norm(_hessian_response(v))),
             ("sk_dog", "edges", "diff_of_gauss", IMAGE, IMAGE,
              lambda v, a, b: norm(np.abs(filters.difference_of_gaussians(v, 1.0, 1.0 + 3.0 * a)))),
             ("sk_gabor", "texture", "gen_gabor", IMAGE, IMAGE,
-             lambda v, a, b: norm(np.abs(filters.gabor(v, frequency=0.1 + 0.3 * a)[0]))),
+             lambda v, a, b: norm(np.abs(_gabor_real(filters, v, 0.1 + 0.3 * a)))),
             ("sk_butterworth", "frequency", "", IMAGE, IMAGE,
              lambda v, a, b: np.clip(filters.butterworth(v, cutoff_frequency_ratio=0.05 + 0.3 * a), 0, 1)),
             ("sk_tv", "smoothing", "", IMAGE, IMAGE,
@@ -960,10 +1012,13 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                                                          gain=0.5 + 1.5 * a), 0, 1)),
             ("sk_rolling_ball", "smoothing", "", IMAGE, IMAGE,
              lambda v, a, b: np.clip(v - restoration.rolling_ball(v, radius=5 + int(a * 20)), 0, 1)),
+            # R135 NLM-SHAPE: scikit-image drops an axis of length 1 (a 1 x 31 image
+            # came back as (31,), a 1 x 1 image as ()). Give back the input's shape.
             ("sk_nlm", "smoothing", "", IMAGE, IMAGE,
-             lambda v, a, b: restoration.denoise_nl_means(v, patch_size=5, h=0.02 + 0.2 * a)),
+             lambda v, a, b: np.reshape(
+                 restoration.denoise_nl_means(v, patch_size=5, h=0.02 + 0.2 * a), np.shape(v))),
             ("sk_tv_bregman", "smoothing", "", IMAGE, IMAGE,
-             lambda v, a, b: np.clip(restoration.denoise_tv_bregman(v, weight=1.0 + 8.0 * a), 0, 1)),
+             lambda v, a, b: np.clip(_tv_bregman(restoration, v, 1.0 + 8.0 * a), 0, 1)),
             ("sk_swirl", "geometry", "polar_trans_image", IMAGE, IMAGE,
              lambda v, a, b: np.clip(transform.swirl(v, strength=1 + 4 * a, radius=30), 0, 1)),
             ("sk_area_opening", "morphology", "", IMAGE, IMAGE,

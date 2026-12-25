@@ -29,7 +29,7 @@ SAME = {"centre": "center", "middle": "center", "fullscreen": "full", "full-scre
 #: No window is made smaller than this (pixels at 100 % scaling): the buttons would no longer fit.
 MIN_SIZE = (280, 200)
 #: Wanted outer size of a new window besides its picture (frame, title, status line), pixels at 100 %.
-CHROME = (22, 140)
+CHROME = (22, 170)
 #: A side of the terminal has room when a window of this size fits into it (pixels at 100 % scaling).
 ROOM = (480, 360)
 #: A terminal without such a side (maximized) is covered in part, but never where the person types: what opens by itself leaves this
@@ -93,6 +93,7 @@ def main_screen(screens):
 
 
 def _overlap(a, b):
+    """The area that two rectangles have in common."""
     width = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
     height = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
     return width * height if width > 0 and height > 0 else 0
@@ -178,7 +179,8 @@ def with_terminal(screens, terminal, content=None, near=()):
 
     The person types there, so it stays readable. Another screen takes the pictures (``"prefer"``). On the screen of the terminal
     three keys are added: ``"words"`` = the area in which words, fractions and tiles count, ``"alone"`` = the area for windows without
-    a place, ``"asked"`` = the words that mean the whole screen all the same. The areas are the side of the terminal on which a picture
+    a place, ``"spare"`` = the screen above the last lines of the terminal, for when windows that must stay fill the other areas,
+    ``"asked"`` = the words that mean the whole screen all the same. The areas are the side of the terminal on which a picture
     of *content* = (width, height) is seen largest; the side where the windows *near* (rectangles) stand already comes first. Where no
     side has room for a window, "alone" is the right part of the screen, above the last lines of the terminal.
     """
@@ -194,13 +196,14 @@ def with_terminal(screens, terminal, content=None, near=()):
     fits = {name: part for name, part in sides(own["free"], terminal).items()
             if part[2] >= ROOM[0] * scale and part[3] >= ROOM[1] * scale}
     own["terminal"] = [int(v) for v in terminal]
+    height = int(min(fh * (1 - KEEP_BELOW), terminal[1] + terminal[3] - fh * KEEP_BELOW - fy))
+    if height < ROOM[1] * scale:                                 # a flat terminal at the upper edge
+        height = int(fh * (1 - KEEP_BELOW))
+    own["spare"] = [fx, fy, fw, height]
     if fits:
         side = max(fits, key=lambda name: (sum(_overlap(rect, fits[name]) for rect in near), seen(content, fits[name][2:], scale)))
         own.update(side=side, words=fits[side], alone=fits[side], asked=("full",))
         return result
-    height = int(min(fh * (1 - KEEP_BELOW), terminal[1] + terminal[3] - fh * KEEP_BELOW - fy))
-    if height < ROOM[1] * scale:                                 # a flat terminal at the upper edge
-        height = int(fh * (1 - KEEP_BELOW))
     left = fx + round(fw * KEEP_LEFT)
     own.update(side="over", words=[fx, fy, fw, height], alone=[left, fy, fx + fw - left, height], asked=("full", "center"))
     return result
@@ -229,8 +232,9 @@ def mostly(rect, area):
     return 2 * _overlap(rect, area) >= rect[2] * rect[3]
 
 
-def empty_part(area, taken, content=None, scale=1.0):
-    """The part of *area* that covers no window in *taken* and shows a picture of *content* largest; ``None`` when none has room."""
+def empty_part(area, taken, content=None, scale=1.0, least=ROOM):
+    """The part of *area* that covers no window in *taken* and shows a picture of *content* largest; ``None`` when none has room
+    (*least* = smallest width and height at 100 % scaling)."""
     x, y, width, height = area
     taken = [r for r in taken if _overlap(area, r)]
     if not taken:
@@ -239,10 +243,21 @@ def empty_part(area, taken, content=None, scale=1.0):
         return None
     xs = sorted({x, x + width} | {v for r in taken for v in (r[0], r[0] + r[2]) if x < v < x + width})
     ys = sorted({y, y + height} | {v for r in taken for v in (r[1], r[1] + r[3]) if y < v < y + height})
-    parts = [[a, b, c - a, d - b] for i, a in enumerate(xs) for c in xs[i + 1:] if c - a >= ROOM[0] * scale
-             for j, b in enumerate(ys) for d in ys[j + 1:] if d - b >= ROOM[1] * scale]
+    parts = [[a, b, c - a, d - b] for i, a in enumerate(xs) for c in xs[i + 1:] if c - a >= least[0] * scale
+             for j, b in enumerate(ys) for d in ys[j + 1:] if d - b >= least[1] * scale]
     parts = [p for p in parts if not any(_overlap(p, r) for r in taken)]
     return max(parts, key=lambda p: (seen(content, p[2:], scale), p[0]), default=None)
+
+
+def _beside(count, areas, keep, scale=1.0):
+    """*count* rectangles side by side in the first of *areas* that has room for them beside the windows *keep*; ``None`` when none has."""
+    for least in (ROOM, MIN_SIZE):
+        for area in areas:
+            part = empty_part(area, keep, None, scale, least)
+            found = tiles(count, {"free": part}) if part else []
+            if found and all(r[2] >= least[0] * scale and r[3] >= least[1] * scale for r in found):
+                return found
+    return None
 
 
 def stepped(area, taken, scale=1.0):
@@ -259,7 +274,7 @@ def wanted_size(content, screen):
     """
     fw, fh = screen["free"][2:]
     scale = float(screen.get("scaling") or 1.0)
-    most = (fw * 0.46, fh * 0.76)
+    most = (fw * 0.46, min(fh, fh * 0.76 + 30 * scale))          # 30: the row with the buttons takes nothing from the picture
     if not content or content[0] <= 0 or content[1] <= 0:
         return int(min(640 * scale, most[0])), int(min(520 * scale, most[1]))
     chrome = CHROME[0] * scale, CHROME[1] * scale

@@ -603,7 +603,7 @@ def lens_apply_solves(system=None) -> dict:
 
 def _rebuild(system, surfaces):
     return RT.lens_system(surfaces, stop=system["stop"], object_mm=system["object_mm"],
-                          wavelength_um=system["wavelength_um"], index_object=system["index_object"],
+                          wavelength_um=system["wavelength_um"], index_object=RT._object_medium(system),
                           image_mm=system["image_mm"], field=system["field"], aim=system.get("aim", "paraxial"),
                           vignetting=system.get("vignetting"), **RT._system_extras(system))
 
@@ -858,7 +858,7 @@ def lens_image_surface(system=None, R: float | str = INF, k: float = 0.0) -> dic
     extras.pop("image_R", None)
     extras.pop("image_k", None)
     return RT.lens_system([dict(s) for s in res["surfaces"]], stop=res["stop"], object_mm=res["object_mm"],
-                          wavelength_um=res["wavelength_um"], index_object=res["index_object"],
+                          wavelength_um=res["wavelength_um"], index_object=RT._object_medium(res),
                           image_mm=res["image_mm"], field=res["field"], aim=res.get("aim", "paraxial"),
                           vignetting=res.get("vignetting"), image_R=R, image_k=k, **extras)
 

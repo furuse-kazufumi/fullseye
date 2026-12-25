@@ -155,6 +155,7 @@ import watermedia
 import watervision
 import omni360
 import lensglobal
+import lensstart
 import lensmerit
 import lensrender
 import lenstol
@@ -165,6 +166,7 @@ import moirealign
 import gratinginterf
 import telecentric
 import optdraw
+import lensfiledraw
 import raytrace3d
 import linescan
 import pixelshift
@@ -173,9 +175,10 @@ import itof
 import photoelastic
 import fourierptycho
 
-_MOD = {"optics": optics, "raytrace": raytrace, "lensimage": lensimage, "cavityoptics": cavityoptics, "materials": materials, "spectralrad": spectralrad, "chromconf": chromconf, "gratingspec": gratingspec, "gratinginterf": gratinginterf, "fiberoptics": fiberoptics, "temsim": temsim, "lensfile": lensfile, "lensconfig": lensconfig, "lockin": lockin, "watermedia": watermedia, "watervision": watervision, "omni360": omni360, "lensglobal": lensglobal, "lensmerit": lensmerit, "lensrender": lensrender, "lenstol": lenstol, "plenoptic": plenoptic, "lenssolve": lenssolve, "filmoptics": filmoptics, "moirealign": moirealign,
+_MOD = {"optics": optics, "raytrace": raytrace, "lensimage": lensimage, "cavityoptics": cavityoptics, "materials": materials, "spectralrad": spectralrad, "chromconf": chromconf, "gratingspec": gratingspec, "gratinginterf": gratinginterf, "fiberoptics": fiberoptics, "temsim": temsim, "lensfile": lensfile, "lensconfig": lensconfig, "lockin": lockin, "watermedia": watermedia, "watervision": watervision, "omni360": omni360, "lensglobal": lensglobal, "lensstart": lensstart, "lensmerit": lensmerit, "lensrender": lensrender, "lenstol": lenstol, "plenoptic": plenoptic, "lenssolve": lenssolve, "filmoptics": filmoptics, "moirealign": moirealign,
         "telecentric": telecentric,
         "optdraw": optdraw,
+        "lensfiledraw": lensfiledraw,
         "raytrace3d": raytrace3d,
         "photoelastic": photoelastic,
         "linescan": linescan,
@@ -666,6 +669,10 @@ _CATALOG = {
         ("lens_substitute_glasses", "lensglobal", ["table"], "table"),
         ("lens_global_search", "lensglobal", ["table"], "table"),
     ],
+    "lensstart": [  # 設計の入口(lensstart、2026-12-25): 要求(センサ・視野・作動距離・細部)→ 近軸の数値と「設計が要るか、市販で足りるか」。
+        # 光学の式は optics / visiondesign をそのまま使う。★fail-closed: 足りない値・矛盾する 2 つの値は名指しの ValueError。
+        ("lens_design_start", "lensstart", [], "table"),
+    ],
     "lensmerit": [  # オペランド表のマージン関数と、それを最小化する最適化(lensmerit、2026-10-19)。行 = 目標・重み・片側の境界。
         # lensopt の変数・LM をそのまま使い、硝材を変数にできる(離散の外側ループ)。★fail-closed: 未知のオペランド・足りない/余計な引数・
         # 範囲外の添字・有限でない値・重みが全部 0 の表は ValueError。
@@ -831,6 +838,8 @@ _CATALOG = {
         ("dxf_entities", "optdraw", ["text"], "table"),
         # 2026-10-15: 折り返した系の断面図・設置図(raytrace3d の系の大域の配置を子午面に投影)
         ("noncoaxial_drawing", "optdraw", ["table"], "table"),
+        # 2026-12-24: .zmx のファイルから図まで 1 回で(lensfile.lens_file_read → 断面図・折り返した系・製作図)
+        ("lens_file_drawing", "lensfiledraw", [], "table"),
     ],
     "noncoaxial": [  # 非共軸の光学系(raytrace3d、2026-10-15): 座標の切り替え・折り返しミラー・半透鏡・傾いた平板・
         # シャインプルーフ・ゴースト。系は印つきの dict(kind "noncoaxial_system"、table)。raytrace.lens_system の処方も受ける。

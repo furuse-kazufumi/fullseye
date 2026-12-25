@@ -12,8 +12,8 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/tan_image.inputs.jpg">tan_image: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>对像素值取正切（tangent）的逐点变换。相当于 HALCON 的 <code style="color:#22d3bf">tan_image</code>（计算图像的正切），但归一化约定不同，属于一种近似。</p>
-<p>实现中先把 x 裁剪到 [0,1],将 (x-0.5) 映射到 ±0.45π 的范围后取 tan,再用 signed01(把带符号的值映射到 [0,1],0.5 对应 0)映射回来。a, b 未使用。由于角度范围限制在 ±0.45π,不会达到 tan 的发散(±90° 附近)。在中间亮度附近斜率最大,可用于针对想要增强对比度的局部频带。</p>
+<p>对像素值取正切（tangent）的变换。相当于 HALCON 的 <code style="color:#22d3bf">tan_image</code>（计算图像的正切），但归一化约定不同，属于一种近似。</p>
+<p>实现中先把 x 裁剪到 [0,1],将 (x-0.5) 映射到 ±0.45π 的范围后取 tan,再用 signed01(把带符号的值映射到 [0,1],0.5 对应 0)映射回来。a, b 未使用。由于角度范围限制在 ±0.45π,不会达到 tan 的发散(±90° 附近)。在中间亮度附近斜率最大,可用于针对想要增强对比度的局部频带。signed01 会除以图像内的最大绝对值，因此同一像素值在不同图像中输出可能不同（并非逐点变换）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_gray_arith">gallery2d_gray_arith 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

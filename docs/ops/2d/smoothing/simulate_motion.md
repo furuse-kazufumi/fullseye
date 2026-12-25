@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_smoothing_rank]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # simulate_motion — 2D `smoothing` op
@@ -40,7 +40,8 @@ version: 1.3.3  # fullseye lib version this note was generated for
 ## 使い方
 
 線形の動きぼけ(モーションブラー)をシミュレートする。角度
-``π*a``(0〜180°)方向に長さ ``5+10*b`` 画素の線分カーネルを作り畳み込む。
+``π*a``(0〜180°)方向に長さ ``5+10*b`` 画素の線分カーネルを作り畳み込む(長さは 5・7・…・15 の
+奇数にそろえ、偶数なら 1 足す。画像の位置はずれない)。
 HALCON の ``simulate_motion``（Simulation of (linearly) motion blur.）に
 相当。
 

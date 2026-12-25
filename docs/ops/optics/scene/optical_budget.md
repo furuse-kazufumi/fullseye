@@ -5,10 +5,10 @@ category: scene
 in: 
 out: table
 gpu: なし
-examples: [vision_layout_from_catalog]
+examples: [lens_design_start, vision_layout_from_catalog]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # optical_budget — OPTICS `scene` op
@@ -73,6 +73,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [lens_design_start](../../../../examples/lens_design_start.py) — `py -3.11 examples/lens_design_start.py`
 - [vision_layout_from_catalog](../../../../examples/vision_layout_from_catalog.py) — `py -3.11 examples/vision_layout_from_catalog.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)

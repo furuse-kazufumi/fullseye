@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_lens_file_roundtrip, poc_noncoaxial_optics, poc_optics_drawings]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # drawing_raster — OPTICS `drawing` op
@@ -24,6 +24,11 @@ version: 1.3.3  # fullseye lib version this note was generated for
 縮尺どおりの紙の大きさ(``frame`` × ``scale``)で描くので、*dpi* = 25.4 なら 1 画素 = 紙の 1 mm。線の太さは
 層の紙の mm、一点鎖線と破線も層どおり。PNG に保存するなら ``imgio`` か PIL で書く。matplotlib が無ければ
 ImportError(``pip install matplotlib``)。
+
+文字は matplotlib に同梱の DejaVu Sans Mono で描く。その字に無い文字(日本語の題名など)は、``annotate`` の
+フォントの候補から字が全部あるフォントを選んで描く。どのフォントにも全部は無い文字と、組版の要る文字
+(デーヴァナーガリー・ヘブライ文字・タイ文字など。matplotlib は字を並べ替えない)は DejaVu Sans Mono のまま描き、
+無い字は箱になって matplotlib が警告する(``Glyph ... missing from font``)。正しい字が要る図は drawing_svg で書く。
 
 ## ファミリ共通の入力契約(fail-closed)
 

@@ -150,6 +150,9 @@ _UNIT_BY_SUFFIX = (
 #: 値は (モジュール, 属性) で、実体は import 時ではなく参照時に解決する
 #: (循環 import を避け、任意依存が無い環境でも opassist 自体は読める)。
 _CHOICE_SOURCES = {
+    ("lens_design_start", "sensor_format"): ("lensstart", "SENSOR_FORMATS"),
+    ("lens_design_start", "mount"): ("lensstart", "MOUNTS"),
+    ("lens_design_start", "distance_from"): ("lensstart", "DISTANCE_FROM"),
     ("metal_optical_constants", "metal"): ("glassmirror", "MEASURED_METALS"),
     ("metal_mirror_rgb", "metal"): ("glassmirror", "MEASURED_METALS"),
     ("finish_shade", "metal"): ("glassmirror", "METALS"),
@@ -332,6 +335,7 @@ _SEQ_ROLE_BY_NAME = {
     "rgb": ("rgb", ("R", "G", "B")), "background": ("rgb", ("R", "G", "B")),
     "size": ("shape", ("H", "W")), "shape": ("shape", ("H", "W")),
     "resolution": ("shape", ("H", "W")),
+    "sensor_mm": ("shape", ("W", "H")), "sensor_px": ("shape", ("W", "H")),
     "bounds": ("bounds", None), "extent": ("bounds", None), "range": ("range", ("min", "max")),
     "orders": ("list_int", None), "angles_deg": ("list_number", None),
     "wavelength_nm": ("list_number", None), "sigmas": ("list_number", None),
@@ -559,6 +563,7 @@ _TEXT_PARAM_KINDS = {
     ("surface_reflectance", "coating"): "text_or_list",
     ("ghost_analysis", "coatings"): "text_or_list",
     ("ghost_image", "coatings"): "text_or_list",
+    **{("lens_file_drawing", name): "text" for name in ("source", "title", "path")},
 }
 
 

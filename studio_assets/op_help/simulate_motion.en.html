@@ -14,7 +14,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/simulate_motion.inputs.jpg">simulate_motion: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>Simulates linear motion blur. Creates a line-segment kernel of length <code style="color:#22d3bf">5+10*b</code> pixels in the direction of angle <code style="color:#22d3bf">pi*a</code> (0-180 degrees) and convolves it. Equivalent to HALCON&#x27;s <code style="color:#22d3bf">simulate_motion</code> (Simulation of (linearly) motion blur.).</p>
+<p>Simulates linear motion blur. Creates a line-segment kernel of length <code style="color:#22d3bf">5+10*b</code> pixels in the direction of angle <code style="color:#22d3bf">pi*a</code> (0-180 degrees) and convolves it. Equivalent to HALCON&#x27;s <code style="color:#22d3bf">simulate_motion</code> (Simulation of (linearly) motion blur.). The length is rounded to the odd numbers 5, 7, ..., 15 (an even length gets 1 added), so the position of the image does not shift.</p>
 <p><code style="color:#22d3bf">a</code> sweeps the direction angle of the motion blur, and <code style="color:#22d3bf">b</code> its length. Both are used.</p>
 <p><b>Border handling</b>: mirror repeating the edge pixel (d c b a | a b c d — scipy&#x27;s default <code style="color:#22d3bf">reflect</code>) (measured; <code style="color:#22d3bf">tools/impl2/border_probe.py</code>).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>

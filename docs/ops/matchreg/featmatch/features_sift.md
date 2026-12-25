@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_part_locate_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # features_sift — MATCHREG `featmatch` op
@@ -57,7 +57,7 @@ Raises:
     ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外 / ``n_scales`` が
         画像から決めた安全上限を超える。
 
-経路 / Route: 1.3.0 から 1.3.3 の PyPI 版ではコアを配布せず、Python で実行します。 native 経路は後の版の予定です。 The 1.3.0 PyPI distribution uses Python. So do 1.3.1 to 1.3.3. Native routing is planned for a later release.
+経路 / Route: 1.3.0 から 1.3.4 の PyPI 版ではコアを配布せず、Python で実行します。 native 経路は後の版の予定です。 The 1.3.0 PyPI distribution uses Python. So do 1.3.1 to 1.3.4. Native routing is planned for a later release.
 
 ## 詳しい使い方ガイド
 

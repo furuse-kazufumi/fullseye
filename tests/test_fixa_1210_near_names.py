@@ -21,6 +21,14 @@ from fullseye.mcp.server import ArgError, _resolve_op
 _OP_FIND_129_TOP3 = json.loads(
     (Path(__file__).parent / "data" / "op_find_129_top3.json").read_text(encoding="utf-8")
 )
+# 1.3.4 corrected descriptions, and two neighbours moved; the exact name is still first. The measured table stays as it is.
+# 1.3.4 で説明文を直したため隣が動いた 2 件。測った表は書き換えず、理由をここに書く。
+_OP_FIND_129_TOP3.update({
+    # robinson_dir (the same task with another mask) now stands before kirsch_plate_stress (mechanics)
+    "kirsch_dir": ["kirsch_dir", "robinson_dir", "kirsch_plate_stress"],
+    # r3_region_features (it returns the compactness of 3-D regions) ties with sg_slic_superpixels
+    "compactness": ["compactness", "compactness_xld", "r3_region_features"],
+})
 
 # Missing optional families may be filtered only when their backend is unavailable.
 # optional 族を表から外してよいのは、その backend が本当に無い時だけ。

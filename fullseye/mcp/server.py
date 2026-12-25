@@ -176,8 +176,8 @@ _SHOW_ARGS = {"show": _SHOW,
               "place": {"type": "string", "maxLength": 80, "description": "見せる窓の場所(left、right など)"}}
 _SCREEN = {"type": "integer", "minimum": 1, "description": "画面の番号(fullseye_windows の一覧に出る)"}
 _ZOOM = {"type": "string", "maxLength": 20, "description": "fit(全体)、1:1(実寸)、または倍率(4 など)"}
-_AT = {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2,
-       "description": "窓の中央に置く画素 [x, y]"}
+_AT = {"oneOf": [{"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}, {"type": "string", "enum": ["here"]}],
+       "description": "窓の中央に置く画素 [x, y]、または \"here\"(人が印を付けた所)"}
 _AREA = {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4,
          "description": "窓いっぱいに見せる範囲 [x, y, 幅, 高さ](画素)"}
 #: 段(stage)の引数の 1 行の説明(fullseye_pipeline と fullseye_validate_pipeline で同じ)。★2026-11-13(報告 7)
@@ -401,14 +401,15 @@ TOOLS: dict[str, dict] = {
     "fullseye_windows": {
         "description": (
             "出した窓を調べる・動かす・並べる・閉じる(list, place, front, tile, zoom, save, close)。"
-            "action を省くと一覧: 番号 W1 と名前、中身、場所と大きさ、倍率、人が印を付けた所、画面の大きさ。"
+            "action を省くと一覧: 番号 W1 と名前、中身、場所と大きさ、倍率、人が印を付けた所(marked。人の「ここ」)、画面の大きさ。"
             "close は window の 1 枚、window=\"all\" で全部。tile は全部を横に並べる。front は隠れた窓を前に出す。save は窓の絵を path に書く。"
-            "copy(クリップボードへ)は人に頼まれた時だけ。新しい窓は fullseye_show が開く。"),
+            "ピン留めした窓(pinned)は絵だけ替わり、動かず閉じない。外す・閉じるは人だけ。"
+            "pin、front の on(いつも手前)、copy(クリップボードへ)は人に頼まれた時だけ。新しい窓は fullseye_show が開く。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {"type": "string",
-                           "enum": ["list", "place", "front", "tile", "zoom", "copy", "save", "rename", "close"]},
+                           "enum": ["list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close"]},
                 "window": {"type": "string", "maxLength": 80,
                            "description": "番号(W2)、名前、題の一部、または all。窓が 1 枚だけなら省ける。"
                                           "rename で client とすると、この会話の名前(窓の題の先頭)を変える"},
@@ -417,6 +418,7 @@ TOOLS: dict[str, dict] = {
                 "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png)"},
                 "what": {"type": "string", "enum": ["picture", "visible", "value"],
                          "description": "copy の中身: 絵の全体、見えている所、印の画素の位置と値"},
+                "on": {"type": "boolean", "description": "front: true でいつも手前、false でやめる"},
             },
             "additionalProperties": False,
         },
@@ -456,6 +458,8 @@ TOOLS: dict[str, dict] = {
                 "allow_degraded": {"type": "boolean"},
                 "device": {"type":"string","enum":["auto","cpu","cuda"]},
                 "parity_check": {"type":"boolean"},
+                "channel_mode": {"type":"string","enum":["split"], "description": (
+                    "color ハンドルに灰色用の op を掛ける: 色ごとに別々に走らせる(画像は重ね、数は [R, G, B])")},
                 "vision": _VISION,
                 **_SHOW_ARGS,
             },
@@ -2256,6 +2260,9 @@ def _sort_mismatch_fixes(actual: str, expected: str) -> list[dict]:
     if cached is not None:
         return [dict(item) for item in cached]
     fixes = []
+    if actual == "color" and expected == "image":
+        fixes.append({"kind":"channel_mode", "tool":"fullseye_apply",
+                      "call":"fullseye_apply(op=..., handle=..., channel_mode='split')"})
     if actual == "image" and expected == "region":
         # The common image→region recipes are more useful than a generic
         # graph walk for object-counting requests. Keep both measured
@@ -2914,7 +2921,7 @@ def _reemit_redacted_fallback_warnings(records, roots):
             pass
 
 
-def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, roots=()):
+def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, roots=(), channel_mode=None):
     """1 op を走らせる。strict で失敗したら (None, degraded, err)。"""
     import backend_safe
     import fullseye
@@ -2939,7 +2946,7 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
 
             warnings.showwarning = capture_warning
             out = fullseye.apply(arr, op.name, ka, kb, device=device,
-                                on_error=("fallback" if allow else "raise"))
+                                on_error=("fallback" if allow else "raise"), channel_mode=channel_mode)
     except Exception as exc:                                    # noqa: BLE001
         _reemit_redacted_fallback_warnings(warning_records, roots)
         degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
@@ -2953,13 +2960,14 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
 
 
 def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow: bool, *,
-           vision: str, thumb_allowed: bool, tag: str, device: str = "cpu"):
+           vision: str, thumb_allowed: bool, tag: str, device: str = "cpu", channel_mode: str | None = None):
     """apply 1 段ぶん: 記録(数値 + 判定 + 劣化台帳)と、必要なら小図。
     返り値 = (record, links, out_meta | None, out_value)。out_meta は配列のときだけ。"""
     import numpy as np
     import ops
-    out, degraded, err = _run_op(arr, op, ka, kb, allow, device=device, roots=store.roots)
-    out_sort = _out_sort(op, meta.get("sort"))
+    out, degraded, err = _run_op(arr, op, ka, kb, allow, device=device, roots=store.roots, channel_mode=channel_mode)
+    split = channel_mode is not None and meta.get("sort") in _COLOUR_SORTS
+    out_sort = meta["sort"] if split and op.out_sort == "image" else _out_sort(op, meta.get("sort"))
     rec: dict = {"op": op.name, "a": ka, "b": kb, "handle_in": meta.get("handle"),
                  "in_sort": op.in_sort, "out_sort": out_sort,
                  "degraded": degraded, "strict": not allow}
@@ -2967,13 +2975,14 @@ def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow:
         rec["error"] = err
         return rec, [], None, None
     _enforce_pixel_limit(out, "op %s" % op.name)
-    st = stats_of(out)
+    st = stats_of(np.asarray(out) if split else out)             # split: one number per channel is a list
     vd = verdict_of(st, op_name=op.name, out_sort=out_sort)
     if degraded:
         vd = dict(vd, escalate=True,
                   reasons=vd["reasons"] + ["劣化 %d 件(degraded を見ること)" % len(degraded)])
     rec.update({"stats": st, **vd})
-    prov = list(meta.get("provenance", [])) + [{"apply": op.name, "a": ka, "b": kb}]
+    prov = list(meta.get("provenance", [])) + [
+        {"apply": op.name, "a": ka, "b": kb, **({"channel_mode": channel_mode} if channel_mode else {})}]
     links: list[dict] = []
     m2 = None
     if isinstance(out, np.ndarray):
@@ -2988,7 +2997,7 @@ def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow:
         m2 = {"handle": None, "sort": out_sort, "provenance": prov}   # 連鎖用の疑似メタ
     else:
         rec["handle"] = None
-        rec["value"] = st.get("value")
+        rec["value"] = [float(v) for v in out] if split else st.get("value")
     return rec, links, m2, out
 
 
@@ -3259,7 +3268,7 @@ def _apply_isolated(a: dict, edge: dict, cat: Catalog, store: HandleStore, *,
     """台帳 op(隔離して走る物)の fullseye_apply: 1 段の fullseye_pipeline と同じ経路・同じ検査で走らせる。"""
     if a.get("device") not in (None, "cpu", "auto"):
         raise ArgError("%s runs in the MCP op worker on the CPU only; omit device or pass \"cpu\"" % edge["op"])
-    for key in ("a", "b", "allow_degraded", "parity_check"):
+    for key in ("a", "b", "allow_degraded", "parity_check", "channel_mode"):
         if key in a:
             raise ArgError("%s is a ledger op: use named params (%s), not %s" % (
                 edge["op"], ", ".join(r["name"] for r in edge.get("parameter_schema", [])) or "none", key))
@@ -3280,6 +3289,27 @@ def _apply_isolated(a: dict, edge: dict, cat: Catalog, store: HandleStore, *,
     if data_inputs:
         args["handle"] = a["handle"]
     return _pipeline(args, cat, store, max_structured_bytes=max_structured_bytes, course=course)
+
+
+#: ``channel_mode="split"`` が色ごとに分けるハンドルの sort。
+_COLOUR_SORTS = frozenset({"color", "rgba"})
+
+_SPLIT_LOSES_BALANCE = ("channel_mode=split ran every channel by itself, and %s scales to the range of its input or ignores "
+                        "the level: the ratios between R, G and B are lost. Do not read colour, hue or white balance from it")
+
+
+def _check_split(op, meta) -> None:
+    """``channel_mode="split"`` を MCP で受けられる組か。断るときは MCP で呼べる道を言う。"""
+    if meta["sort"] not in _COLOUR_SORTS:
+        return _check_sort(op, meta["sort"], prev="ハンドル %s" % meta["handle"])
+    if op.in_sort in _COLOUR_SORTS:
+        raise ArgError("channel_mode=split: %s is meant for colour and needs all channels together; call it without "
+                       "channel_mode" % op.name)
+    if op.in_sort not in ("image", "region", "any") or op.out_sort not in ("image", "any", "feature"):
+        raise ArgError("channel_mode=split: %s (%s -> %s) does not give one picture or one number per channel. For one channel "
+                       "at a time: fullseye_apply(op=\"access_channel\", handle=..., a=0 / 0.5 / 1) gives R / G / B as an image, "
+                       "then %s on it"
+                       % (op.name, op.in_sort, op.out_sort, op.name))
 
 
 def _apply(a: dict, cat: Catalog, store: HandleStore, *,
@@ -3308,7 +3338,11 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
         raise ArgError("fullseye_apply.handle が要る: %s は画像のハンドルを取る(fullseye_load_image などで作る。"
                        "入力の無い台帳 op だけ handle を省ける)" % op.name)
     meta, arr = store.get(a["handle"])
-    _check_sort(op, meta["sort"], prev="ハンドル %s" % meta["handle"])
+    channel_mode = a.get("channel_mode")
+    if channel_mode is None:
+        _check_sort(op, meta["sort"], prev="ハンドル %s" % meta["handle"])
+    else:
+        _check_split(op, meta)
     physical = physical_parameter_catalog().get(op.name, {})
     conflicts = sorted(name for name, spec in physical.items()
                        if name in a.get("params", {}) and spec["knob"] in a)
@@ -3321,7 +3355,8 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
                                   float(a.get("a", 0.5)), float(a.get("b", 0.5)))
     allow = bool(a.get("allow_degraded", False))
     rec, links, _, out = _stage(store, meta, arr, op, ka, kb, allow, vision=a.get("vision", "auto"),
-                                thumb_allowed=True, tag=op.name, device=a.get("device", "cpu"))
+                                thumb_allowed=True, tag=op.name, device=a.get("device", "cpu"),
+                                channel_mode=channel_mode)
     if "error" in rec:
         rec["reason"] = "execution_failed"
         rec["errors"] = [{"reason": "execution_failed", "detail": rec["error"].get("message", "")}]
@@ -3338,12 +3373,17 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
     effective = rec["acceleration"]["device"]
     # CPU 参照との照合は求められた時だけ(既定で毎回 2 回走らせると GPU の意味が無い)
     if effective == "cuda" and bool(a.get("parity_check", False)) and isinstance(out, np.ndarray):
-        cpu = fullseye.apply(arr, op.name, ka, kb, device="cpu", on_error="raise")
+        cpu = fullseye.apply(arr, op.name, ka, kb, device="cpu", on_error="raise", channel_mode=channel_mode)
         if isinstance(cpu, np.ndarray) and cpu.shape == out.shape:
             rec["acceleration"]["max_abs_diff_vs_cpu"] = float(
                 np.max(np.abs(np.asarray(out, np.float64) - np.asarray(cpu, np.float64))))
     text = _stage_text(rec)
     cautions = _unused_knob_cautions(op.name, ka, kb)
+    if channel_mode is not None:
+        import api
+        rec["channel_mode"] = channel_mode
+        if meta["sort"] in _COLOUR_SORTS and op.name in api._LEVEL_BLIND_OPS:
+            cautions.append(_SPLIT_LOSES_BALANCE % op.name)
     if cautions:
         rec["cautions"] = cautions
         text += "\n" + "\n".join(_caution_line(caution) for caution in cautions)
@@ -4198,7 +4238,7 @@ def _with_shown(result: dict, course, store: HandleStore) -> dict:
 
 def _shown_part(answer: dict) -> dict:
     """答えの ``shown``: 見せた結果。どの道具でも同じ形(dict)。"""
-    part = {k: answer[k] for k in ("shown", "reason", "window", "name", "title", "steps", "dropped", "dropped_why", "remark", "covered",
+    part = {k: answer[k] for k in ("shown", "reason", "window", "name", "title", "steps", "dropped", "dropped_why", "remark", "covered", "left_pinned",
                                    "lost", "closed_by_person", "viewer") if answer.get(k) is not None}
     if "viewer" not in part:                                    # 窓のプロセスが答えていない(画面が無い、など)
         import fullseye_view
@@ -4397,7 +4437,7 @@ def _save_path(path: str | None, store: HandleStore) -> str:
 def _windows(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
     """fullseye_windows: 窓の一覧、場所、整列、倍率、保存、名前、閉じる。"""
     import fullseye_view
-    options = {k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area", "name", "what")}
+    options = {k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area", "name", "what", "on")}
     real = _save_path(a.get("path"), store) if a.get("action") == "save" else None
     try:
         answer = fullseye_view.windows(a.get("action"), path=real, server=_myself(), **options)

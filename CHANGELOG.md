@@ -5,6 +5,334 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.4 — 2026-12-26
+
+### `lens_design_start`: from the requirements to a lens, or to the reason for a design
+
+- New op `lens_design_start`: give the camera, the field, the working distance and the smallest detail,
+  and it returns the focal length, angles, image circle, f-number, diffraction spot and depth of field,
+  and says whether an ordinary machine-vision lens is enough, a special class is needed (macro,
+  telecentric, infrared, large sensor), a design is likely, or no lens can do it. Every verdict comes
+  with reasons and numbers, and with what cannot be told without a data sheet. For a 2/3 inch camera
+  with 2448 x 2048 pixels, a part 100 mm wide at 300 mm and details of 0.1 mm, it computes 23.3 mm and
+  suggests a 25 mm lens at 321 mm. Missing values and values that contradict each other are refused by
+  name. It does not choose a design type or make a prescription; `next_steps` names the ops for that.
+  Example: `examples/lens_design_start.py`.
+
+### `lens_file_drawing`: a `.zmx` lens file straight to a drawing
+
+- New op `lens_file_drawing` (category `drawing`, module `lensfiledraw`): reads a `.zmx` file with `lens_file_read` and draws it in one call. `kind="section"` draws the meridional section with real rays of every field of the file, one colour per field (`lens_section_drawing`); a file with coordinate breaks, mirrors, tilts or decentres is drawn as a folded system (`noncoaxial_drawing`, `view` `"yz"` or `"zx"`). `kind="element"` draws the manufacturing drawing of one glass element of a coaxial file (`lens_element_drawing`). `fields` (0-based indices; a file with more than six fields needs them), `wavelength_index`, `configuration`, `format` (`"svg"` / `"dxf"` add the text) and `path` (`.svg` / `.dxf` / `.png`) choose the rest.
+- The drawing is the one the drawing op draws for the same system and fields. What the reader noted, an approximate read (`allow_partial=True`), the file's vignetting factors (not applied to the drawn rays), a coaxial field with an x component (drawn at its radial value) and a file name a DXF cannot hold are written under the drawing and in `notes` of the result.
+- An angle field with the object at a finite distance is drawn as the object point whose chief ray, aimed at the stop centre, leaves at that angle, in a folded file too (the folded drawing took the degrees as millimetres: a 3° field 200 mm away left at 0.86°). The note under the drawing gives the object point.
+- `.zar` and `.zos` files are refused with the reason (their layout is not publicly documented) and the advice to save the lens as a `.zmx` file.
+
+### Colour pictures: `channel_mode="split"` runs an operator on each channel by itself
+
+- Many operators are made for one grey picture and mix the colours of an `(H, W, 3)` array.
+  `fullseye.apply(image, "gaussian", channel_mode="split")` runs the operator on red, green and blue separately and stacks
+  the results; every channel equals the grey call on it, bit for bit. Without the argument nothing changes.
+- Numbers, tables and contours come back as a list with one entry per channel. `run_pipeline` runs the whole chain per
+  channel: `gaussian, otsu, blob_count` gives three counts. A mask as the result is refused, because three masks are not one
+  region; the message shows how to combine them. Operators meant for colour are refused too.
+- The alpha channel of an `(H, W, 4)` array is not processed and comes back unchanged. It is refused with operators that move
+  pixels, such as `rotate_image`.
+- An operator that scales by the range of its image scales each channel by itself, so **the colour balance is lost**: with
+  `sobel_mag`, channels of strength 1 : 0.5 : 0.1 come out 1 : 1 : 1.
+- It works in `apply`, `run_pipeline`, `FullseyeEngine.run` and `run_file`, loaded pipeline files, `fullseye.Pipeline.run`, the
+  commands `apply`, `pipeline` and `run` (`--channel-mode split`) and the MCP tool `fullseye_apply`, which says when the
+  colour balance is lost. Not yet in Studio, `FullseyeGraph`, `run_stepwise`, `run_cached`, `fullseye_pipeline` and the C
+  interface. A pipeline file does not store it.
+- The warning for an operator that mixes colours now names `channel_mode="split"`. `macro_edge`, which runs `sobel_mag`
+  inside, warns too (212 operators in all). No result changed.
+
+### Image windows: pin, always in front, a mark that says what it is, and no window on top of another
+
+- A pin in every window (`fullseye windows pin W1`, `W1.pinned=yes`). New pictures still come into a pinned window, but no command, Python
+  or MCP call moves, resizes or closes it, also not `windows close all` or the end of the conversation; the answer says so. Only the person
+  can unpin or close it. New windows and `windows tile` go beside it, and the next conversation of the same client goes on with it.
+- The buttons stand in a thin row of their own above the picture and no longer cover it: the tools of the picture at the left, pin and
+  "always in front" at the right. These two say ON or OFF and change their drawing. New windows are higher by this row, so the picture
+  keeps its size.
+- "Always in front" is a second switch, off at first (`fullseye windows front W1 on`, `W1.front=yes`). It never takes the keyboard.
+- A click in the picture leaves a mark. A line now says what it is: the AI knows it as "here" (`W1.marked=x,y` in the list, `at="here"` for
+  the zoom). It goes away by a click on it, Esc or Shift + click. In a picture that is shown reduced, Shift + click drew a small
+  rectangle instead of removing the mark; fixed.
+- A new window no longer opens on top of an open one (three windows, `--place right` beside a window without a place,
+  `show a.png b.png` with another window open): they share the room. A window that the person has moved or resized stays.
+- The number of a counting result (`fullseye apply blob_count window:main --show`) stands in the window, below the picture it was
+  counted in.
+- On Windows a window that had to be hidden and shown again (it did not draw, or stood on another virtual desktop) shrank to its
+  smallest size; it keeps its size now.
+
+### Defaults that changed since 1.3.3
+
+| call | 1.3.3 | now |
+|---|---|---|
+| `material_gvd`, water at 1300 nm | 0 | refused |
+| `material_gvd`, silicon at 1300 nm / 1400 nm | -333564 / 0 | refused / -1291.94 |
+| `material_gvd`, germanium at 2100 nm / 2300 nm | -10793.76 / 0 | -1307.22 / -891.21 |
+| `material_gvd`, gold at 800 nm (also silver, aluminium, copper, chromium, nickel, rhodium, titanium, tungsten) | 0 | refused |
+| `material_gvd`, platinum at 1300 nm / 1550 nm | -1118.78 / -683914.7 | 23947.64 / 51099.52 |
+| `material_gvd`, Ta2O5 at 850 nm / 1550 nm | -3335.64 / -1667.82 | -830.47 / -123.98 |
+| `material_gvd`, amorphous TiO2 at 1064 nm / 1300 nm | -591.69 / 0 | -655.39 / -312.0 |
+| `material_group_index`, germanium at 2100 nm / 2300 nm | 4.3377 / 4.2432 | 4.3226 / 4.2574 |
+| `material_group_index`, silicon at 1400 nm | 3.6300 | 3.6507 |
+| `oct_dispersion_broadening`, dispersion of silicon at 1300 nm / germanium at 2100 nm (fs²/mm) | 149635.77 / 18389.91 | 1517.17 / 3060.45 |
+| `oct_dispersion_broadening`, water at 1300 nm | 0 | refused |
+| `lens_section_drawing`, `image_height` for the fields [10, 0] of the example singlet | none | 17.63 mm |
+| `noncoaxial_drawing`, width x height of a mirror fold about two axes | 71.42 x 92.83 mm | 38.42 x 68.24 mm |
+| `noncoaxial_drawing`, an off-axis parabola | 100.00 x 89.75 mm | 99.90 x 56.50 mm |
+| `noncoaxial_drawing`, three mirrors, width | 105.66 mm | 103.42 mm |
+| `lens_section_drawing`, `noncoaxial_drawing`: names that collide | drawn over each other | moved apart (`declutter=True`) |
+| `orientation_region`: a horizontal bar / a square or a disc centred on the pixel grid | 1 / 0.25 | 0 / 0.5 |
+| `tb_bandpass` at `a = 0.5` on 1,000 samples in [0, 1], largest value | 81710 | 0.0064 |
+| `tb_lowpass` / `tb_highpass` at `a = 1`, the same signal, largest value | 930 / 4.4e9 | 0.52 / 0.39 |
+| `persistence_map`, share of non-zero pixels on a 256 x 256 photograph with 256 levels | 39 % | 56 % |
+| `rotate_img`, `rotate_image`, `rescale_img`, `zoom_image_factor`, `affine_warp` on a constant 2 x 2 / 3 x 3 image: error of the value | up to 2.9e-4 / 7.8e-5 | below 2e-16 |
+| the same ops, from 16 pixels per side: difference from 1.3.3 | | at most 1.1e-15 |
+| `hx_fit_surface1`, `hx_fit_surface2` on a constant image | a full tilt from 0 to 1 | all 0 |
+| `hx_fit_surface1` on a symmetric shape centred in the image, such as a disc | a full tilt from 0 to 1 | all 0 |
+| `tb_estimate_point_normals` / `tb_estimate_normals`, 120 points on a tilted plane: normals on one side | 86 / 63 | 120 / 120 |
+| `zero_crossing`, a vertical step from 0.2 to 0.8 | one column marked | both columns marked |
+| `sk_nlm`, `sk_tv_bregman`: shape of the result for a 1 x 31 image | (31,) | (1, 31) |
+| `sk_tv_bregman` on a constant image of 0.5, 1 x 31 | values from 0 to 1, or NaN, by the process | 0.5 |
+| `sk_gabor` on images smaller than its kernel | another answer in another process, by up to 0.88 | one answer |
+| `sk_gabor` on a uniform image | 1 everywhere | 0 |
+| `sk_hessian` where there is no line | 1 | 0 |
+| `simulate_motion` at `b = 0.5`: length of the blur, and shift of the image | 10 pixels, up to 1 pixel | 11 pixels, none |
+| `hx_gen_ellipse`, `hx_gen_rectangle2`: half widths, as a share of the frame | 5 to 25 % | 10 to 50 % |
+| `robinson_dir`: order of the eight directions | four straight ones, then four diagonal ones | round the compass in steps of 45 degrees |
+| `psf_from_opd` for an asymmetric blur such as coma | mirrored through its centre | on the side of the traced rays |
+| `smooth_contours_xld`: ends of a contour | pulled towards the top left corner | in place |
+| `xpil_find_edges`, `xpil_emboss`, `xpil_contour`: outermost pixel | the input image | the filter's result |
+
+The order in which `r2_sort_region` ranks equal areas changed as well.
+
+### Lens drawings: names find free places, and the image height is the largest field's
+
+- `lens_section_drawing` and `noncoaxial_drawing` move a name (surface number, STO, IMA, H', F') that lies over
+  another text or is crossed by a line, and draw a leader to it where it ends up far away. `declutter=False` keeps the
+  positions of 1.3.3.
+- The image height (`IMH`) of `lens_section_drawing` is that of the field with the largest absolute value, whatever the
+  order of `fields` and with an even number of rays too. 1.3.3 gave none for `fields=[10, 0]` or `rays=2`.
+- `noncoaxial_drawing` draws a mirror without an aperture over the footprint of the light and the axis ray on it, and an
+  image line where the axis ray lands. The result has `image_line` (`through_vertex`, `offset_mm`).
+- A long title is made smaller to fit the title block.
+
+### Drawn text: line breaks, direction marks and fonts
+
+- A table with CR LF line ends has rows of the right height, and a line break inside a cell makes its row taller. CR LF,
+  CR, VT, FF and the Unicode separators break a line in every text function. A marker label of several lines is centred.
+- Direction marks (LRM, RLM and others) are not drawn as boxes. A marker text that consists only of direction
+  marks is refused; 1.3.3 drew a box or refused it. A line break alone still gives an empty marker.
+- Text whose characters the first font lacks is drawn with an installed font that has all of them: Korean in `text_box`,
+  `annotate_table`, markers, paths and roads (refused by 1.3.3), Japanese and Korean titles in `drawing_raster` (boxes in
+  1.3.3).
+- Hindi, Hebrew and Thai text is drawn wherever 1.3.3 drew it: by `drawing_raster`, with a warning for each missing
+  glyph, and by the `annotate` functions when `font_path` (or the first font) has the characters. Without libraqm the
+  letters are neither reordered nor joined; `drawing_svg` leaves that to the viewer.
+
+### Material dispersion: from the formula, or refused where the table is too coarse
+
+- `material_gvd`, `material_group_index` and `oct_dispersion_broadening` (and the group index the other OCT ops use) took derivatives of the refractive index by central differences of the material's data. Where the index came from a table (rounded to three decimals and interpolated linearly), the second derivative was zero between two table points and very large across one, so the dispersion changed sign 22 times for germanium between 2.05 and 2.45 µm, 15 times for silicon between 1.37 and 1.44 µm, and the OCT dispersion of water at 1300 nm was 0.
+- Where a dispersion formula of the material covers the wavelengths, the derivatives now come from that formula (germanium from 2.0 µm, silicon from 1.357 µm). For example, `material_gvd` of germanium at 2.3 µm is now −891 ps/(nm·km) (it was 0), and the group index of germanium at 2.1 µm is 4.3226 (it was 4.3377). The refractive index itself does not change anywhere.
+- Where a formula covers the wavelength itself, it is used even when the finite-difference points reach just past the end of its range (water up to 1.129 µm, germanium from exactly 2.0 µm, silicon from 1.357 µm, in `oct_dispersion_broadening` too).
+- Where only a table covers the wavelength (a built-in table or a curve given to `material_from_curves`), a dispersion (second or third derivative) comes from a polynomial fitted to the nearby rows, with the window widened as far as the estimated error falls. It is returned only when that error is at most 10 % of the value or 2 ps/(nm·km); otherwise it is refused, and so it is when fewer than two window widths fit: each must hold at least two rows on each side and six distinct rows, and stay inside the table by 0.8 of its half-width. It is refused with a `ValueError` that gives the uncertainty and the range a formula covers. Water beyond 1.129 µm, most of silicon below 1.357 µm, germanium below 2.0 µm and most metals are refused (gold, silver, copper, chromium, titanium and nickel everywhere; platinum, aluminium and tungsten wherever their tables are too sparse). Rows that lie on a straight line (five rows or more) give 0 at every wavelength of the table when the values show no rounding (a constant curve, or a line to full precision). When the values show rounding, a line within one rounding unit gives 0 only where the error that rounding leaves is small enough, and is refused elsewhere: a curve rounded so that it steps evenly cannot be told from a straight line, so it is refused rather than given 0. This changes a result of 1.3.2, which returned D = 0 (printed as -0) for such tables. The rounding of a curve is read from its decimals and from runs of equal values in two or more places (one run, such as a table padded with a constant tail, is not read as the rounding of the whole table). A rounding that neither shows, such as float32 storage, a constant factor or a unit conversion of a rounded table without equal neighbouring values, is not seen, and such a table can still give a value near 0 (a known limit). The error estimate is a heuristic, not a bound: in a test on 240 curves sampled from six formula materials (3 to 7 decimals), 2 of 645 returned values were more than 15 % and 2 ps/(nm·km) off. The interpolated index of a table or curve does not change, and the group index (first derivative) in table ranges is computed as before.
+- A grid of wavelengths (`material_gvd(..., n_points)`) that touches a refused wavelength is refused as a whole; the message names the first refused wavelength.
+- `oct_dispersion_broadening` also takes a material record (`material_from_sellmeier`, `material_from_curves`), as the refusal suggests.
+- Materials with only a formula (fused silica, N-BK7 and the other glasses) give the same values as before.
+
+### Rotate and zoom ops: the same result on every SciPy version
+
+- `rotate_img`, `rotate_image`, `rescale_img`, `zoom_image_factor`, `zoom_region`, `affine_warp`,
+  `affine_trans_image` and `affine_trans_image_size` interpolate with a cubic spline and the border mode
+  "reflect". SciPy turns the pixels into spline coefficients first, and for that border it did so
+  inaccurately on short sides in 1.17 and exactly in 1.18, so these ops gave different results by SciPy
+  version. The coefficients now come from the exact spline equations, with only + - * /.
+- Largest change from 1.3.3 by the shorter side: 9.4e-4 at 2 pixels, 1.8e-5 at 4, 4.0e-10 at 8, 1.1e-15 from
+  16 on. `tools/spline_coef_diff.py` prints the before/after table.
+
+### `tb_lowpass`, `tb_highpass`, `tb_bandpass` and `dsp.lowpass` / `highpass` / `bandpass`: stable filters
+
+- The Butterworth filters were designed as one polynomial and run with `filtfilt`. For a narrow band or a high
+  order the polynomial loses its poles to rounding: `tb_bandpass` at `a = 1` returned values up to 1e23 for a
+  signal in [0, 1], and the number depended on the SciPy version and the CPU. The filters are now designed as
+  second-order sections and run with `sosfiltfilt`. The shortest accepted signal is the same as before.
+- `envelope_spectrum` reports `local_prominence` 0 when only the filter's rounding is left in the band (a constant
+  signal): 1.3.3 gave numbers between 2 and 70 there, with the value and the band.
+- This changes results of 1.3.2. Where the old filter was stable the outputs differ by rounding only; where it
+  was not (`tb_bandpass` from `a = 0.25`, `tb_lowpass` and `tb_highpass` from `a = 0.55` on a 100 Hz rate)
+  the old outputs were wrong. `tools/butter_sos_diff.py` prints the before/after table for every signal op.
+
+### `tb_estimate_point_normals`, `tb_estimate_normals`: flat patches get their normal sign from a fixed rule
+
+- Where the orientation test is zero but for rounding (the centroid or the viewpoint lies in the tangent plane,
+  as on a plane or a flat face), the sign came from the eigenvector that the LAPACK build returned: the same
+  plane moved or turned could flip all its normals, and one plane could get both signs. There the largest
+  component of the normal (the first within 1e-6 of the largest) is now made positive.
+- Only the sign changes, not the axis. Spheres, cylinders and other curved surfaces keep the outward (or
+  towards-the-viewpoint) rule. Single points change where a surface is locally flat: 4 or 5 of 441 on a saddle,
+  12 of 540 on a box and 48 of 240 on a floor with a wall. The rule does not mean "outward".
+- `curvature3d.shape_index` uses these normals and can change its sign on an exact plane, where it is rounding.
+
+### `hx_fit_surface1`, `hx_fit_surface2`: a flat fit gives a flat surface
+
+- Where the fitted surface is flat, it varies only by rounding, and the 0..1 normalisation stretched that into a
+  full tilt whose direction changed with the value, the size and the CPU. A fitted surface whose range is at most
+  1e-9 of its largest value (or of 1) now gives all zeros.
+- This concerns constant images, and in `hx_fit_surface1` also images that are not constant: for a symmetric shape
+  centred in the image (a disc, a square) the best plane is flat, so its result changes from a full tilt to all 0.
+  Photographs, noise and smooth gradients give the same result as in 1.3.3.
+
+### `orientation_region`: one value for one direction
+
+- A horizontal bar returned 1, the end of the range, although 0 is the same direction; it now returns 0, so the value
+  lies in [0, 1). A region with no main axis (equal second moments along both axes and no cross moment, to 1e-12 of their
+  sum) returned 0.25, a value that came from rounding; it now returns 0.5.
+- On 100 random regions of each kind: all 100 axis-parallel squares go from 0.25 to 0.5, all 100 horizontal bars from 1 to
+  0, and vertical bars, bars at any angle and ellipses at any angle do not change. Discs centred on the pixel grid (on a
+  pixel or between four pixels) go from 0.25 to 0.5. A disc with its centre anywhere else has a real, slight axis: of 100
+  random ones 17 changed, 13 of them from 1 to 0.
+- `tools/gauss_weights_diff.py` prints the values before and after.
+
+### `persistence_map`: flat peaks and saddle levels no longer depend on the order of equal values
+
+- Pixels of equal value entered one at a time in the order of the sort, and each took the component it touched
+  first. So all but one pixel of a flat peak showed 0, and which peak a pixel at a saddle level belonged to
+  depended on the order of the equal values, which NumPy's sort kernels choose by CPU. Pixels of one value now
+  enter together and take the component they belong to once the whole level is in; of two peaks of the same
+  height, the one whose top comes first in raster order is the elder.
+- This changes results of 1.3.2 on images with repeated values (here 160 of 160 calls on 4-level images and
+  92 of 160 on 256-level images). Images without repeated values give the same result as before.
+
+### `zero_crossing`: rounding no longer decides where the line goes
+
+- Laplacian values within 1e-12 of the largest magnitude count as 0, and two magnitudes that close count as equal.
+  Before, the last bits (which change with the NumPy and SciPy versions) decided the sign of near-zero values and
+  which pixel of a crossing pair was marked.
+- Where the two pixels of a pair are equally near to 0, both are marked, as the rule says. Images without such
+  ties, photographs among them, give the same result as in 1.3.3. `tools/zero_crossing_diff.py` prints the
+  before/after table.
+
+### `canny`, `local_threshold`, `adaptive_gauss_thresh`: the same weights on every CPU
+
+- These ops smoothed with `scipy.ndimage.gaussian_filter`, whose kernel comes from `numpy.exp`. NumPy chooses
+  its `exp` by the CPU's instruction set, and on some CPUs a weight differs in its last bit, so a pixel that lies
+  exactly on the threshold could fall on the other side on another machine. They now use the new module
+  `gausskern`: the same kernel as SciPy, built with a correctly rounded `exp` computed in decimal arithmetic, and
+  smoothed with `scipy.ndimage.correlate1d` as `gaussian_filter` does. The result can differ from 1.3.2 only at
+  pixels that lie on the threshold to the last bit.
+- Other ops that smooth with SciPy's or scikit-image's Gaussian (`edges_image`, `sk_canny`,
+  `zero_crossing_sub_pix`, `f2_shock_diffuse`, `sk_hessian`, `sk_shape_index`) are unchanged.
+
+### `r2_sort_region`: equal areas rank the same way on every CPU
+
+- Equal areas were ranked by the default `argsort`, whose order of equal keys depends on the CPU's sort kernel.
+  A stable sort read backwards now ranks them in reverse raster order of their first pixel. This changes the
+  component chosen where areas tie.
+
+### Polarisation of float32 fields, and more op examples
+
+- `fullseye/op_examples/` has pages for nine more optics ops with 18 examples (`thin_lens`,
+  `depth_of_field`, `relative_illumination`, `mtf_diffraction`, `jones_element`, `jones_apply`,
+  `stokes_from_jones`, `mueller_apply` and `stokes_analyze`).
+- `optics.stokes_analyze`, `optics.mueller_apply` and `polar_gpu.mueller_chain_apply` (with its default
+  dtype) refused about half of the fully polarised float32 Stokes vectors, because the
+  degree-of-polarisation check allowed a relative 1e-9 while float32 rounds at about 6e-8. The allowance
+  now follows the precision of the caller's input: 8 machine epsilons on top of 1e-9 for float32 (a numpy
+  array or scalar, a torch tensor, or a list of numpy floats). Float64 input, Python lists of floats and
+  float32 values already widened to float64 are judged at 1e-9 as before, whatever dtype
+  `mueller_chain_apply` computes in.
+- The `polar_gpu` batch checks on float32 tensors measured the polarised part with squares that
+  underflow below about 1e-19 and overflow above about 1.8e19, so DoP = 2 was accepted and fully
+  polarised light read dop 0 at small intensity, and every fully polarised vector was refused at large
+  intensity. The safe range now follows the tensor's precision.
+- The float64 result of a float32 input to `optics.mueller_apply`, and the result of
+  `polar_gpu.mueller_chain_apply`, could carry a degree of polarisation of 1 plus the rounding, which the
+  next call (judging a float64 array at 1e-9) refused: two `mueller_chain_apply` calls in a row with
+  `dtype="float32"` refused about four in ten fully polarised vectors. An output above DoP 1 by no more than
+  the input check allowed is now scaled back to DoP 1; a larger excess is left, as evidence of an
+  unphysical Mueller matrix. A float64 input's `mueller_apply` result is returned as computed.
+  For `optics.mueller_apply` the allowance is relative to the light that came in, since the rounding of a
+  float32 input is: a float32 `[1, 1, 0, 0]` through a polariser at 89 or 89.9 degrees left so little light
+  that the excess was over the allowance of what was left, and the next element refused it.
+  `polar_gpu.mueller_chain_apply` with float32 does the same (it refused 85, 89, 89.5 and 89.9 degrees).
+- `polar_gpu.mueller_apply_batch` refuses a `rel` that is NaN, infinite or negative (NaN and inf switched the
+  check off), and a `rel` below the tensor's own allowance is raised to it, as before. Float32 tensors of
+  subnormal intensity get four subnormal steps of slack, and a zero-width field returns an empty result
+  (it raised ZeroDivisionError). The field check of `mueller_chain_apply` runs on threads, with the same
+  count.
+
+### `sk_nlm`: the result has the input's shape
+
+- scikit-image's `denoise_nl_means` drops an axis of length 1, so a 1 x 31 image came back with shape (31,)
+  and a 1 x 1 image with shape (). The result is now reshaped to the input's shape; the values are unchanged.
+
+### Operators and optics that were wrong on ordinary input
+
+These change the result of ordinary calls, most of them at the default settings.
+
+- The point spread function of a lens (`psf_from_opd` in `lensimage`) is no longer mirrored through its centre.
+  Asymmetric blur such as coma pointed the opposite way to the traced rays. `render_through_lens` also turned the
+  blur of each zone the wrong way round (left and right swapped); it now lies along the radius in every corner of
+  the picture. Symmetric blur and the MTF do not change.
+- `smooth_contours_xld` no longer pulls both ends of a contour towards the top left corner of the picture. The end
+  point is repeated outside the contour, as `smooth_contours` does. The blur in `focus_stack` had the same fault
+  at the border of the picture.
+- `simulate_motion` no longer moves the picture by up to one pixel. The length of the blur is odd now: 10 pixels,
+  the default, becomes 11.
+- `sk_hessian` gives 0 where there is no line. It gave 1 there and nearly 0 on the line, so the picture looked
+  inverted; a uniform picture gave 1 everywhere.
+- `hx_gen_ellipse` and `hx_gen_rectangle2` draw the half widths their descriptions state (10 to 50 % of the
+  frame). Both shapes had half that size.
+- `robinson_dir` numbers the directions round the compass in steps of 45 degrees, as `kirsch_dir` does. The four
+  diagonal directions used to follow after the four straight ones.
+- `xsp_wiener` and `xsk_richardson_lucy` mirror the picture at its border. The libraries fill the outside with
+  black, which darkened the border or left bands along it. `xsp_wiener` returns a uniform picture unchanged.
+- `xpil_find_edges`, `xpil_emboss` and `xpil_contour` filter the outermost pixel too. It showed the original
+  photograph as a frame round the result.
+
+### Operators and optics that were wrong on special input
+
+- `pupil_psf` returned the blur of an asymmetric pupil turned by 180 degrees. Symmetric pupils give the same result.
+- `seidel_coefficients` gives the right `petzval_radius` when the image space is not air. It left out that index.
+- A lens whose object space is given as a material (`index_object="water"`) keeps the dispersion of that medium.
+  `with_wavelength`, `chromatic_shift` and traces at another wavelength used its index at the design wavelength.
+- `undistort_points` inverts strong distortion exactly. Ten fixed-point steps left errors of up to several pixels.
+- `fresnel_water_air` gives the Brewster angle for the stated direction: 37 degrees from water to air, not 53.
+- `equ_histo_image_rect` also equalises the last rows and columns when the side is not a multiple of the block count.
+- `hx_smallest_rect2_xld` and `hx_fit_rectangle2_contour` find the exact smallest rectangle. They tried angles 6 degrees
+  apart, which made the area of a slim shape up to 3.6 times too large.
+- `equalize`, `equ_histo_image` and `equ_histo_image_rect` return a uniform picture (or block) unchanged. It came out
+  between 0.5 and 1, jumping with the grey value.
+- `it_crop_part` keeps its window centred when an odd number of pixels is left over, and `a=1` is the whole picture.
+- `hx_move_region` and `hx_rectangle1_domain` no longer lose a pixel to rounding (`a=0.6` on 100 rows moved by 9).
+- `xsk_blob_doh` no longer counts the edge of a bright picture as blobs. Counts on photographs change a little.
+
+### Descriptions corrected, and correct input that was refused
+
+- The wavefront, point spread and MTF functions accept image-space telecentric lenses.
+- Each catalogue glass is accepted over its own published range. N-BK7 now works up to 2.5 um. Flint glasses are
+  refused below their data (N-SF11 below 0.37 um), where they gave a value before.
+- `xsp_cspline_smooth` smooths small pictures, and `xsk_orb_count` gives 0 when nothing is found. Both raised with
+  `on_error="raise"`.
+- The descriptions of `r3_region_features`, `local_thickness`, `asin_image`, `acos_image`, `atan_image`,
+  `hx_radial_distort_contour` and `tan_image` match what the functions do. Their results are unchanged.
+
+### `sk_gabor`: the same answer every time on a very small image
+
+- On an image much smaller than the filter's kernel (a side of 1 to about 9 pixels) the same call could give
+  another answer in another process, by up to 0.88 on a 2 x 2 image. The mirrored border is now laid out before
+  the filter runs. This changes nothing on larger images.
+- An even brightness has no response any more. The kernel's sum was not quite zero, and on a plain image the
+  normalisation raised that small remainder to full strength. Very smooth images change visibly, others little.
+
+### `sk_tv_bregman`: an image one pixel wide or high
+
+- With a side of 1 the result depended on memory outside the image: the same call gave other values, or NaN, in
+  another process, and the result lost an axis (1 x 31 came back as (31,)). It now has the input's shape and is the
+  same every time, and a constant image stays constant. Images with both sides of 2 or more are unchanged.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances

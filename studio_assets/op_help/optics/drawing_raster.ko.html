@@ -7,6 +7,7 @@
 <p>도면을 RGB 이미지(uint8, (H, W, 3))로 만든다(<code style="color:#22d3bf">rgbimage</code>) — matplotlib(선택 의존성)로, 종이 크기 × *dpi*.</p>
 <p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
 <p>縮尺どおりの紙の大きさ(<code style="color:#22d3bf">frame</code> × <code style="color:#22d3bf">scale</code>)で描くので、*dpi* = 25.4 なら 1 画素 = 紙の 1 mm。線の太さは層の紙の mm、一点鎖線と破線も層どおり。PNG に保存するなら <code style="color:#22d3bf">imgio</code> か PIL で書く。matplotlib が無ければ ImportError(<code style="color:#22d3bf">pip install matplotlib</code>)。</p>
+<p>文字は matplotlib に同梱の DejaVu Sans Mono で描く。その字に無い文字(日本語の題名など)は、<code style="color:#22d3bf">annotate</code> のフォントの候補から字が全部あるフォントを選んで描く。どのフォントにも全部は無い文字と、組版の要る文字(デーヴァナーガリー・ヘブライ文字・タイ文字など。matplotlib は字を並べ替えない)は DejaVu Sans Mono のまま描き、無い字は箱になって matplotlib が警告する(<code style="color:#22d3bf">Glyph ... missing from font</code>)。正しい字が要る図は drawing_svg で書く。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">패밀리 공통 입력 계약(fail-closed)</h3>
 <p>optics 의 모든 연산자는 입력을 검증한 뒤에 계산합니다(조용히 통과시키지 않습니다):</p>
 <p style="margin:2px 0 2px 12px">• <b>단위는 인자 이름에 넣습니다</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>. mm 와 µm 를 혼동하면 crash 가 아니라 「그럴듯하게 틀린 답」이 나오므로 이름으로 막습니다. 크기로 단위를 추측하는 처리는 일절 하지 않습니다.</p>

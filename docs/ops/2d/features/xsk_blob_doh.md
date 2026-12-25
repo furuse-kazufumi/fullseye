@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # xsk_blob_doh — 2D `features` op
@@ -45,6 +45,8 @@ LoG / DoG より 1 桁以上小さく、2026-11-05(敵対的検証 第 2 巡 P5)
 0.02〜0.17 を当てていたので、``xsk_blob_doh`` はどの設定でも 0 個だった
 (σ=3〜6 のガウス斑点 5 個を skimage の既定は 5 個と数える)。3 手法は速度・精度が異なる(LoG が最も正確
 だが遅く、DoH はエッジに強い一方、小さいブロブを苦手とする、等)。
+DoH では画像の端を折り返してから検出し、中心が画像の中にあるものだけを数える
+(skimage は外を 0 とみなすので、1.3.3 までは一様に明るい画像でも四隅などを数えていた)。
 
 ## 詳しい使い方ガイド
 

@@ -18,6 +18,8 @@
 <p>एक classic मात्रा जो कण का आकार, pore का आकार और दीवार की मोटाई &quot;1 ही map&quot; के रूप में देती है; यह morphological granulometry के समान है: अगर किसी pixel का मान <code style="color:#22d3bf">r</code> है, तो वह pixel radius <code style="color:#22d3bf">r</code> की disc वाली opening में बचा रहता है। Implementation सीधा है: distance transform अंतर्वृत्त (inscribed circle) की radius देता है, और radius के घटते क्रम में हर वृत्त को उस क्षेत्र में लिखा जाता है जिसे वह ढकता है।</p>
 <p><b>उपयोग का दायरा</b>: (1) Foreground 1 ही threshold से तय होता है, इसलिए असमान रोशनी में मोटाई स्थान के अनुसार पक्षपाती हो जाती है —— पहले <code style="color:#22d3bf">local_threshold</code> या इसी तरह के op से समतल करें। (2) सीमा <code style="color:#22d3bf">a</code> से मोटी संरचनाएँ <b>सीमा पर जाकर रुक जाती हैं</b> (saturate हुआ या नहीं, यह आउटपुट के अधिकतम के 1.0 पर अटकने से दिखता है)।</p>
 <p style="margin:2px 0 2px 12px">(3) यह pixel-इकाई की मात्रा है, इसलिए व्यास 3 pixels से नीचे जाते ही quantization step 30% से ज़्यादा हो जाता है।</p>
+<p style="margin:2px 0 2px 12px">(4) मान 2 pixels के step में आते हैं (radius पूर्णांक है), इसलिए <b>विषम चौड़ाई की पट्टियाँ 1 pixel मोटी</b> आती हैं (चौड़ाई 1 → 2, 3 → 4, 9 → 10)।</p>
+<p>सम चौड़ाई सही आती है (4 → 4)।</p>
 <p><b>उपयोग</b>: casting के खोखलों और foams में pore-size वितरण, पाउडर कणों का आकार, पतली दीवार वाले हिस्सों की पहचान, fibre की मोटाई। 3-D संस्करण <code style="color:#22d3bf">ops3d</code> में <code style="color:#22d3bf">vol_wall_thickness</code> है। HALCON में इसका कोई एकल समकक्ष op नहीं है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology family guide</a></p>

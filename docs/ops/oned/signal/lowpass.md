@@ -8,7 +8,7 @@ gpu: なし
 examples: [degenerate_inputs, gallery2d_texture_freq, optics_four_f_processor, signal_filter]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # lowpass — ONED `signal` op
@@ -19,7 +19,7 @@ version: 1.3.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Butterworth low-pass (scipy, zero-phase filtfilt). *cutoff* must be inside
+Butterworth low-pass (scipy, zero-phase, in second-order sections). *cutoff* must be inside
 ``(0, rate/2)``; an out-of-Nyquist cutoff raises instead of passing the signal
 through. A signal too short for zero-phase filtfilt also raises (the message
 names the exact minimum) instead of silently coming back unfiltered.

@@ -8,7 +8,7 @@ gpu: なし
 examples: [annotate_gallery, annotate_paper_tour, poc_diabolo_model_and_vision, poc_interferometry_step, poc_nir_silicon_transmission, poc_polarization_specular, poc_shape_from_polarization]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # measure_text — ANNOTATE `text` op
@@ -63,6 +63,10 @@ ValueError
     ``max_width`` が非正 / ``min_font_size`` まで縮めても 1 行が入らない。
 
 空の入力(``text`` が空文字列)は空を返す(理由: 空のラベル・表の空欄は普通にあり、幅 0 の寸法が正しい答え)。
+
+CRLF・CR・U+2028・U+2029 などの区切りは改行として扱い、右から左の字の無い行では幅の無い向きの書式文字
+(LRM・埋め込み・上書き・隔離)を外す。``lines`` は外した後の行(描く行)。折り返した行の向きは、元の段落の
+向き(最初の強い字)のまま確かめる。
 
 ## 詳しい使い方ガイド
 

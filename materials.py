@@ -52,6 +52,7 @@ k(1.0 µm) = 5.09e-4 と k(1.2 µm) = 2.1e-7(Green 2008)、Ag の 500 nm で n =
 from __future__ import annotations
 
 import io
+import math
 import os
 import re
 
@@ -259,6 +260,190 @@ def _nk(rec: dict, lam_um, op: str):
         raise ValueError("%s: %s gives a non-physical index (n <= 0 or k < 0) in the requested range"
                          % (op, rec["name"]))
     return n, k, n_src, k_src
+
+
+#: 表だけの区間で 2 階以上の微分を返す条件: 見積もった d²n/dλ² の誤差(丸めの雑音の 2σ と、窓の幅を変えた時の
+#: 値の動き)が、その値のこの割合以下か、分散 D に直して :data:`TABLE_D_FLOOR` ps/(nm·km) 以下。
+TABLE_D2_NOISE_LIMIT = 0.1
+#: 分散 D の誤差がこれ以下なら、相対の誤差が大きくても返す(分散が 0 に近い所・n が直線や一定の曲線で、正しい答え
+#: D ≈ 0 を断らないため)。
+TABLE_D_FLOOR = 2.0
+_C_UM_PER_PS = 299.792458
+#: 窓の半幅(表の点の間隔の何倍か)の候補。点の多い表は広い窓で雑音を均す(細かい表ほど断る、を避ける)。
+_WINDOW_STEPS = (2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256)
+
+
+def _formula_covering(rec, lam):
+    """λ µm を覆う分散式の出典(無ければ None)。差分の点が式の区間の端を少し越えても、式は滑らかなので使う。"""
+    for ds in rec["datasets"]:
+        if ds["type"] == "formula" and ds["range_um"][0] - 1e-12 <= lam <= ds["range_um"][1] + 1e-12:
+            return ds
+    return None
+
+
+def _table_at(rec, lam):
+    """λ µm で ``_nk`` が n を取る数表の出典(式が先に覆っていれば None)。"""
+    for ds in rec["datasets"]:
+        if ds["type"] in ("formula", "nk", "n") and ds["range_um"][0] - 1e-12 <= lam <= ds["range_um"][1] + 1e-12:
+            return ds if ds["type"] != "formula" else None
+    return None
+
+
+def _rounding_unit(y):
+    """表の値の丸めの単位(小数 d 桁に丸めてあれば 10^-d、丸めが見えなければ 1e-12)。*y* は波長の順。
+
+    値が 1 つだけの列(一定の n)は正確な値として 1e-12。R121_DISP-1: 違う値が少ない列(2〜4 段の階段)も、小数の桁から
+    丸めを読む(以前は 5 つ未満を正確な値とみなし、平らな所で D = 0 を確かな値として返した)。さらに、隣の行と同じ値が
+    続く所(平らな段。隣の組の 1 割以上で、2 か所以上)があれば、段の高さの最小を丸めの単位の下限にする(float32 に直した値や、定数倍・平方根で小数の
+    桁が見えなくなった丸めも、段で分かる)。
+    """
+    yu = np.unique(y)
+    if len(yu) < 2:
+        return 1e-12
+    u = 1e-12
+    for d in range(0, 12):
+        z = y * 10.0 ** d
+        if np.all(np.abs(z - np.round(z)) < 1e-6):
+            u = 10.0 ** -d
+            break
+    dy = np.abs(np.diff(y))
+    flat = dy <= 1e-12 * np.max(np.abs(y))
+    # 偶然 1 か所だけ並んだ値は段と見ない。R127 OPTICS-MISSED-6: 1 つにつながった平らな所(一定の値で埋めた表の端)も
+    # 段と見ない(表全体の丸めと読み、端から遠い所まで断っていた)。段は 2 か所以上に分かれている時だけ
+    runs = int(np.sum(flat[1:] & ~flat[:-1])) + int(bool(flat[0])) if len(flat) else 0
+    if np.sum(flat) >= max(2, 0.1 * len(dy)) and runs >= 2 and np.any(~flat):
+        u = max(u, float(np.min(dy[~flat])))
+    return u
+
+
+def _straight_rows(x, y):
+    """行 (x, y) が直線に乗るなら (λ = 0 の値, 傾き, d²n/dλ² の誤差)、乗らなければ None(R121_DISP-2)。
+
+    5 行以上で、丸めの見えない値が直線から値の 1e-12 以下しか外れなければ正確な直線(誤差 0)。丸めの見える表で、
+    外れが丸めの単位以下なら、丸めた直線とみなし、誤差は表全体に当てた 2 次式の d²n/dλ² の標準偏差の 2 倍(丸めの
+    一様な誤差 u/√12 から)。R127 OPT-1: 丸めの見える表は、直線にぴったり乗っても正確な直線とはしない(等しい段で
+    下がるように丸めた曲線と見分けられないので、丸めから見積もった誤差で判断する。誤差が大きければ断る)。
+    R127 OPT-5: 正しく丸めた直線の最小二乗の直線からの外れは丸めの半分を超えうるので、許しを丸めの単位にした。
+    """
+    if len(np.unique(x)) < 5:
+        return None
+    xm = float(np.mean(x))
+    V = np.vander(x - xm, 2, increasing=True)
+    c = np.linalg.lstsq(V, y, rcond=None)[0]
+    worst = float(np.max(np.abs(y - V @ c)))
+    a0, a1 = float(c[0] - c[1] * xm), float(c[1])
+    u = _rounding_unit(y)
+    if u <= 1e-12:
+        if worst <= 1e-12 * max(1.0, float(np.max(np.abs(y)))):
+            return a0, a1, 0.0
+        return None
+    if worst > u * (1.0 + 1e-6):
+        return None
+    h = 0.5 * float(x[-1] - x[0])
+    t = (x - xm) / h
+    V3 = np.vander(t, 3, increasing=True)
+    cov = np.linalg.inv(V3.T @ V3)
+    return a0, a1, 2.0 * (2.0 * u / math.sqrt(12.0) * math.sqrt(cov[2, 2]) / (h * h))
+
+
+def _formula_ranges(rec):
+    out = ["%.4g-%.4g um" % tuple(ds["range_um"]) for ds in rec["datasets"] if ds["type"] == "formula"]
+    return ", ".join(out)
+
+
+def _table_fit(x, y, x0, deg):
+    """表 (x, y) の λ = x0 のまわりに、窓の幅を変えて deg 次の多項式を当て、d²n/dλ² の誤差がいちばん小さい窓を選ぶ。
+
+    返り値 (係数(x − x0 の昇べき)、d2、誤差、理由)。窓は x0 の両側に 2 点以上、異なる x が deg + 3 点以上、両側に
+    半幅の 0.8 倍以上の表が要り(表の端で片側に切れた窓は、窓を広げるほど偏りが育ち、窓の比べ合いに偏りが出ないので
+    使わない)、そういう窓が 2 つ以上無いと誤差が見積もれないので断る。誤差 = 2 × 点のばらつきから伝わる d2 の標準偏差 + 3.0 ×(一つ狭い窓との
+    d2 の差)(窓を約 1.5 倍にした時の動きから、窓の幅による偏りを見積もる)。どの窓も取れなければ (None, …, 理由)。
+    """
+    u = _rounding_unit(y)
+    sig_r = u / math.sqrt(12.0) if u > 1e-12 else 1e-13
+    k = int(np.searchsorted(x, x0))
+    near = x[max(0, k - 10):k + 10]
+    step = float(np.median(np.diff(near))) if len(near) > 1 else float("nan")
+    if not step > 0:
+        return None, None, None, "the table has fewer than 2 distinct rows near this wavelength"
+    # R121_DISP-5: the message says the rule as the loop below applies it
+    best, prev, why = None, None, ("the wavelength is too close to an end of the table, or the table has too few rows "
+                                   "around it: a derivative needs two window widths that each hold at least 2 rows "
+                                   "on each side and %d distinct rows, and stay inside the table by 0.8 of their "
+                                   "half-width" % (deg + 3))
+    for m in _WINDOW_STEPS:
+        h = m * step
+        sel = np.abs(x - x0) <= h * (1 + 1e-9)
+        xs, ys = x[sel], y[sel]
+        nl, nr = int(np.sum(xs < x0 - 1e-12)), int(np.sum(xs > x0 + 1e-12))
+        if x0 - x[0] < 0.8 * h or x[-1] - x0 < 0.8 * h:
+            break                                             # 窓が表の端で片側に切れる: 偏りが窓の比べ合いに出ない
+        if nl < 2 or nr < 2 or len(np.unique(xs)) < deg + 3:
+            continue
+        t = (xs - x0) / h
+        V = np.vander(t, deg + 1, increasing=True)
+        coef, res, rank, _sv = np.linalg.lstsq(V, ys, rcond=None)
+        if rank < deg + 1:
+            continue
+        resid = ys - V @ coef
+        dof = len(xs) - deg - 1
+        # 点のばらつき: 表の丸めの単位 u の一様な誤差 u/√12 と、当てはめの残差の大きい方(丸めの粗い表は、残差が
+        # 0 でも丸めの分だけ曲がりが分からない。丸めの見えない正確な値の、直線・一定の n は 0 で、D = 0 を返す)
+        sig = max(sig_r, float(np.sqrt(np.sum(resid ** 2) / max(dof, 1))))
+        cov = np.linalg.inv(V.T @ V)
+        d2 = 2.0 * coef[2] / (h * h)
+        sd2 = 2.0 * sig * math.sqrt(cov[2, 2]) / (h * h)
+        if prev is not None:
+            err = 2.0 * sd2 + 3.0 * abs(d2 - prev)
+            if best is None or err < best[2]:
+                best = (coef / h ** np.arange(deg + 1), d2, err, "")
+        prev = d2
+    if best is None:
+        return None, None, None, why
+    return best
+
+
+def _n_for_derivative(rec, center_um, points_um, order, op):
+    """λ = *center_um* での *order* 階の微分のために、*points_um* での n を返す(n の値そのものとは別)。
+
+    - 分散式が λ を覆えば、その式の値(数表が n の値を出す区間でも、微分は式から。差分の点が式の区間の端を少し
+      越えても式を使う)。
+    - 数表だけの区間では、1 階は ``_nk`` の値(線形補間、今までどおり)。2 階以上は、窓の幅を選んで当てた多項式の
+      値(線形補間の折れ線からは 2 階微分が取れないので)。見積もった d²n/dλ² の誤差が値の
+      :data:`TABLE_D2_NOISE_LIMIT` を超え、しかも分散 D に直して :data:`TABLE_D_FLOOR` ps/(nm·km) を超えれば、
+      ValueError(理由と、微分が取れる式の区間を書く)。表の端に近く、両側に 2 点以上の窓が取れない時も断る。
+    """
+    pts = np.asarray(points_um, dtype=np.float64)
+    f = _formula_covering(rec, float(center_um))
+    if f is not None:
+        return _formula(f["formula"], f["coefficients"], pts)
+    ds = _table_at(rec, float(center_um))
+    if order <= 1 or ds is None:
+        return _nk(rec, pts.ravel(), op)[0].reshape(pts.shape)
+    tab = _rows(ds)
+    o = np.argsort(tab[:, 0], kind="stable")
+    x, y = tab[o, 0], tab[o, 1]
+    line = _straight_rows(x, y)
+    if line is not None and float(center_um) / _C_UM_PER_PS * line[2] * 1e6 <= TABLE_D_FLOOR:
+        # R121_DISP-2: 行が直線に乗る表(一定の n も)は、窓の当てはめを待たずに分散 0(表の端の近くや、行の少ない表でも)
+        return line[0] + line[1] * (pts - float(center_um))
+    coef, d2, err, why = _table_fit(x, y, float(center_um), max(3, int(order)))   # 2 階も 3 階も同じ当てはめ(断るかが op で食い違わない)
+    where = _formula_ranges(rec)
+    hint = (("A dispersion formula covers %s." % where) if where else
+            "This record has no dispersion formula; give one with material_from_sellmeier, or give a finer curve.")
+    src = ds.get("page") or ds.get("reference") or ds["type"]
+    if coef is None:
+        raise ValueError("%s: %s has only a tabulated index at %.4g um (%s), and no dispersion (second derivative) "
+                         "can be taken there: %s. %s" % (op, rec["name"], center_um, src, why, hint))
+    err_d = float(center_um) / _C_UM_PER_PS * err * 1e6               # ps/(nm·km)
+    if not (np.isfinite(d2) and (err <= TABLE_D2_NOISE_LIMIT * abs(d2) or err_d <= TABLE_D_FLOOR)):
+        d_val = float(center_um) / _C_UM_PER_PS * abs(d2) * 1e6
+        raise ValueError("%s: %s has only a tabulated index at %.4g um (%s), too coarse or too noisy for a dispersion "
+                         "(second derivative): the dispersion there is known only to about +-%.3g ps/(nm km), against a "
+                         "fitted size of %.3g ps/(nm km) (it is returned within %.0f%% or %g ps/(nm km)). %s"
+                         % (op, rec["name"], center_um, src, err_d, d_val, 100.0 * TABLE_D2_NOISE_LIMIT,
+                            TABLE_D_FLOOR, hint))
+    return np.polyval(coef[::-1], pts - float(center_um))
 
 
 def _grid_nm(wl_min_nm, wl_max_nm, n_points, op):

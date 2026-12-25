@@ -13,7 +13,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Worked examples(用途 → 使う op の実例=推奨組合せの手本)
 
-### 2-D 画像/信号/幾何(499 例)
+### 2-D 画像/信号/幾何(500 例)
 
 **workflow**
 - **結果を窓に出して見せる(PNG・途中の段・2 枚を左右に並べる)** — 画像や結果を窓に出し、次の結果で入れ替え、名前と場所をつけた 2 つの窓を左右に並べ、パイプラインの途中の段を見せて、まとめて閉じる。画面の無い所では何も開かず、画像がそのまま渡ることを自己検査する。 `py -3.11 examples/show_in_windows.py`
@@ -589,6 +589,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **onocollo(CPU 世界モデル/gaitlab)が fullseye を使う 2 つの検査** — MuJoCo 風状態からの静的安定性チェック(support_polygon/com_support_margin)と、物理レンダ動画 2 フレームからの運動検証。 `py -3.11 examples/consumer_onocollo.py`
 
 **optics_layout**
+- **カメラと部品だけから、買うレンズと「設計が要るか」を決める** — センサ・視野・作動距離・見たい細部だけを渡し、lens_design_start が焦点距離・F 値・被写界深度と、市販のレンズで足りるか・設計が要るか・どのレンズでも無理かを理由の数値つきで返す。5 つの普通の相談(5 MP で幅 100 mm、軸径の測定、パレットのバーコード、シリコン越しの等倍、手持ちの 25 mm)を解き、計算した焦点距離に縮めた 2 枚玉の光線追跡で視野の端がセンサの端に 1 % 以内で届くことを確かめる。 `py -3.11 examples/lens_design_start.py`
 - **型番から検査セルを組み、撮る前に成立するかを数字で決める** — カタログのセンサー/レンズ/照明を選び、①レンズがセンサーを覆うか②必要な寸法を分解できるか③そのフレームレートを伝送路が運べるか④実際に撮ったらどう写るか、を閉じた式で確かめる(optscene)。 `py -3.11 examples/vision_layout_from_catalog.py`
 - **光線を追ってレンダラを検算する(交点・法線・反射・遮蔽)** — 絵の見た目でなく光線の量で答え合わせをする。交点 z、法線の向き、反射の法則 |d·n+r·n|<1e-14、遮蔽で可視率が落ちること、環境光の違いを固定してから studio 描画する(optscene)。 `py -3.11 examples/studio_raytrace_scene.py`
 
@@ -852,9 +853,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Operators by family(族 → カテゴリ、全 op)
 
-_計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
+_計 3862 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
 
-族の一覧: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 506 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族の一覧: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 508 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d(964 ops / 49 categories)
 
@@ -876,15 +877,15 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 
 #### 2d / arithmetic(10)
 - `abs_image` (halcon: `abs_image`) `image → image` GPU: 鎖の中だけ(許可リスト) — 画素値の絶対値を取る(``np.abs``)。fullseye の ``image`` は既に [0,1] 契約 (非負)なので、通常の画像に対しては何も変えない**恒等写像**として働く。差分 画像など符号つきの中間結果を直接渡したときだけ意味を持つ。HALCON の ``abs_image``（Calculate the absolute value (modulus) of an image.）の代役。 · 例: `gallery2d_gray_arith`, `genspark_external_review`
-- `acos_image` (halcon: `acos_image`) `image → image` GPU: 鎖の中だけ(許可リスト) — ``arccos(x) / π`` で [0,1] を [0,1] に写す逆余弦 LUT。``asin_image`` を 反転させた形(単調減少)で、x=0 で最大(1)、x=1 で最小(0)になる。HALCON の ``acos_image``（Calculate the arccosine of an image.）の代役。 · 例: `gallery2d_gray_arith`
-- `asin_image` (halcon: `asin_image`) `image → image` GPU: 鎖の中だけ(許可リスト) — ``arcsin(x) / (π/2)`` で [0,1] を [0,1] に写す逆正弦 LUT。x=0 近傍と x=1 近傍で傾きが急峻になり(定義域端で導関数が発散する)、中間階調を圧縮して 両端のコントラストを強調する効果を持つ。HALCON の ``asin_image`` （Calculate the arcsine of an image.）の代役。 · 例: `gallery2d_gray_arith`
-- `atan_image` (halcon: `atan_image`) `image → image` GPU: 鎖の中だけ(許可リスト) — ``arctan(x) / (π/2)`` で [0,1] を [0,1] に写す逆正接 LUT。中心付近 (x≈0.5)で傾きが最大、両端に近づくほど傾きが緩やかになる ―― ``asin_image`` とは逆に**両端でなく中間のコントラストを強調する**S字カーブ。HALCON の ``atan_image``（Calculate the arctangent of an image.）の代役。 · 例: `gallery2d_gray_arith`
+- `acos_image` (halcon: `acos_image`) `image → image` GPU: 鎖の中だけ(許可リスト) — ``arccos(x) / π`` で [0,1] を [0,0.5] に写す逆余弦 LUT。``asin_image`` を 反転して半分にした形(単調減少)で、x=0 で最大(0.5)、x=1 で最小(0)になる。HALCON の ``acos_image``（Calculate the arccosine of an image.）の代役。 · 例: `gallery2d_gray_arith`
+- `asin_image` (halcon: `asin_image`) `image → image` GPU: 鎖の中だけ(許可リスト) — ``arcsin(x) / (π/2)`` で [0,1] を [0,1] に写す逆正弦 LUT。傾きは x=0 で最小 (約 0.64)、x=1 に近づくほど急になり(x=1 で導関数が発散する)、明るい側の コントラストを強調する効果を持つ(中間は暗くなる。x=0.5 で約 0.33)。HALCON の ``asin_image`` （Calculate the arcsine of an image.）の代役。 · 例: `gallery2d_gray_arith`
+- `atan_image` (halcon: `atan_image`) `image → image` GPU: 鎖の中だけ(許可リスト) — ``arctan(x) / (π/2)`` で [0,1] を [0,0.5] に写す逆正接 LUT。傾きは x=0 で 最大(約 0.64)、x=1 に近づくほど緩やかになる(約 0.32) ―― ``asin_image`` とは逆に**暗い側のコントラストを残し、明るい側を圧縮する**カーブ。HALCON の ``atan_image``（Calculate the arctangent of an image.）の代役。 · 例: `gallery2d_gray_arith`
 - `cos_image` (halcon: `cos_image`) `image → image` GPU: あり(cos_image) — ``(cos(2πx) + 1) / 2`` による周期 LUT。``sin_image`` と位相が π/2 ずれた 版で、x=0 で最大(1)、x=0.5 で最小(0)に達してから再び上がる。HALCON の ``cos_image``（Calculate the cosine of an image.）の代役。 · 例: `gallery2d_gray_arith`
 - `exp_image` (halcon: `exp_image`) `image → image` GPU: 鎖の中だけ(許可リスト) — ``(exp(x) - 1) / (e - 1)`` という指数写像で [0,1] を [0,1] に写す(x=1 で ちょうど 1 になるよう正規化してある)。低い階調を圧縮し明部を強調する コントラスト強調で、``log_image`` とは逆向きのカーブ。HALCON の ``exp_image``（Calculate the exponentiation of an image.）の代役。 · 例: `gallery2d_gray_arith`
 - `log_image` (halcon: `log_image`) `image → image` GPU: 鎖の中だけ(許可リスト) — ``log1p(x) / log(2)`` で [0,1] を [0,1] に写す対数圧縮(x=1 で 1 になる 正規化つき)。明部を圧縮し暗部のディテールを持ち上げる、``exp_image`` と逆の トーンカーブ。HALCON の ``log_image``（Calculate the logarithm of an image.） の代役。 · 例: `gallery2d_gray_arith`, `poc_weld_radiograph_porosity`
 - `sin_image` (halcon: `sin_image`) `image → image` GPU: 鎖の中だけ(許可リスト) — ``(sin(2πx) + 1) / 2`` で階調を正弦波状に折り返す周期 LUT。x=0 と x=1 で 0.5 に戻り、x=0.25/0.75 付近で 0/1 に達する ―― 単調増加ではなく**同じ出力を 複数の入力階調が共有する**非可逆変換になる。HALCON の ``sin_image`` （Calculate the sine of an image.）の代役。 · 例: `gallery2d_gray_arith`
 - `sqrt_image` (halcon: `sqrt_image`) `image → image` GPU: 鎖の中だけ(許可リスト) — [0,1] に clip した画素値の平方根を取る。暗部を持ち上げるガンマ的な階調 圧縮になる(√x は x=0.25 を 0.5 へ、x=0.04 を 0.2 へ押し上げる)。HALCON の ``sqrt_image``（Calculate the square root of an image.）に相当。 · 例: `gallery2d_gray_arith`
-- `tan_image` (halcon: `tan_image`) `image → image` GPU: あり(tan_image) — 画素値の正接（tangent）をとる逐点（pointwise）変換。HALCON の ``tan_image``（画像の正接を計算）に相当するが正規化規約が異なる近似。 · 例: `gallery2d_gray_arith`
+- `tan_image` (halcon: `tan_image`) `image → image` GPU: あり(tan_image) — 画素値の正接（tangent）をとる変換。HALCON の ``tan_image``（画像の正接を計算）に相当するが正規化規約が異なる近似。 · 例: `gallery2d_gray_arith`
 
 #### 2d / artificial-life(12)
 - `alife_curvature_flow` `image → image` GPU: あり(許可リスト) — Mean-curvature motion / level-set smoothing (curve-shortening flow). · 例: `gallery2d_physics_alife_3d`
@@ -903,7 +904,7 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 #### 2d / artistic(3)
 - `xcv_pencil_sketch` `image → image` GPU: なし — OpenCV の pencilSketch(鉛筆画風レンダリング)。 · 例: `gallery2d_color_artistic`
 - `xcv_stylization` `image → image` GPU: なし — OpenCV の stylization(絵画風/カートゥーン風のノンフォトリアリスティック・ レンダリング)。 · 例: `gallery2d_color_artistic`
-- `xpil_emboss` `image → image` GPU: なし — Pillow のエンボス（浮き彫り）フィルタ。``PIL.ImageFilter.EMBOSS`` の固定3x3 カーネルを掛ける（斜め方向の勾配を検出し、平坦部を中間グレーに落とす古典的な NPR フィルタ）。 · 例: `gallery2d_color_artistic`
+- `xpil_emboss` `image → image` GPU: なし — Pillow のエンボス（浮き彫り）フィルタ。``PIL.ImageFilter.EMBOSS`` の固定3x3 カーネルを掛ける（斜め方向の勾配を検出し、平坦部を中間グレーに落とす古典的な NPR フィルタ）。画像の外は端の画素を複製して計算する（1.3.3 までは最外周 1 画素に入力値がそのまま残っていた）。 · 例: `gallery2d_color_artistic`
 
 #### 2d / augmentation(10)
 - `aug_barrel` `image → image` GPU: あり(許可リスト) — Radial lens distortion using the standard polynomial model ``r_src = r*(1 + k*r^2)`` on normalised radius ``r`` (1 = image corner): BARREL (straight lines bow outwards) when ``b < 0.5``, PINCUSHION when ``b >= 0.5``, with ``k = 0.6*a`` (a=0 -> undistorted). The destination grid is inverse-mapped and resampled bilinearly with ``ndimage.map_coordinates`` (``mode="reflect"``), so no pixel is left undefined. Output keeps HxW. · 例: `gallery2d_color_artistic`, `sim2real_and_alife`
@@ -1030,7 +1031,7 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `roberts` (halcon: `roberts`) `image → image` GPU: あり(roberts) — Roberts クロス演算子。2x2 の対角差分(左上−右下、右上−左下)から ``hypot`` で振幅を求める、最小サイズのエッジ検出カーネル。斜め方向の エッジに敏感だがノイズにも敏感。HALCON の ``roberts``（Detect edges using the Roberts filter.）に相当。 · 例: `find_ops_by_meaning`, `gallery2d_edges`, `poc_white_balance`
 - `roberts_mag` (halcon: `roberts`) `image → image` GPU: あり(roberts_amp) — Roberts クロス勾配による勾配強度（エッジ検出）。HALCON の ``roberts``（Detect edges using the Roberts filter.）に相当。 · 例: `find_ops_by_meaning`, `gallery2d_edges`
 - `robinson_amp` (halcon: `robinson_amp`) `image → image` GPU: あり(許可リスト) — Robinson コンパスフィルタの振幅。基本カーネル 2 本をそれぞれ 4 回転 させた計 8 本で畳み込み、絶対値の最大を取る(Kirsch と同じ発想の コンパス法)。HALCON の ``robinson_amp``（Detect edges (amplitude) using the Robinson operator.）に相当。 · 例: `gallery2d_edges`
-- `robinson_dir` (halcon: `robinson_dir`) `image → image` GPU: あり(許可リスト) — Robinson コンパス演算子によるエッジ方向マップ。8 方向（45° ずつ回転させた ``_ROBINSON[0]``/``_ROBINSON[1]`` カーネル計 8 個）それぞれへの畳み込み応答のうち最大のものを選び、そのカーネル番号を 0〜1 に正規化して返す。a, b は未使用。 · 例: `gallery2d_edges`
+- `robinson_dir` (halcon: `robinson_dir`) `image → image` GPU: あり(許可リスト) — Robinson コンパス演算子によるエッジ方向マップ。8 方向（45° ずつ回転させた ``_ROBINSON[0]``/``_ROBINSON[1]`` カーネル計 8 個）それぞれへの畳み込み応答のうち最大のものを選び、そのカーネル番号を 0〜1 に正規化して返す。番号は 45° ずつ回る順（``kirsch_dir`` と同じ）で、隣り合う番号は隣り合う方向、7 の次は 0。a, b は未使用。 · 例: `gallery2d_edges`
 - `sk_corner_harris` (halcon: `points_harris`) `image → image` GPU: なし — Harris コーナー応答(skimage 実装)。勾配の構造テンソルから、平坦部/エッジ/コーナーを見分ける符号付きスコアを計算する古典的なコーナー検出器。 · 例: `gallery2d_edges`, `poc_cloth_towel_corners_synth`
 - `sk_dog` (halcon: `diff_of_gauss`) `image → image` GPU: なし — DoG(Difference of Gaussians、ガウス差分)フィルタ。2 つの異なる σ でぼかした画像の差分を取り、LoG(Laplacian of Gaussian)に近いバンドパス応答(特定の空間周波数帯だけを強調するエッジ/ブロブ検出)を安く得る。 · 例: `gallery2d_edges`
 - `sk_farid` (halcon: `edges_image`) `image → image` GPU: なし — Farid-Simoncelli 勾配の大きさ。skimage の ``filters.farid`` をそのまま呼ぶ。5 タップの最適化された微分カーネルによる勾配強度で、Sobel/Scharr よりさらに回転対称性(方向誤差)が小さいとされる。 · 例: `gallery2d_edges`
@@ -1123,7 +1124,7 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `moments_region_central` (halcon: `moments_region_central`) `region → feature` GPU: 鎖の中だけ(lbl_moments_region_central) — 正規化中心モーメント(2 次まで)の和の絶対値 ``|μ20+μ11+μ02|``。 HALCON の ``moments_region_central``（Geometric moments of regions.）に 相当する、複数成分を 1 スカラーへ合成した近似。 · 例: `gallery2d_features`, `scale_law_of_features`
 - `moments_region_central_invar` (halcon: `moments_region_central_invar`) `region → feature` GPU: 鎖の中だけ(lbl_moments_region_central_invar) — Hu の第 2 不変モーメント(``hu[1]``)の絶対値。HALCON の ``moments_region_central_invar``（Geometric moments of regions.）に相当 する近似(``moments_region_2nd_invar`` が Hu[0] を使うのに対し、こちらは Hu[1] を使う ―― どちらも HALCON 独自の相対不変モーメントの厳密な代用では ない)。 · 例: `gallery2d_features`, `poc_rotation_invariance_audit`
 - `moments_xld` (halcon: `moments_xld`) `contour → feature` GPU: なし — 輪郭の生モーメント(``cv2.moments``)から ``(mu20+mu02)/面積²`` という 単一スカラーを計算する ―― HALCON の ``moments_xld``（Geometric moments M20, M02, and M11 of contours or polygons.）が返す M20/M02/M11 の 3 成分を 1 つに合成した近似(個々の方向成分・M11 は失われる)。 · 例: `gallery2d_features`
-- `orientation_region` (halcon: `orientation_region`) `region → feature` GPU: あり(lbl_orientation_region) — 領域の主軸の向き θ / 180(θ は等価楕円の長軸の角、列軸から**画面上で反時計回り**・行は 下向き、[0, 180] 度。× 180 で度。実装は ``regionprops`` の ``orientation`` を ``(orientation + π/2) / π`` で写したもの)。HALCON の ``orientation_region``（Orientation of a region.）と同じ向きの角 —— HALCON は最遠点で 向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1] に正規化している。 ``elliptic_axis`` の Phi(ラジアン)とは θ ≡ Phi (mod π) で一致する。 · 例: `gallery2d_features`
+- `orientation_region` (halcon: `orientation_region`) `region → feature` GPU: あり(lbl_orientation_region) — 領域の主軸の向き θ / 180(θ は等価楕円の長軸の角、列軸から**画面上で反時計回り**・行は 下向き、[0, 180) 度。× 180 で度。実装は ``regionprops`` の ``orientation`` を ``(orientation + π/2) / π`` で写したもの。横向き(列軸の方向)は 0 と 1 の両方になりえたので 0 に畳む。円や正方形のように主軸の無い形は 0.5)。HALCON の ``orientation_region``（Orientation of a region.）と同じ向きの角 —— HALCON は最遠点で 向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1) に正規化している。 ``elliptic_axis`` の Phi(ラジアン)とは θ ≡ Phi (mod π) で一致する。 · 例: `gallery2d_features`
 - `orientation_xld` (halcon: `orientation_xld`) `contour → feature` GPU: なし — 楕円フィット(``cv2.fitEllipse``)した最大の輪郭の**主軸の角 θ / 180**(θ は列軸から **画面上で反時計回り**、行は下向き、[0, 180) 度に折り返す)。領域版 ``orientation_region`` と同じ規約(× 180 で度)。HALCON の ``orientation_xld``（Calculate the orientation of contours or polygons.）は同じ向きの角をラジアンで -π..π に返す (最遠点で向きを決める)ので、ここは 180 度で畳んで [0,1) に正規化した版。 · 例: `gallery2d_features`
 - `rectangularity` (halcon: `rectangularity`) `region → feature` GPU: なし — 矩形度。**同じ 1 次・2 次モーメントを持つ矩形**を作り、領域との差の面積を その矩形の面積で正規化する(``1 - |領域 XOR 矩形| / |矩形|``)。矩形なら 1。 HALCON の ``rectangularity``（Shape factor for the rectangularity of a region.）**と同じ定義**。 · 例: `gallery2d_features`, `shape_factors_closed_form`
 - `rectangularity_xld` (halcon: `rectangularity_xld`) `contour → feature` GPU: なし — 矩形度の輪郭版。輪郭を塗りつぶして、**同じ 1 次・2 次モーメントを持つ矩形**との 差の面積をその矩形の面積で正規化する。矩形なら 1。HALCON の ``rectangularity_xld``（Shape factor for the rectangularity of contours or polygons.）**と同じ定義**。 · 例: `gallery2d_features`
@@ -1215,7 +1216,7 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `dither_floyd_steinberg` `image → image` GPU: なし — 誤差拡散ディザ(Floyd–Steinberg)。``a`` がビット数 1〜8、``b`` は未使用。 · 例: `gallery2d_gray_arith`
 - `dither_ordered` `image → image` GPU: なし — 順序ディザ(Bayer 行列)で量子化する。``a`` がビット数 1〜8、``b`` が行列の大きさ。 · 例: `gallery2d_gray_arith`
 - `equ_histo_image` (halcon: `equ_histo_image`) `image → image` GPU: なし — 画像全体のヒストグラム平坦化(累積分布関数によるトーンカーブ生成、256 ビン)。暗部・明部に偏った階調分布を均して見かけのコントラストを上げる古典的 な手法。HALCON の ``equ_histo_image``（Histogram linearization of images） に相当。 · 例: `gallery2d_gray_arith`
-- `equ_histo_image_rect` (halcon: `equ_histo_image_rect`) `image → image` GPU: 鎖の中だけ(許可リスト) — ブロック単位のヒストグラム平坦化。画像を ``nb x nb``(``nb=2+4*a``) 個のブロックに分割し、各ブロックごとに独立して(64 ビンの)ヒストグラム 平坦化を行う ―― 局所的な照明ムラに対して ``equ_histo_image``(画像全体を 一括処理)より頑健だが、ブロック境界に段差(ブロックアーティファクト)が 出ることがある。HALCON の ``equ_histo_image_rect``（Histogram linearization within a rectangluar mask.）に相当。 · 例: `gallery2d_gray_arith`
+- `equ_histo_image_rect` (halcon: `equ_histo_image_rect`) `image → image` GPU: 鎖の中だけ(許可リスト) — ブロック単位のヒストグラム平坦化。画像を ``nb x nb``(``nb=2+4*a``) 個のブロックに分割し(割り切れない辺は幅が 1 画素違うブロックになる)、各ブロックごとに独立して(64 ビンの)ヒストグラム 平坦化を行う ―― 局所的な照明ムラに対して ``equ_histo_image``(画像全体を 一括処理)より頑健だが、ブロック境界に段差(ブロックアーティファクト)が 出ることがある。全画素が同じ値のブロックはそのまま残す。HALCON の ``equ_histo_image_rect``（Histogram linearization within a rectangluar mask.）に相当。 · 例: `gallery2d_gray_arith`
 - `equalize` (halcon: `equ_histo_image`) `image → image` GPU: 鎖の中だけ(許可リスト) — ヒストグラム均等化（線形化）。HALCON の ``equ_histo_image``（Histogram linearization of images）に相当。 · 例: `gallery2d_gray_arith`, `poc_dehazing`
 - `f2_bit_slice` (halcon: `bit_slice`) `image → image` GPU: あり(許可リスト) — Extract one bit-plane after 8-bit quantisation. Normalised ``a`` in 0..1 selects plane ``round(7*a)`` (0 = LSB, 1 = MSB); ``b`` is ignored. Returns {0,1}. · 例: `gallery2d_gray_arith`
 - `f2_expand_domain` (halcon: `expand_domain_gray`) `image → image` GPU: あり(許可リスト) — Expand the domain of the image (the non-zero region) outward by a margin and set the new pixels to the nearest existing gray value. ``a`` sets the margin width (1..7 px); ``b`` is ignored. · 例: `gallery2d_gray_arith`
@@ -1656,7 +1657,7 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `mean_image` (halcon: `mean_image`) `image → image` GPU: あり(mean_image@twin) — 矩形平均フィルタ(box filter)。HALCON の ``mean_image``（Smooth by averaging.）に相当する近似で、注目画素を一辺 k の窓の平均で置き換える。 · 例: `gallery2d_smoothing_rank`, `poc_document_scan`, `poc_focus_stacking`, `poc_white_balance`
 - `sigma_image` (halcon: `sigma_image`) `image → image` GPU: あり(許可リスト) — シグマフィルタによる非線形平滑化。中心画素値に近い(``|x-mean|<σ``) 近傍画素だけを平均する ―― エッジ付近では反対側の階調が平均に混ざらないため、 平均フィルタよりエッジを保ちやすいノイズ除去になる。HALCON の ``sigma_image``（Non-linear smoothing with the sigma filter.）に相当。 · 例: `gallery2d_smoothing_rank`
 - `simulate_defocus` (halcon: `simulate_defocus`) `image → image` GPU: あり(simulate_defocus) — 一様なピンボケ（デフォーカス）をシミュレートする平滑化。実装は矩形窓の平均フィルタ（box filter, ``ndimage.uniform_filter``）で、円形絞りによる本来のボケ形状（circle-of-confusion）ではなく正方形窓で近似する。a が窓幅を 3/5/7/9 の 4 段階に振り（``_k(a)``）、b は未使用。 · 例: `gallery2d_smoothing_rank`
-- `simulate_motion` (halcon: `simulate_motion`) `image → image` GPU: なし — 線形の動きぼけ(モーションブラー)をシミュレートする。角度 ``π*a``(0〜180°)方向に長さ ``5+10*b`` 画素の線分カーネルを作り畳み込む。 HALCON の ``simulate_motion``（Simulation of (linearly) motion blur.）に 相当。 · 例: `gallery2d_smoothing_rank`
+- `simulate_motion` (halcon: `simulate_motion`) `image → image` GPU: なし — 線形の動きぼけ(モーションブラー)をシミュレートする。角度 ``π*a``(0〜180°)方向に長さ ``5+10*b`` 画素の線分カーネルを作り畳み込む(長さは 5・7・…・15 の 奇数にそろえ、偶数なら 1 足す。画像の位置はずれない)。 HALCON の ``simulate_motion``（Simulation of (linearly) motion blur.）に 相当。 · 例: `gallery2d_smoothing_rank`
 - `sk_nlm` `image → image` GPU: なし — Non-local means(非局所平均法)ノイズ除去。近接画素だけでなく画像全体から似たパッチを探して平均する —— 反復模様やテクスチャを保ったまま平坦部のノイズだけを落とせるのが、単純な平滑化との違い。 · 例: `find_ops_by_meaning`, `gallery2d_smoothing_rank`, `poc_prnu_camera_fingerprint`
 - `sk_rolling_ball` `image → image` GPU: あり(sk_rolling_ball) — ローリングボール法による背景差し引き。画像の輝度を地形と見立て、指定半径の球をその下から転がして得られる包絡面を背景と推定し、元画像から引き算する—— 照明ムラ(緩やかな輝度勾配)の除去に使う。 · 例: `gallery2d_smoothing_rank`, `poc_weld_radiograph_porosity`
 - `sk_tv` `image → image` GPU: あり(sk_tv) — 全変動ノイズ除去(TV denoising、Chambolle 法)。エッジを保ったまま平坦部のノイズを滑らかにする —— メディアン/ガウスぼかしと違い、輪郭のシャープさを崩しにくいのが特徴。 · 例: `find_ops_by_meaning`, `gallery2d_smoothing_rank`, `poc_prnu_camera_fingerprint`
@@ -1822,7 +1823,7 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `tb_lf_synthetic_aperture` `lightfield → image` GPU: なし — Refocus through a shaped aperture — and, with ``reduce="median"``, through occluders. · 例: なし
 - `tb_lf_to_mla` `lightfield → image` GPU: なし — Re-interleave a light field into a microlens-array raw frame (exact inverse). · 例: なし
 - `tb_local_std` `signal → signal` GPU: なし — Rolling standard deviation with a stated error bound. · 例: なし
-- `tb_lowpass` `signal → signal` GPU: なし — Butterworth low-pass (scipy, zero-phase filtfilt). *cutoff* must be inside ``(0, rate/2)``; an out-of-Nyquist cutoff raises instead of passing the signal through. A signal too short for zero-phase filtfilt also raises (the message names the exact minimum) instead of silently coming back unfiltered. · 例: なし
+- `tb_lowpass` `signal → signal` GPU: なし — Butterworth low-pass (scipy, zero-phase, in second-order sections). *cutoff* must be inside ``(0, rate/2)``; an out-of-Nyquist cutoff raises instead of passing the signal through. A signal too short for zero-phase filtfilt also raises (the message names the exact minimum) instead of silently coming back unfiltered. · 例: なし
 - `tb_magnus_lift_coefficient` `signal → signal` GPU: 鎖の中だけ(許可リスト) — スピン比 S = rω/|v| から揚力係数 C_L = 1 / (2 + 1/S)(S → 0 で 0、S → ∞ で 0.5。球の文献で広く使われる経験式)。 · 例: なし
 - `tb_mat_cond` `matrix → feature` GPU: なし — Spectral (2-norm) condition number ``s_max / s_min`` — the numerical canary of the whole linalg family. · 例: なし
 - `tb_mat_pinv` `matrix → matrix` GPU: なし — Moore-Penrose pseudo-inverse via SVD, with the cutoff **explicit**. · 例: なし
@@ -2595,7 +2596,7 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `wave_nodal_lines` `matrix → mask` GPU: なし — Where a signed field changes sign — the nodal set, as a mask. · 例: `poc_beats_fringes_and_screens`
 - `wave_two_slit` `入力なし → image2d` GPU: なし — Two-slit interference on a screen — built from the physics, not the fringe formula. · 例: `poc_beats_fringes_and_screens`
 
-### optics(506 ops / 55 categories)
+### optics(508 ops / 56 categories)
 
 レンズより上・画素より下の層。幾何光学(薄レンズ結像・ABCD 光線伝達・被写界深度・cos⁴ 口径食)/ 波動光学(Airy パターン・角スペクトル伝搬・Fraunhofer 回折・ガウシアンビーム)/ 結像品質(PSF→MTF・回折限界 MTF・Zernike 波面統計)/ 偏光(Jones・Stokes・Mueller)/ 材料の物性表(matprop)・光ファイバ(fiber)・センサーの特性(sensorchar)・大域光輸送ほか。
 
@@ -2632,15 +2633,15 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `confocal_axial_response` `入力なし → pairs` GPU: なし — 共焦点顕微鏡の軸方向の応答 I(z)(焦点からのずれ z [µm] に対する検出強度)を pairs で返す。 · 例: `poc_chromatic_confocal`
 
 #### optics / design(22)
-- `chief_ray` `table → table` GPU: なし — Trace the chief ray (through the stop centre) at one field (``table``). · 例: `lens_optimize_demo`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_telecentric_metrology`
+- `chief_ray` `table → table` GPU: なし — Trace the chief ray (through the stop centre) at one field (``table``). · 例: `lens_design_start`, `lens_optimize_demo`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_telecentric_metrology`
 - `chromatic_shift` `table → table` GPU: なし — Focal shift, image-height shift and spot size versus wavelength (``table``). · 例: `lens_optimize_demo`, `poc_material_optical_library`, `poc_photograph_through_prescription`, `poc_zmx_public_verify`
-- `example_system` `入力なし → table` GPU: なし — A named example: ``"singlet"`` (plano-convex BK7, f≈100), ``"doublet"`` (a cemented achromat, BK7/SF2, f≈100), ``"paraboloid"`` (f/2 paraboloid mirror — stigmatic on axis), ``"sphere_mirror"`` (same radius, spherical), ``"asphere"`` (plano-hyperbolic N-BK7 singlet, flat toward the object, exit conic ``k = −n²`` — Descartes' stigmatic lens, f≈100 at f/4), ``"catalog_doublet"`` (the doublet with real N-BK7 / N-SF2 Sellmeier glass). · 例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_optimize_demo`, `optimized_lens_tolerance_sensitivity`
+- `example_system` `入力なし → table` GPU: なし — A named example: ``"singlet"`` (plano-convex BK7, f≈100), ``"doublet"`` (a cemented achromat, BK7/SF2, f≈100), ``"paraboloid"`` (f/2 paraboloid mirror — stigmatic on axis), ``"sphere_mirror"`` (same radius, spherical), ``"asphere"`` (plano-hyperbolic N-BK7 singlet, flat toward the object, exit conic ``k = −n²`` — Descartes' stigmatic lens, f≈100 at f/4), ``"catalog_doublet"`` (the doublet with real N-BK7 / N-SF2 Sellmeier glass). · 例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_design_start`, `lens_optimize_demo`, `optimized_lens_tolerance_sensitivity`
 - `glass` `入力なし → table` GPU: なし — A dispersive medium from its d-line index *nd* and Abbe number *vd*. · 例: `lens_design_demo`, `lens_optimize_demo`, `poc_industrial_oct`, `poc_lens_global_search`, `poc_material_optical_library`, `poc_optics_drawings`
 - `glass_catalog` `入力なし → table` GPU: なし — A catalogue glass by name (``table``), or the list of names when *name* is None. · 例: `lens_optimize_demo`, `poc_material_optical_library`, `poc_telecentric_metrology`
-- `lens_system` `入力なし → table` GPU: なし — Build a validated sequential prescription (the ``table`` every other op consumes). · 例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_optimize_demo`, `optical_design_metrics`, `plenoptic_capture_pipeline`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zoom_configurations`
+- `lens_system` `入力なし → table` GPU: なし — Build a validated sequential prescription (the ``table`` every other op consumes). · 例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_design_start`, `lens_optimize_demo`, `optical_design_metrics`, `plenoptic_capture_pipeline`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zoom_configurations`
 - `opd_map` `table → image2d` GPU: なし — Optical path difference over the exit pupil, in waves (``image2d``). · 例: `lens_design_demo`
 - `opd_samples` `table → table` GPU: なし — OPD (waves) at grid pupil samples: returns ``(px, py, opd, valid)``. · 例: `anim3d_lens_aberrations`, `poc_lens_tolerancing`, `poc_noncoaxial_optics`
-- `paraxial_trace` `table → table` GPU: なし — First-order properties of the prescription: focal lengths, pupils, image. · 例: `anim3d_lens_aberrations`, `lens_defect_dataset_demo`, `lens_design_demo`, `optical_design_metrics`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zmx_public_verify`, `poc_zoom_configurations`
+- `paraxial_trace` `table → table` GPU: なし — First-order properties of the prescription: focal lengths, pupils, image. · 例: `anim3d_lens_aberrations`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_design_start`, `optical_design_metrics`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zmx_public_verify`, `poc_zoom_configurations`
 - `ray_aiming` `table → table` GPU: なし — How well the pupil rays reach the stop at one field: counts, residual and pupil extent (``table``). · 例: `optical_design_metrics`
 - `ray_bundle` `table → table` GPU: なし — Trace a pupil-filling bundle at one field; returns the raw trace plus ``image_xy`` (N,2), ``chief_xy`` (2,), ``pupil`` (N,2) normalised coordinates and ``opl0`` (start-of-ray optical path offsets). · 例: `anim3d_lens_aberrations`, `poc_lens_file_roundtrip`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_noncoaxial_optics`, `poc_photograph_through_prescription`, `poc_zmx_public_verify`
 - `ray_fan` `table → pairs` GPU: なし — Transverse ray aberration along one pupil diameter (``pairs``). · 例: `anim3d_lens_aberrations`, `lens_design_demo`
@@ -2655,12 +2656,13 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `with_aiming` `table → table` GPU: なし — Copy of *system* with a ray-aiming mode and/or vignetting factors set (``table``). · 例: `optical_design_metrics`
 - `with_wavelength` `table → table` GPU: なし — The same prescription evaluated at another wavelength (indices re-resolved; default the F line). · 例: `anim3d_lens_aberrations`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_material_optical_library`, `poc_photograph_through_prescription`
 
-#### optics / drawing(9)
+#### optics / drawing(10)
 - `drawing_dxf` `table → text` GPU: なし — 図を DXF R12(AC1009)の ASCII にする(``text``)—— CAD に持ち込める最小の完全な構成を stdlib だけで書く。 · 例: `poc_optics_drawings`
 - `drawing_raster` `table → rgbimage` GPU: なし — 図を RGB の画像(uint8、(H, W, 3))にする(``rgbimage``)—— matplotlib(任意依存)で、紙の大きさ × *dpi*。 · 例: `poc_lens_file_roundtrip`, `poc_noncoaxial_optics`, `poc_optics_drawings`
 - `drawing_svg` `table → text` GPU: なし — 図を SVG の文字列にする(``text``)—— stdlib だけ、座標は実物の mm、紙の大きさ = 図 × 縮尺。 · 例: `poc_optics_drawings`
 - `dxf_entities` `text → table` GPU: なし — DXF(R12 の ASCII、R2000 以降の ``LWPOLYLINE`` も可)の ENTITIES を図の要素に読み戻す(``table``)。 · 例: `poc_optics_drawings`
 - `lens_element_drawing` `table → table` GPU: なし — 単レンズの製作図(``table``、図の dict)—— ISO 10110 の表記で、断面図と 3 分割のデータ欄と表題欄。 · 例: `poc_optics_drawings`
+- `lens_file_drawing` `入力なし → table` GPU: なし — ``.zmx`` のレンズのファイルから図を 1 回で作る(``table``)—— 断面図と光線図、または単レンズの製作図。 · 例: `optical_design_metrics`
 - `lens_section_drawing` `table → table` GPU: なし — レンズの子午断面図(``table``、図の dict)—— 処方の面・コバ・絞り・像面と、視野ごとに色を分けた実光線と寸法。 · 例: `poc_lens_file_roundtrip`, `poc_optics_drawings`
 - `noncoaxial_drawing` `table → table` GPU: なし — 折り返した系の断面図・設置図(``table``、図の dict)—— ``raytrace3d`` の系の面・鏡・半透鏡・像面・光線を、 大域の座標で子午面に投影して描く。 · 例: `poc_noncoaxial_optics`
 - `svg_entities` `text → table` GPU: なし — SVG(``drawing_svg`` が書く形: ``line`` / ``polyline`` / ``polygon`` / ``circle`` / ``path`` の M…A… と M…L… / ``text``)を図の要素に読み戻す(``table``)。y の符号を戻して図のモデルの向き(y 上)にする。 · 例: `poc_optics_drawings`, `poc_real_sem_metal_layer`
@@ -2829,6 +2831,9 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `lens_solve_set` `table → table` GPU: なし — 面に解(solve)の規則を付け、解いた処方を返す(``table``)。 · 例: `poc_lens_solves_afocal`
 - `lens_solves_list` `table → table` GPU: なし — 付いている解(solve)の一覧: 規則・解いた値・達成した量と誤差(``table``)。 · 例: `poc_lens_solves_afocal`
 - `lens_zmx_solves_roundtrip` `table → table` GPU: なし — 解(solve)を ``.zmx`` に書き、読み戻し、もう一度書く: 不動点になるかを調べる(``table``)。 · 例: `poc_lens_solves_afocal`
+
+#### optics / lensstart(1)
+- `lens_design_start` `入力なし → table` GPU: なし — カメラのレンズを選ぶとき・光学設計を始めるときの入口: センサ・視野・作動距離・見たい細部から焦点距離と F 値を出し、設計が要るか市販で足りるかを返す(``table``)。 · 例: `lens_design_start`
 
 #### optics / light_section(13)
 - `laser_line_center_centroid` `image2d → table` GPU: なし — Sub-pixel centre of a bright laser line in every column by the intensity centroid (``table``). · 例: `poc_3d_sensor_modalities`, `poc_weld_bead_profile`
@@ -3056,7 +3061,7 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `light_wavelengths` `table → pairs` GPU: なし — 光源のスペクトルを、撮像に使う数本の波長と重みに落とす。 · 例: `vision_layout_from_catalog`
 - `linescan_capture` `table × table × table → table` GPU: なし — **ラインスキャン / TDI** で撮る(搬送しながら 1 ラインずつ積む)。 · 例: `vision_layout_from_catalog`
 - `observe_surface` `入力なし → table` GPU: なし — **観察光学系を組んで、指定した素材の仕上げ面を撮る**(一行で使える入口)。 · 例: `vision_layout_from_catalog`
-- `optical_budget` `入力なし → table` GPU: なし — 観察光学系の**分解能バジェット**を閉じた式で出す(撮る前に成立するかを見る)。 · 例: `vision_layout_from_catalog`
+- `optical_budget` `入力なし → table` GPU: なし — 観察光学系の**分解能バジェット**を閉じた式で出す(撮る前に成立するかを見る)。 · 例: `lens_design_start`, `vision_layout_from_catalog`
 - `optical_camera` `入力なし → table` GPU: なし — 実在の諸元(焦点距離・画素ピッチ・解像度・作動距離)から理想ピンホールを組む。 · 例: `poc_focus_stacking`, `poc_pocket_interreflection`, `studio_raytrace_scene`, `virtual_machine_vision`, `vision_layout_from_catalog`
 - `optscene_defect_mask` `table × table → image2d` GPU: なし — **欠陥画素の真値マスク** (H, W)。学習・評価のラベルはこれを使う。 · 例: `studio_raytrace_scene`, `virtual_machine_vision`
 - `optscene_depth` `table × table → image2d` GPU: なし — 深度の**真値** (H, W) [mm]。**光軸方向の z** であって視点からの斜距離ではない。 · 例: `virtual_machine_vision`
@@ -5190,7 +5195,7 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `rectify_to_world_plane` (halcon: `image_to_world_plane`) `image2d × table × matrix → image2d` GPU: なし — 画像をワールド平面 z=0 の正面図へ平行化する(1 画素 = ``scale`` のワールド単位)。 · 例: `machine_vision_tour`, `poc_real_chessboard_undistort`
 
 #### mv / stereo(3)
-- `binocular_disparity_ms` (halcon: `binocular_disparity_ms`) `image2d × image2d → table` GPU: なし — 平行化ステレオの視差を半大域マッチングで求め、左右一致で検査して小数へ補間する。 · 例: `machine_vision_tour`, `poc_3d_sensor_modalities`, `poc_real_stereo_multiscanline`
+- `binocular_disparity_ms` (halcon: `binocular_disparity_ms`) `image2d × image2d → table` GPU: なし — ステレオカメラの左右の画像(平行化済み)から視差を求める。距離を測る前の段。半大域マッチングで求め、左右一致で検査して小数へ補間する。 · 例: `machine_vision_tour`, `poc_3d_sensor_modalities`, `poc_real_stereo_multiscanline`
 - `binocular_distance_ms` (halcon: `binocular_distance_ms`) `image2d × image2d → table` GPU: なし — 平行化ステレオの距離画像を求める(``Z = focal * baseline / (disparity + doffs)``)。 · 例: `machine_vision_tour`, `poc_real_stereo_multiscanline`
 - `reconstruct_surface_stereo` (halcon: `reconstruct_surface_stereo`) `image2d → points` GPU: なし — 視差画像の有効な画素を 3-D の点へ写す(reconstruct_surface_stereo)。 · 例: `machine_vision_tour`, `poc_real_stereo_multiscanline`
 
@@ -5373,7 +5378,7 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `find_peaks` `signal → indices` GPU: なし — Peak indices (scipy.signal.find_peaks) — impacts / defect echoes. · 例: `poc_multibeam_bathymetry`, `poc_tree_ring_dendro`, `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `highpass` `signal → signal` GPU: なし — Butterworth high-pass. Same Nyquist / length contract as :func:`lowpass`. · 例: `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
 - `local_std` `signal → signal` GPU: なし — Rolling standard deviation with a stated error bound. · 例: `gallery2d_texture_freq`
-- `lowpass` `signal → signal` GPU: なし — Butterworth low-pass (scipy, zero-phase filtfilt). *cutoff* must be inside ``(0, rate/2)``; an out-of-Nyquist cutoff raises instead of passing the signal through. A signal too short for zero-phase filtfilt also raises (the message names the exact minimum) instead of silently coming back unfiltered. · 例: `degenerate_inputs`, `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
+- `lowpass` `signal → signal` GPU: なし — Butterworth low-pass (scipy, zero-phase, in second-order sections). *cutoff* must be inside ``(0, rate/2)``; an out-of-Nyquist cutoff raises instead of passing the signal through. A signal too short for zero-phase filtfilt also raises (the message names the exact minimum) instead of silently coming back unfiltered. · 例: `degenerate_inputs`, `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
 - `peak_subbin` `signal × indices → signal` GPU: なし — Peak position **between** samples — the vertex of a fit through 3 points. · 例: `poc_multibeam_bathymetry`, `poc_print_registration`, `poc_web_roll_periodicity`
 - `point_spectrum` `positions → table` GPU: なし — Periodogram of **event positions** — defects, impacts, counts, arrivals. · 例: `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `quantize` `signal → signal` GPU: なし — Scalar quantiser with the error model stated, plus optional dither. · 例: `poc_cold_chain_excursion`, `poc_solar_el_inspection`
