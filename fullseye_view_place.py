@@ -29,7 +29,7 @@ SAME = {"centre": "center", "middle": "center", "fullscreen": "full", "full-scre
 #: No window is made smaller than this (pixels at 100 % scaling): the buttons would no longer fit.
 MIN_SIZE = (280, 200)
 #: Wanted outer size of a new window besides its picture (frame, title, status line), pixels at 100 %.
-CHROME = (22, 140)
+CHROME = (22, 170)
 #: A side of the terminal has room when a window of this size fits into it (pixels at 100 % scaling).
 ROOM = (480, 360)
 #: A terminal without such a side (maximized) is covered in part, but never where the person types: what opens by itself leaves this
@@ -274,7 +274,7 @@ def wanted_size(content, screen):
     """
     fw, fh = screen["free"][2:]
     scale = float(screen.get("scaling") or 1.0)
-    most = (fw * 0.46, fh * 0.76)
+    most = (fw * 0.46, min(fh, fh * 0.76 + 30 * scale))          # 30: the row with the buttons takes nothing from the picture
     if not content or content[0] <= 0 or content[1] <= 0:
         return int(min(640 * scale, most[0])), int(min(520 * scale, most[1]))
     chrome = CHROME[0] * scale, CHROME[1] * scale

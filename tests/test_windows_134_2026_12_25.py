@@ -44,7 +44,7 @@ _VIEWER = """if 1:
             windows = {w.number: w for w in QtWidgets.QApplication.topLevelWidgets() if getattr(w, "number", 0)}
             def click(number, name):
                 window = windows[number]
-                button = next(b for b in window.tools.findChildren(QtWidgets.QToolButton) if b.defaultAction() is getattr(window, name))
+                button = next(b for b in window.switches.findChildren(QtWidgets.QToolButton) if b.defaultAction() is getattr(window, name))
                 QtTest.QTest.mouseClick(button, QtCore.Qt.MouseButton.LeftButton)
             try:
                 answer = eval(code, dict(globals(), windows=windows, click=click))
@@ -156,6 +156,40 @@ def test_a_pinned_window_takes_pictures_but_is_neither_moved_nor_closed(person):
     person.does("click(1, 'pin')")                               # and takes the pin out: everything is as before
     assert rects(view.windows("place", "W1", "right"))["kept"] != mine
     assert view.windows("close", "all")["windows"] == []
+
+
+def test_the_buttons_stand_in_a_row_above_the_picture(person):
+    """Tools of the picture at the left, switches of the window at the right, below maximize and close; nothing covers the picture."""
+    view.show(picture(), place=(0, 0, 500, 400))
+    rows = ("[[w.bar.geometry().getRect(), w.pane.geometry().getRect(), [[b.mapTo(w.bar, b.rect().topLeft()).x(), b.width()] for b in "
+            "w.tools.findChildren(QtWidgets.QToolButton) if b.isVisible()], [[b.mapTo(w.bar, b.rect().topLeft()).x(), b.width(), b.isVisible()] "
+            "for b in w.switches.findChildren(QtWidgets.QToolButton)]] for w in [windows[1]]][0]")
+    bar, pane, tools, switches = person.does(rows)
+    assert bar == [0, 0, pane[2], 30] and pane[1] == 30 and len(tools) == 6
+    assert [bar[2] - x - width // 2 for x, width, _ in switches] == pytest.approx([69, 23], abs=1)
+    assert person.does("[b.toolTip() for b in windows[1].switches.findChildren(QtWidgets.QToolButton)]") == [
+        "Pin: it stays here until you close it", "Always in front"]
+    assert person.does("windows[1].pane.findChildren(QtWidgets.QToolButton) == []") is True
+    counts = []
+    for size in range(420, 119, -20):                            # narrow: the last tools go, the switches stay
+        person.does("[windows[1].setMinimumSize(1, 1), windows[1].resize(%d, 200)] and None" % size)
+        bar, pane, tools, switches = person.does(rows)
+        assert all(shown and x >= 0 and x + width <= bar[2] for x, width, shown in switches), size
+        assert all(x + width < switches[0][0] for x, width in tools) and pane[3] >= 90, size
+        counts.append(len(tools))
+    assert counts == sorted(counts, reverse=True) and counts[0] == 6 and counts[-1] < 2
+    person.does("windows[1].resize(500, 400)")
+    assert len(person.does(rows)[2]) == 6
+
+
+def test_the_row_takes_nothing_from_the_picture():
+    """A window with room is higher by the row: the picture is as large as in 1.3.3 (which had 140 for everything around it)."""
+    screen = {"free": [0, 0, 1920, 1040], "scaling": 1.0}
+    for content in ((640, 480), (4000, 3000), (300, 900)):
+        room = [v - c for v, c in zip(places.wanted_size(content, screen), (22, 140 + service.BAR))]
+        old = min((1920 * 0.46 - 22) / content[0], (1040 * 0.76 - 140) / content[1], 3.0)
+        assert min(room[0] / content[0], room[1] / content[1]) == pytest.approx(old, rel=0.01), content
+    assert places.CHROME[1] == 140 + service.BAR
 
 
 def test_a_call_can_pin_but_never_unpin(person, capsys):

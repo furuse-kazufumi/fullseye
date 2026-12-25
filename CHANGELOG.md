@@ -48,6 +48,8 @@ The order in which `r2_sort_region` ranks equal areas changed as well.
 - A pin in every window (`fullseye windows pin W1`, `W1.pinned=yes`). New pictures still come into a pinned window, but no command, Python
   or MCP call moves, resizes or closes it, also not `windows close all` or the end of the conversation; the answer says so. Only the person
   can unpin or close it. New windows and `windows tile` go beside it, and the next conversation of the same client goes on with it.
+- The buttons stand in a thin row of their own above the picture and no longer cover it: the tools of the picture at the left, the two
+  switches of the window at the right, below maximize and close. New windows are higher by this row, so the picture keeps its size.
 - "Always in front" is a second switch, off at first (`fullseye windows front W1 on`, `W1.front=yes`). It never takes the keyboard.
 - A click in the picture leaves a mark. A line now says what it is: the AI knows it as "here" (`W1.marked=x,y` in the list, `at="here"` for
   the zoom). It goes away by a click on it, Esc or Shift + click. In a picture that is shown reduced, Shift + click drew a small

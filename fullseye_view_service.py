@@ -58,6 +58,7 @@ WRAPPER_SECONDS = 20                                             # an unknown pr
 GRACE_SECONDS = 10 * 60                                          # an MCP server has ended, its AI client goes on: it may start the server again
 EMPTY_SECONDS = 20                                               # no window is open: a next picture soon meets a running process
 STAY_SECONDS = 1                                                 # the process waits this long after the last conversation
+BAR = 30                                                         # height of the row with the buttons, above the picture
 FIRST_SECONDS = 30                                               # a window may take this long to draw (busy PC, first start, fonts)
 HIDDEN_SECONDS = 4                                               # it has drawn, but Windows does not show it: then the answer says so
 MEND_SECONDS = 3                                                 # it has not drawn although it was asked: then it is shown anew
@@ -516,6 +517,19 @@ def serve(endpoint):
             self.box = QtWidgets.QVBoxLayout(body)
             self.box.setContentsMargins(0, 0, 0, 0)
             self.box.setSpacing(0)
+            self.bar = QtWidgets.QWidget(body)                   # a row of its own: buttons cover nothing that is drawn in the picture
+            self.bar.setObjectName("view_bar")
+            self.bar.setFixedHeight(BAR)
+            self.bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+            self.bar.setStyleSheet(studio_theme.fill(
+                "#view_bar {{ background: {chrome}; }}"
+                " QToolButton:checked {{ background: {accent}; border-color: {accent}; }}"
+                " QToolButton:checked:hover {{ background: {accent_hi}; border-color: {accent_hi}; }}"))
+            self.bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            self.bar.customContextMenuRequested.connect(lambda at: self.menu_at(self.pane.mapFromGlobal(self.bar.mapToGlobal(at))))
+            self.switches = self.group([self.pin, self.always_front], 44)      # as wide as the buttons of Windows above them
+            self.bar.installEventFilter(self)
+            self.box.addWidget(self.bar)
             self.number_line = QtWidgets.QLabel(body)            # what was counted or measured in the picture that is shown
             self.number_line.setTextFormat(Qt.TextFormat.PlainText)
             self.number_line.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -566,10 +580,11 @@ def serve(endpoint):
         def switch(self, text, picture):
             action = QtGui.QAction(tr(text), self, checkable=True)
             action.setToolTip(tr(text))
-            look = icon(QtGui, QtCore, picture)                  # in the colour of the chosen while it is on
-            chosen = icon(QtGui, QtCore, picture, studio_theme.colour("accent")).pixmap(40, 40)
+            look = icon(QtGui, QtCore, picture)                  # dark on a filled button while it is on
+            chosen = icon(QtGui, QtCore, picture, studio_theme.colour("chrome")).pixmap(40, 40)
             look.addPixmap(chosen, QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.On)
             action.setIcon(look)
+            action.setIconVisibleInMenu(False)                   # there it has a check mark
             return action
 
         def pinned(self):
@@ -598,13 +613,16 @@ def serve(endpoint):
                 x, y = where[0] + (where[2] if len(where) == 4 else 1) / 2, where[1] + (where[3] if len(where) == 4 else 1) / 2
                 spot = canvas.viewport().mapTo(body, canvas.mapFromScene(QtCore.QPointF(x, y)))
                 if line.geometry().adjusted(-14, -14, 14, 14).contains(spot):
-                    line.move(left, top + self.tools.geometry().bottom() + 6)
+                    line.move(left, top + 6)
             line.show()
             line.raise_()
 
         def eventFilter(self, thing, event):
-            if thing is self.pane and event.type() == QtCore.QEvent.Type.Resize:
-                self.tell_mark()
+            if event.type() == QtCore.QEvent.Type.Resize:
+                if thing is self.bar:
+                    self.arrange_bar()
+                elif thing is self.pane:
+                    self.tell_mark()
             return False
 
         # -- content -------------------------------------------------------------------- #
@@ -617,7 +635,7 @@ def serve(endpoint):
                 self.pane.setParent(None)
                 self.pane.deleteLater()
             self.pane = pane
-            self.box.insertWidget(0, pane, 1)
+            self.box.insertWidget(1, pane, 1)
             pane.painted.connect(self.painted)
             pane.status.connect(self.line.setText)
             pane.said.connect(self.say)
@@ -628,29 +646,44 @@ def serve(endpoint):
             for child in pane.findChildren(QtWidgets.QWidget):
                 child.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
             pane.show()
-            self.tools = QtWidgets.QWidget(pane)
-            self.tools.setObjectName("view_tools")
-            self.tools.setCursor(Qt.CursorShape.ArrowCursor)
-            self.tools.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-            self.tools.setStyleSheet(studio_theme.fill("#view_tools {{ background: {chrome_rgba}; border-radius: 6px; }}"))
-            row = QtWidgets.QHBoxLayout(self.tools)
-            row.setContentsMargins(3, 3, 3, 3)
+            if self.tools is not None:
+                self.tools.deleteLater()
+            self.tools = self.group(pane.tool_actions())
+            self.arrange_bar()
+
+        def group(self, actions, width=24):
+            """Buttons in the row above the picture. One that is on is filled."""
+            plate = QtWidgets.QWidget(self.bar)
+            row = QtWidgets.QHBoxLayout(plate)
+            row.setContentsMargins(1, 0, 1, 0)
             row.setSpacing(2)
-            for action in [*pane.tool_actions(), self.pin, self.always_front]:
-                button = QtWidgets.QToolButton(self.tools)
+            for action in actions:
+                button = QtWidgets.QToolButton(plate)
                 button.setDefaultAction(action)
                 button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
                 button.setIconSize(QtCore.QSize(16, 16))
-                button.setFixedSize(24, 24)
+                button.setFixedSize(width, 24)
                 button.setProperty("iconOnly", True)
                 button.setAccessibleName(action.text())
-                button.setCursor(Qt.CursorShape.ArrowCursor)
                 button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                button.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
                 row.addWidget(button)
-            self.tools.adjustSize()
-            self.tools.move(6, 6)
-            self.tools.show()
-            self.tools.raise_()
+            plate.adjustSize()
+            plate.show()
+            return plate
+
+        def arrange_bar(self):
+            """What acts on the picture stands at the left, what acts on the window at the right: the pin below maximize, "always in front"
+            below close (each of these is 46 wide on Windows). In a narrow window the last tools go; they are in the menu, too."""
+            left = max(0, self.bar.width() - self.switches.width())
+            self.switches.move(left, 3)
+            if self.tools is not None:
+                buttons = self.tools.findChildren(QtWidgets.QToolButton)
+                room = max(0, min(len(buttons), (left - 9) // 26))         # one is 24 wide, with 2 between two of them
+                for number, button in enumerate(buttons):
+                    button.setVisible(number < room)
+                self.tools.setGeometry(3, 3, 26 * room, 24)
+                self.tools.setVisible(room > 0)
 
         def painted(self, serial):
             self.serial_shown = serial
@@ -789,7 +822,7 @@ def serve(endpoint):
 
         def resizeEvent(self, event):
             super().resizeEvent(event)
-            self.strip.setVisible(self.height() >= 330)
+            self.strip.setVisible(self.height() >= 330 + BAR)
 
         def closeEvent(self, event):
             event.accept()
