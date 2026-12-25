@@ -1955,7 +1955,20 @@ def _resolve(name: str):
             "CLI: `fullseye has %s` (in a checkout: `py -3.11 imgevolve.py has %s`)"
             % (name, name, name) + _did_you_mean(name)
         )
+    warn_other_op(name, op)
     return op
+
+
+def warn_other_op(name, op) -> None:
+    """Say once that *name* runs *op* here although a typed operator has exactly this name.
+
+    ``measure_pairs`` as a HALCON name is an op that counts pairs; ``op_run("measure_pairs", ...)`` measures widths. A caller who read the
+    description of the second one got 1.0 from ``apply`` instead of 80 pixels.
+    """
+    if op.name != name and (_shipped_index().get(name) or {}).get("tier") == "ledger":
+        _bs._notice(name, "apply and pipelines run %r under this name (%s). The operator with exactly this name is another one: "
+                          "fullseye.op_run(%r, <inputs>); fullseye.op_assist(%r) shows its inputs."
+                    % (op.name, "a number" if op.out_sort == "feature" else "an op on one image", name, name))
 
 
 #: 登録はされているが、その環境に無い optional 依存を要する op が投げる(fail-closed)。本体は backend_safe。
@@ -2177,6 +2190,7 @@ def _coerce_input(v, op):
         return a.astype(np.float64)                  # mask already; only the dtype is off
     if a.dtype.kind in "fiu":
         if _needs_binarise(a):
+            _warn_if_labels_are_lost(a, op.name)
             return (a.astype(np.float64) > 0.5).astype(np.float64)
         if a.dtype.kind in "iu":
             return a.astype(np.float64)              # int/uint {0,1} mask -> float64 (same values)
@@ -2851,6 +2865,30 @@ def _annotate_raw(e, name, v) -> None:
         pass
 
 
+def _warn_if_labels_are_lost(a, name, what="picture"):
+    """Say it when the 0.5 limit of a mask op drops part of a *label* picture (0, 1/26, 2/26, ...).
+
+    Reading such a picture as a mask keeps only the labels above one half: 26 parts were counted as 13. A label picture is told from a
+    grey one by its flat areas: among the neighbours that are at or below the limit, nearly all have the same value.
+    ラベルの絵を 2 値の絵として読むと、値が 0.5 以下のラベルが消える。黙って半分だけ数えないように言う。
+    """
+    a = np.asarray(a)
+    if a.ndim != 2 or a.dtype.kind != "f" or a.size == 0:
+        return
+    left, right = a[:, :-1], a[:, 1:]
+    low = (left > 0) & (right > 0) & (np.minimum(left, right) <= 0.5)
+    pairs = int(np.count_nonzero(low))
+    if pairs == 0 or np.count_nonzero(left[low] == right[low]) < 0.9 * pairs:
+        return
+    levels = np.unique(a[a > 0])
+    lost = int(np.count_nonzero(levels <= 0.5))
+    if levels.size < 2 or levels[-1] > 1.0:
+        return
+    _bs._notice(name, "this looks like a label picture (%d different values above 0). It is read as a mask with the limit 0.5, so the areas "
+                      "with the %d values up to 0.5 are missing from the result. Use the mask from before the labelling, or make one: "
+                      "labels > 0." % (levels.size, lost))
+
+
 def _guard_input(v, op, policy):
     channel_axis = _check_channel_axis(v, op)
     volume_axis = _check_image_volume_axis(v, op)
@@ -2859,6 +2897,8 @@ def _guard_input(v, op, policy):
     range_error = _check_input_range(v, op) if err is None else None
     err = err or range_error or volume_axis or color_axis
     if err is None:
+        if op.in_sort in ("image", "color") and op.name != "abs_image":
+            _bs._warn_if_0_255(op.name, v)
         return
     # 1.3.x: 後から見つかった op は raise でも警告だけ(空・型の誤りは今までどおり拒否)。
     # Ops found later only warn, also under "raise"; an empty or mistyped input is still refused.
@@ -4093,9 +4133,8 @@ def _check_chain_sorts(ops_, where: str = "run_pipeline", stage_offset=0) -> Non
         if cur is not None and not _engine._compatible(cur, op.in_sort):
             raise ValueError(
                 "%s: type mismatch at stage %d (%s): it takes %r but stage %d (%s) outputs %r "
-                "-- the chain was refused before any stage ran; insert an op that converts "
-                "%s -> %s between them" % (where, i, op.name, op.in_sort, i - 1, prev, cur,
-                                            cur, op.in_sort))
+                "-- the chain was refused before any stage ran; %s"
+                % (where, i, op.name, op.in_sort, i - 1, prev, cur, _engine._chain_remedy(cur, op.in_sort, op.name)))
         cur = _engine._thread_sort(cur, op)
         prev = op.name
 

@@ -67,6 +67,7 @@ import warnings
 import numpy as np
 from backend_safe import require_finite, require_int_param, require_positive_finite
 
+import backend_safe as _bs
 import imagedraw
 import palette
 
@@ -192,6 +193,7 @@ def _prep(img):
         raise ValueError(
             f"img holds {n} non-finite value(s); NaN drawn as black looks like a dark "
             "region in the figure and nobody notices — fix the data, not the picture")
+    _bs._warn_if_0_255("drawing on a picture", img)
     return np.clip(a, 0.0, 1.0)
 
 

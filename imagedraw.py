@@ -64,6 +64,7 @@ from __future__ import annotations
 import numpy as np
 from lazy_scipy import ndimage
 
+import backend_safe as _bs
 import drawstyle
 from drawstyle import DrawStyle
 
@@ -93,6 +94,7 @@ def _prep(img):
         raise ValueError(f"img must be (H,W) or (H,W,C) (got: {a.shape})")
     if a.size == 0 or a.shape[0] == 0 or a.shape[1] == 0:
         raise ValueError("img is empty")
+    _bs._warn_if_0_255("drawing on a picture", img)
     return np.clip(a, 0.0, 1.0)
 
 

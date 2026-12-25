@@ -195,6 +195,14 @@ def _compatible(out_sort: str, in_sort: str) -> bool:
     return out_sort == in_sort or out_sort == _ANY or in_sort == _ANY
 
 
+def _chain_remedy(out_sort: str, in_sort: str, name: str) -> str:
+    """What to do when a stage gives *out_sort* and the next one, *name*, takes *in_sort*. A mask counts as a picture only in a new call."""
+    if out_sort == "region" and in_sort == "image":
+        return ("a mask can be used as an image only in a separate call: end this pipeline before %s, then apply %s to its result (the saved "
+                "file, or the returned array)" % (name, name))
+    return "insert an op that converts %s -> %s between them" % (out_sort, in_sort)
+
+
 def _thread_sort(cur, op) -> str:
     """The sort flowing OUT of *op* when *cur* flows in (mirrors ``ops._effective_out_sort``).
 
@@ -298,7 +306,8 @@ def diagnose_stages(stages) -> list[dict]:
                 # 1-based in the prose, to match the Problems-panel heading that
                 # renders this same line's own index as index+1.
                 "message": "stage %d (%s) outputs '%s' but %s expects '%s'"
-                           % (prev_index + 1, prev_name, prev_out, op.name, op.in_sort)})
+                           % (prev_index + 1, prev_name, prev_out, op.name, op.in_sort)
+                           + ("; " + _chain_remedy(prev_out, op.in_sort, op.name) if prev_out == "region" and op.in_sort == "image" else "")})
         prev_out = _thread_sort(prev_out, op)
         prev_name = op.name
         prev_index = i

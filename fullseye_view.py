@@ -1096,7 +1096,11 @@ def window_image(window, sort="image", server=None, readable=os.path.isfile):
         from fullseye_view_source import as_loaded
         value = as_loaded(array, colour)
     facts["grey_from_colour"] = array.ndim == 3 and not colour
-    return (value > 0.5).astype(value.dtype) if sort == "region" else value, facts
+    if sort == "region":
+        import api
+        api._warn_if_labels_are_lost(value, "window:%s" % (facts.get("window") or window))
+        return (value > 0.5).astype(value.dtype), facts
+    return value, facts
 
 
 _SIZE = re.compile(r"[\d.,]+\s*(?:x\s*[\d.]+\s*)?(?:px|pixels?|pix|%|percent|mm|µm|um|nm|deg|°|ピクセル|画素|像素|픽셀)$|[\d.]+\s*x\s*[\d.]+$")
@@ -1341,7 +1345,7 @@ def lost_text(answer):
             "the numbers go on, and no old number stands for a new picture" % ", ".join(answer["lost"]))
 
 
-_RAW = re.compile(r"(?<![\w(])[ab]=\d")                         # "canny a=0.6", but not "median 9 px (a=0.8)"
+_RAW = re.compile(r"(?<![\w(])[ab]=(?!0\.50*(?!\d))\d")        # "canny a=0.6", but not "median 9 px (a=0.8)" nor a value nobody chose (0.5)
 
 
 def sentence(answer):

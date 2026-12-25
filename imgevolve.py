@@ -161,7 +161,14 @@ def _imread_pil(path, sort):
                 g = _to01_by_dtype(np.asarray(im.convert("L")))
     except (OSError, ValueError) as e:              # 壊れた・画像でない(UnidentifiedImageError も OSError)
         _cli_decode_error(path, e)
-    return (g > 0.5).astype(np.float64) if sort == "region" else g
+    return _as_mask(g, path) if sort == "region" else g
+
+
+def _as_mask(g, path):
+    """The picture as a mask (above 0.5); a label picture that would lose labels is named with its file."""
+    import api as _api
+    _api._warn_if_labels_are_lost(g, os.path.basename(str(path)))
+    return (g > 0.5).astype(np.float64)
 
 
 def _from_window(path, sort):
@@ -200,7 +207,7 @@ def _imread(path, sort):
     if im is None:
         _cli_decode_error(path)
     g = _to01_by_dtype(im)
-    return (g > 0.5).astype(np.float64) if sort == "region" else g
+    return _as_mask(g, path) if sort == "region" else g
 
 
 def _input_sort(a, sort):
@@ -425,6 +432,14 @@ def cmd_has(a):
     rows = _all_ops()
     q = a.op.lower()
     hits = [r for r in rows if q in (r["name"].lower(), (r["halcon"] or "").lower())]
+    import api as _api
+    exact = _api._shipped_index().get(a.op) or {}
+    if hits and exact.get("tier") == "ledger" and not any(r["name"] == a.op for r in hits):
+        # ★2026-12-25: `has measure_pairs` listed only m1_measure_pairs (a count under the same HALCON name), not the op of this very name.
+        print("IMPLEMENTED (typed ledger): name=%s  %s->%s  ledger=%s  module=%s  tier=ledger"
+              % (a.op, exact.get("in_sort") or "?", exact.get("out_sort") or "?", exact.get("ledger"), exact.get("module")))
+        print("  call: python: fullseye.op_run(%r, <inputs>)   — fullseye.op_assist(%r) shows inputs and parameters" % (a.op, a.op))
+        print("  another op answers to the same HALCON name in apply and in pipelines:")
     if not hits:
         # ★2026-09-20(GenSpark 第 37 報 N131): 台帳 op(`color_lut`)と汎用アルゴリズム(`quicksort`)は索引に
         # 載っているのに `has` が「unknown」と答えていた —— 発見面(索引)と判定面(registry + nary)が別だった。
@@ -471,6 +486,13 @@ def cmd_has(a):
         for row in (fullseye_view_words.rows(word, "cli")
                     or (fullseye_view_words.rows("show", "cli") if "show_image" in near_names else [])):
             print("  %s: %s" % (row["summary"].rstrip("."), row["next_call"]))
+        from fullseye import taskwords
+        function = taskwords.function_row(a.op)
+        if function is not None:
+            print("PUBLIC FUNCTION (no operator, so not for apply or a pipeline): %s" % a.op)
+            print("  call: python: %s" % function["next_call"])
+            print("  " + function["summary"])
+            return 0
         near = [r for r in rows if q in r["name"].lower() or q in (r["halcon"] or "").lower()]
         print("unknown op: %s — neither an op name, a HALCON alias, nor a HALCON reference operator "
               "(search: %s ops --search <word>, or fullseye.op_find('<words>'))" % (a.op, _prog()))
@@ -512,6 +534,14 @@ def _find_op(ops, key):
     return halcon_hits[0]
 
 
+def _in_one_line(what, call, *args, **kwargs):
+    """Run an entry of the facade; an input or a chain it refuses becomes one line on stderr and exit code 1, not a traceback."""
+    try:
+        return call(*args, **kwargs)
+    except (ValueError, TypeError) as exc:
+        raise SystemExit("cannot run %s: %s" % (what, exc)) from None
+
+
 def _apply_nary(a, nop):
     """``apply <nary op> A OUT --input2 B``: the n-ary tier from the CLI (GenSpark N60, 2026-09-20)."""
     import api as _api
@@ -528,7 +558,7 @@ def _apply_nary(a, nop):
     if course is None and not a.out:
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
     xs = [_imread(a.inp, nop.in_sorts[0]), _imread(a.input2, nop.in_sorts[1])]
-    out = _api.apply(xs, nop.name, a.a, a.b, on_error="raise", show=course)
+    out = _in_one_line(nop.name, _api.apply, xs, nop.name, a.a, a.b, on_error="raise", show=course)
     if a.out:
         _imwrite(a.out, out)
     print("applied %s (%s -> %s)%s" % (nop.name, " + ".join(nop.in_sorts), nop.out_sort, _where(a)))
@@ -575,7 +605,9 @@ def cmd_apply(a):
     #   0..1 の範囲、空・次元、extra_checks、fallback の guard と台帳)を飛ばしていた —— `--a 5` / `--a nan`
     #   が黙って通った。n 項の枝(_apply_nary)と同じく api.apply を on_error="raise" で通す(CLI は fail-closed)。
     import api as _api
-    out = _api.apply(v, op.name, a.a, a.b, on_error="raise", show=course, channel_mode=a.channel_mode)
+    _api.warn_other_op(a.op, op)
+    out = _in_one_line(a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", show=course,
+                       channel_mode=a.channel_mode)
     if a.channel_mode is not None and isinstance(out, list):
         print("%s %s = %s" % (op.out_sort, op.halcon or op.name, _channel_values(out)))
         a.out = None                               # one value per channel is not written to an image file
@@ -615,6 +647,8 @@ def cmd_pipeline(a):
         op = _api._SHOW_OP if nm == _api._SHOW else _find_op(ops, nm)      # show_image shows the picture at its place in the chain
         if op is None:
             raise SystemExit("unknown op in pipeline: %r" % nm)
+        if op is not _api._SHOW_OP:
+            _api.warn_other_op(nm, op)
         resolved.append(op)
     computing = [op for op in resolved if op is not _api._SHOW_OP]
     course = _course(a)
@@ -624,8 +658,8 @@ def cmd_pipeline(a):
     # ★2026-11-05(敵対的検証 C1 の兄弟): 段ごとに生の ops.RT を呼んでいたので、型連鎖
     #   (gaussian,vol_gaussian)もノブも検査されなかった。run_pipeline(何も走らせる前に型連鎖とノブを
     #   検査する)を on_error="raise" で通す。
-    v = _api.run_pipeline(v, [(op.name, a.a, a.b) for op in resolved], on_error="raise", show=course,
-                          channel_mode=a.channel_mode)
+    v = _in_one_line("this pipeline", _api.run_pipeline, v, [(op.name, a.a, a.b) for op in resolved], on_error="raise",
+                     show=course, channel_mode=a.channel_mode)
     if isinstance(v, np.ndarray):
         if a.out:
             _imwrite(a.out, v)
@@ -686,7 +720,7 @@ def cmd_run(a):
             print("  step %2d  %-24s -> %s" % (i, eng.stages[i][0], shp))
         return 0
 
-    result = eng.run(img, upto=a.upto, channel_mode=a.channel_mode)
+    result = _in_one_line("this pipeline", eng.run, img, upto=a.upto, channel_mode=a.channel_mode)
     if isinstance(result, np.ndarray) and result.ndim in (2, 3):
         if a.out:
             imgio.save(a.out, result)

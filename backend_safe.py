@@ -289,6 +289,29 @@ def _notice(name, text) -> None:
         warnings.warn("fullseye: %r: %s" % (key, text), FullseyeFallbackWarning, stacklevel=3)
 
 
+def _warn_if_0_255(name, a) -> None:
+    """Warn once per *name* when a picture is clearly not on the 0..1 scale; the values stay as they are.
+
+    A picture of 0..255 is computed without an error, but every fixed limit (a threshold, a clip to white) then means something else.
+    A sample of about 4,000 values decides whether to look closer, so the check costs microseconds on a good picture. Not meant: values
+    a little above 1, negative values, and maps such as a depth in millimetres with fractions up to 64.
+    0..255 の絵は止まらずに計算されるが、固定のしきい値や白の上限の意味が変わる。直し方を 1 回だけ言い、値は変えない。
+    """
+    a = np.asarray(a)
+    if a.dtype.kind not in "fiu" or a.size == 0 or not _WARN_ONCE or str(name) in _NOTICED:
+        return
+    sample = a.reshape(-1)[::max(1, a.size // 4096)]
+    if not float(sample.max()) > 2.0:                       # also False for NaN, which other checks report
+        return
+    low, top = float(a.min()), float(a.max())
+    whole = bool(np.all(sample == np.floor(sample)))
+    if low < 0.0 or not (top <= 255.5 and (whole or top > 64.0) or whole and top <= 65535.0):
+        return
+    full = 255 if top <= 255.5 else 65535
+    _notice(name, "the values of this picture go up to %g, but Fullseye expects 0 to 1, so the result is probably not what you want. "
+                  "If these are grey or colour values, divide by %d first: image / %d.0. Nothing was rescaled." % (top, full, full))
+
+
 def _is_dtype_conversion(error) -> bool:
     """True for the ledger text of a lossless-by-contract input dtype conversion (``api._contract_dtype``).
 
