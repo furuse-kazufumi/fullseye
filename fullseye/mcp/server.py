@@ -1479,6 +1479,7 @@ def _read_image(a: dict, store: HandleStore) -> tuple[dict, object, dict, dict]:
 def _commit_loaded(store: HandleStore, loaded: dict) -> dict:
     """Register a successfully validated read / 検証済みの読み込みだけを登録する。"""
     meta = store.put(loaded["_value"], sort=loaded["sort"], provenance=loaded["provenance"])
+    store.remember_source(meta["handle"], loaded)
     if loaded.get("note"):
         meta["note"] = loaded["note"]
         store._meta[meta["handle"]]["note"] = loaded["note"]

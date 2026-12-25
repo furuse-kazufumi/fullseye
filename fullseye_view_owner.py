@@ -171,26 +171,68 @@ def _console_processes():
     return list(space[:count]) if 0 < count <= 256 else []
 
 
+#: Shells that start a program through a copy of themselves (fork): the copy has their command line and ends with the program.
+_FORKING = SHELLS - {"cmd", "powershell", "pwsh", "nu", "xonsh"}
+
+
+def without_copies(entries):
+    """*entries* without the copies that a shell makes of itself: of the same shell with the same command line, one directly inside the
+    other, only the outermost counts. Git Bash keeps such a copy for each program, a subshell of Linux looks the same. A shell that was
+    started by hand has a command line of its own (``bash`` inside ``bash --login -i``) and stays; of several that cannot be told apart
+    the outermost keeps the windows, so they never close too early."""
+    result = []
+    for entry in entries:
+        if result and entry["name"] in _FORKING and entry.get("command") and entry["name"] == result[-1]["name"] \
+                and entry["command"] == result[-1].get("command"):
+            result.pop()
+        result.append(entry)
+    return result
+
+
+def _told(entry_of):
+    """The Claude Code that says of itself that it has started this program (``CLAUDE_PID``), as an entry, else ``None``.
+
+    Only a number is read, and it counts only when a program with this number runs that is Claude and is older than this one. Another
+    agent that was started from there says so with a variable of its own: then nothing is known."""
+    number = os.environ.get("CLAUDE_PID", "").strip()
+    if not number.isdigit() or any(os.environ.get(name) for name in _OTHER_AGENTS):
+        return None
+    entry = entry_of(int(number))
+    if entry is None or kind_of(entry) != "agent" or client_name(entry["name"], entry.get("command")) != "Claude":
+        return None
+    own = entry_of(os.getpid())
+    return entry if own is not None and entry["start"] <= own["start"] else None
+
+
+#: What other agents set for the programs that they start.
+_OTHER_AGENTS = ("QWEN_CODE", "GEMINI_CLI", "CODEX_SANDBOX", "CODEX_THREAD_ID", "CODEX_CI", "OPENCODE", "CURSOR_AGENT", "CLINE_ACTIVE",
+                 "COPILOT_CLI", "GOOSE_TERMINAL", "AUGMENT_AGENT")
+
+
 def bridge(entries, others):
     """*entries*, continued when their last parent has ended before anybody was found who can be an owner.
 
     The programs of Git Bash (MSYS) start others through a process of their own that ends at once: ``bash x.sh``, ``timeout 20 python``
     and ``xargs python`` have a parent that is gone. The shell that the person or the AI client has started still sits at the same
     console. *others* are the chains of the processes at this console; the agent or terminal that **all** of the leading ones have in
-    common is the owner. When they do not agree nothing is added: a wrong owner would show the windows to another conversation.
+    common is the owner. A program whose own chain is broken, too (``tail`` in ``bash x.sh | tail``), says nothing. When they do not
+    agree nothing is added: a wrong owner would show the windows to another conversation.
     """
     if any(kind_of(e) in ("agent", "terminal", "root") for e in entries):
         return entries
-    known, found = {e["pid"] for e in entries}, []
+    known, found, unnamed = {e["pid"] for e in entries}, [], []
     for one in others:
-        one = [e for e in one if e["pid"] not in known]
+        one = [e for e in without_copies(one) if e["pid"] not in known]
         at = next((i for i, e in enumerate(one) if kind_of(e) == "agent"), None)
         if at is None:
             at = next((i for i, e in enumerate(one) if kind_of(e) == "terminal"), None)
-        if at is None:                                           # a program that is not in the lists has started the shell
-            at = next((i for i, e in enumerate(one) if kind_of(e) == "unknown" and e["name"] not in SHELLS and e["name"] not in WRAPPERS), None)
         if at is not None:
             found.append((at, one))
+            continue                                             # else: a program that is not in the lists has started the shell
+        at = next((i for i, e in enumerate(one) if i and kind_of(e) == "unknown" and e["name"] not in SHELLS and e["name"] not in WRAPPERS), None)
+        if at is not None:
+            unnamed.append((at, one))
+    found = found or unnamed
     found.sort(key=lambda pair: pair[0])
     for at, one in found:
         if all(any(e["pid"] == one[at]["pid"] for e in other) for _, other in found):
@@ -207,6 +249,9 @@ def chain():
             result = _windows_climb(pid, table)
             if not any(kind_of(e) in ("agent", "terminal", "root") for e in result):
                 result = bridge(result, [_windows_climb(other, table) for other in _console_processes() if other != pid])
+            if not any(kind_of(e) in ("agent", "terminal", "root") for e in result):
+                told = _told(lambda number: (_windows_climb(number, table) or [None])[0])
+                result += [told] if told else []
         elif os.path.isdir("/proc/self"):
             while pid > 0 and pid not in seen and len(result) < _LIMIT:
                 seen.add(pid)
@@ -341,7 +386,7 @@ def owner(entries=None):
     (the windows then close after the time limit). ``client`` is its name for people. ``watch`` is the agent client; where none is known, the programs that
     may be one or only a wrapper, nearest first, up to the terminal. ``FULLSEYE_VIEW_OWNER=<process number>`` names the owner outright.
     """
-    entries = chain() if entries is None else entries
+    entries = without_copies(chain() if entries is None else entries)
     asked = os.environ.get("FULLSEYE_VIEW_OWNER", "").strip()
     if asked.isdigit():
         named = next((dict(e) for e in entries if e["pid"] == int(asked)), None) or process(int(asked))
@@ -391,6 +436,7 @@ def _owner(watch, best, shot=None):
 def inside(entries):
     """Where the window may be in which the person types, nearest first (for ``fullseye_view_terminal.find``): the processes of
     :func:`chain` up to the desktop; ``window`` = a client or a terminal, whose own window counts, of the others only the console."""
+    entries = without_copies(entries)
     result = [{"x11": int(os.environ["WINDOWID"])}] if os.name != "nt" and os.environ.get("WINDOWID", "").isdigit() else []
     for entry in entries:
         kind = kind_of(entry)

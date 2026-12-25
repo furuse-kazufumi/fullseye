@@ -207,6 +207,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   picture, and in `fullseye.read_image`. The numbers are those of the file it was read from, and the
   result goes back into the same window unless another one is named.
 - The new op `show_image` shows a picture in the middle of a pipeline and hands it on unchanged.
+- A picture larger than half of the 128 MiB for computing keeps its MCP handle: when a result pushes it
+  out, it is read again from its file. For other pictures the refusal names this limit and what helps.
 - No window opens without a screen, in CI or while tests run; `FULLSEYE_SHOW=off` switches the
   windows off.
 

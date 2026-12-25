@@ -56,6 +56,7 @@ HEADER_BYTES = 1 << 20
 IDLE_SECONDS = 60 * 60
 WRAPPER_SECONDS = 20                                             # an unknown program that ends this soon after a call was only a wrapper
 GRACE_SECONDS = 10 * 60                                          # an MCP server has ended, its AI client goes on: it may start the server again
+EMPTY_SECONDS = 20                                               # no window is open: a next picture soon meets a running process
 STAY_SECONDS = 1                                                 # the process waits this long after the last conversation
 FIRST_SECONDS = 30                                               # a window may take this long to draw (busy PC, first start, fonts)
 HIDDEN_SECONDS = 4                                               # it has drawn, but Windows does not show it: then the answer says so
@@ -358,7 +359,8 @@ class Keepers:
 
     def left(self, known=False):
         """Is somebody left? Where nobody can be watched the answer is yes for :data:`IDLE_SECONDS` after the last use.
-        *known* (no window is open): only while an MCP server runs, or for that time while the client of a command line runs."""
+        *known* (no window is open): while an MCP server runs, else only for :data:`EMPTY_SECONDS`; the numbers of the windows go on from
+        the notes when the process has ended."""
         for key in [k for k, entry in self.servers.items() if not owners.alive(entry)]:
             self.drop(self.servers[key])
         call, now = self.call, time.monotonic()
@@ -369,9 +371,11 @@ class Keepers:
                 self.used = self.used if self.servers else -math.inf
         if self.servers or call is not None and call["watch"] and not known:
             return True
+        if known:
+            return now - self.used <= EMPTY_SECONDS and call is not None and bool(call["watch"])
         if self.after is not None and call is None:
             return now - self.after <= GRACE_SECONDS and owners.alive(self.owner[0])
-        return now - self.used <= IDLE_SECONDS and (not known or call is not None and bool(call["watch"]))
+        return now - self.used <= IDLE_SECONDS
 
 
 def serve(endpoint):

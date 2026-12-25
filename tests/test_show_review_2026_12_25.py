@@ -126,6 +126,27 @@ def test_a_file_above_the_limit_for_computing_is_shown_without_a_handle(clean, m
     assert np.array_equal(view.windows("main"), picture())
 
 
+def test_a_large_photograph_stays_usable_after_its_results(clean, mcp):  # noqa: F811
+    """The result of 12 megapixels pushes the original out of the 128 MiB for computing; it comes back from its file."""
+    from fullseye.mcp.handles import HandleError, HandleStore
+    path = save(picture(), mcp.root / "large.png")
+    size = 48 * 64 * 8
+    store = HandleStore(roots=[mcp.root], max_bytes=size * 3 // 2)
+    handle = store.load("large.png")["handle"]
+    before = store.get(handle)[1].copy()
+    for value in (1.0, 2.0):                                     # "stronger", from the original each time
+        last = store.put(np.full((48, 64), value), sort="image", provenance=[])["handle"]
+        assert np.array_equal(store.get(handle)[1], before) and store._held <= store.max_bytes
+    with pytest.raises(HandleError, match="mcp_handle_max_bytes") as error:
+        store.get(last)                                          # not from a file: the right limit, and what helps
+    assert "256" not in str(error.value) and "window:NAME" in str(error.value) and "fullseye_pipeline" in str(error.value)
+    store.put(np.zeros((48, 64)), sort="image", provenance=[])
+    save(picture(1), path)                                       # another picture under the same name is not the same handle
+    with pytest.raises(HandleError, match="mcp_handle_max_bytes"):
+        store.get(handle)
+    path.unlink()
+
+
 def test_a_window_is_the_same_input_as_its_file(clean, mcp, tmp_path):  # noqa: F811
     import fullseye
     wide = (picture().astype(np.uint16) * 257) + 3
@@ -232,6 +253,64 @@ def test_a_parent_that_has_ended_does_not_part_the_calls_of_one_conversation(mon
     assert keys[0] == keys[1]                                    # nobody found: the terminal, not a new group for each call
     monkeypatch.setenv("WT_SESSION", "two")
     assert owners.owner(_chain(300, ("python", "python a.py")))["key"] != keys[0]
+
+
+_LOGIN = r'"C:\Program Files\Git\usr\bin\bash.exe" --login -i'
+_MINTTY = [("mintty", "mintty.exe -"), ("git-bash", "git-bash.exe"), ("explorer", "explorer.exe")]
+
+
+def test_the_copy_that_git_bash_makes_of_itself_is_not_the_terminal(monkeypatch):
+    """Recorded in git-bash.exe, mintty with and without ConPTY and a console: a second bash with the same command line that ends with the
+    command. The windows were closed one second after they had opened."""
+    monkeypatch.delenv("FULLSEYE_VIEW_OWNER", raising=False)
+    monkeypatch.delenv("WINDOWID", raising=False)
+
+    def of(*rows, first=100):
+        rows = [dict(e) for e in _chain(first, ("python", "python -m fullseye show a.png"), *rows)]
+        rows[-1]["pid"] = 9000
+        return rows
+    for above in (_MINTTY, [("explorer", "explorer.exe")]):
+        calls = []
+        for first in (100, 200):                                 # two commands: another copy, the same shell
+            entries = of(("bash", _LOGIN), ("bash", _LOGIN), *above, first=first)
+            entries[2].update(pid=50, start=1)
+            calls.append(owners.owner(entries))
+            assert owners.inside(entries)[1] == {"pid": 50, "window": True}
+        assert calls[0]["key"] == calls[1]["key"] == "50-1" and [e["pid"] for e in calls[0]["watch"]] == [50], above
+    nested = of(("bash", "bash"), ("bash", "bash"), ("bash", _LOGIN), ("bash", _LOGIN), *_MINTTY)
+    assert owners.owner(nested)["watch"][0]["pid"] == 102        # bash typed inside bash: its windows go with it
+    linux = of(("bash", "-bash"), ("bash", "-bash"), ("sshd", "sshd: me"), ("systemd", "init"))
+    assert owners.owner(linux)["watch"][0]["pid"] == 102         # ( python a.py ): a subshell without exec
+    apart = of(("pwsh", "pwsh"), ("pwsh", "pwsh"), ("windowsterminal", "wt"), ("explorer", "x"))
+    assert owners.owner(apart)["watch"][0]["pid"] == 101         # PowerShell makes no copies: the inner one was started by hand
+    agent = of(("bash", "bash -c x"), ("bash", "bash -c x"), ("claude", "claude"), ("explorer", "x"))
+    assert owners.owner(agent)["watch"][0]["name"] == "claude"
+
+
+def test_a_pipe_does_not_hide_the_agent(monkeypatch):
+    """Recorded in Claude Code: ``bash w.sh | tail -2``. The chain of tail is broken, too; it says nothing about the owner."""
+    monkeypatch.delenv("FULLSEYE_VIEW_OWNER", raising=False)
+    broken = _chain(10, ("python", "python w.py"), ("python", "python w.py"), ("bash", "bash w.sh"))
+    agent = {"pid": 50, "start": 5, "name": "claude", "command": "claude"}
+    tail, shell = _chain(20, ("tail", "tail -2")), _chain(30, ("bash", "bash -c x"), ("bash", "bash -c x")) + [agent]
+    for others in ([tail, shell], [shell, tail], [tail, shell, _chain(40, ("grep", "grep x"))]):
+        assert owners.owner(owners.bridge(broken, others))["watch"][0]["pid"] == 50
+    assert owners.bridge(broken, [tail]) == broken
+    stranger = {"pid": 60, "start": 6, "name": "qwen", "command": "qwen"}
+    assert owners.bridge(broken, [tail, shell, _chain(70, ("bash", "bash -c y")) + [stranger]]) == broken
+
+
+def test_what_claude_code_says_of_itself_counts_only_when_it_is_true(monkeypatch):
+    table = {50: {"pid": 50, "start": 5, "name": "claude", "command": "claude"}, 60: {"pid": 60, "start": 99, "name": "claude", "command": "claude"},
+             70: {"pid": 70, "start": 5, "name": "notepad", "command": "notepad"}, os.getpid(): {"pid": os.getpid(), "start": 9, "name": "python"}}
+    for name in owners._OTHER_AGENTS:
+        monkeypatch.delenv(name, raising=False)
+    for value, wanted in (("50", 50), ("60", None), ("70", None), ("80", None), ("secret", None), ("", None)):
+        monkeypatch.setenv("CLAUDE_PID", value)                  # 60: the number belongs to a newer program, 70: to another one
+        assert (owners._told(table.get) or {}).get("pid") == wanted, value
+    monkeypatch.setenv("CLAUDE_PID", "50")
+    monkeypatch.setenv("QWEN_CODE", "1")                         # another agent, started from Claude Code: two conversations
+    assert owners._told(table.get) is None
 
 
 @pytest.mark.skipif(os.name != "nt", reason="the chain breaks with Git Bash on Windows")
@@ -569,6 +648,24 @@ def test_pictures_left_out_are_said():
         assert steps.done()["dropped"] == 3
     finally:
         view.show = original
+
+
+def test_a_viewer_without_windows_ends_and_the_numbers_go_on(monkeypatch, alone):
+    now = [1000.0]
+    with monkeypatch.context() as patch:
+        patch.setattr(service, "time", SimpleNamespace(monotonic=lambda: now[0]))
+        patch.setattr(owners, "alive", lambda entry: True)
+        keepers = service.Keepers()
+        keepers.add({"owner": {"watch": [{"pid": 1, "start": 1, "kind": "agent"}]}})
+        assert keepers.left(known=True)
+        now[0] += service.EMPTY_SECONDS + 1
+        assert keepers.left() and not keepers.left(known=True)   # with a window it stays, without one the program ends
+    view.show(picture(), "scene.png")
+    pid = _viewer()
+    view.windows("close", "all")
+    assert wait_until(lambda: owners.process(pid) is None, service.EMPTY_SECONDS + 15)
+    answer = view.show(picture(), "scene.png")
+    assert answer["window"] == "W2" and not answer.get("lost")
 
 
 def test_two_threads_open_one_viewer(alone):

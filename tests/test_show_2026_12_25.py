@@ -78,11 +78,18 @@ class Desk:
         return view.request({"do": "windows", "owner": view._owner(), "action": "list"}, start=False) is not None
 
     def close(self):
+        if view._connect(False) is None:                         # it has ended before its owner: the numbers of the windows are noted for him
+            name = view.state_file(view.endpoint())
+            if os.path.exists(name):
+                os.unlink(name)
+                if os.path.dirname(name) != self.folder:         # Linux: the private folder of the socket
+                    os.rmdir(os.path.dirname(name))
         for client in self.owners:
             if not client.stdin.closed:
                 self.end(client)
         gone = wait_until(lambda: view._connect(False) is None)
         self.patch.undo()
+        wait_until(lambda: not os.listdir(self.folder), 5)       # the pipe closes a moment before the notes are deleted
         left = os.listdir(self.folder)
         if gone and not left:
             os.rmdir(self.folder)
@@ -388,6 +395,7 @@ def mcp():
     from fullseye.mcp.catalog import Catalog
     from fullseye.mcp.handles import HandleStore
     catalog = Catalog.load()
+    server._CLIENT_INFO.clear()                                  # a test of another file has said the name of its client
     root = tempfile.mkdtemp(prefix="fsr")
     store = HandleStore(roots=[root])
 
