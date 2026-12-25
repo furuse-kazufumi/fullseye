@@ -97,3 +97,19 @@ def test_motion_blur_does_not_move_the_picture(a):
         y = np.asarray(api.apply(im, "simulate_motion", a, float(b), on_error="raise"))
         assert y.sum() == pytest.approx(1.0, abs=1e-9)
         assert [(y * r).sum(), (y * c).sum()] == pytest.approx([30.0, 30.0], abs=1e-9), b
+
+
+# --- sk_hessian: the line is bright, the ground is 0 -------------------------------------------------- #
+def test_sk_hessian_answers_on_the_dark_line_and_not_beside_it():
+    pytest.importorskip("skimage")
+    x = np.full((60, 80), 0.8)
+    x[29:31, :] = 0.2
+    y = np.asarray(api.apply(x, "sk_hessian", 0.5, 0.5, on_error="raise"))
+    assert y[29:31, 10:70].min() > 0.5
+    assert y[:20].max() < 1e-3 and y[40:].max() < 1e-3
+
+
+@pytest.mark.parametrize("c", [0.0, 0.5, 1.0])
+def test_sk_hessian_of_a_uniform_picture_is_zero(c):
+    pytest.importorskip("skimage")
+    assert np.abs(api.apply(np.full((40, 40), c), "sk_hessian", 0.5, 0.5, on_error="raise")).max() == 0.0

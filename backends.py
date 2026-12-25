@@ -152,7 +152,11 @@ DOCS: dict[str, str] = {
         "異なる(近似的に Frangi の代替として使える)。\n\n"
         "HALCON の `lines_gauss` に相当(近似)。a, b は未使用 —— スケールは "
         "``sigmas=range(1, 4)`` に固定。sk_frangi / sk_meijering と 3 兄弟で、同じ入力"
-        "に対する応答の違いを見比べる目的で並べてある。"
+        "に対する応答の違いを見比べる目的で並べてある。\n\n"
+        "暗い線(``black_ridges=True``)に反応する。明るい線を探すときは先に ``invert`` で"
+        "反転する。線の無い所は 0。skimage の ``filters.hessian`` はそこを 1 で返すので、"
+        "そのまま表示すると線が黒、地が白になる。ここではその 1 を 0 に置き換えてから"
+        "正規化する(1.3.3 までは置き換えていなかった)。"
     ),
     "sk_dog": (
         "DoG(Difference of Gaussians、ガウス差分)フィルタ。2 つの異なる σ でぼかした"
@@ -832,6 +836,16 @@ DOCS: dict[str, str] = {
 }
 
 
+def _hessian_response(v):
+    """``skimage.filters.hessian`` with 0, not 1, where there is no ridge.
+
+    skimage computes a Frangi response and then writes 1 into every pixel whose response is not positive, so its
+    largest value means "nothing here". A real response stays below 1."""
+    from skimage import filters
+    y = np.asarray(filters.hessian(v, sigmas=range(1, 4)), np.float64)
+    return np.where(y >= 1.0, 0.0, y)
+
+
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
     ops_out = []
 
@@ -886,7 +900,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_meijering", "texture", "lines_gauss", IMAGE, IMAGE,
              lambda v, a, b: norm(filters.meijering(v, sigmas=range(1, 4)))),
             ("sk_hessian", "texture", "lines_gauss", IMAGE, IMAGE,
-             lambda v, a, b: norm(filters.hessian(v, sigmas=range(1, 4)))),
+             lambda v, a, b: norm(_hessian_response(v))),
             ("sk_dog", "edges", "diff_of_gauss", IMAGE, IMAGE,
              lambda v, a, b: norm(np.abs(filters.difference_of_gaussians(v, 1.0, 1.0 + 3.0 * a)))),
             ("sk_gabor", "texture", "gen_gabor", IMAGE, IMAGE,
