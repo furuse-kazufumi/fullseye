@@ -832,6 +832,19 @@ DOCS: dict[str, str] = {
 }
 
 
+def _gabor_real(filters, v, frequency):
+    """The real part of ``skimage.filters.gabor`` with the mirrored border laid out in the array.
+
+    On an image much smaller than the kernel the convolution's own border handling gave values that changed from one
+    process to the next (up to 0.88 on a 2 x 2 image). ``np.pad(mode="symmetric")`` is the same border (half-sample
+    symmetric, repeated as often as needed), so an image larger than the kernel gives the same bits as before.
+    """
+    v = np.asarray(v)
+    ry, rx = (n // 2 for n in filters.gabor_kernel(frequency=frequency).shape)
+    p = np.pad(v, ((ry, ry), (rx, rx)), mode="symmetric")
+    return filters.gabor(p, frequency=frequency)[0][ry:ry + v.shape[0], rx:rx + v.shape[1]]
+
+
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
     ops_out = []
 
@@ -890,7 +903,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_dog", "edges", "diff_of_gauss", IMAGE, IMAGE,
              lambda v, a, b: norm(np.abs(filters.difference_of_gaussians(v, 1.0, 1.0 + 3.0 * a)))),
             ("sk_gabor", "texture", "gen_gabor", IMAGE, IMAGE,
-             lambda v, a, b: norm(np.abs(filters.gabor(v, frequency=0.1 + 0.3 * a)[0]))),
+             lambda v, a, b: norm(np.abs(_gabor_real(filters, v, 0.1 + 0.3 * a)))),
             ("sk_butterworth", "frequency", "", IMAGE, IMAGE,
              lambda v, a, b: np.clip(filters.butterworth(v, cutoff_frequency_ratio=0.05 + 0.3 * a), 0, 1)),
             ("sk_tv", "smoothing", "", IMAGE, IMAGE,
