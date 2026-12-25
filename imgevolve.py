@@ -439,7 +439,7 @@ def cmd_has(a):
         print("IMPLEMENTED (typed ledger): name=%s  %s->%s  ledger=%s  module=%s  tier=ledger"
               % (a.op, exact.get("in_sort") or "?", exact.get("out_sort") or "?", exact.get("ledger"), exact.get("module")))
         print("  call: python: fullseye.op_run(%r, <inputs>)   — fullseye.op_assist(%r) shows inputs and parameters" % (a.op, a.op))
-        print("  another op answers to the same HALCON name in apply and in pipelines:")
+        print("  another op has the same HALCON name; apply and pipelines take it by its own name:")
     if not hits:
         # ★2026-09-20(GenSpark 第 37 報 N131): 台帳 op(`color_lut`)と汎用アルゴリズム(`quicksort`)は索引に
         # 載っているのに `has` が「unknown」と答えていた —— 発見面(索引)と判定面(registry + nary)が別だった。
@@ -503,7 +503,7 @@ def cmd_has(a):
         print("IMPLEMENTED: halcon=%s  name=%s  %s->%s  tier=%s"
               % (r["halcon"], r["name"], r["in_sort"], r["out_sort"], r["tier"]))
         if r["tier"] == "registry":
-            nm = r["halcon"] or r["name"]
+            nm = r["name"] if exact.get("tier") == "ledger" else r["halcon"] or r["name"]
             print("  call: fullseye apply %s <in> <out> --a A --b B   (installed CLI; in a checkout: py -3.11 imgevolve.py apply %s ...)"
                   % (nm, nm))
             print("        python: fullseye.apply(img, %r, a, b)" % r["name"])
@@ -532,6 +532,15 @@ def _find_op(ops, key):
         if o.name == o.halcon:
             return o
     return halcon_hits[0]
+
+
+def _refuse_other_op(name, op):
+    """``apply measure_pairs``: the name of a typed operator does not run another op that shares its HALCON name."""
+    import api as _api
+    try:
+        _api.refuse_other_op(name, op)
+    except _api.UnknownOperatorError as exc:
+        raise SystemExit(exc.args[0]) from None
 
 
 def _in_one_line(what, call, *args, **kwargs):
@@ -605,7 +614,7 @@ def cmd_apply(a):
     #   0..1 の範囲、空・次元、extra_checks、fallback の guard と台帳)を飛ばしていた —— `--a 5` / `--a nan`
     #   が黙って通った。n 項の枝(_apply_nary)と同じく api.apply を on_error="raise" で通す(CLI は fail-closed)。
     import api as _api
-    _api.warn_other_op(a.op, op)
+    _refuse_other_op(a.op, op)
     out = _in_one_line(a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", show=course,
                        channel_mode=a.channel_mode)
     if a.channel_mode is not None and isinstance(out, list):
@@ -648,7 +657,7 @@ def cmd_pipeline(a):
         if op is None:
             raise SystemExit("unknown op in pipeline: %r" % nm)
         if op is not _api._SHOW_OP:
-            _api.warn_other_op(nm, op)
+            _refuse_other_op(nm, op)
         resolved.append(op)
     computing = [op for op in resolved if op is not _api._SHOW_OP]
     course = _course(a)

@@ -1955,20 +1955,21 @@ def _resolve(name: str):
             "CLI: `fullseye has %s` (in a checkout: `py -3.11 imgevolve.py has %s`)"
             % (name, name, name) + _did_you_mean(name)
         )
-    warn_other_op(name, op)
+    refuse_other_op(name, op)
     return op
 
 
-def warn_other_op(name, op) -> None:
-    """Say once that *name* runs *op* here although a typed operator has exactly this name.
+def refuse_other_op(name, op) -> None:
+    """Refuse *name* when it would run *op* here although a typed operator has exactly this name.
 
     ``measure_pairs`` as a HALCON name is an op that counts pairs; ``op_run("measure_pairs", ...)`` measures widths. A caller who read the
-    description of the second one got 1.0 from ``apply`` instead of 80 pixels.
+    description of the second one got 1.0 from ``apply`` instead of 80 pixels. The count keeps its own name, ``m1_measure_pairs``.
     """
     if op.name != name and (_shipped_index().get(name) or {}).get("tier") == "ledger":
-        _bs._notice(name, "apply and pipelines run %r under this name (%s). The operator with exactly this name is another one: "
-                          "fullseye.op_run(%r, <inputs>); fullseye.op_assist(%r) shows its inputs."
-                    % (op.name, "a number" if op.out_sort == "feature" else "an op on one image", name, name))
+        raise UnknownOperatorError(
+            "%r is a typed-ledger operator with its own inputs, not an op for apply or a pipeline: fullseye.op_run(%r, <inputs>); "
+            "fullseye.op_assist(%r) shows its inputs. For %s that apply gave under this name up to 1.3.3, write %r"
+            % (name, name, name, "the number" if op.out_sort == "feature" else "the result", op.name))
 
 
 #: 登録はされているが、その環境に無い optional 依存を要する op が投げる(fail-closed)。本体は backend_safe。

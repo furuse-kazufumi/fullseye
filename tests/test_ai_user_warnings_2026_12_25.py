@@ -91,8 +91,17 @@ def test_grey_pictures_and_soft_masks_are_no_label_pictures():
 @pytest.mark.parametrize("call", [
     lambda: fullseye.apply(GREY, "measure_pairs"), lambda: fullseye.run_pipeline(GREY, ["gaussian", "measure_pairs"]),
     lambda: fullseye.apply(GREY, "measure_pos")])
-def test_the_name_of_a_typed_operator_that_runs_another_one_is_named(call):
-    assert "op_run('measure_p" in heard(call)[1]
+def test_the_name_of_a_typed_operator_does_not_run_another_one(call):
+    with pytest.raises(LookupError, match="op_run.'measure_p.*m1_measure_p"):
+        call()
+
+
+@pytest.mark.parametrize("args", [("apply", "measure_pairs", "in.png"), ("pipeline", "in.png", "--ops", "gaussian,measure_pairs")])
+def test_the_command_line_refuses_the_name_too(args, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    imgio.save("in.png", GREY)
+    with pytest.raises(SystemExit, match="m1_measure_pairs"):
+        command(*args)
 
 
 def test_the_exact_name_and_an_ordinary_alias_are_silent():
