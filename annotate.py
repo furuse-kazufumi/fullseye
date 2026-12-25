@@ -1081,6 +1081,17 @@ def _clean_text(text):
     return "\n".join(out)
 
 
+def _clean_label(text, what):
+    """:func:`_clean_text` for a one-place label (a marker, a road sign): the empty lines at either end go, and a label
+    that held something but is left with nothing is refused (R127 DRAW-MISSED-5: direction marks or line breaks alone
+    drew an empty disc without a word)."""
+    raw = str(text)
+    out = _clean_text(raw).strip("\n")
+    if raw and not out:
+        raise ValueError(f"{what} {raw!r} has nothing to draw once line breaks and direction marks are removed")
+    return out
+
+
 def measure_text(text, font_size=14, font_path=None, max_width=None,
                  min_font_size=9, line_spacing=1.15, wrap=True, bold=False,
                  italic=False):
@@ -3155,19 +3166,28 @@ def _numbered_marker(a, xy, text, radius, color, text_color, font_size, font_pat
             f"marker text colour has contrast {_contrast_ratio(ink, plate):.2f} against the "
             f"marker colour (minimum {min_contrast}) — the number would be invisible")
     # 文字の**インクの箱**(行送りではなく実際に塗られる範囲)が円に入るか。
-    text = _clean_text(str(text))          # R123_FONT-2
+    text = _clean_label(text, "marker text")          # R123_FONT-2, R127 DRAW-MISSED-5
     Image, ImageDraw, _ = _pil()
-    font = _font_for_text(int(font_size), str(text), font_path)
+    font = _font_for_text(int(font_size), str(text).replace("\n", ""), font_path)
     _require_glyphs(font, text, font_path)
-    l, t, r, b = font.getbbox(text)
+    im = Image.new("L", (int(a.shape[1]), int(a.shape[0])), 0)
+    draw = ImageDraw.Draw(im)
+    # R127 DRAW-FONT-3: a label of two lines is measured and drawn as two lines, centred (the one-line box put its
+    #   ink 24 px off centre and outside the disc without a word)
+    if "\n" in text:
+        l, t, r, b = draw.multiline_textbbox((0, 0), text, font=font, align="center")
+    else:
+        l, t, r, b = font.getbbox(text)
     iw, ih = float(r - l), float(b - t)
     if math.hypot(iw, ih) / 2.0 > radius + 0.5:
         raise ValueError(
             f"marker text {text!r} ({iw:g}x{ih:g}px of ink) does not fit in a radius "
             f"{radius:g} disk — enlarge radius or lower font_size")
-    im = Image.new("L", (int(a.shape[1]), int(a.shape[0])), 0)
-    ImageDraw.Draw(im).text((xy[0] - (l + r) / 2.0, xy[1] - (t + b) / 2.0), text,
-                            fill=255, font=font)
+    org = (xy[0] - (l + r) / 2.0, xy[1] - (t + b) / 2.0)
+    if "\n" in text:
+        draw.multiline_text(org, text, fill=255, font=font, align="center")
+    else:
+        draw.text(org, text, fill=255, font=font)
     mask = np.asarray(im, dtype=np.float64) / 255.0
     return _blend(a, mask, _channel_color(a, ink, scheme), 1.0)
 
@@ -3945,8 +3965,11 @@ def annotate_text_path(img, text, path, font_size=13, color="neutral", spacing=1
             start=start, anchor=anchor, offset=offset, upright=upright,
             line_spacing=line_spacing)
     Image, ImageDraw, _ = _pil()
-    font = _font_for_text(int(font_size), str(text).replace("\n", ""), font_path)
-    _require_glyphs(font, str(text), font_path)          # 行ごとに見る(後の行の向きはその行の最初の強い字で決まる)
+    # R127 DRAW-FONT-2: the font and the glyph check see the cleaned text, as the layout does (LRM + CR LF was refused
+    #   as 'needs complex shaping' here while the layout took it)
+    clean = _clean_text(str(text))
+    font = _font_for_text(int(font_size), clean.replace("\n", ""), font_path)
+    _require_glyphs(font, clean, font_path)          # 行ごとに見る(後の行の向きはその行の最初の強い字で決まる)
     H, W = a.shape[:2]
     if _flag(draw_path, "draw_path"):
         a = _aa_polyline(a, _pts(path, "path", 2), color, width=width, scheme=scheme)
@@ -4364,7 +4387,9 @@ def _table_cells(text):
     足りない桁を黙って空で埋めると、**表は出るが列がずれる** —— 数字が 1 つ
     隣の見出しの下に並ぶので、図としては最悪の壊れ方をする。
     """
-    body = str(text)
+    # R127 DRAW-FONT-1: a row ends at CR LF as at LF (csv.writer and Windows files); the CR stayed in the last cell and
+    #   counted as a second line, so the table was drawn at almost twice its height
+    body = str(text).replace("\r\n", "\n")
     while body.endswith("\n"):
         body = body[:-1]
     rows = body.split("\n")
@@ -4511,6 +4536,7 @@ def annotate_table_layout(text, xy, anchor="lt", font_size=13, font_path=None, p
                         "bold": (True if (hdr and r == 0) else bold)})
     return {"rect": (int(x0), int(y0), int(w), int(h)), "ncols": ncols, "nrows": nrows,
             "col_w": col_w, "col_x": col_x, "row_y": row_y, "row_h": int(row_h),
+            "row_hs": [int(v) for v in row_hs],          # R127 DRAW-FONT-4: each row's own height
             "col_gap": int(gap), "align": aligns, "header": hdr,
             "rule_y": (int(row_y[0] + row_hs[0] + rule // 2) if hdr else None),
             "cells": out}
