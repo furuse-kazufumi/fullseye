@@ -175,3 +175,16 @@ def test_the_text_says_that_the_scale_depends_on_the_picture():
     y = [np.asarray(api.apply(np.array([[0.3, top]]), "tan_image", 0.5, 0.5, on_error="raise"))[0, 0] for top in (0.5, 1.0)]
     assert abs(y[0] - y[1]) > 0.1
     assert "逐点変換ではない" in _doc("tan_image")
+
+
+def test_cspline_smooth_refuses_colour_and_keeps_the_shape():
+    """The border for small pictures was laid around the colour axis, too: (36, 36, 3) came back as (36, 36, 67)."""
+    import numpy as np
+    import pytest
+    pytest.importorskip("scipy")
+    import fullseye as fs
+    rng = np.random.default_rng(0)
+    for shape in ((36, 36), (2, 36), (5, 7)):
+        assert np.shape(fs.apply(rng.random(shape), "xsp_cspline_smooth", on_error="raise")) == shape
+    with pytest.raises(Exception, match="did not converge"):
+        fs.apply(rng.random((36, 36, 3)), "xsp_cspline_smooth", on_error="raise")

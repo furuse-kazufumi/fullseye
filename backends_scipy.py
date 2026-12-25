@@ -58,6 +58,8 @@ def _cspline_smooth(sig, x, lam):
     try:
         return sig.cspline2d(x, lam)
     except ValueError:
+        if np.ndim(x) != 2:                                      # a colour picture is refused as before: only two axes have a border
+            raise
         m = 32
         return sig.cspline2d(np.pad(x, m, mode="symmetric"), lam)[m:-m, m:-m]
 
