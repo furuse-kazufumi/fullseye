@@ -150,3 +150,20 @@ def test_the_direction_number_steps_by_one_for_every_45_degrees(name):
         got.append(int(round(float(api.apply(x, name, 0.5, 0.5, on_error="raise")[20, 20]) * 7)))
     assert len(got) == 8 and sorted(got) == list(range(8))
     assert set((np.diff(got + got[:1]) % 8).tolist()) == {1}
+
+
+# --- xsp_wiener, xsk_richardson_lucy: the outside of the picture is not black ------------------------- #
+@pytest.mark.parametrize("a", [0.0, 0.5, 1.0])
+def test_wiener_keeps_a_ramp_at_the_border_as_bright_as_it_was(a):
+    x = np.tile(np.linspace(0.7, 0.8, 64), (48, 1))
+    x = x + 0.01 * np.random.default_rng(0).standard_normal(x.shape)
+    y = np.asarray(api.apply(x, "xsp_wiener", a, 0.5, on_error="raise"))
+    ring = np.ones_like(x, bool)
+    ring[4:-4, 4:-4] = False
+    assert np.abs(y - x)[ring].max() < 0.05
+
+
+@pytest.mark.parametrize("c", [0.0, 0.5, 1.0])
+def test_wiener_returns_a_uniform_picture_unchanged(c):
+    x = np.full((24, 32), c)
+    assert np.array_equal(api.apply(x, "xsp_wiener", 0.5, 0.5, on_error="raise"), x)

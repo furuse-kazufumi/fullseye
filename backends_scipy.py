@@ -103,10 +103,15 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             自動推定する適応フィルタで、一様な強さで均すガウシアン/ミーンボックスと
             違い平坦な領域ほど強く均し、分散の大きい（エッジ/テクスチャの多い）領域は
             保存されやすい。ガウス性ノイズを仮定するので塩胡椒ノイズには不向き。
-            出力は [0,1] にクリップする。
+            出力は [0,1] にクリップする。画像の外は端の画素を折り返して埋める(1.3.3 までは
+            0 で埋めていて端が暗くなった)。一様な画像はそのまま返す。
             """
             k = 3 + 2 * int(a * 3)
-            return np.clip(signal.wiener(np.clip(v, 0, 1), (k, k)), 0, 1)
+            x = np.clip(np.asarray(v, np.float64), 0, 1)
+            if x.size == 0 or x.min() == x.max():            # nothing to filter; scipy divides 0 by 0 here
+                return x.copy()
+            q = k // 2                                        # scipy pads with zeros, which darkened the border
+            return np.clip(signal.wiener(np.pad(x, q, mode="symmetric"), (k, k))[q:-q, q:-q], 0, 1)
 
         def _savgol(v, a, b):
             """Savitzky-Golay フィルタで画像を平滑化する（列方向→行方向の順に 1 次元適用）。

@@ -218,8 +218,6 @@ KNOWN_FALLS_BACK_ON_EDGE: dict = {
         "scipy cspline の境界条件が 4x4 で収束しない"),
     "xsp_savgol": (BACKEND, frozenset({"tiny4"}),
         "savgol の窓長が 4 画素を超える"),
-    "xsp_wiener": (BACKEND, frozenset({"const0"}),
-        "scipy.signal.wiener が全ゼロ画像で全画素 NaN を返す(source=output)"),
     "xwt_mra_component": (BACKEND, frozenset({"tiny4"}),
         "pywt MRA の分解段数が 4x4 画像に足りない"),
 }
