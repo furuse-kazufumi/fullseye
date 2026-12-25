@@ -44,7 +44,8 @@ version: 1.3.3  # fullseye lib version this note was generated for
 ``smooth_contours_xld``（Smooth an XLD contour.）に相当。
 
 ``a`` が平滑化窓の幅を振る。``b`` は未使用。点数が窓幅以下の短い輪郭は
-平滑化されずそのまま返る。
+平滑化されずそのまま返る。両端は端の点の値で埋めて平均するので、端の点は
+少し内側へ寄るが、輪郭の外へは出ない。
 
 ## 詳しい使い方ガイド
 

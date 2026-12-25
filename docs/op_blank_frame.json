@@ -4713,7 +4713,7 @@
     "n_non_constant": 0,
     "status": "determined",
     "constant_in_c": true,
-    "value": 1.0,
+    "value": 0.0,
     "jumps": []
   },
   {
@@ -5563,21 +5563,8 @@
   {
     "op": "xpil_contour",
     "steps": 101,
-    "non_constant_output_at": [
-      0.0,
-      0.01,
-      0.02,
-      0.03,
-      0.04,
-      0.05,
-      0.06,
-      0.07,
-      0.08,
-      0.09,
-      0.1,
-      0.11
-    ],
-    "n_non_constant": 100,
+    "non_constant_output_at": [],
+    "n_non_constant": 0,
     "status": "determined",
     "constant_in_c": true,
     "value": 1.0,
@@ -5619,42 +5606,18 @@
   {
     "op": "xpil_emboss",
     "steps": 101,
-    "non_constant_output_at": [
-      0.0,
-      0.01,
-      0.02,
-      0.03,
-      0.04,
-      0.05,
-      0.06,
-      0.07,
-      0.08,
-      0.09,
-      0.1,
-      0.11
-    ],
-    "n_non_constant": 101,
-    "status": "non_constant_output",
-    "reason": "どの定数画像でも出力が一様にならない(位置依存か乱数)"
+    "non_constant_output_at": [],
+    "n_non_constant": 0,
+    "status": "determined",
+    "constant_in_c": true,
+    "value": 0.501960784314,
+    "jumps": []
   },
   {
     "op": "xpil_find_edges",
     "steps": 101,
-    "non_constant_output_at": [
-      0.01,
-      0.02,
-      0.03,
-      0.04,
-      0.05,
-      0.06,
-      0.07,
-      0.08,
-      0.09,
-      0.1,
-      0.11,
-      0.12
-    ],
-    "n_non_constant": 100,
+    "non_constant_output_at": [],
+    "n_non_constant": 0,
     "status": "determined",
     "constant_in_c": true,
     "value": 0.0,
@@ -6078,24 +6041,12 @@
   {
     "op": "xsk_richardson_lucy",
     "steps": 101,
-    "non_constant_output_at": [
-      0.01,
-      0.02,
-      0.03,
-      0.04,
-      0.05,
-      0.06,
-      0.07,
-      0.08,
-      0.09,
-      0.1,
-      0.11,
-      0.12
-    ],
-    "n_non_constant": 100,
+    "non_constant_output_at": [],
+    "n_non_constant": 0,
     "status": "determined",
-    "constant_in_c": true,
-    "value": 0.0,
+    "constant_in_c": false,
+    "out_min": 0.0,
+    "out_max": 0.999999999999,
     "jumps": []
   },
   {
@@ -6270,24 +6221,12 @@
   {
     "op": "xsp_wiener",
     "steps": 101,
-    "non_constant_output_at": [
-      0.01,
-      0.02,
-      0.03,
-      0.04,
-      0.05,
-      0.06,
-      0.07,
-      0.08,
-      0.09,
-      0.1,
-      0.11,
-      0.12
-    ],
-    "n_non_constant": 100,
+    "non_constant_output_at": [],
+    "n_non_constant": 0,
     "status": "determined",
-    "constant_in_c": true,
-    "value": 0.0,
+    "constant_in_c": false,
+    "out_min": 0.0,
+    "out_max": 1.0,
     "jumps": []
   },
   {

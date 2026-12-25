@@ -5,6 +5,32 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+### Operators and optics that were wrong on ordinary input
+
+These change the result of ordinary calls, most of them at the default settings.
+
+- The point spread function of a lens (`psf_from_opd` in `lensimage`) is no longer mirrored through its centre.
+  Asymmetric blur such as coma pointed the opposite way to the traced rays. `render_through_lens` also turned the
+  blur of each zone the wrong way round (left and right swapped); it now lies along the radius in every corner of
+  the picture. Symmetric blur and the MTF do not change.
+- `smooth_contours_xld` no longer pulls both ends of a contour towards the top left corner of the picture. The end
+  point is repeated outside the contour, as `smooth_contours` does. The blur in `focus_stack` had the same fault
+  at the border of the picture.
+- `simulate_motion` no longer moves the picture by up to one pixel. The length of the blur is odd now: 10 pixels,
+  the default, becomes 11.
+- `sk_hessian` gives 0 where there is no line. It gave 1 there and nearly 0 on the line, so the picture looked
+  inverted; a uniform picture gave 1 everywhere.
+- `hx_gen_ellipse` and `hx_gen_rectangle2` draw the half widths their descriptions state (10 to 50 % of the
+  frame). Both shapes had half that size.
+- `robinson_dir` numbers the directions round the compass in steps of 45 degrees, as `kirsch_dir` does. The four
+  diagonal directions used to follow after the four straight ones.
+- `xsp_wiener` and `xsk_richardson_lucy` mirror the picture at its border. The libraries fill the outside with
+  black, which darkened the border or left bands along it. `xsp_wiener` returns a uniform picture unchanged.
+- `xpil_find_edges`, `xpil_emboss` and `xpil_contour` filter the outermost pixel too. It showed the original
+  photograph as a frame round the result.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances

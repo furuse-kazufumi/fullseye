@@ -11,8 +11,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xpil_emboss.inputs.jpg">xpil_emboss: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>Pillow의 엠보스(부조) 필터. <code style="color:#22d3bf">PIL.ImageFilter.EMBOSS</code>의 고정 3x3 커널을 적용한다(대각선 방향 그래디언트를 검출해 평탄부를 중간 회색으로 떨어뜨리는 고전적인 NPR 필터).</p>
-<p>a, b는 사용하지 않는다(Pillow의 <code style="color:#22d3bf">ImageFilter.EMBOSS</code>는 파라미터가 없는 고정 커널).</p>
+<p>&gt; 이 연산자의 설명은 아직 번역이 없습니다. 원문을 그대로 싣습니다.</p>
+<p>Pillow のエンボス（浮き彫り）フィルタ。<code style="color:#22d3bf">PIL.ImageFilter.EMBOSS</code> の固定3x3 カーネルを掛ける（斜め方向の勾配を検出し、平坦部を中間グレーに落とす古典的な NPR フィルタ）。画像の外は端の画素を複製して計算する（1.3.3 までは最外周 1 画素に入力値がそのまま残っていた）。</p>
+<p>a, b は未使用（Pillow の <code style="color:#22d3bf">ImageFilter.EMBOSS</code> はパラメータを持たない固定カーネル）。</p>
 <p><b>정밀도(실측)</b>: 내부에서 <b>8 bit(256단계)로 양자화</b>한다(출력이 k/255 격자에 정확히 올라온다). float64로 넘겨도 <b>그 정밀도는 유지되지 않는다</b> —— 16-bit 카메라의 계조(약 1.5e-5)는 1/255 ≈ 3.9e-3로 반올림되고, 1/255보다 작은 차이만 있는 두 장은 같은 답을 돌려준다. 미세한 농담 차를 재는 용도나 출력을 다시 미분·회귀에 넘기는 용도에서는 양자화 계단이 드러나므로, 8 bit를 거치지 않는 op를 고를 것.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic 패밀리 가이드</a></p>

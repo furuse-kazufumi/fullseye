@@ -14,8 +14,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/simulate_motion.inputs.jpg">simulate_motion: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>선형 모션 블러(움직임 흐림)를 시뮬레이션한다. 각도 <code style="color:#22d3bf">π*a</code>(0~180°) 방향으로 길이 <code style="color:#22d3bf">5+10*b</code> 픽셀의 선분 커널을 만들어 합성곱한다. HALCON의 <code style="color:#22d3bf">simulate_motion</code>(Simulation of (linearly) motion blur.)에 해당.</p>
-<p><code style="color:#22d3bf">a</code>가 흔들림의 방향각을, <code style="color:#22d3bf">b</code>가 흔들림의 길이를 바꾼다. 둘 다 사용된다.</p>
+<p>&gt; 이 연산자의 설명은 아직 번역이 없습니다. 원문을 그대로 싣습니다.</p>
+<p>線形の動きぼけ(モーションブラー)をシミュレートする。角度 <code style="color:#22d3bf">π*a</code>(0〜180°)方向に長さ <code style="color:#22d3bf">5+10*b</code> 画素の線分カーネルを作り畳み込む(長さは 5・7・…・15 の奇数にそろえ、偶数なら 1 足す。画像の位置はずれない)。HALCON の <code style="color:#22d3bf">simulate_motion</code>（Simulation of (linearly) motion blur.）に相当。</p>
+<p><code style="color:#22d3bf">a</code> がぶれの方向角を、<code style="color:#22d3bf">b</code> がぶれの長さを振る。両方が使われる。</p>
 <p><b>가장자리 처리</b>: 가장자리 화소를 중복해 접는다 (d c b a | a b c d, scipy 기본값 <code style="color:#22d3bf">reflect</code>)(실측. <code style="color:#22d3bf">tools/impl2/border_probe.py</code>).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank 패밀리 가이드</a></p>
