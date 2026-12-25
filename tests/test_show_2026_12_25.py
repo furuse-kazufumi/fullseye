@@ -318,7 +318,7 @@ def test_a_window_that_is_not_drawn_repairs_itself_and_a_refused_picture_stays_o
 def test_only_a_viewer_that_does_nothing_is_ended(monkeypatch):
     """A slow viewer holds the windows of other conversations, too: 45 seconds without an answer are not enough to end it."""
     ended, seconds = [], iter([1.0, 3.0] + [3.0] * 6)
-    monkeypatch.setattr(view, "_connect", lambda start: SimpleNamespace(server=lambda: 4711, send=lambda *a: None, close=lambda: None, receive=late))
+    monkeypatch.setattr(view, "_connect", lambda *a, **k: SimpleNamespace(server=lambda: 4711, send=lambda *a: None, close=lambda: None, receive=late))
     monkeypatch.setattr(view, "_end_hung", ended.append)
     assert owners.processor_seconds(os.getpid()) is None or owners.processor_seconds(os.getpid()) > 0
     monkeypatch.setattr(owners, "processor_seconds", lambda pid: next(seconds))
@@ -413,8 +413,9 @@ def test_mcp_shows_and_show_image_hands_its_picture_on(desk, mcp):
     try:
         _the_scene_through_mcp(mcp)
     finally:
-        view.bye(mcp.server._myself())                           # as at the end of the server: its windows close
-    assert view.windows()["windows"] == []
+        view.bye(mcp.server._myself())                           # as at the end of the server
+    assert len(view.windows()["windows"]) == 1                   # the program above it goes on: the windows wait for the next server
+    view.windows("close", window="all")
 
 
 def _the_scene_through_mcp(mcp):

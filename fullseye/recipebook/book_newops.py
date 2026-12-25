@@ -408,6 +408,19 @@ RECIPES = [
              "washer as a sub-pixel XLD contour, then a geometric least-squares circle per contour (row, col, "
              "radius in px, RMS residual). The disc is drawn by pixel coverage, so the truth is the drawn circle; "
              "the ~0.08 px radius excess is the contour extraction, not the fit (exact on points on a circle)."},
+    # ------------------------------------------------ new op: show_image (2026-12-25), family display
+    {"name": "Show — see the smoothed picture in a window, then measure the bore in it",
+     "family": "display", "task": "measure", "task_class": "measurement", "halcon": "Graphics",
+     "input_sort": "image", "sample": "nw_bore",
+     "stages": [{"op": "gaussian", "a": 0.1, "b": 0.5}, {"op": "show_image", "kw": {"window": "smoothed", "place": "right"}},
+                {"op": "threshold_sub_pix", "a": 0.5, "b": 0.5}, {"op": "fit_circle_xld"}],
+     "expect": [{"get": ["n_contours"], "equals": 1},
+                {"get": ["row", 0], "approx": "row", "atol": 0.06},
+                {"get": ["col", 0], "approx": "col", "atol": 0.06},
+                {"get": ["radius", 0], "approx": "radius", "atol": 0.3}],
+     "note": "show_image stands in the middle of a chain: the person sees the picture as it is at this place, in a small window "
+             "beside the terminal, and the next op receives the very same picture, so the measured centre and radius do not "
+             "change. Where no window can open (no screen, a test, CI) it only hands the picture on."},
     # ------------------------------------------------ existing: hierarchical_watershed basins
     {"name": "Inspect — count touching parts as watershed basins (one label per object)",
      "family": "segmentation", "task": "count", "task_class": "inspection", "halcon": "Segmentation",
@@ -566,6 +579,9 @@ FAILED_ATTEMPTS = [
 
 
 NOTES_JA = {
+    "Show — see the smoothed picture in a window, then measure the bore in it":
+        "平滑化した画像を窓に表示してから穴の中心と半径を測る — show_image は処理の途中に置け、その時点の画像を端末の横の"
+        "小さな窓に出して、同じ画像をそのまま次の op に渡す。測った値は変わらない。画面の無い所では渡すだけ。",
     "Detect — build a lane corridor, then measure both the stop line and Japanese crosswalk":
         "左右の車線境界から中央経路と走行帯を作り、停止線と横断歩道を別々に測る — "
         "lane_center_path が両境界に共通の俯瞰画素→世界座標の対応を引き継ぎ、stop_line_detect が車線に直交する"
