@@ -412,7 +412,7 @@ def test_missing_depth_and_own_limits_are_said():
     assert "100 mm of depth are asked" in r["summary"]
     assert any("choices of this" in a for a in go(**CAMERA, magnification=1.0, working_distance_mm=100.0)["assumptions"])
     r = go(sensor_px=(4096, 3000), pixel_um=3.45, field_mm=40.0, working_distance_mm=150.0, detail_mm=0.02, depth_mm=30.0)
-    assert any("contrast below 0.1" in a for a in r["assumptions"])
+    assert "contrast below 0.1" in " ".join(r["assumptions"])
 
 
 def test_full_frame_on_m42_is_no_mount_problem():
