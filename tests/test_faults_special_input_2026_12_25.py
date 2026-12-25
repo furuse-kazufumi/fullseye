@@ -44,3 +44,56 @@ def test_the_petzval_radius_of_one_surface_is_the_closed_form(n_image):
     assert got == pytest.approx(want, rel=1e-9)
     import lenssolve
     assert lenssolve.lens_petzval_radius(s)["radius"] == pytest.approx(got, rel=1e-9)
+
+
+# --- raytrace: an object space with dispersion ---------------------------------------------------------- #
+def _in_water(wavelength_um, **kw):
+    import raytrace as RT
+    surf = [dict(R=20.0, t=4.0, n="BK7", ap=3.0), dict(R=-20.0, t=None, n=1.0, ap=3.0)]
+    return RT.lens_system(surf, stop=0, index_object="water", wavelength_um=wavelength_um, **kw)
+
+
+@pytest.mark.parametrize("object_mm", [float("inf"), 300.0])
+def test_another_wavelength_gives_the_lens_built_at_that_wavelength(object_mm):
+    import raytrace as RT
+    d = _in_water(0.5876, object_mm=object_mm)
+    want = RT.paraxial_trace(_in_water(0.4861, object_mm=object_mm))
+    for got in (RT.with_wavelength(d, 0.4861), RT.with_wavelength(RT.with_wavelength(d, 0.6563), 0.4861)):
+        assert RT.paraxial_trace(got)["efl"] == pytest.approx(want["efl"], rel=1e-12)
+        assert RT.paraxial_trace(got)["bfl"] == pytest.approx(want["bfl"], rel=1e-12)
+
+
+@pytest.mark.parametrize("object_mm, field", [(float("inf"), 4.0), (300.0, 10.0)])
+def test_a_trace_at_another_wavelength_gives_the_rays_and_phases_of_the_lens_built_there(object_mm, field):
+    import raytrace as RT
+    image = RT.paraxial_trace(_in_water(0.5876, object_mm=object_mm))["image_mm"]
+    here = _in_water(0.5876, object_mm=object_mm, image_mm=image)
+    there = _in_water(0.4861, object_mm=object_mm, image_mm=image)
+    a, b = RT.ray_bundle(here, field=field, wavelength_um=0.4861), RT.ray_bundle(there, field=field)
+    ok = np.asarray(b["valid"], bool)
+    assert ok.sum() > 20
+    assert np.asarray(a["image_xy"])[ok] == pytest.approx(np.asarray(b["image_xy"])[ok], abs=1e-9)
+    wa, wb = (RT.opd_samples(s, field=field, size=16, **kw) for s, kw in ((here, {"wavelength_um": 0.4861}), (there, {})))
+    assert np.array_equal(wa[3], wb[3]) and wb[3].sum() > 50
+    assert wa[2][wa[3]] == pytest.approx(wb[2][wb[3]], abs=1e-6)
+
+
+def test_a_number_for_the_object_space_stays_a_number():
+    import raytrace as RT
+    s = RT.lens_system([dict(R=20.0, t=None, n=1.5, ap=3.0)], stop=0, index_object=1.33)
+    assert "index_object_medium" not in s
+    assert RT.with_wavelength(s, 0.4861)["index_object"] == 1.33
+
+
+def test_the_batched_trace_uses_the_same_object_space():
+    pytest.importorskip("torch")
+    import lens_gpu
+    import raytrace as RT
+    s = _in_water(0.5876)
+    lens = lens_gpu.compile_lens(s, wavelengths=[0.4861, 0.5876])
+    got = lens_gpu.opd_batch(lens, field=4.0, size=16)
+    opd, valid = (np.asarray(got[k]).reshape(2, -1) for k in ("opd", "valid"))
+    for i, wl in enumerate((0.4861, 0.5876)):
+        px, py, want, ok = RT.opd_samples(s, field=4.0, size=16, wavelength_um=wl)
+        assert np.array_equal(valid[i].astype(bool), ok) and ok.sum() > 50
+        assert opd[i][ok] == pytest.approx(want[ok], abs=1e-6)

@@ -242,7 +242,7 @@ def _index_rows(system, wl, offsets, tens):
     S = len(surf)
     table = np.zeros((wl.size, S + 1))
     gain = np.zeros((wl.size, S + 1))
-    table[:, 0] = system["index_object"]
+    table[:, 0] = [RT._object_index(system, float(w)) for w in np.ravel(wl)]
     for i, s in enumerate(surf):
         if _keeps_medium(s):
             table[:, i + 1] = table[:, i]
@@ -860,7 +860,7 @@ def launch_batch(lens, px, py, field, para, pupil_fill=1.0):
     ep_r = para["ep_radius"][..., None]
     X = px * ep_r * pupil_fill
     Y = py * ep_r * pupil_fill
-    n0 = float(sysd["index_object"])
+    n0 = float(sysd["index_object"]) if "index_object_medium" not in sysd else lens.n_u[..., 0][..., None]
     if obj == INF:
         th = math.radians(field)
         Dy, Dz = math.sin(th), math.cos(th)

@@ -162,7 +162,7 @@ def _opd_points(system, field, wl, px, py):
         P, D, opl0, _e, _u = RT._launch_aimed(system, px_a, py_a, field, para, 1.0, wl)
     else:
         dpx, dpy = RT._chief_offset(system, field, para, wl)
-        P, D, opl0 = RT._launch(system, px_a + dpx, py_a + dpy, field, para)
+        P, D, opl0 = RT._launch(RT._launch_medium(system, wl), px_a + dpx, py_a + dpy, field, para)
     tr = RT.trace_rays(system, P, D, wavelength_um=wl)
     if not bool(tr["valid"][-1]):
         raise ValueError("the chief ray does not reach the image plane at field %r" % field)
@@ -972,7 +972,7 @@ def _with_glass(system, i, medium):
     surf = [dict(s) for s in system["surfaces"]]
     surf[i]["n"] = copy.deepcopy(medium)
     return RT.lens_system(surf, stop=system["stop"], object_mm=system["object_mm"],
-                          wavelength_um=system["wavelength_um"], index_object=system["index_object"],
+                          wavelength_um=system["wavelength_um"], index_object=RT._object_medium(system),
                           image_mm=system["image_mm"], field=system["field"],
                           aim=system.get("aim", "paraxial"), vignetting=system.get("vignetting"),
                           **RT._system_extras(system))
