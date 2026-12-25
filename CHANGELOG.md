@@ -146,6 +146,12 @@ The order in which `r2_sort_region` ranks equal areas changed as well.
   random ones 17 changed, 13 of them from 1 to 0.
 - `tools/gauss_weights_diff.py` prints the values before and after.
 
+### `sk_tv_bregman`: an image one pixel wide or high
+
+- With a side of 1 the result depended on memory outside the image: the same call gave other values, or NaN, in
+  another process, and the result lost an axis (1 x 31 came back as (31,)). It now has the input's shape and is the
+  same every time, and a constant image stays constant. Images with both sides of 2 or more are unchanged.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances
