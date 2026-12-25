@@ -27,6 +27,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `noncoaxial_drawing`, an off-axis parabola | 100.00 x 89.75 mm | 99.90 x 56.50 mm |
 | `noncoaxial_drawing`, three mirrors, width | 105.66 mm | 103.42 mm |
 | `lens_section_drawing`, `noncoaxial_drawing`: names that collide | drawn over each other | moved apart (`declutter=True`) |
+| `orientation_region`: a horizontal bar / a square or a disc centred on the pixel grid | 1 / 0.25 | 0 / 0.5 |
 | `tb_bandpass` at `a = 0.5` on 1,000 samples in [0, 1], largest value | 81710 | 0.0064 |
 | `tb_lowpass` / `tb_highpass` at `a = 1`, the same signal, largest value | 930 / 4.4e9 | 0.52 / 0.39 |
 | `persistence_map`, share of non-zero pixels on a 256 x 256 photograph with 256 levels | 39 % | 56 % |
@@ -137,10 +138,14 @@ The order in which `r2_sort_region` ranks equal areas changed as well.
 
 ### `orientation_region`: one value for one direction
 
-- A region whose main axis runs along the columns could return 0 or 1, which are the same direction; 1 is now
-  folded to 0, so the value lies in [0, 1). A region with no main axis (a disc, a square: equal second moments
-  along both axes and no cross moment, to 1e-12 of their sum) returns 0.5, where the value hung on the sign of
-  rounding dust.
+- A horizontal bar returned 1, the end of the range, although 0 is the same direction; it now returns 0, so the value
+  lies in [0, 1). A region with no main axis (equal second moments along both axes and no cross moment, to 1e-12 of their
+  sum) returned 0.25, a value that came from rounding; it now returns 0.5.
+- On 100 random regions of each kind: all 100 axis-parallel squares go from 0.25 to 0.5, all 100 horizontal bars from 1 to
+  0, and vertical bars, bars at any angle and ellipses at any angle do not change. Discs centred on the pixel grid (on a
+  pixel or between four pixels) go from 0.25 to 0.5. A disc with its centre anywhere else has a real, slight axis: of 100
+  random ones 17 changed, 13 of them from 1 to 0.
+- `tools/gauss_weights_diff.py` prints the values before and after.
 
 ## 1.3.3 — 2026-12-25
 
