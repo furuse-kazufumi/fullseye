@@ -97,3 +97,22 @@ def test_the_batched_trace_uses_the_same_object_space():
         px, py, want, ok = RT.opd_samples(s, field=4.0, size=16, wavelength_um=wl)
         assert np.array_equal(valid[i].astype(bool), ok) and ok.sum() > 50
         assert opd[i][ok] == pytest.approx(want[ok], abs=1e-6)
+
+
+# --- camera.undistort_points: strong distortion --------------------------------------------------------- #
+@pytest.mark.parametrize("dist, reach", [((-0.35, 0.12, 0.0, 0.0, 0.0), 0.9), ((0.6, 0.0, 0.0, 0.0, 0.0), 1.2),
+                                         ((-0.28, 0.07, 0.002, -0.001, 0.0), 0.95), ((-0.1, 0.01, 0.0, 0.0, 0.0), 0.8)])
+def test_undistort_is_the_inverse_of_distort(dist, reach):
+    import camera
+    K = np.array([[800.0, 0.0, 640.0], [0.0, 800.0, 360.0], [0.0, 0.0, 1.0]])
+    r, t = np.meshgrid(np.linspace(0.05, reach, 20), np.linspace(0.0, 2 * np.pi, 24, endpoint=False))
+    ideal = np.column_stack([640.0 + 800.0 * (r * np.cos(t)).ravel(), 360.0 + 800.0 * (r * np.sin(t)).ravel()])
+    seen = np.asarray(camera.distort_points(ideal, K, dist))
+    assert np.abs(np.asarray(camera.undistort_points(seen, K, dist)) - ideal).max() < 1e-6
+
+
+def test_undistort_returns_a_finite_closest_point_where_no_inverse_exists():
+    import camera
+    K = np.array([[800.0, 0.0, 640.0], [0.0, 800.0, 360.0], [0.0, 0.0, 1.0]])
+    out = np.asarray(camera.undistort_points(np.array([[2400.0, 360.0]]), K, (-0.35, 0.0, 0.0, 0.0, 0.0)))
+    assert np.isfinite(out).all()
