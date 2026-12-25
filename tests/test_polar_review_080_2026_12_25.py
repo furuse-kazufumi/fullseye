@@ -92,6 +92,7 @@ def test_a_float32_field_through_a_default_chain_goes_on_to_the_next_call():
     f = _full((40, 75), np.float32, spread=3.0)
     o = PG.mueller_chain_apply([("quarter_wave", 45.0)], f, device="cpu")
     PG.mueller_chain_apply([("quarter_wave", 20.0)], o, device="cpu")
+    assert o.size == 12000
     for v in o.reshape(-1, 4)[:50]:
         assert optics.stokes_analyze(v)["dop"] <= 1.0 + 1e-9
 

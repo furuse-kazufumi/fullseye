@@ -62,6 +62,9 @@ _INTERNAL = {
     "accel_reflect": 2, "geometry_validation": 5, "jacobian_stats": 1,
     # 2026-11-25: arrayguard は op 入力の検査だけを担う内部層 3 本。
     "arrayguard": 3,
+    # 2026-12-25 1.3.4: gausskern は canny・local_threshold・adaptive_gauss_thresh の中で使うガウスの重み(どの CPU
+    #   でも同じビット)の内部の層 4 本。利用者は op から使う。
+    "gausskern": 4,
     # 2026-11-12 safe_xml(fix/safe-xml-parse-2026-11-12): XML を DOCTYPE・実体の増幅なしで読む内部の層 4 本。
     # 利用者は各形式の読み込み(CommonRoad・OSM・OME-TIFF・SVG・3MF …)から使う。公開するかは担当の判断。
     # 2026-11-03 device="auto" の判断(損益分岐の表・空き VRAM・段ごとの経路)。利用者の入口は
@@ -593,7 +596,9 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-25 同じ枝の審査の直し: 1732 → 1748(+16)。窓のプロセスを確かめる・落ちた後を言う・窓を入力にするための内側の部品で、
 #   owner 2、service 1、source 2、widget 1、fullseye_view 10(公開の入口は show / show_image / windows のまま)。
 # 2026-12-25 再検査の直し: 1748 → 1749(+1)。owner の without_copies(Git Bash が作る自分の写しを端末と数えない内側の部品)。
-_HIDDEN_FUNCTIONS_TODAY = 1749
+# 2026-12-25 1.3.4 の統合(int/134-fixes): 1749 → 1754(+5、実測)。gausskern 4(上の _INTERNAL の注記)と optdraw の
+#   drawing_overlaps / drawing_declutter 2(optdraw から直に使う図の部品。op にはしていない)で 6、差し引きは 5。
+_HIDDEN_FUNCTIONS_TODAY = 1754
 
 
 def _hidden_total():

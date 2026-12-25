@@ -24,7 +24,10 @@ def _assert_clean(out):
     frame = tuple(float(v) for v in out["frame"])
     segs = [(a, b) for e in ents if e["type"] != "text" and e.get("tag") != "frame" for a, b in OD._segments(e)]
     boxes = {id(e): OD._text_box(e) for e in ents if e["type"] == "text" and e["text"].strip()}
-    for e in _dim_texts(out):
+    dims = _dim_texts(out)
+    assert dims
+    assert segs
+    for e in dims:
         q = boxes[id(e)]
         others = [b for k, b in boxes.items() if k != id(e)]
         assert not OD._text_collides(e, q, others, segs, frame, 0.15), e["text"]
@@ -81,9 +84,11 @@ def test_the_last_resort_is_listed(monkeypatch):
     monkeypatch.setattr(OD, "_arc_link", lambda q, arc: [[fr[0], fr[1]], [fr[2], fr[3]]])
     out = OD.drawing_declutter(d, tags=("dim:",))
     lr = out["meta"]["declutter"].get("last_resort", [])
-    assert lr and all(set(x) == {"tag", "text"} for x in lr)
+    assert lr
+    assert all(set(x) == {"tag", "text"} for x in lr)
+    with_leader = {m["tag"] for m in out["meta"]["declutter"]["moved"] if m["leader"]}
     for x in lr:
-        assert not any(m["tag"] == x["tag"] and m["leader"] for m in out["meta"]["declutter"]["moved"])
+        assert x["tag"] not in with_leader
 
 
 def _thin3():

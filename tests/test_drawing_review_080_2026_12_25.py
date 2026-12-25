@@ -28,7 +28,9 @@ def test_no_imh_when_the_largest_fields_chief_ray_is_cut():
                         {"R": -60.0, "t": None, "n": 1.0, "ap": 7.0}], stop=0, field=20.0)
     d = OD.lens_section_drawing(s)
     assert _imh(d) is None
-    assert not any(e.get("text", "").startswith("IMH") for e in d["entities"])
+    texts = [e["text"] for e in d["entities"] if e["type"] == "text"]
+    assert texts
+    assert not any(t.startswith("IMH") for t in texts)
 
 
 @pytest.mark.parametrize("fields, sign", [([-5, 0, 5], 1.0), ([5, 0, -5], -1.0), ([-5, 5], 1.0)])

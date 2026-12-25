@@ -155,6 +155,7 @@ def test_a_font_with_private_use_glyphs_is_not_taken_as_covering_cjk():
     fonts = _fonts_with_private_use_glyphs()
     if not fonts:
         pytest.skip("no font with private-use glyphs and without CJK installed")
+    assert fonts
     for p in fonts:
         f = ImageFont.truetype(p, 24)
         assert set(annotate._missing_glyphs(f, "日本렌즈镜")) == set("日本렌즈镜"), p

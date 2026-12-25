@@ -17,6 +17,7 @@ def test_exp_fixed_is_correctly_rounded():
     rng = np.random.default_rng(3)
     x = np.concatenate([-rng.uniform(0, 745, 2000), -rng.uniform(0, 1, 500), [0.0, -0.5, -1.0, -708.0, -745.0]])
     got = GK.exp_fixed(x)
+    assert len(got) == len(x) == 2505
     assert all(g == _exp_ref(float(v)) for g, v in zip(got, x))
     assert GK.exp_fixed([-1.0])[0] == 0.36787944117144233
     special = GK.exp_fixed([float("nan"), -math.inf, -746.0, 710.0])

@@ -260,6 +260,7 @@ def test_declutter_keeps_lines_clear_of_every_moved_label(name):
             and not str(e.get("tag", "")).startswith("leader:") for a, b in OD._segments(e)]
     moved = {(m["tag"], m["text"]) for m in out["meta"]["declutter"]["moved"]}
     assert moved
+    assert segs
     for e in out["entities"]:
         if e["type"] == "text" and (e["tag"], e["text"]) in moved:
             outer = OD._text_box(e, -0.15 * e["height"])
@@ -415,6 +416,8 @@ def test_folded_labels_far_from_their_surface_get_a_leader_from_the_surface():
     got = {m["text"]: m["leader"] for m in d["meta"]["declutter"]["moved"] if m["leader"]}
     # 半透鏡の裏の名前と、レンズの間の面の名前(L2)は、線で面が分かる(PC-062・063)
     assert {"BS:back", "L2"} <= set(got)
+    assert tops
+    assert got
     for name, seg in got.items():
         assert any(abs(seg[0][0] - p[0]) < 1e-9 and abs(seg[0][1] - p[1]) < 1e-9 for p in tops), name
         box = OD._text_box(texts[name])
@@ -434,6 +437,7 @@ def test_re_placed_folded_names_keep_clear_of_the_rays():
     assert "S5" in moved
     segs = [(a, b) for e in d["entities"] if e["type"] != "text" and e.get("tag") != "frame"
             and not str(e.get("tag", "")).startswith("leader:") for a, b in OD._segments(e)]
+    assert segs
     for e in d["entities"]:
         if e["type"] == "text" and e["tag"] == "label:surface" and e["text"] in moved:
             outer = OD._text_box(e, -0.3 * e["height"])
@@ -495,6 +499,7 @@ def test_re_placed_folded_names_are_not_inside_the_ray_bundle(rot):
             assert not OD._in_bundle(OD._text_box(e), bundles), (rot, e["text"])
     if rot == 0:                                # 横向きの図では、どの引き出し線も光線を横切らない
         rays = [(a, b) for e in d["entities"] if str(e.get("layer", "")).startswith("RAY") for a, b in OD._segments(e)]
+        assert rays
         for e in d["entities"]:
             if str(e.get("tag", "")).startswith("leader:"):
                 (a, b) = e["points"]
@@ -607,6 +612,7 @@ def test_leaders_of_re_placed_names_do_not_cross(example, rot, scale, view):
     # PC-068 FOLDED-3: 置き直した名前の引き出し線どうしが交わっていた(回した図で、左の名前が右の面を指す)
     d = OD.noncoaxial_drawing(R3.noncoaxial_example(example), rotate_deg=rot, scale=scale, view=view)
     lead = [e["points"] for e in d["entities"] if str(e.get("tag", "")).startswith("leader:")]
+    assert lead
     for i, (a, b) in enumerate(lead):
         for c, f in lead[i + 1:]:
             assert not OD._segs_cross(a, b, c, f), (a, b, c, f)
@@ -669,6 +675,7 @@ def test_a_title_drawn_in_a_fallback_font_is_estimated_with_its_wider_letters():
                                                   "ipagp.ttf", "ipag.ttf", "wqy-zenhei.ttc")) if p]
     if not found:
         pytest.skip("no CJK font found")
+    assert found
     for path in found:
         f = ImageFont.truetype(path, 100)
         l, t, r, b = f.getbbox("H")

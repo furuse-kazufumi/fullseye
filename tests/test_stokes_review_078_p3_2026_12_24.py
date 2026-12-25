@@ -13,7 +13,9 @@ def _full(n=2000, seed=5):
 
 
 def test_a_list_of_numpy_float32_is_judged_at_float32_precision():
-    for v in _full():
+    field = _full()
+    assert len(field) > 0
+    for v in field:
         assert optics.stokes_analyze(list(v))["dop"] == pytest.approx(1.0, abs=1e-6)
     v = _full(1)[0]
     optics.mueller_apply(np.eye(4), [v, v])
@@ -35,5 +37,7 @@ def test_a_float64_vector_above_dop_1_is_still_refused():
 
 def test_a_torch_float32_tensor_is_judged_at_float32_precision():
     torch = pytest.importorskip("torch")
-    for v in _full(200):
+    field = _full(200)
+    assert len(field) == 200
+    for v in field:
         assert optics.stokes_analyze(torch.as_tensor(v))["dop"] == pytest.approx(1.0, abs=1e-6)

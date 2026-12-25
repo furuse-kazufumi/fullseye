@@ -65,6 +65,7 @@ def test_surface_leaders_go_around_the_rays_when_a_farther_place_is_free():
         d = OD.noncoaxial_drawing(_epi(-20.0, 8.0), rotate_deg=rot)
         ents = d["entities"]
         rays = [s for e in ents if str(e.get("layer", "")).startswith("RAY") for s in OD._segments(e)]
+        assert rays
         for e in ents:
             if str(e.get("tag", "")).startswith("leader:"):
                 a, b = e["points"][0], e["points"][-1]
