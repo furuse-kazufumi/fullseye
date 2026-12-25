@@ -43,7 +43,7 @@ MOUNTS = {
     "CS": (12.526, 11.0, "1 inch thread with 32 turns per inch"),
     "C": (17.526, 17.6, "1 inch thread with 32 turns per inch"),
     "F": (46.5, 43.3, "bayonet, for large area sensors and line sensors"),
-    "M42": (None, 42.0, "the thread does not fix the flange distance; the limit is only the thread diameter"),
+    "M42": (None, 43.3, "the thread does not fix the flange distance; used up to the 35 mm format"),
     "M58": (None, 58.0, "the thread does not fix the flange distance; the limit is only the thread diameter"),
     "M72": (None, 72.0, "the thread does not fix the flange distance; the limit is only the thread diameter"),
 }
@@ -53,7 +53,7 @@ SOURCES = {
                             "distance / field; focal lengths 6, 8, 12, 16, 25, 35, 50, 75 mm; C-mount up to 1.1 inch, "
                             "CS-mount up to 2/3 inch, S-mount up to 1/2 inch",
     "fixed focal": "Edmund Optics, catalogue text of a 2/3 inch C-mount fixed-focal-length series: 3.5 to 100 mm, "
-                   "most models f/1.4 or f/2 to f/16",
+                   "most models open to between f/1.4 and f/2.8 and close to f/16",
     "lens mounts": "Edmund Optics, application note 'Lens Mounts': flange distances 17.526 mm (C), 12.526 mm (CS), "
                    "46.5 mm (F)",
     "focal length and field": "Edmund Optics, application note 'Understanding Focal Length and Field of View': the "
@@ -67,6 +67,10 @@ SOURCES = {
                         "has to be as large as the object",
     "bands": "Edmund Optics, application note 'What is SWIR?': silicon sensors end near 1000 nm; short-wave infrared "
              "lenses are made for about 900 to 1700 nm",
+    "line-scan close-up": "Edmund Optics, LS series line-scan lenses: 1.65x to 2.65x for sensors up to 82 mm (16k pixels "
+                          "of 5 micrometres), focal lengths 99 and 117 mm",
+    "large telecentric": "Edmund Optics, telecentric lens catalogue: fixed magnifications such as 1x for C-mount, models "
+                         "for the 35 mm format; fields up to 242 mm in the TitanTL brochure of 2017",
 }
 #: Sensor format names (the diagonals are in ``optscene``; a trailing inch sign or "inch" is accepted, too).
 SENSOR_FORMATS = ("1/3", "1/2.5", "1/2", "1/1.8", "2/3", "1", "1.1", "4/3", "APS-C", "35mm")
@@ -81,6 +85,15 @@ _MACRO_FROM = 0.5            # above: a lens made for close-up work, ordered by 
 _CLOSE_FROM = 0.12           # above: closer than ordinary lenses focus without a spacer (source: 0.111x for 12 mm)
 _MACRO_TO = 2.0              # above: microscope-type objectives
 _DISTANCE_ALLOWANCE = 30.0   # mm; the front principal plane may lie this far (or one focal length) behind the front
+_MACRO_FOCAL_MOST = 200.0    # mm; longer than this no close-up lens or objective is usual
+_FOCAL_MOST = 800.0          # mm; beyond the long photographic lenses
+_LARGE_FOCAL_MOST = 300.0    # mm; lenses for large sensors are ordinary up to here
+_ANGLE_USUAL = 116.0         # deg; 3.5 mm on a 2/3 inch sensor, the widest lens of the series in "fixed focal"
+_ANGLE_MOST = 130.0          # deg; a wider picture with straight lines is not a usual product
+_TELECENTRIC_FIELD_MOST = 250.0  # mm across (source: 242 mm)
+_TELECENTRIC_SENSOR_MOST = 43.3  # mm; the 35 mm format (source "large telecentric")
+_LINE_MACRO_MOST = 2.65      # x; close-up lenses for large sensors reach this (source "line-scan close-up")
+_FAST_MOST = 0.85            # f-number; faster lenses are no usual product
 _CONTRAST_LEAST = 0.1        # below this contrast of a perfect lens a detail counts as not visible
 _CONSISTENT = 0.02           # relative difference still accepted between two ways of saying the same thing
 
@@ -292,6 +305,29 @@ def _edge_contrast(freq_cpmm, n_working, lam_um, depth_mm, m):
     return max(0.0, float(g.sum() * 0.5 / steps))
 
 
+def _visible_from():
+    """Largest frequency over cutoff at which a perfect focused lens still has the contrast _CONTRAST_LEAST (0.806)."""
+    lo, hi = 0.0, 1.0
+    for _ in range(60):
+        x = 0.5 * (lo + hi)
+        c = 2.0 / math.pi * (math.acos(x) - x * math.sqrt(1.0 - x * x))
+        lo, hi = (x, hi) if c > _CONTRAST_LEAST else (lo, x)
+    return lo
+
+
+def _one_class(special, m, f, diag):
+    """The special needs that are left when needs served by one and the same class of lenses count once."""
+    left = list(dict.fromkeys(special))
+    if "telecentric" in left:                                        # always ordered by magnification
+        gone = {"magnification"} | ({"large sensor"} if diag <= _TELECENTRIC_SENSOR_MOST * 1.03 else set())
+    elif "large sensor" in left:                                     # line-scan and large-format lenses
+        gone = ({"magnification"} if m <= _LINE_MACRO_MOST else set()) | (
+            {"focal length"} if 110.0 < f <= _LARGE_FOCAL_MOST else set())
+    else:
+        gone = set()
+    return [k for k in left if k not in gone]
+
+
 def _reason(check, status, value, limit, unit, text, source=None):
     return {"check": check, "status": status, "value": value, "limit": limit, "unit": unit, "text": text,
             "source": SOURCES[source] if source else None}
@@ -319,7 +355,7 @@ def _stock_rows(sw, sh, pitch, m, wd, f, detail, ppd):
     return rows
 
 
-def _pick(rows, f, wd, need_field):
+def _pick(rows, f, wd, need_field, m=None, max_len=None):
     """The longest usual focal length that works at the asked distance, else the nearest one at another distance.
 
     Without a wanted field only the detail counts: then the shortest one that shows it.
@@ -332,7 +368,8 @@ def _pick(rows, f, wd, need_field):
             and r["at_this_distance"]["detail_sampled"] is not False]
     if good:
         return good[-1], False
-    return min(rows, key=lambda r: abs(math.log(r["focal_mm"] / f))), True
+    fits = [r for r in rows if max_len is None or r["focal_mm"] * (2.0 + m + 1.0 / m) <= max_len * (1.0 + _CONSISTENT)]
+    return min(fits or rows, key=lambda r: abs(math.log(r["focal_mm"] / f))), True
 
 
 def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: tuple[int, int] | None = None,
@@ -507,6 +544,7 @@ def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: t
 
     # --- 3. reasons
     special, custom, impossible = [], [], []
+    as_given = False                 # the values exclude each other, but a lens for the task may well exist
     if field and field[1] is not None:
         turned = min(sh / field[0], sw / field[1])
         if turned > m * 1.05 and mag is None:
@@ -531,6 +569,19 @@ def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: t
                     "a camera with at least %d x %d pixels, or a field of at most %s x %s mm."
                     % (_g(detail), _g(have), _g(ppd), need[0], need[1], _g(px[0] * detail / ppd), _g(px[1] * detail / ppd)))
             status = "impossible"
+            turned = 0.0 if not field or field[1] is None or mag is not None else min(sh / field[0], sw / field[1])
+            if field is None and mag is None:                        # focal length and distance were given, no field
+                as_given = True
+                text = ("With this focal length and distance the detail of %s mm covers %s pixels, at least %s are needed. A "
+                        "focal length of about %s mm shows it, but then only %s x %s mm are visible; to see %s x %s mm "
+                        "the camera needs at least %d x %d pixels."
+                        % (_g(detail), _g(have), _g(ppd), _g(wd * (ppd / have * m) / (1.0 + ppd / have * m)),
+                           _g(px[0] * detail / ppd), _g(px[1] * detail / ppd), _g(fov[0]), _g(fov[1]), need[0], need[1]))
+            elif turned * detail / (pitch * 1e-3) >= ppd:
+                as_given = True
+                text = ("The detail of %s mm covers %s pixels, at least %s are needed. Turn the camera by 90 degrees: then it "
+                        "covers %s pixels and the whole field is still visible. Call again with the sensor values swapped."
+                        % (_g(detail), _g(have), _g(ppd), _g(turned * detail / (pitch * 1e-3))))
         elif pixels_per_detail is None and have < 3.0:
             status, text = "attention", ("The detail of %s mm covers %s pixels. Two are the least that sampling allows; "
                                          "there is little margin for blur or low contrast." % (_g(detail), _g(have)))
@@ -543,6 +594,8 @@ def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: t
         if detail is not None and compromise:
             best = max(_edge_contrast(0.5 / (detail * m), k * (1.0 + m), lam_um, depth, m)
                        for k in np.geomspace(0.5, 128.0, 60))
+            assumptions.append("A detail counts as not visible when even a perfect lens shows it with a contrast below 0.1. "
+                               "That limit is a choice of this function.")
             if best < _CONTRAST_LEAST:
                 impossible.append("depth")
                 deep = depth
@@ -566,16 +619,32 @@ def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: t
             spot_obj = spot / m * 1e-3
             na = 0.61 * lam_um / (detail * 1e3)              # object-side aperture that separates two points
             open_n = m / (2.0 * na * (1.0 + m))
-            if na >= 1.0:
+            # the least aperture that shows lines of this width at all (line pair = two details)
+            na_least = lam_um / (4.0 * detail * 1e3 * _visible_from())
+            open_least = m / (2.0 * na_least * (1.0 + m))
+            blind = n > open_least * (1.0 + 1e-6)
+            if na_least >= 1.0:
                 impossible.append("detail")
-                reasons.append(_reason("diffraction", "impossible", na, 1.0, "NA",
-                                       "A detail of %s mm is smaller than light of %s nm can separate in air. Use a shorter "
+                reasons.append(_reason("diffraction", "impossible", na_least, 1.0, "NA",
+                                       "A detail of %s mm is smaller than light of %s nm can show in air. Use a shorter "
                                        "wavelength or accept a larger detail." % (_g(detail), _g(lam))))
+            elif na_least > (min(0.95, 0.05 * m) if m > _MACRO_TO else 0.5 * m / ((1.0 + m) * F_STOPS[0])):
+                custom.append("aperture")
+                assumptions.append("Largest usual numerical aperture at the object: that of an f/1.4 lens up to 2x, 0.05 times "
+                                   "the magnification (at most 0.95) for objectives. A choice of this function.")
+                reasons.append(_reason("diffraction", "outside", na_least, None, "NA",
+                                       "A detail of %s mm needs a numerical aperture of at least %s at the object, more than "
+                                       "lenses for %sx usually have. A larger magnification, a shorter wavelength or a larger "
+                                       "detail helps." % (_g(detail), "%.2g" % na_least, _g(m))))
+            elif blind and fno is not None:
+                impossible.append("f_number")
+                as_given = True
+                reasons.append(_reason("diffraction", "impossible", n, open_least, "",
+                                       "At f/%s even a perfect lens blurs a detail of %s mm away by diffraction. Open the lens to "
+                                       "about f/%s or wider, or accept a larger detail."
+                                       % (_g(n), _g(detail), "%.2g" % min(open_least, open_n))))
             elif 0.5 * spot_obj > detail:
-                out = na > 0.9 or (open_n < F_STOPS[0] and m <= _MACRO_TO)
-                if out:
-                    custom.append("aperture")
-                reasons.append(_reason("diffraction", "outside" if out else "attention", spot_obj, detail, "mm",
+                reasons.append(_reason("diffraction", "attention", spot_obj, detail, "mm",
                                        "At f/%s the diffraction spot is %s mm wide at the object, too large for a detail of %s "
                                        "mm. It needs about f/%s or wider (numerical aperture %s at the object)."
                                        % (_g(n), _g(spot_obj), _g(detail), "%.2g" % open_n, "%.2g" % na)))
@@ -604,8 +673,8 @@ def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: t
                                    "%s mm of depth are asked, f/%s gives %s with a blur up to %s um on the sensor."
                                    % (_g(depth), _g(n), "more than enough" if got is None else "about %s mm" % _g(got), _g(coc))))
         if n < F_STOPS[0] * (1.0 - 1e-6):
-            special.append("aperture")
-            reasons.append(_reason("f_number", "special", n, F_STOPS[0], "", "f/%s is wider than ordinary lenses open "
+            (custom if n < _FAST_MOST else special).append("aperture")
+            reasons.append(_reason("f_number", "outside" if n < _FAST_MOST else "special", n, F_STOPS[0], "", "f/%s is wider than ordinary lenses open "
                                    "(about f/1.4)." % _g(n), "fixed focal"))
         elif n > 16.0 * (1.0 + 1e-6):
             reasons.append(_reason("f_number", "attention", n, 16.0, "", "f/%s: many ordinary lenses close only to f/16, and "
@@ -668,6 +737,9 @@ def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: t
         reasons.append(_reason("magnification", "special", m, _MACRO_TO, "x",
                                "%sx is the range of microscope-type objectives, ordered by magnification and numerical "
                                "aperture." % _g(m)))
+        if wd > 60.0 and not telecentric:
+            unknown.append("Whether an objective works from %s mm: most of them work from a few millimetres to a few "
+                           "centimetres. Ask for the working distance first." % _g(wd))
     elif m >= _MACRO_FROM:
         special.append("magnification")
         reasons.append(_reason("magnification", "special", m, _MACRO_FROM, "x",
@@ -681,16 +753,41 @@ def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: t
     else:
         reasons.append(_reason("magnification", "ok", m, _CLOSE_FROM, "x", "%sx is in the range of ordinary lenses." % _g(m),
                                "close-up rings"))
+    if m >= _MACRO_FROM and not telecentric:
+        assumptions.append("From 0.5x a close-up lens is asked for, above 2x an objective. These limits are choices of this "
+                           "function; makers draw them differently.")
     if telecentric:
         special.append("telecentric")
         fd = math.hypot(*fov)
+        if fd > _TELECENTRIC_FIELD_MOST:
+            custom.append("telecentric field")
+            reasons.append(_reason("telecentric_field", "outside", fd, _TELECENTRIC_FIELD_MOST, "mm",
+                                   "The field is %s mm across and the front of a telecentric lens must be larger than that; "
+                                   "catalogue lenses end near 250 mm. Take several pictures, or measure with an ordinary lens "
+                                   "at a long distance." % _g(fd), "large telecentric"))
         reasons.append(_reason("telecentric", "special", fd, None, "mm",
                                "A telecentric lens is ordered by magnification (%s) and sensor size; its working distance is "
                                "fixed. Its front must be larger than the field, %s mm across." % (_g(m), _g(fd)),
                                "telecentric size"))
     # focal length (meaningless for lenses that are ordered by magnification)
     by_mag = telecentric or m >= _MACRO_FROM
-    if not by_mag:
+    ask = " Check the units, too: every length is in mm."
+    if not telecentric and angle(diag) > _ANGLE_MOST:
+        custom.append("field angle")
+        reasons.append(_reason("field_angle", "outside", angle(diag), _ANGLE_MOST, "deg",
+                               "The picture would span %s degrees; no usual lens shows that with straight lines. Move the camera "
+                               "back, take several pictures, or accept a fisheye picture.%s" % (_g(angle(diag)), ask)))
+    elif not telecentric and angle(diag) > _ANGLE_USUAL:
+        special.append("focal length")
+        reasons.append(_reason("field_angle", "special", angle(diag), _ANGLE_USUAL, "deg",
+                               "The picture spans %s degrees, wider than ordinary lenses for this sensor. Expect distortion and "
+                               "corners at %s of the light in the centre (cos^4 law). Move the camera back if you can."
+                               % (_g(angle(diag)), "%.2g" % par["corner_light"])))
+    if not telecentric and f > (_MACRO_FOCAL_MOST if by_mag else _FOCAL_MOST):
+        custom.append("focal length")
+        reasons.append(_reason("focal_length", "outside", f, _MACRO_FOCAL_MOST if by_mag else _FOCAL_MOST, "mm",
+                               "%s mm is far longer than usual lenses for %sx. Move the camera closer.%s" % (_g(f), _g(m), ask)))
+    elif not by_mag:
         if f < 3.5 or f > 110.0:
             special.append("focal length")
             reasons.append(_reason("focal_length", "special", f, 3.5 if f < 3.5 else 100.0, "mm",
@@ -702,13 +799,11 @@ def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: t
         else:
             reasons.append(_reason("focal_length", "ok", f, None, "mm", "%s mm is inside the usual 3.5 to 100 mm." % _g(f),
                                    "fixed focal"))
-        if angle(diag) > 70.0:
+    if not by_mag:
+        if 70.0 < angle(diag) <= _ANGLE_USUAL:
             reasons.append(_reason("field_angle", "attention", angle(diag), 70.0, "deg",
                                    "A wide view of %s degrees: expect distortion and corners at %s of the light in the centre "
-                                   "(cos^4 law). A longer distance helps.%s"
-                                   % (_g(angle(diag)), "%.2g" % par["corner_light"],
-                                      " Beyond about 100 degrees fisheye lenses are usual; they do not keep straight lines "
-                                      "straight." if angle(diag) > 100.0 else "")))
+                                   "(cos^4 law). A longer distance helps." % (_g(angle(diag)), "%.2g" % par["corner_light"])))
     # length
     if max_len is not None:
         flange = (MOUNTS[mount][0] if mount else None) or 0.0
@@ -743,14 +838,19 @@ def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: t
     # --- stock lenses and verdict
     rows = [] if by_mag else _stock_rows(sw, sh, pitch, m, wd, f, detail, ppd)
     rec, moved = None, False
-    if not impossible and not by_mag and (focal_mm is not None or 3.5 <= f <= 110.0):
+    if not impossible and not by_mag and "field angle" not in custom and (focal_mm is not None or 3.5 <= f <= 110.0):
         if focal_mm is not None:
             x, rwd, rm = f, wd, m
             moved = wd_asked is not None and _differs(wd, wd_asked, 1e-3)
             wd = wd_asked if moved else wd
         else:
-            row, moved = _pick(rows, f, wd, field is not None or mag is not None)
+            row, moved = _pick(rows, f, wd, field is not None or mag is not None, m, max_len)
             x = row["focal_mm"]
+            if moved and max_len is not None and x * (2.0 + m + 1.0 / m) > max_len * (1.0 + _CONSISTENT):
+                custom.append("length")
+                reasons.append(_reason("length", "outside", max_len, x * (2.0 + m + 1.0 / m), "mm",
+                                       "No usual focal length gives this field with enough pixels within %s mm from object to "
+                                       "sensor." % _g(max_len)))
             rwd = row["for_this_field"]["working_distance_mm"] if moved else wd
             rm = m if moved else row["at_this_distance"]["magnification"]
         rec = {"focal_mm": x, "working_distance_mm": rwd, "move_mm": rwd - wd if moved else 0.0, "magnification": rm,
@@ -772,7 +872,7 @@ def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: t
             reasons.append(_reason("usual_focal_length", "ok", x, f, "mm",
                                    "The usual focal length %s mm sees %s x %s mm at %s mm."
                                    % (_g(x), _g(rec["field_mm"][0]), _g(rec["field_mm"][1]), _g(wd))))
-    special, custom = list(dict.fromkeys(special)), list(dict.fromkeys(custom))
+    special, custom = _one_class(special, m, f, diag), list(dict.fromkeys(custom))
     if impossible:
         verdict, needed = "change_requirements", False
     elif hi_nm > 1700.0:
@@ -795,7 +895,7 @@ def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: t
 
     order = ("impossible", "outside", "special", "attention", "unknown", "ok")       # what decides comes first
     reasons.sort(key=lambda q: order.index(q["status"]))
-    summary = _summary(verdict, rec, reasons, m, wd, f, n, fov, diag, special, custom, telecentric)
+    summary = _summary(verdict, rec, reasons, m, wd, f, n, fov, diag, special, custom, telecentric, as_given)
     out = {
         "verdict": verdict, "design_needed": needed, "summary": summary, "reasons": reasons,
         "requirements": {
@@ -812,13 +912,14 @@ def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: t
     return out
 
 
-def _summary(verdict, rec, reasons, m, wd, f, n, fov, diag, special, custom, telecentric):
-    stop = "" if n is None else " at f/%s" % _g(n)
+def _summary(verdict, rec, reasons, m, wd, f, n, fov, diag, special, custom, telecentric, as_given=False):
+    # an objective is ordered by numerical aperture, not by f-number
+    stop = "" if n is None or (m > _MACRO_TO and not telecentric) else " at f/%s" % _g(n)
     note = "".join(" Note: " + r["text"] for r in reasons
-                   if r["status"] == "attention" and r["check"] in ("depth_against_detail", "pixels_per_detail"))
+                   if r["status"] == "attention" and r["check"] in ("depth_against_detail", "pixels_per_detail", "depth_of_field"))
     if verdict == "change_requirements":
         why = " ".join(r["text"] for r in reasons if r["status"] == "impossible")
-        return "No lens can meet this, bought or designed. " + why
+        return ("This does not work as given. " if as_given else "No lens can meet this, bought or designed. ") + why
     if verdict in ("stock_lens", "stock_lens_other_distance"):
         head = "No lens design is needed. "
         if rec is None:
@@ -844,9 +945,10 @@ def _summary(verdict, rec, reasons, m, wd, f, n, fov, diag, special, custom, tel
                 "diagonal of %s mm, for a distance of about %s mm. Design one only if none is offered.%s"
                 % (kind, spec, stop, _g(diag), _g((rec or {}).get("working_distance_mm", wd)), note))
     if verdict == "custom_design_likely":
-        return ("Outside the usual lenses because of: %s. First check whether a requirement can give way; otherwise a design is "
-                "the way, starting from focal length %s mm%s, field %s x %s mm, image circle %s mm."
-                % (", ".join(custom or special), _g(f), stop, _g(fov[0]), _g(fov[1]), _g(diag)))
+        why = " ".join(r["text"] for r in reasons if r["status"] == "outside")
+        return ("Outside the usual lenses because of: %s. %s First check whether a requirement can give way; otherwise a design "
+                "is likely the way, starting from focal length %s mm%s, field %s x %s mm, image circle %s mm."
+                % (", ".join(custom or special), why, _g(f), stop, _g(fov[0]), _g(fov[1]), _g(diag)))
     return ("Cannot tell: %s The paraxial numbers hold (focal length %s mm, magnification %s)."
             % (" ".join(r["text"] for r in reasons if r["check"] == "wavelength"), _g(f), _g(m)))
 
@@ -860,6 +962,7 @@ def _next_steps(verdict, rec, impossible, par, pitch, lam, wd, f, n, m):
     if verdict == "change_requirements":
         what = {"pixels": "Change the camera or the field", "depth": "Accept less depth or a larger detail",
                 "detail": "Accept a larger detail or use a shorter wavelength",
+                "f_number": "Open the lens (smaller f_number)",
                 "length": "Allow more length or shorten the working distance"}[impossible[0]] + " as written in the reasons"
         return [_step(what + ", then call this op again.", "lens_design_start", None, "The present values exclude each other.")]
     rf, rwd = (rec["focal_mm"], rec["working_distance_mm"]) if rec else (f, wd)

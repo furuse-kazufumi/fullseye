@@ -174,7 +174,7 @@ def test_depth_against_detail():
 
 
 def test_a_detail_below_the_wavelength_limit():
-    r = go(sensor_px=(2448, 2048), pixel_um=3.45, magnification=50.0, working_distance_mm=5.0, detail_mm=0.0002)
+    r = go(sensor_px=(2448, 2048), pixel_um=3.45, magnification=50.0, working_distance_mm=5.0, detail_mm=0.0001)
     assert r["verdict"] == "change_requirements" and why(r, "diffraction")["status"] == "impossible"
 
 
@@ -191,7 +191,10 @@ def test_special_needs_telecentric_large_sensor_and_both():
     r = go(sensor_mm=(8.8, 6.6), telecentric=True, **base)
     assert r["verdict"] == "special_stock_lens" and r["stock"]["focal_lengths"] == [] and "telecentric" in r["summary"]
     assert why(r, "telecentric")["value"] == pytest.approx(75.0)
-    r = go(sensor_mm=(36.0, 24.0), telecentric=True, **base)
+    # catalogues hold telecentric lenses for the 35 mm format, but none as wide as half a metre
+    assert go(sensor_mm=(36.0, 24.0), telecentric=True, **base)["verdict"] == "special_stock_lens"
+    r = go(sensor_mm=(36.0, 24.0), telecentric=True, field_mm=500.0, working_distance_mm=800.0)
+    assert why(r, "telecentric_field")["status"] == "outside"
     assert r["verdict"] == "custom_design_likely" and r["design_needed"] is True
     ops = [s["op"] for s in r["next_steps"]]
     assert {"example_system", "optimize_lens", "lens_global_search"} <= set(ops)
@@ -338,3 +341,80 @@ def test_stock_rows_agree_with_the_thin_lens():
     assert r["verdict"] == "stock_lens_other_distance" and rec["focal_mm"] == 25.0
     assert rec["working_distance_mm"] == pytest.approx(25.0 * (1 + 1 / r["paraxial"]["magnification"]))
     assert rec["within_uncertainty"] is True
+
+
+# ---- review of 2026-12-25: confident wrong verdicts ----------------------------------------------------------------
+@pytest.mark.parametrize("kw", [
+    dict(**CAMERA, magnification=1.0, working_distance_mm=65.0, telecentric=True),                 # 1x telecentric, C-mount
+    dict(**CAMERA, magnification=4.0, working_distance_mm=65.0, telecentric=True),
+    dict(sensor_px=(16384, 1), pixel_um=5.0, magnification=1.0, working_distance_mm=200.0),        # line-scan close-up
+    dict(sensor_px=(8192, 1), pixel_um=7.0, field_mm=400.0, working_distance_mm=1000.0)])          # line scan, 125 mm
+def test_one_class_of_lenses_is_not_counted_as_two_special_needs(kw):
+    r = go(**kw)
+    assert r["verdict"] == "special_stock_lens" and r["design_needed"] is False
+
+
+@pytest.mark.parametrize("kw,check", [
+    (dict(**CAMERA, field_mm=100.0, working_distance_mm=0.3), "field_angle"),                      # metres for mm
+    (dict(**CAMERA, field_mm=100.0, working_distance_mm=300000.0), "focal_length"),                # micrometres for mm
+    (dict(**CAMERA, field_mm=0.1, working_distance_mm=300.0), "focal_length"),
+    (dict(sensor_px=(4096, 3000), pixel_um=3.45, field_mm=1000.0, working_distance_mm=287.0), "field_angle"),   # 130 deg
+    (dict(**CAMERA, magnification=0.5, working_distance_mm=3000.0), "focal_length"),               # 1 m macro lens
+    (dict(**CAMERA, magnification=0.5, working_distance_mm=3.0), "field_angle"),
+    (dict(**CAMERA, field_mm=1000.0, working_distance_mm=1500.0, telecentric=True), "telecentric_field"),
+    (dict(sensor_px=(4000, 3000), pixel_um=1.2, magnification=5.0, working_distance_mm=34.0, detail_mm=0.0005), "diffraction"),
+    (dict(**CAMERA, field_mm=100.0, working_distance_mm=321.0, f_number=0.5), "f_number")])
+def test_no_usual_lens_is_promised_where_none_exists(kw, check):
+    r = go(**kw)
+    assert r["verdict"] == "custom_design_likely" and why(r, check)["status"] == "outside"
+    assert why(r, check)["text"] in r["summary"]
+
+
+def test_the_widest_lens_of_the_cited_series_is_ordinary():
+    """3.5 mm on a 2/3 inch sensor spans 115 degrees and is in the catalogue series behind the 3.5 .. 100 mm range."""
+    assert go(sensor_mm=(8.8, 6.6), focal_mm=3.5, working_distance_mm=500.0)["verdict"] == "stock_lens"
+
+
+def test_a_given_stop_that_hides_the_detail_is_refused_as_a_requirement():
+    kw = dict(sensor_px=(4000, 3000), pixel_um=1.5, field_mm=60.0, working_distance_mm=300.0, detail_mm=0.031)
+    r = go(**kw, f_number=16.0)                                       # cutoff 103 line pairs/mm, the detail has 161
+    assert r["verdict"] == "change_requirements" and "Open the lens" in r["summary"]
+    assert not r["summary"].startswith("No lens can") and r["next_steps"]
+    assert go(**kw, f_number=4.0)["verdict"].startswith("stock_lens")
+
+
+def test_lines_of_300_nm_are_visible_to_a_dry_objective():
+    """Line pair 0.6 um at 550 nm needs NA 0.46 (cutoff 2 NA / wavelength); 0.95 is sold, so it is not impossible."""
+    r = go(**CAMERA, magnification=50.0, working_distance_mm=5.0, detail_mm=0.0003)
+    assert r["verdict"] == "special_stock_lens" and "f/" not in r["summary"].split("Note")[0]
+
+
+def test_the_recommended_lens_respects_the_length_limit():
+    kw = dict(**CAMERA, field_mm=100.0, working_distance_mm=300.0, detail_mm=0.1)
+    assert go(**kw)["stock"]["recommended"]["focal_mm"] == 25.0       # 25 mm needs 348 mm from object to sensor
+    rec = go(**kw, max_length_mm=330.0)["stock"]["recommended"]
+    m = rec["magnification"]
+    assert rec["focal_mm"] == 16.0 and rec["focal_mm"] * (2 + m + 1 / m) <= 330.0
+
+
+def test_too_few_pixels_names_the_way_out_that_exists():
+    r = go(**CAMERA, field_mm=(80.0, 100.0), working_distance_mm=300.0, detail_mm=0.09)
+    assert r["verdict"] == "change_requirements" and "Turn the camera by 90 degrees" in r["summary"]
+    turned = dict(sensor_px=(2048, 2448), pixel_um=3.45)
+    assert go(**turned, field_mm=(80.0, 100.0), working_distance_mm=300.0, detail_mm=0.09)["verdict"].startswith("stock_lens")
+    r = go(**CAMERA, focal_mm=12.0, working_distance_mm=1000.0, detail_mm=0.2)       # no field was asked
+    assert not r["summary"].startswith("No lens can") and "focal length of about 33.35 mm" in r["summary"]
+    assert go(**CAMERA, focal_mm=33.4, working_distance_mm=1000.0, detail_mm=0.2)["verdict"] == "stock_lens"
+
+
+def test_missing_depth_and_own_limits_are_said():
+    r = go(**CAMERA, field_mm=30.0, working_distance_mm=150.0, depth_mm=100.0)
+    assert "100 mm of depth are asked" in r["summary"]
+    assert any("choices of this" in a for a in go(**CAMERA, magnification=1.0, working_distance_mm=100.0)["assumptions"])
+    r = go(sensor_px=(4096, 3000), pixel_um=3.45, field_mm=40.0, working_distance_mm=150.0, detail_mm=0.02, depth_mm=30.0)
+    assert any("contrast below 0.1" in a for a in r["assumptions"])
+
+
+def test_full_frame_on_m42_is_no_mount_problem():
+    r = go(sensor_mm=(36.0, 24.0), field_mm=360.0, working_distance_mm=600.0, mount="M42")
+    assert not [q for q in r["reasons"] if q["check"] == "mount"]
