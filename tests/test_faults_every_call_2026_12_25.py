@@ -167,3 +167,15 @@ def test_wiener_keeps_a_ramp_at_the_border_as_bright_as_it_was(a):
 def test_wiener_returns_a_uniform_picture_unchanged(c):
     x = np.full((24, 32), c)
     assert np.array_equal(api.apply(x, "xsp_wiener", 0.5, 0.5, on_error="raise"), x)
+
+
+@pytest.mark.parametrize("a", [0.0, 0.5, 1.0])
+def test_richardson_lucy_does_not_see_the_end_of_the_picture(a):
+    """A uniform picture stays uniform, and a picture continued by its mirror image gives the same pixels."""
+    pytest.importorskip("skimage")
+    y = np.asarray(api.apply(np.full((40, 48), 0.5), "xsk_richardson_lucy", a, 0.5, on_error="raise"))
+    assert y == pytest.approx(0.5, abs=1e-9)
+    x = 0.2 + 0.6 * np.random.default_rng(1).random((40, 48))
+    wide = np.pad(x, 40, mode="symmetric")
+    one, two = (np.asarray(api.apply(p, "xsk_richardson_lucy", a, 0.5, on_error="raise")) for p in (x, wide))
+    assert one == pytest.approx(two[40:-40, 40:-40], abs=1e-9)
