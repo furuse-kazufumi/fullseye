@@ -3848,6 +3848,11 @@ def _refuse_nonfinite(image, name):
     もっともらしい答え**を返していた(NaN 282・+inf 392)。受け入れでも拒否でもない第 3 の
     状態なので、生の実装は触らず入口で止める。知った上で渡すなら ``allow_nonfinite=True``。
     """
+    # numpy's min() and max() leave masked entries out, but the ops compute with the data under the mask
+    if isinstance(image, (list, tuple)):
+        image = [np.asarray(x) if isinstance(x, np.ma.MaskedArray) else x for x in image]
+    elif isinstance(image, np.ma.MaskedArray):
+        image = np.asarray(image)
     hit = _nonfinite_leaf(image)
     if hit is None:
         return
