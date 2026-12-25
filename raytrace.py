@@ -2342,7 +2342,7 @@ def seidel_coefficients(system, field=None):
                              "W311": total["S_V"] / 2},
             "waves": {k: float(v) / wl_mm for k, v in zip(keys, tot)},
             "lagrange": float(H), "field": field,
-            "petzval_radius": float(-1.0 / (total["S_IV"] / (H * H))) if H != 0 and total["S_IV"] != 0 else INF}
+            "petzval_radius": float(-1.0 / (n[-1] * total["S_IV"] / (H * H))) if H != 0 and total["S_IV"] != 0 else INF}
 
 
 # --------------------------------------------------------------------------- #
