@@ -864,8 +864,8 @@ def serve(endpoint):
             self.quit_timer = QtCore.QTimer(self, singleShot=True, interval=STAY_SECONDS * 1000)
             self.quit_timer.timeout.connect(self.leave)
             self.quit_timer.start(20000)                         # started, but nobody asked for a window
-            for signal in (app.screenAdded, app.screenRemoved):  # Windows moves the windows of a screen that is gone: look afterwards
-                signal.connect(lambda _screen: QtCore.QTimer.singleShot(1500, self.screens_changed))
+            for changed in (app.screenAdded, app.screenRemoved):  # Windows moves the windows of a screen that is gone: look afterwards
+                changed.connect(lambda _screen: QtCore.QTimer.singleShot(1500, self.screens_changed))
 
         # -- what stays when this process ends unexpectedly ------------------------------- #
         def take_over(self, state):
