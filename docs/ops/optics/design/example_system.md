@@ -5,7 +5,7 @@ category: design
 in: 
 out: table
 gpu: なし
-examples: [anim3d_lens_aberrations, lens_calibration_loop_demo, lens_defect_dataset_demo, lens_design_demo, lens_optimize_demo, optimized_lens_tolerance_sensitivity]
+examples: [anim3d_lens_aberrations, lens_calibration_loop_demo, lens_defect_dataset_demo, lens_design_demo, lens_design_start, lens_optimize_demo, optimized_lens_tolerance_sensitivity]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.3  # fullseye lib version this note was generated for
@@ -54,6 +54,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 - [lens_calibration_loop_demo](../../../../examples/lens_calibration_loop_demo.py) — `py -3.11 examples/lens_calibration_loop_demo.py`
 - [lens_defect_dataset_demo](../../../../examples/lens_defect_dataset_demo.py) — `py -3.11 examples/lens_defect_dataset_demo.py`
 - [lens_design_demo](../../../../examples/lens_design_demo.py) — `py -3.11 examples/lens_design_demo.py`
+- [lens_design_start](../../../../examples/lens_design_start.py) — `py -3.11 examples/lens_design_start.py`
 - [lens_optimize_demo](../../../../examples/lens_optimize_demo.py) — `py -3.11 examples/lens_optimize_demo.py`
 - [optimized_lens_tolerance_sensitivity](../../../../examples/optimized_lens_tolerance_sensitivity.py) — `py -3.11 examples/optimized_lens_tolerance_sensitivity.py`
 

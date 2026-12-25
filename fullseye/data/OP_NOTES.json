@@ -35141,6 +35141,15 @@
     "path": "docs/ops/optics/lenssolve/lens_zmx_solves_roundtrip.md"
    }
   ],
+  "lens_design_start": [
+   {
+    "op": "lens_design_start",
+    "dim": "optics",
+    "category": "lensstart",
+    "out": "table",
+    "path": "docs/ops/optics/lensstart/lens_design_start.md"
+   }
+  ],
   "laser_line_center_centroid": [
    {
     "op": "laser_line_center_centroid",

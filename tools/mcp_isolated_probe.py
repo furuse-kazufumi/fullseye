@@ -60,6 +60,8 @@ EXAMPLES: dict[str, dict] = {
     "pixel_to_world": {"args": [46.3], "kwargs": {"mm_per_px": 0.02}},
     "mm_per_px_from_reference": {"args": [250.0], "kwargs": {"known_mm": 5.0}},
     # ★2026-11-13: 見本の自動の値(数 1 個)では形が合わず落ちていた物(中心は 3 成分、絞りは f 値か NA の一方)
+    # ★2026-12-25: 要求が無いと計算できない op(既定は全部 None)なので、見本の要求を渡す
+    "lens_design_start": {"kwargs": {"sensor_px": [2448, 2048], "pixel_um": 3.45, "field_mm": 100.0, "working_distance_mm": 300.0, "detail_mm": 0.1}},
     "lens_spec": {"kwargs": {"focal_mm": 25.0, "f_number": 2.8}},
     "darkfield_scatter_relation": {"kwargs": {"darkfield": 0.6, "thickness_mm": 1.0, "wavelength_nm": 0.05}},
     "scene_box": {"kwargs": {"center_mm": [0.0, 0.0, 5.0], "half_size_mm": [10.0, 10.0, 5.0]}},

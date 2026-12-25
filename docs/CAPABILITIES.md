@@ -16,7 +16,7 @@
 `py -3.11 tools/gen_capabilities_index.py` を実行するだけです
 (この索引は生成物なので直接編集しないでください)。
 
-**収録 101 項目**
+**収録 102 項目**
 
 ## 課題から引く(推奨パイプライン)
 
@@ -46,6 +46,7 @@ op 名は全部レジストリに実在し、**型(in → out)が前段から後
 | [凹んだ部品の相互反射を、測光の真値を保ったまま収束まで数える(3-D の形態係数・漸進ラジオシティ・検査用の多重反射描画)](capabilities/interreflection-to-convergence.md) | `radiosity_patches` → `form_factor_matrix` | `poc_pocket_interreflection` |
 | [地の色を知らずに線と領域を描く(反転色)](capabilities/inverted-colour-overlays.md) | `annotate_invert_visibility` → `annotate_invert` → `annotate_invert_path` | `annotate_paper_tour` |
 | [間接 ToF(位相方式)の多周波アンラップと壊れ方(折り返し・多重反射・縁の混合・高調波・背景光)](capabilities/itof-multifreq.md) | `itof_noise_budget` → `itof_capture` → `itof_phase_amplitude` → `itof_unwrap_multifreq` | `poc_itof_multifreq` |
+| [要求からレンズを決める(設計が要るか、市販で足りるか)](capabilities/lens-choice-from-requirements.md) | `lens_design_start` → `optical_budget` → `illumination_design` | `lens_design_start` |
 | [光学設計ファイル(.zmx の逐次処方を読む・書く・分類する)](capabilities/lens-prescription-files.md) | `lens_file_read` → `lens_file_system` → `paraxial_trace` → `spot_stats` → `lens_file_write` | `poc_lens_file_roundtrip` |
 | [レンズの製造公差を、MTF と歩留まりで決める](capabilities/lens-tolerancing.md) | `tolerance_table` → `tolerance_criteria` → `tolerance_sensitivity` → `tolerance_monte_carlo` → `tolerance_report` | `poc_lens_tolerancing` |
 | [画素ごとの直交復調(ロックイン・時間相関イメージセンサ → 振幅・位相・直流、リング照明の法線・符号化照明の分離・熱波)](capabilities/lockin-demodulation.md) | `lockin_ring_synthesize` → `lockin_demodulate` → `lockin_ring_normals` | `poc_lockin_imaging` |
@@ -95,7 +96,7 @@ op 名は全部レジストリに実在し、**型(in → out)が前段から後
 
 レシピ欄(推奨パイプライン / 代替 / 限界 / 実寸校正)がまだ無い項目が 33 件あります(下の各項目。`gen_capabilities_index.NO_RECIPE_YET` に理由つきで名指し)。
 
-## 測る (35)
+## 測る (36)
 
 ### [平面ターゲットの多視点から内部行列 K を推定する(Zhang 法)](capabilities/camera-intrinsics-calibration.md)
 
@@ -240,6 +241,22 @@ X 線(や可視光)の透過像は「どれだけ吸われたか」しか写し�
 使う op: `coherent_image`, `speckle_field`, `speckle_statistics`, `laser_line_coherent`, `triangulation_speckle_limit`, `speckle_reduction`
 
 動く例: `poc_laser_line_speckle_floor`
+
+### [要求からレンズを決める(設計が要るか、市販で足りるか)](capabilities/lens-choice-from-requirements.md)
+
+カメラ(センサの寸法、または画素数と画素ピッチ、または 2/3 型などの形式名)・視野・作動距離・見たい最小の細部を渡すと、倍率・焦点距離・画角・イメージサークル・F 値・回折の広がり・被写界深度を計算し、**普通のマシンビジョン用レンズで足りるのか、専用の種類(マクロ・テレセントリック・赤外・大型センサ)が要るのか、設計が要りそうか、どのレンズでも無理なのか**を、理由の数値つきで返します。分からないこと(その製品の MTF・歪曲・最短撮影距離)は `cannot_tell` に書きます。
+
+使う op: `lens_design_start`
+
+推奨パイプライン: [`lens_design_start`](ops/optics/lensstart/lens_design_start.md) → [`optical_budget`](ops/optics/scene/optical_budget.md) → [`illumination_design`](ops/optics/illumination/illumination_design.md)
+
+代替: [`thin_lens`](ops/optics/geometric/thin_lens.md), [`depth_of_field`](ops/optics/geometric/depth_of_field.md), [`optical_budget`](ops/optics/scene/optical_budget.md), [`lens_spec`](ops/optics/scene/lens_spec.md), [`covers_sensor`](ops/optics/scene/covers_sensor.md), [`telecentric_lens`](ops/optics/telecentric/telecentric_lens.md)
+
+限界: 薄肉レンズの近似で、収差・歪曲・特定の製品の性能は扱わない。設計形式の選択と初期処方は作らない。
+
+実寸校正: 長さは引数名の単位(mm / µm / nm)。画素数と画素ピッチを渡すと物体側の分解能まで出る。
+
+動く例: `lens_design_start`
 
 ### [凹みの相互反射で縞投影と ToF が外れる量を、撮る前に予測する(大域光輸送・直接と大域の分離・マイクロ位相シフト)](capabilities/light-transport.md)
 

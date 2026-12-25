@@ -953,6 +953,27 @@
    ]
   },
   {
+   "id": "lens-choice-from-requirements",
+   "title": "要求からレンズを決める(設計が要るか、市販で足りるか)",
+   "title_en": "From requirements to a lens (is a design needed, or will an ordinary lens do?)",
+   "category": "測る",
+   "note": "docs/capabilities/lens-choice-from-requirements.md",
+   "status": "verified-synthetic",
+   "ops_total": 1,
+   "ops_named_in_tests": 1,
+   "ops_not_named_in_tests": [],
+   "ops_count_is_a_lower_bound": "tests/ に op 名が literal で現れるかだけを見ている(台帳を舐める掃引型の試験は数えない)",
+   "examples": [
+    {
+     "id": "lens_design_start",
+     "data": "synthetic",
+     "gate": "tests/test_example_scripts_run.py",
+     "executed": true,
+     "registry": "examples2d"
+    }
+   ]
+  },
+  {
    "id": "lens-distortion-correction",
    "title": "レンズの歪みを画像ごと補正する(たる型・糸巻き型・接線)",
    "title_en": "Correct lens distortion over a whole image (barrel, pincushion, tangential)",
@@ -2654,10 +2675,10 @@
   }
  ],
  "example_execution": {
-  "examples2d_total": 499,
+  "examples2d_total": 500,
   "run_by_the_poc_gate": 318,
-  "run_by_the_example_gate": 181,
-  "scripts_on_disk": 508,
+  "run_by_the_example_gate": 182,
+  "scripts_on_disk": 509,
   "excluded_from_the_registry": 9,
   "excluded_but_run_by_a_named_test": {
    "lensfile_tolerance_worst_mtf": [

@@ -18018,6 +18018,18 @@
    "gpu_tier": "none"
   },
   {
+   "name": "lens_design_start",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "lensstart",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
    "name": "lens_element_drawing",
    "halcon": "",
    "in_sort": "table",

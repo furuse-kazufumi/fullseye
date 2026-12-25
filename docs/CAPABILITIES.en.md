@@ -17,7 +17,7 @@ claim with nothing behind it cannot survive.
 `py -3.11 tools/gen_capabilities_index.py` (this index is generated —
 do not edit it by hand).
 
-**Currently 101 capabilities**
+**Currently 102 capabilities**
 
 ## Look up by task (recommended pipeline)
 
@@ -47,6 +47,7 @@ Every operator exists in the registry and the types connect from one step to the
 | [Count interreflection in concave parts to convergence without losing the photometric truth (3-D view factors, progressive radiosity, an inspection render with bounces)](capabilities/interreflection-to-convergence.md) | `radiosity_patches` → `form_factor_matrix` | `poc_pocket_interreflection` |
 | [Draw lines and regions without knowing the background colour](capabilities/inverted-colour-overlays.md) | `annotate_invert_visibility` → `annotate_invert` → `annotate_invert_path` | `annotate_paper_tour` |
 | [Indirect time-of-flight (phase-based): multi-frequency unwrapping and how it breaks (wrapping, multipath, flying pixels, harmonics, ambient light)](capabilities/itof-multifreq.md) | `itof_noise_budget` → `itof_capture` → `itof_phase_amplitude` → `itof_unwrap_multifreq` | `poc_itof_multifreq` |
+| [From requirements to a lens (is a design needed, or will an ordinary lens do?)](capabilities/lens-choice-from-requirements.md) | `lens_design_start` → `optical_budget` → `illumination_design` | `lens_design_start` |
 | [Lens design files (read, write and triage sequential .zmx prescriptions)](capabilities/lens-prescription-files.md) | `lens_file_read` → `lens_file_system` → `paraxial_trace` → `spot_stats` → `lens_file_write` | `poc_lens_file_roundtrip` |
 | [Budget lens manufacturing tolerances by MTF and yield](capabilities/lens-tolerancing.md) | `tolerance_table` → `tolerance_criteria` → `tolerance_sensitivity` → `tolerance_monte_carlo` → `tolerance_report` | `poc_lens_tolerancing` |
 | [Per-pixel lock-in demodulation (time-correlation imaging: amplitude, phase and DC; ring-light normals, coded-light separation, thermal waves)](capabilities/lockin-demodulation.md) | `lockin_ring_synthesize` → `lockin_demodulate` → `lockin_ring_normals` | `poc_lockin_imaging` |
@@ -96,7 +97,7 @@ Every operator exists in the registry and the types connect from one step to the
 
 33 entries do not have the recipe fields (pipeline / alternatives / limits / calibration) yet — see each entry below; they are named in `gen_capabilities_index.NO_RECIPE_YET`.
 
-## Measure (35)
+## Measure (36)
 
 ### [Estimate the camera intrinsic matrix K from multiple planar views (Zhang)](capabilities/camera-intrinsics-calibration.md)
 
@@ -217,6 +218,18 @@ Coherent imaging of rough surfaces under laser light: an amplitude/phase object 
 Operators: `coherent_image`, `speckle_field`, `speckle_statistics`, `laser_line_coherent`, `triangulation_speckle_limit`, `speckle_reduction`
 
 Runnable: `poc_laser_line_speckle_floor`
+
+### [From requirements to a lens (is a design needed, or will an ordinary lens do?)](capabilities/lens-choice-from-requirements.md)
+
+Give the camera, the field, the working distance and the smallest detail. `lens_design_start` returns the paraxial numbers (magnification, focal length, angles, image circle, f-number, diffraction spot, depth of field) and a verdict: an ordinary machine-vision lens is enough, a special class is needed, a design is likely, or no lens can do it. Each verdict has reasons with numbers, and `cannot_tell` lists what only a data sheet can answer.
+
+Operators: `lens_design_start`
+
+Pipeline: [`lens_design_start`](ops/optics/lensstart/lens_design_start.md) → [`optical_budget`](ops/optics/scene/optical_budget.md) → [`illumination_design`](ops/optics/illumination/illumination_design.md)
+
+Alternatives: [`thin_lens`](ops/optics/geometric/thin_lens.md), [`depth_of_field`](ops/optics/geometric/depth_of_field.md), [`optical_budget`](ops/optics/scene/optical_budget.md), [`lens_spec`](ops/optics/scene/lens_spec.md), [`covers_sensor`](ops/optics/scene/covers_sensor.md), [`telecentric_lens`](ops/optics/telecentric/telecentric_lens.md)
+
+Runnable: `lens_design_start`
 
 ### [Predict how far interreflection in concave parts throws fringe projection and ToF off, before measuring (global light transport, direct/global separation, micro phase shifting)](capabilities/light-transport.md)
 
