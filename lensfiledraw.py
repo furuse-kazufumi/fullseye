@@ -26,6 +26,7 @@ No value changes in the ops it calls: the drawing is exactly what those ops draw
 """
 from __future__ import annotations
 
+import math
 import os
 import textwrap
 
@@ -84,6 +85,40 @@ def _field_list(p, fields, op):
     return idx
 
 
+def _first_order(sysd):
+    """The paraxial trace of the drawn system, or None when it has none (the drawing then says why)."""
+    import raytrace as RT
+    try:
+        return RT.paraxial_trace(sysd)
+    except (ValueError, ZeroDivisionError, FloatingPointError):
+        return None
+
+
+def _drawn_field(f, ftype, sysd, para):
+    """The signed field a coaxial drawing takes (deg for a distant object, object height in mm otherwise) for the
+    file's field *f*, whose ``field`` the reader gives as a radial value.
+
+    R120_LENSDRAW-2: a field below the axis is drawn below it. R127 DRAW-LENS-1: an image-height field is an object
+    height (or an angle) of the sign that lands on that image height: turned when the magnification (or, for a distant
+    object, the focal length) is negative. R127 DRAW-MISSED-3: an angle field with the object at a finite distance is
+    the object height that sends the chief ray at that angle through the entrance pupil (the reader gives degrees,
+    which the drawing took as mm)."""
+    side = -1.0 if (f["x"] == 0.0 and f["y"] < 0.0) else 1.0
+    val = abs(float(f["field"]))
+    if val == 0.0:
+        return 0.0
+    obj = sysd.get("object_mm")
+    finite = obj is not None and obj != LF.INF and math.isfinite(obj)
+    if ftype == "angle" and finite and para is not None and math.isfinite(para.get("ep_position", math.inf)):
+        # a positive angle is a ray going up (raytrace._launch), which leaves an object point below the axis
+        return -side * (obj + para["ep_position"]) * math.tan(math.radians(val))
+    if ftype in ("paraxial_image_height", "real_image_height") and para is not None:
+        k = para.get("magnification") if finite else para.get("efl")
+        if isinstance(k, (int, float)) and math.isfinite(k) and k < 0.0:
+            side = -side
+    return side * val
+
+
 def _out_of_plane(d, view):
     """How far the folded layout leaves the drawing plane (mm), or None when it lies in it."""
     v = d["values"]
@@ -113,9 +148,10 @@ def _check_size(source, op):
         t = ln.split()
         if not t:
             continue
-        if t[0] == "SURF":
+        key = t[0].upper()                               # R127 DRAW-LENS-2: the reader takes 'surf' and 'mnum' too
+        if key == "SURF":
             nsurf += 1
-        elif t[0] == "MNUM" and len(t) > 1:
+        elif key == "MNUM" and len(t) > 1:
             try:
                 mnum = max(1, int(float(t[1])))
             except (ValueError, OverflowError):
@@ -256,11 +292,15 @@ def lens_file_drawing(source=None, kind: str = "section", fields=None, wavelengt
     notes.extend("READER: " + n for n in p["report"].get("notes", []))
     flds = []
     used = []
+    para = None if nc else _first_order(sysd)
     for i in idx:
         f = p["fields"][i]
         val = f["field"]
-        if not nc and f["x"] == 0.0 and f["y"] < 0.0:
-            val = -abs(val)              # R120_LENSDRAW-2: a field below the axis is drawn below it, not at +|y|
+        if not nc:
+            val = _drawn_field(f, p["field_type"], sysd, para)
+            if p["field_type"] == "angle" and sysd.get("object_mm") != LF.INF and val != 0.0:
+                notes.append("FIELD %d: ANGLE %g DEG WITH THE OBJECT AT %g mm IS DRAWN AS OBJECT HEIGHT %.4g mm"
+                             % (i + 1, f["field"] if f["y"] >= 0.0 else -f["field"], sysd["object_mm"], val))
         flds.append({"index": i, "x": f["x"], "y": f["y"], "drawn": val})
         used.append(val)
         if not nc and f["x"] != 0.0:
