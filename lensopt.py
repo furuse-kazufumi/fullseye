@@ -147,6 +147,58 @@ def _asphere_scales(system, variables, fields):
     return scales
 
 
+def _no_single_gain(J, r, merit, x, lower, upper, tolerance, probe_step, residual_at):
+    """上下限の中で、どの変数も単独では評価値を *tolerance* 以上下げられないか(``status="converged"`` の条件)。
+
+    Whether no variable alone lowers the merit by *tolerance* of its value within the bounds: the condition for
+    ``status="converged"`` in ``optimize_lens`` and ``optimize_lens_operands``. *J* and *r* belong to *x*;
+    ``probe_step(x, j)`` is the difference step and ``residual_at(x)`` the residual vector. It costs at most 33
+    evaluations per variable and changes nothing.
+    """
+    def really_gains(j, predicted_step, enough):
+        """変数 j だけを実際に動かすと評価値が *enough* 以上下がるか。 / Does moving variable *j* alone gain *enough*?
+
+        予測された変位を試し、次に両側へ、差分の刻みから 4 分の 1 ずつ縮めながら試す。
+        Tries the predicted move, then moves to both sides, from the probe step down by factors of four.
+        """
+        def gain(h):
+            xp = x.copy()
+            xp[j] += h
+            try:
+                rp = residual_at(xp)
+            except (ValueError, FloatingPointError):
+                return -INF
+            return merit - float(np.dot(rp, rp))
+
+        if gain(predicted_step) >= enough:
+            return True
+        probe = probe_step(x, j)
+        for room in (lower[j] - x[j], upper[j] - x[j]):
+            h, small = math.copysign(min(probe, abs(room)), room), 0
+            for _ in range(16 if room else 0):
+                g = gain(h)
+                if g >= enough:
+                    return True
+                # 変化が 2 度続けて小さければ、さらに小さな移動では届かない。
+                # Two changes in a row below *enough*: a smaller move cannot reach it.
+                small = small + 1 if abs(g) < enough else 0
+                if small == 2:
+                    break
+                h /= 4.0
+        return False
+
+    # 減衰なしの座標ごとの二次モデルを調べる。 / Check the undamped one-coordinate models.
+    gradient = J.T @ r
+    diagonal = np.sum(J * J, axis=0)
+    step = np.divide(-gradient, diagonal, out=np.zeros_like(gradient), where=diagonal > 0.0)
+    step = np.clip(step, lower - x, upper - x)
+    predicted_gain = -(2.0 * gradient + diagonal * step) * step
+    # 差分の途中で光線が欠けると予測は意味を失う。大きな予測は実際に動かして確かめる。
+    # A ray lost within the difference spoils the prediction, so a large one is checked by real moves.
+    allowed = tolerance * max(merit, 1e-300)
+    return not any(really_gains(j, step[j], allowed) for j in np.flatnonzero(~(predicted_gain < allowed)))
+
+
 def _damped_step(matrix, gradient, x, lower, upper):
     """上下限内で連成した変位を解く。 / Solve the coupled step within the variable bounds."""
     low, high = lower - x, upper - x
@@ -554,38 +606,6 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
             J[:, j] = (rp - r_now) / h
         return J
 
-    def really_gains(j, predicted_step, enough):
-        """変数 j だけを実際に動かすと評価値が *enough* 以上下がるか。 / Does moving variable *j* alone gain *enough*?
-
-        予測された変位を試し、次に両側へ、差分の刻みから 4 分の 1 ずつ縮めながら試す。
-        Tries the predicted move, then moves to both sides, from the probe step down by factors of four.
-        """
-        def gain(h):
-            xp = x.copy()
-            xp[j] += h
-            try:
-                rp = resid(_rebuild(cur, xp, varlist, bounds))
-            except (ValueError, FloatingPointError):
-                return -INF
-            return merit - float(np.dot(rp, rp))
-
-        if gain(predicted_step) >= enough:
-            return True
-        probe = probe_step(x, j, varlist[j])
-        for room in (lower[j] - x[j], upper[j] - x[j]):
-            h, small = math.copysign(min(probe, abs(room)), room), 0
-            for _ in range(16 if room else 0):
-                g = gain(h)
-                if g >= enough:
-                    return True
-                # 変化が 2 度続けて小さければ、さらに小さな移動では届かない。
-                # Two changes in a row below *enough*: a smaller move cannot reach it.
-                small = small + 1 if abs(g) < enough else 0
-                if small == 2:
-                    break
-                h /= 4.0
-        return False
-
     x = np.array([_get(system, v) for v in varlist], dtype=np.float64)
     cur = system
     r = resid(cur)
@@ -637,24 +657,16 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
 
     stationary = False
     if stopped and merit <= history[0]:
-        # 最後に受理した点で、減衰なしの座標ごとの二次モデルを調べる。
-        # Check the undamped one-coordinate models at the returned prescription.
+        # 最後に受理した点で調べる。 / Check at the returned prescription.
         try:
             if accepted:
                 J = jacobian(cur, x, r)
         except (ValueError, FloatingPointError):
             pass
         else:
-            gradient = J.T @ r
-            diagonal = np.sum(J * J, axis=0)
-            step = np.divide(-gradient, diagonal, out=np.zeros_like(gradient), where=diagonal > 0.0)
-            step = np.clip(step, lower - x, upper - x)
-            predicted_gain = -(2.0 * gradient + diagonal * step) * step
-            # 差分の途中で光線が欠けると予測は意味を失う。大きな予測は実際に動かして確かめる。
-            # A ray lost within the difference spoils the prediction, so a large one is checked by real moves.
-            allowed = tolerance * max(merit, 1e-300)
-            stationary = not any(really_gains(j, step[j], allowed)
-                                 for j in np.flatnonzero(~(predicted_gain < allowed)))
+            stationary = _no_single_gain(J, r, merit, x, lower, upper, tolerance,
+                                         lambda x_now, j: probe_step(x_now, j, varlist[j]),
+                                         lambda x_now: resid(_rebuild(cur, x_now, varlist, bounds)))
     status = ("converged" if stationary else "stalled") if stopped else "iterations"
     mf = merit_function(cur, fields=fl, wavelengths=wls, rings=rings, efl_target=efl_target,
                         efl_weight=ew, field_weights=fw, pupil_fill=pupil_fill, device=device)

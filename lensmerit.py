@@ -1013,8 +1013,11 @@ def _candidates(glass_candidates, gvars):
     return out
 
 
-def _lm(system, varlist, resid, bounds, iterations, lam, tolerance, ap_scales):
-    """lensopt と同じ境界処理と差分刻みを使う。 / Levenberg–Marquardt with lensopt's bounds and probe steps."""
+def _lm(system, varlist, resid, bounds, iterations, lam, tolerance, ap_scales, judge=True):
+    """lensopt と同じ境界処理・差分刻み・収束の判定を使う。 / Levenberg–Marquardt with lensopt's bounds, probe steps and convergence test.
+
+    *judge* = False: 状態を使わない硝材の試行で、収束の判定を省く / skips the convergence test for glass trials, whose status is unused.
+    """
     if not varlist:
         r = resid(system)
         m = float(np.dot(r, r))
@@ -1028,15 +1031,17 @@ def _lm(system, varlist, resid, bounds, iterations, lam, tolerance, ap_scales):
     merit = float(np.dot(r, r))
     history = [merit]
     steps = {"c": 1e-5, "t": 1e-3, "k": 1e-3, "A": None}
-    converged, status, small, stalled, rejected, it = False, "iterations", 0, 0, 0, 0
-    for it in range(1, iterations + 1):
-        J = np.zeros((len(r), len(x)))
-        for j, var in enumerate(varlist):
-            if var[0] == "A":
-                h = 1e-4 / (ap_scales[var[1]] ** (4 + 2 * var[2]))
-            else:
-                h = steps[var[0]] * max(1.0, abs(x[j]))
-            h, reverse = LO._difference_steps(x[j], h, lower[j], upper[j])
+
+    def probe_step(x_now, j):
+        kind, i, order = varlist[j]
+        if kind == "A":
+            return 1e-4 / (ap_scales[i] ** (4 + 2 * order))
+        return steps[kind] * max(1.0, abs(x_now[j]))
+
+    def jacobian():
+        J_ = np.zeros((len(r), len(x)))
+        for j in range(len(varlist)):
+            h, reverse = LO._difference_steps(x[j], probe_step(x, j), lower[j], upper[j])
             if not h:
                 continue
             xp = x.copy()
@@ -1050,7 +1055,12 @@ def _lm(system, varlist, resid, bounds, iterations, lam, tolerance, ap_scales):
                 xp = x.copy()
                 xp[j] += h
                 rp = resid(LO._rebuild(cur, xp, varlist, bounds))
-            J[:, j] = (rp - r) / h
+            J_[:, j] = (rp - r) / h
+        return J_
+
+    stopped, small, stalled, rejected, it = False, 0, 0, 0, 0
+    for it in range(1, iterations + 1):
+        J = jacobian()
         JtJ = J.T @ J
         Jtr = J.T @ r
         diag = np.diag(JtJ).copy()
@@ -1086,13 +1096,23 @@ def _lm(system, varlist, resid, bounds, iterations, lam, tolerance, ap_scales):
         if not accepted:
             stalled += 1
             if lam > 1e8 or stalled >= 2:
-                status = "stalled"
+                stopped = True
                 break
         if small >= 2:
-            converged, status = True, "converged"
+            stopped = True
             break
-    return {"system": cur, "merit": merit, "history": history, "iterations": it, "converged": converged,
-            "status": status, "rejected": rejected, "lam": lam}
+    status = "stalled" if stopped else "iterations"
+    if stopped and judge:
+        try:
+            if accepted:                                     # J はまだ 1 つ前の点の物 / J still belongs to the point before
+                J = jacobian()
+            if LO._no_single_gain(J, r, merit, x, lower, upper, tolerance, probe_step,
+                                  lambda x_now: resid(LO._rebuild(cur, x_now, varlist, bounds))):
+                status = "converged"
+        except (ValueError, FloatingPointError):
+            pass
+    return {"system": cur, "merit": merit, "history": history, "iterations": it,
+            "converged": status == "converged", "status": status, "rejected": rejected, "lam": lam}
 
 
 def _var_name(v):
@@ -1112,11 +1132,14 @@ def optimize_lens_operands(system=None, operands=None, variables: str | dict | I
     :func:`lensopt.optimize_lens` (``"c<i>"`` / ``"R<i>"`` curvature, ``"t<i>"``, ``"k<i>"``, ``"A4_<i>"`` ...; default every
     finite radius) plus **glass variables** ``"g<i>"``. The continuous steps use lensopt's bounded differences,
     ``(JtJ + lambda diag(JtJ)) delta = -Jt r``, a step is kept only if the merit falls (lambda /3, else x4, six tries),
-    stalled after two iterations without an accepted step. *min_thickness*, *max_thickness* and *min_radius* clamp the
+    and the run stops after two small gains in a row or two iterations without an accepted step.
+    ``status="converged"`` then means the same as in ``optimize_lens``: no variable alone still lowers the merit by
+    *tolerance* of its value or more within its limits (glass variables are not tested); otherwise ``"stalled"``.
+    ``"iterations"`` means that the budget ran out. *min_thickness*, *max_thickness* and *min_radius* clamp the
     variables as in ``optimize_lens`` (the table's bound rows are what keep edges, centres and gaps in range).
     A glass variable moves the glass of surface *i* over *glass_candidates* (a list of media: catalogue names,
     ``(n_d, V_d)`` pairs or ``raytrace.glass`` dicts; or a dict ``"g<i>" -> list``) by an outer discrete sweep: after the
-    continuous optimisation has converged each candidate is tried once (swapped in, the continuous variables re-optimised for
+    continuous optimisation has stopped each candidate is tried once (swapped in, the continuous variables re-optimised for
     *glass_iterations* iterations) and the best is kept if it lowers the merit; this repeats up to *outer_iterations* times
     with a full continuous re-optimisation between sweeps. A candidate equal to the glass already there is skipped, so a list
     holding only the current glass gives exactly the continuous result.
@@ -1197,7 +1220,7 @@ def optimize_lens_operands(system=None, operands=None, variables: str | dict | I
                     continue
                 try:
                     trial = _with_glass(cur, i, cand)
-                    res = _lm(trial, varlist, resid, bounds, glass_iterations, lam0, tol, ap_scales)
+                    res = _lm(trial, varlist, resid, bounds, glass_iterations, lam0, tol, ap_scales, judge=False)
                 except ValueError as e:
                     gl["tried"].append({"candidate": copy.deepcopy(cand), "merit": None, "error": str(e)})
                     continue

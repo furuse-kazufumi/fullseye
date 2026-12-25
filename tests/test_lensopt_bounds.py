@@ -259,3 +259,47 @@ def test_a_minimum_next_to_lost_rays_is_converged(device, lens, variables, limit
                 surfaces[index][key] = moved
                 trial = LO.merit_function(dict(end, surfaces=surfaces), efl_target=result["efl_target"])["merit"]
                 assert trial > final * (1.0 - 1e-7), (name, size)
+
+
+@pytest.mark.parametrize("name, variables, limits, merit, status", [
+    ("singlet", ["R0", "t0"], {"max_thickness": 12.0}, 1.15775878, "converged"),            # 厚みは上限の上 / on the limit
+    ("singlet", ["R0", "R1", "t0"], {"max_thickness": 9.0}, 0.989944178, "converged"),
+    ("catalog_doublet", ["R0", "R1", "t0"], {"max_thickness": 6.0}, 0.0529614786, "converged"),
+    ("doublet", ["R0", "R1", "R2", "t0"], {}, 0.0542565779, "stalled"),                      # 続ければ 0.0003 未満まで下がる
+])
+def test_operands_say_converged_under_the_same_rule_as_optimize_lens(name, variables, limits, merit, status):
+    system = RT.example_system(name)
+    result = LM.optimize_lens_operands(system, variables=variables, **limits)
+    assert result["merit_final"] == pytest.approx(merit, rel=1e-6)
+    assert result["status"] == LO.optimize_lens(system, variables, **limits)["status"] == status
+    assert result["converged"] is (status == "converged")
+    if status == "stalled":
+        assert LO.optimize_lens(result["system"], variables, damping=1e-6, iterations=200)["merit_final"] < 3e-4
+
+
+@pytest.mark.parametrize("answer", [True, False])
+def test_the_convergence_test_changes_only_the_status(monkeypatch, answer):
+    """判定の答えがどちらでも、レンズ・評価値・反復の数・減衰は同じ / Only the status follows the answer of the test."""
+    args = dict(variables=["R0", "R1", "t0", "g0"], max_thickness=9.0, glass_candidates=[(1.52, 64.2), (1.62, 36.4)])
+    plain = LM.optimize_lens_operands(RT.example_system("singlet"), **args)
+    calls = []
+    monkeypatch.setattr(LO, "_no_single_gain", lambda *a: calls.append(1) or answer)
+    forced = LM.optimize_lens_operands(RT.example_system("singlet"), **args)
+    assert calls and forced["converged"] is answer
+    assert forced["status"] == ("converged" if answer else "stalled")
+    assert {**plain, "status": 0, "converged": 0} == {**forced, "status": 0, "converged": 0}
+
+
+def test_the_convergence_test_has_a_bounded_cost():
+    """変数 1 つにつき多くても 33 回。 / At most 33 evaluations per variable, also when nothing ever settles."""
+    count = []
+
+    def residual_at(x):
+        count.append(1)
+        return np.array([1.0 + 10.0 + len(count)])                 # いつも大きく悪化する / always much worse
+
+    x = np.zeros(3)
+    wide = np.full(3, 1.0)
+    assert LO._no_single_gain(np.ones((1, 3)), np.array([1.0]), 1.0, x, -wide, wide, 1e-7,
+                              lambda x_now, j: 1e-3, residual_at)
+    assert len(count) == 3 * 33

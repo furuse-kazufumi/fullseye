@@ -22,10 +22,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   0.00024. The call now returns the same lens with `status="stalled"` and `converged=False`. An
   optimum that lies on a limit counts as `converged`: for the example `singlet` with `["t0"]` and
   `max_thickness=8.0`, 1.3.2 said `stalled` at the best thickness, 8 mm. A script that tests
-  `converged` can therefore get another answer than with 1.3.2. `optimize_lens_operands` keeps its
-  old rule for the status, but its steps are new, so a run can end with another status there as
-  well: the `singlet` with `["R0", "t0"]` and `max_thickness=12.0` ended as `converged` and now ends
-  as `stalled`, at the same merit of 1.15776.
+  `converged` can therefore get another answer than with 1.3.2.
+- `optimize_lens_operands` uses the same rule for `converged`. 1.3.2 also reported it after two small
+  gains in a row, and said `stalled` at some optima: the `doublet` above gives `stalled` here too,
+  where 1.3.2 said `converged`. An optimum on a limit counts as `converged`. The rule decides only
+  `status` and `converged`, not the lens, the merit or the number of iterations. It costs at most 33
+  more merit evaluations per variable, and a few for the last derivatives; in 629 runs the total time
+  rose by about 5 %. A script that tests `converged` can get another answer than with 1.3.2.
 - Aspheric coefficients are optimised on a lens with a small stop. The step that measures the effect
   of a coefficient followed the radius of the stop, which is much too large a step when the beam on
   the lens is several times as wide, as in a telecentric lens. It now follows the beam on the
@@ -197,6 +200,22 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `docs/OP_COUNT_HISTORY.md` gives the number of typed-ledger families as 60. The rows for 1.2.0 to
   1.2.8 say 59 and those for 1.2.9 to 1.3.2 say 61; a note under the table explains both. No op was
   added or removed in 1.3.3.
+
+### Viewer pages
+
+- The colours of `boxes` (`color`, `flag_color`) and `series` (`color`) in a viewer page are checked.
+  They went unchecked into a style attribute, so a page written by `write_viewer` or
+  `fullseye_write_viewer` from an untrusted spec could contact a computer named in the colour. Hex
+  colours, colour names, `rgb()` and `hsl()` pass; anything else raises a `ValueError` that names the
+  field.
+
+### Known limitations
+
+- `noncoaxial_system(prescription, stop=i)` reports the stop `i`, but for a field with x = 0 the ops
+  still aim at the stop of the prescription, as in 1.3.2. For the radii 40, 200 mm and a plane stop
+  of semi-aperture 3 mm behind the lens, given with `stop=2` beside a prescription with `stop=0`,
+  `noncoaxial_spot` gives 0.0303 mm at the field (0, 6) and 0.0382 mm at (1e-9, 6). Give the stop to
+  `lens_system` instead.
 
 ## 1.3.2 — 2026-12-24
 
