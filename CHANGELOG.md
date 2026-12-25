@@ -58,6 +58,12 @@ These change the result of ordinary calls, most of them at the default settings.
 - The descriptions of `r3_region_features`, `local_thickness`, `asin_image`, `acos_image`, `atan_image`,
   `hx_radial_distort_contour` and `tan_image` match what the functions do. Their results are unchanged.
 
+### `sk_gabor`: the same answer every time on a very small image
+
+- On an image much smaller than the filter's kernel (a side of 1 to about 9 pixels) the same call could give
+  another answer in another process, by up to 0.88 on a 2 x 2 image. The mirrored border is now laid out before
+  the filter runs. Larger images give the same result as in 1.3.3, bit for bit.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances
