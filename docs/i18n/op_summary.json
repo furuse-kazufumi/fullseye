@@ -833,13 +833,13 @@
    "hi": "Multi-channel image से 1 channel निकालता है। HALCON के ``access_channel`` (multi-channel image के 1 channel तक पहुँचना) के समकक्ष है।"
   },
   "2d/acos_image": {
-   "fp": "bdc04c242215",
-   "en": "An arccosine LUT mapping [0,1] to [0,1] via ``arccos(x) / pi``. An inverted form of ``asin_image`` (monotonically decreasing): it is maximal (1) at x=0 and minimal (0) at x=1. Stands in for HALCON's ``acos_image`` (Calculate the arccosine of an image.).",
-   "zh": "通过 ``arccos(x) / π`` 将 [0,1] 映射到 [0,1] 的反余弦 LUT。是 ``asin_image`` 的反转形式（单调递减），在 x=0 处为最大值（1），在 x=1 处为最小值（0）。用作 HALCON ``acos_image``（Calculate the arccosine of an image.）的替代。",
-   "tw": "透過 ``arccos(x) / π`` 將 [0,1] 映射到 [0,1] 的反餘弦 LUT。是 ``asin_image`` 的反轉形式（單調遞減），在 x=0 處為最大值（1），在 x=1 處為最小值（0）。用作 HALCON ``acos_image``（Calculate the arccosine of an image.）的替代。",
-   "ko": "``arccos(x) / π``로 [0,1]을 [0,1]로 매핑하는 역코사인 LUT. ``asin_image``를 반전시킨 형태(단조 감소)로, x=0에서 최댓값(1), x=1에서 최솟값(0)이 된다. HALCON의 ``acos_image``(Calculate the arccosine of an image.)의 대역.",
-   "de": "Eine Arkuskosinus-LUT, die [0,1] über ``arccos(x) / pi`` auf [0,1] abbildet. Eine invertierte Form von ``asin_image`` (monoton fallend): Sie ist bei x=0 maximal (1) und bei x=1 minimal (0). Ersatz für HALCONs ``acos_image`` (Calculate the arccosine of an image.).",
-   "hi": "``arccos(x) / π`` से [0,1] को [0,1] में map करने वाला inverse cosine LUT। यह ``asin_image`` का उलटा रूप (monotonic decreasing) है, जो x=0 पर अधिकतम (1) और x=1 पर न्यूनतम (0) होता है। HALCON के ``acos_image`` (Calculate the arccosine of an image.) का विकल्प।"
+   "fp": "e83ab0158786",
+   "en": "An arccosine LUT mapping [0,1] to [0,0.5] via ``arccos(x) / pi``. It is ``asin_image`` inverted and halved (monotonically decreasing): maximal (0.5) at x=0 and minimal (0) at x=1. Stands in for HALCON's ``acos_image`` (Calculate the arccosine of an image.).",
+   "zh": "通过 ``arccos(x) / π`` 将 [0,1] 映射到 [0,0.5] 的反余弦 LUT。它是把 ``asin_image`` 反转并减半的形状（单调递减），x=0 时最大（0.5），x=1 时最小（0）。作为 HALCON 的 ``acos_image``（Calculate the arccosine of an image.）的替代。",
+   "tw": "透過 ``arccos(x) / π`` 將 [0,1] 映射到 [0,0.5] 的反餘弦 LUT。它是把 ``asin_image`` 反轉並減半的形狀（單調遞減），x=0 時最大（0.5），x=1 時最小（0）。作為 HALCON 的 ``acos_image``（Calculate the arccosine of an image.）的替代。",
+   "ko": "``arccos(x) / π``로 [0,1]을 [0,0.5]로 사상하는 역코사인 LUT. ``asin_image``를 반전하여 절반으로 줄인 형태(단조 감소)로, x=0에서 최대(0.5), x=1에서 최소(0)가 된다. HALCON의 ``acos_image``(Calculate the arccosine of an image.)를 대신한다.",
+   "de": "Eine Arkuskosinus-LUT, die [0,1] mit ``arccos(x) / pi`` auf [0,0.5] abbildet. Sie ist die umgekehrte und halbierte Form von ``asin_image`` (monoton fallend): maximal (0.5) bei x=0 und minimal (0) bei x=1. Ersatz für HALCONs ``acos_image`` (Calculate the arccosine of an image.).",
+   "hi": "``arccos(x) / π`` से [0,1] को [0,0.5] में map करने वाला arccosine LUT। यह ``asin_image`` को उलटकर आधा किया हुआ रूप है (लगातार घटता हुआ): x=0 पर अधिकतम (0.5) और x=1 पर न्यूनतम (0)। HALCON के ``acos_image`` (Calculate the arccosine of an image.) की जगह काम करता है।"
   },
   "2d/adaptive_gauss_thresh": {
    "fp": "f742e6d6477f",
@@ -1076,22 +1076,22 @@
    "hi": "Region के अंदर छेदों का क्षेत्रफल अनुपात ``(area after hole-filling - original area) / area after hole-filling``। 0 के जितना करीब, छेद उतने कम; 1 के जितना करीब, उतना ज़्यादा हिस्सा छेद वाला चरम shape। HALCON के ``area_holes`` (Compute the area of holes of regions.) के समकक्ष है।"
   },
   "2d/asin_image": {
-   "fp": "1d08ad67f70e",
-   "en": "An arcsine LUT mapping [0,1] to [0,1] via ``arcsin(x) / (pi/2)``. The slope becomes steep near x=0 and near x=1 (the derivative diverges at the ends of the domain), giving the effect of compressing the mid-tones and enhancing contrast at both ends. Stands in for HALCON's ``asin_image`` (Calculate the arcsine of an image.).",
-   "zh": "通过 ``arcsin(x) / (π/2)`` 将 [0,1] 映射到 [0,1] 的反正弦 LUT。在 x=0 附近与 x=1 附近斜率会变得陡峭（导数在定义域端点发散），具有压缩中间阶调、强调两端对比度的效果。用作 HALCON ``asin_image``（Calculate the arcsine of an image.）的替代。",
-   "tw": "透過 ``arcsin(x) / (π/2)`` 將 [0,1] 映射到 [0,1] 的反正弦 LUT。在 x=0 附近與 x=1 附近斜率會變得陡峭（導函數在定義域端點發散），具有壓縮中間階調、強調兩端對比度的效果。用作 HALCON ``asin_image``（Calculate the arcsine of an image.）的替代。",
-   "ko": "``arcsin(x) / (π/2)``로 [0,1]을 [0,1]로 매핑하는 역사인 LUT. x=0 부근과 x=1 부근에서 기울기가 급격해지며(정의역 끝에서 도함수가 발산한다), 중간 계조를 압축하고 양 끝의 대비를 강조하는 효과를 가진다. HALCON의 ``asin_image``(Calculate the arcsine of an image.)의 대역.",
-   "de": "Eine Arkussinus-LUT, die [0,1] über ``arcsin(x) / (pi/2)`` auf [0,1] abbildet. Die Steigung wird nahe x=0 und nahe x=1 steil (die Ableitung divergiert an den Rändern des Definitionsbereichs), wodurch die Mitteltöne gestaucht und der Kontrast an beiden Enden verstärkt wird. Ersatz für HALCONs ``asin_image`` (Calculate the arcsine of an image.).",
-   "hi": "``arcsin(x) / (π/2)`` से [0,1] को [0,1] में map करने वाला inverse sine LUT। x=0 और x=1 के पास ढलान तीखी हो जाती है (domain के छोरों पर derivative अनंत हो जाता है), जिससे बीच के tones compress होते हैं और दोनों छोरों का contrast उभरता है। HALCON के ``asin_image`` (Calculate the arcsine of an image.) का विकल्प।"
+   "fp": "691695ebd782",
+   "en": "An arcsine LUT mapping [0,1] to [0,1] via ``arcsin(x) / (pi/2)``. The slope is smallest at x=0 (about 0.64) and becomes steeper toward x=1 (where the derivative diverges), which enhances contrast on the bright side (mid-tones become darker: about 0.33 at x=0.5). Stands in for HALCON's ``asin_image`` (Calculate the arcsine of an image.).",
+   "zh": "通过 ``arcsin(x) / (π/2)`` 将 [0,1] 映射到 [0,1] 的反正弦 LUT。斜率在 x=0 处最小（约 0.64），越接近 x=1 越陡（x=1 处导数发散），具有增强亮部对比度的效果（中间调变暗，x=0.5 时约为 0.33）。作为 HALCON 的 ``asin_image``（Calculate the arcsine of an image.）的替代。",
+   "tw": "透過 ``arcsin(x) / (π/2)`` 將 [0,1] 映射到 [0,1] 的反正弦 LUT。斜率在 x=0 處最小（約 0.64），越接近 x=1 越陡（x=1 處導數發散），具有增強亮部對比度的效果（中間調變暗，x=0.5 時約為 0.33）。作為 HALCON 的 ``asin_image``（Calculate the arcsine of an image.）的替代。",
+   "ko": "``arcsin(x) / (π/2)``로 [0,1]을 [0,1]로 사상하는 역사인 LUT. 기울기는 x=0에서 최소(약 0.64)이고 x=1에 가까울수록 가팔라져(x=1에서 도함수가 발산한다) 밝은 쪽의 대비를 강조한다(중간 계조는 어두워져 x=0.5에서 약 0.33). HALCON의 ``asin_image``(Calculate the arcsine of an image.)를 대신한다.",
+   "de": "Eine Arkussinus-LUT, die [0,1] mit ``arcsin(x) / (pi/2)`` auf [0,1] abbildet. Die Steigung ist bei x=0 am kleinsten (etwa 0.64) und wird zu x=1 hin steiler (dort divergiert die Ableitung); das verstärkt den Kontrast auf der hellen Seite (mittlere Töne werden dunkler: etwa 0.33 bei x=0.5). Ersatz für HALCONs ``asin_image`` (Calculate the arcsine of an image.).",
+   "hi": "``arcsin(x) / (π/2)`` से [0,1] को [0,1] में map करने वाला arcsine LUT। ढलान x=0 पर सबसे कम (लगभग 0.64) है और x=1 की ओर तीखी होती जाती है (x=1 पर derivative diverge करता है), जिससे चमकीले हिस्से का contrast बढ़ता है (मध्यम tones गहरे होते हैं: x=0.5 पर लगभग 0.33)। HALCON के ``asin_image`` (Calculate the arcsine of an image.) की जगह काम करता है।"
   },
   "2d/atan_image": {
-   "fp": "15785a4f21c1",
-   "en": "An arctangent LUT mapping [0,1] to [0,1] via ``arctan(x) / (pi/2)``. The slope is greatest near the center (x is about 0.5) and becomes gentler toward both ends - an S-curve that, unlike ``asin_image``, enhances contrast in the middle rather than at the ends. Stands in for HALCON's ``atan_image`` (Calculate the arctangent of an image.).",
-   "zh": "通过 ``arctan(x) / (π/2)`` 将 [0,1] 映射到 [0,1] 的反正切 LUT。中心附近（x≈0.5）斜率最大，越靠近两端斜率越平缓 —— 与 ``asin_image`` 相反，这是一条强调中间而非两端对比度的 S 形曲线。用作 HALCON ``atan_image``（Calculate the arctangent of an image.）的替代。",
-   "tw": "透過 ``arctan(x) / (π/2)`` 將 [0,1] 映射到 [0,1] 的反正切 LUT。中心附近（x≈0.5）斜率最大，越靠近兩端斜率越平緩 —— 與 ``asin_image`` 相反，這是一條強調中間而非兩端對比度的 S 形曲線。用作 HALCON ``atan_image``（Calculate the arctangent of an image.）的替代。",
-   "ko": "``arctan(x) / (π/2)``로 [0,1]을 [0,1]로 매핑하는 역탄젠트 LUT. 중심 부근(x≈0.5)에서 기울기가 최대이고, 양 끝에 가까워질수록 기울기가 완만해진다 —— ``asin_image``와는 반대로 양 끝이 아니라 중간의 대비를 강조하는 S자 곡선이다. HALCON의 ``atan_image``(Calculate the arctangent of an image.)의 대역.",
-   "de": "Eine Arkustangens-LUT, die [0,1] über ``arctan(x) / (pi/2)`` auf [0,1] abbildet. Die Steigung ist nahe der Mitte (x ist etwa 0,5) am größten und wird zu beiden Enden hin flacher - eine S-Kurve, die im Gegensatz zu ``asin_image`` den Kontrast in der Mitte statt an den Enden verstärkt. Ersatz für HALCONs ``atan_image`` (Calculate the arctangent of an image.).",
-   "hi": "``arctan(x) / (π/2)`` से [0,1] को [0,1] में map करने वाला inverse tangent LUT। केंद्र के पास (x≈0.5) ढलान अधिकतम होती है और दोनों छोरों की ओर जाते हुए ढलान धीमी होती जाती है ―― ``asin_image`` के उलट, यह **दोनों छोरों के बजाय बीच के contrast को उभारने वाली** S-curve है। HALCON के ``atan_image`` (Calculate the arctangent of an image.) का विकल्प।"
+   "fp": "760d7696ab47",
+   "en": "An arctangent LUT mapping [0,1] to [0,0.5] via ``arctan(x) / (pi/2)``. The slope is greatest at x=0 (about 0.64) and becomes gentler toward x=1 (about 0.32) - a curve that, unlike ``asin_image``, **keeps the contrast on the dark side and compresses the bright side**. Stands in for HALCON's ``atan_image`` (Calculate the arctangent of an image.).",
+   "zh": "通过 ``arctan(x) / (π/2)`` 将 [0,1] 映射到 [0,0.5] 的反正切 LUT。斜率在 x=0 处最大（约 0.64），越接近 x=1 越平缓（约 0.32）——与 ``asin_image`` 相反，是**保留暗部对比度、压缩亮部**的曲线。作为 HALCON 的 ``atan_image``（Calculate the arctangent of an image.）的替代。",
+   "tw": "透過 ``arctan(x) / (π/2)`` 將 [0,1] 映射到 [0,0.5] 的反正切 LUT。斜率在 x=0 處最大（約 0.64），越接近 x=1 越平緩（約 0.32）——與 ``asin_image`` 相反，是**保留暗部對比度、壓縮亮部**的曲線。作為 HALCON 的 ``atan_image``（Calculate the arctangent of an image.）的替代。",
+   "ko": "``arctan(x) / (π/2)``로 [0,1]을 [0,0.5]로 사상하는 역탄젠트 LUT. 기울기는 x=0에서 최대(약 0.64)이고 x=1에 가까울수록 완만해진다(약 0.32) -- ``asin_image``와 반대로 **어두운 쪽의 대비를 남기고 밝은 쪽을 압축하는** 곡선. HALCON의 ``atan_image``(Calculate the arctangent of an image.)를 대신한다.",
+   "de": "Eine Arkustangens-LUT, die [0,1] mit ``arctan(x) / (pi/2)`` auf [0,0.5] abbildet. Die Steigung ist bei x=0 am größten (etwa 0.64) und wird zu x=1 hin flacher (etwa 0.32) - eine Kurve, die im Gegensatz zu ``asin_image`` **den Kontrast auf der dunklen Seite erhält und die helle Seite staucht**. Ersatz für HALCONs ``atan_image`` (Calculate the arctangent of an image.).",
+   "hi": "``arctan(x) / (π/2)`` से [0,1] को [0,0.5] में map करने वाला arctangent LUT। ढलान x=0 पर सबसे अधिक (लगभग 0.64) है और x=1 की ओर हल्की होती जाती है (लगभग 0.32) -- ``asin_image`` के उलट यह curve **गहरे हिस्से का contrast बचाता है और चमकीले हिस्से को दबाता है**। HALCON के ``atan_image`` (Calculate the arctangent of an image.) की जगह काम करता है।"
   },
   "2d/aug_barrel": {
    "fp": "4edcf7d46bb5",
@@ -2175,13 +2175,13 @@
    "hi": "पूरी image का histogram equalisation (cumulative distribution function से tone curve बनाना, 256 bins)। अँधेरे या चमकीले हिस्से की ओर झुके tone distribution को बराबर करके दिखने वाला contrast बढ़ाने वाली classic विधि। HALCON के ``equ_histo_image`` (Histogram linearization of images) के समकक्ष है।"
   },
   "2d/equ_histo_image_rect": {
-   "fp": "d59df978b876",
-   "en": "Block-wise histogram equalization. Divides the image into ``nb x nb`` (``nb=2+4*a``) blocks and performs (64-bin) histogram equalization independently within each block -- more robust against local illumination unevenness than ``equ_histo_image`` (which processes the whole image at once), but can produce step discontinuities at block boundaries (block artifacts). Equivalent to HALCON's ``equ_histo_image_rect`` (Histogram linearization within a rectangular mask.).",
-   "zh": "分块直方图均衡化。将图像分割为 ``nb x nb``(``nb=2+4*a``)个区块,并对每个区块独立进行(64 分箱的)直方图均衡化——相较于一次性处理整幅图像的 ``equ_histo_image``,对局部光照不均更为稳健,但区块边界处可能出现阶跃(区块伪影)。相当于 HALCON 的 ``equ_histo_image_rect``(Histogram linearization within a rectangular mask.)。",
-   "tw": "分區塊直方圖等化。將影像分割為 ``nb x nb``(``nb=2+4*a``)個區塊,並對每個區塊獨立進行(64 分箱的)直方圖等化——相較於一次處理整張影像的 ``equ_histo_image``,對局部光照不均更為穩健,但區塊邊界處可能出現階梯(區塊偽影)。相當於 HALCON 的 ``equ_histo_image_rect``(Histogram linearization within a rectangular mask.)。",
-   "ko": "블록 단위 히스토그램 평활화. 이미지를 ``nb x nb``(``nb=2+4*a``) 블록으로 분할하고, 각 블록마다 독립적으로(64빈) 히스토그램 평활화를 수행한다 -- 국소적인 조명 불균일에 대해 이미지 전체를 한 번에 처리하는 ``equ_histo_image``보다 강건하지만, 블록 경계에 단차(블록 아티팩트)가 생길 수 있다. HALCON의 ``equ_histo_image_rect``(Histogram linearization within a rectangular mask.)에 해당.",
-   "de": "Blockweise Histogrammausgleichung. Teilt das Bild in ``nb x nb`` (``nb=2+4*a``) Blöcke und führt in jedem Block unabhängig eine (64-Bin-)Histogrammausgleichung durch -- robuster gegenüber lokal ungleichmäßiger Beleuchtung als ``equ_histo_image`` (das das gesamte Bild auf einmal verarbeitet), kann jedoch an Blockgrenzen Stufen (Blockartefakte) erzeugen. Entspricht HALCONs ``equ_histo_image_rect`` (Histogram linearization within a rectangular mask.).",
-   "hi": "Block के हिसाब से histogram equalisation। Image को ``nb x nb`` (``nb=2+4*a``) blocks में बाँटकर हर block में स्वतंत्र रूप से (64 bins वाला) histogram equalisation करता है ―― local असमान रोशनी के प्रति ``equ_histo_image`` (पूरी image को एक साथ process करने वाला) से ज़्यादा मज़बूत, लेकिन block की सीमाओं पर steps (block artifacts) आ सकते हैं। HALCON के ``equ_histo_image_rect`` (Histogram linearization within a rectangluar mask.) के समकक्ष है।"
+   "fp": "70bcf05c13d6",
+   "en": "Block-wise histogram equalization. Divides the image into ``nb x nb`` (``nb=2+4*a``) blocks and performs (64-bin) histogram equalization independently within each block -- more robust against local illumination unevenness than ``equ_histo_image`` (which processes the whole image at once), but can produce step discontinuities at block boundaries (block artifacts). Equivalent to HALCON's ``equ_histo_image_rect`` (Histogram linearization within a rectangular mask.). If a side does not divide evenly, some blocks are one pixel wider. A block in which all pixels have the same value is left as it is.",
+   "zh": "分块直方图均衡化。将图像分割为 ``nb x nb``(``nb=2+4*a``)个区块,并对每个区块独立进行(64 分箱的)直方图均衡化——相较于一次性处理整幅图像的 ``equ_histo_image``,对局部光照不均更为稳健,但区块边界处可能出现阶跃(区块伪影)。相当于 HALCON 的 ``equ_histo_image_rect``(Histogram linearization within a rectangular mask.)。边长不能整除时，部分区块会宽 1 个像素。所有像素值相同的区块保持原样。",
+   "tw": "分區塊直方圖等化。將影像分割為 ``nb x nb``(``nb=2+4*a``)個區塊,並對每個區塊獨立進行(64 分箱的)直方圖等化——相較於一次處理整張影像的 ``equ_histo_image``,對局部光照不均更為穩健,但區塊邊界處可能出現階梯(區塊偽影)。相當於 HALCON 的 ``equ_histo_image_rect``(Histogram linearization within a rectangular mask.)。邊長不能整除時，部分區塊會寬 1 個像素。所有像素值相同的區塊保持原樣。",
+   "ko": "블록 단위 히스토그램 평활화. 이미지를 ``nb x nb``(``nb=2+4*a``) 블록으로 분할하고, 각 블록마다 독립적으로(64빈) 히스토그램 평활화를 수행한다 -- 국소적인 조명 불균일에 대해 이미지 전체를 한 번에 처리하는 ``equ_histo_image``보다 강건하지만, 블록 경계에 단차(블록 아티팩트)가 생길 수 있다. HALCON의 ``equ_histo_image_rect``(Histogram linearization within a rectangular mask.)에 해당. 변의 길이가 나누어떨어지지 않으면 일부 블록이 1화소 넓어진다. 모든 화소가 같은 값인 블록은 그대로 둔다.",
+   "de": "Blockweise Histogrammausgleichung. Teilt das Bild in ``nb x nb`` (``nb=2+4*a``) Blöcke und führt in jedem Block unabhängig eine (64-Bin-)Histogrammausgleichung durch -- robuster gegenüber lokal ungleichmäßiger Beleuchtung als ``equ_histo_image`` (das das gesamte Bild auf einmal verarbeitet), kann jedoch an Blockgrenzen Stufen (Blockartefakte) erzeugen. Entspricht HALCONs ``equ_histo_image_rect`` (Histogram linearization within a rectangular mask.). Geht eine Seite nicht glatt auf, sind einige Blöcke ein Pixel breiter. Ein Block, in dem alle Pixel denselben Wert haben, bleibt unverändert.",
+   "hi": "Block के हिसाब से histogram equalisation। Image को ``nb x nb`` (``nb=2+4*a``) blocks में बाँटकर हर block में स्वतंत्र रूप से (64 bins वाला) histogram equalisation करता है ―― local असमान रोशनी के प्रति ``equ_histo_image`` (पूरी image को एक साथ process करने वाला) से ज़्यादा मज़बूत, लेकिन block की सीमाओं पर steps (block artifacts) आ सकते हैं। HALCON के ``equ_histo_image_rect`` (Histogram linearization within a rectangluar mask.) के समकक्ष है। यदि side पूरी तरह विभाजित न हो, तो कुछ blocks 1 pixel चौड़े होते हैं। जिस block के सभी pixels का मान एक ही हो, वह वैसा ही रहता है।"
   },
   "2d/equalize": {
    "fp": "6a2212d13358",
@@ -5030,13 +5030,13 @@
    "hi": "Robinson compass filter का amplitude। 2 मूल kernels में से हर एक को 4 बार घुमाकर बने कुल 8 kernels से convolution करके absolute values का अधिकतम लेता है (Kirsch जैसा ही compass विधि का विचार)। HALCON के ``robinson_amp`` (Detect edges (amplitude) using the Robinson operator.) के समकक्ष है।"
   },
   "2d/robinson_dir": {
-   "fp": "a93249a3b480",
-   "en": "An edge-direction map using the Robinson compass operator. Selects the maximum convolution response among 8 directions (a total of 8 kernels, ``_ROBINSON[0]``/``_ROBINSON[1]`` each rotated by 45 degrees), and returns that kernel's index normalized to 0-1. a and b are unused.",
-   "zh": "使用 Robinson 罗盘算子的边缘方向图。在 8 个方向（每 45° 旋转一次的 ``_ROBINSON[0]``/``_ROBINSON[1]`` 核，共 8 个）的卷积响应中选出最大者，并将该核的编号归一化到 0〜1 返回。a、b 未使用。",
-   "tw": "使用 Robinson 羅盤算子的邊緣方向圖。在 8 個方向（每旋轉 45° 的 ``_ROBINSON[0]``/``_ROBINSON[1]`` 核，共 8 個）的卷積響應中選出最大者，並將該核的編號正規化到 0〜1 回傳。a、b 未使用。",
-   "ko": "Robinson 컴퍼스 연산자에 의한 에지 방향 맵. 8방향(45°씩 회전시킨 ``_ROBINSON[0]``/``_ROBINSON[1]`` 커널 총 8개) 각각에 대한 합성곱 응답 중 최댓값을 선택하고, 그 커널 번호를 0~1로 정규화하여 반환한다. a, b는 사용되지 않는다.",
-   "de": "Eine Kantenrichtungskarte mit dem Robinson-Kompassoperator. Wählt die maximale Faltungsantwort unter 8 Richtungen (insgesamt 8 Kerne, ``_ROBINSON[0]``/``_ROBINSON[1]``, jeweils um 45 Grad gedreht) und gibt den auf 0-1 normierten Index dieses Kerns zurück. a und b werden nicht verwendet.",
-   "hi": "Robinson compass operator से edge दिशा map। 8 दिशाओं (45° करके घुमाए गए ``_ROBINSON[0]``/``_ROBINSON[1]`` के कुल 8 kernels) में से हर एक के convolution response में सबसे बड़ा चुनकर उस kernel के नंबर को 0 से 1 में normalise करके लौटाता है। a, b इस्तेमाल नहीं होते।"
+   "fp": "5b7eaf7151d3",
+   "en": "An edge-direction map using the Robinson compass operator. Selects the maximum convolution response among 8 directions (a total of 8 kernels, ``_ROBINSON[0]``/``_ROBINSON[1]`` each rotated by 45 degrees), and returns that kernel's index normalized to 0-1. a and b are unused. The numbers go round in steps of 45 degrees (as in ``kirsch_dir``): neighbouring numbers are neighbouring directions, and 7 is followed by 0.",
+   "zh": "使用 Robinson 罗盘算子的边缘方向图。在 8 个方向（每 45° 旋转一次的 ``_ROBINSON[0]``/``_ROBINSON[1]`` 核，共 8 个）的卷积响应中选出最大者，并将该核的编号归一化到 0〜1 返回。a、b 未使用。编号按每 45° 依次旋转排列（与 ``kirsch_dir`` 相同），相邻编号对应相邻方向，7 之后回到 0。",
+   "tw": "使用 Robinson 羅盤算子的邊緣方向圖。在 8 個方向（每旋轉 45° 的 ``_ROBINSON[0]``/``_ROBINSON[1]`` 核，共 8 個）的卷積響應中選出最大者，並將該核的編號正規化到 0〜1 回傳。a、b 未使用。編號按每 45° 依次旋轉排列（與 ``kirsch_dir`` 相同），相鄰編號對應相鄰方向，7 之後回到 0。",
+   "ko": "Robinson 컴퍼스 연산자에 의한 에지 방향 맵. 8방향(45°씩 회전시킨 ``_ROBINSON[0]``/``_ROBINSON[1]`` 커널 총 8개) 각각에 대한 합성곱 응답 중 최댓값을 선택하고, 그 커널 번호를 0~1로 정규화하여 반환한다. a, b는 사용되지 않는다. 번호는 45°씩 도는 순서(``kirsch_dir``와 같음)이며, 이웃한 번호는 이웃한 방향이고 7 다음은 0이다.",
+   "de": "Eine Kantenrichtungskarte mit dem Robinson-Kompassoperator. Wählt die maximale Faltungsantwort unter 8 Richtungen (insgesamt 8 Kerne, ``_ROBINSON[0]``/``_ROBINSON[1]``, jeweils um 45 Grad gedreht) und gibt den auf 0-1 normierten Index dieses Kerns zurück. a und b werden nicht verwendet. Die Nummern laufen in Schritten von 45 Grad im Kreis (wie bei ``kirsch_dir``): Benachbarte Nummern sind benachbarte Richtungen, auf 7 folgt 0.",
+   "hi": "Robinson compass operator से edge दिशा map। 8 दिशाओं (45° करके घुमाए गए ``_ROBINSON[0]``/``_ROBINSON[1]`` के कुल 8 kernels) में से हर एक के convolution response में सबसे बड़ा चुनकर उस kernel के नंबर को 0 से 1 में normalise करके लौटाता है। a, b इस्तेमाल नहीं होते। नंबर 45° के क्रम में घूमते हैं (``kirsch_dir`` जैसा): पास के नंबर पास की दिशाएँ हैं, और 7 के बाद 0 आता है।"
   },
   "2d/rotate_image": {
    "fp": "8a7776e528f7",
@@ -5273,13 +5273,13 @@
    "hi": "एकसमान out-of-focus (defocus) का simulation करने वाली smoothing। Implementation आयताकार window वाला mean filter (box filter, ``ndimage.uniform_filter``) है, जो वृत्ताकार aperture वाले असली blur shape (circle-of-confusion) के बजाय square window से approximate करता है। a window की चौड़ाई को 3/5/7/9 के 4 स्तरों में बदलता है (``_k(a)``), b इस्तेमाल नहीं होता।"
   },
   "2d/simulate_motion": {
-   "fp": "15bcbc05ac92",
-   "en": "Simulates linear motion blur. Creates a line-segment kernel of length ``5+10*b`` pixels in the direction of angle ``pi*a`` (0-180 degrees) and convolves it. Equivalent to HALCON's ``simulate_motion`` (Simulation of (linearly) motion blur.).",
-   "zh": "模拟线性运动模糊。在角度 ``π*a``(0〜180°)方向上生成长度为 ``5+10*b`` 像素的线段核并进行卷积。相当于 HALCON 的 ``simulate_motion``(Simulation of (linearly) motion blur.)。",
-   "tw": "模擬線性運動模糊。在角度 ``π*a``(0〜180°)方向上產生長度為 ``5+10*b`` 像素的線段核並進行卷積。相當於 HALCON 的 ``simulate_motion``(Simulation of (linearly) motion blur.)。",
-   "ko": "선형 모션 블러(움직임 흐림)를 시뮬레이션한다. 각도 ``π*a``(0~180°) 방향으로 길이 ``5+10*b`` 픽셀의 선분 커널을 만들어 합성곱한다. HALCON의 ``simulate_motion``(Simulation of (linearly) motion blur.)에 해당.",
-   "de": "Simuliert linear bewegungsunscharfe Effekte (Motion Blur). Erzeugt einen Liniensegment-Kernel der Länge ``5+10*b`` Pixel in Richtung des Winkels ``pi*a`` (0-180 Grad) und faltet damit. Entspricht HALCONs ``simulate_motion`` (Simulation of (linearly) motion blur.).",
-   "hi": "Linear motion blur का simulation करता है। कोण ``π*a`` (0 से 180°) की दिशा में ``5+10*b`` pixels लंबाई वाला line segment kernel बनाकर convolution करता है। HALCON के ``simulate_motion`` (Simulation of (linearly) motion blur.) के समकक्ष है।"
+   "fp": "8253e6cdc83a",
+   "en": "Simulates linear motion blur. Creates a line-segment kernel of length ``5+10*b`` pixels in the direction of angle ``pi*a`` (0-180 degrees) and convolves it. Equivalent to HALCON's ``simulate_motion`` (Simulation of (linearly) motion blur.). The length is rounded to the odd numbers 5, 7, ..., 15 (an even length gets 1 added), so the position of the image does not shift.",
+   "zh": "模拟线性运动模糊。在角度 ``π*a``(0〜180°)方向上生成长度为 ``5+10*b`` 像素的线段核并进行卷积。相当于 HALCON 的 ``simulate_motion``(Simulation of (linearly) motion blur.)。长度取 5、7、…、15 的奇数（偶数则加 1），因此图像位置不会偏移。",
+   "tw": "模擬線性運動模糊。在角度 ``π*a``(0〜180°)方向上產生長度為 ``5+10*b`` 像素的線段核並進行卷積。相當於 HALCON 的 ``simulate_motion``(Simulation of (linearly) motion blur.)。長度取 5、7、…、15 的奇數（偶數則加 1），因此影像位置不會偏移。",
+   "ko": "선형 모션 블러(움직임 흐림)를 시뮬레이션한다. 각도 ``π*a``(0~180°) 방향으로 길이 ``5+10*b`` 픽셀의 선분 커널을 만들어 합성곱한다. HALCON의 ``simulate_motion``(Simulation of (linearly) motion blur.)에 해당. 길이는 5, 7, …, 15의 홀수로 맞추며(짝수이면 1을 더한다), 이미지의 위치는 어긋나지 않는다.",
+   "de": "Simuliert linear bewegungsunscharfe Effekte (Motion Blur). Erzeugt einen Liniensegment-Kernel der Länge ``5+10*b`` Pixel in Richtung des Winkels ``pi*a`` (0-180 Grad) und faltet damit. Entspricht HALCONs ``simulate_motion`` (Simulation of (linearly) motion blur.). Die Länge ist immer eine der ungeraden Zahlen 5, 7, ..., 15 (zu einer geraden wird 1 addiert), sodass sich die Lage des Bildes nicht verschiebt.",
+   "hi": "Linear motion blur का simulation करता है। कोण ``π*a`` (0 से 180°) की दिशा में ``5+10*b`` pixels लंबाई वाला line segment kernel बनाकर convolution करता है। HALCON के ``simulate_motion`` (Simulation of (linearly) motion blur.) के समकक्ष है। लंबाई 5, 7, …, 15 की विषम संख्या रखी जाती है (सम हो तो 1 जोड़ा जाता है), इसलिए image की स्थिति नहीं खिसकती।"
   },
   "2d/sin_image": {
    "fp": "97b2feb3a6aa",
@@ -5903,13 +5903,13 @@
    "hi": "Shading gradients से surface normal का z-component (slope map), Horn के shape-from-shading normal parameterisation ``n = (-p, -q, 1)/sqrt(1+p^2+q^2)`` का इस्तेमाल करके, ताकि ``p = gain*gx``, ``q = gain*gy`` के साथ ``nz = 1/sqrt(1+p^2+q^2)`` हो। समतल (बिना contact वाला) gel nz = 1 देता है, खड़ी indentation दीवारें 0 की ओर जाती हैं, इसलिए map पहले से ही वैध [0,1] encoding है। ``a`` = gradient gain (1..21x -- shading को कितना खड़ा माना जाए), ``b`` = sensor noise काबू करने के लिए image की pre-smoothing sigma (0..3)। Constant इनपुट -> सब 1 (पूरी तरह समतल gel)।"
   },
   "2d/tan_image": {
-   "fp": "261a5c88df9b",
-   "en": "A pointwise transform that takes the tangent of pixel values. Corresponds to HALCON's ``tan_image`` (computes the tangent of an image), but is an approximation with a different normalization convention.",
-   "zh": "对像素值取正切（tangent）的逐点变换。相当于 HALCON 的 ``tan_image``（计算图像的正切），但归一化约定不同，属于一种近似。",
-   "tw": "對像素值取正切（tangent）的逐點變換。相當於 HALCON 的 ``tan_image``（計算影像的正切），但正規化慣例不同，屬於一種近似。",
-   "ko": "화소값의 탄젠트(tangent)를 취하는 점별(pointwise) 변환. HALCON의 ``tan_image``(이미지의 탄젠트를 계산)에 해당하지만 정규화 규약이 다른 근사.",
-   "de": "Eine punktweise (pointwise) Transformation, die den Tangens der Pixelwerte bildet. Entspricht HALCONs ``tan_image`` (berechnet den Tangens eines Bildes), ist jedoch eine Näherung mit einer abweichenden Normierungskonvention.",
-   "hi": "Pixel मानों का tangent लेने वाला pointwise transform। HALCON के ``tan_image`` (image का tangent निकालना) के समकक्ष, लेकिन normalisation नियम अलग होने वाला सन्निकटन।"
+   "fp": "4fae1fd9a054",
+   "en": "A transform that takes the tangent of pixel values. Corresponds to HALCON's ``tan_image`` (computes the tangent of an image), but is an approximation with a different normalization convention.",
+   "zh": "对像素值取正切（tangent）的变换。相当于 HALCON 的 ``tan_image``（计算图像的正切），但归一化约定不同，属于一种近似。",
+   "tw": "對像素值取正切（tangent）的變換。相當於 HALCON 的 ``tan_image``（計算影像的正切），但正規化慣例不同，屬於一種近似。",
+   "ko": "화소값의 탄젠트(tangent)를 취하는 변환. HALCON의 ``tan_image``(이미지의 탄젠트를 계산)에 해당하지만 정규화 규약이 다른 근사.",
+   "de": "Eine Transformation, die den Tangens der Pixelwerte bildet. Entspricht HALCONs ``tan_image`` (berechnet den Tangens eines Bildes), ist jedoch eine Näherung mit einer abweichenden Normierungskonvention.",
+   "hi": "Pixel मानों का tangent लेने वाला transform। HALCON के ``tan_image`` (image का tangent निकालना) के समकक्ष, लेकिन normalisation नियम अलग होने वाला सन्निकटन।"
   },
   "2d/tb_abs_funct_1d": {
    "fp": "aa034a6277fd",
@@ -8135,13 +8135,13 @@
    "hi": "Pillow का edge enhancement filter (तेज़)। ``PIL.ImageFilter.EDGE_ENHANCE_MORE`` के fixed kernel से edges के पास का contrast बढ़ाता है (``EDGE_ENHANCE`` से तेज़ संस्करण)।"
   },
   "2d/xpil_emboss": {
-   "fp": "a044efe7b20a",
-   "en": "Pillow's emboss filter. Applies the fixed 3x3 kernel of ``PIL.ImageFilter.EMBOSS`` (a classic NPR filter that detects diagonal gradients and drops flat areas to mid-gray).",
-   "zh": "Pillow 的浮雕滤镜。套用 ``PIL.ImageFilter.EMBOSS`` 的固定 3x3 卷积核（检测斜向梯度、将平坦区域压成中间灰的经典 NPR 滤镜）。",
-   "tw": "Pillow 的浮雕濾鏡。套用 ``PIL.ImageFilter.EMBOSS`` 的固定 3x3 卷積核（偵測斜向梯度、將平坦區域壓成中間灰的經典 NPR 濾鏡）。",
-   "ko": "Pillow의 엠보스(부조) 필터. ``PIL.ImageFilter.EMBOSS``의 고정 3x3 커널을 적용한다(대각선 방향 그래디언트를 검출해 평탄부를 중간 회색으로 떨어뜨리는 고전적인 NPR 필터).",
-   "de": "Pillows Emboss-Filter (Relief). Wendet den festen 3x3-Kernel von ``PIL.ImageFilter.EMBOSS`` an (ein klassischer NPR-Filter, der diagonale Gradienten erkennt und flache Bereiche auf ein mittleres Grau absenkt).",
-   "hi": "Pillow का emboss (उभरी नक्काशी) filter। ``PIL.ImageFilter.EMBOSS`` का fixed 3x3 kernel लगाता है (तिरछी दिशा के gradient पहचानकर समतल हिस्सों को बीच के gray पर लाने वाला classic NPR filter)।"
+   "fp": "cd91f261ecad",
+   "en": "Pillow's emboss filter. Applies the fixed 3x3 kernel of ``PIL.ImageFilter.EMBOSS`` (a classic NPR filter that detects diagonal gradients and drops flat areas to mid-gray). Outside the image, the edge pixels are repeated (until 1.3.3 the outermost pixel kept the input value).",
+   "zh": "Pillow 的浮雕滤镜。套用 ``PIL.ImageFilter.EMBOSS`` 的固定 3x3 卷积核（检测斜向梯度、将平坦区域压成中间灰的经典 NPR 滤镜）。图像外侧用边缘像素复制来计算（到 1.3.3 为止，最外周 1 个像素保留输入值）。",
+   "tw": "Pillow 的浮雕濾鏡。套用 ``PIL.ImageFilter.EMBOSS`` 的固定 3x3 卷積核（偵測斜向梯度、將平坦區域壓成中間灰的經典 NPR 濾鏡）。影像外側以邊緣像素複製來計算（到 1.3.3 為止，最外周 1 個像素保留輸入值）。",
+   "ko": "Pillow의 엠보스(부조) 필터. ``PIL.ImageFilter.EMBOSS``의 고정 3x3 커널을 적용한다(대각선 방향 그래디언트를 검출해 평탄부를 중간 회색으로 떨어뜨리는 고전적인 NPR 필터). 영상 바깥은 가장자리 화소를 복제하여 계산한다(1.3.3까지는 최외곽 1화소에 입력값이 그대로 남아 있었다).",
+   "de": "Pillows Emboss-Filter (Relief). Wendet den festen 3x3-Kernel von ``PIL.ImageFilter.EMBOSS`` an (ein klassischer NPR-Filter, der diagonale Gradienten erkennt und flache Bereiche auf ein mittleres Grau absenkt). Außerhalb des Bildes werden die Randpixel wiederholt (bis 1.3.3 behielt das äußerste Pixel den Eingabewert).",
+   "hi": "Pillow का emboss (उभरी नक्काशी) filter। ``PIL.ImageFilter.EMBOSS`` का fixed 3x3 kernel लगाता है (तिरछी दिशा के gradient पहचानकर समतल हिस्सों को बीच के gray पर लाने वाला classic NPR filter)। image के बाहर किनारे के pixels दोहराए जाते हैं (1.3.3 तक सबसे बाहरी 1 pixel में इनपुट मान ही रह जाता था)।"
   },
   "2d/xpil_find_edges": {
    "fp": "3e111b15fe37",
