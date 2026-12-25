@@ -40,6 +40,7 @@ from lazy_scipy import ndimage
 import gausskern
 from lazy_optional import lazy_module, module_available
 from native_filters import _try_native_filter
+import splinecoef
 
 # Keep lazy imports while making backend requirements explicit to the indexer.
 # 遅延 import を保ちつつ、索引生成器に backend の必要依存を明示する。
@@ -871,15 +872,18 @@ def _sh_geom(p):
             #   写り込むので、帳票の傾き補正 (deskew) のように「枠外は背景色で
             #   埋めたい」用途にはそのままでは向かない(既知の設計判断であって
             #   バグではない — 詳細と使い分けは `ops._rotate_img` の docstring)。
-            return np.clip(ndimage.rotate(x, -45 + 90 * a, reshape=False, mode="reflect"), 0, 1)
+            # R135 SPLINE-COEF: exact spline coefficients, the same on every SciPy version.
+            return np.clip(ndimage.rotate(splinecoef.cubic_coefficients_reflect(x), -45 + 90 * a,
+                                          reshape=False, mode="reflect", prefilter=False), 0, 1)
         if kind == "zoom":                            # 等方ズーム(zoom_region など)
             s = 0.7 + 0.6 * a
             # ★中心は ((H-1)/2, (W-1)/2)(画素中心の規約: 画素 i の中心が座標 i なので、画像の中心は ((H-1)/2, (W-1)/2))。2026-11-05(敵対的検証 第 2 巡 P8)
             #   までは H/2 で、中心の点が 1.3 倍で 0.15 px ずれ、180 度回転と可換でなかった。
             c = (np.array(x.shape[:2], np.float64) - 1.0) / 2.0
             off = tuple(c * (1 - 1 / s))
-            return np.clip(ndimage.affine_transform(x, np.diag([1 / s, 1 / s]),
-                                                    offset=off, mode="reflect"), 0, 1)
+            return np.clip(ndimage.affine_transform(splinecoef.cubic_coefficients_reflect(x),
+                                                    np.diag([1 / s, 1 / s]), offset=off,
+                                                    mode="reflect", prefilter=False), 0, 1)
         if kind == "zoom_factor":                     # HALCON zoom_image_factor
             # ScaleHeight = a, ScaleWidth = b の **2 つの倍率**(HALCON と同じ)。
             # キャンバスは保つ(内容だけを中心基準で拡大縮小)。
@@ -887,8 +891,9 @@ def _sh_geom(p):
             # ★中心は ((H-1)/2, (W-1)/2)(2026-11-05 P8 まで H/2)
             cy, cx = (x.shape[0] - 1) / 2.0, (x.shape[1] - 1) / 2.0
             off = (cy * (1 - 1 / sr), cx * (1 - 1 / sc))
-            return np.clip(ndimage.affine_transform(x, np.diag([1 / sr, 1 / sc]),
-                                                    offset=off, mode="reflect"), 0, 1)
+            return np.clip(ndimage.affine_transform(splinecoef.cubic_coefficients_reflect(x),
+                                                    np.diag([1 / sr, 1 / sc]), offset=off,
+                                                    mode="reflect", prefilter=False), 0, 1)
         if kind == "zoom_size":                       # HALCON zoom_image_size
             # **目標サイズ**指定: 入力画像 *全体* を (Ht, Wt) = (H(0.5+a), W(0.5+b))
             # 画素ちょうどへリサンプルする。決まるのは倍率ではなく **サイズ**で、
@@ -921,7 +926,9 @@ def _sh_geom(p):
             M = np.array([[np.cos(ang), -np.sin(ang) + (b - 0.5) * 0.4],
                           [np.sin(ang), np.cos(ang)]])
             c = (np.array(x.shape[:2], np.float64) - 1.0) / 2.0     # 画素中心の規約(2026-11-05 P8 まで shape/2)
-            return np.clip(ndimage.affine_transform(x, M, offset=c - M @ c, mode="reflect"), 0, 1)
+            return np.clip(ndimage.affine_transform(splinecoef.cubic_coefficients_reflect(x), M,
+                                                    offset=c - M @ c, mode="reflect",
+                                                    prefilter=False), 0, 1)
         if kind == "polar":
             _require_dep(_HAS_CV, "cv2", "cv2.warpPolar (bilinear, fixed-point)")
             h, w = x.shape

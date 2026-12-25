@@ -31,6 +31,7 @@ from lazy_scipy import ndimage
 import normalized_threshold as _normalized_threshold
 import gausskern
 from native_filters import _try_native_filter
+import splinecoef
 
 from fslib import FsValueError
 
@@ -2100,7 +2101,9 @@ def _rotate_img(v, a, b):
     同じ規約が backends_auto の ``rotate_image`` (``_sh_geom`` kind="rotate")にも
     そのまま当てはまる。
     """
-    return np.clip(ndimage.rotate(v, angle=-45 + 90 * a, reshape=False, mode="reflect"), 0, 1)
+    # R135 SPLINE-COEF: exact spline coefficients, the same on every SciPy version.
+    return np.clip(ndimage.rotate(splinecoef.cubic_coefficients_reflect(v), angle=-45 + 90 * a,
+                                  reshape=False, mode="reflect", prefilter=False), 0, 1)
 
 
 def _rescale_img(v, a, b):
@@ -2125,6 +2128,10 @@ def _rescale_img(v, a, b):
     order = (0, 1, 3, 3)[min(3, int(np.clip(b, 0.0, 1.0) * 4))]
     # 中心は ((H-1)/2, (W-1)/2)(画素中心の規約)。2026-11-05(敵対的検証 第 2 巡 P8 の兄弟)までは H/2。
     off = ((v.shape[0] - 1) / 2 * (1 - 1 / s), (v.shape[1] - 1) / 2 * (1 - 1 / s))
+    if order == 3:      # R135 SPLINE-COEF: exact spline coefficients (orders 0 and 1 use none)
+        return np.clip(ndimage.affine_transform(splinecoef.cubic_coefficients_reflect(v),
+                                                np.array([1 / s, 1 / s]), offset=off, order=3,
+                                                mode="reflect", prefilter=False), 0, 1)
     return np.clip(ndimage.affine_transform(v, np.array([1 / s, 1 / s]), offset=off,
                                             order=order, mode="reflect"), 0, 1)
 
@@ -2136,7 +2143,9 @@ def _affine_warp(v, a, b):
     ang = np.deg2rad(-20 + 40 * a); sh = (b - 0.5) * 0.4
     M = np.array([[np.cos(ang), -np.sin(ang) + sh], [np.sin(ang), np.cos(ang)]])
     c = (np.array(v.shape[:2], np.float64) - 1.0) / 2.0     # 画素中心の規約(2026-11-05 P8 の兄弟、以前は shape/2)
-    return np.clip(ndimage.affine_transform(v, M, offset=c - M @ c, mode="reflect"), 0, 1)
+    # R135 SPLINE-COEF: exact spline coefficients, the same on every SciPy version.
+    return np.clip(ndimage.affine_transform(splinecoef.cubic_coefficients_reflect(v), M,
+                                            offset=c - M @ c, mode="reflect", prefilter=False), 0, 1)
 
 
 # --- more filters (OpenCV/skimage families) ---------------------------------- #
