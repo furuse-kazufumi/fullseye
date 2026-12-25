@@ -33555,13 +33555,13 @@
    "hi": "हर degradation level पर symbol को ``trials`` बार capture करके पढ़ता है और हर प्रयास की एक row लौटाता है (`table`)।"
   },
   "mv/binocular_disparity_ms": {
-   "fp": "54a98bfbb4c9",
-   "en": "Compute rectified-stereo disparity with semi-global matching, verify it left-right and interpolate to subpixel.",
-   "zh": "用半全局匹配计算校正立体的视差，做左右一致检查并插值到亚像素。",
-   "tw": "以半全域匹配計算校正立體的視差，做左右一致檢查並內插到次像素。",
-   "ko": "반전역 정합으로 평행화 스테레오의 시차를 구하고 좌우 일치를 검사한 뒤 서브픽셀로 보간한다.",
-   "de": "Berechnet die Disparität rektifizierter Stereobilder per Semi-Global Matching, prüft sie links-rechts und interpoliert subpixelgenau.",
-   "hi": "सेमी-ग्लोबल मैचिंग से रेक्टिफ़ाइड स्टीरियो का डिस्पैरिटी निकालता है, बाएँ-दाएँ जाँचता है और सबपिक्सेल तक इंटरपोलेट करता है।"
+   "fp": "de064499b0cc",
+   "en": "Compute the disparity from the left and right images of a stereo camera (already rectified), the step before measuring distance. Uses semi-global matching, verifies it left-right and interpolates to subpixel.",
+   "zh": "由双目相机的左右图像（已校正）求视差，是测量距离的前一步。用半全局匹配计算，做左右一致检查并插值到亚像素。",
+   "tw": "由雙目相機的左右影像（已校正）求視差，是量測距離的前一步。以半全域匹配計算，做左右一致檢查並內插到次像素。",
+   "ko": "스테레오 카메라의 좌우 영상(평행화 완료)에서 시차를 구한다. 거리를 재기 전 단계이다. 반전역 정합으로 구하고 좌우 일치를 검사한 뒤 서브픽셀로 보간한다.",
+   "de": "Berechnet die Disparität aus dem linken und rechten Bild einer Stereokamera (bereits rektifiziert), der Schritt vor der Abstandsmessung. Nutzt Semi-Global Matching, prüft links-rechts und interpoliert subpixelgenau.",
+   "hi": "स्टीरियो कैमरे की बाईं और दाईं छवियों (पहले से रेक्टिफ़ाइड) से डिस्पैरिटी निकालता है; यह दूरी मापने से पहले का चरण है। सेमी-ग्लोबल मैचिंग का उपयोग करता है, बाएँ-दाएँ जाँचता है और सबपिक्सेल तक इंटरपोलेट करता है।"
   },
   "mv/binocular_distance_ms": {
    "fp": "3872a045e85f",
