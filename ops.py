@@ -1030,7 +1030,7 @@ persistence とする(慣例)。**そのため背景は全体最大の値(1.0)�
     start = 0
     while start < n:
         level = flat[order[start]]
-        stop = start
+        stop = start + 1                    # NaN equals nothing, itself included: it is a level of its own
         while stop < n and flat[order[stop]] == level:
             stop += 1
         for p in order[start:stop]:
