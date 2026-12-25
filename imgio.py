@@ -623,7 +623,7 @@ def overlay_mask(image, mask, color=(1.0, 0.0, 0.0), alpha: float = 0.5,
     ``mode='fill'`` (default) paints the whole region; ``mode='margin'`` paints only
     its boundary, ``line_width`` px thick — HDevelop ``dev_set_draw('margin')``."""
     import backend_safe
-    image = backend_safe.picture_0_1(image)
+    image = backend_safe._picture_0_1(image)
     backend_safe._warn_if_0_255("drawing on a picture", image)
     img = ensure_color(image).copy()
     m = np.asarray(mask) > 0.5

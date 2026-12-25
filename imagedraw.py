@@ -89,7 +89,7 @@ _KEEP = _Keep()
 
 
 def _prep(img):
-    img = _bs.picture_0_1(img)                   # ★2026-12-25: a camera picture of 0..255 was clipped to white
+    img = _bs._picture_0_1(img)                   # ★2026-12-25: a camera picture of 0..255 was clipped to white
     a = np.array(img, dtype=np.float64)          # copy(入力を破壊しない)
     if a.ndim not in (2, 3):
         raise ValueError(f"img must be (H,W) or (H,W,C) (got: {a.shape})")

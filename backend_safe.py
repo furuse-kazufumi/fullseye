@@ -289,7 +289,7 @@ def _notice(name, text) -> None:
         warnings.warn("fullseye: %r: %s" % (key, text), FullseyeFallbackWarning, stacklevel=3)
 
 
-def picture_0_1(img):
+def _picture_0_1(img):
     """An 8-bit or 16-bit picture on the scale 0..1 (float64); any other array as it is.
 
     For functions that draw on a picture: a camera picture of 0..255 was clipped to white. A picture of zeros and ones is a mask and
