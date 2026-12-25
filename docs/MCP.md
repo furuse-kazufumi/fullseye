@@ -269,7 +269,7 @@ op台帳 `MCP_PHYSICAL_PARAMS` から列挙され、現在は14 opである。�
 {"name":"fullseye_pipeline","arguments":{"handle":"fullseye://img/<scene>","template_handle":"fullseye://img/<template>","stages":[{"op":"ncc_locate"}],"vision":"none"}}
 ```
 
-ローカルで実際に動かす一式は [`examples/mcp_usability.py`](../examples/mcp_usability.py)。
+ローカルで実際に動かす一式は [`examples/mcp_usability.py`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/mcp_usability.py)。
 
 
 `find_ops` の `probe` は既定入力での試し実行結果である。
@@ -329,7 +329,7 @@ W2.zoom=fit
 
 ## 触って見るビューアを書く(`fullseye_write_viewer`)
 
-PoC の結果を、自己完結した 1 枚の HTML(タブ・正直なバッジ・3-D の点群/メッシュ・2-D 動画・前後の分割・言語切り替え)にして書く。Python の `fullseye.write_viewer` と同じ門を通る(能力ノート [`interactive-poc-viewer`](capabilities/interactive-poc-viewer.md)、例 [`examples/interactive_poc_viewer.py`](../examples/interactive_poc_viewer.py))。
+PoC の結果を、自己完結した 1 枚の HTML(タブ・正直なバッジ・3-D の点群/メッシュ・2-D 動画・前後の分割・言語切り替え)にして書く。Python の `fullseye.write_viewer` と同じ門を通る(能力ノート [`interactive-poc-viewer`](capabilities/interactive-poc-viewer.md)、例 [`examples/interactive_poc_viewer.py`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/interactive_poc_viewer.py))。
 
 ```json
 {"method": "tools/call", "params": {"name": "fullseye_write_viewer", "arguments": {
@@ -354,7 +354,7 @@ PoC の結果を、自己完結した 1 枚の HTML(タブ・正直なバッジ�
 画像は `fullseye_load_image` を `color=true` で読んでハンドルにし、行ごとに「本当はこう
 書いてあるべき文字列」と行に密着した bbox を渡す。Python の `fullseye.glyph_correct_spec`
 と**同じ items**(能力ノート [`fix-text-in-images`](capabilities/fix-text-in-images.md)、
-例 [`examples/fix_text_in_image.py`](../examples/fix_text_in_image.py))。
+例 [`examples/fix_text_in_image.py`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/fix_text_in_image.py))。
 
 ```json
 {"method": "tools/call", "params": {"name": "fullseye_fix_text", "arguments": {
@@ -388,7 +388,7 @@ fix_text(mode=repair_flagged, 床=0.0505 from typeface, 書体 3 本) → fullse
 型付きの値(点群・行列・小さな画像・region …)を JSON 封筒で **MCP に注入**したり、ハンドルの中身を
 **JSON で持ち出す**。封筒は `fullseye.to_json` / `fullseye.to_jsonable` が作る自己記述の形
 (能力ノート [`typed-results-as-json`](capabilities/typed-results-as-json.md)、例
-[`examples/typed_results_json.py`](../examples/typed_results_json.py))。
+[`examples/typed_results_json.py`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/typed_results_json.py))。
 
 ```json
 {"method": "tools/call", "params": {"name": "fullseye_import_json", "arguments": {
@@ -417,7 +417,7 @@ fix_text(mode=repair_flagged, 床=0.0505 from typeface, 書体 3 本) → fullse
 本来まっすぐな線(印刷線・建物のエッジ・定規)がレンズで曲がった**点列**だけから、Brown–Conrady
 歪み係数を推定する(チェッカーボードの対応点は不要。能力ノート
 [`estimate-lens-distortion`](capabilities/estimate-lens-distortion.md)、例
-[`examples/estimate_lens_distortion.py`](../examples/estimate_lens_distortion.py))。
+[`examples/estimate_lens_distortion.py`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/estimate_lens_distortion.py))。
 
 ```json
 {"method": "tools/call", "params": {"name": "fullseye_estimate_distortion", "arguments": {
@@ -459,7 +459,7 @@ fix_text(mode=repair_flagged, 床=0.0505 from typeface, 書体 3 本) → fullse
 「LLM が組む → 型の門 → 実行」だけでは、型は合うがもっともらしく間違った処理(照明むらを大域の
 二値化で拾う、位相を展開し忘れる、しきい値の高さで端を測る)を落とせない。この 2 つの道具は、
 シミュレーションで真値の決まる課題を作り、組んだ処理の**出力**を真値と比べて数値で採点する。
-走る一式は [`examples/mcp_task_score.py`](../examples/mcp_task_score.py)(LLM の役を手書きの処理で演じる)。
+走る一式は [`examples/mcp_task_score.py`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/mcp_task_score.py)(LLM の役を手書きの処理で演じる)。
 
 ```json
 {"name":"fullseye_make_task","arguments":{"kind":"blob_count","seed":11}}
@@ -473,7 +473,7 @@ fix_text(mode=repair_flagged, 床=0.0505 from typeface, 書体 3 本) → fullse
 | `defect_inspect` | キズの検出 | 加工目のある面の暗い打痕(image 128×128) | region | 重心の誤差 ≤ 1.5 px、面積の相対誤差 ≤ 0.30、1 − IoU ≤ 0.40 |
 | `fringe_phase` | 3-D 計測(位相シフト) | 4 歩の縞(seq<image> 4×64×96) | image / depth(連続位相、rad) | rms(大域の 2πm は許す)≤ max(0.05, 3σ) rad |
 
-* **許容範囲は事前登録。** 値と根拠は [`fullseye/mcp/task_tolerances.py`](../fullseye/mcp/task_tolerances.py)。
+* **許容範囲は事前登録。** 値と根拠は [`fullseye/mcp/task_tolerances.py`](https://github.com/furuse-kazufumi/fullseye/blob/master/fullseye/mcp/task_tolerances.py)。
   許容・指標・根拠を変えるときは、その表だけの commit を先に作り(採点の結果・合格数はまだ含めない)、
   同じ commit で `SCORING_VERSION` を上げる。その後の commit で実装と結果を足す(比較実験の事前登録)。
   キズの族の IoU(1 − IoU ≤ 0.40)はこの作法で、IoU を 1 つも測る前に登録した。
@@ -485,7 +485,7 @@ fix_text(mode=repair_flagged, 床=0.0505 from typeface, 書体 3 本) → fullse
   `hx_gen_ellipse` など)は `have:` を形のためだけに読むので、参照を辿る門は通ってしまう(画像を見ない処理で
   計数の 50 課題中 9 課題が 3 回以内に合格した)。2 段で断る: (1) 実行できる 1 入力の op を中身の違う 7 枚に
   通して出力が同じ物を機械的に洗い出した一覧
-  ([`fullseye/data/MCP_INPUT_INDEPENDENT.json`](../fullseye/data/MCP_INPUT_INDEPENDENT.json)、
+  ([`fullseye/data/MCP_INPUT_INDEPENDENT.json`](https://github.com/furuse-kazufumi/fullseye/blob/master/fullseye/data/MCP_INPUT_INDEPENDENT.json)、
   `tools/gen_mcp_input_independent.py`、既定のつまみで判定)にある op を断る。(2) 採点のたびに、同じ族・同じ
   つまみで真値の違う隠れた双子の課題で同じ処理を走らせる。最終段の出力がバイト単位で同じなら `input_independent`、
   本体が合格したのに双子の真値には合格しなければ不合格(固定の答えは真値の違う 2 つの課題の両方には合格できない)。

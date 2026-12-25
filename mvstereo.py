@@ -38,7 +38,7 @@ def _sad_volume(L, R, max_disp, window):
 
 def binocular_disparity_ms(left, right, max_disp=32, window=5, P1=5.0, P2=50.0, paths=4,
                            lr_tolerance=1.0):
-    """平行化ステレオの視差を半大域マッチングで求め、左右一致で検査して小数へ補間する。
+    """ステレオカメラの左右の画像(平行化済み)から視差を求める。距離を測る前の段。半大域マッチングで求め、左右一致で検査して小数へ補間する。
 
     左基準と右基準の視差を ``stereo.disparity_sgm`` で 1 回ずつ計算し、対応点で
     ``lr_tolerance`` より食い違う画素と参照できない左端の列を無効にする。残りの画素は SAD の
