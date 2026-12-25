@@ -48,7 +48,7 @@
     {
       "module": "backend_safe.py",
       "function": "_fmt_exc",
-      "line": 212,
+      "line": 213,
       "exception_types": [
         "Exception"
       ],
@@ -59,7 +59,7 @@
     {
       "module": "backend_safe.py",
       "function": "guard.w",
-      "line": 362,
+      "line": 383,
       "exception_types": [
         "MissingDependencyError"
       ],
@@ -70,7 +70,7 @@
     {
       "module": "backend_safe.py",
       "function": "guard.w",
-      "line": 364,
+      "line": 385,
       "exception_types": [
         "Exception"
       ],
@@ -81,7 +81,7 @@
     {
       "module": "backend_safe.py",
       "function": "_finite",
-      "line": 659,
+      "line": 680,
       "exception_types": [],
       "returned_or_assigned": "np.nan_to_num(real, nan=0.0, posinf=1.0, neginf=0.0)",
       "classification": "documented_fallback",
@@ -90,7 +90,7 @@
     {
       "module": "backend_safe.py",
       "function": "_normal_degeneracy",
-      "line": 693,
+      "line": 714,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -101,7 +101,7 @@
     {
       "module": "backend_safe.py",
       "function": "_mark_undefined_normals",
-      "line": 713,
+      "line": 734,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -112,7 +112,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_int_param",
-      "line": 749,
+      "line": 770,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -123,7 +123,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_positive_finite",
-      "line": 763,
+      "line": 784,
       "exception_types": [
         "TypeError, ValueError"
       ],
