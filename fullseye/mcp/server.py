@@ -1497,21 +1497,46 @@ def _image_result(a: dict, store: HandleStore, meta: dict, arr, st: dict, vd: di
     return tool_result(text, structured, links=links)
 
 
+def _colour_file(path: str, store: HandleStore) -> bool:
+    """画像ファイルが色を持つか(見出しだけを読む。分からなければ False)。"""
+    try:
+        from PIL import Image
+        with Image.open(store._check_path(path)) as im:
+            return im.mode in ("RGB", "RGBA", "CMYK", "YCbCr", "LAB", "HSV")
+    except Exception:  # noqa: BLE001 - 言い添えるためだけの検査
+        return False
+
+
+_GREY_NOTE = ("the file is in colour; this handle is its grey version, with which most ops compute. "
+              "For colour: fullseye_load_image(path=..., color=true)")
+
+
 def _load_image(a: dict, store: HandleStore, course=None) -> dict:
-    handle = _window_handle(a["path"], store)
+    handle = _window_handle(a["path"], store, "color" if a.get("color") else "image")
     if handle != a["path"]:                                      # path="window:before": その窓の絵
         meta, arr = store.get(handle)
         result = _image_result(a, store, meta, arr, *_describe(meta, arr))
         view = arr
     else:
-        loaded, arr, st, vd = _read_image(a, store)
-        with store.transaction():
-            meta = _commit_loaded(store, loaded)
-            result = _image_result(a, store, meta, arr, st, vd)
+        try:
+            loaded, arr, st, vd = _read_image(a, store)
+            with store.transaction():
+                meta = _commit_loaded(store, loaded)
+                result = _image_result(a, store, meta, arr, st, vd)
+        except (HandleError, ArgError) as exc:
+            if "byte limit" not in str(exc) and "exceeds limit" not in str(exc):
+                raise
+            raise ArgError("%s. This limit is for pictures to compute with: %s. To show the file to the person in full: "
+                           "fullseye_show(path=...)" % (exc, "without color=true (grey) it needs a third of it" if a.get("color")
+                                                        or a.get("force_color") else "make the picture smaller first")) from None
+        named = next((r["path"] for r in store.samples() if r["name"] == a["path"]), a["path"])
+        if not a.get("color") and not a.get("force_color") and np.ndim(arr) == 2 and _colour_file(named, store):
+            result["structuredContent"]["note"] = _GREY_NOTE
+            result["content"][0]["text"] += "\nNote: " + _GREY_NOTE
         # 人にはファイルの絵をそのまま(色、透明、16 bit)見せる。ハンドルは灰色で読んでいることがある
         view = _viewable(a["path"], arr, store) if course is not None else None
     if course is not None:
-        course.add(view, _provenance_label(meta), source=meta["handle"])
+        course.add(view, _provenance_label(meta) if handle != a["path"] else os.path.basename(str(a["path"])), source=meta["handle"])
     return result
 
 
@@ -4078,14 +4103,16 @@ def _plain_view_args(name: str, args: Any) -> Any:
     return a
 
 
-def _check_view_words(a: dict) -> None:
-    """窓の名前と場所の言葉を、計算や読み込みの前に調べる(違えば正しい言葉を添えて断る)。"""
+def _check_view_words(a: dict, computes: bool = True) -> None:
+    """窓の名前と場所の言葉を、計算や読み込みの前に調べる(違えば正しい言葉を添えて断る)。
+
+    *computes*: 処理を伴う道具。数だけの window(「9 の窓」か「9 px」か分からない)と、開いていない番号は、計算の前に断る。"""
     import fullseye_view
     import fullseye_view_place
     try:
         fullseye_view_place.parse(a.get("place"))
         if a.get("window") is not None:
-            fullseye_view.window_word(a["window"])
+            a["window"] = fullseye_view.target(a["window"], _myself()) if computes else fullseye_view.window_word(a["window"])
     except ValueError as exc:
         raise ArgError(str(exc)) from None
 
@@ -4114,6 +4141,12 @@ def _step_label(op: str, a, b, params: dict | None) -> str:
     import api
     import ops
     return api._stage_label(op, float(a), float(b)) if op in ops._BY_NAME else op
+
+
+def _provenance_file(meta: dict) -> str | None:
+    """ハンドルがファイルをそのまま読んだ物なら、その場所(人に見せる形)。"""
+    last = (meta.get("provenance") or [{}])[-1]
+    return str(last["load"]) if last.get("load") else None
 
 
 def _provenance_label(meta: dict) -> str:
@@ -4158,9 +4191,18 @@ def _with_shown(result: dict, course, store: HandleStore) -> dict:
     answer.update(_shown_facts(answer, store))
     result["content"][0]["text"] += "\n" + str(answer)
     if isinstance(structured, dict):
-        structured["shown"] = {k: answer[k] for k in ("shown", "reason", "window", "name", "steps", "left_out", "remark")
-                               if answer.get(k) is not None}
+        structured["shown"] = _shown_part(answer)
     return result
+
+
+def _shown_part(answer: dict) -> dict:
+    """答えの ``shown``: 見せた結果。どの道具でも同じ形(dict)。"""
+    part = {k: answer[k] for k in ("shown", "reason", "window", "name", "title", "steps", "dropped", "dropped_why", "remark", "covered",
+                                   "lost", "closed_by_person", "viewer") if answer.get(k) is not None}
+    if "viewer" not in part:                                    # 窓のプロセスが答えていない(画面が無い、など)
+        import fullseye_view
+        part["viewer"] = {"version": fullseye_view.version(), "kinds": list(fullseye_view.KINDS)}
+    return part
 
 
 def _tell_unseen(result: dict, store: HandleStore) -> dict:
@@ -4175,35 +4217,75 @@ def _tell_unseen(result: dict, store: HandleStore) -> dict:
     return result
 
 
-def _window_handle(value, store: HandleStore):
-    """``window:before`` / ``window:W2`` をその窓の絵のハンドルにする。ほかの値はそのまま。"""
+def _window_handle(value, store: HandleStore, want: str | None = None, said: list | None = None):
+    """``window:before`` / ``window:W2`` をその窓の絵のハンドルにする。ほかの値はそのまま。
+
+    *want* は受け手の op の入力の型。値はファイルから読んだ時と同じ(``fullseye_view.window_image``)。色の窓から灰色を作った時は
+    *said* に書く(黙って変えない)。"""
     import fullseye_view
     name = fullseye_view.source_window(value)
     if name is None:
         return value
     try:
-        array, facts = fullseye_view.window_data(name)
+        array, facts = fullseye_view.window_data(name, _myself())
+        called, colour = "%s: %s" % (facts["window"], facts["name"]), array.ndim == 3
+        turned = "%s shows a colour picture; it was computed with its grey version" % called
+        own = store._meta.get(facts.get("source"))
+        if own is not None and (want not in ("image", "color") or own["sort"] == want or own["sort"] not in ("image", "color", "rgba")
+                                or want == "color" and not colour):
+            if colour and own["sort"] == "image" and said is not None:
+                said.append(turned)
+            return own["handle"]                                # このサーバの結果: 型も来歴もそのまま
+        if want in ("image", "color", "region") and not facts.get("labels") and (colour or array.dtype.kind != "b" or want != "region"):
+            value, facts = fullseye_view.window_image(name, want, _myself(), readable=store._inside_roots)
+            if facts["grey_from_colour"] and said is not None:
+                said.append(turned)
+            return store.put(value, sort=want, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
     except (ValueError, fullseye_view.ViewError) as exc:
         raise ArgError(str(exc)) from None
-    if facts.get("source") in store._meta:
-        return facts["source"]                                  # このサーバの結果: 型も来歴もそのまま
     sort = ("labels" if facts.get("labels") else "region" if array.dtype.kind == "b" else "image" if array.ndim == 2
             else {3: "color", 4: "rgba"}.get(array.shape[2], "any"))
     return store.put(array, sort=sort, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
 
 
-def _windows_as_handles(a: dict, store: HandleStore) -> dict:
-    """引数のうちハンドルを書く所にある ``window:名前`` を、全部ハンドルに直す。"""
-    a = dict(a)
+def _input_sort(name, index: int = 0) -> str | None:
+    """op の *index* 番目の入力の型(image / color / region の時だけ。ほかと、知らない op は None)。"""
+    from fullseye.opsearch import _graph
+    edge = next((e for e in _graph()["edges"] if e["op"] == name), None)
+    sorts = (edge or {}).get("inputs") or []
+    found = sorts[index] if index < len(sorts) else None
+    return {"image2d": "image", "rgbimage": "color", "rgb": "color"}.get(found, found) if found in (
+        "image", "image2d", "color", "rgb", "rgbimage", "region") else None
+
+
+def _windows_as_handles(a: dict, store: HandleStore, name: str = "") -> tuple[dict, list]:
+    """引数のうちハンドルを書く所にある ``window:名前`` を、全部ハンドルに直す。返り値は (引数, 言い添える文)。
+
+    結果を見せる呼び出しで、元の絵が 1 つの窓だけから来て、行き先を書いていなければ、結果はその窓に出す。"""
+    import fullseye_view
+    a, said = dict(a), []
+    stages = [s for s in a.get("stages") or () if isinstance(s, dict)] if isinstance(a.get("stages"), list) else []
+    if name in _SHOWING_TOOLS | {"fullseye_show"}:
+        values = [a.get("handle"), a.get("path"), *(a["bindings"].values() if isinstance(a.get("bindings"), dict) else ()),
+                  *(v for s in stages if isinstance(s.get("inputs"), list) for v in s["inputs"])]
+        sources = {s for s in map(fullseye_view.source_window, values) if s}
+        shows = name == "fullseye_show" or a.get("show") or any(s.get("op") == "show_image" for s in stages) or a.get("op") == "show_image"
+        if len(sources) == 1 and shows and not a.get("window") and not a.get("place") and not a.get("screen") and not a.get("dry_run"):
+            try:
+                a["window"] = fullseye_view.target("window:" + sources.pop(), _myself(), must=True)
+            except ValueError as exc:
+                raise ArgError(str(exc)) from None
+    first = stages[0].get("op") if stages else a.get("op")
+    want = _input_sort(first) if name in ("fullseye_apply", "fullseye_pipeline") else None
     for key in ("handle", "template_handle"):
         if key in a:
-            a[key] = _window_handle(a[key], store)
+            a[key] = _window_handle(a[key], store, want if key == "handle" else "image", said)
     if isinstance(a.get("bindings"), dict):
-        a["bindings"] = {k: _window_handle(v, store) for k, v in a["bindings"].items()}
-    if isinstance(a.get("stages"), list):
-        a["stages"] = [dict(s, inputs=[_window_handle(v, store) for v in s["inputs"]])
+        a["bindings"] = {k: _window_handle(v, store, k if k in ("image", "color", "region") else want, said) for k, v in a["bindings"].items()}
+    if stages:
+        a["stages"] = [dict(s, inputs=[_window_handle(v, store, _input_sort(s.get("op"), i), said) for i, v in enumerate(s["inputs"])])
                        if isinstance(s, dict) and isinstance(s.get("inputs"), list) else s for s in a["stages"]]
-    return a
+    return a, list(dict.fromkeys(said))
 
 
 def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
@@ -4214,17 +4296,17 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
     if path is None and handle is not None and not handle.startswith(PREFIX):
         handle, path = None, handle                             # 小さい模型は handle と path を取り違える
     elif handle is None and path is not None:
-        path = _window_handle(path, store)
+        path = _window_handle(path, store, "any")
         if path.startswith(PREFIX):
             handle, path = path, None
     if (handle is None) == (path is None):
         last = next(reversed(store._meta), None)
         raise ArgError("fullseye_show needs %s: handle (a result) or path (an image file)%s" % (
             "one of the two" if handle is None else "only one of the two", ". The last result is %s" % last if last else ""))
-    _check_view_words(a)
+    _check_view_words(a, computes=False)
+    note = ""
     if path is not None:
-        meta = store.load(path, color=True)
-        value = _viewable(path, store.get(meta["handle"])[1], store)
+        return _show_file(a, path, store, max_structured_bytes)
     else:
         meta, value = store.get(handle)
         rank = fullseye_view.picture_rank(value)
@@ -4234,14 +4316,55 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
     try:
         answer = fullseye_view.show(
             value, title=a.get("title") or None, label=_provenance_label(meta), labels=meta["sort"] in _LABEL_SORTS,
-            source=meta["handle"], server=_myself(), **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area")})
+            source=meta["handle"], file=_provenance_file(meta), server=_myself(),
+            **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area")})
     except (TypeError, ValueError) as exc:
         raise ArgError(str(exc)) from None
-    if not answer.get("shown"):
+    return _show_result(answer, meta, note, store, max_structured_bytes)
+
+
+def _show_file(a: dict, path: str, store: HandleStore, max_structured_bytes: int | None) -> dict:
+    """画像ファイルをそのまま(色、16 bit、透明も)窓に出し、計算に使う灰色のハンドルを添える。
+
+    見せられる大きさは Python の ``fullseye.show`` と同じ。計算用の置き場の上限を超える絵はハンドルを作らず、そう書く。"""
+    import fullseye_view
+    path = next((r["path"] for r in store.samples() if r["name"] == path), path)
+    real = store._check_path(path)
+    meta, note, value = None, "", None
+    try:
+        meta = store.load(path)
+    except HandleError as exc:
+        note = ("There is no handle for computing: %s. The window shows the whole file; to compute, make the picture smaller first" % exc)
+    try:
+        value = fullseye_view.pack(real)
+    except Exception as exc:  # noqa: BLE001 - 計算用の読み手だけが読める形式もある
+        if meta is None:
+            raise ArgError("読めない画像: %s(%s)" % (store.display_path(real), store.safe_exception_detail(exc))) from None
+        value = store.get(meta["handle"])[1]
+    if meta is not None and meta["sort"] == "image" and isinstance(value, dict) and value["arrays"][0].ndim == 3:
+        note = "The window shows it in colour; " + _GREY_NOTE.replace("the file is in colour; this handle", "this handle")
+    try:
+        answer = fullseye_view.show(
+            value, title=a.get("title") or None, label=os.path.basename(path), source=meta["handle"] if meta else None,
+            file=store.display_path(real), server=_myself(), **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area")})
+    except (TypeError, ValueError) as exc:
+        raise ArgError(str(exc)) from None
+    return _show_result(answer, meta, note, store, max_structured_bytes)
+
+
+def _show_result(answer, meta: dict | None, note: str, store: HandleStore, max_structured_bytes: int | None) -> dict:
+    """fullseye_show の答え。``structuredContent.shown`` は、ほかの道具と同じ dict。"""
+    if not answer.get("shown") and meta:
         answer["hint"] = 'fullseye_inspect(handle="%s", vision="thumb") gives a small PNG' % meta["handle"]
     answer.update(_shown_facts(answer, store))
-    text = "%s\nhandle=%s  sort=%s" % (answer, meta["handle"], meta["sort"])
-    return tool_result(text, {**answer, "handle": meta["handle"], "sort": meta["sort"]}, max_structured_bytes=max_structured_bytes)
+    text = str(answer) + ("\n%s." % note if note else "")
+    structured = {"shown": _shown_part(answer), **{k: answer[k] for k in ("windows", "client", "picture", "type", "file") if k in answer}}
+    if note:
+        structured["note"] = note
+    if meta:
+        text += "\nhandle=%s  sort=%s" % (meta["handle"], meta["sort"])
+        structured.update(handle=meta["handle"], sort=meta["sort"])
+    return tool_result(text, structured, max_structured_bytes=max_structured_bytes)
 
 
 def _save_path(path: str | None, store: HandleStore) -> str:
@@ -5021,6 +5144,16 @@ def _write_viewer(a: dict, store: HandleStore) -> dict:
                        links=[_file_link(path, os.path.basename(path), "text/html", "自己完結の HTML ビューア")])
 
 
+def _refuse_swapped(a: dict) -> None:
+    """op と handle を取り違えた呼び出しに、直した書き方を言う(ハンドルでも window:名前 でも)。"""
+    import fullseye_view
+    from .handles import PREFIX
+    op, handle = a.get("op"), a.get("handle")
+    if isinstance(op, str) and isinstance(handle, str) and (op.startswith(PREFIX) or fullseye_view.source_window(op) is not None) and not (
+            handle.startswith(PREFIX) or fullseye_view.source_window(handle) is not None):
+        raise ArgError("op and handle look swapped: fullseye_apply(op=%s, handle=%s)" % (_json_value(handle), _json_value(op)))
+
+
 def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = None, *,
               max_structured_bytes: int | None = None) -> dict:
     """tool 本体。引数違反は ArgError(= -32602)、実行の失敗は isError の結果。"""
@@ -5033,7 +5166,9 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                        % (name, profile))
     a = _validate(TOOLS[name]["inputSchema"], _plain_view_args(name, args) if args is not None else {})
     store = store if store is not None else HandleStore()
-    a = _windows_as_handles(a, store)
+    if name == "fullseye_apply":
+        _refuse_swapped(a)
+    a, said = _windows_as_handles(a, store, name)
     if name in ("fullseye_plan", "fullseye_describe", "fullseye_choose"):
         from fullseye.opsearch import plan, describe, choose
         if name == "fullseye_plan":
@@ -5380,7 +5515,12 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                 result = _apply(a, cat, store, max_structured_bytes=max_structured_bytes, course=course)
             else:
                 result = _pipeline(a, cat, store, max_structured_bytes=max_structured_bytes, course=course)
-            return _tell_unseen(result, store) if course is None else _with_shown(result, course, store)
+            result = _tell_unseen(result, store) if course is None else _with_shown(result, course, store)
+            if said:
+                result["content"][0]["text"] += "\nNote: %s." % "; ".join(said)
+                if isinstance(result.get("structuredContent"), dict):
+                    result["structuredContent"]["input_note"] = "; ".join(said)
+            return result
         if name == "fullseye_show":
             return _show(a, store, max_structured_bytes)
         if name == "fullseye_windows":

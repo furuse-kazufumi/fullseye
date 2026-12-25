@@ -1894,11 +1894,22 @@ def _course(show):
 
 
 def _stage_label(name, a, b) -> str:
-    """``"threshold a=0.6"``: a stage with the knobs that it uses, for the strip of steps in the window."""
+    """``"median 9 px (a=0.8)"``: a stage with the knobs that it uses, for the title of the window and the strip of steps.
+
+    The value in real units comes from the table that Studio shows (``param_specs``); an op that is not in it keeps ``a=0.6``."""
+    import param_specs
     knobs = knob_summary(name) or {}
     used = [("a", a)] if knobs.get("a", "continuous") != "unused" else []
     used += [("b", b)] if knobs.get("b", True) else []
-    return " ".join([str(name)] + ["%s=%.3g" % (k, v) for k, v in used])
+    specs, words = param_specs.spec_for(name, seeded=False), [str(name)]
+    for letter, value in used:
+        spec, raw = specs[letter], "%s=%.3g" % (letter, value)
+        if spec.get("kind") == "unused" or spec.get("kind") == "choice" and letter == "b" and value == 0.5:
+            continue                                      # what to do at the border, left as it is, says nothing about the picture
+        if name in param_specs.PARAM_SPECS:
+            raw = "%s (%s)" % (param_specs.format_display(spec, float(value)), raw)
+        words.append(raw)
+    return " ".join(words)
 
 
 def _show_stage(value, course, label):
@@ -3387,7 +3398,7 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
 def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
                       allow_nonfinite):
     """既存の apply 本体 / The pre-existing unrecorded apply implementation."""
-    if name == _SHOW:                              # shows its picture and hands it on: nothing is computed
+    if isinstance(name, str) and name == _SHOW:                              # shows its picture and hands it on: nothing is computed
         return _show_stage(image, None, "")
     decision = _decide(device, (name,), getattr(image, "shape", None), 1)
     _DECISION.value = decision
@@ -3474,6 +3485,16 @@ def _check_call_args(image, name, a, b, policy):
                 % (image, type(name).__name__, image))
         raise TypeError("fullseye.apply(image, name, a, b): name must be str, got %s"
                         % type(name).__name__)
+    if isinstance(image, str):
+        from fullseye_view import source_window
+        for text, other in ((name, image), (image, name)):    # "window:main" stands for a picture, but apply takes the picture itself
+            if source_window(text) is not None and find_op(other) is not None:
+                raise TypeError("fullseye.apply(image, name, a, b): %s%r is the name of a window, not a picture: "
+                                "fullseye.apply(fullseye.read_image(%r), %r, a, b)"
+                                % ("arguments look swapped, and " if text is name else "", text, text, other))
+        if "fullseye://" in (image[:11], str(name)[:11]):
+            raise TypeError("fullseye.apply(image, name, a, b) takes the picture itself: a handle (%s) belongs to the MCP server, "
+                            "fullseye_apply(op=..., handle=...)" % (image if image.startswith("fullseye://") else name))
     if image is None:
         raise TypeError("fullseye.apply(%r): image is None; pass a float64 array in [0,1]" % name)
     out = []
@@ -4304,11 +4325,18 @@ def read_image(path: str, sort: str = "image"):
     a missing file is ``FileNotFoundError``, a directory ``IsADirectoryError``, an undecodable file
     ``ValueError``; 16-bit rasters keep their depth (divided by 65535).
 
+    ``read_image("window:main")`` gives the picture that this window shows (:func:`fullseye.windows`), with the
+    same numbers as from its file. A colour picture becomes grey unless ``sort="color"`` is asked for, as with files.
+
     ★2026-09-20(GenSpark 第 18 報 N78): 以前は cv2.imread の None を全部 FileNotFoundError にしていた
     (ディレクトリも壊れたファイルも「無い」と言っていた)。
     """
     import imgio
-    g = imgio.load(path, color=(sort == "color"))
+    if isinstance(path, str) and path[:8].lower().startswith("window:"):
+        from fullseye_view import source_window, window_image
+        g = window_image(source_window(path), "color" if sort == "color" else "image")[0]
+    else:
+        g = imgio.load(path, color=(sort == "color"))
     if sort == "region":
         return (np.asarray(g, np.float64) > 0.5).astype(np.float64)
     return np.asarray(g, np.float64)

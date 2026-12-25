@@ -166,19 +166,18 @@ def _imread_pil(path, sort):
 
 def _from_window(path, sort):
     """``window:before`` as an input: the picture that this window shows (:func:`fullseye.windows`). ``None`` for a file."""
-    from fullseye_view import ViewError, source_window, window_data
+    from fullseye_view import ViewError, source_window, window_image
     name = source_window(path)
     if name is None:
         return None
-    import imgio
     try:
-        v = _to01_by_dtype(window_data(name)[0])
+        v, facts = window_image(name, sort if sort in ("color", "region") else "image")
     except (ValueError, OSError, ViewError) as exc:
         raise SystemExit("cannot read %s: %s" % (path, exc)) from None
-    if sort == "color":
-        return np.repeat(v[:, :, None], 3, axis=2) if v.ndim == 2 else v[:, :, :3]
-    g = v if v.ndim == 2 else imgio.ensure_gray(v[:, :, :3])
-    return (g > 0.5).astype(np.float64) if sort == "region" else g
+    if facts["grey_from_colour"]:
+        print("%s: %s shows a colour picture; this op computes with grey, so its grey version is used" % (facts["window"], facts["name"]),
+              file=sys.stderr)
+    return v
 
 
 def _imread(path, sort):
@@ -262,18 +261,21 @@ def _course(a, title=None):
 
     ``window:NAME`` as the output, and ``--window`` / ``--place`` / ``--screen``, mean ``--show`` too.
     """
-    from fullseye_view import Steps, ViewError, good_name, source_window, window_number
-    target = source_window(a.out) if a.out else None
-    if target is not None:
-        a.window, a.out = a.window or target, None
+    from fullseye_view import Steps, ViewError, source_window, target
+    out = source_window(a.out) if a.out else None
+    if out is not None:
+        a.window, a.out = a.window or out, None
     elif not (a.show or a.window or a.place or a.screen):
         return None
     try:
-        if a.window and window_number(a.window) is None:
-            good_name(a.window)
         if a.place:
             from fullseye_view_place import parse
             parse(a.place)
+        sources = {source_window(p) for p in (a.inp, getattr(a, "input2", None)) if p} - {None}
+        if not (a.window or a.place or a.screen) and len(sources) == 1:      # what comes from one window goes back into it
+            a.window = target("window:" + sources.pop(), must=True)
+        else:
+            a.window = target(a.window)
         return Steps(a.show or "result", title=title, window=a.window, place=a.place, screen=a.screen)
     except (ValueError, ViewError) as exc:
         a.usage_error(str(exc))
