@@ -494,10 +494,20 @@ _UNIT_BY_NAME = {"nm": "nm", "wavelength": "nm", "um": "µm", "mm": "mm",
                  "deg": "°", "angle": "°", "px": "px"}
 
 
+#: Words of a parameter name that are a unit: ``mm_per_px`` is mm/px, ``k_n_per_mm`` is N/mm.
+_UNIT_WORDS = {"um": "µm", "nm": "nm", "mm": "mm", "cm": "cm", "m": "m", "deg": "°", "px": "px", "hz": "Hz", "ms": "ms", "s": "s",
+               "n": "N", "e": "e-", "cycles": "cycles", "db": "dB"}
+
+
 def _unit_for(param: str):
     exact = _UNIT_BY_NAME.get(param)
     if exact:
         return exact
+    # ★2026-12-25: a quotient has the unit "numerator/denominator". The rule by the end of the name gave mm_per_px the unit "px" and
+    #   k_n_per_mm "1/mm", and a scale read as pixels is a wrong measurement. An unknown numerator (sigma_per_mm) is a pure "per".
+    above, per, below = param.rpartition("_per_")
+    if per and below in _UNIT_WORDS:
+        return "%s/%s" % (_UNIT_WORDS.get(above.rsplit("_", 1)[-1], "1"), _UNIT_WORDS[below])
     # ★ 最長一致。短い順に見ると `sigma_per_mm` が `_mm` に当たって "mm" になる
     #    (実際は 1/mm)。単位を間違えると UI の数字が黙って別物になる。
     for suffix, unit in sorted(_UNIT_BY_SUFFIX, key=lambda kv: -len(kv[0])):
@@ -1622,6 +1632,12 @@ def find(query: str, limit: int = 20) -> list[dict]:
                 continue
         hits.append({"op": fname, "ledger": "facade", "module": getattr(fobj, "__module__", None),
                      "category": "facade", "doc": doc, "call": "fullseye.%s(...)" % fname, "score": score})
+    if not any(hit["op"].casefold() == q for hit in hits):          # 18 public functions are not in ``fullseye.__all__``
+        from fullseye.taskwords import public_function
+        found = public_function(str(query).strip())
+        if found is not None:
+            hits.append({"op": str(query).strip(), "ledger": "facade", "module": "fullseye", "category": "facade", "doc": found[1],
+                         "call": "fullseye.%s(...)" % str(query).strip(), "score": 100})
     # "結果を見せて", "save the image", "close the window": asked for as a whole, the function for the screen or the file comes first.
     # 見せる・読む・保存する・窓を閉じる、と全体が読める問いだけ。ほかの問いの点は変えない。
     import fullseye_view_words

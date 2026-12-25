@@ -537,7 +537,7 @@ def search_grouped(query: str, current_value: Any = None, current_sort: Optional
         row_idx = _row_of(hit["name"])
         first, rest = _first_sort(hit["in_sort"])
         entry = {
-            "name": hit["name"], "label": _label(hit), "in_sort": hit["in_sort"], "out_sort": hit["out_sort"],
+            "name": hit["name"], "label": ("Python only: " if hit.get("kind") == "function" else "") + _label(hit), "in_sort": hit["in_sort"], "out_sort": hit["out_sort"],
             "score": hit["score"], "why": _why(query, row_idx) if row_idx else [], "tier": _tier(hit["name"]),
             "fit": "unknown", "bridge": [], "extra_inputs": rest, "_rank": rank,
         }
