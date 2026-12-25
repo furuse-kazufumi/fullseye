@@ -147,6 +147,7 @@ _EVENT_MAX = 256
 _EVENTS = deque(maxlen=_EVENT_MAX)  # bounded ring, oldest first (O(1) append, drops the oldest)
 _COUNTS: dict = {}                  # name -> number of fallbacks since clear
 _WARNED: set = set()                # names that already emitted their one warning
+_NOTICED: set = set()               # names that already emitted their one notice (see ``notice``)
 _SEQ = 0                            # monotonically increasing event counter (never reset)
 _DROPPED = 0                        # events evicted from the ring since the last clear (N158)
 _TL = threading.local()             # .op = name the facade is currently running
@@ -224,7 +225,7 @@ def current_op(name):
         _TL.op = prev
 
 
-def record(name, exc, out_sort=None, source: str = "op") -> dict:
+def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict:
     """Append one fallback event to the ledger and emit the once-per-name warning.
 
     *name* may be None: then the op the facade is currently running (``current_op``)
@@ -232,7 +233,8 @@ def record(name, exc, out_sort=None, source: str = "op") -> dict:
     raised), ``"gpu"`` (an accelerated path failed and the CPU op ran instead),
     ``"import"`` (a whole backend module failed to import at registry build),
     ``"input"`` (the facade was handed an array that does not match the op's
-    declared input sort).
+    declared input sort).  *slot* gives a kind of event its own once-per-name warning,
+    so that it neither hides nor is hidden by the warning of another kind.
     """
     global _SEQ
     key = str(name if name is not None else getattr(_TL, "op", None) or "?")
@@ -248,9 +250,10 @@ def record(name, exc, out_sort=None, source: str = "op") -> dict:
             _DROPPED += 1
         _EVENTS.append(ev)
         _COUNTS[key] = _COUNTS.get(key, 0) + 1
-        first = key not in _WARNED
+        once = (key, slot) if slot else key
+        first = once not in _WARNED
         if first:
-            _WARNED.add(key)
+            _WARNED.add(once)
     if first and _WARN_ONCE and not getattr(_TL, "quiet", False):
         if _is_dtype_conversion(ev["error"]):
             # ★2026-11-11(外部ユーザー指摘): uint8 を渡す(最も普通の入力)だけで「degraded to a fallback」と
@@ -261,11 +264,6 @@ def record(name, exc, out_sort=None, source: str = "op") -> dict:
                           "or use fullseye.apply(img, %r, on_error='raise') to refuse integer input."
                           % (key, ev["error"].split("dtype_converted:", 1)[1].strip(), key),
                           FullseyeFallbackWarning, stacklevel=3)
-        elif CHANNEL_NOTICE in str(ev["error"]):
-            # on_error='raise' はこの op を止めない(1.3.x)。下の文面はそれを勧めるので使わない。
-            warnings.warn("fullseye: %r mixes the colour channels of its input (%s). Further calls "
-                          "of this op are counted silently - see fullseye.fallbacks()."
-                          % (key, ev["error"]), FullseyeFallbackWarning, stacklevel=3)
         else:
             warnings.warn("fullseye: %r degraded to a fallback (%s; %s). Further fallbacks "
                           "of this op are counted silently - see fullseye.fallbacks() or "
@@ -274,9 +272,21 @@ def record(name, exc, out_sort=None, source: str = "op") -> dict:
     return ev
 
 
-#: Part of the text of the colour-channel notice that ``on_error='raise'`` does not refuse yet
-#: (``api._CHANNEL_WARN_ONLY_OPS``). :func:`record` picks the wording of the warning by it.
-CHANNEL_NOTICE = "fullseye 2.0.0 will refuse it"
+def notice(name, text) -> None:
+    """Warn once per *name* about an input whose result is NOT a fallback.
+
+    Nothing goes into the ledger: ``fallbacks()``, ``events_since`` and everything that
+    reads them (MCP ``degraded`` / ``escalate``, the Studio FALLBACK mark, the stage cache)
+    mean "the op did not compute its answer", which is not the case here. The warning has
+    its own once-per-name slot, so it never uses up the one of :func:`record`.
+    ``FULLSEYE_QUIET_FALLBACK`` silences it; ``clear_fallbacks(reset_warnings=True)`` re-arms it.
+    """
+    key = str(name)
+    with _LEDGER_LOCK:
+        first = key not in _NOTICED
+        _NOTICED.add(key)
+    if first and _WARN_ONCE:
+        warnings.warn("fullseye: %r: %s" % (key, text), FullseyeFallbackWarning, stacklevel=3)
 
 
 def _is_dtype_conversion(error) -> bool:
@@ -332,6 +342,7 @@ def clear_fallbacks(reset_warnings: bool = False) -> None:
         _DROPPED = 0
         if reset_warnings:
             _WARNED.clear()
+            _NOTICED.clear()
 
 
 def mark() -> int:

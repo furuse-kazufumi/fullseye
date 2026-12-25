@@ -2528,15 +2528,16 @@ _CHANNEL_UNSAFE_REGION_OPS = frozenset((
     "xsitk_signed_maurer_dist", "xsk2_isotropic_close", "xsp_chamfer_dist",
 ))
 
-# 1.3.3 で見つかった 121 本(image 77 / region 44)。89 本の探針は B を変えて R を見て
+# 1.3.3 で見つかった 122 本(image 78 / region 44)。89 本の探針は B を変えて R を見て
 # いた。間に G が挟まるので、幅 3 のカーネル(sobel_amp など)の漏れは R まで届かない。
 # 入力も 1 種類で、形が変わる 370 本は見ていなかった。1.3.3 の探針は 3 本の色を 1 本ずつ
 # 変えて残りの 2 本を見る。変える側は画素を並べ替えるだけなので min/max・平均・
 # ヒストグラムは動かず、配列全体の統計だけで色がつながる op は一覧に入らない
-# (tests/test_channel_axis.py が全 op を毎回測る)。
+# (tests/test_channel_axis.py が全 op を RGB と RGBA で毎回測る)。
 #
 # 1.3.x では**警告だけ**。1.3.2 で動いた呼び出しを止めないため、`on_error="raise"` でも
-# 数値をそのまま返す。拒否するのは `extra_checks="on"` だけ。
+# 数値をそのまま返す。拒否するのは `extra_checks="on"` だけ。結果は本物なので、劣化台帳には
+# 載せない(`backend_safe.notice`)。MCP の degraded / escalate も 1.3.2 と同じ。
 _CHANNEL_WARN_ONLY_OPS = frozenset((
     # ---- image ----
     # 1.3.3: 近傍・連結成分・立体の処理が隣の色へ届く(出力は (H,W,C) のまま)。
@@ -2562,7 +2563,7 @@ _CHANNEL_WARN_ONLY_OPS = frozenset((
     # 1.3.3: 数を 1 つ返す特徴量。色軸を空間軸として読むか、別の色のエッジを組にする。
     "estimate_noise", "fractal_dimension", "hx_estimate_tilt_zc", "hx_fuzzy_measure_pairs",
     "xmh_pftas", "xsk3_estimate_sigma", "xsk_blob_dog", "xsk_blob_log",
-    "xwt_detail_energy", "xwt_packet_entropy",
+    "xwt_detail_energy", "xwt_packet_entropy", "sk_blur_effect",
     # ---- region ----
     # 1.3.3: 近傍・連結成分・立体の処理が隣の色へ届く(出力は (H,W,C) のまま)。
     "boundary", "dist_transform_abs", "erosion_seq", "fill_holes",
@@ -2581,7 +2582,7 @@ _CHANNEL_WARN_ONLY_OPS = frozenset((
     "r2_runlength_features", "r3_region_features", "r3_runlength_distribution", "sk_euler",
 ))
 
-#: 色を跨ぐ op の全部(89 + 121 = 210 本)。
+#: 色を跨ぐ op の全部(89 + 122 = 211 本)。
 _CHANNEL_UNSAFE_OPS = _CHANNEL_UNSAFE_IMAGE_OPS | _CHANNEL_UNSAFE_REGION_OPS | _CHANNEL_WARN_ONLY_OPS
 
 #: そのうち ``on_error="raise"`` が拒否する op。2.0.0 ではこの 1 行を ``= _CHANNEL_UNSAFE_OPS`` にする。
@@ -2591,7 +2592,7 @@ _CHANNEL_REFUSED_BY_RAISE = _CHANNEL_UNSAFE_OPS - _CHANNEL_WARN_ONLY_OPS
 def _check_channel_axis(v, op):
     """Return the RGB/RGBA channel-axis error for an unsafe 2-D op, else ``None``.
 
-    The default policy records this as a once-per-op
+    The default policy emits a once-per-op
     :class:`FullseyeFallbackWarning` and preserves the historical numeric result.
     ``extra_checks='on'`` refuses it at the input boundary, and so does
     ``on_error='raise'`` for the ops in ``_CHANNEL_REFUSED_BY_RAISE``; the others
@@ -2612,7 +2613,7 @@ def _check_channel_axis(v, op):
            "extra_checks='on' or on_error='raise' refuses this input."
            if op.name in _CHANNEL_REFUSED_BY_RAISE else
            "The numeric result is unchanged and this warning appears once per op; "
-           "extra_checks='on' refuses this input, and %s." % _bs.CHANNEL_NOTICE))
+           "extra_checks='on' refuses this input, and fullseye 2.0.0 will refuse it."))
 
 
 def _check_input_sort(v, op):
@@ -2808,7 +2809,13 @@ def _guard_input(v, op, policy):
             or (_fssys().get_system("extra_checks") == "on"
                 and (channel_axis is not None or volume_axis is not None or color_axis is not None))):
         raise err
-    _bs.record(op.name, err, op.out_sort, source="input")
+    if warn_only:
+        # 結果は本物なので劣化台帳には載せない。 / The result is real, so this is not a fallback.
+        _bs.notice(op.name, str(err))
+        return
+    # 色軸の警告は専用の枠: 型変換や本当の劣化の 1 回きりの警告を使い切らない(逆も同じ)。
+    _bs.record(op.name, err, op.out_sort, source="input",
+               slot="channel_axis" if err is channel_axis else "")
 
 
 # ---- integer input: fail-closed instead of silently wrong -------------------- #

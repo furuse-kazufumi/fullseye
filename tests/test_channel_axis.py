@@ -26,7 +26,7 @@
 rgbimage 2 / video 2。**volume・color・rgbimage・video は 3-D を受けるのが
 仕様なので正しい**。image と region の **89 本が不具合**とされました。
 
-## その探針の漏れ(1.3.3 で 121 本を足して 210 本)
+## その探針の漏れ(1.3.3 で 122 本を足して 211 本)
 
 B を変えて R を見る形では、間に G が挟まります。幅 3 のカーネルは隣の色までしか
 届かないので、`sobel_amp` などの漏れは R に出ませんでした。入力も 1 種類で、
@@ -40,6 +40,11 @@ B を変えて R を見る形では、間に G が挟まります。幅 3 のカ
   正規化やしきい値だけで色がつながる op は掛からない。
 * 出力が (H,W,C) でない op は、灰色の平均を渡した結果と同じか、全部の値を混ぜて
   並べ替えても変わらない(=統計)なら色を空間軸として読んでいない。
+* RGB と RGBA の両方で測る(`sk_blur_effect` は RGB では例外、RGBA でだけ答えを返す)。
+
+**この掃引では見えない一覧の op が 3 本ある**: `sk_clear_border`(二値の絵とつまみの
+組合せが要る)、`sk_slic`(つまみ 0.1 / 0.9 で出る)、`macro_binarize`(カラーでは例外)。
+一覧から外れても `test_no_unlisted_operator_crosses_the_colour_channels` は気づかない。
 
 ## いまの扱い(既定の数値は 1 つも変えていない)
 
@@ -48,9 +53,9 @@ B を変えて R を見る形では、間に G が挟まります。幅 3 のカ
 最大で割って**チャネル間の比を壊します**(灰色エッジ法の角度誤差が自前
 Sobel 1.03 度 → 画像ごと 4.17 度 → ch ごと 27.86 度、ゼロ点 29.14 度)。
 
-既定は数値を変えず、`FullseyeFallbackWarning` を op ごとに 1 回だけ出して台帳に
-記録する。`extra_checks="on"` では入口で拒否する。`on_error="raise"` は 1.2.0 からの
-89 本だけを拒否し、1.3.3 で足した 121 本(`_CHANNEL_WARN_ONLY_OPS`)は警告だけで
+既定は数値を変えず、`FullseyeFallbackWarning` を op ごとに 1 回だけ出す(89 本は
+劣化台帳にも記録する)。`extra_checks="on"` では入口で拒否する。`on_error="raise"` は 1.2.0 からの
+89 本だけを拒否し、1.3.3 で足した 122 本(`_CHANNEL_WARN_ONLY_OPS`)は警告だけで
 1.3.2 と同じ数値を返す。2.0 では既定も拒否へ切り替える予定。選択肢と測定値は
 `docs/KNOWN_ISSUES.md` §34。
 """
@@ -103,6 +108,8 @@ _CROSSING_ON_PURPOSE = {
     "xcv3_agast_count": "OpenCV がカラーを灰色に直してから数える",
     "xcv3_brisk_count": "OpenCV がカラーを灰色に直してから数える",
     "xcv3_sift_count": "OpenCV がカラーを灰色に直してから数える",
+    "xsk3_is_low_contrast": "skimage がカラーを灰色に直してから判定する",
+    "img_to_monogenic": "灰色の平均から四元数の画像 (H,W,4) を作る。RGBA と形が同じだけ",
     # 既定のつまみでは色ごとに正しい
     "mirror_image": "a >= 0.67 のときだけ転置で色軸が動く。左右・上下の反転は色ごとに正しい",
     "mirror_region": "a >= 0.67 のときだけ転置で色軸が動く。左右・上下の反転は色ごとに正しい",
@@ -165,6 +172,13 @@ def _agree(x, y):
     return bool(np.allclose(x, y, rtol=1e-9, atol=1e-9, equal_nan=True))
 
 
+def _with_alpha(rgb):
+    """4 本目も中身のある (H,W,4)。赤の上下反転を使い、上の固定領域は色と同じにする。"""
+    alpha = rgb[..., 0].copy()
+    alpha[12:] = alpha[12:][::-1]
+    return np.concatenate([rgb, alpha[..., None]], -1)
+
+
 def _crosses_channels(name, kinds=("noise", "smooth", "blobsgray", "binary", "blobs")):
     """色軸が空間軸として読まれた最初の証拠を文で返す。無ければ ``None``。
 
@@ -181,22 +195,23 @@ def _first_crossing(name, kinds):
         np.random.seed(0)
         return fs.apply(x.copy(), name, a, b, on_error="raise")
 
-    for kind in kinds:
-        rgb = _probe_image(kind)
+    for kind, alpha in ((k, w) for w in (False, True) for k in kinds):
+        rgb = _with_alpha(_probe_image(kind)) if alpha else _probe_image(kind)
+        kind = kind + ("/RGBA" if alpha else "/RGB")
         for a, b in _PROBE_KNOBS:
             try:
                 base = run(rgb, a, b)
                 if not _agree(base, run(rgb, a, b)):
                     continue                             # 乱数の op は比べられない
                 if isinstance(base, np.ndarray) and base.shape == rgb.shape:
-                    for c in range(3):
-                        rest = [i for i in range(3) if i != c]
+                    for c in range(rgb.shape[-1]):
+                        rest = [i for i in range(rgb.shape[-1]) if i != c]
                         for shuffle in (True, False):
                             other = run(_rearranged(rgb, c, shuffle), a, b)
                             if not _agree(base[..., rest], other[..., rest]):
                                 return "%s a=%g b=%g: channel %d moved the others" % (kind, a, b, c)
                     continue
-                if _agree(base, run(rgb.mean(-1), a, b)):
+                if any(_agree(base, run(g, a, b)) for g in (rgb.mean(-1), rgb[..., :3].mean(-1))):
                     continue
                 order = np.random.default_rng(0).permutation(rgb.size)
                 if not _agree(base, run(rgb.ravel()[order].reshape(rgb.shape), a, b)):
@@ -259,11 +274,11 @@ def test_raise_policy_refuses_a_colour_image(name):
 
 @pytest.mark.parametrize("name", _LEAKY_SAMPLE)
 def test_default_policy_still_returns_and_records(name):
-    """既定では**従来どおり動く**(既存の数値を変えない)が、台帳に残ること。"""
+    """既定では従来どおり動く。89 本は台帳に残り、122 本は劣化ではないので残らない。"""
     fs.clear_fallbacks()
     out = np.asarray(fs.apply(_color(), name))
     assert out.shape[:2] == (16, 16), out.shape
-    assert name in fs.fallback_counts(), "%s: 記録されていない" % name
+    assert (name in fs.fallback_counts()) == (name not in api._CHANNEL_WARN_ONLY_OPS)
 
 
 def test_default_rgb_warning_is_once_and_keeps_the_historical_numbers():
@@ -408,9 +423,9 @@ def test_the_probe_sees_what_the_first_one_missed(name):
 
 
 def test_the_two_groups_of_the_list():
-    """89 本は raise で拒否、121 本は 1.3.x では警告だけ。"""
+    """89 本は raise で拒否、122 本は 1.3.x では警告だけ。"""
     old = api._CHANNEL_UNSAFE_IMAGE_OPS | api._CHANNEL_UNSAFE_REGION_OPS
-    assert (len(old), len(api._CHANNEL_WARN_ONLY_OPS)) == (89, 121)
+    assert (len(old), len(api._CHANNEL_WARN_ONLY_OPS)) == (89, 122)
     assert not old & api._CHANNEL_WARN_ONLY_OPS
     assert api._CHANNEL_REFUSED_BY_RAISE == old
 
@@ -418,7 +433,7 @@ def test_the_two_groups_of_the_list():
 @pytest.mark.parametrize("channels", [3, 4])
 @pytest.mark.parametrize("name", sorted(api._CHANNEL_WARN_ONLY_OPS))
 def test_later_ops_only_warn_under_raise(name, channels, monkeypatch):
-    """121 本: raise でも一覧に無いときと同じ結果、警告は 1 回、拒否は extra_checks だけ。"""
+    """122 本: raise でも一覧に無いときと同じ結果、警告は 1 回、拒否は extra_checks だけ。"""
     if api.find_op(name) is None:
         pytest.skip("%s needs an optional backend" % name)
     x = _probe_image("blobsgray")
@@ -452,6 +467,66 @@ def test_later_ops_only_warn_under_raise(name, channels, monkeypatch):
         fs.apply(x, name)
 
 
+def _messages(*calls):
+    """各呼び出しが出した FullseyeFallbackWarning の文。最初に警告の枠を空にする。"""
+    fs.clear_fallbacks(reset_warnings=True)
+    out = []
+    for call in calls:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            call()
+        out.append([str(w.message) for w in caught if issubclass(w.category, fs.FullseyeFallbackWarning)])
+    return out
+
+
+@pytest.mark.parametrize("name", ["sobel_amp", "gauss_filter"])
+def test_the_colour_warning_does_not_hide_a_real_fallback(name):
+    colour, broken, again = _messages(lambda: fs.apply(_color(), name),
+                                      lambda: fs.apply(np.zeros(5), name),
+                                      lambda: fs.apply(_color(), name))
+    assert len(colour) == 1 and "cross colour channels" in colour[0]
+    assert len(broken) == 1 and "degraded to a fallback" in broken[0]
+    assert "cross colour" not in broken[0]
+    assert again == []
+
+
+@pytest.mark.parametrize("channels", [3, 4])
+@pytest.mark.parametrize("name", ["sobel_amp", "gauss_filter"])
+def test_uint8_colour_shows_the_colour_warning_once(name, channels):
+    x = (_with_alpha(_color())[..., :channels] * 255).astype(np.uint8)
+    first, second = _messages(lambda: fs.apply(x, name), lambda: fs.apply(x / 255.0, name))
+    assert sum("cross colour channels" in m for m in first) == 1
+    assert sum("input converted" in m for m in first) == 1
+    assert second == []
+
+
+def test_warn_policy_does_not_call_the_colour_notice_a_fallback():
+    first, second = _messages(lambda: fs.apply(_color(), "sobel_amp", on_error="warn"),
+                              lambda: fs.run_pipeline(_color(), ["sobel_amp"], on_error="warn"))
+    assert len(first) == 1 and "cross colour channels" in first[0]
+    assert "degraded" not in first[0]
+    assert second == []
+
+
+@pytest.mark.parametrize("allow", [False, True])
+def test_mcp_does_not_count_the_colour_notice_as_a_degradation(allow):
+    server = pytest.importorskip("fullseye.mcp.server")
+
+    def stage():
+        return server._stage(server.HandleStore(), {"sort": "image", "handle": "h", "provenance": []},
+                             _color(), api.find_op("sobel_amp"), 0.5, 0.5, allow,
+                             vision="none", thumb_allowed=False, tag="t")[0]
+
+    with warnings.catch_warnings(), pytest.MonkeyPatch.context() as mp:
+        warnings.simplefilter("ignore")
+        got = stage()
+        mp.setattr(api, "_CHANNEL_UNSAFE_OPS", frozenset())
+        expected = stage()                               # 1.3.2 の応答
+    assert got["degraded"] == [] and got["escalate"] is False
+    assert got.keys() == expected.keys()
+    assert (got["escalate"], got["reasons"]) == (expected["escalate"], expected["reasons"])
+
+
 def test_an_empty_colour_array_is_still_refused_under_raise():
     with pytest.raises(ValueError, match="empty input"):
         fs.apply(np.zeros((0, 5, 3)), "sobel_amp", on_error="raise")
@@ -473,13 +548,13 @@ def test_a_black_green_channel_warns_when_sobel_fills_it():
 
 
 def test_counts_match_the_recorded_measurement():
-    """機械的に列挙した台帳が、測定済みの 210 本を下回らないこと。"""
+    """機械的に列挙した台帳が、測定済みの 211 本を下回らないこと。"""
     # xmh_regmin / xmh_selfmatch は mahotas が入った完全レジストリにだけ登録される。
     # これは全数の測定台帳と生きたレジストリを突き合わせる門なので、optional
     # backend を意図して入れない py3.12/3.14 では skip する。
     requires_full_registry()
     names = tuple(sorted(api._CHANNEL_UNSAFE_OPS))
-    assert len(names) >= 210
+    assert len(names) >= 211
     assert set(names) == (api._CHANNEL_UNSAFE_IMAGE_OPS | api._CHANNEL_UNSAFE_REGION_OPS
                           | api._CHANNEL_WARN_ONLY_OPS)
     missing = [name for name in names if api.find_op(name) is None]
