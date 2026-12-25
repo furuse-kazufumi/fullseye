@@ -94,6 +94,12 @@ def test_an_empty_marker_label_still_draws_a_plain_disc():
     assert img.max() > 0
 
 
+def test_a_line_break_alone_draws_the_plain_disc_of_1_3_3():
+    kw = dict(radius=12, font_size=14)
+    plain = annotate.annotate_markers(np.zeros((60, 60, 3)), [(30, 30)], labels=[""], **kw)
+    assert np.array_equal(annotate.annotate_markers(np.zeros((60, 60, 3)), [(30, 30)], labels=["\n"], **kw), plain)
+
+
 def test_a_road_text_of_direction_marks_only_is_refused():
     with pytest.raises(ValueError, match="nothing to draw"):
         roadjp._text_mask(60, 120, "\u200e", 60.0, 30.0, 14)

@@ -104,3 +104,18 @@ def test_a_very_dim_float64_field_cast_to_float32_is_taken():
         f = _full((40, 50), np.float64) * scale
         o = PG.mueller_chain_apply([("quarter_wave", 45.0)], f, device="cpu", dtype="float32")
         assert np.all(np.isfinite(o)) and math.isfinite(float(o.sum()))
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e-160, 1e160])
+def test_measuring_only_the_nearly_polarised_pixels_gives_the_same_field(scale):
+    """The cheap sum of squares only skips pixels that are clearly below DoP 1."""
+    rng = np.random.default_rng(5)
+    f = np.empty((4000, 4))
+    d = rng.normal(size=(4000, 3))
+    f[:, 0] = 1.0
+    f[:, 1:] = d / np.linalg.norm(d, axis=1, keepdims=True) * np.resize([0.0, 0.5, 1 - 1e-9, 1.0, 1 + 4e-7, 1.1], 4000)[:, None]
+    f *= scale
+    got = optics._pull_dop_to_one(f.copy(), 1e-6)
+    one_by_one = np.stack([optics._pull_dop_to_one(v.copy(), 1e-6) for v in f])
+    assert np.array_equal(got, one_by_one)
+    assert not np.array_equal(got, f)

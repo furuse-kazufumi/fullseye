@@ -50,12 +50,12 @@ def run(n):
         for v in imgs:
             for a, b in params:
                 new = ops.RT[name](v, a, b)
-                keep = GK.gaussian_filter
-                GK.gaussian_filter = lambda x, s, **kw: ndimage.gaussian_filter(x, s, **kw)
+                keep = GK._gaussian_filter
+                GK._gaussian_filter = lambda x, s, **kw: ndimage.gaussian_filter(x, s, **kw)
                 try:
                     old = ops.RT[name](v, a, b)
                 finally:
-                    GK.gaussian_filter = keep
+                    GK._gaussian_filter = keep
                 d = int(np.count_nonzero(new != old))
                 ch_px += d
                 ch_img += d > 0

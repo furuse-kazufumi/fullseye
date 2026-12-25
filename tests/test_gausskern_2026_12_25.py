@@ -16,11 +16,11 @@ def _exp_ref(v):
 def test_exp_fixed_is_correctly_rounded():
     rng = np.random.default_rng(3)
     x = np.concatenate([-rng.uniform(0, 745, 2000), -rng.uniform(0, 1, 500), [0.0, -0.5, -1.0, -708.0, -745.0]])
-    got = GK.exp_fixed(x)
+    got = GK._exp_fixed(x)
     assert len(got) == len(x) == 2505
     assert all(g == _exp_ref(float(v)) for g, v in zip(got, x))
-    assert GK.exp_fixed([-1.0])[0] == 0.36787944117144233
-    special = GK.exp_fixed([float("nan"), -math.inf, -746.0, 710.0])
+    assert GK._exp_fixed([-1.0])[0] == 0.36787944117144233
+    special = GK._exp_fixed([float("nan"), -math.inf, -746.0, 710.0])
     assert math.isnan(special[0]) and special[1] == 0.0 and special[2] == 0.0 and special[3] == math.inf
 
 
@@ -30,20 +30,20 @@ def test_the_kernel_is_scipys_formula_with_a_correctly_rounded_exp(sigma):
     x = np.arange(-r, r + 1)
     t = -0.5 / (sigma * sigma) * x ** 2
     phi = np.array([_exp_ref(float(v)) for v in t])
-    assert np.array_equal(GK.gaussian_kernel1d(sigma, 0, r), phi / phi.sum())
+    assert np.array_equal(GK._gaussian_kernel1d(sigma, 0, r), phi / phi.sum())
     with np.errstate(all="ignore"):
         ref = np.exp(t) / np.exp(t).sum()
-    assert np.allclose(GK.gaussian_kernel1d(sigma, 0, r), ref, rtol=4e-16, atol=0)
+    assert np.allclose(GK._gaussian_kernel1d(sigma, 0, r), ref, rtol=4e-16, atol=0)
 
 
 @pytest.mark.parametrize("order", [1, 2, 3])
 def test_derivative_kernels(order):
     s, r = 1.7, 7
     x = np.arange(-r, r + 1).astype(float)
-    phi = GK.gaussian_kernel1d(s, 0, r)
+    phi = GK._gaussian_kernel1d(s, 0, r)
     s2 = s * s
     want = {1: -x / s2, 2: x * x / s2 ** 2 - 1 / s2, 3: -x ** 3 / s2 ** 3 + 3 * x / s2 ** 2}[order] * phi
-    assert np.allclose(GK.gaussian_kernel1d(s, order, r), want, rtol=1e-13, atol=1e-16)
+    assert np.allclose(GK._gaussian_kernel1d(s, order, r), want, rtol=1e-13, atol=1e-16)
 
 
 def _ndimage():
@@ -59,7 +59,7 @@ def test_gaussian_filter_matches_scipy_to_rounding(mode, sigma, order):
     nd = _ndimage()
     v = np.random.default_rng(0).random((37, 53))
     ref = nd.gaussian_filter(v, sigma, order=order, mode=mode, cval=0.25)
-    got = GK.gaussian_filter(v, sigma, order=order, mode=mode, cval=0.25)
+    got = GK._gaussian_filter(v, sigma, order=order, mode=mode, cval=0.25)
     assert got.dtype == ref.dtype and got.shape == ref.shape
     assert np.max(np.abs(got - ref)) <= 1e-12
 

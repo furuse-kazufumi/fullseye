@@ -1023,7 +1023,7 @@ def _sh_threshold(p):
             return (x - ndimage.uniform_filter(x, _k(a))
                     > (b - 0.5) * 0.4 + _FLAT_TOL).astype(np.float64)
         if method == "local_gauss":
-            return (x - gausskern.gaussian_filter(x, 1 + 3 * a)      # R131: the same weights on every CPU
+            return (x - gausskern._gaussian_filter(x, 1 + 3 * a)      # R131: the same weights on every CPU
                     > (b - 0.5) * 0.3 + _FLAT_TOL).astype(np.float64)
         if method == "hysteresis":
             return _hysteresis_threshold(x, 0.2 + 0.3 * a, 0.5 + 0.3 * b).astype(np.float64)

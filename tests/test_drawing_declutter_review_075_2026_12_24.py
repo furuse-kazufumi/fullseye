@@ -1,4 +1,4 @@
-"""drawing_declutter の寸法の数字の独立レビュー(DIM-1・-2・-3)の試験。"""
+"""_drawing_declutter の寸法の数字の独立レビュー(DIM-1・-2・-3)の試験。"""
 import pytest
 
 import optdraw as OD
@@ -40,7 +40,7 @@ def _assert_clean(out):
                                     (22, 130, 250), (22, 130, 300), (14, 100, 200), (18, 90, 200)])
 def test_steep_ring_angles_are_placed(R, H, WD):
     # DIM-1: 仰角 79〜82 度の ring で "no free place" の ValueError になっていた
-    out = OD.drawing_declutter(_ring(R, H, WD), tags=("dim:",))
+    out = OD._drawing_declutter(_ring(R, H, WD), tags=("dim:",))
     assert out["meta"]["declutter"]["unplaced"] == []
     _assert_clean(out)
 
@@ -51,14 +51,14 @@ def test_three_lights_are_placed():
     lights = [OS.light_spec("bar", radius_mm=R, height_mm=H, n=12),
               OS.light_spec("ring", radius_mm=R * 1.5, height_mm=H * 1.3, n=12),
               OS.light_spec("bar", radius_mm=R * 2.0, height_mm=H * 1.6, n=12)]
-    out = OD.drawing_declutter(_vision(lights, 100.0), tags=("dim:",))
+    out = OD._drawing_declutter(_vision(lights, 100.0), tags=("dim:",))
     assert out["meta"]["declutter"]["unplaced"] == []
     _assert_clean(out)
 
 
 def test_an_extended_arc_stops_before_its_number():
     # 延ばした弧が数字に掛かる候補は、捨てずに弧を数字の手前で止める
-    out = OD.drawing_declutter(_ring(20, 100, 200), tags=("dim:",))
+    out = OD._drawing_declutter(_ring(20, 100, 200), tags=("dim:",))
     for e in _dim_texts(out):
         q = OD._text_box(e)
         for f in out["entities"]:
@@ -68,7 +68,7 @@ def test_an_extended_arc_stops_before_its_number():
 
 def test_a_value_between_other_arrows_is_not_placed_silently():
     # DIM-3: ring R40 H15 WD150 の '20.6°' が、引き出し線なしで別の寸法線の矢印の間に置かれた
-    out = OD.drawing_declutter(_ring(40, 15, 150), tags=("dim:",))
+    out = OD._drawing_declutter(_ring(40, 15, 150), tags=("dim:",))
     e = next(x for x in _dim_texts(out) if x["text"] == "20.6°")
     arc = next(f for f in out["entities"] if f.get("tag") == e["tag"] and f["type"] == "arc")
     others = [(a, b) for f in out["entities"] if f["type"] == "line" and str(f.get("tag", "")).startswith("dim:")
@@ -82,7 +82,7 @@ def test_the_last_resort_is_listed(monkeypatch):
     d = _vision([OS.light_spec("bar", radius_mm=10, height_mm=40, n=12)], 500.0)
     fr = d["frame"]
     monkeypatch.setattr(OD, "_arc_link", lambda q, arc: [[fr[0], fr[1]], [fr[2], fr[3]]])
-    out = OD.drawing_declutter(d, tags=("dim:",))
+    out = OD._drawing_declutter(d, tags=("dim:",))
     lr = out["meta"]["declutter"].get("last_resort", [])
     assert lr
     assert all(set(x) == {"tag", "text"} for x in lr)

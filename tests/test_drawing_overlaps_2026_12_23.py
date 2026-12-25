@@ -1,4 +1,4 @@
-"""optdraw.drawing_overlaps: 図の重なり(文字どうし・文字と線・枠の外)を表で返す検査(2026-12-23)。
+"""optdraw._drawing_overlaps: 図の重なり(文字どうし・文字と線・枠の外)を表で返す検査(2026-12-23)。
 
 ★なぜ: 断面図・折り返した系・設置図・製作図で、名前どうしが重なって読めない(「BS:front」と「L2」)、
 題名が表題欄からはみ出す、寸法の文字が線を横切る、が例外にならずに出ていた。描いた後の画素からは
@@ -33,7 +33,7 @@ def _line(a, b, tag="l"):
 
 
 def _kinds(d, **kw):
-    return sorted((i["kind"], i["tag"], i["other_tag"]) for i in OD.drawing_overlaps(d, **kw)["issues"])
+    return sorted((i["kind"], i["tag"], i["other_tag"]) for i in OD._drawing_overlaps(d, **kw)["issues"])
 
 
 def test_overlapping_texts_are_reported_and_separated_ones_are_not():
@@ -84,14 +84,14 @@ def test_wide_characters_take_a_full_em():
 def test_arguments_and_the_drawing_are_checked_and_not_changed():
     d = _drawing([_text((10, 10), "A")])
     before = repr(d)
-    OD.drawing_overlaps(d)
+    OD._drawing_overlaps(d)
     assert repr(d) == before
     with pytest.raises(ValueError):
-        OD.drawing_overlaps({"kind": "other"})
+        OD._drawing_overlaps({"kind": "other"})
     with pytest.raises(ValueError):
-        OD.drawing_overlaps(d, text_gap=-1.0)
+        OD._drawing_overlaps(d, text_gap=-1.0)
     with pytest.raises(ValueError):
-        OD.drawing_overlaps(d, line_clear=float("nan"))
+        OD._drawing_overlaps(d, line_clear=float("nan"))
 
 
 def _cooke():
@@ -152,7 +152,7 @@ _KNOWN = {
 
 @pytest.mark.parametrize("name", sorted(CASES))
 def test_example_drawings_have_no_new_overlaps(name):
-    got = {(i["kind"], i["tag"], i["other_tag"] or "") for i in OD.drawing_overlaps(CASES[name]())["issues"]}
+    got = {(i["kind"], i["tag"], i["other_tag"] or "") for i in OD._drawing_overlaps(CASES[name]())["issues"]}
     new = sorted(got - _KNOWN[name])
     assert not new, "new overlaps in %s: %r" % (name, new)
     gone = sorted(_KNOWN[name] - got)
@@ -160,17 +160,17 @@ def test_example_drawings_have_no_new_overlaps(name):
 
 
 def test_the_known_label_collision_is_found():
-    r = OD.drawing_overlaps(CASES["folded_epi"]())
+    r = OD._drawing_overlaps(CASES["folded_epi"]())
     pairs = {(i["text"], i["other_text"]) for i in r["issues"] if i["kind"] == "text_overlap"}
     assert pairs == {("BS:front", "L2"), ("BS:back", "S5")}
     assert r["counts"]["text_overlap"] == 2
 
 
 # --------------------------------------------------------------------------- #
-# drawing_declutter: 名前を重ならない位置へずらす(任意で使う配置の部品)
+# _drawing_declutter: 名前を重ならない位置へずらす(任意で使う配置の部品)
 # --------------------------------------------------------------------------- #
 def _label_issues(d):
-    return [i for i in OD.drawing_overlaps(d)["issues"]
+    return [i for i in OD._drawing_overlaps(d)["issues"]
             if i["kind"] in ("text_overlap", "text_crosses_line") and i["tag"].startswith("label:")]
 
 
@@ -178,7 +178,7 @@ def _label_issues(d):
 def test_declutter_removes_every_label_collision(name):
     d = CASES[name]()
     assert _label_issues(d)
-    out = OD.drawing_declutter(d)
+    out = OD._drawing_declutter(d)
     assert _label_issues(out) == []
     assert out["meta"]["declutter"]["unplaced"] == []
 
@@ -186,15 +186,15 @@ def test_declutter_removes_every_label_collision(name):
 def test_declutter_is_deterministic_and_leaves_the_input_alone():
     d = CASES["folded_epi"]()
     before = repr(d)
-    a = OD.drawing_declutter(d)
-    b = OD.drawing_declutter(d)
+    a = OD._drawing_declutter(d)
+    b = OD._drawing_declutter(d)
     assert repr(d) == before
     assert repr(a) == repr(b)
 
 
 def test_declutter_moves_only_the_labels_and_adds_leaders_for_far_moves():
     d = CASES["folded_epi"]()
-    out = OD.drawing_declutter(d)
+    out = OD._drawing_declutter(d)
     n = len(d["entities"])
     for e0, e1 in zip(d["entities"], out["entities"][:n]):
         if not str(e0.get("tag", "")).startswith("label:"):
@@ -215,7 +215,7 @@ def test_declutter_moves_only_the_labels_and_adds_leaders_for_far_moves():
 
 def test_declutter_keeps_a_drawing_without_collisions():
     d = CASES["element_cooke0"]()
-    out = OD.drawing_declutter(d)
+    out = OD._drawing_declutter(d)
     assert out["entities"] == d["entities"]
     assert out["meta"]["declutter"] == {"moved": [], "unplaced": []}
 
@@ -224,8 +224,8 @@ def test_declutter_says_so_when_a_label_has_no_free_place():
     walls = [_line((0, y), (100, y), tag="w%d" % k) for k, y in enumerate(range(1, 100, 2))]
     d = _drawing([_text((40, 50), "S1", tag="label:surface")] + walls)
     with pytest.raises(ValueError, match="no free place for 'S1'"):
-        OD.drawing_declutter(d)
-    out = OD.drawing_declutter(d, on_fail="keep")
+        OD._drawing_declutter(d)
+    out = OD._drawing_declutter(d, on_fail="keep")
     assert out["meta"]["declutter"]["unplaced"] == [{"tag": "label:surface", "text": "S1"}]
     assert out["entities"][0]["at"] == [40, 50]
 
@@ -234,13 +234,13 @@ def test_declutter_arguments_are_checked():
     d = CASES["section_singlet"]()
     for bad in ({"on_fail": "ignore"}, {"max_steps": 0}, {"gap": -1.0}, {"step": 0.0}):
         with pytest.raises(ValueError):
-            OD.drawing_declutter(d, **bad)
+            OD._drawing_declutter(d, **bad)
 
 
 def test_a_label_moved_far_gets_a_leader_from_its_old_place():
     walls = [_line((40, y), (70, y), tag="w%d" % y) for y in range(46, 61)]
     d = _drawing([_text((50, 50), "S1", tag="label:surface")] + walls)
-    out = OD.drawing_declutter(d)
+    out = OD._drawing_declutter(d)
     (m,) = out["meta"]["declutter"]["moved"]
     assert m["to"][0] == 50 and (m["to"][1] > 60.0 or m["to"][1] + 3.5 < 46.0)
     leader = [e for e in out["entities"] if e["tag"] == "leader:label:surface"]
@@ -250,12 +250,12 @@ def test_a_label_moved_far_gets_a_leader_from_its_old_place():
     q = OD._text_box(out["entities"][0])
     end = leader[0]["points"][1]
     assert q[:, 1].min() - 1e-9 <= end[1] <= q[:, 1].max() + 1e-9
-    assert [i for i in OD.drawing_overlaps(out)["issues"] if i["tag"] == "label:surface"] == []
+    assert [i for i in OD._drawing_overlaps(out)["issues"] if i["tag"] == "label:surface"] == []
 
 
 @pytest.mark.parametrize("name", ["section_singlet", "section_doublet", "section_cooke", "folded_epi"])
 def test_declutter_keeps_lines_clear_of_every_moved_label(name):
-    out = OD.drawing_declutter(CASES[name]())
+    out = OD._drawing_declutter(CASES[name]())
     segs = [(a, b) for e in out["entities"] if e["type"] != "text" and e.get("tag") != "frame"
             and not str(e.get("tag", "")).startswith("leader:") for a, b in OD._segments(e)]
     moved = {(m["tag"], m["text"]) for m in out["meta"]["declutter"]["moved"]}
@@ -268,11 +268,11 @@ def test_declutter_keeps_lines_clear_of_every_moved_label(name):
 
 
 def test_a_label_that_only_grazes_a_line_is_not_moved():
-    """重なっていない名前は動かさない(線が枠の縁の近くを通るだけなら、drawing_overlaps でも 0 件)。"""
+    """重なっていない名前は動かさない(線が枠の縁の近くを通るだけなら、_drawing_overlaps でも 0 件)。"""
     t = _text((10, 10), "S1", tag="label:surface")
     d = _drawing([t, _line((5, 10.2), (40, 10.2), tag="graze")])
     assert _kinds(d) == []
-    out = OD.drawing_declutter(d)
+    out = OD._drawing_declutter(d)
     assert out["entities"] == d["entities"]
     assert out["meta"]["declutter"]["moved"] == []
 
@@ -296,7 +296,7 @@ _DEFAULT_CASES = {
 def test_default_drawings_move_exactly_the_colliding_labels(name):
     raw = _DEFAULT_CASES[name](declutter=False)
     out = _DEFAULT_CASES[name]()
-    colliding = {(i["tag"], i["text"]) for i in OD.drawing_overlaps(raw)["issues"] if i["tag"].startswith("label:")}
+    colliding = {(i["tag"], i["text"]) for i in OD._drawing_overlaps(raw)["issues"] if i["tag"].startswith("label:")}
     if not colliding:
         assert out == raw                       # 重なっていない図は、前と同じ dict(meta も同じ)
         return
@@ -322,7 +322,7 @@ def test_drawings_without_collisions_are_unchanged_by_default():
 def test_declutter_false_gives_the_old_layout():
     raw = OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter"), declutter=False)
     assert "declutter" not in raw["meta"]
-    pairs = {(i["text"], i["other_text"]) for i in OD.drawing_overlaps(raw)["issues"] if i["kind"] == "text_overlap"}
+    pairs = {(i["text"], i["other_text"]) for i in OD._drawing_overlaps(raw)["issues"] if i["kind"] == "text_overlap"}
     assert pairs == {("BS:front", "L2"), ("BS:back", "S5")}
 
 
@@ -343,7 +343,7 @@ def test_a_long_title_is_shrunk_to_fit_the_title_block(make):
         d = make(title)
         name = _name_entity(d)
         assert name["height"] < short["height"]
-        assert not [i for i in OD.drawing_overlaps(d)["issues"] if "titleblock:name" in (i["tag"], i["other_tag"])]
+        assert not [i for i in OD._drawing_overlaps(d)["issues"] if "titleblock:name" in (i["tag"], i["other_tag"])]
         frame = next(e for e in d["entities"] if e.get("tag") == "titleblock")
         right = max(p[0] for p in frame["points"])
         assert OD._text_box(name)[:, 0].max() <= right
@@ -370,11 +370,11 @@ def _line_dist(p, a, b):
 @pytest.mark.parametrize("kind", ["dome", "ring", "coaxial", "bar"])
 def test_dimension_texts_slide_along_their_own_dimension_line(kind):
     d = OD.vision_setup_drawing(_setup(kind))
-    assert OD.drawing_overlaps(d)["issues"]
-    o = OD.drawing_declutter(d, tags=("dim:",))
+    assert OD._drawing_overlaps(d)["issues"]
+    o = OD._drawing_declutter(d, tags=("dim:",))
     rec = o["meta"]["declutter"]
     assert rec["moved"] and not rec["unplaced"]
-    assert OD.drawing_overlaps(o)["issues"] == []
+    assert OD._drawing_overlaps(o)["issues"] == []
     assert o["dimensions"] == d["dimensions"]
     for m in rec["moved"]:
         own = [e for e in d["entities"] if e.get("tag") == m["tag"] and e["type"] in ("line", "arc")]
@@ -399,7 +399,7 @@ def test_dimension_texts_slide_along_their_own_dimension_line(kind):
 
 def test_dimension_texts_without_collisions_stay():
     d = OD.vision_setup_drawing(_setup("backlight"))
-    o = OD.drawing_declutter(d, tags=("dim:",))
+    o = OD._drawing_declutter(d, tags=("dim:",))
     assert o["meta"]["declutter"] == {"moved": [], "unplaced": []}
     assert o["entities"] == d["entities"]
 
@@ -409,7 +409,7 @@ def test_dimension_texts_without_collisions_stay():
 def test_folded_labels_far_from_their_surface_get_a_leader_from_the_surface():
     raw = OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter"), declutter=False)
     d = OD.noncoaxial_drawing(R3.noncoaxial_example("epi_beamsplitter"))
-    assert OD.drawing_overlaps(d)["issues"] == []
+    assert OD._drawing_overlaps(d)["issues"] == []
     texts = {e["text"]: e for e in d["entities"] if e["type"] == "text" and e["text"].strip()}
     tops = [f(map(tuple, e["points"]), key=lambda p: p[1]) for e in raw["entities"]
             if str(e.get("tag", "")).startswith("surface:") for f in (max, min)]   # 面の上の端か下の端
@@ -448,7 +448,7 @@ def test_re_placed_folded_names_keep_clear_of_the_rays():
 def test_dimension_texts_do_not_cross_the_work_plane(kind):
     # 寸法の数字は、ずらしても作業面の線の向こう側へ出ない(第99回)。角度の数字は円弧から文字 8 つ分まで外へ
     d = OD.vision_setup_drawing(_setup(kind))
-    o = OD.drawing_declutter(d, tags=("dim:",))
+    o = OD._drawing_declutter(d, tags=("dim:",))
     plane = next(e for e in d["entities"] if e.get("tag") == "side:work_plane")
     (x0, y0), (x1, _) = plane["points"]
     texts = {e["tag"]: e for e in o["entities"] if e["type"] == "text"}
@@ -481,7 +481,7 @@ def test_re_placing_folded_names_never_adds_overlaps(tilt, thick, t):
     # PC-066 L-1: 板の傾き 30°(と 20°・厚さ 1・間隔 5)で、置き直しが前の自動配置に無かった重なりを作っていた
     s = _epi(tilt, thick, t)
     raw = OD.noncoaxial_drawing(s, declutter=False)
-    plain = OD.drawing_declutter(raw, on_fail="keep")
+    plain = OD._drawing_declutter(raw, on_fail="keep")
     d = OD.noncoaxial_drawing(s)
     assert d["meta"]["declutter"]["unplaced"] == []
     assert len(_label_issues(d)) <= len(_label_issues(plain))
@@ -588,11 +588,11 @@ def test_names_that_were_re_placed_stay_when_another_name_cannot_be():
     d = _drawing([a, b])
     anchors = [{"index": 0, "point": [20.0, 40.0], "home": [20.0, 50.0]},
                {"index": 1, "point": [22.0, 40.0], "home": [500.0, 500.0]}]     # B の置き場所は図の外だけ
-    out = OD.drawing_declutter(d, on_fail="keep", anchors=anchors)
+    out = OD._drawing_declutter(d, on_fail="keep", anchors=anchors)
     assert out["entities"][0]["at"] == [20.0, 50.0]       # A は置き直した位置(ふつうの位置)のまま
     assert out["entities"][1]["at"] != [22.0, 50.0]       # B は普通のずらし方で動く
     assert not out["meta"]["declutter"]["unplaced"]
-    assert not [i for i in OD.drawing_overlaps(out)["issues"] if i["kind"] == "text_overlap"]
+    assert not [i for i in OD._drawing_overlaps(out)["issues"] if i["kind"] == "text_overlap"]
 
 
 def test_the_tilted_plate_turned_on_its_side_places_every_name():
@@ -600,7 +600,7 @@ def test_the_tilted_plate_turned_on_its_side_places_every_name():
     # 「もう一方の端」が同じ端になっていた)
     d = OD.noncoaxial_drawing(R3.noncoaxial_example("tilted_plate"), rotate_deg=90, scale=0.5, view="zx")
     assert not d["meta"]["declutter"]["unplaced"]
-    assert not [i for i in OD.drawing_overlaps(d)["issues"]
+    assert not [i for i in OD._drawing_overlaps(d)["issues"]
                 if "label:surface" in (i["tag"], i["other_tag"])]
 
 
@@ -629,7 +629,7 @@ def _setup_bar(radius, height, wd):
 def test_a_dimension_text_blocked_on_the_first_pass_is_placed_on_the_second():
     # PC-067 F1: 1 回の走査が順に依存し、後の数字がまだ動いていない位置を相手に「置けない」と決めていた
     d = OD.vision_setup_drawing(_setup_bar(30.0, 20.0, 60.0))
-    o = OD.drawing_declutter(d, tags=("dim:",))               # 既定の on_fail="raise" で例外にならない
+    o = OD._drawing_declutter(d, tags=("dim:",))               # 既定の on_fail="raise" で例外にならない
     assert not o["meta"]["declutter"]["unplaced"]
 
 
@@ -637,7 +637,7 @@ def test_a_dimension_text_blocked_on_the_first_pass_is_placed_on_the_second():
 def test_an_angle_text_moved_off_its_arc_has_no_other_line_between_or_is_linked(radius, height, wd):
     # PC-067 F2: 弧から外へ離した角度の数字と弧の間に H・WD の寸法線が入り、ほかの寸法の値に見えた
     d = OD.vision_setup_drawing(_setup_bar(radius, height, wd))
-    o = OD.drawing_declutter(d, tags=("dim:",), on_fail="keep")
+    o = OD._drawing_declutter(d, tags=("dim:",), on_fail="keep")
     segs = [(a, b) for e in o["entities"] if e["type"] != "text" and e.get("tag") != "frame"
             and not str(e.get("tag", "")).startswith("leader:") for a, b in OD._segments(e)]
     for m in o["meta"]["declutter"]["moved"]:

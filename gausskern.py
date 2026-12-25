@@ -6,8 +6,8 @@ after smoothing then falls on the other side, so ``canny`` and ``local_threshold
 less on another machine (R131 C review, PC report 082).
 
 This module builds the same kernel as SciPy with a correctly rounded ``exp`` computed in decimal arithmetic
-(:func:`exp_fixed`), and smooths with ``scipy.ndimage.correlate1d`` axis by axis, as
-``gaussian_filter`` does. The kernel differs from SciPy's only where SciPy's ``exp`` and this one differ, by about
+(:func:`_exp_fixed`), and smooths with ``scipy.ndimage.correlate1d`` axis by axis, as
+``_gaussian_filter`` does. The kernel differs from SciPy's only where SciPy's ``exp`` and this one differ, by about
 one unit in the last place of a weight; the filtered images differ from SciPy's by rounding only.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ import numpy as np
 _CTX = decimal.Context(prec=40, rounding=decimal.ROUND_HALF_EVEN, Emin=-999999, Emax=999999)
 
 
-def exp_fixed(x):
+def _exp_fixed(x):
     """``exp(x)`` for an array of floats, correctly rounded, computed in decimal arithmetic (40 digits, then rounded
     once to the nearest float), so the result is the same on every CPU. ``numpy.exp`` differs from it in the last
     bit for a few per cent of arguments, by how much depends on the CPU. NaN stays NaN; -inf gives 0; values
@@ -46,9 +46,9 @@ def _exp1(v):
     return float(_CTX.exp(decimal.Decimal(v)))          # Decimal(v) is the float's exact value
 
 
-def gaussian_kernel1d(sigma, order, radius):
+def _gaussian_kernel1d(sigma, order, radius):
     """The 1-D Gaussian kernel (or its *order*-th derivative) of half-width *radius*, as SciPy's
-    ``_gaussian_kernel1d`` builds it, with :func:`exp_fixed` and the polynomial evaluated in a fixed order."""
+    ``_gaussian_kernel1d`` builds it, with :func:`_exp_fixed` and the polynomial evaluated in a fixed order."""
     return _kernel(float(sigma), int(order), int(radius)).copy()
 
 
@@ -58,7 +58,7 @@ def _kernel(sigma, order, radius):
         raise ValueError("order must be non-negative")
     sigma2 = sigma * sigma
     x = np.arange(-radius, radius + 1)
-    phi_x = exp_fixed(-0.5 / sigma2 * x ** 2)
+    phi_x = _exp_fixed(-0.5 / sigma2 * x ** 2)
     phi_x = phi_x / phi_x.sum()
     if order == 0:
         return phi_x
@@ -80,9 +80,9 @@ def _kernel(sigma, order, radius):
     return poly * phi_x
 
 
-def gaussian_filter1d(input, sigma, axis=-1, order=0, output=None, mode="reflect", cval=0.0, truncate=4.0, *,
+def _gaussian_filter1d(input, sigma, axis=-1, order=0, output=None, mode="reflect", cval=0.0, truncate=4.0, *,
                       radius=None):
-    """``scipy.ndimage.gaussian_filter1d`` with the kernel of :func:`gaussian_kernel1d`."""
+    """``scipy.ndimage.gaussian_filter1d`` with the kernel of :func:`_gaussian_kernel1d`."""
     from scipy import ndimage
     sd = float(sigma)
     lw = int(truncate * sd + 0.5)
@@ -90,7 +90,7 @@ def gaussian_filter1d(input, sigma, axis=-1, order=0, output=None, mode="reflect
         lw = radius
     if not isinstance(lw, numbers.Integral) or lw < 0:
         raise ValueError("Radius must be a nonnegative integer.")
-    weights = gaussian_kernel1d(sigma, order, lw)[::-1]
+    weights = _gaussian_kernel1d(sigma, order, lw)[::-1]
     return ndimage.correlate1d(input, weights, axis, output, mode, cval, 0)
 
 
@@ -103,8 +103,8 @@ def _per_axis(value, n, name):
     return value
 
 
-def gaussian_filter(input, sigma, order=0, output=None, mode="reflect", cval=0.0, truncate=4.0, *, radius=None):
-    """``scipy.ndimage.gaussian_filter`` (all axes) with the kernel of :func:`gaussian_kernel1d`.
+def _gaussian_filter(input, sigma, order=0, output=None, mode="reflect", cval=0.0, truncate=4.0, *, radius=None):
+    """``scipy.ndimage.gaussian_filter`` (all axes) with the kernel of :func:`_gaussian_kernel1d`.
 
     Same arguments and the same output type as SciPy's; the result differs from SciPy's by rounding only."""
     input = np.asarray(input)
@@ -118,7 +118,7 @@ def gaussian_filter(input, sigma, order=0, output=None, mode="reflect", cval=0.0
     axes = [(ii, sigmas[ii], orders[ii], modes[ii], radii[ii]) for ii in range(n) if sigmas[ii] > 1e-15]
     if axes:
         for axis, s, o, m, r in axes:
-            gaussian_filter1d(input, s, axis, o, output, m, cval, truncate, radius=r)
+            _gaussian_filter1d(input, s, axis, o, output, m, cval, truncate, radius=r)
             input = output
     else:
         output[...] = input[...]

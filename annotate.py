@@ -1095,11 +1095,11 @@ def _clean_text(text):
 
 def _clean_label(text, what):
     """:func:`_clean_text` for a one-place label (a marker, a road sign): the empty lines at either end go, and a label
-    that held something but is left with nothing is refused (R127 DRAW-MISSED-5: direction marks or line breaks alone
-    drew an empty disc without a word)."""
+    that held direction marks or other separators but is left with nothing is refused (R127 DRAW-MISSED-5: 1.3.3 drew
+    a box for them or refused them). ``"\\n"`` alone gives an empty label, as in 1.3.3."""
     raw = str(text)
     out = _clean_text(raw).strip("\n")
-    if raw and not out:
+    if raw.strip("\n") and not out:
         raise ValueError(f"{what} {raw!r} has nothing to draw once line breaks and direction marks are removed")
     return out
 

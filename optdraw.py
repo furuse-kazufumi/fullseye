@@ -59,7 +59,6 @@ import raytrace as RT
 __all__ = [
     "lens_section_drawing", "vision_setup_drawing", "lens_element_drawing", "noncoaxial_drawing",
     "drawing_svg", "drawing_dxf", "drawing_raster", "svg_entities", "dxf_entities",
-    "drawing_overlaps", "drawing_declutter",
 ]
 
 #: 層 → (線の太さ [紙の mm], DXF の色番号 ACI, 線種, SVG の色)。太い線 : 細い線 = 2 : 1(ISO 128 / JIS Z 8114)。
@@ -477,8 +476,8 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
     鏡・傾き・偏心のある処方(と ``raytrace3d.noncoaxial_system`` の系)は ``noncoaxial_drawing`` に回す(折り返した系の
     断面図)。★縁の厚さが負になる処方は ValueError。
 
-    名前(面の番号・STO・IMA・H'・F' など)が、ほかの文字に重なるか線に横切られる時は、:func:`drawing_declutter`
-    でその名前だけを空いている位置へずらす(*declutter* = True、既定)。重なっていない図は前と同じ dict のまま。
+    名前(面の番号・STO・IMA・H'・F' など)が、ほかの文字に重なるか線に横切られる時は、その名前だけを
+    空いている位置へずらす(*declutter* = True、既定)。重なっていない図は前と同じ dict のまま。
     *declutter* = False で、名前を元の位置のまま描く(前の並び)。
     """
     op = "lens_section_drawing"
@@ -1581,7 +1580,7 @@ def _ascii_label(txt, fallback):
     return txt if txt and all(32 <= ord(ch) < 127 for ch in txt) else fallback
 
 
-#: The most 'far' candidates (off the arc and turned) tried for one dimension text in drawing_declutter (R122_DIM-1).
+#: The most 'far' candidates (off the arc and turned) tried for one dimension text in _drawing_declutter (R122_DIM-1).
 _FAR_CANDIDATES = 2000.0
 
 
@@ -1624,8 +1623,8 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     ``semi_diameter`` は今までどおり頂点から最も遠い光線の距離。レンズの面・口径のある面・ガラスの中の鏡は頂点の両側に
     有効半径まで描く。
 
-    名前(面・鏡・半透鏡・OBJ・IMA など)が、ほかの文字に重なるか線に横切られる時は、:func:`drawing_declutter`
-    で空いている位置へずらす(*declutter* = True、既定)。その時は面の名前を全部、ふつうの位置(面の上の端の上)に
+    名前(面・鏡・半透鏡・OBJ・IMA など)が、ほかの文字に重なるか線に横切られる時は、名前を
+    空いている位置へずらす(*declutter* = True、既定)。その時は面の名前を全部、ふつうの位置(面の上の端の上)に
     近い所へ置き直し、ふつうの位置から文字の高さ 1 つ分より離れた名前には、面の端(名前に近い方)から引き出し線を
     引く(線はほかの文字から 1 字以上離す。名前は光線の束の中に置かない)。重なっていない図は前と同じ dict のまま。*declutter* = False で、
     名前を元の位置のまま描く(前の並び)。
@@ -2182,7 +2181,7 @@ def _segments(e):
     return []
 
 
-def drawing_overlaps(drawing, text_gap=0.0, line_clear=0.15):
+def _drawing_overlaps(drawing, text_gap=0.0, line_clear=0.15):
     """図の重なりを表で返す(``table``)—— 描く前に、読めなくなる重なりを見つける検査。
 
     文字の枠は等幅の字送り(``CHAR_W`` × 高さ、全角は 1 em)と字の高さから計算する(下へ伸びる字を含む
@@ -2197,7 +2196,7 @@ def drawing_overlaps(drawing, text_gap=0.0, line_clear=0.15):
     返り値: ``{"issues": [{"kind", "index", "tag", "text", "other_index", "other_tag", "other_text"}, ...],
     "counts": {kind: 件数}}``。並びは要素の順で決まる(同じ図なら同じ表)。図は変えない。
     """
-    op = "drawing_overlaps"
+    op = "_drawing_overlaps"
     _drawing(drawing, op)
     text_gap = _num(text_gap, "text_gap", op)
     line_clear = _num(line_clear, "line_clear", op)
@@ -2237,7 +2236,7 @@ def _text_conflicts(e, q, others, segs, frame, clearance, gap):
     """文字 *e*(枠 *q*)が、ほかの文字の枠・線・図の枠とぶつかるか。
 
     線は、文字の枠を *clearance* × 高さ だけ外へ広げた枠に触れたら、ぶつかったと見る(枠の縁をかすめる線も
-    避ける。検査の ``drawing_overlaps`` は寸法線の上の数字のために縁の内側だけを見るが、置き場所を選ぶ時は
+    避ける。検査の ``_drawing_overlaps`` は寸法線の上の数字のために縁の内側だけを見るが、置き場所を選ぶ時は
     離す)。
     """
     h = float(e["height"])
@@ -2300,7 +2299,7 @@ def _segs_near(segs, poly):
 
 
 def _text_collides(e, q, others, segs, frame, line_clear):
-    """文字 *e*(枠 *q*)が :func:`drawing_overlaps` の見方で重なっているか(動かすかどうかの判断)。"""
+    """文字 *e*(枠 *q*)が :func:`_drawing_overlaps` の見方で重なっているか(動かすかどうかの判断)。"""
     fx0, fy0, fx1, fy1 = frame
     eps = 1e-9
     if q[:, 0].min() < fx0 - eps or q[:, 0].max() > fx1 + eps or q[:, 1].min() < fy0 - eps or q[:, 1].max() > fy1 + eps:
@@ -2317,13 +2316,13 @@ def _text_collides(e, q, others, segs, frame, line_clear):
     return any(_seg_hits_poly(a, b, inner) for a, b in _segs_near(segs, inner))
 
 
-def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.2, clearance=0.15,
+def _drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.2, clearance=0.15,
                       leader_min=2.0, on_fail="raise", line_clear=0.15, anchors=None):
     """名前の文字を、重ならない位置へずらした**新しい図**を返す(``table``)—— 任意で使う配置の部品。
 
     ずらすのは ``tag`` が *tags* のどれかで始まる文字(既定は断面図・折り返した系の名前 ``label:``)。ほかの
     文字・線・図の枠は動かさず、避ける相手にする。名前は要素の順に 1 つずつ見て、今の位置で**重なって
-    いなければ**動かさない。重なりの見方は :func:`drawing_overlaps` と同じ(ほかの文字の枠と重なる、線が枠の縁から
+    いなければ**動かさない。重なりの見方は :func:`_drawing_overlaps` と同じ(ほかの文字の枠と重なる、線が枠の縁から
     *line_clear* × 高さ の内側を通る、図の枠の外へ出る)。
     重なっている時は、候補の位置を**固定の順**(上・下・右・左・斜め、1 歩 = *step*、既定は 0.6 × 高さ、
     *max_steps* 歩まで)に試し、最初に空いている位置へ移す。移す先は重なりの見方より厳しく選ぶ: ほかの文字との
@@ -2369,7 +2368,7 @@ def drawing_declutter(drawing, tags=("label:",), max_steps=12, step=None, gap=0.
     "unplaced": [...]}``(最後の手段で置いた数字があれば ``"last_resort": [{"tag", "text"}]`` も)。図の関数は既定ではこれを呼ばないので、今の図の見た目は変わらない。
     """
     import copy
-    op = "drawing_declutter"
+    op = "_drawing_declutter"
     _drawing(drawing, op)
     if isinstance(tags, str):
         tags = (tags,)
@@ -2980,19 +2979,19 @@ def _leader_end(q, origin, centre):
 
 
 def _declutter_default(d, declutter, anchors=None):
-    """断面図・折り返した系の既定の仕上げ: 名前が重なる時だけ :func:`drawing_declutter` でずらす。
+    """断面図・折り返した系の既定の仕上げ: 名前が重なる時だけ :func:`_drawing_declutter` でずらす。
 
-    名前が何ともぶつからない図は、:func:`drawing_declutter` を通さない時と**同じ dict**(``meta`` に
+    名前が何ともぶつからない図は、:func:`_drawing_declutter` を通さない時と**同じ dict**(``meta`` に
     ``declutter`` の欄も足さない)を返す。置き場所の無い名前は元の位置に残して ``meta["declutter"]
     ["unplaced"]`` に挙げる(既定の図を例外にしない)。*declutter* = False で前の並びのまま返す。
     """
     if not declutter:
         return d
-    out = drawing_declutter(d, on_fail="keep", anchors=anchors)
+    out = _drawing_declutter(d, on_fail="keep", anchors=anchors)
     if anchors:
         # 置き直し(anchors)は、置き直さない自動配置より悪くしない: 置けない名前や名前の重なりが増える図では、
         # 置き直さない結果を使う(PC-066 L-1)
-        plain = drawing_declutter(d, on_fail="keep")
+        plain = _drawing_declutter(d, on_fail="keep")
 
         def bad(x):
             # 置けない名前・重なる名前・光線の束の中の名前を同じ重さで数える(置き直さない結果は束を見ないので、
@@ -3001,7 +3000,7 @@ def _declutter_default(d, declutter, anchors=None):
             inside = sum(1 for e in x["entities"] if e["type"] == "text" and str(e.get("tag", "")).startswith("label:")
                          and _in_bundle(_text_box(e), bundles))
             unplaced = len(x["meta"]["declutter"]["unplaced"])
-            overlaps = sum(1 for i in drawing_overlaps(x)["issues"] if str(i["tag"]).startswith("label:"))
+            overlaps = sum(1 for i in _drawing_overlaps(x)["issues"] if str(i["tag"]).startswith("label:"))
             # R122_DIM-2: 和が同じなら、置けない名前・重なる名前の少ない方(和だけでは、束の中の名前 3 つを減らすのと
             #   引き換えに置けない名前を 1 つ増やした置き直しを残していた)
             return unplaced + overlaps + inside, unplaced, overlaps

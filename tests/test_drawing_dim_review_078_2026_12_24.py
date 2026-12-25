@@ -1,4 +1,4 @@
-"""A small step of drawing_declutter keeps the dimension candidates bounded (review 078)."""
+"""A small step of _drawing_declutter keeps the dimension candidates bounded (review 078)."""
 import tracemalloc
 
 import optdraw
@@ -16,7 +16,7 @@ def test_a_small_step_does_not_build_millions_of_candidates():
     """R122_DIM-1: step 0.02 built about 2e7 candidates (6.9 GiB, 86 s); the base used 50 MiB."""
     d = _figure()
     tracemalloc.start()
-    optdraw.drawing_declutter(d, tags=("dim:",), step=0.05, on_fail="keep")
+    optdraw._drawing_declutter(d, tags=("dim:",), step=0.05, on_fail="keep")
     peak = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
     assert peak < 64 * 2 ** 20
@@ -26,8 +26,8 @@ def test_the_default_step_is_unchanged(monkeypatch):
     """At the default step and the automatic scale the cap is not reached: the result is that without the cap
     (R127 DRAW-DIM-5: the test compared the function with itself)."""
     d = _figure()
-    a = optdraw.drawing_declutter(d, tags=("dim:",), on_fail="keep")
+    a = optdraw._drawing_declutter(d, tags=("dim:",), on_fail="keep")
     monkeypatch.setattr(optdraw, "_FAR_CANDIDATES", float("inf"))
-    b = optdraw.drawing_declutter(d, tags=("dim:",), on_fail="keep")
+    b = optdraw._drawing_declutter(d, tags=("dim:",), on_fail="keep")
     assert a["entities"] == b["entities"] and a["meta"]["declutter"]["moved"] == b["meta"]["declutter"]["moved"]
 

@@ -2538,6 +2538,15 @@ def _pull_dop_to_one(out, rel, floor=0.0):
     if out.size == 0:
         return out
     s0 = out[..., 0]
+    # Most pixels of a partly polarised field are clearly below DoP 1: a cheap sum of squares finds them, and only the
+    # rest is measured. A square out of the ordinary range (0, inf) is not below, so it is measured too.
+    with np.errstate(over="ignore", under="ignore"):
+        sq = np.einsum("...i,...i->...", out[..., 1:], out[..., 1:])
+        near = ~((sq < s0 * s0 * (1.0 - 1e-12)) & (sq > 1e-280))
+    if out.ndim > 1 and not near.all():
+        if near.any():
+            out[near] = _pull_dop_to_one(out[near], rel, floor)
+        return out
     pol = _stokes_pol_norm(out[..., 1], out[..., 2], out[..., 3])
     fix = (s0 >= 0) & (pol > s0) & (pol <= s0 * (1.0 + rel) + floor)
     if np.any(fix):

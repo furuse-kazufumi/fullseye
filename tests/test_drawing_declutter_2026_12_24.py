@@ -1,4 +1,4 @@
-"""drawing_declutter の名前の置き方(第102回のレビューの指摘 R102_FOLDED)。"""
+"""_drawing_declutter の名前の置き方(第102回のレビューの指摘 R102_FOLDED)。"""
 import optdraw as OD
 
 
@@ -32,7 +32,7 @@ def _cluster():
 
 def test_crossing_leaders_are_the_last_resort_not_a_reason_to_fail():
     # R102_FOLDED-1: 引き出し線の交差を避けるために、前は置けた名前で no free place を出さない
-    out = OD.drawing_declutter(_cluster())
+    out = OD._drawing_declutter(_cluster())
     assert out["meta"]["declutter"]["unplaced"] == []
     labels = [e for e in out["entities"] if e["type"] == "text"]
     boxes = [OD._text_box(e) for e in labels]
@@ -42,7 +42,7 @@ def test_crossing_leaders_are_the_last_resort_not_a_reason_to_fail():
 
 
 def test_leaders_still_avoid_each_other_when_they_can():
-    out = OD.drawing_declutter(_cluster())
+    out = OD._drawing_declutter(_cluster())
     lead = [e["points"] for e in out["entities"] if str(e.get("tag", "")).startswith("leader:")]
     n = sum(1 for i in range(len(lead)) for j in range(i + 1, len(lead))
             if OD._segs_cross(lead[i][0], lead[i][1], lead[j][0], lead[j][1]))
@@ -107,14 +107,14 @@ def _vision(kind, R, H, WD):
 def test_blocked_angle_values_are_still_placed_when_no_link_is_clear():
     # R103-1: 弧から数字への線がほかの文字を横切る時も、置けた数字を断らない(線を引かずに最後の手段で置く)
     for args in (("bar", 10, 40, 500), ("ring", 10, 20, 500), ("ring", 10, 100, 500), ("bar", 75, 60, 150)):
-        out = OD.drawing_declutter(_vision(*args), tags=("dim:",))
+        out = OD._drawing_declutter(_vision(*args), tags=("dim:",))
         assert out["meta"]["declutter"]["unplaced"] == [], args
 
 
 def test_an_angle_value_does_not_sit_on_its_own_extended_arc():
     # R103-3: 弧を延ばした位置で、数字が延ばした自分の弧に重なっていた
     for args in (("ring", 10, 90, 480), ("ring", 15, 120, 400), ("ring", 15, 120, 250)):
-        out = OD.drawing_declutter(_vision(*args), tags=("dim:",))
+        out = OD._drawing_declutter(_vision(*args), tags=("dim:",))
         for e in out["entities"]:
             if e["type"] != "text" or not str(e.get("tag", "")).startswith("dim:"):
                 continue
@@ -126,7 +126,7 @@ def test_an_angle_value_does_not_sit_on_its_own_extended_arc():
 
 def test_an_angle_value_nearer_another_dimension_line_gets_a_link():
     # R103-6: 弧を延ばして届く位置で、角度の数字がほかの寸法線(半径)のすぐ上にあり、その値に読めた
-    out = OD.drawing_declutter(_vision("ring", 50, 15, 150), tags=("dim:",))
+    out = OD._drawing_declutter(_vision("ring", 50, 15, 150), tags=("dim:",))
     ents = out["entities"]
     links = {str(x.get("tag", ""))[len("leader:"):] for x in ents if str(x.get("tag", "")).startswith("leader:")}
     for e in ents:

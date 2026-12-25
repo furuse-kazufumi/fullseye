@@ -115,8 +115,7 @@ The order in which `r2_sort_region` ranks equal areas changed as well.
 
 - `lens_section_drawing` and `noncoaxial_drawing` move a name (surface number, STO, IMA, H', F') that lies over
   another text or is crossed by a line, and draw a leader to it where it ends up far away. `declutter=False` keeps the
-  positions of 1.3.3. New functions `optdraw.drawing_overlaps` (which texts collide) and `optdraw.drawing_declutter` (move them) do the same
-  for any drawing.
+  positions of 1.3.3.
 - The image height (`IMH`) of `lens_section_drawing` is that of the field with the largest absolute value, whatever the
   order of `fields` and with an even number of rays too. 1.3.3 gave none for `fields=[10, 0]` or `rays=2`.
 - `noncoaxial_drawing` draws a mirror without an aperture over the footprint of the light and the axis ray on it, and an
@@ -127,8 +126,8 @@ The order in which `r2_sort_region` ranks equal areas changed as well.
 
 - A table with CR LF line ends has rows of the right height, and a line break inside a cell makes its row taller. CR LF,
   CR, VT, FF and the Unicode separators break a line in every text function. A marker label of several lines is centred.
-- Direction marks (LRM, RLM and others) are not drawn as boxes. A marker or road text that consists only of line breaks
-  and direction marks is refused; 1.3.3 drew boxes or nothing.
+- Direction marks (LRM, RLM and others) are not drawn as boxes. A marker text that consists only of direction
+  marks is refused; 1.3.3 drew a box or refused it. A line break alone still gives an empty marker.
 - Text whose characters the first font lacks is drawn with an installed font that has all of them: Korean in `text_box`,
   `annotate_table`, markers, paths and roads (refused by 1.3.3), Japanese and Korean titles in `drawing_raster` (boxes in
   1.3.3).
