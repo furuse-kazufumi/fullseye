@@ -497,7 +497,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 **optics_sensing**
 - `optics_imaging` — ops: `abcd_matrix`, `abcd_trace`, `airy_pattern`, `angular_spectrum_propagate`, `defocus_from_shift`, `depth_of_field`, `fraunhofer_pattern`, `gaussian_beam`, `jones_apply`, `jones_element`, `mtf_diffraction`, `mueller_apply` (+9 more) `py -3.11 examples/optics_imaging.py`
 - `scintillator_sensor_tour` — ops: `scintillator_sensor_qe`, `silicon_photodiode_qe` `py -3.11 examples/scintillator_sensor_tour.py`
-- `optical_design_metrics` — ops: `encircled_energy`, `energy_radii`, `ensquared_energy`, `lens_file_read`, `lens_system`, `mtf_tangential_sagittal`, `paraxial_trace`, `psf_from_opd`, `ray_aiming`, `set_vignetting`, `spot_stats`, `through_focus_mtf` (+1 more) `py -3.11 examples/optical_design_metrics.py`
+- `optical_design_metrics` — ops: `encircled_energy`, `energy_radii`, `ensquared_energy`, `lens_file_drawing`, `lens_file_read`, `lens_system`, `mtf_tangential_sagittal`, `paraxial_trace`, `psf_from_opd`, `ray_aiming`, `set_vignetting`, `spot_stats` (+2 more) `py -3.11 examples/optical_design_metrics.py`
 - `lens_design_demo` — ops: `example_system`, `glass`, `lens_system`, `opd_map`, `paraxial_trace`, `ray_fan`, `rms`, `seidel_coefficients`, `spot_diagram`, `spot_stats`, `thick_lens`, `tolerance_analysis` (+1 more) `py -3.11 examples/lens_design_demo.py`
 - `lens_optimize_demo` — ops: `bend_singlet`, `chief_ray`, `chromatic_shift`, `example_system`, `glass`, `glass_catalog`, `lens_system`, `merit_function`, `optimize_lens`, `sellmeier`, `spot_stats` `py -3.11 examples/lens_optimize_demo.py`
 - `illumination_design_demo` — ops: `defect_contrast`, `illumination_design`, `illumination_uniformity`, `irradiance_map`, `light_source`, `lighting_sweep` `py -3.11 examples/illumination_design_demo.py`
@@ -854,9 +854,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_3860 ops / 62 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_3861 ops / 62 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 506 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 507 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -2597,7 +2597,7 @@ Math ops that support visual measurement (linear algebra / statistics / interpol
 - `wave_nodal_lines` `matrix → mask` GPU: none — Where a signed field changes sign — the nodal set, as a mask. · examples: `poc_beats_fringes_and_screens`
 - `wave_two_slit` `no input → image2d` GPU: none — Two-slit interference on a screen — built from the physics, not the fringe formula. · examples: `poc_beats_fringes_and_screens`
 
-### optics (506 ops / 55 categories)
+### optics (507 ops / 55 categories)
 
 The layer above the lens and below the pixel. Geometric optics (thin-lens imaging, ABCD ray transfer, depth of field, cos⁴ vignetting) / wave optics (Airy pattern, angular-spectrum propagation, Fraunhofer diffraction, Gaussian beams) / imaging quality (PSF→MTF, diffraction-limited MTF, Zernike wavefront statistics) / polarisation (Jones, Stokes, Mueller) / material property tables (matprop), optical fibres (fiber), sensor characteristics (sensorchar), global light transport and more.
 
@@ -2657,12 +2657,13 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 - `with_aiming` `table → table` GPU: none — Copy of *system* with a ray-aiming mode and/or vignetting factors set (``table``). · examples: `optical_design_metrics`
 - `with_wavelength` `table → table` GPU: none — The same prescription evaluated at another wavelength (indices re-resolved; default the F line). · examples: `anim3d_lens_aberrations`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_material_optical_library`, `poc_photograph_through_prescription`
 
-#### optics / drawing (9)
+#### optics / drawing (10)
 - `drawing_dxf` `table → text` GPU: none — Writes a drawing as DXF R12 (AC1009) ASCII (``text``) — the smallest complete file a CAD program accepts, standard library only. · examples: `poc_optics_drawings`
 - `drawing_raster` `table → rgbimage` GPU: none — Renders a drawing to an RGB image (uint8, (H, W, 3)) (``rgbimage``) — with matplotlib (optional dependency), paper size × *dpi*. · examples: `poc_lens_file_roundtrip`, `poc_noncoaxial_optics`, `poc_optics_drawings`
 - `drawing_svg` `table → text` GPU: none — Writes a drawing as SVG text (``text``) — standard library only, coordinates in real millimetres, paper size = drawing × scale. · examples: `poc_optics_drawings`
 - `dxf_entities` `text → table` GPU: none — Reads the ENTITIES of a DXF (R12 ASCII; ``LWPOLYLINE`` from R2000 on is accepted too) back into drawing entities (``table``). · examples: `poc_optics_drawings`
 - `lens_element_drawing` `table → table` GPU: none — Manufacturing drawing of a single lens (``table``, a drawing dict) — ISO 10110 notation with a section view, the three-field data table and a title block. · examples: `poc_optics_drawings`
+- `lens_file_drawing` `no input → table` GPU: none — Make a drawing from a ``.zmx`` lens file in one call (``table``) — the section with rays, or the manufacturing drawing of one element. · examples: `optical_design_metrics`
 - `lens_section_drawing` `table → table` GPU: none — Meridional lens layout (``table``, a drawing dict) — the prescription's surfaces, edges, stop and image plane, real rays coloured by field, and dimensions. · examples: `poc_lens_file_roundtrip`, `poc_optics_drawings`
 - `noncoaxial_drawing` `table → table` GPU: none — Section / setup drawing of a folded system (``table``, a drawing dict) — the surfaces, mirrors, beamsplitters, image plane and rays of a ``raytrace3d`` system, projected onto the meridional plane in global coordinates. · examples: `poc_noncoaxial_optics`
 - `svg_entities` `text → table` GPU: none — Reads an SVG (the shape ``drawing_svg`` writes: ``line`` / ``polyline`` / ``polygon`` / ``circle`` / ``path`` with M…A… and M…L… / ``text``) back into drawing entities (``table``), flipping y back to the drawing model's upward axis. · examples: `poc_optics_drawings`, `poc_real_sem_metal_layer`

@@ -20,8 +20,8 @@
 | `required` | 49 |
 | `suitable` | 2210 |
 | `partial` | 653 |
-| `none` | 942 |
-| **合計** | **3854** |
+| `none` | 943 |
+| **合計** | **3855** |
 
 ## GPU 対応率
 
@@ -151,6 +151,7 @@
 | color | 0 | 10 | 0 | 0 | 10 |
 | commonroad | 0 | 0 | 0 | 10 | 10 |
 | datacode2d | 0 | 8 | 0 | 2 | 10 |
+| drawing | 0 | 1 | 0 | 9 | 10 |
 | linalg | 0 | 10 | 0 | 0 | 10 |
 | mesh_process | 0 | 2 | 8 | 0 | 10 |
 | racket | 0 | 0 | 0 | 10 | 10 |
@@ -160,7 +161,6 @@
 | watermedia | 0 | 1 | 0 | 9 | 10 |
 | xldgeom | 0 | 0 | 10 | 0 | 10 |
 | ballworld | 0 | 1 | 0 | 8 | 9 |
-| drawing | 0 | 1 | 0 | 8 | 9 |
 | fit | 0 | 5 | 2 | 2 | 9 |
 | lenssolve | 0 | 0 | 0 | 9 | 9 |
 | lockin | 0 | 7 | 0 | 2 | 9 |

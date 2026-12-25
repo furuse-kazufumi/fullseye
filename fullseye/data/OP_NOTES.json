@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 3854,
- "n_notes": 3860,
+ "n_ops": 3855,
+ "n_notes": 3861,
  "notes": {
   "vol_dilate": [
    {
@@ -33872,6 +33872,15 @@
     "in": "table",
     "out": "table",
     "path": "docs/ops/optics/drawing/lens_element_drawing.md"
+   }
+  ],
+  "lens_file_drawing": [
+   {
+    "op": "lens_file_drawing",
+    "dim": "optics",
+    "category": "drawing",
+    "out": "table",
+    "path": "docs/ops/optics/drawing/lens_file_drawing.md"
    }
   ],
   "lens_section_drawing": [

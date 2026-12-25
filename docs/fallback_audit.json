@@ -372,7 +372,7 @@
     {
       "module": "ops.py",
       "function": "_MatchCtx.__getitem__",
-      "line": 111,
+      "line": 112,
       "exception_types": [
         "AttributeError"
       ],
@@ -383,7 +383,7 @@
     {
       "module": "ops.py",
       "function": "_effective_bit_depth",
-      "line": 1342,
+      "line": 1343,
       "exception_types": [],
       "returned_or_assigned": "1.0 / 16.0",
       "classification": "legitimate_empty",
@@ -392,7 +392,7 @@
     {
       "module": "ops.py",
       "function": "_ncc_locate",
-      "line": 1990,
+      "line": 1991,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -401,7 +401,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2319,
+      "line": 2328,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -410,7 +410,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2326,
+      "line": 2335,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -419,7 +419,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2746,
+      "line": 2755,
       "exception_types": [
         "Exception"
       ],
@@ -430,7 +430,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2761,
+      "line": 2770,
       "exception_types": [
         "ValueError, TypeError, SyntaxError"
       ],
@@ -441,7 +441,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2840,
+      "line": 2849,
       "exception_types": [
         "Exception"
       ],
@@ -452,7 +452,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2848,
+      "line": 2857,
       "exception_types": [
         "Exception"
       ],
@@ -463,7 +463,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3136,
+      "line": 3145,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -474,7 +474,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3199,
+      "line": 3208,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -483,7 +483,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3259,
+      "line": 3268,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -494,7 +494,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3261,
+      "line": 3270,
       "exception_types": [
         "Exception"
       ],
@@ -505,7 +505,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3306,
+      "line": 3315,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -516,7 +516,7 @@
     {
       "module": "ops.py",
       "function": "decode",
-      "line": 3333,
+      "line": 3342,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -527,7 +527,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3412,
+      "line": 3421,
       "exception_types": [
         "Exception"
       ],

@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3643,
+    "executable": 3644,
     "reasons": {
-      "python_signature": 2678,
+      "python_signature": 2679,
       "registry": 964
     },
     "not_executable_reasons": {
@@ -395,7 +395,7 @@
   },
   "counts": {
     "nodes": 103,
-    "edges": 3858,
+    "edges": 3859,
     "conversion_pairs": 427,
     "conversion_edge_incidence": 2543
   },
@@ -1427,7 +1427,7 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1286,
+      "produced_by": 1287,
       "consumed_by": 610,
       "generator": true,
       "type_check": true,
@@ -88117,6 +88117,166 @@
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
       "mcp_probe": "sample_run_failed",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00006"
+    },
+    {
+      "op": "lens_file_drawing",
+      "inputs": [],
+      "output": "table",
+      "category": "optics",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "source",
+      "consumes_input": false,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00006"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00006"
+        }
+      ],
+      "runtime_target": {
+        "module": "lensfiledraw",
+        "callable": "lens_file_drawing"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "lensfiledraw",
+        "callable": "lens_file_drawing"
+      },
+      "parameter_schema": [
+        {
+          "name": "source",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "kind",
+          "type": "str",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "section"
+        },
+        {
+          "name": "fields",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "wavelength_index",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "configuration",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "element",
+          "type": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0
+        },
+        {
+          "name": "rays",
+          "type": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 3
+        },
+        {
+          "name": "view",
+          "type": "str",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "yz"
+        },
+        {
+          "name": "scale",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "title",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "allow_partial",
+          "type": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        },
+        {
+          "name": "glass_dir",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "format",
+          "type": "str",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "drawing"
+        },
+        {
+          "name": "path",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "dpi",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 150.0
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: source",
       "bundle_semantics": "unknown",
       "source_ref": "S00006"
     },

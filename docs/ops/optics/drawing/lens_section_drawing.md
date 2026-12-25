@@ -41,8 +41,8 @@ version: 1.3.3  # fullseye lib version this note was generated for
 鏡・傾き・偏心のある処方(と ``raytrace3d.noncoaxial_system`` の系)は ``noncoaxial_drawing`` に回す(折り返した系の
 断面図)。★縁の厚さが負になる処方は ValueError。
 
-名前(面の番号・STO・IMA・H'・F' など)が、ほかの文字に重なるか線に横切られる時は、:func:`drawing_declutter`
-でその名前だけを空いている位置へずらす(*declutter* = True、既定)。重なっていない図は前と同じ dict のまま。
+名前(面の番号・STO・IMA・H'・F' など)が、ほかの文字に重なるか線に横切られる時は、その名前だけを
+空いている位置へずらす(*declutter* = True、既定)。重なっていない図は前と同じ dict のまま。
 *declutter* = False で、名前を元の位置のまま描く(前の並び)。
 
 ## ファミリ共通の入力契約(fail-closed)

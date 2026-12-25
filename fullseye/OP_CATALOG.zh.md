@@ -497,7 +497,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 **optics_sensing**
 - `optics_imaging` — op: `abcd_matrix`, `abcd_trace`, `airy_pattern`, `angular_spectrum_propagate`, `defocus_from_shift`, `depth_of_field`, `fraunhofer_pattern`, `gaussian_beam`, `jones_apply`, `jones_element`, `mtf_diffraction`, `mueller_apply`(另有 9 个) `py -3.11 examples/optics_imaging.py`
 - `scintillator_sensor_tour` — op: `scintillator_sensor_qe`, `silicon_photodiode_qe` `py -3.11 examples/scintillator_sensor_tour.py`
-- `optical_design_metrics` — op: `encircled_energy`, `energy_radii`, `ensquared_energy`, `lens_file_read`, `lens_system`, `mtf_tangential_sagittal`, `paraxial_trace`, `psf_from_opd`, `ray_aiming`, `set_vignetting`, `spot_stats`, `through_focus_mtf`(另有 1 个) `py -3.11 examples/optical_design_metrics.py`
+- `optical_design_metrics` — op: `encircled_energy`, `energy_radii`, `ensquared_energy`, `lens_file_drawing`, `lens_file_read`, `lens_system`, `mtf_tangential_sagittal`, `paraxial_trace`, `psf_from_opd`, `ray_aiming`, `set_vignetting`, `spot_stats`(另有 2 个) `py -3.11 examples/optical_design_metrics.py`
 - `lens_design_demo` — op: `example_system`, `glass`, `lens_system`, `opd_map`, `paraxial_trace`, `ray_fan`, `rms`, `seidel_coefficients`, `spot_diagram`, `spot_stats`, `thick_lens`, `tolerance_analysis`(另有 1 个) `py -3.11 examples/lens_design_demo.py`
 - `lens_optimize_demo` — op: `bend_singlet`, `chief_ray`, `chromatic_shift`, `example_system`, `glass`, `glass_catalog`, `lens_system`, `merit_function`, `optimize_lens`, `sellmeier`, `spot_stats` `py -3.11 examples/lens_optimize_demo.py`
 - `illumination_design_demo` — op: `defect_contrast`, `illumination_design`, `illumination_uniformity`, `irradiance_map`, `light_source`, `lighting_sweep` `py -3.11 examples/illumination_design_demo.py`
@@ -854,9 +854,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 3860 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 3861 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 506 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 507 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -2597,7 +2597,7 @@ _共 3860 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `wave_nodal_lines` `matrix → mask` GPU: 无 — 带符号的场改变符号的位置 —— 以掩膜返回节集。 · 示例: `poc_beats_fringes_and_screens`
 - `wave_two_slit` `无输入 → image2d` GPU: 无 — 屏幕上的双缝干涉 —— 由物理构建,而非套用条纹公式。 · 示例: `poc_beats_fringes_and_screens`
 
-### optics (506 ops / 55 categories)
+### optics (507 ops / 55 categories)
 
 位于镜头之上、像素之下的层。几何光学(薄透镜成像、ABCD 光线传递、景深、cos⁴ 渐晕)/ 波动光学(Airy 图样、角谱传播、Fraunhofer 衍射、高斯光束)/ 成像质量(PSF→MTF、衍射极限 MTF、Zernike 波前统计)/ 偏振(Jones、Stokes、Mueller)/ 材料物性表(matprop)、光纤(fiber)、传感器特性(sensorchar)、全局光传输等。
 
@@ -2657,12 +2657,13 @@ _共 3860 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `with_aiming` `table → table` GPU: 无 — 返回设置了光线瞄准模式和/或渐晕系数的 *system* 副本(``table``)。 · 示例: `optical_design_metrics`
 - `with_wavelength` `table → table` GPU: 无 — 在另一波长下评估的同一处方(重新解析折射率;默认 F 线)。 · 示例: `anim3d_lens_aberrations`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_material_optical_library`, `poc_photograph_through_prescription`
 
-#### optics / drawing (9)
+#### optics / drawing (10)
 - `drawing_dxf` `table → text` GPU: 无 — 把图写成 DXF R12(AC1009)的 ASCII(``text``)—— 只用标准库写出 CAD 可读入的最小完整结构。 · 示例: `poc_optics_drawings`
 - `drawing_raster` `table → rgbimage` GPU: 无 — 把图渲染为 RGB 图像(uint8,(H, W, 3))(``rgbimage``)—— 使用 matplotlib(可选依赖),纸面大小 × *dpi*。 · 示例: `poc_lens_file_roundtrip`, `poc_noncoaxial_optics`, `poc_optics_drawings`
 - `drawing_svg` `table → text` GPU: 无 — 把图写成 SVG 字符串(``text``)—— 只用标准库,坐标为实物毫米,纸面大小 = 图 × 比例。 · 示例: `poc_optics_drawings`
 - `dxf_entities` `text → table` GPU: 无 — 把 DXF(R12 的 ASCII,也接受 R2000 以后的 ``LWPOLYLINE``)的 ENTITIES 读回为图的要素(``table``)。 · 示例: `poc_optics_drawings`
 - `lens_element_drawing` `table → table` GPU: 无 — 单透镜的制造图(``table``,图的 dict)—— 采用 ISO 10110 的标注,含截面图、三栏数据表和标题栏。 · 示例: `poc_optics_drawings`
+- `lens_file_drawing` `无输入 → table` GPU: 无 — 一次调用由 ``.zmx`` 透镜文件生成图(``table``)——带光线的截面图,或单个透镜的制造图。 · 示例: `optical_design_metrics`
 - `lens_section_drawing` `table → table` GPU: 无 — 透镜的子午截面图(``table``,图的 dict)—— 处方的各面、边缘、光阑、像面,按视场分色的实际光线和尺寸。 · 示例: `poc_lens_file_roundtrip`, `poc_optics_drawings`
 - `noncoaxial_drawing` `table → table` GPU: 无 — 折转系统的截面图/安装图(``table``,图的 dict)——把 ``raytrace3d`` 系统的面、反射镜、分束器、像面与光线以全局坐标投影到子午面绘制。 · 示例: `poc_noncoaxial_optics`
 - `svg_entities` `text → table` GPU: 无 — 把 SVG(``drawing_svg`` 写出的形式:``line`` / ``polyline`` / ``polygon`` / ``circle`` / M…A… 与 M…L… 的 ``path`` / ``text``)读回为图的要素(``table``),并把 y 的符号恢复为图模型的朝向(y 向上)。 · 示例: `poc_optics_drawings`, `poc_real_sem_metal_layer`
