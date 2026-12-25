@@ -36,3 +36,24 @@ def test_a_low_object_has_one_seed_inside_itself():
     field[4, 4] = 1.0
     seeds = B.blob_seeds(field, 2.0)
     assert np.argwhere(seeds > 0).tolist() == [[4, 4]]
+
+
+@pytest.mark.parametrize("radius, gap", [(28, 53), (28, 52), (20, 33), (32, 60)])
+def test_equal_discs_get_equal_shares_whatever_their_number(radius, gap):
+    mask = _pair(radius, radius, gap)
+    distance = B.blob_distance(mask)
+    seeds = B.blob_seeds(distance, 2.0)
+    for numbered in (seeds, np.where(seeds > 0, 3 - seeds, 0)):
+        share = np.bincount(B.blob_split(B.blob_label(mask), numbered, distance).ravel())[1:]
+        assert share.sum() == mask.sum() and share.size == 2
+        assert abs(int(share[0]) - int(share[1])) <= 2 * radius      # at most the one column in the middle
+
+
+def test_the_same_split_as_the_watershed_of_skimage():
+    segmentation = pytest.importorskip("skimage.segmentation")
+    mask = _pair(24, 31, 50)
+    distance = B.blob_distance(mask)
+    seeds = B.blob_seeds(distance, 2.0)
+    mine = B.blob_split(B.blob_label(mask), seeds, distance)
+    other = segmentation.watershed(-distance, seeds, mask=mask, connectivity=2)
+    assert np.count_nonzero(mine != other) <= 0.01 * mask.sum()
