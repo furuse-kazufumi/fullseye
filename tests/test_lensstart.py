@@ -446,3 +446,14 @@ def test_close_up_in_ultraviolet_or_infrared_looks_for_a_stock_lens_first(band):
 def test_every_rule_has_a_unit_and_a_reason():
     assert len(L.RULES) >= 16
     assert [k for k, (v, unit, reason) in L.RULES.items() if not (v > 0 and unit and len(reason) > 20)] == []
+
+
+@pytest.mark.parametrize("band", [365.0, 1550.0])
+@pytest.mark.parametrize("m", [0.2, 1.0])
+def test_telecentric_in_ultraviolet_or_infrared_looks_for_a_stock_lens_first(band, m):
+    kw = dict(**CAMERA, magnification=m, working_distance_mm=100.0, telecentric=True, wavelength_nm=band)
+    r = go(**kw)
+    assert r["verdict"] == "special_stock_lens" and "a telecentric lens made for this light" in r["summary"]
+    text = why(r, "wavelength_telecentric")["text"]
+    assert "design only if none fits" in text and "rule of this function" in text
+    assert go(**{**kw, "magnification": 0.01, "working_distance_mm": 1500.0})["verdict"] == "custom_design_likely"   # 1.1 m field

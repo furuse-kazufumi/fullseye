@@ -327,6 +327,8 @@ def _one_class(special, m, f, diag):
     """The special needs that are left when needs served by one and the same class of lenses count once."""
     left = list(dict.fromkeys(special))
     if "telecentric" in left:                                        # always ordered by magnification
+        if "wavelength" in left:                                     # telecentric lenses made for ultraviolet or infrared
+            return [k for k in left if k not in ("magnification", "telecentric")]
         gone = {"magnification"} | ({"large sensor"} if diag <= _TELECENTRIC_SENSOR_MOST * 1.03 else set())
     elif "large sensor" in left:                                     # line-scan and large-format lenses
         gone = ({"magnification"} if m <= _LINE_MACRO_MOST else set()) | (
@@ -740,9 +742,10 @@ def lens_design_start(sensor_mm: tuple[float, float] | None = None, sensor_px: t
         reasons.append(_reason("wavelength", "attention", hi_nm, 700.0, "nm",
                                "Near infrared: ask for a lens corrected and coated for the visible and the near infrared; "
                                "others focus elsewhere at %s nm. Focus with the light that will be used." % _g(hi_nm)))
-    if "wavelength" in special and hi_nm <= 1700.0 and m >= _MACRO_FROM and not telecentric:
-        reasons.append(_reason("wavelength_close_up", "special", m, _MACRO_FROM, "x",
-                               "Ordinary close-up lenses do not fit this light. Look first for special stock lenses made for this "
+    if "wavelength" in special and hi_nm <= 1700.0 and (telecentric or m >= _MACRO_FROM):
+        reasons.append(_reason("wavelength_telecentric" if telecentric else "wavelength_close_up", "special", m,
+                               None if telecentric else _MACRO_FROM, "x",
+                               "Ordinary " + ("telecentric" if telecentric else "close-up") + " lenses do not fit this light. Look first for special stock lenses made for this "
                                "band at %sx; think of a design only if none fits. That such lenses should be looked for first is "
                                "a rule of this function, not a statement of a maker." % _g(m)))
     # sensor / image circle / mount
@@ -973,7 +976,7 @@ def _summary(verdict, rec, reasons, m, wd, f, n, fov, diag, special, custom, tel
         return text + note
     if verdict == "special_stock_lens":
         kind = {"telecentric": "a telecentric lens", "magnification": "a microscope-type objective" if m > _MACRO_TO
-                else "a macro lens", "wavelength": ("a lens" if m < _MACRO_FROM else "a macro lens" if m <= _MACRO_TO else
+                else "a macro lens", "wavelength": ("a telecentric lens" if telecentric else "a lens" if m < _MACRO_FROM else "a macro lens" if m <= _MACRO_TO else
                                "a microscope-type objective") + " made for this light", "large sensor": "a lens for large sensors", "aperture": "a very fast lens",
                 "mount": "a lens with a larger image circle than usual for this mount",
                 "focal length": "a wide-angle lens" if f < 3.5 else "a long lens"}[special[0]]
