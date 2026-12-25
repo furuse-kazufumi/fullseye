@@ -133,3 +133,13 @@ def test_a_picture_that_worked_before_gives_the_same_bits():
     x = np.random.default_rng(8).random((120, 130))
     got = api.apply(x, "xsp_cspline_smooth", 0.5, 0.5, on_error="raise")
     assert np.array_equal(got, np.clip(sig.cspline2d(x, 6.0), 0, 1))
+
+
+# --- xsk_orb_count: nothing found is 0 ----------------------------------------------------------------------------------- #
+def test_no_keypoints_count_as_zero():
+    pytest.importorskip("skimage")
+    for x in (np.zeros((64, 64)), np.full((40, 50), 0.5), np.tile(np.linspace(0, 1, 64), (64, 1)), np.eye(4)):
+        assert float(api.apply(x, "xsk_orb_count", 0.5, 0.5, on_error="raise")) == 0.0
+    x = np.zeros((96, 96))
+    x[30:60, 30:60] = 1.0
+    assert float(api.apply(x, "xsk_orb_count", 0.5, 0.5, on_error="raise")) > 0

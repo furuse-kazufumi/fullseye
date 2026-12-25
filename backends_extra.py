@@ -189,11 +189,16 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
 
             ``a`` が要求する最大キーポイント数 ``n_keypoints`` を 50〜450 の範囲で
             振る(上限であり、画像のコントラストや構造が乏しいと実際の検出数は
-            それより少なくなる)。``b`` は未使用。テクスチャの豊富さ・特徴点密度の
+            それより少なくなる。1 点も無ければ 0)。``b`` は未使用。テクスチャの豊富さ・特徴点密度の
             目安として使える。
             """
             orb = feature.ORB(n_keypoints=int(50 + 400 * a))
-            orb.detect_and_extract(np.clip(np.asarray(v, np.float64), 0, 1))
+            try:
+                orb.detect_and_extract(np.clip(np.asarray(v, np.float64), 0, 1))
+            except RuntimeError as e:
+                if "found no features" not in str(e):
+                    raise
+                return np.float64(0.0)
             return np.float64(len(orb.keypoints))
 
         def _random_walker(v, a, b):

@@ -210,8 +210,6 @@ KNOWN_FALLS_BACK_ON_EDGE: dict = {
         "skimage multiotsu は 3 クラスに 3 値以上を要求(定数・2 値画像)"),
     "xsk2_wiener": (BACKEND, frozenset({"tiny4"}),
         "4x4 画像で 5x5 窓の broadcast エラー(ライブラリ側の境界処理)"),
-    "xsk_orb_count": (BACKEND, frozenset({"const0", "const1", "const_mid", "tiny4"}),
-        "skimage ORB が定数・極小画像で特徴点ゼロを例外にする"),
     "xsk_random_walker": (BACKEND, frozenset({"const_mid"}),
         "定数画像から種(seed)が作れない"),
     "xsp_savgol": (BACKEND, frozenset({"tiny4"}),
