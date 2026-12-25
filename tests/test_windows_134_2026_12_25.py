@@ -441,7 +441,7 @@ def test_a_counted_number_stands_in_the_window(person, tmp_path, monkeypatch, ca
     course.add(np.float64(0.123456789), "mean_value a=0.5")
     answer = course.done()
     assert answer["steps"] == 1 and person.does(line) == [True, "blob_count = 3, mean_value = 0.12346"]
-    assert [view.number_text(v) for v in (17.0, np.array([5]), float("nan"), 1e20, True, "4", np.zeros(3), None)] == [
+    assert [view._number_text(v) for v in (17.0, np.array([5]), float("nan"), 1e20, True, "4", np.zeros(3), None)] == [
         "17", "5", "nan", "1e+20", "", "", "", ""]
 
 

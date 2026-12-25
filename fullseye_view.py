@@ -935,7 +935,7 @@ def picture_rank(value):
     return 0 if found is None else 2 if looks_like_picture(found, 5) else int(looks_like_picture(found, 1))
 
 
-def number_text(value):
+def _number_text(value):
     """A single number as the person reads it ("17", "0.12346"); ``""`` when *value* is anything else."""
     if getattr(value, "size", 1) != 1 or not (isinstance(value, (int, float)) or hasattr(value, "dtype")):
         return ""
@@ -976,8 +976,8 @@ class Steps:
         rank = picture_rank(value)
         if not rank or rank < self.rank:                         # a number, or points after a picture
             self.missing.append("%s gives %s, no picture" % (text, _called(value)))
-            if number_text(value):
-                self.numbers.append("%s = %s" % (label.split(" ")[0], number_text(value)))
+            if _number_text(value):
+                self.numbers.append("%s = %s" % (label.split(" ")[0], _number_text(value)))
                 if self.former is not None:                      # the picture stands in the window already: the number comes to it
                     self._show(*self.former, again=True)
         elif self.every:
