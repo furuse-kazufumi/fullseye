@@ -1029,7 +1029,7 @@ PoC 285 個,另有機器人範例 2 個。點選圖片即可開啟圖或影片�
 <a id="capabilities"></a>
 ## 能做什麼
 
-共 101 項,每項都有說明頁(用法與限制)與可執行的範例。
+共 102 項,每項都有說明頁(用法與限制)與可執行的範例。
 
 <div class="vc vmc">
 <a class="vcard-media" href="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../../articles/assets/poc/poc_surface_defect_classifiers/01_defect_patches.png"><img src="../../articles/assets/poc/poc_surface_defect_classifiers/story.en.gif" alt="尋找" loading="lazy" width="260" height="260"></picture></a>
@@ -1076,6 +1076,7 @@ PoC 285 個,另有機器人範例 2 個。點選圖片即可開啟圖或影片�
 - 量測圓形零件的內徑,直到毫米: [說明](../../capabilities/inner-diameter-in-mm.md) _(ja)_ · 範例 [`example_inner_diameter_mm`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/example_inner_diameter_mm.py) · [`poc_dimensional_inspection`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dimensional_inspection.py) · [`poc_real_coin_metrology`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_real_coin_metrology.py)
 - 間接 ToF(相位法)的多頻解包裹與失效方式(折返、多路徑、邊緣混合、諧波、背景光): [說明](../../capabilities/itof-multifreq.md) _(ja)_ · 範例 [`poc_itof_multifreq`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_itof_multifreq.py)
 - 雷射光切法的誤差下限由散斑決定(同調成像、散斑統計與三角量測的不確定度): [說明](../../capabilities/laser-speckle-floor.md) _(ja)_ · 範例 [`poc_laser_line_speckle_floor`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_laser_line_speckle_floor.py)
+- 根據需求選定鏡頭(需要設計,還是市售鏡頭即可): [說明](../../capabilities/lens-choice-from-requirements.md) _(ja)_ · 範例 [`lens_design_start`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/lens_design_start.py)
 - 在量測之前預測凹形部件的相互反射使條紋投影與 ToF 偏離多少(全域光傳輸、直接與全域分離、微相移): [說明](../../capabilities/light-transport.md) _(ja)_ · 範例 [`poc_interreflection_fringe_error`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_interreflection_fringe_error.py)
 - 逐像素鎖相解調(時間相關成像:振幅、相位與直流;光環法線、編碼光分離、熱波): [說明](../../capabilities/lockin-demodulation.md) _(ja)_ · 範例 [`poc_lockin_imaging`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_lockin_imaging.py)
 - 這個數字有多少來自量測方式(量具 R&R 與量測不確定度): [說明](../../capabilities/measurement-system-and-uncertainty.md) _(ja)_ · 範例 [`poc_measurement_system_analysis`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_measurement_system_analysis.py)
@@ -1228,7 +1229,7 @@ PoC 285 個,另有機器人範例 2 個。點選圖片即可開啟圖或影片�
 </div>
 </div>
 
-[其他 190 個使用範例(非 PoC)的列表](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
+[其他 191 個使用範例(非 PoC)的列表](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
 
 ## 圖的授權(相同方式分享)
 

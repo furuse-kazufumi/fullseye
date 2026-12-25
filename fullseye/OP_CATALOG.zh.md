@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(499 例)
+### 2-D 图像/信号/几何(500 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -591,6 +591,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `consumer_onocollo` — op: `com_support_margin`, `contact_points`, `gait_phase`, `support_polygon` `py -3.11 examples/consumer_onocollo.py`
 
 **optics_layout**
+- `lens_design_start` — op: `chief_ray`, `example_system`, `lens_design_start`, `lens_system`, `optical_budget`, `paraxial_trace` `py -3.11 examples/lens_design_start.py`
 - `vision_layout_from_catalog` — op: `airy_radius_um`, `covers_sensor`, `diffraction_blur`, `interface_budget`, `layout_capture`, `lens_catalog`, `lens_spec`, `light_catalog`, `light_spec`, `light_wavelengths`, `linescan_capture`, `observe_surface`(另有 10 个) `py -3.11 examples/vision_layout_from_catalog.py`
 - `studio_raytrace_scene` — op: `camera_rays`, `env_lightbox`, `env_studio`, `illumination_visibility`, `light_spec`, `optical_camera`, `optscene_defect_mask`, `reflect_rays`, `render_studio`, `scene_box`, `scene_difference`, `scene_material`(另有 2 个) `py -3.11 examples/studio_raytrace_scene.py`
 
@@ -854,9 +855,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 3860 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 3861 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 506 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 507 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -2597,7 +2598,7 @@ _共 3860 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `wave_nodal_lines` `matrix → mask` GPU: 无 — 带符号的场改变符号的位置 —— 以掩膜返回节集。 · 示例: `poc_beats_fringes_and_screens`
 - `wave_two_slit` `无输入 → image2d` GPU: 无 — 屏幕上的双缝干涉 —— 由物理构建,而非套用条纹公式。 · 示例: `poc_beats_fringes_and_screens`
 
-### optics (506 ops / 55 categories)
+### optics (507 ops / 56 categories)
 
 位于镜头之上、像素之下的层。几何光学(薄透镜成像、ABCD 光线传递、景深、cos⁴ 渐晕)/ 波动光学(Airy 图样、角谱传播、Fraunhofer 衍射、高斯光束)/ 成像质量(PSF→MTF、衍射极限 MTF、Zernike 波前统计)/ 偏振(Jones、Stokes、Mueller)/ 材料物性表(matprop)、光纤(fiber)、传感器特性(sensorchar)、全局光传输等。
 
@@ -2634,15 +2635,15 @@ _共 3860 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `confocal_axial_response` `无输入 → pairs` GPU: 无 — 以 pairs 返回共焦显微镜的轴向响应 I(z)(相对离焦量 z [µm] 的检测强度)。 · 示例: `poc_chromatic_confocal`
 
 #### optics / design (22)
-- `chief_ray` `table → table` GPU: 无 — 追迹某一视场的主光线(穿过光阑中心)(``table``)。 · 示例: `lens_optimize_demo`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_telecentric_metrology`
+- `chief_ray` `table → table` GPU: 无 — 追迹某一视场的主光线(穿过光阑中心)(``table``)。 · 示例: `lens_design_start`, `lens_optimize_demo`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_telecentric_metrology`
 - `chromatic_shift` `table → table` GPU: 无 — 随波长变化的焦点移动、像高移动与光斑尺寸(``table``)。 · 示例: `lens_optimize_demo`, `poc_material_optical_library`, `poc_photograph_through_prescription`, `poc_zmx_public_verify`
-- `example_system` `无输入 → table` GPU: 无 — 具名示例:``"singlet"``(平凸 BK7,f≈100)、``"doublet"``(胶合消色差,BK7/SF2,f≈100)、``"paraboloid"``(f/2 抛物面镜 —— 轴上无像差)、``"sphere_mirror"``(同曲率半径的球面)、``"asphere"``(平-双曲面 N-BK7 单透镜,朝物侧为平面,出射面圆锥系数 ``k = −n²`` —— 笛卡儿的无像差透镜,f/4 时 f≈100)、``"catalog_doublet"``(用真实 N-BK7 / N-SF2 Sellmeier 硝材的双胶合)。 · 示例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_optimize_demo`, `optimized_lens_tolerance_sensitivity`
+- `example_system` `无输入 → table` GPU: 无 — 具名示例:``"singlet"``(平凸 BK7,f≈100)、``"doublet"``(胶合消色差,BK7/SF2,f≈100)、``"paraboloid"``(f/2 抛物面镜 —— 轴上无像差)、``"sphere_mirror"``(同曲率半径的球面)、``"asphere"``(平-双曲面 N-BK7 单透镜,朝物侧为平面,出射面圆锥系数 ``k = −n²`` —— 笛卡儿的无像差透镜,f/4 时 f≈100)、``"catalog_doublet"``(用真实 N-BK7 / N-SF2 Sellmeier 硝材的双胶合)。 · 示例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_design_start`, `lens_optimize_demo`, `optimized_lens_tolerance_sensitivity`
 - `glass` `无输入 → table` GPU: 无 — 由 d 线折射率 *nd* 与阿贝数 *vd* 构造色散介质。 · 示例: `lens_design_demo`, `lens_optimize_demo`, `poc_industrial_oct`, `poc_lens_global_search`, `poc_material_optical_library`, `poc_optics_drawings`
 - `glass_catalog` `无输入 → table` GPU: 无 — 按名称查目录硝材(``table``);*name* 为 None 时返回名称列表。 · 示例: `lens_optimize_demo`, `poc_material_optical_library`, `poc_telecentric_metrology`
-- `lens_system` `无输入 → table` GPU: 无 — 构建经过校验的逐面处方(其他所有算子消费的那个 ``table``)。 · 示例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_optimize_demo`, `optical_design_metrics`, `plenoptic_capture_pipeline`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zoom_configurations`
+- `lens_system` `无输入 → table` GPU: 无 — 构建经过校验的逐面处方(其他所有算子消费的那个 ``table``)。 · 示例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_design_start`, `lens_optimize_demo`, `optical_design_metrics`, `plenoptic_capture_pipeline`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zoom_configurations`
 - `opd_map` `table → image2d` GPU: 无 — 出瞳上的光程差,以波长为单位(``image2d``)。 · 示例: `lens_design_demo`
 - `opd_samples` `table → table` GPU: 无 — 光瞳网格采样点上的 OPD(波长):返回 ``(px, py, opd, valid)``。 · 示例: `anim3d_lens_aberrations`, `poc_lens_tolerancing`, `poc_noncoaxial_optics`
-- `paraxial_trace` `table → table` GPU: 无 — 处方的一阶量:焦距、光瞳、像。 · 示例: `anim3d_lens_aberrations`, `lens_defect_dataset_demo`, `lens_design_demo`, `optical_design_metrics`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zmx_public_verify`, `poc_zoom_configurations`
+- `paraxial_trace` `table → table` GPU: 无 — 处方的一阶量:焦距、光瞳、像。 · 示例: `anim3d_lens_aberrations`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_design_start`, `optical_design_metrics`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zmx_public_verify`, `poc_zoom_configurations`
 - `ray_aiming` `table → table` GPU: 无 — 单个视场下瞳面光线到达光阑的情况:光线数、残差与光瞳范围(``table``)。 · 示例: `optical_design_metrics`
 - `ray_bundle` `table → table` GPU: 无 — 追迹某一视场充满光瞳的光束;返回原始追迹结果以及 ``image_xy`` (N,2)、``chief_xy`` (2,)、``pupil`` (N,2) 归一化坐标和 ``opl0``(光线起点的光程偏移)。 · 示例: `anim3d_lens_aberrations`, `poc_lens_file_roundtrip`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_noncoaxial_optics`, `poc_photograph_through_prescription`, `poc_zmx_public_verify`
 - `ray_fan` `table → pairs` GPU: 无 — 沿光瞳一条直径的横向光线像差(``pairs``)。 · 示例: `anim3d_lens_aberrations`, `lens_design_demo`
@@ -2831,6 +2832,9 @@ _共 3860 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `lens_solve_set` `table → table` GPU: 无 — 给某个面加上解(solve)的规则,并返回解出后的处方(``table``)。 · 示例: `poc_lens_solves_afocal`
 - `lens_solves_list` `table → table` GPU: 无 — 列出现有的解(solve):规则、解出的值、达到的量及误差(``table``)。 · 示例: `poc_lens_solves_afocal`
 - `lens_zmx_solves_roundtrip` `table → table` GPU: 无 — 把解(solve)写入 ``.zmx``,读回后再写一次:检查是否为不动点(``table``)。 · 示例: `poc_lens_solves_afocal`
+
+#### optics / lensstart (1)
+- `lens_design_start` `无输入 → table` GPU: 无 — 为工业相机选择镜头或开始光学设计的入口:根据传感器、视野、工作距离和最小细节求出焦距与 F 值,并判断是需要设计镜头还是市售镜头即可(``table``)。 · 示例: `lens_design_start`
 
 #### optics / light_section (13)
 - `laser_line_center_centroid` `image2d → table` GPU: 无 — 按列用亮度重心以亚像素精度求明亮激光条纹的中心(``table``)。 · 示例: `poc_3d_sensor_modalities`, `poc_weld_bead_profile`
@@ -3058,7 +3062,7 @@ _共 3860 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `light_wavelengths` `table → pairs` GPU: 无 — 把光源的光谱压缩为成像所用的少数波长与权重。 · 示例: `vision_layout_from_catalog`
 - `linescan_capture` `table × table × table → table` GPU: 无 — 用**线扫描 / TDI** 拍摄(边输送边逐行累积)。 · 示例: `vision_layout_from_catalog`
 - `observe_surface` `无输入 → table` GPU: 无 — **组好观察光学系统,拍摄指定材质的加工面**(一行即可使用的入口)。 · 示例: `vision_layout_from_catalog`
-- `optical_budget` `无输入 → table` GPU: 无 — 以闭式给出观察光学系统的**分辨率预算**(拍之前先看能不能成立)。 · 示例: `vision_layout_from_catalog`
+- `optical_budget` `无输入 → table` GPU: 无 — 以闭式给出观察光学系统的**分辨率预算**(拍之前先看能不能成立)。 · 示例: `lens_design_start`, `vision_layout_from_catalog`
 - `optical_camera` `无输入 → table` GPU: 无 — 由实际诸元(焦距、像元间距、分辨率、工作距离)组成理想针孔相机。 · 示例: `poc_focus_stacking`, `poc_pocket_interreflection`, `studio_raytrace_scene`, `virtual_machine_vision`, `vision_layout_from_catalog`
 - `optscene_defect_mask` `table × table → image2d` GPU: 无 — **缺陷像素的真值掩码** (H, W)。训练与评测的标签用这个。 · 示例: `studio_raytrace_scene`, `virtual_machine_vision`
 - `optscene_depth` `table × table → image2d` GPU: 无 — 深度的**真值** (H, W) [mm]。是**沿光轴的 z**,不是从视点算的斜距。 · 示例: `virtual_machine_vision`

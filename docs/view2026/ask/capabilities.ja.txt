@@ -38,6 +38,7 @@ op を名前から引く索引: https://furuse.work/ops/INDEX.html ・ 例のス
 - 地の色を知らずに線と領域を描く(反転色): annotate_invert_visibility → annotate_invert → annotate_invert_path/例: annotate_paper_tour
 - 間接 ToF(位相方式)の多周波アンラップと壊れ方(折り返し・多重反射・縁の混合・高調波・背景光): itof_noise_budget → itof_capture → itof_phase_amplitude → itof_unwrap_multifreq/例: poc_itof_multifreq
 - レーザー光切断の誤差の床はスペックルが決める(コヒーレント結像・スペックルの統計・三角測量の不確かさ): op: coherent_image, speckle_field, speckle_statistics, laser_line_coherent, triangulation_speckle_limit, speckle_reduction/例: poc_laser_line_speckle_floor
+- 要求からレンズを決める(設計が要るか、市販で足りるか): lens_design_start → optical_budget → illumination_design/例: lens_design_start
 - レンズの歪みを画像ごと補正する(たる型・糸巻き型・接線): op: undistort_image, distort_image, distort_points, undistort_points/例: lens_undistort
 - 光学設計ファイル(.zmx の逐次処方を読む・書く・分類する): lens_file_read → lens_file_system → paraxial_trace → spot_stats → lens_file_write/例: poc_lens_file_roundtrip
 - レンズの製造公差を、MTF と歩留まりで決める: tolerance_table → tolerance_criteria → tolerance_sensitivity → tolerance_monte_carlo → tolerance_report/例: poc_lens_tolerancing

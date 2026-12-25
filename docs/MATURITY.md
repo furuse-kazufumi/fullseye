@@ -64,6 +64,7 @@
 | [地の色を知らずに線と領域を描く(反転色)](capabilities/inverted-colour-overlays.md) | Draw lines and regions without knowing the background colour | 見せる | `verified-synthetic` | 3/3 | `annotate_paper_tour` synthetic → tests/test_example_scripts_run.py |
 | [間接 ToF(位相方式)の多周波アンラップと壊れ方(折り返し・多重反射・縁の混合・高調波・背景光)](capabilities/itof-multifreq.md) | Indirect time-of-flight (phase-based): multi-frequency unwrapping and how it breaks (wrapping, multipath, flying pixels, harmonics, ambient light) | 測る | `verified-synthetic` | 8/8 | `poc_itof_multifreq` synthetic → tests/test_poc_scripts_run.py |
 | [レーザー光切断の誤差の床はスペックルが決める(コヒーレント結像・スペックルの統計・三角測量の不確かさ)](capabilities/laser-speckle-floor.md) | Speckle sets the error floor of laser sheet-of-light (coherent imaging, speckle statistics and triangulation uncertainty) | 測る | `verified-synthetic` | 6/6 | `poc_laser_line_speckle_floor` synthetic → tests/test_poc_scripts_run.py |
+| [要求からレンズを決める(設計が要るか、市販で足りるか)](capabilities/lens-choice-from-requirements.md) | From requirements to a lens (is a design needed, or will an ordinary lens do?) | 測る | `verified-synthetic` | 1/1 | `lens_design_start` synthetic → tests/test_example_scripts_run.py |
 | [レンズの歪みを画像ごと補正する(たる型・糸巻き型・接線)](capabilities/lens-distortion-correction.md) | Correct lens distortion over a whole image (barrel, pincushion, tangential) | 形にする | `verified-synthetic` | 4/4 | `lens_undistort` synthetic → tests/test_example_scripts_run.py |
 | [光学設計ファイル(.zmx の逐次処方を読む・書く・分類する)](capabilities/lens-prescription-files.md) | Lens design files (read, write and triage sequential .zmx prescriptions) | 光と色 | `verified-synthetic` | 4/4 | `poc_lens_file_roundtrip` synthetic → tests/test_poc_scripts_run.py |
 | [レンズの製造公差を、MTF と歩留まりで決める](capabilities/lens-tolerancing.md) | Budget lens manufacturing tolerances by MTF and yield | 組み立てる | `verified-synthetic` | 8/8 | `poc_lens_tolerancing` synthetic → tests/test_poc_scripts_run.py |
@@ -139,10 +140,10 @@
 
 | | 件数 |
 |---|---|
-| 2-D 台帳の例 | 499 |
+| 2-D 台帳の例 | 500 |
 | `tests/test_poc_scripts_run.py` が走らせる | 318 |
-| `tests/test_example_scripts_run.py` が走らせる | 181 |
-| ディスク上の例のスクリプト(`examples/*.py`) | 508 |
+| `tests/test_example_scripts_run.py` が走らせる | 182 |
+| ディスク上の例のスクリプト(`examples/*.py`) | 509 |
 | うち 2-D 台帳の外(`examples2d.EXCLUDED`) | 9 |
 | 台帳の外だが、名指しの試験が走らせる | 4 |
 | **どの門も走らせていない** | **5** |

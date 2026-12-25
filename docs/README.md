@@ -85,7 +85,7 @@ permalink: /
 
 ここの数字は手で書いていません。`docs/` の測定データ(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)から `tools/gen_trust_block.py` が描き、食い違えば `tests/test_trust_block.py` が落ちます。どの数にも、測った版と日付を添えています。
 
-**回帰テスト 40,086 件** — 1.3.3 に含まれる、commit `8a1ed25055`、2026-12-25 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
+**回帰テスト 40,230 件** — 1.3.3 に含まれる、commit `7c6c81e2ed`、2026-12-25 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
 
 ### op を 1 本足すと、どんな門が確かめるか
 
@@ -109,16 +109,16 @@ permalink: /
 
 ### 検証の段
 
-能力 101 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.3.3)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
+能力 102 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.3.3)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
 
 | 段 | 意味 | 能力 |
 |---|---|---|
 | `research-prototype` | 実装はあるが、試験や走る例が揃っていない | 0 |
-| `verified-synthetic` | 真値を持つ合成データで自動検証 | 91 |
+| `verified-synthetic` | 真値を持つ合成データで自動検証 | 92 |
 | `validated-public-real-data` | 公開の実測データを使う例が門で走る | 10 |
 | `validated-hardware` | 実機で検証(外部の報告を受理したときだけ) | 0 |
 
-例 508 本のうち、門が実際に走らせるもの 503 本。
+例 509 本のうち、門が実際に走らせるもの 504 本。
 
 ### 版ごとの op の数
 
@@ -565,17 +565,17 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 ## オペレータを探す
 
-**3,860 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
+**3,861 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
 
-**網羅の実測**: 進化 op 947/947、型つき台帳 2890/2890、1 行ファサード `fullseye.<名前>` 775/1634。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
+**網羅の実測**: 進化 op 947/947、型つき台帳 2891/2891、1 行ファサード `fullseye.<名前>` 775/1634。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
 
-**ノートの中身の実測**: 3860 本のうち、実行できる例が付いているのは **3821 本**(39 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3668 本**(192 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 3860 本すべてにある。
+**ノートの中身の実測**: 3861 本のうち、実行できる例が付いているのは **3822 本**(39 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3669 本**(192 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 3861 本すべてにある。
 
 | 次元 | op 数 | 入口 |
 |---|---:|---|
 | `2d` — 進化する 2-D op(`fullseye.op.<名前>`) | 964 | [INDEX](ops/2d/INDEX.md) |
 | `drive` | 750 | [INDEX](ops/drive/INDEX.md) |
-| `optics` — レンズ・収差・光線追跡・照明設計 | 506 | [INDEX](ops/optics/INDEX.md) · [ガイド](ops/optics/guides/optics_imaging.md) |
+| `optics` — レンズ・収差・光線追跡・照明設計 | 507 | [INDEX](ops/optics/INDEX.md) · [ガイド](ops/optics/guides/optics_imaging.md) |
 | `3d` — 点群 / メッシュ / 体積 / SDF / 6-DoF | 380 | [INDEX](ops/3d/INDEX.md) |
 | `math` — 数値・線形代数 | 115 | [INDEX](ops/math/INDEX.md) · [ガイド](ops/math/guides/math_metrology.md) |
 | `reprconv` — 表現の橋渡し(型と型のあいだ) | 63 | [INDEX](ops/reprconv/INDEX.md) |
@@ -878,9 +878,9 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## ドキュメント地図 — 全 358 本
+## ドキュメント地図 — 全 359 本
 
-**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 3,860 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
+**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 3,861 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
 
 **はじめに・使い方**(13)
 
@@ -1023,7 +1023,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) |
 
-**そのほか**(272)
+**そのほか**(273)
 
 | 文書 | 内容 |
 |---|---|
@@ -1159,6 +1159,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`capabilities/inverted-colour-overlays.md`](capabilities/inverted-colour-overlays.md) | 地の色を知らずに線と領域を描く(反転色) |
 | [`capabilities/itof-multifreq.md`](capabilities/itof-multifreq.md) | 間接 ToF(位相方式)の多周波アンラップと壊れ方(折り返し・多重反射・縁の混合・高調波・背景光) |
 | [`capabilities/laser-speckle-floor.md`](capabilities/laser-speckle-floor.md) | レーザー光切断の誤差の床はスペックルが決める(コヒーレント結像・スペックルの統計・三角測量の不確かさ) |
+| [`capabilities/lens-choice-from-requirements.md`](capabilities/lens-choice-from-requirements.md) | 要求からレンズを決める(設計が要るか、市販で足りるか) |
 | [`capabilities/lens-distortion-correction.md`](capabilities/lens-distortion-correction.md) | レンズの歪みを画像ごと補正する(たる型・糸巻き型・接線) |
 | [`capabilities/lens-prescription-files.md`](capabilities/lens-prescription-files.md) | 光学設計ファイル(.zmx の逐次処方を読む・書く・分類する) |
 | [`capabilities/lens-tolerancing.md`](capabilities/lens-tolerancing.md) | レンズの製造公差を、MTF と歩留まりで決める |

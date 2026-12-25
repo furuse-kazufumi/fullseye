@@ -20,8 +20,8 @@
 | `required` | 49 |
 | `suitable` | 2210 |
 | `partial` | 653 |
-| `none` | 942 |
-| **合計** | **3854** |
+| `none` | 943 |
+| **合計** | **3855** |
 
 ## GPU 対応率
 
@@ -477,6 +477,7 @@
 | integrate | 0 | 1 | 0 | 0 | 1 |
 | intensity-transform | 0 | 1 | 0 | 0 | 1 |
 | iterate | 0 | 0 | 0 | 1 | 1 |
+| lensstart | 0 | 0 | 0 | 1 | 1 |
 | locate | 0 | 1 | 0 | 0 | 1 |
 | magnify | 0 | 1 | 0 | 0 | 1 |
 | misc | 0 | 0 | 0 | 1 | 1 |

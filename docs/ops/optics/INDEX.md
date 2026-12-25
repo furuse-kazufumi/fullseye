@@ -1,4 +1,4 @@
-# OPTICS operator help — 506 ops in 55 categories
+# OPTICS operator help — 507 ops in 56 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/optics/<category>/<op>.md` を走査。
 
@@ -117,6 +117,10 @@
 ### lenssolve (9)
 
 [afocal_system](lenssolve/afocal_system.md) · [lens_afocal_report](lenssolve/lens_afocal_report.md) · [lens_apply_solves](lenssolve/lens_apply_solves.md) · [lens_image_surface](lenssolve/lens_image_surface.md) · [lens_petzval_radius](lenssolve/lens_petzval_radius.md) · [lens_solve_clear](lenssolve/lens_solve_clear.md) · [lens_solve_set](lenssolve/lens_solve_set.md) · [lens_solves_list](lenssolve/lens_solves_list.md) · [lens_zmx_solves_roundtrip](lenssolve/lens_zmx_solves_roundtrip.md)
+
+### lensstart (1)
+
+[lens_design_start](lensstart/lens_design_start.md)
 
 ### light_section (13)
 

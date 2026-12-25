@@ -38,6 +38,7 @@ Operator index by name: https://furuse.work/ops/INDEX.en.html · example scripts
 - Draw lines and regions without knowing the background colour: annotate_invert_visibility → annotate_invert → annotate_invert_path / examples: annotate_paper_tour
 - Indirect time-of-flight (phase-based): multi-frequency unwrapping and how it breaks (wrapping, multipath, flying pixels, harmonics, ambient light): itof_noise_budget → itof_capture → itof_phase_amplitude → itof_unwrap_multifreq / examples: poc_itof_multifreq
 - Speckle sets the error floor of laser sheet-of-light (coherent imaging, speckle statistics and triangulation uncertainty): ops: coherent_image, speckle_field, speckle_statistics, laser_line_coherent, triangulation_speckle_limit, speckle_reduction / examples: poc_laser_line_speckle_floor
+- From requirements to a lens (is a design needed, or will an ordinary lens do?): lens_design_start → optical_budget → illumination_design / examples: lens_design_start
 - Correct lens distortion over a whole image (barrel, pincushion, tangential): ops: undistort_image, distort_image, distort_points, undistort_points / examples: lens_undistort
 - Lens design files (read, write and triage sequential .zmx prescriptions): lens_file_read → lens_file_system → paraxial_trace → spot_stats → lens_file_write / examples: poc_lens_file_roundtrip
 - Budget lens manufacturing tolerances by MTF and yield: tolerance_table → tolerance_criteria → tolerance_sensitivity → tolerance_monte_carlo → tolerance_report / examples: poc_lens_tolerancing

@@ -13,7 +13,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Worked examples(用途 → 使う op の実例=推奨組合せの手本)
 
-### 2-D 画像/信号/幾何(499 例)
+### 2-D 画像/信号/幾何(500 例)
 
 **workflow**
 - **結果を窓に出して見せる(PNG・途中の段・2 枚を左右に並べる)** — 画像や結果を窓に出し、次の結果で入れ替え、名前と場所をつけた 2 つの窓を左右に並べ、パイプラインの途中の段を見せて、まとめて閉じる。画面の無い所では何も開かず、画像がそのまま渡ることを自己検査する。 `py -3.11 examples/show_in_windows.py`
@@ -589,6 +589,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **onocollo(CPU 世界モデル/gaitlab)が fullseye を使う 2 つの検査** — MuJoCo 風状態からの静的安定性チェック(support_polygon/com_support_margin)と、物理レンダ動画 2 フレームからの運動検証。 `py -3.11 examples/consumer_onocollo.py`
 
 **optics_layout**
+- **カメラと部品だけから、買うレンズと「設計が要るか」を決める** — センサ・視野・作動距離・見たい細部だけを渡し、lens_design_start が焦点距離・F 値・被写界深度と、市販のレンズで足りるか・設計が要るか・どのレンズでも無理かを理由の数値つきで返す。5 つの普通の相談(5 MP で幅 100 mm、軸径の測定、パレットのバーコード、シリコン越しの等倍、手持ちの 25 mm)を解き、計算した焦点距離に縮めた 2 枚玉の光線追跡で視野の端がセンサの端に 1 % 以内で届くことを確かめる。 `py -3.11 examples/lens_design_start.py`
 - **型番から検査セルを組み、撮る前に成立するかを数字で決める** — カタログのセンサー/レンズ/照明を選び、①レンズがセンサーを覆うか②必要な寸法を分解できるか③そのフレームレートを伝送路が運べるか④実際に撮ったらどう写るか、を閉じた式で確かめる(optscene)。 `py -3.11 examples/vision_layout_from_catalog.py`
 - **光線を追ってレンダラを検算する(交点・法線・反射・遮蔽)** — 絵の見た目でなく光線の量で答え合わせをする。交点 z、法線の向き、反射の法則 |d·n+r·n|<1e-14、遮蔽で可視率が落ちること、環境光の違いを固定してから studio 描画する(optscene)。 `py -3.11 examples/studio_raytrace_scene.py`
 
@@ -852,9 +853,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Operators by family(族 → カテゴリ、全 op)
 
-_計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
+_計 3861 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
 
-族の一覧: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 506 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族の一覧: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 507 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d(964 ops / 49 categories)
 
@@ -2595,7 +2596,7 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `wave_nodal_lines` `matrix → mask` GPU: なし — Where a signed field changes sign — the nodal set, as a mask. · 例: `poc_beats_fringes_and_screens`
 - `wave_two_slit` `入力なし → image2d` GPU: なし — Two-slit interference on a screen — built from the physics, not the fringe formula. · 例: `poc_beats_fringes_and_screens`
 
-### optics(506 ops / 55 categories)
+### optics(507 ops / 56 categories)
 
 レンズより上・画素より下の層。幾何光学(薄レンズ結像・ABCD 光線伝達・被写界深度・cos⁴ 口径食)/ 波動光学(Airy パターン・角スペクトル伝搬・Fraunhofer 回折・ガウシアンビーム)/ 結像品質(PSF→MTF・回折限界 MTF・Zernike 波面統計)/ 偏光(Jones・Stokes・Mueller)/ 材料の物性表(matprop)・光ファイバ(fiber)・センサーの特性(sensorchar)・大域光輸送ほか。
 
@@ -2632,15 +2633,15 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `confocal_axial_response` `入力なし → pairs` GPU: なし — 共焦点顕微鏡の軸方向の応答 I(z)(焦点からのずれ z [µm] に対する検出強度)を pairs で返す。 · 例: `poc_chromatic_confocal`
 
 #### optics / design(22)
-- `chief_ray` `table → table` GPU: なし — Trace the chief ray (through the stop centre) at one field (``table``). · 例: `lens_optimize_demo`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_telecentric_metrology`
+- `chief_ray` `table → table` GPU: なし — Trace the chief ray (through the stop centre) at one field (``table``). · 例: `lens_design_start`, `lens_optimize_demo`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_telecentric_metrology`
 - `chromatic_shift` `table → table` GPU: なし — Focal shift, image-height shift and spot size versus wavelength (``table``). · 例: `lens_optimize_demo`, `poc_material_optical_library`, `poc_photograph_through_prescription`, `poc_zmx_public_verify`
-- `example_system` `入力なし → table` GPU: なし — A named example: ``"singlet"`` (plano-convex BK7, f≈100), ``"doublet"`` (a cemented achromat, BK7/SF2, f≈100), ``"paraboloid"`` (f/2 paraboloid mirror — stigmatic on axis), ``"sphere_mirror"`` (same radius, spherical), ``"asphere"`` (plano-hyperbolic N-BK7 singlet, flat toward the object, exit conic ``k = −n²`` — Descartes' stigmatic lens, f≈100 at f/4), ``"catalog_doublet"`` (the doublet with real N-BK7 / N-SF2 Sellmeier glass). · 例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_optimize_demo`, `optimized_lens_tolerance_sensitivity`
+- `example_system` `入力なし → table` GPU: なし — A named example: ``"singlet"`` (plano-convex BK7, f≈100), ``"doublet"`` (a cemented achromat, BK7/SF2, f≈100), ``"paraboloid"`` (f/2 paraboloid mirror — stigmatic on axis), ``"sphere_mirror"`` (same radius, spherical), ``"asphere"`` (plano-hyperbolic N-BK7 singlet, flat toward the object, exit conic ``k = −n²`` — Descartes' stigmatic lens, f≈100 at f/4), ``"catalog_doublet"`` (the doublet with real N-BK7 / N-SF2 Sellmeier glass). · 例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_design_start`, `lens_optimize_demo`, `optimized_lens_tolerance_sensitivity`
 - `glass` `入力なし → table` GPU: なし — A dispersive medium from its d-line index *nd* and Abbe number *vd*. · 例: `lens_design_demo`, `lens_optimize_demo`, `poc_industrial_oct`, `poc_lens_global_search`, `poc_material_optical_library`, `poc_optics_drawings`
 - `glass_catalog` `入力なし → table` GPU: なし — A catalogue glass by name (``table``), or the list of names when *name* is None. · 例: `lens_optimize_demo`, `poc_material_optical_library`, `poc_telecentric_metrology`
-- `lens_system` `入力なし → table` GPU: なし — Build a validated sequential prescription (the ``table`` every other op consumes). · 例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_optimize_demo`, `optical_design_metrics`, `plenoptic_capture_pipeline`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zoom_configurations`
+- `lens_system` `入力なし → table` GPU: なし — Build a validated sequential prescription (the ``table`` every other op consumes). · 例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_design_start`, `lens_optimize_demo`, `optical_design_metrics`, `plenoptic_capture_pipeline`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zoom_configurations`
 - `opd_map` `table → image2d` GPU: なし — Optical path difference over the exit pupil, in waves (``image2d``). · 例: `lens_design_demo`
 - `opd_samples` `table → table` GPU: なし — OPD (waves) at grid pupil samples: returns ``(px, py, opd, valid)``. · 例: `anim3d_lens_aberrations`, `poc_lens_tolerancing`, `poc_noncoaxial_optics`
-- `paraxial_trace` `table → table` GPU: なし — First-order properties of the prescription: focal lengths, pupils, image. · 例: `anim3d_lens_aberrations`, `lens_defect_dataset_demo`, `lens_design_demo`, `optical_design_metrics`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zmx_public_verify`, `poc_zoom_configurations`
+- `paraxial_trace` `table → table` GPU: なし — First-order properties of the prescription: focal lengths, pupils, image. · 例: `anim3d_lens_aberrations`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_design_start`, `optical_design_metrics`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zmx_public_verify`, `poc_zoom_configurations`
 - `ray_aiming` `table → table` GPU: なし — How well the pupil rays reach the stop at one field: counts, residual and pupil extent (``table``). · 例: `optical_design_metrics`
 - `ray_bundle` `table → table` GPU: なし — Trace a pupil-filling bundle at one field; returns the raw trace plus ``image_xy`` (N,2), ``chief_xy`` (2,), ``pupil`` (N,2) normalised coordinates and ``opl0`` (start-of-ray optical path offsets). · 例: `anim3d_lens_aberrations`, `poc_lens_file_roundtrip`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_noncoaxial_optics`, `poc_photograph_through_prescription`, `poc_zmx_public_verify`
 - `ray_fan` `table → pairs` GPU: なし — Transverse ray aberration along one pupil diameter (``pairs``). · 例: `anim3d_lens_aberrations`, `lens_design_demo`
@@ -2829,6 +2830,9 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `lens_solve_set` `table → table` GPU: なし — 面に解(solve)の規則を付け、解いた処方を返す(``table``)。 · 例: `poc_lens_solves_afocal`
 - `lens_solves_list` `table → table` GPU: なし — 付いている解(solve)の一覧: 規則・解いた値・達成した量と誤差(``table``)。 · 例: `poc_lens_solves_afocal`
 - `lens_zmx_solves_roundtrip` `table → table` GPU: なし — 解(solve)を ``.zmx`` に書き、読み戻し、もう一度書く: 不動点になるかを調べる(``table``)。 · 例: `poc_lens_solves_afocal`
+
+#### optics / lensstart(1)
+- `lens_design_start` `入力なし → table` GPU: なし — カメラのレンズを選ぶとき・光学設計を始めるときの入口: センサ・視野・作動距離・見たい細部から焦点距離と F 値を出し、設計が要るか市販で足りるかを返す(``table``)。 · 例: `lens_design_start`
 
 #### optics / light_section(13)
 - `laser_line_center_centroid` `image2d → table` GPU: なし — Sub-pixel centre of a bright laser line in every column by the intensity centroid (``table``). · 例: `poc_3d_sensor_modalities`, `poc_weld_bead_profile`
@@ -3056,7 +3060,7 @@ _計 3860 ops / 62 families。並びとノートの在り処は `docs/ops/INDEX.
 - `light_wavelengths` `table → pairs` GPU: なし — 光源のスペクトルを、撮像に使う数本の波長と重みに落とす。 · 例: `vision_layout_from_catalog`
 - `linescan_capture` `table × table × table → table` GPU: なし — **ラインスキャン / TDI** で撮る(搬送しながら 1 ラインずつ積む)。 · 例: `vision_layout_from_catalog`
 - `observe_surface` `入力なし → table` GPU: なし — **観察光学系を組んで、指定した素材の仕上げ面を撮る**(一行で使える入口)。 · 例: `vision_layout_from_catalog`
-- `optical_budget` `入力なし → table` GPU: なし — 観察光学系の**分解能バジェット**を閉じた式で出す(撮る前に成立するかを見る)。 · 例: `vision_layout_from_catalog`
+- `optical_budget` `入力なし → table` GPU: なし — 観察光学系の**分解能バジェット**を閉じた式で出す(撮る前に成立するかを見る)。 · 例: `lens_design_start`, `vision_layout_from_catalog`
 - `optical_camera` `入力なし → table` GPU: なし — 実在の諸元(焦点距離・画素ピッチ・解像度・作動距離)から理想ピンホールを組む。 · 例: `poc_focus_stacking`, `poc_pocket_interreflection`, `studio_raytrace_scene`, `virtual_machine_vision`, `vision_layout_from_catalog`
 - `optscene_defect_mask` `table × table → image2d` GPU: なし — **欠陥画素の真値マスク** (H, W)。学習・評価のラベルはこれを使う。 · 例: `studio_raytrace_scene`, `virtual_machine_vision`
 - `optscene_depth` `table × table → image2d` GPU: なし — 深度の**真値** (H, W) [mm]。**光軸方向の z** であって視点からの斜距離ではない。 · 例: `virtual_machine_vision`
