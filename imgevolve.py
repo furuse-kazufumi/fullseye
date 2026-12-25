@@ -203,6 +203,28 @@ def _imread(path, sort):
     return (g > 0.5).astype(np.float64) if sort == "region" else g
 
 
+def _input_sort(a, sort):
+    """How to read the input file: as *sort*, or with ``--channel-mode split`` as RGB when it is in colour."""
+    if a.channel_mode is None:
+        return sort
+    from fullseye_view import source_window
+    if source_window(a.inp) is not None:
+        raise SystemExit("--channel-mode split reads image files, not windows; save the picture first")
+    _check_cli_input_readable(a.inp)
+    import imgio
+    try:
+        return "color" if imgio._file_is_color(a.inp) else sort
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
+
+
+def _channel_values(values) -> str:
+    """The list of a split call: ``R=.. G=.. B=..`` for numbers, else what it holds."""
+    if isinstance(values[0], (int, float, np.number)):
+        return " ".join("%s=%s" % cv for cv in zip("RGB", values))
+    return "%d x %s, one per channel" % (len(values), type(values[0]).__name__)
+
+
 def _imwrite(path, v):
     path = os.fspath(path)
     parent = os.path.dirname(os.path.abspath(path)) or "."
@@ -254,6 +276,13 @@ def _add_show(p):
                         " / 結果を窓に出す(steps = 途中の画像も順に)")
     add_show_options(p)
     p.set_defaults(usage_error=p.error)
+
+
+def _add_channel_mode(p):
+    p.add_argument("--channel-mode", choices=["split"], default=None,
+                   help="split: read a colour file as RGB and run the operator(s) on each channel by itself; images are "
+                        "stacked, numbers printed per channel; masks, alpha and colour operators are refused "
+                        "(default: the file is read as the operator needs it, usually grey)")
 
 
 def _course(a, title=None):
@@ -531,6 +560,8 @@ def cmd_apply(a):
         import api as _api
         nop = _api._nary_by_name().get(a.op)
         if nop is not None:
+            if a.channel_mode is not None:
+                raise SystemExit("--channel-mode split is for operators with one input; %r takes %d" % (nop.name, nop.arity))
             return _apply_nary(a, nop)
         raise SystemExit("unknown op %r (try: %s has %s)" % (a.op, _prog(), a.op))
     if a.input2:
@@ -539,12 +570,17 @@ def cmd_apply(a):
     course = _course(a)
     if course is None and not a.out and op.out_sort != "feature":
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
-    v = _imread(a.inp, op.in_sort)
+    v = _imread(a.inp, _input_sort(a, op.in_sort))
     # ★2026-11-05(敵対的検証 C1 の兄弟): 以前は生の ops.RT を呼び、apply の入口の契約(ノブの有限性・
     #   0..1 の範囲、空・次元、extra_checks、fallback の guard と台帳)を飛ばしていた —— `--a 5` / `--a nan`
     #   が黙って通った。n 項の枝(_apply_nary)と同じく api.apply を on_error="raise" で通す(CLI は fail-closed)。
     import api as _api
-    out = _api.apply(v, op.name, a.a, a.b, on_error="raise", show=course)
+    out = _api.apply(v, op.name, a.a, a.b, on_error="raise", show=course, channel_mode=a.channel_mode)
+    if a.channel_mode is not None and isinstance(out, list):
+        print("%s %s = %s" % (op.out_sort, op.halcon or op.name, _channel_values(out)))
+        a.out = None                               # one value per channel is not written to an image file
+        _tell(course, a)
+        return 0
     if op.out_sort == "feature":
         print("feature %s = %s" % (op.halcon or op.name, float(np.asarray(out).reshape(-1)[0])))
         a.out = None                               # a number is not written to a file
@@ -584,17 +620,19 @@ def cmd_pipeline(a):
     course = _course(a)
     if course is None and not a.out and len(computing) == len(resolved) and computing[-1].out_sort != "feature":
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
-    v = _imread(a.inp, computing[0].in_sort if computing else "color")
+    v = _imread(a.inp, _input_sort(a, computing[0].in_sort if computing else "color"))
     # ★2026-11-05(敵対的検証 C1 の兄弟): 段ごとに生の ops.RT を呼んでいたので、型連鎖
     #   (gaussian,vol_gaussian)もノブも検査されなかった。run_pipeline(何も走らせる前に型連鎖とノブを
     #   検査する)を on_error="raise" で通す。
-    v = _api.run_pipeline(v, [(op.name, a.a, a.b) for op in resolved], on_error="raise", show=course)
+    v = _api.run_pipeline(v, [(op.name, a.a, a.b) for op in resolved], on_error="raise", show=course,
+                          channel_mode=a.channel_mode)
     if isinstance(v, np.ndarray):
         if a.out:
             _imwrite(a.out, v)
         print("pipeline %s%s %s" % (" -> ".join(names), _where(a), getattr(v, "shape", "")))
     else:
-        print("pipeline %s -> %s" % (" -> ".join(names), type(v).__name__))
+        print("pipeline %s -> %s" % (" -> ".join(names), _channel_values(v) if a.channel_mode and isinstance(v, list)
+                                     else type(v).__name__))
         a.out = None
     _tell(course, a)
     return 0
@@ -609,6 +647,8 @@ def cmd_run(a):
     else:
         eng = engine.FullseyeEngine.from_ops(a.pipeline, a=a.a, b=a.b)
 
+    if a.channel_mode is not None and (a.stepwise or a.to_python):
+        raise SystemExit("--channel-mode split goes with a plain run, not with --stepwise or --to-python")
     described_problems = None
     if a.describe or a.to_python:
         if a.to_python:
@@ -636,7 +676,7 @@ def cmd_run(a):
         raise SystemExit("need an input image (or use --describe / --to-python)")
 
     _image_codec()                  # 読み書きの部品が 1 つも無ければ 1 行で止める(imgio の ValueError の traceback にしない)
-    img = imgio.load(a.inp)
+    img = imgio.load(a.inp, color=_input_sort(a, "image") == "color")
     if a.stepwise:
         for i, s in enumerate(eng.run_stepwise(img)):
             shp = getattr(s, "shape", type(s).__name__)
@@ -646,7 +686,7 @@ def cmd_run(a):
             print("  step %2d  %-24s -> %s" % (i, eng.stages[i][0], shp))
         return 0
 
-    result = eng.run(img, upto=a.upto)
+    result = eng.run(img, upto=a.upto, channel_mode=a.channel_mode)
     if isinstance(result, np.ndarray) and result.ndim in (2, 3):
         if a.out:
             imgio.save(a.out, result)
@@ -1102,6 +1142,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     p.add_argument("--input2", default="", metavar="PATH",
                    help="second input for an n-ary op: apply add_image a.png out.png --input2 b.png")
     _add_show(p)
+    _add_channel_mode(p)
     p.set_defaults(fn=cmd_apply)
 
     p = sub.add_parser("pipeline", help="apply a comma-separated op sequence")
@@ -1110,6 +1151,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     p.add_argument("--ops", required=True)
     p.add_argument("--a", type=float, default=0.5); p.add_argument("--b", type=float, default=0.5)
     _add_show(p)
+    _add_channel_mode(p)
     p.set_defaults(fn=cmd_pipeline)
 
     # `show`, `view` and `windows` are answered in main() before the operators are loaded; here they are listed for --help.
@@ -1128,6 +1170,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     p.add_argument("--describe", action="store_true", help="print pipeline I/O + validation, then exit if no input")
     p.add_argument("--to-python", action="store_true", dest="to_python", help="print the pipeline as a Python function")
     p.add_argument("--a", type=float, default=0.5); p.add_argument("--b", type=float, default=0.5)
+    _add_channel_mode(p)
     p.set_defaults(fn=cmd_run)
 
     p = sub.add_parser("coverage", help="print honest coverage numbers")
@@ -1221,7 +1264,13 @@ def _main() -> int:
     # `--show` alone means the result, so a file name after it stays a file name (argparse would take it as the value).
     argv = ["--show=result" if w == "--show" and argv[i + 1:i + 2] not in (["steps"], ["result"]) else w for i, w in enumerate(argv)]
     a = _argument_parser(argv[0]).parse_args(argv)
-    return a.fn(a)
+    if getattr(a, "channel_mode", None) is None:
+        return a.fn(a)
+    from api import ChannelModeError
+    try:
+        return a.fn(a)
+    except ChannelModeError as e:                    # a request without an answer, not a crash: one line, rc 1
+        raise SystemExit(str(e)) from None
 
 
 def main() -> int:

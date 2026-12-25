@@ -26,6 +26,25 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - An angle field with the object at a finite distance is drawn as the object point whose chief ray, aimed at the stop centre, leaves at that angle, in a folded file too (the folded drawing took the degrees as millimetres: a 3° field 200 mm away left at 0.86°). The note under the drawing gives the object point.
 - `.zar` and `.zos` files are refused with the reason (their layout is not publicly documented) and the advice to save the lens as a `.zmx` file.
 
+### Colour pictures: `channel_mode="split"` runs an operator on each channel by itself
+
+- Many operators are made for one grey picture and mix the colours of an `(H, W, 3)` array.
+  `fullseye.apply(image, "gaussian", channel_mode="split")` runs the operator on red, green and blue separately and stacks
+  the results; every channel equals the grey call on it, bit for bit. Without the argument nothing changes.
+- Numbers, tables and contours come back as a list with one entry per channel. `run_pipeline` runs the whole chain per
+  channel: `gaussian, otsu, blob_count` gives three counts. A mask as the result is refused, because three masks are not one
+  region; the message shows how to combine them. Operators meant for colour are refused too.
+- The alpha channel of an `(H, W, 4)` array is not processed and comes back unchanged. It is refused with operators that move
+  pixels, such as `rotate_image`.
+- An operator that scales by the range of its image scales each channel by itself, so **the colour balance is lost**: with
+  `sobel_mag`, channels of strength 1 : 0.5 : 0.1 come out 1 : 1 : 1.
+- It works in `apply`, `run_pipeline`, `FullseyeEngine.run` and `run_file`, loaded pipeline files, `fullseye.Pipeline.run`, the
+  commands `apply`, `pipeline` and `run` (`--channel-mode split`) and the MCP tool `fullseye_apply`, which says when the
+  colour balance is lost. Not yet in Studio, `FullseyeGraph`, `run_stepwise`, `run_cached`, `fullseye_pipeline` and the C
+  interface. A pipeline file does not store it.
+- The warning for an operator that mixes colours now names `channel_mode="split"`. `macro_edge`, which runs `sobel_mag`
+  inside, warns too (212 operators in all). No result changed.
+
 ### Defaults that changed since 1.3.3
 
 | call | 1.3.3 | now |

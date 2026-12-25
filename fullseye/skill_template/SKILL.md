@@ -153,6 +153,11 @@ reproject_to_points / elevation_map / segment_objects / ...`.
   its behalf: `docs/MATURITY.md` is generated from what the gates really run, and
   most capabilities are `verified-synthetic`, not real-data validated.
 
+- **Colour pictures**: most image operators are made for one grey picture and mix the colours of an `(H, W, 3)` array.
+  Pass `channel_mode="split"` (`fullseye.apply`, `run_pipeline`, MCP `fullseye_apply` on a color handle; `--channel-mode
+  split` in the shell) to run them on each channel. Operators that normalise do so per channel, so the colour balance
+  is lost; a mask cannot be split.
+
 ## Showing results to a human
 
 The person sees only what you show; a saved file or a handle is not on the screen.
