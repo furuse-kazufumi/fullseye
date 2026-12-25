@@ -7,6 +7,32 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased (1.3.4)
 
+### Defaults that changed since 1.3.3
+
+| call | 1.3.3 | now |
+|---|---|---|
+| `material_gvd`, water at 1300 nm | 0 | refused |
+| `material_gvd`, silicon at 1300 nm / 1400 nm | -333564 / 0 | refused / -1291.94 |
+| `material_gvd`, germanium at 2100 nm / 2300 nm | -10793.76 / 0 | -1307.22 / -891.21 |
+| `material_gvd`, gold at 800 nm (also silver, aluminium, copper, chromium, nickel, rhodium, titanium, tungsten) | 0 | refused |
+| `material_gvd`, platinum at 1300 nm / 1550 nm | -1118.78 / -683914.7 | 23947.64 / 51099.52 |
+| `material_gvd`, Ta2O5 at 850 nm / 1550 nm | -3335.64 / -1667.82 | -830.47 / -123.98 |
+| `material_gvd`, amorphous TiO2 at 1064 nm / 1300 nm | -591.69 / 0 | -655.39 / -312.0 |
+| `material_group_index`, germanium at 2100 nm / 2300 nm | 4.3377 / 4.2432 | 4.3226 / 4.2574 |
+| `material_group_index`, silicon at 1400 nm | 3.6300 | 3.6507 |
+| `oct_dispersion_broadening`, dispersion of silicon at 1300 nm / germanium at 2100 nm (fs²/mm) | 149635.77 / 18389.91 | 1517.17 / 3060.45 |
+| `oct_dispersion_broadening`, water at 1300 nm | 0 | refused |
+| `lens_section_drawing`, `image_height` for the fields [10, 0] of the example singlet | none | 17.63 mm |
+| `noncoaxial_drawing`, width x height of a mirror fold about two axes | 71.42 x 92.83 mm | 38.42 x 68.24 mm |
+| `noncoaxial_drawing`, an off-axis parabola | 100.00 x 89.75 mm | 99.90 x 56.50 mm |
+| `noncoaxial_drawing`, three mirrors, width | 105.66 mm | 103.42 mm |
+| `lens_section_drawing`, `noncoaxial_drawing`: names that collide | drawn over each other | moved apart (`declutter=True`) |
+| `tb_bandpass` at `a = 0.5` on 1,000 samples in [0, 1], largest value | 81710 | 0.0064 |
+| `tb_lowpass` / `tb_highpass` at `a = 1`, the same signal, largest value | 930 / 4.4e9 | 0.52 / 0.39 |
+| `persistence_map`, share of non-zero pixels on a 256 x 256 photograph with 256 levels | 39 % | 56 % |
+
+The order in which `r2_sort_region` ranks equal areas changed as well.
+
 ### Polarisation of float32 fields, and more op examples
 
 - `fullseye/op_examples/` has pages for nine more optics ops with 18 examples (`thin_lens`,
@@ -81,6 +107,31 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Equal areas were ranked by the default `argsort`, whose order of equal keys depends on the CPU's sort kernel.
   A stable sort read backwards now ranks them in reverse raster order of their first pixel. This changes the
   component chosen where areas tie.
+
+### Lens drawings: names find free places, and the image height is the largest field's
+
+- `lens_section_drawing` and `noncoaxial_drawing` move a name (surface number, STO, IMA, H', F') that lies over
+  another text or is crossed by a line, and draw a leader to it where it ends up far away. `declutter=False` keeps the
+  positions of 1.3.3. New functions `optdraw.drawing_overlaps` (which texts collide) and `optdraw.drawing_declutter` (move them) do the same
+  for any drawing.
+- The image height (`IMH`) of `lens_section_drawing` is that of the field with the largest absolute value, whatever the
+  order of `fields` and with an even number of rays too. 1.3.3 gave none for `fields=[10, 0]` or `rays=2`.
+- `noncoaxial_drawing` draws a mirror without an aperture over the footprint of the light and the axis ray on it, and an
+  image line where the axis ray lands. The result has `image_line` (`through_vertex`, `offset_mm`).
+- A long title is made smaller to fit the title block.
+
+### Drawn text: line breaks, direction marks and fonts
+
+- A table with CR LF line ends has rows of the right height, and a line break inside a cell makes its row taller. CR LF,
+  CR, VT, FF and the Unicode separators break a line in every text function. A marker label of several lines is centred.
+- Direction marks (LRM, RLM and others) are not drawn as boxes. A marker or road text that consists only of line breaks
+  and direction marks is refused; 1.3.3 drew boxes or nothing.
+- Text whose characters the first font lacks is drawn with an installed font that has all of them: Korean in `text_box`,
+  `annotate_table`, markers, paths and roads (refused by 1.3.3), Japanese and Korean titles in `drawing_raster` (boxes in
+  1.3.3).
+- Hindi, Hebrew and Thai text is drawn wherever 1.3.3 drew it: by `drawing_raster`, with a warning for each missing
+  glyph, and by the `annotate` functions when `font_path` (or the first font) has the characters. Without libraqm the
+  letters are neither reordered nor joined; `drawing_svg` leaves that to the viewer.
 
 ## 1.3.3 — 2026-12-25
 
