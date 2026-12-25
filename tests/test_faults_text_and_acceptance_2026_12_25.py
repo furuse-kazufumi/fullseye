@@ -89,3 +89,15 @@ def test_constants_from_elsewhere_keep_the_general_range():
     assert RT.refractive_index(own, 2.3) == pytest.approx(RT.refractive_index("N-BK7", 2.3), abs=1e-12)
     with pytest.raises(ValueError):
         RT.refractive_index(own, 2.4)
+
+
+# --- r3_region_features, a = 1: what a disc really gives ------------------------------------------------------- #
+def test_the_text_states_the_compactness_of_a_disc():
+    yy, xx = np.mgrid[:401, :401]
+    seen = 0
+    for r in (30, 60, 150):
+        disc = ((yy - 200) ** 2 + (xx - 200) ** 2 <= r * r).astype(float)
+        assert float(api.apply(disc, "r3_region_features", 1.0, 0.5, on_error="raise")) == pytest.approx(16 / math.pi ** 2, abs=0.07)
+        assert 1.0 < float(api.apply(disc, "compactness", 0.5, 0.5, on_error="raise")) < 1.2
+        seen += 1
+    assert seen == 3 and "1.62" in _doc("r3_region_features") and "円で 1、" not in _doc("r3_region_features")
