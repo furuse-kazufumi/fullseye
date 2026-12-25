@@ -1093,8 +1093,13 @@ def _sh_segment(p):
             return out.astype(np.float64)
         if kind == "zero_crossing":                  # Laplacian sign-changes (zero_crossing)
             lap = _log_dc_free(x, 0.5 + 2.0 * a)
-            s = np.sign(lap)
             al = np.abs(lap)
+            # R136 ZC-TIE: the last bits of the Laplacian change with the NumPy / SciPy
+            # version (the mean taken off, the kernel sums). Values within 1e-12 of the
+            # largest magnitude count as 0, and two magnitudes that close count as equal,
+            # so neither a rounding sign nor a rounding tie decides where the line goes.
+            tol = 1e-12 * float(al.max()) if al.size else 0.0
+            s = np.sign(np.where(al <= tol, 0.0, lap))
             zc = np.zeros_like(x, bool)
             # ★符号が変わる 4 近傍の対のうち、**0 に近い方**の画素に印を付ける(同じなら両方)。
             #   2026-11-05(敵対的検証 第 2 巡)までは対の上 / 左の画素に固定で印を付けていて、像を上下・
@@ -1106,8 +1111,8 @@ def _sh_segment(p):
                 lo[axis] = slice(None, -1)
                 hi[axis] = slice(1, None)
                 lo, hi = tuple(lo), tuple(hi)
-                zc[lo] |= ch & (al[lo] <= al[hi])
-                zc[hi] |= ch & (al[hi] <= al[lo])
+                zc[lo] |= ch & (al[lo] <= al[hi] + tol)
+                zc[hi] |= ch & (al[hi] <= al[lo] + tol)
             return zc.astype(np.float64)
         if kind == "local_min":                      # regional minima (local_min)
             return ((x <= ndimage.minimum_filter(x, _k(a))) & (x < (0.7 - 0.4 * b))).astype(np.float64)
