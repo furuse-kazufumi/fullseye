@@ -11098,6 +11098,14 @@
     "hi": "optical drawings (lens layout, vision setup और ISO 10110 lens element drawing — SVG / DXF में)",
     "fr": "Dessins de systèmes optiques (coupes de lentilles, schémas d'implantation de systèmes d'imagerie et dessins de fabrication de lentilles simples en SVG / DXF)"
    },
+   "lens-choice-from-requirements": {
+    "zh": "根据要求选定镜头(需要设计,还是市售镜头即可)",
+    "tw": "根據需求選定鏡頭(需要設計,還是市售鏡頭即可)",
+    "ko": "요구 사항에서 렌즈 정하기(설계가 필요한지, 시판 렌즈로 충분한지)",
+    "de": "Von den Anforderungen zum Objektiv (Entwurf nötig oder genügt ein handelsübliches?)",
+    "hi": "आवश्यकताओं से lens तक (design चाहिए या बाज़ार का lens पर्याप्त है?)",
+    "fr": "Des exigences à l'objectif (faut-il le concevoir, ou un objectif courant suffit-il ?)"
+   },
    "sequential-lens-design-metrics": {
     "zh": "顺序光学设计的指标(理想透镜面、环围能量、子午与弧矢 MTF、离焦 MTF)",
     "tw": "循序光學設計的指標(理想透鏡面、環圍能量、子午與弧矢 MTF、離焦 MTF)",

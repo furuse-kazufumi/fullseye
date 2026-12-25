@@ -31943,6 +31943,15 @@
    "de": "Stationäre Oberflächentemperatur einer von einem sinusförmigen Wärmestrom geheizten Platte, pro Pixel -> Bildfolge (T, H, W).",
    "hi": "sinusoidal ऊष्मा-अभिवाह से गर्म की गई प्लेट का steady-state सतह तापमान, प्रति pixel -> छवि अनुक्रम (T, H, W)।"
   },
+  "optics/lens_design_start": {
+   "fp": "e4b572e8df3e",
+   "en": "Choose a lens for an industrial camera or start an optical design: from sensor size, field of view, working distance and smallest detail, return the focal length and f-number, and whether a custom lens design is needed or an ordinary lens is enough (``table``).",
+   "zh": "为工业相机选择镜头或开始光学设计的入口:根据传感器、视野、工作距离和最小细节求出焦距与 F 值,并判断是需要设计镜头还是市售镜头即可(``table``)。",
+   "tw": "為工業相機選擇鏡頭或開始光學設計的入口:根據感測器、視野、工作距離和最小細節求出焦距與 F 值,並判斷需要設計鏡頭還是市售鏡頭即可(``table``)。",
+   "ko": "산업용 카메라의 렌즈 선정이나 광학 설계를 시작하는 입구: 센서·시야·작동 거리·최소 세부에서 초점 거리와 F값을 구하고, 설계가 필요한지 시판 렌즈로 충분한지를 돌려준다(``table``).",
+   "de": "Objektiv für eine Industriekamera auswählen oder ein Optikdesign beginnen: aus Sensorgröße, Objektfeld, Arbeitsabstand und kleinstem Detail folgen Brennweite und Blendenzahl und ob ein eigener Entwurf nötig ist oder ein handelsübliches Objektiv genügt (``table``).",
+   "hi": "औद्योगिक camera के लिए lens चुनने या optical design शुरू करने की जगह: sensor, दृश्य क्षेत्र, कार्य दूरी और सबसे छोटे विवरण से focal length और F-number निकालता है, और बताता है कि design चाहिए या बाज़ार का lens पर्याप्त है (``table``)।"
+  },
   "optics/glass_nearest": {
    "fp": "007e202a6b69",
    "en": "Return the k catalogue glasses nearest to (n_d, V_d), with their distances (``table``).",

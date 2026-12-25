@@ -5,6 +5,20 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+### A place to start for optics
+
+- New op `lens_design_start`: give the camera, the field, the working distance and the smallest detail,
+  and it returns the focal length, angles, image circle, f-number, diffraction spot and depth of field,
+  and says whether an ordinary machine-vision lens is enough, a special class is needed (macro,
+  telecentric, infrared, large sensor), a design is likely, or no lens can do it. Every verdict comes
+  with reasons and numbers, and with what cannot be told without a data sheet. For a 2/3 inch camera
+  with 2448 x 2048 pixels, a part 100 mm wide at 300 mm and details of 0.1 mm, it computes 23.3 mm and
+  suggests a 25 mm lens at 321 mm. Missing values and values that contradict each other are refused by
+  name. It does not choose a design type or make a prescription; `next_steps` names the ops for that.
+  Example: `examples/lens_design_start.py`.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances

@@ -925,7 +925,9 @@ def test_ledger_is_complete_and_every_op_has_an_implementation():
     # 2026-10-23: fpm(フーリエ・タイコグラフィ、fourierptycho)6 op を新しい族として追加(477 → 483)。
     # 2026-11-03: light_section(光切断、lightsection)13 op と hdr(HDR・露出融合、hdrfusion)8 op を新しい族として追加(483 → 504)。
     # 2026-11-11: watervision に bottle_background_map・bottle_fit_from_pattern を追加(504 → 506)。
-    assert len(opsoptics.OPSOPTICS) == 506
+    # 2026-12-25: 設計の入口 lens_design_start(lensstart)1 op を新しい族として追加(506 → 507)。
+    assert len(opsoptics.OPSOPTICS) == 507
+    assert opsoptics.list_ops("lensstart") == ["lens_design_start"]
     assert len(opsoptics.list_ops("light_section")) == 13
     assert len(opsoptics.list_ops("hdr")) == 8
     assert len(opsoptics.list_ops("photoelastic")) == 12
@@ -959,7 +961,7 @@ def test_ledger_is_complete_and_every_op_has_an_implementation():
     # surfacelib "material" 6・"surface" 5。下の module 検査と同じ形で実装元も固定する。
     assert sorted(opsoptics.categories()) == [
         "appearance", "cavity", "coherent", "confocal", "design", "drawing", "fiber", "film", "finish", "fpm", "geometric", "glassbody", "grating_interf", "hdr", "illumination",
-        "imaging", "imaging_sim", "interface", "itof", "lensconfig", "lensfile", "lensglobal", "lensmerit", "lensrender", "lenssolve", "light_section", "light_transport", "linescan", "lockin", "material", "matprop", "mirror", "moire_align", "noncoaxial", "oct", "omni360", "optimization",
+        "imaging", "imaging_sim", "interface", "itof", "lensconfig", "lensfile", "lensglobal", "lensmerit", "lensrender", "lenssolve", "lensstart", "light_section", "light_transport", "linescan", "lockin", "material", "matprop", "mirror", "moire_align", "noncoaxial", "oct", "omni360", "optimization",
             "photoelastic", "pixelshift", "plenoptic", "polarization", "radiosity", "scene", "sensorchar", "sensorgeneral", "shape_from_polarization", "spectral", "spectrometer", "surface", "telecentric", "tem", "tolerancing", "watermedia", "watervision", "wave"]
     assert len(opsoptics.list_ops("scene")) == 44
     # 同名 op は後勝ちで静かに上書きされる。2026-09-05 に optscene.depth_of_field が
@@ -973,7 +975,7 @@ def test_ledger_is_complete_and_every_op_has_an_implementation():
                      ("finish", "metalfinish"), ("material", "surfacelib"),
                      ("surface", "surfacelib"), ("scene", "optscene"), ("coherent", "coherent"),
                      ("shape_from_polarization", "sfpolar"), ("light_transport", "lighttransport"),
-                     ("radiosity", "radiosity3d"), ("lensfile", "lensfile"), ("lensconfig", "lensconfig"), ("lensglobal", "lensglobal"), ("lensmerit", "lensmerit"), ("lensrender", "lensrender"), ("lenssolve", "lenssolve"), ("lockin", "lockin"), ("watermedia", "watermedia"), ("watervision", "watervision"), ("photoelastic", "photoelastic")):
+                     ("radiosity", "radiosity3d"), ("lensfile", "lensfile"), ("lensconfig", "lensconfig"), ("lensglobal", "lensglobal"), ("lensmerit", "lensmerit"), ("lensrender", "lensrender"), ("lenssolve", "lenssolve"), ("lensstart", "lensstart"), ("lockin", "lockin"), ("watermedia", "watermedia"), ("watervision", "watervision"), ("photoelastic", "photoelastic")):
         assert all(m["module"] == mod for m in opsoptics.OPSOPTICS.values()
                    if m["category"] == cat), (cat, mod)
     # the optics-module half of the ledger is exactly optics.OPTICS; the design

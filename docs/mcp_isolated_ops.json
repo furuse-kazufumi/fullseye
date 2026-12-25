@@ -18,7 +18,7 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1542,
+  "allowed": 1543,
   "refused": 1124,
   "refused_by_reason": {
    "example_chain_too_long": 16,
@@ -34582,6 +34582,178 @@
     "stages": [
      {
       "op": "lens_catalog"
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "lens_design_start": {
+   "ledger": [
+    "opsoptics",
+    "OPSOPTICS"
+   ],
+   "key": "lens_design_start",
+   "data": [],
+   "params": [
+    {
+     "name": "sensor_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "sensor_px",
+     "kind": "number",
+     "required": false,
+     "unit": "px",
+     "default": null
+    },
+    {
+     "name": "pixel_um",
+     "kind": "number",
+     "required": false,
+     "unit": "µm",
+     "default": null
+    },
+    {
+     "name": "sensor_format",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "choices": [
+      "1/3",
+      "1/2.5",
+      "1/2",
+      "1/1.8",
+      "2/3",
+      "1",
+      "1.1",
+      "4/3",
+      "APS-C",
+      "35mm"
+     ]
+    },
+    {
+     "name": "field_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "magnification",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "working_distance_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "focal_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "detail_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "pixels_per_detail",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "wavelength_nm",
+     "kind": "number",
+     "required": false,
+     "unit": "nm",
+     "default": null
+    },
+    {
+     "name": "f_number",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "depth_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "max_length_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "mount",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "choices": [
+      "S",
+      "CS",
+      "C",
+      "F",
+      "M42",
+      "M58",
+      "M72"
+     ]
+    },
+    {
+     "name": "telecentric",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
+    },
+    {
+     "name": "distance_from",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "lens_front",
+     "choices": [
+      "lens_front",
+      "principal_plane"
+     ]
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "lens_design_start",
+      "params": {
+       "sensor_px": [
+        2448,
+        2048
+       ],
+       "pixel_um": 3.45,
+       "field_mm": 100.0,
+       "working_distance_mm": 300.0,
+       "detail_mm": 0.1
+      }
      }
     ]
    },

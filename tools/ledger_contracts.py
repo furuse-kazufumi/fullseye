@@ -558,6 +558,8 @@ def _optics_builders():
         "lens_substitute_glasses": lambda pool, rng: ([__import__("lensglobal")._example_doublet()], {}),
         "lens_global_search": lambda pool, rng: ([__import__("lensglobal")._example_doublet()],
                                                  {"variables": ["c0", "c1"], "n_starts": 3, "iterations": 3, "spread": 0.001}),
+        # lensstart(2026-12-25): 要求の一組(センサ・視野・作動距離)が要る(既定は全部 None で、足りない値を名指しで断る)
+        "lens_design_start": lambda pool, rng: ([], {"sensor_px": (2448, 2048), "pixel_um": 3.45, "field_mm": 100.0, "working_distance_mm": 300.0, "detail_mm": 0.1}),
         # lenssolve(2026-10-20): 処方は印のある lens_system の dict。解を外す op は解の付いた処方、afocal の報告は afocal の処方、
         #   afocal_system / lens_zmx_solves_roundtrip は処方を取らず既定の系を作る(None)。像面の曲率は有限の R で探る
         "lens_apply_solves": lens_first(), "lens_solve_set": lens_first(), "lens_solves_list": lens_first(),
