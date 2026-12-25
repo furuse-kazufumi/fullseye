@@ -405,7 +405,7 @@ def serve(endpoint):
     import fullseye_view
     import studio_theme
     from fullseye_view import CLIENT_WORDS, RESERVED, good_client, good_name, plain, window_number, window_words
-    from fullseye_view_widget import icon, tr, two_state
+    from fullseye_view_widget import icon, tr
 
     Qt = QtCore.Qt
     app = QtWidgets.QApplication(["Fullseye"])
@@ -567,7 +567,10 @@ def serve(endpoint):
         def switch(self, text, picture):
             action = QtGui.QAction(tr(text), self, checkable=True)
             action.setToolTip(tr(text))
-            action.setIcon(two_state(QtGui, QtCore, picture))
+            look = icon(QtGui, QtCore, picture)                  # in the colour of the chosen while it is on
+            chosen = icon(QtGui, QtCore, picture, studio_theme.colour("accent")).pixmap(40, 40)
+            look.addPixmap(chosen, QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.On)
+            action.setIcon(look)
             return action
 
         def pinned(self):
@@ -1678,7 +1681,6 @@ def serve(endpoint):
                 self.forget()
                 app.quit()
 
-    del icon
     service = Service()
 
     def trouble(kind, value, where):

@@ -192,13 +192,6 @@ def icon(QtGui, QtCore, name, colour=None, px=40):
     return QtGui.QIcon(pm)
 
 
-def two_state(QtGui, QtCore, name):
-    """The icon of a switch: in the colour of the chosen while it is on."""
-    both = icon(QtGui, QtCore, name)
-    both.addPixmap(icon(QtGui, QtCore, name, studio_theme.colour("accent")).pixmap(40, 40), QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.On)
-    return both
-
-
 # --------------------------------------------------------------------------- #
 # numbers -> 8 bit
 # --------------------------------------------------------------------------- #
