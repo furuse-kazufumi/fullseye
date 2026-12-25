@@ -1,0 +1,63 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""Faults met on nearly every call, found by an outside review of 1.3.3 (2026-12-25).
+
+Every truth here is independent of the function under test: a traced ray fan, the input itself, or the
+half widths the description states."""
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+import api
+
+
+# --- lensimage: the PSF is not mirrored ------------------------------------------------------------- #
+def _spot_centroid_mm(system, field):
+    import raytrace as RT
+    b = RT.ray_bundle(system, field=field, rings=24)
+    pts = np.asarray(b["image_xy"])[np.asarray(b["valid"], bool)]
+    assert len(pts) > 500
+    return pts.mean(axis=0) - [0.0, RT.chief_ray(system, field=field)["image_y"]]
+
+
+def _psf_centroid_mm(psf, pitch_um):
+    r, c = np.indices(psf.shape) - (np.array(psf.shape)[:, None, None] - 1) / 2.0
+    return np.array([(psf * c).sum(), (psf * r).sum()]) / psf.sum() * pitch_um * 1e-3
+
+
+@pytest.mark.parametrize("field", [1.0, 1.6, -1.6])
+def test_the_coma_tail_of_the_psf_lies_where_the_rays_go(field):
+    """A paraboloid mirror: pure coma. The centroid of the diffraction PSF is the centroid of the rays."""
+    import lensimage as LI
+    import raytrace as RT
+    inf = float("inf")
+    s = RT.lens_system([dict(R=-200.0, k=-1.0, t=None, n=1.0, mirror=True, ap=14.0)], stop=0, object_mm=inf)
+    rays = _spot_centroid_mm(s, field)
+    psf = np.asarray(LI.psf_from_opd(s, field=field, pixel_pitch_um=1.5))
+    got = _psf_centroid_mm(psf, 1.5)
+    assert abs(rays[1]) > 4e-3 and np.sign(rays[1]) == np.sign(field)          # a tail of several micrometres, outwards
+    assert got == pytest.approx(rays, abs=6e-4)
+
+
+@pytest.mark.parametrize("point", [(20, 20), (20, 108), (108, 64), (64, 20)])
+def test_the_coma_tail_in_a_rendered_picture_points_the_way_the_rays_point(point):
+    """The same through render_through_lens: the tail of an off-axis point goes outwards, in every direction."""
+    import lensimage as LI
+    import raytrace as RT
+    s = RT.lens_system([dict(R=-200.0, k=-1.0, t=None, n=1.0, mirror=True, ap=14.0)], stop=0, object_mm=float("inf"))
+    im = np.zeros((128, 128))
+    im[point] = 1.0
+    out = LI.render_through_lens(im, s, pixel_pitch_um=40.0, zones=3, noise=None)
+    y = np.asarray(out["image"] if isinstance(out, dict) else out, float)
+    near = np.zeros_like(y, bool)
+    near[max(point[0] - 12, 0):point[0] + 13, max(point[1] - 12, 0):point[1] + 13] = True
+    y = np.where(near, y, 0.0)
+    assert y.sum() > 0
+    r, c = np.indices(y.shape)
+    peak = np.array(np.unravel_index(np.argmax(y), y.shape), float)
+    tail = np.array([(y * r).sum(), (y * c).sum()]) / y.sum() - peak
+    outward = np.array(point, float) - 63.5
+    outward /= np.linalg.norm(outward)
+    assert tail @ outward > 0.02
+    across = tail @ [-outward[1], outward[0]]
+    assert abs(across) < 0.25 * (tail @ outward)
