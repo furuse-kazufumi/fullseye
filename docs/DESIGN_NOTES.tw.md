@@ -194,7 +194,7 @@
 
 ## `backends_scipy.py`
 
-- **L215** — ★當 lambda >= ~12 時 scipy 拋出「boundary conditions did not converge」,guard 的 fallback 變成了**恆等**(舊的 1+40a 在 a>=0.3、含預設 0.5 有 7 成為恆等。2026-09-05 Fable 評審)。說明也對齊到 1〜11。
+- **L217** — ★當 lambda >= ~12 時 scipy 拋出「boundary conditions did not converge」,guard 的 fallback 變成了**恆等**(舊的 1+40a 在 a>=0.3、含預設 0.5 有 7 成為恆等。2026-09-05 Fable 評審)。說明也對齊到 1〜11。
 
 ## `backends_subpix.py`
 

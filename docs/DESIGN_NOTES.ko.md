@@ -194,7 +194,7 @@
 
 ## `backends_scipy.py`
 
-- **L215** — ★lambda >= ~12 에서 scipy 가 「boundary conditions did not converge」를 던져, guard 의 fallback = **항등**이 되어 있었다(구 1+40a 는 a>=0.3, 기본 0.5 를 포함한 7 할이 항등. 2026-09-05 Fable 리뷰). 설명도 1〜11 에 맞췄다.
+- **L217** — ★lambda >= ~12 에서 scipy 가 「boundary conditions did not converge」를 던져, guard 의 fallback = **항등**이 되어 있었다(구 1+40a 는 a>=0.3, 기본 0.5 를 포함한 7 할이 항등. 2026-09-05 Fable 리뷰). 설명도 1〜11 에 맞췄다.
 
 ## `backends_subpix.py`
 

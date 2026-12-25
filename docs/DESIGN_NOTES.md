@@ -192,7 +192,7 @@
 
 ## `backends_scipy.py`
 
-- **L215** — ★lambda >= ~12 で scipy が「boundary conditions did not converge」を投げ、 guard の fallback = **恒等**になっていた(旧 1+40a は a>=0.3、既定 0.5 を 含む 7 割が恒等。2026-09-05 Fable レビュー)。説明も 1〜11 に合わせた。
+- **L217** — ★lambda >= ~12 で scipy が「boundary conditions did not converge」を投げ、 guard の fallback = **恒等**になっていた(旧 1+40a は a>=0.3、既定 0.5 を 含む 7 割が恒等。2026-09-05 Fable レビュー)。説明も 1〜11 に合わせた。
 
 ## `backends_subpix.py`
 

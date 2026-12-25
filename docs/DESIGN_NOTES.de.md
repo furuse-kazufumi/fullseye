@@ -194,7 +194,7 @@ Dieses Repository hält das *Warum* in **Kommentaren im Quellcode** fest. Die mi
 
 ## `backends_scipy.py`
 
-- **L215** — ★Bei lambda >= ~12 wirft scipy "boundary conditions did not converge", und der Fallback des guard war die **Identität** (das alte 1+40a machte bei a>=0.3, einschließlich des Standards 0.5, 70% zur Identität. 2026-09-05 Fable-Review). Wir haben auch die Beschreibung auf 1〜11 angepasst.
+- **L217** — ★Bei lambda >= ~12 wirft scipy "boundary conditions did not converge", und der Fallback des guard war die **Identität** (das alte 1+40a machte bei a>=0.3, einschließlich des Standards 0.5, 70% zur Identität. 2026-09-05 Fable-Review). Wir haben auch die Beschreibung auf 1〜11 angepasst.
 
 ## `backends_subpix.py`
 

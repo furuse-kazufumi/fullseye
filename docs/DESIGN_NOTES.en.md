@@ -194,7 +194,7 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `backends_scipy.py`
 
-- **L215** — ★At lambda >= ~12 scipy throws "boundary conditions did not converge", and the guard's fallback was the **identity** (the old 1+40a made 70% identity for a>=0.3, including the default 0.5. 2026-09-05 Fable review). We aligned the description to 1-11 as well.
+- **L217** — ★At lambda >= ~12 scipy throws "boundary conditions did not converge", and the guard's fallback was the **identity** (the old 1+40a made 70% identity for a>=0.3, including the default 0.5. 2026-09-05 Fable review). We aligned the description to 1-11 as well.
 
 ## `backends_subpix.py`
 
