@@ -126,7 +126,7 @@ def tr_note(note):
 # icons (the drawings of Studio on their 20 x 20 grid)
 # --------------------------------------------------------------------------- #
 def icon(QtGui, QtCore, name, colour=None, px=40):
-    """A line icon in the style of Studio: fit, actual, zin, zout, save, copy, pin, front, left, right."""
+    """A line icon in the style of Studio: fit, actual, zin, zout, save, copy, pin, pin_off, front, front_off, left, right."""
     pm = QtGui.QPixmap(px * 2, px * 2)
     pm.setDevicePixelRatio(2)
     pm.fill(QtCore.Qt.GlobalColor.transparent)
@@ -171,15 +171,19 @@ def icon(QtGui, QtCore, name, colour=None, px=40):
         rect(7.5, 7.5, 8.5, 8.5, 1.2)
         for c in ((4, 12, 4, 5.2), (5.2, 4, 12, 4), (4, 5.2, 5.2, 4), (12, 4, 12.6, 4.6)):
             line(*c)
-    elif name == "pin":
-        p.setBrush(ink)
+    elif name in ("pin", "pin_off"):                             # stuck in: upright and filled; not: lying askew, only its outline
+        if name == "pin_off":
+            p.translate(10 * s, 10 * s)
+            p.rotate(45)
+            p.translate(-10 * s, -10 * s)
+        p.setBrush(ink if name == "pin" else QtCore.Qt.BrushStyle.NoBrush)
         p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((7.5, 3.5), (12.5, 3.5), (12, 9), (14.5, 11.5), (5.5, 11.5), (8, 9))])
         p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
         line(10, 11.5, 10, 17)
-    elif name == "front":
+    elif name in ("front", "front_off"):                         # the filled sheet lies in front; not: only outlines
         for c in ((4, 4, 12, 4), (4, 4, 4, 11), (12, 4, 12, 5), (4, 11, 5, 11)):
             line(*c)
-        p.setBrush(ink)
+        p.setBrush(ink if name == "front" else QtCore.Qt.BrushStyle.NoBrush)
         rect(8, 8, 8.5, 8.5, 1.0)
         p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
     elif name == "left":

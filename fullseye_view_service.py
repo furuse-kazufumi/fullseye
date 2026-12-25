@@ -523,11 +523,12 @@ def serve(endpoint):
             self.bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
             self.bar.setStyleSheet(studio_theme.fill(
                 "#view_bar {{ background: {chrome}; }}"
-                " QToolButton:checked {{ background: {accent}; border-color: {accent}; }}"
-                " QToolButton:checked:hover {{ background: {accent_hi}; border-color: {accent_hi}; }}"))
+                " QToolButton[iconOnly=\"false\"] {{ padding: 0 2px; font-size: 11px; font-weight: 700; color: {muted}; }}"
+                " QToolButton:checked {{ background: {accent}; border-color: {accent}; color: {chrome}; }}"
+                " QToolButton:checked:hover {{ background: {accent_hi}; border-color: {accent_hi}; color: {chrome}; }}"))
             self.bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             self.bar.customContextMenuRequested.connect(lambda at: self.menu_at(self.pane.mapFromGlobal(self.bar.mapToGlobal(at))))
-            self.switches = self.group([self.pin, self.always_front], 44)      # as wide as the buttons of Windows above them
+            self.switches = self.group([self.pin, self.always_front], 58)      # room for the word OFF: no change of width when switched
             self.bar.installEventFilter(self)
             self.box.addWidget(self.bar)
             self.number_line = QtWidgets.QLabel(body)            # what was counted or measured in the picture that is shown
@@ -580,11 +581,13 @@ def serve(endpoint):
         def switch(self, text, picture):
             action = QtGui.QAction(tr(text), self, checkable=True)
             action.setToolTip(tr(text))
-            look = icon(QtGui, QtCore, picture)                  # dark on a filled button while it is on
+            look = icon(QtGui, QtCore, picture + "_off")         # another drawing when it is on, dark on a filled button, and the word
             chosen = icon(QtGui, QtCore, picture, studio_theme.colour("chrome")).pixmap(40, 40)
             look.addPixmap(chosen, QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.On)
             action.setIcon(look)
             action.setIconVisibleInMenu(False)                   # there it has a check mark
+            action.setIconText("OFF")
+            action.toggled.connect(lambda on: action.setIconText("ON" if on else "OFF"))
             return action
 
         def pinned(self):
@@ -660,10 +663,11 @@ def serve(endpoint):
             for action in actions:
                 button = QtWidgets.QToolButton(plate)
                 button.setDefaultAction(action)
-                button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+                words = action.isCheckable()                     # ON or OFF beside the drawing
+                button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if words else Qt.ToolButtonStyle.ToolButtonIconOnly)
                 button.setIconSize(QtCore.QSize(16, 16))
                 button.setFixedSize(width, 24)
-                button.setProperty("iconOnly", True)
+                button.setProperty("iconOnly", not words)
                 button.setAccessibleName(action.text())
                 button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 button.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
@@ -673,8 +677,8 @@ def serve(endpoint):
             return plate
 
         def arrange_bar(self):
-            """What acts on the picture stands at the left, what acts on the window at the right: the pin below maximize, "always in front"
-            below close (each of these is 46 wide on Windows). In a narrow window the last tools go; they are in the menu, too."""
+            """What acts on the picture stands at the left, what acts on the window at the right: the pin and "always in
+            front", below the buttons of the system. In a narrow window the last tools go; they are in the menu, too."""
             left = max(0, self.bar.width() - self.switches.width())
             self.switches.move(left, 3)
             if self.tools is not None:
