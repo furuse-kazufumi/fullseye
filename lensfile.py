@@ -468,6 +468,7 @@ def _parse(text, op):
                 if st not in (0, 1):
                     cur["curv_solve"] = [a for a in args[1:5]]
             elif kw == "DISZ":
+                cur["geometry_lines"]["DISZ"] = "line %d" % lineno
                 if args[0].upper() == "INFINITY":
                     cur["disz"] = INF
                 else:
@@ -586,8 +587,26 @@ def _parse(text, op):
             rep.u(where, kw, "unknown surface keyword %s — it may change the geometry" % kw, approximable=True)
             continue
         rep.i(kw, _MERIT_HINT if cur is not None else "unknown top-level setting (not geometry)")
+    _check_last_surface(surfs, op)
     top["mce_ok"] = top["mnum"] > 1 and not any(sf["type"] == "COORDBRK" for sf in surfs)
     return top, surfs, rep
+
+
+def _check_last_surface(surfs, op):
+    """Refuse a file that ends before its image surface: what is left is a different lens, not a damaged one, to every later step.
+
+    The last surface is the image surface, and nothing follows it. A real file gives it a thickness of 0 (or writes no thickness anywhere).
+    """
+    if not surfs:
+        return
+    last = surfs[-1]
+    if "DISZ" not in last["geometry_lines"]:
+        if any("DISZ" in sf["geometry_lines"] for sf in surfs):
+            raise ValueError("%s: the file ends inside surface %d, which has no thickness (DISZ); it is cut off, and the surfaces after it "
+                             "are missing" % (op, last["index"]))
+    elif math.isfinite(last["disz"]) and abs(last["disz"]) > 1e-9:
+        raise ValueError("%s: surface %d (%s) is the last one of the file but has a thickness of %g; the image surface after it is missing, "
+                         "so the file is cut off" % (op, last["index"], last["geometry_lines"]["DISZ"], last["disz"]))
 
 
 # Multi-configuration table (lines after ``MNUM n active``). Row layout, from public files
