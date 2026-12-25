@@ -34,7 +34,7 @@ REQUESTS = [
           detail_mm=0.5), "change_requirements"),
     ("Look through silicon at 1050 to 1300 nm, life size, 100 mm away",
      dict(sensor_px=(640, 512), pixel_um=15.0, magnification=1.0, working_distance_mm=100.0, wavelength_nm=(1050.0, 1300.0)),
-     "custom_design_likely"),
+     "special_stock_lens"),
     ("I already have a 25 mm lens: from where does it see 100 mm?",
      dict(sensor_px=(2448, 2048), pixel_um=3.45, focal_mm=25.0, field_mm=100.0), "stock_lens"),
 ]

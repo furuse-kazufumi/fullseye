@@ -409,12 +409,40 @@ def test_too_few_pixels_names_the_way_out_that_exists():
 
 def test_missing_depth_and_own_limits_are_said():
     r = go(**CAMERA, field_mm=30.0, working_distance_mm=150.0, depth_mm=100.0)
-    assert "100 mm of depth are asked" in r["summary"]
-    assert any("choices of this" in a for a in go(**CAMERA, magnification=1.0, working_distance_mm=100.0)["assumptions"])
+    assert "100 mm of depth are asked" in r["summary"] and r["verdict"] == "change_requirements"
+    assert "rule of this function" in why(go(**CAMERA, magnification=1.0, working_distance_mm=100.0), "magnification")["text"]
     r = go(sensor_px=(4096, 3000), pixel_um=3.45, field_mm=40.0, working_distance_mm=150.0, detail_mm=0.02, depth_mm=30.0)
-    assert "contrast below 0.1" in " ".join(r["assumptions"])
+    assert "0.1 contrast is a rule of this function" in why(r, "depth_against_detail")["text"]
 
 
 def test_full_frame_on_m42_is_no_mount_problem():
     r = go(sensor_mm=(36.0, 24.0), field_mm=360.0, working_distance_mm=600.0, mount="M42")
     assert not [q for q in r["reasons"] if q["check"] == "mount"]
+
+
+def test_a_depth_out_of_reach_is_never_a_stock_lens():
+    base = dict(**CAMERA, field_mm=30.0, working_distance_mm=150.0)
+    for kw in (dict(depth_mm=100.0), dict(depth_mm=100.0, detail_mm=0.1)):
+        r = go(**base, **kw)
+        assert r["verdict"] == "change_requirements" and r["stock"]["recommended"] is None
+        for words in ("several pictures", "smaller magnification", "f/22", "telecentric lens does not add depth"):
+            assert words in r["summary"]
+    advice = float(go(**base, depth_mm=100.0)["summary"].split("smaller magnification (about ")[1].split("x")[0])
+    small = go(**CAMERA, magnification=advice, working_distance_mm=1000.0, depth_mm=100.0)    # following it works
+    assert small["verdict"] == "stock_lens" and small["paraxial"]["depth_of_field_mm"] >= 100.0
+    near = go(**base, depth_mm=2.0)                                   # reached at f/22, though diffraction softens it
+    assert near["verdict"] == "stock_lens" and near["paraxial"]["depth_of_field_mm"] >= 2.0
+    r = go(sensor_mm=(8.8, 6.6), field_mm=100.0, working_distance_mm=300.0, depth_mm=20.0)    # nothing to judge it by
+    assert r["verdict"] == "cannot_tell" and r["design_needed"] is None and "give detail_mm" in r["summary"]
+
+
+@pytest.mark.parametrize("band", [365.0, 1550.0])
+def test_close_up_in_ultraviolet_or_infrared_looks_for_a_stock_lens_first(band):
+    r = go(**CAMERA, magnification=1.0, working_distance_mm=100.0, wavelength_nm=band)
+    assert r["verdict"] == "special_stock_lens" and "macro lens made for this light" in r["summary"]
+    assert "rule of this function" in why(r, "wavelength_close_up")["text"]
+
+
+def test_every_rule_has_a_unit_and_a_reason():
+    assert len(L.RULES) >= 16
+    assert [k for k, (v, unit, reason) in L.RULES.items() if not (v > 0 and unit and len(reason) > 20)] == []
