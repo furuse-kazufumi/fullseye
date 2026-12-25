@@ -43,6 +43,22 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 The order in which `r2_sort_region` ranks equal areas changed as well.
 
+### Image windows: pin, always in front, a mark that says what it is, and no window on top of another
+
+- A pin in every window. A pinned window is not replaced, moved, tiled or closed by a command, Python or MCP, also not by
+  `windows close all`; the answer names it, and a picture meant for it opens in a window beside it (`main 2`). It stays when the
+  conversation ends. Only the person can unpin or close it. `windows tile` arranges the others beside it. The list says `W1.pinned=yes`.
+- "Always in front" is a second switch, off at first, only for the person. It never takes the keyboard.
+- A click in the picture leaves a mark. A line now says what it is: the AI knows it as "here" (`W1.marked=x,y` in the list, `at="here"` for
+  the zoom). It goes away by a click on it, Esc or Shift + click. In a picture that is shown reduced, Shift + click drew a small
+  rectangle instead of removing the mark; fixed.
+- A new window no longer opens on top of an open one (three windows, `--place right` beside a window without a place,
+  `show a.png b.png` with another window open): they share the room. A window that the person has moved or resized stays.
+- The number of a counting result (`fullseye apply blob_count window:main --show`) stands in the window, below the picture it was
+  counted in.
+- On Windows a window that had to be hidden and shown again (it did not draw, or stood on another virtual desktop) shrank to its
+  smallest size; it keeps its size now.
+
 ### Polarisation of float32 fields, and more op examples
 
 - `fullseye/op_examples/` has pages for nine more optics ops with 18 examples (`thin_lens`,

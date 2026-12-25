@@ -819,7 +819,7 @@ def show(x, title=None, *, window=None, place=None, screen=None, zoom=None, at=N
     screen : int, optional
         Number of the screen (see ``fullseye.windows()``).
     zoom, at, area : optional
-        "fit", "1:1" or a factor; the position (x, y) that comes to the middle; or the part (x, y, width, height) of the picture to show.
+        "fit", "1:1" or a factor; the position (x, y) that comes to the middle ("here": the mark that the person has set); or the part (x, y, width, height) of the picture to show.
     labels : bool
         Whole numbers are names of objects: each gets its own colour.
 
@@ -935,11 +935,21 @@ def picture_rank(value):
     return 0 if found is None else 2 if looks_like_picture(found, 5) else int(looks_like_picture(found, 1))
 
 
+def number_text(value):
+    """A single number as the person reads it ("17", "0.12346"); ``""`` when *value* is anything else."""
+    if getattr(value, "size", 1) != 1 or not (isinstance(value, (int, float)) or hasattr(value, "dtype")):
+        return ""
+    value = value.item() if hasattr(value, "item") else value
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return ""
+    return "%d" % value if abs(value) < 1e15 and value == int(value) else "%.5g" % value
+
+
 class Steps:
     """What the person sees of a processing: only its result (*show* true) or every step (*show* "steps"), in one window.
 
     ``add`` takes the value after every step, ``done`` gives the answer. Asked for the result, ``add`` only remembers the last picture
-    and ``done`` shows it: when the last step gives a number, the person sees what was measured. A value that cannot be shown is left
+    and ``done`` shows it: when the last step gives a number, the person sees what was measured, and the number below it. A value that cannot be shown is left
     out and named in the answer; nothing here ever stops the processing or changes a value.
     """
 
@@ -954,6 +964,7 @@ class Steps:
                         "run": "%d-%d" % (os.getpid(), time.time_ns()) if self.every else None}
         self.count, self.seen, self.missing, self.answer, self.last = 0, 0, [], None, 0.0
         self.names, self.result, self.rank = [], None, 0
+        self.numbers, self.former = [], None                     # numbers measured in the last picture; that picture as it was shown
         self.asked = True                                        # False: only the steps show_image are shown, not the result
 
     def add(self, value, label, **options):
@@ -965,11 +976,15 @@ class Steps:
         rank = picture_rank(value)
         if not rank or rank < self.rank:                         # a number, or points after a picture
             self.missing.append("%s gives %s, no picture" % (text, _called(value)))
+            if number_text(value):
+                self.numbers.append("%s = %s" % (label.split(" ")[0], number_text(value)))
+                if self.former is not None:                      # the picture stands in the window already: the number comes to it
+                    self._show(*self.former, again=True)
         elif self.every:
-            self.rank = rank
+            self.rank, self.numbers = rank, []
             self._show(value, text, options)
         else:
-            self.rank, self.missing = rank, []
+            self.rank, self.missing, self.numbers, self.former = rank, [], [], None
             self.result = (value, " > ".join([n.split(" ")[0] for n in self.names[:-1]] + [label]), options)
 
     def now(self, value=None, label="", **options):
@@ -985,13 +1000,17 @@ class Steps:
             self._show(value, label, options)
             self.missing = missing + [m for m in self.missing if m not in missing]
 
-    def _show(self, value, text, options):
+    def _show(self, value, text, options, again=False):
         if self.answer is not None and self.answer.get("shown") is False:
             return                                               # no screen: do not try again for every step
         wait = self.last + self.PAUSE - time.monotonic()
         if self.answer is not None and wait > 0:
             time.sleep(wait)
+        self.former = value, text, options
         try:
+            if self.numbers:
+                value = pack(value, labels=options.get("labels", False))
+                value["meta"]["number"] = ", ".join(self.numbers)
             answer = show(value, label=text, **dict(self.options, **options))
         except TypeError:
             self.missing.append("%s gives %s, no picture" % (text, _called(value)))
@@ -1009,7 +1028,7 @@ class Steps:
             answer.update(dropped=self.answer["dropped"] + answer.get("dropped", 0),
                           dropped_why=answer.get("dropped_why") or self.answer["dropped_why"])
         self.last, self.answer = time.monotonic(), answer
-        self.seen += text.startswith("step ")
+        self.seen += text.startswith("step ") and not again
 
     def done(self):
         """The answer for the whole processing."""
@@ -1022,7 +1041,9 @@ class Steps:
             if self.every:
                 answer["steps"] = self.seen
             if self.missing:
-                answer["steps_without_picture"] = self.missing
+                there = answer.get("shown") and self.numbers
+                answer["steps_without_picture"] = [m.replace("gives a number, no picture", "gives a number, it stands in the window")
+                                                   if there else m for m in self.missing]
         if self.speak:
             say(answer)
         return answer
@@ -1140,6 +1161,10 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
     ``windows("place", "before", (0, 0, 800, 600))`` with numbers; ``windows("front")`` brings a covered one to the front;
     ``windows("zoom", "main", zoom=4, at=(x, y))`` zooms.
     ``windows("before")`` gives the picture that the window shows, as an array.
+
+    A window that the person has pinned (``W1.pinned=yes``) keeps its picture and its place and stays open, whatever is asked for here
+    or with :func:`show`; the answer names it. Only the person can unpin or close it. ``W1.marked`` is the point on which the person has
+    clicked: that is what "here" means, also as ``at="here"``.
 
     Parameters
     ----------
@@ -1262,16 +1287,18 @@ def window_lines(facts, full=True):
     zoom = {"zoom": facts.get("mode") if facts.get("mode") not in (None, "free") else "%g" % facts["zoom"]} if facts.get("zoom") else {}
     if facts.get("mode") == "free" and facts.get("area"):
         zoom["area"] = ",".join(map(str, facts["area"]))
+    held = {key: "yes" for key in ("pinned", "always_in_front") if facts.get(key)}
     state = [text for key, text in (("minimized", "minimized"), ("moved_by_person", "moved by the person")) if facts.get(key)]
     if full:
         state += ["clicked last by the person"] if facts.get("clicked_last") else []
-        rest = {"name": facts.get("name"), "file": facts.get("file"), "kind": facts.get("kind"), **numbers, **zoom, "data": " ".join(filter(None, ("x".join(map(str, facts.get("picture") or ())), facts.get("type")))),
+        rest = {"name": facts.get("name"), **held, "number": facts.get("number"), "file": facts.get("file"), "kind": facts.get("kind"), **numbers, **zoom, "data": " ".join(filter(None, ("x".join(map(str, facts.get("picture") or ())), facts.get("type")))),
                 "note": facts.get("note"),
                 "source": facts.get("source") if facts.get("source") != facts.get("file") else None, "result": facts.get("result")}
         mark = facts.get("marked") or {}
         rest.update(marked=",".join(map(str, mark.get("area") or mark.get("point") or ())), value=mark.get("value"))
     else:
-        rest = {**(numbers if facts.get("changed") or state else {}), **(zoom if facts.get("changed") else {})}
+        rest = {**held, "number": facts.get("number"), **(numbers if facts.get("changed") or state else {}),
+                **(zoom if facts.get("changed") else {})}
     rest["state"] = ", ".join(state)
     number = facts["window"]
     return ["%s=%s" % (number, window_words(facts))] + ["%s.%s=%s" % (number, k, one_line(v)) for k, v in rest.items() if v not in (None, "")]
@@ -1343,6 +1370,9 @@ def sentence(answer):
         text.append("%s: %s." % ("the list cannot be read now" if answer.get("unknown") else "no windows", answer["reason"]))
     elif answer.get("done"):
         text.append(answer["done"] + ".")
+    if answer.get("left_pinned"):
+        text.append("Left as it is, because the person has pinned it: %s. Only the person can unpin or close it."
+                    % ", ".join(answer["left_pinned"]))
     if answer.get("placed_by_system"):
         text.append("Under Wayland the system decides where a window goes.")
     if answer.get("closed_by_person"):
@@ -1414,6 +1444,12 @@ def _name_of(file, taken):
     return "picture %s" % chr(ord("a") + len(taken) % 26)
 
 
+def _side_by_side(names, screen=None):
+    """Arrange the windows *names* that a command has just opened together with those that stood there before, so that none is covered."""
+    return request({"do": "windows", "owner": _owner(), "action": "tile", "window": names, "screen": screen, "join": True}, start=False,
+                   seconds=CHANGE_SECONDS) or {}
+
+
 def cli_show(argv, prog="fullseye show"):
     """``fullseye show FILE``: exit code 0 = on the screen, 1 = not shown (the reason is printed), 2 = wrong file or option."""
     args = show_parser(prog).parse_args(argv)
@@ -1429,7 +1465,7 @@ def cli_show(argv, prog="fullseye show"):
                           area=args.area, labels=args.labels)
             good = good and bool(answer)
         if several and good:
-            answer = Answer(answer, **{k: v for k, v in windows("tile", names, screen=args.screen).items() if k != "done"})
+            answer = Answer(answer, **{k: v for k, v in _side_by_side(names, args.screen).items() if k != "done"})
     except (OSError, ValueError, TypeError) as exc:
         return _fail(prog, exc)
     _print(answer, args.json)
@@ -1449,13 +1485,14 @@ def windows_parser(prog="fullseye windows"):
                "  fullseye windows save main out.png\n"
                "  fullseye windows save list.ini         the list of the windows as a file\n"
                "  fullseye windows rename W2 result\n"
-               "  fullseye windows close before          or: close all")
+               "  fullseye windows close before          or: close all\n"
+               "a window that the person has pinned is left as it is, also by close all")
     parser.add_argument("action", nargs="?", metavar="ACTION", help=", ".join(ACTIONS))
     parser.add_argument("words", nargs="*", metavar="NAME", help='number (W2) or name of the window, "all" for every one; then the place, zoom, file or new name')
     parser.add_argument("--place", metavar="PLACE", help=PLACE_HELP)
     parser.add_argument("--screen", type=int, metavar="N", help="number of the screen")
     parser.add_argument("--zoom", help="fit, 1:1 or a factor such as 4")
-    parser.add_argument("--at", metavar="X,Y", help="position in the picture that comes to the middle")
+    parser.add_argument("--at", metavar="X,Y", help="position in the picture that comes to the middle; here = the mark of the person")
     parser.add_argument("--area", metavar="X,Y,W,H", help="part of the picture to show")
     parser.add_argument("--all", action="store_true", help="list the windows of the other conversations, too")
     parser.add_argument("--json", action="store_true", help="answer as JSON")
