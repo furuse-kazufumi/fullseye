@@ -35,7 +35,7 @@ class _OldPath:
                 return fn(*args, **kwargs)
             return call
 
-        splinecoef._cubic_coefficients_reflect = lambda v: np.asarray(v, np.float64)
+        splinecoef._cubic_coefficients_reflect = lambda v, axes=None: np.asarray(v, np.float64)
         ndimage.rotate = drop_prefilter(self.rotate)
         ndimage.affine_transform = drop_prefilter(self.affine)
         return self

@@ -286,7 +286,7 @@ def _sort_region(t, a, b, dev):
             continue
         sizes = a_np[sel]
         n = sizes.size
-        order = np.argsort(sizes)[::-1]
+        order = np.argsort(sizes, kind="stable")[::-1]      # equal areas as on the CPU
         k = min(n - 1, max(0, int(round(_knob(a) * (n - 1)))))
         chosen.append(int(r_np[sel][int(order[k])]))
     roots_keep = torch.as_tensor(chosen, dtype=torch.int64, device=t.device)
@@ -714,6 +714,7 @@ class _Props:
         mu = _moments_raw_central(crop)          # 局所座標・重心は生のモーメントから(regionprops と同じ)
         T = skm.inertia_tensor(np.zeros((2, 2)), mu, spacing=(1.0, 1.0))
         ev = skm.inertia_tensor_eigvals(np.zeros((2, 2)), mu=mu, T=T)
+        self.moments_central = mu
         self.inertia_tensor = T
         self.axis_major_length = 4 * np.sqrt(ev[0])
         self.axis_minor_length = 4 * np.sqrt(ev[-1])
@@ -725,8 +726,8 @@ class _Props:
 
 
 def _orientation(big_i, a, b):
-    pr = _Props(big_i)
-    return np.float64((pr.orientation + np.pi / 2) / np.pi)
+    from backends_auto import _orientation01     # the CPU op's own rule (1 folds to 0, no axis gives 0.5)
+    return np.float64(_orientation01(_Props(big_i)))
 
 
 def _eccentricity(big_i, a, b):

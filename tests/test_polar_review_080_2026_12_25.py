@@ -119,3 +119,7 @@ def test_measuring_only_the_nearly_polarised_pixels_gives_the_same_field(scale):
     one_by_one = np.stack([optics._pull_dop_to_one(v.copy(), 1e-6) for v in f])
     assert np.array_equal(got, one_by_one)
     assert not np.array_equal(got, f)
+    floor = np.linspace(0.0, 0.2, 4000) * scale                     # one floor for each pixel
+    got = optics._pull_dop_to_one(f.copy(), 1e-6, floor)
+    one_by_one = np.stack([optics._pull_dop_to_one(v.copy(), 1e-6, t) for v, t in zip(f, floor)])
+    assert np.array_equal(got, one_by_one)

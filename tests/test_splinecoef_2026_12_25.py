@@ -71,7 +71,7 @@ def test_ops_agree_with_scipys_prefilter_on_ordinary_images(op, scipy_ndimage, m
     x = np.random.default_rng(13).random((64, 48))
     new = np.asarray(fullseye.apply(x, op, a=0.3, b=0.6, on_error="raise"))
     # The same call with SciPy computing the coefficients (the 1.3.2 path).
-    monkeypatch.setattr(splinecoef, "_cubic_coefficients_reflect", lambda v: np.asarray(v, np.float64))
+    monkeypatch.setattr(splinecoef, "_cubic_coefficients_reflect", lambda v, axes=None: np.asarray(v, np.float64))
     from scipy import ndimage
     real_rotate, real_affine = ndimage.rotate, ndimage.affine_transform
 
@@ -85,3 +85,16 @@ def test_ops_agree_with_scipys_prefilter_on_ordinary_images(op, scipy_ndimage, m
     monkeypatch.setattr(ndimage, "affine_transform", with_prefilter(real_affine))
     old = np.asarray(fullseye.apply(x, op, a=0.3, b=0.6, on_error="raise"))
     np.testing.assert_allclose(new, old, rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize("name", ["rotate_img", "rotate_image"])
+def test_a_colour_image_is_its_three_channels(name):
+    """The coefficients of a rotation belong to the image plane: taken along the colour axis too, they mixed the
+    colours (up to 0.096 on a photograph)."""
+    import fullseye
+    op = getattr(fullseye.op, name)
+    rgb = np.random.default_rng(2).random((40, 36, 3))
+    got = np.asarray(op(rgb.copy(), 0.7, 0.5), float)
+    one = np.stack([np.asarray(op(rgb[..., k].copy(), 0.7, 0.5), float) for k in range(3)], axis=-1)
+    assert got.shape == rgb.shape
+    assert np.abs(got - one).max() <= 1e-14

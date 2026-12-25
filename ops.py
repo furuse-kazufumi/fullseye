@@ -2101,8 +2101,7 @@ def _rotate_img(v, a, b):
     同じ規約が backends_auto の ``rotate_image`` (``_sh_geom`` kind="rotate")にも
     そのまま当てはまる。
     """
-    # R135 SPLINE-COEF: exact spline coefficients, the same on every SciPy version.
-    return np.clip(ndimage.rotate(splinecoef._cubic_coefficients_reflect(v), angle=-45 + 90 * a,
+    return np.clip(ndimage.rotate(splinecoef._cubic_coefficients_reflect(v, axes=(0, 1)), angle=-45 + 90 * a,
                                   reshape=False, mode="reflect", prefilter=False), 0, 1)
 
 

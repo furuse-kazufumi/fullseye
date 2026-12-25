@@ -2546,7 +2546,7 @@ def _pull_dop_to_one(out, rel, floor=0.0):
         near = ~((sq < s0 * s0 * (1.0 - 1e-12)) & (sq > 1e-280))
     if out.ndim > 1 and not near.all():
         if near.any():
-            out[near] = _pull_dop_to_one(out[near], rel, floor)
+            out[near] = _pull_dop_to_one(out[near], rel, np.broadcast_to(floor, s0.shape)[near])
         return out
     pol = _stokes_pol_norm(out[..., 1], out[..., 2], out[..., 3])
     fix = (s0 >= 0) & (pol > s0) & (pol <= s0 * (1.0 + rel) + floor)

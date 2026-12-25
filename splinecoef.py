@@ -17,8 +17,11 @@ import numpy as np
 __all__: list = []          # internal: the rotate and zoom ops use it
 
 
-def _cubic_coefficients_reflect(x):
-    """B-spline coefficients of order 3 for ``mode="reflect"``, along every axis.
+def _cubic_coefficients_reflect(x, axes=None):
+    """B-spline coefficients of order 3 for ``mode="reflect"``, along *axes* (default: every axis).
+
+    *axes* must be the axes that are interpolated: a rotation of an H x W x 3 image works in the plane of the first
+    two, and coefficients taken along the colour axis as well would mix the colours.
 
     For samples ``f`` of length ``n`` the coefficients ``c`` solve
     ``c[i-1] + 4 c[i] + c[i+1] = 6 f[i]`` with ``c[-1] = c[0]`` and
@@ -26,7 +29,7 @@ def _cubic_coefficients_reflect(x):
     is constant, and its coefficient is the sample itself.
     """
     c = np.array(x, dtype=np.float64)
-    for axis in range(c.ndim):
+    for axis in (range(c.ndim) if axes is None else axes):
         n = c.shape[axis]
         if n == 1:
             continue

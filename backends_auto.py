@@ -872,8 +872,7 @@ def _sh_geom(p):
             #   写り込むので、帳票の傾き補正 (deskew) のように「枠外は背景色で
             #   埋めたい」用途にはそのままでは向かない(既知の設計判断であって
             #   バグではない — 詳細と使い分けは `ops._rotate_img` の docstring)。
-            # R135 SPLINE-COEF: exact spline coefficients, the same on every SciPy version.
-            return np.clip(ndimage.rotate(splinecoef._cubic_coefficients_reflect(x), -45 + 90 * a,
+            return np.clip(ndimage.rotate(splinecoef._cubic_coefficients_reflect(x, axes=(0, 1)), -45 + 90 * a,
                                           reshape=False, mode="reflect", prefilter=False), 0, 1)
         if kind == "zoom":                            # 等方ズーム(zoom_region など)
             s = 0.7 + 0.6 * a
