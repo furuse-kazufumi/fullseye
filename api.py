@@ -2488,14 +2488,7 @@ def _policy(on_error):
 #                              rgbimage 2 / video 2
 #
 # volume・color・rgbimage・video は 3-D を受けるのが仕様なので正しい。
-# **image と region の 89 本が不具合**だった(image 78 / region 11)。
-#
-# 1.3.3 で 121 本を足して 210 本にした(image 155 / region 55)。89 本の探針は B を
-# 変えて R を見ていた。間に G が挟まるので、幅 3 のカーネル(sobel_amp など)の漏れは
-# R まで届かない。入力も 1 種類で、形が変わる 370 本は見ていなかった。1.3.3 の探針は
-# 3 本の色を 1 本ずつ変えて残りの 2 本を見る。変える側は画素を並べ替えるだけなので
-# min/max・平均・ヒストグラムは動かず、配列全体の統計だけで色がつながる op は
-# 一覧に入らない(tests/test_channel_axis.py が全 op を毎回測る)。
+# **image と region の 89 本が不具合**で、下はそのうち image の 78 本。
 #
 # ★ **いまのところカラー画像に対して正しい呼び方が存在しない**: まとめて渡すと
 #   色が混ざり、チャネルごとに 3 回呼ぶと自己正規化する op が各チャネルを
@@ -2526,6 +2519,26 @@ _CHANNEL_UNSAFE_IMAGE_OPS = frozenset((
     "xsk3_integral_image", "xsk_hessian_eig", "xsk_inpaint", "xsk_meijering",
     "xsk_sato", "xsk_unwrap_phase", "xsp_dct", "xsp_dct_denoise",
     "xsp_gauss_grad_mag", "xsp_morph_laplace",
+))
+
+#: 同じ穴だが宣言入力型が region のもの(二値も 2-D なので同様に混ざる)。
+_CHANNEL_UNSAFE_REGION_OPS = frozenset((
+    "closest_point_transform", "dilation_seq", "dist_transform", "distance_transform",
+    "morph_skeleton", "reg_dilate", "sk_skeleton", "skeleton",
+    "xsitk_signed_maurer_dist", "xsk2_isotropic_close", "xsp_chamfer_dist",
+))
+
+# 1.3.3 で見つかった 121 本(image 77 / region 44)。89 本の探針は B を変えて R を見て
+# いた。間に G が挟まるので、幅 3 のカーネル(sobel_amp など)の漏れは R まで届かない。
+# 入力も 1 種類で、形が変わる 370 本は見ていなかった。1.3.3 の探針は 3 本の色を 1 本ずつ
+# 変えて残りの 2 本を見る。変える側は画素を並べ替えるだけなので min/max・平均・
+# ヒストグラムは動かず、配列全体の統計だけで色がつながる op は一覧に入らない
+# (tests/test_channel_axis.py が全 op を毎回測る)。
+#
+# 1.3.x では**警告だけ**。1.3.2 で動いた呼び出しを止めないため、`on_error="raise"` でも
+# 数値をそのまま返す。拒否するのは `extra_checks="on"` だけ。
+_CHANNEL_WARN_ONLY_OPS = frozenset((
+    # ---- image ----
     # 1.3.3: 近傍・連結成分・立体の処理が隣の色へ届く(出力は (H,W,C) のまま)。
     "adaptive_gauss_thresh", "canny", "dyn_threshold", "edge_transition_width",
     "gerode", "gopen", "grad_dir", "gray_erosion_rect",
@@ -2550,13 +2563,7 @@ _CHANNEL_UNSAFE_IMAGE_OPS = frozenset((
     "estimate_noise", "fractal_dimension", "hx_estimate_tilt_zc", "hx_fuzzy_measure_pairs",
     "xmh_pftas", "xsk3_estimate_sigma", "xsk_blob_dog", "xsk_blob_log",
     "xwt_detail_energy", "xwt_packet_entropy",
-))
-
-#: 同じ穴だが宣言入力型が region のもの(二値も 2-D なので同様に混ざる)。
-_CHANNEL_UNSAFE_REGION_OPS = frozenset((
-    "closest_point_transform", "dilation_seq", "dist_transform", "distance_transform",
-    "morph_skeleton", "reg_dilate", "sk_skeleton", "skeleton",
-    "xsitk_signed_maurer_dist", "xsk2_isotropic_close", "xsp_chamfer_dist",
+    # ---- region ----
     # 1.3.3: 近傍・連結成分・立体の処理が隣の色へ届く(出力は (H,W,C) のまま)。
     "boundary", "dist_transform_abs", "erosion_seq", "fill_holes",
     "fill_up", "fill_up_shape", "get_region_contour", "get_region_convex",
@@ -2574,7 +2581,11 @@ _CHANNEL_UNSAFE_REGION_OPS = frozenset((
     "r2_runlength_features", "r3_region_features", "r3_runlength_distribution", "sk_euler",
 ))
 
-_CHANNEL_UNSAFE_OPS = _CHANNEL_UNSAFE_IMAGE_OPS | _CHANNEL_UNSAFE_REGION_OPS
+#: 色を跨ぐ op の全部(89 + 121 = 210 本)。
+_CHANNEL_UNSAFE_OPS = _CHANNEL_UNSAFE_IMAGE_OPS | _CHANNEL_UNSAFE_REGION_OPS | _CHANNEL_WARN_ONLY_OPS
+
+#: そのうち ``on_error="raise"`` が拒否する op。2.0.0 ではこの 1 行を ``= _CHANNEL_UNSAFE_OPS`` にする。
+_CHANNEL_REFUSED_BY_RAISE = _CHANNEL_UNSAFE_OPS - _CHANNEL_WARN_ONLY_OPS
 
 
 def _check_channel_axis(v, op):
@@ -2582,7 +2593,9 @@ def _check_channel_axis(v, op):
 
     The default policy records this as a once-per-op
     :class:`FullseyeFallbackWarning` and preserves the historical numeric result.
-    ``extra_checks='on'`` and ``on_error='raise'`` refuse it at the input boundary.
+    ``extra_checks='on'`` refuses it at the input boundary, and so does
+    ``on_error='raise'`` for the ops in ``_CHANNEL_REFUSED_BY_RAISE``; the others
+    (``_CHANNEL_WARN_ONLY_OPS``) only warn in 1.3.x.
     """
     if op.name not in _CHANNEL_UNSAFE_OPS:
         return None
@@ -2593,9 +2606,13 @@ def _check_channel_axis(v, op):
         "op %r is a 2-D %s op: an (H, W, %d) RGB/RGBA array makes its neighbourhood "
         "operation cross colour channels. Process each channel separately or convert the image "
         "to grayscale before calling this op; see docs/KNOWN_ISSUES.md §34. "
-        "The default policy preserves the historical numeric result but warns once per op; "
-        "extra_checks='on' or on_error='raise' refuses this input."
-        % (op.name, op.in_sort, arr.shape[-1]))
+        "%s"
+        % (op.name, op.in_sort, arr.shape[-1],
+           "The default policy preserves the historical numeric result but warns once per op; "
+           "extra_checks='on' or on_error='raise' refuses this input."
+           if op.name in _CHANNEL_REFUSED_BY_RAISE else
+           "The numeric result is unchanged and this warning appears once per op; "
+           "extra_checks='on' refuses this input, and %s." % _bs.CHANNEL_NOTICE))
 
 
 def _check_input_sort(v, op):
@@ -2782,9 +2799,12 @@ def _guard_input(v, op, policy):
     err = err or range_error or volume_axis or color_axis
     if err is None:
         return
+    # 1.3.x: 後から見つかった op は raise でも警告だけ(空・型の誤りは今までどおり拒否)。
+    # Ops found later only warn, also under "raise"; an empty or mistyped input is still refused.
+    warn_only = err is channel_axis and op.name not in _CHANNEL_REFUSED_BY_RAISE
     # 厳格な入口検査はフォールバック方針に優先する。
     # Opt-in range and axis checks take precedence over the fallback policy.
-    if (policy == "raise" or range_error is not None
+    if ((policy == "raise" and not warn_only) or range_error is not None
             or (_fssys().get_system("extra_checks") == "on"
                 and (channel_axis is not None or volume_axis is not None or color_axis is not None))):
         raise err

@@ -145,9 +145,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - 121 more ops warn when a 2-D op gets an `(H, W, 3)` or `(H, W, 4)` array and mixes its colours,
   210 in all. For an image whose green channel is 0, `sobel_amp` returned 0.3333 in green and said
-  nothing. The numbers do not change. As for the 89 ops of 1.2.0, each op warns once, and
-  `on_error="raise"` and `extra_checks="on"` now refuse such an array; FScript and the C API always
-  use `on_error="raise"`. The notes of 67 of these ops said that they handle colour; they now say
+  nothing. The numbers do not change, and each op warns once. Of these 121, only
+  `extra_checks="on"` refuses such an array: with `on_error="raise"` they return the same result
+  as in 1.3.2, with the warning. 2.0.0 will refuse it. The 89 ops of 1.2.0 behave as
+  before. The notes of 67 of these ops said that they handle colour; they now say
   that they do not. `docs/KNOWN_ISSUES.md` section 34 lists the kinds and the ops left out.
 
 ### MCP

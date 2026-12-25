@@ -261,12 +261,22 @@ def record(name, exc, out_sort=None, source: str = "op") -> dict:
                           "or use fullseye.apply(img, %r, on_error='raise') to refuse integer input."
                           % (key, ev["error"].split("dtype_converted:", 1)[1].strip(), key),
                           FullseyeFallbackWarning, stacklevel=3)
+        elif CHANNEL_NOTICE in str(ev["error"]):
+            # on_error='raise' はこの op を止めない(1.3.x)。下の文面はそれを勧めるので使わない。
+            warnings.warn("fullseye: %r mixes the colour channels of its input (%s). Further calls "
+                          "of this op are counted silently - see fullseye.fallbacks()."
+                          % (key, ev["error"]), FullseyeFallbackWarning, stacklevel=3)
         else:
             warnings.warn("fullseye: %r degraded to a fallback (%s; %s). Further fallbacks "
                           "of this op are counted silently - see fullseye.fallbacks() or "
                           "pass on_error='raise'." % (key, source, ev["error"]),
                           FullseyeFallbackWarning, stacklevel=3)
     return ev
+
+
+#: Part of the text of the colour-channel notice that ``on_error='raise'`` does not refuse yet
+#: (``api._CHANNEL_WARN_ONLY_OPS``). :func:`record` picks the wording of the warning by it.
+CHANNEL_NOTICE = "fullseye 2.0.0 will refuse it"
 
 
 def _is_dtype_conversion(error) -> bool:

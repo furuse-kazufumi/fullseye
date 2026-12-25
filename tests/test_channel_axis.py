@@ -49,8 +49,9 @@ B を変えて R を見る形では、間に G が挟まります。幅 3 のカ
 Sobel 1.03 度 → 画像ごと 4.17 度 → ch ごと 27.86 度、ゼロ点 29.14 度)。
 
 既定は数値を変えず、`FullseyeFallbackWarning` を op ごとに 1 回だけ出して台帳に
-記録する。`extra_checks="on"` または `on_error="raise"` では入口で拒否する。
-2.0 では既定も拒否へ切り替える予定。選択肢と測定値は
+記録する。`extra_checks="on"` では入口で拒否する。`on_error="raise"` は 1.2.0 からの
+89 本だけを拒否し、1.3.3 で足した 121 本(`_CHANNEL_WARN_ONLY_OPS`)は警告だけで
+1.3.2 と同じ数値を返す。2.0 では既定も拒否へ切り替える予定。選択肢と測定値は
 `docs/KNOWN_ISSUES.md` §34。
 """
 from __future__ import annotations
@@ -249,9 +250,9 @@ def test_channel_unsafe_ops_are_listed(name):
         "%s は色を跨ぐのに _CHANNEL_UNSAFE_OPS に無い" % name)
 
 
-@pytest.mark.parametrize("name", _LEAKY_SAMPLE)
+@pytest.mark.parametrize("name", [n for n in _LEAKY_SAMPLE if n not in api._CHANNEL_WARN_ONLY_OPS])
 def test_raise_policy_refuses_a_colour_image(name):
-    """``on_error="raise"`` では拒否すること(fail-closed 側の出口)。"""
+    """1.2.0 からの 89 本は ``on_error="raise"`` で拒否すること(fail-closed 側の出口)。"""
     with pytest.raises(ValueError, match="cross colour channels"):
         fs.apply(_color(), name, on_error="raise")
 
@@ -393,7 +394,7 @@ def test_no_unlisted_operator_crosses_the_colour_channels():
     """全 op を測る。一覧にも理由つきの表にも無い op が色を跨いだら落ちる。"""
     found = _unlisted_crossing(api._CHANNEL_UNSAFE_OPS)
     assert not found, (
-        "色を跨ぐのに一覧に無い。api._CHANNEL_UNSAFE_*_OPS に足すか、"
+        "色を跨ぐのに一覧に無い。api._CHANNEL_WARN_ONLY_OPS に足すか、"
         "_CROSSING_ON_PURPOSE に理由を書くこと: %s" % found)
 
 
@@ -404,6 +405,56 @@ def test_the_probe_sees_what_the_first_one_missed(name):
     if api.find_op(name) is None:
         pytest.skip("%s needs an optional backend" % name)
     assert _crosses_channels(name)
+
+
+def test_the_two_groups_of_the_list():
+    """89 本は raise で拒否、121 本は 1.3.x では警告だけ。"""
+    old = api._CHANNEL_UNSAFE_IMAGE_OPS | api._CHANNEL_UNSAFE_REGION_OPS
+    assert (len(old), len(api._CHANNEL_WARN_ONLY_OPS)) == (89, 121)
+    assert not old & api._CHANNEL_WARN_ONLY_OPS
+    assert api._CHANNEL_REFUSED_BY_RAISE == old
+
+
+@pytest.mark.parametrize("channels", [3, 4])
+@pytest.mark.parametrize("name", sorted(api._CHANNEL_WARN_ONLY_OPS))
+def test_later_ops_only_warn_under_raise(name, channels, monkeypatch):
+    """121 本: raise でも一覧に無いときと同じ結果、警告は 1 回、拒否は extra_checks だけ。"""
+    if api.find_op(name) is None:
+        pytest.skip("%s needs an optional backend" % name)
+    x = _probe_image("blobsgray")
+    x = np.concatenate([x, x[..., :1]], -1)[..., :channels]
+
+    def run():
+        np.random.seed(0)
+        try:
+            return fs.apply(x.copy(), name, on_error="raise")
+        except Exception as e:                           # noqa: BLE001 - compared below
+            return "%s: %s" % (type(e).__name__, e)
+
+    with monkeypatch.context() as mp, warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        mp.setattr(api, "_CHANNEL_UNSAFE_OPS", frozenset())
+        expected = run()                                 # 1.3.2 の振る舞い
+    fs.clear_fallbacks(reset_warnings=True)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        for got in (run(), run()):
+            if isinstance(expected, str):
+                assert got == expected
+            else:
+                assert np.asarray(got).dtype == np.asarray(expected).dtype
+                assert np.array_equal(got, expected, equal_nan=True)
+    notices = [str(w.message) for w in caught if issubclass(w.category, fs.FullseyeFallbackWarning)]
+    assert len(notices) == 1, notices
+    assert "cross colour channels" in notices[0] and "2.0.0 will refuse" in notices[0]
+    assert "on_error='raise'" not in notices[0]
+    with fs.system(extra_checks="on"), pytest.raises(ValueError, match="cross colour channels"):
+        fs.apply(x, name)
+
+
+def test_an_empty_colour_array_is_still_refused_under_raise():
+    with pytest.raises(ValueError, match="empty input"):
+        fs.apply(np.zeros((0, 5, 3)), "sobel_amp", on_error="raise")
 
 
 def test_reasons_and_list_do_not_overlap():
@@ -429,6 +480,7 @@ def test_counts_match_the_recorded_measurement():
     requires_full_registry()
     names = tuple(sorted(api._CHANNEL_UNSAFE_OPS))
     assert len(names) >= 210
-    assert set(names) == api._CHANNEL_UNSAFE_IMAGE_OPS | api._CHANNEL_UNSAFE_REGION_OPS
+    assert set(names) == (api._CHANNEL_UNSAFE_IMAGE_OPS | api._CHANNEL_UNSAFE_REGION_OPS
+                          | api._CHANNEL_WARN_ONLY_OPS)
     missing = [name for name in names if api.find_op(name) is None]
     assert not missing, "channel-axis ledger names absent from the registry: %s" % missing
