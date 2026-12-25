@@ -327,7 +327,13 @@ def mueller_chain_apply(elements, stokes, device="auto", dtype="float64", chunk=
         # R127 OPT-2/OPT-8: the float64 result carries the rounding of the input and of the tensor's precision; where
         #   it put DoP above 1 by no more than that, scale back to 1, so the next call (which judges a float64 array at
         #   float64's tolerance) takes it
-        optics._pull_dop_to_one(out[a:b], max(rel_in, _realisable_rel(s)), _subnormal_floor(s))
+        rel = max(rel_in, _realisable_rel(s))
+        floor = _subnormal_floor(s)
+        if rel > optics._stokes_rel_tol(0.0):
+            # R084 OPEX-DIM: a coarse tensor's rounding is relative to the light that came in, not to what a nearly
+            #   crossed polariser leaves (the elements' Mueller matrices have no entry above 1), as in mueller_apply
+            floor = floor + rel * np.maximum(st[a:b, :, 0], 0.0)
+        optics._pull_dop_to_one(out[a:b], rel, floor)
 
     LG.run_split(dev, H, W * 8.0 * (16.0 * (len(elements) + 2) + 8.0), one, chunk=chunk)
     return out
