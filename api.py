@@ -3043,6 +3043,23 @@ def _reject_untyped(v, op_or_sort) -> None:
             % (name, sort, a.dtype))
 
 
+def _plain_layout(v):
+    """The same numbers in a layout that every compiled library takes: native byte order and writeable.
+
+    A big-endian array (FITS, MRC, some TIFF) or a read-only one (``np.load(mmap_mode="r")``, ``np.frombuffer``, ``np.broadcast_to``) was
+    refused by ``sk_lbp``, ``sk_nlm``, ``sk_area_opening`` and others, and the default policy then returned the input as the result.
+    A masked array in which nothing is masked becomes a plain array. Everything else is returned as it is, without a copy.
+    ビッグエンディアン・読み取り専用の配列は、値はそのままで普通の並びに写す。
+    """
+    if not isinstance(v, np.ndarray) or v.dtype.kind not in "biufc":
+        return v
+    if isinstance(v, np.ma.MaskedArray) and not np.ma.is_masked(v):
+        v = np.asarray(v)
+    if not v.dtype.isnative:
+        return v.astype(v.dtype.newbyteorder("="))
+    return v if v.flags.writeable else np.array(v)
+
+
 def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
     """Bring an integer/bool image onto the float64 [0,1] contract, or refuse it.
 
@@ -3055,6 +3072,7 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
     """
     in_sort = op.in_sort if in_sort is None else in_sort
     name = op.name if name is None else name
+    v = _plain_layout(v)
     if in_sort not in _DTYPE_CONTRACT_SORTS:
         return v
     a = v if isinstance(v, np.ndarray) else None

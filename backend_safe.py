@@ -412,6 +412,23 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
 
 
 
+def at_least_3(fn, v, closing=False):
+    """Run the opening (or closing) *fn* on *v*; a side of 1 or 2 is filled up to 3 pixels and cut off again.
+
+    The max-tree operators of scikit-image (area and diameter opening / closing) fail on a side below 3 ("invalid entry in coordinates
+    array", "index 201 is out of bounds"). The added pixels are darker than the whole picture (brighter for a closing), so they belong to
+    none of its components. A picture that is too small as a whole becomes 0 (1 for a closing), as scikit-image does it for larger sides.
+    Other pictures go to *fn* as they are.
+    """
+    v = np.asarray(v)
+    if v.ndim != 2 or v.size == 0 or min(v.shape) >= 3:
+        return fn(v)
+    h, w = v.shape
+    low, high = v.min(), v.max()
+    out = fn(np.pad(v, ((0, max(0, 3 - h)), (0, max(0, 3 - w))), constant_values=high + 1 if closing else low - 1))[:h, :w]
+    return np.where(out > high, 1.0, out) if closing else np.where(out < low, 0.0, out)
+
+
 def require_finite(x, what):
     """非有限(NaN / Inf)を含む入力を**入口で拒否**する。
 
