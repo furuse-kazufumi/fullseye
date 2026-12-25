@@ -2451,6 +2451,15 @@ def sdf_to_occupancy(sdf, iso=0.0):
     return (np.asarray(sdf) <= iso).astype(np.float64)
 
 
+def _canonical_flip(nrm):
+    """True where a normal must be negated so that its largest component (the first
+    of those within 1e-6 of the largest) is positive. The same for n and -n."""
+    nrm = np.asarray(nrm, np.float64).reshape(-1, 3)
+    a = np.abs(nrm)
+    j = np.argmax(a >= a.max(axis=1, keepdims=True) * (1.0 - 1e-6), axis=1)
+    return nrm[np.arange(len(nrm)), j] < 0
+
+
 def estimate_point_normals(points, k=16, viewpoint=None):
     """点群 (N,3) → 単位法線(局所 k 近傍共分散の最小固有ベクトル=PCA)。
 
@@ -2497,11 +2506,20 @@ def estimate_point_normals(points, k=16, viewpoint=None):
     nrm = v[:, :, 0]                                        # 最小固有値の固有ベクトル
     if viewpoint is None:
         # 重心基準=外向き: 重心の方を向いた法線を裏返す
-        flip = np.einsum("ni,ni->n", nrm, P.mean(0) - P) > 0
+        to_ref = P.mean(0) - P
+        side = np.einsum("ni,ni->n", nrm, to_ref)
+        flip = side > 0
     else:
         # センサ基準=視点向き(Hoppe/PCL): 視点から離れる法線を裏返す
-        flip = np.einsum("ni,ni->n", nrm,
-                         np.asarray(viewpoint, np.float64) - P) < 0
+        to_ref = np.asarray(viewpoint, np.float64) - P
+        side = np.einsum("ni,ni->n", nrm, to_ref)
+        flip = side < 0
+    # R136 NORMAL-SIGN: where the reference lies in the tangent plane (a plane through
+    # the centroid, a viewpoint in the plane) ``side`` is rounding, and the sign came
+    # from the LAPACK build's eigenvector. Use a fixed rule there instead.
+    tie = np.abs(side) <= (1e-9 * np.linalg.norm(to_ref, axis=1)
+                           + 1e-12 * float(np.abs(P).max(initial=0.0)))
+    flip[tie] = _canonical_flip(nrm[tie])
     nrm[flip] *= -1
     norms = np.linalg.norm(nrm, axis=1, keepdims=True)
     nrm = np.divide(nrm, norms, out=np.zeros_like(nrm), where=norms != 0.0)

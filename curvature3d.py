@@ -34,6 +34,20 @@ def _knn_idx(points, k):
     return np.atleast_2d(idx)
 
 
+def _sign_is_rounding(side, centroid, local):
+    """``side`` (centroid . normal) is zero but for rounding."""
+    return abs(side) <= (1e-9 * float(np.linalg.norm(centroid))
+                         + 1e-12 * float(np.abs(local).max(initial=0.0)))
+
+
+def _canonical_flip(normal):
+    """True when the largest component (the first of those within 1e-6 of the
+    largest) is negative. The same answer for n and -n."""
+    a = np.abs(normal)
+    j = int(np.argmax(a >= a.max() * (1.0 - 1e-6)))
+    return bool(normal[j] < 0)
+
+
 def _principal_at(local, orient=None, *, analytic=False):
     """クエリ点を原点にした近傍 (m,3) → 主曲率 (k1>=k2) と法線。
 
@@ -55,7 +69,13 @@ def _principal_at(local, orient=None, *, analytic=False):
             normal = -normal
     else:
         centroid = local.mean(axis=0)
-        if np.dot(centroid, normal) > 0:  # 近傍の重心から離れる向き(凸側)へ
+        side = float(np.dot(centroid, normal))
+        if _sign_is_rounding(side, centroid, local):
+            # R136 NORMAL-SIGN: a flat neighbourhood has its centroid in the tangent
+            # plane; the sign was the LAPACK build's. Use a fixed rule instead.
+            if _canonical_flip(normal):
+                normal = -normal
+        elif side > 0:  # 近傍の重心から離れる向き(凸側)へ
             normal = -normal
     t1 = V[:, 2] - np.dot(V[:, 2], normal) * normal
     t1 /= np.linalg.norm(t1) + 1e-12
@@ -126,7 +146,10 @@ def _curvatures(points, k, normals=None, *, method="exact",
         if _return_covariance_eigenvalues and len(local) < 5:
             # 曲率の 5 係数は解けなくても、rank 2 なら PCA 法線は定義できる。
             NRM[i] = covariance_eigenvectors[i, :, 0]
-            if np.dot(local.mean(axis=0), NRM[i]) > 0:
+            centroid = local.mean(axis=0)
+            side = float(np.dot(centroid, NRM[i]))
+            if (_canonical_flip(NRM[i]) if _sign_is_rounding(side, centroid, local)
+                    else side > 0):
                 NRM[i] *= -1.0
         else:
             K1[i], K2[i], NRM[i] = _principal_at(
