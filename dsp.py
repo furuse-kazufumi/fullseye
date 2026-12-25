@@ -128,9 +128,19 @@ def _check_wav_complete(path, op):
     if size == 0:
         raise ValueError("%s: %s is empty (0 bytes)" % (op, path))
     with open(path, "rb") as f:
-        head = f.read(12)
+        head = f.read(24)
+        declared = None
+        if head[:4] == b"FORM" and head[8:12] in (b"AIFF", b"AIFC"):
+            declared = 8 + int.from_bytes(head[4:8], "big")
+        elif head[:4] == b".snd" and head[8:12] != b"\xff" * 4:
+            declared = int.from_bytes(head[4:8], "big") + int.from_bytes(head[8:12], "big")
+        elif head[:4] == b"riff" and head[4:16] == bytes.fromhex("2e91cf11a5d628db04c10000"):       # Sony Wave64
+            declared = int.from_bytes(head[16:24], "little")
+        if declared is not None and declared < 0x7FFFF000 and size < declared - 1:                  # - 1: a missing pad byte
+            raise ValueError("%s: %s is cut off: the header declares %d bytes, the file holds %d" % (op, path, declared, size))
         if head[:4] != b"RIFF" or head[8:12] != b"WAVE":
             return
+        f.seek(12)
         while True:
             chunk = f.read(8)
             if len(chunk) < 8:

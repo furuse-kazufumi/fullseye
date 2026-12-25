@@ -260,6 +260,34 @@ def test_a_wav_from_a_pipe_has_no_length_and_is_read_to_its_end(tmp_path, unknow
         assert rate == 8000 and len(x) == 100
 
 
+@pytest.mark.parametrize("ext", [".aiff", ".au", ".w64"])
+def test_other_sound_files_that_were_cut_off_are_refused(tmp_path, ext):
+    soundfile = pytest.importorskip("soundfile")
+    path = tmp_path / ("a" + ext)
+    soundfile.write(str(path), np.sin(np.arange(4000) * 0.1), 8000)
+    raw = path.read_bytes()
+    assert len(dsp.read_audio(str(path))[0]) == 4000
+    for part in (0.3, 0.9):
+        cut = _write(tmp_path / ("cut" + ext), raw[:int(len(raw) * part)])
+        _refused(lambda: dsp.read_audio(cut), "cut" + ext, "cut off")
+
+
+@pytest.mark.parametrize("ext", [".nii", ".nii.gz"])
+def test_a_nifti_volume_that_was_cut_off_is_refused(tmp_path, ext):
+    """SimpleITK filled the missing part with zeros."""
+    pytest.importorskip("SimpleITK")
+    a = np.random.default_rng(0).random((5, 6, 7)).astype(np.float32)
+    path = str(tmp_path / ("v" + ext))
+    volio.write_volume(path, a)
+    raw = (tmp_path / ("v" + ext)).read_bytes()
+    whole = raw + b"more" if ext == ".nii" else gzip.compress(gzip.decompress(raw) + b"more")
+    for data in (raw, whole):
+        assert np.array_equal(volio.read_volume(_write(tmp_path / ("w" + ext), data))[0], a)
+    for part in (0.4, 0.65, 0.95):
+        cut = _write(tmp_path / ("cut" + ext), raw[:int(len(raw) * part)])
+        _refused(lambda: volio.read_volume(cut), "cut" + ext, "cut off")
+
+
 # ---- meshes ------------------------------------------------------------------------------------------------------ #
 def test_an_ascii_stl_that_was_cut_off_is_refused(tmp_path):
     v = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1.0]])
