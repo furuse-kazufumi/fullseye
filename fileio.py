@@ -597,6 +597,8 @@ def mesh_read_ply(data):
     face = parsed.get("face")
     if face is not None and face["count"]:
         lists = face["lists"]
+        if not lists:
+            raise ValueError(f"{op}: the PLY header declares {face['count']} faces without a vertex_indices list property")
         key = "vertex_indices" if "vertex_indices" in lists else "vertex_index"
         _v, triangulated = _mesh._finish_mesh(vertices, lists[key], op)
         result["faces"] = triangulated
@@ -2103,6 +2105,21 @@ def _nrrd_directions(text: str, dimension: int, op: str):
     return vectors, size
 
 
+def _gunzip_up_to(stream, size):
+    """At most *size* + 1 bytes from an open :class:`gzip.GzipFile`: enough to see that there are too many, and no more memory than that.
+
+    A small gzip file can unpack to a thousand times its size, so the size check has to come before the memory is taken.
+    """
+    parts, left = [], size + 1
+    while left > 0:
+        part = stream.read(min(left, 1 << 24))
+        if not part:
+            break
+        parts.append(part)
+        left -= len(part)
+    return b"".join(parts)
+
+
 def nrrd_read(data):
     """raw/gzip NRRD を ``(array, meta)`` として読み、空間単位を明示して返す。
 
@@ -2131,12 +2148,7 @@ def nrrd_read(data):
     if dimension < 1 or len(sizes) != dimension or any(v <= 0 for v in sizes):
         raise ValueError(f"{op}: dimension {dimension} and sizes {sizes!r} are inconsistent")
     encoding = fields["encoding"].lower()
-    if encoding in ("gz", "gzip"):
-        try:
-            payload = gzip.decompress(payload)
-        except (OSError, EOFError) as exc:
-            raise ValueError(f"{op}: corrupt or truncated gzip payload: {exc}") from exc
-    elif encoding != "raw":
+    if encoding not in ("gz", "gzip", "raw"):
         raise ValueError(f"{op}: unsupported encoding {encoding!r}; expected raw/gzip")
     dtype = _NRRD_DTYPES[type_name]
     if dtype.itemsize > 1:
@@ -2145,6 +2157,14 @@ def nrrd_read(data):
             raise ValueError(f"{op}: multi-byte type requires endian: little or big")
         dtype = dtype.newbyteorder("<" if endian == "little" else ">")
     expected = math.prod(sizes) * dtype.itemsize
+    if encoding != "raw":
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(payload)) as stream:
+                payload = _gunzip_up_to(stream, expected)
+        except (OSError, EOFError, zlib.error) as exc:
+            raise ValueError(f"{op}: corrupt or truncated gzip payload: {exc}") from exc
+        if len(payload) > expected:
+            raise ValueError(f"{op}: sizes/type declare {expected} data bytes, but the gzip payload holds more")
     if len(payload) != expected:
         raise ValueError(f"{op}: sizes/type declare {expected} data bytes, got {len(payload)}")
     array = np.frombuffer(payload, dtype=dtype).reshape(sizes, order="F").copy()
@@ -2382,8 +2402,9 @@ def nifti_read(data):
     compressed = encoded.startswith(b"\x1f\x8b")
     if compressed:
         try:
-            raw = gzip.decompress(encoded)
-        except (OSError, EOFError) as exc:
+            with gzip.GzipFile(fileobj=io.BytesIO(encoded)) as stream:
+                raw = stream.read(352)                       # the header first: it says how much there is to unpack
+        except (OSError, EOFError, zlib.error) as exc:
             raise ValueError(f"{op}: corrupt or truncated .nii.gz payload: {exc}") from exc
     else:
         raw = encoded
@@ -2419,6 +2440,14 @@ def nifti_read(data):
         raise ValueError(f"{op}: NIfTI extensions or vox_offset {vox_offset:g} are unsupported")
     count = math.prod(shape)
     expected = 352 + count * dtype.itemsize
+    if compressed:
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(encoded)) as stream:
+                raw = _gunzip_up_to(stream, expected)
+        except (OSError, EOFError, zlib.error) as exc:
+            raise ValueError(f"{op}: corrupt or truncated .nii.gz payload: {exc}") from exc
+        if len(raw) > expected:
+            raise ValueError(f"{op}: dimensions/datatype declare {expected} total bytes, but the .nii.gz payload holds more")
     if len(raw) != expected:
         raise ValueError(f"{op}: dimensions/datatype declare {expected} total bytes, got {len(raw)}")
     dtype = dtype.newbyteorder(endian)
@@ -2658,10 +2687,12 @@ def ome_tiff_read(data):
     op = "ome_tiff_read"
     raw = _file_bytes(data, op)
     tifffile = _require_tifffile()
+    from raster import check_tiff_complete
     try:
         with tifffile.TiffFile(io.BytesIO(raw)) as tif:
             if not tif.is_ome or not tif.ome_metadata:
                 raise ValueError(f"{op}: input is TIFF but has no OME-XML metadata required by {_OME_EXTENSIONS}")
+            check_tiff_complete(tif, "input")
             if len(tif.series) != 1:
                 raise ValueError(f"{op}: expected exactly one TIFF series, found {len(tif.series)}")
             series = tif.series[0]

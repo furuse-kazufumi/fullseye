@@ -185,6 +185,14 @@ def _imread(path, sort):
     if shown is not None:
         return shown
     _check_cli_input_readable(path)
+    import imgio
+    try:
+        planar = imgio._deep_planar_file(path)
+    except (OSError, ValueError) as e:
+        _cli_decode_error(path, e)
+    if planar is not None:                                     # OpenCV returns memory it never wrote for these
+        g = imgio._as_gray_or_color(planar, sort == "color")
+        return (g > 0.5).astype(np.float64) if sort == "region" else g
     if _image_codec() == "pil":
         return _imread_pil(path, sort)
     # ★2026-10-24: IMREAD_COLOR / IMREAD_GRAYSCALE alone demote a 16-bit file to

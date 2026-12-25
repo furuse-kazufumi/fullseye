@@ -85,6 +85,7 @@ import os
 import math
 import tempfile
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -392,9 +393,15 @@ def _read_dicom_file(path: str, series_id: Optional[str]):
 def _read_tiff(path: str):
     tf = _tifffile()
     p = str(path)
+    from raster import check_tiff_complete
     try:
         with tf.TiffFile(p) as t:
+            check_tiff_complete(t, p)
             shp = tuple(int(s) for s in t.series[0].shape)
+    except ValueError as e:
+        if p in str(e):
+            raise
+        raise _bad_read(p, e) from None
     except Exception as e:
         raise _bad_read(p, e) from None
     if len(shp) == 2:
@@ -452,6 +459,9 @@ def _read_npy(path: str):
         arr = np.load(p, mmap_mode="r", allow_pickle=False)
     except Exception as e:
         raise _bad_read(p, e) from None
+    if not isinstance(arr, np.ndarray):                      # np.load looks at the content, not at the name
+        arr.close()
+        raise ValueError("%s: the content is an .npz archive, not an .npy array; rename the file to .npz" % p)
     if arr.ndim != 3:
         raise ValueError("%s: .npy holds a %d-D array; a volume must be 3-D (D, H, W)"
                          % (p, arr.ndim))
@@ -473,6 +483,17 @@ def _read_npy(path: str):
 
 def _read_npz(path: str, key):
     p = str(path)
+    try:
+        return _read_npz_member(p, key)
+    except ValueError as e:
+        if p in str(e):
+            raise
+        raise _bad_read(p, e) from None
+    except (zipfile.BadZipFile, zlib.error, EOFError, OSError, NotImplementedError, RuntimeError) as e:   # damaged or encrypted member
+        raise _bad_read(p, e) from None
+
+
+def _read_npz_member(p: str, key):
     try:
         zf = zipfile.ZipFile(p, "r")
     except Exception as e:

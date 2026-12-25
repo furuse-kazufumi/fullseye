@@ -889,6 +889,10 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
             except OSError as exc:
                 raise ValueError("cannot decode image: %s (truncated or corrupt JPEG: %s)"
                                  % (source, exc)) from exc
+    import raster
+    planar = raster.deep_planar_tiff(data, source)
+    if planar is not None:
+        return _as_gray_or_color(planar, color)
     cv2 = _cv2()
     if cv2 is not None:
         flag = (cv2.IMREAD_COLOR if color else cv2.IMREAD_GRAYSCALE) | cv2.IMREAD_ANYDEPTH
@@ -905,6 +909,17 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
         return np.asarray(im, np.float64) / 255.0
     except Exception as exc:
         raise ValueError("cannot decode image bytes: %s (%s)" % (source, exc)) from exc
+
+
+def _deep_planar_file(path: str):
+    """:func:`raster.deep_planar_tiff` for a file; ``None`` at once for anything but a TIFF."""
+    with open(path, "rb") as fh:
+        if fh.read(2) not in (b"II", b"MM"):
+            return None
+        fh.seek(0)
+        data = fh.read()
+    import raster
+    return raster.deep_planar_tiff(data, path)
 
 
 def _load_via_fallback(path: str, color: bool):
@@ -1004,6 +1019,9 @@ def load(path: str, color: bool = False):
         raise OSError("load: cannot read %r (%s); check file permissions and run `fullseye doctor`"
                       % (path, exc)) from exc
     _check_jpeg_complete(path)                  # before ANY backend touches it
+    planar = _deep_planar_file(path)
+    if planar is not None:
+        return _as_gray_or_color(planar, color)
     cv2 = _cv2()
     if cv2 is not None:
         # ANYDEPTH keeps 16-bit / float samples native; the channel coercion
