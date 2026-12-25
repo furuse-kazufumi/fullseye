@@ -168,3 +168,10 @@ def test_the_text_states_the_factor_at_the_corner_and_the_fold():
     assert r[np.argmax(curve)] == pytest.approx(2 / 3, abs=0.01)
     assert np.all(np.diff([radius(x, 0.39) for x in r]) > 0) and not np.all(np.diff([radius(x, 0.38) for x in r]) > 0)
     assert all(s in _doc("hx_radial_distort_contour") for s in ("2.5 倍", "0.67", "0.39"))
+
+
+# --- tan_image: scaled by the picture ---------------------------------------------------------------------------------------------- #
+def test_the_text_says_that_the_scale_depends_on_the_picture():
+    y = [np.asarray(api.apply(np.array([[0.3, top]]), "tan_image", 0.5, 0.5, on_error="raise"))[0, 0] for top in (0.5, 1.0)]
+    assert abs(y[0] - y[1]) > 0.1
+    assert "逐点変換ではない" in _doc("tan_image")
