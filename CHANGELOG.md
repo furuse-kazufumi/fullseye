@@ -5,6 +5,19 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.5)
+
+### Defaults that changed since 1.3.4
+
+| call | 1.3.4 | now |
+|---|---|---|
+| `sp_plateaus` / `sp_lowlands_center` on images above 200,000 pixels, such as a photograph of 512 x 512: number of points | 0 / 0 | 3812 / 1 |
+| `lens_file_read`: a .zmx file of a 50.0 mm triplet that was cut off after `SURF 4` | a lens of 198.9 mm | refused |
+| `apply`, `run_pipeline`: a masked array with masked entries (mean grey value of valid pixels 0.2) | the mask was ignored (0.55) | refused |
+| `read_volume`: a .nii or .nii.gz file that was cut off | the missing part filled with 0 | refused |
+| `read_raster`, `read_wav`, `read_audio`, `read_mesh` (ASCII STL), `read_las`: a file that was cut off | read in part, for some files | refused |
+| `read_image` with OpenCV: a colour TIFF of 16 or 32 bits that stores its channels one after another | other values with every read | the values of the file |
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design

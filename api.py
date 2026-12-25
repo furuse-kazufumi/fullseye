@@ -3072,6 +3072,7 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
     """
     in_sort = op.in_sort if in_sort is None else in_sort
     name = op.name if name is None else name
+    _refuse_masked(v, name)
     v = _plain_layout(v)
     if in_sort not in _DTYPE_CONTRACT_SORTS:
         return v
@@ -3702,6 +3703,7 @@ def _check_template(template, name, policy, allow_nonfinite=False):
     if op is None:
         return template
     t = _unwrap_image(template)
+    _refuse_masked(t, "%s (template)" % name)
     if not allow_nonfinite:
         _refuse_nonfinite(t, "%s (template)" % name)
     t = np.asarray(t)
@@ -3863,6 +3865,20 @@ def _refuse_nonfinite(image, name):
         % (name, hit))
 
 
+def _refuse_masked(image, name):
+    """Refuse a ``numpy.ma.MaskedArray`` with masked entries under every ``on_error``; an empty mask is no obstacle.
+
+    No op knows about masks: the data under the mask went into the result without a word.
+    マスクを読む op は無く、隠したはずの値がそのまま計算に入っていた。黙って使わず入口で断る。
+    """
+    for x in image if isinstance(image, (list, tuple)) else (image,):
+        if isinstance(x, np.ma.MaskedArray) and np.ma.is_masked(x):
+            raise _FsValueError(
+                "%s: the input is a masked array with %d of %d entries masked. The operators do not know masks and would use the hidden "
+                "values. Pass x.filled(value) with a value of your choice, or np.asarray(x) to use the hidden values"
+                % (name, int(np.ma.count_masked(x)), x.size))
+
+
 class _NaryInput(NamedTuple):
     """n 項 op の入力 1 本を :func:`_guard_input` に渡すための op 相当(名前・その入力の sort・出力 sort)。"""
     name: str
@@ -3878,6 +3894,8 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
         #   n 項だけが剥がさず「got a scalar Image」の TypeError だった。入力ごとに同じ剥がし方
         #   (非有限の検査より前 —— Image の中身も検査する)。
         image = [_unwrap_image(x) for x in image]
+    if nop is not None or find_op(name) is not None:
+        _refuse_masked(image, name)
     if not allow_nonfinite and (nop is not None or find_op(name) is not None):
         _refuse_nonfinite(image, name)          # a known op only: an unknown name keeps its own error below
     if nop is not None:                                  # n-ary tier: needs a LIST of inputs
@@ -4151,6 +4169,7 @@ def _prepare_pipeline(image, stages, a, b, policy, stage_offset=0):
             raise type(exc)("stage %d (%r): %s" % (stage, name, exc)) from exc
         checked.append((name, sa, sb))
     if ops_:
+        _refuse_masked(image, ops_[0].name)
         try:
             _refuse_nonfinite(image, ops_[0].name)   # the entry value, once (stage outputs are sanitised by the guard)
         except Exception:
@@ -4167,6 +4186,7 @@ def _pipeline_entry(v, op, coerce, policy):
 
     :func:`_pipeline_steps` の ``entry=True`` と ``FullseyeEngine.run_cached`` が共有する 1 本 ——
     run_cached はキャッシュに当たっても毎回ここを通す(2026-11-05 敵対的検証 C6)。"""
+    _refuse_masked(v, op.name)
     _reject_untyped(v, op)
     v = _coerce_input(v, op) if coerce else v
     v = _contract_dtype(v, op, policy)

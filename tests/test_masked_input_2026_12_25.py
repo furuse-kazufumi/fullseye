@@ -21,6 +21,29 @@ ENTRANCES = {
 }
 
 
+ENTRANCES["template"] = lambda x, policy: api.apply(np.random.default_rng(1).random((64, 64)), "ncc_locate", template=x, on_error=policy)
+
+
+@pytest.mark.parametrize("policy", ["raise", "fallback", "warn"])
+@pytest.mark.parametrize("entrance", ENTRANCES)
+def test_masked_entries_are_refused_with_a_way_out(entrance, policy):
+    with pytest.raises(ValueError, match="4 of 1024 entries masked.*filled"):
+        ENTRANCES[entrance](_masked(0.5), policy)
+
+
+def test_allow_nonfinite_does_not_let_the_mask_through():
+    with pytest.raises(ValueError, match="masked"):
+        api.apply(_masked(np.nan), "otsu", allow_nonfinite=True)
+
+
+@pytest.mark.parametrize("entrance", ENTRANCES)
+def test_an_empty_mask_and_the_two_ways_out_give_the_plain_result(entrance):
+    x = _masked(0.5)
+    plain = np.asarray(ENTRANCES[entrance](np.asarray(x), "raise"))
+    for same in (np.ma.array(np.asarray(x)), np.ma.array(np.asarray(x), mask=np.zeros(x.shape, bool)), x.filled(0.5)):
+        assert np.array_equal(np.asarray(ENTRANCES[entrance](same, "raise")), plain)
+
+
 @pytest.mark.parametrize("policy", ["raise", "fallback", "warn"])
 @pytest.mark.parametrize("entrance", ENTRANCES)
 @pytest.mark.parametrize("value", [np.nan, np.inf])
