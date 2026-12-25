@@ -28,6 +28,7 @@ finite radius) plus **glass variables** ``"g<i>"``. The continuous steps use len
 and the run stops after two small gains in a row or two iterations without an accepted step.
 ``status="converged"`` then means the same as in ``optimize_lens``: no variable alone still lowers the merit by
 *tolerance* of its value or more within its limits (glass variables are not tested); otherwise ``"stalled"``.
+A pupil row whose field has lost every ray but the chief ray also gives ``"stalled"``: its image cannot be judged.
 ``"iterations"`` means that the budget ran out. *min_thickness*, *max_thickness* and *min_radius* clamp the
 variables as in ``optimize_lens`` (the table's bound rows are what keep edges, centres and gaps in range).
 A glass variable moves the glass of surface *i* over *glass_candidates* (a list of media: catalogue names,
