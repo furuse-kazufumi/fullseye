@@ -851,7 +851,8 @@ def blob_seeds(distance: Any, h: float, connectivity: int = 8) -> np.ndarray:
     distance : array_like
         2-D の実数場。ふつうは :func:`blob_distance` の出力。
     h : float
-        そびえの高さ。``distance`` と同じ単位で、**0 より大きいこと**。
+        そびえの高さ(山の頂上と、より高い山へ続く鞍部との差)。``distance`` と同じ単位で、**0 より大きいこと**。
+        頂上そのものが ``h`` より低い塊には、種が 1 つだけ付く。
         大きくすると種が減る(= 割りすぎが減り、割り残しが増える)。
     connectivity : {4, 8}
         極大の連結の取り方。
@@ -881,7 +882,12 @@ def blob_seeds(distance: Any, h: float, connectivity: int = 8) -> np.ndarray:
         pad = (slice(max(sl[0].start - 1, 0), sl[0].stop + 1),
                slice(max(sl[1].start - 1, 0), sl[1].stop + 1))
         sub = np.where(lab[pad] == idx, f[pad], 0.0)
-        out[pad] |= (sub - _reconstruct_by_dilation(sub - hh, sub, st)) > 0
+        # ★2026-12-25: h-maxima are the REGIONAL MAXIMA of the reconstruction (Soille, ch. 6). ``sub - rec > 0`` is the h-dome, which
+        #   also holds every low bump: a side peak 1 above its saddle got a seed at h=3.
+        #   The factor keeps a peak that stands exactly ``h`` high ("at least h").
+        rec = _reconstruct_by_dilation(sub - hh * (1.0 - 1e-9), sub, st)
+        step = max(float(sub.max()), hh) * 1e-9
+        out[pad] |= (sub > np.maximum(rec, 0.0)) & (rec - _reconstruct_by_dilation(rec - step, rec, st) > 0)
     return np.asarray(ndimage.label(out, structure=st)[0], np.int32)
 
 

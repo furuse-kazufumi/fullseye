@@ -591,7 +591,8 @@ def test_the_per_component_reconstruction_matches_the_global_one():
         img |= (yy - r0) ** 2 + (xx - c0) ** 2 <= rng.integers(4, 9) ** 2
     d = B.blob_distance(img)
     mine = B.blob_seeds(d, 2.0) > 0
-    naive = (d - B._reconstruct_by_dilation(d - 2.0, d)) > 0
+    whole = B._reconstruct_by_dilation(d - 2.0 * (1.0 - 1e-9), d)
+    naive = (d > np.maximum(whole, 0)) & (whole - B._reconstruct_by_dilation(whole - 1e-9, whole) > 0)
     assert np.array_equal(mine, naive), int((mine != naive).sum())
 
 
