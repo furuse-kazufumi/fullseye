@@ -989,8 +989,11 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                                                          gain=0.5 + 1.5 * a), 0, 1)),
             ("sk_rolling_ball", "smoothing", "", IMAGE, IMAGE,
              lambda v, a, b: np.clip(v - restoration.rolling_ball(v, radius=5 + int(a * 20)), 0, 1)),
+            # R135 NLM-SHAPE: scikit-image drops an axis of length 1 (a 1 x 31 image
+            # came back as (31,), a 1 x 1 image as ()). Give back the input's shape.
             ("sk_nlm", "smoothing", "", IMAGE, IMAGE,
-             lambda v, a, b: restoration.denoise_nl_means(v, patch_size=5, h=0.02 + 0.2 * a)),
+             lambda v, a, b: np.reshape(
+                 restoration.denoise_nl_means(v, patch_size=5, h=0.02 + 0.2 * a), np.shape(v))),
             ("sk_tv_bregman", "smoothing", "", IMAGE, IMAGE,
              lambda v, a, b: np.clip(_tv_bregman(restoration, v, 1.0 + 8.0 * a), 0, 1)),
             ("sk_swirl", "geometry", "polar_trans_image", IMAGE, IMAGE,
