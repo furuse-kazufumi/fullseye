@@ -2,8 +2,8 @@
 """What the author asked after trying the image windows of 1.3.3 (2026-12-25): "The cross stays where I clicked, what is it for?" and
 "Where are the pins?".
 
-* A window that the person has pinned is left alone by every call, and only the person takes the pin out or closes it.
-* "Always in front" is a switch of the person and never takes the keyboard.
+* A pinned window takes new pictures, but no call moves or closes it; only the person takes the pin out or closes it.
+* "Always in front" is a switch that never takes the keyboard.
 * The mark says what it is, and goes away by a click on it, Esc or Shift + click, also on a picture that is shown reduced.
 * A new window covers no other one, and a window that the person has placed is not moved for it.
 * A number that was counted stands in the window.
@@ -26,7 +26,7 @@ import fullseye_view_place as places
 import fullseye_view_service as service
 import fullseye_view_source as source
 import fullseye_view_widget as widget
-from test_show_2026_12_25 import _FLAGS, Desk, picture, wait_until
+from test_show_2026_12_25 import _FLAGS, Desk, mcp, picture, wait_until  # noqa: F401 - fixture
 from test_show_review_2026_12_25 import _mouse, pane  # noqa: F401 - fixture
 
 _VIEWER = """if 1:
@@ -123,38 +123,80 @@ def covered(places_by_name):
 # --------------------------------------------------------------------------- #
 # 1. the pin
 # --------------------------------------------------------------------------- #
-def test_a_pinned_window_is_left_alone_by_every_call(person):
+def test_a_pinned_window_takes_pictures_but_is_neither_moved_nor_closed(person):
     view.show(picture(), "first", place=(0, 0, 380, 320))
     person.does("click(1, 'pin')")
     assert view.windows()["windows"][0]["pinned"] is True and "\nW1.pinned=yes" in str(view.windows())
-
-    answer = view.show(picture(1), "second")                     # not replaced: the picture gets a window of its own
-    assert answer["shown"] is True and answer["window"] == "W2" and answer["name"] == "main 2" and answer["new_window"]
-    assert answer["left_pinned"] == ["W1: main"] and "because the person has pinned it: W1: main" in str(answer)
-    assert np.array_equal(view.windows("W1"), picture()) and np.array_equal(view.windows("W2"), picture(1))
-    again = view.show(picture(2), window="W1", place="right")
-    assert again["window"] == "W2" and not again["new_window"] and np.array_equal(view.windows("W1"), picture())
-
     before = rects()["main"]
-    for call in (lambda: view.windows("place", "main", "right"), lambda: view.windows("place", "W1", (100, 100, 300, 300)),
-                 lambda: view.windows("tile"), lambda: view.windows("tile", ["W1"]), lambda: view.windows("close", "W1"),
-                 lambda: view.windows("close", "all")):
-        answer = call()
-        assert rects(answer)["main"] == before and answer["left_pinned"] == ["W1: main"], answer
-        assert "Only the person can unpin or close it" in str(answer)
-        assert not covered(rects(answer))
-    assert list(rects()) == ["main"]
-    zoomed = view.windows("zoom", "W1", zoom=8)["windows"][0]    # looking closer changes neither the picture nor the place
-    assert zoomed["zoom"] == 8 and zoomed["place"] == before and np.array_equal(view.windows("W1"), picture())
-    assert rects(view.windows("rename", "W1", name="kept")) == {"kept": before}
-    assert view.windows("rename", "W1", name="main")["windows"][0]["pinned"] is True
-    for word in ("unpin", "pin"):
-        with pytest.raises(ValueError):
-            view.windows(word, "W1")
 
-    person.does("click(1, 'pin')")                               # the person takes it out: everything is as before
-    assert view.show(picture(3))["window"] == "W1" and np.array_equal(view.windows("W1"), picture(3))
+    answer = view.show(picture(1), "second", zoom=4)             # picture, title and zoom are new, the place is the same
+    facts = answer["windows"][0]
+    assert answer["window"] == "W1" and not answer["new_window"] and "left_pinned" not in answer
+    assert (facts["shows"], facts["zoom"], facts["place"]) == ("second", 4, before) and np.array_equal(view.windows("W1"), picture(1))
+    course = view.Steps("steps")
+    course.add(picture(), "input")
+    course.add(picture(2), "median a=0.2")
+    course.add(3.0, "blob_count")
+    answer = course.done()
+    assert answer["window"] == "W1" and np.array_equal(view.windows("W1"), picture(2))
+    assert answer["windows"][0]["number"] == "blob_count = 3" and rects(answer) == {"main": before}
+
+    for call in (lambda: view.show(picture(3), place="right"), lambda: view.windows("place", "main", "right"),
+                 lambda: view.windows("place", "W1", (100, 100, 300, 300)), lambda: view.windows("tile"), lambda: view.windows("tile", ["W1"]),
+                 lambda: view.windows("close", "W1"), lambda: view.windows("close", "all")):
+        answer = call()
+        assert rects(answer) == {"main": before} and answer["left_pinned"] == ["W1: main"], answer
+        assert "Neither moved nor closed, because it is pinned: W1: main. Only the person can unpin or close it" in str(answer)
+    assert np.array_equal(view.windows("W1"), picture(3))
+    assert rects(view.windows("rename", "W1", name="kept")) == {"kept": before}
+
+    person.does("windows[1].setGeometry(20, 30, 420, 340)")      # the person moves it as before
+    mine = rects()["kept"]
+    assert mine != before and rects(view.show(picture(), window="W1", place="left")) == {"kept": mine}
+    person.does("click(1, 'pin')")                               # and takes the pin out: everything is as before
+    assert rects(view.windows("place", "W1", "right"))["kept"] != mine
     assert view.windows("close", "all")["windows"] == []
+
+
+def test_a_call_can_pin_but_never_unpin(person, capsys):
+    view.show(picture())
+    answer = view.windows("pin", "W1")
+    assert answer["windows"][0]["pinned"] is True and person.does("windows[1].pin.isChecked()") is True
+    assert answer["done"] == "pinned W1: main; only the person can unpin or close it"
+    for call in (lambda: view.windows("unpin", "W1"), lambda: view.windows("pin", "W1", on=False)):
+        with pytest.raises(ValueError, match="only the person can take the pin out"):
+            call()
+    assert view.cli_windows(["unpin", "W1"]) != 0 and view.cli_windows(["close", "all"]) == 0
+    assert "only the person can take the pin out" in "".join(capsys.readouterr())
+    assert view.windows()["windows"][0]["pinned"] is True
+    with pytest.raises(ValueError, match="on belongs to"):
+        view.windows("close", "W1", on=True)
+
+
+def test_the_mcp_tool_pins_and_keeps_in_front(person, mcp):  # noqa: F811
+    def call(**values):
+        return mcp.call("fullseye_windows", **values)[1]
+    server = mcp.server
+    view.show(picture(), server=server._myself())
+    assert "W1.pinned=yes" in call(action="pin", window="W1")
+    assert "W1.front=yes" in call(action="front", window="W1", on=True)
+    text = call(action="front", window="W1", on=False)
+    assert "W1.front" not in text and "W1.pinned=yes" in text
+    with pytest.raises(server.ArgError, match="only the person"):
+        call(action="pin", window="W1", on=False)
+    assert "Only the person can unpin or close it" in call(action="close", window="all")
+    view.bye(server._myself())                                   # the server ends (here it is this process): the pinned window stays
+    assert not wait_until(lambda: person.does("sorted(windows)") != [1], 2.5)
+
+
+def test_new_windows_avoid_a_pinned_one(person):
+    view.show(picture(), place="right")
+    view.windows("pin")
+    before = rects()["main"]
+    for name, place in (("b", "right"), ("c", None)):            # "right" is taken by the pinned one
+        answer = view.show(picture(1), window=name, place=place)
+        assert rects(answer)["main"] == before and not covered(rects(answer)), answer
+    assert all(w.get("word") != "right" for w in answer["windows"] if w["name"] != "main")
 
 
 def test_the_rest_is_tiled_beside_a_pinned_window(person):
@@ -177,7 +219,7 @@ def test_a_window_does_not_cover_a_pinned_one_that_fills_the_side_of_the_termina
     screens[0].update(width=3840, height=2064, free=[0, 0, 3840, 2064])
     one = places.with_terminal(screens, (0, 0, 1700, 2064))[0]
     assert (one["side"], one["alone"], one["spare"]) == ("right", [1700, 0, 2140, 2064], [0, 0, 3840, 1651])
-    assert places.beside(1, [one["alone"], one["words"], one["spare"]], [one["alone"]]) == [(0, 0, 1700, 1651)]
+    assert places._beside(1, [one["alone"], one["words"], one["spare"]], [one["alone"]]) == [(0, 0, 1700, 1651)]
 
 
 def test_a_pinned_window_outlives_its_conversation_until_the_person_closes_it(person):
@@ -192,19 +234,46 @@ def test_a_pinned_window_outlives_its_conversation_until_the_person_closes_it(pe
     assert wait_until(lambda: person.viewer.poll() is not None)
 
 
+def test_the_next_conversation_of_the_same_client_goes_on_with_it(person, monkeypatch):
+    view.show(picture(), window="result")
+    view.show(picture(1), window="b")
+    person.does("click(1, 'pin')")
+    title = person.does("windows[1].windowTitle()")
+    person.use(person.client())                                  # both run: the second has windows of its own
+    assert view.windows()["windows"] == []
+    person.end(person.owners[0])
+    assert wait_until(lambda: person.does("sorted(windows)") == [1])
+
+    person.use(person.client())
+    owner = dict(view._owner(), client="Another program")        # another client does not get it
+    with monkeypatch.context() as other:
+        other.setattr(view, "_owner", lambda: owner)
+        assert view.windows()["windows"] == []
+    person.use(person.client())
+    assert [(w["window"], w["name"], w.get("pinned")) for w in view.windows()["windows"]] == [("W1", "result", True)]
+    assert person.does("windows[1].windowTitle()") == title
+    assert view.show(picture(2), window="c")["window"] == "W3"   # the numbers go on
+    assert view.show(picture(3), window="result")["window"] == "W1" and np.array_equal(view.windows("W1"), picture(3))
+    assert view.windows("close", "all")["left_pinned"] == ["W1: result"]
+
+
 # --------------------------------------------------------------------------- #
 # 2. always in front
 # --------------------------------------------------------------------------- #
-def test_always_in_front_is_a_switch_of_the_person(person):
+def test_always_in_front_is_a_switch_of_the_person_and_of_a_call(person):
     view.show(picture())
     flag = "bool(windows[1].windowHandle().flags() & QtCore.Qt.WindowType.WindowStaysOnTopHint)"
-    assert person.does(flag) is False and "always_in_front" not in view.windows()["windows"][0]
+    assert person.does(flag) is False and "front" not in view.windows()["windows"][0]
     person.does("click(1, 'always_front')")
-    assert person.does(flag) is True and "\nW1.always_in_front=yes" in str(view.windows())
-    assert view.show(picture(1))["windows"][0]["always_in_front"] is True and person.does(flag) is True
+    assert person.does(flag) is True and "\nW1.front=yes" in str(view.windows())
+    assert view.show(picture(1))["windows"][0]["front"] is True and person.does(flag) is True
+    assert view.windows("front")["windows"][0]["front"] is True  # brought to the front once: the switch stays
     assert person.does("windows[1].isVisible()") is True
     person.does("click(1, 'always_front')")
     assert person.does(flag) is False
+    answer = view.windows("front", "W1", on=True)
+    assert answer["done"] == "W1: main stays always in front" and answer["windows"][0]["front"] is True and person.does(flag) is True
+    assert view.cli_windows(["front", "W1", "off"]) == 0 and person.does(flag) is False
 
 
 def test_in_front_never_takes_the_keyboard_and_no_call_ends_it():
@@ -337,10 +406,10 @@ def test_a_window_that_the_person_has_placed_is_not_moved(person):
 
 def test_places_beside_others():
     area = [0, 0, 1800, 900]
-    assert places.beside(2, [area], []) == [(0, 0, 900, 900), (900, 0, 900, 900)]
-    assert places.beside(2, [area], [(0, 0, 800, 900)]) == [(800, 0, 500, 900), (1300, 0, 500, 900)]
-    assert places.beside(2, [area], [(0, 0, 1700, 900)]) is None
-    assert places.beside(1, [[0, 0, 300, 100], area], []) == [(0, 0, 1800, 900)]
+    assert places._beside(2, [area], []) == [(0, 0, 900, 900), (900, 0, 900, 900)]
+    assert places._beside(2, [area], [(0, 0, 800, 900)]) == [(800, 0, 500, 900), (1300, 0, 500, 900)]
+    assert places._beside(2, [area], [(0, 0, 1700, 900)]) is None
+    assert places._beside(1, [[0, 0, 300, 100], area], []) == [(0, 0, 1800, 900)]
 
 
 # --------------------------------------------------------------------------- #

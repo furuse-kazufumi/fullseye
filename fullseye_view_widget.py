@@ -35,9 +35,9 @@ _WORDS = {
                                 "स्थिति और मान कॉपी करें"),
     "Close all windows": ("すべての窓を閉じる", "关闭所有窗口", "關閉所有視窗", "모든 창 닫기", "Alle Fenster schließen", "सभी विंडो बंद करें"),
     "Rename the conversation": ("会話の名前を変える", "重命名此对话", "重新命名此對話", "대화 이름 바꾸기", "Gespräch umbenennen", "बातचीत का नाम बदलें"),
-    "Pin: programs leave this window alone": (
-        "ピン留め: AI や命令はこの窓に触れません", "固定: 程序不会改动此窗口", "釘選: 程式不會更動此視窗", "고정: 프로그램이 이 창을 건드리지 않음",
-        "Anheften: Programme lassen dieses Fenster in Ruhe", "पिन: प्रोग्राम इस विंडो को नहीं छेड़ते"),
+    "Pin: it stays here until you close it": (
+        "ピン留め: 自分で閉じるまでここに残ります", "固定: 在您关闭之前一直留在这里", "釘選: 在您關閉之前一直留在這裡", "고정: 직접 닫을 때까지 여기에 남음",
+        "Anheften: bleibt hier, bis Sie es schließen", "पिन: जब तक आप बंद न करें, यहीं रहेगी"),
     "Always in front": ("いつも手前に表示", "始终置顶", "永遠在最上層", "항상 위에", "Immer im Vordergrund", "हमेशा सबसे आगे"),
     "mark: %s. The AI knows it as \"here\" (Esc removes it)": (
         "印: %s。AI には「ここ」で伝わります(Esc で消す)", "标记: %s。对 AI 说“这里”即指此处(Esc 清除)", "標記: %s。對 AI 說「這裡」即指此處(Esc 清除)",

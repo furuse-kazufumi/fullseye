@@ -45,10 +45,10 @@ The order in which `r2_sort_region` ranks equal areas changed as well.
 
 ### Image windows: pin, always in front, a mark that says what it is, and no window on top of another
 
-- A pin in every window. A pinned window is not replaced, moved, tiled or closed by a command, Python or MCP, also not by
-  `windows close all`; the answer names it, and a picture meant for it opens in a window beside it (`main 2`). It stays when the
-  conversation ends. Only the person can unpin or close it. `windows tile` arranges the others beside it. The list says `W1.pinned=yes`.
-- "Always in front" is a second switch, off at first, only for the person. It never takes the keyboard.
+- A pin in every window (`fullseye windows pin W1`, `W1.pinned=yes`). New pictures still come into a pinned window, but no command, Python
+  or MCP call moves, resizes or closes it, also not `windows close all` or the end of the conversation; the answer says so. Only the person
+  can unpin or close it. New windows and `windows tile` go beside it, and the next conversation of the same client goes on with it.
+- "Always in front" is a second switch, off at first (`fullseye windows front W1 on`, `W1.front=yes`). It never takes the keyboard.
 - A click in the picture leaves a mark. A line now says what it is: the AI knows it as "here" (`W1.marked=x,y` in the list, `at="here"` for
   the zoom). It goes away by a click on it, Esc or Shift + click. In a picture that is shown reduced, Shift + click drew a small
   rectangle instead of removing the mark; fixed.

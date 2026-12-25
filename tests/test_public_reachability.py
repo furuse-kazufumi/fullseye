@@ -235,7 +235,7 @@ _INTERNAL = {
     #   fullseye.show_image(op)・`fullseye show`・`fullseye windows`・MCP の fullseye_show と fullseye_windows で、
     #   下の 7 つはその内側の部品(op ではない): 誰の会話か(owner)・窓の場所の計算(place)・人が打つ窓を探す(terminal)・
     #   窓を持つプロセス(service)・絵の読み取り(source)・絵を描く部分(widget)・検索の言葉(words)。
-    "fullseye_view_owner": 13, "fullseye_view_place": 19, "fullseye_view_service": 9, "fullseye_view_source": 9,
+    "fullseye_view_owner": 13, "fullseye_view_place": 17, "fullseye_view_service": 9, "fullseye_view_source": 9,
     "fullseye_view_terminal": 1, "fullseye_view_widget": 10, "fullseye_view_words": 3,
 }
 
@@ -593,9 +593,7 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-25 同じ枝の審査の直し: 1732 → 1748(+16)。窓のプロセスを確かめる・落ちた後を言う・窓を入力にするための内側の部品で、
 #   owner 2、service 1、source 2、widget 1、fullseye_view 10(公開の入口は show / show_image / windows のまま)。
 # 2026-12-25 再検査の直し: 1748 → 1749(+1)。owner の without_copies(Git Bash が作る自分の写しを端末と数えない内側の部品)。
-# 2026-12-25 feat/windows-134: 1749 → 1751(+2)。place の beside(窓を重ねずに並べる)と overlap(下線つきの名を service からも使う)。
-#   どちらも窓の置き場所を決める内側の部品(公開の入口は show / show_image / windows のまま)。
-_HIDDEN_FUNCTIONS_TODAY = 1751
+_HIDDEN_FUNCTIONS_TODAY = 1749
 
 
 def _hidden_total():

@@ -22,7 +22,7 @@ import unicodedata
 PROTOCOL = 1
 #: kind of content -> (module with ``pack(value, **options)``, module with ``pane_class(QtWidgets, QtGui, QtCore)``).
 KINDS = {"picture": ("fullseye_view_source", "fullseye_view_widget")}
-ACTIONS = ("list", "place", "front", "tile", "zoom", "copy", "save", "rename", "close")
+ACTIONS = ("list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close")
 START_SECONDS = 60.0                                             # a busy PC that starts it for the first time
 ANSWER_SECONDS = 45.0                                            # longer than a first window may take (FIRST_SECONDS of the service)
 CHANGE_SECONDS = 15.0                                            # an open window is changed, saved or read
@@ -1153,7 +1153,7 @@ def action_word(text):
 
 
 def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=None, area=None, name=None, path=None, what=None,
-            everyone=False, server=None):
+            on=None, everyone=False, server=None):
     """List, move, arrange, zoom, rename and close the windows that ``show`` has opened in this conversation.
 
     ``windows()`` lists them with place, size and zoom, and the screens. ``windows("close", "before")`` closes one,
@@ -1162,14 +1162,16 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
     ``windows("zoom", "main", zoom=4, at=(x, y))`` zooms.
     ``windows("before")`` gives the picture that the window shows, as an array.
 
-    A window that the person has pinned (``W1.pinned=yes``) keeps its picture and its place and stays open, whatever is asked for here
-    or with :func:`show`; the answer names it. Only the person can unpin or close it. ``W1.marked`` is the point on which the person has
+    ``windows("pin", "W1")`` pins a window, when the person asks for it: new pictures still come into it, but it keeps its place and stays
+    open, whatever is asked for here or with :func:`show`, also when the conversation ends. Only the person can unpin or close it
+    (``W1.pinned=yes``). ``windows("front", "W1", on=True)`` keeps a window always in front of the others, ``on=False`` ends that
+    (``W1.front=yes``). ``W1.marked`` is the point on which the person has
     clicked: that is what "here" means, also as ``at="here"``.
 
     Parameters
     ----------
     action : str, optional
-        list, place, front, tile, zoom, copy (to the clipboard, only when the person asks for it), save, rename or close; or the
+        list, place, front, pin, tile, zoom, copy (to the clipboard, only when the person asks for it), save, rename or close; or the
         number or name of a window: then its picture is returned.
     window : str, optional
         Number (W2), name or a part of the title of a window, a place ("left") or "all". Not needed when only one is open.
@@ -1179,6 +1181,8 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
         New name for ``rename``. ``windows("rename", "client", name="inspection A")`` names the whole conversation, in front of every number.
     path : str, optional
         File for ``save``: a picture, or a name with ``.ini`` for the list of the windows.
+    on : bool, optional
+        For ``front``: always in front from now on, or no longer.
     everyone : bool, optional
         List the windows of the other conversations, too. They can be looked at in the list, never changed.
 
@@ -1191,12 +1195,14 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
     window = [source_window(w) or w for w in window] if isinstance(window, (list, tuple)) else source_window(window) or window
     if action is not None:
         asked, action = action, action_word(action)
-        alone = all(v is None for v in (window, place, screen, zoom, at, area, name, path, what)) and not everyone
+        alone = all(v is None for v in (window, place, screen, zoom, at, area, name, path, what, on)) and not everyone
         if alone and action in ACTIONS and action != "list" and not why_not():
             try:                                                 # a window that is really called "copy" or "front"
                 return window_data(asked, exact=True)[0]
             except (ValueError, ViewError):
                 pass
+        if action == "unpin":                                    # the viewer says that only the person can do it
+            action, on = "pin", False
         if action not in ACTIONS:
             if window is None and place is None:
                 try:
@@ -1206,6 +1212,8 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
             raise ValueError("unknown action %r: use %s" % (action, ", ".join(ACTIONS)))
         if action == "rename":
             name = (good_client if isinstance(window, str) and plain(window) in CLIENT_WORDS else good_name)(name if name is not None else "")
+    if on is not None and action not in ("front", "pin"):
+        raise ValueError('on belongs to the action "front": windows("front", "W1", on=True)')
     if place is not None:
         from fullseye_view_place import parse
         parse(place)
@@ -1217,7 +1225,7 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
             return _save_list(path, windows("list", window, everyone=everyone, server=server))
     header = {"do": "windows", "owner": _owner(), "action": action, "window": window, "place": _plain(place), "screen": screen,
               "zoom": zoom, "at": _plain(at), "area": _plain(area), "name": name, "path": path, "what": what, "server": server,
-              "everyone": bool(everyone)}
+              "on": None if on is None else bool(on), "everyone": bool(everyone)}
     reason = why_not()
     if reason:
         return Answer(windows=[], reason=reason)
@@ -1287,7 +1295,7 @@ def window_lines(facts, full=True):
     zoom = {"zoom": facts.get("mode") if facts.get("mode") not in (None, "free") else "%g" % facts["zoom"]} if facts.get("zoom") else {}
     if facts.get("mode") == "free" and facts.get("area"):
         zoom["area"] = ",".join(map(str, facts["area"]))
-    held = {key: "yes" for key in ("pinned", "always_in_front") if facts.get(key)}
+    held = {key: "yes" for key in ("pinned", "front") if facts.get(key)}
     state = [text for key, text in (("minimized", "minimized"), ("moved_by_person", "moved by the person")) if facts.get(key)]
     if full:
         state += ["clicked last by the person"] if facts.get("clicked_last") else []
@@ -1371,7 +1379,7 @@ def sentence(answer):
     elif answer.get("done"):
         text.append(answer["done"] + ".")
     if answer.get("left_pinned"):
-        text.append("Left as it is, because the person has pinned it: %s. Only the person can unpin or close it."
+        text.append("Neither moved nor closed, because it is pinned: %s. Only the person can unpin or close it."
                     % ", ".join(answer["left_pinned"]))
     if answer.get("placed_by_system"):
         text.append("Under Wayland the system decides where a window goes.")
@@ -1480,13 +1488,14 @@ def windows_parser(prog="fullseye windows"):
         epilog="examples\n  fullseye windows                       list the windows and the screens\n"
                "  fullseye windows place before left     move one (also: x,y,width,height)\n"
                "  fullseye windows front before          bring one to the front\n"
+               "  fullseye windows front before on       keep it always in front (off: no longer)\n"
+               "  fullseye windows pin before            it keeps its place and stays open; only the person can unpin or close it\n"
                "  fullseye windows tile                  all side by side\n"
                "  fullseye windows zoom main 4 --at 120,80\n"
                "  fullseye windows save main out.png\n"
                "  fullseye windows save list.ini         the list of the windows as a file\n"
                "  fullseye windows rename W2 result\n"
-               "  fullseye windows close before          or: close all\n"
-               "a window that the person has pinned is left as it is, also by close all")
+               "  fullseye windows close before          or: close all (pinned windows stay)")
     parser.add_argument("action", nargs="?", metavar="ACTION", help=", ".join(ACTIONS))
     parser.add_argument("words", nargs="*", metavar="NAME", help='number (W2) or name of the window, "all" for every one; then the place, zoom, file or new name')
     parser.add_argument("--place", metavar="PLACE", help=PLACE_HELP)
@@ -1503,7 +1512,7 @@ def cli_windows(argv, prog="fullseye windows"):
     """``fullseye windows [ACTION] [NAME] ...``."""
     args = windows_parser(prog).parse_args(argv)
     words, action = list(args.words), (args.action or "list").lower()
-    name = path = new = None
+    name = path = new = on = None
     place, zoom = args.place, args.zoom
     try:
         if action in ("place", "move", "resize"):
@@ -1521,12 +1530,14 @@ def cli_windows(argv, prog="fullseye windows"):
         elif action in ("tile", "arrange"):
             name = words or None
         else:
+            if action_word(action) == "front" and words and words[-1].lower() in ("on", "off"):
+                on = words.pop().lower() == "on"
             name = words[0] if words else None
             if len(words) > 1:
                 raise ValueError("one name or all, not %d names" % len(words))
-        if action_word(action) not in ACTIONS:
+        if action_word(action) not in (*ACTIONS, "unpin"):
             raise ValueError("unknown action %r: use %s" % (action, ", ".join(ACTIONS)))
-        answer = windows(action, name, place, screen=args.screen, zoom=zoom, at=args.at, area=args.area, name=new, path=path, everyone=args.all)
+        answer = windows(action, name, place, screen=args.screen, zoom=zoom, at=args.at, area=args.area, name=new, path=path, on=on, everyone=args.all)
     except (OSError, ValueError, TypeError, ViewError) as exc:
         return _fail(prog, exc)
     _print(answer, args.json)

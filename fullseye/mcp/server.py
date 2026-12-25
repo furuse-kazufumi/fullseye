@@ -403,13 +403,13 @@ TOOLS: dict[str, dict] = {
             "出した窓を調べる・動かす・並べる・閉じる(list, place, front, tile, zoom, save, close)。"
             "action を省くと一覧: 番号 W1 と名前、中身、場所と大きさ、倍率、人が印を付けた所(marked。人の「ここ」)、画面の大きさ。"
             "close は window の 1 枚、window=\"all\" で全部。tile は全部を横に並べる。front は隠れた窓を前に出す。save は窓の絵を path に書く。"
-            "人がピン留めした窓(pinned)は、どの命令でも変わらず閉じない。外せるのは人だけ。"
-            "copy(クリップボードへ)は人に頼まれた時だけ。新しい窓は fullseye_show が開く。"),
+            "ピン留めした窓(pinned)は絵だけ替わり、動かず閉じない。外す・閉じるは人だけ。"
+            "pin、front の on(いつも手前)、copy(クリップボードへ)は人に頼まれた時だけ。新しい窓は fullseye_show が開く。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {"type": "string",
-                           "enum": ["list", "place", "front", "tile", "zoom", "copy", "save", "rename", "close"]},
+                           "enum": ["list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close"]},
                 "window": {"type": "string", "maxLength": 80,
                            "description": "番号(W2)、名前、題の一部、または all。窓が 1 枚だけなら省ける。"
                                           "rename で client とすると、この会話の名前(窓の題の先頭)を変える"},
@@ -418,6 +418,7 @@ TOOLS: dict[str, dict] = {
                 "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png)"},
                 "what": {"type": "string", "enum": ["picture", "visible", "value"],
                          "description": "copy の中身: 絵の全体、見えている所、印の画素の位置と値"},
+                "on": {"type": "boolean", "description": "front: true でいつも手前、false でやめる"},
             },
             "additionalProperties": False,
         },
@@ -4398,7 +4399,7 @@ def _save_path(path: str | None, store: HandleStore) -> str:
 def _windows(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
     """fullseye_windows: 窓の一覧、場所、整列、倍率、保存、名前、閉じる。"""
     import fullseye_view
-    options = {k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area", "name", "what")}
+    options = {k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area", "name", "what", "on")}
     real = _save_path(a.get("path"), store) if a.get("action") == "save" else None
     try:
         answer = fullseye_view.windows(a.get("action"), path=real, server=_myself(), **options)

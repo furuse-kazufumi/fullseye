@@ -508,9 +508,8 @@ def serve(endpoint):
             self.keepers = Keepers()
             self.what = ""
             self.by_call = False                                 # closed by a call, not by the person
-            self.instead = None                                  # while it is pinned: number of the window that takes the pictures meant for it
             self.outlived = False                                # its conversation has ended while it was pinned: only the person closes it
-            self.pin = self.switch("Pin: programs leave this window alone", "pin")
+            self.pin = self.switch("Pin: it stays here until you close it", "pin")
             self.always_front = self.switch("Always in front", "front")
             self.always_front.toggled.connect(lambda on: desktop.keep_front(self, on))
             body = QtWidgets.QWidget(self)
@@ -563,7 +562,7 @@ def serve(endpoint):
                     QtGui.QShortcut(QtGui.QKeySequence(key), self, lambda s=step: self.turn_to(self.index + s))
             QtGui.QShortcut(QtGui.QKeySequence("Ctrl+W"), self, self.close)
 
-        # -- the switches of the person: no call can change them -------------------------- #
+        # -- the switches: a call may set both, but only the person takes the pin out --------- #
         def switch(self, text, picture):
             action = QtGui.QAction(tr(text), self, checkable=True)
             action.setToolTip(tr(text))
@@ -822,7 +821,7 @@ def serve(endpoint):
             facts = {"window": "W%d" % self.number, "name": self.name}
             if self.pane is not None:
                 facts["kind"] = self.pane.kind
-            facts.update({key: True for key, on in (("pinned", self.pin), ("always_in_front", self.always_front)) if on.isChecked()})
+            facts.update({key: True for key, on in (("pinned", self.pin), ("front", self.always_front)) if on.isChecked()})
             if self.measured():
                 facts["number"] = self.measured()
             if self.results:
@@ -863,6 +862,7 @@ def serve(endpoint):
             self.key, self.windows, self.closed = key, {}, []
             self.gone, self.lost = [], []                        # windows that were closed; those that ended with another viewer process
             self.count, self.clicked, self.keepers = 0, None, Keepers()   # a number is not used again in the same conversation
+            self.callers = set()                                 # what its client is called, without a number: the next one takes over
             self.name, self.color, self.known = name, color, known        # known: the client has told its name, or somebody has given it
             sign = app.windowIcon().pixmap(64, 64)
             if not sign.isNull():
@@ -930,23 +930,6 @@ def serve(endpoint):
             if person and plain(name) != plain(window.name):
                 window.former.append(plain(window.name))
             window.name_it(name)
-
-        def instead_of(self, window):
-            """The window for a picture that is meant for a pinned one: the one that has taken such pictures before, or a new name."""
-            last, first = window, window.name[:35]
-            while last is not None and last.pinned():
-                window, last = last, self.windows.get(last.instead)
-            if last is not None:
-                return last, last.name, window
-            for number in range(2, 1000):
-                for stem in (first, "picture"):
-                    try:
-                        name = good_name("%s %d" % (stem, number))
-                    except ValueError:                           # "win 2" would be a number
-                        continue
-                    if self.find(name) is None:
-                        return None, name, window
-            raise ValueError("%s is pinned; name another window" % window.name)
 
         def titles(self, windows=None):
             return ", ".join("W%d: %s" % (w.number, w.name) for w in (self.windows.values() if windows is None else windows)) or "none"
@@ -1149,12 +1132,21 @@ def serve(endpoint):
             one = self.conversations.get(key)
             if one is None and key in self.past:
                 one = self.revive(self.past.pop(key))
+            callers = {plain(n) for n in (told, header["owner"].get("client")) if n} or {"python"}
+            if one is None:                                      # the same client comes again: it goes on with the pinned windows and the numbers
+                one = next((c for c in reversed(list(self.conversations.values())) if c.windows and c.callers & callers and not any(
+                    thing.keepers.left() for thing in (c, *c.windows.values()))), None)
+                if one is not None:
+                    del self.conversations[one.key]
+                    one.key, one.keepers = key, Keepers()
+                    self.conversations[key] = one
             if one is None:
                 used = [c.color for c in self.conversations.values()] + [t.get("color") for s in self.others() for t in s["talks"]]
                 color = next((c for c in COLORS if c not in used), COLORS[len(used) % len(COLORS)])
                 one = self.conversations[key] = Conversation(key, self.free_client(name), color, bool(told))
             elif told and not one.known:                         # so far only the name of the program was known
                 one.call_it(self.free_client(name, one))
+            one.callers |= callers
             if server:
                 one.keepers.add(header)
             return one
@@ -1215,9 +1207,6 @@ def serve(endpoint):
                 if window_number(name) is not None:
                     raise conversation.none(name)
                 name = good_name(name)
-            pinned, held = window if window is not None and window.pinned() else None, None
-            if pinned is not None:
-                window, name, held = conversation.instead_of(pinned)
             place = places.parse(header.get("place"))
             screens = desktop.screens()
             if header.get("screen") is not None:
@@ -1228,22 +1217,22 @@ def serve(endpoint):
                 conversation.count += 1
                 window = Window(conversation, name, conversation.count)
             self.serial += 1
-            job = {"socket": socket, "window": window, "start": time.monotonic(), "serial": self.serial, "fresh": fresh,
-                   "left": conversation.titles([pinned]) if pinned is not None else ""}
+            job = {"socket": socket, "window": window, "start": time.monotonic(), "serial": self.serial, "fresh": fresh, "left": {}}
             job["changed"] = [window] if fresh or any(header.get(k) is not None for k in ("place", "screen", "zoom", "at", "area")) else []
             try:
                 job["dropped"] = window.add(item, self.serial, str(header.get("title") or "")[:200], header.get("run"))
                 for thing in (window, conversation):
                     thing.keepers.add(header)
+                window.outlived = False                          # it belongs to a conversation that goes on
                 front = fresh                                    # a new picture in an open window changes neither its place nor its order
                 if fresh:
                     conversation.windows[window.number] = window
-                    if held is not None:
-                        held.instead = window.number
                     job["changed"] += self.open(window, place, header, screens)
                 elif (place, header.get("screen")) not in (window.wish, (None, None)):
-                    job["changed"] += self.place(window, place, header, screens)
-                    front = True
+                    free, job["left"] = self.free([window])      # a pinned one takes the picture, but stays where it is
+                    if free:
+                        job["changed"] += self.place(window, place, header, screens)
+                        front = True
                 if window.isMinimized():
                     desktop.restore(window)
                     front = True
@@ -1290,8 +1279,7 @@ def serve(endpoint):
                     answer.update(window="W%d" % window.number, name=window.name, new_window=job["fresh"])
                     if job.get("remark"):
                         answer["remark"] = job["remark"]
-                    if job["left"]:
-                        answer["left_pinned"] = [job["left"]]
+                    answer.update(job["left"])
                     if job["dropped"][0]:
                         answer.update(dropped=job["dropped"][0], dropped_why=job["dropped"][1])
                     answer.update(self.short(window.conversation, job["changed"]))
@@ -1341,29 +1329,32 @@ def serve(endpoint):
                     rect, others = self.share(window, base, own, taken)
                 else:                                            # another screen than that of the terminal, or no terminal at all
                     rect = places.free_spot(window.size_seen(), [s for s in screens if "alone" not in s], [r for _, r in taken], base)
-            rect, others = self.apart(window, rect, place is not None, screens, others)
+            wanted = rect
+            rect, others = self._apart(window, rect, place, screens, others)
             if not window.isVisible():
                 desktop.move(window, rect)
                 window.show()
             self.put(window, rect)                               # now with the real frame
             window.wish = places.parse(header.get("place")), number
-            window.word = place[1] if place is not None and place[0] == "word" else None
+            window.word = place[1] if place is not None and place[0] == "word" and rect == wanted else None
             window.fixed = place is not None and place[0] == "pixels"
             return others
 
-        def apart(self, window, rect, asked, screens, others):
-            """No window covers another one of this conversation: where *rect* would, the windows make room. One with a place that was
-            *asked* for gets it, and those below it go beside it; else all share the room. A window stays where the person has put it.
+        def _apart(self, window, rect, place, screens, others):
+            """No window covers another one of this conversation: where *rect* would, the windows make room. One with a *place* that was
+            asked for gets it, and those below it go beside it; else all share the room. A window stays where the person has put it.
+            A word for a place ("right") gives way to a pinned window, a place in pixels does not.
             Returns the rectangle and the windows that were moved. Without room for all of them everything stays as it was."""
             screen = places.screen_of(rect, screens)
-            taken = [(w, r) for w, r in self.taken(window) if places.overlap(r, (screen["x"], screen["y"], screen["width"], screen["height"]))]
-            hit = [w for w, r in taken if places.overlap(rect, r)]
+            taken = [(w, r) for w, r in self.taken(window) if places._overlap(r, (screen["x"], screen["y"], screen["width"], screen["height"]))]
+            hit = [w for w, r in taken if places._overlap(rect, r)]
             if not hit:
                 return rect, others
+            asked = place is not None and not (place[0] == "word" and any(w.conversation is not None and w.pinned() for w in hit))
             going = [w for w, _ in taken if w.conversation is window.conversation and w.movable() and (w in hit or not asked)]
             keep = [r for w, r in taken if w not in going] + ([rect] if asked else [])
             areas = [screen["alone"], screen["words"], screen["spare"]] if "alone" in screen else [screen["free"]]
-            found = places.beside(len(going) + (not asked), areas, keep, screen["scaling"]) if going or not asked else None
+            found = places._beside(len(going) + (not asked), areas, keep, screen["scaling"]) if going or not asked else None
             if found is None:
                 return rect, others
             for one, part in zip(going, found):
@@ -1472,7 +1463,7 @@ def serve(endpoint):
                 return self.long(conversation, name, header.get("everyone"))
             screens = desktop.screens()
             if action == "close":
-                chosen, left = self.free(conversation, self.pick(conversation, name, single=True))
+                chosen, left = self.free(self.pick(conversation, name, single=True))
                 for window in chosen:
                     window.by_call = True
                     window.close()
@@ -1481,16 +1472,16 @@ def serve(endpoint):
                 chosen = [w for n in (name if isinstance(name, list) else [name or "all"]) for w in self.pick(conversation, n)]
                 if header.get("join"):                           # new ones of a command: with those that stood there before
                     chosen = [w for w, _ in self.taken(None) if w.conversation is conversation and w not in chosen and w.movable()] + chosen
-                chosen, left = self.free(conversation, chosen)
+                chosen, left = self.free(chosen)
                 if not chosen:
                     return {"done": "nothing was moved", **left, **self.short(conversation)}
                 screens = self.room(header, screens, chosen)
                 base = (places.screen_by_number(screens, header["screen"]) if header.get("screen") is not None
                         else places.screen_of(desktop.rect(chosen[0]), screens))
                 area = base.get("words") or base["free"]         # beside the windows that stay where they are, when there is room for all
-                keep = [rect for w, rect in self.taken(None) if w not in chosen and places.overlap(rect, area) and (
+                keep = [rect for w, rect in self.taken(None) if w not in chosen and places._overlap(rect, area) and (
                     w.conversation is not None and w.pinned() or w.conversation is conversation and not w.movable())]
-                for window, rect in zip(chosen, keep and places.beside(len(chosen), [area, base.get("spare", area)], keep, base["scaling"]) or places.tiles(len(chosen), base)):
+                for window, rect in zip(chosen, keep and places._beside(len(chosen), [area, base.get("spare", area)], keep, base["scaling"]) or places.tiles(len(chosen), base)):
                     if window.isMinimized():
                         desktop.restore(window)
                     self.put(window, rect)
@@ -1506,17 +1497,28 @@ def serve(endpoint):
                     raise ValueError("one name for one window")
                 conversation.rename(chosen[0], header.get("name") or "")
                 return {"done": "W%d is now called %s" % (chosen[0].number, chosen[0].name), **self.short(conversation)}
-            if action == "front":
+            if action == "pin":
+                if header.get("on") is False:
+                    raise ValueError("only the person can take the pin out, with the button in the window")
+                for window in chosen:
+                    window.pin.setChecked(True)
+                done.append("pinned %s; only the person can unpin or close it" % conversation.titles(chosen))
+            if action == "front" and header.get("on") is not None:
+                for window in chosen:
+                    window.always_front.setChecked(bool(header["on"]))
+                done.append("%s %s in front" % (conversation.titles(chosen), "stays always" if header["on"] else "is no longer always"))
+            if action == "front" and header.get("on") is not False:
                 for window in chosen:
                     if window.isMinimized():
                         desktop.restore(window)
                     desktop.here(window)
                     desktop.front(window)
-                done.append("brought %s to the front" % conversation.titles(chosen))
+                if header.get("on") is None:
+                    done.append("brought %s to the front" % conversation.titles(chosen))
             elif place is not None or action == "place" and header.get("screen") is not None:
                 if len(chosen) > 1:
                     raise ValueError("one place for one window; to arrange all of them use tile")
-                free, left = self.free(conversation, chosen)
+                free, left = self.free(chosen)
                 if free:
                     moved = self.place(chosen[0], place, header, screens)
                     desktop.front(chosen[0])
@@ -1537,13 +1539,13 @@ def serve(endpoint):
             if action == "save":
                 chosen[0].pane.save(header["path"])
                 done.append("saved %s (%s)" % (header["path"], chosen[0].seen()))
-            if action not in ("place", "front", "zoom", "copy", "save"):
+            if action not in ("place", "front", "pin", "zoom", "copy", "save"):
                 raise ValueError("unknown action %r: use %s" % (action, ", ".join(fullseye_view.ACTIONS)))
             app.processEvents()
             return {"done": "; ".join(done), **left, **self.short(conversation, chosen + moved if action in ("place", "zoom") else ())}
 
-        def free(self, conversation, chosen):
-            """*chosen* without the windows that the person has pinned, and those as a part of the answer."""
+        def free(self, chosen):
+            """*chosen* without the pinned windows, and those as a part of the answer."""
             held = [w for w in chosen if w.pinned()]
             return [w for w in chosen if w not in held], {"left_pinned": ["W%d: %s" % (w.number, w.name) for w in held]} if held else {}
 
@@ -1559,7 +1561,7 @@ def serve(endpoint):
             """The windows that are open now, for the end of every answer; *changed*: those whose place or zoom this call has set."""
             screens = desktop.screens()
             keep = ("window", "name", "title", "shows", "place", "word", "screen", "zoom", "mode", "area", "minimized", "moved_by_person",
-                    "clicked_last", "marked", "pinned", "always_in_front", "number")
+                    "clicked_last", "marked", "pinned", "front", "number")
             facts = [{**{k: v for k, v in w.facts(screens).items() if k in keep}, **({"changed": True} if w in changed else {})}
                      for w in conversation.windows.values()]
             if len(screens) == 1:
