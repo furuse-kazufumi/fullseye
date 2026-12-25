@@ -214,8 +214,6 @@ KNOWN_FALLS_BACK_ON_EDGE: dict = {
         "skimage ORB が定数・極小画像で特徴点ゼロを例外にする"),
     "xsk_random_walker": (BACKEND, frozenset({"const_mid"}),
         "定数画像から種(seed)が作れない"),
-    "xsp_cspline_smooth": (BACKEND, frozenset({"tiny4"}),
-        "scipy cspline の境界条件が 4x4 で収束しない"),
     "xsp_savgol": (BACKEND, frozenset({"tiny4"}),
         "savgol の窓長が 4 画素を超える"),
     "xwt_mra_component": (BACKEND, frozenset({"tiny4"}),

@@ -113,3 +113,23 @@ def test_the_text_states_the_reading_of_odd_widths():
         got[w] = float(np.asarray(api.apply(x, "local_thickness", 1.0, 0.5, on_error="raise"))[20 + w // 2, 40]) * 24.0
     assert got == pytest.approx({w: w + w % 2 for w in range(1, 11)}, abs=1e-9)
     assert "奇数の帯は 1 画素太く" in _doc("local_thickness")
+
+
+# --- xsp_cspline_smooth: small pictures ------------------------------------------------------------------------------ #
+@pytest.mark.parametrize("shape", [(1, 9), (4, 4), (16, 16), (24, 24), (40, 27), (40, 40)])
+def test_a_small_picture_is_smoothed(shape):
+    """A mirrored picture smooths to the mirrored result, so tiling it to a size that always worked is the truth."""
+    x = np.random.default_rng(7).random(shape)
+    ny, nx = (2 * int(math.ceil(130 / n / 2)) for n in shape)
+    big = np.pad(x, ((0, (ny - 1) * shape[0]), (0, (nx - 1) * shape[1])), mode="symmetric")
+    for a in (0.0, 0.5, 1.0):
+        got = np.asarray(api.apply(x, "xsp_cspline_smooth", a, 0.5, on_error="raise"))
+        want = np.asarray(api.apply(big, "xsp_cspline_smooth", a, 0.5, on_error="raise"))[:shape[0], :shape[1]]
+        assert got.shape == shape and got == pytest.approx(want, abs=0.01)
+
+
+def test_a_picture_that_worked_before_gives_the_same_bits():
+    sig = pytest.importorskip("scipy.signal")
+    x = np.random.default_rng(8).random((120, 130))
+    got = api.apply(x, "xsp_cspline_smooth", 0.5, 0.5, on_error="raise")
+    assert np.array_equal(got, np.clip(sig.cspline2d(x, 6.0), 0, 1))

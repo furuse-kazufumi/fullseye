@@ -52,6 +52,16 @@ def _chamfer_dist(v, a, b):
     return _norm(ndimage.distance_transform_cdt(m).astype(np.float64))
 
 
+def _cspline_smooth(sig, x, lam):
+    """``scipy.signal.cspline2d``. On a small picture its sum for the mirrored border does not converge and it raises;
+    only then the mirrored border is laid out in the array, which needs no such sum to be long."""
+    try:
+        return sig.cspline2d(x, lam)
+    except ValueError:
+        m = 32
+        return sig.cspline2d(np.pad(x, m, mode="symmetric"), lam)[m:-m, m:-m]
+
+
 #: lambda で定義された op の説明（lambda に docstring は書けない）。
 #: ops.py の登録ループが Op.doc に積む。キーは op 名。
 DOCS = {
@@ -60,6 +70,7 @@ DOCS = {
         "``a`` は平滑化強度 lambda を 1.0〜11.0 に振る（``lambda = 1.0 + 10.0*a``、"
         "大きいほど強く均す）。``b`` は未使用。スプライン補間の平滑化項を直接使う"
         "フィルタで、ガウシアンぼかしに近い低域通過だが境界はミラー的に処理される。"
+        "scipy の境界計算が収束しない小さい画像では、折り返した縁を付けてから計算する。"
         "負の値を返しうる中間結果を最後に [0,1] にクリップしている。"
     ),
     "xsp_detrend_flatten": (
@@ -204,8 +215,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                 # ★lambda >= ~12 で scipy が「boundary conditions did not converge」を投げ、
                 # guard の fallback = **恒等**になっていた(旧 1+40a は a>=0.3、既定 0.5 を
                 # 含む 7 割が恒等。2026-09-05 Fable レビュー)。説明も 1〜11 に合わせた。
-                lambda v, a, b: np.clip(_sig.cspline2d(np.clip(np.asarray(v, np.float64), 0, 1),
-                                                       1.0 + 10.0 * a), 0, 1))),
+                lambda v, a, b: np.clip(_cspline_smooth(_sig, np.clip(np.asarray(v, np.float64), 0, 1),
+                                                        1.0 + 10.0 * a), 0, 1))),
             Op("xsp_detrend_flatten", "gray", "", IMAGE, IMAGE, _safe(
                 lambda v, a, b: _norm(_sig.detrend(_sig.detrend(
                     np.clip(np.asarray(v, np.float64), 0, 1), axis=0), axis=1)) * 0.5 + 0.5)),
