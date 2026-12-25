@@ -179,3 +179,16 @@ def test_richardson_lucy_does_not_see_the_end_of_the_picture(a):
     wide = np.pad(x, 40, mode="symmetric")
     one, two = (np.asarray(api.apply(p, "xsk_richardson_lucy", a, 0.5, on_error="raise")) for p in (x, wide))
     assert one == pytest.approx(two[40:-40, 40:-40], abs=1e-9)
+
+
+# --- xpil_find_edges, xpil_emboss, xpil_contour: no frame of the photograph --------------------------- #
+@pytest.mark.parametrize("name, flat", [("xpil_find_edges", 0.0), ("xpil_emboss", 0.5), ("xpil_contour", 1.0)])
+def test_the_outermost_pixel_is_filtered_too(name, flat):
+    pytest.importorskip("PIL")
+    for c in (0.2, 0.8):
+        y = np.asarray(api.apply(np.full((30, 40), c), name, 0.5, 0.5, on_error="raise"))
+        assert y.shape == (30, 40)
+        assert y == pytest.approx(flat, abs=0.01)
+    x = np.random.default_rng(2).random((30, 40))
+    one, two = (np.asarray(api.apply(p, name, 0.5, 0.5, on_error="raise")) for p in (x, np.pad(x, 5, mode="edge")))
+    assert np.array_equal(one, two[5:-5, 5:-5])
