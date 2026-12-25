@@ -238,6 +238,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   of semi-aperture 3 mm behind the lens, given with `stop=2` beside a prescription with `stop=0`,
   `noncoaxial_spot` gives 0.0303 mm at the field (0, 6) and 0.0382 mm at (1e-9, 6). Give the stop to
   `lens_system` instead.
+- Image windows: scripts that run in two Git Bash terminals at the same time (`bash script.sh` in each)
+  share one window, and it can stay open after both terminals end. Typed commands, PowerShell and AI
+  clients keep their own windows. Until this is changed, set `FULLSEYE_VIEW_OWNER` to a process number
+  of your choice in each terminal, for example `export FULLSEYE_VIEW_OWNER=$(cat /proc/$$/winpid)`.
 
 ## 1.3.2 — 2026-12-24
 
