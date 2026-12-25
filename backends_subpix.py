@@ -274,9 +274,6 @@ def _plateaus(v, a, b):
     img = _as_image(v)
     if img is None:
         return _points_dict((1, 1), [])
-    H, W = img.shape
-    if H * W > 200_000:                       # fail-soft guard on huge inputs
-        return _points_dict(img.shape, [])
     aa = float(np.clip(a, 0.0, 1.0))
     q = 1e-6 + 0.05 * aa                       # flatness tolerance grows with a
     min_area = 2 + int(round(aa * 6))          # min plateau area grows with a
@@ -291,8 +288,6 @@ def _lowlands_center(v, a, b):
     if img is None:
         return _points_dict((1, 1), [])
     H, W = img.shape
-    if H * W > 200_000:
-        return _points_dict(img.shape, [])
     aa = float(np.clip(a, 0.0, 1.0))
     q = 1e-6 + 0.05 * aa
     min_depth = 0.01 + 0.40 * aa               # basin depth threshold grows with a
@@ -398,8 +393,7 @@ DOCS = {
         "領域とみなす（Union-Find で連結成分化）。``a`` はこの許容量子化幅と"
         "最小面積（``min_area = 2 + round(6*a)``、これ未満の領域は無視）の両方を"
         "振る。``b`` は未使用。戻り値は CONTOUR で、各プラトーにつき 1 点（その"
-        "領域の画素座標の平均、単位はピクセル）。入力が 200,000 画素を超える"
-        "場合は安全側で空集合を返す（計算量ガード）。"
+        "領域の画素座標の平均、単位はピクセル）。"
     ),
     "sp_lowlands_center": (
         "極小の「盆地」（周囲より低い平坦領域）の重心を返す（HALCON "
@@ -408,7 +402,7 @@ DOCS = {
         "がすべて厳密に高い（領域極小である）ものだけを残し、さらに深さ（外周の"
         "最小値との差）が ``min_depth = 0.01 + 0.40*a`` 以上のものだけを採用する。"
         "``b`` は未使用。戻り値は CONTOUR、各盆地につき 1 点（重心座標、単位は"
-        "ピクセル）。入力が 200,000 画素を超える場合は安全側で空集合を返す。"
+        "ピクセル）。"
     ),
 }
 
