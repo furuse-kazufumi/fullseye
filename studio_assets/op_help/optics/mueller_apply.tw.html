@@ -8,6 +8,7 @@
 <p>*mueller* 為 <code style="color:#22d3bf">(4, 4)</code> 實矩陣(以 <code style="color:#22d3bf">mueller_element</code> 建構，或將多個相乘)，*stokes* 為 4 分量 Stokes 向量 <code style="color:#22d3bf">[S0, S1, S2, S3]</code>。</p>
 <p><b>輸入</b>會檢查物理上的可實現性：<code style="color:#22d3bf">S0 &gt;= 0</code> 且 <code style="color:#22d3bf">sqrt(S1^2+S2^2+S3^2) &lt;= S0</code>(偏振度至多為 1)。將不可能的狀態交給 Mueller 矩陣會回傳看似合理但毫無意義的結果，所以改為拒絕。<b>輸出</b>刻意不</p>
 <p>再檢查：非物理的輸出正是 *mueller* 不是物理 Mueller 矩陣的真實證據，吞掉它會隱藏缺陷 — 請用 <code style="color:#22d3bf">stokes_analyze</code> 檢查，它會指出這一點。</p>
+<p>唯一的例外是捨入：對於 float32(或更粗的精度)輸入，若輸出的偏振度超過 1 的量不大於輸入檢查所允許的量，就縮回到 1，使 float64 的結果可以交給下一次呼叫(R127 OPT-8)。float64 輸入的結果依計算值原樣回傳。</p>
 <p>回傳 <code style="color:#22d3bf">(4,)</code> float64 的 Stokes 向量。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">作為影像傳入(2026-09-06 新增)</h3>
 <p>將 <code style="color:#22d3bf">mueller</code> 設為 <code style="color:#22d3bf">(..., 4, 4)</code>、<code style="color:#22d3bf">stokes</code> 設為 <code style="color:#22d3bf">(..., 4)</code>，就能<b>逐像素通過不同的矩陣</b>。兩者依 numpy 的規則 broadcast，所以 <code style="color:#22d3bf">(H, W, 4, 4)</code> 與 <code style="color:#22d3bf">(4,)</code> 的組合(只有元件隨位置變化)、<code style="color:#22d3bf">(4, 4)</code> 與 <code style="color:#22d3bf">(H, W, 4)</code> 的組合(只有光隨位置變化)也都能寫。</p>

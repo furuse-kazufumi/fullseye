@@ -13,7 +13,7 @@
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/tb_lowpass.inputs.jpg">tb_lowpass: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>버터워스 저역통과 필터(scipy, 제로 위상 filtfilt). *cutoff*는 반드시 <code style="color:#22d3bf">(0, rate/2)</code> 범위 안에 있어야 하며, 나이퀴스트(Nyquist) 범위를 벗어난 cutoff는 신호를 그대로 통과시키는 대신 예외를 발생시킨다. 제로 위상 filtfilt를 적용하기에 신호가 너무 짧은 경우도 (메시지에 정확한 최소 길이를 명시하며) 예외를 발생시키며, 조용히 미필터링 상태로 반환되지 않는다.</p>
+<p>버터워스 저역통과 필터(scipy, 제로 위상, 2차 섹션(second-order sections)). *cutoff*는 반드시 <code style="color:#22d3bf">(0, rate/2)</code> 범위 안에 있어야 하며, 나이퀴스트(Nyquist) 범위를 벗어난 cutoff는 신호를 그대로 통과시키는 대신 예외를 발생시킨다. 제로 위상 filtfilt를 적용하기에 신호가 너무 짧은 경우도 (메시지에 정확한 최소 길이를 명시하며) 예외를 발생시키며, 조용히 미필터링 상태로 반환되지 않는다.</p>
 <p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
 <p>Typed bridge of the 1d op <code style="color:#22d3bf">lowpass</code> into the 2-D evolution registry: the same implementation, called under the <code style="color:#22d3bf">op(v, a, b)</code> convention. <code style="color:#22d3bf">a</code> drives <code style="color:#22d3bf">order</code> (default 4); <code style="color:#22d3bf">b</code> is unused.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

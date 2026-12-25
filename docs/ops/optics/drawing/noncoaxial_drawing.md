@@ -14,7 +14,7 @@ version: 1.3.3  # fullseye lib version this note was generated for
 # noncoaxial_drawing — OPTICS `drawing` op
 
 - **データ種**: `table` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.noncoaxial_drawing(system, fields=None, rays=3, view='yz', scale=None, title=None, profile_points=61, rotate_deg: 'int' = 0, overlays=None)` (実装を直接呼ぶなら `import optdraw; optdraw.noncoaxial_drawing(system, fields=None, rays=3, view='yz', scale=None, title=None, profile_points=61, rotate_deg: 'int' = 0, overlays=None)`、台帳から引くなら `opsoptics.get("noncoaxial_drawing")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.noncoaxial_drawing(system, fields=None, rays=3, view='yz', scale=None, title=None, profile_points=61, rotate_deg: 'int' = 0, overlays=None, declutter=True)` (実装を直接呼ぶなら `import optdraw; optdraw.noncoaxial_drawing(system, fields=None, rays=3, view='yz', scale=None, title=None, profile_points=61, rotate_deg: 'int' = 0, overlays=None, declutter=True)`、台帳から引くなら `opsoptics.get("noncoaxial_drawing")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -35,7 +35,19 @@ version: 1.3.3  # fullseye lib version this note was generated for
 
 寸法: 装置の占有の幅 ``W`` と高さ ``H``(面・像面・光線の外接矩形)。注記: 光路長(第 1 面 → 像面の軸の長さ)、
 折り返しの角度。``values``: ``path_length`` / ``footprint`` / ``fold_angles_deg`` / 面ごとの大域の頂点
-``surfaces`` / 光線の大域の折れ線 ``rays`` / ``image_center``。
+``surfaces`` / 光線の大域の折れ線 ``rays`` / ``image_center`` / ``image_line``(``through_vertex``: 描いた像面の線が
+像の頂点を通るか、``offset_mm``: 線の中心を頂点からずらした量)。
+
+口径の無い鏡(ガラスの群の外)は、描く面に載る鏡の中の向きに沿って、光線(描く束・密な束・軸の光線)の当たる範囲と
+その両側 5 % だけを描く(円錐の縁で止める)。その範囲は ``surfaces`` の ``drawn_extent``(局所の長さ、mm)。
+``semi_diameter`` は今までどおり頂点から最も遠い光線の距離。レンズの面・口径のある面・ガラスの中の鏡は頂点の両側に
+有効半径まで描く。
+
+名前(面・鏡・半透鏡・OBJ・IMA など)が、ほかの文字に重なるか線に横切られる時は、:func:`drawing_declutter`
+で空いている位置へずらす(*declutter* = True、既定)。その時は面の名前を全部、ふつうの位置(面の上の端の上)に
+近い所へ置き直し、ふつうの位置から文字の高さ 1 つ分より離れた名前には、面の端(名前に近い方)から引き出し線を
+引く(線はほかの文字から 1 字以上離す。名前は光線の束の中に置かない)。重なっていない図は前と同じ dict のまま。*declutter* = False で、
+名前を元の位置のまま描く(前の並び)。
 
 ## ファミリ共通の入力契約(fail-closed)
 

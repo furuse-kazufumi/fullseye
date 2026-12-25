@@ -41,6 +41,7 @@
 <p>ValueError</p>
 <p><code style="color:#22d3bf">max_width</code> 非正 / 缩到 <code style="color:#22d3bf">min_font_size</code> 仍放不进 1 行。</p>
 <p>空输入(<code style="color:#22d3bf">text</code> 为空字符串)返回空结果(理由:空标签和表格中的空单元格很常见,宽度为 0 的尺寸就是正确答案)。</p>
+<p>CRLF、CR、U+2028、U+2029 等分隔符按换行处理；在没有从右到左字符的行里，去掉零宽的方向格式字符(LRM、嵌入、覆盖、隔离)。<code style="color:#22d3bf">lines</code> 是去掉之后的行(实际绘制的行)。折行后的行按原段落的方向(第一个强方向字符)来判断。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:figure_annotation">figure_annotation 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>

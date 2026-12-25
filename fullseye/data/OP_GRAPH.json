@@ -87524,6 +87524,14 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
+        },
+        {
+          "name": "declutter",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": true
         }
       ],
       "verified_executable": false,
@@ -88096,6 +88104,14 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
+        },
+        {
+          "name": "declutter",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": true
         }
       ],
       "verified_executable": false,

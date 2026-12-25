@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>材料分散のパラメータ D(λ) = −(λ/c) d²n/dλ² [ps/(nm·km)] を <code style="color:#22d3bf">pairs</code>(λ [nm], D)で。</p>
-<p>D = 0 の波長が材料分散の零点(溶融石英で ≈ 1.27 µm)。正(異常分散)ではグループ遅延が波長とともに増え、長い波長が遅い。</p>
+<p>D = 0 の波長が材料分散の零点(溶融石英で ≈ 1.27 µm)。正(異常分散)ではグループ遅延が波長とともに増え、長い波長が遅い。分散式が覆う波長は式から。数表(組み込みの表・<code style="color:#22d3bf">material_from_curves</code> の曲線)だけの波長は、近くの行に当てた多項式から取り、見積もった誤差が値の 10 % と 2 ps/(nm·km) を超える所と、表の端に近く両側に 2 行ずつ取れない所は ValueError(誤差と、式が覆う区間を書く)。行が直線に乗る表は、丸めから見積もった誤差が小さければ表の端まで 0。波長の列のどれか 1 つが断られれば、列ごと断る。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">ファミリ共通の入力契約(fail-closed)</h3>
 <p>optics の全 op は入力を検証してから計算する(黙って通さない):</p>
 <p style="margin:2px 0 2px 12px">• <b>単位は引数名に埋め込む</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。mm と µm の取り違えは crash ではなく「もっともらしく間違った答え」なので、名前で防ぐ。大きさから単位を推測する処理は一切しない。</p>

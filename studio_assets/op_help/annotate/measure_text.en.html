@@ -41,6 +41,7 @@
 <p>ValueError</p>
 <p><code style="color:#22d3bf">max_width</code> is not positive / 1 line does not fit even after shrinking to <code style="color:#22d3bf">min_font_size</code>.</p>
 <p>Empty input (<code style="color:#22d3bf">text</code> an empty string) returns an empty result (reason: empty labels and blank table cells are common; a zero-width measurement is the answer).</p>
+<p>CRLF, CR, U+2028, U+2029 and similar separators count as line breaks, and in a line without right-to-left characters the zero-width direction characters (LRM, embeddings, overrides, isolates) are removed. <code style="color:#22d3bf">lines</code> holds the lines after that (the lines that are drawn). A wrapped line is judged in the direction of its original paragraph (its first strong character).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:figure_annotation">figure_annotation family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>

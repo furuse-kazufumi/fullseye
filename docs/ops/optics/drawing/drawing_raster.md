@@ -25,6 +25,11 @@ version: 1.3.3  # fullseye lib version this note was generated for
 層の紙の mm、一点鎖線と破線も層どおり。PNG に保存するなら ``imgio`` か PIL で書く。matplotlib が無ければ
 ImportError(``pip install matplotlib``)。
 
+文字は matplotlib に同梱の DejaVu Sans Mono で描く。その字に無い文字(日本語の題名など)は、``annotate`` の
+フォントの候補から字が全部あるフォントを選んで描く。どのフォントにも全部は無い文字と、組版の要る文字
+(デーヴァナーガリー・ヘブライ文字・タイ文字など。matplotlib は字を並べ替えない)は DejaVu Sans Mono のまま描き、
+無い字は箱になって matplotlib が警告する(``Glyph ... missing from font``)。正しい字が要る図は drawing_svg で書く。
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
