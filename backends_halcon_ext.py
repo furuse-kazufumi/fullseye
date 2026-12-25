@@ -50,8 +50,8 @@ def _gen_ellipse(v, a, b):
     """
     h, w, Y, X = _grid(v.shape)
     cy, cx = (h - 1) / 2, (w - 1) / 2
-    ra = (0.1 + 0.4 * a) * w / 2 + 1e-6
-    rb = (0.1 + 0.4 * b) * h / 2 + 1e-6
+    ra = (0.1 + 0.4 * a) * w + 1e-6                      # half axes, as stated above (half of that until 1.3.3)
+    rb = (0.1 + 0.4 * b) * h + 1e-6
     return (((X - cx) / ra) ** 2 + ((Y - cy) / rb) ** 2 <= 1.0).astype(np.float64)
 
 
@@ -68,8 +68,8 @@ def _gen_rectangle2(v, a, b):
     dx, dy = X - cx, Y - cy
     xr = np.cos(th) * dx + np.sin(th) * dy
     yr = -np.sin(th) * dx + np.cos(th) * dy
-    hw = (0.1 + 0.4 * a) * w / 2
-    hh = (0.06 + 0.24 * a) * h / 2
+    hw = (0.1 + 0.4 * a) * w                             # half sides, as stated above (half of that until 1.3.3)
+    hh = (0.06 + 0.24 * a) * h
     return ((np.abs(xr) <= hw) & (np.abs(yr) <= hh)).astype(np.float64)
 
 

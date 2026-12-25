@@ -113,3 +113,26 @@ def test_sk_hessian_answers_on_the_dark_line_and_not_beside_it():
 def test_sk_hessian_of_a_uniform_picture_is_zero(c):
     pytest.importorskip("skimage")
     assert np.abs(api.apply(np.full((40, 40), c), "sk_hessian", 0.5, 0.5, on_error="raise")).max() == 0.0
+
+
+# --- hx_gen_ellipse / hx_gen_rectangle2: the half widths the description states ----------------------- #
+@pytest.mark.parametrize("a, b", [(0.0, 1.0), (0.25, 0.75), (0.5, 0.5), (1.0, 0.0)])
+def test_the_ellipse_has_the_half_axes_the_description_states(a, b):
+    y = np.asarray(api.apply(np.zeros((201, 301)), "hx_gen_ellipse", a, b, on_error="raise")) > 0.5
+    rows, cols = np.nonzero(y)
+    assert (cols.max() - cols.min()) / 2.0 == pytest.approx((0.1 + 0.4 * a) * 301, abs=1.0)
+    assert (rows.max() - rows.min()) / 2.0 == pytest.approx((0.1 + 0.4 * b) * 201, abs=1.0)
+
+
+@pytest.mark.parametrize("a", [0.0, 0.5, 1.0])
+def test_the_rectangle_has_the_half_sides_the_description_states(a):
+    y = np.asarray(api.apply(np.zeros((201, 301)), "hx_gen_rectangle2", a, 0.0, on_error="raise")) > 0.5
+    rows, cols = np.nonzero(y)
+    assert (cols.max() - cols.min()) / 2.0 == pytest.approx((0.1 + 0.4 * a) * 301, abs=1.0)
+    assert (rows.max() - rows.min()) / 2.0 == pytest.approx((0.06 + 0.24 * a) * 201, abs=1.0)
+
+
+def test_circle_and_ellipse_of_the_same_setting_agree_on_a_square_frame():
+    z = np.zeros((101, 101))
+    circle, ellipse = (np.asarray(api.apply(z, n, 0.5, 0.5, on_error="raise")) for n in ("hx_gen_circle", "hx_gen_ellipse"))
+    assert circle.sum() > 0 and np.abs(circle - ellipse).sum() <= 8
