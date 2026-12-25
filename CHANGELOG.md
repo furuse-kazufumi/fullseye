@@ -56,6 +56,9 @@ The order in which `r2_sort_region` ranks equal areas changed as well.
   `dtype="float32"` refused about four in ten fully polarised vectors. An output above DoP 1 by no more than
   the input check allowed is now scaled back to DoP 1; a larger excess is left, as evidence of an
   unphysical Mueller matrix. A float64 input's `mueller_apply` result is returned as computed.
+  For `optics.mueller_apply` the allowance is relative to the light that came in, since the rounding of a
+  float32 input is: a float32 `[1, 1, 0, 0]` through a polariser at 89 or 89.9 degrees left so little light
+  that the excess was over the allowance of what was left, and the next element refused it.
 - `polar_gpu.mueller_apply_batch` refuses a `rel` that is NaN, infinite or negative (NaN and inf switched the
   check off), and a `rel` below the tensor's own allowance is raised to it, as before. Float32 tensors of
   subnormal intensity get four subnormal steps of slack, and a zero-width field returns an empty result
