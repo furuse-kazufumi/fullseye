@@ -442,6 +442,8 @@ def _sh_lut(p):
         if kind == "invert":
             return 1.0 - x
         if kind == "equalize":
+            if x.size and x.min() == x.max():                  # one grey value has no contrast to spread
+                return x.copy()
             hist, edges = np.histogram(x, 256, (0, 1))
             cdf = np.cumsum(hist).astype(np.float64)
             cdf = cdf / cdf[-1] if cdf[-1] > 0 else cdf
@@ -472,7 +474,7 @@ def _sh_lut(p):
                 for j in range(nb):
                     cut = (slice(ye[i], ye[i + 1]), slice(xe[j], xe[j + 1]))
                     blk = x[cut]
-                    if blk.size:
+                    if blk.size and blk.min() < blk.max():     # a block of one grey value stays as it is
                         h, e = np.histogram(blk, 64, (0, 1))
                         c = np.cumsum(h).astype(np.float64)
                         c = c / c[-1] if c[-1] > 0 else c
@@ -1881,7 +1883,7 @@ SEED: list[tuple] = [
     ("scale_image", "gray", IMG, IMG, "lut", {"kind": "scale"},
      '線形の階調スケーリング ``clip((0.5 + 1.5*a) * x + (b - 0.5), 0, 1)``。\n傾き(コントラスト)とオフセット(明るさ)を同時に動かすリニア LUT で、\nはみ出した値は [0,1] にクリップされる。HALCON の ``scale_image``（Scale the\ngray values of an image.）に相当。\n\n``a`` は傾き(Mult 相当)を 0.5〜2.0 の範囲で、``b`` はオフセット(Add 相当)を\n-0.5〜+0.5 の範囲で振る。両方が使われる。'),
     ("equ_histo_image", "gray", IMG, IMG, "lut", {"kind": "equalize"},
-     '画像全体のヒストグラム平坦化(累積分布関数によるトーンカーブ生成、256\nビン)。暗部・明部に偏った階調分布を均して見かけのコントラストを上げる古典的\nな手法。HALCON の ``equ_histo_image``（Histogram linearization of images）\nに相当。\n\n``a``, ``b`` は未使用。局所版(ブロックごとに平坦化)が欲しい場合は\n``equ_histo_image_rect`` を使う。'),
+     '画像全体のヒストグラム平坦化(累積分布関数によるトーンカーブ生成、256\nビン)。暗部・明部に偏った階調分布を均して見かけのコントラストを上げる古典的\nな手法。HALCON の ``equ_histo_image``（Histogram linearization of images）\nに相当。\n\n``a``, ``b`` は未使用。局所版(ブロックごとに平坦化)が欲しい場合は\n``equ_histo_image_rect`` を使う。全画素が同じ値の画像はそのまま返す。'),
     ("illuminate", "gray", IMG, IMG, "lut", {"kind": "illuminate"},
      'アンシャープマスク型の局所コントラスト強調。``sm`` = ガウシアンぼかし\n(半径 ``3+12*a``)を引いた差分 ``x - sm`` を元画像に足し戻すことで、\n低周波の照明ムラを残しつつ局所的なエッジ・テクスチャを持ち上げる。HALCON の\n``illuminate``（Illuminate image.）の代役。\n\n``a`` はぼかしの強さ(構造とみなすスケール、シグマ 3〜15)を、``b`` は強調の\n強さ(0.3〜1.0)を振る。両方が使われる。強すぎるとハローアーティファクトが\n出る。'),
     ("scale_image_max", "gray", IMG, IMG, "lut", {"kind": "rescale"},
@@ -2147,7 +2149,7 @@ SEED: list[tuple] = [
      'グレーレベル共起行列(GLCM、``skimage.feature.graycomatrix``、16 階調\nに量子化、距離 ``1+3*a``、角度 0°)から Haralick テクスチャ特徴量\n``energy``(角二次モーメント、行列の値の集中度=テクスチャの均一性)を計算\nする。HALCON の ``cooc_feature_matrix``（Calculate gray value features\nfrom a co-occurrence matrix.）に相当(HALCON は複数の特徴量・複数角度を\n同時に返せるが、ここでは energy・角度 0° 固定に単純化)。\n\n``a`` が共起を取る画素間距離を 1〜4 の範囲で振る。\u2605``b >= 0.75`` で **0/45/90/135 度の 4 方向を平均**する(既定 ``b=0.5`` は従来どおり 0 度だけなので、既存の結果は 1 ビットも変わらない)。\n\n実写テクスチャ(brick / grass / gravel)を回して測ると(``poc_real_texture_invariance`` の節 6)、**効くかどうかは距離 ``a`` で変わる**:\n\n* まず ``a`` を伸ばすと**素材どうしの分解能そのものが潰れる**(0.0328 -> 0.0122、2.7 分の 1)。異方な brick の振れ幅は分解能の **0.30 -> 3.13 倍**へ膨らむ。\n* 4 方向平均は**等方な素材には短中距離で効く**(grass 0.23 -> 0.12、gravel 0.20 -> 0.11)。\n* 異方な brick には**距離 4 でだけ効き**(3.13 -> 1.54)、**距離 1 では逆に悪化する**(0.30 -> 0.56)。\n* 距離 4 まで来ると等方な grass すら改善しない(0.17 -> 0.19)—— 分解能が潰れたあとは平均しても取り返せない。\n\n**長い距離で使うときは、平均を掛ける前に素材がまだ分かれているかを確かめること。**なお「取り違えの回数」で測ると手順(補間の次数・切り出し方・角度の刻み)に敏感で、比(振れ幅 / 分解能)のほうが安定する。'),
     # windowed histogram equalisation
     ("equ_histo_image_rect", "gray", IMG, IMG, "lut", {"kind": "equalize_local"},
-     'ブロック単位のヒストグラム平坦化。画像を ``nb x nb``(``nb=2+4*a``)\n個のブロックに分割し(割り切れない辺は幅が 1 画素違うブロックになる)、各ブロックごとに独立して(64 ビンの)ヒストグラム\n平坦化を行う ―― 局所的な照明ムラに対して ``equ_histo_image``(画像全体を\n一括処理)より頑健だが、ブロック境界に段差(ブロックアーティファクト)が\n出ることがある。HALCON の ``equ_histo_image_rect``（Histogram\nlinearization within a rectangluar mask.）に相当。\n\n``a`` がブロック分割数を 2〜6 の範囲で振る。``b`` は未使用。'),
+     'ブロック単位のヒストグラム平坦化。画像を ``nb x nb``(``nb=2+4*a``)\n個のブロックに分割し(割り切れない辺は幅が 1 画素違うブロックになる)、各ブロックごとに独立して(64 ビンの)ヒストグラム\n平坦化を行う ―― 局所的な照明ムラに対して ``equ_histo_image``(画像全体を\n一括処理)より頑健だが、ブロック境界に段差(ブロックアーティファクト)が\n出ることがある。全画素が同じ値のブロックはそのまま残す。HALCON の ``equ_histo_image_rect``（Histogram\nlinearization within a rectangluar mask.）に相当。\n\n``a`` がブロック分割数を 2〜6 の範囲で振る。``b`` は未使用。'),
     # motion blur
     ("simulate_motion", "smoothing", IMG, IMG, "linfilter", {"kind": "motion"},
      '線形の動きぼけ(モーションブラー)をシミュレートする。角度\n``π*a``(0〜180°)方向に長さ ``5+10*b`` 画素の線分カーネルを作り畳み込む(長さは 5・7・…・15 の\n奇数にそろえ、偶数なら 1 足す。画像の位置はずれない)。\nHALCON の ``simulate_motion``（Simulation of (linearly) motion blur.）に\n相当。\n\n``a`` がぶれの方向角を、``b`` がぶれの長さを振る。両方が使われる。'),

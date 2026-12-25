@@ -478,7 +478,8 @@ def _equalize(t, a, b, dev):
     hi_f = hi.view(B, -1)
     clo = torch.gather(cdf, 1, lo_f).view_as(x)
     chi = torch.gather(cdf, 1, hi_f).view_as(x)
-    return clo + frac * (chi - clo)
+    one_value = (flat.amin(1) == flat.amax(1)).view(B, *([1] * (x.dim() - 1)))     # core returns such a picture as it is
+    return torch.where(one_value, x, clo + frac * (chi - clo))
 
 
 # ── 領域(2値)モルフォロジ: conv2d カウント + 閾値で ndimage.binary_* を bit 一致再現 ── #

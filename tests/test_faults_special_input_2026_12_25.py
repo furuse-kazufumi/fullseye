@@ -127,7 +127,7 @@ def test_no_p_light_is_reflected_at_the_reported_brewster_angle(direction):
 
 
 # --- equ_histo_image_rect: every pixel belongs to a block ----------------------------------------------- #
-@pytest.mark.parametrize("shape", [(41, 47), (64, 65), (101, 103), (3, 5)])
+@pytest.mark.parametrize("shape", [(41, 47), (64, 65), (101, 103), (30, 50)])
 @pytest.mark.parametrize("a", [0.0, 0.5, 1.0])
 def test_the_last_rows_and_columns_are_equalised_too(shape, a):
     """A block of low contrast is stretched to the full range; the block at the far corner must be as well."""
@@ -148,3 +148,19 @@ def test_a_rectangle_is_its_own_smallest_rectangle(deg, length, width):
     area, aspect = (float(api.apply(c, n, 0.5, 0.5, on_error="raise")) for n in ("hx_smallest_rect2_xld", "hx_fit_rectangle2_contour"))
     assert area * 101 * 121 == pytest.approx(length * width, rel=1e-6)
     assert aspect == pytest.approx(width / length, rel=1e-6)
+
+
+# --- equalize, equ_histo_image, equ_histo_image_rect: a uniform picture --------------------------------- #
+@pytest.mark.parametrize("name", ["equalize", "equ_histo_image", "equ_histo_image_rect"])
+def test_equalising_a_uniform_picture_returns_it(name):
+    for c in np.linspace(0.0, 1.0, 21):
+        x = np.full((40, 50), c)
+        assert np.array_equal(api.apply(x, name, 0.5, 0.5, on_error="raise"), x), c
+
+
+def test_the_batched_equalize_returns_a_uniform_picture_too():
+    torch = pytest.importorskip("torch")
+    import accel
+    x = torch.stack([torch.full((1, 20, 30), 0.3), torch.linspace(0, 1, 600).view(1, 20, 30)])
+    y = accel._equalize(x, 0.5, 0.5, "cpu")
+    assert torch.equal(y[0], x[0]) and not torch.equal(y[1], x[1])

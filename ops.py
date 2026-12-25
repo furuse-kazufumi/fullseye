@@ -453,7 +453,7 @@ def _scale_clip(v, a, b):
 def _equalize(v, a, b):
     """ヒストグラム均等化（線形化）。HALCON の ``equ_histo_image``（Histogram linearization of images）に相当。
 
-``a``, ``b`` は未使用。``[0,1]`` を 256 ビンに分けたヒストグラムの累積分布関数（CDF）を求め、各画素値をその CDF で置き換えることで、出力のヒストグラムがほぼ一様になるよう引き伸ばす。コントラストが低い（値域が狭い）画像を見やすくするのに使う。全画素が同一値だと CDF が定義できず ``cdf[-1]`` が 0 になり、変換は事実上恒等（変化なし）になる。"""
+``a``, ``b`` は未使用。``[0,1]`` を 256 ビンに分けたヒストグラムの累積分布関数（CDF）を求め、各画素値をその CDF で置き換えることで、出力のヒストグラムがほぼ一様になるよう引き伸ばす。コントラストが低い（値域が狭い）画像を見やすくするのに使う。全画素が同一値の画像には引き伸ばす階調が無いので、そのまま返す。"""
     x = np.asarray(v, np.float64)
     lo = float(np.nanmin(x)) if x.size else 0.0
     hi = float(np.nanmax(x)) if x.size else 1.0
@@ -464,6 +464,8 @@ def _equalize(v, a, b):
         span = (lo, hi) if hi > lo else (lo, lo + 1.0)
     else:
         x = np.clip(x, 0, 1); span = (0.0, 1.0)
+    if x.size and x.min() == x.max():                          # one grey value has no contrast to spread
+        return x.copy()
     hist, edges = np.histogram(x, 256, span)
     cdf = np.cumsum(hist).astype(np.float64); cdf = cdf / cdf[-1] if cdf[-1] > 0 else cdf
     return np.interp(x.ravel(), (edges[:-1] + edges[1:]) / 2, cdf).reshape(x.shape)
