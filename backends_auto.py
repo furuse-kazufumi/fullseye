@@ -1636,8 +1636,9 @@ def _sh_xld(p):
             out = []
             for c in cv["cs"]:
                 if len(c) > 2 * w + 1:
-                    out.append(np.stack([np.convolve(c[:, 0], ker, "same"),
-                                         np.convolve(c[:, 1], ker, "same")], 1))
+                    # The ends are filled with the end point, as in ops._smooth_contours. "same" filled them with
+                    # (0, 0), which pulled both ends of every contour towards the top left corner (until 1.3.3).
+                    out.append(np.stack([np.convolve(np.pad(c[:, i], w, mode="edge"), ker, "valid") for i in (0, 1)], 1))
                 else:
                     out.append(c)
             return {"shape": cv["shape"], "cs": out}
@@ -2118,7 +2119,7 @@ SEED: list[tuple] = [
     ("select_contours_xld", "contour", CON, CON, "xld", {"kind": "select_contours"},
      '既存の輪郭(XLD contour)集合から、点数が閾値(``3+40*a``)以上のものだけ\nを残すフィルタ。HALCON の ``select_contours_xld``（Select XLD contours\naccording to several features.）は面積・円形度など任意の特徴で選別できる\n汎用演算子だが、この代役では点数(長さの代理指標)による足切り 1 種類に\n固定している(近似)。\n\n``a`` が点数のしきい値を振る。``b`` は未使用。'),
     ("smooth_contours_xld", "contour", CON, CON, "xld", {"kind": "smooth_contours"},
-     '輪郭の座標列を移動平均(窓幅 ``2*(1+3*a)+1``)で平滑化する。輪郭の\nギザギザ(画素境界由来のジグザグ)を滑らかにする。HALCON の\n``smooth_contours_xld``（Smooth an XLD contour.）に相当。\n\n``a`` が平滑化窓の幅を振る。``b`` は未使用。点数が窓幅以下の短い輪郭は\n平滑化されずそのまま返る。'),
+     '輪郭の座標列を移動平均(窓幅 ``2*(1+3*a)+1``)で平滑化する。輪郭の\nギザギザ(画素境界由来のジグザグ)を滑らかにする。HALCON の\n``smooth_contours_xld``（Smooth an XLD contour.）に相当。\n\n``a`` が平滑化窓の幅を振る。``b`` は未使用。点数が窓幅以下の短い輪郭は\n平滑化されずそのまま返る。両端は端の点の値で埋めて平均するので、端の点は\n少し内側へ寄るが、輪郭の外へは出ない。'),
     ("gen_region_contour_xld", "contour", CON, REG, "xld", {"kind": "to_region"},
      '輪郭(点列)を画素グリッドにラスタライズしてから、``1+2*a`` 回だけ\n二値膨張して太らせ、連結した領域マスクを作る(細い線のままだと ``region``\nの {0,1} 契約上「線が繋がって見えない」ことがあるための補強)。HALCON の\n``gen_region_contour_xld``（Create a region from an XLD contour.）に相当。\n\n``a`` が膨張の反復回数(=線の太さ)を振る。``b`` は未使用。'),
     ("length_xld", "features", CON, FEA, "xld", {"kind": "length"},

@@ -61,3 +61,27 @@ def test_the_coma_tail_in_a_rendered_picture_points_the_way_the_rays_point(point
     assert tail @ outward > 0.02
     across = tail @ [-outward[1], outward[0]]
     assert abs(across) < 0.25 * (tail @ outward)
+
+
+# --- smooth_contours_xld: the ends stay on the contour ----------------------------------------------- #
+@pytest.mark.parametrize("a", [0.0, 0.5, 1.0])
+def test_smoothing_a_straight_contour_keeps_it_on_its_line(a):
+    line = np.column_stack([np.full(41, 20.0), np.arange(40.0, 81.0)])
+    out = np.asarray(api.apply({"shape": (100, 120), "cs": [line]}, "smooth_contours_xld", a, 0.5, on_error="raise")["cs"][0])
+    assert out.shape == line.shape
+    assert out[:, 0] == pytest.approx(20.0, abs=1e-12)
+    assert out[:, 1].min() >= 40.0 and out[:, 1].max() <= 80.0
+    assert (np.diff(out[:, 1]) > 0).all()
+
+
+def test_smoothing_contours_moves_with_the_contours():
+    t = np.linspace(0.0, 2.5, 60)
+    c = np.column_stack([60 + 20 * np.sin(t), 60 + 20 * np.cos(t)])
+    one, two = (np.asarray(api.apply({"shape": (300, 300), "cs": [p]}, "smooth_contours_xld", 0.5, 0.5,
+                                     on_error="raise")["cs"][0]) for p in (c, c + [40.0, 70.0]))
+    assert two - one == pytest.approx(np.tile([40.0, 70.0], (60, 1)), abs=1e-9)
+
+
+def test_the_blur_of_focus_stack_keeps_a_uniform_picture_uniform():
+    import focus_stack as FS
+    assert FS._gauss(np.full((20, 24, 3), 0.7), 2.0) == pytest.approx(0.7, abs=1e-12)
