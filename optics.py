@@ -2529,6 +2529,23 @@ def _stokes_rel_tol(s) -> float:
     return 1e-9 + 8.0 * max(_input_eps(s) - float(np.finfo(np.float64).eps), 0.0)
 
 
+def _pull_dop_to_one(out, rel, floor=0.0):
+    """Scale ``S1..S3`` of the ``(..., 4)`` float64 array *out* back to DoP 1, in place, where rounding pushed the
+    degree of polarisation above 1 by no more than the relative *rel* (plus the absolute *floor*): the rounding a
+    coarse input or a coarse computation leaves. A larger excess is left as it is (it says the Mueller matrix is not
+    physical). R127 OPT-2/OPT-8: the float64 result of a float32 input was refused by the next call, which judges a
+    float64 array at float64's tolerance."""
+    if out.size == 0:
+        return out
+    s0 = out[..., 0]
+    pol = _stokes_pol_norm(out[..., 1], out[..., 2], out[..., 3])
+    fix = (s0 >= 0) & (pol > s0) & (pol <= s0 * (1.0 + rel) + floor)
+    if np.any(fix):
+        k = np.where(fix, s0 / np.where(fix, pol, 1.0), 1.0)
+        out[..., 1:] *= k[..., None]
+    return out
+
+
 def _input_eps(s) -> float:
     """The machine epsilon of the coarsest float the caller handed over: a numpy array or scalar, a torch tensor
     (its dtype is not a numpy dtype), or a list / tuple of numpy floats (R123_OPEX-4). 0 when nothing says (Python
@@ -2582,6 +2599,10 @@ def mueller_apply(mueller, stokes):
     re-checked, deliberately: an unphysical output is real evidence that
     *mueller* is not a physical Mueller matrix, and swallowing it would hide
     the bug — inspect it with :func:`stokes_analyze`, which will say so.
+    The one exception is rounding: for a float32 (or coarser) input, an output
+    whose degree of polarisation exceeds 1 by no more than the input check
+    allowed is scaled back to 1, so the float64 result can be handed to the
+    next call (R127 OPT-8). A float64 input's result is returned as computed.
 
     Returns a ``(4,)`` float64 Stokes vector.
 
@@ -2623,7 +2644,9 @@ def mueller_apply(mueller, stokes):
     if not np.isfinite(out).all():
         raise ValueError("mueller_apply: the result overflowed float64 (matrix "
                          "norm %g, S0 %g)" % (float(np.abs(m).max()), float(s[0])))
-    return np.ascontiguousarray(out, dtype=np.float64)
+    out = np.ascontiguousarray(out, dtype=np.float64)
+    tol = _stokes_rel_tol(stokes)
+    return _pull_dop_to_one(out, tol) if tol > _stokes_rel_tol(0.0) else out
 
 
 def _mueller_apply_field(m, s, tol=1e-9):
@@ -2659,7 +2682,8 @@ def _mueller_apply_field(m, s, tol=1e-9):
     if not np.isfinite(out).all():
         raise ValueError("mueller_apply: the result overflowed float64 "
                          "(matrix norm %g)" % float(np.abs(m).max()))
-    return np.ascontiguousarray(out, dtype=np.float64)
+    out = np.ascontiguousarray(out, dtype=np.float64)
+    return _pull_dop_to_one(out, tol) if tol > _stokes_rel_tol(0.0) else out
 
 
 def stokes_analyze(stokes):

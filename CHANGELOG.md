@@ -24,6 +24,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   underflow below about 1e-19 and overflow above about 1.8e19, so DoP = 2 was accepted and fully
   polarised light read dop 0 at small intensity, and every fully polarised vector was refused at large
   intensity. The safe range now follows the tensor's precision.
+- The float64 result of a float32 input to `optics.mueller_apply`, and the result of
+  `polar_gpu.mueller_chain_apply`, could carry a degree of polarisation of 1 plus the rounding, which the
+  next call (judging a float64 array at 1e-9) refused: two `mueller_chain_apply` calls in a row with
+  `dtype="float32"` refused about four in ten fully polarised vectors. An output above DoP 1 by no more than
+  the input check allowed is now scaled back to DoP 1; a larger excess is left, as evidence of an
+  unphysical Mueller matrix. A float64 input's `mueller_apply` result is returned as computed.
+- `polar_gpu.mueller_apply_batch` refuses a `rel` that is NaN, infinite or negative (NaN and inf switched the
+  check off), and a `rel` below the tensor's own allowance is raised to it, as before. Float32 tensors of
+  subnormal intensity get four subnormal steps of slack, and a zero-width field returns an empty result
+  (it raised ZeroDivisionError). The field check of `mueller_chain_apply` runs on threads, with the same
+  count.
 
 ## 1.3.1 — 2026-12-21
 
