@@ -40,6 +40,10 @@ version: 1.3.3  # fullseye lib version this note was generated for
 crop_part: cut out the central a-fraction of the image and resample it
 back to HxW -- a genuine zoom-in on the centre. ``b`` is ignored.
 
+``a`` runs from 0.05 to 1; ``a=1`` returns the image as it is. The window is
+centred on the middle of the image also when the sizes are odd and even
+(it may then start between two pixels).
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_geometry ファミリ ガイド](../guides/gallery2d_geometry.md)

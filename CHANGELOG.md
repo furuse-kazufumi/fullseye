@@ -31,6 +31,23 @@ These change the result of ordinary calls, most of them at the default settings.
 - `xpil_find_edges`, `xpil_emboss` and `xpil_contour` filter the outermost pixel too. It showed the original
   photograph as a frame round the result.
 
+### Operators and optics that were wrong on special input
+
+- `pupil_psf` returned the blur of an asymmetric pupil turned by 180 degrees. Symmetric pupils give the same result.
+- `seidel_coefficients` gives the right `petzval_radius` when the image space is not air. It left out that index.
+- A lens whose object space is given as a material (`index_object="water"`) keeps the dispersion of that medium.
+  `with_wavelength`, `chromatic_shift` and traces at another wavelength used its index at the design wavelength.
+- `undistort_points` inverts strong distortion exactly. Ten fixed-point steps left errors of up to several pixels.
+- `fresnel_water_air` gives the Brewster angle for the stated direction: 37 degrees from water to air, not 53.
+- `equ_histo_image_rect` also equalises the last rows and columns when the side is not a multiple of the block count.
+- `hx_smallest_rect2_xld` and `hx_fit_rectangle2_contour` find the exact smallest rectangle. They tried angles 6 degrees
+  apart, which made the area of a slim shape up to 3.6 times too large.
+- `equalize`, `equ_histo_image` and `equ_histo_image_rect` return a uniform picture (or block) unchanged. It came out
+  between 0.5 and 1, jumping with the grey value.
+- `it_crop_part` keeps its window centred when an odd number of pixels is left over, and `a=1` is the whole picture.
+- `hx_move_region` and `hx_rectangle1_domain` no longer lose a pixel to rounding (`a=0.6` on 100 rows moved by 9).
+- `xsk_blob_doh` no longer counts the edge of a bright picture as blobs. Counts on photographs change a little.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances

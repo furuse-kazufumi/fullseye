@@ -41,7 +41,7 @@ version: 1.3.3  # fullseye lib version this note was generated for
 に相当。
 
 ``a``, ``b`` は未使用。局所版(ブロックごとに平坦化)が欲しい場合は
-``equ_histo_image_rect`` を使う。
+``equ_histo_image_rect`` を使う。全画素が同じ値の画像はそのまま返す。
 
 ## 詳しい使い方ガイド
 

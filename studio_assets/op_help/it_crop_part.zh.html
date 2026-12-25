@@ -14,6 +14,8 @@
 <p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>crop_part:截取图像中心 a 比例的部分,再重新采样回 HxW —— 是对中心区域真正的放大。<code style="color:#22d3bf">b</code> 被忽略。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p><code style="color:#22d3bf">a</code> runs from 0.05 to 1; <code style="color:#22d3bf">a=1</code> returns the image as it is. The window is centred on the middle of the image also when the sizes are odd and even (it may then start between two pixels).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

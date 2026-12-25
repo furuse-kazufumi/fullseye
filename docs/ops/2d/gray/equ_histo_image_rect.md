@@ -38,10 +38,10 @@ version: 1.3.3  # fullseye lib version this note was generated for
 ## 使い方
 
 ブロック単位のヒストグラム平坦化。画像を ``nb x nb``(``nb=2+4*a``)
-個のブロックに分割し、各ブロックごとに独立して(64 ビンの)ヒストグラム
+個のブロックに分割し(割り切れない辺は幅が 1 画素違うブロックになる)、各ブロックごとに独立して(64 ビンの)ヒストグラム
 平坦化を行う ―― 局所的な照明ムラに対して ``equ_histo_image``(画像全体を
 一括処理)より頑健だが、ブロック境界に段差(ブロックアーティファクト)が
-出ることがある。HALCON の ``equ_histo_image_rect``（Histogram
+出ることがある。全画素が同じ値のブロックはそのまま残す。HALCON の ``equ_histo_image_rect``（Histogram
 linearization within a rectangluar mask.）に相当。
 
 ``a`` がブロック分割数を 2〜6 の範囲で振る。``b`` は未使用。
