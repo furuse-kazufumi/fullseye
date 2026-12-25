@@ -62,6 +62,7 @@ Merklinger, *Focusing the View Camera*(1993)/ Born & Wolf §1.6(特性行列)/ M
 from __future__ import annotations
 
 import math
+import numbers
 
 import numpy as np
 
@@ -451,8 +452,8 @@ def noncoaxial_system(elements=None, stop: str | int | None = None, object_mm=IN
         if wl == WL_D:
             wl = source["wavelength_um"]
         if index_object == 1.0:
-            index_object = source["index_object"]
-        if (object_mm, wl, index_object) != (source["object_mm"], source["wavelength_um"], source["index_object"]):
+            index_object = RT._object_medium(source)
+        if (object_mm, wl) != (source["object_mm"], source["wavelength_um"]) or index_object != RT._object_medium(source):
             # 変更後の入射瞳と焦点を使う / Launch and focus must use the effective object and media.
             source = RT._freeze_solves(source)
             surfaces = []
@@ -516,6 +517,8 @@ def noncoaxial_system(elements=None, stop: str | int | None = None, object_mm=IN
             "image_tilt": it, "object_tilt": ot, "source": source,
             "elements": None if source is not None else [dict(e) if isinstance(e, dict) else e for e in elements],
             "stop_arg": stop_arg, "image_mm_arg": image_arg, "index_object_arg": index_arg}
+    if not isinstance(index_object, numbers.Real):
+        sysd["index_object_medium"] = index_object                # its dispersion, for a trace at another wavelength
     _media(sysd)                                              # validates that every refracting surface has a medium
     if sysd["image_mm"] is None and recs[-1]["t"] is None:
         sysd["image_mm"] = _default_image(sysd)

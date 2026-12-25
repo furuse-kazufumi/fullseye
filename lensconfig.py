@@ -163,7 +163,7 @@ def _resolve(system, k, op, pickup_conflicts=None):
         if aps:
             lens[int(stop)]["ap"] = min(aps)
     try:
-        out = RT.lens_system(lens, stop=stop, index_object=system["index_object"],
+        out = RT.lens_system(lens, stop=stop, index_object=RT._object_medium(system),
                              vignetting=system.get("vignetting"), **kw)
     except ValueError as e:
         raise ValueError("%s: configuration %d cannot be built: %s" % (op, k, e)) from None

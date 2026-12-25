@@ -42,7 +42,7 @@ def _finite(value, name, nonneg=False, positive=False):
 
 def _rebuild(system, surfaces):
     return RT.lens_system(surfaces, stop=system["stop"], object_mm=system["object_mm"],
-                          wavelength_um=system["wavelength_um"], index_object=system["index_object"],
+                          wavelength_um=system["wavelength_um"], index_object=RT._object_medium(system),
                           image_mm=system["image_mm"], field=system["field"],
                           aim=system.get("aim", "paraxial"), vignetting=system.get("vignetting"),
                           **RT._system_extras(system))

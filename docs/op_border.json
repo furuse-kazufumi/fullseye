@@ -2802,15 +2802,15 @@
     "pad": 12,
     "tol": 1e-09,
     "scores": {
-      "constant0": 0.13797202100425593,
-      "edge": 0.13797202100425593,
-      "reflect": 0.13797202100425593,
-      "symmetric": 0.13797202100425593,
-      "wrap": 0.13797202100425593
+      "constant0": 0.13797202100425515,
+      "edge": 0.13797202100425515,
+      "reflect": 0.13797202100425515,
+      "symmetric": 0.13797202100425515,
+      "wrap": 0.13797202100425515
     },
     "status": "undetermined",
     "closest": "constant0",
-    "closest_diff": 0.13797202100425593
+    "closest_diff": 0.13797202100425515
   },
   {
     "op": "it_crop_rectangle1",
@@ -4022,16 +4022,16 @@
     "pad": 12,
     "tol": 1e-09,
     "scores": {
-      "constant0": 0.9499999999999998,
-      "edge": 0.23692565372949692,
-      "reflect": 0.12797228785302472,
+      "constant0": 0.431818181818182,
+      "edge": 0.2514863234904893,
+      "reflect": 0.08271680722083086,
       "symmetric": 0.0,
-      "wrap": 0.8999999999999998
+      "wrap": 0.1883191119173559
     },
     "status": "determined",
     "border": "symmetric",
     "border_ja": "端画素を重複させて折り返す (d c b a | a b c d)",
-    "second_best_diff": 0.12797228785302472
+    "second_best_diff": 0.08271680722083086
   },
   {
     "op": "sin_image",
@@ -4244,16 +4244,16 @@
     "pad": 12,
     "tol": 1e-09,
     "scores": {
-      "constant0": 0.8894189151552695,
-      "edge": 0.7068941347551599,
-      "reflect": 0.42150589758014856,
-      "symmetric": 1.4432899320127035e-15,
-      "wrap": 0.9277701056088894
+      "constant0": 0.9970728251731275,
+      "edge": 0.6973862999457678,
+      "reflect": 0.4212738991791909,
+      "symmetric": 2.220446049250313e-15,
+      "wrap": 0.8945085047313454
     },
     "status": "determined",
     "border": "symmetric",
     "border_ja": "端画素を重複させて折り返す (d c b a | a b c d)",
-    "second_best_diff": 0.42150589758014856
+    "second_best_diff": 0.4212738991791909
   },
   {
     "op": "sk_hessian",
@@ -4261,14 +4261,14 @@
     "tol": 1e-09,
     "scores": {
       "constant0": 1.0,
-      "edge": 0.9999999999999976,
-      "reflect": 1.0,
-      "symmetric": 0.9999999991816632,
-      "wrap": 1.0
+      "edge": 0.6754095206720544,
+      "reflect": 0.6754094680725088,
+      "symmetric": 0.8207192172810637,
+      "wrap": 0.9855545338220475
     },
     "status": "undetermined",
-    "closest": "symmetric",
-    "closest_diff": 0.9999999991816632
+    "closest": "reflect",
+    "closest_diff": 0.6754094680725088
   },
   {
     "op": "sk_hessian_det",
@@ -5306,15 +5306,19 @@
     "pad": 12,
     "tol": 1e-09,
     "scores": {
-      "constant0": 0.9529411764705882,
-      "edge": 0.9137254901960784,
-      "reflect": 0.9137254901960784,
-      "symmetric": 0.9137254901960784,
-      "wrap": 0.9137254901960784
+      "constant0": 1.0,
+      "edge": 0.0,
+      "reflect": 0.7686274509803921,
+      "symmetric": 0.0,
+      "wrap": 0.9411764705882353
     },
-    "status": "undetermined",
-    "closest": "edge",
-    "closest_diff": 0.9137254901960784
+    "status": "ambiguous",
+    "second_best_diff": 0.0,
+    "candidates": [
+      "edge",
+      "symmetric"
+    ],
+    "best_guess": "edge"
   },
   {
     "op": "xpil_contrast",
@@ -5373,30 +5377,38 @@
     "pad": 12,
     "tol": 1e-09,
     "scores": {
-      "constant0": 0.5019607843137255,
-      "edge": 0.48235294117647054,
-      "reflect": 0.48235294117647054,
-      "symmetric": 0.48235294117647054,
-      "wrap": 0.48235294117647054
+      "constant0": 0.8862745098039215,
+      "edge": 0.0,
+      "reflect": 0.9098039215686274,
+      "symmetric": 0.0,
+      "wrap": 0.6862745098039216
     },
-    "status": "undetermined",
-    "closest": "edge",
-    "closest_diff": 0.48235294117647054
+    "status": "ambiguous",
+    "second_best_diff": 0.0,
+    "candidates": [
+      "edge",
+      "symmetric"
+    ],
+    "best_guess": "edge"
   },
   {
     "op": "xpil_find_edges",
     "pad": 12,
     "tol": 1e-09,
     "scores": {
-      "constant0": 0.7254901960784313,
-      "edge": 0.9098039215686274,
-      "reflect": 0.9098039215686274,
-      "symmetric": 0.9098039215686274,
-      "wrap": 0.9098039215686274
+      "constant0": 1.0,
+      "edge": 0.0,
+      "reflect": 0.8666666666666667,
+      "symmetric": 0.0,
+      "wrap": 0.9411764705882353
     },
-    "status": "undetermined",
-    "closest": "constant0",
-    "closest_diff": 0.7254901960784313
+    "status": "ambiguous",
+    "second_best_diff": 0.0,
+    "candidates": [
+      "edge",
+      "symmetric"
+    ],
+    "best_guess": "edge"
   },
   {
     "op": "xpil_mode_filter",
@@ -5953,15 +5965,15 @@
     "pad": 12,
     "tol": 1e-09,
     "scores": {
-      "constant0": 0.05805949151307177,
-      "edge": 0.9327233890203759,
-      "reflect": 0.933331150656287,
-      "symmetric": 0.9451946990120677,
-      "wrap": 0.965049877801383
+      "constant0": 0.946543241875,
+      "edge": 0.47061949823363997,
+      "reflect": 0.7617800804259831,
+      "symmetric": 4.6093924669365904e-06,
+      "wrap": 0.7748639607631476
     },
     "status": "undetermined",
-    "closest": "constant0",
-    "closest_diff": 0.05805949151307177
+    "closest": "symmetric",
+    "closest_diff": 4.6093924669365904e-06
   },
   {
     "op": "xsk_sato",
@@ -6013,15 +6025,15 @@
     "pad": 12,
     "tol": 1e-09,
     "scores": {
-      "constant0": 0.7357754285986727,
-      "edge": 0.5882529473055984,
-      "reflect": 0.5620513609973844,
-      "symmetric": 0.5722677364110674,
-      "wrap": 0.5676764328883495
+      "constant0": 0.5726216588476978,
+      "edge": 0.11393066217371617,
+      "reflect": 0.06616685826083585,
+      "symmetric": 0.0002329177214570599,
+      "wrap": 0.3329808166706928
     },
     "status": "undetermined",
-    "closest": "reflect",
-    "closest_diff": 0.5620513609973844
+    "closest": "symmetric",
+    "closest_diff": 0.0002329177214570599
   },
   {
     "op": "xsp_dct",
@@ -6155,15 +6167,15 @@
     "pad": 12,
     "tol": 1e-09,
     "scores": {
-      "constant0": 0.48835209846704963,
-      "edge": 0.539105667318031,
-      "reflect": 0.34702602274932304,
-      "symmetric": 0.34592526345856606,
-      "wrap": 0.28837155637444634
+      "constant0": 0.4929258678860709,
+      "edge": 0.23717706699506147,
+      "reflect": 0.1011723123326595,
+      "symmetric": 0.00446761063330714,
+      "wrap": 0.09759204145333428
     },
     "status": "undetermined",
-    "closest": "wrap",
-    "closest_diff": 0.28837155637444634
+    "closest": "symmetric",
+    "closest_diff": 0.00446761063330714
   },
   {
     "op": "xwt_directional_detail",

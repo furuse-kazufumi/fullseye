@@ -431,7 +431,7 @@ def test_p10_compass_direction_matches_exact_integer_arithmetic_and_ignores_offs
     if name == "kirsch_dir":
         ks = BA._KIRSCH
     else:
-        ks = ([np.rot90(BA._ROBINSON[0], i) for i in range(4)] + [np.rot90(BA._ROBINSON[1], i) for i in range(4)])
+        ks = [np.rot90(BA._ROBINSON[j], i) for i in range(4) for j in (0, 1)]      # 45 度ずつ回る順(2026-12-25)
     assert len(ks) == 8
     resp = np.stack([ndimage.convolve(q, k.astype(np.int64)) for k in ks])     # 整数で厳密
     ref = np.argmax(resp == resp.max(0), 0) / 7.0

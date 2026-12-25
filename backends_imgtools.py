@@ -107,16 +107,21 @@ def it_add_image_border(v, a, b):
 
 def it_crop_part(v, a, b):
     """crop_part: cut out the central a-fraction of the image and resample it
-    back to HxW -- a genuine zoom-in on the centre. ``b`` is ignored."""
+    back to HxW -- a genuine zoom-in on the centre. ``b`` is ignored.
+
+    ``a`` runs from 0.05 to 1; ``a=1`` returns the image as it is. The window is
+    centred on the middle of the image also when the sizes are odd and even
+    (it may then start between two pixels)."""
     x = _img(v)
     H, W = x.shape[:2]
-    frac = float(np.clip(a, 0.05, 0.95))
+    frac = float(np.clip(a, 0.05, 1.0))
     ch = max(1, int(round(H * frac)))
     cw = max(1, int(round(W * frac)))
-    r0 = (H - ch) // 2
-    c0 = (W - cw) // 2
-    crop = x[r0:r0 + ch, c0:c0 + cw]
-    return np.clip(_resize(crop, H, W), 0.0, 1.0)
+    if (ch, cw) == (H, W):
+        return x
+    rr, cc = ((n - 1) / 2.0 + np.linspace(-(m - 1) / 2.0, (m - 1) / 2.0, n) for n, m in ((H, ch), (W, cw)))
+    R, C = np.meshgrid(rr, cc, indexing="ij")
+    return np.clip(ndimage.map_coordinates(x, [R, C], order=1, mode="nearest"), 0.0, 1.0)
 
 
 def it_crop_rectangle1(v, a, b):

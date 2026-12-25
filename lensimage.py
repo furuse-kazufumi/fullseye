@@ -8,7 +8,7 @@ generate defect images for AI training"* — by turning a prescription into the
 **picture a sensor behind that lens would record**:
 
 * :func:`psf_from_opd` — the diffraction PSF of the real, aberrated pupil: the
-  pupil function ``P = mask · exp(i 2π W)`` is built from the ray-traced OPD
+  pupil function ``P = mask · exp(-i 2π W)`` is built from the ray-traced OPD
   (``raytrace.opd_samples``, *W* in waves), zero-padded and Fourier transformed
   (incoherent imaging: ``PSF = |FFT(P)|²``). The sample spacing in the image
   plane is ``λ·F#/oversample`` with the working f-number ``1/(2·NA_image)``
@@ -211,7 +211,9 @@ def _psf_core(system, field=None, size=None, wavelength_um=None, oversample=4):
     para = RT._para_at(system, wl)                       # 2026-10-15: the f-number at the PSF's wavelength
     fno = _working_fno(para)
     dx_um = wl * fno * (size - 1) / M                     # image-plane sample spacing
-    P = mask * np.exp(2j * math.pi * W)
+    # W is the longer path (raytrace.opd_samples), so a point at rho carries the phase -2 pi W under numpy's
+    # forward FFT. With +2 pi W the PSF was mirrored through its centre: coma pointed the wrong way (until 1.3.3).
+    P = mask * np.exp(-2j * math.pi * W)
     pad = np.zeros((M, M), np.complex128)
     pad[:size, :size] = P
     psf = np.abs(np.fft.fftshift(np.fft.fft2(pad))) ** 2
@@ -560,7 +562,9 @@ def _lens_model(system, shape, pitch, zones, fov, size, oversample, illumination
             if r > 1e-12:
                 from scipy import ndimage
                 ang = math.degrees(math.atan2(dx, dy))
-                k = ndimage.rotate(base, -ang, reshape=False, order=1, mode="constant", cval=0.0)
+                # +ang turns +y (rows) towards (dy, dx). It was -ang until 1.3.3: left and right were swapped,
+                # so at 45 degrees the blur lay across the radial direction.
+                k = ndimage.rotate(base, ang, reshape=False, order=1, mode="constant", cval=0.0)
                 k = np.clip(k, 0.0, None)
                 k /= k.sum()
             else:

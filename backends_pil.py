@@ -28,7 +28,8 @@ DOCS = {
     "xpil_emboss": (
         "Pillow のエンボス（浮き彫り）フィルタ。``PIL.ImageFilter.EMBOSS`` の固定"
         "3x3 カーネルを掛ける（斜め方向の勾配を検出し、平坦部を中間グレーに"
-        "落とす古典的な NPR フィルタ）。\n\n"
+        "落とす古典的な NPR フィルタ）。画像の外は端の画素を複製して計算する"
+        "（1.3.3 までは最外周 1 画素に入力値がそのまま残っていた）。\n\n"
         "a, b は未使用（Pillow の ``ImageFilter.EMBOSS`` はパラメータを持たない"
         "固定カーネル）。"
     ),
@@ -43,8 +44,8 @@ DOCS = {
         "つまり段差の「暗い側」に 1 画素幅の黒線が乗り、明るい側は白のまま"
         "（``xpil_find_edges`` は同じカーネルで offset 0 なので両側が明るく出る）。\n\n"
         "入力は [0,1] に clip して ``*255`` の切り捨てで 8 ビットの L 画像にし、"
-        "出力を ``/255`` で [0,1] に戻す（1/255 の量子化が入る）。画像の最外周"
-        "1 画素は Pillow がフィルタせず入力値のまま返す。0 サイズの画像は"
+        "出力を ``/255`` で [0,1] に戻す（1/255 の量子化が入る）。画像の外は"
+        "端の画素を複製して計算する（1.3.3 までは最外周 1 画素に入力値がそのまま残っていた）。0 サイズの画像は"
         "ValueError で拒否され、fail-soft で入力のクリップ版に落ちる（台帳に記録）。"
         "ノイズにも反応するので、前段に ``xpil_smooth_more`` や ``median`` を置くと"
         "線が整理される。線を領域として使うなら ``invert`` で黒線側を明るくして"
@@ -54,7 +55,8 @@ DOCS = {
         "Pillow のエッジ検出フィルタ。``PIL.ImageFilter.FIND_EDGES`` の固定"
         "カーネル（ラプラシアン系）でエッジを強調する。\n\n"
         "a, b は未使用（固定カーネル）。``xpil_contour`` と似た系統だが係数が"
-        "異なり、輪郭より生のエッジ強度に近い出力になる。"
+        "異なり、輪郭より生のエッジ強度に近い出力になる。画像の外は端の画素を複製して"
+        "計算する（1.3.3 までは最外周 1 画素に入力値がそのまま残っていた）。"
     ),
     "xpil_edge_enhance": (
         "Pillow のエッジ強調フィルタ（強め）。``PIL.ImageFilter.EDGE_ENHANCE_MORE``"
@@ -159,10 +161,22 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
     def _filt(flt):
         return lambda v, a, b: _arr(_im(v).filter(flt))
 
+    def _filt_whole(flt):
+        """A 3x3 kernel over the whole picture.
+
+        Pillow does not filter the outermost pixel; it copies the input there. For kernels whose answer is not a
+        picture (an edge strength, a relief) that left a frame of the photograph round the result (until 1.3.3).
+        The border is repeated by one pixel first and cut off again."""
+        def run(v, a, b):
+            im = _im(v)                                       # refuses an empty picture
+            wide = Image.fromarray(np.pad(np.asarray(im), 1, mode="edge"), "L")
+            return _arr(wide.filter(flt))[1:-1, 1:-1]
+        return run
+
     defs = [
-        ("xpil_emboss", "artistic", "", IMAGE, IMAGE, _filt(ImageFilter.EMBOSS)),
-        ("xpil_contour", "edges", "", IMAGE, IMAGE, _filt(ImageFilter.CONTOUR)),
-        ("xpil_find_edges", "edges", "", IMAGE, IMAGE, _filt(ImageFilter.FIND_EDGES)),
+        ("xpil_emboss", "artistic", "", IMAGE, IMAGE, _filt_whole(ImageFilter.EMBOSS)),
+        ("xpil_contour", "edges", "", IMAGE, IMAGE, _filt_whole(ImageFilter.CONTOUR)),
+        ("xpil_find_edges", "edges", "", IMAGE, IMAGE, _filt_whole(ImageFilter.FIND_EDGES)),
         ("xpil_edge_enhance", "gray", "", IMAGE, IMAGE, _filt(ImageFilter.EDGE_ENHANCE_MORE)),
         ("xpil_smooth_more", "smoothing", "", IMAGE, IMAGE, _filt(ImageFilter.SMOOTH_MORE)),
         ("xpil_detail", "gray", "", IMAGE, IMAGE, _filt(ImageFilter.DETAIL)),

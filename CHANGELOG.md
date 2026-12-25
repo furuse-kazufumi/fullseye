@@ -59,6 +59,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `sk_nlm`, `sk_tv_bregman`: shape of the result for a 1 x 31 image | (31,) | (1, 31) |
 | `sk_tv_bregman` on a constant image of 0.5, 1 x 31 | values from 0 to 1, or NaN, by the process | 0.5 |
 | `sk_gabor` on images smaller than its kernel | another answer in another process, by up to 0.88 | one answer |
+| `sk_gabor` on a uniform image | 1 everywhere | 0 |
+| `sk_hessian` where there is no line | 1 | 0 |
+| `simulate_motion` at `b = 0.5`: length of the blur, and shift of the image | 10 pixels, up to 1 pixel | 11 pixels, none |
+| `hx_gen_ellipse`, `hx_gen_rectangle2`: half widths, as a share of the frame | 5 to 25 % | 10 to 50 % |
+| `robinson_dir`: order of the eight directions | four straight ones, then four diagonal ones | round the compass in steps of 45 degrees |
+| `psf_from_opd` for an asymmetric blur such as coma | mirrored through its centre | on the side of the traced rays |
+| `smooth_contours_xld`: ends of a contour | pulled towards the top left corner | in place |
+| `xpil_find_edges`, `xpil_emboss`, `xpil_contour`: outermost pixel | the input image | the filter's result |
 
 The order in which `r2_sort_region` ranks equal areas changed as well.
 
@@ -222,11 +230,64 @@ The order in which `r2_sort_region` ranks equal areas changed as well.
 - scikit-image's `denoise_nl_means` drops an axis of length 1, so a 1 x 31 image came back with shape (31,)
   and a 1 x 1 image with shape (). The result is now reshaped to the input's shape; the values are unchanged.
 
+### Operators and optics that were wrong on ordinary input
+
+These change the result of ordinary calls, most of them at the default settings.
+
+- The point spread function of a lens (`psf_from_opd` in `lensimage`) is no longer mirrored through its centre.
+  Asymmetric blur such as coma pointed the opposite way to the traced rays. `render_through_lens` also turned the
+  blur of each zone the wrong way round (left and right swapped); it now lies along the radius in every corner of
+  the picture. Symmetric blur and the MTF do not change.
+- `smooth_contours_xld` no longer pulls both ends of a contour towards the top left corner of the picture. The end
+  point is repeated outside the contour, as `smooth_contours` does. The blur in `focus_stack` had the same fault
+  at the border of the picture.
+- `simulate_motion` no longer moves the picture by up to one pixel. The length of the blur is odd now: 10 pixels,
+  the default, becomes 11.
+- `sk_hessian` gives 0 where there is no line. It gave 1 there and nearly 0 on the line, so the picture looked
+  inverted; a uniform picture gave 1 everywhere.
+- `hx_gen_ellipse` and `hx_gen_rectangle2` draw the half widths their descriptions state (10 to 50 % of the
+  frame). Both shapes had half that size.
+- `robinson_dir` numbers the directions round the compass in steps of 45 degrees, as `kirsch_dir` does. The four
+  diagonal directions used to follow after the four straight ones.
+- `xsp_wiener` and `xsk_richardson_lucy` mirror the picture at its border. The libraries fill the outside with
+  black, which darkened the border or left bands along it. `xsp_wiener` returns a uniform picture unchanged.
+- `xpil_find_edges`, `xpil_emboss` and `xpil_contour` filter the outermost pixel too. It showed the original
+  photograph as a frame round the result.
+
+### Operators and optics that were wrong on special input
+
+- `pupil_psf` returned the blur of an asymmetric pupil turned by 180 degrees. Symmetric pupils give the same result.
+- `seidel_coefficients` gives the right `petzval_radius` when the image space is not air. It left out that index.
+- A lens whose object space is given as a material (`index_object="water"`) keeps the dispersion of that medium.
+  `with_wavelength`, `chromatic_shift` and traces at another wavelength used its index at the design wavelength.
+- `undistort_points` inverts strong distortion exactly. Ten fixed-point steps left errors of up to several pixels.
+- `fresnel_water_air` gives the Brewster angle for the stated direction: 37 degrees from water to air, not 53.
+- `equ_histo_image_rect` also equalises the last rows and columns when the side is not a multiple of the block count.
+- `hx_smallest_rect2_xld` and `hx_fit_rectangle2_contour` find the exact smallest rectangle. They tried angles 6 degrees
+  apart, which made the area of a slim shape up to 3.6 times too large.
+- `equalize`, `equ_histo_image` and `equ_histo_image_rect` return a uniform picture (or block) unchanged. It came out
+  between 0.5 and 1, jumping with the grey value.
+- `it_crop_part` keeps its window centred when an odd number of pixels is left over, and `a=1` is the whole picture.
+- `hx_move_region` and `hx_rectangle1_domain` no longer lose a pixel to rounding (`a=0.6` on 100 rows moved by 9).
+- `xsk_blob_doh` no longer counts the edge of a bright picture as blobs. Counts on photographs change a little.
+
+### Descriptions corrected, and correct input that was refused
+
+- The wavefront, point spread and MTF functions accept image-space telecentric lenses.
+- Each catalogue glass is accepted over its own published range. N-BK7 now works up to 2.5 um. Flint glasses are
+  refused below their data (N-SF11 below 0.37 um), where they gave a value before.
+- `xsp_cspline_smooth` smooths small pictures, and `xsk_orb_count` gives 0 when nothing is found. Both raised with
+  `on_error="raise"`.
+- The descriptions of `r3_region_features`, `local_thickness`, `asin_image`, `acos_image`, `atan_image`,
+  `hx_radial_distort_contour` and `tan_image` match what the functions do. Their results are unchanged.
+
 ### `sk_gabor`: the same answer every time on a very small image
 
 - On an image much smaller than the filter's kernel (a side of 1 to about 9 pixels) the same call could give
   another answer in another process, by up to 0.88 on a 2 x 2 image. The mirrored border is now laid out before
-  the filter runs. Larger images give the same result as in 1.3.3, bit for bit.
+  the filter runs. This changes nothing on larger images.
+- An even brightness has no response any more. The kernel's sum was not quite zero, and on a plain image the
+  normalisation raised that small remainder to full strength. Very smooth images change visibly, others little.
 
 ### `sk_tv_bregman`: an image one pixel wide or high
 

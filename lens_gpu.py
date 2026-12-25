@@ -102,7 +102,7 @@ def index_array(medium, wl_um):
             raise ValueError("%s index is below 1 or non-finite in this band" % rec["name"])
         return n
     if isinstance(medium, dict) and "sellmeier" in medium:
-        lo, hi = RT._SELLMEIER_RANGE
+        lo, hi = RT._sellmeier_range(medium)
         if np.any(wl < lo) or np.any(wl > hi):
             raise ValueError("wavelengths %.4g-%.4g um leave the Sellmeier fit range %s" % (wl.min(), wl.max(), (lo, hi)))
         coef = medium["sellmeier"]
@@ -242,7 +242,7 @@ def _index_rows(system, wl, offsets, tens):
     S = len(surf)
     table = np.zeros((wl.size, S + 1))
     gain = np.zeros((wl.size, S + 1))
-    table[:, 0] = system["index_object"]
+    table[:, 0] = [RT._object_index(system, float(w)) for w in np.ravel(wl)]
     for i, s in enumerate(surf):
         if _keeps_medium(s):
             table[:, i + 1] = table[:, i]
@@ -860,7 +860,7 @@ def launch_batch(lens, px, py, field, para, pupil_fill=1.0):
     ep_r = para["ep_radius"][..., None]
     X = px * ep_r * pupil_fill
     Y = py * ep_r * pupil_fill
-    n0 = float(sysd["index_object"])
+    n0 = float(sysd["index_object"]) if "index_object_medium" not in sysd else lens.n_u[..., 0][..., None]
     if obj == INF:
         th = math.radians(field)
         Dy, Dz = math.sin(th), math.cos(th)
@@ -1185,12 +1185,14 @@ def opd_batch(lens, field=None, size=64, image_mm=None):
     s1, s2 = -b - sq, -b + sq
     z1, z2 = Pz + s1 * Dz, Pz + s2 * Dz
     s = torch.where((z1 - z_xp).abs() <= (z2 - z_xp).abs(), s1, s2)
+    far = torch.isinf(Rref)                                        # 像側テレセントリック: 半径無限大の極限(raytrace.opd_samples と同じ)
+    s, ok = torch.where(far, -b, s), ok | far
     opl_ref = tr["opl_last"] + tr["opl0"] + tr["n_image"] * s
     valid = tr["valid"] & ok
     w = (opl_ref[..., -1:] - opl_ref) / (wl * 1e-3)
     w = w.masked_fill(~valid, float("nan"))
     return {"px": px, "py": py, "opd": w[..., :-1], "valid": valid[..., :-1] & inside, "para": para,
-            "degenerate": ~torch.isfinite(Rref[..., 0]) | (Rref[..., 0] < 1e-9) | tr["failed"]}
+            "degenerate": torch.isnan(Rref[..., 0]) | (Rref[..., 0] < 1e-9) | tr["failed"]}
 
 
 def _working_fno(para):

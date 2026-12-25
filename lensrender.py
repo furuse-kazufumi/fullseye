@@ -141,7 +141,7 @@ def _wavelength(system, wavelength_um, op):
 def _with_object(system, object_mm):
     """The same prescription with another object distance (``raytrace.with_wavelength`` is the model)."""
     return RT.lens_system([dict(s) for s in system["surfaces"]], stop=system["stop"], object_mm=object_mm,
-                          wavelength_um=system["wavelength_um"], index_object=system["index_object"],
+                          wavelength_um=system["wavelength_um"], index_object=RT._object_medium(system),
                           image_mm=system["image_mm"], field=system["field"], aim=system.get("aim", "paraxial"),
                           vignetting=system.get("vignetting"))
 
@@ -168,7 +168,7 @@ def _geometry(system, wl, defocus_mm=0.0, focus_mm=None, op="lensrender"):
             dirn = -dirn
         if s["t"] is not None:
             z = z + dirn * s["t"]
-    n_obj = float(system["index_object"])
+    n_obj = RT._object_index(system, wl)
     nb, na = [], []
     n_before = n_obj
     for s in surf:
