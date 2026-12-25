@@ -164,3 +164,29 @@ def test_the_batched_equalize_returns_a_uniform_picture_too():
     x = torch.stack([torch.full((1, 20, 30), 0.3), torch.linspace(0, 1, 600).view(1, 20, 30)])
     y = accel._equalize(x, 0.5, 0.5, "cpu")
     assert torch.equal(y[0], x[0]) and not torch.equal(y[1], x[1])
+
+
+# --- it_crop_part: the middle stays the middle, and 1 is the whole picture ------------------------------- #
+def _crop_backends():
+    import backends_imgtools
+    out = [("numpy", lambda x, a: np.asarray(backends_imgtools.it_crop_part(x, a, 0.5)))]
+    try:
+        import torch
+
+        import accel
+    except ImportError:
+        return out
+    return out + [("torch", lambda x, a: accel._crop_part(torch.as_tensor(x[None, None]), a, 0.5, "cpu").numpy()[0, 0])]
+
+
+@pytest.mark.parametrize("shape", [(40, 41), (41, 40), (63, 64)])
+def test_crop_part_keeps_the_symmetry_of_the_picture(shape):
+    r, c = (np.arange(n) - (n - 1) / 2.0 for n in shape)
+    x = np.exp(-(r[:, None] / 9.0) ** 2 - (c[None, :] / 9.0) ** 2)
+    runs = _crop_backends()
+    assert len(runs) >= 1
+    for name, f in runs:
+        for a in (0.3, 0.5, 0.77, 0.9):
+            y = f(x, a)
+            assert y == pytest.approx(y[::-1, ::-1], abs=1e-9), (name, a)
+        assert np.array_equal(f(x, 1.0), x), name

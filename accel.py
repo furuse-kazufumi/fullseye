@@ -877,10 +877,14 @@ def _resize_bl(crop, H, W):
 
 def _crop_part(t, a, b, dev):
     H, W = t.shape[2], t.shape[3]
-    frac = float(np.clip(a, 0.05, 0.95))
+    frac = float(np.clip(a, 0.05, 1.0))
     ch, cw = max(1, int(round(H * frac))), max(1, int(round(W * frac)))
-    r0, c0 = (H - ch) // 2, (W - cw) // 2
-    return _resize_bl(t[:, :, r0:r0 + ch, c0:c0 + cw], H, W)
+    if (ch, cw) == (H, W):
+        return t
+    # core と同じ格子: 窓は画像の中心に置く(半画素から始まってよい)
+    gy, gx = (torch.linspace(-1.0, 1.0, n, dtype=t.dtype, device=t.device) * ((m - 1) / max(n - 1, 1)) for n, m in ((H, ch), (W, cw)))
+    grid = torch.stack(torch.meshgrid(gy, gx, indexing="ij")[::-1], -1)[None].expand(t.shape[0], -1, -1, -1)
+    return F.grid_sample(t, grid, mode="bilinear", padding_mode="border", align_corners=True)
 
 
 def _crop_rectangle1(t, a, b, dev):
