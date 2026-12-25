@@ -727,6 +727,27 @@ def _run(ctx, rows):
     return table, vec
 
 
+def _image_lost(ctx, rows):
+    """瞳全体を見る行のどれかで、主光線のほかの光線が全部欠けたか(重み 0 の行は数えない)。
+
+    Whether a weighted row that samples a whole pupil has lost every ray but the chief ray. Partial vignetting does not
+    count. ``WFRMS`` needs no test: with fewer than 3 valid samples it raises.
+    """
+    for r in rows:
+        a = r["args"]
+        if not r["weight"] or r["op"] not in ("RSCE", "RSCH", "RSAN", "TRAN", "OPDW"):
+            continue
+        px, py = RT._pupil_grid(a["rings"])
+        if r["op"] == "OPDW":
+            _w, valid = _opd_points(ctx.system, ctx.fields[a["field"]], ctx.wls[a["wavelength"]],
+                                    px * a["pupil_fill"], py * a["pupil_fill"])
+        else:
+            valid = ctx.bundle(a["field"], a["wavelength"], a["rings"], a["pupil_fill"])["valid"]
+        if LO._only_chief_left(valid, px, py):
+            return True
+    return False
+
+
 def _unpack(system, operands, fields, wavelengths, field_weights, wavelength_weights):
     if system is None:
         system = RT.lens_system()
@@ -1013,7 +1034,7 @@ def _candidates(glass_candidates, gvars):
     return out
 
 
-def _lm(system, varlist, resid, bounds, iterations, lam, tolerance, ap_scales, judge=True):
+def _lm(system, varlist, resid, bounds, iterations, lam, tolerance, ap_scales, image_lost, judge=True):
     """lensopt と同じ境界処理・差分刻み・収束の判定を使う。 / Levenberg–Marquardt with lensopt's bounds, probe steps and convergence test.
 
     *judge* = False: 状態を使わない硝材の試行で、収束の判定を省く / skips the convergence test for glass trials, whose status is unused.
@@ -1021,8 +1042,9 @@ def _lm(system, varlist, resid, bounds, iterations, lam, tolerance, ap_scales, j
     if not varlist:
         r = resid(system)
         m = float(np.dot(r, r))
-        return {"system": system, "merit": m, "history": [m], "iterations": 0, "converged": True, "status": "converged",
-                "rejected": 0, "lam": lam}
+        lost = judge and image_lost(system)
+        return {"system": system, "merit": m, "history": [m], "iterations": 0, "converged": not lost,
+                "status": "stalled" if lost else "converged", "rejected": 0, "lam": lam}
     x = np.array([LO._get(system, v) for v in varlist], dtype=np.float64)
     lower, upper = LO._variable_limits(varlist, bounds)
     cur = LO._rebuild(system, x, varlist, bounds)            # the start obeys the bounds too
@@ -1107,7 +1129,8 @@ def _lm(system, varlist, resid, bounds, iterations, lam, tolerance, ap_scales, j
             if accepted:                                     # J はまだ 1 つ前の点の物 / J still belongs to the point before
                 J = jacobian()
             if LO._no_single_gain(J, r, merit, x, lower, upper, tolerance, probe_step,
-                                  lambda x_now: resid(LO._rebuild(cur, x_now, varlist, bounds))):
+                                  lambda x_now: resid(LO._rebuild(cur, x_now, varlist, bounds)),
+                                  lambda: image_lost(cur)):
                 status = "converged"
         except (ValueError, FloatingPointError):
             pass
@@ -1135,6 +1158,7 @@ def optimize_lens_operands(system=None, operands=None, variables: str | dict | I
     and the run stops after two small gains in a row or two iterations without an accepted step.
     ``status="converged"`` then means the same as in ``optimize_lens``: no variable alone still lowers the merit by
     *tolerance* of its value or more within its limits (glass variables are not tested); otherwise ``"stalled"``.
+    A pupil row whose field has lost every ray but the chief ray also gives ``"stalled"``: its image cannot be judged.
     ``"iterations"`` means that the budget ran out. *min_thickness*, *max_thickness* and *min_radius* clamp the
     variables as in ``optimize_lens`` (the table's bound rows are what keep edges, centres and gaps in range).
     A glass variable moves the glass of surface *i* over *glass_candidates* (a list of media: catalogue names,
@@ -1201,9 +1225,12 @@ def optimize_lens_operands(system=None, operands=None, variables: str | dict | I
     def resid(sys_):
         return table_of(sys_)[1]
 
+    def image_lost(sys_):
+        return _image_lost(_Ctx(sys_, fl, wls, fw, ww), rows0)
+
     before = merit_evaluate(start, operands, fl, wls, fw, ww)
     ap_scales = LO._asphere_scales(start, varlist, fl)
-    first = _lm(start, varlist, resid, bounds, iterations, lam0, tol, ap_scales)
+    first = _lm(start, varlist, resid, bounds, iterations, lam0, tol, ap_scales, image_lost)
     cur = first["system"]
     history = list(first["history"])
     total_it, rejected = first["iterations"], first["rejected"]
@@ -1220,7 +1247,7 @@ def optimize_lens_operands(system=None, operands=None, variables: str | dict | I
                     continue
                 try:
                     trial = _with_glass(cur, i, cand)
-                    res = _lm(trial, varlist, resid, bounds, glass_iterations, lam0, tol, ap_scales, judge=False)
+                    res = _lm(trial, varlist, resid, bounds, glass_iterations, lam0, tol, ap_scales, image_lost, judge=False)
                 except ValueError as e:
                     gl["tried"].append({"candidate": copy.deepcopy(cand), "merit": None, "error": str(e)})
                     continue
@@ -1234,7 +1261,7 @@ def optimize_lens_operands(system=None, operands=None, variables: str | dict | I
                 changed = True
         if not changed:
             break
-        again = _lm(cur, varlist, resid, bounds, iterations, lam0, tol, ap_scales)
+        again = _lm(cur, varlist, resid, bounds, iterations, lam0, tol, ap_scales, image_lost)
         cur = again["system"]
         history += again["history"]
         total_it += again["iterations"]

@@ -29,6 +29,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   `status` and `converged`, not the lens, the merit or the number of iterations. It costs at most 33
   more merit evaluations per variable, and a few for the last derivatives; in 629 runs the total time
   rose by about 5 %. A script that tests `converged` can get another answer than with 1.3.2.
+- Neither function says `converged` when a field and wavelength have lost every ray but the chief ray,
+  even if the other fields are sharp: such an image cannot be judged, and the status is `stalled`. A
+  lens that loses only part of its rays can still be `converged`.
 - Aspheric coefficients are optimised on a lens with a small stop. The step that measures the effect
   of a coefficient followed the radius of the stop, which is much too large a step when the beam on
   the lens is several times as wide, as in a telecentric lens. It now follows the beam on the

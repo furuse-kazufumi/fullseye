@@ -147,14 +147,34 @@ def _asphere_scales(system, variables, fields):
     return scales
 
 
-def _no_single_gain(J, r, merit, x, lower, upper, tolerance, probe_step, residual_at):
+def _only_chief_left(valid, px, py):
+    """瞳の中心の光線のほかに、像面へ届いた光線が 1 本も無いか。 / Whether no ray but the one at the pupil centre arrives."""
+    others = np.array(valid, dtype=bool)
+    others[int(np.argmin(np.square(px) + np.square(py)))] = False
+    return not others.any()
+
+
+def _bundle_lost(system, field, wavelength_um, rings, pupil_fill):
+    """1 つの視野と波長で、主光線のほかの光線が全部欠けたか。 / Whether a field and wavelength keep the chief ray at most."""
+    valid = RT.ray_bundle(system, field=field, rings=rings, wavelength_um=wavelength_um, pupil_fill=pupil_fill)["valid"]
+    return _only_chief_left(valid, *RT._pupil_grid(rings))
+
+
+def _no_single_gain(J, r, merit, x, lower, upper, tolerance, probe_step, residual_at, image_lost):
     """上下限の中で、どの変数も単独では評価値を *tolerance* 以上下げられないか(``status="converged"`` の条件)。
 
     Whether no variable alone lowers the merit by *tolerance* of its value within the bounds: the condition for
     ``status="converged"`` in ``optimize_lens`` and ``optimize_lens_operands``. *J* and *r* belong to *x*;
     ``probe_step(x, j)`` is the difference step and ``residual_at(x)`` the residual vector. It costs at most 33
     evaluations per variable and changes nothing.
+
+    ``image_lost()`` tells whether some field and wavelength in the merit keep no ray but the chief ray. The charge for
+    lost rays is constant there, so no move seems to gain, but nobody can judge the image: that is no optimum.
+    Partial vignetting is allowed.
     """
+    if image_lost():
+        return False
+
     def really_gains(j, predicted_step, enough):
         """変数 j だけを実際に動かすと評価値が *enough* 以上下がるか。 / Does moving variable *j* alone gain *enough*?
 
@@ -466,7 +486,8 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
     merit gains, two rejected iterations or a rejection with λ > 1e8 trigger a
     final check. ``status="converged"`` means that no variable alone gains *tolerance*
     of the merit or more within its bounds: either its difference quotient predicts less,
-    or moves to both sides are tried and gain less. Otherwise ``status="stalled"``.
+    or moves to both sides are tried and gain less. Otherwise ``status="stalled"``, also when a field and
+    wavelength have lost every ray but the chief ray: such an image cannot be judged.
     Budget exhaustion gives ``status="iterations"``. Thickness is clamped to
     ``[min_thickness, max_thickness]`` and ``|R| >= min_radius`` — the start
     included, so the returned system always obeys the bounds.
@@ -666,7 +687,9 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
         else:
             stationary = _no_single_gain(J, r, merit, x, lower, upper, tolerance,
                                          lambda x_now, j: probe_step(x_now, j, varlist[j]),
-                                         lambda x_now: resid(_rebuild(cur, x_now, varlist, bounds)))
+                                         lambda x_now: resid(_rebuild(cur, x_now, varlist, bounds)),
+                                         lambda: any(_bundle_lost(cur, f, w, int(rings), pupil_fill)
+                                                     for f, weight in zip(fl, fw) if weight > 0.0 for w in wls))
     status = ("converged" if stationary else "stalled") if stopped else "iterations"
     mf = merit_function(cur, fields=fl, wavelengths=wls, rings=rings, efl_target=efl_target,
                         efl_weight=ew, field_weights=fw, pupil_fill=pupil_fill, device=device)
