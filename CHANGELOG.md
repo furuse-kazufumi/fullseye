@@ -88,6 +88,8 @@ The order in which `r2_sort_region` ranks equal areas changed as well.
   order the polynomial loses its poles to rounding: `tb_bandpass` at `a = 1` returned values up to 1e23 for a
   signal in [0, 1], and the number depended on the SciPy version and the CPU. The filters are now designed as
   second-order sections and run with `sosfiltfilt`. The shortest accepted signal is the same as before.
+- `envelope_spectrum` reports `local_prominence` 0 when only the filter's rounding is left in the band (a constant
+  signal): 1.3.3 gave numbers between 2 and 70 there, with the value and the band.
 - This changes results of 1.3.2. Where the old filter was stable the outputs differ by rounding only; where it
   was not (`tb_bandpass` from `a = 0.25`, `tb_lowpass` and `tb_highpass` from `a = 0.55` on a 100 Hz rate)
   the old outputs were wrong. `tools/butter_sos_diff.py` prints the before/after table for every signal op.

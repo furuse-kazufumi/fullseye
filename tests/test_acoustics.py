@@ -1082,6 +1082,11 @@ def test_nothing_at_all_still_reports_zero_not_infinity():
     e = A.envelope_spectrum(np.ones(int(fs)), rate=fs, low=2000.0, high=4000.0)
     assert np.isfinite(e["local_prominence"])
     assert e["local_prominence"] < 5.0
+    # 一定の信号は値にも帯域にも依らず 0(帯域に残るのはフィルタの丸め屑だけ)
+    for value in (0.0, 1.0, 1e3, -2.7):
+        for low, high in ((2000.0, 4000.0), (20.0, 200.0), (100.0, 10000.0)):
+            e = A.envelope_spectrum(np.full(int(fs), value), rate=fs, low=low, high=high)
+            assert e["local_prominence"] == 0.0, (value, low, high)
 
 
 # --------------------------------------------------------------------------- #
