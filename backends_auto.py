@@ -648,7 +648,9 @@ def _sh_edge(p):
             r1 = [np.rot90(_ROBINSON[1], i) for i in range(4)]
             return _norm(_compass(x, r0 + r1))
         if kind == "robinson_dir":
-            r = [np.rot90(_ROBINSON[0], i) for i in range(4)] + [np.rot90(_ROBINSON[1], i) for i in range(4)]
+            # Numbered round the compass, each 45 degrees from the one before, as _KIRSCH is. Until 1.3.3 the four
+            # straight kernels came first and the four diagonal ones after them, so neighbours differed by 4.
+            r = [np.rot90(_ROBINSON[j], i) for i in range(4) for j in (0, 1)]
             resp = _kill_dust(np.stack([ndimage.convolve(x, k) for k in r]), x)
             return _argmax_ties_first(resp, x).astype(np.float64) / (len(r) - 1)   # 同点は小さい番号(P10 の兄弟)
         if kind == "laplace":

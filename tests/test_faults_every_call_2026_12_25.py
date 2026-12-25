@@ -136,3 +136,17 @@ def test_circle_and_ellipse_of_the_same_setting_agree_on_a_square_frame():
     z = np.zeros((101, 101))
     circle, ellipse = (np.asarray(api.apply(z, n, 0.5, 0.5, on_error="raise")) for n in ("hx_gen_circle", "hx_gen_ellipse"))
     assert circle.sum() > 0 and np.abs(circle - ellipse).sum() <= 8
+
+
+# --- robinson_dir: the numbers go round the compass -------------------------------------------------- #
+@pytest.mark.parametrize("name", ["robinson_dir", "kirsch_dir"])
+def test_the_direction_number_steps_by_one_for_every_45_degrees(name):
+    r, c = np.indices((41, 41)) - 20.0
+    got = []
+    for k in range(8):                                        # an edge whose bright side turns by 45 degrees a step
+        t = np.pi / 4 * k
+        side = np.cos(t) * -r - np.sin(t) * c                 # up, up-left, left, ...
+        x = np.clip(0.5 + 0.05 * side, 0.0, 1.0)
+        got.append(int(round(float(api.apply(x, name, 0.5, 0.5, on_error="raise")[20, 20]) * 7)))
+    assert len(got) == 8 and sorted(got) == list(range(8))
+    assert set((np.diff(got + got[:1]) % 8).tolist()) == {1}
