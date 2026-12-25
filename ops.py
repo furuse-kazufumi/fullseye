@@ -995,7 +995,7 @@ persistence とする(慣例)。**そのため背景は全体最大の値(1.0)�
 確かに全体成分に属する。**山の高さを読む地図であって、背景を 0 にする地図ではない**。
 背景を落としたいなら閾値 op と掛けるか、``a`` で下限を上げること(``a=0.45`` で
 高さ 0.3 の山だけが消え、1.0 と 0.6 は残ることを実測した)。(2) 平坦な台地(同じ値が続く)は 1 つの山として
-扱われる。(3) 計算は画素を降順に走査する union-find なので、大きな画像では
+扱われ、台地の画素はどれも同じ値になる。同じ高さの山どうしは、頂上の画素がラスタ順で先の方を年長とする。(3) 計算は画素を降順に走査する union-find なので、大きな画像では
 ``h_maxima`` より遅い。"""
     x = np.asarray(v, np.float64)
     if x.ndim == 3:
@@ -1007,6 +1007,7 @@ persistence とする(慣例)。**そのため背景は全体最大の値(1.0)�
     birth = np.zeros(n, np.float64)
     pers = np.zeros(n, np.float64)
     root_of = np.full(n, -1, np.int64)
+    low = np.arange(n, dtype=np.int64)      # first pixel of each peak's top plateau
     eight = float(b) >= 0.5
     offs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
     if eight:
@@ -1020,29 +1021,45 @@ persistence とする(慣例)。**そのため背景は全体最大の値(1.0)�
 
     flat = x.reshape(-1)
     seen = np.zeros(n, bool)
-    for p in order:
-        y0, x0 = divmod(int(p), w)
-        parent[p] = p
-        birth[p] = flat[p]
-        seen[p] = True
-        for dy, dx in offs:
-            yy, xx = y0 + dy, x0 + dx
-            if not (0 <= yy < h and 0 <= xx < w):
-                continue
-            q = yy * w + xx
-            if not seen[q]:
-                continue
-            rp, rq = find(int(p)), find(q)
-            if rp == rq:
-                continue
-            # 年長者(誕生が高いほう)が残る
-            if birth[rp] >= birth[rq]:
-                keep, die = rp, rq
-            else:
-                keep, die = rq, rp
-            pers[die] = birth[die] - flat[p]
-            parent[die] = keep
-        root_of[p] = find(int(p))
+    # R134 PLATEAU: pixels of equal value enter together, and each takes the
+    # component it belongs to once its whole level is in. Pixel by pixel, a
+    # plateau or a saddle level was split by the order of the equal values:
+    # all but one pixel of a flat peak showed 0, and which peak a pixel at a
+    # saddle level joined depended on that order (and so on the CPU).
+    start = 0
+    while start < n:
+        level = flat[order[start]]
+        stop = start
+        while stop < n and flat[order[stop]] == level:
+            stop += 1
+        for p in order[start:stop]:
+            y0, x0 = divmod(int(p), w)
+            parent[p] = p
+            birth[p] = flat[p]
+            seen[p] = True
+            for dy, dx in offs:
+                yy, xx = y0 + dy, x0 + dx
+                if not (0 <= yy < h and 0 <= xx < w):
+                    continue
+                q = yy * w + xx
+                if not seen[q]:
+                    continue
+                rp, rq = find(int(p)), find(q)
+                if rp == rq:
+                    continue
+                # 年長者(誕生が高いほう)が残る。誕生が同じなら、ラスタ順で
+                # 先の画素を持つ方が残る(等しい値の処理順に依らない)。
+                if birth[rp] > birth[rq] or (birth[rp] == birth[rq] and low[rp] < low[rq]):
+                    keep, die = rp, rq
+                else:
+                    keep, die = rq, rp
+                pers[die] = birth[die] - flat[p]
+                parent[die] = keep
+                if birth[keep] == flat[p]:           # two parts of one plateau
+                    low[keep] = min(low[keep], low[die])
+        for p in order[start:stop]:
+            root_of[p] = find(int(p))
+        start = stop
     span = float(flat.max() - flat.min())
     # 最後まで生き残った成分(全体の最大)は消滅しないので、慣例どおり span を持たせる
     for i in range(n):

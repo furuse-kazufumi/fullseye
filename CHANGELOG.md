@@ -66,6 +66,22 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   was not (`tb_bandpass` from `a = 0.25`, `tb_lowpass` and `tb_highpass` from `a = 0.55` on a 100 Hz rate)
   the old outputs were wrong. `tools/butter_sos_diff.py` prints the before/after table for every signal op.
 
+### `persistence_map`: flat peaks and saddle levels no longer depend on the order of equal values
+
+- Pixels of equal value entered one at a time in the order of the sort, and each took the component it touched
+  first. So all but one pixel of a flat peak showed 0, and which peak a pixel at a saddle level belonged to
+  depended on the order of the equal values, which NumPy's sort kernels choose by CPU. Pixels of one value now
+  enter together and take the component they belong to once the whole level is in; of two peaks of the same
+  height, the one whose top comes first in raster order is the elder.
+- This changes results of 1.3.2 on images with repeated values (here 160 of 160 calls on 4-level images and
+  92 of 160 on 256-level images). Images without repeated values give the same result as before.
+
+### `r2_sort_region`: equal areas rank the same way on every CPU
+
+- Equal areas were ranked by the default `argsort`, whose order of equal keys depends on the CPU's sort kernel.
+  A stable sort read backwards now ranks them in reverse raster order of their first pixel. This changes the
+  component chosen where areas tie.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances
