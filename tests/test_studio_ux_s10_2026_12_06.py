@@ -19,6 +19,10 @@ def _app(monkeypatch, tmp_path):
     monkeypatch.setenv("FULLSEYE_STUDIO_SETTINGS", str(tmp_path / "studio.ini"))
     from PySide6 import QtWidgets
 
+    import studio
+
+    # another test in the same process may leave its language behind; these tests read English labels
+    monkeypatch.setitem(studio._UI_LANG, "code", "en")
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 
