@@ -4244,16 +4244,16 @@
     "pad": 12,
     "tol": 1e-09,
     "scores": {
-      "constant0": 0.8894189151552695,
-      "edge": 0.7068941347551599,
-      "reflect": 0.42150589758014856,
-      "symmetric": 1.4432899320127035e-15,
-      "wrap": 0.9277701056088894
+      "constant0": 0.9970728251731275,
+      "edge": 0.6973862999457678,
+      "reflect": 0.4212738991791909,
+      "symmetric": 2.220446049250313e-15,
+      "wrap": 0.8945085047313454
     },
     "status": "determined",
     "border": "symmetric",
     "border_ja": "端画素を重複させて折り返す (d c b a | a b c d)",
-    "second_best_diff": 0.42150589758014856
+    "second_best_diff": 0.4212738991791909
   },
   {
     "op": "sk_hessian",

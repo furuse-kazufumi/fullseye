@@ -62,7 +62,9 @@ These change the result of ordinary calls, most of them at the default settings.
 
 - On an image much smaller than the filter's kernel (a side of 1 to about 9 pixels) the same call could give
   another answer in another process, by up to 0.88 on a 2 x 2 image. The mirrored border is now laid out before
-  the filter runs. Larger images give the same result as in 1.3.3, bit for bit.
+  the filter runs. This changes nothing on larger images.
+- An even brightness has no response any more. The kernel's sum was not quite zero, and on a plain image the
+  normalisation raised that small remainder to full strength. Very smooth images change visibly, others little.
 
 ### `sk_tv_bregman`: an image one pixel wide or high
 

@@ -172,7 +172,8 @@ DOCS: dict[str, str] = {
         "空間周波数・方向を持つテクスチャに強く反応する古典的な特徴抽出器。\n\n"
         "HALCON の `gen_gabor`(Generate a Gabor filter.)に相当(近似。カーネル生成"
         "ではなく畳み込み結果を返す)。実装は ``filters.gabor(v, frequency=0.1+0.3*a)`` "
-        "の実部(戻り値の 1 番目、虚部は捨てている)を絶対値化して正規化したもの —— "
+        "の実部(戻り値の 1 番目、虚部は捨てている)から、カーネルの和が 0 になるように"
+        "平均ぶんを除いた応答を絶対値化して正規化したもの(一様な明るさには反応しない)。"
         "a は周波数を 0.1〜0.4 に振る。方向 ``theta`` は既定の 0(水平方向のしま模様に"
         "最も反応)に固定されており、b は未使用。方向を振りたい場合は本 op では"
         "できないので注意。"
@@ -847,16 +848,24 @@ def _hessian_response(v):
 
 
 def _gabor_real(filters, v, frequency):
-    """The real part of ``skimage.filters.gabor`` with the mirrored border laid out in the array.
+    """Convolution with the real Gabor kernel of ``skimage`` less its mean, the mirrored border laid out in the array.
+
+    skimage's kernel does not sum to zero (0.3 % is left at frequency 0.25), so an even brightness gave a small
+    response, which the normalisation then raised to full strength. The remainder is taken off in the shape of the
+    kernel's Gaussian envelope.
 
     On an image much smaller than the kernel the convolution's own border handling gave values that changed from one
     process to the next (up to 0.88 on a 2 x 2 image). ``np.pad(mode="symmetric")`` is the same border (half-sample
-    symmetric, repeated as often as needed), so an image larger than the kernel gives the same bits as before.
+    symmetric, repeated as often as needed).
     """
     v = np.asarray(v)
-    ry, rx = (n // 2 for n in filters.gabor_kernel(frequency=frequency).shape)
+    from scipy import ndimage
+    g = filters.gabor_kernel(frequency=frequency)
+    k, env = np.real(g), np.abs(g)
+    k = k - env * (k.sum() / env.sum())
+    ry, rx = (n // 2 for n in k.shape)
     p = np.pad(v, ((ry, ry), (rx, rx)), mode="symmetric")
-    return filters.gabor(p, frequency=frequency)[0][ry:ry + v.shape[0], rx:rx + v.shape[1]]
+    return ndimage.convolve(p, k, mode="reflect")[ry:ry + v.shape[0], rx:rx + v.shape[1]]
 
 
 def _tv_bregman(restoration, v, weight):
