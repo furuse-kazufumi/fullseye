@@ -358,7 +358,7 @@ assert np.array_equal(r["image"], same[0]["image"])       # seed で再現
 - **角スペクトル法**: Goodman, *Introduction to Fourier Optics*, §3.10(Helmholtz 方程式の**厳密**解。Fresnel と違い近軸近似が要らない)。
 - **回折限界 MTF**: Goodman §6.3、`(2/π)(arccos x − x√(1−x²))`、カットオフ 1/(λN)。
 - **Zernike 多項式と Maréchal の Strehl 近似**: Born & Wolf, *Principles of Optics*, §9.2。`exp(−(2πσ)²)` は級数の打ち切りなので、RMS 0.1 波あたりから楽観側にずれます(`marechal_valid` がそれを明示)。
-- **Jones 計算**: Jones (1941), *A New Calculus for the Treatment of Optical Systems*, JOSA 31(7)。**Stokes / Mueller**: Stokes (1852), Mueller (1943)。本族の符号規約は `exp(−iωt)`、`S3 > 0` が右回り円偏光(テストで固定済み)。
+- **Jones 計算**: Jones (1941), *A New Calculus for the Treatment of Optical Systems*, JOSA 31(7)。**Stokes / Mueller**: Stokes (1852), Mueller (1943)。本族の符号規約は `exp(−iωt)`、`S3 > 0` が右回り円偏光(テストで固定済み)。右回りは y が上向きの座標での呼び名で、画像(+y が下向き)に表示すると、受け手のカメラから見て反時計回りに回る(`stokes_from_jones` の docstring の「What the sign means on an image」)。
 
 ## 正直な限界
 

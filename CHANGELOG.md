@@ -5,6 +5,36 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.4)
+
+### Polarisation of float32 fields, and more op examples
+
+- `fullseye/op_examples/` has pages for nine more optics ops with 18 examples (`thin_lens`,
+  `depth_of_field`, `relative_illumination`, `mtf_diffraction`, `jones_element`, `jones_apply`,
+  `stokes_from_jones`, `mueller_apply` and `stokes_analyze`).
+- `optics.stokes_analyze`, `optics.mueller_apply` and `polar_gpu.mueller_chain_apply` (with its default
+  dtype) refused about half of the fully polarised float32 Stokes vectors, because the
+  degree-of-polarisation check allowed a relative 1e-9 while float32 rounds at about 6e-8. The allowance
+  now follows the precision of the caller's input: 8 machine epsilons on top of 1e-9 for float32 (a numpy
+  array or scalar, a torch tensor, or a list of numpy floats). Float64 input, Python lists of floats and
+  float32 values already widened to float64 are judged at 1e-9 as before, whatever dtype
+  `mueller_chain_apply` computes in.
+- The `polar_gpu` batch checks on float32 tensors measured the polarised part with squares that
+  underflow below about 1e-19 and overflow above about 1.8e19, so DoP = 2 was accepted and fully
+  polarised light read dop 0 at small intensity, and every fully polarised vector was refused at large
+  intensity. The safe range now follows the tensor's precision.
+- The float64 result of a float32 input to `optics.mueller_apply`, and the result of
+  `polar_gpu.mueller_chain_apply`, could carry a degree of polarisation of 1 plus the rounding, which the
+  next call (judging a float64 array at 1e-9) refused: two `mueller_chain_apply` calls in a row with
+  `dtype="float32"` refused about four in ten fully polarised vectors. An output above DoP 1 by no more than
+  the input check allowed is now scaled back to DoP 1; a larger excess is left, as evidence of an
+  unphysical Mueller matrix. A float64 input's `mueller_apply` result is returned as computed.
+- `polar_gpu.mueller_apply_batch` refuses a `rel` that is NaN, infinite or negative (NaN and inf switched the
+  check off), and a `rel` below the tensor's own allowance is raised to it, as before. Float32 tensors of
+  subnormal intensity get four subnormal steps of slack, and a zero-width field returns an empty result
+  (it raised ZeroDivisionError). The field check of `mueller_chain_apply` runs on threads, with the same
+  count.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances

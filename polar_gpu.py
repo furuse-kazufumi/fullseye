@@ -31,6 +31,7 @@
 from __future__ import annotations
 
 import math
+import os
 
 import numpy as np
 
@@ -159,28 +160,105 @@ def stokes_from_jones_batch(state):
 
 
 def _pol_norm(s1, s2, s3):
-    """``sqrt(S1^2+S2^2+S3^2)``。下溢れ・溢れる桁だけ ``hypot`` で測り直す(``optics._stokes_pol_norm`` と同じ)。"""
+    """``sqrt(S1^2+S2^2+S3^2)``。下溢れ・溢れる桁だけ ``hypot`` で測り直す(``optics._stokes_pol_norm`` と同じ)。
+
+    R123_OPEX-2: 安全な桁はテンソルの精度で決める。float64 は 1e-150〜1e150(従来どおり)、ほかは
+    sqrt(tiny) × 1e4 〜 sqrt(max) × 1e-4(float32 で約 1.1e-15〜1.8e15)。float32 で 1e-150 を使うと 2 乗の和が
+    1e-22 より下で 0 に、1.8e19 より上で inf になり、DoP = 2 を受け、完全偏光を dop 0 と返していた。"""
     pol = torch.sqrt(s1 * s1 + s2 * s2 + s3 * s3)
     nz = (s1 != 0) | (s2 != 0) | (s3 != 0)
-    off = nz & ~((pol >= 1e-150) & (pol <= 1e150))
+    lo, hi = _safe_square_range(pol.dtype)
+    off = nz & ~((pol >= lo) & (pol <= hi))
     if bool(off.any()):
         pol = torch.where(off, torch.hypot(torch.hypot(s1, s2), s3), pol)
     return pol
 
 
+def _safe_square_range(dtype):
+    """The magnitudes whose squares neither underflow nor overflow in *dtype*, with a margin of 1e4."""
+    import torch
+    if dtype == torch.float64 or not dtype.is_floating_point:
+        return 1e-150, 1e150
+    fi = torch.finfo(dtype)
+    return math.sqrt(fi.tiny) * 1e4, math.sqrt(fi.max) * 1e-4
+
+
+def _stokes_field_problem(st, rel):
+    """Number of (..., 4) float64 Stokes vectors of *st* that are unphysical (S0 < 0, or DoP above 1 by more than the
+    relative *rel* plus 1e-12 of the field's largest S0): the check of :func:`mueller_apply_batch`, in numpy."""
+    if st.shape[0] == 0 or st[..., 0].size == 0:
+        return 0
+    slack = 1e-12 * max(float(st[..., 0].max()), 0.0)
+    step = max(1, (1 << 18) // max(1, st[0, ..., 0].size))         # about a quarter million vectors at a time
+
+    def count(a):
+        blk = st[a:a + step]
+        s0 = blk[..., 0]
+        pol = optics._stokes_pol_norm(blk[..., 1], blk[..., 2], blk[..., 3])
+        return int(((s0 < 0) | (pol > s0 * (1.0 + rel) + slack)).sum())
+
+    starts = range(0, st.shape[0], step)
+    workers = min(len(starts), os.cpu_count() or 1)
+    if workers <= 1:
+        return sum(count(a) for a in starts)
+    # R127 OPTICS-MISSED-7: the blocks on threads (numpy releases the GIL); the count is the same. The check alone
+    #   took 0.16 s on a 2048 x 2448 field, more than the chain itself
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        return sum(ex.map(count, starts))
+
+
+def _realisable_rel(t):
+    """DoP <= 1 の検査に許す相対の丸め: 1e-9 に、テンソルの精度の 8 ε を足す(``optics._stokes_rel_tol`` と同じ。
+    float32 の場の完全偏光の約半分を断っていた)。"""
+    import torch
+    if not t.dtype.is_floating_point:
+        return 1e-9
+    return 1e-9 + 8.0 * max(float(torch.finfo(t.dtype).eps) - float(torch.finfo(torch.float64).eps), 0.0)
+
+
 def _realisable_slack(s0):
-    """DoP <= 1 の検査に許す丸め屑: 場の最大 S0 の 1e-12 倍(``optics._mueller_apply_field`` と同じ)。"""
+    """DoP <= 1 の検査に許す丸め屑: 場の最大 S0 の 1e-12 倍(``optics._mueller_apply_field`` と同じ)に、テンソルの
+    精度の非正規化数 4 刻みを足す(R127 OPT-11: S0 = 1e-40 の場を float32 に落とすと丸めが相対 1e-5 になり、
+    完全偏光の約 4 割を断っていた)。"""
     if s0.numel() == 0:
         return 0.0
-    return 1e-12 * max(float(s0.max()), 0.0)
+    return 1e-12 * max(float(s0.max()), 0.0) + _subnormal_floor(s0)
 
 
-def mueller_apply_batch(mueller, stokes):
-    """``(..., 4, 4) × (..., 4)``。入力の物理の検査は ``optics.mueller_apply`` と同じで、1 点でも破れば全体を拒否。"""
+def _subnormal_floor(t):
+    """Four steps of the smallest subnormal of *t*'s float type (0 for other types)."""
+    import torch
+    if not t.dtype.is_floating_point:
+        return 0.0
+    fi = torch.finfo(t.dtype)
+    return 4.0 * float(fi.tiny) * float(fi.eps)
+
+
+def _check_rel(rel, name):
+    """*rel* as a float: finite and not negative (R127 OPT-11: NaN or inf switched the check off)."""
+    try:
+        r = float(rel)
+    except (TypeError, ValueError):
+        raise ValueError("%s: rel must be a number, got %r" % (name, rel)) from None
+    if not math.isfinite(r) or r < 0.0:
+        raise ValueError("%s: rel must be finite and not negative, got %r" % (name, rel))
+    return r
+
+
+def mueller_apply_batch(mueller, stokes, rel=None):
+    """``(..., 4, 4) × (..., 4)``。入力の物理の検査は ``optics.mueller_apply`` と同じで、1 点でも破れば全体を拒否。
+
+    *rel* は DoP <= 1 の相対の許し(省けばテンソルの精度から。:func:`mueller_chain_apply` は呼び手の配列の精度との
+    大きい方を渡す)。テンソルの精度の許しより小さい *rel* はその許しに上げる。NaN・無限大・負の *rel* は ValueError
+    (R127 OPT-11)。"""
+    if rel is not None:
+        rel = _check_rel(rel, "mueller_apply_batch")
     s0 = stokes[..., 0]
     pol = _pol_norm(stokes[..., 1], stokes[..., 2], stokes[..., 3])
     # ★2026-11-05(敵対的検証 第 2 巡 K3): 絶対の +1e-12 → 場の最大 S0 に対する相対(optics と同じ)。
-    bad = (s0 < 0) | (pol > s0 * (1.0 + 1e-9) + _realisable_slack(s0))
+    r = _realisable_rel(s0) if rel is None else max(rel, _realisable_rel(s0))
+    bad = (s0 < 0) | (pol > s0 * (1.0 + r) + _realisable_slack(s0))
     n_bad = int(bad.sum())
     if n_bad:
         raise ValueError("mueller_apply_batch: %d of %d Stokes vectors are unphysical (S0 < 0 or DoP > 1)"
@@ -206,11 +284,19 @@ def mueller_chain_apply(elements, stokes, device="auto", dtype="float64", chunk=
 
     **Raises** ``ValueError``: 形が合わない、非有限、非物理の Stokes、出力が :data:`MAX_BATCH_ELEMENTS` を超える。
     """
+    # R123_OPEX-1/-3: DoP <= 1 is judged at the precision of the caller's array, before the cast: a float32 field
+    # was judged at float64's 1e-9 (about half of the fully polarised float32 vectors refused), and with
+    # dtype="float32" a float64 field was judged at float32's 1e-6 (DoP 1 + 5e-7 accepted)
+    rel_in = optics._stokes_rel_tol(stokes if hasattr(stokes, "dtype") else np.asarray(stokes))
     st = np.asarray(stokes, dtype=np.float64)
     if st.ndim != 3 or st.shape[2] != 4:
         raise ValueError("mueller_chain_apply: stokes must be (H, W, 4), got %r" % (st.shape,))
     if not np.isfinite(st).all():
         raise ValueError("mueller_chain_apply: stokes contains non-finite values")
+    n_bad = _stokes_field_problem(st, rel_in)
+    if n_bad:
+        raise ValueError("mueller_apply_batch: %d of %d Stokes vectors are unphysical (S0 < 0 or DoP > 1)"
+                         % (n_bad, st.shape[0] * st.shape[1]))
     H, W = st.shape[:2]
     if H * W * 16 * max(1, len(elements)) > MAX_BATCH_ELEMENTS:
         raise ValueError("mueller_chain_apply: %d x %d x %d elements is over the %d cap (polar_gpu.MAX_BATCH_ELEMENTS)"
@@ -228,13 +314,20 @@ def mueller_chain_apply(elements, stokes, device="auto", dtype="float64", chunk=
                 raise ValueError("mueller_chain_apply: %s contains non-finite values" % name)
         fields.append((kind, ang, ret))
     out = np.zeros_like(st)
+    if H * W == 0:
+        return out                                           # R127 OPT-11: a zero-width field (was ZeroDivisionError)
     dev = LG._device(device, H * W * 16 * len(elements))
 
     def one(a, b, device_now):
         ms = [mueller_element_batch(kind, ang[a:b] if ang.ndim else ang, ret[a:b] if ret.ndim else ret,
                                     device=device_now, dtype=dtype) for kind, ang, ret in fields]
         s = torch.as_tensor(st[a:b], dtype=ms[0].dtype, device=device_now)
-        out[a:b] = mueller_apply_batch(chain(ms), s).detach().cpu().numpy()
+        # the field passed the check above; this one allows the rounding of the cast to the tensor's precision
+        out[a:b] = mueller_apply_batch(chain(ms), s, rel=rel_in).detach().cpu().numpy()
+        # R127 OPT-2/OPT-8: the float64 result carries the rounding of the input and of the tensor's precision; where
+        #   it put DoP above 1 by no more than that, scale back to 1, so the next call (which judges a float64 array at
+        #   float64's tolerance) takes it
+        optics._pull_dop_to_one(out[a:b], max(rel_in, _realisable_rel(s)), _subnormal_floor(s))
 
     LG.run_split(dev, H, W * 8.0 * (16.0 * (len(elements) + 2) + 8.0), one, chunk=chunk)
     return out
@@ -250,7 +343,7 @@ def stokes_analyze_batch(stokes):
         raise ValueError("stokes_analyze_batch: stokes has %d non-finite value(s) (NaN/Inf)" % count)
     s0, s1, s2, s3 = stokes[..., 0], stokes[..., 1], stokes[..., 2], stokes[..., 3]
     pol = _pol_norm(s1, s2, s3)
-    if bool(((s0 < 0) | (pol > s0 * (1.0 + 1e-9) + _realisable_slack(s0))).any()):
+    if bool(((s0 < 0) | (pol > s0 * (1.0 + _realisable_rel(s0)) + _realisable_slack(s0))).any()):
         raise ValueError("stokes_analyze_batch: unphysical Stokes vectors in the field")
     nan = float("nan")
     dark = s0 == 0

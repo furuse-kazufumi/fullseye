@@ -46,3 +46,15 @@ op ごとに走る例を全部載せた頁。見出し 1 つに例 1 本。/ One
 - [oct_design](oct_design.md) — OCT の性能を撮る前に閉形式で / OCT performance in closed form
 - [oct_ascan](oct_ascan.md) — 干渉スペクトルから A スキャン / Spectral interferogram to an A-scan
 - [oct_layer_thickness](oct_layer_thickness.md) — A スキャンから層の厚さ / Layer thicknesses from an A-scan
+
+## 結像・MTF・偏光 / Imaging, MTF and polarisation
+
+- [thin_lens](thin_lens.md) — 薄レンズの結像 / Thin-lens imaging
+- [depth_of_field](depth_of_field.md) — 被写界深度 / Depth of field
+- [relative_illumination](relative_illumination.md) — 周辺光量の落ち(cos⁴ 則) / Natural vignetting (cosine-fourth law)
+- [mtf_diffraction](mtf_diffraction.md) — 回折限界の MTF / Diffraction-limited MTF
+- [jones_element](jones_element.md) — 偏光素子のジョーンズ行列 / Jones matrix of a polarization element
+- [jones_apply](jones_apply.md) — ジョーンズ行列を偏光の状態に掛ける / Apply a Jones matrix to a polarization state
+- [stokes_from_jones](stokes_from_jones.md) — ジョーンズベクトルからストークスベクトル / Stokes vector from a Jones vector
+- [mueller_apply](mueller_apply.md) — ミュラー行列をストークスベクトルに掛ける / Push a Stokes vector through a Mueller matrix
+- [stokes_analyze](stokes_analyze.md) — ストークスベクトルを読む(偏光度・方位・楕円率) / Read a Stokes vector: degree of polarization, azimuth, ellipticity

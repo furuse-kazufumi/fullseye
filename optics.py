@@ -2523,7 +2523,52 @@ def _stokes_pol_norm(s1, s2, s3):
     return pol
 
 
+def _stokes_rel_tol(s) -> float:
+    """度合 DoP <= 1 の検査に許す相対の丸め: 1e-9 に、入力の精度の 8 ε を足す(float32 は約 1e-6)。
+    float32 で丸めた完全偏光の Stokes ベクトルの約半分を断っていた(OPEX、相対の丸めは約 6e-8)。"""
+    return 1e-9 + 8.0 * max(_input_eps(s) - float(np.finfo(np.float64).eps), 0.0)
+
+
+def _pull_dop_to_one(out, rel, floor=0.0):
+    """Scale ``S1..S3`` of the ``(..., 4)`` float64 array *out* back to DoP 1, in place, where rounding pushed the
+    degree of polarisation above 1 by no more than the relative *rel* (plus the absolute *floor*): the rounding a
+    coarse input or a coarse computation leaves. A larger excess is left as it is (it says the Mueller matrix is not
+    physical). R127 OPT-2/OPT-8: the float64 result of a float32 input was refused by the next call, which judges a
+    float64 array at float64's tolerance."""
+    if out.size == 0:
+        return out
+    s0 = out[..., 0]
+    pol = _stokes_pol_norm(out[..., 1], out[..., 2], out[..., 3])
+    fix = (s0 >= 0) & (pol > s0) & (pol <= s0 * (1.0 + rel) + floor)
+    if np.any(fix):
+        k = np.where(fix, s0 / np.where(fix, pol, 1.0), 1.0)
+        out[..., 1:] *= k[..., None]
+    return out
+
+
+def _input_eps(s) -> float:
+    """The machine epsilon of the coarsest float the caller handed over: a numpy array or scalar, a torch tensor
+    (its dtype is not a numpy dtype), or a list / tuple of numpy floats (R123_OPEX-4). 0 when nothing says (Python
+    floats, ints): a value that was rounded to float32 and then widened carries no mark of it."""
+    dt = getattr(s, "dtype", None)
+    if dt is not None:
+        try:
+            if np.issubdtype(dt, np.floating):
+                return float(np.finfo(dt).eps)
+            return 0.0
+        except TypeError:
+            name = str(dt).rsplit(".", 1)[-1]                    # torch.float32 -> "float32"
+            try:
+                return float(np.finfo(np.dtype(name)).eps) if np.issubdtype(np.dtype(name), np.floating) else 0.0
+            except TypeError:
+                return 0.0
+    if isinstance(s, (list, tuple)):
+        return max((_input_eps(v) for v in s), default=0.0)
+    return 0.0
+
+
 def _require_stokes(s, op: str, name: str = "stokes") -> np.ndarray:
+    tol = _stokes_rel_tol(s)
     v = _require_vec(s, name, op, 4)
     pol = float(_stokes_pol_norm(v[1], v[2], v[3]))
     if v[0] < 0.0:
@@ -2532,7 +2577,7 @@ def _require_stokes(s, op: str, name: str = "stokes") -> np.ndarray:
     # ★2026-11-05(敵対的検証 第 2 巡 K3): 許容に絶対の +1e-12 が入っていて、DoP = 2 の
     # 状態でも S0 <= 1e-12 の桁なら受理され dop = 1.0 にクリップされていた。許容は S0 に
     # 対する相対量だけにする(強度の単位・桁に依らず同じ意味)。
-    if pol > v[0] * (1.0 + 1e-9):
+    if pol > v[0] * (1.0 + tol):
         raise ValueError("%s: %s is not physically realisable — the polarised "
                          "part sqrt(S1^2+S2^2+S3^2) = %g exceeds the total "
                          "intensity S0 = %g (degree of polarisation > 1)"
@@ -2554,6 +2599,10 @@ def mueller_apply(mueller, stokes):
     re-checked, deliberately: an unphysical output is real evidence that
     *mueller* is not a physical Mueller matrix, and swallowing it would hide
     the bug — inspect it with :func:`stokes_analyze`, which will say so.
+    The one exception is rounding: for a float32 (or coarser) input, an output
+    whose degree of polarisation exceeds 1 by no more than the input check
+    allowed is scaled back to 1, so the float64 result can be handed to the
+    next call (R127 OPT-8). A float64 input's result is returned as computed.
 
     Returns a ``(4,)`` float64 Stokes vector.
 
@@ -2585,7 +2634,7 @@ def mueller_apply(mueller, stokes):
     m = _as_float_array(mueller, "mueller")
     s_raw = _as_float_array(stokes, "stokes")
     if m.ndim > 2 or s_raw.ndim > 1:
-        return _mueller_apply_field(m, s_raw)
+        return _mueller_apply_field(m, s_raw, _stokes_rel_tol(stokes))
     if m.ndim != 2 or m.shape != (4, 4):
         raise ValueError("mueller_apply: mueller must be a (4, 4) matrix, got "
                          "shape %r — build one with mueller_element"
@@ -2595,10 +2644,12 @@ def mueller_apply(mueller, stokes):
     if not np.isfinite(out).all():
         raise ValueError("mueller_apply: the result overflowed float64 (matrix "
                          "norm %g, S0 %g)" % (float(np.abs(m).max()), float(s[0])))
-    return np.ascontiguousarray(out, dtype=np.float64)
+    out = np.ascontiguousarray(out, dtype=np.float64)
+    tol = _stokes_rel_tol(stokes)
+    return _pull_dop_to_one(out, tol) if tol > _stokes_rel_tol(0.0) else out
 
 
-def _mueller_apply_field(m, s):
+def _mueller_apply_field(m, s, tol=1e-9):
     """``mueller_apply`` の場版 —— ``(...,4,4) x (...,4) -> (...,4)``。"""
     if m.ndim < 2 or m.shape[-2:] != (4, 4):
         raise ValueError("mueller_apply: mueller must end in (4, 4), got shape %r"
@@ -2617,7 +2668,7 @@ def _mueller_apply_field(m, s):
     # ★2026-11-05(敵対的検証 第 2 巡 K3): 絶対の +1e-12 をやめ、場の明るさ(最大 S0)に
     # 対する相対の丸め屑だけを許す(暗い画素の屑は通し、場全体の桁を下げても DoP > 1 は通さない)。
     s0_scale = float(np.max(s0)) if s0.size else 0.0
-    bad = (s0 < 0) | (pol > s0 * (1.0 + 1e-9) + 1e-12 * max(s0_scale, 0.0))
+    bad = (s0 < 0) | (pol > s0 * (1.0 + tol) + 1e-12 * max(s0_scale, 0.0))
     n_bad = int(np.count_nonzero(bad))
     if n_bad:
         worst = float(np.max(np.where(bad, pol - s0, -np.inf)))
@@ -2631,7 +2682,8 @@ def _mueller_apply_field(m, s):
     if not np.isfinite(out).all():
         raise ValueError("mueller_apply: the result overflowed float64 "
                          "(matrix norm %g)" % float(np.abs(m).max()))
-    return np.ascontiguousarray(out, dtype=np.float64)
+    out = np.ascontiguousarray(out, dtype=np.float64)
+    return _pull_dop_to_one(out, tol) if tol > _stokes_rel_tol(0.0) else out
 
 
 def stokes_analyze(stokes):
