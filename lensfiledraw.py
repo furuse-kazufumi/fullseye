@@ -119,6 +119,52 @@ def _drawn_field(f, ftype, sysd, para):
     return side * val
 
 
+def _nc_angle_object_point(sysd, fx, fy, op):
+    """R084 FOLD-ANGLE: the object point (mm) whose chief ray, aimed at the stop centre, leaves a finite object at
+    the field angle (fx, fy) in degrees (raytrace3d takes a finite object's field as the object point, so the angle
+    was drawn as millimetres). Solved by Newton's method on the traced chief ray, so lenses before the stop and
+    coordinate breaks count."""
+    import raytrace3d as R3
+    want = np.array([math.tan(math.radians(fx)), math.tan(math.radians(fy))])
+    fr = R3._object_frame(sysd)
+    obj = float(sysd["object_mm"])
+
+    def slope(h):
+        P, D, _, ok = R3._aim(sysd, np.zeros((1, 2)), (float(h[0]), float(h[1])))
+        if not ok[0]:
+            return None
+        d = D[0] @ fr[0] if fr is not None else D[0]
+        if not d[2] > 0.0:
+            return None
+        return np.array([d[0] / d[2], d[1] / d[2]])
+
+    h = -obj * want                                   # the stop at the object's own surface
+    scale = max(obj, 1.0)
+    for _ in range(30):
+        g = slope(h)
+        if g is None:
+            break
+        e = g - want
+        if np.all(np.abs(e) <= 1e-12 * (1.0 + np.abs(want))):
+            return float(h[0]) + 0.0, float(h[1]) + 0.0         # no -0.0 in the notes
+        step = 1e-6 * scale
+        J = np.empty((2, 2))
+        for k in range(2):
+            hk = h.copy()
+            hk[k] += step
+            gk = slope(hk)
+            if gk is None:
+                J = None
+                break
+            J[:, k] = (gk - g) / step
+        if J is None or not np.isfinite(J).all() or abs(np.linalg.det(J)) < 1e-300:
+            break
+        h = h - np.linalg.solve(J, e)
+    raise ValueError("%s: no chief ray leaves the object at the field angle (%g, %g) deg towards the stop centre, "
+                     "so the field cannot be drawn with the object at %g mm; give the fields as object heights or "
+                     "put the object at infinity" % (op, fx, fy, obj))
+
+
 def _out_of_plane(d, view):
     """How far the folded layout leaves the drawing plane (mm), or None when it lies in it."""
     v = d["values"]
@@ -134,8 +180,9 @@ MAX_CONFIG_SURFACES = 100000
 
 
 def _check_size(source, op):
-    """Refuse a file too large to draw before it is read: more than MAX_SURFACES surfaces (the section drawing takes
-    about 2 ms a surface, R120_LENSDRAW-3), or MNUM configurations x surfaces above MAX_CONFIG_SURFACES (the reader
+    """Refuse a file too large to draw before it is read: more than MAX_SURFACES surfaces (R120_LENSDRAW-3; with the
+    names placed on the drawing the time grows with the square of the number of surfaces, about a minute near the
+    limit), or MNUM configurations x surfaces above MAX_CONFIG_SURFACES (the reader
     builds one whole system per configuration; one line 'MNUM 1000000 1' ate memory without bound)."""
     if isinstance(source, str) and "\n" not in source and not os.path.isfile(source):
         return                                           # the reader's own message for a missing file
@@ -157,7 +204,8 @@ def _check_size(source, op):
             except (ValueError, OverflowError):
                 pass
     if nsurf > MAX_SURFACES:
-        raise ValueError("%s: the file has %d surfaces; at most %d are drawn in one call (about 2 ms a surface) — "
+        raise ValueError("%s: the file has %d surfaces; at most %d are drawn in one call (the time grows with the "
+                         "square of the number of surfaces) — "
                          "draw a part of the system, or use lens_file_read and optdraw on a shortened system"
                          % (op, nsurf, MAX_SURFACES))
     if mnum * max(nsurf, 1) > MAX_CONFIG_SURFACES:
@@ -301,6 +349,11 @@ def lens_file_drawing(source=None, kind: str = "section", fields=None, wavelengt
             if p["field_type"] == "angle" and sysd.get("object_mm") != LF.INF and val != 0.0:
                 notes.append("FIELD %d: ANGLE %g DEG WITH THE OBJECT AT %g mm IS DRAWN AS OBJECT HEIGHT %.4g mm"
                              % (i + 1, f["field"] if f["y"] >= 0.0 else -f["field"], sysd["object_mm"], val))
+        elif p["field_type"] == "angle" and sysd.get("object_mm") not in (None, LF.INF) and tuple(val) != (0.0, 0.0):
+            fxy = tuple(float(c) for c in val)
+            val = _nc_angle_object_point(sysd, fxy[0], fxy[1], op)
+            notes.append("FIELD %d: ANGLE (%g, %g) DEG WITH THE OBJECT AT %g mm IS DRAWN AS OBJECT POINT (%.4g, %.4g) mm"
+                         % (i + 1, fxy[0], fxy[1], sysd["object_mm"], val[0], val[1]))
         flds.append({"index": i, "x": f["x"], "y": f["y"], "drawn": val})
         used.append(val)
         if not nc and f["x"] != 0.0:

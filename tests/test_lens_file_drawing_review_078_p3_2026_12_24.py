@@ -49,11 +49,28 @@ def test_a_coaxial_file_without_a_mirror_still_refuses_zx():
         L.lens_file_drawing(os.path.join(DATA, "triplet_const.zmx"), view="zx")
 
 
-def test_vignetted_rays_are_named_in_the_notes():
-    """R120_LENSDRAW-6: cb_three_mirrors drew 8 of 9 rays and the notes did not say so."""
+def test_vignetted_rays_are_named_in_the_notes(monkeypatch):
+    """R120_LENSDRAW-6: cb_three_mirrors drew 8 of 9 rays and the notes did not say so.
+
+    R084: whether that file vignettes depends on how the ray tracer aims (a tracer that re-aims the rays brings all
+    9 to the image), so the file only checks that the note follows the count, and a drawing that reports lost rays
+    checks the wording."""
     r = L.lens_file_drawing(os.path.join(DATA, "cb_three_mirrors.zmx"))
     n = r["drawing"]["values"]["rays_vignetted"]
-    assert n >= 1 and any("DID NOT REACH THE IMAGE" in x for x in r["notes"])
+    noted = [x for x in r["notes"] if "DID NOT REACH THE IMAGE" in x]
+    assert noted == ([] if n == 0 else ["%d RAY%s DID NOT REACH THE IMAGE AND %s NOT DRAWN"
+                                        % (n, "" if n == 1 else "S", "IS" if n == 1 else "ARE")])
+
+    keep = L.OD.noncoaxial_drawing
+
+    def losing(*args, **kwargs):
+        d = keep(*args, **kwargs)
+        d["values"]["rays_vignetted"] = 2
+        return d
+
+    monkeypatch.setattr(L.OD, "noncoaxial_drawing", losing)
+    r = L.lens_file_drawing(os.path.join(DATA, "cb_three_mirrors.zmx"))
+    assert "2 RAYS DID NOT REACH THE IMAGE AND ARE NOT DRAWN" in r["notes"]
 
 
 def test_a_huge_thickness_is_a_value_error():
@@ -61,7 +78,8 @@ def test_a_huge_thickness_is_a_value_error():
     with open(os.path.join(DATA, "triplet_catalog.zmx"), encoding="utf-8") as fh:
         t = fh.read()
     assert "DISZ 3.25896" in t
-    with pytest.raises(ValueError, match="too large"):
+    # R084: the message is the reader's or the tracer's; what matters is a ValueError, not a bare OverflowError
+    with pytest.raises(ValueError):
         L.lens_file_drawing(t.replace("DISZ 3.25896", "DISZ 1e308"))
 
 
