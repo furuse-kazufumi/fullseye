@@ -3475,21 +3475,17 @@ _RASTER_FAMILY = "DejaVu Sans Mono"
 
 
 def _raster_font_for(text, default_path):
-    """``drawing_raster`` で *text* を描くフォントのファイル。既定の字(*default_path*)で描けるなら None。
+    """``drawing_raster`` で *text* を描くフォントのファイル。既定の字(*default_path*)で描くなら None。
 
     既定のフォントに字が無い時だけ、``annotate`` のフォントの候補(固定順)から、字が**全部ある**最初の
-    フォントを返す。どれにも無い字・組版(libraqm)が要る文字(matplotlib は字の並べ替えをしない)は、
-    豆腐や崩れた字を描かずに ValueError。英字の図は今と同じフォントで描くので、画素も変わらない。
+    フォントを返す。どのフォントにも全部は無い文字と、組版(libraqm)が要る文字(matplotlib は字の並べ替えを
+    しない)は None: 1.3.3 と同じく既定の字で描き、無い字は matplotlib が警告して箱で描く。英字の図は今と同じ
+    フォントで描くので、画素も変わらない。
     """
     import annotate
     text = annotate._clean_text(str(text))          # R123_FONT-2: drawn as drawing_raster draws it
-    if all(ord(ch) < 128 for ch in text):
+    if all(ord(ch) < 128 for ch in text) or annotate._needs_shaping(text):
         return None
-    op = "drawing_raster"
-    if annotate._needs_shaping(text):
-        raise ValueError("%s: the text %r needs complex shaping (Indic, Arabic, Hebrew, Thai, ...), which "
-                         "matplotlib does not do — the letters would be reordered or broken. Use drawing_svg "
-                         "(a browser shapes it) or write the text in a script that needs no shaping" % (op, text[:24]))
     _, _, ImageFont = annotate._pil()
     paths = ([default_path] if default_path else []) + list(annotate.FONT_CANDIDATES + annotate.FONT_FALLBACKS)
     for i, path in enumerate(paths):
@@ -3499,13 +3495,7 @@ def _raster_font_for(text, default_path):
             continue
         if not annotate._missing_glyphs(font, text):
             return None if i == 0 and default_path else path
-    split = annotate._split_hint(text, (default_path,) if default_path else (),
-                                 how="Split the drawing's text entity into separate text entities, one per font "
-                                     "(each is drawn with a font that has all of its characters), or use "
-                                     "drawing_svg (the viewer picks a font per character)")
-    raise ValueError("%s: no installed font has every glyph of %r — it would be drawn as blank boxes. %s"
-                     % (op, text[:24], split or "Install a font that covers it (Debian/Ubuntu: apt-get install "
-                                                 "fonts-noto-cjk) or use drawing_svg"))
+    return None
 
 
 def drawing_raster(drawing, dpi=150):
@@ -3516,8 +3506,9 @@ def drawing_raster(drawing, dpi=150):
     ImportError(``pip install matplotlib``)。
 
     文字は matplotlib に同梱の DejaVu Sans Mono で描く。その字に無い文字(日本語の題名など)は、``annotate`` の
-    フォントの候補から字が全部あるフォントを選んで描く。どのフォントにも無い字と、組版の要る文字(デーヴァナー
-    ガリー・アラビア文字など。matplotlib は字を並べ替えない)は、豆腐や崩れた字を描かずに ValueError。
+    フォントの候補から字が全部あるフォントを選んで描く。どのフォントにも全部は無い文字と、組版の要る文字
+    (デーヴァナーガリー・ヘブライ文字・タイ文字など。matplotlib は字を並べ替えない)は DejaVu Sans Mono のまま描き、
+    無い字は箱になって matplotlib が警告する(``Glyph ... missing from font``)。正しい字が要る図は drawing_svg で書く。
     """
     op = "drawing_raster"
     _drawing(drawing, op)

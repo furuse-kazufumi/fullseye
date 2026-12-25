@@ -951,9 +951,21 @@ def _font_for_text(size, text, font_path=None):
     return first
 
 
+def _first_font_has(text, font_path=None):
+    """``text`` の字が全部、渡されたフォントか最初のフォント(:func:`_font`)にあるか。
+
+    True の文字列は 1.3.3 が描いていた。組版の要る文字(ヘブライ文字・タイ文字など)も、そのまま描き続ける。
+    """
+    return not _missing_glyphs(_font(12, font_path), str(text))
+
+
 def _require_glyphs(font, text, font_path=None, levels=None):
-    """``text`` が実際に描けることを確かめる。描けないなら**豆腐を出さずに例外**。"""
-    bad = _shaping_line(text, levels) if _layout_is_basic(font) else None
+    """``text`` が実際に描けることを確かめる。描けないなら**豆腐を出さずに例外**。
+
+    組版(libraqm)が要るのに無い時の例外は、字を持つフォントを代わりに探した時だけ。渡されたフォントか最初の
+    フォントに字が全部あれば、1.3.3 と同じく組版無しで描く。
+    """
+    bad = _shaping_line(text, levels) if _layout_is_basic(font) and not _first_font_has(text, font_path) else None
     if bad is not None:
         where = font_path or getattr(font, "path", "the selected font")
         raise ValueError(
@@ -3849,14 +3861,6 @@ def annotate_text_path_layout(text, path, font_size=13, font_path=None, spacing=
     rows = text.split("\n")
     if not any(r for r in rows):
         raise ValueError("text is empty (only line breaks)")
-    bad = _shaping_line(text)
-    if bad is not None:
-        # 字を 1 つずつ経路に置くので、組版(libraqm)があっても並べ替え・連結はされない
-        raise ValueError(
-            f"the line {bad[:24]!r} needs complex shaping (Indic, Arabic, Hebrew, Thai, ...) or right-to-left "
-            "reordering; text along a path places one character at a time in logical order, so it cannot "
-            "draw it even where Pillow has libraqm — put the label on a straight line (text_box), or in an "
-            "SVG or HTML page")
     p = _pts(path, "path", min_n=2)
     seg = np.hypot(np.diff(p[:, 0]), np.diff(p[:, 1]))
     cum = np.concatenate([[0.0], np.cumsum(seg)])
@@ -3968,6 +3972,15 @@ def annotate_text_path(img, text, path, font_size=13, color="neutral", spacing=1
     # R127 DRAW-FONT-2: the font and the glyph check see the cleaned text, as the layout does (LRM + CR LF was refused
     #   as 'needs complex shaping' here while the layout took it)
     clean = _clean_text(str(text))
+    bad = _shaping_line(clean)
+    if bad is not None and not _first_font_has(clean.replace("\n", ""), font_path):
+        # 字を 1 つずつ経路に置くので、組版(libraqm)があっても並べ替え・連結はされない。渡されたフォントか最初の
+        # フォントに字があれば、1.3.3 と同じく論理の順に描く
+        raise ValueError(
+            f"the line {bad[:24]!r} needs complex shaping (Indic, Arabic, Hebrew, Thai, ...) or right-to-left "
+            "reordering; text along a path places one character at a time in logical order, so it cannot "
+            "draw it even where Pillow has libraqm — put the label on a straight line (text_box), or in an "
+            "SVG or HTML page")
     font = _font_for_text(int(font_size), clean.replace("\n", ""), font_path)
     _require_glyphs(font, clean, font_path)          # 行ごとに見る(後の行の向きはその行の最初の強い字で決まる)
     H, W = a.shape[:2]

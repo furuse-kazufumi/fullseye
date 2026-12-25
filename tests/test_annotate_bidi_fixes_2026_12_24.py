@@ -8,9 +8,11 @@ import annotate
 
 @pytest.fixture
 def basic(monkeypatch):
-    # libraqm の無い機械と同じに(字形はあるものとする)
+    # libraqm の無い機械と同じに。字形は、最初のフォントには無く代わりのフォントにあるものとする(渡されたフォントか
+    # 最初のフォントに字があれば、1.3.3 と同じく断らずに描く)
     monkeypatch.setattr(annotate, "_layout_is_basic", lambda font: True)
     monkeypatch.setattr(annotate, "_missing_glyphs", lambda font, text: [])
+    monkeypatch.setattr(annotate, "_first_font_has", lambda text, font_path=None: False)
 
 
 def test_a_wrapped_line_is_judged_on_its_own(basic, monkeypatch):
@@ -67,10 +69,12 @@ def test_the_message_names_the_line(basic):
         annotate.measure_text("ab\n\u05d0 cd", font_size=14)
 
 
-def test_text_along_a_path_is_refused_even_with_libraqm():
-    # 元から: libraqm があると断らず、字を 1 つずつ論理の順に置いていた
+def test_text_along_a_path_is_refused_even_with_libraqm(basic, monkeypatch):
+    # 元から: libraqm があると断らず、字を 1 つずつ論理の順に置いていた。位置だけの layout は 1.3.3 と同じく断らない
+    monkeypatch.setattr(annotate, "_layout_is_basic", lambda font: False)
+    img = np.zeros((60, 320, 3))
     with pytest.raises(ValueError, match="one character at a time"):
-        annotate.annotate_text_path_layout("\u05d0\u05d1", [(0, 0), (300, 0)])
+        annotate.annotate_text_path(img, "\u05d0\u05d1", [(0, 30), (300, 30)])
     with pytest.raises(ValueError, match="one character at a time"):
-        annotate.annotate_text_path_layout("\u0915\u093f", [(0, 0), (300, 0)])
+        annotate.annotate_text_path(img, "\u0915\u093f", [(0, 30), (300, 30)])
     assert annotate.annotate_text_path_layout("ab", [(0, 0), (300, 0)])["chars"]
