@@ -11,7 +11,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/pouring.inputs.jpg">pouring: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>분수계 분할(watershed)에 의한 영역 분할 경계 추출. 경사 이미지(Sobel 진폭)를 지형으로 간주하고, 어두운 영역(<code style="color:#22d3bf">x &lt; 0.2+0.3a</code>)을 씨앗(마커)으로 분수계를 계산, <code style="color:#22d3bf">skimage.segmentation.find_boundaries</code>로 경계를 전경으로 반환한다. b는 사용되지 않는다.</p>
 <p>HALCON의 <code style="color:#22d3bf">pouring</code>(물을 붓듯이 화소값이 낮은 곳부터 영역을 채워 나가는 고전적인 pouring 알고리즘으로 분할하는 연산)에 해당하는 근사 —— 알고리즘의 세부는 다르지만, 저휘도 영역을 기점으로 영역을 넓혀 간다는 발상은 공통이다. <code style="color:#22d3bf">watersheds</code>/<code style="color:#22d3bf">watersheds_threshold</code>와 구현을 공유한다.</p>

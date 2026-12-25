@@ -82,7 +82,7 @@ lang: de
 
 Keine dieser Zahlen ist von Hand geschrieben: `tools/gen_trust_block.py` erzeugt diesen Abschnitt aus Messdateien in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), und `tests/test_trust_block.py` schlägt fehl, wenn er davon abweicht. Jede Zahl trägt Version und Datum ihrer Messung.
 
-**39,287 Regressionstests** — in 1.3.2 enthalten, Commit `63c41809d3`, am 2026-12-24 mit `pytest --collect-only` gezählt. Die Anzahl hängt von den installierten optionalen Backends ab.
+**40,086 Regressionstests** — in 1.3.3 enthalten, Commit `8a1ed25055`, am 2026-12-25 mit `pytest --collect-only` gezählt. Die Anzahl hängt von den installierten optionalen Backends ab.
 
 ### Was einen neu hinzugefügten Operator prüft
 
@@ -106,7 +106,7 @@ Nicht gemessen: plausible, aber falsche Werte (Abstand zur Grundwahrheit), Gesch
 
 ### Verifikationsstufe
 
-Die 101 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, von `tools/gen_maturity.py` aus dem aktuellen Stand (pyproject-Version 1.3.2) erzeugt; Stufen erklärt in [MATURITY.md](MATURITY.md)).
+Die 101 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, von `tools/gen_maturity.py` aus dem aktuellen Stand (pyproject-Version 1.3.3) erzeugt; Stufen erklärt in [MATURITY.md](MATURITY.md)).
 
 | Stufe | Bedeutung | Fähigkeiten |
 |---|---|---|
@@ -115,7 +115,7 @@ Die 101 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, vo
 | `validated-public-real-data` | ein Beispiel mit öffentlichen Messdaten läuft in einem Gate | 10 |
 | `validated-hardware` | an Hardware validiert (nur über angenommene externe Berichte) | 0 |
 
-Von 507 Beispielen werden 502 tatsächlich von einem Gate ausgeführt.
+Von 508 Beispielen werden 503 tatsächlich von einem Gate ausgeführt.
 
 ### Operatorzahlen pro Version
 
@@ -139,6 +139,7 @@ Von 507 Beispielen werden 502 tatsächlich von einem Gate ausgeführt.
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
 | 1.3.1 | 2026-12-21 | 3,853 | 2,889 | 1,017 | 318 | 38,295 |
 | 1.3.2 | 2026-12-24 | 3,853 | 2,889 | 1,017 | 318 | 39,287 |
+| 1.3.3 | 2026-12-25 | 3,854 | 2,890 | 1,017 | 318 | 40,086 |
 
 - Der HALCON-Wert 323 für 0.1.0–0.1.8 ist der damals festgehaltene Wert; ab 0.1.9 beträgt er nach geänderter Zählung 979 (keine 656 neuen Implementierungen).
 - 0.2.0 ist die erste Version, deren Index das typisierte Register enthält: 918 → 1,942 ist eine Änderung der Zählweise, keine neue Implementierung (das Register gab es ab 0.1.6, aber außerhalb des Index).
@@ -561,11 +562,11 @@ Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. F
 
 ## Einen Operator finden
 
-**3,859 Operator-Notizen** (Aufrufform, Typvertrag, HALCON-Pendant, Literatur, Provenienz) und **73 Familien-Leitfäden**. Einstiegspunkte nach Dimension:
+**3,860 Operator-Notizen** (Aufrufform, Typvertrag, HALCON-Pendant, Literatur, Provenienz) und **73 Familien-Leitfäden**. Einstiegspunkte nach Dimension:
 
-**Gemessene Abdeckung**: evolvierbare Ops 947/947, typisiertes Ledger 2889/2889, Fassade `fullseye.<name>` 774/1631 — **die Fassade ist erst zur Hälfte abgedeckt**.
+**Gemessene Abdeckung**: evolvierbare Ops 947/947, typisiertes Ledger 2890/2890, Fassade `fullseye.<name>` 775/1634 — **die Fassade ist erst zur Hälfte abgedeckt**.
 
-**Gemessener Inhalt**: von 3859 Notizen verweisen **3820** auf mindestens ein lauffähiges Beispiel (39 ohne), **3667** haben einen Nutzungsabschnitt ab 120 Zeichen (192 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 3859.
+**Gemessener Inhalt**: von 3860 Notizen verweisen **3821** auf mindestens ein lauffähiges Beispiel (39 ohne), **3668** haben einen Nutzungsabschnitt ab 120 Zeichen (192 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 3860.
 
 | Dimension | Ops | Einstieg |
 |---|---:|---|
@@ -630,6 +631,7 @@ Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. F
 | `fit` | 4 | [INDEX](ops/fit/INDEX.md) |
 | `text` | 3 | [INDEX](ops/text/INDEX.md) |
 | `pharma` | 2 | [INDEX](ops/pharma/INDEX.md) |
+| `display` | 1 | [INDEX](ops/display/INDEX.md) |
 
 Nach Namen suchen mit `py -3.11 imgevolve.py ops --search edge`; die vollständige Tabelle ist [OP_CATALOG.md](OP_CATALOG.md), der dimensionsübergreifende Einstieg [ops/INDEX.md](ops/INDEX.md).
 
@@ -856,7 +858,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## Dokumentkarte — alle 358
 
-Die vollständige Karte, damit **kein Dokument vom Index aus unerreichbar ist** (die 3,859 Operator-Notizen und 73 Familien-Leitfäden unter `docs/ops/` über den Operator-Abschnitt oben; Artikel über [articles/](articles/README.md)). **Die Texte sind überwiegend japanisch.**
+Die vollständige Karte, damit **kein Dokument vom Index aus unerreichbar ist** (die 3,860 Operator-Notizen und 73 Familien-Leitfäden unter `docs/ops/` über den Operator-Abschnitt oben; Artikel über [articles/](articles/README.md)). **Die Texte sind überwiegend japanisch.**
 
 **Getting started**(13)
 

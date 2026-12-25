@@ -258,7 +258,8 @@ def test_d5b_the_type_catalogue_differs_from_the_ledger_only_where_it_says_so():
 
     * 台帳に無いもの = complexops の複素画像の 12 本(``fs.<名前>`` と registry の ``tb_cx_*`` で呼ぶ。
       op_run は台帳を引くので断る)
-    * 台帳にあって型カタログに無いもの = ファイル I/O(連鎖ファザーに向かない)
+    * 台帳にあって型カタログに無いもの = ファイル I/O(連鎖ファザーに向かない)と、画面に出す show_image
+      (受けた絵をそのまま返すので、連鎖に入れると何も試さない段になる)
     """
     import fullseye as fs
     import ops
@@ -273,7 +274,8 @@ def test_d5b_the_type_catalogue_differs_from_the_ledger_only_where_it_says_so():
     assert len(extra) == 12 and len(missing) > 0
     assert {n for n in extra if n.startswith("cx_")} | {"phase_unwrap"} == extra
     io_ops = set(opsfileio.OPSFILEIO) | {n for n, m in ops1d.OPS1D.items() if m["category"] == "io"}
-    assert missing <= io_ops, "台帳にあって型カタログに無い op がファイル I/O 以外にある: %s" % sorted(missing - io_ops)
+    assert missing <= io_ops | {"show_image"}, (
+        "台帳にあって型カタログに無い op がファイル I/O と表示以外にある: %s" % sorted(missing - io_ops))
     names = sorted(extra)
     assert len(names) == 12
     for n in names:

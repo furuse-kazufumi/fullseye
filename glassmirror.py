@@ -371,7 +371,7 @@ def refract_rays(directions, normals, n1=1.0, n2=1.5):
 # --------------------------------------------------------------------------- #
 # 5. プリズムの分散                                                             #
 # --------------------------------------------------------------------------- #
-def prism_min_deviation_deg(wavelength_nm=550.0, apex_deg=60.0, glass="N-BK7") -> np.ndarray:
+def prism_min_deviation_deg(wavelength_nm=550.0, apex_deg=60.0, glass: float | str = "N-BK7") -> np.ndarray:
     """プリズムの最小偏角 [deg]。**実硝材の分散**で波長ごとに変わる = 虹が出る理由。
 
     wavelength_nm: スカラまたは配列 [nm]。**データ入力なので第 1 引数**

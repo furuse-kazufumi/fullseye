@@ -5,6 +5,247 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.3 — 2026-12-25
+
+### Lens optimisation and tolerances
+
+- `optimize_lens` and `optimize_lens_operands` solve each step with every variable inside its
+  limits. 1.3.2 solved first and then cut off what went past a limit, which spoiled the step for
+  the other variables. Take two separate lenses with the radii 40, -30, -45 and 60 mm, 4 and 3 mm
+  thick, 1.5 mm apart, with the indices 1.52 and 1.62, a semi-aperture of 8 mm and the image plane
+  55 mm behind them. With all radii and thicknesses free, the merit after the default 30 iterations
+  is 8.4e-7, where 1.3.2 reached 3.1e-4. With `max_thickness=6.0` it is 0.0142 instead of 0.2093.
+- `optimize_lens` reports `converged` only when it finds no single variable that still lowers the
+  merit by `tolerance` of its value or more. 1.3.2 also reported it after two small gains in a row:
+  `optimize_lens(example_system("doublet"), ["R0", "R1", "R2", "t0"])` came back as `converged` at a
+  merit of 0.0543, although a second run from that lens with `damping=1e-6, iterations=200` reaches
+  0.00024. The call now returns the same lens with `status="stalled"` and `converged=False`. An
+  optimum that lies on a limit counts as `converged`: for the example `singlet` with `["t0"]` and
+  `max_thickness=8.0`, 1.3.2 said `stalled` at the best thickness, 8 mm. A script that tests
+  `converged` can therefore get another answer than with 1.3.2.
+- `optimize_lens_operands` uses the same rule for `converged`. 1.3.2 also reported it after two small
+  gains in a row, and said `stalled` at some optima: the `doublet` above gives `stalled` here too,
+  where 1.3.2 said `converged`. An optimum on a limit counts as `converged`. The rule decides only
+  `status` and `converged`, not the lens, the merit or the number of iterations. It costs at most 33
+  more merit evaluations per variable, and a few for the last derivatives; in 629 runs the total time
+  rose by about 5 %. A script that tests `converged` can get another answer than with 1.3.2.
+- Neither function says `converged` when a field and wavelength have lost every ray but the chief ray,
+  even if the other fields are sharp: such an image cannot be judged, and the status is `stalled`. A
+  lens that loses only part of its rays can still be `converged`.
+- Aspheric coefficients are optimised on a lens with a small stop. The step that measures the effect
+  of a coefficient followed the radius of the stop, which is much too large a step when the beam on
+  the lens is several times as wide, as in a telecentric lens. It now follows the beam on the
+  surface. `optimize_lens(dict(telecentric_lens(), field=5.0), ["A4_0", "A6_0"])` ended at a merit
+  of 0.0084 and now reaches 0.000092; `optimize_lens_operands` changes in the same way. In 112 runs
+  on seven telecentric lenses, the final merit is at least 5 % lower than with 1.3.2 in 53 and
+  higher in 4. Those 4 start from one lens, which loses rays from the beginning.
+- `tolerance_monte_carlo` returns its statistics when a compensator restores the criterion exactly.
+  1.3.2 stopped with "Too many bins for data range" when the values were equal up to rounding, for
+  example for the example `doublet` with `tolerance_compensators(["R0", "R2"], criterion="efl")`.
+  The 100 trials now give a mean focal length of 96.6257 mm. With two curvatures as compensators,
+  single trials also failed with "Singular matrix" (3 of 100 for the example `singlet` with `R0`
+  and `R1`); none does now.
+- The `bounds` of `tolerance_compensators` are part of the solve. 1.3.2 cut the result off at the
+  limit, and the other compensators did not make up for it. For the two lenses above,
+  `tolerance_compensators(["t1", "t2"], criterion="efl", bounds={"t1": [1.4, 1.6]})` left a
+  standard deviation of 0.55 mm in the focal length (24 trials, seed 0) and now leaves none. With
+  limits that no value meets, such as `[2.0, 1.0]`, every trial now fails with "compensator bounds
+  for 't1' have no feasible values"; 1.3.2 ran with them.
+- When `lens_configuration_metrics` refuses an override that a pickup controls, the message names
+  this op and suggests the same call with the same metric. It used to name `lens_configurations`.
+
+### Folded and tilted systems
+
+- `noncoaxial_system` uses more of what a converted `lens_system` says.
+  - An ideal lens keeps its power. For an ideal lens with `f` 50 mm and a semi-aperture of 10 mm,
+    `noncoaxial_spot` gave an RMS radius of 7.6 mm at the focus, because the light passed the lens
+    undeflected. It is now zero up to rounding.
+  - `object_mm`, `wavelength_um` and `index_object` given next to a prescription take effect. 1.3.2
+    ignored them: `noncoaxial_system(example_system("singlet"), object_mm=200.0)` kept the image
+    plane 96.70 mm behind the lens. It is now at 196.70 mm, as in `paraxial_trace`; with
+    `index_object=1.33` it is at 273.36 mm. A value that leaves no image is now refused: with the
+    index of the glass, `index_object=(1.5168, 64.17)`, `noncoaxial_spot` ends with "no ray reached
+    the image plane". An argument with its default value (`math.inf`, `0.58756` or `1.0`) still
+    counts as not given: the value of the prescription stays.
+  - The `aim` of the prescription is used, and so are its vignetting factors for a field in the y
+    direction. For a plano-convex lens (`R` 51.68 mm, 5 mm thick, index 1.5168, semi-aperture
+    12.5 mm) with `field=8.0` and `aim="stop"`, `noncoaxial_spot` counted 19 of 127 rays as
+    vignetted and gave an RMS radius of 0.341 mm. It now gives 0.397 mm with all rays, the same as
+    `spot_stats` with `rings=6`. With `aim="stop"`, a lens whose rays cannot reach the rim of the
+    stop is now refused, as `spot_stats` does ("real-ray aiming did not converge"). A field with an
+    x component is still traced without the factors.
+  - Object-side telecentric lenses can be traced. `noncoaxial_spot(telecentric_lens())` was refused
+    with "the entrance pupil is not finite; check the stop"; it now gives an RMS radius of
+    0.0028 mm with all 127 rays. `ghost_analysis`, `ghost_path` and `ghost_image` take these lenses
+    too.
+  - The astigmatic term `zernike_sag` of a surface is traced. With `(0.02, 0.0)` on the front of the
+    plano-convex lens above, on the axis, `noncoaxial_spot` gave 0.137 mm, as without the term. It
+    now gives 0.184 mm, the same as `spot_stats`. With `aim="stop"` on such a surface, `spot_stats`,
+    `ray_fan` and `ray_bundle` stopped with a `TypeError`; they now give their values.
+- The ops for folded and tilted systems no longer lose rays at the rim of the stop to rounding. With
+  a 45 degree fold mirror 30 mm in front of the plano-convex lens above and the stop on the lens,
+  `noncoaxial_spot` counted 9 of 127 rays as vignetted and gave an RMS radius of 0.1292 mm. It now
+  gives 0.1367 mm with all rays, the same as the lens without the mirror. With a finite object and
+  `aim="stop"`, the coaxial ops can still lose such rays at an off-axis field. This starts at an
+  object distance of about 600 times the semi-aperture of the stop, and farther away they refuse
+  many lenses ("real-ray aiming did not converge"). `noncoaxial_spot` traces the same prescriptions
+  with all rays.
+- A list of elements keeps its accuracy for a very distant object. For the plano-convex lens above
+  with the image plane 96.7 mm behind it and an object at 1e9 mm, `noncoaxial_spot` gave an RMS
+  radius of 0.317 mm. It now gives 0.136 mm, as for an infinite object. The coaxial ops, and a
+  converted prescription, lose accuracy beyond about 1e7 mm: give such an object as infinite there.
+- Object-side telecentric lenses for a distant object lost rays at the rim of the stop in
+  `spot_stats`, `ray_fan` and `ray_bundle`: `spot_stats(telecentric_lens("object", focal_mm=100.0,
+  magnification=-0.02, na_object=0.0008))` used 186 of 217 rays and gave 0.0091 mm. It now uses all
+  of them and gives 0.0119 mm.
+- A collimated beam starts in front of the first surface also when that surface is deep or tilted.
+  1.3.2 started the rays 10 mm in front of the vertex. That is behind the rim of a deep concave
+  surface, and these rays were dropped. For a lens with the radii -30 and -60 mm, 4 mm thick, index
+  1.5168, with a semi-aperture of 28 mm, `spot_stats` used 127 of 217 rays and gave an RMS radius of
+  4.02 mm. It now uses all of them and gives 14.53 mm, and the ends of `ray_fan` have a value where
+  they had NaN. `ray_bundle`, `noncoaxial_spot`, `noncoaxial_trace` and `lens_gpu` change for such
+  lenses in the same way. A fold mirror 60 mm in front of the plano-convex lens was refused with
+  "cannot trace the axis ray to a focus" and now works.
+- An integer `stop` names the same surface in both branches of a beamsplitter. With a plate
+  beamsplitter in front of a lens and `stop=4` on the first lens surface,
+  `noncoaxial_trace(system, branch="reflect")` was refused with "cannot trace the axis ray to a
+  focus"; it now returns the trace.
+- `noncoaxial_drawing` draws the rays at the rim. For the lens with the radii -30 and -60 mm and a
+  semi-aperture of 26 mm it drew one ray of three and gave the rear surface a semi-diameter of
+  23.12 mm. It now draws all three and gives 30.92 mm, as `lens_section_drawing` does.
+
+### Lens files
+
+- A curvature, an aperture or a `PARM` index beyond the numeric range stopped `lens_file_read` and
+  `lens_file_report` with an `OverflowError`: `CURV 1e155`, `CLAP 0 1e200 0` or `PARM 1e308 0`.
+  `lens_file_read` now raises a `ValueError` that names the line ("surface 0: semi-aperture 1
+  exceeds the conic's extent for R=1e-155 (CURV line 18)"), and `lens_file_report` returns
+  `importable=False` with the same text. Files with coordinate breaks behave the same way. The
+  refusal of a `PARM` index that the surface type does not have names its line too ("[12] outside
+  1..9 (line 26)").
+- `lens_system` and `noncoaxial_system` refuse a radius of 1e-155 mm with a `ValueError`, where they
+  stopped with an `OverflowError`.
+
+### Lens rendering
+
+- `render_compare_prescriptions` evaluates the lenses at the same sensor radii when the object and
+  image spaces have different indices. The field angle of a sensor radius left out the ratio of the
+  two indices: with air in front of a lens and index 1.33 behind it, the corner of a 3 x 4 mm sensor
+  was evaluated at 1.733 degrees instead of 2.304, and its RMS spot radius was given as 2.04 µm
+  instead of 3.01 µm. `field_values`, `rms_spot_um`, `relative_illumination_corner` and
+  `lateral_color_um` change for such systems. Tables for equal indices, for a finite object and with
+  an explicit `field_max` do not change.
+
+### Image formation
+
+- `image_formation` applies the transfer function of the circular pupil at every pixel pitch. 1.3.2
+  did so only for pitches coarser than `wavelength_um * f_number / 2`. Finer pitches kept a sampled
+  Airy kernel, which left too much contrast and a jump at the switch. At f/16, 3.45 µm and 0.55 µm a
+  sine of 1/15 cycle per pixel kept 0.8392 of its contrast and now keeps 0.7845; one of 1/8 cycle
+  per pixel kept 0.6389 and now keeps 0.6010 (the closed form gives 0.7845 and 0.6010). Between
+  f/12.54 and f/12.55 the second value jumped from 0.6852 to 0.7281; it now goes to 0.6849. At
+  finer pitches the scene is now mirrored at its border, where 1.3.2 continued the edge value.
+  At coarser pitches, which include the defaults, the result is the same array as in 1.3.2.
+
+### Colour images
+
+- 122 more ops warn when a 2-D op gets an `(H, W, 3)` or `(H, W, 4)` array and mixes its colours,
+  211 in all. For an image whose green channel is 0, `sobel_amp` returned 0.3333 in green and said
+  nothing. The numbers do not change, and each op warns once. Of these 122, only `extra_checks="on"`
+  refuses such an array: with `on_error="raise"` they return the same result as in 1.3.2, with the
+  warning. 2.0.0 will refuse it. The 89 ops of 1.2.0 refuse as before. The colour warning no longer
+  shares its once-per-op slot with other warnings: a `uint8` image now shows it too, and a real
+  fallback after it is still reported. The notes of 67 of these ops said that they handle colour;
+  they now say that they do not. `docs/KNOWN_ISSUES.md` section 34 lists the kinds and the ops left
+  out.
+
+### MCP
+
+- `ray_fan` returns an off-axis fan. 1.3.2 failed with `invalid_output` at every field where a ray of
+  the fan is vignetted, although the op documents NaN for such a ray (the default `lens_system` at
+  `field: 5`). The rows now come back with `null` for the NaN, and `value_null` says what the null
+  means; the structured answer holds the values up to 128 points. An infinite value is still refused,
+  and so is a NaN from any other op.
+- The `aim` of `ray_fan`, `ray_bundle`, `spot_diagram` and `spot_stats` takes `"paraxial"` and
+  `"stop"`. 1.3.2 refused both with "must be a finite number". Any other value is refused before the
+  op runs, and the message names the two.
+- `surface_reflectance.coating` and the `coatings` of `ghost_analysis` and `ghost_image` take the
+  forms the ops document: `"bare"`, a material name (`"MGF2"`, a quarter-wave layer), a layer list
+  (`[["MGF2", 100.0], ["TIO2", 50.0]]`, material and thickness in nm, at most 4096 layers),
+  `{"R": 0.5}` and `{"quarter_wave": "MGF2", "design_wavelength_um": 0.55}`. `coatings` also takes
+  one form per surface record: `{"0": "MGF2", "1": [["MGF2", 100.0]]}`. 1.3.2 refused all of these
+  with "must be a finite number" and handed a number such as `7.0` to the op, which failed. A wrong
+  form is now refused before the op runs, with the list of forms. A number inside a coating may be
+  at most 1e15, as for the other numeric parameters. With `{"R": 1}`, a perfect mirror, the energy
+  ratios of `ghost_analysis` are undefined; they come back as `null` and are listed in `non_finite`.
+- Parameters that take a glass or material name accept it: `index` of `bend_singlet`, `n_before` of
+  `surface_reflectance`, `index_object` of `lens_system` and `noncoaxial_system`, and
+  `layer_material` of `chromatic_confocal_limits` (`"N-BK7"`, `"WATER"`). 1.3.2 answered "must be a
+  finite number". Numbers work as before, and so do `[nd, vd]` pairs for the first four.
+- The other way round, `n_after` of `surface_reflectance` and `glass` of `prism_min_deviation_deg`
+  accept a number as well as a name, as their help says. `{"op": "surface_reflectance", "params":
+  {"n_after": 1.5}}` was refused with "must be a short name" and now returns `R` 0.04; `n_after` also
+  takes `[1.62, 36.0]`. The Studio form for these two and for `substrate` of
+  `chromatic_confocal_spectrum` hands `1.5` to the op as a number; it handed on the text.
+- `noncoaxial_trace.branch` takes `"reflect"` and `"transmit"`, and the `mask` of
+  `attention_weights`, `attention_softmax`, `attention_grouped` and `attention_tiled` takes
+  `"causal"` and `"window"`. 1.3.2 refused these names with "must be a finite number".
+- The `cd` of `kendama_params` takes `"sphere"` as well as a number, through MCP and in the Studio
+  form (which answered "cd: expected number, got 'sphere'").
+
+### Image windows for a talk with an AI
+
+- `fullseye.show(image)`, the command `fullseye show out.png` and the MCP tool `fullseye_show` open a
+  picture in a small window beside the terminal. The window never takes the keyboard. The next
+  picture replaces the one before, which stays in the strip below it. `window="before"` opens a
+  second window, `place="left"` puts it to the left, and the windows close when the AI client or the
+  terminal ends.
+- `show=true` on `fullseye_load_image`, `fullseye_apply` and `fullseye_pipeline`, and `--show` on
+  `fullseye apply` and `fullseye pipeline`, compute and show in one call; `show="steps"` shows every
+  step.
+- `fullseye.windows()`, `fullseye windows` and `fullseye_windows` list, move, arrange, zoom, save and
+  close the windows. The list is an INI text with the number (`W1`), name, place and zoom of each
+  window. A number or name that is no longer open is refused with the list of the open ones.
+- `window:before` stands for the picture in that window wherever a command or an MCP tool takes a
+  picture, and in `fullseye.read_image`. The numbers are those of the file it was read from, and the
+  result goes back into the same window unless another one is named.
+- The new op `show_image` shows a picture in the middle of a pipeline and hands it on unchanged.
+- A picture larger than half of the 128 MiB for computing keeps its MCP handle: when a result pushes it
+  out, it is read again from its file. For other pictures the refusal names this limit and what helps.
+- No window opens without a screen, in CI or while tests run; `FULLSEYE_SHOW=off` switches the
+  windows off.
+
+### Op cards, example inputs and counts
+
+- Eight ops showed `<number>` on their card for a required parameter that is a name, and their
+  example input (`opassist.sample_input`) did not run: `vx_remap`, `vx_warp_affine` and
+  `vx_warp_perspective` (`interpolation`, `border`), `qft2`, `iqft2` and `quat_image_multiply`
+  (`side`), `underwater_inspection_image` (`water_type`) and `register_cross` (`dst_kind`). The cards
+  now say `<text>`, and the example inputs run.
+- `docs/OP_COUNT_HISTORY.md` gives the number of typed-ledger families as 61: the 60 there were, and `display`. The rows for 1.2.0 to
+  1.2.8 say 59 and those for 1.2.9 to 1.3.2 say 61; a note under the table explains both. 1.3.3 adds
+  one op, `show_image`.
+
+### Viewer pages
+
+- The colours of `boxes` (`color`, `flag_color`) and `series` (`color`) in a viewer page are checked.
+  They went unchecked into a style attribute, so a page written by `write_viewer` or
+  `fullseye_write_viewer` from an untrusted spec could contact a computer named in the colour. Hex
+  colours, colour names, `rgb()` and `hsl()` pass; anything else raises a `ValueError` that names the
+  field.
+
+### Known limitations
+
+- `noncoaxial_system(prescription, stop=i)` reports the stop `i`, but for a field with x = 0 the ops
+  still aim at the stop of the prescription, as in 1.3.2. For the radii 40, 200 mm and a plane stop
+  of semi-aperture 3 mm behind the lens, given with `stop=2` beside a prescription with `stop=0`,
+  `noncoaxial_spot` gives 0.0303 mm at the field (0, 6) and 0.0382 mm at (1e-9, 6). Give the stop to
+  `lens_system` instead.
+- Image windows: scripts that run in two Git Bash terminals at the same time (`bash script.sh` in each)
+  share one window, and it can stay open after both terminals end. Typed commands, PowerShell and AI
+  clients keep their own windows. Until this is changed, set `FULLSEYE_VIEW_OWNER` to a process number
+  of your choice in each terminal, for example `export FULLSEYE_VIEW_OWNER=$(cat /proc/$$/winpid)`.
+
 ## 1.3.2 — 2026-12-24
 
 ### Op examples: lasers, speckle, light sections, spectroscopy, thin films, confocal and OCT

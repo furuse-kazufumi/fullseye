@@ -8,13 +8,13 @@ gpu: あり(許可リスト)
 examples: [gallery_openvx_spec_values]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # vx_warp_affine — VX `geometry` op
 
 - **データ種**: `image2d × matrix` → `image2d`
-- **呼び出し**: `import fullseye as fs; fs.ledger.vx_warp_affine(image, matrix, *, interpolation, border, constant_value=0)` (実装を直接呼ぶなら `import vxcore; vxcore.vx_warp_affine(image, matrix, *, interpolation, border, constant_value=0)`、台帳から引くなら `opsvx.get("vx_warp_affine")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.vx_warp_affine(image, matrix, *, interpolation: 'str', border: 'str', constant_value=0)` (実装を直接呼ぶなら `import vxcore; vxcore.vx_warp_affine(image, matrix, *, interpolation: 'str', border: 'str', constant_value=0)`、台帳から引くなら `opsvx.get("vx_warp_affine")`)
 - **GPU**: あり(許可リストの機械的 GPU 経路、CuPy)。`device="auto"` は測った大きさ(4,194,304 画素)以上で GPU を選ぶ
 
 ## 使い方

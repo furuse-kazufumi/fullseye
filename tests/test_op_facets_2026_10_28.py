@@ -280,10 +280,10 @@ def test_knob_schema_context_edges_and_system_params():
     missing=[name for name,r in params.items() if not r["hide_from_ai"] or "applied_by" not in r]
     assert missing == []
 
-def test_mcp_minimal_profile_is_eleven_tools_and_patterns_are_hidden():
+def test_mcp_minimal_profile_is_thirteen_tools_and_patterns_are_hidden():
     from fullseye.mcp.server import handle_tools_list
-    # UX-L3b keeps the template loader in the minimal callable surface.
-    r=handle_tools_list({"profile":"minimal"}); assert len(r["tools"])==11 and r["estimated_tokens"] < 1500
+    # UX-L3b keeps the template loader in the minimal callable surface; 2026-12-25 added fullseye_show and fullseye_windows.
+    r=handle_tools_list({"profile":"minimal"}); assert len(r["tools"])==13 and r["estimated_tokens"] < 1500
     full=handle_tools_list({"profile":"full"}); assert "fullseye_patterns" not in {x["name"] for x in full["tools"]}
 
 def test_round2_honesty_gates_for_choose_region_paths_and_compact_output(tmp_path):
@@ -469,8 +469,9 @@ def test_priority_queue_planner_replays_backward_derivations_forward():
 def test_round3_type_truth_uses_aliases_and_one_parameter_schema():
     graph=load("OP_GRAPH.json")
     polymorphic=[e for e in graph["edges"] if e["type_semantics"]=="poly"]
-    assert [e["op"] for e in polymorphic] == ["identity"]
-    identity=polymorphic[0]
+    # 2026-12-25: show_image shows its picture in a window and hands it on unchanged
+    assert sorted(e["op"] for e in polymorphic) == ["identity","show_image"]
+    identity=next(e for e in polymorphic if e["op"] == "identity")
     assert identity["inputs"] == ["poly"] and identity["output"] == "poly"
     assert identity["type_evidence"] == "ops.py:_identity returns its input value unchanged"
     assert {graph["sort_aliases"][x] for x in ("images","video")} == {"seq<image>"}

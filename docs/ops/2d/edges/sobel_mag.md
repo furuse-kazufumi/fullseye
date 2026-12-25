@@ -9,7 +9,7 @@ gpu: あり(sobel_amp)
 examples: [find_ops_by_meaning, gallery2d_edges, poc_real_sem_metal_layer]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # sobel_mag — 2D `edges` op
@@ -31,7 +31,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 
 ![sobel_mag: other inputs](../../_fig/sobel_mag.inputs.jpg)
 
-*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*
+*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*
 
 ## 使い方
 

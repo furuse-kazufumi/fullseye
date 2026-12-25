@@ -10,7 +10,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_watershed_gradient.inputs.jpg">sg_watershed_gradient: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>기울기(gradient) 이미지의 h-minima 마커로부터 시작하는 워터셰드(watershed) 분할의 경계를 반환한다(<code style="color:#22d3bf">skimage</code>, 대응하는 HALCON 연산자 없음).</p>
 <p>Sobel 기울기의 크기를 정규화하고, 깊이 <code style="color:#22d3bf">h = 0.02 + a*0.3</code>의 h-minima 변환에서 살아남은 영역 극소를 마커로 하여(<code style="color:#22d3bf">a</code>가 클수록 마커가 적고 거친 분할이 된다), 그 기울기 영상에 대한 워터셰드를 계산한다. <code style="color:#22d3bf">b</code>는 사용하지 않는다. 반환값은 집수역(catchment basin/물체)을 나누는 댐 라인(경계)을 나타내는 region.</p>

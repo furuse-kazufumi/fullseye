@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: b701d80e595d -->
+<!-- i18n-source-sha: 427c15f56f38 -->
 # 將 Fullseye 用作 AI 助理 RAG 的方法（針對 Claude Code）
 
 <!-- i18n-switcher -->
@@ -44,6 +44,25 @@ fullseye.search_ops("邊緣", k=5, lang="tw")    # Python；MCP 中為 fullseye_
 
 ---
 
+## 顯示結果：人只能看到你顯示出來的影像(適用於所有 Tier)
+
+AI 儲存了影像，人的螢幕上也不會出現任何東西。用 `show` 在視窗中顯示。
+
+```
+fullseye show out.png                                  # 任何工具寫出的影像都可以(包括 cv2、matplotlib)
+fullseye apply median photo.png out.png --show         # 處理、儲存並顯示
+fullseye show photo.png --window before --place left   # 每個名稱對應一個視窗
+fullseye windows close all                             # 關閉(對話結束時也會自動關閉)
+```
+```python
+fullseye.show(img, "noise removed")                    # Python：路徑、陣列或 op 的結果
+```
+
+透過 MCP 時，對 `fullseye_load_image`、`fullseye_apply` 或 `fullseye_pipeline` 傳入 `show=true`，或者把控制代碼傳給
+`fullseye_show`。下一張影像會在同一個視窗中替換。視窗的清單、移動、排列、儲存與關閉使用 `fullseye_windows`。
+
+---
+
 ## Tier 0：只要開啟儲存庫（零步驟）
 
 在 Claude Code 中開啟 Fullseye 儲存庫的 checkout，即可直接檢索並參照 `docs/ops/INDEX.md` 與各 op 筆記。語料庫屬於儲存庫內容（wheel 中不包含），因此若只做了 pip 安裝，也請一併 clone 儲存庫。
@@ -71,7 +90,7 @@ py -3.11 tools/setup_claude_rag.py --uninstall  # 解除安裝
 
 ## Tier 2（選用）：叢集化語料庫——藉助外部工具的進階型態
 
-也可以把 **3,859 篇**筆記依主題分層叢集，並為每個叢集附上 LLM 摘要，做成「附導覽的語料庫」。我們內部使用的是 [RAPTOR](https://github.com/gadievron/raptor) 分支的 `corpus2skill`（TF-IDF + k-means + LLM 摘要），但**這只是一種選用的最佳化，並非必要**。要求僅僅是「以 `docs/ops` 為輸入，輸出依叢集劃分的 SKILL.md 階層」，因此任何具同等功能的工具都可以替代。
+也可以把 **3,860 篇**筆記依主題分層叢集，並為每個叢集附上 LLM 摘要，做成「附導覽的語料庫」。我們內部使用的是 [RAPTOR](https://github.com/gadievron/raptor) 分支的 `corpus2skill`（TF-IDF + k-means + LLM 摘要），但**這只是一種選用的最佳化，並非必要**。要求僅僅是「以 `docs/ops` 為輸入，輸出依叢集劃分的 SKILL.md 階層」，因此任何具同等功能的工具都可以替代。
 
 重新匯入（筆記更新後）的範例——如實記錄內部的運作方式：
 

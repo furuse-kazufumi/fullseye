@@ -78,7 +78,7 @@
    "status": "ok"
   },
   "adaptive_gauss_thresh": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "adaptive_gauss_thresh.a.jpg",
     "b": "adaptive_gauss_thresh.b.jpg",
@@ -1268,7 +1268,7 @@
    "status": "ok"
   },
   "canny": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "canny.a.jpg",
     "b": "canny.b.jpg",
@@ -3299,7 +3299,7 @@
    "status": "ok"
   },
   "dyn_threshold": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "dyn_threshold.a.jpg",
     "b": "dyn_threshold.b.jpg",
@@ -3351,7 +3351,7 @@
    "status": "ok"
   },
   "edge_transition_width": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "edge_transition_width.a.jpg",
     "b": "edge_transition_width.b.jpg",
@@ -4696,7 +4696,7 @@
    "status": "ok"
   },
   "gerode": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "gerode.a.jpg",
     "b": "gerode.b.jpg",
@@ -4786,7 +4786,7 @@
    "status": "ok"
   },
   "gopen": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "gopen.a.jpg",
     "b": "gopen.b.jpg",
@@ -4810,7 +4810,7 @@
    "status": "ok"
   },
   "grad_dir": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "grad_dir.inputs.jpg"
    },
@@ -5035,7 +5035,7 @@
    "status": "ok"
   },
   "gray_erosion_rect": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "gray_erosion_rect.a.jpg",
     "inputs": "gray_erosion_rect.inputs.jpg"
@@ -6539,7 +6539,7 @@
    "status": "ok"
   },
   "hx_lowlands": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "hx_lowlands.a.jpg",
     "inputs": "hx_lowlands.inputs.jpg"
@@ -6628,7 +6628,7 @@
    "status": "ok"
   },
   "hx_nonmax_dir": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "hx_nonmax_dir.a.jpg",
     "inputs": "hx_nonmax_dir.inputs.jpg"
@@ -7121,7 +7121,7 @@
    "status": "ok"
   },
   "hysteresis_threshold": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "hysteresis_threshold.a.jpg",
     "inputs": "hysteresis_threshold.inputs.jpg"
@@ -7171,7 +7171,7 @@
    "status": "ok"
   },
   "illuminate": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "illuminate.a.jpg",
     "b": "illuminate.b.jpg",
@@ -8169,7 +8169,7 @@
    "status": "ok"
   },
   "laplace": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "laplace.inputs.jpg"
    },
@@ -8356,7 +8356,7 @@
    "status": "ok"
   },
   "local_max": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "local_max.a.jpg",
     "b": "local_max.b.jpg",
@@ -8380,7 +8380,7 @@
    "status": "ok"
   },
   "local_min": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "local_min.a.jpg",
     "b": "local_min.b.jpg",
@@ -8452,7 +8452,7 @@
    "status": "ok"
   },
   "local_threshold": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "local_threshold.a.jpg",
     "b": "local_threshold.b.jpg",
@@ -9034,7 +9034,7 @@
    "status": "ok"
   },
   "min_filter": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "min_filter.a.jpg",
     "inputs": "min_filter.inputs.jpg"
@@ -9322,7 +9322,7 @@
    "status": "ok"
   },
   "nonmax_suppression_amp": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "nonmax_suppression_amp.a.jpg",
     "b": "nonmax_suppression_amp.b.jpg",
@@ -9897,7 +9897,7 @@
    "status": "ok"
   },
   "pouring": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "pouring.a.jpg",
     "inputs": "pouring.inputs.jpg"
@@ -10022,7 +10022,7 @@
    "status": "ok"
   },
   "prewitt_amp": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "prewitt_amp.inputs.jpg"
    },
@@ -10047,7 +10047,7 @@
    "status": "ok"
   },
   "prewitt_dir": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "prewitt_dir.inputs.jpg"
    },
@@ -10072,7 +10072,7 @@
    "status": "ok"
   },
   "prewitt_mag": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "prewitt_mag.inputs.jpg"
    },
@@ -11048,7 +11048,7 @@
    "status": "ok"
   },
   "regiongrowing": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "regiongrowing.a.jpg",
     "b": "regiongrowing.b.jpg",
@@ -11072,7 +11072,7 @@
    "status": "ok"
   },
   "regiongrowing_mean": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "regiongrowing_mean.a.jpg",
     "b": "regiongrowing_mean.b.jpg",
@@ -11510,7 +11510,7 @@
    "status": "ok"
   },
   "scale_select_std": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "scale_select_std.a.jpg",
     "b": "scale_select_std.b.jpg",
@@ -11715,7 +11715,7 @@
    "status": "ok"
   },
   "sg_felzenszwalb": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "sg_felzenszwalb.a.jpg",
     "b": "sg_felzenszwalb.b.jpg",
@@ -11739,7 +11739,7 @@
    "status": "ok"
   },
   "sg_gmm_segment": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "sg_gmm_segment.a.jpg",
     "inputs": "sg_gmm_segment.inputs.jpg"
@@ -11764,7 +11764,7 @@
    "status": "ok"
   },
   "sg_kmeans_intensity": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "sg_kmeans_intensity.a.jpg",
     "inputs": "sg_kmeans_intensity.inputs.jpg"
@@ -11789,7 +11789,7 @@
    "status": "ok"
   },
   "sg_normalized_cut_2": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "sg_normalized_cut_2.a.jpg",
     "b": "sg_normalized_cut_2.b.jpg",
@@ -11813,7 +11813,7 @@
    "status": "ok"
   },
   "sg_region_growing_seeded": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "sg_region_growing_seeded.a.jpg",
     "inputs": "sg_region_growing_seeded.inputs.jpg"
@@ -11838,7 +11838,7 @@
    "status": "ok"
   },
   "sg_slic_superpixels": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "sg_slic_superpixels.a.jpg",
     "inputs": "sg_slic_superpixels.inputs.jpg"
@@ -11863,7 +11863,7 @@
    "status": "ok"
   },
   "sg_watershed_gradient": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "sg_watershed_gradient.a.jpg",
     "inputs": "sg_watershed_gradient.inputs.jpg"
@@ -12174,7 +12174,7 @@
    "status": "ok"
   },
   "sk_area_opening": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "sk_area_opening.a.jpg",
     "inputs": "sk_area_opening.inputs.jpg"
@@ -12689,7 +12689,7 @@
    "status": "ok"
   },
   "sk_hysteresis": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "sk_hysteresis.a.jpg",
     "inputs": "sk_hysteresis.inputs.jpg"
@@ -12763,7 +12763,7 @@
    "status": "ok"
   },
   "sk_local_maxima": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "sk_local_maxima.inputs.jpg"
    },
@@ -12864,7 +12864,7 @@
    "status": "ok"
   },
   "sk_niblack": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "sk_niblack.a.jpg",
     "inputs": "sk_niblack.inputs.jpg"
@@ -12990,7 +12990,7 @@
    "status": "ok"
   },
   "sk_sauvola": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "sk_sauvola.a.jpg",
     "inputs": "sk_sauvola.inputs.jpg"
@@ -13015,7 +13015,7 @@
    "status": "ok"
   },
   "sk_scharr": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "sk_scharr.inputs.jpg"
    },
@@ -13091,7 +13091,7 @@
    "status": "ok"
   },
   "sk_slic": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "sk_slic.a.jpg",
     "inputs": "sk_slic.inputs.jpg"
@@ -13217,7 +13217,7 @@
    "status": "ok"
   },
   "sk_wavelet": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "sk_wavelet.inputs.jpg"
    },
@@ -13396,7 +13396,7 @@
    "status": "ok"
   },
   "sobel_amp": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "sobel_amp.inputs.jpg"
    },
@@ -13421,7 +13421,7 @@
    "status": "ok"
   },
   "sobel_dir": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "sobel_dir.inputs.jpg"
    },
@@ -13446,7 +13446,7 @@
    "status": "ok"
   },
   "sobel_mag": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "sobel_mag.inputs.jpg"
    },
@@ -18291,7 +18291,7 @@
    "status": "ok"
   },
   "tophat": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "tophat.a.jpg",
     "inputs": "tophat.inputs.jpg"
@@ -18433,7 +18433,7 @@
    "status": "ok"
   },
   "unsharp": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "unsharp.a.jpg",
     "b": "unsharp.b.jpg",
@@ -18457,7 +18457,7 @@
    "status": "ok"
   },
   "var_threshold": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "var_threshold.a.jpg",
     "inputs": "var_threshold.inputs.jpg"
@@ -18817,7 +18817,7 @@
    "status": "ok"
   },
   "watersheds": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "watersheds.a.jpg",
     "inputs": "watersheds.inputs.jpg"
@@ -18842,7 +18842,7 @@
    "status": "ok"
   },
   "watersheds_threshold": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "watersheds_threshold.a.jpg",
     "inputs": "watersheds_threshold.inputs.jpg"
@@ -19287,7 +19287,7 @@
    "status": "ok"
   },
   "xdog": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "xdog.a.jpg",
     "b": "xdog.b.jpg",
@@ -20455,7 +20455,7 @@
    "status": "ok"
   },
   "xsitk_grayscale_fillhole": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "xsitk_grayscale_fillhole.inputs.jpg"
    },
@@ -20480,7 +20480,7 @@
    "status": "ok"
   },
   "xsitk_grayscale_grindpeak": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "xsitk_grayscale_grindpeak.inputs.jpg"
    },
@@ -20530,7 +20530,7 @@
    "status": "ok"
   },
   "xsitk_laplacian_sharpen": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "xsitk_laplacian_sharpen.inputs.jpg"
    },
@@ -20705,7 +20705,7 @@
    "status": "ok"
   },
   "xsk2_diameter_opening": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "xsk2_diameter_opening.a.jpg",
     "inputs": "xsk2_diameter_opening.inputs.jpg"
@@ -20730,7 +20730,7 @@
    "status": "ok"
   },
   "xsk2_h_maxima": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "xsk2_h_maxima.a.jpg",
     "inputs": "xsk2_h_maxima.inputs.jpg"
@@ -20906,7 +20906,7 @@
    "status": "ok"
   },
   "xsk2_reconstruction": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "xsk2_reconstruction.a.jpg",
     "inputs": "xsk2_reconstruction.inputs.jpg"
@@ -20955,7 +20955,7 @@
    "status": "ok"
   },
   "xsk3_area_closing": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "xsk3_area_closing.a.jpg",
     "inputs": "xsk3_area_closing.inputs.jpg"
@@ -21029,7 +21029,7 @@
    "status": "ok"
   },
   "xsk3_diameter_closing": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "xsk3_diameter_closing.a.jpg",
     "inputs": "xsk3_diameter_closing.inputs.jpg"
@@ -21066,7 +21066,7 @@
    "status": "ok"
   },
   "xsk3_h_minima": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "xsk3_h_minima.a.jpg",
     "inputs": "xsk3_h_minima.inputs.jpg"
@@ -21278,7 +21278,7 @@
    "status": "ok"
   },
   "xsk3_threshold_local_median": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "xsk3_threshold_local_median.a.jpg",
     "inputs": "xsk3_threshold_local_median.inputs.jpg"
@@ -21452,7 +21452,7 @@
    "status": "ok"
   },
   "xsk_random_walker": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "xsk_random_walker.a.jpg",
     "b": "xsk_random_walker.b.jpg",
@@ -21864,7 +21864,7 @@
    "status": "ok"
   },
   "xwt_directional_detail": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "b": "xwt_directional_detail.b.jpg",
     "inputs": "xwt_directional_detail.inputs.jpg"
@@ -21889,7 +21889,7 @@
    "status": "ok"
   },
   "xwt_firm_denoise": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "xwt_firm_denoise.a.jpg",
     "b": "xwt_firm_denoise.b.jpg",
@@ -21913,7 +21913,7 @@
    "status": "ok"
   },
   "xwt_hf_reconstruct": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "xwt_hf_reconstruct.inputs.jpg"
    },
@@ -21938,7 +21938,7 @@
    "status": "ok"
   },
   "xwt_lf_reconstruct": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "xwt_lf_reconstruct.a.jpg",
     "inputs": "xwt_lf_reconstruct.inputs.jpg"
@@ -22000,7 +22000,7 @@
    "status": "ok"
   },
   "xwt_subband_tile": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "inputs": "xwt_subband_tile.inputs.jpg"
    },
@@ -22025,7 +22025,7 @@
    "status": "ok"
   },
   "xwt_visushrink": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "xwt_visushrink.a.jpg",
     "inputs": "xwt_visushrink.inputs.jpg"
@@ -22050,7 +22050,7 @@
    "status": "ok"
   },
   "zero_crossing": {
-   "color_ok": true,
+   "color_ok": false,
    "extra": {
     "a": "zero_crossing.a.jpg",
     "inputs": "zero_crossing.inputs.jpg"

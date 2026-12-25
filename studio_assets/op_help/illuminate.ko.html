@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/illuminate.b.jpg">illuminate: 노브 b 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/illuminate.inputs.jpg">illuminate: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>언샤프 마스크 방식의 국소 대비 강조. 가우시안 블러(반경 <code style="color:#22d3bf">3+12*a</code>)인 <code style="color:#22d3bf">sm</code>을 뺀 차분 <code style="color:#22d3bf">x - sm</code>을 원본 이미지에 다시 더함으로써, 저주파 조명 불균일은 남긴 채 국소적인 에지·텍스처를 끌어올린다. HALCON의 <code style="color:#22d3bf">illuminate</code>(Illuminate image.)의 대역이다.</p>
 <p><code style="color:#22d3bf">a</code>는 블러 강도(구조로 간주하는 스케일, 시그마 3~15)를, <code style="color:#22d3bf">b</code>는 강조강도(0.3~1.0)를 바꾼다. 둘 다 사용된다. 너무 강하면 헤일로 아티팩트가생긴다.</p>

@@ -38,6 +38,10 @@ DIR = os.path.join(_ROOT, "examples")
 # id -> metadata. `name`/`summary` are plain-language (what real problem it solves);
 # `task` groups the gallery; `data` is the provenance. Every id maps to examples/<id>.py.
 EXAMPLES = [
+    {"id": "show_in_windows", "task": "workflow", "data": "synthetic",
+     "name": "結果を窓に出して見せる(PNG・途中の段・2 枚を左右に並べる)",
+     "summary": "画像や結果を窓に出し、次の結果で入れ替え、名前と場所をつけた 2 つの窓を左右に並べ、パイプラインの途中の段を見せて、"
+                "まとめて閉じる。画面の無い所では何も開かず、画像がそのまま渡ることを自己検査する。"},
     {"id": "fileio_scientific_roundtrip", "task": "fileio", "data": "synthetic",
      "name": "科学画像・体積を標準形式で受け渡す",
      "summary": "FITS の WCS、MRC/NRRD/NIfTI の単位つき geometry、OME-TIFF の TCZYX・物理サイズ・チャネル名をメモリ上で往復して自己検査する。"},

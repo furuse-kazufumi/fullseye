@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: b701d80e595d -->
+<!-- i18n-source-sha: 427c15f56f38 -->
 # Fullseye를 AI 어시스턴트의 RAG로 사용하는 방법(Claude Code용)
 
 <!-- i18n-switcher -->
@@ -44,6 +44,25 @@ op 이름·HALCON 이름·입출력 타입과 함께 대조해 순위대로 "요
 
 ---
 
+## 보여 주기: 사람에게는 보여 준 그림만 보입니다(모든 Tier에서 사용 가능)
+
+AI가 이미지를 저장해도 사람의 화면에는 아무것도 나타나지 않습니다. `show`로 창에 표시합니다.
+
+```
+fullseye show out.png                                  # 어떤 도구로 쓴 이미지든 가능(cv2, matplotlib 포함)
+fullseye apply median photo.png out.png --show         # 처리하고 저장하고 표시
+fullseye show photo.png --window before --place left   # 이름마다 별도의 창
+fullseye windows close all                             # 닫기(대화가 끝나면 자동으로도 닫힘)
+```
+```python
+fullseye.show(img, "noise removed")                    # Python: 경로, 배열 또는 op 결과
+```
+
+MCP에서는 `fullseye_load_image`, `fullseye_apply`, `fullseye_pipeline`에 `show=true`를 전달하거나 `fullseye_show`에
+핸들을 전달합니다. 다음 그림은 같은 창에서 바뀝니다. 창의 목록, 이동, 정렬, 저장, 닫기는 `fullseye_windows`입니다.
+
+---
+
 ## Tier 0: 저장소를 여는 것만으로(단계 없음)
 
 Fullseye 저장소의 checkout을 Claude Code에서 열면 `docs/ops/INDEX.md`와 개별 op 노트를 그대로 검색·참조할 수 있습니다. 코퍼스는 저장소 콘텐츠이므로(wheel에는 포함되지 않음), pip 설치만 한 경우에는 저장소도 함께 clone하십시오.
@@ -71,7 +90,7 @@ py -3.11 tools/setup_claude_rag.py --uninstall  # 제거
 
 ## Tier 2(선택): 클러스터링된 코퍼스 — 외부 도구를 이용한 발전형
 
-**3,859개**의 노트를 주제 클러스터로 계층화하고, 각 클러스터에 LLM 요약을 붙인 "내비게이션이 있는 코퍼스"도 만들 수 있습니다. 내부적으로는 [RAPTOR](https://github.com/gadievron/raptor) 포크의 `corpus2skill`(TF-IDF + k-means + LLM 요약)을 사용하고 있지만, **이는 어디까지나 선택적인 최적화이며 필수가 아닙니다**. 요구 사항은 "`docs/ops`를 입력으로 클러스터별 SKILL.md 계층을 출력"하는 것뿐이므로, 동등한 도구라면 무엇으로든 대체할 수 있습니다.
+**3,860개**의 노트를 주제 클러스터로 계층화하고, 각 클러스터에 LLM 요약을 붙인 "내비게이션이 있는 코퍼스"도 만들 수 있습니다. 내부적으로는 [RAPTOR](https://github.com/gadievron/raptor) 포크의 `corpus2skill`(TF-IDF + k-means + LLM 요약)을 사용하고 있지만, **이는 어디까지나 선택적인 최적화이며 필수가 아닙니다**. 요구 사항은 "`docs/ops`를 입력으로 클러스터별 SKILL.md 계층을 출력"하는 것뿐이므로, 동등한 도구라면 무엇으로든 대체할 수 있습니다.
 
 재수집(노트 업데이트 후)의 예 — 내부 운용을 그대로 정직하게 기록한 것입니다.
 

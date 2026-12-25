@@ -1841,6 +1841,11 @@ def load_index(path: str | None = None) -> dict:
     rows = raw.get("ops") or []
     if not rows:
         raise ValueError("%s に op が 0 件(生成が壊れている)" % PKG_SEARCH)
+    # 画面に見せる op は、問い全体がそう読める時だけ先頭に置く(fullseye_view_words)。その語(画像・窓・結果・picture)は
+    # ほかの多くの問いの語でもあるので、順位の計算には入れない: ほかの問いの答えは、この op が無い時と同じ。
+    import fullseye_view_words
+    unranked = [r for r in rows if r["n"] in fullseye_view_words.NAMES]
+    rows = [r for r in rows if r["n"] not in fullseye_view_words.NAMES]
     docs: list[Counter] = []
     ja_docs: list[Counter] = []
     ja_summary_docs: list[Counter] = []
@@ -1894,8 +1899,8 @@ def load_index(path: str | None = None) -> dict:
                       for t, c in ja_summary_df.items()}
     ja_detail_idf = {t: math.log(1.0 + (n - c + 0.5) / (c + 0.5))
                      for t, c in ja_detail_df.items()}
-    names, aliases = _name_tables(rows)
-    built = {"rows": rows, "docs": docs, "lens": lens, "avg": avg, "idf": idf, "names": names,
+    names, aliases = _name_tables(rows + unranked)
+    built = {"rows": rows + unranked, "docs": docs, "lens": lens, "avg": avg, "idf": idf, "names": names,
              "ja_docs": ja_docs, "ja_lens": ja_lens,
              "ja_summary_docs": ja_summary_docs, "ja_summary_lens": [sum(x.values()) for x in ja_summary_docs],
              "ja_summary_avg": sum(sum(x.values()) for x in ja_summary_docs) / n,
@@ -1904,7 +1909,12 @@ def load_index(path: str | None = None) -> dict:
              "ja_detail_avg": sum(sum(x.values()) for x in ja_detail_docs) / n,
              "ja_detail_idf": ja_detail_idf,
              "aliases": aliases,
-             "n_ops": n, "languages": raw.get("languages") or list(LANGS)}
+             "n_ops": n + len(unranked), "languages": raw.get("languages") or list(LANGS)}
+    for _row in unranked:
+        for field in ("docs", "ja_docs", "ja_summary_docs", "ja_detail_docs"):
+            built[field].append(Counter())
+        for field in ("lens", "ja_summary_lens", "ja_detail_lens"):          # ja_lens is the list "lens"
+            built[field].append(0)
     _CACHE[key] = built
     return built
 
@@ -2059,6 +2069,23 @@ def _cli_search_hint(query: str, ops: list[dict], *, in_sort: str | None,
     return "next: " + " ".join(parts)
 
 
+def _everyday_rows(query: str, surface: str, lang: str, score: float) -> list[dict]:
+    """"PNG を表示する" / "save the image": the function for the screen or a file, in the form of a result row.
+
+    画像処理ではない問い(見せる・読む・保存する・窓を閉じる)は語の順位では当たらない。問い全体がそう読める時だけ、
+    その関数を先頭に置く。ほかの問いの結果は変えない(:mod:`fullseye_view_words`)。
+    """
+    import fullseye_view_words
+    return [{"name": row["name"], "dim": row["dim"], "category": row["category"], "in_sort": row["in_sort"], "out_sort": row["out_sort"],
+             "halcon": None, "note": None, "summary": row["summary"], "score": score, "next_call": row["next_call"]}
+            for row in fullseye_view_words.rows(query, "python" if surface not in ("mcp", "cli") else surface, lang)]
+
+
+#: MCP の道具: 見せる・読む・保存する問いの次の一手。
+_EVERYDAY_TOOLS = {"show_image": "fullseye_show", "windows": "fullseye_windows", "read_image": "fullseye_load_image",
+                   "write_image": "fullseye_windows"}
+
+
 def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_sort: str | None = None,
                out_sort: str | None = None, dim: str | None = None, index_path: str | None = None,
                _rescue: bool = True, _surface: str = "python") -> dict:
@@ -2178,6 +2205,14 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         probes = {}
     out = [dict(_with_probe(r, probes), next_call=_next_call_skeleton(r, surface=_surface)) for r in out]
     hint = None
+    everyday = [] if in_sort or out_sort or dim else _everyday_rows(query, _surface, show, out[0]["score"] if out else 1.0)
+    if everyday:
+        first = {row["name"] for row in everyday}
+        total_everyday = len(first - {rows[i]["n"] for _, _, i in hits})
+        out = (everyday + [r for r in out if r["name"] not in first])[:k]
+        hint = "next: " + everyday[0]["next_call"] if _surface == "cli" else everyday[0]["next_call"]
+    else:
+        total_everyday = 0
     near = []
     alternatives = []
     conversion_paths = []
@@ -2247,7 +2282,9 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
                 if len(retry_ops) == k:
                     break
     shown_ops = out or retry_ops
-    if _surface == "mcp":
+    if everyday:
+        hint_value = hint
+    elif _surface == "mcp":
         hint_value = hint or "call fullseye_plan with the selected input/output sorts"
     elif _surface == "cli":
         hint_value = _cli_search_hint(query, shown_ops, in_sort=in_sort, out_sort=out_sort, dim=dim,
@@ -2259,10 +2296,10 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     result = {"ok": bool(out or retry_ops),
              "reason": ("operators found" if out else
                         "operators found by deterministic retry" if retry_ops else "no matching operator"),
-             "query": query, "lang": show, "total": len(hits), "n_ops_indexed": ix["n_ops"],
+             "query": query, "lang": show, "total": len(hits) + total_everyday, "n_ops_indexed": ix["n_ops"],
             "ops": out, "hint": hint_value}
     # 1.2.5 compatibility: the key is present on every surface / 1.2.5 互換: 鍵はどの面にも残す。
-    result["next_tool"] = "fullseye_plan" if (out or retry_ops) else "fullseye_find_ops"
+    result["next_tool"] = ("fullseye_plan" if (out or retry_ops) else "fullseye_find_ops") if not everyday else _EVERYDAY_TOOLS[everyday[0]["name"]]
     if alternatives:
         result["unfiltered_top"] = alternatives
     if conversion_paths:

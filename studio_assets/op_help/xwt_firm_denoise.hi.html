@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xwt_firm_denoise.b.jpg">xwt_firm_denoise: knob b को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xwt_firm_denoise.inputs.jpg">xwt_firm_denoise: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Firm thresholding (firm/semisoft thresholding, <code style="color:#22d3bf">pywt.threshold_firm</code>) से wavelet noise removal। Soft और hard threshold के बीच की विशेषता रखता है, और <code style="color:#22d3bf">sym4</code> से 2 स्तर में decompose किए गए हर detail coefficient पर लगाकर फिर से बनाता है।</p>
 <p><code style="color:#22d3bf">a</code> निचला threshold (0.03–0.23) sweep करता है, <code style="color:#22d3bf">b</code> ऊपरी threshold (कम से कम lower+ε, 0.15–0.55) —— निचले threshold से कम मान 0 हो जाता है, ऊपरी threshold के बराबर या उससे अधिक मान जैसा है वैसा रखा जाता है, और बीच के मान धीरे-धीरे क्षीण किए जाते हैं। जब xwt_visushrink की तरह detail का अचानक कट जाना टालना हो, तब उपयुक्त है।</p>

@@ -113,7 +113,18 @@ def _validate_config(cfg, k, system, op):
     return surf, dict(sysf)
 
 
-def _resolve(system, k, op):
+def _raise_pickup_conflicts(op, conflicts, args):
+    corrected_system = "system"
+    for i in dict.fromkeys(i for i, _ in conflicts):
+        corrected_system = "lens_solve_clear(%s, %d)" % (corrected_system, i)
+    corrected_system = ("dict({key: value for key, value in system.items() if key != 'solve_report'}, **%s)"
+                        % corrected_system)
+    raise ValueError(". ".join(msg for _, msg in conflicts) + ". To keep the requested overrides, run %s(%s%s). "
+                     "This clears the listed pickups on the base and all configurations."
+                     % (op, corrected_system, args))
+
+
+def _resolve(system, k, op, pickup_conflicts=None):
     cfgs = _check(system, op)
     if isinstance(k, (bool, np.bool_)) or not isinstance(k, (int, np.integer)) or not 0 <= int(k) < len(cfgs):
         raise ValueError("%s: configuration index must be 0..%d, got %r" % (op, len(cfgs) - 1, k))
@@ -160,7 +171,7 @@ def _resolve(system, k, op):
         from lenssolve import _coef
 
         # ソース側の上書きも反映した解と比べる。 / Compare with the pickup after applying source overrides.
-        conflicts, corrected_system = [], "system"
+        conflicts = []
         for where, i, field, quantity in asphere_pickups:
             value = copy.deepcopy(surf[i][field])
             if field == "asph":
@@ -170,17 +181,14 @@ def _resolve(system, k, op):
                     continue
                 value = terms[j]
             if float(value) != _coef(out["surfaces"][i], quantity):
-                conflicts.append("%s: cannot override %s coefficient %s controlled by the pickup solve"
-                                 % (where, field, quantity))
-                corrected_system = "lens_solve_clear(%s, %d)" % (corrected_system, i)
+                conflicts.append((i, "%s: cannot override %s coefficient %s controlled by the pickup solve"
+                                  % (where, field, quantity)))
         if conflicts:
-            args = {"lens_add_configuration": ", surfaces, system_fields, name",
-                    "lens_with_configuration": ", k"}.get(op, "")
-            corrected_system = ("dict({key: value for key, value in system.items() if key != 'solve_report'}, **%s)"
-                                % corrected_system)
-            raise ValueError(". ".join(conflicts) + ". To keep the requested overrides, run %s(%s%s). "
-                             "This clears the listed pickups on the base and all configurations."
-                             % (op, corrected_system, args))
+            if pickup_conflicts is None:
+                args = {"lens_add_configuration": ", surfaces, system_fields, name",
+                        "lens_with_configuration": ", k"}.get(op, "")
+                _raise_pickup_conflicts(op, conflicts, args)
+            pickup_conflicts.extend(conflicts)
     for key, val in system.items():
         if key not in out and key != "configurations":
             out[key] = copy.deepcopy(val)
@@ -309,7 +317,31 @@ def lens_configuration_metrics(system=None, metric: str = "efl", field=None, fre
     op = "lens_configuration_metrics"
     if metric not in METRICS:
         raise ValueError("%s: metric must be one of %s, got %r" % (op, ", ".join(METRICS), metric))
-    systems = lens_configurations(system)
+    if system is None:
+        system = _example_system()
+    cfgs = _check(system, op)
+    conflicts = []
+    systems = [_resolve(system, k, op, conflicts) for k in range(len(cfgs))]
+    if conflicts:
+        from lenssolve import lens_solve_clear
+
+        # 連鎖する pickup も含めて再試行を検証する。 / Check the retry for coupled pickups across configurations.
+        repaired, pending = system, conflicts.copy()
+        while pending:
+            for i in dict.fromkeys(i for i, _ in pending):
+                repaired = dict(repaired, **lens_solve_clear(repaired, i))
+            pending = []
+            for k in range(len(cfgs)):
+                _resolve(repaired, k, op, pending)
+            conflicts.extend(pending)
+
+        args = ", metric=%s" % (repr(metric) if type(metric) is str else "metric")
+        for name, value in (("field", field), ("frequency_cpmm", frequency_cpmm), ("radius_um", radius_um)):
+            if value is not None:
+                # 通常のスカラーはリテラルで、他は呼び出し元の値を参照する。 / Use literals for ordinary scalars and bindings otherwise.
+                literal = type(value) in (str, int, bool) or (type(value) is float and math.isfinite(value))
+                args += ", %s=%s" % (name, repr(value) if literal else name)
+        _raise_pickup_conflicts(op, conflicts, args)
     vals, unit = [], "mm"
     for s in systems:
         f = s["field"] if field is None else field
@@ -341,7 +373,7 @@ def lens_add_configuration(system, surfaces=None, system_fields=None, name=None)
 
     *surfaces* is ``{index: {field: value}}``, *system_fields* ``{field: value}``; both are checked
     like resolved configurations. Conflicts with a solve raise ``ValueError``.
-    解と競合する上書きはエラーになる。 The input is not modified.
+    The input is not modified.
 
     Example::
 

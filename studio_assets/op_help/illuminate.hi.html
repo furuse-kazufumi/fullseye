@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/illuminate.b.jpg">illuminate: knob b को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/illuminate.inputs.jpg">illuminate: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Unsharp mask प्रकार का local contrast enhancement। <code style="color:#22d3bf">sm</code> = Gaussian blur (radius <code style="color:#22d3bf">3+12*a</code>) को घटाकर मिले अंतर <code style="color:#22d3bf">x - sm</code> को मूल image में वापस जोड़कर, low-frequency की असमान रोशनी को रखते हुए local edges और texture को उभारता है। HALCON के <code style="color:#22d3bf">illuminate</code> (Illuminate image.) का विकल्प।</p>
 <p><code style="color:#22d3bf">a</code> blur की ताकत (जिस scale को संरचना माना जाता है, sigma 3-15) को, और <code style="color:#22d3bf">b</code> उभार की ताकत (0.3-1.0) को बदलता है। दोनों का उपयोग होता है। बहुत अधिक होने पर halo artefact दिखते हैं।</p>

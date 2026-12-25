@@ -972,6 +972,31 @@ def _slanted_edge_scene(z=-1000.0):
     return LR.lens_scene([{"type": "plane", "z_mm": z, "size_mm": (12.0, 12.0), "albedo": tex}], [D_SCENE])
 
 
+def test_compare_prescriptions_evaluates_the_same_sensor_radii_in_unequal_media():
+    media = [(1.0, 1.0), (1.0, 1.45), (1.2, 1.0), (1.33, 1.33)]
+    fractions = [0.0, 0.7, 1.0]
+    corner_mm = 2.5
+    systems = [RT.lens_system([(INF, 7.0, n0, 0, 2.0), (45.0, 5.0, 1.62), (-120.0, None, n1)],
+                              stop=0, index_object=n0, field=1.0) for n0, n1 in media]
+    sensor = {"size": (30, 40), "pixel_pitch_um": 100.0}
+    rows = LR.render_compare_prescriptions(systems, sensor=sensor, pupil_samples=4)["table"]
+    for system, row, (n0, n1) in zip(systems, rows, media):
+        # 厚肉レンズの合成屈折力 / Thick-lens power from the two surface powers and the internal translation.
+        p1, p2 = (1.62 - n0) / 45.0, (n1 - 1.62) / -120.0
+        power = p1 + p2 - (5.0 / 1.62) * p1 * p2
+        corner_field = math.degrees(math.atan(corner_mm * power / n0))
+        fields = [math.degrees(math.atan(fr * corner_mm * power / n0)) for fr in fractions]
+        assert row["field_values"] == pytest.approx(fields, abs=1e-12)
+        assert row["rms_spot_um"] == pytest.approx([
+            1000 * RT.spot_stats(system, field=f, rings=6)["rms_radius"] for f in fields])
+        reference = LR.render_compare_prescriptions([system, system], sensor=sensor,
+                                                    field_max=corner_field, pupil_samples=4)["table"][0]
+        assert reference["field_values"] == pytest.approx([fr * corner_field for fr in fractions])
+        assert row["relative_illumination_corner"] == pytest.approx(reference["relative_illumination_corner"])
+        assert row["lateral_color_um"] == pytest.approx(
+            1000 * RT.chromatic_shift(system, field=fields[1])["lateral_color"])
+
+
 def test_compare_prescriptions_orders_the_pictures_like_spot_stats():
     good = triplet(object_mm=1000.0)
     bad = RT.lens_system([{"R": RS[i] * (1.0 if i != 3 else 1.5), "t": TS[i], "n": NS[i], "ap": (4.0 if i == 0 else 6.0)} for i in range(6)],

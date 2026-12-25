@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_felzenszwalb.b.jpg">sg_felzenszwalb: knob b sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_felzenszwalb.inputs.jpg">sg_felzenszwalb: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Returns the boundaries of Felzenszwalb&#x27;s graph-based region segmentation (<code style="color:#22d3bf">skimage.segmentation.felzenszwalb</code>; no corresponding HALCON operator).</p>
 <p><code style="color:#22d3bf">a</code> sweeps <code style="color:#22d3bf">scale</code>, which determines the coarseness of the clusters, over 40 to 540 (the larger, the bigger the clumps), and <code style="color:#22d3bf">b</code> sweeps the minimum component size over 15 to 100 (<code style="color:#22d3bf">min_size = round(15+b*85)</code>). Returns the outer boundaries of the label image (region), which tend to follow true object contours.</p>

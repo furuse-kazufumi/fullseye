@@ -10,7 +10,7 @@
 <p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk2_reconstruction.inputs.jpg">xsk2_reconstruction: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Morphological reconstruction (reconstruction by dilation). Calls <code style="color:#22d3bf">skimage.morphology.reconstruction</code> with method=&quot;dilation&quot;.</p>
 <p>The seed image is generated automatically as &quot;the original image darkened by a depth that depends on a&quot; (<code style="color:#22d3bf">x - (0.05 + 0.25*a)</code>), and that seed is geodesically dilated up to the mask image (the original image itself). a sweeps the seed depth (the larger it is, the more peaks disappear). b is unused. It removes small bright specks and noise while keeping the contours of large structures (less shape distortion than an opening).</p>

@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/dyn_threshold.b.jpg">dyn_threshold: 노브 b 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/dyn_threshold.inputs.jpg">dyn_threshold: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>국소 임계값 처리. 국소 평균(창 한 변이 <code style="color:#22d3bf">_k(a)</code>인 <code style="color:#22d3bf">uniform_filter</code>)에 오프셋 <code style="color:#22d3bf">(b-0.5)*0.4</code>를 더한 값을 임계값으로 사용한다 —— 조명이 고르지 않은 이미지에서도 국소 대비로 전경을 추출할 수 있다. HALCON의 <code style="color:#22d3bf">dyn_threshold</code>(Segment an image using a local threshold.)에 해당한다.</p>
 <p><code style="color:#22d3bf">a</code>가 국소 평균의 창 크기를, <code style="color:#22d3bf">b</code>가 오프셋(임계값을 위아래로 움직이는 양) 을 바꾼다. 둘 다 사용된다.</p>

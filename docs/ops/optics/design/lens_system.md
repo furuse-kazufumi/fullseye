@@ -8,13 +8,13 @@ gpu: なし
 examples: [anim3d_lens_aberrations, lens_calibration_loop_demo, lens_defect_dataset_demo, lens_design_demo, lens_optimize_demo, optical_design_metrics, plenoptic_capture_pipeline, poc_chromatic_confocal, poc_lens_file_roundtrip, poc_lens_global_search, poc_lens_merit_operands, poc_lens_solves_afocal, poc_lens_tolerancing, poc_material_optical_library, poc_noncoaxial_optics, poc_optics_drawings, poc_photograph_through_prescription, poc_plenoptic_camera, poc_tdi_linescan, poc_telecentric_metrology, poc_zoom_configurations]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # lens_system — OPTICS `design` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.lens_system(surfaces=None, stop=None, object_mm=inf, wavelength_um=0.58756, index_object=1.0, image_mm=None, field=None, aim='paraxial', vignetting=None, image_R=inf, image_k=0.0, afocal=False)` (実装を直接呼ぶなら `import raytrace; raytrace.lens_system(surfaces=None, stop=None, object_mm=inf, wavelength_um=0.58756, index_object=1.0, image_mm=None, field=None, aim='paraxial', vignetting=None, image_R=inf, image_k=0.0, afocal=False)`、台帳から引くなら `opsoptics.get("lens_system")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.lens_system(surfaces=None, stop=None, object_mm=inf, wavelength_um=0.58756, index_object: 'float | tuple[float, float] | str' = 1.0, image_mm=None, field=None, aim='paraxial', vignetting=None, image_R=inf, image_k=0.0, afocal=False)` (実装を直接呼ぶなら `import raytrace; raytrace.lens_system(surfaces=None, stop=None, object_mm=inf, wavelength_um=0.58756, index_object: 'float | tuple[float, float] | str' = 1.0, image_mm=None, field=None, aim='paraxial', vignetting=None, image_R=inf, image_k=0.0, afocal=False)`、台帳から引くなら `opsoptics.get("lens_system")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -43,8 +43,8 @@ Build a validated sequential prescription (the ``table`` every other op consumes
   quadratic phase ``−h²/(2f)`` at small ``h``; a first surface with a finite
   object uses that object and its Gaussian image instead), so spot, OPD and
   PSF analyses of an aberration-free lens read zero aberration. It adds no
-  Seidel terms and no dispersion, takes no mirror / conic / asph, and the
-  non-coaxial ``raytrace3d`` does not read it.
+  Seidel terms and no dispersion, takes no mirror / conic / asph, and retains
+  its power when converted by ``raytrace3d.noncoaxial_system``.
 * *stop*: index of the aperture-stop surface (default: the first surface).
   The stop's ``ap`` is the stop radius. If omitted, the smallest non-null
   aperture on any surface is used; an error is raised only if none exists.

@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/gopen.b.jpg">gopen: 旋鈕 b 掃描</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/gopen.inputs.jpg">gopen: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>灰階開運算（先侵蝕後膨脹）。相當於 HALCON 的 <code style="color:#22d3bf">gray_opening</code>（Perform a gray value opening on an image.）。</p>
 <p><code style="color:#22d3bf">a</code> 將結構元素的邊長在 <code style="color:#22d3bf">3,5,7,9</code>（<code style="color:#22d3bf">_k(a)</code>）中切換。<code style="color:#22d3bf">b</code> 選擇<b>結構元素的形狀</b>：<code style="color:#22d3bf">b &lt;= 0.5</code> 為正方形(2026-09-17 之前的行為，可分離因而最快)，其後依序為 <code style="color:#22d3bf">十字</code> / <code style="color:#22d3bf">圓盤</code> / <code style="color:#22d3bf">水平線</code>。圓盤對應 HALCON 的 <code style="color:#22d3bf">gen_disc_se</code>，水平線用於在保留有方向性的瑕疵(橫向條紋)的同時只在縱向上做平滑。★正方形以外的形狀要經由 footprint，因此<b>明顯較慢</b>。在去除明亮的小突起（雜訊狀的亮點）的同時，大致保持大塊明亮區域的形狀。</p>

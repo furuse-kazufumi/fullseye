@@ -11,7 +11,7 @@
 <p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_lowlands.inputs.jpg">hx_lowlands: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>检测灰度的洼地(局部极小的平坦域):与邻域最小值相等的像素 region。</p>
 <p>用 <code style="color:#22d3bf">ndimage.minimum_filter</code>（边长 <code style="color:#22d3bf">size</code> 的正方形窗口，镜像边界）取局部最小 <code style="color:#22d3bf">mn</code>，返回把满足 <code style="color:#22d3bf">v &lt;= mn + 1e-6</code> 且 <code style="color:#22d3bf">v &lt; 图像平均</code> 的像素设为 1 的 0/1 float region。</p>

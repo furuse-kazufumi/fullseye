@@ -1176,7 +1176,7 @@
   },
   "Copy image": {
    "ja": "画像をコピー", "zh": "复制图像", "tw": "複製影像",
-   "ko": "이미지 복사", "de": "Bild kopieren", "hi": "image कॉपी करें"
+   "ko": "이미지 복사", "de": "Bild kopieren", "hi": "छवि कॉपी करें"
   },
   "required": {
    "ja": "必須", "zh": "必填", "tw": "必填",

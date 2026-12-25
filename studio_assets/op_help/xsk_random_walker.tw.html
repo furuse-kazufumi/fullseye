@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk_random_walker.b.jpg">xsk_random_walker: 旋鈕 b 掃描</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk_random_walker.inputs.jpg">xsk_random_walker: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>基於隨機漫步（random walker）法的圖基區域分割。</p>
 <p>以 skimage.segmentation.random_walker，用根據明暗閾值自動產生的 2 類種子點(marker)為出發點，求解各像素較容易向哪個種子點擴散傳播，分割成 2 值標籤，並回傳該標籤邊界(回傳值不是區域本身，而是區域的邊界線 region)。</p>

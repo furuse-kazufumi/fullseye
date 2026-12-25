@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_normalized_cut_2.b.jpg">sg_normalized_cut_2: 노브 b 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_normalized_cut_2.inputs.jpg">sg_normalized_cut_2: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>밝기 그래프에 대한 정규화 컷(normalized cut, 스펙트럴 2분할, Shi &amp; Malik)을 사용하여 이미지를 밝은 영역과 어두운 영역 두 개로 나눈다(대응하는 HALCON 연산자 없음).</p>
 <p>계산량을 억제하기 위해 영상을 <code style="color:#22d3bf">sdim = round(10+b*14)</code> 정도까지 솎아낸 뒤, 휘도 차와 거리로 가중치를 정한 어피니티 그래프를 만들고, 일반화 고윳값 문제 <code style="color:#22d3bf">(D-W)y = lambda*D*y</code>의 제2 고유벡터(Fiedler 벡터)를 중앙값으로 임계값 처리하여 2군으로 나눈다. <code style="color:#22d3bf">a</code>(0~1)는 휘도 방향의 대역폭 <code style="color:#22d3bf">sig_i = 0.05 + a*0.5</code>를 바꾸고, <code style="color:#22d3bf">b</code>(0~1)는 솎아내기의 해상도를 바꾼다. 밝은 쪽 군을 최근접으로 원래 해상도로 확대하여 region으로 반환한다.</p>

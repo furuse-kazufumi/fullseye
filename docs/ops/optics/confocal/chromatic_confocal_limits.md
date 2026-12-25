@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_chromatic_confocal]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # chromatic_confocal_limits — OPTICS `confocal` op
 
 - **データ種**: `table` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.chromatic_confocal_limits(probe, layer_material=None, tilt_max_deg: 'float' = 30.0, n_tilt: 'int' = 61) -> 'dict'` (実装を直接呼ぶなら `import chromconf; chromconf.chromatic_confocal_limits(probe, layer_material=None, tilt_max_deg: 'float' = 30.0, n_tilt: 'int' = 61) -> 'dict'`、台帳から引くなら `opsoptics.get("chromatic_confocal_limits")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.chromatic_confocal_limits(probe, layer_material: 'float | str | None' = None, tilt_max_deg: 'float' = 30.0, n_tilt: 'int' = 61) -> 'dict'` (実装を直接呼ぶなら `import chromconf; chromconf.chromatic_confocal_limits(probe, layer_material: 'float | str | None' = None, tilt_max_deg: 'float' = 30.0, n_tilt: 'int' = 61) -> 'dict'`、台帳から引くなら `opsoptics.get("chromatic_confocal_limits")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

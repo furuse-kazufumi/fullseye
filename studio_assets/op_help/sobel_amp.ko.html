@@ -10,7 +10,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sobel_amp.inputs.jpg">sobel_amp: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>Sobel 그래디언트의 진폭(<code style="color:#22d3bf">hypot(sobel_x, sobel_y)</code>를 정규화). 세로·가로 각각의 1차 미분 커널로부터 그래디언트 벡터의 크기를 구하는 가장 기본적인 에지 검출. HALCON의 <code style="color:#22d3bf">sobel_amp</code>(Detect edges (amplitude) using the Sobel operator.)에 해당한다.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다 ―― 고정 커널 1종류뿐이며, 시그마나 임계값 같은조정점은 없다(블러를 먼저 걸고 싶으면 앞단에 <code style="color:#22d3bf">gauss_filter</code> 등을 넣는다).</p>

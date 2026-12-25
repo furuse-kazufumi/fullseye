@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import copy
 import math
+import re
 
 import pytest
 
@@ -145,6 +146,8 @@ def test_configuration_refuses_an_override_of_a_solved_quantity(kind, solve_args
     configured = dict(base, configurations=[{"name": "conflict", "surfaces": overrides}])
     with pytest.raises(ValueError, match=message):
         LC.lens_with_configuration(configured)
+    with pytest.raises(ValueError, match="^lens_configuration_metrics: " + message):
+        LC.lens_configuration_metrics(configured, "efl")
 
 
 def test_configuration_resolves_a_solve_after_an_independent_override():
@@ -207,6 +210,80 @@ def test_configuration_can_override_other_asphere_terms_with_a_pickup():
         assert surface["asph"] == (5e-6, -3e-8) + terms[2:]
         assert surface["a2"] == 7e-4
         assert surface["solve"] == base["surfaces"][2]["solve"]
+
+
+@pytest.mark.parametrize("metric, kwargs", [
+    ("efl", {}), ("rms_spot", {"field": 0.5, "frequency_cpmm": 12.0, "radius_um": 7.0}),
+])
+def test_metrics_pickup_refusal_retries_the_requested_metric(metric, kwargs):
+    surfaces = [{"R": 61.47, "t": 6.0, "n": 1.5168, "ap": 12.5, "asph": (1e-6,)},
+                {"R": -44.64, "t": 2.5, "n": 1.6477},
+                {"R": -129.94, "t": 90.0, "n": 1.0}]
+    base = RT.lens_system(surfaces, stop=0, field=2.0)
+    picked = LS.lens_solve_set(base, 2, "pickup", source=0, quantity="A4", scale=-1.0)
+    configs = [{}, {"name": "x", "surfaces": {2: {"asph": (5e-6,)}}}]
+    system = dict(picked, configurations=configs)
+
+    def expected_values(coefficients):
+        if metric == "efl":
+            # 平行光の高さと換算角で面屈折と移動を計算。 / Refract and translate a parallel ray in reduced coordinates.
+            height, angle, before = 1.0, 0.0, 1.0
+            for s in surfaces:
+                after = s["n"]
+                angle -= (after - before) * height / s["R"]
+                height += s["t"] * angle / after
+                before = after
+            return [-1.0 / angle] * 2
+        return [RT.spot_stats(RT.lens_system(surfaces[:2] + [dict(surfaces[2], asph=(coef,))],
+                                              stop=0, field=2.0), field=kwargs["field"])["rms_radius"]
+                for coef in coefficients]
+
+    valid = dict(picked, configurations=[{}, {"name": "x", "surfaces": {2: {"asph": (-1e-6,)}}}])
+    assert LC.lens_configuration_metrics(valid, metric, **kwargs)["values"] == pytest.approx(expected_values([-1e-6] * 2))
+
+    with pytest.raises(ValueError, match=r"^lens_configuration_metrics: configuration 1.*'x'.*A4") as error:
+        LC.lens_configuration_metrics(system, metric, **kwargs)
+    suggestion, = re.findall(r"run (.*)\. This clears", str(error.value))
+    assert "clears the listed pickups on the base and all configurations" in str(error.value)
+    calls = []
+
+    def measure(repaired, *args, **options):
+        assert repaired["configurations"] == configs
+        assert "solve" not in repaired["surfaces"][2]
+        calls.append((args, options))
+        return LC.lens_configuration_metrics(repaired, *args, **options)
+
+    result = eval(suggestion, {"lens_configuration_metrics": measure,
+                               "lens_solve_clear": LS.lens_solve_clear, "system": system})
+    args, options = calls[0]
+    assert (args[0] if args else options.pop("metric")) == metric
+    assert options == kwargs
+    assert result["metric"] == metric
+    assert result["names"] == ["config 1", "x"]
+    assert result["values"] == pytest.approx(expected_values([-1e-6, 5e-6]))
+    assert system["surfaces"][2]["solve"]["quantity"] == "A4"
+
+
+def test_metrics_pickup_retry_handles_chained_conflicts_across_configurations():
+    surfaces = [dict(s) for s in RT.example_system("doublet")["surfaces"]]
+    surfaces[0]["asph"] = (1e-6,)
+    base = RT.lens_system(surfaces, stop=0)
+    picked = LS.lens_solve_set(base, 1, "pickup", source=0, quantity="A4")
+    picked = LS.lens_solve_set(picked, 2, "pickup", source=1, quantity="A4")
+    configs = [{"surfaces": {1: {"asph": (5e-6,)}}},
+               {"surfaces": {0: {"asph": (2e-6,)}, 2: {"asph": (2e-6,)}}}]
+    system = dict(picked, configurations=configs)
+    with pytest.raises(ValueError, match=r"^lens_configuration_metrics: configuration 0.*A4") as error:
+        LC.lens_configuration_metrics(system, "geo_spot", field=1.5)
+
+    suggestion, = re.findall(r"run (.*)\. This clears", str(error.value))
+    result = eval(suggestion, {"lens_configuration_metrics": LC.lens_configuration_metrics,
+                               "lens_solve_clear": LS.lens_solve_clear, "system": system})
+    expected = []
+    for terms in [(1e-6, 5e-6, 1e-6), (2e-6, 1e-6, 2e-6)]:
+        plain = RT.lens_system([dict(s, asph=(coef,)) for s, coef in zip(surfaces, terms)], stop=0)
+        expected.append(RT.spot_stats(plain, field=1.5)["geo_radius"])
+    assert result["values"] == pytest.approx(expected)
 
 
 # ---------------------------------------------------------------- independence

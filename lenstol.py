@@ -401,8 +401,14 @@ def _compensate(system, nominal, cfg, comp):
     bounds = {"min_thickness": 0.0, "max_thickness": None, "min_radius": 1e-6}
     lower, upper = LO._variable_limits(variables, bounds)
     bspec = comp.get("bounds", {})
-    x = np.array([LO._get(system, v) for v in variables], float)
-    x_start = x.copy()
+    for j, spec in enumerate(comp["variables"]):
+        lim = bspec.get(str(spec))
+        if lim is not None:
+            lo, hi = map(float, lim)
+            lower[j], upper[j] = np.maximum(lower[j], lo), np.minimum(upper[j], hi)
+            if not lower[j] <= upper[j] or lower[j] == INF or upper[j] == -INF:
+                raise ValueError("compensator bounds for %r have no feasible values" % (spec,))
+    x_start = np.array([LO._get(system, v) for v in variables], float)
     target_name = comp["criterion"]
     if target_name not in cfg["criteria"]:
         raise ValueError("compensator criterion %r is not among the criteria" % target_name)
@@ -415,7 +421,9 @@ def _compensate(system, nominal, cfg, comp):
             return np.array([1.0 - val])
         return np.array([val - nominal[target_name]])
 
-    cur = system
+    # 最初の差分も範囲内で評価する。 / Start finite differencing from a feasible prescription.
+    x = np.clip(x_start, lower, upper)
+    cur = system if np.array_equal(x, x_start) else LO._rebuild(system, x, variables, bounds)
     r = residual(cur)
     lam = 1e-5
     for _ in range(comp["iterations"]):
@@ -426,14 +434,16 @@ def _compensate(system, nominal, cfg, comp):
                 continue
             xp = x.copy(); xp[j] += h
             J[:, j] = (residual(LO._rebuild(cur, xp, variables, bounds)) - r) / h
-        A = J.T @ J + lam * np.eye(len(x))
-        delta = LO._damped_step(A, J.T @ r, x, lower, upper)
-        xn = x + delta
-        # Optional per-variable [low, high] bounds are in physical variable units.
-        for j, spec in enumerate(comp["variables"]):
-            lim = bspec.get(spec, bspec.get(str(spec)))
-            if lim is not None:
-                xn[j] = min(float(lim[1]), max(float(lim[0]), xn[j]))
+        normal = J.T @ J
+        gradient = J.T @ r
+        try:
+            delta = LO._damped_step(normal + lam * np.eye(len(x)), gradient, x, lower, upper)
+        except np.linalg.LinAlgError:
+            # 絶対減衰が丸めで消えた場合は列のスケールに合わせる。
+            # Retry with column-scaled damping when rounding erases the absolute shift.
+            shift = np.maximum(lam, np.sqrt(np.finfo(float).eps) * np.diag(normal))
+            delta = LO._damped_step(normal + np.diag(shift), gradient, x, lower, upper)
+        xn = np.clip(x + delta, lower, upper)
         trial = LO._rebuild(cur, xn, variables, bounds)
         rn = residual(trial)
         if float(rn @ rn) <= float(r @ r):
@@ -460,7 +470,17 @@ def _stats(a, histogram_bins=20):
     if a.size == 0:
         return {"mean": INF, "std": INF, "percentiles": {str(p): INF for p in PERCENTILES},
                 "worst": INF, "histogram": {"edges": [], "counts": []}}
-    counts, edges = np.histogram(a, bins=histogram_bins)
+    low, high = float(a.min()), float(a.max())
+    if low == high:
+        low, high = low - 0.5, high + 0.5
+    # 丸めで境界が重なる場合は幅を広げる。 / Widen the range when rounding would duplicate bin edges.
+    padding = 2 * histogram_bins * math.ulp(max(abs(low), abs(high)))
+    if high - low < padding and not np.all(np.diff(np.linspace(low, high, histogram_bins + 1)) > 0):
+        limit = np.finfo(float).max
+        edges = np.linspace(max(-limit, low - padding), min(limit, high + padding), histogram_bins + 1)
+        counts, edges = np.histogram(a, bins=edges)
+    else:
+        counts, edges = np.histogram(a, bins=histogram_bins, range=(low, high))
     return {"mean": float(a.mean()), "std": float(a.std()),
             "percentiles": {str(p): float(np.percentile(a, p)) for p in PERCENTILES},
             "worst": float(a.max()),

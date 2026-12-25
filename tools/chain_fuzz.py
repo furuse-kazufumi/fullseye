@@ -10141,6 +10141,7 @@ def minimize_file(path, ops, gens, only=None):
 
 
 def main():
+    os.environ.setdefault("FULLSEYE_SHOW", "off")      # the chains also call show_image: no windows on the screen of the person
     ap = argparse.ArgumentParser()
     ap.add_argument("--chains", type=int, default=200)
     ap.add_argument("--length", type=int, default=6)

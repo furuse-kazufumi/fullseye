@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/scale_select_std.b.jpg">scale_select_std: knob b को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/scale_select_std.inputs.jpg">scale_select_std: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>हर pixel के लिए <b>window का आकार चुनने वाला</b> local standard deviation (Lepski / ICI नियम)।</p>
 <p>window को जितना चौड़ा करें, अनुमान उतना stable होता है (relative standard error <code style="color:#22d3bf">1/sqrt(2(n-1))</code>), लेकिन किनारे धुँधले होकर resolution घटता है — <b>जब तक 1 ही आकार चुना जाए, यह विरोधाभास हल नहीं होता</b>। हल यह है कि &quot;न समय में, न स्थान में, बल्कि <b>हर जगह का अलग उत्तर रखें</b>&quot;: सबसे छोटी window से क्रम से, जब तक अनुमानों के confidence interval आपस में overlap करते रहें तब तक window बढ़ाएँ, और overlap बंद होने से 1 पहले रुक जाएँ। flat जगहों पर बड़ी window (stable), और किनारों के पास छोटी window (धुँधली नहीं) अपने आप चुनी जाती है।</p>

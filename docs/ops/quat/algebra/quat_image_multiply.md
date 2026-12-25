@@ -8,13 +8,13 @@ gpu: あり(許可リスト)
 examples: [quaternion_monogenic]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # quat_image_multiply — QUAT `algebra` op
 
 - **データ種**: `qimage × qimage` → `qimage`
-- **呼び出し**: `import fullseye as fs; fs.ledger.quat_image_multiply(qimage, other, side) -> 'np.ndarray'` (実装を直接呼ぶなら `import quatimage; quatimage.quat_image_multiply(qimage, other, side) -> 'np.ndarray'`、台帳から引くなら `opsquat.get("quat_image_multiply")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.quat_image_multiply(qimage, other, side: 'str') -> 'np.ndarray'` (実装を直接呼ぶなら `import quatimage; quatimage.quat_image_multiply(qimage, other, side: 'str') -> 'np.ndarray'`、台帳から引くなら `opsquat.get("quat_image_multiply")`)
 - **GPU**: あり(許可リストの機械的 GPU 経路、CuPy)。`device="auto"` は測った大きさ(16,777,216 画素)以上で GPU を選ぶ
 
 ## 使い方

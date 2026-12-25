@@ -231,6 +231,12 @@ _INTERNAL = {
     #   7 → 9 は同じ日の、公開前の独立レビューの直し: url_text(切って載せる)を外し、hide_local_paths・url_max・
     #   link_for を足した。
     "studio_ask": 9, "studio_ask_qt": 2,
+    # ★2026-12-25(feat/show-results): 結果を人の画面の窓に出す。利用者の入口は fullseye.show / fullseye.windows /
+    #   fullseye.show_image(op)・`fullseye show`・`fullseye windows`・MCP の fullseye_show と fullseye_windows で、
+    #   下の 7 つはその内側の部品(op ではない): 誰の会話か(owner)・窓の場所の計算(place)・人が打つ窓を探す(terminal)・
+    #   窓を持つプロセス(service)・絵の読み取り(source)・絵を描く部分(widget)・検索の言葉(words)。
+    "fullseye_view_owner": 13, "fullseye_view_place": 17, "fullseye_view_service": 9, "fullseye_view_source": 9,
+    "fullseye_view_terminal": 1, "fullseye_view_widget": 10, "fullseye_view_words": 3,
 }
 
 #: **出すべきなのに出ていない**。ここは減らしていく側の台帳です。
@@ -581,7 +587,13 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-10 FIXBH14 の Value Inspector の内部補助 3 本を追加した後の実測は 1635。
 # 2026-12-15 1.3.0: native_gate の台帳検証・照会 6 本を上の _INTERNAL に分類し、
 # native_filters の dispatch は private 名にした後、この checkout で _hidden_total() を実測して 1641。
-_HIDDEN_FUNCTIONS_TODAY = 1641
+# 2026-12-25 feat/show-results(結果を窓に見せる): 1641 → 1732(+91、分岐元 fc4787a3a5 と並べた実測)。内訳: 上の
+#   _INTERNAL に足した fullseye_view_* の 7 モジュール 55、fullseye_view 32(返事の型と文・送り方・コマンド行の部品。
+#   公開は show / show_image / windows)、opsdisplay 4(台帳の決まりの名前 call / get / info / missing)。
+# 2026-12-25 同じ枝の審査の直し: 1732 → 1748(+16)。窓のプロセスを確かめる・落ちた後を言う・窓を入力にするための内側の部品で、
+#   owner 2、service 1、source 2、widget 1、fullseye_view 10(公開の入口は show / show_image / windows のまま)。
+# 2026-12-25 再検査の直し: 1748 → 1749(+1)。owner の without_copies(Git Bash が作る自分の写しを端末と数えない内側の部品)。
+_HIDDEN_FUNCTIONS_TODAY = 1749
 
 
 def _hidden_total():

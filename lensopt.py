@@ -126,30 +126,115 @@ def _difference_steps(value, h, low, high):
     return (backward, forward) if backward < 0.0 else (forward, 0.0)
 
 
+def _asphere_scales(system, variables, fields):
+    """非球面係数の差分刻みを決める高さ(mm、面ごと)。 / Height that sets the probe step of aspheric terms (mm, per surface).
+
+    絞りの半径だけで決めると、テレセントリックレンズのように絞りが小さくレンズ上の光束が広い系で、刻みが形を壊すほど
+    大きくなる。面に当たる光束の高さも見る。
+    The stop radius alone gives a step that ruins the surface when the stop is small and the beam on the lens is wide,
+    as in telecentric lenses, so the height of the beam on the surface counts too.
+    """
+    stop = max(1.0, float(system["surfaces"][system["stop"]]["ap"] or 1.0))
+    scales = {i: stop for kind, i, _ in variables if kind == "A"}
+    for field in fields if scales else ():
+        try:
+            points = RT.ray_bundle(system, field=field, rings=2, pupil_fill=0.98)["points"]
+        except ValueError:
+            continue
+        for i in scales:
+            heights = np.hypot(*(points[:, i + 1, :2] - system["surfaces"][i]["decenter"]).T)
+            scales[i] = max(scales[i], float(np.max(heights, initial=0.0, where=np.isfinite(heights))))
+    return scales
+
+
+def _only_chief_left(valid, px, py):
+    """瞳の中心の光線のほかに、像面へ届いた光線が 1 本も無いか。 / Whether no ray but the one at the pupil centre arrives."""
+    others = np.array(valid, dtype=bool)
+    others[int(np.argmin(np.square(px) + np.square(py)))] = False
+    return not others.any()
+
+
+def _bundle_lost(system, field, wavelength_um, rings, pupil_fill):
+    """1 つの視野と波長で、主光線のほかの光線が全部欠けたか。 / Whether a field and wavelength keep the chief ray at most."""
+    valid = RT.ray_bundle(system, field=field, rings=rings, wavelength_um=wavelength_um, pupil_fill=pupil_fill)["valid"]
+    return _only_chief_left(valid, *RT._pupil_grid(rings))
+
+
+def _no_single_gain(J, r, merit, x, lower, upper, tolerance, probe_step, residual_at, image_lost):
+    """上下限の中で、どの変数も単独では評価値を *tolerance* 以上下げられないか(``status="converged"`` の条件)。
+
+    Whether no variable alone lowers the merit by *tolerance* of its value within the bounds: the condition for
+    ``status="converged"`` in ``optimize_lens`` and ``optimize_lens_operands``. *J* and *r* belong to *x*;
+    ``probe_step(x, j)`` is the difference step and ``residual_at(x)`` the residual vector. It costs at most 33
+    evaluations per variable and changes nothing.
+
+    ``image_lost()`` tells whether some field and wavelength in the merit keep no ray but the chief ray. The charge for
+    lost rays is constant there, so no move seems to gain, but nobody can judge the image: that is no optimum.
+    Partial vignetting is allowed.
+    """
+    if image_lost():
+        return False
+
+    def really_gains(j, predicted_step, enough):
+        """変数 j だけを実際に動かすと評価値が *enough* 以上下がるか。 / Does moving variable *j* alone gain *enough*?
+
+        予測された変位を試し、次に両側へ、差分の刻みから 4 分の 1 ずつ縮めながら試す。
+        Tries the predicted move, then moves to both sides, from the probe step down by factors of four.
+        """
+        def gain(h):
+            xp = x.copy()
+            xp[j] += h
+            try:
+                rp = residual_at(xp)
+            except (ValueError, FloatingPointError):
+                return -INF
+            return merit - float(np.dot(rp, rp))
+
+        if gain(predicted_step) >= enough:
+            return True
+        probe = probe_step(x, j)
+        for room in (lower[j] - x[j], upper[j] - x[j]):
+            h, small = math.copysign(min(probe, abs(room)), room), 0
+            for _ in range(16 if room else 0):
+                g = gain(h)
+                if g >= enough:
+                    return True
+                # 変化が 2 度続けて小さければ、さらに小さな移動では届かない。
+                # Two changes in a row below *enough*: a smaller move cannot reach it.
+                small = small + 1 if abs(g) < enough else 0
+                if small == 2:
+                    break
+                h /= 4.0
+        return False
+
+    # 減衰なしの座標ごとの二次モデルを調べる。 / Check the undamped one-coordinate models.
+    gradient = J.T @ r
+    diagonal = np.sum(J * J, axis=0)
+    step = np.divide(-gradient, diagonal, out=np.zeros_like(gradient), where=diagonal > 0.0)
+    step = np.clip(step, lower - x, upper - x)
+    predicted_gain = -(2.0 * gradient + diagonal * step) * step
+    # 差分の途中で光線が欠けると予測は意味を失う。大きな予測は実際に動かして確かめる。
+    # A ray lost within the difference spoils the prediction, so a large one is checked by real moves.
+    allowed = tolerance * max(merit, 1e-300)
+    return not any(really_gains(j, step[j], allowed) for j in np.flatnonzero(~(predicted_gain < allowed)))
+
+
 def _damped_step(matrix, gradient, x, lower, upper):
-    """境界上で外向きの変位を禁止する。 / Disallow outward motion from an active bound."""
-    at_lower, at_upper = x <= lower, x >= upper
+    """上下限内で連成した変位を解く。 / Solve the coupled step within the variable bounds."""
+    low, high = lower - x, upper - x
     delta = np.linalg.solve(matrix, -gradient)
-    if not np.any((at_lower & (delta < 0)) | (at_upper & (delta > 0))):
+    if np.all((low <= delta) & (delta <= high)):
         return delta
 
-    # 境界が一つなら、その変数を固定して縮約系を解く。 / With one active bound, solve the reduced system directly.
-    if np.count_nonzero(at_lower | at_upper) == 1:
-        free = ~(at_lower | at_upper)
-        delta[~free] = 0.0
-        delta[free] = np.linalg.solve(matrix[np.ix_(free, free)], -gradient[free])
-        return delta
-
-    # 複数の境界では、連成で内向きに転じる変数もある。 / Coupling can turn a step inward at another bound.
     from scipy.optimize import lsq_linear
 
-    free = ~(at_lower & at_upper)
-    delta.fill(0.0)
+    # 固定変数を消去し、残りは変位の上下限を含めて解く。 / Eliminate fixed variables and solve within the remaining step limits.
+    free = low < high
+    delta[~free] = low[~free]
     if np.any(free):
         factor = np.linalg.cholesky(matrix[np.ix_(free, free)])
-        rhs = np.linalg.solve(factor, -gradient[free])
-        limits = (np.where(at_lower[free], 0.0, -INF), np.where(at_upper[free], 0.0, INF))
-        result = lsq_linear(factor.T, rhs, bounds=limits, method="bvls")
+        rhs = np.linalg.solve(factor, -gradient[free] - matrix[np.ix_(free, ~free)] @ delta[~free])
+        result = lsq_linear(factor.T, rhs, bounds=(low[free], high[free]), method="bvls")
         if not result.success:
             raise np.linalg.LinAlgError("bound-constrained LM step did not converge")
         delta[free] = result.x
@@ -397,12 +482,13 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
     step crosses an upper bound or is invalid), solves
     ``(JᵀJ + λ diag(JᵀJ)) δ = −Jᵀr`` and accepts the step only if the merit
     falls (then λ /= 3; otherwise λ ×= 4 and retried, up to 6 times); a step
-    that yields an invalid prescription counts as a failure. Stops when the
-    relative merit change is below *tolerance* twice in a row, or once with no
-    further step able to lower the merit (the rounding floor) (``converged``,
-    ``status="converged"``), when two iterations in a row accept no step or λ
-    blows past 1e8 before that (``status="stalled"``, ``converged=False``), or after
-    *iterations* (``status="iterations"``). Thickness is clamped to
+    that yields an invalid prescription counts as a failure. Two small relative
+    merit gains, two rejected iterations or a rejection with λ > 1e8 trigger a
+    final check. ``status="converged"`` means that no variable alone gains *tolerance*
+    of the merit or more within its bounds: either its difference quotient predicts less,
+    or moves to both sides are tried and gain less. Otherwise ``status="stalled"``, also when a field and
+    wavelength have lost every ray but the chief ray: such an image cannot be judged.
+    Budget exhaustion gives ``status="iterations"``. Thickness is clamped to
     ``[min_thickness, max_thickness]`` and ``|R| >= min_radius`` — the start
     included, so the returned system always obeys the bounds.
 
@@ -475,14 +561,15 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
                 return rb[0]
         return _residuals(sys_, fl, wls, int(rings), efl_target, ew, fw, pupil_fill)[0]
 
-    def difference_steps(x_now, j, var):
-        kind, _, order = var
+    def probe_step(x_now, j, var):
+        kind, i, order = var
         if kind == "A":
-            # 絞り縁のサグが約 1e-4 mm 動く刻み。 / Move the sag at the stop edge by about 1e-4 mm.
-            h = 1e-4 / (ap_scale ** (4 + 2 * order))
-        else:
-            h = steps[kind] * max(1.0, abs(x_now[j]))
-        return _difference_steps(x_now[j], h, lower[j], upper[j])
+            # 光束の縁のサグが約 1e-4 mm 動く刻み。 / Move the sag at the edge of the beam by about 1e-4 mm.
+            return 1e-4 / (ap_scales[i] ** (4 + 2 * order))
+        return steps[kind] * max(1.0, abs(x_now[j]))
+
+    def difference_steps(x_now, j, var):
+        return _difference_steps(x_now[j], probe_step(x_now, j, var), lower[j], upper[j])
 
     def jacobian_batch(cur_sys, x_now, r_now):
         """差分をまとめて評価する。 / Evaluate the finite-difference columns in a batch."""
@@ -518,35 +605,39 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
                     reverse_column(j, reverse)
         return J_
 
+    def jacobian(cur_sys, x_now, r_now):
+        """差分でヤコビアンを組む。 / Build the Jacobian by finite differences."""
+        if dev is not None:
+            return jacobian_batch(cur_sys, x_now, r_now)
+        J = np.zeros((len(r_now), len(x_now)))
+        for j, var in enumerate(varlist):
+            h, reverse = difference_steps(x_now, j, var)
+            if not h:
+                continue
+            xp = x_now.copy()
+            xp[j] += h
+            try:
+                rp = resid(_rebuild(cur_sys, xp, varlist, bounds))
+            except (ValueError, FloatingPointError):
+                if not reverse:
+                    continue
+                h = reverse
+                xp[j] = x_now[j] + h
+                rp = resid(_rebuild(cur_sys, xp, varlist, bounds))
+            J[:, j] = (rp - r_now) / h
+        return J
+
     x = np.array([_get(system, v) for v in varlist], dtype=np.float64)
     cur = system
     r = resid(cur)
     merit = float(np.dot(r, r))
     history = [merit]
     steps = {"c": 1e-5, "t": 1e-3, "k": 1e-3, "A": None}
-    ap_scale = max(1.0, float(system["surfaces"][system["stop"]]["ap"] or 1.0))
-    converged = False
-    status = "iterations"
+    ap_scales = _asphere_scales(system, varlist, fl)
     small_count = 0
     rejected = 0
-    it = 0
     for it in range(1, iterations + 1):
-        # 差分でヤコビアンを組む。 / Build the Jacobian by finite differences.
-        J = np.zeros((len(r), len(x))) if dev is None else jacobian_batch(cur, x, r)
-        for j, var in enumerate(varlist if dev is None else ()):
-            h, reverse = difference_steps(x, j, var)
-            if not h:
-                continue
-            xp = x.copy(); xp[j] += h
-            try:
-                rp = resid(_rebuild(cur, xp, varlist, bounds))
-            except (ValueError, FloatingPointError):
-                if not reverse:
-                    continue
-                h = reverse
-                xp = x.copy(); xp[j] += h
-                rp = resid(_rebuild(cur, xp, varlist, bounds))
-            J[:, j] = (rp - r) / h
+        J = jacobian(cur, x, r)
         JtJ = J.T @ J
         Jtr = J.T @ r
         diag = np.diag(JtJ).copy()
@@ -581,21 +672,25 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
             lam *= 4.0
         if not accepted:
             rejected += 1
-            if lam > 1e8 or rejected >= 2:
-                # ★2026-11-02: 相対改善が許容未満まで来たあとは、merit が丸めの床に当たって次の手が棄却される。
-                #   以前はこれも stalled にしていて、converged / stalled が最下位ビットの丸めで入れ替わった
-                #   (_intersect_conic の安定化で 1e-15 mm 動いただけで test_lensopt の判定が反転)。
-                #   許容未満の改善を見たあとで下げる手が尽きたなら収束、そうでなければ stalled。
-                if small_count >= 1:
-                    converged = True
-                    status = "converged"
-                else:
-                    status = "stalled"                           # no acceptable step: not convergence
-                break
-        if small_count >= 2:
-            converged = True
-            status = "converged"
+        stopped = small_count >= 2 or (not accepted and (lam > 1e8 or rejected >= 2))
+        if stopped:
             break
+
+    stationary = False
+    if stopped and merit <= history[0]:
+        # 最後に受理した点で調べる。 / Check at the returned prescription.
+        try:
+            if accepted:
+                J = jacobian(cur, x, r)
+        except (ValueError, FloatingPointError):
+            pass
+        else:
+            stationary = _no_single_gain(J, r, merit, x, lower, upper, tolerance,
+                                         lambda x_now, j: probe_step(x_now, j, varlist[j]),
+                                         lambda x_now: resid(_rebuild(cur, x_now, varlist, bounds)),
+                                         lambda: any(_bundle_lost(cur, f, w, int(rings), pupil_fill)
+                                                     for f, weight in zip(fl, fw) if weight > 0.0 for w in wls))
+    status = ("converged" if stationary else "stalled") if stopped else "iterations"
     mf = merit_function(cur, fields=fl, wavelengths=wls, rings=rings, efl_target=efl_target,
                         efl_weight=ew, field_weights=fw, pupil_fill=pupil_fill, device=device)
     names = {"c": "R%d", "t": "t%d", "k": "k%d"}
@@ -612,11 +707,12 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
             "rms_initial": m0["rms_spot"], "rms_final": mf["rms_spot"],
             "rms_by_field": mf["rms_by_field"], "efl_initial": m0["efl"], "efl_final": mf["efl"],
             "efl_target": efl_target, "history": [float(h) for h in history],
-            "iterations": int(it), "converged": bool(converged), "status": status, "variables": vars_out,
+            "iterations": int(it), "converged": status == "converged", "status": status, "variables": vars_out,
             "rays_lost": mf["rays_lost"], "damping_final": float(lam)}
 
 
-def bend_singlet(focal_mm=100.0, index=1.5168, thickness_mm=3.0, semi_aperture_mm=5.0,
+def bend_singlet(focal_mm=100.0, index: float | tuple[float, float] | str = 1.5168,
+                 thickness_mm=3.0, semi_aperture_mm=5.0,
                  object_mm=INF, shape_factor=None):
     """A thin singlet of given focal length at a Coddington shape factor (``table``).
 

@@ -8,13 +8,13 @@ gpu: なし
 examples: [transforms_repr]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # register_cross — 3D `fusion` op
 
 - **データ種**: `any × any` → `pose`
-- **呼び出し**: `import fullseye as fs; fs.ledger.register_cross(src, src_kind, dst, dst_kind, method='fpfh', samples=15000, **kw)` (実装を直接呼ぶなら `import fuse3d; fuse3d.register_cross(src, src_kind, dst, dst_kind, method='fpfh', samples=15000, **kw)`、台帳から引くなら `ops3d.get("register_cross")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.register_cross(src, src_kind, dst, dst_kind: str, method='fpfh', samples=15000, **kw)` (実装を直接呼ぶなら `import fuse3d; fuse3d.register_cross(src, src_kind, dst, dst_kind: str, method='fpfh', samples=15000, **kw)`、台帳から引くなら `ops3d.get("register_cross")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

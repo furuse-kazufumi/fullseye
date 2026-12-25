@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/nonmax_suppression_amp.b.jpg">nonmax_suppression_amp: 旋钮 b 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/nonmax_suppression_amp.inputs.jpg">nonmax_suppression_amp: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>提取局部极大值（local maxima）的非极大值抑制。只保留与窗口内最大值一致、且超过阈值 <code style="color:#22d3bf">0.3+0.4b</code> 的像素作为前景。a 将窗口大小分为 3/5/7/9。</p>
 <p>与 HALCON 的 <code style="color:#22d3bf">nonmax_suppression_amp</code>(在边缘幅值图像上沿法线方向抑制非极大点、将棱线收窄到 1 像素宽的运算)不同，本实现是不考虑方向的简单局部最大值判定，属于不在边缘法线方向上进行亚像素抑制的近似。</p>

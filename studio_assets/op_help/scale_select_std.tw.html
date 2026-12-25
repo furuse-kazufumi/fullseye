@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/scale_select_std.b.jpg">scale_select_std: 旋鈕 b 掃描</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/scale_select_std.inputs.jpg">scale_select_std: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>逐像素<b>選擇視窗大小</b>的局部標準差(Lepski / ICI 規則)。</p>
 <p>視窗越寬估計越穩定（相對標準誤差 <code style="color:#22d3bf">1/sqrt(2(n-1))</code>），但邊緣會模糊、解析度會下降 —— <b>只要選定 1 個大小，這個矛盾就無法解決</b>。解法是「既不在時間上也不在空間上，而是<b>每個位置各有不同的答案</b>」：從小視窗開始依序，只在估計值的信賴區間持續相交期間擴大視窗，在不再相交的前 1 個停下。平坦處自動選擇大視窗（穩定），邊緣附近自動選擇小視窗（不模糊）。</p>

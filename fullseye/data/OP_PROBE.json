@@ -1,4 +1,4 @@
-{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 3859, "ops": [
+{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 3860, "ops": [
 {"name":"a3_distribution","status":"not_in_registry","in_sort":"points","out_sort":"descriptor","reason":"not executable by fullseye.apply"},
 {"name":"aabb","status":"not_in_registry","in_sort":"points","out_sort":"primitive","reason":"not executable by fullseye.apply"},
 {"name":"abbe_number","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -2818,6 +2818,7 @@
 {"name":"shift_to_vector","status":"not_in_registry","in_sort":"shift","out_sort":"vector","reason":"not executable by fullseye.apply"},
 {"name":"shot_descriptor","status":"not_in_registry","in_sort":"points × normals","out_sort":"descriptor","reason":"not executable by fullseye.apply"},
 {"name":"shot_is_legal","status":"not_in_registry","in_sort":"table × table × table","out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"show_image","status":"not_in_registry","in_sort":"image","out_sort":"image","reason":"not executable by fullseye.apply"},
 {"name":"sight_stop_speed","status":"not_in_registry","in_sort":"scalar × scalar × scalar","out_sort":"scalar","reason":"not executable by fullseye.apply"},
 {"name":"sight_triangle_distance","status":"not_in_registry","in_sort":null,"out_sort":"scalar","reason":"not executable by fullseye.apply"},
 {"name":"sigma_clip_stack","status":"not_in_registry","in_sort":"seq<image>","out_sort":"image","reason":"not executable by fullseye.apply"},

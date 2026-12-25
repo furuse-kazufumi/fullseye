@@ -10,7 +10,7 @@
 <p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/prewitt_amp.inputs.jpg">prewitt_amp: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>The magnitude of the Prewitt gradient. Like Sobel, it is a first derivative, but it uses a kernel with uniform weighting (<code style="color:#22d3bf">[1,1,1]</code>) -- slightly more sensitive to noise than Sobel, but computationally simpler. Equivalent to HALCON&#x27;s <code style="color:#22d3bf">prewitt_amp</code> (Detect edges (amplitude) using the Prewitt operator.).</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused. 1 fixed kernel.</p>

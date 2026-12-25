@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/dyn_threshold.b.jpg">dyn_threshold: 旋鈕 b 掃描</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/dyn_threshold.inputs.jpg">dyn_threshold: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>局部閾值處理。以局部平均值(視窗邊長為<code style="color:#22d3bf">_k(a)</code>的<code style="color:#22d3bf">uniform_filter</code>)加上偏移量<code style="color:#22d3bf">(b-0.5)*0.4</code>作為閾值——即使是照明不均的影像,也能依局部對比度擷取前景。相當於HALCON的<code style="color:#22d3bf">dyn_threshold</code>(Segment an image using a local threshold.)。</p>
 <p><code style="color:#22d3bf">a</code> 調整局部平均的視窗大小，<code style="color:#22d3bf">b</code> 調整偏移量(將閾值上下移動的量)。兩者都使用。</p>

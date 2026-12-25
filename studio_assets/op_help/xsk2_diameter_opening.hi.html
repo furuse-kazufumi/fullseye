@@ -10,7 +10,7 @@
 <p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk2_diameter_opening.inputs.jpg">xsk2_diameter_opening: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Diameter opening (area opening का व्यास वाला संस्करण, बहुत छोटी चमकीली संरचनाएँ हटाना)। <code style="color:#22d3bf">skimage.morphology.diameter_opening</code> को call करता है।</p>
 <p>a व्यास threshold को sweep करता है (<code style="color:#22d3bf">4 + int(a*30)</code>, सीमा 4–34)। इस व्यास से छोटे चमकीले connected components समतल कर दिए जाते हैं। b उपयोग नहीं होता।</p>

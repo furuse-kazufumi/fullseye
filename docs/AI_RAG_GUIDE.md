@@ -50,6 +50,25 @@ op の要約は **7 言語**(日本語の原文 + 英語・中文 簡体 / 繁�
 
 ---
 
+## 見せる: 人に見えるのは、見せた絵だけ(どの Tier でも使える)
+
+AI が画像を保存しても、人の画面には何も出ません。`show` で窓に出します。
+
+```
+fullseye show out.png                                  # どの道具で書いた画像でもよい(cv2・matplotlib も)
+fullseye apply median photo.png out.png --show         # 処理して、保存して、見せる
+fullseye show photo.png --window before --place left   # 名前ごとに別の窓
+fullseye windows close all                             # 閉じる(会話が終わると、自動でも閉じる)
+```
+```python
+fullseye.show(img, "noise removed")                    # Python。パス・配列・op の結果
+```
+
+MCP では `fullseye_load_image`・`fullseye_apply`・`fullseye_pipeline` に `show=true` を渡すか、`fullseye_show` に
+ハンドルを渡します。次の絵は同じ窓で入れ替わります。窓の一覧・移動・整列・保存・閉じるは `fullseye_windows` です。
+
+---
+
 ## Tier 0: リポジトリを開くだけ(手順ゼロ)
 
 Fullseye リポジトリのチェックアウトを Claude Code で開けば、`docs/ops/INDEX.md` と
@@ -87,7 +106,7 @@ SKILL.md の `FULLSEYE_REPO =` 行が**この checkout の絶対パスに自動�
 
 ## Tier 2(任意): クラスタ化コーパス — 外部ツールでの発展形
 
-ノート **3,859 枚**をトピッククラスタに階層化し、各クラスタに LLM 要約を付けた
+ノート **3,860 枚**をトピッククラスタに階層化し、各クラスタに LLM 要約を付けた
 「ナビゲーション付きコーパス」も作れます。私たちは内部で
 [RAPTOR](https://github.com/gadievron/raptor) フォークの `corpus2skill`
 (TF-IDF + k-means + LLM 要約)を使っていますが、**これは任意の最適化であって

@@ -275,18 +275,28 @@ def test_undersampled_diffraction_matches_circular_pupil_mtf(f_number, cycles_pe
     assert 0.0 <= captured.min() <= captured.max() <= 1.0
 
 
-def test_nyquist_sampled_diffraction_preserves_existing_convolution():
-    from scipy.signal import fftconvolve
+@pytest.mark.parametrize("cycles_per_px", [1 / 32, 1 / 16, 1 / 8])
+def test_diffraction_matches_integrated_pupil_overlap_across_nyquist(cycles_per_px):
+    from scipy.integrate import quad
 
-    f_number, pitch, wavelength = 16.0, 3.45, 0.55
-    scene = np.random.default_rng(0).uniform(0.1, 0.9, (48, 64))
-    pad = math.ceil(2.44 * wavelength * f_number / pitch)
-    psf = optics.airy_pattern(size=2 * pad + 1, wavelength_um=wavelength,
-                             f_number=f_number, pixel_pitch_um=pitch)
-    previous = fftconvolve(np.pad(scene, pad, mode="edge"), psf / psf.sum(), mode="valid")
-    captured = vd.image_formation(scene, f_number=f_number, pixel_pitch_um=pitch,
-                                  wavelength_um=wavelength, vignetting=False)
-    np.testing.assert_allclose(captured, previous, atol=1e-3, rtol=0)
+    wavelength, f_number = 0.55, 12.55
+    x = np.arange(256) + 0.5
+    carrier = np.cos(2 * np.pi * cycles_per_px * x)
+    scene = np.tile(0.5 + 0.4 * carrier, (24, 1))
+    measured = []
+    for pitch_factor in (1.000001, 1.0, 0.999999, 0.75):
+        pitch = pitch_factor * wavelength * f_number / 2
+        captured = vd.image_formation(scene, f_number=f_number, pixel_pitch_um=pitch,
+                                      wavelength_um=wavelength, vignetting=False)
+        contrast = (captured[12] - 0.5) @ carrier / (0.4 * (carrier @ carrier))
+        # ずらした単位円の重なりを断面の幅で積分 / Integrate the overlap of shifted unit disks by slice width.
+        offset = cycles_per_px * wavelength * f_number / pitch
+        area, _ = quad(lambda u: 4 * math.sqrt(1 - (u + offset) ** 2), 0, 1 - offset)
+        assert contrast == pytest.approx(area / math.pi, abs=1e-9)
+        assert captured.mean() == pytest.approx(0.5, abs=1e-12)
+        measured.append(contrast)
+    assert measured == sorted(measured, reverse=True)
+    assert measured[0] - measured[2] < 1e-6
 
 
 def test_coarse_diffraction_preserves_the_flux_of_a_bright_point():

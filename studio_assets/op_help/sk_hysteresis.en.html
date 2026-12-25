@@ -11,7 +11,7 @@
 <p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_hysteresis.inputs.jpg">sk_hysteresis: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Hysteresis thresholding. Uses two threshold levels: pixels above the higher one are confirmed first, then pixels above the lower one that are connected to a confirmed pixel are also adopted -- the same idea as Canny&#x27;s edge-linking step, applied to general response images.</p>
 <p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">hysteresis_threshold</code> (Perform a hysteresis threshold operation on an image.). The implementation is <code style="color:#22d3bf">filters.apply_hysteresis_threshold(v, 0.2+0.3*a, 0.5+0.3*b)</code> —— a sweeps the lower threshold over 0.2–0.5, and b the upper threshold over 0.5–0.8. Note that making a large and b small can invert the 2 (low &gt; high), so for extreme combinations the behaviour is left to skimage.</p>

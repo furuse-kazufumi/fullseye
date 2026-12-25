@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: b701d80e595d -->
+<!-- i18n-source-sha: 427c15f56f38 -->
 # Using Fullseye as an AI assistant's RAG (for Claude Code)
 
 <!-- i18n-switcher -->
@@ -56,6 +56,26 @@ name, MCP `fullseye_search_ops` (substring match) is faster. Runnable example:
 
 ---
 
+## Show it: the person sees only what you show (works with every tier)
+
+When an AI saves a picture, nothing appears on the person's screen. `show` puts it into a window.
+
+```
+fullseye show out.png                                  # a picture written by any tool (cv2 and matplotlib, too)
+fullseye apply median photo.png out.png --show         # compute, save and show
+fullseye show photo.png --window before --place left   # every name is a window of its own
+fullseye windows close all                             # close (they also close when the conversation ends)
+```
+```python
+fullseye.show(img, "noise removed")                    # Python: a path, an array or the result of an op
+```
+
+Over MCP, pass `show=true` to `fullseye_load_image`, `fullseye_apply` or `fullseye_pipeline`, or call `fullseye_show`
+with the handle. The next picture replaces the one in the window. `fullseye_windows` lists, moves, arranges, saves and
+closes the windows.
+
+---
+
 ## Tier 0: just open the repository (zero steps)
 
 Open a checkout of the Fullseye repository in Claude Code and you can search and reference
@@ -93,7 +113,7 @@ instructions for the AI". To install it by hand, just copy `skills/fullseye-ops`
 
 ## Tier 2 (optional): a clustered corpus — an advanced form with external tools
 
-You can also build a "navigable corpus" that hierarchically clusters the **3,859 notes** into topic
+You can also build a "navigable corpus" that hierarchically clusters the **3,860 notes** into topic
 clusters with an LLM summary per cluster. Internally we use the `corpus2skill` of a
 [RAPTOR](https://github.com/gadievron/raptor) fork (TF-IDF + k-means + LLM summary), but **this is
 an optional optimization, not a requirement**. The only requirement is "take `docs/ops` as input and

@@ -1623,8 +1623,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         for qs, keep in ((q_dense, False), (q_draw, True)):
             tg = np.zeros((len(qs), 2))
             tg[:, 1 if view == "yz" else 0] = qs * ap_stop
-            P, D, _, ok = R3._aim(sysd, tg, f, layout=lay)
-            tr = R3._trace(sysd, P, D, layout=lay)
+            tr, _, ok = R3._trace_aimed(sysd, tg, f, layout=lay)
             v = tr["valid"] & ok
             if not keep:
                 if not np.any(v):
@@ -1662,6 +1661,12 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         yy = np.linspace(-rmax, rmax, npf)
         c = 0.0 if r["R"] == RT.INF else 1.0 / r["R"]
         zz = RT._sag(yy * yy, c, r["k"], r["asph"])
+        if rmax > sd[k] and not np.all(np.isfinite(zz)):
+            # 外径が曲面の端を越える面は、曲線を有効半径で止め、その外を平らな縁にする(lens_section_drawing と同じ形)。
+            # Where the outer radius lies beyond the end of the conic, the curve stops at the semi-diameter and the rim
+            # is flat, as in lens_section_drawing.
+            yy[1:-1] = np.linspace(-sd[k], sd[k], npf - 2)
+            zz = RT._sag(np.minimum(np.abs(yy), sd[k]) ** 2, c, r["k"], r["asph"])
         if not np.all(np.isfinite(zz)):
             raise ValueError("%s: record %d sag is not finite inside its semi-diameter" % (op, k))
         loc = np.zeros((npf, 3))
@@ -1686,8 +1691,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
     lead = 0.15 * span
     # 光軸 = 視野 0 の主光線(絞りの中心を狙った実光線)の折れ線。座標系の原点の折れ線は平板の切り替えで
     #   ジグザグになるので使わない。光路長はその第 1 面 → 像面の長さ、折り返しの角度は反射の前後の向きの角。
-    Pc, Dc, _, okc = R3._aim(sysd, np.zeros((1, 2)), (0.0, 0.0), layout=lay)
-    trc = R3._trace(sysd, Pc, Dc, layout=lay)
+    trc, _, okc = R3._trace_aimed(sysd, np.zeros((1, 2)), (0.0, 0.0), layout=lay)
     if not (okc[0] and trc["valid"][0]):
         raise ValueError("%s: the axis ray (field 0, stop centre) does not reach the image" % op)
     axis = [trc["points"][0, i] for i in range(1, trc["points"].shape[1])]
@@ -1775,8 +1779,7 @@ def noncoaxial_drawing(system, fields=None, rays=3, view="yz", scale=None, title
         apo = ov["records"][ov["stop"]]["ap"]
         tg = np.zeros((max(nr, 2), 2))
         tg[:, 1 if view == "yz" else 0] = np.linspace(-1.0, 1.0, max(nr, 2)) * apo
-        Po, Do, _, oko = R3._aim(ov, tg, tuple(ov["field"]), layout=lo)
-        tro = R3._trace(ov, Po, Do, layout=lo)
+        tro, _, oko = R3._trace_aimed(ov, tg, tuple(ov["field"]), layout=lo)
         for r_ in range(len(tg)):
             if not (oko[r_] and tro["valid"][r_]):
                 continue

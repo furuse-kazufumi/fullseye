@@ -1,8 +1,8 @@
 {
- "n_ops": 3853,
+ "n_ops": 3854,
  "tiers": {
   "color": 12,
-  "ledger": 2889,
+  "ledger": 2890,
   "nary": 17,
   "registry": 935
  },
@@ -32372,6 +32372,20 @@
     "table"
    ],
    "gpu_tier": "none"
+  },
+  {
+   "name": "show_image",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "image2d",
+   "category": "window",
+   "tier": "ledger",
+   "ledger": "opsdisplay",
+   "dim": "display",
+   "in_sorts": [
+    "image2d"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "sight_stop_speed",

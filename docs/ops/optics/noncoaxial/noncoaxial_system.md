@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_lens_file_roundtrip, poc_noncoaxial_optics, poc_photograph_through_prescription]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # noncoaxial_system — OPTICS `noncoaxial` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.noncoaxial_system(elements=None, stop: 'str | int | None' = None, object_mm=inf, wavelength_um=0.58756, index_object=1.0, field=(0.0, 0.0), image_mm=None, image_tilt=(0.0, 0.0), object_tilt=(0.0, 0.0))` (実装を直接呼ぶなら `import raytrace3d; raytrace3d.noncoaxial_system(elements=None, stop: 'str | int | None' = None, object_mm=inf, wavelength_um=0.58756, index_object=1.0, field=(0.0, 0.0), image_mm=None, image_tilt=(0.0, 0.0), object_tilt=(0.0, 0.0))`、台帳から引くなら `opsoptics.get("noncoaxial_system")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.noncoaxial_system(elements=None, stop: 'str | int | None' = None, object_mm=inf, wavelength_um=0.58756, index_object: 'float | tuple[float, float] | str' = 1.0, field=(0.0, 0.0), image_mm=None, image_tilt=(0.0, 0.0), object_tilt=(0.0, 0.0))` (実装を直接呼ぶなら `import raytrace3d; raytrace3d.noncoaxial_system(elements=None, stop: 'str | int | None' = None, object_mm=inf, wavelength_um=0.58756, index_object: 'float | tuple[float, float] | str' = 1.0, field=(0.0, 0.0), image_mm=None, image_tilt=(0.0, 0.0), object_tilt=(0.0, 0.0))`、台帳から引くなら `opsoptics.get("noncoaxial_system")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -22,7 +22,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 Build a validated non-coaxial sequential system (``table``) — surfaces, coordinate breaks, folds, plates.
 
 *elements* is a list of dicts (``"type"`` defaults to ``"surface"``), or the dict returned by
-``raytrace.lens_system`` (converted exactly; its traces then equal ``raytrace``'s to 1e-12):
+``raytrace.lens_system`` (see below):
 
 * ``{"type": "surface", "R", "t", "n", "k", "ap", "mirror", "asph", "decenter", "tilt", "coating",
   "beamsplitter": {"R": r, "branch": "transmit"|"reflect"}}`` — as in ``raytrace.lens_system``;
@@ -44,6 +44,13 @@ Build a validated non-coaxial sequential system (``table``) — surfaces, coordi
 ``(fx, fy)`` (degrees for an object at infinity, mm otherwise); *image_tilt* / *object_tilt* tilt the
 image / object plane about the local x and y axes (degrees; Scheimpflug). The last record's ``t`` is the
 distance to the image plane (``None`` = the paraxial focus along the axis ray).
+
+A ``lens_system`` dict brings its surfaces (ideal lenses included), media, object distance, wavelength,
+field, image plane and ``aim``. For a field ``(0, fy)`` its vignetting factors act too and the traces equal
+``raytrace``'s to 1e-12; only with ``aim="stop"`` and a distant finite object do they keep rays at the rim of
+the stop that ``raytrace`` loses to rounding or refuses. A field with an x component is aimed at the stop with
+real rays, without the vignetting factors. ``object_mm``, ``wavelength_um`` and ``index_object`` replace the
+values of the prescription; an argument with its default value counts as not given.
 
 Default: a singlet f ≈ 100 mm followed by a 45° fold mirror (the image lands along +y).
 

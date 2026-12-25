@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: b701d80e595d -->
+<!-- i18n-source-sha: 427c15f56f38 -->
 # Fullseye als RAG eines KI-Assistenten nutzen (für Claude Code)
 
 <!-- i18n-switcher -->
@@ -46,6 +46,26 @@ formulieren oder Englisch versuchen. Ausführbares Beispiel: `py -3.11 examples/
 
 ---
 
+## Zeigen: Der Mensch sieht nur, was gezeigt wird (für jede Stufe)
+
+Wenn eine KI ein Bild speichert, erscheint nichts auf dem Bildschirm. `show` zeigt es in einem Fenster.
+
+```
+fullseye show out.png                                  # ein Bild aus jedem Werkzeug (auch cv2 und matplotlib)
+fullseye apply median photo.png out.png --show         # berechnen, speichern und zeigen
+fullseye show photo.png --window before --place left   # jeder Name ist ein eigenes Fenster
+fullseye windows close all                             # schließen (am Ende des Gesprächs auch von selbst)
+```
+```python
+fullseye.show(img, "noise removed")                    # Python: Pfad, Array oder Ergebnis eines Ops
+```
+
+Über MCP `show=true` an `fullseye_load_image`, `fullseye_apply` oder `fullseye_pipeline` übergeben oder `fullseye_show`
+mit dem Handle aufrufen. Das nächste Bild ersetzt das vorige im selben Fenster. `fullseye_windows` listet, verschiebt,
+ordnet, speichert und schließt die Fenster.
+
+---
+
 ## Tier 0: Einfach das Repository öffnen (null Schritte)
 
 Öffnet man einen Checkout des Fullseye-Repositorys in Claude Code, lassen sich `docs/ops/INDEX.md` und die Pro-Op-Notizen direkt durchsuchen und referenzieren. Der Korpus ist Repository-Inhalt (nicht im Wheel enthalten) — wer also nur per pip installiert hat, sollte zusätzlich das Repository klonen.
@@ -73,7 +93,7 @@ Von da an ruft Claude Code bei Themen aus Bildverarbeitung und geometrischem Seh
 
 ## Tier 2 (optional): geclusterter Korpus — eine erweiterte Form mit externen Werkzeugen
 
-Man kann außerdem einen "navigierbaren Korpus" erstellen, der die **3.859 Notizen** hierarchisch in thematische Cluster gliedert und jedem Cluster eine LLM-Zusammenfassung beigibt. Intern verwenden wir dafür `corpus2skill` aus einem Fork von [RAPTOR](https://github.com/gadievron/raptor) (TF-IDF + k-means + LLM-Zusammenfassung), aber **das ist eine optionale Optimierung, keine Voraussetzung**. Die einzige Anforderung lautet: "`docs/ops` als Eingabe nehmen und eine SKILL.md-Hierarchie pro Cluster ausgeben" — jedes gleichwertige Werkzeug kann also einspringen.
+Man kann außerdem einen "navigierbaren Korpus" erstellen, der die **3.860 Notizen** hierarchisch in thematische Cluster gliedert und jedem Cluster eine LLM-Zusammenfassung beigibt. Intern verwenden wir dafür `corpus2skill` aus einem Fork von [RAPTOR](https://github.com/gadievron/raptor) (TF-IDF + k-means + LLM-Zusammenfassung), aber **das ist eine optionale Optimierung, keine Voraussetzung**. Die einzige Anforderung lautet: "`docs/ops` als Eingabe nehmen und eine SKILL.md-Hierarchie pro Cluster ausgeben" — jedes gleichwertige Werkzeug kann also einspringen.
 
 Beispiel für die erneute Aufnahme (nach einer Aktualisierung der Notizen) — ehrlich genau so dokumentiert, wie wir es intern betreiben:
 

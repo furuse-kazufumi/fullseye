@@ -51,7 +51,7 @@ fullseye has gaussian
 
 **Expected**  Search returns matches across the operator tiers. It matches part of an operator name, HALCON name or category, so search for one English word. Names use HALCON-style spellings such as `sub_pix` for subpixel. The `has` command needs the exact name and shows the operator's input and output sorts and how to call it.
 
-**If it differs**  Zero matches does not mean the operator is absent. Japanese finds nothing here and phrases rarely match: try one English word, or describe the task with `fullseye-rag search "remove noise"`, which also takes Japanese. Check the required backend and match each output sort to the next input sort.
+**If it differs**  Zero matches does not mean the operator is absent. Apart from showing, reading and saving a picture, Japanese finds nothing here and phrases rarely match: try one English word, or describe the task with `fullseye-rag search "remove noise"`, which also takes Japanese. Check the required backend and match each output sort to the next input sort.
 
 ### Run an image pipeline
 
@@ -59,11 +59,12 @@ fullseye has gaussian
 
 ```sh
 fullseye pipeline image.png result.png --ops gaussian,sobel_mag
+fullseye show result.png
 ```
 
-**Expected**  Use a local PNG or JPEG image as `image.png` (change the name in the command). A color image is read as grayscale. The example prints the stage names and output shape and writes the filtered image to `result.png`.
+**Expected**  Use a local PNG or JPEG image as `image.png` (change the name in the command). A color image is read as grayscale. The example prints the stage names and output shape and writes the filtered image to `result.png`. The second command shows it in a window; `--show` on the first one does both. The window closes by itself when the terminal or the AI client is closed.
 
-**If it differs**  If the input cannot be read, check its path. If a stage fails, check its operator contract and fix the input before retrying.
+**If it differs**  If the input cannot be read, check its path. If a stage fails, check its operator contract and fix the input before retrying. If no window opens, the answer of the second command says why.
 
 ### Connect an MCP client
 
@@ -146,6 +147,7 @@ python -m fullseye guide --for-llm
 
 - **Search and check.** Fullseye has thousands of operators and no tool lists them all, so search before deciding one is absent. Call `fullseye_find_ops` with a `query` that describes the task in words (Japanese and other languages work), or `fullseye_plan` instead when the input and goal sorts are known. Then read the contracts with `fullseye_op_cards` for a shortlist, or `fullseye_describe` with `kind="op"` and the operator's `name` for one operator. Expect candidates and a contract with sorts and parameters. `fullseye_search_ops` matches only part of an English name. If a query misses, rephrase it, use English, raise `limit`, or try the exact name. A row with `executable` false does not run through MCP. Check availability in the active environment before choosing it.
 - **Execute and inspect.** Call `fullseye_load_image` with a local `path`; it returns a `handle` and the image's `sort`. First check a `stages` list of objects with an `op` with `fullseye_validate_pipeline`: it takes no `handle`, so pass that `sort` as `start_sort` (for example `"image"`). Then pass the `handle` and the same `stages` to `fullseye_pipeline`. Expect an output handle and stage diagnostics. If a call fails or a stage degrades, inspect the reported reason and fix the inputs, sorts or backend before accepting the result.
+- **Show the picture.** The person sees only what you show; a handle or a saved file is not on the screen. Pass `show=true` to `fullseye_load_image`, `fullseye_apply` or `fullseye_pipeline`, or call `fullseye_show` with the `handle`. For an image file that you have written yourself, also with cv2 or matplotlib, run `fullseye show out.png` in the shell; in Python call `fullseye.show(img)`. The next picture replaces the one in the window. For two side by side pass `window="before"` with `place="left"` and `window="after"` with `place="right"`. `fullseye_windows` lists, moves, arranges, zooms, saves and closes the windows; they close by themselves when the conversation ends.
 - **Save the result.** To save an output image, run the same stages with the CLI: `fullseye pipeline image.png result.png --ops gaussian,sobel_mag` writes `result.png`. With MCP, `fullseye_export_json` with the output `handle` returns a small result (measurements, a region, a short table) as JSON in `structuredContent` for the client to save. A full-size image is usually larger than its response limit and is refused: keep the handle for inspection in the current session and save the image through the CLI.
 - **Respect the sandbox.** Use the bundled samples, or local files the user authorized in the folders listed in the server's `FULLSEYE_MCP_ROOT` environment variable. The user decides which folders are listed. When file access is refused, do not change the server entry or its `env` yourself: tell the user which path was refused and ask the user whether to add its folder. Only the user adds a folder as shown above and restarts the server. Do not add a folder to reach the target of a link that points outside the listed folders. Operators must use local inputs and must never call the network or open a browser. Fetch authorized data in the host before passing local input to an operator.
 
@@ -172,8 +174,10 @@ python -m fullseye guide --for-llm
 - `fullseye_plan`
 - `fullseye_score_pipeline`
 - `fullseye_search_ops`
+- `fullseye_show`
 - `fullseye_suggest_pipeline`
 - `fullseye_validate_pipeline`
+- `fullseye_windows`
 - `fullseye_write_viewer`
 
 ## Documentation

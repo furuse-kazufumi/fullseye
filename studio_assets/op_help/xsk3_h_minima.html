@@ -10,7 +10,7 @@
 <p>*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk3_h_minima.inputs.jpg">xsk3_h_minima: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
+<p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>h-極小変換(skimage <code style="color:#22d3bf">morphology.h_minima</code>)。深さが <code style="color:#22d3bf">h</code> 未満の浅い谷(局所極小)を平坦化してから残った極小点を二値マークする —— xmh_regmin と似た谷を拾う処理だが、深さでノイズ由来の浅い谷を明示的に除外できる。</p>
 <p><code style="color:#22d3bf">a</code> は深さしきい値 <code style="color:#22d3bf">h</code>(<code style="color:#22d3bf">0.05+0.3*a</code> で 0.05〜0.35)を振る。<code style="color:#22d3bf">b</code> は未使用。</p>

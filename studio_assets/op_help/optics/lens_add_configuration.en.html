@@ -5,8 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Return a copy of *system* with one more configuration appended (<code style="color:#22d3bf">table</code>).</p>
-<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
-<p>*surfaces* is <code style="color:#22d3bf">{index: {field: value}}</code>, *system_fields* <code style="color:#22d3bf">{field: value}</code>; both are checked like resolved configurations. Conflicts with a solve raise <code style="color:#22d3bf">ValueError</code>. 解と競合する上書きはエラーになる。 The input is not modified.</p>
+<p>*surfaces* is <code style="color:#22d3bf">{index: {field: value}}</code>, *system_fields* <code style="color:#22d3bf">{field: value}</code>; both are checked like resolved configurations. Conflicts with a solve raise <code style="color:#22d3bf">ValueError</code>. The input is not modified.</p>
 <p>Example::</p>
 <p>zoom = lens_add_configuration(zoom, {2: {&quot;t&quot;: 12.0}}, name=&quot;mid&quot;)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Family-wide input contract (fail-closed)</h3>

@@ -57,7 +57,7 @@ def _np(x):
     return x.detach().cpu().numpy() if hasattr(x, "detach") else np.asarray(x)
 
 
-def register_cross(src, src_kind, dst, dst_kind, method="fpfh", samples=15000, **kw):
+def register_cross(src, src_kind, dst, dst_kind: str, method="fpfh", samples=15000, **kw):
     """異種構造間の剛体登録。両者を点群へ変換 → 登録器(fpfh=大回転/icp=要 coarse init)。
 
     例: register_cross((verts,faces),"mesh", scan_pts,"points") で CAD↔スキャン整合。返り値 (R, t)。

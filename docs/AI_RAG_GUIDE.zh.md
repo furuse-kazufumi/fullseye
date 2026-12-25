@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: b701d80e595d -->
+<!-- i18n-source-sha: 427c15f56f38 -->
 # 将 Fullseye 用作 AI 助手 RAG 的方法（面向 Claude Code）
 
 <!-- i18n-switcher -->
@@ -44,6 +44,25 @@ fullseye.search_ops("边缘检测", k=5)          # Python；MCP 中为 fullseye
 
 ---
 
+## 显示结果：人只能看到你显示出来的图像(适用于所有 Tier)
+
+AI 保存了图像，人的屏幕上也不会出现任何东西。用 `show` 在窗口中显示。
+
+```
+fullseye show out.png                                  # 任何工具写出的图像都可以(包括 cv2、matplotlib)
+fullseye apply median photo.png out.png --show         # 处理、保存并显示
+fullseye show photo.png --window before --place left   # 每个名称对应一个窗口
+fullseye windows close all                             # 关闭(对话结束时也会自动关闭)
+```
+```python
+fullseye.show(img, "noise removed")                    # Python：路径、数组或 op 的结果
+```
+
+通过 MCP 时，给 `fullseye_load_image`、`fullseye_apply` 或 `fullseye_pipeline` 传入 `show=true`，或者把句柄传给
+`fullseye_show`。下一张图像会在同一个窗口中替换。窗口的列表、移动、排列、保存和关闭使用 `fullseye_windows`。
+
+---
+
 ## Tier 0：只需打开仓库（零步骤）
 
 在 Claude Code 中打开 Fullseye 仓库的 checkout，即可直接检索和参照 `docs/ops/INDEX.md` 以及各 op 笔记。语料库属于仓库内容（wheel 中不包含），因此若只做了 pip 安装，请同时 clone 仓库。
@@ -71,7 +90,7 @@ py -3.11 tools/setup_claude_rag.py --uninstall  # 卸载
 
 ## Tier 2（可选）：聚类语料库——借助外部工具的进阶形态
 
-也可以将 **3,859 条**笔记按主题聚类分层，并为每个聚类附上 LLM 摘要，做成"带导航的语料库"。我们内部使用的是 [RAPTOR](https://github.com/gadievron/raptor) 分支的 `corpus2skill`（TF-IDF + k-means + LLM 摘要），但**这只是一种可选的优化，并非必需**。要求仅仅是"以 `docs/ops` 为输入，输出按聚类划分的 SKILL.md 层级结构"，因此任何等效的工具都可以替代。
+也可以将 **3,860 条**笔记按主题聚类分层，并为每个聚类附上 LLM 摘要，做成"带导航的语料库"。我们内部使用的是 [RAPTOR](https://github.com/gadievron/raptor) 分支的 `corpus2skill`（TF-IDF + k-means + LLM 摘要），但**这只是一种可选的优化，并非必需**。要求仅仅是"以 `docs/ops` 为输入，输出按聚类划分的 SKILL.md 层级结构"，因此任何等效的工具都可以替代。
 
 重新导入（笔记更新后）的示例——如实记录内部的运行方式：
 

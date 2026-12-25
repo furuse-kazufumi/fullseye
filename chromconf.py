@@ -650,7 +650,7 @@ def _plate_marginal_focus_um(n: float, na: float, thickness_um: float) -> float:
     return float(thickness_um) * math.tan(beta) / math.tan(alpha)
 
 
-def chromatic_confocal_spectrum(probe, surface_um: float = 500.0, stack=(), substrate="AL",
+def chromatic_confocal_spectrum(probe, surface_um: float = 500.0, stack=(), substrate: float | str = "AL",
                                 source=None, detector=None, wl_step_nm: float = 0.5,
                                 tilt_deg: float = 0.0, roughness_nm: float = 0.0,
                                 spectrometer_fwhm_nm: float = 0.0, photons_per_peak: float = 0.0,
@@ -910,7 +910,7 @@ def chromatic_confocal_readout(peaks, probe, layer_material=None) -> dict:
     return out
 
 
-def chromatic_confocal_limits(probe, layer_material=None, tilt_max_deg: float = 30.0,
+def chromatic_confocal_limits(probe, layer_material: float | str | None = None, tilt_max_deg: float = 30.0,
                               n_tilt: int = 61) -> dict:
     """較正表から、測定範囲・軸方向分解能・戻る傾きの上限・最小の膜厚を閉形式で出す。
 

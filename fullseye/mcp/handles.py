@@ -210,6 +210,7 @@ class HandleStore:
         self._digests: dict[str, str] = {}                              # ハンドル → 中身の sha256(全桁)
         self._files: dict[str, set[str]] = {}                           # ハンドル → そのハンドルの小図
         self._viewers: OrderedDict[str, tuple[str, int]] = OrderedDict() # normcase(HTML) → (実際のパス, バイト)(古い順)
+        self.saved: set[str] = set()                                    # fullseye_windows(save) が書いたファイル(normcase)
         self.max_viewer_files = int(max_viewer_files)
         self.max_viewer_bytes = int(max_viewer_bytes)
         self._seq = 0
@@ -220,6 +221,8 @@ class HandleStore:
         self._array_refs: dict[int, list] = {}                         # 配列の id → [配列, 持っているハンドルの数]
         self._held = 0
         self._defer_evictions = 0
+        self._sources: dict[str, tuple] = {}                           # ハンドル → 読み直せるファイル (path, color, force_color)
+        self._lost: dict[str, int | None] = {}                         # 追い出したハンドル → バイトの上限が理由ならその大きさ
         self._deferred_deletions: set[str] = set()
 
     def checkpoint(self) -> dict:
@@ -438,7 +441,9 @@ class HandleStore:
             self._evicted[handle] = digest
         self._evicted.move_to_end(handle)
         while len(self._evicted) > self.max_evicted:
-            self._evicted.popitem(last=False)
+            old = self._evicted.popitem(last=False)[0]
+            self._sources.pop(old, None)
+            self._lost.pop(old, None)
         # そのハンドルの小図と、生きていないハンドルに書かれた小図(書いた時には追い出されていた物)を消す
         for owner in [handle] + [h for h in self._files if h not in self._meta and h != handle]:
             for path in self._files.pop(owner, ()):
@@ -485,7 +490,9 @@ class HandleStore:
                               "取り違えないよう、入れずに断る" % hid)
         self._evicted.pop(hid, None)        # 作り直したハンドルは生きている(追い出し印を消す)
         while self._meta and self._held + self._new_bytes(arrays, other) > self.max_bytes:
-            self._drop(next(iter(self._meta)))
+            first = next(iter(self._meta))
+            self._lost[first] = int(self._meta[first]["bytes"])
+            self._drop(first)
         self._seq += 1
         meta = {"handle": hid, "sort": sort,
                 "shape": list(arr.shape) if isinstance(arr, np.ndarray) else None,
@@ -506,7 +513,9 @@ class HandleStore:
                 ref[1] += 1
         self._parts[hid] = (tuple(arrays), other)
         while len(self._meta) > self.max_items:
-            self._drop(next(iter(self._meta)))
+            first = next(iter(self._meta))
+            self._lost[first] = None
+            self._drop(first)
         return dict(meta)
 
     def load(self, path: str, *, color: bool = False, force_color: bool = False,
@@ -573,23 +582,59 @@ class HandleStore:
                                  *self.safe_exception_detail(exc).split(": ", 1))) from None
         loaded = {"sort": sort, "shape": list(arr.shape), "dtype": str(arr.dtype),
                   "array": True, "bytes": int(arr.nbytes),
-                  "provenance": [{"load": self.display_path(real)}], "_value": arr}
+                  "provenance": [{"load": self.display_path(real)}], "_value": arr, "_source": (path, color, force_color)}
         if note:
             loaded["note"] = note
         if not _register:
             return loaded
         meta = self.put(arr, sort=sort, provenance=loaded["provenance"])
+        self.remember_source(meta["handle"], loaded)
         if note:
             meta["note"] = note
             self._meta[meta["handle"]]["note"] = note
         return meta
 
+    def remember_source(self, handle: str, loaded: dict) -> None:
+        """このハンドルはファイルをそのまま読んだ物: 追い出しても、同じファイルから戻せる。"""
+        self._sources[handle] = loaded["_source"]
+
+    def _reread(self, handle: str) -> bool:
+        """追い出したハンドルを、読んだファイルから戻す。中身の sha256 が前と同じ時だけ。
+
+        大きな写真では、1 つの処理の結果が元の絵を上限から押し出す。元の絵はファイルにあるので、上限を上げずに使い続けられる。"""
+        source, digest = self._sources.get(handle), self._evicted.get(handle)
+        if source is None or digest is None:
+            return False
+        path, color, force_color = source
+        try:
+            loaded = self.load(path, color=color, force_color=force_color, _register=False)
+        except HandleError:
+            return False
+        if self._digest(loaded["_value"], loaded["sort"]) != digest:
+            return False                                         # 別の絵に書き換わった
+        meta = self.put(loaded["_value"], sort=loaded["sort"], provenance=loaded["provenance"])
+        if loaded.get("note"):
+            self._meta[meta["handle"]]["note"] = loaded["note"]
+        return True
+
+    def _why_gone(self, handle: str) -> str:
+        """追い出した理由(どの上限か)と、できること。"""
+        size = self._lost.get(handle)
+        if size is None:
+            return ("追い出されたハンドル(保持上限 %d): %s —— 読み直すか作り直す" % (self.max_items, handle))
+        return ("追い出されたハンドル: %s —— 計算用の絵は合わせて %.0f MiB まで(mcp_handle_max_bytes)で、この絵は %.0f MiB。"
+                "新しい結果を置くために外した。%s窓に出ている絵なら handle=\"window:名前\"、続けて処理するなら 1 回の fullseye_pipeline、"
+                "それ以外は読み直すか作り直す / dropped to make room: the pictures for computing may hold %.0f MiB together, this one has "
+                "%.0f MiB; use handle=\"window:NAME\" for a picture that a window shows, one fullseye_pipeline for several steps, or read the "
+                "file again"
+                % (handle, self.max_bytes / 2 ** 20, size / 2 ** 20, "元のファイルは変わったか、もう読めない。" if handle in self._sources else "",
+                   self.max_bytes / 2 ** 20, size / 2 ** 20))
+
     def get(self, handle: str) -> tuple[dict, object]:
         if not isinstance(handle, str) or not handle.startswith(PREFIX):
             raise HandleError("ハンドルは %s<16 hex> の形: %r" % (PREFIX, handle))
-        if handle in self._evicted:
-            raise HandleError("追い出されたハンドル(保持上限 %d): %s —— 読み直すか作り直す"
-                              % (self.max_items, handle))
+        if handle in self._evicted and not self._reread(handle):
+            raise HandleError(self._why_gone(handle))
         meta = self._meta.get(handle)
         if meta is None:
             raise HandleError("知らないハンドル: %s(生きているのは %d 個)" % (handle, len(self._meta)))

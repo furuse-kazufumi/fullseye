@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: b701d80e595d -->
+<!-- i18n-source-sha: 427c15f56f38 -->
 # Fullseye को AI assistant के RAG के रूप में इस्तेमाल करना (Claude Code के लिए)
 
 <!-- i18n-switcher -->
@@ -56,6 +56,26 @@ name पहले से पता है, तो MCP `fullseye_search_ops` (sub
 
 ---
 
+## दिखाएँ: व्यक्ति को केवल वही दिखता है जो आप दिखाते हैं (हर tier में काम करता है)
+
+AI जब picture save करता है, तो व्यक्ति की screen पर कुछ नहीं आता। `show` उसे window में दिखाता है।
+
+```
+fullseye show out.png                                  # किसी भी tool से लिखी picture (cv2 और matplotlib भी)
+fullseye apply median photo.png out.png --show         # compute, save और show
+fullseye show photo.png --window before --place left   # हर name की अपनी window
+fullseye windows close all                             # बंद करें (बातचीत ख़त्म होने पर अपने-आप भी बंद होती हैं)
+```
+```python
+fullseye.show(img, "noise removed")                    # Python: path, array या op का result
+```
+
+MCP में `fullseye_load_image`, `fullseye_apply` या `fullseye_pipeline` को `show=true` दें, या handle के साथ
+`fullseye_show` call करें। अगली picture उसी window में आती है। Windows की list, move, arrange, save और close के लिए
+`fullseye_windows` है।
+
+---
+
 ## Tier 0: बस repository खोलें (शून्य steps)
 
 Claude Code में Fullseye repository का checkout खोलें, और आप `docs/ops/INDEX.md` तथा हर op के notes
@@ -93,7 +113,7 @@ implement करें → bundled worked example से verify करें। 
 
 ## Tier 2 (optional): clustered corpus — external tools के साथ एक advanced रूप
 
-आप एक "navigable corpus" भी बना सकते हैं, जो **3,859 notes** को hierarchical तरीके से topic
+आप एक "navigable corpus" भी बना सकते हैं, जो **3,860 notes** को hierarchical तरीके से topic
 clusters में बाँटता है और हर cluster का LLM summary देता है। अंदर हम
 [RAPTOR](https://github.com/gadievron/raptor) fork का `corpus2skill` इस्तेमाल करते हैं (TF-IDF + k-means + LLM summary), लेकिन **यह
 एक optional optimization है, ज़रूरत नहीं**। एकमात्र ज़रूरत है "`docs/ops` को input के रूप में लेना और

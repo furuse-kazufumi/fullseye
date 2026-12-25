@@ -10,7 +10,7 @@
 <p>*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_gmm_segment.inputs.jpg">sg_gmm_segment: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
+<p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>輝度値に対する 2 クラス・ガウス混合モデル（EM 法）で明るい方のクラスタを領域として返す（<code style="color:#22d3bf">skimage</code> 非依存の自前 EM 実装、HALCON に対応オペレータなし）。</p>
 <p>25/75 パーセンタイルで初期化した決定論的 EM で 1 次元 2 成分ガウス混合をフィットし、平均が高い方を「明るいクラス」とする。<code style="color:#22d3bf">a</code>（0〜1）は事後確率のしきい値 <code style="color:#22d3bf">t = 0.25 + 0.5*a</code> を振り、大きいほど「確実に明るい」と判定された画素だけを拾うようになる。<code style="color:#22d3bf">b</code> は未使用。乱数を使わないので再現性がある。</p>

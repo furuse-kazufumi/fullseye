@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xwt_firm_denoise.b.jpg">xwt_firm_denoise: 旋钮 b 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xwt_firm_denoise.inputs.jpg">xwt_firm_denoise: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>使用firm阈值处理（firm/semisoft thresholding、<code style="color:#22d3bf">pywt.threshold_firm</code>）的小波去噪。其特性介于软阈值与硬阈值之间，应用于<code style="color:#22d3bf">sym4</code>做2层分解后得到的各细节系数，再重建。</p>
 <p><code style="color:#22d3bf">a</code> 调节下阈值(0.03〜0.23)，<code style="color:#22d3bf">b</code> 调节上阈值(不小于下阈值+ε，0.15〜0.55) —— 低于下阈值的置 0，不低于上阈值的保持原样，中间的则平缓衰减。适用于想避免 xwt_visushrink 那样突然截断细节的场合。</p>

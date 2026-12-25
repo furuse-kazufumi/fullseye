@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/regiongrowing_mean.b.jpg">regiongrowing_mean: つまみ b を振った図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/regiongrowing_mean.inputs.jpg">regiongrowing_mean: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
+<p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>実装は <code style="color:#22d3bf">regiongrowing</code> と同一(しきい値によるシード生成+膨張)。HALCON の <code style="color:#22d3bf">regiongrowing_mean</code>（Perform a region growing using mean gray values.）は本来、各領域の平均輝度との近さを基準に成長させる演算子だが、この代役では平均輝度による判定を行わず <code style="color:#22d3bf">regiongrowing</code> と同じ処理を返す(近似の限界)。</p>
 <p><code style="color:#22d3bf">a</code> がシードのしきい値、<code style="color:#22d3bf">b</code> が膨張の反復回数を振る。両方が使われる。</p>

@@ -9,7 +9,7 @@ gpu: あり(gray_tophat)
 examples: [degenerate_inputs, example_scratch_width, gallery2d_morphology, mcp_task_score, poc_search_sweep_width]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # tophat — 2D `morphology` op
@@ -33,7 +33,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 
 ![tophat: other inputs](../../_fig/tophat.inputs.jpg)
 
-*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*
+*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*
 
 ## 使い方
 

@@ -161,7 +161,25 @@ VISION = ("auto", "none", "thumb")
 # tool の宣言(入力スキーマは additionalProperties: false で余計なキーを拒む)     #
 # --------------------------------------------------------------------------- #
 _SORT_DESC = "型(image / region / points / volume …)。知らない型は断る"
-_HANDLE = {"type": "string", "maxLength": 64, "description": "fullseye://img/<16 hex>"}
+_HANDLE = {"type": "string", "maxLength": 120, "description": "fullseye://img/<16 hex>、または window:<名前>(その窓の絵)"}
+#: 人の画面の窓(★2026-12-25): fullseye_load_image / fullseye_apply / fullseye_pipeline と fullseye_show / fullseye_windows で同じ書き方。
+_SHOW = {"oneOf": [{"type": "boolean"}, {"type": "string", "enum": ["steps"]}],
+         "description": "true = 結果を人の画面の窓に表示する(show the result) / \"steps\" = 途中の段も全部"}
+_WINDOW = {"type": "string", "maxLength": 80,
+           "description": "窓の名前(before、after)か番号(W2)。省くと main。1 つの名前に 1 枚で、次の絵はそこで入れ替わる"}
+_PLACE = {"type": "string", "maxLength": 80,
+          "description": "窓の場所: left right top bottom top-left top-right bottom-left bottom-right center full、"
+                         "または \"x,y,幅,高さ\"(画素、または画面の割合 0〜1)"}
+#: 計算と同じ呼び出しで見せる時の 3 つ(詳しい書き方は fullseye_show に)。
+_SHOW_ARGS = {"show": _SHOW,
+              "window": {"type": "string", "maxLength": 80, "description": "見せる窓の名前(fullseye_show と同じ)"},
+              "place": {"type": "string", "maxLength": 80, "description": "見せる窓の場所(left、right など)"}}
+_SCREEN = {"type": "integer", "minimum": 1, "description": "画面の番号(fullseye_windows の一覧に出る)"}
+_ZOOM = {"type": "string", "maxLength": 20, "description": "fit(全体)、1:1(実寸)、または倍率(4 など)"}
+_AT = {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2,
+       "description": "窓の中央に置く画素 [x, y]"}
+_AREA = {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4,
+         "description": "窓いっぱいに見せる範囲 [x, y, 幅, 高さ](画素)"}
 #: 段(stage)の引数の 1 行の説明(fullseye_pipeline と fullseye_validate_pipeline で同じ)。★2026-11-13(報告 7)
 _STAGE_INPUTS = {"type": "array", "items": {"type": "string"}, "description": "入力: handle / have:<型> / stage:N"}
 _STAGE_PARAMS = {"type": "object", "description": "名前つき引数(op_cards の parameters)"}
@@ -356,8 +374,50 @@ TOOLS: dict[str, dict] = {
                 "vision": _VISION,
                 "color": {"type": "boolean", "description": "true なら (H,W,3) の color として読む"},
                 "force_color": {"type": "boolean", "description": "灰色ファイルも明示的に3チャンネル color として読む"},
+                **_SHOW_ARGS,
             },
             "required": ["path"],
+            "additionalProperties": False,
+        },
+    },
+    "fullseye_show": {
+        "description": (
+            "絵を人の画面の窓に表示する(show, display, view)。人に見えるのは、これか show=true で出した絵だけ。"
+            "handle(前の結果)か path(画像ファイル。読める場所は fullseye_load_image と同じ)のどちらかを渡す。"
+            "window を省くと同じ窓(main)の絵が入れ替わる。並べる時は window に名前、place に left や right を渡す。"
+            "窓は会話が終わるまで残り、終わると自分で閉じる。"),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "handle": _HANDLE,
+                "path": {"type": "string", "maxLength": 1024, "description": "画像ファイル"},
+                "window": _WINDOW, "place": _PLACE, "screen": _SCREEN,
+                "title": {"type": "string", "maxLength": 200, "description": "窓の題(省ける)"},
+                "zoom": _ZOOM, "at": _AT, "area": _AREA,
+            },
+            "additionalProperties": False,
+        },
+    },
+    "fullseye_windows": {
+        "description": (
+            "出した窓を調べる・動かす・並べる・閉じる(list, place, front, tile, zoom, save, close)。"
+            "action を省くと一覧: 番号 W1 と名前、中身、場所と大きさ、倍率、人が印を付けた所、画面の大きさ。"
+            "close は window の 1 枚、window=\"all\" で全部。tile は全部を横に並べる。front は隠れた窓を前に出す。save は窓の絵を path に書く。"
+            "copy(クリップボードへ)は人に頼まれた時だけ。新しい窓は fullseye_show が開く。"),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string",
+                           "enum": ["list", "place", "front", "tile", "zoom", "copy", "save", "rename", "close"]},
+                "window": {"type": "string", "maxLength": 80,
+                           "description": "番号(W2)、名前、題の一部、または all。窓が 1 枚だけなら省ける。"
+                                          "rename で client とすると、この会話の名前(窓の題の先頭)を変える"},
+                "place": _PLACE, "screen": _SCREEN, "zoom": _ZOOM, "at": _AT, "area": _AREA,
+                "name": {"type": "string", "maxLength": 40, "description": "rename の新しい名前"},
+                "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png)"},
+                "what": {"type": "string", "enum": ["picture", "visible", "value"],
+                         "description": "copy の中身: 絵の全体、見えている所、印の画素の位置と値"},
+            },
             "additionalProperties": False,
         },
     },
@@ -397,6 +457,7 @@ TOOLS: dict[str, dict] = {
                 "device": {"type":"string","enum":["auto","cpu","cuda"]},
                 "parity_check": {"type":"boolean"},
                 "vision": _VISION,
+                **_SHOW_ARGS,
             },
             # ★2026-11-15(独立レビュー): 入力の無い台帳 op も handle を必須にしていて、docs/MCP.md の
             #   「apply から呼べる」と合わなかった。handle が要るかは op で決まるので、_apply / _apply_isolated で断る。
@@ -451,6 +512,7 @@ TOOLS: dict[str, dict] = {
                     },
                     "description": "[{op, params?, inputs?}, …]。入力の無いopだけならhandle不要",
                 },
+                **_SHOW_ARGS,
             },
             "required": ["stages"],
             "additionalProperties": False,
@@ -1306,7 +1368,25 @@ def _search_text(r: dict) -> str:
             o["name"], "+".join(o["sources"]), io,
             ("halcon=%s " % o["halcon"]) if o["halcon"] else "",
             "ノートあり" if o["has_note"] else "ノートなし"))
+        if o.get("next_call"):
+            lines.append("  " + o["next_call"])
     return "\n".join(lines)
+
+
+def _everyday_first(r: dict) -> None:
+    """「PNG を表示する」「save the image」のような問いなら、その道具の呼び方を先頭に置く。ほかの問いは変えない。"""
+    import fullseye_view_words
+    from fullseye.opsearch import detect_lang
+    rows = fullseye_view_words.rows(r.get("query") or "", "mcp", detect_lang(r["query"])) if (r.get("query") or "").strip() else []
+    if rows:
+        known = {row["name"]: row for row in r["ops"]}
+        front = [dict(known.get(row["name"]) or {"name": row["name"], "sources": ["tool"], "in_sort": row["in_sort"], "out_sort": row["out_sort"],
+                                                 "category": row["category"], "tier": "tool", "halcon": None, "dim": row["dim"], "has_note": False},
+                      next_call=row["next_call"]) for row in rows]
+        r["total"] += sum(row["name"] not in known for row in rows)
+        if any(row["name"] not in known for row in rows):
+            r["by_sources"] = dict(r["by_sources"], tool=sum(row["name"] not in known for row in rows))
+        r["ops"] = front + [row for row in r["ops"] if row["name"] not in {x["name"] for x in rows}]
 
 
 def _help_text(h: dict) -> str:
@@ -1399,6 +1479,7 @@ def _read_image(a: dict, store: HandleStore) -> tuple[dict, object, dict, dict]:
 def _commit_loaded(store: HandleStore, loaded: dict) -> dict:
     """Register a successfully validated read / 検証済みの読み込みだけを登録する。"""
     meta = store.put(loaded["_value"], sort=loaded["sort"], provenance=loaded["provenance"])
+    store.remember_source(meta["handle"], loaded)
     if loaded.get("note"):
         meta["note"] = loaded["note"]
         store._meta[meta["handle"]]["note"] = loaded["note"]
@@ -1417,11 +1498,47 @@ def _image_result(a: dict, store: HandleStore, meta: dict, arr, st: dict, vd: di
     return tool_result(text, structured, links=links)
 
 
-def _load_image(a: dict, store: HandleStore) -> dict:
-    loaded, arr, st, vd = _read_image(a, store)
-    with store.transaction():
-        meta = _commit_loaded(store, loaded)
-        return _image_result(a, store, meta, arr, st, vd)
+def _colour_file(path: str, store: HandleStore) -> bool:
+    """画像ファイルが色を持つか(見出しだけを読む。分からなければ False)。"""
+    try:
+        from PIL import Image
+        with Image.open(store._check_path(path)) as im:
+            return im.mode in ("RGB", "RGBA", "CMYK", "YCbCr", "LAB", "HSV")
+    except Exception:  # noqa: BLE001 - 言い添えるためだけの検査
+        return False
+
+
+_GREY_NOTE = ("the file is in colour; this handle is its grey version, with which most ops compute. "
+              "For colour: fullseye_load_image(path=..., color=true)")
+
+
+def _load_image(a: dict, store: HandleStore, course=None) -> dict:
+    handle = _window_handle(a["path"], store, "color" if a.get("color") else "image")
+    if handle != a["path"]:                                      # path="window:before": その窓の絵
+        meta, arr = store.get(handle)
+        result = _image_result(a, store, meta, arr, *_describe(meta, arr))
+        view = arr
+    else:
+        try:
+            loaded, arr, st, vd = _read_image(a, store)
+            with store.transaction():
+                meta = _commit_loaded(store, loaded)
+                result = _image_result(a, store, meta, arr, st, vd)
+        except (HandleError, ArgError) as exc:
+            if "byte limit" not in str(exc) and "exceeds limit" not in str(exc):
+                raise
+            raise ArgError("%s. This limit is for pictures to compute with: %s. To show the file to the person in full: "
+                           "fullseye_show(path=...)" % (exc, "without color=true (grey) it needs a third of it" if a.get("color")
+                                                        or a.get("force_color") else "make the picture smaller first")) from None
+        named = next((r["path"] for r in store.samples() if r["name"] == a["path"]), a["path"])
+        if not a.get("color") and not a.get("force_color") and np.ndim(arr) == 2 and _colour_file(named, store):
+            result["structuredContent"]["note"] = _GREY_NOTE
+            result["content"][0]["text"] += "\nNote: " + _GREY_NOTE
+        # 人にはファイルの絵をそのまま(色、透明、16 bit)見せる。ハンドルは灰色で読んでいることがある
+        view = _viewable(a["path"], arr, store) if course is not None else None
+    if course is not None:
+        course.add(view, _provenance_label(meta) if handle != a["path"] else os.path.basename(str(a["path"])), source=meta["handle"])
+    return result
 
 
 def _load_template(a: dict, store: HandleStore) -> dict:
@@ -1679,6 +1796,57 @@ def _isolated_limits() -> dict:
 
 _TEXT_NUMERIC_KINDS = {"text_or_number": "number", "text_or_int": "int"}
 
+#: 出力の NaN が op の説明どおりの値である台帳 op(R077-MCP)。ray_fan: ケラレた光線の行は NaN
+_NAN_IS_A_VALUE_OPS = frozenset({"ray_fan"})
+
+#: 台帳の kind では op が受ける形を書ききれない引数(R077-MCP)。text は知らない照準の名前を通し、text_or_list は厚みつきの
+#: 層の列と {"R": r} を断る。形はここで持ち、kind が何であっても op と引数の名前で引く。
+#: The ledger kind cannot spell these forms, so they are looked up by op and parameter name whatever the kind is.
+#: aim: raytrace の照準の名前。coating(s): raytrace3d の膜の指定(名前・層の列・{"R": r} など)
+_AIM_PARAMS = frozenset({("spot_stats", "aim"), ("spot_diagram", "aim"), ("ray_fan", "aim"), ("ray_bundle", "aim"),
+                         ("opd_samples", "aim")})
+_AIM_MODES = ("paraxial", "stop")
+_COATING_PARAMS = frozenset({("surface_reflectance", "coating"), ("ghost_analysis", "coatings"),
+                             ("ghost_image", "coatings")})
+_COATING_FORMS = ('None, "bare", a material name (a quarter-wave layer, e.g. "MGF2"), a layer list '
+                  '[["MGF2", 100.0], ...] (material, thickness in nm, from the incident side, at most %d layers), '
+                  '{"R": r} with r in 0 .. 1, or {"quarter_wave": material, "design_wavelength_um": w}'
+                  % _ISOLATED_MAX_ELEMENTS)
+
+
+def _coating_problem(value, per_record: bool) -> bool:
+    """True when *value* is not a coating form that raytrace3d takes (or, with *per_record*, {record index: form})."""
+    def name_ok(v):
+        return isinstance(v, str) and bool(_ISOLATED_TEXT_RX.fullmatch(v)) and ".." not in v
+
+    def num_ok(v, lo=None, hi=None):
+        # NaN・無限大・1e15 を超える数を断る(float() を通さないので巨大な整数でもあふれない)
+        # Refuses NaN, infinity and |v| > 1e15 without float(), which a huge integer would overflow.
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not abs(v) <= 1e15:
+            return False
+        return (lo is None or v >= lo) and (hi is None or v <= hi)
+
+    def one(v):
+        if v is None or name_ok(v):
+            return True
+        if isinstance(v, dict):
+            if set(v) == {"R"}:
+                return num_ok(v["R"], 0.0, 1.0)
+            if "quarter_wave" in v and set(v) <= {"quarter_wave", "design_wavelength_um"}:
+                return name_ok(v["quarter_wave"]) and ("design_wavelength_um" not in v
+                                                       or num_ok(v["design_wavelength_um"], 0.0) and v["design_wavelength_um"] > 0)
+            return False
+        if isinstance(v, list):
+            return len(v) <= _ISOLATED_MAX_ELEMENTS and all(
+                isinstance(l, list) and len(l) == 2 and name_ok(l[0]) and num_ok(l[1], 0.0) for l in v)
+        return False
+
+    if one(value):
+        return False
+    if per_record and isinstance(value, dict) and value:
+        return not all(isinstance(k, str) and k.isdecimal() and one(v) for k, v in value.items())
+    return True
+
 
 def _check_isolated_param(op: str, row: dict, value) -> str | None:
     """台帳 op の引数 1 個を、台帳の仕様(``opassist.param_spec`` 由来の kind / choices / 単位)で検査する。
@@ -1688,6 +1856,17 @@ def _check_isolated_param(op: str, row: dict, value) -> str | None:
     kind = row.get("kind") or "number"
     unit = (" [%s]" % row["unit"]) if row.get("unit") else ""
     name = "%s.%s" % (op, row["name"])
+    if (op, row.get("name")) in _AIM_PARAMS:
+        if value is None or value in _AIM_MODES:
+            return None
+        # 短い名前だけを書き戻す(断りの文の長さを値に任せない) / Echo a short name only: the value must not size the text.
+        got = "=%r" % value if isinstance(value, str) and _ISOLATED_TEXT_RX.fullmatch(value) else ""
+        return "%s%s is not one of %s (or null for the system's own aim)" % (name, got, list(_AIM_MODES))
+    if (op, row.get("name")) in _COATING_PARAMS:
+        if not _coating_problem(value, per_record=row.get("name") == "coatings"):
+            return None
+        return "%s must be %s%s" % (name, _COATING_FORMS,
+                                    ", or {record index: one of these}" if row.get("name") == "coatings" else "")
     if value is None:
         if row.get("required") or row.get("default", None) is not None:
             return "%s must not be null (omit it to use the default %r)" % (name, row.get("default"))
@@ -1929,12 +2108,28 @@ def _array_lines(out: np.ndarray, sort: str) -> list[str]:
     (lighting_sweep の角度とコントラストの組が本文から読めない)。handle は呼ぶ側が、残る物にだけ書き足す。"""
     head = "%s shape=%s" % (sort, list(out.shape))
     numeric = out.dtype.kind in "biuf"
-    if numeric and out.size:
-        head += " min=%.6g max=%.6g" % (float(out.min()), float(out.max()))
+    listed = numeric and 0 < out.size <= _ARRAY_TEXT_MAX_VALUES
+    finite = out
+    if out.dtype.kind == "f" and not np.isfinite(out).all():
+        finite = out[np.isfinite(out)]
+    if numeric and finite.size:
+        head += " min=%.6g max=%.6g" % (float(finite.min()), float(finite.max()))
+    if numeric and finite.size < out.size:                                  # R077-MCP: ray_fan の NaN の行
+        head += " nonfinite=%d%s" % (out.size - finite.size, " (null below)" if listed else "")
     lines = [head]
-    if numeric and 0 < out.size <= _ARRAY_TEXT_MAX_VALUES:
-        lines.append("values = %s" % json.dumps(np.round(out.astype(np.float64), 6).tolist(), separators=(",", ":")))
+    if listed:
+        lines.append("values = %s" % json.dumps(_nan_as_null(np.round(out.astype(np.float64), 6).tolist()),
+                                                separators=(",", ":")))
     return lines
+
+
+def _nan_as_null(item):
+    """tolist() の木の NaN・無限大を None にする(JSON に書けるように。R077-MCP)。"""
+    if isinstance(item, list):
+        return [_nan_as_null(x) for x in item]
+    if isinstance(item, float) and not math.isfinite(item):
+        return None
+    return item
 
 
 #: 数 1 個を返す台帳 op の値の単位(鍵の名前から読めない物)。
@@ -3060,7 +3255,7 @@ def _inspect_text_value(value) -> str:
 
 
 def _apply_isolated(a: dict, edge: dict, cat: Catalog, store: HandleStore, *,
-                    max_structured_bytes: int | None = None) -> dict:
+                    max_structured_bytes: int | None = None, course=None) -> dict:
     """台帳 op(隔離して走る物)の fullseye_apply: 1 段の fullseye_pipeline と同じ経路・同じ検査で走らせる。"""
     if a.get("device") not in (None, "cpu", "auto"):
         raise ArgError("%s runs in the MCP op worker on the CPU only; omit device or pass \"cpu\"" % edge["op"])
@@ -3084,11 +3279,11 @@ def _apply_isolated(a: dict, edge: dict, cat: Catalog, store: HandleStore, *,
     args = {"stages": [stage], "vision": a.get("vision", "auto")}
     if data_inputs:
         args["handle"] = a["handle"]
-    return _pipeline(args, cat, store, max_structured_bytes=max_structured_bytes)
+    return _pipeline(args, cat, store, max_structured_bytes=max_structured_bytes, course=course)
 
 
 def _apply(a: dict, cat: Catalog, store: HandleStore, *,
-           max_structured_bytes: int | None = None) -> dict:
+           max_structured_bytes: int | None = None, course=None) -> dict:
     max_structured_bytes = _response_budget(max_structured_bytes)
     template_detail, _ = _template_gate([{"op": a["op"]}], None, store)
     if template_detail is not None:
@@ -3100,7 +3295,7 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
         edge = next((e for e in _graph()["edges"] if e["op"] == a["op"]), None)
         if _is_isolated(edge) and edge.get("verified_executable"):
             # ★2026-11-13: 台帳 op(光学・照明・合成の入口 …)も fullseye_apply から呼べる(pipeline と同じ経路)
-            return _apply_isolated(a, edge, cat, store, max_structured_bytes=max_structured_bytes)
+            return _apply_isolated(a, edge, cat, store, max_structured_bytes=max_structured_bytes, course=course)
     try:
         op = _resolve_op(a["op"], cat)
     except ArgError as exc:
@@ -3132,6 +3327,9 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
         rec["errors"] = [{"reason": "execution_failed", "detail": rec["error"].get("message", "")}]
         text = _stage_text(rec) + "\n(allow_degraded=true で fail-soft を許せるが、劣化は degraded に載る)"
         return _tool_error(text, rec, max_structured_bytes=max_structured_bytes)
+    if course is not None:
+        course.add(arr, "input", source=meta["handle"], labels=meta["sort"] in _LABEL_SORTS)
+        course.add(out, _step_label(op.name, ka, kb, named), source=rec["handle"], labels=rec["out_sort"] in _LABEL_SORTS)
     if named:
         rec["named_params"] = named
     import fullseye
@@ -3183,9 +3381,9 @@ def _acceleration_record(requested, op_name: str, shape, degraded=None) -> dict:
 
 
 def _pipeline(a: dict, cat: Catalog, store: HandleStore, *,
-              max_structured_bytes: int | None = None) -> dict:
+              max_structured_bytes: int | None = None, course=None) -> dict:
     max_structured_bytes = _response_budget(max_structured_bytes)
-    return _pipeline_dag(a,cat,store,max_structured_bytes=max_structured_bytes)
+    return _pipeline_dag(a,cat,store,max_structured_bytes=max_structured_bytes,course=course)
 
 
 def _pipeline_dry_run(a: dict, store: HandleStore, max_structured_bytes: int) -> dict:
@@ -3207,11 +3405,11 @@ def _pipeline_dry_run(a: dict, store: HandleStore, max_structured_bytes: int) ->
                        max_structured_bytes=max_structured_bytes)
 
 
-def _pipeline_dag(a: dict, cat: Catalog, store: HandleStore, *, max_structured_bytes: int) -> dict:
+def _pipeline_dag(a: dict, cat: Catalog, store: HandleStore, *, max_structured_bytes: int, course=None) -> dict:
     """Run a pipeline transactionally / 失敗時は生成物と追い出しを元に戻す。"""
     checkpoint = store.begin_transaction()
     try:
-        result = _pipeline_dag_impl(a, cat, store, max_structured_bytes=max_structured_bytes)
+        result = _pipeline_dag_impl(a, cat, store, max_structured_bytes=max_structured_bytes, course=course)
     except BaseException:
         store.restore(checkpoint)
         raise
@@ -3238,7 +3436,7 @@ _NARROW_WEDGE_RETRY_OPS = frozenset({
 })
 
 
-def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structured_bytes: int) -> dict:
+def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structured_bytes: int, course=None) -> dict:
     """Execute the same reference vocabulary emitted by the planner."""
     import importlib
     import fullseye
@@ -3295,6 +3493,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         remaining.update(v["ref"] for v in normalized_stage.get("params",{}).values()
                          if isinstance(v,dict) and "ref" in v)
     values={ref:store.get(handle) for ref,handle in bindings.items()}; records=[]; failed=set(); links=[]
+    if course is not None and a.get("handle"):
+        start_meta, start_value = store.get(a["handle"])
+        course.add(start_value, "input", source=start_meta["handle"], labels=start_meta["sort"] in _LABEL_SORTS)
     narrow_wedges = []
     intermediate_bytes=0
     intermediate_limit=int(get_system("mcp_pipeline_max_intermediate_bytes"))
@@ -3373,8 +3574,11 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                 out, isolated_info = _run_isolated_stage(edge, data_args, call_params)
                 if edge["output"] in _SEQUENCE_SORTS:
                     out = _stack_sequence(out, edge["op"])
-            elif executor["kind"]=="identity":
+            elif executor["kind"]=="identity":                      # show_image: the picture goes on unchanged
                 out=args[0]
+                if course is not None:
+                    course.now(out, _provenance_label(metas[0]), source=metas[0].get("handle"),
+                               labels=metas[0]["sort"] in _LABEL_SORTS)
             elif executor["kind"]=="registry":
                 import ops as runtime_ops
                 import backend_safe
@@ -3475,7 +3679,11 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             continue
         array_sorts={"image","color","region","images","seq<image>","points","volume","depth","normalmap"}
         invalid=(out_sort in array_sorts and not isinstance(out,np.ndarray))
-        invalid=invalid or (isinstance(out,np.ndarray) and out.dtype.kind in "fc" and not np.isfinite(out).all())
+        if isinstance(out,np.ndarray) and out.dtype.kind in "fc" and edge["op"] in _NAN_IS_A_VALUE_OPS:
+            # R077-MCP: NaN は op の説明どおりの値(ケラレた光線)。無限大だけを不正な出力とする
+            invalid=invalid or bool(np.isinf(out).any())
+        else:
+            invalid=invalid or (isinstance(out,np.ndarray) and out.dtype.kind in "fc" and not np.isfinite(out).all())
         if invalid:
             failed.add(ref); records.append({"stage":i,"ref":ref,"op":edge["op"],
                     "a": normalized_spec.get("a", 0.5), "b": normalized_spec.get("b", 0.5),
@@ -3497,7 +3705,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         if isinstance(out, np.ndarray) and out_sort not in _BULKY_SORTS and out.size <= 256:
             # ★2026-11-13: 複素数の配列(Jones ベクトルなど)をそのまま tolist すると JSON にできず、道具ごと落ちた
             rec["value"] = ({"re": out.real.tolist(), "im": out.imag.tolist()} if out.dtype.kind == "c"
-                            else out.tolist())
+                            else _nan_as_null(out.tolist()))
+            if out.dtype.kind == "f" and not np.isfinite(out).all():
+                rec["value_null"] = "null marks a NaN of the op's own result (a vignetted ray)"
         if normalized_spec.get("named_params"):
             rec["named_params"] = normalized_spec["named_params"]
         if isinstance(out,np.ndarray) and vd.get("escalate") and not links and a.get("vision","auto")!="none":
@@ -3541,6 +3751,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         elif isolated_info is not None:
             rec["_array_lines"] = _array_lines(out, out_sort)
         records.append(rec)
+        if course is not None and edge["executor"]["kind"] != "identity":
+            course.add(out, _step_label(edge["op"], rec["a"], rec["b"], rec.get("named_params") or params),
+                       source=handle, labels=out_sort in _LABEL_SORTS)
         release(refs + param_refs)
         if remaining[ref] <= 0:
             values.pop(ref,None)
@@ -3797,6 +4010,411 @@ def _inspect(a: dict, store: HandleStore, *,
 
 
 # --------------------------------------------------------------------------- #
+# 人の画面の窓                                                                  #
+# --------------------------------------------------------------------------- #
+#: show / window / place を受ける道具と、窓の道具。
+_SHOWING_TOOLS = frozenset({"fullseye_load_image", "fullseye_apply", "fullseye_pipeline"})
+_WINDOW_TOOLS = frozenset({"fullseye_show", "fullseye_windows"})
+#: 絵の型。小さい配列や N x 2 の配列でも、この型なら絵として見せる。
+_PICTURE_SORTS = frozenset({"image", "image2d", "color", "rgb", "rgbimage", "rgba", "region", "mask", "labels", "labels2d", "depth"})
+#: 道具の説明を読まない模型にも「人には見せた物しか見えない」を伝える(initialize と server/discover)。
+INSTRUCTIONS = (
+    "Search the Fullseye catalog before selecting and calling image operators. "
+    "The person sees only what you show: pass show=true to fullseye_load_image, fullseye_apply or fullseye_pipeline, or call "
+    "fullseye_show(handle). fullseye_windows lists, arranges, saves and closes the windows. For an image file that you have "
+    "written yourself, also with cv2 or matplotlib, run in the shell: fullseye show out.png")
+_MYSELF: dict | None = None
+_READY = False
+_CLIENT_INFO: dict = {}
+
+
+def _remember_client(info: Any) -> None:
+    """clientInfo.name(窓の題の先頭に出る、会話の名前の元)。"""
+    if isinstance(info, dict) and isinstance(info.get("name"), str) and info["name"].strip():
+        _CLIENT_INFO["name"] = info["name"][:200]
+
+
+def _myself() -> dict:
+    """このサーバのプロセスと、つないでいるクライアントの呼び名。窓はこのプロセスと一緒に閉じる。"""
+    global _MYSELF
+    import fullseye_view_owner
+    if _MYSELF is None:
+        _MYSELF = fullseye_view_owner.myself()
+    return dict(_MYSELF, client=fullseye_view_owner.client_name(_CLIENT_INFO["name"]) if _CLIENT_INFO else None)
+
+
+def _get_ready() -> None:
+    """最初の道具の呼び出しで 1 回: 窓のプロセスを裏で用意し、最初の絵を待たせない。画面の無い所・試験の中では何もしない。
+    失敗しても何も言わない(理由は最初の表示の答えに出る)。"""
+    global _READY
+    if _READY:
+        return
+    _READY = True
+
+    def work():
+        try:
+            import fullseye_view
+            if not fullseye_view.why_not():
+                fullseye_view.prepare(_myself())
+        except Exception as exc:  # noqa: BLE001 - 道具の答えには関わらない
+            _log("viewer", "not ready", type(exc).__name__)
+
+    threading.Thread(target=work, name="fullseye-viewer", daemon=True).start()
+
+
+def _close_windows() -> None:
+    """接続が終わった: このサーバが開いた窓を閉じる。"""
+    if _MYSELF is not None:
+        import fullseye_view
+        fullseye_view.bye(_MYSELF)
+
+
+def _plain_view_args(name: str, args: Any) -> Any:
+    """窓の引数の書き方の揺れ(show="true"、window=2、place=[0,0,0.5,1]、zoom=4、at="10,20"、null)を、広告している形に揃える。"""
+    if name not in _SHOWING_TOOLS | _WINDOW_TOOLS or not isinstance(args, dict):
+        return args
+    import fullseye_view
+    keys = {"show", "window", "place", "screen", "zoom", "at", "area", "title", "name", "what", "action"}
+    a = {k: v for k, v in args.items() if v is not None or k not in keys}
+    if isinstance(a.get("show"), str):
+        word = a["show"].strip().lower()
+        a["show"] = {"true": True, "yes": True, "on": True, "1": True, "result": True, "": False, "false": False, "no": False,
+                     "off": False, "0": False, "step": "steps", "all": "steps", "every": "steps"}.get(word, word)
+        if a["show"] not in (True, False, "steps"):
+            raise ArgError('arguments.show is true (the result) or "steps" (every step in the same window), not %s'
+                           % _json_value(args["show"]))
+    for key in ("window", "zoom"):
+        if isinstance(a.get(key), (int, float)) and not isinstance(a[key], bool):
+            a[key] = "%g" % a[key]
+    place = a.get("place")
+    if isinstance(place, dict):
+        place = [place.get(k, "?") for k in ("x", "y", "width", "height")]
+    if isinstance(place, list):
+        a["place"] = ",".join("%.10g" % v if isinstance(v, (int, float)) else str(v) for v in place)
+    for key in ("at", "area"):
+        if isinstance(a.get(key), str):
+            try:
+                a[key] = [float(v) for v in re.split(r"[\s,;x()\[\]]+", a[key]) if v]
+            except ValueError:
+                pass
+    if isinstance(a.get("action"), str):
+        a["action"] = fullseye_view.action_word(a["action"])
+        if a["action"] in ("show", "open", "display", "view", "new"):
+            raise ArgError("fullseye_windows opens no window: call fullseye_show(handle=..., window=..., place=...)")
+    return a
+
+
+def _check_view_words(a: dict, computes: bool = True) -> None:
+    """窓の名前と場所の言葉を、計算や読み込みの前に調べる(違えば正しい言葉を添えて断る)。
+
+    *computes*: 処理を伴う道具。数だけの window(「9 の窓」か「9 px」か分からない)と、開いていない番号は、計算の前に断る。"""
+    import fullseye_view
+    import fullseye_view_place
+    try:
+        fullseye_view_place.parse(a.get("place"))
+        if a.get("window") is not None:
+            a["window"] = fullseye_view.target(a["window"], _myself()) if computes else fullseye_view.window_word(a["window"])
+    except ValueError as exc:
+        raise ArgError(str(exc)) from None
+
+
+def _course(a: dict):
+    """見せることを頼まれた呼び出しの :class:`fullseye_view.Steps`。頼まれていなければ None(窓の名前か場所を書いたら、頼まれている)。
+
+    段 ``show_image`` を持つ pipeline は、その段の絵だけを見せる(``show`` も書けば結果も)。"""
+    asked = bool(a.get("show") or a.get("show") is None and (a.get("window") or a.get("place")))
+    inside = any(isinstance(s, dict) and s.get("op") == "show_image" for s in a.get("stages") or ()) and not a.get("dry_run")
+    if not (asked or inside):
+        return None
+    import fullseye_view
+    _check_view_words(a)
+    course = fullseye_view.Steps(a.get("show") or True, window=a.get("window"), place=a.get("place"), server=_myself())
+    course.asked = asked
+    return course
+
+
+def _step_label(op: str, a, b, params: dict | None) -> str:
+    """``"gaussian sigma_px=2"`` / ``"otsu a=0.5"``: 窓の題と段の帯に書く、op の名前と使った値。"""
+    if params:
+        used = ["%s=%s" % (k, "%.4g" % v if isinstance(v, float) else v) for k, v in params.items()
+                if isinstance(v, (int, float, str, bool))]
+        return " ".join([op] + used)[:120]
+    import api
+    import ops
+    return api._stage_label(op, float(a), float(b)) if op in ops._BY_NAME else op
+
+
+def _provenance_file(meta: dict) -> str | None:
+    """ハンドルがファイルをそのまま読んだ物なら、その場所(人に見せる形)。"""
+    last = (meta.get("provenance") or [{}])[-1]
+    return str(last["load"]) if last.get("load") else None
+
+
+def _provenance_label(meta: dict) -> str:
+    """ハンドルの絵を何と呼ぶか: 読んだファイルの名前か、最後の op の名前(分かれば使った値も)。"""
+    last = (meta.get("provenance") or [{}])[-1]
+    if last.get("load"):
+        return os.path.basename(str(last["load"]))
+    if last.get("apply"):
+        return _step_label(last["apply"], last.get("a", 0.5), last.get("b", 0.5), None)
+    return str(last.get("pipeline") or meta.get("sort") or "picture")
+
+
+def _viewable(path: str, arr, store: HandleStore):
+    """窓に出す物: 窓の側の読み手が読んだファイルの絵(パスの検査は load_image と同じ)。読めなければ、読み込んである配列。"""
+    import fullseye_view
+    real = store._check_path(next((r["path"] for r in store.samples() if r["name"] == path), path))
+    try:
+        return fullseye_view.pack(real)
+    except Exception:  # noqa: BLE001 - 理由は問わない。配列は読めている
+        return arr
+
+
+def _shown_facts(answer: dict, store: HandleStore) -> dict:
+    """窓の答えのうち、MCP の結果に載せる形(ホストのパスは出さない)。"""
+    facts = {k: v for k, v in answer.items() if v not in (None, "")}
+    for row in [facts, *facts.get("windows", ())]:
+        for key in ("file", "source"):
+            if isinstance(row.get(key), str) and os.path.isabs(row[key]):
+                row[key] = store.display_path(row[key])
+    return facts
+
+
+def _with_shown(result: dict, course, store: HandleStore) -> dict:
+    """見せた結果(出せたか、出せなければ理由、いま開いている窓)を道具の答えに足す。"""
+    if course is None or result.get("isError") and not (course.every and course.answer):
+        return result
+    answer = course.done()
+    structured = result.get("structuredContent")
+    handle = structured.get("handle") if isinstance(structured, dict) else None
+    if not answer.get("shown") and handle:
+        answer["hint"] = 'fullseye_inspect(handle="%s", vision="thumb") gives a small PNG' % handle
+    answer.update(_shown_facts(answer, store))
+    result["content"][0]["text"] += "\n" + str(answer)
+    if isinstance(structured, dict):
+        structured["shown"] = _shown_part(answer)
+    return result
+
+
+def _shown_part(answer: dict) -> dict:
+    """答えの ``shown``: 見せた結果。どの道具でも同じ形(dict)。"""
+    part = {k: answer[k] for k in ("shown", "reason", "window", "name", "title", "steps", "dropped", "dropped_why", "remark", "covered",
+                                   "lost", "closed_by_person", "viewer") if answer.get(k) is not None}
+    if "viewer" not in part:                                    # 窓のプロセスが答えていない(画面が無い、など)
+        import fullseye_view
+        part["viewer"] = {"version": fullseye_view.version(), "kinds": list(fullseye_view.KINDS)}
+    return part
+
+
+def _tell_unseen(result: dict, store: HandleStore) -> dict:
+    """新しい絵を返したが見せていない: 人にはまだ見えていないことと、見せる呼び出しを 1 行で書く(窓を開けない所では書かない)。"""
+    structured = result.get("structuredContent")
+    handle = structured.get("handle") if isinstance(structured, dict) and not result.get("isError") else None
+    if isinstance(handle, str) and handle in store._meta:
+        import fullseye_view
+        if not fullseye_view.why_not() and fullseye_view.picture_rank(store._arr[handle]) == 2:
+            result["content"][0]["text"] += ("\n人にはまだ見えていない / the person does not see it yet: "
+                                             "fullseye_show(handle=\"%s\") or show=true" % handle)
+    return result
+
+
+def _window_handle(value, store: HandleStore, want: str | None = None, said: list | None = None):
+    """``window:before`` / ``window:W2`` をその窓の絵のハンドルにする。ほかの値はそのまま。
+
+    *want* は受け手の op の入力の型。値はファイルから読んだ時と同じ(``fullseye_view.window_image``)。色の窓から灰色を作った時は
+    *said* に書く(黙って変えない)。"""
+    import fullseye_view
+    name = fullseye_view.source_window(value)
+    if name is None:
+        return value
+    try:
+        array, facts = fullseye_view.window_data(name, _myself())
+        called, colour = "%s: %s" % (facts["window"], facts["name"]), array.ndim == 3
+        turned = "%s shows a colour picture; it was computed with its grey version" % called
+        own = store._meta.get(facts.get("source"))
+        if own is not None and (want not in ("image", "color") or own["sort"] == want or own["sort"] not in ("image", "color", "rgba")
+                                or want == "color" and not colour):
+            if colour and own["sort"] == "image" and said is not None:
+                said.append(turned)
+            return own["handle"]                                # このサーバの結果: 型も来歴もそのまま
+        if want in ("image", "color", "region") and not facts.get("labels") and (colour or array.dtype.kind != "b" or want != "region"):
+            value, facts = fullseye_view.window_image(name, want, _myself(), readable=store._inside_roots)
+            if facts["grey_from_colour"] and said is not None:
+                said.append(turned)
+            return store.put(value, sort=want, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
+    except (ValueError, fullseye_view.ViewError) as exc:
+        raise ArgError(str(exc)) from None
+    sort = ("labels" if facts.get("labels") else "region" if array.dtype.kind == "b" else "image" if array.ndim == 2
+            else {3: "color", 4: "rgba"}.get(array.shape[2], "any"))
+    return store.put(array, sort=sort, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
+
+
+def _input_sort(name, index: int = 0) -> str | None:
+    """op の *index* 番目の入力の型(image / color / region の時だけ。ほかと、知らない op は None)。"""
+    from fullseye.opsearch import _graph
+    edge = next((e for e in _graph()["edges"] if e["op"] == name), None)
+    sorts = (edge or {}).get("inputs") or []
+    found = sorts[index] if index < len(sorts) else None
+    return {"image2d": "image", "rgbimage": "color", "rgb": "color"}.get(found, found) if found in (
+        "image", "image2d", "color", "rgb", "rgbimage", "region") else None
+
+
+def _windows_as_handles(a: dict, store: HandleStore, name: str = "") -> tuple[dict, list]:
+    """引数のうちハンドルを書く所にある ``window:名前`` を、全部ハンドルに直す。返り値は (引数, 言い添える文)。
+
+    結果を見せる呼び出しで、元の絵が 1 つの窓だけから来て、行き先を書いていなければ、結果はその窓に出す。"""
+    import fullseye_view
+    a, said = dict(a), []
+    stages = [s for s in a.get("stages") or () if isinstance(s, dict)] if isinstance(a.get("stages"), list) else []
+    if name in _SHOWING_TOOLS | {"fullseye_show"}:
+        values = [a.get("handle"), a.get("path"), *(a["bindings"].values() if isinstance(a.get("bindings"), dict) else ()),
+                  *(v for s in stages if isinstance(s.get("inputs"), list) for v in s["inputs"])]
+        sources = {s for s in map(fullseye_view.source_window, values) if s}
+        shows = name == "fullseye_show" or a.get("show") or any(s.get("op") == "show_image" for s in stages) or a.get("op") == "show_image"
+        if len(sources) == 1 and shows and not a.get("window") and not a.get("place") and not a.get("screen") and not a.get("dry_run"):
+            try:
+                a["window"] = fullseye_view.target("window:" + sources.pop(), _myself(), must=True)
+            except ValueError as exc:
+                raise ArgError(str(exc)) from None
+    first = stages[0].get("op") if stages else a.get("op")
+    want = _input_sort(first) if name in ("fullseye_apply", "fullseye_pipeline") else None
+    for key in ("handle", "template_handle"):
+        if key in a:
+            a[key] = _window_handle(a[key], store, want if key == "handle" else "image", said)
+    if isinstance(a.get("bindings"), dict):
+        a["bindings"] = {k: _window_handle(v, store, k if k in ("image", "color", "region") else want, said) for k, v in a["bindings"].items()}
+    if stages:
+        a["stages"] = [dict(s, inputs=[_window_handle(v, store, _input_sort(s.get("op"), i), said) for i, v in enumerate(s["inputs"])])
+                       if isinstance(s, dict) and isinstance(s.get("inputs"), list) else s for s in a["stages"]]
+    return a, list(dict.fromkeys(said))
+
+
+def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
+    """fullseye_show: ハンドルの絵か画像ファイルを窓に出す。"""
+    import fullseye_view
+    from .handles import PREFIX
+    handle, path = a.get("handle"), a.get("path")
+    if path is None and handle is not None and not handle.startswith(PREFIX):
+        handle, path = None, handle                             # 小さい模型は handle と path を取り違える
+    elif handle is None and path is not None:
+        path = _window_handle(path, store, "any")
+        if path.startswith(PREFIX):
+            handle, path = path, None
+    if (handle is None) == (path is None):
+        last = next(reversed(store._meta), None)
+        raise ArgError("fullseye_show needs %s: handle (a result) or path (an image file)%s" % (
+            "one of the two" if handle is None else "only one of the two", ". The last result is %s" % last if last else ""))
+    _check_view_words(a, computes=False)
+    note = ""
+    if path is not None:
+        return _show_file(a, path, store, max_structured_bytes)
+    else:
+        meta, value = store.get(handle)
+        rank = fullseye_view.picture_rank(value)
+        if not rank or rank == 1 and meta["sort"] not in _PICTURE_SORTS:
+            raise ArgError("%s holds no picture (sort=%s%s): show the picture that it was computed from" % (
+                meta["handle"], meta["sort"], ", shape=%s" % (meta["shape"],) if meta.get("shape") else ""))
+    try:
+        answer = fullseye_view.show(
+            value, title=a.get("title") or None, label=_provenance_label(meta), labels=meta["sort"] in _LABEL_SORTS,
+            source=meta["handle"], file=_provenance_file(meta), server=_myself(),
+            **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area")})
+    except (TypeError, ValueError) as exc:
+        raise ArgError(str(exc)) from None
+    return _show_result(answer, meta, note, store, max_structured_bytes)
+
+
+def _show_file(a: dict, path: str, store: HandleStore, max_structured_bytes: int | None) -> dict:
+    """画像ファイルをそのまま(色、16 bit、透明も)窓に出し、計算に使う灰色のハンドルを添える。
+
+    見せられる大きさは Python の ``fullseye.show`` と同じ。計算用の置き場の上限を超える絵はハンドルを作らず、そう書く。"""
+    import fullseye_view
+    path = next((r["path"] for r in store.samples() if r["name"] == path), path)
+    real = store._check_path(path)
+    meta, note, value = None, "", None
+    try:
+        meta = store.load(path)
+    except HandleError as exc:
+        note = ("There is no handle for computing: %s. The window shows the whole file; to compute, make the picture smaller first" % exc)
+    try:
+        value = fullseye_view.pack(real)
+    except Exception as exc:  # noqa: BLE001 - 計算用の読み手だけが読める形式もある
+        if meta is None:
+            raise ArgError("読めない画像: %s(%s)" % (store.display_path(real), store.safe_exception_detail(exc))) from None
+        value = store.get(meta["handle"])[1]
+    if meta is not None and meta["sort"] == "image" and isinstance(value, dict) and value["arrays"][0].ndim == 3:
+        note = "The window shows it in colour; " + _GREY_NOTE.replace("the file is in colour; this handle", "this handle")
+    try:
+        answer = fullseye_view.show(
+            value, title=a.get("title") or None, label=os.path.basename(path), source=meta["handle"] if meta else None,
+            file=store.display_path(real), server=_myself(), **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area")})
+    except (TypeError, ValueError) as exc:
+        raise ArgError(str(exc)) from None
+    return _show_result(answer, meta, note, store, max_structured_bytes)
+
+
+def _show_result(answer, meta: dict | None, note: str, store: HandleStore, max_structured_bytes: int | None) -> dict:
+    """fullseye_show の答え。``structuredContent.shown`` は、ほかの道具と同じ dict。"""
+    if not answer.get("shown") and meta:
+        answer["hint"] = 'fullseye_inspect(handle="%s", vision="thumb") gives a small PNG' % meta["handle"]
+    answer.update(_shown_facts(answer, store))
+    text = str(answer) + ("\n%s." % note if note else "")
+    structured = {"shown": _shown_part(answer), **{k: answer[k] for k in ("windows", "client", "picture", "type", "file") if k in answer}}
+    if note:
+        structured["note"] = note
+    if meta:
+        text += "\nhandle=%s  sort=%s" % (meta["handle"], meta["sort"])
+        structured.update(handle=meta["handle"], sort=meta["sort"])
+    return tool_result(text, structured, max_structured_bytes=max_structured_bytes)
+
+
+def _save_path(path: str | None, store: HandleStore) -> str:
+    """fullseye_windows(action="save") の書き先: 人が開けたフォルダの中だけ。この会話が書いた物でないファイルは上書きしない。"""
+    from .handles import IMAGE_EXT, SAMPLE_DIR
+    if not path or not path.strip():
+        raise ArgError('save needs a file name, for example path="result.png"')
+    roots = [r for r in store.roots if os.path.normcase(r) != os.path.normcase(os.path.realpath(SAMPLE_DIR))]
+    if not roots:
+        raise ArgError("no folder is open for writing: the environment variable FULLSEYE_MCP_ROOT of this server names the folders. "
+                       "The person can press Save in the window, or the shell can run: fullseye windows save main result.png")
+    try:
+        real = os.path.realpath(path if os.path.isabs(path) else os.path.join(roots[0], path))
+    except (ValueError, OSError):
+        raise ArgError("this is no file name for saving: %s" % _json_value(path)) from None
+    if not any(os.path.normcase(real).startswith(os.path.normcase(r).rstrip("\\/") + os.sep) for r in roots):
+        raise ArgError("saving is possible only inside the folders in FULLSEYE_MCP_ROOT; a name such as result.png goes there")
+    if os.path.splitext(real)[1].lower() not in (*IMAGE_EXT, ".ini"):
+        raise ArgError("the file name ends in %s (a picture) or .ini (the list of the windows), not %s"
+                       % (" ".join(IMAGE_EXT), _json_value(os.path.basename(real))))
+    if os.path.lexists(real) and os.path.normcase(real) not in store.saved:
+        stem, ext = os.path.splitext(real)
+        free = next(n for n in range(2, 10 ** 6) if not os.path.lexists("%s-%d%s" % (stem, n, ext)))
+        raise ArgError("%s exists already and is not overwritten: take another name, for example %s-%d%s"
+                       % (store.display_path(real), os.path.basename(stem), free, ext))
+    return real
+
+
+def _windows(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
+    """fullseye_windows: 窓の一覧、場所、整列、倍率、保存、名前、閉じる。"""
+    import fullseye_view
+    options = {k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area", "name", "what")}
+    real = _save_path(a.get("path"), store) if a.get("action") == "save" else None
+    try:
+        answer = fullseye_view.windows(a.get("action"), path=real, server=_myself(), **options)
+    except ValueError as exc:
+        raise ArgError(str(exc)) from None
+    except fullseye_view.ViewError as exc:
+        return _tool_error("the viewer cannot be reached: %s" % exc)
+    if real is not None:
+        store.saved.add(os.path.normcase(real))
+        answer["done"] = str(answer.get("done", "")).replace(real, store.display_path(real))
+    answer.update(_shown_facts(answer, store))
+    result = tool_result("windows", dict(answer), max_structured_bytes=max_structured_bytes)
+    result["content"][0]["text"] = str(answer) + result["content"][0]["text"][len("windows"):]   # an ini text begins with [ like JSON
+    return result
+
+
+# --------------------------------------------------------------------------- #
 # ディスパッチ                                                                  #
 # --------------------------------------------------------------------------- #
 def handle_initialize(params: dict) -> dict:
@@ -3814,11 +4432,13 @@ def handle_initialize(params: dict) -> dict:
     必須の既定 dialect 2020-12 を使うため、2025-11-25 の必須項目は欠けない。
     既存 client の互換のため legacy の入力違反応答は維持し、modern 経路だけ tool error にする。
     """
+    _remember_client(params.get("clientInfo"))
     requested = params.get("protocolVersion")
     negotiated = requested if requested in LEGACY_VERSIONS else LEGACY_VERSIONS[-1]
     return {"protocolVersion": negotiated,
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": SERVER_NAME, "version": _version()}}
+            "serverInfo": {"name": SERVER_NAME, "version": _version()},
+            "instructions": INSTRUCTIONS}
 
 
 def _server_info() -> dict:
@@ -3848,6 +4468,7 @@ def _modern_version(params: dict) -> str | None:
         raise ProtocolRequestError(-32602, "%s %s" % (CLIENT_CAPABILITIES_META, detail))
     if CLIENT_INFO_META in meta and not isinstance(meta[CLIENT_INFO_META], dict):
         raise ProtocolRequestError(-32602, "%s must be an object" % CLIENT_INFO_META)
+    _remember_client(meta.get(CLIENT_INFO_META))
     if LOG_LEVEL_META in meta and not isinstance(meta[LOG_LEVEL_META], str):
         raise ProtocolRequestError(-32602, "%s must be a string" % LOG_LEVEL_META)
     if version not in MODERN_VERSIONS:
@@ -3867,7 +4488,7 @@ def handle_server_discover(params: dict) -> dict:
         "supportedVersions": list(MODERN_VERSIONS),
         "capabilities": {"tools": {}},
         "_meta": {SERVER_INFO_META: _server_info()},
-        "instructions": "Search the Fullseye catalog before selecting and calling image operators.",
+        "instructions": INSTRUCTIONS,
         "ttlMs": DISCOVERY_TTL_MS,
         "cacheScope": CACHE_SCOPE,
     }
@@ -3896,7 +4517,8 @@ def _version() -> str:
 
 MINIMAL_TOOLS = {"fullseye_find_ops", "fullseye_plan", "fullseye_describe", "fullseye_op_cards",
                  "fullseye_validate_pipeline", "fullseye_pipeline", "fullseye_load_image",
-                 "fullseye_load_template", "fullseye_load_stack", "fullseye_list_samples", "fullseye_inspect"}
+                 "fullseye_load_template", "fullseye_load_stack", "fullseye_list_samples", "fullseye_inspect",
+                 "fullseye_show", "fullseye_windows"}
 for _internal_tool in ("fullseye_patterns", "fullseye_plan_chain", "fullseye_required_inputs",
                        "fullseye_pipeline_shape", "fullseye_sort_guide", "fullseye_param_space",
                        "fullseye_choose_op"):
@@ -3917,9 +4539,14 @@ def _profile_tool_names(profile: str) -> set[str]:
 # 2026-11-05(敵対的検証 D10): find_ops の lang を schema に足した分で 1,531 になったので lang も隠す。
 #   plan の want の空・空白はハンドラが ArgError(-32602)で断る(minLength は空白だけを止められず、予算も食う)。
 # 2026-11-13: op_cards の budget_tokens を schema に足した(ハンドラは読むのに渡せなかった)分も同じ扱い。
-MINIMAL_HIDDEN_ARGS: dict[str, tuple[str, ...]] = {"fullseye_pipeline": ("device", "parity_check", "dry_run", "assume_cuda"),
-                                                   "fullseye_find_ops": ("lang", "executable_only"),
-                                                   "fullseye_op_cards": ("budget_tokens",)}
+# 2026-12-25: 窓の 2 道具を足した。読み込みと pipeline では show だけを見せ、窓の名前と場所は fullseye_show に書かせる。
+MINIMAL_HIDDEN_ARGS: dict[str, tuple[str, ...]] = {
+    "fullseye_pipeline": ("device", "parity_check", "dry_run", "assume_cuda", "window", "place"),
+    "fullseye_load_image": ("window", "place"),
+    "fullseye_show": ("screen", "title", "at", "area"),
+    "fullseye_windows": ("screen", "at", "area", "what"),
+    "fullseye_find_ops": ("lang", "executable_only"),
+    "fullseye_op_cards": ("budget_tokens",)}
 
 
 def _advertised_schema(name: str, profile: str) -> dict:
@@ -4518,6 +5145,16 @@ def _write_viewer(a: dict, store: HandleStore) -> dict:
                        links=[_file_link(path, os.path.basename(path), "text/html", "自己完結の HTML ビューア")])
 
 
+def _refuse_swapped(a: dict) -> None:
+    """op と handle を取り違えた呼び出しに、直した書き方を言う(ハンドルでも window:名前 でも)。"""
+    import fullseye_view
+    from .handles import PREFIX
+    op, handle = a.get("op"), a.get("handle")
+    if isinstance(op, str) and isinstance(handle, str) and (op.startswith(PREFIX) or fullseye_view.source_window(op) is not None) and not (
+            handle.startswith(PREFIX) or fullseye_view.source_window(handle) is not None):
+        raise ArgError("op and handle look swapped: fullseye_apply(op=%s, handle=%s)" % (_json_value(handle), _json_value(op)))
+
+
 def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = None, *,
               max_structured_bytes: int | None = None) -> dict:
     """tool 本体。引数違反は ArgError(= -32602)、実行の失敗は isError の結果。"""
@@ -4528,8 +5165,11 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
     if name not in _profile_tool_names(profile):
         raise ArgError("tool %r is not available in MCP profile %r; set FULLSEYE_MCP_PROFILE=full to use it"
                        % (name, profile))
-    a = _validate(TOOLS[name]["inputSchema"], args if args is not None else {})
+    a = _validate(TOOLS[name]["inputSchema"], _plain_view_args(name, args) if args is not None else {})
     store = store if store is not None else HandleStore()
+    if name == "fullseye_apply":
+        _refuse_swapped(a)
+    a, said = _windows_as_handles(a, store, name)
     if name in ("fullseye_plan", "fullseye_describe", "fullseye_choose"):
         from fullseye.opsearch import plan, describe, choose
         if name == "fullseye_plan":
@@ -4606,6 +5246,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             r["by_sources"] = dict(Counter("+".join(sorted(row.get("sources", [])))
                                               for row in filtered))
         else:
+            if not (a.get("in_sort") or a.get("out_sort") or a.get("source")):
+                _everyday_first(r)
             r["ops"] = r.get("ops", [])[:limit]
             r["returned"] = len(r["ops"])
             r["truncated"] = r["total"] > r["returned"]
@@ -4631,6 +5273,7 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             runnable.add((edge["op"], "×".join(inputs), output))
             if edge["op"] not in overloaded:
                 runnable.add(edge["op"])
+        runnable.update(("show_image", "windows", "read_image", "write_image"))     # answered by tools of this server, see next_call
 
         def row_runnable(row):
             return row["name"] in runnable or (row["name"], row.get("in_sort"), row.get("out_sort")) in runnable
@@ -4863,22 +5506,36 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         return tool_result(text, {"files": files, "samples": names, "sample_details": details},
                            max_structured_bytes=max_structured_bytes)
     try:
-        if name == "fullseye_load_image":
-            return _load_image(a, store)
+        if name == "fullseye_apply" and a.get("op") == "show_image":
+            return _show({k: a[k] for k in ("handle", "window", "place") if k in a}, store, max_structured_bytes)
+        if name in _SHOWING_TOOLS:
+            course = _course(a)
+            if name == "fullseye_load_image":
+                result = _load_image(a, store, course)
+            elif name == "fullseye_apply":
+                result = _apply(a, cat, store, max_structured_bytes=max_structured_bytes, course=course)
+            else:
+                result = _pipeline(a, cat, store, max_structured_bytes=max_structured_bytes, course=course)
+            result = _tell_unseen(result, store) if course is None else _with_shown(result, course, store)
+            if said:
+                result["content"][0]["text"] += "\nNote: %s." % "; ".join(said)
+                if isinstance(result.get("structuredContent"), dict):
+                    result["structuredContent"]["input_note"] = "; ".join(said)
+            return result
+        if name == "fullseye_show":
+            return _show(a, store, max_structured_bytes)
+        if name == "fullseye_windows":
+            return _windows(a, store, max_structured_bytes)
         if name == "fullseye_load_template":
             return _load_template(a, store)
         if name == "fullseye_load_stack":
             return _load_stack(a, store)
-        if name == "fullseye_apply":
-            return _apply(a, cat, store, max_structured_bytes=max_structured_bytes)
         if name == "fullseye_inspect":
             return _inspect(a, store, max_structured_bytes=max_structured_bytes)
-        if name == "fullseye_pipeline":
-            return _pipeline(a, cat, store, max_structured_bytes=max_structured_bytes)
         if name == "fullseye_fix_text":
-            return _fix_text(a, store)
+            return _tell_unseen(_fix_text(a, store), store)
         if name == "fullseye_import_json":
-            return _import_json(a, store)
+            return _tell_unseen(_import_json(a, store), store)
         if name == "fullseye_export_json":
             return _export_json(a, store, max_structured_bytes=max_structured_bytes)
         if name == "fullseye_estimate_distortion":
@@ -4951,6 +5608,7 @@ def dispatch(msg: dict, cat: Catalog, store: HandleStore | None = None) -> dict 
             if modern and (name not in TOOLS or name not in _profile_tool_names(
                     os.environ.get("FULLSEYE_MCP_PROFILE", "full"))):
                 raise ProtocolRequestError(-32602, "unknown or unavailable tool: %r" % name)
+            _get_ready()
             try:
                 res = call_tool(name, arguments, cat, store)
             except ArgError as exc:
@@ -5004,6 +5662,7 @@ def run_stdio_server(stdin=None, stdout=None, *, catalog: Catalog | None = None,
             write_message(stdout, _err(None, -32700, str(exc)), framing=framing)
             continue
         if got is None:
+            _close_windows()
             return 0
         msg, framing = got
         if not isinstance(msg, dict):

@@ -1824,6 +1824,10 @@ def _nary_by_name() -> dict:
 
 _NEAR_OP_POOL: tuple[str, ...] | None = None
 
+#: What other libraries call it when a picture is shown. An unknown name of these leads to ``show_image`` / :func:`fullseye.show`.
+_SHOW_WORDS = frozenset(("show", "imshow", "display", "view", "plot", "imdisplay", "showimage", "image_show", "show_img", "show_png",
+                         "display_image", "view_image", "image_view", "image_display", "open_image", "open_window", "namedwindow"))
+
 
 def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
     """Return close public operator names. / 公開 op 名の近い候補を返す。
@@ -1835,6 +1839,8 @@ def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
     """
     if not isinstance(name, str) or not name or int(n) < 1:
         return []
+    if candidates is None and name.strip().lower().replace("-", "_").removeprefix("cv2.").removeprefix("plt.") in _SHOW_WORDS:
+        return [_SHOW]
     global _NEAR_OP_POOL
     if candidates is None and _NEAR_OP_POOL is None:
         candidates = {o.name for o in _ops.REGISTRY}
@@ -1858,6 +1864,8 @@ def _did_you_mean(name: str) -> str:
     near = near_op_names(name)
     if not near:
         return ""
+    if near == [_SHOW]:
+        return " — to show a picture to the person: fullseye.show(image) or fullseye.show('out.png'); as an op %r" % _SHOW
     quoted = ", ".join(repr(x) for x in near)
     return " — did you mean %s?" % quoted
 
@@ -1871,8 +1879,55 @@ class UnknownOperatorError(KeyError):
         return str(self.args[0]) if self.args else ""
 
 
+#: The step that shows the picture at its place in a chain. It is no registry op (evolution decodes genomes by the order of the
+#: registry) but a typed-ledger op; :func:`run_pipeline` and :func:`apply` know it by name.
+_SHOW = "show_image"
+_SHOW_OP = _ops.Op(_SHOW, "display", "", _ops.ANY, _ops.ANY, lambda v, a, b: v)
+
+
+def _course(show):
+    """What the person sees of a processing: ``None`` (nothing) or a :class:`fullseye_view.Steps`."""
+    if not show:
+        return None
+    import fullseye_view
+    return show if isinstance(show, fullseye_view.Steps) else fullseye_view.Steps(show, speak=True)
+
+
+def _stage_label(name, a, b) -> str:
+    """``"median 9 px (a=0.8)"``: a stage with the knobs that it uses, for the title of the window and the strip of steps.
+
+    The value in real units comes from the table that Studio shows (``param_specs``); an op that is not in it keeps ``a=0.6``."""
+    import param_specs
+    knobs = knob_summary(name) or {}
+    used = [("a", a)] if knobs.get("a", "continuous") != "unused" else []
+    used += [("b", b)] if knobs.get("b", True) else []
+    specs, words = param_specs.spec_for(name, seeded=False), [str(name)]
+    for letter, value in used:
+        spec, raw = specs[letter], "%s=%.3g" % (letter, value)
+        if spec.get("kind") == "unused" or spec.get("kind") == "choice" and letter == "b" and value == 0.5:
+            continue                                      # what to do at the border, left as it is, says nothing about the picture
+        if name in param_specs.PARAM_SPECS:
+            raw = "%s (%s)" % (param_specs.format_display(spec, float(value)), raw)
+        words.append(raw)
+    return " ".join(words)
+
+
+def _show_stage(value, course, label):
+    """The stage ``show_image``: into the *course* of the caller, or by itself. The value goes on unchanged."""
+    picture = value.to_dense() if isinstance(value, PrecisionUnion) else _unwrap_image(value)
+    label = label if isinstance(label, str) else _stage_label(*label)
+    if course is None:
+        import fullseye_view
+        fullseye_view.show_image(picture, label or None)
+    else:                                          # the step before has handed it in; with show="steps" it is on the screen already
+        course.now()
+    return value
+
+
 def _resolve(name: str):
     op = find_op(name)
+    if op is None and name == _SHOW:
+        return _SHOW_OP
     if op is None:
         nop = _nary_by_name().get(name)
         if nop is not None:
@@ -2528,15 +2583,75 @@ _CHANNEL_UNSAFE_REGION_OPS = frozenset((
     "xsitk_signed_maurer_dist", "xsk2_isotropic_close", "xsp_chamfer_dist",
 ))
 
-_CHANNEL_UNSAFE_OPS = _CHANNEL_UNSAFE_IMAGE_OPS | _CHANNEL_UNSAFE_REGION_OPS
+# 1.3.3 で見つかった 122 本(image 78 / region 44)。89 本の探針は B を変えて R を見て
+# いた。間に G が挟まるので、幅 3 のカーネル(sobel_amp など)の漏れは R まで届かない。
+# 入力も 1 種類で、形が変わる 370 本は見ていなかった。1.3.3 の探針は 3 本の色を 1 本ずつ
+# 変えて残りの 2 本を見る。変える側は画素を並べ替えるだけなので min/max・平均・
+# ヒストグラムは動かず、配列全体の統計だけで色がつながる op は一覧に入らない
+# (tests/test_channel_axis.py が全 op を RGB と RGBA で毎回測る)。
+#
+# 1.3.x では**警告だけ**。1.3.2 で動いた呼び出しを止めないため、`on_error="raise"` でも
+# 数値をそのまま返す。拒否するのは `extra_checks="on"` だけ。結果は本物なので、劣化台帳には
+# 載せない(`backend_safe._notice`)。MCP の degraded / escalate も 1.3.2 と同じ。
+_CHANNEL_WARN_ONLY_OPS = frozenset((
+    # ---- image ----
+    # 1.3.3: 近傍・連結成分・立体の処理が隣の色へ届く(出力は (H,W,C) のまま)。
+    "adaptive_gauss_thresh", "canny", "dyn_threshold", "edge_transition_width",
+    "gerode", "gopen", "grad_dir", "gray_erosion_rect",
+    "hx_lowlands", "hx_nonmax_dir", "hysteresis_threshold", "illuminate",
+    "laplace", "local_max", "local_min", "local_threshold",
+    "min_filter", "nonmax_suppression_amp", "pouring", "prewitt_amp",
+    "prewitt_dir", "prewitt_mag", "regiongrowing", "regiongrowing_mean",
+    "scale_select_std", "sk_area_opening", "sk_hysteresis", "sk_local_maxima",
+    "sk_niblack", "sk_sauvola", "sk_scharr", "sk_slic",
+    "sk_wavelet", "sobel_amp", "sobel_dir", "sobel_mag",
+    "tophat", "unsharp", "var_threshold", "watersheds",
+    "watersheds_threshold", "xdog", "xsitk_grayscale_fillhole", "xsitk_grayscale_grindpeak",
+    "xsitk_laplacian_sharpen", "xsk2_diameter_opening", "xsk2_h_maxima", "xsk2_reconstruction",
+    "xsk3_area_closing", "xsk3_diameter_closing", "xsk3_h_minima", "xsk3_threshold_local_median",
+    "xsk_random_walker", "zero_crossing",
+    # 1.3.3: 色軸を空間軸として読み、出力の形が変わる(列に並べる / 膨張で伸びる / 転置 / 変換)。
+    "sg_felzenszwalb", "sg_gmm_segment", "sg_kmeans_intensity", "sg_normalized_cut_2",
+    "sg_region_growing_seeded", "sg_slic_superpixels", "sg_watershed_gradient", "xwt_directional_detail",
+    "xwt_firm_denoise", "xwt_hf_reconstruct", "xwt_lf_reconstruct", "xwt_subband_tile",
+    "xwt_visushrink",
+    # 1.3.3: 数を 1 つ返す特徴量。色軸を空間軸として読むか、別の色のエッジを組にする。
+    "estimate_noise", "fractal_dimension", "hx_estimate_tilt_zc", "hx_fuzzy_measure_pairs",
+    "xmh_pftas", "xsk3_estimate_sigma", "xsk_blob_dog", "xsk_blob_log",
+    "xwt_detail_energy", "xwt_packet_entropy", "sk_blur_effect",
+    # ---- region ----
+    # 1.3.3: 近傍・連結成分・立体の処理が隣の色へ届く(出力は (H,W,C) のまま)。
+    "boundary", "dist_transform_abs", "erosion_seq", "fill_holes",
+    "fill_up", "fill_up_shape", "get_region_contour", "get_region_convex",
+    "reg_erode", "reg_open", "region_boundary", "shape_trans",
+    "sk_clear_border", "sk_convex", "sk_find_boundaries", "sk_remove_holes",
+    "xmh_bwperim", "xmh_majority",
+    # 1.3.3: 色軸を空間軸として読み、出力の形が変わる(列に並べる / 膨張で伸びる / 転置 / 変換)。
+    "convex_fill", "em_skeleton", "r2_endpoints_skeleton", "r2_inner_circle",
+    "r2_inner_rectangle1", "r2_partition_rectangle", "r2_smallest_circle", "r2_smallest_rectangle1",
+    "r2_smallest_rectangle2", "r2_sort_region", "r2_split_skeleton_lines", "r2_union1",
+    "r3_background_seg", "r3_clip_region", "r3_eliminate_runs", "r3_label_to_region",
+    "r3_partition_dynamic", "r3_polar_trans_region", "r3_rank_region", "r3_select_region_point",
+    "reg_close", "transpose_region",
+    # 1.3.3: 数を 1 つ返す特徴量。色軸を空間軸として読むか、別の色のエッジを組にする。
+    "r2_runlength_features", "r3_region_features", "r3_runlength_distribution", "sk_euler",
+))
+
+#: 色を跨ぐ op の全部(89 + 122 = 211 本)。
+_CHANNEL_UNSAFE_OPS = _CHANNEL_UNSAFE_IMAGE_OPS | _CHANNEL_UNSAFE_REGION_OPS | _CHANNEL_WARN_ONLY_OPS
+
+#: そのうち ``on_error="raise"`` が拒否する op。2.0.0 ではこの 1 行を ``= _CHANNEL_UNSAFE_OPS`` にする。
+_CHANNEL_REFUSED_BY_RAISE = _CHANNEL_UNSAFE_OPS - _CHANNEL_WARN_ONLY_OPS
 
 
 def _check_channel_axis(v, op):
     """Return the RGB/RGBA channel-axis error for an unsafe 2-D op, else ``None``.
 
-    The default policy records this as a once-per-op
+    The default policy emits a once-per-op
     :class:`FullseyeFallbackWarning` and preserves the historical numeric result.
-    ``extra_checks='on'`` and ``on_error='raise'`` refuse it at the input boundary.
+    ``extra_checks='on'`` refuses it at the input boundary, and so does
+    ``on_error='raise'`` for the ops in ``_CHANNEL_REFUSED_BY_RAISE``; the others
+    (``_CHANNEL_WARN_ONLY_OPS``) only warn in 1.3.x.
     """
     if op.name not in _CHANNEL_UNSAFE_OPS:
         return None
@@ -2547,9 +2662,13 @@ def _check_channel_axis(v, op):
         "op %r is a 2-D %s op: an (H, W, %d) RGB/RGBA array makes its neighbourhood "
         "operation cross colour channels. Process each channel separately or convert the image "
         "to grayscale before calling this op; see docs/KNOWN_ISSUES.md §34. "
-        "The default policy preserves the historical numeric result but warns once per op; "
-        "extra_checks='on' or on_error='raise' refuses this input."
-        % (op.name, op.in_sort, arr.shape[-1]))
+        "%s"
+        % (op.name, op.in_sort, arr.shape[-1],
+           "The default policy preserves the historical numeric result but warns once per op; "
+           "extra_checks='on' or on_error='raise' refuses this input."
+           if op.name in _CHANNEL_REFUSED_BY_RAISE else
+           "The numeric result is unchanged and this warning appears once per op; "
+           "extra_checks='on' refuses this input, and fullseye 2.0.0 will refuse it."))
 
 
 def _check_input_sort(v, op):
@@ -2736,13 +2855,22 @@ def _guard_input(v, op, policy):
     err = err or range_error or volume_axis or color_axis
     if err is None:
         return
+    # 1.3.x: 後から見つかった op は raise でも警告だけ(空・型の誤りは今までどおり拒否)。
+    # Ops found later only warn, also under "raise"; an empty or mistyped input is still refused.
+    warn_only = err is channel_axis and op.name not in _CHANNEL_REFUSED_BY_RAISE
     # 厳格な入口検査はフォールバック方針に優先する。
     # Opt-in range and axis checks take precedence over the fallback policy.
-    if (policy == "raise" or range_error is not None
+    if ((policy == "raise" and not warn_only) or range_error is not None
             or (_fssys().get_system("extra_checks") == "on"
                 and (channel_axis is not None or volume_axis is not None or color_axis is not None))):
         raise err
-    _bs.record(op.name, err, op.out_sort, source="input")
+    if warn_only:
+        # 結果は本物なので劣化台帳には載せない。 / The result is real, so this is not a fallback.
+        _bs._notice(op.name, str(err))
+        return
+    # 色軸の警告は専用の枠: 型変換や本当の劣化の 1 回きりの警告を使い切らない(逆も同じ)。
+    _bs.record(op.name, err, op.out_sort, source="input",
+               slot="channel_axis" if err is channel_axis else "")
 
 
 # ---- integer input: fail-closed instead of silently wrong -------------------- #
@@ -3225,7 +3353,7 @@ def _audit_knob(value):
 def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
           device: str = "cpu", on_error: str | None = None, template=None,
           fast: bool | None = None, allow_nonfinite: bool = False,
-          execution_context=None, audit_sink=None):
+          execution_context=None, audit_sink=None, show=None):
     """Apply one operator to *image* and return its raw output.
 
     image  -> image/region  : returns a float64 ndarray
@@ -3293,7 +3421,19 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
     hold NaN and are not scanned; a :class:`PrecisionUnion` is not scanned either.
     ``allow_nonfinite=True`` hands the array to the op unchanged (the single escape
     hatch; the answer is then whatever the implementation does with NaN).
+
+    ``show=True`` also shows the result to the person in a window (:func:`fullseye.show`), ``show="steps"`` the
+    input and the result. What is returned is the same with and without it.
     """
+    if show:
+        course = _course(show)
+        out = apply(image, name, a, b, coerce, device, on_error, template, fast, allow_nonfinite, execution_context, audit_sink)
+        several = isinstance(image, (list, tuple)) and find_op(name) is None
+        for i, x in enumerate(image if several else [image], 1):
+            course.add(_unwrap_image(x), "input %d" % i if several else "input")
+        course.add(out, _stage_label(name, a, b))
+        course.done()
+        return out
     if _validation_enabled(execution_context):
         op_name = _audit_op_name(name)
         profile = execution_context.validation_profile
@@ -3331,6 +3471,8 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
 def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
                       allow_nonfinite):
     """既存の apply 本体 / The pre-existing unrecorded apply implementation."""
+    if isinstance(name, str) and name == _SHOW:                              # shows its picture and hands it on: nothing is computed
+        return _show_stage(image, None, "")
     decision = _decide(device, (name,), getattr(image, "shape", None), 1)
     _DECISION.value = decision
     device = decision["resolved"]
@@ -3416,6 +3558,16 @@ def _check_call_args(image, name, a, b, policy):
                 % (image, type(name).__name__, image))
         raise TypeError("fullseye.apply(image, name, a, b): name must be str, got %s"
                         % type(name).__name__)
+    if isinstance(image, str):
+        from fullseye_view import source_window
+        for text, other in ((name, image), (image, name)):    # "window:main" stands for a picture, but apply takes the picture itself
+            if source_window(text) is not None and find_op(other) is not None:
+                raise TypeError("fullseye.apply(image, name, a, b): %s%r is the name of a window, not a picture: "
+                                "fullseye.apply(fullseye.read_image(%r), %r, a, b)"
+                                % ("arguments look swapped, and " if text is name else "", text, text, other))
+        if "fullseye://" in (image[:11], str(name)[:11]):
+            raise TypeError("fullseye.apply(image, name, a, b) takes the picture itself: a handle (%s) belongs to the MCP server, "
+                            "fullseye_apply(op=..., handle=...)" % (image if image.startswith("fullseye://") else name))
     if image is None:
         raise TypeError("fullseye.apply(%r): image is None; pass a float64 array in [0,1]" % name)
     out = []
@@ -3825,7 +3977,7 @@ def _pipeline_entry(v, op, coerce, policy):
     return v
 
 
-def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True):
+def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True, course=None):
     """CPU の段実行の唯一の本体: 各段の後の値を順に yield する。
 
     ``run_pipeline`` は最後の値を、``FullseyeEngine.run_stepwise`` は全部を取る ——
@@ -3834,7 +3986,12 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True):
     """
     v = image
     first = bool(entry)       # entry=False: *image* is already a mid-chain value (Studio's stage cache resumes here)
+    label = "input"
     for (name, sa, sb), op in zip(norm, ops_):
+        if op is _SHOW_OP:
+            yield _show_stage(v, course, label)
+            continue
+        label = (name, sa, sb)
         if isinstance(v, PrecisionUnion):
             # lazy stages keep the union (see _apply_impl); the first non-lazy stage
             # materialises once and is then coerced/contracted as the entry array.
@@ -3863,7 +4020,7 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True):
 def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
                  coerce: bool = True, device: str = "cpu", on_error: str | None = None,
                  fast: bool | None = None, execution_context=None, audit_sink=None,
-                 _stage_offset: int = 0):
+                 _stage_offset: int = 0, show=None):
     """Apply a sequence of operators, threading the array through each.
 
     *stages* is either a list of names (one shared ``a``/``b`` for the whole
@@ -3891,6 +4048,11 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
     ``fast.py`` runs it. Ignored on the GPU path (the bridge is already the fast one).
 
     ``on_error``: as in :func:`apply`; fallbacks are attributed per stage.
+
+    ``show``: ``True`` shows the result to the person in a window (:func:`fullseye.show`), ``"steps"`` the input
+    and the picture after every stage, one after the other in the same window; the strip in the window and the arrow
+    keys go back through them. The stage ``"show_image"`` shows the picture at its place in the chain. What is returned
+    is the same with and without it.
 
     **Checked before any stage runs, whatever ``on_error`` is**: every op name resolves,
     adjacent stages agree on their sort (a ``ValueError`` names the stage and both sorts;
@@ -3927,17 +4089,49 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
                                    for name, _sa, _sb in prepared.get("norm", ())),
             prepare=_prepare_recorded_pipeline,
             operation=lambda: _run_pipeline_unrecorded(
-                image, prepared["stages"], a, b, coerce, "cpu", "raise", fast, _stage_offset),
+                image, prepared["stages"], a, b, coerce, "cpu", "raise", fast, _stage_offset, _course(show)),
             degraded_reader=_bs.fallbacks,
         )
-    return _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast, _stage_offset)
+    return _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast, _stage_offset, _course(show))
 
 
-def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast, stage_offset=0):
+def _bridge_steps(norm, course, entry, out, run):
+    """Show a chain that ran on the GPU. The bridge hands out only the last value *out*, so the ones in between are computed again
+    by *run* (stages -> value), only when somebody wants to see them. Returns *out*."""
+    import fullseye_view
+    add = (lambda value, label: None) if course is None else course.add
+    every = course is not None and (course.every or not fullseye_view.picture_rank(out))
+    total = sum(s[0] != _SHOW for s in norm)
+    value, done, label = entry, [], "input"
+    add(entry, label)
+
+    def after(part):
+        try:
+            return out if len(part) == total else run(part)
+        except Exception:                          # noqa: BLE001 - the result stands; this picture is left out
+            return None
+    for stage in norm:
+        if stage[0] == _SHOW:
+            if value is None:
+                value = after(done)
+                add(value, label)
+            _show_stage(value, course, label)
+            continue
+        done.append(stage)
+        value, label = after(done) if every or len(done) == total else None, _stage_label(*stage)
+        if value is not None:
+            add(value, label)
+    if course is not None:
+        course.done()
+    return out
+
+
+def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast, stage_offset=0, course=None):
     """既存の pipeline 本体 / The pre-existing unrecorded pipeline implementation."""
     policy = _policy(on_error)
     requested, device = device, resolve_device(device)      # 値の検査はここ(段の検査より先)
-    image, norm, ops_ = _prepare_pipeline(image, stages, a, b, policy, stage_offset)
+    image, full, ops_ = _prepare_pipeline(image, stages, a, b, policy, stage_offset)
+    norm = [s for s in full if s[0] != _SHOW]               # what computes; show_image only shows
     shadow_paths = None
     if norm:
         decision = _decide(requested, [s[0] for s in norm], getattr(image, "shape", None), 1)
@@ -3974,8 +4168,9 @@ def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast
                         raise precheck_error
                     if policy == "raise":
                         with _bs.strict_mode(True):
-                            return _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
-                    return _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
+                            v = _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
+                    else:
+                        v = _bridge.run(norm, [v0], device=device, shadow=shadow_paths)[0]
             except Exception as e:       # noqa: BLE001 - bridge failed: recorded, then the CPU path runs
                 # Explain only the deliberate no-CUDA pre-check (意図した CUDA
                 # 不在検査だけを説明する)。A bridge failure must keep its
@@ -3992,10 +4187,20 @@ def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast
                                   FullseyeFallbackWarning, stacklevel=2)
                 else:
                     _bs.record("run_pipeline[gpu]", explained, None, source="gpu")
+            else:
+                if course is None and len(norm) == len(full):
+                    return v
+                return _bridge_steps(full, course, v0, v, lambda part: _bridge.run(
+                    part, [v0], device=device, shadow=shadow_paths[:len(part)] if shadow_paths else None)[0])
 
     v = image
-    for v in _pipeline_steps(image, norm, ops_, coerce, policy, _fast_on(fast)):
-        pass
+    if course is not None:
+        course.add(image, "input")
+    for stage, v in zip(full, _pipeline_steps(image, full, ops_, coerce, policy, _fast_on(fast), course=course)):
+        if course is not None and stage[0] != _SHOW:
+            course.add(v, _stage_label(*stage))
+    if course is not None:
+        course.done()
     return v
 
 
@@ -4193,11 +4398,18 @@ def read_image(path: str, sort: str = "image"):
     a missing file is ``FileNotFoundError``, a directory ``IsADirectoryError``, an undecodable file
     ``ValueError``; 16-bit rasters keep their depth (divided by 65535).
 
+    ``read_image("window:main")`` gives the picture that this window shows (:func:`fullseye.windows`), with the
+    same numbers as from its file. A colour picture becomes grey unless ``sort="color"`` is asked for, as with files.
+
     ★2026-09-20(GenSpark 第 18 報 N78): 以前は cv2.imread の None を全部 FileNotFoundError にしていた
     (ディレクトリも壊れたファイルも「無い」と言っていた)。
     """
     import imgio
-    g = imgio.load(path, color=(sort == "color"))
+    if isinstance(path, str) and path[:8].lower().startswith("window:"):
+        from fullseye_view import source_window, window_image
+        g = window_image(source_window(path), "color" if sort == "color" else "image")[0]
+    else:
+        g = imgio.load(path, color=(sort == "color"))
     if sort == "region":
         return (np.asarray(g, np.float64) > 0.5).astype(np.float64)
     return np.asarray(g, np.float64)

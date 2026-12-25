@@ -4,10 +4,10 @@
 **前** = 領域の解析の族(`accel_label.ADOPTED`、34 op)を経路から外した場合、**後** = 今の経路。
 `assume_cuda=True` は CUDA・CuPy・空き VRAM のある機械として経路表だけで決める(GPU の無い CI でも同じ表)。
 
-| 2 段以上のレシピ 225 本・589 段 | GPU の段 | 全段 GPU | 切り替わり | 往復の見込み |
+| 2 段以上のレシピ 226 本・593 段 | GPU の段 | 全段 GPU | 切り替わり | 往復の見込み |
 |---|---:|---:|---:|---:|
-| 前 | 160 | 7 | 138 | 127 |
-| 後 | 197 | 30 | 107 | 128 |
+| 前 | 161 | 7 | 139 | 128 |
+| 後 | 198 | 30 | 108 | 129 |
 
 | レシピ | 前: 切替 / 往復 | 後: 切替 / 往復 | 後の段(CPU の段は理由つき) |
 |---|---:|---:|---|
@@ -271,6 +271,7 @@
 | Simulate — a crowned road lane from its alignment, then its slope as a DEM | 1 / 1 | 1 / 1 | road_surface_heightmap[CPU:not_listed] → dem_slope[GPU] |
 | Measure — clearance between two scanned parts (drop flying points, then the hull gap) | 0 / 0 | 0 / 0 | radius_outlier_removal[CPU:not_listed] → convex_hull_gap[CPU:not_listed] |
 | Measure — bore centre and radius from a sub-pixel contour (circle fit per XLD contour) | 0 / 0 | 0 / 0 | threshold_sub_pix[CPU:not_listed] → fit_circle_xld[CPU:not_listed] |
+| Show — see the smoothed picture in a window, then measure the bore in it | 1 / 1 | 1 / 1 | gaussian[GPU] → show_image[CPU:not_listed] → threshold_sub_pix[CPU:not_listed] → fit_circle_xld[CPU:not_listed] |
 | Inspect — count touching parts as watershed basins (one label per object) | 3 / 3 | 3 / 3 | threshold[GPU] → distance_transform[GPU] → invert_image[GPU] → hierarchical_watershed[CPU:not_listed] |
 | Segment — marker-controlled watershed inside a mask (two touching parts, background kept out) | 3 / 2 | 3 / 2 | threshold[GPU] → blob_label[CPU:below_measured_size] → sobel_amp[GPU] → invert_image[GPU] → blob_split[CPU:not_listed] |
 | Measure — unwrap an off-centre ring about its centre and read its radius | 1 / 1 | 1 / 1 | polar_unwrap[CPU:not_listed] → img_to_projection_profile[GPU] |

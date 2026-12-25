@@ -1,17 +1,17 @@
 {
  "summary": {
-  "recipes": 276,
+  "recipes": 277,
   "recipes_py": 25,
-  "recipebook": 251,
-  "multi_stage": 225,
-  "families_total": 61,
-  "families_covered": 61,
+  "recipebook": 252,
+  "multi_stage": 226,
+  "families_total": 62,
+  "families_covered": 62,
   "families_uncovered": [],
   "task_class": {
    "3d": 38,
    "analysis": 24,
    "inspection": 61,
-   "measurement": 74,
+   "measurement": 75,
    "optics": 8,
    "preprocess": 38,
    "sensing": 17,
@@ -30,6 +30,7 @@
    "Features": 2,
    "Filters": 10,
    "Frequency": 1,
+   "Graphics": 1,
    "Identification": 1,
    "Inspection": 4,
    "Matching": 6,
@@ -44,12 +45,12 @@
   },
   "runner": {
    "mcp": 132,
-   "python": 144
+   "python": 145
   },
-  "truth_gated": 252,
+  "truth_gated": 253,
   "type_cuts_total": 0,
   "recipes_with_type_cuts": 0,
-  "distinct_ops": 422,
+  "distinct_ops": 423,
   "categories_2d_total": 49,
   "categories_2d_covered": 25,
   "categories_2d_uncovered": [
@@ -81,7 +82,7 @@
   "gpu": {
    "snapshot_commit": "a3f91eae72f851e870e6a45294ecfc44ded9cb10",
    "recipes_measured": 247,
-   "recipes_unmeasured": 29,
+   "recipes_unmeasured": 30,
    "recipes_with_gpu_stage": 127,
    "switches_total": 96,
    "switch_histogram": {
@@ -182,6 +183,12 @@
    "ops": 25,
    "recipes": 2,
    "ops_used": 3
+  },
+  {
+   "family": "display",
+   "ops": 1,
+   "recipes": 1,
+   "ops_used": 1
   },
   {
    "family": "drive",
@@ -5264,6 +5271,29 @@
    "truth_gate": true,
    "gpu_stages": null,
    "gpu_unmeasured_ops": [
+    "fit_circle_xld"
+   ],
+   "gpu_switches": null
+  },
+  {
+   "name": "Show — see the smoothed picture in a window, then measure the bore in it",
+   "source": "recipebook",
+   "family": "display",
+   "task_class": "measurement",
+   "halcon": "Graphics",
+   "runner": "python",
+   "stages": 4,
+   "ops": [
+    "gaussian",
+    "show_image",
+    "threshold_sub_pix",
+    "fit_circle_xld"
+   ],
+   "type_cuts": 0,
+   "truth_gate": true,
+   "gpu_stages": null,
+   "gpu_unmeasured_ops": [
+    "show_image",
     "fit_circle_xld"
    ],
    "gpu_switches": null

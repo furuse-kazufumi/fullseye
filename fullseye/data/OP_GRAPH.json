@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3642,
+    "executable": 3643,
     "reasons": {
-      "python_signature": 2677,
+      "python_signature": 2678,
       "registry": 964
     },
     "not_executable_reasons": {
@@ -395,7 +395,7 @@
   },
   "counts": {
     "nodes": 103,
-    "edges": 3857,
+    "edges": 3858,
     "conversion_pairs": 427,
     "conversion_edge_incidence": 2543
   },
@@ -1053,8 +1053,8 @@
       "sort": "poly",
       "container": "structured_value",
       "size_hint": "input-dependent",
-      "produced_by": 1,
-      "consumed_by": 1,
+      "produced_by": 2,
+      "consumed_by": 2,
       "generator": false,
       "type_check": false,
       "choose_when": "undocumented",
@@ -55910,8 +55910,8 @@
         },
         {
           "name": "glass",
-          "type": "text",
-          "kind": "text",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -58674,8 +58674,8 @@
         },
         {
           "name": "index_object",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -59451,8 +59451,8 @@
         },
         {
           "name": "aim",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -59793,8 +59793,8 @@
         },
         {
           "name": "aim",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -59932,8 +59932,8 @@
         },
         {
           "name": "aim",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -60411,8 +60411,8 @@
         },
         {
           "name": "aim",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -61282,8 +61282,8 @@
         },
         {
           "name": "index",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -73620,7 +73620,7 @@
         },
         {
           "name": "substrate",
-          "type": "unannotated",
+          "type": "float | str",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -73933,8 +73933,8 @@
       "parameter_schema": [
         {
           "name": "layer_material",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -83838,7 +83838,7 @@
       "parameter_schema": [
         {
           "name": "water_type",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -88181,8 +88181,8 @@
         },
         {
           "name": "index_object",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -88482,8 +88482,8 @@
         },
         {
           "name": "branch",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -89102,8 +89102,8 @@
       "parameter_schema": [
         {
           "name": "n_before",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -89111,8 +89111,8 @@
         },
         {
           "name": "n_after",
-          "type": "text",
-          "kind": "text",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -89120,8 +89120,8 @@
         },
         {
           "name": "coating",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -89217,8 +89217,8 @@
       "parameter_schema": [
         {
           "name": "coatings",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -89347,8 +89347,8 @@
       "parameter_schema": [
         {
           "name": "coatings",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -109015,7 +109015,7 @@
       "parameter_schema": [
         {
           "name": "side",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -109603,7 +109603,7 @@
       "parameter_schema": [
         {
           "name": "side",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -109660,7 +109660,7 @@
       "parameter_schema": [
         {
           "name": "side",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -123247,14 +123247,14 @@
       "parameter_schema": [
         {
           "name": "interpolation",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
         },
         {
           "name": "border",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -123312,14 +123312,14 @@
       "parameter_schema": [
         {
           "name": "interpolation",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
         },
         {
           "name": "border",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -123383,14 +123383,14 @@
       "parameter_schema": [
         {
           "name": "interpolation",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
         },
         {
           "name": "border",
-          "type": "unannotated",
+          "type": "str",
           "required": true,
           "range": "undocumented",
           "unit": "undocumented"
@@ -134762,8 +134762,8 @@
         },
         {
           "name": "cd",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -256891,8 +256891,8 @@
       "parameter_schema": [
         {
           "name": "mask",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -257068,8 +257068,8 @@
       "parameter_schema": [
         {
           "name": "mask",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -257192,8 +257192,8 @@
         },
         {
           "name": "mask",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -257420,8 +257420,8 @@
         },
         {
           "name": "mask",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -265175,6 +265175,52 @@
       "not_executable_in_mcp": "io_side_effect",
       "mcp_rejection_detail": "unsafe parameter: path",
       "mcp_probe": "io_parameter",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00061"
+    },
+    {
+      "op": "show_image",
+      "inputs": [
+        "poly"
+      ],
+      "output": "poly",
+      "category": "window",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "poly",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "unknown",
+        "source_ref": "S00061"
+      },
+      "implementations": [
+        {
+          "backend": "registry",
+          "status": "available",
+          "source_ref": "S00061"
+        }
+      ],
+      "type_evidence": "fullseye_view.py:show_image returns its input value unchanged",
+      "runtime_target": {
+        "module": "fullseye_view",
+        "callable": "show_image"
+      },
+      "executor": {
+        "kind": "identity"
+      },
+      "parameter_schema": [],
+      "verified_executable": true,
+      "verification": {
+        "source": "tests/test_show_2026_12_25.py",
+        "status": "ok",
+        "checks": [
+          "executed",
+          "handle_unchanged"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00061"
     },

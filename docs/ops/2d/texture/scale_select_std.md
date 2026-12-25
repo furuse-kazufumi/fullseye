@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_texture_freq]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # scale_select_std — 2D `texture` op
@@ -35,7 +35,7 @@ version: 1.3.2  # fullseye lib version this note was generated for
 
 ![scale_select_std: other inputs](../../_fig/scale_select_std.inputs.jpg)
 
-*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*
+*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*
 
 ## 使い方
 

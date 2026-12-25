@@ -102,6 +102,11 @@ L10N = {
                         "改めた {new}(実装が {diff} 本増えたのではない)。"),
         ledger_into_index=("{ver} で型付き台帳を初めて索引に含めた。{old} → {new} は数え方の変更で、"
                            "新しい実装ではない(台帳は {lfirst} から在ったが索引の外だった)。"),
+        ledger_families_recount=("型付き台帳の族の数は、{carried} の {n_carried} と {folders} の {n_folders} が実際の"
+                                 "台帳の数と合っていなかった。前者は前の版の値の写し、後者は 2-D を含むヘルプの分類の数"
+                                 "だった。{ver} からは台帳の数 {new} を書く({trend})。"),
+        ledger_families_same="{since} から {new} のまま変わっていない",
+        ledger_families_grown="{since} から前の版まで {was}、{ver} で {more} つ増えた",
     ),
     "en": dict(
         title="How it is checked",
@@ -148,6 +153,12 @@ L10N = {
         ledger_into_index=("{ver} is the first version whose index includes the typed ledger: "
                            "{old} → {new} is a change in what is counted, not new implementation "
                            "(the ledger existed from {lfirst} but sat outside the index)."),
+        ledger_families_recount=("The number of typed-ledger families recorded for {carried} ({n_carried}) and for "
+                                 "{folders} ({n_folders}) did not match the number of ledgers: the first was carried "
+                                 "over from an earlier version, the second counted the help categories, which include "
+                                 "2-D. From {ver} the column gives the number of ledgers, {new}; {trend}."),
+        ledger_families_same="it has been {new} since {since}",
+        ledger_families_grown="it was {was} from {since} to the version before, and {ver} adds {more}",
     ),
     "zh": dict(
         title="如何验证",
@@ -353,6 +364,16 @@ def _rel(t: dict, kind: str, release: str) -> str:
     return t["after" if kind == "after_release" else "inrel"].format(v=release)
 
 
+#: 全版のページ(docs/OP_COUNT_HISTORY.md)だけに書く注記の種類。トップの表に無い列の話なので、トップには出さない。
+#: Notes about a column that only the page of all versions has.
+_PAGE_ONLY = frozenset({"ledger_families_recount"})
+
+
+def ledger_families(index: dict) -> int:
+    """索引に op を載せている台帳の数(= 型付き台帳の族の数)。 / Number of ledgers with ops in the index."""
+    return len({op["ledger"] for op in index["ops"] if op["tier"] == "ledger"})
+
+
 def _note(t: dict, history: dict, ch: dict) -> str:
     """定義が変わった版の注記。**数は行から差し込む**(注記に数を手書きしない)。"""
     rows = history["rows"]
@@ -366,6 +387,22 @@ def _note(t: dict, history: dict, ch: dict) -> str:
         lfirst = next(r["version"] for r in rows if r["ledger"] is not None)
         return t["ledger_into_index"].format(ver=cur["version"], old=_n(prev["index"]),
                                              new=_n(cur["index"]), lfirst=lfirst)
+    if ch["kind"] == "ledger_families_recount":
+        versions = [r["version"] for r in rows]
+        wrong = rows[versions.index(ch["since"]):versions.index(prev["version"]) + 1]
+        runs: list = []                                    # 記録値が続く区間 / runs of the same recorded number
+        for r in wrong:
+            if runs and runs[-1][2] == r["ledger_families"]:
+                runs[-1][1] = r["version"]
+            else:
+                runs.append([r["version"], r["version"], r["ledger_families"]])
+        carried, folders = ("%s–%s" % (a, b) for a, b, _ in runs)
+        new, was = cur["ledger_families"], ch.get("was", cur["ledger_families"])
+        trend = t["ledger_families_same" if was == new else "ledger_families_grown"].format(
+            ver=cur["version"], new=new, was=was, more=new - was, since=ch["since"])
+        return t["ledger_families_recount"].format(
+            carried=carried, n_carried=runs[0][2], folders=folders, n_folders=runs[1][2],
+            ver=cur["version"], new=new, trend=trend)
     raise ValueError("未知の注記の種類: %r" % ch["kind"])
 
 
@@ -376,7 +413,8 @@ def summary_versions(history: dict) -> list:
     """
     named = set()
     for ch in history["definition_changes"]:
-        named.update((ch["version"], ch["compare_with"]))
+        if ch["kind"] not in _PAGE_ONLY:
+            named.update((ch["version"], ch["compare_with"]))
     rows = history["rows"]
     recent = {row["version"] for row in rows[-3:]}
     return [r["version"] for r in rows
@@ -433,7 +471,8 @@ def build_block(lang: str, data: dict, link_prefix: str = "") -> str:
             _n(r["halcon"]), _n(r["poc"]), _n(r["tests"])))
     out.append("")
     for ch in hist["definition_changes"]:
-        out.append("- " + _note(t, hist, ch))
+        if ch["kind"] not in _PAGE_ONLY:
+            out.append("- " + _note(t, hist, ch))
     out += ["", t["hist_tail"].format(link=link_prefix + "OP_COUNT_HISTORY.md"), "", END]
     return "\n".join(out)
 
@@ -567,6 +606,9 @@ def stale_problems(data: dict | None = None, release: bool = False) -> list:
                 release and row["index"] != idx["n_ops"]):
             probs.append("版 %s の行の索引の計 = %s が、いまの索引の %d と合わない"
                          % (ver, row["index"], idx["n_ops"]))
+        if release and row["ledger_families"] != ledger_families(idx):
+            probs.append("版 %s の行の族の数 = %s が、いまの索引の台帳の数 %d と合わない"
+                         % (ver, row["ledger_families"], ledger_families(idx)))
     return probs
 
 

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_zoom_configurations]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # lens_add_configuration — OPTICS `lensconfig` op
@@ -23,7 +23,7 @@ Return a copy of *system* with one more configuration appended (``table``).
 
 *surfaces* is ``{index: {field: value}}``, *system_fields* ``{field: value}``; both are checked
 like resolved configurations. Conflicts with a solve raise ``ValueError``.
-解と競合する上書きはエラーになる。 The input is not modified.
+The input is not modified.
 
 Example::
 

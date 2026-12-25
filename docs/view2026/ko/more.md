@@ -1228,7 +1228,7 @@ PoC 285개와 로봇 예 2개. 그림을 누르면 도판이나 동영상이 열
 </div>
 </div>
 
-[PoC가 아닌 사용 예 189개 목록](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
+[PoC가 아닌 사용 예 190개 목록](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
 
 ## 그림 라이선스(동일조건변경허락)
 

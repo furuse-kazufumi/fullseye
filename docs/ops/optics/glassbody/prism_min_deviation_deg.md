@@ -8,13 +8,13 @@ gpu: なし
 examples: [glass_and_mirror_optics]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # prism_min_deviation_deg — OPTICS `glassbody` op
 
 - **データ種**: `signal` → `signal`
-- **呼び出し**: `import fullseye as fs; fs.ledger.prism_min_deviation_deg(wavelength_nm=550.0, apex_deg=60.0, glass='N-BK7') -> 'np.ndarray'` (実装を直接呼ぶなら `import glassmirror; glassmirror.prism_min_deviation_deg(wavelength_nm=550.0, apex_deg=60.0, glass='N-BK7') -> 'np.ndarray'`、台帳から引くなら `opsoptics.get("prism_min_deviation_deg")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.prism_min_deviation_deg(wavelength_nm=550.0, apex_deg=60.0, glass: 'float | str' = 'N-BK7') -> 'np.ndarray'` (実装を直接呼ぶなら `import glassmirror; glassmirror.prism_min_deviation_deg(wavelength_nm=550.0, apex_deg=60.0, glass: 'float | str' = 'N-BK7') -> 'np.ndarray'`、台帳から引くなら `opsoptics.get("prism_min_deviation_deg")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

@@ -80,6 +80,8 @@ _LEDGERS = (
     ("opstomography", "OPSTOMOGRAPHY"), ("opsvolcolor", "OPSVOLCOLOR"),
     ("opsreprconv", "OPSREPRCONV"), ("opscadmap", "OPSCADMAP"),
     ("opsfileio", "OPSFILEIO"),
+    # 2026-12-25: what a person sees on the screen (show_image). No new type word.
+    ("opsdisplay", "OPSDISPLAY"),
     ("opsannotate", "OPSANNOTATE"), ("opsgfx2d", "OPSGFX2D"),
     ("opsimgmetrics", "OPSIMGMETRICS"), ("opscolortransport", "OPSCOLORTRANSPORT"),
     ("opsimgforensics", "OPSIMGFORENSICS"), ("opsastrostack", "OPSASTROSTACK"),
@@ -179,6 +181,9 @@ _TEXT_SAMPLE_CHOICES = {
     ("sign_image", "kind"): ("roadjp", "SIGN_KINDS"),
     ("sign_mesh", "kind"): ("roadjp", "SIGN_KINDS"),
     ("sign_params", "kind"): ("roadjp", "SIGN_KINDS"),
+    ("underwater_inspection_image", "water_type"): ("watermedia", "WATER_TYPES"),
+    **{(op, "interpolation"): ("vxcore", "_INTERP") for op in ("vx_remap", "vx_warp_affine", "vx_warp_perspective")},
+    **{(op, "border"): ("vxcore", "_GEOM_BORDERS") for op in ("vx_remap", "vx_warp_affine", "vx_warp_perspective")},
 }
 
 #: **プリセット** = 実在の設定に名前を付けたもの。数値を知らなくても試せるための導線。
@@ -548,6 +553,14 @@ _ANNOTATION_KINDS = {"str": "text", "int": "int", "bool": "bool", "float": "numb
 _CONTINUOUS_UNITS = frozenset({"°", "mm", "µm", "nm"})
 _TEXT_NUMERIC_KINDS = {"text_or_number": "number", "text_or_int": "int"}
 
+#: 台帳で運べるオプション / Ledger forms for options that also take structured Python values.
+_TEXT_PARAM_KINDS = {
+    **{(op, "mask"): "text" for op in ("attention_weights", "attention_softmax", "attention_grouped", "attention_tiled")},
+    ("surface_reflectance", "coating"): "text_or_list",
+    ("ghost_analysis", "coatings"): "text_or_list",
+    ("ghost_image", "coatings"): "text_or_list",
+}
+
 
 def _annotation_kind(annotation):
     """単純型と None との共用型を読む / Read simple and nullable annotations without evaluating them."""
@@ -653,7 +666,8 @@ def param_spec(op_name: str) -> list[dict]:
         annotated = _annotation_kind(p.annotation)
         declared = annotated if annotated in _TEXT_NUMERIC_KINDS else None
         if default is None:
-            declared = _annotation_kind(p.annotation) or _documented_kind(spec["doc"])
+            declared = (_TEXT_PARAM_KINDS.get((_ledger_key(op_name), p.name))
+                        or annotated or _documented_kind(spec["doc"]))
         if is_path:
             spec["kind"] = "text"                      # 書き先のパス名(サンプルは発明しない)
         elif choices is not None:
@@ -952,12 +966,36 @@ def sample_input(op_name: str):
             if value is not None:
                 kwargs[name] = value
     key = _ledger_key(op_name)
+    if key in {"vx_remap", "vx_warp_affine", "vx_warp_perspective"}:
+        # 単位逆写像 / Identity inverse map.
+        image = np.arange(64, dtype=np.uint8).reshape(8, 8)
+        y, x = np.indices(image.shape, dtype=float)
+        geometry = {"vx_remap": [x, y], "vx_warp_affine": [np.eye(3)[:2]], "vx_warp_perspective": [np.eye(3)]}
+        args = [image, *geometry[key]]
+    if key in {"qft2", "iqft2", "quat_image_multiply"}:
+        # 実数成分のインパルスと単位クォータニオン / Real impulse and unit quaternion.
+        q = np.zeros((8, 8, 4))
+        q[0, 0, 0] = 1.0
+        args = [q]
+        kwargs["side"] = "left"
+        if key == "iqft2":
+            q[..., 0] = 1.0
+        elif key == "quat_image_multiply":
+            args.append(np.broadcast_to([1.0, 0.0, 0.0, 0.0], q.shape).copy())
     if key == "register_ecc":
         # 両軸に勾配のある画像でアフィン変換を拘束する / Use texture along both axes to constrain the affine fit.
         from scipy.ndimage import gaussian_filter
 
         image = gaussian_filter(np.random.default_rng(11).random((64, 64)), 2.0)
         args = [image, image.copy()]
+    if key == "underwater_inspection_image":
+        # 同じ寸法のアルベドと距離 / Albedo and distance map on the same grid.
+        args[1] = np.full(args[0].shape[:2], 1.5)
+    if key == "register_cross":
+        # 同一点群で恒等変換を検算 / Register identical clouds with a known identity transform.
+        points = seeds["points"]()
+        args = [points, "points"]
+        kwargs.update(dst=points.copy(), dst_kind="points", method="icp")
     if key == "blob_select":
         # 見本では最初の領域を除く / The sample excludes the first labelled region.
         kwargs["vmin"] = 2
@@ -1236,6 +1274,7 @@ def _token_df() -> dict[str, int]:
     global _TOKEN_DF, _N_OPS
     if _TOKEN_DF is None:
         import collections
+        import fullseye_view_words
         names = [op.name for op in _registry_ops()]
         for mod_name, table in _LEDGERS:
             try:
@@ -1243,7 +1282,7 @@ def _token_df() -> dict[str, int]:
             except Exception:                            # noqa: BLE001
                 continue
             if isinstance(entries, dict):
-                names.extend(entries)
+                names.extend(n for n in entries if n not in fullseye_view_words.NAMES)      # not ranked by its words
         cnt: collections.Counter = collections.Counter()
         for nm in names:
             cnt.update(set(_WORD_RE.findall(nm.lower())))
@@ -1578,6 +1617,17 @@ def find(query: str, limit: int = 20) -> list[dict]:
                 continue
         hits.append({"op": fname, "ledger": "facade", "module": getattr(fobj, "__module__", None),
                      "category": "facade", "doc": doc, "call": "fullseye.%s(...)" % fname, "score": score})
+    # "結果を見せて", "save the image", "close the window": asked for as a whole, the function for the screen or the file comes first.
+    # 見せる・読む・保存する・窓を閉じる、と全体が読める問いだけ。ほかの問いの点は変えない。
+    import fullseye_view_words
+    hits = [hit for hit in hits if hit["op"] not in fullseye_view_words.NAMES or hit["op"].casefold() == q]
+    known = {hit["op"]: hit for hit in hits}
+    for place, row in enumerate(fullseye_view_words.rows(q, lang="ja" if _CJK_RE.search(q) else "en")):
+        if row["name"] in known:
+            known[row["name"]]["score"] = 100 - place
+        else:
+            hits.append({"op": row["name"], "ledger": "facade", "module": "fullseye_view", "category": "facade", "doc": row["summary"],
+                         "call": "fullseye.%s(...)" % row["name"], "score": 100 - place})
     exact_name_hit = any(hit["op"].casefold() == q for hit in hits)
     near_rank = {}
     if not exact_name_hit:

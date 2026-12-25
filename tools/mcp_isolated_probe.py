@@ -467,6 +467,7 @@ def verify_mcp() -> dict:
 
 
 def main(argv=None) -> int:
+    os.environ.setdefault("FULLSEYE_SHOW", "off")      # show_image is measured too: no windows on the screen of the person
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--only", nargs="*", help="この op だけ測って表示する(書かない)")
     ap.add_argument("--verify-mcp", action="store_true",

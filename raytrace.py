@@ -285,6 +285,18 @@ def glass_catalog(name=None):
     return g
 
 
+def _outside_conic(ap, R, k):
+    """半開口 *ap* が円錐曲面 (*R*, *k*) の範囲を出るか / True when the semi-aperture leaves the conic's extent."""
+    if ap is None or not math.isfinite(R) or not k > -1.0:
+        return False
+    try:
+        return (1.0 + k) * (ap / R) ** 2 > 1.0
+    except OverflowError:
+        # 有限精度で k > -1 なら、比の二乗があふれる開口は範囲外。
+        # With representable k > -1, overflow of the squared ratio implies an out-of-domain aperture.
+        return True
+
+
 def refractive_index(medium, wavelength_um=WL_D):
     """Index of *medium* at *wavelength_um*.
 
@@ -384,7 +396,8 @@ _SURFACE_KEYS = frozenset(("R", "t", "n", "k", "ap", "mirror", "decenter", "tilt
 
 
 def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
-                index_object=1.0, image_mm=None, field=None, aim="paraxial", vignetting=None,
+                index_object: float | tuple[float, float] | str = 1.0,
+                image_mm=None, field=None, aim="paraxial", vignetting=None,
                 image_R=INF, image_k=0.0, afocal=False):
     """Build a validated sequential prescription (the ``table`` every other op consumes).
 
@@ -410,8 +423,8 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
       quadratic phase ``−h²/(2f)`` at small ``h``; a first surface with a finite
       object uses that object and its Gaussian image instead), so spot, OPD and
       PSF analyses of an aberration-free lens read zero aberration. It adds no
-      Seidel terms and no dispersion, takes no mirror / conic / asph, and the
-      non-coaxial ``raytrace3d`` does not read it.
+      Seidel terms and no dispersion, takes no mirror / conic / asph, and retains
+      its power when converted by ``raytrace3d.noncoaxial_system``.
     * *stop*: index of the aperture-stop surface (default: the first surface).
       The stop's ``ap`` is the stop radius. If omitted, the smallest non-null
       aperture on any surface is used; an error is raised only if none exists.
@@ -530,8 +543,7 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
                 asph = asph[:-1]
         if asph and R == INF and k != 0.0:
             raise ValueError("surface %d: a flat base with a conic constant is meaningless" % i)
-        if math.isfinite(R) and k > -1.0 and ap is not None and (1.0 + k) * (ap / R) ** 2 > 1.0 \
-                and not (rule is not None and rule["target"] == "c"):
+        if _outside_conic(ap, R, k) and not (rule is not None and rule["target"] == "c"):
             raise ValueError("surface %d: semi-aperture %.3g exceeds the conic's extent for R=%.3g" % (i, ap, R))
         a2 = _finite(s.get("a2", 0.0), "surface %d a2" % i)
         odd = s.get("odd", None)
@@ -1095,6 +1107,13 @@ def _intersect_surface(P, D, c, k, asph=(), extra=None, astig=None):
     return t
 
 
+def _surface_distance(P, D, surface, c, astig):
+    if surface.get("f") is not None:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return -P[:, 2] / D[:, 2]
+    return _intersect_surface(P, D, c, surface["k"], surface["asph"], _xtra(surface), astig)
+
+
 def _surface_normal(Q, c, k, asph=(), extra=None, astig=None):
     if asph or extra is not None or astig is not None:
         r2 = Q[:, 0] ** 2 + Q[:, 1] ** 2
@@ -1199,11 +1218,7 @@ def trace_rays(system, origins, directions, wavelength_um=None, image_mm=None):
         Dl = D @ Rm
         ideal = s.get("f") is not None
         astig = None if "zernike_sag" not in s else (*s["zernike_sag"], s["ap"])
-        if ideal:                                         # 理想レンズ: 頂点面(z=0)と交わる
-            with np.errstate(divide="ignore", invalid="ignore"):
-                t = -Pl[:, 2] / Dl[:, 2]
-        else:
-            t = _intersect_surface(Pl, Dl, c, k, s["asph"], _xtra(s), astig)
+        t = _surface_distance(Pl, Dl, s, c, astig)
         # a ray must move forward along its travel direction to reach the surface
         # (allow a tiny negative tolerance for rays already on the vertex plane)
         bad = ~np.isfinite(t) | (t < -1e-9)
@@ -1367,11 +1382,28 @@ def _launch_stop_aimed(system, px, py, field, para, pupil_fill=1.0, wavelength_u
     s3 = _R3.noncoaxial_system(sysw)
     ap = s3["records"][s3["stop"]]["ap"]
     tg = np.stack([np.asarray(px, float), np.asarray(py, float)], 1) * ap * pupil_fill
-    P, D, opl0, ok = _R3._aim(s3, tg, (0.0, float(field)))
+    P, D, opl0, ok, _ = _R3._aim_launch(s3, tg, (0.0, float(field)))
     if _pupil_at_object(system, para):
         # 追跡には有限な方向が必要。 / Supply a finite direction for rays that callers mask out.
         D[~ok] = (0.0, 0.0, 1.0)
     return P, D, opl0, ok
+
+
+def _start_at_object(system, field, tr, opl0):
+    """レンズの近くから打ち出した光線の始点を物点へ戻す(``tr`` と ``opl0`` を書き換える)。
+
+    Report rays of a finite object that were launched near the lens from the object point (changes both in place).
+    """
+    if system["object_mm"] != INF:
+        moved = opl0 != 0.0
+        tr["points"][moved, 0] = (0.0, field, -system["object_mm"])
+        tr["opl"][moved] += opl0[moved]
+        opl0[moved] = 0.0
+
+
+def _launch_shift(hit, xp):
+    """旧始点の背後にある交点の手前へ戻す距離 / Signed launch shift to just before a hit behind the old origin."""
+    return xp.where(xp.isfinite(hit) & (hit < -1e-9), hit - 1.0, 0.0)
 
 
 def _finite_pupil_directions(origin, x, y, pupil_z):
@@ -1403,6 +1435,15 @@ def _launch(system, px, py, field, para, pupil_fill=1.0):
         z0 = min(ep_z, 0.0) - max(10.0, abs(ep_z) + 1.0)
         s = (z0 - ep_z) / D[:, 2]
         P = np.stack([X, Y, np.full(len(px), ep_z)], 1) + s[:, None] * D
+        first = _solved(system)["surfaces"][0]
+        rm = _rot(*first["tilt"])
+        off = np.array([*first["decenter"], 0.0])
+        c = 0.0 if first["R"] == INF else 1.0 / first["R"]
+        astig = (*first["zernike_sag"], first["ap"]) if "zernike_sag" in first else None
+        hit = _surface_distance((P - off) @ rm, D @ rm, first, c, astig)
+        shift = _launch_shift(hit, np)
+        move = shift != 0.0
+        P[move] += shift[move, None] * D[move]
         # common wavefront: optical path measured from the plane through the origin
         # normal to D, so all rays of the collimated beam start in phase
         opl0 = system["index_object"] * np.sum(P * D, axis=1)
@@ -1546,7 +1587,16 @@ def _stop_xy(system, tr):
 
 
 def _no_apertures(system):
-    return dict(system, surfaces=[dict(s, ap=None) for s in system["surfaces"]])
+    """開口の無い写し。``zernike_sag`` は ``ap`` で割るので、その面だけは開口を広げ、同じ形になる係数にする。
+
+    A copy without apertures. ``zernike_sag`` is normalised by ``ap``: such a surface gets a much wider aperture
+    and the coefficients that keep its shape (powers of two, so the sag stays the same to the last bit).
+    """
+    wide = 2.0 ** 20
+    return dict(system, surfaces=[
+        dict(s, ap=None) if "zernike_sag" not in s else
+        dict(s, ap=s["ap"] * wide, zernike_sag=tuple(a * wide * wide for a in s["zernike_sag"]))
+        for s in system["surfaces"]])
 
 
 def _aim_at_stop(system, targets, field, para, guess, centre, wavelength_um=None):
@@ -1694,6 +1744,7 @@ def chief_ray(system, field=None, wavelength_um=None, image_mm=None):
         P, D, opl0 = _launch(system, np.array([dpx]), np.array([dpy]), field, para)
         aimed = np.ones(1, bool)
     tr = trace_rays(system, P, D, wavelength_um=wavelength_um, image_mm=image_mm)
+    _start_at_object(system, field, tr, opl0)
     ok = bool(tr["valid"][0]) and bool(aimed[0])
     return {"image_x": float(tr["points"][0, -1, 0]) if ok else float("nan"),
             "image_y": float(tr["points"][0, -1, 1]) if ok else float("nan"),
@@ -1761,7 +1812,7 @@ def _chief_offset(system, field, para, wavelength_um=None):
 
 
 
-def spot_diagram(system, field=None, rings=8, wavelength_um=None, image_mm=None, aim=None, vignetting=None):
+def spot_diagram(system, field=None, rings=8, wavelength_um=None, image_mm=None, aim: str | None = None, vignetting=None):
     """Transverse ray intersections on the image plane for one field point.
 
     Returns ``(N,2)`` ``(x, y)`` positions in mm relative to the **chief ray**
@@ -1778,7 +1829,7 @@ def spot_diagram(system, field=None, rings=8, wavelength_um=None, image_mm=None,
 
 
 def spot_stats(system, field=None, rings=8, wavelength_um=None, image_mm=None, pupil_fill=1.0,
-               aim=None, vignetting=None):
+               aim: str | None = None, vignetting=None):
     """RMS / geometric spot radius (mm) and centroid for one field point (``table``).
 
     *pupil_fill* < 1 samples the pupil only up to that fraction of its radius:
@@ -1805,7 +1856,7 @@ def spot_stats(system, field=None, rings=8, wavelength_um=None, image_mm=None, p
 
 
 def ray_bundle(system, field=None, rings=8, wavelength_um=None, image_mm=None, kind="hexapolar", pupil_fill=1.0,
-               aim=None, vignetting=None):
+               aim: str | None = None, vignetting=None):
     """Trace a pupil-filling bundle at one field; returns the raw trace plus
     ``image_xy`` (N,2), ``chief_xy`` (2,), ``pupil`` (N,2) normalised coordinates
     and ``opl0`` (start-of-ray optical path offsets).
@@ -1838,6 +1889,7 @@ def ray_bundle(system, field=None, rings=8, wavelength_um=None, image_mm=None, k
         la_x, la_y = np.append(qx, 0.0), np.append(qy, 0.0)        # the unvignetted chief ray goes last
     P, D, opl0, aimed, res = _launch_pupil(system, la_x, la_y, field, para, pupil_fill, wavelength_um, aim)
     tr = trace_rays(system, P, D, wavelength_um=wavelength_um, image_mm=image_mm)
+    _start_at_object(system, field, tr, opl0)
     tr["valid"] &= aimed
     tr["points"][~aimed] = np.nan
     img = _exit_angles_arcmin(tr) if system.get("afocal") else tr["points"][:, -1, :2]
@@ -1860,7 +1912,7 @@ def ray_bundle(system, field=None, rings=8, wavelength_um=None, image_mm=None, k
     return tr
 
 
-def ray_fan(system, field=None, n=21, axis="y", wavelength_um=None, image_mm=None, aim=None, vignetting=None):
+def ray_fan(system, field=None, n=21, axis="y", wavelength_um=None, image_mm=None, aim: str | None = None, vignetting=None):
     """Transverse ray aberration along one pupil diameter (``pairs``).
 
     Returns ``(n,2)``: column 0 the normalised pupil coordinate (−1…1) along

@@ -10,7 +10,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_area_opening.inputs.jpg">sk_area_opening: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>면적 오프닝(area opening). 일반적인 형태학적 열림 연산이 구조 요소의 모양으로 작은 밝은 부분을 깎아내는 데 비해, 이 연산은 면적(연결 픽셀 수)만으로 판정하여 지정한 면적 미만의 밝은 연결 성분을 제거한다 —— 형상에 관계없이 &#x27;작은&#x27; 것을 없앨 수 있다.</p>
 <p>HALCON에는 직접 대응하는 것이 없다. 구현은 <code style="color:#22d3bf">morphology.area_opening(v, area_threshold=int(16+a*100))</code> —— a는 면적 임계값을 16~116화소로 바꾼다. b는 사용하지 않는다. connectivity는 기본값 1(4 근방) 그대로.</p>

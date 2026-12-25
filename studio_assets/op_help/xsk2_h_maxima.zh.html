@@ -10,7 +10,7 @@
 <p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk2_h_maxima.inputs.jpg">xsk2_h_maxima: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>h-maxima 变换（去除高度小于 h 的局部极大值）。调用 <code style="color:#22d3bf">skimage.morphology.h_maxima</code>。</p>
 <p>a 调节高度阈值 h(<code style="color:#22d3bf">0.05 + 0.3 * a</code>，范围 0.05～0.35)。b 未使用。输出是将保留下极大值的像素设为 1 的二值图像(<code style="color:#22d3bf">region</code>)。h 越小，连微小的噪声状极大值也会拾取；越大，则只有突出的峰保留下来。</p>

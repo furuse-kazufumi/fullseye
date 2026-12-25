@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/scale_select_std.b.jpg">scale_select_std: 노브 b 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/scale_select_std.inputs.jpg">scale_select_std: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>화소마다 <b>창의 크기를 고르는</b> 국소 표준편차(Lepski / ICI 규칙).</p>
 <p>창을 넓힐수록 추정은 안정되지만(상대 표준오차 <code style="color:#22d3bf">1/sqrt(2(n-1))</code>), 가장자리가 번져서분해능이 떨어진다 —— <b>크기를 1개 고르는 한 이 모순은 풀리지 않는다</b>. 푸는 방법은 &quot;시간도장소도 아니라 <b>장소마다 다른 답을 가지는</b>&quot; 것: 작은 창부터 차례로, 추정값의 신뢰구간이계속 겹치는 동안만 창을 넓히고, 겹치지 않게 된 것의 1개 앞에서 멈춘다. 평탄한 곳에서는 큰 창(안정), 가장자리 근처에서는 작은 창(번지지 않음)이 자동으로 선택된다.</p>

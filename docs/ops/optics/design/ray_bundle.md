@@ -8,13 +8,13 @@ gpu: なし
 examples: [anim3d_lens_aberrations, poc_lens_file_roundtrip, poc_lens_merit_operands, poc_lens_solves_afocal, poc_lens_tolerancing, poc_noncoaxial_optics, poc_photograph_through_prescription, poc_zmx_public_verify]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.2  # fullseye lib version this note was generated for
+version: 1.3.3  # fullseye lib version this note was generated for
 ---
 
 # ray_bundle — OPTICS `design` op
 
 - **データ種**: `table` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.ray_bundle(system, field=None, rings=8, wavelength_um=None, image_mm=None, kind='hexapolar', pupil_fill=1.0, aim=None, vignetting=None)` (実装を直接呼ぶなら `import raytrace; raytrace.ray_bundle(system, field=None, rings=8, wavelength_um=None, image_mm=None, kind='hexapolar', pupil_fill=1.0, aim=None, vignetting=None)`、台帳から引くなら `opsoptics.get("ray_bundle")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.ray_bundle(system, field=None, rings=8, wavelength_um=None, image_mm=None, kind='hexapolar', pupil_fill=1.0, aim: 'str | None' = None, vignetting=None)` (実装を直接呼ぶなら `import raytrace; raytrace.ray_bundle(system, field=None, rings=8, wavelength_um=None, image_mm=None, kind='hexapolar', pupil_fill=1.0, aim: 'str | None' = None, vignetting=None)`、台帳から引くなら `opsoptics.get("ray_bundle")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

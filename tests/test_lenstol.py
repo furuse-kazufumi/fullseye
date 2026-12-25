@@ -237,6 +237,112 @@ def test_compensator_moves_curvature_inward_to_recover_efl(start):
     assert RT.paraxial_trace(corrected)["efl"] == pytest.approx(target, abs=1e-8)
 
 
+def _two_elements(t0=4.0, t2=3.0):
+    return RT.lens_system([{"R": 40.0, "t": t0, "n": 1.52, "ap": 8.0},
+                           {"R": -30.0, "t": 1.5, "n": 1.0, "ap": 8.0},
+                           {"R": -45.0, "t": t2, "n": 1.62, "ap": 8.0},
+                           {"R": 60.0, "t": 55.0, "n": 1.0, "ap": 8.0}], image_mm=55.0)
+
+
+def _two_element_power(t0, t2, t1=1.5, c3=1.0 / 60.0):
+    # 換算角を使う面・間隔行列。 / Surface and gap matrices in reduced-angle coordinates.
+    ray = np.array([1.0, 0.0])
+    for power, gap in [(0.52 / 40.0, t0 / 1.52), (0.52 / 30.0, t1),
+                       (-0.62 / 45.0, t2 / 1.62), (-0.62 * c3, 0.0)]:
+        ray = np.array([[1.0, gap], [0.0, 1.0]]) @ np.array([[1.0, 0.0], [-power, 1.0]]) @ ray
+    return -ray[1]
+
+
+@pytest.mark.parametrize("variables", [["t1", "t2"], ["t2", "t1"]])
+@pytest.mark.parametrize("shift, limits", [(0.05, [1.5, 9.0]), (-0.05, [0.0, 1.5]), (0.05, [1.5, 1.5])])
+def test_compensator_at_a_user_limit_recovers_efl(variables, shift, limits):
+    t0 = 4.0 + shift
+    system = _two_elements(t0=t0)
+    criteria = LT.tolerance_criteria(efl={})
+    power = _two_element_power(4.0, 3.0)
+    target = 1.0 / power
+    for names, bounds in [(variables, {"t1": limits}), (["t2"], None), (variables, {"t1": [1.0, 2.0]})]:
+        comp = LT.tolerance_compensators(names, criterion="efl", bounds=bounds)
+        corrected, travel = LT._compensate(system, {"efl": target}, criteria, comp)
+        assert RT.paraxial_trace(corrected)["efl"] == pytest.approx(target, abs=1e-10)
+        t1 = corrected["surfaces"][1]["t"]
+        low, high = (1.5, 1.5) if bounds is None else bounds["t1"]
+        assert low <= t1 <= high
+        # 屈折力は、補償後の t1 で t2 の一次式。 / At the final t1, power is affine in t2.
+        p3 = _two_element_power(t0, 3.0, t1)
+        expected_travel = (power - p3) / (_two_element_power(t0, 4.0, t1) - p3)
+        assert travel["t2"] == pytest.approx(expected_travel, abs=1e-9)
+
+
+@pytest.mark.parametrize("variables, bounds", [
+    (["R2", "R3"], {"R2": [-1.0 / 45.0, 0.0]}),
+    (["R2", "R3"], {"R2": [-1.0 / 45.0, -1.0 / 45.0]}),
+    (["R2", "R3"], None),
+    (["R3"], None),
+])
+def test_curvature_compensation_restores_efl_without_a_singular_step(variables, bounds):
+    criteria = LT.tolerance_criteria(efl={})
+    nominal = LT._evaluate(_two_elements(), criteria)
+    perturbed = _two_elements(t0=4.05)
+    comp = LT.tolerance_compensators(variables, criterion="efl", bounds=bounds)
+    corrected, travel = LT._compensate(perturbed, nominal, criteria, comp)
+    power = _two_element_power(4.0, 3.0)
+    assert RT.paraxial_trace(corrected)["efl"] == pytest.approx(1.0 / power, abs=1e-10)
+    assert travel["R3"] > 0.0
+    if bounds is not None or variables == ["R3"]:
+        # 最後の面の曲率に対し屈折力は一次式。 / Power is affine in the final curvature.
+        assert corrected["surfaces"][2]["R"] == -45.0
+        p_flat = _two_element_power(4.05, 3.0, c3=0.0)
+        p_original = _two_element_power(4.05, 3.0)
+        assert travel["R3"] == pytest.approx((power - p_original) / (60.0 * (p_original - p_flat)), abs=1e-12)
+
+
+@pytest.mark.parametrize("variables", [
+    ["R2", "R3"], ["R0", "R1"], ["R0", "R3"], ["R0", "R1", "R2"], ["R3", "t2"], ["R3"],
+])
+def test_monte_carlo_curvature_compensators_restore_all_efls(variables):
+    system = _two_elements()
+    criteria = LT.tolerance_criteria(efl={})
+    comp = LT.tolerance_compensators(variables, criterion="efl")
+    result = LT.tolerance_monte_carlo(system, LT.tolerance_table(system), criteria,
+                                     compensators=comp, trials=12, seed=11)
+    assert result["failed_trials"] == 0
+    assert result["failure_reasons"] == {}
+    stats = result["criteria"]["efl"]
+    assert stats["mean"] == pytest.approx(1.0 / _two_element_power(4.0, 3.0), abs=1e-10)
+    assert stats["std"] == pytest.approx(0.0, abs=1e-10)
+    assert sum(stats["histogram"]["counts"]) == 12
+
+
+@pytest.mark.parametrize("variable", ["R3", "t1"])
+def test_monte_carlo_bins_hold_near_identical_compensated_efls(variable):
+    system = _two_elements()
+    table = LT.tolerance_table(system)
+    criteria = LT.tolerance_criteria(efl={})
+    comp = LT.tolerance_compensators([variable], criterion="efl")
+    target = 1.0 / _two_element_power(4.0, 3.0)
+    for bins in (20, 73):
+        result = LT.tolerance_monte_carlo(system, table, criteria, compensators=comp, trials=12, seed=5,
+                                          histogram_bins=bins)
+        assert result["passed"] == 12
+        assert result["failed_trials"] == 0
+        stats = result["criteria"]["efl"]
+        assert stats["mean"] == pytest.approx(target, abs=1e-12)
+        assert stats["std"] == pytest.approx(0.0, abs=1e-12)
+        hist = stats["histogram"]
+        assert len(hist["counts"]) == bins
+        assert len(hist["edges"]) == bins + 1
+        assert np.all(np.isfinite(hist["edges"]))
+        assert np.all(np.diff(hist["edges"]) > 0)
+        assert sum(hist["counts"]) == 12
+
+
+def test_histograms_preserve_regular_and_constant_sample_bins():
+    for values, edges, counts in [([2.0, 3.0, 4.0], [2.0, 3.0, 4.0], [1, 2]),
+                                  ([3.0, 3.0], [2.5, 3.0, 3.5], [0, 2])]:
+        assert LT._stats(values, 2)["histogram"] == {"edges": edges, "counts": counts}
+
+
 def test_uniform_back_focus_rms_matches_legacy_2000_trials():
     s = RT.example_system("singlet")
     tolerances = {"radius_pct": 0.01, "thickness_mm": 0.0, "index": 0.0,
@@ -274,3 +380,15 @@ def test_monte_carlo_histogram_bins_is_exact_and_validated():
     assert len(b["criteria"]["efl"]["histogram"]["counts"]) == 8
     with pytest.raises(ValueError, match="histogram_bins"):
         LT.tolerance_monte_carlo(system, table, criteria, trials=1, histogram_bins=0)
+
+
+def test_compensator_bounds_that_no_value_meets_are_refused():
+    system = _two_elements()
+    table, criteria = LT.tolerance_table(system), LT.tolerance_criteria(efl={})
+    comp = LT.tolerance_compensators(["t1", "t2"], criterion="efl", bounds={"t1": [2.0, 1.0]})
+    reason = "compensator bounds for 't1' have no feasible values"
+    result = LT.tolerance_monte_carlo(system, table, criteria, compensators=comp, trials=5, seed=0)
+    assert result["failed_trials"] == result["trials"] == 5
+    assert result["failure_reasons"] == {reason: 5}
+    with pytest.raises(ValueError, match=reason):
+        LT.tolerance_sensitivity(system, table, criteria, compensators=comp)

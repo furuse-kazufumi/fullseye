@@ -20,6 +20,27 @@ import warnings
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def _show_command() -> None:
+    """``python -m fullseye show FILE`` (``view``, ``windows``) runs here, before the operators are loaded: it answers at once.
+
+    ``python -m fullseye show FILE`` は演算子を読み込む前に終える(1 枚を見せるだけなので待たせない)。
+    """
+    import sys
+
+    words = list(getattr(sys, "orig_argv", None) or [])
+    if sys.argv[:1] != ["-m"] or sys.argv[1:2] not in (["show"], ["view"], ["windows"]) or "-m" not in words:
+        return
+    if words[words.index("-m") + 1:] != ["fullseye"] + sys.argv[1:]:
+        return                                             # a script of its own that only has these words as arguments
+    sys.path.insert(0, _ROOT)
+    from fullseye_view import cli
+    raise SystemExit(cli(sys.argv[1:]))
+
+
+_show_command()
+del _show_command
+
+
 def _mcp_module_invocation() -> bool:
     """Return whether this import is the real ``python -m fullseye.mcp`` path.
 
@@ -1553,6 +1574,11 @@ __all__ += [
     "wet_surface_color",
 ]
 
+# The person at the screen: show(img) or show("out.png") opens a window, windows() lists, moves and closes them.
+from fullseye_view import show, show_image, windows  # noqa: E402
+
+__all__ += ["show", "show_image", "windows"]
+
 # 名前の当て推量への案内(外部 AI レビュー N223): `fullseye.Engine` / `fullseye.Graph` / `fullseye.op_info` は
 #   存在したことがない(公開名は FullseyeEngine / FullseyeGraph、op の情報は op_assist / op_find)。
 #   別名(alias)は足さない —— 同じものに名前が 2 つ出来るので。代わりに AttributeError の文面で本名を案内する。
@@ -1567,6 +1593,14 @@ _NAME_HINTS = {
     "get_op": ("find_op", "look an operator up by name; CLI: fullseye has <name>"),
     "search_ops": ("op_find", "search operators by words"),
     "list_operators": ("list_ops / op_names", "list operators"),
+    # The same with names from other libraries: a picture is shown with show, read with read_image, written with write_image.
+    **{name: ("show", "show a picture to the person in a window: fullseye.show(img) or fullseye.show('out.png')")
+       for name in ("imshow", "display", "view", "plot", "show_png", "show_picture", "show_result", "display_image", "view_image",
+                    "open_image", "namedWindow")},
+    **{name: ("windows", "list, move, arrange and close the windows: fullseye.windows('close', 'all')")
+       for name in ("close_window", "close_windows", "close_all", "destroyAllWindows", "destroyWindow", "moveWindow", "tile_windows")},
+    **{name: ("read_image", "read a picture file: fullseye.read_image('in.png')") for name in ("imread", "load_image", "open_png")},
+    **{name: ("write_image", "write a picture file: fullseye.write_image('out.png', img)") for name in ("imwrite", "imsave", "save_image")},
 }
 
 

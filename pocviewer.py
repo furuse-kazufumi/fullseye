@@ -61,6 +61,7 @@
     ``frames`` (T,H,W) か (T,H,W,3)(uint8、または 0..1 の float)/ ``dt``(秒)/
     ``boxes`` ``[{label, color, xy (T,2), size [w,h], flag (T,) 任意, flag_color, flag_text}]`` /
     ``series`` ``[{label, color, values (T,), lo, hi, unit, threshold, decimals}]``
+    (``boxes`` と ``series`` の色は ``#rgb`` / ``#rrggbb``(末尾に不透明度も可)、色の名前、``rgb()`` / ``hsl()``)
     任意: ``png=True`` でコマを無損失の PNG にして埋める(生の u8 より小さいことが多い。間引かない)。
 ``split`` 前後の画像 + ドラッグで動く分割線
     ``before`` / ``after`` (H,W) か (H,W,3) uint8 / ``label_before`` / ``label_after``
@@ -683,7 +684,7 @@ def _pack_boxes(raw, T: int, where: str, ctx: _Ctx) -> list:
         xy = _finite(b.get("xy"), where + ".boxes.xy")
         if xy.shape != (T, 2):
             raise ValueError("%s: boxes[%d].xy は (T,2)" % (where, j))
-        box = {"label": _bi(b.get("label"), where + ".boxes.label", ctx), "color": str(b.get("color", "#4fc3f7")),
+        box = {"label": _bi(b.get("label"), where + ".boxes.label", ctx), "color": _csscolor(b.get("color", "#4fc3f7"), where + ".boxes.color"),
                "xy": [[round(float(x), 3), round(float(y), 3)] for x, y in xy],
                "size": [float(b["size"][0]), float(b["size"][1])]}
         if b.get("flag") is not None:
@@ -691,7 +692,7 @@ def _pack_boxes(raw, T: int, where: str, ctx: _Ctx) -> list:
             if fl.shape != (T,):
                 raise ValueError("%s: boxes[%d].flag は (T,)" % (where, j))
             box["flag"] = [bool(x) for x in fl]
-            box["flag_color"] = str(b.get("flag_color", "#ff5252"))
+            box["flag_color"] = _csscolor(b.get("flag_color", "#ff5252"), where + ".boxes.flag_color")
             if b.get("flag_text") is not None:
                 box["flag_text"] = _bi(b["flag_text"], where + ".boxes.flag_text", ctx)
         boxes.append(box)
@@ -749,7 +750,7 @@ def _pack_series(raw, T: int, where: str, ctx: _Ctx) -> list:
         threshold = s.get("threshold")
         lo, hi = ((float(s["lo"]), float(s["hi"])) if has_lo else
                   _series_auto_range(v, threshold, *refs))
-        se = {"label": _bi(s.get("label"), where + ".series.label", ctx), "color": str(s.get("color", "#ffb74d")),
+        se = {"label": _bi(s.get("label"), where + ".series.label", ctx), "color": _csscolor(s.get("color", "#ffb74d"), where + ".series.color"),
               "values": _clean_list(v), "lo": lo, "hi": hi,
               "unit": str(s.get("unit", "")), "decimals": int(s.get("decimals", 3))}
         if not se["hi"] > se["lo"]:
@@ -769,6 +770,19 @@ _TRAIL_KEYS = frozenset({"body", "offset", "xyz", "color", "tail", "label"})
 _CLOUD_KEYS = frozenset({"k", "pos", "rgb", "color", "point_size"})
 _PANE_KEYS = frozenset({"label", "frames", "boxes", "png", "dedupe", "wide", "data", "data_unit"})
 _EVENT_KEYS = frozenset({"t", "label"})
+
+
+#: ページの style に入る色。``;`` ``:`` ``/`` ``\\`` と url() はどの形にも入らない。
+#: A colour that reaches a style attribute; no form admits ``;``, ``:``, ``/``, a backslash or ``url()``.
+_CSS_COLOR = re.compile(r"(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|[a-zA-Z]{1,32}"
+                        r"|(?:rgb|hsl)a?\([0-9.,%+\- ]{1,64}\))\Z")
+
+
+def _csscolor(c, where: str) -> str:
+    """boxes / series の色。16 進、色の名前、rgb() / hsl() だけを通す(それ以外の CSS はページから外へ接続できる)。"""
+    if not isinstance(c, str) or not _CSS_COLOR.match(c):
+        raise ValueError("%s: 色は '#rrggbb'、色の名前、rgb() / hsl() のどれか: %r" % (where, c))
+    return c
 
 
 def _hexcolor(c, where: str) -> str:
