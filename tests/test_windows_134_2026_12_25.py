@@ -144,6 +144,10 @@ def test_a_pinned_window_is_left_alone_by_every_call(person):
         assert "Only the person can unpin or close it" in str(answer)
         assert not covered(rects(answer))
     assert list(rects()) == ["main"]
+    zoomed = view.windows("zoom", "W1", zoom=8)["windows"][0]    # looking closer changes neither the picture nor the place
+    assert zoomed["zoom"] == 8 and zoomed["place"] == before and np.array_equal(view.windows("W1"), picture())
+    assert rects(view.windows("rename", "W1", name="kept")) == {"kept": before}
+    assert view.windows("rename", "W1", name="main")["windows"][0]["pinned"] is True
     for word in ("unpin", "pin"):
         with pytest.raises(ValueError):
             view.windows(word, "W1")
