@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3644,
+    "executable": 3645,
     "reasons": {
-      "python_signature": 2679,
+      "python_signature": 2680,
       "registry": 964
     },
     "not_executable_reasons": {
@@ -395,7 +395,7 @@
   },
   "counts": {
     "nodes": 103,
-    "edges": 3859,
+    "edges": 3860,
     "conversion_pairs": 427,
     "conversion_edge_incidence": 2543
   },
@@ -1427,7 +1427,7 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1287,
+      "produced_by": 1288,
       "consumed_by": 610,
       "generator": true,
       "type_check": true,
@@ -88531,6 +88531,7 @@
       "verified_executable": false,
       "not_executable_in_mcp": "io_side_effect",
       "mcp_rejection_detail": "unsafe parameter: source",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00006"
     },
@@ -326382,11 +326383,11 @@
         "kind": "registry",
         "alias": "xpil_contour",
         "module": "backend_safe",
-        "callable": "_safe(build.<locals>._filt.<locals>.<lambda>)"
+        "callable": "_safe(build.<locals>._filt_whole.<locals>.run)"
       },
       "runtime_target": {
         "module": "backend_safe",
-        "callable": "_safe(build.<locals>._filt.<locals>.<lambda>)"
+        "callable": "_safe(build.<locals>._filt_whole.<locals>.run)"
       },
       "verified_executable": true,
       "verification": {
@@ -326655,11 +326656,11 @@
         "kind": "registry",
         "alias": "xpil_emboss",
         "module": "backend_safe",
-        "callable": "_safe(build.<locals>._filt.<locals>.<lambda>)"
+        "callable": "_safe(build.<locals>._filt_whole.<locals>.run)"
       },
       "runtime_target": {
         "module": "backend_safe",
-        "callable": "_safe(build.<locals>._filt.<locals>.<lambda>)"
+        "callable": "_safe(build.<locals>._filt_whole.<locals>.run)"
       },
       "verified_executable": true,
       "verification": {
@@ -326722,11 +326723,11 @@
         "kind": "registry",
         "alias": "xpil_find_edges",
         "module": "backend_safe",
-        "callable": "_safe(build.<locals>._filt.<locals>.<lambda>)"
+        "callable": "_safe(build.<locals>._filt_whole.<locals>.run)"
       },
       "runtime_target": {
         "module": "backend_safe",
-        "callable": "_safe(build.<locals>._filt.<locals>.<lambda>)"
+        "callable": "_safe(build.<locals>._filt_whole.<locals>.run)"
       },
       "verified_executable": true,
       "verification": {

@@ -12,10 +12,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_smallest_rect2_xld.chain.jpg">hx_smallest_rect2_xld: 處理階段</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>最小面積有向矩形的面積比(矩形面積 / 影像面積;feature)。</p>
-<p>把全部 contour 的點合在一起,在 0°〜84° 以 6° 步長旋轉並計算軸平行外接矩形的面積,把其最小值除以影像面積 <code style="color:#22d3bf">H*W</code>,以 1 飽和截頂後作為 <code style="color:#22d3bf">np.float64</code> 回傳。</p>
+<p>把全部 contour 的點合在一起,求面積最小的外接矩形(方向任意,由凸包各邊的方向精確求得),把其面積除以影像面積 <code style="color:#22d3bf">H*W</code>,以 1 飽和截頂後作為 <code style="color:#22d3bf">np.float64</code> 回傳。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p style="margin:2px 0 2px 12px">• 點少於 3 個時為 0.0。各邊都加了 <code style="color:#22d3bf">1e-9</code>,因此即使點共線,面積也不嚴格為 0 而是極小值。</p>
-<p>角度搜尋步長為 6°,因此結果可能比真正的最小面積最多大幾 %。用 1 個矩形包住全部 contour, 因此有多個分離的 contour 時也包含其間的空白。長寬比見 <code style="color:#22d3bf">hx_fit_rectangle2_contour</code>,軸平行版見 <code style="color:#22d3bf">hx_smallest_rect1_xld</code>。</p>
+<p>用 1 個矩形包住全部 contour, 因此有多個分離的 contour 時也包含其間的空白。長寬比見 <code style="color:#22d3bf">hx_fit_rectangle2_contour</code>,軸平行版見 <code style="color:#22d3bf">hx_smallest_rect1_xld</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_color_artistic]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # xpil_emboss — 2D `artistic` op
@@ -33,7 +33,7 @@ version: 1.3.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Pillow のエンボス（浮き彫り）フィルタ。``PIL.ImageFilter.EMBOSS`` の固定3x3 カーネルを掛ける（斜め方向の勾配を検出し、平坦部を中間グレーに落とす古典的な NPR フィルタ）。
+Pillow のエンボス（浮き彫り）フィルタ。``PIL.ImageFilter.EMBOSS`` の固定3x3 カーネルを掛ける（斜め方向の勾配を検出し、平坦部を中間グレーに落とす古典的な NPR フィルタ）。画像の外は端の画素を複製して計算する（1.3.3 までは最外周 1 画素に入力値がそのまま残っていた）。
 
 a, b は未使用（Pillow の ``ImageFilter.EMBOSS`` はパラメータを持たない固定カーネル）。
 

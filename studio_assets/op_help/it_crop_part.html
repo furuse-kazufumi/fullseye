@@ -14,6 +14,7 @@
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>crop_part: cut out the central a-fraction of the image and resample it back to HxW -- a genuine zoom-in on the centre. <code style="color:#22d3bf">b</code> is ignored.</p>
+<p><code style="color:#22d3bf">a</code> runs from 0.05 to 1; <code style="color:#22d3bf">a=1</code> returns the image as it is. The window is centred on the middle of the image also when the sizes are odd and even (it may then start between two pixels).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

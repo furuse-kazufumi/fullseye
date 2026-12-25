@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [gallery2d_gray_arith]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # atan_image — 2D `arithmetic` op
@@ -35,9 +35,9 @@ version: 1.3.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-``arctan(x) / (π/2)`` で [0,1] を [0,1] に写す逆正接 LUT。中心付近
-(x≈0.5)で傾きが最大、両端に近づくほど傾きが緩やかになる ―― ``asin_image``
-とは逆に**両端でなく中間のコントラストを強調する**S字カーブ。HALCON の
+``arctan(x) / (π/2)`` で [0,1] を [0,0.5] に写す逆正接 LUT。傾きは x=0 で
+最大(約 0.64)、x=1 に近づくほど緩やかになる(約 0.32) ―― ``asin_image``
+とは逆に**暗い側のコントラストを残し、明るい側を圧縮する**カーブ。HALCON の
 ``atan_image``（Calculate the arctangent of an image.）の代役。
 
 ``a``, ``b`` は未使用。傾きの急峻さを変える調整点は無い固定カーブ。

@@ -12,10 +12,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_smallest_rect2_xld.chain.jpg">hx_smallest_rect2_xld: stages</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>The area ratio of the minimum-area oriented rectangle (rectangle area / image area; a feature).</p>
-<p>Pools the points of all contours, rotates them from 0° to 84° in 6° steps, computes the area of the axis-parallel bounding rectangle, and returns its minimum divided by the image area <code style="color:#22d3bf">H*W</code> and capped at 1 as <code style="color:#22d3bf">np.float64</code>.</p>
+<p>Pools the points of all contours and returns the area of the enclosing rectangle of smallest area (any orientation, found exactly from the edge directions of the convex hull), divided by the image area <code style="color:#22d3bf">H*W</code> and capped at 1, as <code style="color:#22d3bf">np.float64</code>.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
 <p style="margin:2px 0 2px 12px">• 0.0 if there are fewer than 3 points. <code style="color:#22d3bf">1e-9</code> is added to each side, so even for collinear points the area is not exactly 0 but a tiny value.</p>
-<p>Because the angle search uses 6° steps, the result can come out up to a few % larger than the true minimum area. All contours are enclosed in 1 rectangle, so several separated contours include the empty space between them. The aspect ratio is <code style="color:#22d3bf">hx_fit_rectangle2_contour</code>; the axis-parallel version is <code style="color:#22d3bf">hx_smallest_rect1_xld</code>.</p>
+<p>All contours are enclosed in 1 rectangle, so several separated contours include the empty space between them. The aspect ratio is <code style="color:#22d3bf">hx_fit_rectangle2_contour</code>; the axis-parallel version is <code style="color:#22d3bf">hx_smallest_rect1_xld</code>.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

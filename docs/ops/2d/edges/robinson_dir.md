@@ -9,7 +9,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_edges]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # robinson_dir — 2D `edges` op
@@ -35,7 +35,7 @@ version: 1.3.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Robinson コンパス演算子によるエッジ方向マップ。8 方向（45° ずつ回転させた ``_ROBINSON[0]``/``_ROBINSON[1]`` カーネル計 8 個）それぞれへの畳み込み応答のうち最大のものを選び、そのカーネル番号を 0〜1 に正規化して返す。a, b は未使用。
+Robinson コンパス演算子によるエッジ方向マップ。8 方向（45° ずつ回転させた ``_ROBINSON[0]``/``_ROBINSON[1]`` カーネル計 8 個）それぞれへの畳み込み応答のうち最大のものを選び、そのカーネル番号を 0〜1 に正規化して返す。番号は 45° ずつ回る順（``kirsch_dir`` と同じ）で、隣り合う番号は隣り合う方向、7 の次は 0。a, b は未使用。
 
 ``frei_dir``/``sobel_dir`` が ``arctan2`` による連続角度なのに対し、こちらは 8 方向のうち最も強く反応したカーネルの**インデックス**を返す離散近似である点に注意（8 段階の量子化角度）。HALCON の ``robinson_dir``（Robinson 演算子でエッジの振幅と方向を検出する演算）の方向成分に相当。振幅は ``robinson_amp`` が担当する。
 

@@ -14,7 +14,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/simulate_motion.inputs.jpg">simulate_motion: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>線形の動きぼけ(モーションブラー)をシミュレートする。角度 <code style="color:#22d3bf">π*a</code>(0〜180°)方向に長さ <code style="color:#22d3bf">5+10*b</code> 画素の線分カーネルを作り畳み込む。HALCON の <code style="color:#22d3bf">simulate_motion</code>（Simulation of (linearly) motion blur.）に相当。</p>
+<p>線形の動きぼけ(モーションブラー)をシミュレートする。角度 <code style="color:#22d3bf">π*a</code>(0〜180°)方向に長さ <code style="color:#22d3bf">5+10*b</code> 画素の線分カーネルを作り畳み込む(長さは 5・7・…・15 の奇数にそろえ、偶数なら 1 足す。画像の位置はずれない)。HALCON の <code style="color:#22d3bf">simulate_motion</code>（Simulation of (linearly) motion blur.）に相当。</p>
 <p><code style="color:#22d3bf">a</code> がぶれの方向角を、<code style="color:#22d3bf">b</code> がぶれの長さを振る。両方が使われる。</p>
 <p><b>端の扱い</b>: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 <code style="color:#22d3bf">reflect</code>)(実測。<code style="color:#22d3bf">tools/impl2/border_probe.py</code>)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>

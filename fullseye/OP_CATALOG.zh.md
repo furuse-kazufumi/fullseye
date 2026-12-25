@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(499 例)
+### 2-D 图像/信号/几何(500 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -591,6 +591,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `consumer_onocollo` — op: `com_support_margin`, `contact_points`, `gait_phase`, `support_polygon` `py -3.11 examples/consumer_onocollo.py`
 
 **optics_layout**
+- `lens_design_start` — op: `chief_ray`, `example_system`, `lens_design_start`, `lens_system`, `optical_budget`, `paraxial_trace` `py -3.11 examples/lens_design_start.py`
 - `vision_layout_from_catalog` — op: `airy_radius_um`, `covers_sensor`, `diffraction_blur`, `interface_budget`, `layout_capture`, `lens_catalog`, `lens_spec`, `light_catalog`, `light_spec`, `light_wavelengths`, `linescan_capture`, `observe_surface`(另有 10 个) `py -3.11 examples/vision_layout_from_catalog.py`
 - `studio_raytrace_scene` — op: `camera_rays`, `env_lightbox`, `env_studio`, `illumination_visibility`, `light_spec`, `optical_camera`, `optscene_defect_mask`, `reflect_rays`, `render_studio`, `scene_box`, `scene_difference`, `scene_material`(另有 2 个) `py -3.11 examples/studio_raytrace_scene.py`
 
@@ -854,9 +855,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 3861 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 507 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 508 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -878,15 +879,15 @@ _共 3861 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### 2d / arithmetic (10)
 - `abs_image` (halcon: `abs_image`) `image → image` GPU: 仅在链中(许可列表) — 取像素值的绝对值（``np.abs``）。由于 fullseye 的 ``image`` 已遵循 [0,1] 约定（非负），因此对普通图像而言，此操作是恒等映射，不会改变任何东西。只有在直接传入差分图像等带符号的中间结果时才有意义。用作 HALCON ``abs_image``（Calculate the absolute value (modulus) of an image.）的替代。 · 示例: `gallery2d_gray_arith`, `genspark_external_review`
-- `acos_image` (halcon: `acos_image`) `image → image` GPU: 仅在链中(许可列表) — 通过 ``arccos(x) / π`` 将 [0,1] 映射到 [0,1] 的反余弦 LUT。是 ``asin_image`` 的反转形式（单调递减），在 x=0 处为最大值（1），在 x=1 处为最小值（0）。用作 HALCON ``acos_image``（Calculate the arccosine of an image.）的替代。 · 示例: `gallery2d_gray_arith`
-- `asin_image` (halcon: `asin_image`) `image → image` GPU: 仅在链中(许可列表) — 通过 ``arcsin(x) / (π/2)`` 将 [0,1] 映射到 [0,1] 的反正弦 LUT。在 x=0 附近与 x=1 附近斜率会变得陡峭（导数在定义域端点发散），具有压缩中间阶调、强调两端对比度的效果。用作 HALCON ``asin_image``（Calculate the arcsine of an image.）的替代。 · 示例: `gallery2d_gray_arith`
-- `atan_image` (halcon: `atan_image`) `image → image` GPU: 仅在链中(许可列表) — 通过 ``arctan(x) / (π/2)`` 将 [0,1] 映射到 [0,1] 的反正切 LUT。中心附近（x≈0.5）斜率最大，越靠近两端斜率越平缓 —— 与 ``asin_image`` 相反，这是一条强调中间而非两端对比度的 S 形曲线。用作 HALCON ``atan_image``（Calculate the arctangent of an image.）的替代。 · 示例: `gallery2d_gray_arith`
+- `acos_image` (halcon: `acos_image`) `image → image` GPU: 仅在链中(许可列表) — 通过 ``arccos(x) / π`` 将 [0,1] 映射到 [0,0.5] 的反余弦 LUT。它是把 ``asin_image`` 反转并减半的形状（单调递减），x=0 时最大（0.5），x=1 时最小（0）。作为 HALCON 的 ``acos_image``（Calculate the arccosine of an image.）的替代。 · 示例: `gallery2d_gray_arith`
+- `asin_image` (halcon: `asin_image`) `image → image` GPU: 仅在链中(许可列表) — 通过 ``arcsin(x) / (π/2)`` 将 [0,1] 映射到 [0,1] 的反正弦 LUT。斜率在 x=0 处最小（约 0.64），越接近 x=1 越陡（x=1 处导数发散），具有增强亮部对比度的效果（中间调变暗，x=0.5 时约为 0.33）。作为 HALCON 的 ``asin_image``（Calculate the arcsine of an image.）的替代。 · 示例: `gallery2d_gray_arith`
+- `atan_image` (halcon: `atan_image`) `image → image` GPU: 仅在链中(许可列表) — 通过 ``arctan(x) / (π/2)`` 将 [0,1] 映射到 [0,0.5] 的反正切 LUT。斜率在 x=0 处最大（约 0.64），越接近 x=1 越平缓（约 0.32）——与 ``asin_image`` 相反，是**保留暗部对比度、压缩亮部**的曲线。作为 HALCON 的 ``atan_image``（Calculate the arctangent of an image.）的替代。 · 示例: `gallery2d_gray_arith`
 - `cos_image` (halcon: `cos_image`) `image → image` GPU: 有(cos_image) — 基于 ``(cos(2πx) + 1) / 2`` 的周期性 LUT。相对 ``sin_image`` 相位偏移了 π/2 的版本：在 x=0 处达到最大值（1），在 x=0.5 处达到最小值（0），之后再次上升。用作 HALCON ``cos_image``（Calculate the cosine of an image.）的替代。 · 示例: `gallery2d_gray_arith`
 - `exp_image` (halcon: `exp_image`) `image → image` GPU: 仅在链中(许可列表) — 用指数映射 ``(exp(x) - 1) / (e - 1)`` 将 [0,1] 映射到 [0,1]（已归一化，使 x=1 时恰好等于 1）。这是一种压缩低阶调、强调高光的对比度增强，曲线方向与 ``log_image`` 相反。用作 HALCON ``exp_image``（Calculate the exponentiation of an image.）的替代。 · 示例: `gallery2d_gray_arith`
 - `log_image` (halcon: `log_image`) `image → image` GPU: 仅在链中(许可列表) — 通过 ``log1p(x) / log(2)`` 将 [0,1] 映射到 [0,1] 的对数压缩（已归一化，使 x=1 时为 1）。这是一条压缩高光、提升暗部细节的色调曲线，与 ``exp_image`` 相反。用作 HALCON ``log_image``（Calculate the logarithm of an image.）的替代。 · 示例: `gallery2d_gray_arith`, `poc_weld_radiograph_porosity`
 - `sin_image` (halcon: `sin_image`) `image → image` GPU: 仅在链中(许可列表) — 通过 ``(sin(2πx) + 1) / 2`` 以正弦波方式折叠阶调的周期性 LUT。在 x=0 和 x=1 处回到 0.5，在 x=0.25/0.75 附近分别达到 0/1 —— 它不是单调递增，而是一种多个不同输入阶调共享同一输出的不可逆变换。用作 HALCON ``sin_image``（Calculate the sine of an image.）的替代。 · 示例: `gallery2d_gray_arith`
 - `sqrt_image` (halcon: `sqrt_image`) `image → image` GPU: 仅在链中(许可列表) — 对裁剪到 [0,1] 的像素值取平方根。这会形成一种提升暗部的类伽玛阶调压缩（平方根会把 x=0.25 提升到 0.5，把 x=0.04 提升到 0.2）。相当于 HALCON 的 ``sqrt_image``（Calculate the square root of an image.）。 · 示例: `gallery2d_gray_arith`
-- `tan_image` (halcon: `tan_image`) `image → image` GPU: 有(tan_image) — 对像素值取正切（tangent）的逐点变换。相当于 HALCON 的 ``tan_image``（计算图像的正切），但归一化约定不同，属于一种近似。 · 示例: `gallery2d_gray_arith`
+- `tan_image` (halcon: `tan_image`) `image → image` GPU: 有(tan_image) — 对像素值取正切（tangent）的变换。相当于 HALCON 的 ``tan_image``（计算图像的正切），但归一化约定不同，属于一种近似。 · 示例: `gallery2d_gray_arith`
 
 #### 2d / artificial-life (12)
 - `alife_curvature_flow` `image → image` GPU: 有(许可列表) — 平均曲率运动(mean-curvature motion)/水平集(level-set)平滑(曲线缩短流,curve-shortening flow)。 · 示例: `gallery2d_physics_alife_3d`
@@ -905,7 +906,7 @@ _共 3861 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### 2d / artistic (3)
 - `xcv_pencil_sketch` `image → image` GPU: 无 — OpenCV 的 pencilSketch（铅笔画风格渲染）。 · 示例: `gallery2d_color_artistic`
 - `xcv_stylization` `image → image` GPU: 无 — OpenCV 的 stylization（绘画风/卡通风格的非真实感渲染）。 · 示例: `gallery2d_color_artistic`
-- `xpil_emboss` `image → image` GPU: 无 — Pillow 的浮雕滤镜。套用 ``PIL.ImageFilter.EMBOSS`` 的固定 3x3 卷积核（检测斜向梯度、将平坦区域压成中间灰的经典 NPR 滤镜）。 · 示例: `gallery2d_color_artistic`
+- `xpil_emboss` `image → image` GPU: 无 — Pillow 的浮雕滤镜。套用 ``PIL.ImageFilter.EMBOSS`` 的固定 3x3 卷积核（检测斜向梯度、将平坦区域压成中间灰的经典 NPR 滤镜）。图像外侧用边缘像素复制来计算（到 1.3.3 为止，最外周 1 个像素保留输入值）。 · 示例: `gallery2d_color_artistic`
 
 #### 2d / augmentation (10)
 - `aug_barrel` `image → image` GPU: 有(许可列表) — 使用标准多项式模型 ``r_src = r*(1 + k*r^2)`` 对归一化半径 ``r``(1 = 图像角点)施加径向镜头畸变:当 ``b < 0.5`` 时为桶形畸变(直线向外弯曲),``b >= 0.5`` 时为枕形畸变,其中 ``k = 0.6*a``(a=0 时无畸变)。目标网格通过逆映射并用 ``ndimage.map_coordinates``(``mode="reflect"``)做双线性重采样,因此不会出现未定义的像素。输出保持 HxW。 · 示例: `gallery2d_color_artistic`, `sim2real_and_alife`
@@ -1032,7 +1033,7 @@ _共 3861 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `roberts` (halcon: `roberts`) `image → image` GPU: 有(roberts) — Roberts 交叉算子。这是尺寸最小的边缘检测核,通过 2x2 的对角差分(左上−右下、右上−左下)以 ``hypot`` 求出振幅。对斜向边缘敏感,但对噪声也敏感。相当于 HALCON 的 ``roberts``(Detect edges using the Roberts filter.)。 · 示例: `find_ops_by_meaning`, `gallery2d_edges`, `poc_white_balance`
 - `roberts_mag` (halcon: `roberts`) `image → image` GPU: 有(roberts_amp) — 通过 Roberts 交叉梯度计算梯度幅值（边缘检测）。相当于 HALCON 的 ``roberts``（Detect edges using the Roberts filter.）。 · 示例: `find_ops_by_meaning`, `gallery2d_edges`
 - `robinson_amp` (halcon: `robinson_amp`) `image → image` GPU: 有(许可列表) — Robinson 罗盘滤波器的振幅。将 2 个基础核各旋转 4 次,共计 8 个核分别做卷积,取绝对值的最大值(与 Kirsch 思路相同的罗盘法)。相当于 HALCON 的 ``robinson_amp``(Detect edges (amplitude) using the Robinson operator.)。 · 示例: `gallery2d_edges`
-- `robinson_dir` (halcon: `robinson_dir`) `image → image` GPU: 有(许可列表) — 使用 Robinson 罗盘算子的边缘方向图。在 8 个方向（每 45° 旋转一次的 ``_ROBINSON[0]``/``_ROBINSON[1]`` 核，共 8 个）的卷积响应中选出最大者，并将该核的编号归一化到 0〜1 返回。a、b 未使用。 · 示例: `gallery2d_edges`
+- `robinson_dir` (halcon: `robinson_dir`) `image → image` GPU: 有(许可列表) — 使用 Robinson 罗盘算子的边缘方向图。在 8 个方向（每 45° 旋转一次的 ``_ROBINSON[0]``/``_ROBINSON[1]`` 核，共 8 个）的卷积响应中选出最大者，并将该核的编号归一化到 0〜1 返回。a、b 未使用。编号按每 45° 依次旋转排列（与 ``kirsch_dir`` 相同），相邻编号对应相邻方向，7 之后回到 0。 · 示例: `gallery2d_edges`
 - `sk_corner_harris` (halcon: `points_harris`) `image → image` GPU: 无 — Harris 角点响应(skimage 实现)。这是一种经典的角点检测器,根据梯度的结构张量计算出用于区分平坦区域/边缘/角点的带符号分数。 · 示例: `gallery2d_edges`, `poc_cloth_towel_corners_synth`
 - `sk_dog` (halcon: `diff_of_gauss`) `image → image` GPU: 无 — DoG（Difference of Gaussians，高斯差分）滤波器。取用两个不同 σ 模糊后的图像之差，以低成本获得接近 LoG（Laplacian of Gaussian）的带通响应（只强调特定空间频率带的边缘/斑点检测）。 · 示例: `gallery2d_edges`
 - `sk_farid` (halcon: `edges_image`) `image → image` GPU: 无 — Farid-Simoncelli 梯度大小。直接调用 skimage 的 ``filters.farid``。这是通过经过优化的 5 抽头微分核得到的梯度强度，据称其旋转对称性（方向误差）比 Sobel/Scharr 更小。 · 示例: `gallery2d_edges`
@@ -1217,7 +1218,7 @@ _共 3861 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `dither_floyd_steinberg` `image → image` GPU: 无 — 误差扩散抖动(Floyd–Steinberg)。``a`` 为位数 1〜8，``b`` 未使用。 · 示例: `gallery2d_gray_arith`
 - `dither_ordered` `image → image` GPU: 无 — 用有序抖动(Bayer 矩阵)进行量化。``a`` 为位数 1〜8，``b`` 为矩阵大小。 · 示例: `gallery2d_gray_arith`
 - `equ_histo_image` (halcon: `equ_histo_image`) `image → image` GPU: 无 — 对整幅图像做直方图均衡化(基于累积分布函数生成色调曲线,256 个直方图柱)。这是一种经典方法,通过拉平偏向暗部或亮部的灰阶分布来提升表观对比度。相当于 HALCON 的 ``equ_histo_image``(Histogram linearization of images)。 · 示例: `gallery2d_gray_arith`
-- `equ_histo_image_rect` (halcon: `equ_histo_image_rect`) `image → image` GPU: 仅在链中(许可列表) — 分块直方图均衡化。将图像分割为 ``nb x nb``(``nb=2+4*a``)个区块,并对每个区块独立进行(64 分箱的)直方图均衡化——相较于一次性处理整幅图像的 ``equ_histo_image``,对局部光照不均更为稳健,但区块边界处可能出现阶跃(区块伪影)。相当于 HALCON 的 ``equ_histo_image_rect``(Histogram linearization within a rectangular mask.)。 · 示例: `gallery2d_gray_arith`
+- `equ_histo_image_rect` (halcon: `equ_histo_image_rect`) `image → image` GPU: 仅在链中(许可列表) — 分块直方图均衡化。将图像分割为 ``nb x nb``(``nb=2+4*a``)个区块,并对每个区块独立进行(64 分箱的)直方图均衡化——相较于一次性处理整幅图像的 ``equ_histo_image``,对局部光照不均更为稳健,但区块边界处可能出现阶跃(区块伪影)。相当于 HALCON 的 ``equ_histo_image_rect``(Histogram linearization within a rectangular mask.)。边长不能整除时，部分区块会宽 1 个像素。所有像素值相同的区块保持原样。 · 示例: `gallery2d_gray_arith`
 - `equalize` (halcon: `equ_histo_image`) `image → image` GPU: 仅在链中(许可列表) — 直方图均衡化（线性化）。相当于 HALCON 的 ``equ_histo_image``（Histogram linearization of images）。 · 示例: `gallery2d_gray_arith`, `poc_dehazing`
 - `f2_bit_slice` (halcon: `bit_slice`) `image → image` GPU: 有(许可列表) — 8 位量化后提取一个位平面。 0..1 中的归一化“a”选择平面“round(7*a)”（0 = LSB，1 = MSB）； ``b`` 被忽略。返回 {0,1}。 · 示例: `gallery2d_gray_arith`
 - `f2_expand_domain` (halcon: `expand_domain_gray`) `image → image` GPU: 有(许可列表) — 将图像的定义域(非零区域)向外扩展一个边距,新增的像素设为最近的已有灰度值。``a`` 设置边距宽度(1..7 px);``b`` 被忽略。 · 示例: `gallery2d_gray_arith`
@@ -1658,7 +1659,7 @@ _共 3861 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `mean_image` (halcon: `mean_image`) `image → image` GPU: 有(mean_image@twin) — 矩形均值滤波(box filter)。这是相当于 HALCON 的 ``mean_image``(Smooth by averaging.)的一种近似,用边长为 k 的窗口的均值来替换目标像素。 · 示例: `gallery2d_smoothing_rank`, `poc_document_scan`, `poc_focus_stacking`, `poc_white_balance`
 - `sigma_image` (halcon: `sigma_image`) `image → image` GPU: 有(许可列表) — 通过 sigma 滤波器实现的非线性平滑。仅对与中心像素值接近(``|x-mean|<σ``)的邻域像素取平均 —— 在边缘附近,对侧的灰阶不会混入平均值,因此比均值滤波更能在去噪的同时保留边缘。相当于 HALCON 的 ``sigma_image``(Non-linear smoothing with the sigma filter.)。 · 示例: `gallery2d_smoothing_rank`
 - `simulate_defocus` (halcon: `simulate_defocus`) `image → image` GPU: 有(simulate_defocus) — 模拟均匀失焦（离焦）模糊的平滑化。实现为矩形窗口的均值滤波器（box filter，``ndimage.uniform_filter``），以正方形窗口近似，而非圆形光圈所形成的真实模糊形状（弥散圆，circle-of-confusion）。a 将窗口宽度分为 3/5/7/9 四档（``_k(a)``），b 未使用。 · 示例: `gallery2d_smoothing_rank`
-- `simulate_motion` (halcon: `simulate_motion`) `image → image` GPU: 无 — 模拟线性运动模糊。在角度 ``π*a``(0〜180°)方向上生成长度为 ``5+10*b`` 像素的线段核并进行卷积。相当于 HALCON 的 ``simulate_motion``(Simulation of (linearly) motion blur.)。 · 示例: `gallery2d_smoothing_rank`
+- `simulate_motion` (halcon: `simulate_motion`) `image → image` GPU: 无 — 模拟线性运动模糊。在角度 ``π*a``(0〜180°)方向上生成长度为 ``5+10*b`` 像素的线段核并进行卷积。相当于 HALCON 的 ``simulate_motion``(Simulation of (linearly) motion blur.)。长度取 5、7、…、15 的奇数（偶数则加 1），因此图像位置不会偏移。 · 示例: `gallery2d_smoothing_rank`
 - `sk_nlm` `image → image` GPU: 无 — 非局部平均法(Non-local means)去噪。不仅在邻近像素中,而是在整幅图像范围内搜索相似的图块并取平均 —— 与单纯平滑化的区别在于,它能在保留重复图案与纹理的同时,只消除平坦区域的噪声。 · 示例: `find_ops_by_meaning`, `gallery2d_smoothing_rank`, `poc_prnu_camera_fingerprint`
 - `sk_rolling_ball` `image → image` GPU: 有(sk_rolling_ball) — 基于滚球法(rolling ball)的背景扣除。将图像亮度视为地形,在其下方滚动指定半径的球体,以所得的包络面作为背景估计,并从原图像中减去 —— 用于去除照明不均(缓慢的亮度梯度)。 · 示例: `gallery2d_smoothing_rank`, `poc_weld_radiograph_porosity`
 - `sk_tv` `image → image` GPU: 有(sk_tv) — 全变分去噪（TV denoising，Chambolle 方法）。在保留边缘的同时平滑平坦区域的噪声——与中值/高斯模糊不同，其特点是不易破坏轮廓的锐利度。 · 示例: `find_ops_by_meaning`, `gallery2d_smoothing_rank`, `poc_prnu_camera_fingerprint`
@@ -2597,7 +2598,7 @@ _共 3861 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `wave_nodal_lines` `matrix → mask` GPU: 无 — 带符号的场改变符号的位置 —— 以掩膜返回节集。 · 示例: `poc_beats_fringes_and_screens`
 - `wave_two_slit` `无输入 → image2d` GPU: 无 — 屏幕上的双缝干涉 —— 由物理构建,而非套用条纹公式。 · 示例: `poc_beats_fringes_and_screens`
 
-### optics (507 ops / 55 categories)
+### optics (508 ops / 56 categories)
 
 位于镜头之上、像素之下的层。几何光学(薄透镜成像、ABCD 光线传递、景深、cos⁴ 渐晕)/ 波动光学(Airy 图样、角谱传播、Fraunhofer 衍射、高斯光束)/ 成像质量(PSF→MTF、衍射极限 MTF、Zernike 波前统计)/ 偏振(Jones、Stokes、Mueller)/ 材料物性表(matprop)、光纤(fiber)、传感器特性(sensorchar)、全局光传输等。
 
@@ -2634,15 +2635,15 @@ _共 3861 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `confocal_axial_response` `无输入 → pairs` GPU: 无 — 以 pairs 返回共焦显微镜的轴向响应 I(z)(相对离焦量 z [µm] 的检测强度)。 · 示例: `poc_chromatic_confocal`
 
 #### optics / design (22)
-- `chief_ray` `table → table` GPU: 无 — 追迹某一视场的主光线(穿过光阑中心)(``table``)。 · 示例: `lens_optimize_demo`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_telecentric_metrology`
+- `chief_ray` `table → table` GPU: 无 — 追迹某一视场的主光线(穿过光阑中心)(``table``)。 · 示例: `lens_design_start`, `lens_optimize_demo`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_telecentric_metrology`
 - `chromatic_shift` `table → table` GPU: 无 — 随波长变化的焦点移动、像高移动与光斑尺寸(``table``)。 · 示例: `lens_optimize_demo`, `poc_material_optical_library`, `poc_photograph_through_prescription`, `poc_zmx_public_verify`
-- `example_system` `无输入 → table` GPU: 无 — 具名示例:``"singlet"``(平凸 BK7,f≈100)、``"doublet"``(胶合消色差,BK7/SF2,f≈100)、``"paraboloid"``(f/2 抛物面镜 —— 轴上无像差)、``"sphere_mirror"``(同曲率半径的球面)、``"asphere"``(平-双曲面 N-BK7 单透镜,朝物侧为平面,出射面圆锥系数 ``k = −n²`` —— 笛卡儿的无像差透镜,f/4 时 f≈100)、``"catalog_doublet"``(用真实 N-BK7 / N-SF2 Sellmeier 硝材的双胶合)。 · 示例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_optimize_demo`, `optimized_lens_tolerance_sensitivity`
+- `example_system` `无输入 → table` GPU: 无 — 具名示例:``"singlet"``(平凸 BK7,f≈100)、``"doublet"``(胶合消色差,BK7/SF2,f≈100)、``"paraboloid"``(f/2 抛物面镜 —— 轴上无像差)、``"sphere_mirror"``(同曲率半径的球面)、``"asphere"``(平-双曲面 N-BK7 单透镜,朝物侧为平面,出射面圆锥系数 ``k = −n²`` —— 笛卡儿的无像差透镜,f/4 时 f≈100)、``"catalog_doublet"``(用真实 N-BK7 / N-SF2 Sellmeier 硝材的双胶合)。 · 示例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_design_start`, `lens_optimize_demo`, `optimized_lens_tolerance_sensitivity`
 - `glass` `无输入 → table` GPU: 无 — 由 d 线折射率 *nd* 与阿贝数 *vd* 构造色散介质。 · 示例: `lens_design_demo`, `lens_optimize_demo`, `poc_industrial_oct`, `poc_lens_global_search`, `poc_material_optical_library`, `poc_optics_drawings`
 - `glass_catalog` `无输入 → table` GPU: 无 — 按名称查目录硝材(``table``);*name* 为 None 时返回名称列表。 · 示例: `lens_optimize_demo`, `poc_material_optical_library`, `poc_telecentric_metrology`
-- `lens_system` `无输入 → table` GPU: 无 — 构建经过校验的逐面处方(其他所有算子消费的那个 ``table``)。 · 示例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_optimize_demo`, `optical_design_metrics`, `plenoptic_capture_pipeline`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zoom_configurations`
+- `lens_system` `无输入 → table` GPU: 无 — 构建经过校验的逐面处方(其他所有算子消费的那个 ``table``)。 · 示例: `anim3d_lens_aberrations`, `lens_calibration_loop_demo`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_design_start`, `lens_optimize_demo`, `optical_design_metrics`, `plenoptic_capture_pipeline`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zoom_configurations`
 - `opd_map` `table → image2d` GPU: 无 — 出瞳上的光程差,以波长为单位(``image2d``)。 · 示例: `lens_design_demo`
 - `opd_samples` `table → table` GPU: 无 — 光瞳网格采样点上的 OPD(波长):返回 ``(px, py, opd, valid)``。 · 示例: `anim3d_lens_aberrations`, `poc_lens_tolerancing`, `poc_noncoaxial_optics`
-- `paraxial_trace` `table → table` GPU: 无 — 处方的一阶量:焦距、光瞳、像。 · 示例: `anim3d_lens_aberrations`, `lens_defect_dataset_demo`, `lens_design_demo`, `optical_design_metrics`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zmx_public_verify`, `poc_zoom_configurations`
+- `paraxial_trace` `table → table` GPU: 无 — 处方的一阶量:焦距、光瞳、像。 · 示例: `anim3d_lens_aberrations`, `lens_defect_dataset_demo`, `lens_design_demo`, `lens_design_start`, `optical_design_metrics`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_material_optical_library`, `poc_noncoaxial_optics`, `poc_optics_drawings`, `poc_photograph_through_prescription`, `poc_plenoptic_camera`, `poc_tdi_linescan`, `poc_telecentric_metrology`, `poc_zmx_public_verify`, `poc_zoom_configurations`
 - `ray_aiming` `table → table` GPU: 无 — 单个视场下瞳面光线到达光阑的情况:光线数、残差与光瞳范围(``table``)。 · 示例: `optical_design_metrics`
 - `ray_bundle` `table → table` GPU: 无 — 追迹某一视场充满光瞳的光束;返回原始追迹结果以及 ``image_xy`` (N,2)、``chief_xy`` (2,)、``pupil`` (N,2) 归一化坐标和 ``opl0``(光线起点的光程偏移)。 · 示例: `anim3d_lens_aberrations`, `poc_lens_file_roundtrip`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lens_tolerancing`, `poc_noncoaxial_optics`, `poc_photograph_through_prescription`, `poc_zmx_public_verify`
 - `ray_fan` `table → pairs` GPU: 无 — 沿光瞳一条直径的横向光线像差(``pairs``)。 · 示例: `anim3d_lens_aberrations`, `lens_design_demo`
@@ -2832,6 +2833,9 @@ _共 3861 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `lens_solve_set` `table → table` GPU: 无 — 给某个面加上解(solve)的规则,并返回解出后的处方(``table``)。 · 示例: `poc_lens_solves_afocal`
 - `lens_solves_list` `table → table` GPU: 无 — 列出现有的解(solve):规则、解出的值、达到的量及误差(``table``)。 · 示例: `poc_lens_solves_afocal`
 - `lens_zmx_solves_roundtrip` `table → table` GPU: 无 — 把解(solve)写入 ``.zmx``,读回后再写一次:检查是否为不动点(``table``)。 · 示例: `poc_lens_solves_afocal`
+
+#### optics / lensstart (1)
+- `lens_design_start` `无输入 → table` GPU: 无 — 为工业相机选择镜头或开始光学设计的入口:根据传感器、视野、工作距离和最小细节求出焦距与 F 值,并判断是需要设计镜头还是市售镜头即可(``table``)。 · 示例: `lens_design_start`
 
 #### optics / light_section (13)
 - `laser_line_center_centroid` `image2d → table` GPU: 无 — 按列用亮度重心以亚像素精度求明亮激光条纹的中心(``table``)。 · 示例: `poc_3d_sensor_modalities`, `poc_weld_bead_profile`
@@ -3059,7 +3063,7 @@ _共 3861 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `light_wavelengths` `table → pairs` GPU: 无 — 把光源的光谱压缩为成像所用的少数波长与权重。 · 示例: `vision_layout_from_catalog`
 - `linescan_capture` `table × table × table → table` GPU: 无 — 用**线扫描 / TDI** 拍摄(边输送边逐行累积)。 · 示例: `vision_layout_from_catalog`
 - `observe_surface` `无输入 → table` GPU: 无 — **组好观察光学系统,拍摄指定材质的加工面**(一行即可使用的入口)。 · 示例: `vision_layout_from_catalog`
-- `optical_budget` `无输入 → table` GPU: 无 — 以闭式给出观察光学系统的**分辨率预算**(拍之前先看能不能成立)。 · 示例: `vision_layout_from_catalog`
+- `optical_budget` `无输入 → table` GPU: 无 — 以闭式给出观察光学系统的**分辨率预算**(拍之前先看能不能成立)。 · 示例: `lens_design_start`, `vision_layout_from_catalog`
 - `optical_camera` `无输入 → table` GPU: 无 — 由实际诸元(焦距、像元间距、分辨率、工作距离)组成理想针孔相机。 · 示例: `poc_focus_stacking`, `poc_pocket_interreflection`, `studio_raytrace_scene`, `virtual_machine_vision`, `vision_layout_from_catalog`
 - `optscene_defect_mask` `table × table → image2d` GPU: 无 — **缺陷像素的真值掩码** (H, W)。训练与评测的标签用这个。 · 示例: `studio_raytrace_scene`, `virtual_machine_vision`
 - `optscene_depth` `table × table → image2d` GPU: 无 — 深度的**真值** (H, W) [mm]。是**沿光轴的 z**,不是从视点算的斜距。 · 示例: `virtual_machine_vision`

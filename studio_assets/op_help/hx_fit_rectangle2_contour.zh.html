@@ -12,10 +12,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_fit_rectangle2_contour.chain.jpg">hx_fit_rectangle2_contour: 处理阶段</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>拟合最小面积有向矩形,返回其长宽比(短边/长边;feature)。</p>
-<p>把全部 contour 的点合在一起,在 0°〜84° 以 6° 步长旋转,寻找轴平行外接矩形面积最小的角度, 以 <code style="color:#22d3bf">np.float64</code> 返回该矩形的短边/长边(与 <code style="color:#22d3bf">hx_smallest_rect2_xld</code> 相同的搜索)。</p>
+<p>把全部 contour 的点合在一起,求面积最小的外接矩形(方向任意,由凸包各边的方向精确求得), 以 <code style="color:#22d3bf">np.float64</code> 返回其短边/长边(与 <code style="color:#22d3bf">hx_smallest_rect2_xld</code> 为同一矩形)。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p style="margin:2px 0 2px 12px">• 点少于 3 个时为 0.0。长边小于 1e-9(全部点重合)时也为 0.0。</p>
-<p>角度是 15 种的离散搜索,因此与真正的最小面积矩形最多相差 3°(形状越细长,对纵横比的影响越小)。不返回矩形的中心、角度、边长。越接近 1 越接近正方形,越接近 0 越细长。不带旋转的外接矩形的面积比见 <code style="color:#22d3bf">hx_smallest_rect1_xld</code>,region 版(旋转卡尺)见 <code style="color:#22d3bf">r2_smallest_rectangle2</code>。</p>
+<p>不返回矩形的中心、角度、边长。越接近 1 越接近正方形,越接近 0 越细长。不带旋转的外接矩形的面积比见 <code style="color:#22d3bf">hx_smallest_rect1_xld</code>,region 版(旋转卡尺)见 <code style="color:#22d3bf">r2_smallest_rectangle2</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

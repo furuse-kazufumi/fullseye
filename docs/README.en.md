@@ -82,7 +82,7 @@ lang: en
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**40,813 regression tests** — the tree after 1.3.3 (includes unreleased changes), commit `af5ebde10e`, counted with `pytest --collect-only` on 2026-12-25. The count depends on which optional backends are installed.
+**41,710 regression tests** — included in 1.3.4, commit `d9dd970faf`, counted with `pytest --collect-only` on 2026-12-25. The count depends on which optional backends are installed.
 
 ### If you add one operator, what checks it
 
@@ -106,16 +106,16 @@ Not measured: plausible but wrong values (distance from ground truth), speed, OS
 
 ### Verification stage
 
-The 101 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.3.3); stage definitions in [MATURITY.md](MATURITY.md)).
+The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.3.4); stage definitions in [MATURITY.md](MATURITY.md)).
 
 | stage | meaning | capabilities |
 |---|---|---|
 | `research-prototype` | implemented; tests or a running example still missing | 0 |
-| `verified-synthetic` | verified automatically against synthetic ground truth | 91 |
+| `verified-synthetic` | verified automatically against synthetic ground truth | 92 |
 | `validated-public-real-data` | an example on public measured data runs in a gate | 10 |
 | `validated-hardware` | validated on hardware (only from accepted external reports) | 0 |
 
-Of 508 examples, 503 are actually run by a gate.
+Of 509 examples, 504 are actually run by a gate.
 
 ### Operator counts by version
 
@@ -137,9 +137,9 @@ Of 508 examples, 503 are actually run by a gate.
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.1 | 2026-12-21 | 3,853 | 2,889 | 1,017 | 318 | 38,295 |
 | 1.3.2 | 2026-12-24 | 3,853 | 2,889 | 1,017 | 318 | 39,287 |
 | 1.3.3 | 2026-12-25 | 3,854 | 2,890 | 1,017 | 318 | 40,086 |
+| 1.3.4 | 2026-12-25 | 3,856 | 2,892 | 1,017 | 318 | 41,710 |
 
 - The HALCON figure 323 for 0.1.0–0.1.8 is the value recorded at the time; from 0.1.9 it is 979 under a revised count (not 656 new implementations).
 - 0.2.0 is the first version whose index includes the typed ledger: 918 → 1,942 is a change in what is counted, not new implementation (the ledger existed from 0.1.6 but sat outside the index).
@@ -562,17 +562,17 @@ Every one carries a closed-form or synthetic ground truth and a null model. Fail
 
 ## Find an operator
 
-**3,861 per-operator notes** (call form, type contract, HALCON counterpart, references, provenance) and **73 family guides**. Entry points by dimension:
+**3,862 per-operator notes** (call form, type contract, HALCON counterpart, references, provenance) and **73 family guides**. Entry points by dimension:
 
-**Measured coverage**: evolvable ops 947/947, typed ledger 2891/2891, one-line facade `fullseye.<name>` 775/1634 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
+**Measured coverage**: evolvable ops 947/947, typed ledger 2892/2892, one-line facade `fullseye.<name>` 775/1634 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
 
-**Measured substance**: of 3861 notes, **3822** link at least one runnable example (39 have none) and **3669** have a usage section of 120+ characters (192 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 3861.
+**Measured substance**: of 3862 notes, **3823** link at least one runnable example (39 have none) and **3670** have a usage section of 120+ characters (192 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 3862.
 
 | dimension | ops | entry |
 |---|---:|---|
 | `2d` | 964 | [INDEX](ops/2d/INDEX.md) |
 | `drive` | 750 | [INDEX](ops/drive/INDEX.md) |
-| `optics` | 507 | [INDEX](ops/optics/INDEX.md) · [guide](ops/optics/guides/optics_imaging.md) |
+| `optics` | 508 | [INDEX](ops/optics/INDEX.md) · [guide](ops/optics/guides/optics_imaging.md) |
 | `3d` | 380 | [INDEX](ops/3d/INDEX.md) |
 | `math` | 115 | [INDEX](ops/math/INDEX.md) · [guide](ops/math/guides/math_metrology.md) |
 | `reprconv` | 63 | [INDEX](ops/reprconv/INDEX.md) |
@@ -881,9 +881,9 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## Document map — all 358
+## Document map — all 359
 
-The complete map, so that **no document is unreachable from this index** (the 3,861 per-op notes and 73 family guides under `docs/ops/` are reached from the operator section above; articles from [articles/](articles/README.md)). One unreachable file fails `tests/test_docs_index_reachable.py`. **Most bodies are in Japanese.**
+The complete map, so that **no document is unreachable from this index** (the 3,862 per-op notes and 73 family guides under `docs/ops/` are reached from the operator section above; articles from [articles/](articles/README.md)). One unreachable file fails `tests/test_docs_index_reachable.py`. **Most bodies are in Japanese.**
 
 **Getting started**(13)
 
@@ -1026,7 +1026,7 @@ The complete map, so that **no document is unreachable from this index** (the 3,
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(272)
+**Other**(273)
 
 | document | what it covers |
 |---|---|
@@ -1162,6 +1162,7 @@ The complete map, so that **no document is unreachable from this index** (the 3,
 | [`capabilities/inverted-colour-overlays.md`](capabilities/inverted-colour-overlays.md) | 地の色を知らずに線と領域を描く(反転色) _(ja)_ |
 | [`capabilities/itof-multifreq.md`](capabilities/itof-multifreq.md) | 間接 ToF(位相方式)の多周波アンラップと壊れ方(折り返し・多重反射・縁の混合・高調波・背景光) _(ja)_ |
 | [`capabilities/laser-speckle-floor.md`](capabilities/laser-speckle-floor.md) | レーザー光切断の誤差の床はスペックルが決める(コヒーレント結像・スペックルの統計・三角測量の不確かさ) _(ja)_ |
+| [`capabilities/lens-choice-from-requirements.md`](capabilities/lens-choice-from-requirements.md) | 要求からレンズを決める(設計が要るか、市販で足りるか) _(ja)_ |
 | [`capabilities/lens-distortion-correction.md`](capabilities/lens-distortion-correction.md) | レンズの歪みを画像ごと補正する(たる型・糸巻き型・接線) _(ja)_ |
 | [`capabilities/lens-prescription-files.md`](capabilities/lens-prescription-files.md) | 光学設計ファイル(.zmx の逐次処方を読む・書く・分類する) _(ja)_ |
 | [`capabilities/lens-tolerancing.md`](capabilities/lens-tolerancing.md) | レンズの製造公差を、MTF と歩留まりで決める _(ja)_ |

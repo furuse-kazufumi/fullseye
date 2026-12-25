@@ -1,9 +1,9 @@
 # Fullseye native core / ネイティブコア
 
-Fullseye 1.3.0 to 1.3.3 ship without the Rust/C core. The core is unpublished and is
+Fullseye 1.3.0 to 1.3.4 ship without the Rust/C core. The core is unpublished and is
 planned as the standard `fullseye-core` dependency in a later release (moved from 1.3.1 and then 1.3.2).
 
-Fullseye 1.3.0 から 1.3.3 では Rust/C コアを配布しません。コアは未公開で、後の版で
+Fullseye 1.3.0 から 1.3.4 では Rust/C コアを配布しません。コアは未公開で、後の版で
 `fullseye-core` として標準の依存にする予定です(1.3.1、1.3.2 の予定から移しました)。
 
 ## Purpose / 目的
@@ -122,11 +122,11 @@ CycloneDX `SBOM.cdx.json`, generated from Cargo metadata. The package license
 is Apache-2.0 and the dependency notices identify the Rust crates used by the
 extension.
 
-The `native` extra in 1.3.0 through 1.3.3 has an empty dependency list. The wheel uses the
+The `native` extra in 1.3.0 through 1.3.4 has an empty dependency list. The wheel uses the
 Python, SciPy and NumPy implementations for feature extraction, matching and filters.
 
 コアを配布する版では、Fullseye のインストール時に標準の依存としてコアを入れる予定です。
-1.3.0 から 1.3.3 の `native` extra の依存リストは空です。
+1.3.0 から 1.3.4 の `native` extra の依存リストは空です。
 
 ## Verification / 検証
 

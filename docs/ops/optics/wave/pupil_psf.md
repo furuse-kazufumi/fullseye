@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [optics_imaging, poc_wavefront_aberration_limits]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # pupil_psf — OPTICS `wave` op
@@ -35,7 +35,7 @@ from the grid centre normalised to ``1`` at the grid half-width (the Seidel
 defocus ``W20``; :func:`defocus_from_shift` converts an axial shift to it),
 and the PSF is the Fraunhofer intensity of the pupil function
 
-    ``PSF = | FFT{ pupil * exp(i 2 pi W) } |^2``
+    ``PSF = | FFT{ pupil * exp(-i 2 pi W) } |^2``
 
 on a zero-padded ``M x M`` grid, ``M = n * oversample`` (rounded up to
 even), centred on sample ``M//2`` and normalised to unit sum. The image
@@ -76,6 +76,11 @@ Ground truth it reproduces (measured, ``tests/test_optics.py``):
     while for the circle they are equal (a symmetric pupil cannot tell
     the sign). Rotating the W pupil by 90/180/270 degrees rotates the PSF
     the same way (checked, so the asymmetry is the pupil's, not the grid's).
+
+Orientation: rows and columns of the PSF run the same way as those of the
+pupil. With a detector beyond the focus (``defocus_waves > 0``) the light
+has crossed over, so the light through the upper half of the pupil lies in
+the lower half of the PSF; before the focus it lies on the same side.
 
 **Raises** ``ValueError``: *pupil* is not 2-D, not square, smaller than 2x2,
 over the size cap, complex, masked or non-finite; negative transmittance;

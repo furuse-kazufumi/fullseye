@@ -19,7 +19,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → 畸變係數 <code style="color:#22d3bf">k = (a - 0.5) * 1.5</code>(-0.75〜+0.75)。<code style="color:#22d3bf">k &lt; 0</code> 時點向中心靠攏(桶形),<code style="color:#22d3bf">k &gt; 0</code> 時</p>
 <p>向外擴展(枕形),a=0.5 時無變化。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> 未使用。</p>
-<p>半徑以影像長邊的一半正規化,因此在影像角落 <code style="color:#22d3bf">r</code> 約為 1,<code style="color:#22d3bf">k = ±0.75</code> 時角落的點會移動到 1.75 倍/0.25 倍。沒有反轉換(反轉 <code style="color:#22d3bf">k</code> 的正負號也不能嚴格還原)。用於在 contour 量測(<code style="color:#22d3bf">hx_fit_circle_contour</code> 等)中試驗鏡頭畸變的影響,或合成地擴充資料。</p>
+<p>半徑以影像長邊的一半正規化,因此在長邊端部的中央 <code style="color:#22d3bf">r</code> 約為 1(<code style="color:#22d3bf">k = ±0.75</code> 時為 1.75 倍/0.25 倍),在正方形影像的角落約為 1.41(2.5 倍/−0.5 倍)。<code style="color:#22d3bf">k &lt; 0</code> 時,<code style="color:#22d3bf">r = 1/sqrt(3|k|)</code>(a=0 時為 0.67)以外的點會向內折返,角落的點會越過中心到達另一側。若要避免折返,正方形影像請將 <code style="color:#22d3bf">a</code> 設為 0.39 以上。沒有反轉換(反轉 <code style="color:#22d3bf">k</code> 的正負號也不能嚴格還原)。用於在 contour 量測(<code style="color:#22d3bf">hx_fit_circle_contour</code> 等)中試驗鏡頭畸變的影響,或合成地擴充資料。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

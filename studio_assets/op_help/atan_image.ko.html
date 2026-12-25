@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/atan_image.inputs.jpg">atan_image: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p><code style="color:#22d3bf">arctan(x) / (π/2)</code>로 [0,1]을 [0,1]로 매핑하는 역탄젠트 LUT. 중심 부근(x≈0.5)에서 기울기가 최대이고, 양 끝에 가까워질수록 기울기가 완만해진다 —— <code style="color:#22d3bf">asin_image</code>와는 반대로 양 끝이 아니라 중간의 대비를 강조하는 S자 곡선이다. HALCON의 <code style="color:#22d3bf">atan_image</code>(Calculate the arctangent of an image.)의 대역.</p>
+<p><code style="color:#22d3bf">arctan(x) / (π/2)</code>로 [0,1]을 [0,0.5]로 사상하는 역탄젠트 LUT. 기울기는 x=0에서 최대(약 0.64)이고 x=1에 가까울수록 완만해진다(약 0.32) -- <code style="color:#22d3bf">asin_image</code>와 반대로 <b>어두운 쪽의 대비를 남기고 밝은 쪽을 압축하는</b> 곡선. HALCON의 <code style="color:#22d3bf">atan_image</code>(Calculate the arctangent of an image.)를 대신한다.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다. 기울기의 가파름을 바꾸는 조정점이 없는 고정 곡선.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_gray_arith">gallery2d_gray_arith 패밀리 가이드</a></p>

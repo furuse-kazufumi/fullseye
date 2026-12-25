@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_halcon_ext]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # hx_fit_rectangle2_contour — 2D `halcon_ext` op
@@ -35,13 +35,12 @@ version: 1.3.3  # fullseye lib version this note was generated for
 
 最小面積外接矩形を当て、そのアスペクト比(短辺/長辺)を返す(feature)。
 
-全 contour の点をまとめ、0°〜84° を 6° 刻みで回転させたときの軸並行外接矩形の面積が最小になる角度を探し、
-その矩形の短辺/長辺を ``np.float64`` で返す(``hx_smallest_rect2_xld`` と同じ探索)。
+全 contour の点をまとめ、面積が最小の外接矩形(向きは自由、凸包の辺の向きから厳密に求める)の
+短辺/長辺を ``np.float64`` で返す(``hx_smallest_rect2_xld`` と同じ矩形)。
 
 - ``a``, ``b`` は未使用。
 - 点が 3 個未満なら 0.0。長辺が 1e-9 未満(全点一致)でも 0.0。
 
-角度は 15 通りの離散探索なので、真の最小面積矩形とは最大 3° ずれる(細長い形ほどアスペクト比への影響は小さい)。
 矩形の中心・角度・辺長は返さない。1 に近いほど正方形、0 に近いほど細長い。回転を伴わない外接矩形の面積比は
 ``hx_smallest_rect1_xld``、region 版(回転キャリパー)は ``r2_smallest_rectangle2``。
 

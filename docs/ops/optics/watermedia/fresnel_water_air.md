@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_water_inspection_images, poc_water_transparent_media]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # fresnel_water_air — OPTICS `watermedia` op
@@ -29,7 +29,8 @@ is given. The amplitude coefficients are ``r_s = (n1 cos i - n2 cos t) / (n1 cos
 from the transmitted amplitude, ``T = n2 cos t / (n1 cos i) |t|^2``, so ``R + T = 1`` is a check and not a definition.
 Beyond the critical angle (water to air) the light is totally reflected: ``R = 1``, ``T = 0``, ``tir`` is True and the
 refracted angle is NaN. The table has ``R``, ``T`` (for ``polarization``: ``s``, ``p`` or their mean ``unpolarized``),
-``R_s``, ``R_p``, ``T_s``, ``T_p``, ``theta_t_deg``, ``tir``, ``n_water``, ``brewster_deg`` (``atan n``) and
+``R_s``, ``R_p``, ``T_s``, ``T_p``, ``theta_t_deg``, ``tir``, ``n_water``, ``brewster_deg`` (``atan(n2 / n1)``, seen from
+the side the light comes from: ``atan n`` from the air, ``atan(1/n)`` from the water) and
 ``critical_deg`` (``asin(1/n)``).
 
 ## ファミリ共通の入力契約(fail-closed)

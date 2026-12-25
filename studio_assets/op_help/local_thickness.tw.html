@@ -19,6 +19,8 @@
 <p>圓的開運算中存活。實作很直接：用距離轉換求出內切圓半徑，再依半徑由大到小把該圓覆蓋的範圍寫入。</p>
 <p><b>適用條件</b>：(1) 前景由單一閾值決定，因此存在照明不均時，厚度會因位置而偏差 —— 請先用 <code style="color:#22d3bf">local_threshold</code> 等進行平坦化。(2) 比上限 <code style="color:#22d3bf">a</code> 更粗的結構 <b>會在上限處飽和</b>(是否飽和可從輸出最大值是否貼在 1.0 判斷)。</p>
 <p style="margin:2px 0 2px 12px">(3) 這是以像素為單位的量，因此直徑低於 3 像素時量化步長會超過 30%。</p>
+<p style="margin:2px 0 2px 12px">(4) 數值以 2 像素為步長(半徑為整數),<b>奇數寬度的帶會偏粗 1 像素</b>(寬 1 → 2、3 → 4、9 → 10)。</p>
+<p>偶數寬度正確(4 → 4)。</p>
 <p><b>用途</b>：鑄件氣孔、發泡體的孔徑分布，粉體的粒徑，薄壁部位的偵測，纖維的粗細。3-D 版是 <code style="color:#22d3bf">ops3d</code> 中的 <code style="color:#22d3bf">vol_wall_thickness</code>。HALCON 中沒有對應的單一 op。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology 族使用指南</a></p>

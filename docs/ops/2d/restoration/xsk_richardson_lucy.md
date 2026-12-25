@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_smoothing_rank]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.3  # fullseye lib version this note was generated for
+version: 1.3.4  # fullseye lib version this note was generated for
 ---
 
 # xsk_richardson_lucy — 2D `restoration` op
@@ -43,7 +43,8 @@ Richardson-Lucy デコンボリューション。ぼけを 3x3 の平均カー�
 固定の 3x3 box を仮定するため、真の劣化過程と一致しない画像では改善が限定的、
 または悪化することがある。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
+画像の外は端の画素を折り返して埋める。skimage は 0 で埋めるので、1.3.3 までは
+端に明暗の縞が出ていた。
 
 **同じ処理の別実装(実測、`docs/IMPL_DIFFERENTIAL.md`)**: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は `iv_richardson_lucy` 0.89。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。
 
