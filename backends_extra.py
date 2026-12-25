@@ -57,6 +57,28 @@ def _richardson_lucy(restoration, v, num_iter):
     return np.clip(y[m:-m, m:-m], 0, 1)
 
 
+def _count_doh(feature, x, max_sigma, threshold):
+    """Number of ``feature.blob_doh`` blobs of a picture mirrored at its border, centres inside the picture only.
+
+    skimage takes the outside as black, so the edge of a bright picture was itself a blob. A blob on the border and its
+    mirror image overlap, and skimage keeps one of the two, whichever comes first: if that is the one outside, it is
+    counted for the one inside."""
+    m = int(np.ceil(3.0 * max_sigma))
+    bl = np.asarray(feature.blob_doh(np.pad(x, m, mode="symmetric"), max_sigma=max_sigma, threshold=threshold),
+                    np.float64).reshape(-1, 3)
+    size = np.array(x.shape, np.float64)
+    yx, reach = bl[:, :2] - m, bl[:, 2] * np.sqrt(2.0)
+    fold = np.where(yx < 0, -1.0 - yx, np.where(yx > size - 1, 2.0 * size - 1.0 - yx, yx))
+    out = np.abs(fold - yx).max(axis=1) > 0
+    inside = yx[~out]
+    n = len(inside)
+    for p in fold[out & (np.abs(fold - yx).max(axis=1) < 2.0 * reach)]:       # overlaps its own mirror image
+        if not (np.abs(inside - p).max(axis=1) <= 1.0).any():
+            inside = np.vstack([inside, p])
+            n += 1
+    return n
+
+
 #: lambda で定義された op の説明(lambda に docstring は書けないため)。
 #: ops.py の登録ループが fn.__doc__ が無い op について ここから Op.doc に積む。
 #: キーは op 名。
@@ -147,10 +169,14 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                 0.02〜0.17 を当てていたので、``xsk_blob_doh`` はどの設定でも 0 個だった
                 (σ=3〜6 のガウス斑点 5 個を skimage の既定は 5 個と数える)。3 手法は速度・精度が異なる(LoG が最も正確
                 だが遅く、DoH はエッジに強い一方、小さいブロブを苦手とする、等)。
+                DoH では画像の端を折り返してから検出し、中心が画像の中にあるものだけを数える
+                (skimage は外を 0 とみなすので、1.3.3 までは一様に明るい画像でも四隅などを数えていた)。
                 """
                 x = np.clip(np.asarray(v, np.float64), 0, 1)
                 f = {"log": feature.blob_log, "dog": feature.blob_dog, "doh": feature.blob_doh}[kind]
                 thr = (0.001 * 100.0 ** float(b)) if kind == "doh" else (0.02 + 0.15 * b)
+                if kind == "doh":
+                    return np.float64(_count_doh(feature, x, 5 + 20 * a, thr))
                 bl = f(x, max_sigma=5 + 20 * a, threshold=thr)
                 return np.float64(len(bl))
             return fn

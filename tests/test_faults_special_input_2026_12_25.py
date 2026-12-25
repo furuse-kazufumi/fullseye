@@ -206,3 +206,30 @@ def test_move_region_moves_by_the_stated_number_of_pixels(a, want):
 def test_rectangle1_domain_has_the_stated_number_of_rows(a, want):
     y = np.asarray(api.apply(np.zeros((100, 100)), "hx_rectangle1_domain", a, a, on_error="raise"))
     assert (int(y.any(1).sum()), int(y.any(0).sum())) == (want, want)
+
+
+# --- xsk_blob_doh: the edge of the picture is not a blob ---------------------------------------------------- #
+@pytest.mark.parametrize("a", [0.0, 0.5])
+@pytest.mark.parametrize("c", [0.3, 0.7, 1.0])
+def test_a_uniform_picture_has_no_blobs(a, c):
+    pytest.importorskip("skimage")
+    for shape in ((40, 50), (64, 64), (41, 61)):
+        assert float(api.apply(np.full(shape, c), "xsk_blob_doh", a, 0.5, on_error="raise")) == 0.0
+
+
+@pytest.mark.parametrize("ground", [0.0, 0.4])
+def test_five_spots_are_five_blobs_on_any_ground(ground):
+    pytest.importorskip("skimage")
+    r, c = np.mgrid[:120, :160]
+    x = np.full((120, 160), ground)
+    for y0, x0 in ((30, 30), (30, 120), (90, 40), (85, 125), (60, 80)):
+        x = x + 0.5 * np.exp(-((r - y0) ** 2 + (c - x0) ** 2) / (2 * 4.0 ** 2))
+    assert float(api.apply(x, "xsk_blob_doh", 0.5, 0.2, on_error="raise")) == 5.0
+
+
+@pytest.mark.parametrize("centre", [(2, 40), (77, 40), (40, 1), (0, 0), (40, 78)])
+def test_a_spot_on_the_border_is_one_blob(centre):
+    pytest.importorskip("skimage")
+    r, c = np.mgrid[:80, :80]
+    x = 0.4 + 0.5 * np.exp(-((r - centre[0]) ** 2 + (c - centre[1]) ** 2) / (2 * 4.0 ** 2))
+    assert float(api.apply(x, "xsk_blob_doh", 0.5, 0.2, on_error="raise")) == 1.0
