@@ -2537,7 +2537,7 @@ _CHANNEL_UNSAFE_REGION_OPS = frozenset((
 #
 # 1.3.x では**警告だけ**。1.3.2 で動いた呼び出しを止めないため、`on_error="raise"` でも
 # 数値をそのまま返す。拒否するのは `extra_checks="on"` だけ。結果は本物なので、劣化台帳には
-# 載せない(`backend_safe.notice`)。MCP の degraded / escalate も 1.3.2 と同じ。
+# 載せない(`backend_safe._notice`)。MCP の degraded / escalate も 1.3.2 と同じ。
 _CHANNEL_WARN_ONLY_OPS = frozenset((
     # ---- image ----
     # 1.3.3: 近傍・連結成分・立体の処理が隣の色へ届く(出力は (H,W,C) のまま)。
@@ -2811,7 +2811,7 @@ def _guard_input(v, op, policy):
         raise err
     if warn_only:
         # 結果は本物なので劣化台帳には載せない。 / The result is real, so this is not a fallback.
-        _bs.notice(op.name, str(err))
+        _bs._notice(op.name, str(err))
         return
     # 色軸の警告は専用の枠: 型変換や本当の劣化の 1 回きりの警告を使い切らない(逆も同じ)。
     _bs.record(op.name, err, op.out_sort, source="input",

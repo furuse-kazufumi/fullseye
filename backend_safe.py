@@ -147,7 +147,7 @@ _EVENT_MAX = 256
 _EVENTS = deque(maxlen=_EVENT_MAX)  # bounded ring, oldest first (O(1) append, drops the oldest)
 _COUNTS: dict = {}                  # name -> number of fallbacks since clear
 _WARNED: set = set()                # names that already emitted their one warning
-_NOTICED: set = set()               # names that already emitted their one notice (see ``notice``)
+_NOTICED: set = set()               # names that already emitted their one notice (see ``_notice``)
 _SEQ = 0                            # monotonically increasing event counter (never reset)
 _DROPPED = 0                        # events evicted from the ring since the last clear (N158)
 _TL = threading.local()             # .op = name the facade is currently running
@@ -272,7 +272,7 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict
     return ev
 
 
-def notice(name, text) -> None:
+def _notice(name, text) -> None:
     """Warn once per *name* about an input whose result is NOT a fallback.
 
     Nothing goes into the ledger: ``fallbacks()``, ``events_since`` and everything that
