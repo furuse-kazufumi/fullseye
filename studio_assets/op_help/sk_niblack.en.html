@@ -11,7 +11,7 @@
 <p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_niblack.inputs.jpg">sk_niblack: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Niblack&#x27;s local adaptive thresholding. Like Sauvola, it determines the threshold from the local mean and standard deviation, but with a simpler (classic) way of setting the coefficients, and tends to judge the foreground more broadly than Sauvola (i.e. more prone to picking up noise).</p>
 <p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">var_threshold</code> (an approximation). The implementation is <code style="color:#22d3bf">v &gt; filters.threshold_niblack(v, window_size=2*int(a*6)+3)</code> —— a sweeps the local window size over 3–15 (odd). b is unused. Intended to be placed side by side with sk_sauvola, with the same input and the same sweep of a, to compare the results.</p>

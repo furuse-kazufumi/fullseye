@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/canny.b.jpg">canny: knob b को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/canny.inputs.jpg">canny: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>सरल Canny जैसा edge detection (region लौटाता है)। इसे HALCON के <code style="color:#22d3bf">edges_image</code> (Extract edges using Deriche, Lanser, Shen, or Canny filters.) से जोड़ा गया है, लेकिन यह non-maximum suppression और hysteresis thresholding नहीं करने वाला सरल संस्करण है (सन्निकटन)।</p>
 <p><code style="color:#22d3bf">a</code> पूर्व-smoothing के Gaussian σ को <code style="color:#22d3bf">0.5〜2.0</code> पर, और <code style="color:#22d3bf">b</code> threshold को <code style="color:#22d3bf">0.1〜0.6</code> पर sweep करता है। यह केवल Gaussian से धुंधली की गई image पर Sobel gradient magnitude लगाता है और normalised मान को <code style="color:#22d3bf">b</code> से binarise करता है —— मूल Canny जैसी thinning (1 pixel चौड़ाई तक सिमटना) नहीं है, इसलिए edges असली Canny से मोटे होते हैं और कई pixels में फैले रहते हैं।</p>

@@ -11,7 +11,7 @@
 <p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_niblack.inputs.jpg">sk_niblack: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
+<p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Niblacks lokal adaptive Schwellenwertbildung. Wie bei Sauvola wird der Schwellenwert aus lokalem Mittelwert und Standardabweichung bestimmt, jedoch mit einer einfacheren (klassischen) Art der Koeffizientenwahl, und neigt dazu, den Vordergrund großzügiger zu bewerten als Sauvola (d.h. anfälliger für Rauschen).</p>
 <p>Entspricht HALCONs <code style="color:#22d3bf">var_threshold</code> (Näherung). Die Implementierung ist <code style="color:#22d3bf">v &gt; filters.threshold_niblack(v, window_size=2*int(a*6)+3)</code> —— a variiert die lokale Fenstergröße über 3–15 (ungerade). b wird nicht verwendet. Gedacht dafür, es mit derselben Eingabe und derselben Variation von a neben sk_sauvola zu stellen und die Ergebnisse zu vergleichen.</p>

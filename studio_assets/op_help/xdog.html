@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xdog.b.jpg">xdog: つまみ b を振った図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xdog.inputs.jpg">xdog: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
+<p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>XDoG(拡張ガウス差分、Winnemoller・Kyprianidis・Olsen 2012)による線画・墨絵調のスタイライズ。</p>
 <p><code style="color:#22d3bf">D = G_sigma - tau * G_(k sigma)</code> を作り(<code style="color:#22d3bf">G</code> はガウシアンのぼかし)、ソフト閾値 <code style="color:#22d3bf">T(u) = 1 (u &gt;= eps)、1 + tanh(phi (u - eps)) (u &lt; eps)</code> を通す。出力は <code style="color:#22d3bf">0〜1</code> で、紙の白(1)の上に、縁の暗い側だけが黒(0)に沈む。<code style="color:#22d3bf">tau = 1</code> なら <code style="color:#22d3bf">D</code> は通常の DoG、<code style="color:#22d3bf">phi</code> を無限大にすると閾値は <code style="color:#22d3bf">D &gt;= eps</code> の二値(DoG の符号)になる。</p>

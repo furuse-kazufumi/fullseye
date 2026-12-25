@@ -10,7 +10,7 @@
 <p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xwt_lf_reconstruct.inputs.jpg">xwt_lf_reconstruct: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Low-frequency reconstruction image। <code style="color:#22d3bf">db2</code> से decompose करके सभी detail coefficients को 0 करता है और केवल approximation component से inverse transform से फिर से बनाता है —— Gaussian blur के करीब, multi-level wavelet से smooth की गई image बनती है।</p>
 <p><code style="color:#22d3bf">a</code> decomposition levels की संख्या (<code style="color:#22d3bf">1+int(a*3)</code> से 1–4 levels) sweep करता है —— जितने अधिक levels, blur उतना तेज़। <code style="color:#22d3bf">b</code> उपयोग नहीं होता। आउटपुट को [0,1] में clip किया जाता है।</p>

@@ -10,7 +10,7 @@
 <p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_wavelet.inputs.jpg">sk_wavelet: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>通过小波变换进行去噪。将图像分解到小波域，以 BayesShrink 准则的阈值处理去除较小(=可视为噪声)的系数，然后进行逆变换。</p>
 <p>HALCON 中没有直接对应的算子。实现为将 <code style="color:#22d3bf">restoration.denoise_wavelet(v)</code> 直接 clip 到 <code style="color:#22d3bf">[0,1]</code>，阈值和小波基全部交给 skimage 的默认值 —— a、b 未使用(没有调节点，适用于只想先用最成熟的设置去掉噪声的场合)。</p>

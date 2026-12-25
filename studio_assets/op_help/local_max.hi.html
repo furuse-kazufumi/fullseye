@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/local_max.b.jpg">local_max: knob b को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/local_max.inputs.jpg">local_max: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Local maxima detection। केवल उन pixels को foreground मानता है जहाँ <code style="color:#22d3bf">x</code> window (<code style="color:#22d3bf">_k(a)</code>) के अधिकतम मान के बराबर है और <code style="color:#22d3bf">x &gt; 0.3+0.4*b</code> भी पूरा होता है ―― ध्यान दें कि समतल पठार जैसे regions में कई पड़ोसी pixels एक साथ &quot;maximum&quot; के रूप में बचे रहते हैं (केवल असली अकेले peak points बचने की गारंटी नहीं है)। HALCON के <code style="color:#22d3bf">local_max</code> (Detect all local maxima in an image.) के समकक्ष है।</p>
 <p><code style="color:#22d3bf">a</code> window size को, और <code style="color:#22d3bf">b</code> luminance के निचले threshold को sweep करता है। दोनों उपयोग होते हैं।</p>

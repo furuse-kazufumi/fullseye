@@ -11,7 +11,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hysteresis_threshold.inputs.jpg">hysteresis_threshold: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>히스테리시스 임계값 처리(<code style="color:#22d3bf">skimage.filters.apply_hysteresis_threshold</code>). 낮은 임계값(<code style="color:#22d3bf">0.2+0.3*a</code>)을 넘은 화소 중, 높은 임계값(<code style="color:#22d3bf">0.5+0.3*b</code>)을 넘은 화소와 연결된 것만 전경으로 남긴다 —— Canny 에지 검출의 후처리로도 사용되는, 끊기기 어려운 에지 추출 기법이다. HALCON의 <code style="color:#22d3bf">hysteresis_threshold</code>(Perform a hysteresis threshold operation on an image.)에 해당한다.</p>
 <p><code style="color:#22d3bf">a</code>가 낮은 임계값을, <code style="color:#22d3bf">b</code>가 높은 임계값을 바꾼다. 둘 다 사용된다.</p>

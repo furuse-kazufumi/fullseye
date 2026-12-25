@@ -11,7 +11,7 @@
 <p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hysteresis_threshold.inputs.jpg">hysteresis_threshold: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>遲滯閾值處理(<code style="color:#22d3bf">skimage.filters.apply_hysteresis_threshold</code>)。在超過低閾值(<code style="color:#22d3bf">0.2+0.3*a</code>)的像素中,只保留與超過高閾值(<code style="color:#22d3bf">0.5+0.3*b</code>)的像素相連的部分作為前景——是也常作為Canny邊緣偵測後處理使用的、不易斷裂的邊緣擷取方法。相當於HALCON的<code style="color:#22d3bf">hysteresis_threshold</code>(Perform a hysteresis threshold operation on an image.)。</p>
 <p><code style="color:#22d3bf">a</code> 調整低閾值，<code style="color:#22d3bf">b</code> 調整高閾值。兩者都使用。</p>

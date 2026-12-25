@@ -11,7 +11,7 @@
 <p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/var_threshold.inputs.jpg">var_threshold: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>Sauvola局部自適應二值化(<code style="color:#22d3bf">skimage.filters.threshold_sauvola</code>,視窗大小為<code style="color:#22d3bf">2*int(a*6)+3</code>)。由於同時利用局部平均值與局部標準差來決定閾值,因此比<code style="color:#22d3bf">dyn_threshold</code>更能應對照明不均或低對比度的文件。相當於HALCON<code style="color:#22d3bf">var_threshold</code>(Threshold an image by local mean and standard deviation analysis.)的近似(公式化的構想相似,但Sauvola的公式與HALCON的公式係數不同——數值結果並不相同)。</p>
 <p><code style="color:#22d3bf">a</code> 調整局部視窗的大小。<code style="color:#22d3bf">b</code> 未使用(Sauvola 的 k、r 固定為 skimage 的預設值)。</p>

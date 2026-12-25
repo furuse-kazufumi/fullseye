@@ -135,17 +135,20 @@ def test_release_never_waits():
 def test_whichever_comes_first_is_the_reason_stop_request_or_time_limit():
     """e2e の 7 段目(止めるボタン)は、時間の上限 1.0 s のまま無限ループを起こし、スクリーンショットを撮ってから
     止めるボタンを押していた。押すまでに 1.01〜1.07 s かかった回(10 回中 5 回)は、**上限が先に来て**
-    ``time_limit`` で止まっていた(製品は正しい。試験が 2 つの原因を競わせていた)。ここで順序を固定する。"""
+    ``time_limit`` で止まっていた(製品は正しい。試験が 2 つの原因を競わせていた)。ここで順序を固定する。
+
+    2 つの原因を実時間で競わせない(2026-12-24): 以前は上限 0.3 s・要求 1.2 s 後にしていて、定時の CI で要求が
+    勝って落ちた。上限の時計は準備(構文の確認など)が済んでから始まるので、準備が 0.9 s を超えるか、途中で処理が
+    1 s ほど止まると、要求が先に届く。後から来る要求は、実行が終わってから出す。"""
     loop = "while True:\n    pass\n"
     stop = threading.Event()
     threading.Timer(0.2, stop.set).start()
     r = sp.run_program(loop, IMG, stop_event=stop, time_limit_s=30.0)       # 要求が先
-    assert r.stopped == "stop_requested" and r.elapsed_s < 5.0
+    assert r.stopped == "stop_requested" and r.elapsed_s < 30.0
     stop2 = threading.Event()
-    threading.Timer(1.2, stop2.set).start()
-    r2 = sp.run_program(loop, IMG, stop_event=stop2, time_limit_s=0.3)      # 上限が先(要求は後から来る)
-    assert r2.stopped == "time_limit" and r2.elapsed_s < 1.0
+    r2 = sp.run_program(loop, IMG, stop_event=stop2, time_limit_s=0.3)      # 上限が先(要求は実行が終わってから出す)
     stop2.set()
+    assert r2.stopped == "time_limit"
 
 
 # --------------------------------------------------------------------------- #

@@ -10,7 +10,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xwt_visushrink.inputs.jpg">xwt_visushrink: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>VisuShrink 방식의 웨이블릿 노이즈 제거. <code style="color:#22d3bf">db4</code>로 2단계 분해하고, 각 단계의 상세 계수에 소프트 임계값 처리를 적용한 뒤 역변환으로 재구성한다(VisuShrink는 원래 이 임계값을 노이즈 양으로부터 자동 결정하는 기법이지만, 여기서는 <code style="color:#22d3bf">a</code>로 직접 지정하는 간략판이다).</p>
 <p><code style="color:#22d3bf">a</code>는 임계값(<code style="color:#22d3bf">0.05+0.5*a</code>로 0.05~0.55)을 바꾼다 —— 클수록 강하게 평활화되어 디테일이 사라진다. <code style="color:#22d3bf">b</code>는 사용하지 않는다. 출력은 원래 영상 크기로 잘라내고 [0,1]로 클립.</p>

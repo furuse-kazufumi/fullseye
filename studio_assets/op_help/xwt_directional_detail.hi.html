@@ -10,7 +10,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xwt_directional_detail.b.jpg">xwt_directional_detail: knob b को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xwt_directional_detail.inputs.jpg">xwt_directional_detail: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>दिशा के अनुसार edge detection। 1 स्तर के <code style="color:#22d3bf">db2</code> decomposition से horizontal (cH), vertical (cV), diagonal (cD) में से कोई 1 detail subband चुनकर, absolute value normalise करके मूल resolution तक block बड़ा करके (<code style="color:#22d3bf">kron</code> से 2x2 copy) लौटाता है।</p>
 <p><code style="color:#22d3bf">b</code> चुनता है कि कौन सी दिशा देखनी है (<code style="color:#22d3bf">min(2,int(b*3))</code> से cH→cV→cD में से 3 विकल्प)। <code style="color:#22d3bf">a</code> उपयोग नहीं होता। ध्यान दें कि subband का resolution मूल image का आधा है, इसलिए इसे blocky ढंग से बड़ा किया जाता है (smooth upscale नहीं)।</p>

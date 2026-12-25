@@ -10,7 +10,7 @@
 <p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_area_opening.inputs.jpg">sk_area_opening: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Area opening। सामान्य morphological opening जहाँ structuring element के shape के आधार पर छोटे चमकीले हिस्से काटता है, वहीं यह केवल क्षेत्रफल (connected pixels की संख्या) से तय करता है और दिए गए क्षेत्रफल से छोटे चमकीले connected components मिटा देता है —— shape की परवाह किए बिना &quot;छोटी&quot; चीज़ें हटा सकता है।</p>
 <p>HALCON में कोई सीधा समकक्ष नहीं है। Implementation <code style="color:#22d3bf">morphology.area_opening(v, area_threshold=int(16+a*100))</code> है —— a क्षेत्रफल threshold को 16–116 pixels पर sweep करता है। b उपयोग नहीं होता। connectivity default 1 (4-पड़ोस) पर रहती है।</p>

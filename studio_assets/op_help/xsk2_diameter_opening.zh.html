@@ -10,7 +10,7 @@
 <p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk2_diameter_opening.inputs.jpg">xsk2_diameter_opening: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>直径开运算（面积开运算的直径版本，用于去除微小的亮结构）。调用 <code style="color:#22d3bf">skimage.morphology.diameter_opening</code>。</p>
 <p>a 调节直径阈值（<code style="color:#22d3bf">4 + int(a*30)</code>，范围 4~34）。将直径小于该值的明亮连通分量压平。b 未使用。</p>

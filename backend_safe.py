@@ -147,6 +147,7 @@ _EVENT_MAX = 256
 _EVENTS = deque(maxlen=_EVENT_MAX)  # bounded ring, oldest first (O(1) append, drops the oldest)
 _COUNTS: dict = {}                  # name -> number of fallbacks since clear
 _WARNED: set = set()                # names that already emitted their one warning
+_NOTICED: set = set()               # names that already emitted their one notice (see ``notice``)
 _SEQ = 0                            # monotonically increasing event counter (never reset)
 _DROPPED = 0                        # events evicted from the ring since the last clear (N158)
 _TL = threading.local()             # .op = name the facade is currently running
@@ -224,7 +225,7 @@ def current_op(name):
         _TL.op = prev
 
 
-def record(name, exc, out_sort=None, source: str = "op") -> dict:
+def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict:
     """Append one fallback event to the ledger and emit the once-per-name warning.
 
     *name* may be None: then the op the facade is currently running (``current_op``)
@@ -232,7 +233,8 @@ def record(name, exc, out_sort=None, source: str = "op") -> dict:
     raised), ``"gpu"`` (an accelerated path failed and the CPU op ran instead),
     ``"import"`` (a whole backend module failed to import at registry build),
     ``"input"`` (the facade was handed an array that does not match the op's
-    declared input sort).
+    declared input sort).  *slot* gives a kind of event its own once-per-name warning,
+    so that it neither hides nor is hidden by the warning of another kind.
     """
     global _SEQ
     key = str(name if name is not None else getattr(_TL, "op", None) or "?")
@@ -248,9 +250,10 @@ def record(name, exc, out_sort=None, source: str = "op") -> dict:
             _DROPPED += 1
         _EVENTS.append(ev)
         _COUNTS[key] = _COUNTS.get(key, 0) + 1
-        first = key not in _WARNED
+        once = (key, slot) if slot else key
+        first = once not in _WARNED
         if first:
-            _WARNED.add(key)
+            _WARNED.add(once)
     if first and _WARN_ONCE and not getattr(_TL, "quiet", False):
         if _is_dtype_conversion(ev["error"]):
             # ★2026-11-11(外部ユーザー指摘): uint8 を渡す(最も普通の入力)だけで「degraded to a fallback」と
@@ -267,6 +270,23 @@ def record(name, exc, out_sort=None, source: str = "op") -> dict:
                           "pass on_error='raise'." % (key, source, ev["error"]),
                           FullseyeFallbackWarning, stacklevel=3)
     return ev
+
+
+def notice(name, text) -> None:
+    """Warn once per *name* about an input whose result is NOT a fallback.
+
+    Nothing goes into the ledger: ``fallbacks()``, ``events_since`` and everything that
+    reads them (MCP ``degraded`` / ``escalate``, the Studio FALLBACK mark, the stage cache)
+    mean "the op did not compute its answer", which is not the case here. The warning has
+    its own once-per-name slot, so it never uses up the one of :func:`record`.
+    ``FULLSEYE_QUIET_FALLBACK`` silences it; ``clear_fallbacks(reset_warnings=True)`` re-arms it.
+    """
+    key = str(name)
+    with _LEDGER_LOCK:
+        first = key not in _NOTICED
+        _NOTICED.add(key)
+    if first and _WARN_ONCE:
+        warnings.warn("fullseye: %r: %s" % (key, text), FullseyeFallbackWarning, stacklevel=3)
 
 
 def _is_dtype_conversion(error) -> bool:
@@ -322,6 +342,7 @@ def clear_fallbacks(reset_warnings: bool = False) -> None:
         _DROPPED = 0
         if reset_warnings:
             _WARNED.clear()
+            _NOTICED.clear()
 
 
 def mark() -> int:

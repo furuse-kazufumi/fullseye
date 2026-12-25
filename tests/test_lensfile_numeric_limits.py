@@ -103,3 +103,19 @@ def test_an_ordinary_number_is_still_written_out():
     lines[i] = "  PARM 12 0.1"
     with pytest.raises(ValueError, match=r"even-asphere PARM parameter\(s\) \[12\] outside 1\.\.9 \(line %d\)" % (i + 1)):
         LF.lens_file_read("\n".join(lines))
+
+
+@pytest.mark.parametrize("value", ["1e155", "5.0", "-3.0"])
+def test_a_refused_stop_size_names_the_surface_in_front_that_caused_it(value):
+    """絞りの大きさは前の面でも決まる / The size of the stop follows from the surfaces in front of it."""
+    lines = _lines("triplet_catalog.zmx")
+    curved = [i for i, x in enumerate(lines) if x.split()[:1] == ["CURV"] and float(x.split()[1]) != 0.0]
+    stop = _stop_curvature(lines)
+    i = curved[0]
+    assert i < stop
+    lines[i] = "  CURV " + value
+    text = "\n".join(lines)
+    expected = r"\(CURV line %d in front of the stop, CURV line %d, system aperture: ENPD\)" % (i + 1, stop + 1)
+    with pytest.raises(ValueError, match=expected):
+        LF.lens_file_read(text)
+    assert "CURV line %d in front of the stop" % (i + 1) in LF.lens_file_report(text)["error"]

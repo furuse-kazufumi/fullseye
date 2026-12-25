@@ -380,3 +380,15 @@ def test_monte_carlo_histogram_bins_is_exact_and_validated():
     assert len(b["criteria"]["efl"]["histogram"]["counts"]) == 8
     with pytest.raises(ValueError, match="histogram_bins"):
         LT.tolerance_monte_carlo(system, table, criteria, trials=1, histogram_bins=0)
+
+
+def test_compensator_bounds_that_no_value_meets_are_refused():
+    system = _two_elements()
+    table, criteria = LT.tolerance_table(system), LT.tolerance_criteria(efl={})
+    comp = LT.tolerance_compensators(["t1", "t2"], criterion="efl", bounds={"t1": [2.0, 1.0]})
+    reason = "compensator bounds for 't1' have no feasible values"
+    result = LT.tolerance_monte_carlo(system, table, criteria, compensators=comp, trials=5, seed=0)
+    assert result["failed_trials"] == result["trials"] == 5
+    assert result["failure_reasons"] == {reason: 5}
+    with pytest.raises(ValueError, match=reason):
+        LT.tolerance_sensitivity(system, table, criteria, compensators=comp)

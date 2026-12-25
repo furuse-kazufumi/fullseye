@@ -104,7 +104,9 @@ L10N = {
                            "新しい実装ではない(台帳は {lfirst} から在ったが索引の外だった)。"),
         ledger_families_recount=("型付き台帳の族の数は、{carried} の {n_carried} と {folders} の {n_folders} が実際の"
                                  "台帳の数と合っていなかった。前者は前の版の値の写し、後者は 2-D を含むヘルプの分類の数"
-                                 "だった。{ver} からは台帳の数 {new} を書く({since} から {new} のまま変わっていない)。"),
+                                 "だった。{ver} からは台帳の数 {new} を書く({trend})。"),
+        ledger_families_same="{since} から {new} のまま変わっていない",
+        ledger_families_grown="{since} から前の版まで {was}、{ver} で {more} つ増えた",
     ),
     "en": dict(
         title="How it is checked",
@@ -154,8 +156,9 @@ L10N = {
         ledger_families_recount=("The number of typed-ledger families recorded for {carried} ({n_carried}) and for "
                                  "{folders} ({n_folders}) did not match the number of ledgers: the first was carried "
                                  "over from an earlier version, the second counted the help categories, which include "
-                                 "2-D. From {ver} the column gives the number of ledgers, {new}; it has been {new} "
-                                 "since {since}."),
+                                 "2-D. From {ver} the column gives the number of ledgers, {new}; {trend}."),
+        ledger_families_same="it has been {new} since {since}",
+        ledger_families_grown="it was {was} from {since} to the version before, and {ver} adds {more}",
     ),
     "zh": dict(
         title="如何验证",
@@ -394,9 +397,12 @@ def _note(t: dict, history: dict, ch: dict) -> str:
             else:
                 runs.append([r["version"], r["version"], r["ledger_families"]])
         carried, folders = ("%s–%s" % (a, b) for a, b, _ in runs)
+        new, was = cur["ledger_families"], ch.get("was", cur["ledger_families"])
+        trend = t["ledger_families_same" if was == new else "ledger_families_grown"].format(
+            ver=cur["version"], new=new, was=was, more=new - was, since=ch["since"])
         return t["ledger_families_recount"].format(
             carried=carried, n_carried=runs[0][2], folders=folders, n_folders=runs[1][2],
-            ver=cur["version"], new=cur["ledger_families"], since=ch["since"])
+            ver=cur["version"], new=new, trend=trend)
     raise ValueError("未知の注記の種類: %r" % ch["kind"])
 
 

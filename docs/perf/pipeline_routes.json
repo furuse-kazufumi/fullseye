@@ -21283,6 +21283,127 @@
   },
   {
    "after": {
+    "n_gpu_stages": 1,
+    "n_switches": 1,
+    "n_transfers": 1,
+    "stages": [
+     {
+      "on": "gpu",
+      "op": "gaussian",
+      "path": "accel",
+      "reason": null
+     },
+     {
+      "on": "cpu",
+      "op": "show_image",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "threshold_sub_pix",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "fit_circle_xld",
+      "path": "cpu",
+      "reason": "not_listed"
+     }
+    ],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "show_image",
+      "reason": "not_listed",
+      "to": "cpu"
+     }
+    ],
+    "type_breaks": [
+     {
+      "expected": null,
+      "got": "image",
+      "index": 1,
+      "op": "show_image",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": "contour",
+      "index": 3,
+      "op": "fit_circle_xld",
+      "reason": "unknown_op"
+     }
+    ]
+   },
+   "before": {
+    "n_gpu_stages": 1,
+    "n_switches": 1,
+    "n_transfers": 1,
+    "stages": [
+     {
+      "on": "gpu",
+      "op": "gaussian",
+      "path": "accel",
+      "reason": null
+     },
+     {
+      "on": "cpu",
+      "op": "show_image",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "threshold_sub_pix",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "fit_circle_xld",
+      "path": "cpu",
+      "reason": "not_listed"
+     }
+    ],
+    "switches": [
+     {
+      "at": 1,
+      "from": "accel",
+      "op": "show_image",
+      "reason": "not_listed",
+      "to": "cpu"
+     }
+    ],
+    "type_breaks": [
+     {
+      "expected": null,
+      "got": "image",
+      "index": 1,
+      "op": "show_image",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": "contour",
+      "index": 3,
+      "op": "fit_circle_xld",
+      "reason": "unknown_op"
+     }
+    ]
+   },
+   "recipe": "Show — see the smoothed picture in a window, then measure the bore in it",
+   "stages": [
+    "gaussian",
+    "show_image",
+    "threshold_sub_pix",
+    "fit_circle_xld"
+   ]
+  },
+  {
+   "after": {
     "n_gpu_stages": 3,
     "n_switches": 3,
     "n_transfers": 3,
@@ -22448,19 +22569,19 @@
  "summary": {
   "after": {
    "all_gpu_recipes": 30,
-   "gpu_stages": 197,
-   "recipes": 225,
-   "stages": 589,
-   "switches": 107,
-   "transfers": 128
+   "gpu_stages": 198,
+   "recipes": 226,
+   "stages": 593,
+   "switches": 108,
+   "transfers": 129
   },
   "before": {
    "all_gpu_recipes": 7,
-   "gpu_stages": 160,
-   "recipes": 225,
-   "stages": 589,
-   "switches": 138,
-   "transfers": 127
+   "gpu_stages": 161,
+   "recipes": 226,
+   "stages": 593,
+   "switches": 139,
+   "transfers": 128
   }
  }
 }

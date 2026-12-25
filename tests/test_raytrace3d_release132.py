@@ -294,3 +294,91 @@ def test_nc6_default_epi_example_and_system_with_no_splitter():
         0.04066488295327206, abs=1e-12, rel=0)
     with pytest.raises(ValueError, match="has no beamsplitter"):
         R3.noncoaxial_trace(lens, branch="reflect")
+
+
+_ASTIGMATIC = {"R": 80.0, "t": 5.0, "n": 1.5168, "ap": 12.0, "zernike_sag": (0.004, 0.0031)}
+_PLANE = {"R": math.inf, "t": None, "n": 1.0}
+_MIRROR = {"R": -400.0, "k": -1.0, "t": 60.0, "n": 1, "mirror": True, "ap": 40.0}
+
+
+@pytest.mark.parametrize("aim", ["paraxial", "stop"])
+@pytest.mark.parametrize("object_mm,field", [(math.inf, 1.5), (5000.0, 100.0)], ids=["infinity", "5m"])
+@pytest.mark.parametrize("rows,stop", [([_ASTIGMATIC, _PLANE], 0), ([_MIRROR, _ASTIGMATIC, _PLANE], 0),
+                                       ([_MIRROR, _ASTIGMATIC, _PLANE], 1)], ids=["lens", "mirror-stop", "lens-stop"])
+def test_converted_prescription_keeps_the_astigmatic_sag(rows, stop, object_mm, field, aim):
+    """鏡の後で局所の y が反転しても、非点の 2 項の向きは変わらない / Both terms keep their direction behind a mirror."""
+    source = RT.lens_system(rows, stop=stop, object_mm=object_mm, field=field, aim=aim)
+    want = RT.spot_stats(source, rings=6)
+    spot = R3.noncoaxial_spot(source, rings=6)
+    assert (spot["n_rays"], spot["n_vignetted"]) == (want["n_rays"], want["n_vignetted"])
+    assert spot["rms_radius"] == pytest.approx(want["rms_radius"], abs=1e-10, rel=0)
+    plain = [{key: value for key, value in row.items() if key != "zernike_sag"} for row in rows]
+    without = R3.noncoaxial_spot(RT.lens_system(plain, stop=stop, object_mm=object_mm, field=field, aim=aim), rings=6)
+    assert abs(without["rms_radius"] - spot["rms_radius"]) > 1e-3
+
+
+def test_an_astigmatic_paraboloid_has_the_ray_fan_of_its_sag():
+    """放物面鏡では横収差が非点の傾きだけから決まる / On a paraboloid the ray error follows from the slope of the term alone."""
+    a0, ap, focal = 1e-4, 20.0, 100.0
+    source = RT.lens_system([{"R": -2.0 * focal, "k": -1.0, "t": None, "n": 1, "mirror": True, "ap": ap,
+                              "zernike_sag": (a0, 0.0)}])
+    rays = R3.noncoaxial_trace(source, fields=0.0, rings=4)["fields"][0]
+    # 傾き 2 a0 x / ap^2 は反射光を 2 倍だけ振る / The slope 2 a0 x / ap^2 turns the reflected ray by twice as much.
+    error = 4.0 * a0 * focal / ap
+    assert np.abs(rays["image_xy"]).max() == pytest.approx(error, rel=0.03)
+
+
+@pytest.mark.parametrize("rows,stop,ap", [([_ASTIGMATIC, _PLANE], 0, 12.0), ([_MIRROR, _ASTIGMATIC, _PLANE], 1, 12.0)])
+def test_stop_aiming_works_on_a_surface_with_an_astigmatic_sag(rows, stop, ap):
+    bundle = RT.ray_bundle(RT.lens_system(rows, stop=stop, field=1.5, aim="stop"), rings=4)
+    assert bundle["valid"].all()
+    np.testing.assert_allclose(bundle["stop_xy"], ap * bundle["pupil"], atol=1e-10, rtol=0)
+
+
+@pytest.mark.parametrize("stop", [0, 1, 2])
+def test_a_start_near_the_lens_keeps_the_pupil_upright_behind_mirrors(monkeypatch, stop):
+    """上下非対称の瞳で、奇数枚の鏡の後の向きを確かめる / A pupil that is not symmetric shows the direction of y."""
+    rows = [_MIRROR | {"t": 150.0}, {"R": -120.0, "t": 60.0, "n": 1, "mirror": True, "ap": 12.0},
+            {"R": 80.0, "t": 5.0, "n": 1.5168, "ap": 30.0}, _PLANE]
+    source = RT.lens_system(rows, stop=stop, object_mm=2e5, field=3000.0, aim="stop",
+                            vignetting=[{"field": 3000.0, "vcy": 0.3, "vdy": -0.2}])
+    want = RT.ray_bundle(source, rings=6)
+    system = R3.noncoaxial_system(source)
+
+    def refuse(*args, **kwargs):
+        raise ValueError("real-ray aiming did not converge")
+
+    monkeypatch.setattr(RT, "_launch_pupil", refuse)
+    got = R3.noncoaxial_trace(system, rings=6)["fields"][0]
+    np.testing.assert_array_equal(got["valid"], want["valid"])
+    np.testing.assert_allclose(got["image_xy"], want["image_xy"], atol=1e-8, rtol=0)
+
+
+def test_the_refusal_of_an_unreachable_stop_is_kept():
+    """絞りに届かない光線は、始点を移しても元の理由で断る / A stop out of reach is still refused with raytrace's reason."""
+    rows = [{"R": 30.0, "t": 4.0, "n": 1.9, "ap": 20.0}, {"R": -30.0, "t": 15.0, "n": 1.0, "ap": 20.0},
+            {"R": math.inf, "t": 20.0, "n": 1.0, "ap": 40.0}]
+    source = RT.lens_system(rows, stop=2, object_mm=5000.0, field=0.0, aim="stop")
+    with pytest.raises(ValueError, match="real-ray aiming did not converge"):
+        RT.spot_stats(source, rings=6)
+    with pytest.raises(ValueError, match="real-ray aiming did not converge"):
+        R3.noncoaxial_spot(source, rings=6)
+
+
+@pytest.mark.parametrize("fy", [0.0, 1.0])
+@pytest.mark.parametrize("kind,focal,mag,na", [("object", 50.0, -0.2, 0.02), ("bi", 50.0, -1.0, 0.01)])
+def test_ghosts_of_an_object_side_telecentric_lens(kind, focal, mag, na, fy):
+    """x = 0 の視野は、ごく小さい x の極限と同じ / A field with x = 0 gives the limit of a tiny x."""
+    from telecentric import telecentric_lens
+
+    system = R3.noncoaxial_system(telecentric_lens(kind, focal_mm=focal, magnification=mag, na_object=na))
+    exact, limit = (R3.ghost_analysis(system, field=(fx, fy))["ghosts"] for fx in (0.0, 1e-9))
+    pairs = [(g["i"], g["j"]) for g in exact]
+    assert pairs and sorted(pairs) == sorted((g["i"], g["j"]) for g in limit)
+    limit = {(g["i"], g["j"]): g for g in limit}
+    for ghost in exact:
+        other = limit[ghost["i"], ghost["j"]]
+        assert ghost["energy_ratio"] == pytest.approx(other["energy_ratio"], rel=1e-6)
+        assert ghost["radius_mm"] == pytest.approx(other["radius_mm"], rel=1e-6, nan_ok=True)
+    assert np.isfinite(R3.ghost_path(system, field=(0.0, fy))["points"][:, 0]).all()
+    assert R3.ghost_image(system, field=(0.0, fy), size=32).shape == (32, 32)

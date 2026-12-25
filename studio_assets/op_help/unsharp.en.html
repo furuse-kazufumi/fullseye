@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/unsharp.b.jpg">unsharp: knob b sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/unsharp.inputs.jpg">unsharp: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Unsharp mask. ★It clips to [0,1] on the way out (2026-09-02).</p>
 <p><code style="color:#22d3bf">v + k*(v - blur)</code> overshoots by definition (measured min=-0.1499 / max=+1.1499). <code style="color:#22d3bf">_apply</code> applies the same clip between stages, so <b>the pipeline result is bit-identical</b>, but the path that calls <code style="color:#22d3bf">fullseye.apply</code> on its own emitted raw values, and saving them while breaking the [0,1] contract of <code style="color:#22d3bf">image</code> crushed them to black/white. The GPU side (<code style="color:#22d3bf">accel._unsharp</code>) has the same clip.</p>

@@ -10,7 +10,7 @@
 <p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk2_reconstruction.inputs.jpg">xsk2_reconstruction: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>形态学重建（reconstruction by dilation，膨胀重建）。以 method=&quot;dilation&quot; 调用 <code style="color:#22d3bf">skimage.morphology.reconstruction</code>。</p>
 <p>种子图像自动生成为“从原图像按 a 对应的深度调暗后的图像” （<code style="color:#22d3bf">x - (0.05 + 0.25*a)</code>），再将该种子在掩模图像（即原图像本身）之下进行测地膨胀。a 调节种子的深度（越大消失的山峰越多）。b 未使用。在去除小的亮斑和噪声的同时保留大结构的轮廓（形状的走样比开运算少）。</p>

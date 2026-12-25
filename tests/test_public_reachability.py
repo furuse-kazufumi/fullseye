@@ -235,8 +235,8 @@ _INTERNAL = {
     #   fullseye.show_image(op)・`fullseye show`・`fullseye windows`・MCP の fullseye_show と fullseye_windows で、
     #   下の 7 つはその内側の部品(op ではない): 誰の会話か(owner)・窓の場所の計算(place)・人が打つ窓を探す(terminal)・
     #   窓を持つプロセス(service)・絵の読み取り(source)・絵を描く部分(widget)・検索の言葉(words)。
-    "fullseye_view_owner": 10, "fullseye_view_place": 17, "fullseye_view_service": 8, "fullseye_view_source": 7,
-    "fullseye_view_terminal": 1, "fullseye_view_widget": 9, "fullseye_view_words": 3,
+    "fullseye_view_owner": 12, "fullseye_view_place": 17, "fullseye_view_service": 9, "fullseye_view_source": 9,
+    "fullseye_view_terminal": 1, "fullseye_view_widget": 10, "fullseye_view_words": 3,
 }
 
 #: **出すべきなのに出ていない**。ここは減らしていく側の台帳です。
@@ -590,7 +590,9 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-25 feat/show-results(結果を窓に見せる): 1641 → 1732(+91、分岐元 fc4787a3a5 と並べた実測)。内訳: 上の
 #   _INTERNAL に足した fullseye_view_* の 7 モジュール 55、fullseye_view 32(返事の型と文・送り方・コマンド行の部品。
 #   公開は show / show_image / windows)、opsdisplay 4(台帳の決まりの名前 call / get / info / missing)。
-_HIDDEN_FUNCTIONS_TODAY = 1732
+# 2026-12-25 同じ枝の審査の直し: 1732 → 1748(+16)。窓のプロセスを確かめる・落ちた後を言う・窓を入力にするための内側の部品で、
+#   owner 2、service 1、source 2、widget 1、fullseye_view 10(公開の入口は show / show_image / windows のまま)。
+_HIDDEN_FUNCTIONS_TODAY = 1748
 
 
 def _hidden_total():

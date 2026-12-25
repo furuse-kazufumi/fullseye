@@ -61,7 +61,8 @@
    "version": "1.3.3",
    "compare_with": "1.3.2",
    "kind": "ledger_families_recount",
-   "since": "1.2.0"
+   "since": "1.2.0",
+   "was": 60
   }
  ],
  "rows": [
@@ -900,9 +901,9 @@
    "registry": 935,
    "nary": 17,
    "color": 12,
-   "ledger": 2889,
-   "ledger_families": 60,
-   "index": 3853,
+   "ledger": 2890,
+   "ledger_families": 61,
+   "index": 3854,
    "index_tiers": [
     "color",
     "ledger",
@@ -911,7 +912,7 @@
    ],
    "halcon": 1017,
    "poc": 318,
-   "tests": 39649
+   "tests": 40041
   }
  ]
 }

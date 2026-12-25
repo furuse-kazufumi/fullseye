@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/unsharp.b.jpg">unsharp: Regler b durchfahren</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/unsharp.inputs.jpg">unsharp: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
+<p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Unscharfmaskierung. ★Sie klippt am Ausgang auf [0,1] (2026-09-02).</p>
 <p><code style="color:#22d3bf">v + k*(v - blur)</code> überschwingt per Definition (gemessen min=-0.1499 / max=+1.1499). <code style="color:#22d3bf">_apply</code> wendet zwischen den Stufen dasselbe Clipping an, daher ist <b>das Pipeline-Ergebnis bitidentisch</b>, aber der Pfad, der <code style="color:#22d3bf">fullseye.apply</code> einzeln aufruft, lieferte Rohwerte, und wurden diese unter Verletzung des [0,1]-Vertrags von <code style="color:#22d3bf">image</code> gespeichert, wurden sie zu Schwarz/Weiß gequetscht. Die GPU-Seite (<code style="color:#22d3bf">accel._unsharp</code>) hat dasselbe Clipping.</p>

@@ -10,7 +10,7 @@
 <p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_area_opening.inputs.jpg">sk_area_opening: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Area opening. Whereas ordinary morphological opening removes small bright regions based on the shape of the structuring element, this judges by area alone (number of connected pixels) and removes bright connected components smaller than a specified area -- letting you drop &quot;small&quot; things regardless of shape.</p>
 <p>HALCON has no direct counterpart. The implementation is <code style="color:#22d3bf">morphology.area_opening(v, area_threshold=int(16+a*100))</code> —— a sweeps the area threshold over 16–116 pixels. b is unused. connectivity stays at the default 1 (4-neighbourhood).</p>

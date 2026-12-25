@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/adaptive_gauss_thresh.b.jpg">adaptive_gauss_thresh: 旋鈕 b 掃描</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/adaptive_gauss_thresh.inputs.jpg">adaptive_gauss_thresh: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>以高斯平滑後的局部平均值為基準進行自適應閾值處理。相當於 HALCON 的 <code style="color:#22d3bf">local_threshold</code>（Segment an image using local thresholding.）。</p>
 <p><code style="color:#22d3bf">a</code> 將構成基準的高斯 σ 在 <code style="color:#22d3bf">1.0〜4.0</code> 範圍內調整，<code style="color:#22d3bf">b</code> 將偏移量在 <code style="color:#22d3bf">-0.15〜+0.15</code>(<code style="color:#22d3bf">(b-0.5)*0.3</code>)範圍內調整。滿足 <code style="color:#22d3bf">v - gaussian_filter(v, σ) &gt; offset</code> 的像素為前景。<b>完全平坦的面(即使偏移量為 0)也不會成為前景</b> —— 只有差值超過 <code style="color:#22d3bf">1e-9</code> 時才判為前景，因此即使在均勻的面上平滑偏差了最低 1 位元，整個面也不會反轉為前景。在照明不均的影像上比全域閾值(<code style="color:#22d3bf">_threshold</code>/<code style="color:#22d3bf">_otsu</code>)更穩定。相近的 op 有 <code style="color:#22d3bf">_dyn_threshold</code>，但它以箱形平均(<code style="color:#22d3bf">uniform_filter</code>)為基準，偏移量幅度也不同(<code style="color:#22d3bf">±0.2</code>)——同為「自適應閾值」，卻是基準平滑方式與參數範圍都不同的另一個實作。</p>

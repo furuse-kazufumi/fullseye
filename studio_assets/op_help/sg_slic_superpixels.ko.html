@@ -10,7 +10,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_slic_superpixels.inputs.jpg">sg_slic_superpixels: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>SLIC 기법에 의한 슈퍼픽셀 과분할(over-segmentation)의 경계 격자를 반환한다(<code style="color:#22d3bf">skimage.segmentation.slic</code>, 대응하는 HALCON 연산자 없음).</p>
 <p><code style="color:#22d3bf">a</code>(0~1)가 세그먼트 수와 컴팩트니스를 모두 바꾼다: 클수록 세그먼트 수가 적어지고(<code style="color:#22d3bf">n_seg = max(2, round(6+(1-a)*40))</code>), 컴팩트니스가 높아진다(<code style="color:#22d3bf">compactness = 0.01 + a*0.2</code>, 모양이 네모반듯해진다). <code style="color:#22d3bf">b</code>는 사용하지 않는다. 반환값은 슈퍼픽셀의 경계선(바깥쪽 윤곽)을 따라 그린 region이며, 경계는 컴팩트니스가 낮을수록 휘도 에지에 스냅하기 쉽다.</p>

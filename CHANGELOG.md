@@ -15,15 +15,24 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   thick, 1.5 mm apart, with the indices 1.52 and 1.62, a semi-aperture of 8 mm and the image plane
   55 mm behind them. With all radii and thicknesses free, the merit after the default 30 iterations
   is 8.4e-7, where 1.3.2 reached 3.1e-4. With `max_thickness=6.0` it is 0.0142 instead of 0.2093.
-- `optimize_lens` reports `converged` only when no single variable can still lower the merit by more
-  than `tolerance`. 1.3.2 also reported it after two small gains in a row:
+- `optimize_lens` reports `converged` only when it finds no single variable that still lowers the
+  merit by `tolerance` of its value or more. 1.3.2 also reported it after two small gains in a row:
   `optimize_lens(example_system("doublet"), ["R0", "R1", "R2", "t0"])` came back as `converged` at a
   merit of 0.0543, although a second run from that lens with `damping=1e-6, iterations=200` reaches
   0.00024. The call now returns the same lens with `status="stalled"` and `converged=False`. An
-  optimum that lies on a limit is reported as `converged`: for the example `singlet` with `["t0"]`
-  and `max_thickness=8.0`, 1.3.2 said `stalled` at the best thickness, 8 mm. A script that tests
-  `converged` can therefore get another answer than with 1.3.2. The status of
-  `optimize_lens_operands` keeps its old rule.
+  optimum that lies on a limit counts as `converged`: for the example `singlet` with `["t0"]` and
+  `max_thickness=8.0`, 1.3.2 said `stalled` at the best thickness, 8 mm. A script that tests
+  `converged` can therefore get another answer than with 1.3.2. `optimize_lens_operands` keeps its
+  old rule for the status, but its steps are new, so a run can end with another status there as
+  well: the `singlet` with `["R0", "t0"]` and `max_thickness=12.0` ended as `converged` and now ends
+  as `stalled`, at the same merit of 1.15776.
+- Aspheric coefficients are optimised on a lens with a small stop. The step that measures the effect
+  of a coefficient followed the radius of the stop, which is much too large a step when the beam on
+  the lens is several times as wide, as in a telecentric lens. It now follows the beam on the
+  surface. `optimize_lens(dict(telecentric_lens(), field=5.0), ["A4_0", "A6_0"])` ended at a merit
+  of 0.0084 and now reaches 0.000092; `optimize_lens_operands` changes in the same way. In 112 runs
+  on seven telecentric lenses, the final merit is at least 5 % lower than with 1.3.2 in 53 and
+  higher in 4. Those 4 start from one lens, which loses rays from the beginning.
 - `tolerance_monte_carlo` returns its statistics when a compensator restores the criterion exactly.
   1.3.2 stopped with "Too many bins for data range" when the values were equal up to rounding, for
   example for the example `doublet` with `tolerance_compensators(["R0", "R2"], criterion="efl")`.
@@ -41,7 +50,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Folded and tilted systems
 
-- `noncoaxial_system` uses everything that a converted `lens_system` says.
+- `noncoaxial_system` uses more of what a converted `lens_system` says.
   - An ideal lens keeps its power. For an ideal lens with `f` 50 mm and a semi-aperture of 10 mm,
     `noncoaxial_spot` gave an RMS radius of 7.6 mm at the focus, because the light passed the lens
     undeflected. It is now zero up to rounding.
@@ -50,21 +59,39 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     plane 96.70 mm behind the lens. It is now at 196.70 mm, as in `paraxial_trace`; with
     `index_object=1.33` it is at 273.36 mm. A value that leaves no image is now refused: with the
     index of the glass, `index_object=(1.5168, 64.17)`, `noncoaxial_spot` ends with "no ray reached
-    the image plane".
-  - The `aim` and the vignetting factors of the prescription are used. For a plano-convex lens (`R`
-    51.68 mm, 5 mm thick, index 1.5168, semi-aperture 12.5 mm) with `field=8.0` and `aim="stop"`,
-    `noncoaxial_spot` counted 19 of 127 rays as vignetted and gave an RMS radius of 0.341 mm. It now
-    gives 0.397 mm with all rays, the same as `spot_stats` with `rings=6`.
+    the image plane". An argument with its default value (`math.inf`, `0.58756` or `1.0`) still
+    counts as not given: the value of the prescription stays.
+  - The `aim` of the prescription is used, and so are its vignetting factors for a field in the y
+    direction. For a plano-convex lens (`R` 51.68 mm, 5 mm thick, index 1.5168, semi-aperture
+    12.5 mm) with `field=8.0` and `aim="stop"`, `noncoaxial_spot` counted 19 of 127 rays as
+    vignetted and gave an RMS radius of 0.341 mm. It now gives 0.397 mm with all rays, the same as
+    `spot_stats` with `rings=6`. With `aim="stop"`, a lens whose rays cannot reach the rim of the
+    stop is now refused, as `spot_stats` does ("real-ray aiming did not converge"). A field with an
+    x component is still traced without the factors.
   - Object-side telecentric lenses can be traced. `noncoaxial_spot(telecentric_lens())` was refused
     with "the entrance pupil is not finite; check the stop"; it now gives an RMS radius of
-    0.0028 mm with all 127 rays.
-- Rays to the rim of the stop are no longer lost to rounding. With a 45 degree fold mirror 30 mm in
-  front of the plano-convex lens above and the stop on the lens, `noncoaxial_spot` counted 9 of 127
-  rays as vignetted and gave an RMS radius of 0.1292 mm. It now gives 0.1367 mm with all rays, the
-  same as the lens without the mirror. Object-side telecentric lenses for a distant object lost rays
-  in `spot_stats`, `ray_fan` and `ray_bundle` as well: `spot_stats(telecentric_lens("object",
-  focal_mm=100.0, magnification=-0.02, na_object=0.0008))` used 186 of 217 rays and gave 0.0091 mm.
-  It now uses all of them and gives 0.0119 mm.
+    0.0028 mm with all 127 rays. `ghost_analysis`, `ghost_path` and `ghost_image` take these lenses
+    too.
+  - The astigmatic term `zernike_sag` of a surface is traced. With `(0.02, 0.0)` on the front of the
+    plano-convex lens above, on the axis, `noncoaxial_spot` gave 0.137 mm, as without the term. It
+    now gives 0.184 mm, the same as `spot_stats`. With `aim="stop"` on such a surface, `spot_stats`,
+    `ray_fan` and `ray_bundle` stopped with a `TypeError`; they now give their values.
+- The ops for folded and tilted systems no longer lose rays at the rim of the stop to rounding. With
+  a 45 degree fold mirror 30 mm in front of the plano-convex lens above and the stop on the lens,
+  `noncoaxial_spot` counted 9 of 127 rays as vignetted and gave an RMS radius of 0.1292 mm. It now
+  gives 0.1367 mm with all rays, the same as the lens without the mirror. With a finite object and
+  `aim="stop"`, the coaxial ops can still lose such rays at an off-axis field. This starts at an
+  object distance of about 600 times the semi-aperture of the stop, and farther away they refuse
+  many lenses ("real-ray aiming did not converge"). `noncoaxial_spot` traces the same prescriptions
+  with all rays.
+- A list of elements keeps its accuracy for a very distant object. For the plano-convex lens above
+  with the image plane 96.7 mm behind it and an object at 1e9 mm, `noncoaxial_spot` gave an RMS
+  radius of 0.317 mm. It now gives 0.136 mm, as for an infinite object. The coaxial ops, and a
+  converted prescription, lose accuracy beyond about 1e7 mm: give such an object as infinite there.
+- Object-side telecentric lenses for a distant object lost rays at the rim of the stop in
+  `spot_stats`, `ray_fan` and `ray_bundle`: `spot_stats(telecentric_lens("object", focal_mm=100.0,
+  magnification=-0.02, na_object=0.0008))` used 186 of 217 rays and gave 0.0091 mm. It now uses all
+  of them and gives 0.0119 mm.
 - A collimated beam starts in front of the first surface also when that surface is deep or tilted.
   1.3.2 started the rays 10 mm in front of the vertex. That is behind the rim of a deep concave
   surface, and these rays were dropped. For a lens with the radii -30 and -60 mm, 4 mm thick, index
@@ -99,7 +126,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   image spaces have different indices. The field angle of a sensor radius left out the ratio of the
   two indices: with air in front of a lens and index 1.33 behind it, the corner of a 3 x 4 mm sensor
   was evaluated at 1.733 degrees instead of 2.304, and its RMS spot radius was given as 2.04 µm
-  instead of 3.02 µm. `field_values`, `rms_spot_um`, `relative_illumination_corner` and
+  instead of 3.01 µm. `field_values`, `rms_spot_um`, `relative_illumination_corner` and
   `lateral_color_um` change for such systems. Tables for equal indices, for a finite object and with
   an explicit `field_max` do not change.
 
@@ -113,6 +140,18 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   f/12.54 and f/12.55 the second value jumped from 0.6852 to 0.7281; it now goes to 0.6849. At
   finer pitches the scene is now mirrored at its border, where 1.3.2 continued the edge value.
   At coarser pitches, which include the defaults, the result is the same array as in 1.3.2.
+
+### Colour images
+
+- 122 more ops warn when a 2-D op gets an `(H, W, 3)` or `(H, W, 4)` array and mixes its colours,
+  211 in all. For an image whose green channel is 0, `sobel_amp` returned 0.3333 in green and said
+  nothing. The numbers do not change, and each op warns once. Of these 122, only `extra_checks="on"`
+  refuses such an array: with `on_error="raise"` they return the same result as in 1.3.2, with the
+  warning. 2.0.0 will refuse it. The 89 ops of 1.2.0 refuse as before. The colour warning no longer
+  shares its once-per-op slot with other warnings: a `uint8` image now shows it too, and a real
+  fallback after it is still reported. The notes of 67 of these ops said that they handle colour;
+  they now say that they do not. `docs/KNOWN_ISSUES.md` section 34 lists the kinds and the ops left
+  out.
 
 ### MCP
 
@@ -175,9 +214,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   `vx_warp_perspective` (`interpolation`, `border`), `qft2`, `iqft2` and `quat_image_multiply`
   (`side`), `underwater_inspection_image` (`water_type`) and `register_cross` (`dst_kind`). The cards
   now say `<text>`, and the example inputs run.
-- `docs/OP_COUNT_HISTORY.md` gives the number of typed-ledger families as 60. The rows for 1.2.0 to
+- `docs/OP_COUNT_HISTORY.md` gives the number of typed-ledger families as 61: the 60 there were, and `display`. The rows for 1.2.0 to
   1.2.8 say 59 and those for 1.2.9 to 1.3.2 say 61; a note under the table explains both. 1.3.3 adds
-  one op, `show_image`, in a new family `display`.
+  one op, `show_image`.
 
 ## 1.3.2 — 2026-12-24
 

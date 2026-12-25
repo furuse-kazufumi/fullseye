@@ -10,7 +10,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_region_growing_seeded.inputs.jpg">sg_region_growing_seeded: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>이미지 중심을 씨앗(seed)으로 하여 밝기가 비슷한 픽셀들을 연결해 나가는 씨앗 영역 확장(region growing)(HALCON <code style="color:#22d3bf">regiongrowing</code>은 이미 다른 op에서 다루고 있으므로, 중복 보고를 피하기 위해 여기서는 <code style="color:#22d3bf">halcon=&quot;&quot;</code>로 설정함).</p>
 <p>시드는 영상 중심의 1화소. <code style="color:#22d3bf">a</code>(0~1)가 동질성의 허용차(시드의 휘도 ±a 이내면 이어진다), <code style="color:#22d3bf">b</code>가 연결성을 전환한다(<code style="color:#22d3bf">b &gt; 0.5</code>이면 8연결, 그 밖에는 4연결). 결과는 시드를 포함하는 연결 성분뿐이다.</p>

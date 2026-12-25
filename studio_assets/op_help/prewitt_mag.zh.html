@@ -10,7 +10,7 @@
 <p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/prewitt_mag.inputs.jpg">prewitt_mag: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>通过 Prewitt 滤波器计算梯度幅值（边缘检测）。相当于 HALCON 的 <code style="color:#22d3bf">prewitt_amp</code>（Detect edges (amplitude) using the Prewitt operator.）。</p>
 <p>取纵横两个方向 Prewitt 响应的欧几里得范数，并用 <code style="color:#22d3bf">_norm</code> 归一化。<code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。与 Sobel 同属一系，但由于使用平均核（无加权），对噪声稍弱。</p>

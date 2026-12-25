@@ -10,7 +10,7 @@
 <p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_region_growing_seeded.inputs.jpg">sg_region_growing_seeded: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>以影像中心為種子，串連亮度相近像素的種子區域成長（區域擴張）（HALCON <code style="color:#22d3bf">regiongrowing</code> 已由另一個 op 涵蓋，為避免重複申報，此處使用 <code style="color:#22d3bf">halcon=&quot;&quot;</code>）。</p>
 <p>種子為影像中心的 1 個像素。<code style="color:#22d3bf">a</code>（0〜1）是同質性的容許差（在種子輝度 ±a 以內則相連），<code style="color:#22d3bf">b</code> 切換連通性（<code style="color:#22d3bf">b &gt; 0.5</code> 時為 8 連通，否則為 4 連通）。結果僅為包含種子的連通元件。</p>

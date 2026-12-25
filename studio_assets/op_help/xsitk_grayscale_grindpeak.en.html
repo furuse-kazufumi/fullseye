@@ -9,7 +9,7 @@
 <p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsitk_grayscale_grindpeak.inputs.jpg">xsitk_grayscale_grindpeak: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Grayscale grind peak (SimpleITK <code style="color:#22d3bf">GrayscaleGrindPeak</code>, the dual of xsitk_grayscale_fillhole). Uses morphological reconstruction to grind down local peaks brighter than their surroundings to the surrounding height. Used to remove highlight spikes.</p>
 <p>There are no parameters; <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused. The output is clipped to [0,1].</p>

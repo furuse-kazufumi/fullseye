@@ -10,7 +10,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_slic.inputs.jpg">sk_slic: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>SLIC(Simple Linear Iterative Clustering)에 의한 슈퍼픽셀 분할. 색상(여기서는 그레이값)과 좌표를 결합한 공간에서 k-means 클러스터링을 수행하여, 거의 균일한 크기의 영역으로 분할한다. 여기서는 분할 결과의 경계선을 영역으로 반환한다.</p>
 <p>HALCON에는 직접 대응하는 것이 없다. 구현은 <code style="color:#22d3bf">segmentation.find_boundaries(segmentation.slic(v, n_segments=int(10+80*a), channel_axis=None))</code> —— a는 대략적인 세그먼트 수를 10~90으로 바꾼다(클수록 잘게 분할된다). b는 사용하지 않는다.</p>

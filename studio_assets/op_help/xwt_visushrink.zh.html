@@ -10,7 +10,7 @@
 <p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xwt_visushrink.inputs.jpg">xwt_visushrink: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>VisuShrink风格的小波去噪。用<code style="color:#22d3bf">db4</code>做2层分解，对各层细节系数做软阈值处理后再逆变换重建（VisuShrink本是根据噪声量自动确定该阈值的方法，此处为直接以<code style="color:#22d3bf">a</code>给定阈值的简化版）。</p>
 <p><code style="color:#22d3bf">a</code> 调节阈值(由 <code style="color:#22d3bf">0.05+0.5*a</code> 得 0.05〜0.55) —— 越大平滑越强，细节损失越多。<code style="color:#22d3bf">b</code> 未使用。输出裁切为原图尺寸并裁剪到 [0,1]。</p>

@@ -9,7 +9,7 @@
 <p>*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/grad_dir.inputs.jpg">grad_dir: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
+<p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>勾配方向（エッジの向き）を画像として返す。対応する HALCON op は指定されていない（fullseye 独自）。</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。Sobel 応答から <code style="color:#22d3bf">atan2(Gy, Gx)</code> で角度（<code style="color:#22d3bf">-π〜π</code>）を求め、<code style="color:#22d3bf">[0,1]</code> へ線形に写す。<code style="color:#22d3bf">0</code> と <code style="color:#22d3bf">1</code> はどちらも同じ角度（<code style="color:#22d3bf">-π</code>≡<code style="color:#22d3bf">π</code>）に対応する周期量である点に注意——連続的に変化する向きでも出力が 0 と 1 の間で不連続にジャンプし得る。平坦な領域では勾配がほぼ 0 で方向が不定になり、ノイズの影響を受けやすい。</p>

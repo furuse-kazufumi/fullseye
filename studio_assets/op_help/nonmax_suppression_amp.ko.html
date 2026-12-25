@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/nonmax_suppression_amp.b.jpg">nonmax_suppression_amp: 노브 b 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/nonmax_suppression_amp.inputs.jpg">nonmax_suppression_amp: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>극댓값(로컬 맥시멈)을 추출하는 비최대값 억제(non-maximum suppression). 창 내 최댓값과 일치하고, 임계값 <code style="color:#22d3bf">0.3+0.4b</code>를 초과하는 화소만 전경으로 남긴다. a가 창 크기를 3/5/7/9로 나눈다.</p>
 <p>HALCON의 <code style="color:#22d3bf">nonmax_suppression_amp</code>(에지 진폭 영상 위에서 법선 방향으로 비극대점을 억제하여 능선을 1화소 폭으로 좁히는 연산)와 달리, 이 구현은 방향을 고려하지 않는 단순한 국소 최댓값 판정이며, 에지 법선 방향의 서브픽셀 억제는 하지 않는 근사다.</p>

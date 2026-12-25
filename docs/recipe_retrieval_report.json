@@ -1,6 +1,6 @@
 {
   "method": "Business-language queries contain no operator names. recall_at_2: the expected existing recipe is in the top 2. e2e_task_recipe_hit_at_2: one of the top-2 MCP-runnable recipes contains an op PR #224's judge expects. blind_*_hit_at_3: queries written from docs/ops without seeing the recipes; a top-3 recipe has that family / one of the listed ops.",
-  "recipes_in_index": 276,
+  "recipes_in_index": 277,
   "recipes_mcp": 132,
   "recall_at_2": 0.6666666666666666,
   "queries": [
@@ -242,7 +242,7 @@
       "hit": true
     }
   ],
-  "blind_family_hit_at_3": 0.85,
+  "blind_family_hit_at_3": 0.8333,
   "blind_op_hit_at_3": 0.6833,
   "blind_queries": [
     {
@@ -282,11 +282,11 @@
       "family": "3d",
       "query": "点群から床の平面を取り除いて、その上に置かれた球状の部品の中心と半径を求めたい",
       "top_3": [
+        "Show — see the smoothed picture in a window, then measure the bore in it",
         "Simulate — a depth camera over a height map, then the plane back from its point cloud",
-        "Measure — bore centre and radius from a sub-pixel contour (circle fit per XLD contour)",
-        "Measure — unwrap an off-centre ring about its centre and read its radius"
+        "Measure — bore centre and radius from a sub-pixel contour (circle fit per XLD contour)"
       ],
-      "family_hit": true,
+      "family_hit": false,
       "op_hit": false
     },
     {
@@ -405,7 +405,7 @@
       "top_3": [
         "Measure — observed order of convergence of a grid study (GCI)",
         "3D — how far a part sits from its nominal pose (point-to-plane ICP -> pose error)",
-        "Measure — perimeter of a round part from sub-pixel edges"
+        "Show — see the smoothed picture in a window, then measure the bore in it"
       ],
       "family_hit": true,
       "op_hit": true
@@ -548,7 +548,7 @@
       "top_3": [
         "Inspect — image fidelity report of a noisy capture (PSNR / RMSE with conditions)",
         "Measure — sub-pixel shift between two images (phase correlation)",
-        "Inspect — track moving matter after a pharmaceutical vial spin-stop"
+        "Inspect — perceptual colour difference ΔE*ab against a reference colour"
       ],
       "family_hit": true,
       "op_hit": true
@@ -745,8 +745,8 @@
       "query": "オプティカルフローの結果を色付き画像で見たい。ついでに各画素の速さも出したい",
       "top_3": [
         "Sense — self-rotation of a compound eye from optic flow (fly motion vision)",
-        "Sense — time to collision with a wall from depth and ego motion",
-        "Inspect — segment a coloured part by saturation (HSV)"
+        "Show — see the smoothed picture in a window, then measure the bore in it",
+        "Sense — time to collision with a wall from depth and ego motion"
       ],
       "family_hit": false,
       "op_hit": false
@@ -910,7 +910,7 @@
     "before_label": "master a8b9c1f249 (recipes.py 25 recipes), 2026-11-03",
     "recipes_in_index": {
       "before": 25,
-      "after": 276
+      "after": 277
     },
     "recipes_mcp": {
       "before": 25,
@@ -926,7 +926,7 @@
     },
     "blind_family_hit_at_3": {
       "before": 0.0333,
-      "after": 0.85
+      "after": 0.8333
     },
     "blind_op_hit_at_3": {
       "before": 0.0,
@@ -943,8 +943,8 @@
     },
     {
       "source": "fullseye/recipebook RECIPES",
-      "found": 251,
-      "included": 251,
+      "found": 252,
+      "included": 252,
       "excluded": 0,
       "reason": null
     },

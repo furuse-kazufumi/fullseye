@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk_random_walker.b.jpg">xsk_random_walker: 노브 b 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk_random_walker.inputs.jpg">xsk_random_walker: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>랜덤 워커(random walker) 기법에 의한 그래프 기반 영역 분할.</p>
 <p>skimage.segmentation.random_walker로, 명암 임계값에서 자동 생성한 2 클래스의 시드(marker)를 출발점으로 하여, 각 화소가 어느 시드 쪽으로 확산전파되기 쉬운지를 풀어 2값 라벨로 분할하고, 그 라벨 경계를 반환한다(반환값은 영역 그 자체가 아니라 영역의 경계선 region).</p>

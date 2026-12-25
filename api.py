@@ -2583,15 +2583,75 @@ _CHANNEL_UNSAFE_REGION_OPS = frozenset((
     "xsitk_signed_maurer_dist", "xsk2_isotropic_close", "xsp_chamfer_dist",
 ))
 
-_CHANNEL_UNSAFE_OPS = _CHANNEL_UNSAFE_IMAGE_OPS | _CHANNEL_UNSAFE_REGION_OPS
+# 1.3.3 で見つかった 122 本(image 78 / region 44)。89 本の探針は B を変えて R を見て
+# いた。間に G が挟まるので、幅 3 のカーネル(sobel_amp など)の漏れは R まで届かない。
+# 入力も 1 種類で、形が変わる 370 本は見ていなかった。1.3.3 の探針は 3 本の色を 1 本ずつ
+# 変えて残りの 2 本を見る。変える側は画素を並べ替えるだけなので min/max・平均・
+# ヒストグラムは動かず、配列全体の統計だけで色がつながる op は一覧に入らない
+# (tests/test_channel_axis.py が全 op を RGB と RGBA で毎回測る)。
+#
+# 1.3.x では**警告だけ**。1.3.2 で動いた呼び出しを止めないため、`on_error="raise"` でも
+# 数値をそのまま返す。拒否するのは `extra_checks="on"` だけ。結果は本物なので、劣化台帳には
+# 載せない(`backend_safe.notice`)。MCP の degraded / escalate も 1.3.2 と同じ。
+_CHANNEL_WARN_ONLY_OPS = frozenset((
+    # ---- image ----
+    # 1.3.3: 近傍・連結成分・立体の処理が隣の色へ届く(出力は (H,W,C) のまま)。
+    "adaptive_gauss_thresh", "canny", "dyn_threshold", "edge_transition_width",
+    "gerode", "gopen", "grad_dir", "gray_erosion_rect",
+    "hx_lowlands", "hx_nonmax_dir", "hysteresis_threshold", "illuminate",
+    "laplace", "local_max", "local_min", "local_threshold",
+    "min_filter", "nonmax_suppression_amp", "pouring", "prewitt_amp",
+    "prewitt_dir", "prewitt_mag", "regiongrowing", "regiongrowing_mean",
+    "scale_select_std", "sk_area_opening", "sk_hysteresis", "sk_local_maxima",
+    "sk_niblack", "sk_sauvola", "sk_scharr", "sk_slic",
+    "sk_wavelet", "sobel_amp", "sobel_dir", "sobel_mag",
+    "tophat", "unsharp", "var_threshold", "watersheds",
+    "watersheds_threshold", "xdog", "xsitk_grayscale_fillhole", "xsitk_grayscale_grindpeak",
+    "xsitk_laplacian_sharpen", "xsk2_diameter_opening", "xsk2_h_maxima", "xsk2_reconstruction",
+    "xsk3_area_closing", "xsk3_diameter_closing", "xsk3_h_minima", "xsk3_threshold_local_median",
+    "xsk_random_walker", "zero_crossing",
+    # 1.3.3: 色軸を空間軸として読み、出力の形が変わる(列に並べる / 膨張で伸びる / 転置 / 変換)。
+    "sg_felzenszwalb", "sg_gmm_segment", "sg_kmeans_intensity", "sg_normalized_cut_2",
+    "sg_region_growing_seeded", "sg_slic_superpixels", "sg_watershed_gradient", "xwt_directional_detail",
+    "xwt_firm_denoise", "xwt_hf_reconstruct", "xwt_lf_reconstruct", "xwt_subband_tile",
+    "xwt_visushrink",
+    # 1.3.3: 数を 1 つ返す特徴量。色軸を空間軸として読むか、別の色のエッジを組にする。
+    "estimate_noise", "fractal_dimension", "hx_estimate_tilt_zc", "hx_fuzzy_measure_pairs",
+    "xmh_pftas", "xsk3_estimate_sigma", "xsk_blob_dog", "xsk_blob_log",
+    "xwt_detail_energy", "xwt_packet_entropy", "sk_blur_effect",
+    # ---- region ----
+    # 1.3.3: 近傍・連結成分・立体の処理が隣の色へ届く(出力は (H,W,C) のまま)。
+    "boundary", "dist_transform_abs", "erosion_seq", "fill_holes",
+    "fill_up", "fill_up_shape", "get_region_contour", "get_region_convex",
+    "reg_erode", "reg_open", "region_boundary", "shape_trans",
+    "sk_clear_border", "sk_convex", "sk_find_boundaries", "sk_remove_holes",
+    "xmh_bwperim", "xmh_majority",
+    # 1.3.3: 色軸を空間軸として読み、出力の形が変わる(列に並べる / 膨張で伸びる / 転置 / 変換)。
+    "convex_fill", "em_skeleton", "r2_endpoints_skeleton", "r2_inner_circle",
+    "r2_inner_rectangle1", "r2_partition_rectangle", "r2_smallest_circle", "r2_smallest_rectangle1",
+    "r2_smallest_rectangle2", "r2_sort_region", "r2_split_skeleton_lines", "r2_union1",
+    "r3_background_seg", "r3_clip_region", "r3_eliminate_runs", "r3_label_to_region",
+    "r3_partition_dynamic", "r3_polar_trans_region", "r3_rank_region", "r3_select_region_point",
+    "reg_close", "transpose_region",
+    # 1.3.3: 数を 1 つ返す特徴量。色軸を空間軸として読むか、別の色のエッジを組にする。
+    "r2_runlength_features", "r3_region_features", "r3_runlength_distribution", "sk_euler",
+))
+
+#: 色を跨ぐ op の全部(89 + 122 = 211 本)。
+_CHANNEL_UNSAFE_OPS = _CHANNEL_UNSAFE_IMAGE_OPS | _CHANNEL_UNSAFE_REGION_OPS | _CHANNEL_WARN_ONLY_OPS
+
+#: そのうち ``on_error="raise"`` が拒否する op。2.0.0 ではこの 1 行を ``= _CHANNEL_UNSAFE_OPS`` にする。
+_CHANNEL_REFUSED_BY_RAISE = _CHANNEL_UNSAFE_OPS - _CHANNEL_WARN_ONLY_OPS
 
 
 def _check_channel_axis(v, op):
     """Return the RGB/RGBA channel-axis error for an unsafe 2-D op, else ``None``.
 
-    The default policy records this as a once-per-op
+    The default policy emits a once-per-op
     :class:`FullseyeFallbackWarning` and preserves the historical numeric result.
-    ``extra_checks='on'`` and ``on_error='raise'`` refuse it at the input boundary.
+    ``extra_checks='on'`` refuses it at the input boundary, and so does
+    ``on_error='raise'`` for the ops in ``_CHANNEL_REFUSED_BY_RAISE``; the others
+    (``_CHANNEL_WARN_ONLY_OPS``) only warn in 1.3.x.
     """
     if op.name not in _CHANNEL_UNSAFE_OPS:
         return None
@@ -2602,9 +2662,13 @@ def _check_channel_axis(v, op):
         "op %r is a 2-D %s op: an (H, W, %d) RGB/RGBA array makes its neighbourhood "
         "operation cross colour channels. Process each channel separately or convert the image "
         "to grayscale before calling this op; see docs/KNOWN_ISSUES.md §34. "
-        "The default policy preserves the historical numeric result but warns once per op; "
-        "extra_checks='on' or on_error='raise' refuses this input."
-        % (op.name, op.in_sort, arr.shape[-1]))
+        "%s"
+        % (op.name, op.in_sort, arr.shape[-1],
+           "The default policy preserves the historical numeric result but warns once per op; "
+           "extra_checks='on' or on_error='raise' refuses this input."
+           if op.name in _CHANNEL_REFUSED_BY_RAISE else
+           "The numeric result is unchanged and this warning appears once per op; "
+           "extra_checks='on' refuses this input, and fullseye 2.0.0 will refuse it."))
 
 
 def _check_input_sort(v, op):
@@ -2791,13 +2855,22 @@ def _guard_input(v, op, policy):
     err = err or range_error or volume_axis or color_axis
     if err is None:
         return
+    # 1.3.x: 後から見つかった op は raise でも警告だけ(空・型の誤りは今までどおり拒否)。
+    # Ops found later only warn, also under "raise"; an empty or mistyped input is still refused.
+    warn_only = err is channel_axis and op.name not in _CHANNEL_REFUSED_BY_RAISE
     # 厳格な入口検査はフォールバック方針に優先する。
     # Opt-in range and axis checks take precedence over the fallback policy.
-    if (policy == "raise" or range_error is not None
+    if ((policy == "raise" and not warn_only) or range_error is not None
             or (_fssys().get_system("extra_checks") == "on"
                 and (channel_axis is not None or volume_axis is not None or color_axis is not None))):
         raise err
-    _bs.record(op.name, err, op.out_sort, source="input")
+    if warn_only:
+        # 結果は本物なので劣化台帳には載せない。 / The result is real, so this is not a fallback.
+        _bs.notice(op.name, str(err))
+        return
+    # 色軸の警告は専用の枠: 型変換や本当の劣化の 1 回きりの警告を使い切らない(逆も同じ)。
+    _bs.record(op.name, err, op.out_sort, source="input",
+               slot="channel_axis" if err is channel_axis else "")
 
 
 # ---- integer input: fail-closed instead of silently wrong -------------------- #

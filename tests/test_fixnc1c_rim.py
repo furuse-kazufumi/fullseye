@@ -216,6 +216,15 @@ def test_converted_telecentric_trace_starts_at_object(focal, mag, na_scale, fiel
     np.testing.assert_array_equal(rays["points"][valid, 1:], coaxial["points"][valid, 1:])
     np.testing.assert_array_equal(rays["image_xy"], coaxial["image_xy"])
 
+    # 共軸の追跡も、レンズの近くから打ち出した光線を物点から報告する。
+    # The coaxial trace reports rays launched near the lens from the object point too.
+    np.testing.assert_array_equal(coaxial["points"][valid, 0], np.tile(origin, (rays["n_rays"], 1)))
+    np.testing.assert_array_equal(coaxial["opl0"][valid], np.zeros(rays["n_rays"]))
+    legs = np.linalg.norm(np.diff(coaxial["points"][valid], axis=1), axis=2)
+    before = np.array([1.0] + [s["n_value"] for s in lens["surfaces"]])
+    np.testing.assert_allclose(coaxial["opl"][valid], legs @ before, atol=1e-8, rtol=1e-14)
+    np.testing.assert_array_equal(RT.chief_ray(lens, field=field_y)["points"][0], origin)
+
     # ゴーストの折れ線も物点から始まり、反射までは結像の光線と同じ点を通る。
     # Ghost polylines start at the object point too and share the imaging ray's vertices up to the first reflection.
     ghost = R3.ghost_path(system, 0, 1, field=(0.0, field_y), rings=rings, pupil_fill=fill)
@@ -236,3 +245,36 @@ def test_axial_collimated_back_stop_rim(front_r, back_r, thickness, front_ap, ba
     targets = _pupil_targets(back_ap, rings, fill)
     expected = _back_stop_reference(targets, front_r, back_r, thickness, front_ap, RT.refractive_index("BK7"))
     _assert_spot(system, rings, fill, targets, expected)
+
+
+@pytest.mark.parametrize("gap,object_mm,field", [
+    (None, 3e6, (0.0, 7.5e4)), (None, 1e8, (1.7e6, -2.9e6)), (None, 1e9, (0.0, 2.5e7)),
+    (None, 1e12, (1.7e10, -2.9e10)), (80.0, 3e5, (0.0, 0.0)), (80.0, 1e8, (0.0, 0.0)), (80.0, 1e12, (0.0, 0.0)),
+])
+def test_a_very_distant_object_keeps_every_rim_ray(gap, object_mm, field):
+    """遠い物点からの丸めで縁の光線も像の位置も失わない / Neither the rim rays nor the image points suffer from the distance."""
+    ap, rings = 10.0, 6
+    mirror = [] if gap is None else [{"type": "fold_mirror", "tilt": (45.0, 0.0), "ap": 300.0, "t": gap}]
+    system = R3.noncoaxial_system(mirror + _lens(51.68, ap, 90.0), stop="L1", object_mm=object_mm - (gap or 0.0),
+                                  field=field)
+    targets = _pupil_targets(ap, rings, 1.0)
+    expected = _front_stop_reference(targets, 51.68, 90.0, field, object_mm, RT.refractive_index("BK7"))
+    _assert_spot(system, rings, 1.0, targets, expected)
+
+
+@pytest.mark.parametrize("radius,ap,image_mm,object_mm,field", [
+    (20.0, 2.5, 35.4, 5e3, 1000.0), (51.68, 6.25, 96.7, 5e4, 1e4), (51.68, 10.0, 96.7, 1e6, 1e5),
+    (51.68, 10.0, 96.7, 1e9, 2e7), (51.68, 10.0, 96.7, 1e12, 2e10),
+])
+def test_converted_stop_aiming_reaches_the_rim_for_a_distant_object(radius, ap, image_mm, object_mm, field):
+    """``aim="stop"`` の処方も、遠い有限物体で全光線が届く / A prescription with ``aim="stop"`` keeps every ray."""
+    rows = [{"R": radius, "t": 5.0, "n": "BK7", "ap": ap}, {"R": math.inf, "t": image_mm, "n": 1.0}]
+    system = R3.noncoaxial_system(RT.lens_system(rows, object_mm=object_mm, field=field, aim="stop"))
+    targets = _pupil_targets(ap, 6, 1.0)
+    expected = _front_stop_reference(targets, radius, image_mm, (0.0, field), object_mm, RT.refractive_index("BK7"))
+    _assert_spot(system, 6, 1.0, targets, expected)
+    ghosts = R3.ghost_analysis(system)["ghosts"]
+    assert [(g["i"], g["j"]) for g in ghosts] == [(0, 1)]
+    r = ((RT.refractive_index("BK7") - 1.0) / (RT.refractive_index("BK7") + 1.0)) ** 2
+    assert ghosts[0]["energy_ratio"] == pytest.approx(r * r, rel=0.02)        # 垂直入射の値に近い / Near normal incidence.
+    assert np.isfinite(R3.ghost_path(system)["points"][:, 0]).all()

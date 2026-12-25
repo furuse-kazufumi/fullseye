@@ -224,3 +224,38 @@ def test_coupled_thickness_operands_can_leave_one_of_two_active_bounds():
     result = LM.optimize_lens_operands(system, operands, ["t0", "t1"], max_thickness=4.0)
     assert [v["final"] for v in result["variables"]] == pytest.approx([4.0, 2.0], abs=1e-8)
     assert result["merit_final"] == pytest.approx(1.0)
+
+
+def _separate_pair():
+    return RT.lens_system([{"R": 40.0, "t": 4.0, "n": 1.52, "ap": 8.0}, {"R": -30.0, "t": 1.5, "n": 1.0},
+                           {"R": -45.0, "t": 3.0, "n": 1.62}, {"R": 60.0, "t": 55.0, "n": 1.0}])
+
+
+@pytest.mark.parametrize("lens, variables, limit, iterations, merit", [
+    ("catalog_doublet", ["R0", "R1", "t0"], 6.0, 40, 0.0529614786),
+    (None, ["R0", "R1", "R2", "R3", "t0", "t1", "t2"], 5.0, 400, 0.1071033493),
+    (None, ["R0", "R1", "R2", "R3", "t0", "t1", "t2"], 5.5, 400, 0.0332144528),
+])
+def test_a_minimum_next_to_lost_rays_is_converged(device, lens, variables, limit, iterations, merit):
+    """片側へ動かすと光線が欠ける最適点。差分の傾きは大きいが、実際にはどちらへも下がらない。
+
+    Rays are lost on one side of this minimum: the difference quotient is steep there, yet no move lowers the merit.
+    """
+    system = _separate_pair() if lens is None else RT.example_system(lens)
+    result = LO.optimize_lens(system, variables, max_thickness=limit, iterations=iterations, device=device)
+    assert result["merit_final"] == pytest.approx(merit, rel=1e-6)
+    assert result["status"] == "converged"
+    assert result["converged"] is True
+
+    end, final = result["system"], result["merit_final"]
+    for name in variables:
+        index, key = int(name[1]), name[0]
+        value = end["surfaces"][index][key]
+        for size in np.logspace(-10, -2, 9):
+            for moved in (value * (1.0 - size), value * (1.0 + size)):
+                if key == "t" and not 0.5 <= moved <= limit:
+                    continue
+                surfaces = [dict(s) for s in end["surfaces"]]
+                surfaces[index][key] = moved
+                trial = LO.merit_function(dict(end, surfaces=surfaces), efl_target=result["efl_target"])["merit"]
+                assert trial > final * (1.0 - 1e-7), (name, size)

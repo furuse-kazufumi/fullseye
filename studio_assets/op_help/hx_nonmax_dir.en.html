@@ -11,7 +11,7 @@
 <p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_nonmax_dir.inputs.jpg">hx_nonmax_dir: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Non-maximum suppression along the gradient direction (Canny&#x27;s NMS stage). Thins edges to one pixel.</p>
 <p>Takes <code style="color:#22d3bf">gx</code> (column direction) and <code style="color:#22d3bf">gy</code> (row direction) with Sobel and computes the amplitude <code style="color:#22d3bf">hypot(gx, gy)</code> and the direction <code style="color:#22d3bf">arctan2(gy, gx) mod 180°</code>. The direction is quantized into 4 sectors in 45° steps, each pixel is compared with the 2 neighbouring pixels corresponding to its sector, and only pixels with <code style="color:#22d3bf">mag &gt;= both neighbours</code> are kept (others become 0). The remaining amplitude is normalised to [0,1] by min-max, and values below <code style="color:#22d3bf">a*0.3</code> are set to 0.</p>

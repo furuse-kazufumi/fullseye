@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/unsharp.b.jpg">unsharp: knob b को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/unsharp.inputs.jpg">unsharp: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Unsharp mask। ★आउटपुट पर [0,1] में clip करता है (2026-09-02)।</p>
 <p><code style="color:#22d3bf">v + k*(v - blur)</code> परिभाषा से ही overshoot करता है (मापा गया min=-0.1499 / max=+1.1499)। <code style="color:#22d3bf">_apply</code> stages के बीच वही clip लगाता है, इसलिए <b>pipeline का परिणाम bit-identical है</b>, लेकिन जो path <code style="color:#22d3bf">fullseye.apply</code> को अकेले call करता था वह raw मान देता था, और उन्हें <code style="color:#22d3bf">image</code> के [0,1] contract को तोड़ते हुए save करने पर वे काले/सफ़ेद में कुचल जाते थे। GPU की तरफ़ (<code style="color:#22d3bf">accel._unsharp</code>) में भी वही clip है।</p>

@@ -10,7 +10,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_gmm_segment.inputs.jpg">sg_gmm_segment: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>밝기값에 대해 2-클래스 가우시안 혼합 모델(EM 알고리즘)을 적합시켜 더 밝은 클러스터를 영역으로 반환한다(<code style="color:#22d3bf">skimage</code>에 의존하지 않는 자체 EM 구현, 대응하는 HALCON 연산자 없음).</p>
 <p>25/75 백분위수로 초기화한 결정론적 EM으로 1차원 2성분 가우스 혼합을 피팅하고, 평균이 높은 쪽을 &quot;밝은 클래스&quot;로 한다. <code style="color:#22d3bf">a</code>(0~1)는 사후확률 임계값 <code style="color:#22d3bf">t = 0.25 + 0.5*a</code>를 바꾸며, 클수록 &quot;확실히 밝다&quot;고 판정된 화소만 줍게 된다. <code style="color:#22d3bf">b</code>는 사용하지 않는다. 난수를 쓰지 않으므로 재현성이 있다.</p>

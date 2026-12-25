@@ -10,7 +10,7 @@
 <p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk3_area_closing.inputs.jpg">xsk3_area_closing: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>面积闭运算(skimage <code style="color:#22d3bf">morphology.area_closing</code>)。一种基于尺寸的形态学运算，仅填补面积小于阈值的暗区域(凹陷)——与普通闭运算不同，它以连通分量的面积而非结构元素的形状来选取对象。</p>
 <p><code style="color:#22d3bf">a</code> 调节面积阈值(通过 <code style="color:#22d3bf">int(16+a*100)</code> 取 16~116 像素)。<code style="color:#22d3bf">b</code> 未使用。</p>

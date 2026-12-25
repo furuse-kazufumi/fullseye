@@ -10,7 +10,7 @@
 <p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_gmm_segment.inputs.jpg">sg_gmm_segment: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>對亮度值套用 2 類高斯混合模型（EM 演算法），並將較亮的群集作為區域回傳（不依賴 <code style="color:#22d3bf">skimage</code> 的自製 EM 實作，HALCON 無對應運算子）。</p>
 <p>以 25/75 百分位數初始化的決定性 EM 擬合 1 維 2 成分高斯混合，把平均較高的一方當作「亮類」。<code style="color:#22d3bf">a</code>（0〜1）調整後驗機率閾值 <code style="color:#22d3bf">t = 0.25 + 0.5*a</code>，越大越只挑出被判定為「確實亮」的像素。<code style="color:#22d3bf">b</code> 未使用。不使用亂數，因此具可重現性。</p>

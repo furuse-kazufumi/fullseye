@@ -1013,8 +1013,8 @@ def _candidates(glass_candidates, gvars):
     return out
 
 
-def _lm(system, varlist, resid, bounds, iterations, lam, tolerance):
-    """lensopt と同じ境界処理を使う。 / Use lensopt's bound handling for Levenberg–Marquardt."""
+def _lm(system, varlist, resid, bounds, iterations, lam, tolerance, ap_scales):
+    """lensopt と同じ境界処理と差分刻みを使う。 / Levenberg–Marquardt with lensopt's bounds and probe steps."""
     if not varlist:
         r = resid(system)
         m = float(np.dot(r, r))
@@ -1028,13 +1028,12 @@ def _lm(system, varlist, resid, bounds, iterations, lam, tolerance):
     merit = float(np.dot(r, r))
     history = [merit]
     steps = {"c": 1e-5, "t": 1e-3, "k": 1e-3, "A": None}
-    ap_scale = max(1.0, float(system["surfaces"][system["stop"]]["ap"] or 1.0))
     converged, status, small, stalled, rejected, it = False, "iterations", 0, 0, 0, 0
     for it in range(1, iterations + 1):
         J = np.zeros((len(r), len(x)))
         for j, var in enumerate(varlist):
             if var[0] == "A":
-                h = 1e-4 / (ap_scale ** (4 + 2 * var[2]))
+                h = 1e-4 / (ap_scales[var[1]] ** (4 + 2 * var[2]))
             else:
                 h = steps[var[0]] * max(1.0, abs(x[j]))
             h, reverse = LO._difference_steps(x[j], h, lower[j], upper[j])
@@ -1180,7 +1179,8 @@ def optimize_lens_operands(system=None, operands=None, variables: str | dict | I
         return table_of(sys_)[1]
 
     before = merit_evaluate(start, operands, fl, wls, fw, ww)
-    first = _lm(start, varlist, resid, bounds, iterations, lam0, tol)
+    ap_scales = LO._asphere_scales(start, varlist, fl)
+    first = _lm(start, varlist, resid, bounds, iterations, lam0, tol, ap_scales)
     cur = first["system"]
     history = list(first["history"])
     total_it, rejected = first["iterations"], first["rejected"]
@@ -1197,7 +1197,7 @@ def optimize_lens_operands(system=None, operands=None, variables: str | dict | I
                     continue
                 try:
                     trial = _with_glass(cur, i, cand)
-                    res = _lm(trial, varlist, resid, bounds, glass_iterations, lam0, tol)
+                    res = _lm(trial, varlist, resid, bounds, glass_iterations, lam0, tol, ap_scales)
                 except ValueError as e:
                     gl["tried"].append({"candidate": copy.deepcopy(cand), "merit": None, "error": str(e)})
                     continue
@@ -1211,7 +1211,7 @@ def optimize_lens_operands(system=None, operands=None, variables: str | dict | I
                 changed = True
         if not changed:
             break
-        again = _lm(cur, varlist, resid, bounds, iterations, lam0, tol)
+        again = _lm(cur, varlist, resid, bounds, iterations, lam0, tol, ap_scales)
         cur = again["system"]
         history += again["history"]
         total_it += again["iterations"]

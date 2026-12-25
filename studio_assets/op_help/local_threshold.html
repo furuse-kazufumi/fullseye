@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/local_threshold.b.jpg">local_threshold: つまみ b を振った図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/local_threshold.inputs.jpg">local_threshold: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
+<p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>局所ガウス平滑化+オフセットによるしきい値処理(<code style="color:#22d3bf">gaussian_filter(x, 1+3*a)</code> にオフセット <code style="color:#22d3bf">(b-0.5)*0.3</code> を加えたものがしきい値)。<code style="color:#22d3bf">dyn_threshold</code> と似た発想だが、局所平均を矩形窓でなくガウシアンで求める点が異なる。HALCON の <code style="color:#22d3bf">local_threshold</code>（Segment an image using local thresholding.）に相当。</p>
 <p><code style="color:#22d3bf">a</code> が平滑化のシグマを、<code style="color:#22d3bf">b</code> がオフセットを振る。両方が使われる。</p>

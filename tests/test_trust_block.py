@@ -224,6 +224,8 @@ def test_the_family_recount_is_noted_on_the_page_only_and_takes_its_numbers_from
         assert text.count("90.1.0") == 2 and text.count("90.1.4") == 1
     assert "90.1.0–90.1.1 (5)" in en and "90.1.2–90.1.3 (7)" in en and "ledgers, 6;" in en
     assert "90.1.0–90.1.1 の 5" in ja and "90.1.2–90.1.3 の 7" in ja and "台帳の数 6 " in ja
+    grown = G._note(G.L10N["en"], hist, dict(ch, was=5))       # an op family was added in the version that corrects the count
+    assert "ledgers, 6; it was 5 from 90.1.0 to the version before, and 90.1.4 adds 1." in grown and "has been" not in grown
     d = dict(data, history=hist)
     page = G.build_history_page(d)
     assert en in page and ja in page

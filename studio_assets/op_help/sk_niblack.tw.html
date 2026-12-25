@@ -11,7 +11,7 @@
 <p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_niblack.inputs.jpg">sk_niblack: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>Niblack 局部自適應閾值法。與 Sauvola 一樣根據局部平均值、標準差決定閾值,但係數的給定方式更為簡單(古典),相較於 Sauvola 有將前景判定得較寬(=較容易拾取雜訊)的傾向。</p>
 <p>相當於 HALCON 的 <code style="color:#22d3bf">var_threshold</code>(近似)。實作為 <code style="color:#22d3bf">v &gt; filters.threshold_niblack(v, window_size=2*int(a*6)+3)</code> —— a 將局部視窗大小在 3～15(奇數)範圍內調整。b 未使用。設想的用途是與 sk_sauvola 以相同輸入、相同的 a 調整方式並排執行，對照結果。</p>

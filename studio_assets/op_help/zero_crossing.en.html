@@ -11,7 +11,7 @@
 <p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/zero_crossing.inputs.jpg">zero_crossing: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Detects pixels where the sign of the Laplacian (with built-in Gaussian smoothing, sigma <code style="color:#22d3bf">0.5+2*a</code>) flips (zero crossings). LoG zero crossings are a classic detection method known for locating edges with high precision. Corresponds to HALCON&#x27;s <code style="color:#22d3bf">zero_crossing</code> (Extract zero crossings from an image.).</p>
 <p><code style="color:#22d3bf">a</code> sweeps the sigma of the Gaussian smoothing. <code style="color:#22d3bf">b</code> is unused. A sign change in either the vertical or the horizontal direction is treated as a zero crossing (diagonal directions are not examined directly). The mark is placed on whichever of the 2 pixels across the sign change has the Laplacian closer to 0 (both if equal), so it commutes with flipping the image (until 2026-11-05 it was fixed to the upper / left pixel of the pair, and flipping shifted the line by 1 pixel).</p>

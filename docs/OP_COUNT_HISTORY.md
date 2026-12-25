@@ -54,7 +54,7 @@
 | 1.3.0 | 2026-12-17 | 935 | 17 | 12 | 2,889 (61) | 3,853 | 1,017 | 318 | 38,162 |
 | 1.3.1 | 2026-12-21 | 935 | 17 | 12 | 2,889 (61) | 3,853 | 1,017 | 318 | 38,295 |
 | 1.3.2 | 2026-12-24 | 935 | 17 | 12 | 2,889 (61) | 3,853 | 1,017 | 318 | 39,287 |
-| 1.3.3 | 2026-12-25 | 935 | 17 | 12 | 2,889 (60) | 3,853 | 1,017 | 318 | 39,649 |
+| 1.3.3 | 2026-12-25 | 935 | 17 | 12 | 2,890 (61) | 3,854 | 1,017 | 318 | 40,041 |
 
 † 型付き台帳はあったが、索引の計に含めていない版。 / *The typed ledger existed but was not part of the index total.*
 
@@ -66,8 +66,8 @@
   *The HALCON figure 323 for 0.1.0–0.1.8 is the value recorded at the time; from 0.1.9 it is 979 under a revised count (not 656 new implementations).*
 - 0.2.0 で型付き台帳を初めて索引に含めた。918 → 1,942 は数え方の変更で、新しい実装ではない(台帳は 0.1.6 から在ったが索引の外だった)。
   *0.2.0 is the first version whose index includes the typed ledger: 918 → 1,942 is a change in what is counted, not new implementation (the ledger existed from 0.1.6 but sat outside the index).*
-- 型付き台帳の族の数は、1.2.0–1.2.8 の 59 と 1.2.9–1.3.2 の 61 が実際の台帳の数と合っていなかった。前者は前の版の値の写し、後者は 2-D を含むヘルプの分類の数だった。1.3.3 からは台帳の数 60 を書く(1.2.0 から 60 のまま変わっていない)。
-  *The number of typed-ledger families recorded for 1.2.0–1.2.8 (59) and for 1.2.9–1.3.2 (61) did not match the number of ledgers: the first was carried over from an earlier version, the second counted the help categories, which include 2-D. From 1.3.3 the column gives the number of ledgers, 60; it has been 60 since 1.2.0.*
+- 型付き台帳の族の数は、1.2.0–1.2.8 の 59 と 1.2.9–1.3.2 の 61 が実際の台帳の数と合っていなかった。前者は前の版の値の写し、後者は 2-D を含むヘルプの分類の数だった。1.3.3 からは台帳の数 61 を書く(1.2.0 から前の版まで 60、1.3.3 で 1 つ増えた)。
+  *The number of typed-ledger families recorded for 1.2.0–1.2.8 (59) and for 1.2.9–1.3.2 (61) did not match the number of ledgers: the first was carried over from an earlier version, the second counted the help categories, which include 2-D. From 1.3.3 the column gives the number of ledgers, 61; it was 60 from 1.2.0 to the version before, and 1.3.3 adds 1.*
 
 ## 列の定義 / Columns
 

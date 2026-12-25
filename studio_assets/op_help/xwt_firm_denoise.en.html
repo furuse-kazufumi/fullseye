@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xwt_firm_denoise.b.jpg">xwt_firm_denoise: knob b sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xwt_firm_denoise.inputs.jpg">xwt_firm_denoise: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Wavelet denoising using firm thresholding (firm/semisoft thresholding, <code style="color:#22d3bf">pywt.threshold_firm</code>). Has characteristics between soft and hard thresholding; applied to each detail coefficient from a 2-level <code style="color:#22d3bf">sym4</code> decomposition before reconstruction.</p>
 <p><code style="color:#22d3bf">a</code> sweeps the lower threshold (0.03–0.23), <code style="color:#22d3bf">b</code> the upper threshold (at least lower+ε, 0.15–0.55) —— below the lower threshold becomes 0, at or above the upper threshold is kept as is, and in between is attenuated gradually. Suited when you want to avoid the abrupt cut-off of detail of xwt_visushrink.</p>

@@ -10986,6 +10986,54 @@
       }
     },
     {
+      "name": "Show — see the smoothed picture in a window, then measure the bore in it",
+      "task": "measure",
+      "family": "display",
+      "task_class": "measurement",
+      "halcon": "Graphics",
+      "runner": "python",
+      "input_sort": "image",
+      "output_sort": "table",
+      "stages": [
+        {
+          "op": "gaussian",
+          "a": 0.1,
+          "b": 0.5
+        },
+        {
+          "op": "show_image",
+          "kw": {
+            "window": "smoothed",
+            "place": "right"
+          }
+        },
+        {
+          "op": "threshold_sub_pix",
+          "a": 0.5,
+          "b": 0.5
+        },
+        {
+          "op": "fit_circle_xld"
+        }
+      ],
+      "when": "show_image stands in the middle of a chain: the person sees the picture as it is at this place, in a small window beside the terminal, and the next op receives the very same picture, so the measured centre and radius do not change. Where no window can open (no screen, a test, CI) it only hands the picture on.",
+      "image": null,
+      "source": {
+        "path": "fullseye/recipebook/book_newops.py",
+        "line": 412
+      },
+      "when_ja": "平滑化した画像を窓に表示してから穴の中心と半径を測る — show_image は処理の途中に置け、その時点の画像を端末の横の小さな窓に出して、同じ画像をそのまま次の op に渡す。測った値は変わらない。画面の無い所では渡すだけ。",
+      "index_text": {
+        "ja": "Show — see the smoothed picture in a window, then measure the bore in it measure measurement display Graphics show_image stands in the middle of a chain: the person sees the picture as it is at this place, in a small window beside the terminal, and the next op receives the very same picture, so the measured centre and radius do not change. Where no window can open (no screen, a test, CI) it only hands the picture on. 平滑化した画像を窓に表示してから穴の中心と半径を測る — show_image は処理の途中に置け、その時点の画像を端末の横の小さな窓に出して、同じ画像をそのまま次の op に渡す。測った値は変わらない。画面の無い所では渡すだけ。 等方ガウシアン平滑化。HALCON の ``gauss_filter``（Smooth using discrete Gauss functions.）に相当。 画像を画面の窓に表示して人に見せ、同じ画像をそのまま返す(結果を見る・PNG を開いて見る)。 / Show a picture in a window (display, view, imshow) and hand it on unchanged. マーチングスクエア法(``skimage.measure.find_contours``)によるレベル クロッシング(等高線)抽出。指定した階調レベル(``0.2+0.5*a``)を横切る位置を サブピクセル精度で輪郭として返す。HALCON の ``threshold_sub_pix`` （Extract level crossings from an image with subpixel accuracy.）に相当。 XLD 輪郭 1 本ごとに円を当てはめ、中心の行・列と半径を返す(``table``)。",
+        "en": "Show — see the smoothed picture in a window, then measure the bore in it measure measurement display Graphics show_image stands in the middle of a chain: the person sees the picture as it is at this place, in a small window beside the terminal, and the next op receives the very same picture, so the measured centre and radius do not change. Where no window can open (no screen, a test, CI) it only hands the picture on. Isotropic Gaussian smoothing. Equivalent to HALCON's ``gauss_filter`` (Smooth using discrete Gauss functions.). Show a picture in a window on the screen for the person to see and hand the same picture on unchanged (look at a result, open a PNG). Level-crossing (contour-line) extraction using the marching squares method (``skimage.measure.find_contours``). Returns, as a contour with sub-pixel accuracy, the positions crossing a specified gray level (``0.2+0.5*a``). Corresponds to HALCON's ``threshold_sub_pix`` (Extract level crossings from an image with subpixel accuracy.). Fit a circle to each XLD contour and return its centre row, column and radius (``table``).",
+        "zh": "Show — see the smoothed picture in a window, then measure the bore in it measure measurement display Graphics show_image stands in the middle of a chain: the person sees the picture as it is at this place, in a small window beside the terminal, and the next op receives the very same picture, so the measured centre and radius do not change. Where no window can open (no screen, a test, CI) it only hands the picture on. 各向同性高斯平滑。相当于 HALCON 的 ``gauss_filter``（Smooth using discrete Gauss functions.）。 在屏幕上的窗口中向人显示图像，并原样返回同一图像（查看结果、打开并查看 PNG）。 用行进方块法（marching squares，``skimage.measure.find_contours``）提取水平交叉（等值线）。以子像素精度返回穿过指定灰阶等级（``0.2+0.5*a``）位置的轮廓。相当于 HALCON 的 ``threshold_sub_pix``（Extract level crossings from an image with subpixel accuracy.）。 对每条 XLD 轮廓拟合圆，返回圆心的行、列和半径（``table``）。",
+        "tw": "Show — see the smoothed picture in a window, then measure the bore in it measure measurement display Graphics show_image stands in the middle of a chain: the person sees the picture as it is at this place, in a small window beside the terminal, and the next op receives the very same picture, so the measured centre and radius do not change. Where no window can open (no screen, a test, CI) it only hands the picture on. 等向性高斯平滑化。相當於 HALCON 的 ``gauss_filter``（Smooth using discrete Gauss functions.）。 在螢幕上的視窗中向人顯示影像，並原樣傳回同一影像（檢視結果、開啟並檢視 PNG）。 用行進方塊法（marching squares，``skimage.measure.find_contours``）萃取水平交叉（等值線）。以子像素精度回傳穿過指定灰階等級（``0.2+0.5*a``）位置的輪廓。相當於 HALCON 的 ``threshold_sub_pix``（Extract level crossings from an image with subpixel accuracy.）。 對每條 XLD 輪廓擬合圓，傳回圓心的列、行座標與半徑（``table``）。",
+        "ko": "Show — see the smoothed picture in a window, then measure the bore in it measure measurement display Graphics show_image stands in the middle of a chain: the person sees the picture as it is at this place, in a small window beside the terminal, and the next op receives the very same picture, so the measured centre and radius do not change. Where no window can open (no screen, a test, CI) it only hands the picture on. 등방성 가우시안 평활화. HALCON의 ``gauss_filter``(Smooth using discrete Gauss functions.)에 해당한다. 이미지를 화면의 창에 표시하여 사람에게 보여 주고 같은 이미지를 그대로 반환합니다(결과 보기, PNG 열어 보기). 마칭 스퀘어(marching squares) 기법(``skimage.measure.find_contours``)에 의한 레벨 크로싱(등고선) 추출. 지정한 계조 레벨(``0.2+0.5*a``)을 가로지르는 위치를 서브픽셀 정밀도의 윤곽선으로 반환한다. HALCON의 ``threshold_sub_pix``(Extract level crossings from an image with subpixel accuracy.)에 해당. XLD 윤곽선마다 원을 맞추고 중심의 행·열과 반지름을 반환합니다(``table``).",
+        "de": "Show — see the smoothed picture in a window, then measure the bore in it measure measurement display Graphics show_image stands in the middle of a chain: the person sees the picture as it is at this place, in a small window beside the terminal, and the next op receives the very same picture, so the measured centre and radius do not change. Where no window can open (no screen, a test, CI) it only hands the picture on. Isotrope Gauß-Glättung. Entspricht HALCONs ``gauss_filter`` (Smooth using discrete Gauss functions.). Zeigt ein Bild in einem Fenster auf dem Bildschirm und gibt dasselbe Bild unverändert weiter (Ergebnis ansehen, PNG öffnen). Extraktion von Levelübergängen (Höhenlinien) mittels Marching-Squares-Verfahren (``skimage.measure.find_contours``). Gibt die Positionen, an denen ein festgelegtes Grauwertniveau (``0,2+0,5*a``) durchquert wird, als Kontur mit Subpixel-Genauigkeit zurück. Entspricht HALCONs ``threshold_sub_pix`` (Extract level crossings from an image with subpixel accuracy.). Passt an jede XLD-Kontur einen Kreis an und liefert Mittelpunkt (Zeile, Spalte) und Radius (``table``).",
+        "hi": "Show — see the smoothed picture in a window, then measure the bore in it measure measurement display Graphics show_image stands in the middle of a chain: the person sees the picture as it is at this place, in a small window beside the terminal, and the next op receives the very same picture, so the measured centre and radius do not change. Where no window can open (no screen, a test, CI) it only hands the picture on. Isotropic Gaussian smoothing। HALCON के ``gauss_filter`` (Smooth using discrete Gauss functions.) के समकक्ष है। चित्र को स्क्रीन की विंडो में व्यक्ति को दिखाता है और वही चित्र बिना बदले लौटाता है (परिणाम देखना, PNG खोलकर देखना)। Marching squares विधि (``skimage.measure.find_contours``) से level crossing (contour line) extraction। दिए गए tone level (``0.2+0.5*a``) को पार करने वाली positions को sub-pixel सटीकता वाले contours के रूप में लौटाता है। HALCON के ``threshold_sub_pix`` (Extract level crossings from an image with subpixel accuracy.) के समकक्ष है। हर XLD कंटूर पर वृत्त फिट करता है और केंद्र की पंक्ति, स्तंभ तथा त्रिज्या लौटाता है (``table``)।"
+      }
+    },
+    {
       "name": "Inspect — count touching parts as watershed basins (one label per object)",
       "task": "count",
       "family": "segmentation",
@@ -11021,7 +11069,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_newops.py",
-        "line": 412
+        "line": 425
       },
       "when_ja": "接した部品を分水嶺の盆地として数える — 二値化・距離変換・反転で部品ごとの谷を作り、hierarchical_watershed をマスクの中で回して盆地のラベル画像(1..k)と個数を得る(HALCON watersheds の basins 出力)。",
       "index_text": {
@@ -11081,7 +11129,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_newops.py",
-        "line": 425
+        "line": 438
       },
       "when_ja": "マスク付きのマーカー分水嶺 — 部品のマスクを 1 ラベル、作業者の印を種、勾配の反転を優先度にして blob_split で流す。マスクの外へは出ないので面積の合計がマスクと一致し、2 部品の面積が分かる(watersheds_marker に mask 引数が無い穴の代わり)。",
       "index_text": {
@@ -11124,7 +11172,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_newops.py",
-        "line": 441
+        "line": 454
       },
       "when_ja": "中心のずれたリングを、その中心で極座標展開して半径を読む — polar_unwrap に中心(行・列)と半径の範囲を渡し、角度で平均した断面の最大の列からリングの半径を得る(HALCON polar_trans_image_ext の Row/Column/Radius)。",
       "index_text": {
@@ -11162,7 +11210,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_newops.py",
-        "line": 453
+        "line": 466
       },
       "when_ja": "濃淡ボリュームの明るい介在物と暗い介在物を数える — vol_threshold で明示のレベル(0.25)で二値化してから vol_count で連結成分を数える。vol_count だけだと 0.5 固定で暗い方を落とす。",
       "index_text": {
@@ -11199,7 +11247,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_newops.py",
-        "line": 462
+        "line": 475
       },
       "when_ja": "マイク 2 本で音源の方位を測る — tdoa_bearing が相互相関で到着時間差 Δt を取り、遠方近似 θ = asin(cΔt/d) で方位(度)にする。マイク間隔 0.2 m、48 kHz。",
       "index_text": {
@@ -11236,7 +11284,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_newops.py",
-        "line": 472
+        "line": 485
       },
       "when_ja": "加工面の送りマークの波長を面 PSD の山から測る — surface_psd の (q, PSD) 対を spectral_stats に渡し、山の横軸 q(cycles/mm)= 1/λ を読む。peak_nm という名前だが単位は対の横軸のまま。",
       "index_text": {
@@ -11267,7 +11315,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_newops.py",
-        "line": 481
+        "line": 494
       },
       "when_ja": "縞・格子・テクスチャの周期と向きを測る — wave_dominant_frequency が Hann 窓の 2-D FFT の DC 以外の最大の山を対数放物線で細かく読み、周期(画素)と波数ベクトルの向き(度)を返す。",
       "index_text": {
@@ -11302,7 +11350,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_newops.py",
-        "line": 491
+        "line": 504
       },
       "when_ja": "既知の部品の 6 自由度の姿勢を場面の点群から求める — find_surface_pose が点対特徴(PPF)の投票で初期値なしに姿勢を立て、ICP で詰めて (R, t) を返す(HALCON find_surface_model)。",
       "index_text": {
@@ -11337,7 +11385,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_newops.py",
-        "line": 505
+        "line": 518
       },
       "when_ja": "3D センサの受入試験で、校正済みの球から探針の誤差を測る — sphere_probing_error が点群に球を当て、大きさの誤差 PS(当てた直径 − 校正値)と形状の誤差 PF(最悪 0.3 % を除いた半径の残差の幅)を返す。雑音 0 なら両方 0(閉形式)。",
       "index_text": {
@@ -11375,7 +11423,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_newops.py",
-        "line": 516
+        "line": 529
       },
       "when_ja": "2 枚の像のサブピクセルのずれを ECC で測る — register_ecc(並進)の warp の平行移動の列が(dx, dy)(列が先)。滑らかな模様を既知の量だけずらした像なので、真値はそのずれ。",
       "index_text": {
@@ -11406,7 +11454,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_newops.py",
-        "line": 526
+        "line": 539
       },
       "when_ja": "EAN-13(JAN)のラベルを読む(傾きと雑音つきも)— read_barcode1d が推定した向きで平行な走査線を引き、線ごとに復号して多数決で一致したときだけ文字列を返す。真値は符号化した 13 桁。",
       "index_text": {
@@ -11444,7 +11492,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_newops.py",
-        "line": 536
+        "line": 549
       },
       "when_ja": "平行化したステレオ対の視差を半大域照合で測る — binocular_disparity_ms(HALCON の同名 op)が複数の経路で集約し左右の整合を確かめて視差の地図を返す。左は右を一様な視差 d(5 / 3 px)だけずらした像なので、地図の中央値が d になる。",
       "index_text": {
@@ -11624,8 +11672,8 @@
     },
     {
       "source": "fullseye/recipebook RECIPES",
-      "found": 251,
-      "included": 251,
+      "found": 252,
+      "included": 252,
       "excluded": 0,
       "reason": null
     },

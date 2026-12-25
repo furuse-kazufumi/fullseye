@@ -54,8 +54,15 @@ def test_far_object_telecentric_spot_preserves_rim_rays():
         "object", focal_mm=100, magnification=-0.005, na_object=0.3 * 12.5 / (100 * 201),
     )
     stats = RT.spot_stats(lens, field=3.0, rings=3, pupil_fill=1.0)
-    # FIXNC1D の直前の実測値。 / Counts measured at 639899721d, before FIXNC1D.
-    assert (stats["n_rays"], stats["n_vignetted"]) == (29, 8)
+    # 639899721d(FIXNC1D の直前)では 29 本。瞳の収差が大きく、届かない狙い点もあるので、本数は下限で見る。
+    # 29 rays at 639899721d, before FIXNC1D. The pupil aberration puts some targets out of reach: a lower bound.
+    assert stats["n_rays"] >= 29
+    assert stats["n_rays"] + stats["n_vignetted"] == 37
+    # 数えた光線は、どれも絞りの狙った点を通る。 / Every counted ray passes its own point of the stop.
+    bundle = RT.ray_bundle(lens, field=3.0, rings=3, pupil_fill=1.0)
+    valid, radius = bundle["valid"], lens["surfaces"][lens["stop"]]["ap"]
+    assert valid.sum() == stats["n_rays"]
+    np.testing.assert_allclose(bundle["stop_xy"][valid], radius * bundle["pupil"][valid], atol=1e-4 * radius, rtol=0)
 
 
 def test_magnification_vs_depth_follows_the_pupil_distance(lenses):

@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/scale_select_std.b.jpg">scale_select_std: 旋钮 b 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/scale_select_std.inputs.jpg">scale_select_std: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>逐像素<b>选择窗口大小</b>的局部标准差(Lepski / ICI 规则)。</p>
 <p>窗口越宽估计越稳定（相对标准误差 <code style="color:#22d3bf">1/sqrt(2(n-1))</code>），但边缘会模糊、分辨率会下降 —— <b>只要选定 1 个大小，这个矛盾就无法解决</b>。解法是“既不在时间上也不在空间上，而是<b>每个位置各有不同的答案</b>”：从小窗口开始依次，只在估计值的置信区间持续相交期间扩大窗口，在不再相交的前 1 个停下。平坦处自动选择大窗口（稳定），边缘附近自动选择小窗口（不模糊）。</p>
