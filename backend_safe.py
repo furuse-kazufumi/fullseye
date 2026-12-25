@@ -289,6 +289,18 @@ def _notice(name, text) -> None:
         warnings.warn("fullseye: %r: %s" % (key, text), FullseyeFallbackWarning, stacklevel=3)
 
 
+def picture_0_1(img):
+    """An 8-bit or 16-bit picture on the scale 0..1 (float64); any other array as it is.
+
+    For functions that draw on a picture: a camera picture of 0..255 was clipped to white. A picture of zeros and ones is a mask and
+    keeps its values.
+    """
+    a = np.asarray(img)
+    if a.dtype in (np.uint8, np.uint16) and a.size and int(a.max()) > 1:
+        return a.astype(np.float64) / float(np.iinfo(a.dtype).max)
+    return img
+
+
 def _warn_if_0_255(name, a) -> None:
     """Warn once per *name* when a picture is clearly not on the 0..1 scale; the values stay as they are.
 

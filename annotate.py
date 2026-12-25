@@ -181,6 +181,7 @@ def _prep(img):
         require_finite(img, "annotate: img")
     except ValueError as exc:
         raise ValueError("annotate: img contains non-finite values") from exc
+    img = _bs.picture_0_1(img)                   # ★2026-12-25: a camera picture of 0..255 was clipped to white
     a = np.array(img, dtype=np.float64)
     if a.ndim not in (2, 3):
         raise ValueError(f"img must be (H,W) or (H,W,C) (got: {a.shape})")
