@@ -2249,11 +2249,46 @@ def _text_conflicts(e, q, others, segs, frame, clearance, gap):
     return any(_seg_hits_poly(a, b, outer) for a, b in _segs_near(segs, outer))
 
 
+_SEGS_CACHE = [None, None]                               # [the list, its (n, 4) array] of the last call
+
+
+def _segs_array(segs):
+    """*segs* as an (n, 4) float array, kept from the last call while the list only grows (R127 DRAW-LENS-3: a section
+    of 600 surfaces rebuilt the array on every test of a text, 9 of its 14 seconds)."""
+    lst, arr = _SEGS_CACHE
+    if lst is segs and arr is not None and arr.shape[0] <= len(segs):
+        if arr.shape[0] < len(segs):
+            arr = np.concatenate([arr, np.asarray(segs[arr.shape[0]:], float).reshape(-1, 4)], 0)
+            _SEGS_CACHE[1] = arr
+        return arr
+    arr = np.asarray(segs, float).reshape(len(segs), 4)
+    _SEGS_CACHE[0], _SEGS_CACHE[1] = segs, arr
+    return arr
+
+
+_BBOX_CACHE = {}                                         # id(box) -> (box, (x0, y0, x1, y1)) for the boxes of one call
+
+
+def _bboxes(polys):
+    """The (n, 4) bounding boxes of the convex polygons *polys*, each computed once per polygon object."""
+    out = np.empty((len(polys), 4))
+    for i, p in enumerate(polys):
+        hit = _BBOX_CACHE.get(id(p))
+        if hit is None or hit[0] is not p:
+            mn, mx = p.min(axis=0), p.max(axis=0)
+            hit = (p, (float(mn[0]), float(mn[1]), float(mx[0]), float(mx[1])))
+            if len(_BBOX_CACHE) > 100000:
+                _BBOX_CACHE.clear()
+            _BBOX_CACHE[id(p)] = hit
+        out[i] = hit[1]
+    return out
+
+
 def _segs_near(segs, poly):
     """*segs* のうち、外接する矩形が多角形 *poly* の外接矩形と重なる線(それ以外は *poly* に触れ得ない)。"""
     if len(segs) < 16:
         return segs
-    s = np.asarray(segs, float).reshape(len(segs), 4)
+    s = _segs_array(segs)
     lo = poly.min(axis=0)
     hi = poly.max(axis=0)
     keep = ((np.maximum(s[:, 0], s[:, 2]) >= lo[0]) & (np.minimum(s[:, 0], s[:, 2]) <= hi[0])
@@ -2267,8 +2302,14 @@ def _text_collides(e, q, others, segs, frame, line_clear):
     eps = 1e-9
     if q[:, 0].min() < fx0 - eps or q[:, 0].max() > fx1 + eps or q[:, 1].min() < fy0 - eps or q[:, 1].max() > fy1 + eps:
         return True
-    if any(_sat_depth(q, r) > 0.0 for r in others):
-        return True
+    if others:
+        # R127 DRAW-LENS-3: only the boxes whose bounding boxes meet can overlap (the separating-axis test gives 0 for
+        #   the rest), so test those alone: a section of 600 surfaces made 375 000 such tests
+        bb = _bboxes(others)
+        lo, hi = q.min(axis=0), q.max(axis=0)
+        near = np.flatnonzero((bb[:, 2] >= lo[0]) & (bb[:, 0] <= hi[0]) & (bb[:, 3] >= lo[1]) & (bb[:, 1] <= hi[1]))
+        if any(_sat_depth(q, others[i]) > 0.0 for i in near):
+            return True
     inner = _text_box(e, line_clear * float(e["height"]))
     return any(_seg_hits_poly(a, b, inner) for a, b in _segs_near(segs, inner))
 
