@@ -252,7 +252,8 @@ def test_new_windows_avoid_a_pinned_one(person):
     for name, place in (("b", "right"), ("c", None)):            # "right" is taken by the pinned one
         answer = view.show(picture(1), window=name, place=place)
         assert rects(answer)["main"] == before and not covered(rects(answer)), answer
-    assert all(w.get("word") != "right" for w in answer["windows"] if w["name"] != "main")
+    words = {w["name"]: w.get("word") for w in answer["windows"]}
+    assert set(words) == {"main", "b", "c"} and "right" not in (words["b"], words["c"])
 
 
 def test_the_rest_is_tiled_beside_a_pinned_window(person):
