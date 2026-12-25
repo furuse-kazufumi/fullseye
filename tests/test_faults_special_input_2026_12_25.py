@@ -190,3 +190,19 @@ def test_crop_part_keeps_the_symmetry_of_the_picture(shape):
             y = f(x, a)
             assert y == pytest.approx(y[::-1, ::-1], abs=1e-9), (name, a)
         assert np.array_equal(f(x, 1.0), x), name
+
+
+# --- hx_move_region, hx_rectangle1_domain: whole pixels --------------------------------------------------- #
+@pytest.mark.parametrize("a, want", [(0.6, 10), (0.4, -10), (0.7, 20), (0.8, 30), (0.55, 5), (0.507, 0)])
+def test_move_region_moves_by_the_stated_number_of_pixels(a, want):
+    m = np.zeros((100, 100))
+    m[45:55, 45:55] = 1.0
+    for ab, axis in (((a, 0.5), 1), ((0.5, a), 0)):
+        y = np.asarray(api.apply(m, "hx_move_region", *ab, on_error="raise"))
+        assert np.flatnonzero(y.any(axis=axis))[0] - 45 == want
+
+
+@pytest.mark.parametrize("a, want", [(1.0, 90), (0.0, 20), (0.5, 55)])
+def test_rectangle1_domain_has_the_stated_number_of_rows(a, want):
+    y = np.asarray(api.apply(np.zeros((100, 100)), "hx_rectangle1_domain", a, a, on_error="raise"))
+    assert (int(y.any(1).sum()), int(y.any(0).sum())) == (want, want)

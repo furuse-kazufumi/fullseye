@@ -41,6 +41,11 @@ def _gen_circle(v, a, b):
     return ((Y - cy) ** 2 + (X - cx) ** 2 <= r * r).astype(np.float64)
 
 
+def _whole(x):
+    """``int(x)`` that does not lose a pixel to rounding: ``(0.6 - 0.5) * 100`` is 9.999999999999998 and means 10."""
+    return int(round(float(x), 9))
+
+
 def _gen_ellipse(v, a, b):
     """軸並行の楕円 region を生成する。HALCON の ``gen_ellipse``(楕円を生成する)
     に相当(向き固定の近似 —— 本家は回転角パラメータも取る)。
@@ -881,7 +886,7 @@ def _rectangle1_domain(v, a, b):
     既存 region の周辺を削るなら ``hx_clip_region_rel``。
     """
     h, w = v.shape
-    hh, ww = int(h * (0.2 + 0.7 * a)), int(w * (0.2 + 0.7 * b))
+    hh, ww = _whole(h * (0.2 + 0.7 * a)), _whole(w * (0.2 + 0.7 * b))
     y0, x0 = (h - hh) // 2, (w - ww) // 2
     out = np.zeros_like(v, dtype=np.float64)
     out[y0:y0 + hh, x0:x0 + ww] = 1.0
@@ -945,8 +950,8 @@ def _move_region(v, a, b):
     進化 op の特徴量用途では循環で一様性を保つ設計を維持し、差異はここに開示する。
     """
     reg = v > 0.5
-    dy = int((a - 0.5) * v.shape[0])
-    dx = int((b - 0.5) * v.shape[1])
+    dy = _whole((a - 0.5) * v.shape[0])
+    dx = _whole((b - 0.5) * v.shape[1])
     return np.roll(np.roll(reg, dy, 0), dx, 1).astype(np.float64)
 
 
