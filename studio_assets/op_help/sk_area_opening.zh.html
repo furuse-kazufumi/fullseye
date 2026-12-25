@@ -10,7 +10,7 @@
 <p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_area_opening.inputs.jpg">sk_area_opening: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>面积开运算(area opening)。普通的形态学开运算是根据结构元素的形状来削去小的亮部,而此运算仅根据面积(连通像素数)进行判定,消除面积小于指定值的亮连通分量 —— 可以不受形状限制地去除「小」的目标。</p>
 <p>HALCON 中没有直接对应的算子。实现为 <code style="color:#22d3bf">morphology.area_opening(v, area_threshold=int(16+a*100))</code> —— a 将面积阈值在 16~116 像素之间调节。b 未使用。connectivity 保持默认的 1(4 邻域)。</p>

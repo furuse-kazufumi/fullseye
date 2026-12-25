@@ -2488,7 +2488,14 @@ def _policy(on_error):
 #                              rgbimage 2 / video 2
 #
 # volume・color・rgbimage・video は 3-D を受けるのが仕様なので正しい。
-# **image と region の 89 本が不具合**で、下はそのうち image の 78 本。
+# **image と region の 89 本が不具合**だった(image 78 / region 11)。
+#
+# 1.3.3 で 121 本を足して 210 本にした(image 155 / region 55)。89 本の探針は B を
+# 変えて R を見ていた。間に G が挟まるので、幅 3 のカーネル(sobel_amp など)の漏れは
+# R まで届かない。入力も 1 種類で、形が変わる 370 本は見ていなかった。1.3.3 の探針は
+# 3 本の色を 1 本ずつ変えて残りの 2 本を見る。変える側は画素を並べ替えるだけなので
+# min/max・平均・ヒストグラムは動かず、配列全体の統計だけで色がつながる op は
+# 一覧に入らない(tests/test_channel_axis.py が全 op を毎回測る)。
 #
 # ★ **いまのところカラー画像に対して正しい呼び方が存在しない**: まとめて渡すと
 #   色が混ざり、チャネルごとに 3 回呼ぶと自己正規化する op が各チャネルを
@@ -2519,6 +2526,30 @@ _CHANNEL_UNSAFE_IMAGE_OPS = frozenset((
     "xsk3_integral_image", "xsk_hessian_eig", "xsk_inpaint", "xsk_meijering",
     "xsk_sato", "xsk_unwrap_phase", "xsp_dct", "xsp_dct_denoise",
     "xsp_gauss_grad_mag", "xsp_morph_laplace",
+    # 1.3.3: 近傍・連結成分・立体の処理が隣の色へ届く(出力は (H,W,C) のまま)。
+    "adaptive_gauss_thresh", "canny", "dyn_threshold", "edge_transition_width",
+    "gerode", "gopen", "grad_dir", "gray_erosion_rect",
+    "hx_lowlands", "hx_nonmax_dir", "hysteresis_threshold", "illuminate",
+    "laplace", "local_max", "local_min", "local_threshold",
+    "min_filter", "nonmax_suppression_amp", "pouring", "prewitt_amp",
+    "prewitt_dir", "prewitt_mag", "regiongrowing", "regiongrowing_mean",
+    "scale_select_std", "sk_area_opening", "sk_hysteresis", "sk_local_maxima",
+    "sk_niblack", "sk_sauvola", "sk_scharr", "sk_slic",
+    "sk_wavelet", "sobel_amp", "sobel_dir", "sobel_mag",
+    "tophat", "unsharp", "var_threshold", "watersheds",
+    "watersheds_threshold", "xdog", "xsitk_grayscale_fillhole", "xsitk_grayscale_grindpeak",
+    "xsitk_laplacian_sharpen", "xsk2_diameter_opening", "xsk2_h_maxima", "xsk2_reconstruction",
+    "xsk3_area_closing", "xsk3_diameter_closing", "xsk3_h_minima", "xsk3_threshold_local_median",
+    "xsk_random_walker", "zero_crossing",
+    # 1.3.3: 色軸を空間軸として読み、出力の形が変わる(列に並べる / 膨張で伸びる / 転置 / 変換)。
+    "sg_felzenszwalb", "sg_gmm_segment", "sg_kmeans_intensity", "sg_normalized_cut_2",
+    "sg_region_growing_seeded", "sg_slic_superpixels", "sg_watershed_gradient", "xwt_directional_detail",
+    "xwt_firm_denoise", "xwt_hf_reconstruct", "xwt_lf_reconstruct", "xwt_subband_tile",
+    "xwt_visushrink",
+    # 1.3.3: 数を 1 つ返す特徴量。色軸を空間軸として読むか、別の色のエッジを組にする。
+    "estimate_noise", "fractal_dimension", "hx_estimate_tilt_zc", "hx_fuzzy_measure_pairs",
+    "xmh_pftas", "xsk3_estimate_sigma", "xsk_blob_dog", "xsk_blob_log",
+    "xwt_detail_energy", "xwt_packet_entropy",
 ))
 
 #: 同じ穴だが宣言入力型が region のもの(二値も 2-D なので同様に混ざる)。
@@ -2526,6 +2557,21 @@ _CHANNEL_UNSAFE_REGION_OPS = frozenset((
     "closest_point_transform", "dilation_seq", "dist_transform", "distance_transform",
     "morph_skeleton", "reg_dilate", "sk_skeleton", "skeleton",
     "xsitk_signed_maurer_dist", "xsk2_isotropic_close", "xsp_chamfer_dist",
+    # 1.3.3: 近傍・連結成分・立体の処理が隣の色へ届く(出力は (H,W,C) のまま)。
+    "boundary", "dist_transform_abs", "erosion_seq", "fill_holes",
+    "fill_up", "fill_up_shape", "get_region_contour", "get_region_convex",
+    "reg_erode", "reg_open", "region_boundary", "shape_trans",
+    "sk_clear_border", "sk_convex", "sk_find_boundaries", "sk_remove_holes",
+    "xmh_bwperim", "xmh_majority",
+    # 1.3.3: 色軸を空間軸として読み、出力の形が変わる(列に並べる / 膨張で伸びる / 転置 / 変換)。
+    "convex_fill", "em_skeleton", "r2_endpoints_skeleton", "r2_inner_circle",
+    "r2_inner_rectangle1", "r2_partition_rectangle", "r2_smallest_circle", "r2_smallest_rectangle1",
+    "r2_smallest_rectangle2", "r2_sort_region", "r2_split_skeleton_lines", "r2_union1",
+    "r3_background_seg", "r3_clip_region", "r3_eliminate_runs", "r3_label_to_region",
+    "r3_partition_dynamic", "r3_polar_trans_region", "r3_rank_region", "r3_select_region_point",
+    "reg_close", "transpose_region",
+    # 1.3.3: 数を 1 つ返す特徴量。色軸を空間軸として読むか、別の色のエッジを組にする。
+    "r2_runlength_features", "r3_region_features", "r3_runlength_distribution", "sk_euler",
 ))
 
 _CHANNEL_UNSAFE_OPS = _CHANNEL_UNSAFE_IMAGE_OPS | _CHANNEL_UNSAFE_REGION_OPS

@@ -11,7 +11,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_sauvola.inputs.jpg">sk_sauvola: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>Sauvola의 국소 적응 임계값법. 각 픽셀 주변의 국소 평균·표준편차로부터 국소적으로 임계값을 결정하는 방법으로, 조명 불균일이 있는 문서 이미지의 이진화(문자 추출)를 위해 설계되었다.</p>
 <p>HALCON의 <code style="color:#22d3bf">var_threshold</code>(Threshold an image by local mean and standard deviation analysis.)에 해당한다. 구현은 <code style="color:#22d3bf">v &gt; filters.threshold_sauvola(v, window_size=2*int(a*6)+3)</code> —— a는 국소 창의 크기를 3~15(홀수)로 바꾼다(작을수록 조명 불균일에 강하지만 계산이 세밀해져 잡음에도 민감하다). b는 사용하지 않는다. k, r 파라미터는 skimage의 기본값 그대로.</p>

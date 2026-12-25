@@ -10,7 +10,7 @@
 <p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_slic.inputs.jpg">sk_slic: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>SLIC (Simple Linear Iterative Clustering) से superpixel segmentation। रंग (यहाँ gray value) और coordinates को मिलाकर बने space में k-means clustering करता है और image को लगभग बराबर आकार के regions में बाँटता है। यहाँ segmentation परिणाम की सीमा रेखाओं को region के रूप में लौटाता है।</p>
 <p>HALCON में कोई सीधा समकक्ष नहीं है। Implementation <code style="color:#22d3bf">segmentation.find_boundaries(segmentation.slic(v, n_segments=int(10+80*a), channel_axis=None))</code> है —— a segments की अनुमानित संख्या को 10–90 पर sweep करता है (यह जितनी बड़ी, बँटवारा उतना बारीक)। b उपयोग नहीं होता।</p>

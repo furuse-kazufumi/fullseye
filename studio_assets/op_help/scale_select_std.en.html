@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/scale_select_std.b.jpg">scale_select_std: knob b sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/scale_select_std.inputs.jpg">scale_select_std: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Local standard deviation that <b>chooses the window size</b> per pixel (Lepski / ICI rule).</p>
 <p>The wider the window, the more stable the estimate (relative standard error <code style="color:#22d3bf">1/sqrt(2(n-1))</code>), but edges blur and resolution drops — <b>as long as you choose 1 size, this contradiction cannot be resolved</b>. The way out is to &quot;neither in time nor in space but <b>hold a different answer for each location</b>&quot;: starting from the smallest window, widen the window only while the confidence intervals of the estimates keep overlapping, and stop at the 1 just before they stop overlapping. In flat places a large window (stable) and near edges a small window (no blur) is chosen automatically.</p>

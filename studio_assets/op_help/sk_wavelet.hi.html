@@ -10,7 +10,7 @@
 <p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_wavelet.inputs.jpg">sk_wavelet: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Wavelet transform से noise removal। Image को wavelet domain में तोड़ता है, BayesShrink मानदंड वाले thresholding से छोटे (= noise माने जा सकने वाले) coefficients हटाता है, फिर inverse transform करता है।</p>
 <p>HALCON में कोई सीधा समकक्ष नहीं है। Implementation <code style="color:#22d3bf">restoration.denoise_wavelet(v)</code> है जिसे जैसा है वैसा <code style="color:#22d3bf">[0,1]</code> पर clip किया जाता है; threshold और wavelet basis सब skimage के defaults पर छोड़े गए हैं —— a और b उपयोग नहीं होते (कोई knob नहीं; तब के लिए जब आप बस सबसे ज़्यादा परखी गई settings से noise हटाना चाहते हैं)।</p>

@@ -11,7 +11,7 @@
 <p>*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/laplace.inputs.jpg">laplace: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
+<p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>ラプラシアン(<code style="color:#22d3bf">ndimage.laplace</code>、有限差分による 2 階微分)の絶対値を正規化したもの。方向性を持たない二階微分エッジ検出で、Sobel 系より高周波ノイズに敏感。HALCON の <code style="color:#22d3bf">laplace</code>（Calculate the Laplace operator by using finite differences.）に相当。</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。ノイズを抑えたい場合は事前にぼかすか <code style="color:#22d3bf">laplace_of_gauss</code>(ガウス平滑化込み)を使う。</p>

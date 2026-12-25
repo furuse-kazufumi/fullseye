@@ -10,7 +10,7 @@
 <p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_gmm_segment.inputs.jpg">sg_gmm_segment: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
+<p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Passt ein 2-Klassen-Gaußsches Mischmodell (EM-Algorithmus) an die Intensitätswerte an und gibt das hellere Cluster als Region zurück (eine eigenständige, von <code style="color:#22d3bf">skimage</code> unabhängige EM-Implementierung; kein entsprechender HALCON-Operator).</p>
 <p>Passt eine 1-D-Gauß-Mischung mit 2 Komponenten per deterministischem EM an, initialisiert aus den 25/75-Perzentilen, und nimmt die Komponente mit dem höheren Mittelwert als &quot;helle Klasse&quot;. <code style="color:#22d3bf">a</code> (0 bis 1) variiert den Schwellwert der A-posteriori-Wahrscheinlichkeit <code style="color:#22d3bf">t = 0.25 + 0.5*a</code>; je größer, desto mehr werden nur Pixel erfasst, die als &quot;sicher hell&quot; beurteilt werden. <code style="color:#22d3bf">b</code> wird nicht verwendet. Da keine Zufallszahlen verwendet werden, ist es reproduzierbar.</p>

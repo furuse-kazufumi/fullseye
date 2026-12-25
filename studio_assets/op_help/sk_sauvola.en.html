@@ -11,7 +11,7 @@
 <p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_sauvola.inputs.jpg">sk_sauvola: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Sauvola&#x27;s local adaptive thresholding. Determines the threshold locally from the local mean and standard deviation around each pixel -- designed for binarizing (text extraction from) document images with uneven illumination.</p>
 <p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">var_threshold</code> (Threshold an image by local mean and standard deviation analysis.). The implementation is <code style="color:#22d3bf">v &gt; filters.threshold_sauvola(v, window_size=2*int(a*6)+3)</code> —— a sweeps the size of the local window over 3–15 (odd) (the smaller, the more robust to uneven illumination, but the computation becomes finer-grained and also more sensitive to noise). b is unused. The k, r parameters stay at skimage&#x27;s defaults.</p>

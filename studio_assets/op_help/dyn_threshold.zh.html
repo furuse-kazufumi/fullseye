@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/dyn_threshold.b.jpg">dyn_threshold: 旋钮 b 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/dyn_threshold.inputs.jpg">dyn_threshold: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>局部阈值处理。以局部平均值(窗口边长为<code style="color:#22d3bf">_k(a)</code>的<code style="color:#22d3bf">uniform_filter</code>)加上偏移量<code style="color:#22d3bf">(b-0.5)*0.4</code>作为阈值——即使是照明不均的图像,也能依据局部对比度提取前景。相当于HALCON的<code style="color:#22d3bf">dyn_threshold</code>(Segment an image using a local threshold.)。</p>
 <p><code style="color:#22d3bf">a</code> 调节局部均值的窗口大小，<code style="color:#22d3bf">b</code> 调节偏移量(将阈值上下移动的量)。两者都使用。</p>

@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk_random_walker.b.jpg">xsk_random_walker: 旋钮 b 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk_random_walker.inputs.jpg">xsk_random_walker: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>基于随机游走（random walker）法的图基区域分割。</p>
 <p>用 skimage.segmentation.random_walker，以根据明暗阈值自动生成的 2 类种子点(marker)为出发点，求解各像素更容易向哪个种子点扩散传播，分割成 2 值标签，并返回该标签边界(返回值不是区域本身，而是区域的边界线 region)。</p>

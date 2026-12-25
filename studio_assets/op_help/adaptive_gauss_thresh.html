@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/adaptive_gauss_thresh.b.jpg">adaptive_gauss_thresh: つまみ b を振った図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/adaptive_gauss_thresh.inputs.jpg">adaptive_gauss_thresh: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
+<p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>ガウシアン平滑化した局所平均を基準にした適応的しきい値処理。HALCON の <code style="color:#22d3bf">local_threshold</code>（Segment an image using local thresholding.）に相当。</p>
 <p><code style="color:#22d3bf">a</code> が基準を作るガウシアンの σ を <code style="color:#22d3bf">1.0〜4.0</code> に、<code style="color:#22d3bf">b</code> がオフセットを <code style="color:#22d3bf">-0.15〜+0.15</code>（<code style="color:#22d3bf">(b-0.5)*0.3</code>）に振る。<code style="color:#22d3bf">v - gaussian_filter(v, σ) &gt; offset</code> を満たす画素を前景にする。<b>完全に平坦な面は(オフセットが 0 でも)前景にならない</b> —— 差が <code style="color:#22d3bf">1e-9</code> を超えたときだけ前景とするので、一様な面で平滑化が最下位 1 ビットずれても全面が前景に反転しない。照明ムラがある画像で大域しきい値（<code style="color:#22d3bf">_threshold</code>/<code style="color:#22d3bf">_otsu</code>）より安定する。近い op に <code style="color:#22d3bf">_dyn_threshold</code> があるが、そちらは箱型平均（<code style="color:#22d3bf">uniform_filter</code>）を基準にし、オフセット幅も異なる（<code style="color:#22d3bf">±0.2</code>）——同じ「適応的しきい値」でも基準の平滑化方式とパラメータ範囲が違う別実装。</p>

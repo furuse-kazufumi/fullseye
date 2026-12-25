@@ -141,6 +141,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   finer pitches the scene is now mirrored at its border, where 1.3.2 continued the edge value.
   At coarser pitches, which include the defaults, the result is the same array as in 1.3.2.
 
+### Colour images
+
+- 121 more ops warn when a 2-D op gets an `(H, W, 3)` or `(H, W, 4)` array and mixes its colours,
+  210 in all. For an image whose green channel is 0, `sobel_amp` returned 0.3333 in green and said
+  nothing. The numbers do not change. As for the 89 ops of 1.2.0, each op warns once, and
+  `on_error="raise"` and `extra_checks="on"` now refuse such an array; FScript and the C API always
+  use `on_error="raise"`. The notes of 67 of these ops said that they handle colour; they now say
+  that they do not. `docs/KNOWN_ISSUES.md` section 34 lists the kinds and the ops left out.
+
 ### MCP
 
 - `ray_fan` returns an off-axis fan. 1.3.2 failed with `invalid_output` at every field where a ray of

@@ -10,7 +10,7 @@
 <p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_local_maxima.inputs.jpg">sk_local_maxima: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
+<p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Erkennung lokaler Maxima. Gibt als Region die Menge der Pixel zurück, die echt größer sind als alle Nachbarpixel (Plateaus -- zusammenhängende Bereiche mit gleichem Wert -- sind ebenfalls zulässig) -- eine Vorverarbeitung für Peak-Erkennung und Merkmalspunktextraktion.</p>
 <p>Entspricht HALCONs <code style="color:#22d3bf">local_max</code> (Detect all local maxima in an image.). Die Implementierung ist <code style="color:#22d3bf">morphology.local_maxima(v)</code>. a, b werden nicht verwendet —— der footprint bleibt beim Standardwert (1-Nachbarschaft in alle Richtungen).</p>

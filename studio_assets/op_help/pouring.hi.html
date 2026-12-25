@@ -11,7 +11,7 @@
 <p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/pouring.inputs.jpg">pouring: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Watershed विधि से region segmentation की सीमाएँ निकालना। Gradient image (Sobel amplitude) को terrain मानकर, अँधेरे regions (<code style="color:#22d3bf">x &lt; 0.2+0.3a</code>) को seed (marker) बनाकर watershed की गणना करता है, और <code style="color:#22d3bf">skimage.segmentation.find_boundaries</code> से सीमाओं को foreground के रूप में लौटाता है। b इस्तेमाल नहीं होता।</p>
 <p>HALCON के <code style="color:#22d3bf">pouring</code> (classic pouring algorithm से segment करने वाला operation, जो कम pixel मान वाली जगहों से शुरू करके regions को ऐसे भरता है जैसे पानी डाला जा रहा हो) के समकक्ष एक सन्निकटन —— algorithm के विवरण अलग हैं, लेकिन कम luminance वाले क्षेत्रों से शुरू करके regions बढ़ाने का विचार साझा है। इसका implementation <code style="color:#22d3bf">watersheds</code>/<code style="color:#22d3bf">watersheds_threshold</code> के साथ साझा है।</p>

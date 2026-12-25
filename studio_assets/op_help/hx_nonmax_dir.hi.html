@@ -11,7 +11,7 @@
 <p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_nonmax_dir.inputs.jpg">hx_nonmax_dir: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Gradient दिशा के साथ non-maximum suppression (Canny का NMS stage)। Edges को 1 pixel तक पतला करता है।</p>
 <p>Sobel से <code style="color:#22d3bf">gx</code> (column दिशा) और <code style="color:#22d3bf">gy</code> (row दिशा) लेकर amplitude <code style="color:#22d3bf">hypot(gx, gy)</code> और दिशा <code style="color:#22d3bf">arctan2(gy, gx) mod 180°</code> निकालता है। दिशा को 45° के अंतर पर 4 sectors में quantize करके, हर pixel की उसके sector के अनुरूप 2 पड़ोसी pixels से तुलना करता है, और केवल <code style="color:#22d3bf">mag &gt;= both neighbours</code> वाले pixels रखता है (बाकी 0)। बचे amplitude को min-max से [0,1] में normalise करके <code style="color:#22d3bf">a*0.3</code> से कम मानों को 0 कर देता है।</p>

@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/nonmax_suppression_amp.b.jpg">nonmax_suppression_amp: Regler b durchfahren</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/nonmax_suppression_amp.inputs.jpg">nonmax_suppression_amp: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
+<p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Nicht-Maximum-Unterdrückung (non-maximum suppression), die lokale Maxima extrahiert. Nur Pixel, die dem Maximalwert in ihrem Fenster entsprechen und den Schwellenwert <code style="color:#22d3bf">0.3+0.4b</code> überschreiten, bleiben als Vordergrund erhalten. a stellt die Fenstergröße auf 3/5/7/9 ein.</p>
 <p>Anders als HALCONs <code style="color:#22d3bf">nonmax_suppression_amp</code> (eine Operation, die auf einem Kantenamplitudenbild Nicht-Maxima in Normalenrichtung unterdrückt und Grate auf eine Breite von 1 Pixel verengt) ist diese Implementierung eine Näherung mit einem einfachen, richtungsunabhängigen Test auf lokale Maxima, ohne Subpixel-Unterdrückung in Richtung der Kantennormale.</p>

@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/canny.b.jpg">canny: つまみ b を振った図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/canny.inputs.jpg">canny: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
+<p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>簡易 Canny 風エッジ検出（region を返す）。HALCON の <code style="color:#22d3bf">edges_image</code>（Extract edges using Deriche, Lanser, Shen, or Canny filters.）に対応付けられているが、非極大抑制やヒステリシスしきい値処理は行わない簡略版（近似）。</p>
 <p><code style="color:#22d3bf">a</code> が事前平滑化のガウシアン σ を <code style="color:#22d3bf">0.5〜2.0</code> に、<code style="color:#22d3bf">b</code> がしきい値を <code style="color:#22d3bf">0.1〜0.6</code> に振る。ガウシアンでぼかした画像に Sobel 勾配強度を掛け、正規化した値を <code style="color:#22d3bf">b</code> で二値化するだけ——本家 Canny の細線化（1画素幅への収束）は無いため、エッジは本来の Canny より太く、複数画素にまたがって残る。</p>

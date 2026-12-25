@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/regiongrowing.b.jpg">regiongrowing: 노브 b 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/regiongrowing.inputs.jpg">regiongrowing: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>영역 성장의 간이 근사. 먼저 높은 임계값(<code style="color:#22d3bf">x &gt; 0.5+0.3*a</code>)으로 씨앗(seed) 영역을 만들고, 이를 <code style="color:#22d3bf">1+4*b</code>회만큼 이진 팽창시켜 확장한다 —— 인접 화소와의 유사도를 순차적으로 판정하며 넓혀가는 진정한 영역 성장이 아니라, 임계값+팽창이라는 경량 대체 방식이다(근사의 한계). HALCON의 <code style="color:#22d3bf">regiongrowing</code>(Segment an image using region growing.)의 대역이다.</p>
 <p><code style="color:#22d3bf">a</code>가 시드의 임계값을, <code style="color:#22d3bf">b</code>가 팽창의 반복 횟수를 바꾼다. 둘 다 사용된다.</p>

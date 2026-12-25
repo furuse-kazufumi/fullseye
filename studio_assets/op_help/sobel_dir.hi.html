@@ -10,7 +10,7 @@
 <p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sobel_dir.inputs.jpg">sobel_dir: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Sobel gradient की दिशा (<code style="color:#22d3bf">arctan2(dy, dx)</code> को [0,1] में map किया गया; 0=−π, 1=+π)। Amplitude लौटाने वाले <code style="color:#22d3bf">sobel_amp</code> का जोड़ीदार, edge की दिशा निकालने वाला operation। HALCON के <code style="color:#22d3bf">sobel_dir</code> (Detect edges (amplitude and direction) using the Sobel operator.) के समकक्ष है (HALCON amplitude और दिशा एक साथ लौटाता है, लेकिन यहाँ केवल दिशा को अलग op के रूप में बाँटा गया है)।</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> उपयोग नहीं होते। ध्यान दें कि समतल regions में gradient लगभग शून्य vector होता है, इसलिए दिशा पर noise हावी रहती है।</p>

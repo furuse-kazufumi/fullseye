@@ -10,7 +10,7 @@
 <p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_scharr.inputs.jpg">sk_scharr: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Scharr gradient का magnitude। skimage के <code style="color:#22d3bf">filters.scharr</code> को सीधे call करता है और horizontal/vertical दोनों Scharr kernels (3x3) के responses को मिलाकर gradient magnitude लौटाता है।</p>
 <p>HALCON के <code style="color:#22d3bf">edges_image</code> (Extract edges using Deriche, Lanser, Shen, or Canny filters.) के समकक्ष है (लगभग; algorithm अलग है)। ऐसा kernel जिसकी rotational symmetry (दिशा से स्वतंत्र एक समान response) Sobel से बेहतर मानी जाती है। a, b उपयोग नहीं होते —— scale या threshold के लिए कोई knob नहीं वाला हल्का edge detection, हमेशा स्थिर kernel के साथ एक pass में गणना करता है।</p>

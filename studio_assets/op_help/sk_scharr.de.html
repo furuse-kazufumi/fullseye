@@ -10,7 +10,7 @@
 <p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_scharr.inputs.jpg">sk_scharr: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
+<p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Scharr-Gradientenbetrag. Ruft direkt skimages <code style="color:#22d3bf">filters.scharr</code> auf und gibt die Gradientenstärke zurück, die durch Kombination der Antworten der horizontalen und vertikalen Scharr-Kerne (3x3) entsteht.</p>
 <p>Entspricht HALCONs <code style="color:#22d3bf">edges_image</code> (Extract edges using Deriche, Lanser, Shen, or Canny filters.) (Näherung; der Algorithmus ist ein anderer). Ein Kernel, dem eine bessere Rotationssymmetrie (richtungsunabhängig gleichmäßige Antwort) als Sobel nachgesagt wird. a, b werden nicht verwendet —— eine leichtgewichtige Kantenerkennung ohne Stellgrößen für Skala oder Schwellwert, stets in einem Durchgang mit festem Kernel berechnet.</p>

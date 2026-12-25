@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/nonmax_suppression_amp.b.jpg">nonmax_suppression_amp: knob b sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/nonmax_suppression_amp.inputs.jpg">nonmax_suppression_amp: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Non-maximum suppression that extracts local maxima. Only pixels that match the maximum value in their window and exceed the threshold <code style="color:#22d3bf">0.3+0.4b</code> are kept as foreground. a sets the window size to 3/5/7/9.</p>
 <p>Unlike HALCON&#x27;s <code style="color:#22d3bf">nonmax_suppression_amp</code> (an operation that suppresses non-maximum points along the normal direction on an edge-amplitude image, narrowing ridges to a width of 1 pixel), this implementation is an approximation using a simple local-maximum test that ignores direction, with no sub-pixel suppression along the edge normal.</p>

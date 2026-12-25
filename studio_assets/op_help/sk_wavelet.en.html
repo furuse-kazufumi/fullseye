@@ -10,7 +10,7 @@
 <p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_wavelet.inputs.jpg">sk_wavelet: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Denoising via wavelet transform. Decomposes the image into the wavelet domain, discards small coefficients (regarded as noise) using BayesShrink-criterion thresholding, and then applies the inverse transform.</p>
 <p>HALCON has no direct counterpart. The implementation is <code style="color:#22d3bf">restoration.denoise_wavelet(v)</code> clipped as-is to <code style="color:#22d3bf">[0,1]</code>; the threshold and the wavelet basis are all left to skimage&#x27;s defaults —— a and b are unused (there are no knobs; for when you just want to remove noise with the most battle-tested settings).</p>

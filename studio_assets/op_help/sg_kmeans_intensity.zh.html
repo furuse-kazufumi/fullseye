@@ -10,7 +10,7 @@
 <p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_kmeans_intensity.inputs.jpg">sg_kmeans_intensity: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
+<p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>对亮度值进行 k-means 聚类，并将最亮的簇作为区域返回（自实现的 Lloyd 算法，HALCON 无对应算子）。</p>
 <p>由 <code style="color:#22d3bf">a</code>（0〜1）确定聚类数 <code style="color:#22d3bf">k = 2 + round(4*a)</code>（2〜6）。初始值由百分位数确定性地放置，因此不使用随机数。<code style="color:#22d3bf">b</code> 未使用。把属于质心最高的聚类的像素作为区域返回。</p>

@@ -10,7 +10,7 @@
 <p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sobel_amp.inputs.jpg">sobel_amp: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>Sobel 梯度的振幅(<code style="color:#22d3bf">hypot(sobel_x, sobel_y)</code> 正規化)。由縱、橫兩個一階微分核求出梯度向量大小,是最基本的邊緣偵測方法。相當於 HALCON 的 <code style="color:#22d3bf">sobel_amp</code>(Detect edges (amplitude) using the Sobel operator.)。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用 ―― 只有 1 種固定核，沒有 sigma 或閾值這類調節點(若想先模糊再使用，請在前級插入 <code style="color:#22d3bf">gauss_filter</code> 等)。</p>

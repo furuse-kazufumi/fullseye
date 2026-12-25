@@ -11,7 +11,7 @@
 <p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/zero_crossing.inputs.jpg">zero_crossing: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Laplacian (Gaussian smoothing सहित, sigma <code style="color:#22d3bf">0.5+2*a</code>) का चिह्न जहाँ बदलता है उन pixels (zero crossings) को पहचानता है। LoG के zero crossings edge की position उच्च सटीकता से दिखाने के लिए जानी जाने वाली classic detection विधि। HALCON के <code style="color:#22d3bf">zero_crossing</code> (Extract zero crossings from an image.) के समकक्ष है।</p>
 <p><code style="color:#22d3bf">a</code> Gaussian smoothing के sigma को sweep करता है। <code style="color:#22d3bf">b</code> उपयोग नहीं होता। ऊर्ध्वाधर या क्षैतिज किसी भी दिशा में चिह्न का बदलना zero crossing माना जाता है (विकर्ण दिशाएँ सीधे नहीं जाँची जातीं)। निशान चिह्न बदलने वाले 2 pixels में से उस पर लगता है जिसका Laplacian 0 के अधिक निकट हो (बराबर हों तो दोनों पर), इसलिए यह image को flip करने के साथ commute करता है (2026-11-05 तक यह जोड़ी के ऊपरी / बाएँ pixel पर स्थिर था, और flip करने पर रेखा 1 pixel खिसक जाती थी)।</p>

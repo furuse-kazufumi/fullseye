@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_felzenszwalb.b.jpg">sg_felzenszwalb: knob b को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_felzenszwalb.inputs.jpg">sg_felzenszwalb: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Felzenszwalb के graph-based region segmentation की सीमाएँ लौटाता है (<code style="color:#22d3bf">skimage.segmentation.felzenszwalb</code>, HALCON में इसके समकक्ष कोई operator नहीं)।</p>
 <p><code style="color:#22d3bf">a</code> clusters के मोटेपन को तय करने वाले <code style="color:#22d3bf">scale</code> को 40 से 540 तक बदलता है (जितना बड़ा, उतने बड़े गुच्छों में जुड़ते हैं), और <code style="color:#22d3bf">b</code> न्यूनतम component आकार को 15 से 100 तक बदलता है (<code style="color:#22d3bf">min_size = round(15+b*85)</code>)। return value label image की बाहरी boundaries (region) है, जो वास्तविक object contours के साथ चलने की प्रवृत्ति रखती हैं।</p>

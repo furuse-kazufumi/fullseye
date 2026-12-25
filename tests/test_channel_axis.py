@@ -24,7 +24,22 @@
 
 跨いだ 100 の宣言入力型は image 78 / region 11 / volume 4 / color 3 /
 rgbimage 2 / video 2。**volume・color・rgbimage・video は 3-D を受けるのが
-仕様なので正しい**。image と region の **89 本が不具合**です。
+仕様なので正しい**。image と region の **89 本が不具合**とされました。
+
+## その探針の漏れ(1.3.3 で 121 本を足して 210 本)
+
+B を変えて R を見る形では、間に G が挟まります。幅 3 のカーネルは隣の色までしか
+届かないので、`sobel_amp` などの漏れは R に出ませんでした。入力も 1 種類で、
+連結成分・再構成・立体の op を落とし、「形が変わる 370」は見ていませんでした。
+
+いまの探針(`_crosses_channels`)は次の形です:
+
+* 色を 1 本ずつ変えて、**残りの 2 本**を見る。
+* 変える色は画素を**並べ替えるだけ**。min/max・平均・ヒストグラムは動かない。
+  変えない領域に 0/1 の段差と市松を置き、最大の勾配も固定する。だから、配列全体の
+  正規化やしきい値だけで色がつながる op は掛からない。
+* 出力が (H,W,C) でない op は、灰色の平均を渡した結果と同じか、全部の値を混ぜて
+  並べ替えても変わらない(=統計)なら色を空間軸として読んでいない。
 
 ## いまの扱い(既定の数値は 1 つも変えていない)
 
@@ -64,8 +79,146 @@ def _color(bmid=0.40):
 #: 台帳から少数を抜いて速く回す。全数の掃引は重い(882 op x 2 回)ので
 #: `KNOWN_ISSUES` の数字を更新するときだけ手で回す。
 _LEAKY_SAMPLE = ["gauss_filter", "mean_image", "median", "max_filter",
-                 "std_filter", "dog", "sk_frangi", "bothat"]
+                 "std_filter", "dog", "sk_frangi", "bothat",
+                 "sobel_amp", "laplace", "scale_select_std", "xdog"]
 _CLEAN_SAMPLE = ["threshold", "sqrt_image", "abs_image", "gamma"]
+
+#: 探針に掛かるが一覧に入れない op と、その理由。ここに足すときは理由を実測で書くこと。
+_CROSSING_ON_PURPOSE = {
+    # 配列全体の統計だけで色がつながる(近傍は色を跨がない)
+    "sk_tv_bregman": "反復の停止判定が 3 色の合計誤差。反復回数を固定すると色はつながらない",
+    "xsp_detrend_flatten": "最大値での正規化。残りの色の変化は 1 つの一次式で説明できる",
+    "xsp_hilbert_env": "最大値での正規化。残りの色の変化は 1 つの一次式で説明できる",
+    "cv_laplacian": "最大値での正規化。残りの色の変化は 1 つの一次式で説明できる",
+    "cv_blackhat": "最大値での正規化。残りの色の変化は 1 つの一次式で説明できる",
+    "hx_cooc_feature": "共起行列を色ごとの画素対から数えて合算する。対は色を跨がない",
+    # 色を色として扱う
+    "img_to_rgb": "色は灰色の平均に落としてから着色する",
+    "sk_adapthist": "skimage が HSV に直して V だけを処理する(同じ手順の結果と一致)",
+    "cv_nlmeans": "OpenCV が 3 色の距離で重みを決め、色ごとに平均する",
+    "cv_canny": "OpenCV のカラー入力の処理(出力は 1 枚)",
+    "cv_hough_lines": "cv_canny と同じ OpenCV のカラー入力の処理",
+    "xcv2_fast_count": "OpenCV がカラーを灰色に直してから数える",
+    "xcv3_agast_count": "OpenCV がカラーを灰色に直してから数える",
+    "xcv3_brisk_count": "OpenCV がカラーを灰色に直してから数える",
+    "xcv3_sift_count": "OpenCV がカラーを灰色に直してから数える",
+    # 既定のつまみでは色ごとに正しい
+    "mirror_image": "a >= 0.67 のときだけ転置で色軸が動く。左右・上下の反転は色ごとに正しい",
+    "mirror_region": "a >= 0.67 のときだけ転置で色軸が動く。左右・上下の反転は色ごとに正しい",
+}
+
+_PROBE_SIZE = 36
+_PROBE_KNOBS = ((0.5, 0.5), (0.0, 0.0), (1.0, 1.0))
+
+
+def _probe_image(kind):
+    """上 12 行は全色共通の段差と市松(最大の勾配を固定)、下が色ごとに違う絵。"""
+    n = _PROBE_SIZE
+    rng = np.random.default_rng(7)
+    channels = []
+    for c in range(3):
+        if kind == "noise":
+            y = 0.2 + 0.6 * rng.random((n, n))
+        elif kind == "smooth":
+            yy, xx = np.mgrid[:n, :n]
+            y = 0.5 + 0.28 * np.sin(xx / (3 + c) + c) * np.cos(yy / (4 - c * 0.5))
+        elif kind == "binary":
+            y = (rng.random((n, n)) > 0.6).astype(float)
+        else:                                            # 灰色 / 二値の四角
+            y = np.full((n, n), 0.15 if kind == "blobsgray" else 0.0)
+            for _ in range(5):
+                p, q = rng.integers(13, 30, 2)
+                y[p:p + 5, q:q + 5] = 0.35 + 0.6 * rng.random() if kind == "blobsgray" else 1.0
+        y[:12] = 0.0
+        y[:12, :12] = 1.0
+        y[3:9, 3:9] = 0.0
+        y[2:5, 20:23] = 1.0
+        y[8, 28] = 1.0
+        y[:12, 32:] = np.indices((12, 4)).sum(0) % 2
+        channels.append(y)
+    return np.stack(channels, -1)
+
+
+def _rearranged(rgb, channel, shuffle):
+    """1 色の内側の画素を並べ替える。値の集合は変わらない。"""
+    out = rgb.copy()
+    patch = rgb[15:31, 8:26, channel]
+    out[15:31, 8:26, channel] = (
+        np.random.default_rng(1).permutation(patch.ravel()).reshape(patch.shape)
+        if shuffle else patch[::-1, ::-1])
+    return out
+
+
+def _agree(x, y):
+    if isinstance(x, dict) or isinstance(y, dict):
+        return (isinstance(x, dict) and isinstance(y, dict) and x.keys() == y.keys()
+                and all(_agree(x[k], y[k]) for k in x))
+    if isinstance(x, (list, tuple)):
+        return (isinstance(y, (list, tuple)) and len(x) == len(y)
+                and all(_agree(p, q) for p, q in zip(x, y)))
+    x, y = np.asarray(x), np.asarray(y)
+    if x.shape != y.shape:
+        return False
+    if x.dtype.kind not in "fbiuc":
+        return bool(np.all(x == y))
+    return bool(np.allclose(x, y, rtol=1e-9, atol=1e-9, equal_nan=True))
+
+
+def _crosses_channels(name, kinds=("noise", "smooth", "blobsgray", "binary", "blobs")):
+    """色軸が空間軸として読まれた最初の証拠を文で返す。無ければ ``None``。
+
+    カラーを受けずに例外になる呼び出しは数えない(既定の方針が別に記録する)。
+    入口の拒否は外して測る —— 外さないと、一覧にある op が「例外 = 漏れなし」に見える。
+    """
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(api, "_CHANNEL_UNSAFE_OPS", frozenset())
+        return _first_crossing(name, kinds)
+
+
+def _first_crossing(name, kinds):
+    def run(x, a, b):
+        np.random.seed(0)
+        return fs.apply(x.copy(), name, a, b, on_error="raise")
+
+    for kind in kinds:
+        rgb = _probe_image(kind)
+        for a, b in _PROBE_KNOBS:
+            try:
+                base = run(rgb, a, b)
+                if not _agree(base, run(rgb, a, b)):
+                    continue                             # 乱数の op は比べられない
+                if isinstance(base, np.ndarray) and base.shape == rgb.shape:
+                    for c in range(3):
+                        rest = [i for i in range(3) if i != c]
+                        for shuffle in (True, False):
+                            other = run(_rearranged(rgb, c, shuffle), a, b)
+                            if not _agree(base[..., rest], other[..., rest]):
+                                return "%s a=%g b=%g: channel %d moved the others" % (kind, a, b, c)
+                    continue
+                if _agree(base, run(rgb.mean(-1), a, b)):
+                    continue
+                order = np.random.default_rng(0).permutation(rgb.size)
+                if not _agree(base, run(rgb.ravel()[order].reshape(rgb.shape), a, b)):
+                    return "%s a=%g b=%g: output %s is neither gray nor a statistic" % (
+                        kind, a, b, np.shape(base) if isinstance(base, np.ndarray) else type(base).__name__)
+            except Exception:                            # noqa: BLE001 - see the docstring
+                continue
+    return None
+
+
+def _unlisted_crossing(listed):
+    """``listed`` にも理由つきの表にも無いのに、色を跨ぐ image / region op。"""
+    found = {}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for op in api._ops.REGISTRY:
+            if (op.in_sort in ("image", "region") and op.name not in listed
+                    and op.name not in _CROSSING_ON_PURPOSE):
+                why = _crosses_channels(op.name)
+                if why:
+                    found[op.name] = why
+    return found
+
 
 _COLOR_NAMES = tuple(sorted(
     op.name for op in api._ops.REGISTRY
@@ -212,16 +365,17 @@ def test_clean_ops_are_not_listed(name):
 def test_the_listed_sample_really_leaks():
     """台帳が実測に基づいていること —— サンプルで**実際に漏れる**ことを確かめる。
 
-    台帳は 2026-09-06 の全数計測の写しなので、写し間違いや実装の変化で
+    台帳は全数計測(2026-09-06 と 1.3.3)の写しなので、写し間違いや実装の変化で
     実態とずれうる。少数でよいので毎回**測り直して**突き合わせる。
     """
     a, b = _color(0.40), _color(0.60)
     for name in _LEAKY_SAMPLE:
         oa = np.asarray(fs.apply(a, name), np.float64)
         ob = np.asarray(fs.apply(b, name), np.float64)
-        d = float(np.nanmax(np.abs(np.nan_to_num(oa[..., 0] - ob[..., 0]))))
+        # 隣の G を見る。幅 3 のカーネルの漏れは R まで届かない。
+        d = float(np.nanmax(np.abs(np.nan_to_num(oa[..., :2] - ob[..., :2]))))
         assert d > 1e-9, (
-            "%s: B の中身だけを変えたのに R が動かない = 漏れていない。"
+            "%s: B の中身だけを変えたのに R も G も動かない = 漏れていない。"
             "台帳から外すこと。" % name)
 
 
@@ -231,18 +385,50 @@ def test_the_clean_sample_really_does_not_leak():
     for name in _CLEAN_SAMPLE:
         oa = np.asarray(fs.apply(a, name), np.float64)
         ob = np.asarray(fs.apply(b, name), np.float64)
-        d = float(np.nanmax(np.abs(np.nan_to_num(oa[..., 0] - ob[..., 0]))))
+        d = float(np.nanmax(np.abs(np.nan_to_num(oa[..., :2] - ob[..., :2]))))
         assert d <= 1e-9, "%s: 漏れている。台帳に足すこと(実測 %.4g)" % (name, d)
 
 
+def test_no_unlisted_operator_crosses_the_colour_channels():
+    """全 op を測る。一覧にも理由つきの表にも無い op が色を跨いだら落ちる。"""
+    found = _unlisted_crossing(api._CHANNEL_UNSAFE_OPS)
+    assert not found, (
+        "色を跨ぐのに一覧に無い。api._CHANNEL_UNSAFE_*_OPS に足すか、"
+        "_CROSSING_ON_PURPOSE に理由を書くこと: %s" % found)
+
+
+@pytest.mark.parametrize("name", ["sobel_amp", "gerode", "fill_holes", "r2_union1", "reg_close",
+                                  "xsk_blob_log"])
+def test_the_probe_sees_what_the_first_one_missed(name):
+    """門の検算: 1.3.2 の一覧に無かった op が、いまの探針では見えること。"""
+    if api.find_op(name) is None:
+        pytest.skip("%s needs an optional backend" % name)
+    assert _crosses_channels(name)
+
+
+def test_reasons_and_list_do_not_overlap():
+    assert not set(_CROSSING_ON_PURPOSE) & api._CHANNEL_UNSAFE_OPS
+
+
+def test_a_black_green_channel_warns_when_sobel_fills_it():
+    """1.3.2 の実例: G が全部 0 のカラー画像で sobel_amp の G が 0.3333、警告なし。"""
+    rgb = _color()
+    rgb[..., 1] = 0.0
+    fs.clear_fallbacks(reset_warnings=True)
+    with pytest.warns(fs.FullseyeFallbackWarning, match="sobel_amp"):
+        out = fs.apply(rgb, "sobel_amp")
+    assert out[..., 1].max() > 0.3
+    assert np.array_equal(out, ops.RT["sobel_amp"](rgb, 0.5, 0.5))
+
+
 def test_counts_match_the_recorded_measurement():
-    """機械的に列挙した台帳が、測定済みの 89 本を下回らないこと。"""
+    """機械的に列挙した台帳が、測定済みの 210 本を下回らないこと。"""
     # xmh_regmin / xmh_selfmatch は mahotas が入った完全レジストリにだけ登録される。
     # これは全数の測定台帳と生きたレジストリを突き合わせる門なので、optional
     # backend を意図して入れない py3.12/3.14 では skip する。
     requires_full_registry()
     names = tuple(sorted(api._CHANNEL_UNSAFE_OPS))
-    assert len(names) >= 89
+    assert len(names) >= 210
     assert set(names) == api._CHANNEL_UNSAFE_IMAGE_OPS | api._CHANNEL_UNSAFE_REGION_OPS
     missing = [name for name in names if api.find_op(name) is None]
     assert not missing, "channel-axis ledger names absent from the registry: %s" % missing

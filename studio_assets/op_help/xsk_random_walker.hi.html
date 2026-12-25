@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk_random_walker.b.jpg">xsk_random_walker: knob b को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk_random_walker.inputs.jpg">xsk_random_walker: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Random walker विधि से graph-based region segmentation।</p>
 <p>skimage.segmentation.random_walker का उपयोग करके, हल्के/गहरे thresholds से स्वतः बने 2-वर्ग seeds (marker) से शुरू करते हुए, यह हल करता है कि हर pixel किस seed तक ज़्यादा आसानी से diffuse होकर पहुँचता है, image को 2-मान वाले labels में बाँटता है, और label की सीमा लौटाता है (return value स्वयं regions नहीं बल्कि उनके बीच की सीमा रेखाओं का region है)।</p>

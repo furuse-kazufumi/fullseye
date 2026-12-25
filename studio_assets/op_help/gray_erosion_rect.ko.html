@@ -11,7 +11,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/gray_erosion_rect.inputs.jpg">gray_erosion_rect: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>사각형 창 내의 최솟값을 반환하는 그레이스케일 침식(<code style="color:#22d3bf">ndimage.minimum_filter</code>). 밝은 가는 선·작은 돌기를 어두운 쪽에서 침식시켜 없앤다. HALCON의 <code style="color:#22d3bf">gray_erosion_rect</code>(Determine the minimum gray value within a rectangle.)에 해당한다.</p>
 <p><code style="color:#22d3bf">a</code>가 창의 한 변의 길이를 <code style="color:#22d3bf">{3,5,7,9}</code>(<code style="color:#22d3bf">_k(a)</code>)로 바꾼다. <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>

@@ -11,7 +11,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/watersheds_threshold.inputs.jpg">watersheds_threshold: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>구현은 <code style="color:#22d3bf">watersheds</code>와 동일하다(<code style="color:#22d3bf">kind: &quot;watershed&quot;</code>). HALCON의 <code style="color:#22d3bf">watersheds_threshold</code>(Extract watershed basins from an image using a threshold.)는 본래 인접한 집수 분지를 통합하는 깊이 임계값을 갖는 연산자이지만, 이 대체 구현은 통합 임계값을 구현하지 않고 <code style="color:#22d3bf">watersheds</code>와 동일한 결과를 반환한다(근사의 한계).</p>
 <p><code style="color:#22d3bf">a</code>가 마커의 임계값을 바꾼다. <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>

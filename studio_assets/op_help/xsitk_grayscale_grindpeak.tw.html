@@ -9,7 +9,7 @@
 <p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsitk_grayscale_grindpeak.inputs.jpg">xsitk_grayscale_grindpeak: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>灰階削峰（SimpleITK <code style="color:#22d3bf">GrayscaleGrindPeak</code>，xsitk_grayscale_fillhole的對偶）。透過形態學重建，將比周圍亮的局部峰值削低到周圍高度。用於去除高光尖峰。</p>
 <p>沒有參數，<code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。輸出截斷(clip)到 [0,1]。</p>

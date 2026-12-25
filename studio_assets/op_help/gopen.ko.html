@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/gopen.b.jpg">gopen: 노브 b 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/gopen.inputs.jpg">gopen: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>그레이스케일 열림 연산(침식 후 팽창). HALCON의 <code style="color:#22d3bf">gray_opening</code>(Perform a gray value opening on an image.)에 해당한다.</p>
 <p><code style="color:#22d3bf">a</code>가 구조 요소의 한 변의 길이를 <code style="color:#22d3bf">3,5,7,9</code>(<code style="color:#22d3bf">_k(a)</code>)로 바꾼다. <code style="color:#22d3bf">b</code>가 <b>구조 요소의 모양</b>을 고른다: <code style="color:#22d3bf">b &lt;= 0.5</code>이면 정사각형(2026-09-17까지의 동작, 분리 가능하므로 가장 빠름), 그 이후는 <code style="color:#22d3bf">십자</code> / <code style="color:#22d3bf">원판</code> / <code style="color:#22d3bf">수평선</code>. 원판은 HALCON의 <code style="color:#22d3bf">gen_disc_se</code>에 해당하고, 수평선은 방향성이 있는 결함(가로 줄무늬)을 남긴 채 세로 방향만 고르게 하는 데 쓴다. ★정사각형 이외는 footprint를 거치므로 <b>눈에 띄게 느리다</b>. 밝은 작은 돌기(잡음 같은 휘점)를 제거하면서 큰 밝은 영역의 모양은 거의 유지한다.</p>

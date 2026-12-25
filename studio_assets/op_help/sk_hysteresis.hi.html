@@ -11,7 +11,7 @@
 <p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_hysteresis.inputs.jpg">sk_hysteresis: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
+<p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Hysteresis thresholding। 2 स्तर के threshold इस्तेमाल करता है: पहले ऊँचे threshold से ऊपर के pixels पक्के करता है, फिर निचले threshold से ऊपर और पक्के pixels से जुड़े pixels को भी अपनाता है —— Canny के edge-linking step वाले विचार को सामान्य response image पर लागू करना।</p>
 <p>HALCON के <code style="color:#22d3bf">hysteresis_threshold</code> (Perform a hysteresis threshold operation on an image.) के समकक्ष है। Implementation <code style="color:#22d3bf">filters.apply_hysteresis_threshold(v, 0.2+0.3*a, 0.5+0.3*b)</code> है —— a निचले threshold को 0.2–0.5 पर, और b ऊपरी threshold को 0.5–0.8 पर sweep करता है। ध्यान दें कि a को बड़ा और b को छोटा करने से 2 threshold उलट सकते हैं (low &gt; high), इसलिए चरम संयोजनों में व्यवहार skimage पर छोड़ा गया है।</p>

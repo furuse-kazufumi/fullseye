@@ -11,7 +11,7 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_nonmax_dir.inputs.jpg">hx_nonmax_dir: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>기울기 방향을 따른 비최대 억제(Canny 의 NMS 단계). 에지를 1 화소로 세선화합니다.</p>
 <p>Sobel로 <code style="color:#22d3bf">gx</code>(열 방향)·<code style="color:#22d3bf">gy</code>(행 방향)를 구하고, 진폭 <code style="color:#22d3bf">hypot(gx, gy)</code>와 방향 <code style="color:#22d3bf">arctan2(gy, gx) mod 180°</code>를구한다. 방향을 45° 간격의 4구분으로 양자화하고, 각 화소를 그 구분에 대응하는 2개의 인접 화소와 비교하여 <code style="color:#22d3bf">mag &gt;= 양 이웃</code>인 화소만 남긴다(그 밖은 0). 남은 진폭을 min-max로 [0,1]로 정규화하고, <code style="color:#22d3bf">a*0.3</code> 미만을 0으로 떨어뜨린다.</p>

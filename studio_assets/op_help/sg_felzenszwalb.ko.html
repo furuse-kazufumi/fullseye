@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_felzenszwalb.b.jpg">sg_felzenszwalb: 노브 b 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_felzenszwalb.inputs.jpg">sg_felzenszwalb: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>Felzenszwalb의 그래프 기반 영역 분할 경계를 반환한다(<code style="color:#22d3bf">skimage.segmentation.felzenszwalb</code>, 대응하는 HALCON 연산자 없음).</p>
 <p><code style="color:#22d3bf">a</code>는 클러스터의 거칠기를 정하는 <code style="color:#22d3bf">scale</code>을 40~540 범위에서 바꾸고(클수록 큰 덩어리로 뭉친다), <code style="color:#22d3bf">b</code>는 최소 성분 크기를 15~100 범위에서 바꾼다(<code style="color:#22d3bf">min_size = round(15+b*85)</code>). 반환값은 라벨 영상의 바깥쪽 경계(region)이며, 실제 물체 윤곽을 따르기 쉽다.</p>

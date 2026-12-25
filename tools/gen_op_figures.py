@@ -560,7 +560,7 @@ def _inputs():
         # docs/ops/_fig/inputs/PROVENANCE.json)。載っているものだけ使う。
         out += _ai_inputs()
         # カラー(ユーザー指示 2026-09-07「モノクロとカラーの両方に対応している op もある」)。
-        # 色を跨ぐ 89 op(api._CHANNEL_UNSAFE_OPS、KNOWN_ISSUES §34)には掛けない。
+        # 色を跨ぐ op(api._CHANNEL_UNSAFE_OPS、KNOWN_ISSUES §34)には掛けない。
         ast = np.asarray(_d.astronaut(), np.float64) / 255.0
         out.append(("color", np.stack([_block_mean(ast[..., c], SIZE) for c in range(3)], axis=-1)))
     except Exception:                                    # noqa: BLE001 - optional
