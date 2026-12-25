@@ -148,6 +148,26 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - The `cd` of `kendama_params` takes `"sphere"` as well as a number, through MCP and in the Studio
   form (which answered "cd: expected number, got 'sphere'").
 
+### Image windows for a talk with an AI
+
+- `fullseye.show(image)`, the command `fullseye show out.png` and the MCP tool `fullseye_show` open a
+  picture in a small window beside the terminal. The window never takes the keyboard. The next
+  picture replaces the one before, which stays in the strip below it. `window="before"` opens a
+  second window, `place="left"` puts it to the left, and the windows close when the AI client or the
+  terminal ends.
+- `show=true` on `fullseye_load_image`, `fullseye_apply` and `fullseye_pipeline`, and `--show` on
+  `fullseye apply` and `fullseye pipeline`, compute and show in one call; `show="steps"` shows every
+  step.
+- `fullseye.windows()`, `fullseye windows` and `fullseye_windows` list, move, arrange, zoom, save and
+  close the windows. The list is an INI text with the number (`W1`), name, place and zoom of each
+  window. A number or name that is no longer open is refused with the list of the open ones.
+- `window:before` stands for the picture in that window wherever a command or an MCP tool takes a
+  picture, and in `fullseye.read_image`. The numbers are those of the file it was read from, and the
+  result goes back into the same window unless another one is named.
+- The new op `show_image` shows a picture in the middle of a pipeline and hands it on unchanged.
+- No window opens without a screen, in CI or while tests run; `FULLSEYE_SHOW=off` switches the
+  windows off.
+
 ### Op cards, example inputs and counts
 
 - Eight ops showed `<number>` on their card for a required parameter that is a name, and their
@@ -156,8 +176,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   (`side`), `underwater_inspection_image` (`water_type`) and `register_cross` (`dst_kind`). The cards
   now say `<text>`, and the example inputs run.
 - `docs/OP_COUNT_HISTORY.md` gives the number of typed-ledger families as 60. The rows for 1.2.0 to
-  1.2.8 say 59 and those for 1.2.9 to 1.3.2 say 61; a note under the table explains both. No op was
-  added or removed in 1.3.3.
+  1.2.8 say 59 and those for 1.2.9 to 1.3.2 say 61; a note under the table explains both. 1.3.3 adds
+  one op, `show_image`, in a new family `display`.
 
 ## 1.3.2 — 2026-12-24
 
