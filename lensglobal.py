@@ -200,7 +200,7 @@ def lens_substitute_glasses(system=None, catalog=None, k: int = 1, metric: str =
                       "PgF": g["PgF"], "distance": float(d), "rank": int(k), "d_nd": g["nd"] - nd, "d_vd": g["vd"] - vd})
     try:
         out = RT.lens_system(surf, stop=system["stop"], object_mm=system["object_mm"],
-                             wavelength_um=system["wavelength_um"], index_object=system["index_object"],
+                             wavelength_um=system["wavelength_um"], index_object=RT._object_medium(system),
                              image_mm=system["image_mm"], field=system["field"],
                              aim=system.get("aim", "paraxial"), vignetting=system.get("vignetting"),
                              **RT._system_extras(system))

@@ -990,8 +990,12 @@ def distort_points(uv, K, dist) -> np.ndarray:
 def undistort_points(uv, K, dist, iters: int = 10) -> np.ndarray:
     """Remove radial-tangential distortion — the inverse of :func:`distort_points`.
 
-    Solves the non-linear forward model by fixed-point iteration in normalized
-    coordinates (the standard OpenCV approach). Returns ideal pinhole pixels."""
+    Solves the non-linear forward model in normalized coordinates: *iters* steps of the
+    fixed-point iteration (the standard OpenCV approach), then Newton steps for the points
+    that do not yet distort back onto the input within 1e-12. With strong distortion ten
+    fixed-point steps alone left errors of several pixels (until 1.3.3). Returns ideal
+    pinhole pixels. A point no ideal pixel distorts to (outside the fold of a strong barrel
+    distortion) has no inverse; the closest point found is returned for it."""
     uv = _pts2(uv)
     K = _K3(K)
     k1, k2, k3, p1, p2 = _dist_coeffs(dist)
@@ -1022,7 +1026,44 @@ def undistort_points(uv, K, dist, iters: int = 10) -> np.ndarray:
         best_res = np.where(upd, res, best_res)
         best_x = np.where(upd, x, best_x)
         best_y = np.where(upd, y, best_y)
-    return _normalized_to_pixels(best_x, best_y, K)
+
+    # Newton on what is left. A step is halved until the residual falls, so it cannot run off; a point is moved
+    # only while the model keeps its orientation there (det > 0), so it stays on the branch around the centre.
+    left = np.flatnonzero(~(best_res.ravel() < 1e-12) & np.isfinite(xd.ravel()) & np.isfinite(yd.ravel()))
+    X, Y, Rs = best_x.ravel().copy(), best_y.ravel().copy(), best_res.ravel().copy()
+    XD, YD = xd.ravel(), yd.ravel()
+
+    def model(xx, yy, i):
+        r2 = xx * xx + yy * yy
+        rad = 1.0 + k1 * r2 + k2 * r2 ** 2 + k3 * r2 ** 3
+        g = 2.0 * k1 + 4.0 * k2 * r2 + 6.0 * k3 * r2 ** 2        # d(rad)/dx = g x, d(rad)/dy = g y
+        ex = xx * rad + 2 * p1 * xx * yy + p2 * (r2 + 2 * xx * xx) - XD[i]
+        ey = yy * rad + p1 * (r2 + 2 * yy * yy) + 2 * p2 * xx * yy - YD[i]
+        a = rad + g * xx * xx + 2 * p1 * yy + 6 * p2 * xx
+        b = g * xx * yy + 2 * p1 * xx + 2 * p2 * yy
+        d = rad + g * yy * yy + 6 * p1 * yy + 2 * p2 * xx
+        return ex, ey, a, b, d, a * d - b * b
+
+    for _ in range(50):
+        if not left.size:
+            break
+        px, py = X[left], Y[left]
+        ex, ey, a, b, d, det = model(px, py, left)
+        good = det > 1e-12
+        det = np.where(good, det, 1.0)
+        sx, sy = (d * ex - b * ey) / det, (a * ey - b * ex) / det
+        moved = np.zeros(left.size, bool)
+        t = 1.0
+        for _half in range(12):
+            nx, ny = px - t * sx, py - t * sy
+            fx, fy, *_rest, nd = model(nx, ny, left)
+            res = np.hypot(fx, fy)
+            take = good & ~moved & (res < Rs[left]) & (nd > 0)
+            X[left[take]], Y[left[take]], Rs[left[take]] = nx[take], ny[take], res[take]
+            moved |= take
+            t *= 0.5
+        left = left[moved & (Rs[left] >= 1e-15)]
+    return _normalized_to_pixels(X.reshape(best_x.shape), Y.reshape(best_y.shape), K)
 
 
 def _distortion_field(shape, K, dist, *, forward):

@@ -455,7 +455,7 @@ def _scale_clip(v, a, b):
 def _equalize(v, a, b):
     """ヒストグラム均等化（線形化）。HALCON の ``equ_histo_image``（Histogram linearization of images）に相当。
 
-``a``, ``b`` は未使用。``[0,1]`` を 256 ビンに分けたヒストグラムの累積分布関数（CDF）を求め、各画素値をその CDF で置き換えることで、出力のヒストグラムがほぼ一様になるよう引き伸ばす。コントラストが低い（値域が狭い）画像を見やすくするのに使う。全画素が同一値だと CDF が定義できず ``cdf[-1]`` が 0 になり、変換は事実上恒等（変化なし）になる。"""
+``a``, ``b`` は未使用。``[0,1]`` を 256 ビンに分けたヒストグラムの累積分布関数（CDF）を求め、各画素値をその CDF で置き換えることで、出力のヒストグラムがほぼ一様になるよう引き伸ばす。コントラストが低い（値域が狭い）画像を見やすくするのに使う。全画素が同一値の画像には引き伸ばす階調が無いので、そのまま返す。"""
     x = np.asarray(v, np.float64)
     lo = float(np.nanmin(x)) if x.size else 0.0
     hi = float(np.nanmax(x)) if x.size else 1.0
@@ -466,6 +466,8 @@ def _equalize(v, a, b):
         span = (lo, hi) if hi > lo else (lo, lo + 1.0)
     else:
         x = np.clip(x, 0, 1); span = (0.0, 1.0)
+    if x.size and x.min() == x.max():                          # one grey value has no contrast to spread
+        return x.copy()
     hist, edges = np.histogram(x, 256, span)
     cdf = np.cumsum(hist).astype(np.float64); cdf = cdf / cdf[-1] if cdf[-1] > 0 else cdf
     return np.interp(x.ravel(), (edges[:-1] + edges[1:]) / 2, cdf).reshape(x.shape)
@@ -837,6 +839,8 @@ def _local_thickness(v, a, b):
 偏る —— 先に ``local_threshold`` などで平坦化すること。(2) 上限 ``a`` より太い構造は
 **上限で頭打ちになる**(飽和しているかは出力の最大値が 1.0 に貼りついているかで分かる)。
 (3) 画素単位の量なので、直径が 3 画素を切ると量子化の刻みが 30% を超える。
+(4) 値は 2 画素刻み(半径が整数)で、幅が**奇数の帯は 1 画素太く**出る(幅 1 → 2、3 → 4、9 → 10)。
+偶数の幅はそのまま(4 → 4)。
 
 **用途**: 鋳巣・発泡体の気孔径分布、粉体の粒径、薄肉部の検出、繊維の太さ。
 3-D 版は ``ops3d`` の ``vol_wall_thickness``。HALCON に対応する単体 op は無い。"""

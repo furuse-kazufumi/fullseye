@@ -191,8 +191,10 @@ def r3_region_features(v, a, b):
     """Region -> feature: a genuine HALCON shape feature (region_features).
 
     ``a < 0.5`` returns the normalised area (foreground fraction); ``a >= 0.5`` returns
-    the compactness ``P^2 / (4*pi*A)`` (== 1 for an ideal disk, 16/(4*pi) ~ 1.273 for a
-    square, and grows with elongation), where ``P`` is the 4-connected edge perimeter.
+    the compactness ``P^2 / (4*pi*A)`` (16/(4*pi) ~ 1.273 for a square, and grows with
+    elongation), where ``P`` is the 4-connected edge perimeter. That perimeter counts pixel
+    edges, 8R for a disk of radius R, so a disk gives 16/pi^2 ~ 1.62 (1.68 at R = 30 on the
+    grid), more than a square. ``compactness`` uses a smoother perimeter and gives about 1.1.
     """
     m = _as_mask(v)
     area = float(m.sum())
@@ -371,7 +373,9 @@ DOCS = {
         "\n\n"
         "``a < 0.5`` なら正規化面積（前景画素数/全画素数）、``a >= 0.5`` なら"
         "真円度の逆数にあたるコンパクトネス ``P^2 / (4*pi*A)``（``P`` は 4 連結"
-        "境界の周囲長。円で 1、正方形で約 1.27、細長いほど大きくなる）を返す。"
+        "境界の周囲長。正方形で約 1.27、細長いほど大きくなる）を返す。この周囲長は"
+        "画素の辺を数える（半径 R の円で 8R）ので、円は 1 ではなく約 1.62(小さいほど少し大きい)になり、"
+        "正方形より大きい。円らしさを見るなら円で約 1.1 になる ``compactness`` を使う。"
         "``b`` は未使用。領域が空なら 0.0。"
     ),
     "r3_runlength_distribution": (

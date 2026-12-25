@@ -444,6 +444,8 @@ def _sh_lut(p):
         if kind == "invert":
             return 1.0 - x
         if kind == "equalize":
+            if x.size and x.min() == x.max():                  # one grey value has no contrast to spread
+                return x.copy()
             hist, edges = np.histogram(x, 256, (0, 1))
             cdf = np.cumsum(hist).astype(np.float64)
             cdf = cdf / cdf[-1] if cdf[-1] > 0 else cdf
@@ -466,17 +468,19 @@ def _sh_lut(p):
         if kind == "equalize_local":                 # windowed histogram equalisation (equ_histo_image_rect)
             nb = 2 + int(a * 4)
             H, W = x.shape
-            hs, ws = max(1, H // nb), max(1, W // nb)
+            # The edges are spread over the whole side. H // nb rows per block left the last H % nb rows and columns
+            # as they were (until 1.3.3).
+            ye, xe = (np.linspace(0, n, nb + 1).astype(int) for n in (H, W))
             out = x.copy()
             for i in range(nb):
                 for j in range(nb):
-                    blk = x[i * hs:(i + 1) * hs, j * ws:(j + 1) * ws]
-                    if blk.size:
+                    cut = (slice(ye[i], ye[i + 1]), slice(xe[j], xe[j + 1]))
+                    blk = x[cut]
+                    if blk.size and blk.min() < blk.max():     # a block of one grey value stays as it is
                         h, e = np.histogram(blk, 64, (0, 1))
                         c = np.cumsum(h).astype(np.float64)
                         c = c / c[-1] if c[-1] > 0 else c
-                        out[i * hs:(i + 1) * hs, j * ws:(j + 1) * ws] = \
-                            np.interp(blk.ravel(), (e[:-1] + e[1:]) / 2, c).reshape(blk.shape)
+                        out[cut] = np.interp(blk.ravel(), (e[:-1] + e[1:]) / 2, c).reshape(blk.shape)
             return out
         raise ValueError(kind)
     return fn
@@ -518,7 +522,9 @@ def _sh_linfilter(p):
                 y = ndimage.gaussian_filter(y, 0.6)
             return y
         if kind == "motion":                         # directional (linear) motion blur
-            ang, L = np.pi * a, 5 + int(b * 10)
+            # An odd side has a middle pixel. With an even one the kernel is centred between two pixels and the
+            # picture moved by up to a pixel (until 1.3.3, at half of the settings of b, the default included).
+            ang, L = np.pi * a, (5 + int(b * 10)) | 1
             ker = np.zeros((L, L))
             c = (L - 1) / 2
             for t in np.linspace(-c, c, L * 2):
@@ -648,7 +654,9 @@ def _sh_edge(p):
             r1 = [np.rot90(_ROBINSON[1], i) for i in range(4)]
             return _norm(_compass(x, r0 + r1))
         if kind == "robinson_dir":
-            r = [np.rot90(_ROBINSON[0], i) for i in range(4)] + [np.rot90(_ROBINSON[1], i) for i in range(4)]
+            # Numbered round the compass, each 45 degrees from the one before, as _KIRSCH is. Until 1.3.3 the four
+            # straight kernels came first and the four diagonal ones after them, so neighbours differed by 4.
+            r = [np.rot90(_ROBINSON[j], i) for i in range(4) for j in (0, 1)]
             resp = _kill_dust(np.stack([ndimage.convolve(x, k) for k in r]), x)
             return _argmax_ties_first(resp, x).astype(np.float64) / (len(r) - 1)   # 同点は小さい番号(P10 の兄弟)
         if kind == "laplace":
@@ -1663,8 +1671,9 @@ def _sh_xld(p):
             out = []
             for c in cv["cs"]:
                 if len(c) > 2 * w + 1:
-                    out.append(np.stack([np.convolve(c[:, 0], ker, "same"),
-                                         np.convolve(c[:, 1], ker, "same")], 1))
+                    # The ends are filled with the end point, as in ops._smooth_contours. "same" filled them with
+                    # (0, 0), which pulled both ends of every contour towards the top left corner (until 1.3.3).
+                    out.append(np.stack([np.convolve(np.pad(c[:, i], w, mode="edge"), ker, "valid") for i in (0, 1)], 1))
                 else:
                     out.append(c)
             return {"shape": cv["shape"], "cs": out}
@@ -1886,11 +1895,11 @@ SEED: list[tuple] = [
     ("cos_image", "arithmetic", IMG, IMG, "pointwise", {"func": "cos"},
      '``(cos(2πx) + 1) / 2`` による周期 LUT。``sin_image`` と位相が π/2 ずれた\n版で、x=0 で最大(1)、x=0.5 で最小(0)に達してから再び上がる。HALCON の\n``cos_image``（Calculate the cosine of an image.）の代役。\n\n``a``, ``b`` は未使用。``sin_image`` と同じく非単調・非可逆な周期写像なので、\n一般のコントラスト補正ではなく擬似的な等高線表現などに使う。'),
     ("asin_image", "arithmetic", IMG, IMG, "pointwise", {"func": "asin"},
-     '``arcsin(x) / (π/2)`` で [0,1] を [0,1] に写す逆正弦 LUT。x=0 近傍と x=1\n近傍で傾きが急峻になり(定義域端で導関数が発散する)、中間階調を圧縮して\n両端のコントラストを強調する効果を持つ。HALCON の ``asin_image``\n（Calculate the arcsine of an image.）の代役。\n\n``a``, ``b`` は未使用。端点付近で数値的に敏感になる点に注意(x が 1 にごく\n近いとわずかな量子化誤差でも出力が大きく動く)。'),
+     '``arcsin(x) / (π/2)`` で [0,1] を [0,1] に写す逆正弦 LUT。傾きは x=0 で最小\n(約 0.64)、x=1 に近づくほど急になり(x=1 で導関数が発散する)、明るい側の\nコントラストを強調する効果を持つ(中間は暗くなる。x=0.5 で約 0.33)。HALCON の ``asin_image``\n（Calculate the arcsine of an image.）の代役。\n\n``a``, ``b`` は未使用。x=1 付近で数値的に敏感になる点に注意(x が 1 にごく\n近いとわずかな量子化誤差でも出力が大きく動く)。'),
     ("acos_image", "arithmetic", IMG, IMG, "pointwise", {"func": "acos"},
-     '``arccos(x) / π`` で [0,1] を [0,1] に写す逆余弦 LUT。``asin_image`` を\n反転させた形(単調減少)で、x=0 で最大(1)、x=1 で最小(0)になる。HALCON の\n``acos_image``（Calculate the arccosine of an image.）の代役。\n\n``a``, ``b`` は未使用。``asin_image`` と同様に端点近傍で傾きが急峻になる\n(数値的に敏感)。単純な階調反転がしたいだけなら ``invert_image`` の方が\n挙動が読みやすい。'),
+     '``arccos(x) / π`` で [0,1] を [0,0.5] に写す逆余弦 LUT。``asin_image`` を\n反転して半分にした形(単調減少)で、x=0 で最大(0.5)、x=1 で最小(0)になる。HALCON の\n``acos_image``（Calculate the arccosine of an image.）の代役。\n\n``a``, ``b`` は未使用。``asin_image`` と同様に x=1 の近傍で傾きが急峻になる\n(数値的に敏感)。単純な階調反転がしたいだけなら ``invert_image`` の方が\n挙動が読みやすい。'),
     ("atan_image", "arithmetic", IMG, IMG, "pointwise", {"func": "atan"},
-     '``arctan(x) / (π/2)`` で [0,1] を [0,1] に写す逆正接 LUT。中心付近\n(x≈0.5)で傾きが最大、両端に近づくほど傾きが緩やかになる ―― ``asin_image``\nとは逆に**両端でなく中間のコントラストを強調する**S字カーブ。HALCON の\n``atan_image``（Calculate the arctangent of an image.）の代役。\n\n``a``, ``b`` は未使用。傾きの急峻さを変える調整点は無い固定カーブ。'),
+     '``arctan(x) / (π/2)`` で [0,1] を [0,0.5] に写す逆正接 LUT。傾きは x=0 で\n最大(約 0.64)、x=1 に近づくほど緩やかになる(約 0.32) ―― ``asin_image``\nとは逆に**暗い側のコントラストを残し、明るい側を圧縮する**カーブ。HALCON の\n``atan_image``（Calculate the arctangent of an image.）の代役。\n\n``a``, ``b`` は未使用。傾きの急峻さを変える調整点は無い固定カーブ。'),
     # ---- Filters/Image: gray LUT -----------------------------------------
     ("gamma_image", "gray", IMG, IMG, "lut", {"kind": "gamma"},
      'ガンマ補正 ``x ** (0.3 + 2.5*a)``。``a`` が 0 に近いほど指数は 0.3 に\n近づき暗部を持ち上げ、``a`` が 1 に近いほど指数は 2.8 に近づき暗部を潰して\nコントラストを強める。HALCON の ``gamma_image``（Perform a gamma encoding or\ndecoding of an image.）の代役。\n\n``a`` はガンマ指数を 0.3〜2.8 の範囲で**線形に**振る（既定の ``a=0.5`` は γ=1.55 であって素通しではない。γ=1 が要るなら ``a=0.28``）。``b`` は未使用。HALCON の実装は\nEncode/Decode の切替や AmpFactor など複数パラメータを持つが、ここでは\n単純なべき乗写像 1 本に単純化している(近似)。'),
@@ -1901,7 +1910,7 @@ SEED: list[tuple] = [
     ("scale_image", "gray", IMG, IMG, "lut", {"kind": "scale"},
      '線形の階調スケーリング ``clip((0.5 + 1.5*a) * x + (b - 0.5), 0, 1)``。\n傾き(コントラスト)とオフセット(明るさ)を同時に動かすリニア LUT で、\nはみ出した値は [0,1] にクリップされる。HALCON の ``scale_image``（Scale the\ngray values of an image.）に相当。\n\n``a`` は傾き(Mult 相当)を 0.5〜2.0 の範囲で、``b`` はオフセット(Add 相当)を\n-0.5〜+0.5 の範囲で振る。両方が使われる。'),
     ("equ_histo_image", "gray", IMG, IMG, "lut", {"kind": "equalize"},
-     '画像全体のヒストグラム平坦化(累積分布関数によるトーンカーブ生成、256\nビン)。暗部・明部に偏った階調分布を均して見かけのコントラストを上げる古典的\nな手法。HALCON の ``equ_histo_image``（Histogram linearization of images）\nに相当。\n\n``a``, ``b`` は未使用。局所版(ブロックごとに平坦化)が欲しい場合は\n``equ_histo_image_rect`` を使う。'),
+     '画像全体のヒストグラム平坦化(累積分布関数によるトーンカーブ生成、256\nビン)。暗部・明部に偏った階調分布を均して見かけのコントラストを上げる古典的\nな手法。HALCON の ``equ_histo_image``（Histogram linearization of images）\nに相当。\n\n``a``, ``b`` は未使用。局所版(ブロックごとに平坦化)が欲しい場合は\n``equ_histo_image_rect`` を使う。全画素が同じ値の画像はそのまま返す。'),
     ("illuminate", "gray", IMG, IMG, "lut", {"kind": "illuminate"},
      'アンシャープマスク型の局所コントラスト強調。``sm`` = ガウシアンぼかし\n(半径 ``3+12*a``)を引いた差分 ``x - sm`` を元画像に足し戻すことで、\n低周波の照明ムラを残しつつ局所的なエッジ・テクスチャを持ち上げる。HALCON の\n``illuminate``（Illuminate image.）の代役。\n\n``a`` はぼかしの強さ(構造とみなすスケール、シグマ 3〜15)を、``b`` は強調の\n強さ(0.3〜1.0)を振る。両方が使われる。強すぎるとハローアーティファクトが\n出る。'),
     ("scale_image_max", "gray", IMG, IMG, "lut", {"kind": "rescale"},
@@ -2145,7 +2154,7 @@ SEED: list[tuple] = [
     ("select_contours_xld", "contour", CON, CON, "xld", {"kind": "select_contours"},
      '既存の輪郭(XLD contour)集合から、点数が閾値(``3+40*a``)以上のものだけ\nを残すフィルタ。HALCON の ``select_contours_xld``（Select XLD contours\naccording to several features.）は面積・円形度など任意の特徴で選別できる\n汎用演算子だが、この代役では点数(長さの代理指標)による足切り 1 種類に\n固定している(近似)。\n\n``a`` が点数のしきい値を振る。``b`` は未使用。'),
     ("smooth_contours_xld", "contour", CON, CON, "xld", {"kind": "smooth_contours"},
-     '輪郭の座標列を移動平均(窓幅 ``2*(1+3*a)+1``)で平滑化する。輪郭の\nギザギザ(画素境界由来のジグザグ)を滑らかにする。HALCON の\n``smooth_contours_xld``（Smooth an XLD contour.）に相当。\n\n``a`` が平滑化窓の幅を振る。``b`` は未使用。点数が窓幅以下の短い輪郭は\n平滑化されずそのまま返る。'),
+     '輪郭の座標列を移動平均(窓幅 ``2*(1+3*a)+1``)で平滑化する。輪郭の\nギザギザ(画素境界由来のジグザグ)を滑らかにする。HALCON の\n``smooth_contours_xld``（Smooth an XLD contour.）に相当。\n\n``a`` が平滑化窓の幅を振る。``b`` は未使用。点数が窓幅以下の短い輪郭は\n平滑化されずそのまま返る。両端は端の点の値で埋めて平均するので、端の点は\n少し内側へ寄るが、輪郭の外へは出ない。'),
     ("gen_region_contour_xld", "contour", CON, REG, "xld", {"kind": "to_region"},
      '輪郭(点列)を画素グリッドにラスタライズしてから、``1+2*a`` 回だけ\n二値膨張して太らせ、連結した領域マスクを作る(細い線のままだと ``region``\nの {0,1} 契約上「線が繋がって見えない」ことがあるための補強)。HALCON の\n``gen_region_contour_xld``（Create a region from an XLD contour.）に相当。\n\n``a`` が膨張の反復回数(=線の太さ)を振る。``b`` は未使用。'),
     ("length_xld", "features", CON, FEA, "xld", {"kind": "length"},
@@ -2167,10 +2176,10 @@ SEED: list[tuple] = [
      'グレーレベル共起行列(GLCM、``skimage.feature.graycomatrix``、16 階調\nに量子化、距離 ``1+3*a``、角度 0°)から Haralick テクスチャ特徴量\n``energy``(角二次モーメント、行列の値の集中度=テクスチャの均一性)を計算\nする。HALCON の ``cooc_feature_matrix``（Calculate gray value features\nfrom a co-occurrence matrix.）に相当(HALCON は複数の特徴量・複数角度を\n同時に返せるが、ここでは energy・角度 0° 固定に単純化)。\n\n``a`` が共起を取る画素間距離を 1〜4 の範囲で振る。\u2605``b >= 0.75`` で **0/45/90/135 度の 4 方向を平均**する(既定 ``b=0.5`` は従来どおり 0 度だけなので、既存の結果は 1 ビットも変わらない)。\n\n実写テクスチャ(brick / grass / gravel)を回して測ると(``poc_real_texture_invariance`` の節 6)、**効くかどうかは距離 ``a`` で変わる**:\n\n* まず ``a`` を伸ばすと**素材どうしの分解能そのものが潰れる**(0.0328 -> 0.0122、2.7 分の 1)。異方な brick の振れ幅は分解能の **0.30 -> 3.13 倍**へ膨らむ。\n* 4 方向平均は**等方な素材には短中距離で効く**(grass 0.23 -> 0.12、gravel 0.20 -> 0.11)。\n* 異方な brick には**距離 4 でだけ効き**(3.13 -> 1.54)、**距離 1 では逆に悪化する**(0.30 -> 0.56)。\n* 距離 4 まで来ると等方な grass すら改善しない(0.17 -> 0.19)—— 分解能が潰れたあとは平均しても取り返せない。\n\n**長い距離で使うときは、平均を掛ける前に素材がまだ分かれているかを確かめること。**なお「取り違えの回数」で測ると手順(補間の次数・切り出し方・角度の刻み)に敏感で、比(振れ幅 / 分解能)のほうが安定する。'),
     # windowed histogram equalisation
     ("equ_histo_image_rect", "gray", IMG, IMG, "lut", {"kind": "equalize_local"},
-     'ブロック単位のヒストグラム平坦化。画像を ``nb x nb``(``nb=2+4*a``)\n個のブロックに分割し、各ブロックごとに独立して(64 ビンの)ヒストグラム\n平坦化を行う ―― 局所的な照明ムラに対して ``equ_histo_image``(画像全体を\n一括処理)より頑健だが、ブロック境界に段差(ブロックアーティファクト)が\n出ることがある。HALCON の ``equ_histo_image_rect``（Histogram\nlinearization within a rectangluar mask.）に相当。\n\n``a`` がブロック分割数を 2〜6 の範囲で振る。``b`` は未使用。'),
+     'ブロック単位のヒストグラム平坦化。画像を ``nb x nb``(``nb=2+4*a``)\n個のブロックに分割し(割り切れない辺は幅が 1 画素違うブロックになる)、各ブロックごとに独立して(64 ビンの)ヒストグラム\n平坦化を行う ―― 局所的な照明ムラに対して ``equ_histo_image``(画像全体を\n一括処理)より頑健だが、ブロック境界に段差(ブロックアーティファクト)が\n出ることがある。全画素が同じ値のブロックはそのまま残す。HALCON の ``equ_histo_image_rect``（Histogram\nlinearization within a rectangluar mask.）に相当。\n\n``a`` がブロック分割数を 2〜6 の範囲で振る。``b`` は未使用。'),
     # motion blur
     ("simulate_motion", "smoothing", IMG, IMG, "linfilter", {"kind": "motion"},
-     '線形の動きぼけ(モーションブラー)をシミュレートする。角度\n``π*a``(0〜180°)方向に長さ ``5+10*b`` 画素の線分カーネルを作り畳み込む。\nHALCON の ``simulate_motion``（Simulation of (linearly) motion blur.）に\n相当。\n\n``a`` がぶれの方向角を、``b`` がぶれの長さを振る。両方が使われる。'),
+     '線形の動きぼけ(モーションブラー)をシミュレートする。角度\n``π*a``(0〜180°)方向に長さ ``5+10*b`` 画素の線分カーネルを作り畳み込む(長さは 5・7・…・15 の\n奇数にそろえ、偶数なら 1 足す。画像の位置はずれない)。\nHALCON の ``simulate_motion``（Simulation of (linearly) motion blur.）に\n相当。\n\n``a`` がぶれの方向角を、``b`` がぶれの長さを振る。両方が使われる。'),
     # projective / inverse transforms
     ("projective_trans_image", "geometry", IMG, IMG, "geom", {"kind": "projective"},
      '透視(射影)変換(``cv2.warpPerspective``)。4 隅のうち上 2 隅を\n``d=0.06+0.12*a`` の比率で内側に寄せることで台形(パースがかかった)歪みを\n作る。枠外は反射で埋める。HALCON の ``projective_trans_image``（Apply a\nprojective transformation to an image.）に相当(HALCON は任意のホモグラフィ\n行列を渡せるが、ここでは台形歪み 1 パターンに限定した近似)。\n\n``a`` が歪みの強さを、``b`` が左右の非対称さ(どちら側をより歪ませるか)を\n振る。両方が使われる。'),

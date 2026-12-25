@@ -162,7 +162,7 @@ def _opd_points(system, field, wl, px, py):
         P, D, opl0, _e, _u = RT._launch_aimed(system, px_a, py_a, field, para, 1.0, wl)
     else:
         dpx, dpy = RT._chief_offset(system, field, para, wl)
-        P, D, opl0 = RT._launch(system, px_a + dpx, py_a + dpy, field, para)
+        P, D, opl0 = RT._launch(RT._launch_medium(system, wl), px_a + dpx, py_a + dpy, field, para)
     tr = RT.trace_rays(system, P, D, wavelength_um=wl)
     if not bool(tr["valid"][-1]):
         raise ValueError("the chief ray does not reach the image plane at field %r" % field)
@@ -177,7 +177,7 @@ def _opd_points(system, field, wl, px, py):
     z_xp = z_last_vertex + dirn * para["xp_position"]
     C = chief_img
     Rref = abs(C[2] - z_xp)
-    if not math.isfinite(Rref) or Rref < 1e-9:
+    if math.isnan(Rref) or Rref < 1e-9:
         raise ValueError("exit pupil coincides with the image plane; OPD reference sphere undefined")
     Pl = pts[:, -2, :]
     Dl = dirs[:, -1, :]
@@ -192,7 +192,10 @@ def _opd_points(system, field, wl, px, py):
     s1, s2 = -b - sq, -b + sq
     z1 = Pl[:, 2] + s1 * Dl[:, 2]
     z2 = Pl[:, 2] + s2 * Dl[:, 2]
-    s = np.where(np.abs(z1 - z_xp) <= np.abs(z2 - z_xp), s1, s2)
+    with np.errstate(invalid="ignore"):                       # inf - inf at an exit pupil at infinity
+        s = np.where(np.abs(z1 - z_xp) <= np.abs(z2 - z_xp), s1, s2)
+    if math.isinf(Rref):                                       # image-space telecentric, as in raytrace.opd_samples
+        s, ok = -b, np.ones_like(ok)
     opl_ref = opl_last + n_img * s
     valid = tr["valid"] & ok
     w = (opl_ref[-1] - opl_ref) / (wl * 1e-3)
@@ -972,7 +975,7 @@ def _with_glass(system, i, medium):
     surf = [dict(s) for s in system["surfaces"]]
     surf[i]["n"] = copy.deepcopy(medium)
     return RT.lens_system(surf, stop=system["stop"], object_mm=system["object_mm"],
-                          wavelength_um=system["wavelength_um"], index_object=system["index_object"],
+                          wavelength_um=system["wavelength_um"], index_object=RT._object_medium(system),
                           image_mm=system["image_mm"], field=system["field"],
                           aim=system.get("aim", "paraxial"), vignetting=system.get("vignetting"),
                           **RT._system_extras(system))

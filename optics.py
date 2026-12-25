@@ -1152,7 +1152,7 @@ def pupil_psf(pupil, defocus_waves=0.0, wavelength_um=0.55, f_number=5.6,
     defocus ``W20``; :func:`defocus_from_shift` converts an axial shift to it),
     and the PSF is the Fraunhofer intensity of the pupil function
 
-        ``PSF = | FFT{ pupil * exp(i 2 pi W) } |^2``
+        ``PSF = | FFT{ pupil * exp(-i 2 pi W) } |^2``
 
     on a zero-padded ``M x M`` grid, ``M = n * oversample`` (rounded up to
     even), centred on sample ``M//2`` and normalised to unit sum. The image
@@ -1193,6 +1193,11 @@ def pupil_psf(pupil, defocus_waves=0.0, wavelength_um=0.55, f_number=5.6,
         while for the circle they are equal (a symmetric pupil cannot tell
         the sign). Rotating the W pupil by 90/180/270 degrees rotates the PSF
         the same way (checked, so the asymmetry is the pupil's, not the grid's).
+
+    Orientation: rows and columns of the PSF run the same way as those of the
+    pupil. With a detector beyond the focus (``defocus_waves > 0``) the light
+    has crossed over, so the light through the upper half of the pupil lies in
+    the lower half of the PSF; before the focus it lies on the same side.
 
     **Raises** ``ValueError``: *pupil* is not 2-D, not square, smaller than 2x2,
     over the size cap, complex, masked or non-finite; negative transmittance;
@@ -1254,7 +1259,9 @@ def pupil_psf(pupil, defocus_waves=0.0, wavelength_um=0.55, f_number=5.6,
                          "sample the pupil on a grid of about %d samples or more "
                          "(or reduce defocus_waves)" % (step, MAX_WAVES_PER_SAMPLE, need))
     pad = np.zeros((m, m), dtype=np.complex128)
-    pad[:n, :n] = p * np.exp(2j * np.pi * W)
+    # W counts the longer path as positive; under numpy's forward FFT that is the phase -2 pi W. With +2 pi W the
+    # PSF of an asymmetric pupil came out turned by 180 degrees (until 1.3.3).
+    pad[:n, :n] = p * np.exp(-2j * np.pi * W)
     with np.errstate(over="ignore", invalid="ignore"):
         psf = np.abs(np.fft.fftshift(np.fft.fft2(pad))) ** 2
         total = float(psf.sum())

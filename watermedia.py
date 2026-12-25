@@ -358,7 +358,8 @@ def fresnel_water_air(theta_deg, wavelength_um=0.55, polarization="s", direction
     from the transmitted amplitude, ``T = n2 cos t / (n1 cos i) |t|^2``, so ``R + T = 1`` is a check and not a definition.
     Beyond the critical angle (water to air) the light is totally reflected: ``R = 1``, ``T = 0``, ``tir`` is True and the
     refracted angle is NaN. The table has ``R``, ``T`` (for ``polarization``: ``s``, ``p`` or their mean ``unpolarized``),
-    ``R_s``, ``R_p``, ``T_s``, ``T_p``, ``theta_t_deg``, ``tir``, ``n_water``, ``brewster_deg`` (``atan n``) and
+    ``R_s``, ``R_p``, ``T_s``, ``T_p``, ``theta_t_deg``, ``tir``, ``n_water``, ``brewster_deg`` (``atan(n2 / n1)``, seen from
+    the side the light comes from: ``atan n`` from the air, ``atan(1/n)`` from the water) and
     ``critical_deg`` (``asin(1/n)``)."""
     op = "fresnel_water_air"
     th = _array(theta_deg, "theta_deg", op, lo=0.0, hi=90.0)
@@ -395,7 +396,7 @@ def fresnel_water_air(theta_deg, wavelength_um=0.55, polarization="s", direction
         R, T = 0.5 * (Rs + Rp), 0.5 * (Ts + Tp)
     tt = np.where(tir, np.nan, np.degrees(np.arcsin(np.minimum(sin_t, 1.0))))
     return {"R": R, "T": T, "R_s": Rs, "R_p": Rp, "T_s": Ts, "T_p": Tp, "theta_t_deg": tt, "tir": tir,
-            "n_water": n, "brewster_deg": math.degrees(math.atan(n)), "critical_deg": math.degrees(math.asin(1.0 / n)),
+            "n_water": n, "brewster_deg": math.degrees(math.atan(n2 / n1)), "critical_deg": math.degrees(math.asin(1.0 / n)),
             "polarization": pol, "direction": dr}
 
 
