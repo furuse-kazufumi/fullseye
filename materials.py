@@ -308,7 +308,10 @@ def _rounding_unit(y):
             break
     dy = np.abs(np.diff(y))
     flat = dy <= 1e-12 * np.max(np.abs(y))
-    if np.sum(flat) >= max(2, 0.1 * len(dy)) and np.any(~flat):       # 偶然 1 か所だけ並んだ値は段と見ない
+    # 偶然 1 か所だけ並んだ値は段と見ない。R127 OPTICS-MISSED-6: 1 つにつながった平らな所(一定の値で埋めた表の端)も
+    # 段と見ない(表全体の丸めと読み、端から遠い所まで断っていた)。段は 2 か所以上に分かれている時だけ
+    runs = int(np.sum(flat[1:] & ~flat[:-1])) + int(bool(flat[0])) if len(flat) else 0
+    if np.sum(flat) >= max(2, 0.1 * len(dy)) and runs >= 2 and np.any(~flat):
         u = max(u, float(np.min(dy[~flat])))
     return u
 
@@ -316,8 +319,11 @@ def _rounding_unit(y):
 def _straight_rows(x, y):
     """行 (x, y) が直線に乗るなら (λ = 0 の値, 傾き, d²n/dλ² の誤差)、乗らなければ None(R121_DISP-2)。
 
-    5 行以上で、直線からの外れが値の 1e-12 以下なら正確な直線(誤差 0)。丸めの見える表で、外れが丸めの半分以下なら、
-    丸めた直線とみなし、誤差は表全体に当てた 2 次式の d²n/dλ² の標準偏差の 2 倍(丸めの一様な誤差 u/√12 から)。
+    5 行以上で、丸めの見えない値が直線から値の 1e-12 以下しか外れなければ正確な直線(誤差 0)。丸めの見える表で、
+    外れが丸めの単位以下なら、丸めた直線とみなし、誤差は表全体に当てた 2 次式の d²n/dλ² の標準偏差の 2 倍(丸めの
+    一様な誤差 u/√12 から)。R127 OPT-1: 丸めの見える表は、直線にぴったり乗っても正確な直線とはしない(等しい段で
+    下がるように丸めた曲線と見分けられないので、丸めから見積もった誤差で判断する。誤差が大きければ断る)。
+    R127 OPT-5: 正しく丸めた直線の最小二乗の直線からの外れは丸めの半分を超えうるので、許しを丸めの単位にした。
     """
     if len(np.unique(x)) < 5:
         return None
@@ -326,10 +332,12 @@ def _straight_rows(x, y):
     c = np.linalg.lstsq(V, y, rcond=None)[0]
     worst = float(np.max(np.abs(y - V @ c)))
     a0, a1 = float(c[0] - c[1] * xm), float(c[1])
-    if worst <= 1e-12 * max(1.0, float(np.max(np.abs(y)))):
-        return a0, a1, 0.0
     u = _rounding_unit(y)
-    if u <= 1e-12 or worst > 0.5 * u * (1.0 + 1e-6):
+    if u <= 1e-12:
+        if worst <= 1e-12 * max(1.0, float(np.max(np.abs(y)))):
+            return a0, a1, 0.0
+        return None
+    if worst > u * (1.0 + 1e-6):
         return None
     h = 0.5 * float(x[-1] - x[0])
     t = (x - xm) / h
@@ -348,7 +356,7 @@ def _table_fit(x, y, x0, deg):
 
     返り値 (係数(x − x0 の昇べき)、d2、誤差、理由)。窓は x0 の両側に 2 点以上、異なる x が deg + 3 点以上、両側に
     半幅の 0.8 倍以上の表が要り(表の端で片側に切れた窓は、窓を広げるほど偏りが育ち、窓の比べ合いに偏りが出ないので
-    使わない)、そういう窓が 2 つ以上無いと誤差が見積もれないので断る。誤差 = 2 × 点のばらつきから伝わる d2 の標準偏差 + 1.8 ×(一つ狭い窓との
+    使わない)、そういう窓が 2 つ以上無いと誤差が見積もれないので断る。誤差 = 2 × 点のばらつきから伝わる d2 の標準偏差 + 3.0 ×(一つ狭い窓との
     d2 の差)(窓を約 1.5 倍にした時の動きから、窓の幅による偏りを見積もる)。どの窓も取れなければ (None, …, 理由)。
     """
     u = _rounding_unit(y)

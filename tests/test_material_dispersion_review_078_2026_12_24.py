@@ -49,15 +49,24 @@ def test_a_rounded_square_of_n_has_the_right_sign():
 
 
 @pytest.mark.parametrize("rows,a,b,k", [
-    ([(w, 1.6 - 1e-4 * (w - 500)) for w in (500.0, 600.0, 700.0, 800.0, 900.0)], 600, 800, 3),
     ([(w, 1.5) for w in (500.0, 600.0, 700.0, 800.0, 900.0)], 600, 800, 3),
-    ([(w, 1.6 - 1e-4 * (w - 500)) for w in range(400, 1001, 100)], 600, 800, 3),
     ([(w, 1.6 - 1.234567891e-4 * (w - 500)) for w in range(400, 1001, 50)], 450, 950, 5),
 ])
 def test_a_straight_or_constant_table_gives_zero_near_its_ends_and_with_few_rows(rows, a, b, k):
     """R121_DISP-2: 1.3.1 returned 0 for these; the window fit refused them near the ends and below 8 rows."""
     rec = M.material_from_curves(n_curve=rows)
     assert np.all(F.material_gvd(rec, a, b, k)[:, 1] == 0.0)
+
+
+@pytest.mark.parametrize("rows,a,b,k", [
+    ([(w, 1.6 - 1e-4 * (w - 500)) for w in (500.0, 600.0, 700.0, 800.0, 900.0)], 600, 800, 3),
+    ([(w, 1.6 - 1e-4 * (w - 500)) for w in range(400, 1001, 100)], 600, 800, 3),
+])
+def test_a_line_that_steps_by_its_own_rounding_is_refused(rows, a, b, k):
+    """R127 OPT-1: rows at 2 decimals that step evenly may be a rounded glass curve (D far from 0); refused."""
+    rec = M.material_from_curves(n_curve=rows)
+    with pytest.raises(ValueError):
+        F.material_gvd(rec, a, b, k)
 
 
 def test_a_line_rounded_to_6_decimals_gives_zero():
