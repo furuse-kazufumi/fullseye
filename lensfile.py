@@ -865,10 +865,10 @@ def _prescription_error(error, op, file_surface, stop, aperture_kind=None):
         if sf["conic"] != 0.0 and "CONI" in records:
             lines.append("CONI %s" % records["CONI"])
         if number == stop and aperture_kind is not None:
-            # 絞りの大きさは前の面にも従う。けた違いに強い曲率が前にあれば、その行を先に挙げる。
-            # The surfaces in front set the size of the stop too: a far stronger curvature among them comes first.
+            # 絞りの大きさは前の面にも従う。絞りより強い曲率が前にあれば、その行を先に挙げる。
+            # The surfaces in front set the size of the stop too: a stronger curvature among them comes first.
             front = max((file_surface(j) for j in range(number)), key=lambda q: abs(q["curv"]), default=sf)
-            if abs(front["curv"]) > 1e3 * abs(sf["curv"]) and "CURV" in front["geometry_lines"]:
+            if abs(front["curv"]) > abs(sf["curv"]) and "CURV" in front["geometry_lines"]:
                 lines.insert(0, "CURV %s in front of the stop" % front["geometry_lines"]["CURV"])
             lines.append("system aperture: %s" % aperture_kind)
         elif number != stop and "aperture" in records:

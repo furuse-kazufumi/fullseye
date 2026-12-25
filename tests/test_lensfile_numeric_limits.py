@@ -105,14 +105,15 @@ def test_an_ordinary_number_is_still_written_out():
         LF.lens_file_read("\n".join(lines))
 
 
-def test_a_refused_stop_size_names_the_surface_in_front_that_caused_it():
+@pytest.mark.parametrize("value", ["1e155", "5.0", "-3.0"])
+def test_a_refused_stop_size_names_the_surface_in_front_that_caused_it(value):
     """絞りの大きさは前の面でも決まる / The size of the stop follows from the surfaces in front of it."""
     lines = _lines("triplet_catalog.zmx")
     curved = [i for i, x in enumerate(lines) if x.split()[:1] == ["CURV"] and float(x.split()[1]) != 0.0]
     stop = _stop_curvature(lines)
     i = curved[0]
     assert i < stop
-    lines[i] = "  CURV 1e155"
+    lines[i] = "  CURV " + value
     text = "\n".join(lines)
     expected = r"\(CURV line %d in front of the stop, CURV line %d, system aperture: ENPD\)" % (i + 1, stop + 1)
     with pytest.raises(ValueError, match=expected):
