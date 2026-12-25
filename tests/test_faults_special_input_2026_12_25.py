@@ -116,3 +116,11 @@ def test_undistort_returns_a_finite_closest_point_where_no_inverse_exists():
     K = np.array([[800.0, 0.0, 640.0], [0.0, 800.0, 360.0], [0.0, 0.0, 1.0]])
     out = np.asarray(camera.undistort_points(np.array([[2400.0, 360.0]]), K, (-0.35, 0.0, 0.0, 0.0, 0.0)))
     assert np.isfinite(out).all()
+
+
+# --- fresnel_water_air: Brewster's angle from either side ---------------------------------------------- #
+@pytest.mark.parametrize("direction", ["air_to_water", "water_to_air"])
+def test_no_p_light_is_reflected_at_the_reported_brewster_angle(direction):
+    import watermedia as WM
+    b = WM.fresnel_water_air(10.0, 0.55, "p", direction)["brewster_deg"]
+    assert float(np.asarray(WM.fresnel_water_air(b, 0.55, "p", direction)["R_p"])) < 1e-20
