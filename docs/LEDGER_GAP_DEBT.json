@@ -4,7 +4,7 @@
  "counts": {
   "description": 0,
   "empty_input": 0,
-  "dead_knob": 606
+  "dead_knob": 608
  },
  "debt": {
   "description": {},
@@ -615,7 +615,9 @@
    "yield_maneuver_check.car_length": "size_or_count",
    "camera_response_robertson.max_iter": "tolerance_or_iterations",
    "exposure_fusion_mertens.saturation_weight": "smoothing_or_threshold",
-   "hdr_merge.saturation_margin": "other"
+   "hdr_merge.saturation_margin": "other",
+   "lens_file_drawing.dpi": "other",
+   "lens_file_drawing.element": "other"
   }
  }
 }

@@ -19,11 +19,11 @@
  ],
  "counts": {
   "allowed": 1543,
-  "refused": 1124,
+  "refused": 1125,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
-   "io_parameter": 163,
+   "io_parameter": 164,
    "mcp_pipeline_failed": 1,
    "memory_limit": 2,
    "no_sample_input": 26,
@@ -85074,6 +85074,7 @@
   "lens_configurations": "sample_run_failed",
   "lens_element_drawing": "sample_run_failed",
   "lens_field_profile": "sample_run_failed",
+  "lens_file_drawing": "io_parameter",
   "lens_file_read": "io_parameter",
   "lens_file_report": "io_parameter",
   "lens_file_system": "sample_run_failed",

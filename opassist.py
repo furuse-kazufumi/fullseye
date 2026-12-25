@@ -563,6 +563,7 @@ _TEXT_PARAM_KINDS = {
     ("surface_reflectance", "coating"): "text_or_list",
     ("ghost_analysis", "coatings"): "text_or_list",
     ("ghost_image", "coatings"): "text_or_list",
+    **{("lens_file_drawing", name): "text" for name in ("source", "title", "path")},
 }
 
 
