@@ -44,6 +44,7 @@ P255 = np.round(GREY * 255)
     lambda: fullseye.apply(P255, "otsu"), lambda: fullseye.apply(P255, "gaussian", on_error="raise"),
     lambda: fullseye.run_pipeline(P255, ["gaussian", "otsu"]), lambda: fullseye.apply([P255, P255], "abs_diff_image"),
     lambda: engine.FullseyeEngine.from_ops("gaussian,otsu").run(P255),
+    lambda: fullseye.overlay_mask(P255.astype(np.uint8), P255 > 9),
     lambda: fullseye.annotate_markers(P255, [(30, 30)]), lambda: fullseye.arrow(P255, (5, 5), (40, 40))])
 def test_a_picture_of_0_to_255_is_named_with_the_remedy(call):
     assert "image / 255" in heard(call)[1]
