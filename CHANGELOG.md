@@ -64,6 +64,12 @@ These change the result of ordinary calls, most of them at the default settings.
   another answer in another process, by up to 0.88 on a 2 x 2 image. The mirrored border is now laid out before
   the filter runs. Larger images give the same result as in 1.3.3, bit for bit.
 
+### `sk_tv_bregman`: an image one pixel wide or high
+
+- With a side of 1 the result depended on memory outside the image: the same call gave other values, or NaN, in
+  another process, and the result lost an axis (1 x 31 came back as (31,)). It now has the input's shape and is the
+  same every time, and a constant image stays constant. Images with both sides of 2 or more are unchanged.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances

@@ -859,6 +859,22 @@ def _gabor_real(filters, v, frequency):
     return filters.gabor(p, frequency=frequency)[0][ry:ry + v.shape[0], rx:rx + v.shape[1]]
 
 
+def _tv_bregman(restoration, v, weight):
+    """``skimage.restoration.denoise_tv_bregman`` for an image with a side of 1 too.
+
+    scikit-image mirrors the border about the edge pixel, which needs a second pixel: with a side of 1 it read outside
+    the image (another answer, or NaN, in another process), and it dropped the axis. A side of 1 is repeated to 3 and
+    the middle taken. Other images go to scikit-image as they are.
+    """
+    v = np.asarray(v)
+    h, w = v.shape[:2]
+    if h > 1 and w > 1:
+        return restoration.denoise_tv_bregman(v, weight=weight)
+    ry, rx = (3 if h == 1 else 1), (3 if w == 1 else 1)
+    out = restoration.denoise_tv_bregman(np.repeat(np.repeat(v, ry, axis=0), rx, axis=1), weight=weight)
+    return np.reshape(out, (h * ry, w * rx))[ry // 2:ry // 2 + h, rx // 2:rx // 2 + w]
+
+
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
     ops_out = []
 
@@ -990,7 +1006,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_nlm", "smoothing", "", IMAGE, IMAGE,
              lambda v, a, b: restoration.denoise_nl_means(v, patch_size=5, h=0.02 + 0.2 * a)),
             ("sk_tv_bregman", "smoothing", "", IMAGE, IMAGE,
-             lambda v, a, b: np.clip(restoration.denoise_tv_bregman(v, weight=1.0 + 8.0 * a), 0, 1)),
+             lambda v, a, b: np.clip(_tv_bregman(restoration, v, 1.0 + 8.0 * a), 0, 1)),
             ("sk_swirl", "geometry", "polar_trans_image", IMAGE, IMAGE,
              lambda v, a, b: np.clip(transform.swirl(v, strength=1 + 4 * a, radius=30), 0, 1)),
             ("sk_area_opening", "morphology", "", IMAGE, IMAGE,
