@@ -4797,12 +4797,25 @@
   {
     "op": "xsp_cspline_smooth",
     "steps": 101,
-    "non_constant_output_at": [],
-    "n_non_constant": 0,
+    "non_constant_output_at": [
+      0.64,
+      0.65,
+      0.66,
+      0.67,
+      0.68,
+      0.69,
+      0.7,
+      0.71,
+      0.72,
+      0.73,
+      0.74,
+      0.75
+    ],
+    "n_non_constant": 36,
     "status": "determined",
     "constant_in_c": false,
     "out_min": 0.0,
-    "out_max": 1.0,
+    "out_max": 0.999999999999,
     "jumps": []
   },
   {

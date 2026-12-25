@@ -48,6 +48,16 @@ These change the result of ordinary calls, most of them at the default settings.
 - `hx_move_region` and `hx_rectangle1_domain` no longer lose a pixel to rounding (`a=0.6` on 100 rows moved by 9).
 - `xsk_blob_doh` no longer counts the edge of a bright picture as blobs. Counts on photographs change a little.
 
+### Descriptions corrected, and correct input that was refused
+
+- The wavefront, point spread and MTF functions accept image-space telecentric lenses.
+- Each catalogue glass is accepted over its own published range. N-BK7 now works up to 2.5 um. Flint glasses are
+  refused below their data (N-SF11 below 0.37 um), where they gave a value before.
+- `xsp_cspline_smooth` smooths small pictures, and `xsk_orb_count` gives 0 when nothing is found. Both raised with
+  `on_error="raise"`.
+- The descriptions of `r3_region_features`, `local_thickness`, `asin_image`, `acos_image`, `atan_image`,
+  `hx_radial_distort_contour` and `tan_image` match what the functions do. Their results are unchanged.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances

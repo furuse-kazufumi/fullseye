@@ -35,11 +35,11 @@ version: 1.3.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-``arccos(x) / π`` で [0,1] を [0,1] に写す逆余弦 LUT。``asin_image`` を
-反転させた形(単調減少)で、x=0 で最大(1)、x=1 で最小(0)になる。HALCON の
+``arccos(x) / π`` で [0,1] を [0,0.5] に写す逆余弦 LUT。``asin_image`` を
+反転して半分にした形(単調減少)で、x=0 で最大(0.5)、x=1 で最小(0)になる。HALCON の
 ``acos_image``（Calculate the arccosine of an image.）の代役。
 
-``a``, ``b`` は未使用。``asin_image`` と同様に端点近傍で傾きが急峻になる
+``a``, ``b`` は未使用。``asin_image`` と同様に x=1 の近傍で傾きが急峻になる
 (数値的に敏感)。単純な階調反転がしたいだけなら ``invert_image`` の方が
 挙動が読みやすい。
 

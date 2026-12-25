@@ -6025,15 +6025,15 @@
     "pad": 12,
     "tol": 1e-09,
     "scores": {
-      "constant0": 0.7357754285986727,
-      "edge": 0.5882529473055984,
-      "reflect": 0.5620513609973844,
-      "symmetric": 0.5722677364110674,
-      "wrap": 0.5676764328883495
+      "constant0": 0.5726216588476978,
+      "edge": 0.11393066217371617,
+      "reflect": 0.06616685826083585,
+      "symmetric": 0.0002329177214570599,
+      "wrap": 0.3329808166706928
     },
     "status": "undetermined",
-    "closest": "reflect",
-    "closest_diff": 0.5620513609973844
+    "closest": "symmetric",
+    "closest_diff": 0.0002329177214570599
   },
   {
     "op": "xsp_dct",
