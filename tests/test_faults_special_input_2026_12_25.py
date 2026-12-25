@@ -124,3 +124,14 @@ def test_no_p_light_is_reflected_at_the_reported_brewster_angle(direction):
     import watermedia as WM
     b = WM.fresnel_water_air(10.0, 0.55, "p", direction)["brewster_deg"]
     assert float(np.asarray(WM.fresnel_water_air(b, 0.55, "p", direction)["R_p"])) < 1e-20
+
+
+# --- equ_histo_image_rect: every pixel belongs to a block ----------------------------------------------- #
+@pytest.mark.parametrize("shape", [(41, 47), (64, 65), (101, 103), (3, 5)])
+@pytest.mark.parametrize("a", [0.0, 0.5, 1.0])
+def test_the_last_rows_and_columns_are_equalised_too(shape, a):
+    """A block of low contrast is stretched to the full range; the block at the far corner must be as well."""
+    x = 0.4 + 0.1 * np.random.default_rng(3).random(shape)
+    y = np.asarray(api.apply(x, "equ_histo_image_rect", a, 0.5, on_error="raise"))
+    changed = np.abs(y - x) > 1e-12
+    assert changed[-1].mean() > 0.5 and changed[:, -1].mean() > 0.5
