@@ -68,6 +68,8 @@ def _table():
 
 
 _TABLE = None
+#: Words of Chinese characters only, but Japanese: a question such as "表示" or "画像表示" has no kana that would tell the language.
+_JAPANESE = re.compile("表示|画像|写真|窓|読込")
 
 
 def kinds(query):
@@ -171,6 +173,8 @@ ABOUT = {
 def rows(query, surface="python", lang="en"):
     """The answers of :func:`doors` in the form of the search results, with the call for this *surface* (python, mcp or cli)."""
     result, beside = [], "beside" in kinds(query)
+    if lang != "ja" and _JAPANESE.search(unicodedata.normalize("NFKC", str(query))):
+        lang = "ja"
     for name in doors(query):
         category, source, target, text, *calls = ABOUT[name]
         result.append({"name": name, "dim": "display" if category == "window" else "api", "category": category, "in_sort": source,

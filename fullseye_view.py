@@ -25,12 +25,38 @@ KINDS = {"picture": ("fullseye_view_source", "fullseye_view_widget")}
 ACTIONS = ("list", "place", "front", "tile", "zoom", "copy", "save", "rename", "close")
 START_SECONDS = 60.0                                             # a busy PC that starts it for the first time
 ANSWER_SECONDS = 45.0                                            # longer than a first window may take (FIRST_SECONDS of the service)
+CHANGE_SECONDS = 15.0                                            # an open window is changed, saved or read
+LIST_SECONDS = 4.0                                               # the list: the AI must not wait for it
 MESSAGE_BYTES = 1 << 30                                          # the largest picture that goes to a window
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
 class ViewError(RuntimeError):
     """The viewer process cannot be reached or did not answer."""
+
+
+class _Busy(OSError):
+    """Somebody listens at the pipe, but takes no more calls at the moment."""
+
+
+_version = None
+
+
+def version():
+    """The version of Fullseye without loading the package: from ``pyproject.toml`` beside this file, else from the installation."""
+    global _version
+    if _version is None:
+        try:
+            import tomllib
+            with open(os.path.join(_ROOT, "pyproject.toml"), "rb") as file:
+                _version = str(tomllib.load(file)["project"]["version"])
+        except (OSError, ValueError, KeyError):
+            from importlib.metadata import PackageNotFoundError, version as installed
+            try:
+                _version = installed("fullseye")
+            except PackageNotFoundError:
+                _version = "unknown"
+    return _version
 
 
 class Answer(dict):
@@ -51,6 +77,7 @@ class Answer(dict):
 _WINDOW = r"(?:window|win|fenster|w|no\.?|nr\.?|窓|ウィンドウ|ウインドウ|窗口|窗|視窗|창|विंडो)"
 _NUMBER = re.compile(_WINDOW + r"?[\s:#-]*(\d{1,6})\s*(?:番|号窗口|号|번)?\s*[:=]?$")
 _TITLE = re.compile(_WINDOW + r"[\s:#-]*(\d{1,6})\s*[:=].")           # copied from the screen or the list: "W1: before - scene.png"
+_DOTTED = re.compile(_WINDOW + r"?[\s:#-]*\d+(?:\.\d+)+$")               # W1.2: reads like a part of the list
 _STEP = re.compile(r"(?:step|schritt|ステップ|手順|段|步骤|步驟|단계|चरण)\s*\d")
 
 
@@ -72,11 +99,12 @@ def window_number(text):
 def good_name(name):
     """A name for a window, checked: it must not look like a number, or it would stand for two windows. A colon at its end is dropped."""
     text = " ".join(str(name).split())
-    if window_number(text) is not None:
+    if window_number(text) is not None or _DOTTED.match(plain(text)):
         raise ValueError("%s cannot be a name: it looks like the number of a window (W1, W2, ...); give a word such as before" % text)
     text = text.rstrip(":： ")
     if not text:
         raise ValueError("a window needs a name, for example before")
+    no_size(text)
     if _STEP.match(plain(text)):
         raise ValueError("%s cannot be the name of a window: it looks like a step of the processing; give a word such as before" % text)
     if plain(text) in ("all", "*", "every", "everything", *CLIENT_WORDS):
@@ -114,7 +142,8 @@ def good_client(name):
 
 def window_word(text):
     """*text* as it may be sent for a window: a number, "Qwen W1", a name, or copied from a title ("[Qwen] W1: before - scene.png",
-    "before - scene.png"). ``ValueError`` when it can be none of them."""
+    "before - scene.png"); "window:W1" means the same. ``ValueError`` when it can be none of them."""
+    text = source_window(text) or text
     if window_number(text) is not None or re.search(r"\s[w#]?\d+\s*(?:[:=].*)?$|^\[.*\]| - ", plain(text)):
         return str(text)                                         # the viewer knows the windows
     return good_name(text)
@@ -172,6 +201,9 @@ def why_not():
     if os.name == "nt":
         if not _visible_station():
             return "this process has no desktop (a service, a scheduled task or a remote shell)"
+        hidden = "" if env.get("FULLSEYE_VIEW_OFFSCREEN") == "1" else _hidden_desktop()
+        if hidden:
+            return "this process runs on the desktop %s, which the person does not see" % hidden
     elif sys.platform == "darwin":
         if env.get("SSH_CONNECTION") and not env.get("DISPLAY"):
             return "this is a remote shell without a screen"
@@ -188,6 +220,29 @@ def _no_qt():
     except (ImportError, ValueError):
         pass
     return "the package PySide6-Essentials is missing or broken (pip install --force-reinstall PySide6-Essentials)"
+
+
+def _hidden_desktop():
+    """The name of the desktop (Windows) of this program when it is not the one in front of the person, else ``""``."""
+    import ctypes
+    from ctypes import wintypes as w
+    try:
+        user = ctypes.WinDLL("user32")
+        user.GetThreadDesktop.restype = user.OpenInputDesktop.restype = w.HANDLE
+        user.OpenInputDesktop.argtypes, user.CloseDesktop.argtypes = (w.DWORD, w.BOOL, w.DWORD), (w.HANDLE,)
+        user.GetUserObjectInformationW.argtypes = (w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD, ctypes.POINTER(w.DWORD))
+
+        def name(desktop):
+            text = ctypes.create_unicode_buffer(256)
+            return text.value if user.GetUserObjectInformationW(desktop, 2, text, 512, None) else ""
+        own = name(user.GetThreadDesktop(ctypes.WinDLL("kernel32").GetCurrentThreadId()))
+        front = user.OpenInputDesktop(0, False, 1)
+        seen = name(front) if front else ""
+        if front:
+            user.CloseDesktop(front)
+        return "" if not own or own.lower() == "default" or own == seen else own     # "Default" is behind the lock screen at times
+    except (OSError, AttributeError):
+        return ""
 
 
 def _visible_station():
@@ -234,29 +289,91 @@ def endpoint():
     else:
         parts += [os.environ.get("DISPLAY", ""), os.environ.get("WAYLAND_DISPLAY", "")]
     short = "fullseye-view-" + hashlib.sha256("\n".join(parts).encode("utf-8", "replace")).hexdigest()[:20]
-    return short if os.name == "nt" else os.path.join(tempfile.gettempdir(), short)
+    return short if os.name == "nt" else os.path.join(tempfile.gettempdir(), "fullseye-%d" % os.getuid(), short)
+
+
+def own_endpoint(key):
+    """The endpoint of a viewer for one conversation only. It is used where the caller runs in a job that ends all its programs with
+    it and lets none out: a common viewer started there would take the windows of all other conversations with it."""
+    import hashlib
+    return "%s-%s" % (endpoint(), hashlib.sha256(str(key).encode("utf-8", "replace")).hexdigest()[:8])
+
+
+def private_folder(path, make=False):
+    """Linux, macOS: the folder of the socket belongs to this person, and nobody else may look into it. ``ViewError`` when it does not.
+    ``False`` when it is not there (and *make* is false)."""
+    import stat
+    folder = os.path.dirname(path)
+    if make:
+        try:
+            os.mkdir(folder, 0o700)
+        except FileExistsError:
+            pass
+    try:
+        facts = os.lstat(folder)
+    except FileNotFoundError:
+        return False
+    if not stat.S_ISDIR(facts.st_mode) or facts.st_uid != os.getuid() or facts.st_mode & 0o077:
+        raise ViewError("the folder %s is not private (owner %d, mode %o): no picture is sent; remove it or set another TMPDIR"
+                        % (folder, facts.st_uid, facts.st_mode & 0o7777))
+    return True
+
+
+def state_file(name):
+    """Where the viewer *name* notes numbers and names of the windows (never a picture), so that a new one can go on after a crash."""
+    import tempfile
+    return (os.path.join(tempfile.gettempdir(), name) if os.name == "nt" else name) + ".state"
+
+
+def read_state(name):
+    """The notes of the viewer *name*; ``{}`` when there are none or they cannot be read."""
+    try:
+        with open(state_file(name), "rb") as file:
+            state = json.loads(file.read(1 << 22))
+        return state if isinstance(state, dict) and isinstance(state.get("talks"), list) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def left_behind(name, key):
+    """Did the viewer *name* have windows of the conversation *key* when it was last heard of?"""
+    return any(isinstance(t, dict) and str(t.get("key", "")).split("/")[0] == key and t.get("open") for t in read_state(name).get("talks", ()))
 
 
 class _Pipe:
     """A named pipe of Windows with time limits (without them a stuck viewer would hold the caller for ever)."""
 
-    def __init__(self, name):
+    def __init__(self, name, wait=5.0):
         import _winapi
         self.api = _winapi
         path = "\\\\.\\pipe\\" + name
-        end = time.monotonic() + 5
+        end = time.monotonic() + wait
         while True:
             try:                                                 # 0x40110000: overlapped, the other side may not act in our name
                 self.handle = _winapi.CreateFile(path, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0, _winapi.NULL,
                                                  _winapi.OPEN_EXISTING, 0x40110000, _winapi.NULL)
                 return
             except OSError as exc:
-                if getattr(exc, "winerror", 0) != 231 or time.monotonic() > end:   # 231: all instances are busy
+                if getattr(exc, "winerror", 0) != 231:           # 231: all instances are busy
                     raise
+                if time.monotonic() > end:
+                    raise _Busy("the viewer takes no calls at the moment") from None
             try:
                 _winapi.WaitNamedPipe(path, 200)
             except OSError:
                 time.sleep(0.02)
+
+    def foreign(self):
+        """Why this pipe is not the one of this person, or ``""``. Anybody on this PC can make a pipe with a known name first."""
+        try:
+            mine, pipe = _own_sid(), _owner_sid(self.handle)
+            if pipe == mine:
+                return ""
+            if pipe == _ADMINISTRATORS and _process_sid(self.server()) == mine:
+                return ""                                        # started "as administrator" by the same person
+            return "its owner is %s" % pipe
+        except (OSError, AttributeError) as exc:
+            return "its owner cannot be found out (%s)" % exc
 
     def _finish(self, operation, error, seconds):
         if error == 997:                                         # pending
@@ -293,20 +410,101 @@ class _Pipe:
         self.api.CloseHandle(self.handle)
 
 
+_ADMINISTRATORS = "S-1-5-32-544"
+
+
+def _security():
+    import ctypes
+    from ctypes import wintypes as w
+    a, k = ctypes.WinDLL("advapi32", use_last_error=True), ctypes.WinDLL("kernel32", use_last_error=True)
+    a.GetSecurityInfo.argtypes = (w.HANDLE, ctypes.c_int, w.DWORD, *(ctypes.POINTER(ctypes.c_void_p),) * 5)
+    a.GetSecurityInfo.restype = w.DWORD
+    a.ConvertSidToStringSidW.argtypes = (ctypes.c_void_p, ctypes.POINTER(w.LPWSTR))
+    a.OpenProcessToken.argtypes = (w.HANDLE, w.DWORD, ctypes.POINTER(w.HANDLE))
+    a.GetTokenInformation.argtypes = (w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD, ctypes.POINTER(w.DWORD))
+    k.LocalFree.argtypes = (ctypes.c_void_p,)
+    k.CloseHandle.argtypes = (w.HANDLE,)
+    k.OpenProcess.argtypes, k.OpenProcess.restype = (w.DWORD, w.BOOL, w.DWORD), w.HANDLE
+    return ctypes, w, a, k
+
+
+def _sid_text(sid):
+    ctypes, w, a, k = _security()
+    text = w.LPWSTR()
+    if not a.ConvertSidToStringSidW(sid, ctypes.byref(text)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        return text.value
+    finally:
+        k.LocalFree(text)
+
+
+def _owner_sid(handle):
+    """Who owns the thing behind this handle (Windows), as text: ``S-1-5-21-...``."""
+    ctypes, w, a, k = _security()
+    owner, whole = ctypes.c_void_p(), ctypes.c_void_p()
+    error = a.GetSecurityInfo(handle, 6, 1, ctypes.byref(owner), None, None, None, ctypes.byref(whole))      # a kernel object; its owner
+    if error or not owner:
+        raise ctypes.WinError(error or 5)
+    try:
+        return _sid_text(owner)
+    finally:
+        k.LocalFree(whole)
+
+
+def _process_sid(number):
+    """The person for whom a process runs (Windows)."""
+    ctypes, w, a, k = _security()
+    process, token = k.OpenProcess(0x1000, False, number), w.HANDLE()
+    if not process:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        if not a.OpenProcessToken(process, 8, ctypes.byref(token)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            space, need = ctypes.create_string_buffer(256), w.DWORD(0)
+            if not a.GetTokenInformation(token, 1, space, 256, ctypes.byref(need)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            return _sid_text(ctypes.cast(space, ctypes.POINTER(ctypes.c_void_p))[0])
+        finally:
+            k.CloseHandle(token)
+    finally:
+        k.CloseHandle(process)
+
+
+def _own_sid():
+    return _process_sid(os.getpid())
+
+
 class _Socket:
     """The same over a socket file (Linux, macOS)."""
 
-    def __init__(self, path):
+    def __init__(self, path, wait=5.0):
         import socket
+        if not private_folder(path):
+            raise FileNotFoundError(path)
         self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
-            self.socket.settimeout(5)
+            self.socket.settimeout(wait)
             self.socket.connect(path)
-            if os.stat(path).st_uid != os.getuid():
-                raise PermissionError("the socket %s belongs to somebody else" % path)
+        except TimeoutError:
+            self.socket.close()
+            raise _Busy("the viewer takes no calls at the moment") from None
         except OSError:
             self.socket.close()
             raise
+
+    def foreign(self):
+        """Why the program behind this socket is not one of this person, or ``""``."""
+        import socket
+        import struct
+        if not hasattr(socket, "SO_PEERCRED"):
+            return ""                                            # macOS: the private folder says it
+        try:
+            person = struct.unpack("3i", self.socket.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[1]
+        except (OSError, struct.error) as exc:
+            return "its owner cannot be found out (%s)" % exc
+        return "" if person == os.getuid() else "its owner is the user %d" % person
 
     def send(self, data, seconds):
         self.socket.settimeout(seconds)
@@ -359,6 +557,27 @@ def _environment():
     return env
 
 
+def _held():
+    """Would a program started here end together with the one that has started this one (Windows)? True for a job that ends its programs
+    when it is closed and lets none out."""
+    if os.name != "nt":
+        return False
+    import ctypes
+    from ctypes import wintypes as w
+    kernel, inside = ctypes.WinDLL("kernel32"), w.BOOL(0)
+    kernel.GetCurrentProcess.restype = w.HANDLE
+    kernel.IsProcessInJob.argtypes = (w.HANDLE, w.HANDLE, ctypes.POINTER(w.BOOL))
+    kernel.QueryInformationJobObject.argtypes = (w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD, ctypes.POINTER(w.DWORD))
+    if not kernel.IsProcessInJob(kernel.GetCurrentProcess(), None, ctypes.byref(inside)) or not inside.value:
+        return False
+    space = ctypes.create_string_buffer(256)                     # JOBOBJECT_EXTENDED_LIMIT_INFORMATION: the flags are at byte 16
+    size = 144 if ctypes.sizeof(ctypes.c_void_p) == 8 else 112
+    if not kernel.QueryInformationJobObject(None, 9, space, size, None):
+        return True
+    flags = int.from_bytes(space.raw[16:20], "little")
+    return bool(flags & 0x2000) and not flags & 0x1800           # KILL_ON_JOB_CLOSE; BREAKAWAY_OK, SILENT_BREAKAWAY_OK
+
+
 def _start(name):
     """Start the viewer process: no handle, no folder and no console of the caller goes with it."""
     import subprocess
@@ -393,23 +612,46 @@ def _reason(name):
 _starting = threading.Lock()                                     # prepare() and a first show at the same time start one process
 
 
-def _connect(start):
-    """An open connection; starts the viewer when *start* and it does not run. ``None`` when it does not run."""
-    name = endpoint()
-    opener = _Pipe if os.name == "nt" else _Socket
-    try:
-        return opener(name)
-    except OSError:
-        if not start:
-            return None
+def _open(name, wait=5.0):
+    """A connection to the viewer *name* that runs for this person. ``ViewError``, and nothing sent, when it is somebody else's."""
+    connection = (_Pipe if os.name == "nt" else _Socket)(name, wait)
+    reason = connection.foreign()
+    if reason:
+        connection.close()
+        raise ViewError("the viewer that answers here does not belong to you (%s): nothing was sent" % reason)
+    connection.name = name
+    return connection
+
+
+def _connect(start, key=None, wait=5.0):
+    """An open connection; starts the viewer when *start* and it does not run. ``None`` when it does not run. *key* names the
+    conversation: it may have a viewer of its own (:func:`own_endpoint`), and one that has crashed is started again to say so."""
+    name, own = endpoint(), own_endpoint(key) if key and os.name == "nt" else None
+    for one in filter(None, (own, name)):
+        try:
+            return _open(one, wait)
+        except _Busy:
+            raise
+        except OSError:
+            pass
+    if own and left_behind(own, key):
+        name, start = own, True
+    elif key and left_behind(name, key):
+        start = True
+    if not start:
+        return None
+    if own and _held():
+        name = own
     with _starting:
-        return _started(name, opener)
+        return _started(name, _open)
 
 
 def _started(name, opener):
     """Start the viewer and connect to it."""
     try:
         return opener(name)                                      # another thread was quicker
+    except _Busy:
+        raise
     except OSError:
         pass
     process, end = _start(name), time.monotonic() + START_SECONDS
@@ -418,6 +660,8 @@ def _started(name, opener):
         time.sleep(0.03)
         try:
             return opener(name)
+        except _Busy:
+            raise
         except OSError:
             pass
         code = process.poll()
@@ -428,8 +672,14 @@ def _started(name, opener):
     raise ViewError("the viewer process does not start: %s" % _reason(name))
 
 
-def request(header, arrays=(), start=True):
-    """Send one message and wait for the answer. ``None`` when the viewer does not run and *start* is false."""
+NO_ANSWER = "the program that holds the windows does not answer at the moment; the windows are left as they are"
+
+
+def request(header, arrays=(), start=True, seconds=None):
+    """Send one message and wait for the answer. ``None`` when the viewer does not run and *start* is false.
+
+    Every wait for the other side ends after *seconds*. Only a picture to show (no *seconds*) may end a viewer that hangs: whoever asks
+    for a list gets an error instead, and the windows of all conversations stay."""
     from fullseye_view_owner import processor_seconds
 
     size = sum(a.nbytes for a in arrays)
@@ -438,19 +688,28 @@ def request(header, arrays=(), start=True):
     bodies = [memoryview(a).cast("B") if a.size else b"" for a in arrays]
     header = dict(header, v=PROTOCOL, bytes=size)
     line = json.dumps(header, ensure_ascii=True).encode("ascii") + b"\n"
+    patient, seconds = seconds is None, seconds or ANSWER_SECONDS
+    key = (header.get("owner") or {}).get("key")
     for last in (False, False, True):
-        connection = _connect(start)
+        try:
+            connection = _connect(start, key, min(5.0, seconds))
+        except _Busy:
+            if not patient:
+                raise ViewError(NO_ANSWER) from None
+            if not _end_idle(key) or last:
+                raise ViewError("the viewer is busy and has not answered yet; try again in a moment") from None
+            continue
         if connection is None:
             return None
         server = connection.server()
         worked = processor_seconds(server) if server else None
         try:
-            connection.send(line, ANSWER_SECONDS)
+            connection.send(line, seconds)
             for body in bodies:
-                connection.send(body, ANSWER_SECONDS)
+                connection.send(body, seconds)
             parts, need = [], None
             while need is None or sum(map(len, parts)) < need:
-                part = connection.receive(ANSWER_SECONDS)
+                part = connection.receive(seconds)
                 if not part:
                     raise ConnectionError("the viewer closed the connection")
                 parts.append(part)
@@ -461,6 +720,8 @@ def request(header, arrays=(), start=True):
             if need:
                 result["body"] = b"".join(parts)
         except TimeoutError:
+            if not patient:
+                raise ViewError(NO_ANSWER) from None
             now = processor_seconds(server) if server else None
             if None not in (worked, now) and now - worked > 0.02 * ANSWER_SECONDS:
                 raise ViewError("the viewer is busy and has not answered yet; try again in a moment") from None
@@ -478,6 +739,22 @@ def request(header, arrays=(), start=True):
         finally:
             connection.close()
     return None
+
+
+def _end_idle(key):
+    """No call gets through to the viewer: end it when it does nothing at all for ten seconds. ``True`` when it was ended."""
+    from fullseye_view_owner import alive, processor_seconds
+    names = ([own_endpoint(key)] if key and os.name == "nt" else []) + [endpoint()]
+    state = next((s for s in map(read_state, names) if s.get("pid") and alive(s)), None)
+    before = processor_seconds(state["pid"]) if state else None
+    if before is None:
+        return False
+    time.sleep(10)
+    now = processor_seconds(state["pid"])
+    if now is None or now - before > 0.02:
+        return False
+    _end_hung(state["pid"])
+    return True
 
 
 def _end_hung(number):
@@ -520,7 +797,7 @@ def _title_of(item, value):
 
 
 def show(x, title=None, *, window=None, place=None, screen=None, zoom=None, at=None, area=None, labels=False, kind=None,
-         label=None, source=None, server=None, run=None):
+         label=None, source=None, file=None, server=None, run=None):
     """Show a picture to the person: in a window that stays open while you go on.
 
     ``fullseye.show(img)`` shows an array, ``fullseye.show("out.png")`` a file, ``fullseye.show(result)`` the picture inside a
@@ -555,16 +832,19 @@ def show(x, title=None, *, window=None, place=None, screen=None, zoom=None, at=N
         raise TypeError("this is the answer of an earlier show, not a picture")
     if window is not None:
         window = window_word(window)
+        window = source_window(window) or window
     if source_window(x) is not None:
         x, facts = window_data(source_window(x))
         title, source = title or facts["shows"], source or "window:W%s" % facts["window"][1:]
     item = pack(x, kind=kind, labels=labels)
     path = item["meta"].get("path", "")
-    if not title and path:
+    if not title and path and str(label or "") != os.path.basename(path):
         title = os.path.basename(path)
     item["label"] = str(label or "")
     if source or path:
         item["meta"]["source"] = str(source or path)
+    if file and not path:
+        item["meta"]["file"] = str(file)
     if zoom is not None or at is not None or area is not None:
         from fullseye_view_widget import _zoom
         if zoom is not None:
@@ -723,6 +1003,11 @@ class Steps:
         gone = [*(self.answer or {}).get("closed_by_person", ()), *answer.get("closed_by_person", ())]
         if gone:                                                 # said once, with the answer for the whole processing
             answer["closed_by_person"] = gone
+        if self.answer and self.answer.get("lost"):
+            answer["lost"] = self.answer["lost"]
+        if self.answer and self.answer.get("dropped"):
+            answer.update(dropped=self.answer["dropped"] + answer.get("dropped", 0),
+                          dropped_why=answer.get("dropped_why") or self.answer["dropped_why"])
         self.last, self.answer = time.monotonic(), answer
         self.seen += text.startswith("step ")
 
@@ -757,24 +1042,91 @@ def _called(value):
 # --------------------------------------------------------------------------- #
 # windows
 # --------------------------------------------------------------------------- #
-def window_data(window=None):
-    """``(array, facts)``: the numbers that were given to a window, at full depth (not the drawn pixels)."""
+def window_data(window=None, server=None, exact=False):
+    """``(array, facts)``: the numbers that were given to a window, at full depth (not the drawn pixels). *exact*: only a window that is
+    called precisely so."""
     import numpy as np
 
     reason = why_not()
-    answer = None if reason else request({"do": "data", "owner": _owner(), "window": window}, start=False)
+    answer = None if reason else request({"do": "data", "owner": _owner(), "window": source_window(window) or window, "server": server,
+                                          "exact": exact}, start=False, seconds=CHANGE_SECONDS)
     if answer is None:
-        raise ValueError("no window is open" + (": " + reason if reason else ""))
+        raise ValueError(("there is no window %s: no window is open" % window if window else "no window is open") + (": " + reason if reason else ""))
     array = np.frombuffer(answer.pop("body", b""), np.dtype(answer["dtype"])).reshape(answer["shape"]).copy()
     return (array.astype(bool) if answer.get("bool") else array), answer
 
 
+def window_image(window, sort="image", server=None, readable=os.path.isfile):
+    """``(array, facts)``: the picture of a window as an input for an op: the same numbers as from the file that it was read from.
+
+    *sort*: "image" (grey), "color" or "region". ``facts["grey_from_colour"]`` is true when the window holds colour and grey was asked
+    for. *readable* says whether the file may be read again; when it may not, or has changed, the numbers of the window are taken."""
+    array, facts = window_data(window, server)
+    path, colour, value = facts.get("file"), sort == "color", None
+    if path and facts.get("stamp") and not path.lower().endswith(".npy") and readable(path):
+        try:
+            now = os.stat(path)
+            if [now.st_size, now.st_mtime_ns] == facts["stamp"]:
+                import imgio
+                value = imgio.load(path, color=colour)
+        except (OSError, ValueError):
+            value = None
+    if value is None:
+        from fullseye_view_source import as_loaded
+        value = as_loaded(array, colour)
+    facts["grey_from_colour"] = array.ndim == 3 and not colour
+    return (value > 0.5).astype(value.dtype) if sort == "region" else value, facts
+
+
+_SIZE = re.compile(r"[\d.,]+\s*(?:x\s*[\d.]+\s*)?(?:px|pixels?|pix|%|percent|mm|µm|um|nm|deg|°|ピクセル|画素|像素|픽셀)$|[\d.]+\s*x\s*[\d.]+$")
+
+
+def no_size(text):
+    """``ValueError`` when *text* is a size ("9 px", "3x3") that was meant for the op and not for a window."""
+    if isinstance(text, str) and _SIZE.match(plain(text)):
+        raise ValueError("window=%s reads like a size, not like a window. window names the window for the result (W2, or a word such as "
+                         "after); a size belongs in the parameters of the op, for example size_px or a" % text)
+
+
+def target(window, server=None, must=False):
+    """Checks *window*, where a processing is asked to show its result, **before** anything is computed. ``ValueError`` when it is no
+    window: a bare number, a size, or the number of a window that is not open (with *must* any window that is not open). Returns what to
+    send."""
+    if window is None:
+        return None
+    text = source_window(window) or window
+    if isinstance(text, (int, float)) or plain(text).replace(".", "", 1).isdigit():
+        raise ValueError("window=%s is only a number. For the window with this number write W%s; a size belongs in the parameters of the "
+                         "op, for example size_px or a. Nothing was computed" % (text, plain(text).split(".")[0]))
+    no_size(text)
+    word = window_word(text)
+    try:
+        if must:
+            raise ValueError
+        good_name(word)
+    except ValueError:                                           # it is called like a window that must be open
+        if not why_not():
+            try:
+                found = request({"do": "windows", "owner": _owner(), "action": "list", "window": word, "server": server}, start=False,
+                                seconds=LIST_SECONDS)
+            except ViewError:
+                return word                                      # it does not answer now: the result will say so
+            except ValueError as exc:
+                raise ValueError("%s. Nothing was computed" % exc) from None
+            if found is None:
+                raise ValueError("there is no window %s: no window is open. Nothing was computed" % word) from None
+            if len(found["windows"]) == 1:
+                return found["windows"][0]["window"]
+    return word
+
+
 def action_word(text):
-    """The action meant by *text*: "move" is place, "arrange" is tile, "remove" is close; an unknown word comes back as it is."""
+    """The action meant by *text*: "move" is place, "arrange" is tile, "remove" is close; an unknown word comes back as it is ("hide" is
+    unknown on purpose: whoever wants a window out of the way does not want to lose it)."""
     word = plain(text).replace("_", "-").replace(" ", "-")
     return {"move": "place", "resize": "place", "position": "place", "arrange": "tile", "side-by-side": "tile", "layout": "tile",
-            "ls": "list", "get": "list", "info": "list", "status": "list", "clear": "close", "remove": "close", "delete": "close",
-            "hide": "close", "quit": "close", "destroy": "close", "close-all": "close", "fit": "zoom", "name": "rename",
+            "ls": "list", "get": "list", "info": "list", "status": "list", "remove": "close", "delete": "close",
+            "quit": "close", "destroy": "close", "close-all": "close", "fit": "zoom", "name": "rename",
             "raise": "front", "to-front": "front", "bring-to-front": "front", "foreground": "front", "focus": "front", "activate": "front",
             "export": "save", "write": "save"}.get(word, word)
 
@@ -811,8 +1163,15 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
         ``answer["windows"]`` lists the windows that are open now. ``str()`` of the list is an ini text with one section for the
         conversation (``W1=before - scene.png``, ``W1.place=0,0,1920,2064`` ...) and one for the screens.
     """
+    window = [source_window(w) or w for w in window] if isinstance(window, (list, tuple)) else source_window(window) or window
     if action is not None:
         asked, action = action, action_word(action)
+        alone = all(v is None for v in (window, place, screen, zoom, at, area, name, path, what)) and not everyone
+        if alone and action in ACTIONS and action != "list" and not why_not():
+            try:                                                 # a window that is really called "copy" or "front"
+                return window_data(asked, exact=True)[0]
+            except (ValueError, ViewError):
+                pass
         if action not in ACTIONS:
             if window is None and place is None:
                 try:
@@ -839,14 +1198,15 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
         return Answer(windows=[], reason=reason)
     asks = action == "list" or all(v is None for v in (action, window, place, screen, zoom, at, area))
     try:                                                         # the list tells the size of the screens, also before the first window
-        answer = request(header, start=asks)
+        answer = request(header, start=asks, seconds=LIST_SECONDS if asks else CHANGE_SECONDS)
     except ViewError as exc:
         if not asks:
             raise
-        return Answer(windows=[], reason=str(exc))
+        return Answer(windows=[], unknown=True, reason=str(exc))
     if answer is None:                                           # the viewer does not run: nothing is open
-        if action not in (None, "list", "close"):
-            raise ValueError("no window is open")
+        named = window if isinstance(window, str) and plain(window) not in ("all", "*", "every", "everything") else None
+        if named or action not in (None, "list", "close"):
+            raise ValueError("there is no window %s: no window is open" % named if named else "no window is open")
         return Answer(windows=[], **({"done": "no window was open"} if action == "close" else {}))
     return Answer(answer)
 
@@ -876,9 +1236,10 @@ def prepare(server):
 
 
 def bye(server):
-    """The MCP server ends: its windows close at once (the viewer would notice it a second later)."""
+    """The MCP server ends. Its windows stay for a while when the AI client goes on (it may start the server again), else they close at
+    once (the viewer would notice it a second later)."""
     try:
-        request({"do": "bye", "owner": {"key": "bye"}, "server": server}, start=False)
+        request({"do": "bye", "owner": _owner(), "server": server}, start=False, seconds=LIST_SECONDS)
     except (ViewError, ValueError, OSError):
         pass
 
@@ -904,8 +1265,9 @@ def window_lines(facts, full=True):
     state = [text for key, text in (("minimized", "minimized"), ("moved_by_person", "moved by the person")) if facts.get(key)]
     if full:
         state += ["clicked last by the person"] if facts.get("clicked_last") else []
-        rest = {**numbers, **zoom, "data": " ".join(filter(None, ("x".join(map(str, facts.get("picture") or ())), facts.get("type")))),
-                "note": facts.get("note"), "source": facts.get("source"), "result": facts.get("result")}
+        rest = {"name": facts.get("name"), "file": facts.get("file"), "kind": facts.get("kind"), **numbers, **zoom, "data": " ".join(filter(None, ("x".join(map(str, facts.get("picture") or ())), facts.get("type")))),
+                "note": facts.get("note"),
+                "source": facts.get("source") if facts.get("source") != facts.get("file") else None, "result": facts.get("result")}
         mark = facts.get("marked") or {}
         rest.update(marked=",".join(map(str, mark.get("area") or mark.get("point") or ())), value=mark.get("value"))
     else:
@@ -916,11 +1278,12 @@ def window_lines(facts, full=True):
 
 
 def list_text(answer):
-    """The list of the windows as an ini text: a section for the conversation (or for each of them) and one for the screens.
+    """The list of the windows as an ini text: a section for the conversation (or for each of them), one for the screens and one for Fullseye.
 
     ``configparser.ConfigParser(interpolation=None, delimiters=("=",))`` with ``optionxform = str`` reads it back.
     """
     lines = ["; closed by the person: %s" % one_line(", ".join(answer["closed_by_person"]))] if answer.get("closed_by_person") else []
+    lines += ["; " + one_line(lost_text(answer))] if answer.get("lost") else []
     clients = answer["clients"] if "clients" in answer else [answer]
     for client in clients:
         lines += ["[%s]" % client["client"]] + [line for facts in client["windows"] for line in window_lines(facts)]
@@ -930,16 +1293,27 @@ def list_text(answer):
     for screen in answer["screens"]:
         number = "screen%d" % screen["number"]
         lines += ["%s=%d,%d,%d,%d" % (number, screen["x"], screen["y"], screen["width"], screen["height"]),
-                  "%s.free=%s" % (number, ",".join(map(str, screen["free"]))), "%s.scaling=%g %%" % (number, screen["scaling"] * 100)]
+                  "%s.free=%s" % (number, ",".join(map(str, screen["free"]))), "%s.scaling_percent=%g" % (number, screen["scaling"] * 100)]
         lines += ["%s.main=yes" % number] if screen["main"] else []
+    viewer = answer.get("viewer") or {}
+    lines += ["[fullseye]", "version=%s" % viewer.get("version", version()), "kinds=%s" % ",".join(viewer.get("kinds") or KINDS)]
     return "\n".join(lines)
+
+
+def lost_text(answer):
+    """What is said once to every conversation after the viewer process has ended unexpectedly."""
+    return ("The program that held the windows has ended unexpectedly. These windows are gone: %s. Show the pictures again; "
+            "the numbers go on, and no old number stands for a new picture" % ", ".join(answer["lost"]))
+
+
+_RAW = re.compile(r"(?<![\w(])[ab]=\d")                         # "canny a=0.6", but not "median 9 px (a=0.8)"
 
 
 def sentence(answer):
     """The answer in words: shown or not, why, where the file is. Below it the windows that are open now, as in the list."""
     if "screens" in answer:
         return list_text(answer)
-    text = []
+    text = [lost_text(answer) + "."] if answer.get("lost") else []
     size = " (%d x %d, %s)" % (*answer["picture"], answer["type"]) if answer.get("picture") else ""
     if "shown" in answer:
         if answer["shown"]:
@@ -958,12 +1332,15 @@ def sentence(answer):
             text.append(answer["note"][:1].upper() + answer["note"][1:] + ".")
         if answer.get("remark"):
             text.append("Not done: %s." % answer["remark"])
-        if answer.get("left_out"):
-            text.append("The first %d steps are no longer kept (a window keeps 20 pictures, at most 512 MB)." % answer["left_out"])
+        if answer.get("dropped"):
+            text.append("%s no longer in this window: %s." % (
+                "The oldest picture is" if answer["dropped"] == 1 else "The oldest %d pictures are" % answer["dropped"], answer["dropped_why"]))
+        if _RAW.search(str(answer.get("title") or "") + " " + str(answer.get("label") or "")):
+            text.append("a and b are settings from 0 to 1 here; their value in real units is not known for this op.")
         if answer.get("steps_without_picture"):
             text.append("Without a picture: %s." % "; ".join(answer["steps_without_picture"][:5]))
     elif answer.get("reason"):
-        text.append("no windows: %s." % answer["reason"])
+        text.append("%s: %s." % ("the list cannot be read now" if answer.get("unknown") else "no windows", answer["reason"]))
     elif answer.get("done"):
         text.append(answer["done"] + ".")
     if answer.get("placed_by_system"):
@@ -1064,7 +1441,7 @@ def windows_parser(prog="fullseye windows"):
     parser = argparse.ArgumentParser(
         prog=prog, description="List, move, arrange, zoom and close the windows of this conversation.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="examples:\n  fullseye windows                       list the windows and the screens\n"
+        epilog="examples\n  fullseye windows                       list the windows and the screens\n"
                "  fullseye windows place before left     move one (also: x,y,width,height)\n"
                "  fullseye windows front before          bring one to the front\n"
                "  fullseye windows tile                  all side by side\n"

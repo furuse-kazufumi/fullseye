@@ -302,6 +302,40 @@ def display_range(array):
     return float(low), float(high), "; ".join(filter(None, (note, rest)))
 
 
+def full_alpha(array):
+    """The number in the fourth channel that means "not transparent". It belongs to the type of the numbers and has nothing to do with how
+    bright the colours are."""
+    if array.dtype.kind == "b":
+        return 1.0
+    if array.dtype in (np.uint8, np.uint16):
+        return float(np.iinfo(array.dtype).max)
+    values = array[..., 3]
+    top = float(np.max(values, where=np.isfinite(values), initial=0.0)) if array.dtype.kind == "f" else float(values.max())
+    return next((full for full in (1.0, 255.0, 65535.0) if top <= full * (1 + 1e-6)), top)
+
+
+def as_loaded(array, colour):
+    """The numbers of a window as reading a file with the same picture gives them (``imgio.load``): float64, 0..1, grey or RGB."""
+    import imgio
+    if array.dtype == bool:
+        array = array.astype(np.float64)
+    if array.ndim == 3:
+        array = array[:, :, :3]
+        if not colour and array.dtype in (np.uint8, np.uint16):
+            try:                                                 # the same rounding as in the reader of files
+                import cv2
+                array = cv2.cvtColor(np.ascontiguousarray(array), cv2.COLOR_RGB2GRAY)
+            except ImportError:
+                from PIL import Image
+                array = np.asarray(Image.fromarray(array).convert("L")) if array.dtype == np.uint8 else array
+    if array.dtype.kind in "ui":
+        array = imgio._to01_by_depth(array)
+    array = array.astype(np.float64, copy=False)
+    if array.ndim == 3 and not colour:
+        return imgio.ensure_gray(array)
+    return np.repeat(array[:, :, None], 3, axis=2) if colour and array.ndim == 2 else array
+
+
 def _wire(array):
     """The array for the way to the viewer: its own numbers, so that a window can hand them on (``window:NAME``)."""
     if array.dtype.kind == "b":
@@ -336,6 +370,13 @@ def pack(value, labels=False, note="", **_options):
     notes.append("each number has its own colour" if named else more)
     meta = {"type": source, "low": low, "high": high, "note": "; ".join(n for n in notes if n), "labels": named,
             "bool": array.dtype.kind == "b"}
+    if array.ndim == 3 and array.shape[2] == 4:
+        meta["alpha"] = full_alpha(array)
     if path:
         meta["path"] = path
+        try:
+            facts = os.stat(path)
+            meta["stamp"] = [facts.st_size, facts.st_mtime_ns]   # is it still the same file when the window is a source later?
+        except OSError:
+            pass
     return {"kind": "picture", "label": "", "meta": meta, "arrays": [_wire(array)]}

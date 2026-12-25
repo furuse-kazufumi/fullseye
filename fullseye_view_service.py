@@ -3,7 +3,9 @@
 
 One small Qt process per person and desktop. It listens on a local pipe, keeps the windows of every conversation
 apart, remembers the last results of each window, puts windows where they are asked to be, and closes them when the
-conversation they belong to is over. It ends itself when no conversation is left that has used it. No file is written.
+conversation they belong to is over. It ends itself when no conversation is left that has used it. No picture is written to a file; the
+numbers and names of the windows are noted (``fullseye_view.state_file``) as long as it runs, so that a new viewer can go on with them
+and say what is gone when this one ends unexpectedly.
 
 What is *inside* a window is a pane, see :data:`PANE`; the window knows nothing else about it.
 """
@@ -15,6 +17,7 @@ import math
 import os
 import sys
 import time
+import types
 
 import fullseye_view_owner as owners
 import fullseye_view_place as places
@@ -52,6 +55,7 @@ KEEP_BYTES = 512 << 20                                           # memory for th
 HEADER_BYTES = 1 << 20
 IDLE_SECONDS = 60 * 60
 WRAPPER_SECONDS = 20                                             # an unknown program that ends this soon after a call was only a wrapper
+GRACE_SECONDS = 10 * 60                                          # an MCP server has ended, its AI client goes on: it may start the server again
 STAY_SECONDS = 1                                                 # the process waits this long after the last conversation
 FIRST_SECONDS = 30                                               # a window may take this long to draw (busy PC, first start, fonts)
 HIDDEN_SECONDS = 4                                               # it has drawn, but Windows does not show it: then the answer says so
@@ -99,6 +103,10 @@ class QtDesktop:
         extra = frame.width() - inner.width(), frame.height() - inner.height()
         window.resize(max(1, round(rect[2] / ratio) - extra[0]), max(1, round(rect[3] / ratio) - extra[1]))
         window.move(round(target["x"] + (rect[0] - target["x"]) / ratio), round(target["y"] + (rect[1] - target["y"]) / ratio))
+
+    def foreign(self, pids):
+        """The rectangles of the windows of other viewers (their process numbers). Only Windows tells."""
+        return []
 
     def front(self, window):
         window.raise_()
@@ -231,6 +239,20 @@ class WindowsDesktop(QtDesktop):
         self.user.EnumWindows(self.each(one), 0)
         return len(points) < 5
 
+    def foreign(self, pids):
+        found, number = [], self.w.DWORD(0)
+
+        def one(handle, _):
+            self.user.GetWindowThreadProcessId(self.w.HWND(handle), self.c.byref(number))
+            if number.value in pids and self.user.IsWindowVisible(handle) and not self.user.IsIconic(handle):
+                seen = self._frame(handle)[1]
+                if seen.right - seen.left > 60 and seen.bottom - seen.top > 60:
+                    found.append((seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top))
+            return True
+        if pids:
+            self.user.EnumWindows(self.each(one), 0)
+        return found
+
     def restore(self, window):
         self.user.ShowWindow(int(window.winId()), 4)
 
@@ -285,6 +307,7 @@ class Keepers:
 
     def __init__(self):
         self.servers, self.call, self.used = {}, None, time.monotonic()
+        self.owner, self.stay, self.after = [], False, None      # after: when the last MCP server ended while its AI client went on
 
     @staticmethod
     def _key(server):
@@ -295,12 +318,43 @@ class Keepers:
         server = header.get("server")
         if server:
             self.servers[self._key(server)] = server
+            self.owner, self.stay, self.after = list(header["owner"].get("watch") or []), bool(header["owner"].get("stay")), None
         else:
             self.call = {"watch": list(header["owner"].get("watch") or []), "last": time.monotonic()}
 
     def drop(self, server):
-        if self.servers.pop(self._key(server), None) is not None and not self.servers and self.call is None:
-            self.used = -math.inf                                # it was the only one
+        if self.servers.pop(self._key(server), None) is None or self.servers or self.call is not None:
+            return
+        first = self.owner[0] if self.owner else None            # it was the only one
+        if first and self.stay:                                  # an AI that answers one question: the windows stay with the terminal
+            self.call = {"watch": list(self.owner), "last": -math.inf}
+        elif first and first.get("kind") in ("agent", "unknown") and owners.alive(first):
+            self.after = time.monotonic()
+        else:
+            self.used = -math.inf
+
+    def state(self):
+        """What a new viewer needs to go on watching."""
+        return {"servers": list(self.servers.values()), "call": self.call["watch"] if self.call else None, "owner": self.owner,
+                "stay": self.stay, "after": self.after is not None}
+
+    def known(self):
+        """Is there a program that still runs and may show pictures again?"""
+        return any(map(owners.alive, [*self.servers.values(), *((self.call or {}).get("watch") or ()), *self.owner[:1]]))
+
+    @classmethod
+    def restore(cls, state):
+        """From :meth:`state`; ``None`` when nobody of them runs any more."""
+        one = cls()
+        one.servers = {cls._key(s): s for s in state.get("servers") or () if owners.alive(s)}
+        call = [e for e in state.get("call") or () if owners.alive(e)]
+        one.call = {"watch": call, "last": -math.inf} if call else None
+        one.owner, one.stay = list(state.get("owner") or ()), bool(state.get("stay"))
+        if not one.servers and not call:
+            if not one.owner or not owners.alive(one.owner[0]):
+                return None if one.owner or state.get("servers") or state.get("call") else one
+            one.after = time.monotonic()
+        return one
 
     def left(self, known=False):
         """Is somebody left? Where nobody can be watched the answer is yes for :data:`IDLE_SECONDS` after the last use.
@@ -315,6 +369,8 @@ class Keepers:
                 self.used = self.used if self.servers else -math.inf
         if self.servers or call is not None and call["watch"] and not known:
             return True
+        if self.after is not None and call is None:
+            return now - self.after <= GRACE_SECONDS and owners.alive(self.owner[0])
         return now - self.used <= IDLE_SECONDS and (not known or call is not None and bool(call["watch"]))
 
 
@@ -356,9 +412,7 @@ def serve(endpoint):
         pass
     from fullseye_view_widget import language
     app.setStyleSheet(studio_theme.build_qss(lang=language(), text_px=QtGui.QFontMetrics(app.font()).height()))
-    picture = os.path.join(os.path.dirname(os.path.abspath(__file__)), "studio_assets", "fullseye.ico")
-    if os.path.isfile(picture):
-        app.setWindowIcon(QtGui.QIcon(picture))
+    app.setWindowIcon(program_icon(QtGui, QtCore))
     pane_classes = {}
 
     def pane_class(kind):
@@ -428,7 +482,8 @@ def serve(endpoint):
             self.conversation, self.name, self.number = conversation, name, number
             self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
             self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-            self.results, self.index, self.run, self.left_out = [], -1, None, 0
+            self.results, self.index = [], -1
+            self.former = []                                     # names that the person has replaced: the AI still says them
             self.pane, self.tools = None, None
             self.serial_shown = 0                                # last serial that has really been drawn
             self.asked, self.aim = None, None                    # rectangle after the last change made by a call; the one it aims at
@@ -493,6 +548,7 @@ def serve(endpoint):
             pane.show()
             self.tools = QtWidgets.QWidget(pane)
             self.tools.setObjectName("view_tools")
+            self.tools.setCursor(Qt.CursorShape.ArrowCursor)
             self.tools.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
             self.tools.setStyleSheet(studio_theme.fill("#view_tools {{ background: {chrome_rgba}; border-radius: 6px; }}"))
             row = QtWidgets.QHBoxLayout(self.tools)
@@ -506,7 +562,7 @@ def serve(endpoint):
                 button.setFixedSize(24, 24)
                 button.setProperty("iconOnly", True)
                 button.setAccessibleName(action.text())
-                button.setCursor(Qt.CursorShape.PointingHandCursor)
+                button.setCursor(Qt.CursorShape.ArrowCursor)
                 button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 row.addWidget(button)
             self.tools.adjustSize()
@@ -519,7 +575,8 @@ def serve(endpoint):
             QtCore.QTimer.singleShot(0, service.answer_waiting)
 
         def add(self, item, serial, title, run):
-            """Show one more result. The old one stays when the new one cannot be shown (``ValueError``)."""
+            """Show one more result. The old one stays when the new one cannot be shown (``ValueError``). Returns how many old pictures
+            had to go for it, and why."""
             old = self.pane
             self.use_pane(item["kind"])
             try:
@@ -540,14 +597,15 @@ def serve(endpoint):
             look = QtGui.QIcon(small)
             look.addPixmap(small, QtGui.QIcon.Mode.Selected)     # the chosen one keeps its own colours
             self.strip.add_result(look, item["label"] or title or "")
-            if run != self.run:
-                self.run, self.left_out = run, 0
-            while len(self.results) > KEEP or (len(self.results) > 1 and sum(r["bytes"] for r in self.results) > KEEP_BYTES):
-                old = self.results.pop(0)
+            dropped, why = 0, ""
+            while len(self.results) > 1 and (len(self.results) > KEEP or sum(r["bytes"] for r in self.results) > KEEP_BYTES):
+                why = ("a window keeps the last %d pictures" % KEEP if len(self.results) > KEEP
+                       else "a window keeps pictures up to %d MB" % (KEEP_BYTES >> 20))
+                self.results.pop(0)
                 self.strip.takeItem(0)
-                if run and old["run"] == run:                    # steps of the run that is just shown
-                    self.left_out += 1
+                dropped += 1
             self._now(len(self.results) - 1)
+            return dropped, why
 
         def _now(self, index):
             self.index = index
@@ -629,7 +687,8 @@ def serve(endpoint):
 
             def take(text):
                 try:
-                    service.rename_client(self.conversation, text) if client else self.conversation.rename(self, text)
+                    service.rename_client(self.conversation, text) if client else self.conversation.rename(self, text, person=True)
+                    service.note()
                 except ValueError as exc:
                     self.say(str(exc))
             dialog.textValueSelected.connect(take)
@@ -645,6 +704,8 @@ def serve(endpoint):
             if self.conversation.clicked is self:
                 self.conversation.clicked = None
             if self.conversation.windows.pop(self.number, None) is not None:
+                self.conversation.remember(self.number, self.name, self.words(),
+                                           "was closed" if self.by_call else "was closed by the person", self.former)
                 if not self.by_call:
                     self.conversation.closed.append("W%d: %s" % (self.number, self.name))
                 if self.pane is not None:
@@ -666,6 +727,8 @@ def serve(endpoint):
             rect = desktop.rect(self) if self.asked or not self.aim else self.aim
             screen = places.screen_of(rect, screens)
             facts = {"window": "W%d" % self.number, "name": self.name}
+            if self.pane is not None:
+                facts["kind"] = self.pane.kind
             if self.results:
                 result = self.results[self.index]
                 facts["shows"] = result["item"]["label"] or result["title"]
@@ -673,8 +736,11 @@ def serve(endpoint):
                     facts["title"] = result["title"]
                 if len(self.results) > 1:
                     facts["result"] = "%d of %d" % (self.index + 1, len(self.results))
-                if result["item"]["meta"].get("source"):
-                    facts["source"] = result["item"]["meta"]["source"]
+                meta = result["item"]["meta"]
+                if meta.get("source"):
+                    facts["source"] = meta["source"]
+                if meta.get("path") or meta.get("file"):
+                    facts["file"] = meta.get("path") or meta["file"]
                 facts.update(("picture" if k == "size" else k, v) for k, v in self.pane.describe().items())
                 facts.update(self.pane.view())
             facts["place"] = list(rect)
@@ -699,6 +765,7 @@ def serve(endpoint):
 
         def __init__(self, key, name, color, known=False):
             self.key, self.windows, self.closed = key, {}, []
+            self.gone, self.lost = [], []                        # windows that were closed; those that ended with another viewer process
             self.count, self.clicked, self.keepers = 0, None, Keepers()   # a number is not used again in the same conversation
             self.name, self.color, self.known = name, color, known        # known: the client has told its name, or somebody has given it
             sign = app.windowIcon().pixmap(64, 64)
@@ -725,11 +792,47 @@ def serve(endpoint):
             name = plain(name).rstrip(": ")
             return next((w for form in (lambda w: w.name, Window.words) for w in self.windows.values() if plain(form(w)) == name), None)
 
-        def rename(self, window, name):
+        def find(self, name):
+            """:meth:`named`, and the window that had this name until the person gave it another one."""
+            return self.named(name) or next((w for w in self.windows.values() if plain(name).rstrip(": ") in w.former), None)
+
+        def remember(self, number, name, title, why, former=()):
+            """A window is gone: whoever asks for it later is told so, and never gets another one."""
+            self.gone.append({"number": number, "name": name, "title": title, "why": why, "former": list(former)})
+            del self.gone[:-200]
+
+        def missing(self, name):
+            """Why there is no window *name* any more, or ``""`` when there was none."""
+            number, text = window_number(name), plain(name).rstrip(": ")
+            for one in reversed(self.gone):
+                if one["number"] == number if number is not None else text in (plain(one["name"]), plain(one["title"]), *one["former"]):
+                    return "W%d: %s %s" % (one["number"], one["name"], one["why"])
+            return ""
+
+        def none(self, name):
+            """The error for a window that is not there."""
+            why = self.missing(name)
+            return ValueError("%s; open are: %s" % (why or "there is no window %s" % name, self.titles()))
+
+        def state(self):
+            return {"key": self.key, "name": self.name, "known": self.known, "color": self.color, "count": self.count,
+                    "open": [[w.number, w.name, w.words(), w.former] for w in self.windows.values()], "gone": self.gone, "lost": self.lost,
+                    "keep": self.keepers.state()}
+
+        def restore(self, state):
+            """Go on with the numbers and the name that another viewer process has noted for this conversation."""
+            self.count, self.gone, self.lost = int(state.get("count") or 0), list(state.get("gone") or ()), list(state.get("lost") or ())
+            for number, name, title, former in state.get("open") or ():
+                self.lost.append("W%d: %s" % (number, name))
+                self.remember(number, name, title, "ended unexpectedly together with the program that held the windows", former)
+
+        def rename(self, window, name, person=False):
             name = good_name(name)
             other = self.named(name)
             if other is not None and other is not window:
                 raise ValueError("the name %s belongs to W%d already" % (name, other.number))
+            if person and plain(name) != plain(window.name):
+                window.former.append(plain(window.name))
             window.name_it(name)
 
         def titles(self, windows=None):
@@ -740,6 +843,8 @@ def serve(endpoint):
             super().__init__()
             self.conversations, self.waiting = {}, []
             self.serial, self.used, self.warm = 0, False, False
+            self.past, self.noted, self.started = {}, None, time.monotonic()     # past: conversations that go on, but have no window
+            self.take_over(fullseye_view.read_state(endpoint))
             self.trouble = None                                  # (time, text) of the last error that Python could give to nobody
             self.server = QtNetwork.QLocalServer(self)
             self.server.setSocketOptions(QtNetwork.QLocalServer.SocketOption.UserAccessOption)
@@ -757,6 +862,68 @@ def serve(endpoint):
             self.quit_timer.start(20000)                         # started, but nobody asked for a window
             for signal in (app.screenAdded, app.screenRemoved):  # Windows moves the windows of a screen that is gone: look afterwards
                 signal.connect(lambda _screen: QtCore.QTimer.singleShot(1500, self.screens_changed))
+
+        # -- what stays when this process ends unexpectedly ------------------------------- #
+        def take_over(self, state):
+            """The viewer before has ended without saying so: its conversations go on, and each is told once what it has lost."""
+            for talk in state.get("talks") or ():
+                try:
+                    keepers = Keepers.restore(talk.get("keep") or {})
+                    if keepers is None:
+                        continue
+                    if talk.get("open") or talk.get("lost"):
+                        self.revive(talk).keepers = keepers
+                        self.used = True
+                    else:
+                        self.past[str(talk["key"])] = talk
+                except (KeyError, TypeError, ValueError):
+                    continue
+
+        def revive(self, talk):
+            one = self.conversations[talk["key"]] = Conversation(talk["key"], str(talk["name"]), str(talk["color"]), bool(talk["known"]))
+            one.restore(talk)
+            return one
+
+        def note(self):
+            """Write down numbers and names when they have changed. Never a reason to fail: without notes only a crash is not explained."""
+            state = {"pid": os.getpid(), "start": owners.myself()["start"] if self.noted is None else self.noted["start"], "v": 1,
+                     "talks": [c.state() for c in self.conversations.values()] + list(self.past.values())}
+            if state == self.noted:
+                return
+            path = fullseye_view.state_file(endpoint)
+            try:
+                handle = os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(handle, "w", encoding="utf-8") as file:
+                    json.dump(state, file)
+                os.replace(path + ".new", path)
+                self.noted = json.loads(json.dumps(state))
+            except OSError:
+                pass
+
+        def forget(self):
+            """The regular end: no notes are left behind, except numbers that a conversation without windows still counts on."""
+            path = fullseye_view.state_file(endpoint)
+            self.conversations.clear()
+            self.past = {key: talk for key, talk in self.past.items() if Keepers.restore(talk.get("keep") or {}) is not None}
+            if self.past:
+                self.note()
+                return
+            for name in (path, path + ".new"):
+                try:
+                    os.unlink(name)
+                except OSError:
+                    pass
+
+        def others(self):
+            """The notes of other viewers on this desktop that run now (see ``fullseye_view.own_endpoint``)."""
+            folder, own = os.path.split(fullseye_view.state_file(endpoint))
+            stem = "-".join(own.split(".")[0].split("-")[:3])
+            try:
+                names = [n[:-6] for n in os.listdir(folder) if n.startswith(stem) and n.endswith(".state") and n != own]
+            except OSError:
+                return []
+            states = [fullseye_view.read_state(n if os.name == "nt" else os.path.join(folder, n)) for n in names]
+            return [s for s in states if s.get("pid") and owners.alive(s)]
 
         # -- messages ------------------------------------------------------------------- #
         def accept(self):
@@ -817,6 +984,15 @@ def serve(endpoint):
 
         def handle(self, header, body, socket):
             self.quit_timer.start(20000)                         # look() decides
+            if header.get("do") == "bye":
+                self.bye(header["server"])
+                return {"ok": True}
+            try:
+                return self.act(header, body, socket)
+            finally:
+                self.note()
+
+        def act(self, header, body, socket):
             conversation = self.conversation(header)
             action, self.used = header.get("do"), True
             if action == "show":
@@ -824,18 +1000,19 @@ def serve(endpoint):
             if action == "windows":
                 return self.change(conversation, header)
             if action == "data":
-                window = self.pick(conversation, header.get("window"), single=True)[0]
+                name = header.get("window")
+                if header.get("exact") and not any(plain(w.name) == plain(name) for w in conversation.windows.values()):
+                    raise ValueError("no window is called %s" % name)
+                window = conversation.named(name) if header.get("exact") else self.pick(conversation, name, single=True)[0]
                 array = window.pane.data()[0]
                 meta = window.results[window.index]["item"]["meta"]
                 return {"dtype": array.dtype.str, "shape": list(array.shape), "bytes": array.nbytes, "bool": bool(meta.get("bool")),
                         "window": "W%d" % window.number, "name": window.name, "shows": window.what, "source": meta.get("source"),
+                        "file": meta.get("path"), "stamp": meta.get("stamp"),
                         "labels": bool(meta.get("labels")), "body": array.tobytes()}
             if action == "ready":
                 conversation.keepers.add(header)
                 QtCore.QTimer.singleShot(0, self.warm_up)
-                return {"ok": True}
-            if action == "bye":
-                self.bye(header["server"])
                 return {"ok": True}
             if action == "grab" and offscreen:
                 return self.grab(conversation, header)
@@ -843,20 +1020,36 @@ def serve(endpoint):
 
         # -- conversations -------------------------------------------------------------- #
         def conversation(self, header):
-            """The conversation of the caller. A new one gets a name and a colour that no other one has."""
-            key, told = header["owner"]["key"], (header.get("server") or {}).get("client")
+            """The conversation of the caller. A new one gets a name and a colour that no other one has.
+
+            An AI client that runs two MCP servers at the same time holds two talks: the second server gets a conversation of its own.
+            A server that comes after the first has ended goes on with its windows."""
+            key, server = header["owner"]["key"], header.get("server")
+            told = (server or {}).get("client")
+            if server:
+                mine, first = Keepers._key(server), self.conversations.get(key)
+                apart = "%s/%s" % (key, mine)
+                if apart in self.conversations or apart in self.past or first is not None and any(
+                        number != mine and owners.alive(entry) for number, entry in first.keepers.servers.items()):
+                    key = apart
             name = told or header["owner"].get("client") or "Python"
             one = self.conversations.get(key)
+            if one is None and key in self.past:
+                one = self.revive(self.past.pop(key))
             if one is None:
-                used = [c.color for c in self.conversations.values()]
+                used = [c.color for c in self.conversations.values()] + [t.get("color") for s in self.others() for t in s["talks"]]
                 color = next((c for c in COLORS if c not in used), COLORS[len(used) % len(COLORS)])
                 one = self.conversations[key] = Conversation(key, self.free_client(name), color, bool(told))
             elif told and not one.known:                         # so far only the name of the program was known
                 one.call_it(self.free_client(name, one))
+            if server:
+                one.keepers.add(header)
             return one
 
         def clients(self, but=None):
-            return {plain(c.name) for c in self.conversations.values() if c is not but} | RESERVED
+            elsewhere = {plain(str(t.get("name"))) for s in self.others() for t in s["talks"]}
+            return {plain(c.name) for c in self.conversations.values() if c is not but} | {plain(str(t["name"])) for t in self.past.values()} | (
+                elsewhere | RESERVED)
 
         def free_client(self, name, but=None):
             """*name*, or with a number at its end when another client has it: Qwen, Qwen2, Qwen3."""
@@ -871,7 +1064,7 @@ def serve(endpoint):
 
         def own(self, conversation, name):
             """What *name* means among the own windows: "[Qwen] W1" is W1 for Qwen. A window of another client is refused."""
-            if not name or conversation.named(name) is not None:
+            if not name or conversation.find(name) is not None:
                 return name
             text = plain(name).lstrip("[")
             for one in self.conversations.values():
@@ -904,10 +1097,10 @@ def serve(endpoint):
 
         def show(self, conversation, header, body, socket):
             name = self.own(conversation, header.get("window") or "main")
-            window = conversation.named(name)
+            window = conversation.find(name)
             if window is None:
                 if window_number(name) is not None:
-                    raise ValueError("there is no window %s; open are: %s" % (name, conversation.titles()))
+                    raise conversation.none(name)
                 name = good_name(name)
             place = places.parse(header.get("place"))
             screens = desktop.screens()
@@ -922,7 +1115,7 @@ def serve(endpoint):
             job = {"socket": socket, "window": window, "start": time.monotonic(), "serial": self.serial, "fresh": fresh}
             job["changed"] = [window] if fresh or any(header.get(k) is not None for k in ("place", "screen", "zoom", "at", "area")) else []
             try:
-                window.add(item, self.serial, str(header.get("title") or "")[:200], header.get("run"))
+                job["dropped"] = window.add(item, self.serial, str(header.get("title") or "")[:200], header.get("run"))
                 for thing in (window, conversation):
                     thing.keepers.add(header)
                 front = fresh                                    # a new picture in an open window changes neither its place nor its order
@@ -978,8 +1171,8 @@ def serve(endpoint):
                     answer.update(window="W%d" % window.number, name=window.name, new_window=job["fresh"])
                     if job.get("remark"):
                         answer["remark"] = job["remark"]
-                    if window.left_out:
-                        answer["left_out"] = window.left_out
+                    if job["dropped"][0]:
+                        answer.update(dropped=job["dropped"][0], dropped_why=job["dropped"][1])
                     answer.update(self.short(window.conversation, job["changed"]))
                 self.reply(job["socket"], answer)
 
@@ -991,9 +1184,11 @@ def serve(endpoint):
             return places.with_terminal(screens, terminal, content, [desktop.rect(w) for w in windows])
 
         def taken(self, window):
-            """The other windows on the screens, with their rectangles."""
+            """The other windows on the screens, with their rectangles; also those of other viewers."""
+            strange = types.SimpleNamespace(conversation=None)
             return [(w, desktop.rect(w)) for c in self.conversations.values() for w in c.windows.values()
-                    if w is not window and w.isVisible() and not w.isMinimized()]
+                    if w is not window and w.isVisible() and not w.isMinimized()] + [
+                        (strange, rect) for rect in desktop.foreign({int(s["pid"]) for s in self.others()})]
 
         def open(self, window, place, header, screens):
             """Give a new window its place, then make it visible without taking the keyboard. Returns the windows that made room for it."""
@@ -1077,18 +1272,27 @@ def serve(endpoint):
             if name and plain(name) in ("all", "*", "every", "everything"):
                 return list(windows.values())
             if name:
-                window = conversation.named(name)
+                screens, there = desktop.screens(), []
+                word = places.SAME.get(plain(name), plain(name))
+                window = conversation.find(name)
                 if window is not None:
+                    if word in places.WORDS and word != places.word_for(desktop.rect(window), screens):
+                        there = [w for w in windows.values() if w is not window and places.word_for(desktop.rect(w), screens) == word]
+                    if there:                                    # the window "left" stands at the right, and another one at the left
+                        raise ValueError("%r is the name of W%d, and %s stands there; say the number" % (
+                            name, window.number, conversation.titles(there)))
                     return [window]
-                if window_number(name) is not None:
-                    raise ValueError("there is no window %s; open are: %s" % (name, conversation.titles()))
+                if window_number(name) is not None or conversation.missing(name):
+                    raise conversation.none(name)
                 part = [w for w in windows.values() if plain(name) in plain(w.called())]
-                if len(part) == 1:
+                closed = [g for g in conversation.gone if plain(name) in plain("W%d: %s" % (g["number"], g["title"]))]
+                if len(part) == 1 and not closed:
                     return part
+                if part and closed:
+                    raise ValueError("%r fits %s, but also W%d: %s, which %s; say the number" % (
+                        name, conversation.titles(part), closed[-1]["number"], closed[-1]["title"], closed[-1]["why"]))
                 if part:
                     raise ValueError("%d windows fit %r: %s; say the number" % (len(part), name, conversation.titles(part)))
-                screens = desktop.screens()
-                word = places.SAME.get(plain(name), plain(name))
                 if word in places.WORDS:
                     there = [w for w in windows.values() if word in (places.word_for(desktop.rect(w), screens), w.word)]
                     if not there and word in ("left", "right", "top", "bottom") and len(windows) > 1:
@@ -1115,7 +1319,10 @@ def serve(endpoint):
                 self.rename_client(conversation, header.get("name") or "")
                 conversation.keepers.add(header)
                 return {"done": "this conversation is now called %s" % conversation.name, **self.short(conversation)}
+            named = isinstance(name, str) and plain(name) not in ("", "all", "*", "every", "everything")
             if action == "list" or not conversation.windows:
+                if action != "list" and named:
+                    raise conversation.none(name)
                 if action not in ("list", "close"):
                     raise ValueError("no window is open")
                 if action == "close":
@@ -1185,6 +1392,9 @@ def serve(endpoint):
         def news(self, conversation, result):
             if conversation.closed:
                 result["closed_by_person"], conversation.closed = conversation.closed, []
+            if conversation.lost:
+                result["lost"], conversation.lost = conversation.lost, []
+            result["viewer"] = {"version": fullseye_view.version(), "kinds": list(fullseye_view.KINDS)}
             return result
 
         def short(self, conversation, changed=()):
@@ -1281,8 +1491,16 @@ def serve(endpoint):
                     if not window.keepers.left():
                         window.by_call = True
                         window.close()
+                if conversation.lost and time.monotonic() - self.started < GRACE_SECONDS:
+                    continue                                     # it has not yet been told that its windows are gone
                 if not conversation.windows and not conversation.keepers.left(known=True):
+                    if conversation.count and conversation.keepers.known():
+                        self.past[key] = conversation.state()    # the numbers go on when it shows a picture again
                     del self.conversations[key]
+            for key, talk in list(self.past.items()):
+                if Keepers.restore(talk.get("keep") or {}) is None:
+                    del self.past[key]
+            self.note()
             if self.conversations:
                 self.quit_timer.stop()
             elif self.used and self.quit_timer.remainingTime() not in range(STAY_SECONDS * 1000 + 1):
@@ -1299,6 +1517,7 @@ def serve(endpoint):
         def leave(self):
             if not any(c.windows for c in self.conversations.values()):
                 self.server.close()
+                self.forget()
                 app.quit()
 
     del icon
@@ -1312,9 +1531,37 @@ def serve(endpoint):
         sys.__excepthook__(kind, value, where)
     sys.excepthook = trouble
     app.installEventFilter(service)
+    if os.name != "nt":                                          # the system ends or somebody ends this program: leave no socket and no lock
+        import signal
+        for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            signal.signal(number, lambda *_: (service.note(), service.server.close(), app.quit()))
     code = app.exec()
     release(lock)
     return code
+
+
+def program_icon(QtGui, QtCore, folder=None):
+    """The icon of Fullseye: from its files, else drawn (a window without an icon looks like a stray program in the task bar)."""
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "studio_assets") if folder is None else folder
+    for name in ("fullseye.ico", "fullseye_256.png", "fullseye.png"):
+        found = QtGui.QIcon(os.path.join(folder, name)) if os.path.isfile(os.path.join(folder, name)) else None
+        if found is not None and not found.pixmap(64, 64).isNull():
+            return found
+    drawn = QtGui.QPixmap(256, 256)
+    drawn.fill(QtCore.Qt.GlobalColor.transparent)
+    pen = QtGui.QPainter(drawn)
+    pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+    pen.setPen(QtCore.Qt.PenStyle.NoPen)
+    dark = "#0F203C"                                             # the sign of Fullseye: two rings around a point, cut by a cross
+    for color, radius in ((dark, 128), ("#17B8A6", 119), (dark, 88), ("#F5A623", 73), (dark, 41)):
+        pen.setBrush(QtGui.QColor(color))
+        pen.drawEllipse(QtCore.QPointF(128, 128), radius, radius)
+    pen.fillRect(QtCore.QRectF(123, 6, 10, 244), QtGui.QColor(dark))
+    pen.fillRect(QtCore.QRectF(6, 123, 244, 10), QtGui.QColor(dark))
+    pen.setBrush(QtGui.QColor("#FFF3D6"))
+    pen.drawEllipse(QtCore.QPointF(128, 128), 30, 30)
+    pen.end()
+    return QtGui.QIcon(drawn)
 
 
 #: Qt variables of the person that concern the look or the platform and lead to no foreign plugin.
@@ -1343,6 +1590,9 @@ def single(endpoint, wait=4.0):
                 return None
             time.sleep(0.05)
     import fcntl
+
+    import fullseye_view
+    fullseye_view.private_folder(endpoint, make=True)
     fh = open(endpoint + ".lock", "a")                            # noqa: SIM115 - held as long as the process lives
     while True:
         try:
@@ -1350,6 +1600,7 @@ def single(endpoint, wait=4.0):
             if os.path.exists(fh.name) and os.path.samestat(os.fstat(fh.fileno()), os.stat(fh.name)):
                 return fh
             fh.close()                                           # the viewer before has just removed this file: take the new one
+            fullseye_view.private_folder(endpoint, make=True)
             fh = open(endpoint + ".lock", "a")                   # noqa: SIM115
         except OSError:
             if time.monotonic() > end:
@@ -1365,6 +1616,10 @@ def release(lock):
         except OSError:
             pass
         lock.close()
+        try:
+            os.rmdir(os.path.dirname(lock.name))                 # only when it is empty
+        except OSError:
+            pass
 
 
 def main():

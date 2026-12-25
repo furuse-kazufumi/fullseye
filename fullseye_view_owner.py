@@ -29,6 +29,8 @@ TERMINALS = frozenset((
     "windowsterminal", "wt", "conhost", "openconsole", "mintty", "alacritty", "wezterm-gui", "wezterm", "kitty", "ghostty",
     "conemu64", "conemu", "conemuc64", "hyper", "tabby", "gnome-terminal-", "gnome-terminal-server", "konsole", "xterm", "xfce4-terminal",
     "terminator", "tilix", "foot", "iterm2", "terminal", "tmux: server", "tmux", "screen", "sshd", "sshd-session"))
+#: Small programs of a Unix-like shell that run another command and end: never the owner themselves.
+WRAPPERS = frozenset(("env", "timeout", "xargs", "nohup", "time", "nice", "stdbuf", "setsid", "script", "make", "git", "busybox"))
 SHELLS = frozenset(("cmd", "powershell", "pwsh", "bash", "sh", "zsh", "fish", "dash", "ash", "ksh", "nu", "tcsh", "csh", "xonsh"))
 #: Ways to start Python: never the owner themselves.
 LAUNCHERS = re.compile(r"^(python[\d.]*w?|py|pyw|pythonw[\d.]*|pypy[\d.]*|uv|uvx|uvw|pipx|poetry|hatch|pdm|conda|mamba|micromamba|rye"
@@ -38,6 +40,9 @@ ROOTS = frozenset(("explorer", "services", "svchost", "wininit", "winlogon", "si
                    "system", "registry", "init", "systemd", "launchd", "launchservicesd", "kthreadd", "runtimebroker", "gnome-shell",
                    "plasmashell", "containerd-shim", "dockerd", "tini", "dumb-init", "sessionleader"))
 _LIMIT = 40
+#: One question and its answer (``qwen -p``, ``claude -p``, ``codex exec``): the program ends right after it, the person goes on in the terminal.
+_ONE_SHOT_WORDS = {"claude": ("-p", "--print"), "qwen": ("-p", "--prompt"), "gemini": ("-p", "--prompt"), "codex": ("exec", "e"),
+                   "opencode": ("run",), "crush": ("run",), "goose": ("run",), "copilot": ("-p", "--prompt")}
 
 
 # --------------------------------------------------------------------------- #
@@ -53,6 +58,7 @@ def _windows_api():
     k.WaitForSingleObject.argtypes, k.WaitForSingleObject.restype = (w.HANDLE, w.DWORD), w.DWORD
     k.GetProcessTimes.argtypes = (w.HANDLE,) + (ctypes.POINTER(w.FILETIME),) * 4
     k.CreateToolhelp32Snapshot.argtypes, k.CreateToolhelp32Snapshot.restype = (w.DWORD, w.DWORD), w.HANDLE
+    k.GetConsoleProcessList.argtypes, k.GetConsoleProcessList.restype = (ctypes.POINTER(w.DWORD), w.DWORD), w.DWORD
     return ctypes, w, k
 
 
@@ -115,6 +121,8 @@ def _proc_facts(pid):
             text = fh.read().decode("utf-8", "replace")
         name = text[text.index("(") + 1:text.rindex(")")]
         rest = text[text.rindex(")") + 2:].split()
+        if rest[0] in "ZX":                                      # it has ended; only its parent has not yet asked for the exit code
+            return None
         with open("/proc/%d/cmdline" % pid, "rb") as fh:
             line = fh.read().replace(b"\0", b" ").decode("utf-8", "replace").strip()
         return int(rest[1]), name, int(rest[19]), line, rest[0]
@@ -128,7 +136,7 @@ def _ps_table():
     table = {}
     try:
         text = subprocess.run(["ps", "-axo", "pid=,ppid=,lstart=,command="], capture_output=True, text=True, timeout=5,
-                              env={"LC_ALL": "C", "PATH": "/bin:/usr/bin"}).stdout
+                              env={"LC_ALL": "C", "PATH": os.pathsep.join(("/bin", "/usr" + "/bin"))}).stdout
     except (OSError, subprocess.SubprocessError):
         return table
     for row in text.splitlines():
@@ -139,23 +147,66 @@ def _ps_table():
     return table
 
 
+def _windows_climb(pid, table):
+    """The process *pid* and its parents in *table*, as far as they still run."""
+    result, seen, young = [], set(), None
+    while pid and pid not in seen and len(result) < _LIMIT and pid in table:
+        seen.add(pid)
+        facts = _windows_facts(pid)
+        if facts is None:
+            break
+        if young is not None and facts[0] > young:               # the number was given to a new process: the parent is gone
+            break
+        young = facts[0]
+        result.append({"pid": pid, "start": facts[0], "name": _plain(table[pid][1]), "command": facts[1]})
+        pid = table[pid][0]
+    return result
+
+
+def _console_processes():
+    """The numbers of the processes that share the console of this one (Windows)."""
+    ctypes, w, k = _windows_api()
+    space = (w.DWORD * 256)()
+    count = k.GetConsoleProcessList(space, 256)
+    return list(space[:count]) if 0 < count <= 256 else []
+
+
+def bridge(entries, others):
+    """*entries*, continued when their last parent has ended before anybody was found who can be an owner.
+
+    The programs of Git Bash (MSYS) start others through a process of their own that ends at once: ``bash x.sh``, ``timeout 20 python``
+    and ``xargs python`` have a parent that is gone. The shell that the person or the AI client has started still sits at the same
+    console. *others* are the chains of the processes at this console; the agent or terminal that **all** of the leading ones have in
+    common is the owner. When they do not agree nothing is added: a wrong owner would show the windows to another conversation.
+    """
+    if any(kind_of(e) in ("agent", "terminal", "root") for e in entries):
+        return entries
+    known, found = {e["pid"] for e in entries}, []
+    for one in others:
+        one = [e for e in one if e["pid"] not in known]
+        at = next((i for i, e in enumerate(one) if kind_of(e) == "agent"), None)
+        if at is None:
+            at = next((i for i, e in enumerate(one) if kind_of(e) == "terminal"), None)
+        if at is None:                                           # a program that is not in the lists has started the shell
+            at = next((i for i, e in enumerate(one) if kind_of(e) == "unknown" and e["name"] not in SHELLS and e["name"] not in WRAPPERS), None)
+        if at is not None:
+            found.append((at, one))
+    found.sort(key=lambda pair: pair[0])
+    for at, one in found:
+        if all(any(e["pid"] == one[at]["pid"] for e in other) for _, other in found):
+            return entries + one
+    return entries
+
+
 def chain():
     """The own process and its parents, nearest first: ``[{"pid", "start", "name", "command"}, ...]``."""
     result, seen, pid = [], set(), os.getpid()
     try:
         if os.name == "nt":
             table = _windows_table()
-            young = None
-            while pid and pid not in seen and len(result) < _LIMIT and pid in table:
-                seen.add(pid)
-                facts = _windows_facts(pid)
-                if facts is None:
-                    break
-                if young is not None and facts[0] > young:       # the number was given to a new process: the parent is gone
-                    break
-                young = facts[0]
-                result.append({"pid": pid, "start": facts[0], "name": _plain(table[pid][1]), "command": facts[1]})
-                pid = table[pid][0]
+            result = _windows_climb(pid, table)
+            if not any(kind_of(e) in ("agent", "terminal", "root") for e in result):
+                result = bridge(result, [_windows_climb(other, table) for other in _console_processes() if other != pid])
         elif os.path.isdir("/proc/self"):
             while pid > 0 and pid not in seen and len(result) < _LIMIT:
                 seen.add(pid)
@@ -259,11 +310,35 @@ def client_name(name, command=""):
     return (text[:1].upper() + text[1:]) if any(c.isalpha() for c in text) else "Python"
 
 
+def one_shot(name, command):
+    """Does this agent answer one question and end? Then the windows belong to the terminal (or the agent) from which it was started."""
+    parts = [p.strip('"') for p in re.findall(r'"[^"]*"|\S+', command or "")][1:]
+    if name in ENGINES:
+        while parts and parts[0].startswith("-"):                # options of the engine, then the script
+            parts = parts[1:]
+        script, parts = (parts[0].lower() if parts else ""), parts[1:]
+        known = next((words for word, words in _ONE_SHOT_WORDS.items() if word in script), ())
+    else:
+        known = _ONE_SHOT_WORDS.get(name, ())
+    first = next((p for p in parts if not p.startswith("-")), "")
+    return any(p.split("=")[0] in known for p in parts if p.startswith("-")) or first in known
+
+
+def _group():
+    """A key that all calls from the same terminal share, where no program can be found that owns them."""
+    import hashlib
+    for name in ("WT_SESSION", "TERM_SESSION_ID", "WINDOWID", "ConEmuPID", "WEZTERM_PANE", "TMUX_PANE"):
+        if os.environ.get(name):
+            return "terminal-" + hashlib.sha256((name + "=" + os.environ[name]).encode("utf-8", "replace")).hexdigest()[:16]
+    return "alone"
+
+
 def owner(entries=None):
     """``{"key", "name", "client", "watch": [entry, ...]}`` for the caller; an empty ``watch`` when nobody could be found.
 
     ``key`` names the conversation: the nearest agent client, else the nearest terminal, else the outermost
-    program below the desktop; ``client`` is its name for people. ``watch`` is the agent client; where none is known, the programs that
+    program below the desktop; where only shells and wrappers are left whose own parent has ended, a key that stands for the terminal
+    (the windows then close after the time limit). ``client`` is its name for people. ``watch`` is the agent client; where none is known, the programs that
     may be one or only a wrapper, nearest first, up to the terminal. ``FULLSEYE_VIEW_OWNER=<process number>`` names the owner outright.
     """
     entries = chain() if entries is None else entries
@@ -273,11 +348,15 @@ def owner(entries=None):
         if named:
             named["kind"] = "agent"
             return _owner([named], named)
-    watch, best, program, terminal = [], None, False, False
+    watch, best, program, terminal, rooted, shot = [], None, False, False, False, None
     for index, entry in enumerate(entries):
         kind = kind_of(entry)
         if kind == "root":
+            rooted = True
             break
+        if kind == "agent" and one_shot(entry["name"], entry.get("command")):
+            program, shot = True, shot or client_name(entry["name"], entry.get("command"))
+            continue
         if LAUNCHERS.match(entry["name"]) and kind == "unknown" and not program:
             continue                                             # the script itself and the launchers that started it
         if kind == "skip":
@@ -290,19 +369,22 @@ def owner(entries=None):
         entry = {"pid": entry["pid"], "start": entry["start"], "name": entry["name"], "kind": "unknown" if engine else kind,
                  "client": client_name(entry["name"], entry.get("command"))}
         if kind == "agent" and not engine:
-            return _owner([entry], entry)
+            return _owner([entry], entry, shot)
         if not terminal:
             watch.append(entry)
         terminal = terminal or kind == "terminal"
         if best is None and (engine or terminal):                # an unknown script may be the agent itself
             best = entry
-    if not watch:
-        return {"key": "alone", "name": "", "client": "Python", "watch": []}
-    return _owner(watch, best or watch[-1])
+    transient = not rooted and not terminal and all(e["name"] in SHELLS or e["name"] in WRAPPERS for e in watch)
+    if not watch or transient:                                   # what is known has already ended, or ends with this call
+        key = _group()
+        return {"key": key, "name": "", "client": "Python" if key == "alone" else "Terminal", "watch": []}
+    return _owner(watch, best or watch[-1], shot)
 
 
-def _owner(watch, best):
-    return {"key": "%s-%s" % (best["pid"], best["start"]), "name": best["name"], "watch": watch,
+def _owner(watch, best, shot=None):
+    """*shot*: the name of the agent that answers one question only; its windows stay with whoever has started it."""
+    return {"key": "%s-%s" % (best["pid"], best["start"]), "name": best["name"], "watch": watch, **({"stay": True} if shot else {}),
             "client": best.get("client") or client_name(best["name"], best.get("command"))}
 
 

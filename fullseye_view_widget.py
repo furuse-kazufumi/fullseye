@@ -201,12 +201,40 @@ def eight_bit(array, meta):
     rows = max(1, (1 << 20) // max(1, array[0].size))
     factor = 255.0 / (high - low) if high > low else 0.0
     precise = np.float64 if array.dtype.itemsize >= 4 and array.dtype != np.float32 else np.float32
+    extreme = high > low and not 1e-30 < high - low < 1e30       # the difference itself would be too large (or too small) for the type
+    full = meta.get("alpha")
+    if array.ndim == 3 and array.shape[2] == 4 and full is None:
+        from fullseye_view_source import full_alpha
+        full = full_alpha(array)
     for start in range(0, array.shape[0], rows):
-        part = (array[start:start + rows].astype(precise) - precise(low)) * precise(factor)
+        if extreme:
+            part = array[start:start + rows].astype(np.float64) * 0.25
+            part = (part - low * 0.25) / (high * 0.25 - low * 0.25) * 255.0
+        else:
+            part = (array[start:start + rows].astype(precise) - precise(low)) * precise(factor)
         if array.ndim == 3 and array.shape[2] == 4:              # alpha is not stretched
-            part[..., 3] = array[start:start + rows, :, 3].astype(precise) * precise(255.0 / (high if high > 1 else 1.0))
+            part[..., 3] = np.clip(array[start:start + rows, :, 3].astype(np.float64) / full, 0, 1) * 255.0
         out[start:start + rows] = np.clip(np.nan_to_num(np.rint(part), nan=0.0, posinf=0.0, neginf=0.0), 0, 255).astype(np.uint8)
     return out
+
+
+def cross(QtGui, QtCore, ratio=1.0):
+    """The mouse over a picture: a black cross with a white border, open in the middle so that the pixel can be seen. The hot spot is
+    that pixel. Drawn for the scaling of the screen (*ratio*); the cross of Windows can hardly be seen on grey."""
+    size, centre, arm, gap, line = 32, 15, 12, 3, max(1, round(ratio))
+    pixmap = QtGui.QPixmap(round(size * ratio), round(size * ratio))
+    pixmap.fill(QtCore.Qt.GlobalColor.transparent)
+    pen, middle = QtGui.QPainter(pixmap), int(centre * ratio)
+    inner, outer = round(gap * ratio), round(arm * ratio)
+    for color, border in (("white", line), ("black", 0)):
+        for start in (middle - outer, middle + inner):           # the two arms on either side of the middle, which is *line* wide
+            start += line - 1 if start > middle else 0
+            length, wide = outer - inner + 1 + 2 * border, line + 2 * border
+            pen.fillRect(start - border, middle - border, length, wide, QtGui.QColor(color))
+            pen.fillRect(middle - border, start - border, wide, length, QtGui.QColor(color))
+    pen.end()
+    pixmap.setDevicePixelRatio(ratio)
+    return QtGui.QCursor(pixmap, centre, centre)
 
 
 def qimage(QtGui, samples):
@@ -274,6 +302,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.meant = None                                    # (x, y) of the right click whose menu is open
             self.mark = None                                     # (x, y) or (x, y, width, height) marked by the person
             self._before, self._press, self._band = None, None, None
+            self._at, self._dragged, self._cross = None, False, (0, None)          # where the mouse is; is the picture being dragged?
             self._busy = False
             self.setScene(QtWidgets.QGraphicsScene(self))
             self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
@@ -296,12 +325,39 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def set_picture(self, picture, keep):
             old, self.picture = self.picture, picture
             same = old is not None and (old.width, old.height) == (picture.width, picture.height)
+            self.cursor = None                                   # the pixel under the mouse may not be there any more
             if not same:
                 self.mark = None
                 self.scene().setSceneRect(0, 0, picture.width, picture.height)
             if not (same and keep) or self.mode == "fit":
                 self.fit()
+            self._find()
             self.viewport().update()
+
+        # -- the mouse on the picture --------------------------------------------------- #
+        def _find(self):
+            """The picture pixel under the mouse, and the sign for it: a cross on the picture, a closed hand while it is being dragged,
+            the arrow elsewhere. QGraphicsView sets an open hand of its own after each release, so this comes after it."""
+            self.cursor = None
+            if self.picture is not None and self._at is not None:
+                point = self.mapToScene(self._at)
+                x, y = math.floor(point.x()), math.floor(point.y())
+                if 0 <= x < self.picture.width and 0 <= y < self.picture.height:
+                    self.cursor = (x, y)
+            if self._dragged:
+                sign = QtGui.QCursor(Qt.CursorShape.ClosedHandCursor)
+            elif self.cursor is not None or self._band is not None and self._band.isVisible():
+                ratio = self.devicePixelRatioF()
+                if self._cross[0] != ratio:
+                    self._cross = ratio, cross(QtGui, QtCore, ratio)
+                sign = self._cross[1]
+            else:
+                sign = QtGui.QCursor(Qt.CursorShape.ArrowCursor)
+            self.viewport().setCursor(sign)
+
+        def larger(self):
+            """Is a part of the picture outside of the window, so that it can be dragged?"""
+            return any(bar.maximum() > bar.minimum() for bar in (self.horizontalScrollBar(), self.verticalScrollBar()))
 
         # -- zoom ----------------------------------------------------------------------- #
         def pixel_scale(self):
@@ -354,9 +410,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def _moved(self, _value=0):
             if not self._busy:
+                self._find()
                 self.view_changed.emit()
 
         def _changed(self):
+            self._find()
             self.viewport().update()
             self.view_changed.emit()
 
@@ -395,7 +453,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.drawn.emit()
 
         def drawForeground(self, painter, area):
-            """The mark; from 12 screen pixels per picture pixel on the borders of the pixels; from 44 on their values."""
+            """The mark; from 12 pixels of the screen per picture pixel on the borders of the pixels; from 44 on their values."""
             scale = self.transform().m11()
             visible = area.intersected(self.sceneRect())
             if self.mark is not None and self.picture is not None:
@@ -411,7 +469,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     painter.setPen(pen)
                     painter.drawLines([QtCore.QLineF(x - arm, y, x - arm / 3, y), QtCore.QLineF(x + arm / 3, y, x + arm, y),
                                        QtCore.QLineF(x, y - arm, x, y - arm / 3), QtCore.QLineF(x, y + arm / 3, x, y + arm)])
-            if self.picture is None or scale < 12 or visible.isEmpty():
+            if self.picture is None or self.pixel_scale() < 12 or visible.isEmpty():
                 return
             left, right = math.floor(visible.left()), math.ceil(visible.right())
             top, bottom = math.floor(visible.top()), math.ceil(visible.bottom())
@@ -420,14 +478,23 @@ def pane_class(QtWidgets, QtGui, QtCore):
             painter.setPen(pen)
             painter.drawLines([QtCore.QLineF(x, visible.top(), x, visible.bottom()) for x in range(left, right + 1)]
                               + [QtCore.QLineF(visible.left(), y, visible.right(), y) for y in range(top, bottom + 1)])
-            if scale < 44:
+            if self.pixel_scale() < 44:
                 return
             painter.save()
             painter.resetTransform()
-            metrics = QtGui.QFontMetrics(painter.font())
+            texts = {(x, y): self.picture.value(x, y).strip("()").replace(", ", "\n") for y in range(top, bottom) for x in range(left, right)}
+            font, metrics = painter.font(), QtGui.QFontMetrics(painter.font())
+            rows = max((t.count("\n") + 1 for t in texts.values()), default=1)
+            widest = max((metrics.horizontalAdvance(line) for t in texts.values() for line in t.split("\n")), default=1)
+            part = min(1.0, (scale - 5) / max(1, widest), (scale - 5) / (metrics.height() * rows))
+            if part < 1:                                         # a fine screen: smaller letters are still sharp there
+                least = max(5, math.ceil(9 / self.devicePixelRatioF()))
+                font.setPixelSize(max(least, int(QtGui.QFontInfo(font).pixelSize() * part)))
+                painter.setFont(font)
+                metrics = QtGui.QFontMetrics(font)
             for y in range(top, bottom):
                 for x in range(left, right):
-                    text = self.picture.value(x, y).strip("()").replace(", ", "\n")
+                    text = texts[x, y]
                     lines = text.split("\n")
                     if max(map(metrics.horizontalAdvance, lines)) > scale - 4 or metrics.height() * len(lines) > scale - 4:
                         continue
@@ -439,17 +506,20 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         # -- mouse and keys ------------------------------------------------------------- #
         def mousePressEvent(self, event):
-            self._press = event.position().toPoint()
+            self._press = self._at = event.position().toPoint()
             if event.button() == Qt.MouseButton.LeftButton and event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
                 if self._band is None:                           # Shift + drag: a rectangle, as in Studio
                     self._band = QtWidgets.QRubberBand(QtWidgets.QRubberBand.Shape.Rectangle, self.viewport())
                 self._band.setGeometry(QtCore.QRect(self._press, QtCore.QSize()))
                 self._band.show()
+                self._find()
                 return
             super().mousePressEvent(event)
+            self._find()
 
         def mouseReleaseEvent(self, event):
             press, here, self._press = self._press, event.position().toPoint(), None
+            self._at, self._dragged = here, False
             if self._band is not None and self._band.isVisible():
                 self._band.hide()
                 area = self.mapToScene(QtCore.QRect(press, here).normalized()).boundingRect().intersected(self.sceneRect())
@@ -459,6 +529,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self._changed()
                 return
             super().mouseReleaseEvent(event)
+            self._find()
             if event.button() == Qt.MouseButton.LeftButton and press is not None and (here - press).manhattanLength() <= 4:
                 self.point_at(here)                              # a click without a drag marks a point
                 if self.cursor is not None:
@@ -473,29 +544,30 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def mouseDoubleClickEvent(self, event):
             self.mark, self._press = self._before, None          # the first click of a double click was no mark
+            self._dragged = False
             self.fit()
             event.accept()
 
         def mouseMoveEvent(self, event):
             if self._band is not None and self._band.isVisible():
                 self._band.setGeometry(QtCore.QRect(self._press, event.position().toPoint()).normalized())
+                self.point_at(event.position().toPoint())
                 return
             super().mouseMoveEvent(event)
+            if self._press is not None and event.buttons() & Qt.MouseButton.LeftButton and self.larger():
+                self._dragged = self._dragged or (event.position().toPoint() - self._press).manhattanLength() > 4
             self.point_at(event.position().toPoint())
 
         def point_at(self, position):
             """Remember the picture pixel under a position of the viewport."""
-            self.cursor = None
-            if self.picture is not None:
-                point = self.mapToScene(position)
-                x, y = math.floor(point.x()), math.floor(point.y())
-                if 0 <= x < self.picture.width and 0 <= y < self.picture.height:
-                    self.cursor = (x, y)
+            self._at = position
+            self._find()
             self.view_changed.emit()
 
         def leaveEvent(self, event):
             super().leaveEvent(event)
-            self.cursor = None
+            self._at = None
+            self._find()
             self.view_changed.emit()
 
         def viewportEvent(self, event):
@@ -737,9 +809,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 return
             parts = ["%d × %d" % (picture.width, picture.height), str(picture.meta.get("type", "")),
                      "%.4g %%" % (self.canvas.pixel_scale() * 100)]
-            if self.canvas.cursor is not None:
+            if self.canvas.cursor is not None:                   # first in the line: a narrow window cuts it at the end
                 x, y = self.canvas.cursor
-                parts.append("x=%d, y=%d: %s" % (x, y, picture.value(x, y)))
+                parts.insert(0, "x=%d, y=%d: %s" % (x, y, picture.value(x, y)))
             if picture.meta.get("note"):
                 parts.append(tr_note(picture.meta["note"]))
             self.status.emit("   ·   ".join(p for p in parts if p))
