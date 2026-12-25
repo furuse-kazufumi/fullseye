@@ -179,8 +179,9 @@ RECIPES = [
      "task_class": "measurement", "halcon": "Regions", "input_sort": "image", "sample": "d2_bar",
      "stages": [_R("otsu"), _R("get_region_thickness")],
      "expect": [{"get": [], "approx": "width", "atol": 1.2}],
-     "note": "Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main "
-             "axis (px). Use for rib / web / weld-seam width checks."},
+     "note": "Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for "
+             "the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks "
+             "where 1 px does not matter."},
     {"name": "Inspect — count the arms of a branched part (skeleton end points)", "family": "2d",
      "task": "count", "task_class": "inspection", "halcon": "Regions", "input_sort": "image", "sample": "d2_star",
      "stages": [_R("otsu"), _R("opening_circle", 0.1), _R("skeleton"), _R("r2_endpoints_skeleton"),
