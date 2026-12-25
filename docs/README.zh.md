@@ -82,7 +82,7 @@ lang: zh-CN
 
 这里的数字都不是手写的: `tools/gen_trust_block.py` 根据 `docs/` 中的测量数据(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)生成本节,若本节与数据不一致,`tests/test_trust_block.py` 就会失败。每个数字都附有测量时的版本和日期。
 
-**回归测试 40,811 个** — 1.3.3 之后的代码树(含未发布的修改),commit `6fa0ffe99a`,2026-12-25 用 `pytest --collect-only` 统计。数量取决于环境中安装的可选后端。
+**回归测试 40,813 个** — 1.3.3 之后的代码树(含未发布的修改),commit `af5ebde10e`,2026-12-25 用 `pytest --collect-only` 统计。数量取决于环境中安装的可选后端。
 
 ### 新增一个算子时,有哪些检查会验证它
 

@@ -82,7 +82,7 @@ lang: ko
 
 여기의 숫자는 손으로 쓰지 않습니다. `tools/gen_trust_block.py`가 `docs/`의 측정 데이터(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)로부터 이 절을 생성하며, 데이터와 어긋나면 `tests/test_trust_block.py`가 실패합니다. 모든 숫자에 측정한 버전과 날짜를 붙였습니다.
 
-**회귀 테스트 40,811건** — 1.3.3 이후의 트리(미배포 변경 포함), commit `6fa0ffe99a`, 2026-12-25에 `pytest --collect-only`로 센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다.
+**회귀 테스트 40,813건** — 1.3.3 이후의 트리(미배포 변경 포함), commit `af5ebde10e`, 2026-12-25에 `pytest --collect-only`로 센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다.
 
 ### 연산자를 하나 추가하면 무엇이 확인하는가
 

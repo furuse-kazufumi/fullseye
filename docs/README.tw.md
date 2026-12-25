@@ -82,7 +82,7 @@ lang: zh-Hant
 
 這裡的數字都不是手寫的: `tools/gen_trust_block.py` 依據 `docs/` 中的量測資料(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)產生本節,若本節與資料不一致,`tests/test_trust_block.py` 就會失敗。每個數字都附有量測時的版本與日期。
 
-**回歸測試 40,811 個** — 1.3.3 之後的程式碼樹(含未發布的修改),commit `6fa0ffe99a`,2026-12-25 以 `pytest --collect-only` 計數。數量取決於環境中安裝的選用後端。
+**回歸測試 40,813 個** — 1.3.3 之後的程式碼樹(含未發布的修改),commit `af5ebde10e`,2026-12-25 以 `pytest --collect-only` 計數。數量取決於環境中安裝的選用後端。
 
 ### 新增一個運算子時,有哪些檢查會驗證它
 
