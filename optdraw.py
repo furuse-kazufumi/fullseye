@@ -3482,7 +3482,7 @@ def _raster_font_for(text, default_path):
     豆腐や崩れた字を描かずに ValueError。英字の図は今と同じフォントで描くので、画素も変わらない。
     """
     import annotate
-    text = str(text)
+    text = annotate._clean_text(str(text))          # R123_FONT-2: drawn as drawing_raster draws it
     if all(ord(ch) < 128 for ch in text):
         return None
     op = "drawing_raster"
@@ -3545,6 +3545,7 @@ def drawing_raster(drawing, dpi=150):
     ax.set_aspect("equal")
     ax.axis("off")
     pt_per_mm = 72.0 / 25.4
+    import annotate
     fonts = {}
     if any(e["type"] == "text" and any(ord(ch) >= 128 for ch in e["text"]) for e in drawing["entities"]):
         from matplotlib import font_manager
@@ -3586,11 +3587,13 @@ def drawing_raster(drawing, dpi=150):
             ha = {"left": "left", "center": "center", "right": "right"}[e.get("align", "left")]
             size = e["height"] * s * pt_per_mm / CAP_EM
             path = fonts.get(e["text"])
+            shown = annotate._clean_text(e["text"]) if any(ord(ch) >= 128 or ch in "\r\x0b\x0c\x1c\x1d\x1e"
+                                                           for ch in e["text"]) else e["text"]   # R123_FONT-2
             if path is None:
-                ax.text(e["at"][0], e["at"][1], e["text"], fontsize=size, ha=ha, va="baseline",
+                ax.text(e["at"][0], e["at"][1], shown, fontsize=size, ha=ha, va="baseline",
                         rotation=e.get("angle", 0.0), rotation_mode="anchor", color=color, family=_RASTER_FAMILY)
             else:
-                ax.text(e["at"][0], e["at"][1], e["text"], ha=ha, va="baseline", rotation=e.get("angle", 0.0),
+                ax.text(e["at"][0], e["at"][1], shown, ha=ha, va="baseline", rotation=e.get("angle", 0.0),
                         rotation_mode="anchor", color=color,
                         fontproperties=font_manager.FontProperties(fname=path, size=size))
     canvas.draw()

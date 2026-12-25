@@ -182,7 +182,8 @@ def test_mixed_scripts_take_a_font_that_has_all_of_them_or_raise(latin_first, mo
 
 def test_one_complex_script_letter_among_others_is_not_refused():
     # PC-066 F1(1.3.1 からの退行): 範囲の中の字が 1 つあるだけの文字列は、組版が無くても 1.3.1 と同じに描ける
-    for s in ("100 \u0e3f", "Size \u0e01", "\ufdfc 100", "\u0e3f\u0e3f 5", "A\u05d0B", "x \ufefb y"):
+    # ("\ufdfc 100" はリヤル記号が類 AL なので行が右から左になり、見た目は "100 \ufdfc"。今は断る側)
+    for s in ("100 \u0e3f", "Size \u0e01", "\u0e3f\u0e3f 5", "A\u05d0B", "x \ufefb y"):
         assert annotate._needs_shaping(s) is False, s
     # 範囲の中の字が続く所は、並べ替え・連結・印の位置決めが要るので断る
     for s in ("\u0e01\u0e34", "\u0645\u0631\u062d\u0628\u0627", "ab \u05e9\u05dc\u05d5\u05dd", "\ufefb\ufefc"):
@@ -244,8 +245,8 @@ def test_the_error_names_which_font_has_which_characters(latin_first):
 
 def test_digit_runs_and_lone_rtl_letters_follow_the_bidi_rules():
     # PC-068 FONT-2: 数字の並びは整形も並べ替えも要らない(1.3.1 で描けた)
-    for s in ("\u0661\u0662\u0663 mm", "\u06f1\u06f2\u06f3", "\u0e51\u0e52\u0e53", "\u0967\u0968\u0969",
-              "a\u05be\u05c0b"):
+    # ("a\u05be\u05c0b" は右から左の句読点 2 つが入れ替わって見えるので、今は断る側)
+    for s in ("\u0661\u0662\u0663 mm", "\u06f1\u06f2\u06f3", "\u0e51\u0e52\u0e53", "\u0967\u0968\u0969"):
         assert annotate._needs_shaping(s) is False, s
     # PC-068 FONT-3: 右から左の字が 2 つ以上ある行は、間に空白・記号・数字があっても並べ替えが要る
     for s in ("\u05d0 \u05d1 \u05d2", "\u0628 \u062c", "\u05d0-\u05d1", "\u05d0 1 \u05d1", "\u0665 \u0645"):
