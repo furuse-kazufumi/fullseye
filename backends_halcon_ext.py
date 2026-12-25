@@ -137,7 +137,12 @@ def _fit_surface(v, order):
         cols += [xn * xn, yn * yn, xn * yn]
     A = np.stack([c.ravel() for c in cols], axis=1)
     coef, *_ = np.linalg.lstsq(A, v.ravel(), rcond=None)
-    return _norm01((A @ coef).reshape(v.shape))
+    surface = (A @ coef).reshape(v.shape)
+    # R136 FIT-FLAT: a flat input fits to a surface that varies only by rounding;
+    # stretching that to [0, 1] gave a random tilt that changed with the CPU.
+    if float(np.ptp(surface)) <= 1e-9 * max(1.0, float(np.abs(surface).max())):
+        return np.zeros_like(surface)
+    return _norm01(surface)
 
 
 def _fit_surface_first_order(v, a, b):
