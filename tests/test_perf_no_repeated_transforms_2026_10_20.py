@@ -240,10 +240,10 @@ def test_range_doppler_shift_after_combine_matches_old(combine, normalize):
 
 
 def test_butter_coefficient_cache_hit_and_output_identity():
-    from scipy.signal import butter, filtfilt
+    from scipy.signal import butter, sosfiltfilt
     x = np.sin(np.arange(500, dtype=np.float64) * 0.1)
-    b, a = butter(4, 20.0 / 50.0, btype="low")
-    expected = filtfilt(b, a, x)
+    sos = butter(4, 20.0 / 50.0, btype="low", output="sos")   # R134 DSP-SOS
+    expected = sosfiltfilt(sos, x, padlen=15)
     dsp._butter_coefficients.cache_clear()
     np.testing.assert_array_equal(dsp.lowpass(x, 100.0, 20.0), expected)
     np.testing.assert_array_equal(dsp.lowpass(x, 100.0, 20.0), expected)

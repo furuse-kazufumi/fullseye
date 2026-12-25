@@ -56,6 +56,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Other ops that smooth with SciPy's or scikit-image's Gaussian (`edges_image`, `sk_canny`,
   `zero_crossing_sub_pix`, `f2_shock_diffuse`, `sk_hessian`, `sk_shape_index`) are unchanged.
 
+### `tb_lowpass`, `tb_highpass`, `tb_bandpass` and `dsp.lowpass` / `highpass` / `bandpass`: stable filters
+
+- The Butterworth filters were designed as one polynomial and run with `filtfilt`. For a narrow band or a high
+  order the polynomial loses its poles to rounding: `tb_bandpass` at `a = 1` returned values up to 1e23 for a
+  signal in [0, 1], and the number depended on the SciPy version and the CPU. The filters are now designed as
+  second-order sections and run with `sosfiltfilt`. The shortest accepted signal is the same as before.
+- This changes results of 1.3.2. Where the old filter was stable the outputs differ by rounding only; where it
+  was not (`tb_bandpass` from `a = 0.25`, `tb_lowpass` and `tb_highpass` from `a = 0.55` on a 100 Hz rate)
+  the old outputs were wrong. `tools/butter_sos_diff.py` prints the before/after table for every signal op.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances
