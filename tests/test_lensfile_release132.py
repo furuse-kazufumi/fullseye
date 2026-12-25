@@ -61,7 +61,8 @@ def test_lens_file_out_of_domain_geometry_reports_the_source_line(record):
     assert L.lens_file_report(original)["importable"]
     parsed = L.lens_file_read(original)
     if record.startswith("PARM"):
-        assert any(surface["parm"].get(1) == 0.0 for surface in parsed["surfaces"])
+        first_terms = [surface["parm"][1] for surface in parsed["surfaces"] if 1 in surface["parm"]]
+        assert first_terms and 0.0 in first_terms
     elif record.startswith("CLAP"):
         assert parsed["system"]["surfaces"][1]["ap"] == 10.0
     else:

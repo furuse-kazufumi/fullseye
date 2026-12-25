@@ -25,11 +25,14 @@ The residual vector is the stack of the table's rows (:func:`merit_evaluate`); *
 :func:`lensopt.optimize_lens` (``"c<i>"`` / ``"R<i>"`` curvature, ``"t<i>"``, ``"k<i>"``, ``"A4_<i>"`` ...; default every
 finite radius) plus **glass variables** ``"g<i>"``. The continuous steps use lensopt's bounded differences,
 ``(JtJ + lambda diag(JtJ)) delta = -Jt r``, a step is kept only if the merit falls (lambda /3, else x4, six tries),
-stalled after two iterations without an accepted step. *min_thickness*, *max_thickness* and *min_radius* clamp the
+and the run stops after two small gains in a row or two iterations without an accepted step.
+``status="converged"`` then means the same as in ``optimize_lens``: no variable alone still lowers the merit by
+*tolerance* of its value or more within its limits (glass variables are not tested); otherwise ``"stalled"``.
+``"iterations"`` means that the budget ran out. *min_thickness*, *max_thickness* and *min_radius* clamp the
 variables as in ``optimize_lens`` (the table's bound rows are what keep edges, centres and gaps in range).
 A glass variable moves the glass of surface *i* over *glass_candidates* (a list of media: catalogue names,
 ``(n_d, V_d)`` pairs or ``raytrace.glass`` dicts; or a dict ``"g<i>" -> list``) by an outer discrete sweep: after the
-continuous optimisation has converged each candidate is tried once (swapped in, the continuous variables re-optimised for
+continuous optimisation has stopped each candidate is tried once (swapped in, the continuous variables re-optimised for
 *glass_iterations* iterations) and the best is kept if it lowers the merit; this repeats up to *outer_iterations* times
 with a full continuous re-optimisation between sweeps. A candidate equal to the glass already there is skipped, so a list
 holding only the current glass gives exactly the continuous result.
