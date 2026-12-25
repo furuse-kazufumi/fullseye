@@ -45,6 +45,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `oct_dispersion_broadening` also takes a material record (`material_from_sellmeier`, `material_from_curves`), as the refusal suggests.
 - Materials with only a formula (fused silica, N-BK7 and the other glasses) give the same values as before.
 
+### `canny`, `local_threshold`, `adaptive_gauss_thresh`: the same weights on every CPU
+
+- These ops smoothed with `scipy.ndimage.gaussian_filter`, whose kernel comes from `numpy.exp`. NumPy chooses
+  its `exp` by the CPU's instruction set, and on some CPUs a weight differs in its last bit, so a pixel that lies
+  exactly on the threshold could fall on the other side on another machine. They now use the new module
+  `gausskern`: the same kernel as SciPy, built with a correctly rounded `exp` computed in decimal arithmetic, and
+  smoothed with `scipy.ndimage.correlate1d` as `gaussian_filter` does. The result can differ from 1.3.2 only at
+  pixels that lie on the threshold to the last bit.
+- Other ops that smooth with SciPy's or scikit-image's Gaussian (`edges_image`, `sk_canny`,
+  `zero_crossing_sub_pix`, `f2_shock_diffuse`, `sk_hessian`, `sk_shape_index`) are unchanged.
+
 ## 1.3.3 — 2026-12-25
 
 ### Lens optimisation and tolerances

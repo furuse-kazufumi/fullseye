@@ -204,6 +204,8 @@ py-modules = ["numpy_compat", "pharmaparticle",
   # lazy_optional / lazy_scipy: SPD8 の遅延 import の共通部品。backend 群が直接 import
   # するため、root module として wheel に必ず同梱する。
   "lazy_optional", "lazy_scipy",
+  # gausskern: ガウスの重みをどの CPU でも同じビットに(canny・local_threshold が import する)。
+  "gausskern",
   # device_policy: device="auto" の規則(表は fullseye/data/DEVICE_RULES.json)。api が import する。
   "device_policy",
   # gpu_route: op の GPU 経路(accel / native / shadow)を決める唯一の関数。台帳を読むのもここだけ。

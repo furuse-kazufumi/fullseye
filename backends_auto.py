@@ -37,6 +37,7 @@ from fslib import FsValueError
 
 from backend_safe import gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
 from lazy_scipy import ndimage
+import gausskern
 from lazy_optional import lazy_module, module_available
 from native_filters import _try_native_filter
 
@@ -1022,7 +1023,7 @@ def _sh_threshold(p):
             return (x - ndimage.uniform_filter(x, _k(a))
                     > (b - 0.5) * 0.4 + _FLAT_TOL).astype(np.float64)
         if method == "local_gauss":
-            return (x - ndimage.gaussian_filter(x, 1 + 3 * a)
+            return (x - gausskern.gaussian_filter(x, 1 + 3 * a)      # R131: the same weights on every CPU
                     > (b - 0.5) * 0.3 + _FLAT_TOL).astype(np.float64)
         if method == "hysteresis":
             return _hysteresis_threshold(x, 0.2 + 0.3 * a, 0.5 + 0.3 * b).astype(np.float64)

@@ -29,6 +29,7 @@ from typing import Callable, Optional
 import numpy as np
 from lazy_scipy import ndimage
 import normalized_threshold as _normalized_threshold
+import gausskern
 from native_filters import _try_native_filter
 
 from fslib import FsValueError
@@ -1677,7 +1678,7 @@ def _canny(v, a, b):
     """簡易 Canny 風エッジ検出（region を返す）。HALCON の ``edges_image``（Extract edges using Deriche, Lanser, Shen, or Canny filters.）に対応付けられているが、非極大抑制やヒステリシスしきい値処理は行わない簡略版（近似）。
 
 ``a`` が事前平滑化のガウシアン σ を ``0.5〜2.0`` に、``b`` がしきい値を ``0.1〜0.6`` に振る。ガウシアンでぼかした画像に Sobel 勾配強度を掛け、正規化した値を ``b`` で二値化するだけ——本家 Canny の細線化（1画素幅への収束）は無いため、エッジは本来の Canny より太く、複数画素にまたがって残る。"""
-    g = ndimage.gaussian_filter(v, 0.5 + 1.5 * a)
+    g = gausskern.gaussian_filter(v, 0.5 + 1.5 * a)       # R131: the same weights on every CPU
     m = _norm(np.hypot(ndimage.sobel(g, 1), ndimage.sobel(g, 0)))
     return (m > (0.1 + 0.5 * b)).astype(np.float64)
 
@@ -2285,7 +2286,7 @@ def _adaptive_gauss_thresh(v, a, b):
     """ガウシアン平滑化した局所平均を基準にした適応的しきい値処理。HALCON の ``local_threshold``（Segment an image using local thresholding.）に相当。
 
 ``a`` が基準を作るガウシアンの σ を ``1.0〜4.0`` に、``b`` がオフセットを ``-0.15〜+0.15``（``(b-0.5)*0.3``）に振る。``v - gaussian_filter(v, σ) > offset`` を満たす画素を前景にする。**完全に平坦な面は(オフセットが 0 でも)前景にならない** —— 差が ``1e-9`` を超えたときだけ前景とするので、一様な面で平滑化が最下位 1 ビットずれても全面が前景に反転しない。照明ムラがある画像で大域しきい値（``_threshold``/``_otsu``）より安定する。近い op に ``_dyn_threshold`` があるが、そちらは箱型平均（``uniform_filter``）を基準にし、オフセット幅も異なる（``±0.2``）——同じ「適応的しきい値」でも基準の平滑化方式とパラメータ範囲が違う別実装。"""
-    return (v - ndimage.gaussian_filter(v, 1.0 + 3.0 * a)
+    return (v - gausskern.gaussian_filter(v, 1.0 + 3.0 * a)           # R131: the same weights on every CPU
             > (b - 0.5) * 0.3 + _FLAT_TOL).astype(np.float64)
 
 
