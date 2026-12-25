@@ -30908,6 +30908,15 @@
    "de": "Schnitt- / Aufstellungszeichnung eines gefalteten Systems (``table``, ein Zeichnungs-dict) — Flächen, Spiegel, Strahlteiler, Bildebene und Strahlen eines ``raytrace3d``-Systems, in globalen Koordinaten auf die Meridionalebene projiziert.",
    "hi": "मुड़ी हुई प्रणाली का अनुप्रस्थ-काट / setup drawing (``table``, drawing dict) — ``raytrace3d`` प्रणाली की सतहें, दर्पण, beamsplitter, image plane और किरणें global निर्देशांकों में meridional तल पर प्रक्षेपित।"
   },
+  "optics/lens_file_drawing": {
+    "fp": "ad8d794dd633",
+    "en": "Make a drawing from a ``.zmx`` lens file in one call (``table``) — the section with rays, or the manufacturing drawing of one element.",
+    "zh": "一次调用由 ``.zmx`` 透镜文件生成图(``table``)——带光线的截面图,或单个透镜的制造图。",
+    "tw": "一次呼叫由 ``.zmx`` 透鏡檔案產生圖(``table``)——帶光線的截面圖,或單一透鏡的製造圖。",
+    "ko": "``.zmx`` 렌즈 파일에서 한 번의 호출로 도면을 만든다(``table``) — 광선이 있는 단면도, 또는 한 소자의 제작도.",
+    "de": "Erstellt in einem Aufruf eine Zeichnung aus einer ``.zmx``-Linsendatei (``table``) — den Schnitt mit Strahlen oder die Fertigungszeichnung eines Elements.",
+    "hi": "``.zmx`` लेंस फ़ाइल से एक ही बार में drawing बनाता है (``table``) — किरणों सहित अनुप्रस्थ-काट, या एक तत्व की निर्माण drawing।"
+  },
   "optics/chief_ray": {
    "fp": "6b770f738f6a",
    "ja": "1 つの視野の主光線(絞りの中心を通る)を追跡する(``table``)。",

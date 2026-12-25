@@ -14,10 +14,10 @@ from SciPy's own prefilter only in the last bits.
 """
 import numpy as np
 
-__all__ = ["cubic_coefficients_reflect"]
+__all__: list = []          # internal: the rotate and zoom ops use it
 
 
-def cubic_coefficients_reflect(x):
+def _cubic_coefficients_reflect(x):
     """B-spline coefficients of order 3 for ``mode="reflect"``, along every axis.
 
     For samples ``f`` of length ``n`` the coefficients ``c`` solve

@@ -26,7 +26,7 @@ class _OldPath:
     """Puts SciPy's prefilter back for the duration of a call."""
 
     def __enter__(self):
-        self.coef = splinecoef.cubic_coefficients_reflect
+        self.coef = splinecoef._cubic_coefficients_reflect
         self.rotate, self.affine = ndimage.rotate, ndimage.affine_transform
 
         def drop_prefilter(fn):
@@ -35,13 +35,13 @@ class _OldPath:
                 return fn(*args, **kwargs)
             return call
 
-        splinecoef.cubic_coefficients_reflect = lambda v: np.asarray(v, np.float64)
+        splinecoef._cubic_coefficients_reflect = lambda v: np.asarray(v, np.float64)
         ndimage.rotate = drop_prefilter(self.rotate)
         ndimage.affine_transform = drop_prefilter(self.affine)
         return self
 
     def __exit__(self, *exc):
-        splinecoef.cubic_coefficients_reflect = self.coef
+        splinecoef._cubic_coefficients_reflect = self.coef
         ndimage.rotate, ndimage.affine_transform = self.rotate, self.affine
         return False
 

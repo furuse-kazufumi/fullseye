@@ -2102,7 +2102,7 @@ def _rotate_img(v, a, b):
     そのまま当てはまる。
     """
     # R135 SPLINE-COEF: exact spline coefficients, the same on every SciPy version.
-    return np.clip(ndimage.rotate(splinecoef.cubic_coefficients_reflect(v), angle=-45 + 90 * a,
+    return np.clip(ndimage.rotate(splinecoef._cubic_coefficients_reflect(v), angle=-45 + 90 * a,
                                   reshape=False, mode="reflect", prefilter=False), 0, 1)
 
 
@@ -2129,7 +2129,7 @@ def _rescale_img(v, a, b):
     # 中心は ((H-1)/2, (W-1)/2)(画素中心の規約)。2026-11-05(敵対的検証 第 2 巡 P8 の兄弟)までは H/2。
     off = ((v.shape[0] - 1) / 2 * (1 - 1 / s), (v.shape[1] - 1) / 2 * (1 - 1 / s))
     if order == 3:      # R135 SPLINE-COEF: exact spline coefficients (orders 0 and 1 use none)
-        return np.clip(ndimage.affine_transform(splinecoef.cubic_coefficients_reflect(v),
+        return np.clip(ndimage.affine_transform(splinecoef._cubic_coefficients_reflect(v),
                                                 np.array([1 / s, 1 / s]), offset=off, order=3,
                                                 mode="reflect", prefilter=False), 0, 1)
     return np.clip(ndimage.affine_transform(v, np.array([1 / s, 1 / s]), offset=off,
@@ -2144,7 +2144,7 @@ def _affine_warp(v, a, b):
     M = np.array([[np.cos(ang), -np.sin(ang) + sh], [np.sin(ang), np.cos(ang)]])
     c = (np.array(v.shape[:2], np.float64) - 1.0) / 2.0     # 画素中心の規約(2026-11-05 P8 の兄弟、以前は shape/2)
     # R135 SPLINE-COEF: exact spline coefficients, the same on every SciPy version.
-    return np.clip(ndimage.affine_transform(splinecoef.cubic_coefficients_reflect(v), M,
+    return np.clip(ndimage.affine_transform(splinecoef._cubic_coefficients_reflect(v), M,
                                             offset=c - M @ c, mode="reflect", prefilter=False), 0, 1)
 
 

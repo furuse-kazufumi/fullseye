@@ -31,6 +31,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `tb_bandpass` at `a = 0.5` on 1,000 samples in [0, 1], largest value | 81710 | 0.0064 |
 | `tb_lowpass` / `tb_highpass` at `a = 1`, the same signal, largest value | 930 / 4.4e9 | 0.52 / 0.39 |
 | `persistence_map`, share of non-zero pixels on a 256 x 256 photograph with 256 levels | 39 % | 56 % |
+| `rotate_img`, `rotate_image`, `rescale_img`, `zoom_image_factor`, `affine_warp` on a constant 2 x 2 / 3 x 3 image: error of the value | up to 2.9e-4 / 7.8e-5 | below 2e-16 |
+| the same ops, from 16 pixels per side: difference from 1.3.3 | | at most 1.1e-15 |
+| `hx_fit_surface1`, `hx_fit_surface2` on a constant image | a full tilt from 0 to 1 | all 0 |
+| `hx_fit_surface1` on a symmetric shape centred in the image, such as a disc | a full tilt from 0 to 1 | all 0 |
+| `tb_estimate_point_normals` / `tb_estimate_normals`, 120 points on a tilted plane: normals on one side | 86 / 63 | 120 / 120 |
+| `zero_crossing`, a vertical step from 0.2 to 0.8 | one column marked | both columns marked |
+| `sk_nlm`, `sk_tv_bregman`: shape of the result for a 1 x 31 image | (31,) | (1, 31) |
+| `sk_tv_bregman` on a constant image of 0.5, 1 x 31 | values from 0 to 1, or NaN, by the process | 0.5 |
+| `sk_gabor` on images smaller than its kernel | another answer in another process, by up to 0.88 | one answer |
 
 The order in which `r2_sort_region` ranks equal areas changed as well.
 
@@ -150,11 +159,68 @@ The order in which `r2_sort_region` ranks equal areas changed as well.
   random ones 17 changed, 13 of them from 1 to 0.
 - `tools/gauss_weights_diff.py` prints the values before and after.
 
+### Rotate and zoom ops: the same result on every SciPy version
+
+- `rotate_img`, `rotate_image`, `rescale_img`, `zoom_image_factor`, `zoom_region`, `affine_warp`,
+  `affine_trans_image` and `affine_trans_image_size` interpolate with a cubic spline and the border mode
+  "reflect". SciPy turns the pixels into spline coefficients first, and for that border it did so
+  inaccurately on short sides in 1.17 and exactly in 1.18, so these ops gave different results by SciPy
+  version. The coefficients now come from the exact spline equations, with only + - * /.
+- Largest change from 1.3.3 by the shorter side: 9.4e-4 at 2 pixels, 1.8e-5 at 4, 4.0e-10 at 8, 1.1e-15 from
+  16 on. `tools/spline_coef_diff.py` prints the before/after table.
+
+### `hx_fit_surface1`, `hx_fit_surface2`: a flat fit gives a flat surface
+
+- Where the fitted surface is flat, it varies only by rounding, and the 0..1 normalisation stretched that into a
+  full tilt whose direction changed with the value, the size and the CPU. A fitted surface whose range is at most
+  1e-9 of its largest value (or of 1) now gives all zeros.
+- This concerns constant images, and in `hx_fit_surface1` also images that are not constant: for a symmetric shape
+  centred in the image (a disc, a square) the best plane is flat, so its result changes from a full tilt to all 0.
+  Photographs, noise and smooth gradients give the same result as in 1.3.3.
+
+### `tb_estimate_point_normals`, `tb_estimate_normals`: flat patches get their normal sign from a fixed rule
+
+- Where the orientation test is zero but for rounding (the centroid or the viewpoint lies in the tangent plane,
+  as on a plane or a flat face), the sign came from the eigenvector that the LAPACK build returned: the same
+  plane moved or turned could flip all its normals, and one plane could get both signs. There the largest
+  component of the normal (the first within 1e-6 of the largest) is now made positive.
+- Only the sign changes, not the axis. Spheres, cylinders and other curved surfaces keep the outward (or
+  towards-the-viewpoint) rule. Single points change where a surface is locally flat: 4 or 5 of 441 on a saddle,
+  12 of 540 on a box and 48 of 240 on a floor with a wall. The rule does not mean "outward".
+- `curvature3d.shape_index` uses these normals and can change its sign on an exact plane, where it is rounding.
+
+### `zero_crossing`: rounding no longer decides where the line goes
+
+- Laplacian values within 1e-12 of the largest magnitude count as 0, and two magnitudes that close count as equal.
+  Before, the last bits (which change with the NumPy and SciPy versions) decided the sign of near-zero values and
+  which pixel of a crossing pair was marked.
+- Where the two pixels of a pair are equally near to 0, both are marked, as the rule says. Images without such
+  ties, photographs among them, give the same result as in 1.3.3. `tools/zero_crossing_diff.py` prints the
+  before/after table.
+
+### `sk_nlm`: the result has the input's shape
+
+- scikit-image's `denoise_nl_means` drops an axis of length 1, so a 1 x 31 image came back with shape (31,)
+  and a 1 x 1 image with shape (). The result is now reshaped to the input's shape; the values are unchanged.
+
+### `sk_gabor`: the same answer every time on a very small image
+
+- On an image much smaller than the filter's kernel (a side of 1 to about 9 pixels) the same call could give
+  another answer in another process, by up to 0.88 on a 2 x 2 image. The mirrored border is now laid out before
+  the filter runs. Larger images give the same result as in 1.3.3, bit for bit.
+
 ### `sk_tv_bregman`: an image one pixel wide or high
 
 - With a side of 1 the result depended on memory outside the image: the same call gave other values, or NaN, in
   another process, and the result lost an axis (1 x 31 came back as (31,)). It now has the input's shape and is the
   same every time, and a constant image stays constant. Images with both sides of 2 or more are unchanged.
+
+### `lens_file_drawing`: a `.zmx` lens file straight to a drawing
+
+- New op `lens_file_drawing` (category `drawing`, module `lensfiledraw`): reads a `.zmx` file with `lens_file_read` and draws it in one call. `kind="section"` draws the meridional section with real rays of every field of the file, one colour per field (`lens_section_drawing`); a file with coordinate breaks, mirrors, tilts or decentres is drawn as a folded system (`noncoaxial_drawing`, `view` `"yz"` or `"zx"`). `kind="element"` draws the manufacturing drawing of one glass element of a coaxial file (`lens_element_drawing`). `fields` (0-based indices; a file with more than six fields needs them), `wavelength_index`, `configuration`, `format` (`"svg"` / `"dxf"` add the text) and `path` (`.svg` / `.dxf` / `.png`) choose the rest.
+- The drawing is the one the drawing op draws for the same system and fields. What the reader noted, an approximate read (`allow_partial=True`), the file's vignetting factors (not applied to the drawn rays), a coaxial field with an x component (drawn at its radial value) and a file name a DXF cannot hold are written under the drawing and in `notes` of the result.
+- An angle field with the object at a finite distance is drawn as the object point whose chief ray, aimed at the stop centre, leaves at that angle, in a folded file too (the folded drawing took the degrees as millimetres: a 3° field 200 mm away left at 0.86°). The note under the drawing gives the object point.
+- `.zar` and `.zos` files are refused with the reason (their layout is not publicly documented) and the advice to save the lens as a `.zmx` file.
 
 ## 1.3.3 — 2026-12-25
 

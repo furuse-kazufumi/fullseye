@@ -13,23 +13,23 @@ import splinecoef
 @pytest.mark.parametrize("n", [2, 3, 5, 16, 97])
 def test_coefficients_solve_the_cubic_spline_system(n):
     f = np.random.default_rng(n).random(n)
-    c = splinecoef.cubic_coefficients_reflect(f)
+    c = splinecoef._cubic_coefficients_reflect(f)
     ext = np.concatenate(([c[0]], c, [c[-1]]))          # half-sample symmetric border
     np.testing.assert_allclose(ext[:-2] + 4 * ext[1:-1] + ext[2:], 6 * f, rtol=0, atol=1e-14)
 
 
 def test_every_axis_is_filtered_and_a_length_one_axis_is_kept():
     x = np.random.default_rng(3).random((1, 7, 4))
-    c = splinecoef.cubic_coefficients_reflect(x)
+    c = splinecoef._cubic_coefficients_reflect(x)
     assert c.shape == x.shape
     # The length-1 axis is constant; filtering the other two in either order gives the same.
-    rows = np.stack([splinecoef.cubic_coefficients_reflect(x[0, :, j]) for j in range(4)], axis=1)
-    both = np.stack([splinecoef.cubic_coefficients_reflect(rows[i, :]) for i in range(7)], axis=0)
+    rows = np.stack([splinecoef._cubic_coefficients_reflect(x[0, :, j]) for j in range(4)], axis=1)
+    both = np.stack([splinecoef._cubic_coefficients_reflect(rows[i, :]) for i in range(7)], axis=0)
     np.testing.assert_allclose(c[0], both, rtol=0, atol=1e-13)
 
 
 def test_a_constant_image_keeps_its_value():
-    c = splinecoef.cubic_coefficients_reflect(np.full((5, 6), 0.3))
+    c = splinecoef._cubic_coefficients_reflect(np.full((5, 6), 0.3))
     np.testing.assert_allclose(c, 0.3, rtol=0, atol=1e-15)
 
 
@@ -48,7 +48,7 @@ def scipy_ndimage():
 def test_coefficients_match_scipys_prefilter_on_long_sides(scipy_ndimage):
     x = np.random.default_rng(5).random((64, 48))
     want = scipy_ndimage.spline_filter(x, order=3, mode="reflect")
-    np.testing.assert_allclose(splinecoef.cubic_coefficients_reflect(x), want, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(splinecoef._cubic_coefficients_reflect(x), want, rtol=0, atol=1e-12)
 
 
 @pytest.mark.parametrize("op", OPS)
@@ -71,7 +71,7 @@ def test_ops_agree_with_scipys_prefilter_on_ordinary_images(op, scipy_ndimage, m
     x = np.random.default_rng(13).random((64, 48))
     new = np.asarray(fullseye.apply(x, op, a=0.3, b=0.6, on_error="raise"))
     # The same call with SciPy computing the coefficients (the 1.3.2 path).
-    monkeypatch.setattr(splinecoef, "cubic_coefficients_reflect", lambda v: np.asarray(v, np.float64))
+    monkeypatch.setattr(splinecoef, "_cubic_coefficients_reflect", lambda v: np.asarray(v, np.float64))
     from scipy import ndimage
     real_rotate, real_affine = ndimage.rotate, ndimage.affine_transform
 
