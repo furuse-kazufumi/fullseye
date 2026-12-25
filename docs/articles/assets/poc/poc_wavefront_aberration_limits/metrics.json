@@ -1,5 +1,5 @@
 {
-  "fft_fixed_axis_vs_pupil_max_abs_error": 6.661338147750939e-16,
+  "fft_fixed_axis_vs_pupil_max_abs_error": 7.771561172376096e-16,
   "five_percent_boundary_fixed_axis_rms_waves": {
     "defocus": 0.12833333333333333,
     "astigmatism": 0.20124999999999998,
@@ -8,19 +8,19 @@
   },
   "coma_definition_check": {
     "0.2": {
-      "fixed_axis_ratio": 0.18156187879872301,
-      "same_plane_peak_ratio": 0.21781193115484346,
+      "fixed_axis_ratio": 0.18156187879872304,
+      "same_plane_peak_ratio": 0.21781193115484349,
       "peak_shift_px": [
         0,
-        -8
+        8
       ]
     },
     "0.3": {
       "fixed_axis_ratio": 0.01268719246411451,
-      "same_plane_peak_ratio": 0.1436763318823207,
+      "same_plane_peak_ratio": 0.1436763318823206,
       "peak_shift_px": [
         0,
-        -17
+        17
       ]
     }
   },
