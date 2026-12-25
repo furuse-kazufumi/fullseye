@@ -937,6 +937,33 @@ def _load_via_fallback(path: str, color: bool):
     return _as_gray_or_color(f, color)
 
 
+def _file_is_color(path: str) -> bool:
+    """``True`` for a colour image file, ``False`` for a grey one; ``ValueError`` for one with alpha.
+
+    :func:`load` returns what it was asked for: grey is repeated to RGB, colour averaged to grey, and **alpha
+    dropped without a word**. ``channel_mode="split"`` has to know before it reads the file.
+    """
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            bands = {"P": ("R", "G", "B"), "PA": ("R", "G", "B", "A")}.get(im.mode, im.getbands())
+            alpha = "A" in bands or "a" in bands or "transparency" in im.info
+            channels = len(bands)
+    except FileNotFoundError:
+        raise
+    except Exception:  # noqa: BLE001 - no Pillow, or not one of its formats: ask OpenCV
+        cv2 = _cv2()
+        im = None if cv2 is None else cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+        if im is None:
+            raise ValueError("cannot tell whether %s is in colour; read it in Python and pass the array" % path) from None
+        channels = 1 if im.ndim == 2 else im.shape[2]
+        alpha = channels in (2, 4)
+    if alpha:
+        raise ValueError("%s has an alpha (transparency) channel, and the file reader would drop it. Save it without alpha, "
+                         "or pass the (H, W, 4) array to fullseye.apply(..., channel_mode='split')" % path)
+    return channels >= 3
+
+
 def load(path: str, color: bool = False):
     """Load *path* as float64 [0, 1] (grayscale by default).
 

@@ -227,7 +227,7 @@ retrieval 無しでは使えない)。
 | `fullseye_load_image` | ✓ | 画像 → ハンドル。画素は返さず、数値統計 + 判定。無い名前・読めない拡張子は、読める名前(作業場所のファイル名と同梱サンプル名)を近い順に 8 件まで添えて断る(根の外のパスには添えない) |
 | `fullseye_load_template` | ✓ | 位置決め用の登録見本 → ハンドル。`fullseye_pipeline.template_handle`へ明示的に渡す |
 | `fullseye_load_stack` | ✓ | 複数画像 → `images` / `seq<image>` / `polsweep` の束ハンドル |
-| `fullseye_apply` |  | ハンドルに op を 1 つ。出力ハンドル + 数値統計 + 判定 + 劣化台帳 |
+| `fullseye_apply` |  | ハンドルに op を 1 つ。出力ハンドル + 数値統計 + 判定 + 劣化台帳。`channel_mode="split"` で、color ハンドルに灰色用の op を色ごとに掛ける(画像は color のまま、数は [R, G, B])。色どうしの比が消える op では `cautions` がそう言う |
 | `fullseye_pipeline` | ✓ | op を順に。段ごとに記録、型連鎖は走らせる前に検査、strict は失敗段で停止 |
 | `fullseye_inspect` | ✓ | ハンドルの数値統計 + 判定(+ 小図) |
 | `fullseye_show` | ✓ | 絵を人の画面の窓に出す。`handle` か `path`(読める場所は `fullseye_load_image` と同じ)。`window` で名前、`place` で場所。下の「人の画面に出す」 |

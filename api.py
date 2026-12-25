@@ -2635,9 +2635,11 @@ _CHANNEL_WARN_ONLY_OPS = frozenset((
     "reg_close", "transpose_region",
     # 1.3.3: 数を 1 つ返す特徴量。色軸を空間軸として読むか、別の色のエッジを組にする。
     "r2_runlength_features", "r3_region_features", "r3_runlength_distribution", "sk_euler",
+    # 1.3.4: 固定パイプラインの途中の段(sobel_mag)が色を跨ぐ。出力は二値で、揺らす探針には映らなかった。
+    "macro_edge",
 ))
 
-#: 色を跨ぐ op の全部(89 + 122 = 211 本)。
+#: 色を跨ぐ op の全部(89 + 123 = 212 本)。
 _CHANNEL_UNSAFE_OPS = _CHANNEL_UNSAFE_IMAGE_OPS | _CHANNEL_UNSAFE_REGION_OPS | _CHANNEL_WARN_ONLY_OPS
 
 #: そのうち ``on_error="raise"`` が拒否する op。2.0.0 ではこの 1 行を ``= _CHANNEL_UNSAFE_OPS`` にする。
@@ -2660,10 +2662,13 @@ def _check_channel_axis(v, op):
         return None
     return ValueError(
         "op %r is a 2-D %s op: an (H, W, %d) RGB/RGBA array makes its neighbourhood "
-        "operation cross colour channels. Process each channel separately or convert the image "
+        "operation cross colour channels. Process each channel separately %s, or convert the image "
         "to grayscale before calling this op; see docs/KNOWN_ISSUES.md §34. "
         "%s"
         % (op.name, op.in_sort, arr.shape[-1],
+           "(fullseye.apply(image[..., c], %r) for c in 0, 1, 2; channel_mode=\"split\" does it for a chain that ends in "
+           "an image or a number, not for a mask)" % op.name if op.out_sort == "region" else
+           "with channel_mode=\"split\" (in fullseye.apply and run_pipeline)",
            "The default policy preserves the historical numeric result but warns once per op; "
            "extra_checks='on' or on_error='raise' refuses this input."
            if op.name in _CHANNEL_REFUSED_BY_RAISE else
@@ -3350,10 +3355,168 @@ def _audit_knob(value):
     return {"invalid_type": type(value).__name__}
 
 
+# ---- channel_mode="split": a colour image as independent grey images ---------- #
+class ChannelModeError(ValueError):
+    """``channel_mode="split"`` has no defined answer for this operator, chain or image."""
+
+
+#: Ops whose output pixel does not lie at the input pixel (geometry, deformation, transforms into another domain):
+#: an alpha channel handed back unchanged would no longer fit the colours.
+_ALPHA_WOULD_NOT_FIT = frozenset((
+    "affine_trans_image", "affine_trans_image_size", "affine_warp", "aug_barrel", "aug_rolling_shutter", "deform_ffd",
+    "deform_mls", "deform_tps", "deskew", "f2_gauss_pyramid", "fft_generic", "fft_image", "fft_image_inv",
+    "hough_circle_trans", "hough_line_trans", "it_add_image_border", "it_crop_part", "it_crop_rectangle1",
+    "mirror_image", "phase_deg", "phase_rad", "polar_trans_image", "polar_trans_image_ext", "polar_trans_image_inv",
+    "power_byte", "power_ln", "power_real", "projective_trans_image", "projective_trans_image_size", "rescale_img",
+    "rft_generic", "rotate_image", "rotate_img", "sk_swirl", "tf_log_polar", "tf_radon_sinogram",
+    "tm_backproject_unfiltered", "tm_fbp_reconstruct", "tm_radon_forward", "tm_sart_reconstruct",
+    "xcv2_warp_logpolar", "xmh_daubechies", "xmh_haar", "xpil_offset", "xsk2_radon", "xsp_dct", "xwt_subband_tile",
+    "zoom_image_factor", "zoom_image_size",
+))
+
+#: Image ops that give nearly the same answer for a darker image (0.4 x): they scale by the image's own range, or
+#: ignore the level. Under ``channel_mode="split"`` each channel does so by itself, and the colour
+#: balance is lost. Measured (tests/test_channel_mode.py measures it again).
+_LEVEL_BLIND_OPS = frozenset((
+    "alife_dla", "alife_turing", "alife_wolfram1d", "bandpass_image", "bootstrap_std_error", "bothat",
+    "corner_response", "cv_blackhat", "cv_corner_harris", "cv_gradient", "cv_laplacian", "cv_min_eigen",
+    "cv_precorner", "cv_scharr", "cv_tophat", "dc_homomorphic", "dc_retinex", "derivate_gauss", "deviation_image",
+    "diff_of_gauss", "dog", "dots_image", "edge_transition_width", "entropy_image", "equ_histo_image", "equalize",
+    "f2_symmetry", "f2_topographic", "fft_image_inv", "frei_amp", "frei_dir", "grad_dir", "gray_bothat",
+    "gray_range_rect", "gray_tophat", "highpass", "highpass_image", "hough_circle_trans", "hough_line_trans",
+    "hx_disparity_to_xyz", "hx_fit_surface1", "hx_fit_surface2", "hx_gen_bandfilter", "hx_gen_bandpass",
+    "hx_gen_derivative_filter", "hx_gen_highpass", "hx_gen_lowpass", "hx_nonmax_dir", "image_standardize",
+    "kirsch_amp", "kirsch_dir", "laplace", "laplace_of_gauss", "local_bimodality", "log", "monotony", "morph_grad",
+    "persistence_map", "phase_deg", "phase_rad", "points_foerstner", "points_harris_binomial", "power_real",
+    "prewitt_amp", "prewitt_dir", "prewitt_mag", "rft_generic", "roberts", "roberts_mag", "robinson_amp",
+    "robinson_dir", "scale_image_max", "sk_adapthist", "sk_autolevel", "sk_corner_harris", "sk_dog", "sk_entropy",
+    "sk_farid", "sk_frangi", "sk_gabor", "sk_hessian", "sk_hessian_det", "sk_lbp", "sk_meijering", "sk_scharr",
+    "sk_shape_index", "sobel_amp", "sobel_dir", "sobel_mag", "std_filter", "structure_tensor_coherence",
+    "structure_tensor_orientation", "tac_height_from_shading", "tac_shear_field", "texture_laws",
+    "tf_census_transform", "tf_gradient_domain_reintegrate", "tf_phase_congruency", "tf_radon_sinogram",
+    "tf_rank_transform", "tf_steerable_filter", "tm_backproject_unfiltered", "tm_fbp_reconstruct", "tm_radon_forward",
+    "tm_sart_reconstruct", "tophat", "xcv_pencil_sketch", "xkor_dog", "xkor_gftt", "xkor_harris", "xkor_hessian",
+    "xkor_laplacian", "xmh_daubechies", "xmh_haar", "xmh_selfmatch", "xpil_autocontrast", "xsitk_laplacian_sharpen",
+    "xsk2_corner_kr", "xsk2_hog", "xsk2_multiotsu", "xsk2_radon", "xsk3_corner_fast", "xsk3_corner_moravec",
+    "xsk3_integral_image", "xsk3_rank_equalize", "xsk_hessian_eig", "xsk_meijering", "xsk_sato",
+    "xsk_struct_coherence", "xsp_detrend_flatten", "xsp_gauss_grad_mag", "xsp_morph_laplace",
+    "xwt_directional_detail", "xwt_hf_reconstruct", "xwt_subband_tile",
+))
+
+
+def _check_channel_mode(channel_mode) -> bool:
+    """``True`` for ``"split"``, ``False`` for ``None``; anything else is refused."""
+    if channel_mode is None:
+        return False
+    if isinstance(channel_mode, str) and channel_mode == "split":
+        return True
+    raise ChannelModeError("channel_mode must be None (default: the array goes to the operator as it is) or "
+                           "'split' (one grey call per colour channel); got %r" % (channel_mode,))
+
+
+def _split_out_sort(ops_) -> str:
+    """What the chain returns for one colour channel; refuses a chain that cannot run on one."""
+    import engine as _engine                         # engine imports api: resolve lazily
+    out = None
+    for i, op in enumerate(ops_):
+        if op is _SHOW_OP:
+            raise ChannelModeError("channel_mode='split': the stage show_image has no single picture to show; "
+                                   "use show=True for the result")
+        if {op.in_sort, op.out_sort} & {"color", "rgbimage"}:
+            raise ChannelModeError("channel_mode='split': op %r is meant for colour (%s -> %s) and needs all channels "
+                                   "together. Call it without channel_mode" % (op.name, op.in_sort, op.out_sort))
+        if i == 0 and op.in_sort not in ("image", "region", "any"):
+            raise ChannelModeError("channel_mode='split': op %r takes a %s, not a 2-D image, so there are no colour "
+                                   "channels to split. Call it without channel_mode" % (op.name, op.in_sort))
+        out = _engine._thread_sort(out, op)
+    return out
+
+
+def _run_split(image, ops_, policy, grey_call):
+    """``grey_call(image[..., c])`` for every colour channel, combined: images are stacked, other values listed.
+
+    A grey (H, W) input is one ordinary call. Refusals do not depend on ``on_error`` and come before the first
+    call, except for channel results that turn out not to stack.
+    """
+    out_sort, name = _split_out_sort(ops_), ops_[-1].name
+    if len(image.shape if isinstance(image, PrecisionUnion) else np.shape(image)) < 3:
+        return grey_call(image)
+    if out_sort == "region":
+        raise ChannelModeError(
+            "channel_mode='split': op %r returns a region, and three channel masks are not one region: union, intersection "
+            "and majority differ. Make the masks yourself, masks = [fullseye.apply(image[..., c], %r) for c in range(3)], "
+            "and combine them, e.g. np.maximum.reduce(masks) for the union; or end the chain with a measurement "
+            "(run_pipeline returns one number per channel)" % (name, name))
+    image = image.to_dense() if isinstance(image, PrecisionUnion) else np.asarray(image)
+    if image.ndim != 3 or image.shape[-1] not in (1, 3, 4):
+        raise ChannelModeError("channel_mode='split' takes (H, W), (H, W, 1), (H, W, 3) or (H, W, 4) with alpha last, "
+                               "got shape %s. For channels first use np.moveaxis(x, 0, -1)" % (image.shape,))
+    alpha = image[..., 3] if image.shape[-1] == 4 else None
+    moving = [op.name for op in ops_ if op.name in _ALPHA_WOULD_NOT_FIT]
+    stack = out_sort in ("image", "any")
+    if alpha is not None and stack and moving:
+        raise ChannelModeError("channel_mode='split' gives the alpha channel back unchanged, but op %r moves pixels, so it "
+                               "would no longer fit. Run image[..., :3] with channel_mode='split' and image[..., 3] on "
+                               "its own, then np.dstack both" % moving[0])
+    outs = []
+    for c in range(min(image.shape[-1], 3)):
+        try:
+            outs.append(grey_call(image[..., c]))
+        except Exception as e:                       # the op's own exception, with the channel noted
+            e.add_note("fullseye: channel_mode='split', channel %d" % c)
+            raise
+    if not stack:
+        return outs
+    shapes = [np.shape(o) for o in outs] + ([] if alpha is None else [alpha.shape])
+    if len(set(shapes)) != 1:
+        raise ChannelModeError("channel_mode='split': the results of op %r do not stack into one image (%s). Call it per "
+                               "channel: fullseye.apply(image[..., c], %r)"
+                               % (name, ", ".join(map(str, shapes)), name))
+    # A backend that computes in float32 may answer an all-black channel in float64. The common dtype holds
+    # both without a change of value, so the channels still equal their grey calls.
+    dtype = np.result_type(*outs)
+    if alpha is not None:
+        outs.append(_contract_dtype(alpha, ops_[0], policy).astype(dtype))
+    return np.stack(outs, axis=-1).astype(dtype, copy=False)
+
+
+def _apply_split(image, name, a, b, coerce, device, policy, template, fast, allow_nonfinite):
+    """``apply(channel_mode="split")``: same signature as :func:`_apply_unrecorded`."""
+    def grey_call(x):
+        return _apply_unrecorded(x, name, a, b, coerce, device, policy, template, fast, allow_nonfinite)
+
+    if image is None or isinstance(image, str) or not isinstance(name, str):
+        return grey_call(image)                      # wrong call: the ordinary entry names the mistake
+    if find_op(name) is None and name in _nary_by_name():
+        raise ChannelModeError("channel_mode='split' is for operators with one input; %r takes %d. Call it per "
+                               "channel: [fullseye.apply([x[..., c], y[..., c]], %r) for c in range(3)]"
+                               % (name, _nary_by_name()[name].arity, name))
+    if np.ndim(_unwrap_image(template)) > 2:
+        raise ChannelModeError("channel_mode='split': template must be 2-D (it is matched against every channel), "
+                               "got shape %s" % (np.shape(_unwrap_image(template)),))
+    return _run_split(_unwrap_image(image), [_resolve(name)], policy, grey_call)
+
+
+def _run_pipeline_split(image, stages, a, b, coerce, device, on_error, fast, stage_offset=0, course=None):
+    """``run_pipeline(channel_mode="split")``: the whole chain per channel, combined at the end."""
+    policy = _policy(on_error)
+    image, norm, ops_ = _prepare_pipeline(image, stages, a, b, policy, stage_offset)      # once: a bad stage stops it here
+    if not ops_:
+        return image
+    out = _run_split(image, ops_, policy, lambda x: _run_pipeline_unrecorded(
+        x, norm, a, b, coerce, device, on_error, fast, stage_offset))
+    if course is not None:                           # the person sees colour pictures, not twelve grey ones
+        course.add(image, "input")
+        course.add(out, "%s, channel_mode=split" % _stage_label(*norm[-1]))
+        course.done()
+    return out
+
+
 def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
           device: str = "cpu", on_error: str | None = None, template=None,
           fast: bool | None = None, allow_nonfinite: bool = False,
-          execution_context=None, audit_sink=None, show=None):
+          execution_context=None, audit_sink=None, show=None,
+          channel_mode: str | None = None):
     """Apply one operator to *image* and return its raw output.
 
     image  -> image/region  : returns a float64 ndarray
@@ -3424,10 +3587,22 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
 
     ``show=True`` also shows the result to the person in a window (:func:`fullseye.show`), ``show="steps"`` the
     input and the result. What is returned is the same with and without it.
+
+    ``channel_mode="split"`` runs the operator on each colour channel by itself; the default ``None`` hands the array over
+    as it is, and many operators then mix the colours. An image result is stacked in the order of the input, ``(H, W, 3)``;
+    a number, table or contour comes back as a list with one entry per channel. Channel *c* equals
+    ``apply(image[..., c], ...)`` bit for bit. In ``(H, W, 4)`` the fourth channel is alpha: it is not processed and comes
+    back unchanged behind an image result. A 2-D image is the ordinary call. Refused with :class:`ValueError`: a region as
+    the result (three masks are not one region), operators meant for colour, n-ary operators, alpha with an operator that
+    moves pixels. **An operator that scales by the range of its image scales each channel by itself**: the ratios between
+    the channels, i.e. the colour balance, are lost (a weak blue is stretched as far as a strong red), so do not read
+    colour, hue or white balance from its result.
     """
+    run = _apply_split if _check_channel_mode(channel_mode) else _apply_unrecorded
     if show:
         course = _course(show)
-        out = apply(image, name, a, b, coerce, device, on_error, template, fast, allow_nonfinite, execution_context, audit_sink)
+        out = apply(image, name, a, b, coerce, device, on_error, template, fast, allow_nonfinite, execution_context, audit_sink,
+                    channel_mode=channel_mode)
         several = isinstance(image, (list, tuple)) and find_op(name) is None
         for i, x in enumerate(image if several else [image], 1):
             course.add(_unwrap_image(x), "input %d" % i if several else "input")
@@ -3446,13 +3621,14 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
             "seed": profile.seed,
             "template_present": template is not None,
         }
+        if channel_mode is not None:                 # absent by default: existing audit records keep their bytes
+            parameters["channel_mode"] = channel_mode
         inputs = [image] + ([] if template is None else [template])
         return _execute_recorded(
             context=execution_context, audit_sink=audit_sink, stages=stages,
             normalized_parameters=parameters, inputs=inputs, requested_device=device,
             stochastic=op_name in _STOCHASTIC_OPERATOR_NAMES,
-            operation=lambda: _apply_unrecorded(image, name, a, b, coerce, "cpu", "raise",
-                                                 template, fast, False),
+            operation=lambda: run(image, name, a, b, coerce, "cpu", "raise", template, fast, False),
             degraded_reader=_bs.fallbacks,
         )
     policy = _policy(on_error)
@@ -3460,12 +3636,10 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
         # 入力検査と実行の記録をまとめる。 / Include input checks and execution in one report.
         mark = _bs.mark()
         with _bs.quiet_warnings():
-            out = _apply_unrecorded(image, name, a, b, coerce, device, "fallback",
-                                     template, fast, allow_nonfinite)
+            out = run(image, name, a, b, coerce, device, "fallback", template, fast, allow_nonfinite)
         _warn_call_fallbacks(name, mark, stacklevel=3)
         return out
-    return _apply_unrecorded(image, name, a, b, coerce, device, policy,
-                             template, fast, allow_nonfinite)
+    return run(image, name, a, b, coerce, device, policy, template, fast, allow_nonfinite)
 
 
 def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
@@ -4020,7 +4194,7 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True, cou
 def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
                  coerce: bool = True, device: str = "cpu", on_error: str | None = None,
                  fast: bool | None = None, execution_context=None, audit_sink=None,
-                 _stage_offset: int = 0, show=None):
+                 _stage_offset: int = 0, show=None, channel_mode: str | None = None):
     """Apply a sequence of operators, threading the array through each.
 
     *stages* is either a list of names (one shared ``a``/``b`` for the whole
@@ -4059,7 +4233,12 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
     ``identity``-style ``"any"`` ops keep the incoming sort) and every stage's knobs pass
     the same check as :func:`apply` (non-finite refused; outside 0..1 clamped and
     recorded, or refused under ``on_error="raise"``). See :func:`_check_chain_sorts`.
+
+    ``channel_mode="split"`` runs the **whole chain** on each colour channel and combines only the final value, by the
+    rules of :func:`apply`. A region inside the chain is fine (``gaussian, otsu, blob_count`` gives three counts); a chain
+    that ends in a region is refused. ``show`` then shows the input and the combined result.
     """
+    run = _run_pipeline_split if _check_channel_mode(channel_mode) else _run_pipeline_unrecorded
     if _validation_enabled(execution_context):
         profile = execution_context.validation_profile
         audit_stages = [{"index": 0, "name": "<validation-pending>"}]
@@ -4082,17 +4261,19 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
             "on_error": "raise",
             "seed": profile.seed,
         }
+        if channel_mode is not None:
+            parameters["channel_mode"] = channel_mode
         return _execute_recorded(
             context=execution_context, audit_sink=audit_sink, stages=audit_stages,
             normalized_parameters=parameters, inputs=[image], requested_device=device,
             stochastic=lambda: any(_audit_op_name(name) in _STOCHASTIC_OPERATOR_NAMES
                                    for name, _sa, _sb in prepared.get("norm", ())),
             prepare=_prepare_recorded_pipeline,
-            operation=lambda: _run_pipeline_unrecorded(
+            operation=lambda: run(
                 image, prepared["stages"], a, b, coerce, "cpu", "raise", fast, _stage_offset, _course(show)),
             degraded_reader=_bs.fallbacks,
         )
-    return _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast, _stage_offset, _course(show))
+    return run(image, stages, a, b, coerce, device, on_error, fast, _stage_offset, _course(show))
 
 
 def _bridge_steps(norm, course, entry, out, run):

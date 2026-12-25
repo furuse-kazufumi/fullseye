@@ -524,7 +524,8 @@ class FullseyeEngine:
                              % (upto, len(self.stages) - 1))
         return [tuple(s) for s in self.stages[: int(upto) + 1]]
 
-    def run(self, image, upto: int | None = None, coerce: bool = True):
+    def run(self, image, upto: int | None = None, coerce: bool = True,
+            channel_mode: str | None = None):
         """Execute the pipeline on *image* (numpy in, result out).
 
         *upto* runs only stages ``0..upto`` (default: all); a pipeline with no
@@ -532,11 +533,14 @@ class FullseyeEngine:
         an unknown operator and ``ValueError`` if adjacent stages disagree on their
         sort or a knob is non-finite — both **before** any stage runs (call
         :meth:`validate` / :meth:`is_runnable` first to check). Runs through
-        ``api.run_pipeline`` (dtype contract, knob check, fallback guard)."""
+        ``api.run_pipeline`` (dtype contract, knob check, fallback guard), which also
+        defines *channel_mode* (``"split"``: the chain once per colour channel). A saved
+        pipeline file does not hold the mode: give it with every run."""
+        api._check_channel_mode(channel_mode)        # also when there is no stage to run
         stages = self._stage_tuples(upto)
         if not stages:
             return image                             # no stages -> the input, unchanged
-        return api.run_pipeline(image, stages, coerce=coerce)
+        return api.run_pipeline(image, stages, coerce=coerce, channel_mode=channel_mode)
 
     def run_stepwise(self, image, coerce: bool = True) -> list:
         """Return the intermediate result after each stage (length = #stages).
@@ -617,14 +621,18 @@ class FullseyeEngine:
         return pipeline_states(self.stages, image, coerce=coerce)
 
     def run_file(self, in_path: str, out_path: str | None = None,
-                 upto: int | None = None):
+                 upto: int | None = None, channel_mode: str | None = None):
         """Read an image file, run the pipeline, optionally write the result.
 
         Returns the raw result. If *out_path* is given and the result is a raster
-        (2-D/3-D) it is saved (a scalar/feature result is returned only)."""
+        (2-D/3-D) it is saved (a scalar/feature result is returned only).
+
+        The file is read as grey, except with ``channel_mode="split"``: then a colour
+        file is read as RGB, and one with an alpha channel is refused."""
         import imgio
-        img = imgio.load(os.fspath(in_path))
-        result = self.run(img, upto=upto)
+        color = api._check_channel_mode(channel_mode) and imgio._file_is_color(os.fspath(in_path))
+        img = imgio.load(os.fspath(in_path), color=color)
+        result = self.run(img, upto=upto, channel_mode=channel_mode)
         if out_path is not None and isinstance(result, np.ndarray) and result.ndim in (2, 3):
             imgio.save(os.fspath(out_path), result)
         return result
@@ -875,8 +883,8 @@ class PipelineFile(FullseyeEngine):
         self.source = dict(source or {})
         self.path = path
 
-    def __call__(self, image):
-        return self.run(image)
+    def __call__(self, image, channel_mode: str | None = None):
+        return self.run(image, channel_mode=channel_mode)
 
     def to_dict(self) -> dict:
         d = dict(self.source) if self.source else {"fullseye_pipeline": 1, "name": self.name}
