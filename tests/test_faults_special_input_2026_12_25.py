@@ -135,3 +135,16 @@ def test_the_last_rows_and_columns_are_equalised_too(shape, a):
     y = np.asarray(api.apply(x, "equ_histo_image_rect", a, 0.5, on_error="raise"))
     changed = np.abs(y - x) > 1e-12
     assert changed[-1].mean() > 0.5 and changed[:, -1].mean() > 0.5
+
+
+# --- hx_smallest_rect2_xld, hx_fit_rectangle2_contour: a slim rectangle at any angle --------------------- #
+@pytest.mark.parametrize("deg", [0.0, 3.0, 17.3, 45.0, 88.0])
+@pytest.mark.parametrize("length, width", [(90.0, 2.0), (60.0, 30.0)])
+def test_a_rectangle_is_its_own_smallest_rectangle(deg, length, width):
+    u = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]) * [length / 2, width / 2]
+    t = math.radians(deg)
+    pts = np.column_stack([50 + u @ [math.sin(t), math.cos(t)], 60 + u @ [math.cos(t), -math.sin(t)]])
+    c = {"shape": (101, 121), "cs": [pts]}
+    area, aspect = (float(api.apply(c, n, 0.5, 0.5, on_error="raise")) for n in ("hx_smallest_rect2_xld", "hx_fit_rectangle2_contour"))
+    assert area * 101 * 121 == pytest.approx(length * width, rel=1e-6)
+    assert aspect == pytest.approx(width / length, rel=1e-6)

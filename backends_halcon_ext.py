@@ -1293,28 +1293,24 @@ def _fit_ellipse_contour_xld(v, a, b):
 
 
 def _min_area_rect_ratio(p):
-    """角度掃引で最小面積外接矩形を求め、(点の広がり充填率, 面積) を返す。"""
-    best = None
-    for deg in range(0, 90, 6):
-        th = np.radians(deg)
-        R = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]])
-        q = p @ R.T
-        area = float((np.ptp(q[:, 0]) + 1e-9) * (np.ptp(q[:, 1]) + 1e-9))
-        if best is None or area < best[0]:
-            best = (area, np.ptp(q[:, 0]), np.ptp(q[:, 1]))
-    return best
+    """最小面積外接矩形の ``(面積, 辺長, 辺長)``(厳密、:func:`_min_area_rect_exact`)。
+
+    1.3.3 までは 6° 刻みの角度探索で、細長い形では面積が何倍も大きく出た(100×2 の矩形で最大 3.6 倍)。
+    """
+    _c, _e1, _e2, h1, h2 = _min_area_rect_exact(p)
+    s1, s2 = 2.0 * float(h1), 2.0 * float(h2)
+    return (s1 + 1e-9) * (s2 + 1e-9), s1, s2
 
 
 def _fit_rectangle2_contour_xld(v, a, b):
     """最小面積外接矩形を当て、そのアスペクト比(短辺/長辺)を返す(feature)。
 
-    全 contour の点をまとめ、0°〜84° を 6° 刻みで回転させたときの軸並行外接矩形の面積が最小になる角度を探し、
-    その矩形の短辺/長辺を ``np.float64`` で返す(``hx_smallest_rect2_xld`` と同じ探索)。
+    全 contour の点をまとめ、面積が最小の外接矩形(向きは自由、凸包の辺の向きから厳密に求める)の
+    短辺/長辺を ``np.float64`` で返す(``hx_smallest_rect2_xld`` と同じ矩形)。
 
     - ``a``, ``b`` は未使用。
     - 点が 3 個未満なら 0.0。長辺が 1e-9 未満(全点一致)でも 0.0。
 
-    角度は 15 通りの離散探索なので、真の最小面積矩形とは最大 3° ずれる(細長い形ほどアスペクト比への影響は小さい)。
     矩形の中心・角度・辺長は返さない。1 に近いほど正方形、0 に近いほど細長い。回転を伴わない外接矩形の面積比は
     ``hx_smallest_rect1_xld``、region 版(回転キャリパー)は ``r2_smallest_rectangle2``。
     """
@@ -1329,13 +1325,13 @@ def _fit_rectangle2_contour_xld(v, a, b):
 def _smallest_rectangle2_xld(v, a, b):
     """最小面積外接矩形の面積比(矩形面積 / 画像面積)を返す(feature)。
 
-    全 contour の点をまとめ、0°〜84° を 6° 刻みで回転させて軸並行外接矩形の面積を計算し、その最小値を画像面積
+    全 contour の点をまとめ、面積が最小の外接矩形(向きは自由、凸包の辺の向きから厳密に求める)の面積を画像面積
     ``H*W`` で割って 1 で頭打ちした ``np.float64`` で返す。
 
     - ``a``, ``b`` は未使用。
     - 点が 3 個未満なら 0.0。各辺には ``1e-9`` が足してあり、点が同一直線上でも面積は厳密には 0 でなく極小値。
 
-    角度探索が 6° 刻みなので真の最小面積より最大で数 % 大きく出ることがある。全 contour を 1 つの矩形で包むため、
+    全 contour を 1 つの矩形で包むため、
     離れた contour が複数あると間の空白も含む。アスペクト比は ``hx_fit_rectangle2_contour``、軸並行版は
     ``hx_smallest_rect1_xld``。
     """
@@ -1733,8 +1729,7 @@ def _min_area_rect_exact(p):
 
     ``(center, e1, e2, h1, h2)`` を返す。``e1``/``e2`` は矩形の直交単位軸、``h1``/``h2`` は
     その軸方向の半辺長。点が 3 個未満・全点共線なら幅 0 の矩形(``h2 = 0``)になる。
-    最小面積矩形の 1 辺は凸包の辺と重なる(Freeman & Shapira 1975)ので、角度の離散探索
-    (``_min_area_rect_ratio`` の 6° 刻み)と違い取りこぼしが無い。
+    最小面積矩形の 1 辺は凸包の辺と重なる(Freeman & Shapira 1975)ので、角度の離散探索と違い取りこぼしが無い。
     """
     p = np.asarray(p, np.float64)
     hull = _convex_hull_2d(p)
