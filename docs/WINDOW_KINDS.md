@@ -90,15 +90,16 @@ last when sorted and do not meet a condition on that feature; the line at the fo
 A distribution of two pictures (`joint`) has at most 255 steps along each side. An 8-bit picture that uses all 256 values therefore has the values 0 and 1
 together in its darkest step.
 
-## Where the buttons and the small pictures are
+## Where the buttons, the small pictures and the cube are
 
-Both are chosen in the menu under View, with the right mouse button on them, or (last items) with the right mouse button in the content. One choice holds for all windows
-and is remembered in `windows.json` (parts `buttons` and `list`).
+All are chosen in the menu under View, with the right mouse button on them, or (last items) with the right mouse button in the content. One choice holds for all windows
+and is remembered in `windows.json` (parts `buttons`, `list` and `cube`).
 
 | | Side | Shown |
 |---|---|---|
 | buttons | automatic (default), top, bottom, left, right | always (default), or hidden until the mouse comes to the edge |
 | small pictures of the last results | bottom (default), top, left, right | from two results on (default), always, or hidden until the mouse comes to the edge |
+| cube of a 3-D window | top right (default), top left, bottom right, bottom left | always (default), or hidden until the mouse comes to its corner |
 
 The automatic side is top or left, never bottom or right:
 
@@ -111,5 +112,8 @@ What is hidden leaves a thin line at its edge. It comes over the content: size, 
 button of the mouse, Ctrl or Shift is held, and after a click there only when the mouse has left the edge once), with Tab for the buttons, with the arrow keys for the small pictures, and with a touch. It goes half a second after the mouse has left. At
 the same edge the small pictures are outside and the buttons inside of them, and both come together. A new result lights the line of hidden small pictures and opens
 nothing. A pin or "always in front" that is on stays visible as a small sign.
+
+The cube stands beside the axes, the scale, the colour scale and the place of hidden buttons. Hidden, it leaves three thin lines that turn with the view; it does not go
+while it is held, and does not come while the solid is turned. The part is `fullseye_view_nook.py`: any small widget over a content can use it.
 
 A new kind of window needs an entry in `RULES`, and a pane with a content of fixed proportions a method `shown()`: the size of that content.

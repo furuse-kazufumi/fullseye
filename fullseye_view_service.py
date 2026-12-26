@@ -835,7 +835,7 @@ def serve(endpoint):
             self.list = Slide(self, self.hall, self.shelf, self.wings, tr("Small pictures"))
             self.list.trace.customContextMenuRequested.connect(lambda at: self.row_menu(self.list.trace.mapToGlobal(at), "list"))
             self.slides = (self.list, self.row)                  # from the outside: at the same edge the buttons come inside of the small pictures
-            self.listed = None
+            self.listed = self.cubed = None
             self.line = Line(body)
             self.line.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self.line.setMinimumWidth(1)
@@ -938,7 +938,9 @@ def serve(endpoint):
                     ("buttons", "side", rows.SIDES, ("Buttons: automatic side", "Buttons: on top", "Buttons: at the bottom", "Buttons: at the left", "Buttons: at the right")),
                     ("buttons", "show", rows.SHOWS, ("Always show the buttons", "Hide the buttons (they come at the edge)")),
                     ("list", "side", rows.LIST_SIDES, ("Small pictures: at the bottom", "Small pictures: on top", "Small pictures: at the left", "Small pictures: at the right")),
-                    ("list", "show", rows.LIST_SHOWS, ("Show the small pictures from two on", "Always show the small pictures", "Hide the small pictures (they come at the edge)"))):
+                    ("list", "show", rows.LIST_SHOWS, ("Show the small pictures from two on", "Always show the small pictures", "Hide the small pictures (they come at the edge)")),
+                    ("cube", "side", rows.CORNERS, ("Cube: top right", "Cube: top left", "Cube: bottom right", "Cube: bottom left")),
+                    ("cube", "show", rows.SHOWS, ("Always show the cube", "Hide the cube (it comes in its corner)"))):
                 group = QtGui.QActionGroup(self)
                 for value, text in zip(values, texts):
                     action = self.choices[part, value] = QtGui.QAction(tr(text), self, checkable=True)
@@ -955,12 +957,12 @@ def serve(endpoint):
             self.keep_list.clicked.connect(lambda _checked=False: service.choose("list", "show", service.unhidden if self.list.hides else "near"))
 
         def row_actions(self, part="buttons"):
-            """The choices for the buttons or for the small pictures ("list"), with a check at those that hold."""
+            """The choices for the buttons, the small pictures ("list") or the cube of a 3-D window, with a check at those that hold."""
             for value in service.edges[part].values():
                 self.choices[part, value].setChecked(True)
             line = QtGui.QAction(self)
             line.setSeparator(True)
-            sides, shows = (rows.SIDES, rows.SHOWS) if part == "buttons" else (rows.LIST_SIDES, rows.LIST_SHOWS)
+            sides, shows = {"buttons": (rows.SIDES, rows.SHOWS), "list": (rows.LIST_SIDES, rows.LIST_SHOWS), "cube": (rows.CORNERS, rows.SHOWS)}[part]
             return [*(self.choices[part, v] for v in sides), line, *(self.choices[part, v] for v in shows)]
 
         def row_menu(self, place, part="buttons"):
@@ -1020,7 +1022,18 @@ def serve(endpoint):
             self.moved_parts(self.row, began)
             self.arrange_bar()
 
+        def set_cube(self):
+            """The cube of a 3-D window where the person wants it, beside the place in which hidden buttons come out."""
+            if hasattr(self.pane, "set_cube"):
+                look = service.edges["cube"]
+                aside = [self.row.thick if self.row.hides and self.row.side == edge else 0 for edge in ("left", "top", "right", "bottom")]
+                now = look["side"], look["show"] == "near", aside, id(self.pane)
+                if now != self.cubed:
+                    self.cubed = now
+                    self.pane.set_cube(*now[:3])
+
         def moved_parts(self, slide, began):
+            self.set_cube()
             self.lay_over()
             if slide.hides:
                 slide.come(rows.PEEK if began else 0)            # seen for a moment, so that one knows where it went
@@ -1225,6 +1238,12 @@ def serve(endpoint):
             self.pane = pane
             self.halves.addWidget(pane, 1)
             pane.lower()                                         # hidden buttons come out over it
+            if hasattr(pane, "set_cube"):
+                self.cubed = None
+                self.set_cube()
+                pane.cube_kept.connect(lambda on: service.choose("cube", "show", "always" if on else "near"))
+                pane._cube.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+                pane._cube.customContextMenuRequested.connect(lambda at: self.row_menu(self.pane._cube.mapToGlobal(at), "cube"))
             pane.painted.connect(self.painted)
             pane.status.connect(self.line.setText)
             pane.said.connect(self.say)
@@ -1524,6 +1543,8 @@ def serve(endpoint):
             self.window_menu(menu)
             menu.addMenu(tr("Buttons")).addActions(self.row_actions())
             menu.addMenu(tr("Small pictures")).addActions(self.row_actions("list"))
+            if hasattr(self.pane, "set_cube"):
+                menu.addMenu(tr("Cube")).addActions(self.row_actions("cube"))
             self.menu = menu
             menu.popup(self.pane.mapToGlobal(position))
 
@@ -1552,7 +1573,7 @@ def serve(endpoint):
                 name = self.name_of(action)
                 title = next((t for t, names in MENU if name in names), own)
                 (saving if name.startswith(("copy", "save")) else groups[title]).append(action)
-            for part in ("buttons", "list"):
+            for part in ("buttons", "list", *["cube"] * hasattr(pane, "set_cube")):
                 groups["View"] += [None] * bool(groups["View"]) + [a if not a.isSeparator() else None for a in self.row_actions(part)]
             found = [(title, actions) for title, actions in (*groups.items(), ("Copy and save", saving))]
             return [(t, a[:-1] if a and a[-1] is None else a) for t, a in found if any(x is not None for x in a)]
@@ -2549,6 +2570,7 @@ def serve(endpoint):
                 for window in conversation.windows.values():
                     window.fit_strip()
                     window.turn()
+                    window.set_cube()
 
         def screens_changed(self):
             """A screen was plugged in or out: every window is on one that is there. The person has not moved them."""

@@ -12,6 +12,7 @@ SIDES = ("auto", "top", "bottom", "left", "right")               # by itself onl
 SHOWS = ("always", "near")                                       # near: hidden like the task bar of Windows until the mouse is at its edge
 LIST_SIDES = ("bottom", "top", "left", "right")                # the small pictures of the last results
 LIST_SHOWS = ("auto", "always", "near")                          # auto: when there are two or more
+CORNERS = ("top_right", "top_left", "bottom_right", "bottom_left")   # the cube of a 3-D window
 GAIN = 10                                                        # the longer side of the picture must grow by so many pixels before the row moves
 EDGE, AWAY = 16, 12                                              # the row comes this close to its edge; it stays until the mouse is this far off it
 LINE = 4                                                         # what is seen of a hidden row
@@ -113,9 +114,11 @@ def write_part(name, part):
 
 
 def chosen():
-    """``{"buttons": {"side": one of SIDES, "show": one of SHOWS}, "list": the same for the small pictures}``: one choice for all windows."""
+    """``{"buttons": {"side": one of SIDES, "show": one of SHOWS}, "list": the same for the small pictures,
+    "cube": for the cube of a 3-D window}``: one choice for all windows."""
     found = {}
-    for part, words in (("buttons", {"side": SIDES, "show": SHOWS}), ("list", {"side": LIST_SIDES, "show": LIST_SHOWS})):
+    for part, words in (("buttons", {"side": SIDES, "show": SHOWS}), ("list", {"side": LIST_SIDES, "show": LIST_SHOWS}),
+                        ("cube", {"side": CORNERS, "show": SHOWS})):
         kept = read_part(part)
         found[part] = {key: kept.get(key) if kept.get(key) in known else known[0] for key, known in words.items()}
     return found

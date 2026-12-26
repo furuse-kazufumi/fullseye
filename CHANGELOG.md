@@ -21,6 +21,9 @@ like the task bar of Windows: a thin line stays, and they come over the picture 
 menu under View, with the right mouse button on the buttons or the small pictures, or with the small button at their end. The choice is remembered for all windows.
 Details: `docs/WINDOW_KINDS.md`.
 
+The cube of a 3-D window can stand in each of the four corners and hide there in the same way: menu, View, the right mouse button on the cube, or the small sheet
+at its top right.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

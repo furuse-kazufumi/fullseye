@@ -71,6 +71,15 @@ _WORDS = {
     "Hide the small pictures (they come at the edge)": (
         "小さな絵の一覧を隠す(端に寄せると出る)", "隐藏缩略图栏(鼠标移到边缘时出现)", "隱藏縮圖列(滑鼠移到邊緣時出現)", "작은 그림 목록 숨기기(가장자리로 가면 나타남)",
         "Kleine Bilder ausblenden (am Rand erscheinen sie)", "छोटे चित्र छिपाएँ (किनारे पर जाने से दिखेंगे)"),
+    "Cube": ("向きの立方体", "方向立方体", "方向立方體", "방향 큐브", "Würfel", "दिशा घन"),
+    "Cube: top right": ("立方体: 右上", "立方体: 右上", "立方體: 右上", "큐브: 오른쪽 위", "Würfel: oben rechts", "घन: ऊपर दाएँ"),
+    "Cube: top left": ("立方体: 左上", "立方体: 左上", "立方體: 左上", "큐브: 왼쪽 위", "Würfel: oben links", "घन: ऊपर बाएँ"),
+    "Cube: bottom right": ("立方体: 右下", "立方体: 右下", "立方體: 右下", "큐브: 오른쪽 아래", "Würfel: unten rechts", "घन: नीचे दाएँ"),
+    "Cube: bottom left": ("立方体: 左下", "立方体: 左下", "立方體: 左下", "큐브: 왼쪽 아래", "Würfel: unten links", "घन: नीचे बाएँ"),
+    "Always show the cube": ("立方体をいつも出す", "始终显示立方体", "永遠顯示立方體", "큐브를 항상 표시", "Würfel immer zeigen", "घन हमेशा दिखाएँ"),
+    "Hide the cube (it comes in its corner)": (
+        "立方体を隠す(隅に寄せると出る)", "隐藏立方体(鼠标移到该角时出现)", "隱藏立方體(滑鼠移到該角時出現)", "큐브 숨기기(모서리로 가면 나타남)",
+        "Würfel ausblenden (in der Ecke erscheint er)", "घन छिपाएँ (कोने में जाने से दिखेगा)"),
     "Go to the buttons": ("ボタンの列へ移る", "移到按钮栏", "移到按鈕列", "버튼 줄로 이동", "Zu den Schaltflächen", "बटनों पर जाएँ"),
     "Select": ("選ぶ", "选择", "選取", "선택", "Auswählen", "चुनें"),
     "Table": ("表", "表格", "表格", "표", "Tabelle", "तालिका"),
