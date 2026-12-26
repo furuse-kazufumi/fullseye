@@ -91,11 +91,11 @@ def smallest_sphere_object_model_3d(points):
 
 
 def distance_object_model_3d(points_a, points_b) -> float:
-    """2 つの 3D モデル間の最小点間距離(distance_object_model_3d)。"""
+    """2 つの 3D モデル間の最小点間距離(distance_object_model_3d)。空の点群との距離は ``inf``。"""
     from scipy.spatial import cKDTree
     a, b = _pts(points_a), _pts(points_b)
-    if len(a) == 0 or len(b) == 0:
-        return 0.0
+    if len(a) == 0 or len(b) == 0:          # 0 は「接触」の意味になるので返さない
+        return float("inf")
     return float(cKDTree(b).query(a, k=1)[0].min())
 
 

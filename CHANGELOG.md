@@ -58,6 +58,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `elevation_map` with `bounds`: points outside are left out. They were moved into the border cells.
 - `paint_xld`, `project_shape_model_3d`, `render_object_model_3d`: points outside the picture and behind the camera are not drawn. They appeared at the border or in the picture.
 - `find_deformable_surface_model`, `find_surface_model_image`: the result has `found`, which is False when fewer than `min_score` of the model points fit. `min_score` had no effect. The best pose is still returned.
+- `distance_object_model_3d` returns infinity when a cloud is empty; it returned 0, which means contact.
 
 ### Defaults that changed since 1.3.4
 
@@ -107,6 +108,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `smallest_box3`, `smallest_sphere3` of a cloud about 1e-6 in size | box up to twice the volume | same as for size 1, scaled |
 | `elevation_map(points, bounds=...)`, points outside the bounds | counted in the border cells | left out |
 | `paint_xld`, `project_shape_model_3d`, `render_object_model_3d`, points outside the picture or behind the camera | drawn | not drawn |
+| `distance_object_model_3d` with an empty cloud | 0 | infinity |
 
 ## 1.3.4 — 2026-12-26
 
