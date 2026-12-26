@@ -466,6 +466,8 @@ py-modules = ["objtable", "objruns", "objitems", "grouping", "contourfeat", "clo
               "data/OP_SEARCH.json", "data/OP_CARDS.json", "data/OP_PROBE.json", "data/SPEED_RULES.json", "data/RECIPE_INDEX.json",
               "data/OP_GRAPH.json", "data/OP_FAMILIES.json",
               "data/OP_SHAPES.json", "data/SYSTEM_PARAMS.json",
+              # ふだんの言葉 → 専門の言葉の対応表(fullseye.opsearch が問いに語を足す、R087 SEARCH-PLAIN)
+              "data/PLAIN_WORDS.json",
               # 状況から「正規化してからつまみを回す」札を引く表(fullseye.opsearch.tuning_cards が読む。MCP の
               # fullseye_find_ops / fullseye_plan が毎回引く)。git では v1.1.0 から追跡していたのにここに無く、
               # 1.1.0 / 1.1.1 の wheel では 2 つの tool が必ず -32603 で落ちた(2026-11-13、配布物の検証 S2)。
