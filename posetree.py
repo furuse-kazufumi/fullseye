@@ -12,7 +12,8 @@
 * **長さ**: ``unit`` を必ず言う。木は自分の単位に直して持つ。
 * **誤差**: 6×6 の共分散。並びは (x, y, z, 回転ベクトルの x, y, z)、長さは姿勢の単位、角は rad、軸は ``seen_from`` の軸。
   位置は ``of`` の原点の位置、回転は ``of`` の原点のまわり(ROS の PoseWithCovariance と同じ見方)。
-  **言わない誤差は「不明」で、0 ではない**。誤差の無い姿勢は ``sd_length=0, sd_deg=0`` と書く。
+  **言わない誤差は「不明」で、0 ではない**。誤差の無い姿勢は
+  ``sd_axis_length=0, sd_axis_deg=0`` と書く。
 * 中身はただの辞書と numpy の配列。
 
 実機を動かす命令は出さない。人の近くでの安全の判定に使える物ではない。
@@ -132,7 +133,8 @@ def _unused(layout, op, **given):
 # 姿勢 1 つ
 # --------------------------------------------------------------------------- #
 def frame_pose(value, *, of=None, seen_from=None, layout=None, unit=None, quaternion=None, order=None, angle_unit=None,
-               covariance=None, covariance_axes=None, sd_length=None, sd_deg=None, time=None, rotation_tol=1e-4):
+               covariance=None, covariance_axes=None, sd_axis_length=None, sd_axis_deg=None, time=None,
+               rotation_tol=1e-4):
     """姿勢を 1 つ、どの座標をどこから見た物か・書き方・単位を言って、決まった形の辞書にする。
 
     ``of`` を ``seen_from`` から見た姿勢: 行列は ``p_seen_from = T @ p_of``。どちらの名前も省けない。
@@ -154,16 +156,22 @@ def frame_pose(value, *, of=None, seen_from=None, layout=None, unit=None, quater
 
     誤差は 2 通りで言える。言わなければ**不明**(0 ではない):
 
-    * ``sd_length``(``unit`` の長さ)と ``sd_deg``(度) — 軸ごとの標準偏差。3 軸に同じ大きさ。2 つとも書く。
-      誤差が無いなら両方に 0
+    * ``sd_axis_length``(``unit`` の長さ)と ``sd_axis_deg``(度) — **1 軸あたり**の標準偏差。数 1 つ(3 軸に同じ)か
+      3 つ(``seen_from`` の x, y, z)。2 つとも書く。誤差が無いなら両方に 0
     * ``covariance`` 6×6 — (x, y, z, 回転ベクトル x, y, z)、長さは ``unit``、角は rad。``covariance_axes`` に
       ``"seen_from"`` か ``"of"``(どちらの座標の軸で書いたか)も要る
+
+    よその名前との対応(どれも「``of`` の点を ``seen_from`` の座標へ写す」): OpenCV ``R_gripper2base`` は
+    ``of="gripper", seen_from="base"``、``R_target2cam`` と ``solvePnP`` の答えは ``of="target", seen_from="camera"``、
+    ``R_cam2gripper`` は ``of="camera", seen_from="gripper"``。HALCON の ``tool_in_base_pose`` は
+    ``of="tool", seen_from="base"``(「A In B」の A が ``of``)。ROS は parent = ``seen_from``、child = ``of``。
 
     返り値: ``{kind, of, seen_from, unit, matrix (4,4), covariance (6,6) か None, time}``。共分散は ``seen_from`` の軸に直してある。
 
     Example::
 
-        hand_eye = frame_pose(X, of="camera", seen_from="hand", layout="matrix", unit="mm", sd_length=0.3, sd_deg=0.05)
+        hand_eye = frame_pose(X, of="camera", seen_from="hand", layout="matrix", unit="mm", sd_axis_length=0.3,
+                              sd_axis_deg=0.05)
     """
     op = "frame_pose"
     of, seen_from = _name(of, "of", op), _name(seen_from, "seen_from", op)
@@ -171,6 +179,9 @@ def frame_pose(value, *, of=None, seen_from=None, layout=None, unit=None, quater
         raise ValueError("%s: of and seen_from are both %r" % (op, of))
     _choice(layout, LAYOUTS, "layout", op, "; the numbers alone do not tell the order")
     _choice(unit, tuple(UNITS), "unit", op)
+    rotation_tol = float(_numbers(rotation_tol, (), "rotation_tol", op))
+    if not 0.0 <= rotation_tol < 0.1:
+        raise ValueError("%s: rotation_tol must be from 0 to 0.1, got %r" % (op, rotation_tol))
 
     if layout == "matrix":
         _unused(layout, op, quaternion=quaternion, order=order, angle_unit=angle_unit)
@@ -220,11 +231,11 @@ def frame_pose(value, *, of=None, seen_from=None, layout=None, unit=None, quater
             _unused(layout, op, quaternion=quaternion, order=order)
             _choice(angle_unit, ("deg", "rad"), "angle_unit", op)
             R = Rotation.from_rotvec(r, degrees=angle_unit == "deg").as_matrix()
-    R = _rotation(R, float(rotation_tol), op)
+    R = _rotation(R, rotation_tol, op)
 
     if covariance is not None:
-        if sd_length is not None or sd_deg is not None:
-            raise ValueError("%s: give covariance, or sd_length and sd_deg, not both" % op)
+        if sd_axis_length is not None or sd_axis_deg is not None:
+            raise ValueError("%s: give covariance, or sd_axis_length and sd_axis_deg, not both" % op)
         _choice(covariance_axes, ("seen_from", "of"), "covariance_axes", op)
         C = _covariance(covariance, op)
         if covariance_axes == "of":
@@ -233,14 +244,16 @@ def frame_pose(value, *, of=None, seen_from=None, layout=None, unit=None, quater
     else:
         _unused("no covariance", op, covariance_axes=covariance_axes)
         C = None
-        if (sd_length is None) != (sd_deg is None):
-            raise ValueError("%s: give both sd_length and sd_deg (0 when there is no error); an error that is left out "
-                             "is unknown, not zero" % op)
-        if sd_length is not None:
-            sd = _numbers([sd_length, np.radians(sd_deg)], (2,), "sd_length and sd_deg", op)
+        if (sd_axis_length is None) != (sd_axis_deg is None):
+            raise ValueError("%s: give both sd_axis_length and sd_axis_deg (0 when there is no error); an error that is "
+                             "left out is unknown, not zero" % op)
+        if sd_axis_length is not None:
+            sd = np.concatenate([_numbers(np.repeat(v, 3) if np.ndim(v) == 0 else v, (3,), what, op) for v, what in
+                                 ((sd_axis_length, "sd_axis_length"), (sd_axis_deg, "sd_axis_deg"))])
             if np.any(sd < 0):
-                raise ValueError("%s: sd_length and sd_deg must be >= 0" % op)
-            C = np.diag(np.repeat(sd ** 2, 3))
+                raise ValueError("%s: sd_axis_length and sd_axis_deg must be >= 0" % op)
+            sd[3:] = np.radians(sd[3:])
+            C = np.diag(sd ** 2)
     if time is not None:
         time = float(_numbers(time, (), "time", op))
     return {"kind": "frame_pose", "of": of, "seen_from": seen_from, "unit": unit, "matrix": _rigid(R, t),
@@ -323,6 +336,19 @@ def _difference(A, B):
     return float(np.linalg.norm(A[:3, 3] - B[:3, 3])), float(np.degrees(turn))
 
 
+def _same_place(A, B):
+    """丸めの差だけか。"""
+    length, deg = _difference(A, B)
+    return length <= 1e-9 * max(1.0, float(np.linalg.norm(A[:3, 3]))) and deg <= 1e-6
+
+
+def _same_error(C, D):
+    """2 つの共分散が、丸めの差だけか。成分の大きさは標準偏差の積で量る(0 の成分に出る丸めを差と読まない)。"""
+    d = np.sqrt(np.maximum(np.maximum(np.diag(C), np.diag(D)), 0.0))
+    d = np.maximum(d, 1e-6 * np.repeat([d[:3].max(), d[3:].max()], 3))
+    return bool(np.all(np.abs(C - D) <= 1e-6 * np.outer(d, d)))
+
+
 def _path(links, start, goal):
     """start から goal までのつなぎの列 ``[(番号, 逆向きか)]``。無ければ ``None``。"""
     came, queue = {start: None}, [start]
@@ -355,24 +381,26 @@ def _group(links, start):
     return seen
 
 
-def frame_tree(poses, *, unit=None, max_gap=None, on_mismatch="refuse"):
+def frame_tree(poses, *, unit=None, root=None, max_gap=None, on_mismatch="refuse"):
     """姿勢の組を、名前でたどれる座標の木にまとめる。
 
     ``poses``: :func:`frame_pose` で作った姿勢の並び。``unit``: 木の長さの単位(省けない。姿勢ごとの単位から直す)。
     向きはどちらで渡してもよい(「カメラを手先から」と「手先をカメラから」は同じつなぎ)。
 
-    **動く座標**は、同じ組を ``time`` つきで 2 つ以上渡す。時刻は組ごとに全部違う事。``max_gap`` [秒] を超えて空いた所は
-    :func:`frame_lookup` が補間を断る。
+    **動く座標**は、同じ組を ``time`` つきで 2 つ以上渡す。時刻は組ごとに全部違う事。その時は ``root``(動かない座標の名前、
+    例 ``"base"``)も必ず言う。時刻の間は、``root`` に近い方の座標から見た遠い方の座標の、位置を直線・回転を球面で補間する。
+    見る側で道すじが変わる(台から見て真っすぐな動きは、手先から見ると曲がる)ので、姿勢を渡す向きや順番では決めない。
+    ``max_gap`` [秒] を超えて空いた所は :func:`frame_lookup` が補間を断る。
 
     木にならない時:
 
     * 同じ組を 2 回(時刻なし)入れて食い違う、または輪になる → ``on_mismatch="refuse"``(既定)は、食い違いの大きさを
       書いた ``ValueError``。``"report"`` は、後から来た方を道に使わず、``mismatches`` に
-      ``{of, seen_from, through, length, deg}`` を入れて返す(平均はしない)
+      ``{of, seen_from, through, length, deg}`` を入れて返す(平均はしない)。丸めの差で合う輪は食い違いに数えない
     * 同じ組で、同じ値(丸めの差だけ)なら 1 つにまとめる。ただし誤差は、言っている方を取る
     * つながっていない座標があってもよい。その間をたずねた時に :func:`frame_lookup` が断る
 
-    返り値: ``{kind, unit, frames, links, mismatches, max_gap}``。``links`` は ``{of, seen_from, samples}`` の並び。
+    返り値: ``{kind, unit, root, frames, links, mismatches, max_gap}``。``links`` は ``{of, seen_from, samples}`` の並び。
 
     Example::
 
@@ -387,6 +415,8 @@ def frame_tree(poses, *, unit=None, max_gap=None, on_mismatch="refuse"):
     poses = [_check_pose(p, op) for p in poses]
     if not poses:
         raise ValueError("%s: needs at least one pose" % op)
+    if root is not None:
+        _name(root, "root", op)
     if max_gap is not None:
         max_gap = float(_numbers(max_gap, (), "max_gap", op))
         if max_gap <= 0:
@@ -405,6 +435,8 @@ def frame_tree(poses, *, unit=None, max_gap=None, on_mismatch="refuse"):
 
     def differs(of, seen_from, through, A, B, what):
         length, deg = _difference(A, B)
+        if on_mismatch == "report" and _same_place(A, B):
+            return
         if on_mismatch == "refuse":
             raise ValueError("%s: %s. The two answers for %r seen from %r differ by %.6g %s and %.6g deg. Leave one out, "
                              "or pass on_mismatch='report'" % (op, what, of, seen_from, length, unit, deg))
@@ -424,13 +456,11 @@ def frame_tree(poses, *, unit=None, max_gap=None, on_mismatch="refuse"):
         else:
             keep = samples[0]
             for s in samples[1:]:
-                length, deg = _difference(keep["matrix"], s["matrix"])
-                if length > 1e-9 * max(1.0, float(np.linalg.norm(keep["matrix"][:3, 3]))) or deg > 1e-6:
+                if not _same_place(keep["matrix"], s["matrix"]):
                     differs(of, seen_from, [seen_from, of], keep["matrix"], s["matrix"], "%s is given twice" % pair)
                 elif keep["covariance"] is None:
                     keep = s
-                elif s["covariance"] is not None and not np.allclose(s["covariance"], keep["covariance"], rtol=1e-6,
-                                                                     atol=0):
+                elif s["covariance"] is not None and not _same_error(keep["covariance"], s["covariance"]):
                     raise ValueError("%s: %s is given twice with different errors" % (op, pair))
             samples = [keep]
         around = _path(links, seen_from, of)
@@ -448,7 +478,24 @@ def frame_tree(poses, *, unit=None, max_gap=None, on_mismatch="refuse"):
                     "%s closes a loop through %s, and a tree has one way between two frames" % (pair, " - ".join(names)))
             continue
         links.append({"of": of, "seen_from": seen_from, "samples": samples})
-    return {"kind": "frame_tree", "unit": unit, "frames": frames, "links": links, "mismatches": mismatches,
+    if root is not None and root not in frames:
+        raise ValueError("%s: no frame is called %r, the root; the poses have %s"
+                         % (op, root, ", ".join(repr(f) for f in frames)))
+    for link in links:                                        # 動くつなぎは、root に近い方から見た姿勢にそろえる
+        if len(link["samples"]) < 2:
+            continue
+        pair = "%r and %r" % (link["of"], link["seen_from"])
+        if root is None:
+            raise ValueError("%s: %s move against each other. Say root, the frame that stands still (such as 'base'): "
+                             "between the times the farther frame is moved straight as seen from the nearer one, and the "
+                             "path depends on which one that is" % (op, pair))
+        ways = [_path(links, root, link[k]) for k in ("of", "seen_from")]
+        if ways[0] is None:
+            raise ValueError("%s: %s move against each other, but are not connected to the root %r" % (op, pair, root))
+        if len(ways[0]) < len(ways[1]):
+            link["of"], link["seen_from"] = link["seen_from"], link["of"]
+            link["samples"] = [_sample({**s, "unit": unit}, unit, True) for s in link["samples"]]
+    return {"kind": "frame_tree", "unit": unit, "root": root, "frames": frames, "links": links, "mismatches": mismatches,
             "max_gap": max_gap}
 
 
@@ -460,10 +507,10 @@ def _names(links, path, start):
 
 
 def _at(link, time, max_gap, op):
-    """つなぎの、時刻 time での姿勢と共分散。"""
+    """つなぎの、時刻 time での姿勢と共分散と、補間した間隔 [秒](補間していなければ ``None``)。"""
     s = link["samples"]
     if s[0]["time"] is None:
-        return s[0]["matrix"], s[0]["covariance"]
+        return s[0]["matrix"], s[0]["covariance"], None
     pair = "%r seen from %r" % (link["of"], link["seen_from"])
     if time is None:
         raise ValueError("%s: %s moves (it has times), so say the time" % (op, pair))
@@ -474,7 +521,7 @@ def _at(link, time, max_gap, op):
                          % (op, pair, float(times[0]), float(times[-1]), time, far))
     j = int(np.searchsorted(times, time))
     if times[j] == time:
-        return s[j]["matrix"], s[j]["covariance"]
+        return s[j]["matrix"], s[j]["covariance"], None
     a, b, gap = s[j - 1], s[j], float(times[j] - times[j - 1])
     if max_gap is not None and gap > max_gap:
         raise ValueError("%s: %s has no pose between %r and %r s; the gap of %.6g s is longer than max_gap %.6g s"
@@ -488,8 +535,8 @@ def _at(link, time, max_gap, op):
     T = _rigid(R, (1 - u) * a["matrix"][:3, 3] + u * b["matrix"][:3, 3])
     # 前後の誤差が独立か同じかは分からない。同じ(一番大きい)場合の値を使う
     if a["covariance"] is None or b["covariance"] is None:
-        return T, None
-    return T, (1 - u) * a["covariance"] + u * b["covariance"]
+        return T, None, gap
+    return T, (1 - u) * a["covariance"] + u * b["covariance"], gap
 
 
 def _sizes(C):
@@ -500,18 +547,20 @@ def _sizes(C):
 def frame_lookup(tree, of=None, seen_from=None, time=None):
     """座標 ``of`` を座標 ``seen_from`` から見た姿勢を、木の道をたどって答える。誤差の合計と、一番効く姿勢も。
 
-    ``time`` [秒]: 道に動く座標がある時は必ず言う。位置は直線、回転は球面で補間し、範囲の外は断る(推し量らない)。
+    ``time`` [秒]: 道に動く座標がある時は必ず言う。時刻の間は、木の ``root`` に近い方の座標から見て、位置は直線、
+    回転は球面で補間する。範囲の外は断る(推し量らない)。
 
     返り値は :func:`frame_pose` と同じ辞書(そのまま別の木に入れられる)に、次を足した物:
 
     * ``path`` — たどった座標の名前(``seen_from`` から ``of`` へ)
     * ``covariance`` — 6×6(``seen_from`` の軸、(x, y, z, 回転ベクトル)、角は rad)。**道に誤差の分からない姿勢が
       1 つでもあれば** ``None``
-    * ``sd_length``・``sd_deg`` — 位置(木の単位)と向き(度)の誤差の大きさ = 3 軸の分散の和の平方根。1 軸あたりは
-      ``sd_axis_length``(3,)・``sd_axis_deg``(3,)。分からなければ ``None``
+    * ``sd_total_length``・``sd_total_deg`` — 位置(木の単位)と向き(度)の誤差の大きさ = **3 軸の合計**(分散の和の平方根)。
+      **1 軸あたり**は ``sd_axis_length``(3,)・``sd_axis_deg``(3,)で、:func:`frame_pose` の同じ名前の引数と同じ物。
+      分からなければ ``None``
     * ``unknown_links`` — 誤差の分からない姿勢の名前 ``(of, seen_from)`` の並び
-    * ``known_covariance``・``known_sd_length``・``known_sd_deg`` — 分かっている分だけの合計。全体の誤差ではない
-    * ``by_link`` — 姿勢ごとの効き ``{of, seen_from, sd_length, sd_deg}``。``sd_length`` には、その姿勢の傾きが先の長さで
+    * ``known_covariance``・``known_sd_total_length``・``known_sd_total_deg`` — 分かっている分だけの合計。全体の誤差ではない
+    * ``by_link`` — 姿勢ごとの効き ``{of, seen_from, sd_total_length, sd_total_deg}``。``sd_total_length`` には、その姿勢の傾きが先の長さで
       広がった分も入る
     * ``main_link_length``・``main_link_deg`` — 位置と向きに一番効く姿勢 ``(of, seen_from)``。不明があれば ``None``
     * ``note`` — 注意(無ければ空)
@@ -535,9 +584,13 @@ def frame_lookup(tree, of=None, seen_from=None, time=None):
         raise ValueError("%s: %r and %r are not connected: %r is with %s. Add a pose between the two groups"
                          % (op, of, seen_from, of, sorted(_group(links, of) - {of})))
 
-    steps = []
+    steps, notes = [], []
     for i, flip in path:
-        T, C = _at(links[i], time, tree["max_gap"], op)
+        T, C, gap = _at(links[i], time, tree["max_gap"], op)
+        if gap is not None and tree["max_gap"] is None:
+            notes.append("%r seen from %r is interpolated over a gap of %.6g s; how far the motion left the straight way "
+                         "in between is not in the error (max_gap sets a limit)"
+                         % (links[i]["of"], links[i]["seen_from"], gap))
         if flip:
             if C is not None:
                 J = _inverse_jacobian(T)
@@ -554,7 +607,7 @@ def frame_lookup(tree, of=None, seen_from=None, time=None):
         here = before @ T
         if C is None:
             unknown.append(who)
-            by_link.append({"of": who[0], "seen_from": who[1], "sd_length": None, "sd_deg": None})
+            by_link.append({"of": who[0], "seen_from": who[1], "sd_total_length": None, "sd_total_deg": None})
         else:
             # つなぎの先の原点から答えの原点までの腕の長さだけ、傾きが位置の誤差になる
             J, R = np.zeros((6, 6)), before[:3, :3]
@@ -564,7 +617,7 @@ def frame_lookup(tree, of=None, seen_from=None, time=None):
             known += part
             length, deg = _sizes(part)
             wide |= deg > 10.0
-            by_link.append({"of": who[0], "seen_from": who[1], "sd_length": length, "sd_deg": deg})
+            by_link.append({"of": who[0], "seen_from": who[1], "sd_total_length": length, "sd_total_deg": deg})
         before = here
     known = 0.5 * (known + known.T)
     k_length, k_deg = _sizes(known)
@@ -576,7 +629,6 @@ def frame_lookup(tree, of=None, seen_from=None, time=None):
         best = max(rows, key=lambda r: r[key])
         return best["of"], best["seen_from"]
 
-    notes = []
     if unknown:
         notes.append("the error of %s is unknown, so the total is unknown; known_* holds only the rest"
                      % ", ".join("%r seen from %r" % u for u in unknown))
@@ -588,8 +640,9 @@ def frame_lookup(tree, of=None, seen_from=None, time=None):
     axis = np.sqrt(np.maximum(np.diag(known), 0.0))
     return {"kind": "frame_pose", "of": of, "seen_from": seen_from, "unit": tree["unit"], "matrix": total,
             "covariance": known.copy() if ok else None, "time": time, "path": _names(links, path, seen_from),
-            "sd_length": k_length if ok else None, "sd_deg": k_deg if ok else None,
+            "sd_total_length": k_length if ok else None, "sd_total_deg": k_deg if ok else None,
             "sd_axis_length": axis[:3] if ok else None, "sd_axis_deg": np.degrees(axis[3:]) if ok else None,
-            "unknown_links": unknown, "known_covariance": known, "known_sd_length": k_length, "known_sd_deg": k_deg,
-            "by_link": by_link, "main_link_length": largest("sd_length"), "main_link_deg": largest("sd_deg"),
+            "unknown_links": unknown, "known_covariance": known, "known_sd_total_length": k_length,
+            "known_sd_total_deg": k_deg,
+            "by_link": by_link, "main_link_length": largest("sd_total_length"), "main_link_deg": largest("sd_total_deg"),
             "note": ". ".join(notes)}

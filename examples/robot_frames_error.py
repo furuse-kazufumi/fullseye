@@ -59,12 +59,12 @@ def main():
     marks = np.array([[x, y, z] for x in (-30, 30) for y in (-20, 20) for z in (0, 15)], float)
     camera_part = np.linalg.inv(look @ hand_camera) @ base_part
     uv = fs.project_points(marks, K, camera_part[:3, :3], camera_part[:3, 3])[0]
-    found = fs.frame_from_marks(marks, uv + rng.normal(0, 0.1, uv.shape), K, of="part", seen_from="camera", unit="mm",
-                                pixel_sd=0.1)
+    found = fs.frame_from_marks(marks, uv + rng.normal(0, 0.1, uv.shape), K, uv_order="column_row", of="part",
+                                seen_from="camera", unit="mm", pixel_sd=0.1)
 
     # 3. 木にまとめる。腕の誤差だけは手で書き(軸ごとの標準偏差)、ほかは測った誤差がついている
     poses = [
-        fs.frame_pose(look, of="hand", seen_from="base", sd_length=0.05, sd_deg=0.01, **mm),
+        fs.frame_pose(look, of="hand", seen_from="base", sd_axis_length=0.05, sd_axis_deg=0.01, **mm),
         hand_eye,
         found,
     ]
@@ -75,9 +75,9 @@ def main():
         np.round(part["matrix"][:3, 3], 2), fs.frame_pose_as(part, "translation_euler", unit="mm", order="xyz",
                                                             angle_unit="deg")[5]))
     print("off from the truth  : %.2f mm" % np.linalg.norm(part["matrix"][:3, 3] - base_part[:3, 3]))
-    print("expected error      : %.2f mm, %.3f deg" % (part["sd_length"], part["sd_deg"]))
+    print("expected error      : %.2f mm, %.3f deg" % (part["sd_total_length"], part["sd_total_deg"]))
     for row in part["by_link"]:
-        print("   %-6s from %-6s  : %.2f mm, %.3f deg" % (row["of"], row["seen_from"], row["sd_length"], row["sd_deg"]))
+        print("   %-6s from %-6s  : %.2f mm, %.3f deg" % (row["of"], row["seen_from"], row["sd_total_length"], row["sd_total_deg"]))
     print("largest part        : %s seen from %s" % part["main_link_length"])
 
     # 4. 同じ誤差をふって確かめる
@@ -97,12 +97,12 @@ def main():
     # 誤差を言わない姿勢が 1 つあれば、合計は「不明」
     silent = fs.frame_pose(hand_eye["matrix"], of="camera", seen_from="hand", **mm)
     unknown = fs.frame_lookup(fs.frame_tree([poses[0], silent, poses[2]], unit="mm"), of="part", seen_from="base")
-    print("one error not given :", unknown["sd_length"], "- the rest alone %.2f mm" % unknown["known_sd_length"])
+    print("one error not given :", unknown["sd_total_length"], "- the rest alone %.2f mm" % unknown["known_sd_total_length"])
 
     # 5. 動いている腕: 0.1 秒ごとの記録
     record = [fs.frame_pose(look @ rigid([0, 0, 30 * t], [200 * t, 0, 0]), of="hand", seen_from="base", layout="matrix",
                             unit="mm", time=t) for t in (0.0, 0.1, 0.2)]
-    moving = fs.frame_tree(record + poses[1:], unit="mm")
+    moving = fs.frame_tree(record + poses[1:], unit="mm", root="base")
     at = fs.frame_lookup(moving, of="hand", seen_from="base", time=0.13)
     print("hand at 0.13 s      :", np.round(at["matrix"][:3, 3], 2), "mm")
     refused = ""
@@ -111,7 +111,7 @@ def main():
     except ValueError as exc:
         refused = str(exc)
         print("at 0.25 s           :", refused)
-    ok = abs(measured / part["sd_length"] - 1) < 0.03 and unknown["sd_length"] is None and "outside" in refused
+    ok = abs(measured / part["sd_total_length"] - 1) < 0.03 and unknown["sd_total_length"] is None and "outside" in refused
     print("PASS" if ok else "FAIL")
     return 0 if ok else 1
 

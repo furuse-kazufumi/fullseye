@@ -49,7 +49,7 @@ def marks_uv(rng=None, sd=0.0):
 
 def test_marks_give_the_pose_of_solve_pnp_with_its_spread():
     rng, es, Cs, sds = np.random.default_rng(0), [], [], []
-    kw = dict(of="part", seen_from="camera", unit="mm")
+    kw = dict(uv_order="column_row", of="part", seen_from="camera", unit="mm")
     for _ in range(300):
         uv = marks_uv(rng, 0.1)
         r = pf.frame_from_marks(MARKS, uv, K, **kw)
@@ -66,20 +66,18 @@ def test_marks_give_the_pose_of_solve_pnp_with_its_spread():
 
 
 def test_marks_that_cannot_answer():
-    kw = dict(of="part", seen_from="camera", unit="mm")
+    kw = dict(uv_order="column_row", of="part", seen_from="camera", unit="mm")
     with pytest.raises(ValueError, match="7 or more"):
         pf.frame_from_marks(MARKS[:6], marks_uv()[:6], K, **kw)
     assert pf.frame_from_marks(MARKS[:6], marks_uv()[:6], K, pixel_sd=0.1, **kw)["n_free"] == 6
     with pytest.raises(ValueError):
         pf.frame_from_marks(np.c_[np.arange(8.0), np.zeros((8, 2))], marks_uv(), K, **kw)
     with pytest.raises(ValueError, match="of must be"):
-        pf.frame_from_marks(MARKS, marks_uv(), K, seen_from="camera", unit="mm")
+        pf.frame_from_marks(MARKS, marks_uv(), K, uv_order="column_row", seen_from="camera", unit="mm")
     swapped = marks_uv()
     swapped[[0, 7]] = swapped[[7, 0]]                          # 取り違えは残差に出る
-    try:
-        assert pf.frame_from_marks(MARKS, swapped, K, **kw)["residual_max"] > 20
-    except ValueError:
-        pass
+    with pytest.raises(ValueError, match="do not fit the picture"):
+        pf.frame_from_marks(MARKS, swapped, K, pixel_sd=0.1, **kw)
 
 
 # --- カメラの取り付け --------------------------------------------------------------- #
@@ -159,3 +157,145 @@ def test_pairs_that_cannot_answer():
         pf.frame_hand_eye([pt.frame_pose(h, of="hand", seen_from="base", **MM) for h in flat],
                           [pt.frame_pose(np.linalg.inv(h @ CAM) @ BOARD, of="board", seen_from="camera", **MM) for h in flat],
                           **kw)
+
+
+# --- 独立の点検(12/27)で見つかった物 ------------------------------------------------------ #
+KW = dict(uv_order="column_row", of="part", seen_from="camera", unit="mm")
+FLAT = np.array([[x, y, 0.0] for x in (-15, 0, 15) for y in (-15, 0, 15)])
+
+
+def flat_uv(M, rng=None, sd=0.2, points=FLAT):
+    h = (points @ M[:3, :3].T + M[:3, 3]) @ K.T
+    uv = h[:, :2] / h[:, 2:]
+    return uv if rng is None else uv + rng.normal(0, sd, uv.shape)
+
+
+@pytest.mark.filterwarnings("ignore:frame_from_marks")
+@pytest.mark.parametrize("sd", [None, 0.2])
+def test_flat_marks_far_away_have_two_answers_and_say_so(sd):
+    """直す前: 300 回中 68 回が言った誤差の 5 倍の外で、知らせは無かった。"""
+    M, wrong, unsure = T([160, 0, 30], [5, 5, 1500]), 0, 0
+    for k in range(60):
+        r = pf.frame_from_marks(FLAT, flat_uv(M, np.random.default_rng(k)), K, pixel_sd=sd, **KW)
+        if r["covariance"] is None:
+            unsure += r["ambiguous"]
+            best = min(np.linalg.norm(off(c["matrix"], M)[3:]) for c in r["candidates"])
+            assert best < np.radians(12) and all(c["covariance"] is not None for c in r["candidates"])
+        else:
+            z = np.abs(off(r["matrix"], M)) / np.sqrt(np.diag(r["covariance"]))
+            wrong += z.max() > 5
+    assert unsure > 45 and wrong <= 2
+    with pytest.warns(RuntimeWarning, match="neither can be called right"):
+        r = pf.frame_from_marks(FLAT, flat_uv(M, np.random.default_rng(0)), K, pixel_sd=0.2, **KW)
+    tree = pt.frame_tree([r], unit="mm")                       # 木では「誤差不明」、選べば共分散つき
+    assert pt.frame_lookup(tree, of="part", seen_from="camera")["covariance"] is None
+    assert pt.frame_lookup(pt.frame_tree([r["candidates"][1]], unit="mm"), of="part", seen_from="camera")["covariance"] is not None
+
+
+def test_flat_marks_seen_close_have_one_answer():
+    M = T([160, 0, 30], [5, 5, 300])
+    for k in range(40):
+        r = pf.frame_from_marks(FLAT, flat_uv(M, np.random.default_rng(k)), K, **KW)
+        assert not r["ambiguous"] and r["note"] == "" and r["covariance"] is not None
+        assert np.degrees(np.linalg.norm(off(r["matrix"], M)[3:])) < 1.5
+
+
+def test_the_order_of_the_picture_points_must_be_said():
+    """直す前: 平らな印を (行, 列) で渡すと、向きが 100 度違うのに残差 0。"""
+    M = T([160, 10, 30], [10, 5, 400])
+    uv = flat_uv(M, np.random.default_rng(0))
+    with pytest.raises(ValueError, match="uv_order.*column"):
+        pf.frame_from_marks(FLAT, uv, K, of="part", seen_from="camera", unit="mm")
+    a = pf.frame_from_marks(FLAT, uv, K, **KW)
+    b = pf.frame_from_marks(FLAT, uv[:, ::-1], K, **{**KW, "uv_order": "row_column"})
+    assert np.array_equal(a["matrix"], b["matrix"])
+
+
+def test_a_pixel_sd_that_the_picture_denies():
+    """直す前: 残差が pixel_sd の 240 倍でも、奥行きの誤差 0.09 mm と言った(実際は 6.8 mm)。"""
+    M = T([160, 10, 30], [10, 5, 400])
+    uv = flat_uv(M, points=MARKS)
+    uv[[0, 1]] = uv[[1, 0]]
+    with pytest.raises(ValueError, match="times pixel_sd, and mark [0-7] is off by"):
+        pf.frame_from_marks(MARKS, uv, K, pixel_sd=0.1, **KW)
+    noisy = flat_uv(M, np.random.default_rng(1), 0.2, MARKS)
+    real = pf.frame_from_marks(MARKS, noisy, K, **KW)["pixel_sd"]
+    with pytest.warns(RuntimeWarning, match="the larger one is used"):
+        r = pf.frame_from_marks(MARKS, noisy, K, pixel_sd=real / 2.6, **KW)
+    assert r["pixel_sd"] == pytest.approx(real)
+
+
+def turned(n, span, axes, rng, fixed=False, hand=(0.05, 0.02), board=(0.1, 0.05), move=80):
+    H = [LOOK @ T(rng.uniform(-span, span, 3) * axes, rng.uniform(-move, move, 3)) for _ in range(n)]
+    B = [np.linalg.inv(CAM) @ (h if fixed else np.linalg.inv(h)) @ BOARD for h in H]
+    return ([pt.frame_pose(shaken(h, *hand, rng), of="hand", seen_from="base", **MM) for h in H],
+            [pt.frame_pose(shaken(b, *board, rng), of="board", seen_from="camera", **MM) for b in B])
+
+
+@pytest.mark.parametrize("fixed", [False, True])
+@pytest.mark.parametrize("axes,word", [((0, 0, 1), "by 20 to 40 deg"), ((1, 0, 0), "by 20 to 40 deg"),
+                                       ((0, 0, 0), "hardly turned")])
+def test_turning_about_one_direction_is_refused_with_noise_too(axes, word, fixed):
+    """直す前: 150 回中 0 回しか断らず、z が 464 mm 違うのに 78 mm と言った。"""
+    for k in range(8):
+        hands, boards = turned(12, 30, axes, np.random.default_rng(k), fixed)
+        with pytest.raises(ValueError, match="cannot be told.*" + word):
+            pf.frame_hand_eye(hands, boards, camera="camera", mounted_on="base" if fixed else "hand", unit="mm")
+
+
+def test_the_refusal_names_the_direction_and_two_poses_repeated_are_not_enough():
+    hands, boards = turned(12, 30, (0, 0, 1), np.random.default_rng(0))
+    with pytest.raises(ValueError, match=r"place along \(0\.00, 0\.00, 1\.00\) cannot be told.*turned about \(0\.00, 0\.00, 1\.00\)"):
+        pf.frame_hand_eye(hands, boards, camera="camera", mounted_on="hand", unit="mm")
+    rng = np.random.default_rng(0)
+    two = [LOOK @ T(rng.uniform(-30, 30, 3), rng.uniform(-80, 80, 3)) for _ in range(2)] * 6
+    with pytest.raises(ValueError, match="cannot be told"):
+        pf.frame_hand_eye([pt.frame_pose(shaken(h, 0.05, 0.02, rng), of="hand", seen_from="base", **MM) for h in two],
+                          [pt.frame_pose(shaken(np.linalg.inv(h @ CAM) @ BOARD, 0.1, 0.05, rng), of="board",
+                                         seen_from="camera", **MM) for h in two],
+                          camera="camera", mounted_on="hand", unit="mm")
+
+
+def test_a_small_tilt_is_enough_when_the_noise_is_smaller():
+    for k in range(6):
+        hands, boards = turned(12, 30, (1 / 30, 1 / 30, 1), np.random.default_rng(k))
+        r = pf.frame_hand_eye(hands, boards, camera="camera", mounted_on="hand", unit="mm")
+        assert np.all(np.abs(off(r["matrix"], CAM)) < 5 * np.sqrt(np.diag(r["covariance"])))
+
+
+@pytest.mark.parametrize("which", ["boards", "hands"])
+def test_a_label_the_wrong_way_round_is_named(which):
+    """直す前: 警告も無く、(313, 271, -291) mm 違う答え。"""
+    hands, boards = turned(12, 30, (1, 1, 1), np.random.default_rng(0))
+
+    def wrong(p):
+        return pt.frame_pose(p["matrix"], of=p["seen_from"], seen_from=p["of"], **MM)
+
+    given = ([wrong(p) for p in hands], boards) if which == "hands" else (hands, [wrong(p) for p in boards])
+    with pytest.raises(ValueError, match="taken the other way round.*swapped in hands or in boards"):
+        pf.frame_hand_eye(*given, camera="camera", mounted_on="hand", unit="mm")
+    with pytest.raises(ValueError, match="also with the directions swapped"):
+        pf.frame_hand_eye(hands, boards[1:] + boards[:1], camera="camera", mounted_on="hand", unit="mm")
+
+
+def test_pairs_must_be_of_one_moment():
+    hands, boards = turned(8, 30, (1, 1, 1), np.random.default_rng(0))
+    hands = [dict(p, time=float(i)) for i, p in enumerate(hands)]
+    boards = [dict(p, time=i + 0.02) for i, p in enumerate(boards)]
+    kw = dict(camera="camera", mounted_on="hand", unit="mm")
+    with pytest.raises(ValueError, match="not of one moment.*0.02 s apart"):
+        pf.frame_hand_eye(hands, boards, **kw)
+    assert pf.frame_hand_eye(hands, boards, time_tol=0.05, **kw)["n_free"] == 6
+
+
+def test_a_residual_far_above_the_stated_error_is_said():
+    hands, boards = turned(12, 30, (1, 1, 1), np.random.default_rng(0))
+
+    def say(poses, k):
+        return [pt.frame_pose(p["matrix"], of=p["of"], seen_from=p["seen_from"], sd_axis_length=a * k,
+                              sd_axis_deg=d * k, **MM) for p in poses for a, d in [((0.05, 0.02) if p["of"] == "hand" else (0.1, 0.05))]]
+
+    kw = dict(camera="camera", mounted_on="hand", unit="mm")
+    assert pf.frame_hand_eye(say(hands, 1), say(boards, 1), **kw)["note"] == ""
+    with pytest.warns(RuntimeWarning, match="more than 3 times the error the poses say"):
+        pf.frame_hand_eye(say(hands, 0.1), say(boards, 0.1), **kw)

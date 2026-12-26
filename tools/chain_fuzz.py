@@ -8211,7 +8211,8 @@ def _posetree_pose(rng, of="part", seen_from="camera"):
     T = np.eye(4)
     T[:3, :3] = Rotation.from_rotvec(rng.normal(size=3)).as_matrix()
     T[:3, 3] = rng.normal(size=3)
-    return posetree.frame_pose(T, of=of, seen_from=seen_from, layout="matrix", unit="m", sd_length=0.001, sd_deg=0.1)
+    return posetree.frame_pose(T, of=of, seen_from=seen_from, layout="matrix", unit="m", sd_axis_length=0.001,
+                               sd_axis_deg=0.1)
 
 
 def _posetree_tree(rng):
@@ -8252,7 +8253,8 @@ _POSETREE_ENTRIES = {
     "frame_pose_as": lambda pool, rng: ((_posetree_pose(rng), "matrix"), {"unit": "mm"}),
     "frame_tree": lambda pool, rng: (([_posetree_pose(rng), _posetree_pose(rng, "camera", "base")],), {"unit": "mm"}),
     "frame_lookup": lambda pool, rng: ((_posetree_tree(rng),), {"of": "part", "seen_from": "base"}),
-    "frame_from_marks": lambda pool, rng: (_posefit_marks(rng), {"of": "part", "seen_from": "camera", "unit": "mm"}),
+    "frame_from_marks": lambda pool, rng: (_posefit_marks(rng), {"uv_order": "column_row", "of": "part",
+                                                                 "seen_from": "camera", "unit": "mm"}),
     "frame_hand_eye": lambda pool, rng: (_posefit_pairs(rng), {"camera": "camera", "mounted_on": "hand", "unit": "mm"}),
 }
 

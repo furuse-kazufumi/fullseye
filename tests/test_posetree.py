@@ -58,8 +58,8 @@ def test_the_layouts_are_those_of_the_other_functions():
 @pytest.mark.parametrize("change,word", [
     (dict(of=None), "of must be"), (dict(seen_from=None), "seen_from must be"), (dict(seen_from="part"), "both"),
     (dict(layout=None), "layout"), (dict(unit=None), "unit"), (dict(unit="inch"), "unit"),
-    (dict(quaternion=None), "w first"), (dict(order="xyz"), "no meaning"), (dict(sd_length=1.0), "both"),
-    (dict(sd_length=-1.0, sd_deg=0), ">= 0"), (dict(covariance=np.eye(6)), "covariance_axes"),
+    (dict(quaternion=None), "w first"), (dict(order="xyz"), "no meaning"), (dict(sd_axis_length=1.0), "both"),
+    (dict(sd_axis_length=-1.0, sd_axis_deg=0), ">= 0"), (dict(covariance=np.eye(6)), "covariance_axes"),
     (dict(value=[1, 2, 3, 1, 1, 0, 0]), "length"), (dict(value=[1, 2, 3, 1, 0, 0]), "shape"),
 ])
 def test_what_is_not_said_is_refused(change, word):
@@ -153,7 +153,7 @@ def test_any_direction_any_order_any_unit():
         b = pt.frame_lookup(tree, of="base", seen_from="part")
         assert a["matrix"] @ b["matrix"] == pytest.approx(np.eye(4), abs=1e-12)
     same = pt.frame_lookup(tree, of="hand", seen_from="hand")
-    assert np.array_equal(same["matrix"], np.eye(4)) and same["sd_length"] == 0.0
+    assert np.array_equal(same["matrix"], np.eye(4)) and same["sd_total_length"] == 0.0
 
 
 def test_not_connected_and_unknown_names():
@@ -181,7 +181,7 @@ def test_a_loop_or_a_pair_given_twice():
         pt.frame_tree(twice, unit="mm")
     assert pt.frame_tree(twice, unit="mm", on_mismatch="report")["mismatches"][0]["length"] == pytest.approx(5.0)
     # 同じ値なら 1 つに。誤差は言っている方
-    both = [link(CAM, "camera", "hand"), link(np.linalg.inv(CAM), "hand", "camera", sd_length=1, sd_deg=0)]
+    both = [link(CAM, "camera", "hand"), link(np.linalg.inv(CAM), "hand", "camera", sd_axis_length=1, sd_axis_deg=0)]
     tree = pt.frame_tree(both, unit="mm")
     assert len(tree["links"]) == 1 and tree["links"][0]["samples"][0]["covariance"] is not None
 
@@ -225,23 +225,23 @@ def test_the_error_of_the_chain_against_monte_carlo(backwards):
     d = np.sqrt(np.diag(C))
     assert np.sqrt(np.diag(a["covariance"])) == pytest.approx(d, rel=0.015)
     assert a["covariance"] / np.outer(d, d) == pytest.approx(C / np.outer(d, d), abs=0.02)
-    assert a["sd_length"] == pytest.approx(np.sqrt((e[:, :3] ** 2).sum(1).mean()), rel=0.01)
-    assert a["sd_deg"] == pytest.approx(np.degrees(np.sqrt((e[:, 3:] ** 2).sum(1).mean())), rel=0.01)
+    assert a["sd_total_length"] == pytest.approx(np.sqrt((e[:, :3] ** 2).sum(1).mean()), rel=0.01)
+    assert a["sd_total_deg"] == pytest.approx(np.degrees(np.sqrt((e[:, 3:] ** 2).sum(1).mean())), rel=0.01)
 
 
 def test_the_largest_part_is_named_with_its_lever():
     """傾き 0.1 度でも、先が 1000 mm あれば 1 軸 1.75 mm。位置に一番効くのは台の側の傾き。"""
     straight = lambda z: T([0, 0, 0], [0, 0, z])                              # noqa: E731
-    tree = pt.frame_tree([link(straight(500), "hand", "base", sd_length=0.0, sd_deg=0.1),
-                          link(straight(1000), "camera", "hand", sd_length=0.5, sd_deg=0.0),
-                          link(straight(0), "part", "camera", sd_length=0.0, sd_deg=0.2)], unit="mm")
+    tree = pt.frame_tree([link(straight(500), "hand", "base", sd_axis_length=0.0, sd_axis_deg=0.1),
+                          link(straight(1000), "camera", "hand", sd_axis_length=0.5, sd_axis_deg=0.0),
+                          link(straight(0), "part", "camera", sd_axis_length=0.0, sd_axis_deg=0.2)], unit="mm")
     a = pt.frame_lookup(tree, of="part", seen_from="base")
     lever = 1000 * np.radians(0.1)
     assert a["sd_axis_length"] == pytest.approx([np.hypot(lever, 0.5)] * 2 + [0.5])
     assert a["main_link_length"] == ("hand", "base") and a["main_link_deg"] == ("part", "camera")
-    assert a["by_link"][0]["sd_length"] == pytest.approx(lever * np.sqrt(2))
+    assert a["by_link"][0]["sd_total_length"] == pytest.approx(lever * np.sqrt(2))
     # 台に近い座標をたずねれば、傾きは効かない
-    assert pt.frame_lookup(tree, of="hand", seen_from="base")["sd_length"] == 0.0
+    assert pt.frame_lookup(tree, of="hand", seen_from="base")["sd_total_length"] == 0.0
 
 
 def test_covariance_axes():
@@ -254,17 +254,17 @@ def test_covariance_axes():
 
 
 def test_an_unknown_error_stays_unknown():
-    poses = chain(sd_length=0.3, sd_deg=0.05)
+    poses = chain(sd_axis_length=0.3, sd_axis_deg=0.05)
     poses[1] = link(CAM, "camera", "hand")
     a = pt.frame_lookup(pt.frame_tree(poses, unit="mm"), of="part", seen_from="base")
-    assert a["covariance"] is None and a["sd_length"] is None and a["sd_deg"] is None and a["main_link_length"] is None
+    assert a["covariance"] is None and a["sd_total_length"] is None and a["sd_total_deg"] is None and a["main_link_length"] is None
     assert a["unknown_links"] == [("camera", "hand")] and "'camera' seen from 'hand' is unknown" in a["note"]
     exact = list(poses)
-    exact[1] = link(CAM, "camera", "hand", sd_length=0, sd_deg=0)
+    exact[1] = link(CAM, "camera", "hand", sd_axis_length=0, sd_axis_deg=0)
     b = pt.frame_lookup(pt.frame_tree(exact, unit="mm"), of="part", seen_from="base")
-    assert a["known_sd_length"] == pytest.approx(b["sd_length"]) and b["sd_length"] > 0
+    assert a["known_sd_total_length"] == pytest.approx(b["sd_total_length"]) and b["sd_total_length"] > 0
     # 答えを次の木に入れても、不明は不明のまま
-    again = pt.frame_tree([a, link(np.eye(4), "tip", "part", sd_length=0, sd_deg=0)], unit="mm")
+    again = pt.frame_tree([a, link(np.eye(4), "tip", "part", sd_axis_length=0, sd_axis_deg=0)], unit="mm")
     assert pt.frame_lookup(again, of="tip", seen_from="base")["covariance"] is None
 
 
@@ -274,7 +274,7 @@ def moving(times, **kw):
 
 
 def test_between_two_times_and_never_outside():
-    tree = pt.frame_tree(moving([1.0, 0.0], sd_length=1, sd_deg=0) + [link(CAM, "camera", "hand")], unit="mm")
+    tree = pt.frame_tree(moving([1.0, 0.0], sd_axis_length=1, sd_axis_deg=0) + [link(CAM, "camera", "hand")], unit="mm", root="base")
     a = pt.frame_lookup(tree, of="hand", seen_from="base", time=0.25)
     assert a["matrix"] == pytest.approx(T([0, 0, 22.5], [25, 0, 0]), abs=1e-12)
     assert a["sd_axis_length"] == pytest.approx([1, 1, 1])                    # 誤差は間で小さくならない
@@ -289,20 +289,20 @@ def test_between_two_times_and_never_outside():
 
 def test_gaps_half_turns_and_mixed_times():
     with pytest.raises(ValueError, match="longer than max_gap"):
-        pt.frame_lookup(pt.frame_tree(moving([0, 1]), unit="mm", max_gap=0.1), of="hand", seen_from="base", time=0.5)
+        pt.frame_lookup(pt.frame_tree(moving([0, 1]), unit="mm", root="base", max_gap=0.1), of="hand", seen_from="base", time=0.5)
     with pytest.raises(ValueError, match="180 deg"):
-        pt.frame_lookup(pt.frame_tree(moving([0, 2]), unit="mm"), of="hand", seen_from="base", time=0.5)
+        pt.frame_lookup(pt.frame_tree(moving([0, 2]), unit="mm", root="base"), of="hand", seen_from="base", time=0.5)
     with pytest.raises(ValueError, match="with and without"):
-        pt.frame_tree(moving([0, 1]) + [link(HAND, "hand", "base")], unit="mm")
+        pt.frame_tree(moving([0, 1]) + [link(HAND, "hand", "base")], unit="mm", root="base")
     with pytest.raises(ValueError, match="twice for the time"):
-        pt.frame_tree(moving([0, 1, 1]), unit="mm")
+        pt.frame_tree(moving([0, 1, 1]), unit="mm", root="base")
     closing = [link(CAM, "camera", "hand"), link(HAND, "camera", "base")]
     with pytest.raises(ValueError, match="moving frames"):
-        pt.frame_tree(moving([0, 1]) + closing, unit="mm", on_mismatch="report")
+        pt.frame_tree(moving([0, 1]) + closing, unit="mm", root="base", on_mismatch="report")
 
 
 def test_inputs_are_not_changed_and_wrong_types_are_refused():
-    p = link(PART, "part", "camera", sd_length=1, sd_deg=1)
+    p = link(PART, "part", "camera", sd_axis_length=1, sd_axis_deg=1)
     before = p["matrix"].copy(), p["covariance"].copy()
     a = pt.frame_lookup(pt.frame_tree([p], unit="m"), of="camera", seen_from="part")
     a["matrix"][:] = 0
@@ -311,3 +311,72 @@ def test_inputs_are_not_changed_and_wrong_types_are_refused():
                  lambda: pt.frame_lookup({}, of="a", seen_from="b"), lambda: pt.frame_tree([p])):
         with pytest.raises(ValueError):
             call()
+
+
+# --- 独立の点検(12/27)で見つかった物 ------------------------------------------------------ #
+def test_a_motion_does_not_depend_on_the_direction_or_the_order_it_was_given_in():
+    """直す前: 台から見た手先で渡すと (500, 150)、逆向きで渡すと (459.6, 106.1)。"""
+    A, B = T([0, 0, 0], [500, 0, 0]), T([0, 0, 90], [500, 300, 0])
+    kw = dict(sd_axis_length=0.1, sd_axis_deg=0.05)
+    there = [link(A, "hand", "base", time=0.0, **kw), link(B, "hand", "base", time=1.0, **kw)]
+    back = [pt.frame_pose(pt._inverse(p["matrix"]), of="base", seen_from="hand", layout="matrix", unit="mm",
+                          time=p["time"], covariance=pt._sample(p, "mm", True)["covariance"],
+                          covariance_axes="seen_from") for p in there]
+    for given in (there, back, [there[0], back[1]], [back[1], there[0]], [back[0], there[1]], there[::-1]):
+        a = pt.frame_lookup(pt.frame_tree(given, unit="mm", root="base"), of="hand", seen_from="base", time=0.5)
+        assert a["matrix"] == pytest.approx(T([0, 0, 45], [500, 150, 0]), abs=1e-9)
+        assert a["covariance"] == pytest.approx(np.diag([0.01] * 3 + [np.radians(0.05) ** 2] * 3), abs=1e-12)
+    far = [link(CAM, "camera", "cart"), link(np.linalg.inv(CAM), "cart", "base")] + back        # 動かない側が先にある
+    assert pt.frame_lookup(pt.frame_tree(far, unit="mm", root="camera"), of="hand", seen_from="base",
+                           time=0.5)["matrix"][:3, 3] == pytest.approx([500, 150, 0])
+
+
+def test_a_moving_frame_needs_the_root():
+    two = [link(np.eye(4), "hand", "base", time=0.0), link(CAM, "hand", "base", time=1.0)]
+    with pytest.raises(ValueError, match="Say root"):
+        pt.frame_tree(two, unit="mm")
+    with pytest.raises(ValueError, match="no frame is called 'world'"):
+        pt.frame_tree(two, unit="mm", root="world")
+    with pytest.raises(ValueError, match="not connected to the root 'table'"):
+        pt.frame_tree(two + [link(CAM, "part", "table")], unit="mm", root="table")
+
+
+def test_the_same_pose_the_other_way_round_is_the_same_pose():
+    rng = np.random.default_rng(0)
+    for _ in range(20):
+        p = link(T(rng.uniform(-80, 80, 3), rng.normal(size=3) * 500), "a", "b", sd_axis_length=0.1, sd_axis_deg=0.05)
+        q = pt.frame_lookup(pt.frame_tree([p], unit="mm"), of="b", seen_from="a")
+        assert len(pt.frame_tree([p, q], unit="mm")["links"]) == 1
+    other = link(p["matrix"], "a", "b", sd_axis_length=0.1001, sd_axis_deg=0.05)
+    with pytest.raises(ValueError, match="different errors"):
+        pt.frame_tree([other, q], unit="mm")
+
+
+def test_the_error_per_axis_can_be_given_back():
+    p = link(CAM, "a", "b", sd_axis_length=1, sd_axis_deg=2)
+    a = pt.frame_lookup(pt.frame_tree([p], unit="mm"), of="a", seen_from="b")
+    assert a["sd_total_length"] == pytest.approx(np.sqrt(3)) and a["sd_axis_length"] == pytest.approx([1, 1, 1])
+    q = link(a["matrix"], "a", "b", sd_axis_length=a["sd_axis_length"], sd_axis_deg=a["sd_axis_deg"])
+    assert q["covariance"] == pytest.approx(p["covariance"])
+
+
+def test_an_interpolation_over_a_gap_is_said():
+    two = [link(np.eye(4), "hand", "base", time=0.0), link(CAM, "hand", "base", time=3600.0)]
+    where = dict(of="hand", seen_from="base")
+    tree = pt.frame_tree(two, unit="mm", root="base")
+    assert "gap of 3600 s" in pt.frame_lookup(tree, time=1800.0, **where)["note"]
+    assert "gap" not in pt.frame_lookup(tree, time=0.0, **where)["note"]
+    limited = pt.frame_tree(two, unit="mm", root="base", max_gap=4000)
+    assert "gap" not in pt.frame_lookup(limited, time=1800.0, **where)["note"]
+
+
+def test_a_loop_that_closes_exactly_is_not_a_disagreement():
+    loop = [link(CAM, "camera", "hand"), link(PART, "part", "camera"), link(CAM @ PART, "part", "hand")]
+    tree = pt.frame_tree(loop, unit="mm", on_mismatch="report")
+    assert tree["mismatches"] == [] and "disagree" not in pt.frame_lookup(tree, of="part", seen_from="hand")["note"]
+
+
+@pytest.mark.parametrize("tol", [float("nan"), -1.0, 5.0])
+def test_a_tolerance_that_checks_nothing_is_refused(tol):
+    with pytest.raises(ValueError, match="rotation_tol"):
+        pt.frame_pose(np.diag([1.5, 1.5, 1.5, 1]), of="a", seen_from="b", layout="matrix", unit="mm", rotation_tol=tol)
