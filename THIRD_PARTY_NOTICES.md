@@ -13,6 +13,13 @@ Fullseye itself is licensed under Apache-2.0; see `LICENSE` and `NOTICE`. This f
 - Licence: BSD-3-Clause
 - Changes: Copied as Studio samples.
 
+### hershey-roman-simplex
+
+- Files: `strokefont.py`
+- Source: The Hershey Fonts were originally created by Dr. A. V. Hershey while working at the U. S. National Bureau of Standards. The format of the font data was originally created by James Hurt, Cognition, Inc., 900 Technology Park Drive, Billerica, MA 01821 (mit-eddie!ci-dandelion!hurt). It may not be converted into the format distributed by the U.S. NTIS. (https://github.com/kamalmostafa/hershey-fonts)
+- Licence: Hershey Fonts terms (any purpose, with acknowledgement)
+- Changes: The 95 printable ASCII glyphs of futural.jhf, without their line numbers and counts, as text in the module. No code of that repository is used.
+
 ### kenney-car-kit
 
 - Files: `studio_assets/sample_3d/kenney/car-kit/License.txt`, `studio_assets/sample_3d/kenney/car-kit/colormap.png`, `studio_assets/sample_3d/kenney/car-kit/cone.obj`, `studio_assets/sample_3d/kenney/car-kit/police.obj`, `studio_assets/sample_3d/kenney/car-kit/sedan.obj`, `studio_assets/sample_3d/kenney/car-kit/suv.obj`, `studio_assets/sample_3d/kenney/car-kit/taxi.obj`, `studio_assets/sample_3d/kenney/car-kit/truck.obj`
