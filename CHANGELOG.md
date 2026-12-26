@@ -51,6 +51,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `volume_object_model_3d_relative_to_plane`: points in the plane count, so a box that stands on the plane has its volume. Ground around the object is left out with a warning. A cloud that crosses the plane gives a warning with the volume cut at the plane; the returned number is still the hull of the points above.
 - `poisson_lite`: for an even grid size the surface was moved by about one voxel along all three axes.
 - `alpha_shape_mesh`: all triangles face outwards now. They were mixed, so the signed volume and shading were wrong.
+- `fill_holes`: two holes that share a corner are both closed. One was left open or closed wrongly.
 
 ### Defaults that changed since 1.3.4
 
