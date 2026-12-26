@@ -38,6 +38,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Text of `ball_detect`: its `radius` is that of the pixels above the threshold, so it moves with the blur; the text says how to use it as a size.
 - `hough_line_trans_dir`: a vote goes to the nearest cell. It went to the cell below, on average half a cell off the angle and distance that the cell stands for.
 - `line_orientation` returns an angle above -90 and up to +90 degrees, whichever end of the line comes first, as its text says. For a line from right to left it returned the direction (up to 180 degrees).
+- `get_region_thickness`: a strip with an odd width was reported one pixel too thick. Up to 3 times slower when the region fills a large picture.
 
 ### Defaults that changed since 1.3.4
 
@@ -75,6 +76,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `find_ncc_model(subpixel="interpolation")`, largest error for a slanted spot | 0.24 px | 0.06 px |
 | `hough_line_trans_dir`, votes more than half a cell from their line | 2137 of 3000 | 0 of 3000 |
 | `line_orientation`, a horizontal line given from right to left | 180 degrees (as pi) | 0 |
+| `get_region_thickness`, strips 1 / 3 / 5 px wide | 2 / 4 / 6 px | 1 / 3 / 5 px |
 
 ## 1.3.4 — 2026-12-26
 
