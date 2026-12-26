@@ -413,6 +413,19 @@ def _lies_in(rings, area) -> bool:
     return bool((_classify(points, [area], "evenodd", slack) >= 0).all())
 
 
+def _near_boxes(shapes, area, inside: bool) -> list:
+    """Places of the polygons whose upright box lies in the box of the area (*inside*) or meets it; only these can be hits."""
+    if not shapes:
+        return []
+    corners = np.concatenate([ring for rings in shapes for ring in rings])
+    count = np.array([sum(len(ring) for ring in rings) for rings in shapes])
+    first = np.cumsum(count) - count
+    low, high = np.minimum.reduceat(corners, first), np.maximum.reduceat(corners, first)
+    top, bottom = area.min(axis=0), area.max(axis=0)
+    near = (low >= top) & (high <= bottom) if inside else (low <= bottom) & (high >= top)
+    return np.flatnonzero(near.all(axis=1)).tolist()
+
+
 def _how(how, op: str) -> bool:
     if how not in ("inside", "touch"):
         raise ValueError(f"{op}: how must be 'inside' or 'touch', got {how!r}")
@@ -451,7 +464,8 @@ def polygon_select_in(polygons_xy, area, how: str = "inside", rule: str = "eveno
     _rule_and_tol(rule, 0.0, op)
     ring = _area_ring(area, op)
     given, shapes = _polygons(polygons_xy, op)
-    hits = [] if ring is None else [i for i, r in enumerate(shapes) if (_lies_in(r, ring) if inside else _touches(r, ring, rule))]
+    hits = [] if ring is None else [i for i in _near_boxes(shapes, ring, inside)
+                                    if (_lies_in(shapes[i], ring) if inside else _touches(shapes[i], ring, rule))]
     return {"found": bool(hits), "indices": hits, "chosen": list(hits), "polygons": [given[i] for i in hits]}
 
 

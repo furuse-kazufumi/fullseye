@@ -7,6 +7,27 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+### Every feature of every region in one table, and the choice by any of them
+
+- New op `object_table(regions, image=..., features=...)`: one row per region, 173 items in the groups basic, shape, moments, gray, color, texture
+  and pattern, for label images, label volumes and lists of regions that may overlap. Every feature of HALCON's `select_shape`,
+  `select_gray`, `select_shape_proto` and `select_shape_std` has a counterpart; `docs/OBJECT_FEATURES.md` compares the definitions, shows
+  the errors against formulas by size, and the times.
+- A value that a region cannot have (the roundness of one pixel) is missing with a reason, never 0 or 1. Without `spacing` the table says that it
+  is in pixels.
+- New op `object_select(regions, "area > 200 and circularity > 0.8")`: ranges, `and` / `or` / `not` / parentheses, steps, the n largest, the most
+  similar to a region, outliers. The numbers of the regions stay, every dropped region has its reason, unknown names are refused with the
+  closest ones. Only what the condition needs is measured.
+- New op `object_items`: name, unit, range and meaning of every item in seven languages. New op `object_suggest`: a condition from good and bad
+  samples, which says how often one as good is found by chance.
+- A million regions of one pixel: the basic items in about 0.3 s, a choice by area and place in 0.6 s, with no more than ten times the memory of
+  the label image.
+- New command `fullseye objects labels.png --where "area > 200" --at x,y --area x,y,w,h --sort=-area --table t.csv --out kept.png`.
+- `polygon_select_in` looks at the boxes of the polygons first: 10,000 polygons in 0.05 s instead of about 1 s. Same answers.
+- Descriptions only: `line_orientation` returns -pi to pi, from the first point to the second (it said half of that), `blob_features` and
+  `vol_region_props` say what their numbers are worth for one or two pixels, `select_shape` and `blob_select` name `object_select` for several
+  features. Example: `examples/object_table_select.py`. Nothing that existed answers differently.
+
 ### A click in a window chooses a region, and the table shows only this one
 
 - New ops `blob_select_at` (label image), `region_select_at` (mask or list of regions) and `polygon_select_at` (polygons or contours):

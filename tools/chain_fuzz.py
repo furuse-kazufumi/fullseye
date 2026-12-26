@@ -9711,6 +9711,8 @@ NONFINITE_BY_CONTRACT = {"esdf", "register_spin", "register_fpfh",
                          "ball_truth",          # "markers_uv" は球の裏側の模様が NaN(docstring どおり)
                          "reproject",           # カメラの後ろ(深度 ≤ 0)の点は NaN(docstring どおり)
                          "kalman_ca",           # "innovation" は観測の無いコマ(z が NaN)で NaN
+                         "object_table",        # 小さすぎて決まらない値は NaN、理由は "missing"(docstring どおり)
+                         "object_items",        # "period" は角度でない項目が NaN(docstring どおり)
                          "ken_truth",           # "radius_px" はカメラの後ろ(深度 ≤ 0)で NaN(docstring どおり)
                          "catch_success_rate",  # "mean_lateral" は 1 回も捕れなければ nan(docstring どおり)
                          "raster_wipe_area",    # "path" は一筆ごとの区切りが NaN の行(docstring どおり。溢れは別に ValueError)

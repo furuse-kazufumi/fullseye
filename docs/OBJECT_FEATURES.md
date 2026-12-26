@@ -1,0 +1,541 @@
+# Features of regions: what is measured, how well, and how fast
+
+`fullseye.object_table(regions, image=..., features=...)` measures every region of a label image, a label volume or a list of
+regions that may overlap. `object_select(regions, "area > 200 and circularity > 0.8")` keeps those that satisfy a condition on any
+of the items. `object_items()` lists the items with unit, range and meaning in seven languages; `object_suggest(regions, good, bad)`
+proposes a condition from samples. On the command line:
+
+    fullseye objects labels.png --where "area > 200 and circularity > 0.8" --sort=-area --table kept.csv
+    fullseye objects labels.png --at 120,80
+    fullseye objects mask.png --image photo.png --features "basic gray"
+
+Conditions know ranges (`area in [100, 500]`, `not in`), `and`, `or`, `not`, parentheses, steps (`area > 50 then top(circularity, 3)`: the
+three best among those left; `area > 50 and top(circularity, 3)`: those of the three best of all that are also large), samples
+(`nearest(7, 5, area, major)`, `like(7, 10%, area)` with the number of a region) and outliers (`not outlier(area, 5)`).
+
+## Next to the features of HALCON
+
+The names and formulas were read in the public reference of HALCON 25.05 (the page is linked at each feature). Fullseye was not run against
+HALCON, so this table compares definitions, not numbers or speed. Every feature of `select_shape`, `select_gray`,
+`select_shape_proto` and `select_shape_std` has a counterpart. "same" means: the same formula on pixel centres.
+
+### [`select_shape`](https://www.mvtec.com/doc/halcon/2505/en/select_shape.html)
+
+| HALCON | here | |
+|---|---|---|
+| `area` | `area` | same |
+| `row` | `row` | same |
+| `column` | `col` | same |
+| `width` | `width` | same |
+| `height` | `height` | same |
+| [`ratio`](https://www.mvtec.com/doc/halcon/2505/en/height_width_ratio.html) | `ratio` | same |
+| `row1` | `bbox_r0` | same |
+| `column1` | `bbox_c0` | same |
+| `row2` | `bbox_r1` | ours is the first row outside, 1 more |
+| `column2` | `bbox_c1` | ours is the first column outside, 1 more |
+| [`circularity`](https://www.mvtec.com/doc/halcon/2505/en/circularity.html) | `circularity_farthest` | our `circularity` is 4 pi area / perimeter^2 |
+| [`compactness`](https://www.mvtec.com/doc/halcon/2505/en/compactness.html) | `compactness` | same |
+| [`contlength`](https://www.mvtec.com/doc/halcon/2505/en/contlength.html) | `contlength` | same |
+| [`convexity`](https://www.mvtec.com/doc/halcon/2505/en/convexity.html) | `solidity` | the hull is counted in pixels |
+| [`rectangularity`](https://www.mvtec.com/doc/halcon/2505/en/rectangularity.html) | `rectangularity` | same quantity, own search for the best rectangle; values may differ a little |
+| [`ra`](https://www.mvtec.com/doc/halcon/2505/en/elliptic_axis.html) | `ra` | same |
+| [`rb`](https://www.mvtec.com/doc/halcon/2505/en/elliptic_axis.html) | `rb` | same |
+| [`phi`](https://www.mvtec.com/doc/halcon/2505/en/elliptic_axis.html) | `phi` | not defined for a region that is equally wide in every direction |
+| [`anisometry`](https://www.mvtec.com/doc/halcon/2505/en/eccentricity.html) | `anisometry` | same |
+| [`bulkiness`](https://www.mvtec.com/doc/halcon/2505/en/eccentricity.html) | `bulkiness` | same |
+| [`struct_factor`](https://www.mvtec.com/doc/halcon/2505/en/eccentricity.html) | `struct_factor` | same |
+| [`outer_radius`](https://www.mvtec.com/doc/halcon/2505/en/smallest_circle.html) | `outer_radius` | same |
+| [`inner_radius`](https://www.mvtec.com/doc/halcon/2505/en/inner_circle.html) | `inner_radius` | to the edge of the pixels outside, not to their centres |
+| [`inner_width`](https://www.mvtec.com/doc/halcon/2505/en/inner_rectangle1.html) | `inner_width` | same |
+| [`inner_height`](https://www.mvtec.com/doc/halcon/2505/en/inner_rectangle1.html) | `inner_height` | same |
+| [`dist_mean`](https://www.mvtec.com/doc/halcon/2505/en/roundness.html) | `dist_mean` | same |
+| [`dist_deviation`](https://www.mvtec.com/doc/halcon/2505/en/roundness.html) | `dist_deviation` | same |
+| [`roundness`](https://www.mvtec.com/doc/halcon/2505/en/roundness.html) | `roundness` | same |
+| [`num_sides`](https://www.mvtec.com/doc/halcon/2505/en/roundness.html) | `num_sides` | same |
+| [`connect_num`](https://www.mvtec.com/doc/halcon/2505/en/connect_and_holes.html) | `connect_num` | same |
+| [`holes_num`](https://www.mvtec.com/doc/halcon/2505/en/connect_and_holes.html) | `holes` | same |
+| [`area_holes`](https://www.mvtec.com/doc/halcon/2505/en/area_holes.html) | `area_holes` | same |
+| [`max_diameter`](https://www.mvtec.com/doc/halcon/2505/en/diameter_region.html) | `max_diameter` | same |
+| [`orientation`](https://www.mvtec.com/doc/halcon/2505/en/orientation_region.html) | `orientation` | same |
+| [`euler_number`](https://www.mvtec.com/doc/halcon/2505/en/euler_number.html) | `euler_number` | same |
+| [`rect2_phi`](https://www.mvtec.com/doc/halcon/2505/en/smallest_rectangle2.html) | `rect2_phi` | same |
+| [`rect2_len1`](https://www.mvtec.com/doc/halcon/2505/en/smallest_rectangle2.html) | `rect2_len1` | same |
+| [`rect2_len2`](https://www.mvtec.com/doc/halcon/2505/en/smallest_rectangle2.html) | `rect2_len2` | same |
+| [`moments_m11`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_2nd.html) | `moments_m11` | same |
+| [`moments_m20`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_2nd.html) | `moments_m20` | same |
+| [`moments_m02`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_2nd.html) | `moments_m02` | same |
+| [`moments_ia`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_2nd.html) | `moments_ia` | same |
+| [`moments_ib`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_2nd.html) | `moments_ib` | same |
+| [`moments_m11_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_2nd_invar.html) | `moments_m11_invar` | same |
+| [`moments_m20_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_2nd_invar.html) | `moments_m20_invar` | same |
+| [`moments_m02_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_2nd_invar.html) | `moments_m02_invar` | same |
+| [`moments_phi1`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_2nd_rel_invar.html) | `moments_phi1` | same |
+| [`moments_phi2`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_2nd_rel_invar.html) | `moments_phi2` | same |
+| [`moments_m21`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd.html) | `moments_m21` | same |
+| [`moments_m12`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd.html) | `moments_m12` | same |
+| [`moments_m03`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd.html) | `moments_m03` | same |
+| [`moments_m30`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd.html) | `moments_m30` | same |
+| [`moments_m21_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd_invar.html) | `moments_m21_invar` | same |
+| [`moments_m12_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd_invar.html) | `moments_m12_invar` | same |
+| [`moments_m03_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd_invar.html) | `moments_m03_invar` | same |
+| [`moments_m30_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd_invar.html) | `moments_m30_invar` | same |
+| [`moments_i1`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_central.html) | `moments_i1` | same |
+| [`moments_i2`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_central.html) | `moments_i2` | same |
+| [`moments_i3`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_central.html) | `moments_i3` | same |
+| [`moments_i4`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_central.html) | `moments_i4` | same |
+| [`moments_psi1`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_central_invar.html) | `moments_psi1` | same |
+| [`moments_psi2`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_central_invar.html) | `moments_psi2` | same |
+| [`moments_psi3`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_central_invar.html) | `moments_psi3` | same |
+| [`moments_psi4`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_central_invar.html) | `moments_psi4` | same |
+
+### [`select_gray`](https://www.mvtec.com/doc/halcon/2505/en/select_gray.html)
+
+| HALCON | here | |
+|---|---|---|
+| `min` | `min_gray` | same |
+| `max` | `max_gray` | same |
+| [`area`](https://www.mvtec.com/doc/halcon/2505/en/area_center_gray.html) | `sum_gray` | same |
+| [`row`](https://www.mvtec.com/doc/halcon/2505/en/area_center_gray.html) | `row_gray` | same |
+| [`column`](https://www.mvtec.com/doc/halcon/2505/en/area_center_gray.html) | `col_gray` | same |
+| [`ra`](https://www.mvtec.com/doc/halcon/2505/en/elliptic_axis_gray.html) | `ra_gray` | same |
+| [`rb`](https://www.mvtec.com/doc/halcon/2505/en/elliptic_axis_gray.html) | `rb_gray` | same |
+| [`phi`](https://www.mvtec.com/doc/halcon/2505/en/elliptic_axis_gray.html) | `phi_gray` | same |
+| `median` | `median_gray` | same |
+| [`mean`](https://www.mvtec.com/doc/halcon/2505/en/intensity.html) | `mean_gray` | same |
+| [`deviation`](https://www.mvtec.com/doc/halcon/2505/en/intensity.html) | `deviation_gray` | same |
+| [`plane_deviation`](https://www.mvtec.com/doc/halcon/2505/en/plane_deviation.html) | `plane_deviation` | same |
+| [`anisotropy`](https://www.mvtec.com/doc/halcon/2505/en/entropy_gray.html) | `anisotropy_gray` | without the minus sign |
+| [`entropy`](https://www.mvtec.com/doc/halcon/2505/en/entropy_gray.html) | `entropy_gray` | same |
+| [`fuzzy_entropy`](https://www.mvtec.com/doc/halcon/2505/en/fuzzy_entropy.html) | `fuzzy_entropy` | same |
+| [`fuzzy_perimeter`](https://www.mvtec.com/doc/halcon/2505/en/fuzzy_perimeter.html) | `fuzzy_perimeter` | same |
+| `moments_row` | `moments_row_gray` | same |
+| `moments_column` | `moments_col_gray` | same |
+| [`alpha`](https://www.mvtec.com/doc/halcon/2505/en/moments_gray_plane.html) | `alpha_gray` | same |
+| [`beta`](https://www.mvtec.com/doc/halcon/2505/en/moments_gray_plane.html) | `beta_gray` | same |
+
+### [`select_shape_proto`](https://www.mvtec.com/doc/halcon/2505/en/select_shape_proto.html)
+
+| HALCON | here | |
+|---|---|---|
+| `distance_dilate` | `pattern_distance_max` | same |
+| `distance_contour` | `pattern_distance` | same |
+| `distance_center` | `pattern_distance_center` | same |
+| `covers` | `pattern_covers` | a share, not percent |
+| `fits` | `pattern_fits` | same |
+| `overlaps_abs` | `pattern_overlap` | same |
+| `overlaps_rel` | `pattern_overlap_share` | a share, not percent |
+
+### [`select_shape_std`](https://www.mvtec.com/doc/halcon/2505/en/select_shape_std.html)
+
+| HALCON | here | |
+|---|---|---|
+| `max_area` | `area` | `top(area, 1)` |
+| `rectangle1` | `extent` | `extent > 0.7` |
+| `rectangle2` | `rect_fill` | `rect_fill > 0.7` |
+| [`rectangularity`](https://www.mvtec.com/doc/halcon/2505/en/rectangularity.html) | `rectangularity` | same quantity, own search for the best rectangle; values may differ a little |
+
+What is only here: the condition language above, regions that overlap and volumes in the same call, the reason for every dropped region, a missing
+value where a region is too small, colour and texture items, percentiles, and units.
+
+## All items
+
+"from" is the number of pixels from which a value is given at all. Below it the column holds `nan` and `missing` says why.
+
+| item | group | dimensions | unit | from | meaning |
+|---|---|---|---|---|---|
+| `area` | basic | 2 | {L}^2 | 1 | number of pixels times the area of one |
+| `row` | basic | 2 | px | 1 | mean row of the pixels |
+| `col` | basic | 2 | px | 1 | mean column of the pixels |
+| `bbox_r0` | basic | 2 | px | 1 | first row |
+| `bbox_c0` | basic | 2 | px | 1 | first column |
+| `bbox_r1` | basic | 2 | px | 1 | row after the last one (HALCON's row2 is this minus 1) |
+| `bbox_c1` | basic | 2 | px | 1 | column after the last one (HALCON's column2 is this minus 1) |
+| `width` | basic | 2 | {L} | 1 | columns from the first to the last |
+| `height` | basic | 2 | {L} | 1 | rows from the first to the last |
+| `touches_border` | basic | 2, 3 | yes/no | 1 | touches the edge of the picture, so it may be cut off |
+| `voxel_count` | basic | 3 | count | 1 | number of voxels |
+| `volume` | basic | 3 | {L}^3 | 1 | number of voxels times the volume of one |
+| `z` | basic | 3 | voxel | 1 | mean slice (first index) |
+| `y` | basic | 3 | voxel | 1 | mean row (second index) |
+| `x` | basic | 3 | voxel | 1 | mean column (third index) |
+| `bbox_z0` | basic | 3 | voxel | 1 | first slice |
+| `bbox_z1` | basic | 3 | voxel | 1 | slice after the last one |
+| `bbox_y0` | basic | 3 | voxel | 1 | first row |
+| `bbox_y1` | basic | 3 | voxel | 1 | row after the last one |
+| `bbox_x0` | basic | 3 | voxel | 1 | first column |
+| `bbox_x1` | basic | 3 | voxel | 1 | column after the last one |
+| `size_z` | basic | 3 | {L} | 1 | size of the box across the slices |
+| `size_y` | basic | 3 | {L} | 1 | size of the box along the rows' index |
+| `size_x` | basic | 3 | {L} | 1 | size of the box along the columns' index |
+| `perimeter` | shape | 2 | {L} | 3 | length of the outline with holes, Crofton formula in 4 directions |
+| `circularity` | shape | 2 | - | 9 | 4 pi area / perimeter^2, at most 1: 1 for a disc, pi/4 for a square |
+| `circularity_farthest` | shape | 2 | - | 9 | area / (pi max^2), max = distance from the centre to the farthest pixel; at most 1 (HALCON circularity) |
+| `contlength` | shape | 2 | {L} | 3 | outer outline through the centres of the border pixels, steps of 1 and sqrt(2); no holes |
+| `compactness` | shape | 2 | - | 9 | contlength^2 / (4 pi area), at least 1: 1 for a disc |
+| `solidity` | shape | 2 | - | 3 | area / area of the convex hull: 1 without dents and holes |
+| `extent` | shape | 2 | - | 3 | area / area of the upright box |
+| `ratio` | shape | 2 | - | 3 | height / width of the upright box |
+| `rectangularity` | shape | 2 | - | 9 | 1 - difference to the rectangle of equal moments / its area; along the axes or along the smallest rectangle, the better one |
+| `roundness` | shape | 2 | - | 9 | 1 - dist_deviation / dist_mean: 1 when all border pixels are equally far from the centre |
+| `dist_mean` | shape | 2 | {L} | 3 | mean distance of the border pixels from the centre |
+| `dist_deviation` | shape | 2 | {L} | 3 | standard deviation of these distances |
+| `num_sides` | shape | 2 | - | 9 | number of sides if it is a regular polygon: 1.4111 (dist_mean / dist_deviation)^0.4724 |
+| `equiv_diameter` | shape | 2 | {L} | 1 | diameter of the disc of equal area |
+| `major` | shape | 2 | {L} | 3 | long axis (whole length) of the ellipse of equal moments, pixels as squares |
+| `minor` | shape | 2 | {L} | 3 | short axis (whole length) of the ellipse of equal moments, pixels as squares |
+| `elongation` | shape | 2, 3 | - | 3 | how much longer than wide: 2-D major / minor; 3-D ratio of the spreads along the first two axes |
+| `eccentricity` | shape | 2 | - | 3 | sqrt(1 - (minor / major)^2): 0 for a disc, near 1 for a line |
+| `angle_deg` | shape | 2 | deg | 3 | direction of the long axis from the column axis, clockwise on the screen; repeats after 180 |
+| `angle` | shape | 2 | rad | 3 | angle_deg in radians, the same as angle of blob_features |
+| `ra` | shape | 2 | {L} | 3 | half the long axis of the ellipse of equal moments, pixels as points |
+| `rb` | shape | 2 | {L} | 3 | half the short axis of the ellipse of equal moments, pixels as points |
+| `phi` | shape | 2 | rad | 3 | direction of the long axis, counter-clockwise on the screen; repeats after pi |
+| `orientation` | shape | 2 | rad | 3 | phi turned towards the end that is farther from the centre, so that head and tail differ |
+| `anisometry` | shape | 2 | - | 3 | ra / rb |
+| `bulkiness` | shape | 2 | - | 3 | pi ra rb / area: 1 for an ellipse, larger with dents and holes |
+| `struct_factor` | shape | 2 | - | 3 | anisometry * bulkiness - 1 |
+| `feret_max` | shape | 2 | {L} | 3 | largest distance between two parallel lines that hold the region, pixels as squares |
+| `feret_min` | shape | 2 | {L} | 3 | smallest distance between two parallel lines that hold the region: the slot it passes through |
+| `max_diameter` | shape | 2 | {L} | 1 | largest distance between the centres of two pixels |
+| `rect_length` | shape | 2 | {L} | 3 | long side of the smallest rectangle at any angle |
+| `rect_width` | shape | 2 | {L} | 3 | short side of the smallest rectangle at any angle |
+| `rect_angle_deg` | shape | 2 | deg | 3 | direction of its long side, clockwise on the screen; repeats after 180 |
+| `rect_row` | shape | 2 | px | 1 | row of the centre of the smallest rectangle |
+| `rect_col` | shape | 2 | px | 1 | column of the centre of the smallest rectangle |
+| `rect_fill` | shape | 2 | - | 3 | area / area of the smallest rectangle at any angle |
+| `rect2_len1` | shape | 2 | {L} | 1 | half the long side of the smallest rectangle round the pixel centres |
+| `rect2_len2` | shape | 2 | {L} | 1 | half the short side of the smallest rectangle round the pixel centres |
+| `rect2_phi` | shape | 2 | rad | 3 | direction of its long side, counter-clockwise on the screen; repeats after pi |
+| `outer_radius` | shape | 2 | {L} | 1 | radius of the smallest circle round the pixel centres, plus half a pixel |
+| `outer_row` | shape | 2 | px | 1 | row of the centre of this circle |
+| `outer_col` | shape | 2 | px | 1 | column of the centre of this circle |
+| `inner_radius` | shape | 2 | {L} | 1 | distance from the deepest pixel to the nearest pixel outside, minus half a pixel: the largest circle inside |
+| `inner_row` | shape | 2 | px | 1 | row of the centre of this circle |
+| `inner_col` | shape | 2 | px | 1 | column of the centre of this circle |
+| `inner_width` | shape | 2 | {L} | 1 | width of the largest upright rectangle inside |
+| `inner_height` | shape | 2 | {L} | 1 | height of the largest upright rectangle inside |
+| `thickness_mean` | shape | 2 | {L} | 3 | mean thickness across the long axis |
+| `thickness_max` | shape | 2 | {L} | 3 | largest thickness across the long axis |
+| `holes` | shape | 2 | count | 1 | number of holes |
+| `area_holes` | shape | 2 | {L}^2 | 1 | area of the holes |
+| `connect_num` | shape | 2, 3 | count | 1 | number of separate pieces, corners connect |
+| `euler_number` | shape | 2, 3 | count | 1 | pieces minus holes; in 3-D pieces minus tunnels plus cavities |
+| `box_fill` | shape | 3 | - | 8 | voxels / voxels of the upright box |
+| `equivalent_diameter` | shape | 3 | {L} | 1 | diameter of the ball of equal volume |
+| `surface_area_crofton` | shape | 3 | {L}^2 | 8 | surface with cavities, Crofton formula in 13 directions |
+| `sphericity_crofton` | shape | 3 | - | 27 | surface of the ball of equal volume / surface: 1 for a ball; a small body can pass 1, because its surface is estimated too small |
+| `axis1` | shape | 3 | {L} | 4 | longest axis (whole length) of the ellipsoid of equal moments |
+| `axis2` | shape | 3 | {L} | 4 | middle axis of this ellipsoid |
+| `axis3` | shape | 3 | {L} | 4 | shortest axis of this ellipsoid |
+| `axis1_z` | shape | 3 | - | 4 | z part of the unit vector along the longest axis (its largest part is positive) |
+| `axis1_y` | shape | 3 | - | 4 | y part of this vector |
+| `axis1_x` | shape | 3 | - | 4 | x part of this vector |
+| `axis3_z` | shape | 3 | - | 4 | z part of the unit vector along the shortest axis (the normal of a plate) |
+| `axis3_y` | shape | 3 | - | 4 | y part of this vector |
+| `axis3_x` | shape | 3 | - | 4 | x part of this vector |
+| `linearity` | shape | 3 | - | 4 | (l1 - l2) / l1 of the variances along the axes: near 1 for a rod |
+| `planarity` | shape | 3 | - | 4 | (l2 - l3) / l1: near 1 for a plate |
+| `isotropy` | shape | 3 | - | 4 | l3 / l1: 1 for a ball or a cube |
+| `form` | shape | 3 | text | 8 | round, long, flat or blade, after Zingg: axis2 / axis1 and axis3 / axis2 against 2/3 |
+| `cavities` | shape | 3 | count | 1 | number of closed cavities inside |
+| `tunnels` | shape | 3 | count | 1 | number of holes that go through (a ring has 1) |
+| `moments_m11` | moments | 2 | px^2 | 3 | sum over the pixel centres of (row - row_c) (col - col_c) |
+| `moments_m20` | moments | 2 | px^2 | 3 | sum over the pixel centres of (row - row_c)^2 |
+| `moments_m02` | moments | 2 | px^2 | 3 | sum over the pixel centres of (col - col_c)^2 |
+| `moments_ia` | moments | 2 | px^2 | 3 | larger eigenvalue of the matrix of moments_m20, m11, m02 |
+| `moments_ib` | moments | 2 | px^2 | 3 | smaller eigenvalue of the matrix of moments_m20, m11, m02 |
+| `moments_m21` | moments | 2 | px^3 | 3 | sum over the pixel centres of (row - row_c)^2 (col - col_c) |
+| `moments_m12` | moments | 2 | px^3 | 3 | sum over the pixel centres of (row - row_c) (col - col_c)^2 |
+| `moments_m03` | moments | 2 | px^3 | 3 | sum over the pixel centres of (col - col_c)^3 |
+| `moments_m30` | moments | 2 | px^3 | 3 | sum over the pixel centres of (row - row_c)^3 |
+| `moments_m11_invar` | moments | 2 | - | 3 | moments_m11 / area^2 (area in pixels) |
+| `moments_m20_invar` | moments | 2 | - | 3 | moments_m20 / area^2 (area in pixels) |
+| `moments_m02_invar` | moments | 2 | - | 3 | moments_m02 / area^2 (area in pixels) |
+| `moments_m21_invar` | moments | 2 | - | 3 | moments_m21 / area^3 (area in pixels) |
+| `moments_m12_invar` | moments | 2 | - | 3 | moments_m12 / area^3 (area in pixels) |
+| `moments_m03_invar` | moments | 2 | - | 3 | moments_m03 / area^3 (area in pixels) |
+| `moments_m30_invar` | moments | 2 | - | 3 | moments_m30 / area^3 (area in pixels) |
+| `moments_phi1` | moments | 2 | - | 3 | (m20 + m02) / area^2 |
+| `moments_phi2` | moments | 2 | - | 3 | ((m20 - m02)^2 + 4 m11^2) / area^4 |
+| `moments_i1` | moments | 2 | px^4 | 3 | affine moment invariant I1 of Flusser and Suk, not scaled |
+| `moments_i2` | moments | 2 | px^12 | 3 | affine moment invariant I2 of Flusser and Suk, not scaled |
+| `moments_i3` | moments | 2 | px^8 | 3 | affine moment invariant I3 of Flusser and Suk, not scaled |
+| `moments_i4` | moments | 2 | px^12 | 3 | affine moment invariant I4 of Flusser and Suk, not scaled |
+| `moments_psi1` | moments | 2 | - | 3 | moments_i1 / area^4: the same for any stretched, sheared or turned copy |
+| `moments_psi2` | moments | 2 | - | 3 | moments_i2 / area^10: the same for any stretched, sheared or turned copy |
+| `moments_psi3` | moments | 2 | - | 3 | moments_i3 / area^7: the same for any stretched, sheared or turned copy |
+| `moments_psi4` | moments | 2 | - | 3 | moments_i4 / area^11: the same for any stretched, sheared or turned copy |
+| `hu1` | moments | 2 | - | 3 | invariant number 1 of Hu: the same when moved, turned or scaled |
+| `hu2` | moments | 2 | - | 3 | invariant number 2 of Hu: the same when moved, turned or scaled |
+| `hu3` | moments | 2 | - | 3 | invariant number 3 of Hu: the same when moved, turned or scaled |
+| `hu4` | moments | 2 | - | 3 | invariant number 4 of Hu: the same when moved, turned or scaled |
+| `hu5` | moments | 2 | - | 3 | invariant number 5 of Hu: the same when moved, turned or scaled |
+| `hu6` | moments | 2 | - | 3 | invariant number 6 of Hu: the same when moved, turned or scaled |
+| `hu7` | moments | 2 | - | 3 | invariant number 7 of Hu: the same when moved, turned or scaled |
+| `mean_gray` | gray | 2, 3 | grey value | 1 | mean grey value |
+| `deviation_gray` | gray | 2, 3 | grey value | 2 | standard deviation of the grey values |
+| `min_gray` | gray | 2, 3 | grey value | 1 | smallest grey value |
+| `max_gray` | gray | 2, 3 | grey value | 1 | largest grey value |
+| `sum_gray` | gray | 2, 3 | grey value | 1 | sum of the grey values |
+| `p05_gray` | gray | 2, 3 | grey value | 20 | 5 % of the pixels are darker |
+| `p25_gray` | gray | 2, 3 | grey value | 4 | 25 % of the pixels are darker |
+| `median_gray` | gray | 2, 3 | grey value | 1 | half of the pixels are darker |
+| `p75_gray` | gray | 2, 3 | grey value | 4 | 75 % of the pixels are darker |
+| `p95_gray` | gray | 2, 3 | grey value | 20 | 95 % of the pixels are darker |
+| `entropy_gray` | gray | 2, 3 | bit | 2 | entropy of the histogram with 256 levels: 0 when all are equal |
+| `anisotropy_gray` | gray | 2, 3 | - | 2 | share of the entropy that comes from the darker half of the pixels (HALCON prints it with a minus sign) |
+| `fuzzy_entropy` | gray | 2 | - | 1 | how undecided the pixels are between black and white: 0 for black or white, 1 for mid grey |
+| `fuzzy_perimeter` | gray | 2 | - | 2 | sum of the steps between neighbouring pixels on the same black to white scale |
+| `row_gray` | gray | 2 | px | 1 | row of the centre of gravity with the grey values as weights |
+| `col_gray` | gray | 2 | px | 1 | column of the centre of gravity with the grey values as weights |
+| `ra_gray` | gray | 2 | {L} | 3 | ra with the grey values as weights |
+| `rb_gray` | gray | 2 | {L} | 3 | rb with the grey values as weights |
+| `phi_gray` | gray | 2 | rad | 3 | phi with the grey values as weights |
+| `alpha_gray` | gray | 2 | grey value/px | 4 | slope of the fitted grey plane down the rows, per pixel |
+| `beta_gray` | gray | 2 | grey value/px | 4 | slope of the fitted grey plane along the columns to the right, per pixel |
+| `plane_deviation` | gray | 2 | grey value | 4 | standard deviation from the fitted grey plane: a slow shading does not count |
+| `moments_row_gray` | gray | 2 | grey value/px | 3 | sum of (row - centre)(value - mean) / area^2 |
+| `moments_col_gray` | gray | 2 | grey value/px | 3 | sum of (column - centre)(value - mean) / area^2 |
+| `mean_r` | color | 2, 3 | colour value | 1 | mean of red |
+| `mean_g` | color | 2, 3 | colour value | 1 | mean of green |
+| `mean_b` | color | 2, 3 | colour value | 1 | mean of blue |
+| `deviation_r` | color | 2, 3 | colour value | 2 | standard deviation of red |
+| `deviation_g` | color | 2, 3 | colour value | 2 | standard deviation of green |
+| `deviation_b` | color | 2, 3 | colour value | 2 | standard deviation of blue |
+| `hue` | color | 2, 3 | deg | 1 | hue of the summed colour: 0 red, 120 green, 240 blue; repeats after 360 |
+| `hue_spread` | color | 2, 3 | - | 2 | 0 when all pixels have one hue, 1 when the hues cancel out |
+| `saturation` | color | 2, 3 | - | 1 | mean of (largest - smallest colour) / largest: 0 for grey |
+| `texture_energy` | texture | 2 | - | 9 | sum of the squared shares of the pairs of neighbouring grey levels (8 levels, 4 directions): 1 for one flat grey |
+| `texture_contrast` | texture | 2 | - | 9 | mean squared difference of neighbouring grey levels |
+| `texture_correlation` | texture | 2 | - | 9 | correlation of neighbouring grey levels |
+| `texture_homogeneity` | texture | 2 | - | 9 | mean of 1 / (1 + difference) of neighbouring grey levels: 1 when neighbours are equal |
+| `pattern_distance_center` | pattern | 2 | {L} | 1 | distance between the centres of the region and of the sample |
+| `pattern_distance` | pattern | 2 | {L} | 1 | smallest distance between the border pixels of the two |
+| `pattern_distance_max` | pattern | 2 | {L} | 1 | the same with a diagonal step counted as 1 (maximum norm) |
+| `pattern_overlap` | pattern | 2 | {L}^2 | 1 | area common to the region and the sample |
+| `pattern_overlap_share` | pattern | 2 | - | 1 | this area / area of the region (HALCON gives percent) |
+| `pattern_fits` | pattern | 2 | yes/no | 1 | the sample can be moved, without turning, so that it lies inside |
+| `pattern_covers` | pattern | 2 | - | 1 | share of the region that the moved sample can reach (opening; HALCON gives percent) |
+
+Angles: `angle_deg` and `angle` turn clockwise on the screen (rows grow downwards); `phi`, `rect2_phi` and `orientation` turn counter-clockwise as in
+HALCON. All but `orientation` describe an axis and repeat after half a turn; `angle_wrap(t["angle_deg"], ref=90, period=180)` brings them around
+another reference.
+
+## Very small regions
+
+A region of one pixel has an area, a place and a box, but no roundness, no direction and no hull worth the name. `object_table` gives `nan` with the
+reason. The older functions keep their answers, which look like measurements and are none:
+
+| region | function | answer |
+|---|---|---|
+| 1 pixel | `blob_features` | perimeter 2.68, major = minor 1.15, angle 0, eccentricity 0, circularity 1, extent 1, solidity 1 |
+| 2 pixels | `blob_features` | perimeter 4.58, major 2.31, minor 1.15, circularity 1, solidity 1 |
+| 1 voxel | `vol_region_props` | surface area 1.73, sphericity 2.79 |
+
+## How far from the truth
+
+Shapes drawn on the pixel grid at 40 random places and turns for each size; the table shows the **largest** error of the 40 against the formula.
+`python tools/object_item_errors.py` repeats it. How to read it:
+
+- Below about 8 pixels across, shape items are off by 5 to 30 %, some by more. Compare such regions with each other, not with a formula.
+- `perimeter` of straight-edged shapes at an unlucky angle stays 5 % off however large they are (four directions are counted), and `circularity` of
+  a turned rectangle therefore 11 to 14 %.
+- `contlength` and `compactness` count steps along the pixels; on round shapes they end up to 5 % and 10 % too long, also at large sizes. The 0 %
+  of `compactness` on small discs only comes from its lower limit of 1.
+- `inner_radius`, `feret_*`, `rect_*` are off by up to half a pixel on either side: divide 1 by the width to know what to expect.
+
+### Disc, diameter d
+
+| item | d = 3 | d = 5 | d = 8 | d = 12 | d = 20 | d = 40 | d = 100 |
+|---|---|---|---|---|---|---|---|
+| `area` | 43.4 % | 8.3 % | 6.5 % | 2.7 % | 1.6 % | 0.7 % | 0.2 % |
+| `perimeter` | 31.3 % | 5.5 % | 4.5 % | 1.4 % | 1.8 % | 0.5 % | 0.2 % |
+| `circularity` | no value | 2.3 % | 4.4 % | 2.9 % | 3.5 % | 1.2 % | 0.4 % |
+| `circularity_farthest` | no value | 0.0 % | 3.7 % | 2.2 % | 1.9 % | 1.0 % | 0.3 % |
+| `compactness` | no value | 0.0 % | 0.0 % | 0.0 % | 5.7 % | 7.9 % | 9.8 % |
+| `solidity` | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % |
+| `roundness` | no value | 15.1 % | 9.0 % | 5.8 % | 3.4 % | 1.6 % | 0.6 % |
+| `major` | 23.0 % | 7.9 % | 5.8 % | 2.4 % | 1.2 % | 0.5 % | 0.1 % |
+| `minor` | 23.0 % | 11.6 % | 7.0 % | 3.4 % | 2.3 % | 0.5 % | 0.1 % |
+| `elongation` | 50.0 % | 21.8 % | 12.2 % | 6.0 % | 3.6 % | 0.8 % | 0.2 % |
+| `anisometry` | 63.3 % | 23.2 % | 12.5 % | 6.1 % | 3.6 % | 0.8 % | 0.2 % |
+| `bulkiness` | 21.5 % | 3.1 % | 1.0 % | 0.3 % | 0.1 % | 0.0 % | 0.0 % |
+| `outer_radius` | 27.6 % | 16.2 % | 12.1 % | 8.2 % | 4.9 % | 2.5 % | 1.0 % |
+| `inner_radius` | 66.7 % | 40.0 % | 22.4 % | 14.1 % | 10.7 % | 5.4 % | 2.2 % |
+| `feret_max` | 41.4 % | 16.6 % | 15.2 % | 8.7 % | 6.3 % | 3.4 % | 1.4 % |
+| `feret_min` | 33.3 % | 20.0 % | 12.5 % | 0.0 % | 5.0 % | 0.0 % | 0.0 % |
+| `max_diameter` | 52.9 % | 10.6 % | 9.0 % | 2.8 % | 1.4 % | 0.4 % | 0.1 % |
+| `equiv_diameter` | 24.8 % | 4.3 % | 3.3 % | 1.4 % | 0.8 % | 0.3 % | 0.1 % |
+| `dist_mean` | 52.9 % | 22.7 % | 14.8 % | 9.0 % | 5.4 % | 2.6 % | 1.0 % |
+| `contlength` | 57.6 % | 18.3 % | 10.5 % | 3.5 % | 2.3 % | 3.6 % | 4.8 % |
+| `ra` | 33.3 % | 5.4 % | 4.8 % | 2.0 % | 1.1 % | 0.4 % | 0.1 % |
+| `rb` | 33.3 % | 14.6 % | 8.1 % | 3.8 % | 2.5 % | 0.5 % | 0.1 % |
+| `inner_width` | 41.4 % | 41.4 % | 23.7 % | 17.9 % | 6.1 % | 2.5 % | 1.8 % |
+| `moments_phi1` | 21.5 % | 3.1 % | 1.0 % | 0.3 % | 0.1 % | 0.0 % | 0.0 % |
+| `moments_psi1` | 38.3 % | 6.1 % | 2.0 % | 0.5 % | 0.2 % | 0.0 % | 0.0 % |
+
+### Ellipse d x d/2
+
+| item | d = 4 | d = 6 | d = 10 | d = 16 | d = 30 | d = 60 | d = 120 |
+|---|---|---|---|---|---|---|---|
+| `area` | 27.3 % | 15.1 % | 7.0 % | 3.5 % | 1.9 % | 0.7 % | 0.2 % |
+| `perimeter` | 19.3 % | 10.9 % | 5.6 % | 4.1 % | 1.6 % | 0.8 % | 0.5 % |
+| `circularity` | no value | 11.9 % | 6.3 % | 5.2 % | 2.3 % | 1.1 % | 0.9 % |
+| `circularity_farthest` | no value | 74.7 % | 28.1 % | 17.8 % | 5.5 % | 2.9 % | 1.0 % |
+| `solidity` | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % |
+| `major` | 24.6 % | 11.4 % | 7.1 % | 3.0 % | 1.1 % | 0.4 % | 0.2 % |
+| `minor` | 22.1 % | 14.2 % | 8.0 % | 3.4 % | 1.5 % | 0.5 % | 0.2 % |
+| `elongation` | 40.5 % | 21.6 % | 8.2 % | 5.4 % | 2.5 % | 0.6 % | 0.3 % |
+| `eccentricity` | 13.9 % | 7.3 % | 3.2 % | 2.0 % | 0.9 % | 0.2 % | 0.1 % |
+| `ra` | 22.5 % | 11.8 % | 6.5 % | 3.3 % | 1.1 % | 0.4 % | 0.2 % |
+| `rb` | 32.7 % | 16.8 % | 6.5 % | 3.8 % | 1.2 % | 0.5 % | 0.1 % |
+| `anisometry` | 80.0 % | 31.9 % | 9.2 % | 5.4 % | 2.3 % | 0.6 % | 0.2 % |
+| `bulkiness` | 14.5 % | 4.9 % | 1.5 % | 0.4 % | 0.1 % | 0.0 % | 0.0 % |
+| `struct_factor` | 107.9 % | 62.1 % | 17.1 % | 11.1 % | 4.7 % | 1.1 % | 0.5 % |
+| `outer_radius` | 19.1 % | 14.6 % | 4.9 % | 4.1 % | 2.8 % | 1.4 % | 0.8 % |
+| `inner_radius` | 50.0 % | 39.1 % | 30.6 % | 12.5 % | 5.1 % | 4.2 % | 1.8 % |
+| `feret_max` | 25.0 % | 17.9 % | 8.2 % | 6.4 % | 4.1 % | 2.0 % | 1.1 % |
+| `feret_min` | 41.4 % | 34.2 % | 22.0 % | 14.9 % | 8.4 % | 4.0 % | 2.1 % |
+| `max_diameter` | 44.1 % | 31.3 % | 14.6 % | 9.0 % | 3.1 % | 1.6 % | 0.7 % |
+| `angle_deg` | 26.5 deg | 10.8 deg | 5.4 deg | 2.1 deg | 1.0 deg | 0.2 deg | 0.1 deg |
+| `moments_phi1` | 32.6 % | 19.9 % | 5.5 % | 3.4 % | 1.4 % | 0.3 % | 0.1 % |
+| `moments_psi1` | 26.9 % | 9.6 % | 2.9 % | 0.8 % | 0.2 % | 0.0 % | 0.0 % |
+
+### Rectangle d x d/2, turned
+
+| item | d = 4 | d = 6 | d = 10 | d = 16 | d = 30 | d = 60 | d = 120 |
+|---|---|---|---|---|---|---|---|
+| `area` | 25.0 % | 27.8 % | 6.0 % | 7.8 % | 1.8 % | 0.8 % | 0.1 % |
+| `perimeter` | 23.7 % | 16.3 % | 10.0 % | 7.5 % | 6.4 % | 5.4 % | 5.3 % |
+| `circularity` | no value | 29.9 % | 20.9 % | 16.9 % | 14.2 % | 11.7 % | 11.5 % |
+| `solidity` | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % |
+| `rectangularity` | no value | 12.4 % | 6.4 % | 4.1 % | 1.6 % | 0.8 % | 0.1 % |
+| `rect_fill` | 47.5 % | 37.6 % | 28.8 % | 20.5 % | 12.2 % | 6.6 % | 3.4 % |
+| `circularity_farthest` | no value | 60.7 % | 28.9 % | 16.8 % | 8.6 % | 4.6 % | 2.4 % |
+| `rect_length` | 26.5 % | 20.2 % | 13.7 % | 8.3 % | 4.6 % | 2.4 % | 1.2 % |
+| `rect_width` | 56.5 % | 66.7 % | 27.3 % | 17.5 % | 9.2 % | 4.7 % | 2.3 % |
+| `rect_angle_deg` | no value | 35.1 deg | 10.3 deg | 5.3 deg | 3.4 deg | 0.6 deg | 0.5 deg |
+| `angle_deg` | 20.2 deg | 15.2 deg | 4.3 deg | 4.9 deg | 1.4 deg | 0.7 deg | 0.2 deg |
+| `feret_max` | 14.0 % | 16.4 % | 9.2 % | 4.4 % | 3.3 % | 1.4 % | 0.8 % |
+| `feret_min` | 56.5 % | 41.4 % | 26.5 % | 17.3 % | 9.2 % | 4.6 % | 2.3 % |
+| `outer_radius` | 14.4 % | 10.4 % | 7.7 % | 3.2 % | 2.1 % | 1.0 % | 0.7 % |
+| `inner_radius` | 50.0 % | 39.1 % | 6.9 % | 12.5 % | 5.1 % | 4.2 % | 1.7 % |
+| `elongation` | 40.5 % | 21.0 % | 5.2 % | 5.1 % | 1.0 % | 1.0 % | 0.3 % |
+| `anisometry` | 80.0 % | 19.1 % | 3.9 % | 4.5 % | 0.8 % | 1.1 % | 0.3 % |
+| `bulkiness` | 18.4 % | 7.0 % | 2.6 % | 1.5 % | 0.5 % | 0.1 % | 0.0 % |
+| `thickness_max` | 51.2 % | 41.4 % | 19.3 % | 12.8 % | 7.5 % | 3.9 % | 1.7 % |
+| `moments_psi1` | 33.3 % | 13.6 % | 5.3 % | 3.0 % | 1.0 % | 0.3 % | 0.1 % |
+
+### Ring d, hole d/2
+
+| item | d = 6 | d = 10 | d = 16 | d = 30 | d = 60 | d = 120 |
+|---|---|---|---|---|---|---|
+| `area` | 32.0 % | 8.3 % | 3.5 % | 1.3 % | 0.4 % | 0.2 % |
+| `perimeter` | 8.4 % | 2.2 % | 3.5 % | 0.5 % | 1.1 % | 0.1 % |
+| `contlength` | 16.9 % | 6.7 % | 3.3 % | 3.2 % | 4.1 % | 4.8 % |
+| `solidity` | 16.7 % | 4.0 % | 2.0 % | 0.8 % | 0.2 % | 0.1 % |
+| `circularity_farthest` | 33.3 % | 7.9 % | 5.9 % | 2.2 % | 0.5 % | 0.2 % |
+| `holes` | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| `area_holes` | 43.4 % | 8.3 % | 6.5 % | 2.1 % | 0.8 % | 0.4 % |
+| `euler_number` | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| `inner_radius` | 33.3 % | 26.9 % | 13.2 % | 3.4 % | 0.0 % | 1.8 % |
+| `outer_radius` | 14.3 % | 9.3 % | 6.1 % | 3.3 % | 1.7 % | 0.8 % |
+| `bulkiness` | 24.0 % | 7.0 % | 3.1 % | 1.2 % | 0.4 % | 0.1 % |
+
+### L-shape d
+
+| item | d = 4 | d = 6 | d = 10 | d = 16 | d = 30 | d = 60 | d = 120 |
+|---|---|---|---|---|---|---|---|
+| `area` | 16.7 % | 18.5 % | 4.0 % | 3.1 % | 0.7 % | 0.3 % | 0.1 % |
+| `perimeter` | 21.1 % | 14.5 % | 9.6 % | 7.8 % | 6.6 % | 5.6 % | 5.2 % |
+| `solidity` | 16.7 % | 13.1 % | 10.8 % | 5.6 % | 2.8 % | 1.5 % | 0.8 % |
+| `holes` | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| `feret_max` | 13.2 % | 10.2 % | 5.7 % | 6.3 % | 2.0 % | 1.3 % | 0.6 % |
+
+### Ball, diameter d
+
+| item | d = 3 | d = 5 | d = 8 | d = 12 | d = 20 | d = 40 |
+|---|---|---|---|---|---|---|
+| `volume` | 43.4 % | 10.0 % | 5.3 % | 1.8 % | 0.8 % | 0.1 % |
+| `surface_area_crofton` | 41.7 % | 6.7 % | 5.6 % | 1.7 % | 0.9 % | 0.3 % |
+| `sphericity_crofton` | no value | 3.9 % | 2.2 % | 0.9 % | 0.8 % | 0.2 % |
+| `axis1` | 29.1 % | 10.1 % | 4.4 % | 2.2 % | 1.2 % | 0.2 % |
+| `axis2` | 17.6 % | 8.0 % | 3.5 % | 1.3 % | 0.4 % | 0.1 % |
+| `axis3` | 20.7 % | 8.3 % | 2.4 % | 2.1 % | 0.4 % | 0.2 % |
+| `equivalent_diameter` | 17.3 % | 3.2 % | 1.8 % | 0.6 % | 0.3 % | 0.0 % |
+| `isotropy` | 66.7 % | 32.3 % | 12.4 % | 8.4 % | 3.1 % | 0.6 % |
+
+### Ellipsoid d x 2d/3 x d/2
+
+| item | d = 5 | d = 8 | d = 12 | d = 20 | d = 40 |
+|---|---|---|---|---|---|
+| `volume` | 14.6 % | 7.1 % | 2.8 % | 1.2 % | 0.3 % |
+| `surface_area_crofton` | 15.3 % | 9.2 % | 3.4 % | 1.5 % | 0.5 % |
+| `sphericity_crofton` | no value | 6.1 % | 2.3 % | 1.1 % | 0.4 % |
+| `axis1` | 11.1 % | 6.2 % | 2.2 % | 1.5 % | 0.2 % |
+| `axis2` | 18.0 % | 7.8 % | 3.7 % | 1.4 % | 0.2 % |
+| `axis3` | 23.7 % | 11.0 % | 5.3 % | 1.5 % | 0.4 % |
+| `elongation` | 13.6 % | 8.5 % | 3.8 % | 1.4 % | 0.2 % |
+| `linearity` | 25.3 % | 15.5 % | 6.5 % | 2.1 % | 0.3 % |
+| `planarity` | 88.1 % | 29.2 % | 18.8 % | 5.6 % | 1.6 % |
+| `isotropy` | 51.3 % | 28.1 % | 10.1 % | 4.2 % | 0.8 % |
+
+### Box d x d/2 x d/2, turned
+
+| item | d = 5 | d = 8 | d = 12 | d = 20 | d = 40 |
+|---|---|---|---|---|---|
+| `volume` | 13.6 % | 7.8 % | 2.8 % | 0.5 % | 0.8 % |
+| `surface_area_crofton` | 27.7 % | 19.3 % | 10.9 % | 9.2 % | 5.0 % |
+| `sphericity_crofton` | 27.5 % | 20.2 % | 11.4 % | 9.9 % | 5.3 % |
+| `elongation` | 12.9 % | 5.6 % | 3.1 % | 1.6 % | 1.1 % |
+| `axis1` | 9.5 % | 6.2 % | 2.6 % | 0.4 % | 0.2 % |
+| `axis2` | 18.8 % | 7.3 % | 4.1 % | 2.0 % | 1.2 % |
+| `axis3` | 10.8 % | 4.3 % | 2.0 % | 1.0 % | 0.3 % |
+
+## How fast
+
+One run on one Windows PC (`python tools/bench_object_table.py` repeats it; expect other numbers elsewhere). scikit-image's column asks `regionprops_table` for ten
+properties and ours for the same ten; OpenCV's `connectedComponentsWithStats` also finds the regions in that time and is faster for area, box and centre.
+
+| regions | picture | OpenCV: area, box, centre (labels it too) | ours: the same | scikit-image: 10 properties | ours: the same |
+|---|---|---|---|---|---|
+| 101 | 130 x 130 | 0.0001 s | 0.0012 s | 0.08 s | 0.004 s |
+| 10226 | 1300 x 1300 | 0.0071 s | 0.0170 s | 6.17 s | 0.104 s |
+| 102105 | 4110 x 4110 | 0.0712 s | 0.1868 s | 60.42 s | 1.251 s |
+
+| items | 10226 grains | 1,000,000 single pixels |
+|---|---|---|
+| `area` `row` `col` `bbox_r0` `bbox_c0` `bbox_r1` `bbox_c1` `width` `height` `ratio` `extent` `touches_border` `equiv_diameter` | 0.016 s | 0.32 s |
+| `perimeter` `circularity` | 0.029 s | 0.32 s |
+| `contlength` `compactness` | 0.042 s | 0.37 s |
+| `holes` `area_holes` `connect_num` `euler_number` | 0.039 s | 0.31 s |
+| `major` `minor` `elongation` `angle` `angle_deg` `eccentricity` `ra` `rb` `phi` `anisometry` `bulkiness` `struct_factor` | 0.020 s | 0.51 s |
+| `solidity` `circularity_farthest` `max_diameter` `feret_max` `orientation` | 0.065 s | 0.84 s |
+| `feret_min` `rect_length` `rect_width` `rect_angle_deg` `rect_row` `rect_col` `rect_fill` `rect2_len1` `rect2_len2` `rect2_phi` | 0.069 s | 0.98 s |
+| `outer_radius` `outer_row` `outer_col` | 0.063 s | 0.40 s |
+| `dist_mean` `dist_deviation` `roundness` `num_sides` | 0.060 s | 0.45 s |
+| `inner_radius` `inner_row` `inner_col` | 0.086 s | 0.76 s |
+| `rectangularity` | 0.117 s | 2.14 s |
+| `inner_width` `inner_height` | 2.877 s | 0.27 s |
+| `thickness_mean` `thickness_max` | 2.948 s | 2.06 s |
+| `moments_m11` `moments_m20` `moments_m02` `moments_ia` `moments_ib` `moments_m21` `moments_m12` `moments_m03` `moments_m30` `moments_m11_invar` `moments_m20_invar` `moments_m02_invar` `moments_m21_invar` `moments_m12_invar` `moments_m03_invar` `moments_m30_invar` `moments_phi1` `moments_phi2` `moments_i1` `moments_i2` `moments_i3` `moments_i4` `moments_psi1` `moments_psi2` `moments_psi3` `moments_psi4` `hu1` `hu2` `hu3` `hu4` `hu5` `hu6` `hu7` | 0.029 s | 1.09 s |
+| `mean_gray` `deviation_gray` `min_gray` `max_gray` `sum_gray` | 0.040 s | 0.29 s |
+| `p05_gray` `p25_gray` `median_gray` `p75_gray` `p95_gray` | 0.084 s | 0.58 s |
+| `entropy_gray` `anisotropy_gray` | 0.061 s | 0.37 s |
+| `fuzzy_entropy` `fuzzy_perimeter` | 0.083 s | 0.41 s |
+| `row_gray` `col_gray` `ra_gray` `rb_gray` `phi_gray` `alpha_gray` `beta_gray` `plane_deviation` `moments_row_gray` `moments_col_gray` | 0.068 s | 0.68 s |
+| `texture_energy` `texture_contrast` `texture_correlation` `texture_homogeneity` | 0.212 s | 0.90 s |
+| `mean_r` `mean_g` `mean_b` `deviation_r` `deviation_g` `deviation_b` | 0.049 s | 0.35 s |
+| `hue` `saturation` `hue_spread` | 0.064 s | 0.35 s |
+| `pattern_distance_center` `pattern_overlap` `pattern_overlap_share` | 0.027 s | 0.32 s |
+| `pattern_distance` `pattern_distance_max` | 0.139 s | 0.56 s |
+| `pattern_fits` `pattern_covers` | 0.402 s | 2.05 s |
+
+- 1,000,000 single pixels, basic: 0.28 s, extra memory 8.7 x the label image
+- 1,000,000 single pixels, basic and shape: 3.70 s, extra memory 48.5 x the label image
+- 1,000,000 single pixels, basic, sorted by row: 0.33 s, extra memory 8.7 x the label image
+- 1,000,000 single pixels, select area and place: 0.57 s, extra memory 9.2 x the label image
+- 1,000,000 single pixels, select by roundness (no value in any): 0.34 s, extra memory 5.9 x the label image
+
+`inner_width`, `inner_height`, `thickness_*`, `pattern_fits` and `pattern_covers` go region by region and are only computed when named; when that will take
+more than ten seconds a warning says so.

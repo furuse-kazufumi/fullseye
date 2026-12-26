@@ -5129,13 +5129,13 @@
    "hi": "केवल सबसे बड़े क्षेत्रफल वाला connected region रखता है। HALCON के ``select_shape_std`` (Select regions of a given shape.) के समकक्ष है।"
   },
   "2d/select_shape": {
-   "fp": "b70ceffa1d50",
-   "en": "Removes connected components (foreground is 8-connected) whose area is below a threshold (``16+a*200`` pixels) -- i.e., removes small noise-like regions. HALCON's ``select_shape`` (Choose regions with the aid of shape features.) is a general-purpose operator that can filter by any shape feature such as area, circularity, or convexity, but here it is fixed to a single area-based cutoff (an approximation).",
-   "zh": "去除面积低于阈值（``16+a*200`` 像素）的连通成分（前景为 8 连通）（去除类似噪声的小区域）。HALCON 的 ``select_shape``（Choose regions with the aid of shape features.）是可以用面积、圆形度、凸性等任意形状特征进行筛选的通用算子，但这里固定为按面积截断这一种（近似）。",
-   "tw": "去除面積低於閾值（``16+a*200`` 像素）的連通成分（前景為 8 連通）（去除類似雜訊的小區域）。HALCON 的 ``select_shape``（Choose regions with the aid of shape features.）是可用面積、圓形度、凸性等任意形狀特徵篩選的通用運算子，但這裡固定為以面積截斷這一種（近似）。",
-   "ko": "면적이 임계값(``16+a*200`` 픽셀) 미만인 연결 성분(전경은 8 연결)을 제거한다(작은 노이즈성 영역 제거). HALCON의 ``select_shape``(Choose regions with the aid of shape features.)는 면적, 원형도, 볼록성 등 임의의 형상 특징으로 선별할 수 있는 범용 연산자지만, 여기서는 면적 기준의 컷오프 한 종류로 고정되어 있다(근사).",
-   "de": "Entfernt zusammenhängende Komponenten (Vordergrund 8-zusammenhängend), deren Fläche unter einem Schwellenwert (``16+a*200`` Pixel) liegt (Entfernung kleiner, rauschartiger Regionen). HALCONs ``select_shape`` (Choose regions with the aid of shape features.) ist ein universeller Operator, der nach beliebigen Formmerkmalen wie Fläche, Rundheit oder Konvexität filtern kann, hier jedoch fest auf einen einzigen flächenbasierten Grenzwert festgelegt ist (eine Approximation).",
-   "hi": "Threshold (``16+a*200`` pixels) से कम क्षेत्रफल वाले connected components (foreground 8-connected है) हटाता है (छोटे noise जैसे regions हटाना)। HALCON का ``select_shape`` (Choose regions with the aid of shape features.) क्षेत्रफल, circularity, convexity जैसे किसी भी shape feature से छाँट सकने वाला सामान्य operator है, लेकिन यहाँ केवल 1 प्रकार, क्षेत्रफल से कटौती, तय है (सन्निकटन)।"
+   "fp": "314b32480ac6",
+   "en": "Chooses by one lower limit of the area only. To choose by any number of features such as area, roundness and grey value, with and / or, use ``object_select``. Removes connected components (foreground is 8-connected) whose area is below a threshold (``16+a*200`` pixels) -- i.e., removes small noise-like regions. HALCON's ``select_shape`` (Choose regions with the aid of shape features.) is a general-purpose operator that can filter by any shape feature such as area, circularity, or convexity, but here it is fixed to a single area-based cutoff (an approximation).",
+   "zh": "只按面积的一个下限进行选择。要用 and / or 按面积、圆度、灰度等任意多个特征选择，请使用 ``object_select``。去除面积低于阈值（``16+a*200`` 像素）的连通成分（前景为 8 连通）（去除类似噪声的小区域）。HALCON 的 ``select_shape``（Choose regions with the aid of shape features.）是可以用面积、圆形度、凸性等任意形状特征进行筛选的通用算子，但这里固定为按面积截断这一种（近似）。",
+   "tw": "只按面積的一個下限進行選擇。要用 and / or 按面積、圓度、灰度等任意多個特徵選擇，請使用 ``object_select``。去除面積低於閾值（``16+a*200`` 像素）的連通成分（前景為 8 連通）（去除類似雜訊的小區域）。HALCON 的 ``select_shape``（Choose regions with the aid of shape features.）是可用面積、圓形度、凸性等任意形狀特徵篩選的通用運算子，但這裡固定為以面積截斷這一種（近似）。",
+   "ko": "면적의 하한 하나로만 고르는 op이다. 면적·둥근 정도·밝기 등 여러 항목을 and / or 로 묶어 고르려면 ``object_select``를 쓴다. 면적이 임계값(``16+a*200`` 픽셀) 미만인 연결 성분(전경은 8 연결)을 제거한다(작은 노이즈성 영역 제거). HALCON의 ``select_shape``(Choose regions with the aid of shape features.)는 면적, 원형도, 볼록성 등 임의의 형상 특징으로 선별할 수 있는 범용 연산자지만, 여기서는 면적 기준의 컷오프 한 종류로 고정되어 있다(근사).",
+   "de": "Wählt nur nach einer Untergrenze der Fläche. Für beliebig viele Merkmale wie Fläche, Rundheit und Grauwert, verknüpft mit and / or, dient ``object_select``. Entfernt zusammenhängende Komponenten (Vordergrund 8-zusammenhängend), deren Fläche unter einem Schwellenwert (``16+a*200`` Pixel) liegt (Entfernung kleiner, rauschartiger Regionen). HALCONs ``select_shape`` (Choose regions with the aid of shape features.) ist ein universeller Operator, der nach beliebigen Formmerkmalen wie Fläche, Rundheit oder Konvexität filtern kann, hier jedoch fest auf einen einzigen flächenbasierten Grenzwert festgelegt ist (eine Approximation).",
+   "hi": "केवल क्षेत्रफल की एक निचली सीमा से चुनता है। क्षेत्रफल, गोलाई, gray value जैसे कितने भी features को and / or से जोड़कर चुनने के लिए ``object_select`` का उपयोग करें। Threshold (``16+a*200`` pixels) से कम क्षेत्रफल वाले connected components (foreground 8-connected है) हटाता है (छोटे noise जैसे regions हटाना)। HALCON का ``select_shape`` (Choose regions with the aid of shape features.) क्षेत्रफल, circularity, convexity जैसे किसी भी shape feature से छाँट सकने वाला सामान्य operator है, लेकिन यहाँ केवल 1 प्रकार, क्षेत्रफल से कटौती, तय है (सन्निकटन)।"
   },
   "2d/select_shape_std": {
    "fp": "4d03241b3b8f",
@@ -34021,6 +34021,42 @@
    "ko": "이미지를 화면의 창에 표시하여 사람에게 보여 주고 같은 이미지를 그대로 반환합니다(결과 보기, PNG 열어 보기).",
    "de": "Zeigt ein Bild in einem Fenster auf dem Bildschirm und gibt dasselbe Bild unverändert weiter (Ergebnis ansehen, PNG öffnen).",
    "hi": "चित्र को स्क्रीन की विंडो में व्यक्ति को दिखाता है और वही चित्र बिना बदले लौटाता है (परिणाम देखना, PNG खोलकर देखना)।"
+  },
+  "blob/object_table": {
+   "fp": "1bbe7aaf3760",
+   "ja": "画像や立体の全部の領域を測る: 1 行に 1 領域、1 列に 1 項目、面積からテクスチャまで。",
+   "zh": "测量图像或体数据中的每个区域：每行一个区域，每列一个项目，从面积到纹理。",
+   "tw": "測量影像或體資料中的每個區域：每列一個區域，每欄一個項目，從面積到紋理。",
+   "ko": "영상이나 볼륨의 모든 영역을 잰다: 한 행에 영역 하나, 한 열에 항목 하나, 면적부터 텍스처까지.",
+   "de": "Misst jede Region eines Bildes oder Volumens: eine Zeile je Region, eine Spalte je Merkmal, von der Fläche bis zur Textur.",
+   "hi": "चित्र या volume के हर region को मापता है: हर पंक्ति में एक region, हर स्तंभ में एक मद, क्षेत्रफल से texture तक।"
+  },
+  "blob/object_select": {
+   "fp": "e0d9bfe2b06d",
+   "ja": "どの特徴量の条件でも領域を選んで残す。例: ``\"area > 200 and circularity > 0.8\"``。",
+   "zh": "保留满足任意特征条件的区域，例如 ``\"area > 200 and circularity > 0.8\"``。",
+   "tw": "保留滿足任意特徵條件的區域，例如 ``\"area > 200 and circularity > 0.8\"``。",
+   "ko": "어떤 특징의 조건이든 만족하는 영역을 남긴다. 예: ``\"area > 200 and circularity > 0.8\"``.",
+   "de": "Behält die Regionen, die eine Bedingung an beliebige Merkmale erfüllen, etwa ``\"area > 200 and circularity > 0.8\"``.",
+   "hi": "उन regions को रखता है जो किसी भी feature की शर्त पूरी करते हैं, जैसे ``\"area > 200 and circularity > 0.8\"``।"
+  },
+  "blob/object_suggest": {
+   "fp": "bb5e92fdb6b8",
+   "ja": "良品の見本を残し不良品の見本を落とす、:func:`object_select` の条件の案を出す。",
+   "zh": "为 :func:`object_select` 提出一个保留良品样本、去除不良品样本的条件。",
+   "tw": "為 :func:`object_select` 提出一個保留良品樣本、去除不良品樣本的條件。",
+   "ko": "좋은 견본은 남기고 나쁜 견본은 버리는 :func:`object_select` 의 조건을 제안한다.",
+   "de": "Schlägt eine Bedingung für :func:`object_select` vor, die die guten Muster behält und die schlechten verwirft.",
+   "hi": ":func:`object_select` के लिए ऐसी शर्त सुझाता है जो अच्छे नमूनों को रखे और खराब नमूनों को हटाए।"
+  },
+  "blob/object_items": {
+   "fp": "e4ee5b9ab0a5",
+   "ja": ":func:`object_table` が測る項目の辞書: それぞれの意味、単位、範囲、値が出る最小の大きさ。",
+   "zh": ":func:`object_table` 所测量项目的词典：每一项的含义、单位、范围和给出数值的最小尺寸。",
+   "tw": ":func:`object_table` 所測量項目的詞典：每一項的意義、單位、範圍和給出數值的最小尺寸。",
+   "ko": ":func:`object_table` 이 재는 항목의 사전: 각 항목의 뜻, 단위, 범위, 값이 나오는 가장 작은 크기.",
+   "de": "Das Wörterbuch der Merkmale, die :func:`object_table` misst: Bedeutung, Einheit, Bereich und kleinste Größe für jedes.",
+   "hi": ":func:`object_table` द्वारा मापे जाने वाले मदों का शब्दकोश: हर एक का अर्थ, इकाई, सीमा और सबसे छोटा आकार।"
   },
   "blob/blob_select_at": {
    "fp": "27cfa7531301",

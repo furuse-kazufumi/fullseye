@@ -260,12 +260,17 @@ def intersection_segment_circle(seg, center, radius):
 
 # ── 直線特徴 ─────────────────────────────────────────────────────────────────── #
 def line_orientation(r1, c1, r2, c2):
-    """線分の向き(ラジアン、-pi/2..pi/2、line_orientation)。"""
+    """点 1 から点 2 への向き(ラジアン、-pi..pi。列の軸が 0、行の増える向き = 画面の下が正 = 画面で時計回り)。
+
+    点の順を入れ替えると半回転(pi)変わる。裏表の無い線の向き(``[-pi/2, pi/2)``、順に依らない)が要る時は
+    ``angle_wrap(line_orientation(r1, c1, r2, c2), period=math.pi, unit="rad")``。度なら
+    ``angle_wrap(math.degrees(...), period=180)``。HALCON の ``line_orientation`` は裏表の無い角を返す。
+    """
     return float(np.arctan2(r2 - r1, c2 - c1))
 
 
 def line_position(r1, c1, r2, c2):
-    """線分の中点・長さ・向き(line_position)。"""
+    """線分の中点・長さ・向き(line_position)。``phi`` は :func:`line_orientation` と同じ、点 1 から点 2 への向き(-pi..pi)。"""
     return {"row": (r1 + r2) / 2, "column": (c1 + c2) / 2,
             "length": float(np.hypot(r2 - r1, c2 - c1)),
             "phi": line_orientation(r1, c1, r2, c2)}

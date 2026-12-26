@@ -565,6 +565,9 @@ def _optics_builders():
         "polygon_select_at": lambda pool, rng: ([[np.array([(0.0, 0.0), (4.0, 0.0), (4.0, 4.0)]), np.array([(4.1, 1.6), (5.0, 1.6), (5.0, 3.0), (4.1, 3.0)])]], {"x": 4.2, "y": 1.0}),
         "points_in_polygon": lambda pool, rng: ([np.array([(3.0, 1.0), (4.2, 1.0), (9.0, 9.0)]), np.array([(0.0, 0.0), (4.0, 0.0), (4.0, 4.0)])], {}),
         "angle_wrap": lambda pool, rng: ([np.linspace(-180.0, 540.0, 1441)], {}),
+        "object_table": lambda pool, rng: ([_grains()], {}),
+        "object_select": lambda pool, rng: ([_grains(), "area > 27.5"], {"reasons": 2}),
+        "object_suggest": lambda pool, rng: ([_grains(), [1, 2], [3, 4]], {"features": "area width height"}),
         "blob_select_in": lambda pool, rng: ([np.eye(8, dtype=np.int32) * 3, (0, 0, 8, 8)], {}),
         "region_select_in": lambda pool, rng: ([np.eye(8, dtype=bool), (0, 0, 8, 8)], {}),
         "polygon_select_in": lambda pool, rng: ([np.array([(0.0, 0.0), (4.0, 0.0), (4.0, 4.0)]), (0, 0, 5, 5)], {}),
@@ -1561,6 +1564,14 @@ def _symbol_builders():
         "ocr_read_trials": lambda pool, rng: (["LOT42", "defocus_px", [1.0, 9.0, 14.0]],
                                               {"model": model(), "trials": 2}),
     }
+
+
+def _grains():
+    """Four rectangles that no single one of width and height tells apart (1 and 2 against 3 and 4)."""
+    m = np.zeros((40, 40), np.int32)
+    for k, (h, w) in enumerate(((5, 5), (6, 6), (3, 9), (9, 3)), 1):
+        m[10 * k - 9:10 * k - 9 + h, 5 * k:5 * k + w] = k
+    return m
 
 
 def _spots(diagonal=False):

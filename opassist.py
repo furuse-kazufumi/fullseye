@@ -175,6 +175,7 @@ _CHOICE_LITERAL = {
     ("polygon_select_in", "rule"): ("evenodd", "winding"),
     ("polygon_select_in", "how"): ("inside", "touch"),
     ("blob_select_in", "how"): ("inside", "touch"),
+    ("object_items", "lang"): ("en", "ja", "zh", "tw", "ko", "de", "hi"),
     ("region_select_in", "how"): ("inside", "touch"),
     ("angle_wrap", "unit"): ("deg", "rad"),
     ("fresnel_dielectric", "polarization"): ("unpolarized", "s", "p"),

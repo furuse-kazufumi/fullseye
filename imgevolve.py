@@ -1161,6 +1161,9 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     sub.add_parser("windows", add_help=False, parents=[windows_parser()],
                    help="the windows of this conversation: list, place, front, tile, zoom, copy, save, rename, close")
 
+    from fullseye.objectcmd import add_parser as add_objects
+    add_objects(sub)
+
     p = sub.add_parser("run", help="run a saved pipeline (JSON or ops string) via FullseyeEngine")
     p.add_argument("pipeline", help="a pipeline .json (Studio 'Save pipeline') or a comma-separated ops string")
     p.add_argument("inp", nargs="?", default=None, help="input image (omit with --describe / --to-python)")

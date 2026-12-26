@@ -2101,6 +2101,7 @@ SEED: list[tuple] = [
     ("select_shape_std", "region", REG, REG, "region_trans", {"kind": "select_largest"},
      '連結成分のうち最大の面積を持つものだけを残す(``_largest_label`` で\n選択、前景は 8 連結)。HALCON の ``select_shape_std``（Select regions of a given shape.）\nは ``max_area`` を含む複数の標準基準を選べる演算子だが、ここでは\n「面積最大」1 種類に固定している(近似)。\n\n``a``, ``b`` は未使用。複数領域が同面積の場合は ``argmax`` の実装依存で\nどれか 1 つが選ばれる。'),
     ("select_shape", "region", REG, REG, "region_trans", {"kind": "remove_small"},
+     '面積の下限 1 つだけで選ぶ op。面積・丸さ・濃さなど何項目でも and / or で選ぶなら ``object_select``。'
      '面積が閾値(``16+a*200`` 画素)未満の連結成分(前景は 8 連結)を除去する(小さなノイズ状\n領域の除去)。HALCON の ``select_shape``（Choose regions with the aid of\nshape features.）は面積・円形度・凸性など任意の形状特徴で選別できる\n汎用演算子だが、ここでは面積による足切り 1 種類に固定している(近似)。\n\n``a`` が面積の下限しきい値を振る。``b`` は未使用。'),
     ("distance_transform", "region", REG, IMG, "region_trans", {"kind": "dist_transform"},
      'ユークリッド距離変換(``ndimage.distance_transform_edt``)を最大値で\n正規化した画像。各前景画素について最も近い背景画素までの距離を表す ――\n(背景が無ければ一様 1.0 = どこも最遠)\n値が大きいほど領域の「奥」にある画素。出力は ``region`` ではなく\n``image`` 型になる点に注意。HALCON の ``distance_transform``（Compute the\ndistance transformation of a region.）に相当。\n\n``a``, ``b`` は未使用。'),
