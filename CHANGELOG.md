@@ -27,6 +27,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `blob_seeds`, `h=3`, a side peak 1 above its saddle: seeds | 2 | 1 |
 | `blob_seeds`, `h=2`, 100 random pairs of touching discs: pairs with a wrong number of seeds | 40 | 0 |
 | `blob_split`, two equal discs of radius 28 at a distance of 52: areas | 2284 / 2569 | 2437 / 2416 |
+| `lines_gauss` with `b >= 0.75`: largest distance of a point from a straight line 2 to 5 pixels wide | 6.0 px (bright line), 4.0 px (dark line) | 0.13 px |
+| the same, bright line 80.8 px long and 2 px wide: number of lines, total length | 2, 183.1 px | 1, 80.8 px |
 
 ### Shapes of one picture: recognise, redraw, annotate and draw
 
@@ -77,6 +79,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Refused inputs and chains end the command line in one line instead of a traceback. The unit of a parameter such as
   `mm_per_px` is shown as mm/px. The texts of `separate_touching` (volumes only) and `get_region_thickness` (1 px too large for
   an odd width) say so.
+
+### `lines_gauss`, centre-line mode (`b >= 0.75`): the points lie on the line
+
+- Points at the ends of a line could lie several pixels beside it, and a bright line came back as the two flanks next
+  to it. Dark and bright lines are now both traced along their centre. Points without a line centre and pieces of fewer
+  than 5 points are left out, so pictures with much texture give fewer and shorter lines.
+- The strength threshold `a` is shared by dark and bright lines, relative to the strongest of either kind.
+- The default mode (`b = 0.5`) gives the same answer as before.
 
 ## 1.3.4 — 2026-12-26
 
