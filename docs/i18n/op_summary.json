@@ -8324,13 +8324,13 @@
    "hi": "Reconstruction द्वारा opening (SimpleITK ``OpeningByReconstruction``)। सामान्य grayscale opening (erosion → dilation) के विपरीत, erosion के बाद का dilation mask वाले reconstruction से करता है, इसलिए बचे हुए regions के contour को बिगाड़े बिना केवल छोटे चमकीले उभार हटा सकता है।"
   },
   "2d/xsitk_signed_maurer_dist": {
-   "fp": "a8794da9c60c",
-   "en": "The signed distance map (SimpleITK ``SignedMaurerDistanceMap``) compressed into [0,1] using tanh. Represents the distance from the boundary of a binary region (both inside and outside) as an image of continuous values where positions closer to the boundary move further from 0.5.",
-   "zh": "将符号距离图（SimpleITK ``SignedMaurerDistanceMap``）用tanh压缩到[0,1]所得的结果。将二值区域边界的距离（内侧、外侧皆含）表示为连续值图像，越靠近边界的位置越偏离0.5。",
-   "tw": "將符號距離圖（SimpleITK ``SignedMaurerDistanceMap``）用tanh壓縮到[0,1]所得的結果。將二值區域邊界的距離（內側、外側皆含）表示為連續值影像，越靠近邊界的位置越偏離0.5。",
-   "ko": "부호 있는 거리 맵(SimpleITK ``SignedMaurerDistanceMap``)을 tanh로 [0,1]에 눌러 담은 것. 이진 영역 경계로부터의 거리(안쪽/바깥쪽 모두)를, 경계에 가까울수록 0.5에서 멀어지는 연속값 이미지로 나타낸다.",
-   "de": "Die vorzeichenbehaftete Distanzkarte (SimpleITK ``SignedMaurerDistanceMap``), mittels tanh auf [0,1] komprimiert. Stellt den Abstand zur Grenze eines binären Bereichs (sowohl innen als auch außen) als Bild kontinuierlicher Werte dar, bei dem Positionen näher an der Grenze weiter von 0,5 entfernt sind.",
-   "hi": "Signed distance map (SimpleITK ``SignedMaurerDistanceMap``) को tanh से [0,1] में दबाया गया रूप। Binary region की सीमा से दूरी (अंदर/बाहर दोनों) को ऐसी continuous image के रूप में दर्शाता है जिसमें सीमा से दूर जाते हुए मान 0.5 से दूर होता है।"
+   "fp": "7c11c3a1704f",
+   "en": "The signed distance map (SimpleITK ``SignedMaurerDistanceMap``) compressed into [0,1] using tanh. Represents the distance from the boundary of a binary region (both inside and outside) as an image of continuous values that is 0.5 on the boundary and moves away from 0.5 with the distance (darker inside, brighter outside).",
+   "zh": "将符号距离图（SimpleITK ``SignedMaurerDistanceMap``）用tanh压缩到[0,1]所得的结果。将二值区域边界的距离（内侧、外侧皆含）表示为连续值图像，边界处为0.5，离边界越远越偏离0.5（内侧更暗，外侧更亮）。",
+   "tw": "將符號距離圖（SimpleITK ``SignedMaurerDistanceMap``）用tanh壓縮到[0,1]所得的結果。將二值區域邊界的距離（內側、外側皆含）表示為連續值影像，邊界處為0.5，離邊界越遠越偏離0.5（內側較暗，外側較亮）。",
+   "ko": "부호 있는 거리 맵(SimpleITK ``SignedMaurerDistanceMap``)을 tanh로 [0,1]에 눌러 담은 것. 이진 영역 경계로부터의 거리(안쪽/바깥쪽 모두)를, 경계에서 0.5이고 경계에서 멀수록 0.5에서 멀어지는 연속값 이미지로 나타낸다(안쪽은 더 어둡고 바깥쪽은 더 밝다).",
+   "de": "Die vorzeichenbehaftete Distanzkarte (SimpleITK ``SignedMaurerDistanceMap``), mittels tanh auf [0,1] komprimiert. Stellt den Abstand zur Grenze eines binären Bereichs (sowohl innen als auch außen) als Bild kontinuierlicher Werte dar, das auf der Grenze 0,5 ist und sich mit dem Abstand von 0,5 entfernt (innen dunkler, außen heller).",
+   "hi": "Signed distance map (SimpleITK ``SignedMaurerDistanceMap``) को tanh से [0,1] में दबाया गया रूप। Binary region की सीमा से दूरी (अंदर/बाहर दोनों) को ऐसी continuous image के रूप में दर्शाता है जो सीमा पर 0.5 है और सीमा से दूर जाते हुए 0.5 से दूर होती है (अंदर गहरी, बाहर हल्की)।"
   },
   "2d/xsk2_corner_kr": {
    "fp": "cb50aaf6e92d",
