@@ -553,14 +553,18 @@ def colorize_significance(value, significant, name="coolwarm", vmin=None, vmax=N
 
 def shaded_relief(heightmap, azimuth: float = 315.0, altitude: float = 45.0, z: float = 1.0):
     """Hillshade of a height map -> gray [0,1] shaded surface (a pseudo-3-D view of
-    a height/depth image). *azimuth*/*altitude* are the light direction in degrees."""
+    a height/depth image). *azimuth*/*altitude* are the light direction in degrees;
+    the azimuth is measured from north (row 0 is north) towards east, as in
+    :func:`demops.dem_hillshade`, so the default 315 lights the north-west slopes."""
     h = np.asarray(heightmap, np.float64)
     if not np.isfinite(h).all():
         fill = float(np.nanmin(h[np.isfinite(h)])) if np.isfinite(h).any() else 0.0
         h = np.where(np.isfinite(h), h, fill)
     gy, gx = np.gradient(h * float(z))
     slope = np.pi / 2 - np.arctan(np.hypot(gx, gy))
-    aspect = np.arctan2(-gx, gy)
+    # R080 SHADE-DIR: gy grows towards south (rows go down); the aspect angle is counted from east towards
+    # north like az below. arctan2(-gx, gy) lit the slopes facing away from the light
+    aspect = np.arctan2(gy, -gx)
     az = np.deg2rad(360.0 - azimuth + 90.0)
     alt = np.deg2rad(altitude)
     shade = (np.sin(alt) * np.sin(slope)

@@ -1473,13 +1473,13 @@
    "hi": "सबसे बड़े contour के लिए convexity ``contour area / convex hull area`` की गणना करता है (``cv2.convexHull`` + ``cv2.contourArea``)। cv2 न हो तो ``MissingDependencyError`` के साथ रुक जाता है (2026-10-25 तक यह हमेशा 1.0 = पूरी तरह convex लौटाता था)। HALCON के ``convexity_xld`` (Shape factor for the convexity of contours or polygons.) के समकक्ष है।"
   },
   "2d/cooc_feature_matrix": {
-   "fp": "1c1281568661",
-   "en": "Computes the Haralick texture feature ``energy`` (angular second moment, i.e., how concentrated the matrix values are = texture uniformity) from a gray-level co-occurrence matrix (GLCM, ``skimage.feature.graycomatrix``, quantized to 16 levels, distance ``1+3*a``, angle 0 degrees). Equivalent to HALCON's ``cooc_feature_matrix`` (Calculate gray value features from a co-occurrence matrix.) (HALCON can return multiple features and multiple angles simultaneously, but this is simplified to energy at a fixed 0-degree angle).",
-   "zh": "从灰度共生矩阵(GLCM,``skimage.feature.graycomatrix``,量化为 16 阶,距离 ``1+3*a``,角度 0°)计算 Haralick 纹理特征 ``energy``(角二阶矩,即矩阵值的集中程度=纹理均匀性)。相当于 HALCON 的 ``cooc_feature_matrix``(Calculate gray value features from a co-occurrence matrix.)(HALCON 可同时返回多个特征、多个角度,但这里简化为固定 energy、角度 0°)。",
-   "tw": "從灰階共生矩陣(GLCM,``skimage.feature.graycomatrix``,量化為 16 階,距離 ``1+3*a``,角度 0°)計算 Haralick 紋理特徵 ``energy``(角二次矩,即矩陣值的集中程度=紋理均勻性)。相當於 HALCON 的 ``cooc_feature_matrix``(Calculate gray value features from a co-occurrence matrix.)(HALCON 可同時回傳多個特徵、多個角度,但這裡簡化為固定 energy、角度 0°)。",
-   "ko": "그레이레벨 동시발생 행렬(GLCM, ``skimage.feature.graycomatrix``, 16계조로 양자화, 거리 ``1+3*a``, 각도 0°)로부터 Haralick 텍스처 특징 ``energy``(각 2차 모멘트, 행렬 값의 집중도=텍스처의 균일성)를 계산한다. HALCON의 ``cooc_feature_matrix``(Calculate gray value features from a co-occurrence matrix.)에 해당(HALCON은 여러 특징·여러 각도를 동시에 반환할 수 있지만, 여기서는 energy·각도 0° 고정으로 단순화).",
-   "de": "Berechnet das Haralick-Texturmerkmal ``energy`` (winkelförmiges zweites Moment, d. h. wie konzentriert die Matrixwerte sind = Texturgleichmäßigkeit) aus einer Grauwert-Kookkurrenzmatrix (GLCM, ``skimage.feature.graycomatrix``, quantisiert auf 16 Stufen, Abstand ``1+3*a``, Winkel 0 Grad). Entspricht HALCONs ``cooc_feature_matrix`` (Calculate gray value features from a co-occurrence matrix.) (HALCON kann mehrere Merkmale und mehrere Winkel gleichzeitig zurückgeben, hier ist dies jedoch auf energy bei festem Winkel 0 Grad vereinfacht).",
-   "hi": "Gray-level co-occurrence matrix (GLCM, ``skimage.feature.graycomatrix``, 16 tones में quantise, दूरी ``1+3*a``, कोण 0°) से Haralick texture feature ``energy`` (angular second moment, matrix के मानों का केंद्रण = texture की एकरूपता) की गणना करता है। HALCON के ``cooc_feature_matrix`` (Calculate gray value features from a co-occurrence matrix.) के समकक्ष है (HALCON कई features और कई कोण एक साथ लौटा सकता है, लेकिन यहाँ energy और कोण 0° तय करके सरल किया गया है)।"
+   "fp": "40921399b10c",
+   "en": "Computes the Haralick texture feature ``energy`` (angular second moment Σ P², i.e., how concentrated the matrix values are = texture uniformity) from a gray-level co-occurrence matrix (GLCM, ``skimage.feature.graycomatrix``, quantized to 16 levels, distance ``1+3*a``, angle 0 degrees). Equivalent to HALCON's ``cooc_feature_matrix`` (Calculate gray value features from a co-occurrence matrix.) (HALCON can return multiple features and multiple angles simultaneously, but this is simplified to energy at a fixed 0-degree angle).",
+   "zh": "从灰度共生矩阵(GLCM,``skimage.feature.graycomatrix``,量化为 16 阶,距离 ``1+3*a``,角度 0°)计算 Haralick 纹理特征 ``energy``(角二阶矩 Σ P²,即矩阵值的集中程度=纹理均匀性)。相当于 HALCON 的 ``cooc_feature_matrix``(Calculate gray value features from a co-occurrence matrix.)(HALCON 可同时返回多个特征、多个角度,但这里简化为固定 energy、角度 0°)。",
+   "tw": "從灰階共生矩陣(GLCM,``skimage.feature.graycomatrix``,量化為 16 階,距離 ``1+3*a``,角度 0°)計算 Haralick 紋理特徵 ``energy``(角二次矩 Σ P²,即矩陣值的集中程度=紋理均勻性)。相當於 HALCON 的 ``cooc_feature_matrix``(Calculate gray value features from a co-occurrence matrix.)(HALCON 可同時回傳多個特徵、多個角度,但這裡簡化為固定 energy、角度 0°)。",
+   "ko": "그레이레벨 동시발생 행렬(GLCM, ``skimage.feature.graycomatrix``, 16계조로 양자화, 거리 ``1+3*a``, 각도 0°)로부터 Haralick 텍스처 특징 ``energy``(각 2차 모멘트 Σ P², 행렬 값의 집중도=텍스처의 균일성)를 계산한다. HALCON의 ``cooc_feature_matrix``(Calculate gray value features from a co-occurrence matrix.)에 해당(HALCON은 여러 특징·여러 각도를 동시에 반환할 수 있지만, 여기서는 energy·각도 0° 고정으로 단순화).",
+   "de": "Berechnet das Haralick-Texturmerkmal ``energy`` (winkelförmiges zweites Moment Σ P², d. h. wie konzentriert die Matrixwerte sind = Texturgleichmäßigkeit) aus einer Grauwert-Kookkurrenzmatrix (GLCM, ``skimage.feature.graycomatrix``, quantisiert auf 16 Stufen, Abstand ``1+3*a``, Winkel 0 Grad). Entspricht HALCONs ``cooc_feature_matrix`` (Calculate gray value features from a co-occurrence matrix.) (HALCON kann mehrere Merkmale und mehrere Winkel gleichzeitig zurückgeben, hier ist dies jedoch auf energy bei festem Winkel 0 Grad vereinfacht).",
+   "hi": "Gray-level co-occurrence matrix (GLCM, ``skimage.feature.graycomatrix``, 16 tones में quantise, दूरी ``1+3*a``, कोण 0°) से Haralick texture feature ``energy`` (angular second moment Σ P², matrix के मानों का केंद्रण = texture की एकरूपता) की गणना करता है। HALCON के ``cooc_feature_matrix`` (Calculate gray value features from a co-occurrence matrix.) के समकक्ष है (HALCON कई features और कई कोण एक साथ लौटा सकता है, लेकिन यहाँ energy और कोण 0° तय करके सरल किया गया है)।"
   },
   "2d/corner_response": {
    "fp": "1d1c605d70ad",
@@ -9719,13 +9719,13 @@
    "hi": "corresponding points से closed-form Kabsch द्वारा rigid transform (R, t) का अनुमान लगाता है (pts_from[i] -> pts_to[i])।"
   },
   "3d/fit_sphere3": {
-   "fp": "983f7fb0947f",
-   "ja": "``(depth, row, col)`` 点への代数的(Kåsa)最小二乗の球当てはめ。",
-   "zh": "对 ``(depth, row, col)`` 点做代数(Kåsa)最小二乘球拟合。",
-   "tw": "對 ``(depth, row, col)`` 點做代數(Kåsa)最小平方球擬合。",
-   "ko": "``(depth, row, col)`` 점에 대수적(Kåsa) 최소제곱 구 적합.",
-   "de": "Algebraische (Kåsa-)Kleinste-Quadrate-Kugelanpassung an ``(depth, row, col)``-Punkte.",
-   "hi": "``(depth, row, col)`` points पर algebraic (Kåsa) least-squares sphere fit:"
+   "fp": "e9bf22320ef6",
+   "ja": "``(depth, row, col)`` 点への幾何的な最小二乗の球当てはめ。",
+   "zh": "对 ``(depth, row, col)`` 点做几何最小二乘球拟合。",
+   "tw": "對 ``(depth, row, col)`` 點做幾何最小平方球擬合。",
+   "ko": "``(depth, row, col)`` 점에 기하학적 최소제곱 구 적합.",
+   "de": "Geometrische Kleinste-Quadrate-Kugelanpassung an ``(depth, row, col)``-Punkte.",
+   "hi": "``(depth, row, col)`` points पर geometric least-squares sphere fit।"
   },
   "3d/fit_sphere_3d": {
    "fp": "b8674fbdb974",

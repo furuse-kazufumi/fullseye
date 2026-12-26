@@ -119,13 +119,17 @@ def test_geometric_fit_agrees_with_scipy_least_squares():
     def res(x):
         return np.linalg.norm(P - x[:3], axis=1) - x[3]
 
-    k = measure3d.fit_sphere3(P)
-    x0 = np.r_[np.asarray(k["center"], float), k["r"]]
+    q = P - P.mean(0)                                          # 代数解(Kåsa)をここで解く
+    w = np.linalg.lstsq(np.c_[2.0 * q, np.ones(len(q))], (q ** 2).sum(1), rcond=None)[0]
+    kasa_r = float(np.sqrt(w[3] + w[:3] @ w[:3]))
+    x0 = np.r_[w[:3] + P.mean(0), kasa_r]
     sol = least_squares(res, x0, xtol=1e-15, ftol=1e-15, gtol=1e-15)
     assert np.allclose(r["center"], sol.x[:3], atol=1e-7)
     assert r["radius"] == pytest.approx(sol.x[3], abs=1e-7)
     # 雑音のある球冠では代数解(Kåsa)と幾何解は違う —— 同じ式の写しでないことの確認
-    assert abs(k["r"] - r["radius"]) > 1e-4
+    assert abs(kasa_r - r["radius"]) > 1e-4
+    # fit_sphere3 も 1.3.5 から幾何解(R080 ARC-FIT)
+    assert measure3d.fit_sphere3(P)["r"] == pytest.approx(sol.x[3], abs=1e-7)
 
 
 # --------------------------------------------------------------------------- 配置

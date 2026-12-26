@@ -88,6 +88,43 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - The strength threshold `a` is shared by dark and bright lines, relative to the strongest of either kind.
 - The default mode (`b = 0.5`) gives the same answer as before.
 
+### Changed defaults: four corrections found with measured data
+
+- `shaded_relief`, `colorize_height`: the light came from the wrong side. With the default azimuth 315
+  (north-west) the south-east slopes were lit and a hill looked like a hole. On a real terrain model
+  the steep north-west slopes go from a mean brightness of 0.38 to 0.92, and the result equals
+  `dem_hillshade(method="central")` to 2e-15. Every picture that is not flat changes.
+- `fit_circle3`, `fit_sphere3` and the circle of `apply_metrology_model`: the radius came out too small on
+  a short, noisy arc or cap. The algebraic (Kåsa) result now only starts a geometric least-squares fit.
+  On the 90 NIST circle and sphere sets the largest diameter error goes from 1.02 mm to 4e-8 mm (an arc of
+  91 degrees, diameter 325.20: 324.28 before). Full circles hardly change. With outliers the fit is not
+  robust, before or after; on half circles with 20 % outliers the mean diameter error (true diameter 200)
+  grows from 3.0 to 5.0: use a RANSAC fit there. On an arc of 10 degrees the radius can now come out far
+  too large, where it used to come out far too small. A fit of 60 points takes 0.3 to 0.8 ms instead of
+  0.15 ms, 100,000 points 65 to 80 ms instead of 12 to 17.
+- `pod_hitmiss_fit`: the likelihood-ratio bound `a90_95_lr` was too small on small samples. It now uses the
+  critical value chi2_1(level) (3.841 at 95 %) instead of chi2_1(2 level - 1) (2.706). In simulations it is at
+  or above the true a90 in 95.6 % of the data sets with 60 flaws (92.1 % before) and 96.9 % with 300 (94.6 %).
+  The ten inspectors of NASA/TM-20220013822 give a mean of 0.211 (0.202 before; published 0.212). The Wald
+  bound `a90_95` (0.193 there) and the signal-response fits (`pod_from_ahat`) do not change.
+- `cooc_feature_matrix` returned the square root of the energy. It now returns the angular second moment (the
+  sum of squares), as its description says and as HALCON defines Energy: 0.199 becomes 0.040. Every value but
+  0 and 1 is squared, so set thresholds again; the square root of the new value is the old one.
+
+### New warnings, results unchanged
+
+- `camera_calibration` warns when the points show lens distortion, which its closed form ignores, and
+  returns the size of the smooth misfit as `systematic_residual_px`. On Zhang's published data it is 1.05 px
+  (fx 872 against the published 832.5). No warning on 2,565 simulated sets without distortion.
+- `icp_point2plane` without `trim` warns when more than 5 % of the source points end far from the destination,
+  and suggests a `trim`. It warns on all four pairs of the Stanford bunny scans tried (11.55 degrees off for
+  the worst, 0.35 with the suggested value) and on none of 45 pairs that overlap fully.
+
+### Fixed
+
+- `prepare_vol_probe` with `spline_orders` keeps a copy of the volume. Before, a later write to the array
+  changed the linear probes but not the cubic ones. The copy costs the memory of one volume.
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design

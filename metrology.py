@@ -289,8 +289,12 @@ def _fit(t, pts):
         return {"row1": float(p0[0]), "col1": float(p0[1]), "row2": float(p1[0]),
                 "col2": float(p1[1]), "angle_deg": f["angle_deg"]}, f["rms"]
     if t == "circle":
+        import measure3d
         f = me.fit_circle(pts)
-        return {"row": f["cy"], "col": f["cx"], "radius": f["r"]}, f["rms"]
+        # R080 ARC-FIT: the algebraic circle is too small on a partly seen, noisy edge; refine to the geometric fit
+        (cx, cy), r = measure3d._sphere_refine(pts[:, ::-1], np.array([f["cx"], f["cy"]]), f["r"])
+        rms = float(np.sqrt(np.mean((np.hypot(pts[:, 1] - cx, pts[:, 0] - cy) - r) ** 2)))
+        return {"row": float(cy), "col": float(cx), "radius": float(r)}, rms
     if t == "ellipse":
         f = me.fit_ellipse(pts)
         phi = float(np.radians(f["angle_deg"]))

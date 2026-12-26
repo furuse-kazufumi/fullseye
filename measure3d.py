@@ -167,10 +167,53 @@ def fit_plane3(points) -> dict:
     return {**_center_keys(c), "normal": n, "rms": rms}
 
 
+def _sphere_refine(q, c, r, iters=100):
+    """R080 ARC-FIT: geometric least squares (sum of (|q - c| - r)^2) from the algebraic start *c*, *r*, in any
+    dimension, by Levenberg-Marquardt. The algebraic (Kåsa) fit leans towards a smaller radius when the points
+    cover only part of the circle or sphere and carry noise; the geometric fit does not. Points that lie exactly
+    on a circle or sphere are already a solution (the step is 0). Returns ``(c, r)``."""
+    c = np.asarray(c, float).copy()
+    r = float(r)
+    k = len(c)
+
+    def res(c_, r_):
+        return np.linalg.norm(q - c_, axis=1) - r_
+
+    f = res(c, r)
+    cost = float(f @ f)
+    lam = 1e-3
+    for _ in range(iters):
+        d = q - c
+        dist = np.maximum(np.linalg.norm(d, axis=1), 1e-300)
+        J = np.empty((len(q), k + 1))
+        J[:, :k] = -d / dist[:, None]
+        J[:, k] = -1.0
+        A = J.T @ J
+        g = J.T @ f
+        while True:
+            step = np.linalg.solve(A + lam * np.diag(np.maximum(np.diag(A), 1e-300)), -g)
+            c_new, r_new = c + step[:k], r + step[k]
+            f_new = res(c_new, r_new)
+            cost_new = float(f_new @ f_new)
+            if cost_new <= cost:
+                lam = max(lam / 10.0, 1e-12)
+                break
+            lam *= 10.0
+            if lam > 1e12:
+                return c, abs(r)
+        done = np.max(np.abs(step)) <= 1e-12 * max(1.0, abs(r_new))
+        c, r, f, cost = c_new, r_new, f_new, cost_new
+        if done:
+            break
+    return c, abs(r)
+
+
 def fit_sphere3(points) -> dict:
-    """Algebraic (Kåsa) least-squares sphere fit to ``(depth, row, col)`` points:
-    solve ``|P|^2 = 2 P·c + (r^2 - |c|^2)`` in the least-squares sense — exact for
-    points on a sphere, a standard robust estimator under moderate noise. Returns
+    """Geometric least-squares sphere fit to ``(depth, row, col)`` points.
+    The algebraic (Kåsa) solution of ``|P|^2 = 2 P·c + (r^2 - |c|^2)`` is refined to the
+    smallest sum of squared radial distances, which keeps the radius right when the points
+    cover only a cap of the sphere. Exact for points on a sphere. Like every least-squares
+    fit it follows outliers (``ransac_sphere`` does not). Returns
     ``center`` (``cd/cr/cc``), radius ``r``, and the RMS radial residual. Raises
     ``ValueError`` on < 4 points or a coplanar set (no finite sphere)."""
     p = _as_points3(points, 4, "points")
@@ -187,13 +230,16 @@ def fit_sphere3(points) -> dict:
     sol, *_ = np.linalg.lstsq(A, b, rcond=None)
     cq = sol[:3]
     r = float(np.sqrt(max(sol[3] + cq @ cq, 0.0)))
+    cq, r = _sphere_refine(q, cq, r)
     rms = float(np.sqrt(np.mean((np.linalg.norm(q - cq, axis=1) - r) ** 2)))
     return {**_center_keys(cq + p0), "r": r, "rms": rms}
 
 
 def fit_circle3(points) -> dict:
     """3-D circle fit to ``(depth, row, col)`` points: fit the supporting plane, then a circle.
-    The in-plane fit is a 2-D algebraic least-squares circle. Returns
+    The in-plane fit is a 2-D algebraic least-squares circle refined to the geometric
+    fit (the sum of squared in-plane radial distances), which keeps the radius right
+    on a short arc. Returns
     ``center`` (``cd/cr/cc``), radius ``r``, a unit plane ``normal`` (depth, row,
     col), and the RMS residual (in-plane radial + out-of-plane, combined). Raises
     ``ValueError`` on < 3 points or a collinear set."""
@@ -211,6 +257,7 @@ def fit_circle3(points) -> dict:
     sol, *_ = np.linalg.lstsq(Amat, bb, rcond=None)
     cc2 = sol[:2]
     r = float(np.sqrt(max(sol[2] + cc2 @ cc2, 0.0)))
+    cc2, r = _sphere_refine(xy, cc2, r)
     center = c0 + cc2[0] * e1 + cc2[1] * e2
     in_plane = np.linalg.norm(xy - cc2, axis=1) - r
     out_plane = (p - c0) @ n

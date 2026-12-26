@@ -7,6 +7,8 @@ correlation はここ)を集約する。GPU=torch cu128 / RTX5090。cv2/HALCON �
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 from backend_safe import (_mark_undefined_normals, require_finite,
                           require_int_param, require_positive_finite)
@@ -2284,8 +2286,39 @@ def icp_point2plane(src, dst, dst_normals, iters=30, tol=1e-9,
             break
         prev = rmse
 
+    if trim is None:
+        _warn_partial_overlap(tree, Q, cur)
     # 中心化座標 → 世界座標(x' = x − c なので t = t' + c − R·c、aligned = cur + c)
     return R_tot, t_tot + _c - R_tot @ _c, cur + _c, rmse, n_iter
+
+
+#: R080 ICP-TRIM: share of source points farther than this many destination sample spacings from the destination,
+#: after the fit, above which icp_point2plane warns that the clouds overlap only in part and ``trim`` is needed.
+_ICP_FAR_SPACINGS = 3.0
+_ICP_FAR_SHARE = 0.05
+
+
+def _warn_partial_overlap(tree, Q, cur):
+    """R080 ICP-TRIM: without ``trim`` every source point pulls on the fit; points with no counterpart in the
+    destination (partial overlap) pull it off (1.1 degrees on two surfaces overlapping by 60 %, 11.6 degrees on two
+    public scans 45 degrees apart) while the RMSE looks normal. Warn when the share of source points far from the
+    destination after the fit shows it. It cannot see a fit that slid the whole source onto the destination (on two
+    surfaces overlapping by 40 % the untrimmed fit moved the source by 7 units and left no point far away)."""
+    k = min(2, len(Q))
+    if k < 2:
+        return
+    d_q, _ = tree.query(Q, k=2)
+    spacing = float(np.median(d_q[:, 1]))
+    if not np.isfinite(spacing) or spacing <= 0.0:
+        return
+    d, _ = tree.query(cur, k=1)
+    share = float(np.mean(d > _ICP_FAR_SPACINGS * spacing))
+    if share > _ICP_FAR_SHARE:
+        warnings.warn(
+            "icp_point2plane: %.0f %% of the source points end farther than %g sample spacings from the "
+            "destination, so the clouds overlap only in part and those points pull the pose off; pass "
+            "trim=%.2f (about that share) or more" % (100.0 * share, _ICP_FAR_SPACINGS, min(0.95, share + 0.05)),
+            RuntimeWarning, stacklevel=3)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
