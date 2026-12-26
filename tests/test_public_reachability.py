@@ -616,7 +616,11 @@ def test_pending_exposure_shrinks_when_fixed():
 #   (窓の続きの前の値) _HIDDEN_FUNCTIONS_TODAY = 2109
 #   (補助を集める枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 2101
 # 2026-12-27: 2101 → 2136(+35)。各モジュールの中で _ 始まりだった補助を argcheck・arrayform に集めた分。
-_HIDDEN_FUNCTIONS_TODAY = 2145
+#   (条件の部品の枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 2137
+# 1.3.5 selectcond(行に番号のある表と条件): 2137 → 2148(+11)。条件を文字でなく呼び出しで組む部品 in_range / outside / top /
+#   bottom / near / like / nearest / outlier / condition(top や near は facade に出すには一般的すぎる名前なので fs.selectcond.… で呼ぶ)と
+#   条件の組み立ての部品。公開の入口は select_rows / condition_names / ConditionError。
+_HIDDEN_FUNCTIONS_TODAY = 2156
 
 
 def _hidden_total():
