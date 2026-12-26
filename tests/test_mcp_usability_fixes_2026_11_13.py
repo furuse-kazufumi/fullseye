@@ -341,7 +341,7 @@ def test_list_samples_says_what_each_sample_shows_its_source_and_licence(cat, st
 # --------------------------------------------------------------------------- C: 判定 ok の意味
 _SCRATCH_PIPELINES = (                                  # 同じ傷の画像に、別々の 4 通りの「長さ」
     [{"op": "invert"}, {"op": "otsu"}, {"op": "count_obj"}],
-    [{"op": "gaussian", "a": 0.1}, {"op": "sk_rolling_ball", "a": 0.2}, {"op": "threshold", "a": 0.12},
+    [{"op": "gaussian", "a": 0.1}, {"op": "sk_rolling_ball", "a": 0.2}, {"op": "threshold", "a": 0.305},
      {"op": "select_shape", "a": 0.0}, {"op": "select_largest"}, {"op": "diameter_region"}],
     [{"op": "otsu"}, {"op": "distance_transform"}, {"op": "sobel_amp"}, {"op": "otsu"}, {"op": "diameter_region"}],
     [{"op": "invert"}, {"op": "otsu"}, {"op": "diameter_region"}],

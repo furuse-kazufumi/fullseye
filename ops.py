@@ -35,6 +35,7 @@ from native_filters import _try_native_filter
 import splinecoef
 
 from fslib import FsValueError
+from backend_safe import PLAIN_RANGE
 
 IMAGE, REGION, FEATURE, ANY = "image", "region", "feature", "any"
 CONTOUR, MATCH = "contour", "match"   # XLD subpixel contours / template-match result
@@ -614,6 +615,24 @@ def _xdog(v, a, b):
     return np.clip(_xdog_threshold(d, eps, _XDOG_PHI), 0.0, 1.0)
 
 
+def _merge_central_moments(mean, c2, c3, c4, win, axis):
+    """``win`` 個並んだ部分窓の平均と 2〜4 次中心モーメントを、1 つの窓のものにまとめる(縁は反射)。
+
+    平均の差 d だけを使うので桁落ちしない: c4 = <c4_i + 4 d c3_i + 6 d^2 c2_i + d^4> など。"""
+    pad = [(0, 0), (0, 0)]; pad[axis] = (win // 2, win // 2)
+    n = mean.shape[axis]
+    pm, p2, p3, p4 = (np.moveaxis(np.pad(f, pad, mode="symmetric"), axis, 0) for f in (mean, c2, c3, c4))
+    mu = sum(pm[i:i + n] for i in range(win)) / win
+    o2, o3, o4 = np.zeros_like(mu), np.zeros_like(mu), np.zeros_like(mu)
+    for i in range(win):
+        d = pm[i:i + n] - mu
+        q2, q3, dd = p2[i:i + n], p3[i:i + n], d * d
+        o2 += q2 + dd
+        o3 += q3 + d * (3.0 * q2 + dd)
+        o4 += p4[i:i + n] + 4.0 * d * q3 + dd * (6.0 * q2 + dd)
+    return tuple(np.moveaxis(f, 0, axis) for f in (mu, o2 / win, o3 / win, o4 / win))
+
+
 def _local_bimodality(v, a, b):
     """**局所の二峰性**(bimodality coefficient)。閾値を 1 つも選ばずに「ここは 2 つの
 値に分かれているか」だけを 0〜1 の地図で返す。
@@ -673,7 +692,14 @@ docstring が自ら認めている限界)。この op は切る前に「そも�
     var = np.maximum(m2 - m1 * m1, 0.0)
     mu3 = m3 - 3.0 * m1 * m2 + 2.0 * m1 ** 3
     mu4 = m4 - 4.0 * m1 * m3 + 6.0 * m1 * m1 * m2 - 3.0 * m1 ** 4
+    # ★生のべき乗の差は、明るい地の弱い模様で全桁が打ち消し合う(mu4 の誤差 ~ eps x 最大値^4)。その誤差が
+    #   var^2 の 1e-3 倍を超えうる画素だけ、局所平均まわりのモーメントに取り替える。他の画素の値は変えない。
+    weak = 1e-3 * var * var < 64.0 * np.finfo(np.float64).eps * _tilestat.absmax(x) ** 4
     scale = _tilestat.ptp(x)
+    if weak.any() and scale > 0.0:
+        zero = np.zeros_like(x)
+        c = _merge_central_moments(*_merge_central_moments(x, zero, zero, zero, win, 1), win, 0)
+        var, mu3, mu4 = (np.where(weak, new, old) for new, old in zip(c[1:], (var, mu3, mu4)))
     # ★相対床だけでは足りない: 一様面 + 丸め屑では**値域そのものが屑**なので、
     #   相対床も屑まで下がってしまう。絶対床 1e-5(画像は [0,1] 契約)を併せる。
     sd = max(1e-5, 0.25 * float(np.clip(b, 0.0, 1.0)) * scale)
@@ -756,6 +782,16 @@ def _structure_tensor(x, sigma, rho):
 _ST_FLOOR = 1e-6
 
 
+def _st_floor(x, tr):
+    """跡がこれ以下なら向き無し。画像内の最大に対する下限と、画像の明るさに対する丸めの下限の大きいほう。
+
+    画像全体が一様だと最大の跡も丸め屑なので、画像内の相対だけでは屑が残る。勾配の 2 乗なので
+    ``PLAIN_RANGE`` も 2 乗。明るさに比例するので、画像を定数倍しても判定は変わらない。"""
+    scale = _tilestat.amax(tr) if tr.size else 0.0
+    dust = (PLAIN_RANGE * _tilestat.absmax(x)) ** 2 if x.size else 0.0
+    return max(np.finfo(np.float64).tiny, _ST_FLOOR * scale, dust)
+
+
 def _st_orientation(v, a, b):
     """局所の**縞の走る向き**(構造テンソルの主軸)を ``[0,1]`` に写して返す。
 
@@ -785,8 +821,7 @@ HALCON に対応する単体 op は無い。"""
     d = jxx - jyy
     mag = np.sqrt(d * d + 4.0 * jxy * jxy)          # lambda1 - lambda2
     tr = jxx + jyy                                   # lambda1 + lambda2
-    scale = _tilestat.amax(tr) if tr.size else 0.0
-    weak = mag <= max(np.finfo(np.float64).tiny, _ST_FLOOR * scale)
+    weak = mag <= _st_floor(x, tr)
     th = 0.5 * np.arctan2(2.0 * jxy, d)              # 勾配の主軸 (-pi/2, pi/2]
     th = th + 0.5 * np.pi                            # 縞の向き = 勾配に直交
     return np.where(weak, 0.5, (th / np.pi) % 1.0)
@@ -818,8 +853,7 @@ def _st_coherence(v, a, b):
     d = jxx - jyy
     mag = np.sqrt(d * d + 4.0 * jxy * jxy)
     tr = jxx + jyy
-    scale = _tilestat.amax(tr) if tr.size else 0.0
-    floor = max(np.finfo(np.float64).tiny, _ST_FLOOR * scale)
+    floor = _st_floor(x, tr)
     return np.where(tr <= floor, 0.0, mag / np.maximum(tr, floor))
 
 

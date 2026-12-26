@@ -217,6 +217,19 @@ def _pad_to_diagonal_square(x):
     return out
 
 
+def _views_to_rows(sino, H, W, full_turn):
+    """Resample ``n`` views (rows) x detector to H x W so that row ``i`` is the view at ``i*span/H``.
+
+    That is the angle the inverse ops give to row ``i``. ``_resize`` lines up the first and the
+    LAST row instead, which puts row ``H-1`` at ``(n-1)*span/n``. Behind the last view of a full
+    180 deg scan comes the first one again, mirrored about the rotation axis (column ``D//2``)."""
+    n, D = sino.shape
+    mirrored = sino[:1, np.clip(2 * (D // 2) - np.arange(D), 0, D - 1)]
+    sino = np.vstack([sino, mirrored if full_turn else sino[-1:]])
+    R, C = np.meshgrid(np.arange(H) * (n / H), np.linspace(0.0, D - 1, W), indexing="ij")
+    return ndimage.map_coordinates(sino, [R, C], order=1, mode="nearest")
+
+
 def tm_radon_forward(v, a, b):
     """Forward Radon projection: treat ``v`` as a slice image and integrate it
     along parallel rays to build a sinogram (rows = angles, cols = detector),
@@ -227,7 +240,12 @@ def tm_radon_forward(v, a, b):
     ``tm_fbp_reconstruct`` / ``tm_sart_reconstruct`` / ``tm_backproject_unfiltered``
     assume, so the natural chain forward -> inverse round-trips at default knobs).
     Uses ``skimage.transform.radon`` when available, else the NumPy
-    rotate-and-sum Radon transform."""
+    rotate-and-sum Radon transform.
+
+    For H != W the diagonal of the slice is squeezed into the W columns. The
+    inverse ops cannot see that (they read one column as one pixel), so the object
+    would come back at another place and size. Pad the slice to a square first
+    when the sinogram is to be reconstructed."""
     x = _img(v)
     H, W = x.shape[:2]
     if H < 3 or W < 3:
@@ -250,6 +268,8 @@ def tm_radon_forward(v, a, b):
     _require_ski("skimage.transform.radon; the rotate-and-sum approximation is backends_tomo._radon_np()")
     sino = radon(x, theta=thetas, circle=True).T        # (angles, detector)
     sino = _norm01(sino)
+    if n_ang != H:                                      # n_ang == H: row i already is view i
+        return np.clip(_views_to_rows(sino, H, W, span == 180.0), 0.0, 1.0)
     return np.clip(_resize(sino, H, W), 0.0, 1.0)
 
 

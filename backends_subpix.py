@@ -280,9 +280,9 @@ def _critical(v, a):
 def _flat_components(v, q):
     """Label connected components of equal quantised gray value (4-connectivity).
 
-    Returns an int label image (same shape).  Union-find over the equality graph:
-    two 4-neighbours join iff they share the same quantised level.  Bounded by
-    the number of equal adjacencies (≈0 for noisy images, all edges for flats).
+    Returns an int label image (same shape); a component is named by its first
+    pixel in raster order.  Two 4-neighbours join iff they share the same
+    quantised level.
     """
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components

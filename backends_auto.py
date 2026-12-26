@@ -35,7 +35,7 @@ import numpy as np
 
 from fslib import FsValueError
 
-from backend_safe import gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
+from backend_safe import is_plain, gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
 from lazy_scipy import ndimage
 import gausskern
 from lazy_optional import lazy_module, module_available
@@ -454,7 +454,7 @@ def _sh_lut(p):
             return np.interp(x.ravel(), (edges[:-1] + edges[1:]) / 2, cdf).reshape(x.shape)
         if kind == "rescale":
             lo, hi = _tilestat.minmax(x)
-            return (x - lo) / (hi - lo) if hi > lo else x
+            return x if is_plain(x) else (x - lo) / (hi - lo)
         if kind == "illuminate":
             sm = ndimage.gaussian_filter(x, 3 + 12 * a)
             return np.clip(x + (0.3 + 0.7 * b) * (x - sm), 0, 1)
@@ -558,13 +558,35 @@ def _sh_rank(p):
             return ndimage.percentile_filter(x, int(5 + 90 * b), size=k)
         if kind == "range":
             return _norm(ndimage.maximum_filter(x, k) - ndimage.minimum_filter(x, k))
-        if kind == "sigma":
+        if kind in ("sigma", "sigma_mean"):          # sigma_mean = eliminate_sp: 窓の平均から外れた画素を除いて平均
             m = _tilestat.uniform_filter(x, k)
             sig = 0.05 + 0.35 * b
             near = np.abs(x - m) < sig
             sm = _tilestat.uniform_filter(np.where(near, x, 0.0), k)
             cnt = _tilestat.uniform_filter(near.astype(np.float64), k)
-            return np.where(cnt > 1e-6, sm / np.maximum(cnt, 1e-6), x)
+            out = np.where(cnt > 1e-6, sm / np.maximum(cnt, 1e-6), x)
+            if kind == "sigma_mean":
+                return out
+            # sigma_image(Lee): 比べる相手は窓の**中心画素**。窓の平均と比べると縁の向こうの画素が混ざる。
+            # 32 行ずつの帯(キャッシュに収まる)で、一時配列を使い回す。
+            p = np.pad(x, [(k // 2, k // 2)] * 2 + [(0, 0)] * (x.ndim - 2), mode="symmetric")
+            lee = np.empty_like(x)
+            for top in range(0, x.shape[0], 32):
+                centre = x[top:top + 32]
+                rows = centre.shape[0]
+                total, count, d = np.zeros_like(centre), np.zeros_like(centre), np.empty_like(centre)
+                near = np.empty(centre.shape, bool)
+                for i in range(k):
+                    for j in range(k):
+                        w = p[top + i:top + i + rows, j:j + x.shape[1]]
+                        np.subtract(w, centre, out=d)
+                        np.abs(d, out=d)
+                        np.less(d, sig, out=near)
+                        np.multiply(w, near, out=d)
+                        total += d
+                        count += near
+                lee[top:top + rows] = np.where(count > 0, total / np.maximum(count, 1.0), centre)
+            return np.where(np.abs(out - lee) <= 1e-12 * _tilestat.absmax(x), out, lee)      # 同じ値の画素は従来のビット列のまま
         if kind == "trimmed_mean":
             lo = ndimage.percentile_filter(x, 20, size=k)
             hi = ndimage.percentile_filter(x, 80, size=k)
@@ -960,7 +982,18 @@ def _sh_geom(p):
             # 依存の説明(上の _require_dep)と HALCON の polar_trans_image は双線形。2026-11-05 P8 の兄弟)。
             out = cv2.warpPolar(x.astype(np.float32), (w, h), ((w - 1) / 2, (h - 1) / 2),
                                 min(h, w) / 2, cv2.WARP_POLAR_LINEAR + cv2.INTER_LINEAR, dst)
-            return np.clip(np.asarray(out, np.float64), 0, 1)
+            out = np.asarray(out, np.float64)
+            # 横長では最後の数列の標本が上下端の画素中心を 0.5 px 未満だけ越え、cv2 は画像の外の 0 と混ぜる
+            # (一様な画像に暗い切り欠き)。**越えた標本だけ**を端の画素で補間し直す。他の画素は 1 ビットも変えない。
+            r = np.arange(w) * (min(h, w) / 2 / w)
+            cols = np.flatnonzero(r > (h - 1) / 2)
+            if cols.size:
+                th = np.arange(h)[:, None] * (2 * np.pi / h)
+                dy = r[cols] * np.sin(th)
+                i, j = np.nonzero(np.abs(dy) > (h - 1) / 2)
+                yy, xx = (h - 1) / 2 + dy, (w - 1) / 2 + r[cols] * np.cos(th)
+                out[i, cols[j]] = ndimage.map_coordinates(x, [yy[i, j], xx[i, j]], order=1, mode="nearest")
+            return np.clip(out, 0, 1)
         if kind == "polar_inv":                      # inverse polar->Cartesian (polar_trans_image_inv)
             _require_dep(_HAS_CV, "cv2", "cv2.warpPolar + WARP_INVERSE_MAP (bilinear, fixed-point)")
             h, w = x.shape
@@ -977,7 +1010,8 @@ def _sh_geom(p):
             dst = np.zeros((h, w), np.float32)
             out = np.asarray(
                 cv2.warpPolar(x.astype(np.float32), (w, h), ((w - 1) / 2, (h - 1) / 2), radius,
-                              cv2.WARP_POLAR_LINEAR + cv2.WARP_INVERSE_MAP, dst),
+                              # 補間の旗が無いと最近傍(= 0)になる。順変換と同じ双線形(2026-11-05 P8 の逆側)。
+                              cv2.WARP_POLAR_LINEAR + cv2.WARP_INVERSE_MAP + cv2.INTER_LINEAR, dst),
                 np.float64)
             # cv2 が**書かなかった画素は未初期化のまま**返ってくる(戻り値は自前で
             # 確保した新しいバッファで、渡した dst は使われない)。そこを読むと
@@ -1034,7 +1068,7 @@ def _sh_threshold(p):
             return _core_otsu(v, a, b)
         if method == "sauvola":
             _require_dep(_HAS_SK, "skimage", "skimage.filters.threshold_sauvola (integral-image mean/std, Cython)")
-            return (x > skfilters.threshold_sauvola(x, window_size=2 * int(a * 6) + 3)).astype(np.float64)
+            return (x > skfilters.threshold_sauvola(x, window_size=2 * int(a * 6) + 3, r=0.5)).astype(np.float64)
         if method == "dyn":
             return (x - _tilestat.uniform_filter(x, _k(a))
                     > (b - 0.5) * 0.4 + _FLAT_TOL).astype(np.float64)
@@ -2000,7 +2034,7 @@ SEED: list[tuple] = [
     ("rank_rect", "rank", IMG, IMG, "rank", {"kind": "rank"},
      '実装は ``rank_image`` と同一(``kind: "rank"``、正方窓のパーセンタイル\nフィルタ)。HALCON では ``rank_image``(任意マスク)と ``rank_rect``(矩形\nマスク限定)は別演算子だが、この代役ではどちらも同じ正方窓実装を指す。\nHALCON の ``rank_rect``（Compute a rank filter with rectangular masks.）\nの代役。\n\n``a`` が窓の一辺、``b`` がパーセンタイル(5〜95%)を振る。両方が使われる。'),
     ("sigma_image", "smoothing", IMG, IMG, "rank", {"kind": "sigma"},
-     'シグマフィルタによる非線形平滑化。中心画素値に近い(``|x-mean|<σ``)\n近傍画素だけを平均する ―― エッジ付近では反対側の階調が平均に混ざらないため、\n平均フィルタよりエッジを保ちやすいノイズ除去になる。HALCON の\n``sigma_image``（Non-linear smoothing with the sigma filter.）に相当。\n\n``a`` が窓の一辺を ``{3,5,7,9}`` で振る(内部の平均計算にも使う)。``b`` が\n許容帯域(シグマ、0.05〜0.4)を振る。両方が使われる。近傍がすべて帯域外の\n画素は元の値のまま残る。'),
+     'シグマフィルタによる非線形平滑化。窓の中心画素値に近い(``|x-中心|<σ``)\n近傍画素だけを平均する ―― エッジ付近では反対側の階調が平均に混ざらないため、\n平均フィルタよりエッジを保ちやすいノイズ除去になる。HALCON の\n``sigma_image``（Non-linear smoothing with the sigma filter.）に相当。\n\n``a`` が窓の一辺を ``{3,5,7,9}`` で振る(内部の平均計算にも使う)。``b`` が\n許容帯域(シグマ、0.05〜0.4)を振る。両方が使われる。近傍がすべて帯域外の\n画素は元の値のまま残る。'),
     ("trimmed_mean", "rank", IMG, IMG, "rank", {"kind": "trimmed_mean"},
      '20 パーセンタイルと 80 パーセンタイルのフィルタ結果の平均を返すことで\nトリム平均を近似する。外れ値(最小・最大側)の影響を除いた平均に近い値になる\nが、真の「中央 60% を平均する」トリム平均とは計算方法が異なる近似である点に\n注意。HALCON の ``trimmed_mean``（Smooth an image with an arbitrary rank\nmask.）の代役。\n\n``a`` が窓の一辺を ``{3,5,7,9}`` で振る。``b`` は未使用(トリム比率は 20/80\nに固定)。'),
     # ---- Morphology: gray -------------------------------------------------
@@ -2091,7 +2125,7 @@ SEED: list[tuple] = [
     ("affine_trans_image", "geometry", IMG, IMG, "geom", {"kind": "affine"},
      '回転(``-20°〜+20°``、``a`` で決まる)とせん断(``b`` で決まる)を組み\n合わせた一般的なアフィン変換。中心を基準に ``ndimage.affine_transform`` を\n適用し、枠外は反射で埋める。HALCON の ``affine_trans_image``（Apply an\narbitrary affine 2D transformation to images.）に相当(HALCON は任意の\n2x3/3x3 変換行列を直接渡せるが、ここでは回転+せん断の 2 パラメータ化に\n限定した近似)。\n\n``a`` が回転角、``b`` がせん断量を振る。両方が使われる。平行移動・独立な\n拡大縮小はこの op では表現できない。'),
     ("polar_trans_image", "geometry", IMG, IMG, "geom", {"kind": "polar"},
-     '直交座標→極座標変換(``cv2.warpPolar``)。画像中心を極の中心、\n``min(H,W)/2`` を最大半径として、円環状の内容を横長の展開図に変換する。\n未マッピングの画素は 0 埋め(``dst`` を事前ゼロクリアしてから、cv2 が返す\n戻り値を読む ―― ``dst`` バッファ自体を読むと空になることがある実装上の\n注意点がコードコメントに詳しい)。HALCON の ``polar_trans_image``\n（Transform an image to polar coordinates）に相当。\n\n``a``, ``b`` は未使用 ―― 中心と半径は画像サイズから自動的に決まり、\n調整点は無い。'),
+     '直交座標→極座標変換(``cv2.warpPolar``)。画像中心を極の中心、\n``min(H,W)/2`` を最大半径として、円環状の内容を展開する。\n**出力の行 = 角度**(0〜2π を H 行、画面上で時計回り)、**列 = 半径**(0〜``min(H,W)/2`` を W 列)\n= OpenCV の並び。中心まわりの輪は**縦の帯**になる。HALCON は幅 = 角度・高さ = 半径\n(半径は 1 行 1 画素)なので、並びを合わせるには転置する。\n未マッピングの画素は 0 埋め(``dst`` を事前ゼロクリアしてから、cv2 が返す\n戻り値を読む ―― ``dst`` バッファ自体を読むと空になることがある実装上の\n注意点がコードコメントに詳しい)。HALCON の ``polar_trans_image``\n（Transform an image to polar coordinates）に相当。\n\n``a``, ``b`` は未使用 ―― 中心と半径は画像サイズから自動的に決まり、\n調整点は無い。'),
     # ---- Segmentation: thresholding --------------------------------------
     ("threshold", "segmentation", IMG, REG, "threshold", {"method": "fixed"},
      '帯域しきい値処理(``a < x < a+0.5+0.5*b`` を満たす画素を前景とする)。\nHALCON の ``threshold``(Segment an image using global threshold.)は\nMin/Max の 2 値を直接指定する演算子だが、この代役では下限を ``a`` から、\n帯域幅を ``b`` から導出する 1 パラメータ相当の簡略化になっている。登録名は\n``threshold`` が Python 側で予約語的に扱われるため ``h_threshold`` になる\n(spec の ``halcon`` フィールドは ``threshold`` のまま)。\n\n``a`` が下限しきい値(0〜1)を、``b`` が帯域幅(0〜0.5 の追加分)を振る。\n両方が使われる。'),
@@ -2102,14 +2136,14 @@ SEED: list[tuple] = [
     ("dyn_threshold", "segmentation", IMG, REG, "threshold", {"method": "dyn"},
      '局所しきい値処理。局所平均(窓一辺 ``_k(a)`` の ``uniform_filter``)に\nオフセット ``(b-0.5)*0.4`` を加えたものをしきい値として使う ―― 照明ムラの\nある画像でも局所的なコントラストで前景を抽出できる。HALCON の\n``dyn_threshold``（Segment an image using a local threshold.）に相当。\n\n``a`` が局所平均の窓サイズを、``b`` がオフセット(しきい値を上下に振る量)\nを振る。両方が使われる。\n\nRaises:\n    FsValueError: NaN / inf を含む画像。'),
     ("var_threshold", "segmentation", IMG, REG, "threshold", {"method": "sauvola"},
-     'Sauvola の局所適応的二値化(``skimage.filters.threshold_sauvola``、\n窓サイズ ``2*int(a*6)+3``)。局所平均と局所標準偏差の両方を使ってしきい値\nを決めるため、``dyn_threshold`` より照明ムラや低コントラスト文書に強い。\nHALCON の ``var_threshold``（Threshold an image by local mean and standard\ndeviation analysis.）に相当する近似(定式化は似た発想だが Sauvola の式と\nHALCON の式は係数が異なる ―― 同一の数値結果にはならない)。\n\n``a`` が局所窓のサイズを振る。``b`` は未使用(Sauvola の k, r は skimage の\n既定値に固定)。'),
+     'Sauvola の局所適応的二値化(``skimage.filters.threshold_sauvola``、\n窓サイズ ``2*int(a*6)+3``)。局所平均と局所標準偏差の両方を使ってしきい値\nを決めるため、``dyn_threshold`` より照明ムラや低コントラスト文書に強い。\nHALCON の ``var_threshold``（Threshold an image by local mean and standard\ndeviation analysis.）に相当する近似(定式化は似た発想だが Sauvola の式と\nHALCON の式は係数が異なる ―― 同一の数値結果にはならない)。\n\n``a`` が局所窓のサイズを振る。``b`` は未使用(k は skimage の既定値 0.2、\nR は階調幅 [0,1] の半分 0.5 = 8 bit の 128 に固定)。'),
     ("local_threshold", "segmentation", IMG, REG, "threshold", {"method": "local_gauss"},
      '局所ガウス平滑化+オフセットによるしきい値処理(``gaussian_filter(x,\n1+3*a)`` にオフセット ``(b-0.5)*0.3`` を加えたものがしきい値)。\n``dyn_threshold`` と似た発想だが、局所平均を矩形窓でなくガウシアンで\n求める点が異なる。HALCON の ``local_threshold``（Segment an image using\nlocal thresholding.）に相当。\n\n``a`` が平滑化のシグマを、``b`` がオフセットを振る。両方が使われる。'),
     ("hysteresis_threshold", "segmentation", IMG, REG, "threshold", {"method": "hysteresis"},
      'ヒステリシスしきい値処理(``skimage.filters.apply_hysteresis_\nthreshold``)。低いしきい値(``0.2+0.3*a``)を超えた画素のうち、高い\nしきい値(``0.5+0.3*b``)を超えた画素につながっているものだけを前景として\n残す ―― Canny エッジ検出の後処理としても使われる、途切れにくいエッジ\n抽出手法。HALCON の ``hysteresis_threshold``（Perform a hysteresis\nthreshold operation on an image.）に相当。\n\n``a`` が低いしきい値を、``b`` が高いしきい値を振る。両方が使われる。'),
     # ---- Segmentation: edges / regions -----------------------------------
     ("edges_image", "segmentation", IMG, REG, "segment", {"kind": "sk_canny"},
-     'Canny エッジ検出(``skimage.feature.canny``、シグマ ``0.5+2*a``)による\n領域抽出。ガウス平滑化→勾配→非極大抑制→ヒステリシスしきい値という多段の\n処理をまとめて行う、広く使われるエッジ検出法。HALCON の ``edges_image``\n（Detect edges using Deriche, Lanser, Shen, or Canny filters.）に相当\n(HALCON は Deriche/Lanser/Shen/Canny を選べるが、ここでは Canny 固定)。\n\n``a`` がガウス平滑化のシグマを振る。``b`` は未使用(内部のヒステリシス\nしきい値は skimage の既定値)。scikit-image が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。'),
+     'Canny エッジ検出(``skimage.feature.canny``、シグマ ``0.5+2*a``)による\n領域抽出。ガウス平滑化→勾配→非極大抑制→ヒステリシスしきい値という多段の\n処理をまとめて行う、広く使われるエッジ検出法。HALCON の ``edges_image``\n（Detect edges using Deriche, Lanser, Shen, or Canny filters.）に相当\n(HALCON は Deriche/Lanser/Shen/Canny を選べるが、ここでは Canny 固定)。\n\n``a`` がガウス平滑化のシグマを振る。``b`` は未使用(内部のヒステリシス\nしきい値は skimage の既定値 0.1 / 0.2 に固定。画像からは推定しない)。scikit-image が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。'),
     ("watersheds", "segmentation", IMG, REG, "segment", {"kind": "watershed"},
      '分水嶺(watershed)セグメンテーション。勾配画像を地形とみなし、\n暗い領域(``x < 0.2+0.3*a``)をマーカーとして分水嶺線を求め、その境界線を\n返す。HALCON の ``watersheds``（Extract watersheds and basins from an\nimage.）に相当。\n\n``a`` がマーカーを決める暗さのしきい値を振る。``b`` は未使用。'),
     ("watersheds_threshold", "segmentation", IMG, REG, "segment", {"kind": "watershed"},
@@ -2236,7 +2270,7 @@ SEED: list[tuple] = [
     ("projective_trans_region", "geometry", REG, REG, "geom", {"kind": "projective"},
      '``projective_trans_image`` と同じ台形歪みを領域(2 値マスク)に適用する。\n``out_sort`` が ``region`` のため ``build()`` が ``_rebinarise`` で包み、\n補間で生じた小数値を ``>0.5`` で二値に戻してから返す(領域の {0,1} 契約を\n壊さないための後処理)。HALCON の ``projective_trans_region``（Apply a\nprojective transformation to a region.）に相当。\n\n``a`` が歪みの強さ、``b`` が非対称さを振る。両方が使われる。'),
     ("polar_trans_image_inv", "geometry", IMG, IMG, "geom", {"kind": "polar_inv"},
-     '極座標→直交座標への逆変換(``cv2.warpPolar`` + ``WARP_INVERSE_MAP``)。\n``polar_trans_image`` の逆写像で、半径 ``min(H,W)/2`` の円盤の外側は 0 で\n埋める。2026-09-02 に「cv2 が書かなかった画素が未初期化のまま返る」バグを\n修正済み(戻り値でなく渡した ``dst`` を読んでいたため実行毎に値が変わって\nいた ―― 詳細はコード内コメント)。HALCON の\n``polar_trans_image_inv``（Transform an image in polar coordinates back\nto Cartesian coordinates）に相当。\n\n``a``, ``b`` は未使用 ―― 中心・半径は画像サイズから自動的に決まる。'),
+     '極座標→直交座標への逆変換(``cv2.warpPolar`` + ``WARP_INVERSE_MAP``)。\n``polar_trans_image`` の逆写像(入力は行 = 角度、列 = 半径)で、半径 ``min(H,W)/2`` の円盤の外側は 0 で\n埋める。2026-09-02 に「cv2 が書かなかった画素が未初期化のまま返る」バグを\n修正済み(戻り値でなく渡した ``dst`` を読んでいたため実行毎に値が変わって\nいた ―― 詳細はコード内コメント)。HALCON の\n``polar_trans_image_inv``（Transform an image in polar coordinates back\nto Cartesian coordinates）に相当。\n\n``a``, ``b`` は未使用 ―― 中心・半径は画像サイズから自動的に決まる。'),
     ("fft_image_inv", "frequency", IMG, IMG, "freq", {"kind": "ifft"},
      '入力画像をそのまま周波数領域の配列とみなして逆 FFT を掛け、実部を\n``signed01`` で [0,1] に写す(0.5 がゼロ)。本来 HALCON の\n``fft_image_inv``（Compute the inverse fast Fourier transform of an\nimage.）は ``fft_image`` が作った複素スペクトル(実部・虚部の組)を戻す\n演算だが、この代役はグレー画像 1 枚しか扱えないパイプライン契約のため、\n画素値をそのまま(虚部 0 の)複素配列として逆変換する近似になっている\n(``fft_image`` の出力をそのまま渡しても意味的な往復にはならない点に注意)。\n\n``a``, ``b`` は未使用。'),
     # deterministic noise

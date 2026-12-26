@@ -2659,9 +2659,11 @@ _CHANNEL_WARN_ONLY_OPS = frozenset((
     "r2_runlength_features", "r3_region_features", "r3_runlength_distribution", "sk_euler",
     # 1.3.4: 固定パイプラインの途中の段(sobel_mag)が色を跨ぐ。出力は二値で、揺らす探針には映らなかった。
     "macro_edge",
+    # 1.3.5: 縁の極大も数えるようになり、3 色の軸の極大も出る。
+    "xsk3_peak_local_max",
 ))
 
-#: 色を跨ぐ op の全部(89 + 123 = 212 本)。
+#: 色を跨ぐ op の全部(89 + 124 = 213 本)。
 _CHANNEL_UNSAFE_OPS = _CHANNEL_UNSAFE_IMAGE_OPS | _CHANNEL_UNSAFE_REGION_OPS | _CHANNEL_WARN_ONLY_OPS
 
 #: そのうち ``on_error="raise"`` が拒否する op。2.0.0 ではこの 1 行を ``= _CHANNEL_UNSAFE_OPS`` にする。

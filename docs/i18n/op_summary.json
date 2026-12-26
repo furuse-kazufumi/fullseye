@@ -4499,31 +4499,31 @@
    "hi": "Contour के हर point को image के केंद्र से polar coordinates (radius, कोण) में बदलता है, और नकली pixel coordinates (radius को ``H`` or ``W`` में से बड़े से scale, कोण को [0,1] में map) में फिर से भरता है। HALCON के ``polar_trans_contour_xld`` (Transform a contour in an annular arc to polar coordinates.) के समकक्ष सरल coordinate transform।"
   },
   "2d/polar_trans_image": {
-   "fp": "def2ebc3c959",
-   "en": "A Cartesian-to-polar coordinate transform (``cv2.warpPolar``). Using the image center as the pole and ``min(H,W)/2`` as the maximum radius, it converts ring-shaped content into a wide, unrolled representation. Unmapped pixels are filled with 0 (``dst`` is zero-cleared beforehand, and the return value from cv2 is read -- an implementation note detailed in the code comments explains that reading the ``dst`` buffer itself can sometimes come back empty). Corresponds to HALCON's ``polar_trans_image`` (Transform an image to polar coordinates).",
-   "zh": "直角坐标→极坐标变换(``cv2.warpPolar``)。以图像中心为极点、``min(H,W)/2``为最大半径,将环状内容转换为横向展开图。未映射的像素以0填补(先将``dst``清零,再读取cv2的返回值——若直接读取``dst``缓冲区本身有时会是空的,这一实作上的注意事项在代码注释中有详细说明)。相当于HALCON的``polar_trans_image``(Transform an image to polar coordinates)。",
-   "tw": "直角座標→極座標變換(``cv2.warpPolar``)。以影像中心為極點、``min(H,W)/2``為最大半徑,將環狀內容轉換為橫向展開圖。未對應的像素以0填補(先將``dst``清零,再讀取cv2的回傳值——若直接讀取``dst``緩衝區本身有時會是空的,這項實作上的注意事項在程式碼註解中有詳細說明)。相當於HALCON的``polar_trans_image``(Transform an image to polar coordinates)。",
-   "ko": "직교좌표→극좌표 변환(``cv2.warpPolar``). 이미지 중심을 극(pole)으로, ``min(H,W)/2``를 최대 반지름으로 하여, 고리 모양의 내용을 가로로 긴 전개도로 변환한다. 매핑되지 않은 화소는 0으로 채운다(``dst``를 미리 0으로 클리어한 뒤 cv2가 반환하는 값을 읽는다 —— ``dst`` 버퍼 자체를 읽으면 비어 있을 수 있다는 구현상의 주의점이 코드 주석에 자세히 설명되어 있다). HALCON의 ``polar_trans_image``(Transform an image to polar coordinates)에 해당한다.",
-   "de": "Eine Transformation von kartesischen in Polarkoordinaten (``cv2.warpPolar``). Mit dem Bildmittelpunkt als Pol und ``min(H,W)/2`` als maximalem Radius wird ringförmiger Inhalt in eine breite, abgerollte Darstellung umgewandelt. Nicht zugeordnete Pixel werden mit 0 aufgefüllt (``dst`` wird vorab auf Null gesetzt, und der von cv2 zurückgegebene Wert wird gelesen -- ein Implementierungshinweis in den Codekommentaren erklärt ausführlich, dass das direkte Lesen des ``dst``-Puffers manchmal leer zurückkommen kann). Entspricht HALCONs ``polar_trans_image`` (Transform an image to polar coordinates).",
-   "hi": "Cartesian coordinates → polar coordinates transform (``cv2.warpPolar``)। Image के केंद्र को pole का केंद्र और ``min(H,W)/2`` को अधिकतम radius मानकर, गोल ring जैसी सामग्री को आड़े फैले हुए रूप में बदलता है। जिन pixels की mapping नहीं होती वे 0 से भरे जाते हैं (``dst`` को पहले शून्य करके, cv2 का return value पढ़ा जाता है ―― ``dst`` buffer को खुद पढ़ने पर वह खाली हो सकता है, implementation की यह सावधानी code comment में विस्तार से लिखी है)। HALCON के ``polar_trans_image`` (Transform an image to polar coordinates) के समकक्ष है।"
+   "fp": "753c0ebd7b0e",
+   "en": "A Cartesian-to-polar coordinate transform (``cv2.warpPolar``). Using the image center as the pole and ``min(H,W)/2`` as the maximum radius, it unrolls ring-shaped content: the rows of the result are the angle (clockwise on the screen), the columns the radius. A ring round the centre becomes a vertical band; HALCON has the two axes the other way round. Unmapped pixels are filled with 0 (``dst`` is zero-cleared beforehand, and the return value from cv2 is read -- an implementation note detailed in the code comments explains that reading the ``dst`` buffer itself can sometimes come back empty). Corresponds to HALCON's ``polar_trans_image`` (Transform an image to polar coordinates).",
+   "zh": "直角坐标→极坐标变换(``cv2.warpPolar``)。以图像中心为极点、``min(H,W)/2``为最大半径,展开环状内容:输出的行 = 角度(画面上顺时针),列 = 半径。绕中心的圆环变成竖直的带;HALCON 的两轴正好相反。未映射的像素以0填补(先将``dst``清零,再读取cv2的返回值——若直接读取``dst``缓冲区本身有时会是空的,这一实作上的注意事项在代码注释中有详细说明)。相当于HALCON的``polar_trans_image``(Transform an image to polar coordinates)。",
+   "tw": "直角座標→極座標變換(``cv2.warpPolar``)。以影像中心為極點、``min(H,W)/2``為最大半徑,展開環狀內容:輸出的列(row)= 角度(畫面上順時針),行(column)= 半徑。繞中心的圓環變成垂直的帶;HALCON 的兩軸正好相反。未對應的像素以0填補(先將``dst``清零,再讀取cv2的回傳值——若直接讀取``dst``緩衝區本身有時會是空的,這項實作上的注意事項在程式碼註解中有詳細說明)。相當於HALCON的``polar_trans_image``(Transform an image to polar coordinates)。",
+   "ko": "직교좌표→극좌표 변환(``cv2.warpPolar``). 이미지 중심을 극(pole)으로, ``min(H,W)/2``를 최대 반지름으로 하여, 고리 모양의 내용을 펼친다: 출력의 행 = 각도(화면에서 시계 방향), 열 = 반지름. 중심을 도는 고리는 세로 띠가 된다. HALCON은 두 축이 반대이다. 매핑되지 않은 화소는 0으로 채운다(``dst``를 미리 0으로 클리어한 뒤 cv2가 반환하는 값을 읽는다 —— ``dst`` 버퍼 자체를 읽으면 비어 있을 수 있다는 구현상의 주의점이 코드 주석에 자세히 설명되어 있다). HALCON의 ``polar_trans_image``(Transform an image to polar coordinates)에 해당한다.",
+   "de": "Eine Transformation von kartesischen in Polarkoordinaten (``cv2.warpPolar``). Mit dem Bildmittelpunkt als Pol und ``min(H,W)/2`` als maximalem Radius wird ringförmiger Inhalt abgerollt: Die Zeilen des Ergebnisses sind der Winkel (auf dem Bildschirm im Uhrzeigersinn), die Spalten der Radius. Ein Ring um die Mitte wird zu einem senkrechten Band; bei HALCON sind die Achsen vertauscht. Nicht zugeordnete Pixel werden mit 0 aufgefüllt (``dst`` wird vorab auf Null gesetzt, und der von cv2 zurückgegebene Wert wird gelesen -- ein Implementierungshinweis in den Codekommentaren erklärt ausführlich, dass das direkte Lesen des ``dst``-Puffers manchmal leer zurückkommen kann). Entspricht HALCONs ``polar_trans_image`` (Transform an image to polar coordinates).",
+   "hi": "Cartesian coordinates → polar coordinates transform (``cv2.warpPolar``)। Image के केंद्र को pole का केंद्र और ``min(H,W)/2`` को अधिकतम radius मानकर, गोल ring जैसी सामग्री को खोलता है: परिणाम की rows = कोण (screen पर घड़ी की दिशा में), columns = radius। केंद्र के चारों ओर की ring एक खड़ी पट्टी बनती है; HALCON में दोनों axes उलटे हैं। जिन pixels की mapping नहीं होती वे 0 से भरे जाते हैं (``dst`` को पहले शून्य करके, cv2 का return value पढ़ा जाता है ―― ``dst`` buffer को खुद पढ़ने पर वह खाली हो सकता है, implementation की यह सावधानी code comment में विस्तार से लिखी है)। HALCON के ``polar_trans_image`` (Transform an image to polar coordinates) के समकक्ष है।"
   },
   "2d/polar_trans_image_ext": {
-   "fp": "e95bd9a383ef",
-   "en": "Converts the entire image into a polar (radius, angle) representation (``cv2.warpPolar``, forward direction, linear interpolation). The center is fixed at the image center, and the maximum radius is ``min(h,w)/2``. a and b are unused (shares the ``polar`` branch of ``_sh_geom`` with ``polar_trans_image``).",
-   "zh": "将整幅图像转换为极坐标（半径、角度）表示（``cv2.warpPolar``，正向、线性插值）。中心固定为图像中心，半径最大值为 ``min(h,w)/2``。a、b 未使用（与 ``polar_trans_image`` 共享 ``_sh_geom`` 中相同的 ``polar`` 分支）。",
-   "tw": "將整張影像轉換為極座標（半徑、角度）表示（``cv2.warpPolar``，正向、線性內插）。中心固定為影像中心，半徑最大值為 ``min(h,w)/2``。a、b 未使用（與 ``polar_trans_image`` 共用 ``_sh_geom`` 中相同的 ``polar`` 分支）。",
-   "ko": "이미지 전체를 극좌표(반지름·각도) 표현으로 변환한다(``cv2.warpPolar``, 순방향·선형 보간). 중심은 이미지 중심으로 고정, 반지름 최댓값은 ``min(h,w)/2``. a, b는 사용되지 않는다(``polar_trans_image``와 동일한 ``_sh_geom``의 ``polar`` 분기를 공유).",
-   "de": "Wandelt das gesamte Bild in eine Polarkoordinaten-(Radius-Winkel-)Darstellung um (``cv2.warpPolar``, Vorwärtsrichtung, lineare Interpolation). Das Zentrum ist fest auf die Bildmitte gesetzt, der maximale Radius beträgt ``min(h,w)/2``. a und b werden nicht verwendet (teilt sich den ``polar``-Zweig von ``_sh_geom`` mit ``polar_trans_image``).",
-   "hi": "पूरी image को polar coordinates (radius, कोण) रूप में बदलता है (``cv2.warpPolar``, forward दिशा, linear interpolation)। केंद्र image के केंद्र पर तय है, radius का अधिकतम मान ``min(h,w)/2`` है। a, b इस्तेमाल नहीं होते (वही ``_sh_geom`` की ``polar`` branch ``polar_trans_image`` के साथ साझा)।"
+   "fp": "fee363c0cc4b",
+   "en": "Converts the entire image into a polar representation (rows = angle, clockwise on the screen; columns = radius) (``cv2.warpPolar``, forward direction, linear interpolation). The center is fixed at the image center, and the maximum radius is ``min(h,w)/2``. a and b are unused (shares the ``polar`` branch of ``_sh_geom`` with ``polar_trans_image``).",
+   "zh": "将整幅图像转换为极坐标表示（行 = 角度，画面上顺时针；列 = 半径）（``cv2.warpPolar``，正向、线性插值）。中心固定为图像中心，半径最大值为 ``min(h,w)/2``。a、b 未使用（与 ``polar_trans_image`` 共享 ``_sh_geom`` 中相同的 ``polar`` 分支）。",
+   "tw": "將整張影像轉換為極座標表示（列(row) = 角度，畫面上順時針；行(column) = 半徑）（``cv2.warpPolar``，正向、線性內插）。中心固定為影像中心，半徑最大值為 ``min(h,w)/2``。a、b 未使用（與 ``polar_trans_image`` 共用 ``_sh_geom`` 中相同的 ``polar`` 分支）。",
+   "ko": "이미지 전체를 극좌표 표현(행 = 각도, 화면에서 시계 방향; 열 = 반지름)으로 변환한다(``cv2.warpPolar``, 순방향·선형 보간). 중심은 이미지 중심으로 고정, 반지름 최댓값은 ``min(h,w)/2``. a, b는 사용되지 않는다(``polar_trans_image``와 동일한 ``_sh_geom``의 ``polar`` 분기를 공유).",
+   "de": "Wandelt das gesamte Bild in eine Polarkoordinaten-Darstellung (Zeilen = Winkel, auf dem Bildschirm im Uhrzeigersinn; Spalten = Radius) um (``cv2.warpPolar``, Vorwärtsrichtung, lineare Interpolation). Das Zentrum ist fest auf die Bildmitte gesetzt, der maximale Radius beträgt ``min(h,w)/2``. a und b werden nicht verwendet (teilt sich den ``polar``-Zweig von ``_sh_geom`` mit ``polar_trans_image``).",
+   "hi": "पूरी image को polar coordinates रूप (rows = कोण, screen पर घड़ी की दिशा में; columns = radius) में बदलता है (``cv2.warpPolar``, forward दिशा, linear interpolation)। केंद्र image के केंद्र पर तय है, radius का अधिकतम मान ``min(h,w)/2`` है। a, b इस्तेमाल नहीं होते (वही ``_sh_geom`` की ``polar`` branch ``polar_trans_image`` के साथ साझा)।"
   },
   "2d/polar_trans_image_inv": {
-   "fp": "214321e1ee9c",
-   "en": "Inverse transformation from polar to Cartesian coordinates (``cv2.warpPolar`` + ``WARP_INVERSE_MAP``). The inverse mapping of ``polar_trans_image``; the area outside the disk of radius ``min(H,W)/2`` is filled with 0. A bug where \"pixels not written by cv2 were returned uninitialized\" was fixed on 2026-09-02 (it had been reading the passed-in ``dst`` instead of the return value, so values changed on every run — see the in-code comments for details). Corresponds to HALCON's ``polar_trans_image_inv`` (Transform an image in polar coordinates back to Cartesian coordinates).",
-   "zh": "从极坐标到直角坐标的逆变换（``cv2.warpPolar`` + ``WARP_INVERSE_MAP``）。是 ``polar_trans_image`` 的逆映射，半径为 ``min(H,W)/2`` 的圆盘外侧以 0 填充。2026-09-02 已修复“cv2 未写入的像素以未初始化状态返回”的缺陷（原因是读取了传入的 ``dst`` 而非返回值，导致每次执行结果都不同——详见代码内注释）。相当于 HALCON 的 ``polar_trans_image_inv``（Transform an image in polar coordinates back to Cartesian coordinates）。",
-   "tw": "從極座標到直角座標的反轉換（``cv2.warpPolar`` + ``WARP_INVERSE_MAP``）。是 ``polar_trans_image`` 的反向映射，半徑為 ``min(H,W)/2`` 的圓盤外側以 0 填補。2026-09-02 已修正「cv2 未寫入的像素以未初始化狀態回傳」的錯誤（原因是讀取了傳入的 ``dst`` 而非回傳值，導致每次執行結果都不同——詳見程式碼內註解）。相當於 HALCON 的 ``polar_trans_image_inv``（Transform an image in polar coordinates back to Cartesian coordinates）。",
-   "ko": "극좌표에서 직교좌표로의 역변환(``cv2.warpPolar`` + ``WARP_INVERSE_MAP``). ``polar_trans_image``의 역사상이며, 반지름 ``min(H,W)/2`` 원판 바깥쪽은 0으로 채운다. 2026-09-02에 \"cv2가 쓰지 않은 화소가 초기화되지 않은 채 반환되는\" 버그를 수정함(반환값이 아니라 전달한 ``dst``를 읽고 있어서 실행할 때마다 값이 달라졌음 — 자세한 내용은 코드 내 주석 참고). HALCON의 ``polar_trans_image_inv``(Transform an image in polar coordinates back to Cartesian coordinates)에 해당.",
-   "de": "Inverse Transformation von Polar- zu kartesischen Koordinaten (``cv2.warpPolar`` + ``WARP_INVERSE_MAP``). Die inverse Abbildung von ``polar_trans_image``; der Bereich außerhalb der Scheibe mit Radius ``min(H,W)/2`` wird mit 0 gefüllt. Am 02.09.2026 wurde ein Fehler behoben, bei dem \"von cv2 nicht geschriebene Pixel uninitialisiert zurückgegeben wurden\" (es wurde das übergebene ``dst`` statt des Rückgabewerts gelesen, wodurch sich die Werte bei jedem Lauf änderten — Details siehe Code-Kommentare). Entspricht HALCONs ``polar_trans_image_inv`` (Transform an image in polar coordinates back to Cartesian coordinates).",
-   "hi": "Polar coordinates → Cartesian coordinates का inverse transform (``cv2.warpPolar`` + ``WARP_INVERSE_MAP``)। यह ``polar_trans_image`` की inverse mapping है, और radius ``min(H,W)/2`` वाली disk के बाहर का हिस्सा 0 से भरता है। 2026-09-02 को \"cv2 ने जो pixels नहीं लिखे वे uninitialised ही लौट आते हैं\" वाला bug ठीक किया गया (return value के बजाय दिया गया ``dst`` पढ़ा जा रहा था, इसलिए हर run में मान बदल जाते थे ―― विवरण code के अंदर के comment में)। HALCON के ``polar_trans_image_inv`` (Transform an image in polar coordinates back to Cartesian coordinates) के समकक्ष है।"
+   "fp": "1b7218173ef6",
+   "en": "Inverse transformation from polar to Cartesian coordinates (``cv2.warpPolar`` + ``WARP_INVERSE_MAP``). The inverse mapping of ``polar_trans_image`` (input: rows = angle, columns = radius); the area outside the disk of radius ``min(H,W)/2`` is filled with 0. A bug where \"pixels not written by cv2 were returned uninitialized\" was fixed on 2026-09-02 (it had been reading the passed-in ``dst`` instead of the return value, so values changed on every run — see the in-code comments for details). Corresponds to HALCON's ``polar_trans_image_inv`` (Transform an image in polar coordinates back to Cartesian coordinates).",
+   "zh": "从极坐标到直角坐标的逆变换（``cv2.warpPolar`` + ``WARP_INVERSE_MAP``）。是 ``polar_trans_image`` 的逆映射（输入：行 = 角度，列 = 半径），半径为 ``min(H,W)/2`` 的圆盘外侧以 0 填充。2026-09-02 已修复“cv2 未写入的像素以未初始化状态返回”的缺陷（原因是读取了传入的 ``dst`` 而非返回值，导致每次执行结果都不同——详见代码内注释）。相当于 HALCON 的 ``polar_trans_image_inv``（Transform an image in polar coordinates back to Cartesian coordinates）。",
+   "tw": "從極座標到直角座標的反轉換（``cv2.warpPolar`` + ``WARP_INVERSE_MAP``）。是 ``polar_trans_image`` 的反向映射（輸入：列(row) = 角度，行(column) = 半徑），半徑為 ``min(H,W)/2`` 的圓盤外側以 0 填補。2026-09-02 已修正「cv2 未寫入的像素以未初始化狀態回傳」的錯誤（原因是讀取了傳入的 ``dst`` 而非回傳值，導致每次執行結果都不同——詳見程式碼內註解）。相當於 HALCON 的 ``polar_trans_image_inv``（Transform an image in polar coordinates back to Cartesian coordinates）。",
+   "ko": "극좌표에서 직교좌표로의 역변환(``cv2.warpPolar`` + ``WARP_INVERSE_MAP``). ``polar_trans_image``의 역사상(입력: 행 = 각도, 열 = 반지름)이며, 반지름 ``min(H,W)/2`` 원판 바깥쪽은 0으로 채운다. 2026-09-02에 \"cv2가 쓰지 않은 화소가 초기화되지 않은 채 반환되는\" 버그를 수정함(반환값이 아니라 전달한 ``dst``를 읽고 있어서 실행할 때마다 값이 달라졌음 — 자세한 내용은 코드 내 주석 참고). HALCON의 ``polar_trans_image_inv``(Transform an image in polar coordinates back to Cartesian coordinates)에 해당.",
+   "de": "Inverse Transformation von Polar- zu kartesischen Koordinaten (``cv2.warpPolar`` + ``WARP_INVERSE_MAP``). Die inverse Abbildung von ``polar_trans_image`` (Eingabe: Zeilen = Winkel, Spalten = Radius); der Bereich außerhalb der Scheibe mit Radius ``min(H,W)/2`` wird mit 0 gefüllt. Am 02.09.2026 wurde ein Fehler behoben, bei dem \"von cv2 nicht geschriebene Pixel uninitialisiert zurückgegeben wurden\" (es wurde das übergebene ``dst`` statt des Rückgabewerts gelesen, wodurch sich die Werte bei jedem Lauf änderten — Details siehe Code-Kommentare). Entspricht HALCONs ``polar_trans_image_inv`` (Transform an image in polar coordinates back to Cartesian coordinates).",
+   "hi": "Polar coordinates → Cartesian coordinates का inverse transform (``cv2.warpPolar`` + ``WARP_INVERSE_MAP``)। यह ``polar_trans_image`` की inverse mapping है (input: rows = कोण, columns = radius), और radius ``min(H,W)/2`` वाली disk के बाहर का हिस्सा 0 से भरता है। 2026-09-02 को \"cv2 ने जो pixels नहीं लिखे वे uninitialised ही लौट आते हैं\" वाला bug ठीक किया गया (return value के बजाय दिया गया ``dst`` पढ़ा जा रहा था, इसलिए हर run में मान बदल जाते थे ―― विवरण code के अंदर के comment में)। HALCON के ``polar_trans_image_inv`` (Transform an image in polar coordinates back to Cartesian coordinates) के समकक्ष है।"
   },
   "2d/polar_trans_region_inv": {
    "fp": "e0a75846b3ed",
@@ -5246,13 +5246,13 @@
    "hi": "Contour का convex hull (``cv2.convexHull``) निकालकर contour रूप में ही लौटाता है (``shape_trans`` का contour संस्करण)। HALCON के ``shape_trans_xld`` (Transform the shape of contours or polygons.) के कई transform modes में से केवल 1 प्रकार, convex hull, implement करता है (सन्निकटन)।"
   },
   "2d/sigma_image": {
-   "fp": "13c81f91a13e",
-   "en": "Non-linear smoothing via a sigma filter. It averages only the neighboring pixels close to the center pixel value (``|x-mean|<σ``) -- near edges, tones from the opposite side are not mixed into the average, so this results in noise removal that preserves edges better than a mean filter. Equivalent to HALCON's ``sigma_image`` (Non-linear smoothing with the sigma filter.).",
-   "zh": "通过 sigma 滤波器实现的非线性平滑。仅对与中心像素值接近(``|x-mean|<σ``)的邻域像素取平均 —— 在边缘附近,对侧的灰阶不会混入平均值,因此比均值滤波更能在去噪的同时保留边缘。相当于 HALCON 的 ``sigma_image``(Non-linear smoothing with the sigma filter.)。",
-   "tw": "透過 sigma 濾波器實現的非線性平滑。僅對與中心像素值接近(``|x-mean|<σ``)的鄰域像素取平均 —— 在邊緣附近,對側的階調不會混入平均值,因此比均值濾波更能在去雜訊的同時保留邊緣。相當於 HALCON 的 ``sigma_image``(Non-linear smoothing with the sigma filter.)。",
-   "ko": "시그마 필터에 의한 비선형 평활화. 중심 화소값에 가까운(``|x-mean|<σ``) 근방 화소만을 평균한다 -- 에지 부근에서는 반대쪽 계조가 평균에 섞이지 않으므로, 평균 필터보다 에지를 보존하기 쉬운 노이즈 제거가 된다. HALCON의 ``sigma_image``(Non-linear smoothing with the sigma filter.)에 해당한다.",
-   "de": "Nichtlineare Glättung durch einen Sigma-Filter. Es wird nur über benachbarte Pixel gemittelt, die dem Wert des Zentralpixels nahe sind (``|x-mean|<σ``) -- in der Nähe von Kanten mischen sich Tonwerte der gegenüberliegenden Seite nicht in den Mittelwert, wodurch eine Rauschunterdrückung entsteht, die Kanten besser erhält als ein Mittelwertfilter. Entspricht HALCONs ``sigma_image`` (Non-linear smoothing with the sigma filter.).",
-   "hi": "Sigma filter से non-linear smoothing। केवल उन पड़ोसी pixels का औसत लेता है जो केंद्र pixel के मान के करीब हैं (``|x-mean|<σ``) ―― edge के पास दूसरी तरफ़ के tones औसत में नहीं मिलते, इसलिए यह mean filter से ज़्यादा edges बचाने वाला noise removal है। HALCON के ``sigma_image`` (Non-linear smoothing with the sigma filter.) के समकक्ष है।"
+   "fp": "b4b1d79dd9cf",
+   "en": "Non-linear smoothing via a sigma filter. It averages only the neighboring pixels close to the center pixel value (``|x-center|<σ``) -- near edges, tones from the opposite side are not mixed into the average, so this results in noise removal that preserves edges better than a mean filter. Equivalent to HALCON's ``sigma_image`` (Non-linear smoothing with the sigma filter.).",
+   "zh": "通过 sigma 滤波器实现的非线性平滑。仅对与中心像素值接近(``|x-center|<σ``)的邻域像素取平均 —— 在边缘附近,对侧的灰阶不会混入平均值,因此比均值滤波更能在去噪的同时保留边缘。相当于 HALCON 的 ``sigma_image``(Non-linear smoothing with the sigma filter.)。",
+   "tw": "透過 sigma 濾波器實現的非線性平滑。僅對與中心像素值接近(``|x-center|<σ``)的鄰域像素取平均 —— 在邊緣附近,對側的階調不會混入平均值,因此比均值濾波更能在去雜訊的同時保留邊緣。相當於 HALCON 的 ``sigma_image``(Non-linear smoothing with the sigma filter.)。",
+   "ko": "시그마 필터에 의한 비선형 평활화. 중심 화소값에 가까운(``|x-center|<σ``) 근방 화소만을 평균한다 -- 에지 부근에서는 반대쪽 계조가 평균에 섞이지 않으므로, 평균 필터보다 에지를 보존하기 쉬운 노이즈 제거가 된다. HALCON의 ``sigma_image``(Non-linear smoothing with the sigma filter.)에 해당한다.",
+   "de": "Nichtlineare Glättung durch einen Sigma-Filter. Es wird nur über benachbarte Pixel gemittelt, die dem Wert des Zentralpixels nahe sind (``|x-center|<σ``) -- in der Nähe von Kanten mischen sich Tonwerte der gegenüberliegenden Seite nicht in den Mittelwert, wodurch eine Rauschunterdrückung entsteht, die Kanten besser erhält als ein Mittelwertfilter. Entspricht HALCONs ``sigma_image`` (Non-linear smoothing with the sigma filter.).",
+   "hi": "Sigma filter से non-linear smoothing। केवल उन पड़ोसी pixels का औसत लेता है जो केंद्र pixel के मान के करीब हैं (``|x-center|<σ``) ―― edge के पास दूसरी तरफ़ के tones औसत में नहीं मिलते, इसलिए यह mean filter से ज़्यादा edges बचाने वाला noise removal है। HALCON के ``sigma_image`` (Non-linear smoothing with the sigma filter.) के समकक्ष है।"
   },
   "2d/sigmoid": {
    "fp": "95f40bf23d07",
@@ -5597,13 +5597,13 @@
    "hi": "Otsu की discriminant analysis method (Otsu's method) से global threshold binarisation। Class के बीच variance को अधिकतम करने वाला threshold अपने आप चुनता है और पूरी image को foreground/background में बाँटता है।"
   },
   "2d/sk_remove_holes": {
-   "fp": "baf92f557878",
-   "en": "Small hole filling. Fills only the background holes inside the foreground region whose area is below a threshold -- larger holes (intentional openings) are left as is.",
-   "zh": "小孔洞填充。仅将前景区域内部背景孔(洞)中面积小于阈值的部分填平 —— 较大的孔洞(有意的开口)则保留。",
-   "tw": "小孔洞填補。僅將前景區域內部背景孔(洞)中面積小於閾值的部分填滿 —— 較大的孔洞(有意的開口)則予以保留。",
-   "ko": "작은 구멍 메우기. 전경 영역 내부에 있는 배경 구멍(홀) 중 면적이 임계값 미만인 것만 채운다 —— 큰 구멍(의도된 개구부)은 남겨둔다.",
-   "de": "Kleine Löcher füllen. Füllt nur die Hintergrundlöcher innerhalb der Vordergrundregion, deren Fläche unter einem Schwellenwert liegt -- größere Löcher (beabsichtigte Öffnungen) bleiben erhalten.",
-   "hi": "छोटे छेद भरता है। Foreground region के अंदर background के छेदों में से केवल उन्हें भरता है जिनका क्षेत्रफल threshold से कम है —— बड़े छेद (जानबूझकर बनाए गए खुले हिस्से) बने रहते हैं।"
+   "fp": "240578b24cee",
+   "en": "Small hole filling. Fills only the background holes inside the foreground region whose area is at most a threshold (the threshold itself included) -- larger holes (intentional openings) are left as is.",
+   "zh": "小孔洞填充。仅将前景区域内部背景孔(洞)中面积不大于阈值(含等于)的部分填平 —— 较大的孔洞(有意的开口)则保留。",
+   "tw": "小孔洞填補。僅將前景區域內部背景孔(洞)中面積不大於閾值(含等於)的部分填滿 —— 較大的孔洞(有意的開口)則予以保留。",
+   "ko": "작은 구멍 메우기. 전경 영역 내부에 있는 배경 구멍(홀) 중 면적이 임계값 이하(같은 것 포함)인 것만 채운다 —— 큰 구멍(의도된 개구부)은 남겨둔다.",
+   "de": "Kleine Löcher füllen. Füllt nur die Hintergrundlöcher innerhalb der Vordergrundregion, deren Fläche höchstens einen Schwellenwert erreicht (der Wert selbst eingeschlossen) -- größere Löcher (beabsichtigte Öffnungen) bleiben erhalten.",
+   "hi": "छोटे छेद भरता है। Foreground region के अंदर background के छेदों में से केवल उन्हें भरता है जिनका क्षेत्रफल threshold के बराबर या कम है —— बड़े छेद (जानबूझकर बनाए गए खुले हिस्से) बने रहते हैं।"
   },
   "2d/sk_rolling_ball": {
    "fp": "1e1e21ea1e7b",
@@ -7649,13 +7649,13 @@
    "hi": "Mean-shift filtering से रंग/brightness को region के हिसाब से बराबर करता है (``cv2.pyrMeanShiftFiltering``)।"
   },
   "2d/xcv2_warp_logpolar": {
-   "fp": "50cc7c3ed917",
-   "en": "Maps the image onto a (radius, angle) plane using the log-polar transform.",
-   "zh": "使用对数极坐标变换（log-polar transform）将图像映射到（半径, 角度）平面。",
-   "tw": "使用對數極座標變換（log-polar transform）將影像映射到（半徑, 角度）平面。",
-   "ko": "로그-폴라 변환(log-polar transform)으로 이미지를 (반지름, 각도) 평면에 매핑한다.",
-   "de": "Bildet das Bild mittels der logarithmisch-polaren Transformation (Log-Polar-Transformation) auf eine (Radius, Winkel)-Ebene ab.",
-   "hi": "Log-polar transform से image को (radius, कोण) plane में map करता है।"
+   "fp": "2a41bf7e8060",
+   "en": "Maps the image onto a plane (rows = angle, columns = log radius) using the log-polar transform.",
+   "zh": "使用对数极坐标变换（log-polar transform）将图像映射到（行 = 角度, 列 = 对数半径）的平面。",
+   "tw": "使用對數極座標變換（log-polar transform）將影像映射到（列(row) = 角度, 行(column) = 對數半徑）的平面。",
+   "ko": "로그-폴라 변환(log-polar transform)으로 이미지를 (행 = 각도, 열 = 로그 반지름) 평면에 매핑한다.",
+   "de": "Bildet das Bild mittels der logarithmisch-polaren Transformation (Log-Polar-Transformation) auf eine Ebene (Zeilen = Winkel, Spalten = logarithmischer Radius) ab.",
+   "hi": "Log-polar transform से image को (rows = कोण, columns = log radius) plane में map करता है।"
   },
   "2d/xcv3_agast_count": {
    "fp": "7761185e8b82",
@@ -8036,13 +8036,13 @@
    "hi": "Haar wavelet transform (``mahotas.haar``)। Image को सम (even) आकार तक काटकर transform करता है, और परिणाम के coefficient array (approximation/horizontal/vertical/diagonal हर subband मूल image जितने बड़े array में भरे हुए, Matlab जैसा in-place layout) को सीधे min-max normalise करके image के रूप में दिखाता है।"
   },
   "2d/xmh_majority": {
-   "fp": "ac1d073bcf1b",
-   "en": "Majority filter (``mahotas.majority_filter``). For a binary region, a smoothing operation that keeps a pixel as 1 only where 1s form a majority within a square neighborhood. Used to remove isolated noise and smooth jagged region boundaries.",
-   "zh": "多数表决滤波器（``mahotas.majority_filter``）。对二值区域进行平滑处理，仅在正方形邻域内1占多数时才将该像素保留为1。用于去除孤立噪声和平滑区域边界的锯齿。",
-   "tw": "多數決濾波器（``mahotas.majority_filter``）。對二值區域做平滑處理，僅在正方形鄰域內1佔多數時，才將該像素保留為1。用於去除孤立雜訊並平滑區域邊界的鋸齒。",
-   "ko": "다수결 필터(``mahotas.majority_filter``). 이진 영역에 대해 정사각형 이웃 내에서 1이 과반을 차지하는 화소만 1로 남기는 평활화. 고립된 노이즈 제거나 영역 경계의 들쭉날쭉함을 다듬는 데 사용한다.",
-   "de": "Mehrheitsfilter (``mahotas.majority_filter``). Eine Glättung für binäre Bereiche, bei der nur Pixel als 1 erhalten bleiben, bei denen die 1en innerhalb einer quadratischen Nachbarschaft die Mehrheit bilden. Wird zum Entfernen isolierten Rauschens und zum Glätten gezackter Bereichsgrenzen verwendet.",
-   "hi": "Majority filter (``mahotas.majority_filter``)। Binary region पर, square पड़ोस में 1 का बहुमत होने वाले pixels को ही 1 रखने वाली smoothing। अकेले noise हटाने और region की सीमा के दाँतेदार हिस्से चिकने करने में इस्तेमाल होता है।"
+   "fp": "70577934da3d",
+   "en": "Majority filter (``scipy.ndimage.uniform_filter`` > 0.5). For a binary region, a smoothing operation that keeps a pixel as 1 only where 1s form a majority within a square neighborhood. Used to remove isolated noise and smooth jagged region boundaries.",
+   "zh": "多数表决滤波器（``scipy.ndimage.uniform_filter`` > 0.5）。对二值区域进行平滑处理，仅在正方形邻域内1占多数时才将该像素保留为1。用于去除孤立噪声和平滑区域边界的锯齿。",
+   "tw": "多數決濾波器（``scipy.ndimage.uniform_filter`` > 0.5）。對二值區域做平滑處理，僅在正方形鄰域內1佔多數時，才將該像素保留為1。用於去除孤立雜訊並平滑區域邊界的鋸齒。",
+   "ko": "다수결 필터(``scipy.ndimage.uniform_filter`` > 0.5). 이진 영역에 대해 정사각형 이웃 내에서 1이 과반을 차지하는 화소만 1로 남기는 평활화. 고립된 노이즈 제거나 영역 경계의 들쭉날쭉함을 다듬는 데 사용한다.",
+   "de": "Mehrheitsfilter (``scipy.ndimage.uniform_filter`` > 0.5). Eine Glättung für binäre Bereiche, bei der nur Pixel als 1 erhalten bleiben, bei denen die 1en innerhalb einer quadratischen Nachbarschaft die Mehrheit bilden. Wird zum Entfernen isolierten Rauschens und zum Glätten gezackter Bereichsgrenzen verwendet.",
+   "hi": "Majority filter (``scipy.ndimage.uniform_filter`` > 0.5)। Binary region पर, square पड़ोस में 1 का बहुमत होने वाले pixels को ही 1 रखने वाली smoothing। अकेले noise हटाने और region की सीमा के दाँतेदार हिस्से चिकने करने में इस्तेमाल होता है।"
   },
   "2d/xmh_pftas": {
    "fp": "9d73794bfc1d",
@@ -8324,13 +8324,13 @@
    "hi": "Reconstruction द्वारा opening (SimpleITK ``OpeningByReconstruction``)। सामान्य grayscale opening (erosion → dilation) के विपरीत, erosion के बाद का dilation mask वाले reconstruction से करता है, इसलिए बचे हुए regions के contour को बिगाड़े बिना केवल छोटे चमकीले उभार हटा सकता है।"
   },
   "2d/xsitk_signed_maurer_dist": {
-   "fp": "a8794da9c60c",
-   "en": "The signed distance map (SimpleITK ``SignedMaurerDistanceMap``) compressed into [0,1] using tanh. Represents the distance from the boundary of a binary region (both inside and outside) as an image of continuous values where positions closer to the boundary move further from 0.5.",
-   "zh": "将符号距离图（SimpleITK ``SignedMaurerDistanceMap``）用tanh压缩到[0,1]所得的结果。将二值区域边界的距离（内侧、外侧皆含）表示为连续值图像，越靠近边界的位置越偏离0.5。",
-   "tw": "將符號距離圖（SimpleITK ``SignedMaurerDistanceMap``）用tanh壓縮到[0,1]所得的結果。將二值區域邊界的距離（內側、外側皆含）表示為連續值影像，越靠近邊界的位置越偏離0.5。",
-   "ko": "부호 있는 거리 맵(SimpleITK ``SignedMaurerDistanceMap``)을 tanh로 [0,1]에 눌러 담은 것. 이진 영역 경계로부터의 거리(안쪽/바깥쪽 모두)를, 경계에 가까울수록 0.5에서 멀어지는 연속값 이미지로 나타낸다.",
-   "de": "Die vorzeichenbehaftete Distanzkarte (SimpleITK ``SignedMaurerDistanceMap``), mittels tanh auf [0,1] komprimiert. Stellt den Abstand zur Grenze eines binären Bereichs (sowohl innen als auch außen) als Bild kontinuierlicher Werte dar, bei dem Positionen näher an der Grenze weiter von 0,5 entfernt sind.",
-   "hi": "Signed distance map (SimpleITK ``SignedMaurerDistanceMap``) को tanh से [0,1] में दबाया गया रूप। Binary region की सीमा से दूरी (अंदर/बाहर दोनों) को ऐसी continuous image के रूप में दर्शाता है जिसमें सीमा से दूर जाते हुए मान 0.5 से दूर होता है।"
+   "fp": "7c11c3a1704f",
+   "en": "The signed distance map (SimpleITK ``SignedMaurerDistanceMap``) compressed into [0,1] using tanh. Represents the distance from the boundary of a binary region (both inside and outside) as an image of continuous values that is 0.5 on the boundary and moves away from 0.5 with the distance (darker inside, brighter outside).",
+   "zh": "将符号距离图（SimpleITK ``SignedMaurerDistanceMap``）用tanh压缩到[0,1]所得的结果。将二值区域边界的距离（内侧、外侧皆含）表示为连续值图像，边界处为0.5，离边界越远越偏离0.5（内侧更暗，外侧更亮）。",
+   "tw": "將符號距離圖（SimpleITK ``SignedMaurerDistanceMap``）用tanh壓縮到[0,1]所得的結果。將二值區域邊界的距離（內側、外側皆含）表示為連續值影像，邊界處為0.5，離邊界越遠越偏離0.5（內側較暗，外側較亮）。",
+   "ko": "부호 있는 거리 맵(SimpleITK ``SignedMaurerDistanceMap``)을 tanh로 [0,1]에 눌러 담은 것. 이진 영역 경계로부터의 거리(안쪽/바깥쪽 모두)를, 경계에서 0.5이고 경계에서 멀수록 0.5에서 멀어지는 연속값 이미지로 나타낸다(안쪽은 더 어둡고 바깥쪽은 더 밝다).",
+   "de": "Die vorzeichenbehaftete Distanzkarte (SimpleITK ``SignedMaurerDistanceMap``), mittels tanh auf [0,1] komprimiert. Stellt den Abstand zur Grenze eines binären Bereichs (sowohl innen als auch außen) als Bild kontinuierlicher Werte dar, das auf der Grenze 0,5 ist und sich mit dem Abstand von 0,5 entfernt (innen dunkler, außen heller).",
+   "hi": "Signed distance map (SimpleITK ``SignedMaurerDistanceMap``) को tanh से [0,1] में दबाया गया रूप। Binary region की सीमा से दूरी (अंदर/बाहर दोनों) को ऐसी continuous image के रूप में दर्शाता है जो सीमा पर 0.5 है और सीमा से दूर जाते हुए 0.5 से दूर होती है (अंदर गहरी, बाहर हल्की)।"
   },
   "2d/xsk2_corner_kr": {
    "fp": "cb50aaf6e92d",
@@ -8459,13 +8459,13 @@
    "hi": "Moravec corner detection (skimage ``feature.corner_moravec``)। हर pixel को केंद्र मानने वाली छोटी window को ऊपर-नीचे-बाएँ-दाएँ-तिरछा खिसकाने पर pixel मानों के अंतर के न्यूनतम को corner strength मानता है; यह सबसे classic corner detection में से एक है (Harris/Shi-Tomasi का पूर्वज)। परिणाम अधिकतम absolute value से normalise।"
   },
   "2d/xsk3_diameter_closing": {
-   "fp": "0bcef37e6139",
-   "en": "Diameter closing (skimage ``morphology.diameter_closing``). A closing that, instead of the area used by xsk3_area_closing, selects targets by the diagonal length (diameter) of the connected component's bounding box - the diameter criterion suits elongated structures, and the area criterion suits round structures.",
-   "zh": "直径闭运算(skimage ``morphology.diameter_closing``)。与 xsk3_area_closing 使用面积不同，本运算以连通分量外接矩形的对角线长度(直径)来选取对象——细长结构适合用直径基准，圆形结构适合用面积基准，可视情况区分使用。",
-   "tw": "直徑閉運算(skimage ``morphology.diameter_closing``)。與 xsk3_area_closing 使用面積不同，本運算以連通元件外接矩形的對角線長度(直徑)來選取對象——細長結構適合用直徑基準，圓形結構適合用面積基準，可視情況區分使用。",
-   "ko": "지름 클로징(skimage ``morphology.diameter_closing``). xsk3_area_closing의 면적 대신, 연결 성분의 외접 사각형 대각선 길이(지름)로 대상을 선택하는 클로징 —— 가늘고 긴 구조에는 지름 기준, 둥근 구조에는 면적 기준이 적합하여 구분해 쓸 수 있다.",
-   "de": "Durchmesser-Closing (skimage ``morphology.diameter_closing``). Ein Closing, das anstelle der bei xsk3_area_closing verwendeten Fläche das Ziel anhand der Diagonallänge (des Durchmessers) des umschreibenden Rechtecks der zusammenhängenden Komponente auswählt — das Durchmesserkriterium eignet sich für langgestreckte Strukturen, das Flächenkriterium für runde Strukturen, sodass man je nach Fall wählen kann.",
-   "hi": "Diameter closing (skimage ``morphology.diameter_closing``)। xsk3_area_closing के क्षेत्रफल के बजाय connected component के bounding rectangle की diagonal लंबाई (व्यास) से लक्ष्य चुनने वाला closing —— लंबी-पतली संरचनाओं के लिए व्यास मानदंड और गोल संरचनाओं के लिए क्षेत्रफल मानदंड उपयुक्त है, इस तरह उपयोग बाँटा जा सकता है।"
+   "fp": "7bc15e26020d",
+   "en": "Diameter closing (skimage ``morphology.diameter_closing``). A closing that, instead of the area used by xsk3_area_closing, selects targets by the longer side of the connected component's bounding box - the diameter criterion suits elongated structures, and the area criterion suits round structures.",
+   "zh": "直径闭运算(skimage ``morphology.diameter_closing``)。与 xsk3_area_closing 使用面积不同，本运算以连通分量外接矩形的长边来选取对象——细长结构适合用直径基准，圆形结构适合用面积基准，可视情况区分使用。",
+   "tw": "直徑閉運算(skimage ``morphology.diameter_closing``)。與 xsk3_area_closing 使用面積不同，本運算以連通元件外接矩形的長邊來選取對象——細長結構適合用直徑基準，圓形結構適合用面積基準，可視情況區分使用。",
+   "ko": "지름 클로징(skimage ``morphology.diameter_closing``). xsk3_area_closing의 면적 대신, 연결 성분의 외접 사각형의 긴 변으로 대상을 선택하는 클로징 —— 가늘고 긴 구조에는 지름 기준, 둥근 구조에는 면적 기준이 적합하여 구분해 쓸 수 있다.",
+   "de": "Durchmesser-Closing (skimage ``morphology.diameter_closing``). Ein Closing, das anstelle der bei xsk3_area_closing verwendeten Fläche das Ziel anhand der längeren Seite des umschreibenden Rechtecks der zusammenhängenden Komponente auswählt — das Durchmesserkriterium eignet sich für langgestreckte Strukturen, das Flächenkriterium für runde Strukturen, sodass man je nach Fall wählen kann.",
+   "hi": "Diameter closing (skimage ``morphology.diameter_closing``)। xsk3_area_closing के क्षेत्रफल के बजाय connected component के bounding rectangle की लंबी भुजा से लक्ष्य चुनने वाला closing —— लंबी-पतली संरचनाओं के लिए व्यास मानदंड और गोल संरचनाओं के लिए क्षेत्रफल मानदंड उपयुक्त है, इस तरह उपयोग बाँटा जा सकता है।"
   },
   "2d/xsk3_estimate_sigma": {
    "fp": "351a87a87506",

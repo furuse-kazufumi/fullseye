@@ -21,7 +21,7 @@ from lazy_optional import lazy_module, module_available
 # 2 つの optional 実装族を、この backend の契約として明示する。
 OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
 
-from backend_safe import _reflect_padded, signed01
+from backend_safe import _reflect_padded, _zero_if_plain, signed01
 from lazy_scipy import ndimage
 import tilestat as _tilestat
 
@@ -105,6 +105,7 @@ DOCS = {
         "sigma=1,2,3 の 3 段で適用し、細い曲線状構造(血管・神経突起など)を強調する\n"
         "(ヘッセ行列の固有値から尾根らしさを計算する点は Frangi 系と同様だが、\n"
         "Meijering は分岐点にも強く応答する)。\n\n"
+        "**暗い線だけ**に応答する(``black_ridges=True``)。明るい線は先に ``invert`` で反転する。\n"
         "``a``, ``b`` は未使用(sigma は固定)。出力は ``_norm`` で最大絶対値を 1 に\n"
         "正規化した符号なし強度画像。",
     "xsk_sato":
@@ -112,6 +113,7 @@ DOCS = {
         "適用し、管状構造(血管など)を強調する。ヘッセ行列の固有値比から線状/管状\n"
         "らしさを計算する点は ``xsk_meijering`` と同系だが、応答の重み付けが異なり\n"
         "分岐点には Meijering ほど強く応答しない。\n\n"
+        "**暗い線だけ**に応答する(``black_ridges=True``)。明るい線は先に ``invert`` で反転する。\n"
         "``a``, ``b`` は未使用(sigma は固定)。出力は ``_norm`` で正規化した符号なし\n"
         "強度画像。",
 }
@@ -253,7 +255,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             axx, axy, ayy = _reflect_padded(
                 lambda u: feature.structure_tensor(u, sigma=0.5 + 2 * a, order="rc"), x, 0.5 + 2 * a)
             l1, l2 = feature.structure_tensor_eigenvalues([axx, axy, ayy])
-            return _norm(np.nan_to_num((l1 - l2) / (l1 + l2 + 1e-8)))
+            # 比はもともと 0..1。画像の最大値で割ると、同じ模様の値が画像の他の部分で変わる。
+            # 分母の下限も勾配の 2 乗の単位なので、画像の大きさの 2 乗に比例させる。
+            floor = max(1e-8 * (_tilestat.absmax(x) if x.size else 0.0) ** 2, np.finfo(np.float64).tiny)
+            return np.nan_to_num((l1 - l2) / (l1 + l2 + floor))
 
         def _hessian_eig(v, a, b):
             """ヘッセ行列の最大固有値(絶対値)によるブロブ/リッジ強度。
@@ -316,7 +321,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("xsk_blob_doh", "features", "", IMAGE, FEATURE, _blob("doh")),
             ("xsk_orb_count", "features", "", IMAGE, FEATURE, _orb_count),
             ("xsk_meijering", "texture", "", IMAGE, IMAGE,
-             lambda v, a, b: _norm(filters.meijering(np.clip(v, 0, 1), sigmas=range(1, 4)))),
+             lambda v, a, b: _norm(_zero_if_plain(lambda u: filters.meijering(u, sigmas=range(1, 4)), np.clip(v, 0, 1)))),
             ("xsk_sato", "texture", "", IMAGE, IMAGE,
              lambda v, a, b: _norm(filters.sato(np.clip(v, 0, 1), sigmas=range(1, 4)))),
         ]
@@ -455,7 +460,9 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             _, markers = cv2.connectedComponents(sure_fg.astype(np.uint8))
             markers = markers + 1
             markers[unknown == 255] = 0
-            markers = cv2.watershed(img, markers)
+            # cv2.watershed は画像の外枠を中身に関係なく -1 にする。1 画素広げて渡し、その枠だけ切り捨てる。
+            img = cv2.copyMakeBorder(img, 1, 1, 1, 1, cv2.BORDER_REPLICATE)
+            markers = cv2.watershed(img, np.pad(markers, 1, mode="edge"))[1:-1, 1:-1]
             return (markers == -1).astype(np.float64)
 
         def _orb_cv(v, a, b):

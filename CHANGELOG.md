@@ -91,6 +91,68 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `edges_object_model_3d`, up to `k` (12) points in a plane | all points are edges | none |
 | `prepare_object_model_3d`, fewer than `k` (8) points | normal (0, 0, 1) | the normal of the points; 1 or 2 points refused |
 | face numbers such as 1.9 in six mesh functions | cut to 1 | refused |
+| `msa_gauge_rr(table, tolerance=8)`, `pct_tolerance` for the 90 AIAG readings | 3.78 % | 22.68 % (every value times 6) |
+| `optical_flow_mg`, a texture of 256 x 256 moved by 6 pixels, median | 4.4 | 6.0 |
+| `octave_spectrum(fraction=4)`, power of a 1 kHz sine of amplitude 1 | 0 | 0.5 |
+| `stft(scaling="density")`, power of a constant signal of 1 | 1.67 | 1.00 |
+| `order_spectrum`, a vibration of amplitude 1 at the highest order | 2.0 | 1.0 |
+| `spectral_kurtosis`, `noise_sigma` for 509 frames with the default window (measured on noise: 0.102) | 0.177 | 0.104 |
+| `radial_power_spectrum`, peak for stripes every 8 pixels, 256 x 256 | 0.1211 | 0.1250 |
+| `radial_power_spectrum`, peak for 0.0625 cycles per pixel along the long side of 128 x 512 | 0.243 | 0.0625 |
+| `radial_power_spectrum`, number of bins for 128 x 512 | 264 | 363 |
+| `read_envi`, a band at 20000 1/cm (`Wavenumber`) | 20000 nm | 500 nm |
+| `read_envi`, a unit that is no wavelength (`Index`) | taken as nm | no wavelengths, a warning |
+| `gum_expanded`, one component with 15 degrees of freedom, `dof_used` | 14 | 15 |
+| `crlb_gaussian`, a peak of width 1e-6 | refused | the same bound as for width 1, in the unit of `x` |
+| `noise_distribution_mean`, noise 0.1, 2 / 5 / 20 pictures | 0.056 / 0.084 / 0.096 | 0.100 |
+| `noise_distribution_mean`, one picture | 0 | refused |
+| `write_video("x.gif", fps=60)` / `fps=15`, stored rate | 100 / 16.7 | 50 (with a warning) / 14.3 |
+| `dsp.resample`, a burst of 1000 samples from 44100 to 48000 Hz, largest error | 0.035 | below 1e-7 |
+| `wiener_filter`, object at column 34, blur 9 pixels long | at column 26 | at column 34 |
+| `harmonic_interpolation`, a hole at the left border of a grey 0.5 picture with a white right border | up to 0.91 | 0.5 |
+| `tf_radon_sinogram` / `xsk2_radon`, an object at the side of a 48 x 96 picture, empty rows of 48 | 33 / 48 | 0 / 0 |
+| `iv_motion_deblur`, weights of a horizontal blur of 3 pixels | 0.25, 0.5, 0.25 | 1/3 each |
+| `inpainting_aniso`, a hole of 8 x 8 in a linear ramp, largest error | 0.54 | below 0.01 |
+| `tm_radon_forward` with 13 views, then `tm_fbp_reconstruct`, object at (64, 102) | (59.8, 100.7) | within 1 pixel |
+| `harmonic_interpolation`, `inpainting_ct`, `inpainting_ced`, `inpainting_mcf`, a hole of 56 x 56 in a linear ramp, largest error | 0.37 to 0.52 | below 0.001 |
+| `iv_gradient_inpaint(a=1)` on a linear ramp of 256 x 256, largest error | 0.17 | below 0.001 |
+| `sigma_image` on a step from 0 to 1, values next to the step | 0.33, 0.67 | 0, 1 |
+| `xsp_chamfer_dist` on shapes with slanted or round borders | chessboard distance | city-block distance |
+| `local_bimodality(b=0)`, a random pattern of height 0.001 on 0.9, median | 0.977 | 1.000 |
+| `ph_coherence_enhancing_diffusion`, `ph_total_variation_flow`, pixels near the border | spots | as if the picture were mirrored |
+| `xcv_watershed_markers` on a plain 64 x 64 picture, marked pixels | 252 | 0 |
+| `xsk_struct_coherence`, two crossed waves of amplitude 0.2 and 0.12 | 0.778 | 0.471 |
+| `xwt_directional_detail`, mean distance of the marking from a step | +0.71 pixels | -0.29 pixels |
+| `xsk3_peak_local_max` on the camera photograph, number of peaks | 1490 | 1599 |
+| `sk_wavelet` on a plain picture | error, or the fallback | the picture |
+| `polar_trans_image` on a plain picture that is wider than high | a few dark pixels | plain |
+| `polar_trans_image_inv` | nearest pixel | bilinear |
+| `xsk3_is_low_contrast(a=1)`, a picture using 0.8 of the range (limit 0.45) | low contrast | not low |
+| `xsp_cspline_smooth`, strength left of a fine pattern | 0.545 | 0.455 |
+| ten operators that wrap SimpleITK and OpenCV, number type of the result | `float32` | `float64` |
+| `sk_rolling_ball(a=1)`, a disc of height 0.6 and radius 10 | 0.00 | 0.59 |
+| `sk_sauvola`, `var_threshold`, constant R of the formula (0.2 to 3 % of the pixels change) | 1.0 | 0.5 |
+| `color_rule_mask` with a rule centred on hue 0, a red at 358 degrees | not matched | matched |
+| `xwt_mra_component` on a picture 500 pixels wide | error, or the fallback | computed |
+| `sk_entropy_feat` of the camera photograph after a blur | 18.0 | 7.07 |
+| `xmh_majority`, a pixel with 4 of 9 neighbours set / a full picture, border pixels | 1 / 0 | 0 / 1 |
+| `bundle_adjust_mosaic`, pictures without a pair to the first one | no movement | placed through their neighbours |
+| `sp_lowlands_center`, `sp_plateaus` on a picture of 500 x 520 | nothing | the spots |
+| `hx_nonmax_dir`, a slanted edge | a thick band | thin, like a straight one |
+| `get_region_polygon` | all outline pixels, sorted by angle | corners in the order of the outline |
+| `gen_grid_rectification_map`, last rows and columns | 0 | the measured place |
+| `exhaustive_match_mg`, an object that touches the lower or right edge | found elsewhere | found |
+| `moving_average(window=5)` on 4 frames, frames averaged | 4 | 3 |
+| `histo_2dim` on a picture from 0 to 255 | a nearly empty table | refused |
+| these 13 operators on a plain picture with rounding errors | a pattern from 0 to 1 | plain |
+| `sfs_pentland`, `sfs_orig_lr`, `sfs_mod_lr` with a given `slant` | not the height | the height |
+| `select_matching_lines`, two nearly horizontal lines 2 degrees apart | different | match |
+| `crop_rectangle2` with half lengths of 5.4, distance from the centre | 0.4 pixels | 0 |
+| `final_genuine2.area_object_model_3d`, a flat plate of 2 x 3 | 0 | 12 |
+| `tile_channels(mode="vertical")` | row by row | column by column |
+| these four operators on a picture of 1 x 100 | error, or the fallback | computed |
+| `tile_images_offset` with a negative offset | error or wrong place | the visible part |
+| `classify_image_class_gmm(thresh=...)` | no effect | unlikely pixels are -1 |
 
 ### Windows for more than pictures
 
@@ -334,6 +396,71 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
   `period=180` for lines and axes. `angle_wrap(b - a)` is the signed shortest way from `a` to `b`.
 - `angle` (degrees) and `flow_angle` (radians) take a reference `ref`; without it the answer is the same as before.
 - Example: `examples/click_select_region.py`. Nothing that existed answers differently.
+
+### Faults found by an outside review: signals, statistics, segmentation, tomography, wrapped libraries
+
+- `msa_gauge_rr`: `pct_tolerance` was six times too small, so an unfit gauge could pass. It now compares the study variation, 6 standard deviations, with the full tolerance (upper minus lower limit), as AIAG MSA defines it; the usual 10 % and 30 % limits belong to this number. Two published examples are reproduced: 22.68 % (Minitab, tolerance 8) and 18.793 % (Statgraphics, tolerance 10). Check reports made with `tolerance=` again. Anyone who passed `tolerance / 6` to make up for it must pass the tolerance itself.
+- `optical_flow_mg` read motions too small, by a third for a shift of 6 pixels, because it stopped after 100 sweeps before the motion had spread. It now solves the same equations to the end (conjugate gradients, at most about twice the time). `tol=None` gives the old result. `find_local_deformable_model`, `find_planar_uncalib_deformable_model`, `scene_flow_uncalib` and `scene_flow_calib` use it too.
+- `octave_spectrum`: a tone exactly on the edge of two bands was in neither (1 kHz with `fraction=4` read as silence). It is counted once now.
+- `stft(scaling="density")`: the rows for frequency 0 and for half the sample rate were twice too large; they have no mirrored half. `istft` undoes it, also for a transform stored by an older version.
+- `order_spectrum` and `envelope_spectrum`: the last line (the highest order or frequency) was twice too large.
+- `spectral_kurtosis`: `noise_sigma` was the variance formula used as a standard deviation and ignored the overlap of the frames, so weak signs of a damaged bearing were called noise. It now agrees with the scatter measured on simulated noise. It is the limit for one line; the largest of many lines of pure noise reaches a few times it.
+- `radial_power_spectrum` (also inside `learn_features`): a pattern was put one bin too low. Signatures stored by `learn_features` must be computed again before comparing.
+- `radial_power_spectrum`: the frequency axis was right for square pictures only. The number of bins changes for the others; pass `nbins` to fix it.
+- `read_envi`: every unit other than micrometres was taken as nanometres. Wavenumber, GHz, MHz, angstrom, mm, cm and m are converted, the band widths too. For a unit it does not know, or a value that cannot be converted, the picture is returned without wavelengths and with a warning.
+- `gum_expanded`: 15 degrees of freedom could come out as 14.999999999999998 and be cut to 14, which made the stated uncertainty slightly too large.
+- `crlb_gaussian`: the best possible accuracy depended on the unit of `x`; in metres it was wrong or refused for features of a micrometre.
+- `gen_std_bandpass`: the text says which formula it is (Butterworth, Gonzalez & Woods) and at which frequencies the gain is one half; these are not exactly `freq_low` and `freq_high`. No result changes.
+- `noise_distribution_mean`: the noise from a few pictures of the same scene was read too small, by almost half for two pictures. One picture alone says nothing about noise and is refused (it gave 0).
+- GIF files (`write_video`, `video_write_gif` and the renderers): a GIF stores the time of a picture in 1/100 s, and the rest was cut off, so 60 pictures per second played as 100. The nearest possible rate is stored, with a warning when it is more than 15 % off. The default 30 is unchanged.
+- `resample`: when the new length is not a whole number, the samples were spread over the whole record and drifted up to half a sample towards its end. They now lie at multiples of `1 / new_rate`; such a call takes about 3 times as long. Whole ratios are unchanged.
+- `three_frame_difference`: the text gave another formula than the program (and the class) uses. No result changes.
+- `wiener_filter` and `wiener_filter_ni`: the sharpened picture was moved by the size of the blur (minus one pixel), so it was worse than the blurred one. It stays in place now.
+- `harmonic_interpolation`, `inpainting_aniso`, `inpainting_ct`, `inpainting_ced`, `inpainting_mcf`: a hole at the border of the picture was filled partly from the opposite border.
+- `tf_radon_sinogram`, `xsk2_radon`: in a picture that is not square, objects at the side were not seen by many views, or by none. The picture is padded to a square first. `tf_radon_sinogram` takes up to 4 times as long for such pictures; square ones are unchanged.
+- `iv_motion_deblur`: the assumed blur gave its two end pixels half the weight, so the result was worse than the blurred picture for short blurs. Every pixel on the line has the same weight now.
+- `inpainting_aniso`: a hole that differed much from its surroundings kept its old value, 0 or 1, because nothing flows across a strong edge. It is filled smoothly first and then diffused.
+- `tm_radon_forward` with fewer views than rows: the views were spread so that the rows belonged to other angles than the reconstruction assumes, and the object moved. With 8 views an error of up to 3 pixels remains.
+- `harmonic_interpolation`, `inpainting_ct`, `inpainting_ced`, `inpainting_mcf`: in holes wider than about 15 pixels part of the old content stayed. The hole is now filled to the end. For `inpainting_ct` and `inpainting_ced` this is the new default `iterations=None`; a number gives the old result, with a warning when the hole is not finished.
+- `iv_gradient_inpaint`: the window was not filled to the end, the less the larger the picture.
+- `sigma_image`: neighbours were compared with the mean of the window and not with its centre pixel, so a sharp edge was smeared over the window. It keeps the edge now. It takes 2 to 5 times as long (17, 38 and 54 ms for 512 x 512 at `a` = 0, 0.5 and 1; about 10 ms before). `eliminate_sp`, which used the same code to remove single wrong pixels, is unchanged.
+- `tm_radon_forward`: the text says that a slice that is not square must be padded to a square before it is reconstructed; otherwise the object comes back at another place and size. No result changes.
+- `xsp_chamfer_dist`: the text promises the city-block distance (steps up, down, left and right), the program counted diagonal steps as one. Thresholds chosen with the old values need another look; upright rectangles are unchanged.
+- `local_bimodality`: a very weak pattern on a bright ground lost its digits to rounding. Only such places change.
+- `ph_coherence_enhancing_diffusion`, `ph_total_variation_flow`: brightness ran in and out at the border of the picture and left dark or bright spots there. The mean brightness is kept now.
+- `xcv_watershed_markers`: every picture got a false line round its border, because OpenCV marks the frame whatever the content.
+- `xsk_struct_coherence`: the value, already between 0 and 1, was divided by the largest value of the picture, so the same pattern got another value beside other content.
+- `xwt_directional_detail`: the marking lay up to one pixel beside the edge; at half the resolution up to 0.6 pixels remain.
+- `xsk3_peak_local_max`: peaks near the border of the picture were left out, the more the larger `a`.
+- `sk_wavelet`: a picture without noise (plain, a ramp, drawn shapes) caused an error; it comes back unchanged now.
+- `polar_trans_image`, `tf_log_polar`: a few samples at the outer radius were mixed with black.
+- `polar_trans_image_inv` (and the version for regions): it took the nearest pixel and gave jagged edges; it interpolates like the forward operator now.
+- `xsk3_is_low_contrast`: the limit was twice as high as stated, because the library takes a picture as -1 to 1.
+- `xsp_cspline_smooth`: it returned the coefficients of the spline and not the smoothed picture; fine patterns came out too strong.
+- Ten operators that wrap SimpleITK and OpenCV returned `float32`; `apply` promises `float64`. The values are the same.
+- `sk_rolling_ball`: the ball was as high in grey values as it is wide in pixels, a needle on a picture from 0 to 1, so the objects were removed together with the background. The height is counted in 1/255 now, as for 8-bit pictures. **Thresholds behind this operator must be set again**; the shipped recipe for scratches on hairline metal uses 0.305 in place of 0.12. The operator is no longer offered for tiles, because the ball reaches further than the overlap.
+- `sk_sauvola`, `var_threshold`: the same page gave another result as a float picture than as 8 bits, because the library takes a float picture as -1 to 1. Half the grey range is 0.5 now. On test pages weak ink is found better, strong ink very slightly worse.
+- `trans_from_rgb`, `trans_to_rgb`: the text gives the scale of the hue (one turn is 0 to 180/255, as in OpenCV) and how to convert it; no result changes. `color_rule_mask` closed the circle of hues at 1 in place of 180/255, so a rule centred on red missed reds just below 360 degrees; the default rules are unchanged.
+- `xwt_mra_component`: pictures whose sides are not multiples of 8 were refused; they are extended by reflection and cut back. The text had the order of the levels the wrong way round: level 1 is the coarsest.
+- `sk_entropy_feat`: in a filtered or computed picture every value is different, so the result was only the logarithm of the number of pixels. It is counted on 256 grey levels now (0 to 8 bits); pictures from 8-bit files keep their value. It takes longer for them (8 to 51 ms for 1.5 million pixels).
+- `xmh_majority`: 4 of 9 pixels counted as a majority and the border was always empty. More than half is needed now, and the picture is mirrored at its border. The operator no longer needs `mahotas`.
+- `bundle_adjust_mosaic`, `gen_bundle_adjusted_mosaic`: only pictures with a direct pair to the first one were placed, all others stayed on top of it. They are joined through the pair with the most agreeing points now; a picture without any connection is refused. It is still no simultaneous adjustment, and the help says so. It takes longer, because all pairs are fitted.
+- `sp_lowlands_center`, `sp_plateaus`: above 200,000 pixels (about 450 x 450) nothing was ever found. The limit is gone and both are much faster (3.5 to 0.06 s at 256 x 256); smaller pictures keep their values.
+- `hx_nonmax_dir`, `hx_detect_edge_segments`: slanted edges stayed thick, because the neighbours for 45 and 135 degrees were exchanged; the help described it as a limitation. `hx_detect_edge_segments` finds slanted lines better.
+- `get_region_polygon`: the points were sorted by their angle round the centre, a zigzag for every shape with a bay, and `tolerance` did nothing. The outline is followed now and thinned by `tolerance`. Of several separate parts the largest is returned, with a warning.
+- `gen_grid_rectification_map`: the last rows and columns pointed to the upper left pixel and the scale was slightly wrong. The first and the last mark are the first and the last pixel now; where there is no mark the map is NaN and not 0.
+- `exhaustive_match_mg`: the last row and column of positions were never tried, nor a template as large as the picture.
+- `moving_average` of a film: an odd window longer than the film was cut to an even one, and the result was half a frame late. The largest odd length that fits is used now.
+- `histo_2dim`: pixels outside 0 to 1 were left out without a word, a 0 to 255 picture gave a nearly empty table; it is refused now, as `gray_histo` does. `gen_cooc_matrix` puts such pixels into the last class as before and warns.
+- A picture that is plain up to rounding (differences near 1e-16) was stretched to a pattern of full contrast by `hx_nonmax_dir`, `hx_shade_height_field`, `hx_disparity_to_xyz`, `hx_fit_surface1`, `hx_fit_surface2`, `hx_detect_edge_segments`, `scale_image_max`, `sk_frangi`, `sk_meijering`, `xsk_meijering`, `xsk3_corner_moravec`, `structure_tensor_coherence` and `structure_tensor_orientation`. A range up to 1e-9 of the largest absolute value of the picture counts as plain, so a picture in amperes or metres keeps its content; a step of a 16-bit picture is 15,000 times larger.
+- `sfs_pentland`, `sfs_orig_lr`, `sfs_mod_lr`: a constant that belongs only to the mean brightness was part of the divisor, so the relief had little to do with the surface. Without noise it is recovered to 10 % on periodic test surfaces now; with noise of 1 % of the brightness two hills under slanted light correlate with the truth by 0.92. Relief at right angles to the light does not show in the picture and is not recovered. With `slant=0`, the default, a picture holds no height of first order: the result is as before, with a warning.
+- `select_matching_lines`: lines at 179 and 1 degree counted as 178 degrees apart.
+- `crop_rectangle2`: with half lengths that are no multiples of 0.5 the piece lay up to half a pixel beside the wanted place.
+- `final_genuine2.area_object_model_3d`: a flat plate had the area 0; it has the area of both sides now, the limit of a thin plate.
+- `tile_channels(mode="vertical")` works, another word is refused. `inpainting_texture` warns when `patch` or `iterations` are given: they do nothing, no texture is made. `gen_spherical_mosaic` warns that the result is flat.
+- `sk_area_opening`, `xsk2_diameter_opening`, `xsk3_area_closing`, `xsk3_diameter_closing`: pictures one or two pixels high or wide, as from a line camera, were an error.
+- `tile_images_offset`: a picture partly beyond the upper or left edge was an error or landed at the wrong place; its visible part is shown now.
+- `classify_image_class_gmm`: `thresh` was accepted and ignored. Pixels whose probability under the chosen class is lower get -1 now.
 
 ## 1.3.4 — 2026-12-26
 

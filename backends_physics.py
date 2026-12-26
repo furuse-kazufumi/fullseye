@@ -72,6 +72,21 @@ def _shift(x, dr, dc):
     return S
 
 
+def _shift_flux(j, dr, dc, outside):
+    """``_shift`` for a FLUX normal to the border: taps beyond it read ``outside`` * the edge pixel.
+
+    Replicating a flux lets it run through the border. For no flux the value is 0 when ``j`` lives on
+    pixel faces (one-sided differences) and -1 when it lives on pixel centres (central differences)."""
+    S = _shift(j, dr, dc)
+    if dr:
+        S[-dr:] *= outside if dr > 0 else 1.0
+        S[:-dr] *= outside if dr < 0 else 1.0
+    if dc:
+        S[:, -dc:] *= outside if dc > 0 else 1.0
+        S[:, :-dc] *= outside if dc < 0 else 1.0
+    return S
+
+
 def _laplacian(x):
     """5-point Laplacian with a no-flux (replicated) boundary."""
     return (_shift(x, -1, 0) + _shift(x, 1, 0)
@@ -100,19 +115,23 @@ def _gauss1d(sigma):
     return k / k.sum()
 
 
-def _gauss_blur(x, sigma):
-    """Separable Gaussian blur with replicated borders (no SciPy dependency)."""
+def _gauss_blur(x, sigma, parity=1.0):
+    """Separable Gaussian blur of the image mirrored at its borders (no SciPy dependency).
+
+    ``parity=-1`` is for a quantity that changes sign in the mirror (the product Ix*Iy)."""
     if sigma <= 1e-3:
         return x.astype(np.float64, copy=True)
     k = _gauss1d(sigma)
     r = len(k) // 2
-    p = np.pad(x, ((r, r), (r, r)), mode="edge")
+    p = np.pad(x, ((r, r), (r, r)), mode="symmetric")
+    sign = np.pad(np.ones(x.shape), ((r, r), (0, 0)), constant_values=parity)
     # convolve rows then columns
     tmp = np.zeros_like(x, dtype=np.float64)
     for off, w in zip(range(-r, r + 1), k):
-        tmp += w * p[r + off:r + off + x.shape[0], r:r + x.shape[1]]
+        tmp += w * (sign[r + off:r + off + x.shape[0]] * p[r + off:r + off + x.shape[0], r:r + x.shape[1]])
     out = np.zeros_like(x, dtype=np.float64)
-    p2 = np.pad(tmp, ((0, 0), (r, r)), mode="edge")
+    p2 = (np.pad(tmp, ((0, 0), (r, r)), mode="symmetric")
+          * np.pad(np.ones(x.shape), ((0, 0), (r, r)), constant_values=parity))
     for off, w in zip(range(-r, r + 1), k):
         out += w * p2[:, r + off:r + off + x.shape[1]]
     return out
@@ -156,6 +175,10 @@ def ph_coherence_enhancing_diffusion(v, a, b):
     stays small — so noise is smoothed along coherent lines/flow without blurring
     across them. Update  I <- I + dt * div(D grad I). ``a`` sets the step count,
     ``b`` the integration scale rho.
+
+    No flux crosses the border: the result is that of the image mirrored at its
+    borders, and the mean is conserved. The central differences do not obey the
+    maximum principle; a sharp edge can overshoot by about a tenth of its height.
     """
     im = _img(v)
     sigma = 0.7                                          # noise (gradient) scale
@@ -169,7 +192,7 @@ def ph_coherence_enhancing_diffusion(v, a, b):
         ix, iy = _grad_central(sm)
         # structure-tensor entries, integrated at scale rho
         j11 = _gauss_blur(ix * ix, rho)
-        j12 = _gauss_blur(ix * iy, rho)
+        j12 = _gauss_blur(ix * iy, rho, parity=-1.0)
         j22 = _gauss_blur(iy * iy, rho)
         # eigenvalues of the symmetric 2x2 tensor (mu1 >= mu2)
         tr = j11 + j22
@@ -191,8 +214,8 @@ def ph_coherence_enhancing_diffusion(v, a, b):
         gx, gy = _grad_central(im)
         jx = d11 * gx + d12 * gy
         jy = d12 * gx + d22 * gy
-        djx, _ = _grad_central(jx)
-        _, djy = _grad_central(jy)
+        djx = 0.5 * (_shift_flux(jx, 0, 1, -1.0) - _shift_flux(jx, 0, -1, -1.0))
+        djy = 0.5 * (_shift_flux(jy, 1, 0, -1.0) - _shift_flux(jy, -1, 0, -1.0))
         im = im + dt * (djx + djy)
         im = np.clip(im, 0.0, 1.0)
     return np.clip(im, 0.0, 1.0)
@@ -323,7 +346,8 @@ def ph_total_variation_flow(v, a, b):
                 mag = np.sqrt(ix * ix + iy * iy + beta * beta)
                 px = ix / mag
                 py = iy / mag
-                curv += sc * (px - _shift(px, 0, -sc)) + sr * (py - _shift(py, -sr, 0))
+                curv += (sc * (px - _shift_flux(px, 0, -sc, 0.0))
+                         + sr * (py - _shift_flux(py, -sr, 0, 0.0)))
         curv *= 0.25
         im = im + dt * (curv - lam * (im - i0))
         im = np.clip(im, 0.0, 1.0)

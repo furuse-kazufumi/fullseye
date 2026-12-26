@@ -197,38 +197,43 @@ def gen_canonical_variates_trans(images, labels):
     return {"mean": mu, "variates": V[:, order].real, "eigenvalues": w[order].real}
 
 
-def inpainting_ced(image, region, iterations=300, sigma=1.0):
+def inpainting_ced(image, region, iterations=None, sigma=1.0):
     """コヒーレンス強調拡散(構造テンソル方向へ拡散)でインペイント(inpainting_ced)。
 
     現在のコヒーレンス項は平滑化勾配を使わない。``sigma`` は入力検証のために残す。
+    ``iterations`` 省略 = 最後まで埋める。数を渡すとその回数だけ拡散し、途中なら警告する。
     """
+    finish = iterations is None; iterations = 300 if finish else iterations
     from scipy.ndimage import gaussian_filter
+    from filters_freq import _neighbour_mean
     im = _img(image).copy(); m = np.asarray(region, bool); count = int(iterations)
     if count:
         # 空配列なら畳み込みを行わず、従来と同じ sigma の正規化・検証だけを通せる。
         gaussian_filter(np.empty((0,) * im.ndim), sigma)
     for _ in range(count):
         # 勾配に直交する方向へ優先拡散(等値線方向)
-        lap_perp = (np.roll(im, 1, 0) + np.roll(im, -1, 0) + np.roll(im, 1, 1) + np.roll(im, -1, 1)
-                    - 4 * im)
+        lap_perp = 4 * _neighbour_mean(im) - 4 * im
         im = np.where(m, im + 0.2 * lap_perp, im)
-    return im
+    from filters_freq import _finish_harmonic
+    return _finish_harmonic(im, m, "inpainting_ced", solve=finish)
 
 
 def inpainting_mcf(image, region, iterations=300, dt=0.1):
     """平均曲率流(Mean Curvature Flow)インペイント(inpainting_mcf)。
     穴を調和充填で初期化してから曲率流で等値線を滑らかにする(数値安定化)。"""
+    from filters_freq import _neighbour_mean
     im = _img(image).copy(); m = np.broadcast_to(np.asarray(region, bool), im.shape)
     if not m.any():
         return im
     # 調和(Laplace)事前充填で sharp 初期不連続を除去
     for _ in range(400):
-        avg = 0.25 * (np.roll(im, 1, 0) + np.roll(im, -1, 0)
-                      + np.roll(im, 1, 1) + np.roll(im, -1, 1))
+        avg = _neighbour_mean(im)
         new = np.where(m, avg, im)
         if np.abs(new - im)[m].max() < 1e-6:
             im = new; break
         im = new
+    from filters_freq import _finish_harmonic
+    im = _finish_harmonic(im, m, "inpainting_mcf")
     # 曲率流(kappa をクランプして発散回避)
     for _ in range(int(iterations)):
         gy, gx = np.gradient(im)
@@ -242,7 +247,14 @@ def inpainting_mcf(image, region, iterations=300, dt=0.1):
 
 
 def inpainting_texture(image, region, patch=5, iterations=1):
-    """テクスチャ合成インペイント(近傍既知パッチのコピー)(inpainting_texture)。"""
+    """穴の各画素を **最も近い既知の 1 画素** の値で埋める(inpainting_texture)。
+
+    テクスチャの合成(パッチの照合とコピー)は行わないので、模様は続かない。``patch`` と ``iterations`` は
+    使わない(互換のために残す)。既定以外の値を渡すと RuntimeWarning。"""
+    if patch != 5 or iterations != 1:
+        import warnings
+        warnings.warn("inpainting_texture: patch and iterations have no effect; each pixel is filled with "
+                      "the nearest known pixel, no texture is synthesised", RuntimeWarning, stacklevel=2)
     im = _img(image).copy(); m = np.asarray(region, bool)
     from scipy.ndimage import distance_transform_edt
     idx = distance_transform_edt(m, return_distances=False, return_indices=True)
@@ -261,18 +273,18 @@ def exhaustive_match_mg(image, template, metric="sad"):
     """マルチグリッド全探索テンプレートマッチ(粗密で高速化)(exhaustive_match_mg)。"""
     from scipy.ndimage import zoom
     im = _img(image); t = _img(template)
+    if t.shape[0] > im.shape[0] or t.shape[1] > im.shape[1]:
+        return None                                # 縮小の丸めで粗レベルだけ収まることがある
     # 粗レベルで候補、細レベルで精緻化
     best = None
     for scale in (0.5, 1.0):
         i2 = zoom(im, scale, order=1); t2 = zoom(t, scale, order=1)
         H, W = i2.shape; th, tw = t2.shape
-        if H <= th or W <= tw:
+        if H < th or W < tw:
             continue
-        rr = range(0, H - th, 1) if scale == 1.0 and best else range(0, H - th)
-        cr = range(0, W - tw)
         best_local = None
-        for r in range(0, H - th):
-            for c in range(0, W - tw):
+        for r in range(0, H - th + 1):             # 最後の位置 H - th も含む
+            for c in range(0, W - tw + 1):
                 patch = i2[r:r + th, c:c + tw]
                 d = np.abs(patch - t2).sum() if metric == "sad" else ((patch - t2) ** 2).sum()
                 if best_local is None or d < best_local[0]:

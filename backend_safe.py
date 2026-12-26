@@ -509,6 +509,32 @@ def _reflect_padded(fn, x, sigma=1.0, extra=3):
     return np.asarray(out)[crop]
 
 
+#: 「平ら」とみなす幅。**画像の最大の絶対値に対する割合**(絶対値で決めると電流 [A] や高さ [m] の画像が消える)。
+#: 16-bit の 1 階調 (1.5e-5) より 4 桁小さく、丸め (1e-16) より 7 桁大きい。
+PLAIN_RANGE = 1e-9
+
+
+def is_plain(x):
+    """画像の幅が丸めの大きさしか無いか。画像を定数倍しても答えは変わらない。"""
+    x = np.asarray(x, np.float64)
+    if not x.size:
+        return True
+    import tilestat                       # the whole picture, also while it is worked on in tiles
+    lo, hi = tilestat.minmax(x)
+    return hi - lo <= PLAIN_RANGE * max(abs(lo), abs(hi))
+
+
+def _zero_if_plain(fn, x):
+    """平らな画像には 0 を返し、それ以外は ``fn(x)``。
+
+    skimage の frangi / meijering は応答を内部で最大値で割るので、丸めだけの画像でも応答が 1 に
+    なる。出力を見ても区別できないため、入力の幅で判定する。"""
+    x = np.asarray(x, np.float64)
+    if is_plain(x):
+        return np.zeros_like(x)
+    return fn(x)
+
+
 def signed01(x):
     """Map a SIGNED filter response to [0,1] with the zero-crossing at 0.5.
 
@@ -710,6 +736,9 @@ def sanitize(out, v, out_sort=None):
     additionally forced onto the {0,1} contract by `region01`.
     """
     out = _finite(out, v, out_sort)
+    # float32 で計算するライブラリ(SimpleITK / cv2)の画像を、約束の float64 に揃える(値は変わらない)。
+    if out_sort in ("image", "region") and isinstance(out, np.ndarray) and out.dtype == np.float32:
+        out = out.astype(np.float64)
     return region01(out) if out_sort == "region" else out
 
 

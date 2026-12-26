@@ -268,12 +268,21 @@ def points_sojka(image, sigma=1.0, thresh_rel=0.01, max_points=500):
 # ── 凸包表面積(3D Object Model)────────────────────────────────────────────── #
 def area_object_model_3d(points):
     """3D 点群の凸包表面積を返す(area_object_model_3d)。
-    凸物体では厳密。非凸では凸包近似(過小)であることに注意。"""
-    from scipy.spatial import ConvexHull
+    凸物体では厳密。非凸では凸包近似(過小)であることに注意。
+
+    1 つの平面に載る点群の凸包は厚さ 0 の板で、表と裏の両面を数える(薄い板の厚さ -> 0 の極限)。
+    片面だけの面積は ``objmodel3d.area_object_model_3d``。一直線・1 点は 0。"""
+    from scipy.spatial import ConvexHull, QhullError
     p = np.asarray(points, float).reshape(-1, 3)
-    if len(p) < 4:
+    if len(p) < 3:
         return 0.0
-    try:
-        return float(ConvexHull(p).area)
-    except Exception:
+    if len(p) > 3:
+        try:
+            return float(ConvexHull(p).area)
+        except QhullError:                     # 厚さが無い: 点の載る平面の中で測る
+            pass
+    d = p - p.mean(axis=0)
+    _, s, axes = np.linalg.svd(d, full_matrices=False)
+    if s[1] <= 1e-12 * s[0]:
         return 0.0
+    return 2.0 * float(ConvexHull(d @ axes[:2].T).volume)      # 2-D の volume = 面積

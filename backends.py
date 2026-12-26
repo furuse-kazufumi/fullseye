@@ -19,7 +19,7 @@ import os
 
 import numpy as np
 
-from backend_safe import _reflect_padded, signed01
+from backend_safe import _reflect_padded, _zero_if_plain, signed01
 from lazy_optional import lazy_module, module_available
 import tilestat as _tilestat
 
@@ -255,9 +255,10 @@ DOCS: dict[str, str] = {
         "(文字抽出)向けに設計されている。\n\n"
         "HALCON の `var_threshold`(Threshold an image by local mean and standard "
         "deviation analysis.)に相当。実装は "
-        "``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3)`` —— a は"
+        "``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3, r=0.5)`` —— a は"
         "局所窓のサイズを 3〜15(奇数)に振る(小さいほど照明ムラに強いが計算が細かく"
-        "ノイズにも敏感)。b は未使用。k, r パラメータは skimage の既定値のまま。"
+        "ノイズにも敏感)。b は未使用。k は skimage の既定値 0.2。R は階調幅の半分"
+        "(8 bit の 128 に当たる 0.5)—— skimage の既定は float を -1〜1 とみなし 1.0 になる。"
     ),
     "sk_niblack": (
         "Niblack の局所適応しきい値。Sauvola と同じく局所平均・標準偏差から"
@@ -275,8 +276,9 @@ DOCS: dict[str, str] = {
         "HALCON の `edges_image` に相当。実装は "
         "``feature.canny(v, sigma=0.5+2.0*a)`` —— a は前段のガウス平滑化の σ を "
         "0.5〜2.5 に振る(大きいほど細かいノイズ由来のエッジが消え、太い輪郭だけ残る)。"
-        "b は未使用 —— ヒステリシスの低/高しきい値は skimage が画像から自動推定した"
-        "値のまま(明示指定していない)。"
+        "b は未使用 —— ヒステリシスの低/高しきい値は skimage の既定値 0.1 / 0.2 に"
+        "**固定**(画像からは推定しない)。低コントラストの画像では、はっきりした段差でも"
+        "エッジが 1 画素も出ないことがある(σ=1.5 で高さ 0.1 の段差は 0 画素)。"
     ),
     "sk_skeleton": (
         "領域の骨格化(skeletonization)。前景領域をトポロジー(連結関係・穴の数)"
@@ -313,11 +315,12 @@ DOCS: dict[str, str] = {
     ),
     "sk_remove_holes": (
         "小さい穴埋め。前景領域の内部にある背景の孔(穴)のうち、面積が"
-        "しきい値未満のものだけを塗りつぶす —— 大きな孔(意図した開口部)は残す。\n\n"
+        "しきい値**以下**(ちょうども含む)のものだけを塗りつぶす —— 大きな孔(意図した開口部)は残す。\n\n"
         "HALCON の `fill_up`(Fill up holes in regions.)に相当(近似。HALCON 版は"
         "全ての孔を埋めるが、こちらは面積フィルタ付き)。実装は "
         "``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` —— "
-        "a は埋める孔の面積上限を 8〜68 画素に振る。b は未使用。"
+        "a は埋める孔の面積上限を 8〜68 画素に振る(scikit-image 0.25 以前では、ちょうどの"
+        "面積の孔は残る)。b は未使用。"
     ),
     "sk_euler": (
         "オイラー数(Euler number)。「連結成分の数 − 穴の数」で定義されるトポロジー"
@@ -432,8 +435,9 @@ DOCS: dict[str, str] = {
         "球をその下から転がして得られる包絡面を背景と推定し、元画像から引き算する"
         "—— 照明ムラ(緩やかな輝度勾配)の除去に使う。\n\n"
         "HALCON に直接対応するものは無い。実装は "
-        "``v - restoration.rolling_ball(v, radius=5+int(a*20))`` を ``[0,1]`` へ "
-        "clip したもの —— a は球の半径を 5〜25 に振る(大きいほど緩やかな照明ムラ"
+        "``v - restoration.rolling_ball(v, kernel=ball_kernel(r, 2)/255)``、"
+        "``r = 5+int(a*20)`` を ``[0,1]`` へ "
+        "clip したもの(球の高さは 8 bit の階調 = 1/255 を単位に測る)—— a は球の半径を 5〜25 に振る(大きいほど緩やかな照明ムラ"
         "しか背景とみなさず、細かい構造は残る)。b は未使用。"
     ),
     "sk_nlm": (
@@ -546,7 +550,8 @@ DOCS: dict[str, str] = {
         "均一に散らばっている(情報量が多い/コントラストが豊富)ことを示す。\n\n"
         "HALCON の `entropy_gray`(Determine the entropy and anisotropy of "
         "images.)に相当(近似。異方性は計算しない)。実装は "
-        "``measure.shannon_entropy(v)``(既定の底 2、単位はビット)。a, b は未使用。"
+        "``measure.shannon_entropy`` を 256 階調(8 bit)に直した画像へ当てたもの(底 2、単位は"
+        "ビット、0〜8)。``entropy_gray`` は 64 階調で最大値 6 bit で割った値。a, b は未使用。"
     ),
     "sk_blur_effect": (
         "ぼけ具合の推定(1 スカラー特徴量)。画像を意図的に少し再ぼかしして、元と"
@@ -918,6 +923,17 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         def _disk(a):
             return morphology.disk(1 + int(a * 3))
 
+        def _denoise_wavelet(v):
+            """``denoise_wavelet``。雑音の推定に使う最も細かい対角成分が全部 0 なら、除く雑音が無いので入力を返す。
+
+            skimage はその成分の 0 でない係数の中央値から雑音を推定する。1 つも無いと空の中央値 = NaN になり、
+            全画素が NaN になっていた(一様・傾斜・偶数画素に揃った四角形など)。
+            """
+            import pywt                               # denoise_wavelet 自身が要る(新しい依存ではない)
+            if not pywt.dwt2(v, "db1")[1][2].any():
+                return v
+            return restoration.denoise_wavelet(v)
+
         def _u8s(v):
             return _u8(v)                     # 2026-09-06: 飽和の穴を 1 か所へ
 
@@ -948,10 +964,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             # blobness sensitivity beta (b=0.5 -> 0.5 = the skimage default, so
             # the (0.5, 0.5) default output is unchanged).
             ("sk_frangi", "texture", "lines_gauss", IMAGE, IMAGE,
-             lambda v, a, b: norm(filters.frangi(v, sigmas=range(1, 2 + int(round(a * 4))),
-                                                 beta=0.15 + 0.7 * b))),
+             lambda v, a, b: norm(_zero_if_plain(lambda u: filters.frangi(
+                 u, sigmas=range(1, 2 + int(round(a * 4))), beta=0.15 + 0.7 * b), v))),
             ("sk_meijering", "texture", "lines_gauss", IMAGE, IMAGE,
-             lambda v, a, b: norm(filters.meijering(v, sigmas=range(1, 4)))),
+             lambda v, a, b: norm(_zero_if_plain(lambda u: filters.meijering(u, sigmas=range(1, 4)), v))),
             ("sk_hessian", "texture", "lines_gauss", IMAGE, IMAGE,
              lambda v, a, b: norm(_hessian_response(v))),
             ("sk_dog", "edges", "diff_of_gauss", IMAGE, IMAGE,
@@ -963,7 +979,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_tv", "smoothing", "", IMAGE, IMAGE,
              lambda v, a, b: restoration.denoise_tv_chambolle(v, weight=0.02 + 0.3 * a)),
             ("sk_wavelet", "smoothing", "", IMAGE, IMAGE,
-             lambda v, a, b: np.clip(restoration.denoise_wavelet(v), 0, 1)),
+             lambda v, a, b: np.clip(_denoise_wavelet(v), 0, 1)),
             ("sk_adapthist", "gray", "", IMAGE, IMAGE,
              lambda v, a, b: exposure.equalize_adapthist(np.clip(v, 0, 1), clip_limit=0.01 + 0.05 * a)),
             ("sk_median_disk", "rank", "median_image", IMAGE, IMAGE,
@@ -975,7 +991,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_yen", "segmentation", "binary_threshold", IMAGE, REGION,
              lambda v, a, b: (v > _tilestat.histogram_threshold(filters.threshold_yen, v)).astype(np.float64)),
             ("sk_sauvola", "segmentation", "var_threshold", IMAGE, REGION,
-             lambda v, a, b: (v > filters.threshold_sauvola(v, window_size=2 * int(a * 6) + 3)).astype(np.float64)),
+             lambda v, a, b: (v > filters.threshold_sauvola(
+                 v, window_size=2 * int(a * 6) + 3, r=0.5)).astype(np.float64)),   # R = 階調幅の半分([0,1] なので 0.5)
             ("sk_niblack", "segmentation", "var_threshold", IMAGE, REGION,
              lambda v, a, b: (v > filters.threshold_niblack(v, window_size=2 * int(a * 6) + 3)).astype(np.float64)),
             ("sk_canny", "segmentation", "edges_image", IMAGE, REGION,
@@ -1026,7 +1043,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
              lambda v, a, b: np.clip(exposure.adjust_log(np.clip(v, 0, 1),
                                                          gain=0.5 + 1.5 * a), 0, 1)),
             ("sk_rolling_ball", "smoothing", "", IMAGE, IMAGE,
-             lambda v, a, b: np.clip(v - restoration.rolling_ball(v, radius=5 + int(a * 20)), 0, 1)),
+             # 球の高さは輝度の単位。[0,1] の画像では 8 bit の尺度(1/255)に縮める —— 縮めないと高さ 5〜25 の
+             # 針になり、物体まで背景として引いてしまう(accel._rolling_ball も同じ尺度)。
+             lambda v, a, b: np.clip(v - restoration.rolling_ball(
+                 v, kernel=restoration.ball_kernel(5 + int(a * 20), 2) / 255.0), 0, 1)),
             # R135 NLM-SHAPE: scikit-image drops an axis of length 1 (a 1 x 31 image
             # came back as (31,), a 1 x 1 image as ()). Give back the input's shape.
             ("sk_nlm", "smoothing", "", IMAGE, IMAGE,
@@ -1057,7 +1077,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_find_boundaries", "region", "boundary", REGION, REGION,
              lambda v, a, b: segmentation.find_boundaries(binm(v)).astype(np.float64)),
             ("sk_entropy_feat", "features", "entropy_gray", IMAGE, FEATURE,
-             lambda v, a, b: np.float64(measure.shannon_entropy(v))),
+             # shannon_entropy は値の種類ごとに数える。float のままだと画素数の対数(log2 N)になるので 256 階調で数える。
+             lambda v, a, b: np.float64(measure.shannon_entropy(_u8s(v)))),
             ("sk_blur_effect", "features", "", IMAGE, FEATURE,
              lambda v, a, b: np.float64(measure.blur_effect(_require_pixels(v, "sk_blur_effect")))),
         ]

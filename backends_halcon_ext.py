@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 import tilestat as _tilestat
+from backend_safe import PLAIN_RANGE, is_plain
 from lazy_scipy import ndimage
 
 
@@ -26,6 +27,7 @@ def _grid(shape):
 def _norm01(v):
     v = np.asarray(v, dtype=np.float64)
     lo, hi = _tilestat.minmax(v)
+    # 応答だけを見ても丸めと小さな単位は区別できない。平らな入力は呼ぶ側が is_plain で先に返す
     return (v - lo) / (hi - lo) if hi > lo else np.zeros_like(v)
 
 
@@ -146,7 +148,7 @@ def _fit_surface(v, order):
     surface = (A @ coef).reshape(v.shape)
     # R136 FIT-FLAT: a flat input fits to a surface that varies only by rounding;
     # stretching that to [0, 1] gave a random tilt that changed with the CPU.
-    if float(np.ptp(surface)) <= 1e-9 * max(1.0, float(np.abs(surface).max())):
+    if float(np.ptp(surface)) <= PLAIN_RANGE * float(np.abs(v).max()):
         return np.zeros_like(surface)
     return _norm01(surface)
 
@@ -352,10 +354,7 @@ def _nonmax_suppression_dir(v, a, b):
     注意点:
     - 隣接比較は ``np.roll`` なので画像端では反対側の画素と比較される(端 1 画素は信用しない)。
     - 比較が ``>=`` のため、同じ振幅が並ぶ理想的なステップエッジは 2 画素幅で残る(1 画素にはならない)。
-    - 現状の実装では 45° と 135° の区分で比較する隣接画素の対が入れ替わっており、斜めのエッジは勾配方向でなく
-    エッジに沿った方向で比較される。そのため水平・垂直エッジは細線化されるが、斜めエッジはほとんど細線化されない
-    (ぼかした対角ステップエッジで 1400 画素前後がそのまま残る実測)。斜めエッジの細線化が要る場合は ``canny`` や
-    ``skeleton`` を検討する。
+    - 1.3.4 までは 45° と 135° の区分で比較する隣接画素の対が入れ替わっており、斜めのエッジが細線化されなかった。
 
     ``sobel_amp`` のような振幅画像ではなく元の gray 画像を渡す(内部で微分する)。後段は ``hx_close_edges`` /
     ``hx_detect_edge_segments`` / ``threshold``。
@@ -365,9 +364,12 @@ def _nonmax_suppression_dir(v, a, b):
     mag = np.hypot(gx, gy)
     ang = (np.rad2deg(np.arctan2(gy, gx)) % 180.0)
     q = (np.round(ang / 45.0).astype(int)) % 4
-    shifts = {0: ((0, -1), (0, 1)), 1: ((-1, 1), (1, -1)),
-              2: ((-1, 0), (1, 0)), 3: ((-1, -1), (1, 1))}
+    # 行は下向きなので、45° の勾配は (+行, +列)、135° は (+行, -列) を向く
+    shifts = {0: ((0, -1), (0, 1)), 1: ((-1, -1), (1, 1)),
+              2: ((-1, 0), (1, 0)), 3: ((-1, 1), (1, -1))}
     out = np.zeros_like(mag)
+    if is_plain(v):
+        return out
     for qi, (s1, s2) in shifts.items():
         n1 = np.roll(np.roll(mag, s1[0], 0), s1[1], 1)
         n2 = np.roll(np.roll(mag, s2[0], 0), s2[1], 1)
@@ -771,8 +773,11 @@ def _shade_height_field(v, a, b):
     norm = np.sqrt(gx * gx + gy * gy + 1.0)
     az, el = a * 2 * np.pi, (0.2 + 0.7 * b) * (np.pi / 2)
     lx, ly, lz = np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)
-    shade = (-gx * lx - gy * ly + nz * lz) / norm
-    return _norm01(np.clip(shade, 0, None))
+    shade = np.clip((-gx * lx - gy * ly + nz * lz) / norm, 0, None)
+    # 一様な傾きの面も陰影は一定。丸めの大きさ = 陰影の値 (1) と、高さの丸めが勾配に出る分
+    dust = 64 * np.finfo(np.float64).eps * (1.0 + _tilestat.absmax(v) / _tilestat.amax(norm))
+    spread, plain = _tilestat.ptp(shade), is_plain(v)      # both always: every tile asks for the same figures
+    return np.zeros_like(shade) if plain or spread <= dust else _norm01(shade)
 
 
 def _plane_deviation(v, a, b):
@@ -809,9 +814,7 @@ def _detect_edge_segments(v, a, b):
     - ``b`` → 細長さのしきい値 ``min_ratio = 3 + b*12``(3〜15)。大きいほど真っ直ぐな断片だけ残る。
     - 画素数 5 未満の成分は無条件に捨てる。``λmin`` がほぼ 0(完全な直線)なら比を無限大として採用する。
 
-    注意: 直線性の判定は「点群の広がりが 1 軸に偏っているか」であり、曲線でも十分細長ければ通る。細線化段が斜め
-    エッジをほとんど細線化しない(``hx_nonmax_dir`` の注記参照)ため、斜めのエッジは幅を持った塊になり固有値比が
-    下がって落とされやすい。連結成分単位なので、交差した線は 1 つの成分として比が下がる。後段で線分ごとに扱うなら
+    注意: 直線性の判定は「点群の広がりが 1 軸に偏っているか」であり、曲線でも十分細長ければ通る。連結成分単位なので、交差した線は 1 つの成分として比が下がる。後段で線分ごとに扱うなら
     ``hx_region_to_label`` や ``hough_line_trans``。
     """
     from scipy.ndimage import label, generate_binary_structure
@@ -1846,7 +1849,7 @@ def _disparity_image_to_xyz(v, a, b):
     baseline = 0.05 + 0.15 * b
     disp = v * 63.0 + 0.5                                 # [0,1] を視差[px]相当へ
     z = f * baseline / disp
-    return _norm01(z)
+    return np.zeros_like(z) if is_plain(v) else _norm01(z)
 
 
 # ── 第 13 バッチ: 点/線と region・contour の距離 + 1D エッジ対 ──────────────────── #

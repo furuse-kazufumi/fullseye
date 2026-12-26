@@ -583,6 +583,8 @@ def save_gif(name: str, frames, caption: str = "", fps: float = 8.0,
     try:
         from PIL import Image
 
+        from video import gif_delay_ms
+
         seq = list(frames)
         if not seq:
             raise ValueError("save_gif: コマが 1 枚も無い")
@@ -595,7 +597,7 @@ def save_gif(name: str, frames, caption: str = "", fps: float = 8.0,
         ims = [Image.fromarray(a) for a in rgb]
         path = d / ("%02d_%s.gif" % (len(_manifest) + 1, name))
         ims[0].save(str(path), save_all=True, append_images=ims[1:],
-                    duration=max(20, int(round(1000.0 / float(fps)))), loop=int(loop),
+                    duration=max(20, gif_delay_ms(fps)), loop=int(loop),
                     disposal=2, optimize=False)
         # ★Pillow は**直前とまったく同じコマを 1 枚に畳む**(その分の時間は前の
         #   コマの表示時間に足されるので、動きの速さは変わらない)。書いた後で

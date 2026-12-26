@@ -618,7 +618,8 @@ def test_pending_exposure_shrinks_when_fixed():
 # 1.3.5 selectcond(行に番号のある表と条件): 2137 → 2148(+11)。条件を文字でなく呼び出しで組む部品 in_range / outside / top /
 #   bottom / near / like / nearest / outlier / condition(top や near は facade に出すには一般的すぎる名前なので fs.selectcond.… で呼ぶ)と
 #   条件の組み立ての部品。公開の入口は select_rows / condition_names / ConditionError。
-_HIDDEN_FUNCTIONS_TODAY = 2148
+# 2026-12-27: 2148 → 2150(+2)。内側の部品 backend_safe.is_plain(平らな画像の判定)と video.gif_delay_ms(GIF の 1 コマの時間)。
+_HIDDEN_FUNCTIONS_TODAY = 2150
 
 
 def _hidden_total():
