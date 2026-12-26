@@ -312,6 +312,31 @@ def reconstruct_points_stereo(pts_left, pts_right, focal=500.0, baseline=0.1, cx
     return np.column_stack([X, Y, Z])
 
 
+def _pose_in_front(E, pts1, pts2, K, op):
+    """本質行列 E の 4 つの候補 (R, ±t) から、点が両カメラの前に来る姿勢を選ぶ。
+
+    E だけでは 4 候補を区別できない(Hartley & Zisserman 9.6.3)。対応点を三角測量し、両カメラで
+    深度 > 0 になる点が最も多い候補を採る(同数なら先の候補)。1 点も前に来なければ ``ValueError``。
+    """
+    U, _, Vt = np.linalg.svd(E)
+    if np.linalg.det(U) < 0: U[:, -1] *= -1
+    if np.linalg.det(Vt) < 0: Vt[-1] *= -1
+    W = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.0]])
+    P1 = K @ np.hstack([np.eye(3), np.zeros((3, 1))])
+    best_n, best = 0, None
+    for R in (U @ W @ Vt, U @ W.T @ Vt):
+        for t in (U[:, 2], -U[:, 2]):
+            with np.errstate(divide="ignore", invalid="ignore"):      # 無限遠の点は数えない
+                X = triangulate_points(P1, K @ np.hstack([R, t.reshape(3, 1)]), pts1, pts2)
+                n = int(((X[:, 2] > 0) & (X @ R[2] + t[2] > 0)).sum())
+            if n > best_n:
+                best_n, best = n, (R, t)
+    if best is None:
+        raise ValueError(f"{op}: no relative pose puts any point in front of both cameras "
+                         "(no baseline / pure rotation, or wrong correspondences)")
+    return best
+
+
 def reconst3d_from_fundamental_matrix(pts1, pts2, K):
     """基礎行列経由で相対姿勢を分解し対応点を三角測量(reconst3d_from_fundamental_matrix)。"""
     pts1 = np.asarray(pts1, float); pts2 = np.asarray(pts2, float)
@@ -347,14 +372,16 @@ def decode_structured_light_pattern(phase_images, periods):
 
 # ── 相対姿勢 / 歪み F / ステレオ面復元 ─────────────────────────────────────────── #
 def vector_to_rel_pose(points1, points2, K, thresh=1.0, iters=200, seed=0):
-    """点対応と内部行列から相対姿勢 (R,t) を推定(本質行列分解)(vector_to_rel_pose)。"""
+    """点対応と内部行列から相対姿勢 (R,t) を推定(本質行列分解)(vector_to_rel_pose)。
+
+    ``X2 = R @ X1 + t``、``t`` は単位長(長さは画像だけでは決まらない)。4 つの分解のうち、内れ値の点が
+    両カメラの前に来るものを返す。どの分解でも 1 点も前に来なければ ``ValueError``。
+    """
     K = np.asarray(K, float)
     r = match_essential_matrix_ransac(points1, points2, K, thresh, iters, seed)
-    U, _, Vt = np.linalg.svd(r["E"])
-    if np.linalg.det(U) < 0: U[:, -1] *= -1
-    if np.linalg.det(Vt) < 0: Vt[-1] *= -1
-    W = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.0]])
-    R = U @ W @ Vt; t = U[:, 2]
+    inl = r["inliers"]
+    R, t = _pose_in_front(r["E"], np.asarray(points1, float).reshape(-1, 2)[inl],
+                          np.asarray(points2, float).reshape(-1, 2)[inl], K, "vector_to_rel_pose")
     return {"R": R, "t": t, "E": r["E"], "inliers": r["inliers"]}
 
 
