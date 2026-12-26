@@ -490,6 +490,10 @@ def _why(query: str, row: dict) -> list:
         out.append("context")
     if q & meta_t and not out:
         out.append("meta")
+    if not out:
+        from fullseye import taskwords
+        if row["n"] in taskwords.ops_for(query):
+            out.append("synonym")                  # a row of the recognised task: no word in common with the query
     return out
 
 
