@@ -36,6 +36,13 @@ def _mask(region, shape):
     return np.asarray(region, bool)
 
 
+def _require_unit_range(vals, op, slack=0.0):
+    """[0, 1] に固定した表へ入れる画素の検査。外の値は捨てられるか端の階級に集まり、別の像の表になる。"""
+    if vals.size and (vals.min() < -slack or vals.max() > 1.0 + slack):
+        raise ValueError("%s: gray values must lie in [0, 1], got %.6g .. %.6g"
+                         % (op, vals.min(), vals.max()))
+
+
 def area_center_gray(image, region=None):
     """灰色値を重みとした質量と重心 ``(row, col)`` を返す(area_center_gray)。
 
@@ -91,9 +98,7 @@ def gray_histo(image, region=None, bins=256):
     """
     im = _checked(image, region, "gray_histo"); m = _mask(region, im.shape)
     vals = im[m]
-    if vals.size and (vals.min() < 0.0 or vals.max() > 1.0):
-        raise ValueError("gray_histo: gray values must lie in [0, 1], got %.6g .. %.6g"
-                         % (vals.min(), vals.max()))
+    _require_unit_range(vals, "gray_histo")
     bins = require_int_param(bins, "bins", "gray_histo", minimum=1)
     hist, edges = np.histogram(vals, bins=bins, range=(0.0, 1.0))
     rel = hist / max(1, hist.sum())
@@ -131,7 +136,7 @@ def gray_projections(image, region=None):
 
 
 def histo_2dim(image1, image2, region=None, bins=64):
-    """2 チャネルの 2 次元ヒストグラム(histo_2dim)。"""
+    """2 チャネルの 2 次元ヒストグラム(histo_2dim)。範囲は ``[0, 1]``、外の画素があれば ValueError。"""
     a = _checked(image1, region, "histo_2dim")
     b = _checked(image2, None, "histo_2dim")
     if b.shape != a.shape:
@@ -140,13 +145,22 @@ def histo_2dim(image1, image2, region=None, bins=64):
             % (a.shape, b.shape)
         )
     m = _mask(region, a.shape)
+    _require_unit_range(a[m], "histo_2dim", 1e-9); _require_unit_range(b[m], "histo_2dim", 1e-9)
+    a, b = np.clip(a, 0.0, 1.0), np.clip(b, 0.0, 1.0)          # rounding only
     H, _, _ = np.histogram2d(a[m], b[m], bins=int(bins), range=[[0, 1], [0, 1]])
     return H
 
 
 def gen_cooc_matrix(image, region=None, ldgray=8, direction=0):
-    """グレー共起行列 (GLCM)(gen_cooc_matrix)。direction=0/45/90/135 度。"""
+    """グレー共起行列 (GLCM)(gen_cooc_matrix)。direction=0/45/90/135 度。
+
+    画素は ``[0, 1]``。外の画素は端の階級に数え、RuntimeWarning を出す(1e-9 以内の丸めは黙って端に寄せる)。"""
     im = _checked(image, region, "gen_cooc_matrix"); m = _mask(region, im.shape)
+    v = im[m]
+    if v.size and (v.min() < -1e-9 or v.max() > 1.0 + 1e-9):
+        import warnings
+        warnings.warn("gen_cooc_matrix: gray values must lie in [0, 1], got %.6g .. %.6g; those outside are counted "
+                      "in the first or last class" % (v.min(), v.max()), RuntimeWarning, stacklevel=2)
     L = int(ldgray)
     q = np.clip((im * (L - 1)).round().astype(int), 0, L - 1)
     dr, dc = {0: (0, 1), 45: (-1, 1), 90: (-1, 0), 135: (-1, -1)}[int(direction)]
