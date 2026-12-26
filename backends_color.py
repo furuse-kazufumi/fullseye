@@ -177,7 +177,12 @@ def _trans_from_rgb(v, a, b):                     # color -> color : RGB -> {HSV
     XYZ raise ``MissingBackendError`` instead of returning a 1--2 LSB approximation.
 
     a は変換先を 4 通り（HSV, Lab, YUV, XYZ の順）から選ぶ
-    （``min(3, int(a * 4))``）。b は未使用。8bit 量子化を経由するため、
+    （``min(3, int(a * 4))``）。b は未使用。
+
+    **HSV の H は OpenCV の 0〜179（2 度刻み）を 255 で割った値**で、色相環の 1 周が
+    0〜180/255（約 0.706）に当たる。0〜1 の色相が要るときは ``H * 255 / 180``
+    （青 = 240 度は 0.4706、``colorsys`` では 0.6667）。S と V は 0〜1。
+    8bit 量子化を経由するため、
     逆変換（``trans_to_rgb``）と組み合わせても厳密には可逆でない。
     """
     c = _rgb_u8(v)
@@ -209,7 +214,9 @@ def _trans_to_rgb(v, a, b):                       # color -> color : HSV -> RGB 
     ``trans_from_rgb`` は a で 4 色空間（HSV/Lab/YUV/XYZ）を選べるのに対し、
     この逆変換は常に入力を HSV とみなして ``cv2.COLOR_HSV2RGB`` を掛ける。
     Lab/YUV/XYZ から呼んだ場合は色空間の解釈を誤ったまま変換するため、
-    出力は破綻した色になる。a, b は未使用。OpenCV が無い環境では、同じ
+    出力は破綻した色になる。H は ``trans_from_rgb`` と同じ尺度（度 / 2 / 255）で渡す。
+    ``colorsys`` や skimage の 0〜1 の色相は ``H * 180 / 255`` にしてから渡さないと
+    **別の色になる**（青 2/3 をそのまま渡すと赤）。a, b は未使用。OpenCV が無い環境では、同じ
     8bit 出力になる NumPy 実装を使う。
     Without OpenCV, the NumPy HSV inverse preserves the same 8-bit output.
     """
