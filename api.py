@@ -1955,11 +1955,11 @@ def _resolve(name: str):
             "CLI: `fullseye has %s` (in a checkout: `py -3.11 imgevolve.py has %s`)"
             % (name, name, name) + _did_you_mean(name)
         )
-    refuse_other_op(name, op)
+    _refuse_other_op(name, op)
     return op
 
 
-def refuse_other_op(name, op) -> None:
+def _refuse_other_op(name, op) -> None:
     """Refuse *name* when it would run *op* here although a typed operator has exactly this name.
 
     ``measure_pairs`` as a HALCON name is an op that counts pairs; ``op_run("measure_pairs", ...)`` measures widths. A caller who read the

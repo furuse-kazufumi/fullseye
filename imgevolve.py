@@ -538,7 +538,7 @@ def _refuse_other_op(name, op):
     """``apply measure_pairs``: the name of a typed operator does not run another op that shares its HALCON name."""
     import api as _api
     try:
-        _api.refuse_other_op(name, op)
+        _api._refuse_other_op(name, op)
     except _api.UnknownOperatorError as exc:
         raise SystemExit(exc.args[0]) from None
 
