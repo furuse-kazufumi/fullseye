@@ -52,6 +52,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `poisson_lite`: for an even grid size the surface was moved by about one voxel along all three axes.
 - `alpha_shape_mesh`: all triangles face outwards now. They were mixed, so the signed volume and shading were wrong.
 - `fill_holes`: two holes that share a corner are both closed. One was left open or closed wrongly.
+- `smallest_box3` and `smallest_sphere3`: fixed limits stopped the search for small clouds, for example a part of some micrometres given in metres.
 
 ### Defaults that changed since 1.3.4
 
@@ -98,6 +99,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `volume_object_model_3d_relative_to_plane`, a box given by its corners standing on the plane | 0 | its volume |
 | `poisson_lite` with an even grid size, offset of the surface | 0.98 voxel per axis | 0.02 voxel |
 | `alpha_shape_mesh`, order of the corners in a triangle | ascending numbers, mixed directions | outwards |
+| `smallest_box3`, `smallest_sphere3` of a cloud about 1e-6 in size | box up to twice the volume | same as for size 1, scaled |
 
 ## 1.3.4 — 2026-12-26
 

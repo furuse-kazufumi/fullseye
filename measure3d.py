@@ -311,7 +311,8 @@ def _refine_box_axes(P, axes, iters=64, step0=0.35):
             for sgn in (1.0, -1.0):
                 cand = best_ax @ _rot_about(best_ax[k], sgn * step).T
                 v, _, _ = _box_axes_volume(P, cand)
-                if v < best_v - 1e-15:
+                # v is a length³: a fixed limit stops the search for small parts given in metres
+                if v < best_v - min(1e-15, 1e-9 * best_v):
                     best_v, best_ax, improved = v, cand, True
         if not improved:
             step *= 0.5
@@ -407,7 +408,7 @@ def _sphere_through(R):
         ab, ac = b - a, c - a
         n = np.cross(ab, ac)
         nn = float(n @ n)
-        if nn < 1e-24:
+        if nn <= 1e-24 * float(ab @ ab) * float(ac @ ac):   # collinear, at any unit of length
             return None
         cc = a + (np.cross(ab @ ab * ac - ac @ ac * ab, n)) / (2.0 * nn)
         return cc, float(np.linalg.norm(cc - a))
@@ -421,20 +422,21 @@ def _sphere_through(R):
     return center, float(np.linalg.norm(center - a))
 
 
-def _in_sphere(sph, p, eps=1e-9):
+def _in_sphere(sph, p, eps=1e-9, slack=1e-9):
+    """``slack`` is a length: the caller scales it with the cloud."""
     c, r = sph
-    return float(np.linalg.norm(p - c)) <= r * (1.0 + eps) + eps
+    return float(np.linalg.norm(p - c)) <= r * (1.0 + eps) + slack
 
 
-def _welzl3(P, R):
+def _welzl3(P, R, slack=1e-9):
     if not P or len(R) == 4:
         s = _sphere_through(R)
         return s if s is not None else (np.zeros(3), 0.0)
     p = P[-1]
-    d = _welzl3(P[:-1], R)
-    if _in_sphere(d, p):
+    d = _welzl3(P[:-1], R, slack)
+    if _in_sphere(d, p, slack=slack):
         return d
-    s = _welzl3(P[:-1], R + [p])
+    s = _welzl3(P[:-1], R + [p], slack)
     return s if s is not None else d
 
 
@@ -459,9 +461,10 @@ def smallest_sphere3(points) -> dict:
     idx = rng.permutation(len(pts))
     P = [pts[i] for i in idx]
     old = sys.getrecursionlimit()
+    slack = 1e-9 * min(1.0, float(np.ptp(pts, axis=0).max()))   # small clouds: relative to their size
     try:
         sys.setrecursionlimit(max(old, len(P) + 100))
-        c, r = _welzl3(P, [])
+        c, r = _welzl3(P, [], slack)
     finally:
         sys.setrecursionlimit(old)
     return {**_center_keys(np.asarray(c, float)), "r": float(r)}
