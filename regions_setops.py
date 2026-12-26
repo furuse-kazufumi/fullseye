@@ -210,14 +210,40 @@ def get_region_runs(region):
 
 
 def get_region_polygon(region, tolerance=1.5):
-    """領域外形の多角形近似頂点を返す(get_region_polygon)。"""
-    from scipy.ndimage import binary_erosion
+    """領域外形の多角形近似頂点を返す(get_region_polygon)。
+
+    外側の境界の画素を順にたどり、もとの境界から ``tolerance`` 画素より離れない範囲で頂点を減らす。
+    返り値は ``(N, 2)`` の ``(行, 列)``(画素の中心、画面で時計回り、始点は繰り返さない)。空の領域は ``(0, 2)``。
+
+    返せる線は 1 本なので、離れた部分があればいちばん大きい部分だけを使い、穴は表さない。どちらも
+    ``UserWarning`` で知らせる。部分ごとに要るときは先に連結成分へ分け、穴も要るときは
+    ``gen_contour_region_xld`` を使うこと。
+    """
+    import warnings
+    from scipy.ndimage import binary_fill_holes, label
+    from backends_auto import _moore_boundaries
+    from backends_halcon_ext import _rdp
+    tolerance = float(tolerance)
+    if not tolerance >= 0:
+        raise ValueError("get_region_polygon: tolerance must be 0 or more, got %r" % (tolerance,))
     r = _r(region)
-    border = r & ~binary_erosion(r)
-    rs, cs = np.where(border)
-    if rs.size == 0:
+    if not r.any():
         return np.zeros((0, 2))
-    pts = np.column_stack([rs, cs]).astype(float)
-    c = pts.mean(0)
-    ang = np.arctan2(pts[:, 0] - c[0], pts[:, 1] - c[1])
-    return pts[np.argsort(ang)]
+    parts, n = label(r, structure=np.ones((3, 3), int))
+    lost = []
+    if n > 1:
+        size = np.bincount(parts.ravel())[1:]
+        r = parts == int(size.argmax()) + 1
+        lost.append("%d smaller separate parts (%d pixels)" % (n - 1, size.sum() - size.max()))
+    hole = int((binary_fill_holes(r) & ~r).sum())
+    if hole:
+        lost.append("the holes (%d pixels)" % hole)
+    if lost:
+        warnings.warn("get_region_polygon: one outline cannot show %s" % " and ".join(lost),
+                      UserWarning, stacklevel=2)
+    loop = _moore_boundaries(r)[0]
+    if len(loop) <= 3:
+        return loop[:-1]
+    far = int(np.argmax(((loop - loop[0]) ** 2).sum(1)))          # 閉じた線: いちばん遠い点で 2 つに分ける
+    a, b = _rdp(loop[:far + 1], tolerance), _rdp(loop[far:], tolerance)
+    return loop[a[:-1] + [k + far for k in b[:-1]]]

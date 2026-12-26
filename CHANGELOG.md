@@ -96,8 +96,9 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `area_object_model_3d` (`objmodel3d`), 10,000 points on a sphere of radius 25 | 107252 | 7849 (true 7854) |
 | `area_object_model_3d` (HALCON name), a flat sheet of 100 x 100 | 0 | 10000 (one side) |
 | `area_object_model_3d`, vertices with faces | not possible | the sum of the triangles |
-| `volume_object_model_3d_relative_to_plane`, only the top of an L, 7600 mm2 and 20 mm above the plane | 0 | 152000 mm3 within 2 %, and a warning |
+| `volume_object_model_3d_relative_to_plane`, only the top of an L, 7399 mm2 and 20 mm above the plane | 0 | 148280 mm3 (true 147980), and a warning |
 | `volume_object_model_3d_relative_to_plane`, vertices with faces | not possible | the volume between the faces and the plane |
+| `get_region_polygon`, a U-shaped region, a ring or two parts | border pixels sorted by angle, one tangled line; `tolerance` had no effect | the outline of the largest part with `tolerance` applied, and a warning for holes and other parts |
 
 ### Windows for more than pictures
 
