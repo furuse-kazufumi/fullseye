@@ -46,3 +46,12 @@ def test_degenerate_and_several_parts():
     m[10:15, 10:15] = True
     with pytest.warns(RuntimeWarning, match="2 separate parts"):
         assert shoelace(rs.get_region_polygon(m)) == 16
+
+
+def test_a_region_smaller_than_the_tolerance_keeps_its_pixels():
+    import regions_setops
+    for h, w in ((1, 1), (1, 2), (2, 1), (2, 2)):
+        r = np.zeros((7, 7), bool)
+        r[2:2 + h, 3:3 + w] = True
+        got = regions_setops.get_region_polygon(r)
+        assert sorted(map(tuple, got.tolist())) == [tuple(map(float, q)) for q in np.argwhere(r)]

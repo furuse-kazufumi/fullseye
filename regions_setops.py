@@ -228,4 +228,10 @@ def get_region_polygon(region, tolerance=1.5):
         warnings.warn("get_region_polygon: the region has %d separate parts; only the largest is "
                       "returned" % n, RuntimeWarning, stacklevel=2)
         r = lab == 1 + int(np.argmax(np.bincount(lab.ravel())[1:]))
-    return _dp(_moore_boundaries(r)[0], float(tolerance))[:-1]
+    outline = _moore_boundaries(r)[0]
+    corners = _dp(outline, float(tolerance))[:-1]
+    # tolerance より小さい領域は 1 点に縮む。その時は間引かずに輪郭の画素を返す。
+    if len(corners) > 1 or len(outline) < 3:
+        return corners
+    _, first = np.unique(outline, axis=0, return_index=True)       # 細い領域では同じ画素を往復する
+    return outline[np.sort(first)]
