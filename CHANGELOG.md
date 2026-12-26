@@ -5,6 +5,18 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+### Selecting with conditions
+
+- `fullseye.select_rows(table, "area > 200 and circularity > 0.8")`: which rows of a table (feature name → one value per
+  row) stay, and why the others go. Ranges, `and` / `or` / `not` / parentheses, the `n` largest or smallest, values near
+  a number, rows like a sample, outliers (`not outlier(distance, 5)`: more than 5 MAD from the median, on one or both
+  sides, over all rows or inside each group; what cannot be judged is kept and noted), steps in order (`then`). The text is read by its own parser. Row numbers stay those of the
+  input, a missing value drops the row and is reported, an unknown name is refused with the closest names.
+  `condition_names` lists the names a condition uses, so that only those features are computed. Module `selectcond`.
+- `docs/SELECT_FAMILY.md`: the 27 `select_` operators of HALCON next to ours.
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design

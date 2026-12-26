@@ -593,7 +593,10 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-25 同じ枝の審査の直し: 1732 → 1748(+16)。窓のプロセスを確かめる・落ちた後を言う・窓を入力にするための内側の部品で、
 #   owner 2、service 1、source 2、widget 1、fullseye_view 10(公開の入口は show / show_image / windows のまま)。
 # 2026-12-25 再検査の直し: 1748 → 1749(+1)。owner の without_copies(Git Bash が作る自分の写しを端末と数えない内側の部品)。
-_HIDDEN_FUNCTIONS_TODAY = 1749
+# 1.3.5 selectcond(行に番号のある表と条件): 1749 → 1760(+11)。条件を文字でなく呼び出しで組む部品 in_range / outside / top /
+#   bottom / near / like / nearest / outlier / condition(top や near は facade に出すには一般的すぎる名前なので fs.selectcond.… で呼ぶ)と
+#   条件の組み立ての部品。公開の入口は select_rows / condition_names / ConditionError。
+_HIDDEN_FUNCTIONS_TODAY = 1760
 
 
 def _hidden_total():
