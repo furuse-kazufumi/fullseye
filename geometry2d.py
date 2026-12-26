@@ -204,6 +204,8 @@ def distance_point_line(px, py, pz, lx, ly, lz, dx, dy, dz) -> float:
 
 
 # ── contour/region 距離(Tools 続き)──────────────────────────────────────────── #
+# 空の入力との距離は inf(0.0 だと「接触」と区別できない)。mosaic.distance_rr_min_dil・realrun.min_distance と同じ。
+# The distance to an empty contour or region is inf: 0.0 would read as contact.
 def _cs_pts(v):
     if isinstance(v, dict):
         cs = v.get("cs", [])
@@ -216,7 +218,7 @@ def distance_cc_min(contour1, contour2) -> float:
     from scipy.spatial import cKDTree
     a, b = _cs_pts(contour1), _cs_pts(contour2)
     if len(a) == 0 or len(b) == 0:
-        return 0.0
+        return np.inf
     return float(cKDTree(b).query(a, k=1)[0].min())
 
 
@@ -225,7 +227,7 @@ def distance_cc(contour1, contour2) -> float:
     from scipy.spatial import cKDTree
     a, b = _cs_pts(contour1), _cs_pts(contour2)
     if len(a) == 0 or len(b) == 0:
-        return 0.0
+        return np.inf
     return float(cKDTree(b).query(a, k=1)[0].mean())
 
 
@@ -234,7 +236,7 @@ def distance_contours_xld(contour_from, contour_to) -> float:
     from scipy.spatial import cKDTree
     a, b = _cs_pts(contour_from), _cs_pts(contour_to)
     if len(a) == 0 or len(b) == 0:
-        return 0.0
+        return np.inf
     return float(cKDTree(b).query(a, k=1)[0].max())
 
 
@@ -244,7 +246,7 @@ def distance_rr_min(region1, region2) -> float:
     r1 = np.asarray(region1) > 0.5
     r2 = np.asarray(region2) > 0.5
     if not r1.any() or not r2.any():
-        return 0.0
+        return np.inf
     dt = ndimage.distance_transform_edt(~r2)
     return float(dt[r1].min())
 
@@ -483,7 +485,7 @@ def distance_lc(r1, c1, r2, c2, contour) -> float:
     if not np.isfinite(line_values).all() or any(not np.isfinite(a).all() for a in fragments):
         return float("nan")
     if not fragments or all(len(a) == 0 for a in fragments):
-        return 0.0
+        return np.inf
     _line_ab(r1, c1, r2, c2)  # validate the finite line before local residuals
     line_a = np.array([r1, c1], dtype=float)
     line_b = np.array([r2, c2], dtype=float)
@@ -508,7 +510,7 @@ def distance_lr(r1, c1, r2, c2, region) -> float:
     reg = np.asarray(region) > 0.5
     ys, xs = np.nonzero(reg)
     if len(ys) == 0:
-        return 0.0
+        return np.inf
     return float(min(distance_pl(y, x, r1, c1, r2, c2) for y, x in zip(ys, xs)))
 
 
@@ -517,7 +519,7 @@ def distance_sr(a1, b1, a2, b2, region) -> float:
     reg = np.asarray(region) > 0.5
     ys, xs = np.nonzero(reg)
     if len(ys) == 0:
-        return 0.0
+        return np.inf
     return float(min(distance_ps(y, x, a1, b1, a2, b2) for y, x in zip(ys, xs)))
 
 
@@ -526,7 +528,7 @@ def distance_cc_min_points(contour1, contour2):
     from scipy.spatial import cKDTree
     a, b = _cs_pts(contour1), _cs_pts(contour2)
     if len(a) == 0 or len(b) == 0:
-        return {"distance": 0.0}
+        return {"distance": np.inf, "p1": None, "p2": None}
     dist, idx = cKDTree(b).query(a, k=1)
     k = int(np.argmin(dist))
     return {"distance": float(dist[k]), "p1": a[k], "p2": b[idx[k]]}

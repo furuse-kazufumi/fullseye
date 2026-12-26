@@ -31,6 +31,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `gen_contour_polygon_rounded_xld`: the corners are arcs of the given radius now; they were straight cuts. A radius that does not fit the edges is refused.
 - `register_image` with the default method was up to 0.25 px off for a real shift by a part of a pixel and still reported `consistent=True`. The remainder is measured again with less whitening. The call takes about twice as long.
 - `elliptic_axis_xld` and `orientation_xld`: an outline with fewer than five different points, such as a rectangle given by its four corners, does not determine a fitted ellipse, and the result was arbitrary (a half axis of 701 instead of 46 px in one case). The ellipse with the same area moments is used for such outlines. Points that enclose no area are refused.
+- The distance functions `distance_rr_min`, `distance_lr`, `distance_sr`, `distance_lc`, `distance_cc`, `distance_cc_min`, `distance_cc_min_points` and `distance_contours_xld` return infinity when a region or contour is empty. They returned 0, which means contact. `distance_rr_min_dil` always did so.
 
 ### Defaults that changed since 1.3.4
 
@@ -62,6 +63,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `gen_contour_polygon_rounded_xld`, two arcs longer than their common edge | crossing outline | refused |
 | `register_image`, median error of a shift by a part of a pixel (noise 1 %) | 0.19 px | 0.05 px |
 | `elliptic_axis_xld`, `orientation_xld` for a rectangle given by its four corners | arbitrary | from the area moments: 2/sqrt(3) times the half sides, along the long side |
+| distance to an empty region or contour (eight functions of `geometry2d`) | 0 (reads as contact) | infinity |
 
 ## 1.3.4 — 2026-12-26
 
