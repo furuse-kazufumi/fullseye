@@ -55,6 +55,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `sk_entropy_feat`: in a filtered or computed picture every value is different, so the result was only the logarithm of the number of pixels. It is counted on 256 grey levels now (0 to 8 bits); pictures from 8-bit files keep their value. It takes longer for them (8 to 51 ms for 1.5 million pixels).
 - `xmh_majority`: 4 of 9 pixels counted as a majority and the border was always empty. More than half is needed now, and the picture is mirrored at its border. The operator no longer needs `mahotas`.
 - `bundle_adjust_mosaic`, `gen_bundle_adjusted_mosaic`: only pictures with a direct pair to the first one were placed, all others stayed on top of it. They are joined through the pair with the most agreeing points now; a picture without any connection is refused. It is still no simultaneous adjustment, and the help says so. It takes longer, because all pairs are fitted.
+- `sp_lowlands_center`, `sp_plateaus`: above 200,000 pixels (about 450 x 450) nothing was ever found. The limit is gone and both are much faster (3.5 to 0.06 s at 256 x 256); smaller pictures keep their values.
 
 ### Defaults that changed since 1.3.4
 
@@ -106,6 +107,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `sk_entropy_feat` of the camera photograph after a blur | 18.0 | 7.07 |
 | `xmh_majority`, a pixel with 4 of 9 neighbours set / a full picture, border pixels | 1 / 0 | 0 / 1 |
 | `bundle_adjust_mosaic`, pictures without a pair to the first one | no movement | placed through their neighbours |
+| `sp_lowlands_center`, `sp_plateaus` on a picture of 500 x 520 | nothing | the spots |
 
 ## 1.3.4 — 2026-12-26
 
