@@ -1295,10 +1295,12 @@ def _points_array(P: np.ndarray, C):
 
 def _write_npy_points(src: str, P: np.ndarray, C, as_npz: bool) -> None:
     arr = _points_array(P, C)
-    if as_npz:
-        np.savez(src, points=arr)
-    else:
-        np.save(src, arr)
+    # an open file, not a path: NumPy adds a second suffix to "a.NPZ" / "a.NPY"
+    with open(src, "wb") as f:
+        if as_npz:
+            np.savez(f, points=arr)
+        else:
+            np.save(f, arr)
 
 
 def _write_xyz_points(src: str, P: np.ndarray, C) -> None:

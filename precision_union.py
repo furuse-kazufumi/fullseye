@@ -714,7 +714,11 @@ class PrecisionUnion:
     def save(self, path) -> None:
         """Write the compressed store to ``path`` (a ``.npz``). File size tracks
         :attr:`nbytes`, so the memory win persists to disk."""
-        np.savez_compressed(path, **self.to_state())
+        if str(path).lower().endswith(".npz"):      # by handle: NumPy turns "a.NPZ" into "a.NPZ.npz"
+            with open(path, "wb") as fh:
+                np.savez_compressed(fh, **self.to_state())
+        else:
+            np.savez_compressed(path, **self.to_state())
 
     @classmethod
     def load(cls, path) -> "PrecisionUnion":
