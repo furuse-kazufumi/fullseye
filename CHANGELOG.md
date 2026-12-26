@@ -176,6 +176,25 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
   does it by command. Values that are missing stay last; copies and files have the order that is seen.
 - `--features area,circularity` (or a set: `shape`, `grey`, `all`) says which features the table shows. A program does not change features that the person has
   chosen unless it says `columns area anyway`; the status line says when the table is sorted by a hidden column.
+- Histograms have no gaps that the picture does not have: the bars of the chart, of the colour bar, of the table of features and of the values in Studio begin
+  between two steps of the values, also for 8, 10, 12 or 16 bit pictures that were divided to 0..1.
+- The window for features takes up to 2 million regions (500,000 before), also of one pixel each. Where regions are smaller than a point of the screen
+  it shows how dense they are, without outlines, and says so; no single pixel is lost. Copying and saving a long table goes on beside the window, Esc gives
+  it up. `fullseye windows` lists the first 20 selected numbers and how many there are (200 before).
+- A region of one pixel has no orientation and no eccentricity, and pixels on one line have no circularity and no compactness: the table of regions shows a
+  dash. Such rows come last when sorted, do not meet a condition on that feature, and the line at the foot says how many they are. Area, position, size and
+  grey values are given. A million regions of one pixel are measured four times faster.
+- The numbers of the regions in the picture are automatic now: each has room, a small region gets it beside it with a line, and the line at the foot says how
+  many are shown. A button (N), the right-click menu, `numbers auto|on|off` and `--numbers` set the same; up to 20 selected regions and the one under the
+  mouse always have theirs; of more selected ones those with room, from all over the picture. `regions outline|fill|off` (O) changes how the regions are drawn.
+- Every window begins with a menu button (three lines, F10): all that the window can do, with names, drawings, keys and checks, from the same actions as the
+  buttons and the right mouse button. The row of buttons is shorter: zooming in and out, removing the selection and the scales of the histogram are in the menu.
+  It takes the place of "…" in narrow windows, where the tool in use stays visible.
+- "Choose features" (Ctrl+K) in the window for features: all of them in groups with search, unit and description, the order by dragging, sets with a name. The
+  choice is seen at once and stays for the next result and the next window (`windows.json` in the folder for data of the user). The names of the sets work in
+  `columns NAME` and `--features NAME`, too. "Copy as CSV, all features" takes also those that are not shown.
+- A picture window that a table of regions belongs to gets the same tools: select by a click, by a rectangle, the rule, the numbers. MCP `fullseye_show` takes
+  `labels: [3, 7]` for the table of these regions.
 - One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
 - The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
 

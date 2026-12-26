@@ -337,6 +337,30 @@ def _parts(runs):
 
 
 def _shape(index, runs, joined):
+    """The features of the shape. Regions of one pixel are all alike: one of them is measured, the others differ only in their place."""
+    single = np.bincount(runs.region, runs.end - runs.first, minlength=runs.count) == 1
+    if np.count_nonzero(single) < 1000:
+        return _shape_all(index, runs, joined)
+    dot = np.ones((1, 1), np.int32)
+    out = {k: np.full(runs.count, np.asarray(v, np.float64)[0]) for k, v in _shape_all(dot, Runs(*encode(dot), (1, 1), 1), True).items()}
+    first, (height, width) = runs.head[single], index.shape
+    row, column = runs.row[first], runs.first[first]
+    for key in ("x", "box_x", "rect_x"):
+        out[key][single] = column
+    for key in ("y", "box_y", "rect_y"):
+        out[key][single] = row
+    out["border"][single] = (row == 0) | (column == 0) | (row == height - 1) | (column == width - 1)
+    many = np.flatnonzero(~single)
+    if len(many):
+        table = np.zeros(runs.count + 1, np.int32)
+        table[many + 1] = np.arange(1, len(many) + 1)
+        rest = table[index]
+        for key, values in _shape_all(rest, Runs(*encode(rest), rest.shape, len(many)), joined).items():
+            out[key][many] = values
+    return out
+
+
+def _shape_all(index, runs, joined):
     from blob2d import _PERIM_COEF
 
     n, head = runs.count, runs.head
@@ -382,6 +406,10 @@ def _shape(index, runs, joined):
         "border": (top == 0) | (left == 0) | (bottom == height - 1) | (right == width),
         "mu_xx": mxx, "mu_xy": mxy, "mu_yy": myy, "hu1": (vxx + vyy) / area, "hu2": ((vxx - vyy) ** 2 + 4 * vxy ** 2) / area ** 2,
     }
+    for key in ("circularity", "compactness"):                   # a line of pixels is neither round nor compact: there is no value
+        out[key] = np.where(flat, np.nan, out[key])
+    for key in ("orientation", "eccentricity"):                  # one pixel has no direction
+        out[key] = np.where(area == 1, np.nan, out[key])
     out.update(_boxes(n, solid))
     out["rect_x"] += left - 0.5                                  # corners of pixels -> centres of pixels
     out["rect_y"] += top - 0.5

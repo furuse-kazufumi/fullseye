@@ -25,7 +25,11 @@ def test_shape_like_blob2d(seed):
     labels, picture = made(seed)
     mine, theirs = measure(labels, int(labels.max()), picture), blob2d.blob_features(labels)
     for key in ("area", "perimeter", "circularity", "solidity", "holes", "major", "minor", "eccentricity", "extent", "equiv_diameter"):
-        np.testing.assert_allclose(mine[key], theirs[key], atol=1e-7, err_msg=key)
+        good = ~np.isnan(mine[key])
+        np.testing.assert_allclose(mine[key][good], np.asarray(theirs[key])[good], atol=1e-7, err_msg=key)
+        line = [np.linalg.matrix_rank(p - p.mean(0)) < 2 for p in (np.argwhere(labels == k + 1) for k in range(len(good)))]
+        none = {"circularity": line, "eccentricity": theirs["area"] == 1}.get(key, np.zeros(len(good), bool))
+        np.testing.assert_array_equal(~good, none, err_msg=key)  # no value exactly where the shape does not decide it
     np.testing.assert_allclose(mine["x"], theirs["col"], atol=1e-9)
     np.testing.assert_allclose(mine["y"], theirs["row"], atol=1e-9)
     np.testing.assert_array_equal(mine["box_w"], theirs["bbox_c1"] - theirs["bbox_c0"])

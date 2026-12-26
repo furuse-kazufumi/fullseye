@@ -244,7 +244,7 @@ _INTERNAL = {
     # ★2026-12-27(feat/windows-135): 窓の種類(表・文字・数・グラフ、3-D の立方体、図、特徴量、分布、レンズ、動画、処理時間、色の帯)。
     #   利用者の入口は fullseye.show / windows / Drawing / as_drawing / Cycles と `fullseye show`・`windows`・`chart`。下はその内側の部品。
     "fullseye_view_text": 47, "fullseye_view_kinds": 5, "fullseye_diagram_model": 9, "fullseye_diagram_pane": 4,
-    "fullseye_view_select": 2, "fullseye_view_features_measure": 10, "fullseye_view_features_model": 11, "fullseye_view_features_pane": 1,
+    "fullseye_view_choice": 5, "fullseye_view_levels": 3, "fullseye_view_select": 2, "fullseye_view_features_measure": 10, "fullseye_view_features_model": 11, "fullseye_view_features_pane": 1,
     "fullseye_view_features_words": 2, "fullseye_view_chart_pane": 3, "fullseye_view_chart_words": 4, "fullseye_view_lens_model": 3,
     "fullseye_view_lens_pane": 3, "fullseye_view_lens_result": 3, "fullseye_view_lens_trace": 8, "fullseye_view_lens_words": 2,
     "fullseye_view_video_engine": 2, "fullseye_view_video_model": 4, "fullseye_view_video_pane": 2, "fullseye_view_video_sheet": 3,
@@ -612,6 +612,8 @@ def test_pending_exposure_shrinks_when_fixed():
 #   fullseye_diagram_format・fullseye_time・fullseye_view_chart_*・fullseye_view_colours・fullseye_view_video_source などの内側の
 #   部品(型・読み書き・描画)。op ではない。公開に足したのは Drawing / as_drawing / Cycles。
 #   両方を入れた木: 1762 + 339 = 2101。
+# 2026-12-27 feat/windows-135 の続き(段の揃ったヒストグラム・項目を選ぶ一覧): +8。
+#   (窓の続きの前の値) _HIDDEN_FUNCTIONS_TODAY = 2109
 #   (補助を集める枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 2101
 # 2026-12-27: 2101 → 2136(+35)。各モジュールの中で _ 始まりだった補助を argcheck・arrayform に集めた分。
 #   (条件の部品の枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 2137
@@ -619,7 +621,8 @@ def test_pending_exposure_shrinks_when_fixed():
 #   bottom / near / like / nearest / outlier / condition(top や near は facade に出すには一般的すぎる名前なので fs.selectcond.… で呼ぶ)と
 #   条件の組み立ての部品。公開の入口は select_rows / condition_names / ConditionError。
 # 2026-12-27: 2148 → 2150(+2)。内側の部品 backend_safe.is_plain(平らな画像の判定)と video.gif_delay_ms(GIF の 1 コマの時間)。
-_HIDDEN_FUNCTIONS_TODAY = 2150
+# 2026-12-27 窓の追い(項目を選ぶ・領域の道具): 2150 → 2158(+8)。内側の部品。
+_HIDDEN_FUNCTIONS_TODAY = 2158
 
 
 def _hidden_total():

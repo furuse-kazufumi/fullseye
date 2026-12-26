@@ -83,7 +83,7 @@ class Picking:
         self.frame = {"box": [int(v) for v in box], "rule": rule}
         return int(found.sum())
 
-    def selection_facts(self, most=200):
+    def selection_facts(self, most=20):
         """The selected numbers, who chose them, all things at the last click, and the last rectangle."""
         rows = np.flatnonzero(self.selected)
         out = {"labels": self.numbers[rows[:most]].tolist(), "by": "person" if self.by_person else "program"}

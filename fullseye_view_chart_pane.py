@@ -825,7 +825,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def tools_width(self):
             """The width that the buttons of the window need at the top left: the drawing leaves it free."""
-            return 6 + len(self.tool_actions()) * 26 + 6
+            return 6 + (len(self.tool_actions()) + 1) * 26 + 6
 
         def _choices(self, name, title, entries, current, run):
             """A submenu in which one of several things is chosen."""

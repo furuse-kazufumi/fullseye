@@ -66,3 +66,23 @@ the action `do`, `wish()` for the size of a new window, `follow(pane)` for a lin
 - `asked=False` means: chosen only when it is named, or by an option that no other kind has.
 - Add the modules to `py-modules` in `pyproject.toml`.
 - `tests/test_view_kinds_2026_12_27.py` runs its rules on every entry of the table, also on a new one.
+
+## The menu, the numbers and the choice of features
+
+| What | In the window | Command, Python (`windows("do", NAME, what=...)`) and MCP |
+|---|---|---|
+| menu with all that the window can do | three lines at the left, F10 | - |
+| numbers of the regions | `#` button, N | `numbers auto`, `on`, `off`; `--numbers off` |
+| regions as outline, filled, not at all | menu View, O | `regions outline`, `fill`, `off` |
+| which features, their order, sets with a name | button at the left of the table, Ctrl+K | `columns area,mean`, `columns NAME`; `--features NAME` |
+| only these regions | - | `--labels 3,7`; MCP `labels: [3, 7]` |
+
+The choice of features is kept in `windows.json` in the folder for data of the user (`FULLSEYE_WINDOWS` names another file). Regions may be as small as one
+pixel: up to 2 million of them. Where they are smaller than a point of the screen the window shows how dense they are, and says so.
+
+A condition such as `x > 500` leaves all rows in the table and makes those that fail pale; the button with the funnel, or `only on`, hides them. A dash means that
+the shape does not decide the feature: the orientation and eccentricity of one pixel, the circularity and compactness of pixels on one line. These rows are last when
+sorted and do not meet a condition on that feature; the line at the foot says how many they are.
+
+A distribution of two pictures (`joint`) has at most 255 steps along each side. An 8-bit picture that uses all 256 values therefore has the values 0 and 1
+together in its darkest step.

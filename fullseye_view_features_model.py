@@ -14,7 +14,8 @@ in the window is a method here, and ``run`` takes the same as one line of text::
     columns shape                               overview, shape, position, grey, moments, all, or names; "columns + mean", "columns - mean"
     only on                                     hide the regions that fail the condition (off: pale)
     only selected                               hide the regions that are not selected
-    numbers off                                 the numbers in the picture
+    numbers auto                                the numbers in the picture: auto (those with room), on (all), off (only the selected ones)
+    regions outline                             how the regions are drawn: outline, fill or off (only the selected ones)
     tool frame                                  what dragging does: move, pick or frame; rule touch: a rectangle takes all that it touches
     look 7                                      bring region 7 to the middle of the picture
     zoom 4 120,80                               fit, 1:1, in, out or a factor, and the pixel for the middle
@@ -23,6 +24,7 @@ in the window is a method here, and ``run`` takes the same as one line of text::
 from __future__ import annotations
 
 import ast
+import copy
 import csv
 import difflib
 import io
@@ -34,13 +36,15 @@ import unicodedata
 
 import numpy as np
 
+from fullseye_view_choice import choices
 from fullseye_view_features_measure import COLOUR, COLUMNS, decode, encode, layers_of, measure, regions_at, top_of
 
+from fullseye_view_levels import bar_borders
 from fullseye_view_select import RULES, Picking
 
 KIND = "features"
 HELP = (__doc__ or "").partition("::\n\n")[2].replace("\n    ", "\n").strip()  # the commands, as text
-MAX_REGIONS = 500_000
+MAX_REGIONS = 2_000_000
 MAX_PIXELS = 100_000_000
 BINS = 32
 SETS = {
@@ -51,7 +55,8 @@ SETS = {
     "moments": tuple(k for k, c in COLUMNS.items() if c.group == "moments"),
     "all": tuple(COLUMNS),
 }
-OPTIONS = ("image", "scale", "unit", "where", "limits", "columns", "order", "only", "select")
+OPTIONS = ("image", "scale", "unit", "where", "limits", "columns", "order", "only", "select", "numbers", "regions")
+NUMBERS, DRAWN = ("auto", "on", "off"), ("outline", "fill", "off")      # the numbers in the picture; how the regions are drawn
 SAVES = (".csv", ".tsv", ".json", ".png")
 
 
@@ -490,7 +495,7 @@ class FeatureModel(Picking):
         self.gather = False                                      # selected rows first
         self.start_picking()
         self.columns_by_person = False                           # did the person choose the features?
-        self.only, self.show_numbers, self.layout = False, True, "auto"
+        self.only, self.show_numbers, self.drawn, self.layout = False, "auto", "outline", "auto"
         self.wanted_view = "fit", None
         self.condition, self.passing = Condition("", self.names), np.ones(self.count, bool)
         self.limits, self.good = {}, np.ones(self.count, bool)
@@ -505,11 +510,12 @@ class FeatureModel(Picking):
         return cls(make_item(labels, image=image, **options))
 
     def apply_options(self, options, strict=True):
-        """What the call asked for: where, limits, columns, order, only, select."""
+        """What the call asked for: where, limits, columns, order, only, select, numbers, regions."""
         for key, act in (("columns", self.set_columns), ("where", self.where), ("limits", self.set_limits),
                          ("order", lambda v: self.run("sort %s" % v if isinstance(v, str) else "sort %s" % " ".join(map(str, v)))),
                          ("select", lambda v: self.run("select %s" % v) if isinstance(v, str) else self.select(v)),
-                         ("only", lambda v: self.set_only(_only(v)))):
+                         ("only", lambda v: self.set_only(_only(v))),
+                         ("numbers", lambda v: self.run("numbers %s" % {True: "on", False: "off"}.get(v, v))), ("regions", lambda v: self.run("regions %s" % v))):
             if options.get(key) not in (None, ""):
                 try:
                     act(options[key])
@@ -523,7 +529,7 @@ class FeatureModel(Picking):
         self.columns = [k for k in old.columns if k in self._pixels] or self.columns
         if old.sorting[0] in self.keys or old.sorting[0] in ("number", "verdict"):
             self.sorting = old.sorting
-        self.only, self.show_numbers, self.layout = old.only, old.show_numbers, old.layout
+        self.only, self.show_numbers, self.drawn, self.layout = old.only, old.show_numbers, old.drawn, old.layout
         self.by_person, self.rule, self.gather = old.by_person, old.rule, old.gather
         self.columns_by_person = old.columns_by_person
         if old.then and old.then[0] in (*self.keys, "number", "verdict"):
@@ -673,6 +679,8 @@ class FeatureModel(Picking):
                 if name == "grey" and self.picture is None:
                     raise ValueError("the grey values need a picture: give one with image=")
                 keys += [k for k in SETS[name] if k in self._pixels]
+            elif name not in self._pixels and str(name) in choices()["sets"]:      # a set that the person has named
+                keys += [k for k in choices()["sets"][str(name)] if k in self._pixels]
             else:
                 keys.append(self._key(name))
         if not keys:
@@ -811,18 +819,23 @@ class FeatureModel(Picking):
             used = values[good]
             low, high = (float(used.min()), float(used.max())) if len(used) else (0.0, 0.0)
             log = low > 0 and high > 50 * float(np.median(used))
-            facts = {"low": low, "high": high, "log": log}
+            facts = {"low": low, "high": high, "log": log, "left": low, "right": high, "bars": BINS}
+            steps = used / self.factor(key) if key in COLUMNS else used
+            if high > low and not log and np.abs(steps - np.rint(steps)).max() < 1e-6:      # counts: each bar holds equally many whole numbers
+                edges = bar_borders(round(float(steps.min())), round(float(steps.max())), BINS) * self.factor(key)
+                facts.update(left=float(edges[0]), right=float(edges[-1]), bars=len(edges) - 1)
+            left, right, bars = facts["left"], facts["right"], facts["bars"]
             where = np.full(self.count, BINS, np.uint8)
             if high > low:
-                part = (np.log(used / low) / math.log(high / low)) if log else used / (high - low) - low / (high - low)
-                where[good] = np.minimum(np.maximum(part, 0) * BINS, BINS - 1)
+                part = (np.log(used / low) / math.log(high / low)) if log else used / (right - left) - left / (right - left)
+                where[good] = np.minimum(np.maximum(part, 0) * bars, bars - 1)
             elif len(used):
                 where[good] = BINS // 2
-            facts.update(where=where, all=np.bincount(where, minlength=BINS + 1)[:BINS])
+            facts.update(where=where, all=np.bincount(where, minlength=BINS + 1)[:bars if high > low else BINS])
             self._hist[key] = facts
         facts = self._hist[key]
         if facts.get("stamp") is not self.passing:
-            facts["passing"] = facts["all"] if self.passing.all() else np.bincount(facts["where"] + (BINS + 1) * self.passing, minlength=2 * BINS + 2)[BINS + 1:-1]
+            facts["passing"] = facts["all"] if self.passing.all() else np.bincount(facts["where"] + (BINS + 1) * self.passing, minlength=2 * BINS + 2)[BINS + 1:BINS + 1 + len(facts["all"])]
             facts["stamp"] = self.passing
         return facts
 
@@ -831,7 +844,7 @@ class FeatureModel(Picking):
         facts = self.histogram(key)
         if part <= 0 or part >= 1 or facts["high"] <= facts["low"]:
             return None
-        low, high = facts["low"], facts["high"]
+        low, high = facts["left"], facts["right"]
         value = low * (high / low) ** part if facts["log"] else low + (high - low) * part
         step = value * math.log(high / low) / 200 if facts["log"] else (high - low) / 200
         digits = -math.floor(math.log10(abs(step))) if step else 0
@@ -841,7 +854,7 @@ class FeatureModel(Picking):
     def part_of(self, key, value):
         """The reverse of :meth:`value_at`: where a value stands, 0..1."""
         facts = self.histogram(key)
-        low, high = facts["low"], facts["high"]
+        low, high = facts["left"], facts["right"]
         if not math.isfinite(value):
             return 0.0 if value < 0 else 1.0
         if high <= low:
@@ -866,7 +879,7 @@ class FeatureModel(Picking):
         self.wanted_view = text, at
 
     # -- one line of text ----------------------------------------------------------------- #
-    COMMANDS = ("where", "range", "limits", "select", "sort", "columns", "only", "gather", "rule", "numbers", "look", "zoom", "layout")
+    COMMANDS = ("where", "range", "limits", "select", "sort", "columns", "only", "gather", "rule", "numbers", "regions", "look", "zoom", "layout")
 
     def run(self, text):
         """Do what one line says (see the top of this module) and answer with one sentence."""
@@ -911,7 +924,10 @@ class FeatureModel(Picking):
         elif verb == "only":
             self.set_only(_only(rest))
         elif verb == "numbers":
-            self.show_numbers = _switch(rest)
+            self.show_numbers = _one_of("numbers", {"yes": "on", "true": "on", "no": "off", "false": "off", "": "on"}.get(rest.lower(), rest), NUMBERS)
+            self._changed()
+        elif verb == "regions":
+            self.drawn = _one_of("regions", rest, DRAWN)
             self._changed()
         elif verb == "look":
             self.select([_whole(rest)])
@@ -950,9 +966,15 @@ class FeatureModel(Picking):
         height, width = self.shape
         return {"size": [width, height], "room": [width + max(width, round(1.2 * height)), height], "type": "%d regions" % self.count, "note": self.sentence(), "counts": counts,
                 "columns": list(self.columns), "units": {k: self.unit_of(k) for k in self.columns if self.unit_of(k)},
-                "sort": self.sort_text(),
+                "sort": self.sort_text(), "numbers": self.show_numbers, "regions": self.drawn,
                 **({"where": str(self.condition)} if self.condition else {}), **({"limits": self.limits_text()} if self.limits else {}),
                 "repeat": self.repeat()}
+
+    def without_value(self):
+        """``[(key, count)]``: features of the condition that some regions do not have. These regions do not meet it."""
+        words = set(re.findall(r"[a-z_0-9]+", str(self.condition))) if self.condition else ()
+        lost = [(k, int(np.count_nonzero(np.isnan(self.value(k))))) for k in self.keys if k in words]
+        return [(k, n) for k, n in lost if n]
 
     def sentence(self):
         """What the window says, for an AI model."""
@@ -962,6 +984,7 @@ class FeatureModel(Picking):
         parts = ["%d region%s" % (self.count, "" if self.count == 1 else "s")]
         if self.condition:
             parts.append("%d of %d meet %s" % (counts["passing"], self.count, self.condition))
+            parts += ["%d have no %s" % (n, k) for k, n in self.without_value()]
         if self.limits:
             parts.append("%d pass and %d fail the limits %s" % (self.count - counts["failed_limits"], counts["failed_limits"], self.limits_text()))
         facts = self.statistics(first)
@@ -1035,6 +1058,21 @@ class FeatureModel(Picking):
     def heads(self, columns=None):
         return [k + (" [%s]" % self.unit_of(k) if self.unit_of(k) else "") for k in (columns or self.columns)]
 
+    def apart(self, stop):
+        """A copy that another thread may write to a file while this one changes. *stop* is asked now and then and may raise."""
+        twin = copy.copy(self)
+        twin.selected, twin._stop = self.selected.copy(), stop
+        return twin
+
+    _stop = None
+    STEP = 20_000                                                # rows between two questions whether to go on
+
+    def _parts(self, chosen):
+        for start in range(0, len(chosen), self.STEP):
+            if self._stop is not None:
+                self._stop(start / len(chosen))
+            yield chosen[start:start + self.STEP]
+
     def to_text(self, separator=",", rows="passing", columns=None, decimal="."):
         """CSV (or with a tab what spreadsheets take from the clipboard). *rows*: passing, selected (all passing when none is) or all.
         *columns*: names or a set; those of the table when left out. Numbers have full precision, regions without a value an empty cell."""
@@ -1043,22 +1081,24 @@ class FeatureModel(Picking):
         space = io.StringIO(newline="")
         writer = csv.writer(space, delimiter=separator, lineterminator="\r\n" if separator == "\t" else "\n")
         writer.writerow(["number"] + (["result"] if self.limits else []) + self.heads(columns))
-        parts = [list(map(str, self.numbers[chosen].tolist()))]
-        if self.limits:
-            parts.append(np.where(self.good[chosen], "pass", "fail").tolist())
-        for key in columns:
-            texts = ["" if v != v else "%.10g" % v for v in self.value(key)[chosen].tolist()]
-            parts.append([t.replace(".", decimal) for t in texts] if decimal != "." else texts)
-        writer.writerows(zip(*parts))
+        values = {key: self.value(key) for key in columns}
+        for some in self._parts(chosen):
+            parts = [list(map(str, self.numbers[some].tolist()))]
+            if self.limits:
+                parts.append(np.where(self.good[some], "pass", "fail").tolist())
+            for key in columns:
+                texts = ["" if v != v else "%.10g" % v for v in values[key][some].tolist()]
+                parts.append([t.replace(".", decimal) for t in texts] if decimal != "." else texts)
+            writer.writerows(zip(*parts))
         return space.getvalue()
 
     def to_json(self, rows="passing", columns=None):
         columns = self._keys(columns) if columns is not None else self.columns
-        chosen = self._chosen(rows).tolist()
+        chosen = self._chosen(rows)
         facts = {"kind": KIND, "picture": [self.shape[1], self.shape[0]], "scale": self.scale, "unit": self.unit, "counts": self.counts(),
                  "where": str(self.condition), "limits": {k: [None if math.isinf(v) else v for v in pair] for k, pair in self.limits.items()},
                  "units": {k: self.unit_of(k) for k in columns}, "statistics": {k: self.statistics(k) for k in columns},
-                 "regions": [self.row(i, columns) for i in chosen]}
+                 "regions": [self.row(i, columns) for some in self._parts(chosen) for i in some.tolist()]}
         return json.dumps(facts, ensure_ascii=False, allow_nan=False)
 
     def save(self, path, rows="passing", columns=None):
@@ -1106,13 +1146,13 @@ class FeatureModel(Picking):
         for mark in marks:                                       # last: a selected region is seen whole, also below others
             base[mark] = SELECTED_COLOUR
         picture = Image.fromarray(base)
-        if self.show_numbers and self.count:
+        if self.count and (self.show_numbers != "off" or self.selected.any()):
             pen, size = ImageDraw.Draw(picture), max(12, min(base.shape[:2]) // 60)
             font = ImageFont.load_default(size)
             for i in np.argsort(-self._pixels["area"], kind="stable")[:2000].tolist():
                 x, y, wide, high = (v * times for v in self.box(i))
                 text = str(self.numbers[i])
-                if pen.textlength(text, font) < wide and size < high:
+                if (self.show_numbers != "off" or self.selected[i]) and pen.textlength(text, font) < wide and size < high:
                     pen.text(((self._pixels["x"][i] + 0.5) * times, (self._pixels["y"][i] + 0.5) * times), text, "white" if self.passing[i] else "#d0d0d0",
                              font, "mm", stroke_width=2, stroke_fill="black")
         return picture
@@ -1163,6 +1203,12 @@ def _whole(text):
     if not re.fullmatch(r"\d{1,18}", str(text)):
         raise ValueError("a region is called by its number, not by %r; also: passing, failed, all, none, area x,y,width,height" % text)
     return int(text)
+
+
+def _one_of(name, value, words):
+    if str(value).strip().casefold() not in words:
+        raise ValueError("%s takes %s, not %r" % (name, " or ".join(words), value))
+    return str(value).strip().casefold()
 
 
 def _switch(value):

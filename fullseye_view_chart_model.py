@@ -27,6 +27,7 @@ import numpy as np
 import studio_theme
 from fullseye_view_chart_draw import Scene, angle_ticks, log_ticks, pillow_width, tick_texts, ticks, to_pillow, to_svg
 from fullseye_view_chart_words import LANGUAGES, WORDS, decimal, grouped, percent, word
+from fullseye_view_levels import scale_of
 
 VIEWS = ("histogram", "hue", "profile", "joint", "scatter")
 CHANNELS = ("grey", "red", "green", "blue")
@@ -141,8 +142,14 @@ class Levels:
             self.type = np.uint8 if small else np.uint16
             self.full = small or not self.offset and all(p.array.dtype == np.uint16 for p in pictures)       # the numbers are the codes
             return
+        self.grain, self.scale = 1, None                         # steps of this axis that belong to one value of the picture
         if low >= 0 and high <= 1:                               # the usual range for pictures: the same axis for all of them
             low, high = 0.0, 1.0
+            scales = {scale_of(p.array) for p in pictures if p.array.dtype.kind == "f"}
+            scale = scales.pop() if len(scales) == 1 and all(p.array.dtype.kind == "f" for p in pictures) else None
+            if scale:                                            # 8 bit as 0..1: each of the 256 values gets 16 steps of its own, and none is left empty
+                low, high = -0.5 / scale, 1 + 0.5 / scale
+                self.grain, self.scale = max(1, FINE // (scale + 1)), scale
         low, high = float(low), float(high)
         if low == high:
             low, high = low - max(1.0, abs(low) * 0.5), high + max(1.0, abs(high) * 0.5)
@@ -215,6 +222,13 @@ class Levels:
         """The codes of the levels from value *low* to value *high*; ``None`` when there are none."""
         if self.whole:
             a, b = math.ceil(low - self.offset - 1e-9), math.floor(high - self.offset + 1e-9)
+        elif self.scale:                                         # the values themselves count, and both ends belong to the range
+            first, last = (min(max(v, -1.0), 2.0) * self.scale for v in (low, high))
+            each = FINE / (self.scale + 1)
+            first, last = math.ceil(first - 1e-3), math.floor(last + 1e-3)
+            a, b = math.floor(first * each), math.ceil((last + 1) * each) - 1
+            if first > last:
+                return None
         else:
             a, b = self.place(low), self.place(high)
             a = round(a) if abs(a - round(a)) < 2e-3 else math.floor(a)
@@ -239,7 +253,7 @@ class Axis:
 
     def __init__(self, name, edges, whole=False, unit=""):
         self.name, self.edges, self.whole, self.unit = name, np.asarray(edges, np.float64), whole, unit
-        self.count = len(self.edges) - 1
+        self.count, self.steps_of = len(self.edges) - 1, None    # steps_of: the axis of whole numbers behind a scaled one, and the scale
 
     def value(self, place):
         i = min(self.count - 1, max(0, int(math.floor(place))))
@@ -421,6 +435,11 @@ class Picture:
         levels = self.levels
         if levels.whole:
             return self._whole_axis(feature, levels.offset, levels.offset + levels.count - 1)
+        if levels.scale:                                         # as for whole numbers: borders between the values, equally many in each step
+            whole = self._whole_axis(feature, 0, levels.scale)
+            axis = Axis(feature, (whole.edges - 0.5) / levels.scale)
+            axis.steps_of = whole, levels.scale
+            return axis
         return Axis(feature, [levels.value(p) for p in np.arange(256) * FINE / 255])
 
     @staticmethod
@@ -431,6 +450,10 @@ class Picture:
     def _axis_steps(self, axis, values):
         """The step of each value (0..254) and which of them are numbers."""
         good = np.isfinite(values) if values.dtype.kind == "f" else None
+        if axis.steps_of:
+            whole, scale = axis.steps_of
+            codes, _ = self._axis_steps(whole, np.rint(np.where(good, values, 0).astype(np.float64) * scale))
+            return codes, None if good.all() else good
         if axis.name == "chroma" and axis.name not in self.features:
             place = values * np.float32((CHROMAS - 1) / 100) + np.float32(1e-4)
         elif axis.whole:
@@ -1358,7 +1381,7 @@ class Model:
     def size_name(self, width):
         """The number of levels in one bar: 1, 2, 4, 8 ... - never a broken number, which would draw a comb that is not in the picture."""
         a, b = self.visible()
-        group = 1
+        group = getattr(self.levels, "grain", 1)
         while (b - a) / group > max(48, width / (1.5 if len(self.pictures) == 1 else 8)):         # several curves: calmer steps
             group *= 2
         return group
