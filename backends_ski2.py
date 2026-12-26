@@ -12,6 +12,7 @@ import numpy as np
 
 from backend_safe import _reflect_padded, require_finite, signed01
 from lazy_optional import lazy_module, module_available
+import tilestat as _tilestat
 
 # Keep the scikit-image requirement visible to static index generation.
 # 索引の静的生成から scikit-image の必要性を見えるようにする。
@@ -31,7 +32,7 @@ def _safe(fn, out_sort=None):
 
 def _norm(x):
     x = np.asarray(x, np.float64)
-    mx = float(np.max(np.abs(x)))
+    mx = _tilestat.absmax(x)
     return x / mx if mx > 1e-8 else x
 
 

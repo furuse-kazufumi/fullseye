@@ -24,6 +24,8 @@ import warnings
 from collections import deque
 from contextlib import contextmanager
 
+import tilestat as _tilestat
+
 # --------------------------------------------------------------------------- #
 # Fallback ledger — the ONE mediator every fail-soft wrapper reports to.
 #
@@ -464,7 +466,7 @@ def signed01(x):
     half. This preserves it: 0 -> 0.5, ±max -> 0/1.
     """
     x = np.asarray(x, np.float64)
-    m = float(np.max(np.abs(x))) if x.size else 0.0
+    m = _tilestat.absmax(x) if x.size else 0.0
     return np.clip(x / (2 * m) + 0.5, 0, 1) if m > 1e-8 else np.full_like(x, 0.5)
 
 

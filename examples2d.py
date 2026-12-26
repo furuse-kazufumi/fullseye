@@ -71,6 +71,11 @@ EXAMPLES = [
      "summary": "作業者が与えた対応点(目・鼻・口)で特徴を中間形状へワープしてからディゾルブし、"
                 "単純αブレンドの二重像(ゴースト)を避けて『本物の中間顔』を作る。区分アフィン/TPS。"},
     # -- numerical performance ---------------------------------------------------- #
+    {"id": "run_tiled_large_image", "task": "math", "data": "synthetic",
+     "name": "メモリに載らない画像を分けて処理する(run_tiled)",
+     "summary": "TIFF を帯ごとに作り、run_tiled が tophat → otsu を 64 MiB の中でファイルからファイルへ走らせる。"
+                "答えは画像全体を 1 度に処理したときと同じビット。マスクの粒を帯ごとに数えて、置いた数と合うことを確かめる。"
+                "画像全体が要る watersheds は、書く前に理由と代わりを添えて断られる。"},
     {"id": "blas_thread_budget", "task": "math", "data": "synthetic",
      "name": "分解が遅いのはアルゴリズムのせいではない(BLAS スレッド上限)",
      "summary": "多コア機で SVD 系が遅くなる原因(スレッド過剰割り当て)を自分の機械で測り、"

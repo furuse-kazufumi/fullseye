@@ -21,6 +21,7 @@ import numpy as np
 
 from backend_safe import _reflect_padded, signed01
 from lazy_optional import lazy_module, module_available
+import tilestat as _tilestat
 
 # The generator reads this declaration without importing optional packages.
 # 生成器は optional package を import せず、この宣言を静的に読む。
@@ -96,7 +97,7 @@ def _u8(v):
     """
     a = np.asarray(v, np.float64)
     if a.size:
-        lo = float(np.nanmin(a)); hi = float(np.nanmax(a))
+        lo, hi = _tilestat.nanminmax(a)
         if hi > 1.0 or lo < 0.0:
             span = hi - lo
             if not math.isfinite(span):
@@ -954,11 +955,11 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_median_disk", "rank", "median_image", IMAGE, IMAGE,
              lambda v, a, b: filters.median(v, footprint=_disk(a))),
             ("sk_otsu", "segmentation", "binary_threshold", IMAGE, REGION,
-             lambda v, a, b: (v > filters.threshold_otsu(v)).astype(np.float64)),
+             lambda v, a, b: (v > _tilestat.histogram_threshold(filters.threshold_otsu, v)).astype(np.float64)),
             ("sk_li", "segmentation", "binary_threshold", IMAGE, REGION,
              lambda v, a, b: (v > filters.threshold_li(v)).astype(np.float64)),
             ("sk_yen", "segmentation", "binary_threshold", IMAGE, REGION,
-             lambda v, a, b: (v > filters.threshold_yen(v)).astype(np.float64)),
+             lambda v, a, b: (v > _tilestat.histogram_threshold(filters.threshold_yen, v)).astype(np.float64)),
             ("sk_sauvola", "segmentation", "var_threshold", IMAGE, REGION,
              lambda v, a, b: (v > filters.threshold_sauvola(v, window_size=2 * int(a * 6) + 3)).astype(np.float64)),
             ("sk_niblack", "segmentation", "var_threshold", IMAGE, REGION,

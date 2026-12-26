@@ -22,6 +22,7 @@ wrapper degrades a raised op to a benign clipped input).
 from __future__ import annotations
 
 import numpy as np
+import tilestat as _tilestat
 from lazy_scipy import ndimage
 
 
@@ -53,7 +54,7 @@ def _img(v):
 def _signed01(x):
     """Map a signed response to [0,1] with the zero-crossing pinned at 0.5."""
     x = np.asarray(x, np.float64)
-    m = float(np.max(np.abs(x))) if x.size else 0.0
+    m = _tilestat.absmax(x) if x.size else 0.0
     if m <= 1e-12:
         return np.full(x.shape, 0.5, np.float64)
     return np.clip(x / (2.0 * m) + 0.5, 0.0, 1.0)

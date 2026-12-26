@@ -198,6 +198,7 @@ if _ROOT not in sys.path:
 with warnings.catch_warnings():
     warnings.simplefilter("ignore")
     from api import (  # noqa: E402,F401
+        run_tiled, tile_info, TilingError,
         apply, run_pipeline, resolve_device, explain_device, explain_pipeline, last_device_decision, cuda_available, find_op, near_op_names, list_ops, op_names, categories, knob_summary,
         fallbacks, fallback_counts, fallback_overflow, clear_fallbacks, FullseyeFallbackWarning, strict_mode,
         set_match_template, FAILED_BACKENDS, ambiguous_aliases, reset_gpu, gpu_open_ops,
@@ -1111,6 +1112,7 @@ __all__ = [
     "subsurface_approx", "rough_transmission",
     "op_find", "op_run", "op_path", "op_assist", "op_presets", "op_producers",
     "op_consumers", "op_accepts", "op_sorts",
+    "run_tiled", "tile_info", "TilingError",
     "apply", "run_pipeline", "find_op", "list_ops", "op_names", "categories", "knob_summary",
     "load_pipeline", "load_pipeline_text", "pipeline_interface", "PipelineFile", "pipeline_from_dict",
     "read_def", "write_def", "DefinitionError",

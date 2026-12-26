@@ -157,6 +157,10 @@ reproject_to_points / elevation_map / segment_objects / ...`.
   Pass `channel_mode="split"` (`fullseye.apply`, `run_pipeline`, MCP `fullseye_apply` on a color handle; `--channel-mode
   split` in the shell) to run them on each channel. Operators that normalise do so per channel, so the colour balance
   is lost; a mask cannot be split.
+- **Pictures that do not fit in memory** (more than about 100 megapixels): `fullseye.run_tiled("big.tif", ["gaussian", "otsu"],
+  out="mask.tif")`, in the shell `fullseye pipeline big.tif mask.tif --ops gaussian,otsu --memory-limit 256`, MCP
+  `fullseye_run_tiled`. Same bits as on the whole picture; an operator that needs the whole picture (blobs, distances, FFT) is
+  refused with an alternative. For pictures that fit, use the ordinary calls.
 
 ## Showing results to a human
 

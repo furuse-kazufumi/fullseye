@@ -23,6 +23,7 @@ OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
 
 from backend_safe import _reflect_padded, signed01
 from lazy_scipy import ndimage
+import tilestat as _tilestat
 
 
 def _safe(fn, out_sort=None):
@@ -42,7 +43,7 @@ def _u8(v):
 
 def _norm(x):
     x = np.asarray(x, np.float64)
-    mx = float(np.max(np.abs(x)))
+    mx = _tilestat.absmax(x)
     return x / mx if mx > 1e-8 else x
 
 

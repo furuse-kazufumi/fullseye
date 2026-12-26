@@ -1175,6 +1175,7 @@ from photometric import normals_to_gradients, integrate_gradients  # noqa: E402,
 from reconstruction import triangulate_points, rel_pose_to_essential_matrix  # noqa: E402,F401
 from shapematch import pyr_down, image_pyramid  # noqa: E402,F401
 from symmetry3d import rotational_symmetry_score  # noqa: E402,F401
+from tiled import run_tiled, tile_info, TilingError  # noqa: E402,F401  (images larger than memory)
 from symmetry2d import (  # noqa: E402,F401
     center_from_symmetric_edges, reflection_axis, rotational_symmetry,
     symmetry_difference_map, symmetry_score,
@@ -1188,6 +1189,7 @@ __all__ = [
     "is_delaunay_2d", "mesh_orientation_consistent",
     "PrecisionUnion",
     "apply", "run_pipeline", "find_op", "list_ops", "op_names",
+    "run_tiled", "tile_info", "TilingError",
     "categories", "read_image", "write_image", "RT", "REGISTRY", "version",
     "stereo", "disparity_map", "disparity_subpixel", "lr_consistency",
     "depth_from_disparity", "reproject_to_points",
@@ -3432,32 +3434,41 @@ def _split_out_sort(ops_) -> str:
     return out
 
 
-def _run_split(image, ops_, policy, grey_call):
-    """``grey_call(image[..., c])`` for every colour channel, combined: images are stacked, other values listed.
-
-    A grey (H, W) input is one ordinary call. Refusals do not depend on ``on_error`` and come before the first
-    call, except for channel results that turn out not to stack.
-    """
+def _check_split(shape, ops_) -> bool:
+    """Refuse a chain or an image shape that has no answer per channel; whether the image has an alpha channel."""
     out_sort, name = _split_out_sort(ops_), ops_[-1].name
-    if len(image.shape if isinstance(image, PrecisionUnion) else np.shape(image)) < 3:
-        return grey_call(image)
+    if len(shape) < 3:
+        return False
     if out_sort == "region":
         raise ChannelModeError(
             "channel_mode='split': op %r returns a region, and three channel masks are not one region: union, intersection "
             "and majority differ. Make the masks yourself, masks = [fullseye.apply(image[..., c], %r) for c in range(3)], "
             "and combine them, e.g. np.maximum.reduce(masks) for the union; or end the chain with a measurement "
             "(run_pipeline returns one number per channel)" % (name, name))
-    image = image.to_dense() if isinstance(image, PrecisionUnion) else np.asarray(image)
-    if image.ndim != 3 or image.shape[-1] not in (1, 3, 4):
+    if len(shape) != 3 or shape[-1] not in (1, 3, 4):
         raise ChannelModeError("channel_mode='split' takes (H, W), (H, W, 1), (H, W, 3) or (H, W, 4) with alpha last, "
-                               "got shape %s. For channels first use np.moveaxis(x, 0, -1)" % (image.shape,))
-    alpha = image[..., 3] if image.shape[-1] == 4 else None
+                               "got shape %s. For channels first use np.moveaxis(x, 0, -1)" % (tuple(shape),))
     moving = [op.name for op in ops_ if op.name in _ALPHA_WOULD_NOT_FIT]
-    stack = out_sort in ("image", "any")
-    if alpha is not None and stack and moving:
+    if shape[-1] == 4 and out_sort in ("image", "any") and moving:
         raise ChannelModeError("channel_mode='split' gives the alpha channel back unchanged, but op %r moves pixels, so it "
                                "would no longer fit. Run image[..., :3] with channel_mode='split' and image[..., 3] on "
                                "its own, then np.dstack both" % moving[0])
+    return shape[-1] == 4
+
+
+def _run_split(image, ops_, policy, grey_call):
+    """``grey_call(image[..., c])`` for every colour channel, combined: images are stacked, other values listed.
+
+    A grey (H, W) input is one ordinary call. Refusals do not depend on ``on_error`` and come before the first
+    call, except for channel results that turn out not to stack.
+    """
+    shape = image.shape if isinstance(image, PrecisionUnion) else np.shape(image)
+    has_alpha = _check_split(shape, ops_)
+    if len(shape) < 3:
+        return grey_call(image)
+    image = image.to_dense() if isinstance(image, PrecisionUnion) else np.asarray(image)
+    alpha = image[..., 3] if has_alpha else None
+    name, stack = ops_[-1].name, _split_out_sort(ops_) in ("image", "any")
     outs = []
     for c in range(min(image.shape[-1], 3)):
         try:

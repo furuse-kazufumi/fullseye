@@ -12,6 +12,7 @@ from lazy_scipy import ndimage
 from lazy_optional import lazy_module
 
 from backend_safe import signed01
+import tilestat as _tilestat
 
 
 def _safe(fn, out_sort=None):
@@ -27,7 +28,7 @@ def _safe(fn, out_sort=None):
 
 def _norm(x):
     x = np.asarray(x, np.float64)
-    mx = float(np.max(np.abs(x)))
+    mx = _tilestat.absmax(x)
     return x / mx if mx > 1e-8 else x
 
 

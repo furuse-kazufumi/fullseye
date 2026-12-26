@@ -346,7 +346,7 @@ def test_unknown_op_name_is_a_tool_error_with_nearest_candidates(cat):
     assert "gaussian" in text, "近い名前に gaussian が出ていない: %s" % text
 
 
-def test_every_declared_tool_has_a_body(cat):
+def test_every_declared_tool_has_a_body(cat, tmp_path):
     """TOOLS に足して本体を忘れると『未実装の tool』で落ちる。それを先に潰す。
 
     画像系 3 tool は順に依存する(samples → load → apply → inspect)ので、
@@ -361,7 +361,7 @@ def test_every_declared_tool_has_a_body(cat):
              "fullseye_load_stack", "fullseye_apply", "fullseye_inspect",
              "fullseye_pipeline", "fullseye_fix_text",
              "fullseye_import_json", "fullseye_export_json", "fullseye_estimate_distortion",
-             "fullseye_write_viewer", "fullseye_make_task", "fullseye_score_pipeline",
+             "fullseye_write_viewer", "fullseye_make_task", "fullseye_score_pipeline", "fullseye_run_tiled",
              "fullseye_show", "fullseye_windows"]
     assert set(order) == set(TOOLS), "tool を足したらこの表にも足すこと: %s" % (set(TOOLS) ^ set(order))
     ctx: dict = {}
@@ -441,6 +441,11 @@ def test_every_declared_tool_has_a_body(cat):
                                               K, [-0.24, 0.06, 0.0, 0.0, 0.0]).tolist()
                       for x in (40, 100, 160)]
             a = {"lines": lines, "K": K.tolist(), "radial": 2, "tangential": False}
+        elif n == "fullseye_run_tiled":
+            import numpy as np
+            np.save(tmp_path / "big.npy", np.zeros((40, 40), np.uint8))
+            store.roots.append(os.path.realpath(tmp_path))
+            a = {"path": str(tmp_path / "big.npy"), "out": str(tmp_path / "out.npy"), "stages": [{"op": "gaussian"}]}
         elif n == "fullseye_write_viewer":
             t = {"ja": "表題", "en": "Title"}
             a = {"spec": {"id": "mcp_body", "title": t, "subtitle": t, "hint": t, "tabs": [
