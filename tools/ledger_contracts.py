@@ -560,9 +560,9 @@ def _optics_builders():
                                                  {"variables": ["c0", "c1"], "n_starts": 3, "iterations": 3, "spread": 0.001}),
         # lensstart(2026-12-25): 要求の一組(センサ・視野・作動距離)が要る(既定は全部 None で、足りない値を名指しで断る)
         # 点で選ぶ op(2026-12-27): 点は名前で渡す(既定は None で、無ければ名指しで断る)
-        "blob_select_at": lambda pool, rng: ([np.eye(8, dtype=np.int32)[::-1] * np.arange(1, 9, dtype=np.int32)], {"x": 2.0, "y": 4.0}),
-        "region_select_at": lambda pool, rng: ([np.eye(8, dtype=bool)], {"row": 2.0, "col": 3.0}),
-        "polygon_select_at": lambda pool, rng: ([np.array([(0.0, 0.0), (4.0, 0.0), (4.0, 4.0)])], {"x": 4.2, "y": 1.0}),
+        "blob_select_at": lambda pool, rng: ([_spots() * np.arange(1, 11, dtype=np.int32)], {"x": 4.0, "y": 4.0}),
+        "region_select_at": lambda pool, rng: ([_spots(diagonal=True)], {"row": 4.0, "col": 4.0}),
+        "polygon_select_at": lambda pool, rng: ([[np.array([(0.0, 0.0), (4.0, 0.0), (4.0, 4.0)]), np.array([(4.1, 1.6), (5.0, 1.6), (5.0, 3.0), (4.1, 3.0)])]], {"x": 4.2, "y": 1.0}),
         "points_in_polygon": lambda pool, rng: ([np.array([(3.0, 1.0), (4.2, 1.0), (9.0, 9.0)]), np.array([(0.0, 0.0), (4.0, 0.0), (4.0, 4.0)])], {}),
         "angle_wrap": lambda pool, rng: ([np.linspace(-180.0, 540.0, 1441)], {}),
         "blob_select_in": lambda pool, rng: ([np.eye(8, dtype=np.int32) * 3, (0, 0, 8, 8)], {}),
@@ -1561,6 +1561,14 @@ def _symbol_builders():
         "ocr_read_trials": lambda pool, rng: (["LOT42", "defocus_px", [1.0, 9.0, 14.0]],
                                               {"model": model(), "trials": 2}),
     }
+
+
+def _spots(diagonal=False):
+    """Single pixels around (4, 4): half and double of a coordinate, and a small tolerance, each meet another one."""
+    m = np.zeros((10, 10), bool)
+    m[4, 2] = m[2, 4] = m[5, 5 if diagonal else 4] = True
+    m[4, 4] = diagonal
+    return m
 
 
 def probe_builders():

@@ -437,8 +437,8 @@ def blob_features(labels: Any, spacing: float = 1.0, only: Any = None) -> dict:
     """
     several = _regions(labels, "blob_features")
     if several is not None:
-        (h, w), count, get = several
-        lab, source_labels, n = None, None, count
+        h, w = several.shape
+        lab, source_labels, n = None, None, several.count
     else:
         source_lab = _as_labels(labels, "blob_features")
         lab, source_labels, n = _working_labels(source_lab, "blob_features")
@@ -447,7 +447,7 @@ def blob_features(labels: Any, spacing: float = 1.0, only: Any = None) -> dict:
     chosen = None
     if only is not None:
         if several is not None:
-            present = np.array([i + 1 for i in range(count) if get(i).any()], np.int64)
+            present = np.flatnonzero(several.area) + 1
         else:
             present = source_labels if source_labels is not None else np.unique(lab[lab > 0])
         chosen = _chosen_labels(only, np.asarray(present), "blob_features")
@@ -472,17 +472,17 @@ def blob_features(labels: Any, spacing: float = 1.0, only: Any = None) -> dict:
         out["touches_border"] = np.zeros(0, bool)
         return out
 
-    objs = ndimage.find_objects(lab) if several is None else [None] * count
+    objs = ndimage.find_objects(lab) if several is None else [None] * several.count
     cols: dict = {k: [] for k in FEATURE_KEYS}
     for idx, sl in enumerate(objs, start=1):
         if chosen is not None and (idx if source_labels is None else int(source_labels[idx - 1])) not in chosen:
             continue
         if several is not None:                       # 重なりうる領域: 1 個ずつ自分のマスクで測る
-            full = get(idx - 1)
-            sl = next(iter(ndimage.find_objects(full.astype(np.int8))), None)
+            sl, sub = several.crop(idx - 1) or (None, None)
         if sl is None:                                # 歯抜けのラベル・画素の無い領域
             continue
-        sub = lab[sl] == idx if several is None else full[sl]
+        if several is None:
+            sub = lab[sl] == idx
         r0, r1 = int(sl[0].start), int(sl[0].stop)
         c0, c1 = int(sl[1].start), int(sl[1].stop)
         area_px = float(sub.sum())
@@ -713,60 +713,113 @@ def _pixel_at(shape, x, y, row, col, op: str) -> tuple[int, int]:
     return r, c
 
 
-def _regions(regions: Any, op: str):
-    """``(shape, count, get)`` of a list of masks, an ``(N, H, W)`` bool array or a ``realrun`` family; ``None`` for anything else.
+class _Runs:
+    """Regions that may overlap, as runs: no picture-sized mask per region.
 
-    ``get(i)`` is the full bool image of region *i* (from 0). Such regions may overlap; their numbers are the places in the list, from 1.
+    Run *k* covers the pixels ``start[k] .. end[k] - 1`` of row ``row[k]`` and belongs to region ``elem[k]`` (from 0, rising).
     """
-    if hasattr(regions, "elem_ptr") and hasattr(regions, "to_dense"):          # realrun.RunFamily, without importing it
+
+    def __init__(self, shape, count, elem, row, start, end):
+        self.shape, self.count = (int(shape[0]), int(shape[1])), int(count)
+        self.elem, self.row, self.start, self.end = elem, row, start, end
+        self.area = np.bincount(elem, end - start, count).astype(np.int64)
+
+    def mask(self, numbers) -> np.ndarray:
+        """The union of the regions *numbers* (from 1) as a bool image."""
+        wanted = np.zeros(self.count + 1, bool)
+        wanted[list(numbers)] = True
+        k = wanted[self.elem + 1]
+        steps = np.zeros((self.shape[0], self.shape[1] + 1), np.int32)
+        np.add.at(steps, (self.row[k], self.start[k]), 1)
+        np.add.at(steps, (self.row[k], self.end[k]), -1)
+        return np.cumsum(steps, axis=1)[:, :-1] > 0
+
+    def crop(self, i: int):
+        """``(box, mask)`` of region *i* (from 0), cut to its box; ``None`` when it has no pixel."""
+        a, b = np.searchsorted(self.elem, (i, i + 1))
+        if a == b:
+            return None
+        row, start, end = self.row[a:b], self.start[a:b], self.end[a:b]
+        r0, r1, c0, c1 = int(row.min()), int(row.max()) + 1, int(start.min()), int(end.max())
+        steps = np.zeros((r1 - r0, c1 - c0 + 1), np.int32)
+        np.add.at(steps, (row - r0, start - c0), 1)
+        np.add.at(steps, (row - r0, end - c0), -1)
+        return (slice(r0, r1), slice(c0, c1)), np.cumsum(steps, axis=1)[:, :-1] > 0
+
+
+def _regions(regions: Any, op: str):
+    """A list of masks, an ``(N, H, W)`` bool array or a ``realrun`` family as :class:`_Runs`; ``None`` for anything else.
+
+    Such regions may overlap; their numbers are the places in the list, from 1.
+    """
+    if hasattr(regions, "elem_ptr") and hasattr(regions, "ustarts"):           # realrun.RunFamily, without importing it
         if regions.ndim != 2 or regions.extent is None:
             raise ValueError(f"{op}: a region family must be 2-D and have an extent (with_extent) to say how large the picture is")
         (top, bottom), (left, right) = regions.extent
         if top != 0 or left != 0:
             raise ValueError(f"{op}: the extent of the region family must start at row 0 and column 0, got {regions.extent!r}")
-        return (int(bottom), int(right)), len(regions), lambda i: np.asarray(regions[i].to_dense(), bool)
+        if not regions.on_pixel_boundaries():
+            raise ValueError(f"{op}: the runs of the region family do not end on pixel limits; snap them first")
+        per_pixel = int(round(1.0 / regions.quantum))
+        row, start, end = regions.coords[:, 0], regions.ustarts // per_pixel, regions.uends // per_pixel
+        if len(row) and (row.min() < 0 or row.max() >= bottom or start.min() < 0 or end.max() > right):
+            raise ValueError(f"{op}: the region family reaches beyond its extent {regions.extent!r}")
+        return _Runs((bottom, right), len(regions), regions.elem, row, start, end)
     if isinstance(regions, np.ndarray) and regions.ndim == 3 and regions.dtype == bool and regions.size:
-        return regions.shape[1:], len(regions), lambda i: regions[i]
-    if isinstance(regions, (list, tuple)) and len(regions) and all(isinstance(r, np.ndarray) and r.ndim == 2 for r in regions):
+        shape = regions.shape[1:]
+    elif isinstance(regions, (list, tuple)) and len(regions) and all(isinstance(r, np.ndarray) and r.ndim == 2 for r in regions):
         if len({r.shape for r in regions}) > 1:
             raise ValueError(f"{op}: the masks differ in size: {sorted({r.shape for r in regions})}")
-        return regions[0].shape, len(regions), lambda i: _as_binary(regions[i], op, f"region {i + 1}")
-    return None
+        shape = regions[0].shape
+    else:
+        return None
+    parts = []
+    for i, one in enumerate(regions):
+        steps = np.diff(np.pad(_as_binary(one, op, f"region {i + 1}"), ((0, 0), (1, 1))).astype(np.int8), axis=1)
+        (row, start), end = np.nonzero(steps == 1), np.nonzero(steps == -1)[1]
+        parts.append((np.full(len(row), i), row, start, end))
+    return _Runs(shape, len(regions), *(np.concatenate(v).astype(np.int64) for v in zip(*parts)))
 
 
-def _select_at(shape, numbers, get, r: int, c: int, tol: float, pick, op: str) -> dict:
-    """*numbers* are looked at in turn; ``get(number)`` is the mask of one."""
-    found, area = {}, {}
-    for near in (False, True):
-        if found or (near and tol <= 0):
-            break
-        for k in numbers:
-            mask = get(k)
-            if near:
-                rows, cols = np.nonzero(mask)
-                d = float(np.hypot(rows - r, cols - c).min()) if len(rows) else math.inf
-                if d > tol:
-                    continue
-            elif mask[r, c]:
-                d = 0.0
-            else:
-                continue
-            found[k], area[k] = d, int(np.count_nonzero(mask))
+def _answer_at(found: dict, area: dict, pick, op: str, mask) -> dict:
+    """*found*: number -> distance; ``mask(chosen)`` paints the picked ones."""
     order, chosen = _pick(found, area, pick, op)
-    mask = np.zeros(shape, bool)
-    for k in chosen:
-        mask |= get(k)
-    return {"found": bool(chosen), "label": chosen[0] if chosen else None, "labels": order, "chosen": chosen, "mask": mask,
-            "area": int(np.count_nonzero(mask)), "distance": found[chosen[0]] if chosen else None}
+    picture = mask(chosen)
+    return {"found": bool(chosen), "label": chosen[0] if chosen else None, "labels": order, "chosen": chosen, "mask": picture,
+            "area": int(np.count_nonzero(picture)), "distance": found[chosen[0]] if chosen else None}
+
+
+def _select_run_at(runs: _Runs, r: int, c: int, tol: float, pick, op: str) -> dict:
+    hit = runs.elem[(runs.row == r) & (runs.start <= c) & (c < runs.end)]
+    found = {int(k) + 1: 0.0 for k in hit}
+    if not found and tol > 0:
+        near = np.abs(runs.row - r) <= tol
+        far = np.hypot(runs.row[near] - r, np.maximum(np.maximum(runs.start[near] - c, c - runs.end[near] + 1), 0))
+        best = np.full(runs.count, np.inf)
+        np.minimum.at(best, runs.elem[near], far)
+        found = {int(k) + 1: float(best[k]) for k in np.flatnonzero(best <= tol)}
+    return _answer_at(found, {k: int(runs.area[k - 1]) for k in found}, pick, op, runs.mask)
 
 
 def _select_label_at(lab: np.ndarray, r: int, c: int, tol: float, pick, op: str) -> dict:
-    numbers = [int(lab[r, c])] if lab[r, c] else []
-    if not numbers and tol > 0:
+    found = {int(lab[r, c]): 0.0} if lab[r, c] else {}
+    if not found and tol > 0:
         reach = int(min(tol, max(lab.shape)))
-        part = lab[max(0, r - reach):r + reach + 1, max(0, c - reach):c + reach + 1]
-        numbers = [int(k) for k in np.unique(part) if k]
-    return _select_at(lab.shape, numbers, lambda k: lab == k, r, c, tol, pick, op)
+        top, left = max(0, r - reach), max(0, c - reach)
+        part = lab[top:r + reach + 1, left:c + reach + 1]
+        rows, cols = np.nonzero(part)
+        names, which = np.unique(part[rows, cols], return_inverse=True)
+        best = np.full(len(names), np.inf)
+        np.minimum.at(best, which.reshape(-1), np.hypot(rows + top - r, cols + left - c))
+        found = {int(k): float(d) for k, d in zip(names, best) if d <= tol}
+    area = {}
+    if len(found) == 1:
+        area = {k: int(np.count_nonzero(lab == k)) for k in found}
+    elif found:
+        names = np.array(sorted(found))
+        place = np.minimum(np.searchsorted(names, lab), len(names) - 1)
+        area = dict(zip(names.tolist(), np.bincount(place[names[place] == lab], minlength=len(names)).tolist()))
+    return _answer_at(found, area, pick, op, lambda chosen: lab == chosen[0] if len(chosen) == 1 else np.isin(lab, chosen))
 
 
 def blob_select_at(labels: Any, *, x: float | None = None, y: float | None = None, row: float | None = None,
@@ -851,9 +904,8 @@ def region_select_at(region: Any, *, x: float | None = None, y: float | None = N
         lab = blob_label(region, connectivity)
         r, c = _pixel_at(lab.shape, x, y, row, col, op)
         return _select_label_at(lab, r, c, tol, pick, op)
-    shape, count, get = several
-    r, c = _pixel_at(shape, x, y, row, col, op)
-    return _select_at(shape, range(1, count + 1), lambda k: get(k - 1), r, c, tol, pick, op)
+    r, c = _pixel_at(several.shape, x, y, row, col, op)
+    return _select_run_at(several, r, c, tol, pick, op)
 
 
 def _area_mask(shape, area, op: str) -> np.ndarray:
@@ -884,8 +936,8 @@ def _labels_in(lab: np.ndarray, area, how, op: str) -> dict:
     numbers = np.unique(lab[zone])
     if inside and len(numbers):
         numbers = np.setdiff1d(numbers, np.unique(lab[~zone]))
-    hits = [int(k) for k in numbers if k]
-    return {"found": bool(hits), "labels": hits, "chosen": list(hits), "mask": np.isin(lab, hits)}
+    hits = numbers[numbers > 0]
+    return {"found": bool(len(hits)), "labels": hits.tolist(), "chosen": hits.tolist(), "mask": np.isin(lab, hits)}
 
 
 def blob_select_in(labels: Any, area: Any, how: str = "inside") -> dict:
@@ -950,14 +1002,10 @@ def region_select_in(region: Any, area: Any, how: str = "inside", connectivity: 
     if several is None:
         return _labels_in(blob_label(region, connectivity), area, how, op)
     inside = _how(how, op)
-    shape, count, get = several
-    zone, mask, hits = _area_mask(shape, area, op), np.zeros(shape, bool), []
-    for i in range(count):
-        one = get(i)
-        if (one & zone).any() and not (inside and (one & ~zone).any()):
-            hits.append(i + 1)
-            mask |= one
-    return {"found": bool(hits), "labels": hits, "chosen": list(hits), "mask": mask}
+    zone = np.pad(np.cumsum(_area_mask(several.shape, area, op), axis=1, dtype=np.int64), ((0, 0), (1, 0)))
+    within = np.bincount(several.elem, zone[several.row, several.end] - zone[several.row, several.start], several.count)
+    hits = (np.flatnonzero((within == several.area) & (several.area > 0) if inside else within > 0) + 1).tolist()
+    return {"found": bool(hits), "labels": hits, "chosen": list(hits), "mask": several.mask(hits)}
 
 
 def blob_boundaries(labels: Any) -> np.ndarray:

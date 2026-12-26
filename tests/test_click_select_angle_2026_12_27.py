@@ -423,3 +423,34 @@ def test_ref_on_existing_functions():
     turned = fs.flow_angle(u, v, ref=np.pi)
     assert (turned >= 0).all() and (turned < 2 * np.pi).all()
     np.testing.assert_allclose(np.cos(turned - plain), 1.0, rtol=2.3e-10)
+
+
+# ---------------------------------------------------------------- very many and very small regions
+def test_many_single_pixels_beside_a_huge_region():
+    """Every second pixel is a region of its own (250,000; 1,000,000 with FULLSEYE_BIG_TEST=1) beside one that fills a third."""
+    import realrun
+    side = 2000 if os.environ.get("FULLSEYE_BIG_TEST") else 1000
+    lab = np.zeros((side, side + side // 2), np.int32)
+    yy, xx = np.mgrid[0:side:2, 0:side:2]
+    n = yy.size
+    lab[yy, xx] = np.arange(1, n + 1).reshape(yy.shape)
+    lab[:, side:] = n + 1
+    family = realrun.from_labels(lab)
+    for how, area in (("inside", (100, 100, 400, 301)), ("touch", (100, 100, 400, 301)), ("touch", (side - 10, 0, 20, 20))):
+        want = sorted(set(np.unique(lab[area[1]:area[1] + area[3], area[0]:area[0] + area[2]]).tolist()) - {0})
+        assert fs.ledger.blob_select_in(lab, area, how)["labels"] == want
+        got = fs.ledger.region_select_in(family, area, how)
+        assert got["labels"] == want
+        np.testing.assert_array_equal(got["mask"], np.isin(lab, want))
+    assert fs.ledger.blob_select_in(lab, (side - 10, 0, 20, 20))["labels"][-1] <= n                # the huge one is not inside
+    for call, what in ((fs.ledger.blob_select_at, lab), (fs.ledger.region_select_at, family)):
+        one = call(what, x=300, y=200)
+        assert one["area"] == 1 and one["label"] == lab[200, 300]
+        assert call(what, x=side + 5, y=7)["area"] == side * (side // 2)
+        near = call(what, x=301, y=201, tol=60)
+        rr, cc = np.nonzero(lab)
+        d = np.hypot(rr - 201, cc - 301)
+        assert len(near["labels"]) == (d <= 60).sum() and near["distance"] == pytest.approx(math.sqrt(2), rel=2.3e-10)
+        assert near["label"] == lab[200, 300]
+    few = fs.ledger.blob_features(family, only=[1, n + 1])
+    assert few["area"].tolist() == [1.0, side * (side // 2)] and few["label"].tolist() == [1, n + 1]
