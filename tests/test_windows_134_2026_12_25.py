@@ -162,12 +162,13 @@ def test_a_pinned_window_takes_pictures_but_is_neither_moved_nor_closed(person):
 def test_the_buttons_stand_in_a_row_above_the_picture(person):
     """Tools of the picture at the left, switches of the window at the right; nothing covers the picture."""
     view.show(picture(), place=(0, 0, 500, 400))
+    person.does("windows[1].choices['top'].trigger()")
     rows = ("[[w.bar.geometry().getRect(), w.pane.geometry().getRect(), [[b.mapTo(w.bar, b.rect().topLeft()).x(), b.width()] for b in "
             "w.tools.findChildren(QtWidgets.QToolButton) if b.isVisible()], [[b.mapTo(w.bar, b.rect().topLeft()).x(), b.width(), b.isVisible()] "
             "for b in w.switches.findChildren(QtWidgets.QToolButton)]] for w in [windows[1]]][0]")
     bar, pane, tools, switches = person.does(rows)
     assert bar == [0, 0, pane[2], 30] and pane[1] == 30 and len(tools) == 4
-    assert [bar[2] - x - width // 2 for x, width, _ in switches] == pytest.approx([90, 30], abs=1)
+    assert [bar[2] - x - width // 2 for x, width, _ in switches] == pytest.approx([119, 59], abs=1)      # the last one is the button of the row itself
     assert person.does("[b.toolTip() for b in windows[1].switches.findChildren(QtWidgets.QToolButton)]") == [
         "Pin: it stays here until you close it", "Always in front"]
     assert person.does("windows[1].pane.findChildren(QtWidgets.QToolButton) == []") is True
@@ -186,6 +187,7 @@ def test_the_buttons_stand_in_a_row_above_the_picture(person):
 def test_a_switch_says_whether_it_is_on(person):
     """Not by its colour alone: the word ON or OFF, uncut, and another drawing. The button keeps its place and size."""
     view.show(picture(), place=(0, 0, 500, 400))
+    person.does("windows[1].choices['top'].trigger()")
     look = ("[[b.text(), list(b.mapTo(windows[1], b.rect().topLeft()).toTuple()), b.width(), b.fontMetrics().horizontalAdvance('OFF') + 16 + 8 "
             "<= b.width()] for b in windows[1].switches.findChildren(QtWidgets.QToolButton)]")
     ink = ("[[[x, y] for x in range(20) for y in range(20) if a.icon().pixmap(QtCore.QSize(20, 20), QtGui.QIcon.Mode.Normal, "

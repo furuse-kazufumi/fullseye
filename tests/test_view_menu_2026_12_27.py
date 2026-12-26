@@ -51,6 +51,7 @@ def test_f10_arrows_enter_and_escape(person):
 
 def test_a_narrow_window_keeps_the_menu_and_the_tool_in_use(person):
     view.show(label(), kind="features")
+    person.does("windows[1].choices['top'].trigger()")
     view.windows("do", "W1", what="tool frame")
     seen = ("[windows[1].resize(%d, 400), QtWidgets.QApplication.processEvents(), windows[1].main.isVisible(), [b.defaultAction().text() for b in "
             "windows[1].selectors.findChildren(QtWidgets.QToolButton) if b.isVisible()]][2:]")

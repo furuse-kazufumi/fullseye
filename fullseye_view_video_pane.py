@@ -906,6 +906,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def describe(self):
             return self.model.describe()
 
+        def shown(self):
+            """Width and height of the pictures side by side, and the pixels between and below them that this pane needs itself."""
+            many, (width, height) = len(self.model.panels()), self.model.size
+            return self.model.count and (many * width, height, 6 * (many - 1), self.canvas.caption() + self.height() - self.canvas.height())
+
         def view(self):
             return self.model.view()
 

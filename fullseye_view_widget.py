@@ -45,6 +45,20 @@ _WORDS = {
     "Everything that this window can do, with names and keys": (
         "この窓でできる事の全部。名前とキーつき", "此窗口的全部功能, 附名称和按键", "此視窗的全部功能, 附名稱和按鍵", "이 창에서 할 수 있는 모든 것, 이름과 키 포함",
         "Alles, was dieses Fenster kann, mit Namen und Tasten", "यह विंडो जो कुछ कर सकती है, नाम और कुंजियों के साथ"),
+    "View": ("表示", "显示", "顯示", "보기", "Ansicht", "दृश्य"),
+    "Window": ("窓", "窗口", "視窗", "창", "Fenster", "विंडो"),
+    "Buttons: automatic side": ("ボタンの列: 置く側は自動", "按钮栏: 自动选择位置", "按鈕列: 自動選擇位置", "버튼 줄: 위치 자동", "Schaltflächen: Seite automatisch",
+                                "बटन: जगह अपने आप"),
+    "Buttons: on top": ("ボタンの列: 上に横並び", "按钮栏: 在上方", "按鈕列: 在上方", "버튼 줄: 위쪽", "Schaltflächen: oben", "बटन: ऊपर"),
+    "Buttons: at the left": ("ボタンの列: 左に縦並び", "按钮栏: 在左侧", "按鈕列: 在左側", "버튼 줄: 왼쪽", "Schaltflächen: links", "बटन: बाईं ओर"),
+    "Buttons: at the bottom": ("ボタンの列: 下に横並び", "按钮栏: 在下方", "按鈕列: 在下方", "버튼 줄: 아래쪽", "Schaltflächen: unten", "बटन: नीचे"),
+    "Buttons: at the right": ("ボタンの列: 右に縦並び", "按钮栏: 在右侧", "按鈕列: 在右側", "버튼 줄: 오른쪽", "Schaltflächen: rechts", "बटन: दाईं ओर"),
+    "Buttons": ("ボタンの列", "按钮栏", "按鈕列", "버튼 줄", "Schaltflächen", "बटन"),
+    "Always show the buttons": ("ボタンの列をいつも出す", "始终显示按钮栏", "永遠顯示按鈕列", "버튼 줄을 항상 표시", "Schaltflächen immer zeigen", "बटन हमेशा दिखाएँ"),
+    "Hide the buttons (they come at the edge)": (
+        "ボタンの列を隠す(端に寄せると出る)", "隐藏按钮栏(鼠标移到边缘时出现)", "隱藏按鈕列(滑鼠移到邊緣時出現)", "버튼 줄 숨기기(가장자리로 가면 나타남)",
+        "Schaltflächen ausblenden (am Rand erscheinen sie)", "बटन छिपाएँ (किनारे पर जाने से दिखेंगे)"),
+    "Go to the buttons": ("ボタンの列へ移る", "移到按钮栏", "移到按鈕列", "버튼 줄로 이동", "Zu den Schaltflächen", "बटनों पर जाएँ"),
     "Select": ("選ぶ", "选择", "選取", "선택", "Auswählen", "चुनें"),
     "Table": ("表", "表格", "表格", "표", "Tabelle", "तालिका"),
     "Chart": ("グラフ", "图表", "圖表", "그래프", "Diagramm", "चार्ट"),
@@ -234,6 +248,16 @@ def icon(QtGui, QtCore, name, colour=None, px=40):
     elif name in ("whole", "touch"):                             # a rectangle with a disc inside, or a disc over its edge
         rect(3, 5, 10 if name == "touch" else 14, 10, 0.6)
         ring(*((7.2, 7.2, 5.6, 5.6) if name == "whole" else (9.5, 6.5, 7, 7)), True)
+    elif name.startswith("row_"):                                # a window with its row of buttons: a filled band; hidden: only dots at its edge
+        p.translate(10 * s, 10 * s)
+        p.rotate({"top": 0, "right": 90, "bottom": 180, "left": 270}[name.split("_")[1]])
+        p.translate(-10 * s, -10 * s)
+        rect(3, 3.5, 14, 13, 1.2)
+        if name.endswith("off"):
+            for x in (6.5, 10, 13.5):
+                ring(x - 0.6, 6.6, 1.2, 1.2, True)
+        else:
+            p.fillRect(QtCore.QRectF(3 * s, 3.5 * s, 14 * s, 5 * s), ink)
     elif name == "menu":
         for y in (5, 10, 15):
             line(3, y, 17, y)
@@ -819,6 +843,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if picture.meta.get("colours"):
                 facts["colours"] = fullseye_view_colours.sentence(picture.meta["colours"])
             return facts
+
+        def shown(self):
+            """Width and height of the picture, and the pixels beside and below it that this pane needs itself."""
+            picture = self.canvas.picture
+            return picture and (picture.width, picture.height, 0 if self.strip.isHidden() else self.strip.width(), 0)
 
         def view(self):
             if self.canvas.picture is None:
