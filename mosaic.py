@@ -212,21 +212,24 @@ def gen_cube_map_mosaic(images, out_shape=None):
 
 
 def gen_grid_rectification_map(grid_points_row, grid_points_col, shape):
-    """観測格子点(歪み)から整流(逆歪み)マップを補間生成(gen_grid_rectification_map)。"""
+    """観測格子点(歪み)から整流(逆歪み)マップを補間生成(gen_grid_rectification_map)。
+
+    格子は n x n、行優先の並び。出力 ``shape`` の四隅が格子の四隅の点に対応する(最初の点 = 画素 0、
+    最後の点 = 画素 ``shape - 1``、点の間隔 ``(shape - 1) / (n - 1)``)。観測点が NaN の所のマップは NaN。"""
     from scipy.interpolate import griddata
     gr = np.asarray(grid_points_row, float).ravel()
     gc = np.asarray(grid_points_col, float).ravel()
     # 理想格子: 行/列の順序位置
     n = int(np.sqrt(len(gr)))
-    ideal_r, ideal_c = np.mgrid[0:n, 0:n]
-    ideal_r = ideal_r.ravel() * (shape[0] / n); ideal_c = ideal_c.ravel() * (shape[1] / n)
     H, W = shape
+    ideal_r, ideal_c = (g.ravel() for g in np.meshgrid(
+        np.linspace(0, H - 1, n), np.linspace(0, W - 1, n), indexing="ij"))
     RR, CC = np.mgrid[0:H, 0:W]
     q = np.column_stack([RR.ravel(), CC.ravel()])
     row_map = griddata(np.column_stack([ideal_r, ideal_c]), gr, q, method="linear")
     col_map = griddata(np.column_stack([ideal_r, ideal_c]), gc, q, method="linear")
-    return {"row_map": np.nan_to_num(row_map).reshape(H, W),
-            "col_map": np.nan_to_num(col_map).reshape(H, W)}
+    # NaN(格子の外)を 0 にしない: 0 は「画像の左上を読め」という別の意味になる
+    return {"row_map": row_map.reshape(H, W), "col_map": col_map.reshape(H, W)}
 
 
 def gen_arbitrary_distortion_map(map_row, map_col, shape):

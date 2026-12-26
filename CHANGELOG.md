@@ -58,6 +58,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `sp_lowlands_center`, `sp_plateaus`: above 200,000 pixels (about 450 x 450) nothing was ever found. The limit is gone and both are much faster (3.5 to 0.06 s at 256 x 256); smaller pictures keep their values.
 - `hx_nonmax_dir`, `hx_detect_edge_segments`: slanted edges stayed thick, because the neighbours for 45 and 135 degrees were exchanged; the help described it as a limitation. `hx_detect_edge_segments` finds slanted lines better.
 - `get_region_polygon`: the points were sorted by their angle round the centre, a zigzag for every shape with a bay, and `tolerance` did nothing. The outline is followed now and thinned by `tolerance`. Of several separate parts the largest is returned, with a warning.
+- `gen_grid_rectification_map`: the last rows and columns pointed to the upper left pixel and the scale was slightly wrong. The first and the last mark are the first and the last pixel now; where there is no mark the map is NaN and not 0.
 
 ### Defaults that changed since 1.3.4
 
@@ -112,6 +113,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `sp_lowlands_center`, `sp_plateaus` on a picture of 500 x 520 | nothing | the spots |
 | `hx_nonmax_dir`, a slanted edge | a thick band | thin, like a straight one |
 | `get_region_polygon` | all outline pixels, sorted by angle | corners in the order of the outline |
+| `gen_grid_rectification_map`, last rows and columns | 0 | the measured place |
 
 ## 1.3.4 — 2026-12-26
 
