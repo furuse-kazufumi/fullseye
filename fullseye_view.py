@@ -1407,7 +1407,10 @@ def window_lines(facts, full=True):
                 "note": facts.get("note"),
                 "source": facts.get("source") if facts.get("source") != facts.get("file") else None, "result": facts.get("result")}
         mark = facts.get("marked") or {}
-        rest.update(marked=",".join(map(str, mark.get("area") or mark.get("point") or ())), value=mark.get("value"), selected=mark.get("words"))
+        rest.update(marked=",".join(map(str, mark.get("area") or mark.get("point") or ())), value=mark.get("value"), selected=mark.get("words"),
+                    **{"labels": ",".join(map(str, mark.get("labels", ()))), "labels_by": mark.get("by"),
+                       "clicked": ",".join(map(str, mark["clicked"]["point"])) if mark.get("clicked") else None,
+                       "clicked_labels": ",".join(map(str, mark["clicked"]["labels"])) if mark.get("clicked") else None})
     else:
         rest = {**held, "number": facts.get("number"), **(numbers if facts.get("changed") or state else {}),
                 **(zoom if facts.get("changed") else {})}
@@ -1534,7 +1537,8 @@ def show_parser(prog="fullseye show"):
     parser.add_argument("--zoom", help="fit, 1:1 or a factor such as 4")
     parser.add_argument("--at", metavar="X,Y", help="position in the picture that comes to the middle")
     parser.add_argument("--area", metavar="X,Y,W,H", help="part of the picture to show")
-    parser.add_argument("--labels", action="store_true", help="whole numbers are names of objects: one colour each")
+    parser.add_argument("--labels", nargs="?", type=lambda text: text or True, const=True, default=False, metavar="3,7",
+                        help="whole numbers are names of objects: one colour each; with numbers: the table of features, with these regions only")
     parser.add_argument("--kind", metavar="KIND", help="what it is, when the value or the file does not say it: %s; 3-D also as points, mesh, "
                         "height, depth, volume" % ", ".join(KINDS))
     parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="an option of this kind; may be repeated")
@@ -1583,9 +1587,20 @@ def _side_by_side(names, screen=None):
                    seconds=CHANGE_SECONDS) or {}
 
 
+def _labels_apart(argv):
+    """``--labels`` stands alone or before numbers (3,7): a file name after it does not belong to it."""
+    out = []
+    for word in argv:
+        if out and out[-1] == "--labels=" and re.fullmatch(r"\d+(,\d+)*", word):
+            out[-1] += word
+        else:
+            out.append("--labels=" if word == "--labels" else word)
+    return out
+
+
 def cli_show(argv, prog="fullseye show"):
     """``fullseye show FILE``: exit code 0 = on the screen, 1 = not shown (the reason is printed), 2 = wrong file or option."""
-    args = show_parser(prog).parse_args(argv)
+    args = show_parser(prog).parse_args(_labels_apart(argv))
     several = len(args.files) > 1
     answer, names, good = None, [], True
     try:

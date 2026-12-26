@@ -66,6 +66,8 @@ def pack(value, kind=None, *, sort=None, labels=False, append=False, title="", *
     Without *kind* the kinds are asked in turn. A kind that does not know one of the *options* is left out: ``where="area > 200"``
     alone already says that a table of features is meant."""
     options = {key: v for key, v in options.items() if v is not None}
+    if kind is None and not isinstance(labels, (bool, int)) and labels is not None:      # labels="3,7": these regions of the table of features
+        kind = "features"
     word = str(kind).strip().casefold() if kind is not None else None
     name = ALIASES.get(word, word)
     if word is not None and name not in KINDS:

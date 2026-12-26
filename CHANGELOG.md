@@ -18,6 +18,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   numbers and saved files stay as they are; a name such as `a.shown.png` saves the coloured picture with its bar.
 - `fullseye apply OP in.png --time --limit 20ms --show` measures the computation. The criterion is written beside the result: 99 % of the runs keep the
   limit (below 100 runs: every one), or `--rule every`: one run over it fails. A missed limit gives the exit code 4. MCP: `timing=true`.
+- The table of features and the picture belong together: a click on a region selects its row and moves the table there, a row outlines its region; Ctrl adds
+  and removes. Regions may lie on top of each other (a list of masks or contours, a contour dictionary, a bool array (regions, height, width)): further
+  clicks at the same place go from the smallest region to the largest, and the selected one is outlined whole. `--labels 3,7` shows only these regions;
+  `fullseye windows` lists the selected numbers and all regions at the last click. A program does not change what the person has selected
+  unless it says `select 5 anyway`. A picture window with the same file and size is linked as well.
 - One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
 - The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
 

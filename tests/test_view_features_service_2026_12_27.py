@@ -32,7 +32,7 @@ def test_show_do_and_look(desk):
 def test_wrong_words_leave_the_window():
     view.show(two(), window="t", kind="features")
     view.show((two() * 100).astype(np.uint8), window="p")
-    for name, what, why in (("t", "where aera > 2", "did you mean area"), ("p", "select 1", "no commands of its own")):
+    for name, what, why in (("t", "where aera > 2", "did you mean area"), ("p", "select 1", "is no command here")):
         with pytest.raises(ValueError, match=why):
             view.windows("do", name, what=what)
     with pytest.raises(ValueError):
@@ -53,8 +53,7 @@ def test_command_line(tmp_path, capsys):
 
 
 def test_shared_options_do_not_choose_this_kind():
-    with pytest.raises(ValueError, match="unit is an option of 3d, number, features"):
-        kinds.pack(two().astype(np.uint8), unit="mm")
+    assert kinds.pack(two().astype(np.uint8), unit="mm")["kind"] == "picture"      # the unit of its colour bar
 
 
 def test_ai_names_the_kind(ai):

@@ -100,6 +100,78 @@ def decode(values, lengths, shape):
     return np.repeat(values, lengths).reshape(shape)
 
 
+# --------------------------------------------------------------------------- #
+# regions that lie on top of each other
+# --------------------------------------------------------------------------- #
+def layers_of(regions, shape=None):
+    """``(layers, numbers)`` for a list of regions that may overlap: masks (H, W), or contours as N x 2 points (row, column).
+
+    ``layers`` is (L, H, W): each layer holds regions that do not touch the same pixel, counted 1..n over all layers. ``numbers`` are
+    the places in the list, from 1; an empty region has no entry. *shape* is needed when there are only contours."""
+    regions = [np.asarray(r) for r in regions]
+    masks = [r for r in regions if r.ndim == 2 and (r.dtype == bool or r.shape[1] != 2)]
+    shape = tuple(masks[0].shape) if masks else shape
+    if shape is None:
+        raise ValueError("contours alone do not say how large the picture is: give the picture as image=, or masks")
+    layers, numbers = [], []
+    for number, region in enumerate(regions, 1):
+        if region.ndim == 2 and region.shape == tuple(shape) and (region.dtype == bool or region.dtype.kind in "ui" and region.max(initial=0) in (0, 1, 255)):
+            mask = region != 0
+        elif region.ndim == 2 and region.shape[1] == 2 and region.dtype.kind in "fiu" and len(region) >= 3 and np.isfinite(region).all():
+            from PIL import Image, ImageDraw
+            image = Image.new("1", (shape[1], shape[0]))
+            ImageDraw.Draw(image).polygon([(float(x), float(y)) for y, x in region], fill=1, outline=1)
+            mask = np.asarray(image, bool)
+        else:
+            raise ValueError("region %d of the list is neither a mask of %d x %d pixels (0 and 1) nor a contour of at least 3 points (row, column)"
+                             % (number, shape[1], shape[0]))
+        rows = np.flatnonzero(mask.any(1))
+        if not len(rows):
+            continue
+        cols = np.flatnonzero(mask.any(0))
+        part = slice(rows[0], rows[-1] + 1), slice(cols[0], cols[-1] + 1)
+        inside = mask[part]
+        numbers.append(number)
+        for layer in layers:
+            if not (layer[part][inside] > 0).any():
+                break
+        else:
+            layer = np.zeros(shape, np.int32)
+            layers.append(layer)
+        layer[part][inside] = len(numbers)
+    return np.stack(layers) if layers else np.zeros((1, *shape), np.int32), np.asarray(numbers, np.int64)
+
+
+def top_of(layers, area, wanted=None):
+    """One picture of region numbers from the layers: the smallest region of each pixel (of those *wanted*, a mask over the regions)."""
+    rank = np.zeros(len(area) + 1, np.int64)                     # 0 = nothing, else larger = smaller region
+    rank[1:][by_size(np.arange(len(area)), area)] = np.arange(len(area), 0, -1)
+    if wanted is not None:
+        rank[1:][~wanted] = 0
+    best, at = layers[0], rank[layers[0]]
+    for layer in layers[1:]:
+        here = rank[layer]
+        best, at = np.where(here > at, layer, best), np.maximum(here, at)
+    return np.where(at > 0, best, 0).astype(np.int32)
+
+
+def by_size(rows, area):
+    """The rows from the smallest region to the largest; with the same area the one with the smaller number is first."""
+    rows = np.asarray(rows, np.int64)
+    return rows[np.lexsort((rows, area[rows]))]
+
+
+def regions_at(layers, area, x, y):
+    """The rows of all regions at a pixel, the smallest first; ``[]`` outside of the picture and on the background.
+
+    The only place where a window asks which region lies at a point."""
+    height, width = layers.shape[1:]
+    if not (0 <= x < width and 0 <= y < height):
+        return []
+    found = layers[:, int(y), int(x)]
+    return by_size(found[found > 0] - 1, area).tolist()
+
+
 class Runs:
     """The runs of the regions 0..n-1, sorted by region, row and column."""
 

@@ -58,6 +58,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
     Smooth, Antialias = QtGui.QPainter.RenderHint.SmoothPixmapTransform, QtGui.QPainter.RenderHint.Antialiasing
     LEFT, RIGHT = int(Align.AlignLeft | Align.AlignVCenter), int(Align.AlignRight | Align.AlignVCenter)
     overlay_colours = _palette()
+    stacked_colours = overlay_colours.copy()                     # regions that overlap have a thin colour inside: where two lie it is stronger
+    stacked_colours[1], stacked_colours[4:8] = _argb((86, 182, 232), 40), _argb(SELECTED_COLOUR, 60)
     magenta = QtGui.QColor(*SELECTED_COLOUR)
     shared = {}                                                  # the model shown last: the thumbnail needs not decode it again
 
@@ -66,12 +68,97 @@ def pane_class(QtWidgets, QtGui, QtCore):
         made.setAlpha(alpha)
         return made
 
+    def alive(thing):
+        import shiboken6
+        return shiboken6.isValid(thing)
+
+    class Mark(QtWidgets.QGraphicsItem):
+        """The selected regions on the picture of another window: a thin colour inside and the whole outline."""
+
+        def __init__(self, link):
+            super().__init__()
+            self.link, self.made, self.parts = link, None, []
+            self.setZValue(50)
+
+        def boundingRect(self):
+            height, width = self.link.pane.model.shape if self.link.pane.model is not None else (1, 1)
+            return QtCore.QRectF(0, 0, width, height)
+
+        def paint(self, painter, option, widget=None):
+            model = self.link.pane.model
+            if model is None or not self.link.fits() or not model.selected.any():
+                return
+            if self.made != (id(model), model.revision):
+                self.made, self.parts = (id(model), model.revision), [outline(model, row) for row in np.flatnonzero(model.selected)[:200].tolist()]
+            pen = QtGui.QPen(magenta, 2.5)
+            pen.setCosmetic(True)
+            painter.setPen(pen)
+            for (x, y), lines, pixels in self.parts:
+                image = QtGui.QImage(pixels.data, pixels.shape[1], pixels.shape[0], pixels.strides[0], QtGui.QImage.Format.Format_ARGB32_Premultiplied)
+                painter.drawImage(QtCore.QPointF(x, y), image)
+                painter.drawLines(lines)
+
+    def outline(model, row):
+        """``(place, lines, colours)`` of one region in pixels of the picture; a region below others counts whole."""
+        x, y, wide, high = model.box(row)
+        part = slice(y, y + high), slice(x, x + wide)
+        mask = np.zeros((high + 2, wide + 2), bool)
+        for layer in [model.index] if model.layers is None else model.layers:
+            mask[1:-1, 1:-1] |= layer[part] == row + 1
+        lines = []
+        for edge, flat in ((mask[1:] != mask[:-1], True), (mask[:, 1:] != mask[:, :-1], False)):
+            steps = np.diff(np.pad(edge if flat else edge.T, ((0, 0), (1, 1))).astype(np.int8), axis=1)      # neighbouring pieces become one line
+            for (at, a), b in zip(np.argwhere(steps == 1).tolist(), np.argwhere(steps == -1)[:, 1].tolist()):
+                a, b = a - 1, b - 1
+                lines.append(QtCore.QLineF(x + a, y + at, x + b, y + at) if flat else QtCore.QLineF(x + at, y + a, x + at, y + b))
+        return (x, y), lines, np.where(mask[1:-1, 1:-1], np.uint32(_argb(SELECTED_COLOUR, 60)), np.uint32(0)).astype(np.uint32)
+
+    class Link(QtCore.QObject):
+        """Between the table and the pane of a picture window: a click there selects here, what is selected here is outlined there.
+        It rests while the other window shows a picture of another size. Nothing in the picture pane changes."""
+
+        def __init__(self, pane, picture_pane):
+            super().__init__(pane)
+            self.pane, self.canvas, self.press = pane, picture_pane.canvas, None
+            self.mark = Mark(self)
+            self.canvas.scene().addItem(self.mark)
+            self.canvas.viewport().installEventFilter(self)
+
+        def fits(self):
+            """Is the picture there as large as the one the regions belong to?"""
+            picture, model = self.canvas.picture, self.pane.model
+            return picture is not None and model is not None and (picture.height, picture.width) == tuple(model.shape)
+
+        def unlink(self):
+            if alive(self.canvas):
+                self.canvas.viewport().removeEventFilter(self)
+                if self.mark.scene() is not None:
+                    self.mark.scene().removeItem(self.mark)
+                self.canvas.viewport().update()
+
+        def update(self):
+            if alive(self.canvas):
+                self.mark.prepareGeometryChange()
+                self.canvas.viewport().update()
+
+        def eventFilter(self, thing, event):
+            kind, kinds = event.type(), QtCore.QEvent.Type
+            if kind == kinds.MouseButtonPress and event.button() == Mouse.LeftButton:
+                self.press = event.position().toPoint()
+            elif kind == kinds.MouseButtonRelease and event.button() == Mouse.LeftButton and self.press is not None:
+                here, start, self.press = event.position().toPoint(), self.press, None
+                if self.fits() and (here - start).manhattanLength() <= 4 and not event.modifiers() & (Mod.ShiftModifier | Mod.AltModifier):
+                    spot = self.canvas.mapToScene(here)
+                    self.pane._picture_clicked(math.floor(spot.x()), math.floor(spot.y()), "toggle" if event.modifiers() & Mod.ControlModifier else "set",
+                                               max(1e-9, self.canvas.transform().m11()))
+            return False                                         # the picture window does with the click what it always does
+
     class Canvas(QtWidgets.QWidget):
         """The picture. Wheel: zoom at the mouse; drag: move; click: select a region; Shift + drag: all in a rectangle; double click: whole picture."""
 
         painted = QtCore.Signal()
         view_changed = QtCore.Signal()
-        clicked = QtCore.Signal(int, str)                        # row or -1, how
+        clicked = QtCore.Signal(int, int, str)                   # pixel, how: set or toggle; -1, -1 outside of the picture
         framed = QtCore.Signal(object, str)
 
         def __init__(self, parent=None):
@@ -210,23 +297,28 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     return None
                 cols = np.clip(np.floor((np.arange(x0, x1) + 0.5 - left) / self.scale).astype(np.int64), 0, width - 1)
                 rows = np.clip(np.floor((np.arange(y0, y1) + 0.5 - top) / self.scale).astype(np.int64), 0, height - 1)
-                seen = self.model.index[rows[:, None], cols]
-                tiny = self.model.count and self.model.usual_side() * self.scale < 5
-                place = np.full(seen.shape, 32 if tiny else 0, np.uint8)
-                if not tiny:
-                    other = np.zeros(seen.shape, bool)
-                    down, across = seen[1:] != seen[:-1], seen[:, 1:] != seen[:, :-1]
-                    other[1:] |= down
-                    other[:-1] |= down
-                    other[:, 1:] |= across
-                    other[:, :-1] |= across
-                    other[[0, -1]] = True
-                    other[:, [0, -1]] = True
-                    inside = seen > 0
-                    place[other & inside] = 8
-                    place[1:-1, 1:-1][other[1:-1, 1:-1] & ~inside[1:-1, 1:-1]] = 16
-                self._sample = x0, y0, seen, place
+                model = self.model
+                tiny = model.count and model.usual_side() * self.scale < 5
+                layers = [model.index] if model.layers is None else model.layers
+                self._sample = x0, y0, [self._outlined(layer[rows[:, None], cols], tiny) for layer in layers]
             return self._sample
+
+        @staticmethod
+        def _outlined(seen, tiny):
+            place = np.full(seen.shape, 32 if tiny else 0, np.uint8)
+            if not tiny:
+                other = np.zeros(seen.shape, bool)
+                down, across = seen[1:] != seen[:-1], seen[:, 1:] != seen[:, :-1]
+                other[1:] |= down
+                other[:-1] |= down
+                other[:, 1:] |= across
+                other[:, :-1] |= across
+                other[[0, -1]] = True
+                other[:, [0, -1]] = True
+                inside = seen > 0
+                place[other & inside] = 8
+                place[1:-1, 1:-1][other[1:-1, 1:-1] & ~inside[1:-1, 1:-1]] = 16
+            return seen, place
 
         def overlay(self):
             """The outlines with the state of the regions: pale, outside of the limits, selected."""
@@ -234,30 +326,58 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if sample is None or not model.count:
                 return None
             if self._over is None or self._over[0] != model.revision:
-                x, y, seen, place = sample
+                x, y, layers = sample
                 state = np.zeros(model.count + 1, np.uint8)
                 state[1:] = model.states() + 4 * model.selected
+                if model.layers is not None:
+                    image = self._stacked(layers, state)
+                    self._over = model.revision, x, y, image, None
+                    return self._over
+                seen, place = layers[0]
                 code = state[seen]
                 code |= place
                 if model.selected.any():                         # a selected region gets a thicker outline
-                    chosen = (code & 12) == 12
-                    thick = chosen.copy()
-                    thick[1:] |= chosen[:-1]
-                    thick[:-1] |= chosen[1:]
-                    thick[:, 1:] |= chosen[:, :-1]
-                    thick[:, :-1] |= chosen[:, 1:]
-                    code[thick] = 13
+                    code[self._thick((code & 12) == 12)] = 13
                 pixels = overlay_colours[code]
                 image = QtGui.QImage(pixels.data, pixels.shape[1], pixels.shape[0], pixels.strides[0], QtGui.QImage.Format.Format_ARGB32_Premultiplied)
                 self._over = model.revision, x, y, image, pixels             # the picture uses the memory of the array
             return self._over
+
+        @staticmethod
+        def _thick(chosen):
+            thick = chosen.copy()
+            thick[1:] |= chosen[:-1]
+            thick[:-1] |= chosen[1:]
+            thick[:, 1:] |= chosen[:, :-1]
+            thick[:, :-1] |= chosen[:, 1:]
+            return thick
+
+        def _stacked(self, layers, state):
+            """The overlay for regions that overlap: thin colours on top of each other, and last the selected ones with their whole outline."""
+            shape = layers[0][0].shape
+            image = QtGui.QImage(shape[1], shape[0], QtGui.QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(0)
+            codes, chosen = [], []
+            for seen, place in layers:
+                code = state[seen] | place
+                mine = (state[seen] & 4) > 0
+                codes.append(np.where(mine, 0, code))
+                if mine.any():
+                    top = np.where(mine, code, 0).astype(np.uint8)
+                    top[self._thick((top & 12) == 12)] = 13
+                    chosen.append(top)
+            with QtGui.QPainter(image) as brush:
+                for code in codes + chosen:
+                    pixels = stacked_colours[code]
+                    brush.drawImage(0, 0, QtGui.QImage(pixels.data, shape[1], shape[0], pixels.strides[0], image.format()))
+            return image
 
         def numbers(self):
             """``[(row, x, y, text, width)]``: the numbers that have room, those of large regions first."""
             if self._texts is None:
                 model, sample, found = self.model, self._regions(), []
                 if sample is not None and model.count and model.show_numbers:
-                    seen = np.flatnonzero(np.bincount(sample[2].ravel(), minlength=model.count + 1)[1:])
+                    seen = np.flatnonzero(sum(np.bincount(s.ravel(), minlength=model.count + 1) for s, _ in sample[2])[1:])
                     metrics = self.fontMetrics()
                     digit, high = metrics.horizontalAdvance("0"), metrics.ascent()
                     wide = np.ceil(np.log10(model.numbers[seen] + 1)) * digit + 4
@@ -390,12 +510,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 (x0, y0), (x1, y1) = self.to_picture(press), self.to_picture(here)
                 self.framed.emit((min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)), "add" if more else "set")
             elif not dragged:
-                self.clicked.emit(self.model.at(*self.cursor) if self.cursor else -1, "toggle" if more or band is not None else "set")
+                self.clicked.emit(*(self.cursor or (-1, -1)), "toggle" if more or band is not None else "set")
             self.update()
 
         def mouseDoubleClickEvent(self, event):
             if self.model is not None and event.button() == Mouse.LeftButton:
-                self.fit()
+                self.point_at(event.position().toPoint())
+                if self.cursor and len(self.model.hits(*self.cursor)) > 1:
+                    self.mousePressEvent(event)                  # two quick clicks on regions that overlap: the second means the next one
+                else:
+                    self.fit()
 
         def leaveEvent(self, event):
             super().leaveEvent(event)
@@ -872,13 +996,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def __init__(self, parent=None):
             super().__init__(parent)
             self.model, self.serial, self.newest, self.file_name = None, 0, -1, "features.csv"
+            self.link = None                                     # with the window that shows the picture
             self._error, self._share = "", {}                    # part of the picture, as the person has set it for each direction
             self.canvas, self.table = Canvas(self), Table(self)
             self.actions_by_name = {
                 "fit": self._action("Fit to window", icon(QtGui, QtCore, "fit"), self.canvas.fit, "Ctrl+0"),
                 "actual_size": self._action("Actual size (1:1)", None, self.canvas.reset_zoom, "Ctrl+Alt+1"),
                 "columns": self._action("Columns", self._icon("columns"), self._columns_menu, "Ctrl+K"),
-                "only": self._action("Only regions that meet the condition", self._icon("only"), lambda: self._do("only off" if self.model.only else "only on"), "Ctrl+H"),
+                "only": self._action("Only regions that meet the condition", self._icon("only"), lambda: self._do("only off" if self.model.only is True else "only on"), "Ctrl+H"),
+                "only_selected": self._action("Only selected regions", None, lambda: self._do("only off" if self.model.only == "selected" else "only selected"), "Ctrl+J"),
                 "copy": self._action("Copy rows", icon(QtGui, QtCore, "copy"), lambda: self._copy_and_say("rows"), "Ctrl+C"),
                 "copy_picture": self._action("Copy as picture", None, lambda: self._copy_and_say("picture"), "Ctrl+Shift+C"),
                 "copy_csv": self._action("Copy as CSV", None, lambda: self._copy_and_say("csv")),
@@ -892,7 +1018,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 "clear": self._action("Remove the condition", None, lambda: self.set_where("")),
                 "find": self._action("Condition", None, self._to_field, "Ctrl+F"),
             }
-            for name in ("only", "numbers", "below"):
+            for name in ("only", "only_selected", "numbers", "below"):
                 self.actions_by_name[name].setCheckable(True)
             self.bar = QtWidgets.QWidget(self)
             self.bar.setObjectName("feature_bar")
@@ -981,7 +1107,13 @@ def pane_class(QtWidgets, QtGui, QtCore):
             asked for counts once, for a new table; going back to an older one changes nothing that the person has chosen since."""
             fresh = serial > self.newest
             wanted = item if fresh else {**item, "meta": {k: v for k, v in item["meta"].items() if k not in ASKED}}
+            kept = self.model if keep and self.model is not None and self.model.by_person and self.model.selected.any() else None
+            if kept is not None and wanted["meta"].get("select") not in (None, ""):
+                wanted = {**wanted, "meta": {k: v for k, v in wanted["meta"].items() if k != "select"}}
             model = FeatureModel(wanted, self.model if keep else None)
+            if kept is not None and "select" in item["meta"] and "select" not in wanted["meta"] and fresh:
+                model.dropped.append("the selection of the person stays: %s" % (model.selection_text() or "none of it is in the new picture"))
+            model.by_person = model.by_person and bool(model.selected.any())
             self.model, self.serial, self.newest, self._error = model, serial, max(serial, self.newest), ""
             shared["model"] = item["arrays"][0], model
             self._direct()
@@ -989,6 +1121,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.table.set_model(model)
             self._show_condition()
             self._refresh()
+
+        def follow(self, picture_pane):
+            """Link the table with the pane of a picture window; ``None`` ends the link."""
+            if self.link is not None:
+                self.link.unlink()
+                self.link = None
+            if picture_pane is not None and hasattr(getattr(picture_pane, "canvas", None), "scene") and hasattr(picture_pane.canvas, "picture"):
+                self.link = Link(self, picture_pane)
+                self.link.update()
 
         def describe(self):
             return self.model.describe() if self.model is not None else {}
@@ -1075,7 +1216,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             columns = QtGui.QAction(word("Columns"), self)
             columns.setMenu(self.columns_menu())
             return [*found, a["copy"], a["copy_picture"], a["copy_csv"], a["copy_json"], a["copy_command"], None, a["select"], a["limits"], a["clear"],
-                    None, columns, a["only"], a["numbers"], a["below"], a["fit"], a["actual_size"], None, a["save"]]
+                    None, columns, a["only"], a["only_selected"], a["numbers"], a["below"], a["fit"], a["actual_size"], None, a["save"]]
 
         def data(self):
             """The label image, as it was given."""
@@ -1137,7 +1278,18 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def command(self, text):
             """One line of text as in ``FeatureModel.run``; the answer is one sentence. For a command or an AI model."""
             model, text = self._need(), text if isinstance(text, str) else " ".join(text)
-            answer, verb = model.run(text), text.split()[0].casefold()
+            verb, _, rest = text.strip().partition(" ")
+            verb = verb.casefold()
+            if verb in ("select", "look"):                       # what the person has selected is not changed without a word
+                anyway = rest.casefold().split()[-1:] == ["anyway"]
+                rest = rest.strip()[:-6].strip() if anyway else rest.strip()
+                if model.by_person and model.selected.any() and not anyway:
+                    raise ValueError("the person has selected %s in this window: ask before you change it, then say \"%s anyway\""
+                                     % (model.selection_text(), " ".join(filter(None, (verb, rest)))))
+                text = "%s %s" % (verb, rest)
+            answer = model.run(text)
+            if verb in ("select", "look"):
+                model.by_person = False
             if verb == "look":
                 self.canvas.look(model.anchor)
             elif verb == "zoom":
@@ -1236,15 +1388,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.table.reveal(row)
             self._chosen(act)
 
-        def _picture_clicked(self, row, how):
+        def _picture_clicked(self, x, y, how, scale=None):
             def act():
-                self.model.select_rows([row] if row >= 0 else [], how)
+                row = self.model.pick(x, y, how, 4 / (scale or max(self.canvas.scale, 1e-9)))      # the hand may move a little between two clicks
                 if row >= 0:
                     self.table.reveal(row)
             self._chosen(act)
 
         def _chosen(self, act):
             act()
+            self.model.by_person = bool(self.model.selected.any())
             self._refresh()
             self.selected.emit(self.model.numbers[self.model.selected].tolist())
 
@@ -1371,11 +1524,13 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def _refresh(self):
             """Draw what has changed in the model."""
-            for name, on in (("only", self.model.only), ("numbers", self.model.show_numbers), ("below", self._is_below())):
+            for name, on in (("only", self.model.only is True), ("only_selected", self.model.only == "selected"), ("numbers", self.model.show_numbers), ("below", self._is_below())):
                 self.actions_by_name[name].setChecked(on)
             self._show_counts()
             self.table.refresh()
             self.canvas.update()
+            if self.link is not None:
+                self.link.update()
             self._say_where()
 
         def _over_column(self, key):
@@ -1396,10 +1551,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 return
             if cursor is not None:
                 parts.append("x=%d, y=%d%s" % (*cursor, ": " + self._pixel(*cursor) if model.picture is not None else ""))
-                row = model.at(*cursor)
+                hits, last = model.hits(*cursor), model.picked
+                row = hits[0] if hits else -1
+                if hits and last is not None and hits == last["hits"]:
+                    row = hits[last["place"]]
                 if row >= 0:
+                    name = "%s %d" % (word("region"), model.numbers[row])
+                    if len(hits) > 1:
+                        name = word("Region {number} ({place} of {all} here)").format(number=model.numbers[row], place=hits.index(row) + 1, all=len(hits))
                     key = model.columns[0]
-                    parts.append(" ".join(filter(None, ("%s %d: %s" % (word("region"), model.numbers[row], word(key)),
+                    parts.append(" ".join(filter(None, ("%s: %s" % (name, word(key)),
                                                         model.text(key, float(model.value(key)[row])), self.table.unit(key).strip("[]")))))
             chosen = int(model.selected.sum())
             if chosen:

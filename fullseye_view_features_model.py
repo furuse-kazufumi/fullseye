@@ -12,6 +12,7 @@ in the window is a method here, and ``run`` takes the same as one line of text::
     sort area desc                              or asc; "sort number" is the order of the numbers
     columns shape                               overview, shape, position, grey, moments, all, or names; "columns + mean", "columns - mean"
     only on                                     hide the regions that fail the condition (off: pale)
+    only selected                               hide the regions that are not selected
     numbers off                                 the numbers in the picture
     look 7                                      bring region 7 to the middle of the picture
     zoom 4 120,80                               fit, 1:1, in, out or a factor, and the pixel for the middle
@@ -31,7 +32,7 @@ import unicodedata
 
 import numpy as np
 
-from fullseye_view_features_measure import COLOUR, COLUMNS, decode, encode, measure
+from fullseye_view_features_measure import COLOUR, COLUMNS, decode, encode, layers_of, measure, regions_at, top_of
 
 KIND = "features"
 HELP = (__doc__ or "").partition("::\n\n")[2].replace("\n    ", "\n").strip()  # the commands, as text
@@ -127,6 +128,53 @@ def as_regions(value, labels=False):
     return index, np.asarray(numbers, np.int64), joined
 
 
+def as_layers(value, shape=None):
+    """``(layers, numbers, joined)`` for regions that may overlap, or ``None`` when *value* is one mask or label image.
+
+    A list of masks or contours, a contour dictionary ``{"shape": ..., "cs": [...]}``, a bool array (regions, height, width), or whole
+    numbers (layers, height, width) as this window saves them."""
+    if isinstance(value, dict) and "cs" in value:
+        value, shape = list(value["cs"]), tuple(value["shape"])
+    if isinstance(value, np.ndarray):
+        if value.ndim != 3 or value.shape[2] in (1, 3, 4) or value.dtype.kind not in "bui" or not value.size:
+            return None
+        if value.dtype.kind == "b":
+            value = list(value)
+        elif value.min() < 0:
+            raise ValueError("labels are 0 (background) and larger, the smallest value here is %d" % value.min())
+        else:
+            numbers = np.unique(value)
+            numbers = numbers[numbers > 0]
+            if sum(len(np.unique(layer[layer > 0])) for layer in value) != len(numbers):
+                raise ValueError("a region number occurs in two layers: each region belongs to one layer")
+            _room(value.size, len(numbers))
+            return (np.searchsorted(numbers, value) + 1).astype(np.int32) * (value > 0), numbers.astype(np.int64), False
+    if not isinstance(value, list) or not value or any(np.ndim(v) != 2 for v in value):
+        return None
+    layers, numbers = layers_of(value, shape)
+    _room(layers.size, len(numbers))
+    return layers, numbers, False
+
+
+def _room(pixels, count):
+    if pixels > MAX_PIXELS or count > MAX_REGIONS:
+        raise ValueError("%d regions in layers of together %d million pixels are too many for this window, which takes %d million: measure a part"
+                         % (count, pixels // 1_000_000, MAX_PIXELS // 1_000_000))
+
+
+def _measure_layers(layers, count, picture):
+    """The table of features for regions that overlap: each layer is measured alone."""
+    out = {}
+    for layer in layers:
+        rows = np.unique(layer)
+        rows = rows[rows > 0]
+        table = np.zeros(count + 1, np.int32)
+        table[rows] = np.arange(1, len(rows) + 1)
+        for key, values in measure(table[layer], len(rows), picture).items():
+            out.setdefault(key, np.zeros(count))[rows - 1] = values
+    return out
+
+
 def as_scale(scale, unit):
     """``(length of a pixel, unit)``; no scale means pixels."""
     if scale is None or scale == "":
@@ -155,12 +203,19 @@ def make_item(value, image=None, labels=False, scale=None, unit=None, note="", *
     elif isinstance(value, tuple) and len(value) == 2 and image is None:
         value, image = value
     scale, unit = as_scale(scale, unit)
-    index, numbers, joined = as_regions(value, labels)
+    image = None if image is None else _array(image, "the picture")
+    value = _array(value, "the label image or mask") if isinstance(value, (str, os.PathLike)) else value
+    layered = as_layers(value, None if image is None else image.shape[:2])
+    if layered is None:
+        index, numbers, joined = as_regions(value, labels)
+    else:
+        layers, numbers, joined = layered
+        index = layers[0]
     notes = [note] if note else []
     meta = {"type": "%d regions" % len(numbers), "labels": True, "shape": list(index.shape), "scale": scale, "unit": unit}
     if image is not None:
         from fullseye_view_source import _wire, as_picture, display_range, full_alpha
-        picture, more = as_picture(_array(image, "the picture"))
+        picture, more = as_picture(image)
         if picture.shape[:2] != index.shape:
             raise ValueError("the picture has %d x %d pixels, the regions %d x %d: both must have the same size"
                              % (picture.shape[1], picture.shape[0], index.shape[1], index.shape[0]))
@@ -172,8 +227,14 @@ def make_item(value, image=None, labels=False, scale=None, unit=None, note="", *
         picture = _wire(picture)
     else:
         picture = None
-    values, lengths = encode(index)
-    columns = measure(index, len(numbers), picture, joined)
+    if layered is None:
+        values, lengths = encode(index)
+        columns = measure(index, len(numbers), picture, joined)
+    else:
+        values, lengths = encode(layers.reshape(-1, layers.shape[2]))
+        columns = _measure_layers(layers, len(numbers), picture)
+        meta["layers"] = len(layers)
+        index = None
     meta.update(keys=list(columns), note="")
     for key, thing in view.items():
         if thing not in (None, ""):
@@ -193,8 +254,11 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", note
     neither numbers nor a file name, so that the next kind is asked."""
     if value is None or isinstance(value, (bool, int, float, complex, bytes)):
         return None
-    if isinstance(value, dict) and "labels" not in value:
+    if isinstance(value, dict) and "labels" not in value and "cs" not in value:
         return None
+    if not isinstance(labels, (bool, np.bool_)):                 # labels="3,7" or [3, 7]: only these regions in the table
+        options = {"select": labels, "only": "selected", **options}
+        labels = True
     labels = labels or sort in ("labels", "labelimage")
     item = make_item(value, image=image, labels=labels, note=note, **options)
     path = value if isinstance(value, (str, os.PathLike)) else ""
@@ -394,7 +458,9 @@ class FeatureModel:
             raise ValueError("this is no table of features: make it with fullseye.show(labels, kind=\"features\")") from None
         self.shape, self.scale, self.unit = (height, width), float(meta.get("scale", 1)), str(meta.get("unit", "px"))
         self.meta, self.runs = meta, (values, lengths)
-        self.index = decode(values, lengths, self.shape) if index is None else index
+        depth = meta.get("layers")
+        self.layers = decode(values, lengths, (int(depth) * height, width)).reshape(-1, height, width) if depth else None
+        self.index = index if index is not None or depth else decode(values, lengths, self.shape)
         self.picture = arrays[4] if len(arrays) > 4 else None
         empty = len(numbers) == 1 and numbers[0] == 0
         self.numbers = numbers[:0] if empty else numbers
@@ -402,6 +468,10 @@ class FeatureModel:
         table = table[:, :0] if empty else table
         rows = {k: i for i, k in enumerate(meta["keys"])}
         self._pixels = {k: table[rows[k]] for k in self.keys}    # lengths in pixels: what the picture needs
+        if self.layers is not None:                              # what is seen from above: the smallest region of each pixel
+            self.index = top_of(self.layers, self._pixels["area"])
+        self.picked = None                                       # the last click: {"point", "hits": rows, "place": which of them}
+        self.by_person = False                                   # did the person choose what is selected now?
         self._units = {}
         self._hist, self._foot = {}, {}
         self.names = {**{k: k for k in self.keys}, "number": "number"}
@@ -434,7 +504,8 @@ class FeatureModel:
         """What the call asked for: where, limits, columns, order, only, select."""
         for key, act in (("columns", self.set_columns), ("where", self.where), ("limits", self.set_limits),
                          ("order", lambda v: self.run("sort %s" % v if isinstance(v, str) else "sort %s" % " ".join(map(str, v)))),
-                         ("only", lambda v: self.set_only(_switch(v))), ("select", lambda v: self.run("select %s" % v) if isinstance(v, str) else self.select(v))):
+                         ("select", lambda v: self.run("select %s" % v) if isinstance(v, str) else self.select(v)),
+                         ("only", lambda v: self.set_only(_only(v)))):
             if options.get(key) not in (None, ""):
                 try:
                     act(options[key])
@@ -449,6 +520,7 @@ class FeatureModel:
         if old.sorting[0] in self.keys or old.sorting[0] in ("number", "verdict"):
             self.sorting = old.sorting
         self.only, self.show_numbers, self.layout = old.only, old.show_numbers, old.layout
+        self.by_person = old.by_person
         chosen = old.numbers[old.selected]
         self.selected = np.isin(self.numbers, chosen) if len(chosen) else self.selected
         if (self.unit, self.scale == 1) != (old.unit, old.scale == 1) and (old.condition or old.limits):
@@ -519,7 +591,11 @@ class FeatureModel:
                 lost = np.isnan(values)                          # regions without a value are last, in both directions
                 order = np.argsort(np.where(lost, np.inf, -values if down else values), kind="stable")
                 order = np.concatenate([order[~lost[order]], order[lost[order]]]) if lost.any() else order
-            self._order = order[self.passing[order]] if self.only else order
+            if self.only == "selected":
+                order = order[self.selected[order]] if self.selected.any() else order      # nothing selected: all, not an empty table
+            elif self.only:
+                order = order[self.passing[order]]
+            self._order = order
         return self._order
 
     def rows(self, start=0, stop=None, columns=None):
@@ -535,9 +611,24 @@ class FeatureModel:
         return out
 
     def at(self, x, y):
-        """The row of the region at a pixel, or -1."""
-        height, width = self.shape
-        return int(self.index[int(y), int(x)]) - 1 if 0 <= x < width and 0 <= y < height else -1
+        """The row of the region at a pixel (of several the smallest one), or -1."""
+        hits = self.hits(x, y)
+        return hits[0] if hits else -1
+
+    def hits(self, x, y):
+        """The rows of all regions at a pixel, the smallest first."""
+        return regions_at(self.index[None] if self.layers is None else self.layers, self._pixels["area"], x, y)
+
+    def pick(self, x, y, how="set", near=0):
+        """A click on the picture; the row of the region it means, or -1. A further click at the same place (at most *near* pixels away)
+        means the next larger region there, after the largest the smallest again. *how*: set or toggle (Ctrl)."""
+        hits, last = self.hits(x, y), self.picked
+        again = (last is not None and hits and hits == last["hits"] and max(abs(x - last["point"][0]), abs(y - last["point"][1])) <= near
+                 and (how == "toggle" or self.selected[hits[last["place"]]]))
+        place = (last["place"] + 1) % len(hits) if again else 0
+        self.select_rows(hits[place:place + 1], how if hits else "set" if how == "set" else "add")
+        self.picked = {"point": last["point"] if again else (int(x), int(y)), "hits": hits, "place": place}
+        return hits[place] if hits else -1
 
     def find(self, number):
         """The row of a region by its number."""
@@ -618,7 +709,8 @@ class FeatureModel:
         self.where(self.condition.with_span(self._key(key), low, high))
 
     def set_only(self, on=True):
-        self.only = bool(on)
+        """Rows of the table: ``True`` = only the regions that meet the condition, ``"selected"`` = only the selected ones, ``False`` = all."""
+        self.only = "selected" if on == "selected" else bool(on)
         self._changed(True)
 
     def set_limits(self, limits=None):
@@ -663,7 +755,8 @@ class FeatureModel:
         self.selected = {"set": chosen, "add": self.selected | chosen, "remove": self.selected & ~chosen, "toggle": self.selected ^ chosen}[how].copy()
         if rows.dtype != bool and len(rows):
             self.anchor = int(rows[-1])
-        self._changed()
+        self.picked = None
+        self._changed(self.only == "selected")
 
     def select_span(self, row, how="set"):
         """From the last clicked row to this one, in the order of the table (Shift + click)."""
@@ -799,7 +892,7 @@ class FeatureModel:
                 keys = [k for k in self.columns if k not in keys] or self.columns[:1]
             self.set_columns(keys)
         elif verb == "only":
-            self.set_only(_switch(rest))
+            self.set_only(_only(rest))
         elif verb == "numbers":
             self.show_numbers = _switch(rest)
             self._changed()
@@ -874,11 +967,20 @@ class FeatureModel:
         if len(rows) == 1:
             i = int(rows[0])
             facts = ["%s %s%s" % (k, self.text(k, float(self.value(k)[i])), " " + self.unit_of(k) if self.unit_of(k) else "") for k in self.columns[:4]]
-            return {"point": [round(float(self._pixels["x"][i])), round(float(self._pixels["y"][i]))],
+            return {**self._chosen_numbers(rows), "point": [round(float(self._pixels["x"][i])), round(float(self._pixels["y"][i]))],
                     "value": "region %d: %s" % (self.numbers[i], ", ".join(facts))}
         x, y = self._pixels["box_x"][rows], self._pixels["box_y"][rows]
         right, bottom = (x + self._pixels["box_w"][rows]).max(), (y + self._pixels["box_h"][rows]).max()
-        return {"area": [int(x.min()), int(y.min()), int(right - x.min()), int(bottom - y.min())], "value": "regions %s" % self.selection_text()}
+        return {**self._chosen_numbers(rows), "area": [int(x.min()), int(y.min()), int(right - x.min()), int(bottom - y.min())], "value": "regions %s" % self.selection_text()}
+
+    def _chosen_numbers(self, rows, most=200):
+        """The selected numbers, who chose them, and all regions at the last click."""
+        out = {"labels": self.numbers[rows[:most]].tolist(), "by": "person" if self.by_person else "program"}
+        if len(rows) > most:
+            out["labels_total"] = len(rows)
+        if self.picked is not None and self.picked["hits"]:
+            out["clicked"] = {"point": list(self.picked["point"]), "labels": self.numbers[self.picked["hits"]].tolist()}
+        return out
 
     def limits_text(self):
         return ", ".join("%s %s..%s" % (k, "" if low == -math.inf else number_text(low), "" if high == math.inf else number_text(high))
@@ -906,11 +1008,11 @@ class FeatureModel:
         """The label image with only the regions that meet the condition, with their old numbers."""
         table = np.zeros(self.count + 1, np.int64)
         table[1:][self.passing] = self.numbers[self.passing]
-        return table[self.index]
+        return table[self.index if self.layers is None else top_of(self.layers, self._pixels["area"], self.passing)]
 
     def labels(self):
-        """The label image as it was given."""
-        return np.concatenate([np.zeros(1, np.int64), self.numbers])[self.index]
+        """The label image as it was given; regions that overlap come in layers (layer, height, width)."""
+        return np.concatenate([np.zeros(1, np.int64), self.numbers])[self.index if self.layers is None else self.layers]
 
     # -- files ---------------------------------------------------------------------------- #
     def _chosen(self, rows):
@@ -977,16 +1079,23 @@ class FeatureModel:
         base = self.grey8()
         base = np.repeat(base[:, :, None], 3, 2) if base.ndim == 2 else base[:, :, :3]
         base = np.repeat(np.repeat(base, times, 0), times, 1)
-        index = np.repeat(np.repeat(self.index, times, 0), times, 1)
-        state = np.concatenate([[0], self.states()])[index]
-        edge = np.zeros(index.shape, bool)
-        for a, b in ((edge[1:], index[1:] != index[:-1]), (edge[:-1], index[1:] != index[:-1]), (edge[:, 1:], index[:, 1:] != index[:, :-1]),
-                     (edge[:, :-1], index[:, 1:] != index[:, :-1])):
-            a |= b
-        base = np.where((state == 2)[:, :, None], base // 4 + 130, base).astype(np.uint8)
-        for code, colour in enumerate(STATE_COLOURS):
-            base[edge & (state == code) & (index > 0)] = colour
-        base[edge & np.concatenate([[False], self.selected])[index]] = SELECTED_COLOUR
+        states, chosen, marks = np.concatenate([[0], self.states()]), np.concatenate([[False], self.selected]), []
+        for layer in self.index[None] if self.layers is None else self.layers:
+            index = np.repeat(np.repeat(layer, times, 0), times, 1)
+            state = states[index]
+            edge = np.zeros(index.shape, bool)
+            for a, b in ((edge[1:], index[1:] != index[:-1]), (edge[:-1], index[1:] != index[:-1]), (edge[:, 1:], index[:, 1:] != index[:, :-1]),
+                         (edge[:, :-1], index[:, 1:] != index[:, :-1])):
+                a |= b
+            base = np.where((state == 2)[:, :, None], base // 4 + 130, base).astype(np.uint8)
+            if self.layers is not None:                          # where regions overlap the colour is stronger
+                inside = state == 1
+                base[inside] = (base[inside] * 0.8 + np.array(STATE_COLOURS[1]) * 0.2).astype(np.uint8)
+            for code, colour in enumerate(STATE_COLOURS):
+                base[edge & (state == code) & (index > 0)] = colour
+            marks.append(edge & chosen[index])
+        for mark in marks:                                       # last: a selected region is seen whole, also below others
+            base[mark] = SELECTED_COLOUR
         picture = Image.fromarray(base)
         if self.show_numbers and self.count:
             pen, size = ImageDraw.Draw(picture), max(12, min(base.shape[:2]) // 60)
@@ -1054,6 +1163,10 @@ def _switch(value):
     if word in ("off", "false", "no", "0"):
         return False
     raise ValueError("on or off, not %r" % (value,))
+
+
+def _only(value):
+    return "selected" if str(value).strip().casefold() == "selected" else _switch(value)
 
 
 def _marks(rows, count):

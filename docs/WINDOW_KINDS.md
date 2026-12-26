@@ -25,6 +25,17 @@
   `save` does, because only there the MCP server checks the folder.
 - **Drawings**: diagrams, charts, light paths and the colour bar all become one type, `fullseye.Drawing`.
 
+## Regions that overlap
+
+`fullseye.show([mask1, mask2, ...], kind="features")` takes masks or contours (N x 2, row and column) that may lie on top of each other; their numbers are
+their places in the list, from 1. A click means the smallest region at that place, the next click there the next larger one; with the same area the smaller number is
+first. The status line says which one it is, for example "Region 7 (1 of 3 here)". `windows()` gives `marked`: `labels` (selected), `by` (person or program)
+and `clicked` with all regions at that point. The commands `select 3,7`, `select + 9` and `only selected` do the same by words. After the person
+has selected something, `select` needs `anyway` at its end: ask first.
+
+A picture window is linked with the table when it shows the same file (`image=`), or when it is named with `source="window:NAME"`, and
+only while its picture has the size of the regions.
+
 ## Add a kind
 
 A kind is two modules. The first needs no Qt and makes a message out of the value; the second draws it.

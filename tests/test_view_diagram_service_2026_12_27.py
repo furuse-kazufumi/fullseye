@@ -45,7 +45,7 @@ def test_picture_and_diagram_take_turns_in_one_window():
     assert view.show(np.zeros((20, 30), np.uint8), window="both")
     assert view.show(demo.spi(), window="both")
     assert view.show(np.ones((20, 30), np.uint8), window="both")
-    with pytest.raises(ValueError, match="no commands of its own"):
+    with pytest.raises(ValueError, match="is no command here"):
         view.windows("do", "both", what="info")
 
 

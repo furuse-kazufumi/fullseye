@@ -1371,6 +1371,12 @@ def serve(endpoint):
                 source = fullseye_view.source_window(item["meta"].get("source"))
                 if source and hasattr(window.pane, "follow"):
                     window.pane.follow(getattr(conversation.find(source), "pane", None))
+                elif item["kind"] == "features" and item["meta"].get("image_path"):      # the window that shows the same file
+                    wanted = os.path.normcase(item["meta"]["image_path"])
+                    for other in conversation.windows.values():
+                        shown = getattr(getattr(other.pane, "canvas", None), "picture", None) if other is not window else None
+                        if shown is not None and os.path.normcase(str(getattr(shown, "meta", {}).get("path") or "")) == wanted:
+                            window.pane.follow(other.pane)
             except ValueError as exc:
                 job["remark"] = str(exc)
             self.waiting.append(job)

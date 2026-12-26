@@ -67,6 +67,12 @@ WORDS = {
     "fail": ("fail", "不合格", "不合格", "不合格", "불합격", "Ausschuss", "rejet"),
     "%s pass, %s fail": ("%s pass, %s fail", "合格 %s、不合格 %s", "合格 %s，不合格 %s", "合格 %s，不合格 %s", "합격 %s, 불합격 %s", "%s gut, %s Ausschuss",
                          "%s bons, %s rejetés"),
+    "Only selected regions": ("Only selected regions", "選んだ領域だけを表示", "只显示选中的区域", "只顯示選取的區域", "선택한 영역만 표시", "Nur ausgewählte Regionen",
+                              "Seulement les régions sélectionnées"),
+    "Region {number} ({place} of {all} here)": (
+        "Region {number} ({place} of {all} here)", "領域 {number}({all} つ中 {place} つ目)", "区域 {number}(此处 {all} 个中的第 {place} 个)",
+        "區域 {number}(此處 {all} 個中的第 {place} 個)", "영역 {number}({all}개 중 {place}번째)", "Region {number} ({place} von {all} hier)",
+        "Région {number} ({place} sur {all} ici)"),
     "%s selected": ("%s selected", "%s 個を選択", "已选 %s 个", "已選 %s 個", "%s개 선택", "%s gewählt", "%s sélectionnées"),
     "region": ("Region", "領域", "区域", "區域", "영역", "Region", "Région"),
     "no regions": ("There are no regions in this picture", "この画像に領域はありません", "此图像中没有区域", "此影像中沒有區域", "이 이미지에는 영역이 없습니다",
