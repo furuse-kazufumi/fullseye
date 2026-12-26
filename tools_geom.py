@@ -317,7 +317,11 @@ def distance_point_pluecker_line(point, pluecker):
 # ── 方向つき Hough 変換 ──────────────────────────────────────────────────────── #
 def hough_line_trans_dir(edge_mask, dir_row, dir_col, n_angle=180, n_rho=None):
     """勾配方向を使う方向つき Hough 直線変換(hough_line_trans_dir)。
-    edge_mask: bool 2D、dir_row/dir_col: 各エッジ点の勾配方向成分。"""
+    edge_mask: bool 2D、dir_row/dir_col: 各エッジ点の勾配方向成分。
+
+    票は **最も近い** 格子点に入る: 列 ``ai`` は角 ``ai / n_angle * pi``、行 ``ri`` は
+    ``rho = ri / (n_rho - 1) * 2 * rho_max - rho_max``(``rho_max`` = 画像の対角長)。
+    角は 180 度で 0 に戻り、そのとき rho の符号が変わる。"""
     m = np.asarray(edge_mask, bool)
     ys, xs = np.where(m)
     theta_g = np.arctan2(dir_row[m], dir_col[m])          # 勾配 = 法線方向
@@ -327,9 +331,12 @@ def hough_line_trans_dir(edge_mask, dir_row, dir_col, n_angle=180, n_rho=None):
     acc = np.zeros((nr, int(n_angle)))
     for y, x, tg in zip(ys, xs, theta_g):
         ang = tg % np.pi
-        ai = int(ang / np.pi * n_angle) % n_angle
+        # int() の切り捨てだと票が平均で半目盛り下に入り、読み出す側の式と食い違う
+        ai = int(np.rint(ang / np.pi * n_angle))
         rho = x * np.cos(ang) + y * np.sin(ang)
-        ri = int((rho + rho_max) / (2 * rho_max) * (nr - 1))
+        if ai >= n_angle:                                 # 180 度 = 0 度、法線の向きが逆になる
+            ai, rho = 0, -rho
+        ri = int(np.rint((rho + rho_max) / (2 * rho_max) * (nr - 1)))
         acc[ri, ai] += 1
     return acc
 

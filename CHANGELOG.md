@@ -36,6 +36,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `dm_locate`: the corners of a Data Matrix symbol moved outwards when the picture was blurred. The edges are measured at the steepest change now, with a filter that follows the blur. In a trial with 832 drawn symbols 767 instead of 719 were read.
 - `find_ncc_model(subpixel="interpolation")`: the position of a slanted pattern was up to 0.26 px off, because rows and columns were interpolated separately. A joint surface is fitted now.
 - Text of `ball_detect`: its `radius` is that of the pixels above the threshold, so it moves with the blur; the text says how to use it as a size.
+- `hough_line_trans_dir`: a vote goes to the nearest cell. It went to the cell below, on average half a cell off the angle and distance that the cell stands for.
 
 ### Defaults that changed since 1.3.4
 
@@ -71,6 +72,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `distance_cc_min_points`, two long straight contours 2 px apart with corner points 30 px apart | 30.07 px | 2 px |
 | `dm_locate`, corner error of a symbol with 6 px modules and 0.9 px blur | up to about 0.5 px | below 0.12 px |
 | `find_ncc_model(subpixel="interpolation")`, largest error for a slanted spot | 0.24 px | 0.06 px |
+| `hough_line_trans_dir`, votes more than half a cell from their line | 2137 of 3000 | 0 of 3000 |
 
 ## 1.3.4 — 2026-12-26
 
