@@ -135,11 +135,14 @@ def _plane_normal_norm(nrm, op):
 
 
 def edges_object_model_3d(points, k: int = 12, thresh: float = 0.08) -> np.ndarray:
-    """局所曲率が高い点=3D エッジを抽出(edges_object_model_3d)。近傍 PCA の平面性で判定。"""
+    """局所曲率が高い点=3D エッジを抽出(edges_object_model_3d)。近傍 PCA の平面性で判定。
+
+    点が ``k`` 個より少なければ全点を近傍に使う。3 点以下は必ず 1 つの平面に載るのでエッジ無し。"""
     from scipy.spatial import cKDTree
     p = _pts(points)
-    if len(p) <= k:
-        return p
+    if len(p) < 4:
+        return np.zeros((0, 3))
+    k = min(k, len(p))
     _, idx = cKDTree(p).query(p, k=k)
     # ★1.0 前の修正 2026-11-05 abs-floor: 以前は ``w[0] / (w.sum() + 1e-12)``。w は長さ² なので、座標 1e-6 の点群では
     #   床が本体と同じ桁になりエッジ点が 1 個も出なかった。床は座標の大きさ² に対する相対量。
@@ -379,11 +382,16 @@ def segment_object_model_3d(points, max_distance=0.1):
 
 
 def prepare_object_model_3d(points, k=8):
-    """法線推定つきモデル前処理(近傍 PCA、prepare_object_model_3d)。"""
+    """法線推定つきモデル前処理(近傍 PCA、prepare_object_model_3d)。
+
+    点が ``k`` 個より少なければ全点を近傍に使う。1〜2 点では法線が決まらないので ``ValueError``。"""
     from scipy.spatial import cKDTree
     p = _pts(points)
-    if len(p) < k:
-        return {"points": p, "normals": np.tile([0, 0, 1.0], (len(p), 1))}
+    if len(p) == 0:
+        return {"points": p, "normals": np.zeros((0, 3))}
+    if len(p) < 3:
+        raise ValueError("prepare_object_model_3d: a normal needs at least 3 points, got %d" % len(p))
+    k = min(k, len(p))
     _, idx = cKDTree(p).query(p, k=k)
     normals = np.zeros((len(p), 3))
     for i, nb in enumerate(idx):
