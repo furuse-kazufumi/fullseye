@@ -41,7 +41,19 @@ def test_smallest_sphere_of_many_points_on_a_sphere():
     assert o.smallest_sphere_object_model_3d(CUBE[:1])["radius"] == 0.0
 
 
-@pytest.mark.parametrize("f", [o.smallest_sphere_object_model_3d])
+def test_thinning_gives_the_cell_means_and_does_not_grow_with_the_cells():
+    p = np.random.default_rng(0).uniform(-20, 20, (3000, 3))
+    key = np.floor(p / 5.0).astype(int)
+    want = [p[(key == k).all(1)].mean(0) for k in np.unique(key, axis=0)]
+    assert np.allclose(o.simplify_object_model_3d(p, 5.0), want, rtol=0, atol=1e-12)
+    big = np.random.default_rng(0).uniform(0, 40, (200000, 3))
+    t = time.process_time()
+    assert len(o.simplify_object_model_3d(big, 1.0)) > 60000
+    assert time.process_time() - t < 10                                          # 40 s and more before
+    assert o.simplify_object_model_3d(np.zeros((0, 3))).shape == (0, 3)
+
+
+@pytest.mark.parametrize("f", [o.smallest_sphere_object_model_3d, o.simplify_object_model_3d])
 def test_nan_points_are_refused(f):
     p = ball(50)
     p[3, 1] = np.nan

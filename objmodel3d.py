@@ -283,15 +283,13 @@ def select_object_model_3d(points, axis=2, lo=-np.inf, hi=np.inf):
 
 def simplify_object_model_3d(points, voxel=0.05):
     """ボクセルグリッド平均で点群を簡約(simplify_object_model_3d)。"""
-    p = _pts(points)
+    if not float(voxel) > 0:
+        raise ValueError("simplify_object_model_3d: voxel must be greater than 0, got %r" % (voxel,))
+    p = _finite_pts(points, "simplify_object_model_3d")
     if len(p) == 0:
         return p
-    keys = np.floor(p / voxel).astype(np.int64)
-    _, idx, inv = np.unique(keys, axis=0, return_index=True, return_inverse=True)
-    out = np.zeros((len(idx), 3))
-    for k in range(len(idx)):
-        out[k] = p[inv == k].mean(0)
-    return out
+    from feat_fpfh import voxel_downsample
+    return voxel_downsample(p, voxel)
 
 
 def _hull_volume(p) -> float:
