@@ -797,7 +797,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             except ValueError as exc:
                 self.said.emit(str(exc))
                 return
-            self._later.start()
+            if not self._later.isActive():                       # started again by every movement, it would wait until the hand stops
+                self._later.start()
 
         def _redraw(self):
             if self.canvas.picture is not None:

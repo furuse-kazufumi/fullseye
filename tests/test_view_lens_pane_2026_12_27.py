@@ -10,7 +10,7 @@ import fullseye_view_lens_draw as draw
 import fullseye_view_lens_pane as panes
 import _lens_tables as T
 from fullseye_view_lens_model import LensModel, pack
-from _view_desk import empty_clipboard  # noqa: F401
+from _view_desk import empty_clipboard, until  # noqa: F401
 
 
 @pytest.fixture(scope="module")
@@ -192,9 +192,8 @@ def test_typing_into_the_table(pane, app):
     editor.selectAll()
     Test.keyClicks(editor, "23.5")
     Test.keyClick(editor, Qt.Key.Key_Return)
-    Test.qWait(20)
+    assert until(lambda: pane.table.cells.cell(index) == ("23.5", True, True))
     assert pane.model.now["system"]["surfaces"][0]["R"] == 23.5
-    assert pane.table.cells.cell(index) == ("23.5", True, True)
 
 
 def test_wrong_text_in_the_table_says_why(pane):

@@ -71,6 +71,9 @@ def test_drawings_of_all_kinds_are_one_type():
 
 
 def test_the_same_verbs_for_every_kind(desk, tmp_path):
+    from PIL import Image
+
+    import fullseye_view_colours as C
     cycles = fullseye.Cycles(limit="20ms")
     for at in range(30):
         cycles.tick(at * 10_000_000)
@@ -84,7 +87,16 @@ def test_the_same_verbs_for_every_kind(desk, tmp_path):
     for name in shown:
         view.windows("copy", name, what="picture")
         view.windows("save", name, path=str(tmp_path / (name + ".png")))
-        assert (tmp_path / (name + ".png")).stat().st_size > 100, name
+        with Image.open(tmp_path / (name + ".png")) as saved:
+            assert np.ptp(np.asarray(saved.convert("RGB"))) > 0, name                  # not empty; the size of the file says nothing
+    with Image.open(tmp_path / "a picture.png") as saved:        # the numbers, without the colours of the window
+        assert saved.mode == "L" and np.array_equal(np.asarray(saved), np.eye(40, dtype=np.uint8) * 255)
+    view.windows("save", "a picture", path=str(tmp_path / "a picture.shown.png"))
+    with Image.open(tmp_path / "a picture.shown.png") as saved:  # as shown: each pixel 6 x 6, the bar at the right
+        shown = np.asarray(saved)
+    assert shown.shape == (240, 240 + C.WIDTH, 3)
+    ends = np.round(C.table("viridis")[[0, -1]] * 255).astype(np.uint8)
+    assert np.array_equal(shown[3::6, 3:240:6], ends[np.eye(40, dtype=int)])
     assert "4" in str(len(view.windows()["windows"]))
     with pytest.raises(ValueError, match="no commands of its own"):
         view.windows("do", "words", what="state")

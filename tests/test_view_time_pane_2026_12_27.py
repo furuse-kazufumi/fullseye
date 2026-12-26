@@ -13,7 +13,7 @@ import fullseye_time as times
 import fullseye_time_pane
 import fullseye_time_widget as widget
 import studio_theme
-from _view_desk import desk, empty_clipboard  # noqa: F401
+from _view_desk import desk, empty_clipboard, until  # noqa: F401
 from _view_time import made
 
 
@@ -344,8 +344,7 @@ def test_long_work_runs_and_ends_with_its_program(row):
     assert "running 1:05" in row.text() and "step 2 of 4: median" in row.text() and "left" in row.text() and not row.isHidden()
     row.busy({"elapsed": 1.0, "step": "x"}, alive=lambda: False)
     assert "left" not in row.text()                              # not known: not said
-    QTest.qWait(1300)
-    assert row.isHidden()
+    assert until(row.isHidden)
 
 
 def test_status_text(app):

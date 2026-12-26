@@ -1,7 +1,7 @@
 """False colours: the numbers stay, the bar says which colour is which value, and what is outside is seen."""
 import numpy as np
 import pytest
-from _view_desk import ai, desk, empty_clipboard  # noqa: F401
+from _view_desk import ai, desk, empty_clipboard, until  # noqa: F401
 
 import fullseye_view as view
 import fullseye_view_colours as C
@@ -109,6 +109,17 @@ def pane(height):
     one.close()
 
 
+def test_the_picture_follows_while_the_strip_is_still_moving(pane):
+    """Movements that come faster than the timer must not put the drawing off until the hand stops."""
+    from PySide6.QtTest import QTest
+    seen = set()
+    for step in range(100):
+        pane._recolour(range=(0, 1.5 + step / 100))
+        QTest.qWait(4)
+        seen.add(id(pane.canvas.picture))
+    assert len(seen) > 5
+
+
 def test_the_strip_beside_the_picture(pane, height):
     from PySide6 import QtCore
     from PySide6.QtCore import Qt
@@ -120,11 +131,12 @@ def test_the_strip_beside_the_picture(pane, height):
     QTest.mousePress(strip, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
     QTest.mouseMove(strip, goal)
     QTest.mouseRelease(strip, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, goal)
-    QTest.qWait(60)
     how = pane.canvas.picture.meta["colours"]
     assert how["high"] == pytest.approx(1.5, abs=0.02) and how["low"] == 0
-    over = pane.canvas.picture.levels[0].pixelColor(0, 0)
-    assert np.allclose(over.getRgbF()[:3], C.outside("turbo")["over"], atol=0.01)
+
+    def over():                                                  # the picture follows the bar by a timer
+        return np.allclose(pane.canvas.picture.levels[0].pixelColor(0, 0).getRgbF()[:3], C.outside("turbo")["over"], atol=0.01)
+    assert until(over)
     assert pane.data()[0] is pane.canvas.picture.array and np.array_equal(pane.data()[0], height)
     QTest.mouseDClick(strip, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, goal)
     assert pane.canvas.picture.meta["colours"]["high"] == float(height.max())

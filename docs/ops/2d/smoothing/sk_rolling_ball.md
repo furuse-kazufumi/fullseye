@@ -5,7 +5,7 @@ category: smoothing
 in: image
 out: image
 gpu: あり(sk_rolling_ball)
-examples: [gallery2d_smoothing_rank, poc_weld_radiograph_porosity]
+examples: [gallery2d_smoothing_rank, poc_ai_built_inspection_scored, poc_weld_radiograph_porosity]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.5  # fullseye lib version this note was generated for
@@ -62,6 +62,7 @@ sk_rolling_ball 0.35 0.50
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
 - [gallery2d_smoothing_rank](../../../../examples/gallery2d_smoothing_rank.py) — `py -3.11 examples/gallery2d_smoothing_rank.py`
+- [poc_ai_built_inspection_scored](../../../../examples/poc_ai_built_inspection_scored.py) — `py -3.11 examples/poc_ai_built_inspection_scored.py`
 - [poc_weld_radiograph_porosity](../../../../examples/poc_weld_radiograph_porosity.py) — `py -3.11 examples/poc_weld_radiograph_porosity.py`
 
 ## 型が繋がる次の op(`image` を入力に取れる)
