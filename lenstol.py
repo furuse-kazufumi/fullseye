@@ -281,7 +281,8 @@ def _apply_row(system, row, value):
         elif kind == "irregularity_fringes":
             # Full surface support lives in raytrace's anisotropic sag extension.
             q = list(s.get("zernike_sag", (0.0, 0.0)))
-            q[0] += value * system["wavelength_um"] * 1e-3 / 2.0
+            # a0 (x^2 - y^2) runs from -a0 to +a0: half of the peak-to-valley sag, which is lambda/2 per fringe
+            q[0] += value * system["wavelength_um"] * 1e-3 / 4.0
             s["zernike_sag"] = tuple(q)
     return _rebuild(system, surf)
 

@@ -94,7 +94,7 @@ def test_wedge_thin_prism_closed_form_and_broken_probe():
 
 
 def test_irregularity_real_ray_opd_matches_zernike_closed_form():
-    # Convention: one fringe = lambda/2 sag PV coefficient; RMS(x²-y²)=1/sqrt(6).
+    # One fringe = lambda/2 of peak-to-valley sag; a0 (x²-y²) spans 2 a0, so a0 = lambda/4. RMS(x²-y²)=1/sqrt(6).
     s = RT.lens_system([{"R": math.inf, "t": 3.0, "n": 1.5, "ap": 5.0},
                         {"R": math.inf, "t": 20.0, "n": 1.0, "ap": 5.0},
                         {"f": 50.0, "t": 50.0, "n": 1.0, "ap": 5.0}], image_mm=50.0)
@@ -106,7 +106,7 @@ def test_irregularity_real_ray_opd_matches_zernike_closed_form():
     valid = a[3] & b[3]
     assert int(valid.sum()) > 12000
     actual = float(np.std(b[2][valid] - a[2][valid]))
-    closed = (1.5 - 1.0) / (2.0 * math.sqrt(6.0))
+    closed = (1.5 - 1.0) / (4.0 * math.sqrt(6.0))
     assert actual == pytest.approx(closed, rel=0.02)
     assert actual != pytest.approx((1.5 - 1.0) / 2.0, rel=0.02)
 
