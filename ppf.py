@@ -44,6 +44,15 @@ _ACCUMULATOR_PEAK_MULTIPLIER = 8
 _DEFAULT_INLIER_DISTANCE_STEPS = 2.0
 _VOTE_POINTS = 1000         # find_surface_pose: 点がこれより多い側は、投票の前に間引く
 _VOTE_POINTS_KEPT = 500     # 間引いた後のモデルの点の下限(薄い形で点が足りなくならないように)
+_MAX_REFS = 700             # 投票の基準にする場面の点の上限
+_PARTNERS = 300             # 基準の点 1 つが組む相手の点の上限
+_PEAKS_PER_REF = 2          # 基準の点 1 つから取る候補の数
+_KEEP = 40                  # 粗い採点の後で詰める、互いに違う候補の数
+_SCORE_POWERS = (0.2, 0.0, 5.0)       # 見えている割合・向こう側が見えている割合・面の続きの割合の重み(視点なし)
+_SCORE_POWERS_VIEW = (0.1, 1.5, 8.0)  # 同じ(視点あり)
+_EXPLAINED_POWER = 0.3      # 順位に入れる、説明できた場面の点の多さの重み
+_FOUND_SCORE = 0.88          # これ以上の点数を「見つかった」とする(視点なし)
+_FOUND_SCORE_VIEW = 0.82     # 同じ(視点あり)
 _REFINE_POINTS = 2000       # 最後の ICP に使うモデルの点の上限
 
 
@@ -567,6 +576,9 @@ def _accumulator_local_peaks(accumulator, maximum: int):
     indices = np.argwhere(peaks)
     if not len(indices):
         return []
+    if len(indices) > maximum:                    # 上位に入り得る物だけを並べ替える(答えは同じ)
+        height = accumulator[peaks]
+        indices = indices[height >= np.partition(height, len(height) - maximum)[len(height) - maximum]]
     ranked = sorted(((int(accumulator[model_index, angle_bin]), int(model_index), int(angle_bin))
                      for model_index, angle_bin in indices),
                     key=lambda item: (-item[0], item[1], item[2]))
@@ -574,14 +586,18 @@ def _accumulator_local_peaks(accumulator, maximum: int):
 
 
 def _vote_hypotheses(S, SN, refs, tree, diameter, model, dist_step, ab, M, two_pi, sgn,
-                     peaks_per_accumulator=1):
+                     peaks_per_accumulator=1, partners=None):
     """PPF voting for every reference point; returns ranked local accumulator peaks."""
     hypotheses = []
+    # partners: 1 点が組む相手の数の上限。点の細かい場面で時間が点の数の 2 乗で伸びないように、決まった抽選で選ぶ
+    lot = None if partners is None else np.random.default_rng(0).permutation(len(S))
     for r in refs:
         Ts = _align_to_x(S[r], SN[r])
         neighbours = np.asarray(tree.query_ball_point(S[r], r=diameter,
                                                       return_sorted=True), dtype=np.int64)
         neighbours = neighbours[neighbours != r]
+        if partners is not None and len(neighbours) > partners:
+            neighbours = np.sort(neighbours[np.argpartition(lot[neighbours], partners)[:partners]])
         d = S[neighbours] - S[r]
         dn = np.linalg.norm(d, axis=1)
         keep = dn >= 1e-9
@@ -672,9 +688,351 @@ def _match_dense(model_points, scene_points, model_normals, scene_normals, dist_
     return out
 
 
+def _light_table(table, cap):
+    """``cap`` 個より多くの点対が入ったバケットを外した表。
+
+    同じ平面の上の点対は、床でも箱の面でも同じ鍵に集まる。姿勢を決める力がほとんど無いのに票の
+    大半を占め、時間のほとんどを使う。全部が外れる形(平らな板など)では元の表を返す。
+    """
+    counts = np.diff(table.offsets)
+    keep = counts <= cap
+    if not np.any(keep) or counts[keep].sum() < 0.05 * counts.sum():
+        return table
+    return _PPFTable(table.keys[keep], np.r_[0, np.cumsum(counts[keep])].astype(np.int64),
+                     table.model_indices[np.repeat(keep, counts)], table.alphas[np.repeat(keep, counts)])
+
+
+def _outward_model_normals(P, k_normals):
+    """物の全周の点群の法線を、外から見える向きで外向きにそろえる。
+
+    隣へ伝えて符号を決める方法は、薄い板や角で物の一部が裏返る事がある。いろいろな向きから見て、
+    手前に見える点の法線は見ている側を向く、という決まりで多数決を取る。
+    """
+    from normals_orient import estimate_oriented_normals
+    N = estimate_oriented_normals(P, k=k_normals)
+    ok = np.isfinite(N).all(axis=1)
+    if np.count_nonzero(ok) < 50:
+        return N
+    k = np.arange(60) + 0.5
+    z, a = 1.0 - 2.0 * k / 60.0, np.pi * (1.0 + math.sqrt(5.0)) * k
+    views = np.stack([np.sqrt(1.0 - z * z) * np.cos(a), np.sqrt(1.0 - z * z) * np.sin(a), z], axis=1)
+    size = _invariant_diameter(P)
+    if not size > 0:
+        return N
+    from scipy.spatial import cKDTree
+    cell = 3.0 * float(np.median(cKDTree(P).query(P, k=2)[0][:, 1]))
+    if not cell > 0:
+        return N
+    vote = np.zeros(len(P))
+    for v in views:
+        e = np.cross(v, [1.0, 0.0, 0.0] if abs(v[0]) < 0.8 else [0.0, 1.0, 0.0])
+        e /= np.linalg.norm(e)
+        q = np.floor(np.stack([P @ e, P @ np.cross(v, e)], axis=1) / cell).astype(np.int64)
+        q -= q.min(axis=0)
+        flat = q[:, 0] * (q[:, 1].max() + 1) + q[:, 1]
+        depth = P @ v
+        top = np.full(int(flat.max()) + 1, -np.inf)
+        np.maximum.at(top, flat, depth)
+        c = N @ v
+        vote += np.where((top[flat] - depth < 0.5 * cell) & (np.abs(c) > 0.5), c, 0.0)
+    flip = vote < 0.0
+    N[flip] = -N[flip]
+    return N
+
+
+class _PoseCheck:
+    """姿勢の候補を、片側しか見えない場面でも公平に詰めて採点する。
+
+    対応は **場面の点 → モデル** の向きに取る。場面に見えている点には必ずモデルの面があるが、逆は成り立たない
+    (裏側や隠れた所のモデルの点には相手が無く、近くの別の点へ引かれて姿勢がずれる)。
+    """
+
+    def __init__(self, M, MN, S, SN, step, diameter, viewpoint, signed):
+        from scipy.spatial import cKDTree
+        self.M, self.MN, self.S, self.SN = M, MN, S, SN
+        self.step, self.diameter, self.view, self.signed = step, diameter, viewpoint, signed
+        self.model_tree, self.scene_tree = cKDTree(M), cKDTree(S)
+        self.face_tree = cKDTree(np.concatenate([M, 4.0 * step * MN], axis=1))
+        self.centre = 0.5 * (M.min(axis=0) + M.max(axis=0))
+        self.radius = float(np.linalg.norm(M - self.centre, axis=1).max())
+        spacing = np.median(self.model_tree.query(M, k=2)[0][:, 1]) if len(M) > 1 else 0.0
+        self.reach = max(1.5 * step, 3.0 * float(spacing))      # 面に沿った向きに許す、相手の点までの距離
+        if viewpoint is not None:
+            ray = S - viewpoint
+            self.range = np.maximum(np.linalg.norm(ray, axis=1), 1e-12)
+            self.ray_tree = cKDTree(ray / self.range[:, None])
+            some = np.random.default_rng(0).choice(len(S), min(len(S), 2000), replace=False)
+            self.ray_gap = 2.5 * float(np.median(self.ray_tree.query((ray / self.range[:, None])[some], k=2)[0][:, 1]))
+
+    def near(self, R, t, margin=0.0):
+        """モデルを囲む球に入る場面の点を、モデルの座標で返す。"""
+        idx = self.scene_tree.query_ball_point(R @ self.centre + t, self.radius + margin)
+        idx = np.asarray(idx, dtype=np.int64)
+        return (self.S[idx] - t) @ R, self.SN[idx] @ R
+
+    def agree(self, a, b, limit, among=None):
+        """法線がそろう点。場面の法線の符号が決まらない時は、``among`` の中で多い側の符号に合わせる。"""
+        c = (a * b).sum(axis=1)
+        if not self.signed:
+            strong = c if among is None else c[among]
+            if np.count_nonzero(strong < -limit) > np.count_nonzero(strong > limit):
+                c = -c
+        return c > limit
+
+    def refine(self, R, t, gates, rounds):
+        """場面の点をモデルの面へ寄せる ICP。離れた点と、法線の合わない点は使わない。"""
+        P, N = self.near(R, t, gates[0])
+        if len(P) < 6:
+            return R, t
+        Ri, ti = np.eye(3), np.zeros(3)                       # モデルの座標で、場面の点を動かす分
+        for gate in gates:
+            for _ in range(rounds):
+                X, XN = P @ Ri.T + ti, N @ Ri.T
+                d, j = self.model_tree.query(X, distance_upper_bound=gate + self.reach)
+                ok = np.flatnonzero(np.isfinite(d))
+                Q, QN = self.M[j[ok]], self.MN[j[ok]]
+                off = ((X[ok] - Q) * QN).sum(axis=1)
+                use = (np.abs(off) < gate) & self.agree(XN[ok], QN, 0.7, np.abs(off) < gate)
+                if np.count_nonzero(use) < 6:
+                    break
+                x, n, r = X[ok][use], QN[use], off[use]
+                w = (1.0 - (r / gate) ** 2) ** 2
+                c = x.mean(axis=0)
+                A = np.concatenate([np.cross(x - c, n) / self.radius, n], axis=1)
+                H = (A * w[:, None]).T @ A
+                H[np.diag_indices(6)] += 1e-3 * np.trace(H) / 6.0  # 面だけで決まらない向き(円柱の軸回り)は動かさない
+                s = -np.linalg.solve(H, A.T @ (w * r))
+                turn = s[:3] / self.radius
+                angle = float(np.linalg.norm(turn))
+                k = turn / max(angle, 1e-15)
+                K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+                dR = np.eye(3) + math.sin(angle) * K + (1.0 - math.cos(angle)) * K @ K
+                Ri, ti = dR @ Ri, dR @ (ti - c) + c + s[3:]
+                if angle * self.radius + np.linalg.norm(s[3:]) < 1e-3 * self.step:
+                    break
+        U, _, Vt = np.linalg.svd(Ri)
+        Ri = U @ Vt
+        # モデルの座標での x' = Ri x + ti を、モデル → 場面の姿勢に直す
+        Rn = R @ Ri.T
+        return Rn, t - Rn @ ti
+
+    def score(self, R, t, tol, rows=None):
+        """(点数, 見えるはずの所のうち見えている割合, 合った場面の点の数, 食い違いの割合)。"""
+        seen, against, buried, n_on = self.parts(R, t, tol, rows)
+        a, b, c = _SCORE_POWERS if self.view is None else _SCORE_POWERS_VIEW
+        # 1 方向から見える面は多くても全体の半分ほど。順位を決められるよう、ここでは 1 で頭打ちにしない
+        full = 2.0 * seen if self.view is None else seen
+        return full ** a * (1.0 - against) ** b * (1.0 - buried) ** c, seen, n_on, max(against, buried)
+
+    def parts(self, R, t, tol, rows=None):
+        """(見えている割合, 物の向こうが見えている割合, 面の続き・埋まりの割合, 合った場面の点の数)。"""
+        P, N = self.near(R, t, self.reach + 2.0 * self.step)
+        if len(P) == 0:
+            return 0.0, 0.0, 0.0, 0
+        d, j = self.model_tree.query(P)
+        off = ((P - self.M[j]) * self.MN[j]).sum(axis=1)
+        flat = np.abs(off) < tol
+        # 視点が無いと、場面の法線は物の一部(細い突起など)だけ裏返る事がある。合った点は符号を問わずに数える
+        c = (N * self.MN[j]).sum(axis=1)
+        on = flat & (d < self.reach) & ((c if self.signed else np.abs(c)) > 0.7)
+        # モデルの縁を越えて同じ面が続いている: 床や大きな面に、物の平らな面を重ねただけの姿勢
+        # (縁の点の法線は 2 つの面の間でなまるので、位置と法線の両方が近いモデルの点と比べる)
+        rest = np.flatnonzero(~on)
+        turn = 1.0 if self.signed or (N[on] * self.MN[j[on]]).sum() >= 0.0 else -1.0
+        side = self.face_tree.query(np.concatenate([P[rest], 4.0 * self.step * turn * N[rest]], axis=1))[1]
+        gap = P[rest] - self.M[side]
+        lift = (gap * turn * N[rest]).sum(axis=1)
+        along = np.linalg.norm(gap - lift[:, None] * turn * N[rest], axis=1)
+        beyond = ((np.abs(lift) < tol) & ((turn * N[rest] * self.MN[side]).sum(axis=1) > 0.9)
+                  & (along >= self.reach) & (along < self.reach + 2.0 * self.step))
+        # 見えている面の点がモデルの中身に埋まる事は無い(法線が最寄りの向きとそろう点だけを数える)
+        inside = (off < -2.0 * tol) & (-off > 0.8 * d)
+        n_on = int(np.count_nonzero(on))
+        if n_on < 6:
+            return 0.0, 0.0, 0.0, n_on
+        against_on = np.count_nonzero(inside) + np.count_nonzero(beyond)
+        buried = float(against_on) / (n_on + against_on)
+        M, MN = (self.M, self.MN) if rows is None else (self.M[rows], self.MN[rows])
+        X, XN = M @ R.T + t, MN @ R.T
+        if self.view is None:
+            ds, js = self.scene_tree.query(X)
+            hit = (np.abs(((X - self.S[js]) * XN).sum(axis=1)) < tol) & (ds < self.scene_reach()) & (np.abs((self.SN[js] * XN).sum(axis=1)) > 0.7)
+            return float(hit.mean()), 0.0, buried, n_on
+        ray = X - self.view
+        depth = np.maximum(np.linalg.norm(ray, axis=1), 1e-12)
+        u = ray / depth[:, None]
+        facing = -(u * XN).sum(axis=1) > 0.15
+        # 自分の手前の面に隠れる所を外す: 視線の向きで近い自分の点が、ずっと手前にある
+        from scipy.spatial import cKDTree
+        width = 0.6 * self.reach / float(np.median(depth))
+        if np.count_nonzero(facing) < 3:
+            return 0.0, 0.0, buried, n_on
+        front = np.flatnonzero(facing)
+        gap, who = cKDTree(u[front]).query(u[front], k=min(8, len(front)), distance_upper_bound=width)
+        near = np.where(np.isfinite(gap), np.r_[depth[front], np.inf][np.minimum(who, len(front))], np.inf).min(axis=1)
+        front = front[depth[front] - near < 1.5 * self.reach]
+        g, k = self.ray_tree.query(u[front])
+        slope = np.clip(-(u[front] * XN[front]).sum(axis=1), 0.15, 1.0)
+        diff = (self.range[k] - depth[front]) * slope          # 面に垂直な向きのずれに直す
+        seen = g < max(self.ray_gap, width)
+        match = seen & (np.abs(diff) < 2.0 * tol)
+        through = seen & (diff > 3.0 * tol)                     # 物があるはずの所の向こう側が見えている
+        blank = ~seen                                         # 何も返っていない(吸う面・板で消した所もある)
+        total = float(len(front))
+        bad = (np.count_nonzero(through) + 0.2 * np.count_nonzero(blank)) / total
+        good = np.count_nonzero(match) / total
+        against = bad / max(bad + good, 1e-12)
+        return float(good), float(against), buried, n_on
+
+    def scene_reach(self):
+        if not hasattr(self, "_scene_reach"):
+            some = np.random.default_rng(0).choice(len(self.S), min(len(self.S), 2000), replace=False)
+            self._scene_reach = max(self.reach, 2.0 * float(np.median(self.scene_tree.query(self.S[some], k=2)[0][:, 1])))
+        return self._scene_reach
+
+
+def _match_partial(model_points, scene_points, model_normals, scene_normals, dist_step, angle_bins,
+                   k_normals, viewpoint=None, ref_fraction=0.3, topk=5, seed=0, start=None, debug=None):
+    """:func:`find_surface_pose` の中身。投票 → 全候補の粗い採点 → 上位を詰める → 見える所だけで採点。
+
+    ``start`` は先に求めてある答え(:func:`surface_match` の dict)。十分に合っていればそのまま返す。"""
+    from normals_orient import estimate_oriented_normals
+    from pointcloud import estimate_normals
+    from scipy.spatial import cKDTree
+
+    if viewpoint is not None:
+        viewpoint = np.asarray(viewpoint, np.float64)
+        if viewpoint.shape != (3,) or not np.isfinite(viewpoint).all():
+            raise ValueError("viewpoint must be 3 finite numbers: the camera centre in scene coordinates")
+    fraction, topk = float(ref_fraction), max(1, int(topk))
+    clouds = []
+    for name, points, normals, view in (("points", model_points, model_normals, None),
+                                        ("scene_points", scene_points, scene_normals, viewpoint)):
+        P = np.asarray(points, np.float64)
+        if P.ndim != 2 or P.shape[1] != 3:
+            raise ValueError("%s must be (N, 3)" % name)
+        if not np.isfinite(P).all():
+            raise ValueError("%s must contain only finite values" % name)
+        if normals is not None:
+            N = np.asarray(normals, np.float64)
+        elif view is not None:
+            N = estimate_normals(P, k=k_normals, viewpoint=view)
+        else:
+            N = (_outward_model_normals if name == "points" else estimate_oriented_normals)(P, k_normals)
+        clouds.append(_drop_undefined_ppf_normals(P, N, name + " normals"))
+    (M, MN, model_dropped), (S, SN, scene_dropped) = clouds
+    diameter = _invariant_diameter(M)
+    step = diameter / 20.0 if dist_step is None else dist_step
+    if not (np.isfinite(step) and step > 0):
+        raise ValueError("dist_step must be a positive finite number")
+    step = float(step)
+    signed = scene_normals is not None or viewpoint is not None
+    limit = _FOUND_SCORE if viewpoint is None else _FOUND_SCORE_VIEW
+    check = _PoseCheck(M, MN, S, SN, step, diameter, viewpoint, signed)
+    if start is not None:
+        s = check.score(start["R"], start["t"], 0.3 * step)
+        if s[0] >= limit and s[2] >= 30:
+            return {**start, "found": True, "score": float(min(s[0], 1.0)), "visible_fraction": float(s[1]), "reason": ""}
+    cell, few_m = step, (M, MN)
+    if len(M) > _VOTE_POINTS_KEPT:
+        for _ in range(12):
+            few_m = _thin_with_normals(M, MN, cell)
+            if len(few_m[0]) >= _VOTE_POINTS_KEPT:
+                break
+            cell *= 0.8
+        else:
+            few_m = (M, MN)
+    few_s = _thin_with_normals(S, SN, cell) if len(S) > _VOTE_POINTS_KEPT else (S, SN)
+    model = ppf_model(few_m[0], few_m[1], dist_step=step, angle_bins=angle_bins, k_normals=k_normals)
+    voting = {**model, "table": _light_table(model["table"], 2 * len(few_m[0]))}
+    out = {"R": np.eye(3), "t": np.zeros(3), "rmse": float("inf"), "votes": 0.0, "inlier_fraction": 0.0,
+           "dropped_model_normal_rows": model_dropped, "dropped_scene_normal_rows": scene_dropped,
+           "found": False, "score": 0.0, "visible_fraction": 0.0, "reason": "no votes"}
+    P, N = few_s
+    count = max(1, min(int(round(fraction * len(P))), _MAX_REFS if signed else _MAX_REFS // 2))
+    refs = np.random.default_rng(seed).choice(len(P), min(count, len(P)), replace=False)
+    tree = cKDTree(P)
+    found = []
+    for sign in ((1.0,) if signed else (1.0, -1.0)):
+        found.extend(_vote_hypotheses(P, sign * N, refs, tree, model["diameter"], voting, step, int(angle_bins),
+                                      len(few_m[0]), 2.0 * np.pi, sign, _PEAKS_PER_REF, _PARTNERS))
+    if not found:
+        return out
+    # 粗い採点は候補の全部に: 票の順位は床や大きな面で入れ替わるので、上位だけに絞らない
+    votes = np.array([h[0] for h in found])
+    Rs, ts = np.stack([h[1] for h in found]), np.stack([h[2] for h in found])
+    pick = np.random.default_rng(1).choice(len(few_m[0]), min(len(few_m[0]), 150), replace=False)
+    X = np.einsum("hij,nj->hni", Rs, few_m[0][pick]) + ts[:, None]
+    XN = np.einsum("hij,nj->hni", Rs, few_m[1][pick])
+    d, j = tree.query(X.reshape(-1, 3))
+    c = (N[j] * XN.reshape(-1, 3)).sum(axis=1)
+    hit = ((d < 2.0 * step) & ((c if signed else np.abs(c)) > 0.8)).reshape(len(found), -1)
+    if viewpoint is None:
+        coarse = hit.mean(axis=1)
+    else:
+        w = viewpoint - X
+        w = (w * XN).sum(axis=2) > 0.0
+        coarse = (hit & w).sum(axis=1) / np.maximum(w.sum(axis=1), 10)
+    order = np.lexsort((-votes, -coarse))
+    # 同じ姿勢の候補をまとめ、違う物を _KEEP 個まで残す
+    probe = few_m[0][pick[:12]]
+    moved = np.einsum("hij,nj->hni", Rs, probe) + ts[:, None]
+    kept = []
+    for h in order:
+        if all(np.linalg.norm(moved[h] - moved[k], axis=1).mean() > 2.0 * step for k in kept):
+            kept.append(h)
+            if len(kept) >= max(3 * _KEEP, topk):
+                break
+    rows = np.random.default_rng(2).choice(len(M), min(len(M), 600), replace=False)
+    small = _PoseCheck(M, MN, P, N, step, diameter, viewpoint, signed)
+    # 詰める前に、床や大きな面に重なっただけの候補を落とす(ずれを見込んで甘い幅で見る)
+    first = np.array([small.score(Rs[h], ts[h], step, rows[:200])[0] for h in kept])
+    kept = [kept[k] for k in np.argsort(-first, kind="stable")[:max(_KEEP, topk)]]
+    trial = []
+    for h in kept:
+        R, t = small.refine(Rs[h], ts[h], (2.0 * step, step), 6)
+        trial.append((small.score(R, t, 0.5 * step, rows)[0], R, t, votes[h]))
+    trial.sort(key=lambda q: -q[0])
+    last, spots = [], []
+    for _s, R, t, v in trial:
+        spot = probe @ R.T + t                              # 詰めた結果が同じ姿勢になった候補は 1 つだけ
+        if any(np.linalg.norm(spot - q, axis=1).mean() < 0.5 * step for q in spots):
+            continue
+        spots.append(spot)
+        if len(spots) > 3 * topk:
+            break
+        R, t = check.refine(R, t, (step, 0.5 * step, 0.25 * step), 8)
+        last.append((check.score(R, t, 0.3 * step), R, t, v))
+    if start is not None and np.isfinite(start["rmse"]):
+        last.append((check.score(start["R"], start["t"], 0.3 * step), start["R"], start["t"], start["votes"]))
+    # 順位には、説明できた場面の点の多さも入れる: 物の一部(ピンなど)が合っていない姿勢は、
+    # 見える割合ではほとんど負けないが、場面の点が余る
+    most = max(max(q[0][2] for q in last), 1)
+    best = max(last, key=lambda q: q[0][0] * (q[0][2] / most) ** _EXPLAINED_POWER)
+    if debug is not None:
+        debug.update(Rs=Rs, ts=ts, order=order, kept=kept, trial=trial, check=check, last=last)
+    (score, share, n_on, against), R, t, v = best
+    some = M if len(M) <= _REFINE_POINTS else M[np.random.default_rng(0).choice(len(M), _REFINE_POINTS, replace=False)]
+    d = np.sort(check.scene_tree.query(some @ R.T + t)[0])
+    if n_on < 30:
+        reason = "too few scene points on the model (%d)" % n_on
+    elif score < limit:
+        a, _b, _c = _SCORE_POWERS if viewpoint is None else _SCORE_POWERS_VIEW
+        alone = (2.0 * share if viewpoint is None else share) ** a      # 食い違いが無かった時の点数
+        reason = ("the scene contradicts the pose (%.0f %% of the evidence)" % (100 * against) if score < 0.95 * alone
+                  else "too little of the model is seen (%.0f %%)" % (100 * share))
+    else:
+        reason = ""
+    keep = max(1, int(round(0.8 * len(d))))                  # icp(trim=0.2) と同じ数え方
+    out.update(R=R, t=t, rmse=float(np.sqrt(np.mean(d[:keep] ** 2))), votes=float(v),
+               inlier_fraction=float((d <= 2.0 * step).mean()), score=float(min(score, 1.0)),
+               visible_fraction=float(share), found=not reason, reason=reason)
+    return out
+
+
 def find_surface_pose(model_points, scene_points, model_normals=None,
                       scene_normals=None, dist_step: float = None,
-                      angle_bins: int = 30, k_normals: int = 16, **kw) -> dict:
+                      angle_bins: int = 30, k_normals: int = 16, viewpoint=None, **kw) -> dict:
     """既知の物体(モデル点群)が場面の点群のどこにあるかを、点対特徴(PPF)の投票と ICP で求める(``pose``)。
 
     HALCON ``find_surface_model`` にあたる初期値の要らない 6-DoF 照合(Drost et al., CVPR 2010):
@@ -687,6 +1045,22 @@ def find_surface_pose(model_points, scene_points, model_normals=None,
     ``dist_step`` の既定はモデルの直径の 1/20、``angle_bins`` は角度の分割数。
     ``refine=True`` の RMSE は trimmed ICP 残差、``refine=False`` は投票姿勢から
     測ったモデル全点の最近傍 RMSE で、定義が異なるため同じ閾値で比較しない。
+
+    片側しか見えない場面: カメラで写した点群では、物の裏側と隠れた所の点が無い。**カメラの位置が
+    分かる時は ``viewpoint``** (場面の座標で 3 つの数。カメラ座標の点群なら ``(0, 0, 0)``)**を渡す**。
+    法線をカメラの側にそろえ、見えるはずの所だけで採点し、物があるはずの所の向こう側が見えている姿勢を
+    落とす。渡さなくても動くが、当たりは減る。
+
+    答えには次の 4 つも入る。物が無い場面でも ``R`` と ``t`` は一番ましな姿勢なので、**使う前に
+    ``found`` を見る**こと。
+
+    - ``found``: 見つかったと言えるか。``False`` の時は ``reason`` に理由(英語の短い文)
+    - ``score``: 0〜1 の点数。確率ではない
+    - ``visible_fraction``: その姿勢で場面の点と合った所の割合。``viewpoint`` を渡した時はカメラから
+      見えるはずの面のうち、渡さない時はモデルの全部の点のうち(片側だけなら多くて半分ほど)
+
+    ``found`` は間違う事がある: 同じ太さの円柱や同じ大きさの箱など、見える所がよく似た別の物は
+    見分けられない。``refine=False`` では 4 つとも入らない(投票だけの前からの答え)。
 
     ★回転対称な物体(球・円柱・平板)は姿勢が一意に決まらない —— 対称の分だけ別の答えが
     同じ票を取る。照合が外れたとき(仮説が 1 つも立たない)は ``rmse`` が inf、``votes`` が 0。
@@ -707,6 +1081,14 @@ def find_surface_pose(model_points, scene_points, model_normals=None,
         raise ValueError("find_surface_pose: model_points is empty — pass at least 5 (x, y, z) points")
     if np.asarray(scene_points).size == 0:
         raise ValueError("find_surface_pose: scene_points is empty — pass the scene cloud")
+    if kw.pop("refine", True):
+        if viewpoint is None and max(len(model_points), len(scene_points)) <= _VOTE_POINTS:
+            kw["start"] = surface_match(
+                ppf_model(model_points, model_normals, dist_step=dist_step, angle_bins=angle_bins, k_normals=k_normals),
+                scene_points, scene_normals, k_normals=k_normals, **kw)
+        return _match_partial(model_points, scene_points, model_normals, scene_normals, dist_step,
+                              angle_bins, k_normals, viewpoint=viewpoint, **kw)
+    kw["refine"] = False
     if max(len(model_points), len(scene_points)) > _VOTE_POINTS:
         return _match_dense(model_points, scene_points, model_normals, scene_normals, dist_step,
                             angle_bins, k_normals, **kw)
