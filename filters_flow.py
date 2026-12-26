@@ -6,6 +6,8 @@ image = 2D float64。
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 
@@ -13,8 +15,56 @@ def _img(a):
     return np.asarray(a, dtype=np.float64)
 
 
-def _hs_iterate(im1, im2, u, v, alpha, iterations):
-    """1 スケールの Horn-Schunck 反復(u,v は初期流れ、warp 済み残差に対して更新)。"""
+def _hs_finish(Ix, Iy, It, du, dv, alpha, tol, max_iterations):
+    """Horn-Schunck の反復の**行き着く先**を共役勾配法で求める(同じ方程式、同じ解)。
+
+    反復の不動点は (α²(1 − K) + g gᵀ) d = −g It(K = 近傍平均、g = (Ix, Iy))で、左辺は対称・半正定値。
+    前処理 (α² + g gᵀ)⁻¹ を掛けた残差は反復 1 回の更新量そのものなので、停止の基準は反復と同じ単位(画素)。
+    反復は 1 回で隣の画素までしか伝わらないが、共役勾配法は同じ手間でずっと速く届く。
+    """
+    from scipy.ndimage import correlate1d
+    a2 = float(alpha) ** 2
+    den = a2 + Ix ** 2 + Iy ** 2
+    tap = np.array([1.0, 2.0, 1.0])
+
+    def apply(p, q):
+        g = Ix * p + Iy * q
+        out = []
+        for w, d in ((p, Ix), (q, Iy)):
+            k = correlate1d(correlate1d(w, tap, axis=0, mode="nearest"), tap, axis=1, mode="nearest")
+            out.append(a2 * (w - (k - 4.0 * w) / 12.0) + d * g)
+        return out
+
+    def precondition(p, q):
+        g = (Ix * p + Iy * q) / den
+        return (p - Ix * g) / a2, (q - Iy * g) / a2
+
+    au, av = apply(du, dv)
+    ru, rv = -Ix * It - au, -Iy * It - av
+    zu, zv = precondition(ru, rv)
+    pu, pv = zu, zv
+    rz = float((ru * zu).sum() + (rv * zv).sum())
+    for _ in range(int(max_iterations)):
+        if max(np.abs(zu).max(), np.abs(zv).max()) < tol:
+            return du, dv, True
+        au, av = apply(pu, pv)
+        step = rz / float((pu * au).sum() + (pv * av).sum())
+        du = du + step * pu
+        dv = dv + step * pv
+        ru = ru - step * au
+        rv = rv - step * av
+        zu, zv = precondition(ru, rv)
+        rz, old = float((ru * zu).sum() + (rv * zv).sum()), rz
+        pu = zu + (rz / old) * pu
+        pv = zv + (rz / old) * pv
+    return du, dv, False
+
+
+def _hs_iterate(im1, im2, u, v, alpha, iterations, tol=None, max_iterations=0):
+    """1 スケールの Horn-Schunck 反復(u,v は初期流れ、warp 済み残差に対して更新)。
+
+    ``iterations`` 回で更新量が ``tol`` 画素を下回らなければ :func:`_hs_finish` で解き切る
+    (``tol=None`` なら打ち切り)。返り値の 3 つ目は収束したか。"""
     from scipy.ndimage import convolve, map_coordinates
     rr, cc = np.mgrid[0:im1.shape[0], 0:im1.shape[1]].astype(float)
     warped = map_coordinates(im2, [rr + v, cc + u], order=1, mode="reflect")
@@ -26,14 +76,26 @@ def _hs_iterate(im1, im2, u, v, alpha, iterations):
         ubar = convolve(du, kernel, mode="nearest")
         vbar = convolve(dv, kernel, mode="nearest")
         deriv = (Ix * ubar + Iy * vbar + It) / (alpha ** 2 + Ix ** 2 + Iy ** 2)
+        du_old, dv_old = du, dv
         du = ubar - Ix * deriv
         dv = vbar - Iy * deriv
-    return u + du, v + dv
+    converged = True
+    if tol is not None and int(iterations) > 0 and alpha != 0 and \
+            max(np.abs(du - du_old).max(), np.abs(dv - dv_old).max()) >= tol:
+        du, dv, converged = _hs_finish(Ix, Iy, It, du, dv, alpha, tol, max_iterations)
+    return u + du, v + dv, converged
 
 
-def optical_flow_mg(image1, image2, alpha=1.0, iterations=100, levels=4):
+def optical_flow_mg(image1, image2, alpha=1.0, iterations=100, levels=4, *,
+                    tol=1e-4, max_iterations=2000):
     """マルチグリッド(粗密ピラミッド + warping)Horn-Schunck 密オプティカルフロー
-    を推定(optical_flow_mg)。大変位も復元。返り値 vfield {row, col}。"""
+    を推定(optical_flow_mg)。大変位も復元。返り値 vfield {row, col}。
+
+    ``iterations`` は各段の反復回数。最後の 1 回の更新が ``tol`` 画素以上なら、同じ方程式を共役勾配法で
+    解き切る(上限 ``max_iterations`` 回。届かなければ RuntimeWarning)。[0, 1] の画像では平滑化 ``alpha=1``
+    が勾配より強く、流れは 1 回の反復で隣の画素までしか広がらないので、100 回で打ち切ると 6 px の移動が
+    3.9 px と出る。``tol=None`` で 1.3.4 までの打ち切りに戻る。
+    ``alpha`` は画像の値の単位を持つ(大きいほど滑らか。値を 255 倍したら ``alpha`` も 255 倍で同じ流れ)。"""
     from scipy.ndimage import zoom
     im1 = _img(image1); im2 = _img(image2)
     pyr1 = [im1]; pyr2 = [im2]
@@ -43,13 +105,18 @@ def optical_flow_mg(image1, image2, alpha=1.0, iterations=100, levels=4):
         pyr1.append(zoom(pyr1[-1], 0.5, order=1))
         pyr2.append(zoom(pyr2[-1], 0.5, order=1))
     u = np.zeros_like(pyr1[-1]); v = np.zeros_like(pyr1[-1])
+    all_converged = True
     for lvl in range(len(pyr1) - 1, -1, -1):
         a, b = pyr1[lvl], pyr2[lvl]
         if u.shape != a.shape:
             sr = a.shape[0] / u.shape[0]; sc = a.shape[1] / u.shape[1]
             u = zoom(u, (sr, sc), order=1) * sc      # 流れは座標スケールに比例
             v = zoom(v, (sr, sc), order=1) * sr
-        u, v = _hs_iterate(a, b, u, v, alpha, iterations)
+        u, v, converged = _hs_iterate(a, b, u, v, alpha, iterations, tol, max_iterations)
+        all_converged &= converged
+    if not all_converged:
+        warnings.warn("optical_flow_mg: not converged to tol=%g px after max_iterations=%d; the motion "
+                      "may be underestimated" % (tol, int(max_iterations)), RuntimeWarning, stacklevel=2)
     return {"row": v, "col": u}
 
 
