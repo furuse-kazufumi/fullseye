@@ -78,7 +78,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from geompred import points_in_polygon
+from geompred import _wrap_low, points_in_polygon
 
 __all__ = [
     "cr_read", "cr_route", "ks_step", "cr_drive", "cr_drive_sweep", "cr_feasible", "cr_collision", "cr_solution_xml",
@@ -179,7 +179,7 @@ def _check_run(run, op: str) -> dict:
 # ----------------------------------------------------------------------------------------------------------------------
 # 幾何の小道具
 def _wrap(x: float) -> float:
-    return (x + math.pi) % _TWO_PI - math.pi
+    return _wrap_low(x, _TWO_PI)
 
 
 def _polyline_cum(P: np.ndarray) -> np.ndarray:
