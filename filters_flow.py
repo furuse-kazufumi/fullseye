@@ -129,7 +129,11 @@ def unwarp_image_vector_field(image, vfield_row, vfield_col):
 
 
 def derivate_vector_field(vfield_row, vfield_col, feature="divergence"):
-    """ベクトル場の発散/回転/ヤコビアンを計算(derivate_vector_field)。"""
+    """ベクトル場の発散/回転を計算(derivate_vector_field)。
+
+    ``feature`` = ``"divergence"`` / ``"curl"``、それ以外は両方の dict ``{"div", "curl"}``。
+    curl = d(col)/d(row) - d(row)/d(col)。``pivops.piv_vorticity`` と同じ符号で、画面上で反時計回りが正。
+    ``sceneflow.flow_curl``(dv/dx - du/dy、時計回りが正)とは **逆の符号**。"""
     vr = _img(vfield_row); vc = _img(vfield_col)
     dvr_dr = np.gradient(vr, axis=0); dvr_dc = np.gradient(vr, axis=1)
     dvc_dr = np.gradient(vc, axis=0); dvc_dc = np.gradient(vc, axis=1)
