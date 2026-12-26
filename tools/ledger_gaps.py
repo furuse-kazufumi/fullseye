@@ -327,6 +327,10 @@ KNOB_EXEMPT = {
         "read only when terrain is given; the probe runs without a terrain grid",
     ("road_surface_heightmap", "blend_width"):
         "read only when terrain is given; the probe runs without a terrain grid",
+    # shapefeat(2026-12-24): the cap on the rows kept; the probe image has three shapes, far below the
+    # probe's 100 / 400, and tests/test_shapefeat.py::test_the_limits_are_reported_not_hidden shows it live.
+    ("detect_shapes", "max_shapes"):
+        "row cap: changes only how many rows are kept; the probe's three shapes stay under 100",
     ("recover_pose", "planar_tol"):
         "acceptance bound: changing it only accepts or rejects a near-planar pair; "
         "an accepted pose is unchanged",

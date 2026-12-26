@@ -151,6 +151,12 @@
    "why": "楕円フーリエ記述子のモデル。reconstruct / invariants / normalize / descriptor_distance の 4 出口。",
    "evidence": "elliptic_fourier(pairs)。"
   },
+  "shapetable": {
+   "class": "ok",
+   "status": "none",
+   "why": "画像から認識した形と関係の表。shapes_image / shapes_text / annotate_shapes / annotate_shapes_layout / shapes_drawing / shapes_relations の 6 出口。",
+   "evidence": "detect_shapes(image2d)。"
+  },
   "entries": {
    "class": "d",
    "status": "none",

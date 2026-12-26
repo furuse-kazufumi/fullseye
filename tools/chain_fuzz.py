@@ -183,6 +183,23 @@ def _contour_xld(rng):
     return {"shape": (48, 48), "cs": [pts]}
 
 
+def _shape_table(rng):
+    """``shapetable`` 型の種: 32x32 の画像に円 2 つと長穴 1 つが載った、最小の行だけの表。
+
+    ``detect_shapes`` が産む型だが、プールの image2d は雑音なので表が空になり、図面の op が毎回
+    「形が無い」で断る。形の載った表を種に置いて、描く側の op が実際に走るようにする。
+    ``_contour_xld`` と同じく渡された ``rng`` は進めない。C2 は線で描いた円(``stroke``)で、``shapes_image`` の
+    ``line_width`` が効く(2026-12-24、塗るだけの表では効かなかった)。
+    """
+    return {"kind": "shapetable", "image_shape": [32, 32], "unit": "px", "units_per_pixel": None, "background": 0.1,
+            "shapes": [{"id": "C1", "type": "circle", "cx": 8.0, "cy": 9.0, "r": 4.0, "size": {"diameter": 8.0}},
+                       {"id": "C2", "type": "circle", "cx": 23.0, "cy": 9.0, "r": 4.0, "size": {"diameter": 8.0},
+                        "line_drawing": True, "stroke": 0.9},
+                       {"id": "S1", "type": "slot", "cx": 16.0, "cy": 23.0, "l1": 9.0, "l2": 3.5, "angle_deg": 0.0,
+                        "size": {"length": 18.0, "width": 7.0}}],
+            "relations": []}
+
+
 def _score_volume(rng):
     """ピークを 1 つ持つ異方性ガウスの相関 volume(サブボクセル精緻化の入力)。
 
@@ -461,6 +478,7 @@ def make_generators():
         # 産む op が無く、reprconv.match_component(W1)が永久に未到達だった(2026-11-03)
         "match": _match_vector,
         "contour": _contour_xld,
+        "shapetable": _shape_table,
         # 光子カウント列。既知距離の dToF 復路 + 背景光を Poisson 標本化した
         # もの = 実データと同じ形と統計(実測 shape (256,)、値域 [0, 303])
         "counts": _photon_counts,
@@ -9229,6 +9247,9 @@ TYPE_CHECKS = {
     # 測定線と計測モデル。どちらも dict なので table にも当たる。鍵で見ないと
     # 族の 8 op が KeyError で終わり、検査面としては死ぬ(嘘を防ぐためでなく
     # 実際に走らせるための型 —— efdmodel / shapemodel と同じ理由)。
+    # shapetable(2026-12-24): detect_shapes の返す表。これも dict なので table に当たる。
+    "shapetable": lambda v: isinstance(v, dict) and v.get("kind") == "shapetable"
+                            and isinstance(v.get("shapes"), list),
     "measurehandle": lambda v: isinstance(v, dict)
                                and {"type", "rows", "cols", "spacing"} <= set(v),
     "metrologymodel": lambda v: isinstance(v, dict) and isinstance(v.get("objects"), list),

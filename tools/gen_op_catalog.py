@@ -347,6 +347,8 @@ def _examples_section(lang: str = "ja", missing: list | None = None) -> list[str
 _STANDALONE = [
     ("imagemorph", "対応点駆動の2D画像ワープ・顔モーフ"),
     ("fourierdesc", "閉輪郭の楕円フーリエ記述子・平滑化"),
+    ("shapefeat", "画像から形と関係を読んで表にする"),
+    ("shapedraw", "形の表だけから画像・文字・注記・図面を描く"),
     ("imagedraw", "画像へのラスタ描画(マーカー/線/円/輪郭)"),
     ("signal1d", "点列の多項式/FFT/フィルタ/スプライン(開閉・2D/3D)"),
 ]

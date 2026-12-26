@@ -34021,6 +34021,69 @@
    "ko": "이미지를 화면의 창에 표시하여 사람에게 보여 주고 같은 이미지를 그대로 반환합니다(결과 보기, PNG 열어 보기).",
    "de": "Zeigt ein Bild in einem Fenster auf dem Bildschirm und gibt dasselbe Bild unverändert weiter (Ergebnis ansehen, PNG öffnen).",
    "hi": "चित्र को स्क्रीन की विंडो में व्यक्ति को दिखाता है और वही चित्र बिना बदले लौटाता है (परिणाम देखना, PNG खोलकर देखना)।"
+  },
+  "shape2d/detect_shapes": {
+   "fp": "268ec4b251c1",
+   "en": "Finds circles, ellipses, rectangles, slots, polygons, lines and arcs in an image and returns a table (shapetable) of their sizes and relations.",
+   "zh": "在图像中找出圆、椭圆、矩形、长圆孔、多边形、直线和圆弧，并返回其尺寸与关系的表(shapetable)。",
+   "tw": "在影像中找出圓、橢圓、矩形、長圓孔、多邊形、直線和圓弧，並回傳其尺寸與關係的表(shapetable)。",
+   "ko": "이미지에서 원·타원·직사각형·장공·다각형·직선·원호를 찾아 치수와 관계의 표(shapetable)를 돌려줍니다.",
+   "de": "Findet Kreise, Ellipsen, Rechtecke, Langlöcher, Polygone, Linien und Bögen in einem Bild und liefert eine Tabelle (shapetable) ihrer Maße und Beziehungen.",
+   "hi": "image में circle, ellipse, rectangle, slot, polygon, line और arc खोजता है और उनके माप व संबंधों की table (shapetable) लौटाता है।"
+  },
+  "shape2d/shapes_relations": {
+   "fp": "92e7229de50e",
+   "en": "Recomputes the relations between the shapes of a shapetable (equal size, concentric, equal spacing, parallel, symmetry, ...) and returns the table.",
+   "zh": "重新计算形状表(shapetable)中各形状之间的关系(同尺寸、同心、等间距、平行、对称等)并返回该表。",
+   "tw": "重新計算形狀表(shapetable)中各形狀之間的關係(同尺寸、同心、等間距、平行、對稱等)並回傳該表。",
+   "ko": "형상 표(shapetable)에 형상끼리의 관계(같은 치수·동심·등간격·평행·대칭 등)를 다시 붙여 돌려줍니다.",
+   "de": "Berechnet die Beziehungen zwischen den Formen einer shapetable neu (gleiches Maß, konzentrisch, gleicher Abstand, parallel, Symmetrie ...) und liefert die Tabelle.",
+   "hi": "shapetable की आकृतियों के आपसी संबंध (समान माप, concentric, समान दूरी, parallel, symmetry आदि) फिर से निकालकर table लौटाता है।"
+  },
+  "shape2d/shapes_image": {
+   "fp": "eda7a75c3d77",
+   "en": "Redraws the figure as an image (image2d) from the shape table alone; the original image is not needed.",
+   "zh": "仅由形状表把图形重新绘制成图像(image2d)；不需要原图像。",
+   "tw": "僅由形狀表把圖形重新繪製成影像(image2d)；不需要原影像。",
+   "ko": "형상 표만으로 그림을 이미지(image2d)로 다시 그립니다. 원래 이미지는 필요 없습니다.",
+   "de": "Zeichnet die Figur allein aus der Formentabelle neu als Bild (image2d); das Originalbild wird nicht gebraucht.",
+   "hi": "सिर्फ़ shape table से चित्र को image (image2d) में फिर से बनाता है; मूल image की ज़रूरत नहीं।"
+  },
+  "shape2d/shapes_text": {
+   "fp": "d8d4cb7a9fbc",
+   "en": "Turns the shape table into short text, one shape per line and the relations last, to hand to a small LLM.",
+   "zh": "把形状表变成简短的文字(text)：每行一个形状，最后是关系，供小型 LLM 使用。",
+   "tw": "把形狀表變成簡短的文字(text)：每行一個形狀，最後是關係，供小型 LLM 使用。",
+   "ko": "형상 표를 짧은 글(text)로 만듭니다. 한 줄에 형상 하나, 마지막에 관계를 적어 작은 LLM 에 건넵니다.",
+   "de": "Macht aus der Formentabelle kurzen Text, eine Form je Zeile und zuletzt die Beziehungen, zur Übergabe an ein kleines LLM.",
+   "hi": "shape table को छोटे text में बदलता है: हर पंक्ति में एक आकृति, अंत में संबंध, ताकि छोटे LLM को दिया जा सके।"
+  },
+  "shape2d/annotate_shapes_layout": {
+   "fp": "d8eafc953b8c",
+   "en": "Only decides where the names and sizes of a shape table go (table); annotate_shapes does the drawing.",
+   "zh": "只决定形状表的名称和尺寸放在何处(table)；绘制由 annotate_shapes 完成。",
+   "tw": "只決定形狀表的名稱和尺寸放在何處(table)；繪製由 annotate_shapes 完成。",
+   "ko": "형상 표의 이름과 치수를 놓을 자리만 정합니다(table). 그리는 것은 annotate_shapes 입니다.",
+   "de": "Legt nur fest, wo Namen und Maße einer Formentabelle stehen (table); gezeichnet wird mit annotate_shapes.",
+   "hi": "shape table के नाम और माप कहाँ रखे जाएँ, केवल यह तय करता है (table); draw annotate_shapes करता है।"
+  },
+  "shape2d/annotate_shapes": {
+   "fp": "a3235d8e9e15",
+   "en": "Draws the names and sizes of a shape table onto an image (image2d) at places that do not overlap each other.",
+   "zh": "把形状表的名称和尺寸画到图像(image2d)上互不重叠的位置。",
+   "tw": "把形狀表的名稱和尺寸畫到影像(image2d)上互不重疊的位置。",
+   "ko": "이미지(image2d)에 형상 표의 이름과 치수를 서로 겹치지 않는 자리에 그립니다.",
+   "de": "Zeichnet Namen und Maße einer Formentabelle an Stellen, die sich nicht überdecken, in ein Bild (image2d).",
+   "hi": "image (image2d) पर shape table के नाम और माप ऐसी जगहों पर draw करता है जो एक-दूसरे से न टकराएँ।"
+  },
+  "shape2d/shapes_drawing": {
+   "fp": "21b0dcdab96d",
+   "en": "Makes a dimensioned drawing (the drawing dict of optdraw, table) from a shape table.",
+   "zh": "由形状表生成带尺寸的图纸(optdraw 的图纸 dict，table)。",
+   "tw": "由形狀表產生帶尺寸的圖紙(optdraw 的圖紙 dict，table)。",
+   "ko": "형상 표에서 치수가 들어간 도면(optdraw 의 도면 dict, table)을 만듭니다.",
+   "de": "Erzeugt aus einer Formentabelle eine bemaßte Zeichnung (das Zeichnungs-dict von optdraw, table).",
+   "hi": "shape table से माप सहित drawing (optdraw की drawing dict, table) बनाता है।"
   }
  }
 }

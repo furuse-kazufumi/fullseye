@@ -455,6 +455,27 @@ def _tem_micrograph():
     return temsim.tem_image_weak_phase(film, 1.0, 300.0, 2.7, 6000.0, dose_e_per_A2=100.0, seed=1)
 
 
+def _shapes_probe_image():
+    """``detect_shapes`` の探針の画像(2026-12-24)。プールの 32² の雑音には形が無く、表が空で、しきい値の
+    ノブ 2 つが効かなかった。``min_size_px`` が 10 → 20 で落ちる一辺 14 の正方形と、``min_contrast`` が
+    0.1 → 0.2 で落ちる明暗の差 0.15 の円を置く(面積の割合で塗る)。"""
+    yy, xx = np.mgrid[0:64, 0:96].astype(float)
+    img = np.full((64, 96), 0.1)
+    acc = np.zeros_like(img)
+    for i in range(4):
+        for j in range(4):
+            y, x = yy + (i + 0.5) / 4 - 0.5, xx + (j + 0.5) / 4 - 0.5
+            acc += (np.hypot(x - 22.3, y - 30.2) <= 12.0)
+    img += 0.9 * acc / 16.0
+    img[24:38, 48:62] = 1.0
+    acc[:] = 0.0
+    for i in range(4):
+        for j in range(4):
+            y, x = yy + (i + 0.5) / 4 - 0.5, xx + (j + 0.5) / 4 - 0.5
+            acc += (np.hypot(x - 80.4, y - 31.1) <= 8.0)
+    return img + 0.135 * acc / 16.0
+
+
 def _gauss_psf(size=65, sigma=3.0):
     """円対称なガウスの点像(窓の外へ翼がはみ出さない)。"""
     yy, xx = np.mgrid[0:size, 0:size] - size // 2
@@ -527,6 +548,8 @@ def _optics_builders():
         "lens_element_drawing": lens_first(trials=4),
         "vision_setup_drawing": os_call(lambda OS, cam, sc, li, rng: ([layout(OS, li)], {})),
         "drawing_svg": lambda pool, rng: ([_drawing()], {}),
+        # shapefeat(2026-12-24): 形の載った画像(雑音のプールでは表が空)
+        "detect_shapes": lambda pool, rng: ([_shapes_probe_image()], {}),
         # temsim(2026-10-15): 原子の座標(N, 2)と、Thon リングの見える小さな合成写真(32² の雑音では推定は拒否する)
         "tem_projected_potential": lambda pool, rng: ([[[4.2, 5.1], [10.3, 7.7], [12.9, 3.3]]], {"shape": 32, "pixel_A": 0.5}),
         "tem_ctf_estimate": lambda pool, rng: ([_tem_micrograph()], {"defocus_min_A": 2000.0, "k_max": 0.2,
