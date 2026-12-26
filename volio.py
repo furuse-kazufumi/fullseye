@@ -744,7 +744,12 @@ def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> Non
         if side_suffix is None:
             defs_io.atomic_write(path, lambda tmp: sitk.WriteImage(img, str(tmp)))
         else:
-            final_side = os.path.splitext(str(path))[0] + side_suffix
+            stem = os.path.splitext(str(path))[0]
+            final_side = stem + side_suffix
+            # a.mhd と a.nhdr はどちらも a.raw を使う。相手のヘッダが既にあれば、その標本を上書きしない名前にする。
+            other = {".mhd": ".nhdr", ".nhdr": ".mhd"}.get(_suffix(str(path)))
+            if other and os.path.exists(stem + other) and os.path.exists(final_side):
+                final_side = str(path) + side_suffix
 
             def _write_pair(tmp_main, tmp_side):
                 sitk.WriteImage(img, str(tmp_main))

@@ -100,6 +100,7 @@ it never returns partially parsed garbage.
 from __future__ import annotations
 
 import os
+import warnings
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -315,14 +316,19 @@ def _floats_or_raise(items, what: str, src: str) -> np.ndarray:
 def _envi_data_path(hdr_path: str, src: str) -> str:
     """Locate the raw binary cube next to the ``.hdr`` (ENVI does not fix the name)."""
     stem = hdr_path[:-4] if hdr_path.lower().endswith(".hdr") else hdr_path
-    tried = []
+    tried, found = [], []
     for ext in _ENVI_DATA_EXTS:
         for cand in (stem + ext, hdr_path + ext if ext else None):
             if cand is None or cand == hdr_path:
                 continue
             tried.append(cand)
             if os.path.isfile(cand):
-                return cand
+                found.append(cand)
+    if len(found) > 1:                                  # the header names no file: say which one is taken
+        warnings.warn("%s: several files could hold the samples (%s); %s is read" % (
+            src, ", ".join(os.path.basename(f) for f in found), os.path.basename(found[0])), UserWarning, stacklevel=3)
+    if found:
+        return found[0]
     raise ValueError("%s: no ENVI raw data file found next to the header (tried %s)"
                      % (src, ", ".join(os.path.basename(t) for t in tried[:8])))
 
