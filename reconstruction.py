@@ -218,7 +218,7 @@ def sfs_pentland(image, slant=0.0, tilt=0.0):
     ``slant`` は光源の天頂角、``tilt`` は光源のある方位角 [rad](0 = +列、pi/2 = +行。``hx_shade_height_field`` と
     同じ)。高さは観察側が正。線形化した像 ``I = cos(slant) - sin(slant)*(cos(tilt)*dz/dx + sin(tilt)*dz/dy)`` を
     解く。Pentland の論文は勾配の符号が逆の式で書くので、その式で作った像には符号を反転する。
-    光に直交する向きの起伏は像に現れないので 0 とする。``slant`` = 0(既定)では像が高さの 1 次を
+    光に直交する向きの起伏は像に現れないので 0 に近づける(その近くでは雑音だけが大きくなる)。``slant`` = 0(既定)では像が高さの 1 次を
     含まず解けない: RuntimeWarning を出し、平均を引いた像をそのまま返す(高さではない)。
     """
     im = np.asarray(image, float)
@@ -234,10 +234,13 @@ def sfs_pentland(image, slant=0.0, tilt=0.0):
     F = np.fft.fft2(im)
     # cos(slant) は像の平均(直流)にだけ入る定数で、分母の項ではない
     denom = -1j * wx * ss * np.cos(tilt) - 1j * wy * ss * np.sin(tilt)
-    if not abs(ss) > 1e-6:
-        denom = np.full_like(denom, np.cos(slant)); denom[0, 0] = 0.0          # the picture without its mean
-    seen = np.abs(denom) >= 1e-6
-    Z = np.where(seen, F / np.where(seen, denom, 1.0), 0.0)
+    if abs(ss) > 1e-6:
+        # 光に直交する向きの近くで分母が 0 に近づき、わずかな雑音が何百倍にもなる。画像の最低の空間周波数の
+        # 1/8 を下限として抑える(画像の大きさ・光の角度・明るさの単位が変わっても効き方は同じ)。
+        floor = ss * 2 * np.pi / max(H, W) / 8
+        Z = F * np.conj(denom) / (np.abs(denom) ** 2 + floor ** 2)
+    else:
+        Z = F / np.cos(slant); Z[0, 0] = 0.0                                   # the picture without its mean
     z = np.fft.ifft2(Z).real
     return z - z.min()
 
