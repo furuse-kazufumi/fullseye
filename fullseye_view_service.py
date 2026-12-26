@@ -117,6 +117,17 @@ class QtDesktop:
         """Always in front of other windows, or no longer. The window itself is told, not the widget: Qt would make that one anew."""
         window.windowHandle().setFlag(type(window.windowType()).WindowStaysOnTopHint, on)
 
+    def title_changes(self, message):
+        """Does this message of the system mean that buttons in the title bar have to follow? Only on Windows."""
+        return False
+
+    def title_room(self, window, wide):
+        """Where *wide* pixels (at 100 %) of buttons fit into the title bar, left of the buttons of the system; ``None`` = nowhere."""
+        return None
+
+    def lay(self, window, rect, below):
+        """Put the buttons of the title bar at *rect*, directly in front of the window *below*. Only on Windows."""
+
     def covered(self, window):
         """Do other windows cover (nearly) all of it? Only Windows tells."""
         return False
@@ -235,6 +246,42 @@ class WindowsDesktop(QtDesktop):
 
     def keep_front(self, window, on):
         self.user.SetWindowPos(int(window.winId()), self.w.HWND(-1 if on else -2), 0, 0, 0, 0, 0x0013)      # without activating it
+
+    def title_changes(self, message):
+        return self.w.MSG.from_address(int(message)).message in (0x0047, 0x001A, 0x031A, 0x02E0)     # placed; settings; theme; scaling
+
+    def title_room(self, window, wide):
+        """The title bar stays that of Windows. It gets the colour of the row below it; where that is refused (Windows 10) or not wanted
+        (high contrast) the buttons stay in the row."""
+        import studio_theme
+        c, handle = self.c, self.w.HWND(int(window.winId()))
+        contrast = (c.c_void_p * 2)()                            # HIGHCONTRASTW: size, flags, name of the scheme
+        head = c.cast(contrast, c.POINTER(c.c_uint32))
+        head[0] = c.sizeof(contrast)
+        self.user.SystemParametersInfoW(0x0042, c.sizeof(contrast), contrast, 0)
+        if head[1] & 1 or not self.user.IsWindowVisible(handle) or self.user.IsIconic(handle):
+            return None
+        for number, name in ((35, "chrome"), (36, "text")):
+            red, green, blue = self.QtGui.QColor(studio_theme.colour(name)).getRgb()[:3]
+            if self.dwm.DwmSetWindowAttribute(handle, self.w.DWORD(number), c.byref(self.w.DWORD(red | green << 8 | blue << 16)), 4) != 0:
+                return None
+        own, whole = self.w.RECT(), self._frame(handle)[0]
+        if self.dwm.DwmGetWindowAttribute(handle, 5, c.byref(own), c.sizeof(own)) != 0 or own.right <= own.left:
+            return None
+        dpi = self.user.GetDpiForWindow(handle)
+        width = round(wide * dpi / 96)
+        if own.left - width < 120 * dpi / 96:                    # the title keeps some room
+            return None
+        edge = sum(self.user.GetSystemMetricsForDpi(n, dpi) for n in (33, 92)) if self.user.IsZoomed(handle) else 0     # off the screen
+        return whole.left + own.left - width, whole.top + own.top + edge, width, own.bottom - own.top - edge
+
+    def lay(self, window, rect, below):
+        """Directly in front of the window *below*, without activating it and without changing the order of the others."""
+        own, base = int(window.winId()), self.w.HWND(int(below.winId()))
+        self.user.GetWindow.argtypes, self.user.GetWindow.restype = (self.w.HWND, self.w.UINT), self.w.HWND
+        before = self.user.GetWindow(base, 3)
+        after = before or (-1 if self.user.GetWindowLongW(base, -20) & 8 else 0)
+        self.user.SetWindowPos(own, None if before == own else self.w.HWND(after), *rect, 0x0214 if before == own else 0x0210)
 
     def covered(self, window):
         """Looks at 25 points of the window. Whoever has clicked on a maximized terminal has it in front of the pictures."""
@@ -529,6 +576,15 @@ def serve(endpoint):
             self.bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             self.bar.customContextMenuRequested.connect(lambda at: self.menu_at(self.pane.mapFromGlobal(self.bar.mapToGlobal(at))))
             self.switches = self.group([self.pin, self.always_front], 58)      # room for the word OFF: no change of width when switched
+            self.busy = False
+            self.over = QtWidgets.QWidget(self, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint
+                                          | Qt.WindowType.WindowDoesNotAcceptFocus)          # the same two switches in the title bar
+            self.over.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+            self.over.setObjectName("view_bar")
+            self.over.setStyleSheet(self.bar.styleSheet())
+            line = QtWidgets.QHBoxLayout(self.over)
+            line.setContentsMargins(0, 0, 0, 0)
+            line.addWidget(self.group([self.pin, self.always_front], 58, 22), 0, Qt.AlignmentFlag.AlignCenter)
             self.bar.installEventFilter(self)
             self.box.addWidget(self.bar)
             self.number_line = QtWidgets.QLabel(body)            # what was counted or measured in the picture that is shown
@@ -654,7 +710,7 @@ def serve(endpoint):
             self.tools = self.group(pane.tool_actions())
             self.arrange_bar()
 
-        def group(self, actions, width=24):
+        def group(self, actions, width=24, height=24):
             """Buttons in the row above the picture. One that is on is filled."""
             plate = QtWidgets.QWidget(self.bar)
             row = QtWidgets.QHBoxLayout(plate)
@@ -666,7 +722,7 @@ def serve(endpoint):
                 words = action.isCheckable()                     # ON or OFF beside the drawing
                 button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if words else Qt.ToolButtonStyle.ToolButtonIconOnly)
                 button.setIconSize(QtCore.QSize(16, 16))
-                button.setFixedSize(width, 24)
+                button.setFixedSize(width, height)
                 button.setProperty("iconOnly", not words)
                 button.setAccessibleName(action.text())
                 button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -676,10 +732,29 @@ def serve(endpoint):
             plate.show()
             return plate
 
+        def nativeEvent(self, kind, message):
+            if getattr(self, "over", None) is not None and self.isVisible() and not self.busy and desktop.title_changes(message):
+                self.busy = True                                 # what is done here sends such messages, too
+                try:
+                    self.use_title()
+                finally:
+                    self.busy = False
+            return False, 0
+
+        def use_title(self):
+            """The switches stand in the title bar where the system lets them, else in the row."""
+            room = desktop.title_room(self, self.switches.width())
+            if self.over.isHidden() != (room is None):
+                self.over.setVisible(room is not None)
+                self.switches.setVisible(room is None)
+                self.arrange_bar()
+            if room is not None:
+                desktop.lay(self.over, room, self)
+
         def arrange_bar(self):
             """What acts on the picture stands at the left, what acts on the window at the right: the pin and "always in
             front", below the buttons of the system. In a narrow window the last tools go; they are in the menu, too."""
-            left = max(0, self.bar.width() - self.switches.width())
+            left = max(0, self.bar.width() - (0 if self.switches.isHidden() else self.switches.width()))
             self.switches.move(left, 3)
             if self.tools is not None:
                 buttons = self.tools.findChildren(QtWidgets.QToolButton)
@@ -823,6 +898,16 @@ def serve(endpoint):
             dialog.textValueSelected.connect(take)
             self.dialog = dialog
             dialog.open()
+
+        def changeEvent(self, event):
+            super().changeEvent(event)
+            if event.type() == QtCore.QEvent.Type.WindowStateChange:           # back from the task bar: Windows has not finished here
+                for pause in (0, 200):
+                    QtCore.QTimer.singleShot(pause, self, self.use_title)
+
+        def showEvent(self, event):
+            super().showEvent(event)
+            QtCore.QTimer.singleShot(0, self, self.use_title)
 
         def resizeEvent(self, event):
             super().resizeEvent(event)
@@ -1709,6 +1794,8 @@ def serve(endpoint):
         def eventFilter(self, thing, event):
             if event.type() in (QtCore.QEvent.Type.MouseButtonPress, QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.Wheel):
                 window = thing.window() if isinstance(thing, QtWidgets.QWidget) else None
+                if window is not None and window.objectName() == "view_bar":       # the switches in the title bar
+                    window = window.parent()
                 if isinstance(window, Window):
                     window.keepers.used = time.monotonic()
                     window.conversation.clicked = window

@@ -5,6 +5,15 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased — 1.3.5
+
+### Image windows on Windows 11: pin and "always in front" stand in the title bar
+
+- The two switches stand left of minimize, with ON or OFF beside the drawing. The buttons of Windows, its title and its behaviour stay.
+  The tools of the picture stay in the thin row. Where the title bar cannot take them (narrow window, Windows 10, high contrast, Linux,
+  macOS) they stand at the right end of that row as in 1.3.4.
+- Changed default: the title bar of an image window has the dark colour of the row below it, also when Windows is set to light.
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design
