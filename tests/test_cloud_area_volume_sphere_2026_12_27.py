@@ -83,7 +83,32 @@ def test_area_of_a_body_that_is_not_convex_is_announced():
         o.area_object_model_3d(two)
 
 
-@pytest.mark.parametrize("f", [o.smallest_sphere_object_model_3d, o.simplify_object_model_3d, o.area_object_model_3d])
+@UNITS
+def test_volume_below_the_top_of_an_l(unit, at):
+    top = (grid(lambda x, y: (x <= 20) | (y <= 20)) + [0, 0, 20]) * unit + at
+    with pytest.warns(UserWarning, match="thin surface"):
+        assert volume(top, (0, 0, 1, -at)) == pytest.approx(1200 * 20 * unit ** 3, rel=0.02)
+
+
+def test_volume_with_faces():
+    dent = (CUBE * [2, 3, 5], FACES)
+    assert volume(dent) == pytest.approx(30, rel=1e-12)
+    assert volume(dent, (0, 0, 1, -2)) == pytest.approx(18, rel=1e-12)           # cut at height 2
+    assert volume(dent, (0, 0, 1, -7)) == 0.0
+    n = np.array([1.0, 1, 1])
+    assert volume((CUBE, FACES), (*-n, 0.5)) == pytest.approx(0.5 ** 3 / 6, rel=1e-9)   # a cut corner
+    assert volume((CUBE, FACES), (*n, -0.5)) == pytest.approx(1 - 0.5 ** 3 / 6, rel=1e-9)
+    shell = (np.vstack([CUBE * 4, CUBE * 2 + 1]), np.vstack([FACES, FACES[:, ::-1] + 8]))
+    assert volume(shell) == pytest.approx(64 - 8, rel=1e-12)                     # a hollow box
+
+
+def test_a_floating_body_keeps_its_own_volume():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert volume(ball(3000) + [0, 0, 5000]) == pytest.approx(4 / 3 * np.pi * 25 ** 3, rel=0.01)
+
+
+@pytest.mark.parametrize("f", [o.smallest_sphere_object_model_3d, o.simplify_object_model_3d, o.area_object_model_3d, volume])
 def test_nan_points_are_refused(f):
     p = ball(50)
     p[3, 1] = np.nan

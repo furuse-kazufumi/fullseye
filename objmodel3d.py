@@ -437,6 +437,40 @@ def _all_on_outline(q, nrm, tol) -> bool:
     return bool(d.min() >= -max(4 * tol, 1e-9 * float(np.ptp(q))))
 
 
+def _volume_under(V, F, height, nrm) -> float:
+    """三角形と平面(``height`` = 0)の間の、平面より上の体積の符号つきの和。``nrm`` は単位法線。"""
+    P, h = V[F] - V.mean(0), height[F]
+    base = 0.5 * np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]) @ nrm
+    up = np.where(h > 0, h, 0.0)
+    mean = up.sum(1) / 3.0                                    # 3 点とも上か下ならこれで正確
+    n_up = (h > 0).sum(1)
+    for m in (1, 2):                                          # 平面をまたぐ三角形: 角を切り落とした分
+        k = np.flatnonzero((n_up == m) & (h < 0).any(1))
+        s = np.sort(h[k], axis=1)
+        lone, a, b = (s[:, 2], s[:, 0], s[:, 1]) if m == 1 else (s[:, 0], s[:, 1], s[:, 2])
+        corner = lone ** 3 / (3.0 * (lone - a) * (lone - b))
+        mean[k] = corner if m == 1 else s.sum(1) / 3.0 - corner
+    return float((base * mean).sum())
+
+
+def _volume_below_layer(p, height, nrm) -> float:
+    """点が 1 枚の面なら、面と平面の間の体積。そうでなければ 0。"""
+    d = p - p.mean(0)
+    size = float(np.abs(d).max())
+    if size == 0:
+        return 0.0
+    q = d / size @ np.linalg.svd(nrm[None])[2][1:].T
+    if np.linalg.matrix_rank(q, tol=1e-9 * len(q) ** 0.5) < 2:
+        return 0.0                                            # 平面へ写すと線になる
+    q, first = np.unique(q, axis=0, return_index=True)
+    if len(q) < len(p) or not _one_layer(d / size, d / size @ np.linalg.svd(nrm[None])[2][1:].T, d @ nrm / size):
+        return 0.0
+    T = _layer_triangles(d[first] / size, q)
+    P = d[first]
+    base = 0.5 * np.abs(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]) @ nrm)
+    return float((base * height[first][T].mean(1)).sum())
+
+
 def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
     """平面 (a,b,c,d) より上の点群体積を凸包で近似(volume_object_model_3d_relative_to_plane)。
 
@@ -445,8 +479,20 @@ def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
     を出す。輪郭の角だけなら(角錐台の頂点など)物体の底面として数える。平面の下にも点がある場合、
     平面と最も低い上側の点の間は含まれない。物体全体の凸包を平面で切った体積と 1 % を超えて違うときは、
     両方の値を ``UserWarning`` で知らせる(返り値は上側の点の凸包のまま)。
+
+    面のある入力(``(vertices, faces)`` の tuple か ``{"points", "triangles"}``)では凸包を使わず、面と平面の間の、
+    平面より上の体積を返す。面の向きはそろっていること(閉じた面なら、へこみや穴も正しく引かれる)。
+
+    平面から浮いた薄い 1 枚の面(箱の天面だけを測った点など)は、点の凸包が面と平面の間の体積の 1 割に満たないとき、
+    面の下から平面までの体積を返し、``UserWarning`` で両方の値を知らせる。NaN・inf の点は ValueError。
     """
-    p = _pts(points)
+    mesh = _model_faces(points)
+    if mesh is not None:
+        a, b, c, d = plane
+        nrm = np.array([a, b, c], float)
+        n = _plane_normal_norm(nrm, "volume_object_model_3d_relative_to_plane")
+        return abs(_volume_under(*mesh, (mesh[0] @ nrm + d) / n, nrm / n))
+    p = _finite_pts(points, "volume_object_model_3d_relative_to_plane")
     a, b, c, d = plane; nrm = np.array([a, b, c], float)
     n = _plane_normal_norm(nrm, "volume_object_model_3d_relative_to_plane")
     signed = (p @ nrm + d) / n
@@ -459,6 +505,13 @@ def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
     import warnings
     up = signed > 0
     volume = _hull_volume(p[signed >= 0])
+    if len(p) >= 3 and up.all():
+        under = _volume_below_layer(p, signed, nrm / n)
+        if volume < 0.1 * under:
+            warnings.warn("volume_object_model_3d_relative_to_plane: the points are one thin surface above the "
+                          "plane. Returned: volume between it and the plane = %g; the convex hull of the points "
+                          "alone has %g." % (under, volume), UserWarning, stacklevel=2)
+            return under
     if up.any() and (signed == 0).any():
         # 平面に載った点が物体の底面か、周りの地面かは点だけでは決まらない: 真下の柱より大きく
         # はみ出すときは地面の疑いがあるので数えず、両方の値を知らせる
