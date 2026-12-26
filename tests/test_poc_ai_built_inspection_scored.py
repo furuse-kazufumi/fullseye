@@ -136,6 +136,18 @@ def test_scores_file_rows_match_the_saved_recipes(poc, saved):
             assert rows[m["key"]]["recipe_sha256"] == want, m["key"]
 
 
+def test_a_recipe_that_changed_after_scoring_is_named_and_used_with_data(poc, monkeypatch):
+    """記録の行と今のレシピが違う物は、名前を挙げた物だけ。実データを渡した時は今のレシピで採点する。"""
+    import recipes
+    assert set(poc.SCORED_BEFORE) <= set(poc.EXISTING)
+    for name in poc.EXISTING:
+        now = [{"op": op, "a": a, "b": b} for op, a, b in recipes.stages(name)]
+        assert (poc.existing_stages(name) != now) == (name in poc.SCORED_BEFORE), name
+        with monkeypatch.context() as m:
+            m.setattr(poc, "CRACK", "somewhere")
+            assert poc.existing_stages(name) == now, name
+
+
 def test_extract_recipe_takes_only_a_stage_list(gen):
     ok = gen.extract_recipe('完成です。\n```json\n{"stages": [{"op": "gaussian", "a": 0.5}, {"op": "otsu"}]}\n```')
     assert ok == [{"op": "gaussian", "a": 0.5}, {"op": "otsu"}]

@@ -410,9 +410,22 @@ def recipe_sha(stages) -> str:
                                      separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
+#: 採点した後で中身の替わった既存レシピの、採点した時の段。1.3.5 で ``sk_rolling_ball`` の球を濃淡の段で測るように直し、
+#: このレシピのしきい値を 0.12 から 0.305 に決め直した。記録の行は 1.3.4 までの op とこの段で採点した値で、
+#: **いまの op とレシピでは採点し直していない**。実データを渡した実行はいまのレシピを使うので、記録との食い違いで止まる
+#: (``FULLSEYE_AISCORE_RECORD=1`` で書き直したら、ここから消す)。
+SCORED_BEFORE = {
+    "FA — scratch on hairline metal": [("gaussian", 0.1, 0.5), ("sk_rolling_ball", 0.2, 0.5), ("threshold", 0.12, 0.5),
+                                       ("select_shape", 0.0, 0.5)],
+}
+
+
 def existing_stages(name: str) -> list[dict]:
-    """``recipes.py`` の ``(op, a, b)`` を MCP の段の形へ(値は変えない)。"""
-    return [{"op": op, "a": a, "b": b} for op, a, b in fa_recipes.stages(name)]
+    """``recipes.py`` の ``(op, a, b)`` を MCP の段の形へ(値は変えない)。
+
+    実データの無い実行(記録を読むだけ)では、採点した後で替わったレシピは採点した時の段(:data:`SCORED_BEFORE`)。"""
+    stages = SCORED_BEFORE.get(name) if not (CRACK or VISA) else None
+    return [{"op": op, "a": a, "b": b} for op, a, b in (stages or fa_recipes.stages(name))]
 
 
 def validate(stages) -> tuple[str, str]:
@@ -1371,6 +1384,9 @@ def main() -> int:
               "★この実行は見出しの数字を採点し直していない —— 数字は %s の手元実行(自明な基準線は %s)の記録。"
               % (recorded.get("generated", "?"), recorded.get("trivial_generated", "未計算")))
         print_recorded(recorded)
+        for name in SCORED_BEFORE:
+            print("   ★ 既存レシピ「%s」の行は、1.3.4 までの op とレシピで採点した値。1.3.5 で両方が替わり、採点し直していない。"
+                  % name)
         findings(recorded)
     errors = figs.errors()
     check("図の書き出しに失敗が無い", not errors, "; ".join(errors[:2]))
