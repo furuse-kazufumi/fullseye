@@ -25,7 +25,7 @@ version: 1.3.5  # fullseye lib version this note was generated for
 どちらか 1 つを渡す。誤差はどれも標準偏差で、互いに独立とみなす:
 
 ``pixel_sd`` [px] (u と v それぞれ)・``depth_sd`` [世界の単位] (1 つか N 個。ステレオなら ``z**2 * 視差の誤差 / (f * 基線)``)・
-``focal_sd`` [px] (fx と fy に共通)・``center_sd`` [px] (cx, cy それぞれ)・``rotation_sd`` [rad](カメラの x, y, z 軸の
+``focal_sd`` [px] (fx と fy に共通)・``center_sd`` [px] (cx, cy それぞれ)・``rotation_sd`` [rad] (カメラの x, y, z 軸の
 まわりそれぞれ。1 度は 0.01745)・``position_sd`` [世界の単位] (カメラの位置の x, y, z それぞれ)。
 
 返り値: ``points`` (N,3)・``cov`` (N,3,3)(世界の系)・``sd`` (N,3)(誤差の楕円体の半径、大きい順)・``axes`` (N,3,3)
