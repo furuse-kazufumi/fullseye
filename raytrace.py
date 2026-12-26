@@ -2483,7 +2483,9 @@ def tolerance_analysis(system, tolerances=None, trials=100, seed=0, field=None, 
         if len(a) == 0:
             return {"mean": INF, "std": INF, "p5": INF, "p95": INF, "worst": INF}
         return {"mean": float(a.mean()), "std": float(a.std()), "p5": float(np.percentile(a, 5)),
-                "p95": float(np.percentile(a, 95)), "worst": float(a.max())}
+                "p95": float(np.percentile(a, 95)),
+                # a focal length has no good direction: its worst value is the one farthest from nominal
+                "worst": float(a[int(np.argmax(np.abs(a - efl0)))] if a is efls else a.max())}
     # sensitivities: one parameter, one surface, +/- one tolerance
     sens = []
     for i, s in enumerate(system["surfaces"]):

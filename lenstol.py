@@ -465,7 +465,23 @@ def _wilson(success, total, z=1.959963984540054):
     return max(0.0, cen - rad), min(1.0, cen + rad)
 
 
-def _stats(a, histogram_bins=20):
+def _badness(name, spec, nominal):
+    """How bad a value of criterion *name* is (larger = worse), as a function for :func:`_stats`.
+
+    With limits: how far it is outside the nearest one. Without: a larger spot or wavefront error, a lower MTF, and
+    a larger absolute distortion, and for focal length and back focus (no good direction) the distance from *nominal*.
+    """
+    def f(a):
+        miss = ([a - spec["max"]] if "max" in spec else []) + ([spec["min"] - a] if "min" in spec else [])
+        if miss:
+            return np.max(miss, axis=0)
+        if name in ("rms_spot", "wavefront_rms"):
+            return a
+        return -a if name == "mtf" else np.abs(a) if name == "distortion" else np.abs(a - nominal)
+    return f
+
+
+def _stats(a, histogram_bins=20, badness=None):
     a = np.asarray(a, float)
     if a.size == 0:
         return {"mean": INF, "std": INF, "percentiles": {str(p): INF for p in PERCENTILES},
@@ -483,7 +499,7 @@ def _stats(a, histogram_bins=20):
         counts, edges = np.histogram(a, bins=histogram_bins, range=(low, high))
     return {"mean": float(a.mean()), "std": float(a.std()),
             "percentiles": {str(p): float(np.percentile(a, p)) for p in PERCENTILES},
-            "worst": float(a.max()),
+            "worst": float(a.max() if badness is None else a[int(np.argmax(badness(a)))]),
             "histogram": {"edges": edges.tolist(), "counts": counts.astype(int).tolist()}}
 
 
@@ -497,6 +513,9 @@ def tolerance_monte_carlo(system, table, criteria, compensators=None, trials=100
     """Run deterministic fail-closed Monte Carlo and report yield with Wilson 95 % bounds.
 
     ``histogram_bins`` is the exact number of bins used for every non-empty sample set.
+    ``worst`` of a criterion is the value farthest outside its limits (or closest to them); without limits the largest
+    spot / wavefront error / absolute distortion, the lowest MTF, the focal length or back focus farthest from nominal. ``worst``
+    of a compensator is the longest travel, with its sign.
     Raises: ValueError if ``histogram_bins`` is not an integer in 1..10000.
     """
     RT._check_system(system)
@@ -547,11 +566,12 @@ def tolerance_monte_carlo(system, table, criteria, compensators=None, trials=100
         except (ValueError, FloatingPointError, np.linalg.LinAlgError) as exc:
             reason = str(exc) or type(exc).__name__
             reasons[reason] = reasons.get(reason, 0) + 1
-    result = {"nominal": nominal, "criteria": {k: _stats(v, histogram_bins) for k, v in samples.items()},
+    result = {"nominal": nominal, "criteria": {
+                  k: _stats(v, histogram_bins, _badness(k, criteria["criteria"][k], nominal[k])) for k, v in samples.items()},
               "yield": passed / trials, "yield_wilson95": _wilson(passed, trials),
               "passed": passed, "trials": trials, "failed_trials": trials - len(next(iter(samples.values()))),
               "failure_reasons": reasons, "seed": int(seed), "table": rows,
-              "compensator_travel": {k: _stats(v, histogram_bins) for k, v in travels.items()},
+              "compensator_travel": {k: _stats(v, histogram_bins, np.abs) for k, v in travels.items()},
               "worst_trial": worst_trial}
     if _return_draws:
         result["draws"] = drawmap
