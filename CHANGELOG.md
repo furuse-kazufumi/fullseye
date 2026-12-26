@@ -17,6 +17,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `curve3d_tube_mesh(closed=True)` | the last ring missed the first, and could be turned against it | the rings are the same points; the turn is spread along the curve |
 | `find_surface_pose`, object seen from one side only | mostly a wrong pose, with nothing to tell | the pose is refined and scored on the visible part only; see below |
 | `find_surface_pose`, keys of the answer | `R`, `t`, `rmse`, `votes`, `inlier_fraction` | the same, and `found`, `score`, `visible_fraction`, `reason` (not with `refine=False`) |
+| `realrun.moments_2nd_rel_invar`, `PHI2` | `(M20 + M02)**2 + M11**2`, changes when the region is turned | `(M20 - M02)**2 + 4 * M11**2`; limits on the old value have to be chosen again |
+| `show`, `fullseye show`: the row of buttons of a window | on top | on top or at the left, where the picture is larger; menu, View, "Buttons: on top" brings the old place back |
+| `show`, `fullseye show`: the small pictures of the last results, with one picture in the window | shown | shown from two results on; menu, View, "Always show the small pictures" brings them back |
 
 ### Finding an object that is only partly visible
 
@@ -124,6 +127,16 @@ guess. A different object whose visible part looks alike can still be reported a
 - Flat shapes and solids (`solidconv`): `mesh_extrude_polygon` and `mesh_revolve_polygon` turn an outline with holes into a closed mesh, `mesh_cut_by_plane` cuts a mesh with any plane and returns closed rings and lines that do not close separately, `mesh_shadow_region` drops the shadow of a mesh onto a plane, and `mesh_from_shape` builds a box, ball, cylinder or flat plate where it stands.
 - These operators are in the typed ledger (`opscamview`, `opsplaneconv`, `opssolidconv`) with a new kind `camera`. All these names are provisional and read from one table.
 - Example `camera_click_to_grasp.py`: click a part, get its position and direction, draw them back on the picture.
+
+### The buttons and the small pictures of a window
+
+The buttons of a result window can stand on top, at the bottom, at the left or at the right, and so can the small pictures of the last results. Each can be hidden
+like the task bar of Windows: a thin line stays, and they come over the picture when the mouse is at that edge, without moving or scaling the picture. Choose it in the
+menu under View, with the right mouse button on the buttons or the small pictures, or with the small button at their end. The choice is remembered for all windows.
+Details: `docs/WINDOW_KINDS.md`.
+
+The cube of a 3-D window can stand in each of the four corners and hide there in the same way: menu, View, the right mouse button on the cube, or the small sheet
+at its top right.
 
 ## 1.3.5 — 2026-12-27
 
