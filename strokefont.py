@@ -281,14 +281,35 @@ def _simplify(P: np.ndarray, tol: float) -> np.ndarray:
     return P[keep]
 
 
+def _is_mark(ch: str) -> bool:
+    """A character that belongs to the one before it: combining marks, and the later parts of a Hangul syllable."""
+    return unicodedata.category(ch)[0] == "M" or "\u1160" <= ch <= "\u11ff"
+
+
+def _joined(text: str) -> str:
+    """Letters and the marks written after them put together. Characters without marks stay exactly as they are: NFC of the
+    whole text would replace 460 CJK compatibility ideographs, old forms used in names, by the modern ones."""
+    out, i = [], 0
+    while i < len(text):
+        k = i + 1
+        while k < len(text) and _is_mark(text[k]):
+            k += 1
+        whole = text[i:k]
+        # a base that NFC itself would replace keeps its form, and its mark is refused later
+        out.append(unicodedata.normalize("NFC", whole) if k - i > 1 and unicodedata.normalize("NFC", text[i]) == text[i] else whole)
+        i = k
+    return "".join(out)
+
+
 def text_strokes(text: str, height_m: float, *, font_path=None, spacing: float = 1.0) -> dict:
     """A line of text as strokes for a pen: polylines in metres, x to the right, y up from the base line.
 
     ``height_m`` is the height of a capital. ASCII uses the built-in single-line letters (Hershey Roman simplex, free to
     pass on; see the text of the module). Every other character is thinned from the font file ``font_path``, which needs
     Pillow and scikit-image; without one it is refused. The terms of that font are for the caller to check.
-    A dot becomes a short line. The text is first put together (Unicode NFC: a letter and a mark written apart, as in file
-    names of macOS, become one character); a mark that stays apart is refused, since it cannot be placed. ``spacing`` stretches the
+    A dot becomes a short line. A letter and a mark written apart, as in file names of macOS, become one character; a mark
+    that stays apart is refused, since it cannot be placed. All other characters are drawn in the form given, also the old
+    forms of names (CJK compatibility ideographs); if the font lacks one, that is said and nothing is put in its place. ``spacing`` stretches the
     advance. Returned: ``strokes`` (list of (K, 2)), ``text`` (as laid out), ``char_index`` (which character of it each belongs to), ``width_m``,
     ``height_m`` and ``source`` per character (``hershey``, ``font`` or ``space``).
     """
@@ -297,9 +318,9 @@ def text_strokes(text: str, height_m: float, *, font_path=None, spacing: float =
     for name, v in (("height_m", height_m), ("spacing", spacing)):
         if isinstance(v, bool) or not isinstance(v, (int, float, np.number)) or not math.isfinite(v) or v <= 0:
             raise ValueError("%s must be a positive number, got %r" % (name, v))
-    text = unicodedata.normalize("NFC", text)
+    text = _joined(text)
     for ch in text:
-        if unicodedata.category(ch) in ("Mn", "Mc", "Me", "Cf"):
+        if _is_mark(ch) or unicodedata.category(ch) == "Cf":
             raise ValueError("text_strokes: the mark U+%04X does not join the character before it; it cannot be placed"
                              % ord(ch))
     x, strokes, index, source = 0.0, [], [], []
