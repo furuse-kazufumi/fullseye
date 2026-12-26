@@ -60,6 +60,8 @@ _INTERNAL = {
     # jacobian_stats (1), plus accel.prepare_host_input and
     # gpu_route.cpu_fallback_reason, are implementation-only helpers.
     "accel_reflect": 2, "geometry_validation": 5, "jacobian_stats": 1,
+    # 1.3.5: 中身が同じだった内部の補助 88 個を 35 個にまとめた 2 本(引数の検査・配列の補助)。op ではない。
+    "argcheck": 24, "arrayform": 11,
     # 1.3.5: tilestat は op が画像全体の数(最大・平均・ヒストグラム)を run_tiled に聞くための内部層。
     "tilestat": 13,
     # 2026-11-25: arrayguard は op 入力の検査だけを担う内部層 3 本。
@@ -596,7 +598,8 @@ def test_pending_exposure_shrinks_when_fixed():
 #   owner 2、service 1、source 2、widget 1、fullseye_view 10(公開の入口は show / show_image / windows のまま)。
 # 2026-12-25 再検査の直し: 1748 → 1749(+1)。owner の without_copies(Git Bash が作る自分の写しを端末と数えない内側の部品)。
 # 1.3.5 run_tiled: 1749 → 1762(+13)。内部層 tilestat(公開の入口は run_tiled / tile_info / TilingError)。
-_HIDDEN_FUNCTIONS_TODAY = 1762
+# 2026-12-27: 1762 → 1797(+35)。各モジュールの中で _ 始まりだった補助を argcheck・arrayform に集めた分。
+_HIDDEN_FUNCTIONS_TODAY = 1797
 
 
 def _hidden_total():
