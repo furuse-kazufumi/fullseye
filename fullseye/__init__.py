@@ -1587,6 +1587,12 @@ from opsplaneconv import public as _planeconv_public  # noqa: E402
 globals().update(_planeconv_public())
 __all__ += list(_planeconv_public())
 
+# Flat shapes and solids: extrusion, revolution, section, shadow, basic shapes (solidconv). Provisional names, from opssolidconv.NAMES.
+from opssolidconv import public as _solidconv_public  # noqa: E402
+
+globals().update(_solidconv_public())
+__all__ += list(_solidconv_public())
+
 # The person at the screen: show(img) or show("out.png") opens a window, windows() lists, moves and closes them.
 from fullseye_view import show, show_image, windows  # noqa: E402
 

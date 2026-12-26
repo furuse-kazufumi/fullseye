@@ -164,7 +164,9 @@ def _inside(p, q):
 
 
 def _link(a, b, xy):
-    """中を左に見る辺 a -> b を輪につなぐ。1 点で触れ合う所では、同じ塊の側へ曲がって輪を分ける。"""
+    """中を左に見る辺 a -> b を輪につなぐ。1 点で触れ合う所では、同じ塊の側へ曲がって輪を分ける。
+
+    -> 輪ごとの辺の番号(点は ``a[辺]``)。"""
     out = {}
     for i, v in enumerate(a.tolist()):
         out.setdefault(v, []).append(i)
@@ -176,7 +178,7 @@ def _link(a, b, xy):
         ring, e = [], s
         while left[e]:
             left[e] = False
-            ring.append(int(a[e]))
+            ring.append(e)
             v = int(b[e])
             go = [i for i in out[v] if left[i] or i == s]
             if len(go) > 1:
@@ -275,7 +277,7 @@ def plane_points_to_polygon(xy, gap=None) -> dict:
     code, back = e[:, 0] * n + e[:, 1], e[:, 1] * n + e[:, 0]
     e = e[~np.isin(code, back)]                                    # 隣の三角形と分け合わない辺
     e = e[np.lexsort((e[:, 1], e[:, 0]))]
-    idx = _link(e[:, 0], e[:, 1], U)
+    idx = [e[r, 0] for r in _link(e[:, 0], e[:, 1], U)]
     out = _polygon([U[r] for r in idx], index=[first[r] for r in idx])
     used = np.zeros(n, bool)
     used[tri.ravel()] = True
@@ -349,7 +351,8 @@ def plane_region_to_polygon(region, grid=None) -> dict:
     ``x = 列``、``y = -行``。角だけで触れ合う画素は別の塊に分ける(4 近傍)。まっすぐ続く縁の点は省く。
 
     返り値: ``rings``・``hole``・``parent``・``area``(画素数 × 画素の面積と一致)・``n_parts``。縁は階段なので、斜めの縁の
-    **長さ**は最大 1.41 倍に出て、画素を細かくしても減らない(面積は正しい)。
+    **長さ**は最大 1.41 倍に出て、画素を細かくしても減らない(面積は正しい)。長さが要る時は、
+    領域を ``gen_contour_region_xld`` → ``smooth_contours_xld``(a = 1)へ通した、なめらかな輪郭で測る(半径 60 画素の円で誤差 0.1 %)。
     """
     op = "plane_region_to_polygon"
     M = np.asarray(region)
@@ -377,7 +380,7 @@ def plane_region_to_polygon(region, grid=None) -> dict:
     q = np.stack([cc, -rr], 1).astype(np.float64)
     rings = []
     for r in _link(inv[:len(a)], inv[len(a):], q):
-        p = q[r]
+        p = q[inv[r]]
         d0, d1 = p - np.roll(p, 1, 0), np.roll(p, -1, 0) - p
         p = p[(d0 != d1).any(1)]                                   # 曲がり角だけ(辺はどれも長さ 1)
         rings.append(np.stack([x0 + (p[:, 0] - 0.5) * c, y0 + (p[:, 1] + 0.5) * c], 1))

@@ -121,6 +121,8 @@ LEDGER_DIMS = {
                 "module": "camview", "family": "camera_view"},
     "planeconv": {"registry": "opsplaneconv", "table": "OPSPLANECONV",
                   "module": "planeconv", "family": "plane_conversion"},
+    "solidconv": {"registry": "opssolidconv", "table": "OPSSOLIDCONV",
+                  "module": "solidconv", "family": "solid_conversion"},
     "annotate": {"registry": "opsannotate", "table": "OPSANNOTATE",
                  "module": "annotate", "family": "figure_annotation"},
     "gfx2d": {"registry": "opsgfx2d", "table": "OPSGFX2D",

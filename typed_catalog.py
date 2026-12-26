@@ -1046,6 +1046,8 @@ def catalog():
         ("opscamview", "OPSCAMVIEW", "camview"),
         # 2026-12-27: 平面の上の行き来(点群・多角形・領域)。新しい型は無い。
         ("opsplaneconv", "OPSPLANECONV", "planeconv"),
+        # 2026-12-27: 平らな形と立体の行き来(押し出し・回転・断面・影・基本の形)。新しい型は無い。
+        ("opssolidconv", "OPSSOLIDCONV", "solidconv"),
         # 2026-09-06: 形態統計。左右非対称性の PoC が「群で比べる層が無い」と
         # 出したので新設。族の入口 shape_synth_family が (K,N,3) をプールへ
         # 入れるので、shapeset / shapemodel のプールが空にならない。

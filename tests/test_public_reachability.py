@@ -595,7 +595,8 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-25 再検査の直し: 1748 → 1749(+1)。owner の without_copies(Git Bash が作る自分の写しを端末と数えない内側の部品)。
 #   2026-12-27 opscamview 5(台帳の決まりの名前 call / get / info / missing と、facade が名前を 1 か所から読む public)。
 #   2026-12-27 opsplaneconv 5(同じ 5 つ)。
-_HIDDEN_FUNCTIONS_TODAY = 1759
+#   2026-12-27 opssolidconv 5(同じ 5 つ)。
+_HIDDEN_FUNCTIONS_TODAY = 1764
 
 
 def _hidden_total():

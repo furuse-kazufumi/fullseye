@@ -537,6 +537,7 @@ DIM_JA = {
     "motionmag": "モーション拡大", "rangedoppler": "FMCW レンジドップラー",
     "roughness": "表面粗さ", "cadmap": "CAD 対応づけ", "camview": "カメラの目",
     "planeconv": "平面の上の行き来",
+    "solidconv": "平らな形と立体の行き来",
 }
 
 

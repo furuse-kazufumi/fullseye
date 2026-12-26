@@ -81,6 +81,7 @@ _LEDGERS = (
     ("opsreprconv", "OPSREPRCONV"), ("opscadmap", "OPSCADMAP"),
     # 2026-12-27: カメラの目で見た 2-D と 3-D の往復。新しい型 camera(仮の名前、opscamview.CAMERA_KIND)。
     ("opscamview", "OPSCAMVIEW"), ("opsplaneconv", "OPSPLANECONV"),
+    ("opssolidconv", "OPSSOLIDCONV"),
     ("opsfileio", "OPSFILEIO"),
     # 2026-12-25: what a person sees on the screen (show_image). No new type word.
     ("opsdisplay", "OPSDISPLAY"),

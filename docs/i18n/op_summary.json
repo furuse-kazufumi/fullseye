@@ -13120,6 +13120,51 @@
    "de": "Führt ein Polygon auf einer Ebene zurück zu 3-D-Konturen und einer Punktwolke.",
    "hi": "plane के polygon को 3-D contours और point cloud में वापस लाता है।"
   },
+  "solidconv/mesh_extrude_polygon": {
+   "fp": "62f4a0279302",
+   "en": "Gives a polygon with holes a thickness and makes it a closed mesh (extrusion).",
+   "zh": "给带孔多边形加上厚度,得到封闭网格(拉伸)。",
+   "tw": "給帶孔多邊形加上厚度,得到封閉網格(拉伸)。",
+   "ko": "구멍 있는 다각형에 두께를 주어 닫힌 메시로 만듭니다(돌출).",
+   "de": "Gibt einem Polygon mit Löchern eine Dicke und macht daraus ein geschlossenes Netz (Extrusion).",
+   "hi": "छेद सहित polygon को मोटाई देकर बंद mesh बनाता है (extrusion)।"
+  },
+  "solidconv/mesh_revolve_polygon": {
+   "fp": "4ed6d38f1e2d",
+   "en": "Turns a polygon with holes around an axis into a closed mesh (solid of revolution).",
+   "zh": "把带孔多边形绕轴旋转,得到封闭网格(旋转体)。",
+   "tw": "把帶孔多邊形繞軸旋轉,得到封閉網格(旋轉體)。",
+   "ko": "구멍 있는 다각형을 축 둘레로 돌려 닫힌 메시로 만듭니다(회전체).",
+   "de": "Dreht ein Polygon mit Löchern um eine Achse zu einem geschlossenen Netz (Rotationskörper).",
+   "hi": "छेद सहित polygon को axis के चारों ओर घुमाकर बंद mesh बनाता है (solid of revolution)।"
+  },
+  "solidconv/mesh_cut_by_plane": {
+   "fp": "13647becb29d",
+   "en": "Cuts a mesh with any plane and returns closed rings (a polygon with holes) and unclosed lines separately.",
+   "zh": "用任意平面切割网格,分别返回封闭环(带孔多边形)和未封闭的线。",
+   "tw": "用任意平面切割網格,分別傳回封閉環(帶孔多邊形)和未封閉的線。",
+   "ko": "메시를 임의의 평면으로 잘라 닫힌 고리(구멍 있는 다각형)와 닫히지 않은 선을 따로 돌려줍니다.",
+   "de": "Schneidet ein Netz mit einer beliebigen Ebene und liefert geschlossene Ringe (Polygon mit Löchern) und offene Linien getrennt.",
+   "hi": "mesh को किसी भी plane से काटकर बंद ring (छेद सहित polygon) और खुली रेखाएँ अलग-अलग देता है।"
+  },
+  "solidconv/mesh_shadow_region": {
+   "fp": "b824fbfe5b9b",
+   "en": "Drops the shadow of a mesh straight onto a plane as a region image (parallel light, either face side).",
+   "zh": "把网格的影子垂直投到平面上,得到区域图像(平行光,不论面的朝向)。",
+   "tw": "把網格的影子垂直投到平面上,得到區域影像(平行光,不論面的朝向)。",
+   "ko": "메시의 그림자를 평면에 수직으로 내려 영역 영상으로 만듭니다(평행광, 면의 방향은 무관).",
+   "de": "Wirft den Schatten eines Netzes gerade auf eine Ebene als Regionsbild (paralleles Licht, Flächenrichtung egal).",
+   "hi": "mesh की छाया को सीधे plane पर डालकर region image बनाता है (समांतर प्रकाश, face की दिशा कोई भी हो)।"
+  },
+  "solidconv/mesh_from_shape": {
+   "fp": "cd7b333fafd8",
+   "en": "Makes a mesh of a box, sphere, cylinder or flat plate at its own place and direction.",
+   "zh": "把长方体、球、圆柱或平板按其位置和朝向变为网格。",
+   "tw": "把長方體、球、圓柱或平板按其位置和朝向變為網格。",
+   "ko": "상자, 구, 원기둥, 평판을 놓인 위치와 방향 그대로 메시로 만듭니다.",
+   "de": "Macht aus Quader, Kugel, Zylinder oder ebener Platte ein Netz an ihrem Ort und in ihrer Richtung.",
+   "hi": "box, sphere, cylinder या सपाट plate को उसकी जगह और दिशा सहित mesh बनाता है।"
+  },
   "colortransport/apply_transport": {
    "fp": "3662a5569575",
    "en": "Pull ``target_values`` back onto the source points through a transport plan (the barycentric map).",

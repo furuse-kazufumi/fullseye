@@ -8263,7 +8263,22 @@ _PLANECONV_ENTRIES = {
 }
 
 
+def _solid_ball():
+    import solidconv
+    return solidconv.mesh_from_shape({"sphere": {"center": (0, 0, 0), "radius": 5}}, 24)
+
+
+_SOLIDCONV_ENTRIES = {
+    "mesh_extrude_polygon": lambda pool, rng: ((_plane_poly(), float(rng.uniform(1, 5))), {}),
+    "mesh_revolve_polygon": lambda pool, rng: ((_plane_poly()["rings"][0] + 3, 24), {}),
+    "mesh_from_shape": lambda pool, rng: (({"box": {"center": rng.normal(size=3), "size": (4, 3, 2)}},), {}),
+    "mesh_cut_by_plane": lambda pool, rng: ((_solid_ball(), _plane_f(rng)), {}),
+    "mesh_shadow_region": lambda pool, rng: ((_solid_ball(), _plane_f(rng), 0.5), {}),
+}
+
+
 OP_ARG_BUILDERS = {
+    **{__import__("opssolidconv").NAMES[k]: v for k, v in _SOLIDCONV_ENTRIES.items()},
     **{__import__("opsplaneconv").NAMES[k]: v for k, v in _PLANECONV_ENTRIES.items()},
     **{__import__("opscamview").NAMES[k]: v for k, v in _CAMVIEW_ENTRIES.items()},
     **_MV_BUILDERS,
