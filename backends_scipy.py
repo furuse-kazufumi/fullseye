@@ -49,7 +49,7 @@ def _chamfer_dist(v, a, b):
         return np.zeros(m.shape, np.float64)      # 前景なし -> 距離 0
     if m.all():
         return np.ones(m.shape, np.float64)       # 背景なし -> どこも最遠 = 正規化 1.0
-    return _norm(ndimage.distance_transform_cdt(m).astype(np.float64))
+    return _norm(ndimage.distance_transform_cdt(m, metric="taxicab").astype(np.float64))
 
 
 def _cspline_smooth(sig, x, lam):
