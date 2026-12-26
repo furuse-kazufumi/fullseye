@@ -14,6 +14,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `max_diameter_object_model_3d`, 100,000 points on a sphere | out of memory | the exact answer, in 2 s |
 | `max_diameter_object_model_3d`, `moments_object_model_3d` with a NaN or infinite point | NaN | refused, with the number of such points |
 | `find_surface_pose`, model and scene of 2,000 points | 142 s | 2 s; above 1,000 points the vote uses a thinned cloud and the last refinement all points of the scene |
+| `curve3d_tube_mesh(closed=True)` | the last ring missed the first, and could be turned against it | the rings are the same points; the turn is spread along the curve |
 
 ## Unreleased (1.3.5)
 

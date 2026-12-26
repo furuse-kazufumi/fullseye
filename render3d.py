@@ -2259,6 +2259,8 @@ def curve3d_tube_mesh(points, radius=0.1, segments=12, closed=False):
         raise ValueError("%s: segments must be >= 3, got %r" % (op, segments))
     q = np.vstack([p, p[:1]]) if closed else p
     tang = np.gradient(q, axis=0)
+    if closed:                                   # the ends are neighbours: one direction at the seam
+        tang[0] = tang[-1] = 0.5 * (p[1] - p[-1])
     ln = np.linalg.norm(tang, axis=1)
     if np.any(ln <= 0):
         raise ValueError("%s: the curve repeats a point — the direction is undefined "
@@ -2277,11 +2279,18 @@ def curve3d_tube_mesh(points, radius=0.1, segments=12, closed=False):
         nv = np.linalg.norm(v)
         nrm[i] = (v / nv) if nv > 1e-12 else nrm[i - 1]
     bin_ = np.cross(tang, nrm)
+    if closed:                                   # carried once around, the frame comes back turned: spread it out
+        turn = np.arctan2(float(nrm[-1] @ bin_[0]), float(nrm[-1] @ nrm[0]))
+        way = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]
+        a = (-turn * way / way[-1])[:, None]
+        nrm, bin_ = np.cos(a) * nrm + np.sin(a) * bin_, np.cos(a) * bin_ - np.sin(a) * nrm
 
     th = np.linspace(0.0, 2.0 * np.pi, k, endpoint=False)
     # ring[i, j] = cos(th_j) * normal_i + sin(th_j) * binormal_i   -> (m, k, 3)
     ring = (np.cos(th)[None, :, None] * nrm[:, None, :]
             + np.sin(th)[None, :, None] * bin_[:, None, :])
+    if closed:
+        ring[-1] = ring[0]                       # the same points, not equal up to rounding
     V = (q[:, None, :] + r * ring).reshape(-1, 3)
 
     m = q.shape[0]
