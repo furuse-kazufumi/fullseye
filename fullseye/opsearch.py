@@ -2190,8 +2190,13 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     ja_cjk_evidence = False
     if lang is None and inferred_lang == "zh":
         ja_hits = sum(sum(doc.get(token, 0) for token in q) for doc in ix["ja_summary_docs"])
-        zh_hits = sum(sum(tokenize((row.get("s") or {}).get("zh", "")).count(token)
-                          for token in q) for row in rows)
+        # R087 SEARCH-SPEED: the Chinese summaries are tokenized once per process, not once per row and query
+        # word (that was two thirds of the time of a search with kanji); the counts are the same.
+        zh_docs = ix.get("_zh_summary_counts")
+        if zh_docs is None:
+            zh_docs = [Counter(tokenize((row.get("s") or {}).get("zh", ""))) for row in rows]
+            ix["_zh_summary_counts"] = zh_docs
+        zh_hits = sum(sum(doc.get(token, 0) for token in q) for doc in zh_docs)
         # Kanji-only Japanese cannot be separated from Chinese by character
         # class; choose the side whose generated language fields contain more
         # evidence.  Explicit ``lang="zh"`` remains Chinese-only.
