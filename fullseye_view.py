@@ -21,8 +21,7 @@ import unicodedata
 
 PROTOCOL = 1
 #: kind of content -> (module with ``pack(value, **options)``, module with ``pane_class(QtWidgets, QtGui, QtCore)``).
-KINDS = {"picture": ("fullseye_view_source", "fullseye_view_widget"),
-         **{kind: ("fullseye_view_text", "fullseye_view_text") for kind in ("text", "table", "number", "graph")}}
+from fullseye_view_kinds import KINDS  # noqa: E402 - the table of the kinds of content, for everybody who asks here
 ACTIONS = ("list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close")
 START_SECONDS = 60.0                                             # a busy PC that starts it for the first time
 ANSWER_SECONDS = 45.0                                            # longer than a first window may take (FIRST_SECONDS of the service)
@@ -780,16 +779,18 @@ class Item(dict):
 
 
 def pack(value, kind=None, **options):
-    """The message for *value*: asks the kinds of content in turn. ``TypeError`` when none can show it."""
+    """The message for *value*: asks the kinds of content in turn (``fullseye_view_kinds``). ``TypeError`` when none can show it.
+
+    *kind* is a name of ``KINDS``, or points, mesh, height, depth, volume for 3-D; *sort* is the type that Fullseye gave the value;
+    the other *options* are those of the kind."""
     if isinstance(value, Item):
         return value
-    if kind is not None and kind not in KINDS:
-        raise ValueError("unknown kind %r: use %s" % (kind, ", ".join(KINDS)))
-    for name in [kind] if kind else list(KINDS):
-        item = __import__(KINDS[name][0]).pack(value, **options)
-        if item is not None:
-            return Item(item)
-    raise TypeError("there is no picture in this %s: give a file name, an array or a result that holds a picture" % type(value).__name__)
+    import fullseye_view_kinds
+    item = fullseye_view_kinds.pack(value, kind, **options)
+    if item is None:
+        raise TypeError("there is nothing to show in this %s: give a file name, an array or a result that holds a picture, a table or 3-D data"
+                        % type(value).__name__)
+    return Item(item)
 
 
 def _title_of(item, value):
@@ -798,8 +799,10 @@ def _title_of(item, value):
 
 
 def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None, at=None, area=None, labels=False, kind=None,
-         label=None, source=None, file=None, server=None, run=None, text=None, table=None, number=None, graph=None, append=False, **words):
-    """Show a picture, a text, a table, a number or a graph to the person: in a window that stays open while you go on.
+         label=None, source=None, file=None, server=None, run=None, text=None, table=None, number=None, graph=None, append=False,
+         sort=None, options=None, **words):
+    """Show a picture, a text, a table, a number, a graph or 3-D content to the person: in a window that stays open while you go on.
+
 
     ``fullseye.show(img)`` shows an array, ``fullseye.show("out.png")`` a file, ``fullseye.show(result)`` the picture inside a
     result (dict, tuple, object, Pillow image, matplotlib figure). The call returns at once. The next picture replaces this one in the
@@ -840,6 +843,14 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
         With ``style`` = "line", "steps", "bars", "histogram" or "points", ``x``, ``names``, ``xlabel``, ``ylabel``, ``limits``, ``log``, ``bins``.
     append : bool
         Add to what the window shows instead of replacing it: text at the end (a running log), rows below, points at the end of a line.
+    kind : str, optional
+        "3d" shows an N x 3 array as points and a 2-D array as heights; more exactly points, mesh, height, depth or volume. A mesh
+        ``(vertices, faces)`` and files such as PLY, OBJ, STL are shown in 3-D without a word.
+    view, unit, up, spacing, exaggerate, colors, values, ... : optional
+        For 3-D: ``view="top"`` (oblique, front, back, left, right, top, bottom, or "30,20": turned by 30, looking down by 20 degrees),
+        ``unit="mm"``; the others are listed in ``fullseye_view3d.OPTIONS``. ``at`` is x, y, z here.
+    options : dict, optional
+        The options of the kind in a dict, the same as writing them as arguments: ``options={"unit": "mm"}`` is ``unit="mm"``.
 
     Returns
     -------
@@ -854,10 +865,15 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     if source_window(x) is not None:
         x, facts = window_data(source_window(x))
         title, source = title or facts["shows"], source or "window:W%s" % facts["window"][1:]
-    from fullseye_view_text import ready
-    item, title = ready(x, title, kind, append, text=text, table=table, number=number, graph=graph, **words)
-    if item is None:
-        item = pack(x, kind=kind, labels=labels)
+    words = {**(options or {}), **words}
+    if x is None or any(v is not None for v in (text, table, number, graph)):
+        from fullseye_view_text import ready
+        item, title = ready(x, title, kind, append, text=text, table=table, number=number, graph=graph, **words)
+    else:
+        item = pack(x, kind=kind, sort=sort, labels=labels, append=append, title=title or "", **words)
+        if item["kind"] in ("text", "table", "number", "graph"):
+            from fullseye_view_text import headline
+            title = title or (None if append else headline(item))   # the newest line of a log is no title
     path = item["meta"].get("path", "")
     if not title and path and str(label or "") != os.path.basename(path):
         title = os.path.basename(path)
@@ -868,7 +884,7 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
         item["meta"]["file"] = str(file)
     if zoom is not None or at is not None or area is not None:
         from fullseye_view_widget import _zoom
-        if zoom is not None:
+        if zoom is not None and item["kind"] == "picture":
             _zoom(zoom)
     if place is not None:
         from fullseye_view_place import parse
@@ -877,6 +893,8 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     facts = {"title": title or item["label"], "type": item["meta"].get("type"), "note": item["meta"].get("note"), "content": item["meta"].get("content")}
     if width:
         facts["picture"] = [width, height]
+    if item["meta"].get("data"):
+        facts["data"] = item["meta"]["data"]
     if path:
         facts["file"] = path
     reason = why_not()
@@ -949,9 +967,13 @@ def say(answer):
         pass
 
 
-def picture_rank(value):
-    """2: *value* holds a picture; 1: numbers that could be one but look more like points or boxes (N x 2, N x 4); 0: no picture."""
+def picture_rank(value, sort=None):
+    """2: *value* can be shown; 1: numbers that could be a picture but look more like points or boxes (N x 2, N x 4); 0: nothing to see.
+    *sort* is the type that Fullseye gave it: points, a mesh and a volume are shown in 3-D."""
     if isinstance(value, (str, os.PathLike, Item)):
+        return 2
+    from fullseye_view3d import wanted
+    if wanted(value, sort=sort) is not None:
         return 2
     from fullseye_view_source import find_picture, looks_like_picture
     found = find_picture(value)
@@ -996,7 +1018,7 @@ class Steps:
         self.count += not first
         text = "step %d: %s" % (self.count, label) if self.every and not first else label
         self.names += [] if first else [label]
-        rank = picture_rank(value)
+        rank = picture_rank(value, options.get("sort"))
         self.other = None if rank else (value, text)
         if not rank or rank < self.rank:                         # a number, or points after a picture
             self.missing.append("%s gives %s, no picture" % (text, _called(value)))
@@ -1110,8 +1132,9 @@ def _called(value):
 # windows
 # --------------------------------------------------------------------------- #
 def window_data(window=None, server=None, exact=False):
-    """``(array, facts)``: the numbers that were given to a window, at full depth (not the drawn pixels). *exact*: only a window that is
-    called precisely so."""
+    """``(value, facts)``: the numbers that were given to a window, at full depth (not the drawn pixels). A picture, points or a height
+    map is an array; with colours or values, and for a mesh, it is a tuple: ``(vertices, faces)``, ``(points, colours)``. *exact*: only a
+    window that is called precisely so."""
     import numpy as np
 
     reason = why_not()
@@ -1119,8 +1142,13 @@ def window_data(window=None, server=None, exact=False):
                                           "exact": exact}, start=False, seconds=CHANGE_SECONDS)
     if answer is None:
         raise ValueError(("there is no window %s: no window is open" % window if window else "no window is open") + (": " + reason if reason else ""))
-    array = np.frombuffer(answer.pop("body", b""), np.dtype(answer["dtype"])).reshape(answer["shape"]).copy()
-    return (array.astype(bool) if answer.get("bool") else array), answer
+    arrays, body, at = [], answer.pop("body", b""), 0
+    for dtype, shape in answer.pop("arrays"):
+        arrays.append(np.frombuffer(body, np.dtype(dtype), int(np.prod(shape)), at).reshape(shape).copy())
+        at += arrays[-1].nbytes
+    if len(arrays) > 1:
+        return tuple(arrays), answer
+    return (arrays[0].astype(bool) if answer.get("bool") else arrays[0]), answer
 
 
 def window_image(window, sort="image", server=None, readable=os.path.isfile):
@@ -1193,20 +1221,20 @@ def action_word(text):
     word = plain(text).replace("_", "-").replace(" ", "-")
     return {"move": "place", "resize": "place", "position": "place", "arrange": "tile", "side-by-side": "tile", "layout": "tile",
             "ls": "list", "get": "list", "info": "list", "status": "list", "remove": "close", "delete": "close",
-            "quit": "close", "destroy": "close", "close-all": "close", "fit": "zoom", "name": "rename",
+            "quit": "close", "destroy": "close", "close-all": "close", "fit": "zoom", "turn": "zoom", "rotate": "zoom", "view": "zoom", "name": "rename",
             "raise": "front", "to-front": "front", "bring-to-front": "front", "foreground": "front", "focus": "front", "activate": "front",
             "export": "save", "write": "save"}.get(word, word)
 
 
-def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=None, area=None, name=None, path=None, what=None,
-            on=None, everyone=False, server=None):
+def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=None, area=None, view=None, yaw=None, pitch=None, pivot=None,
+            name=None, path=None, what=None, on=None, everyone=False, server=None):
     """List, move, arrange, zoom, rename and close the windows that ``show`` has opened in this conversation.
 
     ``windows()`` lists them with place, size and zoom, and the screens. ``windows("close", "before")`` closes one,
     ``windows("close", "all")`` all; ``windows("tile")`` puts all side by side; ``windows("place", "before", "left")`` moves one,
     ``windows("place", "before", (0, 0, 800, 600))`` with numbers; ``windows("front")`` brings a covered one to the front;
     ``windows("zoom", "main", zoom=4, at=(x, y))`` zooms.
-    ``windows("before")`` gives the picture that the window shows, as an array.
+    ``windows("zoom", "main", view="top")`` turns 3-D content. ``windows("before")`` gives the picture that the window shows, as an array.
 
     ``windows("pin", "W1")`` pins a window, when the person asks for it: new pictures still come into it, but it keeps its place and stays
     open, whatever is asked for here or with :func:`show`, also when the conversation ends. Only the person can unpin or close it
@@ -1221,8 +1249,8 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
         number or name of a window: then its picture is returned.
     window : str, optional
         Number (W2), name or a part of the title of a window, a place ("left") or "all". Not needed when only one is open.
-    place, screen, zoom, at, area : optional
-        As in :func:`show`.
+    place, screen, zoom, at, area, view, pivot : optional
+        As in :func:`show`; for 3-D also ``yaw`` and ``pitch`` in degrees.
     name : str, optional
         New name for ``rename``. ``windows("rename", "client", name="inspection A")`` names the whole conversation, in front of every number.
     path : str, optional
@@ -1275,12 +1303,13 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
         if path.lower().endswith(".ini"):
             return _save_list(path, windows("list", window, everyone=everyone, server=server))
     header = {"do": "windows", "owner": _owner(), "action": action, "window": window, "place": _plain(place), "screen": screen,
-              "zoom": zoom, "at": _plain(at), "area": _plain(area), "name": name, "path": path, "what": what, "server": server,
+              "zoom": zoom, "at": _plain(at), "area": _plain(area), "view": _plain(view), "yaw": yaw, "pitch": pitch, "pivot": _plain(pivot), "name": name,
+              "path": path, "what": what, "server": server,
               "on": None if on is None else bool(on), "everyone": bool(everyone)}
     reason = why_not()
     if reason:
         return Answer(windows=[], reason=reason)
-    asks = action == "list" or all(v is None for v in (action, window, place, screen, zoom, at, area))
+    asks = action == "list" or all(v is None for v in (action, window, place, screen, zoom, at, area, view, yaw, pitch, pivot))
     try:                                                         # the list tells the size of the screens, also before the first window
         answer = request(header, start=asks, seconds=LIST_SECONDS if asks else CHANGE_SECONDS)
     except ViewError as exc:
@@ -1346,11 +1375,13 @@ def window_lines(facts, full=True):
     zoom = {"zoom": facts.get("mode") if facts.get("mode") not in (None, "free") else "%g" % facts["zoom"]} if facts.get("zoom") else {}
     if facts.get("mode") == "free" and facts.get("area"):
         zoom["area"] = ",".join(map(str, facts["area"]))
+    if facts.get("view"):                                        # 3-D: from where, and the point in the middle when it is not all of it
+        zoom.update(view=facts["view"], at=",".join("%g" % v for v in facts["at"]) if facts.get("mode") == "free" else None, pivot=facts.get("pivot"))
     held = {key: "yes" for key in ("pinned", "front") if facts.get(key)}
     state = [text for key, text in (("minimized", "minimized"), ("moved_by_person", "moved by the person")) if facts.get(key)]
     if full:
         state += ["clicked last by the person"] if facts.get("clicked_last") else []
-        rest = {"name": facts.get("name"), **held, "number": facts.get("number"), "file": facts.get("file"), "kind": facts.get("kind"), **numbers, **zoom, "data": facts.get("content") or " ".join(filter(None, ("x".join(map(str, facts.get("picture") or ())), facts.get("type")))),
+        rest = {"name": facts.get("name"), **held, "number": facts.get("number"), "file": facts.get("file"), "kind": facts.get("kind"), **numbers, **zoom, "data": facts.get("data") or facts.get("content") or " ".join(filter(None, ("x".join(map(str, facts.get("picture") or ())), facts.get("type")))),
                 "note": facts.get("note"),
                 "source": facts.get("source") if facts.get("source") != facts.get("file") else None, "result": facts.get("result")}
         mark = facts.get("marked") or {}
@@ -1401,6 +1432,7 @@ def sentence(answer):
         return list_text(answer)
     text = [lost_text(answer) + "."] if answer.get("lost") else []
     size = " (%d x %d, %s)" % (*answer["picture"], answer["type"]) if answer.get("picture") else " (%s)" % answer["content"] if answer.get("content") else ""
+    size = " (%s)" % answer["data"] if answer.get("data") else size
     if "shown" in answer:
         if answer["shown"]:
             text.append(("shown in window %s: %s%s." if answer["shown"] is True else "window %s: %s%s is opening, the picture comes in a moment.")
@@ -1466,13 +1498,20 @@ def show_parser(prog="fullseye show"):
     parser = argparse.ArgumentParser(prog=prog, description="Show a picture, a text, a table, a number or a graph in a window. The command returns at once; the window stays, "
                                      "and closes by itself when the terminal or the AI client is closed.",
                                      epilog="More windows: fullseye windows (list, place, front, pin, tile, zoom, copy, save, rename, close).")
-    parser.add_argument("files", nargs="*", metavar="FILE", help="PNG, JPEG, BMP, TIFF, WebP, GIF, NPY; CSV; MD, TXT, LOG; several files: side by side")
+    parser.add_argument("files", nargs="*", metavar="FILE", help="PNG, JPEG, BMP, TIFF, WebP, GIF, NPY; CSV; MD, TXT, LOG; in 3-D: "
+                        "PLY, OBJ, STL, OFF, XYZ, PCD, LAS, GLB ...; several files: side by side")
     parser.add_argument("--title", help="title of the window")
     add_show_options(parser)
     parser.add_argument("--zoom", help="fit, 1:1 or a factor such as 4")
     parser.add_argument("--at", metavar="X,Y", help="position in the picture that comes to the middle")
     parser.add_argument("--area", metavar="X,Y,W,H", help="part of the picture to show")
     parser.add_argument("--labels", action="store_true", help="whole numbers are names of objects: one colour each")
+    parser.add_argument("--kind", metavar="KIND", help="what it is, when the value or the file does not say it: %s; 3-D also as points, mesh, "
+                        "height, depth, volume" % ", ".join(KINDS))
+    parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="an option of this kind; may be repeated")
+    from fullseye_view3d import OPTIONS
+    for name in ("view", "up", "spacing", "exaggerate", "origin"):
+        parser.add_argument("--" + name, metavar="...", help="3-D: " + OPTIONS[name])
     parser.add_argument("--json", action="store_true", help="answer as JSON")
     from fullseye_view_text import add_arguments
     add_arguments(parser)
@@ -1521,6 +1560,7 @@ def cli_show(argv, prog="fullseye show"):
     answer, names, good = None, [], True
     try:
         from fullseye_view_text import from_arguments
+        from fullseye_view_kinds import settings
         words = from_arguments(args)
         if not words and not args.files:
             raise ValueError("show what? fullseye show FILE, or --text, --table, --number, --graph (see fullseye show --help)")
@@ -1531,7 +1571,8 @@ def cli_show(argv, prog="fullseye show"):
                 name = _name_of(file, names)
                 names.append(name)
             answer = show(file, args.title, window=name, place=None if several else args.place, screen=args.screen, zoom=args.zoom, at=args.at,
-                          area=args.area, labels=args.labels, **words)
+                          area=args.area, labels=args.labels, kind=args.kind,
+                          **{**{k: getattr(args, k) for k in ("view", "up", "spacing", "exaggerate", "origin")}, **settings(args.set), **words})
             good = good and bool(answer)
         if several and good:
             answer = Answer(answer, **{k: v for k, v in _side_by_side(names, args.screen).items() if k != "done"})
@@ -1553,6 +1594,7 @@ def windows_parser(prog="fullseye windows"):
                "  fullseye windows pin before            it keeps its place and stays open; only the person can unpin or close it\n"
                "  fullseye windows tile                  all side by side\n"
                "  fullseye windows zoom main 4 --at 120,80\n"
+               "  fullseye windows zoom main --view top  turn 3-D content (oblique, front, left ..., or 30,20)\n"
                "  fullseye windows save main out.png     a table also as .csv, a text as .md or .txt\n"
                "  fullseye windows save list.ini         the list of the windows as a file\n"
                "  fullseye windows copy table tsv        or: cells (Excel), table (Word), text, plain, picture, light\n"
@@ -1565,6 +1607,8 @@ def windows_parser(prog="fullseye windows"):
     parser.add_argument("--zoom", help="fit, 1:1 or a factor such as 4")
     parser.add_argument("--at", metavar="X,Y", help="position in the picture that comes to the middle; here = the mark of the person")
     parser.add_argument("--area", metavar="X,Y,W,H", help="part of the picture to show")
+    parser.add_argument("--view", metavar="VIEW", help="3-D: oblique, front, back, left, right, top, bottom, or yaw,pitch[,roll] in degrees")
+    parser.add_argument("--pivot", metavar="POINT", help="3-D: turn around view (what is seen in the middle), object, origin, mark or x,y,z")
     parser.add_argument("--all", action="store_true", help="list the windows of the other conversations, too")
     parser.add_argument("--json", action="store_true", help="answer as JSON")
     return parser
@@ -1581,7 +1625,7 @@ def cli_windows(argv, prog="fullseye windows"):
             name = words.pop(0) if len(words) > 1 or (words and place) else None
             place = place or (",".join(words) if words else None)
         elif action == "zoom":
-            name = words.pop(0) if len(words) > 1 or (words and (zoom or args.at or args.area)) else None
+            name = words.pop(0) if len(words) > 1 or (words and (zoom or args.at or args.area or args.view)) else None
             zoom = zoom or (words[0] if words else None)
         elif action == "save":
             path = words.pop() if words else None
@@ -1601,7 +1645,7 @@ def cli_windows(argv, prog="fullseye windows"):
                 raise ValueError("one name or all, not %d names" % len(words))
         if action_word(action) not in (*ACTIONS, "unpin"):
             raise ValueError("unknown action %r: use %s" % (action, ", ".join(ACTIONS)))
-        answer = windows(action, name, place, screen=args.screen, zoom=zoom, at=args.at, area=args.area, name=new, path=path, on=on, what=what,
+        answer = windows(action, name, place, screen=args.screen, zoom=zoom, at=args.at, area=args.area, view=args.view, pivot=args.pivot, name=new, path=path, on=on, what=what,
                          everyone=args.all)
     except (OSError, ValueError, TypeError, ViewError) as exc:
         return _fail(prog, exc)

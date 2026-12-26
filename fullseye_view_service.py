@@ -32,16 +32,18 @@ view_changed = Signal()               zoom or visible part changed, by the perso
 said = Signal(str)                    a short note for the person ("copied"), shown for two seconds
 set_content(item, serial, keep=True)  show an item {"kind", "label", "meta", "arrays"}; with keep the zoom and the position stay when
                                       the new content fits the old one; ValueError with one plain sentence when it cannot be shown
-describe() -> dict                    short facts for the list of windows, plain JSON: {"size": [w, h], "type": "uint8", "note": ...}
+describe() -> dict                    short facts for the list of windows, plain JSON: {"size": [w, h], "type": "uint8", "note": ...};
+                                      content without a size in pixels says itself what it holds, in one line: {"data": "2,032 triangles, ..."}
 view() -> dict                        {"zoom": 2.0, "mode": "fit" | "1:1" | "free", "area": [x, y, width, height]}
-set_view(zoom=None, at=None, area=None)   ValueError names the right words
+set_view(zoom=None, at=None, area=None)   ValueError names the right words; 3-D also takes view, yaw and pitch
 thumbnail(item, width, height)        static; a small QImage for the strip of results
 tool_actions() -> [QAction]           buttons at the top left; menu_actions() -> [QAction or None] the right-click menu (None = line)
 copy(what=None) -> str                write the clipboard, return the note for the person ("copied"); only called when somebody asks for it.
                                       ``COPIES`` (class attribute) lists the words for *what*, the usual one first: ("picture", "visible",
                                       "value"); a table has ("cells", "tsv", "picture"), a text ("text", "picture")
 save(path)                            write what is shown
-data() -> [array, ...]                what was given to the window, at full depth (``window:NAME`` as a source hands on the first one)
+data() -> [array, ...]                what was given to the window, at full depth (``window:NAME`` as a source hands on all of them);
+                                      ``sort`` (optional attribute) is the type that Fullseye's operations have for it
 marked() -> dict or None              what the person has marked: {"point": [x, y], "value": ...} or {"area": [x, y, width, height]}
 release()                             the window closes: free memory, stop timers
 
@@ -1181,12 +1183,13 @@ def serve(endpoint):
                 if header.get("exact") and not any(plain(w.name) == plain(name) for w in conversation.windows.values()):
                     raise ValueError("no window is called %s" % name)
                 window = conversation.named(name) if header.get("exact") else self.pick(conversation, name, single=True)[0]
-                array = window.pane.data()[0]
+                arrays = window.pane.data()
                 meta = window.results[window.index]["item"]["meta"]
-                return {"dtype": array.dtype.str, "shape": list(array.shape), "bytes": array.nbytes, "bool": bool(meta.get("bool")),
+                return {"arrays": [[a.dtype.str, list(a.shape)] for a in arrays], "bytes": sum(a.nbytes for a in arrays),
+                        "bool": bool(meta.get("bool")), "sort": getattr(window.pane, "sort", None),
                         "window": "W%d" % window.number, "name": window.name, "shows": window.what, "source": meta.get("source"),
                         "file": meta.get("path"), "stamp": meta.get("stamp"), "kind": window.pane.kind,
-                        "labels": bool(meta.get("labels")), "body": array.tobytes()}
+                        "labels": bool(meta.get("labels")), "body": b"".join(a.tobytes() for a in arrays)}
             if action == "ready":
                 conversation.keepers.add(header)
                 QtCore.QTimer.singleShot(0, self.warm_up)
@@ -1526,11 +1529,10 @@ def serve(endpoint):
 
         def change(self, conversation, header):
             action, name = header.get("action") or "", header.get("window")
-            view = {k: header.get(k) for k in ("zoom", "at", "area")}
+            view = {k: header[k] for k in ("zoom", "at", "area", "view", "yaw", "pitch", "pivot") if header.get(k) is not None}
             place = places.parse(header.get("place"))
             if not action:
-                action = ("place" if place is not None or name and header.get("screen") is not None
-                          else "zoom" if any(v is not None for v in view.values()) else "list")
+                action = "place" if place is not None or name and header.get("screen") is not None else "zoom" if view else "list"
             if action == "rename" and isinstance(name, str) and plain(name) in CLIENT_WORDS:
                 self.rename_client(conversation, header.get("name") or "")
                 conversation.keepers.add(header)
@@ -1608,10 +1610,12 @@ def serve(endpoint):
                 done.append("placed %s" % conversation.titles(chosen) if free else "nothing was moved")
             elif action == "place":
                 raise ValueError("where? %s" % places.HELP)
-            if any(v is not None for v in view.values()):
+            if view:
                 for window in chosen:
+                    if window.pane.kind != "3d" and set(view) & {"view", "yaw", "pitch", "pivot"}:
+                        raise ValueError("%s shows a %s; view, yaw, pitch and pivot are for 3-D" % (conversation.titles([window]), window.pane.kind))
                     window.pane.set_view(**view)
-                done.append("changed the zoom of %s" % conversation.titles(chosen))
+                done.append("changed the %s of %s" % ("view" if set(view) & {"view", "yaw", "pitch", "pivot"} else "zoom", conversation.titles(chosen)))
             elif action == "zoom":
                 raise ValueError('zoom is "fit", "1:1" or a factor such as 4; at is x, y; area is x, y, width, height in pixels of the picture')
             if action == "copy":
@@ -1644,7 +1648,7 @@ def serve(endpoint):
             """The windows that are open now, for the end of every answer; *changed*: those whose place or zoom this call has set."""
             screens = desktop.screens()
             keep = ("window", "name", "title", "shows", "place", "word", "screen", "zoom", "mode", "area", "minimized", "moved_by_person",
-                    "clicked_last", "marked", "pinned", "front", "number")
+                    "clicked_last", "marked", "pinned", "front", "number", "data", "view", "at", "pivot")
             facts = [{**{k: v for k, v in w.facts(screens).items() if k in keep}, **({"changed": True} if w in changed else {})}
                      for w in conversation.windows.values()]
             if len(screens) == 1:

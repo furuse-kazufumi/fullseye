@@ -43,6 +43,9 @@ WORDS = {
         表 テーブル 文字 文章 テキスト グラフ チャート 曲線 数値 数字 値 レポート 報告 ダッシュボード
         表格 文本 图表 曲线 数值 数字 报告 仪表板 圖表 數值 數字 報告 儀表板
         표 테이블 텍스트 글자 그래프 차트 곡선 숫자 수치 값 보고서 대시보드 तालिका टेबल पाठ टेक्स्ट ग्राफ़ ग्राफ चार्ट संख्या मान रिपोर्ट डैशबोर्ड""",
+    "solid": """3d 3-d ply stl obj pcd las laz glb gltf pointcloud pointclouds mesh meshes heightmap punktwolke punktwolken höhenkarte tiefenkarte 3d-modell
+        点群データ 点群 メッシュ 立体 3次元 三次元 高さマップ ハイトマップ 深度マップ 深度画像 距離画像
+        点云 网格 三维 高度图 深度图 點雲 網格 三維 高度圖 深度圖 포인트클라우드 점군 메쉬 3차원 입체 높이맵 깊이맵 मेश""",
     "": """a an the my this that these those it its them me us you i we of in on at to into onto for from with as by and then now again please
         how can could would do does is are be want like need user person human python cv2 cv plt matplotlib opencv pil mcp fullseye
         screen monitor desktop new another all both two before after left right one ones first last every everything large big 大きく 大きな
@@ -55,11 +58,12 @@ WORDS = {
 }
 _FILE = re.compile(r"[^\s\"'「」]+\.(?:png|jpe?g|tiff?|bmp|gif|webp|npy)(?![0-9a-z])")
 _COLUMNS = re.compile(r"[^\s\"'「」]+\.(?:csv|tsv|md|txt|dat)(?![0-9a-z])")
+_FILE_3D = re.compile(r"[^\s\"'「」]+\.(?:ply|stl|obj|off|xyz|pcd|pts|las|laz|glb|gltf|splat|nii|nrrd|mha)(?![0-9a-z])")
 _LETTER = "0-9a-zß-ÿ_"
 _ALWAYS = {**dict.fromkeys(("並べて表示する", "並べて表示", "並べて見せて", "并排显示", "並排顯示"), "beside show"),
            "imread": "read picture", "imwrite": "save picture", "imsave": "save picture", "destroyallwindows": "change window",
            "destroywindow": "change window", "namedwindow": "show window", "side by side": "beside", "next to each other": "beside",
-           "look at": "show"}
+           "look at": "show", **dict.fromkeys(("point cloud", "point clouds", "height map", "depth map", "depth image", "포인트 클라우드"), "solid")}
 
 
 def _table():
@@ -90,7 +94,8 @@ def kinds(query):
         found.update(words[match.group()])
         return " "
 
-    text = _COLUMNS.sub(" csv ", _FILE.sub(" png ", unicodedata.normalize("NFKC", str(query)).casefold().replace("ß", "ss")))
+    text = _FILE.sub(" png ", unicodedata.normalize("NFKC", str(query)).casefold().replace("ß", "ss"))
+    text = _FILE_3D.sub(" 3d ", _COLUMNS.sub(" csv ", text))
     if re.search("移[動动](?:窓|窗|視窗|ウィンドウ|ウインドウ)", text):          # a moving window (filter), not a window to be moved
         return set()
     rest = pattern.sub(take, re.sub(r"(?<![%s])w?\d+(?![%s])" % (_LETTER, _LETTER), " ", text))
@@ -103,6 +108,10 @@ def doors(query):
     """The functions that answer *query*, the best one first: ``show_image``, ``show``, ``windows``, ``read_image``, ``write_image``."""
     found = kinds(query)
     picture, window, show = "picture" in found, "window" in found, "show" in found
+    if "solid" in found:                                         # reading and saving 3-D data have ops of their own
+        if not found & {"show", "put", "open", "beside"} or found & {"read", "save", "change"}:
+            return []
+        return ["show 3d", "windows"] if window or "beside" in found else ["show 3d"]
     if "content" in found:                                       # a table, text, a number, a graph; "read text" is another question
         if "change" in found or not (show or found & {"put", "beside"}) or found & {"read", "save", "open"}:
             return ["windows", "show"] if window and "change" in found and not found & {"read", "save", "open"} else []
@@ -162,6 +171,19 @@ ABOUT = {
         {"python": 'fullseye.show(img, place="left"); fullseye.show(table=rows, place="right")',
          "mcp": 'fullseye_show(handle=<picture>, place="left"), then fullseye_show(table=<rows or handle>, place="right")',
          "cli": "fullseye show photo.png --place left; fullseye show grains.csv --place right"}),
+    "show 3d": (
+        "window", None, None,
+        {"ja": "点群・メッシュ・高さマップ・3-D ファイル(PLY・STL・OBJ など)を窓に出す。向きは view で指定し、人はマウスで回せる。",
+         "en": "Show a point cloud, a mesh, a height map or a 3-D file (PLY, STL, OBJ ...) in a window; view sets the side, the mouse turns it.",
+         "zh": "在窗口中显示点云、网格、高度图或 3-D 文件(PLY、STL、OBJ 等);用 view 指定方向,也可用鼠标旋转。",
+         "tw": "在視窗中顯示點雲、網格、高度圖或 3-D 檔案(PLY、STL、OBJ 等);用 view 指定方向,也可用滑鼠旋轉。",
+         "ko": "점군, 메쉬, 높이맵 또는 3-D 파일(PLY, STL, OBJ 등)을 창에 띄운다. view로 방향을 정하고 마우스로 돌릴 수 있다.",
+         "de": "Zeigt eine Punktwolke, ein Netz, eine Höhenkarte oder eine 3-D-Datei (PLY, STL, OBJ ...) in einem Fenster; view gibt die Seite an, "
+               "die Maus dreht.",
+         "hi": "पॉइंट क्लाउड, मेश, ऊँचाई मानचित्र या 3-D फ़ाइल (PLY, STL, OBJ ...) को विंडो में दिखाता है; दिशा view से, घुमाना माउस से।"},
+        {"python": 'fullseye.show("part.ply", view="top"); fullseye.show(P, kind="points", unit="mm"); kind="height" or "depth" for a 2-D array',
+         "mcp": 'fullseye_show(path="part.ply", view="top") or fullseye_show(handle=<handle>, kind="points"); kind="depth" for a depth picture',
+         "cli": "fullseye show part.ply --view top --unit mm; a depth picture: fullseye show depth.png --kind depth"}),
     "windows": (
         "window", None, None,
         {"ja": "開いている窓の一覧、移動、整列(左右に並べる)、倍率、保存、閉じる。",

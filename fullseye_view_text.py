@@ -44,6 +44,7 @@ OPTIONS = {
 }
 TABLE_FILES = (".csv", ".tsv")
 TEXT_FILES = (".txt", ".md", ".markdown", ".log", ".out", ".err")
+FILES = {"table": TABLE_FILES, "text": TEXT_FILES}
 COLUMN_FILES = TABLE_FILES + (".json", ".txt", ".dat")           # what a table or a graph can be read from when it is asked for by its word
 MAX_TEXT = 8_000_000                                             # characters; a longer text keeps its end
 MAX_LINES = 200_000
@@ -228,7 +229,7 @@ def _tidy(value):
 # --------------------------------------------------------------------------- #
 # value -> message
 # --------------------------------------------------------------------------- #
-def pack(value=None, kind=None, append=False, title="", **options):
+def pack(value=None, kind=None, append=False, title="", sort=None, labels=False, **options):
     """The message for the viewer, or ``None`` when *value* is none of the four kinds.
 
     *kind* is "text", "table", "number" or "graph"; without it only a value that can be nothing else is taken (see
