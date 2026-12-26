@@ -41,6 +41,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_ROOT, "tools"))
 
 import opdocs as OD  # noqa: E402  (LANGS / LANG_NAMES / _COPYRIGHT を共有)
+from md_prose_links import escape as escape_prose_links  # noqa: E402
 #: 設計ノートの言語。ヘルプ(opdocs.LANGS)とは**別の訳表**(docs/design_notes.json)を持つので、
 #: ヘルプに言語を足しても(2026-10-07 の hi)設計ノートは訳が揃うまで増やさない —— 増やすと未訳の版が日本語のまま出る。
 DN_LANGS = ("ja", "en", "zh", "tw", "ko", "de")
@@ -223,7 +224,8 @@ def render(blocks, lang: str) -> str:
         #   `ja` は言語コードで、読み手にも「これは日本語」と伝わる。
         mark = "" if (lang == "ja" or _translated(b["text"], lang)) else " _(ja)_"
         body.append("- **L%d**%s — %s" % (b["line"], mark, t))
-    return "\n".join(head + body + ["", "---", OD._COPYRIGHT, ""])
+    # ``[eV](線の幅)`` のような地の文がサイトでリンクに化けないようにする
+    return escape_prose_links("\n".join(head + body + ["", "---", OD._COPYRIGHT, ""]))
 
 
 def _lang_nav(current: str) -> str:

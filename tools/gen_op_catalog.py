@@ -40,6 +40,9 @@ import sys
 _REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
+if os.path.join(_REPO, "tools") not in sys.path:
+    sys.path.insert(1, os.path.join(_REPO, "tools"))
+from md_prose_links import escape as escape_prose_links  # noqa: E402
 
 #: 書く言語。``ja`` が原文。
 LANGS = ("ja", "en", "zh")
@@ -584,7 +587,8 @@ def build_catalog(lang: str = "ja") -> str:
         raise CatalogTranslationError(
             "gen_op_catalog: %s 版に出せない訳が %d 件(指紋が古い/訳が無い)—— 日本語を混ぜて書かずに止める: %s%s"
             % (lang, len(missing), ", ".join(missing[:20]), " …" if len(missing) > 20 else ""))
-    return "\n".join(lines) + "\n"
+    # ``[eV](線の幅)`` のような地の文がサイトでリンクに化けないようにする
+    return escape_prose_links("\n".join(lines) + "\n")
 
 
 def catalog_paths(ja_out: str | None = None) -> dict[str, list[str]]:

@@ -78,6 +78,7 @@ if _TOOLS not in sys.path:
     sys.path.insert(0, _TOOLS)
 
 import impl_differential_table as T  # noqa: E402  (手で書く表: 理由・揃えた点・独立でない組・段 2 の判定)
+from md_prose_links import escape as escape_prose_links  # noqa: E402
 
 JSON_PATH = os.path.join(_ROOT, "docs", "impl_differential.json")
 MD_PATH = os.path.join(_ROOT, "docs", "IMPL_DIFFERENTIAL.md")
@@ -819,7 +820,8 @@ def render_md(data):
     L.append("%s。値は optional 依存の版と OS で下の桁が揺れるので、測り直しは手で回す(この表の生成は JSON だけから決まる)。" % (
         "、".join("%s %s" % (k, v) for k, v in sorted(env.items()) if v) + "(" + data.get("platform", "") + ")"))
     L.append("")
-    return "\n".join(L)
+    # ``[eV](線の幅)`` のような地の文がサイトでリンクに化けないようにする
+    return escape_prose_links("\n".join(L))
 
 
 def load_json(path=JSON_PATH):

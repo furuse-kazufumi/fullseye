@@ -72,7 +72,6 @@ INDEX_HTML = """<!doctype html><html><head>
 <img src="articles/assets/a&amp;b.png">
 <a href="articles/assets/download.zip">zip</a>
 <a href="view2026/">ViEW</a>
-<a href="no/such/page.html">broken</a>
 <a href="https://example.com/x.png">external</a>
 <a href="#top">self</a>
 </body></html>
@@ -318,8 +317,11 @@ def test_check_ignores_assets_not_in_repo(tmp_path):
     assert rep["gates"]["gate1_assets_present"]
 
 
-def test_broken_internal_links_below_the_measured_ratchet_pass(tmp_path):
+def test_broken_internal_links_below_the_measured_ratchet_pass(tmp_path, monkeypatch):
     site, docs = make_site(tmp_path)
+    _write(site, "links.html", '<a href="no/such/page.html">broken</a>')
+    monkeypatch.setattr(ps, "MAX_BROKEN_INTERNAL_LINKS", 1)  # 2026-12-27 から本番の上限は 0
+    monkeypatch.setattr(ps, "MAX_BROKEN_NOWHERE_LINKS", 1)
     rep = ps.run_check(str(site), str(docs), 10**9, 1, 1)
     assert rep["ok"] and rep["gates"]["gate5_no_broken_asset_links"]
     targets = {b["target"] for b in rep["broken_internal_links"]}
@@ -331,7 +333,8 @@ def test_broken_internal_links_below_the_measured_ratchet_pass(tmp_path):
 
 def test_one_new_broken_internal_link_over_the_ratchet_fails(tmp_path, monkeypatch):
     site, docs = make_site(tmp_path)
-    monkeypatch.setattr(ps, "MAX_BROKEN_INTERNAL_LINKS", 0)
+    assert ps.MAX_BROKEN_INTERNAL_LINKS == 0 and ps.MAX_BROKEN_NOWHERE_LINKS == 0
+    _write(site, "links.html", '<a href="no/such/page.html">broken</a>')
     rep = ps.run_check(str(site), str(docs), 10**9, 1, 1)
     assert rep["broken_internal_links_count"] == 1
     assert not rep["gates"]["gate6_internal_link_ratchet"]
@@ -402,7 +405,8 @@ def test_check_report_json_fields_cli(tmp_path):
         assert key in rep, key
         assert set(rep["gates"]) == {"gate1_assets_present", "gate2_size", "gate3_min_pages", "gate3_min_kept_assets",
                                      "gate4_page_wiring", "gate5_no_broken_asset_links",
-                                     "gate6_internal_link_ratchet", "gate7_ask_placement"}
+                                     "gate6_internal_link_ratchet", "gate7_ask_placement",
+                                     "gate8_no_links_to_nowhere"}
     assert rep["strict_asset_references"] >= len(set(REFERENCED.values()))
     assert "門 1" in md.read_text(encoding="utf-8") and "門 7" in md.read_text(encoding="utf-8")
 
