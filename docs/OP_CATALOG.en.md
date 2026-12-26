@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (506 examples)
+### 2-D image / signal / geometry (508 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -401,6 +401,8 @@ _The titles and descriptions of the worked examples are written in Japanese only
 
 **geometry**
 - `poc_panorama_drift` — ops: `axes_frame`, `axes_transform`, `hom_vector_to_proj_hom_mat2d`, `plot_series`, `rms`, `text_box`, `ticks` `py -3.11 examples/poc_panorama_drift.py`
+- `camera_click_to_grasp` — ops: `camera_model`, `view_points_to_pixels`, `view_ray_hits`, `view_region_to_points`, `view_render` `py -3.11 examples/camera_click_to_grasp.py`
+- `find_pose_partial_view` — ops: (not linked from any op note) `py -3.11 examples/find_pose_partial_view.py`
 - `poc_cloth_towel_corners_synth` — ops: `fill_up`, `gaussian`, `otsu`, `sk_corner_harris`, `sk_find_contours`, `xg_gen_polygons` `py -3.11 examples/poc_cloth_towel_corners_synth.py`
 - `poc_xyt_event_surface` — ops: `axes_frame`, `axes_transform`, `data_to_pixel`, `text_box`, `ticks` `py -3.11 examples/poc_xyt_event_surface.py`
 - `poc_mesh_quality_repair` — ops: `fill_holes`, `text_box` `py -3.11 examples/poc_mesh_quality_repair.py`

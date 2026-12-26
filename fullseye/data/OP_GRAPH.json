@@ -36103,6 +36103,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -36143,6 +36144,7 @@
       "parameter_schema": [],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "mcp_pipeline_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -36184,6 +36186,7 @@
       "parameter_schema": [],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "mcp_pipeline_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -36229,6 +36232,7 @@
       "parameter_schema": [],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "mcp_pipeline_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -36284,6 +36288,7 @@
       "verified_executable": false,
       "not_executable_in_mcp": "io_side_effect",
       "mcp_rejection_detail": "unsafe parameter: path",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -36341,6 +36346,7 @@
       "verified_executable": false,
       "not_executable_in_mcp": "io_side_effect",
       "mcp_rejection_detail": "unsafe parameter: path",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -36426,6 +36432,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -36518,6 +36525,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -36615,6 +36623,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -36720,6 +36729,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -36786,6 +36796,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -36851,6 +36862,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -36932,6 +36944,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -36979,6 +36992,7 @@
       "verified_executable": false,
       "not_executable_in_mcp": "io_side_effect",
       "mcp_rejection_detail": "unsafe parameter: path",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -37028,6 +37042,7 @@
       "verified_executable": false,
       "not_executable_in_mcp": "io_side_effect",
       "mcp_rejection_detail": "unsafe parameter: path",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -37069,6 +37084,7 @@
       "parameter_schema": [],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -37109,6 +37125,7 @@
       "parameter_schema": [],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -37194,6 +37211,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -37286,6 +37304,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -37367,6 +37386,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -238325,6 +238345,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -238398,6 +238419,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -238464,6 +238486,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -238497,11 +238520,38 @@
       "executor": {
         "kind": "python",
         "module": "camview",
-        "callable": "camera_conventions"
+        "callable": "camera_conventions",
+        "isolation": "worker",
+        "ledger_module": "opscamview",
+        "ledger_table": "OPSCAMVIEW",
+        "key": "camera_conventions",
+        "data_names": [],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "camera_conventions"
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -238543,6 +238593,7 @@
       "parameter_schema": [],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "no_sample_input",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -238613,6 +238664,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "no_sample_input",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -238672,6 +238724,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "no_sample_input",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -238713,6 +238766,7 @@
       "parameter_schema": [],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "no_sample_input",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -238754,6 +238808,7 @@
       "parameter_schema": [],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "no_sample_input",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -238813,6 +238868,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "no_sample_input",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -238855,6 +238911,7 @@
       "parameter_schema": [],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "no_sample_input",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -238969,6 +239026,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "no_sample_input",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -239035,6 +239093,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "no_sample_input",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -239141,6 +239200,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "no_sample_input",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -239199,6 +239259,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -239256,6 +239317,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -239307,6 +239369,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "no_sample_input",
       "bundle_semantics": "unknown",
       "source_ref": "S00046"
     },
@@ -239342,12 +239405,22 @@
       "executor": {
         "kind": "python",
         "module": "planeconv",
-        "callable": "plane_frame"
+        "callable": "plane_frame",
+        "isolation": "worker",
+        "ledger_module": "opsplaneconv",
+        "ledger_table": "OPSPLANECONV",
+        "key": "plane_frame",
+        "data_names": [
+          "points"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "point",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -239355,7 +239428,8 @@
         },
         {
           "name": "normal",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -239363,7 +239437,8 @@
         },
         {
           "name": "x_axis",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -239371,7 +239446,8 @@
         },
         {
           "name": "toward",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -239379,15 +239455,39 @@
         },
         {
           "name": "inlier_tol",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "plane_frame",
+            "inputs": [
+              "have:points"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00047"
     },
@@ -239424,11 +239524,51 @@
       "executor": {
         "kind": "python",
         "module": "planeconv",
-        "callable": "plane_points_to_xy"
+        "callable": "plane_points_to_xy",
+        "isolation": "worker",
+        "ledger_module": "opsplaneconv",
+        "ledger_table": "OPSPLANECONV",
+        "key": "plane_points_to_xy",
+        "data_names": [
+          "frame",
+          "points"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "plane_frame",
+            "inputs": [
+              "have:points"
+            ]
+          },
+          {
+            "op": "plane_points_to_xy",
+            "inputs": [
+              "stage:1",
+              "have:points"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00047"
     },
@@ -239479,6 +239619,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00047"
     },
@@ -239528,6 +239669,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00047"
     },
@@ -239585,6 +239727,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00047"
     },
@@ -239620,20 +239763,53 @@
       "executor": {
         "kind": "python",
         "module": "planeconv",
-        "callable": "plane_region_to_polygon"
+        "callable": "plane_region_to_polygon",
+        "isolation": "worker",
+        "ledger_module": "opsplaneconv",
+        "ledger_table": "OPSPLANECONV",
+        "key": "plane_region_to_polygon",
+        "data_names": [
+          "region"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "grid",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "plane_region_to_polygon",
+            "inputs": [
+              "have:region"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00047"
     },
@@ -239674,12 +239850,23 @@
       "executor": {
         "kind": "python",
         "module": "planeconv",
-        "callable": "plane_polygon_to_points"
+        "callable": "plane_polygon_to_points",
+        "isolation": "worker",
+        "ledger_module": "opsplaneconv",
+        "ledger_table": "OPSPLANECONV",
+        "key": "plane_polygon_to_points",
+        "data_names": [
+          "frame",
+          "polygon"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "step",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -239687,15 +239874,52 @@
         },
         {
           "name": "fill",
-          "type": "unannotated",
+          "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": false
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "plane_frame",
+            "inputs": [
+              "have:points"
+            ]
+          },
+          {
+            "op": "plane_region_to_polygon",
+            "inputs": [
+              "have:region"
+            ]
+          },
+          {
+            "op": "plane_polygon_to_points",
+            "inputs": [
+              "stage:1",
+              "stage:2"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00047"
     },
@@ -239754,6 +239978,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00048"
     },
@@ -239835,6 +240060,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00048"
     },
@@ -239892,6 +240118,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00048"
     },
@@ -239942,6 +240169,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00048"
     },
@@ -239993,6 +240221,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00048"
     },
@@ -242483,6 +242712,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -242555,6 +242785,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -242612,6 +242843,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -242676,6 +242908,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "mcp_pipeline_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -242733,6 +242966,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "mcp_pipeline_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -242797,6 +243031,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -242893,6 +243128,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -242990,6 +243226,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -243070,6 +243307,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -243159,6 +243397,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -243213,6 +243452,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -243248,43 +243488,66 @@
       "executor": {
         "kind": "python",
         "module": "grouping",
-        "callable": "group_pixels"
+        "callable": "group_pixels",
+        "isolation": "worker",
+        "ledger_module": "opsshape2d",
+        "ledger_table": "OPSSHAPE2D",
+        "key": "group_pixels",
+        "data_names": [
+          "image"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "k",
           "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null,
+          "doc": "int"
         },
         {
           "name": "colors",
-          "type": "str",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "lab"
+          "default": "lab",
+          "choices": [
+            "lab",
+            "rgb"
+          ],
+          "doc": "str"
         },
         {
           "name": "position",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 0.0
+          "default": 0.0,
+          "doc": "float"
         },
         {
           "name": "mask",
-          "type": "Any",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "array (H, W), optional"
         },
         {
           "name": "starts",
           "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -243293,14 +243556,41 @@
         {
           "name": "seed",
           "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "group_pixels",
+            "inputs": [
+              "have:rgbimage"
+            ],
+            "params": {
+              "k": 1
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -243351,6 +243641,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -243386,20 +243677,73 @@
       "executor": {
         "kind": "python",
         "module": "grouping",
-        "callable": "group_label_convert"
+        "callable": "group_label_convert",
+        "isolation": "worker",
+        "ledger_module": "opsshape2d",
+        "ledger_table": "OPSSHAPE2D",
+        "key": "group_label_convert",
+        "data_names": [
+          "labels"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "to",
-          "type": "str",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cloud"
+          "default": "cloud",
+          "choices": [
+            "image",
+            "cloud"
+          ],
+          "doc": "str"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "alpha_shape_boundary",
+            "inputs": [
+              "have:points"
+            ],
+            "params": {
+              "alpha": 1.0
+            }
+          },
+          {
+            "op": "indices_to_labels",
+            "inputs": [
+              "stage:1"
+            ]
+          },
+          {
+            "op": "group_label_convert",
+            "inputs": [
+              "stage:2"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00050"
     },
@@ -253185,60 +253529,113 @@
       "executor": {
         "kind": "python",
         "module": "objtable",
-        "callable": "object_table"
+        "callable": "object_table",
+        "isolation": "worker",
+        "ledger_module": "opsblob",
+        "ledger_table": "OPSBLOB",
+        "key": "object_table",
+        "data_names": [
+          "regions"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "image",
-          "type": "Any",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "ndarray, optional"
         },
         {
           "name": "features",
-          "type": "str | list[str] | None",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "str or list, optional"
         },
         {
           "name": "spacing",
-          "type": "Any",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "float or tuple, optional"
         },
         {
           "name": "only",
-          "type": "Any",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "int or list, optional"
         },
         {
           "name": "sort",
-          "type": "str | None",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "str, optional"
         },
         {
           "name": "pattern",
-          "type": "Any",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "ndarray, optional"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "blob_label",
+            "inputs": [
+              "have:region"
+            ]
+          },
+          {
+            "op": "object_table",
+            "inputs": [
+              "stage:1"
+            ],
+            "params": {
+              "features": "area row col width height extent touches_border"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00055"
     },
@@ -253272,36 +253669,78 @@
       "executor": {
         "kind": "python",
         "module": "objtable",
-        "callable": "object_items"
+        "callable": "object_items",
+        "isolation": "worker",
+        "ledger_module": "opsblob",
+        "ledger_table": "OPSBLOB",
+        "key": "object_items",
+        "data_names": [],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "group",
-          "type": "str | None",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "str, optional"
         },
         {
           "name": "lang",
-          "type": "str",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "en"
+          "default": "en",
+          "choices": [
+            "en",
+            "ja",
+            "zh",
+            "tw",
+            "ko",
+            "de",
+            "hi"
+          ],
+          "doc": "str"
         },
         {
           "name": "ndim",
-          "type": "int | None",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "int, optional"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "object_items"
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00055"
     },
@@ -254012,19 +254451,32 @@
       "executor": {
         "kind": "python",
         "module": "objtable",
-        "callable": "object_select"
+        "callable": "object_select",
+        "isolation": "worker",
+        "ledger_module": "opsblob",
+        "ledger_table": "OPSBLOB",
+        "key": "object_select",
+        "data_names": [
+          "regions"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "where",
-          "type": "str | dict",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null,
+          "doc": "str or mapping"
         },
         {
           "name": "image",
-          "type": "Any",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -254032,15 +254484,18 @@
         },
         {
           "name": "features",
-          "type": "str | list[str] | None",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "str or list, optional"
         },
         {
           "name": "spacing",
-          "type": "Any",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -254048,7 +254503,8 @@
         },
         {
           "name": "only",
-          "type": "Any",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -254056,15 +254512,18 @@
         },
         {
           "name": "sort",
-          "type": "str | None",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "str, optional"
         },
         {
           "name": "pattern",
-          "type": "Any",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -254073,22 +254532,58 @@
         {
           "name": "renumber",
           "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": false
+          "default": false,
+          "doc": "bool"
         },
         {
           "name": "reasons",
           "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 100
+          "default": 100,
+          "doc": "int"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "blob_label",
+            "inputs": [
+              "have:region"
+            ]
+          },
+          {
+            "op": "object_select",
+            "inputs": [
+              "stage:1"
+            ],
+            "params": {
+              "where": "area > 20 and extent > 0.3"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00055"
     },
@@ -254124,26 +254619,40 @@
       "executor": {
         "kind": "python",
         "module": "objtable",
-        "callable": "object_suggest"
+        "callable": "object_suggest",
+        "isolation": "worker",
+        "ledger_module": "opsblob",
+        "ledger_table": "OPSBLOB",
+        "key": "object_suggest",
+        "data_names": [
+          "regions"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "good",
-          "type": "Any",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "bad",
-          "type": "Any",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "image",
-          "type": "Any",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -254151,15 +254660,18 @@
         },
         {
           "name": "features",
-          "type": "str | list[str] | None",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "doc": "str or list, optional"
         },
         {
           "name": "spacing",
-          "type": "Any",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -254168,14 +254680,53 @@
         {
           "name": "terms",
           "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": 3
+          "default": 3,
+          "doc": "int"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "cplx_newton_basins",
+            "inputs": [
+              "have:signal"
+            ]
+          },
+          {
+            "op": "object_suggest",
+            "inputs": [
+              "stage:1"
+            ],
+            "params": {
+              "good": [
+                1
+              ],
+              "bad": [
+                2
+              ]
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00055"
     },

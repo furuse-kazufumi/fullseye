@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(506 例)
+### 2-D 图像/信号/几何(508 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -401,6 +401,8 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 **geometry**
 - `poc_panorama_drift` — op: `axes_frame`, `axes_transform`, `hom_vector_to_proj_hom_mat2d`, `plot_series`, `rms`, `text_box`, `ticks` `py -3.11 examples/poc_panorama_drift.py`
+- `camera_click_to_grasp` — op: `camera_model`, `view_points_to_pixels`, `view_ray_hits`, `view_region_to_points`, `view_render` `py -3.11 examples/camera_click_to_grasp.py`
+- `find_pose_partial_view` — op:(没有 op 笔记链接到此例) `py -3.11 examples/find_pose_partial_view.py`
 - `poc_cloth_towel_corners_synth` — op: `fill_up`, `gaussian`, `otsu`, `sk_corner_harris`, `sk_find_contours`, `xg_gen_polygons` `py -3.11 examples/poc_cloth_towel_corners_synth.py`
 - `poc_xyt_event_surface` — op: `axes_frame`, `axes_transform`, `data_to_pixel`, `text_box`, `ticks` `py -3.11 examples/poc_xyt_event_surface.py`
 - `poc_mesh_quality_repair` — op: `fill_holes`, `text_box` `py -3.11 examples/poc_mesh_quality_repair.py`
