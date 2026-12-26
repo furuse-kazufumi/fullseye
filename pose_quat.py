@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from geometry_validation import check_rigid_pose
@@ -113,12 +115,14 @@ def quat_rotate_point_3d(q, px, py, pz):
     return r[1:]
 
 
-def quat_interpolate(q1, q2, t=0.5):
-    """2 つの回転(四元数 ``(w, x, y, z)``)の間を球面線形補間(slerp)する。
+def _warn_outside(t, fn):
+    """範囲の外の補間は推し量りになる: 答えは変えず、知らせる。"""
+    if not 0.0 <= float(t) <= 1.0:
+        warnings.warn("%s: t = %.6g is outside 0 to 1, so the answer is extrapolated, not interpolated: it assumes the "
+                      "motion goes on at the same speed" % (fn, float(t)), RuntimeWarning, stacklevel=3)
 
-    ``t = 0`` で ``q1``、``t = 1`` で ``q2``。両方を単位化し、内積が負なら ``q2`` の符号を反転して
-    短い方の弧を通る。ほぼ同じ回転(内積 > 0.9995)は線形補間 + 正規化に切り替える。
-    """
+
+def _slerp(q1, q2, t):
     q1, q2 = quat_normalize(q1), quat_normalize(q2)
     d = float(np.dot(q1, q2))
     if d < 0:
@@ -127,6 +131,18 @@ def quat_interpolate(q1, q2, t=0.5):
         return quat_normalize(q1 + t * (q2 - q1))
     th = np.arccos(np.clip(d, -1, 1))
     return (np.sin((1 - t) * th) * q1 + np.sin(t * th) * q2) / np.sin(th)
+
+
+def quat_interpolate(q1, q2, t=0.5):
+    """2 つの回転(四元数 ``(w, x, y, z)``)の間を球面線形補間(slerp)する。
+
+    ``t = 0`` で ``q1``、``t = 1`` で ``q2``。両方を単位化し、内積が負なら ``q2`` の符号を反転して
+    短い方の弧を通る。ほぼ同じ回転(内積 > 0.9995)は線形補間 + 正規化に切り替える。
+
+    ``t`` が 0〜1 の外なら、同じ速さで回り続けるとみなした値(推し量り)を返し、``RuntimeWarning`` を出す。
+    """
+    _warn_outside(t, "quat_interpolate")
+    return _slerp(q1, q2, t)
 
 
 def _mat_to_quat(R):
@@ -473,10 +489,14 @@ def dual_quat_compose(dq1, dq2):
 
 
 def dual_quat_interpolate(dq1, dq2, t=0.5):
-    """二重四元数の補間(pose 経由で並進 lerp + 回転 slerp、dual_quat_interpolate)。"""
+    """二重四元数の補間(pose 経由で並進 lerp + 回転 slerp、dual_quat_interpolate)。
+
+    ``t`` が 0〜1 の外なら、そのまま進み続けるとみなした値を返し、``RuntimeWarning`` を出す。
+    """
+    _warn_outside(t, "dual_quat_interpolate")
     p1, p2 = dual_quat_to_pose(dq1), dual_quat_to_pose(dq2)
     tt = (1 - t) * p1[:3] + t * p2[:3]
-    q = quat_interpolate(pose_to_quat(p1), pose_to_quat(p2), t)
+    q = _slerp(pose_to_quat(p1), pose_to_quat(p2), t)
     pose = np.concatenate([tt, quat_to_pose(q)[3:]])
     return pose_to_dual_quat(pose)
 

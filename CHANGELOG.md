@@ -18,6 +18,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `collision_free` with a `gripper_width` smaller than the grasp | `True` | `False` |
 | `convert_pose_type(pose, "gba")` | the same numbers with another label | the numbers of that type; `"rodriguez"` too. A type it does not know, such as `"zyx"`, is refused |
 
+- `quat_interpolate` and `dual_quat_interpolate` warn when `t` is outside 0 to 1; the answer is the same as before.
 - `collision_free` takes `finger_width`, `finger_thickness`, `tip_len` and `contact_tol`, and tells the reason with `details=True`.
 
 ## 1.3.5 — 2026-12-27

@@ -60,3 +60,21 @@ def test_get_pose_type():
     p = [0, 0, 0, 0.1, 0.2, 0.3]
     assert pq.get_pose_type(p) == "point_3d_and_euler_xyz"
     assert pq.get_pose_type(pq.convert_pose_type(p, "gba")) == "gba"
+
+
+# --- 補間の範囲の外 ----------------------------------------------------------------- #
+def test_outside_the_range_the_answer_stays_and_a_warning_comes():
+    a, b = np.array([1.0, 0, 0, 0]), pq.axis_angle_to_quat(0, 0, 1, np.pi / 2)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")                         # 範囲の中(両端も)は静か
+        for t in (0, 0.25, 1, 1.0):
+            assert pq.quat_interpolate(a, b, t) == pytest.approx(pq.axis_angle_to_quat(0, 0, 1, t * np.pi / 2))
+            pq.dual_quat_interpolate(pq.pose_to_dual_quat(np.zeros(6)), pq.pose_to_dual_quat([1, 0, 0, 0, 0, 1]), t)
+    for t in (-0.5, 1.5):
+        with pytest.warns(RuntimeWarning, match="quat_interpolate: t = .* outside 0 to 1") as seen:
+            q = pq.quat_interpolate(a, b, t)
+        assert q == pytest.approx(pq.axis_angle_to_quat(0, 0, 1, t * np.pi / 2))
+        assert len(seen) == 1 and seen[0].filename == __file__
+        with pytest.warns(RuntimeWarning, match="dual_quat_interpolate") as seen:
+            d = pq.dual_quat_interpolate(pq.pose_to_dual_quat(np.zeros(6)), pq.pose_to_dual_quat([1, 0, 0, 0, 0, 1]), t)
+        assert len(seen) == 1 and pq.dual_quat_to_pose(d) == pytest.approx([t, 0, 0, 0, 0, t])
