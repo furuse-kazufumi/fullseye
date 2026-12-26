@@ -614,6 +614,24 @@ def _xdog(v, a, b):
     return np.clip(_xdog_threshold(d, eps, _XDOG_PHI), 0.0, 1.0)
 
 
+def _merge_central_moments(mean, c2, c3, c4, win, axis):
+    """``win`` 個並んだ部分窓の平均と 2〜4 次中心モーメントを、1 つの窓のものにまとめる(縁は反射)。
+
+    平均の差 d だけを使うので桁落ちしない: c4 = <c4_i + 4 d c3_i + 6 d^2 c2_i + d^4> など。"""
+    pad = [(0, 0), (0, 0)]; pad[axis] = (win // 2, win // 2)
+    n = mean.shape[axis]
+    pm, p2, p3, p4 = (np.moveaxis(np.pad(f, pad, mode="symmetric"), axis, 0) for f in (mean, c2, c3, c4))
+    mu = sum(pm[i:i + n] for i in range(win)) / win
+    o2, o3, o4 = np.zeros_like(mu), np.zeros_like(mu), np.zeros_like(mu)
+    for i in range(win):
+        d = pm[i:i + n] - mu
+        q2, q3, dd = p2[i:i + n], p3[i:i + n], d * d
+        o2 += q2 + dd
+        o3 += q3 + d * (3.0 * q2 + dd)
+        o4 += p4[i:i + n] + 4.0 * d * q3 + dd * (6.0 * q2 + dd)
+    return tuple(np.moveaxis(f, 0, axis) for f in (mu, o2 / win, o3 / win, o4 / win))
+
+
 def _local_bimodality(v, a, b):
     """**局所の二峰性**(bimodality coefficient)。閾値を 1 つも選ばずに「ここは 2 つの
 値に分かれているか」だけを 0〜1 の地図で返す。
@@ -673,6 +691,13 @@ docstring が自ら認めている限界)。この op は切る前に「そも�
     var = np.maximum(m2 - m1 * m1, 0.0)
     mu3 = m3 - 3.0 * m1 * m2 + 2.0 * m1 ** 3
     mu4 = m4 - 4.0 * m1 * m3 + 6.0 * m1 * m1 * m2 - 3.0 * m1 ** 4
+    # ★生のべき乗の差は、明るい地の弱い模様で全桁が打ち消し合う(mu4 の誤差 ~ eps x 最大値^4)。その誤差が
+    #   var^2 の 1e-3 倍を超えうる画素だけ、局所平均まわりのモーメントに取り替える。他の画素の値は変えない。
+    weak = 1e-3 * var * var < 64.0 * np.finfo(np.float64).eps * float(np.abs(x).max()) ** 4
+    if weak.any() and np.ptp(x) > 0.0:
+        zero = np.zeros_like(x)
+        c = _merge_central_moments(*_merge_central_moments(x, zero, zero, zero, win, 1), win, 0)
+        var, mu3, mu4 = (np.where(weak, new, old) for new, old in zip(c[1:], (var, mu3, mu4)))
     scale = float(np.ptp(x))
     # ★相対床だけでは足りない: 一様面 + 丸め屑では**値域そのものが屑**なので、
     #   相対床も屑まで下がってしまう。絶対床 1e-5(画像は [0,1] 契約)を併せる。
