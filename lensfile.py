@@ -2021,7 +2021,14 @@ def _surfaces_from_system(system, template, op, *, float_by_stop_size):
                              "real surfaces before writing" % (op, where))
         t = s["t"]
         if t is None:
-            t = RT.paraxial_trace(system)["bfl"] if system["image_mm"] is None else system["image_mm"]
+            # the plane the traces use: the paraxial image of the actual object (bfl is the image of an object at
+            # infinity), and the last vertex for a collimated exit beam
+            t = system["image_mm"]
+            if t is None:
+                t = 0.0 if system.get("afocal") else RT.paraxial_trace(system)["image_mm"]
+                if not math.isfinite(t) and system["object_mm"] != INF:
+                    raise ValueError("%s: the object lies in the front focal plane, so its image is at infinity and the file "
+                                     "has no image distance to hold; set image_mm (or the last t) before writing" % op)
         asph = list(s["asph"])
         a2 = float(s.get("a2", 0.0))
         odd = list(s.get("odd", ()))

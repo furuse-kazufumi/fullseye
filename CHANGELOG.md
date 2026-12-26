@@ -5,6 +5,18 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+### Faults found by an outside review: optics, measuring, 3-D data
+
+- `lens_file_write(system=...)`: a lens whose object is at a finite distance and whose last thickness is left open came back from the file focused for an object at infinity, that is, as another lens. The file now holds the distance to the image of the actual object. An afocal system is written with a last thickness of 0 instead of infinity, which the reader refused. An object in the front focal plane has no image distance; writing it is refused with that reason.
+
+### Defaults that changed since 1.3.4
+
+| call | 1.3.4 | now |
+|---|---|---|
+| `lens_file_write`, last distance of a biconvex lens (radii 60 mm, 5 mm N-BK7), object at 200 mm, last `t` open | 57.21 mm | 81.50 mm |
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design
