@@ -55,6 +55,7 @@ def _make(recipe, out_sort=None):
     # everything lives in `globals` so nested lambdas/comprehensions resolve np/v/a/b.
     from backend_safe import sanitize
     code = compile(recipe, "<recipe>", "eval")
+    simpleitk = "sitk." in recipe
 
     def fn(v, a, b):
         # ★2026-09-05 まで ``except Exception: out = None`` で**握り潰していた**。
@@ -63,6 +64,9 @@ def _make(recipe, out_sort=None):
         # 2026-09-02 の「24 族中 1 族しか台帳に届いていなかった」監査の**取りこぼし**
         # (Fable の敵対レビューが 5 族目として指摘)。例外はそのまま外へ出す:
         # 外側の guard が記録し、sort に合う値へ落とし、strict なら再送出する。
+        if simpleitk and np.size(v) == 0:
+            raise ValueError("empty input (shape %s): SimpleITK filters read outside an empty picture, which can end the "
+                             "process; check the step upstream (read_image / crop)" % (np.shape(v),))
         g = dict(_NS)
         g.update(v=_plain(v), a=float(a), b=float(b))
         return sanitize(eval(code, g), v, out_sort)

@@ -131,6 +131,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Fixed
 
+- `xsitk_curv_aniso_diff` could end the whole Python process on a picture without pixels, such as an empty crop. The 14
+  `xsitk_*` operators now report an empty picture like other failed calls and do not pass it to SimpleITK.
 - `prepare_vol_probe` with `spline_orders` keeps a copy of the volume. Before, a later write to the array
   changed the linear probes but not the cubic ones. The copy costs the memory of one volume.
 
