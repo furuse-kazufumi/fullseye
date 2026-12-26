@@ -19,6 +19,8 @@ def test_closed_mesh_is_silent():
         warnings.simplefilter("error")
         assert mesh_volume((V, F)) == pytest.approx(48000, rel=1e-12)
         assert mesh_volume((V[F].reshape(-1, 3), np.arange(36).reshape(-1, 3))) == pytest.approx(48000, rel=1e-12)
+        seam = V[F].reshape(-1, 3) * (1 + 1e-14 * np.arange(36)[:, None]) + 100.0        # equal only up to rounding
+        assert mesh_volume((seam, np.arange(36).reshape(-1, 3))) == pytest.approx(48000, rel=1e-9)
         assert voxelize_solid(V, F, 2.0)[0].sum() * 8 == 48000
 
 

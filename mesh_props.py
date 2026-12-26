@@ -311,14 +311,26 @@ def face_areas(mesh) -> np.ndarray:
 
 
 def _warn_if_open(V, F, op, what) -> None:
-    """縁(1 つの三角形だけが使う辺)があれば ``UserWarning``。同じ座標の頂点は 1 つとみなす(STL のばらの三角形)。"""
+    """縁(1 つの三角形だけが使う辺)があれば ``UserWarning``。
+
+    縁の頂点どうしは、大きさの 1e-7 以内なら同じ点とみなす(STL のばらの三角形、丸めで重ならない継ぎ目)。"""
     def rim(faces):
         e = np.sort(faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
-        return int((np.unique(e[:, 0] * len(V) + e[:, 1], return_counts=True)[1] == 1).sum())
-    if rim(F) == 0:
+        key, times = np.unique(e[:, 0] * len(V) + e[:, 1], return_counts=True)
+        return key[times == 1]
+    edges = rim(F)
+    if len(edges) == 0:
         return
-    _, same = np.unique(V, axis=0, return_inverse=True)
-    n = rim(np.asarray(same).ravel()[F])
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+    at = np.unique(np.r_[edges // len(V), edges % len(V)])
+    pairs = cKDTree(V[at]).query_pairs(1e-7 * float(np.ptp(V, axis=0).max()), output_type="ndarray")
+    group = connected_components(coo_matrix((np.ones(len(pairs)), pairs.T), shape=(len(at), len(at))),
+                                 directed=False)[1]
+    same = np.arange(len(V))
+    same[at] = at[np.unique(group, return_index=True)[1]][group]
+    n = len(rim(same[F]))
     if n:
         import warnings
         warnings.warn("%s: the mesh is open (%d edges belong to one triangle only), so %s. Close it first, "
