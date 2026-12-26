@@ -41,6 +41,8 @@ if module_available("skimage"):
         measure=lazy_module("skimage.measure"),
         util=lazy_module("skimage.util"),
     )
+from backend_safe import _thin_padded  # noqa: E402  (the recipes use it)
+_NS["_thin_padded"] = _thin_padded
 if module_available("scipy"):
     _NS.update(ndimage=lazy_module("scipy.ndimage"), scipy=lazy_module("scipy"))
 
@@ -332,13 +334,13 @@ RECIPES = {
  "xsk3_area_closing": {
   "in": "image",
   "out": "image",
-  "recipe": "morphology.area_closing(np.clip(v,0,1), area_threshold=int(16+a*100))",
+  "recipe": "_thin_padded(lambda u: morphology.area_closing(u, area_threshold=int(16+a*100)), np.clip(v,0,1), np.max(np.clip(v,0,1)))",
   "cat": "morphology"
  },
  "xsk3_diameter_closing": {
   "in": "image",
   "out": "image",
-  "recipe": "morphology.diameter_closing(np.clip(v,0,1), diameter_threshold=4+int(a*30))",
+  "recipe": "_thin_padded(lambda u: morphology.diameter_closing(u, diameter_threshold=4+int(a*30)), np.clip(v,0,1), np.max(np.clip(v,0,1)))",
   "cat": "morphology"
  },
  "xsk3_corner_moravec": {

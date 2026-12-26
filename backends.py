@@ -938,6 +938,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                     return name
             return _LBP_METHODS[-1][1]
 
+        from backend_safe import _thin_padded
         sk = [
             ("sk_scharr", "edges", "edges_image", IMAGE, IMAGE, lambda v, a, b: norm(filters.scharr(v))),
             ("sk_farid", "edges", "edges_image", IMAGE, IMAGE, lambda v, a, b: norm(filters.farid(v))),
@@ -1040,7 +1041,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_swirl", "geometry", "polar_trans_image", IMAGE, IMAGE,
              lambda v, a, b: np.clip(transform.swirl(v, strength=1 + 4 * a, radius=30), 0, 1)),
             ("sk_area_opening", "morphology", "", IMAGE, IMAGE,
-             lambda v, a, b: morphology.area_opening(v, area_threshold=int(16 + a * 100))),
+             lambda v, a, b: _thin_padded(
+                 lambda u: morphology.area_opening(u, area_threshold=int(16 + a * 100)), v, np.min(v))),
             # image->region
             ("sk_felzenszwalb", "segmentation", "", IMAGE, REGION,
              lambda v, a, b: segmentation.find_boundaries(

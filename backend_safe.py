@@ -432,6 +432,19 @@ def require_finite(x, what):
     return x
 
 
+def _thin_padded(fn, x, fill):
+    """長さ 1・2 の軸を値 ``fill`` で両側 1 画素ずつ広げて *fn* に渡し、元の窓に切り戻す。
+
+    skimage の max-tree(area / diameter の opening / closing)は長さ 1・2 の軸を持つ画像を
+    "invalid entry in coordinates array" で断る。opening は最小値、closing は最大値で広げれば、余白は
+    背景(木の根)に入るだけで結果を変えない。長さ 3 以上の画像はそのまま渡す。"""
+    if x.ndim != 2 or x.size == 0 or min(x.shape) > 2:
+        return fn(x)
+    pad = [(1, 1) if n < 3 else (0, 0) for n in x.shape]
+    out = fn(np.pad(x, pad, constant_values=fill))
+    return out[tuple(slice(p, p + n) for (p, _), n in zip(pad, x.shape))]
+
+
 def _reflect_padded(fn, x, sigma=1.0, extra=3):
     """*fn* を鏡映の余白で包んだ 2-D 画像に当て、元の窓に切り戻す。
 
