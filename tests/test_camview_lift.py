@@ -205,3 +205,25 @@ def test_example_click_to_grasp():
     spec.loader.exec_module(ex)
     r = ex.main()
     assert r["shift_mm"] < 2 and r["angle_deg"] < 1 and r["order"] == [10, 30, 1]
+
+
+def test_one_surface_takes_the_top_of_a_box_and_its_true_size():
+    """Top 0.16 x 0.07 seen at an angle with 1 mm depth noise: the size within one pixel, no side face."""
+    cam = cv.camera_model([[560, 0, 319.5], [0, 560, 239.5], [0, 0, 1]], SIZE,
+                          render3d.look_at((0.30, -0.34, 0.30), (0, 0.05, 0.03)), axes="opengl", direction="world_to_camera")
+    v = cv.view_render(cam, [{"box": {"center": [0.05, 0.02, 0.03], "size": [0.07, 0.16, 0.06]}, "id": 4}])
+    at = cv.view_points_to_pixels(cam, [0.05, 0.02, 0.06])["uv"][0]
+    top = v["face_id"] == 5
+    for seed in range(3):
+        d = v["depth"] + np.random.default_rng(seed).normal(0, 0.001, cam.shape)
+        r = cv.view_region_to_points(cam, d, mask=v["object_id"] == 4, one_surface=True, at_xy=at)
+        f = r["frame"]
+        assert (np.abs(f["extent"] - [0.16, 0.07]) <= f["extent_tol"]).all() and f["extent_tol"].max() < 0.003
+        got = np.zeros(cam.shape, bool)
+        got[r["uv"][:, 1].astype(int), r["uv"][:, 0].astype(int)] = True
+        assert (got != top).sum() < 0.02 * top.sum() and f["axes"][2][2] > 0.9999
+        assert r["n_off_surface"] + len(r["points"]) == (v["object_id"] == 4).sum() and r["n_missing"] == 0
+    with pytest.raises(ValueError, match="not on a pixel"):
+        cv.view_region_to_points(cam, v, mask=top, one_surface=True, at_xy=(3, 3))
+    with pytest.raises(ValueError, match="one_surface"):
+        cv.view_region_to_points(cam, v, mask=top, at_xy=at)

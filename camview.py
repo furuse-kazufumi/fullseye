@@ -30,6 +30,8 @@ __all__ = [
     "CameraModel", "camera_model", "camera_pose_convert", "camera_convention_find", "camera_conventions",
     "CAMERA_AXES", "POSE_DIRECTIONS", "view_points_to_pixels", "view_render",
     "view_pixels_to_rays", "view_pixels_to_points", "view_ray_hits", "view_region_to_points", "view_box_to_floor",
+    "view_visible_points", "view_carry_to_points", "view_carry_to_faces", "view_carry_to_image", "view_visible_share",
+    "view_point_uncertainty",
 ]
 
 #: 軸の名前 -> その軸の座標を OpenCV の軸(x 右・y 下・z 前)へ移す回転。
@@ -1243,3 +1245,463 @@ def view_box_to_floor(cam, box_xyxy, floor_point=(0.0, 0.0, 0.0), floor_normal=(
     height[cut["top"]] = np.nan
     why = [w or ("height unknown: the box is cut off at the upper edge" if cut["top"][i] else "") for i, w in enumerate(why)]
     return {"foot": foot, "width": width, "height": height, "distance": dist, "depth": z, "ok": ok, "reason": why}
+
+
+# --------------------------------------------------------------------------- #
+# D. 番号と色を運ぶ / carrying numbers and colours                             #
+# --------------------------------------------------------------------------- #
+#: :func:`view_visible_points` の ``state``。
+VISIBLE_STATES = ("visible", "hidden", "outside the picture", "behind the camera", "outside the lens formula",
+                  "no depth there", "in front of the seen surface", "facing away")
+
+
+def view_visible_points(cam, points, depth, *, tol=None, normals=None) -> dict:
+    """世界の点が、この深さ画像のカメラから見えているか / is each point seen, hidden, or outside the picture?
+
+    ``depth``: (H,W) の深さ画像か :func:`view_render` の返り値(場面の全部の物を入れたもの)。``tol``: 点の深さと画像の深さの差を
+    同じ面とみなす幅 [世界の単位]。None なら点の深さの 0.5 %。斜めの面では 1 画素の中でも深さが変わるので、隣の画素との差
+    (上下・左右の小さい側)の分を足して比べる。
+
+    返り値(N 個): ``visible``・``state``(``"visible"`` / ``"hidden"`` / ``"outside the picture"`` / ``"behind the camera"`` /
+    ``"outside the lens formula"`` / ``"no depth there"`` / ``"in front of the seen surface"`` = 画像はその点の奥を見ている。
+    物が動いたか、姿勢が合っていない)/ ``"facing away"``・``uv``・``depth``・``gap``(点の深さ - 画像の深さ。正なら手前に何かある)。
+
+    ``normals`` (N,3)(世界、外向き)を渡すと、カメラに背を向けた点を ``"facing away"`` として除く。渡さない時、丸い物の輪郭の
+    すぐ裏や、薄い板の裏の点は、見えている面から ``tol`` 以内なので見えていると判定される。
+    """
+    op = "view_visible_points"
+    cam = _need_cam(cam, op)
+    D = _depth_image(cam, depth, op)
+    if tol is not None and not (np.isfinite(tol) and tol >= 0):
+        raise ValueError("%s: tol must be >= 0" % op)
+    p = view_points_to_pixels(cam, points)
+    n = len(p["depth"])
+    ins = p["in_image"]
+    g = np.where(ins[:, None], p["uv"], 0.0)
+    c, r = np.clip(np.rint(g).astype(np.int64), 0, [cam.width - 1, cam.height - 1]).T
+    E = np.pad(D, 1, constant_values=np.nan)
+    d = D[r, c]
+
+    def slope(a, b):
+        m = np.fmin(np.abs(a - d), np.abs(b - d))
+        return np.where(np.isfinite(m), m, 0.0)
+
+    allow = (0.005 * np.abs(p["depth"]) if tol is None else tol) + slope(E[r + 1, c], E[r + 1, c + 2]) + slope(E[r, c + 1], E[r + 2, c + 1])
+    gap = np.where(ins, p["depth"] - d, np.nan)
+    known = ins & np.isfinite(d)
+    code = np.full(n, 0)
+    if normals is not None:
+        N = _points(normals, "normals", op) if np.size(normals) else np.zeros((0, 3))
+        if len(N) != n:
+            raise ValueError("%s: %d normals for %d points" % (op, len(N), n))
+        code[known & (np.einsum("ij,ij->i", N, cam.center - _points(points, "points", op)) <= 0)] = 7
+    code[known & (gap > allow)] = 1
+    code[known & (gap < -allow)] = 6
+    code[ins & ~known] = 5
+    code[~ins] = 2
+    code[p["in_front"] & ~p["in_lens"]] = 4
+    code[~p["in_front"]] = 3
+    return {"visible": code == 0, "state": [VISIBLE_STATES[i] for i in code], "uv": p["uv"], "depth": p["depth"], "gap": gap}
+
+
+def _view_list(views, op) -> list:
+    """[(camera, image, depth), ...] -> 検査済みの list と、番号か色か。"""
+    if isinstance(views, tuple) and len(views) in (2, 3) and isinstance(views[0], CameraModel):
+        views = [views]
+    if not isinstance(views, (list, tuple)) or not len(views):
+        raise ValueError("%s: views must be a list of (camera, image, depth)" % op)
+    out, kinds = [], set()
+    for i, v in enumerate(views):
+        if not isinstance(v, (tuple, list)) or len(v) != 3:
+            raise ValueError("%s: view %d must be (camera, image, depth); without a depth image a hidden point cannot be "
+                             "told from a seen one" % (op, i))
+        cam, img, dep = v
+        _need_cam(cam, op)
+        a = np.asarray(img)
+        if a.shape[:2] != cam.shape or a.ndim not in (2, 3) or (a.ndim == 3 and a.shape[2] != 3):
+            raise ValueError("%s: image %d is %r but the camera makes %r" % (op, i, a.shape, cam.shape))
+        if a.ndim == 2 and not (np.issubdtype(a.dtype, np.integer) or a.dtype == bool):
+            raise ValueError("%s: image %d is a grey image of type %s; pass whole numbers (labels) or colours (H, W, 3)"
+                             % (op, i, a.dtype))
+        kinds.add("color" if a.ndim == 3 else "label")
+        if a.ndim == 3:
+            a = a / 255.0 if a.dtype == np.uint8 else a.astype(np.float64)
+        else:
+            a = a.astype(np.int64)
+        out.append((cam, a, _depth_image(cam, dep, op)))
+    if len(kinds) != 1:
+        raise ValueError("%s: mix of label images and colour images" % op)
+    return out, kinds.pop()
+
+
+def _vote(item, label, weight, n):
+    """(物の番号, 票の番号, 重み) -> 一番多い番号・その票・2 位の票・全部の票。同数は決めない (-1)。"""
+    win, a, b, tot = np.full(n, -1, np.int64), np.zeros(n), np.zeros(n), np.bincount(item, weight, n)
+    if len(item):
+        u, inv = np.unique(np.stack([item, label], 1), axis=0, return_inverse=True)
+        w = np.bincount(inv.ravel(), weight)
+        o = np.lexsort((-w, u[:, 0]))
+        it, w, lb = u[o, 0], w[o], u[o, 1]
+        first = np.flatnonzero(np.r_[True, it[1:] != it[:-1]])
+        win[it[first]], a[it[first]] = lb[first], w[first]
+        sec = first + 1
+        sec = sec[(sec < len(it))]
+        sec = sec[it[sec] == it[sec - 1]]
+        b[it[sec]] = w[sec]
+        win[(a == b) & (a > 0)] = -1
+    return win, a, b, tot
+
+
+def _carried(kind, item, value, weight, n, empty):
+    """票をまとめて返り値にする。"""
+    seen = np.bincount(item, minlength=n) if len(item) else np.zeros(n, np.int64)
+    out = {"n_views": seen}
+    if kind == "color":
+        s = np.stack([np.bincount(item, weight * value[:, k], n) for k in range(3)], 1)
+        w = np.bincount(item, weight, n)[:, None]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            m = s / w
+            var = np.stack([np.bincount(item, weight * (value[:, k] - m[item, k]) ** 2, n) for k in range(3)], 1) / w
+        out.update(color=m, spread=np.sqrt(var).max(1), ok=seen > 0, reason=[empty(i) if seen[i] == 0 else "" for i in range(n)])
+        return out
+    win, a, b, tot = _vote(item, value, np.ones(len(item)), n)
+    out.update(label=win, n_agree=np.where(win >= 0, a, 0).astype(np.int64),
+               n_disagree=np.where(win >= 0, tot - a, tot).astype(np.int64), ok=win >= 0)
+    out["reason"] = ["" if win[i] >= 0 else (empty(i) if seen[i] == 0 else "the views do not agree: a tie") for i in range(n)]
+    return out
+
+
+def view_carry_to_points(views, points, *, tol=None, normals=None) -> dict:
+    """画像の番号か色を、点群の点へ運ぶ(何枚でも)/ carry image labels or colours to 3-D points, from any number of views.
+
+    ``views``: ``[(camera, image, depth), ...]``。``image`` は番号の画像(整数 (H,W)、番号は 0 以上)か色の画像 (H,W,3)
+    (0..1、uint8 は 255 で割る)。``depth`` はそのカメラの深さ画像。深さが要るのは、隠れた点に手前の物の番号を付けないため
+    (見えているかは :func:`view_visible_points`、``tol``・``normals`` も同じ。法線があれば渡すと、輪郭のすぐ裏の点に
+    隣の物の番号が付かない)。
+
+    番号: 点が見えている画像ごとに 1 票、多数決。番号は振り直さない。0(何も無い)も画像の答えなので 1 票に数える。
+    返り値(N 個): ``label``(**決まらない点は -1**: どの画像にも見えないか、同数)・``n_views``(見えていた画像の数)・
+    ``n_agree``(選んだ番号の票)・``n_disagree``(食い違った票)・``ok``・``reason``・``n_hidden``・``n_outside``。
+    色: ``color`` (N,3) は見えた画像の平均、``spread`` は画像の間の標準偏差(3 色の最大)、見えない点は NaN。
+    """
+    op = "view_carry_to_points"
+    vs, kind = _view_list(views, op)
+    P = _points(points, "points", op) if np.size(points) else np.zeros((0, 3))
+    n = len(P)
+    item, value, hid, outs = [], [], np.zeros(n, np.int64), np.zeros(n, np.int64)
+    for cam, img, dep in vs:
+        s = view_visible_points(cam, P, dep, tol=tol, normals=normals)
+        k = np.flatnonzero(s["visible"])
+        c, r = np.clip(np.rint(s["uv"][k]).astype(np.int64), 0, [cam.width - 1, cam.height - 1]).T
+        if kind == "label" and len(k) and img[r, c].min() < 0:
+            raise ValueError("%s: a label image holds negative numbers; -1 is kept for 'undecided'" % op)
+        item.append(k)
+        value.append(img[r, c])
+        st = np.array(s["state"], dtype=object)
+        hid += np.isin(st, ("hidden", "facing away"))
+        outs += np.isin(st, VISIBLE_STATES[2:5])
+    m = len(vs)
+
+    def empty(i):
+        return "not seen in any of the %d pictures: hidden in %d, outside %d, no matching depth in %d" % (
+            m, hid[i], outs[i], m - hid[i] - outs[i])
+
+    item, value = np.concatenate(item), np.concatenate(value)
+    return {**_carried(kind, item, value, np.ones(len(item)), n, empty), "n_hidden": hid, "n_outside": outs}
+
+
+def view_carry_to_faces(views, V, F, *, tol=None) -> dict:
+    """画像の番号か色を、メッシュの面へ運ぶ / carry image labels or colours to the faces of a mesh.
+
+    ``views``・``tol``・決まり方は :func:`view_carry_to_points` と同じ。画像ごとに、その面が写っていて手前に何も無い画素の
+    多数決(色は平均)で 1 票を作り、画像の間で多数決する。1 画素にも満たない面は、重心が見えていればその画素で票を作る。
+
+    返り値(面ごと): ``label``(決まらない面は -1)か ``color``・``n_views``・``n_agree``・``n_disagree``・``ok``・``reason``・
+    ``n_pixels``(見えた画素の合計)・``mixed``(画像の中で票が割れた画素の割合。大きい面に 2 つの物が写っている印)。
+    1 つの画像の中で同数の時は、その画像は票を出さない。
+    """
+    op = "view_carry_to_faces"
+    vs, kind = _view_list(views, op)
+    o = _objects([{"mesh": (V, F)}], op)[0]
+    V, F = o["V"], o["F"]
+    n = len(F)
+    mid = V[F].mean(1) if n else np.zeros((0, 3))
+    item, value, npx, mix = [], [], np.zeros(n, np.int64), np.zeros(n)
+    for cam, img, dep in vs:
+        if not n:
+            break
+        g = view_render(cam, [{"mesh": (V, F)}])
+        f = g["face_id"].ravel()
+        pix = np.flatnonzero(f >= 0)
+        s = view_visible_points(cam, g["xyz"].reshape(-1, 3)[pix], dep, tol=tol)["visible"]
+        pix = pix[s]
+        f = f[pix]
+        rest = np.flatnonzero(np.bincount(f, minlength=n) == 0)       # 画素に写らない小さい面
+        q = view_visible_points(cam, mid[rest], dep, tol=tol)
+        s = q["visible"].copy()
+        k = np.flatnonzero(s)                                         # 自分のメッシュに隠れていないか(視線で厳密に)
+        i, _, z = _cast_faces(_camera_rays(cam, q["uv"][k])[:, :2], (V @ cam.R.T + cam.t)[F], True)
+        near = np.full(len(k), np.inf)
+        near[i] = z
+        s[k[near < q["depth"][k] * (1 - 1e-6)]] = False
+        c, r = np.clip(np.rint(np.where(s[:, None], q["uv"], 0)).astype(np.int64), 0, [cam.width - 1, cam.height - 1]).T
+        pix, f = np.concatenate([pix, (r * cam.width + c)[s]]), np.concatenate([f, rest[s]])
+        npx += np.bincount(f, minlength=n)
+        got = np.unique(f)
+        if kind == "label":
+            a = img.ravel()[pix]
+            if len(a) and a.min() < 0:
+                raise ValueError("%s: a label image holds negative numbers; -1 is kept for 'undecided'" % op)
+            win, top, _, tot = _vote(f, a, np.ones(len(f)), n)
+            mix += tot - top
+            got = got[win[got] >= 0]
+            value.append(win[got])
+        else:
+            a = img.reshape(-1, 3)[pix]
+            w = np.bincount(f, minlength=n)[got]
+            value.append(np.stack([np.bincount(f, a[:, k], n)[got] / w for k in range(3)], 1))
+        item.append(got)
+    item = np.concatenate(item) if item else np.zeros(0, np.int64)
+    value = np.concatenate(value) if value else np.zeros((0, 3) if kind == "color" else 0)
+
+    def empty(i):
+        return "every picture is split evenly on this face" if npx[i] else "not seen in any of the %d pictures" % len(vs)
+
+    return {**_carried(kind, item, value, np.ones(len(item)), n, empty), "n_pixels": npx, "mixed": mix / np.maximum(npx, 1)}
+
+
+def view_carry_to_image(cam, depth, views, *, tol=None) -> dict:
+    """ほかのカメラの画像の番号か色を、このカメラの画素へ運ぶ / carry labels or colours into another camera's picture.
+
+    ``cam``・``depth``: 行き先のカメラと、その深さ画像。各画素が見ている 3-D の点を求め、:func:`view_carry_to_points` で
+    ``views``(元の画像)から番号を集める。元の画像から隠れている所には付けない。3-D の物・面・点の番号をそのまま画像に
+    したい時は :func:`view_render` の ``object_id``・``face_id``・``point_id`` を使う。
+
+    返り値は :func:`view_carry_to_points` と同じ名前の (H,W) の画像(``label`` は決まらない所 -1、``color`` は NaN)。
+    ``reason`` の代わりに ``why`` (H,W): 0 = 決まった、1 = この画素に深さが無い、2 = 元のどの画像からも隠れている、
+    3 = 元のどの画像の外でもある、4 = 同数、5 = その他(深さが合わない、理由が画像ごとに違う)。
+    """
+    op = "view_carry_to_image"
+    cam = _need_cam(cam, op)
+    D = _depth_image(cam, depth, op).ravel()
+    vs, kind = _view_list(views, op)
+    P = view_pixels_to_points(cam, _image_uv(cam), D)
+    k = np.flatnonzero(P["ok"])
+    r = view_carry_to_points(vs, P["points"][k], tol=tol)
+    why = np.ones(len(D), np.int64)
+    m = len(vs)
+    why[k] = np.select([r["ok"], r["n_views"] > 0, r["n_hidden"] == m, r["n_outside"] == m], [0, 4, 2, 3], 5)
+    out = {"why": why.reshape(cam.shape)}
+    for a, none in (("label", -1), ("color", np.nan), ("spread", np.nan), ("n_views", 0), ("n_agree", 0), ("n_disagree", 0)):
+        if a in r:
+            img = np.full((len(D),) + r[a].shape[1:], none, r[a].dtype)
+            img[k] = r[a]
+            out[a] = img.reshape(cam.shape + r[a].shape[1:])
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# E. 見えている割合 / how much is seen                                         #
+# --------------------------------------------------------------------------- #
+def _corners(r):
+    """物を囲む点(世界)。限りない物は None。"""
+    k = r["kind"]
+    if k == "mesh":
+        return r["V"][np.unique(r["F"])]
+    if k == "points":
+        return r["P"]
+    if k in ("plane", "gs"):
+        return None
+    p = r["prim"]
+    h = p["half"] if k == "box" else np.array([p["radius"], p["radius"], p["radius"] if k == "sphere" else p["height"] / 2])
+    g = np.array([[i, j, m] for i in (-1, 0, 1) for j in (-1, 0, 1) for m in (-1, 0, 1)], np.float64)
+    return p["c"] + (g * h) @ p["R"]
+
+
+def view_visible_share(cam, objects) -> dict:
+    """物ごとに、どれだけ見えているか / how much of each object the camera sees, and what hides the rest.
+
+    ``objects`` は :func:`view_render` と同じ。物を 1 つだけで描いた時の画素(画面の外まで広げて数える)を全体とし、それを
+    見えている・他の物に隠れている・画面の外、の 3 つに分ける。画素で数えるので「カメラから見た面積」の割合で、裏側の面は
+    数えない。
+
+    返り値: ``objects`` = dict の list(渡した順): ``id``・``kind``・``name``・``visible``・``hidden``・``outside``・``total``
+    (画素数)・``share`` = visible / total(分からない時は NaN)・``hidden_by``({隠している物の番号: 画素数})・``state``・
+    ``reason``。``state``: ``"visible"``(全部)/ ``"partly hidden"`` / ``"cut by the picture edge"`` /
+    ``"partly hidden and cut by the picture edge"`` / ``"hidden"`` / ``"outside the picture"`` / ``"behind the camera"`` /
+    ``"too small"``(1 画素にも当たらない)。ほかに ``view``(全部を描いた :func:`view_render` の返り値)。
+
+    ``share`` が NaN になる時: 限りない平面、3DGS、カメラの面をまたぐ物・ゆがみの式の外まで広がる物・画面の 3 倍より大きくはみ出す物
+    (全体の画素数が決まらない)。``visible`` と ``hidden`` はその時も正しい。3DGS は ``visible`` だけで、他は -1。
+    """
+    op = "view_visible_share"
+    cam = _need_cam(cam, op)
+    obj = _objects(objects, op)
+    src = [objects] if isinstance(objects, (dict, tuple)) else list(objects)
+    src = [dict(o) if isinstance(o, dict) else {"mesh": o} for o in src]
+    view = view_render(cam, objects)
+    ids = view["object_id"]
+    out = []
+    for r, o in zip(obj, src):
+        i = r["id"]
+        row = {"id": i, "kind": r["kind"], "name": r["name"], "visible": int((ids == i).sum()), "hidden": 0, "outside": 0,
+               "total": 0, "share": np.nan, "hidden_by": {}, "state": "", "reason": ""}
+        out.append(row)
+        if r["kind"] == "gs":
+            row.update(hidden=-1, outside=-1, total=-1, state="visible" if row["visible"] else "hidden",
+                       reason="a gs object is only counted where it is seen")
+            continue
+        C = _corners(r)
+        lo, hi, whole = np.array([0, 0]), np.array([cam.width, cam.height]), False
+        if C is None:
+            row["reason"] = "the object has no end"
+        elif not len(C):
+            row.update(state="too small", reason="the object is empty")
+            continue
+        else:
+            q = view_points_to_pixels(cam, C)
+            if (q["depth"] <= 0).all():
+                row.update(state="behind the camera", reason="behind the camera", share=0.0)
+                continue
+            if not q["in_front"].all():
+                row["reason"] = "the object reaches behind the camera; its full size in the picture is not defined"
+            elif not q["in_lens"].all():
+                row["reason"] = "the object reaches beyond the range of the distortion formula"
+            else:
+                m = 2 + int(np.ceil(r.get("radius_px", 0)))
+                # 凸な形の縁は角の外へ出ない(ゆがみで曲がる分は、箱の 1/4 の余裕)
+                pad = np.zeros(2) if cam.dist is None else 0.25 * np.ptp(q["uv"], axis=0)
+                a, b = np.floor(q["uv"].min(0) - pad) - m, np.ceil(q["uv"].max(0) + pad) + m + 1
+                size = hi.astype(np.float64)
+                whole = bool((a > -3 * size).all() and (b < 4 * size).all())
+                if whole:
+                    lo, hi = a.astype(np.int64), b.astype(np.int64)
+                else:
+                    row["reason"] = "the object is much larger than the picture"
+        # その物だけを、必要な窓で描く(主点をずらすだけで、画素の格子は同じ)
+        K = cam.K.copy()
+        K[:2, 2] -= lo
+        w = CameraModel(K, int(hi[0] - lo[0]), int(hi[1] - lo[1]), cam.R, cam.t, cam.dist, cam.unit, cam.given)
+        rr, cc = np.nonzero(view_render(w, [{**o, "id": 1}])["object_id"])
+        rr, cc = rr + lo[1], cc + lo[0]
+        ins = (rr >= 0) & (cc >= 0) & (rr < cam.height) & (cc < cam.width)
+        got = ids[rr[ins], cc[ins]]
+        over = got[got != i]
+        row["hidden"], row["outside"] = len(over), int((~ins).sum())
+        row["hidden_by"] = {int(a): int(b) for a, b in zip(*np.unique(over, return_counts=True))}
+        row["total"] = row["visible"] + row["hidden"] + row["outside"]
+        v, h, x = row["visible"], row["hidden"], row["outside"] or not whole
+        if whole and row["total"]:
+            row["share"] = v / row["total"]
+        if not row["total"]:
+            row["state"] = "too small" if whole else "outside the picture"
+        elif v:
+            row["state"] = {(0, 0): "visible", (1, 0): "partly hidden", (0, 1): "cut by the picture edge",
+                            (1, 1): "partly hidden and cut by the picture edge"}[int(h > 0), int(bool(x))]
+        else:
+            row["state"] = "hidden" if h else "outside the picture"
+    return {"objects": out, "view": view}
+
+
+# --------------------------------------------------------------------------- #
+# F. 不確かさ / uncertainty                                                    #
+# --------------------------------------------------------------------------- #
+def view_point_uncertainty(cam, uv, depth=None, *, plane=None, pixel_sd=0.0, depth_sd=0.0, focal_sd=0.0, center_sd=0.0,
+                           rotation_sd=0.0, position_sd=0.0) -> dict:
+    """画素から出した 3-D の位置の誤差を、大きさと向きで / the error of a 3-D position made from a pixel, with its direction.
+
+    点は ``uv`` (N,2) と ``depth`` (N 個、光軸の向き) から、または ``plane=(point, normal)`` との交点(床の上の位置など)から出す。
+    どちらか 1 つを渡す。誤差はどれも標準偏差で、互いに独立とみなす:
+
+    ``pixel_sd`` [px](u と v それぞれ)・``depth_sd`` [世界の単位](1 つか N 個。ステレオなら ``z**2 * 視差の誤差 / (f * 基線)``)・
+    ``focal_sd`` [px](fx と fy に共通)・``center_sd`` [px](cx, cy それぞれ)・``rotation_sd`` [rad](カメラの x, y, z 軸の
+    まわりそれぞれ。1 度は 0.01745)・``position_sd`` [世界の単位](カメラの位置の x, y, z それぞれ)。
+
+    返り値: ``points`` (N,3)・``cov`` (N,3,3)(世界の系)・``sd`` (N,3)(誤差の楕円体の半径、大きい順)・``axes`` (N,3,3)
+    (行 = その向き、世界の単位ベクトル)・``sd_xyz`` (N,3)(世界の軸ごと)・``along_view`` (N,)(視線に沿った標準偏差)・
+    ``by_source``({原因の名前: (N,) その原因だけの時の sqrt(trace)})・``main_source``(N 個、一番効く原因。誤差が全部 0 なら空)・
+    ``ok``・``reason``。
+
+    一次の伝播なので、誤差が小さい時の値。視線と面がなす角が誤差と同じくらい小さい所(遠くの床)では実際より小さく出るので、
+    面と視線のなす角の誤差が角そのものの 1/5 を超える点には ``reason`` に書く(値は返す)。
+    """
+    op = "view_point_uncertainty"
+    cam = _need_cam(cam, op)
+    if (depth is None) == (plane is None):
+        raise ValueError("%s: give either depth or plane=(point, normal)" % op)
+    sds = {"pixel": pixel_sd, "focal length": focal_sd, "image centre": center_sd, "rotation": rotation_sd, "position": position_sd}
+    for k, s in sds.items():
+        if np.ndim(s) or not (np.isfinite(s) and s >= 0):
+            raise ValueError("%s: the %s error must be one number >= 0" % (op, k))
+    q = _pixels(uv, op) if np.size(uv) else np.zeros((0, 2))
+    n = len(q)
+    sz = np.asarray(depth_sd, np.float64).ravel()
+    if len(sz) not in (1, n) or not (np.isfinite(sz) & (sz >= 0)).all():
+        raise ValueError("%s: depth_sd must be one number or one per pixel, >= 0" % op)
+    if plane is not None and sz.any():
+        raise ValueError("%s: depth_sd has no effect on the intersection with a plane" % op)
+    ry = view_pixels_to_rays(cam, q)
+    d = ry["per_depth"]
+    why = np.where(ry["ok"], "", "no viewing ray for this pixel").astype(object)
+    if plane is None:
+        z = np.asarray(depth, np.float64).ravel()
+        if len(z) not in (1, n):
+            raise ValueError("%s: %d depths for %d pixels" % (op, len(z), n))
+        z = np.where(np.isfinite(z) & (z > 0), z, np.nan) * np.ones(n)
+        why[ry["ok"] & ~np.isfinite(z)] = "no depth at this pixel"
+    else:
+        try:
+            p0, m = plane
+        except (TypeError, ValueError):
+            raise ValueError("%s: plane must be (point, normal)" % op) from None
+        p0, m = _points(p0, "plane point", op)[0], _unit(m, "plane normal", op)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            z = ((p0 - cam.center) @ m) / (d @ m)
+        z = np.where(np.isfinite(z) & (z > 0), z, np.nan)
+        why[ry["ok"] & ~np.isfinite(z)] = "the viewing ray does not meet the plane in front of the camera"
+    cols, name = [], []
+
+    def add(what, v, s):
+        cols.append(v * (np.ones(n) * s)[:, None])
+        name.append(what)
+
+    h = 0.25                                                       # [px] 中心差分
+    for k in range(2):
+        e = np.eye(2)[k] * h
+        a, b = _camera_rays(cam, q + e), _camera_rays(cam, q - e)
+        g = z[:, None] * ((a - b) @ cam.R) / (2 * h)
+        add("pixel", g, pixel_sd)
+        add("image centre", g, center_sd)
+    xc = _camera_rays(cam, q)
+    f = z[:, None] * np.stack([-xc[:, 0] / cam.K[0, 0], -xc[:, 1] / cam.K[1, 1], np.zeros(n)], 1)
+    add("focal length", f @ cam.R, focal_sd)
+    add("depth", d, sz)
+    for k in range(3):
+        add("rotation", np.cross(np.eye(3)[k], z[:, None] * xc) @ cam.R, rotation_sd)
+        add("position", np.broadcast_to(np.eye(3)[k], (n, 3)), position_sd)
+    J = np.stack(cols, 2)                                          # (N, 3, 原因)
+    if plane is not None:                                          # ずれた視線が面と交わる所まで、視線に沿って動かす
+        with np.errstate(divide="ignore", invalid="ignore"):
+            J = J - d[:, :, None] * (np.einsum("i,nij->nj", m, J) / (d @ m)[:, None])[:, None]
+            ln = np.linalg.norm(d, axis=1)
+            graze = np.arcsin(np.clip(np.abs(d @ m) / ln, 0, 1))
+            wob = np.sqrt((pixel_sd ** 2 + center_sd ** 2) / cam.K[1, 1] ** 2 + rotation_sd ** 2)
+        why[(why == "") & (wob > 0.2 * graze)] = "the ray is nearly parallel to the plane: the true error is larger and lopsided"
+    X = ry["origin"] + z[:, None] * d
+    ok = np.isfinite(X).all(1) & np.isfinite(J).all((1, 2))
+    J = np.where(ok[:, None, None], J, 0.0)
+    cov = np.einsum("nij,nkj->nik", J, J)
+    val, vec = np.linalg.eigh(cov) if n else (np.zeros((0, 3)), np.zeros((0, 3, 3)))
+    names = [s for s in dict.fromkeys(name)]
+    by = {s: np.sqrt((J[:, :, [i for i, t in enumerate(name) if t == s]] ** 2).sum((1, 2))) for s in names}
+    tab = np.stack([by[s] for s in names], 1)
+    main = [names[int(np.argmax(t))] if good and t.any() else "" for t, good in zip(tab, ok)]
+    dn = np.where(ok[:, None], d, 1.0)
+    dn = dn / np.linalg.norm(dn, axis=1, keepdims=True)
+    along = np.sqrt(np.maximum(np.einsum("ni,nij,nj->n", dn, cov, dn), 0))
+    sd, ax = np.sqrt(np.maximum(val[:, ::-1], 0)), np.swapaxes(vec, 1, 2)[:, ::-1].copy()
+    sx = np.sqrt(np.einsum("nii->ni", cov))
+    for a in (X, cov, sd, ax, sx, along, *by.values()):
+        a[~ok] = np.nan
+    return {"points": X, "cov": cov, "sd": sd, "axes": ax, "sd_xyz": sx, "along_view": along, "by_source": by,
+            "main_source": main, "ok": ok, "reason": why.tolist()}

@@ -1578,6 +1578,8 @@ __all__ += [
 from camview import (  # noqa: E402
     CameraModel, camera_model, camera_pose_convert, camera_convention_find, camera_conventions, view_points_to_pixels, view_render,
     view_pixels_to_rays, view_pixels_to_points, view_ray_hits, view_region_to_points, view_box_to_floor,
+    view_visible_points, view_carry_to_points, view_carry_to_faces, view_carry_to_image,
+    view_visible_share, view_point_uncertainty,
 )
 
 __all__ += [
@@ -1593,6 +1595,12 @@ __all__ += [
     "view_ray_hits",
     "view_region_to_points",
     "view_box_to_floor",
+    "view_visible_points",
+    "view_carry_to_points",
+    "view_carry_to_faces",
+    "view_carry_to_image",
+    "view_visible_share",
+    "view_point_uncertainty",
 ]
 
 # The person at the screen: show(img) or show("out.png") opens a window, windows() lists, moves and closes them.
