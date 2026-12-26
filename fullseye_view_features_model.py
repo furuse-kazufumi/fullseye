@@ -970,6 +970,12 @@ class FeatureModel(Picking):
                 **({"where": str(self.condition)} if self.condition else {}), **({"limits": self.limits_text()} if self.limits else {}),
                 "repeat": self.repeat()}
 
+    def without_value(self):
+        """``[(key, count)]``: features of the condition that some regions do not have. These regions do not meet it."""
+        words = set(re.findall(r"[a-z_0-9]+", str(self.condition))) if self.condition else ()
+        lost = [(k, int(np.count_nonzero(np.isnan(self.value(k))))) for k in self.keys if k in words]
+        return [(k, n) for k, n in lost if n]
+
     def sentence(self):
         """What the window says, for an AI model."""
         if not self.count:
@@ -978,6 +984,7 @@ class FeatureModel(Picking):
         parts = ["%d region%s" % (self.count, "" if self.count == 1 else "s")]
         if self.condition:
             parts.append("%d of %d meet %s" % (counts["passing"], self.count, self.condition))
+            parts += ["%d have no %s" % (n, k) for k, n in self.without_value()]
         if self.limits:
             parts.append("%d pass and %d fail the limits %s" % (self.count - counts["failed_limits"], counts["failed_limits"], self.limits_text()))
         facts = self.statistics(first)

@@ -118,9 +118,12 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 - The window for features takes up to 2 million regions (500,000 before), also of one pixel each. Where regions are smaller than a point of the screen
   it shows how dense they are, without outlines, and says so; no single pixel is lost. Copying and saving a long table goes on beside the window, Esc gives
   it up. `fullseye windows` lists the first 20 selected numbers and how many there are (200 before).
+- A region of one pixel has no orientation and no eccentricity, and pixels on one line have no circularity and no compactness: the table of regions shows a
+  dash. Such rows come last when sorted, do not meet a condition on that feature, and the line at the foot says how many they are. Area, position, size and
+  grey values are given. A million regions of one pixel are measured four times faster.
 - The numbers of the regions in the picture are automatic now: each has room, a small region gets it beside it with a line, and the line at the foot says how
-  many are shown. A button (N), the right-click menu, `numbers auto|on|off` and `--numbers` set the same; the selected region and the one under the mouse
-  always have theirs. `regions outline|fill|off` (O) changes how the regions are drawn.
+  many are shown. A button (N), the right-click menu, `numbers auto|on|off` and `--numbers` set the same; up to 20 selected regions and the one under the
+  mouse always have theirs; of more selected ones those with room, from all over the picture. `regions outline|fill|off` (O) changes how the regions are drawn.
 - Every window begins with a menu button (three lines, F10): all that the window can do, with names, drawings, keys and checks, from the same actions as the
   buttons and the right mouse button. The row of buttons is shorter: zooming in and out, removing the selection and the scales of the histogram are in the menu.
   It takes the place of "…" in narrow windows, where the tool in use stays visible.

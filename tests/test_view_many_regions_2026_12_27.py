@@ -125,3 +125,68 @@ def test_a_long_table_is_written_beside_the_window(pane, tmp_path):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
     assert told[-1].endswith(("given up", "取り消しました")) and not other.exists()
+
+
+def test_single_pixels_are_measured_as_the_full_way_does():
+    from fullseye_view_features_measure import Runs, _shape, _shape_all, encode
+    rng = np.random.default_rng(4)
+    labels = np.zeros((200, 260), np.int32)
+    labels[::3, ::3] = 1                                         # single pixels, also at the border
+    labels[100:140, 100:150] = 0
+    labels[104:120, 104:130], labels[125:127, 105:140], labels[130, 110:120] = 1, 1, 1
+    from blob2d import blob_label
+    index = np.asarray(blob_label(labels > 0)[0] if isinstance(blob_label(labels > 0), tuple) else blob_label(labels > 0)).astype(np.int32)
+    order = np.concatenate([[0], rng.permutation(index.max()) + 1]).astype(np.int32)
+    index = order[index]
+    runs = Runs(*encode(index), index.shape, int(index.max()))
+    fast, full = _shape(index, runs, True), _shape_all(index, runs, True)
+    assert set(fast) == set(full)
+    for key in full:
+        assert np.asarray(fast[key], float) == pytest.approx(np.asarray(full[key], float), rel=1e-9, abs=1e-9, nan_ok=True), key
+
+
+def test_what_a_pixel_does_not_have_is_no_value():
+    labels = np.zeros((40, 40), np.int32)
+    labels[2, 2], labels[6, 5:7], labels[10:20, 8], labels[25:35, 10:30] = 1, 2, 3, 4
+    model = features.FeatureModel(features.make_item(labels, labels=True))
+    none = {k: np.isnan(model.value(k)).tolist() for k in ("orientation", "eccentricity", "circularity", "compactness", "area", "x", "length")}
+    assert none["orientation"] == none["eccentricity"] == [True, False, False, False]
+    assert none["circularity"] == none["compactness"] == [True, True, True, False]
+    assert not any(none["area"] + none["x"] + none["length"])
+    assert model.text("circularity", model.value("circularity")[0]) == "–"
+    for down in (False, True):
+        model.sort("circularity", down)
+        assert model.order[0] == 3
+    model.where("circularity > 0")
+    assert model.counts()["passing"] == 1 and "3 have no circularity" in model.sentence()
+
+
+def test_many_selected_numbers_do_not_lie_on_each_other(pane):
+    labels, count = dots(1200)
+    show(pane, labels)
+    pane.command("where x > 600")
+    pane.command("select all")
+    tags = pane.canvas.numbers()
+    high = pane.canvas.fontMetrics().ascent()
+    boxes = [(t[1] - t[4] / 2, t[2] - high / 2, t[1] + t[4] / 2, t[2] + high / 2) for t in tags]
+    assert not any(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3] for i, a in enumerate(boxes) for b in boxes[i + 1:])
+    told = []
+    pane.status.connect(told.append)
+    pane._say_where()
+    assert str(count) in told[-1]
+
+
+def test_a_condition_keeps_the_rows_and_a_selected_row_that_fails_looks_different(pane):
+    labels = np.zeros((60, 60), np.int32)
+    labels[5:15, 5:15], labels[5:15, 40:50] = 1, 2
+    show(pane, labels)
+    pane.command("where x > 30")
+    pane.command("select all")
+    assert pane.model.order.tolist() == [0, 1] and pane.model.passing.tolist() == [False, True]      # pale, not hidden
+    table = pane.table
+    image = table.viewport().grab().toImage()
+    ratio = image.devicePixelRatio()
+    colours = [image.pixelColor(int(3 * ratio), int((table.head + (k + 0.15) * table.row_height) * ratio)).name() for k in (0, 1)]
+    assert colours[0] != colours[1]
+    pane.command("only on")
+    assert pane.model.order.tolist() == [1]                      # this hides them

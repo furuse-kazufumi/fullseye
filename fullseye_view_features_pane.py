@@ -22,7 +22,7 @@ from fullseye_view_features_words import word
 from fullseye_view_widget import _numbers, _with_text, _zoom, cross, eight_bit, icon, qimage, to_clipboard
 
 LOOK_LEAST = 24                                                  # a region smaller than this on the screen is enlarged when it is looked at
-NUMBERS_MOST, NUMBERS_ALL = 400, 2000                            # numbers drawn in one picture: automatic, all
+NUMBERS_MOST, NUMBERS_ALL, NUMBERS_SURE = 400, 2000, 20          # numbers drawn in one picture: automatic, all; selected ones that are always there
 ASKED = ("where", "limits", "columns", "order", "only", "select", "numbers", "regions")      # wishes of a call: they count once
 
 NUMBER_WORDS = {"auto": "numbers auto", "on": "numbers on", "off": "numbers off"}      # the words for each state
@@ -521,14 +521,18 @@ def pane_class(QtWidgets, QtGui, QtCore):
             xs, ys = model.pixels("x"), model.pixels("y")
             here = (xs >= x0 - 0.5) & (xs <= x0 + wide - 0.5) & (ys >= y0 - 0.5) & (ys <= y0 + high - 0.5)
             total = int(np.count_nonzero(here))
-            chosen = np.flatnonzero(here & model.selected)[:NUMBERS_MOST]
+            chosen = np.flatnonzero(here & model.selected)
+            few = len(chosen) <= NUMBERS_SURE                    # so many are always shown; of more only those with room, from all over the picture
+            chosen = chosen[np.linspace(0, len(chosen) - 1, min(len(chosen), NUMBERS_MOST)).astype(np.int64)]
             others = np.zeros(0, np.int64)
             if how != "off":
                 most = NUMBERS_ALL if how == "on" else NUMBERS_MOST
                 others = np.flatnonzero(here & ~model.selected)
                 size = model.pixels("box_w")[others] * model.pixels("box_h")[others]
-                if len(others) > most:                           # the largest ones, without looking at all pairs
-                    others = others[np.argpartition(-size, most)[:most]]
+                if len(others) > most:                           # the largest ones, without looking at all pairs; equal ones from all over the picture
+                    limit = np.partition(size, -most)[-most]
+                    large, equal = others[size > limit], others[size == limit]
+                    others = np.concatenate([large, equal[np.linspace(0, len(equal) - 1, most - len(large)).astype(np.int64)]])
                     size = model.pixels("box_w")[others] * model.pixels("box_h")[others]
                 others = others[np.argsort(-size, kind="stable")]
             taken = np.zeros((self.height() // 4 + 2, self.width() // 4 + 2), bool)
@@ -539,8 +543,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     full[sample[1]:sample[1] + seen.shape[0], sample[0]:sample[0] + seen.shape[1]] |= seen > 0
                 full = full.reshape(taken.shape[0], 4, taken.shape[1], 4).any((1, 3))
             beside = len(others) <= 300                          # many small regions: a forest of lines tells nothing
-            first = [t for t in (self._tag(row, taken, full, True, True) for row in chosen.tolist()) if t]
-            found = [t for t in (self._tag(row, taken, full, how == "on", beside or how == "on") for row in others.tolist()) if t]
+            all_ = how == "on" and total <= NUMBERS_ALL          # more numbers than that would only be a carpet
+            first = [t for t in (self._tag(row, taken, full, few or all_, len(chosen) <= 300) for row in chosen.tolist()) if t]
+            found = [t for t in (self._tag(row, taken, full, all_, beside or all_) for row in others.tolist()) if t]
             self.left_out = len(first) + len(found), total
             return found + first
 
@@ -915,11 +920,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             first, last = top // high, min(len(order), (top + body.height()) // high + 1)
             rows = order[first:last]
             passing, chosen, good = model.passing[rows].tolist(), model.selected[rows].tolist(), model.good[rows].tolist()
-            ink = {(p, s): colour("accent_ink" if s else "text" if p else "off") for p in (True, False) for s in (True, False)}
+            ink = {(p, s): colour("accent_ink" if s and p else "text" if p else "off") for p in (True, False) for s in (True, False)}
             ys = [self.head + (first + k) * high - top for k in range(len(rows))]
             for k, y in enumerate(ys):
-                if chosen[k]:
-                    pen.fillRect(0, y, wide, high, colour("accent"))
+                if chosen[k]:                                    # selected, but it does not meet the condition: weaker, as its text is without the selection
+                    pen.fillRect(0, y, wide, high, colour("accent", 255 if passing[k] else 70))
                 elif (first + k) % 2:
                     pen.fillRect(0, y, wide, high, colour("bg1"))
             pen.setClipRect(right.intersected(body))
@@ -1961,6 +1966,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 parts.append(word("outlines appear when zoomed in"))
             self.canvas.numbers()
             drawn, all_ = self.canvas.left_out
+            parts += [word("{n} without {name}").format(n=n, name=word(k)) for k, n in model.without_value()]
             if model.show_numbers != "off" and drawn < all_:
                 parts.append(word("numbers: {drawn} of {all}").format(drawn=drawn, all=all_))
             chosen = int(model.selected.sum())

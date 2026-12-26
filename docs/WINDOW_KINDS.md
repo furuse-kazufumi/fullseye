@@ -79,3 +79,10 @@ the action `do`, `wish()` for the size of a new window, `follow(pane)` for a lin
 
 The choice of features is kept in `windows.json` in the folder for data of the user (`FULLSEYE_WINDOWS` names another file). Regions may be as small as one
 pixel: up to 2 million of them. Where they are smaller than a point of the screen the window shows how dense they are, and says so.
+
+A condition such as `x > 500` leaves all rows in the table and makes those that fail pale; the button with the funnel, or `only on`, hides them. A dash means that
+the shape does not decide the feature: the orientation and eccentricity of one pixel, the circularity and compactness of pixels on one line. These rows are last when
+sorted and do not meet a condition on that feature; the line at the foot says how many they are.
+
+A distribution of two pictures (`joint`) has at most 255 steps along each side. An 8-bit picture that uses all 256 values therefore has the values 0 and 1
+together in its darkest step.

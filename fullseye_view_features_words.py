@@ -133,6 +133,7 @@ WORDS = {
     "all": ("All", "すべて", "全部", "全部", "전체", "Alle", "Toutes"),
     "Only regions that meet the condition": ("Only regions that meet the condition", "条件に合う領域だけを表示", "只显示符合条件的区域", "只顯示符合條件的區域",
                                              "조건에 맞는 영역만 표시", "Nur Regionen, die die Bedingung erfüllen", "Seulement les régions conformes"),
+    "{n} without {name}": ("{n} without {name}", "{name}の値がない領域 {n} 個", "{n} 个没有{name}", "{n} 個沒有{name}", "{name} 값 없음 {n}개", "{n} ohne {name}", "{n} sans {name}"),
     "Regions in the picture": ("Regions in the picture", "画像の領域", "图像中的区域", "影像中的區域", "이미지의 영역", "Regionen im Bild", "Régions dans l'image"),
     "numbers auto": ("Auto", "自動", "自动", "自動", "자동", "Auto", "Auto"),
     "numbers on": ("All", "出す", "全部", "全部", "모두", "Alle", "Tous"),
