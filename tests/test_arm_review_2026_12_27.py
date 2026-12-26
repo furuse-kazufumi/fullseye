@@ -503,3 +503,34 @@ def test_r3_3_the_path_says_when_full_turns_were_counted_only_to_four():
         assert not AP.arm_path(narrow, P, T[:3, 2], rolls=2, start_rad=q)["turns_capped"].any()
     assert seen
     assert "four" in AP.arm_path.__doc__ and "turns_capped" in AP.arm_path.__doc__
+
+
+def test_r3_4_limit_does_not_hide_a_singular_branch():
+    """直す前: 特異な枝と範囲外の枝が両方あると why は limit だけで、探索なら届く答えが隠れた。"""
+    arm = _pen()
+    arm["limits"] = arm["limits"].copy()
+    arm["limits"][0] = D([-60, 60])
+    T = AK.arm_fk(arm, D([20, -70, 90, -110, 0, 10]))["tip"]     # axis 4 parallel to axis 6
+    far = T.copy()
+    far[0, 3] += 9
+    k = AK.arm_ik(arm, T)
+    assert k["why"] == "limit" and k["try_search"] is True
+    assert k["reason_count"] == {"ok": 0, "unreachable": 0, "singular": 4, "limit": 4, "not_found": 0}
+    assert AK.arm_ik_numeric(arm, T)["ok"]             # the hint is true here
+    many = AK.arm_ik(arm, np.stack([T, far, AK.arm_fk(arm, D([20, -70, 90, -110, -90, 10]))["tip"]]))
+    assert many["try_search"].tolist() == [True, False, False]
+    for word, count in many["reason_count"].items():
+        assert count.tolist() == [sum(x == word for x in row) for row in many["reason"]]
+    # the pen: one turn, along the same singular direction
+    R = AK._z_to(T[:3, 2])
+    p = AK.arm_ik_pen(arm, T[:3, 3], T[:3, 2], rolls=1)
+    G = np.eye(4)
+    G[:3, :3], G[:3, 3] = R, T[:3, 3]
+    one = AK.arm_ik(arm, G)
+    assert p["reason_count"] == one["reason_count"] and p["try_search"] == one["try_search"] is True
+    p = AK.arm_ik_pen(arm, np.stack([T[:3, 3], far[:3, 3]]), T[:3, 2], rolls=3)
+    assert p["try_search"].tolist() == [True, False] and sum(p["reason_count"].values()).tolist() == [24, 24]
+    five = AK.arm_from_dh([(0, .3, 0, math.pi / 2), (0, 0, .4, 0), (0, 0, .3, 0)], convention="standard", length_unit="m",
+                          angle_unit="rad")
+    p = AK.arm_ik_pen(five, [9.0, 0, 0], [0, 0, 1])    # already a search
+    assert p["try_search"] is False and p["reason_count"]["unreachable"] == 1
