@@ -260,8 +260,18 @@ def intersection_segment_circle(seg, center, radius):
 
 # ── 直線特徴 ─────────────────────────────────────────────────────────────────── #
 def line_orientation(r1, c1, r2, c2):
-    """線分の向き(ラジアン、-pi/2..pi/2、line_orientation)。"""
-    return float(np.arctan2(r2 - r1, c2 - c1))
+    """線分の向き(ラジアン、-pi/2 < phi <= pi/2、line_orientation)。col 軸から row 軸(画像下向き)へ正。
+
+    始点・終点を入れ替えても同じ向き(垂直な線は常に +pi/2)。始点から終点への **方向** が
+    要るときは ``np.arctan2(r2 - r1, c2 - c1)`` を使う。"""
+    dr, dc = r2 - r1, c2 - c1
+    phi = float(np.arctan2(dr, dc))
+    # 角の値でなく dc の符号で折り返す: float32 の pi/2 は float64 の pi/2 より大きい。
+    if dc < 0:
+        phi += np.pi if phi < 0 else -np.pi
+    elif dc == 0:
+        phi = abs(phi) if dr != 0 else 0.0
+    return min(phi, np.pi / 2)
 
 
 def line_position(r1, c1, r2, c2):

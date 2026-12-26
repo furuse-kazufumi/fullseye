@@ -37,6 +37,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `find_ncc_model(subpixel="interpolation")`: the position of a slanted pattern was up to 0.26 px off, because rows and columns were interpolated separately. A joint surface is fitted now.
 - Text of `ball_detect`: its `radius` is that of the pixels above the threshold, so it moves with the blur; the text says how to use it as a size.
 - `hough_line_trans_dir`: a vote goes to the nearest cell. It went to the cell below, on average half a cell off the angle and distance that the cell stands for.
+- `line_orientation` returns an angle above -90 and up to +90 degrees, whichever end of the line comes first, as its text says. For a line from right to left it returned the direction (up to 180 degrees).
 
 ### Defaults that changed since 1.3.4
 
@@ -73,6 +74,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `dm_locate`, corner error of a symbol with 6 px modules and 0.9 px blur | up to about 0.5 px | below 0.12 px |
 | `find_ncc_model(subpixel="interpolation")`, largest error for a slanted spot | 0.24 px | 0.06 px |
 | `hough_line_trans_dir`, votes more than half a cell from their line | 2137 of 3000 | 0 of 3000 |
+| `line_orientation`, a horizontal line given from right to left | 180 degrees (as pi) | 0 |
 
 ## 1.3.4 — 2026-12-26
 
