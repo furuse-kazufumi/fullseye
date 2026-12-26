@@ -903,6 +903,17 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         def _disk(a):
             return morphology.disk(1 + int(a * 3))
 
+        def _denoise_wavelet(v):
+            """``denoise_wavelet``。雑音の推定に使う最も細かい対角成分が全部 0 なら、除く雑音が無いので入力を返す。
+
+            skimage はその成分の 0 でない係数の中央値から雑音を推定する。1 つも無いと空の中央値 = NaN になり、
+            全画素が NaN になっていた(一様・傾斜・偶数画素に揃った四角形など)。
+            """
+            import pywt                               # denoise_wavelet 自身が要る(新しい依存ではない)
+            if not pywt.dwt2(v, "db1")[1][2].any():
+                return v
+            return restoration.denoise_wavelet(v)
+
         def _u8s(v):
             return _u8(v)                     # 2026-09-06: 飽和の穴を 1 か所へ
 
@@ -948,7 +959,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_tv", "smoothing", "", IMAGE, IMAGE,
              lambda v, a, b: restoration.denoise_tv_chambolle(v, weight=0.02 + 0.3 * a)),
             ("sk_wavelet", "smoothing", "", IMAGE, IMAGE,
-             lambda v, a, b: np.clip(restoration.denoise_wavelet(v), 0, 1)),
+             lambda v, a, b: np.clip(_denoise_wavelet(v), 0, 1)),
             ("sk_adapthist", "gray", "", IMAGE, IMAGE,
              lambda v, a, b: exposure.equalize_adapthist(np.clip(v, 0, 1), clip_limit=0.01 + 0.05 * a)),
             ("sk_median_disk", "rank", "median_image", IMAGE, IMAGE,
