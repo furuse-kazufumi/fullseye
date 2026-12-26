@@ -310,6 +310,21 @@ def face_areas(mesh) -> np.ndarray:
     return 0.5 * np.linalg.norm(_face_cross(V, F), axis=1)
 
 
+def _warn_if_open(V, F, op, what) -> None:
+    """縁(1 つの三角形だけが使う辺)があれば ``UserWarning``。同じ座標の頂点は 1 つとみなす(STL のばらの三角形)。"""
+    def rim(faces):
+        e = np.sort(faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
+        return int((np.unique(e[:, 0] * len(V) + e[:, 1], return_counts=True)[1] == 1).sum())
+    if rim(F) == 0:
+        return
+    _, same = np.unique(V, axis=0, return_inverse=True)
+    n = rim(np.asarray(same).ravel()[F])
+    if n:
+        import warnings
+        warnings.warn("%s: the mesh is open (%d edges belong to one triangle only), so %s. Close it first, "
+                      "for example with meshrepair.fill_holes." % (op, n, what), UserWarning, stacklevel=3)
+
+
 def mesh_volume(mesh) -> float:
     """閉じた三角形メッシュが囲む**符号付き体積** → float。
 
@@ -335,7 +350,7 @@ def mesh_volume(mesh) -> float:
 
     **限界(honest)**: 発散定理は**閉じた曲面でのみ**成り立つ。開いたメッシュ
     (穴のあるスキャン)に対しても数値は返るが、それは「穴を原点へ向かって
-    塞いだ立体の体積」であって、欲しい量ではない。閉じているかどうかは
+    塞いだ立体の体積」であって、欲しい量ではない(``UserWarning`` で知らせる)。閉じているかどうかは
     :func:`boundary_vertices` が空か、``mesh_edge_stats`` の ``boundary_edges`` が
     0 かで**先に確かめること**。自己交差があるメッシュでは重なった領域が
     符号つきで二重に数えられる(これも定理どおりの挙動で、検出はしない)。
@@ -344,6 +359,7 @@ def mesh_volume(mesh) -> float:
     C. Zhang & T. Chen, "Efficient feature extraction for 2D/3D objects in mesh
     representation", ICIP 2001。"""
     V, F = _as_mesh(mesh)
+    _warn_if_open(V, F, "mesh_volume", "it encloses no volume and the number depends on the origin")
     v0, v1, v2 = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
     return float(np.einsum("ij,ij->i", v0, np.cross(v1, v2)).sum() / 6.0)
 

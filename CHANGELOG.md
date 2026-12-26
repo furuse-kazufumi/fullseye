@@ -99,6 +99,7 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `volume_object_model_3d_relative_to_plane`, only the top of an L, 7399 mm2 and 20 mm above the plane | 0 | 148280 mm3 (true 147980), and a warning |
 | `volume_object_model_3d_relative_to_plane`, vertices with faces | not possible | the volume between the faces and the plane |
 | `get_region_polygon`, a U-shaped region, a ring or two parts | border pixels sorted by angle, one tangled line; `tolerance` had no effect | the outline of the largest part with `tolerance` applied, and a warning for holes and other parts |
+| `mesh_volume`, `voxelize_solid` with an open mesh | a number without a word | the same number and a warning |
 
 ### Windows for more than pictures
 
