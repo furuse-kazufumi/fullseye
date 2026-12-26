@@ -156,7 +156,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.file_name = "formula.docx"
             self.actions_by_name = {}
             for name, text, run, keys in (
-                    ("copy", "Copy LaTeX", lambda: self._copy_and_say("latex"), ("Ctrl+C",)), ("copy_mathml", "Copy for Word (MathML)", lambda: self._copy_and_say("mathml"), ()),
+                    ("copy", "Copy LaTeX", lambda: self._copy_and_say("latex"), ("Ctrl+C",)), ("copy_mathml", "Copy for Word (trial)", lambda: self._copy_and_say("mathml"), ()),
                     ("copy_picture", "Copy as picture", lambda: self._copy_and_say("picture"), ("Ctrl+Shift+C",)), ("copy_svg", "Copy as SVG", lambda: self._copy_and_say("svg"), ()),
                     ("save", "Save…", self.save_dialog, ("Ctrl+S",)), ("larger", "Larger", lambda: self.scale(1.25), ()), ("smaller", "Smaller", lambda: self.scale(0.8), ()),
                     ("fit", "Normal size", lambda: self.scale(None), ()), ("unselect", "Select nothing", lambda: self.choose(None), ())):
@@ -166,6 +166,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     self.addAction(action)
                 action.triggered.connect(lambda _on=False, run=run: run())
                 self.actions_by_name[name] = action
+            trial = model.word("Not yet tried with Word itself. The sure way is to save as .docx.", self.lang)
+            self.actions_by_name["copy_mathml"].setToolTip(trial)
+            self.actions_by_name["copy_mathml"].setStatusTip(trial)
 
         # -- content ----------------------------------------------------------- #
         def set_content(self, item, serial, keep=True):
@@ -546,6 +549,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             what = what or self.COPIES[0]
             self.content_for(what)                               # a mistake is said before the clipboard is touched
             to_clipboard(QtGui, lambda: self.content_for(what))
+            if what == "mathml":
+                return model.word("copied", self.lang) + ". " + model.word("Not yet tried with Word itself. The sure way is to save as .docx.", self.lang)
             return model.word("copied", self.lang) + (": " + self._chosen()[0].latex if what == "latex" and len(self._chosen()) == 1 else "")
 
         def save(self, path):

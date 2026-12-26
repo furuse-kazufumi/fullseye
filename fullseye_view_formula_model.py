@@ -40,7 +40,11 @@ WORDS = {
     "saved: %s": ("保存した: %s", "已保存:%s", "已儲存:%s", "저장함: %s", "gespeichert: %s", "सहेजा: %s"),
     "not saved: %s": ("保存できない: %s", "未保存:%s", "未儲存:%s", "저장 못 함: %s", "nicht gespeichert: %s", "सहेजा नहीं गया: %s"),
     "Copy LaTeX": ("LaTeX をコピー", "复制 LaTeX", "複製 LaTeX", "LaTeX 복사", "LaTeX kopieren", "LaTeX कॉपी करें"),
-    "Copy for Word (MathML)": ("Word 用にコピー (MathML)", "复制到 Word (MathML)", "複製到 Word (MathML)", "Word용 복사 (MathML)", "Für Word kopieren (MathML)", "Word के लिए कॉपी करें (MathML)"),
+    "Copy for Word (trial)": ("Word 用にコピー(試し)", "复制到 Word(试用)", "複製到 Word(試用)", "Word용 복사(시험)", "Für Word kopieren (Versuch)", "Word के लिए कॉपी करें (परीक्षण)"),
+    "Not yet tried with Word itself. The sure way is to save as .docx.": (
+        "実物の Word に貼れるかは未確認。確かな道は .docx の保存。", "尚未用真正的 Word 验证。可靠的方法是保存为 .docx。", "尚未用真正的 Word 驗證。可靠的方法是儲存為 .docx。",
+        "실제 Word에서는 아직 확인하지 않음. 확실한 방법은 .docx로 저장.", "Mit Word selbst noch nicht erprobt. Sicher ist das Speichern als .docx.",
+        "असली Word में अभी जाँचा नहीं गया। पक्का तरीका .docx में सहेजना है।"),
     "Copy as picture": ("画像をコピー", "复制为图片", "複製為圖片", "그림으로 복사", "Als Bild kopieren", "चित्र के रूप में कॉपी करें"),
     "Copy as SVG": ("SVG をコピー", "复制为 SVG", "複製為 SVG", "SVG로 복사", "Als SVG kopieren", "SVG के रूप में कॉपी करें"),
     "Save…": ("保存…", "保存…", "儲存…", "저장…", "Speichern…", "सहेजें…"),
@@ -261,7 +265,7 @@ class Layout:
         left_of = [max(box(s[1]).w for s in line.steps) for line in lines]
         whole = [w for w in left_of if w <= 0.4 * width]
         common = max(whole, default=0.0) if len(lines) > 1 else 0.0
-        y, right_end = 10.0, 0.0
+        y, right_end = 24.0, 0.0
         for number, line in enumerate(lines):
             top = y
             edge = gutter + (common if left_of[number] <= common else left_of[number])
@@ -296,8 +300,8 @@ class Layout:
                     y = base + down + 0.15 * size
                 y += 0.2 * size
             y += 4
-            self.bands.append((top - 4, y))
-            y += 10
+            self.bands.append((top - 10, y + 4))                  # 枠と字の間は、横の表と同じくらい空ける
+            y += 20
         self.size, self.width, self.height = size, right_end + self.MARGIN, y
 
     def line_at(self, x, y):

@@ -220,7 +220,8 @@ def test_what_is_copied(pane_of):
     assert pane.copy("text") == "copied"                                                  # offscreen: the clipboard of the platform, not that of the person
     with pytest.raises(ValueError, match="copy takes"):
         pane.copy("gif")
-    assert [a and a.text() for a in pane.menu_actions()][:2] == ["Copy LaTeX", "Copy for Word (MathML)"]
+    assert [a and a.text() for a in pane.menu_actions()][:2] == ["Copy LaTeX", "Copy for Word (trial)"]
+    assert ".docx" in pane.copy("mathml") and ".docx" in pane.actions_by_name["copy_mathml"].toolTip()
 
 
 def test_what_is_saved(pane_of, tmp_path):
