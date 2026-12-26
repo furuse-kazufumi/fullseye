@@ -48,6 +48,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `xsk3_is_low_contrast`: the limit was twice as high as stated, because the library takes a picture as -1 to 1.
 - `xsp_cspline_smooth`: it returned the coefficients of the spline and not the smoothed picture; fine patterns came out too strong.
 - Ten operators that wrap SimpleITK and OpenCV returned `float32`; `apply` promises `float64`. The values are the same.
+- `sk_rolling_ball`: the ball was as high in grey values as it is wide in pixels, a needle on a picture from 0 to 1, so the objects were removed together with the background. The height is counted in 1/255 now, as for 8-bit pictures. **Thresholds behind this operator must be set again**; the shipped recipe for scratches on hairline metal uses 0.305 in place of 0.12. The operator is no longer offered for tiles, because the ball reaches further than the overlap.
 
 ### Defaults that changed since 1.3.4
 
@@ -92,6 +93,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `xsk3_is_low_contrast(a=1)`, a picture using 0.8 of the range (limit 0.45) | low contrast | not low |
 | `xsp_cspline_smooth`, strength left of a fine pattern | 0.545 | 0.455 |
 | ten operators that wrap SimpleITK and OpenCV, number type of the result | `float32` | `float64` |
+| `sk_rolling_ball(a=1)`, a disc of height 0.6 and radius 10 | 0.00 | 0.59 |
 
 ## 1.3.4 — 2026-12-26
 

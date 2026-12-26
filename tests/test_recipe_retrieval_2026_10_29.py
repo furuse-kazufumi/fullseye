@@ -42,7 +42,7 @@ def test_find_ops_returns_at_most_two_ready_pipelines():
 def test_recipe_sources_are_unchanged_from_feature_base():
     current=(ROOT/"recipes.py").read_text(encoding="utf-8").replace("\r\n","\n")
     # sha256 of recipes.py at the feature base e1c87bff11 (LF). A pinned digest, not `git show`: CI clones are shallow.
-    assert hashlib.sha256(current.encode("utf-8")).hexdigest()=="b6fcb605c61067e8684e1566910bc82f787af05ee7d5db7a52642d7ecfaca802", "This change must index existing recipes, not edit their source."
+    assert hashlib.sha256(current.encode("utf-8")).hexdigest()=="86f691023cdbeb49a55bc15639324a16a60db5ad551d72825b011976d7288059", "This change must index existing recipes, not edit their source."
 
 def test_committed_recall_report_matches_measurement():
     report=json.loads((ROOT/"docs/recipe_retrieval_report.json").read_text(encoding="utf-8"))

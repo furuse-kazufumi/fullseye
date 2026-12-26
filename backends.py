@@ -431,8 +431,9 @@ DOCS: dict[str, str] = {
         "球をその下から転がして得られる包絡面を背景と推定し、元画像から引き算する"
         "—— 照明ムラ(緩やかな輝度勾配)の除去に使う。\n\n"
         "HALCON に直接対応するものは無い。実装は "
-        "``v - restoration.rolling_ball(v, radius=5+int(a*20))`` を ``[0,1]`` へ "
-        "clip したもの —— a は球の半径を 5〜25 に振る(大きいほど緩やかな照明ムラ"
+        "``v - restoration.rolling_ball(v, kernel=ball_kernel(r, 2)/255)``、"
+        "``r = 5+int(a*20)`` を ``[0,1]`` へ "
+        "clip したもの(球の高さは 8 bit の階調 = 1/255 を単位に測る)—— a は球の半径を 5〜25 に振る(大きいほど緩やかな照明ムラ"
         "しか背景とみなさず、細かい構造は残る)。b は未使用。"
     ),
     "sk_nlm": (
@@ -1022,7 +1023,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
              lambda v, a, b: np.clip(exposure.adjust_log(np.clip(v, 0, 1),
                                                          gain=0.5 + 1.5 * a), 0, 1)),
             ("sk_rolling_ball", "smoothing", "", IMAGE, IMAGE,
-             lambda v, a, b: np.clip(v - restoration.rolling_ball(v, radius=5 + int(a * 20)), 0, 1)),
+             # 球の高さは輝度の単位。[0,1] の画像では 8 bit の尺度(1/255)に縮める —— 縮めないと高さ 5〜25 の
+             # 針になり、物体まで背景として引いてしまう(accel._rolling_ball も同じ尺度)。
+             lambda v, a, b: np.clip(v - restoration.rolling_ball(
+                 v, kernel=restoration.ball_kernel(5 + int(a * 20), 2) / 255.0), 0, 1)),
             # R135 NLM-SHAPE: scikit-image drops an axis of length 1 (a 1 x 31 image
             # came back as (31,), a 1 x 1 image as ()). Give back the input's shape.
             ("sk_nlm", "smoothing", "", IMAGE, IMAGE,

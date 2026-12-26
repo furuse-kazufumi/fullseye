@@ -89,6 +89,8 @@ _NOT_TILE_SAFE = frozenset({
     # ★2026-09-17: 走査長平滑化は隙間を最大 65 画素まで埋めるので、
     #   標準タイラーの halo より広い。60/12 のタイルで 0.2613 ずれた(実測)。
     'runlength_smear',
+    # 球の半径が最大 25 画素。標準のハロー 16 では a > 0.55 で足りない(実測 0.84)。
+    'sk_rolling_ball',
     # ★2026-09-17: 局所の二峰性は窓が最大 41 画素、傾き補正は角度を画像全体から
     #   1 つ決める。どちらもタイルごとに測ると別の答えになる(実測 1.0000)。
     'local_bimodality', 'deskew',
@@ -101,6 +103,11 @@ _NOT_TILE_SAFE = frozenset({
 #: から割れる。床は一様面で arctan2 が丸め屑を増幅するのを止めるためのもので、
 #: タイルごとに取り直すと、真っ平らなタイルでは屑そのものが最大値になって床が効かない。
 _NOT_TILE_SAFE_OP_REASON = {
+    "sk_rolling_ball": (
+        "halo",
+        "the ball radius is 5 + int(20 a), up to 25 px, wider than the standard tiler's halo; "
+        "measured tile error 0.84 at a=1 with halo 16. Run it on the full image, or tile with a "
+        "halo of at least the radius."),
     "image_standardize": (
         "global_reduce",
         "the centre and scale are estimated once from the whole image; per-tile statistics "

@@ -622,7 +622,7 @@ _RB_CACHE: dict = {}
 
 
 def _rolling_ball(t, a, b, dev):
-    """``sk_rolling_ball`` = ``clip(v - skimage.restoration.rolling_ball(v, radius=5+int(20a)), 0, 1)``。
+    """``sk_rolling_ball`` = ``clip(v - skimage.restoration.rolling_ball(v, kernel=ball_kernel(5+int(20a), 2)/255), 0, 1)``。
 
     skimage の背景は**非平坦な収縮 1 回**: ``bg[p] = min_k (v[p+k] + (h_c - h_k))``(``h`` = 球の高さ
     ``ball_kernel``、窓の外は +inf で埋める)。2026-11-03 に 40x37 の乱数画像・半径 7 で skimage と
@@ -632,7 +632,7 @@ def _rolling_ball(t, a, b, dev):
     from skimage.restoration import ball_kernel
     r = 5 + int(a * 20)
     if r not in _RB_CACHE:
-        k = ball_kernel(r, 2)
+        k = ball_kernel(r, 2) / 255.0              # [0,1] の画像の輝度の単位(CPU の op と同じ)
         c = np.array(k.shape) // 2
         fin = np.isfinite(k)
         d = (k[tuple(c)] - k)[fin]

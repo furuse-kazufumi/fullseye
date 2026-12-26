@@ -849,13 +849,13 @@ def section_tool_gaps() -> None:
     print("\n" + "=" * 78)
     print("7) 道具の穴(公開経路に無かった処理)")
     print("=" * 78)
-    # (a) sk_rolling_ball は [0,1] 画像では実質 identity(球の半径が輝度単位でも 5〜25)
+    # (a) sk_rolling_ball の球の高さは 8 bit の階調(1/255)で測る
     yy, xx = np.mgrid[0:64, 0:64]
     dome = 0.45 + 0.05 * np.sqrt(np.clip(1 - ((yy - 32) ** 2 + (xx - 32) ** 2) / 10 ** 2, 0, 1))
     rb = float(np.asarray(fs.apply(dome, "sk_rolling_ball", a=0.5))[32, 32])
-    assert rb < 1e-3, rb
-    print("  (a) sk_rolling_ball は [0,1] の画像では**何も引かない**(高さ 0.05・幅 20 px の山の残差 %.4f)。"
-          "\n      球の半径 5〜25 が輝度単位でもそのまま使われ、針のような球になる(skimage の ellipsoid_kernel 相当が要る)。" % rb)
+    assert 0.03 < rb < 0.05, rb
+    print("  (a) sk_rolling_ball は高さ 0.05・幅 20 px の山を %.4f 残す(半径 15 px、高さは 1/255 単位の球)。"
+          "\n      球の横幅と高さを別々には選べない(skimage の ellipsoid_kernel 相当が要る)。" % rb)
     # (b) 背景推定の窓が 9 px / σ 3 px で頭打ち
     print("  (b) 矩形オープニング・平均・中央値の窓は 9 px、ガウスは σ 3 px が上限 —— 1 mm 超の気孔は背景に食われる。"
           "\n      直径オープニングは 34 px まで振れるが 0.2 s/枚。行方向の長窓(中央値など)は自前 numpy。")
