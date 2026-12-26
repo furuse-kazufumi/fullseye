@@ -24,6 +24,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `noise_distribution_mean`: the noise from a few pictures of the same scene was read too small, by almost half for two pictures. One picture alone says nothing about noise and is refused (it gave 0).
 - GIF files (`write_video`, `video_write_gif` and the renderers): a GIF stores the time of a picture in 1/100 s, and the rest was cut off, so 60 pictures per second played as 100. The nearest possible rate is stored, with a warning when it is more than 15 % off. The default 30 is unchanged.
 - `resample`: when the new length is not a whole number, the samples were spread over the whole record and drifted up to half a sample towards its end. They now lie at multiples of `1 / new_rate`; such a call takes about 3 times as long. Whole ratios are unchanged.
+- `three_frame_difference`: the text gave another formula than the program (and the class) uses. No result changes.
 
 ### Defaults that changed since 1.3.4
 
