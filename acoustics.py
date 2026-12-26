@@ -1993,9 +1993,10 @@ def octave_spectrum(x, rate, fraction=3, f_min=22.0, f_max=None, ref=1.0,
     idx = np.searchsorted(bands["lower"], freqs, side="right") - 1
     powers = np.zeros(bands["centers"].size, np.float64)
     counts = np.zeros(bands["centers"].size, np.int64)
-    valid = (idx >= 0) & (idx < powers.size)
-    valid &= freqs <= np.where(valid, bands["upper"][np.clip(idx, 0, powers.size - 1)],
-                               -1.0)
+    # Neighbouring bands share one edge: `lower[i + 1]` closes band i. `upper[i]` is
+    # the same number rounded separately, and a bin between the two was in no band.
+    # Only the last band has no successor and needs its own upper edge.
+    valid = (idx >= 0) & ((idx < powers.size - 1) | (freqs <= bands["upper"][-1]))
     np.add.at(powers, idx[valid], ms[valid])
     np.add.at(counts, idx[valid], 1)
     levels, clamped = _db_power(powers, r * r, fd)

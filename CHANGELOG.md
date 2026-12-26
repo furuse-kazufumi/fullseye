@@ -11,6 +11,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - `msa_gauge_rr`: `pct_tolerance` was six times too small, so an unfit gauge could pass. It now compares the study variation, 6 standard deviations, with the full tolerance (upper minus lower limit), as AIAG MSA defines it; the usual 10 % and 30 % limits belong to this number. Two published examples are reproduced: 22.68 % (Minitab, tolerance 8) and 18.793 % (Statgraphics, tolerance 10). Check reports made with `tolerance=` again. Anyone who passed `tolerance / 6` to make up for it must pass the tolerance itself.
 - `optical_flow_mg` read motions too small, by a third for a shift of 6 pixels, because it stopped after 100 sweeps before the motion had spread. It now solves the same equations to the end (conjugate gradients, at most about twice the time). `tol=None` gives the old result. `find_local_deformable_model`, `find_planar_uncalib_deformable_model`, `scene_flow_uncalib` and `scene_flow_calib` use it too.
+- `octave_spectrum`: a tone exactly on the edge of two bands was in neither (1 kHz with `fraction=4` read as silence). It is counted once now.
 
 ### Defaults that changed since 1.3.4
 
@@ -18,6 +19,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 |---|---|---|
 | `msa_gauge_rr(table, tolerance=8)`, `pct_tolerance` for the 90 AIAG readings | 3.78 % | 22.68 % (every value times 6) |
 | `optical_flow_mg`, a texture of 256 x 256 moved by 6 pixels, median | 4.4 | 6.0 |
+| `octave_spectrum(fraction=4)`, power of a 1 kHz sine of amplitude 1 | 0 | 0.5 |
 
 ## 1.3.4 — 2026-12-26
 
