@@ -66,7 +66,7 @@ def test_a_part_alone_is_not_in_its_own_way(name, share, tilted):
 
 
 @pytest.mark.parametrize("name", ["box", "plate", "cylinder", "L"])
-def test_a_noisy_scan_needs_the_tolerance(name):
+def test_a_noisy_scan_with_a_tolerance_given_by_hand(name):
     rng = np.random.default_rng(3)
     P, N = _shape(name, rng)
     P = P + rng.normal(0, 0.0003, P.shape)
@@ -122,3 +122,47 @@ def test_an_opening_smaller_than_the_part_is_not_free():
 def test_bad_sizes_are_refused(bad):
     with pytest.raises(ValueError, match=next(iter(bad))):
         grasp.collision_free(_held(), np.zeros((1, 3)), **bad)
+
+
+# --- 許しを点群の雑音から決める ------------------------------------------------------ #
+_REAL = dict(gripper_width=0.06, finger_width=0.02)
+
+
+@pytest.mark.parametrize("name", ["box", "cylinder", "L"])
+@pytest.mark.parametrize("noise_mm", [0.0, 0.1, 0.3, 1.0])
+def test_the_noise_of_a_cloud_is_measured(name, noise_mm):
+    P, _ = _shape(name, np.random.default_rng(0), 4000)
+    sd, spacing = grasp._cloud_noise(P + np.random.default_rng(1).normal(0, noise_mm * 1e-3, P.shape))
+    assert sd * 1000 == pytest.approx(noise_mm, rel=0.35, abs=1e-3) and 0 < spacing < 0.005
+
+
+@pytest.mark.parametrize("name", ["box", "plate", "cylinder", "L"])
+@pytest.mark.parametrize("noise_mm", [0.0, 0.1, 0.3])
+def test_the_default_tolerance_follows_the_noise_and_still_sees_a_neighbour(name, noise_mm):
+    rng = np.random.default_rng(1)
+    P, N = _shape(name, np.random.default_rng(0), 4000)
+    P = P + rng.normal(0, noise_mm * 1e-3, P.shape)
+    g = grasp.sample_antipodal_grasps(P, N, n_samples=100, width_max=0.05)
+    d = [grasp.collision_free(x, P, details=True, **_REAL) for x in g]
+    free = [x for x, y in zip(g, d) if y["free"]]
+    assert len(free) >= (0.6 if name == "L" else 0.85) * len(g)
+    if noise_mm == 0.0:                                        # 雑音が無ければ 2 % のまま、答えも同じ
+        assert [y["free"] for y in d] == [grasp.collision_free(x, P, contact_tol=0.02 * x.width, **_REAL) for x in g]
+        assert all(y["contact_tol"] == 0.02 * x.width for x, y in zip(g, d))
+    for x in free:                                             # すき間 3 mm の隣の箱は 1 つも見逃さない
+        B, _ = _box([0, x.width / 2 + 0.013, 0], [0.03, 0.02, 0.03], 600, np.random.default_rng(2))
+        T = grasp.grasp_pose(x)
+        B = (B + rng.normal(0, noise_mm * 1e-3, B.shape)) @ T[:3, :3].T + T[:3, 3]
+        assert grasp.collision_free(x, np.vstack([P, B]), **_REAL) is False
+
+
+def test_too_much_noise_is_said_and_not_allowed():
+    P, _ = _shape("box", np.random.default_rng(0), 4000)
+    noisy = P + np.random.default_rng(1).normal(0, 0.001, P.shape)
+    d = grasp.collision_free(_held(), noisy, details=True)     # 開きは幅の 1.2 倍 = すき間 4 mm、要る許しは約 5 mm
+    assert d["free"] is False and "too large" in d["reason"] and d["noise"] == pytest.approx(0.001, rel=0.2)
+    blob = np.random.default_rng(0).normal(0, 0.02, (4000, 3))                 # 面の無い点の塊
+    d = grasp.collision_free(_held(), blob, details=True)
+    assert d["free"] is False and "cannot be measured" in d["reason"] and d["noise"] is None
+    d = grasp.collision_free(_held(), noisy, contact_tol=0.0039, details=True)  # 自分で決めた許しは、そのまま使う
+    assert d["contact_tol"] == 0.0039 and d["noise"] is None

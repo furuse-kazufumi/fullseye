@@ -631,6 +631,59 @@ def grasps_from_mesh(V, F, n_surface: int = 2000, mu: float = 0.5, width_max=Non
 # --------------------------------------------------------------------------- #
 # optional coarse collision check                                             #
 # --------------------------------------------------------------------------- #
+#: 点の雑音の何倍まで、接点からの張り出しを「接点の一部」とみなすか。接点の点も、張り出す側の点も揺れる。
+NOISE_MARGIN = 5.0
+_NOISE_SEEN: dict = {}
+
+
+def _cloud_noise(P):
+    """点群の雑音(面に垂直な向きの標準偏差)と点の間隔。言えない時は ``(None, 間隔か None)``。
+
+    点を最大 400 個選び、近くの点に 2 次の面を当て、残りから標準偏差を出す。2 次なので曲がった面は雑音に
+    数えない。角や薄い板の裏が混ざった所は残りが大きく出るので、小さい側の 1/4 の所の値を使う。点が込んで
+    いて近くの点が雑音に埋もれる時は、面が見えるまで範囲を広げる。それでも面が見えなければ言わない。
+    雑音は点ごとに独立とみなす(となりの画素と一緒に揺れる雑音は小さめに出る)。
+
+    Noise of a cloud along its surface normal, from quadratic fits to the neighbours of up to 400 points.
+    """
+    import hashlib
+
+    from scipy.spatial import cKDTree
+    from scipy.stats import chi2
+
+    if P.shape[0] < 50:
+        return None, None
+    key = (P.shape, hashlib.blake2b(np.ascontiguousarray(P), digest_size=16).digest())
+    if key in _NOISE_SEEN:
+        return _NOISE_SEEN[key]
+    tree = cKDTree(P)
+    pick = np.random.default_rng(0).choice(P.shape[0], size=min(400, P.shape[0]), replace=False)
+    spacing = float(np.median(tree.query(P[pick], k=2)[0][:, 1]))
+    out = (None, spacing)
+    for k in (12, 24, 48, 96, 192, 384, 768, 1536):
+        if k > P.shape[0] // 4:
+            break
+        dist, near = tree.query(P[pick], k=k)
+        Q = P[near] - P[near].mean(axis=1, keepdims=True)
+        _, _, Vt = np.linalg.svd(Q, full_matrices=False)
+        x, y, z = np.moveaxis(np.einsum("nij,nkj->nki", Vt, Q), 2, 0)
+        reach = dist[:, -1:]
+        use = reach[:, 0] > 0.0
+        if not use.any():
+            break
+        x, y, z, reach = x[use] / reach[use], y[use] / reach[use], z[use], reach[use]
+        A = np.stack([np.ones_like(x), x, y, x * x, x * y, y * y], axis=2)
+        left = z - np.einsum("nij,nj->ni", A, np.einsum("nij,nj->ni", np.linalg.pinv(A), z))
+        sd = float(np.sqrt(np.quantile((left ** 2).sum(axis=1), 0.25) / chi2.ppf(0.25, k - 6)))
+        if sd <= 0.15 * float(np.median(reach)):
+            out = (sd, spacing)
+            break
+    if len(_NOISE_SEEN) >= 8:
+        _NOISE_SEEN.clear()
+    _NOISE_SEEN[key] = out
+    return out
+
+
 def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *, finger_width=None,
                    finger_thickness: float = 0.0, tip_len=None, contact_tol=None, details: bool = False):
     """Coarse finger-sweep collision check (approximate).
@@ -643,8 +696,12 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     *points* may hold the grasped object, its neighbours and the table together. The object's own surface next
     to a contact always sticks out a little (noise, curvature, a normal that is slightly off); the jaw then
     simply touches there first. ``contact_tol`` is how far a point may stick out and still count as that
-    contact. It defaults to 2 % of ``grasp.width``; for a scanned cloud pass about 5 times the noise. A grasp
-    that leaves less than ``contact_tol`` between the part and each open finger is not free.
+    contact. By default it is 2 % of ``grasp.width``, or 5 times the noise of the cloud when that is more. The
+    noise is measured on the cloud itself (scatter about a smooth surface through neighbouring points), so a
+    clean cloud keeps the 2 %. Nothing nearer to the contact than ``contact_tol`` can be told from noise: a wire
+    that thin beside the part is missed. When the noise cannot be measured, or the tolerance would reach half the
+    width of the part or two thirds of the room up to the open finger, the grasp is not free and ``reason`` says
+    so.
 
     Parameters (lengths in the unit of the cloud)
     ----------
@@ -664,7 +721,8 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     details : bool
         ``False`` returns ``True``/``False``. ``True`` returns a dict: ``free``, ``reason`` (empty when free),
         ``n_hits``, ``hits`` (row numbers of the points), ``overhang`` (the largest distance of a hit beyond
-        its contact).
+        its contact), ``contact_tol`` (the tolerance used), ``noise`` (standard deviation of the cloud along its
+        surface normal; ``None`` when it was not needed or could not be measured).
 
     This is an occupancy test in the grasp frame, **not** a full swept-volume collision model (no palm, no
     arm, no gripper CAD, and only points that were measured). Use it to prune obviously blocked grasps, not to
@@ -685,27 +743,50 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     fw = length(finger_width, np.inf, "finger_width", False)
     ft = length(finger_thickness, 0.0, "finger_thickness", True)
     tol = length(contact_tol, 0.02 * width, "contact_tol", True)
+    room = 0.5 * (gw - width)                        # 物と開いた指の間(片側)
+    noise = None
 
-    if 0.5 * (gw - width) < tol:                     # 開いた指が物をまたげない(調べる隙間も無い)
+    def answer(rows, why=""):
         if not details:
-            return False
-        return {"free": False, "n_hits": 0, "hits": np.zeros(0, np.int64), "overhang": 0.0,
-                "reason": "the opening %.4g is too small for the width %.4g and contact_tol %.4g on both sides"
-                          % (gw, width, tol)}
+            return not (why or rows.size)
+        out = float(v[rows].max() - 0.5 * width) if rows.size else 0.0
+        if rows.size and not why:
+            inside = int(np.count_nonzero(v[rows] <= 0.5 * gw))
+            why = ("%d points are in the way of the fingers: %d between a contact and the open finger, %d where "
+                   "the open finger itself stands; the farthest is %.4g beyond the contact (contact_tol %.4g)"
+                   % (rows.size, inside, rows.size - inside, out, tol))
+        return {"free": not why, "reason": why, "n_hits": int(rows.size), "hits": rows, "overhang": out,
+                "contact_tol": tol, "noise": noise}
 
     T = grasp_pose(grasp)
     local = (P - T[:3, 3]) @ T[:3, :3]               # columns: u=approach, v=axis, w=z
     u, v, w = local[:, 0], np.abs(local[:, 1]), np.abs(local[:, 2])
-    hit = ((u >= -fl) & (u <= tip) & (w <= 0.5 * fw)
-           & (v > 0.5 * width + tol + MIN_SEPARATION) & (v <= 0.5 * gw + ft))
-    if not details:
-        return bool(not hit.any())
-    rows = np.flatnonzero(hit)
-    if rows.size == 0:
-        return {"free": True, "reason": "", "n_hits": 0, "hits": rows, "overhang": 0.0}
-    out = float(v[rows].max() - 0.5 * width)
-    inside = int(np.count_nonzero(v[rows] <= 0.5 * gw))
-    reason = ("%d points are in the way of the fingers: %d between a contact and the open finger, %d where the "
-              "open finger itself stands; the farthest is %.4g beyond the contact (contact_tol %.4g)"
-              % (rows.size, inside, rows.size - inside, out, tol))
-    return {"free": False, "reason": reason, "n_hits": int(rows.size), "hits": rows, "overhang": out}
+    reach = (u >= -fl) & (u <= tip) & (w <= 0.5 * fw) & (v <= 0.5 * gw + ft)
+
+    def in_the_way():
+        return np.flatnonzero(reach & (v > 0.5 * width + tol + MIN_SEPARATION))
+
+    if room < tol:                                   # 開いた指が物をまたげない(調べる隙間も無い)
+        return answer(np.zeros(0, np.int64),
+                      "the opening %.4g is too small for the width %.4g and contact_tol %.4g on both sides"
+                      % (gw, width, tol))
+    rows = in_the_way()
+    if contact_tol is not None or rows.size == 0:
+        return answer(rows)
+
+    # 当たった点が、雑音で張り出した自分の面かもしれない: 点群の雑音を測って許しを決め直す
+    noise, _ = _cloud_noise(P)
+    if noise is None:
+        if P.shape[0] < 50:                          # 点が少なくて雑音を言えない: 2 % のまま
+            return answer(rows)
+        return answer(rows, "%d points stick out beyond the contacts, and the noise of the cloud cannot be measured "
+                            "(it is as large as the shape); pass contact_tol" % rows.size)
+    if NOISE_MARGIN * noise > tol:
+        tol = NOISE_MARGIN * noise
+        # 許しの内側は調べられない。指までのすき間の 1/3 は残す(残りが僅かだと、隣の物を見逃す)
+        if 1.5 * tol > room or tol >= 0.5 * width:
+            return answer(rows, "the noise of the cloud, %.4g, is too large for this grasp: %.4g on each side is "
+                                "needed to tell the part from an obstacle, and there is %.4g up to the open finger "
+                                "and half the width is %.4g" % (noise, tol, room, 0.5 * width))
+        rows = in_the_way()
+    return answer(rows)
