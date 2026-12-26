@@ -85,11 +85,13 @@ from typing import Any, Optional
 
 import numpy as np
 from backend_safe import require_int_param
+from geompred import _area_ring, _clicked, _finite, _how, _is_box, _pick, points_in_polygon
 from lazy_scipy import ndimage
 
 __all__ = [
     "blob_label", "blob_features", "blob_select", "blob_select_largest",
     "blob_region", "blob_boundaries", "blob_overlay",
+    "blob_select_at", "region_select_at", "blob_select_in", "region_select_in",
     "blob_distance", "blob_seeds", "blob_split", "blob_count_interval",
     "FEATURE_KEYS", "CONNECTIVITIES", "COUNT_STATUSES",
     "PEAK_NOISE", "PEAK_AMBIGUOUS", "PEAK_SURE",
@@ -373,16 +375,34 @@ def _monotone_chain(pts: np.ndarray) -> np.ndarray:
     return np.asarray(lower[:-1] + upper[:-1], np.float64)
 
 
-def blob_features(labels: Any, spacing: float = 1.0) -> dict:
+def _chosen_labels(only: Any, present: np.ndarray, op: str) -> set:
+    """The label numbers in *only* as a set; a number that is not in the label image is refused by name."""
+    wanted = np.asarray(only)
+    if wanted.dtype.kind not in "iu" and wanted.size:
+        raise ValueError(f"{op}: only must hold label numbers (integers), got {only!r}")
+    chosen = {int(v) for v in wanted.reshape(-1)}
+    missing = sorted(chosen - {int(v) for v in present})
+    if missing:
+        have = f"1..{int(present.max())} ({len(present)} labels)" if len(present) else "none"
+        raise ValueError(f"{op}: only names labels that are not in the image: {missing[:10]}; there are {have}")
+    return chosen
+
+
+def blob_features(labels: Any, spacing: float = 1.0, only: Any = None) -> dict:
     """物体ごとの形の特徴量を、**鍵ごとに 1 本の配列**で返す。
 
     Parameters
     ----------
     labels : array_like
-        :func:`blob_label` の出力(整数、背景 0)。
+        :func:`blob_label` の出力(整数、背景 0)。重なる領域は、同じ大きさの 2-D マスクのリスト・
+        ``(N, H, W)`` の bool 配列・``realrun.RunFamily`` で渡す。領域ごとに自分の全画素で測り、
+        番号はリストの順(1 起点)。画素の無い領域は行にしない。
     spacing : float
         画素 1 個の大きさ[単位/px]。長さにこれを、面積にその 2 乗を掛ける。
         **既定 1.0 = 画素のまま**。
+    only : int or array_like, optional
+        この番号の物体だけを測る。``blob_select_at`` / ``region_select_at`` の ``chosen`` をそのまま渡せる。番号は元のままで、
+        行は番号の順。空の列なら 0 行。画像に無い番号は ``ValueError``。省くと全部。
 
     Returns
     -------
@@ -415,9 +435,22 @@ def blob_features(labels: Any, spacing: float = 1.0) -> dict:
     >>> int(f["n"]), float(f["area"][0])
     (1, 50.0)
     """
-    source_lab = _as_labels(labels, "blob_features")
-    lab, source_labels, n = _working_labels(source_lab, "blob_features")
+    several = _regions(labels, "blob_features")
+    if several is not None:
+        (h, w), count, get = several
+        lab, source_labels, n = None, None, count
+    else:
+        source_lab = _as_labels(labels, "blob_features")
+        lab, source_labels, n = _working_labels(source_lab, "blob_features")
+        h, w = lab.shape
     sp = _positive_float(spacing, "blob_features", "spacing")
+    chosen = None
+    if only is not None:
+        if several is not None:
+            present = np.array([i + 1 for i in range(count) if get(i).any()], np.int64)
+        else:
+            present = source_labels if source_labels is not None else np.unique(lab[lab > 0])
+        chosen = _chosen_labels(only, np.asarray(present), "blob_features")
 
     units = {
         "label": "-", "area": "unit^2", "row": "px", "col": "px",
@@ -439,13 +472,17 @@ def blob_features(labels: Any, spacing: float = 1.0) -> dict:
         out["touches_border"] = np.zeros(0, bool)
         return out
 
-    objs = ndimage.find_objects(lab)
-    h, w = lab.shape
+    objs = ndimage.find_objects(lab) if several is None else [None] * count
     cols: dict = {k: [] for k in FEATURE_KEYS}
     for idx, sl in enumerate(objs, start=1):
-        if sl is None:                                # 歯抜けのラベル(通常来ない)
+        if chosen is not None and (idx if source_labels is None else int(source_labels[idx - 1])) not in chosen:
             continue
-        sub = lab[sl] == idx
+        if several is not None:                       # 重なりうる領域: 1 個ずつ自分のマスクで測る
+            full = get(idx - 1)
+            sl = next(iter(ndimage.find_objects(full.astype(np.int8))), None)
+        if sl is None:                                # 歯抜けのラベル・画素の無い領域
+            continue
+        sub = lab[sl] == idx if several is None else full[sl]
         r0, r1 = int(sl[0].start), int(sl[0].stop)
         c0, c1 = int(sl[1].start), int(sl[1].stop)
         area_px = float(sub.sum())
@@ -664,6 +701,263 @@ def blob_region(labels: Any, index: int) -> np.ndarray:
             f"blob_region: index must be in 1..{n} (1-origin, 0 is background), "
             f"got {index!r}")
     return lab == i
+
+def _pixel_at(shape, x, y, row, col, op: str) -> tuple[int, int]:
+    """``(row, column)`` of the pixel that holds the point; a point outside the picture is refused."""
+    px, py = _clicked(x, y, row, col, op)
+    r, c = int(np.floor(py + 0.5)), int(np.floor(px + 0.5))
+    if not (0 <= r < shape[0] and 0 <= c < shape[1]):
+        raise ValueError(
+            f"{op}: the point row={py:g}, col={px:g} is outside the picture of {shape[0]} rows and {shape[1]} columns "
+            "(x is the column, y the row)")
+    return r, c
+
+
+def _regions(regions: Any, op: str):
+    """``(shape, count, get)`` of a list of masks, an ``(N, H, W)`` bool array or a ``realrun`` family; ``None`` for anything else.
+
+    ``get(i)`` is the full bool image of region *i* (from 0). Such regions may overlap; their numbers are the places in the list, from 1.
+    """
+    if hasattr(regions, "elem_ptr") and hasattr(regions, "to_dense"):          # realrun.RunFamily, without importing it
+        if regions.ndim != 2 or regions.extent is None:
+            raise ValueError(f"{op}: a region family must be 2-D and have an extent (with_extent) to say how large the picture is")
+        (top, bottom), (left, right) = regions.extent
+        if top != 0 or left != 0:
+            raise ValueError(f"{op}: the extent of the region family must start at row 0 and column 0, got {regions.extent!r}")
+        return (int(bottom), int(right)), len(regions), lambda i: np.asarray(regions[i].to_dense(), bool)
+    if isinstance(regions, np.ndarray) and regions.ndim == 3 and regions.dtype == bool and regions.size:
+        return regions.shape[1:], len(regions), lambda i: regions[i]
+    if isinstance(regions, (list, tuple)) and len(regions) and all(isinstance(r, np.ndarray) and r.ndim == 2 for r in regions):
+        if len({r.shape for r in regions}) > 1:
+            raise ValueError(f"{op}: the masks differ in size: {sorted({r.shape for r in regions})}")
+        return regions[0].shape, len(regions), lambda i: _as_binary(regions[i], op, f"region {i + 1}")
+    return None
+
+
+def _select_at(shape, numbers, get, r: int, c: int, tol: float, pick, op: str) -> dict:
+    """*numbers* are looked at in turn; ``get(number)`` is the mask of one."""
+    found, area = {}, {}
+    for near in (False, True):
+        if found or (near and tol <= 0):
+            break
+        for k in numbers:
+            mask = get(k)
+            if near:
+                rows, cols = np.nonzero(mask)
+                d = float(np.hypot(rows - r, cols - c).min()) if len(rows) else math.inf
+                if d > tol:
+                    continue
+            elif mask[r, c]:
+                d = 0.0
+            else:
+                continue
+            found[k], area[k] = d, int(np.count_nonzero(mask))
+    order, chosen = _pick(found, area, pick, op)
+    mask = np.zeros(shape, bool)
+    for k in chosen:
+        mask |= get(k)
+    return {"found": bool(chosen), "label": chosen[0] if chosen else None, "labels": order, "chosen": chosen, "mask": mask,
+            "area": int(np.count_nonzero(mask)), "distance": found[chosen[0]] if chosen else None}
+
+
+def _select_label_at(lab: np.ndarray, r: int, c: int, tol: float, pick, op: str) -> dict:
+    numbers = [int(lab[r, c])] if lab[r, c] else []
+    if not numbers and tol > 0:
+        reach = int(min(tol, max(lab.shape)))
+        part = lab[max(0, r - reach):r + reach + 1, max(0, c - reach):c + reach + 1]
+        numbers = [int(k) for k in np.unique(part) if k]
+    return _select_at(lab.shape, numbers, lambda k: lab == k, r, c, tol, pick, op)
+
+
+def blob_select_at(labels: Any, *, x: Optional[float] = None, y: Optional[float] = None, row: Optional[float] = None,
+                   col: Optional[float] = None, tol: float = 0.0, pick: Any = "smallest") -> dict:
+    """Choose the object of a label image that lies under a point, for example the one a person clicked.
+
+    A point on the background gives ``found=False`` and an empty mask: the nearest object is not guessed, unless *tol* allows a
+    distance.
+
+    Parameters
+    ----------
+    labels : ndarray
+        2-D integer label image, 0 = background (``blob_label``). A mask is refused; use :func:`region_select_at` for it.
+    x, y : float, optional
+        The point: x = column, y = row, as in ``marked=x,y`` of a window. A whole number is the centre of a pixel.
+    row, col : float, optional
+        The same point the other way round. Give one pair or the other, always by name, so that they cannot be mixed up.
+        A point outside the picture is refused.
+    tol : float
+        When the point is on the background, objects with a pixel at most this far away count too, the nearest one first.
+    pick : str or int
+        Which of the matching ones is chosen: ``"smallest"``, ``"largest"``, ``"all"``, or its position in ``labels``, from 1.
+
+    Returns
+    -------
+    dict
+        ``found``; ``labels``, the numbers of all that match, the smallest area first and the smaller number first among equals
+        (with *tol*: the nearest first); ``chosen``, the list of the picked numbers, ready for ``blob_features(..., only=...)``;
+        ``label``, the first of them (``None`` when there is none); ``mask``, a bool image of the picked ones; ``area``, its
+        pixels; ``distance`` of ``label`` in pixels, 0 when the point is on it.
+
+    ``blob_region(labels, label)`` cuts out the same mask when only the number is at hand. A label image holds one number per
+    pixel and cannot show objects that overlap: for those give a list of masks to :func:`region_select_at`.
+    """
+    lab = _as_labels(labels, "blob_select_at")
+    r, c = _pixel_at(lab.shape, x, y, row, col, "blob_select_at")
+    return _select_label_at(lab, r, c, _finite(tol, "tol", "blob_select_at", low=0.0), pick, "blob_select_at")
+
+
+def region_select_at(region: Any, *, x: Optional[float] = None, y: Optional[float] = None, row: Optional[float] = None,
+                     col: Optional[float] = None, tol: float = 0.0, pick: Any = "smallest",
+                     connectivity: int = 8) -> dict:
+    """Choose the region that lies under a point, for example the one a person clicked, from a mask or a list of regions that may overlap.
+
+    One mask is taken apart into its connected parts. In a list the regions keep their places as numbers, from 1, and may overlap:
+    ``labels`` names all that contain the point and the smallest is chosen, which is the inner one of nested regions.
+    A point on none of them gives ``found=False`` and an empty mask: the nearest is not guessed, unless *tol* allows a distance.
+
+    Parameters
+    ----------
+    region : ndarray, list or realrun.RunFamily
+        2-D mask, as for ``blob_label``; or a list of masks of one size, an ``(N, H, W)`` bool array or a region family.
+    x, y : float, optional
+        The point: x = column, y = row, as in ``marked=x,y`` of a window. A whole number is the centre of a pixel.
+    row, col : float, optional
+        The same point the other way round. Give one pair or the other, always by name, so that they cannot be mixed up.
+        A point outside the picture is refused.
+    tol : float
+        When the point is on the background, parts with a pixel at most this far away count too, the nearest one first.
+    pick : str or int
+        Which of the matching ones is chosen: ``"smallest"``, ``"largest"``, ``"all"``, or its position in ``labels``, from 1.
+    connectivity : int
+        For one mask. 8: pixels that touch at a corner belong together; 4: only along an edge.
+
+    Returns
+    -------
+    dict
+        ``found``; ``labels``, the numbers of all that match, the smallest area first and the smaller number first among equals
+        (with *tol*: the nearest first); ``chosen``, the list of the picked numbers, ready for ``blob_features(..., only=...)``;
+        ``label``, the first of them (``None`` when there is none); ``mask``, a bool image of the picked ones; ``area``, its
+        pixels; ``distance`` of ``label`` in pixels, 0 when the point is on it.
+        The number is that of ``blob_label(region, connectivity)``, or the place in the list from 1.
+
+    ``r3_select_region_point`` does the same for a pipeline, with the point as fractions 0..1 of the image (a = row, b = column)
+    and an empty region when nothing is hit. To make a label image of overlapping regions use ``realrun.to_labels``: it refuses an
+    overlap unless ``overlap="first"`` or ``"last"`` says which region keeps the shared pixels.
+    """
+    op = "region_select_at"
+    tol = _finite(tol, "tol", op, low=0.0)
+    several = _regions(region, op)
+    if several is None:
+        lab = blob_label(region, connectivity)
+        r, c = _pixel_at(lab.shape, x, y, row, col, op)
+        return _select_label_at(lab, r, c, tol, pick, op)
+    shape, count, get = several
+    r, c = _pixel_at(shape, x, y, row, col, op)
+    return _select_at(shape, range(1, count + 1), lambda k: get(k - 1), r, c, tol, pick, op)
+
+
+def _area_mask(shape, area, op: str) -> np.ndarray:
+    """The pixels of a dragged area as a bool image."""
+    out = np.zeros(shape, bool)
+    ring = _area_ring(area, op)
+    if ring is None:
+        return out
+    (x0, y0), (x1, y1) = np.ceil(ring.min(axis=0)), np.floor(ring.max(axis=0))
+    if np.shape(area) == (4,):                         # whole pixels: the right and lower limits are open
+        x1, y1 = np.ceil(ring.max(axis=0)) - 1
+    left, top = int(max(x0, 0)), int(max(y0, 0))
+    right, bottom = int(min(x1, shape[1] - 1)), int(min(y1, shape[0] - 1))
+    if right < left or bottom < top:
+        return out
+    if _is_box(ring):
+        out[top:bottom + 1, left:right + 1] = True
+    else:
+        yy, xx = np.mgrid[top:bottom + 1, left:right + 1]
+        out[top:bottom + 1, left:right + 1] = (
+            points_in_polygon(np.stack([xx.ravel(), yy.ravel()], axis=1), ring) >= 0).reshape(yy.shape)
+    return out
+
+
+def _labels_in(lab: np.ndarray, area, how, op: str) -> dict:
+    inside = _how(how, op)
+    zone = _area_mask(lab.shape, area, op)
+    numbers = np.unique(lab[zone])
+    if inside and len(numbers):
+        numbers = np.setdiff1d(numbers, np.unique(lab[~zone]))
+    hits = [int(k) for k in numbers if k]
+    return {"found": bool(hits), "labels": hits, "chosen": list(hits), "mask": np.isin(lab, hits)}
+
+
+def blob_select_in(labels: Any, area: Any, how: str = "inside") -> dict:
+    """Choose the objects of a label image that lie in a rectangle, for example the one a person dragged, or that it touches.
+
+    The pixels themselves are compared, not the box around an object: a rectangle in the empty corner of an L touches nothing.
+
+    Parameters
+    ----------
+    labels : ndarray
+        2-D integer label image, 0 = background (``blob_label``). A mask is refused; use :func:`region_select_in` for it.
+    area : array_like
+        ``(x, y, width, height)`` in whole pixels, as in ``marked=x,y,width,height`` of a window; with a width or height of 0 it
+        holds nothing. Or two opposite corners ``[(x, y), (x, y)]``, in any order, or an outline ``(N, 2)`` with at least 3
+        corners: these take the pixels whose centre lies in them or on their border. It may reach beyond the picture.
+    how : str
+        ``"inside"``: every pixel of the object lies in the area. ``"touch"``: at least one does; so it is when the area lies
+        completely within the object.
+
+    Returns
+    -------
+    dict
+        ``found``; ``labels`` and ``chosen``, the same list of numbers in rising order, ready for ``blob_features(..., only=...)``;
+        ``mask``, a bool image of all of them.
+
+    ``blob_select(labels, "bbox_r0", ...)`` compares the box around the object with limits and numbers the rest anew; here the
+    numbers stay as they are.
+    """
+    op = "blob_select_in"
+    return _labels_in(_as_labels(labels, op), area, how, op)
+
+
+def region_select_in(region: Any, area: Any, how: str = "inside", connectivity: int = 8) -> dict:
+    """Choose the regions that lie in a rectangle, or that it touches, from a mask or a list of regions that may overlap.
+
+    The pixels themselves are compared, not the box around a region: a rectangle in the empty corner of an L touches nothing.
+
+    Parameters
+    ----------
+    region : ndarray, list or realrun.RunFamily
+        As for :func:`region_select_at`: one mask, taken apart into its connected parts, or a list whose places, from 1, are the numbers.
+    area : array_like
+        ``(x, y, width, height)`` in whole pixels, as in ``marked=x,y,width,height`` of a window; with a width or height of 0 it
+        holds nothing. Or two opposite corners ``[(x, y), (x, y)]``, in any order, or an outline ``(N, 2)`` with at least 3
+        corners: these take the pixels whose centre lies in them or on their border. It may reach beyond the picture.
+    how : str
+        ``"inside"``: every pixel of the object lies in the area. ``"touch"``: at least one does; so it is when the area lies
+        completely within the object.
+    connectivity : int
+        For one mask. 8: pixels that touch at a corner belong together; 4: only along an edge.
+
+    Returns
+    -------
+    dict
+        ``found``; ``labels`` and ``chosen``, the same list of numbers in rising order, ready for ``blob_features(..., only=...)``;
+        ``mask``, a bool image of all of them.
+
+    ``select_shape`` compares one feature with limits and does not look at a place in the picture.
+    """
+    op = "region_select_in"
+    several = _regions(region, op)
+    if several is None:
+        return _labels_in(blob_label(region, connectivity), area, how, op)
+    inside = _how(how, op)
+    shape, count, get = several
+    zone, mask, hits = _area_mask(shape, area, op), np.zeros(shape, bool), []
+    for i in range(count):
+        one = get(i)
+        if (one & zone).any() and not (inside and (one & ~zone).any()):
+            hits.append(i + 1)
+            mask |= one
+    return {"found": bool(hits), "labels": hits, "chosen": list(hits), "mask": mask}
 
 
 def blob_boundaries(labels: Any) -> np.ndarray:

@@ -645,7 +645,7 @@ def _sphericity(volume: float, area: float) -> float:
     return float((np.pi ** (1.0 / 3.0)) * ((6.0 * volume) ** (2.0 / 3.0)) / area)
 
 
-def vol_region_props(labels, spacing=None, surface="auto"):
+def vol_region_props(labels, spacing=None, surface="auto", only=None):
     """Per-component quantitative descriptors from a label volume.
 
     *labels* is the ``int`` volume returned by :func:`vol_label` (or any integer
@@ -654,7 +654,8 @@ def vol_region_props(labels, spacing=None, surface="auto"):
     surface area in mm**2. *surface* selects the surface-area estimator:
     ``"auto"`` (marching cubes when ``scikit-image`` is importable, else exposed
     faces), ``"marching"`` (require marching cubes), or ``"faces"`` (always the
-    face count).
+    face count). *only* (a label number or a list of them) measures these components
+    only; the numbers stay as they are and one that is not in the volume is refused.
 
     Returns a ``list[dict]`` (one per positive label present, in ascending label
     order; sparse integer labels are preserved),
@@ -685,9 +686,14 @@ def vol_region_props(labels, spacing=None, surface="auto"):
     sp = _spacing_tuple(spacing)
     voxvol = 1.0 if sp is None else float(sp[0] * sp[1] * sp[2])
     slices = ndimage.find_objects(L)
+    chosen = None
+    if only is not None:
+        from blob2d import _chosen_labels
+        chosen = _chosen_labels(only, np.array([i for i, sl in enumerate(slices, start=1) if sl is not None], np.int64),
+                                "vol_region_props")
     props = []
     for i, sl in enumerate(slices, start=1):
-        if sl is None:
+        if sl is None or (chosen is not None and i not in chosen):
             continue
         sub = (L[sl] == i)
         cnt = int(sub.sum())

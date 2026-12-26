@@ -127,7 +127,8 @@ from precision_union import (PrecisionUnion, LAZY_OPS as _PU_LAZY,  # noqa: E402
 # tetrahedron / convex-polytope (3-valued in/on/out), convexity, Delaunay validity,
 # and mesh orientation consistency — the combinatorial decisions that flip under a
 # naive float determinant but not under the exact-sign predicates.
-from geompred import (point_in_polygon, point_in_convex_polygon, is_convex_polygon,  # noqa: E402,F401
+from geompred import (angle_wrap, points_in_polygon, polygon_select_at, polygon_select_in,  # noqa: E402,F401
+                      point_in_polygon, point_in_convex_polygon, is_convex_polygon,  # noqa: E402,F401
                       point_in_tetrahedron, point_in_convex_polytope,
                       is_delaunay_2d, mesh_orientation_consistent)
 # 見え方を**波長から**作る 3 族(2026-09-04): 構造色(回折・干渉・異方性)= matappear、
@@ -1184,6 +1185,7 @@ __all__ = [
     "orient2d", "orient3d", "incircle", "insphere",
     "orient2d_exact", "orient3d_exact", "incircle_exact", "insphere_exact",
     "point_in_polygon", "point_in_convex_polygon", "is_convex_polygon",
+    "points_in_polygon", "polygon_select_at", "polygon_select_in", "angle_wrap",
     "point_in_tetrahedron", "point_in_convex_polytope",
     "is_delaunay_2d", "mesh_orientation_consistent",
     "PrecisionUnion",

@@ -170,6 +170,13 @@ _CHOICE_SOURCES = {
 
 #: **手書きの列挙**(モジュール定数が無いもの)。docstring に列挙されている値を写した。
 _CHOICE_LITERAL = {
+    ("points_in_polygon", "rule"): ("evenodd", "winding"),
+    ("polygon_select_at", "rule"): ("evenodd", "winding"),
+    ("polygon_select_in", "rule"): ("evenodd", "winding"),
+    ("polygon_select_in", "how"): ("inside", "touch"),
+    ("blob_select_in", "how"): ("inside", "touch"),
+    ("region_select_in", "how"): ("inside", "touch"),
+    ("angle_wrap", "unit"): ("deg", "rad"),
     ("fresnel_dielectric", "polarization"): ("unpolarized", "s", "p"),
     ("fresnel_conductor", "polarization"): ("unpolarized", "s", "p"),
     ("thin_film_reflectance", "polarization"): ("unpolarized", "s", "p"),

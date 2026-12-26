@@ -19,7 +19,8 @@ LEDGER = ["mesh_euler_characteristic", "angle_defect", "delaunay_triangulate", "
 
 def test_public_and_ledger():
     assert opsmath.missing() == []
-    assert sorted(opsmath.list_ops("geometry")) == sorted(LEDGER)
+    planar = {"points_in_polygon", "polygon_select_at", "polygon_select_in", "angle_wrap"}     # geompred (2026-12-27)
+    assert set(opsmath.list_ops("geometry")) == set(LEDGER) | planar
     assert sorted(G.__all__) == sorted(LEDGER)
     for n in LEDGER:
         assert callable(getattr(fs, n)) and n in fs.__all__ and callable(getattr(fs.ledger, n)), n

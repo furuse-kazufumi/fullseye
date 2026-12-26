@@ -62,6 +62,13 @@ EXAMPLES: dict[str, dict] = {
     # ★2026-11-13: 見本の自動の値(数 1 個)では形が合わず落ちていた物(中心は 3 成分、絞りは f 値か NA の一方)
     # ★2026-12-25: 要求が無いと計算できない op(既定は全部 None)なので、見本の要求を渡す
     "lens_design_start": {"kwargs": {"sensor_px": [2448, 2048], "pixel_um": 3.45, "field_mm": 100.0, "working_distance_mm": 300.0, "detail_mm": 0.1}},
+    # ★2026-12-27: 点は x・y(または row・col)の名前で渡す。既定は None で、無ければ名指しで断る
+    "polygon_select_at": {"kwargs": {"x": 1.0, "y": 1.0}},
+    "blob_select_at": {"kwargs": {"x": 10.0, "y": 10.0}},
+    "region_select_at": {"kwargs": {"x": 10.0, "y": 10.0}},
+    "polygon_select_in": {"kwargs": {"area": [-10.0, -10.0, 100.0, 100.0]}},
+    "blob_select_in": {"kwargs": {"area": [0.0, 0.0, 40.0, 40.0]}},
+    "region_select_in": {"kwargs": {"area": [0.0, 0.0, 40.0, 40.0]}},
     "lens_spec": {"kwargs": {"focal_mm": 25.0, "f_number": 2.8}},
     "darkfield_scatter_relation": {"kwargs": {"darkfield": 0.6, "thickness_mm": 1.0, "wavelength_nm": 0.05}},
     "scene_box": {"kwargs": {"center_mm": [0.0, 0.0, 5.0], "half_size_mm": [10.0, 10.0, 5.0]}},
