@@ -113,10 +113,10 @@ def _needs_tifffile(im):
 def _read_tiff(path):
     import tifffile
 
-    from raster import check_tiff_complete
+    from raster import _check_tiff_complete
 
     with tifffile.TiffFile(path) as tif:
-        check_tiff_complete(tif, path)
+        _check_tiff_complete(tif, path)
         page = tif.pages[0]
         if int(page.imagewidth) * int(page.imagelength) > MAX_PIXELS:
             raise ValueError("%d x %d pixels are more than the viewer takes (%d million): show a part or a reduced picture"

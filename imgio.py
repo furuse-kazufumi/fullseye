@@ -890,7 +890,7 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
                 raise ValueError("cannot decode image: %s (truncated or corrupt JPEG: %s)"
                                  % (source, exc)) from exc
     import raster
-    planar = raster.deep_planar_tiff(data, source)
+    planar = raster._deep_planar_tiff(data, source)
     if planar is not None:
         return _as_gray_or_color(planar, color)
     cv2 = _cv2()
@@ -912,14 +912,14 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
 
 
 def _deep_planar_file(path: str):
-    """:func:`raster.deep_planar_tiff` for a file; ``None`` at once for anything but a TIFF."""
+    """:func:`raster._deep_planar_tiff` for a file; ``None`` at once for anything but a TIFF."""
     with open(path, "rb") as fh:
         if fh.read(2) not in (b"II", b"MM"):
             return None
         fh.seek(0)
         data = fh.read()
     import raster
-    return raster.deep_planar_tiff(data, path)
+    return raster._deep_planar_tiff(data, path)
 
 
 def _load_via_fallback(path: str, color: bool):

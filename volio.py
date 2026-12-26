@@ -458,10 +458,10 @@ def _read_dicom_file(path: str, series_id: Optional[str]):
 def _read_tiff(path: str):
     tf = _tifffile()
     p = str(path)
-    from raster import check_tiff_complete
+    from raster import _check_tiff_complete
     try:
         with tf.TiffFile(p) as t:
-            check_tiff_complete(t, p)
+            _check_tiff_complete(t, p)
             shp = tuple(int(s) for s in t.series[0].shape)
     except ValueError as e:
         if p in str(e):

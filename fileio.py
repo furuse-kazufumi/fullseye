@@ -2687,12 +2687,12 @@ def ome_tiff_read(data):
     op = "ome_tiff_read"
     raw = _file_bytes(data, op)
     tifffile = _require_tifffile()
-    from raster import check_tiff_complete
+    from raster import _check_tiff_complete
     try:
         with tifffile.TiffFile(io.BytesIO(raw)) as tif:
             if not tif.is_ome or not tif.ome_metadata:
                 raise ValueError(f"{op}: input is TIFF but has no OME-XML metadata required by {_OME_EXTENSIONS}")
-            check_tiff_complete(tif, "input")
+            _check_tiff_complete(tif, "input")
             if len(tif.series) != 1:
                 raise ValueError(f"{op}: expected exactly one TIFF series, found {len(tif.series)}")
             series = tif.series[0]

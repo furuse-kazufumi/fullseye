@@ -228,7 +228,7 @@ def to01(arr, meta=None) -> np.ndarray:
 
 # ---- TIFF ------------------------------------------------------------------ #
 def _check_tiff_page(page, src, number):
-    """One page of :func:`check_tiff_complete`."""
+    """One page of :func:`_check_tiff_complete`."""
     key = getattr(page, "keyframe", None) or page
     size = page.parent.filehandle.size
     offsets, counts = tuple(page.dataoffsets), tuple(page.databytecounts)
@@ -268,7 +268,7 @@ def _check_tiff_page(page, src, number):
                              "(file size %d); the file is damaged or cut off" % (src, number, wanted, offset, i + 1, len(offsets), there, size))
 
 
-def check_tiff_complete(tif, src) -> None:
+def _check_tiff_complete(tif, src) -> None:
     """Refuse an open ``tifffile.TiffFile`` when pixel data of its first series are missing from the file.
 
     Newer ``tifffile`` versions fill missing strips and tiles with zeros and only write a log line, so a file that was cut off came back as
@@ -323,7 +323,7 @@ def _tiff_first_page(data) -> dict:
     return tags
 
 
-def deep_planar_tiff(data, src):
+def _deep_planar_tiff(data, src):
     """Samples (H, W, channels) in ``[0, 1]`` of a colour TIFF that stores its channels one after another with more than 8 bits; else ``None``.
 
     OpenCV 5.1 returns such a file without an error, but with memory that it never wrote: every read gave another picture. *data* are the bytes
@@ -341,7 +341,7 @@ def deep_planar_tiff(data, src):
     import io
     try:
         with tifffile.TiffFile(io.BytesIO(bytes(data))) as tf:
-            check_tiff_complete(tf, src)
+            _check_tiff_complete(tf, src)
             page = tf.pages[0]
             height, width, samples = int(page.imagelength), int(page.imagewidth), int(page.samplesperpixel)
             _check_pixels((height, width), src)
@@ -369,7 +369,7 @@ def _read_tiff(path: str):
         raise ValueError("cannot open TIFF: %s (%s)" % (path, e))
     try:
         try:
-            check_tiff_complete(tf, path)
+            _check_tiff_complete(tf, path)
         except ValueError:
             raise
         except Exception as e:
