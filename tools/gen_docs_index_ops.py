@@ -536,6 +536,7 @@ DIM_JA = {
     "colortransport": "色の輸送", "interferometry": "干渉計",
     "motionmag": "モーション拡大", "rangedoppler": "FMCW レンジドップラー",
     "roughness": "表面粗さ", "cadmap": "CAD 対応づけ", "camview": "カメラの目",
+    "planeconv": "平面の上の行き来",
 }
 
 

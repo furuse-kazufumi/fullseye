@@ -18,7 +18,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `view_carry_to_points`, `view_carry_to_faces` and `view_carry_to_image` carry label numbers or colours from any number of pictures to points, faces or another camera. Numbers are never renumbered, hidden points stay undecided (-1), and the number of pictures that disagree is returned. `view_visible_points` tells which points are seen and why the others are not.
 - `view_visible_share` splits every object into seen, hidden (and by which object) and outside the picture.
 - `view_point_uncertainty` turns errors of pixel, depth, focal length, image centre, rotation and position of the camera into the error of the 3-D position, with its direction and main cause.
-- These operators are in the typed ledger (`opscamview`) with a new kind `camera`. All these names are provisional and read from one table.
+- On a plane (`planeconv`): `plane_frame` fits or takes a plane and fixes its axes, `plane_points_to_xy` and `plane_xy_to_points` go down to it and back, `plane_points_to_polygon` outlines points with notches and holes, `plane_polygon_to_region` and `plane_region_to_polygon` go to pixels and back without losing one, and `plane_polygon_to_points` returns to 3-D contours and points.
+- These operators are in the typed ledger (`opscamview`, `opsplaneconv`) with a new kind `camera`. All these names are provisional and read from one table.
 - Example `camera_click_to_grasp.py`: click a part, get its position and direction, draw them back on the picture.
 
 ### Faults found by an outside review: optics, measuring, 3-D data

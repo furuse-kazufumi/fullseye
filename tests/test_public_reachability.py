@@ -594,7 +594,8 @@ def test_pending_exposure_shrinks_when_fixed():
 #   owner 2、service 1、source 2、widget 1、fullseye_view 10(公開の入口は show / show_image / windows のまま)。
 # 2026-12-25 再検査の直し: 1748 → 1749(+1)。owner の without_copies(Git Bash が作る自分の写しを端末と数えない内側の部品)。
 #   2026-12-27 opscamview 5(台帳の決まりの名前 call / get / info / missing と、facade が名前を 1 か所から読む public)。
-_HIDDEN_FUNCTIONS_TODAY = 1754
+#   2026-12-27 opsplaneconv 5(同じ 5 つ)。
+_HIDDEN_FUNCTIONS_TODAY = 1759
 
 
 def _hidden_total():

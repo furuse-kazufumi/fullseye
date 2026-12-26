@@ -119,6 +119,8 @@ LEDGER_DIMS = {
     # 2026-12-27: カメラの目で見た 2-D と 3-D の往復(名前は仮、opscamview.PROVISIONAL)。
     "camview": {"registry": "opscamview", "table": "OPSCAMVIEW",
                 "module": "camview", "family": "camera_view"},
+    "planeconv": {"registry": "opsplaneconv", "table": "OPSPLANECONV",
+                  "module": "planeconv", "family": "plane_conversion"},
     "annotate": {"registry": "opsannotate", "table": "OPSANNOTATE",
                  "module": "annotate", "family": "figure_annotation"},
     "gfx2d": {"registry": "opsgfx2d", "table": "OPSGFX2D",

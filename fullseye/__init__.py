@@ -1581,6 +1581,12 @@ from opscamview import public as _camview_public  # noqa: E402
 globals().update(_camview_public())
 __all__ += list(_camview_public())
 
+# On a plane: 3-D points, polygons with holes, regions (planeconv). Provisional names, from opsplaneconv.NAMES.
+from opsplaneconv import public as _planeconv_public  # noqa: E402
+
+globals().update(_planeconv_public())
+__all__ += list(_planeconv_public())
+
 # The person at the screen: show(img) or show("out.png") opens a window, windows() lists, moves and closes them.
 from fullseye_view import show, show_image, windows  # noqa: E402
 

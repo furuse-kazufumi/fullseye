@@ -13057,6 +13057,69 @@
    "de": "Überträgt Nummern oder Farben aus Bildern anderer Kameras auf die Pixel dieser Kamera.",
    "hi": "दूसरे cameras की images की संख्याएँ या रंग इस camera के pixels तक ले जाता है।"
   },
+  "planeconv/plane_frame": {
+   "fp": "c97b1a6d99d9",
+   "en": "Fixes a plane and the axes on it, by fitting points or from a point and a normal.",
+   "zh": "确定一个平面及其上的坐标轴(对点云拟合,或给定点和法线)。",
+   "tw": "確定一個平面及其上的座標軸(對點雲擬合,或給定點和法線)。",
+   "ko": "평면과 그 위의 좌표축을 정합니다(점군에 맞추거나 점과 법선을 줌).",
+   "de": "Legt eine Ebene und die Achsen darauf fest, durch Einpassen von Punkten oder aus Punkt und Normale.",
+   "hi": "एक plane और उस पर axes तय करता है (points पर fit करके, या point और normal से)।"
+  },
+  "planeconv/plane_points_to_xy": {
+   "fp": "3705c1143a15",
+   "en": "Drops 3-D points straight onto a plane and returns plane coordinates and height.",
+   "zh": "把 3-D 点垂直投到平面上,得到平面坐标和高度。",
+   "tw": "把 3-D 點垂直投到平面上,得到平面座標和高度。",
+   "ko": "3-D 점을 평면에 수직으로 내려 평면 좌표와 높이로 만듭니다.",
+   "de": "Lotet 3-D-Punkte auf eine Ebene und liefert Ebenenkoordinaten und Höhe.",
+   "hi": "3-D points को सीधे plane पर उतारकर plane के निर्देशांक और ऊँचाई देता है।"
+  },
+  "planeconv/plane_xy_to_points": {
+   "fp": "90fd602b3aea",
+   "en": "Returns from plane coordinates (N,2) and height to 3-D points (N,3).",
+   "zh": "由平面坐标 (N,2) 和高度还原 3-D 点 (N,3)。",
+   "tw": "由平面座標 (N,2) 和高度還原 3-D 點 (N,3)。",
+   "ko": "평면 좌표 (N,2)와 높이에서 3-D 점 (N,3)으로 되돌립니다.",
+   "de": "Führt von Ebenenkoordinaten (N,2) und Höhe zurück zu 3-D-Punkten (N,3).",
+   "hi": "plane के निर्देशांक (N,2) और ऊँचाई से वापस 3-D points (N,3) देता है।"
+  },
+  "planeconv/plane_points_to_polygon": {
+   "fp": "bad4e92ae108",
+   "en": "Outlines a set of points on a plane with a polygon that follows notches and holes.",
+   "zh": "用能跟随凹处和孔洞的多边形包围平面上的点集。",
+   "tw": "用能跟隨凹處和孔洞的多邊形包圍平面上的點集。",
+   "ko": "평면 위의 점들을 오목한 곳과 구멍까지 따라가는 다각형으로 둘러쌉니다.",
+   "de": "Umreißt Punkte auf einer Ebene mit einem Polygon, das Einbuchtungen und Löchern folgt.",
+   "hi": "plane पर points के समूह को ऐसे polygon से घेरता है जो खाँचों और छेदों का भी अनुसरण करता है।"
+  },
+  "planeconv/plane_polygon_to_region": {
+   "fp": "2c3ff587b359",
+   "en": "Turns a polygon on a plane (with holes) into a region image.",
+   "zh": "把平面上的多边形(可带孔)变为区域图像。",
+   "tw": "把平面上的多邊形(可帶孔)變為區域影像。",
+   "ko": "평면의 다각형(구멍 포함)을 영역 영상으로 만듭니다.",
+   "de": "Macht aus einem Polygon auf einer Ebene (mit Löchern) ein Regionsbild.",
+   "hi": "plane के polygon (छेद सहित) को region image में बदलता है।"
+  },
+  "planeconv/plane_region_to_polygon": {
+   "fp": "f5aea8e44c7c",
+   "en": "Turns a region image into a polygon with holes along the pixel edges (going back changes no pixel).",
+   "zh": "沿像素边缘把区域图像变为带孔多边形(还原时一个像素也不变)。",
+   "tw": "沿像素邊緣把區域影像變為帶孔多邊形(還原時一個像素也不變)。",
+   "ko": "영역 영상을 화소의 가장자리를 따라 구멍 있는 다각형으로 만듭니다(되돌려도 한 화소도 다르지 않음).",
+   "de": "Macht aus einem Regionsbild ein Polygon mit Löchern entlang der Pixelkanten (zurück ändert sich kein Pixel).",
+   "hi": "region image को pixel के किनारों पर चलने वाले छेद सहित polygon में बदलता है (वापस करने पर एक भी pixel नहीं बदलता)।"
+  },
+  "planeconv/plane_polygon_to_points": {
+   "fp": "30035e855b92",
+   "en": "Returns a polygon on a plane to 3-D contours and a point cloud.",
+   "zh": "把平面上的多边形还原为 3-D 轮廓和点云。",
+   "tw": "把平面上的多邊形還原為 3-D 輪廓和點雲。",
+   "ko": "평면 위의 다각형을 3-D 윤곽과 점군으로 되돌립니다.",
+   "de": "Führt ein Polygon auf einer Ebene zurück zu 3-D-Konturen und einer Punktwolke.",
+   "hi": "plane के polygon को 3-D contours और point cloud में वापस लाता है।"
+  },
   "colortransport/apply_transport": {
    "fp": "3662a5569575",
    "en": "Pull ``target_values`` back onto the source points through a transport plan (the barycentric map).",

@@ -8238,7 +8238,33 @@ _CAMVIEW_ENTRIES = {
 }
 
 
+def _plane_xy():
+    """24 x 16 の格子点に穴を 1 つ。"""
+    q = np.stack(np.meshgrid(np.arange(24.0), np.arange(16.0)), -1).reshape(-1, 2)
+    return q[np.hypot(*(q - 8).T) > 3.5]
+
+
+def _plane_f(rng):
+    import planeconv
+    return planeconv.plane_frame(point=rng.normal(size=3), normal=rng.normal(size=3) + (0, 0, 4))
+
+
+def _plane_poly():
+    import planeconv
+    return planeconv.plane_points_to_polygon(_plane_xy())
+
+
+_PLANECONV_ENTRIES = {
+    "plane_points_to_xy": lambda pool, rng: ((_plane_f(rng), rng.normal(size=(20, 3))), {}),
+    "plane_xy_to_points": lambda pool, rng: ((_plane_f(rng), _plane_xy()), {}),
+    "plane_points_to_polygon": lambda pool, rng: ((_plane_xy(),), {}),
+    "plane_polygon_to_region": lambda pool, rng: ((_plane_poly(), 0.5), {}),
+    "plane_polygon_to_points": lambda pool, rng: ((_plane_f(rng), _plane_poly()), {"step": 0.5, "fill": True}),
+}
+
+
 OP_ARG_BUILDERS = {
+    **{__import__("opsplaneconv").NAMES[k]: v for k, v in _PLANECONV_ENTRIES.items()},
     **{__import__("opscamview").NAMES[k]: v for k, v in _CAMVIEW_ENTRIES.items()},
     **_MV_BUILDERS,
     "archive_probe": lambda pool, rng: ((_archive_probe_payload(),), {}),
