@@ -30,6 +30,7 @@ import os
 
 import numpy as np
 from lazy_scipy import ndimage
+import tilestat as _tilestat
 from lazy_optional import lazy_module, module_available
 
 # This backend's generated operators require OpenCV.
@@ -121,7 +122,7 @@ def _hsv_u8_to_rgb_numpy(hsv_u8):
 
 def _norm(x):
     x = np.asarray(x, np.float64)
-    mx = float(np.max(np.abs(x)))
+    mx = _tilestat.absmax(x)
     return x / mx if mx > 1e-8 else x
 
 

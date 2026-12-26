@@ -15,6 +15,7 @@ import os
 import sys
 
 import numpy as np
+import tilestat as _tilestat
 from backend_safe import _at_least_3
 from lazy_optional import lazy_module, module_available
 
@@ -22,7 +23,7 @@ from lazy_optional import lazy_module, module_available
 # この recipe backend の従来の索引契約を保つ。
 OPTIONAL_DEPENDENCIES = ("skimage",)
 
-_NS = {"np": np, "_at_least_3": _at_least_3}
+_NS = {"np": np, "_at_least_3": _at_least_3, "_tilestat": _tilestat}
 for _m, _a in (("mahotas", "mahotas"), ("mahotas.features", None), ("mahotas.thresholding", None),
                ("pywt", "pywt"), ("SimpleITK", "SimpleITK"), ("SimpleITK", "sitk"), ("cv2", "cv2")):
     if _a and module_available(_m):
@@ -346,13 +347,13 @@ RECIPES = {
  "xsk3_corner_moravec": {
   "in": "image",
   "out": "image",
-  "recipe": "(lambda r: r/(float(np.max(np.abs(r))) or 1.0))(feature.corner_moravec(np.clip(v,0,1), window_size=1+2*int(a*2)).astype(np.float64))",
+  "recipe": "(lambda r: r/(_tilestat.absmax(r) or 1.0))(feature.corner_moravec(np.clip(v,0,1), window_size=1+2*int(a*2)).astype(np.float64))",
   "cat": "edges"
  },
  "xsk3_corner_fast": {
   "in": "image",
   "out": "image",
-  "recipe": "(lambda r: r/(float(np.max(np.abs(r))) or 1.0))(feature.corner_fast(np.clip(v,0,1), n=9+int(a*3), threshold=0.05+0.2*b).astype(np.float64))",
+  "recipe": "(lambda r: r/(_tilestat.absmax(r) or 1.0))(feature.corner_fast(np.clip(v,0,1), n=9+int(a*3), threshold=0.05+0.2*b).astype(np.float64))",
   "cat": "edges"
  },
  "xsk3_integral_image": {

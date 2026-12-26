@@ -37,6 +37,7 @@ stdlib + numpy only.
 from __future__ import annotations
 
 import numpy as np
+import tilestat as _tilestat
 
 _EPS = 1e-9
 
@@ -220,7 +221,7 @@ def ph_reaction_diffusion(v, a, b):
         w = w + dt * (dv * _laplacian(w) + uvv - (feed + kill) * w)
         u = np.clip(u, 0.0, 1.0)
         w = np.clip(w, 0.0, 1.0)
-    mx = float(w.max())
+    mx = _tilestat.amax(w)
     out = w / mx if mx > _EPS else w
     return np.clip(out, 0.0, 1.0)
 

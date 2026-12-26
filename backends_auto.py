@@ -41,6 +41,7 @@ import gausskern
 from lazy_optional import lazy_module, module_available
 from native_filters import _try_native_filter
 import splinecoef
+import tilestat as _tilestat
 
 # Keep lazy imports while making backend requirements explicit to the indexer.
 # 遅延 import を保ちつつ、索引生成器に backend の必要依存を明示する。
@@ -119,7 +120,7 @@ def _rad(a: float) -> int:
 
 def _norm(x):
     x = np.asarray(x, np.float64)
-    mx = float(np.max(np.abs(x)))
+    mx = _tilestat.absmax(x)
     return x / mx if mx > 1e-8 else x
 
 
@@ -137,7 +138,7 @@ def _norm(x):
 def _log_dc_free(x, sigma):
     """直流を抜いてから LoG を掛ける。``x`` の平均は零和作用素の出力に寄与しない。"""
     x = np.asarray(x, np.float64)
-    return ndimage.gaussian_laplace(x - float(np.mean(x)), sigma)
+    return ndimage.gaussian_laplace(x - _tilestat.mean(x), sigma)
 
 
 def _shift_edge(x, dy, dx):
@@ -444,14 +445,15 @@ def _sh_lut(p):
         if kind == "invert":
             return 1.0 - x
         if kind == "equalize":
-            if x.size and x.min() == x.max():                  # one grey value has no contrast to spread
+            lo, hi = _tilestat.minmax(x) if x.size else (0.0, 1.0)
+            if lo == hi:                                       # one grey value has no contrast to spread
                 return x.copy()
-            hist, edges = np.histogram(x, 256, (0, 1))
+            hist, edges = _tilestat.histogram(x, 256, (0, 1))
             cdf = np.cumsum(hist).astype(np.float64)
             cdf = cdf / cdf[-1] if cdf[-1] > 0 else cdf
             return np.interp(x.ravel(), (edges[:-1] + edges[1:]) / 2, cdf).reshape(x.shape)
         if kind == "rescale":
-            lo, hi = float(x.min()), float(x.max())
+            lo, hi = _tilestat.minmax(x)
             return (x - lo) / (hi - lo) if hi > lo else x
         if kind == "illuminate":
             sm = ndimage.gaussian_filter(x, 3 + 12 * a)
@@ -498,7 +500,7 @@ def _sh_linfilter(p):
                 return output
             return ndimage.gaussian_filter(x, 0.3 + 2.7 * a)
         if kind == "mean":
-            return ndimage.uniform_filter(x, _k(a))
+            return _tilestat.uniform_filter(x, _k(a))
         if kind == "binomial":
             n = _k(a)
             ker = np.poly1d([1, 1]) ** (n - 1)
@@ -557,11 +559,11 @@ def _sh_rank(p):
         if kind == "range":
             return _norm(ndimage.maximum_filter(x, k) - ndimage.minimum_filter(x, k))
         if kind == "sigma":
-            m = ndimage.uniform_filter(x, k)
+            m = _tilestat.uniform_filter(x, k)
             sig = 0.05 + 0.35 * b
             near = np.abs(x - m) < sig
-            sm = ndimage.uniform_filter(np.where(near, x, 0.0), k)
-            cnt = ndimage.uniform_filter(near.astype(np.float64), k)
+            sm = _tilestat.uniform_filter(np.where(near, x, 0.0), k)
+            cnt = _tilestat.uniform_filter(near.astype(np.float64), k)
             return np.where(cnt > 1e-6, sm / np.maximum(cnt, 1e-6), x)
         if kind == "trimmed_mean":
             lo = ndimage.percentile_filter(x, 20, size=k)
@@ -812,7 +814,7 @@ def _argmax_ties_first(resp, ref, rel=1e-9):
     (量子化幅 2e-4 級)より 5 桁下、丸め(1e-15 級)より 6 桁上。
     """
     resp = np.asarray(resp, np.float64)
-    scale = max(float(np.max(np.abs(np.asarray(ref, np.float64)))), 1e-12)
+    scale = max(_tilestat.absmax(np.asarray(ref, np.float64)), 1e-12)
     tol = rel * scale * 16.0                      # 3x3 の核の |係数| の和の上限(Kirsch 39 / 16 で正規化前)
     top = np.max(resp, axis=0)
     return np.argmax(resp >= top - tol, axis=0)
@@ -820,7 +822,7 @@ def _argmax_ties_first(resp, ref, rel=1e-9):
 
 def _kill_dust(arr, ref):
     """``ref`` の大きさに対して屑としか言えない成分を 0 にする。"""
-    floor = _DIR_DUST * max(float(np.max(np.abs(np.asarray(ref, np.float64)))), 1e-12)
+    floor = _DIR_DUST * max(_tilestat.absmax(np.asarray(ref, np.float64)), 1e-12)
     a = np.asarray(arr, np.float64)
     return np.where(np.abs(a) > floor, a, 0.0)
 
@@ -839,9 +841,9 @@ def _sh_texture(p):
             # 一様 0.50 では 0.0)。GPU 経路 ``accel.py:_std_filter`` は既にこれを閾値で
             # 回避していたが、CPU 経路は直っていなかった。定数を引けば一様画像で厳密に
             # 0 になるので、閾値を置くより素性が良い。
-            x0 = x - float(np.mean(x))
-            m = ndimage.uniform_filter(x0, k)
-            m2 = ndimage.uniform_filter(x0 * x0, k)
+            x0 = x - _tilestat.mean(x)
+            m = _tilestat.uniform_filter(x0, k)
+            m2 = _tilestat.uniform_filter(x0 * x0, k)
             var = np.maximum(m2 - m * m, 0.0)
             return _norm(np.sqrt(var) if kind == "deviation" else var)
         if kind == "entropy":
@@ -1034,7 +1036,7 @@ def _sh_threshold(p):
             _require_dep(_HAS_SK, "skimage", "skimage.filters.threshold_sauvola (integral-image mean/std, Cython)")
             return (x > skfilters.threshold_sauvola(x, window_size=2 * int(a * 6) + 3)).astype(np.float64)
         if method == "dyn":
-            return (x - ndimage.uniform_filter(x, _k(a))
+            return (x - _tilestat.uniform_filter(x, _k(a))
                     > (b - 0.5) * 0.4 + _FLAT_TOL).astype(np.float64)
         if method == "local_gauss":
             return (x - gausskern._gaussian_filter(x, 1 + 3 * a)      # R131: the same weights on every CPU
