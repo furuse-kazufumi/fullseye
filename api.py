@@ -3469,7 +3469,7 @@ _LEVEL_BLIND_OPS = frozenset((
     "xsk2_corner_kr", "xsk2_hog", "xsk2_multiotsu", "xsk2_radon", "xsk3_corner_fast", "xsk3_corner_moravec",
     "xsk3_integral_image", "xsk3_rank_equalize", "xsk_hessian_eig", "xsk_meijering", "xsk_sato",
     "xsk_struct_coherence", "xsp_detrend_flatten", "xsp_gauss_grad_mag", "xsp_morph_laplace",
-    "xwt_directional_detail", "xwt_hf_reconstruct", "xwt_subband_tile",
+    "xwt_directional_detail", "xwt_hf_reconstruct", "xwt_mra_component", "xwt_subband_tile",
 ))
 
 

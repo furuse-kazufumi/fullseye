@@ -1,9 +1,20 @@
 """A viewer process of its own for a test file: ``from _view_desk import desk`` and use the fixture. Nothing appears on a screen."""
 import os
 import shutil
+import time
 
 import pytest
 from test_show_2026_12_25 import Desk
+
+
+def until(ready, seconds=10):
+    """Let the windows of this process work until ``ready()`` is true: what a timer does has no fixed time on a busy machine."""
+    from PySide6 import QtWidgets
+    end = time.monotonic() + seconds
+    while not ready() and time.monotonic() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.002)
+    return bool(ready())
 
 
 @pytest.fixture(scope="module")
