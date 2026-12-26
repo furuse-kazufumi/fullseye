@@ -338,7 +338,11 @@ def _pose_in_front(E, pts1, pts2, K, op):
 
 
 def reconst3d_from_fundamental_matrix(pts1, pts2, K):
-    """基礎行列経由で相対姿勢を分解し対応点を三角測量(reconst3d_from_fundamental_matrix)。"""
+    """基礎行列経由で相対姿勢を分解し対応点を三角測量(reconst3d_from_fundamental_matrix)。
+
+    点はカメラ 1 の座標系で、長さの単位は 2 台のカメラの間隔(``|t| = 1``)。4 つの分解のうち、
+    内れ値の点が両カメラの前に来るものを使う。
+    """
     pts1 = np.asarray(pts1, float); pts2 = np.asarray(pts2, float)
     if pts1.ndim != 2 or pts1.shape[1] != 2 or pts2.ndim != 2 or pts2.shape[1] != 2:
         raise ValueError("reconst3d_from_fundamental_matrix: point arrays must have shape (N, 2)")
@@ -347,11 +351,8 @@ def reconst3d_from_fundamental_matrix(pts1, pts2, K):
     K = np.asarray(K, float)
     r = match_fundamental_matrix_ransac(pts1, pts2)
     F = r["F"]; E = K.T @ F @ K
-    U, _, Vt = np.linalg.svd(E)
-    if np.linalg.det(U) < 0: U[:, -1] *= -1
-    if np.linalg.det(Vt) < 0: Vt[-1] *= -1
-    W = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.0]])
-    R = U @ W @ Vt; t = U[:, 2]
+    R, t = _pose_in_front(E, pts1[r["inliers"]], pts2[r["inliers"]], K,
+                          "reconst3d_from_fundamental_matrix")
     P1 = K @ np.hstack([np.eye(3), np.zeros((3, 1))])
     P2 = K @ np.hstack([R, t.reshape(3, 1)])
     X = triangulate_points(P1, P2, pts1, pts2)

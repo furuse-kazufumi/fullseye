@@ -46,6 +46,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Union, intersection, difference and symmetric difference of closed contours work on whole pixels. The text says so now, and a warning is given when a contour changes its area by more than 10 % that way; a strip thinner than a pixel can vanish.
 - `write_volume` wrote an empty file, and replaced an existing one by it, when the name ended in `.NPY` or `.NPZ` in capitals. The data is written now.
 - `vector_to_rel_pose` and `match_rel_pose_ransac`: two images allow four camera poses, and the first was returned without a check. The one with the points in front of both cameras is returned now. Points without a baseline are refused.
+- `reconst3d_from_fundamental_matrix`: same fault, the points often came out behind the camera or mirrored. The text says that lengths are in units of the camera distance.
 
 ### Defaults that changed since 1.3.4
 
@@ -87,6 +88,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `fit_line`, `angle_deg` of a vertical line | -90 or +90, by rounding | +90 |
 | `write_volume("scan.NPY", v)` | a file of 0 bytes, no error | the volume |
 | `vector_to_rel_pose`, right poses of 1400 simulated camera pairs | 303 | 1383 |
+| `reconst3d_from_fundamental_matrix`, right results of 1500 simulated pairs | 392 | 1485 |
 
 ## 1.3.4 — 2026-12-26
 
