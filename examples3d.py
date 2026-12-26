@@ -389,6 +389,10 @@ EXAMPLES = [
     {"id": "stereo_depth_scene", "task": "depth", "data": "synthetic",
      "name": "ステレオ視差からの多深度パッチ奥行き復元",
      "summary": "校正済みステレオ対(f*B=96)に近8/中16/遠32mの3テクスチャパッチを視差12/6/3pxで合成し、disparity_map→depth_from_disparityで復元。パッチ内部の相対誤差0.00%・near>mid>far順序も正。最良定数null63.9%・視差ゼロnull(∞)を判別的に上回る。"},
+    {"id": "merge_scans_and_find_dent", "task": "metrology", "data": "synthetic",
+     "name": "2 方向のスキャンを 1 つにまとめ、CAD からの距離でへこみを見つける",
+     "summary": "cloud_merge で 2 つの点群を出どころと番号を残してまとめ、cloud_select_in(箱の中)と cloud_select_near(CAD のメッシュの近く)で"
+                "部品だけにし、cloud_features の mesh_distance で深さ 0.8 mm のへこみを測る。見つけた点が元のスキャンの何番目かまで戻れる。"},
     {"id": "select_points_by_condition", "task": "segmentation", "data": "synthetic",
      "name": "点群から「平らで赤い、長さ 30〜50 mm の部品」を条件の文で選ぶ",
      "summary": "傾いたトレイのスキャンから、cloud_remove_outliers で浮いた点を落とし、cloud_select に \"height > 1.5\" と渡して部品だけにし、"

@@ -23,7 +23,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   `cloudsel.CLOUD_ITEMS`, `cloud_remove_outliers` (median and MAD, also group by group), `cloud_select_in` (box, tilted box,
   sphere, cylinder, plane, polygon), `cloud_select_near` (points, cloud, mesh), and for clusters `cloud_groups` /
   `cloud_select_groups`. Every answer has `index` (rows in the first cloud), `keep`, and what was dropped and why.
-  Example: `examples_3d/select_points_by_condition.py`.
+  Examples: `examples_3d/select_points_by_condition.py`,
+  `examples_3d/merge_scans_and_find_dent.py`.
 - `read_points` and `read_pcd` now warn, once per kind of file, when a file has columns they leave out (normals, labels, ...),
   and name `cloud_read`. What they return is unchanged. Reading compressed PCD is faster.
 - New ops `contour_select` and `line_select`: contours and line segments by conditions on their features, for example
