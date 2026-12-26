@@ -14,6 +14,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `octave_spectrum`: a tone exactly on the edge of two bands was in neither (1 kHz with `fraction=4` read as silence). It is counted once now.
 - `stft(scaling="density")`: the rows for frequency 0 and for half the sample rate were twice too large; they have no mirrored half. `istft` undoes it, also for a transform stored by an older version.
 - `order_spectrum` and `envelope_spectrum`: the last line (the highest order or frequency) was twice too large.
+- `spectral_kurtosis`: `noise_sigma` was the variance formula used as a standard deviation and ignored the overlap of the frames, so weak signs of a damaged bearing were called noise. It now agrees with the scatter measured on simulated noise. It is the limit for one line; the largest of many lines of pure noise reaches a few times it.
 
 ### Defaults that changed since 1.3.4
 
@@ -24,6 +25,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `octave_spectrum(fraction=4)`, power of a 1 kHz sine of amplitude 1 | 0 | 0.5 |
 | `stft(scaling="density")`, power of a constant signal of 1 | 1.67 | 1.00 |
 | `order_spectrum`, a vibration of amplitude 1 at the highest order | 2.0 | 1.0 |
+| `spectral_kurtosis`, `noise_sigma` for 509 frames with the default window (measured on noise: 0.102) | 0.177 | 0.104 |
 
 ## 1.3.4 — 2026-12-26
 

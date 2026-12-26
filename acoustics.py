@@ -1299,6 +1299,26 @@ def bearing_defect_frequencies(rpm=1800.0, n_elements=9, element_diameter=8.0,
     }
 
 
+def _sk_noise_sigma(w, hop: int, n_frames: int) -> float:
+    """Standard deviation of the spectral kurtosis of stationary Gaussian noise.
+
+    For K independent frames the variance is ``4/K``. Overlapping frames are
+    correlated by ``r_k = sum w[n] w[n + k hop] / sum w^2``, and to first order the
+    statistic is a sum of second Laguerre polynomials of ``|Z|^2``, whose covariance
+    is ``r_k^4``. That gives ``(4/K) s`` with ``s = 1 + 2 sum_k (1 - k/K) r_k^4``, i.e.
+    ``Ke = K/s`` independent frames. ``4/Ke`` holds for many frames only; the exact
+    variance for Ke independent frames (Nita & Gary, PASP 122:595, 2010, eq. 53) is
+    ``4 Ke^2 / ((Ke-1)(Ke+2)(Ke+3))`` for their estimator, which is ``(Ke+1)/(Ke-1)``
+    times the ratio used here. At 10 frames 4/Ke is 47 % too large, this 1 %.
+    """
+    lags = range(1, min(n_frames, (w.size - 1) // hop + 1))
+    e = float((w * w).sum())
+    s = 1.0 + 2.0 * sum((1.0 - k / n_frames) * (float((w[k * hop:] * w[:-k * hop]).sum()) / e) ** 4
+                        for k in lags)
+    ke = n_frames / s
+    return float(2.0 * ke / (ke + 1.0) * np.sqrt(max(ke - 1.0, 0.0) / ((ke + 2.0) * (ke + 3.0))))
+
+
 def spectral_kurtosis(x, rate, win=None, hop=None, window="hann"):
     """Which frequency band is impulsive — i.e. where to demodulate.
 
@@ -1318,7 +1338,7 @@ def spectral_kurtosis(x, rate, win=None, hop=None, window="hann"):
     Measured over 8192 samples at 16 kHz at the default window (64, 509 interior
     frames): white Gaussian noise gives a mean SK of **-0.0444** over the
     interior bins, against the estimator's own standard deviation
-    ``4/sqrt(509) = 0.1773``, so it is zero; and a 2 kHz tone gives **-1.0000**
+    ``noise_sigma`` = **0.1041** for one bin, so it is zero; and a 2 kHz tone gives **-1.0000**
     in its bin. Both reference cases land on their closed forms.
 
     **The answer is a band, and it depends on the window — measured, not
@@ -1374,7 +1394,7 @@ def spectral_kurtosis(x, rate, win=None, hop=None, window="hann"):
     ===========================  =====================  ==============================
 
     Returning is not the same as finding something, and this row is the honest
-    case: ``max_kurtosis`` is **-0.2725** against ``noise_sigma`` **0.1001**, so
+    case: ``max_kurtosis`` is **-0.2725** against ``noise_sigma`` **0.0588**, so
     there was never a band to find — an amplitude-modulated tone is stationary in
     every bin, which is exactly what a negative SK says. Demodulating the band
     anyway gives ``peak_freq`` **1.0000** Hz at ``band_fraction``
@@ -1406,7 +1426,9 @@ def spectral_kurtosis(x, rate, win=None, hop=None, window="hann"):
     ``band_lo``, ``band_hi`` (the demodulation band, ready for
     :func:`envelope_spectrum`), ``n_frames``, ``win``, ``hop``, ``real_bins``,
     ``window_seconds``, ``bin_hz``, ``noise_sigma`` (the estimator's own standard
-    deviation, ``4/sqrt(n_frames)`` — a peak below this is not a finding).
+    deviation for one bin of Gaussian noise: about ``2/sqrt(n_frames)`` for many
+    independent frames, raised for the overlap of the frames — a peak below this is not a finding, and the
+    maximum over many bins of pure noise reaches a few times it).
 
     **Raises** ``ValueError``: everything :func:`stft` refuses, plus a signal too
     short for 8 frames at the chosen window.
@@ -1481,7 +1503,7 @@ def spectral_kurtosis(x, rate, win=None, hop=None, window="hann"):
         "real_bins": real_bins,
         "window_seconds": float(w_len) / fs,
         "bin_hz": df,
-        "noise_sigma": 4.0 / np.sqrt(float(n_frames)),
+        "noise_sigma": _sk_noise_sigma(tr["window_values"], h, n_frames),
     }
 
 
