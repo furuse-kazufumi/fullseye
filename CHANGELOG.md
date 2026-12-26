@@ -28,6 +28,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `wiener_filter` and `wiener_filter_ni`: the sharpened picture was moved by the size of the blur (minus one pixel), so it was worse than the blurred one. It stays in place now.
 - `harmonic_interpolation`, `inpainting_aniso`, `inpainting_ct`, `inpainting_ced`, `inpainting_mcf`: a hole at the border of the picture was filled partly from the opposite border.
 - `tf_radon_sinogram`, `xsk2_radon`: in a picture that is not square, objects at the side were not seen by many views, or by none. The picture is padded to a square first. `tf_radon_sinogram` takes up to 4 times as long for such pictures; square ones are unchanged.
+- `iv_motion_deblur`: the assumed blur gave its two end pixels half the weight, so the result was worse than the blurred picture for short blurs. Every pixel on the line has the same weight now.
 
 ### Defaults that changed since 1.3.4
 
@@ -53,6 +54,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `wiener_filter`, object at column 34, blur 9 pixels long | at column 26 | at column 34 |
 | `harmonic_interpolation`, a hole at the left border of a grey 0.5 picture with a white right border | up to 0.91 | 0.5 |
 | `tf_radon_sinogram` / `xsk2_radon`, an object at the side of a 48 x 96 picture, empty rows of 48 | 33 / 48 | 0 / 0 |
+| `iv_motion_deblur`, weights of a horizontal blur of 3 pixels | 0.25, 0.5, 0.25 | 1/3 each |
 
 ## 1.3.4 — 2026-12-26
 
