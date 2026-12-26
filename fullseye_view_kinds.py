@@ -32,10 +32,11 @@ KINDS = {
     **{kind: Kind("fullseye_view_text", "fullseye_view_text") for kind in ("text", "table", "number", "graph")},
     "chart": Kind("fullseye_view_chart_model", "fullseye_view_chart_pane", asked=False),
     "features": Kind("fullseye_view_features_model", "fullseye_view_features_pane", asked=False),
+    "formula": Kind("fullseye_view_formula_model", "fullseye_view_formula_pane", asked=False),
     "picture": Kind("fullseye_view_source", "fullseye_view_widget"),
 }
 #: Other words for a kind. The word itself is handed to ``pack``, so that "mesh" and "height" can mean different things in one kind.
-ALIASES = {"image": "picture", "feature": "features", "regions": "features", "film": "video", "times": "timing", "movie": "video",
+ALIASES = {"image": "picture", "feature": "features", "regions": "features", "film": "video", "times": "timing", "movie": "video", "formulas": "formula", "latex": "formula",
            **dict.fromkeys(("histogram", "profile", "joint", "scatter"), "chart"), "3-d": "3d", **dict.fromkeys(("points", "mesh", "height", "depth", "volume"), "3d")}
 
 

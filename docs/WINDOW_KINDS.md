@@ -13,6 +13,7 @@
 | video | film files, animated GIF, arrays (time, height, width, 3) | `video` | `fullseye show line.mp4 --set op=gaussian --set curve=mean` |
 | timing | `fullseye.Cycles`, `.timing.json` | `timing` | `fullseye show live.timing.json --set limit=20ms --set rule=every` |
 | chart | never by itself | `histogram` `profile` `joint` `scatter` | `fullseye show coins.png --kind histogram` |
+| formula | never by itself | `formula` | `fullseye show "E = mc^2" --kind formula` |
 | features | never by itself | `features` | `fullseye show mask.png --kind features` |
 
 ## What is the same for all kinds

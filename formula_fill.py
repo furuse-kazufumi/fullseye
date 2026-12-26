@@ -5,7 +5,7 @@
 
 - 答えは丸める前の値から出す。式の中に見える数は丸めてあるので、見える数で計算し直すと最後の桁がずれる事がある。
 - ``±`` は誤差が渡された時だけ付ける。答えの誤差は 1 次の伝播(記号どうしは独立とみなす)。
-- 誤差の桁は Particle Data Group の決まり: 頭の 3 桁が 100 から 354 なら 2 桁、355 から 949 なら 1 桁、950 からは切り上げて 2 桁。値は誤差と同じ位まで。
+- 誤差の桁は Particle Data Group の決まり: 頭の 3 桁が 100 から 354 なら 2 桁、355 から 949 なら 1 桁、950 からは切り上げて 2 桁。1 桁で渡された誤差(0.3)は 1 桁のまま。値は誤差と同じ位まで。
 - 単位は書くだけで、換算も検算もしない。数そのものである度(``deg`` ``°`` = π/180)と ``%``(1/100)だけは計算に入る。
 """
 from __future__ import annotations
@@ -102,6 +102,8 @@ def error_digits(error):
     e = _decimal(error)
     three = int(e.scaleb(2 - _exponent(e)).to_integral_value(ROUND_HALF_EVEN))              # 頭の 3 桁
     keep = 1 if 355 <= three < 950 else 2
+    if e < 10 and len(e.normalize().as_tuple().digits) == 1 and three < 950:               # 0.3 と渡された物を 0.30 とは書かない
+        keep = 1
     place = keep - 1 - _exponent(e)
     if three >= 950:                                                                      # 0.0097 -> 0.010
         place = 1 - (_exponent(e) + 1)
@@ -445,7 +447,7 @@ class Filled:
     """The three steps of one formula.
 
     tree, filled: the formula and the formula with its numbers, as trees. ``owner`` says which node stands for which symbol
-    (``id(node)`` -> key); a window uses it to select a symbol and to mark a number that changed.
+    (``id(node)`` -> key) in both; a window uses it to select a symbol and to mark a number that changed.
     """
 
     def __init__(self, source, values, unit="", name="", digits=4, answer=None, units=True):
@@ -571,6 +573,8 @@ class Filled:
             else:
                 key, high = found
                 self._used.add(key)
+                self.owner.update((id(n), key) for part in (k.kids[:2] if high is not None and k.kids[1] is not None else k.kids[:1] if high is not None else [k])
+                                  for n in part.walk())                                    # 記号の式の側の字
                 kids, bare, negative, degree = self._number(key)
                 following = next(iter(solid[solid.index(k) + 1:]), None)                       # Node は同じ物かで比べる
                 close = high is not None or following is not None and following.kind == "sym" and following.text == "!"

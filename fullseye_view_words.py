@@ -54,6 +54,7 @@ WORDS = {
     "optics": """lightpath light-path raypath ray-path zmx strahlengang 光路図 光路 レンズ断面図 光路图 光路圖 광로도 광로 प्रकाश-पथ""",
     "colours": """false-colour false-color pseudocolor pseudocolour pseudo-color colormap colourmap colorbar falschfarben farbskala
         疑似カラー 擬似カラー カラーマップ カラーバー 伪彩色 伪彩 偽彩色 偽彩 의사색상 의사컬러 컬러맵 컬러바 कलरमैप कलरबार""",
+    "formula": """formula formulas equation equations latex formel formeln gleichung gleichungen 数式 方程式 公式 方程 수식 방정식 सूत्र समीकरण""",
     "timing": """processing-time cycle-time runtime rechenzeit taktzeit laufzeit 処理時間 計算時間 実行時間 サイクルタイム タクトタイム
         处理时间 计算时间 运行时间 處理時間 計算時間 執行時間 처리시간 계산시간 실행시간 प्रसंस्करण-समय""",
     "": """a an the my this that these those it its them me us you i we of in on at to into onto for from with as by and then now again please
@@ -127,7 +128,7 @@ def doors(query):
         if not found & {"show", "put", "open", "beside"} or found & {"read", "save", "change"}:
             return []
         return ["show 3d", "windows"] if window or "beside" in found else ["show 3d"]
-    special = [k for k in ("drawing", "film", "optics", "colours", "timing") if k in found]
+    special = [k for k in ("drawing", "film", "optics", "colours", "formula", "timing") if k in found]
     if special:
         if not found & {"show", "put", "open", "beside"} or found & {"read", "save", "change"}:
             return []
@@ -228,6 +229,18 @@ ABOUT = {
         {"python": 'fullseye.show(height, lut="turbo", range=(0, 2.5), unit="mm")',
          "mcp": 'fullseye_show(handle=<handle>, options={"lut": "turbo", "range": "0,2.5"}); lut="turbo" also on fullseye_apply',
          "cli": 'fullseye show height.tif --lut turbo --range 0,2.5'}),
+    "show formula": (
+        "window", None, None,
+        {"ja": "数式(LaTeX)を組んで窓に出す。値を渡すと、式・値を入れた式・答え(単位と誤差つき)を並べる。Word・PowerPoint・HTML に保存。",
+         "en": "Typeset a formula (LaTeX) in a window. With values: the formula, the formula with its numbers, and the answer with unit and error. Saves as Word, PowerPoint, HTML.",
+         "zh": "在窗口中排版显示公式(LaTeX)。给出数值时,并列显示公式、代入数值的式子和答案(带单位和误差)。可保存为 Word、PowerPoint、HTML。",
+         "tw": "在視窗中排版顯示公式(LaTeX)。給出數值時,並列顯示公式、代入數值的式子和答案(帶單位和誤差)。可儲存為 Word、PowerPoint、HTML。",
+         "ko": "수식(LaTeX)을 조판해 창에 표시. 값을 주면 식, 값을 넣은 식, 답(단위와 오차 포함)을 나란히 표시. Word, PowerPoint, HTML로 저장.",
+         "de": "Eine Formel (LaTeX) gesetzt im Fenster zeigen. Mit Werten: Formel, Formel mit Zahlen und Ergebnis mit Einheit und Fehler. Speichert als Word, PowerPoint, HTML.",
+         "hi": "सूत्र (LaTeX) को विंडो में दिखाएँ। मान देने पर: सूत्र, मानों वाला सूत्र और इकाई व त्रुटि सहित उत्तर। Word, PowerPoint, HTML में सहेजें।"},
+        {"python": 'fullseye.show(r"C = \\frac{4\\pi A}{P^2}", kind="formula", values={"A": (812.4, 1.5), "P": (103.7, 0.3)})',
+         "mcp": 'fullseye_show(text="C = \\\\frac{4\\\\pi A}{P^2}", kind="formula", options={"values": {"A": 812.4, "P": 103.7}})',
+         "cli": 'fullseye show "C = \\frac{4\\pi A}{P^2}" --kind formula --set values="{\\"A\\": 812.4, \\"P\\": 103.7}"'}),
     "show timing": (
         "window", None, None,
         {'ja': '処理時間を測って窓に出す(段ごと・繰り返し・p99・上限との合否)。1 回でも超えたら不合格にもできる。', 'en': 'Measure a computation and show its times in a window: by step, repeated, p99, pass or fail against a limit (one run over it can be enough to fail).', 'zh': '测量处理时间并在窗口中显示:按步骤、重复、p99、与上限比较是否合格。', 'tw': '測量處理時間並在視窗中顯示:按步驟、重複、p99、與上限比較是否合格。', 'ko': '처리 시간을 재어 창에 보여준다: 단계별, 반복, p99, 한도 합격 여부.', 'de': 'Misst eine Berechnung und zeigt die Zeiten in einem Fenster: je Schritt, wiederholt, p99, bestanden oder nicht gegen eine Grenze.', 'hi': 'गणना का समय मापकर विंडो में दिखाता है: चरणवार, दोहराव, p99, सीमा के साथ पास या फेल।'},

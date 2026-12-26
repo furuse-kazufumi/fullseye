@@ -57,7 +57,7 @@ def test_the_answer_comes_from_the_values_before_rounding():
 
 @pytest.mark.parametrize("value, error, plain", [
     (812.4, 1.5, "812.4 ± 1.5"), (0.9486, 0.0097, "0.949 ± 0.010"), (0.827, 0.119, "0.83 ± 0.12"), (0.827, 0.367, "0.8 ± 0.4"), (12340, 350, "(1.234 ± 0.035)×10⁴"),
-    (0.0, 0.02, "0.000 ± 0.020"), (-1e-5, 0.02, "0.000 ± 0.020"), (1.234e-5, 1e-7, "(1.234 ± 0.010)×10⁻⁵"), (1e20, 1e-3, "(1×10²⁰ ± 0.001)"),
+    (0.0, 0.02, "0.00 ± 0.02"), (-1e-5, 0.02, "0.00 ± 0.02"), (103.7, 0.3, "103.7 ± 0.3"), (5, 0.25, "5.00 ± 0.25"), (1.234e-5, 1.2e-7, "(1.234 ± 0.012)×10⁻⁵"), (1e20, 1e-3, "(1×10²⁰ ± 0.001)"),
     (1 / 3, None, "0.3333"), (0.1 + 0.2, None, "0.3"), (99.996, None, "100.00"), (9.9996e7, None, "1.000×10⁸"), (123456.7, None, "123457"), (1200, None, "1200"),
     (6.674e-11, None, "6.674×10⁻¹¹"), (-2.5, None, "−2.5"), (0, None, "0")])
 def test_digits_of_a_number(value, error, plain):
@@ -119,7 +119,7 @@ def test_what_has_no_single_meaning_is_refused(source, values, words):
 
 def test_an_answer_from_elsewhere():
     r = formula.formula_values(r"\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i", {"n": 5}, answer=(2.3, 0.1), unit="mm")
-    assert r["text"] == "(2.30 ± 0.10) mm" and not any("carried" in n for n in r["notes"])
+    assert r["text"] == "(2.3 ± 0.1) mm" and not any("carried" in n for n in r["notes"])
     assert any("the formula gives 6" in n for n in formula.formula_values("y = 2a", {"a": 3}, answer=7)["notes"])
 
 
@@ -244,7 +244,7 @@ def test_polynomial_keeps_its_signs_and_its_errors():
     text = formula.result_latex(c, kind="polynomial")["latex"]
     assert text == "y = 1.5 x^{4} - 2.25 x^{2} + x - 1" and _right(text, x=1.7) == near(np.polyval(c, 1.7))
     text = formula.result_latex([2.5, -1.25], kind="polynomial", errors=[0.02, 0.1], names=("t", "v_0"))["latex"]
-    assert text == r"v_{0} = ( 2.500 \pm 0.020 ) t - ( 1.25 \pm 0.10 )"
+    assert text == r"v_{0} = ( 2.50 \pm 0.02 ) t - ( 1.2 \pm 0.1 )"
     assert formula.result_latex([0.0, 0.0], kind="polynomial")["latex"] == "y = 0"
     with pytest.raises(FormulaError, match="kind="):
         formula.result_latex(c)
