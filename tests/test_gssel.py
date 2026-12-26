@@ -46,6 +46,7 @@ def test_select_and_write_keep_the_bits_of_every_column(tmp_path):
     assert 0 < len(s["index"]) < 300
     G.gs_write(s, b)
     back = G.gs_read(b)
+    assert len(rec.dtype.names) >= 14
     for k in rec.dtype.names:
         assert np.array_equal(back["columns"][k], rec[k][s["index"]]), k
     # a changed value is encoded again, the others keep their bits

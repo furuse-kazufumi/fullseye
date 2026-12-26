@@ -55,6 +55,7 @@ def test_index_is_the_row_in_the_first_cloud():
     a = C.cloud_take(c, c["points"][:, 0] > 0)
     b = C.cloud_take(a, np.arange(len(a["points"]))[::-3])
     assert np.array_equal(c["points"][b["index"]], b["points"])
+    assert len(c["attributes"]) >= 2
     for k, v in c["attributes"].items():
         assert np.array_equal(v[b["index"]], b["attributes"][k])
     again = S.cloud_select(b, "z > 0")
@@ -505,6 +506,7 @@ def test_group_table():
     # any order of the points
     o = np.random.default_rng(1).permutation(len(c["points"]))
     u = S.cloud_groups(C.cloud_take(c, o))
+    assert len(t) >= 5
     for k in t:
         assert u[k] == pytest.approx(t[k], rel=1e-7, abs=1e-9, nan_ok=True), k
 
