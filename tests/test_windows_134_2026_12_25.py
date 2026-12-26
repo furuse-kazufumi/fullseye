@@ -488,6 +488,23 @@ def test_the_window_says_what_the_mark_is_and_here_means_it(person):
     assert not where[0] <= where[2] <= where[0] + where[1], where
 
 
+def test_no_two_buttons_look_alike_at_100_percent(pane):  # noqa: F811
+    """In 1.3.4 "always in front" was two sheets, like "copy". Compared at 16 x 16 pixels; a shift of one pixel makes no difference."""
+    QtGui, QtCore, marks = pane.QtGui, pane.QtCore, {}
+    for name in ("fit", "actual", "zin", "zout", "copy", "save", "pin", "pin_off", "front", "front_off"):
+        image = widget.icon(QtGui, QtCore, name).pixmap(16, 16).toImage().convertToFormat(QtGui.QImage.Format.Format_ARGB32)
+        marks[name] = np.array([[image.pixelColor(x, y).alphaF() for x in range(image.width())] for y in range(image.height())])
+
+    def alike(a, b):
+        moved = [np.roll(b, (y, x), (0, 1)) for y in (-1, 0, 1) for x in (-1, 0, 1)]
+        return max(np.minimum(a, m).sum() / np.maximum(a, m).sum() for m in moved)
+    for switch in ("pin", "pin_off", "front", "front_off"):
+        assert marks[switch].sum() > 10
+        for other in marks:
+            if other.split("_")[0] != switch.split("_")[0]:
+                assert alike(marks[switch], marks[other]) < 0.6, (switch, other)
+
+
 def test_the_new_words_exist_in_every_language():
     new = [w for w in widget._WORDS if w.startswith(("Pin:", "Always in front", "mark:"))]
     assert len(new) == 3
