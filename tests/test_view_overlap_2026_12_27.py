@@ -30,7 +30,7 @@ def test_every_region_is_measured_whole():
     model = FeatureModel.from_labels(masks)
     assert model.value("area").tolist() == [m.sum() for m in masks]
     alone = [FeatureModel.from_labels([m]) for m in masks]
-    for key in ("x", "y", "length", "width", "circularity"):
+    for key in ("x", "y", "rect_length", "rect_width", "circularity"):
         assert model.value(key).tolist() == pytest.approx([float(a.value(key)[0]) for a in alone], rel=2.3e-10)
     assert (model.labels() > 0).sum() == sum(m.sum() for m in masks)
     again = FeatureModel.from_labels(model.labels())             # what the window saves can be opened again

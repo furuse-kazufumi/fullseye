@@ -149,16 +149,16 @@ def test_what_a_pixel_does_not_have_is_no_value():
     labels = np.zeros((40, 40), np.int32)
     labels[2, 2], labels[6, 5:7], labels[10:20, 8], labels[25:35, 10:30] = 1, 2, 3, 4
     model = features.FeatureModel(features.make_item(labels, labels=True))
-    none = {k: np.isnan(model.value(k)).tolist() for k in ("orientation", "eccentricity", "circularity", "compactness", "area", "x", "length")}
-    assert none["orientation"] == none["eccentricity"] == [True, False, False, False]
-    assert none["circularity"] == none["compactness"] == [True, True, True, False]
-    assert not any(none["area"] + none["x"] + none["length"])
+    none = {k: np.isnan(model.value(k)).tolist() for k in ("orientation_deg", "eccentricity", "rect_length", "circularity", "area", "x", "mu_xx")}
+    assert none["orientation_deg"] == none["eccentricity"] == none["rect_length"] == [True, True, False, False]
+    assert none["circularity"] == [True, True, False, False]
+    assert not any(none["area"] + none["x"] + none["mu_xx"])
     assert model.text("circularity", model.value("circularity")[0]) == "–"
     for down in (False, True):
         model.sort("circularity", down)
-        assert model.order[0] == 3
+        assert model.order[:2].tolist() == ([3, 2] if down else [2, 3])
     model.where("circularity > 0")
-    assert model.counts()["passing"] == 1 and "3 have no circularity" in model.sentence()
+    assert model.counts()["passing"] == 2 and "2 have no circularity" in model.sentence()
 
 
 def test_many_selected_numbers_do_not_lie_on_each_other(pane):
