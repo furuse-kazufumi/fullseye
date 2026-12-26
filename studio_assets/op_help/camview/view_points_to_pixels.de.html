@@ -1,0 +1,22 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">view_points_to_pixels — CAMVIEW <code style="color:#22d3bf">to_picture</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">camera × points</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.view_points_to_pixels(cam, points) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import camview; camview.view_points_to_pixels(cam, points) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">opscamview.get(&quot;view_points_to_pixels&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Weltpunkte (N,3) auf Kamerapixel abbilden.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>返り値(どれも N 個、並びは入力のまま): <code style="color:#22d3bf">uv</code> (N,2) = (列, 行)、<code style="color:#22d3bf">depth</code> = 光軸の向きの距離(後ろは負)、<code style="color:#22d3bf">in_front</code>、<code style="color:#22d3bf">in_lens</code>(ゆがみの式が使える範囲。強い樽型では外の点が式の折り返しで画像の中へ戻って見えるので分ける)、<code style="color:#22d3bf">in_image</code> (前にあって、画素の範囲 <code style="color:#22d3bf">-0.5 &lt;= u &lt; W - 0.5</code> に写る)。後ろの点と式の範囲の外の点の <code style="color:#22d3bf">uv</code> は NaN。他の物に隠れているかは見ない(<code style="color:#22d3bf">view_render</code> の深さと比べる)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:camera_click_to_grasp">camera_click_to_grasp</a> — <code style="color:#22d3bf">py -3.11 examples/camera_click_to_grasp.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">to_picture</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_render">view_render</a> · <a style="color:#22d3bf" href="opcamview:view_visible_points">view_visible_points</a> · <a style="color:#22d3bf" href="opcamview:view_visible_share">view_visible_share</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

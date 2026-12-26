@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">camera_model — CAMVIEW <code style="color:#22d3bf">camera</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">matrix</code> → <code style="color:#22d3bf">camera</code></p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.camera_model(K, size, pose=None, *, axes=None, direction=None, dist=None, pixel_center=&#x27;integer&#x27;, unit=None)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import camview; camview.camera_model(K, size, pose=None, *, axes=None, direction=None, dist=None, pixel_center=&#x27;integer&#x27;, unit=None)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opscamview.get(&quot;camera_model&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p>내부 행렬·영상 크기·규약을 밝힌 자세·렌즈 왜곡으로 카메라 한 대를 만듭니다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p><code style="color:#22d3bf">K</code> (3,3) [画素]、<code style="color:#22d3bf">size = (width, height)</code>、<code style="color:#22d3bf">pose</code> = 4x4・3x4・<code style="color:#22d3bf">(R, t)</code>。姿勢を渡す時は <code style="color:#22d3bf">axes</code> (<code style="color:#22d3bf">&quot;opencv&quot;</code> / <code style="color:#22d3bf">&quot;opengl&quot;</code> / <code style="color:#22d3bf">&quot;ros&quot;</code>)と <code style="color:#22d3bf">direction</code>(<code style="color:#22d3bf">&quot;world_to_camera&quot;</code> / <code style="color:#22d3bf">&quot;camera_to_world&quot;</code>)を必ず言う。言わない姿勢は推測せず断る。<code style="color:#22d3bf">pose=None</code> はカメラの系 = 世界(OpenCV の軸: x 右・y 下・z 前)。<code style="color:#22d3bf">dist = [k1, k2, p1, p2(, k3)]</code>(OpenCV の順、<code style="color:#22d3bf">camera.distort_points</code> と同じ式)。<code style="color:#22d3bf">pixel_center=&quot;half&quot;</code>: 画素の中心を <code style="color:#22d3bf">c + 0.5</code> と数える K(COLMAP・OpenGL の流儀)。cx, cy から 0.5 を引いて持つ。<code style="color:#22d3bf">unit</code>: 世界の長さの単位の名前(<code style="color:#22d3bf">&quot;m&quot;</code>, <code style="color:#22d3bf">&quot;mm&quot;</code>)。計算には使わず、答えに載せる。</p>
+<p>返り値は <code style="color:#22d3bf">CameraModel</code>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<p style="margin:2px 0 2px 12px">• 알고리즘의 정전(저자·연도)과 용도는 위의 <b>패밀리 사용 가이드</b>에 적혀 있습니다.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:camera_click_to_grasp">camera_click_to_grasp</a> — <code style="color:#22d3bf">py -3.11 examples/camera_click_to_grasp.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">camera</code> 를 입력으로 받는 것)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_points_to_pixels">view_points_to_pixels</a> · <a style="color:#22d3bf" href="opcamview:view_render">view_render</a> · <a style="color:#22d3bf" href="opcamview:view_visible_points">view_visible_points</a> · <a style="color:#22d3bf" href="opcamview:view_visible_share">view_visible_share</a> · <a style="color:#22d3bf" href="opcamview:view_pixels_to_rays">view_pixels_to_rays</a> · <a style="color:#22d3bf" href="opcamview:view_pixels_to_points">view_pixels_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_ray_hits">view_ray_hits</a> · <a style="color:#22d3bf" href="opcamview:view_region_to_points">view_region_to_points</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">camera</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:camera_pose_convert">camera_pose_convert</a> · <a style="color:#22d3bf" href="opcamview:camera_convention_find">camera_convention_find</a> · <a style="color:#22d3bf" href="opcamview:camera_conventions">camera_conventions</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -1,0 +1,25 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">view_render — CAMVIEW <code style="color:#22d3bf">to_picture</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">camera × mesh</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.view_render(cam, objects, *, light=None, ambient=0.35, background=(0.0, 0.0, 0.0)) -&gt; &#x27;dict&#x27;</code>(要直接调用实现,<code style="color:#22d3bf">import camview; camview.view_render(cam, objects, *, light=None, ambient=0.35, background=(0.0, 0.0, 0.0)) -&gt; &#x27;dict&#x27;</code>;从台账取用则 <code style="color:#22d3bf">opscamview.get(&quot;view_render&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>用相机观察一组物体,以相同的像素排列返回颜色、深度、编号、法线和 3-D 坐标。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p><code style="color:#22d3bf">objects</code> は dict の list。1 つの dict に次のどれか 1 つ: <code style="color:#22d3bf">&quot;mesh&quot;: (V, F)</code>(<code style="color:#22d3bf">color</code> 1 色か面ごと、<code style="color:#22d3bf">vertex_color</code>)/ <code style="color:#22d3bf">&quot;points&quot;: (N,3)</code>(<code style="color:#22d3bf">color</code>、<code style="color:#22d3bf">normals</code>、<code style="color:#22d3bf">radius_px</code> = 1.5)/ <code style="color:#22d3bf">&quot;gs&quot;</code>: 3DGS の dict(<code style="color:#22d3bf">gsplatnp.gs_from_world</code>)/ <code style="color:#22d3bf">&quot;box&quot;: {center, size, R}</code> / <code style="color:#22d3bf">&quot;sphere&quot;: {center, radius}</code> / <code style="color:#22d3bf">&quot;cylinder&quot;: {center, axis, radius, height}</code> / <code style="color:#22d3bf">&quot;plane&quot;: {point, normal}</code>(限りない平面)。どれにも <code style="color:#22d3bf">&quot;id&quot;</code>(1 以上の整数、画像の中の番号)・<code style="color:#22d3bf">&quot;name&quot;</code>・ <code style="color:#22d3bf">&quot;pose&quot;</code>(物 → 世界の 4x4)を付けられる。番号を付けなければ並びの順に 1, 2, 3, ...。渡した番号は振り直さない。</p>
+<p>返り値(どれも (H, W) か (H, W, 3)): <code style="color:#22d3bf">color</code>・<code style="color:#22d3bf">depth</code>(光軸の向きの距離、何も無い所は <code style="color:#22d3bf">inf</code>)・<code style="color:#22d3bf">object_id</code>(何も無い所は 0。そのままラベル画像として使える)・<code style="color:#22d3bf">face_id</code>(その物の中の三角形の番号。箱は 0..5 = -x, +x, -y, +y, -z, +z、円柱は 0 側面・1, 2 端、点と 3DGS は -1)・<code style="color:#22d3bf">point_id</code>(点の組の中の点の番号、他は -1)・<code style="color:#22d3bf">normal</code>(世界の系、カメラの側を向く、分からない所は NaN)・<code style="color:#22d3bf">xyz</code>(世界の座標、何も無い所は NaN)。ほかに <code style="color:#22d3bf">objects</code>(番号・種類・名前・写った画素数)、<code style="color:#22d3bf">lost</code>(運べなかった物の説明)、<code style="color:#22d3bf">camera</code>。</p>
+<p><code style="color:#22d3bf">light</code>: None なら色そのまま。<code style="color:#22d3bf">&quot;camera&quot;</code>(カメラの側から照らす)か、光の来る向き (3,)(<b>世界の系</b>)を渡すと、明るさ <code style="color:#22d3bf">ambient + (1 - ambient) |n・l|</code> を掛ける。3DGS の色には掛けない。</p>
+<p>三角形は <code style="color:#22d3bf">render3d.render_mesh</code> で描く(ゆがみ・skew のあるカメラと、カメラの面をまたぐ三角形は、画素ごとの視線との交点で解く)。基本の形は式で解くので、縁も滑らか。点は半径 <code style="color:#22d3bf">radius_px</code> の円で、深さは点の深さ。3DGS は <code style="color:#22d3bf">gsplatnp.gs_render</code>(不透明度 0.5 以上の画素だけ)で、ゆがみのあるカメラでは断る。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:camera_click_to_grasp">camera_click_to_grasp</a> — <code style="color:#22d3bf">py -3.11 examples/camera_click_to_grasp.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">table</code> 作为输入)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">to_picture</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_points_to_pixels">view_points_to_pixels</a> · <a style="color:#22d3bf" href="opcamview:view_visible_points">view_visible_points</a> · <a style="color:#22d3bf" href="opcamview:view_visible_share">view_visible_share</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

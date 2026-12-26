@@ -1,0 +1,42 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">gs_select — 3D <code style="color:#22d3bf">cloud</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.gs_select(gs: &#x27;Mapping[str, Any]&#x27;, condition: &#x27;Any&#x27;, *, missing: &#x27;str&#x27; = &#x27;drop&#x27;, k: &#x27;int&#x27; = 16, radius: &#x27;Optional[float]&#x27; = None, reference: &#x27;Optional[Mapping[str, Any]]&#x27; = None, up: &#x27;Sequence[float]&#x27; = (0.0, 0.0, 1.0)) -&gt; &#x27;dict&#x27;</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import gssel; gssel.gs_select(gs: &#x27;Mapping[str, Any]&#x27;, condition: &#x27;Any&#x27;, *, missing: &#x27;str&#x27; = &#x27;drop&#x27;, k: &#x27;int&#x27; = 16, radius: &#x27;Optional[float]&#x27; = None, reference: &#x27;Optional[Mapping[str, Any]]&#x27; = None, up: &#x27;Sequence[float]&#x27; = (0.0, 0.0, 1.0)) -&gt; &#x27;dict&#x27;</code>, 원장에서 가져오려면 <code style="color:#22d3bf">ops3d.get(&quot;gs_select&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p>조건(예: &quot;opacity &gt; 0.1 and length &lt; 0.5 and flatness &gt; 3&quot;)으로 가우시안을 고른다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>gs : dict</p>
+<p>From <code style="color:#22d3bf">gs_read</code>, <code style="color:#22d3bf">gs_read_file</code> or <code style="color:#22d3bf">gs_from_world</code>.</p>
+<p>condition : str</p>
+<p>A condition on the names that <code style="color:#22d3bf">gs_features</code> knows, in the language of <code style="color:#22d3bf">selectcond</code>:</p>
+<p><code style="color:#22d3bf">&quot;group == 1&quot;</code> (the largest clump), <code style="color:#22d3bf">&quot;not outlier(length, 8)&quot;</code>, <code style="color:#22d3bf">&quot;red &gt; 0.5 and slope_deg &lt; 20&quot;</code>.</p>
+<p>missing : str</p>
+<p>A Gaussian without a value that the condition needs is dropped (<code style="color:#22d3bf">&quot;drop&quot;</code>), kept (<code style="color:#22d3bf">&quot;keep&quot;</code>) or refused</p>
+<p>(<code style="color:#22d3bf">&quot;error&quot;</code>).</p>
+<p>k, radius, reference, up</p>
+<p>As in <code style="color:#22d3bf">gs_features</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p>The selected Gaussians in the form of <code style="color:#22d3bf">gs</code>, nothing left out, with <code style="color:#22d3bf">index</code> (rows in the first gs), <code style="color:#22d3bf">keep</code></p>
+<p>(yes/no for each one of the input), <code style="color:#22d3bf">dropped</code>, <code style="color:#22d3bf">undecided</code>, <code style="color:#22d3bf">dropped_share</code>, <code style="color:#22d3bf">reasons</code> (for the first 1000),</p>
+<p><code style="color:#22d3bf">condition</code> and <code style="color:#22d3bf">notes</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; gs = {&quot;xyz&quot;: np.eye(3), &quot;scale&quot;: np.ones((3, 3)), &quot;rot&quot;: np.eye(4)[[0, 0, 0]], &quot;rgb&quot;: np.eye(3),</p>
+<p>...       &quot;opacity&quot;: np.array([0.1, 0.5, 0.9])}</p>
+<p>&gt;&gt;&gt; r = gs_select(gs, &quot;opacity &gt; 0.3&quot;)</p>
+<p>&gt;&gt;&gt; r[&quot;index&quot;].tolist(), r[&quot;reasons&quot;]</p>
+<p>([1, 2], [&#x27;opacity = 0.1 (asked: opacity &gt; 0.3)&#x27;])</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:select_gaussians">select_gaussians</a> — <code style="color:#22d3bf">py -3.11 examples_3d/select_gaussians.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">table</code> 를 입력으로 받는 것)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:mesh_select_lod">mesh_select_lod</a> · <a style="color:#22d3bf" href="op3d:gs_write">gs_write</a> · <a style="color:#22d3bf" href="op3d:gs_take">gs_take</a> · <a style="color:#22d3bf" href="op3d:gs_to_cloud">gs_to_cloud</a> · <a style="color:#22d3bf" href="op3d:gs_features">gs_features</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">cloud</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:cloud_make">cloud_make</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_merge">cloud_merge</a> · <a style="color:#22d3bf" href="op3d:cloud_read">cloud_read</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: gssel.py — 3D 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

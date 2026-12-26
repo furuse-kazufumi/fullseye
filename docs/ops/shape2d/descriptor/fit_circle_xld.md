@@ -53,7 +53,7 @@ Levenberg--Marquardt で最小化、Chernov & Lesort 2005 = ``measure.fit_circle
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[from_xld](from_xld.md)
+[from_xld](from_xld.md) · [select_rows](../select/select_rows.md) · [group_kmeans](../group/group_kmeans.md) · [group_density](../group/group_density.md) · [group_mixture](../group/group_mixture.md) · [group_count](../group/group_count.md) · [group_assign](../group/group_assign.md)
 
 ## 同カテゴリ(`descriptor`)
 

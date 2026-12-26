@@ -76,6 +76,7 @@ tb_euclidean_cluster 0.50 0.50
 
 次の例は元の台帳 op `euclidean_cluster` を呼ぶもの。この橋渡し op は同じ実装を `fn(v, a, b)` 規約に合わせただけなので、挙動はそのまま当てはまる(呼び出し形だけ違う)。
 - [object_segmentation](../../../../examples_3d/object_segmentation.py) — `py -3.11 examples_3d/object_segmentation.py`
+- [select_points_by_condition](../../../../examples_3d/select_points_by_condition.py) — `py -3.11 examples_3d/select_points_by_condition.py`
 
 ## 型が繋がる次の op(`volume` を入力に取れる)
 

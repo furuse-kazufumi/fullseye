@@ -56,7 +56,7 @@ Raises ValueError: 入力が 2-D でない・2x2 未満・NaN/Inf/float32 桁あ
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [mesh_select_lod](../resolution/mesh_select_lod.md)
+[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [mesh_select_lod](../resolution/mesh_select_lod.md) · [gs_write](../cloud/gs_write.md) · [gs_take](../cloud/gs_take.md) · [gs_to_cloud](../cloud/gs_to_cloud.md) · [gs_features](../cloud/gs_features.md)
 
 ## 同カテゴリ(`curvilinear`)
 

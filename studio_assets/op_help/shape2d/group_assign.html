@@ -1,0 +1,41 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">group_assign — SHAPE2D <code style="color:#22d3bf">group</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">table × table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.group_assign(groups: &#x27;Mapping&#x27;, table: &#x27;Any&#x27;, *, limit: &#x27;Optional[float]&#x27; = None) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import grouping; grouping.group_assign(groups: &#x27;Mapping&#x27;, table: &#x27;Any&#x27;, *, limit: &#x27;Optional[float]&#x27; = None) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opsshape2d.get(&quot;group_assign&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>Put new rows into groups that were made before, with the same centres and scales.</p>
+<p>The next part is judged by the standard of the first: groups are not made anew and keep their numbers.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>groups : dict</p>
+<p>The answer of <code style="color:#22d3bf">group_kmeans</code>, <code style="color:#22d3bf">group_density</code> or <code style="color:#22d3bf">group_mixture</code> (or its <code style="color:#22d3bf">model</code>).</p>
+<p>table : dict, cloud or array</p>
+<p>New rows with the same columns. An empty input (no rows) returns empty columns (reason: a picture without parts is</p>
+<p>an ordinary case).</p>
+<p>limit : float, optional</p>
+<p>For k-means and mixtures: a row farther out than <code style="color:#22d3bf">limit</code> times the farthest row the group was made of gets</p>
+<p style="margin:2px 0 2px 12px">0. 1 allows what was there before; left out, every row gets a group. (Crowds have their radius.)</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">label</code>: the group of each new row, 0 for none. <code style="color:#22d3bf">distance</code>: to the centre as a share of the farthest row of</p>
+<p>that group (above 1: outside of what was there before); for crowds, to the nearest crowded row as a share of the</p>
+<p>radius, <code style="color:#22d3bf">nan</code> when there is none within it. <code style="color:#22d3bf">outside</code>, <code style="color:#22d3bf">reasons</code>, <code style="color:#22d3bf">missing</code>, <code style="color:#22d3bf">count</code>, <code style="color:#22d3bf">notes</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; r = group_kmeans([[0.0], [1.0], [10.0], [11.0], [12.0]], 2)</p>
+<p>&gt;&gt;&gt; group_assign(r, [[0.4], [30.0]])[&quot;label&quot;].tolist(), group_assign(r, [[0.4], [30.0]], limit=2)[&quot;label&quot;].tolist()</p>
+<p>([2, 1], [2, 0])</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d ファミリ ガイド</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• (まだありません)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:from_xld">from_xld</a> · <a style="color:#22d3bf" href="opshape2d:select_rows">select_rows</a> · <a style="color:#22d3bf" href="opshape2d:group_kmeans">group_kmeans</a> · <a style="color:#22d3bf" href="opshape2d:group_density">group_density</a> · <a style="color:#22d3bf" href="opshape2d:group_mixture">group_mixture</a> · <a style="color:#22d3bf" href="opshape2d:group_count">group_count</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">group</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:group_kmeans">group_kmeans</a> · <a style="color:#22d3bf" href="opshape2d:group_density">group_density</a> · <a style="color:#22d3bf" href="opshape2d:group_mixture">group_mixture</a> · <a style="color:#22d3bf" href="opshape2d:group_count">group_count</a> · <a style="color:#22d3bf" href="opshape2d:group_pixels">group_pixels</a> · <a style="color:#22d3bf" href="opshape2d:group_labelimage">group_labelimage</a> · <a style="color:#22d3bf" href="opshape2d:group_label_convert">group_label_convert</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: grouping.py — SHAPE2D operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

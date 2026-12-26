@@ -21,6 +21,7 @@
 <p><code style="color:#22d3bf">int32</code> label image। <b>बचे हुए objects को 1..k क्रम से नंबर मिलते हैं</b></p>
 <p>(मूल नंबर नहीं रखे जाते)। अगर मूल नंबर चाहिए तो</p>
 <p><code style="color:#22d3bf">blob_features(labels)[&quot;label&quot;]</code> पहले ही निकाल लें।</p>
+<p>कई features को and / or से जोड़ने या क्रमांक न बदलने के लिए <code style="color:#22d3bf">objtable.object_select</code> का उपयोग करें।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">blob_analysis family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
@@ -34,9 +35,9 @@
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_solar_el_inspection">poc_solar_el_inspection</a> — <code style="color:#22d3bf">py -3.11 examples/poc_solar_el_inspection.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_weld_radiograph_porosity">poc_weld_radiograph_porosity</a> — <code style="color:#22d3bf">py -3.11 examples/poc_weld_radiograph_porosity.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">labels2d</code> को input के रूप में लेते हैं)</h3>
-<p><a style="color:#22d3bf" href="opblob:blob_features">blob_features</a> · <a style="color:#22d3bf" href="opblob:blob_select_largest">blob_select_largest</a> · <a style="color:#22d3bf" href="opblob:blob_select_at">blob_select_at</a> · <a style="color:#22d3bf" href="opblob:blob_select_in">blob_select_in</a> · <a style="color:#22d3bf" href="opblob:blob_split">blob_split</a> · <a style="color:#22d3bf" href="opblob:blob_region">blob_region</a> · <a style="color:#22d3bf" href="opblob:blob_boundaries">blob_boundaries</a> · <a style="color:#22d3bf" href="opblob:blob_overlay">blob_overlay</a></p>
+<p><a style="color:#22d3bf" href="opblob:blob_features">blob_features</a> · <a style="color:#22d3bf" href="opblob:object_table">object_table</a> · <a style="color:#22d3bf" href="opblob:blob_select_largest">blob_select_largest</a> · <a style="color:#22d3bf" href="opblob:blob_select_at">blob_select_at</a> · <a style="color:#22d3bf" href="opblob:blob_select_in">blob_select_in</a> · <a style="color:#22d3bf" href="opblob:object_select">object_select</a> · <a style="color:#22d3bf" href="opblob:object_suggest">object_suggest</a> · <a style="color:#22d3bf" href="opblob:blob_split">blob_split</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">select</code>)</h3>
-<p><a style="color:#22d3bf" href="opblob:blob_select_largest">blob_select_largest</a> · <a style="color:#22d3bf" href="opblob:blob_select_at">blob_select_at</a> · <a style="color:#22d3bf" href="opblob:region_select_at">region_select_at</a> · <a style="color:#22d3bf" href="opblob:blob_select_in">blob_select_in</a> · <a style="color:#22d3bf" href="opblob:region_select_in">region_select_in</a></p>
+<p><a style="color:#22d3bf" href="opblob:blob_select_largest">blob_select_largest</a> · <a style="color:#22d3bf" href="opblob:blob_select_at">blob_select_at</a> · <a style="color:#22d3bf" href="opblob:region_select_at">region_select_at</a> · <a style="color:#22d3bf" href="opblob:blob_select_in">blob_select_in</a> · <a style="color:#22d3bf" href="opblob:region_select_in">region_select_in</a> · <a style="color:#22d3bf" href="opblob:object_select">object_select</a> · <a style="color:#22d3bf" href="opblob:object_suggest">object_suggest</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">
 <p>*Provenance: blob2d.py — BLOB operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
 <p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

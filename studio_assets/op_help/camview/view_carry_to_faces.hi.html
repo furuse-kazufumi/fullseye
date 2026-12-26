@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">view_carry_to_faces — CAMVIEW <code style="color:#22d3bf">carry</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table × mesh</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.view_carry_to_faces(views, V, F, *, tol=None) -&gt; &#x27;dict&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import camview; camview.view_carry_to_faces(views, V, F, *, tol=None) -&gt; &#x27;dict&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">opscamview.get(&quot;view_carry_to_faces&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>कितनी भी images से संख्याएँ या रंग mesh के हर face तक ले जाता है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p><code style="color:#22d3bf">views</code>・<code style="color:#22d3bf">tol</code>・決まり方は <code style="color:#22d3bf">view_carry_to_points</code> と同じ。画像ごとに、その面が写っていて手前に何も無い画素の多数決(色は平均)で 1 票を作り、画像の間で多数決する。1 画素にも満たない面は、重心が見えていればその画素で票を作る。</p>
+<p>返り値(面ごと): <code style="color:#22d3bf">label</code>(決まらない面は -1)か <code style="color:#22d3bf">color</code>・<code style="color:#22d3bf">n_views</code>・<code style="color:#22d3bf">n_agree</code>・<code style="color:#22d3bf">n_disagree</code>・<code style="color:#22d3bf">ok</code>・<code style="color:#22d3bf">reason</code>・ <code style="color:#22d3bf">n_pixels</code>(見えた画素の合計)・<code style="color:#22d3bf">mixed</code>(画像の中で票が割れた画素の割合。大きい面に 2 つの物が写っている印)。1 つの画像の中で同数の時は、その画像は票を出さない。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• (अभी कुछ नहीं)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">carry</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

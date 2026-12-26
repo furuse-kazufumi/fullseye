@@ -27,6 +27,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">angle</code> ist die Neigung im <b>Matrixkoordinatensystem</b> (+Spalte → +Zeile ist positiv = auf dem Bildschirm im Uhrzeigersinn).</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">major</code> / <code style="color:#22d3bf">minor</code> sind die Achslängen <b>der Ellipse mit denselben Momenten 2. Ordnung</b> (<code style="color:#22d3bf">4 sqrt(lambda)</code>). Es ist nicht die umschließende Ausdehnung der Pixelanordnung, daher fällt sie bei einem Quadrat etwas länger als die Seitenlänge aus -- das entspricht der Definition und ist kein Fehler.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">circularity</code> ist <code style="color:#22d3bf">4 pi A / P^2</code> <b>auf 1 begrenzt</b> (bei Objekten aus wenigen Pixeln fällt die Umfangsschätzung im Verhältnis zur Fläche zu kurz aus und der Wert überschreitet 1 -- 1.75 bei einem 1-Pixel-Fleck --, doch keine Form ist runder als ein Kreis). <b>HALCONs <code style="color:#22d3bf">circularity</code> ist &quot;Fläche / Fläche des Kreises mit dem entferntesten Punkt als Radius&quot;, also etwas anderes</b>; beim Abgleich von Werten die Definition prüfen.</p>
+<p style="margin:2px 0 2px 12px">• <b>Die Formwerte eines Objekts aus einem oder zwei Pixeln bedeuten nichts.</b> Ein Pixel ergibt Umfang 2.68, circularity 1, Winkel 0, Exzentrizität 0 und solidity 1, zwei Pixel ergeben circularity 1, ohne Hinweis, dass sie nicht bestimmbar sind. <code style="color:#22d3bf">objtable.object_table</code> gibt dort <code style="color:#22d3bf">nan</code> und den Grund an.</p>
 <p style="margin:2px 0 2px 12px">• Bei Objekten mit <code style="color:#22d3bf">touches_border</code> True sind Fläche und Umfang <b>um den abgeschnittenen Teil kleiner</b>. Vor dem Zählen verwerfen oder die Ground-Truth-Seite nach derselben Konvention zählen.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
 <p>&gt;&gt;&gt; import numpy as np</p>
@@ -42,6 +43,7 @@
 <p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:group_parts">group_parts</a> — <code style="color:#22d3bf">py -3.11 examples/group_parts.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_am_thermal_to_ct">poc_am_thermal_to_ct</a> — <code style="color:#22d3bf">py -3.11 examples/poc_am_thermal_to_ct.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_bone_trabecular_thickness">poc_bone_trabecular_thickness</a> — <code style="color:#22d3bf">py -3.11 examples/poc_bone_trabecular_thickness.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_bump_coplanarity">poc_bump_coplanarity</a> — <code style="color:#22d3bf">py -3.11 examples/poc_bump_coplanarity.py</code></p>
@@ -71,7 +73,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
 <p>—</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">measure</code>)</h3>
-<p>—</p>
+<p><a style="color:#22d3bf" href="opblob:object_table">object_table</a> · <a style="color:#22d3bf" href="opblob:object_items">object_items</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">
 <p>*Provenance: blob2d.py — BLOB Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
 <p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

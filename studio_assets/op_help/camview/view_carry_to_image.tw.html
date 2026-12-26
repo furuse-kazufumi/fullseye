@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">view_carry_to_image — CAMVIEW <code style="color:#22d3bf">carry</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">camera × depth × table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.view_carry_to_image(cam, depth, views, *, tol=None) -&gt; &#x27;dict&#x27;</code>(要直接呼叫實作,<code style="color:#22d3bf">import camview; camview.view_carry_to_image(cam, depth, views, *, tol=None) -&gt; &#x27;dict&#x27;</code>;從台帳取用則 <code style="color:#22d3bf">opscamview.get(&quot;view_carry_to_image&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>把其他相機影像的編號或顏色傳到本相機的像素上。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p><code style="color:#22d3bf">cam</code>・<code style="color:#22d3bf">depth</code>: 行き先のカメラと、その深さ画像。各画素が見ている 3-D の点を求め、<code style="color:#22d3bf">view_carry_to_points</code> で <code style="color:#22d3bf">views</code>(元の画像)から番号を集める。元の画像から隠れている所には付けない。3-D の物・面・点の番号をそのまま画像に</p>
+<p>したい時は <code style="color:#22d3bf">view_render</code> の <code style="color:#22d3bf">object_id</code>・<code style="color:#22d3bf">face_id</code>・<code style="color:#22d3bf">point_id</code> を使う。</p>
+<p>返り値は <code style="color:#22d3bf">view_carry_to_points</code> と同じ名前の (H,W) の画像(<code style="color:#22d3bf">label</code> は決まらない所 -1、<code style="color:#22d3bf">color</code> は NaN)。<code style="color:#22d3bf">reason</code> の代わりに <code style="color:#22d3bf">why</code> (H,W): 0 = 決まった、1 = この画素に深さが無い、2 = 元のどの画像からも隠れている、3 = 元のどの画像の外でもある、4 = 同数、5 = その他(深さが合わない、理由が画像ごとに違う)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• (尚無)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">carry</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

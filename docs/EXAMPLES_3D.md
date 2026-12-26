@@ -1,6 +1,6 @@
 # Fullseye 3-D ビジョン — 事例ギャラリー(EXAMPLES_3D)
 
-Fullseye の 3-D オペレータ群(`ops3d` = 380 の型付き op)を、**実問題を解く実行可能な事例**（全 126 件）で示します。
+Fullseye の 3-D オペレータ群(`ops3d` = 400 の型付き op)を、**実問題を解く実行可能な事例**（全 129 件）で示します。
 各事例は自己完結・自己検証のスクリプト(`examples_3d/<id>.py`)で、データを読み・op を呼び・**ground truth を print して assert** します。
 一覧は `examples3d.py` レジストリが正本で、`examples3d.validate()` が全件を実行して**動くものだけ**を掲示します。
 
@@ -21,7 +21,7 @@ PYTHONPATH=<repo> PYTHONUTF8=1 py -3.11 examples_3d/<id>.py
 
 ## 実データ源
 
-- **合成データ(制御GT)** — 98 事例
+- **合成データ(制御GT)** — 101 事例
 - **手続き生成(GTは幾何/解析)** — 14 事例
 - **骨格CT(MS-Human-700 実解剖骨)** — 4 事例
 - **小惑星イトカワ(Gaskell形状モデル/JAXA)** — 6 事例
@@ -132,6 +132,7 @@ PYTHONPATH=<repo> PYTHONUTF8=1 py -3.11 examples_3d/<id>.py
 - **点群のバウンディング(凸包/OBB/AABB/最小包含球)** (`hull_bounds`, synthetic) — 生点群から凸包・向き付き箱(OBB)・軸整列箱(AABB)・最小包含球を起こす。新規 min_enclosing_sphere は素朴球 r=9.95→5.63(比0.57・全点内包)、OBB体積は回転箱で AABB の0.20倍。把持/衝突/寸法検査の基本メトロロジー。
 - **2 つの部品の凸包の隙間を保証つきで測る(新規 convex_hull_gap)** (`convex_hull_gap_clearance`, synthetic) — 箱 2 つの隙間 d・角どうしの √(dx²+dy²+dz²) を上限と下限の差 1e-9 以下で返し、独立な線形計画の t も t/√3 ≤ 隙間 ≤ t に入る。十字の棒は頂点の間が 1.4 離れていても凸包は交わる(hausdorff は 1.4)。飛び点で 0.3 → 0.14 に詰まって見えた組立の隙間が、radius_outlier_removal の後で 0.3 に戻る。
 - **平歯車の歯数をSDFジオメトリから逆計測** (`gear_metrology`, procedural) — sdf_opsのCSGで平歯車を手続き生成し、歯先帯r=0.44の占有を角度サンプルしてラン計数で歯数N=12→12/20→20を厳密復元(0.2度ジッタでも不変)。歯なし円板null=0本・誤半径 内1/外0本で判別的。
+- **2 方向のスキャンを 1 つにまとめ、CAD からの距離でへこみを見つける** (`merge_scans_and_find_dent`, synthetic) — cloud_merge で 2 つの点群を出どころと番号を残してまとめ、cloud_select_in(箱の中)と cloud_select_near(CAD のメッシュの近く)で部品だけにし、cloud_features の mesh_distance で深さ 0.8 mm のへこみを測る。見つけた点が元のスキャンの何番目かまで戻れる。
 - **円筒軸メトロロジー(30%外れ値ロバスト)** (`cylinder_axis_metrology`, procedural) — 汚れた産業スキャン(30%グロス外れ値・2000点)からパイプの軸方向と半径を計測。fit_cylinder_ransacで半径誤差1.27%・軸誤差0.78°・面残差0.00165m。非ロバスト全点フィット(半径誤差101%)と誤プリミティブ平面RANSAC(残差0.058m)を5倍超マージンで判別的に上回る。
 
 ### 深度 / ステレオ / トモグラフィ
@@ -150,6 +151,8 @@ PYTHONPATH=<repo> PYTHONUTF8=1 py -3.11 examples_3d/<id>.py
 - **センサ幾何と領域処理パイプライン(角シーンの denoise→傾き→面分割→計画格子)** (`sensor_seg`, synthetic) — 深度センサが捉えた「2つの傾いた面が稜線で出会う角」の1シーンを、実際の知覚パイプラインの順に8opで連結処理する例。清浄ガイドで joint_bilateral して段差を残しつつノイズを削り(RMS 0.112→0.019、素のGaussianぼかしnullは稜線段差を-5.8→-1.16に潰すが本opは-5.79を保存)、bearing_angle_image で各面の傾きを degrees(atan(s)) と厳密一致で数値化(左26.565°/右…
 - **接触物体の分離(距離変換ベース3D watershed)** (`watershed3d`, synthetic) — 接触して1連結成分に融合した2球をwatershedで2個に分離。重心を真値へ最大0.31voxel・体積誤差<5%。連結成分(null)はcount=1に融合し重心が10voxelずれる — 個数でも重心でも上回る。CT/粉体/細胞の計数。
 - **分子の接触原子カウント(距離変換+マーカ分水嶺)** (`molecule_atom_count`, procedural) — シクロヘキサンC6椅子型を6原子球の和集合(41万voxel・1連結成分)にボクセル化。距離変換+マーカ分水嶺で接触原子を6個に分離・重心を真値へ最大0.52voxel。素朴な連結成分null=1個に融合(43voxelずれ)を個数6vs1で上回る。
+- **3DGS から浮いたゴミを取り除き、条件の文で 1 つの物だけを取り出す** (`select_gaussians`, synthetic) — 小さな世界の 3DGS にもや・針・孤立した粒・見えない物を混ぜ、gs_remove_floaters で落とす。同じカメラで描いた絵の、真値との PSNR が 22 dB から 40 dB 以上に上がる。gs_select に色の条件を渡して赤い玉だけにし、全部の列を持ったまま PLY に書く。
+- **点群から「平らで赤い、長さ 30〜50 mm の部品」を条件の文で選ぶ** (`select_points_by_condition`, synthetic) — 傾いたトレイのスキャンから、cloud_remove_outliers で浮いた点を落とし、cloud_select に "height > 1.5" と渡して部品だけにし、塊に分けて cloud_select_groups に長さ・厚み・色の条件を渡す。落ちた塊には理由が付き、色と番号を持ったまま PLY に往復できる。置いた物の番号を真値にして、選んだ点の正しさと取りこぼしを測る。
 - **屋外LiDARシーンの地面除去→物体分割** (`lidar_scene_segmentation`, procedural) — 傾斜地面(~5.4度)上の4物体(球/箱/円柱/円錐)のLiDAR点群5316点を、fit_plane_ransac+height_above_planeで地面除去→euclidean_clustersで分割。検出4==K=4・重心を真物体へ全単射(最大0.128m)。地面除去なしnullは全物体癒着で1クラスタ。
 
 ### 間引き(decimation)

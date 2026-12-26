@@ -1,0 +1,38 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">object_items — BLOB <code style="color:#22d3bf">measure</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">keine</code> → <code style="color:#22d3bf">table</code> (ein Operator, der allein durch seine Argumente bestimmt ist — er nimmt kein Bild und keine Daten entgegen)</p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.object_items(group: &#x27;str | None&#x27; = None, lang: &#x27;str&#x27; = &#x27;en&#x27;, ndim: &#x27;int | None&#x27; = None) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import objtable; objtable.object_items(group: &#x27;str | None&#x27; = None, lang: &#x27;str&#x27; = &#x27;en&#x27;, ndim: &#x27;int | None&#x27; = None) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">opsblob.get(&quot;object_items&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Das Wörterbuch der Merkmale, die <code style="color:#22d3bf">object_table</code> misst: Bedeutung, Einheit, Bereich und kleinste Größe für jedes.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>group : str, optional</p>
+<p>Only this group (<code style="color:#22d3bf">basic</code>, <code style="color:#22d3bf">shape</code>, <code style="color:#22d3bf">moments</code>, <code style="color:#22d3bf">gray</code>, <code style="color:#22d3bf">color</code>, <code style="color:#22d3bf">texture</code>, <code style="color:#22d3bf">pattern</code>) or this one item.</p>
+<p>lang : str</p>
+<p>Language of the definition: <code style="color:#22d3bf">en</code>, <code style="color:#22d3bf">ja</code>, <code style="color:#22d3bf">zh</code>, <code style="color:#22d3bf">tw</code>, <code style="color:#22d3bf">ko</code>, <code style="color:#22d3bf">de</code> or <code style="color:#22d3bf">hi</code>.</p>
+<p>ndim : int, optional</p>
+<p>2 or 3: only the items for pictures or for volumes.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p>Columns of equal length: <code style="color:#22d3bf">name</code>, <code style="color:#22d3bf">group</code>, <code style="color:#22d3bf">ndim</code> (<code style="color:#22d3bf">&quot;2&quot;</code>, <code style="color:#22d3bf">&quot;3&quot;</code> or <code style="color:#22d3bf">&quot;2 3&quot;</code>), <code style="color:#22d3bf">unit</code> ({L} is the length unit), <code style="color:#22d3bf">range</code>,</p>
+<p><code style="color:#22d3bf">period</code> (of an angle; 0 = does not repeat), <code style="color:#22d3bf">least_pixels</code> (smaller regions get no value), <code style="color:#22d3bf">halcon</code> (the name there when the</p>
+<p>definition is the same) and <code style="color:#22d3bf">definition</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; object_items(&quot;circularity&quot;)[&quot;definition&quot;]</p>
+<p>[&#x27;4 pi area / perimeter^2, at most 1: 1 for a disc, pi/4 for a square&#x27;]</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">Leitfaden zur Familie blob_analysis</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• (noch keine)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">measure</code>)</h3>
+<p><a style="color:#22d3bf" href="opblob:blob_features">blob_features</a> · <a style="color:#22d3bf" href="opblob:object_table">object_table</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: objtable.py — BLOB Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

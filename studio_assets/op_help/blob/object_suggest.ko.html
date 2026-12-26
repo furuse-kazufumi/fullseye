@@ -1,0 +1,46 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">object_suggest — BLOB <code style="color:#22d3bf">select</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">labels2d</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.object_suggest(regions: &#x27;Any&#x27;, good: &#x27;Any&#x27;, bad: &#x27;Any&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, terms: &#x27;int&#x27; = 3) -&gt; &#x27;dict&#x27;</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import objtable; objtable.object_suggest(regions: &#x27;Any&#x27;, good: &#x27;Any&#x27;, bad: &#x27;Any&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, terms: &#x27;int&#x27; = 3) -&gt; &#x27;dict&#x27;</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsblob.get(&quot;object_suggest&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p>좋은 견본은 남기고 나쁜 견본은 버리는 <code style="color:#22d3bf">object_select</code> 의 조건을 제안한다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p>The proposal is a starting point to look at, not a finding: with few samples many items separate them by chance, and <code style="color:#22d3bf">chance</code> says how many.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>regions, image, spacing</p>
+<p>As in <code style="color:#22d3bf">object_table</code>.</p>
+<p>good, bad : list of int</p>
+<p>Numbers of regions that must stay and of regions that must go, at least one each.</p>
+<p>features : str or list, optional</p>
+<p>Items to consider; default <code style="color:#22d3bf">basic</code>, <code style="color:#22d3bf">shape</code> and what the picture allows, without places and angles.</p>
+<p>terms : int</p>
+<p>At most so many items are joined with *and*.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">where</code> (the condition; empty text when nothing helps), <code style="color:#22d3bf">separable</code> (does it divide all samples correctly), <code style="color:#22d3bf">wrong</code> (numbers of</p>
+<p>bad samples that it still keeps), <code style="color:#22d3bf">options</code> (single items that divide the samples alone, widest gap first, each with <code style="color:#22d3bf">where</code>,</p>
+<p><code style="color:#22d3bf">margin</code> = gap between the groups in units of their own spread, <code style="color:#22d3bf">good</code> and <code style="color:#22d3bf">bad</code> ranges), <code style="color:#22d3bf">chance</code> (how often a</p>
+<p>condition as good as this is found when good and bad are mixed up at random), <code style="color:#22d3bf">sure</code> (False when that is 0.05 or more) and</p>
+<p><code style="color:#22d3bf">notes</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import numpy as np</p>
+<p>&gt;&gt;&gt; lab = np.zeros((30, 80), np.int32)</p>
+<p>&gt;&gt;&gt; for k, w in enumerate((10, 11, 12, 20, 21), 1): lab[5:15, 15 * k - 14:15 * k - 14 + min(w, 14)] = k</p>
+<p>&gt;&gt;&gt; object_suggest(lab, good=[1, 2, 3], bad=[4, 5], features=&quot;width&quot;)[&quot;where&quot;]</p>
+<p>&#x27;width &lt; 13&#x27;</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">blob_analysis 패밀리 가이드</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<p style="margin:2px 0 2px 12px">• 알고리즘의 정전(저자·연도)과 용도는 위의 <b>패밀리 사용 가이드</b>에 적혀 있습니다.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:object_table_select">object_table_select</a> — <code style="color:#22d3bf">py -3.11 examples/object_table_select.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">table</code> 를 입력으로 받는 것)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">select</code>)</h3>
+<p><a style="color:#22d3bf" href="opblob:blob_select">blob_select</a> · <a style="color:#22d3bf" href="opblob:blob_select_largest">blob_select_largest</a> · <a style="color:#22d3bf" href="opblob:blob_select_at">blob_select_at</a> · <a style="color:#22d3bf" href="opblob:region_select_at">region_select_at</a> · <a style="color:#22d3bf" href="opblob:blob_select_in">blob_select_in</a> · <a style="color:#22d3bf" href="opblob:region_select_in">region_select_in</a> · <a style="color:#22d3bf" href="opblob:object_select">object_select</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: objtable.py — BLOB 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

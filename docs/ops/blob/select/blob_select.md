@@ -41,6 +41,8 @@ numpy.ndarray
     (元の番号は残さない)。元の番号が要るなら
     ``blob_features(labels)["label"]`` を先に取っておくこと。
 
+複数の項目を and / or で組む時と、番号を変えたくない時は :func:`objtable.object_select`。
+
 ## 詳しい使い方ガイド
 
 - [blob_analysis ファミリ ガイド](../guides/blob_analysis.md)
@@ -61,11 +63,11 @@ numpy.ndarray
 
 ## 型が繋がる次の op(`labels2d` を入力に取れる)
 
-[blob_features](../measure/blob_features.md) · [blob_select_largest](blob_select_largest.md) · [blob_select_at](blob_select_at.md) · [blob_select_in](blob_select_in.md) · [blob_split](../split/blob_split.md) · [blob_region](../extract/blob_region.md) · [blob_boundaries](../extract/blob_boundaries.md) · [blob_overlay](../extract/blob_overlay.md)
+[blob_features](../measure/blob_features.md) · [object_table](../measure/object_table.md) · [blob_select_largest](blob_select_largest.md) · [blob_select_at](blob_select_at.md) · [blob_select_in](blob_select_in.md) · [object_select](object_select.md) · [object_suggest](object_suggest.md) · [blob_split](../split/blob_split.md)
 
 ## 同カテゴリ(`select`)
 
-[blob_select_largest](blob_select_largest.md) · [blob_select_at](blob_select_at.md) · [region_select_at](region_select_at.md) · [blob_select_in](blob_select_in.md) · [region_select_in](region_select_in.md)
+[blob_select_largest](blob_select_largest.md) · [blob_select_at](blob_select_at.md) · [region_select_at](region_select_at.md) · [blob_select_in](blob_select_in.md) · [region_select_in](region_select_in.md) · [object_select](object_select.md) · [object_suggest](object_suggest.md)
 
 ---
 *Provenance: blob2d.py — BLOB operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

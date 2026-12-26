@@ -18,20 +18,19 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1561,
-  "refused": 1122,
+  "allowed": 1565,
+  "refused": 1118,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
    "io_parameter": 166,
-   "mcp_pipeline_failed": 2,
-   "memory_limit": 7,
+   "memory_limit": 3,
    "no_sample_input": 20,
    "nonfinite_output": 18,
    "output_type_differs_from_declared": 8,
    "sample_run_failed": 860,
-   "time_limit": 7,
-   "unsupported_value": 16
+   "time_limit": 8,
+   "unsupported_value": 17
   }
  },
  "ops": {
@@ -12348,6 +12347,81 @@
    },
    "array_params": []
   },
+  "ct_adjoint_project": {
+   "ledger": [
+    "opstomography",
+    "OPSTOMOGRAPHY"
+   ],
+   "key": "ct_adjoint_project",
+   "data": [
+    {
+     "name": "projections",
+     "sort": "projstack",
+     "literal": false
+    },
+    {
+     "name": "geometry",
+     "sort": "ctgeometry",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "ct_scan_geometry",
+      "params": {
+       "n_views": 60,
+       "n_u": 64,
+       "n_v": 64,
+       "vol_shape": [
+        64,
+        64,
+        64
+       ]
+      }
+     },
+     {
+      "op": "ellipsoid_projections",
+      "inputs": [
+       "stage:1"
+      ]
+     },
+     {
+      "op": "ct_scan_geometry",
+      "params": {
+       "n_views": 60,
+       "n_u": 64,
+       "n_v": 64,
+       "vol_shape": [
+        64,
+        64,
+        64
+       ]
+      }
+     },
+     {
+      "op": "ct_adjoint_project",
+      "inputs": [
+       "stage:2",
+       "stage:3"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "ct_scan_geometry": {
    "ledger": [
     "opstomography",
@@ -12490,7 +12564,17 @@
    "example": {
     "stages": [
      {
-      "op": "ct_scan_geometry"
+      "op": "ct_scan_geometry",
+      "params": {
+       "n_views": 60,
+       "n_u": 64,
+       "n_v": 64,
+       "vol_shape": [
+        64,
+        64,
+        64
+       ]
+      }
      }
     ]
    },
@@ -18378,6 +18462,63 @@
    },
    "array_params": []
   },
+  "ellipsoid_projections": {
+   "ledger": [
+    "opstomography",
+    "OPSTOMOGRAPHY"
+   ],
+   "key": "ellipsoid_projections",
+   "data": [
+    {
+     "name": "geometry",
+     "sort": "ctgeometry",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "ellipsoids",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "ct_scan_geometry",
+      "params": {
+       "n_views": 60,
+       "n_u": 64,
+       "n_v": 64,
+       "vol_shape": [
+        64,
+        64,
+        64
+       ]
+      }
+     },
+     {
+      "op": "ellipsoid_projections",
+      "inputs": [
+       "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "elliptic_fourier": {
    "ledger": [
     "opsshape2d",
@@ -21852,6 +21993,13 @@
      "required": false,
      "unit": null,
      "default": 16
+    },
+    {
+     "name": "viewpoint",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
     }
    ],
    "example": {
@@ -49805,6 +49953,56 @@
    },
    "array_params": []
   },
+  "perpetual_loop": {
+   "ledger": [
+    "opsgenerative",
+    "OPSGENERATIVE"
+   ],
+   "key": "perpetual_loop",
+   "data": [],
+   "params": [
+    {
+     "name": "kind",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "harmonograph"
+    },
+    {
+     "name": "frames",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 48
+    },
+    {
+     "name": "size",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 360
+    },
+    {
+     "name": "seed",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "perpetual_loop",
+      "params": {
+       "frames": 12,
+       "size": 96
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "perpetual_loop_seam": {
    "ledger": [
     "opsgenerative",
@@ -62632,6 +62830,78 @@
        "radius_mm": 10.0,
        "half_height_mm": 10.0
       }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "scene_flow_lk": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "scene_flow_lk",
+   "data": [
+    {
+     "name": "vol0",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "vol1",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "win",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 3
+    },
+    {
+     "name": "levels",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 3
+    },
+    {
+     "name": "iters",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 3
+    },
+    {
+     "name": "reg",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.001
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "scene_flow_lk",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
      }
     ]
    },
@@ -86094,7 +86364,6 @@
   "csi_contrast_map": "no_sample_input",
   "csi_height_map": "no_sample_input",
   "csi_stack_simulate": "sample_run_failed",
-  "ct_adjoint_project": "memory_limit",
   "ct_dual_energy_reconstruct": "memory_limit",
   "ct_forward_project": "sample_run_failed",
   "cubemap_from_equirect": "sample_run_failed",
@@ -86165,7 +86434,6 @@
   "elevation_map": "output_type_differs_from_declared",
   "elevation_step_edges": "output_type_differs_from_declared",
   "ellipse": "sample_run_failed",
-  "ellipsoid_projections": "mcp_pipeline_failed",
   "elliptic_k_agm": "sample_run_failed",
   "emva_dark_current": "sample_run_failed",
   "emva_defect_pixels": "sample_run_failed",
@@ -86538,7 +86806,7 @@
   "ocr_read_trials": "sample_run_failed",
   "ocr_render_text": "sample_run_failed",
   "ocr_score": "sample_run_failed",
-  "ocr_train": "time_limit",
+  "ocr_train": "unsupported_value",
   "oct_bscan_flatten": "sample_run_failed",
   "oct_from_spectra": "sample_run_failed",
   "oct_interferogram": "io_parameter",
@@ -86559,7 +86827,7 @@
   "optscene_mask": "sample_run_failed",
   "order_spectrum": "sample_run_failed",
   "orient_normals": "io_parameter",
-  "os_sart_reconstruct": "memory_limit",
+  "os_sart_reconstruct": "time_limit",
   "osm_road_graph": "sample_run_failed",
   "osm_road_loops": "sample_run_failed",
   "osm_road_mask": "sample_run_failed",
@@ -86594,7 +86862,6 @@
   "peg_wrench_to_pad_loads": "sample_run_failed",
   "percentile_level": "sample_run_failed",
   "perpetual_identities": "unsupported_value",
-  "perpetual_loop": "mcp_pipeline_failed",
   "phase_displacement": "sample_run_failed",
   "phase_fractions": "sample_run_failed",
   "phase_function_hg": "sample_run_failed",
@@ -86775,7 +87042,6 @@
   "scatter_offroad": "sample_run_failed",
   "scc_match": "sample_run_failed",
   "scene_difference": "sample_run_failed",
-  "scene_flow_lk": "time_limit",
   "scene_material": "io_parameter",
   "scene_pair_table": "sample_run_failed",
   "scene_radiance": "nonfinite_output",
@@ -86818,7 +87084,7 @@
   "sinkhorn_distance": "sample_run_failed",
   "sinkhorn_divergence": "sample_run_failed",
   "siren_signal": "sample_run_failed",
-  "sirt_reconstruct": "memory_limit",
+  "sirt_reconstruct": "time_limit",
   "skeleton_graph3d": "sample_run_failed",
   "skill_test_score": "io_parameter",
   "skyline_extract": "sample_run_failed",
@@ -86945,7 +87211,7 @@
   "ttc_from_flow": "nonfinite_output",
   "ttc_truth": "sample_run_failed",
   "turn_maneuver_check": "sample_run_failed",
-  "tv_reconstruct": "memory_limit",
+  "tv_reconstruct": "time_limit",
   "two_point_depth": "sample_run_failed",
   "two_point_forces": "sample_run_failed",
   "two_view_volume": "sample_run_failed",

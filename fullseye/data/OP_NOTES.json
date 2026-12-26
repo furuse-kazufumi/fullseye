@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 3871,
- "n_notes": 3877,
+ "n_ops": 3938,
+ "n_notes": 3944,
  "notes": {
   "vol_dilate": [
    {
@@ -13589,6 +13589,204 @@
     "path": "docs/ops/3d/bundle_adjust/project.md"
    }
   ],
+  "cloud_features": [
+   {
+    "op": "cloud_features",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "cloud",
+    "out": "table",
+    "path": "docs/ops/3d/cloud/cloud_features.md"
+   }
+  ],
+  "cloud_groups": [
+   {
+    "op": "cloud_groups",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "cloud",
+    "out": "table",
+    "path": "docs/ops/3d/cloud/cloud_groups.md"
+   }
+  ],
+  "cloud_make": [
+   {
+    "op": "cloud_make",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "points",
+    "out": "cloud",
+    "path": "docs/ops/3d/cloud/cloud_make.md"
+   }
+  ],
+  "cloud_merge": [
+   {
+    "op": "cloud_merge",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "cloud × cloud",
+    "out": "cloud",
+    "path": "docs/ops/3d/cloud/cloud_merge.md"
+   }
+  ],
+  "cloud_points": [
+   {
+    "op": "cloud_points",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "cloud",
+    "out": "points",
+    "path": "docs/ops/3d/cloud/cloud_points.md"
+   }
+  ],
+  "cloud_read": [
+   {
+    "op": "cloud_read",
+    "dim": "3d",
+    "category": "cloud",
+    "out": "cloud",
+    "path": "docs/ops/3d/cloud/cloud_read.md"
+   }
+  ],
+  "cloud_remove_outliers": [
+   {
+    "op": "cloud_remove_outliers",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "cloud",
+    "out": "cloud",
+    "path": "docs/ops/3d/cloud/cloud_remove_outliers.md"
+   }
+  ],
+  "cloud_select": [
+   {
+    "op": "cloud_select",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "cloud",
+    "out": "cloud",
+    "path": "docs/ops/3d/cloud/cloud_select.md"
+   }
+  ],
+  "cloud_select_groups": [
+   {
+    "op": "cloud_select_groups",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "cloud",
+    "out": "cloud",
+    "path": "docs/ops/3d/cloud/cloud_select_groups.md"
+   }
+  ],
+  "cloud_select_in": [
+   {
+    "op": "cloud_select_in",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "cloud",
+    "out": "cloud",
+    "path": "docs/ops/3d/cloud/cloud_select_in.md"
+   }
+  ],
+  "cloud_select_near": [
+   {
+    "op": "cloud_select_near",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "cloud × points",
+    "out": "cloud",
+    "path": "docs/ops/3d/cloud/cloud_select_near.md"
+   }
+  ],
+  "cloud_take": [
+   {
+    "op": "cloud_take",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "cloud × indices",
+    "out": "cloud",
+    "path": "docs/ops/3d/cloud/cloud_take.md"
+   }
+  ],
+  "cloud_write": [
+   {
+    "op": "cloud_write",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "cloud",
+    "out": "table",
+    "path": "docs/ops/3d/cloud/cloud_write.md"
+   }
+  ],
+  "gs_features": [
+   {
+    "op": "gs_features",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/3d/cloud/gs_features.md"
+   }
+  ],
+  "gs_read": [
+   {
+    "op": "gs_read",
+    "dim": "3d",
+    "category": "cloud",
+    "out": "table",
+    "path": "docs/ops/3d/cloud/gs_read.md"
+   }
+  ],
+  "gs_remove_floaters": [
+   {
+    "op": "gs_remove_floaters",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/3d/cloud/gs_remove_floaters.md"
+   }
+  ],
+  "gs_select": [
+   {
+    "op": "gs_select",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/3d/cloud/gs_select.md"
+   }
+  ],
+  "gs_take": [
+   {
+    "op": "gs_take",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "table × indices",
+    "out": "table",
+    "path": "docs/ops/3d/cloud/gs_take.md"
+   }
+  ],
+  "gs_to_cloud": [
+   {
+    "op": "gs_to_cloud",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "table",
+    "out": "cloud",
+    "path": "docs/ops/3d/cloud/gs_to_cloud.md"
+   }
+  ],
+  "gs_write": [
+   {
+    "op": "gs_write",
+    "dim": "3d",
+    "category": "cloud",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/3d/cloud/gs_write.md"
+   }
+  ],
   "estimate_normals": [
    {
     "op": "estimate_normals",
@@ -18266,6 +18464,25 @@
     "path": "docs/ops/blob/measure/blob_features.md"
    }
   ],
+  "object_items": [
+   {
+    "op": "object_items",
+    "dim": "blob",
+    "category": "measure",
+    "out": "table",
+    "path": "docs/ops/blob/measure/object_items.md"
+   }
+  ],
+  "object_table": [
+   {
+    "op": "object_table",
+    "dim": "blob",
+    "category": "measure",
+    "in": "labels2d",
+    "out": "table",
+    "path": "docs/ops/blob/measure/object_table.md"
+   }
+  ],
   "blob_select": [
    {
     "op": "blob_select",
@@ -18304,6 +18521,26 @@
     "in": "labels2d",
     "out": "labels2d",
     "path": "docs/ops/blob/select/blob_select_largest.md"
+   }
+  ],
+  "object_select": [
+   {
+    "op": "object_select",
+    "dim": "blob",
+    "category": "select",
+    "in": "labels2d",
+    "out": "table",
+    "path": "docs/ops/blob/select/object_select.md"
+   }
+  ],
+  "object_suggest": [
+   {
+    "op": "object_suggest",
+    "dim": "blob",
+    "category": "select",
+    "in": "labels2d",
+    "out": "table",
+    "path": "docs/ops/blob/select/object_suggest.md"
    }
   ],
   "region_select_at": [
@@ -18705,6 +18942,175 @@
     "out": "table",
     "halcon": "sim_caltab",
     "path": "docs/ops/calib/target/sim_caltab.md"
+   }
+  ],
+  "camera_convention_find": [
+   {
+    "op": "camera_convention_find",
+    "dim": "camview",
+    "category": "camera",
+    "in": "matrix × matrix × points × keypoints",
+    "out": "table",
+    "path": "docs/ops/camview/camera/camera_convention_find.md"
+   }
+  ],
+  "camera_conventions": [
+   {
+    "op": "camera_conventions",
+    "dim": "camview",
+    "category": "camera",
+    "out": "table",
+    "path": "docs/ops/camview/camera/camera_conventions.md"
+   }
+  ],
+  "camera_model": [
+   {
+    "op": "camera_model",
+    "dim": "camview",
+    "category": "camera",
+    "in": "matrix",
+    "out": "camera",
+    "path": "docs/ops/camview/camera/camera_model.md"
+   }
+  ],
+  "camera_pose_convert": [
+   {
+    "op": "camera_pose_convert",
+    "dim": "camview",
+    "category": "camera",
+    "in": "matrix",
+    "out": "matrix",
+    "path": "docs/ops/camview/camera/camera_pose_convert.md"
+   }
+  ],
+  "view_carry_to_faces": [
+   {
+    "op": "view_carry_to_faces",
+    "dim": "camview",
+    "category": "carry",
+    "in": "table × mesh",
+    "out": "table",
+    "path": "docs/ops/camview/carry/view_carry_to_faces.md"
+   }
+  ],
+  "view_carry_to_image": [
+   {
+    "op": "view_carry_to_image",
+    "dim": "camview",
+    "category": "carry",
+    "in": "camera × depth × table",
+    "out": "table",
+    "path": "docs/ops/camview/carry/view_carry_to_image.md"
+   }
+  ],
+  "view_carry_to_points": [
+   {
+    "op": "view_carry_to_points",
+    "dim": "camview",
+    "category": "carry",
+    "in": "table × points",
+    "out": "table",
+    "path": "docs/ops/camview/carry/view_carry_to_points.md"
+   }
+  ],
+  "view_points_to_pixels": [
+   {
+    "op": "view_points_to_pixels",
+    "dim": "camview",
+    "category": "to_picture",
+    "in": "camera × points",
+    "out": "table",
+    "path": "docs/ops/camview/to_picture/view_points_to_pixels.md"
+   }
+  ],
+  "view_render": [
+   {
+    "op": "view_render",
+    "dim": "camview",
+    "category": "to_picture",
+    "in": "camera × mesh",
+    "out": "table",
+    "path": "docs/ops/camview/to_picture/view_render.md"
+   }
+  ],
+  "view_visible_points": [
+   {
+    "op": "view_visible_points",
+    "dim": "camview",
+    "category": "to_picture",
+    "in": "camera × points × depth",
+    "out": "table",
+    "path": "docs/ops/camview/to_picture/view_visible_points.md"
+   }
+  ],
+  "view_visible_share": [
+   {
+    "op": "view_visible_share",
+    "dim": "camview",
+    "category": "to_picture",
+    "in": "camera × mesh",
+    "out": "table",
+    "path": "docs/ops/camview/to_picture/view_visible_share.md"
+   }
+  ],
+  "view_box_to_floor": [
+   {
+    "op": "view_box_to_floor",
+    "dim": "camview",
+    "category": "to_space",
+    "in": "camera × matrix",
+    "out": "table",
+    "path": "docs/ops/camview/to_space/view_box_to_floor.md"
+   }
+  ],
+  "view_pixels_to_points": [
+   {
+    "op": "view_pixels_to_points",
+    "dim": "camview",
+    "category": "to_space",
+    "in": "camera × keypoints × depth",
+    "out": "table",
+    "path": "docs/ops/camview/to_space/view_pixels_to_points.md"
+   }
+  ],
+  "view_pixels_to_rays": [
+   {
+    "op": "view_pixels_to_rays",
+    "dim": "camview",
+    "category": "to_space",
+    "in": "camera × keypoints",
+    "out": "table",
+    "path": "docs/ops/camview/to_space/view_pixels_to_rays.md"
+   }
+  ],
+  "view_point_uncertainty": [
+   {
+    "op": "view_point_uncertainty",
+    "dim": "camview",
+    "category": "to_space",
+    "in": "camera × keypoints",
+    "out": "table",
+    "path": "docs/ops/camview/to_space/view_point_uncertainty.md"
+   }
+  ],
+  "view_ray_hits": [
+   {
+    "op": "view_ray_hits",
+    "dim": "camview",
+    "category": "to_space",
+    "in": "camera × keypoints × mesh",
+    "out": "table",
+    "path": "docs/ops/camview/to_space/view_ray_hits.md"
+   }
+  ],
+  "view_region_to_points": [
+   {
+    "op": "view_region_to_points",
+    "dim": "camview",
+    "category": "to_space",
+    "in": "camera × depth",
+    "out": "table",
+    "path": "docs/ops/camview/to_space/view_region_to_points.md"
    }
   ],
   "radial_reach_filter": [
@@ -38828,6 +39234,76 @@
     "path": "docs/ops/piv/visualise/piv_streamlines.md"
    }
   ],
+  "plane_frame": [
+   {
+    "op": "plane_frame",
+    "dim": "planeconv",
+    "category": "frame",
+    "in": "points",
+    "out": "table",
+    "path": "docs/ops/planeconv/frame/plane_frame.md"
+   }
+  ],
+  "plane_points_to_xy": [
+   {
+    "op": "plane_points_to_xy",
+    "dim": "planeconv",
+    "category": "frame",
+    "in": "table × points",
+    "out": "table",
+    "path": "docs/ops/planeconv/frame/plane_points_to_xy.md"
+   }
+  ],
+  "plane_xy_to_points": [
+   {
+    "op": "plane_xy_to_points",
+    "dim": "planeconv",
+    "category": "frame",
+    "in": "table × matrix",
+    "out": "points",
+    "path": "docs/ops/planeconv/frame/plane_xy_to_points.md"
+   }
+  ],
+  "plane_points_to_polygon": [
+   {
+    "op": "plane_points_to_polygon",
+    "dim": "planeconv",
+    "category": "outline",
+    "in": "matrix",
+    "out": "table",
+    "path": "docs/ops/planeconv/outline/plane_points_to_polygon.md"
+   }
+  ],
+  "plane_polygon_to_points": [
+   {
+    "op": "plane_polygon_to_points",
+    "dim": "planeconv",
+    "category": "outline",
+    "in": "table × table",
+    "out": "table",
+    "path": "docs/ops/planeconv/outline/plane_polygon_to_points.md"
+   }
+  ],
+  "plane_polygon_to_region": [
+   {
+    "op": "plane_polygon_to_region",
+    "dim": "planeconv",
+    "category": "outline",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/planeconv/outline/plane_polygon_to_region.md"
+   }
+  ],
+  "plane_region_to_polygon": [
+   {
+    "op": "plane_region_to_polygon",
+    "dim": "planeconv",
+    "category": "outline",
+    "in": "mask",
+    "out": "table",
+    "path": "docs/ops/planeconv/outline/plane_region_to_polygon.md"
+   }
+  ],
   "read_3mf": [
    {
     "op": "read_3mf",
@@ -40904,6 +41380,86 @@
     "path": "docs/ops/shape2d/descriptor/reconstruct.md"
    }
   ],
+  "group_assign": [
+   {
+    "op": "group_assign",
+    "dim": "shape2d",
+    "category": "group",
+    "in": "table × table",
+    "out": "table",
+    "path": "docs/ops/shape2d/group/group_assign.md"
+   }
+  ],
+  "group_count": [
+   {
+    "op": "group_count",
+    "dim": "shape2d",
+    "category": "group",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/shape2d/group/group_count.md"
+   }
+  ],
+  "group_density": [
+   {
+    "op": "group_density",
+    "dim": "shape2d",
+    "category": "group",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/shape2d/group/group_density.md"
+   }
+  ],
+  "group_kmeans": [
+   {
+    "op": "group_kmeans",
+    "dim": "shape2d",
+    "category": "group",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/shape2d/group/group_kmeans.md"
+   }
+  ],
+  "group_label_convert": [
+   {
+    "op": "group_label_convert",
+    "dim": "shape2d",
+    "category": "group",
+    "in": "labels",
+    "out": "labels",
+    "path": "docs/ops/shape2d/group/group_label_convert.md"
+   }
+  ],
+  "group_labelimage": [
+   {
+    "op": "group_labelimage",
+    "dim": "shape2d",
+    "category": "group",
+    "in": "labels2d × labels",
+    "out": "labels2d",
+    "path": "docs/ops/shape2d/group/group_labelimage.md"
+   }
+  ],
+  "group_mixture": [
+   {
+    "op": "group_mixture",
+    "dim": "shape2d",
+    "category": "group",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/shape2d/group/group_mixture.md"
+   }
+  ],
+  "group_pixels": [
+   {
+    "op": "group_pixels",
+    "dim": "shape2d",
+    "category": "group",
+    "in": "rgbimage",
+    "out": "labels2d",
+    "path": "docs/ops/shape2d/group/group_pixels.md"
+   }
+  ],
   "add_frame_corners": [
    {
     "op": "add_frame_corners",
@@ -41032,6 +41588,66 @@
     "in": "shapetable",
     "out": "text",
     "path": "docs/ops/shape2d/recognition/shapes_text.md"
+   }
+  ],
+  "contour_features": [
+   {
+    "op": "contour_features",
+    "dim": "shape2d",
+    "category": "select",
+    "in": "contour",
+    "out": "table",
+    "path": "docs/ops/shape2d/select/contour_features.md"
+   }
+  ],
+  "contour_select": [
+   {
+    "op": "contour_select",
+    "dim": "shape2d",
+    "category": "select",
+    "in": "contour",
+    "out": "contour",
+    "path": "docs/ops/shape2d/select/contour_select.md"
+   }
+  ],
+  "line_features": [
+   {
+    "op": "line_features",
+    "dim": "shape2d",
+    "category": "select",
+    "in": "matrix",
+    "out": "table",
+    "path": "docs/ops/shape2d/select/line_features.md"
+   }
+  ],
+  "line_parallel_pairs": [
+   {
+    "op": "line_parallel_pairs",
+    "dim": "shape2d",
+    "category": "select",
+    "in": "matrix",
+    "out": "table",
+    "path": "docs/ops/shape2d/select/line_parallel_pairs.md"
+   }
+  ],
+  "line_select": [
+   {
+    "op": "line_select",
+    "dim": "shape2d",
+    "category": "select",
+    "in": "matrix",
+    "out": "table",
+    "path": "docs/ops/shape2d/select/line_select.md"
+   }
+  ],
+  "select_rows": [
+   {
+    "op": "select_rows",
+    "dim": "shape2d",
+    "category": "select",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/shape2d/select/select_rows.md"
    }
   ],
   "signed_surface_distance": [
@@ -41290,6 +41906,56 @@
     "in": "calresult",
     "out": "table",
     "path": "docs/ops/simcal/report/simcal_report.md"
+   }
+  ],
+  "mesh_cut_by_plane": [
+   {
+    "op": "mesh_cut_by_plane",
+    "dim": "solidconv",
+    "category": "section",
+    "in": "mesh × table",
+    "out": "table",
+    "path": "docs/ops/solidconv/section/mesh_cut_by_plane.md"
+   }
+  ],
+  "mesh_shadow_region": [
+   {
+    "op": "mesh_shadow_region",
+    "dim": "solidconv",
+    "category": "section",
+    "in": "mesh × table × scalar",
+    "out": "table",
+    "path": "docs/ops/solidconv/section/mesh_shadow_region.md"
+   }
+  ],
+  "mesh_extrude_polygon": [
+   {
+    "op": "mesh_extrude_polygon",
+    "dim": "solidconv",
+    "category": "solid",
+    "in": "table × scalar",
+    "out": "mesh",
+    "path": "docs/ops/solidconv/solid/mesh_extrude_polygon.md"
+   }
+  ],
+  "mesh_from_shape": [
+   {
+    "op": "mesh_from_shape",
+    "dim": "solidconv",
+    "category": "solid",
+    "in": "table",
+    "out": "mesh",
+    "path": "docs/ops/solidconv/solid/mesh_from_shape.md"
+   }
+  ],
+  "mesh_revolve_polygon": [
+   {
+    "op": "mesh_revolve_polygon",
+    "dim": "solidconv",
+    "category": "solid",
+    "in": "table",
+    "out": "mesh",
+    "path": "docs/ops/solidconv/solid/mesh_revolve_polygon.md"
    }
   ],
   "anomaly_image_auroc": [

@@ -1,0 +1,25 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">mesh_extrude_polygon — SOLIDCONV <code style="color:#22d3bf">solid</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table × scalar</code> → <code style="color:#22d3bf">mesh</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.mesh_extrude_polygon(polygon, height, frame=None, *, base=0.0)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import solidconv; solidconv.mesh_extrude_polygon(polygon, height, frame=None, *, base=0.0)</code>, registry से लेना हो तो <code style="color:#22d3bf">opssolidconv.get(&quot;mesh_extrude_polygon&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>छेद सहित polygon को मोटाई देकर बंद mesh बनाता है (extrusion)।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p><code style="color:#22d3bf">polygon</code>: <code style="color:#22d3bf">planeconv</code> の多角形(dict、(N,2)、輪の list)。印の無い輪は、入れ子の深さで外と穴に分ける。<code style="color:#22d3bf">height</code>: 厚み。平面の法線の側へ <code style="color:#22d3bf">base</code> から <code style="color:#22d3bf">base + height</code> まで。負なら反対側へ。<code style="color:#22d3bf">frame</code>: 平面の系(<code style="color:#22d3bf">planeconv.plane_frame</code>)。None なら世界の x-y 平面で、z へ押し出す。</p>
+<p>領域からは <code style="color:#22d3bf">planeconv.plane_region_to_polygon</code> を通す。</p>
+<p>返り値 <code style="color:#22d3bf">(V, F)</code>: 前半の N 点が底、後半の N 点が上(多角形の点の順。同じ点の繰り返しは 1 つにし、輪どうしが点で触れ合う時はその点で輪をつなぎ直すので、順が変わる)。面は、底、上、側面の順。閉じていて(どの辺もちょうど 2 枚)、体積は丸めの範囲で <b>多角形の面積 × 厚み</b>。平らな面の三角形は細長い物が混ざる(形は正しい)。</p>
+<p>点が多いと遅い: 縁の点が 4 千で 0.4 秒、4 万で 27 秒。輪が交わる、重なる、<code style="color:#22d3bf">hole</code> の印が入れ子と合わない時は <code style="color:#22d3bf">ValueError</code>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• (अभी कुछ नहीं)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">mesh</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opsolidconv:mesh_cut_by_plane">mesh_cut_by_plane</a> · <a style="color:#22d3bf" href="opsolidconv:mesh_shadow_region">mesh_shadow_region</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">solid</code>)</h3>
+<p><a style="color:#22d3bf" href="opsolidconv:mesh_revolve_polygon">mesh_revolve_polygon</a> · <a style="color:#22d3bf" href="opsolidconv:mesh_from_shape">mesh_from_shape</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: solidconv.py — SOLIDCONV operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

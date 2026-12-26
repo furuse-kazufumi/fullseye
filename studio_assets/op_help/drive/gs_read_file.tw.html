@@ -5,6 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>讀取 3D Gaussian Splatting 檔案，回傳高斯的中心、顏色、不透明度、尺度與朝向。</p>
+<p>若要保留高階顏色與其他欄位並進行選擇和寫出,請用 <code style="color:#22d3bf">gs_read</code> / <code style="color:#22d3bf">gs_select</code> / <code style="color:#22d3bf">gs_write</code>。</p>
 <p>支援:<b>INRIA 格式的 .ply</b>(x, y, z, f_dc_0..2, opacity(logit), scale_0..2(log), rot_0..3(wxyz)。<code style="color:#22d3bf">gsplat_train_native</code> 的輸出也是這種)與 <b>.splat</b>(每個 32 位元組:位置 3×f32、大小 3×f32、RGBA 4×u8、旋轉 4×u8(wxyz、(q·128)+128))。</p>
 <p>Args:</p>
 <p>path: 檔案。</p>

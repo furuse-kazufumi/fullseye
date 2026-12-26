@@ -876,8 +876,8 @@
       "family": "videostream",
       "query": "固定カメラの映像から背景を差し引いて動く物体だけ取り出したい。照明のちらつきも抑えたい",
       "top_3": [
-        "Inspect — moving object mask in a flickering video (deflicker + background model)",
         "FA — scratch on hairline metal",
+        "Inspect — moving object mask in a flickering video (deflicker + background model)",
         "Preprocess — subtract a background frame, then measure the part area"
       ],
       "family_hit": true,
@@ -964,9 +964,9 @@
     },
     {
       "source": "docs/**/*.md",
-      "found": 4490,
+      "found": 4562,
       "included": 0,
-      "excluded": 4490,
+      "excluded": 4562,
       "reason": "Documentation contains prose and snippets, not a statically unambiguous inventory of MCP stages."
     }
   ]

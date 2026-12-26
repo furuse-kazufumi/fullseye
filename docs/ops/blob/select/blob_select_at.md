@@ -69,7 +69,7 @@ pixel and cannot show objects that overlap: for those give a list of masks to :f
 
 ## 同カテゴリ(`select`)
 
-[blob_select](blob_select.md) · [blob_select_largest](blob_select_largest.md) · [region_select_at](region_select_at.md) · [blob_select_in](blob_select_in.md) · [region_select_in](region_select_in.md)
+[blob_select](blob_select.md) · [blob_select_largest](blob_select_largest.md) · [region_select_at](region_select_at.md) · [blob_select_in](blob_select_in.md) · [region_select_in](region_select_in.md) · [object_select](object_select.md) · [object_suggest](object_suggest.md)
 
 ---
 *Provenance: blob2d.py — BLOB operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

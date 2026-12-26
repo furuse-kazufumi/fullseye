@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">view_visible_share — CAMVIEW <code style="color:#22d3bf">to_picture</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">camera × mesh</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.view_visible_share(cam, objects) -&gt; &#x27;dict&#x27;</code>(要直接调用实现,<code style="color:#22d3bf">import camview; camview.view_visible_share(cam, objects) -&gt; &#x27;dict&#x27;</code>;从台账取用则 <code style="color:#22d3bf">opscamview.get(&quot;view_visible_share&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>对每个物体给出可见、被遮挡、画面外的比例,以及被什么遮挡。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p><code style="color:#22d3bf">objects</code> は <code style="color:#22d3bf">view_render</code> と同じ。物を 1 つだけで描いた時の画素(画面の外まで広げて数える)を全体とし、それを見えている・他の物に隠れている・画面の外、の 3 つに分ける。画素で数えるので「カメラから見た面積」の割合で、裏側の面は数えない。</p>
+<p>返り値: <code style="color:#22d3bf">objects</code> = dict の list(渡した順): <code style="color:#22d3bf">id</code>・<code style="color:#22d3bf">kind</code>・<code style="color:#22d3bf">name</code>・<code style="color:#22d3bf">visible</code>・<code style="color:#22d3bf">hidden</code>・<code style="color:#22d3bf">outside</code>・<code style="color:#22d3bf">total</code> (画素数)・<code style="color:#22d3bf">share</code> = visible / total(分からない時は NaN)・<code style="color:#22d3bf">hidden_by</code>({隠している物の番号: 画素数})・<code style="color:#22d3bf">state</code>・ <code style="color:#22d3bf">reason</code>。<code style="color:#22d3bf">state</code>: <code style="color:#22d3bf">&quot;visible&quot;</code>(全部)/ <code style="color:#22d3bf">&quot;partly hidden&quot;</code> / <code style="color:#22d3bf">&quot;cut by the picture edge&quot;</code> / <code style="color:#22d3bf">&quot;partly hidden and cut by the picture edge&quot;</code> / <code style="color:#22d3bf">&quot;hidden&quot;</code> / <code style="color:#22d3bf">&quot;outside the picture&quot;</code> / <code style="color:#22d3bf">&quot;behind the camera&quot;</code> / <code style="color:#22d3bf">&quot;too small&quot;</code>(1 画素にも当たらない)。ほかに <code style="color:#22d3bf">view</code>(全部を描いた <code style="color:#22d3bf">view_render</code> の返り値)。</p>
+<p><code style="color:#22d3bf">share</code> が NaN になる時: 限りない平面、3DGS、カメラの面をまたぐ物・ゆがみの式の外まで広がる物・画面の 3 倍より大きくはみ出す物(全体の画素数が決まらない)。<code style="color:#22d3bf">visible</code> と <code style="color:#22d3bf">hidden</code> はその時も正しい。3DGS は <code style="color:#22d3bf">visible</code> だけで、他は -1。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• (暂无)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">table</code> 作为输入)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">to_picture</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_points_to_pixels">view_points_to_pixels</a> · <a style="color:#22d3bf" href="opcamview:view_render">view_render</a> · <a style="color:#22d3bf" href="opcamview:view_visible_points">view_visible_points</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

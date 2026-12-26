@@ -1,0 +1,51 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">select_rows — SHAPE2D <code style="color:#22d3bf">select</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.select_rows(table: &#x27;Mapping[str, Sequence]&#x27;, condition: &#x27;Any&#x27;, *, missing: &#x27;str&#x27; = &#x27;drop&#x27;, periods: &#x27;Optional[Mapping[str, float]]&#x27; = None) -&gt; &#x27;Selection&#x27;</code>(要直接调用实现,<code style="color:#22d3bf">import selectcond; selectcond.select_rows(table: &#x27;Mapping[str, Sequence]&#x27;, condition: &#x27;Any&#x27;, *, missing: &#x27;str&#x27; = &#x27;drop&#x27;, periods: &#x27;Optional[Mapping[str, float]]&#x27; = None) -&gt; &#x27;Selection&#x27;</code>;从台账取用则 <code style="color:#22d3bf">opsshape2d.get(&quot;select_rows&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>经台账调用的返回值</b>: <code style="color:#22d3bf">fullseye.ledger.select_rows(...)</code> 只返回<b>声明的 out 类型 <code style="color:#22d3bf">table</code> 的值</b>(底层函数还会返回辅助信息)。需要被丢弃的部分时,使用 <code style="color:#22d3bf">fullseye.ledger.select_rows.raw(...)</code>,或直接调用 <code style="color:#22d3bf">selectcond.select_rows</code>。</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>返回表中哪些行满足条件，以及其余的行为什么不满足。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>table : mapping</p>
+<p>Feature name → one value per row (a list or a 1-D array of numbers, yes/no or text). Only the columns that</p>
+<p>the condition names are read; all of those must have the same length.</p>
+<p>condition : str, Condition or mapping</p>
+<p>For example <code style="color:#22d3bf">&quot;area &gt; 200 and circularity &gt; 0.8&quot;</code>; the whole language is described at the top of this</p>
+<p>module. A mapping name → <code style="color:#22d3bf">(low, high)</code> asks for every one of the ranges. An unknown name is refused</p>
+<p>with the closest names.</p>
+<p>missing : str</p>
+<p>A row whose answer hangs on a missing value (<code style="color:#22d3bf">nan</code>, <code style="color:#22d3bf">None</code>, masked): <code style="color:#22d3bf">&quot;drop&quot;</code> (default) drops it,</p>
+<p><code style="color:#22d3bf">&quot;keep&quot;</code> keeps it, <code style="color:#22d3bf">&quot;error&quot;</code> refuses the call. In every case <code style="color:#22d3bf">missing</code> of the result lists it.</p>
+<p>periods : mapping, optional</p>
+<p>Name → period of a circular value, e.g. <code style="color:#22d3bf">{&quot;angle&quot;: 180}</code>. Ranges, <code style="color:#22d3bf">near</code>, <code style="color:#22d3bf">like</code> and <code style="color:#22d3bf">nearest</code> then</p>
+<p>go round: <code style="color:#22d3bf">angle in [170, 10]</code> is the 20 degrees around 0. <code style="color:#22d3bf">&lt;</code> and <code style="color:#22d3bf">&gt;</code> stay plain comparisons.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>Selection</p>
+<p><code style="color:#22d3bf">kept</code>, <code style="color:#22d3bf">dropped</code> and <code style="color:#22d3bf">missing</code> (row numbers of the input), <code style="color:#22d3bf">keep</code> (yes/no per row), <code style="color:#22d3bf">checks</code> (the</p>
+<p>answers per comparison), <code style="color:#22d3bf">dropped_share</code>, <code style="color:#22d3bf">notes</code> (what could not be judged) and <code style="color:#22d3bf">reasons()</code> (texts,</p>
+<p>made when asked for). Through <code style="color:#22d3bf">fullseye.ledger.select_rows</code>: the plain dict of <code style="color:#22d3bf">Selection.to_dict</code></p>
+<p>(there the undecided rows are under <code style="color:#22d3bf">undecided</code>).</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; t = {&quot;area&quot;: [120, 300, 250, 900], &quot;circularity&quot;: [0.9, 0.85, 0.4, None]}</p>
+<p>&gt;&gt;&gt; r = select_rows(t, &quot;area &gt; 200 and circularity &gt; 0.8&quot;)</p>
+<p>&gt;&gt;&gt; r.kept.tolist(), r.dropped.tolist(), r.missing.tolist()</p>
+<p>([1], [0, 2, 3], [3])</p>
+<p>&gt;&gt;&gt; r.reasons()[1]</p>
+<p>&#x27;circularity = 0.4 (asked: circularity &gt; 0.8)&#x27;</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d 族使用指南</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:select_contours_and_lines">select_contours_and_lines</a> — <code style="color:#22d3bf">py -3.11 examples/select_contours_and_lines.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">table</code> 作为输入)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:from_xld">from_xld</a> · <a style="color:#22d3bf" href="opshape2d:group_kmeans">group_kmeans</a> · <a style="color:#22d3bf" href="opshape2d:group_density">group_density</a> · <a style="color:#22d3bf" href="opshape2d:group_mixture">group_mixture</a> · <a style="color:#22d3bf" href="opshape2d:group_count">group_count</a> · <a style="color:#22d3bf" href="opshape2d:group_assign">group_assign</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">select</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:contour_features">contour_features</a> · <a style="color:#22d3bf" href="opshape2d:contour_select">contour_select</a> · <a style="color:#22d3bf" href="opshape2d:line_features">line_features</a> · <a style="color:#22d3bf" href="opshape2d:line_select">line_select</a> · <a style="color:#22d3bf" href="opshape2d:line_parallel_pairs">line_parallel_pairs</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: selectcond.py — SHAPE2D 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

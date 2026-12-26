@@ -1,0 +1,59 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">object_table — BLOB <code style="color:#22d3bf">measure</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">labels2d</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.object_table(regions: &#x27;Any&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, only: &#x27;Any&#x27; = None, sort: &#x27;str | None&#x27; = None, pattern: &#x27;Any&#x27; = None) -&gt; &#x27;dict&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import objtable; objtable.object_table(regions: &#x27;Any&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, only: &#x27;Any&#x27; = None, sort: &#x27;str | None&#x27; = None, pattern: &#x27;Any&#x27; = None) -&gt; &#x27;dict&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">opsblob.get(&quot;object_table&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>चित्र या volume के हर region को मापता है: हर पंक्ति में एक region, हर स्तंभ में एक मद, क्षेत्रफल से texture तक।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>Region features as in HALCON&#x27;s <code style="color:#22d3bf">region_features</code> and scikit-image&#x27;s <code style="color:#22d3bf">regionprops</code>, for all regions at once.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>regions : array_like</p>
+<p>A label image (2-D whole numbers, 0 = background), a label volume (3-D), or regions that may overlap: a list of masks,</p>
+<p>an <code style="color:#22d3bf">(N, H, W)</code> bool array or a <code style="color:#22d3bf">realrun.RunFamily</code>. The number of a region is its label, or its place in the list from 1.</p>
+<p>image : ndarray, optional</p>
+<p>The picture itself, grey or <code style="color:#22d3bf">(H, W, 3)</code>, for the groups <code style="color:#22d3bf">gray</code>, <code style="color:#22d3bf">color</code> and <code style="color:#22d3bf">texture</code>.</p>
+<p>features : str or list, optional</p>
+<p>Groups and single items, for example <code style="color:#22d3bf">&quot;basic gray circularity&quot;</code>. Groups: <code style="color:#22d3bf">basic</code>, <code style="color:#22d3bf">shape</code>, <code style="color:#22d3bf">moments</code>, <code style="color:#22d3bf">gray</code>,</p>
+<p><code style="color:#22d3bf">color</code>, <code style="color:#22d3bf">texture</code>, <code style="color:#22d3bf">pattern</code>; <code style="color:#22d3bf">&quot;all&quot;</code> takes all that is possible. Default <code style="color:#22d3bf">basic</code> and <code style="color:#22d3bf">shape</code>. Only what is asked</p>
+<p>for is computed. <code style="color:#22d3bf">object_items</code> explains each item.</p>
+<p>spacing : float or tuple, optional</p>
+<p>Size of a pixel, or <code style="color:#22d3bf">(z, y, x)</code> of a voxel, e.g. in mm. Lengths, areas and volumes are then in this unit; places stay in</p>
+<p>pixels. Without it everything is in pixels, and <code style="color:#22d3bf">notes</code> says so.</p>
+<p>only : int or list, optional</p>
+<p>Measure these numbers only, for example <code style="color:#22d3bf">chosen</code> of <code style="color:#22d3bf">blob_select_at</code>.</p>
+<p>sort : str, optional</p>
+<p>Order of the rows: <code style="color:#22d3bf">&quot;area&quot;</code> rising, <code style="color:#22d3bf">&quot;-area&quot;</code> falling. Default by number.</p>
+<p>pattern : ndarray, optional</p>
+<p>A sample region (mask of the same size) for the group <code style="color:#22d3bf">pattern</code>: distance, overlap, does it fit in.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">label</code> and one array per item, all of length <code style="color:#22d3bf">n</code>; <code style="color:#22d3bf">columns</code> (their order), <code style="color:#22d3bf">units</code>, <code style="color:#22d3bf">spacing</code>, <code style="color:#22d3bf">notes</code> and</p>
+<p><code style="color:#22d3bf">missing</code>: for each item with values that a region cannot have (<code style="color:#22d3bf">nan</code> in the column) the reason and the numbers.</p>
+<p>Empty input (<code style="color:#22d3bf">regions</code> with 0 regions) returns <code style="color:#22d3bf">n = 0</code> and empty columns (reason: there is nothing to measure).</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
+<p>A million regions of one pixel are measured in about a second (<code style="color:#22d3bf">basic</code>). Items that go region by region (<code style="color:#22d3bf">inner_width</code>, <code style="color:#22d3bf">inner_height</code>, <code style="color:#22d3bf">thickness_mean</code>, <code style="color:#22d3bf">thickness_max</code>, <code style="color:#22d3bf">pattern_fits</code>, <code style="color:#22d3bf">pattern_covers</code>) are only computed when they are named, and a warning tells the time beforehand when it is more than ten seconds.</p>
+<p><code style="color:#22d3bf">circularity</code> is <code style="color:#22d3bf">4 pi area / perimeter**2</code> as in <code style="color:#22d3bf">blob_features</code>. HALCON&#x27;s quantity of that name is <code style="color:#22d3bf">circularity_farthest</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import numpy as np</p>
+<p>&gt;&gt;&gt; lab = np.zeros((40, 60), np.int32); lab[5:25, 5:15] = 1; lab[30, 30] = 2</p>
+<p>&gt;&gt;&gt; t = object_table(lab, features=&quot;area height circularity&quot;)</p>
+<p>&gt;&gt;&gt; t[&quot;area&quot;].tolist(), t[&quot;height&quot;].tolist()</p>
+<p>([200.0, 1.0], [20.0, 1.0])</p>
+<p>&gt;&gt;&gt; t[&quot;missing&quot;][&quot;circularity&quot;][0][&quot;labels&quot;].tolist()</p>
+<p>[2]</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">blob_analysis family guide</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:object_table_select">object_table_select</a> — <code style="color:#22d3bf">py -3.11 examples/object_table_select.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">measure</code>)</h3>
+<p><a style="color:#22d3bf" href="opblob:blob_features">blob_features</a> · <a style="color:#22d3bf" href="opblob:object_items">object_items</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: objtable.py — BLOB operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

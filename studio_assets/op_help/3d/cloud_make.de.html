@@ -1,0 +1,45 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cloud_make — 3D <code style="color:#22d3bf">cloud</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">points</code> → <code style="color:#22d3bf">cloud</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cloud_make(points: &#x27;Any&#x27;, *, normals: &#x27;Any&#x27; = None, colors: &#x27;Any&#x27; = None, attributes: &#x27;Optional[Mapping[str, Any]]&#x27; = None, pose: &#x27;Optional[Mapping[str, Any]]&#x27; = None, unit: &#x27;Optional[str]&#x27; = None) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import cloudio; cloudio.cloud_make(points: &#x27;Any&#x27;, *, normals: &#x27;Any&#x27; = None, colors: &#x27;Any&#x27; = None, attributes: &#x27;Optional[Mapping[str, Any]]&#x27; = None, pose: &#x27;Optional[Mapping[str, Any]]&#x27; = None, unit: &#x27;Optional[str]&#x27; = None) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">ops3d.get(&quot;cloud_make&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Fasst Koordinaten, Normalen, Farben und beliebig benannte Werte je Punkt zu einer Punktwolke zusammen.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>points : array (N, 3) or dict or tuple</p>
+<p>Coordinates x, y, z; or what another function returned: a cloud, <code style="color:#22d3bf">mesh_read_ply</code> (<code style="color:#22d3bf">vertices</code>), <code style="color:#22d3bf">e57_read</code>,</p>
+<p><code style="color:#22d3bf">prepare_object_model_3d</code>, or the pair <code style="color:#22d3bf">(points, attributes)</code> of <code style="color:#22d3bf">read_las</code> / <code style="color:#22d3bf">read_pcd</code>. The arguments</p>
+<p>below are then added to it. Faces are not carried; <code style="color:#22d3bf">notes</code> says how many there were.</p>
+<p>normals : array (N, 3), optional</p>
+<p>Surface direction at each point, kept as given.</p>
+<p>colors : array (N, 3), optional</p>
+<p>Red, green, blue in 0..1, or whole numbers of 8 or 16 bits (kept as a share of 255 or 65535).</p>
+<p>attributes : dict, optional</p>
+<p>Name → one value per point, for example <code style="color:#22d3bf">{&quot;label&quot;: labels, &quot;intensity&quot;: i}</code>.</p>
+<p>pose : dict, optional</p>
+<p><code style="color:#22d3bf">{&quot;rotation&quot;: (3, 3), &quot;translation&quot;: (3,)}</code>. It is carried along; the coordinates are not moved.</p>
+<p>unit : str, optional</p>
+<p>Unit of the coordinates, such as <code style="color:#22d3bf">&quot;mm&quot;</code>. It is never guessed.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p>The cloud: <code style="color:#22d3bf">points</code>, <code style="color:#22d3bf">attributes</code> and those of <code style="color:#22d3bf">normals</code>, <code style="color:#22d3bf">colors</code>, <code style="color:#22d3bf">index</code>, <code style="color:#22d3bf">pose</code>, <code style="color:#22d3bf">unit</code>,</p>
+<p><code style="color:#22d3bf">notes</code> that there are. An empty input (<code style="color:#22d3bf">points</code> with no rows) returns an empty cloud (reason: a view</p>
+<p>without any point is an ordinary case).</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; c = cloud_make([(0, 0, 0), (1, 0, 0)], attributes={&quot;label&quot;: [3, 4]}, unit=&quot;mm&quot;)</p>
+<p>&gt;&gt;&gt; sorted(c), c[&quot;attributes&quot;][&quot;label&quot;].tolist()</p>
+<p>([&#x27;attributes&#x27;, &#x27;points&#x27;, &#x27;unit&#x27;], [3, 4])</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:merge_scans_and_find_dent">merge_scans_and_find_dent</a> — <code style="color:#22d3bf">py -3.11 examples_3d/merge_scans_and_find_dent.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:select_points_by_condition">select_points_by_condition</a> — <code style="color:#22d3bf">py -3.11 examples_3d/select_points_by_condition.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">cloud</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_merge">cloud_merge</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a> · <a style="color:#22d3bf" href="op3d:cloud_remove_outliers">cloud_remove_outliers</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">cloud</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_merge">cloud_merge</a> · <a style="color:#22d3bf" href="op3d:cloud_read">cloud_read</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a> · <a style="color:#22d3bf" href="op3d:cloud_remove_outliers">cloud_remove_outliers</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: cloudio.py — 3D Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

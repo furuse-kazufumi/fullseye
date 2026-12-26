@@ -1,0 +1,46 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cloud_select_groups — 3D <code style="color:#22d3bf">cloud</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">cloud</code> → <code style="color:#22d3bf">cloud</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cloud_select_groups(cloud: &#x27;Any&#x27;, condition: &#x27;Any&#x27; = None, *, group: &#x27;str&#x27; = &#x27;label&#x27;, none: &#x27;Optional[int]&#x27; = None, at: &#x27;Any&#x27; = None, missing: &#x27;str&#x27; = &#x27;drop&#x27;) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import cloudsel; cloudsel.cloud_select_groups(cloud: &#x27;Any&#x27;, condition: &#x27;Any&#x27; = None, *, group: &#x27;str&#x27; = &#x27;label&#x27;, none: &#x27;Optional[int]&#x27; = None, at: &#x27;Any&#x27; = None, missing: &#x27;str&#x27; = &#x27;drop&#x27;) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">ops3d.get(&quot;cloud_select_groups&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Wählt ganze Gruppen (Cluster) einer Punktwolke durch eine Bedingung oder die Gruppen an gegebenen Orten aus.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>cloud : dict</p>
+<p>A cloud with an attribute that holds the group of each point, as for <code style="color:#22d3bf">cloud_groups</code>.</p>
+<p>condition : str, optional</p>
+<p>A condition on the names of <code style="color:#22d3bf">GROUP_ITEMS</code> and on <code style="color:#22d3bf">mean_&lt;attribute&gt;</code>: <code style="color:#22d3bf">&quot;points &gt; 100 and planarity &gt; 0.9&quot;</code>, <code style="color:#22d3bf">&quot;top(points, 3)&quot;</code> (the three largest), <code style="color:#22d3bf">&quot;like(7, 20%, length, breadth)&quot;</code> (as long and broad as group</p>
+<p>7). Numbers in <code style="color:#22d3bf">like</code> and <code style="color:#22d3bf">nearest</code> are numbers of groups.</p>
+<p>group : str</p>
+<p>The attribute with the groups.</p>
+<p>none : int, optional</p>
+<p>Which number means &quot;in no group&quot;, <code style="color:#22d3bf">0</code> or <code style="color:#22d3bf">-1</code>, as in <code style="color:#22d3bf">cloud_groups</code>.</p>
+<p>at : (x, y, z) or array (M, 3), optional</p>
+<p>The groups of the points nearest to these places (a click). Together with <code style="color:#22d3bf">condition</code> both must hold.</p>
+<p>missing : str</p>
+<p>For a group without a value that the condition needs, as in <code style="color:#22d3bf">cloud_select</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p>The cloud of all points in the selected groups; their numbers do not change. <code style="color:#22d3bf">groups</code> holds the selected</p>
+<p>ones, <code style="color:#22d3bf">dropped_groups</code> the others with a text for each in <code style="color:#22d3bf">reasons</code>; <code style="color:#22d3bf">index</code>, <code style="color:#22d3bf">keep</code>, <code style="color:#22d3bf">dropped</code>,</p>
+<p><code style="color:#22d3bf">undecided</code> and <code style="color:#22d3bf">dropped_share</code> are about the points, as in <code style="color:#22d3bf">cloud_select</code>. Points in no group are</p>
+<p>dropped and counted in <code style="color:#22d3bf">notes</code>.</p>
+<p>A cloud with no points gives an empty selection (reason: a selection may be empty).</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; c = {&quot;points&quot;: [(0, 0, 0), (4, 0, 0), (9, 9, 9), (5, 5, 5)], &quot;attributes&quot;: {&quot;label&quot;: [7, 7, 3, -1]}}</p>
+<p>&gt;&gt;&gt; r = cloud_select_groups(c, &quot;points &gt; 1&quot;)</p>
+<p>&gt;&gt;&gt; r[&quot;groups&quot;].tolist(), r[&quot;index&quot;].tolist(), r[&quot;reasons&quot;]</p>
+<p>([7], [0, 1], [&#x27;points = 1 (asked: points &gt; 1)&#x27;])</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:select_points_by_condition">select_points_by_condition</a> — <code style="color:#22d3bf">py -3.11 examples_3d/select_points_by_condition.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">cloud</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_merge">cloud_merge</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a> · <a style="color:#22d3bf" href="op3d:cloud_remove_outliers">cloud_remove_outliers</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">cloud</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:cloud_make">cloud_make</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_merge">cloud_merge</a> · <a style="color:#22d3bf" href="op3d:cloud_read">cloud_read</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: cloudsel.py — 3D Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

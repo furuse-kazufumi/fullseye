@@ -1,0 +1,33 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">gs_to_cloud — 3D <code style="color:#22d3bf">cloud</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">cloud</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.gs_to_cloud(gs: &#x27;Mapping[str, Any]&#x27;) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import gssel; gssel.gs_to_cloud(gs: &#x27;Mapping[str, Any]&#x27;) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">ops3d.get(&quot;gs_to_cloud&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>The centres of Gaussians as a point cloud with base colour, normal, opacity and sizes.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>gs : dict</p>
+<p>From <code style="color:#22d3bf">gs_read</code>, <code style="color:#22d3bf">gs_read_file</code> or <code style="color:#22d3bf">gs_from_world</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p>A cloud (see <code style="color:#22d3bf">cloud_make</code>): <code style="color:#22d3bf">normals</code> are the directions of the shortest axes (<code style="color:#22d3bf">nan</code> where there is none),</p>
+<p><code style="color:#22d3bf">attributes</code> hold <code style="color:#22d3bf">opacity</code>, <code style="color:#22d3bf">length</code>, <code style="color:#22d3bf">breadth</code>, <code style="color:#22d3bf">thickness</code>, <code style="color:#22d3bf">elongation</code>, <code style="color:#22d3bf">flatness</code>. A cloud cannot</p>
+<p>be turned back into Gaussians, <code style="color:#22d3bf">notes</code> says what is missing; select on the cloud and use <code style="color:#22d3bf">gs_take(gs, keep)</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; gs = {&quot;xyz&quot;: np.eye(3), &quot;scale&quot;: np.array([[3, 2, 1.0]] * 3), &quot;rot&quot;: np.eye(4)[[0, 0, 0]], &quot;rgb&quot;: np.eye(3),</p>
+<p>...       &quot;opacity&quot;: np.array([0.1, 0.5, 0.9])}</p>
+<p>&gt;&gt;&gt; c = gs_to_cloud(gs)</p>
+<p>&gt;&gt;&gt; c[&quot;normals&quot;][0].tolist(), c[&quot;attributes&quot;][&quot;flatness&quot;][0].item()</p>
+<p>([0.0, 0.0, 1.0], 2.0)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:select_gaussians">select_gaussians</a> — <code style="color:#22d3bf">py -3.11 examples_3d/select_gaussians.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">cloud</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_merge">cloud_merge</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a> · <a style="color:#22d3bf" href="op3d:cloud_remove_outliers">cloud_remove_outliers</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">cloud</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:cloud_make">cloud_make</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_merge">cloud_merge</a> · <a style="color:#22d3bf" href="op3d:cloud_read">cloud_read</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: gssel.py — 3D operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

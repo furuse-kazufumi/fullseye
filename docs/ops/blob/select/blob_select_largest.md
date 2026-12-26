@@ -45,11 +45,11 @@ version: 1.3.5  # fullseye lib version this note was generated for
 
 ## 型が繋がる次の op(`labels2d` を入力に取れる)
 
-[blob_features](../measure/blob_features.md) · [blob_select](blob_select.md) · [blob_select_at](blob_select_at.md) · [blob_select_in](blob_select_in.md) · [blob_split](../split/blob_split.md) · [blob_region](../extract/blob_region.md) · [blob_boundaries](../extract/blob_boundaries.md) · [blob_overlay](../extract/blob_overlay.md)
+[blob_features](../measure/blob_features.md) · [object_table](../measure/object_table.md) · [blob_select](blob_select.md) · [blob_select_at](blob_select_at.md) · [blob_select_in](blob_select_in.md) · [object_select](object_select.md) · [object_suggest](object_suggest.md) · [blob_split](../split/blob_split.md)
 
 ## 同カテゴリ(`select`)
 
-[blob_select](blob_select.md) · [blob_select_at](blob_select_at.md) · [region_select_at](region_select_at.md) · [blob_select_in](blob_select_in.md) · [region_select_in](region_select_in.md)
+[blob_select](blob_select.md) · [blob_select_at](blob_select_at.md) · [region_select_at](region_select_at.md) · [blob_select_in](blob_select_in.md) · [region_select_in](region_select_in.md) · [object_select](object_select.md) · [object_suggest](object_suggest.md)
 
 ---
 *Provenance: blob2d.py — BLOB operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

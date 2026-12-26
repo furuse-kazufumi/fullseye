@@ -1,0 +1,57 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">group_kmeans — SHAPE2D <code style="color:#22d3bf">group</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.group_kmeans(table: &#x27;Any&#x27;, k: &#x27;int&#x27;, *, names: &#x27;Union[str, Iterable[str], None]&#x27; = None, scale: &#x27;Union[str, Mapping[str, float]]&#x27; = &#x27;auto&#x27;, weights: &#x27;Optional[Mapping[str, float]]&#x27; = None, periods: &#x27;Optional[Mapping[str, float]]&#x27; = None, starts: &#x27;int&#x27; = 5, seed: &#x27;int&#x27; = 0) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import grouping; grouping.group_kmeans(table: &#x27;Any&#x27;, k: &#x27;int&#x27;, *, names: &#x27;Union[str, Iterable[str], None]&#x27; = None, scale: &#x27;Union[str, Mapping[str, float]]&#x27; = &#x27;auto&#x27;, weights: &#x27;Optional[Mapping[str, float]]&#x27; = None, periods: &#x27;Optional[Mapping[str, float]]&#x27; = None, starts: &#x27;int&#x27; = 5, seed: &#x27;int&#x27; = 0) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opsshape2d.get(&quot;group_kmeans&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>表の行(点・領域・色)を、k 個の中心のまわりの k 組に分ける(k-means)。</p>
+<p>&gt; 以下の詳細説明は原文のままです —— 要約と見出しは訳出済み。</p>
+<p>Good for round groups of similar width, and to divide something evenly. It cuts crescents and rings apart, splits a wide group next to narrow ones, and gives stray rows a group too: use <code style="color:#22d3bf">group_density</code> or <code style="color:#22d3bf">group_mixture</code> there. It always finds <code style="color:#22d3bf">k</code> groups, also where there are none: ask <code style="color:#22d3bf">group_count</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>table : dict, cloud or array</p>
+<p>Name → one value per row; or a point cloud (dict with <code style="color:#22d3bf">points</code>); or an array (rows, columns). An empty input</p>
+<p>(no rows) is refused with ValueError.</p>
+<p>k : int</p>
+<p>Number of groups.</p>
+<p>names : list of str, optional</p>
+<p>The columns to group by. Default: all columns of numbers except <code style="color:#22d3bf">label</code> and <code style="color:#22d3bf">index</code>; x, y, z of a cloud.</p>
+<p>scale : str or dict</p>
+<p>What each column is divided by before distances are compared. <code style="color:#22d3bf">&quot;auto&quot;</code>: nothing for an array or for columns of one</p>
+<p>kind (x, y, z), else as <code style="color:#22d3bf">&quot;width&quot;</code>: the width of the middle 90 % of its values, one common width for x, y, z or</p>
+<p>red, green, blue, half the period for an angle. <code style="color:#22d3bf">&quot;none&quot;</code>: nothing. A dict name → number: these. The numbers used</p>
+<p>are in <code style="color:#22d3bf">scales</code> of the answer.</p>
+<p>weights : dict, optional</p>
+<p>Name → how much a column counts (1 is normal, 2 counts double).</p>
+<p>periods : dict, optional</p>
+<p>Name → after how much an angle comes round (180 for an axis, 360 for a direction, 0 for a plain number). Needed for</p>
+<p>angles that are not values of <code style="color:#22d3bf">contour_features</code> / <code style="color:#22d3bf">line_features</code>.</p>
+<p>starts : int</p>
+<p>How often to begin anew; the best answer is taken.</p>
+<p>seed : int</p>
+<p>For the random starts. The same seed gives the same answer.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">label</code>: the group of each row, from 1 with the largest first, 0 for a row in no group. <code style="color:#22d3bf">count</code>. <code style="color:#22d3bf">sureness</code></p>
+<p>per row: 0 half way between two centres, 1 at its own. <code style="color:#22d3bf">groups</code>: a table with <code style="color:#22d3bf">label</code>, <code style="color:#22d3bf">size</code>, <code style="color:#22d3bf">share</code>,</p>
+<p><code style="color:#22d3bf">mean_&lt;name&gt;</code> and <code style="color:#22d3bf">spread_&lt;name&gt;</code> (standard deviation). <code style="color:#22d3bf">outside</code> and <code style="color:#22d3bf">reasons</code>: rows without a group and</p>
+<p>why; <code style="color:#22d3bf">missing</code>: those without a value. <code style="color:#22d3bf">scales</code>, <code style="color:#22d3bf">weights</code>, <code style="color:#22d3bf">periods</code>, <code style="color:#22d3bf">names</code>, <code style="color:#22d3bf">notes</code>. <code style="color:#22d3bf">within</code>:</p>
+<p>sum of the squared distances to the centres. <code style="color:#22d3bf">model</code>: for <code style="color:#22d3bf">group_assign</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; r = group_kmeans({&quot;length&quot;: [10, 11, 30, 31, 32, None], &quot;width&quot;: [2, 2, 5, 5, 5, 5]}, 2)</p>
+<p>&gt;&gt;&gt; r[&quot;label&quot;].tolist(), r[&quot;groups&quot;][&quot;mean_length&quot;].tolist(), r[&quot;reasons&quot;]</p>
+<p>([2, 2, 1, 1, 1, 0], [31.0, 10.5], [&#x27;no value in length&#x27;])</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d ファミリ ガイド</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:group_parts">group_parts</a> — <code style="color:#22d3bf">py -3.11 examples/group_parts.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:from_xld">from_xld</a> · <a style="color:#22d3bf" href="opshape2d:select_rows">select_rows</a> · <a style="color:#22d3bf" href="opshape2d:group_density">group_density</a> · <a style="color:#22d3bf" href="opshape2d:group_mixture">group_mixture</a> · <a style="color:#22d3bf" href="opshape2d:group_count">group_count</a> · <a style="color:#22d3bf" href="opshape2d:group_assign">group_assign</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">group</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:group_density">group_density</a> · <a style="color:#22d3bf" href="opshape2d:group_mixture">group_mixture</a> · <a style="color:#22d3bf" href="opshape2d:group_count">group_count</a> · <a style="color:#22d3bf" href="opshape2d:group_assign">group_assign</a> · <a style="color:#22d3bf" href="opshape2d:group_pixels">group_pixels</a> · <a style="color:#22d3bf" href="opshape2d:group_labelimage">group_labelimage</a> · <a style="color:#22d3bf" href="opshape2d:group_label_convert">group_label_convert</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: grouping.py — SHAPE2D operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

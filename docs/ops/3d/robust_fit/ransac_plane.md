@@ -5,7 +5,7 @@ category: robust_fit
 in: points
 out: primitive
 gpu: なし
-examples: [ransac_prim]
+examples: [ransac_prim, select_points_by_condition]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.5  # fullseye lib version this note was generated for
@@ -46,6 +46,7 @@ Returns:
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
 - [ransac_prim](../../../../examples_3d/ransac_prim.py) — `py -3.11 examples_3d/ransac_prim.py`
+- [select_points_by_condition](../../../../examples_3d/select_points_by_condition.py) — `py -3.11 examples_3d/select_points_by_condition.py`
 
 ## 型が繋がる次の op(`primitive` を入力に取れる)
 

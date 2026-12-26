@@ -62,7 +62,7 @@ True
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[pose_nms_symmetry](pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [mesh_select_lod](../resolution/mesh_select_lod.md)
+[pose_nms_symmetry](pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [mesh_select_lod](../resolution/mesh_select_lod.md) · [gs_write](../cloud/gs_write.md) · [gs_take](../cloud/gs_take.md) · [gs_to_cloud](../cloud/gs_to_cloud.md) · [gs_features](../cloud/gs_features.md) · [gs_select](../cloud/gs_select.md)
 
 ## 同カテゴリ(`match_pose`)
 

@@ -1,0 +1,42 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cloud_groups — 3D <code style="color:#22d3bf">cloud</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">cloud</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cloud_groups(cloud: &#x27;Any&#x27;, names: &#x27;Union[str, Iterable[str], None]&#x27; = None, *, group: &#x27;str&#x27; = &#x27;label&#x27;, none: &#x27;Optional[int]&#x27; = None) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import cloudsel; cloudsel.cloud_groups(cloud: &#x27;Any&#x27;, names: &#x27;Union[str, Iterable[str], None]&#x27; = None, *, group: &#x27;str&#x27; = &#x27;label&#x27;, none: &#x27;Optional[int]&#x27; = None) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">ops3d.get(&quot;cloud_groups&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Misst die Gruppen (Cluster) einer Punktwolke und liefert eine Tabelle mit einer Zeile je Gruppe.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>cloud : dict</p>
+<p>A cloud with an attribute that holds the group of each point, for example from <code style="color:#22d3bf">euclidean_cluster</code>:</p>
+<p><code style="color:#22d3bf">cloud_make(points, attributes={&quot;label&quot;: numbers})</code>. Points with <code style="color:#22d3bf">nan</code> are in no group.</p>
+<p>names : str or list of str, optional</p>
+<p>The values wanted, see <code style="color:#22d3bf">GROUP_ITEMS</code>, or <code style="color:#22d3bf">mean_&lt;attribute&gt;</code>. Default: all of <code style="color:#22d3bf">GROUP_ITEMS</code>.</p>
+<p>group : str</p>
+<p>The attribute with the groups.</p>
+<p>none : int, optional</p>
+<p>Which number means &quot;in no group&quot;: <code style="color:#22d3bf">0</code> (groups count from 1) or <code style="color:#22d3bf">-1</code> (every negative one; groups count from 0, as</p>
+<p><code style="color:#22d3bf">euclidean_cluster</code> gives them). Without it negative numbers settle the matter; a 0 without any negative number</p>
+<p>is refused, because it could mean either.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p>Name → array with one entry per group, in ascending order of <code style="color:#22d3bf">label</code>, which keeps the number of the cloud.</p>
+<p>A value that does not exist is <code style="color:#22d3bf">nan</code>. A cloud with no points gives an empty table</p>
+<p>(reason: a selection may be empty).</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; c = {&quot;points&quot;: [(0, 0, 0), (4, 0, 0), (9, 9, 9), (5, 5, 5)], &quot;attributes&quot;: {&quot;label&quot;: [7, 7, 3, -1]}}</p>
+<p>&gt;&gt;&gt; t = cloud_groups(c, [&quot;label&quot;, &quot;points&quot;, &quot;size_x&quot;])</p>
+<p>&gt;&gt;&gt; t[&quot;label&quot;].tolist(), t[&quot;points&quot;].tolist(), t[&quot;size_x&quot;].tolist()</p>
+<p>([3, 7], [1, 2], [0.0, 4.0])</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:select_points_by_condition">select_points_by_condition</a> — <code style="color:#22d3bf">py -3.11 examples_3d/select_points_by_condition.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:mesh_select_lod">mesh_select_lod</a> · <a style="color:#22d3bf" href="op3d:gs_write">gs_write</a> · <a style="color:#22d3bf" href="op3d:gs_take">gs_take</a> · <a style="color:#22d3bf" href="op3d:gs_to_cloud">gs_to_cloud</a> · <a style="color:#22d3bf" href="op3d:gs_features">gs_features</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">cloud</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:cloud_make">cloud_make</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_merge">cloud_merge</a> · <a style="color:#22d3bf" href="op3d:cloud_read">cloud_read</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: cloudsel.py — 3D Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -18,18 +18,18 @@
 | tier | 件数 |
 |---|---:|
 | `required` | 49 |
-| `suitable` | 2217 |
-| `partial` | 657 |
-| `none` | 948 |
-| **合計** | **3871** |
+| `suitable` | 2226 |
+| `partial` | 673 |
+| `none` | 990 |
+| **合計** | **3938** |
 
 ## GPU 対応率
 
 指標 = `gpu_status=あり` の件数 ÷ (`required` + `suitable`) の件数(件数÷全体ではない)。現状値をそのまま書く(低くてよい)。
 
 - gpu 経路あり: **161**
-- `required` + `suitable`: **2266**
-- **GPU 対応率 = 7.1%** (161 / 2266)
+- `required` + `suitable`: **2275**
+- **GPU 対応率 = 7.1%** (161 / 2275)
 
 正直な内訳: gpu 経路を持つ op のうち 49 件は `partial`(領域モルフォロジ等)、0 件は `none` で、分母には入らない(分子にのみ計上)。
 
@@ -68,6 +68,7 @@
 | lateral | 0 | 2 | 0 | 19 | 21 |
 | spectral | 0 | 7 | 14 | 0 | 21 |
 | tacslip | 0 | 13 | 0 | 8 | 21 |
+| cloud | 0 | 0 | 2 | 18 | 20 |
 | classify | 0 | 10 | 0 | 9 | 19 |
 | kendama | 0 | 1 | 0 | 18 | 19 |
 | pegtactile | 0 | 7 | 0 | 12 | 19 |
@@ -90,11 +91,13 @@
 | polarization | 0 | 16 | 0 | 0 | 16 |
 | wave | 0 | 13 | 1 | 2 | 16 |
 | feature | 0 | 15 | 0 | 0 | 15 |
+| measure | 0 | 5 | 9 | 1 | 15 |
 | model | 0 | 3 | 4 | 8 | 15 |
 | pegsym | 0 | 9 | 0 | 6 | 15 |
 | resolution | 0 | 0 | 14 | 1 | 15 |
 | roverslip | 0 | 9 | 0 | 6 | 15 |
 | scoop | 0 | 5 | 0 | 10 | 15 |
+| select | 0 | 5 | 9 | 1 | 15 |
 | spectral_xray | 0 | 4 | 5 | 6 | 15 |
 | tacsim | 0 | 9 | 0 | 6 | 15 |
 | algebra | 0 | 8 | 4 | 2 | 14 |
@@ -111,7 +114,6 @@
 | illusion | 0 | 12 | 0 | 1 | 13 |
 | light_section | 0 | 6 | 1 | 6 | 13 |
 | long | 0 | 0 | 0 | 13 | 13 |
-| measure | 0 | 5 | 8 | 0 | 13 |
 | medial | 0 | 13 | 0 | 0 | 13 |
 | noncoaxial | 0 | 1 | 0 | 12 | 13 |
 | oct | 0 | 3 | 0 | 10 | 13 |
@@ -172,6 +174,7 @@
 | watervision | 0 | 5 | 0 | 4 | 9 |
 | curvature | 0 | 6 | 2 | 0 | 8 |
 | grating_interf | 0 | 3 | 0 | 5 | 8 |
+| group | 0 | 1 | 2 | 5 | 8 |
 | hdr | 0 | 6 | 0 | 2 | 8 |
 | itof | 0 | 2 | 0 | 6 | 8 |
 | keypoint | 0 | 2 | 6 | 0 | 8 |
@@ -204,7 +207,6 @@
 | regionprops | 0 | 6 | 1 | 0 | 7 |
 | roadjp | 0 | 2 | 0 | 5 | 7 |
 | robust_fit | 0 | 0 | 7 | 0 | 7 |
-| select | 0 | 2 | 5 | 0 | 7 |
 | stroke | 0 | 4 | 3 | 0 | 7 |
 | telecentric | 0 | 0 | 3 | 4 | 7 |
 | ultrasonic | 0 | 0 | 1 | 6 | 7 |
@@ -222,6 +224,7 @@
 | featmatch | 0 | 3 | 0 | 3 | 6 |
 | fidelity | 0 | 6 | 0 | 0 | 6 |
 | fpm | 0 | 3 | 0 | 3 | 6 |
+| frame | 0 | 0 | 5 | 1 | 6 |
 | geometric | 0 | 3 | 1 | 2 | 6 |
 | imaging_sim | 0 | 2 | 0 | 4 | 6 |
 | intensityreg | 0 | 6 | 0 | 0 | 6 |
@@ -239,15 +242,18 @@
 | plenoptic | 0 | 3 | 0 | 3 | 6 |
 | refine | 2 | 3 | 1 | 0 | 6 |
 | simulate | 0 | 4 | 1 | 1 | 6 |
+| solid | 0 | 3 | 3 | 0 | 6 |
 | subpix | 0 | 6 | 0 | 0 | 6 |
 | target | 0 | 2 | 1 | 3 | 6 |
 | text | 0 | 4 | 1 | 1 | 6 |
+| to_space | 0 | 0 | 0 | 6 | 6 |
 | analysis | 0 | 3 | 0 | 2 | 5 |
 | anomaly_patch | 0 | 5 | 0 | 0 | 5 |
 | artifact | 0 | 5 | 0 | 0 | 5 |
 | barcode1d | 0 | 3 | 0 | 2 | 5 |
 | bounds | 0 | 0 | 5 | 0 | 5 |
 | calibrate | 0 | 2 | 3 | 0 | 5 |
+| camera | 0 | 4 | 0 | 1 | 5 |
 | cavity | 0 | 0 | 2 | 3 | 5 |
 | depth | 0 | 4 | 0 | 1 | 5 |
 | derivative | 0 | 5 | 0 | 0 | 5 |
@@ -308,6 +314,7 @@
 | moment_invariant | 0 | 1 | 3 | 0 | 4 |
 | msa | 0 | 0 | 0 | 4 | 4 |
 | occupancy | 1 | 3 | 0 | 0 | 4 |
+| outline | 0 | 2 | 0 | 2 | 4 |
 | pointer | 0 | 4 | 0 | 0 | 4 |
 | process | 0 | 4 | 0 | 0 | 4 |
 | project | 0 | 1 | 3 | 0 | 4 |
@@ -326,6 +333,7 @@
 | synthesis | 0 | 3 | 0 | 1 | 4 |
 | tcspc | 0 | 0 | 0 | 4 | 4 |
 | threshold | 0 | 4 | 0 | 0 | 4 |
+| to_picture | 0 | 0 | 0 | 4 | 4 |
 | tree | 0 | 0 | 0 | 4 | 4 |
 | views | 0 | 4 | 0 | 0 | 4 |
 | visibility | 0 | 3 | 1 | 0 | 4 |
@@ -335,6 +343,7 @@
 | artistic | 0 | 3 | 0 | 0 | 3 |
 | bundle_adjust | 0 | 0 | 3 | 0 | 3 |
 | calib_truth | 0 | 0 | 0 | 3 | 3 |
+| carry | 0 | 0 | 0 | 3 | 3 |
 | change | 0 | 3 | 0 | 0 | 3 |
 | checkerboard | 0 | 1 | 1 | 1 | 3 |
 | colordiff | 0 | 3 | 0 | 0 | 3 |
@@ -352,7 +361,6 @@
 | exit | 0 | 2 | 1 | 0 | 3 |
 | extract | 0 | 3 | 0 | 0 | 3 |
 | forward | 1 | 2 | 0 | 0 | 3 |
-| frame | 0 | 0 | 3 | 0 | 3 |
 | furniture | 0 | 3 | 0 | 0 | 3 |
 | geom_transform | 0 | 3 | 0 | 0 | 3 |
 | gradient | 0 | 3 | 0 | 0 | 3 |
@@ -387,7 +395,6 @@
 | sensor | 0 | 3 | 0 | 0 | 3 |
 | sensorgeneral | 0 | 3 | 0 | 0 | 3 |
 | skyline | 0 | 3 | 0 | 0 | 3 |
-| solid | 0 | 3 | 0 | 0 | 3 |
 | spad | 0 | 0 | 0 | 3 | 3 |
 | stereo | 0 | 3 | 0 | 0 | 3 |
 | stream | 0 | 1 | 0 | 2 | 3 |
@@ -443,6 +450,7 @@
 | polygrav | 0 | 0 | 0 | 2 | 2 |
 | robust | 0 | 2 | 0 | 0 | 2 |
 | sample | 0 | 2 | 0 | 0 | 2 |
+| section | 0 | 0 | 2 | 0 | 2 |
 | series | 0 | 2 | 0 | 0 | 2 |
 | stack | 0 | 2 | 0 | 0 | 2 |
 | stimulus | 0 | 2 | 0 | 0 | 2 |
@@ -457,7 +465,6 @@
 | barcode | 0 | 1 | 0 | 0 | 1 |
 | blend | 0 | 1 | 0 | 0 | 1 |
 | budget | 0 | 0 | 0 | 1 | 1 |
-| camera | 0 | 1 | 0 | 0 | 1 |
 | capability | 0 | 1 | 0 | 0 | 1 |
 | chart | 0 | 1 | 0 | 0 | 1 |
 | chromatic | 0 | 1 | 0 | 0 | 1 |
@@ -514,3 +521,5 @@
 ## required 名簿の実在検査
 
 名簿の op が全部実在: **はい**
+
+⚠ 型表 `SORT_TIER` に無い型(none に落ちている): camera

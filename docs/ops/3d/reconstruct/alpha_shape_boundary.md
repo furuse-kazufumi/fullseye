@@ -51,7 +51,7 @@ boundary_point_indices : numpy.ndarray (K,) int64
 
 ## 型が繋がる次の op(`indices` を入力に取れる)
 
-[fuse_to_voxel](../fusion/fuse_to_voxel.md)
+[fuse_to_voxel](../fusion/fuse_to_voxel.md) · [cloud_take](../cloud/cloud_take.md) · [gs_take](../cloud/gs_take.md)
 
 ## 同カテゴリ(`reconstruct`)
 

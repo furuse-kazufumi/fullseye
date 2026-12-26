@@ -70,7 +70,7 @@ numpy.ndarray
 
 ## 型が繋がる次の op(`labels2d` を入力に取れる)
 
-[blob_features](../measure/blob_features.md) · [blob_select](../select/blob_select.md) · [blob_select_largest](../select/blob_select_largest.md) · [blob_select_at](../select/blob_select_at.md) · [blob_select_in](../select/blob_select_in.md) · [blob_split](blob_split.md) · [blob_region](../extract/blob_region.md) · [blob_boundaries](../extract/blob_boundaries.md)
+[blob_features](../measure/blob_features.md) · [object_table](../measure/object_table.md) · [blob_select](../select/blob_select.md) · [blob_select_largest](../select/blob_select_largest.md) · [blob_select_at](../select/blob_select_at.md) · [blob_select_in](../select/blob_select_in.md) · [object_select](../select/object_select.md) · [object_suggest](../select/object_suggest.md)
 
 ## 同カテゴリ(`split`)
 

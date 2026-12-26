@@ -1,0 +1,47 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cloud_remove_outliers — 3D <code style="color:#22d3bf">cloud</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">cloud</code> → <code style="color:#22d3bf">cloud</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cloud_remove_outliers(cloud: &#x27;Any&#x27;, limit: &#x27;float&#x27; = 5.0, *, measure: &#x27;str&#x27; = &#x27;neighbor_distance&#x27;, side: &#x27;str&#x27; = &#x27;high&#x27;, group: &#x27;Optional[str]&#x27; = None, k: &#x27;int&#x27; = 16, radius: &#x27;Optional[float]&#x27; = None, reference: &#x27;Optional[Mapping[str, Any]]&#x27; = None) -&gt; &#x27;dict&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import cloudsel; cloudsel.cloud_remove_outliers(cloud: &#x27;Any&#x27;, limit: &#x27;float&#x27; = 5.0, *, measure: &#x27;str&#x27; = &#x27;neighbor_distance&#x27;, side: &#x27;str&#x27; = &#x27;high&#x27;, group: &#x27;Optional[str]&#x27; = None, k: &#x27;int&#x27; = 16, radius: &#x27;Optional[float]&#x27; = None, reference: &#x27;Optional[Mapping[str, Any]]&#x27; = None) -&gt; &#x27;dict&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">ops3d.get(&quot;cloud_remove_outliers&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>सामान्य से बहुत अलग दूरी वाले बिंदुओं को median और MAD से पहचानकर हटाता है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>Without further arguments these are the stray points: their mean distance to the <code style="color:#22d3bf">k</code> nearest points is more than <code style="color:#22d3bf">limit</code> MAD above the median (MAD: the median distance from the median). With <code style="color:#22d3bf">measure=&quot;plane_distance&quot;</code> and a <code style="color:#22d3bf">reference</code> plane they are the points off that plane, and so on.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>cloud : dict or array (N, 3)</p>
+<p>A cloud (see <code style="color:#22d3bf">cloud_make</code>) or plain points.</p>
+<p>limit : float</p>
+<p>How many MAD are allowed. Smaller removes more.</p>
+<p>measure : str</p>
+<p>The value that is judged: a name of <code style="color:#22d3bf">CLOUD_ITEMS</code> or an attribute of the cloud.</p>
+<p>side : str</p>
+<p><code style="color:#22d3bf">&quot;high&quot;</code> (default), <code style="color:#22d3bf">&quot;low&quot;</code> or <code style="color:#22d3bf">&quot;both&quot;</code>: which side of the median is judged.</p>
+<p>group : str, optional</p>
+<p>An attribute such as <code style="color:#22d3bf">&quot;label&quot;</code>: each group is judged by its own median. Use it when the groups have different</p>
+<p>densities.</p>
+<p>k, radius, reference</p>
+<p>As in <code style="color:#22d3bf">cloud_features</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p>As <code style="color:#22d3bf">cloud_select</code>; <code style="color:#22d3bf">keep</code> marks the good points of the input. <code style="color:#22d3bf">groups</code> lists <code style="color:#22d3bf">rows</code>, <code style="color:#22d3bf">median</code>,</p>
+<p><code style="color:#22d3bf">mad</code> and <code style="color:#22d3bf">outliers</code> of each group (one in all without <code style="color:#22d3bf">group</code>). Where the MAD is 0 or a group has fewer</p>
+<p>than 5 points nothing is judged or removed, and <code style="color:#22d3bf">notes</code> says so.</p>
+<p>A cloud with no points gives an empty selection (reason: a selection may be empty).</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import numpy as np</p>
+<p>&gt;&gt;&gt; p = np.random.default_rng(0).random((500, 3))</p>
+<p>&gt;&gt;&gt; r = cloud_remove_outliers(np.vstack([p, [(9, 9, 9)]]), 8)</p>
+<p>&gt;&gt;&gt; r[&quot;dropped&quot;].tolist()</p>
+<p>[500]</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:select_points_by_condition">select_points_by_condition</a> — <code style="color:#22d3bf">py -3.11 examples_3d/select_points_by_condition.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">cloud</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_merge">cloud_merge</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a> · <a style="color:#22d3bf" href="op3d:cloud_select_in">cloud_select_in</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">cloud</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:cloud_make">cloud_make</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_merge">cloud_merge</a> · <a style="color:#22d3bf" href="op3d:cloud_read">cloud_read</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: cloudsel.py — 3D operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

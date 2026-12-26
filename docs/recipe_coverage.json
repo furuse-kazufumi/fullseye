@@ -4,9 +4,13 @@
   "recipes_py": 25,
   "recipebook": 252,
   "multi_stage": 226,
-  "families_total": 62,
+  "families_total": 65,
   "families_covered": 62,
-  "families_uncovered": [],
+  "families_uncovered": [
+   "camview",
+   "planeconv",
+   "solidconv"
+  ],
   "task_class": {
    "3d": 38,
    "analysis": 24,
@@ -102,7 +106,7 @@
   },
   {
    "family": "3d",
-   "ops": 380,
+   "ops": 400,
    "recipes": 26,
    "ops_used": 38
   },
@@ -138,7 +142,7 @@
   },
   {
    "family": "blob",
-   "ops": 15,
+   "ops": 19,
    "recipes": 4,
    "ops_used": 6
   },
@@ -153,6 +157,12 @@
    "ops": 29,
    "recipes": 2,
    "ops_used": 4
+  },
+  {
+   "family": "camview",
+   "ops": 17,
+   "recipes": 0,
+   "ops_used": 0
   },
   {
    "family": "codematch",
@@ -347,6 +357,12 @@
    "ops_used": 8
   },
   {
+   "family": "planeconv",
+   "ops": 7,
+   "recipes": 0,
+   "ops_used": 0
+  },
+  {
    "family": "printpath",
    "ops": 23,
    "recipes": 1,
@@ -396,7 +412,7 @@
   },
   {
    "family": "shape2d",
-   "ops": 24,
+   "ops": 38,
    "recipes": 2,
    "ops_used": 5
   },
@@ -411,6 +427,12 @@
    "ops": 10,
    "recipes": 1,
    "ops_used": 4
+  },
+  {
+   "family": "solidconv",
+   "ops": 5,
+   "recipes": 0,
+   "ops_used": 0
   },
   {
    "family": "spc",

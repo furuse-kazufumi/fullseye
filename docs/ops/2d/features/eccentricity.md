@@ -6,7 +6,7 @@ in: region
 out: match
 halcon: eccentricity
 gpu: 鎖の中だけ(lbl_eccentricity)
-examples: [gallery2d_features, poc_rotation_invariance_audit]
+examples: [gallery2d_features, group_parts, poc_rotation_invariance_audit]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.5  # fullseye lib version this note was generated for
@@ -78,6 +78,7 @@ eccentricity 0.50 0.50
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
 - [gallery2d_features](../../../../examples/gallery2d_features.py) — `py -3.11 examples/gallery2d_features.py`
+- [group_parts](../../../../examples/group_parts.py) — `py -3.11 examples/group_parts.py`
 - [poc_rotation_invariance_audit](../../../../examples/poc_rotation_invariance_audit.py) — `py -3.11 examples/poc_rotation_invariance_audit.py`
 
 ## 型が繋がる次の op(`match` を入力に取れる)

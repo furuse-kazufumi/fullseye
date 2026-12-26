@@ -9,7 +9,7 @@ MCP の検索(`fullseye_find_ops`)は runner = mcp(MCP の pipeline でそのま
 | 項目 | 値 |
 |---|---|
 | レシピ | 277(2 段以上 226) |
-| 族(docs/ops)の網羅 | 62 / 62 |
+| 族(docs/ops)の網羅 | 62 / 65 |
 | 2-D の category の網羅 | 25 / 49 |
 | 使った op(重複なし) | 423 |
 | 真値の門つき | 253 |
@@ -21,6 +21,8 @@ MCP の検索(`fullseye_find_ops`)は runner = mcp(MCP の pipeline でそのま
 
 HALCON の章: 1D Measuring 7, 2D Metrology 6, 3D Matching 8, 3D Object Model 18, 3D Reconstruction 15, Bar Code 1, Calibration 4, Color 8, Features 2, Filters 10, Frequency 1, Graphics 1, Identification 1, Inspection 4, Matching 6, Morphology 3, OCR 4, Regions 19, Restoration 2, Segmentation 10, Texture 3, Transformations 7, XLD 10
 
+**レシピの無い族**: camview, planeconv, solidconv
+
 2-D でレシピの無い category: arithmetic, artificial_life, artistic, augmentation, classification, decomposition, deformation, domain, extra, filtering, intensity_transform, macro, misc, morphology_markers, noise, physics, region_morphology, region_transform, self_similarity, tactile, texture_feature, texture_shape_feature, tomography, transform
 
 GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈の GPU 経路(`gpu_route.route(op, "pipeline")`)を持つ箇所の数(CPU と GPU の間の受け渡し 1 回)。snapshot に無い op を含むレシピは未計測。
@@ -30,15 +32,16 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | 族 | op 数 | レシピ | 使った op |
 |---|---:|---:|---:|
 | 2d | 964 | 90 | 99 |
-| 3d | 380 | 26 | 38 |
+| 3d | 400 | 26 | 38 |
 | acceptance | 8 | 1 | 1 |
 | acoustics | 27 | 4 | 6 |
 | annotate | 51 | 2 | 4 |
 | aoi | 8 | 1 | 2 |
 | astrostack | 14 | 4 | 9 |
-| blob | 15 | 4 | 6 |
+| blob | 19 | 4 | 6 |
 | cadmap | 4 | 1 | 1 |
 | calib | 29 | 2 | 4 |
+| camview | 17 | 0 | 0 |
 | codematch | 6 | 1 | 1 |
 | colortransport | 11 | 2 | 3 |
 | conngraph | 28 | 2 | 4 |
@@ -71,6 +74,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | pharma | 2 | 1 | 2 |
 | photon | 17 | 3 | 7 |
 | piv | 29 | 4 | 8 |
+| planeconv | 7 | 0 | 0 |
 | printpath | 23 | 1 | 3 |
 | profile | 12 | 2 | 5 |
 | quat | 19 | 2 | 5 |
@@ -79,9 +83,10 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | residue | 5 | 1 | 1 |
 | roughness | 9 | 5 | 8 |
 | segmentation | 59 | 4 | 4 |
-| shape2d | 24 | 2 | 5 |
+| shape2d | 38 | 2 | 5 |
 | shapestat | 16 | 2 | 5 |
 | simcal | 10 | 1 | 4 |
+| solidconv | 5 | 0 | 0 |
 | spc | 41 | 4 | 6 |
 | specular | 20 | 6 | 6 |
 | symbol | 33 | 1 | 1 |

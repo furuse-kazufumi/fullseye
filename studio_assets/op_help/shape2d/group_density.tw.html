@@ -1,0 +1,46 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">group_density — SHAPE2D <code style="color:#22d3bf">group</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.group_density(table: &#x27;Any&#x27;, radius: &#x27;Optional[float]&#x27; = None, *, min_rows: &#x27;int&#x27; = 10, names: &#x27;Union[str, Iterable[str], None]&#x27; = None, scale: &#x27;Union[str, Mapping[str, float]]&#x27; = &#x27;auto&#x27;, weights: &#x27;Optional[Mapping[str, float]]&#x27; = None, periods: &#x27;Optional[Mapping[str, float]]&#x27; = None, seed: &#x27;int&#x27; = 0) -&gt; &#x27;dict&#x27;</code>(要直接呼叫實作,<code style="color:#22d3bf">import grouping; grouping.group_density(table: &#x27;Any&#x27;, radius: &#x27;Optional[float]&#x27; = None, *, min_rows: &#x27;int&#x27; = 10, names: &#x27;Union[str, Iterable[str], None]&#x27; = None, scale: &#x27;Union[str, Mapping[str, float]]&#x27; = &#x27;auto&#x27;, weights: &#x27;Optional[Mapping[str, float]]&#x27; = None, periods: &#x27;Optional[Mapping[str, float]]&#x27; = None, seed: &#x27;int&#x27; = 0) -&gt; &#x27;dict&#x27;</code>;從台帳取用則 <code style="color:#22d3bf">opsshape2d.get(&quot;group_density&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>在表的列中找出任意形狀的密集群，把零散的列排除在外（DBSCAN）。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>A row with at least <code style="color:#22d3bf">min_rows</code> rows within <code style="color:#22d3bf">radius</code> (itself counted) is in a crowd; crowds that touch are one group. The number of groups is not asked. It follows crescents and rings, and its weak side is one radius for all: a thin group next to a dense one is lost or the dense ones melt together, and a bridge of rows joins two groups. With many columns (more than about 10) distances become alike and nothing stands out.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>table : dict, cloud or array</p>
+<p>As in <code style="color:#22d3bf">group_kmeans</code>. An empty input (no rows) is refused with ValueError.</p>
+<p>radius : float, optional</p>
+<p>How near neighbours are, in the unit of the coordinates, or of the scaled columns when <code style="color:#22d3bf">scales</code> are not 1. Left out,</p>
+<p>the radius is taken from the longest range over which the number of groups stays the same; <code style="color:#22d3bf">radius</code> of the answer</p>
+<p>holds it, and <code style="color:#22d3bf">notes</code> says when that is not clear. With more than 20000 rows that search and the crowds</p>
+<p>come from 20000 of them, and every other row joins the group of the nearest crowded one within the radius.</p>
+<p>min_rows : int</p>
+<p>How many rows make a crowd. More of them ignore more noise.</p>
+<p>names, scale, weights, periods</p>
+<p>As in <code style="color:#22d3bf">group_kmeans</code>.</p>
+<p>seed : int</p>
+<p>For the choice of the 20000 rows.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p>As <code style="color:#22d3bf">group_kmeans</code>, with <code style="color:#22d3bf">core</code> (the row is inside a crowd, not at its edge) in place of <code style="color:#22d3bf">sureness</code>, and</p>
+<p><code style="color:#22d3bf">radius</code>, <code style="color:#22d3bf">min_rows</code>. The rows in <code style="color:#22d3bf">outside</code> have the number of rows near them in <code style="color:#22d3bf">reasons</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; r = group_density([[0, 0], [0, 1], [1, 0], [9, 9], [9, 8], [50, 0]], radius=1.5, min_rows=2)</p>
+<p>&gt;&gt;&gt; r[&quot;label&quot;].tolist(), r[&quot;reasons&quot;]</p>
+<p>([1, 1, 1, 2, 2, 0], [&#x27;1 rows within 1.5 (asked: 2), and no crowded row there&#x27;])</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d 族使用指南</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:group_parts">group_parts</a> — <code style="color:#22d3bf">py -3.11 examples/group_parts.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:from_xld">from_xld</a> · <a style="color:#22d3bf" href="opshape2d:select_rows">select_rows</a> · <a style="color:#22d3bf" href="opshape2d:group_kmeans">group_kmeans</a> · <a style="color:#22d3bf" href="opshape2d:group_mixture">group_mixture</a> · <a style="color:#22d3bf" href="opshape2d:group_count">group_count</a> · <a style="color:#22d3bf" href="opshape2d:group_assign">group_assign</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">group</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:group_kmeans">group_kmeans</a> · <a style="color:#22d3bf" href="opshape2d:group_mixture">group_mixture</a> · <a style="color:#22d3bf" href="opshape2d:group_count">group_count</a> · <a style="color:#22d3bf" href="opshape2d:group_assign">group_assign</a> · <a style="color:#22d3bf" href="opshape2d:group_pixels">group_pixels</a> · <a style="color:#22d3bf" href="opshape2d:group_labelimage">group_labelimage</a> · <a style="color:#22d3bf" href="opshape2d:group_label_convert">group_label_convert</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: grouping.py — SHAPE2D 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

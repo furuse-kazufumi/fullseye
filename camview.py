@@ -1614,7 +1614,7 @@ def view_point_uncertainty(cam, uv, depth=None, *, plane=None, pixel_sd=0.0, dep
     点は ``uv`` (N,2) と ``depth`` (N 個、光軸の向き) から、または ``plane=(point, normal)`` との交点(床の上の位置など)から出す。
     どちらか 1 つを渡す。誤差はどれも標準偏差で、互いに独立とみなす:
 
-    ``pixel_sd`` [px](u と v それぞれ)・``depth_sd`` [世界の単位](1 つか N 個。ステレオなら ``z**2 * 視差の誤差 / (f * 基線)``)・
+    ``pixel_sd`` [px](u と v それぞれ)・``depth_sd`` [世界の単位] (1 つか N 個。ステレオなら ``z**2 * 視差の誤差 / (f * 基線)``)・
     ``focal_sd`` [px](fx と fy に共通)・``center_sd`` [px](cx, cy それぞれ)・``rotation_sd`` [rad](カメラの x, y, z 軸の
     まわりそれぞれ。1 度は 0.01745)・``position_sd`` [世界の単位](カメラの位置の x, y, z それぞれ)。
 

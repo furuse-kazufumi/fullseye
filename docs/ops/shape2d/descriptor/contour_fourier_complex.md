@@ -63,7 +63,7 @@ version: 1.3.5  # fullseye lib version this note was generated for
 
 ## 型が繋がる次の op(`matrix` を入力に取れる)
 
-[contour_epicycle_chain](contour_epicycle_chain.md) · [contour_fourier_truncation_energy](contour_fourier_truncation_energy.md)
+[contour_epicycle_chain](contour_epicycle_chain.md) · [contour_fourier_truncation_energy](contour_fourier_truncation_energy.md) · [line_features](../select/line_features.md) · [line_select](../select/line_select.md) · [line_parallel_pairs](../select/line_parallel_pairs.md)
 
 ## 同カテゴリ(`descriptor`)
 

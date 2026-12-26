@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">view_pixels_to_points — CAMVIEW <code style="color:#22d3bf">to_space</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">camera × keypoints × depth</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.view_pixels_to_points(cam, uv, depth, *, depth_kind=&#x27;z&#x27;, sample=&#x27;nearest&#x27;) -&gt; &#x27;dict&#x27;</code>(要直接呼叫實作,<code style="color:#22d3bf">import camview; camview.view_pixels_to_points(cam, uv, depth, *, depth_kind=&#x27;z&#x27;, sample=&#x27;nearest&#x27;) -&gt; &#x27;dict&#x27;</code>;從台帳取用則 <code style="color:#22d3bf">opscamview.get(&quot;view_pixels_to_points&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>由像素和深度(深度圖或逐像素的值)求世界座標點。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p><code style="color:#22d3bf">uv</code> (N,2) = (列, 行)、小数でよい。<code style="color:#22d3bf">depth</code>: N 個の深さ、深さ画像 (H,W)、または <code style="color:#22d3bf">view_render</code> の返り値。0・負・NaN・inf の深さは「測れていない」。<code style="color:#22d3bf">depth_kind</code>: <code style="color:#22d3bf">&quot;z&quot;</code>(光軸の向きの距離、深度カメラと描画の決まり)か <code style="color:#22d3bf">&quot;range&quot;</code>(視線に沿った長さ、レーザー・ToF の生の値)。</p>
+<p>深さ画像の読み方 <code style="color:#22d3bf">sample</code>: <code style="color:#22d3bf">&quot;nearest&quot;</code> は一番近い画素の深さ。<code style="color:#22d3bf">&quot;plane&quot;</code> は 4 画素の 1/深さを一次で補間する(ゆがみの無いカメラなら平面の上で厳密)。4 画素のどれかが欠ける所、最大と最小が 5 % を超えて違う所(物の縁)では、2 つの面の間の点を作らないよう <code style="color:#22d3bf">&quot;nearest&quot;</code> に戻す。</p>
+<p>返り値: <code style="color:#22d3bf">points</code> (N,3)(決まらない所は NaN)、<code style="color:#22d3bf">ok</code>、<code style="color:#22d3bf">reason</code>(N 個の文字列、決まった所は空)、<code style="color:#22d3bf">depth</code> (z)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• (尚無)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">to_space</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_pixels_to_rays">view_pixels_to_rays</a> · <a style="color:#22d3bf" href="opcamview:view_ray_hits">view_ray_hits</a> · <a style="color:#22d3bf" href="opcamview:view_region_to_points">view_region_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_box_to_floor">view_box_to_floor</a> · <a style="color:#22d3bf" href="opcamview:view_point_uncertainty">view_point_uncertainty</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

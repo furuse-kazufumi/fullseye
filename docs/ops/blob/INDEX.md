@@ -1,4 +1,4 @@
-# BLOB operator help — 15 ops in 5 categories
+# BLOB operator help — 19 ops in 5 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/blob/<category>/<op>.md` を走査。
 
@@ -16,13 +16,13 @@
 
 [blob_boundaries](extract/blob_boundaries.md) · [blob_overlay](extract/blob_overlay.md) · [blob_region](extract/blob_region.md)
 
-### measure (1)
+### measure (3)
 
-[blob_features](measure/blob_features.md)
+[blob_features](measure/blob_features.md) · [object_items](measure/object_items.md) · [object_table](measure/object_table.md)
 
-### select (6)
+### select (8)
 
-[blob_select](select/blob_select.md) · [blob_select_at](select/blob_select_at.md) · [blob_select_in](select/blob_select_in.md) · [blob_select_largest](select/blob_select_largest.md) · [region_select_at](select/region_select_at.md) · [region_select_in](select/region_select_in.md)
+[blob_select](select/blob_select.md) · [blob_select_at](select/blob_select_at.md) · [blob_select_in](select/blob_select_in.md) · [blob_select_largest](select/blob_select_largest.md) · [object_select](select/object_select.md) · [object_suggest](select/object_suggest.md) · [region_select_at](select/region_select_at.md) · [region_select_in](select/region_select_in.md)
 
 ### split (4)
 
