@@ -51,6 +51,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `sk_rolling_ball`: the ball was as high in grey values as it is wide in pixels, a needle on a picture from 0 to 1, so the objects were removed together with the background. The height is counted in 1/255 now, as for 8-bit pictures. **Thresholds behind this operator must be set again**; the shipped recipe for scratches on hairline metal uses 0.305 in place of 0.12. The operator is no longer offered for tiles, because the ball reaches further than the overlap.
 - `sk_sauvola`, `var_threshold`: the same page gave another result as a float picture than as 8 bits, because the library takes a float picture as -1 to 1. Half the grey range is 0.5 now. On test pages weak ink is found better, strong ink very slightly worse.
 - `trans_from_rgb`, `trans_to_rgb`: the text gives the scale of the hue (one turn is 0 to 180/255, as in OpenCV) and how to convert it; no result changes. `color_rule_mask` closed the circle of hues at 1 in place of 180/255, so a rule centred on red missed reds just below 360 degrees; the default rules are unchanged.
+- `xwt_mra_component`: pictures whose sides are not multiples of 8 were refused; they are extended by reflection and cut back. The text had the order of the levels the wrong way round: level 1 is the coarsest.
 
 ### Defaults that changed since 1.3.4
 
@@ -98,6 +99,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `sk_rolling_ball(a=1)`, a disc of height 0.6 and radius 10 | 0.00 | 0.59 |
 | `sk_sauvola`, `var_threshold`, constant R of the formula (0.2 to 3 % of the pixels change) | 1.0 | 0.5 |
 | `color_rule_mask` with a rule centred on hue 0, a red at 358 degrees | not matched | matched |
+| `xwt_mra_component` on a picture 500 pixels wide | error, or the fallback | computed |
 
 ## 1.3.4 — 2026-12-26
 

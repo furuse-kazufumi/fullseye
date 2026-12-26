@@ -6793,13 +6793,13 @@
    "hi": "``a``, ``b`` उपयोग नहीं होते। मान 1 के जितना निकट, energy उतनी समान रूप से सभी frequency bands में फैली होती है (जटिल texture); 0 के जितना निकट, उतनी किसी विशेष band में केंद्रित होती है (सरल pattern या समतल क्षेत्र)।"
   },
   "2d/xwt_mra_component": {
-   "fp": "e4d9899d4e7f",
-   "en": "``a`` sweeps which level to look at (levels 1-3, ``min(3,1+int(a*3))``; the approximation component [level 0] is never chosen). ``b`` is unused. The higher the level, the coarser the scale of the detail.",
-   "zh": "``a`` 调节查看哪一级(第 1~3 级，``min(3,1+int(a*3))``。近似分量[第 0 级]不会被选中)。``b`` 未使用。级数越大，细节的尺度越粗。",
-   "tw": "``a`` 調整查看哪一層(第 1~3 層，``min(3,1+int(a*3))``。近似分量[第 0 層]不會被選中)。``b`` 未使用。層數越大，細節的尺度越粗。",
-   "ko": "``a``는 어느 단을 볼지(1~3단째, ``min(3,1+int(a*3))``. 근사 성분[0단째]은 선택되지 않는다)를 바꾼다. ``b``는 사용하지 않는다. 단이 클수록 거친 스케일의 디테일이 된다.",
-   "de": "``a`` variiert, welche Stufe betrachtet wird (Stufe 1-3, ``min(3,1+int(a*3))``; die Approximationskomponente [Stufe 0] wird nie gewählt). ``b`` wird nicht verwendet. Je höher die Stufe, desto gröber die Skala der Details.",
-   "hi": "``a`` यह बदलता है कि कौन-सा स्तर देखा जाए (स्तर 1-3, ``min(3,1+int(a*3))``; approximation घटक [स्तर 0] कभी नहीं चुना जाता)। ``b`` उपयोग नहीं होता। स्तर जितना ऊँचा, detail का scale उतना मोटा।"
+   "fp": "eea4d4be2fba",
+   "en": "``a`` sweeps which level to look at (levels 1-3, ``min(3,1+int(a*3))``; the approximation component [level 0] is never chosen). ``b`` is unused. In the order of ``pywt`` level 1 is the coarsest and level 3 the finest detail. A picture whose sides are not multiples of 8 is extended by reflection and cut back to its size.",
+   "zh": "``a`` 调节查看哪一级(第 1~3 级，``min(3,1+int(a*3))``。近似分量[第 0 级]不会被选中)。``b`` 未使用。按 ``pywt`` 的顺序，第 1 级最粗，第 3 级最细。边长不是 8 的倍数的图像先用镜像扩展再计算，然后裁回原来的大小。",
+   "tw": "``a`` 調整查看哪一層(第 1~3 層，``min(3,1+int(a*3))``。近似分量[第 0 層]不會被選中)。``b`` 未使用。依 ``pywt`` 的順序，第 1 層最粗，第 3 層最細。邊長不是 8 的倍數的影像先以鏡射擴展再計算，然後裁回原來的大小。",
+   "ko": "``a``는 어느 단을 볼지(1~3단째, ``min(3,1+int(a*3))``. 근사 성분[0단째]은 선택되지 않는다)를 바꾼다. ``b``는 사용하지 않는다. ``pywt``의 순서대로 1단째가 가장 거칠고 3단째가 가장 세밀한 디테일이다. 변이 8의 배수가 아닌 영상은 거울 반사로 넓혀 계산한 뒤 원래 크기로 잘라 낸다.",
+   "de": "``a`` variiert, welche Stufe betrachtet wird (Stufe 1-3, ``min(3,1+int(a*3))``; die Approximationskomponente [Stufe 0] wird nie gewählt). ``b`` wird nicht verwendet. In der Reihenfolge von ``pywt`` ist Stufe 1 die gröbste und Stufe 3 die feinste. Ein Bild, dessen Seiten keine Vielfachen von 8 sind, wird gespiegelt erweitert und danach auf seine Größe beschnitten.",
+   "hi": "``a`` यह बदलता है कि कौन-सा स्तर देखा जाए (स्तर 1-3, ``min(3,1+int(a*3))``; approximation घटक [स्तर 0] कभी नहीं चुना जाता)। ``b`` उपयोग नहीं होता। ``pywt`` के क्रम में स्तर 1 सबसे मोटा और स्तर 3 सबसे बारीक detail है। जिस image की भुजाएँ 8 के गुणज नहीं हैं, उसे दर्पण-प्रतिबिंब से बढ़ाकर गणना की जाती है और फिर मूल आकार में काटा जाता है।"
   },
   "2d/xsitk_curvature_flow": {
    "fp": "94de5da5086b",

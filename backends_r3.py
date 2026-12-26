@@ -202,7 +202,8 @@ RECIPES = {
  "xwt_mra_component": {
   "in": "image",
   "out": "image",
-  "recipe": "(lambda comps:(lambda d:(d-d.min())/(d.max()-d.min()+1e-12))(sum(comps[min(len(comps)-1,1+int(a*(len(comps)-1)))])))(pywt.mra2(np.clip(v,0,1),'db2',level=3))",
+  # 3 段の定常変換は 2**3 = 8 の倍数の辺しか受けない。鏡映で 8 の倍数へ広げ、元の大きさに切り戻す。
+  "recipe": "(lambda comps:(lambda d:(d-d.min())/(d.max()-d.min()+1e-12))(sum(comps[min(len(comps)-1,1+int(a*(len(comps)-1)))])[:v.shape[0],:v.shape[1]]))(pywt.mra2(np.pad(np.clip(v,0,1),((0,-v.shape[0]%8),(0,-v.shape[1]%8)),mode='symmetric'),'db2',level=3))",
   "cat": "frequency"
  },
  "xsitk_curvature_flow": {
@@ -621,8 +622,9 @@ DOCS = {
      "1 段を選び、水平+垂直+対角を足し合わせた合成ディテール画像を min-max "
      "正規化して返す。\n\n"
      "``a`` はどの段を見るか(1〜3 段目、``min(3,1+int(a*3))``。近似成分[0 段目]"
-     "は選ばれない)を振る。``b`` は未使用。段が大きいほど粗いスケールのディテール"
-     "になる。"
+     "は選ばれない)を振る。``b`` は未使用。``pywt`` の並びどおり 1 段目が最も粗く、"
+     "3 段目が最も細かいディテール。辺が 8 の倍数でない画像は鏡映で広げて計算し、"
+     "元の大きさに切り戻す。"
  ),
  "xsitk_curvature_flow": (
      "曲率流平滑化(SimpleITK ``CurvatureFlow``)。等高線の曲率に比例した速度で"
