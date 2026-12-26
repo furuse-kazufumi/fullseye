@@ -47,16 +47,8 @@ def clicked_part(cam, depth, label, uv):
     """クリックした画素 -> 部品の番号と、クリックした面の位置・向き。使うのは深さ画像と番号の画像だけ。"""
     c, r = uv
     number = int(label[r, c])
-    at = cv.view_pixels_to_points(cam, [uv], depth)["points"][0]
-    rc = np.argwhere(label == number)
-    xyz = cv.view_pixels_to_points(cam, rc[:, ::-1], depth)["points"]
-    # 同じ部品のうち、クリックした点と同じ高さの画素 = 上の面。幅を広く取ると側面の上端も混ざって位置がカメラの側へずれるので、
-    # 近い画素の中央値で高さを決めてから、雑音の 1 倍まで絞る(上の面の画素は上下に同じだけ落ちるので偏らない)
-    same = np.zeros(label.shape, bool)
-    height = np.median(xyz[np.abs(xyz[:, 2] - at[2]) < 5 * NOISE, 2])
-    top = np.abs(xyz[:, 2] - height) < NOISE
-    same[tuple(rc[top].T)] = True
-    return number, cv.view_region_to_points(cam, depth, mask=same)["frame"]
+    # 部品の番号の画素のうち、クリックした所を含む平らな面だけ(側面は落とす)
+    return number, cv.view_region_to_points(cam, depth, mask=label == number, one_surface=True, at_xy=uv)["frame"]
 
 
 def draw_line(img, cam, a, b, colour, thick=1):
@@ -86,7 +78,8 @@ def main(out=None):
     print("click (column, row) = (%d, %d) -> part %d" % (*click, number))
     print("top face centre [m]  : %s   off by %.2f mm" % (np.round(f["center"], 4), shift))
     print("long side direction  : %s   off by %.2f deg, normal off by %.2f deg" % (np.round(f["axes"][0], 3), angle, tilt))
-    print("size of the face [mm]: %.0f x %.0f (made as 160 x 70)" % tuple(f["extent"] * 1000))
+    print("size of the face [mm]: %.1f x %.1f, one pixel is %.1f x %.1f (made as 160 x 70)"
+          % (*(f["extent"] * 1000), *(f["extent_tol"] * 1000)))
 
     back = cv.view_points_to_pixels(cam, np.stack([f["center"], true_centre]))["uv"]
     print("drawn back on the picture: %.2f px from the true centre" % np.hypot(*(back[0] - back[1])))
@@ -105,7 +98,7 @@ def main(out=None):
         Image.fromarray(np.rint(img * 255).astype(np.uint8)).save(out)
         print("saved", out)
     assert number == 10 and shift < 2 and angle < 1 and tilt < 0.5 and order[:2] == [10, 30]
-    return {"shift_mm": shift, "angle_deg": angle, "tilt_deg": tilt, "order": order, "image": img}
+    return {"shift_mm": shift, "angle_deg": angle, "tilt_deg": tilt, "extent": f["extent"], "order": order, "image": img}
 
 
 if __name__ == "__main__":
