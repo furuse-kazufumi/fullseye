@@ -6,6 +6,7 @@ contour = dict {shape:(H,W), cs:[Nx2 (row,col) float 配列, ...]}。
 """
 from __future__ import annotations
 
+import warnings
 from functools import lru_cache
 
 import numpy as np
@@ -315,6 +316,19 @@ def _signed_area(arr):
                        - np.dot(np.roll(x, -1), y))
 
 
+def _warn_raster_loss(arr, mask, op):
+    """画素に丸めて面積が 10 % を超えて変わった loop を警告する(値は変えない)。
+
+    細い loop は画素中心を 1 つも含まずに消え、答えが「重なり無し」に見える。黙って返さない。
+    """
+    area, count = abs(_signed_area(arr)), int(np.count_nonzero(mask))
+    if abs(count - area) > 0.1 * area:
+        warnings.warn(
+            f"{op}: a closed contour of area {area:.4g} px^2 covers {count} pixel centres; this "
+            "operation works on whole pixels, so thin parts (or parts outside 'shape') are lost. "
+            "Scale the contours up before the call if this matters.", RuntimeWarning, stacklevel=5)
+
+
 def _closed_contours_to_mask(contour, shape, op):
     """明示閉輪郭の集合を、向き付きの入れ子を保って mask にする。
 
@@ -327,18 +341,23 @@ def _closed_contours_to_mask(contour, shape, op):
     if not arrays:
         return np.zeros(shape, dtype=bool)
     if len(arrays) == 1:
-        return _rasterize(arrays[0], shape)
+        mask = _rasterize(arrays[0], shape)
+        _warn_raster_loss(arrays[0], mask, op)
+        return mask
 
     areas = [_signed_area(a) for a in arrays]
     if all(np.signbit(area) == np.signbit(areas[0]) for area in areas[1:]):
         result = np.zeros(shape, dtype=bool)
         for a in arrays:
-            result |= _rasterize(a, shape)
+            mask = _rasterize(a, shape)
+            _warn_raster_loss(a, mask, op)
+            result |= mask
         return result
 
     entries = []
     for a, area in zip(arrays, areas):
         mask = _rasterize(a, shape)
+        _warn_raster_loss(a, mask, op)
         rr, cc = np.nonzero(mask)
         if not len(rr):
             continue
@@ -462,6 +481,10 @@ def union2_closed_contours_xld(contour1, contour2):
     Loops that are not nested are filled whatever their orientation.  The closing point
     matches the first point within 1e-6 of the adjacent-edge or extent scale, so
     float32 round-off stays closed.
+    結果は画素に丸められる: 画素中心の内外で塗ってから境界を画素の辺に沿って追う(1 辺あたり最大
+    0.5 px、``shape`` の外は切り捨て)。1 px より細い部分は消えうる。面積が大きく変わる輪郭は警告する。
+    The result is rasterised to whole pixels (up to 0.5 px per edge; parts outside ``shape``
+    are cut and slivers can vanish); a warning is issued when a loop changes much.
     """
     return _binop_closed(contour1, contour2, lambda a, b: a | b,
                          "union2_closed_contours_xld")
@@ -479,6 +502,10 @@ def intersection_closed_contours_xld(contour1, contour2):
     Loops that are not nested are filled whatever their orientation.  The closing point
     matches the first point within 1e-6 of the adjacent-edge or extent scale, so
     float32 round-off stays closed.
+    結果は画素に丸められる: 画素中心の内外で塗ってから境界を画素の辺に沿って追う(1 辺あたり最大
+    0.5 px、``shape`` の外は切り捨て)。1 px より細い部分は消えうる。面積が大きく変わる輪郭は警告する。
+    The result is rasterised to whole pixels (up to 0.5 px per edge; parts outside ``shape``
+    are cut and slivers can vanish); a warning is issued when a loop changes much.
     """
     return _binop_closed(contour1, contour2, lambda a, b: a & b,
                          "intersection_closed_contours_xld")
@@ -496,6 +523,10 @@ def difference_closed_contours_xld(contour1, contour2):
     Loops that are not nested are filled whatever their orientation.  The closing point
     matches the first point within 1e-6 of the adjacent-edge or extent scale, so
     float32 round-off stays closed.
+    結果は画素に丸められる: 画素中心の内外で塗ってから境界を画素の辺に沿って追う(1 辺あたり最大
+    0.5 px、``shape`` の外は切り捨て)。1 px より細い部分は消えうる。面積が大きく変わる輪郭は警告する。
+    The result is rasterised to whole pixels (up to 0.5 px per edge; parts outside ``shape``
+    are cut and slivers can vanish); a warning is issued when a loop changes much.
     """
     return _binop_closed(contour1, contour2, lambda a, b: a & ~b,
                          "difference_closed_contours_xld")
@@ -513,6 +544,10 @@ def symm_difference_closed_contours_xld(contour1, contour2):
     Loops that are not nested are filled whatever their orientation.  The closing point
     matches the first point within 1e-6 of the adjacent-edge or extent scale, so
     float32 round-off stays closed.
+    結果は画素に丸められる: 画素中心の内外で塗ってから境界を画素の辺に沿って追う(1 辺あたり最大
+    0.5 px、``shape`` の外は切り捨て)。1 px より細い部分は消えうる。面積が大きく変わる輪郭は警告する。
+    The result is rasterised to whole pixels (up to 0.5 px per edge; parts outside ``shape``
+    are cut and slivers can vanish); a warning is issued when a loop changes much.
     """
     return _binop_closed(contour1, contour2, lambda a, b: a ^ b,
                          "symm_difference_closed_contours_xld")
