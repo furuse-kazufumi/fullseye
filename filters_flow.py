@@ -249,10 +249,10 @@ def inpainting_aniso(image, region, iterations=200, kappa=0.1, gamma=0.2):
     if not m.any():
         return fill
     out = _aniso_diffuse(fill, m, iterations, kappa, gamma)
-    # 元の中身が周囲に近く、そこから出発しても同じ答え(差 1e-3 以下)になる呼び出しは、従来の値をそのまま返す。
+    # 元の中身が周囲に近く、そこから出発しても同じ答え(差が既知の画素の最大の絶対値の 1e-3 以下)になる呼び出しは、従来の値をそのまま返す。
     if np.abs(im - fill)[m].max() <= 3 * kappa:
         same = _aniso_diffuse(im, m, iterations, kappa, gamma)
-        if np.abs(same - out).max() <= 1e-3:
+        if not m.all() and np.abs(same - out).max() <= 1e-3 * np.abs(im[~m]).max():
             return same
     return out
 

@@ -340,7 +340,7 @@ _HARMONIC_DIRECT_MAX = 1_000_000
 
 
 def _finish_harmonic(im, region, op, solve=True):
-    """反復で埋めた穴を Laplace 方程式の解と比べ、1e-3 より離れていれば解で置き換える。
+    """反復で埋めた穴を Laplace 方程式の解と比べ、既知の画素の最大の絶対値の 1e-3 より離れていれば解で置き換える。
 
     反復の必要回数は穴の幅の 2 乗で増えるので、固定回数では大きな穴に元の中身が残る。差が 1e-3(8 bit の 1/4 階調)
     以下なら ``im`` をそのまま返す。``solve=False`` は置き換えずに警告だけ出す。画像の外は縁の複製(流れ 0)。
@@ -380,7 +380,7 @@ def _finish_harmonic(im, region, op, solve=True):
         u = splu(A.tocsc(), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0,
                  options={"SymmetricMode": True}).solve(rhs)
         gap = np.abs(u - p[h]).max()
-        if gap <= 1e-3:
+        if gap <= 1e-3 * float(np.abs(p[~h]).max()):
             continue
         if solve:
             out[..., c][h] = u

@@ -468,8 +468,18 @@ def _reflect_padded(fn, x, sigma=1.0, extra=3):
     return np.asarray(out)[crop]
 
 
-#: [0,1] の画像で「平ら」とみなす幅。16-bit の 1 階調 (1.5e-5) より 4 桁小さく、丸め (1e-16) より 7 桁大きい。
+#: 「平ら」とみなす幅。**画像の最大の絶対値に対する割合**(絶対値で決めると電流 [A] や高さ [m] の画像が消える)。
+#: 16-bit の 1 階調 (1.5e-5) より 4 桁小さく、丸め (1e-16) より 7 桁大きい。
 PLAIN_RANGE = 1e-9
+
+
+def is_plain(x):
+    """画像の幅が丸めの大きさしか無いか。画像を定数倍しても答えは変わらない。"""
+    x = np.asarray(x, np.float64)
+    if not x.size:
+        return True
+    lo, hi = float(x.min()), float(x.max())
+    return hi - lo <= PLAIN_RANGE * max(abs(lo), abs(hi))
 
 
 def _zero_if_plain(fn, x):
@@ -478,7 +488,7 @@ def _zero_if_plain(fn, x):
     skimage の frangi / meijering は応答を内部で最大値で割るので、丸めだけの画像でも応答が 1 に
     なる。出力を見ても区別できないため、入力の幅で判定する。"""
     x = np.asarray(x, np.float64)
-    if x.size and float(np.ptp(x)) <= PLAIN_RANGE:
+    if is_plain(x):
         return np.zeros_like(x)
     return fn(x)
 
