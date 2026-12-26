@@ -44,6 +44,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `xsk3_peak_local_max`: peaks near the border of the picture were left out, the more the larger `a`.
 - `sk_wavelet`: a picture without noise (plain, a ramp, drawn shapes) caused an error; it comes back unchanged now.
 - `polar_trans_image`, `tf_log_polar`: a few samples at the outer radius were mixed with black.
+- `polar_trans_image_inv` (and the version for regions): it took the nearest pixel and gave jagged edges; it interpolates like the forward operator now.
 
 ### Defaults that changed since 1.3.4
 
@@ -84,6 +85,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `xsk3_peak_local_max` on the camera photograph, number of peaks | 1490 | 1599 |
 | `sk_wavelet` on a plain picture | error, or the fallback | the picture |
 | `polar_trans_image` on a plain picture that is wider than high | a few dark pixels | plain |
+| `polar_trans_image_inv` | nearest pixel | bilinear |
 
 ## 1.3.4 — 2026-12-26
 

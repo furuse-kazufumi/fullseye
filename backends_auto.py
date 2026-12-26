@@ -999,7 +999,8 @@ def _sh_geom(p):
             dst = np.zeros((h, w), np.float32)
             out = np.asarray(
                 cv2.warpPolar(x.astype(np.float32), (w, h), ((w - 1) / 2, (h - 1) / 2), radius,
-                              cv2.WARP_POLAR_LINEAR + cv2.WARP_INVERSE_MAP, dst),
+                              # 補間の旗が無いと最近傍(= 0)になる。順変換と同じ双線形(2026-11-05 P8 の逆側)。
+                              cv2.WARP_POLAR_LINEAR + cv2.WARP_INVERSE_MAP + cv2.INTER_LINEAR, dst),
                 np.float64)
             # cv2 が**書かなかった画素は未初期化のまま**返ってくる(戻り値は自前で
             # 確保した新しいバッファで、渡した dst は使われない)。そこを読むと
