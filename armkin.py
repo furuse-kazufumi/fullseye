@@ -648,6 +648,13 @@ def _why(codes: np.ndarray) -> np.ndarray:
     return word
 
 
+def _tally(codes: np.ndarray, one: bool) -> dict:
+    """What the one word of :func:`_why` leaves out: the branches per reason, and whether a search may find more."""
+    count = {w: (codes == c).sum(axis=1) for c, w in enumerate(REASONS)}
+    more = count["singular"] > 0
+    return {"reason_count": {w: int(v[0]) for w, v in count.items()} if one else count, "try_search": bool(more[0]) if one else more}
+
+
 def _pose_error(T: np.ndarray, G: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Distance (m) and angle (rad) between two stacks of poses; exact for small angles."""
     d = np.linalg.norm(T[..., :3, 3] - G[..., :3, 3], axis=-1)
@@ -667,6 +674,10 @@ def arm_ik(arm: dict, tip_pose, *, singular_tol: float = 1e-6) -> dict:
     ``singular``, ``limit``, ``not_found`` if the check at the end failed), ``why`` (one word for the pose, ``ok`` if there is any answer),
     ``limit_joints`` (8 x 6: the joints that are outside their range) and ``kind``. The place in the 8 always means the
     same branch (4 = shoulder, 2 = wrist, 1 = elbow), so neighbouring poses can be compared.
+
+    ``why`` is one word and names the reason nearest to success, ``limit`` before ``singular``. ``reason_count`` gives the number
+    of branches for every word (4 singular and 4 outside the ranges, say). ``try_search`` is True if a branch is singular:
+    :func:`arm_ik_numeric` may then find an answer that is missing here, also where ``why`` is ``limit``.
 
     A pose at a singular position has no answer here: there two branches fall together or a joint can take any value.
     ``singular_tol`` (sine of the angle, or length / arm length) says how near counts. Angles are given in
@@ -694,6 +705,7 @@ def arm_ik(arm: dict, tip_pose, *, singular_tol: float = 1e-6) -> dict:
     if one:
         out = {k: v[0] for k, v in out.items()}
         out["count"], out["why"] = int(out["count"]), str(out["why"])
+    out.update(_tally(code, one))
     out["kind"] = st["kind"]
     return out
 
@@ -893,6 +905,8 @@ def arm_ik_pen(arm: dict, points_m, direction, *, rolls: int = 36, near_rad=None
     candidate, counted from an arbitrary but fixed direction (N x K if ``near_rad`` and one ``direction`` per point are
     given); nan for the search. ``smallest`` is how near ``q_rad`` is to a singular position for a pen (smallest singular value
     of ``"axis"`` in :func:`arm_ik_numeric`; 0 = a direction of motion is lost): an answer near one is given, so look at it.
+    ``reason_count`` and ``try_search`` are those of :func:`arm_ik`, over all turns and branches: with ``try_search`` True,
+    ``arm_ik_numeric(..., task="axis")`` may find an answer that is missing here.
     """
     _check_arm(arm)
     P = _finite("points_m", points_m)
@@ -918,6 +932,7 @@ def arm_ik_pen(arm: dict, points_m, direction, *, rolls: int = 36, near_rad=None
     if "why" in _structure(arm):
         r = arm_ik_numeric(arm, G, task="axis", start_rad=near)
         cand, roll, why = r["q_rad"][:, None], np.array([np.nan]), r["why"]
+        code = np.array([[REASONS.index(x)] for x in why])
     else:
         turn = np.arange(rolls) * (_TWO_PI / rolls)
         if near is not None:                           # the turn the arm has at ``near_rad`` is one of them, at every point
@@ -932,7 +947,8 @@ def arm_ik_pen(arm: dict, points_m, direction, *, rolls: int = 36, near_rad=None
         turn = turn[0] if near is not None and D.ndim == 1 else turn
         r = arm_ik(arm, every.reshape(-1, 4, 4))
         cand, roll = r["q_rad"].reshape(N, -1, n), np.repeat(turn, 8, axis=-1)
-        why = _why(np.vectorize(REASONS.index, otypes=[int])(r["reason"]).reshape(N, -1))
+        code = np.vectorize(REASONS.index, otypes=[int])(r["reason"]).reshape(N, -1)
+        why = _why(code)
     if near is not None:
         cand = _nearest_turns(arm, cand, near)
     good = ~np.isnan(cand[:, :, 0])
@@ -954,4 +970,5 @@ def arm_ik_pen(arm: dict, points_m, direction, *, rolls: int = 36, near_rad=None
     if one:
         out = {"q_rad": best[0], "ok": bool(found[0]), "why": str(why[0]), "smallest": float(small[0]), "candidates_rad": cand[0]}
     out["roll_rad"] = roll
+    out.update(_tally(code, one))
     return out

@@ -20,7 +20,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   - `arm_ik`: all answers, up to 8, for 6-joint arms with a spherical wrist or of the UR type; 10,000 poses in about 0.3 s.
     `arm_ik_numeric`: any arm, also 7 joints and sliding joints, within the joint ranges. `arm_ik_pen`: the turn about the
     pen is free. Where there is no answer the values are nan and the reason is given (`unreachable`, `limit`, `singular`,
-    `not_found`).
+    `not_found`); `reason_count` gives the branches for each reason, and `try_search` says when the search of
+    `arm_ik_numeric` may still find an answer because a branch is singular.
     `arm_ik_numeric` and `arm_ik_pen` return every answer within the tolerances and say in `smallest` how near it is to a
     singular position.
   - `arm_path`: joint angles over time for a pen along a path. The branch is chosen for the whole path at once; angles go on
