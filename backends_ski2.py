@@ -161,7 +161,9 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         """
         x = np.clip(np.asarray(v, np.float64), 0, 1)
         theta = np.linspace(0.0, 180.0, max(x.shape), endpoint=False)
-        sino = transform.radon(x, theta=theta)
+        # radon(circle=True) は内接円しか見ない。長方形は対角線を一辺とする正方形に 0 で広げてから渡す(正方形はそのまま)。
+        from backends_tomo import _pad_to_diagonal_square
+        sino = transform.radon(_pad_to_diagonal_square(x), theta=theta)
         return _norm(transform.resize(sino, x.shape, anti_aliasing=True))
 
     def _wiener(v, a, b):

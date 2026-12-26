@@ -116,20 +116,27 @@ def tf_radon_sinogram(v, a, b):
     detector position. ``a`` sets the angular span (limited-angle tomography:
     span = 180deg * (0.25 + 0.75*a)); ``b`` is unused. The sinogram is rescaled
     to [0,1]. A rotationally symmetric object gives angle-independent (identical)
-    rows; an off-centre point traces the classic sine wave."""
+    rows; an off-centre point traces the classic sine wave.
+
+    A non-square image is zero-padded to a centred square whose side is the
+    diagonal, so nothing leaves the detector; its W columns then span that
+    diagonal. In a square image the detector is W pixels wide: content outside
+    the inscribed circle (the corners) leaves it at oblique angles."""
     x = _img(v)
     H, W = x.shape[:2]
     if H < 3 or W < 3:
         return x
     span = 180.0 * (0.25 + 0.75 * float(np.clip(a, 0.0, 1.0)))
     angles = np.linspace(0.0, span, H, endpoint=False)
-    sino = np.empty((H, W), np.float64)
+    from backends_tomo import _pad_to_diagonal_square, _resize
+    x = _pad_to_diagonal_square(x)                  # square input: unchanged
+    sino = np.empty((H, x.shape[1]), np.float64)
     for k, ang in enumerate(angles):
         rot = ndimage.rotate(
             x, float(ang), reshape=False, order=1, mode="constant", cval=0.0,
         )
         sino[k, :] = rot.sum(axis=0)
-    return _unit01(sino)
+    return _unit01(_resize(sino, H, W))
 
 
 def tf_steerable_filter(v, a, b):
