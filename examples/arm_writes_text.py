@@ -45,7 +45,7 @@ def plan(text: str, font: str | None, height_m: float) -> dict:
     size = ((0, SHEET[0]), (0, SHEET[1]))
     return {"arm": arm, "sheet": sheet, "path": path, "r": r,
             "error": arm_path_error(arm, r["q_rad"], path["points_m"], pen_down=path["pen_down"], paper_pose=sheet),
-            "gap": arm_clearance(arm, r["q_rad"], floor_z_m=0.0, sheet_pose=sheet, sheet_size_m=size)}
+            "gap": arm_clearance(arm, r["q_rad"], floor_z_m=0.0, sheet_pose=sheet, sheet_size_m=size, mounted="base")}
 
 
 def report(p: dict) -> None:
@@ -57,7 +57,8 @@ def report(p: dict) -> None:
     print("fastest joint: %.1f deg/s of %.0f deg/s allowed" % (np.degrees(np.abs(r["joint_speed"]).max()),
                                                                np.degrees(p["arm"]["speed"].max())))
     for k in ("floor", "sheet", "self"):
-        print("smallest gap, %s: %.0f mm (%s)" % (k, g[k]["gap_m"] * 1e3, g[k]["parts"]))
+        parts = g[k]["parts"] if isinstance(g[k]["parts"], str) else " and ".join(g[k]["parts"])
+        print("smallest gap, %s: %.0f mm (%s)" % (k, g[k]["gap_m"] * 1e3, parts))
 
 
 def _rod(a, b, r, sides=20):
@@ -164,11 +165,16 @@ def pictures(p: dict, text: str, font: str | None, out: Path) -> None:
     for a in (b, c):
         a.spines[["top", "right"]].set_visible(False)
     g = p["gap"]
+    parts = g["self"]["parts"]
+    if ja:
+        words = {"base": "基部", "shoulder": "肩", "upper arm": "上腕", "elbow": "肘", "forearm": "前腕", "wrist 1": "手首 1",
+                 "wrist 2": "手首 2", "wrist 3": "手首 3", "tool": "ペン"}
+        parts = [words[k] for k in parts]
     fig.text(.02, .035, say(
-        "元の線とのずれ 最大 %.5f mm(点の間も含む)  関節の速さ 最大 %.1f 度/秒(上限 %.0f)  すき間 紙 %.0f mm・床 %.0f mm・自分 %.0f mm(腕の太さは仮の値)\n実機では、衝突と安全の確認が別に要る。腕のたわみ・校正の誤差は含まない。",
-        "Largest distance from the wanted line %.5f mm (also between points)   fastest joint %.1f deg/s (limit %.0f)   gap: sheet %.0f mm, floor %.0f mm, itself %.0f mm (thickness provisional)\nA real arm needs a separate check of collisions and safety. Bending and calibration are not included.")
+        "元の線とのずれ 最大 %.5f mm(点の間も含む)  関節の速さ 最大 %.1f 度/秒(上限 %.0f)  すき間 紙 %.0f mm・床 %.0f mm・腕どうし %.0f mm(%s と %s、太さは仮の値)\n実機では、衝突と安全の確認が別に要る。腕のたわみ・校正の誤差は含まない。",
+        "Largest distance from the wanted line %.5f mm (also between points)   fastest joint %.1f deg/s (limit %.0f)   gap: sheet %.0f mm, floor %.0f mm, itself %.0f mm (%s and %s, thickness provisional)\nA real arm needs a separate check of collisions and safety. Bending and calibration are not included.")
         % (max(e["between_max_mm"], e["at_points_max_mm"]), np.degrees(np.abs(r["joint_speed"]).max()), 180,
-           g["sheet"]["gap_m"] * 1e3, g["floor"]["gap_m"] * 1e3, g["self"]["gap_m"] * 1e3), size=11.5, color="#333", linespacing=1.6)
+           g["sheet"]["gap_m"] * 1e3, g["floor"]["gap_m"] * 1e3, g["self"]["gap_m"] * 1e3, *parts), size=11.5, color="#333", linespacing=1.6)
     fig.savefig(out / "arm_writes_text.png")
     plt.close(fig)
 
