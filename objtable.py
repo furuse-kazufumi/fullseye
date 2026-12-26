@@ -1209,7 +1209,7 @@ def object_items(group: str | None = None, lang: str = "en", ndim: int | None = 
     -------
     dict
         Columns of equal length: ``name``, ``group``, ``ndim`` (``"2"``, ``"3"`` or ``"2 3"``), ``unit`` ({L} is the length unit), ``range``,
-        ``period`` (of an angle, else ``nan``), ``least_pixels`` (smaller regions get no value), ``halcon`` (the name there when the
+        ``period`` (of an angle; 0 = does not repeat), ``least_pixels`` (smaller regions get no value), ``halcon`` (the name there when the
         definition is the same) and ``definition``.
 
     Examples
@@ -1230,7 +1230,7 @@ def object_items(group: str | None = None, lang: str = "en", ndim: int | None = 
     row = [ITEMS[n] for n in names]
     return {"n": len(names), "name": names, "group": [i.group for i in row], "ndim": [" ".join(map(str, dims[n])) for n in names],
             "unit": [i.unit for i in row], "range": [i.range for i in row],
-            "period": np.array([i.period or math.nan for i in row], np.float64), "least_pixels": np.array([i.least for i in row], np.int64),
+            "period": np.array([i.period or 0.0 for i in row], np.float64), "least_pixels": np.array([i.least for i in row], np.int64),
             "halcon": [i.halcon for i in row], "definition": [item_text(n, lang) for n in names]}
 
 

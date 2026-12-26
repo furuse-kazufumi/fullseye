@@ -68,6 +68,8 @@ EXAMPLES: dict[str, dict] = {
     "blob_select_at": {"args": [None], "kwargs": {"x": 10.0, "y": 10.0}},
     "region_select_at": {"args": [None], "kwargs": {"x": 10.0, "y": 10.0}},
     "polygon_select_in": {"args": [None], "kwargs": {"area": [-10.0, -10.0, 100.0, 100.0]}},
+    # 小さい領域の決まらない値は NaN(理由つき)が答え。見本は、どの大きさでも決まる項目で確かめる
+    "object_table": {"args": [None], "kwargs": {"features": "area row col width height extent touches_border"}},
     "object_select": {"args": [None], "kwargs": {"where": "area > 20 and extent > 0.3"}},
     "object_suggest": {"args": [None], "kwargs": {"good": [1], "bad": [2]}},
     "blob_select_in": {"args": [None], "kwargs": {"area": [0.0, 0.0, 40.0, 40.0]}},
