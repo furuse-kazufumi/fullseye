@@ -430,6 +430,12 @@ class Remote:
 
 
 def main():
+    # The requests come through a copy: on Windows a library that looks at the standard input while it is loaded
+    # waits for the thread below, which reads there, until the next request arrives.
+    requests = os.fdopen(os.dup(0), "rb")
+    nothing = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(nothing, 0)
+    os.close(nothing)
     out = os.fdopen(os.dup(1), "wb")
     os.dup2(2, 1)                                                # whatever a library prints must not get between the answers
     if "calm" in sys.argv[1:] and hasattr(os, "nice"):
@@ -437,7 +443,7 @@ def main():
     host, tasks = Host(), queue.SimpleQueue()
 
     def listen():
-        for line in sys.stdin.buffer:
+        for line in requests:
             message = json.loads(line)
             if "cancel" in message:
                 host.newest = max(host.newest, message["cancel"])

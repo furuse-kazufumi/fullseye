@@ -7,6 +7,7 @@ Internal: not part of the public interface.
 from __future__ import annotations
 
 import math
+import re
 
 import numpy as np
 
@@ -238,3 +239,16 @@ def positive_as_float(v, name: str, op: str) -> float:
     if not (np.isfinite(v) and v > 0):
         raise ValueError("%s: %s must be a positive finite number, got %r" % (op, name, v))
     return v
+
+
+def finite_numbers(value, count, right):
+    """``count`` finite numbers from a sequence or a text such as ``"10, 20"`` or ``"4x3"``; else ``ValueError(right)``."""
+    if isinstance(value, str):
+        value = [p for p in re.split(r"[\s,;xX()\[\]]+", value) if p]
+    try:
+        numbers = [float(v) for v in value]
+    except (TypeError, ValueError):
+        numbers = []
+    if len(numbers) != count or not all(map(math.isfinite, numbers)):
+        raise ValueError(right)
+    return numbers
