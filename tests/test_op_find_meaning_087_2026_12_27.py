@@ -1,0 +1,24 @@
+"""Review 087 SEARCH-ONE: op_find falls back to the meaning search of search_ops / fullseye_find_ops."""
+import pytest
+
+import fullseye as fs
+
+
+@pytest.mark.parametrize("query", ["ボケた画像を鮮明にしたい", "照明のムラを消す", "边缘检测", "Löcher im Bild schließen"])
+def test_everyday_questions_do_not_come_back_empty(query):
+    rows = fs.op_find(query, limit=5)
+    assert rows
+    meaning = [r["op"] for r in rows if r["match"] == "meaning"]
+    assert meaning == [o["name"] for o in fs.search_ops(query, k=5)["ops"]][:len(meaning)]
+
+
+def test_a_name_match_is_not_replaced():
+    rows = fs.op_find("median_image", limit=5)
+    assert rows[0]["op"] == "median_image" and rows[0]["match"] == "exact"
+    assert not [r for r in rows if r["match"] == "meaning"]
+
+
+def test_meaning_rows_say_how_to_call():
+    for r in fs.op_find("照明のムラを消す", limit=5):
+        if r["match"] == "meaning":
+            assert r["call"] in ("apply", "run") or r["call"].startswith("fullseye.")
