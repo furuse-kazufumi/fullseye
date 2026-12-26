@@ -412,7 +412,7 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
 
 
 
-def at_least_3(fn, v, closing=False):
+def _at_least_3(fn, v, closing=False):
     """Run the opening (or closing) *fn* on *v*; a side of 1 or 2 is filled up to 3 pixels and cut off again.
 
     The max-tree operators of scikit-image (area and diameter opening / closing) fail on a side below 3 ("invalid entry in coordinates

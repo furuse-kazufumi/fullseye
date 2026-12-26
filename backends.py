@@ -1036,7 +1036,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_swirl", "geometry", "polar_trans_image", IMAGE, IMAGE,
              lambda v, a, b: np.clip(transform.swirl(v, strength=1 + 4 * a, radius=30), 0, 1)),
             ("sk_area_opening", "morphology", "", IMAGE, IMAGE,
-             lambda v, a, b: _bs.at_least_3(lambda u: morphology.area_opening(u, area_threshold=int(16 + a * 100)), v)),
+             lambda v, a, b: _bs._at_least_3(lambda u: morphology.area_opening(u, area_threshold=int(16 + a * 100)), v)),
             # image->region
             ("sk_felzenszwalb", "segmentation", "", IMAGE, REGION,
              lambda v, a, b: segmentation.find_boundaries(

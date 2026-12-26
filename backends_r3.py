@@ -15,14 +15,14 @@ import os
 import sys
 
 import numpy as np
-from backend_safe import at_least_3
+from backend_safe import _at_least_3
 from lazy_optional import lazy_module, module_available
 
 # Preserve the historical index contract for this recipe backend.
 # この recipe backend の従来の索引契約を保つ。
 OPTIONAL_DEPENDENCIES = ("skimage",)
 
-_NS = {"np": np, "at_least_3": at_least_3}
+_NS = {"np": np, "_at_least_3": _at_least_3}
 for _m, _a in (("mahotas", "mahotas"), ("mahotas.features", None), ("mahotas.thresholding", None),
                ("pywt", "pywt"), ("SimpleITK", "SimpleITK"), ("SimpleITK", "sitk"), ("cv2", "cv2")):
     if _a and module_available(_m):
@@ -334,13 +334,13 @@ RECIPES = {
  "xsk3_area_closing": {
   "in": "image",
   "out": "image",
-  "recipe": "at_least_3(lambda u: morphology.area_closing(u, area_threshold=int(16+a*100)), np.clip(v,0,1), True)",
+  "recipe": "_at_least_3(lambda u: morphology.area_closing(u, area_threshold=int(16+a*100)), np.clip(v,0,1), True)",
   "cat": "morphology"
  },
  "xsk3_diameter_closing": {
   "in": "image",
   "out": "image",
-  "recipe": "at_least_3(lambda u: morphology.diameter_closing(u, diameter_threshold=4+int(a*30)), np.clip(v,0,1), True)",
+  "recipe": "_at_least_3(lambda u: morphology.diameter_closing(u, diameter_threshold=4+int(a*30)), np.clip(v,0,1), True)",
   "cat": "morphology"
  },
  "xsk3_corner_moravec": {
