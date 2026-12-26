@@ -160,7 +160,8 @@ def quat_interpolate(q1, q2, t=0.5):
     ``t = 0`` で ``q1``、``t = 1`` で ``q2``。両方を単位化し、内積が負なら ``q2`` の符号を反転して
     短い方の弧を通る。ほぼ同じ回転(内積 > 0.9995)は線形補間 + 正規化に切り替える。
 
-    ``t`` が 0〜1 の外なら、同じ速さで回り続けるとみなした値(推し量り)を返し、``RuntimeWarning`` を出す。
+    ``t`` が 0〜1 の外なら推し量りの値を返し、``RuntimeWarning`` を出す。同じ速さで回り続けるとみなした値で、ほぼ同じ
+    2 つ(差がおよそ 3.6° 未満)では線形補間なので、離れるほどそれより小さく回る。
     """
     _warn_outside(t, "quat_interpolate")
     return _slerp(q1, q2, t)
@@ -359,6 +360,22 @@ _POSE_TYPES = {
 }
 
 
+#: HALCON の pose の 7 番目の番号 -> 型(どれも並進は R p + t、点を写す向き)。
+_HALCON_CODES = {0: "gba", 2: "abg", 4: "rodriguez"}
+
+
+def _halcon_pose(p, fn):
+    """HALCON の 7 個組(角は度、7 番目は型の番号)を、6 個の数(角は rad)と型の名前に。"""
+    if abs(float(np.linalg.norm(p[3:])) - 1.0) < 1e-6:
+        raise ValueError("%s: the last four of the 7 numbers have the length 1, so this looks like a quaternion pose; "
+                         "use quat_to_pose" % fn)
+    if p[6] not in _HALCON_CODES:
+        raise ValueError("%s: the 7th number of a pose is the HALCON type code; 0 ('gba'), 2 ('abg') and 4 ('rodriguez') "
+                         "can be read, got %r" % (fn, float(p[6])))
+    kind = _HALCON_CODES[int(p[6])]
+    return np.r_[p[:3], p[3:6] if kind == "rodriguez" else np.radians(p[3:6])], kind
+
+
 def _pose_type(name, fn):
     if not isinstance(name, str) or name not in _POSE_TYPES:
         raise ValueError("%s: cannot convert the pose type %r; the types are 'xyz' (the same as 'abg': R = Rz Ry Rx), "
@@ -376,10 +393,10 @@ def convert_pose_type(pose, order="xyz", from_order=None):
     * ``"rodriguez"`` — 回転軸の向きのベクトルで、長さが ``tan(回転角 / 2)``。180° は表せないので断る
 
     ``pose`` の型は ``from_order``(既定 ``"xyz"``)。この関数の答えの辞書をそのまま渡せば、その ``type`` を読む。
-    角はラジアン(HALCON の pose は度なので、先に ``np.radians`` で直す)。``"R(p-T)"`` と
-    ``"coordinate_system"`` の型には対応しない。
+    6 個の数の角はラジアン。**7 個の数は HALCON の pose** として読む: 7 番目が型の番号(0 = gba、2 = abg、
+    4 = rodriguez)、角は**度**。ほかの番号(``"R(p-T)"``・``"coordinate_system"`` の型)と、四元数らしい 7 個は断る。
 
-    返り値: ``{"pose": 6 個の数, "type": order}``。``"abg"`` でない答えを ``pose_compose`` などに渡さないこと。
+    返り値: ``{"pose": 6 個の数(rad), "type": order}``。``"abg"`` でない答えを ``pose_compose`` などに渡さないこと。
 
     Rewrites the three rotation numbers of a pose in another type; the rigid motion stays the same.
     """
@@ -390,6 +407,11 @@ def convert_pose_type(pose, order="xyz", from_order=None):
         if from_order is not None and _pose_type(from_order, fn) != _pose_type(pose["type"], fn):
             raise ValueError("%s: the dict says its type is %r, not %r" % (fn, pose["type"], from_order))
         from_order, pose = pose["type"], pose["pose"]
+    if np.ndim(pose) == 1 and np.size(pose) == 7:
+        pose, kind = _halcon_pose(np.asarray(pose, float), fn)
+        if from_order is not None and _pose_type(from_order, fn) != kind:
+            raise ValueError("%s: the type code of the pose says %r, not %r" % (fn, kind, from_order))
+        from_order = kind
     source, target = _pose_type("xyz" if from_order is None else from_order, fn), _pose_type(order, fn)
     if np.ndim(pose) == 2 and source != "abg":
         raise ValueError("%s: a matrix has no pose type, so leave from_order out" % fn)

@@ -94,3 +94,23 @@ def test_the_advice_for_w_last_is_right():
     assert pq.quat_to_hom_mat3d(np.roll(r.as_quat(), 1))[:3, :3] == pytest.approx(r.as_matrix(), abs=1e-12)
     q = pq.pose_to_quat(pq.quat_to_pose(np.roll(r.as_quat(), 1)))
     assert Rotation.from_quat(np.roll(q, -1)).as_matrix() == pytest.approx(r.as_matrix(), abs=1e-12)
+
+
+# --- HALCON の 7 個組 ---------------------------------------------------------------- #
+def test_seven_numbers_are_a_halcon_pose_with_its_type_and_degrees():
+    """直す前: 型の番号を捨て、度をラジアンと読んだ。"""
+    p = [0.1, 0.2, 0.3, 40, 50, 60]
+    for code, kind in ((0, "gba"), (2, "abg")):
+        out = pq.convert_pose_type(p + [code], "abg")
+        assert _matrix(out["pose"][3:], "abg") == pytest.approx(_matrix(np.radians(p[3:]), kind), abs=1e-12)
+        assert out["pose"].shape == (6,) and np.array_equal(out["pose"][:3], p[:3])
+        assert pq.convert_pose_type(p + [code], kind)["pose"] == pytest.approx(np.r_[p[:3], np.radians(p[3:])])
+    r = pq.convert_pose_type([0, 0, 0, 0.1, 0.2, 0.3, 4], "abg")["pose"]
+    assert _matrix(r[3:], "abg") == pytest.approx(_matrix([0.1, 0.2, 0.3], "rodriguez"), abs=1e-12)
+    for code in (1, 8, 11, 0.5):
+        with pytest.raises(ValueError, match="type code"):
+            pq.convert_pose_type(p + [code], "abg")
+    with pytest.raises(ValueError, match="quaternion"):
+        pq.convert_pose_type([0.1, 0.2, 0.3, 1, 0, 0, 0], "abg")
+    with pytest.raises(ValueError, match="says 'gba'"):
+        pq.convert_pose_type(p + [0], "abg", from_order="abg")

@@ -17,6 +17,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `collision_free` on a cloud with noise: the same, up to 5 times the measured noise | a collision | part of the contact; too much noise for the opening is `False` with the reason |
 | `collision_free` with a `gripper_width` smaller than the grasp | `True` | `False` |
 | `convert_pose_type(pose, "gba")` | the same numbers with another label | the numbers of that type; `"rodriguez"` too. A type it does not know, such as `"zyx"`, is refused |
+| `convert_pose_type` with 7 numbers | the 7th was ignored and the angles read as radians | read as a HALCON pose: type code 0, 2 or 4, angles in degrees; other codes are refused |
+| `convert_pose_type` with a 4x4 matrix | the matrix came back | 6 numbers |
+| `convert_pose_type` with NaN, or with several poses at once | passed through | refused |
+| `get_pose_type` of an answer of `convert_pose_type` | always `"point_3d_and_euler_xyz"` | the type the answer names |
 
 - `quat_interpolate` and `dual_quat_interpolate` warn when `t` is outside 0 to 1; the answer is the same as before.
 - `collision_free` takes `finger_width`, `finger_thickness`, `tip_len` and `contact_tol`, and tells the reason with `details=True`.
