@@ -30,6 +30,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `get_rectangle_pose`: `phi` turned the other way than in every other rectangle function of the package. It is clockwise on the screen now, like the angle of `gen_rectangle2_contour_xld` and `fit_rectangle2`, and the text says so. If you passed `-phi` to make up for it, pass `phi` now.
 - `gen_contour_polygon_rounded_xld`: the corners are arcs of the given radius now; they were straight cuts. A radius that does not fit the edges is refused.
 - `register_image` with the default method was up to 0.25 px off for a real shift by a part of a pixel and still reported `consistent=True`. The remainder is measured again with less whitening. The call takes about twice as long.
+- `elliptic_axis_xld` and `orientation_xld`: an outline with fewer than five different points, such as a rectangle given by its four corners, does not determine a fitted ellipse, and the result was arbitrary (a half axis of 701 instead of 46 px in one case). The ellipse with the same area moments is used for such outlines. Points that enclose no area are refused.
 
 ### Defaults that changed since 1.3.4
 
@@ -60,6 +61,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `gen_contour_polygon_rounded_xld`, corner of a square with radius 10 | straight cut, up to 2.9 px off the arc | arc |
 | `gen_contour_polygon_rounded_xld`, two arcs longer than their common edge | crossing outline | refused |
 | `register_image`, median error of a shift by a part of a pixel (noise 1 %) | 0.19 px | 0.05 px |
+| `elliptic_axis_xld`, `orientation_xld` for a rectangle given by its four corners | arbitrary | from the area moments: 2/sqrt(3) times the half sides, along the long side |
 
 ## 1.3.4 — 2026-12-26
 
