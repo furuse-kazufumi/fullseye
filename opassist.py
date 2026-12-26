@@ -79,6 +79,8 @@ _LEDGERS = (
     ("opsdrive", "OPSDRIVE"),
     ("opstomography", "OPSTOMOGRAPHY"), ("opsvolcolor", "OPSVOLCOLOR"),
     ("opsreprconv", "OPSREPRCONV"), ("opscadmap", "OPSCADMAP"),
+    # 2026-12-27: 名前のある座標の木(名前は仮、opsposetree.PROVISIONAL)。新しい型は無い。
+    ("opsposetree", "OPSPOSETREE"),
     ("opsfileio", "OPSFILEIO"),
     # 2026-12-25: what a person sees on the screen (show_image). No new type word.
     ("opsdisplay", "OPSDISPLAY"),

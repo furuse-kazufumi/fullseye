@@ -116,6 +116,9 @@ LEDGER_DIMS = {
                 "module": "fullseye_view", "family": "picture_window"},
     "cadmap": {"registry": "opscadmap", "table": "OPSCADMAP",
                "module": "cadmap", "family": "cad_surface_mapping"},
+    # 2026-12-27: 名前のある座標の間の姿勢(名前は仮、opsposetree.PROVISIONAL)。
+    "posetree": {"registry": "opsposetree", "table": "OPSPOSETREE",
+                 "module": "posetree", "family": "pose_frames"},
     "annotate": {"registry": "opsannotate", "table": "OPSANNOTATE",
                  "module": "annotate", "family": "figure_annotation"},
     "gfx2d": {"registry": "opsgfx2d", "table": "OPSGFX2D",

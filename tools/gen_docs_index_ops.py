@@ -535,7 +535,7 @@ DIM_JA = {
     "profile": "断面形状", "volcolor": "体積の色",
     "colortransport": "色の輸送", "interferometry": "干渉計",
     "motionmag": "モーション拡大", "rangedoppler": "FMCW レンジドップラー",
-    "roughness": "表面粗さ", "cadmap": "CAD 対応づけ",
+    "roughness": "表面粗さ", "cadmap": "CAD 対応づけ", "posetree": "座標の木",
 }
 
 

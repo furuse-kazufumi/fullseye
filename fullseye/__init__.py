@@ -1580,6 +1580,12 @@ __all__ += [
     "wet_surface_color",
 ]
 
+# Poses between named frames, chained with their errors (posetree). Provisional names, from opsposetree.NAMES.
+from opsposetree import public as _posetree_public  # noqa: E402
+
+globals().update(_posetree_public())
+__all__ += list(_posetree_public())
+
 # The person at the screen: show(img) or show("out.png") opens a window, windows() lists, moves and closes them.
 from fullseye_view import show, show_image, windows  # noqa: E402
 

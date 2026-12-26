@@ -8205,7 +8205,31 @@ def _b_vial_moving_track(pool, rng):
     return (frames,), {"threshold": 0.2, "min_area_px": 2}
 
 
+def _posetree_pose(rng, of="part", seen_from="camera"):
+    import posetree
+    from scipy.spatial.transform import Rotation
+    T = np.eye(4)
+    T[:3, :3] = Rotation.from_rotvec(rng.normal(size=3)).as_matrix()
+    T[:3, 3] = rng.normal(size=3)
+    return posetree.frame_pose(T, of=of, seen_from=seen_from, layout="matrix", unit="m", sd_length=0.001, sd_deg=0.1)
+
+
+def _posetree_tree(rng):
+    import posetree
+    return posetree.frame_tree([_posetree_pose(rng), _posetree_pose(rng, "camera", "base")], unit="mm")
+
+
+_POSETREE_ENTRIES = {
+    "frame_pose": lambda pool, rng: ((_posetree_pose(rng)["matrix"],),
+                                     {"of": "part", "seen_from": "camera", "layout": "matrix", "unit": "m"}),
+    "frame_pose_as": lambda pool, rng: ((_posetree_pose(rng), "matrix"), {"unit": "mm"}),
+    "frame_tree": lambda pool, rng: (([_posetree_pose(rng), _posetree_pose(rng, "camera", "base")],), {"unit": "mm"}),
+    "frame_lookup": lambda pool, rng: ((_posetree_tree(rng),), {"of": "part", "seen_from": "base"}),
+}
+
+
 OP_ARG_BUILDERS = {
+    **{__import__("opsposetree").NAMES[k]: v for k, v in _POSETREE_ENTRIES.items()},
     **_MV_BUILDERS,
     "archive_probe": lambda pool, rng: ((_archive_probe_payload(),), {}),
     "archive_list": lambda pool, rng: ((_archive_probe_payload(),), {}),

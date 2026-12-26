@@ -622,7 +622,8 @@ def test_pending_exposure_shrinks_when_fixed():
 #   条件の組み立ての部品。公開の入口は select_rows / condition_names / ConditionError。
 # 2026-12-27: 2148 → 2150(+2)。内側の部品 backend_safe.is_plain(平らな画像の判定)と video.gif_delay_ms(GIF の 1 コマの時間)。
 # 2026-12-27 窓の追い(項目を選ぶ・領域の道具): 2150 → 2158(+8)。内側の部品。
-_HIDDEN_FUNCTIONS_TODAY = 2158
+#   2026-12-27 opsposetree 5(台帳の決まりの名前 call / get / info / missing と、facade が名前を 1 か所から読む public): 2158 → 2163。
+_HIDDEN_FUNCTIONS_TODAY = 2163
 
 
 def _hidden_total():

@@ -5,6 +5,13 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.7)
+
+- Poses between named frames (robot base, hand, camera, part): `frame_pose`, `frame_tree`, `frame_lookup`, `frame_pose_as`. The names
+  are provisional. A pose has to say which frame it is seen from, its unit, and how the numbers are written (quaternion wxyz or
+  xyzw, order and unit of angles). The answer carries the error of the whole chain and names the pose that adds most to it; an
+  error that was not given is unknown, never zero. Poses with times are interpolated and never extrapolated.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
