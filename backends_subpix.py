@@ -40,7 +40,50 @@ import numpy as np
 # --------------------------------------------------------------------------- #
 _OFFS = [(dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
 _X = np.array([[1.0, dx, dy, dx * dx, dy * dy, dx * dy] for (dy, dx) in _OFFS])
-_MINV = np.linalg.pinv(_X)  # (6, 9): coeffs = _MINV @ zvals
+# R136 SUBPIX-36: the pseudo-inverse in exact 36ths. np.linalg.pinv(_X) gave
+# these values only up to rounding, and the rounding depended on the LAPACK
+# build, so the fitted extrema moved (and points appeared or vanished) by CPU.
+_MINV36 = (
+    (-4, 8, -4, 8, 20, 8, -4, 8, -4),
+    (-6, 0, 6, -6, 0, 6, -6, 0, 6),
+    (-6, -6, -6, 0, 0, 0, 6, 6, 6),
+    (6, -12, 6, 6, -12, 6, 6, -12, 6),
+    (6, 6, 6, -12, -12, -12, 6, 6, 6),
+    (9, 0, -9, 0, 0, 0, -9, 0, 9),
+)
+_MINV = np.array(_MINV36, dtype=np.float64) / 36.0  # (6, 9): coeffs = _MINV @ zvals
+
+
+_CHUNK = 8192  # columns summed at a time by _apply_minv: small enough to stay in the CPU cache
+
+
+def _apply_minv(S):
+    """``_MINV @ S`` with the same bits on every CPU (R136 SUBPIX-36, review 085).
+
+    A matrix product goes to BLAS, whose kernels sum in different orders (and may fuse
+    multiply and add), so the coefficients, and with them the points found on flat steps,
+    still changed with the BLAS build. Here each coefficient is the sum of the integer
+    weights times the samples, taken in a fixed order with separate multiply and add,
+    divided by 36 at the end.
+
+    The columns are independent, so taking them ``_CHUNK`` at a time does not change a
+    bit; it only avoids new image-sized arrays for every term. The scratch buffer belongs
+    to the call, so threads do not share it."""
+    m = S.shape[1]
+    out = np.empty((6, m), np.float64)
+    scratch = np.empty(min(_CHUNK, m), np.float64)
+    for start in range(0, m, _CHUNK):
+        part = S[:, start:start + _CHUNK]
+        term = scratch[:part.shape[1]]
+        for i, row in enumerate(_MINV36):
+            acc = out[i, start:start + _CHUNK]
+            acc[:] = 0.0
+            for w, s in zip(row, part):
+                if w:
+                    np.multiply(s, float(w), out=term)
+                    np.add(acc, term, out=acc)
+            np.divide(acc, 36.0, out=acc)
+    return out
 
 
 def _as_image(v):
@@ -99,7 +142,7 @@ def _fit_grid(v):
     for (dy, dx) in _OFFS:
         cols.append(v[1 + dy:H - 1 + dy, 1 + dx:W - 1 + dx].ravel())
     S = np.stack(cols, 0)          # (9, M)
-    coeffs = _MINV @ S             # (6, M)
+    coeffs = _apply_minv(S)        # (6, M)
     return S, coeffs
 
 

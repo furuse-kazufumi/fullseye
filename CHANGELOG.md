@@ -18,6 +18,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   picture, and make a dimensioned drawing for `drawing_svg` and `drawing_dxf`.
 - Example: `examples/shape_recognition_redraw.py`.
 
+### `sp_local_max_sub_pix`, `sp_local_min_sub_pix`, `sp_saddle_points_sub_pix`, `sp_critical_points_sub_pix`: the same points on every CPU
+
+- The 3x3 quadratic fit used `np.linalg.pinv`, whose rounding depends on the LAPACK build, and applied it as a
+  matrix product, which BLAS sums in an order of its own. It now uses the exact matrix of 36ths that `pinv`
+  approximates, sums the integer weights times the samples in a fixed order and divides by 36 at the end.
+- Sub-pixel positions can change in the last bits. On images with flat steps, where the old rounding broke ties,
+  points can move or appear. `tools/subpix_36_diff.py` prints the before/after table.
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design
