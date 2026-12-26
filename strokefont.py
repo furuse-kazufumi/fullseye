@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import math
 import os
+import unicodedata
 
 import numpy as np
 
@@ -150,23 +151,39 @@ def _thinned(ch: str, font_path, size: int = 512) -> tuple[list[np.ndarray], flo
         raise ImportError("text_strokes: thinning a font file needs Pillow and scikit-image") from e
     from scipy import ndimage
     font = ImageFont.truetype(os.fspath(font_path), size)
-    pad = 16
-    ascent, descent = font.getmetrics()
-    im = Image.new("L", (int(font.getlength(ch)) + 2 * pad, ascent + descent + 2 * pad))
-    ImageDraw.Draw(im).text((pad, pad), ch, font=font, fill=255)
+    ascent = font.getmetrics()[0]
+    box = [font.getbbox(c) for c in (ch, "\U0010fffe")]  # a glyph may stand out of its line and of its advance
+    left, top = (16 - min(math.floor(b[k]) for b in box) for k in (0, 1))
+    im = Image.new("L", tuple(16 + o + max(math.ceil(b[k]) for b in box) for o, k in ((left, 2), (top, 3))))
+    ImageDraw.Draw(im).text((left, top), ch, font=font, fill=255)
     mask = np.asarray(im) > 127
     if not mask.any():
         raise ValueError("text_strokes: the font has nothing to draw for %r" % ch)
     probe = Image.new("L", im.size)
-    ImageDraw.Draw(probe).text((pad, pad), "\U0010fffe", font=font, fill=255)
+    ImageDraw.Draw(probe).text((left, top), "\U0010fffe", font=font, fill=255)
     if np.array_equal(np.asarray(probe) > 127, mask):
         raise ValueError("text_strokes: the font has no glyph for %r (it draws its placeholder)" % ch)
     thin = skeletonize(mask)
     half = float(np.median(ndimage.distance_transform_edt(mask)[thin]))
     lines = _trace(thin, spur=3.0 * half + 2)
+    lab, n = ndimage.label(mask, np.ones((3, 3), int))
+    drawn = {int(lab[tuple(np.round(q).astype(int))]) for p in lines for q in p}
+    lines += [_dot(np.argwhere(lab == k)) for k in range(1, n + 1) if k not in drawn]
     scale = 1.2 / size
-    out = [np.column_stack([(p[:, 1] - pad) * scale, (pad + ascent - p[:, 0]) * scale]) for p in lines]
+    out = [np.column_stack([(p[:, 1] - left) * scale, (top + ascent - p[:, 0]) * scale]) for p in lines]
     return out, font.getlength(ch) * scale
+
+
+def _dot(pixels: np.ndarray) -> np.ndarray:
+    """A short line for a part that thins to a point: along its longer side, at least a fifth of its width."""
+    m = pixels.mean(axis=0)
+    size = np.ptp(pixels, axis=0) + 1.0
+    if size[0] > size[1]:
+        d = np.array([1.0, 0.0])
+    else:
+        d = np.array([0.0, 1.0])
+    half = 0.5 * max(float(size.max() - size.min()), 0.2 * float(size.min()), 1.0)
+    return np.array([m - half * d, m + half * d])
 
 
 def _trace(sk: np.ndarray, spur: float) -> list[np.ndarray]:
@@ -269,8 +286,10 @@ def text_strokes(text: str, height_m: float, *, font_path=None, spacing: float =
 
     ``height_m`` is the height of a capital. ASCII uses the built-in single-line letters (Hershey Roman simplex, free to
     pass on; see the text of the module). Every other character is thinned from the font file ``font_path``, which needs
-    Pillow and scikit-image; without one it is refused. The terms of that font are for the caller to check. ``spacing`` stretches the
-    advance. Returned: ``strokes`` (list of (K, 2)), ``char_index`` (which character each belongs to), ``width_m``,
+    Pillow and scikit-image; without one it is refused. The terms of that font are for the caller to check.
+    A dot becomes a short line. The text is first put together (Unicode NFC: a letter and a mark written apart, as in file
+    names of macOS, become one character); a mark that stays apart is refused, since it cannot be placed. ``spacing`` stretches the
+    advance. Returned: ``strokes`` (list of (K, 2)), ``text`` (as laid out), ``char_index`` (which character of it each belongs to), ``width_m``,
     ``height_m`` and ``source`` per character (``hershey``, ``font`` or ``space``).
     """
     if not isinstance(text, str) or not text:
@@ -278,6 +297,11 @@ def text_strokes(text: str, height_m: float, *, font_path=None, spacing: float =
     for name, v in (("height_m", height_m), ("spacing", spacing)):
         if isinstance(v, bool) or not isinstance(v, (int, float, np.number)) or not math.isfinite(v) or v <= 0:
             raise ValueError("%s must be a positive number, got %r" % (name, v))
+    text = unicodedata.normalize("NFC", text)
+    for ch in text:
+        if unicodedata.category(ch) in ("Mn", "Mc", "Me", "Cf"):
+            raise ValueError("text_strokes: the mark U+%04X does not join the character before it; it cannot be placed"
+                             % ord(ch))
     x, strokes, index, source = 0.0, [], [], []
     for i, ch in enumerate(text):
         if ch in "\r\n\t":
@@ -297,5 +321,5 @@ def text_strokes(text: str, height_m: float, *, font_path=None, spacing: float =
             strokes.append((s + [x, 0.0]) * height_m)
             index.append(i)
         x += advance * spacing
-    return {"strokes": strokes, "char_index": np.array(index, int), "width_m": x * height_m, "height_m": float(height_m),
+    return {"strokes": strokes, "text": text, "char_index": np.array(index, int), "width_m": x * height_m, "height_m": float(height_m),
             "source": tuple(source)}
