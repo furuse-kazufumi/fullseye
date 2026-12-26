@@ -42,6 +42,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Text of `find_caltab`: the centres come from the thresholded pixels and are good to about 0.05 to 0.1 px (at most 0.3 px); the text names a finer way.
 - Text of `vector_to_proj_hom_mat2d_distortion`: it does not estimate a lens distortion, and its `kappa` is always 0.
 - `fit_line`, `fit_ellipse` and the parabola fit in `measure` return +90 degrees for a vertical axis, never -90, like the other fits of the module.
+- `hand_eye_calibration`: the text names the direction of the two pose lists, and a warning is given when the poses do not fit the model, for example because the camera poses are inverted. The result is unchanged.
 
 ### Defaults that changed since 1.3.4
 

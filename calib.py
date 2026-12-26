@@ -6,6 +6,8 @@ cam_par = {"fx","fy","cx","cy"}(またはピンホール 3x3 K)。pose = 4x4 剛
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from geometry_validation import check_rigid_pose
@@ -679,7 +681,16 @@ def hand_eye_calibration(poses_a, poses_b):
     fail-closed: 姿勢が 3 未満・組の数が合わない・非有限・相対運動の回転軸が 1 方向にしか
     散っていない(X の回転が決まらない)ときは ``ValueError``。
 
-    poses_a/poses_b: 4x4 剛体変換のリスト。隣接運動から相対運動を構成。"""
+    poses_a/poses_b: 4x4 剛体変換のリスト。隣接運動から相対運動を構成。
+
+    **向き**(カメラを手先に付けた場合): ``poses_a[i]`` は手先 → ベース(手先座標の点をベース座標へ写す)、
+    ``poses_b[i]`` は **カメラ → 校正板**。返る X はカメラ → 手先。``solve_pnp`` や OpenCV が返すのは
+    逆向きの校正板 → カメラなので、``np.linalg.inv`` で反転して渡す。
+    With the camera on the gripper: ``poses_a`` = gripper to base, ``poses_b`` = camera to target
+    (the inverse of what a PnP solver returns), X = camera to gripper.
+
+    AX=XB の回転の残差が運動の回転の 10 % を超えると ``RuntimeWarning`` を出す(X は返す)。
+    向きの取り違え・組の順番違い・大きな雑音のどれか。"""
     op = "hand_eye_calibration"
     A = [_rigid_pose_matrix(p, op, "poses_a[%d]" % i, proper=True)
          for i, p in enumerate(poses_a)]
@@ -725,6 +736,14 @@ def hand_eye_calibration(poses_a, poses_b):
                          % op)
     d = np.sign(np.linalg.det(U @ Vt))
     Rx = U @ np.diag([1, 1, d]) @ Vt
+    # 逆向きの poses_b でも X は必ず出る。モデルに合っているかは残差でしか分からない。
+    turn = np.linalg.norm([al for al, _ in axes])
+    miss = np.linalg.norm([_rot_to_axis(Ma[:3, :3].T @ Rx @ Mb[:3, :3] @ Rx.T) for Ma, Mb in rels])
+    if miss > 0.1 * turn:
+        warnings.warn("%s: the poses do not satisfy AX = XB (rotation residual %.0f%% of the motion). "
+                      "poses_a must be gripper-to-base and poses_b camera-to-target; invert poses_b if "
+                      "it comes from a PnP solver (target-to-camera), and check that the poses are "
+                      "paired" % (op, 100.0 * miss / turn), RuntimeWarning, stacklevel=2)
     # 並進: (Ra - I) tx = Rx tb - ta
     Ct = []; dt = []
     for Ma, Mb in rels:
