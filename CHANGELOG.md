@@ -14,6 +14,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `frame_hand_eye` (camera on the hand or fixed) and `frame_from_marks` (a part from marks in one picture) give the pose with its
   residuals and its covariance, ready for `frame_tree`. Provisional names. On simulated poses the spread of `frame_hand_eye` was less
   than half of that of `hand_eye_calibration`, whose answers are unchanged.
+  They refuse what the data cannot tell: a hand turned about one direction only, `of` and `seen_from` swapped in one of the two
+  lists, pairs of different moments. Flat marks can have two answers; both are given, and when the picture cannot decide, the
+  covariance is left unknown.
 
 ## 1.3.5 — 2026-12-27
 
