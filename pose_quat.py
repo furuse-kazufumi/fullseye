@@ -47,6 +47,9 @@ def _unit(v, what, hint):
 def axis_angle_to_quat(ax, ay, az, angle):
     """回転軸 ``(ax, ay, az)`` と回転角 ``angle``(ラジアン)から単位四元数 ``(w, x, y, z)`` を作る。
 
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
+
     軸は内部で単位化する(長さは問わない)。``w = cos(angle/2)``、``(x, y, z) = 軸 · sin(angle/2)``。
     右手系で、軸の正の向きから見て反時計回りが正の角。**Raises** ``ValueError``: 軸の長さが 0 / 非有限。
     """
@@ -58,6 +61,9 @@ def axis_angle_to_quat(ax, ay, az, angle):
 def quat_normalize(q):
     """四元数 ``(w, x, y, z)`` を長さ 1 に正規化して返す(回転を表す形にする)。
 
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
+
     長さで厳密に割る(微小量を足して縮ませない)。**Raises** ``ValueError``: 長さ 0 / 非有限
     (回転を表さないものを「回転しない」に化けさせない)。
     """
@@ -68,7 +74,10 @@ def quat_normalize(q):
 def quat_conjugate(q):
     """四元数 ``(w, x, y, z)`` の共役 ``(w, −x, −y, −z)`` を返す(単位四元数なら逆回転)。
 
-    四元数は ``(w, x, y, z)``(スカラー部が先頭)、積は Hamilton 積。
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
+
+    積は Hamilton 積。
     """
     q = _q(q)
     return np.array([q[0], -q[1], -q[2], -q[3]])
@@ -77,7 +86,10 @@ def quat_conjugate(q):
 def quat_compose(q1, q2):
     """2 つの四元数の Hamilton 積 ``q1 ⊗ q2`` を返す(回転の合成: 先に q2、次に q1)。
 
-    四元数は ``(w, x, y, z)``(スカラー部が先頭)、積は Hamilton 積。 点への作用は ``q p q*`` なので、
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
+
+    積は Hamilton 積。 点への作用は ``q p q*`` なので、
     ``quat_compose(q1, q2)`` は「q2 で回してから q1 で回す」回転になる。正規化はしない。
     """
     w1, x1, y1, z1 = _q(q1)
@@ -91,6 +103,9 @@ def quat_compose(q1, q2):
 
 def quat_to_hom_mat3d(q):
     """四元数 ``(w, x, y, z)`` を 4×4 同次変換行列(回転のみ、並進 0)に変換する。
+
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
 
     入力は先に :func:`quat_normalize` で単位化する。行列は列ベクトルに左から掛ける規約
     (``p' = R p``)で、:func:`quat_rotate_point_3d` と同じ回転を表す。
@@ -106,6 +121,9 @@ def quat_to_hom_mat3d(q):
 
 def quat_rotate_point_3d(q, px, py, pz):
     """四元数 ``q = (w, x, y, z)`` で 3-D 点 ``(px, py, pz)`` を回転し、``(3,)`` 配列で返す。
+
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
 
     ``q p q*``(``p`` は純四元数 ``(0, px, py, pz)``)で計算する能動回転(同じ座標系の中で点を回す)。
     ``q`` は単位四元数を渡すこと(正規化はしない —— 長さ s の四元数は点を s² 倍に伸ばす)。
@@ -135,6 +153,9 @@ def _slerp(q1, q2, t):
 
 def quat_interpolate(q1, q2, t=0.5):
     """2 つの回転(四元数 ``(w, x, y, z)``)の間を球面線形補間(slerp)する。
+
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
 
     ``t = 0`` で ``q1``、``t = 1`` で ``q2``。両方を単位化し、内積が負なら ``q2`` の符号を反転して
     短い方の弧を通る。ほぼ同じ回転(内積 > 0.9995)は線形補間 + 正規化に切り替える。
@@ -290,12 +311,19 @@ def pose_invert(p):
 
 
 def pose_to_quat(pose):
-    """pose(6/7 ベクトル、または 3×3 / 4×4 行列)の回転部を単位四元数 ``(w, x, y, z)`` に。"""
+    """pose(6/7 ベクトル、または 3×3 / 4×4 行列)の回転部を単位四元数 ``(w, x, y, z)`` に。
+
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
+    """
     return _mat_to_quat(_pose_to_R(pose, "pose_to_quat"))
 
 
 def quat_to_pose(q, tx=0.0, ty=0.0, tz=0.0):
     """四元数 ``(w, x, y, z)`` の回転と並進 ``(tx, ty, tz)`` から pose ``(tx, ty, tz, rx, ry, rz)`` を作る。
+
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
 
     回転は :func:`quat_to_hom_mat3d` で行列にしてから ``R = Rz·Ry·Rx`` の角(ラジアン)に分解する。
     """

@@ -78,3 +78,19 @@ def test_outside_the_range_the_answer_stays_and_a_warning_comes():
         with pytest.warns(RuntimeWarning, match="dual_quat_interpolate") as seen:
             d = pq.dual_quat_interpolate(pq.pose_to_dual_quat(np.zeros(6)), pq.pose_to_dual_quat([1, 0, 0, 0, 0, 1]), t)
         assert len(seen) == 1 and pq.dual_quat_to_pose(d) == pytest.approx([t, 0, 0, 0, 0, t])
+
+
+# --- w が先か後か ------------------------------------------------------------------- #
+@pytest.mark.parametrize("name", ["quat_normalize", "quat_conjugate", "quat_compose", "quat_to_hom_mat3d",
+                                  "quat_rotate_point_3d", "quat_interpolate", "quat_to_pose", "axis_angle_to_quat",
+                                  "pose_to_quat"])
+def test_the_help_says_that_w_comes_first(name):
+    doc = getattr(pq, name).__doc__
+    assert "(w, x, y, z)" in "".join(doc.splitlines()[:3]) and "np.roll(q, 1)" in doc
+
+
+def test_the_advice_for_w_last_is_right():
+    r = Rotation.from_rotvec([0.3, -0.5, 0.7])
+    assert pq.quat_to_hom_mat3d(np.roll(r.as_quat(), 1))[:3, :3] == pytest.approx(r.as_matrix(), abs=1e-12)
+    q = pq.pose_to_quat(pq.quat_to_pose(np.roll(r.as_quat(), 1)))
+    assert Rotation.from_quat(np.roll(q, -1)).as_matrix() == pytest.approx(r.as_matrix(), abs=1e-12)
