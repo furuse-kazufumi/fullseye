@@ -77,8 +77,10 @@ CONTOUR_ITEMS: dict[str, dict] = _items(
     ("eccentricity", "-", 0, 1, "area", _CLOSED + ", or area 0", "sqrt(1 - minor^2 / major^2)", None),
     ("elongation", "-", 1, math.inf, "area", _CLOSED + ", or area 0", "major / minor", "anisometry"),
     ("bulkiness", "-", 0, math.inf, "area", _CLOSED + ", or area 0", "pi * major * minor / (4 * area)", "bulkiness"),
-    ("structure", "-", 0, math.inf, "area", _CLOSED + ", or area 0", "elongation * bulkiness - 1", "struct_factor"),
-    ("circularity", "-", 0, 1, "area", _CLOSED + ", or length 0", "4 * pi * area / length^2, 1 for a circle", None),
+    ("struct_factor", "-", 0, math.inf, "area", _CLOSED + ", or area 0", "elongation * bulkiness - 1", "struct_factor"),
+    ("circularity", "-", 0, 1, "area", _CLOSED + ", or length 0", "4 * pi * area / length^2, 1 for a circle. "
+     "About 10 % lower than circularity of the same region, whose outline is measured in another way: do not use one limit "
+     "for both", None),
     ("compactness", "-", 1, math.inf, "area", _CLOSED + ", or area 0", "length^2 / (4 * pi * area), 1 for a circle",
      "compactness"),
     ("disc_share", "-", 0, 1, "area", _CLOSED + ", or area 0",
@@ -147,7 +149,7 @@ _OTHER_WORDS = {"contlength": "length", "contour_length": "length", "perimeter":
                 "angle_deg": "orientation_deg",
                 "direction": "line_angle_deg", "maximum_extent": "max_diameter", "curvature": "line_mean, line_rms",
                 "open": "not closed", "convexity": "solidity", "rectangularity": "rect_fill",
-                "anisometry": "elongation", "struct_factor": "structure", "rect2_phi": "rect_angle_deg",
+                "anisometry": "elongation", "structure": "struct_factor", "rect2_phi": "rect_angle_deg",
                 "rect2_len1": "rect_length (whole side)", "rect2_len2": "rect_width (whole side)"}
 
 
@@ -267,7 +269,7 @@ class _One:
             major, minor = 4.0 * math.sqrt(big), 4.0 * math.sqrt(small)
             bulk = math.pi * major * minor / (4.0 * area)
             out.update(major=major, minor=minor, eccentricity=math.sqrt(1.0 - small / big), elongation=major / minor,
-                       bulkiness=bulk, structure=major / minor * bulk - 1.0)
+                       bulkiness=bulk, struct_factor=major / minor * bulk - 1.0)
             if root > 1e-9 * (xx + yy):
                 out["orientation_deg"] = _angle(math.sin(0.5 * math.atan2(2 * xy, xx - yy)),
                                           math.cos(0.5 * math.atan2(2 * xy, xx - yy)))

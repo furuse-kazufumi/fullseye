@@ -39,7 +39,7 @@ def test_rectangle_by_hand():
             "row_max": 30, "col_min": 10, "col_max": 40, "height": 20, "width": 30, "border_distance": 10, "area": 600,
             "row": 20, "col": 25, "equiv_diameter": 2 * np.sqrt(600 / np.pi), "major": 4 * 30 / np.sqrt(12),
             "minor": 4 * 20 / np.sqrt(12), "orientation_deg": 0, "eccentricity": np.sqrt(1 - 4 / 9), "elongation": 1.5,
-            "bulkiness": np.pi / 3, "structure": np.pi / 2 - 1, "circularity": 4 * np.pi * 600 / 100 ** 2,
+            "bulkiness": np.pi / 3, "struct_factor": np.pi / 2 - 1, "circularity": 4 * np.pi * 600 / 100 ** 2,
             "compactness": 100 ** 2 / (4 * np.pi * 600), "disc_share": 600 / (np.pi * (15 ** 2 + 10 ** 2)),
             "solidity": 1, "extent": 1, "max_diameter": np.hypot(20, 30), "outer_radius": np.hypot(20, 30) / 2,
             "rect_length": 30, "rect_width": 20, "rect_angle_deg": 0, "rect_fill": 1, "line_angle_deg": 0,
