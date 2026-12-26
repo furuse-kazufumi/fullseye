@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Run deterministic fail-closed Monte Carlo and report yield with Wilson 95 % bounds.</p>
-<p><code style="color:#22d3bf">histogram_bins</code> is the exact number of bins used for every non-empty sample set.</p>
+<p><code style="color:#22d3bf">histogram_bins</code> is the exact number of bins used for every non-empty sample set. <code style="color:#22d3bf">worst</code> of a criterion is the value farthest outside its limits (or closest to them); without limits the largest spot / wavefront error / absolute distortion, the lowest MTF, the focal length or back focus farthest from nominal. <code style="color:#22d3bf">worst</code> of a compensator is the longest travel, with its sign.</p>
 <p>Raises: ValueError if <code style="color:#22d3bf">histogram_bins</code> is not an integer in 1..10000.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Family-wide input contract (fail-closed)</h3>
 <p>Every optics op validates its input before computing (nothing slips through silently):</p>

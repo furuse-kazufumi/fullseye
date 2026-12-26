@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_texture_freq, poc_real_texture_invariance]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # cooc_feature_matrix — 2D `texture` op
@@ -35,19 +35,21 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 グレーレベル共起行列(GLCM、``skimage.feature.graycomatrix``、16 階調
 に量子化、距離 ``1+3*a``、角度 0°)から Haralick テクスチャ特徴量
-``energy``(角二次モーメント、行列の値の集中度=テクスチャの均一性)を計算
+``energy``(角二次モーメント Σ P²、行列の値の集中度=テクスチャの均一性)を計算
 する。HALCON の ``cooc_feature_matrix``（Calculate gray value features
 from a co-occurrence matrix.）に相当(HALCON は複数の特徴量・複数角度を
 同時に返せるが、ここでは energy・角度 0° 固定に単純化)。
 
-``a`` が共起を取る画素間距離を 1〜4 の範囲で振る。★``b >= 0.75`` で **0/45/90/135 度の 4 方向を平均**する(既定 ``b=0.5`` は従来どおり 0 度だけなので、既存の結果は 1 ビットも変わらない)。
+値は HALCON の Energy と同じ二乗和で、``skimage`` の ``graycoprops`` の ``energy``(この平方根)ではない。1.3.4 までは平方根を返していた。
+
+``a`` が共起を取る画素間距離を 1〜4 の範囲で振る。★``b >= 0.75`` で **0/45/90/135 度の 4 方向を平均**する(既定 ``b=0.5`` は 0 度だけ)。
 
 実写テクスチャ(brick / grass / gravel)を回して測ると(``poc_real_texture_invariance`` の節 6)、**効くかどうかは距離 ``a`` で変わる**:
 
-* まず ``a`` を伸ばすと**素材どうしの分解能そのものが潰れる**(0.0328 -> 0.0122、2.7 分の 1)。異方な brick の振れ幅は分解能の **0.30 -> 3.13 倍**へ膨らむ。
-* 4 方向平均は**等方な素材には短中距離で効く**(grass 0.23 -> 0.12、gravel 0.20 -> 0.11)。
-* 異方な brick には**距離 4 でだけ効き**(3.13 -> 1.54)、**距離 1 では逆に悪化する**(0.30 -> 0.56)。
-* 距離 4 まで来ると等方な grass すら改善しない(0.17 -> 0.19)—— 分解能が潰れたあとは平均しても取り返せない。
+* まず ``a`` を伸ばすと**素材どうしの分解能そのものが潰れる**(0.0119 -> 0.0033、3.7 分の 1)。異方な brick の振れ幅は分解能の **0.98 -> 12.78 倍**へ膨らむ。
+* 4 方向平均は**等方な素材には短中距離で効く**(grass 0.21 -> 0.11、gravel 0.22 -> 0.12)。
+* 異方な brick には**距離 4 ではっきり効き**(12.78 -> 6.18)、**距離 1 では逆に悪化する**(0.98 -> 1.90)。
+* 距離 4 まで来ると等方な grass すら改善しない(0.16 -> 0.18)—— 分解能が潰れたあとは平均しても取り返せない。
 
 **長い距離で使うときは、平均を掛ける前に素材がまだ分かれているかを確かめること。**なお「取り違えの回数」で測ると手順(補間の次数・切り出し方・角度の刻み)に敏感で、比(振れ幅 / 分解能)のほうが安定する。
 

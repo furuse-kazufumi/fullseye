@@ -14,7 +14,7 @@
 <p>ValueError: <code style="color:#22d3bf">mesh</code> 不是 <code style="color:#22d3bf">(vertices, faces)</code> 这 2 个元素、形状不正确、</p>
 <p>坐标非有限、index 非整数、越界、为空时。</p>
 <p>★<b><code style="color:#22d3bf">voxel_to_mesh</code>(marching cubes)的返回是朝内环绕的，因此直接传入会得到负值</b>（实测： 1000 voxel 的立方体为 -985.67）。“负 = 法线翻转” 本身是对的，但<b>在这种组合下翻转才是默认</b>，所以如果只想要体积，请取 <code style="color:#22d3bf">abs()</code> 或用 <code style="color:#22d3bf">faces[:, ::-1]</code> 重新环绕。用于方向检查时，应针对自己决定了环绕顺序（或已统一方向）的网格。</p>
-<p><b>局限(honest)</b>: 散度定理<b>仅对闭合曲面</b>成立。对开放网格（有孔的扫描）也会返回数值，但那是&quot;把孔朝原点方向封住后的立体体积&quot;，并不是想要的量。是否闭合，请用 <code style="color:#22d3bf">boundary_vertices</code> 是否为空，或 <code style="color:#22d3bf">mesh_edge_stats</code> 的 <code style="color:#22d3bf">boundary_edges</code> 是否为 0 <b>事先确认</b>。存在自相交的网格中，重叠区域会带符号地被计数两次（这也是符合定理的行为，不做检测）。</p>
+<p><b>局限(honest)</b>: 散度定理<b>仅对闭合曲面</b>成立。对开放网格（有孔的扫描）也会返回数值，但那是&quot;把孔朝原点方向封住后的立体体积&quot;，并不是想要的量(会以 <code style="color:#22d3bf">UserWarning</code> 提示)。是否闭合，请用 <code style="color:#22d3bf">boundary_vertices</code> 是否为空，或 <code style="color:#22d3bf">mesh_edge_stats</code> 的 <code style="color:#22d3bf">boundary_edges</code> 是否为 0 <b>事先确认</b>。存在自相交的网格中，重叠区域会带符号地被计数两次（这也是符合定理的行为，不做检测）。</p>
 <p>Reference (public): 基于散度定理的多面体体积是标准公式。例如 C. Zhang &amp; T. Chen, &quot;Efficient feature extraction for 2D/3D objects in mesh representation&quot;, ICIP 2001。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blender_interop">blender_interop</a> — 与 Blender 配合使用 —— 在 Blender 中建形、用 fullseye 测量(坐标轴、单位、真值数据的陷阱)</p>

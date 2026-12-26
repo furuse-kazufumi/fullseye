@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # sp_plateaus — 2D `subpix` op
@@ -39,7 +39,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 同じ（量子化した）グレー値が連結した平坦領域（プラトー）の重心をサブピクセル位置として返す（HALCON ``plateaus`` に相当）。
 
-隣接画素同士がしきい値 ``q = 1e-6 + 0.05*a`` 以内で等しければ同じ平坦領域とみなす（Union-Find で連結成分化）。``a`` はこの許容量子化幅と最小面積（``min_area = 2 + round(6*a)``、これ未満の領域は無視）の両方を振る。``b`` は未使用。戻り値は CONTOUR で、各プラトーにつき 1 点（その領域の画素座標の平均、単位はピクセル）。入力が 200,000 画素を超える場合は安全側で空集合を返す（計算量ガード）。
+隣接画素同士がしきい値 ``q = 1e-6 + 0.05*a`` 以内で等しければ同じ平坦領域とみなす（Union-Find で連結成分化）。``a`` はこの許容量子化幅と最小面積（``min_area = 2 + round(6*a)``、これ未満の領域は無視）の両方を振る。``b`` は未使用。戻り値は CONTOUR で、各プラトーにつき 1 点（その領域の画素座標の平均、単位はピクセル）。
 
 ## 詳しい使い方ガイド
 

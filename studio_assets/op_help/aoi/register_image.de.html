@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Liefert die Verschiebung, die ein Prüfbild auf ein Referenzbild ausrichtet, zusammen mit Größen, die erkennen lassen, wenn sie nicht passt. → dict.</p>
 <p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
-<p>相関面(既定は位相相関)の山を整数画素で見つけ、その近傍を上標本 DFT で <code style="color:#22d3bf">1/upsample</code> 画素まで詰める。返りは dict 1 つで、<b>並進だけでなく「その答えがどれくらい当てになるか」を必ず一緒に返す</b>。</p>
+<p>相関面(既定は位相相関)の山を整数画素で見つけ、その近傍を上標本 DFT で <code style="color:#22d3bf">1/upsample</code> 画素まで詰める。<code style="color:#22d3bf">method=&quot;phase&quot;</code> では、そのあと白色化を弱めた相関で残りのずれを測り直す(全白色化のままだと実写の副画素のずれで最大 1/4 px 偏る)。返りは dict 1 つで、<b>並進だけでなく「その答えがどれくらい当てになるか」を必ず一緒に返す</b>。</p>
 <p>符号の約束: <code style="color:#22d3bf">moving(y, x) ≈ reference(y - dy, x - dx)</code>。つまり <code style="color:#22d3bf">moving</code> は <code style="color:#22d3bf">reference</code> を <code style="color:#22d3bf">(dy, dx)</code> だけずらしたもので、<code style="color:#22d3bf">moving</code> を <code style="color:#22d3bf">(-dy, -dx)</code> 動かせば重なる。<code style="color:#22d3bf">np.roll(ref, (3, 5), axis=(0, 1))</code> を渡せば <code style="color:#22d3bf">dy=3, dx=5</code> が返る。</p>
 <p><b>平行移動しか扱わない。</b> 回転や倍率が入った対を渡しても例外は出ないが、<code style="color:#22d3bf">residual</code> が跳ね <code style="color:#22d3bf">consistent</code> が False になる。実測(128x128 の合成模様。勾配 + 円 + 棒 + 雑音で、乱数だけの画像は対称性の破れを隠すので使わない):</p>
 <p>=====================  ==========  ============  ========  ============</p>
@@ -20,7 +20,7 @@
 <p>倍率 1.05               0.6073      0.1687        0.2196    <b>False</b></p>
 <p>倍率 1.10               0.6767      0.5205        0.0968    <b>False</b></p>
 <p>=====================  ==========  ============  ========  ============</p>
-<p>副画素の並進は <code style="color:#22d3bf">upsample=20</code> で<b>誤差 0.0000 px</b>(上の 2 例とも真値と一致)。数字は <code style="color:#22d3bf">tests/test_aoi.py</code> が固定している。<b>黙って「いちばん近い平行移動」を成功として返さない</b>ための量がこの <code style="color:#22d3bf">residual</code> で、返り値を見ずに <code style="color:#22d3bf">dy</code>/<code style="color:#22d3bf">dx</code> だけ使うと回転 2 度を「ずれ 0.14 px」として飲み込む(上の表の 4 行目)。</p>
+<p>副画素の並進は <code style="color:#22d3bf">upsample=20</code> で<b>誤差 0.0000 px</b>(上の 2 例とも真値と一致)。ただしこれは Fourier 補間でずらした画像の話で、物体が本当に動いた画像では刻み 1/20 px 前後の誤差が残る(面積積分で描いた矩形の 20 通りのずれで最大 0.03 px)。数字は <code style="color:#22d3bf">tests/test_aoi.py</code> が固定している。<b>黙って「いちばん近い平行移動」を成功として返さない</b>ための量がこの <code style="color:#22d3bf">residual</code> で、返り値を見ずに <code style="color:#22d3bf">dy</code>/<code style="color:#22d3bf">dx</code> だけ使うと回転 2 度を「ずれ 0.14 px」として飲み込む(上の表の 4 行目)。</p>
 <p><b>周期のある模様では答えが 1 つに決まらない —— そして <code style="color:#22d3bf">peak_ratio</code> はその半分しか見ていない。</b> 実測(周期 8 px、<code style="color:#22d3bf">np.roll</code> で (3, 5) ずらした対):</p>
 <p>===========  =========  =========  ============  ===========  ==========</p>
 <p>模様          dy         dx         peak_ratio    ambiguous    residual</p>

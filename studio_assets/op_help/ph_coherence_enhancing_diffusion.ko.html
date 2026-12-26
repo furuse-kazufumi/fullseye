@@ -17,6 +17,7 @@
 <p>Weickert 코히런스 강화 확산(HALCON <code style="color:#22d3bf">coherence_enhancing_diff</code>).</p>
 <p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
 <p>Builds the structure tensor J_rho = G_rho * (grad I_sigma . grad I_sigma^T), eigendecomposes it, and diffuses with a tensor whose ALONG-structure eigenvalue grows with local coherence (mu1-mu2)^2 while the ACROSS-structure eigenvalue stays small — so noise is smoothed along coherent lines/flow without blurring across them. Update  I &lt;- I + dt * div(D grad I). <code style="color:#22d3bf">a</code> sets the step count, <code style="color:#22d3bf">b</code> the integration scale rho.</p>
+<p>No flux crosses the border: the result is that of the image mirrored at its borders, and the mean is conserved. The central differences do not obey the maximum principle; a sharp edge can overshoot by about a tenth of its height.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_physics_alife_3d">gallery2d_physics_alife_3d 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

@@ -15,7 +15,7 @@
 <p>★2026-11-03 तक Phi का <b>चिह्न उलटा</b> था (<code style="color:#22d3bf">cv2.fitEllipse</code> का कोण स्क्रीन पर दक्षिणावर्त है; वामावर्त 20 डिग्री घुमाई छड़ पर -0.3505 rad)।</p>
 <p>क्षेत्र संस्करण <code style="color:#22d3bf">elliptic_axis</code> जैसा ही रूप। यह कंटूर बिंदुओं पर न्यूनतम-वर्ग फ़िट है, इसलिए क्षेत्र के मोमेंट से मिले मानों से मेल नहीं खाता (30x70 आयत: region (40.41, 17.31, 0.0) बनाम xld (44.53, 16.99, 0.0018))।</p>
 <p>★2026-09-26 तक लघु/दीर्घ अक्ष का अनुपात, एक स्केलर, लौटाया जाता था (<code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>)।</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता। 5 या अधिक बिंदुओं वाला कोई कंटूर न हो तो 0 (स्केलर) लौटाता है। cv2 आवश्यक है।</p>
+<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता। 5 या अधिक बिंदुओं वाला कोई कंटूर न हो तो 0 (स्केलर) लौटाता है। फ़िट केवल <b>शीर्ष बिंदुओं</b> पर होता है (किनारे के बीच के बिंदु नहीं देखे जाते), इसलिए सीधे किनारों के बीच भी बिंदु रखें। 5 से कम अलग बिंदुओं वाला कंटूर (जैसे केवल 4 कोनों वाला आयत) दीर्घवृत्त तय नहीं करता, इसलिए घिरे क्षेत्रफल के मोमेंट (HALCON की परिभाषा) से निकाला जाता है: आधी भुजा l1 वाले आयत में Ra = 2 l1 / sqrt(3)। cv2 आवश्यक है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

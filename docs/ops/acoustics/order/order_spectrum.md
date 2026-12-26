@@ -8,7 +8,7 @@ gpu: なし
 examples: [acoustic_condition_monitoring]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # order_spectrum — ACOUSTICS `order` op
@@ -45,7 +45,8 @@ Cropping to an **even** number of revolutions puts every half-integer order
 on a bin. The default is the largest whole number available; pass
 ``revolutions`` when the order you care about is fractional.
 
-Returns a dict: ``orders``, ``magnitude`` (single-sided, ``2/N``),
+Returns a dict: ``orders``, ``magnitude`` (single-sided, ``2/N``; ``1/N``
+at the angular Nyquist ``samples_per_rev/2``),
 ``peak_order``, ``peak_amplitude``, ``peak_orders`` / ``peak_amplitudes``,
 ``resolution_order``, ``whole_revolutions``, ``samples_per_rev``,
 ``mean_rpm``, ``max_order``.

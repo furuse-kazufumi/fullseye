@@ -9,7 +9,7 @@
 <p><code style="color:#22d3bf">skimage.measure.marching_cubes(vol, level=iso)</code>의 얇은 래퍼(spacing 지정 없음 = 1 voxel 단위). <code style="color:#22d3bf">verts</code> (V,3) float는 <b>voxel index 좌표</b>이며, 열은 입력의 축 순서(<code style="color:#22d3bf">vol</code>이 (D,H,W) 라면 (z,y,x)). <code style="color:#22d3bf">faces</code> (F,3) int는 verts에 대한 index, <code style="color:#22d3bf">normals</code> (V,3)는 skimage가기울기로부터 주는 정점 법선. 4번째 반환값(values)은 버린다.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">iso</code>: 등값면의 레벨. <b>입력 값 범위 밖이면 skimage가 ValueError</b>를 낸다(전부 0인</p>
 <p>volume에서 iso=0.5 등). 개수 밀도라면 0.5, SDF라면 0.0을 넘긴다.</p>
-<p style="margin:2px 0 2px 12px">• 경계에 닿는 등값면은 열린 채로 남는다(끝에서 닫히지 않는다).</p>
+<p style="margin:2px 0 2px 12px">• 경계에 닿는 등값면은 열린 채로 남는다(끝에서 닫히지 않는다). 음수 값이 없는 volume(점유·밀도)에서 내용이 끝에 닿아 있으면 <code style="color:#22d3bf">UserWarning</code> 으로 알린다. 닫힌 면이 필요하면 <code style="color:#22d3bf">np.pad(vol, 1)</code> 을 넘기고 꼭짓점에서 1 을 뺀다.</p>
 <p style="margin:2px 0 2px 12px">• ★<b>감기 순서는 안쪽 방향</b>. 그대로 <code style="color:#22d3bf">mesh_volume</code>에 넘기면 <b>보통의 속이 찬 형태라도음수</b>가 된다(실측: 1000 voxel의 정육면체에서 -985.67). 부피만 필요하면</p>
 <p><code style="color:#22d3bf">abs()</code>, 방향을 맞추고 싶다면 <code style="color:#22d3bf">faces[:, ::-1]</code>로 다시 감는다.</p>
 <p style="margin:2px 0 2px 12px">• skimage는 호출 시 import(미설치라면 ImportError).</p>

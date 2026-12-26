@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>執行確定且失敗封閉的蒙地卡羅並報告 Wilson 95% 良率區間 -&gt; 字典。</p>
 <p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
-<p><code style="color:#22d3bf">histogram_bins</code> is the exact number of bins used for every non-empty sample set.</p>
+<p><code style="color:#22d3bf">histogram_bins</code> is the exact number of bins used for every non-empty sample set. <code style="color:#22d3bf">worst</code> of a criterion is the value farthest outside its limits (or closest to them); without limits the largest spot / wavefront error / absolute distortion, the lowest MTF, the focal length or back focus farthest from nominal. <code style="color:#22d3bf">worst</code> of a compensator is the longest travel, with its sign.</p>
 <p>Raises: ValueError if <code style="color:#22d3bf">histogram_bins</code> is not an integer in 1..10000.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">該族通用的輸入契約(fail-closed)</h3>
 <p>optics 的每個運算子都先檢驗輸入再計算(不讓任何東西無聲通過):</p>

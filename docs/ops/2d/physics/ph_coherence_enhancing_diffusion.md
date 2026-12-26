@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_physics_alife_3d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # ph_coherence_enhancing_diffusion — 2D `physics` op
@@ -47,6 +47,10 @@ grows with local coherence (mu1-mu2)^2 while the ACROSS-structure eigenvalue
 stays small — so noise is smoothed along coherent lines/flow without blurring
 across them. Update  I <- I + dt * div(D grad I). ``a`` sets the step count,
 ``b`` the integration scale rho.
+
+No flux crosses the border: the result is that of the image mirrored at its
+borders, and the mean is conserved. The central differences do not obey the
+maximum principle; a sharp edge can overshoot by about a tenth of its height.
 
 ## 詳しい使い方ガイド
 

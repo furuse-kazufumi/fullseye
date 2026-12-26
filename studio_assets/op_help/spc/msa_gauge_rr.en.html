@@ -6,7 +6,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Gauge repeatability and reproducibility by the analysis-of-variance method (<code style="color:#22d3bf">table</code>).</p>
 <p>Repeatability EV (the scatter when the same person re-measures the same item), reproducibility AV (the scatter when the person changes; includes the interaction), their combination GRR, part-to-part PV, total variation TV, <code style="color:#22d3bf">%GRR = 100 GRR/TV</code>, and the number of distinct categories <code style="color:#22d3bf">ndc = 1.41 PV/GRR</code>.</p>
-<p>Passing *tolerance* also returns the ratio to the tolerance <code style="color:#22d3bf">%tolerance = 100 GRR/tolerance</code>.</p>
+<p>Passing *tolerance* (the full width, upper minus lower limit) also returns the spread of the measurement, 6 GRR, relative to the tolerance:</p>
+<p><code style="color:#22d3bf">%tolerance = 100 · 6 GRR/tolerance</code> (GRR is a standard deviation). The usual limits of 10 % and 30 % belong to this value. ★Up to 1.3.4 the 6 was missing and the value was one sixth.</p>
 <p>★ The variance components come from the <b>expected mean squares of a balanced crossed design</b>:</p>
 <p>var_repeat = MS_err</p>
 <p>var_inter  = (MS_inter - MS_err) / r</p>

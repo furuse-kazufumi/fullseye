@@ -6,10 +6,10 @@ in: image
 out: region
 halcon: watersheds
 gpu: なし
-examples: [gallery2d_segmentation, poc_segmentation_gauntlet]
+examples: [gallery2d_segmentation, poc_segmentation_gauntlet, run_tiled_large_image]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # watersheds — 2D `segmentation` op
@@ -68,6 +68,7 @@ watersheds 0.50 0.50
 
 - [gallery2d_segmentation](../../../../examples/gallery2d_segmentation.py) — `py -3.11 examples/gallery2d_segmentation.py`
 - [poc_segmentation_gauntlet](../../../../examples/poc_segmentation_gauntlet.py) — `py -3.11 examples/poc_segmentation_gauntlet.py`
+- [run_tiled_large_image](../../../../examples/run_tiled_large_image.py) — `py -3.11 examples/run_tiled_large_image.py`
 
 ## 型が繋がる次の op(`region` を入力に取れる)
 

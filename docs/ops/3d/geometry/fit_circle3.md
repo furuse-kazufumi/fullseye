@@ -8,7 +8,7 @@ gpu: なし
 examples: [primitive_fitting_3d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # fit_circle3 — 3D `geometry` op
@@ -21,7 +21,9 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 3-D circle fit to ``(depth, row, col)`` points: fit the supporting plane, then a circle.
 
-The in-plane fit is a 2-D algebraic least-squares circle. Returns
+The in-plane fit is a 2-D algebraic least-squares circle refined to the geometric
+fit (the sum of squared in-plane radial distances), which keeps the radius right
+on a short arc. Returns
 ``center`` (``cd/cr/cc``), radius ``r``, a unit plane ``normal`` (depth, row,
 col), and the RMS residual (in-plane radial + out-of-plane, combined). Raises
 ``ValueError`` on < 3 points or a collinear set.

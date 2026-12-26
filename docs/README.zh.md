@@ -82,7 +82,7 @@ lang: zh-CN
 
 这里的数字都不是手写的: `tools/gen_trust_block.py` 根据 `docs/` 中的测量数据(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)生成本节,若本节与数据不一致,`tests/test_trust_block.py` 就会失败。每个数字都附有测量时的版本和日期。
 
-**回归测试 41,714 个** — 包含在 1.3.4 中,commit `7ffbfe8b58`,2026-12-26 用 `pytest --collect-only` 统计。数量取决于环境中安装的可选后端。
+**回归测试 45,342 个** — 包含在 1.3.5 中,commit `7ff40ea08a`,2026-12-26 用 `pytest --collect-only` 统计。数量取决于环境中安装的可选后端。
 
 ### 新增一个算子时,有哪些检查会验证它
 
@@ -106,7 +106,7 @@ lang: zh-CN
 
 ### 验证阶段
 
-102 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.3.4)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
+102 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.3.5)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
 
 | 阶段 | 含义 | 能力 |
 |---|---|---|
@@ -115,7 +115,7 @@ lang: zh-CN
 | `validated-public-real-data` | 使用公开实测数据的示例在检查中实际运行 | 10 |
 | `validated-hardware` | 已在实机上验证(仅在接受外部报告时) | 0 |
 
-509 个示例中,检查实际运行的有 504 个。
+512 个示例中,检查实际运行的有 507 个。
 
 ### 各版本的算子数
 
@@ -137,9 +137,9 @@ lang: zh-CN
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.2 | 2026-12-24 | 3,853 | 2,889 | 1,017 | 318 | 39,287 |
 | 1.3.3 | 2026-12-25 | 3,854 | 2,890 | 1,017 | 318 | 40,086 |
 | 1.3.4 | 2026-12-26 | 3,856 | 2,892 | 1,017 | 318 | 41,714 |
+| 1.3.5 | 2026-12-27 | 3,871 | 2,907 | 1,017 | 318 | 45,342 |
 
 - 0.1.0–0.1.8 的 HALCON 对应数 323 是当时的记录值;自 0.1.9 起按修订后的计数方法为 979(并非新增了 656 个实现)。
 - 0.2.0 首次将类型化台账纳入索引: 918 → 1,942 是计数口径的变化,并非新的实现(台账自 0.1.6 起就存在,但在索引之外)。
@@ -562,11 +562,11 @@ lang: zh-CN
 
 ## 查找算子
 
-共有 **3,862 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
+共有 **3,877 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
 
-**实测覆盖**: 演化算子 947/947、类型化台账 2892/2892、单行门面 `fullseye.<名称>` 775/1634 —— **门面侧仅覆盖一半**。
+**实测覆盖**: 演化算子 947/947、类型化台账 2907/2907、单行门面 `fullseye.<名称>` 779/1648 —— **门面侧仅覆盖一半**。
 
-**内容实测**: 3862 篇中，附有可运行示例的 **3823** 篇(39 篇没有)，用法说明 120 字以上的 **3670** 篇(192 篇仅一行)。结构(调用形式、类型、可衔接算子)3862 篇全有。
+**内容实测**: 3877 篇中，附有可运行示例的 **3835** 篇(42 篇没有)，用法说明 120 字以上的 **3688** 篇(189 篇仅一行)。结构(调用形式、类型、可衔接算子)3877 篇全有。
 
 | 维度 | 算子数 | 入口 |
 |---|---:|---|
@@ -574,7 +574,7 @@ lang: zh-CN
 | `drive` | 750 | [INDEX](ops/drive/INDEX.md) |
 | `optics` | 508 | [INDEX](ops/optics/INDEX.md) · [guide](ops/optics/guides/optics_imaging.md) |
 | `3d` | 380 | [INDEX](ops/3d/INDEX.md) |
-| `math` | 115 | [INDEX](ops/math/INDEX.md) · [guide](ops/math/guides/math_metrology.md) |
+| `math` | 119 | [INDEX](ops/math/INDEX.md) · [guide](ops/math/guides/math_metrology.md) |
 | `reprconv` | 63 | [INDEX](ops/reprconv/INDEX.md) |
 | `segmentation` | 59 | [INDEX](ops/segmentation/INDEX.md) · [guide](ops/segmentation/guides/halcon_segmentation.md) |
 | `annotate` | 51 | [INDEX](ops/annotate/INDEX.md) · [guide](ops/annotate/guides/figure_annotation.md) |
@@ -592,6 +592,7 @@ lang: zh-CN
 | `fileio` | 28 | [INDEX](ops/fileio/INDEX.md) |
 | `acoustics` | 27 | [INDEX](ops/acoustics/INDEX.md) · [guide](ops/acoustics/guides/acoustic_condition_monitoring.md) |
 | `dem` | 25 | [INDEX](ops/dem/INDEX.md) · [guide](ops/dem/guides/dem_terrain_analysis.md) |
+| `shape2d` | 24 | [INDEX](ops/shape2d/INDEX.md) · [guide](ops/shape2d/guides/shape_description_2d.md) |
 | `printpath` | 23 | [INDEX](ops/printpath/INDEX.md) · [guide](ops/printpath/guides/printpath.md) |
 | `flyvision` | 22 | [INDEX](ops/flyvision/INDEX.md) · [guide](ops/flyvision/guides/fly_vision.md) |
 | `graph` | 20 | [INDEX](ops/graph/INDEX.md) |
@@ -601,16 +602,15 @@ lang: zh-CN
 | `lightfield` | 17 | [INDEX](ops/lightfield/INDEX.md) · [guide](ops/lightfield/guides/lightfield_depth.md) |
 | `measure1d` | 17 | [INDEX](ops/measure1d/INDEX.md) · [guide](ops/measure1d/guides/subpixel_measuring.md) |
 | `photon` | 17 | [INDEX](ops/photon/INDEX.md) · [guide](ops/photon/guides/photon_timeresolved.md) |
-| `shape2d` | 17 | [INDEX](ops/shape2d/INDEX.md) · [guide](ops/shape2d/guides/shape_description_2d.md) |
 | `imgforensics` | 16 | [INDEX](ops/imgforensics/INDEX.md) |
 | `shapestat` | 16 | [INDEX](ops/shapestat/INDEX.md) · [guide](ops/shapestat/guides/shape_statistics.md) |
 | `videostream` | 16 | [INDEX](ops/videostream/INDEX.md) · [guide](ops/videostream/guides/video_streaming.md) |
+| `blob` | 15 | [INDEX](ops/blob/INDEX.md) · [guide](ops/blob/guides/blob_analysis.md) |
 | `astrostack` | 14 | [INDEX](ops/astrostack/INDEX.md) |
 | `emproof` | 14 | [INDEX](ops/emproof/INDEX.md) · [guide](ops/emproof/guides/emproof.md) |
 | `live4d` | 14 | [INDEX](ops/live4d/INDEX.md) · [guide](ops/live4d/guides/live4d.md) |
 | `matchreg` | 12 | [INDEX](ops/matchreg/INDEX.md) · [guide](ops/matchreg/guides/matching_registration.md) |
 | `profile` | 12 | [INDEX](ops/profile/INDEX.md) · [guide](ops/profile/guides/profile_metrology.md) |
-| `blob` | 11 | [INDEX](ops/blob/INDEX.md) · [guide](ops/blob/guides/blob_analysis.md) |
 | `colortransport` | 11 | [INDEX](ops/colortransport/INDEX.md) |
 | `volcolor` | 11 | [INDEX](ops/volcolor/INDEX.md) |
 | `llmcore` | 10 | [INDEX](ops/llmcore/INDEX.md) · [guide](ops/llmcore/guides/llmcore.md) |
@@ -889,9 +889,9 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## 文档地图 — 共 359 篇
+## 文档地图 — 共 362 篇
 
-完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 3,862 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
+完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 3,877 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
 
 **Getting started**(13)
 
@@ -1034,7 +1034,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(273)
+**Other**(276)
 
 | 文档 | 内容 |
 |---|---|
@@ -1064,6 +1064,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`DESIGN_NOTES.tw.md`](DESIGN_NOTES.tw.md) | Fullseye 設計判斷集（由原始碼中的 ★ 註解產生） _(tw)_ |
 | [`DESIGN_NOTES.zh.md`](DESIGN_NOTES.zh.md) | Fullseye 设计判断集（由源码中的 ★ 注释生成） |
 | [`DEVICE_GUIDE.md`](DEVICE_GUIDE.md) | CPU / GPU の選び方 _(ja)_ |
+| [`DRAWING_FORMAT.md`](DRAWING_FORMAT.md) | The drawing format, version 1 |
 | [`ENGINE.de.md`](ENGINE.de.md) | FullseyeEngine — Laufzeitumgebung zur Ausführung entworfener Pipelines |
 | [`ENGINE.en.md`](ENGINE.en.md) | FullseyeEngine — the runtime that executes a pipeline you designed |
 | [`ENGINE.ko.md`](ENGINE.ko.md) | FullseyeEngine — 설계한 파이프라인을 실행하는 런타임 |
@@ -1116,6 +1117,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`RECIPE_COVERAGE.md`](RECIPE_COVERAGE.md) | レシピの網羅(族・課題・型の繋がり・GPU 経路) _(ja)_ |
 | [`REGULATED_EXECUTION.md`](REGULATED_EXECUTION.md) | 規制実行記録の保証境界 / Regulated execution-record assurance boundary _(ja)_ |
 | [`SAMPLE_IMAGE_REFERENCES.en.md`](SAMPLE_IMAGE_REFERENCES.en.md) | Sample images — provenance, source papers & public repositories |
+| [`SELECT_FAMILY.md`](SELECT_FAMILY.md) | 「選ぶ」op の棚卸し(HALCON 25.05 の `select_…` 27 個) _(ja)_ |
 | [`SPEED_GUIDE.en.md`](SPEED_GUIDE.en.md) | Speed-condition guide |
 | [`SPEED_GUIDE.md`](SPEED_GUIDE.md) | Speed-condition guide → [`SPEED_GUIDE.en.md`](SPEED_GUIDE.en.md) · 原文 _(ja)_ |
 | [`STUDIO_EDITOR_KEYS.md`](STUDIO_EDITOR_KEYS.md) | Studio のコードエディタ: 編集の操作とキー _(ja)_ |
@@ -1134,6 +1136,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`TYPE_CONNECTIVITY.md`](TYPE_CONNECTIVITY.md) | 型のつながり ―― 全型の役割と処置 _(ja)_ |
 | [`UNIFIED_API_REQUIREMENTS.en.md`](UNIFIED_API_REQUIREMENTS.en.md) | Fullseye Unified Interface — Requirements Specification (v0.1, 2026-08-18) |
 | [`VALIDATION_CONTRIBUTING.en.md`](VALIDATION_CONTRIBUTING.en.md) | Reporting validation on real hardware or real data |
+| [`WINDOW_KINDS.md`](WINDOW_KINDS.md) | The kinds of windows, and how to add one |
 | [`capabilities/align-and-stack.md`](capabilities/align-and-stack.md) | 位置を合わせて重ねる _(ja)_ |
 | [`capabilities/beamforming-and-range-doppler.md`](capabilities/beamforming-and-range-doppler.md) | 配列で方向を測り、距離と速度を分ける _(ja)_ |
 | [`capabilities/beats-fringes-and-screens.md`](capabilities/beats-fringes-and-screens.md) | うなりは一つ(膜のモード・干渉縞・回折次数・印刷のモアレ・墨に落とす) _(ja)_ |

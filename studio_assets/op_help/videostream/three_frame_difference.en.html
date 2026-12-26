@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Collins three-frame-difference motion mask per frame → 0/1 <code style="color:#22d3bf">(T, H, W)</code> (<code style="color:#22d3bf">video</code>).</p>
-<p><code style="color:#22d3bf">(|f_t−f_{t−1}|&gt;T) AND (|f_{t−1}−f_{t−2}|&gt;T)</code>; zeros for the first two frames. Ghost-free compared with <code style="color:#22d3bf">frame_difference_causal</code>.</p>
+<p><code style="color:#22d3bf">(|f_t−f_{t−1}|&gt;T) AND (|f_t−f_{t−2}|&gt;T)</code>; zeros for the first two frames. Ghost-free compared with <code style="color:#22d3bf">frame_difference_causal</code>.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidevideostream:video_streaming">video_streaming family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>

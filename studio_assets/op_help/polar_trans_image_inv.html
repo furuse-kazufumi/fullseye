@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/polar_trans_image_inv.inputs.jpg">polar_trans_image_inv: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>極座標→直交座標への逆変換(<code style="color:#22d3bf">cv2.warpPolar</code> + <code style="color:#22d3bf">WARP_INVERSE_MAP</code>)。<code style="color:#22d3bf">polar_trans_image</code> の逆写像で、半径 <code style="color:#22d3bf">min(H,W)/2</code> の円盤の外側は 0 で埋める。2026-09-02 に「cv2 が書かなかった画素が未初期化のまま返る」バグを修正済み(戻り値でなく渡した <code style="color:#22d3bf">dst</code> を読んでいたため実行毎に値が変わっていた ―― 詳細はコード内コメント)。HALCON の <code style="color:#22d3bf">polar_trans_image_inv</code>（Transform an image in polar coordinates back to Cartesian coordinates）に相当。</p>
+<p>極座標→直交座標への逆変換(<code style="color:#22d3bf">cv2.warpPolar</code> + <code style="color:#22d3bf">WARP_INVERSE_MAP</code>)。<code style="color:#22d3bf">polar_trans_image</code> の逆写像(入力は行 = 角度、列 = 半径)で、半径 <code style="color:#22d3bf">min(H,W)/2</code> の円盤の外側は 0 で埋める。2026-09-02 に「cv2 が書かなかった画素が未初期化のまま返る」バグを修正済み(戻り値でなく渡した <code style="color:#22d3bf">dst</code> を読んでいたため実行毎に値が変わっていた ―― 詳細はコード内コメント)。HALCON の <code style="color:#22d3bf">polar_trans_image_inv</code>（Transform an image in polar coordinates back to Cartesian coordinates）に相当。</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用 ―― 中心・半径は画像サイズから自動的に決まる。</p>
 <p><b>何も写っていないフレーム(実測)</b>: 明るさが一様な画像を入れると、<b>明るさに関係なく空(全画素が背景 0)</b>になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>

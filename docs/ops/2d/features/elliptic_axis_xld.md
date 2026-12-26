@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # elliptic_axis_xld — 2D `features` op
@@ -45,6 +45,9 @@ xld (44.53, 16.99, 0.0018))。
 (``docs/hardening/dimensional-features-were-normalised.md``)。
 
 ``a``, ``b`` は未使用。点が 5 個以上の輪郭が無いときは 0(スカラー)を返す。
+当てはめは**頂点**に対して行う(辺の途中は見ない)ので、直線の辺は途中にも点を置くこと。異なる点が
+5 個未満の輪郭(4 隅だけの矩形など)では楕円が決まらないので、囲む面積のモーメント(HALCON の定義)から
+求める: 半辺長 l1 の矩形で Ra = 2 l1 / sqrt(3)。
 cv2 が要る。
 
 ## 詳しい使い方ガイド

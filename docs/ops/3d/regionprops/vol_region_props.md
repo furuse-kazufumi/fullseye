@@ -8,13 +8,13 @@ gpu: なし
 examples: [vessel_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # vol_region_props — 3D `regionprops` op
 
 - **データ種**: `labels` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.vol_region_props(labels, spacing=None, surface='auto')` (実装を直接呼ぶなら `import volops; volops.vol_region_props(labels, spacing=None, surface='auto')`、台帳から引くなら `ops3d.get("vol_region_props")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.vol_region_props(labels, spacing=None, surface='auto', only=None)` (実装を直接呼ぶなら `import volops; volops.vol_region_props(labels, spacing=None, surface='auto', only=None)`、台帳から引くなら `ops3d.get("vol_region_props")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -27,7 +27,8 @@ a :class:`volio.VolumeMeta`) to report physical volume in mm**3 and physical
 surface area in mm**2. *surface* selects the surface-area estimator:
 ``"auto"`` (marching cubes when ``scikit-image`` is importable, else exposed
 faces), ``"marching"`` (require marching cubes), or ``"faces"`` (always the
-face count).
+face count). *only* (a label number or a list of them) measures these components
+only; the numbers stay as they are and one that is not in the volume is refused.
 
 Returns a ``list[dict]`` (one per positive label present, in ascending label
 order; sparse integer labels are preserved),

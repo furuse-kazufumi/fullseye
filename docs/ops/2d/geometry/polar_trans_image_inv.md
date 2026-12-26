@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # polar_trans_image_inv — 2D `geometry` op
@@ -36,7 +36,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 ## 使い方
 
 極座標→直交座標への逆変換(``cv2.warpPolar`` + ``WARP_INVERSE_MAP``)。
-``polar_trans_image`` の逆写像で、半径 ``min(H,W)/2`` の円盤の外側は 0 で
+``polar_trans_image`` の逆写像(入力は行 = 角度、列 = 半径)で、半径 ``min(H,W)/2`` の円盤の外側は 0 で
 埋める。2026-09-02 に「cv2 が書かなかった画素が未初期化のまま返る」バグを
 修正済み(戻り値でなく渡した ``dst`` を読んでいたため実行毎に値が変わって
 いた ―― 詳細はコード内コメント)。HALCON の

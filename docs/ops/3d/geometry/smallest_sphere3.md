@@ -8,7 +8,7 @@ gpu: なし
 examples: [primitive_fitting_3d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # smallest_sphere3 — 3D `geometry` op
@@ -21,7 +21,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 Minimum enclosing sphere of ``(depth, row, col)`` points (Welzl's exact algorithm).
 
-Welzl runs on the convex hull. Returns ``center`` (``cd/cr/cc``) and radius
+Welzl runs on a small set of the outermost points. Returns ``center`` (``cd/cr/cc``) and radius
 ``r`` — the smallest sphere that contains every point. This is the 3-D
 ``smallest_circle``; its radius is strictly below the AABB-diagonal sphere on
 any non-spherical set, and equals the true radius for points on a sphere.

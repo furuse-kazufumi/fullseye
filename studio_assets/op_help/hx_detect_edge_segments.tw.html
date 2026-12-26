@@ -19,7 +19,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → 細化階段的弱邊緣閾值（與 <code style="color:#22d3bf">hx_nonmax_dir</code> 的 <code style="color:#22d3bf">a</code> 相同。捨棄正規化振幅小於 <code style="color:#22d3bf">a*0.3</code> 者）。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → 細長度閾值 <code style="color:#22d3bf">min_ratio = 3 + b*12</code>（3〜15）。越大越只剩筆直的片段。</p>
 <p style="margin:2px 0 2px 12px">• 像素數少於 5 的元件無條件捨棄。<code style="color:#22d3bf">λmin</code> 幾乎為 0（完美直線）時把比值視為無窮大而採用。</p>
-<p>注意：直線性的判定是「點雲的擴展是否偏向 1 個軸」，因此曲線只要夠細長也會通過。由於細化階段幾乎不細化斜向邊緣（參見 <code style="color:#22d3bf">hx_nonmax_dir</code> 的註記），斜向邊緣會成為有寬度的塊，特徵值比下降而容易被刪掉。由於以連通元件為單位，交叉的線會作為 1 個元件而比值下降。若要在後續依線段處理，用 <code style="color:#22d3bf">hx_region_to_label</code> 或 <code style="color:#22d3bf">hough_line_trans</code>。</p>
+<p>注意：直線性的判定是「點雲的擴展是否偏向 1 個軸」，因此曲線只要夠細長也會通過。由於以連通元件為單位，交叉的線會作為 1 個元件而比值下降。若要在後續依線段處理，用 <code style="color:#22d3bf">hx_region_to_label</code> 或 <code style="color:#22d3bf">hough_line_trans</code>。</p>
 <p><b>空影格（實測）</b>：輸入亮度均勻的影像時，<b>無論亮度為何，結果都為空（全部像素為背景 0）</b>。純白與純黑表現相同；僅憑亮度偵測不到任何東西。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>

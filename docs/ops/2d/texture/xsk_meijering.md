@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_texture_freq, poc_fresco_craquelure]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # xsk_meijering — 2D `texture` op
@@ -38,6 +38,7 @@ sigma=1,2,3 の 3 段で適用し、細い曲線状構造(血管・神経突起�
 (ヘッセ行列の固有値から尾根らしさを計算する点は Frangi 系と同様だが、
 Meijering は分岐点にも強く応答する)。
 
+**暗い線だけ**に応答する(``black_ridges=True``)。明るい線は先に ``invert`` で反転する。
 ``a``, ``b`` は未使用(sigma は固定)。出力は ``_norm`` で最大絶対値を 1 に
 正規化した符号なし強度画像。
 

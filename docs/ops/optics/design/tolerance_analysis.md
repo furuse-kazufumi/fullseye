@@ -8,7 +8,7 @@ gpu: なし
 examples: [lens_design_demo, poc_optics_drawings]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # tolerance_analysis — OPTICS `design` op
@@ -26,9 +26,11 @@ Monte-Carlo manufacturing tolerances + per-parameter sensitivities (``table``).
 uniformly in ``±tol`` for every surface independently, *trials* times.
 Returns the distribution of ``efl`` and ``rms_spot`` (mean, std, p5, p95,
 worst), the nominal values, and ``sensitivity``: the change of EFL and RMS
-spot per **one full tolerance** of each parameter on each surface (central
-finite difference), so you can see which surface's radius or tilt drives
-the yield. Deterministic for a given *seed*. Spots are sampled to 99 % of the
+spot per **one full tolerance** of each parameter on each surface, so you can
+see which surface's radius or tilt drives the yield: the central finite
+difference, or — where the spot grows on both sides and that difference
+cancels, as for a tilt or decentre on axis — the mean change of the two
+sides (the row then has ``quadratic`` = True). Deterministic for a given *seed*. Spots are sampled to 99 % of the
 pupil radius so that edge vignetting by a tilt cannot masquerade as an
 improvement (``n_vignetted`` would otherwise jump on the nominal design).
 

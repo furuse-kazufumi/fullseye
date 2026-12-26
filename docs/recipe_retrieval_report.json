@@ -27,7 +27,7 @@
       "expected": "Binarize — document (adaptive)",
       "top_2": [
         "Binarize — document (adaptive)",
-        "Analyze — statistical shape model: variance explained by the first mode"
+        "FA — scratch on hairline metal"
       ],
       "hit": true
     },
@@ -548,7 +548,7 @@
       "top_3": [
         "Inspect — image fidelity report of a noisy capture (PSNR / RMSE with conditions)",
         "Measure — sub-pixel shift between two images (phase correlation)",
-        "Inspect — perceptual colour difference ΔE*ab against a reference colour"
+        "Measure — ring radius by polar unwrapping"
       ],
       "family_hit": true,
       "op_hit": true
@@ -964,9 +964,9 @@
     },
     {
       "source": "docs/**/*.md",
-      "found": 4472,
+      "found": 4490,
       "included": 0,
-      "excluded": 4472,
+      "excluded": 4490,
       "reason": "Documentation contains prose and snippets, not a statically unambiguous inventory of MCP stages."
     }
   ]

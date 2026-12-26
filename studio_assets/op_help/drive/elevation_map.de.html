@@ -11,7 +11,9 @@
 <p>points : (N, 3) array of (x, y, z), z = height.</p>
 <p>cell   : grid resolution in world units.</p>
 <p>agg    : &#x27;max&#x27; (canopy / obstacle-safe, default), &#x27;min&#x27; (ground), or &#x27;mean&#x27;.</p>
-<p>bounds : optional (xmin, xmax, ymin, ymax); defaults to the data extent.</p>
+<p>bounds : optional (xmin, xmax, ymin, ymax); defaults to the data extent. Points</p>
+<p>outside are left out (points on the edge, up to the rounding of the</p>
+<p>input type, belong to the border cells).</p>
 <p>Returns <code style="color:#22d3bf">(grid, extent)</code> where <code style="color:#22d3bf">grid[i, j]</code> is the aggregated height of cell (row i = y, col j = x) and empty cells are <code style="color:#22d3bf">nan</code>. <code style="color:#22d3bf">extent</code> is <code style="color:#22d3bf">(xmin, xmax, ymin, ymax)</code>.</p>
 <p>空の入力(<code style="color:#22d3bf">points</code> が 0 要素)は <code style="color:#22d3bf">bounds</code> があれば全セル nan の格子を返す(理由: 観測の無い範囲は nan = 観測していない。<code style="color:#22d3bf">bounds</code> が無ければ範囲が決まらないので ValueError)。An empty cloud with <code style="color:#22d3bf">bounds</code> gives an all-<code style="color:#22d3bf">nan</code> grid; without <code style="color:#22d3bf">bounds</code> it raises <code style="color:#22d3bf">ValueError</code> (no extent).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

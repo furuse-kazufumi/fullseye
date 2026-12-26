@@ -17,6 +17,7 @@
 <p>将 RGB 图像转换为其他色彩空间（HSV / Lab / YUV / XYZ）。相当于 HALCON 的 <code style="color:#22d3bf">trans_from_rgb</code>（从 RGB 色彩空间转换为任意色彩空间）。</p>
 <p>安装 OpenCV 时使用 <code style="color:#22d3bf">cv2.cvtColor</code>。没有 OpenCV 时，仅 HSV 使用 NumPy 实现，且其 8-bit 输出与 OpenCV 逐像素完全一致。Lab / YUV / XYZ 不返回相差 1--2 LSB 的近似值，而是抛出 <code style="color:#22d3bf">MissingBackendError</code> 并提示安装 <code style="color:#22d3bf">fullseye[opencv]</code>。</p>
 <p>a 从 4 种（按 HSV, Lab, YUV, XYZ 的顺序）中选择变换目标（<code style="color:#22d3bf">min(3, int(a * 4))</code>）。b 未使用。由于经过 8bit 量化，即使与逆变换（<code style="color:#22d3bf">trans_to_rgb</code>）组合也不是严格可逆的。</p>
+<p><b>HSV 的 H 是 OpenCV 的 0〜179（每级 2 度）除以 255 的值</b>，色相环一周为 0〜180/255（约 0.706）。需要 0〜1 的色相时用 <code style="color:#22d3bf">H * 255 / 180</code>（蓝 = 240 度在这里是 0.4706，在 <code style="color:#22d3bf">colorsys</code> 中是 0.6667）。S 和 V 为 0〜1。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>

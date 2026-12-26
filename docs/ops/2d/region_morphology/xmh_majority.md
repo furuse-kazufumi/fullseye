@@ -8,7 +8,7 @@ gpu: なし
 examples: [find_ops_by_meaning, gallery2d_region]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # xmh_majority — 2D `region-morphology` op
@@ -37,9 +37,9 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 ## 使い方
 
-多数決フィルタ(``mahotas.majority_filter``)。二値領域に対し、正方近傍内で 1 が過半数を占める画素だけを 1 に残す平滑化。孤立ノイズの除去や領域境界のギザギザ均しに使う。
+多数決フィルタ(``scipy.ndimage.uniform_filter`` > 0.5)。二値領域に対し、正方近傍内で 1 が過半数を占める画素だけを 1 に残す平滑化。孤立ノイズの除去や領域境界のギザギザ均しに使う。
 
-``a`` は窓サイズ(``2*int(1+a*4)+1`` で 3〜17 の奇数)を振る。``b`` は未使用。
+``a`` は窓サイズ(``2*int(1+a*4)+1`` で 3〜17 の奇数)を振る。``b`` は未使用。画像の外は鏡映で補う(二値の中央値フィルタと同じ結果)。
 
 ## 詳しい使い方ガイド
 

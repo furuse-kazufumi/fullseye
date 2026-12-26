@@ -8,7 +8,7 @@ gpu: なし
 examples: [fileio_scientific_roundtrip, poc_real_file_formats]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # em_mrc_read — FILEIO `mrc` op
@@ -23,6 +23,10 @@ MRC2014/CCP4 の mode 0/1/2/6 を ``(image_or_volume, meta)`` として読む。
 
 ``meta`` は Å 単位を明示した ``voxel_size`` / ``origin`` を返す。非標準軸順、
 extended header、切れたデータ、shape と mode の不一致は名指しで拒否する。
+``nstart`` は最初のボクセルの単位胞内の格子番号 (x, y, z)(NXSTART/NYSTART/NZSTART、
+``origin`` には足していない)、``cell_angles`` は軸の間の角度 (alpha, beta, gamma) [度]。
+直角でない格子は読めるが、``voxel_size`` だけで位置を計算すると誤るので ``UserWarning`` を出す
+(角度が 3 つとも 0 = 未記入のファイルには出さない)。
 呼び出し例: ``volume, meta = em_mrc_read(payload)``。
 
 ## 参考(サンプルデータ・文献)

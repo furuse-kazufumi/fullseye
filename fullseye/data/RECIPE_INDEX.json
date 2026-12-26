@@ -748,7 +748,7 @@
         },
         {
           "op": "threshold",
-          "a": 0.12,
+          "a": 0.305,
           "b": 0.5
         },
         {
@@ -757,7 +757,7 @@
           "b": 0.5
         }
       ],
-      "when": "dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.12 above it, specks under 16 px are dropped",
+      "when": "dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.305 above it, specks under 16 px are dropped; set the threshold again when the brightness of the lighting changes",
       "image": "metal_hairline_scratch",
       "source": {
         "path": "recipes.py",
@@ -765,13 +765,13 @@
       },
       "when_ja": "外観検査 — ヘアライン金属の傷を暗視野リング照明で光らせ、背景を除いて傷の領域を検出",
       "index_text": {
-        "ja": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.12 above it, specks under 16 px are dropped 外観検査 — ヘアライン金属の傷を暗視野リング照明で光らせ、背景を除いて傷の領域を検出 等方ガウシアン平滑化。HALCON の ``gauss_filter``（Smooth using discrete Gauss functions.）に相当。 ローリングボール法による背景差し引き。画像の輝度を地形と見立て、指定半径の球をその下から転がして得られる包絡面を背景と推定し、元画像から引き算する—— 照明ムラ(緩やかな輝度勾配)の除去に使う。 大域しきい値処理（グローバルスレッショルド）。HALCON の ``threshold``（Segment an image using global threshold.）に相当。 面積が閾値(``16+a*200`` 画素)未満の連結成分(前景は 8 連結)を除去する(小さなノイズ状 領域の除去)。HALCON の ``select_shape``（Choose regions with the aid of shape features.）は面積・円形度・凸性など任意の形状特徴で選別できる 汎用演算子だが、ここでは面積による足切り 1 種類に固定している(近似)。",
-        "en": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.12 above it, specks under 16 px are dropped Isotropic Gaussian smoothing. Equivalent to HALCON's ``gauss_filter`` (Smooth using discrete Gauss functions.). Background subtraction by the rolling-ball method. Treats image brightness as terrain, rolls a ball of a given radius underneath it, estimates the resulting envelope surface as the background, and subtracts it from the original image -- used to remove uneven illumination (gradual brightness gradients). Global thresholding. Equivalent to HALCON's ``threshold`` (Segment an image using global threshold.). Removes connected components (foreground is 8-connected) whose area is below a threshold (``16+a*200`` pixels) -- i.e., removes small noise-like regions. HALCON's ``select_shape`` (Choose regions with the aid of shape features.) is a general-purpose operator that can filter by any shape feature such as area, circularity, or convexity, but here it is fixed to a single area-based cutoff (an approximation).",
-        "zh": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.12 above it, specks under 16 px are dropped 各向同性高斯平滑。相当于 HALCON 的 ``gauss_filter``（Smooth using discrete Gauss functions.）。 基于滚球法(rolling ball)的背景扣除。将图像亮度视为地形,在其下方滚动指定半径的球体,以所得的包络面作为背景估计,并从原图像中减去 —— 用于去除照明不均(缓慢的亮度梯度)。 全局阈值处理（global threshold）。相当于 HALCON 的 ``threshold``（Segment an image using global threshold.）。 去除面积低于阈值（``16+a*200`` 像素）的连通成分（前景为 8 连通）（去除类似噪声的小区域）。HALCON 的 ``select_shape``（Choose regions with the aid of shape features.）是可以用面积、圆形度、凸性等任意形状特征进行筛选的通用算子，但这里固定为按面积截断这一种（近似）。",
-        "tw": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.12 above it, specks under 16 px are dropped 等向性高斯平滑化。相當於 HALCON 的 ``gauss_filter``（Smooth using discrete Gauss functions.）。 基於滾球法(rolling ball)的背景扣除。將影像亮度視為地形,在其下方滾動指定半徑的球體,以所得的包絡面作為背景估計值,並從原始影像中減去 —— 用於去除照明不均(緩慢的亮度梯度)。 全域閾值處理（global threshold）。相當於 HALCON 的 ``threshold``（Segment an image using global threshold.）。 去除面積低於閾值（``16+a*200`` 像素）的連通成分（前景為 8 連通）（去除類似雜訊的小區域）。HALCON 的 ``select_shape``（Choose regions with the aid of shape features.）是可用面積、圓形度、凸性等任意形狀特徵篩選的通用運算子，但這裡固定為以面積截斷這一種（近似）。",
-        "ko": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.12 above it, specks under 16 px are dropped 등방성 가우시안 평활화. HALCON의 ``gauss_filter``(Smooth using discrete Gauss functions.)에 해당한다. 롤링볼(rolling ball)법에 의한 배경 차감. 이미지의 밝기를 지형으로 간주하여, 지정한 반지름의 공을 그 아래에서 굴려 얻어지는 포락면을 배경으로 추정하고 원본 이미지에서 빼는 방식이다 —— 조명 불균일(완만한 밝기 구배)의 제거에 사용한다. 전역 임계값 처리(global threshold). HALCON의 ``threshold``(Segment an image using global threshold.)에 해당한다. 면적이 임계값(``16+a*200`` 픽셀) 미만인 연결 성분(전경은 8 연결)을 제거한다(작은 노이즈성 영역 제거). HALCON의 ``select_shape``(Choose regions with the aid of shape features.)는 면적, 원형도, 볼록성 등 임의의 형상 특징으로 선별할 수 있는 범용 연산자지만, 여기서는 면적 기준의 컷오프 한 종류로 고정되어 있다(근사).",
-        "de": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.12 above it, specks under 16 px are dropped Isotrope Gauß-Glättung. Entspricht HALCONs ``gauss_filter`` (Smooth using discrete Gauss functions.). Hintergrundsubtraktion nach der Rolling-Ball-Methode. Betrachtet die Bildhelligkeit als Relief, rollt eine Kugel mit angegebenem Radius darunter hindurch, schätzt die resultierende Hüllfläche als Hintergrund und subtrahiert sie vom Originalbild -- dient zur Beseitigung ungleichmäßiger Beleuchtung (allmähliche Helligkeitsgradienten). Globale Schwellenwertbildung (Global Threshold). Entspricht HALCONs ``threshold`` (Segment an image using global threshold.). Entfernt zusammenhängende Komponenten (Vordergrund 8-zusammenhängend), deren Fläche unter einem Schwellenwert (``16+a*200`` Pixel) liegt (Entfernung kleiner, rauschartiger Regionen). HALCONs ``select_shape`` (Choose regions with the aid of shape features.) ist ein universeller Operator, der nach beliebigen Formmerkmalen wie Fläche, Rundheit oder Konvexität filtern kann, hier jedoch fest auf einen einzigen flächenbasierten Grenzwert festgelegt ist (eine Approximation).",
-        "hi": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.12 above it, specks under 16 px are dropped Isotropic Gaussian smoothing। HALCON के ``gauss_filter`` (Smooth using discrete Gauss functions.) के समकक्ष है। Rolling ball विधि से background subtraction। Image की brightness को terrain मानकर, दी गई radius का गोला उसके नीचे से घुमाकर मिलने वाली envelope surface को background मानता है और मूल image से घटा देता है —— असमान रोशनी (धीमे brightness gradient) को हटाने के लिए इस्तेमाल होता है। Global thresholding। HALCON के ``threshold`` (Segment an image using global threshold.) के समकक्ष है। Threshold (``16+a*200`` pixels) से कम क्षेत्रफल वाले connected components (foreground 8-connected है) हटाता है (छोटे noise जैसे regions हटाना)। HALCON का ``select_shape`` (Choose regions with the aid of shape features.) क्षेत्रफल, circularity, convexity जैसे किसी भी shape feature से छाँट सकने वाला सामान्य operator है, लेकिन यहाँ केवल 1 प्रकार, क्षेत्रफल से कटौती, तय है (सन्निकटन)।"
+        "ja": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.305 above it, specks under 16 px are dropped; set the threshold again when the brightness of the lighting changes 外観検査 — ヘアライン金属の傷を暗視野リング照明で光らせ、背景を除いて傷の領域を検出 等方ガウシアン平滑化。HALCON の ``gauss_filter``（Smooth using discrete Gauss functions.）に相当。 ローリングボール法による背景差し引き。画像の輝度を地形と見立て、指定半径の球をその下から転がして得られる包絡面を背景と推定し、元画像から引き算する—— 照明ムラ(緩やかな輝度勾配)の除去に使う。 大域しきい値処理（グローバルスレッショルド）。HALCON の ``threshold``（Segment an image using global threshold.）に相当。 面積が閾値(``16+a*200`` 画素)未満の連結成分(前景は 8 連結)を除去する(小さなノイズ状 領域の除去)。HALCON の ``select_shape``（Choose regions with the aid of shape features.）は面積・円形度・凸性など任意の形状特徴で選別できる 汎用演算子だが、ここでは面積による足切り 1 種類に固定している(近似)。",
+        "en": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.305 above it, specks under 16 px are dropped; set the threshold again when the brightness of the lighting changes Isotropic Gaussian smoothing. Equivalent to HALCON's ``gauss_filter`` (Smooth using discrete Gauss functions.). Background subtraction by the rolling-ball method. Treats image brightness as terrain, rolls a ball of a given radius underneath it, estimates the resulting envelope surface as the background, and subtracts it from the original image -- used to remove uneven illumination (gradual brightness gradients). Global thresholding. Equivalent to HALCON's ``threshold`` (Segment an image using global threshold.). Removes connected components (foreground is 8-connected) whose area is below a threshold (``16+a*200`` pixels) -- i.e., removes small noise-like regions. HALCON's ``select_shape`` (Choose regions with the aid of shape features.) is a general-purpose operator that can filter by any shape feature such as area, circularity, or convexity, but here it is fixed to a single area-based cutoff (an approximation).",
+        "zh": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.305 above it, specks under 16 px are dropped; set the threshold again when the brightness of the lighting changes 各向同性高斯平滑。相当于 HALCON 的 ``gauss_filter``（Smooth using discrete Gauss functions.）。 基于滚球法(rolling ball)的背景扣除。将图像亮度视为地形,在其下方滚动指定半径的球体,以所得的包络面作为背景估计,并从原图像中减去 —— 用于去除照明不均(缓慢的亮度梯度)。 全局阈值处理（global threshold）。相当于 HALCON 的 ``threshold``（Segment an image using global threshold.）。 去除面积低于阈值（``16+a*200`` 像素）的连通成分（前景为 8 连通）（去除类似噪声的小区域）。HALCON 的 ``select_shape``（Choose regions with the aid of shape features.）是可以用面积、圆形度、凸性等任意形状特征进行筛选的通用算子，但这里固定为按面积截断这一种（近似）。",
+        "tw": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.305 above it, specks under 16 px are dropped; set the threshold again when the brightness of the lighting changes 等向性高斯平滑化。相當於 HALCON 的 ``gauss_filter``（Smooth using discrete Gauss functions.）。 基於滾球法(rolling ball)的背景扣除。將影像亮度視為地形,在其下方滾動指定半徑的球體,以所得的包絡面作為背景估計值,並從原始影像中減去 —— 用於去除照明不均(緩慢的亮度梯度)。 全域閾值處理（global threshold）。相當於 HALCON 的 ``threshold``（Segment an image using global threshold.）。 去除面積低於閾值（``16+a*200`` 像素）的連通成分（前景為 8 連通）（去除類似雜訊的小區域）。HALCON 的 ``select_shape``（Choose regions with the aid of shape features.）是可用面積、圓形度、凸性等任意形狀特徵篩選的通用運算子，但這裡固定為以面積截斷這一種（近似）。",
+        "ko": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.305 above it, specks under 16 px are dropped; set the threshold again when the brightness of the lighting changes 등방성 가우시안 평활화. HALCON의 ``gauss_filter``(Smooth using discrete Gauss functions.)에 해당한다. 롤링볼(rolling ball)법에 의한 배경 차감. 이미지의 밝기를 지형으로 간주하여, 지정한 반지름의 공을 그 아래에서 굴려 얻어지는 포락면을 배경으로 추정하고 원본 이미지에서 빼는 방식이다 —— 조명 불균일(완만한 밝기 구배)의 제거에 사용한다. 전역 임계값 처리(global threshold). HALCON의 ``threshold``(Segment an image using global threshold.)에 해당한다. 면적이 임계값(``16+a*200`` 픽셀) 미만인 연결 성분(전경은 8 연결)을 제거한다(작은 노이즈성 영역 제거). HALCON의 ``select_shape``(Choose regions with the aid of shape features.)는 면적, 원형도, 볼록성 등 임의의 형상 특징으로 선별할 수 있는 범용 연산자지만, 여기서는 면적 기준의 컷오프 한 종류로 고정되어 있다(근사).",
+        "de": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.305 above it, specks under 16 px are dropped; set the threshold again when the brightness of the lighting changes Isotrope Gauß-Glättung. Entspricht HALCONs ``gauss_filter`` (Smooth using discrete Gauss functions.). Hintergrundsubtraktion nach der Rolling-Ball-Methode. Betrachtet die Bildhelligkeit als Relief, rollt eine Kugel mit angegebenem Radius darunter hindurch, schätzt die resultierende Hüllfläche als Hintergrund und subtrahiert sie vom Originalbild -- dient zur Beseitigung ungleichmäßiger Beleuchtung (allmähliche Helligkeitsgradienten). Globale Schwellenwertbildung (Global Threshold). Entspricht HALCONs ``threshold`` (Segment an image using global threshold.). Entfernt zusammenhängende Komponenten (Vordergrund 8-zusammenhängend), deren Fläche unter einem Schwellenwert (``16+a*200`` Pixel) liegt (Entfernung kleiner, rauschartiger Regionen). HALCONs ``select_shape`` (Choose regions with the aid of shape features.) ist ein universeller Operator, der nach beliebigen Formmerkmalen wie Fläche, Rundheit oder Konvexität filtern kann, hier jedoch fest auf einen einzigen flächenbasierten Grenzwert festgelegt ist (eine Approximation).",
+        "hi": "FA — scratch on hairline metal inspect dark-field ring light makes the torn scratch floor bright; a rolling ball (radius 9) removes the hairline glints' slow background, a fixed threshold keeps what is 0.305 above it, specks under 16 px are dropped; set the threshold again when the brightness of the lighting changes Isotropic Gaussian smoothing। HALCON के ``gauss_filter`` (Smooth using discrete Gauss functions.) के समकक्ष है। Rolling ball विधि से background subtraction। Image की brightness को terrain मानकर, दी गई radius का गोला उसके नीचे से घुमाकर मिलने वाली envelope surface को background मानता है और मूल image से घटा देता है —— असमान रोशनी (धीमे brightness gradient) को हटाने के लिए इस्तेमाल होता है। Global thresholding। HALCON के ``threshold`` (Segment an image using global threshold.) के समकक्ष है। Threshold (``16+a*200`` pixels) से कम क्षेत्रफल वाले connected components (foreground 8-connected है) हटाता है (छोटे noise जैसे regions हटाना)। HALCON का ``select_shape`` (Choose regions with the aid of shape features.) क्षेत्रफल, circularity, convexity जैसे किसी भी shape feature से छाँट सकने वाला सामान्य operator है, लेकिन यहाँ केवल 1 प्रकार, क्षेत्रफल से कटौती, तय है (सन्निकटन)।"
       }
     },
     {
@@ -809,7 +809,7 @@
       "image": "resin_dent_fibre",
       "source": {
         "path": "recipes.py",
-        "line": 79
+        "line": 80
       },
       "when_ja": "外観検査 — 樹脂表面の打痕・異物繊維を、基準面(照明の傾き)からの偏差で検出",
       "index_text": {
@@ -852,7 +852,7 @@
       "image": "engraved_lot_code",
       "source": {
         "path": "recipes.py",
-        "line": 86
+        "line": 87
       },
       "when_ja": "刻印文字の二値化 — アルミのレーザー刻印ロット番号を暗視野で光らせ、文字ごとの領域にして OCR へ",
       "index_text": {
@@ -895,7 +895,7 @@
       "image": "machined_plate_holes",
       "source": {
         "path": "recipes.py",
-        "line": 91
+        "line": 92
       },
       "when_ja": "穴の個数検査 — 透過(バックライト)照明で板の貫通穴だけを残し、穴の数を数える",
       "index_text": {
@@ -938,7 +938,7 @@
       "image": "weld_xray_porosity",
       "source": {
         "path": "recipes.py",
-        "line": 96
+        "line": 97
       },
       "when_ja": "溶接部のブローホール検査(X 線) — 局所背景より明るい気孔を抽出し、溶接欠陥として検出",
       "index_text": {
@@ -1754,21 +1754,21 @@
           "b": 0.5
         }
       ],
-      "when": "Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks.",
+      "when": "Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter.",
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
         "line": 178
       },
-      "when_ja": "厚み計測 — 棒状部品の主軸に沿った太さ(px)を測り、リブ幅・溶接ビード幅の検査に使う",
+      "when_ja": "厚み計測 — 棒状部品の太さを、中に入る最大の円の直径(px)で測る。幅が奇数画素なら 1 px 大きい。1 px の差が問題にならないリブ幅・溶接ビード幅の検査に使う",
       "index_text": {
-        "ja": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. 厚み計測 — 棒状部品の主軸に沿った太さ(px)を測り、リブ幅・溶接ビード幅の検査に使う 大津の判別分析法（Otsu's method）による自動しきい値処理。HALCON の ``binary_threshold``（Segment an image using binary thresholding.）に相当。 領域の太さ [px] の近似値 ``2 × 最大内接円半径``(``distance_transform_edt`` の最大値の 2 倍)。 画像の外は背景とみなす(縁に接する領域も、画像を広げたときと同じ太さ。全面の 60x80 は 60)。",
-        "en": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. Automatic thresholding using Otsu's method. Equivalent to HALCON's ``binary_threshold`` (Segment an image using binary thresholding.). An approximation of a region's thickness in pixels, ``2 × largest inscribed radius`` (twice the maximum of ``distance_transform_edt``). Outside the image is treated as background (a region touching the border also gets the same thickness as when the image is enlarged; a full 60x80 gives 60).",
-        "zh": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. 使用大津法（Otsu's method）进行的自动阈值处理。相当于 HALCON 的 ``binary_threshold``（Segment an image using binary thresholding.）。 区域粗细 [px] 的近似值 ``2 × 最大内切圆半径``（``distance_transform_edt`` 最大值的 2 倍）。图像外视为背景（接触边缘的区域也与扩大图像时的粗细相同。全满的 60x80 为 60）。",
-        "tw": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. 使用大津法（Otsu's method）進行的自動閾值處理。相當於 HALCON 的 ``binary_threshold``（Segment an image using binary thresholding.）。 區域粗細 [px] 的近似值 ``2 × 最大內切圓半徑``（``distance_transform_edt`` 最大值的 2 倍）。影像外視為背景（接觸邊緣的區域也與擴大影像時的粗細相同。全滿的 60x80 為 60）。",
-        "ko": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. 오츠 방법(Otsu's method)에 의한 자동 임계값 처리. HALCON의 ``binary_threshold``(Segment an image using binary thresholding.)에 해당한다. 영역 두께 [px] 의 근삿값 ``2 × 최대 내접원 반지름``(``distance_transform_edt`` 최댓값의 2 배). 영상 밖은 배경으로 간주한다(가장자리에 닿는 영역도 영상을 넓혔을 때와 같은 두께. 전면인 60x80은 60).",
-        "de": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. Automatische Schwellenwertbildung mittels Otsu-Verfahren (Otsu's method). Entspricht HALCONs ``binary_threshold`` (Segment an image using binary thresholding.). Eine Näherung der Dicke einer Region in Pixeln, ``2 × größter Inkreisradius`` (das Doppelte des Maximums von ``distance_transform_edt``). Das Bildäußere gilt als Hintergrund (auch eine Region, die den Rand berührt, hat dieselbe Dicke wie bei vergrößertem Bild; ein volles 60x80 ergibt 60).",
-        "hi": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. Otsu की discriminant analysis method (Otsu's method) से automatic thresholding। HALCON के ``binary_threshold`` (Segment an image using binary thresholding.) के समकक्ष है। Region की मोटाई का pixels में अनुमान, ``2 × सबसे बड़ी inscribed radius`` (``distance_transform_edt`` के अधिकतम का दोगुना)। Image के बाहर को background माना जाता है (किनारे को छूने वाले region की मोटाई भी वही होती है जो image को बड़ा करने पर होती; पूरा भरा 60x80 का मान 60 है)।"
+        "ja": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. 厚み計測 — 棒状部品の太さを、中に入る最大の円の直径(px)で測る。幅が奇数画素なら 1 px 大きい。1 px の差が問題にならないリブ幅・溶接ビード幅の検査に使う 大津の判別分析法（Otsu's method）による自動しきい値処理。HALCON の ``binary_threshold``（Segment an image using binary thresholding.）に相当。 領域の太さ [px] の近似値 ``2 × 最大内接円半径``(縦横 2 倍に 拡大した領域の ``distance_transform_edt`` の最大値)。軸に平行な帯では幅の画素数に一致する(奇数でも偶数でも)。 画像の外は背景とみなす(縁に接する領域も、画像を広げたときと同じ太さ。全面の 60x80 は 60)。",
+        "en": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. Automatic thresholding using Otsu's method. Equivalent to HALCON's ``binary_threshold`` (Segment an image using binary thresholding.). An approximation of a region's thickness in pixels, ``2 × largest inscribed radius`` (the maximum of ``distance_transform_edt`` on the region enlarged twice in both directions). For a strip parallel to an axis it equals the width in pixels, odd or even. Outside the image is treated as background (a region touching the border also gets the same thickness as when the image is enlarged; a full 60x80 gives 60).",
+        "zh": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. 使用大津法（Otsu's method）进行的自动阈值处理。相当于 HALCON 的 ``binary_threshold``（Segment an image using binary thresholding.）。 区域粗细 [px] 的近似值 ``2 × 最大内切圆半径``（把区域在横竖方向各放大 2 倍后 ``distance_transform_edt`` 的最大值）。与坐标轴平行的条带，结果等于宽度的像素数（奇数偶数都一样）。图像外视为背景（接触边缘的区域也与扩大图像时的粗细相同。全满的 60x80 为 60）。",
+        "tw": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. 使用大津法（Otsu's method）進行的自動閾值處理。相當於 HALCON 的 ``binary_threshold``（Segment an image using binary thresholding.）。 區域粗細 [px] 的近似值 ``2 × 最大內切圓半徑``（把區域在橫豎方向各放大 2 倍後 ``distance_transform_edt`` 的最大值）。與座標軸平行的條帶，結果等於寬度的像素數（奇數偶數都一樣）。影像外視為背景（接觸邊緣的區域也與擴大影像時的粗細相同。全滿的 60x80 為 60）。",
+        "ko": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. 오츠 방법(Otsu's method)에 의한 자동 임계값 처리. HALCON의 ``binary_threshold``(Segment an image using binary thresholding.)에 해당한다. 영역 두께 [px] 의 근삿값 ``2 × 최대 내접원 반지름``(영역을 가로세로 2 배로 확대한 뒤의 ``distance_transform_edt`` 최댓값). 축에 평행한 띠에서는 폭의 픽셀 수와 같다(홀수든 짝수든). 영상 밖은 배경으로 간주한다(가장자리에 닿는 영역도 영상을 넓혔을 때와 같은 두께. 전면인 60x80은 60).",
+        "de": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. Automatische Schwellenwertbildung mittels Otsu-Verfahren (Otsu's method). Entspricht HALCONs ``binary_threshold`` (Segment an image using binary thresholding.). Eine Näherung der Dicke einer Region in Pixeln, ``2 × größter Inkreisradius`` (das Maximum von ``distance_transform_edt`` auf der in beiden Richtungen verdoppelten Region). Bei einem achsparallelen Streifen ist es die Breite in Pixeln, ob gerade oder ungerade. Das Bildäußere gilt als Hintergrund (auch eine Region, die den Rand berührt, hat dieselbe Dicke wie bei vergrößertem Bild; ein volles 60x80 ergibt 60).",
+        "hi": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. Otsu की discriminant analysis method (Otsu's method) से automatic thresholding। HALCON के ``binary_threshold`` (Segment an image using binary thresholding.) के समकक्ष है। Region की मोटाई का pixels में अनुमान, ``2 × सबसे बड़ी inscribed radius`` (दोनों दिशाओं में दोगुने किए गए region पर ``distance_transform_edt`` का अधिकतम)। अक्ष के समांतर पट्टी में यह चौड़ाई के pixels के बराबर होता है (विषम हो या सम)। Image के बाहर को background माना जाता है (किनारे को छूने वाले region की मोटाई भी वही होती है जो image को बड़ा करने पर होती; पूरा भरा 60x80 का मान 60 है)।"
       }
     },
     {
@@ -1811,7 +1811,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 184
+        "line": 185
       },
       "when_ja": "形状検査 — 星形ブラケット・コネクタの腕の本数を細線化の端点数で数える",
       "index_text": {
@@ -1854,7 +1854,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 194
+        "line": 195
       },
       "when_ja": "前処理 — 二値画像の小さなゴミ・ほこりを除去してから、本物の部品だけを数える",
       "index_text": {
@@ -1897,7 +1897,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 201
+        "line": 202
       },
       "when_ja": "欠陥検査 — 明るい表面の黒い凹み・ピンホールをブラックトップハットで抽出し個数を数える",
       "index_text": {
@@ -1940,7 +1940,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 208
+        "line": 209
       },
       "when_ja": "欠陥検査 — 周辺減光のある背景から明るい粒子・はんだボールをトップハットで抽出し数える",
       "index_text": {
@@ -1978,7 +1978,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 218
+        "line": 219
       },
       "when_ja": "ブロブ計数 — LoG のスケール空間で明るい丸い点・細胞・ペレットを二値化なしで数える",
       "index_text": {
@@ -2016,7 +2016,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 224
+        "line": 225
       },
       "when_ja": "円検出 — ハフ変換で円形の穴を検出し、その個数を数える",
       "index_text": {
@@ -2054,7 +2054,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 231
+        "line": 232
       },
       "when_ja": "コーナー計数 — 四角い部品の角を検出して数え、角欠けを判定する",
       "index_text": {
@@ -2097,7 +2097,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 237
+        "line": 238
       },
       "when_ja": "エッジ位置計測 — 勾配の列方向投影プロファイルの最大から縦エッジの位置(px)を求める",
       "index_text": {
@@ -2140,7 +2140,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 244
+        "line": 245
       },
       "when_ja": "エッジ位置計測 — 1 行の濃度プロファイルを平滑化・微分し、立ち上がりエッジの位置を求める",
       "index_text": {
@@ -2178,7 +2178,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 254
+        "line": 255
       },
       "when_ja": "サブピクセルエッジ計測 — キャリパ(測定線)に沿ってエッジ位置をサブピクセル精度で求める",
       "index_text": {
@@ -2216,7 +2216,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 261
+        "line": 262
       },
       "when_ja": "エッジペア計数 — 測定線を横切る明るいバー・コネクタのピン・IC リードの本数を数える",
       "index_text": {
@@ -2254,7 +2254,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 267
+        "line": 268
       },
       "when_ja": "エッジ計数 — 測定線に沿ったサブピクセルのエッジ点を検出し、その数を数える",
       "index_text": {
@@ -2292,7 +2292,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 275
+        "line": 276
       },
       "when_ja": "サブピクセル面積計測 — 等濃度線の輪郭から円形部品の面積と重心を高精度に求める",
       "index_text": {
@@ -2330,7 +2330,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 283
+        "line": 284
       },
       "when_ja": "直径計測 — サブピクセル輪郭の最大距離として部品の直径(px)を測る",
       "index_text": {
@@ -2368,7 +2368,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 289
+        "line": 290
       },
       "when_ja": "半径計測 — サブピクセル輪郭に楕円を当てはめて半径を求め、長短径の差で楕円度も見る",
       "index_text": {
@@ -2416,7 +2416,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 297
+        "line": 298
       },
       "when_ja": "角度計測 — サブピクセルのエッジ点に直線を当てはめ、直線エッジの傾き角度を求める",
       "index_text": {
@@ -2454,7 +2454,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 304
+        "line": 305
       },
       "when_ja": "姿勢計測 — 棒状部品のサブピクセル輪郭の主成分から向き(角度)を求める",
       "index_text": {
@@ -2492,7 +2492,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 310
+        "line": 311
       },
       "when_ja": "向き計測 — 棒のサブピクセル輪郭に楕円を当て、長軸の角(画面上で反時計回り)/180 を読む",
       "index_text": {
@@ -2530,7 +2530,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 317
+        "line": 318
       },
       "when_ja": "向き計測 — 棒のサブピクセル輪郭の楕円パラメータ Phi(領域版 elliptic_axis と同じ向き)",
       "index_text": {
@@ -2573,7 +2573,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 324
+        "line": 325
       },
       "when_ja": "周長計測 — 平滑化してサブピクセルエッジ(1 画素幅・曲線に沿って並ぶ)を取り、輪郭長 = 2πr を測る",
       "index_text": {
@@ -2611,7 +2611,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 332
+        "line": 333
       },
       "when_ja": "傷検査 — リッジ検出の中心線モード(b>=0.75)で傷の中心線を取り、その長さ(px)を測る",
       "index_text": {
@@ -2649,7 +2649,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 343
+        "line": 344
       },
       "when_ja": "中心位置計測 — レーザースポット・基準マークの中心をサブピクセル(0.01 px 以下)で求める",
       "index_text": {
@@ -2687,7 +2687,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 353
+        "line": 354
       },
       "when_ja": "テンプレート照合(正規化相互相関) — 基準マークの位置とスコアを求め、位置決めに使う",
       "index_text": {
@@ -2725,7 +2725,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 361
+        "line": 362
       },
       "when_ja": "形状ベースマッチング — 回転した部品をテンプレートで探し、位置と回転角を求める",
       "index_text": {
@@ -2773,7 +2773,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 372
+        "line": 373
       },
       "when_ja": "色による抽出 — HSV の彩度で色付き部品を切り出し、同じ明るさの灰色の物と区別する",
       "index_text": {
@@ -2816,7 +2816,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 379
+        "line": 380
       },
       "when_ja": "色による抽出 — 青チャネルのしきい値で青い部品だけを選び、面積を求める",
       "index_text": {
@@ -2859,7 +2859,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 387
+        "line": 388
       },
       "when_ja": "画像回転 — 画像を指定角度回転し、部品の姿勢角が同じだけ変わることを確認",
       "index_text": {
@@ -2902,7 +2902,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 395
+        "line": 396
       },
       "when_ja": "画像拡大縮小 — 中心まわりにズームし、部品面積が倍率の 2 乗で変わることを確認",
       "index_text": {
@@ -2945,7 +2945,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 401
+        "line": 402
       },
       "when_ja": "画像反転 — 上下反転(鏡像)で逆さ取付けのカメラやミラー光学系の画像を直す",
       "index_text": {
@@ -2983,17 +2983,17 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 407
+        "line": 408
       },
       "when_ja": "リング半径計測 — 極座標展開した画像の半径方向プロファイルのピークからリングの半径を求める",
       "index_text": {
-        "ja": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. リング半径計測 — 極座標展開した画像の半径方向プロファイルのピークからリングの半径を求める 直交座標→極座標変換(``cv2.warpPolar``)。画像中心を極の中心、 ``min(H,W)/2`` を最大半径として、円環状の内容を横長の展開図に変換する。 未マッピングの画素は 0 埋め(``dst`` を事前ゼロクリアしてから、cv2 が返す 戻り値を読む ―― ``dst`` バッファ自体を読むと空になることがある実装上の 注意点がコードコメントに詳しい)。HALCON の ``polar_trans_image`` （Transform an image to polar coordinates）に相当。 画像を 1 方向へ潰した**射影プロファイル**を 1-D の signal にする ―― 版面解析の基本量。",
-        "en": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. A Cartesian-to-polar coordinate transform (``cv2.warpPolar``). Using the image center as the pole and ``min(H,W)/2`` as the maximum radius, it converts ring-shaped content into a wide, unrolled representation. Unmapped pixels are filled with 0 (``dst`` is zero-cleared beforehand, and the return value from cv2 is read -- an implementation note detailed in the code comments explains that reading the ``dst`` buffer itself can sometimes come back empty). Corresponds to HALCON's ``polar_trans_image`` (Transform an image to polar coordinates). Turns the **projection profile**, obtained by collapsing the image along 1 direction, into a 1-D signal — a basic quantity of page-layout analysis.",
-        "zh": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. 直角坐标→极坐标变换(``cv2.warpPolar``)。以图像中心为极点、``min(H,W)/2``为最大半径,将环状内容转换为横向展开图。未映射的像素以0填补(先将``dst``清零,再读取cv2的返回值——若直接读取``dst``缓冲区本身有时会是空的,这一实作上的注意事项在代码注释中有详细说明)。相当于HALCON的``polar_trans_image``(Transform an image to polar coordinates)。 把沿 1 个方向压缩图像得到的**投影轮廓**变成1-D signal —— 版面分析的基本量。",
-        "tw": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. 直角座標→極座標變換(``cv2.warpPolar``)。以影像中心為極點、``min(H,W)/2``為最大半徑,將環狀內容轉換為橫向展開圖。未對應的像素以0填補(先將``dst``清零,再讀取cv2的回傳值——若直接讀取``dst``緩衝區本身有時會是空的,這項實作上的注意事項在程式碼註解中有詳細說明)。相當於HALCON的``polar_trans_image``(Transform an image to polar coordinates)。 把沿 1 個方向壓縮影像得到的**投影輪廓**變成1-D signal —— 版面分析的基本量。",
-        "ko": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. 직교좌표→극좌표 변환(``cv2.warpPolar``). 이미지 중심을 극(pole)으로, ``min(H,W)/2``를 최대 반지름으로 하여, 고리 모양의 내용을 가로로 긴 전개도로 변환한다. 매핑되지 않은 화소는 0으로 채운다(``dst``를 미리 0으로 클리어한 뒤 cv2가 반환하는 값을 읽는다 —— ``dst`` 버퍼 자체를 읽으면 비어 있을 수 있다는 구현상의 주의점이 코드 주석에 자세히 설명되어 있다). HALCON의 ``polar_trans_image``(Transform an image to polar coordinates)에 해당한다. 영상을 1개 방향으로 눌러 얻은 **사영 프로파일**을 1-D signal로 만든다 — 판면 분석의 기본량.",
-        "de": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. Eine Transformation von kartesischen in Polarkoordinaten (``cv2.warpPolar``). Mit dem Bildmittelpunkt als Pol und ``min(H,W)/2`` als maximalem Radius wird ringförmiger Inhalt in eine breite, abgerollte Darstellung umgewandelt. Nicht zugeordnete Pixel werden mit 0 aufgefüllt (``dst`` wird vorab auf Null gesetzt, und der von cv2 zurückgegebene Wert wird gelesen -- ein Implementierungshinweis in den Codekommentaren erklärt ausführlich, dass das direkte Lesen des ``dst``-Puffers manchmal leer zurückkommen kann). Entspricht HALCONs ``polar_trans_image`` (Transform an image to polar coordinates). Macht aus dem **Projektionsprofil**, das durch Zusammendrücken des Bildes in 1 Richtung entsteht, ein 1-D-signal — eine Grundgröße der Seitenlayoutanalyse.",
-        "hi": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. Cartesian coordinates → polar coordinates transform (``cv2.warpPolar``)। Image के केंद्र को pole का केंद्र और ``min(H,W)/2`` को अधिकतम radius मानकर, गोल ring जैसी सामग्री को आड़े फैले हुए रूप में बदलता है। जिन pixels की mapping नहीं होती वे 0 से भरे जाते हैं (``dst`` को पहले शून्य करके, cv2 का return value पढ़ा जाता है ―― ``dst`` buffer को खुद पढ़ने पर वह खाली हो सकता है, implementation की यह सावधानी code comment में विस्तार से लिखी है)। HALCON के ``polar_trans_image`` (Transform an image to polar coordinates) के समकक्ष है। image को 1 direction में दबाकर बनी **projection profile** को 1-D signal बनाता है —— page-layout analysis की बुनियादी मात्रा।"
+        "ja": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. リング半径計測 — 極座標展開した画像の半径方向プロファイルのピークからリングの半径を求める 直交座標→極座標変換(``cv2.warpPolar``)。画像中心を極の中心、 ``min(H,W)/2`` を最大半径として、円環状の内容を展開する。 **出力の行 = 角度**(0〜2π を H 行、画面上で時計回り)、**列 = 半径**(0〜``min(H,W)/2`` を W 列) = OpenCV の並び。中心まわりの輪は**縦の帯**になる。HALCON は幅 = 角度・高さ = 半径 (半径は 1 行 1 画素)なので、並びを合わせるには転置する。 未マッピングの画素は 0 埋め(``dst`` を事前ゼロクリアしてから、cv2 が返す 戻り値を読む ―― ``dst`` バッファ自体を読むと空になることがある実装上の 注意点がコードコメントに詳しい)。HALCON の ``polar_trans_image`` （Transform an image to polar coordinates）に相当。 画像を 1 方向へ潰した**射影プロファイル**を 1-D の signal にする ―― 版面解析の基本量。",
+        "en": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. A Cartesian-to-polar coordinate transform (``cv2.warpPolar``). Using the image center as the pole and ``min(H,W)/2`` as the maximum radius, it unrolls ring-shaped content: the rows of the result are the angle (clockwise on the screen), the columns the radius. A ring round the centre becomes a vertical band; HALCON has the two axes the other way round. Unmapped pixels are filled with 0 (``dst`` is zero-cleared beforehand, and the return value from cv2 is read -- an implementation note detailed in the code comments explains that reading the ``dst`` buffer itself can sometimes come back empty). Corresponds to HALCON's ``polar_trans_image`` (Transform an image to polar coordinates). Turns the **projection profile**, obtained by collapsing the image along 1 direction, into a 1-D signal — a basic quantity of page-layout analysis.",
+        "zh": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. 直角坐标→极坐标变换(``cv2.warpPolar``)。以图像中心为极点、``min(H,W)/2``为最大半径,展开环状内容:输出的行 = 角度(画面上顺时针),列 = 半径。绕中心的圆环变成竖直的带;HALCON 的两轴正好相反。未映射的像素以0填补(先将``dst``清零,再读取cv2的返回值——若直接读取``dst``缓冲区本身有时会是空的,这一实作上的注意事项在代码注释中有详细说明)。相当于HALCON的``polar_trans_image``(Transform an image to polar coordinates)。 把沿 1 个方向压缩图像得到的**投影轮廓**变成1-D signal —— 版面分析的基本量。",
+        "tw": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. 直角座標→極座標變換(``cv2.warpPolar``)。以影像中心為極點、``min(H,W)/2``為最大半徑,展開環狀內容:輸出的列(row)= 角度(畫面上順時針),行(column)= 半徑。繞中心的圓環變成垂直的帶;HALCON 的兩軸正好相反。未對應的像素以0填補(先將``dst``清零,再讀取cv2的回傳值——若直接讀取``dst``緩衝區本身有時會是空的,這項實作上的注意事項在程式碼註解中有詳細說明)。相當於HALCON的``polar_trans_image``(Transform an image to polar coordinates)。 把沿 1 個方向壓縮影像得到的**投影輪廓**變成1-D signal —— 版面分析的基本量。",
+        "ko": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. 직교좌표→극좌표 변환(``cv2.warpPolar``). 이미지 중심을 극(pole)으로, ``min(H,W)/2``를 최대 반지름으로 하여, 고리 모양의 내용을 펼친다: 출력의 행 = 각도(화면에서 시계 방향), 열 = 반지름. 중심을 도는 고리는 세로 띠가 된다. HALCON은 두 축이 반대이다. 매핑되지 않은 화소는 0으로 채운다(``dst``를 미리 0으로 클리어한 뒤 cv2가 반환하는 값을 읽는다 —— ``dst`` 버퍼 자체를 읽으면 비어 있을 수 있다는 구현상의 주의점이 코드 주석에 자세히 설명되어 있다). HALCON의 ``polar_trans_image``(Transform an image to polar coordinates)에 해당한다. 영상을 1개 방향으로 눌러 얻은 **사영 프로파일**을 1-D signal로 만든다 — 판면 분석의 기본량.",
+        "de": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. Eine Transformation von kartesischen in Polarkoordinaten (``cv2.warpPolar``). Mit dem Bildmittelpunkt als Pol und ``min(H,W)/2`` als maximalem Radius wird ringförmiger Inhalt abgerollt: Die Zeilen des Ergebnisses sind der Winkel (auf dem Bildschirm im Uhrzeigersinn), die Spalten der Radius. Ein Ring um die Mitte wird zu einem senkrechten Band; bei HALCON sind die Achsen vertauscht. Nicht zugeordnete Pixel werden mit 0 aufgefüllt (``dst`` wird vorab auf Null gesetzt, und der von cv2 zurückgegebene Wert wird gelesen -- ein Implementierungshinweis in den Codekommentaren erklärt ausführlich, dass das direkte Lesen des ``dst``-Puffers manchmal leer zurückkommen kann). Entspricht HALCONs ``polar_trans_image`` (Transform an image to polar coordinates). Macht aus dem **Projektionsprofil**, das durch Zusammendrücken des Bildes in 1 Richtung entsteht, ein 1-D-signal — eine Grundgröße der Seitenlayoutanalyse.",
+        "hi": "Measure — ring radius by polar unwrapping measure measurement 2d Transformations polar_trans_image unwraps about the image centre (columns = radius 0..min(H,W)/2 over W columns, i.e. 2 columns per px here); averaging over the angle rows gives a radial profile whose peak column is 2·R (ring radius 20 / 30 px) — O-ring, bore, seal inspection. Cartesian coordinates → polar coordinates transform (``cv2.warpPolar``)। Image के केंद्र को pole का केंद्र और ``min(H,W)/2`` को अधिकतम radius मानकर, गोल ring जैसी सामग्री को खोलता है: परिणाम की rows = कोण (screen पर घड़ी की दिशा में), columns = radius। केंद्र के चारों ओर की ring एक खड़ी पट्टी बनती है; HALCON में दोनों axes उलटे हैं। जिन pixels की mapping नहीं होती वे 0 से भरे जाते हैं (``dst`` को पहले शून्य करके, cv2 का return value पढ़ा जाता है ―― ``dst`` buffer को खुद पढ़ने पर वह खाली हो सकता है, implementation की यह सावधानी code comment में विस्तार से लिखी है)। HALCON के ``polar_trans_image`` (Transform an image to polar coordinates) के समकक्ष है। image को 1 direction में दबाकर बनी **projection profile** को 1-D signal बनाता है —— page-layout analysis की बुनियादी मात्रा।"
       }
     },
     {
@@ -3026,7 +3026,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 416
+        "line": 417
       },
       "when_ja": "前処理(修復) — 白飛びした線状のキズ・欠損列をインペイントで埋め、正しい面積を測る",
       "index_text": {
@@ -3069,7 +3069,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 423
+        "line": 424
       },
       "when_ja": "ぼけ復元 — ピンぼけ画像を Richardson-Lucy 逆畳み込みで鮮明にしてから面積を測る",
       "index_text": {
@@ -3112,7 +3112,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 433
+        "line": 434
       },
       "when_ja": "周期ノイズ除去 — モアレ・電源ノイズの縞を FFT ローパスで消してから二値化・面積計測",
       "index_text": {
@@ -3160,7 +3160,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 443
+        "line": 444
       },
       "when_ja": "ピッチ計測 — 縞・織物・ローレットの周期を投影プロファイルのゼロ交差数から求める",
       "index_text": {
@@ -3198,7 +3198,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 451
+        "line": 452
       },
       "when_ja": "方向計測 — 構造テンソルで縞・ヘアライン加工の筋目の向き(角度)を求める",
       "index_text": {
@@ -3246,7 +3246,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 462
+        "line": 463
       },
       "when_ja": "傷検査 — ヘアライン金属の暗い傷をトップハットで浮かせ、最大の傷の長さ(px)を測る",
       "index_text": {
@@ -3294,7 +3294,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 469
+        "line": 470
       },
       "when_ja": "汚れ検査 — 織物の周期模様を FFT で除き、黒い汚れ・異物のしみを抽出して数える",
       "index_text": {
@@ -3332,7 +3332,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 478
+        "line": 479
       },
       "when_ja": "バーコード読取 — バイラテラルで印刷ノイズをならし、1 次元バーコードのバー本数を数える",
       "index_text": {
@@ -3370,7 +3370,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 485
+        "line": 486
       },
       "when_ja": "文字の二値化 — 陰影のある紙の黒い文字を平均−k·σ しきい値で抽出し、文字数を数える",
       "index_text": {
@@ -3422,7 +3422,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 495
+        "line": 496
       },
       "when_ja": "良品比較検査 — 良品の基準画像との差分をしきい値処理し、欠陥の個数を数える",
       "index_text": {
@@ -3469,7 +3469,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 506
+        "line": 507
       },
       "when_ja": "フラットフィールド補正 — 白基準画像で割って照明ムラ・周辺減光を除き、面積を測る",
       "index_text": {
@@ -3516,7 +3516,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 516
+        "line": 517
       },
       "when_ja": "背景差分 — 部品のない背景画像を差し引いて部品だけを残し、面積を求める",
       "index_text": {
@@ -3563,7 +3563,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 525
+        "line": 526
       },
       "when_ja": "欠け検査 — 基準形状(CAD)との領域差で欠け・欠損部分の面積(px²)を求める",
       "index_text": {
@@ -7464,13 +7464,13 @@
       },
       "when_ja": "公差解析 — レンズの曲率半径の公差がスポット径の劣化にどれだけ効くかを感度で順位付けする",
       "index_text": {
-        "ja": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical 公差解析 — レンズの曲率半径の公差がスポット径の劣化にどれだけ効くかを感度で順位付けする Build a validated sequential prescription (the ``table`` every other op consumes). Build validated tolerance rows, one independent manufacturing variable per row. Validate performance criteria and their optional ``min``/``max`` limits. Central differences, distribution-aware linear RSS, and inverse tolerances.",
-        "en": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical Build a validated sequential prescription (the ``table`` every other op consumes). Build validated tolerance rows, one independent manufacturing variable per row. Validate performance criteria and their optional ``min``/``max`` limits. Central differences, distribution-aware linear RSS, and inverse tolerances.",
-        "zh": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical 构建经过校验的逐面处方(其他所有算子消费的那个 ``table``)。 为每个独立制造变量建立并验证公差行 -> 字典。 验证性能准则及可选上下限 -> 字典。 计算中心差分、考虑分布的线性 RSS 和反向公差 -> 字典。",
-        "tw": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical 建構經過檢驗的逐面處方(其他所有運算子消費的那個 ``table``)。 為每個獨立製造變數建立並驗證公差列 -> 字典。 驗證性能準則及可選上下限 -> 字典。 計算中央差分、考慮分布的線性 RSS 與反向公差 -> 字典。",
-        "ko": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical 검증된 순차 렌즈 처방을 만듭니다(다른 모든 연산자가 먹는 ``table``). 독립 제조 변수마다 검증된 공차 행을 만든다 -> dict. 성능 기준과 선택적 상하한을 검증한다 -> dict. 중앙 차분, 분포를 반영한 선형 RSS와 역공차를 구한다 -> dict.",
-        "de": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical Baut eine validierte sequentielle Vorschrift (die ``table``, die jeder andere Operator konsumiert). Validierte Toleranzzeilen je unabhängiger Fertigungsvariable erstellen -> dict. Leistungskriterien und optionale Grenzwerte prüfen -> dict. Zentrale Differenzen, verteilungsabhängiges lineares RSS und inverse Toleranzen -> dict.",
-        "hi": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical validated sequential prescription बनाता है (वह ``table`` जिसे बाकी हर op लेता है)। हर स्वतंत्र निर्माण चर के लिए सत्यापित tolerance row बनाएँ -> dict। performance criteria और वैकल्पिक सीमाएँ जाँचें -> dict। central difference, distribution-aware linear RSS और inverse tolerance निकालें -> dict।"
+        "ja": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical 公差解析 — レンズの曲率半径の公差がスポット径の劣化にどれだけ効くかを感度で順位付けする Build a validated sequential prescription (the ``table`` every other op consumes). Build validated tolerance rows, one independent manufacturing variable per row. Validate performance criteria and their optional ``min``/``max`` limits. Central differences, distribution-aware RSS, and inverse tolerances.",
+        "en": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical Build a validated sequential prescription (the ``table`` every other op consumes). Build validated tolerance rows, one independent manufacturing variable per row. Validate performance criteria and their optional ``min``/``max`` limits. Central differences, distribution-aware RSS, and inverse tolerances.",
+        "zh": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical 构建经过校验的逐面处方(其他所有算子消费的那个 ``table``)。 为每个独立制造变量建立并验证公差行 -> 字典。 验证性能准则及可选上下限 -> 字典。 计算中心差分、考虑分布的 RSS 和反向公差 -> 字典。",
+        "tw": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical 建構經過檢驗的逐面處方(其他所有運算子消費的那個 ``table``)。 為每個獨立製造變數建立並驗證公差列 -> 字典。 驗證性能準則及可選上下限 -> 字典。 計算中央差分、考慮分布的 RSS 與反向公差 -> 字典。",
+        "ko": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical 검증된 순차 렌즈 처방을 만듭니다(다른 모든 연산자가 먹는 ``table``). 독립 제조 변수마다 검증된 공차 행을 만든다 -> dict. 성능 기준과 선택적 상하한을 검증한다 -> dict. 중앙 차분, 분포를 반영한 RSS와 역공차를 구한다 -> dict.",
+        "de": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical Baut eine validierte sequentielle Vorschrift (die ``table``, die jeder andere Operator konsumiert). Validierte Toleranzzeilen je unabhängiger Fertigungsvariable erstellen -> dict. Leistungskriterien und optionale Grenzwerte prüfen -> dict. Zentrale Differenzen, verteilungsabhängiges RSS und inverse Toleranzen -> dict.",
+        "hi": "Optics — tolerance sensitivity of a singlet (which radius drives the RMS spot) tolerance optics optics  lens tolerancing: a tolerance table (radius +-1 %), a criterion (RMS spot radius, mm) and the sensitivity analysis that ranks the tolerance drivers by their contribution to the RSS degradation; no closed form, the gate only checks the drivers exist and the nominal spot is physical validated sequential prescription बनाता है (वह ``table`` जिसे बाकी हर op लेता है)। हर स्वतंत्र निर्माण चर के लिए सत्यापित tolerance row बनाएँ -> dict। performance criteria और वैकल्पिक सीमाएँ जाँचें -> dict। central difference, distribution-aware RSS और inverse tolerance निकालें -> dict।"
       }
     },
     {
@@ -11693,9 +11693,9 @@
     },
     {
       "source": "docs/**/*.md",
-      "found": 4472,
+      "found": 4490,
       "included": 0,
-      "excluded": 4472,
+      "excluded": 4490,
       "reason": "Documentation contains prose and snippets, not a statically unambiguous inventory of MCP stages."
     }
   ]

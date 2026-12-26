@@ -8,7 +8,7 @@ gpu: なし
 examples: [shape2d_morph_descriptor_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # warp_piecewise_affine — SHAPE2D `morph` op
@@ -49,7 +49,7 @@ dst_pts を Delaunay 三角形分割し、各出力画素が属す三角形の�
 
 ## 型が繋がる次の op(`image2d` を入力に取れる)
 
-[warp_tps_image](warp_tps_image.md) · [blend](blend.md) · [morph](morph.md) · [morph_sequence](morph_sequence.md)
+[warp_tps_image](warp_tps_image.md) · [blend](blend.md) · [morph](morph.md) · [morph_sequence](morph_sequence.md) · [detect_shapes](../recognition/detect_shapes.md) · [annotate_shapes](../recognition/annotate_shapes.md)
 
 ## 同カテゴリ(`morph`)
 

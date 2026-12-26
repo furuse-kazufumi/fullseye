@@ -9,7 +9,7 @@ gpu: なし
 examples: [find_ops_by_meaning, gallery2d_segmentation, genspark_external_review]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # sk_canny — 2D `segmentation` op
@@ -39,7 +39,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 Canny エッジ検出(領域版)。ガウス平滑化 → 勾配計算 → 非極大抑制 → ヒステリシスしきい値、という古典的な多段パイプラインでエッジ画素を求め、真偽値の領域として返す。
 
-HALCON の `edges_image` に相当。実装は ``feature.canny(v, sigma=0.5+2.0*a)`` —— a は前段のガウス平滑化の σ を 0.5〜2.5 に振る(大きいほど細かいノイズ由来のエッジが消え、太い輪郭だけ残る)。b は未使用 —— ヒステリシスの低/高しきい値は skimage が画像から自動推定した値のまま(明示指定していない)。
+HALCON の `edges_image` に相当。実装は ``feature.canny(v, sigma=0.5+2.0*a)`` —— a は前段のガウス平滑化の σ を 0.5〜2.5 に振る(大きいほど細かいノイズ由来のエッジが消え、太い輪郭だけ残る)。b は未使用 —— ヒステリシスの低/高しきい値は skimage の既定値 0.1 / 0.2 に**固定**(画像からは推定しない)。低コントラストの画像では、はっきりした段差でもエッジが 1 画素も出ないことがある(σ=1.5 で高さ 0.1 の段差は 0 画素)。
 
 **何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 

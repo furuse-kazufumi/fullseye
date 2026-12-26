@@ -8,7 +8,7 @@ gpu: なし
 examples: [acoustic_condition_monitoring, poc_bearing_diagnosis]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # spectral_kurtosis — ACOUSTICS `bearing` op
@@ -37,7 +37,7 @@ The normalisation is chosen so the two reference cases are exact:
 Measured over 8192 samples at 16 kHz at the default window (64, 509 interior
 frames): white Gaussian noise gives a mean SK of **-0.0444** over the
 interior bins, against the estimator's own standard deviation
-``4/sqrt(509) = 0.1773``, so it is zero; and a 2 kHz tone gives **-1.0000**
+``noise_sigma`` = **0.1041** for one bin, so it is zero; and a 2 kHz tone gives **-1.0000**
 in its bin. Both reference cases land on their closed forms.
 
 **The answer is a band, and it depends on the window — measured, not
@@ -93,7 +93,7 @@ band handed to the consumer  value                  ``envelope_spectrum``
 ===========================  =====================  ==============================
 
 Returning is not the same as finding something, and this row is the honest
-case: ``max_kurtosis`` is **-0.2725** against ``noise_sigma`` **0.1001**, so
+case: ``max_kurtosis`` is **-0.2725** against ``noise_sigma`` **0.0588**, so
 there was never a band to find — an amplitude-modulated tone is stationary in
 every bin, which is exactly what a negative SK says. Demodulating the band
 anyway gives ``peak_freq`` **1.0000** Hz at ``band_fraction``
@@ -125,7 +125,9 @@ Returns a dict: ``freqs``, ``kurtosis``, ``max_kurtosis``, ``max_freq``,
 ``band_lo``, ``band_hi`` (the demodulation band, ready for
 :func:`envelope_spectrum`), ``n_frames``, ``win``, ``hop``, ``real_bins``,
 ``window_seconds``, ``bin_hz``, ``noise_sigma`` (the estimator's own standard
-deviation, ``4/sqrt(n_frames)`` — a peak below this is not a finding).
+deviation for one bin of Gaussian noise: about ``2/sqrt(n_frames)`` for many
+independent frames, raised for the overlap of the frames — a peak below this is not a finding, and the
+maximum over many bins of pure noise reaches a few times it).
 
 **Raises** ``ValueError``: everything :func:`stft` refuses, plus a signal too
 short for 8 frames at the chosen window.

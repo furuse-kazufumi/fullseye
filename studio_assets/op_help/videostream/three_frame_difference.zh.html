@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>Collins 三帧差分运动掩码,逐帧 → 0/1 <code style="color:#22d3bf">(T, H, W)</code>(<code style="color:#22d3bf">video</code>)。</p>
 <p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
-<p><code style="color:#22d3bf">(|f_t−f_{t−1}|&gt;T) AND (|f_{t−1}−f_{t−2}|&gt;T)</code>; zeros for the first two frames. Ghost-free compared with <code style="color:#22d3bf">frame_difference_causal</code>.</p>
+<p><code style="color:#22d3bf">(|f_t−f_{t−1}|&gt;T) AND (|f_t−f_{t−2}|&gt;T)</code>; zeros for the first two frames. Ghost-free compared with <code style="color:#22d3bf">frame_difference_causal</code>.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidevideostream:video_streaming">video_streaming 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>

@@ -13,6 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>对最大轮廓拟合椭圆(<code style="color:#22d3bf">cv2.fitEllipse</code>)所得的<b>主轴角 θ / 180</b>(θ 从列轴起<b>在屏幕上逆时针</b>测量,行向下,折叠到 [0, 180) 度)。与区域版 <code style="color:#22d3bf">orientation_region</code> 规约相同(乘以 180 即为度)。HALCON 的 <code style="color:#22d3bf">orientation_xld</code>(Calculate the orientation of contours or polygons.)以 -π..π 弧度返回同方向的角(用最远点确定朝向),这里是折叠到 180 度并归一化到 [0,1) 的版本。</p>
 <p>★直到 2026-11-03 一直原样使用 <code style="color:#22d3bf">cv2.fitEllipse</code> 的角,返回的是<b>短轴的、屏幕上顺时针的角</b>(= 90 - θ)(逆时针转 20 度的棒得到 0.389 = 70 度,只有 45 度碰巧一致)。</p>
+<p>拟合只使用<b>顶点</b>(不看边的中间)。不同的点少于 5 个的轮廓(例如只有 4 个角的矩形)无法确定椭圆,因此改由所围面积的矩求得。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>

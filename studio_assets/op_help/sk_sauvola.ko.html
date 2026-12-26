@@ -14,7 +14,7 @@
 <p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>Sauvola의 국소 적응 임계값법. 각 픽셀 주변의 국소 평균·표준편차로부터 국소적으로 임계값을 결정하는 방법으로, 조명 불균일이 있는 문서 이미지의 이진화(문자 추출)를 위해 설계되었다.</p>
-<p>HALCON의 <code style="color:#22d3bf">var_threshold</code>(Threshold an image by local mean and standard deviation analysis.)에 해당한다. 구현은 <code style="color:#22d3bf">v &gt; filters.threshold_sauvola(v, window_size=2*int(a*6)+3)</code> —— a는 국소 창의 크기를 3~15(홀수)로 바꾼다(작을수록 조명 불균일에 강하지만 계산이 세밀해져 잡음에도 민감하다). b는 사용하지 않는다. k, r 파라미터는 skimage의 기본값 그대로.</p>
+<p>HALCON의 <code style="color:#22d3bf">var_threshold</code>(Threshold an image by local mean and standard deviation analysis.)에 해당한다. 구현은 <code style="color:#22d3bf">v &gt; filters.threshold_sauvola(v, window_size=2*int(a*6)+3, r=0.5)</code> —— a는 국소 창의 크기를 3~15(홀수)로 바꾼다(작을수록 조명 불균일에 강하지만 계산이 세밀해져 잡음에도 민감하다). b는 사용하지 않는다. k는 skimage의 기본값 0.2 그대로. R은 계조 폭의 절반(0.5, 8 bit의 128에 해당) —— skimage의 기본은 float를 -1~1로 보아 1.0이 된다.</p>
 <p><b>가장자리 처리</b>: 가장자리 화소를 중복하지 않고 접는다 (d c b | a b c d, OpenCV의 <code style="color:#22d3bf">BORDER_REFLECT_101</code>)(실측. <code style="color:#22d3bf">tools/impl2/border_probe.py</code>).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 패밀리 가이드</a></p>

@@ -8,7 +8,7 @@ gpu: なし
 examples: [hull_bounds, mesh_props, minimal_surfaces]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # mesh_volume — 3D `mesh_process` op
@@ -43,7 +43,7 @@ Raises:
 
 **限界(honest)**: 発散定理は**閉じた曲面でのみ**成り立つ。開いたメッシュ
 (穴のあるスキャン)に対しても数値は返るが、それは「穴を原点へ向かって
-塞いだ立体の体積」であって、欲しい量ではない。閉じているかどうかは
+塞いだ立体の体積」であって、欲しい量ではない(``UserWarning`` で知らせる)。閉じているかどうかは
 :func:`boundary_vertices` が空か、``mesh_edge_stats`` の ``boundary_edges`` が
 0 かで**先に確かめること**。自己交差があるメッシュでは重なった領域が
 符号つきで二重に数えられる(これも定理どおりの挙動で、検出はしない)。

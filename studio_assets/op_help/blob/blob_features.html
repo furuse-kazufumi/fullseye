@@ -1,16 +1,21 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">blob_features — BLOB <code style="color:#22d3bf">measure</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">labels2d</code> → <code style="color:#22d3bf">table</code></p>
-<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.blob_features(labels: &#x27;Any&#x27;, spacing: &#x27;float&#x27; = 1.0) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import blob2d; blob2d.blob_features(labels: &#x27;Any&#x27;, spacing: &#x27;float&#x27; = 1.0) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opsblob.get(&quot;blob_features&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.blob_features(labels: &#x27;Any&#x27;, spacing: &#x27;float&#x27; = 1.0, only: &#x27;Any&#x27; = None) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import blob2d; blob2d.blob_features(labels: &#x27;Any&#x27;, spacing: &#x27;float&#x27; = 1.0, only: &#x27;Any&#x27; = None) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opsblob.get(&quot;blob_features&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>物体ごとの形の特徴量を、<b>鍵ごとに 1 本の配列</b>で返す。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
 <p>labels : array_like</p>
-<p><code style="color:#22d3bf">blob_label</code> の出力(整数、背景 0)。</p>
+<p><code style="color:#22d3bf">blob_label</code> の出力(整数、背景 0)。重なる領域は、同じ大きさの 2-D マスクのリスト・</p>
+<p><code style="color:#22d3bf">(N, H, W)</code> の bool 配列・<code style="color:#22d3bf">realrun.RunFamily</code> で渡す。領域ごとに自分の全画素で測り、</p>
+<p>番号はリストの順(1 起点)。画素の無い領域は行にしない。</p>
 <p>spacing : float</p>
 <p>画素 1 個の大きさ[単位/px]。長さにこれを、面積にその 2 乗を掛ける。</p>
 <p><b>既定 1.0 = 画素のまま</b>。</p>
+<p>only : int or array_like, optional</p>
+<p>この番号の物体だけを測る。<code style="color:#22d3bf">blob_select_at</code> / <code style="color:#22d3bf">region_select_at</code> の <code style="color:#22d3bf">chosen</code> をそのまま渡せる。番号は元のままで、</p>
+<p>行は番号の順。空の列なら 0 行。画像に無い番号は <code style="color:#22d3bf">ValueError</code>。省くと全部。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>dict</p>
 <p><code style="color:#22d3bf">n</code>(物体数 = 実際に在るラベルの数)、<code style="color:#22d3bf">spacing</code>、<code style="color:#22d3bf">units</code>(項目 → 単位の対応)と、</p>
@@ -36,6 +41,7 @@
 <p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
 <p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_am_thermal_to_ct">poc_am_thermal_to_ct</a> — <code style="color:#22d3bf">py -3.11 examples/poc_am_thermal_to_ct.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_bone_trabecular_thickness">poc_bone_trabecular_thickness</a> — <code style="color:#22d3bf">py -3.11 examples/poc_bone_trabecular_thickness.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_bump_coplanarity">poc_bump_coplanarity</a> — <code style="color:#22d3bf">py -3.11 examples/poc_bump_coplanarity.py</code></p>

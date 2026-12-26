@@ -1229,7 +1229,7 @@ li, p, code { overflow-wrap: anywhere; }
 </div>
 </div>
 
-[PoC के अलावा 191 usage examples की सूची](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
+[PoC के अलावा 194 usage examples की सूची](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
 
 ## चित्रों का लाइसेंस (share-alike)
 

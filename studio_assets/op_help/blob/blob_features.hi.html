@@ -1,16 +1,21 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">blob_features — BLOB <code style="color:#22d3bf">measure</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">labels2d</code> → <code style="color:#22d3bf">table</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.blob_features(labels: &#x27;Any&#x27;, spacing: &#x27;float&#x27; = 1.0) -&gt; &#x27;dict&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import blob2d; blob2d.blob_features(labels: &#x27;Any&#x27;, spacing: &#x27;float&#x27; = 1.0) -&gt; &#x27;dict&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">opsblob.get(&quot;blob_features&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.blob_features(labels: &#x27;Any&#x27;, spacing: &#x27;float&#x27; = 1.0, only: &#x27;Any&#x27; = None) -&gt; &#x27;dict&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import blob2d; blob2d.blob_features(labels: &#x27;Any&#x27;, spacing: &#x27;float&#x27; = 1.0, only: &#x27;Any&#x27; = None) -&gt; &#x27;dict&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">opsblob.get(&quot;blob_features&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>हर object के shape feature <b>हर key के लिए 1 array</b> के रूप में लौटाता है।</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
 <p>labels : array_like</p>
 <p><code style="color:#22d3bf">blob_label</code> का output (integer, background 0)।</p>
+<p>एक-दूसरे पर चढ़े regions को समान आकार के 2-D masks की list, <code style="color:#22d3bf">(N, H, W)</code> bool array या <code style="color:#22d3bf">realrun.RunFamily</code> के रूप में दें।</p>
+<p>हर region अपने सभी pixels से मापा जाता है; उसका क्रमांक list में उसका स्थान (1 से) है। बिना pixel वाले region की पंक्ति नहीं बनती।</p>
 <p>spacing : float</p>
 <p>1 pixel का आकार [इकाई/px]। लंबाई को इससे, क्षेत्रफल को इसकी 2 घात से गुणा किया जाता है।</p>
 <p><b>default 1.0 = pixel में ही</b> ।</p>
+<p>only : int or array_like, optional</p>
+<p>केवल इन क्रमांकों की वस्तुएँ मापें। <code style="color:#22d3bf">blob_select_at</code> / <code style="color:#22d3bf">region_select_at</code> का <code style="color:#22d3bf">chosen</code> सीधे दिया जा सकता है। क्रमांक वही रहते हैं और</p>
+<p>पंक्तियाँ क्रमांक के क्रम में होती हैं। खाली list से 0 पंक्तियाँ; image में न होने वाला क्रमांक <code style="color:#22d3bf">ValueError</code> देता है। न देने पर सभी।</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>dict</p>
 <p><code style="color:#22d3bf">n</code> (वस्तुओं की संख्या = वास्तव में मौजूद labels की संख्या), <code style="color:#22d3bf">spacing</code>, <code style="color:#22d3bf">units</code> (item → इकाई का मेल), और</p>
@@ -36,6 +41,7 @@
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
 <p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_am_thermal_to_ct">poc_am_thermal_to_ct</a> — <code style="color:#22d3bf">py -3.11 examples/poc_am_thermal_to_ct.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_bone_trabecular_thickness">poc_bone_trabecular_thickness</a> — <code style="color:#22d3bf">py -3.11 examples/poc_bone_trabecular_thickness.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_bump_coplanarity">poc_bump_coplanarity</a> — <code style="color:#22d3bf">py -3.11 examples/poc_bump_coplanarity.py</code></p>

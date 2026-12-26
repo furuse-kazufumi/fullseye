@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "generated_by": "tools/mcp_isolated_probe.py",
- "generated_date": "2026-12-24",
+ "generated_date": "2026-12-27",
  "numpy_version": "2.4.6",
  "limits": {
   "verify_time_s": 5.0,
@@ -18,19 +18,19 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1543,
-  "refused": 1125,
+  "allowed": 1561,
+  "refused": 1122,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
-   "io_parameter": 164,
-   "mcp_pipeline_failed": 1,
-   "memory_limit": 2,
-   "no_sample_input": 26,
+   "io_parameter": 166,
+   "mcp_pipeline_failed": 2,
+   "memory_limit": 7,
+   "no_sample_input": 20,
    "nonfinite_output": 18,
    "output_type_differs_from_declared": 8,
-   "sample_run_failed": 864,
-   "time_limit": 8,
+   "sample_run_failed": 860,
+   "time_limit": 7,
    "unsupported_value": 16
   }
  },
@@ -1447,6 +1447,61 @@
       "op": "angle_defect",
       "inputs": [
        "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "angle_wrap": {
+   "ledger": [
+    "opsmath",
+    "OPSMATH"
+   ],
+   "key": "angle_wrap",
+   "data": [
+    {
+     "name": "angle",
+     "sort": "signal",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "ref",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0,
+     "doc": "float or array_like"
+    },
+    {
+     "name": "period",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "float, optional"
+    },
+    {
+     "name": "unit",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "deg",
+     "choices": [
+      "deg",
+      "rad"
+     ],
+     "doc": "str"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "angle_wrap",
+      "inputs": [
+       "have:signal"
       ]
      }
     ]
@@ -4013,11 +4068,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -4461,6 +4516,14 @@
      "unit": null,
      "default": 1.0,
      "doc": "float"
+    },
+    {
+     "name": "only",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "int or array_like, optional"
     }
    ],
    "example": {
@@ -4634,6 +4697,148 @@
       ],
       "params": {
        "h": 1.0
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "blob_select_at": {
+   "ledger": [
+    "opsblob",
+    "OPSBLOB"
+   ],
+   "key": "blob_select_at",
+   "data": [
+    {
+     "name": "labels",
+     "sort": "labels2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "x",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "y",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "row",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "col",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "tol",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0,
+     "doc": "float"
+    },
+    {
+     "name": "pick",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "smallest",
+     "doc": "str or int"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "blob_label",
+      "inputs": [
+       "have:region"
+      ]
+     },
+     {
+      "op": "blob_select_at",
+      "inputs": [
+       "stage:1"
+      ],
+      "params": {
+       "x": 10.0,
+       "y": 10.0
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "blob_select_in": {
+   "ledger": [
+    "opsblob",
+    "OPSBLOB"
+   ],
+   "key": "blob_select_in",
+   "data": [
+    {
+     "name": "labels",
+     "sort": "labels2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "area",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "array_like"
+    },
+    {
+     "name": "how",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "inside",
+     "choices": [
+      "inside",
+      "touch"
+     ],
+     "doc": "str"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "blob_label",
+      "inputs": [
+       "have:region"
+      ]
+     },
+     {
+      "op": "blob_select_in",
+      "inputs": [
+       "stage:1"
+      ],
+      "params": {
+       "area": [
+        0.0,
+        0.0,
+        40.0,
+        40.0
+       ]
       }
      }
     ]
@@ -5476,10 +5681,13 @@
    "example": {
     "stages": [
      {
-      "op": "convex_hull",
+      "op": "alpha_shape_mesh",
       "inputs": [
        "have:points"
-      ]
+      ],
+      "params": {
+       "alpha": 1.0
+      }
      },
      {
       "op": "cad_visible_faces",
@@ -5958,11 +6166,11 @@
       }
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -8059,11 +8267,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -8131,11 +8339,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -8644,11 +8852,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -8669,16 +8877,35 @@
       ]
      },
      {
-      "op": "incline_slip_angle",
+      "op": "mu_from_stop_distance",
       "params": {
-       "mu": 1.0
+       "v0": 1.0,
+       "distance": 1.0
       }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:5"
+      ]
+     },
+     {
+      "op": "mor_from_beta",
+      "inputs": [
+       "stage:6"
+      ]
+     },
+     {
+      "op": "beta_from_mor",
+      "inputs": [
+       "stage:7"
+      ]
      },
      {
       "op": "combined_modulus",
       "inputs": [
        "stage:4",
-       "stage:5"
+       "stage:8"
       ]
      }
     ]
@@ -8736,11 +8963,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -8761,9 +8988,10 @@
       ]
      },
      {
-      "op": "incline_slip_angle",
+      "op": "mu_from_stop_distance",
       "params": {
-       "mu": 1.0
+       "v0": 1.0,
+       "distance": 1.0
       }
      },
      {
@@ -9172,11 +9400,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -9197,11 +9425,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -9229,11 +9457,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -9333,15 +9561,66 @@
    "example": {
     "stages": [
      {
-      "op": "incline_slip_angle",
+      "op": "mu_from_stop_distance",
       "params": {
-       "mu": 1.0
+       "v0": 1.0,
+       "distance": 1.0
       }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:1"
+      ]
+     },
+     {
+      "op": "mor_from_beta",
+      "inputs": [
+       "stage:2"
+      ]
+     },
+     {
+      "op": "beta_from_mor",
+      "inputs": [
+       "stage:3"
+      ]
+     },
+     {
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:5"
+      ]
+     },
+     {
+      "op": "mor_from_beta",
+      "inputs": [
+       "stage:6"
+      ]
+     },
+     {
+      "op": "beta_from_mor",
+      "inputs": [
+       "stage:7"
+      ]
+     },
+     {
+      "op": "heap_mass",
+      "inputs": [
+       "stage:4",
+       "stage:8"
+      ]
      },
      {
       "op": "container_synth",
       "inputs": [
-       "stage:1"
+       "stage:9"
       ]
      }
     ]
@@ -12518,11 +12797,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -12543,11 +12822,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -12613,11 +12892,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -12638,11 +12917,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -12663,11 +12942,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -15504,6 +15783,87 @@
    },
    "array_params": []
   },
+  "detect_shapes": {
+   "ledger": [
+    "opsshape2d",
+    "OPSSHAPE2D"
+   ],
+   "key": "detect_shapes",
+   "data": [
+    {
+     "name": "img",
+     "sort": "image2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "units_per_pixel",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "unit",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "mm"
+    },
+    {
+     "name": "tol_px",
+     "kind": "number",
+     "required": false,
+     "unit": "px",
+     "default": 0.5,
+     "doc": "形からのずれの許容差 [px]。これに収まる、いちばん単純な形を採る。関係の許容差にも使う。"
+    },
+    {
+     "name": "min_size_px",
+     "kind": "number",
+     "required": false,
+     "unit": "px",
+     "default": 10.0,
+     "doc": "これより小さい閉じた形と、この 2 倍より短い直線・円弧は表に入れない。"
+    },
+    {
+     "name": "min_contrast",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.1,
+     "doc": "端の明暗の差の下限(画像の明暗の幅(軽くならした画像の 0.5–99.5 %)に対する割合)。"
+    },
+    {
+     "name": "sigma",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "端を探すガウス微分の σ [px](0.5–10)。None なら 1.2 で、雑音の標準偏差が明暗の幅の 1/4 を超える時だけ、"
+    },
+    {
+     "name": "max_shapes",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 200,
+     "doc": "表に入れる数の上限(大きい順)。入れなかった数は ``dropped`` に書く。"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "detect_shapes",
+      "inputs": [
+       "have:image"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "diabolo_camera": {
    "ledger": [
     "opsdrive",
@@ -15749,11 +16109,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -15774,11 +16134,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -16675,11 +17035,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -16700,11 +17060,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -17846,11 +18206,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -17871,11 +18231,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -17896,11 +18256,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -20523,7 +20883,7 @@
      "name": "attenuation_db_per_m",
      "kind": "number",
      "required": false,
-     "unit": null,
+     "unit": "dB/m",
      "default": 0.3
     },
     {
@@ -22547,11 +22907,11 @@
       "op": "fivebar_link"
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -23472,7 +23832,7 @@
      "name": "slope_hz_per_s",
      "kind": "number",
      "required": false,
-     "unit": "s",
+     "unit": "Hz/s",
      "default": 20000000000000.0
     },
     {
@@ -23560,7 +23920,7 @@
      "name": "slope_hz_per_s",
      "kind": "number",
      "required": false,
-     "unit": "s",
+     "unit": "Hz/s",
      "default": 20000000000000.0
     },
     {
@@ -23956,11 +24316,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -28731,11 +29091,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -28756,11 +29116,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -28785,6 +29145,165 @@
       "inputs": [
        "stage:4",
        "stage:8"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "heap_synth_cone": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "heap_synth_cone",
+   "data": [
+    {
+     "name": "phi_deg",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "radius_px",
+     "sort": "scalar",
+     "literal": true
+    }
+   ],
+   "params": [
+    {
+     "name": "pitch",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.001
+    },
+    {
+     "name": "toe_round_px",
+     "kind": "number",
+     "required": false,
+     "unit": "px",
+     "default": 0.0
+    },
+    {
+     "name": "apex_blunt_px",
+     "kind": "number",
+     "required": false,
+     "unit": "px",
+     "default": 0.0
+    },
+    {
+     "name": "ground_tilt_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": 0.0
+    },
+    {
+     "name": "margin_px",
+     "kind": "int",
+     "required": false,
+     "unit": "px",
+     "default": 12
+    },
+    {
+     "name": "supersample",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 8
+    },
+    {
+     "name": "noise",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "seed",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:1"
+      ]
+     },
+     {
+      "op": "mor_from_beta",
+      "inputs": [
+       "stage:2"
+      ]
+     },
+     {
+      "op": "beta_from_mor",
+      "inputs": [
+       "stage:3"
+      ]
+     },
+     {
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:5"
+      ]
+     },
+     {
+      "op": "mor_from_beta",
+      "inputs": [
+       "stage:6"
+      ]
+     },
+     {
+      "op": "beta_from_mor",
+      "inputs": [
+       "stage:7"
+      ]
+     },
+     {
+      "op": "heap_mass",
+      "inputs": [
+       "stage:4",
+       "stage:8"
+      ]
+     },
+     {
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:10"
+      ]
+     },
+     {
+      "op": "heap_synth_cone",
+      "inputs": [
+       "stage:9",
+       "stage:11"
       ]
      }
     ]
@@ -28821,11 +29340,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -28846,11 +29365,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -28911,11 +29430,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -28936,11 +29455,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -29005,11 +29524,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -29030,49 +29549,56 @@
       ]
      },
      {
-      "op": "incline_slip_angle",
+      "op": "mu_from_stop_distance",
       "params": {
-       "mu": 1.0
+       "v0": 1.0,
+       "distance": 1.0
       }
-     },
-     {
-      "op": "combined_modulus",
-      "inputs": [
-       "stage:4",
-       "stage:5"
-      ]
-     },
-     {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
      },
      {
       "op": "hill_hold_brake_min",
       "inputs": [
-       "stage:7"
+       "stage:5"
       ]
      },
      {
       "op": "mor_from_beta",
       "inputs": [
-       "stage:8"
+       "stage:6"
       ]
      },
      {
       "op": "beta_from_mor",
       "inputs": [
-       "stage:9"
+       "stage:7"
+      ]
+     },
+     {
+      "op": "combined_modulus",
+      "inputs": [
+       "stage:4",
+       "stage:8"
+      ]
+     },
+     {
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:10"
       ]
      },
      {
       "op": "hertz_pressure",
       "inputs": [
        "have:matrix",
-       "stage:6",
-       "stage:10"
+       "stage:9",
+       "stage:11"
       ]
      }
     ]
@@ -29311,16 +29837,115 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
       "inputs": [
        "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "hill_start_rollback": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "hill_start_rollback",
+   "data": [
+    {
+     "name": "theta",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "tau",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "a_drive",
+     "sort": "scalar",
+     "literal": true
+    }
+   ],
+   "params": [
+    {
+     "name": "c_rr",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.012
+    },
+    {
+     "name": "a_creep",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "g",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 9.80665
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:1"
+      ]
+     },
+     {
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:3"
+      ]
+     },
+     {
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:5"
+      ]
+     },
+     {
+      "op": "hill_start_rollback",
+      "inputs": [
+       "stage:2",
+       "stage:4",
+       "stage:6"
       ]
      }
     ]
@@ -29515,11 +30140,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -29540,11 +30165,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -31979,6 +32604,50 @@
    },
    "array_params": []
   },
+  "iqft2": {
+   "ledger": [
+    "opsquat",
+    "OPSQUAT"
+   ],
+   "key": "iqft2",
+   "data": [
+    {
+     "name": "spectrum",
+     "sort": "qimage",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "side",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "mu",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "iqft2",
+      "inputs": [
+       "have:qimage"
+      ],
+      "params": {
+       "side": "left"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "irradiance_map": {
    "ledger": [
     "opsoptics",
@@ -34110,34 +34779,15 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
-     },
-     {
-      "op": "hill_hold_brake_min",
-      "inputs": [
-       "stage:1"
-      ]
-     },
-     {
-      "op": "mor_from_beta",
-      "inputs": [
-       "stage:2"
-      ]
-     },
-     {
-      "op": "beta_from_mor",
-      "inputs": [
-       "stage:3"
-      ]
+      "op": "pendulum_period",
+      "params": {
+       "L": 1.0
+      }
      },
      {
       "op": "largedef_c1_coefficient",
       "inputs": [
-       "stage:4"
+       "stage:1"
       ]
      }
     ]
@@ -36952,7 +37602,7 @@
      "name": "samples_per_px",
      "kind": "number",
      "required": false,
-     "unit": "px",
+     "unit": "1/px",
      "default": 4.0
     },
     {
@@ -37068,11 +37718,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -37522,6 +38172,102 @@
       "op": "mandelbrot_interior",
       "inputs": [
        "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "marker_detect": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "marker_detect",
+   "data": [
+    {
+     "name": "m",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "dark",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "r_px",
+     "sort": "scalar",
+     "literal": true
+    }
+   ],
+   "params": [
+    {
+     "name": "binary",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:1"
+      ]
+     },
+     {
+      "op": "mor_from_beta",
+      "inputs": [
+       "stage:2"
+      ]
+     },
+     {
+      "op": "beta_from_mor",
+      "inputs": [
+       "stage:3"
+      ]
+     },
+     {
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:5"
+      ]
+     },
+     {
+      "op": "mor_from_beta",
+      "inputs": [
+       "stage:6"
+      ]
+     },
+     {
+      "op": "beta_from_mor",
+      "inputs": [
+       "stage:7"
+      ]
+     },
+     {
+      "op": "marker_detect",
+      "inputs": [
+       "have:image",
+       "stage:4",
+       "stage:8"
       ]
      }
     ]
@@ -39930,11 +40676,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -39955,22 +40701,41 @@
       ]
      },
      {
-      "op": "incline_slip_angle",
+      "op": "mu_from_stop_distance",
       "params": {
-       "mu": 1.0
+       "v0": 1.0,
+       "distance": 1.0
       }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:5"
+      ]
+     },
+     {
+      "op": "mor_from_beta",
+      "inputs": [
+       "stage:6"
+      ]
+     },
+     {
+      "op": "beta_from_mor",
+      "inputs": [
+       "stage:7"
+      ]
      },
      {
       "op": "combined_modulus",
       "inputs": [
        "stage:4",
-       "stage:5"
+       "stage:8"
       ]
      },
      {
       "op": "membrane_lights",
       "inputs": [
-       "stage:6"
+       "stage:9"
       ]
      }
     ]
@@ -40066,38 +40831,6 @@
       "op": "mesh_euler_characteristic",
       "inputs": [
        "stage:1"
-      ]
-     }
-    ]
-   },
-   "array_params": []
-  },
-  "mesh_signed_volume": {
-   "ledger": [
-    "opsdrive",
-    "OPSDRIVE"
-   ],
-   "key": "mesh_signed_volume",
-   "data": [
-    {
-     "name": "V",
-     "sort": "points",
-     "literal": false
-    },
-    {
-     "name": "F",
-     "sort": "matrix",
-     "literal": false
-    }
-   ],
-   "params": [],
-   "example": {
-    "stages": [
-     {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
       ]
      }
     ]
@@ -41718,11 +42451,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -47150,11 +47883,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -51673,6 +52406,65 @@
    },
    "array_params": []
   },
+  "points_in_polygon": {
+   "ledger": [
+    "opsmath",
+    "OPSMATH"
+   ],
+   "key": "points_in_polygon",
+   "data": [
+    {
+     "name": "points_xy",
+     "sort": "pairs",
+     "literal": false
+    },
+    {
+     "name": "polygon_xy",
+     "sort": "pairs",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "rule",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "evenodd",
+     "choices": [
+      "evenodd",
+      "winding"
+     ],
+     "doc": "str"
+    },
+    {
+     "name": "tol",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0,
+     "doc": "float"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "phyllotaxis_pattern"
+     },
+     {
+      "op": "phyllotaxis_pattern"
+     },
+     {
+      "op": "points_in_polygon",
+      "inputs": [
+       "stage:1",
+       "stage:2"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "points_lepetit": {
    "ledger": [
     "opsmv",
@@ -52556,11 +53348,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -52581,23 +53373,209 @@
       ]
      },
      {
-      "op": "incline_slip_angle",
+      "op": "mu_from_stop_distance",
       "params": {
-       "mu": 1.0
+       "v0": 1.0,
+       "distance": 1.0
       }
      },
      {
-      "op": "combined_modulus",
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:5"
+      ]
+     },
+     {
+      "op": "mor_from_beta",
+      "inputs": [
+       "stage:6"
+      ]
+     },
+     {
+      "op": "beta_from_mor",
+      "inputs": [
+       "stage:7"
+      ]
+     },
+     {
+      "op": "heap_mass",
       "inputs": [
        "stage:4",
-       "stage:5"
+       "stage:8"
+      ]
+     },
+     {
+      "op": "heap_volume_heightmap",
+      "inputs": [
+       "have:image",
+       "stage:9"
       ]
      },
      {
       "op": "polygon_peg",
       "inputs": [
-       "stage:6"
+       "stage:10"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "polygon_select_at": {
+   "ledger": [
+    "opsmath",
+    "OPSMATH"
+   ],
+   "key": "polygon_select_at",
+   "data": [
+    {
+     "name": "polygons_xy",
+     "sort": "pairs",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "x",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "y",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "row",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "col",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "tol",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0,
+     "doc": "float"
+    },
+    {
+     "name": "rule",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "evenodd",
+     "choices": [
+      "evenodd",
+      "winding"
+     ],
+     "doc": "str"
+    },
+    {
+     "name": "pick",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "smallest",
+     "doc": "str or int"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "dynsys_bifurcation_map"
+     },
+     {
+      "op": "polygon_select_at",
+      "inputs": [
+       "stage:1"
+      ],
+      "params": {
+       "x": 1.0,
+       "y": 1.0
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "polygon_select_in": {
+   "ledger": [
+    "opsmath",
+    "OPSMATH"
+   ],
+   "key": "polygon_select_in",
+   "data": [
+    {
+     "name": "polygons_xy",
+     "sort": "pairs",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "area",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "array_like"
+    },
+    {
+     "name": "how",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "inside",
+     "choices": [
+      "inside",
+      "touch"
+     ],
+     "doc": "str"
+    },
+    {
+     "name": "rule",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "evenodd",
+     "choices": [
+      "evenodd",
+      "winding"
+     ],
+     "doc": "str"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "dynsys_bifurcation_map"
+     },
+     {
+      "op": "polygon_select_in",
+      "inputs": [
+       "stage:1"
+      ],
+      "params": {
+       "area": [
+        -10.0,
+        -10.0,
+        100.0,
+        100.0
+       ]
+      }
      }
     ]
    },
@@ -52903,11 +53881,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -52928,11 +53906,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -53104,11 +54082,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -53230,11 +54208,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -53255,11 +54233,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -53280,11 +54258,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -53365,11 +54343,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -53390,11 +54368,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -53415,11 +54393,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -54210,21 +55188,30 @@
    "example": {
     "stages": [
      {
-      "op": "principal_curvatures",
-      "inputs": [
-       "have:points"
-      ]
+      "op": "profile_synth_naca4"
      },
      {
-      "op": "curvature_to_shape_index",
+      "op": "profile_perturb",
       "inputs": [
        "stage:1"
       ]
      },
      {
-      "op": "profile_sides",
+      "op": "profile_normalise",
       "inputs": [
        "stage:2"
+      ]
+     },
+     {
+      "op": "profile_resample",
+      "inputs": [
+       "stage:3"
+      ]
+     },
+     {
+      "op": "profile_sides",
+      "inputs": [
+       "stage:4"
       ]
      }
     ]
@@ -54952,11 +55939,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -55248,11 +56235,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -55273,11 +56260,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -55449,6 +56436,50 @@
       "inputs": [
        "have:image"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "qft2": {
+   "ledger": [
+    "opsquat",
+    "OPSQUAT"
+   ],
+   "key": "qft2",
+   "data": [
+    {
+     "name": "qimage",
+     "sort": "qimage",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "side",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "mu",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "qft2",
+      "inputs": [
+       "have:qimage"
+      ],
+      "params": {
+       "side": "left"
+      }
      }
     ]
    },
@@ -55692,16 +56723,22 @@
    "example": {
     "stages": [
      {
-      "op": "monogenic_signal",
+      "op": "iqft2",
       "inputs": [
-       "have:image"
-      ]
+       "have:qimage"
+      ],
+      "params": {
+       "side": "left"
+      }
      },
      {
-      "op": "monogenic_signal",
+      "op": "iqft2",
       "inputs": [
-       "have:image"
-      ]
+       "have:qimage"
+      ],
+      "params": {
+       "side": "left"
+      }
      },
      {
       "op": "quat_correlate",
@@ -55709,6 +56746,49 @@
        "stage:1",
        "stage:2"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "quat_image_multiply": {
+   "ledger": [
+    "opsquat",
+    "OPSQUAT"
+   ],
+   "key": "quat_image_multiply",
+   "data": [
+    {
+     "name": "qimage",
+     "sort": "qimage",
+     "literal": false
+    },
+    {
+     "name": "other",
+     "sort": "qimage",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "side",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "quat_image_multiply",
+      "inputs": [
+       "have:qimage",
+       "have:qimage"
+      ],
+      "params": {
+       "side": "left"
+      }
      }
     ]
    },
@@ -57809,6 +58889,164 @@
    },
    "array_params": []
   },
+  "region_select_at": {
+   "ledger": [
+    "opsblob",
+    "OPSBLOB"
+   ],
+   "key": "region_select_at",
+   "data": [
+    {
+     "name": "region",
+     "sort": "mask",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "x",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "y",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "row",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "col",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "tol",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0,
+     "doc": "float"
+    },
+    {
+     "name": "pick",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "smallest",
+     "doc": "str or int"
+    },
+    {
+     "name": "connectivity",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 8,
+     "doc": "int"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "elevation_traversability",
+      "inputs": [
+       "have:depth"
+      ]
+     },
+     {
+      "op": "region_select_at",
+      "inputs": [
+       "stage:1"
+      ],
+      "params": {
+       "x": 10.0,
+       "y": 10.0
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "region_select_in": {
+   "ledger": [
+    "opsblob",
+    "OPSBLOB"
+   ],
+   "key": "region_select_in",
+   "data": [
+    {
+     "name": "region",
+     "sort": "mask",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "area",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "array_like"
+    },
+    {
+     "name": "how",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "inside",
+     "choices": [
+      "inside",
+      "touch"
+     ],
+     "doc": "str"
+    },
+    {
+     "name": "connectivity",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 8,
+     "doc": "int"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "elevation_traversability",
+      "inputs": [
+       "have:depth"
+      ]
+     },
+     {
+      "op": "region_select_in",
+      "inputs": [
+       "stage:1"
+      ],
+      "params": {
+       "area": [
+        0.0,
+        0.0,
+        40.0,
+        40.0
+       ]
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "regiongrowing_n": {
    "ledger": [
     "opssegmentation",
@@ -58673,36 +59911,14 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
-     },
-     {
-      "op": "hill_hold_brake_min",
-      "inputs": [
-       "stage:1"
-      ]
-     },
-     {
-      "op": "mor_from_beta",
-      "inputs": [
-       "stage:2"
-      ]
-     },
-     {
-      "op": "beta_from_mor",
-      "inputs": [
-       "stage:3"
-      ]
+      "op": "jp_stop_marking_length"
      },
      {
       "op": "relative_yaw_from_images",
       "inputs": [
        "have:image",
        "have:image",
-       "stage:4"
+       "stage:1"
       ]
      }
     ]
@@ -59168,11 +60384,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -59193,11 +60409,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -60054,11 +61270,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -60079,11 +61295,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -60376,11 +61592,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -60401,11 +61617,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -60433,11 +61649,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -60584,143 +61800,6 @@
       "inputs": [
        "stage:2",
        "stage:4"
-      ]
-     }
-    ]
-   },
-   "array_params": []
-  },
-  "rotation_window": {
-   "ledger": [
-    "opsdrive",
-    "OPSDRIVE"
-   ],
-   "key": "rotation_window",
-   "data": [
-    {
-     "name": "n",
-     "sort": "scalar",
-     "literal": true
-    },
-    {
-     "name": "apothem",
-     "sort": "scalar",
-     "literal": true
-    },
-    {
-     "name": "clearance",
-     "sort": "scalar",
-     "literal": true
-    }
-   ],
-   "params": [
-    {
-     "name": "chamfer",
-     "kind": "number",
-     "required": false,
-     "unit": null,
-     "default": 0.0
-    },
-    {
-     "name": "peg_vertices",
-     "kind": "number",
-     "required": false,
-     "unit": null,
-     "default": null
-    },
-    {
-     "name": "hole_vertices",
-     "kind": "number",
-     "required": false,
-     "unit": null,
-     "default": null
-    },
-    {
-     "name": "tol",
-     "kind": "number",
-     "required": false,
-     "unit": null,
-     "default": 1e-10
-    },
-    {
-     "name": "mu",
-     "kind": "number",
-     "required": false,
-     "unit": null,
-     "default": null
-    }
-   ],
-   "example": {
-    "stages": [
-     {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
-     },
-     {
-      "op": "hill_hold_brake_min",
-      "inputs": [
-       "stage:1"
-      ]
-     },
-     {
-      "op": "mor_from_beta",
-      "inputs": [
-       "stage:2"
-      ]
-     },
-     {
-      "op": "beta_from_mor",
-      "inputs": [
-       "stage:3"
-      ]
-     },
-     {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
-     },
-     {
-      "op": "hill_hold_brake_min",
-      "inputs": [
-       "stage:5"
-      ]
-     },
-     {
-      "op": "mor_from_beta",
-      "inputs": [
-       "stage:6"
-      ]
-     },
-     {
-      "op": "beta_from_mor",
-      "inputs": [
-       "stage:7"
-      ]
-     },
-     {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
-     },
-     {
-      "op": "hill_hold_brake_min",
-      "inputs": [
-       "stage:9"
-      ]
-     },
-     {
-      "op": "rotation_window",
-      "inputs": [
-       "stage:4",
-       "stage:8",
-       "stage:10"
       ]
      }
     ]
@@ -61558,78 +62637,6 @@
    },
    "array_params": []
   },
-  "scene_flow_lk": {
-   "ledger": [
-    "ops3d",
-    "OPS3D"
-   ],
-   "key": "scene_flow_lk",
-   "data": [
-    {
-     "name": "vol0",
-     "sort": "voxel",
-     "literal": false
-    },
-    {
-     "name": "vol1",
-     "sort": "voxel",
-     "literal": false
-    }
-   ],
-   "params": [
-    {
-     "name": "device",
-     "kind": "choice",
-     "required": false,
-     "unit": null,
-     "choices": [
-      "cpu"
-     ],
-     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
-     "default": "cpu"
-    },
-    {
-     "name": "win",
-     "kind": "int",
-     "required": false,
-     "unit": null,
-     "default": 3
-    },
-    {
-     "name": "levels",
-     "kind": "int",
-     "required": false,
-     "unit": null,
-     "default": 3
-    },
-    {
-     "name": "iters",
-     "kind": "int",
-     "required": false,
-     "unit": null,
-     "default": 3
-    },
-    {
-     "name": "reg",
-     "kind": "number",
-     "required": false,
-     "unit": null,
-     "default": 0.001
-    }
-   ],
-   "example": {
-    "stages": [
-     {
-      "op": "scene_flow_lk",
-      "inputs": [
-       "have:voxel",
-       "have:voxel"
-      ]
-     }
-    ]
-   },
-   "array_params": []
-  },
   "scene_plane": {
    "ledger": [
     "opsoptics",
@@ -61818,11 +62825,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -61843,11 +62850,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -61868,11 +62875,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -62015,11 +63022,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -62040,11 +63047,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -62065,17 +63072,24 @@
       ]
      },
      {
-      "op": "incline_slip_angle",
+      "op": "mu_from_stop_distance",
       "params": {
-       "mu": 1.0
+       "v0": 1.0,
+       "distance": 1.0
       }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:9"
+      ]
      },
      {
       "op": "scoop_count",
       "inputs": [
        "stage:4",
        "stage:8",
-       "stage:9"
+       "stage:10"
       ]
      }
     ]
@@ -62161,11 +63175,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -62186,11 +63200,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -62500,123 +63514,6 @@
       "inputs": [
        "have:sdf",
        "have:sdf"
-      ]
-     }
-    ]
-   },
-   "array_params": []
-  },
-  "search_expected_tries": {
-   "ledger": [
-    "opsdrive",
-    "OPSDRIVE"
-   ],
-   "key": "search_expected_tries",
-   "data": [
-    {
-     "name": "n_sym",
-     "sort": "scalar",
-     "literal": true
-    },
-    {
-     "name": "phi_cap",
-     "sort": "scalar",
-     "literal": true
-    }
-   ],
-   "params": [
-    {
-     "name": "order",
-     "kind": "text",
-     "required": false,
-     "unit": null,
-     "default": "alternate"
-    },
-    {
-     "name": "estimate_sigma",
-     "kind": "number",
-     "required": false,
-     "unit": null,
-     "default": null
-    }
-   ],
-   "example": {
-    "stages": [
-     {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
-     },
-     {
-      "op": "hill_hold_brake_min",
-      "inputs": [
-       "stage:1"
-      ]
-     },
-     {
-      "op": "mor_from_beta",
-      "inputs": [
-       "stage:2"
-      ]
-     },
-     {
-      "op": "beta_from_mor",
-      "inputs": [
-       "stage:3"
-      ]
-     },
-     {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
-     },
-     {
-      "op": "hill_hold_brake_min",
-      "inputs": [
-       "stage:5"
-      ]
-     },
-     {
-      "op": "mor_from_beta",
-      "inputs": [
-       "stage:6"
-      ]
-     },
-     {
-      "op": "beta_from_mor",
-      "inputs": [
-       "stage:7"
-      ]
-     },
-     {
-      "op": "symmetry_fold",
-      "inputs": [
-       "stage:4",
-       "stage:8"
-      ]
-     },
-     {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
-     },
-     {
-      "op": "hill_hold_brake_min",
-      "inputs": [
-       "stage:10"
-      ]
-     },
-     {
-      "op": "search_expected_tries",
-      "inputs": [
-       "stage:9",
-       "stage:11"
       ]
      }
     ]
@@ -65455,6 +66352,135 @@
    },
    "array_params": []
   },
+  "shapes_image": {
+   "ledger": [
+    "opsshape2d",
+    "OPSSHAPE2D"
+   ],
+   "key": "shapes_image",
+   "data": [
+    {
+     "name": "table",
+     "sort": "shapetable",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "style",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "fill",
+     "doc": "``\"fill\"`` か ``\"outline\"``。"
+    },
+    {
+     "name": "line_width",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1.5,
+     "doc": "線の太さ [px](outline の全部と、fill で塗れない開いた線)。"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "detect_shapes",
+      "inputs": [
+       "have:image"
+      ]
+     },
+     {
+      "op": "shapes_image",
+      "inputs": [
+       "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "shapes_relations": {
+   "ledger": [
+    "opsshape2d",
+    "OPSSHAPE2D"
+   ],
+   "key": "shapes_relations",
+   "data": [
+    {
+     "name": "table",
+     "sort": "shapetable",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "tol_px",
+     "kind": "number",
+     "required": false,
+     "unit": "px",
+     "default": 0.5
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "detect_shapes",
+      "inputs": [
+       "have:image"
+      ]
+     },
+     {
+      "op": "shapes_relations",
+      "inputs": [
+       "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "shapes_text": {
+   "ledger": [
+    "opsshape2d",
+    "OPSSHAPE2D"
+   ],
+   "key": "shapes_text",
+   "data": [
+    {
+     "name": "table",
+     "sort": "shapetable",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "digits",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 2
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "detect_shapes",
+      "inputs": [
+       "have:image"
+      ]
+     },
+     {
+      "op": "shapes_text",
+      "inputs": [
+       "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "sheen_shade": {
    "ledger": [
     "opsoptics",
@@ -65641,11 +66667,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -65666,11 +66692,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -65691,11 +66717,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -66992,11 +68018,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -67017,11 +68043,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -67042,11 +68068,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -67101,11 +68127,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -67126,11 +68152,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -67151,11 +68177,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -67260,17 +68286,36 @@
       ]
      },
      {
-      "op": "incline_slip_angle",
+      "op": "mu_from_stop_distance",
       "params": {
-       "mu": 1.0
+       "v0": 1.0,
+       "distance": 1.0
       }
+     },
+     {
+      "op": "hill_hold_brake_min",
+      "inputs": [
+       "stage:2"
+      ]
+     },
+     {
+      "op": "mor_from_beta",
+      "inputs": [
+       "stage:3"
+      ]
+     },
+     {
+      "op": "beta_from_mor",
+      "inputs": [
+       "stage:4"
+      ]
      },
      {
       "op": "slip_cvar",
       "inputs": [
        "stage:1",
        "have:signal",
-       "stage:2"
+       "stage:5"
       ]
      }
     ]
@@ -69503,11 +70548,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -69662,11 +70707,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -69687,11 +70732,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -70786,11 +71831,11 @@
       }
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -70811,11 +71856,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -71507,11 +72552,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -71814,11 +72859,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -72140,11 +73185,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -72165,11 +73210,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -72945,11 +73990,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -72970,11 +74015,11 @@
       ]
      },
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -78227,6 +79272,98 @@
    },
    "array_params": []
   },
+  "underwater_inspection_image": {
+   "ledger": [
+    "opsoptics",
+    "OPSOPTICS"
+   ],
+   "key": "underwater_inspection_image",
+   "data": [
+    {
+     "name": "scene_albedo",
+     "sort": "rgbimage",
+     "literal": false
+    },
+    {
+     "name": "distance_map_m",
+     "sort": "image2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "water_type",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "light",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "camera"
+    },
+    {
+     "name": "lamp_power",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1.0
+    },
+    {
+     "name": "camera_distance_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "depth_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 2.0
+    },
+    {
+     "name": "exposure_photons",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 10000.0
+    },
+    {
+     "name": "fov_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": 60.0
+    },
+    {
+     "name": "beam_exponent",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 6.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "underwater_inspection_image",
+      "inputs": [
+       "have:rgbimage",
+       "have:image"
+      ],
+      "params": {
+       "water_type": "pure"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "unpremultiply": {
    "ledger": [
     "opsgfx2d",
@@ -81188,6 +82325,13 @@
      "required": false,
      "unit": null,
      "default": "auto"
+    },
+    {
+     "name": "only",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
     }
    ],
    "example": {
@@ -82384,6 +83528,186 @@
       "inputs": [
        "have:voxel"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "vx_remap": {
+   "ledger": [
+    "opsvx",
+    "OPSVX"
+   ],
+   "key": "vx_remap",
+   "data": [
+    {
+     "name": "image",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "map_x",
+     "sort": "matrix",
+     "literal": false
+    },
+    {
+     "name": "map_y",
+     "sort": "matrix",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "interpolation",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "border",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "constant_value",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "vx_remap",
+      "inputs": [
+       "have:image",
+       "have:matrix",
+       "have:matrix"
+      ],
+      "params": {
+       "interpolation": "nearest",
+       "border": "constant"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "vx_warp_affine": {
+   "ledger": [
+    "opsvx",
+    "OPSVX"
+   ],
+   "key": "vx_warp_affine",
+   "data": [
+    {
+     "name": "image",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "matrix",
+     "sort": "matrix",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "interpolation",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "border",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "constant_value",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "vx_warp_affine",
+      "inputs": [
+       "have:image",
+       "have:matrix"
+      ],
+      "params": {
+       "interpolation": "nearest",
+       "border": "constant"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "vx_warp_perspective": {
+   "ledger": [
+    "opsvx",
+    "OPSVX"
+   ],
+   "key": "vx_warp_perspective",
+   "data": [
+    {
+     "name": "image",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "matrix",
+     "sort": "matrix",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "interpolation",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "border",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "constant_value",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "vx_warp_perspective",
+      "inputs": [
+       "have:image",
+       "have:matrix"
+      ],
+      "params": {
+       "interpolation": "nearest",
+       "border": "constant"
+      }
      }
     ]
    },
@@ -83595,11 +84919,11 @@
    "example": {
     "stages": [
      {
-      "op": "mesh_signed_volume",
-      "inputs": [
-       "have:points",
-       "have:matrix"
-      ]
+      "op": "mu_from_stop_distance",
+      "params": {
+       "v0": 1.0,
+       "distance": 1.0
+      }
      },
      {
       "op": "hill_hold_brake_min",
@@ -84627,6 +85951,8 @@
   "annotate_outline": "io_parameter",
   "annotate_panel_label": "io_parameter",
   "annotate_scale_bar": "io_parameter",
+  "annotate_shapes": "io_parameter",
+  "annotate_shapes_layout": "io_parameter",
   "annotate_table": "io_parameter",
   "annotate_table_layout": "io_parameter",
   "annotate_text_path": "io_parameter",
@@ -84768,8 +86094,8 @@
   "csi_contrast_map": "no_sample_input",
   "csi_height_map": "no_sample_input",
   "csi_stack_simulate": "sample_run_failed",
-  "ct_adjoint_project": "no_sample_input",
-  "ct_dual_energy_reconstruct": "no_sample_input",
+  "ct_adjoint_project": "memory_limit",
+  "ct_dual_energy_reconstruct": "memory_limit",
   "ct_forward_project": "sample_run_failed",
   "cubemap_from_equirect": "sample_run_failed",
   "cubic_index": "sample_run_failed",
@@ -84839,7 +86165,7 @@
   "elevation_map": "output_type_differs_from_declared",
   "elevation_step_edges": "output_type_differs_from_declared",
   "ellipse": "sample_run_failed",
-  "ellipsoid_projections": "time_limit",
+  "ellipsoid_projections": "mcp_pipeline_failed",
   "elliptic_k_agm": "sample_run_failed",
   "emva_dark_current": "sample_run_failed",
   "emva_defect_pixels": "sample_run_failed",
@@ -84874,7 +86200,7 @@
   "events_to_frames": "sample_run_failed",
   "exit_pupil_samples": "sample_run_failed",
   "extract_surface_points": "sample_run_failed",
-  "fdk_reconstruct": "no_sample_input",
+  "fdk_reconstruct": "memory_limit",
   "fem_nodes_load": "sample_run_failed",
   "fem_vs_halfspace": "sample_run_failed",
   "film_thickness_map": "sample_run_failed",
@@ -84982,7 +86308,6 @@
   "hdr_merge": "sample_run_failed",
   "heap_scene_mjcf": "sample_run_failed",
   "heap_spheres_select": "sample_run_failed",
-  "heap_synth_cone": "memory_limit",
   "heightmap_depth_camera": "sample_run_failed",
   "hertz_cylinder": "example_chain_too_long",
   "hertz_force": "sample_run_failed",
@@ -84995,7 +86320,6 @@
   "hessian3d": "unsupported_value",
   "hierarchical_watershed": "io_parameter",
   "hill_meeting_yield": "io_parameter",
-  "hill_start_rollback": "sample_run_failed",
   "hit_or_miss_golay": "sample_run_failed",
   "hit_or_miss_seq": "sample_run_failed",
   "hole_centre_from_rgbd": "sample_run_failed",
@@ -85023,7 +86347,6 @@
   "intersect_planes": "sample_run_failed",
   "intrinsics_to_carla": "sample_run_failed",
   "intrinsics_to_fullseye": "sample_run_failed",
-  "iqft2": "sample_run_failed",
   "isc_match": "sample_run_failed",
   "itof_capture": "io_parameter",
   "itof_multipath_separate": "sample_run_failed",
@@ -85120,7 +86443,6 @@
   "mapf_ecbs": "sample_run_failed",
   "mapf_joint_astar": "sample_run_failed",
   "mapf_prioritized": "sample_run_failed",
-  "marker_detect": "sample_run_failed",
   "marker_direction": "sample_run_failed",
   "marker_divergence": "sample_run_failed",
   "marker_match_grow": "sample_run_failed",
@@ -85170,6 +86492,7 @@
   "mesh_sample_points": "sample_run_failed",
   "mesh_scatter_boulders": "sample_run_failed",
   "mesh_select_lod": "sample_run_failed",
+  "mesh_signed_volume": "sample_run_failed",
   "mesh_split_long_edges": "sample_run_failed",
   "mesh_subdivide": "io_parameter",
   "mesh_to_points": "sample_run_failed",
@@ -85236,7 +86559,7 @@
   "optscene_mask": "sample_run_failed",
   "order_spectrum": "sample_run_failed",
   "orient_normals": "io_parameter",
-  "os_sart_reconstruct": "no_sample_input",
+  "os_sart_reconstruct": "memory_limit",
   "osm_road_graph": "sample_run_failed",
   "osm_road_loops": "sample_run_failed",
   "osm_road_mask": "sample_run_failed",
@@ -85349,7 +86672,6 @@
   "puck_wall_bounce": "sample_run_failed",
   "punch_surface_uz": "example_chain_too_long",
   "pure_pursuit_circle_offset": "io_parameter",
-  "qft2": "sample_run_failed",
   "qr_decode_modules": "sample_run_failed",
   "qr_encode": "sample_run_failed",
   "qr_locate": "sample_run_failed",
@@ -85357,7 +86679,6 @@
   "qr_sample": "sample_run_failed",
   "quat_color_filter": "sample_run_failed",
   "quat_color_rotate": "sample_run_failed",
-  "quat_image_multiply": "sample_run_failed",
   "query_distance": "sample_run_failed",
   "quickshift": "nonfinite_output",
   "r_value_map": "sample_run_failed",
@@ -85430,6 +86751,7 @@
   "robust_spline_profile": "sample_run_failed",
   "roll_slide_state": "sample_run_failed",
   "rotation_from_omega": "sample_run_failed",
+  "rotation_window": "sample_run_failed",
   "rotational_symmetry": "sample_run_failed",
   "roundabout_entry_check": "io_parameter",
   "roundabout_signal_check": "sample_run_failed",
@@ -85453,6 +86775,7 @@
   "scatter_offroad": "sample_run_failed",
   "scc_match": "sample_run_failed",
   "scene_difference": "sample_run_failed",
+  "scene_flow_lk": "time_limit",
   "scene_material": "io_parameter",
   "scene_pair_table": "sample_run_failed",
   "scene_radiance": "nonfinite_output",
@@ -85461,6 +86784,7 @@
   "scoop_volume_read": "sample_run_failed",
   "se3_exp": "sample_run_failed",
   "se3_log": "sample_run_failed",
+  "search_expected_tries": "sample_run_failed",
   "seg_inject_merge": "sample_run_failed",
   "seg_inject_split": "sample_run_failed",
   "seg_synapse_nri": "sample_run_failed",
@@ -85479,6 +86803,7 @@
   "sfr_from_edge": "sample_run_failed",
   "shadow_raycast": "sample_run_failed",
   "shape_reconstruct": "sample_run_failed",
+  "shapes_drawing": "sample_run_failed",
   "shot_descriptor": "sample_run_failed",
   "shot_is_legal": "sample_run_failed",
   "sight_triangle_distance": "sample_run_failed",
@@ -85493,7 +86818,7 @@
   "sinkhorn_distance": "sample_run_failed",
   "sinkhorn_divergence": "sample_run_failed",
   "siren_signal": "sample_run_failed",
-  "sirt_reconstruct": "no_sample_input",
+  "sirt_reconstruct": "memory_limit",
   "skeleton_graph3d": "sample_run_failed",
   "skill_test_score": "io_parameter",
   "skyline_extract": "sample_run_failed",
@@ -85516,7 +86841,7 @@
   "spheres_to_silhouette": "example_chain_too_long",
   "spheroid_closest": "sample_run_failed",
   "spiral_expected_tries": "sample_run_failed",
-  "spiral_search_points": "example_chain_too_long",
+  "spiral_search_points": "sample_run_failed",
   "spoon_tilt_critical": "example_chain_too_long",
   "spoon_tilt_dispense": "example_chain_too_long",
   "sprite_sheet_slice": "sample_run_failed",
@@ -85620,7 +86945,7 @@
   "ttc_from_flow": "nonfinite_output",
   "ttc_truth": "sample_run_failed",
   "turn_maneuver_check": "sample_run_failed",
-  "tv_reconstruct": "no_sample_input",
+  "tv_reconstruct": "memory_limit",
   "two_point_depth": "sample_run_failed",
   "two_point_forces": "sample_run_failed",
   "two_view_volume": "sample_run_failed",
@@ -85628,7 +86953,6 @@
   "ultrametric_contour_map": "nonfinite_output",
   "understeer_gradient": "sample_run_failed",
   "underwater_image": "sample_run_failed",
-  "underwater_inspection_image": "sample_run_failed",
   "unexplained_peaks": "sample_run_failed",
   "varmodel_score": "sample_run_failed",
   "vda5050_order": "io_parameter",
@@ -85673,11 +86997,8 @@
   "vx_nonlinear_filter": "io_parameter",
   "vx_nonmax_suppression": "sample_run_failed",
   "vx_phase": "sample_run_failed",
-  "vx_remap": "sample_run_failed",
   "vx_sobel3x3": "sample_run_failed",
   "vx_table_lookup": "sample_run_failed",
-  "vx_warp_affine": "sample_run_failed",
-  "vx_warp_perspective": "sample_run_failed",
   "warp_by_plane": "sample_run_failed",
   "water_attenuation": "sample_run_failed",
   "watermark_embed": "sample_run_failed",
@@ -85688,7 +87009,7 @@
   "wedging_risk": "sample_run_failed",
   "wet_dry_inspection_pair": "sample_run_failed",
   "whitney_wrench": "sample_run_failed",
-  "winkler_polish_run": "time_limit",
+  "winkler_polish_run": "example_chain_too_long",
   "wipe_band_width": "example_chain_too_long",
   "world_apply_terrain": "sample_run_failed",
   "world_camera": "sample_run_failed",
@@ -85749,6 +87070,7 @@
   "abel_transform",
   "abs_funct_1d",
   "alpha_tree",
+  "angle_wrap",
   "angular_spectrum_propagate",
   "annotate_outline_layout",
   "anscombe_inverse",
@@ -85794,6 +87116,7 @@
   "describe",
   "detect_reflection_symmetry",
   "detect_rotational_symmetry",
+  "detect_shapes",
   "dither",
   "dolp_to_zenith",
   "drag_coefficient_sphere",
@@ -85987,7 +87310,6 @@
   "region_growing",
   "region_perimeter_estimate",
   "regiongrowing_n",
-  "register_capture_range",
   "retardation_convert",
   "rgb_to_lab",
   "rgb_to_quaternion",

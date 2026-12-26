@@ -6,6 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>從影像中偵測校正板圓形標記的中心(連通區的重心)(find_caltab)。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p><code style="color:#22d3bf">image &gt; thresh</code> で 2 値化した連結成分の、<b>画素数の</b> 重心(画素の明るさは使わない)。縁の画素が入るか入らないかで中心が動くので、雑音の無い円でも誤差が残る(半径 2 / 3 / 5 / 8 px で最大 0.25 / 0.29 / 0.26 / 0.12 px、rms 0.05〜0.10 px、一定の偏りは無い)。精度が要るときは、返った中心のまわりの窓で背景を引いた明るさの重心を取り直す(同じ画像で 0.01 px 以下)か、マークを大きく写す。<code style="color:#22d3bf">find_calib_object</code> / <code style="color:#22d3bf">find_marks_and_pose</code> もこの中心を使う。Centres are centroids of the binary components; grey values are not used.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecalib:camera_calibration">camera_calibration 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

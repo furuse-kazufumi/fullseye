@@ -11,8 +11,8 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv2_warp_logpolar.inputs.jpg">xcv2_warp_logpolar: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>使用对数极坐标变换（log-polar transform）将图像映射到（半径, 角度）平面。</p>
-<p>使用 <code style="color:#22d3bf">cv2.warpPolar</code> 的 <code style="color:#22d3bf">WARP_POLAR_LOG</code> 模式。中心为图像中心，最大半径为 <code style="color:#22d3bf">min(H, W)/2</code>。输出的行方向对应对数半径，列方向对应角度。<code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。由于能将缩放和旋转转换为新图像上的平移，因此被用作模板匹配的预处理（Fourier-Mellin 变换的基础技术）。HALCON 中没有与之对应的单一算子。</p>
+<p>使用对数极坐标变换（log-polar transform）将图像映射到（行 = 角度, 列 = 对数半径）的平面。</p>
+<p>使用 <code style="color:#22d3bf">cv2.warpPolar</code> 的 <code style="color:#22d3bf">WARP_POLAR_LOG</code> 模式。中心为图像中心，最大半径为 <code style="color:#22d3bf">min(H, W)/2</code>。输出的行号是角度，列号是对数半径（<code style="color:#22d3bf">tf_log_polar</code> 则相反）。<code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。由于能将缩放和旋转转换为新图像上的平移，因此被用作模板匹配的预处理（Fourier-Mellin 变换的基础技术）。HALCON 中没有与之对应的单一算子。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

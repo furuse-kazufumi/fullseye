@@ -14,7 +14,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/trans_to_rgb.inputs.jpg">trans_to_rgb: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>色空間から RGB へ戻す逆変換。HALCON の <code style="color:#22d3bf">trans_to_rgb</code>（任意の色空間から RGB 色空間への変換）に相当するとされるが、<b>実装は HSV→RGB の 1 方向だけ</b> しか持たない。</p>
-<p><code style="color:#22d3bf">trans_from_rgb</code> は a で 4 色空間（HSV/Lab/YUV/XYZ）を選べるのに対し、この逆変換は常に入力を HSV とみなして <code style="color:#22d3bf">cv2.COLOR_HSV2RGB</code> を掛ける。Lab/YUV/XYZ から呼んだ場合は色空間の解釈を誤ったまま変換するため、出力は破綻した色になる。a, b は未使用。OpenCV が無い環境では、同じ 8bit 出力になる NumPy 実装を使う。Without OpenCV, the NumPy HSV inverse preserves the same 8-bit output.</p>
+<p><code style="color:#22d3bf">trans_from_rgb</code> は a で 4 色空間（HSV/Lab/YUV/XYZ）を選べるのに対し、この逆変換は常に入力を HSV とみなして <code style="color:#22d3bf">cv2.COLOR_HSV2RGB</code> を掛ける。Lab/YUV/XYZ から呼んだ場合は色空間の解釈を誤ったまま変換するため、出力は破綻した色になる。H は <code style="color:#22d3bf">trans_from_rgb</code> と同じ尺度（度 / 2 / 255）で渡す。<code style="color:#22d3bf">colorsys</code> や skimage の 0〜1 の色相は <code style="color:#22d3bf">H * 180 / 255</code> にしてから渡さないと <b>別の色になる</b>（青 2/3 をそのまま渡すと赤）。a, b は未使用。OpenCV が無い環境では、同じ 8bit 出力になる NumPy 実装を使う。Without OpenCV, the NumPy HSV inverse preserves the same 8-bit output.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識ガイド(この op の手前にある物理・規約)</h3>

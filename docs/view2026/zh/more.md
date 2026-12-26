@@ -1229,7 +1229,7 @@ PoC 285 个,另有机器人示例 2 个。点击图片即可打开图或视频�
 </div>
 </div>
 
-[其他 191 个使用示例(非 PoC)的列表](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
+[其他 194 个使用示例(非 PoC)的列表](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
 
 ## 图的许可(相同方式共享)
 

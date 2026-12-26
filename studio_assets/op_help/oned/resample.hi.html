@@ -7,6 +7,9 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: हाँ (allow-list का mechanical GPU path, CuPy)। <code style="color:#22d3bf">device=&quot;auto&quot;</code> मापे गए आकार (1,048,576 pixel) और उससे बड़े पर GPU चुनता है</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>signal को *new_rate* पर resample करता है (Fourier विधि)।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>Returns <code style="color:#22d3bf">(samples, new_rate)</code>.</p>
+<p>Sample <code style="color:#22d3bf">k</code> is the band-limited signal at time <code style="color:#22d3bf">k / new_rate</code>, also when <code style="color:#22d3bf">len(x) * new_rate / rate</code> is not a whole number (the length is then rounded). The record is treated as periodic, so its two ends influence each other.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

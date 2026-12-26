@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>讀取 MRC2014/CCP4 的 mode 0/1/2/6，傳回 <code style="color:#22d3bf">(image_or_volume, meta)</code>。</p>
 <p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
-<p><code style="color:#22d3bf">meta</code> は Å 単位を明示した <code style="color:#22d3bf">voxel_size</code> / <code style="color:#22d3bf">origin</code> を返す。非標準軸順、extended header、切れたデータ、shape と mode の不一致は名指しで拒否する。</p>
+<p><code style="color:#22d3bf">meta</code> は Å 単位を明示した <code style="color:#22d3bf">voxel_size</code> / <code style="color:#22d3bf">origin</code> を返す。非標準軸順、extended header、切れたデータ、shape と mode の不一致は名指しで拒否する。<code style="color:#22d3bf">nstart</code> は最初のボクセルの単位胞内の格子番号 (x, y, z)(NXSTART/NYSTART/NZSTART、<code style="color:#22d3bf">origin</code> には足していない)、<code style="color:#22d3bf">cell_angles</code> は軸の間の角度 (alpha, beta, gamma) [度]。直角でない格子は読めるが、<code style="color:#22d3bf">voxel_size</code> だけで位置を計算すると誤るので <code style="color:#22d3bf">UserWarning</code> を出す(角度が 3 つとも 0 = 未記入のファイルには出さない)。</p>
 <p>呼び出し例: <code style="color:#22d3bf">volume, meta = em_mrc_read(payload)</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>

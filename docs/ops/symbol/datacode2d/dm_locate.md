@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_symbol_part_dpm]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # dm_locate — SYMBOL `datacode2d` op
@@ -24,7 +24,8 @@ version: 1.3.4  # fullseye lib version this note was generated for
 Locate a dark-on-light ECC200 symbol (quiet zone >= 1 module). Global
 binarisation (Otsu start, then the midpoint of the dark/light means), dark pixels grouped after a distance-based closing at several
 radii (so separated dot-peen dots join), near max-area quadrilateral in the
-convex hull, sub-pixel edge lines (grey-level threshold crossings, inward
+convex hull, sub-pixel edge lines (position of the steepest grey-level change near
+the threshold crossing, which a symmetric blur does not move; inward
 outliers from the clock gaps trimmed), corners = line intersections, then the
 size and which corner is the L corner are chosen by the agreement of the
 sampled function pattern (finder + clock + alignment) for every supported size

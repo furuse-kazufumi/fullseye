@@ -14,7 +14,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/trans_to_rgb.inputs.jpg">trans_to_rgb: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>從色彩空間轉換回 RGB 的逆變換。號稱相當於 HALCON 的 <code style="color:#22d3bf">trans_to_rgb</code>（從任意色彩空間轉換為 RGB 色彩空間），但<b>實作僅具有 HSV→RGB 這一個方向</b>。</p>
-<p><code style="color:#22d3bf">trans_from_rgb</code> 可以用 a 選擇 4 種色彩空間（HSV/Lab/YUV/XYZ），而此逆轉換始終將輸入視為 HSV 並套用 <code style="color:#22d3bf">cv2.COLOR_HSV2RGB</code>。從 Lab/YUV/XYZ 呼叫時，會在錯誤解讀色彩空間的情況下進行轉換，因此輸出顏色會崩壞。a, b 未使用。沒有 OpenCV 時，NumPy 實作會維持相同的 8-bit HSV 到 RGB 輸出。</p>
+<p><code style="color:#22d3bf">trans_from_rgb</code> 可以用 a 選擇 4 種色彩空間（HSV/Lab/YUV/XYZ），而此逆轉換始終將輸入視為 HSV 並套用 <code style="color:#22d3bf">cv2.COLOR_HSV2RGB</code>。從 Lab/YUV/XYZ 呼叫時，會在錯誤解讀色彩空間的情況下進行轉換，因此輸出顏色會崩壞。H 使用與 <code style="color:#22d3bf">trans_from_rgb</code> 相同的尺度（度 / 2 / 255）； <code style="color:#22d3bf">colorsys</code> 或 skimage 的 0〜1 色相要先換成 <code style="color:#22d3bf">H * 180 / 255</code>，否則會變成<b>另一種顏色</b>（藍 2/3 變成紅）。a, b 未使用。沒有 OpenCV 時，NumPy 實作會維持相同的 8-bit HSV 到 RGB 輸出。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識指南(該運算子背後的物理與規範)</h3>

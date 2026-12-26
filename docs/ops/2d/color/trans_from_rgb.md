@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_color_artistic, poc_leaf_disease_area, poc_solder_fillet_aoi]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # trans_from_rgb — 2D `color` op
@@ -50,7 +50,12 @@ Without OpenCV, only the bit-exact HSV conversion uses NumPy; Lab, YUV and
 XYZ raise ``MissingBackendError`` instead of returning a 1--2 LSB approximation.
 
 a は変換先を 4 通り（HSV, Lab, YUV, XYZ の順）から選ぶ
-（``min(3, int(a * 4))``）。b は未使用。8bit 量子化を経由するため、
+（``min(3, int(a * 4))``）。b は未使用。
+
+**HSV の H は OpenCV の 0〜179（2 度刻み）を 255 で割った値**で、色相環の 1 周が
+0〜180/255（約 0.706）に当たる。0〜1 の色相が要るときは ``H * 255 / 180``
+（青 = 240 度は 0.4706、``colorsys`` では 0.6667）。S と V は 0〜1。
+8bit 量子化を経由するため、
 逆変換（``trans_to_rgb``）と組み合わせても厳密には可逆でない。
 
 ## 詳しい使い方ガイド

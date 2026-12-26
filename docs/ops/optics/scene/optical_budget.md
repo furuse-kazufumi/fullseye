@@ -8,7 +8,7 @@ gpu: なし
 examples: [lens_design_start, vision_layout_from_catalog]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # optical_budget — OPTICS `scene` op
