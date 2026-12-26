@@ -108,6 +108,7 @@
 from __future__ import annotations
 
 import numpy as np
+from argcheck import choice_in as _choice, positive_named as _positive
 
 __all__ = [
     "ALIGN_MODES", "PERTURB_KINDS", "NACA_LE_RADIUS_COEFF",
@@ -177,19 +178,6 @@ def _contour(c, name="contour", min_pts=8, closed=False):
     if closed:
         _require_closed(a, name)
     return a
-
-
-def _choice(v, name, allowed):
-    if v not in allowed:
-        raise ValueError(f"{name} must be one of {allowed}, got {v!r}")
-    return v
-
-
-def _positive(v, name):
-    x = float(v)
-    if not np.isfinite(x) or x <= 0:
-        raise ValueError(f"{name} must be a finite positive number, got {v}")
-    return x
 
 
 # =========================================================================

@@ -122,7 +122,7 @@ def run() -> dict:
     invaded = int((region2 & d1 & ~d2).sum())            # 大円板にしか属さない画素が小円板側に
     pair_area = int((d1 | d2).sum())
     a1, a2 = int(region1.sum()), int(region2.sum())
-    # 種番号を入れ替えても割れ目は動かない(番号でなく形で決まる)。
+    # ★種番号を入れ替えても割れ目は動かない(番号でなく形で決まる)。
     swapped = seeds_use.copy()
     swapped[seeds_use == ids[0]] = ids[1]
     swapped[seeds_use == ids[1]] = ids[0]
@@ -142,7 +142,7 @@ def run() -> dict:
     assert invaded == invaded_sw == 0                   # 種番号で偏らない
 
     # 4) h を上げると割れない(割りすぎ↔割り残しのつまみ)
-    # 低いほうの山のそびえ(16 - くびれ 10.07 = 5.93)を h が超えた時点で種が 1 つに融合する。
+    # ★低いほうの山のそびえ(16 - くびれ 10.07 = 5.93)を h が超えた時点で種が 1 つに融合する。
     for h_try in (6.0, 8.0):
         s_try = B.blob_seeds(dist, h=h_try)
         s_try[bar] = 0

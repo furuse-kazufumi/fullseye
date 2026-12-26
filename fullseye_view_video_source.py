@@ -13,7 +13,6 @@ import glob
 import math
 import os
 import re
-import shutil
 import struct
 import subprocess
 import sys
@@ -53,7 +52,8 @@ def ffmpeg_program():
         import imageio_ffmpeg
         return imageio_ffmpeg.get_ffmpeg_exe()
     except Exception:                                            # noqa: BLE001 - not installed, or installed without its program
-        return shutil.which("ffmpeg")
+        from backend_safe import which_outside_cwd
+        return which_outside_cwd("ffmpeg")
 
 
 def missing():

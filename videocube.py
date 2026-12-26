@@ -25,6 +25,7 @@ import numpy as np
 
 import arrayguard as _arrayguard
 from lazy_scipy import ndimage as ndi
+from argcheck import integer_in_open as _count, number_in as _finite
 
 __all__ = [
     "video_spacetime_cube", "vol_render_transfer", "video_cube_cut", "video_cube_orbit",
@@ -83,28 +84,6 @@ def _cube(vol: Any, op: str, name: str = "vol", shape=None) -> np.ndarray:
     if not np.isfinite(a).all():
         raise ValueError(f"{op}: {name} must be finite")
     return a
-
-
-def _finite(x: Any, op: str, name: str, lo=None, hi=None) -> float:
-    if isinstance(x, (bool, np.bool_, str)) or x is None:
-        raise ValueError(f"{op}: {name} must be a number, got {x!r}")
-    v = float(x)
-    if not np.isfinite(v):
-        raise ValueError(f"{op}: {name} must be finite, got {v}")
-    if lo is not None and v < lo:
-        raise ValueError(f"{op}: {name} must be >= {lo}, got {v}")
-    if hi is not None and v > hi:
-        raise ValueError(f"{op}: {name} must be <= {hi}, got {v}")
-    return v
-
-
-def _count(x: Any, op: str, name: str, lo: int, hi: int | None = None) -> int:
-    if isinstance(x, (bool, np.bool_)) or not isinstance(x, (int, np.integer)):
-        raise ValueError(f"{op}: {name} must be an integer, got {x!r}")
-    v = int(x)
-    if v < lo or (hi is not None and v > hi):
-        raise ValueError(f"{op}: {name} must be in [{lo}, {hi if hi is not None else 'inf'}], got {v}")
-    return v
 
 
 def _unit(v: np.ndarray) -> np.ndarray:

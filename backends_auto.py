@@ -1323,7 +1323,14 @@ def _sh_region_feat(p):
             # ★太さは**領域そのもの**の量: 画像の外は背景(余白 1 を付けて測る)。2026-11-05(敵対的検証
             # 第 2 巡 P4)までは画像の縁を背景とみなさず、上の縁に接する 30x70 の矩形が 60、全面の
             # 60x80 が 198.4(画像の外の (-1, 0) に背景があるかのような斜面の最大)になっていた。
-            return np.float64(2 * float(ndimage.distance_transform_edt(np.pad(m, 1)).max()))
+            # ★距離変換は画素の**中心**どうしの距離なので、幅が奇数だと 1 px 太く出る(幅 1 が 2)。
+            #   縦横 2 倍に拡大した mask で測ると、奇数幅でも偶数幅でも縁までの距離になる
+            #   (拡大した最大距離 = 元の太さ)。外接矩形だけを測って拡大のぶんの時間を抑える。
+            box = ndimage.find_objects(np.asarray(m, bool).astype(np.int8))
+            if not box:
+                return np.float64(0.0)
+            big2 = np.asarray(m, bool)[box[0]].repeat(2, 0).repeat(2, 1)
+            return np.float64(float(ndimage.distance_transform_edt(np.pad(big2, 1)).max()))
         if metric == "perimeter":
             # ★画素で返す(2026-09-26)。HALCON の `contlength` は輪郭長(画素)。
             return np.float64(per)
@@ -1771,6 +1778,25 @@ def _sh_xld(p):
                 mm = cv2.moments(pts)
                 a2 = mm["m00"] or 1.0
                 return np.float64((mm["mu20"] + mm["mu02"]) / (a2 * a2 + 1e-6))
+            if (kind != "eccentricity" and len(np.unique(pts[:64], axis=0)) < 5
+                    and len(np.unique(pts, axis=0)) < 5):
+                # 楕円は 5 つの異なる点で初めて決まる。閉じた矩形は 5 点でも異なる点は 4 つで、当てはまる
+                # 楕円が無限にあり、fitEllipse はその 1 つ(Ra が何倍も違う、向きが 90 度違う)を返す。
+                # 囲む面積のモーメント(HALCON の定義、eccentricity_xld と同じ)なら一意に決まる。
+                mm = cv2.moments(pts - pts.mean(0))
+                ar = float(mm["m00"])
+                if abs(ar) <= 1e-6 * float(np.ptp(pts, axis=0).max()) ** 2:
+                    raise ValueError("%s_xld: the contour has fewer than 5 distinct points and "
+                                     "encloses no area; no ellipse is defined" % kind)
+                c20, c02, c11 = mm["mu20"] / ar, mm["mu02"] / ar, mm["mu11"] / ar
+                root = np.hypot(c20 - c02, 2.0 * c11)
+                phi = -0.5 * float(np.arctan2(2.0 * c11, c20 - c02))     # 画面上で反時計回り
+                if kind == "orientation":
+                    return np.float64((phi / np.pi) % 1.0)
+                if phi <= -np.pi / 2.0:
+                    phi += np.pi
+                return np.array([np.sqrt(2.0 * (c20 + c02 + root)),
+                                 np.sqrt(2.0 * max(c20 + c02 - root, 0.0)), phi], np.float64)
             (_, _), (d1, d2), ang = cv2.fitEllipse(pts)
             major, minor = max(d1, d2), max(min(d1, d2), 1e-6)
             if kind == "eccentricity":
@@ -2264,9 +2290,9 @@ SEED: list[tuple] = [
     ("eccentricity_xld", "features", CON, MAT, "xld", {"kind": "eccentricity"},
      '``eccentricity`` の輪郭版。最大の輪郭について ``(Anisometry, Bulkiness,\nStructureFactor)`` を ``match`` ソートの 3 成分ベクトルで返す。HALCON の\n``eccentricity_xld``（Shape features derived from the ellipse parameters of\ncontours or polygons.）**と同じ 3 値・同じ式**。\n\n★``Ra``/``Rb`` は**囲まれた面積の幾何モーメント**から導く。2026-09-26 まで\n``cv2.fitEllipse``(輪郭「点」への最小二乗当てはめ)を使っていて、細長い形で\n大きく外れていた —— 4x80 の棒で Anisometry 39.1 対 20.65。HALCON の定義は\nモーメント由来の方である。\n\n点数が足りない、面積が 0 のときは円の値 ``(1, 1, 0)`` を返す。cv2 が無い環境では ``MissingDependencyError`` で止まる。\n``a``, ``b`` は未使用。'),
     ("orientation_xld", "features", CON, FEA, "xld", {"kind": "orientation"},
-     '楕円フィット(``cv2.fitEllipse``)した最大の輪郭の**主軸の角 θ / 180**(θ は列軸から\n**画面上で反時計回り**、行は下向き、[0, 180) 度に折り返す)。領域版 ``orientation_region``\nと同じ規約(× 180 で度)。HALCON の ``orientation_xld``（Calculate the\norientation of contours or polygons.）は同じ向きの角をラジアンで -π..π に返す\n(最遠点で向きを決める)ので、ここは 180 度で畳んで [0,1) に正規化した版。\n\n★2026-11-03 まで ``cv2.fitEllipse`` の角をそのまま使っていて、**短軸の、画面上で時計回りの角**\n(= 90 - θ)を返していた(反時計回り 20 度の棒で 0.389 = 70 度、45 度だけ偶然一致)。\n\n``a``, ``b`` は未使用。'),
+     '楕円フィット(``cv2.fitEllipse``)した最大の輪郭の**主軸の角 θ / 180**(θ は列軸から\n**画面上で反時計回り**、行は下向き、[0, 180) 度に折り返す)。領域版 ``orientation_region``\nと同じ規約(× 180 で度)。HALCON の ``orientation_xld``（Calculate the\norientation of contours or polygons.）は同じ向きの角をラジアンで -π..π に返す\n(最遠点で向きを決める)ので、ここは 180 度で畳んで [0,1) に正規化した版。\n\n★2026-11-03 まで ``cv2.fitEllipse`` の角をそのまま使っていて、**短軸の、画面上で時計回りの角**\n(= 90 - θ)を返していた(反時計回り 20 度の棒で 0.389 = 70 度、45 度だけ偶然一致)。\n\n当てはめは**頂点**に対して行う(辺の途中は見ない)。異なる点が 5 個未満の輪郭(4 隅だけの\n矩形など)では楕円が決まらないので、囲む面積のモーメントから求める。\n\n``a``, ``b`` は未使用。'),
     ("elliptic_axis_xld", "features", CON, MAT, "xld", {"kind": "elliptic_axis"},
-     '最大の点数を持つ輪郭に楕円を当てはめ(``cv2.fitEllipse``)、``(Ra, Rb, Phi)`` を ``match`` ソートの 3 成分ベクトルで返す —— ``Ra``/``Rb`` は長半径・短半径 [px]、``Phi`` は主軸の角(ラジアン、列軸から**画面上で反時計回り**・行は下向き、-π/2 より大きく π/2 以下)。HALCON の ``elliptic_axis_xld``（Parameters of the equivalent ellipse of contours or polygons.）と同じ 3 値。\n\n★2026-11-03 まで Phi の**符号が逆**だった(``cv2.fitEllipse`` の角は画面上で時計回り。反時計回り 20 度の棒で -0.3505 rad)。\n\n領域版 ``elliptic_axis`` と同じ形。輪郭点への最小二乗当てはめなので、領域の\nモーメントからの値とは一致しない(30x70 の矩形で region (40.41, 17.31, 0.0) 対\nxld (44.53, 16.99, 0.0018))。\n\n★2026-09-26 まで短軸/長軸の比 1 スカラーを返していた\n(``docs/hardening/dimensional-features-were-normalised.md``)。\n\n``a``, ``b`` は未使用。点が 5 個以上の輪郭が無いときは 0(スカラー)を返す。\ncv2 が要る。'),
+     '最大の点数を持つ輪郭に楕円を当てはめ(``cv2.fitEllipse``)、``(Ra, Rb, Phi)`` を ``match`` ソートの 3 成分ベクトルで返す —— ``Ra``/``Rb`` は長半径・短半径 [px]、``Phi`` は主軸の角(ラジアン、列軸から**画面上で反時計回り**・行は下向き、-π/2 より大きく π/2 以下)。HALCON の ``elliptic_axis_xld``（Parameters of the equivalent ellipse of contours or polygons.）と同じ 3 値。\n\n★2026-11-03 まで Phi の**符号が逆**だった(``cv2.fitEllipse`` の角は画面上で時計回り。反時計回り 20 度の棒で -0.3505 rad)。\n\n領域版 ``elliptic_axis`` と同じ形。輪郭点への最小二乗当てはめなので、領域の\nモーメントからの値とは一致しない(30x70 の矩形で region (40.41, 17.31, 0.0) 対\nxld (44.53, 16.99, 0.0018))。\n\n★2026-09-26 まで短軸/長軸の比 1 スカラーを返していた\n(``docs/hardening/dimensional-features-were-normalised.md``)。\n\n``a``, ``b`` は未使用。点が 5 個以上の輪郭が無いときは 0(スカラー)を返す。\n当てはめは**頂点**に対して行う(辺の途中は見ない)ので、直線の辺は途中にも点を置くこと。異なる点が\n5 個未満の輪郭(4 隅だけの矩形など)では楕円が決まらないので、囲む面積のモーメント(HALCON の定義)から\n求める: 半辺長 l1 の矩形で Ra = 2 l1 / sqrt(3)。\ncv2 が要る。'),
     ("diameter_xld", "features", CON, FEA, "xld", {"kind": "diameter"},
      '最大の点数を持つ輪郭の直径 [px] = 輪郭点 2 点間の最大距離(最大弦)。HALCON の ``diameter_xld``（Maximum distance between two contour or polygon points.）と同じ量・同じ単位。\n\n領域版 ``diameter_region`` と同じ量(30x70 の矩形で 75.77 対 74.85)。\n\n★2026-09-26 まで最小外接円(``cv2.minEnclosingCircle``)の直径を画像の最大辺長で\n割った値を返していた(``docs/hardening/dimensional-features-were-normalised.md``)。\n\n``a``, ``b`` は未使用。点が 5 個以上の輪郭が無いときは 0 を返す。cv2 が要る。'),
     ("rectangularity_xld", "features", CON, FEA, "xld", {"kind": "rectangularity"},
@@ -2295,7 +2321,7 @@ SEED: list[tuple] = [
     ("junctions_skeleton", "region", REG, REG, "region_trans", {"kind": "junctions_skeleton"},
      '骨格化した領域のうち、3x3 近傍に 3 つ以上の骨格画素を持つ画素(分岐点・\n交差点)だけを残す。骨格の端点(``pruning`` が削る対象)ではなく、枝分かれ\nする結節点を検出する。HALCON の ``junctions_skeleton``（Find junctions and\nend points in a skeleton.）に相当(HALCON は端点も同時に返すが、ここでは\n分岐点のみを検出する近似)。\n\n``a``, ``b`` は未使用。'),
     ("get_region_thickness", "features", REG, FEA, "region_feat", {"metric": "thickness"},
-     '領域の太さ [px] の近似値 ``2 × 最大内接円半径``(``distance_transform_edt`` の最大値の 2 倍)。\n画像の外は背景とみなす(縁に接する領域も、画像を広げたときと同じ太さ。全面の 60x80 は 60)。\n幅が奇数画素の領域では 1 画素大きい(幅 3 で 4、幅 10 で 10)。\n\nHALCON の ``get_region_thickness``（Access the thickness of a region along the main axis.）が定義する\n「主軸に沿った太さのプロファイル」とは異なり、方向を問わないグローバルな最大内接半径\nだけを見る単純化(主軸方向の情報は失われる)。\n\n★2026-09-26 まで画像の最大辺長で割っていて、厚みが画像の長辺の半分を超える領域は\n全部 1.0 に頭打ちしていた(30x70 の矩形で 0.1500、いまは 30.0)。\n``docs/hardening/dimensional-features-were-normalised.md``。\n\n``a``, ``b`` は未使用。'),
+     '領域の太さ [px] の近似値 ``2 × 最大内接円半径``(縦横 2 倍に\n拡大した領域の ``distance_transform_edt`` の最大値)。軸に平行な帯では幅の画素数に一致する(奇数でも偶数でも)。\n画像の外は背景とみなす(縁に接する領域も、画像を広げたときと同じ太さ。全面の 60x80 は 60)。\n\nHALCON の ``get_region_thickness``（Access the thickness of a region along the main axis.）が定義する\n「主軸に沿った太さのプロファイル」とは異なり、方向を問わないグローバルな最大内接半径\nだけを見る単純化(主軸方向の情報は失われる)。\n\n★2026-09-26 まで画像の最大辺長で割っていて、厚みが画像の長辺の半分を超える領域は\n全部 1.0 に頭打ちしていた(30x70 の矩形で 0.1500、いまは 30.0)。\n``docs/hardening/dimensional-features-were-normalised.md``。\n\n``a``, ``b`` は未使用。'),
 ]
 
 

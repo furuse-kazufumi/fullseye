@@ -1,0 +1,147 @@
+"""Small array helpers that several modules share: one body for one behaviour.
+
+複数のモジュールが使う配列の小さな補助。中身が同じだった内部の関数を 1 か所に集めた物(2026-12-27)。
+Internal: not part of the public interface.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+
+def knob01(x) -> float:
+    """``backends_regions3._knob`` と同じ(非有限は 0.5、[0,1] に切る)。"""
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return 0.5
+    if not np.isfinite(x):
+        return 0.5
+    return min(1.0, max(0.0, x))
+
+
+def max_all_ones_rect(m: np.ndarray):
+    """Largest axis-aligned all-True rectangle. Returns (top, left, bottom, right)."""
+    h, w = m.shape
+    if not m.any():
+        return None
+    height = np.zeros(w, dtype=np.int64)
+    best = None                                           # (area, top, left, bottom, right)
+    for r in range(h):
+        height = np.where(m[r], height + 1, 0)
+        stack = []                                        # (start_col, bar_height)
+        for i in range(w + 1):
+            cur = int(height[i]) if i < w else 0
+            start = i
+            while stack and stack[-1][1] > cur:
+                idx, hgt = stack.pop()
+                area = hgt * (i - idx)
+                if hgt > 0 and (best is None or area > best[0]):
+                    best = (area, r - hgt + 1, idx, r, i - 1)
+                start = idx
+            stack.append((start, cur))
+    if best is None:
+        return None
+    return (best[1], best[2], best[3], best[4])
+
+
+def gray01(v):
+    """Coerce input to a finite 2-D float64 image in [0,1] (fail-soft)."""
+    x = np.asarray(v, np.float64)
+    if x.ndim == 3:                       # accidental colour -> luma
+        x = x.mean(axis=-1)
+    elif x.ndim != 2:
+        x = np.atleast_2d(x).astype(np.float64)
+    x = np.nan_to_num(x, nan=0.0, posinf=1.0, neginf=0.0)
+    if x.size == 0:
+        return np.zeros((1, 1), np.float64)
+    return np.clip(x, 0.0, 1.0)
+
+
+def size_of(a) -> int:
+    """Element count of *a* without promoting it to float64 first."""
+    shp = getattr(a, "shape", None)
+    if shp is None:
+        shp = np.shape(a)
+    n = 1
+    for d in shp:
+        n *= int(d)
+    return n if shp else 1
+
+
+def float_array_unmasked(a, name: str) -> np.ndarray:
+    """Coerce to float64, refusing the two silent-truncation traps."""
+    if np.ma.is_masked(a):
+        raise ValueError("%s is a masked array with masked (invalid) entries — "
+                         "coercion would strip the mask and use the raw values "
+                         "underneath; fill or drop them explicitly" % (name,))
+    if np.iscomplexobj(a):
+        raise ValueError("%s is complex — coercion to float64 would silently "
+                         "discard the imaginary part; take .real/.imag/abs() "
+                         "explicitly" % (name,))
+    arr = np.ascontiguousarray(a, dtype=np.float64)
+    if not np.isfinite(arr).all():
+        n = int((~np.isfinite(arr)).sum())
+        raise ValueError("%s has %d non-finite value(s) (NaN/Inf) — refusing"
+                         % (name, n))
+    return arr
+
+
+def point_cloud_checked(points, min_points: int, name: str = "points") -> np.ndarray:
+    """(N,3) の実数点群であることを検証し、float64 の連続配列にして返す。
+
+    点数不足・次元違い・非有限値を明示的な ValueError で弾く(黙って NaN を
+    下流に流さない)。
+    """
+    arr = np.asarray(points, dtype=np.float64)
+    if arr.ndim != 2 or arr.shape[1] != 3:
+        raise ValueError(
+            f"{name} must be a point cloud of shape (N,3): shape={arr.shape}"
+        )
+    n = arr.shape[0]
+    if n < min_points:
+        raise ValueError(
+            f"{name} has too few points: N={n} (this metric needs at least {min_points} points)"
+        )
+    if not np.all(np.isfinite(arr)):
+        raise ValueError(f"{name} contains NaN/Inf; remove them during preprocessing")
+    return np.ascontiguousarray(arr)
+
+
+def mask_2d(v) -> np.ndarray:
+    """Coerce any region-ish input to a 2-D boolean foreground mask (fail-soft)."""
+    a = np.asarray(v, dtype=np.float64)
+    if a.ndim == 0:
+        a = a.reshape(1, 1)
+    elif a.ndim == 1:
+        a = a.reshape(1, -1)
+    elif a.ndim > 2:
+        a = a.reshape(a.shape[0], -1)
+    return np.isfinite(a) & (a > 0.5)
+
+
+def finite_vec3(x, name="vector"):
+    a = np.asarray(x, np.float64).reshape(-1)
+    if a.shape != (3,) or not np.all(np.isfinite(a)):
+        raise ValueError("%s must be a finite (3,) vector" % name)
+    return a
+
+
+def points_n3(a) -> np.ndarray:
+    a = np.asarray(a, np.float64)
+    if a.ndim != 2 or a.shape[1] != 3:
+        raise ValueError("expected (N, 3) points, got shape %r" % (a.shape,))
+    return a
+
+
+def quat_mul_wxyz(a, b):
+    w1, x1, y1, z1 = a
+    w2, x2, y2, z2 = b
+    return np.array([w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2, w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+                     w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2])
+
+
+def pixel_centre_grid(h, w):
+    """画素**中心**の座標 (y, x)。左上画素の中心が (0.5, 0.5)。"""
+    y = np.arange(h, dtype=np.float64)[:, None] + 0.5
+    x = np.arange(w, dtype=np.float64)[None, :] + 0.5
+    return y, x

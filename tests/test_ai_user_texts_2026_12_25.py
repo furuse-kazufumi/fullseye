@@ -40,9 +40,9 @@ def test_the_thickness_text_agrees_with_what_the_operator_returns():
     for width in (1, 3, 10, 11):
         mask = np.zeros((40, 60))
         mask[8:8 + width, 5:55] = 1.0
-        assert float(fullseye.apply(mask, "get_region_thickness")) == width + width % 2
+        assert float(fullseye.apply(mask, "get_region_thickness")) == width
     doc = next(op for op in ops.REGISTRY if op.name == "get_region_thickness").doc
-    assert "幅が奇数画素の領域では 1 画素大きい" in doc
+    assert "幅の画素数に一致する(奇数でも偶数でも)" in doc
     from fullseye.recipebook import book_2d
     assert "along its main" not in inspect.getsource(book_2d)
 

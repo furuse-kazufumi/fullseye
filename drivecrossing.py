@@ -75,6 +75,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 from backend_safe import require_int_param
+from argcheck import finite_must_be as _finite, nonneg_must_be as _nonneg, positive_must_be as _positive
 
 __all__ = [
     "SOURCES", "CROSSING_TIMING", "LAMP_FLASH_PER_MIN", "LAMP_SIGHT_DISTANCE", "BOOM_HEIGHT", "NO_STOP_DISTANCE",
@@ -148,28 +149,6 @@ SOURCES: Dict[str, Dict[str, str]] = {
 
 
 # ───────────────────────────── 入力の検査 ─────────────────────────────
-def _finite(v, name: str, op: str) -> float:
-    try:
-        x = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a number (got %r)" % (op, name, v)) from None
-    if not math.isfinite(x):
-        raise ValueError("%s: %s must be finite (got %r)" % (op, name, v))
-    return x
-
-
-def _positive(v, name: str, op: str) -> float:
-    x = _finite(v, name, op)
-    if x <= 0:
-        raise ValueError("%s: %s must be > 0 (got %r)" % (op, name, v))
-    return x
-
-
-def _nonneg(v, name: str, op: str) -> float:
-    x = _finite(v, name, op)
-    if x < 0:
-        raise ValueError("%s: %s must be >= 0 (got %r)" % (op, name, v))
-    return x
 
 
 def _array(v, name: str, op: str, allow_inf: bool = False) -> np.ndarray:

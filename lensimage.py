@@ -489,11 +489,17 @@ def distortion_map(system, image_size=(256, 256), pixel_pitch_um=5.5, fields=Non
 # rendering
 # --------------------------------------------------------------------------- #
 def _relative_illumination(system, para, fields, obj_inf, rings=6):
-    """Traced transmission (valid-ray fraction, normalised to the axis) x cos^4."""
+    """Traced transmission (valid-ray fraction, normalised to the axis) x cos^4.
+
+    The fraction is an area only if every ray stands for the same area of the pupil: ring k of 6k rays is then the
+    middle of its annulus, and the last ring sits half a ring width inside the rim. On the rim itself (fill 1) the
+    outer ring is lost to rounding or to the sag of the stop surface as soon as the field is not zero.
+    """
+    fill = rings / (rings + 0.5)
     base = None
     out = []
     for f in fields:
-        b = RT.ray_bundle(system, field=f, rings=rings)
+        b = RT.ray_bundle(system, field=f, rings=rings, pupil_fill=fill)
         frac = float(b["valid"].mean())
         if base is None:
             base = frac if frac > 0 else 1.0

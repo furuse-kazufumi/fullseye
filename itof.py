@@ -770,6 +770,10 @@ def itof_multipath_separate(phasors, frequencies_hz=None, n_paths=2, pencil=None
         rhs = (np.conj(np.swapaxes(Vd, 1, 2)) @ X[:, :, None])[..., 0]
         alpha = np.linalg.solve(VhV + 1e-12 * np.eye(P)[None] * np.abs(VhV).max(), rhs[..., None])[..., 0]
     fit = (Vd @ alpha[:, :, None])[..., 0]
+    if F % 2 == 0:
+        # F が偶数なら kk は半整数で、複素数のべき乗は位相を (−π, π] に取る。位相が π を越える経路(粗い範囲の後ろ半分)
+        # では列が e^{−2πi·kk} = −1 倍になり、α の符号が反対に出る。ここで元の枝に戻す(強さと残差は変わらない)。
+        alpha = np.where(np.angle(zu) < 0.0, -alpha, alpha)
     with np.errstate(divide="ignore", invalid="ignore"):
         resid = np.linalg.norm(X - fit, axis=1) / np.maximum(np.linalg.norm(X, axis=1), 1e-300)
     pf = C_LIGHT / (2.0 * fc)

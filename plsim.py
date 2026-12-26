@@ -43,6 +43,7 @@ import numpy as np
 from backend_safe import require_int_param
 from lazy_scipy import sparse as _sps, special as _spc
 from lazy_scipy import lazy_module
+from argcheck import nonneg_finite as _nonneg, positive_finite as _positive
 _spl = lazy_module("scipy.sparse.linalg")
 
 __all__ = ["pl_diffusion_psf", "pl_image_simulate", "pl_groove_visibility"]
@@ -60,18 +61,6 @@ _CG_RTOL = 1e-10
 # --------------------------------------------------------------------------- #
 # 入口の検査(fail-closed)                                                     #
 # --------------------------------------------------------------------------- #
-def _positive(v, name: str, op: str) -> float:
-    f = float(v)
-    if not np.isfinite(f) or f <= 0.0:
-        raise ValueError("%s: %s must be a positive finite number, got %r" % (op, name, v))
-    return f
-
-
-def _nonneg(v, name: str, op: str) -> float:
-    f = float(v)
-    if not np.isfinite(f) or f < 0.0:
-        raise ValueError("%s: %s must be a non-negative finite number, got %r" % (op, name, v))
-    return f
 
 
 def _as_map(a, name: str, op: str) -> np.ndarray:

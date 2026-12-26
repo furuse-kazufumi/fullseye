@@ -3,7 +3,7 @@
 計測モデル(dict handle)に幾何オブジェクト(線/円/矩形/楕円)を登録し、apply で
 **参照形状の法線方向**に短い測定線を張ってサブピクセルのエッジ位置を測り、
 得られたエッジ点に形状を再フィット(``measure.fit_line`` / ``fit_circle`` /
-``fit_ellipse`` / ``fit_rectangle2``)して幾何パラメータと RMS 残差を返す。
+``fit_ellipse`` / ``fit_rectangle2_lsq``)して幾何パラメータと RMS 残差を返す。
 
 画像は 2D float64(グレー値の単位は任意。振幅 ``score`` はその単位のエッジ両側の
 グレー差)、点は (row, col)。
@@ -277,8 +277,11 @@ def _edge_on_profile(img, r0, c0, dr, dc, half=6.0, sigma=1.0):
     return r0 + t * dr, c0 + t * dc, amp
 
 
-def _fit(t, pts):
-    """エッジ点に参照形状をフィットし (params dict, rms) を返す。失敗は ValueError。"""
+def _fit(t, pts, ref, side):
+    """エッジ点に参照形状をフィットし (params dict, rms) を返す。失敗は ValueError。
+
+    ``ref`` = 参照形状のパラメータ、``side`` = 各エッジ点が属する矩形の辺の番号 0..3
+    (矩形のときだけ使う)。"""
     import measure as me
     if t == "line":
         f = me.fit_line(pts)
@@ -308,9 +311,26 @@ def _fit(t, pts):
         rms = float(np.sqrt(np.mean((x - ex) ** 2 + (y - ey) ** 2)))
         return {"row": f["cy"], "col": f["cx"], "phi": phi, "ra": f["ra"], "rb": f["rb"]}, rms
     if t == "rect":
-        f = me.fit_rectangle2(pts)
-        return {"row": f["cy"], "col": f["cx"], "phi": float(np.radians(f["angle_deg"])),
-                "l1": f["l1"], "l2": f["l2"]}, f["rms"]
+        # 最小面積の外接矩形(fit_rectangle2)は全点を包むので、雑音のぶん必ず外へ広がる。
+        # 点の少ない正方形では 45 度回った矩形も全点を通る。各点の属する辺は分かっているので、
+        # 参照矩形から始める最小二乗で解く。
+        if len(pts) < 5 or np.any(np.bincount(side, minlength=4) == 0):
+            raise ValueError("rectangle needs >= 5 edge points and at least one on each of its 4 "
+                             f"sides; got {np.bincount(side, minlength=4).tolist()} per side")
+        row, col, phi, l1, l2 = ref
+        start = {"cy": row, "cx": col, "l1": l1, "l2": l2, "angle_deg": np.degrees(phi)}
+        # 1 回目は重みなし(tukey_c を事実上無限大に): 参照から平行にずれた辺を外れ値と
+        # 間違えて捨てないため。2 回目で既定の Tukey 重みを掛け、本物の外れ値を落とす。
+        f = me.fit_rectangle2_lsq(pts, tukey_c=1e12, init=start)
+        # 1 辺 5 点に満たないうちは残差から外れ値を見分けられないので 1 回目のまま。
+        if len(pts) >= 20:
+            f = me.fit_rectangle2_lsq(pts, init=f)
+        # rms は他の形状と同じく **全エッジ点** の残差(外れ値を隠さない)。
+        th = np.radians(f["angle_deg"])
+        rms = me._rectangle_rms(pts[:, ::-1], np.array([f["cx"], f["cy"]]),
+                                np.array([np.cos(th), np.sin(th)]), f["l1"], f["l2"])
+        return {"row": f["cy"], "col": f["cx"], "phi": float(th),
+                "l1": f["l1"], "l2": f["l2"]}, rms
     raise ValueError(f"unknown metrology object type {t!r}")
 
 
@@ -323,7 +343,8 @@ def apply_metrology_model(model, image, measure_length=6.0, sigma=1.0, threshold
     各結果 dict: ``type`` / ``edge_points`` (M,2) / ``amplitudes`` (M,) 符号つきグレー差 /
     ``score`` = 平均 |振幅| / ``centroid`` / ``params``(再フィット形状; 直線は
     row1,col1,row2,col2,angle_deg / 円は row,col,radius / 楕円は row,col,phi,ra>=rb /
-    矩形は row,col,phi,l1>=l2)/ ``rms`` = フィット残差 [px]。エッジ点が足りず
+    矩形は row,col,phi,l1>=l2)/ ``rms`` = フィット残差 [px]。矩形は参照矩形から始める
+    最小二乗(``fit_rectangle2_lsq``)で、4 辺すべてにエッジ点が要る。エッジ点が足りず
     フィットできない場合は ``params=None``, ``rms=inf``, ``error`` に理由を入れる
     (他オブジェクトの計測は続行)。楕円・矩形の ``phi`` は長軸(ra / l1)の向き。
 
@@ -340,12 +361,13 @@ def apply_metrology_model(model, image, measure_length=6.0, sigma=1.0, threshold
         if t not in _SAMPLERS:
             raise ValueError(f"unknown metrology object type {t!r}")
         ref, nrm = _SAMPLERS[t](p, n)
-        pts, amps = [], []
-        for (r0, c0), (dr, dc) in zip(ref, nrm):
+        pts, amps, side = [], [], []
+        for k, ((r0, c0), (dr, dc)) in enumerate(zip(ref, nrm)):
             e = _edge_on_profile(img, r0, c0, dr, dc, half=measure_length, sigma=sigma)
             if e is None or abs(e[2]) < threshold:
                 continue
             pts.append((e[0], e[1])); amps.append(e[2])
+            side.append(4 * k // len(ref))                   # 矩形の標本は辺ごとに同数ずつ並ぶ
         pts = np.asarray(pts, float).reshape(-1, 2)
         amps = np.asarray(amps, float)
         res = {"type": t, "edge_points": pts, "amplitudes": amps,
@@ -353,7 +375,7 @@ def apply_metrology_model(model, image, measure_length=6.0, sigma=1.0, threshold
                "centroid": pts.mean(0) if len(pts) else np.zeros(2),
                "params": None, "rms": float("inf")}
         try:
-            res["params"], res["rms"] = _fit(t, pts)
+            res["params"], res["rms"] = _fit(t, pts, p, side)
         except ValueError as ex:
             res["error"] = str(ex)
         results.append(res)

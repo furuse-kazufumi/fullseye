@@ -173,6 +173,7 @@ import numpy as np
 from lazy_scipy import ndimage as _ndi
 
 import optics as _optics
+from argcheck import count_in_powers as _count
 
 __all__ = [
     "lf_synthesize",
@@ -286,17 +287,6 @@ def _positive(v, name: str) -> float:
     if f <= 0.0:
         raise ValueError("%s must be > 0, got %g" % (name, f))
     return f
-
-
-def _count(v, name: str, lo: int, hi: int) -> int:
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
-        raise ValueError("%s must be an int, got %r" % (name, type(v).__name__))
-    n = int(v)
-    if n < lo or n > hi:
-        raise ValueError("%s must be in [%d, %d], got %d (the cap is there so a "
-                         "mistyped exponent fails instead of allocating "
-                         "gigabytes)" % (name, lo, hi, n))
-    return n
 
 
 def _slope(v, name: str) -> float:

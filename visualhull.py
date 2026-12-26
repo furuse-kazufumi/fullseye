@@ -34,6 +34,7 @@ import warnings
 import numpy as np
 from lazy_scipy import ndimage
 from backend_safe import require_finite
+from arrayform import points_n3 as _as_pts3
 
 __all__ = ["synthesize_silhouette", "carve", "visual_hull", "look_at",
            "carve_look_at"]
@@ -42,11 +43,6 @@ Bounds = Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float]]
 
 
 # --- small validators ------------------------------------------------------- #
-def _as_pts3(a) -> np.ndarray:
-    a = np.asarray(a, np.float64)
-    if a.ndim != 2 or a.shape[1] != 3:
-        raise ValueError("expected (N, 3) points, got shape %r" % (a.shape,))
-    return a
 
 
 def _as_K(K) -> np.ndarray:

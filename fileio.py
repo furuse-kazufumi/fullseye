@@ -29,6 +29,7 @@ import tempfile
 import threading
 import types
 import uuid
+import warnings
 import zipfile
 import zlib
 import xml.etree.ElementTree as _ET
@@ -432,7 +433,7 @@ def _ply_table(value, op: str):
     vertices = _mesh._finite_points(value["vertices"], "vertices", op)
     if vertices.shape[0] == 0:
         raise ValueError(f"{op}: vertices must not be empty")
-    faces = np.asarray(value.get("faces", np.zeros((0, 3), np.int64)), dtype=np.int64)
+    faces = _mesh._integer_faces(value.get("faces", np.zeros((0, 3), np.int64)), "faces", op)
     if faces.size == 0:
         faces = np.zeros((0, 3), np.int64)
     if faces.ndim != 2 or faces.shape[1] != 3:
@@ -1859,6 +1860,10 @@ def em_mrc_read(data):
 
     ``meta`` は Å 単位を明示した ``voxel_size`` / ``origin`` を返す。非標準軸順、
     extended header、切れたデータ、shape と mode の不一致は名指しで拒否する。
+    ``nstart`` は最初のボクセルの単位胞内の格子番号 (x, y, z)(NXSTART/NYSTART/NZSTART、
+    ``origin`` には足していない)、``cell_angles`` は軸の間の角度 (alpha, beta, gamma) [度]。
+    直角でない格子は読めるが、``voxel_size`` だけで位置を計算すると誤るので ``UserWarning`` を出す
+    (角度が 3 つとも 0 = 未記入のファイルには出さない)。
     呼び出し例: ``volume, meta = em_mrc_read(payload)``。
     """
     op = "em_mrc_read"
@@ -1904,10 +1909,17 @@ def em_mrc_read(data):
     origin = np.asarray(struct.unpack_from(endian + "3f", raw, 196), dtype=np.float64)
     if not np.all(np.isfinite(origin)):
         raise ValueError(f"{op}: origin contains NaN/Inf")
+    nstart = np.asarray(struct.unpack_from(endian + "3i", raw, 16), dtype=np.int64)
+    angles = np.asarray(struct.unpack_from(endian + "3f", raw, 52), dtype=np.float64)
+    if angles.any() and not np.all(np.abs(angles - 90.0) <= 1e-3):
+        warnings.warn(f"{op}: the cell axes are not at right angles (alpha, beta, gamma = "
+                      f"{angles.tolist()} deg); voxel_size alone does not give positions",
+                      UserWarning, stacklevel=2)
     result = array[0] if nz == 1 else array
     return result, {"format": "MRC2014", "mode": int(mode),
                     "voxel_size": voxel, "voxel_unit": "angstrom",
-                    "origin": origin, "origin_unit": "angstrom"}
+                    "origin": origin, "origin_unit": "angstrom",
+                    "nstart": nstart, "cell_angles": angles}
 
 
 def _nrrd_unit(value, op: str):

@@ -36,7 +36,7 @@ def test_metrology_circle_on_a_quarter_arc_has_no_bias():
     err = []
     for _ in range(100):
         x, y = _arc(rng, 162.6, 91, 1.0)
-        params, rms = mt._fit("circle", np.column_stack([y + 300.0, x + 300.0]))
+        params, rms = mt._fit("circle", np.column_stack([y + 300.0, x + 300.0]), None, None)
         err.append(2 * params["radius"] - 325.2)
         assert rms < 1.5
     assert abs(np.mean(err)) < 0.4

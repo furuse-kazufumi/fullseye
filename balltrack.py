@@ -57,7 +57,16 @@ def ball_detect(image, *, mode: str = "bright", thresh=None, color=None, color_t
     ``mode`` = "bright"(明るい塊、``thresh`` 既定 = 平均 + 2σ)/ "dark"(暗い塊)/ "color"(``color`` (3,) との RGB 距離 < color_tol)/
     "chroma"(明るさで正規化した色の距離 < color_tol: 陰影に強い)。
     返り値 = ``[{"col", "row", "radius", "area", "fill", "score"}, …]``(score 降順、fill = 面積 / 外接円の面積で球らしさ)。
-    半径が ``radius_range`` の外の塊は捨てる。"""
+    半径が ``radius_range`` の外の塊は捨てる。
+
+    ★``radius`` は球の半径そのものではなく、**しきい値を超えた画素の数 A の等価半径** ``sqrt(A/π)``。
+    既定のしきい値(平均 + 2σ)は球が画面を占める割合とぼけで動くので、``radius`` も動く
+    (80x80 に明るさ 1 の円盤 1 つ、ぼけ σ 0〜3 px: 半径 4 は +0.2〜+2.9 px、半径 16 は −0.2〜−1.9 px)。
+    寸法として使うときは ``thresh`` に球と背景の明るさの中点を渡す(同じ画像でぼけ 1 px まで誤差 0.25 px 以内。
+    ぼけが半径に近づくと中点でも縮む: ぼけ 3 px で半径 16 は −0.3 px、半径 4 は −1.9 px)。``color`` / ``chroma`` では ``color_tol`` が同じ役をする。重心 ``col`` / ``row`` は
+    しきい値にほとんど依らない。
+    ``radius`` is the equivalent radius of the thresholded pixel count; pass ``thresh`` = the mid-level
+    between ball and background to use it as a size."""
     max_candidates = _check_limit(max_candidates, "max_candidates", "ball_detect")
     from scipy import ndimage
     if np.iscomplexobj(image):

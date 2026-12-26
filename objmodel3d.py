@@ -91,11 +91,11 @@ def smallest_sphere_object_model_3d(points):
 
 
 def distance_object_model_3d(points_a, points_b) -> float:
-    """2 つの 3D モデル間の最小点間距離(distance_object_model_3d)。"""
+    """2 つの 3D モデル間の最小点間距離(distance_object_model_3d)。空の点群との距離は ``inf``。"""
     from scipy.spatial import cKDTree
     a, b = _pts(points_a), _pts(points_b)
-    if len(a) == 0 or len(b) == 0:
-        return 0.0
+    if len(a) == 0 or len(b) == 0:          # 0 は「接触」の意味になるので返さない
+        return float("inf")
     return float(cKDTree(b).query(a, k=1)[0].min())
 
 
@@ -135,11 +135,14 @@ def _plane_normal_norm(nrm, op):
 
 
 def edges_object_model_3d(points, k: int = 12, thresh: float = 0.08) -> np.ndarray:
-    """局所曲率が高い点=3D エッジを抽出(edges_object_model_3d)。近傍 PCA の平面性で判定。"""
+    """局所曲率が高い点=3D エッジを抽出(edges_object_model_3d)。近傍 PCA の平面性で判定。
+
+    点が ``k`` 個より少なければ全点を近傍に使う。3 点以下は必ず 1 つの平面に載るのでエッジ無し。"""
     from scipy.spatial import cKDTree
     p = _pts(points)
-    if len(p) <= k:
-        return p
+    if len(p) < 4:
+        return np.zeros((0, 3))
+    k = min(k, len(p))
     _, idx = cKDTree(p).query(p, k=k)
     # ★1.0 前の修正 2026-11-05 abs-floor: 以前は ``w[0] / (w.sum() + 1e-12)``。w は長さ² なので、座標 1e-6 の点群では
     #   床が本体と同じ桁になりエッジ点が 1 個も出なかった。床は座標の大きさ² に対する相対量。
@@ -278,19 +281,85 @@ def simplify_object_model_3d(points, voxel=0.05):
     return out
 
 
-def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
-    """平面 (a,b,c,d) より上の点群体積を凸包で近似(volume_object_model_3d_relative_to_plane)。"""
+def _hull_volume(p) -> float:
+    """凸包の体積。4 点未満・平らな点群は 0。"""
     from scipy.spatial import ConvexHull
-    p = _pts(points)
-    a, b, c, d = plane; nrm = np.array([a, b, c], float)
-    signed = (p @ nrm + d) / _plane_normal_norm(nrm, "volume_object_model_3d_relative_to_plane")
-    above = p[signed > 0]
-    if len(above) < 4:
+    if len(p) < 4:
         return 0.0
     try:
-        return float(ConvexHull(above).volume)
+        return float(ConvexHull(p).volume)
     except Exception:
         return 0.0
+
+
+def _cut_hull_volume(p, signed) -> float:
+    """点群全体の凸包を平面(``signed`` = 0)で切った、上側の体積。"""
+    from scipy.spatial import ConvexHull
+    try:
+        s = ConvexHull(p).simplices
+    except Exception:
+        return 0.0
+    e = np.vstack([s[:, [0, 1]], s[:, [1, 2]], s[:, [2, 0]]])
+    e = np.vstack([e, e[:, ::-1]])
+    e = e[(signed[e[:, 0]] > 0) & (signed[e[:, 1]] < 0)]      # 平面をまたぐ辺(上の端が先)
+    a, b = signed[e[:, 0], None], signed[e[:, 1], None]
+    cut = p[e[:, 0]] + (p[e[:, 1]] - p[e[:, 0]]) * (a / (a - b))
+    return _hull_volume(np.vstack([p[signed >= 0], cut]))
+
+
+def _all_on_outline(q, nrm, tol) -> bool:
+    """平面内の点 ``q`` がすべて自分たちの凸な輪郭の上にある(内側に点が無い)か。"""
+    from scipy.spatial import ConvexHull
+    q = (q - q.mean(0)) @ np.linalg.svd(nrm[None])[2][1:].T
+    try:
+        edges = ConvexHull(q).equations
+    except Exception:
+        return True
+    d = np.full(len(q), -np.inf)
+    for e in edges:                                           # 辺ごと: 大きな地面でもメモリを使わない
+        np.maximum(d, q @ e[:2] + e[2], out=d)
+    return bool(d.min() >= -max(4 * tol, 1e-9 * float(np.ptp(q))))
+
+
+def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
+    """平面 (a,b,c,d) より上の点群体積を凸包で近似(volume_object_model_3d_relative_to_plane)。
+
+    平面の上と**平面に載った点**(入力の型の丸め誤差の範囲を含む)の凸包の体積。平面に載った点が物体の真下より
+    大きく広がり、その輪郭の内側にも点があるとき(周りの地面の点など)は、それを除いた値を返し ``UserWarning``
+    を出す。輪郭の角だけなら(角錐台の頂点など)物体の底面として数える。平面の下にも点がある場合、
+    平面と最も低い上側の点の間は含まれない。物体全体の凸包を平面で切った体積と 1 % を超えて違うときは、
+    両方の値を ``UserWarning`` で知らせる(返り値は上側の点の凸包のまま)。
+    """
+    p = _pts(points)
+    a, b, c, d = plane; nrm = np.array([a, b, c], float)
+    n = _plane_normal_norm(nrm, "volume_object_model_3d_relative_to_plane")
+    signed = (p @ nrm + d) / n
+    # 平面に載った点の符号は丸めで決まるので、座標の大きさに対する相対量で 0 とみなす
+    # float32 の点群は座標そのものが 6e-8 で丸められている
+    dt = np.asarray(points).dtype
+    rel = max(1e-12, 4 * float(np.finfo(dt).eps)) if dt.kind == "f" else 1e-12
+    tol = rel * max(float(np.abs(p).max(initial=0.0)), abs(float(d)) / n)
+    signed = np.where(np.abs(signed) <= tol, 0.0, signed)
+    import warnings
+    up = signed > 0
+    volume = _hull_volume(p[signed >= 0])
+    if up.any() and (signed == 0).any():
+        # 平面に載った点が物体の底面か、周りの地面かは点だけでは決まらない: 真下の柱より大きく
+        # はみ出すときは地面の疑いがあるので数えず、両方の値を知らせる
+        column = _hull_volume(np.vstack([p[up], p[up] - signed[up, None] * nrm / n]))
+        if volume > 1.5 * column and not _all_on_outline(p[signed == 0], nrm / n, tol):
+            above = _hull_volume(p[up])
+            warnings.warn("volume_object_model_3d_relative_to_plane: points in the plane reach far beyond "
+                          "the points above it (ground around the object?). Returned: volume without them "
+                          "= %g; with them it is %g." % (above, volume), UserWarning, stacklevel=2)
+            volume = above
+    if up.any() and (signed < 0).any():
+        cut = _cut_hull_volume(p, signed)
+        if abs(cut - volume) > 0.01 * cut:
+            warnings.warn("volume_object_model_3d_relative_to_plane: the cloud crosses the plane. "
+                          "Returned: hull of the points above it = %g. The convex body of all points, "
+                          "cut at the plane, has %g." % (volume, cut), UserWarning, stacklevel=2)
+    return volume
 
 
 def segment_object_model_3d(points, max_distance=0.1):
@@ -313,11 +382,16 @@ def segment_object_model_3d(points, max_distance=0.1):
 
 
 def prepare_object_model_3d(points, k=8):
-    """法線推定つきモデル前処理(近傍 PCA、prepare_object_model_3d)。"""
+    """法線推定つきモデル前処理(近傍 PCA、prepare_object_model_3d)。
+
+    点が ``k`` 個より少なければ全点を近傍に使う。1〜2 点では法線が決まらないので ``ValueError``。"""
     from scipy.spatial import cKDTree
     p = _pts(points)
-    if len(p) < k:
-        return {"points": p, "normals": np.tile([0, 0, 1.0], (len(p), 1))}
+    if len(p) == 0:
+        return {"points": p, "normals": np.zeros((0, 3))}
+    if len(p) < 3:
+        raise ValueError("prepare_object_model_3d: a normal needs at least 3 points, got %d" % len(p))
+    k = min(k, len(p))
     _, idx = cKDTree(p).query(p, k=k)
     normals = np.zeros((len(p), 3))
     for i, nb in enumerate(idx):
@@ -334,13 +408,17 @@ def trans_pose_shape_model_3d(points, pose):
 
 
 def project_shape_model_3d(points, cam_par, pose=None, shape=(256, 256)):
-    """3D モデルをカメラへ投影しエッジ画像を生成(project_shape_model_3d)。"""
+    """3D モデルをカメラへ投影しエッジ画像を生成(project_shape_model_3d)。
+
+    画像の外に写る点と、カメラの後ろ(z <= 0)の点は描かない。``projected`` には全点の (row, col) が入る。
+    """
     from calib import project_3d_point
     px = project_3d_point(points, cam_par, pose)
     H, W = shape; img = np.zeros((H, W))
-    rr = np.clip(px[:, 0].round().astype(int), 0, H - 1)
-    cc = np.clip(px[:, 1].round().astype(int), 0, W - 1)
-    img[rr, cc] = 1.0
+    z = _pts(points)[:, 2] if pose is None else rigid_trans_object_model_3d(points, pose)[:, 2]
+    r, c = px[:, 0].round(), px[:, 1].round()
+    seen = (z > 0) & (r >= 0) & (r < H) & (c >= 0) & (c < W)
+    img[r[seen].astype(int), c[seen].astype(int)] = 1.0
     return {"image": img, "projected": px}
 
 
@@ -374,8 +452,13 @@ def render_object_model_3d(points, cam_par, pose=None, shape=(256, 256), point_s
     px = project_3d_point(p, cam_par, pose)
     H, W = shape; img = np.zeros((H, W)); zbuf = np.full((H, W), np.inf)
     z = cam[:, 2]
-    zn = (z - z.min()) / (np.ptp(z) + 1e-9)
+    front = z[z > 0]                                         # 見えない点は明暗の範囲にも入れない
+    if len(front) == 0:
+        return img
+    zn = (z - front.min()) / (np.ptp(front) + 1e-9)
     for (row, col), depth, shade in zip(px, z, 1 - zn):
+        if not depth > 0:                                # カメラの後ろの点は写らない
+            continue
         r = int(round(row)); cc = int(round(col))
         for dr in range(-point_size, point_size + 1):
             for dc in range(-point_size, point_size + 1):

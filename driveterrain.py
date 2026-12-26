@@ -561,8 +561,9 @@ def mesh_signed_volume(V, F) -> float:
     空の入力(``V`` が 0 要素)は ValueError。"""
     if np.asarray(V).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("mesh_signed_volume: V (the vertices) is empty — pass at least one element")
+    from mesh import _integer_faces
     V = np.asarray(V, np.float64)
-    F = np.asarray(F, np.int64)
+    F = _integer_faces(F, "F", "mesh_signed_volume")      # 1.9 を黙って 1 にしない
     a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
     return float(np.sum(np.einsum("ij,ij->i", a, np.cross(b, c))) / 6.0)
 
