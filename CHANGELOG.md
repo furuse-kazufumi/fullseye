@@ -29,6 +29,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `blob_split`, two equal discs of radius 28 at a distance of 52: areas | 2284 / 2569 | 2437 / 2416 |
 | `lines_gauss` with `b >= 0.75`: largest distance of a point from a straight line 2 to 5 pixels wide | 6.0 px (bright line), 4.0 px (dark line) | 0.13 px |
 | the same, bright line 80.8 px long and 2 px wide: number of lines, total length | 2, 183.1 px | 1, 80.8 px |
+| `shaded_relief`, `colorize_height` with the default light from the north-west: mean brightness of steep north-west slopes of a terrain model | 0.38 | 0.92 |
+| `fit_circle3`, `fit_sphere3`, circles of `apply_metrology_model`: arc of 91 degrees, true diameter 325.20 | 324.28 | 325.20 |
+| the same on half circles with 20 % outliers, true diameter 200: mean error of the diameter | 3.0 | 5.0 |
+| the same: time for 60 points / 100,000 points | 0.15 ms / 12 to 17 ms | 0.3 to 0.8 ms / 65 to 80 ms |
+| `pod_hitmiss_fit`, ten inspectors of NASA/TM-20220013822: mean `a90_95_lr` (published 0.212) | 0.202 | 0.211 |
+| `cooc_feature_matrix`: energy | 0.199 (the square root) | 0.040 |
 
 ### Shapes of one picture: recognise, redraw, annotate and draw
 
@@ -88,7 +94,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - The strength threshold `a` is shared by dark and bright lines, relative to the strongest of either kind.
 - The default mode (`b = 0.5`) gives the same answer as before.
 
-### Changed defaults: four corrections found with measured data
+### Four corrections found with measured data
 
 - `shaded_relief`, `colorize_height`: the light came from the wrong side. With the default azimuth 315
   (north-west) the south-east slopes were lit and a hill looked like a hole. On a real terrain model
