@@ -13,6 +13,11 @@ surface.  The sag is the
 unit-RMS pupil polynomial ``(x*x-y*y)/sqrt(1/6)`` scaled so its peak-to-valley
 is the requested sag.  Refraction therefore sees the perturbed surface, not a
 post-hoc score correction.
+
+``group_tilt_deg`` turns its surfaces as one rigid body about the vertex of the
+first surface of the group; the surfaces outside the group and the image plane
+stay in place. For another pivot at a distance ``h`` behind that vertex add a
+``group_decenter_mm`` of ``h`` times the angle (in radians).
 """
 from __future__ import annotations
 
@@ -249,6 +254,48 @@ def _radius_from_fringes(s, fringes, wavelength_um=0.546074):
     return R * (1.0 + fringes * pct_per_fringe / 100.0)
 
 
+def _tilt_group(system, surf, idx, tilt_axis, value):
+    """Turn the surfaces *idx* of *surf* (edited in place) by *value* degrees as one rigid body.
+
+    The pivot is the vertex of the first surface of the group. A vertex behind it moves sideways (its decentre) and
+    along the axis (the thicknesses around it, so that everything outside the group stays where it is). Returns the
+    system's ``image_mm``, corrected in the same way when the group holds the last surface.
+    """
+    R = RT._rot(value, 0.0) if tilt_axis == 0 else RT._rot(0.0, value)
+    n = len(surf)
+    z = [RT._vertex_z(system, i) for i in range(n)]
+    first = min(idx)
+    pivot = np.array([*surf[first]["decenter"], z[first]])
+    dz = np.zeros(n + 1)                                     # the last entry is the image plane: it does not move
+    for i in idx:
+        s = surf[i]
+        move = (R - np.eye(3)) @ (np.array([*s["decenter"], z[i]]) - pivot)
+        ax, ay = s["tilt"]
+        if tilt_axis == 0:                                   # surface frame = Rx(ax) Ry(ay): a turn about x adds up
+            s["tilt"] = (ax + value, ay)
+        elif ax == 0.0:
+            s["tilt"] = (ax, ay + value)
+        else:
+            nx, ny, nz = (R @ RT._rot(ax, ay))[:, 2]
+            s["tilt"] = (math.degrees(math.atan2(-ny, nz)), math.degrees(math.asin(max(-1.0, min(1.0, nx)))))
+        s["decenter"] = (s["decenter"][0] + float(move[0]), s["decenter"][1] + float(move[1]))
+        dz[i] = move[2]
+    image_mm = system["image_mm"]
+    sense = 1.0
+    for i, s in enumerate(surf):
+        sense = -sense if s["mirror"] else sense
+        change = sense * float(dz[i + 1] - dz[i])
+        if change == 0.0:
+            continue
+        if s["t"] is not None:
+            s["t"] += change
+            if s["t"] < 0:
+                raise ValueError("group_tilt_deg makes surface %d thickness negative" % i)
+        if i == n - 1 and image_mm is not None:
+            image_mm += change
+    return image_mm
+
+
 def _apply_row(system, row, value):
     """Apply one signed row value; used by sensitivity gates as a second construction path."""
     surf = [dict(s) for s in system["surfaces"]]
@@ -257,6 +304,8 @@ def _apply_row(system, row, value):
     axis = 0 if row.get("axis", "y") == "x" else 1
     # A rotation about x steers in y, and a rotation about y steers in x.
     tilt_axis = 0 if row.get("axis", "y") == "y" else 1
+    if kind == "group_tilt_deg":
+        return _rebuild(dict(system, image_mm=_tilt_group(system, surf, idx, tilt_axis, value)), surf)
     for i in idx:
         s = surf[i]
         if kind == "radius_pct":
@@ -274,7 +323,7 @@ def _apply_row(system, row, value):
             s["n"] = (nd, vd * (1.0 + value / 100.0))
         elif kind in ("decenter_mm", "group_decenter_mm"):
             q = list(s["decenter"]); q[axis] += value; s["decenter"] = tuple(q)
-        elif kind in ("tilt_deg", "group_tilt_deg"):
+        elif kind == "tilt_deg":
             q = list(s["tilt"]); q[tilt_axis] += value; s["tilt"] = tuple(q)
         elif kind == "wedge_arcmin":
             q = list(s["tilt"]); q[tilt_axis] += value / 60.0; s["tilt"] = tuple(q)
