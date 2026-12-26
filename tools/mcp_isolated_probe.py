@@ -63,6 +63,7 @@ EXAMPLES: dict[str, dict] = {
     # ★2026-12-25: 要求が無いと計算できない op(既定は全部 None)なので、見本の要求を渡す
     "lens_design_start": {"kwargs": {"sensor_px": [2448, 2048], "pixel_um": 3.45, "field_mm": 100.0, "working_distance_mm": 300.0, "detail_mm": 0.1}},
     # ★2026-12-27: 点は x・y(または row・col)の名前で渡す。既定は None で、無ければ名指しで断る
+    "points_in_polygon": {"producers": ["phyllotaxis_pattern", "phyllotaxis_pattern"]},
     "polygon_select_at": {"args": [None], "kwargs": {"x": 1.0, "y": 1.0}},
     "blob_select_at": {"args": [None], "kwargs": {"x": 10.0, "y": 10.0}},
     "region_select_at": {"args": [None], "kwargs": {"x": 10.0, "y": 10.0}},
