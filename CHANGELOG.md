@@ -15,6 +15,7 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | call | 1.3.4 | now |
 |---|---|---|
 | `get_rectangle_pose`, direction of `phi` | counterclockwise on the screen (not documented) | clockwise, as in the other rectangle functions |
+| `apply_metrology_model`, rectangle with a side that has no edge point | a wrong rectangle | `params=None` and the reason; a program that uses `params` without checking stops |
 | `tb_mat_cond`, `mathops.mat_cond` on a singular matrix whose smallest singular value is only rounding | a finite number, from 1e18 to 1e275 | `inf` |
 | the same on a regular matrix with a condition number above about 1.1e15 | the number | `inf` |
 | `sp_local_max_sub_pix`, `sp_local_min_sub_pix`, `sp_saddle_points_sub_pix`, `sp_critical_points_sub_pix` | positions depend on the CPU in the last bits | one answer; on images with flat steps points can move or appear |
@@ -303,6 +304,16 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 - `edges_object_model_3d` and `prepare_object_model_3d` with fewer points than `k` use all points as neighbours. The first returned every point as an edge, the second the normal (0, 0, 1). One or two points have no normal and are refused.
 - Mesh functions refuse a vertex number that is not whole. `mesh_write_ply`, `geodesic_mesh`, `point_in_convex_polytope`, `mesh_orientation_consistent`, `mesh_signed_volume` and `world_add` read 1.9 as 1.
 - `write_volume` to NIfTI, NRRD and MetaImage accepts `bool` (stored as uint8), `float16` (stored as float32) and arrays in the other byte order. The values do not change. Other types are refused with the list of those that work.
+
+### Selecting with conditions
+
+- `fullseye.select_rows(table, "area > 200 and circularity > 0.8")`: which rows of a table (feature name → one value per
+  row) stay, and why the others go. Ranges, `and` / `or` / `not` / parentheses, the `n` largest or smallest, values near
+  a number, rows like a sample, outliers (`not outlier(distance, 5)`: more than 5 MAD from the median, on one or both
+  sides, over all rows or inside each group; what cannot be judged is kept and noted), steps in order (`then`). The text is read by its own parser. Row numbers stay those of the
+  input, a missing value drops the row and is reported, an unknown name is refused with the closest names.
+  `condition_names` lists the names a condition uses, so that only those features are computed. Module `selectcond`.
+- `docs/SELECT_FAMILY.md`: the 27 `select_` operators of HALCON next to ours.
 
 ## 1.3.4 — 2026-12-26
 
