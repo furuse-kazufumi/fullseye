@@ -421,6 +421,11 @@ def _stft_geometry(n: int, win: int, hop: int, op: str):
     return pad_left, padded, starts
 
 
+def _one_sided_rows(n_fft: int) -> list:
+    """Rows of an ``rfft`` without a mirrored partner: DC, and Nyquist for even n."""
+    return [0, n_fft // 2] if n_fft % 2 == 0 else [0]
+
+
 def stft(x, rate, win=256, hop=None, window="hann", nfft=None, scaling="none"):
     """Short-time Fourier transform that keeps the phase and can be inverted.
 
@@ -483,7 +488,10 @@ def stft(x, rate, win=256, hop=None, window="hann", nfft=None, scaling="none"):
       DC and Nyquist read twice their amplitude under this convention (they are
       not two-sided), which is the standard caveat and is not corrected for.
     * ``"density"`` — ``sqrt(2 / (rate * sum(w**2)))``, so ``|Z|**2`` is a
-      single-sided power spectral density in units^2/Hz. Measured on 16384
+      single-sided power spectral density in units^2/Hz. DC and (for an even
+      ``nfft``) Nyquist have no mirrored partner, so those two rows carry
+      ``sqrt(1 / (rate * sum(w**2)))``; the dict then has a key ``edge_scale``
+      = ``1/sqrt(2)`` and :func:`istft` undoes it. Measured on 16384
       samples of white noise at 16 kHz (win 1024, hop 512): the PSD integrates
       to 0.9933 over the interior frames against the record's own variance
       0.9923, and to 0.9073 if the pad frames are included — see ``interior``.
@@ -558,6 +566,10 @@ def stft(x, rate, win=256, hop=None, window="hann", nfft=None, scaling="none"):
         scale = 1.0
     if scale != 1.0:
         spec = spec * scale
+    extra_keys = {}
+    if mode == "density":                    # DC / Nyquist are not two-sided
+        extra_keys["edge_scale"] = float(np.sqrt(0.5))
+        spec[_one_sided_rows(n_fft)] *= extra_keys["edge_scale"]
 
     freqs = np.fft.rfftfreq(n_fft, d=1.0 / fs)
     times = (starts.astype(np.float64) - pad_left) / fs
@@ -574,6 +586,7 @@ def stft(x, rate, win=256, hop=None, window="hann", nfft=None, scaling="none"):
         "window_values": w,
         "nola_min": nola_min,
         "n_frames": int(starts.size),
+        **extra_keys,
     }
 
 
@@ -657,7 +670,10 @@ def istft(transform):
                          "(padded=%d, win=%d, hop=%d) implies %d"
                          % (op, spec.shape[1], padded, w_len, h, starts.size))
 
-    frames = np.fft.irfft(spec.T / scale, n=n_fft, axis=1)[:, :w_len]
+    spec = spec / scale
+    if "edge_scale" in transform:            # absent in a transform without it
+        spec[_one_sided_rows(n_fft)] /= float(transform["edge_scale"])
+    frames = np.fft.irfft(spec.T, n=n_fft, axis=1)[:, :w_len]
     acc = np.zeros(padded, np.float64)
     wsum = np.zeros(padded, np.float64)
     w2 = w * w
