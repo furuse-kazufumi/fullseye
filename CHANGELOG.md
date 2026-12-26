@@ -11,6 +11,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   are provisional. A pose has to say which frame it is seen from, its unit, and how the numbers are written (quaternion wxyz or
   xyzw, order and unit of angles). The answer carries the error of the whole chain and names the pose that adds most to it; an
   error that was not given is unknown, never zero. Poses with times are interpolated and never extrapolated.
+- `frame_hand_eye` (camera on the hand or fixed) and `frame_from_marks` (a part from marks in one picture) give the pose with its
+  residuals and its covariance, ready for `frame_tree`. Provisional names. On simulated poses the spread of `frame_hand_eye` was less
+  than half of that of `hand_eye_calibration`, whose answers are unchanged.
 
 ## 1.3.5 — 2026-12-27
 

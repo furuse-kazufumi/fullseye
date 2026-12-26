@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""opsposetree — 名前のある座標の間の姿勢をつなぐ(posetree)の型つき台帳。
+"""opsposetree — 名前のある座標の間の姿勢をつなぐ(posetree)・測った物から出す(posefit)の型つき台帳。
 
 **名前はまだ仮** (:data:`PROVISIONAL`)。作者が一覧で見て決める。変える時は :data:`NAMES` だけを書き換える
 (台帳と ``fullseye.<名前>`` の両方がここを読む)。ほかに名前があるのは、対訳の鍵(docs/i18n/op_summary.json の
@@ -7,17 +7,20 @@
 """
 from __future__ import annotations
 
+import posefit
 import posetree
 
 #: True の間、この台帳の名前は仮。``info(name)["provisional"]`` でも分かる。
 PROVISIONAL = True
 
-#: posetree の中の名前 -> 公開する名前。
+#: posetree・posefit の中の名前 -> 公開する名前。
 NAMES = {
     "frame_pose": "frame_pose",
     "frame_pose_as": "frame_pose_as",
     "frame_tree": "frame_tree",
     "frame_lookup": "frame_lookup",
+    "frame_from_marks": "frame_from_marks",
+    "frame_hand_eye": "frame_hand_eye",
 }
 
 _CATALOG = {
@@ -29,20 +32,28 @@ _CATALOG = {
         ("frame_tree", ["table"], "table"),
         ("frame_lookup", ["table"], "table"),
     ],
+    "measure": [
+        ("frame_from_marks", ["points", "keypoints", "matrix"], "table"),
+        ("frame_hand_eye", ["table", "table"], "table"),
+    ],
 }
+
+
+def _find(old):
+    return getattr(posetree if hasattr(posetree, old) else posefit, old)
 
 
 def public() -> dict:
     """公開する名前 -> 実体(``fullseye`` がそのまま載せる)。"""
-    return {new: getattr(posetree, old) for old, new in NAMES.items()}
+    return {new: _find(old) for old, new in NAMES.items()}
 
 
 def _build():
     out = {}
     for category, rows in _CATALOG.items():
         for old, ins, kind in rows:
-            fn = getattr(posetree, old)
-            out[NAMES[old]] = {"category": category, "module": "posetree", "in": list(ins), "out": kind, "func": fn,
+            fn = _find(old)
+            out[NAMES[old]] = {"category": category, "module": fn.__module__, "in": list(ins), "out": kind, "func": fn,
                                "doc": fn.__doc__.strip().splitlines()[0], "provisional": PROVISIONAL}
     return out
 

@@ -34192,6 +34192,24 @@
    "ko": "트리를 따라가 좌표계 `seen_from`에서 본 좌표계 `of`의 자세를 구하고, 오차의 합계와 가장 크게 영향을 주는 자세도 알려 줍니다.",
    "de": "Liefert die Pose des Koordinatensystems `of`, gesehen von `seen_from`, entlang des Baums, mit dem Gesamtfehler und der Pose, die am meisten dazu beiträgt.",
    "hi": "tree पर चलकर frame `seen_from` से देखे गए frame `of` का pose देता है, साथ में कुल त्रुटि और सबसे ज़्यादा असर वाला pose।"
+  },
+  "posetree/frame_from_marks": {
+   "fp": "139f424d78ee",
+   "en": "Finds the pose of a part from marks of known shape and their points in one picture, with the residual and the covariance.",
+   "zh": "根据形状已知的标记点及其图像点求出零件的位姿,并给出残差和协方差。",
+   "tw": "根據形狀已知的標記點及其影像點求出零件的位姿,並給出殘差和共變異數。",
+   "ko": "모양을 아는 표시점과 그 화상점으로 부품의 자세를 구하고, 잔차와 공분산도 줍니다.",
+   "de": "Bestimmt die Pose eines Teils aus Marken bekannter Form und ihren Bildpunkten, mit Residuum und Kovarianz.",
+   "hi": "ज्ञात आकार के निशानों और चित्र में उनके points से पुर्ज़े का pose निकालता है, residual और covariance के साथ।"
+  },
+  "posetree/frame_hand_eye": {
+   "fp": "c9232587a3be",
+   "en": "Finds where the camera is mounted (hand-eye calibration) with the residuals and the covariance, for a camera on the hand or a fixed one.",
+   "zh": "求出相机的安装位置(手眼标定),并给出残差和协方差;相机装在手上或固定均可。",
+   "tw": "求出相機的安裝位置(手眼校正),並給出殘差和共變異數;相機裝在手上或固定均可。",
+   "ko": "카메라의 장착 위치(핸드아이 보정)를 잔차와 공분산과 함께 구합니다. 손에 단 카메라와 고정 카메라 모두 됩니다.",
+   "de": "Bestimmt, wo die Kamera montiert ist (Hand-Auge-Kalibrierung), mit Residuen und Kovarianz, für eine Kamera an der Hand oder eine feste.",
+   "hi": "camera कहाँ लगा है (hand-eye calibration) यह residuals और covariance के साथ निकालता है; camera हाथ पर हो या स्थिर, दोनों के लिए।"
   }
  }
 }
