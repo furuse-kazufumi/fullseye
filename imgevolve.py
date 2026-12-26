@@ -77,7 +77,10 @@ def _all_ops():
 def _to01_by_dtype(im):
     """Integer samples / their dtype max (uint8 /255, uint16 /65535); float as is."""
     im = np.asarray(im)
-    if im.dtype.kind in "ui":
+    if im.dtype.kind == "i":                                   # signed: the whole range of the type -> [0, 1], as read_image does
+        import imgio
+        return imgio._to01_by_depth(im)
+    if im.dtype.kind == "u":
         return im.astype(np.float64) / float(np.iinfo(im.dtype).max)
     return im.astype(np.float64)
 
@@ -136,29 +139,13 @@ def _image_codec() -> str:
         raise SystemExit(_NO_IMAGE_CODEC % _prog()) from None
 
 
-#: Pillow が 16 bit の灰を持つ形(``np.asarray`` で uint16 になる)
-_PIL_16BIT_MODES = ("I;16", "I;16L", "I;16B", "I;16N")
-
-
 def _imread_pil(path, sort):
     """cv2 の無い環境の読み込み(Pillow)。約束は cv2 の経路と同じ: color は RGB、灰は 16 bit の標本を保って
     dtype の最大値で割る、region は 0.5 で 2 値、EXIF の向きを守る(``cv2.imread`` と同じ)。"""
-    from PIL import Image, ImageOps
+    import imgio
     _check_cli_input_readable(path)
     try:
-        with Image.open(path) as im0:
-            im = ImageOps.exif_transpose(im0)
-            if im.mode in _PIL_16BIT_MODES or im.mode == "I":
-                a = np.asarray(im)
-                if a.dtype.kind == "i" and a.size and a.min() >= 0 and a.max() <= 65535:
-                    a = a.astype(np.uint16)          # 32 bit の箱に入った 16 bit の標本(古い Pillow の "I")
-                g = _to01_by_dtype(a)
-                if sort == "color":
-                    return np.repeat(g[:, :, None], 3, axis=2)
-            elif sort == "color":
-                return _to01_by_dtype(np.asarray(im.convert("RGB")))
-            else:
-                g = _to01_by_dtype(np.asarray(im.convert("L")))
+        g = imgio._pil_read01(path, sort == "color")
     except (OSError, ValueError) as e:              # 壊れた・画像でない(UnidentifiedImageError も OSError)
         _cli_decode_error(path, e)
     return _as_mask(g, path) if sort == "region" else g

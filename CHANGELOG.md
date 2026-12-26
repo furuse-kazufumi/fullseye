@@ -35,6 +35,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | the same: time for 60 points / 100,000 points | 0.15 ms / 12 to 17 ms | 0.3 to 0.8 ms / 65 to 80 ms |
 | `pod_hitmiss_fit`, ten inspectors of NASA/TM-20220013822: mean `a90_95_lr` (published 0.212) | 0.202 | 0.211 |
 | `cooc_feature_matrix`: energy | 0.199 (the square root) | 0.040 |
+| `read_image` and the command line without OpenCV: grey TIFF of unsigned 32 or signed 16 bits, largest error (white = 1) | 1.0 | 0 |
+| the command line without OpenCV: grey float TIFF with values from 0 to 1 | black or white only | the values of the file |
+| the command line with OpenCV: grey TIFF of signed 16 bits | -1 to 1 | 0 to 1, as `read_image` |
 
 ### Shapes of one picture: recognise, redraw, annotate and draw
 
