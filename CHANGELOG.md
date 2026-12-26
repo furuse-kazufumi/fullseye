@@ -63,6 +63,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `find_surface_model_image`, `refine_surface_model_pose_image`: new `cx`, `cy` for the principal point. Without them pixel (0, 0) is assumed as before, with a warning, because the pose is then wrong for a normal camera picture.
 - `edges_object_model_3d` and `prepare_object_model_3d` with fewer points than `k` use all points as neighbours. The first returned every point as an edge, the second the normal (0, 0, 1). One or two points have no normal and are refused.
 - Mesh functions refuse a vertex number that is not whole. `mesh_write_ply`, `geodesic_mesh`, `point_in_convex_polytope`, `mesh_orientation_consistent`, `mesh_signed_volume` and `world_add` read 1.9 as 1.
+- `write_volume` to NIfTI, NRRD and MetaImage accepts `bool` (stored as uint8), `float16` (stored as float32) and arrays in the other byte order. The values do not change. Other types are refused with the list of those that work.
 
 ### Defaults that changed since 1.3.4
 
