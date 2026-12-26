@@ -6416,21 +6416,21 @@
   },
   "2d/xsk_meijering": {
    "fp": "1de3fa19c755",
-   "en": "``a``, ``b`` are unused (sigma is fixed). The output is normalised by ``_norm`` to a maximum absolute value of 1:\nan unsigned intensity image.",
-   "zh": "``a``、``b`` 未使用(sigma 固定)。输出是用 ``_norm`` 将最大绝对值归一化为 1 的\n无符号强度图像。",
-   "tw": "``a``、``b`` 未使用(sigma 固定)。輸出是以 ``_norm`` 將最大絕對值正規化為 1 的\n無正負號強度影像。",
-   "ko": "``a``, ``b``는 사용하지 않는다(sigma는 고정). 출력은 ``_norm``으로 최대 절댓값을 1로\n정규화한 부호 없는 강도 영상.",
-   "de": "``a``, ``b`` werden nicht verwendet (sigma ist fest). Die Ausgabe ist ein mit ``_norm`` auf maximalen Absolutwert 1\nnormiertes vorzeichenloses Intensitätsbild.",
-   "hi": "``a``, ``b`` उपयोग नहीं होते (sigma स्थिर है)। आउटपुट ``_norm`` से अधिकतम absolute value को 1 पर\nnormalise की गई unsigned intensity image है।"
+   "en": "``a``, ``b`` are unused (sigma is fixed). The output is normalised by ``_norm`` to a maximum absolute value of 1:\nan unsigned intensity image. **It answers to dark lines only** (``black_ridges=True``); turn bright lines with ``invert`` first.",
+   "zh": "``a``、``b`` 未使用(sigma 固定)。输出是用 ``_norm`` 将最大绝对值归一化为 1 的\n无符号强度图像。**只对暗线有响应**(``black_ridges=True``);亮线请先用 ``invert`` 反转。",
+   "tw": "``a``、``b`` 未使用(sigma 固定)。輸出是以 ``_norm`` 將最大絕對值正規化為 1 的\n無正負號強度影像。**只對暗線有響應**(``black_ridges=True``);亮線請先用 ``invert`` 反轉。",
+   "ko": "``a``, ``b``는 사용하지 않는다(sigma는 고정). 출력은 ``_norm``으로 최대 절댓값을 1로\n정규화한 부호 없는 강도 영상. **어두운 선에만 반응한다**(``black_ridges=True``). 밝은 선은 먼저 ``invert``로 반전한다.",
+   "de": "``a``, ``b`` werden nicht verwendet (sigma ist fest). Die Ausgabe ist ein mit ``_norm`` auf maximalen Absolutwert 1\nnormiertes vorzeichenloses Intensitätsbild. **Der Filter spricht nur auf dunkle Linien an** (``black_ridges=True``); helle Linien vorher mit ``invert`` umkehren.",
+   "hi": "``a``, ``b`` उपयोग नहीं होते (sigma स्थिर है)। आउटपुट ``_norm`` से अधिकतम absolute value को 1 पर\nnormalise की गई unsigned intensity image है। **केवल गहरी रेखाओं पर प्रतिक्रिया देता है** (``black_ridges=True``); चमकीली रेखाओं को पहले ``invert`` से उलटें।"
   },
   "2d/xsk_sato": {
    "fp": "63b0b1c8746d",
-   "en": "``a``, ``b`` are unused (sigma is fixed). The output is normalised by ``_norm``: an unsigned\nintensity image.",
-   "zh": "``a``、``b`` 未使用(sigma 固定)。输出是用 ``_norm`` 归一化的无符号\n强度图像。",
-   "tw": "``a``、``b`` 未使用(sigma 固定)。輸出是以 ``_norm`` 正規化的無正負號\n強度影像。",
-   "ko": "``a``, ``b``는 사용하지 않는다(sigma는 고정). 출력은 ``_norm``으로 정규화한 부호 없는\n강도 영상.",
-   "de": "``a``, ``b`` werden nicht verwendet (sigma ist fest). Die Ausgabe ist ein mit ``_norm`` normiertes vorzeichenloses\nIntensitätsbild.",
-   "hi": "``a``, ``b`` उपयोग नहीं होते (sigma स्थिर है)। आउटपुट ``_norm`` से normalise की गई unsigned\nintensity image है।"
+   "en": "``a``, ``b`` are unused (sigma is fixed). The output is normalised by ``_norm``: an unsigned\nintensity image. **It answers to dark lines only** (``black_ridges=True``); turn bright lines with ``invert`` first.",
+   "zh": "``a``、``b`` 未使用(sigma 固定)。输出是用 ``_norm`` 归一化的无符号\n强度图像。**只对暗线有响应**(``black_ridges=True``);亮线请先用 ``invert`` 反转。",
+   "tw": "``a``、``b`` 未使用(sigma 固定)。輸出是以 ``_norm`` 正規化的無正負號\n強度影像。**只對暗線有響應**(``black_ridges=True``);亮線請先用 ``invert`` 反轉。",
+   "ko": "``a``, ``b``는 사용하지 않는다(sigma는 고정). 출력은 ``_norm``으로 정규화한 부호 없는\n강도 영상. **어두운 선에만 반응한다**(``black_ridges=True``). 밝은 선은 먼저 ``invert``로 반전한다.",
+   "de": "``a``, ``b`` werden nicht verwendet (sigma ist fest). Die Ausgabe ist ein mit ``_norm`` normiertes vorzeichenloses\nIntensitätsbild. **Der Filter spricht nur auf dunkle Linien an** (``black_ridges=True``); helle Linien vorher mit ``invert`` umkehren.",
+   "hi": "``a``, ``b`` उपयोग नहीं होते (sigma स्थिर है)। आउटपुट ``_norm`` से normalise की गई unsigned\nintensity image है। **केवल गहरी रेखाओं पर प्रतिक्रिया देता है** (``black_ridges=True``); चमकीली रेखाओं को पहले ``invert`` से उलटें।"
   },
   "2d/xcv_stylization": {
    "fp": "1ebc01177ba3",
