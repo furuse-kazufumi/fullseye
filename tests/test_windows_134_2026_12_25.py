@@ -384,6 +384,7 @@ def _title_desktop(**facts):
 
 
 def test_the_title_bar_has_room_or_the_switches_stay_in_the_row():
+    pytest.importorskip("PySide6.QtWidgets")
     window = SimpleNamespace(winId=lambda: 7)
     assert _title_desktop(width=1426)[0].title_room(window, 120) == (1000 + 1122 - 240, 100, 240, 57)
     assert _title_desktop(width=1426, zoomed=True)[0].title_room(window, 120) == (1882, 113, 240, 44)       # 13 are off the screen
@@ -393,6 +394,7 @@ def test_the_title_bar_has_room_or_the_switches_stay_in_the_row():
 
 
 def test_the_switches_in_the_title_bar_change_no_order_and_take_no_keyboard():
+    pytest.importorskip("PySide6.QtWidgets")
     over, window, rect = SimpleNamespace(winId=lambda: 8), SimpleNamespace(winId=lambda: 7), (1, 2, 3, 4)
     for facts, after in ((dict(before=8), None), (dict(before=5), 5), (dict(before=None, topmost=True), -1), (dict(before=None), 0)):
         desktop, calls = _title_desktop(width=1426, **facts)
