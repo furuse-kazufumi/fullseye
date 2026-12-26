@@ -95,7 +95,7 @@ def test_points_against_all_of_them():
         t = np.clip(((P[None] - a[:, None]) * ab[:, None]).sum(2) / L[:, None], 0, 1)
         every = np.linalg.norm(a[:, None] + t[..., None] * ab[:, None] - P[None], axis=2).min(axis=1)
         got = _ask(a, b, {"points": P, "radius_m": 0.01}) + 0.01
-        assert (got >= every - 1e-12).all() and (got <= every + AC.POINTS_TOL_M).all()
+        assert (got <= every + 1e-12).all() and (got >= every - AC.POINTS_TOL_M - 1e-12).all()   # never too large
 
 
 def _arm():

@@ -17,7 +17,7 @@ import math
 
 import numpy as np
 
-from armcell import _check_things, _segments, _to_thing
+from armcell import _check_things, _segments, _to_box, _to_thing
 from armkin import (_TWO_PI, _char_length, _check_arm, _check_poses, _check_q, _finite, _forward, _hom, _jacobian,
                     _nearest_turns, _positive, _rank, _roll_at, _rz, _structure, _unit, _z_to, arm_ik, arm_ik_numeric)
 
@@ -479,8 +479,8 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
 
     All parts are compared with all of them, the tool too; ``leave_out`` names pairs that touch by design, such as
     ``(("base", "table"),)``. Per thing the answer is in ``each``. A gap is the distance of the middle line of the rod less its
-    radius; where that line itself is in something solid it is minus the radius, so it is no depth. For points it may be up to
-    0.01 mm too large. ``notes`` says what the things do not tell: a cloud nothing about the space between and behind its points,
+    radius; where that line itself is in something solid it is minus the radius, so it is no depth. For points it is
+    never too large, but up to 0.01 mm too small. ``notes`` says what the things do not tell: a cloud nothing about the space between and behind its points,
     an open surface nothing about its inside. Grippers and carried parts are added by :func:`armcell.arm_with_rods`.
 
     Returned: per check (``floor``, ``sheet``, ``self``, ``things``) a dict with ``gap_m``, ``index`` (row of ``q_rad``) and ``parts``;
@@ -506,7 +506,7 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
 
 
 def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted, things=None,
-              leave_out=()):
+              leave_out=(), still=None):
     """The gaps behind :func:`arm_clearance`: per check a list of (gap in every row, what); its answer without them;
     and the rows in which a pair of parts could not be compared."""
     q = _check_q(_check_arm(arm), q_rad)[0]
@@ -517,7 +517,7 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
     lim, slide, L = arm["limits"], arm["prismatic"], _char_length(arm)
     lo = np.where(np.isfinite(lim[:, 0]), lim[:, 0], np.where(slide, -L, -math.pi))
     hi = np.where(np.isfinite(lim[:, 1]), lim[:, 1], np.where(slide, L, math.pi))
-    more = np.random.default_rng(0).uniform(np.minimum(lo, hi), np.maximum(lo, hi), (200, arm["n"]))
+    more = np.random.default_rng(0).uniform(np.minimum(lo, hi), np.maximum(lo, hi), (200 if still is None else 0, arm["n"]))   # ``still``: these pairs are known
     n_q = len(q)
     q = np.concatenate([q, more])
     axes, links, tip = _forward(arm, q)
@@ -575,16 +575,15 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
         S = _finite("sheet_size_m", sheet_size_m, (2, 2))
         if not (S[:, 0] < S[:, 1]).all():
             raise ValueError("sheet_size_m must be ((x0, x1), (y0, y1)) with x0 < x1 and y0 < y1")
-        f = np.linspace(0, 1, 101)[None, :, None]
-        for name, a, b, r in rods[:n_arm]:
-            L = ((a[:, None] + (b - a)[:, None] * f) - H[:3, 3]) @ H[:3, :3]
-            side = np.stack([np.maximum(np.maximum(S[k, 0] - L[..., k], L[..., k] - S[k, 1]), 0) for k in (0, 1)], -1)
-            gap = np.sqrt(np.sum(side ** 2, -1) + L[..., 2] ** 2).min(axis=1)
-            through = ((side.max(-1) == 0) & (L[..., 2] < 0)).any(axis=1) & ((side.max(-1) == 0) & (L[..., 2] > 0)).any(axis=1)
-            found["sheet"].append((np.where(through, 0.0, gap) - r, name))
+        H = H.copy()
+        H[:3, 3] += H[:3, :2] @ S.mean(axis=1)         # a box without thickness, at the centre of the sheet
+        flat = np.append((S[:, 1] - S[:, 0]) / 2, 0.0)
+        found["sheet"] = [(_to_box(a, b, H, flat) - r, name) for name, a, b, r in rods[:n_arm]]
     rows, cut = found["self"], np.zeros(n_q, bool)
     for i, (m, a, b, r) in enumerate(every):
         for k, c, d, s in every[i + 1:]:
+            if still is not None and (m, k) in still:
+                continue
             gap = _pair(a, b, c, d, r + s)
             cut |= np.isnan(gap[:n_q])
             gone = int(np.isnan(gap[:n_q]).sum())
@@ -592,7 +591,7 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
                 out["left_out"].append({"parts": (m, k), "rows": gone})
             if gone == n_q:
                 continue
-            if np.nanmax(gap) - np.nanmin(gap) < 1e-7 * size:
+            if still is None and np.nanmax(gap) - np.nanmin(gap) < 1e-7 * size:
                 out["fixed"].append({"parts": (m, k), "gap_m": float(np.nanmin(gap) - r - s)})
             else:
                 rows.append((gap[:n_q] - r - s, (m, k)))

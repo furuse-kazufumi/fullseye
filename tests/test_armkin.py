@@ -261,9 +261,10 @@ def test_names_are_marked_as_provisional_in_the_ledger():
     import opsdrive
     import armpath
     import armcell
+    import armplan
     import armreach
     import strokefont
-    names = [n for m in (AK, armpath, armreach, armcell, strokefont) for n in m.__all__]
+    names = [n for m in (AK, armpath, armreach, armcell, armplan, strokefont) for n in m.__all__]
     assert set(opsdrive.list_ops("armkin")) == set(names)
     assert all(opsdrive.OPSDRIVE[n]["provisional"] for n in names)
 

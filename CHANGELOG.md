@@ -18,6 +18,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     `armcell`). The gaps are exact for boxes, planes and triangles; a rod wholly inside a closed surface counts as inside. What a
     cloud or an open surface does not tell is in `notes`, pairs that may touch are named in `leave_out`.
   - `arm_with_rods`: a gripper or a carried part as thick rods that move with the tip.
+  - `arm_motion_clearance` (new module `armplan`): the smallest gap along a whole motion and a value it cannot fall below, also
+    between the rows: what the parts can still move between two places that were asked is taken off.
+  - `arm_free_path`: joint values from where the arm stands to a goal, or the cheapest of several, round the things in the way.
+    What is found holds between the rows too; `not_found` is no proof that there is none. The same `seed` gives the same path.
+
+### Fixed
+
+- `arm_clearance` measures the gap to a sheet exactly; before, 101 places on each rod were asked and the gap could come out
+  too large.
 
 ## Unreleased (1.3.7)
 

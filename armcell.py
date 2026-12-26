@@ -26,7 +26,7 @@ from armkin import _check_arm, _check_poses, _finite, _positive
 __all__ = ["arm_with_rods"]
 PROVISIONAL = tuple(__all__)
 
-#: The gap to a cloud is found by halving intervals; it is at most this much too large.
+#: The gap to a cloud is found by halving intervals to this accuracy, which is taken off: never too large, at most this much too small.
 POINTS_TOL_M = 1e-5
 
 
@@ -91,6 +91,10 @@ def _to_box(a, b, T, half):
     return np.linalg.norm(np.maximum(np.abs(p) - half, 0.0), axis=2).min(axis=1)
 
 
+def _workers(n):
+    return 6 if n > 2000 else 1                        # starting threads takes longer than a few questions
+
+
 def _to_points(a, b, tree):
     """Distance of segments to a cloud. No point lies inside the ball round a place on the rod that touches the nearest one;
     two neighbouring balls so give a lower limit between them, and only pieces that can still win are halved."""
@@ -98,7 +102,7 @@ def _to_points(a, b, tree):
     length = np.linalg.norm(u, axis=1)
 
     def look(i, t):
-        return tree.query(a[i] + t[:, None] * u[i], workers=6)[0]
+        return tree.query(a[i] + t[:, None] * u[i], workers=_workers(len(i)))[0]
     k = 9
     i = np.repeat(np.arange(n), k)
     t = np.tile(np.linspace(0, 1, k), n)
@@ -120,7 +124,7 @@ def _to_points(a, b, tree):
         gm = look(i, tm)
         np.minimum.at(best, i, gm)
         i, t0, t1, g0, g1 = (np.concatenate(p) for p in ((i, i), (t0, tm), (tm, t1), (g0, gm), (gm, g1)))
-    return best
+    return np.maximum(best - POINTS_TOL_M, 0.0)
 
 
 def _to_triangle(a, b, P):
@@ -168,7 +172,7 @@ def _to_mesh(a, b, thing):
     u = (b - a)[rod] / cut[rod][:, None]
     p, half = a[rod] + k[:, None] * u, 0.5 * (length / cut)[rod]
     centre = p + 0.5 * u
-    far, first = tree.query(centre, workers=6)
+    far, first = tree.query(centre, workers=_workers(len(centre)))
     out = np.full(len(a), np.inf)
     np.minimum.at(out, rod, _to_triangle(p, p + u, tri[first]))
     # a piece can only win if the nearest middle of a triangle is within reach
@@ -176,7 +180,7 @@ def _to_mesh(a, b, thing):
     for c in range(0, len(ask), 1024):
         m = ask[c:c + 1024]
         m = m[out[rod[m]] > 0]
-        near = tree.query_ball_point(centre[m], (out[rod[m]] + half[m]) * (1 + 1e-9) + rad.max() + 1e-12, workers=6)
+        near = tree.query_ball_point(centre[m], (out[rod[m]] + half[m]) * (1 + 1e-9) + rad.max() + 1e-12, workers=_workers(len(m)))
         i = np.repeat(m, [len(x) for x in near])
         f = np.fromiter((j for x in near for j in x), np.int64, len(i))
         go = _segments(p[i], p[i] + u[i], mid[f], mid[f]) - rad[f] <= out[rod[i]] + 1e-12

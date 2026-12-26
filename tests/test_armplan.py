@@ -1,0 +1,159 @@
+# -*- coding: utf-8 -*-
+"""道の途中のすき間と、ぶつからない道筋: 細かく刻んだ独立の計算(arm_clearance)と比べる。"""
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+import armcell as AC
+import armkin as AK
+import armpath as AP
+import armplan as PL
+
+D = np.radians
+
+
+def _arm():
+    return AK.arm_with_tool(AK.arm_preset("ur5e"), 0.12)
+
+
+def _at(x, y, z):
+    T = np.eye(4)
+    T[:3, 3] = x, y, z
+    return T
+
+
+def _least(arm, q, **kw):
+    c = AP.arm_clearance(arm, q, **kw)
+    return min(c[k]["gap_m"] for k in ("floor", "sheet", "self", "things") if c[k])
+
+
+def _dense(q, step=0.004):
+    t = np.arange(len(q))
+    fine = np.unique(np.concatenate([np.linspace(i, i + 1, 2 + int(np.abs(q[i + 1] - q[i]).max() / step)) for i in t[:-1]]))
+    return np.stack([np.interp(fine, t, q[:, j]) for j in range(q.shape[1])], 1)
+
+
+CELL = {"floor_z_m": 0.0, "mounted": ("base",),
+        "things": {"wall": {"box": (.5, .04, .6), "pose": _at(.65, 0, .3)}, "scan": {"points": [[-.3, .4, .5], [.2, .5, .9]], "radius_m": .02}}}
+
+
+def _slider():
+    return AK.arm_from_dh([(0, .1, .3, 90), (0, .2, 0, 0), (0, 0, .45, 0), (0, .1, .2, 30)], convention="standard", length_unit="m",
+                          angle_unit="deg", prismatic=[False, True, False, False], limits=[(-180, 180), (0, .6), (-170, 170), (-170, 170)])
+
+
+def test_no_gap_shrinks_faster_than_the_rate_says():
+    rng = np.random.default_rng(0)
+    held = AC.arm_with_rods(_arm(), {"part": ((.05, 0, .02), (-.05, 0, .02), .02)})
+    tight = 0
+    for arm, radius in ((held, None), (_arm(), .04), (_slider(), .03)):
+        a = rng.uniform(-1.5, 1.5, (400, arm["n"]))
+        a[:, arm["prismatic"]] = np.abs(a[:, arm["prismatic"]]) / 3
+        d = rng.normal(size=a.shape) * 0.02 * (rng.random(a.shape) < .4)
+        kw = {**CELL, "mounted": ()}
+        cell = PL._cell(arm, np.concatenate([a, a + d]), 0.0, kw["things"], (), (), .005, radius)
+        A, B = cell.gaps(a), cell.gaps(a + d)
+        both = np.isfinite(A) & np.isfinite(B)
+        change, most = np.abs(np.where(both, A, 0) - np.where(both, B, 0)), np.abs(d) @ cell.rate.T
+        assert (change <= most + 1.1e-5).all()          # 0.01 mm: the accuracy for points
+        tight = max(tight, (change[most > 1e-3] / most[most > 1e-3]).max())
+    assert tight > 0.5                                 # and it is not idly large
+
+
+def test_the_proved_value_lies_below_every_place_of_the_motion():
+    rng, arm = np.random.default_rng(1), _arm()
+    for _ in range(5):
+        q = np.cumsum(rng.normal(size=(4, 6)) * .5, axis=0) + D([0, -90, 90, -90, -90, 0])
+        r = PL.arm_motion_clearance(arm, q, **CELL)
+        least = _least(arm, _dense(q), **CELL)
+        assert r["proved_m"] <= least + 1e-12 and r["gap_m"] <= least + 1e-3
+        assert 0 <= r["gap_m"] - r["proved_m"] <= 1e-3 + 1e-12
+        k = min(int(r["at"]), 2)
+        here = q[k] + (r["at"] - k) * (q[k + 1] - q[k])
+        assert _least(arm, here, **CELL) == pytest.approx(r["gap_m"], abs=1e-9)
+
+
+def test_a_thin_plate_between_two_free_rows():
+    arm = _arm()
+    q = np.stack([D([140, -60, 80, -110, -90, 0]), D([220, -60, 80, -110, -90, 0])])
+    plate = {"plate": {"box": (.3, .001, 1.), "pose": _at(.6, 0, .5)}}
+    assert _least(arm, q, things=plate) > .05
+    r = PL.arm_motion_clearance(arm, q, things=plate)
+    assert r["gap_m"] < 0 and 0 < r["at"] < 1 and r["parts"][1] == "plate"
+    assert any("no floor" in x for x in r["notes"])
+
+
+def _across():
+    """Start and goal on the two sides of the wall, with the same bend of the arm."""
+    q = D([167, -70, 100, -120, -90, 0])
+    return q + D([-45, 0, 0, 0, 0, 0]), q + D([45, 0, 0, 0, 0, 0])
+
+
+def test_a_way_round_the_wall():
+    arm = _arm()
+    arm["limits"] = arm["limits"].copy()
+    arm["limits"][0] = D([80, 280])                  # not round the back: it has to go over
+    a, b = _across()
+    assert _least(arm, np.stack([a, b]), **CELL) > .02
+    assert PL.arm_motion_clearance(arm, np.stack([a, b]), **CELL)["gap_m"] < 0
+    for seed in range(2):
+        r = PL.arm_free_path(arm, a, b, clearance_m=.015, seed=seed, **CELL)
+        assert r["ok"] and r["why"] == "ok" and r["nodes"] > 0 and len(r["corners"])
+        q = r["q_rad"]
+        assert np.array_equal(q[0], a) and np.allclose(q[-1], b, atol=1e-15) and np.abs(np.diff(q, axis=0)).max() <= D(2) + 1e-9
+        assert (q >= arm["limits"][:, 0]).all() and (q <= arm["limits"][:, 1]).all()
+        least = _least(arm, _dense(q), **CELL)
+        assert least >= r["proved_m"] >= .015 - 1e-9 and r["gap_m"] >= least - 1e-3
+        again = PL.arm_free_path(arm, a, b, clearance_m=.015, seed=seed, **CELL)
+        assert np.array_equal(again["q_rad"], q) and again["rows_checked"] == r["rows_checked"]
+
+
+def test_the_straight_way_is_taken_when_free_and_the_nearest_goal():
+    arm = _arm()
+    a = D([120, -70, 90, -110, -90, 0])
+    goals = np.stack([a + D([-60, 0, 0, 0, 0, 0]), a + D([-20, 0, 0, 0, 0, 0]), D([0, 90, 0, 0, 0, 0])])
+    r = PL.arm_free_path(arm, a, goals, **CELL)
+    assert r["ok"] and r["goal"] == 1 and r["nodes"] == 0 and not len(r["corners"])
+
+
+def test_not_found_is_said_as_such():
+    arm = _arm()
+    arm["limits"] = arm["limits"].copy()
+    arm["limits"][0] = D([80, 280])
+    a, b = _across()
+    # two joints in a plane, a post beside the first link: joint 1 cannot get past it, whatever joint 2 does
+    flat = AK.arm_from_dh([(0, 0, .5, 0), (0, 0, .3, 0)], convention="standard", length_unit="m", angle_unit="rad", limits=[(-3, 3)] * 2)
+    post = {"post": {"box": (.02, .02, 1.), "pose": _at(.3 * np.cos(1), .3 * np.sin(1), 0)}}
+    r = PL.arm_free_path(flat, [0, 1], [2, 1], things=post, radius_m=.02, max_nodes=300)
+    assert not r["ok"] and r["why"] == "not_found" and r["q_rad"].shape == (0, 2) and r["goal"] is None and r["nodes"] >= 300
+    assert "no proof" in PL.arm_free_path.__doc__
+    r = PL.arm_free_path(arm, a, D([167, -70, 100, -120, -90, 0]), **CELL)
+    assert r["why"] == "goal" and r["parts"][1] == "wall" and r["gap_m"] < .01
+    r = PL.arm_free_path(arm, D([167, -70, 100, -120, -90, 0]), a, **CELL)
+    assert r["why"] == "start"
+    r = PL.arm_free_path(arm, a, a + D([-90, 0, 0, 0, 0, 0]), **CELL)
+    assert r["why"] == "goal" and "range" in r["parts"][0]
+
+
+def test_refused():
+    arm = _arm()
+    a, b = _across()
+    for bad, match in (({"clearance_m": 0}, "clearance_m"), ({"max_nodes": 1.5}, "max_nodes"), ({"seed": -1}, "seed"), ({"step_deg": np.nan}, "step_deg")):
+        with pytest.raises(ValueError, match=match):
+            PL.arm_free_path(arm, a, b, **bad)
+    with pytest.raises(ValueError, match="goal_rad"):
+        PL.arm_free_path(arm, a, [0, 0])
+    with pytest.raises(ValueError, match="radius_m"):
+        PL.arm_motion_clearance(_slider(), [[0, 0, 0, 0]])
+
+
+def test_the_sheet_is_measured_exactly():
+    """直す前: 棒を 101 点に刻んだ値で、すき間が大きめに出た。"""
+    arm, rng = _arm(), np.random.default_rng(3)
+    for q in rng.uniform(-1.5, 1.5, (20, 6)):
+        H = _at(*rng.uniform(-.4, .4, 3))
+        size = ((-.02, .05), (-.01, .03))
+        thin = {"s": {"box": (.07, .04, 1e-12), "pose": H @ _at(.015, .01, 0)}}
+        c = AP.arm_clearance(arm, q, sheet_pose=H, sheet_size_m=size, things=thin, leave_out=[("tool", "s")])
+        assert c["sheet"]["gap_m"] == pytest.approx(c["things"]["gap_m"], abs=1e-11)
