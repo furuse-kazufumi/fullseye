@@ -103,7 +103,8 @@ def tf_log_polar(v, a, b):
     xs = cx + R * np.cos(TH)
     out = ndimage.map_coordinates(
         x, np.vstack([ys.ravel(), xs.ravel()]),
-        order=1, mode="constant", cval=0.0,
+        # 半径 min(H,W)/2 の標本は端の画素中心を 0.5 px 未満だけ越える。端の画素で補う(0 = 黒い点にしない)。
+        order=1, mode="nearest",
     )
     return np.clip(out.reshape(H, W), 0.0, 1.0)
 

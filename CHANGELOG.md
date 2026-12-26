@@ -43,6 +43,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `xwt_directional_detail`: the marking lay up to one pixel beside the edge; at half the resolution up to 0.6 pixels remain.
 - `xsk3_peak_local_max`: peaks near the border of the picture were left out, the more the larger `a`.
 - `sk_wavelet`: a picture without noise (plain, a ramp, drawn shapes) caused an error; it comes back unchanged now.
+- `polar_trans_image`, `tf_log_polar`: a few samples at the outer radius were mixed with black.
 
 ### Defaults that changed since 1.3.4
 
@@ -82,6 +83,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `xwt_directional_detail`, mean distance of the marking from a step | +0.71 pixels | -0.29 pixels |
 | `xsk3_peak_local_max` on the camera photograph, number of peaks | 1490 | 1599 |
 | `sk_wavelet` on a plain picture | error, or the fallback | the picture |
+| `polar_trans_image` on a plain picture that is wider than high | a few dark pixels | plain |
 
 ## 1.3.4 — 2026-12-26
 

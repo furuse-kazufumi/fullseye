@@ -971,7 +971,18 @@ def _sh_geom(p):
             # 依存の説明(上の _require_dep)と HALCON の polar_trans_image は双線形。2026-11-05 P8 の兄弟)。
             out = cv2.warpPolar(x.astype(np.float32), (w, h), ((w - 1) / 2, (h - 1) / 2),
                                 min(h, w) / 2, cv2.WARP_POLAR_LINEAR + cv2.INTER_LINEAR, dst)
-            return np.clip(np.asarray(out, np.float64), 0, 1)
+            out = np.asarray(out, np.float64)
+            # 横長では最後の数列の標本が上下端の画素中心を 0.5 px 未満だけ越え、cv2 は画像の外の 0 と混ぜる
+            # (一様な画像に暗い切り欠き)。**越えた標本だけ**を端の画素で補間し直す。他の画素は 1 ビットも変えない。
+            r = np.arange(w) * (min(h, w) / 2 / w)
+            cols = np.flatnonzero(r > (h - 1) / 2)
+            if cols.size:
+                th = np.arange(h)[:, None] * (2 * np.pi / h)
+                dy = r[cols] * np.sin(th)
+                i, j = np.nonzero(np.abs(dy) > (h - 1) / 2)
+                yy, xx = (h - 1) / 2 + dy, (w - 1) / 2 + r[cols] * np.cos(th)
+                out[i, cols[j]] = ndimage.map_coordinates(x, [yy[i, j], xx[i, j]], order=1, mode="nearest")
+            return np.clip(out, 0, 1)
         if kind == "polar_inv":                      # inverse polar->Cartesian (polar_trans_image_inv)
             _require_dep(_HAS_CV, "cv2", "cv2.warpPolar + WARP_INVERSE_MAP (bilinear, fixed-point)")
             h, w = x.shape
