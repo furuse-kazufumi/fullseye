@@ -31,6 +31,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `iv_motion_deblur`: the assumed blur gave its two end pixels half the weight, so the result was worse than the blurred picture for short blurs. Every pixel on the line has the same weight now.
 - `inpainting_aniso`: a hole that differed much from its surroundings kept its old value, 0 or 1, because nothing flows across a strong edge. It is filled smoothly first and then diffused.
 - `tm_radon_forward` with fewer views than rows: the views were spread so that the rows belonged to other angles than the reconstruction assumes, and the object moved. With 8 views an error of up to 3 pixels remains.
+- `harmonic_interpolation`, `inpainting_ct`, `inpainting_ced`, `inpainting_mcf`: in holes wider than about 15 pixels part of the old content stayed. The hole is now filled to the end. For `inpainting_ct` and `inpainting_ced` this is the new default `iterations=None`; a number gives the old result, with a warning when the hole is not finished.
 
 ### Defaults that changed since 1.3.4
 
@@ -59,6 +60,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `iv_motion_deblur`, weights of a horizontal blur of 3 pixels | 0.25, 0.5, 0.25 | 1/3 each |
 | `inpainting_aniso`, a hole of 8 x 8 in a linear ramp, largest error | 0.54 | below 0.01 |
 | `tm_radon_forward` with 13 views, then `tm_fbp_reconstruct`, object at (64, 102) | (59.8, 100.7) | within 1 pixel |
+| `harmonic_interpolation`, `inpainting_ct`, `inpainting_ced`, `inpainting_mcf`, a hole of 56 x 56 in a linear ramp, largest error | 0.37 to 0.52 | below 0.001 |
 
 ## 1.3.4 — 2026-12-26
 

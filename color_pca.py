@@ -197,11 +197,13 @@ def gen_canonical_variates_trans(images, labels):
     return {"mean": mu, "variates": V[:, order].real, "eigenvalues": w[order].real}
 
 
-def inpainting_ced(image, region, iterations=300, sigma=1.0):
+def inpainting_ced(image, region, iterations=None, sigma=1.0):
     """コヒーレンス強調拡散(構造テンソル方向へ拡散)でインペイント(inpainting_ced)。
 
     現在のコヒーレンス項は平滑化勾配を使わない。``sigma`` は入力検証のために残す。
+    ``iterations`` 省略 = 最後まで埋める。数を渡すとその回数だけ拡散し、途中なら警告する。
     """
+    finish = iterations is None; iterations = 300 if finish else iterations
     from scipy.ndimage import gaussian_filter
     from filters_freq import _neighbour_mean
     im = _img(image).copy(); m = np.asarray(region, bool); count = int(iterations)
@@ -212,7 +214,8 @@ def inpainting_ced(image, region, iterations=300, sigma=1.0):
         # 勾配に直交する方向へ優先拡散(等値線方向)
         lap_perp = 4 * _neighbour_mean(im) - 4 * im
         im = np.where(m, im + 0.2 * lap_perp, im)
-    return im
+    from filters_freq import _finish_harmonic
+    return _finish_harmonic(im, m, "inpainting_ced", solve=finish)
 
 
 def inpainting_mcf(image, region, iterations=300, dt=0.1):
@@ -229,6 +232,8 @@ def inpainting_mcf(image, region, iterations=300, dt=0.1):
         if np.abs(new - im)[m].max() < 1e-6:
             im = new; break
         im = new
+    from filters_freq import _finish_harmonic
+    im = _finish_harmonic(im, m, "inpainting_mcf")
     # 曲率流(kappa をクランプして発散回避)
     for _ in range(int(iterations)):
         gy, gx = np.gradient(im)

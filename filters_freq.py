@@ -324,7 +324,62 @@ def harmonic_interpolation(image, region):
         if np.abs(new - im)[m].max() < 1e-6:
             im = new; break
         im = new
-    return im
+    return _finish_harmonic(im, m, "harmonic_interpolation")
+
+
+#: 直接法で解く穴の画素数の上限(100 万画素で約 10 秒・2 GB)。
+_HARMONIC_DIRECT_MAX = 1_000_000
+
+
+def _finish_harmonic(im, region, op, solve=True):
+    """反復で埋めた穴を Laplace 方程式の解と比べ、1e-3 より離れていれば解で置き換える。
+
+    反復の必要回数は穴の幅の 2 乗で増えるので、固定回数では大きな穴に元の中身が残る。差が 1e-3(8 bit の 1/4 階調)
+    以下なら ``im`` をそのまま返す。``solve=False`` は置き換えずに警告だけ出す。画像の外は縁の複製(流れ 0)。
+    """
+    import warnings
+    from scipy import sparse
+    from scipy.sparse.linalg import splu
+    hole = np.broadcast_to(np.asarray(region, bool), im.shape)
+    H, W = im.shape[:2]
+    planes, holes = im.reshape(H, W, -1), hole.reshape(H, W, -1)
+    out = planes.copy()
+    for c in range(planes.shape[2]):
+        p, h = planes[..., c], holes[..., c]
+        r, q = np.nonzero(h)
+        n = r.size
+        if n == 0:
+            continue
+        if n == h.size or n > _HARMONIC_DIRECT_MAX:
+            why = "no known pixel is left" if n == h.size else "the hole has more than %d pixels" % _HARMONIC_DIRECT_MAX
+            warnings.warn("%s: the fill was not solved (%s); the old content of the hole may remain in the result"
+                          % (op, why), RuntimeWarning, stacklevel=3)
+            continue
+        index = np.full((H, W), -1); index[r, q] = np.arange(n)
+        degree, rhs, rows, cols = np.zeros(n), np.zeros(n), [], []
+        for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            rr, cc = r + dr, q + dc
+            k = np.flatnonzero((rr >= 0) & (rr < H) & (cc >= 0) & (cc < W))
+            j = index[rr[k], cc[k]]
+            degree[k] += 1
+            rows.append(k[j >= 0]); cols.append(j[j >= 0])
+            k = k[j < 0]
+            rhs[k] += p[rr[k], cc[k]]
+        if not np.isfinite(rhs).all():
+            continue                               # 既知の画素が NaN/Inf: 解は定まらない(従来どおり NaN が残る)
+        rows, cols = np.concatenate(rows), np.concatenate(cols)
+        A = sparse.diags(degree) - sparse.csr_matrix((np.ones(rows.size), (rows, cols)), shape=(n, n))
+        u = splu(A.tocsc(), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0,
+                 options={"SymmetricMode": True}).solve(rhs)
+        gap = np.abs(u - p[h]).max()
+        if gap <= 1e-3:
+            continue
+        if solve:
+            out[..., c][h] = u
+        else:
+            warnings.warn("%s: the given number of iterations leaves the fill up to %.3g away from the finished one; "
+                          "leave iterations out to get the finished fill" % (op, gap), RuntimeWarning, stacklevel=3)
+    return out.reshape(im.shape)
 
 
 

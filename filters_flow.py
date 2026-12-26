@@ -253,12 +253,15 @@ def inpainting_aniso(image, region, iterations=200, kappa=0.1, gamma=0.2):
     return out
 
 
-def inpainting_ct(image, region, iterations=300):
+def inpainting_ct(image, region, iterations=None):
     """コヒーレンス輸送に近い等方拡散インペイント(inpainting_ct)。
     穴を Laplace 拡散で埋める(境界条件保持)。"""
+    # iterations 省略 = 最後まで埋める。数を渡すとその回数だけ拡散し、途中なら警告する。
+    from filters_freq import _finish_harmonic
+    finish = iterations is None; iterations = 300 if finish else iterations
     from filters_freq import _neighbour_mean
     im = _img(image).copy(); m = np.asarray(region, bool)
     for _ in range(int(iterations)):
         avg = _neighbour_mean(im)
         im = np.where(m, avg, im)
-    return im
+    return _finish_harmonic(im, m, "inpainting_ct", solve=finish)
