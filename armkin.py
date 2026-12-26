@@ -14,6 +14,19 @@ One joint and its link are stored as ``pre @ motion(q) @ post`` with the motion 
 standard DH, modified DH and URDF are three ways to fill ``pre`` and ``post``, and the rest of the code sees no
 difference. The closed-form inverse works on the axis lines at ``q = 0``, so it also does not depend on the convention.
 
+Example (a UR5e with a pen of 150 mm: where are the joints, and which angles bring the pen back there)::
+
+    import numpy as np
+    import armkin
+    arm = armkin.arm_with_tool(armkin.arm_preset("ur5e"), 0.150)
+    q = np.radians([20, -70, 90, -50, -80, 10])
+    now = armkin.arm_fk(arm, q)
+    print(now["joint_positions"], now["tip"][:3, 3])               # m, base frame
+    back = armkin.arm_ik(arm, now["tip"])
+    print(back["count"], np.degrees(back["q_rad"][back["ok"]]))    # 8 sets of angles, one of them is q
+    down = armkin.arm_ik_pen(arm, [0.45, 0.10, 0.05], (0, 0, -1), near_rad=q)
+    print(down["why"], np.degrees(down["q_rad"]))
+
 The names in this module are provisional (:data:`PROVISIONAL`): they may change before 2.0.0.
 """
 from __future__ import annotations

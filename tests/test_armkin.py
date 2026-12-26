@@ -259,3 +259,11 @@ def test_names_are_marked_as_provisional_in_the_ledger():
     import opsdrive
     assert set(opsdrive.list_ops("armkin")) == set(AK.__all__) == set(AK.PROVISIONAL)
     assert all(opsdrive.OPSDRIVE[n]["provisional"] for n in AK.__all__)
+
+
+def test_the_example_in_the_module_text_runs():
+    text = AK.__doc__.split("::\n", 1)[1].split("The names in this module")[0]
+    ns: dict = {}
+    exec("\n".join(line[4:] for line in text.splitlines()), ns)
+    assert ns["back"]["count"] == 8 and ns["down"]["why"] == "ok"
+    assert np.nanmin(np.abs(ns["back"]["q_rad"] - ns["q"]).max(axis=1)) < 1e-9
