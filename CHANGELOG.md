@@ -60,6 +60,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `get_region_polygon`: the points were sorted by their angle round the centre, a zigzag for every shape with a bay, and `tolerance` did nothing. The outline is followed now and thinned by `tolerance`. Of several separate parts the largest is returned, with a warning.
 - `gen_grid_rectification_map`: the last rows and columns pointed to the upper left pixel and the scale was slightly wrong. The first and the last mark are the first and the last pixel now; where there is no mark the map is NaN and not 0.
 - `exhaustive_match_mg`: the last row and column of positions were never tried, nor a template as large as the picture.
+- `moving_average` of a film: an odd window longer than the film was cut to an even one, and the result was half a frame late. The largest odd length that fits is used now.
 
 ### Defaults that changed since 1.3.4
 
@@ -116,6 +117,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `get_region_polygon` | all outline pixels, sorted by angle | corners in the order of the outline |
 | `gen_grid_rectification_map`, last rows and columns | 0 | the measured place |
 | `exhaustive_match_mg`, an object that touches the lower or right edge | found elsewhere | found |
+| `moving_average(window=5)` on 4 frames, frames averaged | 4 | 3 |
 
 ## 1.3.4 — 2026-12-26
 
