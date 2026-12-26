@@ -33,6 +33,7 @@ import math
 
 import numpy as np
 from lazy_scipy import ndimage
+from argcheck import positive_as_float as _positive
 
 __all__ = ["car_dubins_path", "car_reeds_shepp_path", "car_hybrid_astar"]
 
@@ -380,13 +381,6 @@ def _poses(poses, op: str):
     if not np.all(np.isfinite(a)):
         raise ValueError("%s: poses must be finite" % op)
     return tuple(a[0]), tuple(a[1])
-
-
-def _positive(v, name: str, op: str) -> float:
-    v = float(v)
-    if not (np.isfinite(v) and v > 0):
-        raise ValueError("%s: %s must be a positive finite number, got %r" % (op, name, v))
-    return v
 
 
 def _segments(word: str, lens, rho: float):

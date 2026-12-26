@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import numpy as np
 from lazy_scipy import ndimage
+from arrayform import knob01 as _knob, mask_2d as _as_mask
 
 # HALCON operators intentionally NOT implemented in this tier (with honest reason).
 SKIPPED: dict[str, str] = {}
@@ -39,16 +40,6 @@ SKIPPED: dict[str, str] = {}
 # --------------------------------------------------------------------------- #
 # shared helpers
 # --------------------------------------------------------------------------- #
-def _as_mask(v) -> np.ndarray:
-    """Coerce any region-ish input to a 2-D boolean foreground mask (fail-soft)."""
-    a = np.asarray(v, dtype=np.float64)
-    if a.ndim == 0:
-        a = a.reshape(1, 1)
-    elif a.ndim == 1:
-        a = a.reshape(1, -1)
-    elif a.ndim > 2:
-        a = a.reshape(a.shape[0], -1)
-    return np.isfinite(a) & (a > 0.5)
 
 
 def _as_gray(v, clip: bool = True) -> np.ndarray:
@@ -71,16 +62,6 @@ def _as_gray(v, clip: bool = True) -> np.ndarray:
 
 def _clip01(a: np.ndarray) -> np.ndarray:
     return np.clip(np.nan_to_num(a, nan=0.0, posinf=1.0, neginf=0.0), 0.0, 1.0)
-
-
-def _knob(x) -> float:
-    try:
-        x = float(x)
-    except (TypeError, ValueError):
-        return 0.5
-    if not np.isfinite(x):
-        return 0.5
-    return min(1.0, max(0.0, x))
 
 
 def _row_runs(row: np.ndarray):

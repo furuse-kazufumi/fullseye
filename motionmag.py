@@ -110,6 +110,7 @@ from math import comb
 import numpy as np
 
 import arrayguard as _arrayguard
+from argcheck import count_in as _count
 
 __all__ = [
     "band_snr",
@@ -248,17 +249,6 @@ def _positive(v, name: str) -> float:
     if f <= 0.0:
         raise ValueError("%s must be > 0, got %g" % (name, f))
     return f
-
-
-def _count(v, name: str, lo: int, hi: int) -> int:
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
-        raise ValueError("%s must be an int, got %r" % (name, type(v).__name__))
-    n = int(v)
-    if n < lo or n > hi:
-        raise ValueError("%s must be in [%d, %d], got %d (the cap is there so a "
-                         "mistyped argument fails instead of allocating "
-                         "gigabytes)" % (name, lo, hi, n))
-    return n
 
 
 def _require_video(video, name: str, op: str, max_elements: int,

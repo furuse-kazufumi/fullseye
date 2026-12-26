@@ -71,6 +71,7 @@ import numpy as np
 from backend_safe import require_finite, require_int_param
 
 import accel_seam
+from argcheck import choice_in as _choice, positive_named as _positive
 
 __all__ = [
     "FLOW2D_SHAPE", "PEAK_MODES", "WINDOW_FUNCS", "OUTLIER_FILL",
@@ -143,19 +144,6 @@ def _flow(f, name="flow"):
         raise ValueError(
             f"{name} must be {FLOW2D_SHAPE}, got shape {x.shape}. "
             "3-D scene flow (3, D, H, W) belongs to scene_flow_lk, not here")
-    return x
-
-
-def _choice(v, name, allowed):
-    if v not in allowed:
-        raise ValueError(f"{name} must be one of {allowed}, got {v!r}")
-    return v
-
-
-def _positive(v, name):
-    x = float(v)
-    if not np.isfinite(x) or x <= 0:
-        raise ValueError(f"{name} must be a finite positive number, got {v}")
     return x
 
 

@@ -60,6 +60,8 @@ _INTERNAL = {
     # jacobian_stats (1), plus accel.prepare_host_input and
     # gpu_route.cpu_fallback_reason, are implementation-only helpers.
     "accel_reflect": 2, "geometry_validation": 5, "jacobian_stats": 1,
+    # 1.3.5: 中身が同じだった内部の補助 88 個を 35 個にまとめた 2 本(引数の検査・配列の補助)。op ではない。
+    "argcheck": 24, "arrayform": 11,
     # 1.3.5: tilestat は op が画像全体の数(最大・平均・ヒストグラム)を run_tiled に聞くための内部層。
     "tilestat": 13,
     # 2026-11-25: arrayguard は op 入力の検査だけを担う内部層 3 本。
@@ -610,7 +612,9 @@ def test_pending_exposure_shrinks_when_fixed():
 #   fullseye_diagram_format・fullseye_time・fullseye_view_chart_*・fullseye_view_colours・fullseye_view_video_source などの内側の
 #   部品(型・読み書き・描画)。op ではない。公開に足したのは Drawing / as_drawing / Cycles。
 #   両方を入れた木: 1762 + 339 = 2101。
-_HIDDEN_FUNCTIONS_TODAY = 2101
+#   (補助を集める枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 2101
+# 2026-12-27: 2101 → 2136(+35)。各モジュールの中で _ 始まりだった補助を argcheck・arrayform に集めた分。
+_HIDDEN_FUNCTIONS_TODAY = 2136
 
 
 def _hidden_total():

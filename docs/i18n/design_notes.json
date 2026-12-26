@@ -155,19 +155,19 @@
    "ko": "★실측(honest): 높이 2 < h 인 막대에도 씨앗이 선다. blob_seeds 는 잔차 ``f - R > 0`` 를 씨앗으로 삼지만, 성분마다 배경 0 으로 재구성하면 봉우리 높이 M < h 인 성분은 R = M - h < 0 이 되어, 그 성분의 전체 화소와 배경 1 px 의 가장자리까지 잔차가 양이 된다(skimage 의 h_maxima 는 ``잔차 >= h`` 로 걸러낸다). 구현은 고치지 않고 보고한다. 여기서는 막대의 씨앗을 빼고 \"씨앗 없는 덩어리\"의 경로를 검산한다.",
    "de": "★Gemessen (honest): Auch auf einem Balken der Höhe 2 < h steht ein Keim. blob_seeds nimmt das Residuum ``f - R > 0`` als Keim, doch rekonstruiert man jede Komponente mit Hintergrund 0, ergibt eine Komponente mit Spitzenhöhe M < h ein R = M - h < 0, sodass das Residuum über alle Pixel der Komponente und sogar einen 1 px breiten Hintergrundrand positiv ist (skimages h_maxima verwirft mit ``Residuum >= h``). Wir berichten, ohne die Implementierung zu ändern. Hier lassen wir den Keim des Balkens weg und prüfen den Pfad des \"keimlosen Klumpens\"."
   },
-  "★実測(honest): 割れ目は交線に乗らず、**番号の大きい種の側が谷に沿って食い込む**。 blob_split は段ごとの膨張で「両方の領域に触れた画素」を grey_dilation の max(= 大きい番号)に 与えるので、8 連結の斜め連鎖で番号の大きい領域が谷線に沿って数列ぶん侵入する。種番号を 入れ替えると侵入の向きも入れ替わる(幾何ではなく番号の偏り)。実装は直さず報告する。": {
-   "en": "★Measured (honest): the split does not sit on the intersection line — **the side of the higher-numbered seed bites in along the valley**. blob_split, dilating stage by stage, assigns \"a pixel touched by both regions\" to the max of grey_dilation (= the larger number), so via 8-connected diagonal chaining the higher-numbered region intrudes several columns along the valley line. Swapping the seed numbers swaps the direction of intrusion too (a bias of numbering, not geometry). We report without fixing the implementation.",
-   "zh": "★实测（honest）：割缝并不落在交线上，而是**编号较大的种子一侧沿谷底吃进**。blob_split 逐级膨胀，将\"同时被两个区域触及的像素\"赋给 grey_dilation 的 max（＝较大编号），因此经 8 连通的斜向链式传播，编号较大的区域沿谷线侵入数列。互换种子编号，侵入方向也随之互换（是编号的偏置，而非几何）。不修改实现，仅作报告。",
-   "tw": "★實測（honest）：割縫並不落在交線上，而是**編號較大的種子一側沿谷底吃進**。blob_split 逐級膨脹，將\"同時被兩個區域觸及的像素\"賦給 grey_dilation 的 max（＝較大編號），因此經 8 連通的斜向鏈式傳播，編號較大的區域沿谷線侵入數列。互換種子編號，侵入方向也隨之互換（是編號的偏置，而非幾何）。不修改實作，僅作報告。",
-   "ko": "★실측(honest): 갈라짐은 교선에 놓이지 않고, **번호가 큰 씨앗 쪽이 골을 따라 파고든다**. blob_split 은 단계마다의 팽창에서 \"양쪽 영역에 닿은 화소\"를 grey_dilation 의 max(= 큰 번호)에 주므로, 8-연결의 대각 연쇄로 번호가 큰 영역이 골선을 따라 여러 열 침입한다. 씨앗 번호를 바꾸면 침입 방향도 바뀐다(기하가 아니라 번호의 치우침). 구현은 고치지 않고 보고한다.",
-   "de": "★Gemessen (honest): Die Spaltung liegt nicht auf der Schnittlinie — **die Seite des höher nummerierten Keims frisst sich entlang des Tals hinein**. blob_split weist bei der stufenweisen Dilatation \"ein von beiden Regionen berührtes Pixel\" dem max von grey_dilation (= der größeren Nummer) zu, sodass durch 8-verbundene diagonale Verkettung die höher nummerierte Region entlang der Tallinie einige Spalten weit eindringt. Vertauscht man die Keimnummern, kehrt sich auch die Eindringrichtung um (eine Verzerrung der Nummerierung, nicht der Geometrie). Wir berichten, ohne die Implementierung zu ändern."
+  "★種番号を入れ替えても割れ目は動かない(番号でなく形で決まる)。": {
+   "en": "★Exchanging the numbers of the seeds does not move the cut (the shape decides, not the number).",
+   "zh": "★交换种子的编号,分割线也不会移动(由形状决定,而不是编号)。",
+   "tw": "★交換種子的編號,分割線也不會移動(由形狀決定,而不是編號)。",
+   "ko": "★씨앗 번호를 서로 바꾸어도 갈라지는 선은 움직이지 않는다(번호가 아니라 모양으로 정해진다).",
+   "de": "★Vertauscht man die Nummern der Startpunkte, bleibt der Schnitt, wo er ist (die Form entscheidet, nicht die Nummer)."
   },
-  "★実測(honest): 教科書の h-maxima なら「低いほうの山のそびえ(16 - くびれ 10.07 = 5.93)」 を h が超えた時点で種が 1 つに融合する。blob_seeds は残差 > 0 を種にするので、残差 = min(h, そびえ) > 0 が常に成り立ち、低い山の種は h では消えない。融合するのは 「高いほうの山 - くびれ(22 - 10.07 = 11.93)」を h が超えたとき —— 参照する山が逆。": {
-   "en": "★Measured (honest): with textbook h-maxima, the seeds merge into one the moment h exceeds \"the prominence of the lower peak (16 - saddle 10.07 = 5.93)\". blob_seeds uses residual > 0 as the seed, so residual = min(h, prominence) > 0 always holds and the lower peak's seed never disappears at that h. The merge happens when h exceeds \"the higher peak - saddle (22 - 10.07 = 11.93)\" — the peak it references is the opposite one.",
-   "zh": "★实测（honest）：若按教科书的 h-maxima，当 h 超过\"较低山峰的凸起（16 - 鞍部 10.07 = 5.93）\"时，两个种子就会融合为一。blob_seeds 以残差 > 0 作为种子，故残差 = min(h, 凸起) > 0 恒成立，较低山峰的种子不会在该 h 处消失。融合发生在 h 超过\"较高山峰 - 鞍部（22 - 10.07 = 11.93）\"时——它所参照的山峰正好相反。",
-   "tw": "★實測（honest）：若按教科書的 h-maxima，當 h 超過「較低山峰的凸起（16 - 鞍部 10.07 = 5.93）」時，兩個種子就會融合為一。blob_seeds 以殘差 > 0 作為種子，故殘差 = min(h, 凸起) > 0 恆成立，較低山峰的種子不會在該 h 處消失。融合發生在 h 超過「較高山峰 - 鞍部（22 - 10.07 = 11.93）」時——它所參照的山峰正好相反。",
-   "ko": "★실측(honest): 교과서의 h-maxima 라면 \"낮은 쪽 봉우리의 솟음(16 - 잘록 10.07 = 5.93)\"을 h 가 넘는 순간 씨앗이 하나로 융합된다. blob_seeds 는 잔차 > 0 을 씨앗으로 삼으므로 잔차 = min(h, 솟음) > 0 이 항상 성립하여, 낮은 봉우리의 씨앗은 그 h 에서 사라지지 않는다. 융합되는 것은 \"높은 쪽 봉우리 - 잘록(22 - 10.07 = 11.93)\"을 h 가 넘을 때 —— 참조하는 봉우리가 반대다.",
-   "de": "★Gemessen (honest): Beim Lehrbuch-h-maxima verschmelzen die Keime in dem Moment zu einem, in dem h \"die Prominenz des niedrigeren Gipfels (16 - Sattel 10.07 = 5.93)\" überschreitet. blob_seeds nimmt Residuum > 0 als Keim, sodass Residuum = min(h, Prominenz) > 0 stets gilt und der Keim des niedrigeren Gipfels bei diesem h nicht verschwindet. Die Verschmelzung tritt ein, wenn h \"den höheren Gipfel - Sattel (22 - 10.07 = 11.93)\" überschreitet — der referenzierte Gipfel ist der umgekehrte."
+  "★低いほうの山のそびえ(16 - くびれ 10.07 = 5.93)を h が超えた時点で種が 1 つに融合する。": {
+   "en": "★Once h exceeds the height of the lower peak above the neck (16 - 10.07 = 5.93), the two seeds merge into one.",
+   "zh": "★当 h 超过较低山峰高出颈部的高度(16 - 10.07 = 5.93)时,两个种子合并为一个。",
+   "tw": "★當 h 超過較低山峰高出頸部的高度(16 - 10.07 = 5.93)時,兩個種子合併為一個。",
+   "ko": "★h 가 낮은 쪽 봉우리의 목 위 높이(16 - 10.07 = 5.93)를 넘으면 두 씨앗이 하나로 합쳐진다.",
+   "de": "★Sobald h die Höhe des niedrigeren Gipfels über der Engstelle (16 - 10.07 = 5.93) übersteigt, verschmelzen die beiden Startpunkte zu einem."
   },
   "6) ★ 位相シフト法との突き合わせ # ------------------------------------------------------------------ #": {
    "en": "6) ★ Cross-check against the phase-shifting method # ------------------------------------------------------------------ #",

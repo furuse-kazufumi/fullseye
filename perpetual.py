@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_int_param, require_positive_finite
+from arrayform import pixel_centre_grid as _grid
 
 __all__ = [
     "perpetual_ten_print",
@@ -76,12 +77,6 @@ _PAPER = (0.97, 0.96, 0.94)
 # --------------------------------------------------------------------------- #
 def _canvas(h, w, colour=_PAPER):
     return np.tile(np.asarray(colour, np.float64).reshape(1, 1, 3), (h, w, 1))
-
-
-def _grid(h, w):
-    y = np.arange(h, dtype=np.float64)[:, None] + 0.5
-    x = np.arange(w, dtype=np.float64)[None, :] + 0.5
-    return y, x
 
 
 def _stamp_segment(img, y0, x0, y1, x1, half, colour):

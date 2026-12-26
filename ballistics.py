@@ -21,6 +21,7 @@ import math
 
 import numpy as np
 from backend_safe import require_int_param, require_positive_finite
+from arrayform import finite_vec3 as _v3
 
 __all__ = [
     "ball_params", "impact_params", "flight_vacuum", "flight_ode", "flight_simulate", "flight_state_at", "magnus_lift_coefficient",
@@ -38,13 +39,6 @@ __all__ = [
 
 G = 9.81
 _NU_AIR = 1.5e-5          # 空気の動粘度 [m²/s](20 ℃)
-
-
-def _v3(x, name="vector"):
-    a = np.asarray(x, np.float64).reshape(-1)
-    if a.shape != (3,) or not np.all(np.isfinite(a)):
-        raise ValueError("%s must be a finite (3,) vector" % name)
-    return a
 
 
 # ─────────────────────────────── 表 ───────────────────────────────
