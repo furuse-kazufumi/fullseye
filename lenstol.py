@@ -125,12 +125,21 @@ def _normalise_row(system, row, number):
     return out
 
 
+def _row_target(row):
+    """What a normalised row varies: kind, surfaces and, for the kinds that have a direction, the axis."""
+    kind = row["kind"]
+    directed = "decenter" in kind or "tilt" in kind or kind == "wedge_arcmin"
+    return kind, tuple(sorted(row.get("surfaces", [row.get("surface")]))), row["axis"] if directed else None
+
+
 def tolerance_table(system, defaults=None, overrides=None):
     """Build validated tolerance rows, one independent manufacturing variable per row.
 
     ``defaults`` maps tolerance kinds to magnitudes and expands them over every
     applicable surface. ``overrides`` is a sequence of explicit row dicts; an
-    override with the same ``kind``/target/axis replaces the generated row.
+    override with the same ``kind``/target/axis replaces the generated row,
+    whatever its ``id``; an override with the ``id`` of an earlier row replaces that row.
+    (The axis counts only for the kinds that have one: decentre, tilt, wedge.)
     Radius power fringes use ``delta_R/R = wavelength/(2*abs(sag_edge))`` at
     the clear semi-aperture, the standard test-plate power-fringe formula.
     """
@@ -171,11 +180,13 @@ def tolerance_table(system, defaults=None, overrides=None):
     if overrides is not None:
         if not isinstance(overrides, (list, tuple)):
             raise ValueError("overrides must be a sequence of rows")
+        generated = [_normalise_row(system, r, j) for j, r in enumerate(raw)]
+        own = []
         for item in overrides:
-            nr = _normalise_row(system, item, len(raw))
-            raw = [r for j, r in enumerate(raw)
-                   if _normalise_row(system, r, j)["id"] != nr["id"]]
-            raw.append(nr)
+            nr = _normalise_row(system, item, len(generated) + len(own))
+            generated = [r for r in generated if r["id"] != nr["id"] and _row_target(r) != _row_target(nr)]
+            own = [r for r in own if r["id"] != nr["id"]] + [nr]
+        raw = generated + own
     rows = [_normalise_row(system, r, i) for i, r in enumerate(raw)]
     ids = [r["id"] for r in rows]
     if len(ids) != len(set(ids)):
