@@ -15,6 +15,7 @@ in the window is a method here, and ``run`` takes the same as one line of text::
     only on                                     hide the regions that fail the condition (off: pale)
     only selected                               hide the regions that are not selected
     numbers off                                 the numbers in the picture
+    tool frame                                  what dragging does: move, pick or frame; rule touch: a rectangle takes all that it touches
     look 7                                      bring region 7 to the middle of the picture
     zoom 4 120,80                               fit, 1:1, in, out or a factor, and the pixel for the middle
     layout below                                table below the picture, side, or auto

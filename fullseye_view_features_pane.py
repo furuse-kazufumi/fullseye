@@ -160,6 +160,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
         view_changed = QtCore.Signal()
         clicked = QtCore.Signal(int, int, str)                   # pixel, how: set or toggle; -1, -1 outside of the picture
         framed = QtCore.Signal(object, str)
+        escaped = QtCore.Signal()                                # Esc: back to the tool that moves the picture
+        tool = "move"                                            # move, pick or frame: what dragging does
 
         def __init__(self, parent=None):
             super().__init__(parent)
@@ -478,7 +480,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self.model is None or event.button() != Mouse.LeftButton:
                 return
             self._press = event.position().toPoint()
-            if event.modifiers() & Mod.ShiftModifier:
+            if event.modifiers() & Mod.ShiftModifier or self.tool == "frame":
                 self._band = self._press
 
         def mouseMoveEvent(self, event):
@@ -491,7 +493,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             elif self._press is not None and event.buttons() & Mouse.LeftButton:
                 if self._from is None and (here - self._press).manhattanLength() > 4:
                     self._from = self._press, self.middle
-                if self._from is not None and self.mode != "fit":
+                if self._from is not None and self.mode != "fit" and self.tool == "move":
                     start, middle = self._from
                     self.middle = middle[0] - (here.x() - start.x()) / self.scale, middle[1] - (here.y() - start.y()) / self.scale
                     self.mode = "free"
@@ -510,7 +512,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 (x0, y0), (x1, y1) = self.to_picture(press), self.to_picture(here)
                 self.framed.emit((min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)), "add" if more else "set")
             elif not dragged:
-                self.clicked.emit(*(self.cursor or (-1, -1)), "toggle" if more or band is not None else "set")
+                self.clicked.emit(*(self.cursor or (-1, -1)), "toggle" if more or event.modifiers() & Mod.ShiftModifier else "set")
             self.update()
 
         def mouseDoubleClickEvent(self, event):
@@ -545,6 +547,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if event.key() == Key.Key_Escape and self._band is not None:
                 self._press = self._from = self._band = None     # the rectangle is given up, the selection stays
                 self.update()
+            elif event.key() == Key.Key_Escape and self.tool != "move":
+                self.escaped.emit()
             elif self.model is not None and event.key() in keys:
                 keys[event.key()]()
             else:
@@ -981,7 +985,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             elif key in (Key.Key_Delete, Key.Key_Backspace):
                 self.ranged.emit(self.current, None, None, False)
             elif key == Key.Key_Escape:
-                self.key_used.emit("none")
+                self.key_used.emit("escape")
             else:
                 super().keyPressEvent(event)
 
@@ -1006,7 +1010,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.canvas, self.table = Canvas(self), Table(self)
             self.actions_by_name = {
                 "fit": self._action("Fit to window", icon(QtGui, QtCore, "fit"), self.canvas.fit, "Ctrl+0"),
-                "actual_size": self._action("Actual size (1:1)", None, self.canvas.reset_zoom, "Ctrl+Alt+1"),
+                "zoom_in": self._action("Zoom in", icon(QtGui, QtCore, "zin"), lambda: self.canvas.zoom(1.25), "Ctrl++"),
+                "zoom_out": self._action("Zoom out", icon(QtGui, QtCore, "zout"), lambda: self.canvas.zoom(0.8), "Ctrl+-"),
+                "actual_size": self._action("Actual size (1:1)", icon(QtGui, QtCore, "actual"), self.canvas.reset_zoom, "Ctrl+Alt+1"),
                 "columns": self._action("Columns", self._icon("columns"), self._columns_menu, "Ctrl+K"),
                 "only": self._action("Only regions that meet the condition", self._icon("only"), lambda: self._do("only off" if self.model.only is True else "only on"), "Ctrl+H"),
                 "only_selected": self._action("Only selected regions", None, lambda: self._do("only off" if self.model.only == "selected" else "only selected"), "Ctrl+J"),
@@ -1024,6 +1030,24 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 "clear": self._action("Remove the condition", None, lambda: self.set_where("")),
                 "find": self._action("Condition", None, self._to_field, "Ctrl+F"),
             }
+            self.tools = QtGui.QActionGroup(self)
+            for name, text, picture, key in (("move", "Move the picture", "move", "V"), ("pick", "Select regions by a click", "pick", "C"),
+                                             ("frame", "Select regions with a rectangle", "frame", "R")):
+                action = self.actions_by_name["tool_" + name] = self._action(text, self._two(picture), lambda n=name: self.use_tool(n), key)
+                action.setCheckable(True)
+                action.setChecked(name == "move")
+                self.tools.addAction(action)
+            self.actions_by_name["rule"] = self._action("Rectangle: whole regions only", icon(QtGui, QtCore, "whole"),
+                                                        lambda: self._do("rule inside" if self.model.rule == "touch" else "rule touch"), "T")
+            self.actions_by_name["rule"].setProperty("words", max(word("Whole"), word("Touching"), key=len))      # the button keeps one width
+            self.actions_by_name["rule"].setIconText(word("Whole"))
+            self.actions_by_name["unselect"] = self._action("Remove the selection", icon(QtGui, QtCore, "clear"),
+                                                            lambda: self._chosen(lambda: self.model.select_rows([])), "Ctrl+D")
+            for name, text in (("tool_move", "Drag moves the picture; a click selects"), ("tool_pick", "Click again for the next region below; Ctrl adds"),
+                               ("tool_frame", "Drag a rectangle; Ctrl adds; Esc goes back"), ("rule", "Changes what a rectangle takes"),
+                               ("unselect", "No region is selected")):
+                action = self.actions_by_name[name]
+                action.setToolTip("%s\n%s" % (action.toolTip(), word(text)))
             for name in ("only", "only_selected", "gather", "numbers", "below"):
                 self.actions_by_name[name].setCheckable(True)
             self.bar = QtWidgets.QWidget(self)
@@ -1034,7 +1058,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             row.setContentsMargins(6, 4, 8, 4)
             row.setSpacing(4)
             self.buttons = {}
-            for name in ("fit", "columns", "only", "copy", "save"):
+            for name in ("columns", "only"):
                 button = self.buttons[name] = QtWidgets.QToolButton(self.bar)
                 button.setDefaultAction(self.actions_by_name[name])
                 button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
@@ -1070,13 +1094,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.canvas.painted.connect(lambda: self.painted.emit(self.serial))
             self.canvas.view_changed.connect(self._say_where)
             self.canvas.clicked.connect(self._picture_clicked)
+            self.canvas.escaped.connect(lambda: self.use_tool("move"))
             self.canvas.framed.connect(lambda area, how: self._chosen(lambda: self.model.select_area(*area, how)))
             self.table.clicked.connect(self._row_clicked)
             self.table.looked.connect(self.look)
             self.table.ranged.connect(self._ranged)
             self.table.sorted_by.connect(self.sort_step)
             self.table.hovered.connect(self._over_column)
-            self.table.key_used.connect(lambda _name: self._chosen(lambda: self.model.select_rows([])))
+            self.table.key_used.connect(lambda _name: self.use_tool("move") if self.canvas.tool != "move" else
+                                        self._chosen(lambda: self.model.select_rows([])))
 
         def _action(self, text, picture, run, *keys):
             action = QtGui.QAction(word(text), self)
@@ -1200,8 +1226,26 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return qimage(QtGui, small).scaled(width, height, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
 
         def tool_actions(self):
-            """None: the buttons stand in the bar of this pane. The service would lay them over the content."""
-            return []
+            """The same six as over a picture; those for the table stand in the bar of this pane."""
+            return [self.actions_by_name[n] for n in ("fit", "actual_size", "zoom_in", "zoom_out", "copy", "save")]
+
+        def select_actions(self):
+            """The tools for regions: the window sets them behind a thin line, and folds them away first when it is narrow."""
+            return [self.actions_by_name[n] for n in ("tool_move", "tool_pick", "tool_frame", "rule", "unselect")]
+
+        def use_tool(self, name):
+            """What dragging in the picture does: move, pick or frame."""
+            if name not in ("move", "pick", "frame"):
+                raise ValueError("tool is move, pick or frame, not %r" % (name,))
+            self.canvas.tool = name
+            self.canvas.setCursor({"move": Qt.CursorShape.OpenHandCursor, "pick": Qt.CursorShape.PointingHandCursor, "frame": Qt.CursorShape.CrossCursor}[name])
+            self.actions_by_name["tool_" + name].setChecked(True)
+
+        def _two(self, name):
+            """The drawing of a tool, and the filled one, dark on the bright button, for when it is on."""
+            look = icon(QtGui, QtCore, name)
+            look.addPixmap(icon(QtGui, QtCore, name + "_on", studio_theme.colour("chrome")).pixmap(40, 40), QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.On)
+            return look
 
         def menu_actions(self):
             a, model, key, found = self.actions_by_name, self.model, self._meant_column(), []
@@ -1286,6 +1330,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             model, text = self._need(), text if isinstance(text, str) else " ".join(text)
             verb, _, rest = text.strip().partition(" ")
             verb = verb.casefold()
+            if verb == "tool":
+                self.use_tool(rest.strip().casefold())
+                return "The tool is %s." % self.canvas.tool
             if verb in ("select", "look"):                       # what the person has selected is not changed without a word
                 anyway = rest.casefold().split()[-1:] == ["anyway"]
                 rest = rest.strip()[:-6].strip() if anyway else rest.strip()
@@ -1525,8 +1572,6 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def resizeEvent(self, event):
             super().resizeEvent(event)
-            for name in ("copy", "save"):                        # in a narrow window they are in the menu of the right button and on the keys
-                self.buttons[name].setVisible(self.width() >= 560)
             self._direct()
             if self.model is not None:
                 self._show_counts()
@@ -1541,6 +1586,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def _refresh(self):
             """Draw what has changed in the model."""
+            touch, rule = self.model.rule == "touch", self.actions_by_name["rule"]
+            text = word("Rectangle: also regions that it touches" if touch else "Rectangle: whole regions only")
+            if rule.text() != text or not rule.property("words"):
+                rule.setText(text)
+                rule.setIcon(icon(QtGui, QtCore, "touch" if touch else "whole"))
+                rule.setToolTip("%s (T)\n%s" % (text, word("Changes what a rectangle takes")))
+            rule.setIconText(word("Touching" if touch else "Whole"))
+            self.actions_by_name["unselect"].setEnabled(bool(self.model.selected.any()))
             for name, on in (("only", self.model.only is True), ("only_selected", self.model.only == "selected"), ("gather", self.model.gather), ("numbers", self.model.show_numbers), ("below", self._is_below())):
                 self.actions_by_name[name].setChecked(on)
             self._show_counts()

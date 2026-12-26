@@ -597,7 +597,7 @@ def serve(endpoint):
             self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
             self.results, self.index = [], -1
             self.former = []                                     # names that the person has replaced: the AI still says them
-            self.pane, self.tools = None, None
+            self.pane, self.tools, self.selectors, self.more = None, None, None, None
             self.serial_shown = 0                                # last serial that has really been drawn
             self.asked, self.aim = None, None                    # rectangle after the last change made by a call; the one it aims at
             self.wish = (None, None)                             # place (parsed) and screen that the last call asked for
@@ -708,7 +708,7 @@ def serve(endpoint):
         def tell_mark(self):
             """The line that says what the cross is for. It gives way when the mark is where it stands."""
             mark = self.pane.marked() if self.pane is not None else None
-            if not mark or not (mark.get("area") or mark.get("point")):      # the selection in a chart is said by the chart itself
+            if not mark or "labels" in mark or not (mark.get("area") or mark.get("point")):      # a chart and a table say themselves what is selected
                 self.mark_line.hide()
                 return
             where = mark.get("area") or mark["point"]
@@ -761,22 +761,45 @@ def serve(endpoint):
             pane.show()
             if self.tools is not None:
                 self.tools.deleteLater()
+                self.selectors.deleteLater()
             self.tools = self.group(pane.tool_actions())
+            choices = pane.select_actions() if hasattr(pane, "select_actions") else []       # only where there are regions
+            self.selectors = self.group(choices, line=True)
+            self.more = QtWidgets.QToolButton(self.selectors)    # in a narrow window the same tools as a menu
+            self.more.setText("…")
+            self.more.setAccessibleName(tr("More tools"))
+            self.more.setToolTip(tr("More tools"))
+            self.more.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            self.more.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
+            self.more.setStyleSheet("QToolButton { padding: 0; } QToolButton::menu-indicator { image: none; width: 0; }")
+            self.selectors_width = self.selectors.sizeHint().width()
+            menu = QtWidgets.QMenu(self.more)
+            menu.addActions(choices)
+            self.more.setMenu(menu)
+            self.more.setGeometry(4, 0, 24, 24)
             self.arrange_bar()
 
-        def group(self, actions, width=24, height=24):
-            """Buttons in the row above the picture. One that is on is filled."""
+        def group(self, actions, width=24, height=24, line=False):
+            """Buttons in the row above the picture. One that is on is filled. *line*: a thin line before the first one."""
             plate = QtWidgets.QWidget(self.bar)
             row = QtWidgets.QHBoxLayout(plate)
             row.setContentsMargins(1, 0, 1, 0)
             row.setSpacing(2)
+            if line:
+                rule = QtWidgets.QFrame(plate)
+                rule.setFixedSize(1, height - 6)
+                rule.setStyleSheet(studio_theme.fill("background: {muted};"))
+                row.addWidget(rule)
             for action in actions:
                 button = QtWidgets.QToolButton(plate)
                 button.setDefaultAction(action)
-                words = action.isCheckable()                     # ON or OFF beside the drawing
+                words = action.property("words") or action.isCheckable() and action.actionGroup() is None      # ON or OFF beside the drawing
                 button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if words else Qt.ToolButtonStyle.ToolButtonIconOnly)
                 button.setIconSize(QtCore.QSize(16, 16))
-                button.setFixedSize(width, height)
+                if action.property("words"):                     # its word changes: room for the longest one
+                    button.setFixedSize(button.fontMetrics().horizontalAdvance(action.property("words")) + 36, height)
+                else:
+                    button.setFixedSize(width, height)
                 button.setProperty("iconOnly", not words)
                 button.setAccessibleName(action.text())
                 button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -817,6 +840,15 @@ def serve(endpoint):
                     button.setVisible(number < room)
                 self.tools.setGeometry(3, 3, 26 * room, 24)
                 self.tools.setVisible(room > 0)
+                chosen = [b for b in self.selectors.findChildren(QtWidgets.QToolButton) if b is not self.more]
+                free = left - 6 - 26 * room
+                whole = bool(chosen) and room == len(buttons) and self.selectors_width <= free
+                rest = bool(chosen) and not whole and room == len(buttons) and free >= 30
+                for button in chosen:
+                    button.setVisible(whole)
+                self.more.setVisible(rest)
+                self.selectors.setGeometry(5 + 26 * room, 3, self.selectors_width if whole else 30, 24)
+                self.selectors.setVisible(whole or rest)
 
         def painted(self, serial):
             self.serial_shown = serial

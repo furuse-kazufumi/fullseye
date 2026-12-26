@@ -258,7 +258,7 @@ def test_older_result_does_not_bring_back_its_condition(pane, scene):
 
 def test_focus_starts_in_the_table_and_no_button_takes_it(pane):
     assert pane.focusWidget() is pane.table
-    QTest.mouseClick(pane.buttons["fit"], Left)
+    QTest.mouseClick(pane.buttons["only"], Left)
     assert pane.focusWidget() is pane.table
 
 

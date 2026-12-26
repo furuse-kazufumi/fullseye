@@ -30,7 +30,7 @@
 `fullseye.show([mask1, mask2, ...], kind="features")` takes masks or contours (N x 2, row and column) that may lie on top of each other; their numbers are
 their places in the list, from 1. A click means the smallest region at that place, the next click there the next larger one; with the same area the smaller number is
 first. The status line says which one it is, for example "Region 7 (1 of 3 here)". `windows()` gives `marked`: `labels` (selected), `by` (person or program)
-and `clicked` with all regions at that point. The commands `select 3,7`, `select + 9` and `only selected` do the same by words. After the person
+and `clicked` with all regions at that point. The commands `select 3,7`, `select + 9` and `only selected` do the same by words. `frame` is the last rectangle in pixels of the picture, `frame_rule` says inside or touch. After the person
 has selected something, `select` needs `anyway` at its end: ask first.
 
 A picture window is linked with the table when it shows the same file (`image=`), or when it is named with `source="window:NAME"`, and

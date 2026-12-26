@@ -40,6 +40,7 @@ _WORDS = {
     "Pin: it stays here until you close it": (
         "ピン留め: 自分で閉じるまでここに残ります", "固定: 在您关闭之前一直留在这里", "釘選: 在您關閉之前一直留在這裡", "고정: 직접 닫을 때까지 여기에 남음",
         "Anheften: bleibt hier, bis Sie es schließen", "पिन: जब तक आप बंद न करें, यहीं रहेगी"),
+    "More tools": ("ほかの道具", "更多工具", "更多工具", "도구 더 보기", "Weitere Werkzeuge", "और औज़ार"),
     "Always in front": ("いつも手前に表示", "始终置顶", "永遠在最上層", "항상 위에", "Immer im Vordergrund", "हमेशा सबसे आगे"),
     "mark: %s. The AI knows it as \"here\" (Esc removes it)": (
         "印: %s。AI には「ここ」で伝わります(Esc で消す)", "标记: %s。对 AI 说“这里”即指此处(Esc 清除)", "標記: %s。對 AI 說「這裡」即指此處(Esc 清除)",
@@ -128,7 +129,8 @@ def tr_note(note):
 # icons (the drawings of Studio on their 20 x 20 grid)
 # --------------------------------------------------------------------------- #
 def icon(QtGui, QtCore, name, colour=None, px=40):
-    """A line icon in the style of Studio: fit, actual, zin, zout, save, copy, pin, pin_off, front, front_off, left, right."""
+    """A line icon in the style of Studio: fit, actual, zin, zout, save, copy, pin, pin_off, front, front_off, left, right;
+    for regions move, pick, frame (each with _on: filled), whole, touch, clear."""
     pm = QtGui.QPixmap(px * 2, px * 2)
     pm.setDevicePixelRatio(2)
     pm.fill(QtCore.Qt.GlobalColor.transparent)
@@ -191,6 +193,35 @@ def icon(QtGui, QtCore, name, colour=None, px=40):
             for c in ((10, 7, 10, 16.5), (10, 7, 5.5, 11.5), (10, 7, 14.5, 11.5)):
                 line(*c)
         p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    elif name in ("move", "move_on"):                            # four arrows
+        p.setBrush(ink if name == "move_on" else QtCore.Qt.BrushStyle.NoBrush)
+        for turn in range(4):
+            p.save()
+            p.translate(10 * s, 10 * s)
+            p.rotate(90 * turn)
+            line(0, 0, 0, -4)
+            p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((0, -7.5), (2.4, -4.6), (-2.4, -4.6))])
+            p.restore()
+        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    elif name in ("pick", "pick_on"):                            # the arrow of the mouse
+        p.setBrush(ink if name == "pick_on" else QtCore.Qt.BrushStyle.NoBrush)
+        p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((5, 3), (5, 15), (8.2, 12.2), (10.6, 17), (12.8, 16), (10.5, 11.3), (14.8, 11))])
+        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    elif name in ("frame", "frame_on"):                          # a broad dashed rectangle; on: filled
+        if name == "frame_on":
+            p.fillRect(QtCore.QRectF(5 * s, 7 * s, 10 * s, 6 * s), ink)
+        for a in (2.5, 8.5, 14.5):
+            for y in (4.5, 15.5):
+                line(a, y, a + 3, y)
+        for x in (2.5, 17.5):
+            line(x, 8.5, x, 11.5)
+    elif name in ("whole", "touch"):                             # a rectangle with a disc inside, or a disc over its edge
+        rect(3, 5, 10 if name == "touch" else 14, 10, 0.6)
+        ring(*((7.2, 7.2, 5.6, 5.6) if name == "whole" else (9.5, 6.5, 7, 7)), True)
+    elif name == "clear":                                        # a cross in a ring
+        ring(3.5, 3.5, 13, 13)
+        line(7.5, 7.5, 12.5, 12.5)
+        line(12.5, 7.5, 7.5, 12.5)
     elif name == "left":
         line(12.5, 5, 7, 10)
         line(7, 10, 12.5, 15)

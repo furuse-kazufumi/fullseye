@@ -55,6 +55,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   clicks at the same place go from the smallest region to the largest, and the selected one is outlined whole. `--labels 3,7` shows only these regions;
   `fullseye windows` lists the selected numbers and all regions at the last click. A program does not change what the person has selected
   unless it says `select 5 anyway`. A picture window with the same file and size is linked as well.
+- Tools for regions beside the six buttons of the table of features: move, select by a click, select with a rectangle (Esc goes back), whole or touched regions, remove the
+  selection. Other windows do not have them. By command: `select area 10,20,300,200 touch`, `tool frame`. A narrow window folds them into "…".
+- The table of features sorts by a click on a name (largest first, smallest first, as it was), Shift + click adds a second column, `--sort area:desc,length:asc`
+  does it by command. Values that are missing stay last; copies and files have the order that is seen.
 - One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
 - The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
 
