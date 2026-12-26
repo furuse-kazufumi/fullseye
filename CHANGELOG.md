@@ -20,6 +20,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `read_volume`: a .nii or .nii.gz file that was cut off | the missing part filled with 0 | refused |
 | `read_raster`, `read_wav`, `read_audio`, `read_mesh` (ASCII STL), `read_las`: a file that was cut off | read in part, for some files | refused |
 | `read_image` with OpenCV: a colour TIFF of 16 or 32 bits that stores its channels one after another | other values with every read | the values of the file |
+| `read_image` without OpenCV, 16-bit grey file with values up to 4000: largest value | 1.0 (93 % white) | 0.0610 |
+| `annotate_scale_bar`, `arrow`, `overlay_mask` and other drawing functions on a `uint8` picture of 128 | 1.0 (white) | 0.502 |
+| the same on a `uint16` picture of 32767 | 1.0 (white) | 0.500 |
+| `apply(image, "measure_pairs")`, `apply(image, "measure_pos")`, also in pipelines | the result of `m1_measure_pairs` / `m1_measure_pos` | refused |
+| `blob_seeds`, `h=3`, a side peak 1 above its saddle: seeds | 2 | 1 |
+| `blob_seeds`, `h=2`, 100 random pairs of touching discs: pairs with a wrong number of seeds | 40 | 0 |
+| `blob_split`, two equal discs of radius 28 at a distance of 52: areas | 2284 / 2569 | 2437 / 2416 |
 
 ### Shapes of one picture: recognise, redraw, annotate and draw
 
@@ -50,6 +57,26 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Matrices with a condition number below that give the same answer as in 1.3.4, also
   when they are large (the `max(m, n) * eps` rule of `numpy.linalg.matrix_rank` would cut a 512 x 512 matrix at
   8.9e12). `tools/mat_cond_rank_diff.py` prints the before/after table.
+
+### Faults that an AI met as a new user
+
+- 16-bit grey pictures are read correctly without OpenCV, as in a plain `pip install fullseye`. `read_image`, the MCP loader
+  and the reader of bytes clipped them to white; they now divide by 65535, as with OpenCV.
+- Functions that draw on a picture (`annotate_scale_bar`, `arrow`, `overlay_mask`, `compare_frame`, `draw_line` and the others)
+  take `uint8` and `uint16` pictures on their full scale. They clipped them to white. Masks of zeros and ones and float
+  pictures are drawn as before.
+- `blob_seeds` gives a seed only to a peak that stands `h` above its saddle, and `blob_split` no longer favours the higher
+  label number. Both now agree with the definitions and with scikit-image. Counts and areas of touching objects change.
+- `apply`, pipelines and the command line refuse the names `measure_pairs` and `measure_pos`. These are operators for `op_run`;
+  under their HALCON name another operator ran. Its own names, `m1_measure_pairs` and `m1_measure_pos`, work as before.
+- New warnings, once per operator, without a change of a result: a float picture of 0..255 (divide by 255), and a label
+  picture that is read as a mask and loses the labels up to 0.5.
+- The search (`search_ops`, MCP, Studio) understands everyday requests in English and Japanese in any word form, and finds
+  public functions such as `inspect_batch` by name. The MCP help tool answers for every operator; in the installed package it
+  failed for 888 of 3,854. `fullseye has` lists the typed operator of a name too.
+- Refused inputs and chains end the command line in one line instead of a traceback. The unit of a parameter such as
+  `mm_per_px` is shown as mm/px. The texts of `separate_touching` (volumes only) and `get_region_thickness` (1 px too large for
+  an odd width) say so.
 
 ## 1.3.4 — 2026-12-26
 

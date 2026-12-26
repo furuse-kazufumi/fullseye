@@ -79,6 +79,7 @@ Inf. Theory* 8 (1962) 179 —— 2 次モーメントと慣性主軸 / Rosenfeld
 """
 from __future__ import annotations
 
+import heapq
 import math
 from functools import lru_cache
 from typing import Any, Optional
@@ -881,8 +882,41 @@ def blob_seeds(distance: Any, h: float, connectivity: int = 8) -> np.ndarray:
         pad = (slice(max(sl[0].start - 1, 0), sl[0].stop + 1),
                slice(max(sl[1].start - 1, 0), sl[1].stop + 1))
         sub = np.where(lab[pad] == idx, f[pad], 0.0)
-        out[pad] |= (sub - _reconstruct_by_dilation(sub - hh, sub, st)) > 0
+        # ★2026-12-25: h-maxima are the REGIONAL MAXIMA of the reconstruction (Soille, ch. 6). ``sub - rec > 0`` is the h-dome, which
+        #   also holds every low bump: a side peak 1 above its saddle got a seed at h=3.
+        #   The factor keeps a peak that stands exactly ``h`` high ("at least h").
+        rec = _reconstruct_by_dilation(sub - hh * (1.0 - 1e-9), sub, st)
+        step = max(float(sub.max()), hh) * 1e-9
+        out[pad] |= (sub > np.maximum(rec, 0.0)) & (rec - _reconstruct_by_dilation(rec - step, rec, st) > 0)
     return np.asarray(ndimage.label(out, structure=st)[0], np.int32)
+
+
+def _flood_from_the_top(local: np.ndarray, allowed: np.ndarray, f: np.ndarray) -> np.ndarray:
+    """Grow the labels in *local* inside *allowed* in the order of falling *f* (Meyer's flooding, 8 neighbours).
+
+    Pixels of the same height are taken in the order in which they were reached, so two fronts advance by turns. Growing by a maximum
+    filter instead let the higher label number win every tie: two equal discs were cut into 2284 and 2569 pixels.
+    同じ高さでは先に届いた順。番号の大きいラベルが境界を取り続ける偏りを無くす。
+    """
+    height, width = local.shape
+    row = width + 2                                  # one pixel of border, so that no neighbour needs a range check
+    free = (np.pad(allowed, 1) & (np.pad(local, 1) == 0)).ravel().tolist()
+    lab = np.pad(local, 1).ravel().tolist()
+    level = np.pad(-f, 1).ravel().tolist()
+    steps = (-row, -1, 1, row, -row - 1, -row + 1, row - 1, row + 1)
+    queue = [(level[i], n, i) for n, i in enumerate(np.flatnonzero(np.pad(local, 1)).tolist())]
+    age = len(queue)
+    heapq.heapify(queue)
+    while queue:
+        here, _, i = heapq.heappop(queue)
+        for step in steps:
+            j = i + step
+            if free[j]:
+                free[j] = False
+                lab[j] = lab[i]
+                heapq.heappush(queue, (max(here, level[j]), age, j))
+                age += 1
+    return np.asarray(lab, np.int64).reshape(height + 2, row)[1:-1, 1:-1]
 
 
 def blob_split(labels: Any, seeds: Any, distance: Any) -> np.ndarray:
@@ -930,14 +964,7 @@ def blob_split(labels: Any, seeds: Any, distance: Any) -> np.ndarray:
     # 境界を越えることはない。Keep the vectorized legacy path in that common case.
     labels_touch = _different_labels_touch(lab)
     if not labels_touch:
-        for level in np.unique(f[fg])[::-1]:
-            allowed = fg & (f >= level)
-            while True:
-                grown = ndimage.grey_dilation(cur, footprint=fp)
-                nxt = np.where((cur == 0) & allowed, grown, cur)
-                if np.array_equal(nxt, cur):
-                    break
-                cur = nxt
+        cur = _flood_from_the_top(cur, fg, f)
         left = fg & (cur == 0)
         if left.any():
             keep, _ = ndimage.label(left, structure=fp)
@@ -961,14 +988,7 @@ def blob_split(labels: Any, seeds: Any, distance: Any) -> np.ndarray:
         else:
             local = _renumber(local, seed_ids).astype(np.int64)
             local_distance = f[sl]
-            for level in np.unique(local_distance[component])[::-1]:
-                allowed = component & (local_distance >= level)
-                while True:
-                    grown = ndimage.grey_dilation(local, footprint=fp)
-                    nxt = np.where((local == 0) & allowed, grown, local)
-                    if np.array_equal(nxt, local):
-                        break
-                    local = nxt
+            local = _flood_from_the_top(local, component, local_distance)
             left = component & (local == 0)
             if left.any():
                 keep, _ = ndimage.label(left, structure=fp)

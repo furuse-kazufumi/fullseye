@@ -2573,13 +2573,13 @@
    "hi": "Region के convex hull को भरे हुए region के रूप में लौटाता है (``skimage.morphology.convex_hull_image``)। a, b इस्तेमाल नहीं होते। ``shape_trans`` (convex hull में shape बदलने वाला seed op) जैसा ही implementation।"
   },
   "2d/get_region_thickness": {
-   "fp": "8d5a24aa3ff8",
-   "en": "An approximation of a region's thickness in pixels, ``2 × largest inscribed radius`` (twice the maximum of ``distance_transform_edt``). Outside the image is treated as background (a region touching the border also gets the same thickness as when the image is enlarged; a full 60x80 gives 60).",
-   "zh": "区域粗细 [px] 的近似值 ``2 × 最大内切圆半径``（``distance_transform_edt`` 最大值的 2 倍）。图像外视为背景（接触边缘的区域也与扩大图像时的粗细相同。全满的 60x80 为 60）。",
-   "tw": "區域粗細 [px] 的近似值 ``2 × 最大內切圓半徑``（``distance_transform_edt`` 最大值的 2 倍）。影像外視為背景（接觸邊緣的區域也與擴大影像時的粗細相同。全滿的 60x80 為 60）。",
-   "ko": "영역 두께 [px] 의 근삿값 ``2 × 최대 내접원 반지름``(``distance_transform_edt`` 최댓값의 2 배). 영상 밖은 배경으로 간주한다(가장자리에 닿는 영역도 영상을 넓혔을 때와 같은 두께. 전면인 60x80은 60).",
-   "de": "Eine Näherung der Dicke einer Region in Pixeln, ``2 × größter Inkreisradius`` (das Doppelte des Maximums von ``distance_transform_edt``). Das Bildäußere gilt als Hintergrund (auch eine Region, die den Rand berührt, hat dieselbe Dicke wie bei vergrößertem Bild; ein volles 60x80 ergibt 60).",
-   "hi": "Region की मोटाई का pixels में अनुमान, ``2 × सबसे बड़ी inscribed radius`` (``distance_transform_edt`` के अधिकतम का दोगुना)। Image के बाहर को background माना जाता है (किनारे को छूने वाले region की मोटाई भी वही होती है जो image को बड़ा करने पर होती; पूरा भरा 60x80 का मान 60 है)।"
+   "fp": "52ed24fb559d",
+   "en": "An approximation of a region's thickness in pixels, ``2 × largest inscribed radius`` (twice the maximum of ``distance_transform_edt``). Outside the image is treated as background (a region touching the border also gets the same thickness as when the image is enlarged; a full 60x80 gives 60). When the width is an odd number of pixels the result is 1 pixel too large (width 3 gives 4, width 10 gives 10).",
+   "zh": "区域粗细 [px] 的近似值 ``2 × 最大内切圆半径``（``distance_transform_edt`` 最大值的 2 倍）。图像外视为背景（接触边缘的区域也与扩大图像时的粗细相同。全满的 60x80 为 60）。 当宽度为奇数像素时，结果会大 1 像素（宽 3 得 4，宽 10 得 10）。",
+   "tw": "區域粗細 [px] 的近似值 ``2 × 最大內切圓半徑``（``distance_transform_edt`` 最大值的 2 倍）。影像外視為背景（接觸邊緣的區域也與擴大影像時的粗細相同。全滿的 60x80 為 60）。 當寬度為奇數像素時，結果會大 1 像素（寬 3 得 4，寬 10 得 10）。",
+   "ko": "영역 두께 [px] 의 근삿값 ``2 × 최대 내접원 반지름``(``distance_transform_edt`` 최댓값의 2 배). 영상 밖은 배경으로 간주한다(가장자리에 닿는 영역도 영상을 넓혔을 때와 같은 두께. 전면인 60x80은 60). 폭이 홀수 픽셀이면 결과가 1픽셀 크다(폭 3은 4, 폭 10은 10).",
+   "de": "Eine Näherung der Dicke einer Region in Pixeln, ``2 × größter Inkreisradius`` (das Doppelte des Maximums von ``distance_transform_edt``). Das Bildäußere gilt als Hintergrund (auch eine Region, die den Rand berührt, hat dieselbe Dicke wie bei vergrößertem Bild; ein volles 60x80 ergibt 60). Bei einer Breite mit ungerader Pixelzahl ist das Ergebnis 1 Pixel zu groß (Breite 3 ergibt 4, Breite 10 ergibt 10).",
+   "hi": "Region की मोटाई का pixels में अनुमान, ``2 × सबसे बड़ी inscribed radius`` (``distance_transform_edt`` के अधिकतम का दोगुना)। Image के बाहर को background माना जाता है (किनारे को छूने वाले region की मोटाई भी वही होती है जो image को बड़ा करने पर होती; पूरा भरा 60x80 का मान 60 है)। जब चौड़ाई pixels की विषम संख्या हो तो परिणाम 1 pixel ज़्यादा आता है (चौड़ाई 3 पर 4, चौड़ाई 10 पर 10)।"
   },
   "2d/gopen": {
    "fp": "e3016c160604",
@@ -29667,13 +29667,13 @@
    "hi": "distance transform seed वाले watershed से 3D foreground को हर object के label में बाँटता है (public op का पतला संयोजन)।"
   },
   "segmentation/separate_touching": {
-   "fp": "d41dc8bac395",
-   "en": "genuinely-new (B): an everyday wrapper that automatically separates touching objects in 1 call.",
-   "zh": "genuinely-new (B)：用 1 次调用自动分离接触物体的常用封装。",
-   "tw": "genuinely-new (B)：以 1 次呼叫自動分離接觸物體的常用包裝。",
-   "ko": "genuinely-new (B): 접촉한 물체를 1번 호출로 자동 분리하는 상용 래퍼.",
-   "de": "genuinely-new (B): ein Alltags-Wrapper, der sich berührende Objekte mit 1 Aufruf automatisch trennt.",
-   "hi": "genuinely-new (B): छूते हुए object को 1 call में अपने-आप अलग करने वाला रोज़मर्रा का wrapper।"
+   "fp": "232392498187",
+   "en": "Separates touching objects in a 3-D volume (a CT scan, for example) with one call. For a 2-D picture use ``blob_count_interval``.",
+   "zh": "用一次调用分离三维体数据（例如 CT）中相互接触的物体。二维图像请用 ``blob_count_interval``。",
+   "tw": "用一次呼叫分離三維體資料（例如 CT）中相互接觸的物體。二維影像請用 ``blob_count_interval``。",
+   "ko": "3차원 볼륨(예: CT)에서 서로 닿은 물체를 한 번의 호출로 분리한다. 2차원 이미지에는 ``blob_count_interval`` 을 쓴다.",
+   "de": "Trennt sich berührende Objekte in einem 3-D-Volumen (zum Beispiel einem CT-Scan) mit einem Aufruf. Für ein 2-D-Bild: ``blob_count_interval``.",
+   "hi": "3-D volume (जैसे CT scan) में एक-दूसरे को छूते हुए objects को एक ही call में अलग करता है। 2-D image के लिए ``blob_count_interval`` इस्तेमाल करें।"
   },
   "optics/coherent_image": {
    "fp": "fed159d5e488",
