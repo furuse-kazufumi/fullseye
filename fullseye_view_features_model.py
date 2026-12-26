@@ -36,6 +36,7 @@ import unicodedata
 
 import numpy as np
 
+from fullseye_view_choice import choices
 from fullseye_view_features_measure import COLOUR, COLUMNS, decode, encode, layers_of, measure, regions_at, top_of
 
 from fullseye_view_levels import bar_borders
@@ -678,6 +679,8 @@ class FeatureModel(Picking):
                 if name == "grey" and self.picture is None:
                     raise ValueError("the grey values need a picture: give one with image=")
                 keys += [k for k in SETS[name] if k in self._pixels]
+            elif name not in self._pixels and str(name) in choices()["sets"]:      # a set that the person has named
+                keys += [k for k in choices()["sets"][str(name)] if k in self._pixels]
             else:
                 keys.append(self._key(name))
         if not keys:

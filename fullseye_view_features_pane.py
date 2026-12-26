@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
+import fullseye_view_choice
 import studio_theme
 from fullseye_view_features_model import DRAWN, HELP, KIND, NUMBERS, SELECTED_COLOUR, SETS, FeatureModel
 from fullseye_view_features_words import word
@@ -1145,7 +1146,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         kind = KIND
         COMMANDS = HELP or ", ".join(FeatureModel.COMMANDS)
-        COPIES = ("rows", "picture", "csv", "json", "command")
+        COPIES = ("rows", "picture", "csv", "csv_all", "json", "command")
         painted = QtCore.Signal(int)
         status = QtCore.Signal(str)
         view_changed = QtCore.Signal()
@@ -1164,12 +1165,13 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 "zoom_in": self._action("Zoom in", icon(QtGui, QtCore, "zin"), lambda: self.canvas.zoom(1.25), "Ctrl++"),
                 "zoom_out": self._action("Zoom out", icon(QtGui, QtCore, "zout"), lambda: self.canvas.zoom(0.8), "Ctrl+-"),
                 "actual_size": self._action("Actual size (1:1)", icon(QtGui, QtCore, "actual"), self.canvas.reset_zoom, "Ctrl+Alt+1"),
-                "columns": self._action("Columns", self._icon("columns"), self._columns_menu, "Ctrl+K"),
+                "columns": self._action("Choose features", self._icon("columns"), self.choose_dialog, "Ctrl+K"),
                 "only": self._action("Only regions that meet the condition", self._icon("only"), lambda: self._do("only off" if self.model.only is True else "only on"), "Ctrl+H"),
                 "only_selected": self._action("Only selected regions", None, lambda: self._do("only off" if self.model.only == "selected" else "only selected"), "Ctrl+J"),
                 "copy": self._action("Copy rows", icon(QtGui, QtCore, "copy"), lambda: self._copy_and_say("rows"), "Ctrl+C"),
                 "copy_picture": self._action("Copy as picture", None, lambda: self._copy_and_say("picture"), "Ctrl+Shift+C"),
                 "copy_csv": self._action("Copy as CSV", None, lambda: self._copy_and_say("csv")),
+                "copy_csv_all": self._action("Copy as CSV, all features", None, lambda: self._copy_and_say("csv_all")),
                 "copy_json": self._action("Copy as JSON", None, lambda: self._copy_and_say("json")),
                 "copy_command": self._action("Copy as command", None, lambda: self._copy_and_say("command")),
                 "save": self._action("Save…", icon(QtGui, QtCore, "save"), self.save_dialog, "Ctrl+S"),
@@ -1300,6 +1302,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if keep and self.model is not None and self.model.columns_by_person and wanted["meta"].get("columns"):
                 wanted = {**wanted, "meta": {k: v for k, v in wanted["meta"].items() if k != "columns"}}
             model = FeatureModel(wanted, self.model if keep else None)
+            if self.model is None and not wanted["meta"].get("columns"):           # a new window begins with what the person has chosen last
+                mine = [k for k in fullseye_view_choice.choices()["columns"] if k in model.keys]
+                if mine:
+                    model.set_columns(mine)
+                    model.columns_by_person = True
             if kept is not None and "select" in item["meta"] and "select" not in wanted["meta"] and fresh:
                 model.dropped.append("the selection of the person stays: %s" % (model.selection_text() or "none of it is in the new picture"))
             model.by_person = model.by_person and bool(model.selected.any())
@@ -1422,7 +1429,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 found.append(None)
             columns = QtGui.QAction(word("Columns"), self)
             columns.setMenu(self.columns_menu())
-            return [*found, a["copy"], a["copy_picture"], a["copy_csv"], a["copy_json"], a["copy_command"], None, a["select"], a["limits"], a["clear"],
+            return [*found, a["copy"], a["copy_picture"], a["copy_csv"], a["copy_csv_all"], a["copy_json"], a["copy_command"], None, a["select"], a["limits"], a["clear"],
                     None, columns, a["only"], a["only_selected"], a["gather"], a["numbers"], a["regions"], a["below"], a["fit"], a["actual_size"], None, a["save"]]
 
         def data(self):
@@ -1460,6 +1467,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 return model.to_text("\t", "selected", decimal=QtCore.QLocale.system().decimalPoint())
             if what == "csv":
                 return model.to_text(",", "selected")
+            if what == "csv_all":
+                return model.to_text(",", "selected", columns="all")
             if what == "json":
                 return model.to_json("selected")
             if what == "command":
@@ -1467,7 +1476,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             raise ValueError("copy takes %s, not %r" % (", ".join(self.COPIES), what))
 
         def _to_clipboard(self, what, text):
-            form = {"csv": "text/csv", "json": "application/json"}.get(what)
+            form = {"csv": "text/csv", "csv_all": "text/csv", "json": "application/json"}.get(what)
 
             def written():
                 data = _with_text(QtCore, text)
@@ -1542,6 +1551,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             try:
                 self.command(text + " anyway" if columns else text)
                 self.model.columns_by_person = self.model.columns_by_person or columns
+                if columns:
+                    fullseye_view_choice.keep(columns=list(self.model.columns))
             except ValueError as exc:
                 self.said.emit(str(exc))
 
@@ -1671,6 +1682,13 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     action.setCheckable(True)
                     action.setChecked(model.columns == keys)
             menu.addSeparator()
+            for name, keys in sorted(fullseye_view_choice.choices()["sets"].items()):          # those that the person has named
+                keys = [k for k in keys if k in model.keys]
+                if keys:
+                    action = menu.addAction(name, lambda k=keys: self.choose_columns(k))
+                    action.setCheckable(True)
+                    action.setChecked(model.columns == keys)
+            menu.addSeparator()
             for name in ("shape", "position", "grey", "moments"):
                 if sets[name]:
                     part = menu.addMenu(word("greys" if name == "grey" else name) + "…")
@@ -1682,12 +1700,26 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def _toggle_column(self, key):
             self.model.toggle_column(key)
+            self.choose_columns(self.model.columns)
+
+        def choose_columns(self, keys):
+            """The person wants these features, in this order: now, for the next result and in the next window."""
+            self.model.set_columns(keys)
             self.model.columns_by_person = True
+            fullseye_view_choice.keep(columns=list(self.model.columns))
             self._refresh()
 
-        def _columns_menu(self):
-            self.menu, button = self.columns_menu(), self.buttons["columns"]
-            self.menu.popup(button.mapToGlobal(QtCore.QPoint(0, button.height())))
+        def first_columns(self):
+            """Back to the initial form."""
+            self.model.set_columns("overview")
+            self.model.columns_by_person = False
+            fullseye_view_choice.keep(columns=[])
+            self._refresh()
+
+        def choose_dialog(self):
+            """The panel with all features. The window goes on beside it."""
+            self.chooser = fullseye_view_choice.panel(QtWidgets, QtCore, self)
+            self.chooser.show()
 
         def limits_dialog(self):
             """The limits as text. No nested event loop: the agent may close the window meanwhile."""
@@ -1761,7 +1793,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return job is not None
 
         def _copy_and_say(self, what):
-            if what in ("rows", "csv", "json") and self.model is not None and self.model.count > self.LONG:
+            if what in ("rows", "csv", "csv_all", "json") and self.model is not None and self.model.count > self.LONG:
                 self._apart(lambda model: self._text_of(what, model), lambda text: (self._to_clipboard(what, text), self.said.emit(word("copied"))),
                             lambda exc: self.said.emit(word("not copied: %s") % (str(exc) or type(exc).__name__)))
                 return

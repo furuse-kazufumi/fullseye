@@ -228,7 +228,7 @@ py-modules = ["numpy_compat", "pharmaparticle", "splinecoef",
   # root モジュールが py-modules から落ちると wheel から黙って消える(2026-09-05 / 09-14 の事故と同じ族)。
   "pocviewer",
   # fullseye_view*: the window that shows a picture or result (fullseye.show, fullseye show FILE, MCP fullseye_show).
-  "fullseye_view", "fullseye_view_owner", "fullseye_view_place", "fullseye_view_source", "fullseye_view_widget", "fullseye_view_levels", "fullseye_view_select", "fullseye_view_service",
+  "fullseye_view", "fullseye_view_owner", "fullseye_view_place", "fullseye_view_source", "fullseye_view_widget", "fullseye_view_choice", "fullseye_view_levels", "fullseye_view_select", "fullseye_view_service",
   "fullseye_view_terminal", "fullseye_view_text", "fullseye_view_kinds",
   "fullseye_view_words", "opsdisplay",
   # fullseye_diagram_*: the one drawing type (JSON, SVG) and the window for it.

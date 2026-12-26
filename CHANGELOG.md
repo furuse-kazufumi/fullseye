@@ -72,6 +72,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Every window begins with a menu button (three lines, F10): all that the window can do, with names, drawings, keys and checks, from the same actions as the
   buttons and the right mouse button. The row of buttons is shorter: zooming in and out, removing the selection and the scales of the histogram are in the menu.
   It takes the place of "…" in narrow windows, where the tool in use stays visible.
+- "Choose features" (Ctrl+K) in the window for features: all of them in groups with search, unit and description, the order by dragging, sets with a name. The
+  choice is seen at once and stays for the next result and the next window (`windows.json` in the folder for data of the user). The names of the sets work in
+  `columns NAME` and `--features NAME`, too. "Copy as CSV, all features" takes also those that are not shown.
 - One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
 - The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
 

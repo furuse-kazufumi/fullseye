@@ -180,7 +180,7 @@ def test_the_buttons_stand_in_a_row_above_the_picture(person):
         counts.append(len(tools))
     assert counts == sorted(counts, reverse=True) and counts[0] == 4 and counts[-1] < 2
     person.does("windows[1].resize(500, 400)")
-    assert len(person.does(rows)[2]) == 6
+    assert len(person.does(rows)[2]) == 4
 
 
 def test_a_switch_says_whether_it_is_on(person):
