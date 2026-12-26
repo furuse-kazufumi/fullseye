@@ -34,12 +34,19 @@ def find_deformable_surface_model(model, scene_points, scene_normals=None, min_s
 
 
 def refine_surface_model_pose(model_points, scene_points, init_R=None, init_t=None):
-    """初期姿勢から ICP で surface モデル姿勢を精緻化(refine_surface_model_pose)。"""
-    from registration import icp, apply_transform
-    src = np.asarray(model_points, float)
-    if init_R is not None:
-        src = apply_transform(src, np.asarray(init_R, float), np.asarray(init_t, float))
-    R, t, *_ = _icp_compat(icp(src, np.asarray(scene_points, float)))
+    """初期姿勢から ICP で surface モデル姿勢を精緻化(refine_surface_model_pose)。
+
+    返す ``R, t`` は初期姿勢を含む全体の姿勢で、``R @ model + t`` がシーンに重なる。
+    ``init_R`` / ``init_t`` は片方だけでもよい(無い方は単位行列 / 0)。
+    """
+    from registration import icp
+    init = None
+    if init_R is not None or init_t is not None:
+        # 初期姿勢は icp に渡す。点へ先に掛けると、返りは残りの補正だけになり初期姿勢が抜け落ちる。
+        init = (np.eye(3) if init_R is None else np.asarray(init_R, float),
+                np.zeros(3) if init_t is None else np.asarray(init_t, float).reshape(3))
+    R, t, *_ = _icp_compat(icp(np.asarray(model_points, float), np.asarray(scene_points, float),
+                               init=init))
     return {"R": R, "t": t}
 
 
