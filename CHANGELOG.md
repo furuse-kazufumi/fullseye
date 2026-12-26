@@ -53,6 +53,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `alpha_shape_mesh`: all triangles face outwards now. They were mixed, so the signed volume and shading were wrong.
 - `fill_holes`: two holes that share a corner are both closed. One was left open or closed wrongly.
 - `smallest_box3` and `smallest_sphere3`: fixed limits stopped the search for small clouds, for example a part of some micrometres given in metres.
+- `em_mrc_read`: `meta` has the start index of the grid (`nstart`) and the cell angles (`cell_angles`). A cell that is not right-angled gives a warning, because the voxel size alone does not place it.
 
 ### Defaults that changed since 1.3.4
 

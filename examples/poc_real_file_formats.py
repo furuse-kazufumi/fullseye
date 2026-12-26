@@ -384,11 +384,9 @@ def chapter_mrc(g: Gates) -> dict:
     g.check("MRC", "最小・最大・平均・標準偏差 = EMDB の統計量(相対 1e-6)", rel < 1e-6, "最大の相対差 %.1e" % rel)
     pub_start = (int(pub["origin"]["col"]), int(pub["origin"]["row"]), int(pub["origin"]["sec"]))
     g.check("MRC", "mrcfile の格子の起点 = EMDB の origin(col, row, sec)", start == pub_start, "%s" % (pub_start,))
-    # ★記録した穴: em_mrc_read の meta は NXSTART を返さないので、この地図を空間に置くと
-    #   x が 2 ボクセル = 22.8 Å ずれる。塞がったら(meta に起点が載ったら)この門が鳴る。
-    has_start = any("start" in k for k in meta)
-    g.check("MRC", "既知の穴: em_mrc_read は格子の起点(NXSTART)を返さない", not has_start,
-            "EMDB の起点 col %d = %.1f Å が meta に無い" % (pub_start[0], pub_start[0] * spacing[0]))
+    # 起点(NXSTART)を落とすと、この地図は空間で x が 2 ボクセル = 22.8 Å ずれる(1.3.2 までは落ちていた)。
+    g.check("MRC", "meta の格子の起点 = EMDB の origin(col, row, sec)", tuple(meta["nstart"].tolist()) == pub_start,
+            "%s" % (pub_start,))
 
     level = float(pub["contour_list"]["contour"][0]["level"])
     body = vol > level
@@ -658,7 +656,7 @@ def write_figures(fits_res, nifti_res, mrc_res, ome_res, e57_res, g: Gates) -> N
          "画素完全一致、星表の再現率 %.3f、零点のずれ %+.3f 等" % (fits_res["completeness"], fits_res["offset_mag"])],
         ["NIfTI", "nifti_read", "読めた・一致",
          "ボクセル完全一致、傾き %.2f°、頭部 %.0f mL" % (nifti_res["tilt_deg"], nifti_res["head_ml"])],
-        ["MRC", "em_mrc_read", "読めた・一致(起点は落ちる)",
+        ["MRC", "em_mrc_read", "読めた・一致",
          "統計量の相対差 %.0e、等値面の中身 %.0f nm³" % (mrc_res["stat_rel"], mrc_res["total_nm3"])],
         ["OME-TIFF", "ome_tiff_read", "拒否(正しい)",
          "2 ファイル組の片方、参照実装は C1 をゼロで埋める"],
