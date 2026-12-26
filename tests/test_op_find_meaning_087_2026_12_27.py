@@ -22,3 +22,11 @@ def test_meaning_rows_say_how_to_call():
     for r in fs.op_find("照明のムラを消す", limit=5):
         if r["match"] == "meaning":
             assert r["call"] in ("apply", "run") or r["call"].startswith("fullseye.")
+
+
+def test_rows_carry_a_one_line_python_call():
+    rows = fs.op_find("median_image", limit=3)
+    assert rows[0]["next_call"] == "fullseye.apply(img, 'median_image')"
+    for r in fs.op_find("照明のムラを消す", limit=5):
+        assert r["next_call"].startswith("fullseye.") and "\n" not in r["next_call"]
+    assert [o["next_call"] for o in fs.search_ops("median_image", k=1)["ops"]][0] == rows[0]["next_call"]

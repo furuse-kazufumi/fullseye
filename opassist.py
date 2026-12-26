@@ -1520,7 +1520,8 @@ def find(query: str, limit: int = 20) -> list[dict]:
     * ``"call": "apply"`` —— ``fullseye.apply(image, 名前)`` か
       ``fullseye.op.<名前>(image)``。つまみは ``a``/``b`` の 2 つだけ。
 
-    返り値: ``[{"op", "ledger", "module", "category", "doc", "call", "score"}, ...]``
+    返り値: ``[{"op", "ledger", "module", "category", "doc", "call", "score", "next_call"}, ...]``(``next_call`` は
+    そのまま走る 1 行の Python の呼び出し。検索の索引に無い op には付かない、R087 SEARCH-CALL)
 
     名前で当たらない時(R087 SEARCH-ONE)は ``fullseye.search_ops`` と同じ意味の検索も引き、その行を
     ``match`` = ``"meaning"``(言葉からの推測で、名前の一致ではない)として説明の一致の後に並べる。
@@ -1729,7 +1730,31 @@ def find(query: str, limit: int = 20) -> list[dict]:
     if not any(h["match"] in ("exact", "name", "stem") or h.get("near") for h in hits):
         hits = _with_meaning_rows(query, hits, max(int(limit), 1))
     hits.sort(key=lambda h: (h["op"].casefold() != q, -h["score"], h["op"]))
-    return hits[: max(int(limit), 1)]
+    return _with_next_call(hits[: max(int(limit), 1)])
+
+
+def _with_next_call(rows: list) -> list:
+    """R087 SEARCH-CALL: give each row ``next_call``, a one-line Python call that runs the op (``fullseye.apply(img,
+    'median_image')``), the same skeleton that ``fullseye.search_ops`` gives, so a caller can run an answer without
+    reading the op's card first. A row the search index does not know keeps no ``next_call``."""
+    try:
+        from fullseye import opsearch as S
+        ix = S.load_index()
+        by_name = ix.get("_rows_by_name")
+        if by_name is None:
+            by_name = ix["_rows_by_name"] = {r["n"]: r for r in ix["rows"]}
+    except Exception:  # noqa: BLE001 - the skeleton is a help, never a reason to fail the search
+        return rows
+    for h in rows:
+        r = by_name.get(h["op"])
+        if r is None:
+            continue
+        try:
+            h["next_call"] = S._python_next_call_skeleton(
+                {"name": h["op"], "in_sort": S.normalize_sort(r.get("i")), "out_sort": S.normalize_sort(r.get("o"))})
+        except Exception:  # noqa: BLE001
+            continue
+    return rows
 
 
 def _with_meaning_rows(query: str, hits: list, limit: int) -> list:
