@@ -11,7 +11,7 @@ import fullseye_view_tools as rows
 import fullseye_view_widget as widget
 
 WAIT = "QtTest.QTest.qWait(%d)"
-STATE = "[windows[1].side, windows[1].hides, windows[1].bar.isVisible(), windows[1].trace.isVisible(), windows[1].signs.isVisible()]"
+STATE = "[windows[1].side, windows[1].hides, windows[1].bar.isVisible(), windows[1].row.trace.isVisible(), windows[1].signs.isVisible()]"
 SEEN = ("(lambda c: [c.pixel_scale(), *c.mapToScene(c.viewport().mapFromGlobal(windows[1].mapToGlobal(QtCore.QPoint(260, 200)))).toTuple(), "
         "c.viewport().width(), c.viewport().height()])(windows[1].pane.canvas)")
 
@@ -25,7 +25,7 @@ def size(person, width, height):  # noqa: F811
 
 
 def pick(person, *names):  # noqa: F811
-    person.does("[[windows[1].choices[n].trigger() for n in %r], %s] and None" % (names, WAIT % 30))
+    person.does("[[windows[1].choices[tuple(n.split()) if ' ' in n else ('buttons', n)].trigger() for n in %r], %s] and None" % (names, WAIT % 30))
 
 
 def mouse(person, x, y, wait=30):  # noqa: F811
@@ -79,10 +79,10 @@ def test_a_choice_wins_and_nonsense_in_the_file_does_not(tmp_path, monkeypatch):
     for side in rows.SIDES[1:]:
         assert rows.side(side, "picture", (900, 300), (900, 300, 0, 0), 30, 34, "top") == side
     monkeypatch.setenv("FULLSEYE_WINDOWS", str(tmp_path / "windows.json"))
-    assert rows.chosen() == {"side": "auto", "show": "always"}
+    assert rows.chosen()["buttons"] == {"side": "auto", "show": "always"}
     for text in ("{", "[]", '{"buttons": 3}', '{"buttons": {"side": "middle", "show": []}}'):
         (tmp_path / "windows.json").write_text(text)
-        assert rows.chosen() == {"side": "auto", "show": "always"}
+        assert rows.chosen()["buttons"] == {"side": "auto", "show": "always"}
 
 
 # --------------------------------------------------------------------------- #
@@ -122,7 +122,7 @@ def test_the_person_chooses_a_side_for_all_windows(person, side):  # noqa: F811
     bar, pane, stage = person.does("[w.geometry().getRect() for w in (windows[1].bar, windows[1].pane, windows[1].stage)]")
     ends = {"top": bar[1] == 0, "bottom": bar[1] + bar[3] == stage[3], "left": bar[0] == 0, "right": bar[0] + bar[2] == stage[2]}
     assert ends[side] and person.does("windows[1].bar.geometry().intersects(windows[1].pane.geometry())") is False
-    assert person.does("windows[1].stage.geometry().bottom() < min(w.geometry().top() for w in (windows[1].strip, windows[1].line.parentWidget()))")
+    assert person.does("windows[1].stage.geometry().bottom() < windows[1].line.parentWidget().geometry().top()")
     view.show(picture(900, 300), window="third")
     assert person.does("windows[3].side") == side
     pick(person, "auto")
@@ -213,8 +213,8 @@ def test_keyboard_touch_and_menus_keep_them_out(person):  # noqa: F811
     assert person.does("[windows[1].menu.isVisible(), windows[1].bar.isVisible()]") == [True, True]
     person.does("[windows[1].menu.close(), %s] and None" % (WAIT % 1300))
     assert person.does("windows[1].bar.isVisible()") is False
-    person.does("[globals().update(finger=QtTest.QTest.createTouchDevice()), QtTest.QTest.touchEvent(windows[1].windowHandle(), finger).press(0, QtCore.QPoint(200, 200)), "
-                "QtTest.QTest.touchEvent(windows[1].windowHandle(), finger).release(0, QtCore.QPoint(200, 200)), %s] and None" % (WAIT % 900))
+    person.does("[(lambda t: [t.press(0, QtCore.QPoint(200, 200)), t.commit(), t.release(0, QtCore.QPoint(200, 200)), t.commit()])"
+                "(QtTest.QTest.touchEvent(windows[1].windowHandle(), QtTest.QTest.createTouchDevice(), False)), %s] and None" % (WAIT % 900))
     assert person.does("windows[1].bar.isVisible()") is True     # one touch brings them, for longer than the mouse
 
 
@@ -238,14 +238,14 @@ def test_one_choice_in_all_menus(person, tmp_path):  # noqa: F811
              "Always show the buttons", "Hide the buttons (they come at the edge)"]
     texts = "[a.text() for a in %s if not a.isSeparator()]"
     person.does("windows[1].open_menu()")
-    assert person.does(texts % "windows[1].menu.actions()[0].menu().actions()")[-7:] == names
+    assert person.does(texts % "windows[1].menu.actions()[0].menu().actions()")[-14:-7] == names
     person.does("[windows[1].menu.close(), windows[1].menu_at(QtCore.QPoint(50, 50))] and None")
-    assert person.does(texts % "windows[1].menu.actions()")[-1] == "Buttons"
-    assert person.does(texts % "windows[1].menu.actions()[-1].menu().actions()") == names
+    assert person.does(texts % "windows[1].menu.actions()")[-2:] == ["Buttons", "Small pictures"]
+    assert person.does(texts % "windows[1].menu.actions()[-2].menu().actions()") == names
     person.does("windows[1].menu.close()")
     ask = ("[windows[1].main.setFocus(), QtWidgets.QApplication.sendEvent(%s, QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Reason.%s, QtCore.QPoint(2, 2), "
            "windows[1].mapToGlobal(QtCore.QPoint(2, 2)))), windows[1].menu.isVisible()][-1]")
-    for part, why in (("windows[1].bar", "Mouse"), ("windows[1].tools.findChildren(QtWidgets.QToolButton)[0]", "Keyboard"), ("windows[1].trace", "Mouse")):
+    for part, why in (("windows[1].bar", "Mouse"), ("windows[1].tools.findChildren(QtWidgets.QToolButton)[0]", "Keyboard"), ("windows[1].row.trace", "Mouse")):
         assert person.does(ask % (part, why)) is True
         assert person.does(texts % "windows[1].menu.actions()") == names
         person.does("windows[1].menu.close()")
@@ -263,7 +263,7 @@ def test_hidden_buttons_cover_no_bar_of_the_pane(person):  # noqa: F811
     view.windows("zoom", "W1", zoom=4)
     for side in ("right", "bottom"):
         pick(person, side, "near")
-        person.does("windows[1].come()")
+        person.does("windows[1].row.come()")
         assert person.does("[windows[1].bar.isVisible(), [windows[1].bar.geometry().intersects(QtCore.QRect(b.mapTo(windows[1].stage, QtCore.QPoint(0, 0)), b.size())) "
                            "for b in windows[1].pane.findChildren(QtWidgets.QScrollBar) if b.isVisible()]]") == [True, [False, False]]
     label = np.zeros((90, 120), np.int32)
@@ -271,7 +271,7 @@ def test_hidden_buttons_cover_no_bar_of_the_pane(person):  # noqa: F811
     view.show(label, kind="features", window="W1")
     for side in rows.SIDES[1:]:
         pick(person, side)
-        person.does("windows[1].come()")
+        person.does("windows[1].row.come()")
         assert person.does("windows[1].bar.geometry().intersects(QtCore.QRect(windows[1].pane.bar.mapTo(windows[1].stage, QtCore.QPoint(0, 0)), windows[1].pane.bar.size()))") is False
 
 
@@ -284,7 +284,7 @@ KINDS = {"features": lambda: view.show(np.eye(60, dtype=np.int32), kind="feature
 @pytest.mark.parametrize("kind", list(KINDS))
 def test_every_kind_turns_and_hides_in_the_same_way(person, kind):  # noqa: F811
     KINDS[kind]()
-    for width, height, side in ((560, 620, "top"), (1300, 460, "top" if kind == "video" and False else "left")):
+    for width, height, side in ((560, 620, "top"), (1300, 460, "left")):
         size(person, width, height)
         assert person.does("windows[1].side") == side, kind
     if kind == "video":

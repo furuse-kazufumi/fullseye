@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""Where the row of buttons of a window stands (above or at the left), whether it hides, and the file that remembers it.
+"""Where the row of buttons of a window stands (above or at the left), what of a window hides, and the file that remembers it.
 
 No Qt here. The windows that show a picture put the row where the picture is seen larger. All others follow the rule of Fullseye Studio for
 its panels, ``studio_panels.strip_side``: it is asked there when such a window opens, and never for a picture (Studio takes 10 ms to load)."""
@@ -10,10 +10,12 @@ import os
 
 SIDES = ("auto", "top", "bottom", "left", "right")               # by itself only top or left; the others when the person says so
 SHOWS = ("always", "near")                                       # near: hidden like the task bar of Windows until the mouse is at its edge
+LIST_SIDES = ("bottom", "top", "left", "right")                # the small pictures of the last results
+LIST_SHOWS = ("auto", "always", "near")                          # auto: when there are two or more
 GAIN = 10                                                        # the longer side of the picture must grow by so many pixels before the row moves
 EDGE, AWAY = 16, 12                                              # the row comes this close to its edge; it stays until the mouse is this far off it
 LINE = 4                                                         # what is seen of a hidden row
-LEAVE, PEEK, TOUCH = 500, 2000, 4000                             # ms: after the mouse has left; in a new window; after a touch
+LEAVE, PEEK, TOUCH, NEWS = 500, 2000, 4000, 1500                 # ms: after the mouse has left; in a new window; after a touch; a new hidden picture
 
 #: How each kind of window decides. "picture": by the proportions of what it shows (its pane has ``shown``); "shape": by those of the window.
 RULES = {
@@ -110,6 +112,9 @@ def write_part(name, part):
 
 
 def chosen():
-    """``{"side": one of SIDES, "show": one of SHOWS}``: one choice for all windows."""
-    kept = read_part("buttons")
-    return {"side": kept.get("side") if kept.get("side") in SIDES else "auto", "show": kept.get("show") if kept.get("show") in SHOWS else "always"}
+    """``{"buttons": {"side": one of SIDES, "show": one of SHOWS}, "list": the same for the small pictures}``: one choice for all windows."""
+    found = {}
+    for part, words in (("buttons", {"side": SIDES, "show": SHOWS}), ("list", {"side": LIST_SIDES, "show": LIST_SHOWS})):
+        kept = read_part(part)
+        found[part] = {key: kept.get(key) if kept.get(key) in known else known[0] for key, known in words.items()}
+    return found

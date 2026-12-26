@@ -89,3 +89,27 @@ last when sorted and do not meet a condition on that feature; the line at the fo
 
 A distribution of two pictures (`joint`) has at most 255 steps along each side. An 8-bit picture that uses all 256 values therefore has the values 0 and 1
 together in its darkest step.
+
+## Where the buttons and the small pictures are
+
+Both are chosen in the menu under View, with the right mouse button on them, or (last items) with the right mouse button in the content. One choice holds for all windows
+and is remembered in `windows.json` (parts `buttons` and `list`).
+
+| | Side | Shown |
+|---|---|---|
+| buttons | automatic (default), top, bottom, left, right | always (default), or hidden until the mouse comes to the edge |
+| small pictures of the last results | bottom (default), top, left, right | from two results on (default), always, or hidden until the mouse comes to the edge |
+
+The automatic side is top or left, never bottom or right:
+
+- A picture and a film: the side where the picture becomes larger. The side changes only when that makes the longer side of the picture at least 10 pixels larger, so that it does not jump at
+  the limit. While the picture is enlarged by the person nothing moves.
+- All other kinds (`RULES` in `fullseye_view_tools.py`): the rule of the panels of Fullseye Studio, from the shape of the room.
+- Left is not taken when the column would have to fold buttons that fit into a row.
+
+What is hidden leaves a thin line at its edge. It comes over the content: size, place and scale of the content stay. It comes with the mouse at the edge (not while a
+button of the mouse is held), with Tab for the buttons, with the arrow keys for the small pictures, and with a touch. It goes half a second after the mouse has left. At
+the same edge the small pictures are outside and the buttons inside of them, and both come together. A new result lights the line of hidden small pictures and opens
+nothing. A pin or "always in front" that is on stays visible as a small sign.
+
+A new kind of window needs an entry in `RULES`, and a pane with a content of fixed proportions a method `shown()`: the size of that content.

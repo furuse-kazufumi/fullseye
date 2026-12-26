@@ -58,6 +58,19 @@ _WORDS = {
     "Hide the buttons (they come at the edge)": (
         "ボタンの列を隠す(端に寄せると出る)", "隐藏按钮栏(鼠标移到边缘时出现)", "隱藏按鈕列(滑鼠移到邊緣時出現)", "버튼 줄 숨기기(가장자리로 가면 나타남)",
         "Schaltflächen ausblenden (am Rand erscheinen sie)", "बटन छिपाएँ (किनारे पर जाने से दिखेंगे)"),
+    "Small pictures": ("小さな絵の一覧", "缩略图栏", "縮圖列", "작은 그림 목록", "Kleine Bilder", "छोटे चित्र"),
+    "Small pictures: at the bottom": ("小さな絵の一覧: 下", "缩略图栏: 在下方", "縮圖列: 在下方", "작은 그림 목록: 아래쪽", "Kleine Bilder: unten", "छोटे चित्र: नीचे"),
+    "Small pictures: on top": ("小さな絵の一覧: 上", "缩略图栏: 在上方", "縮圖列: 在上方", "작은 그림 목록: 위쪽", "Kleine Bilder: oben", "छोटे चित्र: ऊपर"),
+    "Small pictures: at the left": ("小さな絵の一覧: 左", "缩略图栏: 在左侧", "縮圖列: 在左側", "작은 그림 목록: 왼쪽", "Kleine Bilder: links", "छोटे चित्र: बाईं ओर"),
+    "Small pictures: at the right": ("小さな絵の一覧: 右", "缩略图栏: 在右侧", "縮圖列: 在右側", "작은 그림 목록: 오른쪽", "Kleine Bilder: rechts",
+                                     "छोटे चित्र: दाईं ओर"),
+    "Show the small pictures from two on": ("小さな絵の一覧を 2 枚以上の時に出す", "有两张以上时显示缩略图栏", "有兩張以上時顯示縮圖列", "두 장부터 작은 그림 목록 표시",
+                                            "Kleine Bilder ab zwei zeigen", "दो या अधिक होने पर छोटे चित्र दिखाएँ"),
+    "Always show the small pictures": ("小さな絵の一覧をいつも出す", "始终显示缩略图栏", "永遠顯示縮圖列", "작은 그림 목록을 항상 표시", "Kleine Bilder immer zeigen",
+                                       "छोटे चित्र हमेशा दिखाएँ"),
+    "Hide the small pictures (they come at the edge)": (
+        "小さな絵の一覧を隠す(端に寄せると出る)", "隐藏缩略图栏(鼠标移到边缘时出现)", "隱藏縮圖列(滑鼠移到邊緣時出現)", "작은 그림 목록 숨기기(가장자리로 가면 나타남)",
+        "Kleine Bilder ausblenden (am Rand erscheinen sie)", "छोटे चित्र छिपाएँ (किनारे पर जाने से दिखेंगे)"),
     "Go to the buttons": ("ボタンの列へ移る", "移到按钮栏", "移到按鈕列", "버튼 줄로 이동", "Zu den Schaltflächen", "बटनों पर जाएँ"),
     "Select": ("選ぶ", "选择", "選取", "선택", "Auswählen", "चुनें"),
     "Table": ("表", "表格", "表格", "표", "Tabelle", "तालिका"),
@@ -248,12 +261,19 @@ def icon(QtGui, QtCore, name, colour=None, px=40):
     elif name in ("whole", "touch"):                             # a rectangle with a disc inside, or a disc over its edge
         rect(3, 5, 10 if name == "touch" else 14, 10, 0.6)
         ring(*((7.2, 7.2, 5.6, 5.6) if name == "whole" else (9.5, 6.5, 7, 7)), True)
-    elif name.startswith("row_"):                                # a window with its row of buttons: a filled band; hidden: only dots at its edge
+    elif name.startswith(("row_", "list_")):                             # a window with its row of buttons: a filled band; hidden: only dots at its edge
         p.translate(10 * s, 10 * s)
         p.rotate({"top": 0, "right": 90, "bottom": 180, "left": 270}[name.split("_")[1]])
         p.translate(-10 * s, -10 * s)
         rect(3, 3.5, 14, 13, 1.2)
-        if name.endswith("off"):
+        if name.startswith("list_"):                             # with its small pictures: two filled ones; hidden: their outlines
+            pen.setWidthF(1.2 * s)
+            p.setPen(pen)
+            for x in (5.6, 11.2):
+                p.setBrush(QtCore.Qt.BrushStyle.NoBrush if name.endswith("off") else ink)
+                rect(x, 6, 3.2, 3.2, 0.2)
+            p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        elif name.endswith("off"):
             for x in (6.5, 10, 13.5):
                 ring(x - 0.6, 6.6, 1.2, 1.2, True)
         else:

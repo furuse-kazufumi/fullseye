@@ -5,6 +5,22 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.6)
+
+### Defaults that changed since 1.3.5
+
+| call | 1.3.5 | now |
+|---|---|---|
+| `show`, `fullseye show`: the row of buttons of a window | on top | on top or at the left, where the picture is larger; menu, View, "Buttons: on top" brings the old place back |
+| `show`, `fullseye show`: the small pictures of the last results, with one picture in the window | shown | shown from two results on; menu, View, "Always show the small pictures" brings them back |
+
+### The buttons and the small pictures of a window
+
+The buttons of a result window can stand on top, at the bottom, at the left or at the right, and so can the small pictures of the last results. Each can be hidden
+like the task bar of Windows: a thin line stays, and they come over the picture when the mouse is at that edge, without moving or scaling the picture. Choose it in the
+menu under View, with the right mouse button on the buttons or the small pictures, or with the small button at their end. The choice is remembered for all windows.
+Details: `docs/WINDOW_KINDS.md`.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
