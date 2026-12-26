@@ -62,6 +62,10 @@ EXAMPLES: dict[str, dict] = {
     # ★2026-11-13: 見本の自動の値(数 1 個)では形が合わず落ちていた物(中心は 3 成分、絞りは f 値か NA の一方)
     # ★2026-12-25: 要求が無いと計算できない op(既定は全部 None)なので、見本の要求を渡す
     "lens_design_start": {"kwargs": {"sensor_px": [2448, 2048], "pixel_um": 3.45, "field_mm": 100.0, "working_distance_mm": 300.0, "detail_mm": 0.1}},
+    # ★2026-12-27: 既定の大きさの答え(142 MiB・180 MiB)は、途中の値の上限 128 MiB を超えて断られる。見本は小さく
+    "perpetual_loop": {"kwargs": {"frames": 12, "size": 96}},
+    "ct_scan_geometry": {"kwargs": {"n_views": 60, "n_u": 64, "n_v": 64, "vol_shape": [64, 64, 64]}},
+    "ellipsoid_projections": {"producers": ["ct_scan_geometry"]},
     # ★2026-12-27: 点は x・y(または row・col)の名前で渡す。既定は None で、無ければ名指しで断る
     "points_in_polygon": {"producers": ["phyllotaxis_pattern", "phyllotaxis_pattern"]},
     "polygon_select_at": {"args": [None], "kwargs": {"x": 1.0, "y": 1.0}},
