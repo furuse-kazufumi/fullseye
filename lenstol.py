@@ -298,6 +298,21 @@ def _distribution_variance(distribution, tolerance, sigma):
     return sig * sig * (1.0 - 2.0 * a * math.exp(-0.5 * a * a) / math.sqrt(2.0 * math.pi) / z)
 
 
+def _distribution_square_variance(distribution, tolerance, sigma):
+    """Variance of the *square* of a drawn value, ``E[x^4] - E[x^2]^2`` (see :func:`_distribution_variance`)."""
+    m2 = _distribution_variance(distribution, tolerance, sigma)
+    tol = float(tolerance)
+    sig = tol / 3.0 if sigma is None else float(sigma)
+    if distribution == "uniform":
+        return tol ** 4 / 5.0 - m2 * m2
+    if distribution == "normal":
+        return 2.0 * sig ** 4
+    a = tol / sig
+    z = math.erf(a / math.sqrt(2.0))
+    m4 = sig * sig * (3.0 * m2 - 2.0 * sig * sig * a ** 3 * math.exp(-0.5 * a * a) / math.sqrt(2.0 * math.pi) / z)
+    return m4 - m2 * m2
+
+
 def _row_seed(seed, row_id):
     b = hashlib.blake2b((str(int(seed)) + "\0" + row_id).encode("utf-8"), digest_size=16).digest()
     return int.from_bytes(b, "little")
@@ -585,12 +600,21 @@ def tolerance_monte_carlo(system, table, criteria, compensators=None, trials=100
 
 
 def tolerance_sensitivity(system, table, criteria, compensators=None, allowed_degradation=None):
-    """Central differences, distribution-aware linear RSS, and inverse tolerances."""
+    """Central differences, distribution-aware RSS, and inverse tolerances.
+
+    ``derivative`` is the central difference. It cancels for a criterion that changes the same way on both sides (a
+    tilt or decentre on axis, any parameter at best focus). Where that common change is the larger part, the criterion
+    is listed in the row's ``quadratic``, its ``std_contribution`` is that of ``y = a x^2`` with ``a`` the coefficient
+    given there (plus the linear part), its inverse tolerance solves ``|b| T + |a| T^2 = allowed`` and
+    ``inverse_is_linear_estimate`` is False.
+    """
     RT._check_system(system)
     rows = [_normalise_row(system, r, i) for i, r in enumerate(table)]
     nominal = _evaluate(system, criteria)
     out = []
     rss2 = {k: 0.0 for k in nominal}
+    # the reference of the two-sided change is the nominal lens after the same compensation as the perturbed ones
+    base = nominal if compensators is None else _evaluate(_compensate(system, nominal, criteria, compensators)[0], criteria)
     for row in rows:
         vals = []
         for sign in (-1.0, 1.0):
@@ -600,6 +624,13 @@ def tolerance_sensitivity(system, table, criteria, compensators=None, allowed_de
         deriv = {k: (vals[1][k] - vals[0][k]) / (2.0 * row["tolerance"]) for k in nominal}
         variance = _distribution_variance(row["distribution"], row["tolerance"], row["sigma"])
         contribution = {k: abs(deriv[k]) * math.sqrt(variance) for k in nominal}
+        quad = {}
+        for k in nominal:
+            change, even = RT._two_sided_change(vals[0][k], base[k], vals[1][k])
+            if even:
+                quad[k] = change / row["tolerance"] ** 2
+                contribution[k] = math.sqrt(contribution[k] ** 2 + quad[k] ** 2 * _distribution_square_variance(
+                    row["distribution"], row["tolerance"], row["sigma"]))
         for k in nominal:
             rss2[k] += contribution[k] ** 2
         inv = {}
@@ -607,11 +638,17 @@ def tolerance_sensitivity(system, table, criteria, compensators=None, allowed_de
             for k, allowed in allowed_degradation.items():
                 if k not in nominal:
                     raise ValueError("inverse_sensitivity: unknown criterion %r" % k)
+                if k in quad:
+                    b, a = abs(deriv[k]), abs(quad[k])
+                    y = _finite(allowed, "allowed degradation", nonneg=True)
+                    inv[k] = 2.0 * y / (b + math.sqrt(b * b + 4.0 * a * y)) if y > 0 else 0.0
+                    continue
                 inv[k] = INF if deriv[k] == 0 else abs(_finite(allowed, "allowed degradation", nonneg=True) / deriv[k])
         out.append({"id": row["id"], "kind": row["kind"], "surface": row.get("surface"),
                     "surfaces": row.get("surfaces"), "minus": vals[0], "plus": vals[1],
                     "derivative": deriv, "std_contribution": contribution,
-                    "inverse_sensitivity": inv, "inverse_is_linear_estimate": True})
+                    "inverse_sensitivity": inv, "inverse_is_linear_estimate": not any(k in quad for k in inv),
+                    "quadratic": quad})
     drivers = sorted(out, key=lambda q: (-max(q["std_contribution"].values()), q["id"]))
     return {"nominal": nominal, "rows": out, "rss_std": {k: math.sqrt(v) for k, v in rss2.items()},
             "drivers": drivers}

@@ -15,6 +15,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `lens_file_write`: a catalogue glass with an altered index (an index offset from a tolerance run or melt data, or other Sellmeier constants under a catalogue name) was written as the plain catalogue glass. It is now written as a model glass of its n_d and V_d. When neither that model nor the catalogue name is within 1e-4 of the index at every wavelength of the file, writing is refused. A small edit of a model glass is kept too when an existing file is the template. Catalogue glasses give the same text as before.
 - `tolerance_monte_carlo`: `worst` of a criterion was always its largest value, which for the contrast (MTF) is the best one. With limits it is now the value farthest outside them; without limits the largest spot, wavefront error or absolute distortion, the lowest MTF, and the focal length or back focus farthest from nominal. `worst` of a compensator is the longest travel, with its sign. `tolerance_analysis` and the GPU version return the focal length farthest from nominal as `worst`. Yield, mean and percentiles are unchanged. Compare `worst` values of older reports with care.
 - `tolerance_monte_carlo`: `worst_trial` looked at the upper limit only when a criterion had two, so it could show a lens that passes. Both limits count now. A criterion without limits has no say beside one with limits.
+- `tolerance_analysis` and `tolerance_sensitivity`: a tilt or decentre on the axis enlarges the spot the same way in both directions, and half the difference of the two sides is zero, so these errors looked harmless and the allowed tilt unlimited. Where the common change of both sides is the larger part, it is reported instead: new key `quadratic` in the rows, and the spread and the allowed tolerance follow the quadratic law. Near the switch between the two laws the spread can be up to about 30 % low.
 
 ### Defaults that changed since 1.3.4
 
@@ -28,6 +29,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `tolerance_monte_carlo`, `worst` MTF at 20 cycles/mm of a singlet with 2 % radius tolerance (40 trials, limit at least 0.1) | 0.811 (the best) | 0.007 (the worst) |
 | `tolerance_analysis`, `worst` focal length | the longest | the one farthest from nominal |
 | `tolerance_monte_carlo`, focal length of `worst_trial` with limits 99.9 to 105 mm (3 % radius tolerance, 60 trials) | 102.97 mm (passes) | 97.03 mm (fails) |
+| `tolerance_analysis`, `d_rms_spot` for a tilt or a decentre with the object on axis | 0 | the mean growth of the two sides |
+| `tolerance_sensitivity`, allowed tilt of the flat rear of an f/12 singlet for 1 um more spot | unlimited | about 1.15 degrees |
 
 ## 1.3.4 — 2026-12-26
 

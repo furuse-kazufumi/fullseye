@@ -2414,6 +2414,21 @@ def _perturbed(system, rng, tol):
                        vignetting=system.get("vignetting"), **_system_extras(system))
 
 
+def _two_sided_change(minus, nominal, plus):
+    """Change of a figure per one full tolerance from its values at -tol, 0 and +tol: ``(change, quadratic)``.
+
+    Normally the central difference ``(plus - minus)/2``. A figure that is an even function of the parameter (the spot
+    on axis against a tilt or a decentre, or any parameter at best focus) changes the same way on both sides and the
+    central difference cancels; when the common part ``(plus + minus)/2 - nominal`` is the larger one, it is the change
+    and *quadratic* is True. Common parts at rounding level are ignored.
+    """
+    odd = (plus - minus) / 2.0
+    even = (plus - nominal + (minus - nominal)) / 2.0
+    if abs(even) > abs(odd) and abs(even) > 1e-12 * max(abs(minus), abs(nominal), abs(plus)):
+        return even, True
+    return odd, False
+
+
 def tolerance_analysis(system, tolerances=None, trials=100, seed=0, field=None, rings=6, compensator="auto"):
     """Monte-Carlo manufacturing tolerances + per-parameter sensitivities (``table``).
 
@@ -2422,9 +2437,11 @@ def tolerance_analysis(system, tolerances=None, trials=100, seed=0, field=None, 
     uniformly in ``±tol`` for every surface independently, *trials* times.
     Returns the distribution of ``efl`` and ``rms_spot`` (mean, std, p5, p95,
     worst), the nominal values, and ``sensitivity``: the change of EFL and RMS
-    spot per **one full tolerance** of each parameter on each surface (central
-    finite difference), so you can see which surface's radius or tilt drives
-    the yield. Deterministic for a given *seed*. Spots are sampled to 99 % of the
+    spot per **one full tolerance** of each parameter on each surface, so you can
+    see which surface's radius or tilt drives the yield: the central finite
+    difference, or — where the spot grows on both sides and that difference
+    cancels, as for a tilt or decentre on axis — the mean change of the two
+    sides (the row then has ``quadratic`` = True). Deterministic for a given *seed*. Spots are sampled to 99 % of the
     pupil radius so that edge vignetting by a tilt cannot masquerade as an
     improvement (``n_vignetted`` would otherwise jump on the nominal design).
 
@@ -2523,9 +2540,9 @@ def tolerance_analysis(system, tolerances=None, trials=100, seed=0, field=None, 
                 except ValueError:
                     vals.append((np.nan, np.nan))
             d_efl = (vals[1][0] - vals[0][0]) / 2.0
-            d_rms = (vals[1][1] - vals[0][1]) / 2.0
+            d_rms, quadratic = _two_sided_change(vals[0][1], rms0, vals[1][1])
             sens.append({"surface": i, "parameter": key, "tolerance": tol[tname],
-                         "d_efl": float(d_efl), "d_rms_spot": float(d_rms)})
+                         "d_efl": float(d_efl), "d_rms_spot": float(d_rms), "quadratic": quadratic})
     sens.sort(key=lambda r: -abs(r["d_rms_spot"]) if math.isfinite(r["d_rms_spot"]) else 0.0)
     return {"nominal": {"efl": efl0, "rms_spot": rms0}, "efl": dist(efls), "rms_spot": dist(rmss),
             "trials": trials, "failed": n_fail, "tolerances": tol, "sensitivity": sens, "seed": int(seed),
