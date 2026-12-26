@@ -217,16 +217,18 @@ def _trace_back(system, geo, P, D, fresnel=False):
             Pl = (P - off) @ Rm
             Dl = D @ Rm
             ideal = s.get("f") is not None
+            extra = RT._xtra(s)                              # the same sag terms as the forward trace
+            astig = None if "zernike_sag" not in s else (*s["zernike_sag"], s["ap"])
             if ideal:
                 t = -Pl[:, 2] / Dl[:, 2]
             else:
-                t = RT._intersect_surface(Pl, Dl, c, s["k"], s["asph"])
+                t = RT._intersect_surface(Pl, Dl, c, s["k"], s["asph"], extra, astig)
             bad = ~np.isfinite(t) | (t < -1e-9)
             t = np.where(bad, np.nan, t)
             Q = Pl + t[:, None] * Dl
             if s["ap"] is not None:
                 bad |= np.hypot(Q[:, 0], Q[:, 1]) > s["ap"] * (1.0 + 1e-12)
-            nrm = RT._surface_normal(Q, c, s["k"], s["asph"])
+            nrm = RT._surface_normal(Q, c, s["k"], s["asph"], extra, astig)
             flip = np.sum(nrm * Dl, axis=1) > 0
             nrm[flip] *= -1.0
             cos_i = -np.sum(nrm * Dl, axis=1)

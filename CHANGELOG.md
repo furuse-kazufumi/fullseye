@@ -19,6 +19,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Tolerance row `irregularity_fringes`: one fringe is half a wavelength of peak-to-valley sag, as the text says (and ISO 10110-5); the surface was given twice that. The example `poc_lens_tolerancing` had the doubled size in its own check and is corrected too.
 - Tolerance row `group_tilt_deg` turns the group as one rigid body about the vertex of its first surface. Before, every surface turned about its own vertex and the later ones stayed on the axis. The surfaces outside the group and the image plane stay in place.
 - `tolerance_table`: an entry of `overrides` with an `id` of its own now replaces the generated row of the same kind, surface and axis, as the text says. Before, both stayed and both were applied.
+- `trace_sensor_rays`, `render_scene_through_lens` and the plenoptic camera trace from the sensor back into the scene; that trace left out the r² term (`a2`), the odd terms (`odd`) and the irregularity (`zernike_sag`) of a surface and so showed a slightly different lens. The incidence-angle operand RAID left out the irregularity. Lenses without these terms give the same bits as before.
 
 ### Defaults that changed since 1.3.4
 
@@ -37,6 +38,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | tolerance row `irregularity_fringes` = 1, peak-to-valley wavefront error of an N-BK7 surface | 0.51 waves | 0.26 waves |
 | tolerance row `group_tilt_deg` = 1 on a 20 mm thick lens (radii 50 mm, n = 1.5), height of the axial ray at the image | -0.070 mm | -0.209 mm |
 | `tolerance_table`, default 1 % radius tolerance and an override of 0.1 % with its own `id` for the same surface | two rows, 1.0 and 0.1 | one row, 0.1 |
+| `trace_sensor_rays`, miss of the returned ray on a lens with `a2` = 1e-3 / `odd` = (0, 1e-4) | 0.0031 / 0.00033 mm | below 1e-9 mm |
 
 ## 1.3.4 — 2026-12-26
 
