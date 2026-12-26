@@ -93,6 +93,9 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `smallest_sphere_object_model_3d`, points on a sphere of radius 25, half of it measured more densely | 37.3 | 25.0 |
 | `smallest_sphere3`, 100,000 points on a sphere | out of memory | the answer, in 0.02 s |
 | `smallest_sphere_object_model_3d`, `simplify_object_model_3d`, `area_object_model_3d`, `volume_object_model_3d_relative_to_plane` with a NaN or infinite point | NaN, a wrong number or an unclear error | refused, with the number of such points |
+| `area_object_model_3d` (`objmodel3d`), 10,000 points on a sphere of radius 25 | 107252 | 7849 (true 7854) |
+| `area_object_model_3d` (HALCON name), a flat sheet of 100 x 100 | 0 | 10000 (one side) |
+| `area_object_model_3d`, vertices with faces | not possible | the sum of the triangles |
 
 ### Windows for more than pictures
 

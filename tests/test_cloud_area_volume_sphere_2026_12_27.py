@@ -7,6 +7,7 @@ import warnings
 import numpy as np
 import pytest
 
+import final_genuine2
 import objmodel3d as o
 
 CUBE = np.array(list(itertools.product((0.0, 1.0), repeat=3)))
@@ -53,7 +54,36 @@ def test_thinning_gives_the_cell_means_and_does_not_grow_with_the_cells():
     assert o.simplify_object_model_3d(np.zeros((0, 3))).shape == (0, 3)
 
 
-@pytest.mark.parametrize("f", [o.smallest_sphere_object_model_3d, o.simplify_object_model_3d])
+@UNITS
+@pytest.mark.parametrize("area", [o.area_object_model_3d, final_genuine2.area_object_model_3d])
+def test_area_of_closed_and_open_shapes(area, unit, at):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert area(ball(5000) * unit + at) == pytest.approx(4 * np.pi * 625 * unit ** 2, rel=0.005)
+        assert area(CUBE * [1, 2, 3] * unit + at) == pytest.approx(22 * unit ** 2, rel=1e-6)
+        assert area(grid() * unit + at) == pytest.approx(1600 * unit ** 2, rel=1e-6)        # one side of a sheet
+        assert area(grid(lambda x, y: (x <= 20) | (y <= 20)) * unit + at) == pytest.approx(1200 * unit ** 2, rel=0.02)
+
+
+def test_area_with_faces_is_the_sum_of_the_triangles():
+    assert o.area_object_model_3d((CUBE * [1, 2, 3], FACES)) == pytest.approx(22, rel=1e-12)
+    assert o.area_object_model_3d({"points": CUBE, "triangles": FACES[:2]}) == pytest.approx(1, rel=1e-12)
+
+
+def test_area_of_few_points():
+    assert o.area_object_model_3d(CUBE[:4]) == pytest.approx(1, rel=1e-12)
+    assert o.area_object_model_3d(CUBE[:3]) == pytest.approx(0.5, rel=1e-12)
+    assert o.area_object_model_3d(CUBE[:2]) == 0.0
+    assert o.area_object_model_3d(np.outer(np.arange(9.0), [1, 2, 3])) == 0.0
+
+
+def test_area_of_a_body_that_is_not_convex_is_announced():
+    two = np.vstack([ball(2000), ball(2000) + [200, 0, 0], ball(2000) + [0, 200, 0], ball(2000) + [60, 60, 0]])
+    with pytest.warns(UserWarning, match="not convex"):
+        o.area_object_model_3d(two)
+
+
+@pytest.mark.parametrize("f", [o.smallest_sphere_object_model_3d, o.simplify_object_model_3d, o.area_object_model_3d])
 def test_nan_points_are_refused(f):
     p = ball(50)
     p[3, 1] = np.nan

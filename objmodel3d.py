@@ -203,15 +203,120 @@ def _finite_pts(points, op):
     return p
 
 
+def _model_faces(obj):
+    """面を持つ入力(``(vertices, faces)`` の tuple か ``{"points", "triangles"}``)なら検証した (V, F)、点だけなら None。"""
+    if isinstance(obj, dict):
+        obj = (obj["points"], obj["triangles"])
+    elif not (isinstance(obj, tuple) and len(obj) == 2 and np.ndim(obj[0]) == 2
+              and np.asarray(obj[1]).dtype.kind in "iu"):
+        return None
+    from mesh_props import _as_mesh
+    return _as_mesh(obj)
+
+
+def _some(a, n):
+    """多くても ``n`` 行を、いつも同じ乱数で選ぶ(行の順は保つ)。"""
+    return a if len(a) <= n else a[np.sort(np.random.default_rng(0).choice(len(a), n, replace=False))]
+
+
+def _one_layer(p, q, h) -> bool:
+    """点が 1 枚の開いた面か(``q`` = 面内 2 座標、``h`` = 高さ)。閉じた物は同じ所に上下 2 つの面がある。"""
+    from scipy.spatial import ConvexHull, cKDTree
+    p, q, h = (_some(a, 20000) for a in (p, q, h))            # 判定だけなら 2 万点で足りる
+    span = float(np.ptp(p, axis=0).max())
+    if float(np.ptp(h)) <= 1e-9 * span:
+        return True
+    k = min(8, len(p) - 1)
+    dist, near = cKDTree(q).query(q, k + 1)
+    jump = np.abs(h[near] - h[:, None])
+    if ((dist <= 1e-9 * span) & (jump > 1e-6 * span)).any():
+        return False                                          # 真上と真下に点がある
+    # 隣どうしの高さが小さな平面からどれだけ外れるか、点の間隔に比べる
+    A = np.concatenate([q[near] - q[:, None], np.ones(near.shape + (1,))], 2)
+    y = h[near] - h[:, None]
+    fit = np.einsum("nij,nj->ni", A, np.einsum("nij,nj->ni", np.linalg.pinv(A), y))
+    spacing = cKDTree(p).query(p, k + 1)[0][:, -1]
+    if np.median(np.sqrt(((fit - y) ** 2).mean(1)) / np.maximum(spacing, 1e-300)) > 0.15:
+        return False
+    # 薄い板: 全部の点が凸包の上にあり、輪郭の内側の点が上の面にも下の面にもある
+    try:
+        planes, rim = ConvexHull(p).equations, ConvexHull(q).equations
+    except Exception:
+        return True
+    tol = 1e-7 * span
+    frame = np.linalg.lstsq(p - p.mean(0), h - h.mean(), rcond=None)[0]
+    on = {1: np.zeros(len(p), bool), -1: np.zeros(len(p), bool)}
+    for e in np.unique(np.round(planes, 9), axis=0) if len(planes) < 2000 else planes[:0]:
+        up = float(e[:3] @ frame)
+        if abs(up) > 1e-6:
+            on[1 if up > 0 else -1] |= p @ e[:3] + e[3] > -tol
+    inside = np.full(len(q), -np.inf)
+    for e in rim:
+        np.maximum(inside, q @ e[:2] + e[2], out=inside)
+    inner = inside < -tol
+    return not (inner.any() and (on[1] | on[-1])[inner].all()
+                and (on[1] & inner).any() and (on[-1] & inner).any())
+
+
+def _layer_triangles(p, q):
+    """面内座標 ``q`` の Delaunay。輪郭のへこみを埋めた、外につながる長い三角形は、合わせて 2 % を超えれば除く。"""
+    from scipy.spatial import Delaunay, cKDTree
+    d = Delaunay(q)
+    T = d.simplices
+    spacing = cKDTree(q).query(q, min(4, len(q)))[0][:, -1]
+    edge = np.stack([np.linalg.norm(q[T[:, i]] - q[T[:, i - 1]], axis=1) for i in range(3)]).max(0)
+    long_ = edge > 8.0 * spacing[T].max(1)
+    size = np.linalg.norm(np.cross(p[T[:, 1]] - p[T[:, 0]], p[T[:, 2]] - p[T[:, 0]]), axis=1)
+    out = long_ & (d.neighbors < 0).any(1)
+    while True:
+        more = long_ & ~out & np.where(d.neighbors >= 0, out[d.neighbors], False).any(1)
+        if not more.any():
+            return T[~out] if size[out].sum() > 0.02 * size.sum() else T
+        out |= more
+
+
 def area_object_model_3d(points) -> float:
-    """点群を主平面 Delaunay 三角形化し表面積の近似を返す(area_object_model_3d)。"""
-    tri = triangulate_object_model_3d(points)
-    P, T = tri["points"], tri["triangles"]
-    if len(T) == 0:
+    """面を持つ物は三角形の面積の和、点群は表面積の推定を返す(area_object_model_3d)。
+
+    面のある入力は ``(vertices, faces)`` の tuple か ``{"points", "triangles"}``(三角形化の返り値)で、答えは
+    正確。点だけでは面が決まらないので、次のどちらかで推定する。
+
+    - 1 枚の開いた面(平らな板の片面、地形など): 主平面へ写して張った三角形の面積の和。輪郭のへこみは埋めない。
+      点の間隔より大きい雑音は面積を増やすので、先に ``simplify_object_model_3d`` などで間引く。
+    - 閉じた物(球・箱など、同じ所に上下 2 つの面がある点): 凸包の表面積。凸でない物では小さすぎるので、
+      凸包から離れた点が多ければ ``UserWarning`` で知らせる。正確な値には面を渡すこと。
+
+    単位は座標の単位の 2 乗。3 点未満と一直線の点は 0。NaN・inf の点は ValueError。
+    """
+    mesh = _model_faces(points)
+    if mesh is not None:
+        from mesh_props import mesh_area
+        return mesh_area(mesh)
+    p = np.unique(_finite_pts(points, "area_object_model_3d"), axis=0)
+    if len(p) < 3:
         return 0.0
-    a = P[T[:, 1]] - P[T[:, 0]]
-    b = P[T[:, 2]] - P[T[:, 0]]
-    return float(0.5 * np.linalg.norm(np.cross(a, b), axis=1).sum())
+    d = p - p.mean(0)
+    size = float(np.abs(d).max())
+    w, V = np.linalg.eigh(np.cov((d / size).T))
+    if w[1] <= 1e-14 * w[2]:
+        return 0.0                                            # 一直線
+    q = d / size @ V
+    from mesh_props import mesh_area
+    if len(p) == 3 or _one_layer(d / size, q[:, 1:], q[:, 0]):
+        return mesh_area((d, _layer_triangles(d / size, q[:, 1:])))
+    from scipy.spatial import ConvexHull
+    hull = ConvexHull(d / size)
+    some = _some(d / size, 500)
+    depth = np.full(len(some), -np.inf)
+    for i in range(0, len(hull.equations), 4096):
+        e = hull.equations[i:i + 4096]
+        np.maximum(depth, (some @ e[:, :3].T + e[:, 3]).max(1), out=depth)
+    if np.mean(depth < -0.02) > 0.1:                          # 大きさの約 1 % より深い点が 1 割を超える
+        import warnings
+        warnings.warn("area_object_model_3d: %.0f %% of the points lie inside the convex hull, so the body is "
+                      "not convex and the returned hull area is not its surface. Pass (vertices, faces) for "
+                      "the exact area." % (100 * np.mean(depth < -0.02)), UserWarning, stacklevel=2)
+    return float(hull.area * size * size)
 
 
 def get_bounding_box_object_model_3d(points):

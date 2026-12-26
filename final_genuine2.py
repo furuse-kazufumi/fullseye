@@ -267,13 +267,8 @@ def points_sojka(image, sigma=1.0, thresh_rel=0.01, max_points=500):
 
 # ── 凸包表面積(3D Object Model)────────────────────────────────────────────── #
 def area_object_model_3d(points):
-    """3D 点群の凸包表面積を返す(area_object_model_3d)。
-    凸物体では厳密。非凸では凸包近似(過小)であることに注意。"""
-    from scipy.spatial import ConvexHull
-    p = np.asarray(points, float).reshape(-1, 3)
-    if len(p) < 4:
-        return 0.0
-    try:
-        return float(ConvexHull(p).area)
-    except Exception:
-        return 0.0
+    """面を持つ物は三角形の面積の和、点群は表面積の推定を返す(area_object_model_3d)。
+
+    中身と決まりは ``objmodel3d.area_object_model_3d`` と同じ(平らな点群は片面の面積。1.3.4 までは 0)。"""
+    from objmodel3d import area_object_model_3d as area
+    return area(points)
