@@ -39,6 +39,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `hough_line_trans_dir`: a vote goes to the nearest cell. It went to the cell below, on average half a cell off the angle and distance that the cell stands for.
 - `line_orientation` returns an angle above -90 and up to +90 degrees, whichever end of the line comes first, as its text says. For a line from right to left it returned the direction (up to 180 degrees).
 - `get_region_thickness`: a strip with an odd width was reported one pixel too thick. Up to 3 times slower when the region fills a large picture.
+- Text of `find_caltab`: the centres come from the thresholded pixels and are good to about 0.05 to 0.1 px (at most 0.3 px); the text names a finer way.
 
 ### Defaults that changed since 1.3.4
 
