@@ -22,7 +22,7 @@ import unicodedata
 PROTOCOL = 1
 #: kind of content -> (module with ``pack(value, **options)``, module with ``pane_class(QtWidgets, QtGui, QtCore)``).
 from fullseye_view_kinds import KINDS  # noqa: E402 - the table of the kinds of content, for everybody who asks here
-ACTIONS = ("list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close")
+ACTIONS = ("list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close", "do")
 START_SECONDS = 60.0                                             # a busy PC that starts it for the first time
 ANSWER_SECONDS = 45.0                                            # longer than a first window may take (FIRST_SECONDS of the service)
 CHANGE_SECONDS = 15.0                                            # an open window is changed, saved or read
@@ -1157,6 +1157,8 @@ def window_image(window, sort="image", server=None, readable=os.path.isfile):
     *sort*: "image" (grey), "color" or "region". ``facts["grey_from_colour"]`` is true when the window holds colour and grey was asked
     for. *readable* says whether the file may be read again; when it may not, or has changed, the numbers of the window are taken."""
     array, facts = window_data(window, server)
+    if array.ndim < 2:
+        raise ValueError("the window %s holds no picture" % facts.get("window", window))
     path, colour, value = facts.get("file"), sort == "color", None
     if path and facts.get("stamp") and not path.lower().endswith(".npy") and readable(path):
         try:
@@ -1223,7 +1225,7 @@ def action_word(text):
             "ls": "list", "get": "list", "info": "list", "status": "list", "remove": "close", "delete": "close",
             "quit": "close", "destroy": "close", "close-all": "close", "fit": "zoom", "turn": "zoom", "rotate": "zoom", "view": "zoom", "name": "rename",
             "raise": "front", "to-front": "front", "bring-to-front": "front", "foreground": "front", "focus": "front", "activate": "front",
-            "export": "save", "write": "save"}.get(word, word)
+            "export": "save", "write": "save", "command": "do", "tell": "do"}.get(word, word)
 
 
 def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=None, area=None, view=None, yaw=None, pitch=None, pivot=None,
@@ -1242,10 +1244,13 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
     (``W1.front=yes``). ``W1.marked`` is the point on which the person has
     clicked: that is what "here" means, also as ``at="here"``.
 
+    ``windows("do", "features", what="where area > 200")`` does in the window what the person can do there with the mouse. Every kind has
+    words of its own; a wrong one is answered with the list. Such a command never reads or writes a file: that is what ``save`` is for.
+
     Parameters
     ----------
     action : str, optional
-        list, place, front, pin, tile, zoom, copy (to the clipboard, only when the person asks for it), save, rename or close; or the
+        list, place, front, pin, tile, zoom, copy (to the clipboard, only when the person asks for it), save, rename, close or do; or the
         number or name of a window: then its picture is returned.
     window : str, optional
         Number (W2), name or a part of the title of a window, a place ("left") or "all". Not needed when only one is open.
@@ -1259,7 +1264,7 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
     what : str, optional
         For ``copy``. Picture: "picture", "visible" (the part in the window) or "value" (of the marked pixel). Table: "cells" (Excel),
         "tsv", "table" (Word, PowerPoint), "markdown" or "csv". Text: "text" (with its colours), "plain" or "markdown". All of them:
-        "picture", or "light" for a picture in light colours.
+        "picture", or "light" for a picture in light colours. For ``do``: the command, as text or as a list of words.
     on : bool, optional
         For ``front``: always in front from now on, or no longer.
     everyone : bool, optional
@@ -1293,6 +1298,13 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
             name = (good_client if isinstance(window, str) and plain(window) in CLIENT_WORDS else good_name)(name if name is not None else "")
     if on is not None and action not in ("front", "pin"):
         raise ValueError('on belongs to the action "front": windows("front", "W1", on=True)')
+    if action == "do":
+        if isinstance(what, (list, tuple)):
+            what = [str(w) for w in what]
+        if not what or not isinstance(what, (str, list)):
+            raise ValueError('do needs a command for the window, for example what="find camera"; what="help" lists them')
+        if sum(map(len, what)) > 20000:
+            raise ValueError("this command is longer than 20,000 characters")
     if place is not None:
         from fullseye_view_place import parse
         parse(place)
@@ -1598,6 +1610,7 @@ def windows_parser(prog="fullseye windows"):
                "  fullseye windows save main out.png     a table also as .csv, a text as .md or .txt\n"
                "  fullseye windows save list.ini         the list of the windows as a file\n"
                "  fullseye windows copy table tsv        or: cells (Excel), table (Word), text, plain, picture, light\n"
+               "  fullseye windows do plan find camera   what the mouse can do in a diagram, a chart, a lens ... (do plan help lists it)\n"
                "  fullseye windows rename W2 result\n"
                "  fullseye windows close before          or: close all (pinned windows stay)")
     parser.add_argument("action", nargs="?", metavar="ACTION", help=", ".join(ACTIONS))
@@ -1633,6 +1646,9 @@ def cli_windows(argv, prog="fullseye windows"):
         elif action == "rename":
             new = " ".join(words[1:]) if len(words) > 1 else "".join(words)
             name = words[0] if len(words) > 1 else None
+        elif action in ("do", "command", "tell"):                # do NAME WORDS...; one word: the only window
+            name = words.pop(0) if len(words) > 1 else None
+            what = words[0] if len(words) == 1 else words        # in quotation marks it comes as one piece
         elif action == "copy" and len(words) > 1:                # copy NAME cells
             name, what = words[0], " ".join(words[1:])
         elif action in ("tile", "arrange"):

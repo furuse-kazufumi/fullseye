@@ -231,6 +231,8 @@ py-modules = ["numpy_compat", "pharmaparticle", "splinecoef",
   "fullseye_view", "fullseye_view_owner", "fullseye_view_place", "fullseye_view_source", "fullseye_view_widget", "fullseye_view_service",
   "fullseye_view_terminal", "fullseye_view_text", "fullseye_view_kinds",
   "fullseye_view_words", "opsdisplay",
+  # fullseye_diagram_*: the one drawing type (JSON, SVG) and the window for it.
+  "fullseye_diagram_format", "fullseye_diagram_model", "fullseye_diagram_pane",
   # realdata: 実写サンプルの取り口(2026-09-08 追加)。examples/poc_real_*.py が
   # import する。ライブラリ本体は使わないが、**wheel から落ちると PoC が
   # 動かない** —— core CI の packaging 門が実際に捕まえた。

@@ -428,12 +428,13 @@ TOOLS: dict[str, dict] = {
             "action を省くと一覧: 番号 W1 と名前、中身、場所と大きさ、倍率、人が印を付けた所(marked。人の「ここ」)、画面の大きさ。"
             "close は window の 1 枚、window=\"all\" で全部。tile は全部を横に並べる。front は隠れた窓を前に出す。save は窓の絵を path に書く。"
             "ピン留めした窓(pinned)は絵だけ替わり、動かず閉じない。外す・閉じるは人だけ。"
+            "do は窓の中の操作を what の文で行う(図・グラフ・レンズ・動画など、\"help\" で一覧)。"
             "pin、front の on(いつも手前)、copy(クリップボードへ)は人に頼まれた時だけ。新しい窓は fullseye_show が開く。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {"type": "string",
-                           "enum": ["list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close"]},
+                           "enum": ["list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close", "do"]},
                 "window": {"type": "string", "maxLength": 80,
                            "description": "番号(W2)、名前、題の一部、または all。窓が 1 枚だけなら省ける。"
                                           "rename で client とすると、この会話の名前(窓の題の先頭)を変える"},
@@ -441,8 +442,8 @@ TOOLS: dict[str, dict] = {
                 "pivot": {"type": "string", "maxLength": 60, "description": "3-D の回転の中心: view(見えている中央) object origin mark、または \"x,y,z\""},
                 "name": {"type": "string", "maxLength": 40, "description": "rename の新しい名前"},
                 "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png、表は .csv も、文字は .md .txt も)"},
-                "what": {"type": "string", "enum": ["picture", "visible", "value", "light", "cells", "tsv", "table", "markdown", "csv", "text", "plain"],
-                         "description": "copy の中身。絵: picture(全体)、visible(見えている所)、value(印の画素の位置と値)。"
+                "what": {"type": "string", "maxLength": 4000,
+                         "description": "do の命令(窓の中でマウスでできることを文で。例 \"find camera\"、\"where area > 200\"。\"help\" で一覧)。または copy の中身。絵: picture(全体)、visible(見えている所)、value(印の画素の位置と値)。"
                                         "表: cells(Excel)、tsv、table(Word)、markdown、csv。文字: text(色つき)、plain。どれも picture か light(明るい色の絵)"},
                 "on": {"type": "boolean", "description": "front: true でいつも手前、false でやめる"},
             },

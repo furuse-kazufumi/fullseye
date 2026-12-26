@@ -42,6 +42,9 @@ copy(what=None) -> str                write the clipboard, return the note for t
                                       ``COPIES`` (class attribute) lists the words for *what*, the usual one first: ("picture", "visible",
                                       "value"); a table has ("cells", "tsv", "picture"), a text ("text", "picture")
 save(path)                            write what is shown
+command(words) -> str or dict         optional: a text, or a list of words, does what the mouse can do; the answer is one sentence, or facts with
+                                      the sentence in "done". ValueError says what was expected. It must not read or write files.
+                                      ``COMMANDS`` (class attribute or of the pane): the text that "help" gives
 data() -> [array, ...]                what was given to the window, at full depth (``window:NAME`` as a source hands on all of them);
                                       ``sort`` (optional attribute) is the type that Fullseye's operations have for it
 marked() -> dict or None              what the person has marked: {"point": [x, y], "value": ...} or {"area": [x, y, width, height]}
@@ -645,7 +648,7 @@ def serve(endpoint):
             left, top = self.pane.mapTo(body, QtCore.QPoint(6, 0)).toTuple()
             line.move(left, top + self.pane.height() - line.height() - 6)
             canvas = getattr(self.pane, "canvas", None)
-            if canvas is not None:
+            if hasattr(canvas, "mapFromScene"):                  # a picture; other kinds mark in their own way
                 x, y = where[0] + (where[2] if len(where) == 4 else 1) / 2, where[1] + (where[3] if len(where) == 4 else 1) / 2
                 spot = canvas.viewport().mapTo(body, canvas.mapFromScene(QtCore.QPointF(x, y)))
                 if line.geometry().adjusted(-14, -14, 14, 14).contains(spot):
@@ -1626,7 +1629,21 @@ def serve(endpoint):
             if action == "save":
                 chosen[0].pane.save(header["path"])
                 done.append("saved %s (%s)" % (header["path"], chosen[0].seen()))
-            if action not in ("place", "front", "pin", "zoom", "copy", "save"):
+            if action == "do":
+                window = chosen[0]
+                if not hasattr(window.pane, "command"):
+                    raise ValueError("%s shows a %s, which has no commands of its own" % (conversation.titles([window]), window.pane.kind))
+                words = header.get("what")
+                if (words if isinstance(words, str) else " ".join(words)).strip().lower() in ("help", "?"):
+                    known = window.pane.COMMANDS
+                    answer = {"commands": known if isinstance(known, (str, dict)) else ", ".join(known), "done": "the commands of a %s" % window.pane.kind}
+                else:
+                    answer = window.pane.command(words)
+                answer = dict(answer) if isinstance(answer, dict) else {"done": str(answer or "").rstrip(".")}
+                done.append("%s: %s" % (window.seen(), str(answer.pop("done", "") or "done").rstrip(".")))
+                if answer:
+                    left["answer"] = answer
+            if action not in ("place", "front", "pin", "zoom", "copy", "save", "do"):
                 raise ValueError("unknown action %r: use %s" % (action, ", ".join(fullseye_view.ACTIONS)))
             app.processEvents()
             return {"done": "; ".join(done), **left, **self.short(conversation, chosen + moved if action in ("place", "zoom") else ())}
