@@ -1132,13 +1132,13 @@
    "hi": "HALCON के `var_threshold` के समकक्ष है (एक सन्निकटन)। Implementation ``v > filters.threshold_niblack(v, window_size=2*int(a*6)+3)`` है —— a स्थानीय window के आकार को 3–15 (विषम) पर sweep करता है। b उपयोग नहीं होता। इसका उद्देश्य sk_sauvola के साथ, समान इनपुट और a के समान sweep के साथ, रखकर परिणामों की तुलना करना है।"
   },
   "2d/sk_canny": {
-   "fp": "7305087b119f",
-   "en": "Corresponds to HALCON's `edges_image`. The implementation is ``feature.canny(v, sigma=0.5+2.0*a)`` —— a sweeps the σ of the preceding Gaussian smoothing over 0.5–2.5 (the larger it is, the more edges caused by fine noise disappear, leaving only thick contours). b is unused —— the low/high hysteresis thresholds stay at the values skimage estimates automatically from the image (not specified explicitly).",
-   "zh": "相当于 HALCON 的 `edges_image`。实现为 ``feature.canny(v, sigma=0.5+2.0*a)`` —— a 将前级高斯平滑的 σ 在 0.5～2.5 范围内调节(越大，源于细小噪声的边缘越会消失，只留下粗的轮廓)。b 未使用 —— 滞后(双阈值)的低/高阈值保持 skimage 从图像自动估计的值(未显式指定)。",
-   "tw": "相當於 HALCON 的 `edges_image`。實作為 ``feature.canny(v, sigma=0.5+2.0*a)`` —— a 將前級高斯平滑的 σ 在 0.5～2.5 範圍內調整(越大，源於細小雜訊的邊緣越會消失，只留下粗的輪廓)。b 未使用 —— 遲滯(雙閾值)的低/高閾值維持 skimage 從影像自動估計的值(未明確指定)。",
-   "ko": "HALCON의 `edges_image`에 해당한다. 구현은 ``feature.canny(v, sigma=0.5+2.0*a)`` —— a는 앞 단계 가우스 평활화의 σ를 0.5~2.5로 바꾼다(클수록 미세한 잡음에서 비롯된 에지가 사라지고 굵은 윤곽만 남는다). b는 사용하지 않는다 —— 히스테리시스의 저/고 임계값은 skimage가 영상으로부터 자동 추정한 값 그대로다(명시적으로 지정하지 않음).",
-   "de": "Entspricht HALCONs `edges_image`. Die Implementierung ist ``feature.canny(v, sigma=0.5+2.0*a)`` —— a variiert das σ der vorgeschalteten Gauß-Glättung über 0.5–2.5 (je größer, desto mehr verschwinden von feinem Rauschen herrührende Kanten, und nur dicke Konturen bleiben). b wird nicht verwendet —— der untere/obere Hysterese-Schwellwert bleibt bei den Werten, die skimage automatisch aus dem Bild schätzt (nicht explizit angegeben).",
-   "hi": "HALCON के `edges_image` के समकक्ष है। Implementation ``feature.canny(v, sigma=0.5+2.0*a)`` है —— a पहले होने वाली Gaussian smoothing के σ को 0.5–2.5 पर sweep करता है (यह जितना बड़ा, बारीक noise से बने edges उतने ज़्यादा गायब होते हैं और केवल मोटे contours बचते हैं)। b उपयोग नहीं होता —— low/high hysteresis thresholds उन मानों पर रहते हैं जिनका skimage image से स्वतः अनुमान लगाता है (स्पष्ट रूप से निर्दिष्ट नहीं)।"
+   "fp": "aa78160b5a4c",
+   "en": "Corresponds to HALCON's `edges_image`. The implementation is ``feature.canny(v, sigma=0.5+2.0*a)`` —— a sweeps the σ of the preceding Gaussian smoothing over 0.5–2.5 (the larger it is, the more edges caused by fine noise disappear, leaving only thick contours). b is unused —— the low/high hysteresis thresholds are skimage's defaults, **fixed** at 0.1 / 0.2 (not estimated from the image). In a picture of low contrast even a clear step can give no edge at all (σ=1.5: a step of height 0.1 gives 0 pixels).",
+   "zh": "相当于 HALCON 的 `edges_image`。实现为 ``feature.canny(v, sigma=0.5+2.0*a)`` —— a 将前级高斯平滑的 σ 在 0.5～2.5 范围内调节(越大，源于细小噪声的边缘越会消失，只留下粗的轮廓)。b 未使用 —— 滞后(双阈值)的低/高阈值**固定**为 skimage 的默认值 0.1 / 0.2(不从图像估计)。低对比度的图像中,即使清晰的台阶也可能一个边缘像素都没有(σ=1.5 时高 0.1 的台阶为 0 像素)。",
+   "tw": "相當於 HALCON 的 `edges_image`。實作為 ``feature.canny(v, sigma=0.5+2.0*a)`` —— a 將前級高斯平滑的 σ 在 0.5～2.5 範圍內調整(越大，源於細小雜訊的邊緣越會消失，只留下粗的輪廓)。b 未使用 —— 遲滯(雙閾值)的低/高閾值**固定**為 skimage 的預設值 0.1 / 0.2(不從影像估計)。低對比的影像中,即使清楚的階躍也可能一個邊緣像素都沒有(σ=1.5 時高 0.1 的階躍為 0 像素)。",
+   "ko": "HALCON의 `edges_image`에 해당한다. 구현은 ``feature.canny(v, sigma=0.5+2.0*a)`` —— a는 앞 단계 가우스 평활화의 σ를 0.5~2.5로 바꾼다(클수록 미세한 잡음에서 비롯된 에지가 사라지고 굵은 윤곽만 남는다). b는 사용하지 않는다 —— 히스테리시스의 저/고 임계값은 skimage의 기본값 0.1 / 0.2로 **고정**이다(영상에서 추정하지 않는다). 대비가 낮은 영상에서는 뚜렷한 계단에서도 에지가 한 화소도 나오지 않을 수 있다(σ=1.5에서 높이 0.1의 계단은 0화소).",
+   "de": "Entspricht HALCONs `edges_image`. Die Implementierung ist ``feature.canny(v, sigma=0.5+2.0*a)`` —— a variiert das σ der vorgeschalteten Gauß-Glättung über 0.5–2.5 (je größer, desto mehr verschwinden von feinem Rauschen herrührende Kanten, und nur dicke Konturen bleiben). b wird nicht verwendet —— der untere/obere Hysterese-Schwellwert ist **fest** auf den Standardwerten 0.1 / 0.2 von skimage (nicht aus dem Bild geschätzt). In einem Bild mit wenig Kontrast kann auch eine klare Stufe gar keine Kante ergeben (σ=1.5: eine Stufe der Höhe 0.1 gibt 0 Pixel).",
+   "hi": "HALCON के `edges_image` के समकक्ष है। Implementation ``feature.canny(v, sigma=0.5+2.0*a)`` है —— a पहले होने वाली Gaussian smoothing के σ को 0.5–2.5 पर sweep करता है (यह जितना बड़ा, बारीक noise से बने edges उतने ज़्यादा गायब होते हैं और केवल मोटे contours बचते हैं)। b उपयोग नहीं होता —— low/high hysteresis thresholds skimage के defaults 0.1 / 0.2 पर **स्थिर** हैं (image से अनुमान नहीं)। कम contrast वाली image में साफ़ step पर भी एक भी edge pixel न मिल सकता है (σ=1.5 पर 0.1 ऊँचाई का step 0 pixels देता है)।"
   },
   "2d/sk_hessian_det": {
    "fp": "b56a835a20ae",
@@ -1807,13 +1807,13 @@
    "hi": "``a`` low threshold को, और ``b`` high threshold को sweep करता है। दोनों उपयोग होते हैं।"
   },
   "2d/edges_image": {
-   "fp": "07141cb7f85f",
-   "en": "``a`` sweeps the sigma of the Gaussian smoothing. ``b`` is unused (the internal hysteresis\nthresholds are skimage's defaults). Without scikit-image it stops with ``MissingDependencyError`` (which says what to install) — it never returns a different answer.",
-   "zh": "``a`` 调节高斯平滑的 sigma。``b`` 未使用(内部的滞后(双阈值)\n阈值为 skimage 的默认值)。没有 scikit-image 时以 ``MissingDependencyError``（说明需要安装什么）停止——不会返回另一种答案。",
-   "tw": "``a`` 調整高斯平滑的 sigma。``b`` 未使用(內部的遲滯(雙閾值)\n閾值為 skimage 的預設值)。沒有 scikit-image 時以 ``MissingDependencyError``（說明需要安裝什麼）停止——不會回傳另一種答案。",
-   "ko": "``a``가 가우스 평활화의 시그마를 바꾼다. ``b``는 사용하지 않는다(내부의 히스테리시스\n임계값은 skimage의 기본값). scikit-image가 없는 환경에서는 ``MissingDependencyError``(무엇을 설치해야 하는지 알려 준다)로 멈춘다 —— 다른 답은 돌려주지 않는다.",
-   "de": "``a`` variiert das Sigma der Gauß-Glättung. ``b`` wird nicht verwendet (die internen Schwellwerte der Hysterese\nsind die Standardwerte von skimage). Ohne scikit-image hält der Operator mit ``MissingDependencyError`` an (die Meldung nennt, was zu installieren ist) — eine andere Antwort gibt er nie zurück.",
-   "hi": "``a`` Gaussian smoothing के sigma को sweep करता है। ``b`` उपयोग नहीं होता (अंदरूनी hysteresis\nthresholds skimage के defaults हैं)। scikit-image न हो तो यह ``MissingDependencyError`` (जो बताता है कि क्या install करना है) के साथ रुक जाता है — अलग जवाब कभी नहीं लौटाता।"
+   "fp": "1a5c0a874fd2",
+   "en": "``a`` sweeps the sigma of the Gaussian smoothing. ``b`` is unused (the internal hysteresis\nthresholds are skimage's defaults 0.1 / 0.2, not estimated from the image). Without scikit-image it stops with ``MissingDependencyError`` (which says what to install) — it never returns a different answer.",
+   "zh": "``a`` 调节高斯平滑的 sigma。``b`` 未使用(内部的滞后(双阈值)\n阈值为 skimage 的默认值 0.1 / 0.2,不从图像估计)。没有 scikit-image 时以 ``MissingDependencyError``（说明需要安装什么）停止——不会返回另一种答案。",
+   "tw": "``a`` 調整高斯平滑的 sigma。``b`` 未使用(內部的遲滯(雙閾值)\n閾值為 skimage 的預設值 0.1 / 0.2,不從影像估計)。沒有 scikit-image 時以 ``MissingDependencyError``（說明需要安裝什麼）停止——不會回傳另一種答案。",
+   "ko": "``a``가 가우스 평활화의 시그마를 바꾼다. ``b``는 사용하지 않는다(내부의 히스테리시스\n임계값은 skimage의 기본값 0.1 / 0.2, 영상에서 추정하지 않는다). scikit-image가 없는 환경에서는 ``MissingDependencyError``(무엇을 설치해야 하는지 알려 준다)로 멈춘다 —— 다른 답은 돌려주지 않는다.",
+   "de": "``a`` variiert das Sigma der Gauß-Glättung. ``b`` wird nicht verwendet (die internen Schwellwerte der Hysterese\nsind die Standardwerte 0.1 / 0.2 von skimage, nicht aus dem Bild geschätzt). Ohne scikit-image hält der Operator mit ``MissingDependencyError`` an (die Meldung nennt, was zu installieren ist) — eine andere Antwort gibt er nie zurück.",
+   "hi": "``a`` Gaussian smoothing के sigma को sweep करता है। ``b`` उपयोग नहीं होता (अंदरूनी hysteresis\nthresholds skimage के defaults 0.1 / 0.2 हैं, image से अनुमान नहीं)। scikit-image न हो तो यह ``MissingDependencyError`` (जो बताता है कि क्या install करना है) के साथ रुक जाता है — अलग जवाब कभी नहीं लौटाता।"
   },
   "2d/watersheds": {
    "fp": "da25d0f63173",
