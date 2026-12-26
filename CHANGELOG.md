@@ -5,6 +5,19 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.7)
+
+### Defaults that changed
+
+| call | before | now |
+|---|---|---|
+| `sample_antipodal_grasps`, `grasps_from_mesh`: closing axis | the line through two points of the cloud, tilted against the faces | square to the two faces; the second contact lies between points of the cloud |
+| `collision_free` on the grasps of a plain 100 x 40 x 30 mm box (2000 points, exact normals): number that pass | 0 of 244 | 233 of 244 |
+| `collision_free`: a point that sticks out beyond a contact by up to 2 % of the grasp width | a collision | part of the contact (`contact_tol=0` for the old answer) |
+| `collision_free` with a `gripper_width` smaller than the grasp | `True` | `False` |
+
+- `collision_free` takes `finger_width`, `finger_thickness`, `tip_len` and `contact_tol`, and tells the reason with `details=True`.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

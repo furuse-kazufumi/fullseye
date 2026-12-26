@@ -429,6 +429,37 @@ def _make_grasp(c0, c1, n0, n1, mu, n_cone) -> Grasp:
                  width=width, quality=quality, contacts=contacts)
 
 
+def _square_pair(ci, ni, j, P, Nrm, tree, cos_fc, wmax, support):
+    """選んだ相手 ``j`` から、軸が両方の面に垂直になる接点の組を作る(作れなければ ``None``)。
+
+    点群の中の 2 点を結ぶ線は、真向かいに点が無い分だけ面の法線から傾く。その軸で閉じると、広い面は
+    接点より外へ張り出し、指が物の自分の面に当たる事になる。ここでは軸を 2 つの面の法線の平均に取り、
+    相手の接点を、その軸と相手の接平面の交点に置き直す。``support`` 以内に点の無い所には接点を作らない。
+
+    Square up a sampled pair: close along the mean of the two face normals and move the partner contact to
+    where that line meets the partner's tangent plane, provided the cloud has a point within ``support``.
+    """
+    for _ in range(4):
+        nj = _unit(Nrm[j])
+        L = _unit(P[j] - ci)
+        if nj is None or L is None:
+            return None
+        a = _unit((ni if ni @ L >= 0.0 else -ni) + (nj if nj @ L >= 0.0 else -nj))
+        if a is None or abs(float(a @ nj)) < cos_fc or abs(float(a @ ni)) < cos_fc:
+            return None
+        t = float((P[j] - ci) @ nj) / float(a @ nj)
+        if not MIN_SEPARATION < t <= wmax:
+            return None
+        c1 = ci + t * a
+        dist, k = tree.query(c1)
+        if dist > support:
+            return None
+        if int(k) == j:
+            break
+        j = int(k)
+    return c1, nj
+
+
 # --------------------------------------------------------------------------- #
 # antipodal grasp sampling (ten Pas et al. 2017)                              #
 # --------------------------------------------------------------------------- #
@@ -442,6 +473,12 @@ def sample_antipodal_grasps(points, normals=None, n_samples: int = DEFAULT_N_SAM
     friction cones (the antipodal condition, Nguyen 1988; geometric sampling after
     ten Pas et al. 2017), keeps the best-aligned partner, scores the pair with
     :func:`ferrari_canny_quality`, and returns the grasps sorted best-first.
+
+    The partner contact is then moved to the point straight across: the closing axis is the mean of the two face
+    normals and the contact is where it meets the partner's tangent plane, so it need not be a row of *points*
+    (it always has one within 3 point spacings). A line through two sampled points is tilted against the faces,
+    and the part's own face would be in the way of the fingers. Estimated normals are poor within a few point
+    spacings of an edge; give the scan enough points, or pass normals.
 
     Parameters
     ----------
@@ -513,6 +550,8 @@ def sample_antipodal_grasps(points, normals=None, n_samples: int = DEFAULT_N_SAM
 
     cos_fc = _cos_cone(mu)
     tree = cKDTree(P)
+    # 真向かいの接点を置いてよい範囲 = 点の間隔の 3 倍(点の無い所に接点を作らない)
+    support = 3.0 * float(np.median(tree.query(P, k=2)[0][:, 1]))
     rng = np.random.default_rng(seed)
     if n_samples >= N:
         seeds = np.arange(N)
@@ -559,7 +598,9 @@ def sample_antipodal_grasps(points, normals=None, n_samples: int = DEFAULT_N_SAM
         if key in seen:
             continue
         seen.add(key)
-        g = _make_grasp(ci, P[jbest], Nrm[i], Nrm[jbest], mu, n_cone)
+        square = _square_pair(ci, nu, jbest, P, Nrm, tree, cos_fc, wmax, support)
+        cj, nj = (P[jbest], Nrm[jbest]) if square is None else square
+        g = _make_grasp(ci, cj, Nrm[i], nj, mu, n_cone)
         grasps.append(g)
         if len(grasps) >= MAX_GRASPS:
             break
@@ -590,36 +631,81 @@ def grasps_from_mesh(V, F, n_surface: int = 2000, mu: float = 0.5, width_max=Non
 # --------------------------------------------------------------------------- #
 # optional coarse collision check                                             #
 # --------------------------------------------------------------------------- #
-def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None) -> bool:
+def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *, finger_width=None,
+                   finger_thickness: float = 0.0, tip_len=None, contact_tol=None, details: bool = False):
     """Coarse finger-sweep collision check (approximate).
 
-    Models the two jaws as thin slabs at ``+-gripper_width/2`` along the closing
-    ``axis``, each reaching ``finger_len`` back along the approach direction, and
-    reports whether the cloud protrudes into the *open gap* between the object and
-    a jaw — i.e. whether any point sits beyond the grasp's own contacts (``|v| >
-    width/2``) but still within the jaw envelope (``|v| <= gripper_width/2``) and
-    within the finger's reach along the approach axis. Such a point would strike a
-    finger before it reached the contact, so the grasp is reported as colliding.
+    Models the two jaws as slabs that start ``gripper_width/2`` from the grasp centre on each side of the
+    closing ``axis`` and close onto the contacts, and reports whether a point of the cloud is in their way:
+    farther out than the grasp's own contacts (``|v| > width/2 + contact_tol``) but inside the jaw envelope
+    (``|v| <= gripper_width/2 + finger_thickness``), within the reach of the finger along the approach axis.
 
-    This is a deliberately simple occupancy test in the grasp frame, **not** a
-    full swept-volume collision model (no finger thickness, no palm, no gripper
-    CAD). Use it to prune obviously blocked grasps, not to certify reachability.
+    *points* may hold the grasped object, its neighbours and the table together. The object's own surface next
+    to a contact always sticks out a little (noise, curvature, a normal that is slightly off); the jaw then
+    simply touches there first. ``contact_tol`` is how far a point may stick out and still count as that
+    contact. It defaults to 2 % of ``grasp.width``; for a scanned cloud pass about 5 times the noise. A grasp
+    that leaves less than ``contact_tol`` between the part and each open finger is not free.
 
-    *gripper_width* defaults to ``1.2 * grasp.width`` and *finger_len* to
-    ``grasp.width``. Returns ``True`` when the sweep is clear.
+    Parameters (lengths in the unit of the cloud)
+    ----------
+    gripper_width : float, optional
+        Opening before closing. Default ``1.2 * grasp.width``; pass the opening of the real gripper.
+    finger_len : float, optional
+        Reach of the finger from the grasp centre back towards the hand (against ``approach``).
+        Default ``grasp.width``.
+    tip_len : float, optional
+        How far the finger goes past the grasp centre along ``approach``. Default: the same as ``finger_len``
+        (cautious: a table just below the part then counts as a hit).
+    finger_width : float, optional
+        Size of the finger along ``approach x axis``. Default: unlimited, so a point far to the side counts.
+    finger_thickness : float
+        Size of the open finger outwards. The default 0 does not see a neighbour that stands just outside the
+        opening.
+    details : bool
+        ``False`` returns ``True``/``False``. ``True`` returns a dict: ``free``, ``reason`` (empty when free),
+        ``n_hits``, ``hits`` (row numbers of the points), ``overhang`` (the largest distance of a hit beyond
+        its contact).
+
+    This is an occupancy test in the grasp frame, **not** a full swept-volume collision model (no palm, no
+    arm, no gripper CAD, and only points that were measured). Use it to prune obviously blocked grasps, not to
+    certify reachability or safety.
     """
     P = _points(points, "points")
-    if P.shape[0] == 0:
-        return True
     width = float(grasp.width)
-    gw = 1.2 * width if gripper_width is None else float(gripper_width)
-    fl = width if finger_len is None else float(finger_len)
-    if gw <= 0.0 or fl <= 0.0:
-        raise ValueError("gripper_width and finger_len must be > 0")
+
+    def length(value, default, name, zero):
+        x = default if value is None else float(value)
+        if np.isnan(x) or x < 0.0 or (x == 0.0 and not zero):
+            raise ValueError("%s must be %s 0, got %r" % (name, ">=" if zero else ">", value))
+        return x
+
+    gw = length(gripper_width, 1.2 * width, "gripper_width", False)
+    fl = length(finger_len, width, "finger_len", False)
+    tip = length(tip_len, fl, "tip_len", True)
+    fw = length(finger_width, np.inf, "finger_width", False)
+    ft = length(finger_thickness, 0.0, "finger_thickness", True)
+    tol = length(contact_tol, 0.02 * width, "contact_tol", True)
+
+    if 0.5 * (gw - width) < tol:                     # 開いた指が物をまたげない(調べる隙間も無い)
+        if not details:
+            return False
+        return {"free": False, "n_hits": 0, "hits": np.zeros(0, np.int64), "overhang": 0.0,
+                "reason": "the opening %.4g is too small for the width %.4g and contact_tol %.4g on both sides"
+                          % (gw, width, tol)}
+
     T = grasp_pose(grasp)
-    R = T[:3, :3]
-    local = (P - T[:3, 3]) @ R                       # columns: u=approach, v=axis, w=z
-    u, v = local[:, 0], local[:, 1]
-    within_reach = np.abs(u) <= fl
-    in_gap = (np.abs(v) > 0.5 * width + MIN_SEPARATION) & (np.abs(v) <= 0.5 * gw)
-    return bool(not np.any(within_reach & in_gap))
+    local = (P - T[:3, 3]) @ T[:3, :3]               # columns: u=approach, v=axis, w=z
+    u, v, w = local[:, 0], np.abs(local[:, 1]), np.abs(local[:, 2])
+    hit = ((u >= -fl) & (u <= tip) & (w <= 0.5 * fw)
+           & (v > 0.5 * width + tol + MIN_SEPARATION) & (v <= 0.5 * gw + ft))
+    if not details:
+        return bool(not hit.any())
+    rows = np.flatnonzero(hit)
+    if rows.size == 0:
+        return {"free": True, "reason": "", "n_hits": 0, "hits": rows, "overhang": 0.0}
+    out = float(v[rows].max() - 0.5 * width)
+    inside = int(np.count_nonzero(v[rows] <= 0.5 * gw))
+    reason = ("%d points are in the way of the fingers: %d between a contact and the open finger, %d where the "
+              "open finger itself stands; the farthest is %.4g beyond the contact (contact_tol %.4g)"
+              % (rows.size, inside, rows.size - inside, out, tol))
+    return {"free": False, "reason": reason, "n_hits": int(rows.size), "hits": rows, "overhang": out}
