@@ -313,15 +313,23 @@ def arm_preset(model: str = "ur5e") -> dict:
     DH parameters: the nominal values in the maker's article "DH Parameters for calculations of kinematics and
     dynamics" (universal-robots.com). Joint range +-360 degrees and 180 degrees/s: UR5e user manual, as quoted in the
     maker's ROS 2 description, which itself narrows the elbow to +-180 degrees for its path planners.
-    A delivered arm has its own calibrated values, which differ from the nominal ones; read them from the controller
+    ``body`` holds cylinders with **provisional** radii for :func:`armpath.arm_clearance`. A delivered arm has its own calibrated values, which differ from the nominal ones; read them from the controller
     when tenths of a millimetre matter.
     """
     if model != "ur5e":
         raise ValueError("model must be 'ur5e', got %r; use arm_from_dh or arm_from_urdf for others" % (model,))
     h = math.pi / 2
-    return arm_from_dh([(0, 0.1625, 0, h), (0, 0, -0.425, 0), (0, 0, -0.3922, 0), (0, 0.1333, 0, h),
+    arm = arm_from_dh([(0, 0.1625, 0, h), (0, 0, -0.425, 0), (0, 0, -0.3922, 0), (0, 0.1333, 0, h),
                         (0, 0.0997, 0, -h), (0, 0.0996, 0, 0)], convention="standard", length_unit="m",
                        angle_unit="rad", limits=[(-_TWO_PI, _TWO_PI)] * 6, speed=[math.pi] * 6, name="UR5e")
+    # (link the body moves with, 0 = the base; start; end; radius), in the frame of that link. The side offsets 138 mm and
+    # 7 mm and all radii are PROVISIONAL figures for a first look, not measured from the maker's CAD.
+    arm["body"] = (("base", 0, (0, 0, 0), (0, 0, 0.1625), 0.06), ("shoulder", 1, (0, 0, 0), (0, 0, 0.138), 0.06),
+                   ("upper arm", 2, (0.425, 0, 0.138), (0, 0, 0.138), 0.06),
+                   ("elbow", 2, (0, 0, 0.138), (0, 0, 0.007), 0.05), ("forearm", 3, (0.3922, 0, 0.007), (0, 0, 0.007), 0.05),
+                   ("wrist 1", 3, (0, 0, 0.007), (0, 0, 0.1333), 0.045), ("wrist 2", 4, (0, 0, 0), (0, 0, 0.0997), 0.045),
+                   ("wrist 3", 5, (0, 0, 0), (0, 0, 0.0996), 0.045))
+    return arm
 
 
 def arm_with_tool(arm: dict, length_m: float, *, direction=(0.0, 0.0, 1.0), offset_m=(0.0, 0.0, 0.0)) -> dict:

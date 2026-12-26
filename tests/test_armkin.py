@@ -257,8 +257,11 @@ def test_wrong_input_is_refused():
 
 def test_names_are_marked_as_provisional_in_the_ledger():
     import opsdrive
-    assert set(opsdrive.list_ops("armkin")) == set(AK.__all__) == set(AK.PROVISIONAL)
-    assert all(opsdrive.OPSDRIVE[n]["provisional"] for n in AK.__all__)
+    import armpath
+    import strokefont
+    names = [n for m in (AK, armpath, strokefont) for n in m.__all__]
+    assert set(opsdrive.list_ops("armkin")) == set(names)
+    assert all(opsdrive.OPSDRIVE[n]["provisional"] for n in names)
 
 
 def test_the_example_in_the_module_text_runs():

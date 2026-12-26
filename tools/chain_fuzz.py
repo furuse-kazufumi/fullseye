@@ -4366,7 +4366,18 @@ def _b_arm(kind):
         if kind == "dh":
             return ([np.array([[0, 0, 0.3, 0], [0, 0, 0.2, 0]], float)],
                     {"convention": "standard", "length_unit": "m", "angle_unit": "rad"})
-        return {"urdf": ([_ARM_URDF], {}), "preset": ([], {}), "tool": ([AK.arm_preset("ur5e"), 0.12], {}),
+        if kind in ("path", "error", "clear", "sheet"):
+            import armpath as AP
+            line = [np.array([[0.0, 0.0], [0.02, 0.01]])]
+            sheet = np.array([[0, 1, 0, 0.5], [-1, 0, 0, 0.1], [0, 0, 1, 0.1], [0, 0, 0, 1.0]])
+            if kind == "sheet":
+                return [line, sheet], {}
+            w = AP.arm_writing_path(line, sheet, step_m=0.005)
+            if kind == "path":
+                return [arm, w["points_m"], w["direction"]], {"rolls": 4}
+            qs = AP.arm_path(arm, w["points_m"], w["direction"], rolls=4)["q_rad"]
+            return ([arm, qs, w["points_m"]], {}) if kind == "error" else ([arm, qs], {"floor_z_m": 0.0})
+        return {"urdf": ([_ARM_URDF], {}), "text": (["Fe", 0.02], {}), "preset": ([], {}), "tool": ([AK.arm_preset("ur5e"), 0.12], {}),
                 "q": ([arm, q], {}), "pose": ([arm, tip], {}),
                 "pen": ([arm, tip[None, :3, 3], tip[:3, 2]], {})}[kind]
     return build
@@ -8676,7 +8687,8 @@ OP_ARG_BUILDERS = {
     "fivebar_ik": _b_pk_ik, "fivebar_workspace": _b_pk_workspace, "fivebar_reach_interval": _b_pk_reach, "striker_plan": _b_pk_plan,
     "arm_from_dh": _b_arm("dh"), "arm_from_urdf": _b_arm("urdf"), "arm_preset": _b_arm("preset"), "arm_with_tool": _b_arm("tool"),
     "arm_fk": _b_arm("q"), "arm_jacobian": _b_arm("q"), "arm_manipulability": _b_arm("q"), "arm_ik": _b_arm("pose"),
-    "arm_ik_numeric": _b_arm("pose"), "arm_ik_pen": _b_arm("pen"),
+    "arm_ik_numeric": _b_arm("pose"), "arm_ik_pen": _b_arm("pen"), "text_strokes": _b_arm("text"), "arm_writing_path": _b_arm("sheet"),
+    "arm_path": _b_arm("path"), "arm_path_error": _b_arm("error"), "arm_clearance": _b_arm("clear"),
     "fivebar_trajectory": _b_pk_traj, "puck_scene_mjcf": _b_pk_mjcf,
     "insertion_failure_table": _b_pf_none, "insertion_failure_validate": _b_pf_validate, "insertion_signature": _b_pf_signature,
     "insertion_failure_classify": _b_pf_classify, "insertion_recovery_primitive": _b_pf_primitive, "jamming_parallelogram_planar": _b_pf_parallelogram,
