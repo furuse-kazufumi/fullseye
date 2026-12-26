@@ -262,7 +262,7 @@ def distance_rr_min_dil(region1, region2):
 
 def select_matching_lines(lines1, lines2, max_angle=0.1, max_dist=10.0):
     """向きと位置が近い直線対を対応づける(select_matching_lines)。
-    lines: [(r1,c1,r2,c2), ...]。対応 index のリストを返す。"""
+    lines: [(r1,c1,r2,c2), ...]。対応 index のリストを返す。向きは 180 度で一周する。"""
     def feat(L):
         r1, c1, r2, c2 = L
         ang = np.arctan2(r2 - r1, c2 - c1) % np.pi
@@ -273,6 +273,7 @@ def select_matching_lines(lines1, lines2, max_angle=0.1, max_dist=10.0):
         a1, m1 = feat(L1)
         for j, L2 in enumerate(lines2):
             a2, m2 = feat(L2)
-            if abs(a1 - a2) < max_angle and np.linalg.norm(m1 - m2) < max_dist:
+            d = abs(a1 - a2)
+            if min(d, np.pi - d) < max_angle and np.linalg.norm(m1 - m2) < max_dist:
                 out.append((i, j))
     return out
