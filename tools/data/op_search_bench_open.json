@@ -1,0 +1,1449 @@
+{
+ "version": 1,
+ "about": "Everyday-language op search questions. Each answer is a list of op names; a hit is any of them.",
+ "questions": [
+  {
+   "id": 7,
+   "task": "circle_diam",
+   "lang": "hi",
+   "q": "वृत्त का व्यास मापना",
+   "gold": [
+    "fit_circle_geometric",
+    "fit_circle_xld",
+    "diameter_region",
+    "cv_hough_circles",
+    "hough_circle_trans",
+    "circle_fit_known_radius",
+    "add_metrology_object_circle_measure"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 8,
+   "task": "focus",
+   "lang": "ja",
+   "q": "ピントが合っているか調べたい",
+   "gold": [
+    "sk_blur_effect",
+    "mtf50",
+    "depth_from_focus",
+    "through_focus_mtf"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 9,
+   "task": "focus",
+   "lang": "ja",
+   "q": "写真がボケてるかどうか判定",
+   "gold": [
+    "sk_blur_effect",
+    "mtf50",
+    "depth_from_focus",
+    "through_focus_mtf"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 10,
+   "task": "focus",
+   "lang": "en",
+   "q": "check whether the image is in focus",
+   "gold": [
+    "sk_blur_effect",
+    "mtf50",
+    "depth_from_focus",
+    "through_focus_mtf"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 11,
+   "task": "focus",
+   "lang": "zh",
+   "q": "判断图片是否对焦",
+   "gold": [
+    "sk_blur_effect",
+    "mtf50",
+    "depth_from_focus",
+    "through_focus_mtf"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 14,
+   "task": "focus",
+   "lang": "tw",
+   "q": "檢查影像是否對焦",
+   "gold": [
+    "sk_blur_effect",
+    "mtf50",
+    "depth_from_focus",
+    "through_focus_mtf"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 16,
+   "task": "deblur",
+   "lang": "ja",
+   "q": "手ブレを直したい",
+   "gold": [
+    "iv_wiener_deconv_spatial",
+    "iv_unsharp_deblur",
+    "iv_motion_deblur",
+    "xsk2_wiener",
+    "xsp_wiener",
+    "unsharp",
+    "cv_sharpen",
+    "xpil_unsharp_mask",
+    "xsitk_laplacian_sharpen",
+    "xkor_unsharp"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 17,
+   "task": "deblur",
+   "lang": "en",
+   "q": "make a blurry photo sharper",
+   "gold": [
+    "iv_wiener_deconv_spatial",
+    "iv_unsharp_deblur",
+    "iv_motion_deblur",
+    "xsk2_wiener",
+    "xsp_wiener",
+    "unsharp",
+    "cv_sharpen",
+    "xpil_unsharp_mask",
+    "xsitk_laplacian_sharpen",
+    "xkor_unsharp"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 19,
+   "task": "deblur",
+   "lang": "ko",
+   "q": "흐릿한 사진을 선명하게",
+   "gold": [
+    "iv_wiener_deconv_spatial",
+    "iv_unsharp_deblur",
+    "iv_motion_deblur",
+    "xsk2_wiener",
+    "xsp_wiener",
+    "unsharp",
+    "cv_sharpen",
+    "xpil_unsharp_mask",
+    "xsitk_laplacian_sharpen",
+    "xkor_unsharp"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 25,
+   "task": "motion",
+   "lang": "zh",
+   "q": "从视频中分析运动",
+   "gold": [
+    "estimate_flow",
+    "optical_flow_magnitude_stream",
+    "flow_magnitude",
+    "flow_speed"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 29,
+   "task": "lens_opt",
+   "lang": "ja",
+   "q": "レンズの最適化",
+   "gold": [
+    "optimize_lens",
+    "optimize_lens_operands"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 30,
+   "task": "lens_opt",
+   "lang": "ja",
+   "q": "非球面レンズを設計したい",
+   "gold": [
+    "optimize_lens",
+    "optimize_lens_operands"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 31,
+   "task": "lens_opt",
+   "lang": "en",
+   "q": "optimize a lens design",
+   "gold": [
+    "optimize_lens",
+    "optimize_lens_operands"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 33,
+   "task": "lens_opt",
+   "lang": "ko",
+   "q": "렌즈 설계를 최적화",
+   "gold": [
+    "optimize_lens",
+    "optimize_lens_operands"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 34,
+   "task": "lens_opt",
+   "lang": "de",
+   "q": "Linsendesign optimieren",
+   "gold": [
+    "optimize_lens",
+    "optimize_lens_operands"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 35,
+   "task": "color_seg",
+   "lang": "ja",
+   "q": "色で分けたい",
+   "gold": [
+    "color_rule_mask",
+    "classify_image_class_lut",
+    "sg_kmeans_intensity",
+    "trans_from_rgb",
+    "hue_saturation"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 38,
+   "task": "color_seg",
+   "lang": "zh",
+   "q": "按颜色分割图像",
+   "gold": [
+    "color_rule_mask",
+    "classify_image_class_lut",
+    "sg_kmeans_intensity",
+    "trans_from_rgb",
+    "hue_saturation"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 39,
+   "task": "color_seg",
+   "lang": "ko",
+   "q": "색으로 영역 나누기",
+   "gold": [
+    "color_rule_mask",
+    "classify_image_class_lut",
+    "sg_kmeans_intensity",
+    "trans_from_rgb",
+    "hue_saturation"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 41,
+   "task": "color_seg",
+   "lang": "hi",
+   "q": "रंग के आधार पर हिस्से अलग करना",
+   "gold": [
+    "color_rule_mask",
+    "classify_image_class_lut",
+    "sg_kmeans_intensity",
+    "trans_from_rgb",
+    "hue_saturation"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 42,
+   "task": "wavelet_denoise",
+   "lang": "ja",
+   "q": "ウェーブレットでノイズを消したい",
+   "gold": [
+    "sk_wavelet",
+    "wavelet_filters",
+    "xwt_firm_denoise"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 43,
+   "task": "wavelet_denoise",
+   "lang": "ja",
+   "q": "ウェーブレット変換で雑音除去",
+   "gold": [
+    "sk_wavelet",
+    "wavelet_filters",
+    "xwt_firm_denoise"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 44,
+   "task": "wavelet_denoise",
+   "lang": "en",
+   "q": "wavelet denoising",
+   "gold": [
+    "sk_wavelet",
+    "wavelet_filters",
+    "xwt_firm_denoise"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 51,
+   "task": "defect",
+   "lang": "zh",
+   "q": "检测表面划痕",
+   "gold": [
+    "surface_defect",
+    "defect_contrast",
+    "dyn_threshold",
+    "anomaly_pixel_auroc"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 53,
+   "task": "defect",
+   "lang": "de",
+   "q": "Kratzer auf der Oberfläche finden",
+   "gold": [
+    "surface_defect",
+    "defect_contrast",
+    "dyn_threshold",
+    "anomaly_pixel_auroc"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 55,
+   "task": "count",
+   "lang": "ja",
+   "q": "部品の数を数えたい",
+   "gold": [
+    "blob_count",
+    "count_obj",
+    "blob_count_interval",
+    "cv_cc_count",
+    "blob_label"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 60,
+   "task": "count",
+   "lang": "de",
+   "q": "Teile im Bild zählen",
+   "gold": [
+    "blob_count",
+    "count_obj",
+    "blob_count_interval",
+    "cv_cc_count",
+    "blob_label"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 61,
+   "task": "count",
+   "lang": "hi",
+   "q": "तस्वीर में पुर्ज़े गिनना",
+   "gold": [
+    "blob_count",
+    "count_obj",
+    "blob_count_interval",
+    "cv_cc_count",
+    "blob_label"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 68,
+   "task": "rotate",
+   "lang": "ja",
+   "q": "画像を回転したい",
+   "gold": [
+    "rotate_image",
+    "rotate_img"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 70,
+   "task": "rotate",
+   "lang": "en",
+   "q": "rotate the image",
+   "gold": [
+    "rotate_image",
+    "rotate_img"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 71,
+   "task": "rotate",
+   "lang": "zh",
+   "q": "旋转图像",
+   "gold": [
+    "rotate_image",
+    "rotate_img"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 72,
+   "task": "rotate",
+   "lang": "ko",
+   "q": "이미지 회전",
+   "gold": [
+    "rotate_image",
+    "rotate_img"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 73,
+   "task": "rotate",
+   "lang": "de",
+   "q": "Bild drehen",
+   "gold": [
+    "rotate_image",
+    "rotate_img"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 75,
+   "task": "shading",
+   "lang": "ja",
+   "q": "明るさのムラを直したい",
+   "gold": [
+    "flat_field_correct",
+    "background_flatten",
+    "lens_shading_correct",
+    "background_subtraction_window"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 77,
+   "task": "shading",
+   "lang": "en",
+   "q": "fix uneven lighting",
+   "gold": [
+    "flat_field_correct",
+    "background_flatten",
+    "lens_shading_correct",
+    "background_subtraction_window"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 79,
+   "task": "shading",
+   "lang": "ko",
+   "q": "밝기 얼룩 보정",
+   "gold": [
+    "flat_field_correct",
+    "background_flatten",
+    "lens_shading_correct",
+    "background_subtraction_window"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 80,
+   "task": "shading",
+   "lang": "de",
+   "q": "ungleichmäßige Beleuchtung korrigieren",
+   "gold": [
+    "flat_field_correct",
+    "background_flatten",
+    "lens_shading_correct",
+    "background_subtraction_window"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 83,
+   "task": "barcode",
+   "lang": "ja",
+   "q": "バーコードを読みたい",
+   "gold": [
+    "decode_barcode",
+    "read_barcode1d",
+    "decode_barcode_profile",
+    "barcode_scan_profiles"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 84,
+   "task": "barcode",
+   "lang": "en",
+   "q": "read a barcode",
+   "gold": [
+    "decode_barcode",
+    "read_barcode1d",
+    "decode_barcode_profile",
+    "barcode_scan_profiles"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 86,
+   "task": "barcode",
+   "lang": "ko",
+   "q": "바코드 읽기",
+   "gold": [
+    "decode_barcode",
+    "read_barcode1d",
+    "decode_barcode_profile",
+    "barcode_scan_profiles"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 87,
+   "task": "barcode",
+   "lang": "de",
+   "q": "Strichcode lesen",
+   "gold": [
+    "decode_barcode",
+    "read_barcode1d",
+    "decode_barcode_profile",
+    "barcode_scan_profiles"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 88,
+   "task": "qr",
+   "lang": "ja",
+   "q": "QRコードを読む",
+   "gold": [
+    "qr_read",
+    "qr_locate",
+    "qr_decode_modules"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 89,
+   "task": "qr",
+   "lang": "ja",
+   "q": "QRを読み取りたい",
+   "gold": [
+    "qr_read",
+    "qr_locate",
+    "qr_decode_modules"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 92,
+   "task": "qr",
+   "lang": "ko",
+   "q": "QR 코드 읽기",
+   "gold": [
+    "qr_read",
+    "qr_locate",
+    "qr_decode_modules"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 94,
+   "task": "qr",
+   "lang": "tw",
+   "q": "讀取 QR 碼",
+   "gold": [
+    "qr_read",
+    "qr_locate",
+    "qr_decode_modules"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 95,
+   "task": "plane3d",
+   "lang": "ja",
+   "q": "3Dの点群から平面を見つけたい",
+   "gold": [
+    "fit_plane3",
+    "fit_plane_3d",
+    "hough_plane_3d",
+    "ground_plane"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 97,
+   "task": "plane3d",
+   "lang": "en",
+   "q": "find a plane in a 3D point cloud",
+   "gold": [
+    "fit_plane3",
+    "fit_plane_3d",
+    "hough_plane_3d",
+    "ground_plane"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 99,
+   "task": "plane3d",
+   "lang": "ko",
+   "q": "점군에서 평면 찾기",
+   "gold": [
+    "fit_plane3",
+    "fit_plane_3d",
+    "hough_plane_3d",
+    "ground_plane"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 100,
+   "task": "plane3d",
+   "lang": "de",
+   "q": "Ebene in einer Punktwolke finden",
+   "gold": [
+    "fit_plane3",
+    "fit_plane_3d",
+    "hough_plane_3d",
+    "ground_plane"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 102,
+   "task": "noise",
+   "lang": "ja",
+   "q": "ノイズを減らしたい",
+   "gold": [
+    "median_image",
+    "bilateral_filter",
+    "gauss_filter",
+    "smooth_image",
+    "mean_image",
+    "cv_median",
+    "bilateral",
+    "macro_denoise",
+    "xcv3_denoise_tvl1",
+    "xsp_dct_denoise"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 104,
+   "task": "noise",
+   "lang": "en",
+   "q": "reduce noise in a photo",
+   "gold": [
+    "median_image",
+    "bilateral_filter",
+    "gauss_filter",
+    "smooth_image",
+    "mean_image",
+    "cv_median",
+    "bilateral",
+    "macro_denoise",
+    "xcv3_denoise_tvl1",
+    "xsp_dct_denoise"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 105,
+   "task": "noise",
+   "lang": "zh",
+   "q": "去除图像噪声",
+   "gold": [
+    "median_image",
+    "bilateral_filter",
+    "gauss_filter",
+    "smooth_image",
+    "mean_image",
+    "cv_median",
+    "bilateral",
+    "macro_denoise",
+    "xcv3_denoise_tvl1",
+    "xsp_dct_denoise"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 106,
+   "task": "noise",
+   "lang": "ko",
+   "q": "사진의 잡음 줄이기",
+   "gold": [
+    "median_image",
+    "bilateral_filter",
+    "gauss_filter",
+    "smooth_image",
+    "mean_image",
+    "cv_median",
+    "bilateral",
+    "macro_denoise",
+    "xcv3_denoise_tvl1",
+    "xsp_dct_denoise"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 108,
+   "task": "noise",
+   "lang": "tw",
+   "q": "去除影像雜訊",
+   "gold": [
+    "median_image",
+    "bilateral_filter",
+    "gauss_filter",
+    "smooth_image",
+    "mean_image",
+    "cv_median",
+    "bilateral",
+    "macro_denoise",
+    "xcv3_denoise_tvl1",
+    "xsp_dct_denoise"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 111,
+   "task": "edges",
+   "lang": "en",
+   "q": "detect edges",
+   "gold": [
+    "edges_image",
+    "canny",
+    "cv_canny",
+    "sk_canny",
+    "edges_sub_pix",
+    "xkor_canny"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 112,
+   "task": "edges",
+   "lang": "zh",
+   "q": "边缘检测",
+   "gold": [
+    "edges_image",
+    "canny",
+    "cv_canny",
+    "sk_canny",
+    "edges_sub_pix",
+    "xkor_canny"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 113,
+   "task": "edges",
+   "lang": "ko",
+   "q": "가장자리 검출",
+   "gold": [
+    "edges_image",
+    "canny",
+    "cv_canny",
+    "sk_canny",
+    "edges_sub_pix",
+    "xkor_canny"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 115,
+   "task": "edges",
+   "lang": "hi",
+   "q": "किनारे पहचानना",
+   "gold": [
+    "edges_image",
+    "canny",
+    "cv_canny",
+    "sk_canny",
+    "edges_sub_pix",
+    "xkor_canny"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 117,
+   "task": "binarize",
+   "lang": "ja",
+   "q": "明るい所だけ選ぶ",
+   "gold": [
+    "auto_threshold",
+    "binary_threshold",
+    "local_threshold",
+    "threshold",
+    "bin_threshold",
+    "fast_threshold",
+    "dyn_threshold"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 119,
+   "task": "binarize",
+   "lang": "zh",
+   "q": "图像二值化",
+   "gold": [
+    "auto_threshold",
+    "binary_threshold",
+    "local_threshold",
+    "threshold",
+    "bin_threshold",
+    "fast_threshold",
+    "dyn_threshold"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 122,
+   "task": "template",
+   "lang": "ja",
+   "q": "同じ形を画像の中から探したい",
+   "gold": [
+    "create_ncc_model",
+    "find_ncc_models",
+    "ncc_locate",
+    "match_points_ncc"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 129,
+   "task": "equalize",
+   "lang": "ja",
+   "q": "コントラストを上げたい",
+   "gold": [
+    "equalize",
+    "histogram_match",
+    "xsk3_rank_equalize"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 130,
+   "task": "equalize",
+   "lang": "ja",
+   "q": "暗い写真を見やすくする",
+   "gold": [
+    "equalize",
+    "histogram_match",
+    "xsk3_rank_equalize"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 131,
+   "task": "equalize",
+   "lang": "en",
+   "q": "improve the contrast of a dark image",
+   "gold": [
+    "equalize",
+    "histogram_match",
+    "xsk3_rank_equalize"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 133,
+   "task": "equalize",
+   "lang": "ko",
+   "q": "대비를 높이기",
+   "gold": [
+    "equalize",
+    "histogram_match",
+    "xsk3_rank_equalize"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 134,
+   "task": "equalize",
+   "lang": "de",
+   "q": "Kontrast verbessern",
+   "gold": [
+    "equalize",
+    "histogram_match",
+    "xsk3_rank_equalize"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 135,
+   "task": "skeleton",
+   "lang": "ja",
+   "q": "線の中心だけ残したい",
+   "gold": [
+    "skeleton",
+    "morph_skeleton",
+    "sk_skeleton"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 137,
+   "task": "skeleton",
+   "lang": "en",
+   "q": "thin shapes to one pixel wide lines",
+   "gold": [
+    "skeleton",
+    "morph_skeleton",
+    "sk_skeleton"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 139,
+   "task": "skeleton",
+   "lang": "ko",
+   "q": "골격화",
+   "gold": [
+    "skeleton",
+    "morph_skeleton",
+    "sk_skeleton"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 141,
+   "task": "resize",
+   "lang": "ja",
+   "q": "画像を半分の大きさにしたい",
+   "gold": [
+    "zoom_image_factor",
+    "zoom_image_size",
+    "scale_image"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 142,
+   "task": "resize",
+   "lang": "ja",
+   "q": "拡大縮小",
+   "gold": [
+    "zoom_image_factor",
+    "zoom_image_size",
+    "scale_image"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 143,
+   "task": "resize",
+   "lang": "en",
+   "q": "resize the image",
+   "gold": [
+    "zoom_image_factor",
+    "zoom_image_size",
+    "scale_image"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 145,
+   "task": "resize",
+   "lang": "ko",
+   "q": "이미지 크기 조절",
+   "gold": [
+    "zoom_image_factor",
+    "zoom_image_size",
+    "scale_image"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 152,
+   "task": "fft",
+   "lang": "ko",
+   "q": "푸리에 변환",
+   "gold": [
+    "fft_image",
+    "fft_generic",
+    "fft_image_inv"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 157,
+   "task": "lines",
+   "lang": "zh",
+   "q": "检测直线",
+   "gold": [
+    "cv_hough_lines",
+    "hough_line_trans",
+    "fit_line_contours"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 159,
+   "task": "lines",
+   "lang": "de",
+   "q": "gerade Linien erkennen",
+   "gold": [
+    "cv_hough_lines",
+    "hough_line_trans",
+    "fit_line_contours"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 161,
+   "task": "calib",
+   "lang": "ja",
+   "q": "カメラを校正したい",
+   "gold": [
+    "camera_calibration",
+    "camera_calibration_lm",
+    "stereo_calibration_lm"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 162,
+   "task": "calib",
+   "lang": "ja",
+   "q": "カメラのキャリブレーション",
+   "gold": [
+    "camera_calibration",
+    "camera_calibration_lm",
+    "stereo_calibration_lm"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 163,
+   "task": "calib",
+   "lang": "en",
+   "q": "calibrate the camera with a checkerboard",
+   "gold": [
+    "camera_calibration",
+    "camera_calibration_lm",
+    "stereo_calibration_lm"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 168,
+   "task": "stereo_depth",
+   "lang": "ja",
+   "q": "ステレオで距離を出したい",
+   "gold": [
+    "binocular_disparity_ms",
+    "reconstruct_surface_stereo",
+    "hx_disparity_to_xyz"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 177,
+   "task": "register3d",
+   "lang": "ko",
+   "q": "두 점군 정합",
+   "gold": [
+    "icp_point2plane"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 179,
+   "task": "area",
+   "lang": "ja",
+   "q": "面積を測りたい",
+   "gold": [
+    "area_center",
+    "area_center_gray",
+    "area_center_xld"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 181,
+   "task": "area",
+   "lang": "en",
+   "q": "measure the area of a region",
+   "gold": [
+    "area_center",
+    "area_center_gray",
+    "area_center_xld"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 182,
+   "task": "area",
+   "lang": "zh",
+   "q": "计算区域面积",
+   "gold": [
+    "area_center",
+    "area_center_gray",
+    "area_center_xld"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 183,
+   "task": "area",
+   "lang": "ko",
+   "q": "면적 측정",
+   "gold": [
+    "area_center",
+    "area_center_gray",
+    "area_center_xld"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 184,
+   "task": "area",
+   "lang": "de",
+   "q": "Fläche einer Region messen",
+   "gold": [
+    "area_center",
+    "area_center_gray",
+    "area_center_xld"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 185,
+   "task": "area",
+   "lang": "hi",
+   "q": "क्षेत्र का क्षेत्रफल मापना",
+   "gold": [
+    "area_center",
+    "area_center_gray",
+    "area_center_xld"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 186,
+   "task": "fill_holes",
+   "lang": "ja",
+   "q": "穴を埋めたい",
+   "gold": [
+    "fill_up",
+    "fill_holes",
+    "fill_up_shape"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 189,
+   "task": "fill_holes",
+   "lang": "zh",
+   "q": "填充孔洞",
+   "gold": [
+    "fill_up",
+    "fill_holes",
+    "fill_up_shape"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 191,
+   "task": "fill_holes",
+   "lang": "de",
+   "q": "Löcher in einer Maske füllen",
+   "gold": [
+    "fill_up",
+    "fill_holes",
+    "fill_up_shape"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 192,
+   "task": "small_obj",
+   "lang": "ja",
+   "q": "小さいゴミを消したい",
+   "gold": [
+    "remove_small",
+    "select_shape",
+    "select_shape_std"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 194,
+   "task": "small_obj",
+   "lang": "en",
+   "q": "remove small specks",
+   "gold": [
+    "remove_small",
+    "select_shape",
+    "select_shape_std"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 195,
+   "task": "small_obj",
+   "lang": "zh",
+   "q": "去除小的杂点",
+   "gold": [
+    "remove_small",
+    "select_shape",
+    "select_shape_std"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 198,
+   "task": "small_obj",
+   "lang": "tw",
+   "q": "去除小雜點",
+   "gold": [
+    "remove_small",
+    "select_shape",
+    "select_shape_std"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 200,
+   "task": "crop",
+   "lang": "ja",
+   "q": "画像をトリミング",
+   "gold": [
+    "it_crop_part",
+    "it_crop_rectangle1",
+    "crop_rectangle2",
+    "it_crop_domain"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 201,
+   "task": "crop",
+   "lang": "en",
+   "q": "crop part of the image",
+   "gold": [
+    "it_crop_part",
+    "it_crop_rectangle1",
+    "crop_rectangle2",
+    "it_crop_domain"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 202,
+   "task": "crop",
+   "lang": "zh",
+   "q": "裁剪图像",
+   "gold": [
+    "it_crop_part",
+    "it_crop_rectangle1",
+    "crop_rectangle2",
+    "it_crop_domain"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 206,
+   "task": "gray",
+   "lang": "ja",
+   "q": "白黒写真にする",
+   "gold": [
+    "rgb1_to_gray",
+    "trans_from_rgb",
+    "it_convert_image_type"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 208,
+   "task": "gray",
+   "lang": "zh",
+   "q": "彩色转灰度",
+   "gold": [
+    "rgb1_to_gray",
+    "trans_from_rgb",
+    "it_convert_image_type"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 210,
+   "task": "gray",
+   "lang": "de",
+   "q": "Farbbild in Graustufen umwandeln",
+   "gold": [
+    "rgb1_to_gray",
+    "trans_from_rgb",
+    "it_convert_image_type"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 212,
+   "task": "edge_pos",
+   "lang": "ja",
+   "q": "端の位置を正確に測りたい",
+   "gold": [
+    "measure_pos",
+    "measure_pairs",
+    "m1_measure_pos",
+    "m1_measure_pairs",
+    "gen_measure_rectangle2"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 213,
+   "task": "edge_pos",
+   "lang": "ja",
+   "q": "2つの縁の間の幅を測る",
+   "gold": [
+    "measure_pos",
+    "measure_pairs",
+    "m1_measure_pos",
+    "m1_measure_pairs",
+    "gen_measure_rectangle2"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 216,
+   "task": "edge_pos",
+   "lang": "ko",
+   "q": "두 모서리 사이 폭 측정",
+   "gold": [
+    "measure_pos",
+    "measure_pairs",
+    "m1_measure_pos",
+    "m1_measure_pairs",
+    "gen_measure_rectangle2"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 219,
+   "task": "invert",
+   "lang": "ja",
+   "q": "ネガにする",
+   "gold": [
+    "invert_image",
+    "invert"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 220,
+   "task": "invert",
+   "lang": "en",
+   "q": "invert the image",
+   "gold": [
+    "invert_image",
+    "invert"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 222,
+   "task": "invert",
+   "lang": "ko",
+   "q": "이미지 반전",
+   "gold": [
+    "invert_image",
+    "invert"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 226,
+   "task": "gamma",
+   "lang": "en",
+   "q": "apply gamma correction",
+   "gold": [
+    "gamma_image",
+    "gamma"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 228,
+   "task": "gamma",
+   "lang": "ko",
+   "q": "감마 보정",
+   "gold": [
+    "gamma_image",
+    "gamma"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 231,
+   "task": "separate_touching",
+   "lang": "ja",
+   "q": "接触している物体を分離",
+   "gold": [
+    "watersheds",
+    "watersheds_marker",
+    "sg_watershed_gradient",
+    "hierarchical_watershed"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 232,
+   "task": "separate_touching",
+   "lang": "en",
+   "q": "split touching objects",
+   "gold": [
+    "watersheds",
+    "watersheds_marker",
+    "sg_watershed_gradient",
+    "hierarchical_watershed"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 233,
+   "task": "separate_touching",
+   "lang": "zh",
+   "q": "分开粘连的颗粒",
+   "gold": [
+    "watersheds",
+    "watersheds_marker",
+    "sg_watershed_gradient",
+    "hierarchical_watershed"
+   ],
+   "set": "open"
+  },
+  {
+   "id": 236,
+   "task": "separate_touching",
+   "lang": "tw",
+   "q": "分開黏在一起的顆粒",
+   "gold": [
+    "watersheds",
+    "watersheds_marker",
+    "sg_watershed_gradient",
+    "hierarchical_watershed"
+   ],
+   "set": "open"
+  }
+ ]
+}
