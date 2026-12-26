@@ -38,12 +38,12 @@ def gen_image3_extern(data, width, height):
 
 
 def paint_xld(image, contour, value=1.0):
-    """XLD 輪郭を画像へ描画(paint_xld)。"""
+    """XLD 輪郭を画像へ描画(paint_xld)。画像の外の点は描かない。"""
     out = _img(image).copy(); H, W = out.shape
     for a in contour["cs"]:
-        rr = np.clip(a[:, 0].round().astype(int), 0, H - 1)
-        cc = np.clip(a[:, 1].round().astype(int), 0, W - 1)
-        out[rr, cc] = value
+        r, c = a[:, 0].round(), a[:, 1].round()
+        inside = (r >= 0) & (r < H) & (c >= 0) & (c < W)
+        out[r[inside].astype(int), c[inside].astype(int)] = value
     return out
 
 

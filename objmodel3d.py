@@ -400,13 +400,17 @@ def trans_pose_shape_model_3d(points, pose):
 
 
 def project_shape_model_3d(points, cam_par, pose=None, shape=(256, 256)):
-    """3D モデルをカメラへ投影しエッジ画像を生成(project_shape_model_3d)。"""
+    """3D モデルをカメラへ投影しエッジ画像を生成(project_shape_model_3d)。
+
+    画像の外に写る点と、カメラの後ろ(z <= 0)の点は描かない。``projected`` には全点の (row, col) が入る。
+    """
     from calib import project_3d_point
     px = project_3d_point(points, cam_par, pose)
     H, W = shape; img = np.zeros((H, W))
-    rr = np.clip(px[:, 0].round().astype(int), 0, H - 1)
-    cc = np.clip(px[:, 1].round().astype(int), 0, W - 1)
-    img[rr, cc] = 1.0
+    z = _pts(points)[:, 2] if pose is None else rigid_trans_object_model_3d(points, pose)[:, 2]
+    r, c = px[:, 0].round(), px[:, 1].round()
+    seen = (z > 0) & (r >= 0) & (r < H) & (c >= 0) & (c < W)
+    img[r[seen].astype(int), c[seen].astype(int)] = 1.0
     return {"image": img, "projected": px}
 
 
@@ -440,8 +444,13 @@ def render_object_model_3d(points, cam_par, pose=None, shape=(256, 256), point_s
     px = project_3d_point(p, cam_par, pose)
     H, W = shape; img = np.zeros((H, W)); zbuf = np.full((H, W), np.inf)
     z = cam[:, 2]
-    zn = (z - z.min()) / (np.ptp(z) + 1e-9)
+    front = z[z > 0]                                         # 見えない点は明暗の範囲にも入れない
+    if len(front) == 0:
+        return img
+    zn = (z - front.min()) / (np.ptp(front) + 1e-9)
     for (row, col), depth, shade in zip(px, z, 1 - zn):
+        if not depth > 0:                                # カメラの後ろの点は写らない
+            continue
         r = int(round(row)); cc = int(round(col))
         for dr in range(-point_size, point_size + 1):
             for dc in range(-point_size, point_size + 1):
