@@ -243,7 +243,7 @@ def _run(a) -> int:
         total = "%d kept, %d dropped" % (len(found["labels"]), len(found["dropped"]))
     else:
         found = None
-        table = object_table(labels, image=picture, features=features or "basic circularity elongation angle_deg", spacing=a.spacing, only=only, sort=a.sort)
+        table = object_table(labels, image=picture, features=features or "basic circularity elongation orientation_deg", spacing=a.spacing, only=only, sort=a.sort)
         kept = labels if only is None else np.where(np.isin(labels, table["label"]), labels, 0)
         total = "%d region%s" % (table["n"], "" if table["n"] == 1 else "s")
         notes += table["notes"]

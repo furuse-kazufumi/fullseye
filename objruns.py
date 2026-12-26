@@ -290,6 +290,16 @@ class RegionRuns:
         rim = np.add.reduceat(np.gcd(np.abs(nr - r), np.abs(nc - c)), first)
         return np.where(twice == 0, self.area, (twice + rim) / 2.0 + 1)
 
+    @cached_property
+    def hull_area(self) -> np.ndarray:
+        """Area of the convex hull of the pixel squares: that of the pixel centres, grown by half a pixel to each side."""
+        r, c, first, count = self.hull
+        if not self.n:
+            return np.zeros(0)
+        nr, nc = r[_next(first, count)], c[_next(first, count)]
+        b = self.box
+        return np.abs(np.add.reduceat(r * nc - nr * c, first)) / 2.0 + (b["x1"] - b["x0"]) + (b["y1"] - b["y0"]) - 1
+
     def corner_pairs(self):
         """All pairs of hull corners of each region in portions: ``regions, i, j, first pair of each i``."""
         r, _, first, count = self.hull

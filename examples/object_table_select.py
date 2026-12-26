@@ -23,7 +23,7 @@ def main(argv=None):
     labels = fs.ledger.blob_label(fs.run_pipeline(photo, ["otsu", "fill_holes"]) > 0.5)
 
     # One row per part. A speck of a few pixels has no roundness: its value is missing, and the table says why.
-    table = fs.object_table(labels, image=photo, features="area circularity angle_deg mean_gray", sort="-area")
+    table = fs.object_table(labels, image=photo, features="area circularity orientation_deg mean_gray", sort="-area")
     print("%d parts; no circularity for %d of them: %s" % (
         table["n"], np.isnan(table["circularity"]).sum(), table["missing"]["circularity"][0]["reason"]))
 

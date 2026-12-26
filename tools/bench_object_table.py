@@ -55,14 +55,14 @@ def main(argv=None) -> int:
     cv2.setNumThreads(1)
     same = ("area", "centroid", "bbox", "perimeter", "eccentricity", "major_axis_length", "minor_axis_length", "orientation", "solidity",
             "euler_number")
-    ours = "area row col bbox_r0 bbox_c0 bbox_r1 bbox_c1 perimeter eccentricity major minor angle solidity euler_number"
+    ours = "area row col row_min col_min row_max col_max perimeter eccentricity major minor orientation_deg solidity euler_number"
     print("| regions | picture | OpenCV: area, box, centre (labels it too) | ours: the same | scikit-image: 10 properties | ours: the same |\n"
           "|---|---|---|---|---|---|")
     for count in (100, 10000, 100000):
         lab, _ = grains(count)
         mask = (lab > 0).astype(np.uint8)
         one = best(lambda: cv2.connectedComponentsWithStats(mask, connectivity=4))
-        two = best(lambda: object_table(lab, features="area row col bbox_r0 bbox_c0 bbox_r1 bbox_c1"))
+        two = best(lambda: object_table(lab, features="area row col row_min col_min row_max col_max"))
         three = best(lambda: regionprops_table(lab, properties=same), 1)
         four = best(lambda: object_table(lab, features=ours))
         print("| %d | %d x %d | %.4f s | %.4f s | %.2f s | %.3f s |" % (lab.max(), *lab.shape, one, two, three, four))

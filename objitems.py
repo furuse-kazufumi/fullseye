@@ -42,10 +42,10 @@ _SPEC = """
 area|basic|{L}^2|> 0|1|area||
 row|basic|px|>= 0|1|row|p|
 col|basic|px|>= 0|1|column|p|
-bbox_r0|basic|px|>= 0|1|row1|p|
-bbox_c0|basic|px|>= 0|1|column1|p|
-bbox_r1|basic|px|> 0|1||p|
-bbox_c1|basic|px|> 0|1||p|
+row_min|basic|px|>= 0|1|row1|p|
+col_min|basic|px|>= 0|1|column1|p|
+row_max|basic|px|>= 0|1|row2|p|
+col_max|basic|px|>= 0|1|column2|p|
 width|basic|{L}|> 0|1|width||
 height|basic|{L}|> 0|1|height||
 touches_border|basic|yes/no||1||p|
@@ -54,12 +54,12 @@ volume|basic|{L}^3|> 0|1|||
 z|basic|voxel|>= 0|1||p|
 y|basic|voxel|>= 0|1||p|
 x|basic|voxel|>= 0|1||p|
-bbox_z0|basic|voxel|>= 0|1||p|
-bbox_z1|basic|voxel|> 0|1||p|
-bbox_y0|basic|voxel|>= 0|1||p|
-bbox_y1|basic|voxel|> 0|1||p|
-bbox_x0|basic|voxel|>= 0|1||p|
-bbox_x1|basic|voxel|> 0|1||p|
+z_min|basic|voxel|>= 0|1||p|
+z_max|basic|voxel|>= 0|1||p|
+y_min|basic|voxel|>= 0|1||p|
+y_max|basic|voxel|>= 0|1||p|
+x_min|basic|voxel|>= 0|1||p|
+x_max|basic|voxel|>= 0|1||p|
 size_z|basic|{L}|> 0|1|||
 size_y|basic|{L}|> 0|1|||
 size_x|basic|{L}|> 0|1|||
@@ -69,6 +69,7 @@ circularity_farthest|shape|-|0 .. 1|9|circularity||
 contlength|shape|{L}|>= 0|3|contlength||
 compactness|shape|-|>= 1|9|compactness||
 solidity|shape|-|0 .. 1|3|convexity||
+convexity|shape|-|0 .. 1|3|||
 extent|shape|-|0 .. 1|3|||
 ratio|shape|-|> 0|3|ratio||
 rectangularity|shape|-|0 .. 1|9|||
@@ -81,8 +82,8 @@ major|shape|{L}|> 0|3|||
 minor|shape|{L}|> 0|3|||
 elongation|shape|-|>= 1|3||| LINE
 eccentricity|shape|-|0 .. 1|3|||
-angle_deg|shape|deg|-90 .. 90|3||p180| EVEN
-angle|shape|rad|-pi/2 .. pi/2|3||pnP| EVEN
+orientation_deg|shape|deg|-90 .. 90|3||p180| EVEN
+direction_deg|shape|deg|-180 .. 180|3||p3|both ends are equally far from the centre, or the region has no axis
 ra|shape|{L}|>= 0|3|ra|n|
 rb|shape|{L}|>= 0|3|rb|n|
 phi|shape|rad|-pi/2 .. pi/2|3|phi|pnP| EVEN
@@ -173,6 +174,7 @@ deviation_gray|gray|grey value|>= 0|2|deviation||the picture has no number there
 min_gray|gray|grey value||1|min||the picture has no number there
 max_gray|gray|grey value||1|max||the picture has no number there
 sum_gray|gray|grey value||1|area||the picture has no number there
+contrast_gray|gray|grey value||1|||no free pixel around it, or the picture has no number there
 p05_gray|gray|grey value||20|||the picture has no number there
 p25_gray|gray|grey value||4|||the picture has no number there
 median_gray|gray|grey value||1|median||the picture has no number there
@@ -234,10 +236,10 @@ _TEXT = """
 area|number of pixels times the area of one|画素の数 × 画素 1 個の面積|像素数乘以单个像素的面积|像素數乘以單一像素的面積|화소 수에 화소 하나의 넓이를 곱한 값|Zahl der Pixel mal Fläche eines Pixels|पिक्सेल की संख्या गुणा एक पिक्सेल का क्षेत्रफल
 row|mean row of the pixels|画素の行の平均(重心)|像素行坐标的平均值(重心)|像素列座標的平均值(重心)|화소 행 좌표의 평균(무게중심)|mittlere Zeile der Pixel (Schwerpunkt)|पिक्सेल की पंक्तियों का औसत (केंद्रक)
 col|mean column of the pixels|画素の列の平均(重心)|像素列坐标的平均值(重心)|像素行座標的平均值(重心)|화소 열 좌표의 평균(무게중심)|mittlere Spalte der Pixel (Schwerpunkt)|पिक्सेल के स्तंभों का औसत (केंद्रक)
-bbox_r0|first row|最初の行|第一行|第一列|첫 행|erste Zeile|पहली पंक्ति
-bbox_c0|first column|最初の列|第一列|第一行|첫 열|erste Spalte|पहला स्तंभ
-bbox_r1|row after the last one (HALCON's row2 is this minus 1)|最後の行の次(HALCON の row2 はこれより 1 小さい)|最后一行的下一行(HALCON 的 row2 比它小 1)|最後一列的下一列(HALCON 的 row2 比它小 1)|마지막 행의 다음 행(HALCON의 row2는 이보다 1 작음)|Zeile nach der letzten (HALCONs row2 ist um 1 kleiner)|अंतिम पंक्ति के बाद की पंक्ति (HALCON का row2 इससे 1 कम है)
-bbox_c1|column after the last one (HALCON's column2 is this minus 1)|最後の列の次(HALCON の column2 はこれより 1 小さい)|最后一列的下一列(HALCON 的 column2 比它小 1)|最後一行的下一行(HALCON 的 column2 比它小 1)|마지막 열의 다음 열(HALCON의 column2는 이보다 1 작음)|Spalte nach der letzten (HALCONs column2 ist um 1 kleiner)|अंतिम स्तंभ के बाद का स्तंभ (HALCON का column2 इससे 1 कम है)
+row_min|first row|最初の行|第一行|第一列|첫 행|erste Zeile|पहली पंक्ति
+col_min|first column|最初の列|第一列|第一行|첫 열|erste Spalte|पहला स्तंभ
+row_max|last row|最後の行|最后一行|最後一列|마지막 행|letzte Zeile|अंतिम पंक्ति
+col_max|last column|最後の列|最后一列|最後一行|마지막 열|letzte Spalte|अंतिम स्तंभ
 width|columns from the first to the last|最初の列から最後の列までの幅|从第一列到最后一列的宽度|從第一行到最後一行的寬度|첫 열에서 마지막 열까지의 너비|Breite von der ersten bis zur letzten Spalte|पहले से अंतिम स्तंभ तक की चौड़ाई
 height|rows from the first to the last|最初の行から最後の行までの高さ|从第一行到最后一行的高度|從第一列到最後一列的高度|첫 행에서 마지막 행까지의 높이|Höhe von der ersten bis zur letzten Zeile|पहली से अंतिम पंक्ति तक की ऊँचाई
 touches_border|touches the edge of the picture, so it may be cut off|画像の端に触れる(切れているかもしれない)|接触图像边缘,可能被截断|接觸影像邊緣,可能被截斷|영상 가장자리에 닿음(잘렸을 수 있음)|berührt den Bildrand, kann also abgeschnitten sein|चित्र के किनारे को छूता है, इसलिए कटा हो सकता है
@@ -246,12 +248,12 @@ volume|number of voxels times the volume of one|ボクセルの数 × 1 個の�
 z|mean slice (first index)|断面の番号の平均(1 番目の添字)|切片序号的平均值(第一个下标)|切片序號的平均值(第一個索引)|단면 번호의 평균(첫째 첨자)|mittlere Schicht (erster Index)|परत का औसत (पहला सूचकांक)
 y|mean row (second index)|行の平均(2 番目の添字)|行的平均值(第二个下标)|列的平均值(第二個索引)|행의 평균(둘째 첨자)|mittlere Zeile (zweiter Index)|पंक्ति का औसत (दूसरा सूचकांक)
 x|mean column (third index)|列の平均(3 番目の添字)|列的平均值(第三个下标)|行的平均值(第三個索引)|열의 평균(셋째 첨자)|mittlere Spalte (dritter Index)|स्तंभ का औसत (तीसरा सूचकांक)
-bbox_z0|first slice|最初の断面|第一个切片|第一個切片|첫 단면|erste Schicht|पहली परत
-bbox_z1|slice after the last one|最後の断面の次|最后一个切片的下一个|最後一個切片的下一個|마지막 단면의 다음|Schicht nach der letzten|अंतिम परत के बाद की परत
-bbox_y0|first row|最初の行|第一行|第一列|첫 행|erste Zeile|पहली पंक्ति
-bbox_y1|row after the last one|最後の行の次|最后一行的下一行|最後一列的下一列|마지막 행의 다음|Zeile nach der letzten|अंतिम पंक्ति के बाद की पंक्ति
-bbox_x0|first column|最初の列|第一列|第一行|첫 열|erste Spalte|पहला स्तंभ
-bbox_x1|column after the last one|最後の列の次|最后一列的下一列|最後一行的下一行|마지막 열의 다음|Spalte nach der letzten|अंतिम स्तंभ के बाद का स्तंभ
+z_min|first slice|最初の断面|第一个切片|第一個切片|첫 단면|erste Schicht|पहली परत
+z_max|last slice|最後の断面|最后一个切片|最後一個切片|마지막 단면|letzte Schicht|अंतिम परत
+y_min|first row|最初の行|第一行|第一列|첫 행|erste Zeile|पहली पंक्ति
+y_max|last row|最後の行|最后一行|最後一列|마지막 행|letzte Zeile|अंतिम पंक्ति
+x_min|first column|最初の列|第一列|第一行|첫 열|erste Spalte|पहला स्तंभ
+x_max|last column|最後の列|最后一列|最後一行|마지막 열|letzte Spalte|अंतिम स्तंभ
 size_z|size of the box across the slices|箱の断面方向の大きさ|外接盒在切片方向的尺寸|外接盒在切片方向的尺寸|상자의 단면 방향 크기|Größe des Quaders quer zu den Schichten|परतों की दिशा में डिब्बे का आकार
 size_y|size of the box along the rows' index|箱の行方向の大きさ|外接盒在行方向的尺寸|外接盒在列方向的尺寸|상자의 행 방향 크기|Größe des Quaders in Zeilenrichtung (y)|पंक्ति दिशा (y) में डिब्बे का आकार
 size_x|size of the box along the columns' index|箱の列方向の大きさ|外接盒在列方向的尺寸|外接盒在行方向的尺寸|상자의 열 방향 크기|Größe des Quaders in Spaltenrichtung (x)|स्तंभ दिशा (x) में डिब्बे का आकार
@@ -261,6 +263,7 @@ circularity_farthest|area / (pi max^2), max = distance from the centre to the fa
 contlength|outer outline through the centres of the border pixels, steps of 1 and sqrt(2); no holes|縁の画素の中心を通る外側の輪郭の長さ。1 歩が 1 か √2。穴は数えない|经过边缘像素中心的外轮廓长度,步长为 1 或 √2,不计孔|經過邊緣像素中心的外輪廓長度,步長為 1 或 √2,不計孔|가장자리 화소 중심을 지나는 바깥 윤곽 길이, 한 걸음 1 또는 √2, 구멍 제외|äußerer Umriss durch die Mitten der Randpixel, Schritte 1 und √2; ohne Löcher|किनारे के पिक्सेल केंद्रों से जाती बाहरी रूपरेखा, कदम 1 या √2; छिद्र नहीं
 compactness|contlength^2 / (4 pi area), at least 1: 1 for a disc|contlength² ÷ (4π × 面積)、1 以上。円で 1|contlength² ÷ (4π × 面积),最小为 1;圆为 1|contlength² ÷ (4π × 面積),最小為 1;圓為 1|contlength² ÷ (4π × 넓이), 최소 1; 원은 1|contlength² / (4π Fläche), mindestens 1: Kreis 1|contlength² ÷ (4π × क्षेत्रफल), न्यूनतम 1; वृत्त के लिए 1
 solidity|area / area of the convex hull: 1 without dents and holes|面積 ÷ 凸包の面積。へこみも穴も無ければ 1|面积 ÷ 凸包面积;无凹陷和孔时为 1|面積 ÷ 凸包面積;無凹陷和孔時為 1|넓이 ÷ 볼록 껍질 넓이; 오목함과 구멍이 없으면 1|Fläche / Fläche der konvexen Hülle: 1 ohne Dellen und Löcher|क्षेत्रफल ÷ उत्तल आवरण का क्षेत्रफल; गड्ढे और छिद्र न हों तो 1
+convexity|area / area of the convex hull of the pixel squares; solidity counts the hull in pixels instead|面積 ÷ 画素の四角を囲む凸包の面積。solidity は凸包を画素の数で数える|面积 ÷ 像素方块凸包的面积;solidity 则按像素数计算凸包|面積 ÷ 像素方塊凸包的面積;solidity 則按像素數計算凸包|넓이 ÷ 픽셀 사각형들의 볼록 껍질 넓이; solidity는 껍질을 픽셀 수로 셈|Fläche / Fläche der konvexen Hülle der Pixelquadrate; solidity zählt die Hülle in Pixeln|क्षेत्रफल ÷ पिक्सेल वर्गों के उत्तल आवरण का क्षेत्रफल; solidity आवरण को पिक्सेलों में गिनती है
 extent|area / area of the upright box|面積 ÷ 外接の四角(傾けない)の面積|面积 ÷ 正立外接矩形面积|面積 ÷ 正立外接矩形面積|넓이 ÷ 똑바른 외접 사각형 넓이|Fläche / Fläche des achsparallelen Rechtecks|क्षेत्रफल ÷ सीधे आयत का क्षेत्रफल
 ratio|height / width of the upright box|外接の四角の高さ ÷ 幅|外接矩形的高 ÷ 宽|外接矩形的高 ÷ 寬|외접 사각형의 높이 ÷ 너비|Höhe / Breite des achsparallelen Rechtecks|सीधे आयत की ऊँचाई ÷ चौड़ाई
 rectangularity|1 - difference to the rectangle of equal moments / its area; along the axes or along the smallest rectangle, the better one|1 − 同じモーメントの四角とのずれの面積 ÷ その四角の面積。主軸か最小の四角の向きの良い方|1 − 与等矩矩形的差异面积 ÷ 该矩形面积;取主轴或最小矩形方向中较好的|1 − 與等矩矩形的差異面積 ÷ 該矩形面積;取主軸或最小矩形方向中較好的|1 − 같은 모멘트의 사각형과의 차이 넓이 ÷ 그 사각형 넓이; 주축과 최소 사각형 방향 중 나은 쪽|1 - Abweichung vom Rechteck gleicher Momente / dessen Fläche; längs der Achsen oder des kleinsten Rechtecks, der bessere Wert|1 − समान आघूर्ण वाले आयत से अंतर ÷ उसका क्षेत्रफल; अक्ष या सबसे छोटे आयत की दिशा में जो बेहतर हो
@@ -273,12 +276,12 @@ major|long axis (whole length) of the ellipse of equal moments, pixels as square
 minor|short axis (whole length) of the ellipse of equal moments, pixels as squares|同じモーメントの楕円の短軸(全長)。画素は四角と見る|等矩椭圆的短轴全长,像素视为方块|等矩橢圓的短軸全長,像素視為方塊|같은 모멘트 타원의 단축(전체 길이), 화소는 사각형으로 봄|kleine Achse (ganze Länge) der Ellipse gleicher Momente, Pixel als Quadrate|समान आघूर्ण वाले दीर्घवृत्त का लघु अक्ष (पूरी लंबाई), पिक्सेल वर्ग माने गए
 elongation|how much longer than wide: 2-D major / minor; 3-D ratio of the spreads along the first two axes|幅の何倍長いか。2-D は major ÷ minor、3-D は第 1 軸と第 2 軸の広がりの比|长宽倍数:2-D 为 major ÷ minor;3-D 为前两轴展布之比|長寬倍數:2-D 為 major ÷ minor;3-D 為前兩軸展布之比|너비 대비 길이: 2-D는 major ÷ minor, 3-D는 첫 두 축의 퍼짐 비|wievielmal länger als breit: 2-D major / minor; 3-D Verhältnis der Streuungen längs der ersten zwei Achsen|चौड़ाई से कितना लंबा: 2-D में major ÷ minor; 3-D में पहले दो अक्षों के फैलाव का अनुपात
 eccentricity|sqrt(1 - (minor / major)^2): 0 for a disc, near 1 for a line|√(1 − (minor ÷ major)²)。円で 0、線で 1 に近い|√(1 − (minor ÷ major)²);圆为 0,线接近 1|√(1 − (minor ÷ major)²);圓為 0,線接近 1|√(1 − (minor ÷ major)²); 원은 0, 선은 1에 가까움|√(1 - (minor / major)²): Kreis 0, Linie nahe 1|√(1 − (minor ÷ major)²); वृत्त के लिए 0, रेखा के लिए 1 के पास
-angle_deg|direction of the long axis from the column axis, clockwise on the screen; repeats after 180|長軸の向き。列の軸から、画面で時計回り。180 度で同じ|长轴方向,自列轴起,屏幕上顺时针;180 度重复|長軸方向,自行軸起,螢幕上順時針;180 度重複|장축 방향, 열 축에서 화면상 시계 방향; 180도마다 같음|Richtung der langen Achse ab der Spaltenachse, auf dem Schirm im Uhrzeigersinn; wiederholt sich nach 180|दीर्घ अक्ष की दिशा, स्तंभ अक्ष से, स्क्रीन पर दक्षिणावर्त; 180 के बाद दोहराती है
-angle|angle_deg in radians, the same as angle of blob_features|angle_deg をラジアンで(blob_features の angle と同じ)|angle_deg 的弧度值,与 blob_features 的 angle 相同|angle_deg 的弧度值,與 blob_features 的 angle 相同|angle_deg의 라디안 값, blob_features의 angle과 같음|angle_deg in Radiant, wie angle von blob_features|angle_deg रेडियन में, blob_features के angle जैसा
+orientation_deg|direction of the long axis, counter-clockwise on the screen, 0 to the right; repeats after 180|長軸の向き。右が 0、画面で反時計回り。180 度で同じ|长轴方向,向右为 0,屏幕上逆时针;180 度重复|長軸方向,向右為 0,螢幕上逆時針;180 度重複|장축 방향, 오른쪽이 0, 화면상 반시계 방향; 180도마다 같음|Richtung der langen Achse, 0 nach rechts, gegen den Uhrzeigersinn; wiederholt sich nach 180|लंबे अक्ष की दिशा, दाईं ओर 0, स्क्रीन पर वामावर्त; 180 के बाद दोहराती है
+direction_deg|orientation_deg turned towards the end that is farther from the centre, so that head and tail differ; repeats after 360|orientation_deg を、重心から遠い端の方へ向けた角(頭と尾を区別)。360 度で同じ|orientation_deg 指向离重心较远的一端,可区分头尾;360 度重复|orientation_deg 指向離重心較遠的一端,可區分頭尾;360 度重複|중심에서 더 먼 끝을 향하게 한 orientation_deg(머리와 꼬리 구별); 360도마다 같음|orientation_deg zum ferneren Ende gedreht, sodass Kopf und Ende sich unterscheiden; wiederholt sich nach 360|orientation_deg को केंद्र से दूर वाले सिरे की ओर मोड़ा गया, ताकि सिर और पूँछ अलग हों; 360 के बाद दोहराती है
 ra|half the long axis of the ellipse of equal moments, pixels as points|同じモーメントの楕円の長い半径。画素は点と見る|等矩椭圆的长半轴,像素视为点|等矩橢圓的長半軸,像素視為點|같은 모멘트 타원의 긴 반지름, 화소는 점으로 봄|große Halbachse der Ellipse gleicher Momente, Pixel als Punkte|समान आघूर्ण वाले दीर्घवृत्त का दीर्घ अर्ध-अक्ष, पिक्सेल बिंदु माने गए
 rb|half the short axis of the ellipse of equal moments, pixels as points|同じモーメントの楕円の短い半径。画素は点と見る|等矩椭圆的短半轴,像素视为点|等矩橢圓的短半軸,像素視為點|같은 모멘트 타원의 짧은 반지름, 화소는 점으로 봄|kleine Halbachse der Ellipse gleicher Momente, Pixel als Punkte|समान आघूर्ण वाले दीर्घवृत्त का लघु अर्ध-अक्ष, पिक्सेल बिंदु माने गए
-phi|direction of the long axis, counter-clockwise on the screen; repeats after pi|長軸の向き。画面で反時計回り。π で同じ|长轴方向,屏幕上逆时针;π 重复|長軸方向,螢幕上逆時針;π 重複|장축 방향, 화면상 반시계 방향; π마다 같음|Richtung der langen Achse, gegen den Uhrzeigersinn; wiederholt sich nach π|दीर्घ अक्ष की दिशा, स्क्रीन पर वामावर्त; π के बाद दोहराती है
-orientation|phi turned towards the end that is farther from the centre, so that head and tail differ|phi を、重心から遠い端の方へ向けた角(頭と尾を区別)|phi 指向离重心较远的一端,可区分头尾|phi 指向離重心較遠的一端,可區分頭尾|중심에서 더 먼 끝을 향하게 한 phi(머리와 꼬리 구별)|phi zum ferneren Ende gedreht, sodass Kopf und Ende sich unterscheiden|phi को केंद्र से दूर वाले सिरे की ओर मोड़ा गया, ताकि सिर और पूँछ अलग हों
+phi|HALCON name of orientation_deg, in radians: direction of the long axis, counter-clockwise on the screen; repeats after pi|HALCON の名前。orientation_deg をラジアンで: 長軸の向き。画面で反時計回り。π で同じ|HALCON 名称,即以弧度表示的 orientation_deg: 长轴方向,屏幕上逆时针;π 重复|HALCON 名稱,即以弧度表示的 orientation_deg: 長軸方向,螢幕上逆時針;π 重複|HALCON 이름, 라디안으로 나타낸 orientation_deg: 장축 방향, 화면상 반시계 방향; π마다 같음|HALCON-Name von orientation_deg, in Radiant: Richtung der langen Achse, gegen den Uhrzeigersinn; wiederholt sich nach π|HALCON नाम, orientation_deg रेडियन में: दीर्घ अक्ष की दिशा, स्क्रीन पर वामावर्त; π के बाद दोहराती है
+orientation|HALCON name of direction_deg, in radians: phi turned towards the end that is farther from the centre, so that head and tail differ|HALCON の名前。direction_deg をラジアンで: phi を、重心から遠い端の方へ向けた角(頭と尾を区別)|HALCON 名称,即以弧度表示的 direction_deg: phi 指向离重心较远的一端,可区分头尾|HALCON 名稱,即以弧度表示的 direction_deg: phi 指向離重心較遠的一端,可區分頭尾|HALCON 이름, 라디안으로 나타낸 direction_deg: 중심에서 더 먼 끝을 향하게 한 phi(머리와 꼬리 구별)|HALCON-Name von direction_deg, in Radiant: phi zum ferneren Ende gedreht, sodass Kopf und Ende sich unterscheiden|HALCON नाम, direction_deg रेडियन में: phi को केंद्र से दूर वाले सिरे की ओर मोड़ा गया, ताकि सिर और पूँछ अलग हों
 anisometry|ra / rb|ra ÷ rb|ra ÷ rb|ra ÷ rb|ra ÷ rb|ra / rb|ra ÷ rb
 bulkiness|pi ra rb / area: 1 for an ellipse, larger with dents and holes|π ra rb ÷ 面積。楕円で 1、へこみや穴で大きくなる|π ra rb ÷ 面积;椭圆为 1,有凹陷或孔时变大|π ra rb ÷ 面積;橢圓為 1,有凹陷或孔時變大|π ra rb ÷ 넓이; 타원은 1, 오목함이나 구멍이 있으면 커짐|π ra rb / Fläche: Ellipse 1, größer mit Dellen und Löchern|π ra rb ÷ क्षेत्रफल; दीर्घवृत्त के लिए 1, गड्ढों और छिद्रों से बढ़ता है
 struct_factor|anisometry * bulkiness - 1|anisometry × bulkiness − 1|anisometry × bulkiness − 1|anisometry × bulkiness − 1|anisometry × bulkiness − 1|anisometry mal bulkiness - 1|anisometry × bulkiness − 1
@@ -287,7 +290,7 @@ feret_min|smallest distance between two parallel lines that hold the region: the
 max_diameter|largest distance between the centres of two pixels|2 つの画素の中心の最大の距離|两像素中心的最大距离|兩像素中心的最大距離|두 화소 중심 사이의 최대 거리|größter Abstand zweier Pixelmitten|दो पिक्सेल केंद्रों की सबसे बड़ी दूरी
 rect_length|long side of the smallest rectangle at any angle|最小の傾いた四角の長い辺|任意角度最小外接矩形的长边|任意角度最小外接矩形的長邊|임의 각도 최소 외접 사각형의 긴 변|lange Seite des kleinsten gedrehten Rechtecks|किसी भी कोण पर सबसे छोटे आयत की लंबी भुजा
 rect_width|short side of the smallest rectangle at any angle|最小の傾いた四角の短い辺|任意角度最小外接矩形的短边|任意角度最小外接矩形的短邊|임의 각도 최소 외접 사각형의 짧은 변|kurze Seite des kleinsten gedrehten Rechtecks|किसी भी कोण पर सबसे छोटे आयत की छोटी भुजा
-rect_angle_deg|direction of its long side, clockwise on the screen; repeats after 180|その長い辺の向き。画面で時計回り。180 度で同じ|其长边方向,屏幕上顺时针;180 度重复|其長邊方向,螢幕上順時針;180 度重複|그 긴 변의 방향, 화면상 시계 방향; 180도마다 같음|Richtung seiner langen Seite, im Uhrzeigersinn; wiederholt sich nach 180|उसकी लंबी भुजा की दिशा, स्क्रीन पर दक्षिणावर्त; 180 के बाद दोहराती है
+rect_angle_deg|direction of its long side, counter-clockwise on the screen, 0 to the right; repeats after 180|その長い辺の向き。右が 0、画面で反時計回り。180 度で同じ|其长边方向,向右为 0,屏幕上逆时针;180 度重复|其長邊方向,向右為 0,螢幕上逆時針;180 度重複|그 긴 변의 방향, 오른쪽이 0, 화면상 반시계 방향; 180도마다 같음|Richtung seiner langen Seite, 0 nach rechts, gegen den Uhrzeigersinn; wiederholt sich nach 180|उसकी लंबी भुजा की दिशा, दाईं ओर 0, स्क्रीन पर वामावर्त; 180 के बाद दोहराती है
 rect_row|row of the centre of the smallest rectangle|最小の傾いた四角の中心の行|最小外接矩形中心的行|最小外接矩形中心的列|최소 외접 사각형 중심의 행|Zeile der Mitte des kleinsten Rechtecks|सबसे छोटे आयत के केंद्र की पंक्ति
 rect_col|column of the centre of the smallest rectangle|最小の傾いた四角の中心の列|最小外接矩形中心的列|最小外接矩形中心的行|최소 외접 사각형 중심의 열|Spalte der Mitte des kleinsten Rechtecks|सबसे छोटे आयत के केंद्र का स्तंभ
 rect_fill|area / area of the smallest rectangle at any angle|面積 ÷ 最小の傾いた四角の面積|面积 ÷ 最小外接矩形面积|面積 ÷ 最小外接矩形面積|넓이 ÷ 최소 외접 사각형 넓이|Fläche / Fläche des kleinsten gedrehten Rechtecks|क्षेत्रफल ÷ सबसे छोटे आयत का क्षेत्रफल
@@ -332,6 +335,7 @@ deviation_gray|standard deviation of the grey values|濃さの標準偏差|灰�
 min_gray|smallest grey value|濃さの最小|最小灰度|最小灰階|최소 밝기|kleinster Grauwert|सबसे छोटा धूसर मान
 max_gray|largest grey value|濃さの最大|最大灰度|最大灰階|최대 밝기|größter Grauwert|सबसे बड़ा धूसर मान
 sum_gray|sum of the grey values|濃さの合計|灰度总和|灰階總和|밝기의 합|Summe der Grauwerte|धूसर मानों का योग
+contrast_gray|mean grey value minus that of the background up to 3 pixels around; other regions are left out|濃さの平均 − 周り 3 画素までの背景の平均。ほかの領域は入れない|灰度平均值减去周围 3 像素内背景的平均值;不含其他区域|灰階平均值減去周圍 3 像素內背景的平均值;不含其他區域|평균 밝기에서 주위 3픽셀까지 배경의 평균을 뺀 값; 다른 영역은 제외|mittlerer Grauwert minus dem des Hintergrunds bis 3 Pixel ringsum; andere Regionen zählen nicht|औसत धूसर मान घटा चारों ओर 3 पिक्सेल तक की पृष्ठभूमि का औसत; दूसरे क्षेत्र छोड़े जाते हैं
 p05_gray|5 % of the pixels are darker|5 % の画素がこれより暗い|5 % 的像素比它暗|5 % 的像素比它暗|화소의 5 %가 이보다 어두움|5 % der Pixel sind dunkler|5 % पिक्सेल इससे गहरे हैं
 p25_gray|25 % of the pixels are darker|25 % の画素がこれより暗い|25 % 的像素比它暗|25 % 的像素比它暗|화소의 25 %가 이보다 어두움|25 % der Pixel sind dunkler|25 % पिक्सेल इससे गहरे हैं
 median_gray|half of the pixels are darker|半分の画素がこれより暗い(中央値)|一半像素比它暗(中位数)|一半像素比它暗(中位數)|화소의 절반이 이보다 어두움(중앙값)|die Hälfte der Pixel ist dunkler (Median)|आधे पिक्सेल इससे गहरे हैं (माध्यिका)

@@ -42,6 +42,7 @@ class _Job:
         self.spacing = spacing                             # (z, y, x) or None
         self.image, self.notes = image, []
         self.kept: dict = {}                               # pictures made from the image, shared by all portions
+        self.everyone = runs                               # also those that are not asked for: they are not background
         self.share = 1.0                                   # all regions / regions of this portion
 
     def grey(self) -> np.ndarray:
@@ -95,12 +96,12 @@ def _ratio(a, b):
         return np.where(np.asarray(b) > 0, np.asarray(a, np.float64) / b, np.nan)
 
 
-@_gives("area row col bbox_r0 bbox_c0 bbox_r1 bbox_c1 width height ratio extent touches_border equiv_diameter")
+@_gives("area row col row_min row_max col_min col_max width height ratio extent touches_border equiv_diameter")
 def _basic2(j):
     r, b = j.r, j.r.box
     w, h = b["x1"] - b["x0"], b["y1"] - b["y0"]
-    return {"area": r.area.astype(np.float64), "row": r.centre[1], "col": r.centre[2], "bbox_r0": b["y0"].astype(np.int32), "bbox_c0": b["x0"].astype(np.int32),
-            "bbox_r1": b["y1"].astype(np.int32), "bbox_c1": b["x1"].astype(np.int32), "width": w.astype(np.float64), "height": h.astype(np.float64),
+    return {"area": r.area.astype(np.float64), "row": r.centre[1], "col": r.centre[2], "row_min": b["y0"].astype(np.int32), "col_min": b["x0"].astype(np.int32),
+            "row_max": (b["y1"] - 1).astype(np.int32), "col_max": (b["x1"] - 1).astype(np.int32), "width": w.astype(np.float64), "height": h.astype(np.float64),
             "ratio": h / w, "extent": r.area / (w * h), "equiv_diameter": 2 * np.sqrt(r.area / math.pi),
             "touches_border": (b["y0"] == 0) | (b["x0"] == 0) | (b["y1"] == r.shape[0]) | (b["x1"] == r.shape[1])}
 
@@ -136,7 +137,7 @@ def _ccw(angle):
     return np.where(angle >= math.pi / 2 - 1e-15, math.pi / 2, 0.0 - angle)
 
 
-@_gives("major minor elongation angle angle_deg eccentricity ra rb phi anisometry bulkiness struct_factor")
+@_gives("major minor elongation orientation_deg eccentricity ra rb phi anisometry bulkiness struct_factor")
 def _ellipse(j):
     r, a = j.r, j.r.area
     m20, m02, m11 = (r.moment(p, q) / a for p, q in ((2, 0), (0, 2), (1, 1)))
@@ -145,17 +146,17 @@ def _ellipse(j):
     ra, rb = 2 * np.sqrt(big), 2 * np.sqrt(small)
     long_ = _ratio(ra, rb)
     bulk = np.where(rb > 0, math.pi * ra * rb / a, np.nan)
-    return {"major": major, "minor": minor, "elongation": major / minor, "angle": angle, "angle_deg": np.degrees(angle),
+    return {"major": major, "minor": minor, "elongation": major / minor, "orientation_deg": np.degrees(_ccw(angle)),
             "eccentricity": np.sqrt(np.maximum(1 - (small + 1 / 12) / (big + 1 / 12), 0.0)), "ra": ra, "rb": rb, "phi": _ccw(angle),
             "anisometry": long_, "bulkiness": bulk, "struct_factor": long_ * bulk - 1}
 
 
-@_gives("solidity circularity_farthest max_diameter feret_max orientation", cost=1)
+@_gives("solidity convexity circularity_farthest max_diameter feret_max orientation direction_deg", cost=1)
 def _hull_items(j):
     r = j.r
     row, col, first, count = r.hull
     if not r.n:
-        return dict.fromkeys(("solidity", "circularity_farthest", "max_diameter", "feret_max", "orientation"), np.zeros(0))
+        return dict.fromkeys(("solidity", "convexity", "circularity_farthest", "max_diameter", "feret_max", "orientation", "direction_deg"), np.zeros(0))
     e = np.repeat(np.arange(r.n), count)
     dy, dx = row - r.centre[1][e], col - r.centre[2][e]
     far2 = dy * dy + dx * dx
@@ -173,9 +174,10 @@ def _hull_items(j):
     ahead = np.maximum.reduceat(end & (along > 0), first)
     behind = np.maximum.reduceat(end & (along < 0), first)
     turned = np.where(behind & ~ahead, phi + math.pi, np.where(ahead & ~behind, phi, np.nan))
-    return {"solidity": a / r.hull_pixels, "circularity_farthest": np.minimum(1.0, _ratio(a, math.pi * most)),
+    turned = np.where(turned > math.pi, turned - 2 * math.pi, turned)
+    return {"solidity": a / r.hull_pixels, "convexity": a / r.hull_area, "circularity_farthest": np.minimum(1.0, _ratio(a, math.pi * most)),
             "max_diameter": np.sqrt(points), "feret_max": np.sqrt(solid),
-            "orientation": np.where(turned >= math.pi, turned - 2 * math.pi, turned)}
+            "orientation": turned, "direction_deg": np.degrees(turned)}
 
 
 @_gives("feret_min rect_length rect_width rect_angle_deg rect_row rect_col rect_fill rect2_len1 rect2_len2 rect2_phi", cost=1)
@@ -230,7 +232,7 @@ def _calipers(j):
         if less:
             out.update(rect2_len1=u / 2, rect2_len2=v / 2, rect2_phi=_ccw(angle))
         else:
-            out.update(rect_length=u, rect_width=v, rect_angle_deg=np.degrees(angle), rect_row=cr, rect_col=cc, rect_fill=r.area / (u * v))
+            out.update(rect_length=u, rect_width=v, rect_angle_deg=np.degrees(_ccw(angle)), rect_row=cr, rect_col=cc, rect_fill=r.area / (u * v))
     return out
 
 
@@ -329,7 +331,7 @@ def _rectangularity(j):
     r, a = j.r, j.r.area
     m20, m02, m11 = (r.moment(p, q) / a for p, q in ((2, 0), (0, 2), (1, 1)))
     _, _, angle = _axes(m20, m02, m11)
-    box = _calipers(j)["rect_angle_deg"]
+    box = -_calipers(j)["rect_angle_deg"]
     best = np.zeros(r.n)
     for t in (np.nan_to_num(angle), np.radians(np.nan_to_num(box))):
         c, s = np.cos(t), np.sin(t)
@@ -451,14 +453,14 @@ def _moments(j):
 
 
 # ---- space ------------------------------------------------------------------------------------------------------------ #
-@_gives("voxel_count volume z y x bbox_z0 bbox_z1 bbox_y0 bbox_y1 bbox_x0 bbox_x1 size_z size_y size_x box_fill touches_border "
+@_gives("voxel_count volume z y x z_min z_max y_min y_max x_min x_max size_z size_y size_x box_fill touches_border "
         "equivalent_diameter", (3,))
 def _basic3(j):
     r, b = j.r, j.r.box
     sz, sy, sx = j.spacing or (1.0, 1.0, 1.0)
     d, h, w = (b[k + "1"] - b[k + "0"] for k in "zyx")
     volume = r.area * (sz * sy * sx)
-    out = {"bbox_%s%d" % (k, i): b["%s%d" % (k, i)] for k in "zyx" for i in (0, 1)}
+    out = {**{k + "_min": b[k + "0"] for k in "zyx"}, **{k + "_max": b[k + "1"] - 1 for k in "zyx"}}
     border = (b["z0"] == 0) | (b["y0"] == 0) | (b["x0"] == 0)
     border |= (b["z1"] == r.shape[0]) | (b["y1"] == r.shape[1]) | (b["x1"] == r.shape[2])
     return {**out, "voxel_count": r.area, "volume": volume, "z": r.centre[0], "y": r.centre[1], "x": r.centre[2], "size_z": d * sz,
@@ -551,6 +553,59 @@ def _grey(j):
         dev[part] = np.sqrt(np.add.reduceat((v - (total[part] / n)[e]) ** 2, f) / n)
         low[part], high[part] = np.minimum.reduceat(v, f), np.maximum.reduceat(v, f)
     return {"mean_gray": total / r.area, "deviation_gray": dev, "min_gray": low, "max_gray": high, "sum_gray": total}
+
+
+_RING = 3
+
+
+def _around(job) -> np.ndarray:
+    """Mean grey value of the background up to ``_RING`` steps around each region of the picture. A pixel near two regions belongs to
+    the nearer one, at the same distance to the first; where regions overlap, the first one covers the others."""
+    r, grey = job.everyone, np.asarray(job.grey()).reshape(-1)
+    size = tuple(n + 2 for n in r.shape)
+    name = np.full(size, -1, np.int32)                       # -1 outside the picture, 0 background
+    inner = (slice(1, -1),) * r.ndim
+    name[inner] = 0
+    steps = [int(np.prod(size[k + 1:])) for k in range(r.ndim)]
+    flat = name.ravel()
+    for part, s in r.portions():
+        e, z, y, x = s.pixels
+        at = ((z + 1) * size[-2] if r.ndim == 3 else 0) + y + 1
+        at = at * size[-1] + x + 1
+        free = flat[at] == 0
+        flat[at[free][::-1]] = (np.arange(r.n)[part][e[free]] + 1)[::-1]
+    edge = np.zeros(size, bool)
+    for k in range(r.ndim):
+        for shift in (slice(None, -2), slice(2, None)):
+            near = list(inner)
+            near[k] = shift
+            edge[inner] |= name[tuple(near)] == 0
+    edge &= name > 0
+    front = np.flatnonzero(edge)
+    del edge
+    total, number, top = np.zeros(r.n + 1), np.zeros(r.n + 1), np.iinfo(np.int32).max
+    for _ in range(_RING):
+        near = np.concatenate([front + d for step in steps for d in (-step, step)])
+        whose = np.tile(flat[front], 2 * r.ndim)
+        free = flat[near] == 0
+        near, whose = near[free], whose[free]
+        flat[near] = top
+        np.minimum.at(flat, near, whose)
+        front = np.unique(near)
+        if not len(front):
+            break
+        at = np.unravel_index(front, size)
+        v = grey[np.ravel_multi_index(tuple(a - 1 for a in at), r.shape)].astype(np.float64)
+        good = np.isfinite(v)
+        total += np.bincount(flat[front][good], v[good], minlength=r.n + 1)
+        number += np.bincount(flat[front][good], minlength=r.n + 1)
+    return _ratio(total, number)[1:]
+
+
+@_gives("contrast_gray", _BOTH, 2)
+def _contrast(j):
+    ring = j.once("around", lambda: _around(j))
+    return {"contrast_gray": _grey(j)["mean_gray"] - ring[np.searchsorted(j.everyone.labels, j.r.labels)]}
 
 
 @_gives(" ".join(_PERCENT), _BOTH, 2)
@@ -752,6 +807,21 @@ def _lacks(name: str, job: _Job) -> Optional[str]:
     return None
 
 
+#: names of HALCON that a condition may use; the tables show ours
+_ALIASES = {"row1": "row_min", "row2": "row_max", "column1": "col_min", "column2": "col_max", "column": "col"}
+
+
+def _ours(name: str) -> str:
+    return _ALIASES.get(name, name)
+
+
+def _named(cond, job: _Job) -> tuple:
+    """The columns that *cond* asks for, under the names that it uses."""
+    asked = [n for n in cond.names if n != "label"]
+    cols, _ = _measure(job, [_ours(n) for n in asked])
+    return {"label": job.r.labels, **{n: cols[_ours(n)] for n in asked}}
+
+
 def _check_name(name: Any, job: _Job) -> str:
     known = _known(job.r.ndim)
     if name in known:
@@ -802,7 +872,7 @@ def _in_portions(job: _Job):
             yield job, slice(None)
             return
         part = _Job(r.cut(lo, hi), job.image, job.spacing, job.pattern, job.op)
-        part.notes, part.kept, part.share = job.notes, job.kept, r.n / max(1, hi - lo)
+        part.notes, part.kept, part.everyone, part.share = job.notes, job.kept, job.everyone, r.n / max(1, hi - lo)
         yield part, slice(lo, hi)
         del part
         lo = hi
@@ -915,7 +985,7 @@ def _part(job: _Job, keep) -> _Job:
     if keep.all():
         return job
     new = _Job(job.r.take(keep), job.image, job.spacing, job.pattern, job.op)
-    new.notes, new.kept = job.notes, job.kept
+    new.notes, new.kept, new.everyone = job.notes, job.kept, job.everyone
     return new
 
 
@@ -1028,7 +1098,7 @@ def object_table(regions: Any, image: Any = None, features: str | list[str] | No
 
 
 def _periods(names) -> dict:
-    return {n: ITEMS[n].period for n in names if n in ITEMS and ITEMS[n].period}
+    return {n: ITEMS[_ours(n)].period for n in names if _ours(n) in ITEMS and ITEMS[_ours(n)].period}
 
 
 _RANKED = ("top", "bottom", "nearest", "outlier")
@@ -1050,7 +1120,7 @@ def _cheap_part(cond, ndim: int):
     cheap, dear = [], []
     for p in parts:
         names = selectcond.Condition(p).names
-        (cheap if all(n == "label" or _GIVES[n, ndim][1] == 0 for n in names) else dear).append(p)
+        (cheap if all(n == "label" or _GIVES[_ours(n), ndim][1] == 0 for n in names) else dear).append(p)
     if not cheap or not (dear or cond._node[0] == "then"):
         return None
     return selectcond.Condition(("and", tuple(cheap)) if len(cheap) > 1 else cheap[0])
@@ -1069,7 +1139,8 @@ def _by_number(node, job: _Job):
         if not at.size:
             raise ValueError(f"{job.op}: the sample {number} of {k}(...) is not among the regions ({_have(job.r.labels)})")
         one = _part(job, job.r.labels == number)
-        cols, lost = _measure(one, [n for n in node[3] if n != "label"])
+        cols, lost = _measure(one, [_ours(n) for n in node[3] if n != "label"])
+        cols, lost = ({n: d[_ours(n)] for n in node[3] if _ours(n) in d} for d in (cols, lost))
         for n in cols:
             if n in lost:
                 raise ValueError(f"{job.op}: region {number} cannot be a sample for {n}: {lost[n][0][0]}")
@@ -1096,7 +1167,8 @@ def object_select(regions: Any, where: str | dict, image: Any = None, features: 
         The condition over the items of :func:`object_items`: ``< <= > >= == !=``, ``area in [100, 500]``, ``not in``, ``and``, ``or``,
         ``not``, parentheses; ``area > 50 then top(circularity, 3)`` for the three best among those left; ``nearest(7, 5, area, major)`` for
         the five most similar to region number 7, ``like(7, 10%, area)`` for those within 10 %; ``not outlier(area, 5)``. A mapping
-        ``{"area": (200, None)}`` asks for every range. The text is read by a small parser, never run as code.
+        ``{"area": (200, None)}`` asks for every range. The text is read by a small parser, never run as code. HALCON's ``row1``,
+        ``row2``, ``column1``, ``column2`` and ``column`` are understood as ``row_min``, ``row_max``, ``col_min``, ``col_max``, ``col``.
     features : str or list, optional
         Items to show in ``table`` besides ``area`` and those in the condition.
     sort : str, optional
@@ -1138,7 +1210,7 @@ def object_select(regions: Any, where: str | dict, image: Any = None, features: 
     cond = selectcond.condition(where)
     for n in cond.names:
         if n != "label":
-            _check_name(n, job)
+            _check_name(_ours(n), job)
     show = [] if features is None else _wanted(features, job)
     extra = _sort_name(sort, job)
     everything = job.r
@@ -1155,21 +1227,21 @@ def object_select(regions: Any, where: str | dict, image: Any = None, features: 
 
     cheap = _cheap_part(cond, job.r.ndim)
     if cheap is not None:
-        cols, _ = _measure(job, [n for n in cheap.names if n != "label"])
-        first = selectcond.select_rows({"label": job.r.labels, **cols}, cheap, periods=_periods(cheap.names))
+        cols = _named(cheap, job)
+        first = selectcond.select_rows(cols, cheap, periods=_periods(cheap.names))
         keep = first.keep.copy()
         keep[first.missing] = True                        # the full condition judges them
         explain(first, job.r.labels, np.flatnonzero(~keep)[:limit])
         job = _part(job, keep)
         del cols, first
-    need = [n for n in cond.names if n != "label"]
-    cols, lost = _measure(job, need)
-    sel = selectcond.select_rows({"label": job.r.labels, **cols}, cond, periods=_periods(need))
+    cols = _named(cond, job)
+    need = list(dict.fromkeys(_ours(n) for n in cond.names if n != "label"))
+    sel = selectcond.select_rows(cols, cond, periods=_periods(cond.names))
     explain(sel, job.r.labels, sel.dropped[:limit])
     undecided = job.r.labels[sel.missing]
     left = _part(job, sel.keep)
     said = list(sel.notes)
-    del cols, lost, sel, job
+    del cols, sel, job
     names = list(dict.fromkeys((["area"] if whole.r.ndim == 2 else ["volume"]) + need + show))
     cols, lost = _measure(left, names + [n for n in extra if n not in names])
     table = _as_table(left, cols, lost, sort)

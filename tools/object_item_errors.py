@@ -41,7 +41,7 @@ def _long_ellipse(u, v, d):
     return (u / a) ** 2 + (v / b) ** 2 <= 1, {
         "area": PI * a * b, "perimeter": length, "circularity": 4 * PI * PI * a * b / length ** 2, "circularity_farthest": b / a, "solidity": 1,
         "major": 2 * a, "minor": 2 * b, "elongation": 2, "eccentricity": math.sqrt(0.75), "ra": a, "rb": b, "anisometry": 2, "bulkiness": 1,
-        "struct_factor": 1, "outer_radius": a, "inner_radius": b, "feret_max": 2 * a, "feret_min": 2 * b, "max_diameter": 2 * a, "angle_deg": 0,
+        "struct_factor": 1, "outer_radius": a, "inner_radius": b, "feret_max": 2 * a, "feret_min": 2 * b, "max_diameter": 2 * a, "orientation_deg": 0,
         "moments_phi1": (a * a + b * b) / 4 / (PI * a * b), "moments_psi1": 1 / (16 * PI * PI), "thickness_max": None}
 
 
@@ -49,7 +49,7 @@ def _rectangle(u, v, d):
     w, h = d, d / 2
     return (np.abs(u) <= w / 2) & (np.abs(v) <= h / 2), {
         "area": w * h, "perimeter": 2 * (w + h), "circularity": 4 * PI * w * h / (2 * (w + h)) ** 2, "solidity": 1, "rectangularity": 1, "rect_fill": 1,
-        "circularity_farthest": 4 * w * h / (PI * (w * w + h * h)), "rect_length": w, "rect_width": h, "rect_angle_deg": 0, "angle_deg": 0,
+        "circularity_farthest": 4 * w * h / (PI * (w * w + h * h)), "rect_length": w, "rect_width": h, "rect_angle_deg": 0, "orientation_deg": 0,
         "feret_max": math.hypot(w, h), "feret_min": h, "outer_radius": math.hypot(w, h) / 2, "inner_radius": h / 2, "elongation": 2,
         "anisometry": 2, "bulkiness": PI / 3, "thickness_max": h, "moments_psi1": 1 / 144}
 
@@ -121,8 +121,8 @@ def errors(shape, sizes, trials, seed=0):
             t = object_table([mask], features=list(truth))
             for n, want in truth.items():
                 got = float(t[n][0])
-                if "angle" in n:
-                    e = abs((got - turn + 90) % 180 - 90)
+                if n.endswith("_deg"):
+                    e = abs((got + turn + 90) % 180 - 90)
                 elif n in ("holes", "euler_number"):
                     e = abs(got - want)
                 else:
@@ -147,7 +147,7 @@ def main(argv=None) -> int:
         found = errors(shape, sizes, a.trials)
         print("\n%s\n\n| item | %s |\n|---|%s" % (title, " | ".join("d = %d" % s for s in sizes), "---|" * len(sizes)))
         for n, row in found.items():
-            unit = "deg" if "angle" in n else "" if n in ("holes", "euler_number") else "%"
+            unit = "deg" if n.endswith("_deg") else "" if n in ("holes", "euler_number") else "%"
             print("| `%s` | %s |" % (n, " | ".join("no value" if e is None else ("%.1f %s" % (e, unit)).strip() for e in row)))
     return 0
 

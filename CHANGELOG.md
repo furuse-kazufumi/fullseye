@@ -9,10 +9,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Every feature of every region in one table, and the choice by any of them
 
-- New op `object_table(regions, image=..., features=...)`: one row per region, 173 items in the groups basic, shape, moments, gray, color, texture
+- New op `object_table(regions, image=..., features=...)`: one row per region, 175 items in the groups basic, shape, moments, gray, color, texture
   and pattern, for label images, label volumes and lists of regions that may overlap. Every feature of HALCON's `select_shape`,
   `select_gray`, `select_shape_proto` and `select_shape_std` has a counterpart; `docs/OBJECT_FEATURES.md` compares the definitions, shows
   the errors against formulas by size, and the times.
+- Angles are in degrees, counter-clockwise, 0 to the right (`orientation_deg`, `direction_deg`, `rect_angle_deg`); the box is `row_min`, `row_max`,
+  `col_min`, `col_max`. HALCON's names in radians are there when named, and a condition understands `row1`, `column2`. `contrast_gray` is the
+  difference to the background up to 3 pixels around.
 - A value that a region cannot have (the roundness of one pixel) is missing with a reason, never 0 or 1. Without `spacing` the table says that it
   is in pixels.
 - New op `object_select(regions, "area > 200 and circularity > 0.8")`: ranges, `and` / `or` / `not` / parentheses, steps, the n largest, the most
@@ -21,7 +24,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - New op `object_items`: name, unit, range and meaning of every item in seven languages. New op `object_suggest`: a condition from good and bad
   samples, which says how often one as good is found by chance.
 - A million regions of one pixel: the basic items in about 0.3 s, a choice by area and place in 0.6 s, with no more than ten times the memory of
-  the label image. The default table (47 columns) takes 2 s; its peak is the answer itself plus about three times the image.
+  the label image. The default table (49 columns) takes 2 s; its peak is the answer itself plus about three times the image.
 - New command `fullseye objects labels.png --where "area > 200" --at x,y --area x,y,w,h --sort=-area --table t.csv --out kept.png`.
 - Over MCP `object_select` takes the condition as text; it is limited to 400 characters of a fixed set and must parse before the op starts. The
   picture for the grey, colour and texture items cannot be passed there yet.

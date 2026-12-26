@@ -52,12 +52,12 @@ def test_a_disc_an_ellipse_and_a_turned_rectangle_have_the_sizes_of_their_formul
     t = fs.object_table(_shape(lambda y, x: ((x * math.cos(w) + y * math.sin(w)) / a) ** 2 + ((y * math.cos(w) - x * math.sin(w)) / b) ** 2 <= 1, 151),
                         features="shape phi")
     assert t["major"][0] == pytest.approx(2 * a, rel=0.01) and t["minor"][0] == pytest.approx(2 * b, rel=0.01)
-    assert t["angle_deg"][0] == pytest.approx(30.0, abs=0.2) and t["phi"][0] == pytest.approx(-w, abs=0.004)
+    assert t["orientation_deg"][0] == pytest.approx(-30.0, abs=0.2) and t["phi"][0] == pytest.approx(-w, abs=0.004)
     assert t["eccentricity"][0] == pytest.approx(math.sqrt(1 - (b / a) ** 2), abs=0.002)
     t = fs.object_table(_shape(lambda y, x: (abs(x * math.cos(w) + y * math.sin(w)) <= 40) & (abs(y * math.cos(w) - x * math.sin(w)) <= 15), 121),
                         features="rect_length rect_width rect_angle_deg rect_fill solidity")
     assert t["rect_length"][0] == pytest.approx(80, abs=1.5) and t["rect_width"][0] == pytest.approx(30, abs=1.5)
-    assert t["rect_angle_deg"][0] == pytest.approx(30.0, abs=1.0) and t["solidity"][0] > 0.97
+    assert t["rect_angle_deg"][0] == pytest.approx(-30.0, abs=1.0) and t["solidity"][0] > 0.97
 
 
 def test_a_ring_and_an_l_have_the_holes_and_the_hull_of_their_formulas():
@@ -104,8 +104,8 @@ def test_spacing_turns_lengths_and_areas_into_the_unit_and_its_absence_is_said()
 
 # ------------------------------------------------------------------------------------------ the answers of the other functions
 def test_items_shared_with_blob_features_have_its_values():
-    shared = ("area", "row", "col", "perimeter", "major", "minor", "angle", "eccentricity", "circularity", "extent", "solidity", "holes",
-              "touches_border", "equiv_diameter", "bbox_r0", "bbox_c0", "bbox_r1", "bbox_c1")
+    shared = ("area", "row", "col", "perimeter", "major", "minor", "eccentricity", "circularity", "extent", "solidity", "holes",
+              "touches_border", "equiv_diameter")
     checked = 0
     for seed in range(8):
         lab = _scene(seed)
@@ -115,7 +115,96 @@ def test_items_shared_with_blob_features_have_its_values():
             there = ~np.isnan(ours[name].astype(float))
             np.testing.assert_allclose(ours[name][there].astype(float), np.asarray(old[name], float)[there], rtol=1e-9, atol=1e-9, err_msg=name)
             checked += int(there.sum())
-    assert checked > 1000
+        t = fs.object_table(lab, features="row_min row_max col_min col_max orientation_deg")
+        for name, there, less in (("row_min", "bbox_r0", 0), ("col_min", "bbox_c0", 0), ("row_max", "bbox_r1", 1), ("col_max", "bbox_c1", 1)):
+            assert t[name].tolist() == (np.asarray(old[there]) - less).tolist()              # the last pixel, not the one after it
+        turned = (t["orientation_deg"] + np.degrees(old["angle"]) + 90) % 180 - 90            # blob_features turns clockwise
+        assert np.nanmax(np.abs(turned)) < 1e-7
+    assert checked > 900
+
+
+def test_angles_are_degrees_counter_clockwise():
+    lab = np.zeros((60, 60), np.int32)
+    for i in range(20):
+        lab[40 - i, 10 + i:13 + i] = 1                       # rises to the right: +45
+    lab[36:46, 8:16] = 1                                     # its heavy end is at the lower left
+    t = fs.object_table(lab, features="orientation_deg direction_deg rect_angle_deg phi orientation")
+    assert 0 < t["orientation_deg"][0] < 90 and 0 < t["rect_angle_deg"][0] < 90
+    assert t["direction_deg"][0] == pytest.approx(t["orientation_deg"][0])                   # the thin end is the farther one
+    assert fs.object_table(lab[::-1, ::-1], features="direction_deg")["direction_deg"][0] == pytest.approx(t["orientation_deg"][0] - 180)
+    assert (t["phi"][0], t["orientation"][0]) == pytest.approx((math.radians(t["orientation_deg"][0]), math.radians(t["direction_deg"][0])))
+    shown = fs.object_table(lab)["columns"]
+    assert {"orientation_deg", "direction_deg", "rect_angle_deg"} <= set(shown) and not {"phi", "orientation", "rect2_phi"} & set(shown)
+    d = fs.object_items()
+    for name, unit in zip(d["name"], d["unit"]):
+        if name.endswith("_deg"):
+            assert unit == "deg" and d["period"][d["name"].index(name)] == (360 if name == "direction_deg" else 180)
+    for lang in objitems.LANGUAGES:
+        assert all("HALCON" in objitems.item_text(n, lang) and "_deg" in objitems.item_text(n, lang) for n in ("phi", "orientation"))
+
+
+def test_a_condition_understands_halcon_s_names_of_the_place():
+    lab = _scene(12)
+    ours = fs.object_select(lab, "row_min >= 20 and col_max < 90 and col > 5")
+    theirs = fs.object_select(lab, "row1 >= 20 and column2 < 90 and column > 5")
+    assert ours["found"] and ours["labels"].tolist() == theirs["labels"].tolist()
+    assert not {"row1", "column2", "column"} & set(theirs["table"]["columns"])
+    number = int(ours["labels"][0])
+    assert fs.object_select(lab, f"nearest({number}, 2, row1, area)")["labels"].tolist() == fs.object_select(
+        lab, f"nearest({number}, 2, row_min, area)")["labels"].tolist()
+    with pytest.raises(ValueError, match="row_min"):
+        fs.object_table(lab, features="row1")
+    vol = np.zeros((4, 9, 9), np.int32)
+    vol[1:3, 2:6, 3:8] = 1
+    t = fs.object_table(vol, features="x_min x_max y_min y_max z_min z_max")
+    assert [int(t[n][0]) for n in ("z_min", "z_max", "y_min", "y_max", "x_min", "x_max")] == [1, 2, 2, 5, 3, 7]
+
+
+def test_convexity_is_that_of_realrun():
+    from realrun import family, hull
+    for seed in range(4):
+        lab = _scene(seed)
+        t = fs.object_table(lab, features="area convexity")
+        big = t["area"] >= 3
+        theirs = np.array(hull.convexity(family.from_labels(lab), family="each"))[t["label"] - 1]        # it counts the empty numbers too
+        assert t["convexity"][big] == pytest.approx(theirs[big], rel=REL)
+
+
+@pytest.mark.parametrize("form", ["labels", "volume", "colour"])
+def test_contrast_is_the_difference_to_the_nearest_background(form):
+    from scipy import ndimage as ndi
+    rng = np.random.default_rng(3)
+    lab = _scene(2, size=60) if form != "volume" else np.stack([_scene(s, size=24) for s in (1, 1, 2)])
+    grey = rng.random(lab.shape)
+    # slow truth: steps in the background from each region, the nearest region wins, then the first
+    cross, names = ndi.generate_binary_structure(lab.ndim, 1), np.unique(lab[lab > 0])
+    owner = lab.copy()
+    for k in range(3):
+        grown = owner.copy()
+        for n in names[::-1]:
+            grown[ndi.binary_dilation(owner == n, cross) & (owner == 0)] = n
+        owner = grown
+    ring = np.where(lab == 0, owner, 0)
+    image = np.stack([grey] * 3, -1) if form == "colour" else grey
+    t = fs.object_table(lab, image=image, features="contrast_gray mean_gray")
+    for i, n in enumerate(t["label"].tolist()):
+        truth = grey[lab == n].mean() - grey[ring == n].mean() if (ring == n).any() else np.nan
+        assert t["contrast_gray"][i] == pytest.approx(truth, abs=1e-12, nan_ok=True)
+    # a choice does not turn the other regions into background, nor do the portions change anything
+    some = t["label"][::3]
+    assert fs.object_table(lab, image=image, features="contrast_gray", only=some.tolist())["contrast_gray"].tolist() == pytest.approx(
+        t["contrast_gray"][::3].tolist(), nan_ok=True)
+    low = float(np.nanmedian(t["contrast_gray"]))
+    r = fs.object_select(lab, {"area" if lab.ndim == 2 else "volume": (4, None), "contrast_gray": (low, None)}, image=image)
+    size = np.bincount(lab.ravel())[t["label"]]
+    assert r["labels"].tolist() == t["label"][(size >= 4) & (t["contrast_gray"] >= low)].tolist()
+
+
+def test_contrast_without_background_has_a_reason():
+    lab = np.ones((6, 6), np.int32)
+    lab[:, 3:] = 2
+    t = fs.object_table(lab, image=np.eye(6), features="contrast_gray")
+    assert np.isnan(t["contrast_gray"]).all() and "no free pixel" in t["missing"]["contrast_gray"][0]["reason"]
 
 
 def test_hu_s_invariants_are_those_of_opencv():
@@ -199,14 +288,14 @@ def test_what_a_pixel_cannot_have_is_nan_with_the_reason_never_0_or_1():
     lab[5, 5:7] = 2
     lab[8:18, 9] = 3
     t = fs.object_table(lab)
-    for name in ("circularity", "solidity", "angle_deg", "roundness", "eccentricity"):
+    for name in ("circularity", "solidity", "orientation_deg", "roundness", "eccentricity"):
         assert np.isnan(t[name][0]), name
         assert [m["reason"] for m in t["missing"][name] if 1 in m["labels"].tolist()] == ["fewer than %d pixels: too small to tell" % objitems.ITEMS[name].least]
     assert t["area"].tolist() == [1, 2, 10] and t["width"].tolist() == [1, 2, 1]
-    assert abs(t["angle_deg"][2]) == 90.0
+    assert t["orientation_deg"][2] == 90.0                          # never -90
     square = np.zeros((30, 30), np.int32)
     square[5:25, 5:25] = 1
-    assert np.isnan(fs.object_table(square)["angle_deg"][0])         # a square has no long side
+    assert np.isnan(fs.object_table(square)["orientation_deg"][0])         # a square has no long side
     assert [n for n in t["columns"] if t[n].dtype.kind == "f" and np.isinf(t[n]).any()] == []
 
 
