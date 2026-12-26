@@ -37,6 +37,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `tm_radon_forward`: the text says that a slice that is not square must be padded to a square before it is reconstructed; otherwise the object comes back at another place and size. No result changes.
 - `xsp_chamfer_dist`: the text promises the city-block distance (steps up, down, left and right), the program counted diagonal steps as one. Thresholds chosen with the old values need another look; upright rectangles are unchanged.
 - `local_bimodality`: a very weak pattern on a bright ground lost its digits to rounding. Only such places change.
+- `ph_coherence_enhancing_diffusion`, `ph_total_variation_flow`: brightness ran in and out at the border of the picture and left dark or bright spots there. The mean brightness is kept now.
 
 ### Defaults that changed since 1.3.4
 
@@ -70,6 +71,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `sigma_image` on a step from 0 to 1, values next to the step | 0.33, 0.67 | 0, 1 |
 | `xsp_chamfer_dist` on shapes with slanted or round borders | chessboard distance | city-block distance |
 | `local_bimodality(b=0)`, a random pattern of height 0.001 on 0.9, median | 0.977 | 1.000 |
+| `ph_coherence_enhancing_diffusion`, `ph_total_variation_flow`, pixels near the border | spots | as if the picture were mirrored |
 
 ## 1.3.4 — 2026-12-26
 
