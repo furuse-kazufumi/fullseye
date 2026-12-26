@@ -192,7 +192,8 @@ def test_search_says_why_there_is_no_answer():
         return AK.arm_ik_numeric(arm, T, task="position")
     assert np.degrees(at(1, 1, 0)["q_rad"]) == pytest.approx([0, 90], abs=1e-4)
     assert [at(*p)["why"] for p in ((3, 0, 0), (-1, -1, 0), (2, 0, 0), (1, 1, .5))] == \
-        ["unreachable", "limit", "singular", "not_found"]
+        ["unreachable", "limit", "ok", "not_found"]                    # stretched to (2, 0): reached, and singular
+    assert at(2, 0, 0)["smallest"] < 1e-3
     assert at(3, 0, 0)["error_m"] == pytest.approx(1.0, abs=1e-3) and np.isnan(at(3, 0, 0)["q_rad"]).all()
 
 
@@ -236,7 +237,8 @@ def test_urdf_axis_fixed_and_sliding_joints():
             '<limit lower="0" upper="1" velocity="0.5" effort="1"/></joint>'
             '<joint name="f" type="fixed"><parent link="b"/><child link="c"/><origin xyz="0 0 1" rpy="0 0 1.5707963267948966"/></joint>'
             '<joint name="t" type="continuous"><parent link="c"/><child link="d"/><origin xyz="1 0 0"/><axis xyz="1 0 0"/></joint></robot>')
-    arm = AK.arm_from_urdf(text)
+    with pytest.warns(UserWarning, match="'t'"):
+        arm = AK.arm_from_urdf(text)
     assert arm["joint_names"] == ("s", "t") and np.isinf(arm["limits"][1]).all()
     r = AK.arm_fk(arm, [0.25, H])
     assert r["tip"][:3, 3] == pytest.approx([0, 1.25, 1], abs=1e-15)

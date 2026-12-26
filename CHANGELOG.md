@@ -16,11 +16,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   - `arm_fk`: position and orientation of every joint and of the tip. `arm_jacobian`; `arm_manipulability`: how close the
     arm is to a singular position.
     `base_pose` says where the base stands. The elbow of the UR5e has the range of the newer manual, +-160 degrees;
-    `elbow_deg=360` gives the older one. A URDF speed limit of 0 is taken as "not stated", with a warning.
+    `elbow_deg=360` gives the older one. A URDF speed limit of 0 or none is taken as "not stated", with a warning.
   - `arm_ik`: all answers, up to 8, for 6-joint arms with a spherical wrist or of the UR type; 10,000 poses in about 0.3 s.
     `arm_ik_numeric`: any arm, also 7 joints and sliding joints, within the joint ranges. `arm_ik_pen`: the turn about the
     pen is free. Where there is no answer the values are nan and the reason is given (`unreachable`, `limit`, `singular`,
     `not_found`).
+    `arm_ik_numeric` returns every answer within the tolerances and says in `smallest` how near it is to a singular position.
   - `arm_path`: joint angles over time for a pen along a path. The branch is chosen for the whole path at once; angles go on
     past 180 degrees instead of jumping by 360; points that cannot be reached, or lie near a singular position, are named.
     With `start_rad` it begins where the arm stands, full turns included, and `start_move_rad` says what is left to move.

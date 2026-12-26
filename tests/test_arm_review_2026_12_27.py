@@ -171,9 +171,6 @@ def test_08_the_search_goes_on_after_a_singular_answer():
         r = AK.arm_ik_numeric(arm, T)
         assert r["why"] == "ok" and AK.arm_fk(arm, r["q_rad"])["tip"] == pytest.approx(T, abs=1e-5)
     assert seen >= 5
-    X = np.eye(4)
-    X[0, 3] = 2.0
-    assert AK.arm_ik_numeric(_planar(2), X, task="position")["why"] == "singular"      # stretched: there is no other
 
 
 # 9
@@ -293,3 +290,148 @@ def test_all_checks_of_the_clearance_in_one_call():
     H[:3, 3] = [0.3, -0.2, 0.02]
     r = AP.arm_clearance(_pen(), [Q, Q + 0.1], floor_z_m=0.0, sheet_pose=H, sheet_size_m=((0, .4), (0, .3)), mounted="base")
     assert all(isinstance(r[k], dict) for k in ("floor", "sheet", "self")) and r["fixed"]
+
+
+# ================================================================ 2 回目の点検(8 件)
+def _slide(lo):
+    return AK.arm_from_dh([(0, 0, 0, 90), (0, 0, 0, 90), (0, 0, .45, 0)], convention="standard", length_unit="m", angle_unit="deg",
+                          prismatic=[False, True, False], limits=[(-180, 180), (lo, .6), (-180, 180)])
+
+
+def test_2_01_a_sliding_rod_is_compared_wherever_it_is_long_enough():
+    """前: 滑る範囲の下限が 0 だと、伸びていても組が全部の行から消え、self は None、fixed も空。"""
+    for lo in (0.0, 0.2):
+        r = AP.arm_clearance(_slide(lo), [0, .5, D(-90)], radius_m=.03)
+        assert r["self"]["gap_m"] == pytest.approx(-0.06, abs=1e-9)
+    r = AP.arm_clearance(_slide(0.0), [[0, .01, D(-90)], [0, .5, D(-90)]], radius_m=.03)
+    assert r["self"]["index"] == 1 and r["left_out"] == [{"parts": ("joint 2 - 3", "joint 3 - 4"), "rows": 1}]
+    r = AP.arm_clearance(_slide(0.0), [0, .01, D(-90)], radius_m=.03)
+    assert r["self"] is None and r["left_out"][0]["rows"] == 1
+
+
+def test_2_01_no_pair_disappears_without_a_word():
+    """どの腕でも、比べた組 + 変わらない組 + 除いた組 = 全部の組。"""
+    rng = np.random.default_rng(3)
+    arms = [(_pen(), {}), (_pen(), {"radius_m": 0.05}), (_planar(4), {"radius_m": 0.05}), (_slide(0.0), {"radius_m": 0.03})]
+    for _ in range(40):
+        n = int(rng.integers(1, 8))
+        rows = np.column_stack([rng.uniform(-3, 3, n), rng.uniform(-.3, .3, n), rng.uniform(-.4, .4, n), rng.uniform(-2, 2, n)])
+        rows[rng.random((n, 4)) < 0.3] = 0
+        slide = rng.random(n) < 0.3
+        arms.append((AK.arm_from_dh(rows, convention=str(rng.choice(["standard", "modified"])), length_unit="m", angle_unit="rad",
+                                    prismatic=slide, limits=[(0, .5) if x else (-3, 3) for x in slide]), {"radius_m": 0.04}))
+    for arm, kw in arms:
+        q = rng.uniform(*np.clip(arm["limits"], -3, 3).T, (3, arm["n"]))
+        r = AP.arm_clearance(arm, q, **kw)
+        c, m = r["pairs"], len(r["parts"])
+        assert c["compared"] + c["fixed"] + c["left_out"] == c["all"] == m * (m - 1) // 2
+        assert c["fixed"] == len(r["fixed"]) and c["left_out"] == sum(x["rows"] == 3 for x in r["left_out"])
+        assert (r["self"] is None) == (c["compared"] == 0)
+
+
+def test_2_02_only_marks_are_joined_and_old_forms_of_a_character_stay(tmp_path):
+    """前: 神・福・都の旧字体(CJK 互換漢字)が新字体に替わった。"""
+    bar = [(100, 0, 200, 800)]
+    f = _font(tmp_path, {"\ufa19": bar, "\ufa1b": bar, "\ufa26": bar, "\u795e": bar * 1 + [(400, 0, 500, 800)], "\ud55c": bar,
+                         "\u1ebf": bar})
+    r = SF.text_strokes("\ufa19\ufa1b\ufa26", 1.0, font_path=f)
+    assert r["text"] == "\ufa19\ufa1b\ufa26" and len(r["strokes"]) == 3
+    kept = "".join(chr(c) for c in [*range(0xf900, 0xfb00), *range(0x2f800, 0x2fa20)] if unicodedata.category(chr(c)) == "Lo")
+    assert SF._joined(kept) == kept
+    assert SF._joined("\u1112\u1161\u11ab") == "\ud55c"                  # Hangul in parts, as macOS writes it
+    assert SF._joined("e\u0302\u0301x") == "\u1ebfx" and SF._joined("a\u0323\u0302") == "\u1ead"
+    with pytest.raises(ValueError, match="no glyph"):
+        SF.text_strokes("\ufa1c", 1.0, font_path=f)
+    with pytest.raises(ValueError, match="U\\+3099"):
+        SF.text_strokes("\ufa19\u3099", 1.0, font_path=f)
+
+
+def test_2_03_an_answer_within_the_tolerances_is_returned_with_its_nearness():
+    """前: 肘 1e-4 rad の 100 姿勢のうち 74 が singular。"""
+    two = _planar(2)
+    for x in np.random.default_rng(0).uniform(-3, 3, 40):
+        r = AK.arm_ik_numeric(two, AK.arm_fk(two, [x, 1e-4])["tip"], task="position")
+        assert r["ok"] and r["error_m"] <= 1e-7 and r["smallest"] < 1e-3
+    X = np.eye(4)
+    X[0, 3] = 2.0                                                        # stretched: singular, and the only answer
+    r = AK.arm_ik_numeric(two, X, task="position")
+    assert r["why"] == "ok" and r["smallest"] < 1e-3 and r["error_m"] <= 1e-7
+    X[0, 3] = 2.1
+    r = AK.arm_ik_numeric(two, X, task="position")
+    assert not r["ok"] and math.isnan(r["smallest"])
+    assert AK.arm_ik_numeric(AK.arm_preset(), AK.arm_fk(AK.arm_preset(), D([20, -70, 90, -50, 0, 10]))["tip"])["smallest"] > 1e-4
+
+
+def test_2_04_turns_are_followed_only_for_the_joints_that_need_it(monkeypatch):
+    """前: 5 関節の範囲が ±720 度だと 5^5 = 3125 とおりの回転を全部の点で持った。答えは全部を持った時と同じ。"""
+    rows = [(0, .1625, 0, 90), (0, 0, -.425, 0), (0, 0, -.3922, 0), (0, .1333, 0, 90), (0, .0997, 0, -90), (0, .0996, 0, 0)]
+    t = D(np.linspace(0, 342, 60))
+    P = np.c_[.5 * np.cos(t), .5 * np.sin(t), np.full(60, .2)]
+    used = []
+    real = AP._turn_states
+
+    def count(*a):
+        out = real(*a)
+        used.append(len(out[0]))
+        return out
+    monkeypatch.setattr(AP, "_turn_states", count)
+    for wide in (360, 720):
+        arm = AK.arm_with_tool(AK.arm_from_dh(rows, convention="standard", length_unit="m", angle_unit="deg",
+                                              limits=[(-185, 185)] + [(-wide, wide)] * 5), .15)
+        r = AP.arm_path(arm, P, (0, 0, -1), rolls=6, max_jump_rad=0.6)
+        if r["ok"]:
+            assert AK.arm_fk(arm, r["q_rad"])["within_limits"].all()
+    assert used and max(used) <= 25
+
+
+def test_2_04_the_answer_is_the_one_of_the_full_search():
+    rng = np.random.default_rng(5)
+    met = 0
+    for k in range(12):
+        arm = _pen(elbow_deg=360)
+        arm["limits"] = D(np.array([[-200, 200], [-360, 360], [-200, 200], [-360, 360], [-190, 190], [-360, 360.0]]))
+        t = np.linspace(0, rng.uniform(3, 6), 40) + rng.uniform(-3, 3)
+        P = np.c_[.5 * np.cos(t), .5 * np.sin(t), np.full(40, .2)]
+        C = AK.arm_ik_pen(arm, P, (0, 0, -1), rolls=2)["candidates_rad"]
+        node = np.where(np.isnan(C[:, :, 0]), np.inf, 0.0)
+        for start in (None, C[0][np.flatnonzero(np.isfinite(node[0]))[0]]):
+            lazy, i = AP._with_turns(arm, C, node, 0.6, np.ones(6), start)
+            full, j = AP._with_turns(arm, C, node, 0.6, np.ones(6), start, follow=range(6))
+            assert (lazy is None) == (full is None)
+            if full is not None:
+                met += 1
+                assert np.array_equal(lazy[0], full[0]) and np.array_equal(lazy[1], full[1])
+    assert met >= 6
+
+
+def test_2_05_an_elbow_range_that_may_be_radians_is_refused():
+    """前: 2.79(ラジアンのつもり)や True が ±2.79 度・±1 度として通った。線 = 2 pi: 許される最大の 360 度をラジアンで書いた値。"""
+    for bad in (math.radians(160), 2 * math.pi, True, "160"):
+        with pytest.raises(ValueError, match="elbow_deg"):
+            AK.arm_preset(elbow_deg=bad)
+    assert np.degrees(AK.arm_preset(elbow_deg=10)["limits"][2]) == pytest.approx([-10, 10])
+
+
+def test_2_06_the_turn_of_the_pen_fits_at_every_point():
+    """前: 2 点目が near そのものでも 1.8 度ずれた(1 点目の向きだけで合わせた)。"""
+    pen = _pen()
+    q = np.random.default_rng(8).uniform(-2.5, 2.5, (3, 6))
+    T = AK.arm_fk(pen, q)["tip"]
+    for i in range(3):
+        r = AK.arm_ik_pen(pen, T[:, :3, 3], T[:, :3, 2], near_rad=q[i])
+        assert r["q_rad"][i] == pytest.approx(q[i], abs=1e-6)
+        assert r["roll_rad"].shape == r["candidates_rad"].shape[:2]
+
+
+def test_2_07_a_joint_without_a_limit_has_no_known_speed():
+    text = ('<robot name="r"><link name="a"/><link name="b"/><joint name="j" type="continuous"><parent link="a"/><child link="b"/>'
+            '<axis xyz="0 0 1"/></joint></robot>')
+    with pytest.warns(UserWarning, match="'j'"):
+        assert AK.arm_from_urdf(text)["speed_unknown"] == ("j",)
+
+
+def test_2_08_mounted_none_is_nothing():
+    a, b = (AP.arm_clearance(_pen(), Q, floor_z_m=0.0, **kw) for kw in ({"mounted": None}, {}))
+    assert a == b
+    with pytest.raises(ValueError, match="mounted"):
+        AP.arm_clearance(_pen(), Q, floor_z_m=0.0, mounted=3)
