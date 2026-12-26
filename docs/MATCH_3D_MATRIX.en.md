@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: e49e5ba8de03 -->
+<!-- i18n-source-sha: 4bbd5f2bd6a5 -->
 # fullseye 3D Vision Toolkit (for Physical AI, differentiating from HALCON/OpenCV)
 
 <!-- i18n-switcher -->

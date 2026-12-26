@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_color_artistic]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # xsitk_signed_maurer_dist — 2D `extra` op
@@ -39,7 +39,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 ## 使い方
 
-符号付き距離マップ(SimpleITK ``SignedMaurerDistanceMap``)を tanh で [0,1] に押し込んだもの。二値領域の境界からの距離(内側/外側とも)を、境界付近ほど 0.5 から離れる連続値の画像として表す。
+符号付き距離マップ(SimpleITK ``SignedMaurerDistanceMap``)を tanh で [0,1] に押し込んだもの。二値領域の境界からの距離(内側/外側とも)を、境界で 0.5、境界から遠いほど 0.5 から離れる連続値の画像として表す(内側は 0.5 より暗く、外側は明るい)。
 
 ``a`` は tanh のスケール(``1.0+9.0*a`` で 1〜10。大きいほど遷移が緩やかで広い範囲がグレーになる)を振る。``b`` は未使用。距離を画素座標のスケールで解釈する点、符号(内側/外側どちらが正か)は SimpleITK のデフォルト規約に従う点に注意。
 

@@ -10,6 +10,7 @@ import math
 import numpy as np
 
 from backend_safe import require_int_param, require_positive_finite
+from backends_physics import _shift
 
 
 def _img(a):
@@ -29,13 +30,21 @@ def _local_dft_allocation_bytes(shape, factor: int) -> int:
 
 
 def convol_fft(image, filter_mask):
-    """FFT による線形畳み込み(convol_fft/convol_image)。"""
+    """FFT による線形畳み込み(convol_fft)。
+
+    :func:`convol_image` と違う点が 2 つある(奇数のカーネルで縁から離れた画素では一致する)。
+    画像の外は 0 とみなすので縁が暗くなる(``convol_image`` は鏡映)。偶数 n のカーネルの原点は
+    添字 n/2 - 1(``convol_image`` は n/2)なので、結果が 1 画素ずれる。
+    """
     from scipy.signal import fftconvolve
     return fftconvolve(_img(image), _img(filter_mask), mode="same")
 
 
 def convol_image(image, filter_mask):
-    """空間畳み込み(convol_image)。"""
+    """空間畳み込み(convol_image)。画像の外は鏡映、偶数 n のカーネルの原点は添字 n/2。
+
+    :func:`convol_fft` とは縁の扱いと偶数カーネルの原点が違う。
+    """
     from scipy.ndimage import convolve
     return convolve(_img(image), _img(filter_mask), mode="reflect")
 
@@ -287,13 +296,18 @@ def gen_savitzky_golay_filter(size=5, order=2, deriv=0):
 
 
 def wiener_filter(image, psf, noise=0.01):
-    """Wiener デコンボリューション(wiener_filter)。"""
+    """Wiener デコンボリューション(wiener_filter)。
+
+    ``psf`` は中央 ``((h-1)/2, (w-1)/2)`` を原点とする小さな核(``gen_psf_motion`` / ``gen_psf_defocus`` の並び)。
+    結果は入力と同じ位置に出る(偶数寸法の核は中央が画素の間にあるので、そのぶん半画素ずれる)。
+    """
     im = _img(image); h = _img(psf)
     if h.size == 0:
         raise ValueError("wiener_filter: psf must not be empty")
     H = np.fft.fft2(h, s=im.shape)
-    row_phase = np.exp(-2j * np.pi * np.fft.fftfreq(im.shape[0]) * ((h.shape[0] - 1) / 2))
-    col_phase = np.exp(-2j * np.pi * np.fft.fftfreq(im.shape[1]) * ((h.shape[1] - 1) / 2))
+    # 核は [0, 0] から置かれるので、中央を原点へ**戻す**位相は正の符号(負だと同じだけ先へ送り、像がずれる)。
+    row_phase = np.exp(2j * np.pi * np.fft.fftfreq(im.shape[0]) * ((h.shape[0] - 1) / 2))
+    col_phase = np.exp(2j * np.pi * np.fft.fftfreq(im.shape[1]) * ((h.shape[1] - 1) / 2))
     H *= row_phase[:, None]
     H *= col_phase[None, :]
     Hn = H
@@ -302,19 +316,78 @@ def wiener_filter(image, psf, noise=0.01):
     return np.fft.ifft2(G * W).real
 
 
+def _neighbour_mean(im):
+    """上下左右 4 画素の平均。画像の外は縁の画素で代える(``np.roll`` だと反対側の縁が混ざる)。"""
+    return 0.25 * (_shift(im, -1, 0) + _shift(im, 1, 0) + _shift(im, 0, -1) + _shift(im, 0, 1))
+
+
 def harmonic_interpolation(image, region):
     """穴(region=True)を Laplace 方程式(調和関数)で埋める(harmonic_interpolation)。"""
     im = _img(image).copy(); m = np.broadcast_to(np.asarray(region, bool), im.shape)
     if not m.any():
         return im
     for _ in range(500):
-        avg = 0.25 * (np.roll(im, 1, 0) + np.roll(im, -1, 0)
-                      + np.roll(im, 1, 1) + np.roll(im, -1, 1))
+        avg = _neighbour_mean(im)
         new = np.where(m, avg, im)
         if np.abs(new - im)[m].max() < 1e-6:
             im = new; break
         im = new
-    return im
+    return _finish_harmonic(im, m, "harmonic_interpolation")
+
+
+#: 直接法で解く穴の画素数の上限(100 万画素で約 10 秒・2 GB)。
+_HARMONIC_DIRECT_MAX = 1_000_000
+
+
+def _finish_harmonic(im, region, op, solve=True):
+    """反復で埋めた穴を Laplace 方程式の解と比べ、既知の画素の最大の絶対値の 1e-3 より離れていれば解で置き換える。
+
+    反復の必要回数は穴の幅の 2 乗で増えるので、固定回数では大きな穴に元の中身が残る。差が 1e-3(8 bit の 1/4 階調)
+    以下なら ``im`` をそのまま返す。``solve=False`` は置き換えずに警告だけ出す。画像の外は縁の複製(流れ 0)。
+    """
+    import warnings
+    from scipy import sparse
+    from scipy.sparse.linalg import splu
+    hole = np.broadcast_to(np.asarray(region, bool), im.shape)
+    H, W = im.shape[:2]
+    planes, holes = im.reshape(H, W, -1), hole.reshape(H, W, -1)
+    out = planes.copy()
+    for c in range(planes.shape[2]):
+        p, h = planes[..., c], holes[..., c]
+        r, q = np.nonzero(h)
+        n = r.size
+        if n == 0:
+            continue
+        if n == h.size or n > _HARMONIC_DIRECT_MAX:
+            why = "no known pixel is left" if n == h.size else "the hole has more than %d pixels" % _HARMONIC_DIRECT_MAX
+            warnings.warn("%s: the fill was not solved (%s); the old content of the hole may remain in the result"
+                          % (op, why), RuntimeWarning, stacklevel=3)
+            continue
+        index = np.full((H, W), -1); index[r, q] = np.arange(n)
+        degree, rhs, rows, cols = np.zeros(n), np.zeros(n), [], []
+        for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            rr, cc = r + dr, q + dc
+            k = np.flatnonzero((rr >= 0) & (rr < H) & (cc >= 0) & (cc < W))
+            j = index[rr[k], cc[k]]
+            degree[k] += 1
+            rows.append(k[j >= 0]); cols.append(j[j >= 0])
+            k = k[j < 0]
+            rhs[k] += p[rr[k], cc[k]]
+        if not np.isfinite(rhs).all():
+            continue                               # 既知の画素が NaN/Inf: 解は定まらない(従来どおり NaN が残る)
+        rows, cols = np.concatenate(rows), np.concatenate(cols)
+        A = sparse.diags(degree) - sparse.csr_matrix((np.ones(rows.size), (rows, cols)), shape=(n, n))
+        u = splu(A.tocsc(), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0,
+                 options={"SymmetricMode": True}).solve(rhs)
+        gap = np.abs(u - p[h]).max()
+        if gap <= 1e-3 * float(np.abs(p[~h]).max()):
+            continue
+        if solve:
+            out[..., c][h] = u
+        else:
+            warnings.warn("%s: the given number of iterations leaves the fill up to %.3g away from the finished one; "
+                          "leave iterations out to get the finished fill" % (op, gap), RuntimeWarning, stacklevel=3)
+    return out.reshape(im.shape)
 
 
 
@@ -380,6 +453,14 @@ def sp_distribution(p_salt=0.05, p_pepper=0.05, n=256):
 
 
 def noise_distribution_mean(images):
-    """複数観測から画素ごとノイズ標準偏差の平均を推定(noise_distribution_mean)。"""
+    """複数観測から画素ごとノイズ標準偏差の平均を推定(noise_distribution_mean)。
+
+    同じ場面の画像が 2 枚以上要る(1 枚ではばらつきが定義されない → ValueError)。少ない枚数の標本標準偏差は
+    真の値より小さく出るので、不偏分散(n − 1)を使い、正規分布の係数 c4(n) = E[s]/σ で割って戻す。
+    """
     stack = np.stack([np.asarray(im, float) for im in images], axis=0)
-    return float(stack.std(axis=0).mean())
+    n = stack.shape[0]
+    if n < 2:
+        raise ValueError("noise_distribution_mean: at least 2 images of the same scene are needed, got %d" % n)
+    c4 = math.sqrt(2.0 / (n - 1)) * math.exp(math.lgamma(n / 2.0) - math.lgamma((n - 1) / 2.0))
+    return float(stack.std(axis=0, ddof=1).mean() / c4)

@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(lbl_sk_remove_holes)
 examples: [gallery2d_region]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # sk_remove_holes — 2D `region` op
@@ -39,9 +39,9 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 ## 使い方
 
-小さい穴埋め。前景領域の内部にある背景の孔(穴)のうち、面積がしきい値未満のものだけを塗りつぶす —— 大きな孔(意図した開口部)は残す。
+小さい穴埋め。前景領域の内部にある背景の孔(穴)のうち、面積がしきい値**以下**(ちょうども含む)のものだけを塗りつぶす —— 大きな孔(意図した開口部)は残す。
 
-HALCON の `fill_up`(Fill up holes in regions.)に相当(近似。HALCON 版は全ての孔を埋めるが、こちらは面積フィルタ付き)。実装は ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` —— a は埋める孔の面積上限を 8〜68 画素に振る。b は未使用。
+HALCON の `fill_up`(Fill up holes in regions.)に相当(近似。HALCON 版は全ての孔を埋めるが、こちらは面積フィルタ付き)。実装は ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` —— a は埋める孔の面積上限を 8〜68 画素に振る(scikit-image 0.25 以前では、ちょうどの面積の孔は残る)。b は未使用。
 
 ## 詳しい使い方ガイド
 

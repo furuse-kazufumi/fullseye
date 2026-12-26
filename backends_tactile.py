@@ -63,6 +63,7 @@ const_mid / tiny4 / single_bright), fail-soft via the shared ``sanitize``.
 from __future__ import annotations
 
 import numpy as np
+import tilestat as _tilestat
 from lazy_scipy import ndimage
 
 _EPS = 1e-12
@@ -299,7 +300,7 @@ def tac_shear_field(v, a, b):
     diff = np.sqrt(np.maximum((j11 - j22) ** 2 + 4.0 * j12 * j12, 0.0))
     coh = np.where(trace > 1e-10, diff / np.maximum(trace, _EPS), 0.0)
     coh = np.clip(np.nan_to_num(coh, nan=0.0, posinf=0.0, neginf=0.0), 0.0, 1.0)
-    tmax = float(trace.max()) if trace.size else 0.0
+    tmax = _tilestat.amax(trace) if trace.size else 0.0
     if not np.isfinite(tmax) or tmax <= 1e-12:
         return np.zeros((H, W), np.float64)
     energy = np.clip(trace / tmax, 0.0, 1.0)           # de-emphasise flat gel

@@ -29,6 +29,7 @@ from __future__ import annotations
 import numpy as np
 
 from fslib import check_count
+from video import gif_delay_ms
 
 TASK = "HumanoidTorque.walk.perfect"
 DIMS = None          # set after env introspection: [obs, 64, 64, act]
@@ -210,7 +211,7 @@ def render(out_gif="out/evis_walk.gif", weights="out/evis_policy.npz", *, horizo
     dx = float(d.qpos[0]) - x0
     if frames:
         frames[0].save(out_gif, save_all=True, append_images=frames[1:],
-                       duration=int(1000 / max(1, fps)), loop=0)
+                       duration=gif_delay_ms(max(1, fps)), loop=0)
     log(f"render: {out_gif} | learned policy walked {steps} steps dx={dx:.2f} m before "
         f"{'falling' if steps < horizon else 'horizon'}")
     return {"gif": out_gif, "steps": steps, "dx": dx}

@@ -34,6 +34,7 @@ from __future__ import annotations
 import numpy as np
 from lazy_scipy import ndimage
 from lazy_optional import lazy_attribute, module_available
+from arrayform import knob01 as _knob, mask_2d as _as_mask, max_all_ones_rect as _max_all_ones_rect
 
 # Keep the optional region implementation visible to the indexer.
 # optional な領域実装を索引生成器から見えるようにする。
@@ -54,30 +55,10 @@ SKIPPED = {
 # --------------------------------------------------------------------------- #
 # small shared helpers
 # --------------------------------------------------------------------------- #
-def _as_mask(v) -> np.ndarray:
-    """Coerce any region-ish input to a 2-D boolean foreground mask (fail-soft)."""
-    a = np.asarray(v, dtype=np.float64)
-    if a.ndim == 0:
-        a = a.reshape(1, 1)
-    elif a.ndim == 1:
-        a = a.reshape(1, -1)
-    elif a.ndim > 2:
-        a = a.reshape(a.shape[0], -1)
-    return np.isfinite(a) & (a > 0.5)
 
 
 def _clip01(a: np.ndarray) -> np.ndarray:
     return np.clip(np.nan_to_num(a, nan=0.0, posinf=1.0, neginf=0.0), 0.0, 1.0)
-
-
-def _knob(x: float) -> float:
-    try:
-        x = float(x)
-    except (TypeError, ValueError):
-        return 0.5
-    if not np.isfinite(x):
-        return 0.5
-    return min(1.0, max(0.0, x))
 
 
 def _disk(shape, cy: float, cx: float, r: float) -> np.ndarray:
@@ -252,31 +233,6 @@ def _oriented_rect_mask(shape, cy, cx, long_len, short_len, angle):
     hu = long_len / 2.0 + 0.5
     hv = short_len / 2.0 + 0.5
     return (np.abs(pu) <= hu) & (np.abs(pv) <= hv)
-
-
-def _max_all_ones_rect(m: np.ndarray):
-    """Largest axis-aligned all-True rectangle. Returns (top, left, bottom, right)."""
-    h, w = m.shape
-    if not m.any():
-        return None
-    height = np.zeros(w, dtype=np.int64)
-    best = None                                           # (area, top, left, bottom, right)
-    for r in range(h):
-        height = np.where(m[r], height + 1, 0)
-        stack = []                                        # (start_col, bar_height)
-        for i in range(w + 1):
-            cur = int(height[i]) if i < w else 0
-            start = i
-            while stack and stack[-1][1] > cur:
-                idx, hgt = stack.pop()
-                area = hgt * (i - idx)
-                if hgt > 0 and (best is None or area > best[0]):
-                    best = (area, r - hgt + 1, idx, r, i - 1)
-                start = idx
-            stack.append((start, cur))
-    if best is None:
-        return None
-    return (best[1], best[2], best[3], best[4])
 
 
 # --------------------------------------------------------------------------- #

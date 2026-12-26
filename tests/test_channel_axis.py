@@ -423,9 +423,9 @@ def test_the_probe_sees_what_the_first_one_missed(name):
 
 
 def test_the_two_groups_of_the_list():
-    """89 本は raise で拒否、123 本(1.3.3 の 122 本と 1.3.4 の macro_edge)は 1.3.x では警告だけ。"""
+    """89 本は raise で拒否、123 本(1.3.3 の 122 本と 1.3.4 の macro_edge)と xsk3_peak_local_max は 1.3.x では警告だけ。"""
     old = api._CHANNEL_UNSAFE_IMAGE_OPS | api._CHANNEL_UNSAFE_REGION_OPS
-    assert (len(old), len(api._CHANNEL_WARN_ONLY_OPS)) == (89, 123)
+    assert (len(old), len(api._CHANNEL_WARN_ONLY_OPS)) == (89, 124)
     assert not old & api._CHANNEL_WARN_ONLY_OPS
     assert api._CHANNEL_REFUSED_BY_RAISE == old
 

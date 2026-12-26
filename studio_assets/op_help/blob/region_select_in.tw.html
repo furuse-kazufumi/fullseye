@@ -1,0 +1,41 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">region_select_in — BLOB <code style="color:#22d3bf">select</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">mask</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.region_select_in(region: &#x27;Any&#x27;, area: &#x27;Any&#x27;, how: &#x27;str&#x27; = &#x27;inside&#x27;, connectivity: &#x27;int&#x27; = 8) -&gt; &#x27;dict&#x27;</code>(要直接呼叫實作,<code style="color:#22d3bf">import blob2d; blob2d.region_select_in(region: &#x27;Any&#x27;, area: &#x27;Any&#x27;, how: &#x27;str&#x27; = &#x27;inside&#x27;, connectivity: &#x27;int&#x27; = 8) -&gt; &#x27;dict&#x27;</code>;從台帳取用則 <code style="color:#22d3bf">opsblob.get(&quot;region_select_in&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>從遮罩或可以相互重疊的區域清單中,選擇位於矩形內或與之接觸的區域。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>The pixels themselves are compared, not the box around a region: a rectangle in the empty corner of an L touches nothing.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>region : ndarray, list or realrun.RunFamily</p>
+<p>As for <code style="color:#22d3bf">region_select_at</code>: one mask, taken apart into its connected parts, or a list whose places, from 1, are the numbers.</p>
+<p>area : array_like</p>
+<p><code style="color:#22d3bf">(x, y, width, height)</code> in whole pixels, as in <code style="color:#22d3bf">marked=x,y,width,height</code> of a window; with a width or height of 0 it</p>
+<p>holds nothing. Or two opposite corners <code style="color:#22d3bf">[(x, y), (x, y)]</code>, in any order, or an outline <code style="color:#22d3bf">(N, 2)</code> with at least 3</p>
+<p>corners: these take the pixels whose centre lies in them or on their border. It may reach beyond the picture.</p>
+<p>how : str</p>
+<p><code style="color:#22d3bf">&quot;inside&quot;</code>: every pixel of the object lies in the area. <code style="color:#22d3bf">&quot;touch&quot;</code>: at least one does; so it is when the area lies</p>
+<p>completely within the object.</p>
+<p>connectivity : int</p>
+<p>For one mask. 8: pixels that touch at a corner belong together; 4: only along an edge.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">found</code>; <code style="color:#22d3bf">labels</code> and <code style="color:#22d3bf">chosen</code>, the same list of numbers in rising order, ready for <code style="color:#22d3bf">blob_features(..., only=...)</code>;</p>
+<p><code style="color:#22d3bf">mask</code>, a bool image of all of them.</p>
+<p><code style="color:#22d3bf">select_shape</code> compares one feature with limits and does not look at a place in the picture.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">blob_analysis 族使用指南</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• (尚無)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">select</code>)</h3>
+<p><a style="color:#22d3bf" href="opblob:blob_select">blob_select</a> · <a style="color:#22d3bf" href="opblob:blob_select_largest">blob_select_largest</a> · <a style="color:#22d3bf" href="opblob:blob_select_at">blob_select_at</a> · <a style="color:#22d3bf" href="opblob:region_select_at">region_select_at</a> · <a style="color:#22d3bf" href="opblob:blob_select_in">blob_select_in</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: blob2d.py — BLOB 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -41,6 +41,7 @@ from typing import Dict, Optional, Sequence
 
 import numpy as np
 from lazy_scipy import ndimage
+from argcheck import number_in_interval as _num
 
 #: 1 枚の画像の画素数の上限(他の 2-D 族と同じ桁)。
 MAX_PIXELS = 50_000_000
@@ -69,18 +70,6 @@ DEFAULT_GRADE_EDGES = (0.05, 0.25, 0.50)
 # --------------------------------------------------------------------------- #
 # 入力の検査                                                                    #
 # --------------------------------------------------------------------------- #
-def _num(v, name: str, op: str, lo: float = -math.inf, hi: float = math.inf,
-         lo_open: bool = False) -> float:
-    if isinstance(v, bool):
-        raise ValueError("%s: %s must be a number (got bool)" % (op, name))
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a number (got %r)" % (op, name, v)) from None
-    if not math.isfinite(f) or f < lo or f > hi or (lo_open and f == lo):
-        raise ValueError("%s: %s must be finite and in %s%g, %g] (got %r)"
-                         % (op, name, "(" if lo_open else "[", lo, hi, v))
-    return f
 
 
 def _rgb(x, op: str) -> np.ndarray:

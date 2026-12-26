@@ -200,11 +200,26 @@ _MODELS = {
 }
 
 
+def _step_scale(model: str, k: int, x, th) -> float:
+    """θ_k がどれだけ動くとモデルの形が変わるか(中心差分の幅の物差し、x と同じ単位で動く)。
+
+    線形なパラメータはどの幅でも差分が厳密なので inf(従来の幅のまま)。
+    """
+    if model == "gaussian_peak" and k in (1, 2):
+        s = abs(float(th[2]))                          # 位置 μ と幅 s はどちらも幅 s が物差し
+        return s if s > 0 else math.inf
+    if (model, k) in (("exp_decay", 1), ("sinusoid", 1)):
+        top = float(np.max(np.abs(x)))                 # k·x と 2π f·x が 1 変わる量
+        return 1.0 / (top * (2 * math.pi if model == "sinusoid" else 1.0)) if top > 0 else math.inf
+    return math.inf
+
+
 def crlb_gaussian(x, theta, sigma: float = 1.0, *, model: str = "gaussian_peak") -> dict:
     """白色ガウス雑音(標準偏差 sigma)の下での Cramér–Rao 下界。
 
     y_i = f(x_i; θ) + ε_i、ε ~ N(0, σ²) のとき Fisher 情報行列 I = JᵀJ / σ²(J = ∂f/∂θ、中心差分)、
     **どんな不偏推定量の共分散も I⁻¹ 以上**。``std`` は各パラメータの標準偏差の下限 √diag(I⁻¹)。
+    x の単位(m か µm か)を変えても、下界は同じ比で換算されるだけ(差分の幅をモデルの長さに合わせる)。
     ``model``: ``constant``(c)/ ``line``(a + bx)/ ``gaussian_peak``(A, μ, s)/ ``exp_decay``(A, k)/ ``sinusoid``(A, f, φ)。
     門: 定数の平均なら σ²/n。直線の最小二乗(効率的な推定量)のモンテカルロ分散が下界に一致する。
     """
@@ -219,10 +234,15 @@ def crlb_gaussian(x, theta, sigma: float = 1.0, *, model: str = "gaussian_peak")
     J = np.empty((x.size, th.size))
     for k in range(th.size):
         h = 1e-6 * max(1.0, abs(th[k]))
+        scale = _step_scale(model, k, x, th)
+        too_wide = h > 1e-3 * scale          # 差分の幅がモデルの変わる長さに対して大きすぎる
+        if too_wide:
+            h = 1e-5 * scale
         tp, tm = th.copy(), th.copy()
         tp[k] += h
         tm[k] -= h
-        J[:, k] = (f(x, tp) - f(x, tm)) / (2 * h)
+        width = tp[k] - tm[k] if too_wide else 2 * h      # |θ| ≫ h では丸めた後の実際の幅で割る
+        J[:, k] = (f(x, tp) - f(x, tm)) / width
     info = J.T @ J / sigma ** 2
     if not np.isfinite(info).all():
         raise ValueError("crlb_gaussian: Fisher information is non-finite")

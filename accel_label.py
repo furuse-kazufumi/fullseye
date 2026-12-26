@@ -30,6 +30,7 @@ NaN / inf を含む入力は CPU の op をそのまま呼ぶ(``select_largest``
 from __future__ import annotations
 
 import numpy as np
+from arrayform import knob01 as _knob
 
 try:
     import torch
@@ -169,17 +170,6 @@ def _to_region(outs, t):
     """CPU の答え(1 枚ごとの 2-D)を (B,1,H,W) float に戻す。"""
     x = np.stack([np.asarray(o, np.float32) for o in outs])[:, None]
     return torch.as_tensor(x, device=t.device)
-
-
-def _knob(x) -> float:
-    """``backends_regions3._knob`` と同じ(非有限は 0.5、[0,1] に切る)。"""
-    try:
-        x = float(x)
-    except (TypeError, ValueError):
-        return 0.5
-    if not np.isfinite(x):
-        return 0.5
-    return min(1.0, max(0.0, x))
 
 
 # ---- 領域 → 領域 -------------------------------------------------------------------------------

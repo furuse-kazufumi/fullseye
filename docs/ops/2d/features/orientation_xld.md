@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # orientation_xld — 2D `features` op
@@ -41,6 +41,9 @@ orientation of contours or polygons.）は同じ向きの角をラジアンで -
 
 ★2026-11-03 まで ``cv2.fitEllipse`` の角をそのまま使っていて、**短軸の、画面上で時計回りの角**
 (= 90 - θ)を返していた(反時計回り 20 度の棒で 0.389 = 70 度、45 度だけ偶然一致)。
+
+当てはめは**頂点**に対して行う(辺の途中は見ない)。異なる点が 5 個未満の輪郭(4 隅だけの
+矩形など)では楕円が決まらないので、囲む面積のモーメントから求める。
 
 ``a``, ``b`` は未使用。
 

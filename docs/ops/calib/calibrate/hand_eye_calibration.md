@@ -9,7 +9,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # hand_eye_calibration — CALIB `calibrate` op
@@ -27,6 +27,15 @@ fail-closed: 姿勢が 3 未満・組の数が合わない・非有限・相対�
 散っていない(X の回転が決まらない)ときは ``ValueError``。
 
 poses_a/poses_b: 4x4 剛体変換のリスト。隣接運動から相対運動を構成。
+
+**向き**(カメラを手先に付けた場合): ``poses_a[i]`` は手先 → ベース(手先座標の点をベース座標へ写す)、
+``poses_b[i]`` は **カメラ → 校正板**。返る X はカメラ → 手先。``solve_pnp`` や OpenCV が返すのは
+逆向きの校正板 → カメラなので、``np.linalg.inv`` で反転して渡す。
+With the camera on the gripper: ``poses_a`` = gripper to base, ``poses_b`` = camera to target
+(the inverse of what a PnP solver returns), X = camera to gripper.
+
+AX=XB の回転の残差が運動の回転の 10 % を超えると ``RuntimeWarning`` を出す(X は返す)。
+向きの取り違え・組の順番違い・大きな雑音のどれか。
 
 ## 詳しい使い方ガイド
 

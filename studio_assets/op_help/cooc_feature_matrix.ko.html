@@ -11,13 +11,14 @@
 <p><b>노브 b 를 훑기</b>(0.1 / 0.5 / 0.9, 다른 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cooc_feature_matrix.b.jpg">cooc_feature_matrix: 노브 b 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>그레이레벨 동시발생 행렬(GLCM, <code style="color:#22d3bf">skimage.feature.graycomatrix</code>, 16계조로 양자화, 거리 <code style="color:#22d3bf">1+3*a</code>, 각도 0°)로부터 Haralick 텍스처 특징 <code style="color:#22d3bf">energy</code>(각 2차 모멘트, 행렬 값의 집중도=텍스처의 균일성)를 계산한다. HALCON의 <code style="color:#22d3bf">cooc_feature_matrix</code>(Calculate gray value features from a co-occurrence matrix.)에 해당(HALCON은 여러 특징·여러 각도를 동시에 반환할 수 있지만, 여기서는 energy·각도 0° 고정으로 단순화).</p>
-<p><code style="color:#22d3bf">a</code>가 동시 발생을 취하는 화소 간 거리를 1~4 범위에서 바꾼다. ★<code style="color:#22d3bf">b &gt;= 0.75</code>이면 <b>0/45/90/135도의 4방향을 평균</b>한다(기본값 <code style="color:#22d3bf">b=0.5</code>는 종래대로 0도만이므로 기존 결과는 1비트도 바뀌지 않는다).</p>
+<p>그레이레벨 동시발생 행렬(GLCM, <code style="color:#22d3bf">skimage.feature.graycomatrix</code>, 16계조로 양자화, 거리 <code style="color:#22d3bf">1+3*a</code>, 각도 0°)로부터 Haralick 텍스처 특징 <code style="color:#22d3bf">energy</code>(각 2차 모멘트 Σ P², 행렬 값의 집중도=텍스처의 균일성)를 계산한다. HALCON의 <code style="color:#22d3bf">cooc_feature_matrix</code>(Calculate gray value features from a co-occurrence matrix.)에 해당(HALCON은 여러 특징·여러 각도를 동시에 반환할 수 있지만, 여기서는 energy·각도 0° 고정으로 단순화).</p>
+<p>이 값은 HALCON의 Energy와 같은 제곱합이며, <code style="color:#22d3bf">skimage</code> 의 <code style="color:#22d3bf">graycoprops</code> 의 <code style="color:#22d3bf">energy</code>(이 값의 제곱근)가 아니다. 1.3.4까지는 제곱근을 반환했다.</p>
+<p><code style="color:#22d3bf">a</code>가 동시 발생을 취하는 화소 간 거리를 1~4 범위에서 바꾼다. ★<code style="color:#22d3bf">b &gt;= 0.75</code>이면 <b>0/45/90/135도의 4방향을 평균</b>한다(기본값 <code style="color:#22d3bf">b=0.5</code> 는 0도만 사용).</p>
 <p>실사 텍스처(brick / grass / gravel)를 돌려서 측정하면(<code style="color:#22d3bf">poc_real_texture_invariance</code>의 6절) <b>효과가 있는지는 거리 <code style="color:#22d3bf">a</code>에 따라 달라진다</b>:</p>
-<p style="margin:2px 0 2px 12px">• 먼저 <code style="color:#22d3bf">a</code>를 늘리면 <b>재질끼리의 분해능 자체가 무너진다</b>(0.0328 -&gt; 0.0122, 2.7분의 1). 이방성인 brick의 흔들림 폭은 분해능의 <b>0.30 -&gt; 3.13배</b>로 부풀어 오른다.</p>
-<p style="margin:2px 0 2px 12px">• 4방향 평균은 <b>등방성 재질에는 단·중거리에서 효과가 있다</b>(grass 0.23 -&gt; 0.12, gravel 0.20 -&gt; 0.11).</p>
-<p style="margin:2px 0 2px 12px">• 이방성인 brick에는 <b>거리 4에서만 효과가 있고</b>(3.13 -&gt; 1.54), <b>거리 1에서는 오히려 악화된다</b>(0.30 -&gt; 0.56).</p>
-<p style="margin:2px 0 2px 12px">• 거리 4까지 오면 등방성인 grass조차 개선되지 않는다(0.17 -&gt; 0.19) —— 분해능이 무너진 뒤에는 평균해도 되찾을 수 없다.</p>
+<p style="margin:2px 0 2px 12px">• 먼저 <code style="color:#22d3bf">a</code>를 늘리면 <b>재질끼리의 분해능 자체가 무너진다</b>(0.0119 -&gt; 0.0033, 3.7분의 1). 이방성인 brick의 흔들림 폭은 분해능의 <b>0.98 -&gt; 13.78배</b>로 부풀어 오른다.</p>
+<p style="margin:2px 0 2px 12px">• 4방향 평균은 <b>등방성 재질에는 단·중거리에서 효과가 있다</b>(grass 0.21 -&gt; 0.11, gravel 0.22 -&gt; 0.12).</p>
+<p style="margin:2px 0 2px 12px">• 이방성인 brick에는 <b>거리 4에서만 효과가 있고</b>(13.78 -&gt; 6.18), <b>거리 1에서는 오히려 악화된다</b>(0.98 -&gt; 1.90).</p>
+<p style="margin:2px 0 2px 12px">• 거리 4까지 오면 등방성인 grass조차 개선되지 않는다(0.16 -&gt; 0.18) —— 분해능이 무너진 뒤에는 평균해도 되찾을 수 없다.</p>
 <p><b>긴 거리로 쓸 때는 평균을 적용하기 전에 재질이 아직 구분되는지 확인할 것.</b> 또한 「혼동 횟수」로 측정하면 절차(보간 차수·잘라 내는 방법·각도 스텝)에 민감하므로, 비(흔들림 폭 / 분해능) 쪽이 안정적이다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_texture_freq">gallery2d_texture_freq 패밀리 가이드</a></p>

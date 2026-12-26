@@ -16,7 +16,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>RGB 画像を別の色空間（HSV / Lab / YUV / XYZ）へ変換する。HALCON の <code style="color:#22d3bf">trans_from_rgb</code>（RGB 色空間から任意の色空間への変換）に相当。</p>
 <p>OpenCV があれば <code style="color:#22d3bf">cv2.cvtColor</code> を使う。無い環境で NumPy 実装を使うのは、OpenCV の 8bit 出力と全画素が一致する HSV だけ。Lab / YUV / XYZ は丸めが 1--2 LSB 異なる近似を返さず、<code style="color:#22d3bf">MissingBackendError</code> で <code style="color:#22d3bf">fullseye[opencv]</code> を案内して断る。Without OpenCV, only the bit-exact HSV conversion uses NumPy; Lab, YUV and XYZ raise <code style="color:#22d3bf">MissingBackendError</code> instead of returning a 1--2 LSB approximation.</p>
-<p>a は変換先を 4 通り（HSV, Lab, YUV, XYZ の順）から選ぶ（<code style="color:#22d3bf">min(3, int(a * 4))</code>）。b は未使用。8bit 量子化を経由するため、逆変換（<code style="color:#22d3bf">trans_to_rgb</code>）と組み合わせても厳密には可逆でない。</p>
+<p>a は変換先を 4 通り（HSV, Lab, YUV, XYZ の順）から選ぶ（<code style="color:#22d3bf">min(3, int(a * 4))</code>）。b は未使用。</p>
+<p><b>HSV の H は OpenCV の 0〜179（2 度刻み）を 255 で割った値</b>で、色相環の 1 周が 0〜180/255（約 0.706）に当たる。0〜1 の色相が要るときは <code style="color:#22d3bf">H * 255 / 180</code> （青 = 240 度は 0.4706、<code style="color:#22d3bf">colorsys</code> では 0.6667）。S と V は 0〜1。8bit 量子化を経由するため、逆変換（<code style="color:#22d3bf">trans_to_rgb</code>）と組み合わせても厳密には可逆でない。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識ガイド(この op の手前にある物理・規約)</h3>

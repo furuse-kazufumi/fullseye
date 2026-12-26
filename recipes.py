@@ -71,11 +71,12 @@ RECIPES = [
     # (studio_assets/sample_images/<image>.truth.png, written by tools/gen_fa_samples.py).
     {"name": "FA — scratch on hairline metal", "task": "inspect",
      "image": "metal_hairline_scratch",
-     "stages": [("gaussian", 0.1, 0.5), ("sk_rolling_ball", 0.2, 0.5), ("threshold", 0.12, 0.5),
+     "stages": [("gaussian", 0.1, 0.5), ("sk_rolling_ball", 0.2, 0.5), ("threshold", 0.305, 0.5),
                 ("select_shape", 0.0, 0.5)],
      "note": "dark-field ring light makes the torn scratch floor bright; a rolling ball "
              "(radius 9) removes the hairline glints' slow background, a fixed threshold "
-             "keeps what is 0.12 above it, specks under 16 px are dropped"},
+             "keeps what is 0.305 above it, specks under 16 px are dropped; set the "
+             "threshold again when the brightness of the lighting changes"},
     {"name": "FA — dent and foreign fibre on resin", "task": "inspect",
      "image": "resin_dent_fibre",
      "stages": [("gaussian", 1.0, 0.5), ("hx_plane_deviation", 0.5, 0.5), ("threshold", 0.05, 0.5),

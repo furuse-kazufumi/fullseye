@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>白高斯噪声(标准差 sigma)下的 Cramér–Rao 下界。</p>
-<p>y_i = f(x_i; θ) + ε_i、ε ~ N(0, σ²) 时，Fisher 信息矩阵 I = JᵀJ / σ²(J = ∂f/∂θ，中心差分)，<b>任何无偏估计量的协方差都不小于 I⁻¹</b>。<code style="color:#22d3bf">std</code> 是各参数标准差的下限 √diag(I⁻¹)。<code style="color:#22d3bf">model</code>：<code style="color:#22d3bf">constant</code>(c)/ <code style="color:#22d3bf">line</code>(a + bx)/ <code style="color:#22d3bf">gaussian_peak</code>(A, μ, s)/ <code style="color:#22d3bf">exp_decay</code>(A, k)/ <code style="color:#22d3bf">sinusoid</code>(A, f, φ)。</p>
+<p>y_i = f(x_i; θ) + ε_i、ε ~ N(0, σ²) 时，Fisher 信息矩阵 I = JᵀJ / σ²(J = ∂f/∂θ，中心差分)，<b>任何无偏估计量的协方差都不小于 I⁻¹</b>。<code style="color:#22d3bf">std</code> 是各参数标准差的下限 √diag(I⁻¹)。改变 x 的单位(m 或 µm)时，下界只按同样的比例换算(差分步长随模型的长度而定)。<code style="color:#22d3bf">model</code>：<code style="color:#22d3bf">constant</code>(c)/ <code style="color:#22d3bf">line</code>(a + bx)/ <code style="color:#22d3bf">gaussian_peak</code>(A, μ, s)/ <code style="color:#22d3bf">exp_decay</code>(A, k)/ <code style="color:#22d3bf">sinusoid</code>(A, f, φ)。</p>
 <p>门禁：常数的平均为 σ²/n。直线最小二乘(有效估计量)的蒙特卡洛方差与下界一致。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">该族通用的输入契约(fail-closed)</h3>
 <p>mathops 的每个算子都先校验输入再计算(不让任何东西无声通过):</p>

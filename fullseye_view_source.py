@@ -113,7 +113,10 @@ def _needs_tifffile(im):
 def _read_tiff(path):
     import tifffile
 
+    from raster import _check_tiff_complete
+
     with tifffile.TiffFile(path) as tif:
+        _check_tiff_complete(tif, path)
         page = tif.pages[0]
         if int(page.imagewidth) * int(page.imagelength) > MAX_PIXELS:
             raise ValueError("%d x %d pixels are more than the viewer takes (%d million): show a part or a reduced picture"
@@ -347,10 +350,15 @@ def _wire(array):
     return np.ascontiguousarray(array)
 
 
-def pack(value, labels=False, note="", **_options):
+#: false colours (see fullseye_view_colours); only the display changes
+OPTIONS = ("lut", "range", "unit", "steps", "reverse")
+
+
+def pack(value, labels=False, note="", lut=None, range=None, unit=None, steps=None, reverse=None, **_options):      # noqa: A002 - an option's name
     """The message for one picture (see PANE in ``fullseye_view_service``), or ``None`` when *value* is no picture.
 
-    *labels*: whole numbers are names of objects (0 = background); each gets its own colour.
+    *labels*: whole numbers are names of objects (0 = background); each gets its own colour. *lut*, *range*, *unit*, *steps*, *reverse*: false
+    colours with a bar beside the picture.
     """
     path = ""
     if is_path(value):
@@ -372,6 +380,11 @@ def pack(value, labels=False, note="", **_options):
             "bool": array.dtype.kind == "b"}
     if array.ndim == 3 and array.shape[2] == 4:
         meta["alpha"] = full_alpha(array)
+    if not all(v is None for v in (lut, range, unit, steps, reverse)):
+        from fullseye_view_colours import settings
+        meta["colours"] = settings(array, lut, range, unit, steps, reverse)
+        if meta["colours"]:
+            meta["labels"], meta["note"] = False, "; ".join(n for n in notes[:-1] if n)
     if path:
         meta["path"] = path
         try:

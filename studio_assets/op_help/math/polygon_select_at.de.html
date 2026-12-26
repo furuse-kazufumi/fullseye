@@ -1,0 +1,53 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">polygon_select_at — MATH <code style="color:#22d3bf">geometry</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">pairs</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.polygon_select_at(polygons_xy, *, x: &#x27;float | None&#x27; = None, y: &#x27;float | None&#x27; = None, row: &#x27;float | None&#x27; = None, col: &#x27;float | None&#x27; = None, tol: &#x27;float&#x27; = 0.0, rule: &#x27;str&#x27; = &#x27;evenodd&#x27;, pick=&#x27;smallest&#x27;) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import geompred; geompred.polygon_select_at(polygons_xy, *, x: &#x27;float | None&#x27; = None, y: &#x27;float | None&#x27; = None, row: &#x27;float | None&#x27; = None, col: &#x27;float | None&#x27; = None, tol: &#x27;float&#x27; = 0.0, rule: &#x27;str&#x27; = &#x27;evenodd&#x27;, pick=&#x27;smallest&#x27;) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">opsmath.get(&quot;polygon_select_at&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Wählt das Polygon, das einen Punkt enthält, zum Beispiel den angeklickten.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>When several contain the point, <code style="color:#22d3bf">indices</code> names them all and the smallest one is chosen, which is the inner one of nested outlines. A point on the border counts as contained. When none contains it the answer is <code style="color:#22d3bf">found=False</code>: the nearest one is not guessed, unless *tol* allows a distance.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>polygons_xy : list</p>
+<p>Polygons, each <code style="color:#22d3bf">(N, 2)</code> as <code style="color:#22d3bf">(x, y)</code> or a list of outlines (a hole is an outline inside another). A contour</p>
+<p>(<code style="color:#22d3bf">{&quot;cs&quot;: [...]}</code>, points as row, column) counts as one polygon per line of points.</p>
+<p>x, y : float, optional</p>
+<p>The point: x = column, y = row, as in <code style="color:#22d3bf">marked=x,y</code> of a window.</p>
+<p>row, col : float, optional</p>
+<p>The same point the other way round. Give one pair or the other, always by name, so that they cannot be mixed up.</p>
+<p>tol : float</p>
+<p>When no polygon contains the point, polygons whose border is at most this far away count too, the nearest one first.</p>
+<p>rule : str</p>
+<p><code style="color:#22d3bf">&quot;evenodd&quot;</code> or <code style="color:#22d3bf">&quot;winding&quot;</code>, see <code style="color:#22d3bf">points_in_polygon</code>.</p>
+<p>pick : str or int</p>
+<p>Which of the matching ones is chosen: <code style="color:#22d3bf">&quot;smallest&quot;</code>, <code style="color:#22d3bf">&quot;largest&quot;</code>, <code style="color:#22d3bf">&quot;all&quot;</code>, or its position in <code style="color:#22d3bf">indices</code>, from 1.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">found</code>; <code style="color:#22d3bf">indices</code>, the places in the list (from 0) of all that match, the smallest area first and the lower place</p>
+<p>first among equals (with *tol*: the nearest first); <code style="color:#22d3bf">chosen</code>, the list of the picked ones; <code style="color:#22d3bf">index</code>, the first of</p>
+<p>them (<code style="color:#22d3bf">None</code> when there is none), and <code style="color:#22d3bf">polygon</code>, as it was given; its <code style="color:#22d3bf">distance</code>, 0 when it contains the point,</p>
+<p>and its <code style="color:#22d3bf">area</code>.</p>
+<p>Empty input (<code style="color:#22d3bf">polygons_xy</code> with 0 polygons) returns <code style="color:#22d3bf">found=False</code> (reason: nothing contains the point).</p>
+<p><code style="color:#22d3bf">hx_select_xld_point</code> answers another question: it takes the point as fractions 0..1 of the image and tests the box around each contour, not the contour.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Familienweiter Eingabevertrag (fail-closed)</h3>
+<p>Jeder mathops-Operator prüft seine Eingabe vor der Berechnung (nichts rutscht stillschweigend durch):</p>
+<p style="margin:2px 0 2px 12px">• <b>Komplexe Eingaben lösen <code style="color:#22d3bf">ValueError</code> aus</b> — die Umwandlung nach float64 verwirft den Imaginärteil stillschweigend (numpy meldet nur eine ComplexWarning und liefert eine plausibel aussehende, falsche reelle Zahl). Schreiben Sie <code style="color:#22d3bf">.real</code>/<code style="color:#22d3bf">.imag</code>/<code style="color:#22d3bf">abs()</code> explizit oder nutzen Sie complexops.</p>
+<p style="margin:2px 0 2px 12px">• <b>Masked Arrays mit maskierten Elementen lösen <code style="color:#22d3bf">ValueError</code> aus</b> — die implizite Umwandlung, die die Maske abstreift und die Rohwerte darunter verwendet, wird abgelehnt. Geben Sie explizit an, ob gefüllt oder verworfen wird.</p>
+<p style="margin:2px 0 2px 12px">• <b>NaN/Inf löst bei jeder Eingabe <code style="color:#22d3bf">ValueError</code> aus</b> (mit Anzahl abgelehnt — es pflanzt sich durch das gesamte Ergebnis fort).</p>
+<p style="margin:2px 0 2px 12px">• <b>Formen sind strikt</b>: 1-D und 2-D werden nie implizit hochgestuft oder gebroadcastet (eine Matrix im Vektor-Slot oder ein Vektor im Matrix-Slot löst <code style="color:#22d3bf">ValueError</code> aus; reshapen Sie explizit).</p>
+<p style="margin:2px 0 2px 12px">• <b>Größenobergrenze</b>: Operatoren, die eine Matrix nehmen, sowie die <code style="color:#22d3bf">stat_histogram</code>-Bins lösen jenseits von <code style="color:#22d3bf">mathops.MAX_ELEMENTS</code> (2^26 ≈ 67 Mio. Elemente) <code style="color:#22d3bf">ValueError</code> aus.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemath:math_metrology">Leitfaden zur Familie math_metrology</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opmath:dynsys_poincare_section">dynsys_poincare_section</a> · <a style="color:#22d3bf" href="opmath:dwt_inverse">dwt_inverse</a> · <a style="color:#22d3bf" href="opmath:chebyshev_eval_nd">chebyshev_eval_nd</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">geometry</code>)</h3>
+<p><a style="color:#22d3bf" href="opmath:mesh_euler_characteristic">mesh_euler_characteristic</a> · <a style="color:#22d3bf" href="opmath:angle_defect">angle_defect</a> · <a style="color:#22d3bf" href="opmath:delaunay_triangulate">delaunay_triangulate</a> · <a style="color:#22d3bf" href="opmath:geodesic_heat">geodesic_heat</a> · <a style="color:#22d3bf" href="opmath:geodesic_heat_grid">geodesic_heat_grid</a> · <a style="color:#22d3bf" href="opmath:mesh_torus">mesh_torus</a> · <a style="color:#22d3bf" href="opmath:nurbs_curve">nurbs_curve</a> · <a style="color:#22d3bf" href="opmath:nurbs_circle">nurbs_circle</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: geompred.py — MATH Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

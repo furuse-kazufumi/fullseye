@@ -81,10 +81,14 @@ names the path — never a partially decoded volume.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import math
+import shutil
 import tempfile
+import gzip
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -261,12 +265,107 @@ def _finish_sitk(img, src: str, src_fmt: str = "sitk",
     return vol, meta
 
 
+def _check_nifti_complete(path: str) -> None:
+    """Refuse a NIfTI file with fewer samples than its header declares; the library behind the reader fills the rest with zeros.
+
+    欠けた標本は背後のライブラリが 0 で埋めて返すので、読む前にヘッダの大きさとファイルの長さを比べる。
+    """
+    import struct
+    low = path.lower()
+    if not low.endswith((".nii", ".nii.gz", ".hdr")):
+        return
+    with open(path, "rb") as f:
+        packed = f.read(2) == b"\x1f\x8b"
+    opener = gzip.open if packed else open
+    try:
+        with opener(path, "rb") as f:
+            head = f.read(540)
+            order = next((o for o in "<>" if len(head) >= 4 and struct.unpack_from(o + "i", head)[0] in (348, 540)), None)
+            if order is None:
+                return                                       # no NIfTI header: the reader says so itself
+            if struct.unpack_from(order + "i", head)[0] == 348:
+                if len(head) < 348:
+                    raise ValueError("%s: the file ends inside its header; it is damaged or cut off" % path)
+                dims, bits = struct.unpack_from(order + "8h", head, 40), struct.unpack_from(order + "h", head, 72)[0]
+                offset = struct.unpack_from(order + "f", head, 108)[0]
+            else:
+                if len(head) < 540:
+                    raise ValueError("%s: the file ends inside its header; it is damaged or cut off" % path)
+                dims, bits = struct.unpack_from(order + "8q", head, 16), struct.unpack_from(order + "h", head, 14)[0]
+                offset = struct.unpack_from(order + "q", head, 168)[0]
+            if not 1 <= dims[0] <= 7 or bits <= 0 or not 0 <= offset < 2 ** 62:
+                return
+            count = 1
+            for n in dims[1:dims[0] + 1]:
+                count *= max(1, n)
+            data = (count * bits + 7) // 8
+            if low.endswith(".hdr"):                         # header and samples in two files
+                image = next((path[:-4] + e for e in (".img", ".IMG") if os.path.exists(path[:-4] + e)), None)
+                if image is None:
+                    return
+                with open(image, "rb") as g:
+                    if g.read(2) == b"\x1f\x8b":
+                        return
+                there, need = os.path.getsize(image), int(offset) + data
+            elif not packed:
+                there, need = os.path.getsize(path), int(offset) + data
+            else:
+                need = int(offset) + data
+                with open(path, "rb") as g:
+                    g.seek(-4, 2)
+                    if struct.unpack("<I", g.read(4))[0] == need % 2 ** 32:
+                        return                               # the length at the end of the gzip data is the expected one
+                there = len(head)
+                while there < need:
+                    part = f.read(min(1 << 20, need - there))
+                    if not part:
+                        break
+                    there += len(part)
+    except (EOFError, zlib.error, gzip.BadGzipFile) as e:
+        raise ValueError("%s: the compressed data are damaged or cut off (%s)" % (path, e)) from None
+    if there < need:
+        raise ValueError("%s: the header declares %s samples of %d bits (%d bytes with the header), but only %d bytes are there; the file is "
+                         "damaged or cut off" % (path, " x ".join(str(n) for n in dims[1:dims[0] + 1]), bits, need, there))
+
+
+@contextlib.contextmanager
+def _file_for_sitk(path: str):
+    """The path to give to SimpleITK so that it reads the samples of *path* and of no neighbour.
+
+    ``a.nii.gz`` を渡すと、背後の NIfTI ライブラリはヘッダだけをそこから読み、標本は拡張子を外した名前で探し直す。
+    順番は ``a.nii`` が先なので、隣に ``a.nii`` があるとその中身が黙って返る。その時だけ、隣の無いフォルダに置いて読む。
+    ``a.hdr`` の相手の ``a.img`` が無いときも ``a.nii`` / ``a.nii.gz`` に落ちるので、読まずに断る。
+    """
+    low = path.lower()
+    if low.endswith(".hdr"):
+        stem = path[:-4]
+        if not any(os.path.exists(stem + e) for e in (".img", ".IMG", ".img.gz", ".IMG.GZ")):
+            raise ValueError("%s: the image file %s.img that belongs to this header is missing" % (path, stem))
+    if not (low.endswith(".nii.gz") and any(os.path.exists(path[:-7] + e) for e in (".nii", ".NII", ".Nii"))):
+        yield path
+        return
+    with tempfile.TemporaryDirectory(prefix="fullseye-read-") as folder:
+        alone = os.path.join(folder, "volume.nii.gz")
+        try:
+            os.link(path, alone)
+        except OSError:                                      # another drive, or no hard links there
+            shutil.copyfile(path, alone)
+        yield alone
+
+
 def _read_single_sitk(path: str, src_fmt: str = "sitk", n_series: Optional[int] = None):
     """Header-first single-file read: check the voxel budget from the header, then
     decode. Used for NIfTI/NRRD/MetaImage/Analyze and single-file DICOM."""
     sitk = _sitk()
+    _check_nifti_complete(str(path))
+    with _file_for_sitk(str(path)) as name:
+        return _read_named_sitk(sitk, name, path, src_fmt, n_series)
+
+
+def _read_named_sitk(sitk, name: str, path: str, src_fmt: str, n_series: Optional[int]):
+    """Read the file *name*; messages speak of *path*, the file that was asked for."""
     reader = sitk.ImageFileReader()
-    reader.SetFileName(str(path))
+    reader.SetFileName(name)
     try:
         reader.ReadImageInformation()
     except Exception as e:
@@ -392,9 +491,15 @@ def _read_dicom_file(path: str, series_id: Optional[str]):
 def _read_tiff(path: str):
     tf = _tifffile()
     p = str(path)
+    from raster import _check_tiff_complete
     try:
         with tf.TiffFile(p) as t:
+            _check_tiff_complete(t, p)
             shp = tuple(int(s) for s in t.series[0].shape)
+    except ValueError as e:
+        if p in str(e):
+            raise
+        raise _bad_read(p, e) from None
     except Exception as e:
         raise _bad_read(p, e) from None
     if len(shp) == 2:
@@ -452,6 +557,9 @@ def _read_npy(path: str):
         arr = np.load(p, mmap_mode="r", allow_pickle=False)
     except Exception as e:
         raise _bad_read(p, e) from None
+    if not isinstance(arr, np.ndarray):                      # np.load looks at the content, not at the name
+        arr.close()
+        raise ValueError("%s: the content is an .npz archive, not an .npy array; rename the file to .npz" % p)
     if arr.ndim != 3:
         raise ValueError("%s: .npy holds a %d-D array; a volume must be 3-D (D, H, W)"
                          % (p, arr.ndim))
@@ -473,6 +581,17 @@ def _read_npy(path: str):
 
 def _read_npz(path: str, key):
     p = str(path)
+    try:
+        return _read_npz_member(p, key)
+    except ValueError as e:
+        if p in str(e):
+            raise
+        raise _bad_read(p, e) from None
+    except (zipfile.BadZipFile, zlib.error, EOFError, OSError, NotImplementedError, RuntimeError) as e:   # damaged or encrypted member
+        raise _bad_read(p, e) from None
+
+
+def _read_npz_member(p: str, key):
     try:
         zf = zipfile.ZipFile(p, "r")
     except Exception as e:
@@ -604,7 +723,17 @@ def _checked_geometry(meta: "VolumeMeta", src: str):
 
 def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> None:
     sitk = _sitk()
-    img = sitk.GetImageFromArray(np.ascontiguousarray(vol))   # (D,H,W) -> image, depth=D
+    # ITK has no bool, no 16-bit float and no foreign byte order; these conversions are exact
+    if vol.dtype.kind == "b":
+        vol = vol.astype(np.uint8)
+    elif vol.dtype.kind == "f" and vol.dtype.itemsize == 2:
+        vol = vol.astype(np.float32)
+    vol = vol.astype(vol.dtype.newbyteorder("="), copy=False)
+    try:
+        img = sitk.GetImageFromArray(np.ascontiguousarray(vol))   # (D,H,W) -> image, depth=D
+    except TypeError:
+        raise ValueError("%s: dtype %s cannot be written to this format — use bool, an 8..64-bit integer, "
+                         "float16, float32 or float64" % (path, vol.dtype)) from None
     if meta is not None:
         sp, o, d = _checked_geometry(meta, str(path))         # sp = (sz, sy, sx)
         img.SetSpacing((float(sp[2]), float(sp[1]), float(sp[0])))   # -> ITK (sx, sy, sz)
@@ -615,7 +744,12 @@ def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> Non
         if side_suffix is None:
             defs_io.atomic_write(path, lambda tmp: sitk.WriteImage(img, str(tmp)))
         else:
-            final_side = os.path.splitext(str(path))[0] + side_suffix
+            stem = os.path.splitext(str(path))[0]
+            final_side = stem + side_suffix
+            # a.mhd と a.nhdr はどちらも a.raw を使う。相手のヘッダが既にあれば、その標本を上書きしない名前にする。
+            other = {".mhd": ".nhdr", ".nhdr": ".mhd"}.get(_suffix(str(path)))
+            if other and os.path.exists(stem + other) and os.path.exists(final_side):
+                final_side = str(path) + side_suffix
 
             def _write_pair(tmp_main, tmp_side):
                 sitk.WriteImage(img, str(tmp_main))
@@ -651,7 +785,8 @@ def write_volume(path: str, vol, meta: Optional["VolumeMeta"] = None) -> None:
     ``.npz`` save the array with NumPy (the ``.npz`` key is ``"volume"``).
 
     The array is written in its own dtype (RGB / multi-component volumes are not
-    supported). DICOM *series* writing and headerless raw writing are intentionally
+    supported), except that the SimpleITK formats store ``bool`` as ``uint8`` and ``float16``
+    as ``float32``; no value changes. DICOM *series* writing and headerless raw writing are intentionally
     out of scope (they need per-slice tags / an external sidecar) and raise
     ``ValueError``. A non-finite voxel is refused, and so is a ``meta`` whose spacing is not three
     finite positive values, whose origin is not three finite values or whose direction is not a
@@ -673,9 +808,10 @@ def write_volume(path: str, vol, meta: Optional["VolumeMeta"] = None) -> None:
     elif suf in TIFF_FORMATS:
         _write_tiff(p, v)
     elif suf == ".npy":
-        defs_io.atomic_write(p, lambda tmp: np.save(tmp, v))
+        # suffix: NumPy appends a second one to a temporary name ending in ".NPY" and leaves it empty
+        defs_io.atomic_write(p, lambda tmp: np.save(tmp, v), suffix=".npy")
     elif suf == ".npz":
-        defs_io.atomic_write(p, lambda tmp: np.savez(tmp, volume=v))
+        defs_io.atomic_write(p, lambda tmp: np.savez(tmp, volume=v), suffix=".npz")
     elif suf in DICOM_FORMATS:
         raise ValueError("%s: DICOM series writing is out of scope for write_volume — "
                          "write NIfTI / NRRD / MetaImage instead" % p)

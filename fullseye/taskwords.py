@@ -1,0 +1,251 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""Everyday requests to the search of ops, in English and Japanese, whatever the form of the word. Standard library only.
+
+The ranking by words compares spellings, so "separate touching coins" found an operator and "count coins that touch each other" did not,
+and "画像を小さくする" shares no word with "zoom". Here a request is read as a *task*: a few concepts that must all be named (each with all
+its word forms), and words that show that something else is meant. A task lists the operators that do it, the best one first; the search
+puts them in front of the ranking by words, which stays as it is behind them. A request that names no task is answered as before.
+
+``FUNCTIONS`` are public functions for a whole task (a folder of pictures, the choice of a lens). They are no operators, so the index of
+operators does not hold them. Any other public function is found by its own name (:func:`public_function`).
+
+日常の言い方(英語・日本語)を「作業」として読む表。語形の違いは正規表現で吸収し、当たった作業の op を語の順位の前に置く。
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+
+#: name -> (category, input, output, {language: what it does}, how it is called).
+FUNCTIONS = {
+    "inspect_batch": (
+        "batch", "image", "table",
+        {"en": "Process a whole folder of images: the same steps and measurements on every file, with verdicts, a summary and an Excel "
+               "or JSON report.",
+         "ja": "フォルダの画像をまとめて処理する: 全部のファイルに同じ前処理と計測を行い、良否・集計・Excel / JSON の報告書を作る。"},
+        'fullseye.inspect_batch("folder", [("otsu", 0.5, 0.5)], measure={"count": "blob_count"}, report_path="report.xlsx")'),
+    "judge": (
+        "batch", "measurements", "verdict",
+        {"en": "Compare measured values with a specification (limits) and return pass or fail with the reason.",
+         "ja": "計測値を仕様(上限・下限)と照らし、合否と理由を返す。"},
+        'fullseye.judge({"width_mm": 4.02}, {"width_mm": (3.9, 4.1)})'),
+    "compare_to_golden": (
+        "compare", "image", "table",
+        {"en": "Compare an image with a good reference image: align, subtract, and list the places that differ.",
+         "ja": "良品の基準画像と比べる: 位置を合わせて差を取り、違う場所を列挙する。"},
+        "fullseye.compare_to_golden(img, golden)"),
+    "diagnose_stages": (
+        "diagnosis", "stages", "table",
+        {"en": "Check the steps of a pipeline without running them: unknown operators and steps that do not fit together, with the place.",
+         "ja": "手順(パイプライン)を走らせずに点検する: 無い op、つながらない段とその場所を返す。"},
+        'fullseye.diagnose_stages([("gaussian", 0.5, 0.5), ("blob_count", 0.5, 0.5)])'),
+    "fallbacks": (
+        "diagnosis", None, "table",
+        {"en": "What went wrong quietly in the calls so far: converted inputs and operators that returned a substitute result. Look here "
+               "first when a result is strange.",
+         "ja": "これまでの呼び出しで静かに起きた事: 変換された入力、代わりの値を返した op。結果がおかしい時に最初に見る。"},
+        "fullseye.fallbacks()"),
+    "explain_pipeline": (
+        "diagnosis", "stages", "table",
+        {"en": "Explain a pipeline before it runs: the type of every step and whether it runs on the CPU or the GPU, with the reason.",
+         "ja": "パイプラインを走らせる前に説明する: 各段の型と、CPU・GPU のどちらで走るか、その理由。"},
+        'fullseye.explain_pipeline(["gaussian", "otsu"], shape=(1024, 1024))'),
+    "system_feasibility": (
+        "optics", None, "table",
+        {"en": "Can this lens and camera see a defect of a given size? Field of view, resolution and depth of field with a verdict.",
+         "ja": "このレンズとカメラで、その大きさの欠陥が見えるか。視野・分解能・被写界深度と判定を返す。"},
+        "fullseye.system_feasibility(defect_um=50, focal_mm=25, working_distance_mm=300)"),
+    "system_geometry": (
+        "optics", None, "table",
+        {"en": "What the camera covers on the part: field of view, magnification and millimetres per pixel from lens and distance.",
+         "ja": "カメラに写る範囲: レンズと距離から視野・倍率・1 画素の大きさ(mm)を求める。"},
+        "fullseye.system_geometry(focal_mm=25, working_distance_mm=300)"),
+    "undistort_image": (
+        "calibration", "image", "image",
+        {"en": "Remove the lens distortion from an image, with the camera matrix and the distortion coefficients.",
+         "ja": "画像からレンズの歪みを取り除く(カメラ行列と歪み係数を使う)。"},
+        "fullseye.undistort_image(img, K, dist)"),
+    "apply_cmap": (
+        "color", "image", "rgbimage",
+        {"en": "Show a grey image or a map of values in false colours (viridis and others).",
+         "ja": "灰色の画像や数値の分布を疑似カラー(viridis など)で見せる。"},
+        'fullseye.apply_cmap(img, "viridis")'),
+}
+
+_IMG = r"\b(image|picture|photo|photograph|scan|pic)s?\b|画像|写真|イメージ|スキャン|(?<!地)図"
+_OBJ = (r"\b(object|part|piece|item|thing|component|particle|grain|coin|cell|seed|pill|tablet|bead|bolt|nut|screw|washer|product|dot|drop"
+        r"|bubble|hole|fish|egg|fruit|bean|stone|ball|box|bottle|pin|chip)s?(es)?\b"
+        r"|部品|物体|もの|対象|製品|粒|粒子|コイン|硬貨|細胞|種|錠剤|薬|ビーズ|ボルト|ナット|ねじ|ネジ|ワッシャ|穴|気泡|泡|豆|石|玉|卵|ワーク")
+_FIND = r"\b(find\w*|found|detect\w*|locat\w*|spot(?:ting)?|see|show\w*|look\w*|search\w*|check\w*|inspect\w*|any|where|is there|are there)\b" \
+        r"|見つけ|見つか|検出|探|さが|調べ|確か|検査|あるか|どこ|チェック"
+_MEASURE = r"\b(measur\w*|how|what|find\w*|get\w*|determin\w*|calculat\w*|comput\w*|know|tell)\b|測|計|はか|求め|知り|調べ|どのくらい|どれくらい|何度|何mm|何ミリ"
+_FIX = r"\b(remov\w*|clean\w*|reduc\w*|get\w* rid|rid|smooth\w*|suppress\w*|less|lower\w*|fix\w*|eliminat\w*|filter\w*|correct\w*|delet\w*" \
+       r"|eras\w*|drop\w*|even\w*|level\w*|flatten\w*|without)\b|除|取り|取っ|取る|とる|とって|消|きれい|綺麗|減ら|抑え|なめらか|滑らか|なくす|無くす|なくし|補正|直し|直す|均一|ならす"
+_COUNT = r"\b(count\w*|how many|number of|tally)\b|数え|数を|個数|いくつ|何個|何本(?!も)|何枚(?!も)|何粒|本数|枚数"
+_TOUCH = (r"\b(touch\w*|stuck|stick\w*|overlap\w*|joined|joining|clump\w*|merged|adjoin\w*|glued|connected|lying on each other|on top of each other)\b"
+          r"|くっつ|くっ付|接触|触れ|重な|つなが|繋が|癒着|密着|固まっ")
+_SPLIT = r"\b(separat\w*|split\w*|divid\w*|cut\w* apart|take\w* apart|tell\w* apart|individual\w*)\b|分け|分離|離す|離し|切り離|ばらばら|1つずつ|一つずつ|1個ずつ|一個ずつ"
+_3D = r"\b(3-?d|volumes?|voxels?|ct|point clouds?)\b|3次元|三次元|体積|点群|ボリューム"
+
+#: (all of these must be named, none of these may be named, the operators, the best one first).
+TASKS = (
+    # touching objects before plain counting: the first task that matches wins the first places
+    ((_TOUCH, _SPLIT + "|" + _COUNT + "|" + _OBJ), r"\b(pads?|screen|sensor|force|tactile|robot|graph|lens|points?|noise)\b|力|センサ|触覚|パッド|" + _3D,
+     ("blob_count_interval", "xsk2_h_maxima", "blob_split")),
+    ((_TOUCH, _SPLIT, _3D), None, ("separate_touching",)),
+    ((_COUNT, _OBJ + "|" + _IMG), _TOUCH + r"|\b(channels?|photons?|corners?|features?|levels?|colou?rs?|arms?|why|wrong|branch\w*|labels?|edges?|contours?|neurons?|graph)\b|"
+     r"光子|特徴|チャンネル|コーナー|なぜ|おかしい|間違|違う|枝|鋳物|" + _3D, ("blob_count", "count_obj", "blob_count_interval")),
+    # noise and sharpness
+    ((r"\b(nois[ey]\w*|grainy|graininess|speckl\w*|salt and pepper|sandy)\b|ノイズ|雑音|ざらざら|ザラザラ|ざらつ|ザラつ|粒状感|砂嵐", _FIX),
+     r"\b(sound|audio|signal|point cloud|sinogram|volume|depth|ct|how|estimat\w*|measur\w*|read|shot|video|frames?)\b|音|信号|点群|体積|測|見積|推定|動画|深度|エッジ",
+     ("median_image", "bilateral", "macro_denoise")),
+    ((r"\bnois[ey]\w*\b|ノイズ|雑音", r"\b(how|measur\w*|estimat\w*|amount|level|much|strong)\b|どれくらい|どのくらい|量|測|見積|推定|強さ"),
+     r"\b(remov\w*|reduc\w*|sensor|budget|camera|shot|lock-?in|quantum|photons?)\b|除去|センサ|カメラ|光子", ("noise_sigma", "estimate_noise")),
+    ((r"\b(blurr?y|blurred|blur|fuzzy|soft|out of focus|not sharp|unsharp)\b|ぼけ|ぼやけ|ボケ|にじん",
+      r"\b(sharp\w*|sharpen\w*|fix\w*|clear\w*|crisp\w*|restor\w*|deblur\w*|improv\w*|rescue|repair\w*)\b|くっきり|はっきり|シャープ|直|戻|鮮明|復元|改善"),
+     r"\b(mask|motion|lens|psf|simulat\w*)\b|レンズ|手ぶれ|手ブレ", ("unsharp", "iv_richardson_lucy", "cv_sharpen")),
+    ((r"\b(in focus|focus(?:s?ed)?|sharp enough|blurr?y|sharpness)\b|ピント|ピンぼけ|ピンボケ|ぼけて", r"\b(is|are|check\w*|whether|if|test\w*|how|measur\w*|find|which)\b|合って|合う|確か|調べ|判定|かどうか|測|確認|いるか|ないか"),
+     r"\b(lens|pixel|depth|stack|fix|refocus|height|make|diffraction)\b|レンズ|深度|高さ|直|くっきり", ("sk_blur_effect", "xcv2_lap_var", "frame_quality")),
+    # geometry of the picture
+    ((r"\b(tilt\w*|crooked|slant\w*|skew\w*|askew|not straight|leaning)\b|傾い|斜め|ななめ|曲がっ|傾き", r"\b(straight\w*|correct\w*|fix\w*|level\w*|deskew\w*|upright)\b|まっすぐ|真っ直ぐ|真っすぐ|直し|直す|補正|水平"),
+     r"\b(camera|lens|road|sensor)\b|カメラ|レンズ", ("deskew", "rotate_image")),
+    ((r"\b(rotat\w*|turn\w*|spin)\b|回転|回す|回し|回して|まわし|まわす", _IMG + r"|\b(degrees?|clockwise|sideways|upside)\b|°|度"),
+     r"\b(symmetr\w*|cent(?:er|re) of|camera|matrix|pose|vehicle|speed|into|turn on|black|gray|grey|white|colou?r)\b|対称|中心|カメラ|行列|姿勢|速度",
+     ("rotate_image",)),
+    ((r"\b(smaller|bigger|larger|shrink\w*|enlarg\w*|resiz\w*|scale (?:it |the image )?(?:down|up)|half (?:the )?size|size of (?:the|an|my) (?:image|picture|photo))\b"
+      r"|小さく|大きく|縮小|拡大|リサイズ|サイズを変|サイズ変更|半分の大きさ", _IMG), r"\b(window|holes?|region|objects?|parts?|file size)\b|窓|ウィンドウ|穴|領域|部品|容量",
+     ("zoom_image_factor", "zoom_image_size")),
+    ((r"\b(crop\w*|cut(?:ting)? (?:out|off)|trim\w*|only the (?:middle|cent(?:er|re)|left|right|top|bottom))\b|切り抜|切り出|切り取|トリミング",),
+     r"\b(contours?|volume|text|background|circle|word)\b|輪郭|体積|文字|背景|3次元", ("it_crop_rectangle1", "it_crop_part", "crop_rectangle2")),
+    ((r"\b(mirror\w*|flip\w*)\b|左右反転|上下反転|反転させ|裏返", _IMG), r"\b(lens|telescope|convex|label)\b|レンズ|凸面", ("mirror_image",)),
+    ((r"\bbackgrounds?\b|背景", r"\b(cut\w*|separat\w*|remov\w*|isolat\w*|extract\w*|split\w*)\b|切り|分け|分離|抜き|抜く|消し|消す|だけ", _OBJ + r"|\b(foreground|person|cut\w* out)\b|物|人"),
+     r"\b(uneven\w*|shading|light\w*|noise|audio|video|frames?|spectr\w*|fluoresc\w*)\b|ムラ|むら|照明|動画|ノイズ", ("otsu", "xcv_grabcut", "threshold")),
+    # brightness and colour
+    ((r"\b(dark|darker|dim|underexposed|brighter|brighten\w*|lighten\w*)\b|暗い|暗く|暗すぎ|明るく", r"\b(make|making|fix\w*|bright\w*|lighten\w*|too|correct\w*|improv\w*)\b|明る|直|補正|すぎ|見やす"),
+     r"\b(field|current|frames?|corners?|edges?|parts of|side|shadows?|spots?|half|uneven|screen)\b|片側|隅|ムラ|むら|影|暗視野|部分|画面",
+     ("gamma_image", "clahe", "equalize")),
+    ((r"\b(contrast|washed[ -]?out|faded|hazy)\b|コントラスト|白っぽ|色あせ|かすんで|めりはり|メリハリ", r"\b(more|increas\w*|rais\w*|improv\w*|enhanc\w*|stretch\w*|boost\w*|higher|stronger|fix\w*|low|make)\b|上げ|強|高|改善|直|はっきり|出し"),
+     r"\b(phase|lens|mtf|measur\w*|sensitiv\w*|illusion)\b|位相|レンズ|測", ("clahe", "xpil_autocontrast", "equalize")),
+    ((r"\b(uneven\w*|shading|shadow\w*|vignett\w*|darker (?:side|corners?|edges?)|(?:side|corners?|edges?|half)\b.*\bdarker|illumination|lighting)\b|ムラ|むら|影|照明|周辺減光|片側だけ暗|隅が暗|まだら",
+      _FIX + r"|\b(darker|background)\b|暗|明る|そろえ|揃え|均"), r"\b(simulat\w*|ring|dome|coaxial|darkfield|design|angle|choose|which|light source)\b|選|リング|ドーム|同軸|設計|どの照明|影の長さ|暗視野|明視野",
+     ("background_flatten", "flat_field_correct", "sk_rolling_ball")),
+    ((r"\b(black[ -]and[ -]white|two colou?rs|only black|pure black)\b|白黒|白と黒|2色|二色|2値|二値", r"\b(make|turn\w*|convert\w*|into|mask|to|image|picture)\b|する|して|したい|変え|変換|分け|化"),
+     r"\b(gr[ae]y\w*|colou?rize|film)\b|グレー|灰色|カラー化|検出器", ("otsu", "threshold", "sk_sauvola")),
+    ((r"\b(false|pseudo)[ -]?colou?r\w*\b|\bheat ?map\b|疑似カラー|擬似カラー|ヒートマップ|色で強さ",), r"\bmetric\b|指標", ("apply_cmap", "color_lut", "annotate_colorbar")),
+    # masks
+    ((r"\b(tiny|small|little|minor)\b.*\b(specks?|dots?|spots?|blobs?|objects?|pieces?|regions?|bits|islands?|particles?)\b|\b(specks?|crumbs?|debris|dust)\b"
+      r"|小さい(ゴミ|ごみ|点|粒|領域|もの|塊|斑点)|小さな(ゴミ|ごみ|点|粒|領域|もの|塊|斑点)|細かい(ゴミ|ごみ|点|粒)|ゴミ|ごみ|ほこり|ホコリ|埃", _FIX), r"\bholes?\b|" + _COUNT,
+     ("remove_small", "opening_circle", "blob_select")),
+    ((r"\b(big+est|largest|main) (?:\w+ )?(?:object|part|piece|blob|region|one|item|component|shape)\w*\b|(?:一番|いちばん|最も)大きい|最大の(?:部品|物|領域|塊|もの)", r"\b(keep\w*|only|select\w*|pick\w*|leav\w*|extract\w*|isolat\w*)\b|残|だけ|選|取り出|抜き出"),
+     _3D, ("select_largest", "blob_select_largest")),
+    ((r"\b(holes?|gaps?)\b|穴|隙間|すき間|すきま|抜け", r"\b(fill\w*|clos\w*|plug\w*)\b|埋め|うめ|塞|ふさ"), r"\b(depth|terrain|dem|mesh|point|data)\b|深度|地形|メッシュ|点群|" + _3D, ("fill_holes", "fill_up", "closing_circle")),
+    # defects
+    ((r"\b(scratch\w*|crack\w*|scrape\w*|hairline)\b|傷|キズ|きず|ひび|ヒビ|割れ目|クラック|亀裂", _FIND + "|" + _MEASURE + r"|\blength\b|長さ"),
+     r"\b(growth|simulat\w*|paris|tip|stress|generat\w*|render\w*)\b|進展|応力|合成", ("bothat", "tophat", "lines_gauss")),
+    ((r"\b(stain\w*|dirt\w*|smudge\w*|blemish\w*|discolou?r\w*|dark spots?|marks)\b|シミ|しみ|染み|汚れ|斑点|変色|よごれ", _FIND), r"\b(cell|tissue|histolog\w*)\b|染色|細胞", ("background_flatten", "bothat", "tophat")),
+    # comparing
+    ((r"\b(align\w*|register\w*|shift\w*|offset|line up|moved)\b|ずれ|ズレ|位置合わせ|位置を合わせ", r"\b(two|both|images|pictures|photos|shots)\b|2枚|二枚|両方|2つの画像|画像の"),
+     r"\b(clouds?|3-?d|moire|lens|focus|phase shift|cad)\b|点群|モアレ|レンズ|位相シフト|焦点|用の?(?:マーク|印)", ("phase_correlation_shift", "register_image", "abs_diff_image")),
+    ((r"\b(chang\w*|differ\w*|compar\w*|missing|deviat\w*)\b|違い|違う|異な|差分|差を|変わった|変化|比べ|比較|間違い探し|間違いさがし",
+      r"\b(two|between|before|after|golden|reference|good|master|other|sample|original|second)\b|2枚|二枚|2つの|二つの|前|良品|見本|基準|お手本|手本|正常|元の"),
+     r"\b(similar\w*|ssim|psnr|colou?rs?|side by side|next to|lens(?:es)?|depth|format|curves?|graphs?|filters?|prescriptions?|material|spectr\w*)\b|並べ|色差|レンズ|グラフ|曲線|スペクトル|類似|点群",
+     ("abs_diff_image", "compare_to_golden", "ssim_map")),
+    ((r"\b(side[ -]by[ -]side|next to each other|beside each other|in one figure)\b|並べ", _IMG + r"|\b(before|after|two)\b|前後|結果"), r"\bwindows?\b|窓|ウィンドウ|並べ替え", ("compare_frame", "annotate_figure_grid")),
+    ((r"\b(template|logo|same (?:part|pattern|shape|picture)|this (?:part|pattern|shape|piece)|small(?:er)? (?:picture|image|piece))\b|見本|テンプレート|同じ(?:模様|部品|形|絵|マーク)|ロゴ|この(?:模様|部品|形|マーク)",
+      r"\b(where|find\w*|locat\w*|appear\w*|search\w*|position)\b|どこ|位置|探|見つけ|さが"), r"\b(3-?d|cad|cloud|make|resize)\b|点群|3次元|小さくする", ("ncc_locate", "find_ncc_models", "shape_locate")),
+    ((r"\b(alignment|registration|fiducial|reference|position(?:ing)?) marks?\b|位置合わせ(?:用)?の?(?:マーク|印|目印)|アライメントマーク|目印", _FIND), None, ("ncc_locate", "shape_locate", "find_ncc_models")),
+    # shapes and measuring
+    ((r"\b(circles?|dis[ck]s?|holes?)\b|円|丸|穴", r"\b(cent(?:er|re)s?|size|big|large|wide)\b|中心|大きさ|サイズ", _MEASURE), r"\b(friction|between|fill\w*|cloud|two)\b|間|二つ|2つ|点群|摩擦|埋め|楕円",
+     ("fit_circle_xld", "area_center", "diameter_region")),
+    ((r"\b(length|how long)\b|長さ|全長", _OBJ, _MEASURE), r"\b(focal|wave|path|scratch\w*|crack\w*|time|curve|cable)\b|焦点|波長|経路|傷|キズ|きず|ひび|時間|曲線", ("measure_pairs", "diameter_region", "mm_per_px_from_reference")),
+    ((r"\b(round|circular|circles?|dis[ck]s?|rings?)\b|円|丸い|まるい|丸を|円形", r"\b(find\w*|detect\w*|locat\w*|search\w*)\b|見つけ|検出|探|さが"), r"\b(cloud|sphere|3-?d|friction|packing)\b|点群|球|楕円|円筒|円錐|摩擦",
+     ("hough_circle_trans", "cv_hough_circles", "circularity")),
+    ((r"\b(outlines?|contours?|silhouettes?|borders? of|boundar(?:y|ies) of)\b|輪郭|ふち|縁を|外形", _FIND + r"|\b(extract\w*|trac\w*|draw\w*|get\w*)\b|取り出|抽出|なぞ|描|取りたい|取る"), r"\b(smooth\w*|lens|text|annotat\w*|3-?d|fit\w*|length|simplif\w*|count\w*|drawing)\b|平滑|レンズ|当てはめ|長さ|滑らか|数え|図面",
+     ("edges_sub_pix", "canny", "edges_image")),
+    ((r"\b(diameter|radius)\b|直径|外径|内径|半径", _MEASURE + r"|\b(hole|disc|washer|circle|ring|part)\b|穴|円|ワッシャ|部品"), r"\b(lens|beam|fib(?:er|re)|airy|curvature|mode|point cloud|aperture)\b|レンズ|ビーム|ファイバ|曲率|点群",
+     ("fit_circle_xld", "diameter_region", "edges_sub_pix")),
+    ((r"\b(distance|how far|spacing|gap)\b|距離|間隔|離れ", _OBJ + r"|\b(cent(?:er|re)s?|circles?|points?)\b|中心|円|点", r"\b(between|apart|from|two)\b|間|二つ|2つ|まで|どうし|同士|中心"),
+     r"\b(camera|depth|3-?d|disparity|lens|stereo|clouds?|curves?|working|vehicles?|lines?|planes?)\b|カメラ|深度|レンズ|ステレオ|点群|曲線|車|直線|平面", ("blob_features", "area_center", "table_px_to_mm")),
+    ((r"\b(area|how big|how large|size)\b|面積|大きさ", _OBJ, _MEASURE + r"|\b(area|of|each)\b|面積|それぞれ|ごと"), r"\b(resiz\w*|mak\w*|chang\w*|bigger|smaller|fraction|surface area|distribution|pore|image size)\b|変え|分布|合わせ|表面積|揃え|検出",
+     ("blob_features", "area_center")),
+    ((r"\b(width|wide|thick\w*|narrow\w*)\b|幅|太さ|厚み|厚さ", _MEASURE + "|" + _OBJ + r"|\b(wire|line|bar|rib|strip|thread|of)\b|線|棒"), r"\b(film|coat\w*|lens|layers?|slit|beam|band|line ?width|3-?d|pulse|image|window|scratch\w*|crack\w*|cuts?)\b|膜|塗|レンズ|層|スリット|パルス|視野|傷|きず|キズ|切断",
+     ("measure_pairs", "get_region_thickness", "local_thickness")),
+    ((r"\b(angle|tilt|orientation|which way|which direction|direction|pointing|rotated|facing|crooked|slanted|straight)\b|傾き|角度|向き|方向|何度", _OBJ, _MEASURE + r"|\b(which|angle of|check\w*|whether|if|is)\b|向い"),
+     r"\b(straighten\w*|fix\w*|camera|lens|light|gradient|contact|steer\w*|fringe|polari\w*|chief|scatter\w*|rays?)\b|カメラ|レンズ|照明|光|勾配|接触角|操舵|偏光", ("orientation_region", "xg_orientation", "orientation_xld")),
+    # reading
+    ((r"\b(qr|bar ?codes?|data ?matrix)\b|qr|バーコード|データマトリク", r"\b(read\w*|scan\w*|decod\w*|what)\b|読|デコード|スキャン"), r"\b(profile|grade\w*|quality|print\w*|make|encode)\b|品質|作|評価", ("symbol_read", "qr_read", "decode_barcode")),
+    ((r"\b(texts?|letters?|writing|words?|characters?|serial number|digits?|numbers? (?:printed|on|engraved)|lettering|expiry date)\b|文字|刻印|印字|数字|番号|日付|文章", r"\b(read\w*|recogni[sz]\w*|extract\w*|ocr|what does)\b|読|認識|識別"),
+     r"\b(qr|bar ?codes?|seven|segment|gauge|file)\b|バーコード|QR|qr|7セグ|セグメント|メーター|ファイル", ("ocr_read_line", "ocr_segment_line", "text_lines")),
+    # figures for a report
+    ((r"\b(scale ?bars?|rulers?)\b|縮尺|スケールバー|目盛り?を", r"\b(add\w*|draw\w*|put\w*|insert\w*|show\w*|with|plac\w*)\b|入れ|付け|つけ|描|追加|載せ|表示"), r"\b(3-?d|gray)\b|3次元", ("annotate_scale_bar", "scale_bar")),
+    ((r"\b(arrows?|dimension lines?|dimensions|callouts?|labels?|captions?|notes?)\b|矢印|寸法線|寸法|ラベル|注釈|説明の文字|引き出し線", r"\b(add\w*|draw\w*|put\w*|insert\w*|annotat\w*|writ\w*|plac\w*|mark\w*)\b|入れ|描|付け|つけ|書き|引く|引き|追加|載せ"),
+     r"\b(3-?d|lens|components?|connected|read|class|train\w*)\b|レンズ|3次元|連結|学習|番号を付|読", ("annotate_leader", "annotate_dimension", "arrow")),
+    # whole tasks
+    ((r"\b(folders?|director(?:y|ies)|(?:all|many|every|multiple|hundreds? of|thousands? of|lots of)(?: \w+){0,2} (?:files?|images?|pictures?|photos?)|batch\w*|each (?:file|image|photo|picture))\b"
+      r"|フォルダ|まとめて|一括|(?:全部|全て|すべて|たくさん|大量|多数|複数|何枚も|何百枚も)の?(?:の)?(?:画像|写真|ファイル|枚)|画像を全部|写真を全部",),
+     r"\b(open\w*|point|align\w*|stack\w*|averag\w*|merg\w*|normali[sz]\w*|gradient|window\w*|stitch\w*|sources?|adversarial)\b|開く|重ね|平均|合成|窓|つなぎ|繋ぎ|並べ|位置合わせ", ("inspect_batch",)),
+    ((r"\b(why|reason|cause|wrong|strange|odd|weird|incorrect|unexpected|debug\w*|troubleshoot\w*)\b|なぜ|どうして|おかし|原因|変な|変だ|合わない|間違って",
+      r"\b(results?|counts?|measure\w*|answers?|values?|numbers?|outputs?|pipelines?|steps?|processing|empty)\b|結果|数|値|測定|計測|処理|手順|出力"),
+     r"\b(fault|fract\w*|machine|vibration|camera shake|bearing)\b|故障|破壊|振動|軸受", ("diagnose_stages", "fallbacks", "explain_pipeline")),
+    ((r"\b(lens(?:es)?|focal length|cameras?)\b|レンズ|焦点距離|カメラ", r"\b(which|choos\w*|need|select\w*|suitable|pick\w*|buy|right|enough|recommend\w*)\b|どの|どれ|選|必要|決め|何ミリ|買|足り|見える"),
+     r"\b(diffraction|sharp|distort\w*|calibrat\w*|drawings?|sign\w*|glass|coating|robot|mtf|surfaces?|design|optimi[sz]\w*|glasses|align|polari\w*|2d)\b|歪|校正|図面|ガラス|設計|最適化|被写界深度|姿勢|位置|回折|偏光|面を",
+     ("system_feasibility", "system_geometry", "optical_budget")),
+    ((r"\b(distort\w*|barrel|bent lines|fish-?eye)\b|歪み|ゆがみ|歪ん|ゆがん", _FIX + r"|\b(undo\w*|undistort\w*|straight\w*)\b|まっすぐ", r"\b(lens|camera|image|picture|photo|barrel|fish-?eye)\b|レンズ|カメラ|" + _IMG),
+     r"\b(harmonic|calibrat\w*|points|perspective)\b|校正|点の|台形", ("undistort_image", "change_radial_distortion_image")),
+    ((r"\b(calibrat\w*)\b|校正|較正|キャリブレーション|キャリブ", r"\bcameras?\b|カメラ"), r"\b(stereo|hand|eye|plenoptic|two|photon|photometric|colou?r|radiometric|light)\b|ステレオ|ハンド|ロボット|色|光|2台|二台|不確か|次の",
+     ("camera_calibration", "camera_calibration_lm")),
+)
+
+_COMPILED = None
+
+
+def _tasks():
+    global _COMPILED
+    if _COMPILED is None:
+        _COMPILED = [([re.compile(n) for n in needs], re.compile(refused) if refused else None, ops) for needs, refused, ops in TASKS]
+    return _COMPILED
+
+
+def ops_for(query: str) -> list[str]:
+    """The operators and functions for the tasks that *query* names, the best one first; empty when no task is recognised."""
+    text = unicodedata.normalize("NFKC", str(query)).lower()
+    out: list[str] = []
+    for needs, refused, ops in _tasks():
+        if all(n.search(text) for n in needs) and not (refused and refused.search(text)):
+            out += [op for op in ops if op not in out]
+    return out
+
+
+def function_row(name: str, lang: str = "en", surface: str = "python") -> dict | None:
+    """A result row of the search for a public function that is no operator, or ``None``."""
+    if name in FUNCTIONS:
+        category, in_sort, out_sort, summary, call = FUNCTIONS[name]
+        text = summary.get(lang) or summary["en"]
+    else:
+        found = public_function(name)
+        if found is None:
+            return None
+        category, in_sort, out_sort, (call, text) = "function", None, None, found
+    return {"name": name, "dim": None, "category": category, "in_sort": in_sort, "out_sort": out_sort, "halcon": None, "note": None,
+            "summary": text, "kind": "function",
+            "next_call": call if surface == "python" else "call from Python: import fullseye; " + call}
+
+
+def public_function(name: str) -> tuple[str, str] | None:
+    """``(call, first line of its text)`` of a function that ``import fullseye`` offers under exactly this *name*, or ``None``."""
+    import inspect
+    import sys
+    package = sys.modules.get("fullseye")
+    name = str(name).strip()
+    if package is None or not name.isidentifier() or name.startswith("_"):
+        return None
+    function = getattr(package, name, None)
+    if not inspect.isfunction(function):
+        return None
+    try:
+        names = [p.name for p in inspect.signature(function).parameters.values()
+                 if p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+    except (TypeError, ValueError):
+        names = ["..."]
+    first = " ".join((inspect.getdoc(function) or "").split("\n\n")[0].split())
+    return "fullseye.%s(%s)" % (name, ", ".join(names)), first[:157] + "..." if len(first) > 160 else first

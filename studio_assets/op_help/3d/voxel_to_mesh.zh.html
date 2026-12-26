@@ -9,7 +9,7 @@
 <p><code style="color:#22d3bf">skimage.measure.marching_cubes(vol, level=iso)</code> 的薄封装(不指定 spacing = 以 1 voxel 为单位)。<code style="color:#22d3bf">verts</code> (V,3) float 是 <b>voxel index 坐标</b>,各列为输入的轴顺序(<code style="color:#22d3bf">vol</code> 为 (D,H,W) 时即 (z,y,x))。<code style="color:#22d3bf">faces</code> (F,3) int 是指向 verts 的 index,<code style="color:#22d3bf">normals</code> (V,3) 是 skimage 由梯度给出的顶点法线。第 4 个返回值(values)被丢弃。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">iso</code>: 等值面的水平。<b>超出输入值域时 skimage 抛出 ValueError</b>(如全 0 的</p>
 <p>volume 用 iso=0.5)。计数密度传 0.5,SDF 传 0.0。</p>
-<p style="margin:2px 0 2px 12px">• 与边界相接的等值面保持开口(不在边缘闭合)。</p>
+<p style="margin:2px 0 2px 12px">• 与边界相接的等值面保持开口(不在边缘闭合)。没有负值的 volume(占有、密度)若内容触到边缘, 会以 <code style="color:#22d3bf">UserWarning</code> 提示。需要闭合面时,传入 <code style="color:#22d3bf">np.pad(vol, 1)</code>,再把顶点减 1。</p>
 <p style="margin:2px 0 2px 12px">• ★<b>绕序朝内</b>。直接传给 <code style="color:#22d3bf">mesh_volume</code> 时,<b>即使是普通的实心形状也会得到负值</b>(实测: 1000 voxel 的立方体为 -985.67)。只要体积的话用</p>
 <p><code style="color:#22d3bf">abs()</code>,要统一朝向就用 <code style="color:#22d3bf">faces[:, ::-1]</code> 重新绕序。</p>
 <p style="margin:2px 0 2px 12px">• skimage 在调用时 import(未安装则 ImportError)。</p>

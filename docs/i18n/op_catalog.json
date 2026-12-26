@@ -161,6 +161,60 @@
    "en": "Smooth warp that moves src_pts of img to dst_pts with a thin-plate spline.",
    "zh": "用薄板样条把 img 的 src_pts 移到 dst_pts 的平滑变形。"
   },
+  "shapedraw": {
+   "fp": "79007a508cb6",
+   "ja": "shapedraw — 形の表(shapetable)だけから図を描く: 画像・文字・寸法つきの注記・図面。 / Draw from a shape table alone.",
+   "en": "shapedraw — draw from a shape table (shapetable) alone: an image, text, annotations with dimensions, a drawing. / Draw from a shape table alone.",
+   "zh": "shapedraw —— 只凭形状表(shapetable)作图:图像、文字、带尺寸的标注、图纸。 / Draw from a shape table alone."
+  },
+  "shapedraw.annotate_shapes": {
+   "fp": "a3235d8e9e15",
+   "ja": "画像(image2d)に、形の表の名前と寸法を、互いに重ならない位置へ描く。",
+   "en": "Draw the names and dimensions of a shape table on an image (image2d), at places where they do not overlap one another.",
+   "zh": "在图像(image2d)上，把形状表的名称与尺寸画在互不重叠的位置。"
+  },
+  "shapedraw.annotate_shapes_layout": {
+   "fp": "d8eafc953b8c",
+   "ja": "形の表から、名前と寸法の**置き場所だけ**を決める(table)。描くのは :func:`annotate_shapes`。",
+   "en": "Decide **only where** the names and dimensions of a shape table go (table). Drawing them is :func:`annotate_shapes`.",
+   "zh": "由形状表**只决定**名称与尺寸的放置位置(table)。绘制由 :func:`annotate_shapes` 完成。"
+  },
+  "shapedraw.shapes_drawing": {
+   "fp": "21b0dcdab96d",
+   "ja": "形の表から、寸法入りの図面(:mod:`optdraw` の図の dict、table)を起こす。",
+   "en": "Make a dimensioned drawing (an :mod:`optdraw` drawing dict, table) from a shape table.",
+   "zh": "由形状表生成带尺寸的图纸(:mod:`optdraw` 的图 dict，table)。"
+  },
+  "shapedraw.shapes_image": {
+   "fp": "eda7a75c3d77",
+   "ja": "形の表から図を画像(image2d)に描き直す。元の画像は要らない。",
+   "en": "Redraw the figure from a shape table as an image (image2d). The original image is not needed.",
+   "zh": "由形状表把图重新画成图像(image2d)。不需要原图像。"
+  },
+  "shapedraw.shapes_text": {
+   "fp": "d8d4cb7a9fbc",
+   "ja": "形の表を短い文字(text)にする —— 1 行に 1 つの形、最後に関係。小さな LLM に渡すための形。",
+   "en": "Turn a shape table into short text — one shape per line, then the relations. A form to hand to a small LLM.",
+   "zh": "把形状表变成简短的文字(text)—— 每行一个形状，最后是关系。用于交给小型 LLM 的形式。"
+  },
+  "shapefeat": {
+   "fp": "0b963fef0854",
+   "ja": "shapefeat — 画像から形(円・長方形・長穴…)とその関係を読み、1 つの表にする。 / Read shapes and their relations into one table.",
+   "en": "shapefeat — read the shapes in an image (circles, rectangles, slots …) and their relations into one table. / Read shapes and their relations into one table.",
+   "zh": "shapefeat —— 从图像读出形状(圆、矩形、长孔…)及其关系，整理成一张表。 / Read shapes and their relations into one table."
+  },
+  "shapefeat.detect_shapes": {
+   "fp": "268ec4b251c1",
+   "ja": "画像から円・楕円・長方形・長穴・多角形・直線・円弧を見つけ、寸法と関係の表(shapetable)を返す。",
+   "en": "Find circles, ellipses, rectangles, slots, polygons, lines and arcs in an image and return a table of their sizes and relations (shapetable).",
+   "zh": "从图像中找出圆、椭圆、矩形、长孔、多边形、直线、圆弧，返回其尺寸与关系的表(shapetable)。"
+  },
+  "shapefeat.shapes_relations": {
+   "fp": "92e7229de50e",
+   "ja": "形の表(shapetable)に、形どうしの関係を付け直して返す(同じ寸法・同心・等間隔・平行・対称など)。",
+   "en": "Re-derive the relations between the shapes of a shape table (shapetable) and return it (equal size, concentric, equal spacing, parallel, symmetric …).",
+   "zh": "为形状表(shapetable)重新求出形状之间的关系并返回(相同尺寸、同心、等间距、平行、对称等)。"
+  },
   "signal1d": {
    "fp": "c9d4486a0d01",
    "ja": "signal1d — 点列(1D 信号)の多項式近似・フーリエ変換・ローパス/ハイパス(簡単API)。",

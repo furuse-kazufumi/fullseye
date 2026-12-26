@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # xcv2_warp_logpolar — 2D `geometry` op
@@ -33,10 +33,10 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 ## 使い方
 
-対数極座標変換（ログポーラー変換）で画像を (半径, 角度) 平面に写像する。
+対数極座標変換（ログポーラー変換）で画像を (行 = 角度, 列 = 対数半径) の平面に写像する。
 
 ``cv2.warpPolar`` の ``WARP_POLAR_LOG`` モードを使う。中心は画像中心、最大
-半径は ``min(H, W)/2``。出力の行方向が対数半径、列方向が角度に対応する。
+半径は ``min(H, W)/2``。出力の行番号が角度、列番号が対数半径（``tf_log_polar`` は逆で、行が対数半径）。
 ``a``, ``b`` は未使用。拡大縮小・回転を新しい画像上の平行移動に変換できる
 ため、テンプレートマッチングの前処理（Fourier-Mellin 変換の要素技術）として
 使われる。HALCON に対応する単一オペレータは無い。

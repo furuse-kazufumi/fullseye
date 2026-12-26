@@ -129,7 +129,8 @@ def geodesic_mesh(vertices: np.ndarray, faces: np.ndarray, source: int) -> np.nd
     if np.asarray(vertices).size == 0:   # ★2026-10-11 台帳の空入力の門: 生の例外でなく名指しで拒否
         raise ValueError("geodesic_mesh: vertices is empty — pass at least one element")
     V = np.asarray(vertices, dtype=float)
-    F = np.asarray(faces, dtype=int)
+    from mesh import _integer_faces
+    F = _integer_faces(faces, "faces", "geodesic_mesh")      # refuse 1.9 instead of using 1
     if F.size == 0:
         n = V.shape[0]
         out = np.full(n, np.inf)

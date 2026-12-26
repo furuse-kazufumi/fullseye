@@ -157,8 +157,8 @@ def test_103_ellipsoid_candidate_reference_nan_inf_and_near_tie_probe():
 def _original_harmonic(image, region):
     out = np.asarray(image, dtype=float).copy()
     for _ in range(500):
-        average = .25 * (np.roll(out, 1, 0) + np.roll(out, -1, 0)
-                         + np.roll(out, 1, 1) + np.roll(out, -1, 1))
+        p = np.pad(out, 1, mode="edge")                 # outside the picture: the border pixel
+        average = .25 * (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:])
         new = np.where(region, average, out)
         if np.abs(new - out)[region].max() < 1e-6:
             out = new
@@ -167,7 +167,7 @@ def _original_harmonic(image, region):
     return out
 
 
-def test_97_harmonic_reference_periodic_boundary_and_fixed_pixels():
+def test_97_harmonic_reference_replicated_boundary_and_fixed_pixels():
     rng = np.random.default_rng(97)
     for shape, width in [((17, 23), 3), ((31, 19), 7)]:
         image = rng.normal(size=shape)

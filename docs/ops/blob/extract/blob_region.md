@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_gear_tooth_metrology, poc_particle_sizing]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # blob_region — BLOB `extract` op
@@ -55,7 +55,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 ## 型が繋がる次の op(`mask` を入力に取れる)
 
-[blob_label](../connect/blob_label.md) · [blob_distance](../split/blob_distance.md) · [blob_count_interval](../split/blob_count_interval.md)
+[blob_label](../connect/blob_label.md) · [region_select_at](../select/region_select_at.md) · [region_select_in](../select/region_select_in.md) · [blob_distance](../split/blob_distance.md) · [blob_count_interval](../split/blob_count_interval.md)
 
 ## 同カテゴリ(`extract`)
 

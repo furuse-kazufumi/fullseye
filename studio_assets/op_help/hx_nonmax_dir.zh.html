@@ -20,9 +20,7 @@
 <p>注意事项：</p>
 <p style="margin:2px 0 2px 12px">• 相邻比较使用 <code style="color:#22d3bf">np.roll</code>，因此在图像边缘会与对侧的像素比较（边缘 1 像素不可信）。</p>
 <p style="margin:2px 0 2px 12px">• 由于比较是 <code style="color:#22d3bf">&gt;=</code>，相同振幅并排的理想阶跃边缘会以 2 像素宽保留（不会变成 1 像素）。</p>
-<p style="margin:2px 0 2px 12px">• 当前实现中，45° 与 135° 区段所比较的相邻像素对互换了，斜向边缘不是沿梯度方向而是</p>
-<p>沿边缘方向进行比较。因此水平、竖直边缘会被细化，但斜向边缘几乎不会被细化</p>
-<p>（实测：模糊后的对角阶跃边缘上约 1400 像素原样保留）。需要细化斜向边缘时，请考虑 <code style="color:#22d3bf">canny</code> 或 <code style="color:#22d3bf">skeleton</code>。</p>
+<p style="margin:2px 0 2px 12px">• 到 1.3.4 为止，45° 与 135° 区段所比较的相邻像素对互换了，斜向边缘没有被细化。</p>
 <p>传入原始 gray 图像，而不是 <code style="color:#22d3bf">sobel_amp</code> 那样的振幅图像（内部会求导）。后续为 <code style="color:#22d3bf">hx_close_edges</code> / <code style="color:#22d3bf">hx_detect_edge_segments</code> / <code style="color:#22d3bf">threshold</code>。</p>
 <p><b>数值可比性（实测）</b>：输出按<b>该图自身的最大值归一化</b>（输出最大值恒为 1.0，输入整体缩放不改变输出）。因此<b>不能跨图比较数值</b>——同样强度的特征会因该图中最强特征的不同而取不同的值；在只有弱特征的图中，噪声会被抬升到 1.0。要跨图比较，请以统一基准重新缩放。</p>
 <p><b>空帧（实测）</b>：输入亮度均匀的图像时，<b>无论亮度如何，结果都为空（全部像素为背景 0）</b>。纯白与纯黑表现相同；仅凭亮度检测不到任何东西。</p>

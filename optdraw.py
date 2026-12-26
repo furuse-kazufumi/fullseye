@@ -727,8 +727,10 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
 
 
 def _nd_vd(medium):
-    """媒質の n_d と ν_d = (n_d − 1)/(n_F − n_C)。分散の無い媒質は ν_d = inf。"""
+    """媒質の n_d と ν_d = (n_d − 1)/(n_F − n_C)。分散の無い媒質は ν_d = inf、F・C 線のデータが無い赤外材料は NaN。"""
     nd = RT.refractive_index(medium, RT.WL_D)
+    if RT._dispersion(medium) is None:
+        return float(nd), math.nan
     nF = RT.refractive_index(medium, RT.WL_F)
     nC = RT.refractive_index(medium, RT.WL_C)
     vd = (nd - 1.0) / (nF - nC) if nF - nC > 0.0 else math.inf
@@ -3028,7 +3030,8 @@ def drawing_svg(drawing):
     W, H = (x1 - x0), (y1 - y0)
     out = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<svg xmlns="http://www.w3.org/2000/svg" width="%smm" height="%smm" viewBox="%s %s %s %s" '
-           'data-scale="%s" data-units="mm">' % (_f(W * s), _f(H * s), _f(x0), _f(-y1), _f(W), _f(H), _f(s)),
+           'data-scale="%s" data-units="%s">' % (_f(W * s), _f(H * s), _f(x0), _f(-y1), _f(W), _f(H), _f(s),
+                                              _esc(str(drawing.get("units", "mm")))),
            "<title>%s</title>" % _esc(str(drawing.get("name", "drawing"))),
            '<rect x="%s" y="%s" width="%s" height="%s" fill="#ffffff"/>' % (_f(x0), _f(-y1), _f(W), _f(H))]
     by_layer = {}

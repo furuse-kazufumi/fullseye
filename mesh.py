@@ -187,6 +187,9 @@ def _finite_points(P, what: str, src: str) -> np.ndarray:
 def _integer_faces(values, what: str, src: str) -> np.ndarray:
     """Coerce face indices only after rejecting bool, non-finite, and fractional values."""
     A = np.asarray(values)
+    if A.dtype.kind == "O" and all(isinstance(v, (int, np.integer)) and not isinstance(v, bool)
+                                   for v in A.flat):
+        A = A.astype(np.int64)                # whole numbers in an object array (tables, mixed lists)
     if A.dtype.kind in "iu":
         return A.astype(np.int64, copy=False)
     if A.dtype.kind == "f":
@@ -401,17 +404,20 @@ def _read_stl(raw: bytes, src: str):
 
 def _read_stl_ascii(raw: bytes, src: str):
     toks = _text(raw).split()
-    rows, i, n = [], 0, len(toks)
+    rows, i, n, last = [], 0, len(toks), 0
     while i < n:
         if toks[i] == "vertex":
             if i + 3 >= n:
                 raise ValueError("%s: ASCII STL ends inside a 'vertex' record" % src)
             rows.append(toks[i + 1:i + 4])
             i += 4
+            last = i
         else:
             i += 1
     if not rows:
         raise ValueError("%s: ASCII STL has no 'vertex' records" % src)
+    if not any(t.lower() == "endsolid" for t in toks[last:]):
+        raise ValueError("%s: ASCII STL ends after %d triangles without 'endsolid'; the file is cut off" % (src, len(rows) // 3))
     if len(rows) % 3:
         raise ValueError("%s: ASCII STL has %d vertex records, not a multiple of 3"
                          % (src, len(rows)))
@@ -1295,10 +1301,12 @@ def _points_array(P: np.ndarray, C):
 
 def _write_npy_points(src: str, P: np.ndarray, C, as_npz: bool) -> None:
     arr = _points_array(P, C)
-    if as_npz:
-        np.savez(src, points=arr)
-    else:
-        np.save(src, arr)
+    # an open file, not a path: NumPy adds a second suffix to "a.NPZ" / "a.NPY"
+    with open(src, "wb") as f:
+        if as_npz:
+            np.savez(f, points=arr)
+        else:
+            np.save(f, arr)
 
 
 def _write_xyz_points(src: str, P: np.ndarray, C) -> None:

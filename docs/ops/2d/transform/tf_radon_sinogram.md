@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # tf_radon_sinogram — 2D `transform` op
@@ -43,6 +43,11 @@ detector position. ``a`` sets the angular span (limited-angle tomography:
 span = 180deg * (0.25 + 0.75*a)); ``b`` is unused. The sinogram is rescaled
 to [0,1]. A rotationally symmetric object gives angle-independent (identical)
 rows; an off-centre point traces the classic sine wave.
+
+A non-square image is zero-padded to a centred square whose side is the
+diagonal, so nothing leaves the detector; its W columns then span that
+diagonal. In a square image the detector is W pixels wide: content outside
+the inscribed circle (the corners) leaves it at oblique angles.
 
 **値の比較可能性(実測)**: 出力を**その画像の最大値で正規化**している(出力の最大が常に 1.0、入力を定数倍しても出力が変わらない)。したがって**画像をまたいで値を比較できない** —— 同じ強さの特徴でも、その画像の中で最も強い特徴が何かによって値が変わる。弱い特徴しか無い画像では雑音が 1.0 まで持ち上がる。画像間で比べたいときは、共通の基準で割り直すこと。
 

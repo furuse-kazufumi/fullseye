@@ -22,6 +22,7 @@ wrapper degrades a raised op to a benign clipped input).
 from __future__ import annotations
 
 import numpy as np
+import tilestat as _tilestat
 from lazy_scipy import ndimage
 
 
@@ -53,7 +54,7 @@ def _img(v):
 def _signed01(x):
     """Map a signed response to [0,1] with the zero-crossing pinned at 0.5."""
     x = np.asarray(x, np.float64)
-    m = float(np.max(np.abs(x))) if x.size else 0.0
+    m = _tilestat.absmax(x) if x.size else 0.0
     if m <= 1e-12:
         return np.full(x.shape, 0.5, np.float64)
     return np.clip(x / (2.0 * m) + 0.5, 0.0, 1.0)
@@ -103,7 +104,8 @@ def tf_log_polar(v, a, b):
     xs = cx + R * np.cos(TH)
     out = ndimage.map_coordinates(
         x, np.vstack([ys.ravel(), xs.ravel()]),
-        order=1, mode="constant", cval=0.0,
+        # 半径 min(H,W)/2 の標本は端の画素中心を 0.5 px 未満だけ越える。端の画素で補う(0 = 黒い点にしない)。
+        order=1, mode="nearest",
     )
     return np.clip(out.reshape(H, W), 0.0, 1.0)
 
@@ -116,20 +118,27 @@ def tf_radon_sinogram(v, a, b):
     detector position. ``a`` sets the angular span (limited-angle tomography:
     span = 180deg * (0.25 + 0.75*a)); ``b`` is unused. The sinogram is rescaled
     to [0,1]. A rotationally symmetric object gives angle-independent (identical)
-    rows; an off-centre point traces the classic sine wave."""
+    rows; an off-centre point traces the classic sine wave.
+
+    A non-square image is zero-padded to a centred square whose side is the
+    diagonal, so nothing leaves the detector; its W columns then span that
+    diagonal. In a square image the detector is W pixels wide: content outside
+    the inscribed circle (the corners) leaves it at oblique angles."""
     x = _img(v)
     H, W = x.shape[:2]
     if H < 3 or W < 3:
         return x
     span = 180.0 * (0.25 + 0.75 * float(np.clip(a, 0.0, 1.0)))
     angles = np.linspace(0.0, span, H, endpoint=False)
-    sino = np.empty((H, W), np.float64)
+    from backends_tomo import _pad_to_diagonal_square, _resize
+    x = _pad_to_diagonal_square(x)                  # square input: unchanged
+    sino = np.empty((H, x.shape[1]), np.float64)
     for k, ang in enumerate(angles):
         rot = ndimage.rotate(
             x, float(ang), reshape=False, order=1, mode="constant", cval=0.0,
         )
         sino[k, :] = rot.sum(axis=0)
-    return _unit01(sino)
+    return _unit01(_resize(sino, H, W))
 
 
 def tf_steerable_filter(v, a, b):

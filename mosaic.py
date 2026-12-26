@@ -141,17 +141,51 @@ def adjust_mosaic_images(images, homographies):
 
 
 def bundle_adjust_mosaic(images, matches, seed=0):
-    """全画像対の対応からホモグラフィ群を最小二乗調整(bundle_adjust_mosaic)。
-    matches: {(i,j): (pts_i, pts_j)}。基準画像 0 に対する H を返す。"""
+    """画像対の対応から、基準画像 0 に対するホモグラフィ群を求める(bundle_adjust_mosaic)。
+    matches: {(i,j): (pts_i, pts_j)}。
+
+    画像 0 と直接の対応がある画像はその対で求める。無い画像は、すでに位置の決まった画像との対のうち
+    RANSAC の合意点が最も多いものから順に H を掛けてつなぐ。**同時最適化はしない**(閉ループの誤差は
+    配り直さない)。画像 0 へつながらない画像があれば ValueError(以前は黙って単位行列 = 画像 0 と
+    同じ位置を返した)。
+
+    つないだ H は ``|H[2, 2]| = 1`` に揃える。符号は変えない: 画像 0 から 90 度を超えて回った画像では
+    負になり、「画像 0 の後ろ側を見ている」ことを表す。"""
     n = len(images)
-    Hs = [np.eye(3) for _ in range(n)]
-    for j in range(1, n):
-        if (0, j) in matches:
-            p0, pj = matches[(0, j)]
-            Hs[j] = proj_match_points_ransac(pj, p0, seed=seed)["H"]
-        elif (j, 0) in matches:
-            pj, p0 = matches[(j, 0)]
-            Hs[j] = proj_match_points_ransac(pj, p0, seed=seed)["H"]
+    Hs = [np.eye(3)][:n] + [None] * (n - 1)
+    links = {}                                     # (決まった i, 未決の j) -> (合意点の数, H: j -> i)
+
+    def add_links(i):
+        for j in range(1, n):
+            if Hs[j] is not None:
+                continue
+            if (i, j) in matches:
+                pi, pj = matches[(i, j)]
+            elif (j, i) in matches:
+                pj, pi = matches[(j, i)]
+            else:
+                continue
+            fit = proj_match_points_ransac(pj, pi, seed=seed)
+            if fit["num_inliers"] > 0:             # 合意なしの H は単位行列の代用値で、つなぎに使えない
+                links[(i, j)] = (fit["num_inliers"], fit["H"])
+
+    if n:
+        add_links(0)
+        for (_, j), (_, H) in links.items():
+            Hs[j] = H
+        links.clear()
+        for i in [j for j in range(1, n) if Hs[j] is not None]:
+            add_links(i)
+    while links:
+        i, j = max(links, key=lambda k: links[k][0])
+        H = Hs[i] @ links[(i, j)][1]
+        Hs[j] = H / (abs(H[2, 2]) or 1.0)
+        links = {k: v for k, v in links.items() if k[1] != j}
+        add_links(j)
+    lost = [j for j in range(n) if Hs[j] is None]
+    if lost:
+        raise ValueError("bundle_adjust_mosaic: images %r have no usable chain of matches to image 0"
+                         % (lost,))
     return Hs
 
 
@@ -162,12 +196,18 @@ def gen_bundle_adjusted_mosaic(images, matches, out_shape=None):
 
 
 def gen_spherical_mosaic(images, homographies, out_shape=None):
-    """球面パノラマ座標でモザイク合成(簡易: 円筒投影近似)(gen_spherical_mosaic)。"""
+    """**平面の** モザイク合成(gen_spherical_mosaic)。球面・円筒への投影は未実装で、RuntimeWarning を出す。
+
+    球面へ張るにはカメラの内部行列と回転が要り、ホモグラフィだけからは決まらない。結果は
+    :func:`gen_projective_mosaic` と同じ。"""
+    import warnings
+    warnings.warn("gen_spherical_mosaic: no spherical or cylindrical projection is done; the result is the "
+                  "planar mosaic of gen_projective_mosaic", RuntimeWarning, stacklevel=2)
     return gen_projective_mosaic(images, homographies, out_shape)
 
 
 def gen_cube_map_mosaic(images, out_shape=None):
-    """6 面をキューブマップ配置でタイル(gen_cube_map_mosaic)。"""
+    """6 面をキューブマップ配置でタイル(gen_cube_map_mosaic)。``out_shape`` は使わない(大きさは面の 3 x 4 倍)。"""
     imgs = [np.asarray(im, float) for im in images][:6]
     h, w = imgs[0].shape
     canvas = np.zeros((3 * h, 4 * w))
@@ -178,21 +218,24 @@ def gen_cube_map_mosaic(images, out_shape=None):
 
 
 def gen_grid_rectification_map(grid_points_row, grid_points_col, shape):
-    """観測格子点(歪み)から整流(逆歪み)マップを補間生成(gen_grid_rectification_map)。"""
+    """観測格子点(歪み)から整流(逆歪み)マップを補間生成(gen_grid_rectification_map)。
+
+    格子は n x n、行優先の並び。出力 ``shape`` の四隅が格子の四隅の点に対応する(最初の点 = 画素 0、
+    最後の点 = 画素 ``shape - 1``、点の間隔 ``(shape - 1) / (n - 1)``)。観測点が NaN の所のマップは NaN。"""
     from scipy.interpolate import griddata
     gr = np.asarray(grid_points_row, float).ravel()
     gc = np.asarray(grid_points_col, float).ravel()
     # 理想格子: 行/列の順序位置
     n = int(np.sqrt(len(gr)))
-    ideal_r, ideal_c = np.mgrid[0:n, 0:n]
-    ideal_r = ideal_r.ravel() * (shape[0] / n); ideal_c = ideal_c.ravel() * (shape[1] / n)
     H, W = shape
+    ideal_r, ideal_c = (g.ravel() for g in np.meshgrid(
+        np.linspace(0, H - 1, n), np.linspace(0, W - 1, n), indexing="ij"))
     RR, CC = np.mgrid[0:H, 0:W]
     q = np.column_stack([RR.ravel(), CC.ravel()])
     row_map = griddata(np.column_stack([ideal_r, ideal_c]), gr, q, method="linear")
     col_map = griddata(np.column_stack([ideal_r, ideal_c]), gc, q, method="linear")
-    return {"row_map": np.nan_to_num(row_map).reshape(H, W),
-            "col_map": np.nan_to_num(col_map).reshape(H, W)}
+    # NaN(格子の外)を 0 にしない: 0 は「画像の左上を読め」という別の意味になる
+    return {"row_map": row_map.reshape(H, W), "col_map": col_map.reshape(H, W)}
 
 
 def gen_arbitrary_distortion_map(map_row, map_col, shape):
@@ -225,7 +268,7 @@ def distance_rr_min_dil(region1, region2):
 
 def select_matching_lines(lines1, lines2, max_angle=0.1, max_dist=10.0):
     """向きと位置が近い直線対を対応づける(select_matching_lines)。
-    lines: [(r1,c1,r2,c2), ...]。対応 index のリストを返す。"""
+    lines: [(r1,c1,r2,c2), ...]。対応 index のリストを返す。向きは 180 度で一周する。"""
     def feat(L):
         r1, c1, r2, c2 = L
         ang = np.arctan2(r2 - r1, c2 - c1) % np.pi
@@ -236,6 +279,7 @@ def select_matching_lines(lines1, lines2, max_angle=0.1, max_dist=10.0):
         a1, m1 = feat(L1)
         for j, L2 in enumerate(lines2):
             a2, m2 = feat(L2)
-            if abs(a1 - a2) < max_angle and np.linalg.norm(m1 - m2) < max_dist:
+            d = abs(a1 - a2)
+            if min(d, np.pi - d) < max_angle and np.linalg.norm(m1 - m2) < max_dist:
                 out.append((i, j))
     return out

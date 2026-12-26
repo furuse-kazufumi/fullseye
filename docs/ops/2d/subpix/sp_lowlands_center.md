@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # sp_lowlands_center — 2D `subpix` op
@@ -39,7 +39,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 極小の「盆地」（周囲より低い平坦領域）の重心を返す（HALCON ``lowlands_center`` に相当）。
 
-``sp_plateaus`` と同じ量子化による平坦領域抽出を行った上で、外周の画素がすべて厳密に高い（領域極小である）ものだけを残し、さらに深さ（外周の最小値との差）が ``min_depth = 0.01 + 0.40*a`` 以上のものだけを採用する。``b`` は未使用。戻り値は CONTOUR、各盆地につき 1 点（重心座標、単位はピクセル）。入力が 200,000 画素を超える場合は安全側で空集合を返す。
+``sp_plateaus`` と同じ量子化による平坦領域抽出を行った上で、外周の画素がすべて厳密に高い（領域極小である）ものだけを残し、さらに深さ（外周の最小値との差）が ``min_depth = 0.01 + 0.40*a`` 以上のものだけを採用する。``b`` は未使用。戻り値は CONTOUR、各盆地につき 1 点（重心座標、単位はピクセル）。
 
 ## 詳しい使い方ガイド
 

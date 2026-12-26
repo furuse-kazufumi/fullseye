@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_periodic_video_boundary, video_streaming]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # three_frame_difference — VIDEOSTREAM `motion` op
@@ -21,7 +21,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 Collins three-frame-difference motion mask per frame → 0/1 ``(T, H, W)`` (``video``).
 
-``(|f_t−f_{t−1}|>T) AND (|f_{t−1}−f_{t−2}|>T)``; zeros for the first two
+``(|f_t−f_{t−1}|>T) AND (|f_t−f_{t−2}|>T)``; zeros for the first two
 frames. Ghost-free compared with :func:`frame_difference_causal`.
 
 ## 詳しい使い方ガイド

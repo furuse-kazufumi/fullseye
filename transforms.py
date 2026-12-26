@@ -553,13 +553,22 @@ def vector_field_to_hom_mat2d(vfield_row, vfield_col):
 
 
 def get_rectangle_pose(row, col, phi, l1, l2, K):
-    """画像上の矩形から平面姿勢を推定(4 角対応 → homography → pose)(get_rectangle_pose)。"""
+    """画像上の矩形から平面姿勢を推定(4 角対応 → homography → pose)(get_rectangle_pose)。
+
+    ``phi`` [rad] は ``l1`` 辺の向きで、この repo の他の矩形(``gen_rectangle2_contour_xld`` /
+    ``fit_rectangle2`` / ``add_metrology_object_rectangle2_measure``)と同じく col 軸から
+    row 軸(画像下向き)へ、つまり **画面上で時計回り** が正。HALCON の Phi(反時計回り)を
+    渡すときは ``phi = -Phi``。
+    ``phi`` is clockwise on screen, as in the other rectangle functions of this package;
+    negate a HALCON Phi."""
     corners_img = np.array([[row - l2, col - l1], [row - l2, col + l1],
                             [row + l2, col + l1], [row + l2, col - l1]], float)
     ca, sa = np.cos(phi), np.sin(phi)
     R2 = np.array([[ca, -sa], [sa, ca]])
     rel = corners_img - [row, col]
-    corners_img = (rel @ R2.T) + [row, col]
+    # rel は (row, col) の順。(x, y) 用の回転 R2 を行ベクトルの (row, col) に掛けるときは
+    # R2.T でなく R2(転置すると角の符号が逆になる)。
+    corners_img = (rel @ R2) + [row, col]
     world = np.array([[-l1, -l2], [l1, -l2], [l1, l2], [-l1, l2]], float)
     H = vector_to_proj_hom_mat2d(world, corners_img[:, ::-1])
     return proj_hom_mat2d_to_pose(H, K)
@@ -579,7 +588,13 @@ def gen_image_warp_map(hom_mat2d, shape):
 
 
 def vector_to_proj_hom_mat2d_distortion(src_points, dst_points):
-    """歪み込みで射影変換を推定(歪みは小と仮定し DLT)(vector_to_proj_hom_mat2d_distortion)。"""
+    """射影変換を推定する。**レンズ歪みは推定しない**(vector_to_proj_hom_mat2d_distortion)。
+
+    歪みは小さいと仮定して無視し、``vector_to_proj_hom_mat2d`` と同じ DLT を解く。返り値の
+    ``kappa`` は推定値ではなく仮定の値で、常に 0.0。歪みのある点ではその分が ``H`` に入る
+    (k1 = -0.2、f = 800 px、640x480 で最大 7 px)。歪みを測るなら ``camera_calibration_lm`` で
+    内部パラメータと一緒に求め、点の歪みを戻してから ``vector_to_proj_hom_mat2d`` に渡す。
+    Lens distortion is NOT estimated: ``kappa`` is always 0.0."""
     H = vector_to_proj_hom_mat2d(src_points, dst_points)
     return {"H": H, "kappa": 0.0}
 

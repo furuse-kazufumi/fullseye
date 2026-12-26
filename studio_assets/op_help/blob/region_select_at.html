@@ -1,0 +1,46 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">region_select_at — BLOB <code style="color:#22d3bf">select</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">mask</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.region_select_at(region: &#x27;Any&#x27;, *, x: &#x27;float | None&#x27; = None, y: &#x27;float | None&#x27; = None, row: &#x27;float | None&#x27; = None, col: &#x27;float | None&#x27; = None, tol: &#x27;float&#x27; = 0.0, pick: &#x27;Any&#x27; = &#x27;smallest&#x27;, connectivity: &#x27;int&#x27; = 8) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import blob2d; blob2d.region_select_at(region: &#x27;Any&#x27;, *, x: &#x27;float | None&#x27; = None, y: &#x27;float | None&#x27; = None, row: &#x27;float | None&#x27; = None, col: &#x27;float | None&#x27; = None, tol: &#x27;float&#x27; = 0.0, pick: &#x27;Any&#x27; = &#x27;smallest&#x27;, connectivity: &#x27;int&#x27; = 8) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opsblob.get(&quot;region_select_at&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>Choose the region that lies under a point, for example the one a person clicked, from a mask or a list of regions that may overlap.</p>
+<p>One mask is taken apart into its connected parts. In a list the regions keep their places as numbers, from 1, and may overlap:</p>
+<p><code style="color:#22d3bf">labels</code> names all that contain the point and the smallest is chosen, which is the inner one of nested regions. A point on none of them gives <code style="color:#22d3bf">found=False</code> and an empty mask: the nearest is not guessed, unless *tol* allows a distance.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>region : ndarray, list or realrun.RunFamily</p>
+<p>2-D mask, as for <code style="color:#22d3bf">blob_label</code>; or a list of masks of one size, an <code style="color:#22d3bf">(N, H, W)</code> bool array or a region family.</p>
+<p>x, y : float, optional</p>
+<p>The point: x = column, y = row, as in <code style="color:#22d3bf">marked=x,y</code> of a window. A whole number is the centre of a pixel.</p>
+<p>row, col : float, optional</p>
+<p>The same point the other way round. Give one pair or the other, always by name, so that they cannot be mixed up.</p>
+<p>A point outside the picture is refused.</p>
+<p>tol : float</p>
+<p>When the point is on the background, parts with a pixel at most this far away count too, the nearest one first.</p>
+<p>pick : str or int</p>
+<p>Which of the matching ones is chosen: <code style="color:#22d3bf">&quot;smallest&quot;</code>, <code style="color:#22d3bf">&quot;largest&quot;</code>, <code style="color:#22d3bf">&quot;all&quot;</code>, or its position in <code style="color:#22d3bf">labels</code>, from 1.</p>
+<p>connectivity : int</p>
+<p>For one mask. 8: pixels that touch at a corner belong together; 4: only along an edge.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">found</code>; <code style="color:#22d3bf">labels</code>, the numbers of all that match, the smallest area first and the smaller number first among equals</p>
+<p>(with *tol*: the nearest first); <code style="color:#22d3bf">chosen</code>, the list of the picked numbers, ready for <code style="color:#22d3bf">blob_features(..., only=...)</code>;</p>
+<p><code style="color:#22d3bf">label</code>, the first of them (<code style="color:#22d3bf">None</code> when there is none); <code style="color:#22d3bf">mask</code>, a bool image of the picked ones; <code style="color:#22d3bf">area</code>, its</p>
+<p>pixels; <code style="color:#22d3bf">distance</code> of <code style="color:#22d3bf">label</code> in pixels, 0 when the point is on it.</p>
+<p>The number is that of <code style="color:#22d3bf">blob_label(region, connectivity)</code>, or the place in the list from 1.</p>
+<p><code style="color:#22d3bf">r3_select_region_point</code> does the same for a pipeline, with the point as fractions 0..1 of the image (a = row, b = column) and an empty region when nothing is hit. To make a label image of overlapping regions use <code style="color:#22d3bf">realrun.to_labels</code>: it refuses an overlap unless <code style="color:#22d3bf">overlap=&quot;first&quot;</code> or <code style="color:#22d3bf">&quot;last&quot;</code> says which region keeps the shared pixels.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">blob_analysis ファミリ ガイド</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">select</code>)</h3>
+<p><a style="color:#22d3bf" href="opblob:blob_select">blob_select</a> · <a style="color:#22d3bf" href="opblob:blob_select_largest">blob_select_largest</a> · <a style="color:#22d3bf" href="opblob:blob_select_at">blob_select_at</a> · <a style="color:#22d3bf" href="opblob:blob_select_in">blob_select_in</a> · <a style="color:#22d3bf" href="opblob:region_select_in">region_select_in</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: blob2d.py — BLOB operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

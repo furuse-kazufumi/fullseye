@@ -16,7 +16,7 @@
  "measured": "2026-10-18",
  "tolerance_note": "実測が記録の 1.25 倍を超えたら、この台帳を更新する(増えたことを記録に残すため)。",
  "sizes": {
-  "examples2d.EXAMPLES": 400,
+  "examples2d.EXAMPLES": 501,
   "examples_poc_files": 255,
   "ops3d.OPS3D": 372,
   "examples3d.gallery": 121,

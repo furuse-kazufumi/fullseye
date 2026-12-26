@@ -354,7 +354,8 @@ def _op_raid(ctx, a):
     Dl = tr["dirs"][0, i][None, :] @ Rm
     Ql = (tr["points"][0, i + 1] - off)[None, :] @ Rm
     c = 0.0 if s["R"] == INF else 1.0 / s["R"]
-    nrm = RT._surface_normal(Ql, c, s["k"], s["asph"], RT._xtra(s))
+    astig = None if "zernike_sag" not in s else (*s["zernike_sag"], s["ap"])
+    nrm = RT._surface_normal(Ql, c, s["k"], s["asph"], RT._xtra(s), astig)
     cos_i = abs(float(np.sum(nrm * Dl)))
     return math.degrees(math.acos(min(1.0, cos_i))), None, {}
 

@@ -255,6 +255,7 @@ def main():
     rev_closed = dt_s * (f_shaft.sum() - 0.5 * f_shaft[0] - 0.5 * f_shaft[-1])
     seg = ang["signal"][:78 * 64]
     hand = np.abs(np.fft.rfft(seg - seg.mean())) * 2.0 / seg.size
+    hand[-1] /= 2.0                      # 角度軸の Nyquist は折り返しの相手が無い
     print(f"   角度領域リサンプル: {ang['revolutions']:.6f} 回転"
           f"(台形積分の閉形式 {rev_closed:.6f}、差 "
           f"{abs(ang['revolutions'] - rev_closed):.1e})、"

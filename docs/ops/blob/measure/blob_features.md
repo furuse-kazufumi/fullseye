@@ -5,16 +5,16 @@ category: measure
 in: labels2d
 out: table
 gpu: なし
-examples: [poc_am_thermal_to_ct, poc_bone_trabecular_thickness, poc_bump_coplanarity, poc_compendial_particle_microscopy, poc_dense_bubble_count, poc_fresco_craquelure, poc_gear_tooth_metrology, poc_leaf_disease_area, poc_metal_grain_size, poc_nuclei_ploidy, poc_particle_sizing, poc_particle_tracking, poc_peg_insertion_tactile, poc_print_warpage_risk, poc_pv_thermal_survey, poc_real_coin_metrology, poc_real_sem_metal_layer, poc_rotation_invariance_audit, poc_sea_ice_concentration, poc_sem_wafer_defect_edge_bias, poc_solar_el_inspection, poc_solder_fillet_aoi, poc_traffic_counting, poc_vessel_network, poc_weld_radiograph_porosity, poc_wound_area_tracking]
+examples: [click_select_region, poc_am_thermal_to_ct, poc_bone_trabecular_thickness, poc_bump_coplanarity, poc_compendial_particle_microscopy, poc_dense_bubble_count, poc_fresco_craquelure, poc_gear_tooth_metrology, poc_leaf_disease_area, poc_metal_grain_size, poc_nuclei_ploidy, poc_particle_sizing, poc_particle_tracking, poc_peg_insertion_tactile, poc_print_warpage_risk, poc_pv_thermal_survey, poc_real_coin_metrology, poc_real_sem_metal_layer, poc_rotation_invariance_audit, poc_sea_ice_concentration, poc_sem_wafer_defect_edge_bias, poc_solar_el_inspection, poc_solder_fillet_aoi, poc_traffic_counting, poc_vessel_network, poc_weld_radiograph_porosity, poc_wound_area_tracking]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # blob_features — BLOB `measure` op
 
 - **データ種**: `labels2d` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.blob_features(labels: 'Any', spacing: 'float' = 1.0) -> 'dict'` (実装を直接呼ぶなら `import blob2d; blob2d.blob_features(labels: 'Any', spacing: 'float' = 1.0) -> 'dict'`、台帳から引くなら `opsblob.get("blob_features")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.blob_features(labels: 'Any', spacing: 'float' = 1.0, only: 'Any' = None) -> 'dict'` (実装を直接呼ぶなら `import blob2d; blob2d.blob_features(labels: 'Any', spacing: 'float' = 1.0, only: 'Any' = None) -> 'dict'`、台帳から引くなら `opsblob.get("blob_features")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -24,10 +24,15 @@ version: 1.3.4  # fullseye lib version this note was generated for
 Parameters
 ----------
 labels : array_like
-    :func:`blob_label` の出力(整数、背景 0)。
+    :func:`blob_label` の出力(整数、背景 0)。重なる領域は、同じ大きさの 2-D マスクのリスト・
+    ``(N, H, W)`` の bool 配列・``realrun.RunFamily`` で渡す。領域ごとに自分の全画素で測り、
+    番号はリストの順(1 起点)。画素の無い領域は行にしない。
 spacing : float
     画素 1 個の大きさ[単位/px]。長さにこれを、面積にその 2 乗を掛ける。
     **既定 1.0 = 画素のまま**。
+only : int or array_like, optional
+    この番号の物体だけを測る。``blob_select_at`` / ``region_select_at`` の ``chosen`` をそのまま渡せる。番号は元のままで、
+    行は番号の順。空の列なら 0 行。画像に無い番号は ``ValueError``。省くと全部。
 
 Returns
 -------
@@ -72,6 +77,7 @@ Examples
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [click_select_region](../../../../examples/click_select_region.py) — `py -3.11 examples/click_select_region.py`
 - [poc_am_thermal_to_ct](../../../../examples/poc_am_thermal_to_ct.py) — `py -3.11 examples/poc_am_thermal_to_ct.py`
 - [poc_bone_trabecular_thickness](../../../../examples/poc_bone_trabecular_thickness.py) — `py -3.11 examples/poc_bone_trabecular_thickness.py`
 - [poc_bump_coplanarity](../../../../examples/poc_bump_coplanarity.py) — `py -3.11 examples/poc_bump_coplanarity.py`

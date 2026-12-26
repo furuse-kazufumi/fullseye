@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_pod_lighting, poc_sem_wafer_defect_edge_bias, poc_si_wafer_pl_defect_visibility, poc_vial_particle_pod]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # pod_hitmiss_fit — SPC `pod` op
@@ -31,8 +31,13 @@ a90/95 は 2 通り返す:
   * ``a90_95``(Wald / デルタ法): ``x90 + z_level · se(x90)``、
     ``var(x90) = [vβ0 + 2 x90 c + x90² vβ1]/β1²``。
   * ``a90_95_lr``(尤度比、G.4.2.2): x90 を固定して β1 について最大化した
-    **プロファイル対数尤度** ``ℓp(x90)`` が ``ℓmax − χ²₁(2·level − 1)/2`` まで落ちる
-    x90(片側なので 95 % なら χ² の 90 % 点 2.7055)。1823A のソフトは
+    **プロファイル対数尤度** ``ℓp(x90)`` が ``ℓmax − χ²₁(level)/2`` まで落ちる
+    x90(95 % なら 3.841)。a90/95 は「似た実験の 95 % で真の a90 を上回る」片側の値で、
+    標本が大きければ χ²₁(2·level − 1)(2.706)で足りるが、2 値の合成(logit)では
+    それで上回る割合が n = 60 で 92.1 %、n = 300 で 94.6 % にとどまる。3.841 では
+    95.6 % と 96.9 %(大標本では 97.5 % へ近づく安全側)。NASA/TM-20220013822 の
+    表 B.2(検査員 10 人、公表の平均 0.212)とは 3.841 で平均 0.211、2.706 で 0.202
+    (R080 POD-A9095)。``pod_from_ahat`` の ``a90_95_lr`` は 2.706 のまま。1823A のソフトは
     (μ, σ) の 2 次元の信頼域の包絡線を描くが、ここで返すのは a90 という
     1 つの量に対する境界なので自由度 1 のプロファイルを使う —— **定義が違う**ことを
     明示しておく。尤度が十分に落ちない(データが少なく上限が無い)ときは

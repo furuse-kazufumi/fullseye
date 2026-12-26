@@ -101,6 +101,8 @@ def _as_binary_3d(vol) -> np.ndarray:
     if arr.ndim != 3:
         raise ValueError(
             f"a 3D voxel array (ndim==3) is required but got ndim={arr.ndim}."
+            + (" For touching objects in a 2-D picture use blob_count_interval(mask): it gives the number, or a range when the picture "
+               "does not decide it." if arr.ndim == 2 else "")
         )
     if not np.all(np.isfinite(arr)):
         raise ValueError("input volume contains NaN/Inf (degenerate input).")
@@ -299,7 +301,7 @@ def watershed_vol(binary, markers: Optional[np.ndarray] = None,
 
 def separate_touching(binary, min_distance: float = 5.0,
                       method: str = "auto") -> np.ndarray:
-    """genuinely-new (B): 接触物体を 1 呼び出しで自動分離する常用ラッパ。
+    """3 次元ボリューム(CT など)で、くっついた物体を 1 回の呼び出しで分ける。2 次元の絵には ``blob_count_interval``。
 
     「複数物体が接触して 1 連結成分に融合している」典型ケースを、距離変換→極大 NMS シード化→
     分水嶺という定型パイプラインを畳んで 1 コールで割る(公開 API では 3 op を手で繋ぐ必要が

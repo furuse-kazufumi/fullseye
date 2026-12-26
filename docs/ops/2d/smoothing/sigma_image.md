@@ -9,7 +9,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_smoothing_rank]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # sigma_image — 2D `smoothing` op
@@ -39,7 +39,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 ## 使い方
 
-シグマフィルタによる非線形平滑化。中心画素値に近い(``|x-mean|<σ``)
+シグマフィルタによる非線形平滑化。窓の中心画素値に近い(``|x-中心|<σ``)
 近傍画素だけを平均する ―― エッジ付近では反対側の階調が平均に混ざらないため、
 平均フィルタよりエッジを保ちやすいノイズ除去になる。HALCON の
 ``sigma_image``（Non-linear smoothing with the sigma filter.）に相当。

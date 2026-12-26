@@ -8,7 +8,7 @@ gpu: なし
 examples: [lensfile_tolerance_worst_mtf, optimized_lens_tolerance_sensitivity, poc_lens_tolerancing]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # tolerance_table — OPTICS `tolerancing` op
@@ -23,7 +23,9 @@ Build validated tolerance rows, one independent manufacturing variable per row.
 
 ``defaults`` maps tolerance kinds to magnitudes and expands them over every
 applicable surface. ``overrides`` is a sequence of explicit row dicts; an
-override with the same ``kind``/target/axis replaces the generated row.
+override with the same ``kind``/target/axis replaces the generated row,
+whatever its ``id``; an override with the ``id`` of an earlier row replaces that row.
+(The axis counts only for the kinds that have one: decentre, tilt, wedge.)
 Radius power fringes use ``delta_R/R = wavelength/(2*abs(sag_edge))`` at
 the clear semi-aperture, the standard test-plate power-fringe formula.
 

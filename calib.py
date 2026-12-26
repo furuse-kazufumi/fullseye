@@ -6,6 +6,8 @@ cam_par = {"fx","fy","cx","cy"}(またはピンホール 3x3 K)。pose = 4x4 剛
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from geometry_validation import check_rigid_pose
@@ -463,6 +465,35 @@ def _k_rel_std(obj, views, base):
     return {k: float(v) for k, v in zip(keys, sd)}, n_fail
 
 
+#: R080 CALIB-DIST: smooth (systematic) homography residual that sets off the warning of camera_calibration, in px,
+#: and as a fraction of the estimated noise. Without distortion the estimate stays under 0.013 px at 0.05 px noise and
+#: under 0.26 of the noise at 0.5 to 1 px (20 sets of 10 views each); with k1 = -0.05 it is 0.09 to 0.12 px.
+_SYSTEMATIC_PX = 0.05
+_SYSTEMATIC_OF_NOISE = 0.5
+
+
+def _systematic_residual(obj, views, out):
+    """R080 CALIB-DIST: the part of the homography residuals that varies smoothly over the target (lens distortion
+    and the like), in px, and the noise, in px per point. Each view's residual is fitted by a cubic polynomial of the
+    target coordinates; what the polynomial leaves is noise (corrected for the polynomial's 20 and the homography's
+    8 parameters), and the rest of the residual is systematic. Returns ``(systematic, noise)``; both 0 when the
+    views have too few points for the split."""
+    u = (obj - obj.mean(0)) / max(float(np.ptp(obj, 0).max()), 1e-300)
+    X = np.column_stack([u[:, 0] ** i * u[:, 1] ** j for i in range(4) for j in range(4 - i)])
+    n, m = len(obj), X.shape[1]
+    if 2 * n <= 2 * m + 8:
+        return 0.0, 0.0
+    sys_ = noise = 0.0
+    for ip, H in zip(views, out["homographies"]):
+        r = ip[:, ::-1] - image_to_world_plane(obj, H)
+        c, *_ = np.linalg.lstsq(X, r, rcond=None)
+        n2 = float(np.sum((r - X @ c) ** 2)) / (2 * n - 2 * m)
+        sys_ += float(np.sum(r * r)) - n2 * (2 * n - 8)
+        noise += n2
+    k = len(views)
+    return float(np.sqrt(max(sys_, 0.0) / (n * k))), float(np.sqrt(2.0 * noise / k))
+
+
 def camera_calibration(object_points, image_points_list):
     """[部分対応] Zhang 法で平面ターゲット多視点から内部行列 K だけを推定(camera_calibration)。
 
@@ -517,6 +548,12 @@ def camera_calibration(object_points, image_points_list):
     も 0 になり健全性を映さない)。(3) 閉形式を 33 回解くぶん遅い(10 視点 54 点で門の前
     2.4 ms、門の後 13〜80 ms。計算機の混み具合で振れる)。
 
+    **歪みの警告(R080 CALIB-DIST)**: 各視点のホモグラフィ残差を標的の座標の 3 次式で当てはめ、
+    式で表せる滑らかな部分(歪みなど)を雑音と分けて ``systematic_residual_px`` に返す。これが
+    0.05 px を超え、かつ雑音の半分を超えたら ``RuntimeWarning`` を出す(K の偏りは
+    ``intrinsics_rel_std`` に入らないため)。歪みなしでは雑音 0.05 px で 0.013 px 以下、
+    k1=−0.05 で 0.09〜0.12 px(10 視点の組 20 個)。
+
     **スキューは自由に推定する**(5 自由度)。cv2.calibrateCamera はスキューを 0 に固定する。
     歪みのあるレンズでは、歪みを無視した閉形式のしわ寄せがスキューと主点に出る: 傾き 30 度・
     k1=−0.18, k2=0.03 の 10 視点で skew −6.5 px、cx +8.2 px、fy +0.98 %(cv2 は歪み込みで
@@ -537,6 +574,15 @@ def camera_calibration(object_points, image_points_list):
             f"limit {_K_REL_STD_MAX:.0%}; rank ratio {out['orientation_rank_ratio']:.2e}) — "
             "tilt the target more between views (>= 5-10 degrees) or add views")
     out["intrinsics_rel_std"] = rel
+    sys_px, noise_px = _systematic_residual(obj, views, out)
+    out["systematic_residual_px"] = sys_px
+    if sys_px > _SYSTEMATIC_PX and sys_px > _SYSTEMATIC_OF_NOISE * noise_px:
+        warnings.warn(
+            f"camera_calibration: the image points depart from a plane-to-image homography by {sys_px:.3g} px "
+            f"(rms) in a smooth pattern, more than the noise ({noise_px:.3g} px) explains: the lens likely has "
+            "distortion, which this closed form ignores, so K is biased and intrinsics_rel_std does not cover it. "
+            "Use calib_lm.camera_calibration_lm, which fits K and the distortion together", RuntimeWarning,
+            stacklevel=2)
     return out
 
 
@@ -679,7 +725,16 @@ def hand_eye_calibration(poses_a, poses_b):
     fail-closed: 姿勢が 3 未満・組の数が合わない・非有限・相対運動の回転軸が 1 方向にしか
     散っていない(X の回転が決まらない)ときは ``ValueError``。
 
-    poses_a/poses_b: 4x4 剛体変換のリスト。隣接運動から相対運動を構成。"""
+    poses_a/poses_b: 4x4 剛体変換のリスト。隣接運動から相対運動を構成。
+
+    **向き**(カメラを手先に付けた場合): ``poses_a[i]`` は手先 → ベース(手先座標の点をベース座標へ写す)、
+    ``poses_b[i]`` は **カメラ → 校正板**。返る X はカメラ → 手先。``solve_pnp`` や OpenCV が返すのは
+    逆向きの校正板 → カメラなので、``np.linalg.inv`` で反転して渡す。
+    With the camera on the gripper: ``poses_a`` = gripper to base, ``poses_b`` = camera to target
+    (the inverse of what a PnP solver returns), X = camera to gripper.
+
+    AX=XB の回転の残差が運動の回転の 10 % を超えると ``RuntimeWarning`` を出す(X は返す)。
+    向きの取り違え・組の順番違い・大きな雑音のどれか。"""
     op = "hand_eye_calibration"
     A = [_rigid_pose_matrix(p, op, "poses_a[%d]" % i, proper=True)
          for i, p in enumerate(poses_a)]
@@ -725,6 +780,14 @@ def hand_eye_calibration(poses_a, poses_b):
                          % op)
     d = np.sign(np.linalg.det(U @ Vt))
     Rx = U @ np.diag([1, 1, d]) @ Vt
+    # 逆向きの poses_b でも X は必ず出る。モデルに合っているかは残差でしか分からない。
+    turn = np.linalg.norm([al for al, _ in axes])
+    miss = np.linalg.norm([_rot_to_axis(Ma[:3, :3].T @ Rx @ Mb[:3, :3] @ Rx.T) for Ma, Mb in rels])
+    if miss > 0.1 * turn:
+        warnings.warn("%s: the poses do not satisfy AX = XB (rotation residual %.0f%% of the motion). "
+                      "poses_a must be gripper-to-base and poses_b camera-to-target; invert poses_b if "
+                      "it comes from a PnP solver (target-to-camera), and check that the poses are "
+                      "paired" % (op, 100.0 * miss / turn), RuntimeWarning, stacklevel=2)
     # 並進: (Ra - I) tx = Rx tb - ta
     Ct = []; dt = []
     for Ma, Mb in rels:

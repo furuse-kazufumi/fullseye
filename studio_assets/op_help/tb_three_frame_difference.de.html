@@ -17,7 +17,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Collins-Drei-Frame-Differenz-Bewegungsmaske pro Frame → 0/1 <code style="color:#22d3bf">(T, H, W)</code> (<code style="color:#22d3bf">video</code>).</p>
 <p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
-<p><code style="color:#22d3bf">(|f_t−f_{t−1}|&gt;T) AND (|f_{t−1}−f_{t−2}|&gt;T)</code>; zeros for the first two frames. Ghost-free compared with <code style="color:#22d3bf">frame_difference_causal</code>.</p>
+<p><code style="color:#22d3bf">(|f_t−f_{t−1}|&gt;T) AND (|f_t−f_{t−2}|&gt;T)</code>; zeros for the first two frames. Ghost-free compared with <code style="color:#22d3bf">frame_difference_causal</code>.</p>
 <p>Typed bridge of the videostream op <code style="color:#22d3bf">three_frame_difference</code> into the 2-D evolution registry: the same implementation, called under the <code style="color:#22d3bf">op(v, a, b)</code> convention. <code style="color:#22d3bf">a</code> drives <code style="color:#22d3bf">threshold</code> (default 0.1); <code style="color:#22d3bf">b</code> is unused.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>

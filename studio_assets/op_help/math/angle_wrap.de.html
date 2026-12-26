@@ -1,0 +1,46 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">angle_wrap — MATH <code style="color:#22d3bf">geometry</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">signal</code> → <code style="color:#22d3bf">signal</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.angle_wrap(angle, ref: &#x27;float&#x27; = 0.0, period: &#x27;float | None&#x27; = None, unit: &#x27;str&#x27; = &#x27;deg&#x27;)</code> (die Implementierung direkt: <code style="color:#22d3bf">import geompred; geompred.angle_wrap(angle, ref: &#x27;float&#x27; = 0.0, period: &#x27;float | None&#x27; = None, unit: &#x27;str&#x27; = &#x27;deg&#x27;)</code>; aus dem Register: <code style="color:#22d3bf">opsmath.get(&quot;angle_wrap&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Bringt Winkel in den Bereich einer halben Umdrehung zu beiden Seiten eines Bezugswinkels.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>The result differs from the input by whole turns only and lies in <code style="color:#22d3bf">[ref - period/2, ref + period/2)</code>: <b>the lower limit belongs to the range, the upper one does not</b>, so with <code style="color:#22d3bf">ref=0</code> both 180 and -180 give -180. An angle that is already in the range comes back unchanged.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>angle : float or array_like</p>
+<p>One angle, an array of any shape or a column of a table.</p>
+<p>ref : float or array_like</p>
+<p>The reference, the middle of the range; an array is matched to *angle* element by element.</p>
+<p>period : float, optional</p>
+<p>What counts as the same direction, in *unit*. Left out: one full turn (360 degrees). For a line or the main axis of an</p>
+<p>ellipse, which has no front end, give 180 (pi in radians): the range is then 90 on either side.</p>
+<p>unit : str</p>
+<p><code style="color:#22d3bf">&quot;deg&quot;</code> or <code style="color:#22d3bf">&quot;rad&quot;</code>, for *angle*, *ref*, *period* and the result.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>float or ndarray</p>
+<p>A <code style="color:#22d3bf">float</code> for one angle, otherwise a float64 array. NaN and infinity are refused.</p>
+<p>Empty input (<code style="color:#22d3bf">angle</code> with 0 elements) returns an empty array (reason: a column of a table may have no rows).</p>
+<p>The signed shortest way from angle *a* to angle *b* is <code style="color:#22d3bf">angle_wrap(b - a)</code>: from 350 to 10 degrees it is 20, not -340. Added up from corner to corner of a polygon as seen from a point, these differences give ±360 inside and 0 outside; <code style="color:#22d3bf">points_in_polygon</code> answers that without angles.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Familienweiter Eingabevertrag (fail-closed)</h3>
+<p>Jeder mathops-Operator prüft seine Eingabe vor der Berechnung (nichts rutscht stillschweigend durch):</p>
+<p style="margin:2px 0 2px 12px">• <b>Komplexe Eingaben lösen <code style="color:#22d3bf">ValueError</code> aus</b> — die Umwandlung nach float64 verwirft den Imaginärteil stillschweigend (numpy meldet nur eine ComplexWarning und liefert eine plausibel aussehende, falsche reelle Zahl). Schreiben Sie <code style="color:#22d3bf">.real</code>/<code style="color:#22d3bf">.imag</code>/<code style="color:#22d3bf">abs()</code> explizit oder nutzen Sie complexops.</p>
+<p style="margin:2px 0 2px 12px">• <b>Masked Arrays mit maskierten Elementen lösen <code style="color:#22d3bf">ValueError</code> aus</b> — die implizite Umwandlung, die die Maske abstreift und die Rohwerte darunter verwendet, wird abgelehnt. Geben Sie explizit an, ob gefüllt oder verworfen wird.</p>
+<p style="margin:2px 0 2px 12px">• <b>NaN/Inf löst bei jeder Eingabe <code style="color:#22d3bf">ValueError</code> aus</b> (mit Anzahl abgelehnt — es pflanzt sich durch das gesamte Ergebnis fort).</p>
+<p style="margin:2px 0 2px 12px">• <b>Formen sind strikt</b>: 1-D und 2-D werden nie implizit hochgestuft oder gebroadcastet (eine Matrix im Vektor-Slot oder ein Vektor im Matrix-Slot löst <code style="color:#22d3bf">ValueError</code> aus; reshapen Sie explizit).</p>
+<p style="margin:2px 0 2px 12px">• <b>Größenobergrenze</b>: Operatoren, die eine Matrix nehmen, sowie die <code style="color:#22d3bf">stat_histogram</code>-Bins lösen jenseits von <code style="color:#22d3bf">mathops.MAX_ELEMENTS</code> (2^26 ≈ 67 Mio. Elemente) <code style="color:#22d3bf">ValueError</code> aus.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemath:math_metrology">Leitfaden zur Familie math_metrology</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">signal</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opmath:mat_solve">mat_solve</a> · <a style="color:#22d3bf" href="opmath:mat_lstsq">mat_lstsq</a> · <a style="color:#22d3bf" href="opmath:stat_describe">stat_describe</a> · <a style="color:#22d3bf" href="opmath:stat_histogram">stat_histogram</a> · <a style="color:#22d3bf" href="opmath:stat_zscore">stat_zscore</a> · <a style="color:#22d3bf" href="opmath:interp_linear">interp_linear</a> · <a style="color:#22d3bf" href="opmath:interp_cubic">interp_cubic</a> · <a style="color:#22d3bf" href="opmath:interp_scattered">interp_scattered</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">geometry</code>)</h3>
+<p><a style="color:#22d3bf" href="opmath:mesh_euler_characteristic">mesh_euler_characteristic</a> · <a style="color:#22d3bf" href="opmath:angle_defect">angle_defect</a> · <a style="color:#22d3bf" href="opmath:delaunay_triangulate">delaunay_triangulate</a> · <a style="color:#22d3bf" href="opmath:geodesic_heat">geodesic_heat</a> · <a style="color:#22d3bf" href="opmath:geodesic_heat_grid">geodesic_heat_grid</a> · <a style="color:#22d3bf" href="opmath:mesh_torus">mesh_torus</a> · <a style="color:#22d3bf" href="opmath:nurbs_curve">nurbs_curve</a> · <a style="color:#22d3bf" href="opmath:nurbs_circle">nurbs_circle</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: geompred.py — MATH Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

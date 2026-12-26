@@ -79,7 +79,12 @@ def interleave_channels(image, order=None) -> np.ndarray:
 
 
 def tile_channels(image, num_columns=1, mode="horizontal") -> np.ndarray:
-    """多チャネルを 1 枚のグレー画像へタイル配置(tile_channels)。"""
+    """多チャネルを 1 枚のグレー画像へタイル配置(tile_channels)。
+
+    ``mode``: ``"horizontal"``(既定)= 行ごとに左から右へ並べる、``"vertical"`` = 列ごとに上から下へ。
+    """
+    if mode not in ("horizontal", "vertical"):
+        raise ValueError("tile_channels: mode must be 'horizontal' or 'vertical', got %r" % (mode,))
     ch = decompose_channels(image)
     n = len(ch)
     ncol = max(1, int(num_columns))
@@ -87,7 +92,7 @@ def tile_channels(image, num_columns=1, mode="horizontal") -> np.ndarray:
     h, w = ch[0].shape
     canvas = np.zeros((nrow * h, ncol * w))
     for k, c in enumerate(ch):
-        r, cc = divmod(k, ncol)
+        r, cc = divmod(k, ncol) if mode == "horizontal" else divmod(k, nrow)[::-1]
         canvas[r * h:(r + 1) * h, cc * w:(cc + 1) * w] = c
     return canvas
 
@@ -98,13 +103,17 @@ def tile_images(images, num_columns=1) -> np.ndarray:
 
 
 def tile_images_offset(images, offsets, out_shape) -> np.ndarray:
-    """各画像を offset (row,col) に貼り付けて合成(tile_images_offset)。"""
+    """各画像を offset (row,col) に貼り付けて合成(tile_images_offset)。
+
+    offset は負でもよく、``out_shape`` からはみ出す部分は四辺のどこでも切り落とす。"""
     H, W = out_shape
     canvas = np.zeros((int(H), int(W)))
     for im, (r0, c0) in zip(images, offsets):
         im = _img(im)
         h, w = im.shape
         r0, c0 = int(r0), int(c0)
-        r1, c1 = min(r0 + h, H), min(c0 + w, W)
-        canvas[r0:r1, c0:c1] = im[:r1 - r0, :c1 - c0]
+        top, left = max(r0, 0), max(c0, 0)
+        r1, c1 = min(r0 + h, int(H)), min(c0 + w, int(W))
+        if r1 > top and c1 > left:             # 画布の外の画像は描かない(負の添字は末尾を指す)
+            canvas[top:r1, left:c1] = im[top - r0:r1 - r0, left - c0:c1 - c0]
     return canvas

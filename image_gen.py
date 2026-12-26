@@ -181,7 +181,8 @@ def crop_rectangle2(image, row, col, phi, length1, length2) -> np.ndarray:
 
     矩形は中心 ``(row, col)``、長軸の半分 ``length1``、短軸の半分 ``length2``、向き ``phi``
     [rad]。向きはこの repo の矩形(``gen_rectangle2_contour_xld``)と同じで、``phi`` が正だと
-    長軸は右へ進むほど行が増える。出力は (2 length2 + 1, 2 length1 + 1)。
+    長軸は右へ進むほど行が増える。出力は (2 length2 + 1, 2 length1 + 1) の
+    端数を切り捨てた画素数で、画素の並びの中央が ``(row, col)`` に重なる。
     空の入力(``image`` が 0 要素)は ValueError。
     """
     from scipy.ndimage import map_coordinates
@@ -194,7 +195,7 @@ def crop_rectangle2(image, row, col, phi, length1, length2) -> np.ndarray:
     if not (np.isfinite([row, col, phi, l1, l2]).all() and l1 > 0 and l2 > 0):
         raise ValueError("crop_rectangle2: rectangle must be finite with positive half-lengths")
     h = int(2 * l2 + 1); w = int(2 * l1 + 1)
-    jj, ii = np.meshgrid(np.arange(w) - l1, np.arange(h) - l2)
+    jj, ii = np.meshgrid(np.arange(w) - (w - 1) / 2, np.arange(h) - (h - 1) / 2)
     ca, sa = np.cos(phi), np.sin(phi)
     src_c = col + jj * ca - ii * sa
     src_r = row + jj * sa + ii * ca

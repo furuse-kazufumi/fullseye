@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from backend_safe import _reflect_padded, require_finite, signed01
+from backend_safe import _reflect_padded, _at_least_3, require_finite, signed01
 from lazy_optional import lazy_module, module_available
+import tilestat as _tilestat
 
 # Keep the scikit-image requirement visible to static index generation.
 # 索引の静的生成から scikit-image の必要性を見えるようにする。
@@ -31,7 +32,7 @@ def _safe(fn, out_sort=None):
 
 def _norm(x):
     x = np.asarray(x, np.float64)
-    mx = float(np.max(np.abs(x)))
+    mx = _tilestat.absmax(x)
     return x / mx if mx > 1e-8 else x
 
 
@@ -161,7 +162,9 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         """
         x = np.clip(np.asarray(v, np.float64), 0, 1)
         theta = np.linspace(0.0, 180.0, max(x.shape), endpoint=False)
-        sino = transform.radon(x, theta=theta)
+        # radon(circle=True) は内接円しか見ない。長方形は対角線を一辺とする正方形に 0 で広げてから渡す(正方形はそのまま)。
+        from backends_tomo import _pad_to_diagonal_square
+        sino = transform.radon(_pad_to_diagonal_square(x), theta=theta)
         return _norm(transform.resize(sino, x.shape, anti_aliasing=True))
 
     def _wiener(v, a, b):
@@ -169,9 +172,11 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         ``skimage.restoration.wiener`` を呼ぶ。
 
         PSF はガウシアン形状を仮定して自前生成し、a が PSF の広がり
-        （標準偏差 ``0.5 + 1.5*a``、5x5 窓）を振る。b がバランス項
-        （``0.05 + 0.5*b``。ノイズ対信号比の逆数に相当し、大きいほどノイズ
-        抑制寄りになる）を振る。**入力画像のボケが実際にこの想定ガウシアン
+        （標準偏差 ``0.5 + 1.5*a``、5x5 窓）を振る。窓は a に依らず 5x5 で切るので、
+        **実際の PSF の標準偏差は a が大きいほど名目より小さい**（a = 0 / 0.5 / 1 で
+        名目 0.50 / 1.25 / 2.00 に対し 0.46 / 1.10 / 1.29）。1.3 を超えるボケには
+        PSF が足りない。b がバランス項（``0.05 + 0.5*b``。正則化の重みで、大きいほど
+        ノイズ抑制寄り = 滑らかになる）を振る。**入力画像のボケが実際にこの想定ガウシアン
         PSF と一致している場合にのみ有効**で、PSF の形が違うとリンギングや
         復元失敗が出る。
         """
@@ -203,7 +208,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         ("xsk2_reconstruction", "morphology", IMAGE, IMAGE, _reconstruction),
         ("xsk2_h_maxima", "segmentation", IMAGE, REGION, _h_maxima),
         ("xsk2_diameter_opening", "morphology", IMAGE, IMAGE,
-         lambda v, a, b: morphology.diameter_opening(np.clip(v, 0, 1), diameter_threshold=4 + int(a * 30))),
+         lambda v, a, b: _at_least_3(lambda u: morphology.diameter_opening(u, diameter_threshold=4 + int(a * 30)), np.clip(v, 0, 1))),
         ("xsk2_isotropic_close", "region", REGION, REGION,
          lambda v, a, b: morphology.isotropic_closing(binm(v), 1 + a * 4).astype(np.float64)),
         ("xsk2_hog", "texture", IMAGE, IMAGE, _hog),

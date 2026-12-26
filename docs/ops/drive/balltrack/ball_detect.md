@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_ball_bounce, poc_driving_longitudinal, poc_driving_school, poc_driving_weather, poc_kendama, poc_table_tennis_bounce, poc_table_tennis_spin]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # ball_detect — DRIVE `balltrack` op
@@ -25,6 +25,15 @@ version: 1.3.4  # fullseye lib version this note was generated for
 "chroma"(明るさで正規化した色の距離 < color_tol: 陰影に強い)。
 返り値 = ``[{"col", "row", "radius", "area", "fill", "score"}, …]``(score 降順、fill = 面積 / 外接円の面積で球らしさ)。
 半径が ``radius_range`` の外の塊は捨てる。
+
+★``radius`` は球の半径そのものではなく、**しきい値を超えた画素の数 A の等価半径** ``sqrt(A/π)``。
+既定のしきい値(平均 + 2σ)は球が画面を占める割合とぼけで動くので、``radius`` も動く
+(80x80 に明るさ 1 の円盤 1 つ、ぼけ σ 0〜3 px: 半径 4 は +0.2〜+2.9 px、半径 16 は −0.2〜−1.9 px)。
+寸法として使うときは ``thresh`` に球と背景の明るさの中点を渡す(同じ画像でぼけ 1 px まで誤差 0.25 px 以内。
+ぼけが半径に近づくと中点でも縮む: ぼけ 3 px で半径 16 は −0.3 px、半径 4 は −1.9 px)。``color`` / ``chroma`` では ``color_tol`` が同じ役をする。重心 ``col`` / ``row`` は
+しきい値にほとんど依らない。
+``radius`` is the equivalent radius of the thresholded pixel count; pass ``thresh`` = the mid-level
+between ball and background to use it as a size.
 
 ## 参考(サンプルデータ・文献)
 

@@ -1,0 +1,35 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">shapes_drawing — SHAPE2D <code style="color:#22d3bf">recognition</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">shapetable</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.shapes_drawing(table, title=None, digits=None, align=True, hole_table=True, scale=None)</code> (die Implementierung direkt: <code style="color:#22d3bf">import shapedraw; shapedraw.shapes_drawing(table, title=None, digits=None, align=True, hole_table=True, scale=None)</code>; aus dem Register: <code style="color:#22d3bf">opsshape2d.get(&quot;shapes_drawing&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Erzeugt aus einer Formentabelle eine bemaßte Zeichnung (das Zeichnungs-dict von optdraw, table).</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>Turn a shape table into a dimensioned drawing. 書き出しは <code style="color:#22d3bf">drawing_svg(d)</code>・<code style="color:#22d3bf">drawing_dxf(d)</code>・ <code style="color:#22d3bf">drawing_raster(d)</code>。線分・円弧・円は、そのまま DXF の LINE・ARC・CIRCLE になる(楕円と、直線にも円弧にも乗らない所は折れ線)。</p>
+<p>書く物: 外形線、円と長穴の中心線(細い一点鎖線)、いちばん外側の形の全長と全幅、格子・等間隔のピッチ、ピッチ円、形ごとの引き出し線(<code style="color:#22d3bf">4x ⌀3.00</code>)、位置の表(id・X・Y・寸法・角度)。確かさが <code style="color:#22d3bf">low</code> の形は注記に理由を並べる。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>table : <code style="color:#22d3bf">shapefeat.detect_shapes</code> の表。<code style="color:#22d3bf">units_per_pixel</code> があれば座標は mm(ほかの単位は mm に直す)。</p>
+<p><b>無ければ座標は画素のままで、表題に NO SCALE と書く</b> —— mm を推測しない。</p>
+<p>title : 表題(ASCII)。None なら <code style="color:#22d3bf">SHAPES FROM IMAGE</code>。</p>
+<p>digits : 寸法の小数の桁。None なら 1 画素の 1/10 が見える桁。</p>
+<p>align : True(既定)なら、いちばん大きい形の辺が水平になるように図を回す(回した角は <code style="color:#22d3bf">meta</code> に残る)。</p>
+<p>hole_table : 位置の表を付けるか。</p>
+<p>scale : 紙の mm / 図の 1 単位。None なら図が 160 mm に収まる 1・2・5 の尺度。</p>
+<p>原点は、いちばん外側の形をすべて囲む箱の左下。X は右、Y は上(画像の y とは逆)。寸法は測った値で、公差・はめあい・板厚・材質は画像から分からないので書かない。</p>
+<p>Raises: ValueError(表でない、形が 1 つも無い、単位が mm に直せない、表題に ASCII 以外)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">Leitfaden zur Familie shape_description_2d</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:shape_recognition_redraw">shape_recognition_redraw</a> — <code style="color:#22d3bf">py -3.11 examples/shape_recognition_redraw.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:from_xld">from_xld</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">recognition</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:detect_shapes">detect_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_relations">shapes_relations</a> · <a style="color:#22d3bf" href="opshape2d:shapes_image">shapes_image</a> · <a style="color:#22d3bf" href="opshape2d:shapes_text">shapes_text</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes_layout">annotate_shapes_layout</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes">annotate_shapes</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: shapedraw.py — SHAPE2D Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

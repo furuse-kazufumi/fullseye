@@ -14,7 +14,8 @@
 <p>vertices : numpy.ndarray (V,3) float64</p>
 <p>边界所用的输入点(已重新打包)。</p>
 <p>faces : numpy.ndarray (F,3) int64</p>
-<p>引用 vertices 的三角形索引。没有边界时为 (0,3)/(0,3)。</p>
+<p>引用 vertices 的三角形索引。没有边界时为 (0,3)/(0,3)。绕序朝外</p>
+<p>(闭合曲面的带符号体积为正)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blender_interop">blender_interop</a> — 与 Blender 配合使用 —— 在 Blender 中建形、用 fullseye 测量(坐标轴、单位、真值数据的陷阱)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

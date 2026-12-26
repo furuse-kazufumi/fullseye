@@ -64,6 +64,7 @@ from __future__ import annotations
 import numpy as np
 from lazy_scipy import ndimage
 
+import backend_safe as _bs
 import drawstyle
 from drawstyle import DrawStyle
 
@@ -88,11 +89,13 @@ _KEEP = _Keep()
 
 
 def _prep(img):
+    img = _bs._picture_0_1(img)                   # ★2026-12-25: a camera picture of 0..255 was clipped to white
     a = np.array(img, dtype=np.float64)          # copy(入力を破壊しない)
     if a.ndim not in (2, 3):
         raise ValueError(f"img must be (H,W) or (H,W,C) (got: {a.shape})")
     if a.size == 0 or a.shape[0] == 0 or a.shape[1] == 0:
         raise ValueError("img is empty")
+    _bs._warn_if_0_255("drawing on a picture", img)
     return np.clip(a, 0.0, 1.0)
 
 

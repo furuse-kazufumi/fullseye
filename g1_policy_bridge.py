@@ -347,7 +347,11 @@ class G1PolicySession:
         op (robot_pov / g1_real_sensors / evis_perceive) accepts as input."""
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         qp = np.stack(self.qpos_hist)
-        np.save(path, qp)
+        if str(path).lower().endswith(".npy"):      # by handle: NumPy turns "a.NPY" into "a.NPY.npy"
+            with open(path, "wb") as fh:
+                np.save(fh, qp)
+        else:
+            np.save(path, qp)
         if self.vision:
             np.save(os.path.splitext(path)[0] + "_obst.npy", self.obst)
         return path

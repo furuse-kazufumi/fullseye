@@ -181,6 +181,7 @@ import numpy as np
 
 import optics
 import photometric
+from argcheck import count_in_powers as _count
 
 __all__ = [
     "specular_diffuse_split", "specular_free_transform",
@@ -296,17 +297,6 @@ def _violation_frac(v) -> float:
     if not (0.0 <= f <= 1.0):
         raise ValueError("max_violation_frac must be in [0, 1], got %r" % (f,))
     return f
-
-
-def _count(v, name: str, lo: int, hi: int) -> int:
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
-        raise ValueError("%s must be an int, got %r" % (name, type(v).__name__))
-    n = int(v)
-    if n < lo or n > hi:
-        raise ValueError("%s must be in [%d, %d], got %d (the cap is there so a "
-                         "mistyped exponent fails instead of allocating "
-                         "gigabytes)" % (name, lo, hi, n))
-    return n
 
 
 def _as_float_array(a, name: str) -> np.ndarray:

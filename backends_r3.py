@@ -15,13 +15,17 @@ import os
 import sys
 
 import numpy as np
+import tilestat as _tilestat
+from backend_safe import _at_least_3
 from lazy_optional import lazy_module, module_available
 
 # Preserve the historical index contract for this recipe backend.
 # この recipe backend の従来の索引契約を保つ。
 OPTIONAL_DEPENDENCIES = ("skimage",)
 
-_NS = {"np": np}
+from backend_safe import _zero_if_plain  # noqa: E402  (the recipes use it)
+
+_NS = {"np": np, "_at_least_3": _at_least_3, "_tilestat": _tilestat, "_zero_if_plain": _zero_if_plain}
 for _m, _a in (("mahotas", "mahotas"), ("mahotas.features", None), ("mahotas.thresholding", None),
                ("pywt", "pywt"), ("SimpleITK", "SimpleITK"), ("SimpleITK", "sitk"), ("cv2", "cv2")):
     if _a and module_available(_m):
@@ -42,11 +46,18 @@ if module_available("skimage"):
 if module_available("scipy"):
     _NS.update(ndimage=lazy_module("scipy.ndimage"), scipy=lazy_module("scipy"))
 
+def _plain(v):
+    """A subclass such as ``numpy.ma.MaskedArray`` as a plain array: ``np.clip`` keeps the subclass, and the compiled part of
+    ``morphology.h_minima`` then wrote outside its memory and ended the process."""
+    return np.asarray(v) if isinstance(v, np.ndarray) else v
+
+
 def _make(recipe, out_sort=None):
     # Vetted, agent-verified one-line recipes over our own libraries. Compiled once;
     # everything lives in `globals` so nested lambdas/comprehensions resolve np/v/a/b.
     from backend_safe import sanitize
     code = compile(recipe, "<recipe>", "eval")
+    simpleitk = "sitk." in recipe
 
     def fn(v, a, b):
         # ★2026-09-05 まで ``except Exception: out = None`` で**握り潰していた**。
@@ -55,8 +66,11 @@ def _make(recipe, out_sort=None):
         # 2026-09-02 の「24 族中 1 族しか台帳に届いていなかった」監査の**取りこぼし**
         # (Fable の敵対レビューが 5 族目として指摘)。例外はそのまま外へ出す:
         # 外側の guard が記録し、sort に合う値へ落とし、strict なら再送出する。
+        if simpleitk and np.size(v) == 0:
+            raise ValueError("empty input (shape %s): SimpleITK filters read outside an empty picture, which can end the "
+                             "process; check the step upstream (read_image / crop)" % (np.shape(v),))
         g = dict(_NS)
-        g.update(v=v, a=float(a), b=float(b))
+        g.update(v=_plain(v), a=float(a), b=float(b))
         return sanitize(eval(code, g), v, out_sort)
     return fn
 
@@ -79,7 +93,7 @@ def _make_raw(recipe):
 
     def raw(v, a, b):
         g = dict(_NS)
-        g.update(v=v, a=float(a), b=float(b))
+        g.update(v=_plain(v), a=float(a), b=float(b))
         return eval(code, g)
     return raw
 
@@ -111,7 +125,8 @@ RECIPES = {
  "xmh_majority": {
   "in": "region",
   "out": "region",
-  "recipe": "mahotas.majority_filter((v>0.5), 2*int(1+a*4)+1).astype(np.float64)",
+  # mahotas.majority_filter は使わない: 縁を必ず 0 にし、floor(N*N/2) 個(9 個中 4 個)でも「過半数」と数える。
+  "recipe": "(ndimage.uniform_filter((v>0.5).astype(np.float64), 2*int(1+a*4)+1) > 0.5).astype(np.float64)",
   "cat": "region-morphology"
  },
  "xmh_haar": {
@@ -189,7 +204,8 @@ RECIPES = {
  "xwt_directional_detail": {
   "in": "image",
   "out": "image",
-  "recipe": "(lambda cH,cV,cD:(lambda d:np.clip(np.kron(np.abs(d)/(np.abs(d).max()+1e-12),np.ones((2,2)))[:v.shape[0],:v.shape[1]],0,1))([cH,cV,cD][min(2,int(b*3))]))(*pywt.dwt2(np.clip(v,0,1),'db2')[1])",
+  # 係数 k は画素 2k-2..2k+1(db2 の 4 タップ)から出る。中心は 2k-0.5 なので、2x2 の塊は 1 画素戻して置く。
+  "recipe": "(lambda cH,cV,cD:(lambda d:np.clip(np.kron(np.abs(d)/(np.abs(d).max()+1e-12),np.ones((2,2)))[1:1+v.shape[0],1:1+v.shape[1]],0,1))([cH,cV,cD][min(2,int(b*3))]))(*pywt.dwt2(np.clip(v,0,1),'db2')[1])",
   "cat": "edges"
  },
  "xwt_packet_entropy": {
@@ -201,7 +217,8 @@ RECIPES = {
  "xwt_mra_component": {
   "in": "image",
   "out": "image",
-  "recipe": "(lambda comps:(lambda d:(d-d.min())/(d.max()-d.min()+1e-12))(sum(comps[min(len(comps)-1,1+int(a*(len(comps)-1)))])))(pywt.mra2(np.clip(v,0,1),'db2',level=3))",
+  # 3 段の定常変換は 2**3 = 8 の倍数の辺しか受けない。鏡映で 8 の倍数へ広げ、元の大きさに切り戻す。
+  "recipe": "(lambda comps:(lambda d:(d-d.min())/(d.max()-d.min()+1e-12))(sum(comps[min(len(comps)-1,1+int(a*(len(comps)-1)))])[:v.shape[0],:v.shape[1]]))(pywt.mra2(np.pad(np.clip(v,0,1),((0,-v.shape[0]%8),(0,-v.shape[1]%8)),mode='symmetric'),'db2',level=3))",
   "cat": "frequency"
  },
  "xsitk_curvature_flow": {
@@ -327,25 +344,25 @@ RECIPES = {
  "xsk3_area_closing": {
   "in": "image",
   "out": "image",
-  "recipe": "morphology.area_closing(np.clip(v,0,1), area_threshold=int(16+a*100))",
+  "recipe": "_at_least_3(lambda u: morphology.area_closing(u, area_threshold=int(16+a*100)), np.clip(v,0,1), True)",
   "cat": "morphology"
  },
  "xsk3_diameter_closing": {
   "in": "image",
   "out": "image",
-  "recipe": "morphology.diameter_closing(np.clip(v,0,1), diameter_threshold=4+int(a*30))",
+  "recipe": "_at_least_3(lambda u: morphology.diameter_closing(u, diameter_threshold=4+int(a*30)), np.clip(v,0,1), True)",
   "cat": "morphology"
  },
  "xsk3_corner_moravec": {
   "in": "image",
   "out": "image",
-  "recipe": "(lambda r: r/(float(np.max(np.abs(r))) or 1.0))(feature.corner_moravec(np.clip(v,0,1), window_size=1+2*int(a*2)).astype(np.float64))",
+  "recipe": "(lambda r: r/(_tilestat.absmax(r) or 1.0))(_zero_if_plain(lambda u: feature.corner_moravec(u, window_size=1+2*int(a*2)), np.clip(v,0,1)).astype(np.float64))",
   "cat": "edges"
  },
  "xsk3_corner_fast": {
   "in": "image",
   "out": "image",
-  "recipe": "(lambda r: r/(float(np.max(np.abs(r))) or 1.0))(feature.corner_fast(np.clip(v,0,1), n=9+int(a*3), threshold=0.05+0.2*b).astype(np.float64))",
+  "recipe": "(lambda r: r/(_tilestat.absmax(r) or 1.0))(feature.corner_fast(np.clip(v,0,1), n=9+int(a*3), threshold=0.05+0.2*b).astype(np.float64))",
   "cat": "edges"
  },
  "xsk3_integral_image": {
@@ -363,7 +380,8 @@ RECIPES = {
  "xsk3_is_low_contrast": {
   "in": "image",
   "out": "feature",
-  "recipe": "np.float64(float(exposure.is_low_contrast(np.clip(v,0,1), fraction_threshold=0.05+0.4*a)))",
+  # skimage は float の全レンジを -1..1(幅 2)とみなす。[0,1](幅 1)に対する割合にするため 2 で割る。
+  "recipe": "np.float64(float(exposure.is_low_contrast(np.clip(v,0,1), fraction_threshold=(0.05+0.4*a)/2)))",
   "cat": "features"
  },
  "xsk3_estimate_sigma": {
@@ -375,7 +393,8 @@ RECIPES = {
  "xsk3_peak_local_max": {
   "in": "image",
   "out": "region",
-  "recipe": "(lambda c,z: (np.add.at(z,(c[:,0],c[:,1]),1.0), z)[1])(feature.peak_local_max(np.clip(v,0,1), min_distance=int(2+a*8)), np.zeros(np.asarray(v).shape))",
+  # skimage の既定は縁から min_distance 画素の極大を捨てる(a を上げると縁の強い極大ほど消える)。
+  "recipe": "(lambda c,z: (np.add.at(z,(c[:,0],c[:,1]),1.0), z)[1])(feature.peak_local_max(np.clip(v,0,1), min_distance=int(2+a*8), exclude_border=False), np.zeros(np.asarray(v).shape))",
   "cat": "segmentation"
  },
  "xcv3_denoise_tvl1": {
@@ -504,10 +523,11 @@ DOCS = {
      "でのエッジ二値化に向く。"
  ),
  "xmh_majority": (
-     "多数決フィルタ(``mahotas.majority_filter``)。二値領域に対し、正方近傍内で "
+     "多数決フィルタ(``scipy.ndimage.uniform_filter`` > 0.5)。二値領域に対し、正方近傍内で "
      "1 が過半数を占める画素だけを 1 に残す平滑化。孤立ノイズの除去や領域境界の"
      "ギザギザ均しに使う。\n\n"
      "``a`` は窓サイズ(``2*int(1+a*4)+1`` で 3〜17 の奇数)を振る。``b`` は未使用。"
+     "画像の外は鏡映で補う(二値の中央値フィルタと同じ結果)。"
  ),
  "xmh_haar": (
      "Haar ウェーブレット変換(``mahotas.haar``)。画像を偶数サイズに切り詰めてから"
@@ -618,8 +638,9 @@ DOCS = {
      "1 段を選び、水平+垂直+対角を足し合わせた合成ディテール画像を min-max "
      "正規化して返す。\n\n"
      "``a`` はどの段を見るか(1〜3 段目、``min(3,1+int(a*3))``。近似成分[0 段目]"
-     "は選ばれない)を振る。``b`` は未使用。段が大きいほど粗いスケールのディテール"
-     "になる。"
+     "は選ばれない)を振る。``b`` は未使用。``pywt`` の並びどおり 1 段目が最も粗く、"
+     "3 段目が最も細かいディテール。辺が 8 の倍数でない画像は鏡映で広げて計算し、"
+     "元の大きさに切り戻す。"
  ),
  "xsitk_curvature_flow": (
      "曲率流平滑化(SimpleITK ``CurvatureFlow``)。等高線の曲率に比例した速度で"
@@ -681,7 +702,8 @@ DOCS = {
  "xsitk_signed_maurer_dist": (
      "符号付き距離マップ(SimpleITK ``SignedMaurerDistanceMap``)を tanh で "
      "[0,1] に押し込んだもの。二値領域の境界からの距離(内側/外側とも)を、"
-     "境界付近ほど 0.5 から離れる連続値の画像として表す。\n\n"
+     "境界で 0.5、境界から遠いほど 0.5 から離れる連続値の画像として表す"
+     "(内側は 0.5 より暗く、外側は明るい)。\n\n"
      "``a`` は tanh のスケール(``1.0+9.0*a`` で 1〜10。大きいほど遷移が緩やかで"
      "広い範囲がグレーになる)を振る。``b`` は未使用。距離を画素座標のスケール"
      "で解釈する点、符号(内側/外側どちらが正か)は SimpleITK のデフォルト規約に"
@@ -777,10 +799,11 @@ DOCS = {
  ),
  "xsk3_diameter_closing": (
      "直径クロージング(skimage ``morphology.diameter_closing``)。xsk3_area_closing "
-     "の面積の代わりに、連結成分の外接矩形の対角線長(直径)で対象を選ぶ"
+     "の面積の代わりに、連結成分の外接矩形の長い方の辺で対象を選ぶ"
      "クロージング —— 細長い構造には直径基準、丸い構造には面積基準が向く、と"
      "使い分けられる。\n\n"
-     "``a`` は直径閾値(``4+int(a*30)`` で 4〜34 画素)を振る。``b`` は未使用。"
+     "``a`` は直径閾値(``4+int(a*30)`` で 4〜34 画素、これ未満の窪みを埋める)を振る。"
+     "``b`` は未使用。"
  ),
  "xsk3_corner_moravec": (
      "Moravec コーナー検出(skimage ``feature.corner_moravec``)。各画素を中心と"

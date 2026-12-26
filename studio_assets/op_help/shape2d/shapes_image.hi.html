@@ -1,0 +1,32 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">shapes_image — SHAPE2D <code style="color:#22d3bf">recognition</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">shapetable</code> → <code style="color:#22d3bf">image2d</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.shapes_image(table, style=&#x27;fill&#x27;, line_width=1.5)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import shapedraw; shapedraw.shapes_image(table, style=&#x27;fill&#x27;, line_width=1.5)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsshape2d.get(&quot;shapes_image&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>सिर्फ़ shape table से चित्र को image (image2d) में फिर से बनाता है; मूल image की ज़रूरत नहीं।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>Redraw the picture from a shape table alone. <code style="color:#22d3bf">style=&quot;fill&quot;</code> は、表の <code style="color:#22d3bf">fill</code>(中の明るさ)と <code style="color:#22d3bf">background</code> で大きい形から順に塗る —— 元の画像との差が、そのまま認識のずれと見落としになる。<code style="color:#22d3bf">style=&quot;outline&quot;</code> は白地(1.0)に黒(0.0)の線画。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>table : <code style="color:#22d3bf">shapefeat.detect_shapes</code> の表、または同じ欄を持つ dict(最小の行はモジュールの説明)。</p>
+<p>style : <code style="color:#22d3bf">&quot;fill&quot;</code> か <code style="color:#22d3bf">&quot;outline&quot;</code>。</p>
+<p>line_width : 線の太さ [px] (outline の全部と、fill で塗れない開いた線)。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>(H, W) か、<code style="color:#22d3bf">fill</code> が 3 つ組なら (H, W, 3) の float。明るさは元の画像の単位のまま。画素の縁は面積の割合で塗る(ぼけは足さない)。<code style="color:#22d3bf">image_shape</code> が無ければ、形が入る大きさ + 10 画素。</p>
+<p>線で描いた形と線(<code style="color:#22d3bf">stroke</code> のある行、<code style="color:#22d3bf">shapefeat.detect_shapes</code> の <code style="color:#22d3bf">line_drawing</code>)は、中を <code style="color:#22d3bf">fill</code> で塗ってから <code style="color:#22d3bf">stroke</code> の明るさで *line_width* の線を描く。開いた線は面にならない。両端が画像の縁に着く線(画面からはみ出した部品)は縁で閉じて、<code style="color:#22d3bf">right</code> / <code style="color:#22d3bf">left</code> (進む向きの右手・左手の明るさ)のうち今の下地と違う方を塗る。それ以外の開いた線は細い線で描く。<code style="color:#22d3bf">fill</code> の無い行は、外側から数えて奇数番目を <code style="color:#22d3bf">1</code>、偶数番目を <code style="color:#22d3bf">0</code> で塗る。</p>
+<p>Raises: ValueError(表でない、行の欄が足りない・有限でない、style が違う、上限を超える: 1 辺 20000 px・ 4000 万画素、行 1 万、1 行の点・区間 10 万、座標と寸法 80000 px)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d family guide</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:shape_recognition_redraw">shape_recognition_redraw</a> — <code style="color:#22d3bf">py -3.11 examples/shape_recognition_redraw.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">image2d</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:warp_tps_image">warp_tps_image</a> · <a style="color:#22d3bf" href="opshape2d:warp_piecewise_affine">warp_piecewise_affine</a> · <a style="color:#22d3bf" href="opshape2d:blend">blend</a> · <a style="color:#22d3bf" href="opshape2d:morph">morph</a> · <a style="color:#22d3bf" href="opshape2d:morph_sequence">morph_sequence</a> · <a style="color:#22d3bf" href="opshape2d:detect_shapes">detect_shapes</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes">annotate_shapes</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">recognition</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:detect_shapes">detect_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_relations">shapes_relations</a> · <a style="color:#22d3bf" href="opshape2d:shapes_text">shapes_text</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes_layout">annotate_shapes_layout</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes">annotate_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_drawing">shapes_drawing</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: shapedraw.py — SHAPE2D operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

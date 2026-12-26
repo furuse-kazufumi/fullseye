@@ -312,6 +312,10 @@ OP_PARAM_HINTS = {
     ("blob_select", "vmin"): lambda rng: 10.0,
     # 1 起点。0 は背景なので拒否される —— 既定の 0 に任せると毎回 ValueError。
     ("blob_region", "index"): lambda rng: 1,
+    # 矩形で選ぶ op(2026-12-27): area は (x, y, 幅, 高さ)
+    ("blob_select_in", "area"): lambda rng: (0, 0, 40, 40),
+    ("region_select_in", "area"): lambda rng: (0, 0, 40, 40),
+    ("polygon_select_in", "area"): lambda rng: (-100, -100, 200, 200),
     # blob_seeds の `h` に既定は無い(絶対値でなければ意味を持たないので、
     # 「正規化画像に対する比」を既定にするのは xsk2_h_maxima の穴そのもの)。
     # 種の距離マップは最大 4 px 程度なので、1.0 なら種が 2 つ以上残る。
@@ -467,6 +471,9 @@ OP_PARAM_HINTS = {
     ("annotate_inset_layout", "src_rect"): lambda rng: (2, 2, 6, 6),
     ("annotate_inset_layout", "margin"): lambda rng: 2,
     ("annotate_text_path", "path"): lambda rng: [(7.0, 25.0), (27.0, 7.0)],
+    # 2026-12-24: 形の表(shapetable)の注記。32x32 の画像には文字の置き場が無いので余白を足す
+    ("annotate_shapes", "margin"): lambda rng: 60, ("annotate_shapes", "font_size"): lambda rng: 9,
+    ("annotate_shapes_layout", "margin"): lambda rng: 60,
     ("annotate_text_path", "font_size"): lambda rng: 5,
     ("annotate_text_path_layout", "path"): lambda rng: [(7.0, 25.0), (27.0, 7.0)],
     ("annotate_text_path_layout", "font_size"): lambda rng: 5,

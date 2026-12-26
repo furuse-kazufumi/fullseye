@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/polar_trans_image.inputs.jpg">polar_trans_image: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>直交座標→極座標変換(<code style="color:#22d3bf">cv2.warpPolar</code>)。画像中心を極の中心、<code style="color:#22d3bf">min(H,W)/2</code> を最大半径として、円環状の内容を横長の展開図に変換する。未マッピングの画素は 0 埋め(<code style="color:#22d3bf">dst</code> を事前ゼロクリアしてから、cv2 が返す戻り値を読む ―― <code style="color:#22d3bf">dst</code> バッファ自体を読むと空になることがある実装上の注意点がコードコメントに詳しい)。HALCON の <code style="color:#22d3bf">polar_trans_image</code> （Transform an image to polar coordinates）に相当。</p>
+<p>直交座標→極座標変換(<code style="color:#22d3bf">cv2.warpPolar</code>)。画像中心を極の中心、<code style="color:#22d3bf">min(H,W)/2</code> を最大半径として、円環状の内容を展開する。<b>出力の行 = 角度</b>(0〜2π を H 行、画面上で時計回り)、<b>列 = 半径</b>(0〜<code style="color:#22d3bf">min(H,W)/2</code> を W 列) = OpenCV の並び。中心まわりの輪は<b>縦の帯</b>になる。HALCON は幅 = 角度・高さ = 半径(半径は 1 行 1 画素)なので、並びを合わせるには転置する。未マッピングの画素は 0 埋め(<code style="color:#22d3bf">dst</code> を事前ゼロクリアしてから、cv2 が返す戻り値を読む ―― <code style="color:#22d3bf">dst</code> バッファ自体を読むと空になることがある実装上の注意点がコードコメントに詳しい)。HALCON の <code style="color:#22d3bf">polar_trans_image</code> （Transform an image to polar coordinates）に相当。</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用 ―― 中心と半径は画像サイズから自動的に決まり、調整点は無い。</p>
 <p><b>何も写っていないフレーム(実測)</b>: 明るさが一様な画像を入れると、<b>明るさに関係なく空(全画素が背景 0)</b>になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>

@@ -5,6 +5,504 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.5 — 2026-12-27
+
+### Defaults that changed since 1.3.4
+
+**Change your code here:** if you passed `-phi` to `get_rectangle_pose` to make up for its direction, pass `phi` now. The angle is
+clockwise on the screen, as in the other rectangle functions; with `-phi` the pose is turned to the wrong side.
+
+| call | 1.3.4 | now |
+|---|---|---|
+| `get_rectangle_pose`, direction of `phi` | counterclockwise on the screen (not documented) | clockwise, as in the other rectangle functions |
+| `apply_metrology_model`, rectangle with a side that has no edge point | a wrong rectangle | `params=None` and the reason; a program that uses `params` without checking stops |
+| `tb_mat_cond`, `mathops.mat_cond` on a singular matrix whose smallest singular value is only rounding | a finite number, from 1e18 to 1e275 | `inf` |
+| the same on a regular matrix with a condition number above about 1.1e15 | the number | `inf` |
+| `sp_local_max_sub_pix`, `sp_local_min_sub_pix`, `sp_saddle_points_sub_pix`, `sp_critical_points_sub_pix` | positions depend on the CPU in the last bits | one answer; on images with flat steps points can move or appear |
+| `sp_plateaus` / `sp_lowlands_center` on images above 200,000 pixels, such as a photograph of 512 x 512: number of points | 0 / 0 | 3812 / 1 |
+| `lens_file_read`: a .zmx file of a 50.0 mm triplet that was cut off after `SURF 4` | a lens of 198.9 mm | refused |
+| `apply`, `run_pipeline`: a masked array with masked entries (mean grey value of valid pixels 0.2) | the mask was ignored (0.55) | refused |
+| `read_volume`: a .nii or .nii.gz file that was cut off | the missing part filled with 0 | refused |
+| `read_raster`, `read_wav`, `read_audio`, `read_mesh` (ASCII STL), `read_las`: a file that was cut off | read in part, for some files | refused |
+| `read_image` with OpenCV: a colour TIFF of 16 or 32 bits that stores its channels one after another | other values with every read | the values of the file |
+| `read_image` without OpenCV, 16-bit grey file with values up to 4000: largest value | 1.0 (93 % white) | 0.0610 |
+| `annotate_scale_bar`, `arrow`, `overlay_mask` and other drawing functions on a `uint8` picture of 128 | 1.0 (white) | 0.502 |
+| the same on a `uint16` picture of 32767 | 1.0 (white) | 0.500 |
+| `apply(image, "measure_pairs")`, `apply(image, "measure_pos")`, also in pipelines | the result of `m1_measure_pairs` / `m1_measure_pos` | refused |
+| `blob_seeds`, `h=3`, a side peak 1 above its saddle: seeds | 2 | 1 |
+| `blob_seeds`, `h=2`, 100 random pairs of touching discs: pairs with a wrong number of seeds | 40 | 0 |
+| `blob_split`, two equal discs of radius 28 at a distance of 52: areas | 2284 / 2569 | 2437 / 2416 |
+| `lines_gauss` with `b >= 0.75`: largest distance of a point from a straight line 2 to 5 pixels wide | 6.0 px (bright line), 4.0 px (dark line) | 0.13 px |
+| the same, bright line 80.8 px long and 2 px wide: number of lines, total length | 2, 183.1 px | 1, 80.8 px |
+| `shaded_relief`, `colorize_height` with the default light from the north-west: mean brightness of steep north-west slopes of a terrain model | 0.38 | 0.92 |
+| `fit_circle3`, `fit_sphere3`, circles of `apply_metrology_model`: arc of 91 degrees, true diameter 325.20 | 324.28 | 325.20 |
+| the same on half circles with 20 % outliers, true diameter 200: mean error of the diameter | 3.0 | 5.0 |
+| the same: time for 60 points / 100,000 points | 0.15 ms / 12 to 17 ms | 0.3 to 0.8 ms / 65 to 80 ms |
+| `pod_hitmiss_fit`, ten inspectors of NASA/TM-20220013822: mean `a90_95_lr` (published 0.212) | 0.202 | 0.211 |
+| `cooc_feature_matrix`: energy | 0.199 (the square root) | 0.040 |
+| `read_image` and the command line without OpenCV: grey TIFF of unsigned 32 or signed 16 bits, largest error (white = 1) | 1.0 | 0 |
+| the command line without OpenCV: grey float TIFF with values from 0 to 1 | black or white only | the values of the file |
+| the command line with OpenCV: grey TIFF of signed 16 bits | -1 to 1 | 0 to 1, as `read_image` |
+| `lens_file_write`, last distance of a biconvex lens (radii 60 mm, 5 mm N-BK7), object at 200 mm, last `t` open | 57.21 mm | 81.50 mm |
+| `lens_file_write`, last distance of a system with last `t` 50 mm and `image_mm` 58 | 50 mm | 58 mm |
+| `lens_file_write`, a system with `zernike_sag` | written without it | refused |
+| `lens_file_write`, N-BK7 with an index offset of +0.002, index after reading | 1.5168 | 1.5188 |
+| `lens_file_write`, an altered glass that a model glass cannot follow within 1e-4 | written as the catalogue glass | refused |
+| `tolerance_monte_carlo`, `worst` MTF at 20 cycles/mm of a singlet with 2 % radius tolerance (40 trials, limit at least 0.1) | 0.811 (the best) | 0.007 (the worst) |
+| `tolerance_analysis`, `worst` focal length | the longest | the one farthest from nominal |
+| `tolerance_monte_carlo`, focal length of `worst_trial` with limits 99.9 to 105 mm (3 % radius tolerance, 60 trials) | 102.97 mm (passes) | 97.03 mm (fails) |
+| `tolerance_analysis`, `d_rms_spot` for a tilt or a decentre with the object on axis | 0 | the mean growth of the two sides |
+| `tolerance_sensitivity`, allowed tilt of the flat rear of an f/12 singlet for 1 um more spot | unlimited | about 1.15 degrees |
+| `tolerance_sensitivity`, allowed radius error of the rear of an f/4 plano-asphere at focus, for 2 um more spot (row tolerance 0.5 %) | 4.39 % (0.102 % in the first correction) | 0.0215 %, as an own ray trace gives |
+| tolerance row `irregularity_fringes` = 1, peak-to-valley wavefront error of an N-BK7 surface | 0.51 waves | 0.26 waves |
+| tolerance row `group_tilt_deg` = 1 on a 20 mm thick lens (radii 50 mm, n = 1.5), height of the axial ray at the image | -0.070 mm | -0.209 mm |
+| `tolerance_table`, default 1 % radius tolerance and an override of 0.1 % with its own `id` for the same surface | two rows, 1.0 and 0.1 | one row, 0.1 |
+| `trace_sensor_rays`, miss of the returned ray on a lens with `a2` = 1e-3 / `odd` = (0, 1e-4) | 0.0031 / 0.00033 mm | below 1e-9 mm |
+| `itof_multipath_separate`, a wall at 9 m seen with 8 frequencies from 20 to 90 MHz | 7.64 m | 9.00 m |
+| `irradiance_map` under `solid_angle_light`, half angle 10 / 30 / 60 degrees, L = 1 | 0.0955 / 0.842 / 3.142 | 0.0947 / 0.785 / 2.356 |
+| `fiber_mode_field_diameter`, core radius 1 um, V = 0.6 / 0.7 | 40 / 40 um | 363.8 / 83.2 um |
+| `fiber_mode_field_diameter`, V = 0.4 | 40 um | refused |
+| `render_through_lens`, a white wall 2.8 mm off axis through a lens that cuts no light, relative to the centre | 0.843 | 0.993 |
+| `render_through_lens`, a white wall 6 degrees off axis through a doublet cut by its rear surface (radii 10 and 8.5 mm), relative to the centre | 0.91 | 0.98 (true: 0.98) |
+| `bokeh_shape`, vignetting factor of a lens that cuts no light | 0.958 | 1.0 |
+| `apply_metrology_model`, mean error of the sides of an 80 x 40 px rectangle at noise 0.1 (contrast 1) | +0.45 px | below 0.05 px |
+| `gen_contour_polygon_rounded_xld`, corner of a square with radius 10 | straight cut, up to 2.9 px off the arc | arc |
+| `gen_contour_polygon_rounded_xld`, two arcs longer than their common edge | crossing outline | refused |
+| `register_image`, median error of a shift by a part of a pixel (noise 1 %) | 0.19 px | 0.05 px |
+| `elliptic_axis_xld`, `orientation_xld` for a rectangle given by its four corners | arbitrary | from the area moments: 2/sqrt(3) times the half sides, along the long side |
+| distance to an empty region or contour (eight functions of `geometry2d`) | 0 (reads as contact) | infinity |
+| `distance_cc_min_points`, two long straight contours 2 px apart with corner points 30 px apart | 30.07 px | 2 px |
+| `dm_locate`, corner error of a symbol with 6 px modules and 0.9 px blur | up to about 0.5 px | below 0.12 px |
+| `find_ncc_model(subpixel="interpolation")`, largest error for a slanted spot | 0.24 px | 0.06 px |
+| `hough_line_trans_dir`, votes more than half a cell from their line | 2137 of 3000 | 0 of 3000 |
+| `line_orientation`, a horizontal line given from right to left | 180 degrees (as pi) | 0 |
+| `get_region_thickness`, strips 1 / 3 / 5 px wide | 2 / 4 / 6 px | 1 / 3 / 5 px |
+| `fit_line`, `angle_deg` of a vertical line | -90 or +90, by rounding | +90 |
+| `write_volume("scan.NPY", v)` | a file of 0 bytes, no error | the volume |
+| `write_volume("a.nhdr", v)` beside an `a.mhd` and its `a.raw` | the samples of `a.mhd` are replaced | the samples go to `a.nhdr.raw` |
+| `read_volume("a.nii.gz")` beside an `a.nii` | the samples of `a.nii` | the samples of `a.nii.gz` |
+| `read_volume("a.hdr")` without `a.img`, beside an `a.nii` | bytes of `a.nii` as samples | refused |
+| `vector_to_rel_pose`, right poses of 1400 simulated camera pairs | 303 | 1383 |
+| `reconst3d_from_fundamental_matrix`, right results of 1500 simulated pairs | 392 | 1485 |
+| `refine_surface_model_pose(model, scene, R, t)` with the exact start pose | identity and 0 | `R` and `t` |
+| `volume_object_model_3d_relative_to_plane`, a box given by its corners standing on the plane | 0 | its volume |
+| `poisson_lite` with an even grid size, offset of the surface | 0.98 voxel per axis | 0.02 voxel |
+| `alpha_shape_mesh`, order of the corners in a triangle | ascending numbers, mixed directions | outwards |
+| `smallest_box3`, `smallest_sphere3` of a cloud about 1e-6 in size | box up to twice the volume | same as for size 1, scaled |
+| `elevation_map(points, bounds=...)`, points outside the bounds | counted in the border cells | left out |
+| `paint_xld`, `project_shape_model_3d`, `render_object_model_3d`, points outside the picture or behind the camera | drawn | not drawn |
+| `distance_object_model_3d` with an empty cloud | 0 | infinity |
+| `reconstruct_surface_structured_light`, pixels with a disparity of half to one period | no depth | depth |
+| `edges_object_model_3d`, up to `k` (12) points in a plane | all points are edges | none |
+| `prepare_object_model_3d`, fewer than `k` (8) points | normal (0, 0, 1) | the normal of the points; 1 or 2 points refused |
+| face numbers such as 1.9 in six mesh functions | cut to 1 | refused |
+| `msa_gauge_rr(table, tolerance=8)`, `pct_tolerance` for the 90 AIAG readings | 3.78 % | 22.68 % (every value times 6) |
+| `optical_flow_mg`, a texture of 256 x 256 moved by 6 pixels, median | 4.4 | 6.0 |
+| `octave_spectrum(fraction=4)`, power of a 1 kHz sine of amplitude 1 | 0 | 0.5 |
+| `stft(scaling="density")`, power of a constant signal of 1 | 1.67 | 1.00 |
+| `order_spectrum`, a vibration of amplitude 1 at the highest order | 2.0 | 1.0 |
+| `spectral_kurtosis`, `noise_sigma` for 509 frames with the default window (measured on noise: 0.102) | 0.177 | 0.104 |
+| `radial_power_spectrum`, peak for stripes every 8 pixels, 256 x 256 | 0.1211 | 0.1250 |
+| `radial_power_spectrum`, peak for 0.0625 cycles per pixel along the long side of 128 x 512 | 0.243 | 0.0625 |
+| `radial_power_spectrum`, number of bins for 128 x 512 | 264 | 363 |
+| `read_envi`, a band at 20000 1/cm (`Wavenumber`) | 20000 nm | 500 nm |
+| `read_envi`, a unit that is no wavelength (`Index`) | taken as nm | no wavelengths, a warning |
+| `gum_expanded`, one component with 15 degrees of freedom, `dof_used` | 14 | 15 |
+| `crlb_gaussian`, a peak of width 1e-6 | refused | the same bound as for width 1, in the unit of `x` |
+| `noise_distribution_mean`, noise 0.1, 2 / 5 / 20 pictures | 0.056 / 0.084 / 0.096 | 0.100 |
+| `noise_distribution_mean`, one picture | 0 | refused |
+| `write_video("x.gif", fps=60)` / `fps=15`, stored rate | 100 / 16.7 | 50 (with a warning) / 14.3 |
+| `dsp.resample`, a burst of 1000 samples from 44100 to 48000 Hz, largest error | 0.035 | below 1e-7 |
+| `wiener_filter`, object at column 34, blur 9 pixels long | at column 26 | at column 34 |
+| `harmonic_interpolation`, a hole at the left border of a grey 0.5 picture with a white right border | up to 0.91 | 0.5 |
+| `tf_radon_sinogram` / `xsk2_radon`, an object at the side of a 48 x 96 picture, empty rows of 48 | 33 / 48 | 0 / 0 |
+| `iv_motion_deblur`, weights of a horizontal blur of 3 pixels | 0.25, 0.5, 0.25 | 1/3 each |
+| `inpainting_aniso`, a hole of 8 x 8 in a linear ramp, largest error | 0.54 | below 0.01 |
+| `tm_radon_forward` with 13 views, then `tm_fbp_reconstruct`, object at (64, 102) | (59.8, 100.7) | within 1 pixel |
+| `harmonic_interpolation`, `inpainting_ct`, `inpainting_ced`, `inpainting_mcf`, a hole of 56 x 56 in a linear ramp, largest error | 0.37 to 0.52 | below 0.001 |
+| `iv_gradient_inpaint(a=1)` on a linear ramp of 256 x 256, largest error | 0.17 | below 0.001 |
+| `sigma_image` on a step from 0 to 1, values next to the step | 0.33, 0.67 | 0, 1 |
+| `xsp_chamfer_dist` on shapes with slanted or round borders | chessboard distance | city-block distance |
+| `local_bimodality(b=0)`, a random pattern of height 0.001 on 0.9, median | 0.977 | 1.000 |
+| `ph_coherence_enhancing_diffusion`, `ph_total_variation_flow`, pixels near the border | spots | as if the picture were mirrored |
+| `xcv_watershed_markers` on a plain 64 x 64 picture, marked pixels | 252 | 0 |
+| `xsk_struct_coherence`, two crossed waves of amplitude 0.2 and 0.12 | 0.778 | 0.471 |
+| `xwt_directional_detail`, mean distance of the marking from a step | +0.71 pixels | -0.29 pixels |
+| `xsk3_peak_local_max` on the camera photograph, number of peaks | 1490 | 1599 |
+| `sk_wavelet` on a plain picture | error, or the fallback | the picture |
+| `polar_trans_image` on a plain picture that is wider than high | a few dark pixels | plain |
+| `polar_trans_image_inv` | nearest pixel | bilinear |
+| `xsk3_is_low_contrast(a=1)`, a picture using 0.8 of the range (limit 0.45) | low contrast | not low |
+| `xsp_cspline_smooth`, strength left of a fine pattern | 0.545 | 0.455 |
+| ten operators that wrap SimpleITK and OpenCV, number type of the result | `float32` | `float64` |
+| `sk_rolling_ball(a=1)`, a disc of height 0.6 and radius 10 | 0.00 | 0.59 |
+| `sk_sauvola`, `var_threshold`, constant R of the formula (0.2 to 3 % of the pixels change) | 1.0 | 0.5 |
+| `color_rule_mask` with a rule centred on hue 0, a red at 358 degrees | not matched | matched |
+| `xwt_mra_component` on a picture 500 pixels wide | error, or the fallback | computed |
+| `sk_entropy_feat` of the camera photograph after a blur | 18.0 | 7.07 |
+| `xmh_majority`, a pixel with 4 of 9 neighbours set / a full picture, border pixels | 1 / 0 | 0 / 1 |
+| `bundle_adjust_mosaic`, pictures without a pair to the first one | no movement | placed through their neighbours |
+| `sp_lowlands_center`, `sp_plateaus` on a picture of 500 x 520 | nothing | the spots |
+| `hx_nonmax_dir`, a slanted edge | a thick band | thin, like a straight one |
+| `gen_grid_rectification_map`, last rows and columns | 0 | the measured place |
+| `exhaustive_match_mg`, an object that touches the lower or right edge | found elsewhere | found |
+| `moving_average(window=5)` on 4 frames, frames averaged | 4 | 3 |
+| `histo_2dim` on a picture from 0 to 255 | a nearly empty table | refused |
+| these 13 operators on a plain picture with rounding errors | a pattern from 0 to 1 | plain |
+| `sfs_pentland`, `sfs_orig_lr`, `sfs_mod_lr` with a given `slant` | not the height | the height |
+| `select_matching_lines`, two nearly horizontal lines 2 degrees apart | different | match |
+| `crop_rectangle2` with half lengths of 5.4, distance from the centre | 0.4 pixels | 0 |
+| `tile_channels(mode="vertical")` | row by row | column by column |
+| these four operators on a picture of 1 x 100 | error, or the fallback | computed |
+| `tile_images_offset` with a negative offset | error or wrong place | the visible part |
+| `classify_image_class_gmm(thresh=...)` | no effect | unlikely pixels are -1 |
+| `smallest_sphere_object_model_3d`, points on a sphere of radius 25, half of it measured more densely | 37.3 | 25.0 |
+| `smallest_sphere3`, 100,000 points on a sphere | out of memory | the answer, in 0.02 s |
+| `smallest_sphere_object_model_3d`, `simplify_object_model_3d`, `area_object_model_3d`, `volume_object_model_3d_relative_to_plane` with a NaN or infinite point | NaN, a wrong number or an unclear error | refused, with the number of such points |
+| `area_object_model_3d` (`objmodel3d`), 10,000 points on a sphere of radius 25 | 107252 | 7849 (true 7854) |
+| `area_object_model_3d` (HALCON name), a flat sheet of 100 x 100 | 0 | 10000 (one side) |
+| `area_object_model_3d`, vertices with faces | not possible | the sum of the triangles |
+| `volume_object_model_3d_relative_to_plane`, only the top of an L, 7399 mm2 and 20 mm above the plane | 0 | 148280 mm3 (true 147980), and a warning |
+| `volume_object_model_3d_relative_to_plane`, vertices with faces | not possible | the volume between the faces and the plane |
+| `get_region_polygon`, a U-shaped region, a ring or two parts | border pixels sorted by angle, one tangled line; `tolerance` had no effect | the outline of the largest part with `tolerance` applied, and a warning for holes and other parts |
+| `mesh_volume`, `voxelize_solid` with an open mesh | a number without a word | the same number and a warning |
+| the function behind the HALCON names `smallest_bounding_box_object_model_3d`, `register_object_model_3d_pair`, `register_object_model_3d_global`, `fit_primitives_object_model_3d` | `pcseg.obb` (not the smallest), `registration.icp` (needs a start), `registration.point_to_plane_icp` (one pair), `pcseg.fit_plane_ransac` | `measure3d.smallest_box3`, `feat_shot.register_shot`, `pose_graph.optimize_pose_graph`, `ransac_fit.ransac_plane` |
+| `voxel_to_mesh`, a solid that touches the edge of the volume | an open mesh without a word | the same mesh and a warning |
+
+### Windows for more than pictures
+
+- `fullseye.show`, `fullseye show FILE` and the MCP tool `fullseye_show` also open text, tables, numbers with limits, graphs, 3-D content with a viewing
+  cube, diagrams, lenses with their light paths, films, distributions of a picture (`--kind histogram`), regions with their features and processing
+  times. All follow the same rules for name, place, copying and saving; `docs/WINDOW_KINDS.md` lists them.
+- `fullseye windows do NAME WORDS` (MCP: `action="do"`) does in a window what the mouse can do there; `help` lists the words.
+- False colours: `--lut turbo --range 0,2.5` for `show`, `apply` and `pipeline`, `lut` and `range` in Python and MCP. A bar beside the picture shows the
+  colours, values, unit and histogram; its two ends can be dragged. Values outside the range and NaN have colours of their own. The
+  numbers and saved files stay as they are; a name such as `a.shown.png` saves the coloured picture with its bar.
+- `fullseye apply OP in.png --time --limit 20ms --show` measures the computation. The criterion is written beside the result: 99 % of the runs keep the
+  limit (below 100 runs: every one), or `--rule every`: one run over it fails. A missed limit gives the exit code 4. MCP: `timing=true`.
+- The table of features and the picture belong together: a click on a region selects its row and moves the table there, a row outlines its region; Ctrl adds
+  and removes. Regions may lie on top of each other (a list of masks or contours, a contour dictionary, a bool array (regions, height, width)): further
+  clicks at the same place go from the smallest region to the largest, and the selected one is outlined whole. `--labels 3,7` shows only these regions;
+  `fullseye windows` lists the selected numbers and all regions at the last click. A program does not change what the person has selected
+  unless it says `select 5 anyway`. A picture window with the same file and size is linked as well.
+- Tools for regions beside the six buttons of the table of features: move, select by a click, select with a rectangle (Esc goes back), whole or touched regions, remove the
+  selection. Other windows do not have them. By command: `select area 10,20,300,200 touch`, `tool frame`. A narrow window folds them into "…".
+- The table of features sorts by a click on a name (largest first, smallest first, as it was), Shift + click adds a second column, `--sort area:desc,rect_length:asc`
+  does it by command. Values that are missing stay last; copies and files have the order that is seen.
+- `--features area,circularity` (or a set: `shape`, `grey`, `all`) says which features the table shows. A program does not change features that the person has
+  chosen unless it says `columns area anyway`; the status line says when the table is sorted by a hidden column.
+- Histograms have no gaps that the picture does not have: the bars of the chart, of the colour bar, of the table of features and of the values in Studio begin
+  between two steps of the values, also for 8, 10, 12 or 16 bit pictures that were divided to 0..1.
+- The window for features takes up to 2 million regions (500,000 before), also of one pixel each. Where regions are smaller than a point of the screen
+  it shows how dense they are, without outlines, and says so; no single pixel is lost. Copying and saving a long table goes on beside the window, Esc gives
+  it up. `fullseye windows` lists the first 20 selected numbers and how many there are (200 before).
+- The names of the features in conditions, commands and files are `rect_length`, `rect_width`, `orientation_deg` and `rect_angle_deg` (counter-clockwise from the
+  x axis); the headings stay Length, Width and Orientation. `width` or `length` in a condition is answered with the name that is meant.
+- A region of fewer than 3 pixels has no perimeter, no box, no axes and no direction, one of fewer than 9 pixels no circularity, and a square or a disc has no
+  direction: the table of regions shows a dash. Such rows come last when sorted, do not meet a condition on that feature, and the line at the foot says how many they are. Area, position, size and
+  grey values are given. A million regions of one pixel are measured four times faster.
+- The numbers of the regions in the picture are automatic now: each has room, a small region gets it beside it with a line, and the line at the foot says how
+  many are shown. A button (N), the right-click menu, `numbers auto|on|off` and `--numbers` set the same; up to 20 selected regions and the one under the
+  mouse always have theirs; of more selected ones those with room, from all over the picture. `regions outline|fill|off` (O) changes how the regions are drawn.
+- Every window begins with a menu button (three lines, F10): all that the window can do, with names, drawings, keys and checks, from the same actions as the
+  buttons and the right mouse button. The row of buttons is shorter: zooming in and out, removing the selection and the scales of the histogram are in the menu.
+  It takes the place of "…" in narrow windows, where the tool in use stays visible.
+- "Choose features" (Ctrl+K) in the window for features: all of them in groups with search, unit and description, the order by dragging, sets with a name. The
+  choice is seen at once and stays for the next result and the next window (`windows.json` in the folder for data of the user). The names of the sets work in
+  `columns NAME` and `--features NAME`, too. "Copy as CSV, all features" takes also those that are not shown.
+- A picture window that a table of regions belongs to gets the same tools: select by a click, by a rectangle, the rule, the numbers. MCP `fullseye_show` takes
+  `labels: [3, 7]` for the table of these regions.
+- One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
+- The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
+
+### Defaults of the windows that changed since 1.3.4
+
+- `apply` and `pipeline` with `--show`: a number at the end also opens a window of its own.
+- `show` refuses an option that the kind does not have (it was ignored).
+- The words along the top of a 3-D window (front, back, ...) are replaced by the viewing cube.
+- A `.json` file that holds a drawing opens as a diagram and not as a table.
+- `fullseye.show(3.02)` shows the number (it was a `TypeError`).
+- MCP: `what` of `fullseye_windows` is free text; the minimal profile no longer lists `zoom` and `view` of `fullseye_show`.
+
+### Shapes of one picture: recognise, redraw, annotate and draw
+
+- New ops `detect_shapes` and `shapes_relations` (module `shapefeat`). `detect_shapes(image)` finds circles, ellipses,
+  rectangles with or without rounded corners, slots, polygons and open paths, and returns one table with their sizes
+  in pixels, or in millimetres when the scale is given. The table also holds the relations, such as equal diameters,
+  pitches and bolt circles. `shapes_relations` works the relations out again after the table is edited.
+- New ops `shapes_image`, `shapes_text`, `annotate_shapes`, `annotate_shapes_layout` and `shapes_drawing` (module
+  `shapedraw`) work from that table alone. They redraw the picture, describe it in text, write names and sizes on the
+  picture, and make a dimensioned drawing for `drawing_svg` and `drawing_dxf`.
+- Example: `examples/shape_recognition_redraw.py`.
+
+### `sp_local_max_sub_pix`, `sp_local_min_sub_pix`, `sp_saddle_points_sub_pix`, `sp_critical_points_sub_pix`: the same points on every CPU
+
+- The 3x3 quadratic fit used `np.linalg.pinv`, whose rounding depends on the LAPACK build, and applied it as a
+  matrix product, which BLAS sums in an order of its own. It now uses the exact matrix of 36ths that `pinv`
+  approximates, sums the integer weights times the samples in a fixed order and divides by 36 at the end.
+- Sub-pixel positions can change in the last bits. On images with flat steps, where the old rounding broke ties,
+  points can move or appear. `tools/subpix_36_diff.py` prints the before/after table.
+
+### `tb_mat_cond` (`mathops.mat_cond`): `inf` for every singular matrix, not only the exactly singular ones
+
+- A smallest singular value at most `4 * eps` times the largest now counts as zero. Before, a rank-deficient
+  matrix got a rounding-sized one, and the finite answer (from 1e18 to 1e275 here) changed with the LAPACK build;
+  a constant 0.3 matrix gave `inf` and a constant 1/3 matrix 2.8e275.
+- A regular matrix with a condition number above about 1.1e15 (`1 / (4 * eps)`) now gives `inf` too. For example
+  `diag(1, 1e-16)` is regular with condition number 1e16; 1.3.4 returned 1e16, now it is `inf`.
+- Matrices with a condition number below that give the same answer as in 1.3.4, also
+  when they are large (the `max(m, n) * eps` rule of `numpy.linalg.matrix_rank` would cut a 512 x 512 matrix at
+  8.9e12). `tools/mat_cond_rank_diff.py` prints the before/after table.
+
+### Faults that an AI met as a new user
+
+- 16-bit grey pictures are read correctly without OpenCV, as in a plain `pip install fullseye`. `read_image`, the MCP loader
+  and the reader of bytes clipped them to white; they now divide by 65535, as with OpenCV.
+- Functions that draw on a picture (`annotate_scale_bar`, `arrow`, `overlay_mask`, `compare_frame`, `draw_line` and the others)
+  take `uint8` and `uint16` pictures on their full scale. They clipped them to white. Masks of zeros and ones and float
+  pictures are drawn as before.
+- `blob_seeds` gives a seed only to a peak that stands `h` above its saddle, and `blob_split` no longer favours the higher
+  label number. Both now agree with the definitions and with scikit-image. Counts and areas of touching objects change.
+- `apply`, pipelines and the command line refuse the names `measure_pairs` and `measure_pos`. These are operators for `op_run`;
+  under their HALCON name another operator ran. Its own names, `m1_measure_pairs` and `m1_measure_pos`, work as before.
+- New warnings, once per operator, without a change of a result: a float picture of 0..255 (divide by 255), and a label
+  picture that is read as a mask and loses the labels up to 0.5.
+- The search (`search_ops`, MCP, Studio) understands everyday requests in English and Japanese in any word form, and finds
+  public functions such as `inspect_batch` by name. The MCP help tool answers for every operator; in the installed package it
+  failed for 888 of 3,854. `fullseye has` lists the typed operator of a name too.
+- Refused inputs and chains end the command line in one line instead of a traceback. The unit of a parameter such as
+  `mm_per_px` is shown as mm/px. The text of `separate_touching` says that it is for volumes only.
+
+### `lines_gauss`, centre-line mode (`b >= 0.75`): the points lie on the line
+
+- Points at the ends of a line could lie several pixels beside it, and a bright line came back as the two flanks next
+  to it. Dark and bright lines are now both traced along their centre. Points without a line centre and pieces of fewer
+  than 5 points are left out, so pictures with much texture give fewer and shorter lines.
+- The strength threshold `a` is shared by dark and bright lines, relative to the strongest of either kind.
+- The default mode (`b = 0.5`) gives the same answer as before.
+
+### Four corrections found with measured data
+
+- `shaded_relief`, `colorize_height`: the light came from the wrong side. With the default azimuth 315
+  (north-west) the south-east slopes were lit and a hill looked like a hole. On a real terrain model
+  the steep north-west slopes go from a mean brightness of 0.38 to 0.92, and the result equals
+  `dem_hillshade(method="central")` to 2e-15. Every picture that is not flat changes.
+- `fit_circle3`, `fit_sphere3` and the circle of `apply_metrology_model`: the radius came out too small on
+  a short, noisy arc or cap. The algebraic (Kåsa) result now only starts a geometric least-squares fit.
+  On the 90 NIST circle and sphere sets the largest diameter error goes from 1.02 mm to 4e-8 mm (an arc of
+  91 degrees, diameter 325.20: 324.28 before). Full circles hardly change. With outliers the fit is not
+  robust, before or after; on half circles with 20 % outliers the mean diameter error (true diameter 200)
+  grows from 3.0 to 5.0: use a RANSAC fit there. On an arc of 10 degrees the radius can now come out far
+  too large, where it used to come out far too small. A fit of 60 points takes 0.3 to 0.8 ms instead of
+  0.15 ms, 100,000 points 65 to 80 ms instead of 12 to 17.
+- `pod_hitmiss_fit`: the likelihood-ratio bound `a90_95_lr` was too small on small samples. It now uses the
+  critical value chi2_1(level) (3.841 at 95 %) instead of chi2_1(2 level - 1) (2.706). In simulations it is at
+  or above the true a90 in 95.6 % of the data sets with 60 flaws (92.1 % before) and 96.9 % with 300 (94.6 %).
+  The ten inspectors of NASA/TM-20220013822 give a mean of 0.211 (0.202 before; published 0.212). The Wald
+  bound `a90_95` (0.193 there) and the signal-response fits (`pod_from_ahat`) do not change.
+- `cooc_feature_matrix` returned the square root of the energy. It now returns the angular second moment (the
+  sum of squares), as its description says and as HALCON defines Energy: 0.199 becomes 0.040. Every value but
+  0 and 1 is squared, so set thresholds again; the square root of the new value is the old one.
+
+### New warnings, results unchanged
+
+- `camera_calibration` warns when the points show lens distortion, which its closed form ignores, and
+  returns the size of the smooth misfit as `systematic_residual_px`. On Zhang's published data it is 1.05 px
+  (fx 872 against the published 832.5). No warning on 2,565 simulated sets without distortion.
+- `icp_point2plane` without `trim` warns when more than 5 % of the source points end far from the destination,
+  and suggests a `trim`. It warns on all four pairs of the Stanford bunny scans tried (11.55 degrees off for
+  the worst, 0.35 with the suggested value) and on none of 45 pairs that overlap fully.
+
+### Fixed
+
+- The public site: about 6,500 links from the pages of the operators to their example programs were broken; they open the file on GitHub now.
+- `xsitk_curv_aniso_diff` could end the whole Python process on a picture without pixels, such as an empty crop. The 14
+  `xsitk_*` operators now report an empty picture like other failed calls and do not pass it to SimpleITK.
+- `prepare_vol_probe` with `spline_orders` keeps a copy of the volume. Before, a later write to the array
+  changed the linear probes but not the cubic ones. The copy costs the memory of one volume.
+
+### Image windows on Windows 11: pin and "always in front" stand in the title bar
+
+- The two switches stand left of minimize, with ON or OFF beside the drawing. The buttons of Windows, its title and its behaviour stay.
+  The tools of the picture stay in the thin row. Where the title bar cannot take them (narrow window, Windows 10, high contrast, Linux,
+  macOS) they stand at the right end of that row as in 1.3.4.
+- "Always in front" has a new drawing, an arrow up to a line, in the title bar and in the row. The two sheets of 1.3.4 looked like "copy".
+- Changed default: the title bar of an image window has the dark colour of the row below it, also when Windows is set to light.
+
+### `run_tiled`: operators and pipelines on pictures that do not fit in memory
+
+- `fullseye.run_tiled("wafer.tif", ["gaussian", "sobel_mag", "otsu"], out="edges.tif", memory_limit=256 * 2**20)` reads the
+  picture in overlapping parts, runs the operators on them and writes the result. The result has the same bits as
+  `run_pipeline` on the whole picture. Files: `.tif` and `.npy`; arrays: anything with `shape`, `dtype` and slicing (NumPy
+  memmap, zarr, h5py). Colour pictures run with `channel_mode="split"`.
+- 265 operators can do it: filters, morphology, edges, thresholds, point operations. Operators that divide by the maximum
+  of the picture, or need its mean or histogram, collect that number in an extra pass first. All others (connected
+  components, distances, watersheds, Fourier transforms, geometry ...) are refused before anything is written, with the
+  reason and an alternative; `fullseye.tile_info(name)` tells it beforehand.
+- The classification is data (`tile_data.py`), measured by `tools/measure_tiling.py` and measured again by the tests. An
+  operator that is not in it, or whose implementation comes from another module, is refused.
+- An output file gets its name only when it is complete.
+- Shell: `fullseye pipeline big.tif edges.tif --ops gaussian,otsu --memory-limit 256`, also `fullseye apply`. MCP: the new
+  tool `fullseye_run_tiled`; `fullseye_load_image` names it when a picture is too large.
+- Example: `examples/run_tiled_large_image.py`. No default changed.
+
+### Faults found by an outside review: optics, measuring, 3-D data
+
+- `lens_file_write(system=...)`: a lens whose object is at a finite distance and whose last thickness is left open came back from the file focused for an object at infinity, that is, as another lens. The file now holds the distance to the image of the actual object. An afocal system is written with a last thickness of 0 instead of infinity, which the reader refused. An object in the front focal plane has no image distance; writing it is refused with that reason.
+- `lens_file_write`: a system with both `image_mm` and a number as last thickness was written with the thickness, although every trace puts the image at `image_mm`. The file now holds `image_mm`. When `image_mm` and a thickness solve of the last surface name two different planes, writing is refused.
+- `lens_file_write` refuses a surface irregularity (`zernike_sag`), for which the file has no line. It was left out without a word.
+- `lens_file_write`: a catalogue glass with an altered index (an index offset from a tolerance run or melt data, or other Sellmeier constants under a catalogue name) was written as the plain catalogue glass. It is now written as a model glass of its n_d and V_d. When neither that model nor the catalogue name is within 1e-4 of the index at every wavelength of the file, writing is refused. A small edit of a model glass is kept too when an existing file is the template. Catalogue glasses give the same text as before.
+- `tolerance_monte_carlo`: `worst` of a criterion was always its largest value, which for the contrast (MTF) is the best one. With limits it is now the value farthest outside them; without limits the largest spot, wavefront error or absolute distortion, the lowest MTF, and the focal length or back focus farthest from nominal. `worst` of a compensator is the longest travel, with its sign. `tolerance_analysis` and the GPU version return the focal length farthest from nominal as `worst`. Yield, mean and percentiles are unchanged. Compare `worst` values of older reports with care.
+- `tolerance_monte_carlo`: `worst_trial` looked at the upper limit only when a criterion had two, so it could show a lens that passes. Both limits count now. A criterion without limits has no say beside one with limits.
+- `tolerance_analysis` and `tolerance_sensitivity`: a tilt or decentre on the axis enlarges the spot the same way in both directions, and half the difference of the two sides is zero, so these errors looked harmless and the allowed tilt unlimited. Where the common change of both sides is the larger part, it is reported instead: new key `quadratic` in the rows, and the spread and the allowed tolerance follow the quadratic law. Near the switch between the two laws the spread can be up to about 30 % low.
+- `tolerance_sensitivity`: the allowed tolerance near best focus was up to 5 times too large, because it was taken from one point on a parabola while the spot soon grows in a straight line. The allowed value is now tried on lenses that really have it and corrected until the limit holds on both sides. Rows with a linear effect keep the same number unless the lens misses the limit by more than 5 %. When rays are lost before the limit is reached, the value is an estimate as before, and the new key `inverse_note` says so.
+- Tolerance row `irregularity_fringes`: one fringe is half a wavelength of peak-to-valley sag, as the text says (and ISO 10110-5); the surface was given twice that. The example `poc_lens_tolerancing` had the doubled size in its own check and is corrected too.
+- Tolerance row `group_tilt_deg` turns the group as one rigid body about the vertex of its first surface. Before, every surface turned about its own vertex and the later ones stayed on the axis. The surfaces outside the group and the image plane stay in place.
+- `tolerance_table`: an entry of `overrides` with an `id` of its own now replaces the generated row of the same kind, surface and axis, as the text says. Before, both stayed and both were applied.
+- `trace_sensor_rays`, `render_scene_through_lens` and the plenoptic camera trace from the sensor back into the scene; that trace left out the r² term (`a2`), the odd terms (`odd`) and the irregularity (`zernike_sag`) of a surface and so showed a slightly different lens. The incidence-angle operand RAID left out the irregularity. Lenses without these terms give the same bits as before.
+- `itof_multipath_separate`: with an even number of frequencies, a path beyond half the coarse range came out one quarter of the mean modulation wavelength too near or too far. An odd number of frequencies and near paths were right and give the same bits as before.
+- `solid_angle_light`: the points of the disc source all faced the centre of the part, so a wide cone was too bright. They face along the axis of the light now, and the irradiance is pi L sin²(a).
+- `fiber_mode_field_diameter`: for a very weakly guiding fibre (V below about 0.75) the search stopped at 40 core radii; it follows the spread of the field now. Below V of about 0.45 the function refuses instead of returning 40 or failing with an IndexError.
+- `lens_file_read` reads an even asphere with a flat base and a conic constant; the constant has no effect on a flat base, and the report says that it was not used. Before, the file was refused.
+- A lens of an infrared material whose data do not reach the visible lines, such as ZnSe or an infrared glass of an `.agf` catalogue, can be built, traced, written, read and drawn. Only its two colour sums in `seidel_coefficients` are not a number, the lens file holds 0 for the Abbe number, and a drawing shows a dash. Before, building it was refused.
+- `render_through_lens` with the default `illumination="traced"`: the picture was about 15 % too dark everywhere except at the very centre, because the test rays on the rim of the stop were lost to rounding as soon as the field was not zero. The rays now stand for equal areas inside the rim. The same rays in the point sources of `render_scene_through_lens`, in `bokeh_shape` and in the GPU function `spectral_transmission` are corrected too. `bokeh_shape` takes about 2.5 times longer (10 instead of 4 ms).
+- `render_through_lens`: for a lens in which a surface behind the stop cuts the beam, the brightness was up to 0.19 off and the edge could come out brighter than the centre, because six rings of rays were counted. Such a lens is now sampled with about 2800 rays per field and is within 0.04 of a dense trace. A lens that cuts no light gives the same bits.
+- `apply_metrology_model`, rectangles: the measured edge points were enclosed by the smallest rectangle around all of them, so the sides grew with the noise and a square with few points could come back turned by 45 degrees. The rectangle is now fitted by least squares, starting from the nominal one. At least one edge point on each of the four sides is needed. `fit_rectangle2_lsq` takes a start rectangle (`init`).
+- `get_rectangle_pose`: `phi` turned the other way than in every other rectangle function of the package. It is clockwise on the screen now, like the angle of `gen_rectangle2_contour_xld` and `fit_rectangle2`, and the text says so. If you passed `-phi` to make up for it, pass `phi` now.
+- `gen_contour_polygon_rounded_xld`: the corners are arcs of the given radius now; they were straight cuts. A radius that does not fit the edges is refused.
+- `register_image` with the default method was up to 0.25 px off for a real shift by a part of a pixel and still reported `consistent=True`. The remainder is measured again with less whitening. The call takes about twice as long.
+- `elliptic_axis_xld` and `orientation_xld`: an outline with fewer than five different points, such as a rectangle given by its four corners, does not determine a fitted ellipse, and the result was arbitrary (a half axis of 701 instead of 46 px in one case). The ellipse with the same area moments is used for such outlines. Points that enclose no area are refused.
+- The distance functions `distance_rr_min`, `distance_lr`, `distance_sr`, `distance_lc`, `distance_cc`, `distance_cc_min`, `distance_cc_min_points` and `distance_contours_xld` return infinity when a region or contour is empty. They returned 0, which means contact. `distance_rr_min_dil` always did so.
+- `distance_cc_min_points` measures to the lines of the contours, not only to their corner points; for crossing contours it returns 0 and the crossing. `distance_contours_xld` has a new `mode="point_to_segment"` that does the same; its default still measures to the corner points, and the text says so.
+- `dm_locate`: the corners of a Data Matrix symbol moved outwards when the picture was blurred. The edges are measured at the steepest change now, with a filter that follows the blur. In a trial with 832 drawn symbols 767 instead of 719 were read.
+- `find_ncc_model(subpixel="interpolation")`: the position of a slanted pattern was up to 0.26 px off, because rows and columns were interpolated separately. A joint surface is fitted now.
+- Text of `ball_detect`: its `radius` is that of the pixels above the threshold, so it moves with the blur; the text says how to use it as a size.
+- `hough_line_trans_dir`: a vote goes to the nearest cell. It went to the cell below, on average half a cell off the angle and distance that the cell stands for.
+- `line_orientation` returns an angle above -90 and up to +90 degrees, whichever end of the line comes first, as its text says. For a line from right to left it returned the direction (up to 180 degrees).
+- `get_region_thickness`: a strip with an odd width was reported one pixel too thick. Up to 3 times slower when the region fills a large picture.
+- Text of `find_caltab`: the centres come from the thresholded pixels and are good to about 0.05 to 0.1 px (at most 0.3 px); the text names a finer way.
+- Text of `vector_to_proj_hom_mat2d_distortion`: it does not estimate a lens distortion, and its `kappa` is always 0.
+- `fit_line`, `fit_ellipse` and the parabola fit in `measure` return +90 degrees for a vertical axis, never -90, like the other fits of the module.
+- `hand_eye_calibration`: the text names the direction of the two pose lists, and a warning is given when the poses do not fit the model, for example because the camera poses are inverted. The result is unchanged.
+- Union, intersection, difference and symmetric difference of closed contours work on whole pixels. The text says so now, and a warning is given when a contour changes its area by more than 10 % that way; a strip thinner than a pixel can vanish.
+- `write_volume` wrote an empty file, and replaced an existing one by it, when the name ended in `.NPY` or `.NPZ` in capitals. The data is written now.
+- `write_volume`: writing `a.nhdr` beside an `a.mhd` (or the other way round) replaced the samples of the first, because both use `a.raw`. The second file now gets its own samples file (`a.nhdr.raw`). `read_envi` warns when several files beside the header could hold the samples, and names the one it reads.
+- `read_volume("a.nii.gz")` returned the samples of `a.nii` when both lay in one folder: the library behind it reads the header from the named file and then looks for the samples by the name without its ending. The named file is read now. For the same reason `a.hdr` without its `a.img` gave the bytes of a neighbouring `a.nii` as samples; that is refused now.
+- `vector_to_rel_pose` and `match_rel_pose_ransac`: two images allow four camera poses, and the first was returned without a check. The one with the points in front of both cameras is returned now. Points without a baseline are refused.
+- `reconst3d_from_fundamental_matrix`: same fault, the points often came out behind the camera or mirrored. The text says that lengths are in units of the camera distance.
+- `refine_surface_model_pose` with a start pose returned only the small correction, not the pose. The start pose is included now, and `init_t` may be given alone.
+- `volume_object_model_3d_relative_to_plane`: points in the plane count, so a box that stands on the plane has its volume. Ground around the object is left out with a warning. A cloud that crosses the plane gives a warning with the volume cut at the plane; the returned number is still the hull of the points above.
+- `poisson_lite`: for an even grid size the surface was moved by about one voxel along all three axes.
+- `alpha_shape_mesh`: all triangles face outwards now. They were mixed, so the signed volume and shading were wrong.
+- `fill_holes`: two holes that share a corner are both closed. One was left open or closed wrongly.
+- `smallest_box3` and `smallest_sphere3`: fixed limits stopped the search for small clouds, for example a part of some micrometres given in metres.
+- `em_mrc_read`: `meta` has the start index of the grid (`nstart`) and the cell angles (`cell_angles`). A cell that is not right-angled gives a warning, because the voxel size alone does not place it.
+- Saving to a name with `.NPY` or `.NPZ` in capitals (`carla_scene_save`, point clouds in `mesh`, `PrecisionUnion.save`, the G1 session) writes to that name. It wrote to `name.NPZ.npz`.
+- `elevation_map` with `bounds`: points outside are left out. They were moved into the border cells.
+- `paint_xld`, `project_shape_model_3d`, `render_object_model_3d`: points outside the picture and behind the camera are not drawn. They appeared at the border or in the picture.
+- `find_deformable_surface_model`, `find_surface_model_image`: the result has `found`, which is False when fewer than `min_score` of the model points fit. `min_score` had no effect. The best pose is still returned.
+- `distance_object_model_3d` returns infinity when a cloud is empty; it returned 0, which means contact.
+- `reconstruct_surface_structured_light`: the second half of a fringe is used; its pixels came back without a depth. A warning is given when the depth jumps by more than half a period, because the fringe number is not known. `decode_structured_light_pattern` says that its phase is wrapped.
+- `find_surface_model_image`, `refine_surface_model_pose_image`: new `cx`, `cy` for the principal point. Without them pixel (0, 0) is assumed as before, with a warning, because the pose is then wrong for a normal camera picture.
+- `edges_object_model_3d` and `prepare_object_model_3d` with fewer points than `k` use all points as neighbours. The first returned every point as an edge, the second the normal (0, 0, 1). One or two points have no normal and are refused.
+- Mesh functions refuse a vertex number that is not whole. `mesh_write_ply`, `geodesic_mesh`, `point_in_convex_polytope`, `mesh_orientation_consistent`, `mesh_signed_volume` and `world_add` read 1.9 as 1.
+- `write_volume` to NIfTI, NRRD and MetaImage accepts `bool` (stored as uint8), `float16` (stored as float32) and arrays in the other byte order. The values do not change. Other types are refused with the list of those that work.
+
+### Selecting with conditions
+
+- `fullseye.select_rows(table, "area > 200 and circularity > 0.8")`: which rows of a table (feature name → one value per
+  row) stay, and why the others go. Ranges, `and` / `or` / `not` / parentheses, the `n` largest or smallest, values near
+  a number, rows like a sample, outliers (`not outlier(distance, 5)`: more than 5 MAD from the median, on one or both
+  sides, over all rows or inside each group; what cannot be judged is kept and noted), steps in order (`then`). The text is read by its own parser. Row numbers stay those of the
+  input, a missing value drops the row and is reported, an unknown name is refused with the closest names.
+  `condition_names` lists the names a condition uses, so that only those features are computed. Module `selectcond`.
+- `docs/SELECT_FAMILY.md`: the 27 `select_` operators of HALCON next to ours.
+
+### A click in a window chooses a region, and the table shows only this one
+
+- New ops `blob_select_at` (label image), `region_select_at` (mask or list of regions) and `polygon_select_at` (polygons or contours):
+  give the point as `x=, y=` or `row=, col=` and get what contains it, with its mask or polygon. `marked=x,y` of a window goes in as
+  it is. A point on nothing gives `found=False`; the nearest one is taken only within a distance `tol` that you allow.
+- Regions may overlap: a list of masks, an `(N, H, W)` bool array or a `realrun.RunFamily` keeps every region whole, and its place in
+  the list is its number. All that contain the point are named, the smallest area first; `pick` chooses the smallest (default), the
+  largest, all or the n-th.
+- New ops `blob_select_in`, `region_select_in` and `polygon_select_in` do the same with a dragged rectangle (`marked=x,y,width,height`,
+  or two corners in any order): `how="inside"` takes what lies in it completely, `how="touch"` also what it only touches. The real shape
+  counts, not the box around it. An outline drawn by hand is accepted in place of the rectangle.
+- `blob_features(labels, only=[...])` and `vol_region_props(labels, only=[...])` measure the named objects only and keep their numbers.
+  `blob_features` also takes the lists of overlapping regions above and measures each with all its pixels.
+- New op `points_in_polygon`: +1 inside, 0 on the border, -1 outside, for one point or many; concave outlines, holes, several outlines,
+  outlines that cross themselves (`rule="evenodd"` or `"winding"`), and a border width `tol`. Side tests are exact.
+- New op `angle_wrap`: angles in the range of half a turn on either side of a reference, `[ref - period/2, ref + period/2)`;
+  `period=180` for lines and axes. `angle_wrap(b - a)` is the signed shortest way from `a` to `b`.
+- `angle` (degrees) and `flow_angle` (radians) take a reference `ref`; without it the answer is the same as before.
+- Example: `examples/click_select_region.py`. Nothing that existed answers differently.
+
+### Faults found by an outside review: signals, statistics, segmentation, tomography, wrapped libraries
+
+- `msa_gauge_rr`: `pct_tolerance` was six times too small, so an unfit gauge could pass. It now compares the study variation, 6 standard deviations, with the full tolerance (upper minus lower limit), as AIAG MSA defines it; the usual 10 % and 30 % limits belong to this number. Two published examples are reproduced: 22.68 % (Minitab, tolerance 8) and 18.793 % (Statgraphics, tolerance 10). Check reports made with `tolerance=` again. Anyone who passed `tolerance / 6` to make up for it must pass the tolerance itself.
+- `optical_flow_mg` read motions too small, by a third for a shift of 6 pixels, because it stopped after 100 sweeps before the motion had spread. It now solves the same equations to the end (conjugate gradients, at most about twice the time). `tol=None` gives the old result. `find_local_deformable_model`, `find_planar_uncalib_deformable_model`, `scene_flow_uncalib` and `scene_flow_calib` use it too.
+- `octave_spectrum`: a tone exactly on the edge of two bands was in neither (1 kHz with `fraction=4` read as silence). It is counted once now.
+- `stft(scaling="density")`: the rows for frequency 0 and for half the sample rate were twice too large; they have no mirrored half. `istft` undoes it, also for a transform stored by an older version.
+- `order_spectrum` and `envelope_spectrum`: the last line (the highest order or frequency) was twice too large.
+- `spectral_kurtosis`: `noise_sigma` was the variance formula used as a standard deviation and ignored the overlap of the frames, so weak signs of a damaged bearing were called noise. It now agrees with the scatter measured on simulated noise. It is the limit for one line; the largest of many lines of pure noise reaches a few times it.
+- `radial_power_spectrum` (also inside `learn_features`): a pattern was put one bin too low. Signatures stored by `learn_features` must be computed again before comparing.
+- `radial_power_spectrum`: the frequency axis was right for square pictures only. The number of bins changes for the others; pass `nbins` to fix it.
+- `read_envi`: every unit other than micrometres was taken as nanometres. Wavenumber, GHz, MHz, angstrom, mm, cm and m are converted, the band widths too. For a unit it does not know, or a value that cannot be converted, the picture is returned without wavelengths and with a warning.
+- `gum_expanded`: 15 degrees of freedom could come out as 14.999999999999998 and be cut to 14, which made the stated uncertainty slightly too large.
+- `crlb_gaussian`: the best possible accuracy depended on the unit of `x`; in metres it was wrong or refused for features of a micrometre.
+- `gen_std_bandpass`: the text says which formula it is (Butterworth, Gonzalez & Woods) and at which frequencies the gain is one half; these are not exactly `freq_low` and `freq_high`. No result changes.
+- `noise_distribution_mean`: the noise from a few pictures of the same scene was read too small, by almost half for two pictures. One picture alone says nothing about noise and is refused (it gave 0).
+- GIF files (`write_video`, `video_write_gif` and the renderers): a GIF stores the time of a picture in 1/100 s, and the rest was cut off, so 60 pictures per second played as 100. The nearest possible rate is stored, with a warning when it is more than 15 % off. The default 30 is unchanged.
+- `resample`: when the new length is not a whole number, the samples were spread over the whole record and drifted up to half a sample towards its end. They now lie at multiples of `1 / new_rate`; such a call takes about 3 times as long. Whole ratios are unchanged.
+- `three_frame_difference`: the text gave another formula than the program (and the class) uses. No result changes.
+- `wiener_filter` and `wiener_filter_ni`: the sharpened picture was moved by the size of the blur (minus one pixel), so it was worse than the blurred one. It stays in place now.
+- `harmonic_interpolation`, `inpainting_aniso`, `inpainting_ct`, `inpainting_ced`, `inpainting_mcf`: a hole at the border of the picture was filled partly from the opposite border.
+- `tf_radon_sinogram`, `xsk2_radon`: in a picture that is not square, objects at the side were not seen by many views, or by none. The picture is padded to a square first. `tf_radon_sinogram` takes up to 4 times as long for such pictures; square ones are unchanged.
+- `iv_motion_deblur`: the assumed blur gave its two end pixels half the weight, so the result was worse than the blurred picture for short blurs. Every pixel on the line has the same weight now.
+- `inpainting_aniso`: a hole that differed much from its surroundings kept its old value, 0 or 1, because nothing flows across a strong edge. It is filled smoothly first and then diffused.
+- `tm_radon_forward` with fewer views than rows: the views were spread so that the rows belonged to other angles than the reconstruction assumes, and the object moved. With 8 views an error of up to 3 pixels remains.
+- `harmonic_interpolation`, `inpainting_ct`, `inpainting_ced`, `inpainting_mcf`: in holes wider than about 15 pixels part of the old content stayed. The hole is now filled to the end. For `inpainting_ct` and `inpainting_ced` this is the new default `iterations=None`; a number gives the old result, with a warning when the hole is not finished.
+- `iv_gradient_inpaint`: the window was not filled to the end, the less the larger the picture.
+- `sigma_image`: neighbours were compared with the mean of the window and not with its centre pixel, so a sharp edge was smeared over the window. It keeps the edge now. It takes 2 to 5 times as long (17, 38 and 54 ms for 512 x 512 at `a` = 0, 0.5 and 1; about 10 ms before). `eliminate_sp`, which used the same code to remove single wrong pixels, is unchanged.
+- `tm_radon_forward`: the text says that a slice that is not square must be padded to a square before it is reconstructed; otherwise the object comes back at another place and size. No result changes.
+- `xsp_chamfer_dist`: the text promises the city-block distance (steps up, down, left and right), the program counted diagonal steps as one. Thresholds chosen with the old values need another look; upright rectangles are unchanged.
+- `local_bimodality`: a very weak pattern on a bright ground lost its digits to rounding. Only such places change.
+- `ph_coherence_enhancing_diffusion`, `ph_total_variation_flow`: brightness ran in and out at the border of the picture and left dark or bright spots there. The mean brightness is kept now.
+- `xcv_watershed_markers`: every picture got a false line round its border, because OpenCV marks the frame whatever the content.
+- `xsk_struct_coherence`: the value, already between 0 and 1, was divided by the largest value of the picture, so the same pattern got another value beside other content.
+- `xwt_directional_detail`: the marking lay up to one pixel beside the edge; at half the resolution up to 0.6 pixels remain.
+- `xsk3_peak_local_max`: peaks near the border of the picture were left out, the more the larger `a`.
+- `sk_wavelet`: a picture without noise (plain, a ramp, drawn shapes) caused an error; it comes back unchanged now.
+- `polar_trans_image`, `tf_log_polar`: a few samples at the outer radius were mixed with black.
+- `polar_trans_image_inv` (and the version for regions): it took the nearest pixel and gave jagged edges; it interpolates like the forward operator now.
+- `xsk3_is_low_contrast`: the limit was twice as high as stated, because the library takes a picture as -1 to 1.
+- `xsp_cspline_smooth`: it returned the coefficients of the spline and not the smoothed picture; fine patterns came out too strong.
+- Ten operators that wrap SimpleITK and OpenCV returned `float32`; `apply` promises `float64`. The values are the same.
+- `sk_rolling_ball`: the ball was as high in grey values as it is wide in pixels, a needle on a picture from 0 to 1, so the objects were removed together with the background. The height is counted in 1/255 now, as for 8-bit pictures. **Thresholds behind this operator must be set again**; the shipped recipe for scratches on hairline metal uses 0.305 in place of 0.12. The operator is no longer offered for tiles, because the ball reaches further than the overlap.
+- `sk_sauvola`, `var_threshold`: the same page gave another result as a float picture than as 8 bits, because the library takes a float picture as -1 to 1. Half the grey range is 0.5 now. On test pages weak ink is found better, strong ink very slightly worse.
+- `trans_from_rgb`, `trans_to_rgb`: the text gives the scale of the hue (one turn is 0 to 180/255, as in OpenCV) and how to convert it; no result changes. `color_rule_mask` closed the circle of hues at 1 in place of 180/255, so a rule centred on red missed reds just below 360 degrees; the default rules are unchanged.
+- `xwt_mra_component`: pictures whose sides are not multiples of 8 were refused; they are extended by reflection and cut back. The text had the order of the levels the wrong way round: level 1 is the coarsest.
+- `sk_entropy_feat`: in a filtered or computed picture every value is different, so the result was only the logarithm of the number of pixels. It is counted on 256 grey levels now (0 to 8 bits); pictures from 8-bit files keep their value. It takes longer for them (8 to 51 ms for 1.5 million pixels).
+- `xmh_majority`: 4 of 9 pixels counted as a majority and the border was always empty. More than half is needed now, and the picture is mirrored at its border. The operator no longer needs `mahotas`.
+- `bundle_adjust_mosaic`, `gen_bundle_adjusted_mosaic`: only pictures with a direct pair to the first one were placed, all others stayed on top of it. They are joined through the pair with the most agreeing points now; a picture without any connection is refused. It is still no simultaneous adjustment, and the help says so. It takes longer, because all pairs are fitted.
+- `sp_lowlands_center`, `sp_plateaus`: above 200,000 pixels (about 450 x 450) nothing was ever found. The limit is gone and both are much faster (3.5 to 0.06 s at 256 x 256); smaller pictures keep their values.
+- `hx_nonmax_dir`, `hx_detect_edge_segments`: slanted edges stayed thick, because the neighbours for 45 and 135 degrees were exchanged; the help described it as a limitation. `hx_detect_edge_segments` finds slanted lines better.
+- `get_region_polygon`: the points were sorted by their angle round the centre, a zigzag for every shape with a bay, and `tolerance` did nothing. The outline is followed now and thinned by `tolerance`. Of several separate parts the largest is returned, with a warning.
+- `gen_grid_rectification_map`: the last rows and columns pointed to the upper left pixel and the scale was slightly wrong. The first and the last mark are the first and the last pixel now; where there is no mark the map is NaN and not 0.
+- `exhaustive_match_mg`: the last row and column of positions were never tried, nor a template as large as the picture.
+- `moving_average` of a film: an odd window longer than the film was cut to an even one, and the result was half a frame late. The largest odd length that fits is used now.
+- `histo_2dim`: pixels outside 0 to 1 were left out without a word, a 0 to 255 picture gave a nearly empty table; it is refused now, as `gray_histo` does. `gen_cooc_matrix` puts such pixels into the last class as before and warns.
+- A picture that is plain up to rounding (differences near 1e-16) was stretched to a pattern of full contrast by `hx_nonmax_dir`, `hx_shade_height_field`, `hx_disparity_to_xyz`, `hx_fit_surface1`, `hx_fit_surface2`, `hx_detect_edge_segments`, `scale_image_max`, `sk_frangi`, `sk_meijering`, `xsk_meijering`, `xsk3_corner_moravec`, `structure_tensor_coherence` and `structure_tensor_orientation`. A range up to 1e-9 of the largest absolute value of the picture counts as plain, so a picture in amperes or metres keeps its content; a step of a 16-bit picture is 15,000 times larger.
+- `sfs_pentland`, `sfs_orig_lr`, `sfs_mod_lr`: a constant that belongs only to the mean brightness was part of the divisor, so the relief had little to do with the surface. Without noise it is recovered to 10 % on periodic test surfaces now; with noise of 1 % of the brightness two hills under slanted light correlate with the truth by 0.92. Relief at right angles to the light does not show in the picture and is not recovered. With `slant=0`, the default, a picture holds no height of first order: the result is as before, with a warning.
+- `select_matching_lines`: lines at 179 and 1 degree counted as 178 degrees apart.
+- `crop_rectangle2`: with half lengths that are no multiples of 0.5 the piece lay up to half a pixel beside the wanted place.
+- `final_genuine2.area_object_model_3d`: a flat plate had the area 0; it has the area of one side now, as in `objmodel3d`. A closed body thinner than about a millionth of its size counts as flat, which halves its area: pass it with faces.
+- `tile_channels(mode="vertical")` works, another word is refused. `inpainting_texture` warns when `patch` or `iterations` are given: they do nothing, no texture is made. `gen_spherical_mosaic` warns that the result is flat.
+- `sk_area_opening`, `xsk2_diameter_opening`, `xsk3_area_closing`, `xsk3_diameter_closing`: pictures one or two pixels high or wide, as from a line camera, were an error.
+- `tile_images_offset`: a picture partly beyond the upper or left edge was an error or landed at the wrong place; its visible part is shown now.
+- `classify_image_class_gmm`: `thresh` was accepted and ignored. Pixels whose probability under the chosen class is lower get -1 now.
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design

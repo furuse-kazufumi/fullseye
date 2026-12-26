@@ -553,14 +553,18 @@ def colorize_significance(value, significant, name="coolwarm", vmin=None, vmax=N
 
 def shaded_relief(heightmap, azimuth: float = 315.0, altitude: float = 45.0, z: float = 1.0):
     """Hillshade of a height map -> gray [0,1] shaded surface (a pseudo-3-D view of
-    a height/depth image). *azimuth*/*altitude* are the light direction in degrees."""
+    a height/depth image). *azimuth*/*altitude* are the light direction in degrees;
+    the azimuth is measured from north (row 0 is north) towards east, as in
+    :func:`demops.dem_hillshade`, so the default 315 lights the north-west slopes."""
     h = np.asarray(heightmap, np.float64)
     if not np.isfinite(h).all():
         fill = float(np.nanmin(h[np.isfinite(h)])) if np.isfinite(h).any() else 0.0
         h = np.where(np.isfinite(h), h, fill)
     gy, gx = np.gradient(h * float(z))
     slope = np.pi / 2 - np.arctan(np.hypot(gx, gy))
-    aspect = np.arctan2(-gx, gy)
+    # R080 SHADE-DIR: gy grows towards south (rows go down); the aspect angle is counted from east towards
+    # north like az below. arctan2(-gx, gy) lit the slopes facing away from the light
+    aspect = np.arctan2(gy, -gx)
     az = np.deg2rad(360.0 - azimuth + 90.0)
     alt = np.deg2rad(altitude)
     shade = (np.sin(alt) * np.sin(slope)
@@ -622,6 +626,9 @@ def overlay_mask(image, mask, color=(1.0, 0.0, 0.0), alpha: float = 0.5,
 
     ``mode='fill'`` (default) paints the whole region; ``mode='margin'`` paints only
     its boundary, ``line_width`` px thick — HDevelop ``dev_set_draw('margin')``."""
+    import backend_safe
+    image = backend_safe._picture_0_1(image)
+    backend_safe._warn_if_0_255("drawing on a picture", image)
     img = ensure_color(image).copy()
     m = np.asarray(mask) > 0.5
     if mode == "margin" and m.any():
@@ -864,6 +871,33 @@ def _to01_by_depth(im):
     return np.clip(a.astype(np.float64), 0.0, 1.0)
 
 
+def _pil_read01(source, color: bool):
+    """Open *source* (a path or a binary file) with Pillow, honour the EXIF orientation, return float64 [0, 1]."""
+    from PIL import Image, ImageOps
+    with Image.open(source) as im:
+        tags = getattr(im, "tag_v2", None) or {}
+        bits, kind = (int((*np.ravel(tags.get(tag, default)), 0)[0]) for tag, default in ((258, 0), (339, 1)))
+        return _pil_to01(ImageOps.exif_transpose(im), color, {(32, 1): np.uint32, (16, 2): np.int16}.get((bits, kind)))
+
+
+def _pil_to01(im, color: bool, stored=None):
+    """A picture opened by Pillow as float64 [0, 1], with the rules of the OpenCV path.
+
+    ``convert("L")`` and ``convert("RGB")`` clip samples above 255, so without OpenCV a 16-bit picture was read as solid white.
+    OpenCV が無い環境で 16 bit の絵が真っ白に読まれていた。標本の深さを保って最大値で割る。
+    *stored* is the type of the samples in the file where Pillow's signed 32-bit mode ``"I"`` hides it (TIFF).
+    """
+    if im.mode == "I" or im.mode == "F" or im.mode.startswith("I;16"):
+        a = np.asarray(im)
+        if im.mode == "I" and stored is not None:
+            a = a.astype(np.int32).view(np.uint32) if stored is np.uint32 else a.astype(stored)
+        elif a.dtype.kind == "i" and a.size and a.min() >= 0 and a.max() <= 65535:
+            a = a.astype(np.uint16)                 # 16-bit samples in a 32-bit box (mode "I" of older Pillow)
+        grey = _to01_by_depth(a)
+        return np.repeat(grey[:, :, None], 3, axis=2) if color else grey
+    return np.asarray(im.convert("RGB") if color else im.convert("L"), np.float64) / 255.0
+
+
 def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed input>"):
     """同じ byte 列を再度ファイルへ触れず画像へ復号する。Decode in-memory image bytes.
 
@@ -889,6 +923,10 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
             except OSError as exc:
                 raise ValueError("cannot decode image: %s (truncated or corrupt JPEG: %s)"
                                  % (source, exc)) from exc
+    import raster
+    planar = raster._deep_planar_tiff(data, source)
+    if planar is not None:
+        return _as_gray_or_color(planar, color)
     cv2 = _cv2()
     if cv2 is not None:
         flag = (cv2.IMREAD_COLOR if color else cv2.IMREAD_GRAYSCALE) | cv2.IMREAD_ANYDEPTH
@@ -900,11 +938,20 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
             return _to01_by_depth(im)
     try:
         from PIL import Image, ImageOps
-        im = ImageOps.exif_transpose(Image.open(io.BytesIO(data)))
-        im = im.convert("RGB") if color else im.convert("L")
-        return np.asarray(im, np.float64) / 255.0
+        return _pil_read01(io.BytesIO(data), color)
     except Exception as exc:
         raise ValueError("cannot decode image bytes: %s (%s)" % (source, exc)) from exc
+
+
+def _deep_planar_file(path: str):
+    """:func:`raster._deep_planar_tiff` for a file; ``None`` at once for anything but a TIFF."""
+    with open(path, "rb") as fh:
+        if fh.read(2) not in (b"II", b"MM"):
+            return None
+        fh.seek(0)
+        data = fh.read()
+    import raster
+    return raster._deep_planar_tiff(data, path)
 
 
 def _load_via_fallback(path: str, color: bool):
@@ -923,9 +970,7 @@ def _load_via_fallback(path: str, color: bool):
     if f is None:
         try:
             from PIL import Image, ImageOps
-            im = ImageOps.exif_transpose(Image.open(path))   # honour EXIF orientation
-            im = im.convert("RGB") if color else im.convert("L")
-            return np.asarray(im, np.float64) / 255.0
+            return _pil_read01(path, color)   # honour EXIF orientation
         except FileNotFoundError:
             raise
         except Exception:
@@ -1004,6 +1049,9 @@ def load(path: str, color: bool = False):
         raise OSError("load: cannot read %r (%s); check file permissions and run `fullseye doctor`"
                       % (path, exc)) from exc
     _check_jpeg_complete(path)                  # before ANY backend touches it
+    planar = _deep_planar_file(path)
+    if planar is not None:
+        return _as_gray_or_color(planar, color)
     cv2 = _cv2()
     if cv2 is not None:
         # ANYDEPTH keeps 16-bit / float samples native; the channel coercion
@@ -1021,9 +1069,7 @@ def load(path: str, color: bool = False):
         return _load_via_fallback(path, color)  # present -> undecodable by cv2
     try:
         from PIL import Image, ImageOps
-        im = ImageOps.exif_transpose(Image.open(path))   # honour EXIF orientation
-        im = im.convert("RGB") if color else im.convert("L")
-        return np.asarray(im, np.float64) / 255.0
+        return _pil_read01(path, color)   # honour EXIF orientation
     except Exception as e:  # pragma: no cover
         raise ValueError("cannot decode image: %s (%s)" % (path, e))
 

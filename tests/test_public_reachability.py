@@ -60,6 +60,10 @@ _INTERNAL = {
     # jacobian_stats (1), plus accel.prepare_host_input and
     # gpu_route.cpu_fallback_reason, are implementation-only helpers.
     "accel_reflect": 2, "geometry_validation": 5, "jacobian_stats": 1,
+    # 1.3.5: 中身が同じだった内部の補助 88 個を 35 個にまとめた 2 本(引数の検査・配列の補助)。op ではない。
+    "argcheck": 25, "arrayform": 11,
+    # 1.3.5: tilestat は op が画像全体の数(最大・平均・ヒストグラム)を run_tiled に聞くための内部層。
+    "tilestat": 13,
     # 2026-11-25: arrayguard は op 入力の検査だけを担う内部層 3 本。
     "arrayguard": 3,
     # 2026-11-12 safe_xml(fix/safe-xml-parse-2026-11-12): XML を DOCTYPE・実体の増幅なしで読む内部の層 4 本。
@@ -235,8 +239,17 @@ _INTERNAL = {
     #   fullseye.show_image(op)・`fullseye show`・`fullseye windows`・MCP の fullseye_show と fullseye_windows で、
     #   下の 7 つはその内側の部品(op ではない): 誰の会話か(owner)・窓の場所の計算(place)・人が打つ窓を探す(terminal)・
     #   窓を持つプロセス(service)・絵の読み取り(source)・絵を描く部分(widget)・検索の言葉(words)。
-    "fullseye_view_owner": 13, "fullseye_view_place": 17, "fullseye_view_service": 9, "fullseye_view_source": 9,
+    "fullseye_view_owner": 13, "fullseye_view_place": 17, "fullseye_view_service": 10, "fullseye_view_source": 9,
     "fullseye_view_terminal": 1, "fullseye_view_widget": 10, "fullseye_view_words": 3,
+    # ★2026-12-27(feat/windows-135): 窓の種類(表・文字・数・グラフ、3-D の立方体、図、特徴量、分布、レンズ、動画、処理時間、色の帯)。
+    #   利用者の入口は fullseye.show / windows / Drawing / as_drawing / Cycles と `fullseye show`・`windows`・`chart`。下はその内側の部品。
+    "fullseye_view_text": 47, "fullseye_view_kinds": 5, "fullseye_diagram_model": 9, "fullseye_diagram_pane": 4,
+    "fullseye_view_choice": 5, "fullseye_view_levels": 3, "fullseye_view_select": 2, "fullseye_view_features_measure": 10, "fullseye_view_features_model": 11, "fullseye_view_features_pane": 1,
+    "fullseye_view_features_words": 2, "fullseye_view_chart_pane": 3, "fullseye_view_chart_words": 4, "fullseye_view_lens_model": 3,
+    "fullseye_view_lens_pane": 3, "fullseye_view_lens_result": 3, "fullseye_view_lens_trace": 8, "fullseye_view_lens_words": 2,
+    "fullseye_view_video_engine": 2, "fullseye_view_video_model": 4, "fullseye_view_video_pane": 2, "fullseye_view_video_sheet": 3,
+    "fullseye_view_video_words": 2, "fullseye_view_video_work": 11, "fullseye_time_cli": 5, "fullseye_time_widget": 6,
+    "fullseye_time_words": 1, "fullseye_view_cube": 4,
 }
 
 #: **出すべきなのに出ていない**。ここは減らしていく側の台帳です。
@@ -593,7 +606,23 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-25 同じ枝の審査の直し: 1732 → 1748(+16)。窓のプロセスを確かめる・落ちた後を言う・窓を入力にするための内側の部品で、
 #   owner 2、service 1、source 2、widget 1、fullseye_view 10(公開の入口は show / show_image / windows のまま)。
 # 2026-12-25 再検査の直し: 1748 → 1749(+1)。owner の without_copies(Git Bash が作る自分の写しを端末と数えない内側の部品)。
-_HIDDEN_FUNCTIONS_TODAY = 1749
+# 1.3.5 run_tiled: 1749 → 1762(+13)。内部層 tilestat(公開の入口は run_tiled / tile_info / TilingError)。
+#   (窓の種類の枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 1762
+# 2026-12-27 feat/windows-135(窓の種類と図の型): 1749 → 2088(+339、この機械の実測)。上の _INTERNAL に足した 25 モジュールと、
+#   fullseye_diagram_format・fullseye_time・fullseye_view_chart_*・fullseye_view_colours・fullseye_view_video_source などの内側の
+#   部品(型・読み書き・描画)。op ではない。公開に足したのは Drawing / as_drawing / Cycles。
+#   両方を入れた木: 1762 + 339 = 2101。
+# 2026-12-27 feat/windows-135 の続き(段の揃ったヒストグラム・項目を選ぶ一覧): +8。
+#   (窓の続きの前の値) _HIDDEN_FUNCTIONS_TODAY = 2109
+#   (補助を集める枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 2101
+# 2026-12-27: 2101 → 2136(+35)。各モジュールの中で _ 始まりだった補助を argcheck・arrayform に集めた分。
+#   (条件の部品の枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 2137
+# 1.3.5 selectcond(行に番号のある表と条件): 2137 → 2148(+11)。条件を文字でなく呼び出しで組む部品 in_range / outside / top /
+#   bottom / near / like / nearest / outlier / condition(top や near は facade に出すには一般的すぎる名前なので fs.selectcond.… で呼ぶ)と
+#   条件の組み立ての部品。公開の入口は select_rows / condition_names / ConditionError。
+# 2026-12-27: 2148 → 2150(+2)。内側の部品 backend_safe.is_plain(平らな画像の判定)と video.gif_delay_ms(GIF の 1 コマの時間)。
+# 2026-12-27 窓の追い(項目を選ぶ・領域の道具): 2150 → 2158(+8)。内側の部品。
+_HIDDEN_FUNCTIONS_TODAY = 2158
 
 
 def _hidden_total():

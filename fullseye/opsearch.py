@@ -2081,8 +2081,44 @@ def _everyday_rows(query: str, surface: str, lang: str, score: float) -> list[di
             for row in fullseye_view_words.rows(query, "python" if surface not in ("mcp", "cli") else surface, lang)]
 
 
+#: The ops of a recognised task that go in front of the ranking by words. Three, so that the ranking keeps places among the first five.
+_TASK_ROWS = 3
+
+
+def _tasks_first(query: str, hits: list, rows: list, ix: dict, *, known: bool, fits, functions: bool, lang: str,
+                 surface: str) -> tuple[list, list]:
+    """Put the operators of the task that *query* names (:mod:`fullseye.taskwords`) in front of *hits*.
+
+    Returns the new *hits* and ``[(place, row)]`` for functions that are no operators. *known* = the query is already answered exactly
+    (the name of an op, an OpenCV name, a question about windows): then nothing changes.
+    作業として読めた問いだけ、その op を先頭に置く。読めない問い・名前そのものの問いは今までと同じ順。
+    """
+    from fullseye import taskwords
+    if known:
+        return hits, []
+    own = taskwords.function_row(query.strip().removeprefix("fullseye.").removesuffix("()"), lang, surface) if functions else None
+    if own is not None:
+        return hits, [(0, own)]
+    front, extra = [], []
+    for name in taskwords.ops_for(query):
+        if len(front) + len(extra) == _TASK_ROWS:
+            break
+        i = ix["names"].get(_norm(name))
+        if i is not None and fits(i):
+            front.append(i)
+        elif i is None and functions:
+            row = taskwords.function_row(name, lang, surface)
+            if row is not None:
+                extra.append((len(front) + len(extra), row))
+    if not front:
+        return hits, extra
+    top = max(-hits[0][0] if hits else 0.0, 1.0)
+    first = [(-(top + 0.001 * (len(front) - n)), rows[i]["n"], i) for n, i in enumerate(front)]
+    return first + [hit for hit in hits if hit[2] not in set(front)], extra
+
+
 #: MCP の道具: 見せる・読む・保存する問いの次の一手。
-_EVERYDAY_TOOLS = {"show_image": "fullseye_show", "windows": "fullseye_windows", "read_image": "fullseye_load_image",
+_EVERYDAY_TOOLS = {"show_image": "fullseye_show", "show": "fullseye_show", "windows": "fullseye_windows", "read_image": "fullseye_load_image",
                    "write_image": "fullseye_windows"}
 
 
@@ -2170,6 +2206,10 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     else:
         hits = [(-base_scores[i], rows[i]["n"], i) for i in base_order]
     show = lang or _pick_lang(query, q, [rows[i] for _, _, i in hits[:10]])
+    everyday = [] if in_sort or out_sort or dim else _everyday_rows(query, _surface, show, 1.0)
+    hits, functions = _tasks_first(query, hits, rows, ix, known=exact is not None or bool(api_family) or bool(everyday),
+                                   fits=lambda i: bool(_filtered_order({i: 1.0}, rows, in_sort, out_sort, dim)),
+                                   functions=not (in_sort or out_sort or dim), lang=show, surface=_surface)
     out = []
     identity, groups = _identity_tables()
     seen_identity = set()
@@ -2199,14 +2239,18 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         out.append(row)
         if len(out) == k:
             break
+    ops_ranked = out
     try:
         probes = _probe_map()
     except (FileNotFoundError, ValueError):
         probes = {}
     out = [dict(_with_probe(r, probes), next_call=_next_call_skeleton(r, surface=_surface)) for r in out]
     hint = None
-    everyday = [] if in_sort or out_sort or dim else _everyday_rows(query, _surface, show, out[0]["score"] if out else 1.0)
+    for place, row in functions:                    # functions for a whole task are no operators: they have no row in the index
+        out.insert(min(place, len(out)), dict(row, score=ops_ranked[0]["score"] if ops_ranked else 1.0))
+    out = out[:k]
     if everyday:
+        everyday = [dict(row, score=ops_ranked[0]["score"] if ops_ranked else 1.0) for row in everyday]
         first = {row["name"] for row in everyday}
         total_everyday = len(first - {rows[i]["n"] for _, _, i in hits})
         out = (everyday + [r for r in out if r["name"] not in first])[:k]
@@ -2296,7 +2340,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     result = {"ok": bool(out or retry_ops),
              "reason": ("operators found" if out else
                         "operators found by deterministic retry" if retry_ops else "no matching operator"),
-             "query": query, "lang": show, "total": len(hits) + total_everyday, "n_ops_indexed": ix["n_ops"],
+             "query": query, "lang": show, "total": len(hits) + total_everyday + len(functions), "n_ops_indexed": ix["n_ops"],
             "ops": out, "hint": hint_value}
     # 1.2.5 compatibility: the key is present on every surface / 1.2.5 互換: 鍵はどの面にも残す。
     result["next_tool"] = ("fullseye_plan" if (out or retry_ops) else "fullseye_find_ops") if not everyday else _EVERYDAY_TOOLS[everyday[0]["name"]]

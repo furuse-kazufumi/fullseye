@@ -39,6 +39,7 @@ fullseye には ``interferometry``(白色干渉・クロマティック共焦点
 from __future__ import annotations
 
 import numpy as np
+from argcheck import nonneg_finite as _nonneg, positive_finite as _positive
 
 __all__ = ["fabry_perot_response", "cavity_strain_transfer", "michelson_dc_readout",
            "pdh_error_signal", "quantum_noise_budget"]
@@ -55,18 +56,6 @@ _MAX_POINTS = 1_000_000
 # --------------------------------------------------------------------------- #
 # 入口の検査(fail-closed)                                                     #
 # --------------------------------------------------------------------------- #
-def _positive(v, name: str, op: str) -> float:
-    f = float(v)
-    if not np.isfinite(f) or f <= 0.0:
-        raise ValueError("%s: %s must be a positive finite number, got %r" % (op, name, v))
-    return f
-
-
-def _nonneg(v, name: str, op: str) -> float:
-    f = float(v)
-    if not np.isfinite(f) or f < 0.0:
-        raise ValueError("%s: %s must be a non-negative finite number, got %r" % (op, name, v))
-    return f
 
 
 def _fraction(v, name: str, op: str, *, open_top: bool = False) -> float:

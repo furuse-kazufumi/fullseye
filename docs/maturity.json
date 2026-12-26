@@ -1201,10 +1201,8 @@
    "note": "docs/capabilities/ocr-preprocessing.md",
    "status": "verified-synthetic",
    "ops_total": 4,
-   "ops_named_in_tests": 3,
-   "ops_not_named_in_tests": [
-    "sk_sauvola"
-   ],
+   "ops_named_in_tests": 4,
+   "ops_not_named_in_tests": [],
    "ops_count_is_a_lower_bound": "tests/ に op 名が literal で現れるかだけを見ている(台帳を舐める掃引型の試験は数えない)",
    "examples": [
     {
@@ -2675,10 +2673,10 @@
   }
  ],
  "example_execution": {
-  "examples2d_total": 500,
+  "examples2d_total": 503,
   "run_by_the_poc_gate": 318,
-  "run_by_the_example_gate": 182,
-  "scripts_on_disk": 509,
+  "run_by_the_example_gate": 185,
+  "scripts_on_disk": 512,
   "excluded_from_the_registry": 9,
   "excluded_but_run_by_a_named_test": {
    "lensfile_tolerance_worst_mtf": [

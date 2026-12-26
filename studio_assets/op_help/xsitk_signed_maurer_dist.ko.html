@@ -14,7 +14,7 @@
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsitk_signed_maurer_dist.inputs.jpg">xsitk_signed_maurer_dist: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>부호 있는 거리 맵(SimpleITK <code style="color:#22d3bf">SignedMaurerDistanceMap</code>)을 tanh로 [0,1]에 눌러 담은 것. 이진 영역 경계로부터의 거리(안쪽/바깥쪽 모두)를, 경계에 가까울수록 0.5에서 멀어지는 연속값 이미지로 나타낸다.</p>
+<p>부호 있는 거리 맵(SimpleITK <code style="color:#22d3bf">SignedMaurerDistanceMap</code>)을 tanh로 [0,1]에 눌러 담은 것. 이진 영역 경계로부터의 거리(안쪽/바깥쪽 모두)를, 경계에서 0.5이고 경계에서 멀수록 0.5에서 멀어지는 연속값 이미지로 나타낸다(안쪽은 더 어둡고 바깥쪽은 더 밝다).</p>
 <p><code style="color:#22d3bf">a</code>는 tanh의 스케일(<code style="color:#22d3bf">1.0+9.0*a</code>로 1~10. 클수록 전이가 완만하고 넓은 범위가 회색이 된다)을 바꾼다. <code style="color:#22d3bf">b</code>는 사용하지 않는다. 거리를 화소 좌표의 스케일로 해석한다는 점, 부호(안쪽/바깥쪽 중 어느 쪽이 양인가)는 SimpleITK의 기본 규약을 따른다는 점에 주의.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic 패밀리 가이드</a></p>

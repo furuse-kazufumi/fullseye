@@ -37,11 +37,13 @@ from typing import Any
 import numpy as np
 
 from json_safety import MAX_JSON_DEPTH, _json_depth as json_depth, reject_duplicate_keys
+import fullseye_time
+import fullseye_view_kinds
 from fssystem import MAX_PROGRAM_STAGES, get_system, pipeline_stage_limit_message
 
 from .catalog import Catalog, CatalogError, SOURCES
 from .diagnose import side_by_side, stats_of, verdict_of
-from .handles import HandleError, HandleStore, safe_exception_detail, value_nbytes
+from .handles import IMAGE_EXT, PREFIX, HandleError, HandleStore, safe_exception_detail, value_nbytes
 from fullseye.opsearch import TEMPLATE_REQUIRED_OPS
 
 #: Supported revisions live here so discovery, rejection, and legacy negotiation
@@ -171,13 +173,33 @@ _PLACE = {"type": "string", "maxLength": 80,
           "description": "窓の場所: left right top bottom top-left top-right bottom-left bottom-right center full、"
                          "または \"x,y,幅,高さ\"(画素、または画面の割合 0〜1)"}
 #: 計算と同じ呼び出しで見せる時の 3 つ(詳しい書き方は fullseye_show に)。
+_TIMING = {"type": "boolean", "description": "true: 計算の時間を段ごとに返す(初回は cold、次から warm)"}
 _SHOW_ARGS = {"show": _SHOW,
               "window": {"type": "string", "maxLength": 80, "description": "見せる窓の名前(fullseye_show と同じ)"},
-              "place": {"type": "string", "maxLength": 80, "description": "見せる窓の場所(left、right など)"}}
+              "place": {"type": "string", "maxLength": 80, "description": "見せる窓の場所(left、right など)"},
+              "lut": {"type": "string", "maxLength": 20,
+                      "description": "見せる絵に擬似カラーと色の帯を付ける(数値は変えない): viridis cividis inferno gray turbo coolwarm(0 が中央) twilight(角度) auto"},
+              "range": {"type": "string", "maxLength": 60, "description": "lut の両端の値 \"0,2.5\" か \"2%,98%\""}}
+#: 絵のほかに見せられる物(中身の書き方と検査は fullseye_view_text)。単位や限度は値の中に書くのが形で、値の横に書いても通る。
+_CONTENT = {
+    "text": {"type": "string",
+             "description": "文字を色つきで見せる。Markdown(# 見出し、**太字**、- 箇条書き、`コード`、| 表 |)、"
+                            "<span style=\"color:red\">色</span>、ANSI の色、ただの文"},
+    "table": {"description": "表を見せる。行 [{\"grain\": 1, \"area\": 812.4}, ...]、列 {\"grain\": [1, 2], \"area\": [812.4, 640]}、表のハンドル、"
+                             "CSV のファイル。単位と限度: {\"rows\": [...], \"units\": {\"area\": \"px\"}, \"limits\": {\"area\": [0, 800]}}"
+                             "(限度の外の行に NG の印が付く)"},
+    "number": {"description": "1 つか数個の値を大きな字で見せる。3.02、または {\"name\": \"Width\", \"value\": 3.02, \"unit\": \"mm\", "
+                              "\"limits\": [2.95, 3.05]}、またはその列"},
+    "graph": {"description": "グラフを見せる。[3, 5, 4]、{\"before\": [3, 5, 4], \"after\": [2, 2, 1]}、または {\"x\": [0, 1, 2], \"y\": [3, 5, 4], "
+                             "\"style\": \"line\", \"xlabel\": \"time [s]\"}。style は line、steps、bars、histogram、points"},
+    "append": {"type": "boolean", "description": "true = 窓の中身に足す(文字は末尾、表は行、線は点)。省くと入れ替え"},
+}
 _SCREEN = {"type": "integer", "minimum": 1, "description": "画面の番号(fullseye_windows の一覧に出る)"}
 _ZOOM = {"type": "string", "maxLength": 20, "description": "fit(全体)、1:1(実寸)、または倍率(4 など)"}
-_AT = {"oneOf": [{"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}, {"type": "string", "enum": ["here"]}],
-       "description": "窓の中央に置く画素 [x, y]、または \"here\"(人が印を付けた所)"}
+_AT = {"oneOf": [{"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 3}, {"type": "string", "enum": ["here"]}],
+       "description": "窓の中央に置く画素 [x, y](3-D は [x, y, z])、または \"here\"(人が印を付けた所)"}
+_VIEW = {"type": "string", "maxLength": 40,
+         "description": "3-D を見る向き: oblique front back left right top bottom、または \"30,20\"(30 度回して 20 度上から)"}
 _AREA = {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4,
          "description": "窓いっぱいに見せる範囲 [x, y, 幅, 高さ](画素)"}
 #: 段(stage)の引数の 1 行の説明(fullseye_pipeline と fullseye_validate_pipeline で同じ)。★2026-11-13(報告 7)
@@ -382,18 +404,25 @@ TOOLS: dict[str, dict] = {
     },
     "fullseye_show": {
         "description": (
-            "絵を人の画面の窓に表示する(show, display, view)。人に見えるのは、これか show=true で出した絵だけ。"
-            "handle(前の結果)か path(画像ファイル。読める場所は fullseye_load_image と同じ)のどちらかを渡す。"
-            "window を省くと同じ窓(main)の絵が入れ替わる。並べる時は window に名前、place に left や right を渡す。"
+            "絵(handle か path)、文字、表、数、グラフを人の画面の窓に表示する(show): "
+            "text=\"**5** NG\"、table=[{\"a\": 1}]、number=3.02、graph=[3, 5, 4]。"
+            "人に見えるのは、これか show=true で出した物だけ。1 回に 1 つ。"
+            "handle は前の結果(絵のほか、表・数・数の列でもよい)、path は画像か .csv、.md、.txt のファイル(読める場所は fullseye_load_image と同じ)。"
+            "window を省くと絵は main、ほかは text、table、number、graph という窓に出て、次に出した物と入れ替わる。"
+            "並べる時は window に名前、place に left や right を渡す。"
             "窓は会話が終わるまで残り、終わると自分で閉じる。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "handle": _HANDLE,
-                "path": {"type": "string", "maxLength": 1024, "description": "画像ファイル"},
+                "path": {"type": "string", "maxLength": 1024, "description": "画像ファイル(または .csv .md .txt)"},
+                **_CONTENT,
                 "window": _WINDOW, "place": _PLACE, "screen": _SCREEN,
                 "title": {"type": "string", "maxLength": 200, "description": "窓の題(省ける)"},
-                "zoom": _ZOOM, "at": _AT, "area": _AREA,
+                "zoom": _ZOOM, "at": _AT, "area": _AREA, "view": _VIEW,
+                "kind": {"type": "string", "maxLength": 20,
+                         "description": "値やファイルから分からない時の種類: 点群は points、高さは height、深度の絵は depth"},
+                "options": {"type": "object", "description": "その種類の設定。3-D: unit、up(z y x camera)、spacing \"x,y,z\"、exaggerate、origin(upper lower)。絵: lut \"turbo\"、range \"0,2.5\"、unit、steps。領域の表: labels [3,7]"},
             },
             "additionalProperties": False,
         },
@@ -404,20 +433,23 @@ TOOLS: dict[str, dict] = {
             "action を省くと一覧: 番号 W1 と名前、中身、場所と大きさ、倍率、人が印を付けた所(marked。人の「ここ」)、画面の大きさ。"
             "close は window の 1 枚、window=\"all\" で全部。tile は全部を横に並べる。front は隠れた窓を前に出す。save は窓の絵を path に書く。"
             "ピン留めした窓(pinned)は絵だけ替わり、動かず閉じない。外す・閉じるは人だけ。"
+            "do は窓の中の操作を what の文で行う(図・グラフ・レンズ・動画など、\"help\" で一覧)。"
             "pin、front の on(いつも手前)、copy(クリップボードへ)は人に頼まれた時だけ。新しい窓は fullseye_show が開く。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {"type": "string",
-                           "enum": ["list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close"]},
+                           "enum": ["list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close", "do"]},
                 "window": {"type": "string", "maxLength": 80,
                            "description": "番号(W2)、名前、題の一部、または all。窓が 1 枚だけなら省ける。"
                                           "rename で client とすると、この会話の名前(窓の題の先頭)を変える"},
-                "place": _PLACE, "screen": _SCREEN, "zoom": _ZOOM, "at": _AT, "area": _AREA,
+                "place": _PLACE, "screen": _SCREEN, "zoom": _ZOOM, "at": _AT, "area": _AREA, "view": _VIEW,
+                "pivot": {"type": "string", "maxLength": 60, "description": "3-D の回転の中心: view(見えている中央) object origin mark、または \"x,y,z\""},
                 "name": {"type": "string", "maxLength": 40, "description": "rename の新しい名前"},
-                "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png)"},
-                "what": {"type": "string", "enum": ["picture", "visible", "value"],
-                         "description": "copy の中身: 絵の全体、見えている所、印の画素の位置と値"},
+                "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png、表は .csv も、文字は .md .txt も)"},
+                "what": {"type": "string", "maxLength": 4000,
+                         "description": "do の命令(窓の中でマウスでできることを文で。例 \"find camera\"、\"where area > 200\"。\"help\" で一覧)。または copy の中身。絵: picture(全体)、visible(見えている所)、value(印の画素の位置と値)。"
+                                        "表: cells(Excel)、tsv、table(Word)、markdown、csv。文字: text(色つき)、plain。どれも picture か light(明るい色の絵)"},
                 "on": {"type": "boolean", "description": "front: true でいつも手前、false でやめる"},
             },
             "additionalProperties": False,
@@ -461,6 +493,7 @@ TOOLS: dict[str, dict] = {
                 "channel_mode": {"type":"string","enum":["split"], "description": (
                     "color ハンドルに灰色用の op を掛ける: 色ごとに別々に走らせる(画像は重ね、数は [R, G, B])")},
                 "vision": _VISION,
+                "timing": _TIMING,
                 **_SHOW_ARGS,
             },
             # ★2026-11-15(独立レビュー): 入力の無い台帳 op も handle を必須にしていて、docs/MCP.md の
@@ -516,9 +549,36 @@ TOOLS: dict[str, dict] = {
                     },
                     "description": "[{op, params?, inputs?}, …]。入力の無いopだけならhandle不要",
                 },
+                "timing": _TIMING,
                 **_SHOW_ARGS,
             },
             "required": ["stages"],
+            "additionalProperties": False,
+        },
+    },
+    "fullseye_run_tiled": {
+        "description": (
+            "メモリに載らない大きな画像ファイル(fullseye_load_image が断る物、約 100 メガ画素以上)に op を順に掛け、"
+            "分けて読み書きして新しいファイルに書く。答えは画像全体を処理したときと同じビット。入力は .tif/.tiff/.npy、"
+            "出力は .tif/.npy、ハンドルは使わない。できるのはフィルタ・形態学・エッジ・しきい値など。ほかの op は、"
+            "書く前に理由と代わりを添えて断る。普通の大きさの画像は fullseye_load_image と fullseye_pipeline で。"),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "maxLength": 1024},
+                "out": {"type": "string", "maxLength": 1024, "description": "新しいファイル(例: result.tif)"},
+                "stages": {"type": "array", "minItems": 1, "maxItems": MAX_PROGRAM_STAGES, "items": {
+                    "type": "object",
+                    "properties": {
+                        "op": {"type": "string", "maxLength": 120},
+                        "a": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+                        "b": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+                    },
+                    "required": ["op"], "additionalProperties": False}},
+                "channel_mode": {"type": "string", "enum": ["split"], "description": "カラー画像: 色ごとに別々に走らせる"},
+                "memory_mib": {"type": "integer", "minimum": 16, "maximum": 65536, "description": "使うメモリの上限(MiB、既定 256)"},
+            },
+            "required": ["path", "out", "stages"],
             "additionalProperties": False,
         },
     },
@@ -1395,11 +1455,34 @@ def _everyday_first(r: dict) -> None:
 
 def _help_text(h: dict) -> str:
     if not h["found"]:
-        return "%s: %s。近い名前: %s" % (h["name"], h["reason"], h["nearest"])
+        if h.get("variants"):                      # the name exists, only the type is open: name the types
+            return "%s: %s。版: %s" % (h["name"], h["reason"], ", ".join(
+                "%s → %s" % (v["in_sort"], v["out_sort"]) for v in h["variants"]))
+        return "%s: %s。近い名前: %s" % (h["name"], h["reason"], h.get("nearest") or [])
     head = "# %s  [%s]  %s → %s\n(本文 %d 文字、%s、出典 %s。図 %d 枚は resource_link)\n\n" % (
         h["name"], "+".join(h["sources"]), h["in_sort"], h["out_sort"],
         h["body_chars"], h["body_format"] or "本文なし", h["body_source"] or "-", len(h["figures"]))
     return head + (h["body"] or "(この op にはノートも Studio ヘルプも無い)")
+
+
+def _help_of_every_variant(h: dict, cat, max_structured_bytes) -> dict:
+    """One name, several typed operators (``fill_holes``: region or depth): the help of each of them.
+
+    The tool takes only a name, so a refusal would leave the caller without a next step."""
+    pages = [cat.help(h["name"], in_sort=v["in_sort"], out_sort=v["out_sort"]) for v in h["variants"]]
+    pages = [p for p in pages if p["found"]]
+    if not pages:
+        return _tool_error(_help_text(h))
+    texts, seen = [], set()
+    for page in pages:
+        same = page["body_source"] is not None and page["body_source"] in seen
+        texts.append(_help_text(dict(page, body="(本文は上と同じ / same text as above)") if same else page))
+        seen.add(page["body_source"])
+    figures = {f["path"]: f for page in pages for f in page["figures"]}
+    structured = {"found": True, "name": h["name"],
+                  "variants": [{k: v for k, v in page.items() if k != "body"} for page in pages]}
+    return tool_result("%s: 型の違う op が %d 個ある。全部を示す。\n\n" % (h["name"], len(pages)) + "\n\n".join(texts), structured,
+                       links=[_figure_link(f) for f in figures.values()], max_structured_bytes=max_structured_bytes)
 
 
 def _public_source(source: str) -> str:
@@ -1520,6 +1603,8 @@ def _load_image(a: dict, store: HandleStore, course=None) -> dict:
     handle = _window_handle(a["path"], store, "color" if a.get("color") else "image")
     if handle != a["path"]:                                      # path="window:before": その窓の絵
         meta, arr = store.get(handle)
+        if meta["sort"] in ("signal", "matrix"):
+            raise ArgError("%s shows no picture. Its numbers have the handle %s (%s, %s)" % (a["path"], handle, meta["sort"], " x ".join(map(str, arr.shape))))
         result = _image_result(a, store, meta, arr, *_describe(meta, arr))
         view = arr
     else:
@@ -1533,7 +1618,8 @@ def _load_image(a: dict, store: HandleStore, course=None) -> dict:
                 raise
             raise ArgError("%s. This limit is for pictures to compute with: %s. To show the file to the person in full: "
                            "fullseye_show(path=...)" % (exc, "without color=true (grey) it needs a third of it" if a.get("color")
-                                                        or a.get("force_color") else "make the picture smaller first")) from None
+                                                        or a.get("force_color") else "make the picture smaller first, or run the operators on "
+                                                        "the file part by part with fullseye_run_tiled")) from None
         named = next((r["path"] for r in store.samples() if r["name"] == a["path"]), a["path"])
         if not a.get("color") and not a.get("force_color") and np.ndim(arr) == 2 and _colour_file(named, store):
             result["structuredContent"]["note"] = _GREY_NOTE
@@ -2921,6 +3007,15 @@ def _reemit_redacted_fallback_warnings(records, roots):
             pass
 
 
+def _timed_picture(a, store):
+    """The input of a tool call, for its size and type beside the time; ``None`` when it has none."""
+    try:
+        value = store.get(a["handle"])[1]
+    except (KeyError, HandleError):
+        return None
+    return value if hasattr(value, "shape") else None
+
+
 def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, roots=(), channel_mode=None):
     """1 op を走らせる。strict で失敗したら (None, degraded, err)。"""
     import backend_safe
@@ -2945,8 +3040,9 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
                     original_showwarning(message, category, filename, lineno, file, line)
 
             warnings.showwarning = capture_warning
-            out = fullseye.apply(arr, op.name, ka, kb, device=device,
-                                on_error=("fallback" if allow else "raise"), channel_mode=channel_mode)
+            with fullseye_time.step(op.name):
+                out = fullseye.apply(arr, op.name, ka, kb, device=device,
+                                     on_error=("fallback" if allow else "raise"), channel_mode=channel_mode)
     except Exception as exc:                                    # noqa: BLE001
         _reemit_redacted_fallback_warnings(warning_records, roots)
         degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
@@ -3363,8 +3459,9 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
         text = _stage_text(rec) + "\n(allow_degraded=true で fail-soft を許せるが、劣化は degraded に載る)"
         return _tool_error(text, rec, max_structured_bytes=max_structured_bytes)
     if course is not None:
-        course.add(arr, "input", source=meta["handle"], labels=meta["sort"] in _LABEL_SORTS)
-        course.add(out, _step_label(op.name, ka, kb, named), source=rec["handle"], labels=rec["out_sort"] in _LABEL_SORTS)
+        course.add(arr, "input", source=meta["handle"], labels=meta["sort"] in _LABEL_SORTS, sort=meta["sort"])
+        course.add(out, _step_label(op.name, ka, kb, named), source=rec["handle"], labels=rec["out_sort"] in _LABEL_SORTS,
+                   sort=rec["out_sort"])
     if named:
         rec["named_params"] = named
     import fullseye
@@ -3535,7 +3632,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
     values={ref:store.get(handle) for ref,handle in bindings.items()}; records=[]; failed=set(); links=[]
     if course is not None and a.get("handle"):
         start_meta, start_value = store.get(a["handle"])
-        course.add(start_value, "input", source=start_meta["handle"], labels=start_meta["sort"] in _LABEL_SORTS)
+        course.add(start_value, "input", source=start_meta["handle"], labels=start_meta["sort"] in _LABEL_SORTS, sort=start_meta["sort"])
     narrow_wedges = []
     intermediate_bytes=0
     intermediate_limit=int(get_system("mcp_pipeline_max_intermediate_bytes"))
@@ -3611,7 +3708,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                         elif dsort in _LABEL_SORTS:
                             item = _integral_labels(item)
                         data_args.append(item)
-                out, isolated_info = _run_isolated_stage(edge, data_args, call_params)
+                with fullseye_time.step(edge["op"]):
+                    out, isolated_info = _run_isolated_stage(edge, data_args, call_params)
                 if edge["output"] in _SEQUENCE_SORTS:
                     out = _stack_sequence(out, edge["op"])
             elif executor["kind"]=="identity":                      # show_image: the picture goes on unchanged
@@ -3648,10 +3746,11 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                                           "device":stage_decision["device"] if stage_device == "cuda" else "cpu",
                                           "path":stage_decision.get("path") if stage_device == "cuda" else "cpu",
                                           "reason":stage_decision.get("reason")})
-                    out=fullseye.apply(incoming, executor["alias"], float(normalized_spec["a"]),
-                                       float(normalized_spec["b"]),
-                                       device=(stage_device if len(args) == 1 else "cpu"),
-                                       on_error="raise", template=stage_template)
+                    with fullseye_time.step(edge["op"]):
+                        out=fullseye.apply(incoming, executor["alias"], float(normalized_spec["a"]),
+                                           float(normalized_spec["b"]),
+                                           device=(stage_device if len(args) == 1 else "cpu"),
+                                           on_error="raise", template=stage_template)
                     if gpu_effective and stage_device == "cuda" and parity_check and len(args) == 1 \
                             and isinstance(out, np.ndarray):
                         cpu=fullseye.apply(incoming,executor["alias"],float(normalized_spec["a"]),
@@ -3663,7 +3762,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             else:
                 fn=getattr(importlib.import_module(executor["module"]),executor["callable"])
                 args=_python_stage_inputs(args, normalized_spec.get("in_sorts") or edge["inputs"], edge["op"])
-                out=fn(*args,**params)
+                with fullseye_time.step(edge["op"]):
+                    out=fn(*args,**params)
         except Exception as exc:  # noqa: BLE001
             failed.add("stage:%d"%i)
             reason = "execution_failed"
@@ -3793,7 +3893,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         records.append(rec)
         if course is not None and edge["executor"]["kind"] != "identity":
             course.add(out, _step_label(edge["op"], rec["a"], rec["b"], rec.get("named_params") or params),
-                       source=handle, labels=out_sort in _LABEL_SORTS)
+                       source=handle, labels=out_sort in _LABEL_SORTS, sort=out_sort)
         release(refs + param_refs)
         if remaining[ref] <= 0:
             values.pop(ref,None)
@@ -4061,7 +4161,8 @@ _PICTURE_SORTS = frozenset({"image", "image2d", "color", "rgb", "rgbimage", "rgb
 INSTRUCTIONS = (
     "Search the Fullseye catalog before selecting and calling image operators. "
     "The person sees only what you show: pass show=true to fullseye_load_image, fullseye_apply or fullseye_pipeline, or call "
-    "fullseye_show(handle). fullseye_windows lists, arranges, saves and closes the windows. For an image file that you have "
+    "fullseye_show(handle=...), fullseye_show(text=...), (table=...), (number=...) or (graph=...). "
+    "fullseye_windows lists, arranges, saves and closes the windows. For an image file that you have "
     "written yourself, also with cv2 or matplotlib, run in the shell: fullseye show out.png")
 _MYSELF: dict | None = None
 _READY = False
@@ -4114,8 +4215,16 @@ def _plain_view_args(name: str, args: Any) -> Any:
     if name not in _SHOWING_TOOLS | _WINDOW_TOOLS or not isinstance(args, dict):
         return args
     import fullseye_view
-    keys = {"show", "window", "place", "screen", "zoom", "at", "area", "title", "name", "what", "action"}
+    keys = {"show", "window", "place", "screen", "zoom", "at", "area", "title", "name", "what", "action", "view", "kind", "options", *_CONTENT}
     a = {k: v for k, v in args.items() if v is not None or k not in keys}
+    if name == "fullseye_show":
+        import fullseye_view_text
+        try:
+            a = fullseye_view_text.fold(a)                       # units=... の横書きも通す
+        except ValueError as exc:
+            raise ArgError(str(exc)) from None
+        if isinstance(a.get("append"), str):
+            a["append"] = a["append"].strip().lower() in ("true", "yes", "1", "on")
     if isinstance(a.get("show"), str):
         word = a["show"].strip().lower()
         a["show"] = {"true": True, "yes": True, "on": True, "1": True, "result": True, "": False, "false": False, "no": False,
@@ -4123,9 +4232,16 @@ def _plain_view_args(name: str, args: Any) -> Any:
         if a["show"] not in (True, False, "steps"):
             raise ArgError('arguments.show is true (the result) or "steps" (every step in the same window), not %s'
                            % _json_value(args["show"]))
+    if name == "fullseye_show":                                 # 設定を options の外に書いても通す
+        known = {"labels"}.union(*(fullseye_view_kinds.options_of(k) for k in fullseye_view_kinds.KINDS))      # labels: [3, 7]
+        beside = {k: a.pop(k) for k in list(a) if k in known and k not in TOOLS[name]["inputSchema"]["properties"]}
+        if beside and isinstance(a.get("options", {}), dict):
+            a["options"] = {**beside, **a.get("options", {})}
     for key in ("window", "zoom"):
         if isinstance(a.get(key), (int, float)) and not isinstance(a[key], bool):
             a[key] = "%g" % a[key]
+    if isinstance(a.get("view"), list) and all(isinstance(v, (int, float)) for v in a["view"]):    # [30, 20] と書かれても "30,20" と同じ
+        a["view"] = ",".join("%.10g" % v for v in a["view"])
     place = a.get("place")
     if isinstance(place, dict):
         place = [place.get(k, "?") for k in ("x", "y", "width", "height")]
@@ -4162,13 +4278,14 @@ def _course(a: dict):
     """見せることを頼まれた呼び出しの :class:`fullseye_view.Steps`。頼まれていなければ None(窓の名前か場所を書いたら、頼まれている)。
 
     段 ``show_image`` を持つ pipeline は、その段の絵だけを見せる(``show`` も書けば結果も)。"""
-    asked = bool(a.get("show") or a.get("show") is None and (a.get("window") or a.get("place")))
+    asked = bool(a.get("show") or a.get("show") is None and (a.get("window") or a.get("place") or a.get("lut") or a.get("range")))
     inside = any(isinstance(s, dict) and s.get("op") == "show_image" for s in a.get("stages") or ()) and not a.get("dry_run")
     if not (asked or inside):
         return None
     import fullseye_view
     _check_view_words(a)
-    course = fullseye_view.Steps(a.get("show") or True, window=a.get("window"), place=a.get("place"), server=_myself())
+    course = fullseye_view.Steps(a.get("show") or True, window=a.get("window"), place=a.get("place"), server=_myself(),
+                                 colours={"lut": a.get("lut"), "range": a.get("range")})
     course.asked = asked
     return course
 
@@ -4252,7 +4369,7 @@ def _tell_unseen(result: dict, store: HandleStore) -> dict:
     handle = structured.get("handle") if isinstance(structured, dict) and not result.get("isError") else None
     if isinstance(handle, str) and handle in store._meta:
         import fullseye_view
-        if not fullseye_view.why_not() and fullseye_view.picture_rank(store._arr[handle]) == 2:
+        if not fullseye_view.why_not() and fullseye_view.picture_rank(store._arr[handle], store._meta[handle].get("sort")) == 2:
             result["content"][0]["text"] += ("\n人にはまだ見えていない / the person does not see it yet: "
                                              "fullseye_show(handle=\"%s\") or show=true" % handle)
     return result
@@ -4284,6 +4401,13 @@ def _window_handle(value, store: HandleStore, want: str | None = None, said: lis
             return store.put(value, sort=want, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
     except (ValueError, fullseye_view.ViewError) as exc:
         raise ArgError(str(exc)) from None
+    if facts.get("sort"):                                        # 3-D: 点群、メッシュ(頂点と面)、高さ
+        array = array[:2] if facts["sort"] == "mesh" else array[0] if isinstance(array, tuple) else array
+        return store.put(array, sort=facts["sort"], provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
+    if facts.get("kind") in ("text", "table", "number", "graph"):   # the numbers of a table or a graph are no picture
+        return store.put(array, sort="signal" if array.ndim == 1 else "matrix", provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
+    if array.ndim < 2:
+        raise ArgError("the window %s shows a %s, which holds no picture" % (facts["window"], facts.get("kind")))
     sort = ("labels" if facts.get("labels") else "region" if array.dtype.kind == "b" else "image" if array.ndim == 2
             else {3: "color", 4: "rgba"}.get(array.shape[2], "any"))
     return store.put(array, sort=sort, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
@@ -4329,10 +4453,30 @@ def _windows_as_handles(a: dict, store: HandleStore, name: str = "") -> tuple[di
     return a, list(dict.fromkeys(said))
 
 
-def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
-    """fullseye_show: ハンドルの絵か画像ファイルを窓に出す。"""
+def _load_3d(path: str, store: HandleStore, more: dict):
+    """3-D のファイル(読める場所は絵と同じ)を窓に出す物と、続きの処理に使えるハンドルにする。"""
     import fullseye_view
+    import fullseye_view3d
+    real = store._check_path(path, fullseye_view3d.FILES)
+    try:
+        item = fullseye_view.pack(real, **more)
+    except (TypeError, ValueError, OSError) as exc:
+        raise ArgError(str(exc).replace(real, store.display_path(real))) from None
+    value, what = fullseye_view3d.unpack(item), item["meta"]["what"]
+    value = value[:2] if what == "mesh" else value[0] if isinstance(value, tuple) else value
+    return item, store.put(value, sort={"height": "depth"}.get(what, what), provenance=[{"load": store.display_path(real)}])
+
+
+def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
+    """fullseye_show: ハンドル、ファイル、または文字・表・数・グラフを窓に出す。中身の種類は fullseye_view_kinds の表にある物の全部。"""
+    import fullseye_view
+    import fullseye_view3d
+    import fullseye_view_text
     from .handles import PREFIX
+    if any(a.get(k) is not None for k in fullseye_view_text.KINDS):
+        if a.get("handle") is not None or a.get("path") is not None:
+            raise ArgError("fullseye_show shows one thing in one call: call it once for each, they get windows of their own")
+        return _show_content(a, store, max_structured_bytes)
     handle, path = a.get("handle"), a.get("path")
     if path is None and handle is not None and not handle.startswith(PREFIX):
         handle, path = None, handle                             # 小さい模型は handle と path を取り違える
@@ -4342,26 +4486,67 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
             handle, path = path, None
     if (handle is None) == (path is None):
         last = next(reversed(store._meta), None)
-        raise ArgError("fullseye_show needs %s: handle (a result) or path (an image file)%s" % (
+        raise ArgError("fullseye_show needs %s: handle (a result) or path (an image file), or text, table, number or graph%s" % (
             "one of the two" if handle is None else "only one of the two", ". The last result is %s" % last if last else ""))
     _check_view_words(a, computes=False)
-    note = ""
+    ending = os.path.splitext(path)[1].lower() if path is not None else ""
+    if ending in fullseye_view_text.TABLE_FILES + fullseye_view_text.TEXT_FILES and a.get("kind") in (None, "table", "text"):
+        return _show_content(dict(a, path=None, **{"table" if ending in fullseye_view_text.TABLE_FILES else "text": path}), store, max_structured_bytes)
+    note, more = "", _kind_options(a, store)
     if path is not None:
-        return _show_file(a, path, store, max_structured_bytes)
+        if path.lower().endswith(fullseye_view3d.FILES):
+            value, meta = _load_3d(path, store, more)
+            more = {}
+        elif more or ending not in IMAGE_EXT and any(ending in fullseye_view_kinds.files_of(k) for k in fullseye_view.KINDS):
+            return _show_kind_file(a, path, more, store, max_structured_bytes)
+        else:
+            return _show_file(a, path, store, max_structured_bytes)
     else:
         meta, value = store.get(handle)
-        rank = fullseye_view.picture_rank(value)
+        rank = 2 if more.get("kind") else fullseye_view.picture_rank(value, meta["sort"])
         if not rank or rank == 1 and meta["sort"] not in _PICTURE_SORTS:
+            kind = fullseye_view_text.of_result(value, meta["sort"])   # 表、数、数の列、文字
+            if kind is not None:
+                return _show_content(dict(a, handle=None, title=a.get("title") or _provenance_label(meta), **{kind: meta["handle"]}), store, max_structured_bytes)
             raise ArgError("%s holds no picture (sort=%s%s): show the picture that it was computed from" % (
                 meta["handle"], meta["sort"], ", shape=%s" % (meta["shape"],) if meta.get("shape") else ""))
+    chosen = more.pop("labels", None)                           # 番号を言われたら、その領域だけの表
     try:
         answer = fullseye_view.show(
-            value, title=a.get("title") or None, label=_provenance_label(meta), labels=meta["sort"] in _LABEL_SORTS,
+            value, title=a.get("title") or None, label=_provenance_label(meta), labels=meta["sort"] in _LABEL_SORTS if chosen is None else chosen, sort=meta["sort"],
             source=meta["handle"], file=_provenance_file(meta), server=_myself(),
-            **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area")})
-    except (TypeError, ValueError) as exc:
+            **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area")}, **more)
+    except (OSError, TypeError, ValueError) as exc:
         raise ArgError(str(exc)) from None
     return _show_result(answer, meta, note, store, max_structured_bytes)
+
+
+def _kind_options(a: dict, store: HandleStore) -> dict:
+    """``kind`` と ``options``: 窓の種類とその設定。ハンドルは値に、ファイル名は開いてよい場所か確かめてから渡す。"""
+    more = {**(a.get("options") or {}), **{k: a[k] for k in ("kind", "view") if a.get(k) is not None}}
+    for key, value in more.items():
+        if isinstance(value, str) and value.startswith(PREFIX):
+            more[key] = store.get(value)[1]
+        elif key in fullseye_view_kinds.FILE_OPTIONS and isinstance(value, str):
+            more[key] = store._check_path(value)
+        elif key in fullseye_view_kinds.FILE_OPTIONS and isinstance(value, list):
+            more[key] = [store.get(v)[1] if isinstance(v, str) and v.startswith(PREFIX) else store._check_path(v) if isinstance(v, str) else v
+                         for v in value]
+    return more
+
+
+def _show_kind_file(a: dict, path: str, more: dict, store: HandleStore, max_structured_bytes: int | None) -> dict:
+    """ファイルを、名前か設定で決まる種類の窓に出す(深度の絵、図、レンズ、動画など)。計算用のハンドルは作らない。"""
+    import fullseye_view
+    path = next((r["path"] for r in store.samples() if r["name"] == path), path)
+    real = store._check_path(path, tuple(e for k in fullseye_view.KINDS for e in fullseye_view_kinds.files_of(k)) + IMAGE_EXT)
+    try:
+        answer = fullseye_view.show(real, title=a.get("title") or None, server=_myself(),
+                                    **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area")}, **more)
+    except (OSError, TypeError, ValueError) as exc:
+        raise ArgError(str(exc).replace(real, store.display_path(real))) from None
+    answer.update(_shown_facts(answer, store))
+    return tool_result(str(answer), dict(answer), max_structured_bytes=max_structured_bytes)
 
 
 def _show_file(a: dict, path: str, store: HandleStore, max_structured_bytes: int | None) -> dict:
@@ -4408,7 +4593,44 @@ def _show_result(answer, meta: dict | None, note: str, store: HandleStore, max_s
     return tool_result(text, structured, max_structured_bytes=max_structured_bytes)
 
 
-def _save_path(path: str | None, store: HandleStore) -> str:
+def _run_tiled(a: dict, store: HandleStore) -> dict:
+    """fullseye_run_tiled: a file in, a file out, never the whole picture in memory."""
+    import fullseye
+    source = store._check_path(a["path"], _TILED_EXT)
+    out = _save_path(a["out"], store, _TILED_EXT)
+    stages = [(s["op"], s.get("a", 0.5), s.get("b", 0.5)) for s in a["stages"]]
+    try:
+        fullseye.run_tiled(source, stages, out=out, channel_mode=a.get("channel_mode"),
+                           memory_limit=a.get("memory_mib", 256) * 2 ** 20)
+    except (ValueError, TypeError, KeyError, RuntimeError, OSError) as exc:
+        return _tool_error("not done, nothing was written: %s" % store.safe_exception_detail(exc))
+    store.saved.add(os.path.normcase(out))
+    shown = store.display_path(out)
+    return tool_result("wrote %s: %s" % (shown, " -> ".join(s[0] for s in stages)),
+                       {"out": shown, "bytes": os.path.getsize(out), "stages": [list(s) for s in stages]})
+
+
+#: Files that ``fullseye_run_tiled`` can read and write in parts.
+_TILED_EXT = (".tif", ".tiff", ".npy")
+
+
+def _show_content(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
+    """fullseye_show の文字・表・数・グラフ: 値そのもの、ハンドル、開いてあるフォルダのファイルのどれでもよい。"""
+    import fullseye_view
+    import fullseye_view_text as content
+    _check_view_words(a)
+    try:
+        kind, value, options = content.from_call(
+            a, handle=lambda h: store.get(h)[1], path=lambda p: store._check_path(p, (*content.TABLE_FILES, *content.TEXT_FILES, ".json")))
+        answer = fullseye_view.show(title=a.get("title") or None, append=bool(a.get("append")), server=_myself(), **{kind: value}, **options,
+                                    **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at")})
+    except (OSError, TypeError, ValueError) as exc:
+        raise ArgError(str(exc)) from None
+    answer.update(_shown_facts(answer, store))
+    return tool_result(str(answer), dict(answer), max_structured_bytes=max_structured_bytes)
+
+
+def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None) -> str:
     """fullseye_windows(action="save") の書き先: 人が開けたフォルダの中だけ。この会話が書いた物でないファイルは上書きしない。"""
     from .handles import IMAGE_EXT, SAMPLE_DIR
     if not path or not path.strip():
@@ -4423,8 +4645,16 @@ def _save_path(path: str | None, store: HandleStore) -> str:
         raise ArgError("this is no file name for saving: %s" % _json_value(path)) from None
     if not any(os.path.normcase(real).startswith(os.path.normcase(r).rstrip("\\/") + os.sep) for r in roots):
         raise ArgError("saving is possible only inside the folders in FULLSEYE_MCP_ROOT; a name such as result.png goes there")
-    if os.path.splitext(real)[1].lower() not in (*IMAGE_EXT, ".ini"):
-        raise ArgError("the file name ends in %s (a picture) or .ini (the list of the windows), not %s"
+    if "%" in os.path.basename(real):                            # name_%04d.png would write files that nobody has checked
+        raise ArgError("a file name without %% is needed here, not %s" % _json_value(os.path.basename(real)))
+    # 表と文字、図とグラフ、レンズ、動画の窓、窓の一覧。合わない組み合わせは窓が断る
+    endings = (*IMAGE_EXT, ".csv", ".tsv", ".md", ".txt", ".ini", ".svg", ".pdf", ".json", ".zmx", ".gif", ".mp4", ".avi")
+    if kinds is not None:
+        if os.path.splitext(real)[1].lower() not in kinds:
+            raise ArgError("the file name ends in %s, not %s" % (" ".join(kinds), _json_value(os.path.basename(real))))
+    elif os.path.splitext(real)[1].lower() not in endings:
+        raise ArgError("the file name ends in %s (a picture), .csv .tsv .md (a table), .md .txt (a text), .svg .pdf .json (a drawing), .zmx (a lens), .gif .mp4 .avi "
+                       "(a film) or .ini (the list of the windows), not %s"
                        % (" ".join(IMAGE_EXT), _json_value(os.path.basename(real))))
     if os.path.lexists(real) and os.path.normcase(real) not in store.saved:
         stem, ext = os.path.splitext(real)
@@ -4437,7 +4667,7 @@ def _save_path(path: str | None, store: HandleStore) -> str:
 def _windows(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
     """fullseye_windows: 窓の一覧、場所、整列、倍率、保存、名前、閉じる。"""
     import fullseye_view
-    options = {k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area", "name", "what", "on")}
+    options = {k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area", "view", "pivot", "name", "what", "on")}
     real = _save_path(a.get("path"), store) if a.get("action") == "save" else None
     try:
         answer = fullseye_view.windows(a.get("action"), path=real, server=_myself(), **options)
@@ -4581,10 +4811,10 @@ def _profile_tool_names(profile: str) -> set[str]:
 # 2026-11-13: op_cards の budget_tokens を schema に足した(ハンドラは読むのに渡せなかった)分も同じ扱い。
 # 2026-12-25: 窓の 2 道具を足した。読み込みと pipeline では show だけを見せ、窓の名前と場所は fullseye_show に書かせる。
 MINIMAL_HIDDEN_ARGS: dict[str, tuple[str, ...]] = {
-    "fullseye_pipeline": ("device", "parity_check", "dry_run", "assume_cuda", "window", "place"),
-    "fullseye_load_image": ("window", "place"),
-    "fullseye_show": ("screen", "title", "at", "area"),
-    "fullseye_windows": ("screen", "at", "area", "what"),
+    "fullseye_pipeline": ("device", "parity_check", "dry_run", "assume_cuda", "window", "place", "timing", "lut", "range"),
+    "fullseye_load_image": ("window", "place", "lut", "range"),
+    "fullseye_show": ("screen", "title", "at", "area", "append", "options", "view", "zoom"),
+    "fullseye_windows": ("screen", "at", "area", "view", "pivot", "on"),
     "fullseye_find_ops": ("lang", "executable_only"),
     "fullseye_op_cards": ("budget_tokens",)}
 
@@ -5313,7 +5543,7 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             runnable.add((edge["op"], "×".join(inputs), output))
             if edge["op"] not in overloaded:
                 runnable.add(edge["op"])
-        runnable.update(("show_image", "windows", "read_image", "write_image"))     # answered by tools of this server, see next_call
+        runnable.update(("show_image", "show", "windows", "read_image", "write_image"))     # answered by tools of this server, see next_call
 
         def row_runnable(row):
             return row["name"] in runnable or (row["name"], row.get("in_sort"), row.get("out_sort")) in runnable
@@ -5516,6 +5746,15 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                 else _tool_error(text, r))
     if name == "fullseye_op_help":
         h = cat.help(a["name"])
+        if not h["found"] and h.get("variants"):
+            return _help_of_every_variant(h, cat, max_structured_bytes)
+        if not h.get("body"):
+            from fullseye import taskwords
+            function = taskwords.function_row(a["name"], "en", "mcp") if not h.get("in_sort") else None
+            if function is not None:                       # exists, but is no operator: say how it is called, not an empty page
+                return tool_result("%s is a Python function, not an operator. %s\n%s" % (a["name"], function["summary"], function["next_call"]),
+                                   {"found": True, "name": a["name"], "kind": "function", "summary": function["summary"],
+                                    "next_call": function["next_call"]}, max_structured_bytes=max_structured_bytes)
         if not h["found"]:
             return _tool_error(_help_text(h))
         links = [_figure_link(f) for f in h["figures"]]
@@ -5552,10 +5791,11 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             course = _course(a)
             if name == "fullseye_load_image":
                 result = _load_image(a, store, course)
-            elif name == "fullseye_apply":
-                result = _apply(a, cat, store, max_structured_bytes=max_structured_bytes, course=course)
             else:
-                result = _pipeline(a, cat, store, max_structured_bytes=max_structured_bytes, course=course)
+                run = _apply if name == "fullseye_apply" else _pipeline
+                with fullseye_time.tool_call(a.pop("timing", False) is True) as call:       # measures nothing when it is not asked for
+                    result = call.attach(run(a, cat, store, max_structured_bytes=max_structured_bytes, course=course),
+                                         picture=_timed_picture(a, store), room=max_structured_bytes)
             result = _tell_unseen(result, store) if course is None else _with_shown(result, course, store)
             if said:
                 result["content"][0]["text"] += "\nNote: %s." % "; ".join(said)
@@ -5572,6 +5812,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             return _load_stack(a, store)
         if name == "fullseye_inspect":
             return _inspect(a, store, max_structured_bytes=max_structured_bytes)
+        if name == "fullseye_run_tiled":
+            return _run_tiled(a, store)
         if name == "fullseye_fix_text":
             return _tell_unseen(_fix_text(a, store), store)
         if name == "fullseye_import_json":

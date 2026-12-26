@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(500 例)
+### 2-D 图像/信号/几何(503 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -33,6 +33,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `precision_union_volume` — op:(没有 op 笔记链接到此例) `py -3.11 examples/precision_union_volume.py`
 - `quickstart` — op: `bilateral`, `blob_count`, `contours_to_region`, `edges_sub_pix`, `gaussian`, `median`, `otsu`, `remove_small`, `select_contours` `py -3.11 examples/quickstart.py`
 - `find_ops_by_meaning` — op: `cv_median`, `cv_nlmeans`, `edges_image`, `gray_opening_rect`, `hx_detect_edge_segments`, `median`, `median_image`, `otsu`, `ph_total_variation_flow`, `prewitt_mag`, `remove_noise_region`, `roberts`(另有 16 个) `py -3.11 examples/find_ops_by_meaning.py`
+- `click_select_region` — op: `angle_wrap`, `blob_features`, `blob_label`, `blob_select_at`, `blob_select_in`, `fill_holes`, `otsu`, `points_in_polygon`, `polygon_select_at`, `region_select_at` `py -3.11 examples/click_select_region.py`
 - `aoi_frontend_tour` — op: `flat_field_correct`, `register_image`, `tiled_map` `py -3.11 examples/aoi_frontend_tour.py`
 
 **fileio**
@@ -129,6 +130,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `image_morph` — op: `blend`, `morph`, `morph_sequence` `py -3.11 examples/image_morph.py`
 
 **math**
+- `run_tiled_large_image` — op: `count_obj`, `otsu`, `tophat`, `watersheds` `py -3.11 examples/run_tiled_large_image.py`
 - `blas_thread_budget` — op: `dc_rpca_lowrank`, `median` `py -3.11 examples/blas_thread_budget.py`
 - `perf_pointcloud_descriptors` — op: `gaussian` `py -3.11 examples/perf_pointcloud_descriptors.py`
 - `perf_monogenic_metrics` — op: `monogenic_amplitude`, `monogenic_orientation`, `monogenic_phase`, `monogenic_signal` `py -3.11 examples/perf_monogenic_metrics.py`
@@ -435,6 +437,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 **shape_descriptors**
 - `contour_fourier` — op: `descriptor_distance`, `elliptic_fourier`, `fourier_smooth`, `reconstruct` `py -3.11 examples/contour_fourier.py`
 - `shape2d_morph_descriptor_tour` — op: `add_frame_corners`, `descriptor_distance`, `elliptic_fourier`, `from_xld`, `invariants`, `warp_piecewise_affine`, `warp_tps_image` `py -3.11 examples/shape2d_morph_descriptor_tour.py`
+- `shape_recognition_redraw` — op: `annotate_shapes`, `annotate_shapes_layout`, `detect_shapes`, `drawing_dxf`, `drawing_svg`, `dxf_entities`, `shapes_drawing`, `shapes_image`, `shapes_text` `py -3.11 examples/shape_recognition_redraw.py`
 - `poc_rotation_invariance_audit` — op: `annotate_outline`, `annotate_table`, `blob_features`, `blob_label`, `circularity`, `eccentricity`, `moments_region_2nd_invar`, `moments_region_central_invar`, `text_box` `py -3.11 examples/poc_rotation_invariance_audit.py`
 - `poc_real_texture_invariance` — op: `cooc_feature_matrix`, `sk_lbp` `py -3.11 examples/poc_real_texture_invariance.py`
 
@@ -828,6 +831,19 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `contour_epicycle_chain(spectrum, phase, order='frequency')` — 返回相位 ``t`` 处的**旋转摆链**(``pairs``)。
 - `contour_fourier_truncation_energy(spectrum, orders=None)` — 每个截断阶数的**预测**误差(``table``)—— Parseval 的精确式。
 
+### `shapefeat` — shapefeat —— 从图像读出形状(圆、矩形、长孔…)及其关系，整理成一张表。 / Read shapes and their relations into one table.
+
+- `detect_shapes(img, units_per_pixel=None, unit='mm', tol_px=0.5, min_size_px=10.0, min_contrast=0.1, sigma=None, max_shapes=200)` — 从图像中找出圆、椭圆、矩形、长孔、多边形、直线、圆弧，返回其尺寸与关系的表(shapetable)。
+- `shapes_relations(table, tol_px=0.5)` — 为形状表(shapetable)重新求出形状之间的关系并返回(相同尺寸、同心、等间距、平行、对称等)。
+
+### `shapedraw` — shapedraw —— 只凭形状表(shapetable)作图:图像、文字、带尺寸的标注、图纸。 / Draw from a shape table alone.
+
+- `shapes_image(table, style='fill', line_width=1.5)` — 由形状表把图重新画成图像(image2d)。不需要原图像。
+- `shapes_text(table, digits=2)` — 把形状表变成简短的文字(text)—— 每行一个形状，最后是关系。用于交给小型 LLM 的形式。
+- `annotate_shapes_layout(table, names=True, digits=None, font_size=12, font_path=None, margin=0)` — 由形状表**只决定**名称与尺寸的放置位置(table)。绘制由 :func:`annotate_shapes` 完成。
+- `annotate_shapes(img, table, names=True, digits=None, font_size=12, font_path=None, margin=0, outline=True, color='emphasis', dim_color='reference', scheme='okabe_ito')` — 在图像(image2d)上，把形状表的名称与尺寸画在互不重叠的位置。
+- `shapes_drawing(table, title=None, digits=None, align=True, hole_table=True, scale=None)` — 由形状表生成带尺寸的图纸(:mod:`optdraw` 的图 dict，table)。
+
 ### `imagedraw` — imagedraw —— 直接把标记/线/圆/轮廓画进图像数组的光栅绘制 op(numpy)。
 
 - `draw_line(img, p0, p1, color=<from style>, width=<from style>, style=None)` — 从 (x,y)=p0 到 p1 画粗细为 width 的直线。
@@ -855,9 +871,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 3877 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 964 · **3d** 380 · **fit** 4 · **math** 115 · **optics** 508 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 17 · **piv** 29 · **blob** 11 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 964 · **3d** 380 · **fit** 4 · **math** 119 · **optics** 508 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 24 · **piv** 29 · **blob** 15 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -1076,7 +1092,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `xsitk_minmax_curv_flow` `image → image` GPU: 无 — Min/Max曲率流平滑（SimpleITK ``MinMaxCurvatureFlow``）。在与xsitk_curvature_flow相同的曲率流基础上，加入基于邻域最小值/最大值的判断，在平滑的同时填补小孔和斑点噪声的变体。 · 示例: `gallery2d_color_artistic`, `genspark_external_review`
 - `xsitk_moments_thresh` `image → region` GPU: 无 — 矩保持法二值化（SimpleITK ``MomentsThreshold``，Tsai方法）。选取阈值使二值化后直方图的统计矩（均值、方差等）与原始直方图的统计矩一致。 · 示例: `gallery2d_color_artistic`, `threshold_family_agreement`
 - `xsitk_opening_by_recon` `image → image` GPU: 无 — 重建开运算（SimpleITK ``OpeningByReconstruction``）。与普通灰度开运算（腐蚀→膨胀）不同，腐蚀后的膨胀改用带掩码的重建来进行，因此能够只去除小的明亮突起，而不扭曲保留区域的轮廓。 · 示例: `gallery2d_color_artistic`
-- `xsitk_signed_maurer_dist` `region → image` GPU: 无 — 将符号距离图（SimpleITK ``SignedMaurerDistanceMap``）用tanh压缩到[0,1]所得的结果。将二值区域边界的距离（内侧、外侧皆含）表示为连续值图像，越靠近边界的位置越偏离0.5。 · 示例: `gallery2d_color_artistic`
+- `xsitk_signed_maurer_dist` `region → image` GPU: 无 — 将符号距离图（SimpleITK ``SignedMaurerDistanceMap``）用tanh压缩到[0,1]所得的结果。将二值区域边界的距离（内侧、外侧皆含）表示为连续值图像，边界处为0.5，离边界越远越偏离0.5（内侧更暗，外侧更亮）。 · 示例: `gallery2d_color_artistic`
 
 #### 2d / features (73)
 - `area_center` (halcon: `area_center`) `region → match` GPU: 仅在链中(lbl_area_center) — 以 3 分量向量 ``(面积 [像素数], 质心行 [px], 质心列 [px])`` 返回区域的面积与质心。与 HALCON 的 ``area_center``（Area and center of regions.）为相同的 3 个值、相同的单位。 · 示例: `example_inner_diameter_mm`, `gallery2d_features`
@@ -1094,7 +1110,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `convexity_xld` (halcon: `convexity_xld`) `contour → feature` GPU: 无 — 针对最大的轮廓，计算凸性 ``轮廓面积 / 凸包面积``（``cv2.convexHull`` + ``cv2.contourArea``）。没有 cv2 时以 ``MissingDependencyError`` 停止（2026-10-25 之前会始终返回 1.0 = 完全凸）。相当于 HALCON 的 ``convexity_xld``（Shape factor for the convexity of contours or polygons.）。 · 示例: `gallery2d_features`
 - `count_channels` (halcon: `count_channels`) `color → feature` GPU: 无 — 计算图像的通道数。相当于 HALCON 的 ``count_channels``（计算图像的通道数）。 · 示例: `gallery2d_features`
 - `count_contours` (halcon: `count_obj`) `contour → feature` GPU: 无 — 返回轮廓（对象）数量的特征量。相当于 HALCON 的 ``count_obj``（Number of objects in a tuple.）。 · 示例: `gallery2d_features`
-- `count_obj` (halcon: `count_obj`) `region → feature` GPU: 仅在链中(lbl_count_obj) — 统计连通成分的个数(``ndimage.label``,默认 8 连通)。采用与 HALCON 的 ``count_obj``/``connection`` 默认相同的 8 连通,因此对角相接的两个团块会被计为 1 个(若改为 4 连通会导致计数过多的例子——细胞计数实测为 342 个 vs 327 个,参见代码内注释)。相当于 HALCON 的 ``count_obj``(Number of objects in a tuple.)。 · 示例: `gallery2d_features`, `mcp_task_score`
+- `count_obj` (halcon: `count_obj`) `region → feature` GPU: 仅在链中(lbl_count_obj) — 统计连通成分的个数(``ndimage.label``,默认 8 连通)。采用与 HALCON 的 ``count_obj``/``connection`` 默认相同的 8 连通,因此对角相接的两个团块会被计为 1 个(若改为 4 连通会导致计数过多的例子——细胞计数实测为 342 个 vs 327 个,参见代码内注释)。相当于 HALCON 的 ``count_obj``(Number of objects in a tuple.)。 · 示例: `gallery2d_features`, `mcp_task_score`, `run_tiled_large_image`
 - `cv_cc_count` (halcon: `connection`) `region → feature` GPU: 仅在链中(lbl_cv_cc_count) — 连通分量数量计数（单一标量特征，OpenCV 实现）。统计二值区域中连通分量（前景团块）的个数 —— 会先减去背景标签所占的 1，再返回结果。 · 示例: `gallery2d_features`, `genspark_external_review`
 - `cv_good_features` `image → feature` GPU: 无 — 基于 Shi-Tomasi 方法的高品质角点检测（单一标量特征，OpenCV 实现）。以与 cv_min_eigen 相同的最小特征值标准评估角点程度，并以非极大值抑制与最小距离过滤筛选出排名靠前的角点 —— 这里只返回检测到的数量（若为 0 个则返回 0）。 · 示例: `gallery2d_features`
 - `cv_hough_circles` (halcon: `hough_circles`) `image → feature` GPU: 无 — 基于霍夫变换的圆检测（单一标量特征，OpenCV 实现）。使用依赖边缘梯度信息的 HOUGH_GRADIENT 方法，以投票方式检测圆心与半径 —— 这里只返回检测到的圆的数量（若为 0 个则返回 0）。 · 示例: `gallery2d_features`
@@ -1110,7 +1126,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `estimate_noise` (halcon: `estimate_noise`) `image → feature` GPU: 无 — 稳健地估计加性噪声的标准差 σ（``_noise_sigma``：把拉普拉斯响应的 MAD 换算为正态分布等效尺度，再除以 5 点拉普拉斯核的噪声增益 ``sqrt(20)``）。设计上对边缘产生的离群值不敏感，只拾取平坦区域的噪声（2026-09-02 已修复旧实现中“σ 没有单位、在 σ≈0.08 以上会饱和到 1.0”的缺陷，详见 ``_noise_sigma`` 的 docstring）。相当于 HALCON 的 ``estimate_noise``（Estimate the image noise from a single image.）。 · 示例: `gallery2d_features`, `poc_weld_radiograph_porosity`
 - `euler_number` (halcon: `euler_number`) `region → feature` GPU: 无 — 欧拉数(``skimage.measure.euler_number``,是连通成分数减去孔洞数得到的拓扑不变量)。数值越小(越接近负值)表示孔洞越多。相当于 HALCON 的 ``euler_number``(Calculate the Euler number.)。 · 示例: `gallery2d_features`
 - `fractal_dimension` `image → feature` GPU: 无 — 测量纹理复杂度的 Minkowski-Bouligand(盒计数)分形维数。 · 示例: `gallery2d_features`, `poc_endless_zoom_and_turning_solids`, `poc_theorems_as_pictures`
-- `get_region_thickness` (halcon: `get_region_thickness`) `region → feature` GPU: 无 — 区域粗细 [px] 的近似值 ``2 × 最大内切圆半径``（``distance_transform_edt`` 最大值的 2 倍）。图像外视为背景（接触边缘的区域也与扩大图像时的粗细相同。全满的 60x80 为 60）。 · 示例: `gallery2d_features`, `poc_bone_trabecular_thickness`
+- `get_region_thickness` (halcon: `get_region_thickness`) `region → feature` GPU: 无 — 区域粗细 [px] 的近似值 ``2 × 最大内切圆半径``（把区域在横竖方向各放大 2 倍后 ``distance_transform_edt`` 的最大值）。与坐标轴平行的条带，结果等于宽度的像素数（奇数偶数都一样）。图像外视为背景（接触边缘的区域也与扩大图像时的粗细相同。全满的 60x80 为 60）。 · 示例: `gallery2d_features`, `poc_bone_trabecular_thickness`
 - `gray_histo_abs` (halcon: `gray_histo_abs`) `image → feature` GPU: 无 — 返回图像灰度的标准差(``x.std()``)。HALCON 的 ``gray_histo_abs``(Calculate the gray value distribution.)本来是返回整个直方图(各灰度级的柱状计数)的算子,但这个代替实现并非直方图本身,而是概括为表示分布离散程度的标准差这一个标量(近似——这是因为该流水线中 ``feature`` 排序必须是单一标量这一契约上的限制)。 · 示例: `gallery2d_features`
 - `height_width_ratio` (halcon: `height_width_ratio`) `region → feature` GPU: 仅在链中(lbl_height_width_ratio) — 轴平行外接矩形的纵横比 ``高 / 宽``。没有上限,纵长的区域会超过 1(160x4 为 40.0)。它与 HALCON 的 ``height_width_ratio``(Compute the width, height, and aspect ratio of the surrounding rectangle parallel to the coordinate axes.)所返回的三个值中的 **Ratio 是同一个量**(Height 与 Width 是像素长度,未返回 —— 见 docs/KNOWN_ISSUES.md §51)。 · 示例: `gallery2d_features`
 - `hough_circle_trans` (halcon: `hough_circle_trans`) `image → image` GPU: 无 — 用于圆检测的 Hough 变换。对边缘掩膜使用半径 4〜19（步长 3）的一组圆模板计算 ``skimage.transform.hough_circle``，并把所有半径中的最大响应归一化到 [0,1] 后返回。相当于 HALCON 的 ``hough_circle_trans``（Return the Hough-Transform for circles with a given radius.）（HALCON 会明确指定半径，此处则用固定范围做穷举的近似）。 · 示例: `gallery2d_features`, `poc_real_coin_metrology`
@@ -1189,9 +1205,9 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `it_crop_rectangle1` (halcon: `crop_rectangle1`) `image → image` GPU: 有(it_crop_rectangle1) — crop_rectangle1:截取覆盖行/列范围 [a .. 1-a] 的居中矩形,再重新采样回 HxW。a=0 时(近似)恒等;a 越大放大程度越高。``b`` 被忽略。 · 示例: `gallery2d_geometry`
 - `mirror_image` (halcon: `mirror_image`) `image → image` GPU: 无 — 依``a``的值切换3种镜像方式(``a<0.34``:上下翻转、``a<0.67``:左右翻转、其余:转置)。请注意这是离散的模式选择,而非连续的镜像变换。相当于HALCON的``mirror_image``(Mirror an image.)(HALCON以明确的模式参数选择上下/左右/对角,此处则是以``a``的值域伪选择的近似)。 · 示例: `gallery2d_geometry`
 - `mirror_region` (halcon: `mirror_region`) `region → region` GPU: 无 — 翻转（镜像）区域。根据 a 的值切换轴：a<0.34 时上下翻转（``flipud``），0.34≤a<0.67 时左右翻转（``fliplr``），其他情况下转置（对角线翻转，``x.T``）。b 未使用。由于翻转不改变数值，``_rebinarise`` 实际上什么都不做。 · 示例: `gallery2d_geometry`
-- `polar_trans_image` (halcon: `polar_trans_image`) `image → image` GPU: 无 — 直角坐标→极坐标变换(``cv2.warpPolar``)。以图像中心为极点、``min(H,W)/2``为最大半径,将环状内容转换为横向展开图。未映射的像素以0填补(先将``dst``清零,再读取cv2的返回值——若直接读取``dst``缓冲区本身有时会是空的,这一实作上的注意事项在代码注释中有详细说明)。相当于HALCON的``polar_trans_image``(Transform an image to polar coordinates)。 · 示例: `gallery2d_geometry`, `poc_allsky_cloud_cover`, `poc_gear_tooth_metrology`
-- `polar_trans_image_ext` (halcon: `polar_trans_image_ext`) `image → image` GPU: 无 — 将整幅图像转换为极坐标（半径、角度）表示（``cv2.warpPolar``，正向、线性插值）。中心固定为图像中心，半径最大值为 ``min(h,w)/2``。a、b 未使用（与 ``polar_trans_image`` 共享 ``_sh_geom`` 中相同的 ``polar`` 分支）。 · 示例: `gallery2d_geometry`
-- `polar_trans_image_inv` (halcon: `polar_trans_image_inv`) `image → image` GPU: 无 — 从极坐标到直角坐标的逆变换（``cv2.warpPolar`` + ``WARP_INVERSE_MAP``）。是 ``polar_trans_image`` 的逆映射，半径为 ``min(H,W)/2`` 的圆盘外侧以 0 填充。2026-09-02 已修复“cv2 未写入的像素以未初始化状态返回”的缺陷（原因是读取了传入的 ``dst`` 而非返回值，导致每次执行结果都不同——详见代码内注释）。相当于 HALCON 的 ``polar_trans_image_inv``（Transform an image in polar coordinates back to Cartesian coordinates）。 · 示例: `gallery2d_geometry`
+- `polar_trans_image` (halcon: `polar_trans_image`) `image → image` GPU: 无 — 直角坐标→极坐标变换(``cv2.warpPolar``)。以图像中心为极点、``min(H,W)/2``为最大半径,展开环状内容:输出的行 = 角度(画面上顺时针),列 = 半径。绕中心的圆环变成竖直的带;HALCON 的两轴正好相反。未映射的像素以0填补(先将``dst``清零,再读取cv2的返回值——若直接读取``dst``缓冲区本身有时会是空的,这一实作上的注意事项在代码注释中有详细说明)。相当于HALCON的``polar_trans_image``(Transform an image to polar coordinates)。 · 示例: `gallery2d_geometry`, `poc_allsky_cloud_cover`, `poc_gear_tooth_metrology`
+- `polar_trans_image_ext` (halcon: `polar_trans_image_ext`) `image → image` GPU: 无 — 将整幅图像转换为极坐标表示（行 = 角度，画面上顺时针；列 = 半径）（``cv2.warpPolar``，正向、线性插值）。中心固定为图像中心，半径最大值为 ``min(h,w)/2``。a、b 未使用（与 ``polar_trans_image`` 共享 ``_sh_geom`` 中相同的 ``polar`` 分支）。 · 示例: `gallery2d_geometry`
+- `polar_trans_image_inv` (halcon: `polar_trans_image_inv`) `image → image` GPU: 无 — 从极坐标到直角坐标的逆变换（``cv2.warpPolar`` + ``WARP_INVERSE_MAP``）。是 ``polar_trans_image`` 的逆映射（输入：行 = 角度，列 = 半径），半径为 ``min(H,W)/2`` 的圆盘外侧以 0 填充。2026-09-02 已修复“cv2 未写入的像素以未初始化状态返回”的缺陷（原因是读取了传入的 ``dst`` 而非返回值，导致每次执行结果都不同——详见代码内注释）。相当于 HALCON 的 ``polar_trans_image_inv``（Transform an image in polar coordinates back to Cartesian coordinates）。 · 示例: `gallery2d_geometry`
 - `polar_trans_region_inv` (halcon: `polar_trans_region_inv`) `region → region` GPU: 无 — 将极坐标表示逆变换为普通的直角坐标（笛卡尔坐标）（``cv2.warpPolar`` 的逆映射模式）。以中心为基准，半径 ``min(h,w)/2`` 的圆盘外部用 0 填充，然后通过 ``_rebinarise`` 以 0.5 阈值恢复为二值区域。a、b 未使用（与 ``polar_trans_image_inv`` 共享 ``_sh_geom`` 的 ``polar_inv`` 分支）。 · 示例: `gallery2d_geometry`
 - `projective_trans_image` (halcon: `projective_trans_image`) `image → image` GPU: 无 — 透视（射影）变换（``cv2.warpPerspective``）。将四个角中的上方两个角按 ``d=0.06+0.12*a`` 的比例向内收拢，从而制造出梯形（带透视感）畸变。画面外的区域用反射填充。相当于 HALCON 的 ``projective_trans_image``（Apply a projective transformation to an image.）（HALCON 可以传入任意单应性矩阵，而此处近似为仅限于一种梯形畸变的模式）。 · 示例: `gallery2d_geometry`, `poc_water_level`
 - `projective_trans_image_size` (halcon: `projective_trans_image_size`) `image → image` GPU: 无 — 实现与 ``projective_trans_image`` 完全相同（``kind: "projective"``）。名称暗示可以指定输出尺寸，但该后端并不改变输出画布大小，返回的梯形畸变与 ``projective_trans_image`` 完全一致（近似的局限，尺寸变更功能未被重现）。用作 HALCON ``projective_trans_image_size``（Apply a projective transformation to an image and specify the output image size.）的替代。 · 示例: `gallery2d_geometry`
@@ -1202,7 +1218,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `sk_swirl` (halcon: `polar_trans_image`) `image → image` GPU: 无 — 漩涡变形(swirl warp)。围绕图像中心,越靠近中心旋转幅度越大的非线性几何变换 —— 一种基于极坐标变换应用的扭曲效果。 · 示例: `gallery2d_geometry`
 - `tf_log_polar` `image → image` GPU: 有(许可列表) — log_polar：以图像中心为基准，在对数极坐标网格上对图像重新采样。 · 示例: `gallery2d_geometry`
 - `transpose_region` (halcon: `transpose_region`) `region → region` GPU: 无 — 将区域(二值掩码)转置(``x.T``,即关于对角线的镜像=行列互换)。类别为geometry,但输入/输出类型为``region``。作为几何变换的一种以``_sh_geom``实现,但由于转置不涉及插值,即使经过``build()``的``_rebinarise``,数值也不会改变(本来就已经是{0,1})。相当于HALCON的``transpose_region``(Reflect a region about a point.)(严格来说与HALCON「关于点的反转」是不同的变换,此处是以矩阵转置=关于对角线的反转来近似)。 · 示例: `gallery2d_geometry`
-- `xcv2_warp_logpolar` `image → image` GPU: 无 — 使用对数极坐标变换（log-polar transform）将图像映射到（半径, 角度）平面。 · 示例: `gallery2d_geometry`
+- `xcv2_warp_logpolar` `image → image` GPU: 无 — 使用对数极坐标变换（log-polar transform）将图像映射到（行 = 角度, 列 = 对数半径）的平面。 · 示例: `gallery2d_geometry`
 - `xpil_offset` `image → image` GPU: 无 — 以环状（wrap-around）方式平移图像。调用 ``PIL.ImageChops.offset``——这是一种循环平移，超出画面边缘的像素会出现在相对的另一端，与普通平移不同，图像边缘不会变黑。 · 示例: `gallery2d_geometry`
 - `zoom_image_factor` (halcon: `zoom_image_factor`) `image → image` GPU: 有(zoom_image_factor) — 在高度方向与宽度方向拥有独立倍率(``0.7+0.6*a``、``0.7+0.6*b``)的非等向缩放。以中心为基准通过仿射变换进行缩放,画布尺寸保持不变(超出/剩余部分以反射填补)。相当于HALCON的``zoom_image_factor``(Zoom an image by a given factor.),并与HALCON相同,采用**两个倍率**(ScaleHeight/ScaleWidth)。 · 示例: `gallery2d_geometry`, `poc_pv_thermal_survey`
 - `zoom_image_size` (halcon: `zoom_image_size`) `image → image` GPU: 仅在链中(许可列表) — 重新取样到目标尺寸(高度``H*(0.5+a)``、宽度``W*(0.5+b)``)的缩放。相较于``zoom_image_factor``采用两个倍率,此op则是分别独立指定高与宽的**尺寸**本身——在HALCON语义上是不同的东西。不过由于此流水线的``image``契约要求「以与输入相同的画布尺寸返回」,因此重新取样的结果会放置在原始解析度画布的左上角,空白处补0,超出部分则被裁切(实际上图像被缩小/放大在外观上可以看出,但阵列的shape本身不变)。相当于HALCON的``zoom_image_size``(Zoom an image to a given size.)。 · 示例: `gallery2d_geometry`
@@ -1397,11 +1413,11 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `persistence_map` `image → image` GPU: 无 — **不选取阈值**地测量“山峰的显著程度”(0 维持续性)。 · 示例: `gallery2d_morphology`
 - `runlength_smear` `image → image` GPU: 有(许可列表) — **游程平滑(RLSA)**。填补行内字符之间的空隙，把字符合并成“行”的块。 · 示例: `gallery2d_morphology`
 - `sk_area_opening` `image → image` GPU: 无 — 面积开运算(area opening)。普通的形态学开运算是根据结构元素的形状来削去小的亮部,而此运算仅根据面积(连通像素数)进行判定,消除面积小于指定值的亮连通分量 —— 可以不受形状限制地去除「小」的目标。 · 示例: `gallery2d_morphology`, `poc_bone_trabecular_thickness`, `poc_fresco_craquelure`
-- `tophat` (halcon: `gray_tophat`) `image → image` GPU: 有(gray_tophat) — 白顶帽（原图像 − 开运算）。相当于 HALCON 的 ``gray_tophat``（Perform a gray value top hat transformation on an image.）。 · 示例: `degenerate_inputs`, `example_scratch_width`, `gallery2d_morphology`, `mcp_task_score`, `poc_search_sweep_width`
+- `tophat` (halcon: `gray_tophat`) `image → image` GPU: 有(gray_tophat) — 白顶帽（原图像 − 开运算）。相当于 HALCON 的 ``gray_tophat``（Perform a gray value top hat transformation on an image.）。 · 示例: `degenerate_inputs`, `example_scratch_width`, `gallery2d_morphology`, `mcp_task_score`, `poc_search_sweep_width`, `run_tiled_large_image`
 - `xsk2_diameter_opening` `image → image` GPU: 无 — 直径开运算（面积开运算的直径版本，用于去除微小的亮结构）。调用 ``skimage.morphology.diameter_opening``。 · 示例: `gallery2d_morphology`
 - `xsk2_reconstruction` `image → image` GPU: 无 — 形态学重建（reconstruction by dilation，膨胀重建）。以 method="dilation" 调用 ``skimage.morphology.reconstruction``。 · 示例: `gallery2d_morphology`
 - `xsk3_area_closing` `image → image` GPU: 无 — 面积闭运算(skimage ``morphology.area_closing``)。一种基于尺寸的形态学运算，仅填补面积小于阈值的暗区域(凹陷)——与普通闭运算不同，它以连通分量的面积而非结构元素的形状来选取对象。 · 示例: `gallery2d_morphology`
-- `xsk3_diameter_closing` `image → image` GPU: 无 — 直径闭运算(skimage ``morphology.diameter_closing``)。与 xsk3_area_closing 使用面积不同，本运算以连通分量外接矩形的对角线长度(直径)来选取对象——细长结构适合用直径基准，圆形结构适合用面积基准，可视情况区分使用。 · 示例: `gallery2d_morphology`
+- `xsk3_diameter_closing` `image → image` GPU: 无 — 直径闭运算(skimage ``morphology.diameter_closing``)。与 xsk3_area_closing 使用面积不同，本运算以连通分量外接矩形的长边来选取对象——细长结构适合用直径基准，圆形结构适合用面积基准，可视情况区分使用。 · 示例: `gallery2d_morphology`
 
 #### 2d / morphology/markers (1)
 - `xmh_regmin` `image → region` GPU: 无 — 区域极小值提取（``mahotas.regmin``）。对高斯平滑后的图像，将局部最暗的谷标记为区域。是分水岭分割（watershed）生成标记时常用的前处理。 · 示例: `gallery2d_segmentation`
@@ -1482,7 +1498,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `erosion_golay` (halcon: `erosion_golay`) `region → region` GPU: 有(erosion_golay) — 使用圆形结构元素（disk，半径 ``_rad(a)``=1〜4）进行二值腐蚀（erosion）。b 未使用。 · 示例: `gallery2d_region`
 - `erosion_rectangle1` (halcon: `erosion_rectangle1`) `region → region` GPU: 仅在链中(许可列表) — 使用正方形结构元素的二值侵蚀。与``erosion_circle``的差异仅在于结构元素的形状(正方形而非圆形)。相当于HALCON的``erosion_rectangle1``(Erode a region with a rectangular structuring element.)。 · 示例: `gallery2d_region`
 - `erosion_seq` (halcon: `erosion_seq`) `region → region` GPU: 有(erosion_seq) — 使用固定十字形结构元素（4 邻域），根据 a 重复 1〜4 次收缩（erosion）的顺序腐蚀。b 未使用。迭代次数越多，腐蚀量越大（每次约相当于半径 1 像素）。 · 示例: `gallery2d_region`
-- `fill_holes` (halcon: `fill_up`) `region → region` GPU: 有(fill_holes) — 填充区域内的孔洞。相当于 HALCON 的 ``fill_up``（Fill up holes in regions.）。 · 示例: `gallery2d_region`, `poc_cell_counting`, `poc_document_scan`, `poc_leaf_disease_area`, `poc_mesh_quality_repair`, `poc_mixed_case_depalletizing`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_symmetry_restoration`
+- `fill_holes` (halcon: `fill_up`) `region → region` GPU: 有(fill_holes) — 填充区域内的孔洞。相当于 HALCON 的 ``fill_up``（Fill up holes in regions.）。 · 示例: `click_select_region`, `gallery2d_region`, `poc_cell_counting`, `poc_document_scan`, `poc_leaf_disease_area`, `poc_mesh_quality_repair`, `poc_mixed_case_depalletizing`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_symmetry_restoration`
 - `fill_up` (halcon: `fill_up`) `region → region` GPU: 有(fill_up) — 填补区域内部的孔洞(完全被背景包围的区域)(``ndimage.binary_fill_holes``)。只有未与外周相连的背景孔洞会被填补,与外周相连的凹陷不会被填补。相当于 HALCON 的 ``fill_up``(Fill up holes in regions.)。 · 示例: `gallery2d_region`, `poc_bev_sensor_fusion`, `poc_cloth_towel_corners_synth`
 - `fill_up_shape` (halcon: `fill_up_shape`) `region → region` GPU: 仅在链中(lbl_fill_up_shape) — 填补区域内的小孔。仅填补面积在 ``area_threshold = 16+200a`` 像素以下的孔（skimage 的 ``remove_small_holes``）。b 未使用。 · 示例: `gallery2d_region`
 - `get_region_contour` (halcon: `get_region_contour`) `region → region` GPU: 仅在链中(许可列表) — 提取区域的轮廓（边界线，1 像素宽）。通过从区域中减去其一次二值腐蚀版本来保留轮廓。**对于带孔的区域，除外周之外也会返回孔的轮廓**（实测 2026-09-16：在 8x8 的框上开 4x4 的孔，与孔相邻的 20 个前景像素中有 16 个成为轮廓）。「区域 − 腐蚀版」按定义会在外侧和孔侧各留下 1 个像素，因此若只需要外周，请先填孔。a、b 未使用。与 ``boundary`` seed op 实现相同。 · 示例: `gallery2d_region`, `poc_document_scan`
@@ -1530,7 +1546,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `sk_convex` (halcon: `shape_trans`) `region → region` GPU: 无 — 基于凸包(convex hull)的区域变形。求出包围前景区域的最小凸多边形,并返回其内部填充后的区域 —— 会填平所有的束缩与凹陷。 · 示例: `gallery2d_region`
 - `sk_find_boundaries` (halcon: `boundary`) `region → region` GPU: 无 — 区域边界提取。在标签图像(此处为布尔值区域)中,只将不同标签(前景/背景)相接触的像素设为 True,返回这样一个边界掩膜。 · 示例: `gallery2d_region`
 - `sk_medial` (halcon: `skeleton`) `region → region` GPU: 无 — 中心轴变换(medial axis transform)。这是一种与 sk_skeleton 不同的算法,通过提取距离变换的脊线来求得骨架,得到的骨架往往保留了距轮廓的距离信息。 · 示例: `gallery2d_region`, `poc_crack_width`, `poc_vessel_network`
-- `sk_remove_holes` (halcon: `fill_up`) `region → region` GPU: 仅在链中(lbl_sk_remove_holes) — 小孔洞填充。仅将前景区域内部背景孔(洞)中面积小于阈值的部分填平 —— 较大的孔洞(有意的开口)则保留。 · 示例: `gallery2d_region`
+- `sk_remove_holes` (halcon: `fill_up`) `region → region` GPU: 仅在链中(lbl_sk_remove_holes) — 小孔洞填充。仅将前景区域内部背景孔(洞)中面积不大于阈值(含等于)的部分填平 —— 较大的孔洞(有意的开口)则保留。 · 示例: `gallery2d_region`
 - `sk_skeleton` (halcon: `skeleton`) `region → region` GPU: 无 — 区域骨架化(skeletonization)。在保持前景区域拓扑结构(连通关系、孔洞数量)不变的前提下,将其细化为宽度为 1 像素的线条。 · 示例: `gallery2d_region`, `poc_solar_el_inspection`
 - `sk_thin` (halcon: `thinning`) `region → region` GPU: 无 — 形态学细化(thinning)。与 sk_skeleton 一样都是将其变为 1 像素宽,但算法不同,基于击中或击不中变换(hit-or-miss transform),生成骨架分支(毛刺)的倾向较少。 · 示例: `gallery2d_region`
 - `skeleton` (halcon: `skeleton`) `region → region` GPU: 无 — 在保持拓扑结构的前提下,将区域细化为 1 像素宽的骨架线(``skimage.morphology.skeletonize``)。分支点和端点的位置得以保留,因此常用于分析带分支的形状(例如数手指的根数)。相当于 HALCON 的 ``skeleton``(Compute the skeleton of a region.)。 · 示例: `gallery2d_region`, `poc_crack_width`, `poc_em_branch_territory`, `poc_fresco_craquelure`, `poc_real_sem_metal_layer`, `poc_swc_tree_truth`, `poc_vessel_network`
@@ -1544,7 +1560,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `xsp_chamfer_dist` `region → image` GPU: 无 — 到最近背景像素的城市街区（倒角）距离，归一化到 [0,1]。 · 示例: `gallery2d_region`
 
 #### 2d / region-morphology (1)
-- `xmh_majority` `region → region` GPU: 无 — 多数表决滤波器（``mahotas.majority_filter``）。对二值区域进行平滑处理，仅在正方形邻域内1占多数时才将该像素保留为1。用于去除孤立噪声和平滑区域边界的锯齿。 · 示例: `find_ops_by_meaning`, `gallery2d_region`
+- `xmh_majority` `region → region` GPU: 无 — 多数表决滤波器（``scipy.ndimage.uniform_filter`` > 0.5）。对二值区域进行平滑处理，仅在正方形邻域内1占多数时才将该像素保留为1。用于去除孤立噪声和平滑区域边界的锯齿。 · 示例: `find_ops_by_meaning`, `gallery2d_region`
 
 #### 2d / region-transform (1)
 - `xmh_bwperim` `region → region` GPU: 无 — 区域轮廓提取（``mahotas.bwperim``）。从二值区域中只保留与背景相邻的边界像素，形成宽度为1像素的轮廓。 · 示例: `gallery2d_region`
@@ -1593,7 +1609,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `local_min` (halcon: `local_min`) `image → region` GPU: 无 — 局部极小点（区域极小）检测。把满足 ``x`` 等于窗口内最小值（``_k(a)``）且同时满足 ``x < 0.7-0.4*b`` 的像素判定为前景——是 ``local_max`` 的暗部版本。相当于 HALCON 的 ``local_min``（Detect all local minima in an image.）。 · 示例: `gallery2d_segmentation`
 - `local_threshold` (halcon: `local_threshold`) `image → region` GPU: 无 — 局部高斯平滑加偏移量的阈值处理(阈值为``gaussian_filter(x, 1+3*a)``加上偏移量``(b-0.5)*0.3``)。构想与``dyn_threshold``类似,不同之处在于局部平均值是以高斯而非矩形窗口求得。相当于HALCON的``local_threshold``(Segment an image using local thresholding.)。 · 示例: `gallery2d_segmentation`, `poc_segmentation_gauntlet`
 - `nonmax_suppression_amp` (halcon: `nonmax_suppression_amp`) `image → region` GPU: 无 — 提取局部极大值（local maxima）的非极大值抑制。只保留与窗口内最大值一致、且超过阈值 ``0.3+0.4b`` 的像素作为前景。a 将窗口大小分为 3/5/7/9。 · 示例: `gallery2d_segmentation`
-- `otsu` (halcon: `binary_threshold`) `image → region` GPU: 仅在链中(otsu) — 使用大津法（Otsu's method）进行的自动阈值处理。相当于 HALCON 的 ``binary_threshold``（Segment an image using binary thresholding.）。 · 示例: `ct_inspection`, `degenerate_inputs`, `example_inner_diameter_mm`, `find_ops_by_meaning`, `gallery2d_segmentation`, `genspark_external_review`, `line_handshake`, `mcp_task_score`, `poc_bone_trabecular_thickness`, `poc_cloth_towel_corners_synth`, `poc_colocalization_crosstalk`, `poc_dimensional_inspection`, `poc_document_scan`, `poc_fresco_craquelure`, `poc_matrix_code_reading`, `poc_metal_grain_size`, `poc_real_coin_metrology`, `poc_real_file_formats`, `poc_real_sem_metal_layer`, `poc_segmentation_gauntlet`, `poc_solar_el_inspection`, `poc_vegetation_cover`, `poc_water_inspection_images`, `quickstart`, `segment_and_classify`, `show_in_windows`, `threshold_family_agreement`, `typed_results_json`
+- `otsu` (halcon: `binary_threshold`) `image → region` GPU: 仅在链中(otsu) — 使用大津法（Otsu's method）进行的自动阈值处理。相当于 HALCON 的 ``binary_threshold``（Segment an image using binary thresholding.）。 · 示例: `click_select_region`, `ct_inspection`, `degenerate_inputs`, `example_inner_diameter_mm`, `find_ops_by_meaning`, `gallery2d_segmentation`, `genspark_external_review`, `line_handshake`, `mcp_task_score`, `poc_bone_trabecular_thickness`, `poc_cloth_towel_corners_synth`, `poc_colocalization_crosstalk`, `poc_dimensional_inspection`, `poc_document_scan`, `poc_fresco_craquelure`, `poc_matrix_code_reading`, `poc_metal_grain_size`, `poc_real_coin_metrology`, `poc_real_file_formats`, `poc_real_sem_metal_layer`, `poc_segmentation_gauntlet`, `poc_solar_el_inspection`, `poc_vegetation_cover`, `poc_water_inspection_images`, `quickstart`, `run_tiled_large_image`, `segment_and_classify`, `show_in_windows`, `threshold_family_agreement`, `typed_results_json`
 - `pouring` (halcon: `pouring`) `image → region` GPU: 无 — 通过分水岭法（watershed）进行区域分割的边界提取。将梯度图像（Sobel 振幅）视为地形，以暗区（``x < 0.2+0.3a``）作为种子（标记）计算分水岭，并用 ``skimage.segmentation.find_boundaries`` 将边界作为前景返回。b 未使用。 · 示例: `gallery2d_segmentation`
 - `ptile_threshold` `image → feature` GPU: 无 — 将按面积比例选择的 P-tile 阈值作为特征返回。 · 示例: `poc_threshold_transfer_after_normalization`
 - `regiongrowing` (halcon: `regiongrowing`) `image → region` GPU: 无 — 区域生长的简易近似。首先以高阈值(``x > 0.5+0.3*a``)建立种子区域,再对其进行``1+4*b``次二值膨胀以扩大——这并非真正的区域生长(依序判定与邻近像素的相似度而扩展),而是以阈值+膨胀这种轻量方式代替(近似的局限)。是HALCON``regiongrowing``(Segment an image using region growing.)的代用。 · 示例: `gallery2d_segmentation`
@@ -1613,7 +1629,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `sk_yen` (halcon: `binary_threshold`) `image → region` GPU: 有(许可列表) — 基于 Yen 的最大相关准则(maximum correlation criterion)的全局阈值二值化。通过最大化基于直方图熵的评价量来选择阈值,是不同于大津法、Li 法的又一种自动阈值法。 · 示例: `gallery2d_segmentation`, `threshold_family_agreement`
 - `threshold` (halcon: `threshold`) `image → region` GPU: 有(threshold) — 全局阈值处理（global threshold）。相当于 HALCON 的 ``threshold``（Segment an image using global threshold.）。 · 示例: `gallery2d_segmentation`, `poc_ai_built_inspection_scored`, `poc_bone_trabecular_thickness`, `poc_change_detection_misreg`, `poc_compendial_particle_microscopy`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_metal_grain_size`, `poc_real_bg_kalman_tracking`, `poc_real_sem_metal_layer`, `poc_real_walnut_cbct`, `poc_screw_thread_metrology`, `poc_tof_camera`, `poc_traffic_counting`, `poc_virtual_sem_kv_cd_bse`, `poc_water_level`, `tof_realdata`, `video_streaming`
 - `var_threshold` (halcon: `var_threshold`) `image → region` GPU: 无 — Sauvola局部自适应二值化(``skimage.filters.threshold_sauvola``,窗口大小为``2*int(a*6)+3``)。由于同时利用局部平均值与局部标准差来决定阈值,因此比``dyn_threshold``更能应对照明不均或低对比度的文档。相当于HALCON``var_threshold``(Threshold an image by local mean and standard deviation analysis.)的近似(公式化的构想相似,但Sauvola的公式与HALCON的公式系数不同——数值结果并不相同)。 · 示例: `gallery2d_segmentation`, `poc_document_scan`
-- `watersheds` (halcon: `watersheds`) `image → region` GPU: 无 — 分水岭(watershed)分割。将梯度图像视为地形,以暗区(``x < 0.2+0.3*a``)作为标记求出分水岭线,并返回该边界线。相当于HALCON的``watersheds``(Extract watersheds and basins from an image.)。 · 示例: `gallery2d_segmentation`, `poc_segmentation_gauntlet`
+- `watersheds` (halcon: `watersheds`) `image → region` GPU: 无 — 分水岭(watershed)分割。将梯度图像视为地形,以暗区(``x < 0.2+0.3*a``)作为标记求出分水岭线,并返回该边界线。相当于HALCON的``watersheds``(Extract watersheds and basins from an image.)。 · 示例: `gallery2d_segmentation`, `poc_segmentation_gauntlet`, `run_tiled_large_image`
 - `watersheds_threshold` (halcon: `watersheds_threshold`) `image → region` GPU: 无 — 实现与``watersheds``完全相同(``kind: "watershed"``)。HALCON的``watersheds_threshold``(Extract watershed basins from an image using a threshold.)原本是带有合并相邻集水盆地的深度阈值的运算符,但此替代实现并未实现该合并阈值,而是返回与``watersheds``相同的结果(近似的局限)。 · 示例: `gallery2d_segmentation`
 - `xcv2_meanshift` `image → image` GPU: 无 — 使用均值漂移（mean-shift）滤波按区域平滑颜色/亮度（``cv2.pyrMeanShiftFiltering``）。 · 示例: `gallery2d_segmentation`
 - `xcv_grabcut` `image → region` GPU: 无 — 通过 GrabCut（迭代图割）自动分离前景/背景。 · 示例: `gallery2d_segmentation`
@@ -1657,7 +1673,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `mean_box_wh` (halcon: `mean_image`) `image → image` GPU: 有(许可列表) — 宽度与高度独立选择的平均（box）滤波。相当于 HALCON 的 ``mean_image``（Smooth by averaging.）。 · 示例: `gallery2d_smoothing_rank`, `mcp_task_score`
 - `mean_curvature_flow` (halcon: `mean_curvature_flow`) `image → image` GPU: 有(许可列表) — 通过反复施加小 sigma(0.6)的高斯模糊来**近似**平均曲率流的平滑处理。它并非真正的平均曲率 PDE(``ops`` 侧的另一实现本应求解的扩散方程),而是用计算成本更低的反复模糊来替代 —— 这是此后端特有的近似局限。是 HALCON 的 ``mean_curvature_flow``(Apply the mean curvature flow to an image.)的替代实现。 · 示例: `gallery2d_smoothing_rank`
 - `mean_image` (halcon: `mean_image`) `image → image` GPU: 有(mean_image@twin) — 矩形均值滤波(box filter)。这是相当于 HALCON 的 ``mean_image``(Smooth by averaging.)的一种近似,用边长为 k 的窗口的均值来替换目标像素。 · 示例: `gallery2d_smoothing_rank`, `poc_document_scan`, `poc_focus_stacking`, `poc_white_balance`
-- `sigma_image` (halcon: `sigma_image`) `image → image` GPU: 有(许可列表) — 通过 sigma 滤波器实现的非线性平滑。仅对与中心像素值接近(``|x-mean|<σ``)的邻域像素取平均 —— 在边缘附近,对侧的灰阶不会混入平均值,因此比均值滤波更能在去噪的同时保留边缘。相当于 HALCON 的 ``sigma_image``(Non-linear smoothing with the sigma filter.)。 · 示例: `gallery2d_smoothing_rank`
+- `sigma_image` (halcon: `sigma_image`) `image → image` GPU: 有(许可列表) — 通过 sigma 滤波器实现的非线性平滑。仅对与中心像素值接近(``|x-center|<σ``)的邻域像素取平均 —— 在边缘附近,对侧的灰阶不会混入平均值,因此比均值滤波更能在去噪的同时保留边缘。相当于 HALCON 的 ``sigma_image``(Non-linear smoothing with the sigma filter.)。 · 示例: `gallery2d_smoothing_rank`
 - `simulate_defocus` (halcon: `simulate_defocus`) `image → image` GPU: 有(simulate_defocus) — 模拟均匀失焦（离焦）模糊的平滑化。实现为矩形窗口的均值滤波器（box filter，``ndimage.uniform_filter``），以正方形窗口近似，而非圆形光圈所形成的真实模糊形状（弥散圆，circle-of-confusion）。a 将窗口宽度分为 3/5/7/9 四档（``_k(a)``），b 未使用。 · 示例: `gallery2d_smoothing_rank`
 - `simulate_motion` (halcon: `simulate_motion`) `image → image` GPU: 无 — 模拟线性运动模糊。在角度 ``π*a``(0〜180°)方向上生成长度为 ``5+10*b`` 像素的线段核并进行卷积。相当于 HALCON 的 ``simulate_motion``(Simulation of (linearly) motion blur.)。长度取 5、7、…、15 的奇数（偶数则加 1），因此图像位置不会偏移。 · 示例: `gallery2d_smoothing_rank`
 - `sk_nlm` `image → image` GPU: 无 — 非局部平均法(Non-local means)去噪。不仅在邻近像素中,而是在整幅图像范围内搜索相似的图块并取平均 —— 与单纯平滑化的区别在于,它能在保留重复图案与纹理的同时,只消除平坦区域的噪声。 · 示例: `find_ops_by_meaning`, `gallery2d_smoothing_rank`, `poc_prnu_camera_fingerprint`
@@ -1702,7 +1718,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### 2d / texture (28)
 - `bootstrap_std_error` `image → image` GPU: 有(许可列表) — 不假定分布地测量局部标准差的**标准误差**(自助法)。 · 示例: `gallery2d_texture_freq`
-- `cooc_feature_matrix` (halcon: `cooc_feature_matrix`) `image → feature` GPU: 无 — 从灰度共生矩阵(GLCM,``skimage.feature.graycomatrix``,量化为 16 阶,距离 ``1+3*a``,角度 0°)计算 Haralick 纹理特征 ``energy``(角二阶矩,即矩阵值的集中程度=纹理均匀性)。相当于 HALCON 的 ``cooc_feature_matrix``(Calculate gray value features from a co-occurrence matrix.)(HALCON 可同时返回多个特征、多个角度,但这里简化为固定 energy、角度 0°)。 · 示例: `gallery2d_texture_freq`, `poc_real_texture_invariance`
+- `cooc_feature_matrix` (halcon: `cooc_feature_matrix`) `image → feature` GPU: 无 — 从灰度共生矩阵(GLCM,``skimage.feature.graycomatrix``,量化为 16 阶,距离 ``1+3*a``,角度 0°)计算 Haralick 纹理特征 ``energy``(角二阶矩 Σ P²,即矩阵值的集中程度=纹理均匀性)。相当于 HALCON 的 ``cooc_feature_matrix``(Calculate gray value features from a co-occurrence matrix.)(HALCON 可同时返回多个特征、多个角度,但这里简化为固定 energy、角度 0°)。 · 示例: `gallery2d_texture_freq`, `poc_real_texture_invariance`
 - `deviation_image` (halcon: `deviation_image`) `image → image` GPU: 有(deviation_image) — 将矩形窗口内像素值的标准差(局部标准差,即``E[x^2]-E[x]^2``的平方根)归一化后得到的图像。用于可视化纹理的局部离散程度(粗糙度)。相当于HALCON的``deviation_image``(Calculate the standard deviation of gray values within rectangular windows.)。 · 示例: `gallery2d_texture_freq`
 - `entropy_image` (halcon: `entropy_image`) `image → image` GPU: 无 — 将圆形窗口内灰度Shannon熵(``skimage.filters.rank.entropy``,8位量化)归一化后得到的图像。是衡量窗口内灰阶“离散程度”的纹理指标,在均匀区域较低,在灰阶混杂区域较高。相当于HALCON的``entropy_image``(Calculate the entropy of gray values within a rectangular window.)(HALCON使用矩形窗口,此处以圆形窗口作为近似)。 · 示例: `gallery2d_texture_freq`
 - `f2_symmetry` (halcon: `symmetry`) `image → image` GPU: 有(许可列表) — 灰度值沿水平方向(逐行)的局部镜像对称性。对每个像素,测量加权非对称和 sum_d (1/d)|I(i,j-d) - I(i,j+d)|(d=1..r);响应值低表示该列邻域左右对称。``a`` 设置半径 r(1..6);``b`` 被忽略。输出为归一化到 [0,1] 的非对称响应。 · 示例: `gallery2d_texture_freq`
@@ -2083,7 +2099,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `fit_line_3d` `points → primitive` GPU: 无 — 点群 → 最小二乘直线(过重心,方向=最大主轴)。返回 (point, direction)。 · 示例: `geometry_metrology`
 - `fit_plane3` `points → primitive` GPU: 无 — 对 ``(depth, row, col)`` 点做最小二乘 3-D 平面拟合。 · 示例: `primitive_fitting_3d`
 - `fit_plane_3d` `points → primitive` GPU: 无 — 点群 → 最小二乘平面(过重心,法线=最小主轴,残差 RMS)。返回 (point, normal, resid)。 · 示例: `geometry_metrology`
-- `fit_sphere3` `points → primitive` GPU: 无 — 对 ``(depth, row, col)`` 点做代数(Kåsa)最小二乘球拟合。 · 示例: `primitive_fitting_3d`, `roi_domain_boundary`
+- `fit_sphere3` `points → primitive` GPU: 无 — 对 ``(depth, row, col)`` 点做几何最小二乘球拟合。 · 示例: `primitive_fitting_3d`, `roi_domain_boundary`
 - `fit_sphere_3d` `points → primitive` GPU: 无 — 点群 → 最小二乘球(代数拟合)。返回 (center, radius)。用于管道/球体计量。 · 示例: `geometry_metrology`
 - `fit_surface_principal_axes` `points → table` GPU: 无 — 将倾斜翘曲面旋转到 PCA 轴后拟合多项式 z'=f(x',y')。 · 示例: `primitive_fitting_3d`
 - `intersect_line_plane` `primitive → position` GPU: 无 — 直线 ∩ 平面 → 点(平行时为 None)。 · 示例: `geometry_metrology`
@@ -2455,7 +2471,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### fit / registration (1)
 - `phase_correlation_shift` `image2d × image2d → table` GPU: 无 — 用相位限定相关估计两幅图像对齐所需的亚像素平移。 · 示例: `fit_ops_from_knowhow`
 
-### math (115 ops / 12 categories)
+### math (119 ops / 12 categories)
 
 支撑视觉测量的数学 op(线性代数/统计/插值、多项式)+ 复分析的可计算切入点(围道积分、Cauchy 积分公式、辐角原理、Laurent 系数/留数、共形映射、Cauchy-Riemann 残差)。FFT/复数图像见 complexops、volfreq，1-D 函数见 funct1d。
 
@@ -2511,8 +2527,9 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `stat_ttest_paired` `signal × signal → table` GPU: 无 — 配对 t 检验：对同一对象测量 2 次所得差值 d = x − y 的均值是否为 0。 · 示例: `gallery_math_stats_linalg`
 - `stat_ttest_welch` `signal × signal → table` GPU: 无 — Welch t 检验：不假定方差相等的 2 组均值之差(自由度按 Welch–Satterthwaite)。 · 示例: `estimation_tour`
 
-#### math / geometry (10)
+#### math / geometry (14)
 - `angle_defect` `mesh → table` GPU: 无 — 每个顶点的角亏(离散 Gauss 曲率)K_v = 2π − Σ(该顶点处各三角形的角)。边界顶点为 π − Σ(测地曲率)。 · 示例: `geometry_tour`
+- `angle_wrap` `signal → signal` GPU: 无 — 将角度换算到以基准角为中心、两侧各半圈的范围内。 · 示例: `click_select_region`
 - `delaunay_triangulate` `matrix → table` GPU: 无 — 平面点 (N, 2) 的三角剖分，或空间点 (N, 3) 的四面体剖分(Delaunay，scipy.spatial = Qhull)。 · 示例: `geometry_tour`
 - `geodesic_heat` `mesh → table` GPU: 无 — 用热方法求曲面上的测地距离(Crane et al. 2013)。``source`` 为顶点编号(或编号序列，默认为顶点 0)。网格可以是 ``(vertices, faces)``，也可以是1 个 mesh 元组。 · 示例: `geometry_tour`
 - `geodesic_heat_grid` `image2d → table` GPU: 无 — 在 2-D 图像或 3-D 体数据的网格上，用热方法求避开障碍物的测地距离(Crane et al. 2013 的网格版)。 · 示例: `geometry_tour`
@@ -2522,6 +2539,9 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `nurbs_curve` (halcon: `gen_contour_nurbs_xld`) `matrix → table` GPU: 无 — 求 NURBS 曲线的值(带权重，一般不经过控制点)。 · 示例: `geometry_tour`, `machine_vision_tour`
 - `nurbs_revolve` `matrix → table` GPU: 无 — 将平面 NURBS 曲线 (r, z) 绕 z 轴旋转 1 周得到的旋转面(Piegl & Tiller §8.5)。 · 示例: `geometry_tour`
 - `nurbs_surface` `无输入 → table` GPU: 无 — 求 NURBS 曲面(张量积)的值。 · 示例: `gallery_math_numerics_filters`
+- `points_in_polygon` `pairs × pairs → signal` GPU: 无 — 判断每个点在多边形内部(+1)、边界上(0)还是外部(-1)。 · 示例: `click_select_region`
+- `polygon_select_at` `pairs → table` GPU: 无 — 选择包含某一点(例如人点击的位置)的多边形。 · 示例: `click_select_region`
+- `polygon_select_in` `pairs → table` GPU: 无 — 选择位于矩形(例如人拖出的范围)内或与之接触的多边形。
 
 #### math / interp_poly (6)
 - `interp_cubic` `signal × signal × signal → signal` GPU: 无 — 三次样条插值(``scipy.interpolate.CubicSpline``)。 · 示例: `math_metrology`
@@ -2659,10 +2679,10 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `with_wavelength` `table → table` GPU: 无 — 在另一波长下评估的同一处方(重新解析折射率;默认 F 线)。 · 示例: `anim3d_lens_aberrations`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_global_search`, `poc_lens_merit_operands`, `poc_material_optical_library`, `poc_photograph_through_prescription`
 
 #### optics / drawing (10)
-- `drawing_dxf` `table → text` GPU: 无 — 把图写成 DXF R12(AC1009)的 ASCII(``text``)—— 只用标准库写出 CAD 可读入的最小完整结构。 · 示例: `poc_optics_drawings`
+- `drawing_dxf` `table → text` GPU: 无 — 把图写成 DXF R12(AC1009)的 ASCII(``text``)—— 只用标准库写出 CAD 可读入的最小完整结构。 · 示例: `poc_optics_drawings`, `shape_recognition_redraw`
 - `drawing_raster` `table → rgbimage` GPU: 无 — 把图渲染为 RGB 图像(uint8,(H, W, 3))(``rgbimage``)—— 使用 matplotlib(可选依赖),纸面大小 × *dpi*。 · 示例: `poc_lens_file_roundtrip`, `poc_noncoaxial_optics`, `poc_optics_drawings`
-- `drawing_svg` `table → text` GPU: 无 — 把图写成 SVG 字符串(``text``)—— 只用标准库,坐标为实物毫米,纸面大小 = 图 × 比例。 · 示例: `poc_optics_drawings`
-- `dxf_entities` `text → table` GPU: 无 — 把 DXF(R12 的 ASCII,也接受 R2000 以后的 ``LWPOLYLINE``)的 ENTITIES 读回为图的要素(``table``)。 · 示例: `poc_optics_drawings`
+- `drawing_svg` `table → text` GPU: 无 — 把图写成 SVG 字符串(``text``)—— 只用标准库,坐标为实物毫米,纸面大小 = 图 × 比例。 · 示例: `poc_optics_drawings`, `shape_recognition_redraw`
+- `dxf_entities` `text → table` GPU: 无 — 把 DXF(R12 的 ASCII,也接受 R2000 以后的 ``LWPOLYLINE``)的 ENTITIES 读回为图的要素(``table``)。 · 示例: `poc_optics_drawings`, `shape_recognition_redraw`
 - `lens_element_drawing` `table → table` GPU: 无 — 单透镜的制造图(``table``,图的 dict)—— 采用 ISO 10110 的标注,含截面图、三栏数据表和标题栏。 · 示例: `poc_optics_drawings`
 - `lens_file_drawing` `无输入 → table` GPU: 无 — 一次调用由 ``.zmx`` 透镜文件生成图(``table``)——带光线的截面图,或单个透镜的制造图。 · 示例: `optical_design_metrics`
 - `lens_section_drawing` `table → table` GPU: 无 — 透镜的子午截面图(``table``,图的 dict)—— 处方的各面、边缘、光阑、像面,按视场分色的实际光线和尺寸。 · 示例: `poc_lens_file_roundtrip`, `poc_optics_drawings`
@@ -3183,7 +3203,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `tolerance_criteria` `无输入 → table` GPU: 无 — 验证性能准则及可选上下限 -> 字典。 · 示例: `lensfile_tolerance_worst_mtf`, `optimized_lens_tolerance_sensitivity`, `poc_lens_tolerancing`
 - `tolerance_monte_carlo` `table × table × table → table` GPU: 无 — 运行确定且失败封闭的蒙特卡洛并报告 Wilson 95% 良率区间 -> 字典。 · 示例: `lensfile_tolerance_worst_mtf`, `poc_lens_tolerancing`
 - `tolerance_report` `table → text` GPU: 无 — 以字典或纯文本生成简洁装配报告 -> 字典。 · 示例: `poc_lens_tolerancing`
-- `tolerance_sensitivity` `table × table × table → table` GPU: 无 — 计算中心差分、考虑分布的线性 RSS 和反向公差 -> 字典。 · 示例: `optimized_lens_tolerance_sensitivity`, `poc_lens_tolerancing`
+- `tolerance_sensitivity` `table × table × table → table` GPU: 无 — 计算中心差分、考虑分布的 RSS 和反向公差 -> 字典。 · 示例: `optimized_lens_tolerance_sensitivity`, `poc_lens_tolerancing`
 - `tolerance_table` `table → table` GPU: 无 — 为每个独立制造变量建立并验证公差行 -> 字典。 · 示例: `lensfile_tolerance_worst_mtf`, `optimized_lens_tolerance_sensitivity`, `poc_lens_tolerancing`
 - `tolerance_table_from_zmx` `table × text → table` GPU: 无 — 从写出的 NOTE 行读取公差表 -> 字典。 · 示例: `poc_lens_tolerancing`
 - `tolerance_table_zmx` `table → text` GPU: 无 — 将公差行序列化为 NOTE 行 -> 文本。 · 示例: `poc_lens_tolerancing`
@@ -5600,7 +5620,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### roughness / synth (1)
 - `surface_synth_psd` `无输入 → depth` GPU: 无 — 由指定的 PSD 合成高度场。返回 ``(z, sq_analytic)``。 · 示例: `poc_polish_wipe_measure`, `poc_surface_roughness`
 
-### shape2d (17 ops / 2 categories)
+### shape2d (24 ops / 3 categories)
 
 #### shape2d / descriptor (11)
 - `contour_epicycle_chain` `matrix → pairs` GPU: 无 — 返回相位 ``t`` 处的**旋转摆臂链**(``pairs``)。 · 示例: `poc_one_stroke_epicycles`
@@ -5622,6 +5642,15 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `morph_sequence` `image2d × image2d × pairs × pairs → images` GPU: 无 — 将 alpha 以 n 步从 0→1 变化得到的变形序列(从 A 平滑变化到 B 的各帧)。 · 示例: `image_morph`
 - `warp_piecewise_affine` `image2d × pairs × pairs → image2d` GPU: 无 — 将 img 中 src_pts 处的内容移动到 dst_pts 的分段仿射变形。 · 示例: `shape2d_morph_descriptor_tour`
 - `warp_tps_image` `image2d × pairs × pairs → image2d` GPU: 有(许可列表) — 用薄板样条将 img 的 src_pts 移动到 dst_pts 的平滑变形。 · 示例: `shape2d_morph_descriptor_tour`
+
+#### shape2d / recognition (7)
+- `annotate_shapes` `image2d × shapetable → rgbimage` GPU: 无 — 把形状表的名称和尺寸画到图像(image2d)上互不重叠的位置。 · 示例: `shape_recognition_redraw`
+- `annotate_shapes_layout` `shapetable → table` GPU: 无 — 只决定形状表的名称和尺寸放在何处(table)；绘制由 annotate_shapes 完成。 · 示例: `shape_recognition_redraw`
+- `detect_shapes` `image2d → shapetable` GPU: 无 — 在图像中找出圆、椭圆、矩形、长圆孔、多边形、直线和圆弧，并返回其尺寸与关系的表(shapetable)。 · 示例: `shape_recognition_redraw`
+- `shapes_drawing` `shapetable → table` GPU: 无 — 由形状表生成带尺寸的图纸(optdraw 的图纸 dict，table)。 · 示例: `shape_recognition_redraw`
+- `shapes_image` `shapetable → image2d` GPU: 无 — 仅由形状表把图形重新绘制成图像(image2d)；不需要原图像。 · 示例: `shape_recognition_redraw`
+- `shapes_relations` `shapetable → shapetable` GPU: 无 — 重新计算形状表(shapetable)中各形状之间的关系(同尺寸、同心、等间距、平行、对称等)并返回该表。
+- `shapes_text` `shapetable → text` GPU: 无 — 把形状表变成简短的文字(text)：每行一个形状，最后是关系，供小型 LLM 使用。 · 示例: `shape_recognition_redraw`
 
 ### piv (29 ops / 7 categories)
 
@@ -5668,10 +5697,10 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `piv_streamline_image` `flow2d → rgb` GPU: 无 — 流线图(MATLAB 的 ``streamslice``)。返回 ``(h*upsample, w*upsample, 3)``。 · 示例: `piv_field_analysis_tour`
 - `piv_streamlines` `flow2d → table` GPU: 无 — 用 RK4 追踪流线(相当于 MATLAB 的 ``stream2`` / ``streamslice``)。 · 示例: `piv_field_analysis_tour`
 
-### blob (11 ops / 5 categories)
+### blob (15 ops / 5 categories)
 
 #### blob / connect (1)
-- `blob_label` `mask → labels2d` GPU: 仅在链中(许可列表) — 将二值区域划分为连通分量，返回 ``int32`` 的标签图像(背景 0，物体 1..n)。 · 示例: `blob_split_tour`, `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_em_split_merge_score`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_gravitational_lens_invariants`, `poc_leaf_disease_area`, `poc_machine_condition_fusion`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_pipe_wall_loss`, `poc_powder_grinding_ae`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_segmentation_gauntlet`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_timelapse_growth`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
+- `blob_label` `mask → labels2d` GPU: 仅在链中(许可列表) — 将二值区域划分为连通分量，返回 ``int32`` 的标签图像(背景 0，物体 1..n)。 · 示例: `blob_split_tour`, `click_select_region`, `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_em_split_merge_score`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_gravitational_lens_invariants`, `poc_leaf_disease_area`, `poc_machine_condition_fusion`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_pipe_wall_loss`, `poc_powder_grinding_ae`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_segmentation_gauntlet`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_timelapse_growth`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
 
 #### blob / extract (3)
 - `blob_boundaries` `labels2d → mask` GPU: 无 — 物体的轮廓(1 像素宽，bool)。**相邻物体之间的分界也会保留**。 · 示例: `poc_gear_tooth_metrology`, `poc_real_sem_metal_layer`
@@ -5679,11 +5708,15 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `blob_region` `labels2d → mask` GPU: 无 — 将 1 个物体提取为二值区域(bool)。``index`` **从 1 开始**。 · 示例: `poc_gear_tooth_metrology`, `poc_particle_sizing`
 
 #### blob / measure (1)
-- `blob_features` `labels2d → table` GPU: 无 — 将每个物体的形状特征量以**每个键 1 个数组**的形式返回。 · 示例: `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
+- `blob_features` `labels2d → table` GPU: 无 — 将每个物体的形状特征量以**每个键 1 个数组**的形式返回。 · 示例: `click_select_region`, `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
 
-#### blob / select (2)
+#### blob / select (6)
 - `blob_select` `labels2d → labels2d` GPU: 无 — 只保留特征量落在 ``[vmin, vmax]`` 内的物体(**编号从 1 开始重新分配**)。 · 示例: `poc_particle_sizing`, `poc_pipe_wall_loss`, `poc_pv_thermal_survey`, `poc_solar_el_inspection`, `poc_weld_radiograph_porosity`
+- `blob_select_at` `labels2d → table` GPU: 无 — 选择标签图像中位于某一点(例如人在窗口中点击的像素)之下的物体。 · 示例: `click_select_region`
+- `blob_select_in` `labels2d → table` GPU: 无 — 选择标签图像中位于矩形(例如人拖出的范围)内或与之接触的物体。 · 示例: `click_select_region`
 - `blob_select_largest` `labels2d → labels2d` GPU: 无 — 按面积从大到小只保留 ``count`` 个(**编号按面积降序重新分配**)。 · 示例: `poc_am_thermal_to_ct`, `poc_gear_tooth_metrology`, `poc_solder_fillet_aoi`, `poc_wound_area_tracking`
+- `region_select_at` `mask → table` GPU: 无 — 从掩膜或可以相互重叠的区域列表中,选择位于某一点(例如人点击的像素)之下的区域。 · 示例: `click_select_region`
+- `region_select_in` `mask → table` GPU: 无 — 从掩膜或可以相互重叠的区域列表中,选择位于矩形内或与之接触的区域。
 
 #### blob / split (4)
 - `blob_count_interval` `mask → table` GPU: 无 — 对重叠的物体计数。**无法确定时返回区间而不是个数**(fail-closed)。 · 示例: `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`
@@ -5986,7 +6019,7 @@ _共 3862 ops / 62 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### segmentation / watershed3d (3)
 - `distance_peaks` `voxel → labels` GPU: 无 — 返回前景距离变换的局部极大值经 ``min_distance`` NMS 稀疏化后的 int 标记数组。 · 示例: `watershed3d_tour`
-- `separate_touching` `voxel → labels` GPU: 无 — genuinely-new (B)：用 1 次调用自动分离接触物体的常用封装。 · 示例: `watershed3d_tour`
+- `separate_touching` `voxel → labels` GPU: 无 — 用一次调用分离三维体数据（例如 CT）中相互接触的物体。二维图像请用 ``blob_count_interval``。 · 示例: `watershed3d_tour`
 - `watershed_vol` `voxel → labels` GPU: 无 — 以距离变换为种子的分水岭把 3D 前景分割为每个物体的标签(公开 op 的轻量组合)。 · 示例: `watershed3d_tour`
 
 #### segmentation / world (8)

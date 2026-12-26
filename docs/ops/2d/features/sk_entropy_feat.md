@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # sk_entropy_feat — 2D `features` op
@@ -31,7 +31,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 画像全体のシャノンエントロピー(1 スカラー特徴量)。輝度ヒストグラムの分布の広がり・情報量を 1 個の数値で要約する —— 値が高いほど輝度分布が均一に散らばっている(情報量が多い/コントラストが豊富)ことを示す。
 
-HALCON の `entropy_gray`(Determine the entropy and anisotropy of images.)に相当(近似。異方性は計算しない)。実装は ``measure.shannon_entropy(v)``(既定の底 2、単位はビット)。a, b は未使用。
+HALCON の `entropy_gray`(Determine the entropy and anisotropy of images.)に相当(近似。異方性は計算しない)。実装は ``measure.shannon_entropy`` を 256 階調(8 bit)に直した画像へ当てたもの(底 2、単位はビット、0〜8)。``entropy_gray`` は 64 階調で最大値 6 bit で割った値。a, b は未使用。
 
 ## 詳しい使い方ガイド
 

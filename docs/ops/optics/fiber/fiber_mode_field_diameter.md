@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_fiber_light_guide]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # fiber_mode_field_diameter — OPTICS `fiber` op
@@ -27,6 +27,7 @@ LP01 の場の直径(MFD)[µm] —— 厳密な場に**重なりが最大のガ�
 もう 1 つの定義 Petermann I(2 次モーメント、w² = 2∫E² r³ dr / ∫E² r dr)は裾の指数関数を重く数えるので大きく出る
 —— 定義が違えば MFD は 10 % 違う(V = 1.2)ことを隠さないため両方返す。
 返り値: dict(mfd_um, mfd_marcuse_um, relative_difference, mfd_petermann1_um, overlap, u, w)。
+V が 0.45 をおよそ下回ると LP01 の束縛を倍精度で解けないので ``ValueError``。
 
 ## ファミリ共通の入力契約(fail-closed)
 

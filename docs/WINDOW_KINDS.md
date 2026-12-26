@@ -1,0 +1,91 @@
+# The kinds of windows, and how to add one
+
+`fullseye.show(value)`, `fullseye show FILE` and the MCP tool `fullseye_show` open the same windows. One program holds them all
+(`fullseye_view_service`). What is inside a window is its **kind**. The table `KINDS` in `fullseye_view_kinds.py` is the one place where a kind is added.
+
+| Kind | Opens by itself for | Named with | Example |
+|---|---|---|---|
+| picture | arrays, picture files | `picture` | `fullseye show height.tif --lut turbo --range 0,2.5` |
+| text, table, number, graph | `.md` `.txt`, `.csv`, a single number | the same words | `fullseye show grains.csv --limits area=200:800` |
+| 3d | `.ply` `.stl` `.obj` ... | `points` `mesh` `height` `depth` `volume` | `fullseye show height.npy --kind height --lut turbo` |
+| diagram | a `Drawing` ([format](DRAWING_FORMAT.md)) | `diagram` | `fullseye show flow.json` |
+| lens | `.zmx`, `.lens.json` | `lens` | `fullseye show triplet.zmx` |
+| video | film files, animated GIF, arrays (time, height, width, 3) | `video` | `fullseye show line.mp4 --set op=gaussian --set curve=mean` |
+| timing | `fullseye.Cycles`, `.timing.json` | `timing` | `fullseye show live.timing.json --set limit=20ms --set rule=every` |
+| chart | never by itself | `histogram` `profile` `joint` `scatter` | `fullseye show coins.png --kind histogram` |
+| features | never by itself | `features` | `fullseye show mask.png --kind features` |
+
+## What is the same for all kinds
+
+- **Window**: name, place, tile, pin, always in front, list, title, zoom, copy, save, close. No kind does any of this itself.
+- **Options**: `show(value, lut="turbo")`, `show(value, options={"lut": "turbo"})` and `--set lut=turbo` are the same. An option that the kind does not
+  have is refused with a sentence that names the kind it belongs to.
+- **Commands**: what the mouse can do in a window can also be said: `fullseye windows do NAME WORDS`, `fullseye.windows("do", NAME, what="...")`,
+  `fullseye_windows(action="do", window=NAME, what="...")`. `what="help"` lists the words. A command never reads or writes a file; the action
+  `save` does, because only there the MCP server checks the folder.
+- **Drawings**: diagrams, charts, light paths and the colour bar all become one type, `fullseye.Drawing`.
+
+## Regions that overlap
+
+`fullseye.show([mask1, mask2, ...], kind="features")` takes masks or contours (N x 2, row and column) that may lie on top of each other; their numbers are
+their places in the list, from 1. A click means the smallest region at that place, the next click there the next larger one; with the same area the smaller number is
+first. The status line says which one it is, for example "Region 7 (1 of 3 here)". `windows()` gives `marked`: `labels` (selected), `by` (person or program)
+and `clicked` with all regions at that point. The commands `select 3,7`, `select + 9` and `only selected` do the same by words. `frame` is the last rectangle in pixels of the picture, `frame_rule` says inside or touch. After the person
+has selected something, `select` needs `anyway` at its end: ask first.
+
+A picture window is linked with the table when it shows the same file (`image=`), or when it is named with `source="window:NAME"`, and
+only while its picture has the size of the regions.
+
+## Add a kind
+
+A kind is two modules. The first needs no Qt and makes a message out of the value; the second draws it.
+
+```python
+# fullseye_view_swatch.py
+import numpy as np
+
+OPTIONS = ("colour",)
+
+
+def pack(value, kind=None, sort=None, labels=False, append=False, title="", colour="#ff8800"):
+    if kind != "swatch":                 # None = "not mine": the next kind is asked
+        return None
+    return {"kind": "swatch", "label": "", "meta": {"colour": colour}, "arrays": [np.zeros(1)]}
+```
+
+```python
+# in fullseye_view_kinds.KINDS, before "picture"
+"swatch": Kind("fullseye_view_swatch", "fullseye_view_swatch_pane", asked=False),
+```
+
+The second module has `pane_class(QtWidgets, QtGui, QtCore)`. It returns a widget class with the attributes `kind` and `COPIES`, the signals `painted(int)`,
+`status(str)`, `said(str)`, `view_changed()` and the methods `set_content`, `describe`, `view`, `set_view`, `tool_actions`, `menu_actions`, `data`,
+`marked`, `copy`, `save`, `release`. `PANE` in `fullseye_view_service.py` says what each of them does. Optional: `command(text)` with `COMMANDS` for
+the action `do`, `wish()` for the size of a new window, `follow(pane)` for a link with another window.
+
+- `asked=False` means: chosen only when it is named, or by an option that no other kind has.
+- Add the modules to `py-modules` in `pyproject.toml`.
+- `tests/test_view_kinds_2026_12_27.py` runs its rules on every entry of the table, also on a new one.
+
+## The menu, the numbers and the choice of features
+
+| What | In the window | Command, Python (`windows("do", NAME, what=...)`) and MCP |
+|---|---|---|
+| menu with all that the window can do | three lines at the left, F10 | - |
+| numbers of the regions | `#` button, N | `numbers auto`, `on`, `off`; `--numbers off` |
+| regions as outline, filled, not at all | menu View, O | `regions outline`, `fill`, `off` |
+| which features, their order, sets with a name | button at the left of the table, Ctrl+K | `columns area,mean`, `columns NAME`; `--features NAME` |
+| only these regions | - | `--labels 3,7`; MCP `labels: [3, 7]` |
+
+The choice of features is kept in `windows.json` in the folder for data of the user (`FULLSEYE_WINDOWS` names another file). Regions may be as small as one
+pixel: up to 2 million of them. Where they are smaller than a point of the screen the window shows how dense they are, and says so.
+
+The names in conditions and commands are those of the features, also where the heading is shorter: `rect_length` (Length) and `rect_width` (Width) of the smallest rotated
+box, `orientation_deg` (Orientation) and `rect_angle_deg`, both counter-clockwise from the x axis.
+
+A condition such as `x > 500` leaves all rows in the table and makes those that fail pale; the button with the funnel, or `only on`, hides them. A dash means that
+the shape does not decide the feature: outline, box, axes and direction of fewer than 3 pixels, the circularity of fewer than 9, the direction of a square. These rows are
+last when sorted and do not meet a condition on that feature; the line at the foot says how many they are.
+
+A distribution of two pictures (`joint`) has at most 255 steps along each side. An 8-bit picture that uses all 256 values therefore has the values 0 and 1
+together in its darkest step.

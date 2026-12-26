@@ -9,7 +9,7 @@ gpu: なし
 examples: [find_ops_by_meaning, gallery2d_segmentation]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # edges_image — 2D `segmentation` op
@@ -44,7 +44,7 @@ Canny エッジ検出(``skimage.feature.canny``、シグマ ``0.5+2*a``)によ�
 (HALCON は Deriche/Lanser/Shen/Canny を選べるが、ここでは Canny 固定)。
 
 ``a`` がガウス平滑化のシグマを振る。``b`` は未使用(内部のヒステリシス
-しきい値は skimage の既定値)。scikit-image が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。
+しきい値は skimage の既定値 0.1 / 0.2 に固定。画像からは推定しない)。scikit-image が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。
 
 **何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 

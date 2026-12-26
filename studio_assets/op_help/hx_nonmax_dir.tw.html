@@ -20,9 +20,7 @@
 <p>注意事項：</p>
 <p style="margin:2px 0 2px 12px">• 相鄰比較使用 <code style="color:#22d3bf">np.roll</code>，因此在影像邊界會與對側的像素比較（邊界 1 像素不可信）。</p>
 <p style="margin:2px 0 2px 12px">• 由於比較是 <code style="color:#22d3bf">&gt;=</code>，相同振幅並排的理想階躍邊緣會以 2 像素寬保留（不會變成 1 像素）。</p>
-<p style="margin:2px 0 2px 12px">• 目前的實作中，45° 與 135° 區段所比較的相鄰像素對互換了，斜向邊緣不是沿梯度方向而是</p>
-<p>沿邊緣方向進行比較。因此水平、垂直邊緣會被細化，但斜向邊緣幾乎不會被細化</p>
-<p>（實測：模糊後的對角階躍邊緣上約 1400 像素原樣保留）。需要細化斜向邊緣時，請考慮 <code style="color:#22d3bf">canny</code> 或 <code style="color:#22d3bf">skeleton</code>。</p>
+<p style="margin:2px 0 2px 12px">• 到 1.3.4 為止，45° 與 135° 區段所比較的相鄰像素對互換了，斜向邊緣沒有被細化。</p>
 <p>傳入原始 gray 影像，而非 <code style="color:#22d3bf">sobel_amp</code> 那樣的振幅影像（內部會求導）。後續為 <code style="color:#22d3bf">hx_close_edges</code> / <code style="color:#22d3bf">hx_detect_edge_segments</code> / <code style="color:#22d3bf">threshold</code>。</p>
 <p><b>數值可比性（實測）</b>：輸出以<b>該影像自身的最大值正規化</b>（輸出最大值恆為 1.0，輸入整體縮放不改變輸出）。因此<b>不能跨影像比較數值</b>——同樣強度的特徵會因該影像中最強特徵的不同而取不同的值；在只有弱特徵的影像中，雜訊會被抬升到 1.0。要跨影像比較，請以統一基準重新縮放。</p>
 <p><b>空影格（實測）</b>：輸入亮度均勻的影像時，<b>無論亮度為何，結果都為空（全部像素為背景 0）</b>。純白與純黑表現相同；僅憑亮度偵測不到任何東西。</p>

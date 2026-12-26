@@ -704,7 +704,9 @@ def msa_gauge_rr(table, part="part", operator="operator", value="value",
     変わったときの散らばり。交互作用を含む)、その合成 GRR、部品間 PV、総変動 TV、
     ``%GRR = 100 GRR/TV``、区別できる階級数 ``ndc = 1.41 PV/GRR``。
 
-    *tolerance* を渡すと公差に対する比 ``%tolerance = 100 GRR/tolerance`` も返す。
+    *tolerance*(公差の全幅 = 上限 - 下限)を渡すと、測定の広がり 6 GRR の公差に対する比
+    ``%tolerance = 100 * 6 GRR/tolerance`` も返す(GRR は標準偏差)。目安の 10 % / 30 % は
+    この値に対するもの。★1.3.4 までは 6 が抜けていて、6 分の 1 の値だった。
 
     ★分散成分は**釣り合った交差計画の期待平均平方**から出す:
 
@@ -841,7 +843,7 @@ def msa_gauge_rr(table, part="part", operator="operator", value="value",
         if not np.isfinite(tol) or tol <= 0:
             raise ValueError("%s: tolerance must be a positive finite width, got %r"
                              % (op, tolerance))
-        out["pct_tolerance"] = np.array([100.0 * grr / tol])
+        out["pct_tolerance"] = np.array([600.0 * grr / tol])     # 6 sigma の幅 / 公差の幅
     return out
 
 
@@ -1296,7 +1298,11 @@ def gum_expanded(table, u="u", sensitivity="sensitivity", dof="dof", level=0.95,
         nu_used = float("inf")
         k = float(_st.norm.ppf(0.5 * (1.0 + level)))
     else:
-        nu_used = float(np.floor(nu_eff))
+        # 整数になるはずの nu_eff が丸めで 14.999999999999998 になることがある。
+        # 相対 1e-12 以内に整数があればその整数、無ければ切り捨て(1e-12 を足してから
+        # 切り捨てると、1e12 を超える自由度が元の値より大きくなる)。
+        nearest = float(np.rint(nu_eff))
+        nu_used = nearest if abs(nu_eff - nearest) <= 1e-12 * nu_eff else float(np.floor(nu_eff))
         if nu_used < 1.0:
             raise ValueError(
                 "%s: the effective degrees of freedom came out below 1 (%.3f). No "

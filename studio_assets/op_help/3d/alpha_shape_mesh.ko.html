@@ -14,7 +14,8 @@
 <p>vertices : numpy.ndarray (V,3) float64</p>
 <p>경계에 사용된 입력 점(다시 채움 완료).</p>
 <p>faces : numpy.ndarray (F,3) int64</p>
-<p>vertices를 참조하는 삼각형 인덱스. 경계가 없으면 (0,3)/(0,3).</p>
+<p>vertices를 참조하는 삼각형 인덱스. 경계가 없으면 (0,3)/(0,3). 감는 순서는 바깥쪽</p>
+<p>(닫힌 면의 부호 있는 부피는 양수).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">배경 지식 가이드(이 연산자 앞에 있는 물리·규약)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blender_interop">blender_interop</a> — Blender와 함께 쓰기 — 형상을 만들고 fullseye로 측정(축·단위·정답 데이터의 함정)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

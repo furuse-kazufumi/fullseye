@@ -31,6 +31,7 @@ from safe_xml import safe_xml_parse_zip_member
 import numpy as np
 from lazy_scipy import ndimage as ndi
 from backend_safe import require_int_param
+from argcheck import integer_in_open as _count, number_in as _finite
 
 __all__ = [
     "MAX_GCODE_SEGMENTS", "MAX_LAYER_PIXELS",
@@ -67,26 +68,6 @@ _EXT_CMD = re.compile(r"^[A-Za-z_][A-Za-z_][A-Za-z0-9_]*(?=\s|$)")           # K
 # --------------------------------------------------------------------------- #
 # 検査                                                                          #
 # --------------------------------------------------------------------------- #
-def _finite(x: Any, op: str, name: str, lo=None, hi=None) -> float:
-    if isinstance(x, (bool, np.bool_, str)) or x is None:
-        raise ValueError(f"{op}: {name} must be a number, got {x!r}")
-    v = float(x)
-    if not np.isfinite(v):
-        raise ValueError(f"{op}: {name} must be finite, got {v}")
-    if lo is not None and v < lo:
-        raise ValueError(f"{op}: {name} must be >= {lo}, got {v}")
-    if hi is not None and v > hi:
-        raise ValueError(f"{op}: {name} must be <= {hi}, got {v}")
-    return v
-
-
-def _count(x: Any, op: str, name: str, lo: int, hi: int | None = None) -> int:
-    if isinstance(x, (bool, np.bool_)) or not isinstance(x, (int, np.integer)):
-        raise ValueError(f"{op}: {name} must be an integer, got {x!r}")
-    v = int(x)
-    if v < lo or (hi is not None and v > hi):
-        raise ValueError(f"{op}: {name} must be in [{lo}, {hi if hi is not None else 'inf'}], got {v}")
-    return v
 
 
 def _path(p: Any, op: str, must_exist: bool) -> str:

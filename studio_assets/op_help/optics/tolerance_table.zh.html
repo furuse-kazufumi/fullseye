@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>为每个独立制造变量建立并验证公差行 -&gt; 字典。</p>
 <p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
-<p><code style="color:#22d3bf">defaults</code> maps tolerance kinds to magnitudes and expands them over every applicable surface. <code style="color:#22d3bf">overrides</code> is a sequence of explicit row dicts; an override with the same <code style="color:#22d3bf">kind</code>/target/axis replaces the generated row. Radius power fringes use <code style="color:#22d3bf">delta_R/R = wavelength/(2*abs(sag_edge))</code> at the clear semi-aperture, the standard test-plate power-fringe formula.</p>
+<p><code style="color:#22d3bf">defaults</code> maps tolerance kinds to magnitudes and expands them over every applicable surface. <code style="color:#22d3bf">overrides</code> is a sequence of explicit row dicts; an override with the same <code style="color:#22d3bf">kind</code>/target/axis replaces the generated row, whatever its <code style="color:#22d3bf">id</code>; an override with the <code style="color:#22d3bf">id</code> of an earlier row replaces that row. (The axis counts only for the kinds that have one: decentre, tilt, wedge.) Radius power fringes use <code style="color:#22d3bf">delta_R/R = wavelength/(2*abs(sag_edge))</code> at the clear semi-aperture, the standard test-plate power-fringe formula.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">该族通用的输入契约(fail-closed)</h3>
 <p>optics 的每个算子都先校验输入再计算(不让任何东西无声通过):</p>
 <p style="margin:2px 0 2px 12px">• <b>单位写进参数名</b> —— <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。把 mm 和 µm 弄混不会崩溃,而是给出「看着合理却是错的答案」,所以用命名来防。这里绝不从数值大小去猜单位。</p>

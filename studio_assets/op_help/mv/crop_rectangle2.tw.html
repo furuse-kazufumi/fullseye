@@ -7,7 +7,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>以線性內插讀取旋轉矩形內部，並裁切為軸對齊影像。</p>
 <p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
-<p>矩形は中心 <code style="color:#22d3bf">(row, col)</code>、長軸の半分 <code style="color:#22d3bf">length1</code>、短軸の半分 <code style="color:#22d3bf">length2</code>、向き <code style="color:#22d3bf">phi</code> [rad]。向きはこの repo の矩形(<code style="color:#22d3bf">gen_rectangle2_contour_xld</code>)と同じで、<code style="color:#22d3bf">phi</code> が正だと長軸は右へ進むほど行が増える。出力は (2 length2 + 1, 2 length1 + 1)。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。</p>
+<p>矩形は中心 <code style="color:#22d3bf">(row, col)</code>、長軸の半分 <code style="color:#22d3bf">length1</code>、短軸の半分 <code style="color:#22d3bf">length2</code>、向き <code style="color:#22d3bf">phi</code> [rad]。向きはこの repo の矩形(<code style="color:#22d3bf">gen_rectangle2_contour_xld</code>)と同じで、<code style="color:#22d3bf">phi</code> が正だと長軸は右へ進むほど行が増える。出力は (2 length2 + 1, 2 length1 + 1) の端数を切り捨てた画素数で、画素の並びの中央が <code style="color:#22d3bf">(row, col)</code> に重なる。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">machine_vision_classics 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

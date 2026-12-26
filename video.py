@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import os
 import threading
+import warnings
 
 import numpy as np
 
@@ -406,6 +407,20 @@ def _to_uint8_frame(f) -> np.ndarray:
 _GIF_PATCH_LOCK = threading.Lock()
 
 
+def gif_delay_ms(fps: float) -> int:
+    """The GIF frame delay for *fps*, in ms: the nearest whole 1/100 s, at least one.
+
+    GIF stores the delay in 1/100 s and Pillow cuts what does not fit, so 60 fps
+    (16.7 ms) became 10 ms = 100 fps. Warns if the stored rate is more than 15 % off.
+    """
+    fps = float(fps)
+    hundredths = max(1, int(np.ceil(100.0 / fps - 0.5)))        # a tie (8 fps) stays at the shorter
+    if abs(100.0 / hundredths / fps - 1.0) > 0.15:
+        warnings.warn("GIF cannot hold %g fps (its delays are whole 1/100 s); stored as %g fps"
+                      % (fps, 100.0 / hundredths), UserWarning, stacklevel=3)
+    return 10 * hundredths
+
+
 def _write_gif_all_frames(path: str, seq, duration_ms: float, loop: int = 0) -> None:
     """Write an animated GIF that keeps **every** frame, duplicates included.
 
@@ -508,6 +523,10 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
     is stored again rather than folded into one longer delay. GIFs are written
     with ``loop=0`` (loop forever).
 
+    A GIF holds the frame time in whole 1/100 s, so *fps* is stored as the nearest of
+    100, 50, 33.3, 25, 20, ... fps (30 plays at 33.3, 60 at 50; a warning tells when
+    the difference is above 15 %). mp4 keeps *fps*.
+
     With ``verify=True`` (the default) the file is read back and its frame count
     is compared against the number of frames written; a mismatch raises
     ``RuntimeError`` rather than being dropped silently. The comparison is
@@ -569,7 +588,7 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
         # works but is deprecated in imageio 2.28+. Convert explicitly. Pillow is
         # driven directly (not via imageio.mimsave) so the duplicate-frame merge
         # can be switched off — imageio forwards no keyword that does it.
-        duration_ms = 1000.0 / fps
+        duration_ms = gif_delay_ms(fps)
         try:
             _write_gif_all_frames(path, seq, duration_ms)
         except ImportError:                          # no Pillow: imageio's own path

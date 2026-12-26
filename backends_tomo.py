@@ -74,6 +74,23 @@ def _require_ski(what):
     require_dependency(_HAVE_SKI, "skimage", what)
 
 
+def _check_grid(name, side, shape):
+    """Refuse a *side* x *side* working grid that has nothing to do with the size of the picture.
+
+    A 3 x 8000 picture needs an 8000 x 8000 grid: gigabytes and up to a minute for a result of 3 x 8000 again. Up to 2048 x 2048 there is no
+    limit; above that the grid may have 256 times the pixels of the picture (a sinogram of 4000 detectors needs 16 angles).
+    The refusal is an error under every policy: the unchanged input would not be a reconstruction.
+    """
+    cells = int(side) * int(side)
+    if cells > max(2048 * 2048, 256 * int(shape[0]) * int(shape[1])):
+        exc = ValueError("%s: a %d x %d picture (rows x columns) needs a working grid of %d x %d, %d times its pixels and about %.1f GB. "
+                         "Reduce the longer side, or use at least %d rows and columns"
+                         % (name, shape[0], shape[1], side, side, cells // (int(shape[0]) * int(shape[1])), 6 * 8 * cells / 1e9,
+                            -(-max(shape) // 256)))
+        exc._fullseye_fail_closed = True
+        raise exc
+
+
 # --------------------------------------------------------------------------- #
 # safety wrapper (shared pattern with the other backends)                     #
 # --------------------------------------------------------------------------- #
@@ -200,6 +217,19 @@ def _pad_to_diagonal_square(x):
     return out
 
 
+def _views_to_rows(sino, H, W, full_turn):
+    """Resample ``n`` views (rows) x detector to H x W so that row ``i`` is the view at ``i*span/H``.
+
+    That is the angle the inverse ops give to row ``i``. ``_resize`` lines up the first and the
+    LAST row instead, which puts row ``H-1`` at ``(n-1)*span/n``. Behind the last view of a full
+    180 deg scan comes the first one again, mirrored about the rotation axis (column ``D//2``)."""
+    n, D = sino.shape
+    mirrored = sino[:1, np.clip(2 * (D // 2) - np.arange(D), 0, D - 1)]
+    sino = np.vstack([sino, mirrored if full_turn else sino[-1:]])
+    R, C = np.meshgrid(np.arange(H) * (n / H), np.linspace(0.0, D - 1, W), indexing="ij")
+    return ndimage.map_coordinates(sino, [R, C], order=1, mode="nearest")
+
+
 def tm_radon_forward(v, a, b):
     """Forward Radon projection: treat ``v`` as a slice image and integrate it
     along parallel rays to build a sinogram (rows = angles, cols = detector),
@@ -210,7 +240,12 @@ def tm_radon_forward(v, a, b):
     ``tm_fbp_reconstruct`` / ``tm_sart_reconstruct`` / ``tm_backproject_unfiltered``
     assume, so the natural chain forward -> inverse round-trips at default knobs).
     Uses ``skimage.transform.radon`` when available, else the NumPy
-    rotate-and-sum Radon transform."""
+    rotate-and-sum Radon transform.
+
+    For H != W the diagonal of the slice is squeezed into the W columns. The
+    inverse ops cannot see that (they read one column as one pixel), so the object
+    would come back at another place and size. Pad the slice to a square first
+    when the sinogram is to be reconstructed."""
     x = _img(v)
     H, W = x.shape[:2]
     if H < 3 or W < 3:
@@ -227,10 +262,14 @@ def tm_radon_forward(v, a, b):
     # left edge of a 48x96 slice gave an all-zero sinogram). Non-square slices
     # are zero-padded to a centred square whose side is the diagonal, so the
     # whole rectangle lies inside the circle. Square slices are unchanged.
+    if H != W:
+        _check_grid("tm_radon_forward", int(np.ceil(np.hypot(H, W))), (H, W))
     x = _pad_to_diagonal_square(x)
     _require_ski("skimage.transform.radon; the rotate-and-sum approximation is backends_tomo._radon_np()")
     sino = radon(x, theta=thetas, circle=True).T        # (angles, detector)
     sino = _norm01(sino)
+    if n_ang != H:                                      # n_ang == H: row i already is view i
+        return np.clip(_views_to_rows(sino, H, W, span == 180.0), 0.0, 1.0)
     return np.clip(_resize(sino, H, W), 0.0, 1.0)
 
 
@@ -245,6 +284,7 @@ def tm_fbp_reconstruct(v, a, b):
     H, W = x.shape[:2]
     if H < 3 or W < 3:
         return x
+    _check_grid("tm_fbp_reconstruct", W, (H, W))
     kind = "ramp" if float(b) < 0.5 else "shepp-logan"
     thetas = _thetas(H, 180.0)
     _require_ski("skimage.transform.iradon; the FFT-filtered approximation is backends_tomo._iradon_np()")
@@ -263,6 +303,7 @@ def tm_sart_reconstruct(v, a, b):
     H, W = x.shape[:2]
     if H < 3 or W < 3:
         return x
+    _check_grid("tm_sart_reconstruct", W, (H, W))
     n_iter = int(np.clip(round(1 + float(np.clip(a, 0.0, 1.0)) * 4), 1, 5))
     relax = float(np.clip(0.05 + float(np.clip(b, 0.0, 1.0)) * 0.35, 0.05, 0.4))
     thetas = _thetas(H, 180.0)
@@ -301,6 +342,7 @@ def tm_backproject_unfiltered(v, a, b):
     H, W = x.shape[:2]
     if H < 3 or W < 3:
         return x
+    _check_grid("tm_backproject_unfiltered", W, (H, W))
     thetas = _thetas(H, 180.0)
     _require_ski("skimage.transform.iradon(filter_name=None); the NumPy approximation is backends_tomo._iradon_np(x, thetas, None)")
     recon = iradon(x.T, theta=thetas, filter_name=None, circle=True, output_size=W)

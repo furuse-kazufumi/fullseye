@@ -51,8 +51,9 @@
     台帳 ``opscalib`` に載り ``fs.ledger`` から引ける。``mosaic`` は名乗りと中身の食い違い
     ((b)〜(d))が残るので載せていない。
 (b) **``bundle_adjust_mosaic`` は束調整ではない**。中身は「画像 0 と直接対応の
-    ある相手だけを個別に RANSAC する」ループで、同時最適化も残差の再配分も
-    しない。画像 0 と直接の対応が無いフレームは **黙って単位行列のまま返る**。
+    ある相手はその対で、無い相手は合意点の多い対をつないで求める」だけで、
+    同時最適化も残差の再配分もしない(1.3.4 までは、画像 0 と直接の対応が無い
+    フレームが黙って単位行列のまま返っていた)。
     第 4 章で 36 枚のパノラマに掛けた実測を出す。
 (c) **``gen_spherical_mosaic`` は球面で何もしない**。実体は
     ``return gen_projective_mosaic(...)`` の 1 行で、docstring の
@@ -950,11 +951,9 @@ def main():
           f"{np.mean(list(sm_ba.values())):>12.1f}{n_identity:>10} / {N_LOOP} 枚")
     print(f"{'鎖':<8}{pe_chain.mean():>10.3f}{pe_chain.max():>10.3f}"
           f"{SEAM_OPEN:>12.3f}{'—':>16}")
-    print("    → **鎖に上回れなかった**。原因は精度ではなく構造: 実装は matches の")
-    print("      (0, j) / (j, 0) しか読まない。360 度パノラマで画像 0 と重なるのは前後")
-    print(f"      数枚だけなので、残り {n_identity} 枚は触られずに単位行列で返る。")
+    print("    → **鎖に上回れなかった**。8 自由度の H を掛けてつなぐので、")
+    print("      純回転 3 自由度で当てはめた鎖より 1 段あたりの誤差が大きい。")
     print("      名前は束調整だが、同時最適化も残差の再配分もしない(穴 b)。")
-    print("      これは調整の弱さではなく **パノラマには構造上使えない** ということ。")
 
     SUB = list(range(7))                       # 60 度ぶん(平面キャンバスに収まる範囲)
     H_true_sub = [np.eye(3)] + [true_homography(R_LOOP[i], R_LOOP[0]) for i in SUB[1:]]
@@ -1389,8 +1388,8 @@ def main():
         "等分が姿勢を悪化させていない —— 第 3 章の主張を書き直すこと")
     # (5) 埋もれた bundle_adjust_mosaic は鎖を上回らない。上回ったら結論を書き直すこと。
     assert not BA_BEATS_CHAIN, "bundle_adjust_mosaic が鎖を上回った —— 第 4 章を書き直せ"
-    assert n_identity >= N_LOOP - 10, (
-        f"単位行列で返ったのは {n_identity} 枚 —— 穴 (b) の症状が再現していない")
+    assert n_identity == 1, (
+        f"単位行列で返ったのは {n_identity} 枚 —— 画像 0 以外が置き去りになっている")
     # (6) ドリフトは N とともに伸びる。指数は 0.3 以上、1.3 以下。
     assert 0.30 <= SLOPE <= 1.30, f"ドリフト指数 {SLOPE:.3f} が想定域外"
     assert np.mean(acc[64]) > 2.0 * np.mean(acc[4]), "N を 16 倍しても誤差が 2 倍未満"

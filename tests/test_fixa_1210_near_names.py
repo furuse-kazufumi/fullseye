@@ -28,6 +28,9 @@ _OP_FIND_129_TOP3.update({
     "kirsch_dir": ["kirsch_dir", "robinson_dir", "kirsch_plate_stress"],
     # r3_region_features (it returns the compactness of 3-D regions) ties with sg_slic_superpixels
     "compactness": ["compactness", "compactness_xld", "r3_region_features"],
+    # 1.3.5: the text of separate_touching (volumes only) sends 2-D users to blob_count by name
+    # 1.3.5: separate_touching(立体用)の説明が、2-D の人に blob_count を名指しで勧めるようになった
+    "blob_count": ["blob_count", "blob_count_interval", "separate_touching"],
 })
 
 # Missing optional families may be filtered only when their backend is unavailable.

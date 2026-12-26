@@ -37,8 +37,8 @@
       "file": "coins.png",
       "source": "skimage.data",
       "licence": "BSD / public domain (see scikit-image)",
-      "description": "A grayscale photograph of separate coins on a dark background for thresholding, connected components, and counting.",
-      "description_ja": "暗い背景に硬貨が分離して写るグレースケール画像。しきい値処理・連結成分・個数計測向け。"
+      "description": "A grayscale photograph of separate coins on a dark background for thresholding, connected components, and counting. The brightness of the original photograph is stretched by 255/252, so no pixel has the values 84 and 169.",
+      "description_ja": "暗い背景に硬貨が分離して写るグレースケール画像。しきい値処理・連結成分・個数計測向け。元の写真の明るさを 255/252 倍に引き伸ばした物で、84 と 169 の画素が無い。"
     },
     {
       "name": "camera",

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_theorems_as_pictures]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # space_filling_curve — MATH `construct` op
@@ -72,7 +72,7 @@ mathops の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`pairs` を入力に取れる)
 
-[neighbour_index_gaps](neighbour_index_gaps.md) · [curve_locality](curve_locality.md)
+[neighbour_index_gaps](neighbour_index_gaps.md) · [curve_locality](curve_locality.md) · [points_in_polygon](../geometry/points_in_polygon.md) · [polygon_select_at](../geometry/polygon_select_at.md) · [polygon_select_in](../geometry/polygon_select_in.md)
 
 ## 同カテゴリ(`construct`)
 

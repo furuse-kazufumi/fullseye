@@ -8,7 +8,7 @@ gpu: あり(sk_rolling_ball)
 examples: [gallery2d_smoothing_rank, poc_weld_radiograph_porosity]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # sk_rolling_ball — 2D `smoothing` op
@@ -37,7 +37,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 ローリングボール法による背景差し引き。画像の輝度を地形と見立て、指定半径の球をその下から転がして得られる包絡面を背景と推定し、元画像から引き算する—— 照明ムラ(緩やかな輝度勾配)の除去に使う。
 
-HALCON に直接対応するものは無い。実装は ``v - restoration.rolling_ball(v, radius=5+int(a*20))`` を ``[0,1]`` へ clip したもの —— a は球の半径を 5〜25 に振る(大きいほど緩やかな照明ムラしか背景とみなさず、細かい構造は残る)。b は未使用。
+HALCON に直接対応するものは無い。実装は ``v - restoration.rolling_ball(v, kernel=ball_kernel(r, 2)/255)``、``r = 5+int(a*20)`` を ``[0,1]`` へ clip したもの(球の高さは 8 bit の階調 = 1/255 を単位に測る)—— a は球の半径を 5〜25 に振る(大きいほど緩やかな照明ムラしか背景とみなさず、細かい構造は残る)。b は未使用。
 
 **何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 

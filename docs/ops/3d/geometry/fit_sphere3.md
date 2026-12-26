@@ -8,7 +8,7 @@ gpu: なし
 examples: [primitive_fitting_3d, roi_domain_boundary]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # fit_sphere3 — 3D `geometry` op
@@ -19,10 +19,12 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Algebraic (Kåsa) least-squares sphere fit to ``(depth, row, col)`` points:
+Geometric least-squares sphere fit to ``(depth, row, col)`` points.
 
-solve ``|P|^2 = 2 P·c + (r^2 - |c|^2)`` in the least-squares sense — exact for
-points on a sphere, a standard robust estimator under moderate noise. Returns
+The algebraic (Kåsa) solution of ``|P|^2 = 2 P·c + (r^2 - |c|^2)`` is refined to the
+smallest sum of squared radial distances, which keeps the radius right when the points
+cover only a cap of the sphere. Exact for points on a sphere. Like every least-squares
+fit it follows outliers (``ransac_sphere`` does not). Returns
 ``center`` (``cd/cr/cc``), radius ``r``, and the RMS radial residual. Raises
 ``ValueError`` on < 4 points or a coplanar set (no finite sphere).
 

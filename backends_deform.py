@@ -98,6 +98,7 @@ from __future__ import annotations
 
 import numpy as np
 from lazy_scipy import ndimage
+from arrayform import gray01 as _img
 
 # Pixel chunk used by the dense evaluators, so a large image never materialises
 # an (n_control x n_pixel) matrix in one go.
@@ -124,17 +125,6 @@ def _safe(fn, out_sort=None):
 # --------------------------------------------------------------------------- #
 # small helpers                                                               #
 # --------------------------------------------------------------------------- #
-def _img(v):
-    """Coerce input to a finite 2-D float64 image in [0,1] (fail-soft)."""
-    x = np.asarray(v, np.float64)
-    if x.ndim == 3:                       # accidental colour -> luma
-        x = x.mean(axis=-1)
-    elif x.ndim != 2:
-        x = np.atleast_2d(x).astype(np.float64)
-    x = np.nan_to_num(x, nan=0.0, posinf=1.0, neginf=0.0)
-    if x.size == 0:
-        return np.zeros((1, 1), np.float64)
-    return np.clip(x, 0.0, 1.0)
 
 
 def _knob(t):

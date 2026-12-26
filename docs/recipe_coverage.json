@@ -138,7 +138,7 @@
   },
   {
    "family": "blob",
-   "ops": 11,
+   "ops": 15,
    "recipes": 4,
    "ops_used": 6
   },
@@ -288,7 +288,7 @@
   },
   {
    "family": "math",
-   "ops": 115,
+   "ops": 119,
    "recipes": 5,
    "ops_used": 9
   },
@@ -396,7 +396,7 @@
   },
   {
    "family": "shape2d",
-   "ops": 17,
+   "ops": 24,
    "recipes": 2,
    "ops_used": 5
   },
