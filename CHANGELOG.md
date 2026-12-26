@@ -22,9 +22,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - New ops to select points: `cloud_select(cloud, "height > 0.1 and curvature < 0.01")` with 29 values per point in
   `cloudsel.CLOUD_ITEMS`, `cloud_remove_outliers` (median and MAD, also group by group), `cloud_select_in` (box, tilted box,
   sphere, cylinder, plane, polygon), `cloud_select_near` (points, cloud, mesh), and for clusters `cloud_groups` /
-  `cloud_select_groups`. Every answer has `index` (rows in the first cloud), `keep`, and what was dropped and why.
+  `cloud_select_groups` (0 or a negative number for "no group": the two ways of numbering are told apart, or asked for
+  with `none=`). Every answer has `index` (rows in the first cloud), `keep`, and what was dropped and why.
   Examples: `examples_3d/select_points_by_condition.py`,
   `examples_3d/merge_scans_and_find_dent.py`.
+- 3-D Gaussian Splatting: `gs_read` / `gs_write` keep every column (higher colour terms, rotation, columns of other programs;
+  what was not changed is written with the same bits). `gs_select(gs, "opacity > 0.1 and length < 0.5 and flatness > 3")` and
+  `gs_features` use opacity 0..1, sizes along the three axes, their ratios, base colour, direction, spacing and clumps.
+  `gs_remove_floaters` drops haze, needles, lonely and invisible Gaussians, each compared with its neighbours. `gs_take`,
+  `gs_to_cloud` (then every `cloud_...` op). Example: `examples_3d/select_gaussians.py`.
+- `gs_render` also draws the dict of `gs_read_file` / `gs_read` (before: KeyError). Its answer for `gs_from_world` is unchanged.
 - `read_points` and `read_pcd` now warn, once per kind of file, when a file has columns they leave out (normals, labels, ...),
   and name `cloud_read`. What they return is unchanged. Reading compressed PCD is faster.
 - New ops `contour_select` and `line_select`: contours and line segments by conditions on their features, for example

@@ -529,6 +529,31 @@ def test_select_groups():
     assert e["points"].shape == (0, 3) and e["groups"].size == 0
 
 
+def test_which_number_means_no_group():
+    def cloud(numbers):
+        return C.cloud_make(np.eye(3)[[0, 1, 2, 0]], attributes={"label": numbers})
+    # from 1, nothing to ask; the numbers stay those of the input
+    assert S.cloud_groups(cloud([1, 1, 3, 3]))["label"].tolist() == [1, 3]
+    # a negative number: groups from 0, and it is told
+    r = S.cloud_select_groups(cloud([0, 0, 2, -1]), "points >= 1")
+    assert r["groups"].tolist() == [0, 2] and r["index"].tolist() == [0, 1, 2] and "groups from 0" in " ".join(r["notes"])
+    # 0 without a negative number can mean either
+    for call in (lambda: S.cloud_groups(cloud([0, 0, 1, 1])), lambda: S.cloud_select_groups(cloud([0, 0, 1, 1]), "points > 1"),
+                 lambda: S.cloud_groups(cloud([0.0, np.nan, 1, 1]))):
+        with pytest.raises(ValueError, match="none=0 .*none=-1 .*group_label_convert"):
+            call()
+    assert S.cloud_groups(cloud([0, 0, 1, 1]), none=0)["label"].tolist() == [1]
+    assert S.cloud_groups(cloud([0, 0, 1, 1]), none=-1)["label"].tolist() == [0, 1]
+    r = S.cloud_select_groups(cloud([0, 0, 1, 1]), "points > 1", none=0)
+    assert r["groups"].tolist() == [1] and r["index"].tolist() == [2, 3] and "2 points are in no group" in r["notes"]
+    assert S.cloud_groups(cloud([0, -1, 1, 1]), none=-1)["label"].tolist() == [0, 1]
+    with pytest.raises(ValueError, match="negative numbers"):
+        S.cloud_groups(cloud([0, -1, 1, 1]), none=0)
+    with pytest.raises(ValueError, match="none must be"):
+        S.cloud_groups(cloud([1, 1, 1, 1]), none=1)
+    assert S.cloud_groups(cloud(["a", "b", "b", "b"]), "points")["points"].tolist() == [1, 3]
+
+
 def test_empty_clouds():
     e = C.cloud_make(np.zeros((0, 3)), attributes={"label": np.zeros(0, int)})
     ref = {"plane": (0, 0, 1, 0), "cloud": [(0, 0, 0)], "mesh": (np.eye(3), [(0, 1, 2)])}
@@ -556,8 +581,8 @@ def test_empty_clouds():
     (lambda p: S.cloud_select_near(p, (0, 0, 0)), "distance"), (lambda p: S.cloud_select_near(p, [], count=1), "nothing"),
     (lambda p: S.cloud_select_near(p, (0, 0, 0), count=1, outside=True), "distance only"),
     (lambda p: S.cloud_remove_outliers(p, group="label"), "group by"),
-    (lambda p: S.cloud_select_groups(C.cloud_make(p, attributes={"label": [0, 0, 1]})), "condition, or places"),
-    (lambda p: S.cloud_groups(C.cloud_make(p, attributes={"label": [0, .5, 1]})), "decimals"),
+    (lambda p: S.cloud_select_groups(C.cloud_make(p, attributes={"label": [1, 1, 2]})), "condition, or places"),
+    (lambda p: S.cloud_groups(C.cloud_make(p, attributes={"label": [1, .5, 1]})), "decimals"),
 ])
 def test_refusals_of_selecting(call, words):
     with pytest.raises(ValueError, match=words):

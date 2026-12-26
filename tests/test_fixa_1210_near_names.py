@@ -33,8 +33,10 @@ _OP_FIND_129_TOP3.update({
     # 1.3.5: with line_parallel_pairs in the ledger, contour ops stand before car parking and radiative form factors
     # 1.3.6: cloud_remove_outliers makes the word "remove" less rare; the hole ops with score 20 stand in name order now
     "sk_remove_holes": ["sk_remove_holes", "area_holes", "connect_and_holes"],
-    # 1.3.6: cloud_remove_outliers removes stray points, nearer to the question than a map of removed material
-    "remove_noise_region": ["remove_noise_region", "cloud_remove_outliers", "emva_noise_whiteness"],
+    # 1.3.6: with two more ops named "remove", "noise" is the rarer word: the noise ops with score 17 stand in name order
+    "remove_noise_region": ["remove_noise_region", "add_noise_distribution", "add_noise_white"],
+    # 1.3.6: contour_select has the same score as the two behind it, "select" being less rare now
+    "select_contours_xld": ["select_contours_xld", "contour_select", "hx_select_xld_point"],
     "hx_gen_parallel_contour": ["hx_gen_parallel_contour", "gen_contour_region_xld", "gen_region_contour_xld"],
 })
 

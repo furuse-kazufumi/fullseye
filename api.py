@@ -1181,6 +1181,10 @@ import cloudio  # noqa: E402  (point clouds that carry their values; files with 
 from cloudio import (  # noqa: E402,F401
     cloud_make, cloud_points, cloud_take, cloud_merge, cloud_read, cloud_write,
 )
+import gssel  # noqa: E402  (3-D Gaussian Splatting: every column, measured, selected by conditions, floaters removed)
+from gssel import (  # noqa: E402,F401
+    gs_read, gs_write, gs_take, gs_to_cloud, gs_features, gs_select, gs_remove_floaters,
+)
 import cloudsel  # noqa: E402  (points and groups of points: measured, selected by conditions, places, nearness)
 from cloudsel import (  # noqa: E402,F401
     cloud_features, cloud_select, cloud_remove_outliers, cloud_select_in, cloud_select_near,
@@ -1204,6 +1208,7 @@ __all__ = [
     "PrecisionUnion",
     "contourfeat", "contour_features", "contour_select", "line_features", "line_select", "line_parallel_pairs",
     "cloudio", "cloud_make", "cloud_points", "cloud_take", "cloud_merge", "cloud_read", "cloud_write",
+    "gssel", "gs_read", "gs_write", "gs_take", "gs_to_cloud", "gs_features", "gs_select", "gs_remove_floaters",
     "cloudsel", "cloud_features", "cloud_select", "cloud_remove_outliers", "cloud_select_in", "cloud_select_near",
     "cloud_groups", "cloud_select_groups",
     "selectcond", "select_rows", "condition_names", "ConditionError",

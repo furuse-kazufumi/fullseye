@@ -175,6 +175,7 @@ _CHOICE_LITERAL = {
     ("line_select", "missing"): ("drop", "keep", "error"),
     ("cloud_select", "missing"): ("drop", "keep", "error"),
     ("cloud_select_groups", "missing"): ("drop", "keep", "error"),
+    ("gs_select", "missing"): ("drop", "keep", "error"),
     ("cloud_read", "missing"): ("drop", "error"),
     ("cloud_remove_outliers", "side"): ("high", "low", "both"),
     ("fresnel_dielectric", "polarization"): ("unpolarized", "s", "p"),
@@ -574,6 +575,7 @@ _TEXT_PARAM_KINDS = {
     ("line_features", "names"): "text_or_list",
     ("cloud_features", "names"): "text_or_list",
     ("cloud_groups", "names"): "text_or_list",
+    ("gs_features", "names"): "text_or_list",
     **{("lens_file_drawing", name): "text" for name in ("source", "title", "path")},
 }
 

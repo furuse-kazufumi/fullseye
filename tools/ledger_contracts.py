@@ -1276,7 +1276,7 @@ def _knob_builders():
                        rng.uniform(-3.0, 8.0, (8, 3))])
         nrm = rng.normal(size=(len(p), 3))
         return {"points": p, "normals": nrm / np.linalg.norm(nrm, axis=1)[:, None], "colors": rng.random((len(p), 3)),
-                "attributes": {"label": np.repeat([0, 1, 2], [n, 40, 8]), "intensity": rng.random(len(p))}}
+                "attributes": {"label": np.repeat([1, 2, 3], [n, 40, 8]), "intensity": rng.random(len(p))}}
 
     def bare_cloud(pool, rng):                     # without normals, so that slope_deg uses k
         return {"points": value_cloud(pool, rng)["points"]}
@@ -1292,6 +1292,25 @@ def _knob_builders():
 
     def cloud_groups(pool, rng):
         return [value_cloud(pool, rng), "points > 20"], {}
+
+    def gaussians(pool, rng):
+        # 2026-12-27: Gaussians with needles, faint, large and lonely ones, so that every limit has something to judge
+        n = 150
+        size = np.sort(rng.uniform(0.01, 0.05, (n, 3)), axis=1)
+        p = rng.random((n, 3))
+        size[:12] = np.outer(np.geomspace(0.1, 2.0, 12), [0.01, 0.02, 1.0])
+        p[12:24] = 1.0 + np.outer(np.geomspace(0.5, 9.0, 12), [1.0, 1.0, 1.0])
+        size[24:28] = np.outer([0.2, 0.35, 0.6, 1.0], [0.8, 0.9, 1.0])          # haze above, not a needle
+        p[24:28, 2] = 1.8
+        q = rng.normal(size=(n, 4))
+        return [{"xyz": p, "scale": size, "rot": q / np.linalg.norm(q, axis=1)[:, None], "rgb": rng.random((n, 3)),
+                 "opacity": np.r_[np.ones(40), np.geomspace(1e-3, 1.0, n - 40)[rng.permutation(n - 40)]]}], {}
+
+    def measure_gaussians(pool, rng):
+        return [gaussians(pool, rng)[0][0], ["gap", "slope_deg", "group_size"]], {"radius": 0.2}
+
+    def select_gaussians(pool, rng):
+        return [gaussians(pool, rng)[0][0], "gap > 1 and slope_deg < 60 and neighbors > 2"], {"radius": 0.2}
 
     def bracket_scene(pool, rng):
         # 2026-11-03: find_surface_pose's angle_bins / k_normals only show when the answer is not
@@ -1322,6 +1341,7 @@ def _knob_builders():
             "fit_circle_geometric": short_arc,
             "phase_correlation_shift": subpixel_pair,
             "contour_features": measured_contours, "contour_select": select_contours, "line_features": segments,
+            "gs_features": measure_gaussians, "gs_select": select_gaussians, "gs_remove_floaters": gaussians,
             "cloud_features": measure_cloud, "cloud_select": select_cloud,
             "cloud_remove_outliers": stray_cloud, "cloud_select_groups": cloud_groups,
             "line_select": select_segments, "line_parallel_pairs": segments, "select_rows": feature_table,

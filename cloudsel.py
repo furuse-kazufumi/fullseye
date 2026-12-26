@@ -832,8 +832,11 @@ GROUP_ITEMS: dict[str, dict] = _items(
 class _Groups:
     """The points of a cloud, sorted by group."""
 
-    def __init__(self, op, cloud, group):
-        self.op, self.cloud = op, cloud
+    def __init__(self, op, cloud, group, none):
+        self.op, self.cloud, self.notes = op, cloud, []
+        if none is not None and (isinstance(none, bool) or none not in (0, -1)):
+            raise ValueError("%s: none must be 0 (0 is no group, groups count from 1) or -1 (negative is no group, groups "
+                             "count from 0), got %r" % (op, none))
         have = cloud["attributes"]
         if not isinstance(group, str) or group not in have:
             raise ValueError("%s: the cloud has no attribute %r to group by (it has %s). segment3d.euclidean_cluster gives "
@@ -846,8 +849,17 @@ class _Groups:
                 raise ValueError("%s: attribute %r holds decimals, not group numbers" % (op, group))
         else:
             some = np.ones(len(v), bool)
-        if v.dtype.kind in "if":
-            some &= ~(v < 0)                           # -1 marks points without a group
+        if v.dtype.kind in "iuf":
+            negative, zero = bool((v < 0).any()), bool((v == 0).any())
+            if none == 0 and negative:
+                raise ValueError("%s: none=0 says that groups count from 1, but attribute %r has negative numbers" % (op, group))
+            if none is None and zero and not negative:
+                raise ValueError("%s: attribute %r has 0 and no negative number, so it is open whether 0 is a group. Say none=0 "
+                                 "(0 is no group, groups count from 1) or none=-1 (0 is a group, negative is none, as from "
+                                 "euclidean_cluster); group_label_convert changes one into the other" % (op, group))
+            if none is None and negative:
+                self.notes.append("%s has negative numbers: read as groups from 0, negative is no group" % group)
+            some &= ~(v == 0) if none == 0 else ~(v < 0)
         rows = np.flatnonzero(some)
         self.labels, of = np.unique(v[rows], return_inverse=True)
         if self.labels.dtype.kind == "f":
@@ -947,18 +959,23 @@ class _Groups:
         return out
 
 
-def cloud_groups(cloud: Any, names: Union[str, Iterable[str], None] = None, *, group: str = "label") -> dict:
+def cloud_groups(cloud: Any, names: Union[str, Iterable[str], None] = None, *, group: str = "label",
+                 none: Optional[int] = None) -> dict:
     """Measure the groups (clusters) of a point cloud: a table with one row per group.
 
     Parameters
     ----------
     cloud : dict
         A cloud with an attribute that holds the group of each point, for example from ``euclidean_cluster``:
-        ``cloud_make(points, attributes={"label": numbers})``. Points with a negative number or ``nan`` are in no group.
+        ``cloud_make(points, attributes={"label": numbers})``. Points with ``nan`` are in no group.
     names : str or list of str, optional
         The values wanted, see :data:`GROUP_ITEMS`, or ``mean_<attribute>``. Default: all of :data:`GROUP_ITEMS`.
     group : str
         The attribute with the groups.
+    none : int, optional
+        Which number means "in no group": ``0`` (groups count from 1) or ``-1`` (every negative one; groups count from 0, as
+        ``euclidean_cluster`` gives them). Without it negative numbers settle the matter; a 0 without any negative number
+        is refused, because it could mean either.
 
     Returns
     -------
@@ -975,7 +992,7 @@ def cloud_groups(cloud: Any, names: Union[str, Iterable[str], None] = None, *, g
         ([3, 7], [1, 2], [0.0, 4.0])
     """
     op = "cloud_groups"
-    return _Groups(op, _as_cloud(op, cloud), group).table(names)
+    return _Groups(op, _as_cloud(op, cloud), group, none).table(names)
 
 
 def _by_label(op, node, labels):
@@ -992,8 +1009,8 @@ def _by_label(op, node, labels):
     return node
 
 
-def cloud_select_groups(cloud: Any, condition: Any = None, *, group: str = "label", at: Any = None,
-                        missing: str = "drop") -> dict:
+def cloud_select_groups(cloud: Any, condition: Any = None, *, group: str = "label", none: Optional[int] = None,
+                        at: Any = None, missing: str = "drop") -> dict:
     """Select whole groups (clusters) of a point cloud by a condition, or the groups at given places.
 
     Parameters
@@ -1006,6 +1023,8 @@ def cloud_select_groups(cloud: Any, condition: Any = None, *, group: str = "labe
         7). Numbers in ``like`` and ``nearest`` are numbers of groups.
     group : str
         The attribute with the groups.
+    none : int, optional
+        Which number means "in no group", ``0`` or ``-1``, as in :func:`cloud_groups`.
     at : (x, y, z) or array (M, 3), optional
         The groups of the points nearest to these places (a click). Together with ``condition`` both must hold.
     missing : str
@@ -1031,10 +1050,10 @@ def cloud_select_groups(cloud: Any, condition: Any = None, *, group: str = "labe
     c = _as_cloud(op, cloud)
     if condition is None and at is None:
         raise ValueError("%s: give a condition, or places in at" % op)
-    g = _Groups(op, c, group)
+    g = _Groups(op, c, group, none)
     n = len(g.labels)
     chosen, why, more = np.ones(n, bool), [""] * n, {}
-    notes = ["%d points are in no group" % g.outside] if g.outside else []
+    notes = g.notes + (["%d points are in no group" % g.outside] if g.outside else [])
     undecided = np.zeros(n, bool)
     if condition is not None:
         cond = selectcond.condition(condition)

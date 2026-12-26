@@ -211,6 +211,7 @@ OP_PARAM_HINTS = {
     ("contour_select", "condition"): lambda rng: "length > 5 and points >= 3",
     ("line_select", "condition"): lambda rng: "length > 0.5",
     ("cloud_select", "condition"): lambda rng: "nearest_distance > 0 and not outlier(z, 5)",
+    ("gs_select", "condition"): lambda rng: "opacity > 0.1 and length < 5",
     ("cloud_select_groups", "condition"): lambda rng: "points > 3",
     ("select_rows", "condition"): lambda rng: "area > 200 and circularity > 0.8",
     # プレノプティック MLA の生成元。

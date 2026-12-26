@@ -69,13 +69,14 @@ def main():
 
     labels = segment3d.euclidean_cluster(above["points"], 3.0, min_size=100)
     parts = cloudio.cloud_make(above, attributes={"label": labels})
-    table = cloudsel.cloud_groups(parts, ["label", "points", "length", "breadth", "thickness", "red", "blue"])
+    table = cloudsel.cloud_groups(parts, ["label", "points", "length", "breadth", "thickness", "red", "blue"],
+                                  none=-1)                # euclidean_cluster counts from 0
     print("3. parts:")
     for k in range(len(table["label"])):
         print("   %d: %4d points, %.1f x %.1f x %.1f mm, red %.2f, blue %.2f" % tuple(v[k] for v in table.values()))
 
     want = "length in [30, 50] and thickness < 2 and red > 0.5"
-    red = cloudsel.cloud_select_groups(parts, want)
+    red = cloudsel.cloud_select_groups(parts, want, none=-1)
     print("4. %s: groups %s" % (want, red["groups"].tolist()))
     for g, why in zip(red["dropped_groups"], red["reasons"]):
         print("   without %d: %s" % (g, why))
