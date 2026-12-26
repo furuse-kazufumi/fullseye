@@ -626,7 +626,11 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-27: 2148 → 2150(+2)。内側の部品 backend_safe.is_plain(平らな画像の判定)と video.gif_delay_ms(GIF の 1 コマの時間)。
 # 2026-12-27 窓の追い(項目を選ぶ・領域の道具): 2150 → 2158(+8)。内側の部品。
 # 2026-12-27 領域の特徴量の表: 2158 → 2162(+4)。objruns の RegionRuns / regions_as_runs、objitems の Item / item_text(内側の層)。
-_HIDDEN_FUNCTIONS_TODAY = 2162
+# 2026-12-27 カメラの見え方・平面・立体: 2162 → 2177(+15)。
+#   2026-12-27 opscamview 5(台帳の決まりの名前 call / get / info / missing と、facade が名前を 1 か所から読む public)。
+#   2026-12-27 opsplaneconv 5(同じ 5 つ)。
+#   2026-12-27 opssolidconv 5(同じ 5 つ)。
+_HIDDEN_FUNCTIONS_TODAY = 2177
 
 
 def _hidden_total():

@@ -109,6 +109,22 @@ guess. A different object whose visible part looks alike can still be reported a
   Limits set on the old value have to be chosen again. `PHI1` and all other answers are unchanged. The description of `moments_3rd_invar` now says
   that it divides by `F**2.5` (independent of the size) where HALCON's reference prints `F**3`.
 
+### The camera's view: from 3-D to the picture and back (`camview`, names provisional)
+
+- `camera_model` holds one camera: intrinsics, lens distortion, picture size and pose. A pose is only accepted together with its convention (`axes`: OpenCV, OpenGL or ROS; `direction`: world to camera or camera to world). `camera_pose_convert` rewrites a pose, `camera_convention_find` finds the convention from points and their pixels, and `camera_conventions` lists which convention 19 existing functions use.
+- `view_render` draws meshes, points, Gaussian splats and basic shapes at once and returns colour, depth, object number, face number, normal and 3-D position on the same pixels, also for a camera with lens distortion. A floor that passes under the camera is not lost.
+- `view_points_to_pixels` tells a point behind the camera, beyond the range of the distortion formula and outside the picture apart.
+- `view_pixels_to_points`, `view_pixels_to_rays`, `view_region_to_points` and `view_box_to_floor` go from pixels, regions, contours and detection boxes to 3-D. What has no answer is NaN with a reason.
+- `view_ray_hits` returns every surface a pixel looks through, nearest first, with object and face number.
+- `view_region_to_points(one_surface=True)` keeps one flat face, so the side of a part no longer widens its top, and the size is measured on the fitted plane (`extent`, with `extent_tol` = one pixel).
+- `view_carry_to_points`, `view_carry_to_faces` and `view_carry_to_image` carry label numbers or colours from any number of pictures to points, faces or another camera. Numbers are never renumbered, hidden points stay undecided (-1), and the number of pictures that disagree is returned. `view_visible_points` tells which points are seen and why the others are not.
+- `view_visible_share` splits every object into seen, hidden (and by which object) and outside the picture.
+- `view_point_uncertainty` turns errors of pixel, depth, focal length, image centre, rotation and position of the camera into the error of the 3-D position, with its direction and main cause.
+- On a plane (`planeconv`): `plane_frame` fits or takes a plane and fixes its axes, `plane_points_to_xy` and `plane_xy_to_points` go down to it and back, `plane_points_to_polygon` outlines points with notches and holes, `plane_polygon_to_region` and `plane_region_to_polygon` go to pixels and back without losing one, and `plane_polygon_to_points` returns to 3-D contours and points.
+- Flat shapes and solids (`solidconv`): `mesh_extrude_polygon` and `mesh_revolve_polygon` turn an outline with holes into a closed mesh, `mesh_cut_by_plane` cuts a mesh with any plane and returns closed rings and lines that do not close separately, `mesh_shadow_region` drops the shadow of a mesh onto a plane, and `mesh_from_shape` builds a box, ball, cylinder or flat plate where it stands.
+- These operators are in the typed ledger (`opscamview`, `opsplaneconv`, `opssolidconv`) with a new kind `camera`. All these names are provisional and read from one table.
+- Example `camera_click_to_grasp.py`: click a part, get its position and direction, draw them back on the picture.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

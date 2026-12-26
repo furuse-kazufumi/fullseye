@@ -1596,6 +1596,25 @@ __all__ += [
     "wet_surface_color",
 ]
 
+# What a camera sees of a 3-D scene, and back from its pixels to 3-D (camview; the conventions are written there).
+# The names are provisional and read from one place, opscamview.NAMES.
+from opscamview import public as _camview_public  # noqa: E402
+
+globals().update(_camview_public())
+__all__ += list(_camview_public())
+
+# On a plane: 3-D points, polygons with holes, regions (planeconv). Provisional names, from opsplaneconv.NAMES.
+from opsplaneconv import public as _planeconv_public  # noqa: E402
+
+globals().update(_planeconv_public())
+__all__ += list(_planeconv_public())
+
+# Flat shapes and solids: extrusion, revolution, section, shadow, basic shapes (solidconv). Provisional names, from opssolidconv.NAMES.
+from opssolidconv import public as _solidconv_public  # noqa: E402
+
+globals().update(_solidconv_public())
+__all__ += list(_solidconv_public())
+
 # The person at the screen: show(img) or show("out.png") opens a window, windows() lists, moves and closes them.
 from fullseye_view import show, show_image, windows  # noqa: E402
 
