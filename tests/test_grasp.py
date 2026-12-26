@@ -231,8 +231,8 @@ def test_collision_free_flags_a_protruding_point():
     blocked = np.array([[0, 0, 0.05]])
     assert grasp.collision_free(g, blocked, gripper_width=0.12, finger_len=0.05) is False
     # empty / clear surroundings -> free
-    assert grasp.collision_free(g, np.zeros((0, 3)), gripper_width=0.12, finger_len=0.05)
-    assert grasp.collision_free(g, np.array([[0.5, 0.5, 0.5]]),
+    assert grasp.collision_free(g, np.zeros((0, 3)), gripper_width=0.12, finger_len=0.05) is None   # 何も調べていない
+    assert grasp.collision_free(g, np.array([[0.5, 0.5, 0.5], [0, 0, 0.02]]),
                                 gripper_width=0.12, finger_len=0.05) is True
 
 

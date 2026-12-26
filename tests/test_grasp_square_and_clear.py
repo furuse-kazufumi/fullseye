@@ -97,17 +97,17 @@ def test_a_neighbour_blocks_and_the_reason_names_its_points():
 
 
 def test_a_neighbour_just_outside_the_opening_is_seen_with_the_finger_thickness():
-    near = np.array([[0, 0.033, 0.0]])
+    near = np.array([[0, 0.033, 0.0], [0, 0.02, 0.0]])          # 2 つ目は物の面(手の中に点が無いと「不明」)
     assert grasp.collision_free(_held(), near, gripper_width=0.06) is True
     d = grasp.collision_free(_held(), near, gripper_width=0.06, finger_thickness=0.01, details=True)
     assert d["free"] is False and "1 where the open finger" in d["reason"]
 
 
 def test_the_table_and_the_side():
-    table = np.array([[0, 0.025, -0.015]])                     # 接近の向きに 15 mm 先
+    table = np.array([[0, 0.025, -0.015], [0, 0.02, 0.0]])                     # 接近の向きに 15 mm 先
     assert grasp.collision_free(_held(), table, gripper_width=0.06) is False       # 既定は用心する側
     assert grasp.collision_free(_held(), table, gripper_width=0.06, tip_len=0.01) is True
-    aside = np.array([[0.05, 0.025, 0.0]])
+    aside = np.array([[0.05, 0.025, 0.0], [0, 0.02, 0.0]])
     assert grasp.collision_free(_held(), aside, gripper_width=0.06) is False
     assert grasp.collision_free(_held(), aside, gripper_width=0.06, finger_width=0.02) is True
 
@@ -132,8 +132,8 @@ _REAL = dict(gripper_width=0.06, finger_width=0.02)
 @pytest.mark.parametrize("noise_mm", [0.0, 0.1, 0.3, 1.0])
 def test_the_noise_of_a_cloud_is_measured(name, noise_mm):
     P, _ = _shape(name, np.random.default_rng(0), 4000)
-    sd, spacing = grasp._cloud_noise(P + np.random.default_rng(1).normal(0, noise_mm * 1e-3, P.shape))
-    assert sd * 1000 == pytest.approx(noise_mm, rel=0.35, abs=1e-3) and 0 < spacing < 0.005
+    sd, why = grasp._cloud_noise(P + np.random.default_rng(1).normal(0, noise_mm * 1e-3, P.shape))
+    assert sd * 1000 == pytest.approx(noise_mm, rel=0.35, abs=1e-3) and why == ""
 
 
 @pytest.mark.parametrize("name", ["box", "plate", "cylinder", "L"])
@@ -166,3 +166,78 @@ def test_too_much_noise_is_said_and_not_allowed():
     assert d["free"] is False and "cannot be measured" in d["reason"] and d["noise"] is None
     d = grasp.collision_free(_held(), noisy, contact_tol=0.0039, details=True)  # 自分で決めた許しは、そのまま使う
     assert d["contact_tol"] == 0.0039 and d["noise"] is None
+
+
+# --- 独立の点検(12/27)で見つかった物 ------------------------------------------------------ #
+def _wall(y, rng, n=2000):
+    return np.c_[rng.uniform(-0.05, 0.05, n), np.full(n, y), rng.uniform(-0.015, 0.015, n)]
+
+
+def _hollow(rng, noise=0.0):
+    """板厚 1 mm の筒の側面(表と裏の点)。外の幅は 40 mm。"""
+    P = np.vstack([_wall(y, rng) for y in (-0.02, -0.019, 0.019, 0.02)])
+    return P + rng.normal(0, noise, P.shape)
+
+
+HAND = dict(gripper_width=0.06, finger_len=0.025, tip_len=0.008, finger_width=0.01)
+
+
+@pytest.mark.parametrize("gap", [0.0005, 0.001, 0.002])
+@pytest.mark.parametrize("noise", [0.0, 0.00005, 0.0001])
+def test_the_thickness_of_a_sheet_is_not_noise(gap, noise):
+    """直す前: 雑音 0 の板厚 1 mm を雑音 0.54 mm と読み、すき間 0.5 mm の隣の板を見逃した。"""
+    rng = np.random.default_rng(0)
+    part = _hollow(rng, noise)
+    beside = np.vstack([_wall(0.02 + gap, rng), _wall(0.021 + gap, rng)])
+    d = grasp.collision_free(_held(), np.vstack([part, beside + rng.normal(0, noise, beside.shape)]), details=True, **HAND)
+    assert d["free"] is False and d["contact_tol"] < 0.0011
+    alone = grasp.collision_free(_held(), part, details=True, **HAND)
+    assert alone["free"] is True and grasp._cloud_noise(part)[0] == pytest.approx(noise, rel=0.3, abs=1e-6)
+
+
+def test_a_sheet_that_cannot_be_told_from_noise_is_said():
+    noise, why = grasp._cloud_noise(_hollow(np.random.default_rng(0), 0.0002))
+    assert noise is None and "two surfaces" in why
+
+
+def test_a_surface_nearer_than_the_tolerance_is_named():
+    rng = np.random.default_rng(0)
+    cloud = np.vstack([_wall(y, rng) for y in (-0.02, 0.02, 0.0205)])          # 許しの 2 % = 0.8 mm より近い 1 枚の板
+    d = grasp.collision_free(_held(), cloud, details=True, **HAND)
+    assert d["free"] is False and "another surface stands only 0.0005 beyond" in d["reason"]
+    assert grasp.collision_free(_held(), cloud, contact_tol=0.0008, **HAND) is True             # 自分で決めた許しはそのまま
+
+
+@pytest.mark.parametrize("again", ["all", "part", "patch"])
+def test_repeated_and_crowded_points_do_not_tilt_the_grasps(again):
+    """直す前: 同じ点を 2 回入れると、通る候補が 160/168 から 25/168 になった。"""
+    P, N = _box([0, 0, 0], [0.10, 0.04, 0.03], 2000, np.random.default_rng(0))
+    if again == "patch":                                       # 上の面の真ん中だけ点が込んでいる
+        q = np.c_[np.random.default_rng(1).uniform(-0.003, 0.003, (3000, 2)), np.full(3000, 0.015)]
+        cloud, normals = np.vstack([P, q]), np.vstack([N, np.tile([0, 0, 1.0], (3000, 1))])
+    else:
+        k = len(P) if again == "all" else 1300
+        cloud, normals = np.vstack([P, P[:k]]), np.vstack([N, N[:k]])
+    g = grasp.sample_antipodal_grasps(cloud, normals, n_samples=300, width_max=0.06)
+    tilt = [np.degrees(np.arccos(min(1.0, np.abs(x.axis).max()))) for x in g]
+    assert len(g) > 50 and np.mean([grasp.collision_free(x, cloud) is True for x in g]) > 0.85 and np.median(tilt) < 0.01
+
+
+def test_a_hand_with_no_points_in_it_is_unknown():
+    P, _ = _shape("box", np.random.default_rng(0))
+    for cloud, word in ((np.zeros((0, 3)), "no point"), (P + 1.0, "no point"), (P / 1000, "whole cloud")):
+        assert grasp.collision_free(_held(), cloud) is None
+        d = grasp.collision_free(_held(), cloud, details=True)
+        assert d["free"] is None and word in d["reason"]
+    d = grasp.collision_free(_held(), P, details=True)
+    assert d["free"] is True and d["n_points"] > 100
+
+
+@pytest.mark.parametrize("name", ["box", "cylinder", "plate"])
+def test_two_points_of_one_noisy_face_come_last(name):
+    P, _ = _shape(name, np.random.default_rng(0), 12000)
+    P = P + np.random.default_rng(1).normal(0, 0.0003, P.shape)
+    g = grasp.sample_antipodal_grasps(P, n_samples=800, width_max=0.06)
+    narrow = np.array([x.width < 0.002 for x in g])            # どの形も 6 mm より薄い所は無い
+    assert narrow.any() and not narrow[: len(g) // 2].any()
+    assert all(x.quality == 0 for x, y in zip(g, narrow) if y)
