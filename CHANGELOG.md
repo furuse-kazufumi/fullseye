@@ -60,6 +60,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `find_deformable_surface_model`, `find_surface_model_image`: the result has `found`, which is False when fewer than `min_score` of the model points fit. `min_score` had no effect. The best pose is still returned.
 - `distance_object_model_3d` returns infinity when a cloud is empty; it returned 0, which means contact.
 - `reconstruct_surface_structured_light`: the second half of a fringe is used; its pixels came back without a depth. A warning is given when the depth jumps by more than half a period, because the fringe number is not known. `decode_structured_light_pattern` says that its phase is wrapped.
+- `find_surface_model_image`, `refine_surface_model_pose_image`: new `cx`, `cy` for the principal point. Without them pixel (0, 0) is assumed as before, with a warning, because the pose is then wrong for a normal camera picture.
 
 ### Defaults that changed since 1.3.4
 

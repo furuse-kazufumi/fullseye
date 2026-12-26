@@ -72,22 +72,35 @@ def refine_deformable_surface_model(model, scene_points, scene_normals=None):
     return {"R": R, "t": t}
 
 
-def find_surface_model_image(model, depth_image, focal=500.0, baseline=0.1, min_score=0.2):
-    """深度画像を点群化して surface モデルを検出(find_surface_model_image)。"""
+def _depth_image_cloud(depth_image, focal, baseline, cx, cy, op):
+    """深度画像 → 点群。主点 ``cx, cy`` が無ければ画素 (0, 0) とし、そう仮定したことを警告する。"""
     from reconstruction import reconstruct_surface_stereo
+    if cx is None or cy is None:
+        import warnings
+        warnings.warn("%s: cx / cy not given — the principal point is taken as pixel (0, 0). For a "
+                      "normal camera image this shears the cloud and the pose is wrong; pass cx and cy "
+                      "(often the image centre)" % op, UserWarning, stacklevel=3)
+        cx, cy = 0.0 if cx is None else cx, 0.0 if cy is None else cy
     d = np.asarray(depth_image, float)
     # depth を disparity とみなし点群化
     disparity = np.where(d > 1e-6, focal * baseline / d, 0.0)
-    cloud = reconstruct_surface_stereo(disparity, focal, baseline)
+    return reconstruct_surface_stereo(disparity, focal, baseline, cx, cy)
+
+
+def find_surface_model_image(model, depth_image, focal=500.0, baseline=0.1, min_score=0.2,
+                             cx=None, cy=None):
+    """深度画像を点群化して surface モデルを検出(find_surface_model_image)。"""
+    cloud = _depth_image_cloud(depth_image, focal, baseline, cx, cy, "find_surface_model_image")
     return find_deformable_surface_model(model, cloud, None, min_score)
 
 
-def refine_surface_model_pose_image(model_points, depth_image, focal=500.0, baseline=0.1):
-    """深度画像から点群化し ICP で姿勢精緻化(refine_surface_model_pose_image)。"""
-    from reconstruction import reconstruct_surface_stereo
-    d = np.asarray(depth_image, float)
-    disparity = np.where(d > 1e-6, focal * baseline / d, 0.0)
-    cloud = reconstruct_surface_stereo(disparity, focal, baseline)
+def refine_surface_model_pose_image(model_points, depth_image, focal=500.0, baseline=0.1,
+                                    cx=None, cy=None):
+    """深度画像から点群化し ICP で姿勢精緻化(refine_surface_model_pose_image)。
+
+    ``cx, cy`` は主点(列, 行)。省くと画素 (0, 0) とみなし ``UserWarning`` を出す。"""
+    cloud = _depth_image_cloud(depth_image, focal, baseline, cx, cy,
+                               "refine_surface_model_pose_image")
     return refine_surface_model_pose(model_points, cloud)
 
 
