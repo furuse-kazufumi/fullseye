@@ -141,7 +141,9 @@ def test_234_236_prepared_probe_exact_public_outputs_and_shared_coefficients():
     vol = rng.normal(size=(18, 17, 16))
     p0, p1, spacing = (1.2, 2.3, 0.7), (15.1, 13.2, 14.4), (2.0, 0.8, 1.3)
     prepared = volprobe.prepare_vol_probe(vol, spline_orders=(3,))
-    assert np.shares_memory(prepared.volume, vol)
+    # R080 VOLPROBE-STALE: with cached coefficients the volume is a snapshot; without, it is shared
+    assert not np.shares_memory(prepared.volume, vol)
+    assert np.shares_memory(volprobe.prepare_vol_probe(vol).volume, vol)
     assert not prepared.volume.flags.writeable
     for order in (1, 3):
         old = volprobe.vol_profile_line(vol, p0, p1, n=43, spacing=spacing, order=order)
