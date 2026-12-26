@@ -323,7 +323,7 @@ def arm_preset(model: str = "ur5e") -> dict:
                         (0, 0.0997, 0, -h), (0, 0.0996, 0, 0)], convention="standard", length_unit="m",
                        angle_unit="rad", limits=[(-_TWO_PI, _TWO_PI)] * 6, speed=[math.pi] * 6, name="UR5e")
     # (link the body moves with, 0 = the base; start; end; radius), in the frame of that link. The side offsets 138 mm and
-    # 7 mm and all radii are PROVISIONAL figures for a first look, not measured from the maker's CAD.
+    # 7 mm are the maker's (ur_description, config/ur5e/visual_parameters.yaml); all radii are PROVISIONAL, not from its CAD.
     arm["body"] = (("base", 0, (0, 0, 0), (0, 0, 0.1625), 0.06), ("shoulder", 1, (0, 0, 0), (0, 0, 0.138), 0.06),
                    ("upper arm", 2, (0.425, 0, 0.138), (0, 0, 0.138), 0.06),
                    ("elbow", 2, (0, 0, 0.138), (0, 0, 0.007), 0.05), ("forearm", 3, (0.3922, 0, 0.007), (0, 0, 0.007), 0.05),
