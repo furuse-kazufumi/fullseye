@@ -141,17 +141,51 @@ def adjust_mosaic_images(images, homographies):
 
 
 def bundle_adjust_mosaic(images, matches, seed=0):
-    """全画像対の対応からホモグラフィ群を最小二乗調整(bundle_adjust_mosaic)。
-    matches: {(i,j): (pts_i, pts_j)}。基準画像 0 に対する H を返す。"""
+    """画像対の対応から、基準画像 0 に対するホモグラフィ群を求める(bundle_adjust_mosaic)。
+    matches: {(i,j): (pts_i, pts_j)}。
+
+    画像 0 と直接の対応がある画像はその対で求める。無い画像は、すでに位置の決まった画像との対のうち
+    RANSAC の合意点が最も多いものから順に H を掛けてつなぐ。**同時最適化はしない**(閉ループの誤差は
+    配り直さない)。画像 0 へつながらない画像があれば ValueError(以前は黙って単位行列 = 画像 0 と
+    同じ位置を返した)。
+
+    つないだ H は ``|H[2, 2]| = 1`` に揃える。符号は変えない: 画像 0 から 90 度を超えて回った画像では
+    負になり、「画像 0 の後ろ側を見ている」ことを表す。"""
     n = len(images)
-    Hs = [np.eye(3) for _ in range(n)]
-    for j in range(1, n):
-        if (0, j) in matches:
-            p0, pj = matches[(0, j)]
-            Hs[j] = proj_match_points_ransac(pj, p0, seed=seed)["H"]
-        elif (j, 0) in matches:
-            pj, p0 = matches[(j, 0)]
-            Hs[j] = proj_match_points_ransac(pj, p0, seed=seed)["H"]
+    Hs = [np.eye(3)][:n] + [None] * (n - 1)
+    links = {}                                     # (決まった i, 未決の j) -> (合意点の数, H: j -> i)
+
+    def add_links(i):
+        for j in range(1, n):
+            if Hs[j] is not None:
+                continue
+            if (i, j) in matches:
+                pi, pj = matches[(i, j)]
+            elif (j, i) in matches:
+                pj, pi = matches[(j, i)]
+            else:
+                continue
+            fit = proj_match_points_ransac(pj, pi, seed=seed)
+            if fit["num_inliers"] > 0:             # 合意なしの H は単位行列の代用値で、つなぎに使えない
+                links[(i, j)] = (fit["num_inliers"], fit["H"])
+
+    if n:
+        add_links(0)
+        for (_, j), (_, H) in links.items():
+            Hs[j] = H
+        links.clear()
+        for i in [j for j in range(1, n) if Hs[j] is not None]:
+            add_links(i)
+    while links:
+        i, j = max(links, key=lambda k: links[k][0])
+        H = Hs[i] @ links[(i, j)][1]
+        Hs[j] = H / (abs(H[2, 2]) or 1.0)
+        links = {k: v for k, v in links.items() if k[1] != j}
+        add_links(j)
+    lost = [j for j in range(n) if Hs[j] is None]
+    if lost:
+        raise ValueError("bundle_adjust_mosaic: images %r have no usable chain of matches to image 0"
+                         % (lost,))
     return Hs
 
 

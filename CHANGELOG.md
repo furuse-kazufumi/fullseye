@@ -54,6 +54,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `xwt_mra_component`: pictures whose sides are not multiples of 8 were refused; they are extended by reflection and cut back. The text had the order of the levels the wrong way round: level 1 is the coarsest.
 - `sk_entropy_feat`: in a filtered or computed picture every value is different, so the result was only the logarithm of the number of pixels. It is counted on 256 grey levels now (0 to 8 bits); pictures from 8-bit files keep their value. It takes longer for them (8 to 51 ms for 1.5 million pixels).
 - `xmh_majority`: 4 of 9 pixels counted as a majority and the border was always empty. More than half is needed now, and the picture is mirrored at its border. The operator no longer needs `mahotas`.
+- `bundle_adjust_mosaic`, `gen_bundle_adjusted_mosaic`: only pictures with a direct pair to the first one were placed, all others stayed on top of it. They are joined through the pair with the most agreeing points now; a picture without any connection is refused. It is still no simultaneous adjustment, and the help says so. It takes longer, because all pairs are fitted.
 
 ### Defaults that changed since 1.3.4
 
@@ -104,6 +105,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `xwt_mra_component` on a picture 500 pixels wide | error, or the fallback | computed |
 | `sk_entropy_feat` of the camera photograph after a blur | 18.0 | 7.07 |
 | `xmh_majority`, a pixel with 4 of 9 neighbours set / a full picture, border pixels | 1 / 0 | 0 / 1 |
+| `bundle_adjust_mosaic`, pictures without a pair to the first one | no movement | placed through their neighbours |
 
 ## 1.3.4 — 2026-12-26
 
