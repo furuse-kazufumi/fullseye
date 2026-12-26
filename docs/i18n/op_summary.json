@@ -8459,13 +8459,13 @@
    "hi": "Moravec corner detection (skimage ``feature.corner_moravec``)। हर pixel को केंद्र मानने वाली छोटी window को ऊपर-नीचे-बाएँ-दाएँ-तिरछा खिसकाने पर pixel मानों के अंतर के न्यूनतम को corner strength मानता है; यह सबसे classic corner detection में से एक है (Harris/Shi-Tomasi का पूर्वज)। परिणाम अधिकतम absolute value से normalise।"
   },
   "2d/xsk3_diameter_closing": {
-   "fp": "0bcef37e6139",
-   "en": "Diameter closing (skimage ``morphology.diameter_closing``). A closing that, instead of the area used by xsk3_area_closing, selects targets by the diagonal length (diameter) of the connected component's bounding box - the diameter criterion suits elongated structures, and the area criterion suits round structures.",
-   "zh": "直径闭运算(skimage ``morphology.diameter_closing``)。与 xsk3_area_closing 使用面积不同，本运算以连通分量外接矩形的对角线长度(直径)来选取对象——细长结构适合用直径基准，圆形结构适合用面积基准，可视情况区分使用。",
-   "tw": "直徑閉運算(skimage ``morphology.diameter_closing``)。與 xsk3_area_closing 使用面積不同，本運算以連通元件外接矩形的對角線長度(直徑)來選取對象——細長結構適合用直徑基準，圓形結構適合用面積基準，可視情況區分使用。",
-   "ko": "지름 클로징(skimage ``morphology.diameter_closing``). xsk3_area_closing의 면적 대신, 연결 성분의 외접 사각형 대각선 길이(지름)로 대상을 선택하는 클로징 —— 가늘고 긴 구조에는 지름 기준, 둥근 구조에는 면적 기준이 적합하여 구분해 쓸 수 있다.",
-   "de": "Durchmesser-Closing (skimage ``morphology.diameter_closing``). Ein Closing, das anstelle der bei xsk3_area_closing verwendeten Fläche das Ziel anhand der Diagonallänge (des Durchmessers) des umschreibenden Rechtecks der zusammenhängenden Komponente auswählt — das Durchmesserkriterium eignet sich für langgestreckte Strukturen, das Flächenkriterium für runde Strukturen, sodass man je nach Fall wählen kann.",
-   "hi": "Diameter closing (skimage ``morphology.diameter_closing``)। xsk3_area_closing के क्षेत्रफल के बजाय connected component के bounding rectangle की diagonal लंबाई (व्यास) से लक्ष्य चुनने वाला closing —— लंबी-पतली संरचनाओं के लिए व्यास मानदंड और गोल संरचनाओं के लिए क्षेत्रफल मानदंड उपयुक्त है, इस तरह उपयोग बाँटा जा सकता है।"
+   "fp": "7bc15e26020d",
+   "en": "Diameter closing (skimage ``morphology.diameter_closing``). A closing that, instead of the area used by xsk3_area_closing, selects targets by the longer side of the connected component's bounding box - the diameter criterion suits elongated structures, and the area criterion suits round structures.",
+   "zh": "直径闭运算(skimage ``morphology.diameter_closing``)。与 xsk3_area_closing 使用面积不同，本运算以连通分量外接矩形的长边来选取对象——细长结构适合用直径基准，圆形结构适合用面积基准，可视情况区分使用。",
+   "tw": "直徑閉運算(skimage ``morphology.diameter_closing``)。與 xsk3_area_closing 使用面積不同，本運算以連通元件外接矩形的長邊來選取對象——細長結構適合用直徑基準，圓形結構適合用面積基準，可視情況區分使用。",
+   "ko": "지름 클로징(skimage ``morphology.diameter_closing``). xsk3_area_closing의 면적 대신, 연결 성분의 외접 사각형의 긴 변으로 대상을 선택하는 클로징 —— 가늘고 긴 구조에는 지름 기준, 둥근 구조에는 면적 기준이 적합하여 구분해 쓸 수 있다.",
+   "de": "Durchmesser-Closing (skimage ``morphology.diameter_closing``). Ein Closing, das anstelle der bei xsk3_area_closing verwendeten Fläche das Ziel anhand der längeren Seite des umschreibenden Rechtecks der zusammenhängenden Komponente auswählt — das Durchmesserkriterium eignet sich für langgestreckte Strukturen, das Flächenkriterium für runde Strukturen, sodass man je nach Fall wählen kann.",
+   "hi": "Diameter closing (skimage ``morphology.diameter_closing``)। xsk3_area_closing के क्षेत्रफल के बजाय connected component के bounding rectangle की लंबी भुजा से लक्ष्य चुनने वाला closing —— लंबी-पतली संरचनाओं के लिए व्यास मानदंड और गोल संरचनाओं के लिए क्षेत्रफल मानदंड उपयुक्त है, इस तरह उपयोग बाँटा जा सकता है।"
   },
   "2d/xsk3_estimate_sigma": {
    "fp": "351a87a87506",

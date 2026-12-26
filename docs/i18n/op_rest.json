@@ -2338,13 +2338,13 @@
    "hi": "``a`` area threshold (``int(16+a*100)`` से 16–116 pixels) sweep करता है। ``b`` उपयोग नहीं होता।"
   },
   "2d/xsk3_diameter_closing": {
-   "fp": "a930bb8cf2aa",
-   "en": "``a`` sweeps the diameter threshold (4–34 pixels via ``4+int(a*30)``). ``b`` is unused.",
-   "zh": "``a`` 调节直径阈值(通过 ``4+int(a*30)`` 取 4~34 像素)。``b`` 未使用。",
-   "tw": "``a`` 調節直徑閾值(透過 ``4+int(a*30)`` 取 4~34 像素)。``b`` 未使用。",
-   "ko": "``a``는 직경 임계값(``4+int(a*30)``로 4~34화소)을 바꾼다. ``b``는 사용하지 않는다.",
-   "de": "``a`` variiert den Durchmesser-Schwellwert (4–34 Pixel über ``4+int(a*30)``). ``b`` wird nicht verwendet.",
-   "hi": "``a`` व्यास threshold (``4+int(a*30)`` से 4–34 pixels) sweep करता है। ``b`` उपयोग नहीं होता।"
+   "fp": "9a368c571606",
+   "en": "``a`` sweeps the diameter threshold (4–34 pixels via ``4+int(a*30)``; hollows shorter than this are filled). ``b`` is unused.",
+   "zh": "``a`` 调节直径阈值(通过 ``4+int(a*30)`` 取 4~34 像素,填平小于它的凹陷)。``b`` 未使用。",
+   "tw": "``a`` 調節直徑閾值(透過 ``4+int(a*30)`` 取 4~34 像素,填平小於它的凹陷)。``b`` 未使用。",
+   "ko": "``a``는 직경 임계값(``4+int(a*30)``로 4~34화소, 이보다 작은 오목부를 메운다)을 바꾼다. ``b``는 사용하지 않는다.",
+   "de": "``a`` variiert den Durchmesser-Schwellwert (4–34 Pixel über ``4+int(a*30)``; kürzere Vertiefungen werden gefüllt). ``b`` wird nicht verwendet.",
+   "hi": "``a`` व्यास threshold (``4+int(a*30)`` से 4–34 pixels; इससे छोटे गड्ढे भरे जाते हैं) sweep करता है। ``b`` उपयोग नहीं होता।"
   },
   "2d/xsk3_corner_moravec": {
    "fp": "173cd0e9943c",
