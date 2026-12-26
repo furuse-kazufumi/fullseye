@@ -88,3 +88,10 @@ def test_the_same_verbs_for_every_kind(desk, tmp_path):
     assert "4" in str(len(view.windows()["windows"]))
     with pytest.raises(ValueError, match="no commands of its own"):
         view.windows("do", "words", what="state")
+
+
+def test_every_kind_from_the_command_line(desk, tmp_path):
+    """The options of the other kinds, which are left out, do not disturb (they did for --text, --number and --graph)."""
+    (tmp_path / "t.csv").write_text("a,b\n1,2\n")
+    for words_, kind in ((["--text", "**x**"], "text"), (["--number", "3.02"], "number"), (["--graph", "3,5,4"], "graph"), ([str(tmp_path / "t.csv")], "table")):
+        assert view.cli_show(words_ + ["--window", "cli " + kind]) == 0, kind

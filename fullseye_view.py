@@ -870,7 +870,7 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     if source_window(x) is not None:
         x, facts = window_data(source_window(x))
         title, source = title or facts["shows"], source or "window:W%s" % facts["window"][1:]
-    words = {**(options or {}), **words}
+    words = {k: v for k, v in {**(options or {}), **words}.items() if v is not None}      # an option that was left out on the command line
     if x is None or any(v is not None for v in (text, table, number, graph)):
         from fullseye_view_text import ready
         item, title = ready(x, title, kind, append, text=text, table=table, number=number, graph=graph, **words)

@@ -5,6 +5,31 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.5 — unreleased
+
+### Windows for more than pictures
+
+- `fullseye.show`, `fullseye show FILE` and the MCP tool `fullseye_show` also open text, tables, numbers with limits, graphs, 3-D content with a viewing
+  cube, diagrams, lenses with their light paths, films, distributions of a picture (`--kind histogram`), regions with their features and processing
+  times. All follow the same rules for name, place, copying and saving; `docs/WINDOW_KINDS.md` lists them.
+- `fullseye windows do NAME WORDS` (MCP: `action="do"`) does in a window what the mouse can do there; `help` lists the words.
+- False colours: `--lut turbo --range 0,2.5` for `show`, `apply` and `pipeline`, `lut` and `range` in Python and MCP. A bar beside the picture shows the
+  colours, values, unit and histogram; its two ends can be dragged. Values outside the range and NaN have colours of their own. The
+  numbers and saved files stay as they are; a name such as `a.shown.png` saves the coloured picture with its bar.
+- `fullseye apply OP in.png --time --limit 20ms --show` measures the computation. The criterion is written beside the result: 99 % of the runs keep the
+  limit (below 100 runs: every one), or `--rule every`: one run over it fails. A missed limit gives the exit code 4. MCP: `timing=true`.
+- One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
+- The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
+
+### 変わった既定 / changed defaults
+
+- `apply` and `pipeline` with `--show`: a number at the end also opens a window of its own.
+- `show` refuses an option that the kind does not have (it was ignored).
+- The words along the top of a 3-D window (front, back, ...) are replaced by the viewing cube.
+- A `.json` file that holds a drawing opens as a diagram and not as a table.
+- `fullseye.show(3.02)` shows the number (it was a `TypeError`).
+- MCP: `what` of `fullseye_windows` is free text; the minimal profile no longer lists `zoom` and `view` of `fullseye_show`.
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design

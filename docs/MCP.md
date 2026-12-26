@@ -287,6 +287,9 @@ op台帳 `MCP_PHYSICAL_PARAMS` から列挙され、現在は14 opである。�
 {"name":"fullseye_show","arguments":{"text":"37 個のうち **5 個**が <span style=\"color:red\">大きすぎる</span>"}}
 {"name":"fullseye_show","arguments":{"table":{"rows":[{"grain":1,"area":812.4},{"grain":2,"area":640}],"units":{"area":"px"},"limits":{"area":[200,800]}}}}
 {"name":"fullseye_windows","arguments":{"action":"close","window":"before"}}
+{"name":"fullseye_show","arguments":{"path":"height.npy","options":{"lut":"turbo","range":"0,2.5","unit":"mm"}}}
+{"name":"fullseye_windows","arguments":{"action":"do","window":"main","what":"range 0,1"}}
+{"name":"fullseye_apply","arguments":{"handle":"fullseye://img/<16 hex>","op":"median","timing":true}}
 ```
 
 - 名前を言わなければ窓は 1 枚(`main`)で、次の絵はそこで入れ替わる。場所・大きさ・拡大はそのまま残る。
