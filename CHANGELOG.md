@@ -14,7 +14,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `max_diameter_object_model_3d`, 100,000 points on a sphere | out of memory | the exact answer, in 2 s |
 | `max_diameter_object_model_3d`, `moments_object_model_3d` with a NaN or infinite point | NaN | refused, with the number of such points |
 | `find_surface_pose`, model and scene of 2,000 points | 142 s | 2 s; above 1,000 points the vote uses a thinned cloud and the last refinement all points of the scene |
+| `find_surface_pose`, object seen from one side only | mostly a wrong pose, with nothing to tell | the pose is refined and scored on the visible part only; see below |
+| `find_surface_pose`, keys of the answer | `R`, `t`, `rmse`, `votes`, `inlier_fraction` | the same, and `found`, `score`, `visible_fraction`, `reason` (not with `refine=False`) |
 | `curve3d_tube_mesh(closed=True)` | the last ring missed the first, and could be turned against it | the rings are the same points; the turn is spread along the curve |
+
+### Finding an object that is only partly visible
+
+`find_surface_pose` takes a new optional argument `viewpoint`, the position of the camera in the coordinates of the scene
+(`(0, 0, 0)` for a cloud in camera coordinates). Pass it when you have it: normals are turned to the camera, only the part of
+the model that the camera can see is scored, and a pose is rejected when the scene shows something behind the place where the
+object should be. **Check `found` before you use the pose**: without the object in the scene, `R` and `t` are only the least bad
+guess. A different object whose visible part looks alike can still be reported as found. Example: `examples/find_pose_partial_view.py`.
 
 ## Unreleased (1.3.5)
 

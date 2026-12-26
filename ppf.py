@@ -45,6 +45,7 @@ _DEFAULT_INLIER_DISTANCE_STEPS = 2.0
 _VOTE_POINTS = 1000         # find_surface_pose: 点がこれより多い側は、投票の前に間引く
 _VOTE_POINTS_KEPT = 500     # 間引いた後のモデルの点の下限(薄い形で点が足りなくならないように)
 _MAX_REFS = 700             # 投票の基準にする場面の点の上限
+_PARTNERS = 300             # 基準の点 1 つが組む相手の点の上限
 _PEAKS_PER_REF = 2          # 基準の点 1 つから取る候補の数
 _KEEP = 40                  # 粗い採点の後で詰める、互いに違う候補の数
 _SCORE_POWERS = (0.2, 0.0, 5.0)       # 見えている割合・向こう側が見えている割合・面の続きの割合の重み(視点なし)
@@ -585,14 +586,18 @@ def _accumulator_local_peaks(accumulator, maximum: int):
 
 
 def _vote_hypotheses(S, SN, refs, tree, diameter, model, dist_step, ab, M, two_pi, sgn,
-                     peaks_per_accumulator=1):
+                     peaks_per_accumulator=1, partners=None):
     """PPF voting for every reference point; returns ranked local accumulator peaks."""
     hypotheses = []
+    # partners: 1 点が組む相手の数の上限。点の細かい場面で時間が点の数の 2 乗で伸びないように、決まった抽選で選ぶ
+    lot = None if partners is None else np.random.default_rng(0).permutation(len(S))
     for r in refs:
         Ts = _align_to_x(S[r], SN[r])
         neighbours = np.asarray(tree.query_ball_point(S[r], r=diameter,
                                                       return_sorted=True), dtype=np.int64)
         neighbours = neighbours[neighbours != r]
+        if partners is not None and len(neighbours) > partners:
+            neighbours = np.sort(neighbours[np.argpartition(lot[neighbours], partners)[:partners]])
         d = S[neighbours] - S[r]
         dn = np.linalg.norm(d, axis=1)
         keep = dn >= 1e-9
@@ -950,7 +955,7 @@ def _match_partial(model_points, scene_points, model_normals, scene_normals, dis
     found = []
     for sign in ((1.0,) if signed else (1.0, -1.0)):
         found.extend(_vote_hypotheses(P, sign * N, refs, tree, model["diameter"], voting, step, int(angle_bins),
-                                      len(few_m[0]), 2.0 * np.pi, sign, _PEAKS_PER_REF))
+                                      len(few_m[0]), 2.0 * np.pi, sign, _PEAKS_PER_REF, _PARTNERS))
     if not found:
         return out
     # 粗い採点は候補の全部に: 票の順位は床や大きな面で入れ替わるので、上位だけに絞らない
@@ -986,7 +991,7 @@ def _match_partial(model_points, scene_points, model_normals, scene_normals, dis
     trial = []
     for h in kept:
         R, t = small.refine(Rs[h], ts[h], (2.0 * step, step), 6)
-        trial.append((check.score(R, t, 0.5 * step, rows)[0], R, t, votes[h]))
+        trial.append((small.score(R, t, 0.5 * step, rows)[0], R, t, votes[h]))
     trial.sort(key=lambda q: -q[0])
     last, spots = [], []
     for _s, R, t, v in trial:
@@ -1012,7 +1017,9 @@ def _match_partial(model_points, scene_points, model_normals, scene_normals, dis
     if n_on < 30:
         reason = "too few scene points on the model (%d)" % n_on
     elif score < limit:
-        reason = ("the scene contradicts the pose (%.0f %%)" % (100 * against) if against > 0.3
+        a, _b, _c = _SCORE_POWERS if viewpoint is None else _SCORE_POWERS_VIEW
+        alone = (2.0 * share if viewpoint is None else share) ** a      # 食い違いが無かった時の点数
+        reason = ("the scene contradicts the pose (%.0f %% of the evidence)" % (100 * against) if score < 0.95 * alone
                   else "too little of the model is seen (%.0f %%)" % (100 * share))
     else:
         reason = ""
@@ -1038,6 +1045,22 @@ def find_surface_pose(model_points, scene_points, model_normals=None,
     ``dist_step`` の既定はモデルの直径の 1/20、``angle_bins`` は角度の分割数。
     ``refine=True`` の RMSE は trimmed ICP 残差、``refine=False`` は投票姿勢から
     測ったモデル全点の最近傍 RMSE で、定義が異なるため同じ閾値で比較しない。
+
+    片側しか見えない場面: カメラで写した点群では、物の裏側と隠れた所の点が無い。**カメラの位置が
+    分かる時は ``viewpoint``** (場面の座標で 3 つの数。カメラ座標の点群なら ``(0, 0, 0)``)**を渡す**。
+    法線をカメラの側にそろえ、見えるはずの所だけで採点し、物があるはずの所の向こう側が見えている姿勢を
+    落とす。渡さなくても動くが、当たりは減る。
+
+    答えには次の 4 つも入る。物が無い場面でも ``R`` と ``t`` は一番ましな姿勢なので、**使う前に
+    ``found`` を見る**こと。
+
+    - ``found``: 見つかったと言えるか。``False`` の時は ``reason`` に理由(英語の短い文)
+    - ``score``: 0〜1 の点数。確率ではない
+    - ``visible_fraction``: その姿勢で場面の点と合った所の割合。``viewpoint`` を渡した時はカメラから
+      見えるはずの面のうち、渡さない時はモデルの全部の点のうち(片側だけなら多くて半分ほど)
+
+    ``found`` は間違う事がある: 同じ太さの円柱や同じ大きさの箱など、見える所がよく似た別の物は
+    見分けられない。``refine=False`` では 4 つとも入らない(投票だけの前からの答え)。
 
     ★回転対称な物体(球・円柱・平板)は姿勢が一意に決まらない —— 対称の分だけ別の答えが
     同じ票を取る。照合が外れたとき(仮説が 1 つも立たない)は ``rmse`` が inf、``votes`` が 0。

@@ -101,3 +101,9 @@ def test_peak_selection_is_the_full_sort():
     full = ppf._accumulator_local_peaks(a, a.size)
     for n in (1, 2, 7, 50):
         assert ppf._accumulator_local_peaks(a, n) == full[:n]
+
+
+def test_the_example_runs():
+    from examples.find_pose_partial_view import main
+    out, none, off = main([])
+    assert out["found"] and off < 1.0 and not none["found"] and none["reason"]
