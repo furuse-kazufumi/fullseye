@@ -14,6 +14,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `tb_mat_cond`, `mathops.mat_cond` on a singular matrix whose smallest singular value is only rounding | a finite number, from 1e18 to 1e275 | `inf` |
 | the same on a regular matrix with a condition number above about 1.1e15 | the number | `inf` |
 | `sp_local_max_sub_pix`, `sp_local_min_sub_pix`, `sp_saddle_points_sub_pix`, `sp_critical_points_sub_pix` | positions depend on the CPU in the last bits | one answer; on images with flat steps points can move or appear |
+| `sp_plateaus` / `sp_lowlands_center` on images above 200,000 pixels, such as a photograph of 512 x 512: number of points | 0 / 0 | 3812 / 1 |
+| `lens_file_read`: a .zmx file of a 50.0 mm triplet that was cut off after `SURF 4` | a lens of 198.9 mm | refused |
+| `apply`, `run_pipeline`: a masked array with masked entries (mean grey value of valid pixels 0.2) | the mask was ignored (0.55) | refused |
+| `read_volume`: a .nii or .nii.gz file that was cut off | the missing part filled with 0 | refused |
+| `read_raster`, `read_wav`, `read_audio`, `read_mesh` (ASCII STL), `read_las`: a file that was cut off | read in part, for some files | refused |
+| `read_image` with OpenCV: a colour TIFF of 16 or 32 bits that stores its channels one after another | other values with every read | the values of the file |
 
 ### Shapes of one picture: recognise, redraw, annotate and draw
 

@@ -3043,6 +3043,23 @@ def _reject_untyped(v, op_or_sort) -> None:
             % (name, sort, a.dtype))
 
 
+def _plain_layout(v):
+    """The same numbers in a layout that every compiled library takes: native byte order and writeable.
+
+    A big-endian array (FITS, MRC, some TIFF) or a read-only one (``np.load(mmap_mode="r")``, ``np.frombuffer``, ``np.broadcast_to``) was
+    refused by ``sk_lbp``, ``sk_nlm``, ``sk_area_opening`` and others, and the default policy then returned the input as the result.
+    A masked array in which nothing is masked becomes a plain array. Everything else is returned as it is, without a copy.
+    ビッグエンディアン・読み取り専用の配列は、値はそのままで普通の並びに写す。
+    """
+    if not isinstance(v, np.ndarray) or v.dtype.kind not in "biufc":
+        return v
+    if isinstance(v, np.ma.MaskedArray) and not np.ma.is_masked(v):
+        v = np.asarray(v)
+    if not v.dtype.isnative:
+        return v.astype(v.dtype.newbyteorder("="))
+    return v if v.flags.writeable else np.array(v)
+
+
 def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
     """Bring an integer/bool image onto the float64 [0,1] contract, or refuse it.
 
@@ -3055,6 +3072,8 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
     """
     in_sort = op.in_sort if in_sort is None else in_sort
     name = op.name if name is None else name
+    _refuse_masked(v, name)
+    v = _plain_layout(v)
     if in_sort not in _DTYPE_CONTRACT_SORTS:
         return v
     a = v if isinstance(v, np.ndarray) else None
@@ -3684,6 +3703,7 @@ def _check_template(template, name, policy, allow_nonfinite=False):
     if op is None:
         return template
     t = _unwrap_image(template)
+    _refuse_masked(t, "%s (template)" % name)
     if not allow_nonfinite:
         _refuse_nonfinite(t, "%s (template)" % name)
     t = np.asarray(t)
@@ -3830,6 +3850,11 @@ def _refuse_nonfinite(image, name):
     もっともらしい答え**を返していた(NaN 282・+inf 392)。受け入れでも拒否でもない第 3 の
     状態なので、生の実装は触らず入口で止める。知った上で渡すなら ``allow_nonfinite=True``。
     """
+    # numpy's min() and max() leave masked entries out, but the ops compute with the data under the mask
+    if isinstance(image, (list, tuple)):
+        image = [np.asarray(x) if isinstance(x, np.ma.MaskedArray) else x for x in image]
+    elif isinstance(image, np.ma.MaskedArray):
+        image = np.asarray(image)
     hit = _nonfinite_leaf(image)
     if hit is None:
         return
@@ -3838,6 +3863,20 @@ def _refuse_nonfinite(image, name):
         "np.isfinite), or pass allow_nonfinite=True to hand the array to the op unchanged -- its "
         "answer is then whatever the implementation does with NaN (docs/NAN_INPUT_AUDIT.md)"
         % (name, hit))
+
+
+def _refuse_masked(image, name):
+    """Refuse a ``numpy.ma.MaskedArray`` with masked entries under every ``on_error``; an empty mask is no obstacle.
+
+    No op knows about masks: the data under the mask went into the result without a word.
+    マスクを読む op は無く、隠したはずの値がそのまま計算に入っていた。黙って使わず入口で断る。
+    """
+    for x in image if isinstance(image, (list, tuple)) else (image,):
+        if isinstance(x, np.ma.MaskedArray) and np.ma.is_masked(x):
+            raise _FsValueError(
+                "%s: the input is a masked array with %d of %d entries masked. The operators do not know masks and would use the hidden "
+                "values. Pass x.filled(value) with a value of your choice, or np.asarray(x) to use the hidden values"
+                % (name, int(np.ma.count_masked(x)), x.size))
 
 
 class _NaryInput(NamedTuple):
@@ -3855,6 +3894,8 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
         #   n 項だけが剥がさず「got a scalar Image」の TypeError だった。入力ごとに同じ剥がし方
         #   (非有限の検査より前 —— Image の中身も検査する)。
         image = [_unwrap_image(x) for x in image]
+    if nop is not None or find_op(name) is not None:
+        _refuse_masked(image, name)
     if not allow_nonfinite and (nop is not None or find_op(name) is not None):
         _refuse_nonfinite(image, name)          # a known op only: an unknown name keeps its own error below
     if nop is not None:                                  # n-ary tier: needs a LIST of inputs
@@ -4128,6 +4169,7 @@ def _prepare_pipeline(image, stages, a, b, policy, stage_offset=0):
             raise type(exc)("stage %d (%r): %s" % (stage, name, exc)) from exc
         checked.append((name, sa, sb))
     if ops_:
+        _refuse_masked(image, ops_[0].name)
         try:
             _refuse_nonfinite(image, ops_[0].name)   # the entry value, once (stage outputs are sanitised by the guard)
         except Exception:
@@ -4144,6 +4186,7 @@ def _pipeline_entry(v, op, coerce, policy):
 
     :func:`_pipeline_steps` の ``entry=True`` と ``FullseyeEngine.run_cached`` が共有する 1 本 ——
     run_cached はキャッシュに当たっても毎回ここを通す(2026-11-05 敵対的検証 C6)。"""
+    _refuse_masked(v, op.name)
     _reject_untyped(v, op)
     v = _coerce_input(v, op) if coerce else v
     v = _contract_dtype(v, op, policy)

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from backend_safe import _reflect_padded, require_finite, signed01
+from backend_safe import _reflect_padded, _at_least_3, require_finite, signed01
 from lazy_optional import lazy_module, module_available
 
 # Keep the scikit-image requirement visible to static index generation.
@@ -203,7 +203,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         ("xsk2_reconstruction", "morphology", IMAGE, IMAGE, _reconstruction),
         ("xsk2_h_maxima", "segmentation", IMAGE, REGION, _h_maxima),
         ("xsk2_diameter_opening", "morphology", IMAGE, IMAGE,
-         lambda v, a, b: morphology.diameter_opening(np.clip(v, 0, 1), diameter_threshold=4 + int(a * 30))),
+         lambda v, a, b: _at_least_3(lambda u: morphology.diameter_opening(u, diameter_threshold=4 + int(a * 30)), np.clip(v, 0, 1))),
         ("xsk2_isotropic_close", "region", REGION, REGION,
          lambda v, a, b: morphology.isotropic_closing(binm(v), 1 + a * 4).astype(np.float64)),
         ("xsk2_hog", "texture", IMAGE, IMAGE, _hog),

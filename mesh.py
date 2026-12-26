@@ -401,17 +401,20 @@ def _read_stl(raw: bytes, src: str):
 
 def _read_stl_ascii(raw: bytes, src: str):
     toks = _text(raw).split()
-    rows, i, n = [], 0, len(toks)
+    rows, i, n, last = [], 0, len(toks), 0
     while i < n:
         if toks[i] == "vertex":
             if i + 3 >= n:
                 raise ValueError("%s: ASCII STL ends inside a 'vertex' record" % src)
             rows.append(toks[i + 1:i + 4])
             i += 4
+            last = i
         else:
             i += 1
     if not rows:
         raise ValueError("%s: ASCII STL has no 'vertex' records" % src)
+    if not any(t.lower() == "endsolid" for t in toks[last:]):
+        raise ValueError("%s: ASCII STL ends after %d triangles without 'endsolid'; the file is cut off" % (src, len(rows) // 3))
     if len(rows) % 3:
         raise ValueError("%s: ASCII STL has %d vertex records, not a multiple of 3"
                          % (src, len(rows)))

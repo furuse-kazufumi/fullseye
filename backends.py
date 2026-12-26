@@ -884,6 +884,20 @@ def _tv_bregman(restoration, v, weight):
     return np.reshape(out, (h * ry, w * rx))[ry // 2:ry // 2 + h, rx // 2:rx // 2 + w]
 
 
+def _slic_range(v):
+    """*v*, unless its range (maximum - minimum) overflows: ``skimage.segmentation.slic`` divides by the range, computes with NaN then and
+    writes outside its memory, which ends the process without an exception."""
+    v = np.asarray(v)
+    if v.size:
+        low, high = v.min(), v.max()
+        with np.errstate(over="ignore", invalid="ignore"):
+            span = high - low
+        if not np.isfinite(span):
+            raise ValueError("sk_slic: the pixel values run from %g to %g; their difference is too large for %s. Scale the picture to 0..1 "
+                             "first (scikit-image would end the process on this input)" % (low, high, v.dtype))
+    return v
+
+
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
     ops_out = []
 
@@ -1022,14 +1036,14 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_swirl", "geometry", "polar_trans_image", IMAGE, IMAGE,
              lambda v, a, b: np.clip(transform.swirl(v, strength=1 + 4 * a, radius=30), 0, 1)),
             ("sk_area_opening", "morphology", "", IMAGE, IMAGE,
-             lambda v, a, b: morphology.area_opening(v, area_threshold=int(16 + a * 100))),
+             lambda v, a, b: _bs._at_least_3(lambda u: morphology.area_opening(u, area_threshold=int(16 + a * 100)), v)),
             # image->region
             ("sk_felzenszwalb", "segmentation", "", IMAGE, REGION,
              lambda v, a, b: segmentation.find_boundaries(
                  segmentation.felzenszwalb(v, scale=20 + 200 * a, channel_axis=None)).astype(np.float64)),
             ("sk_slic", "segmentation", "", IMAGE, REGION,
              lambda v, a, b: segmentation.find_boundaries(
-                 segmentation.slic(v, n_segments=int(10 + 80 * a), channel_axis=None)).astype(np.float64)),
+                 segmentation.slic(_slic_range(v), n_segments=int(10 + 80 * a), channel_axis=None)).astype(np.float64)),
             ("sk_chan_vese", "segmentation", "", IMAGE, REGION,
              lambda v, a, b: segmentation.chan_vese(v, mu=0.1 + 0.4 * a, max_num_iter=60).astype(np.float64)),
             ("sk_local_maxima", "segmentation", "local_max", IMAGE, REGION,

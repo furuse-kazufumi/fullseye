@@ -84,7 +84,9 @@ from __future__ import annotations
 import os
 import math
 import tempfile
+import gzip
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -261,10 +263,74 @@ def _finish_sitk(img, src: str, src_fmt: str = "sitk",
     return vol, meta
 
 
+def _check_nifti_complete(path: str) -> None:
+    """Refuse a NIfTI file with fewer samples than its header declares; the library behind the reader fills the rest with zeros.
+
+    欠けた標本は背後のライブラリが 0 で埋めて返すので、読む前にヘッダの大きさとファイルの長さを比べる。
+    """
+    import struct
+    low = path.lower()
+    if not low.endswith((".nii", ".nii.gz", ".hdr")):
+        return
+    with open(path, "rb") as f:
+        packed = f.read(2) == b"\x1f\x8b"
+    opener = gzip.open if packed else open
+    try:
+        with opener(path, "rb") as f:
+            head = f.read(540)
+            order = next((o for o in "<>" if len(head) >= 4 and struct.unpack_from(o + "i", head)[0] in (348, 540)), None)
+            if order is None:
+                return                                       # no NIfTI header: the reader says so itself
+            if struct.unpack_from(order + "i", head)[0] == 348:
+                if len(head) < 348:
+                    raise ValueError("%s: the file ends inside its header; it is damaged or cut off" % path)
+                dims, bits = struct.unpack_from(order + "8h", head, 40), struct.unpack_from(order + "h", head, 72)[0]
+                offset = struct.unpack_from(order + "f", head, 108)[0]
+            else:
+                if len(head) < 540:
+                    raise ValueError("%s: the file ends inside its header; it is damaged or cut off" % path)
+                dims, bits = struct.unpack_from(order + "8q", head, 16), struct.unpack_from(order + "h", head, 14)[0]
+                offset = struct.unpack_from(order + "q", head, 168)[0]
+            if not 1 <= dims[0] <= 7 or bits <= 0 or not 0 <= offset < 2 ** 62:
+                return
+            count = 1
+            for n in dims[1:dims[0] + 1]:
+                count *= max(1, n)
+            data = (count * bits + 7) // 8
+            if low.endswith(".hdr"):                         # header and samples in two files
+                image = next((path[:-4] + e for e in (".img", ".IMG") if os.path.exists(path[:-4] + e)), None)
+                if image is None:
+                    return
+                with open(image, "rb") as g:
+                    if g.read(2) == b"\x1f\x8b":
+                        return
+                there, need = os.path.getsize(image), int(offset) + data
+            elif not packed:
+                there, need = os.path.getsize(path), int(offset) + data
+            else:
+                need = int(offset) + data
+                with open(path, "rb") as g:
+                    g.seek(-4, 2)
+                    if struct.unpack("<I", g.read(4))[0] == need % 2 ** 32:
+                        return                               # the length at the end of the gzip data is the expected one
+                there = len(head)
+                while there < need:
+                    part = f.read(min(1 << 20, need - there))
+                    if not part:
+                        break
+                    there += len(part)
+    except (EOFError, zlib.error, gzip.BadGzipFile) as e:
+        raise ValueError("%s: the compressed data are damaged or cut off (%s)" % (path, e)) from None
+    if there < need:
+        raise ValueError("%s: the header declares %s samples of %d bits (%d bytes with the header), but only %d bytes are there; the file is "
+                         "damaged or cut off" % (path, " x ".join(str(n) for n in dims[1:dims[0] + 1]), bits, need, there))
+
+
 def _read_single_sitk(path: str, src_fmt: str = "sitk", n_series: Optional[int] = None):
     """Header-first single-file read: check the voxel budget from the header, then
     decode. Used for NIfTI/NRRD/MetaImage/Analyze and single-file DICOM."""
     sitk = _sitk()
+    _check_nifti_complete(str(path))
     reader = sitk.ImageFileReader()
     reader.SetFileName(str(path))
     try:
@@ -392,9 +458,15 @@ def _read_dicom_file(path: str, series_id: Optional[str]):
 def _read_tiff(path: str):
     tf = _tifffile()
     p = str(path)
+    from raster import _check_tiff_complete
     try:
         with tf.TiffFile(p) as t:
+            _check_tiff_complete(t, p)
             shp = tuple(int(s) for s in t.series[0].shape)
+    except ValueError as e:
+        if p in str(e):
+            raise
+        raise _bad_read(p, e) from None
     except Exception as e:
         raise _bad_read(p, e) from None
     if len(shp) == 2:
@@ -452,6 +524,9 @@ def _read_npy(path: str):
         arr = np.load(p, mmap_mode="r", allow_pickle=False)
     except Exception as e:
         raise _bad_read(p, e) from None
+    if not isinstance(arr, np.ndarray):                      # np.load looks at the content, not at the name
+        arr.close()
+        raise ValueError("%s: the content is an .npz archive, not an .npy array; rename the file to .npz" % p)
     if arr.ndim != 3:
         raise ValueError("%s: .npy holds a %d-D array; a volume must be 3-D (D, H, W)"
                          % (p, arr.ndim))
@@ -473,6 +548,17 @@ def _read_npy(path: str):
 
 def _read_npz(path: str, key):
     p = str(path)
+    try:
+        return _read_npz_member(p, key)
+    except ValueError as e:
+        if p in str(e):
+            raise
+        raise _bad_read(p, e) from None
+    except (zipfile.BadZipFile, zlib.error, EOFError, OSError, NotImplementedError, RuntimeError) as e:   # damaged or encrypted member
+        raise _bad_read(p, e) from None
+
+
+def _read_npz_member(p: str, key):
     try:
         zf = zipfile.ZipFile(p, "r")
     except Exception as e:

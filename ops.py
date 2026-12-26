@@ -966,15 +966,20 @@ def _bootstrap_std_error(v, a, b):
     pad = k // 2
     xp = np.pad(x, pad, mode="reflect")
     win = np.lib.stride_tricks.sliding_window_view(xp, (k, k))
-    flat = win.reshape(x.shape[0], x.shape[1], k * k)
     rng = np.random.default_rng(20260917)                          # 決定的
     idx = rng.integers(0, k * k, size=(reps, k * k))
-    stds = np.empty((reps,) + x.shape, np.float64)
-    for r in range(reps):
-        samp = flat[..., idx[r]]
-        stds[r] = samp.std(axis=-1, ddof=1)
-    base = stds.mean(axis=0)
-    se = stds.std(axis=0, ddof=1)
+    # 行の帯ごとに計算する(答えは同じ)。以前は全画素の窓を一度に写し、入力の約 185 倍のメモリを使っていた。
+    # In strips of rows, with the same numbers: all windows at once took about 185 times the input (17 GB for 3000 x 4000).
+    base, se = np.empty(x.shape, np.float64), np.empty(x.shape, np.float64)
+    rows = max(1, 1_000_000 // max(1, x.shape[1] * k * k))
+    for top in range(0, x.shape[0], rows):
+        flat = win[top:top + rows].reshape(-1, x.shape[1], k * k)
+        stds = np.empty((reps,) + flat.shape[:2], np.float64)
+        for r in range(reps):
+            samp = flat[..., idx[r]]
+            stds[r] = samp.std(axis=-1, ddof=1)
+        base[top:top + rows] = stds.mean(axis=0)
+        se[top:top + rows] = stds.std(axis=0, ddof=1)
     return np.clip(se / np.maximum(base, 1e-12), 0.0, 1.0)
 
 

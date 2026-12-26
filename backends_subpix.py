@@ -284,35 +284,32 @@ def _flat_components(v, q):
     two 4-neighbours join iff they share the same quantised level.  Bounded by
     the number of equal adjacencies (≈0 for noisy images, all edges for flats).
     """
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
     H, W = v.shape
     q = max(float(q), 1e-9)
     L = np.round(v / q).astype(np.int64)
     n = H * W
-    parent = np.arange(n)
+    idx = np.arange(n, dtype=np.int32 if n < 2 ** 31 else np.int64).reshape(H, W)
+    eqh = L[:, 1:] == L[:, :-1]
+    eqv = L[1:, :] == L[:-1, :]
+    a = np.concatenate([idx[:, :-1][eqh], idx[:-1, :][eqv]])
+    b = np.concatenate([idx[:, 1:][eqh], idx[1:, :][eqv]])
+    count, labels = connected_components(coo_matrix((np.ones(a.size, np.int8), (a, b)), shape=(n, n)), directed=False)
+    first = np.full(count, n, np.int64)
+    first[labels[::-1]] = np.arange(n - 1, -1, -1)        # the smallest index of each component (the last one written stays)
+    return first[labels].reshape(H, W)
 
-    def find(x):
-        root = x
-        while parent[root] != root:
-            root = parent[root]
-        while parent[x] != root:
-            parent[x], x = root, parent[x]
-        return root
 
-    def union(i, j):
-        ri, rj = find(i), find(j)
-        if ri != rj:
-            parent[max(ri, rj)] = min(ri, rj)
-
-    idx = np.arange(n).reshape(H, W)
-    eqh = np.where(L[:, 1:] == L[:, :-1])
-    for y, x in zip(eqh[0], eqh[1]):
-        union(int(idx[y, x]), int(idx[y, x + 1]))
-    eqv = np.where(L[1:, :] == L[:-1, :])
-    for y, x in zip(eqv[0], eqv[1]):
-        union(int(idx[y, x]), int(idx[y + 1, x]))
-
-    roots = np.array([find(i) for i in range(n)]).reshape(H, W)
-    return roots
+def _component_table(roots):
+    """(component number of each pixel, sizes, mean rows, mean columns), in the order of the first pixel."""
+    H, W = roots.shape
+    _, lab = np.unique(roots.ravel(), return_inverse=True)
+    lab = np.reshape(lab, -1)                             # numpy 2.0.0 kept the shape of the input
+    size = np.bincount(lab)
+    rows = np.bincount(lab, weights=np.repeat(np.arange(H, dtype=np.float64), W)) / size
+    cols = np.bincount(lab, weights=np.tile(np.arange(W, dtype=np.float64), H)) / size
+    return lab, size, rows, cols
 
 
 def _plateaus(v, a, b):
@@ -320,22 +317,12 @@ def _plateaus(v, a, b):
     img = _as_image(v)
     if img is None:
         return _points_dict((1, 1), [])
-    H, W = img.shape
-    if H * W > 200_000:                       # fail-soft guard on huge inputs
-        return _points_dict(img.shape, [])
     aa = float(np.clip(a, 0.0, 1.0))
     q = 1e-6 + 0.05 * aa                       # flatness tolerance grows with a
     min_area = 2 + int(round(aa * 6))          # min plateau area grows with a
-    roots = _flat_components(img, q)
-    labels, counts = np.unique(roots, return_counts=True)
-    yy, xx = np.mgrid[0:H, 0:W]
-    pts = []
-    for lab, cnt in zip(labels, counts):
-        if cnt < min_area:
-            continue
-        m = roots == lab
-        pts.append((float(yy[m].mean()), float(xx[m].mean())))
-    return _points_dict(img.shape, pts)
+    _, size, rows, cols = _component_table(_flat_components(img, q))
+    keep = size >= min_area
+    return _points_dict(img.shape, list(zip(rows[keep].tolist(), cols[keep].tolist())))
 
 
 def _lowlands_center(v, a, b):
@@ -344,33 +331,28 @@ def _lowlands_center(v, a, b):
     if img is None:
         return _points_dict((1, 1), [])
     H, W = img.shape
-    if H * W > 200_000:
-        return _points_dict(img.shape, [])
     aa = float(np.clip(a, 0.0, 1.0))
     q = 1e-6 + 0.05 * aa
     min_depth = 0.01 + 0.40 * aa               # basin depth threshold grows with a
-    roots = _flat_components(img, q)
-    labels = np.unique(roots)
-    yy, xx = np.mgrid[0:H, 0:W]
-    pts = []
-    for lab in labels:
-        m = roots == lab
-        val = float(img[m].mean())
-        # 4-connected outer boundary of this component.
-        up = np.zeros_like(m); up[:-1, :] = m[1:, :]
-        dn = np.zeros_like(m); dn[1:, :] = m[:-1, :]
-        lf = np.zeros_like(m); lf[:, :-1] = m[:, 1:]
-        rt = np.zeros_like(m); rt[:, 1:] = m[:, :-1]
-        border = (up | dn | lf | rt) & (~m)
-        if border.any():
-            depth = float(img[border].min()) - val
-            is_min = img[border].min() > val + 1e-9   # every neighbour strictly higher
-        else:
-            depth = np.inf                             # no surroundings (e.g. const image)
-            is_min = True
-        if is_min and depth >= min_depth:
-            pts.append((float(yy[m].mean()), float(xx[m].mean())))
-    return _points_dict(img.shape, pts)
+    lab, size, rows, cols = _component_table(_flat_components(img, q))
+    flat = img.ravel()
+    val = np.bincount(lab, weights=flat) / size
+    # Lowest pixel of the 4-connected outer boundary of each component; inf without surroundings (e.g. const image).
+    around = np.full(size.size, np.inf)
+    grid, idx = lab.reshape(H, W), np.arange(H * W).reshape(H, W)
+    for one, two in ((idx[:, :-1], idx[:, 1:]), (idx[:-1, :], idx[1:, :])):
+        apart = grid.ravel()[one] != grid.ravel()[two]
+        i, j = one[apart], two[apart]
+        np.minimum.at(around, lab[i], flat[j])
+        np.minimum.at(around, lab[j], flat[i])
+    keep = np.flatnonzero((around > val) & (around - val >= min_depth - 1e-9))
+    large = keep[size[keep] >= 8]
+    if large.size:                                         # the mean with numpy's own summation, so that the last bit stays the same
+        order, end = np.argsort(lab, kind="stable"), np.cumsum(size)
+        for k in large.tolist():
+            val[k] = flat[order[end[k] - size[k]:end[k]]].mean()
+    keep = keep[(around[keep] > val[keep] + 1e-9) & (around[keep] - val[keep] >= min_depth)]   # every neighbour strictly higher
+    return _points_dict(img.shape, list(zip(rows[keep].tolist(), cols[keep].tolist())))
 
 
 # --------------------------------------------------------------------------- #
@@ -454,8 +436,7 @@ DOCS = {
         "領域とみなす（Union-Find で連結成分化）。``a`` はこの許容量子化幅と"
         "最小面積（``min_area = 2 + round(6*a)``、これ未満の領域は無視）の両方を"
         "振る。``b`` は未使用。戻り値は CONTOUR で、各プラトーにつき 1 点（その"
-        "領域の画素座標の平均、単位はピクセル）。入力が 200,000 画素を超える"
-        "場合は安全側で空集合を返す（計算量ガード）。"
+        "領域の画素座標の平均、単位はピクセル）。"
     ),
     "sp_lowlands_center": (
         "極小の「盆地」（周囲より低い平坦領域）の重心を返す（HALCON "
@@ -464,7 +445,7 @@ DOCS = {
         "がすべて厳密に高い（領域極小である）ものだけを残し、さらに深さ（外周の"
         "最小値との差）が ``min_depth = 0.01 + 0.40*a`` 以上のものだけを採用する。"
         "``b`` は未使用。戻り値は CONTOUR、各盆地につき 1 点（重心座標、単位は"
-        "ピクセル）。入力が 200,000 画素を超える場合は安全側で空集合を返す。"
+        "ピクセル）。"
     ),
 }
 

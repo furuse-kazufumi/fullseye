@@ -15,13 +15,14 @@ import os
 import sys
 
 import numpy as np
+from backend_safe import _at_least_3
 from lazy_optional import lazy_module, module_available
 
 # Preserve the historical index contract for this recipe backend.
 # この recipe backend の従来の索引契約を保つ。
 OPTIONAL_DEPENDENCIES = ("skimage",)
 
-_NS = {"np": np}
+_NS = {"np": np, "_at_least_3": _at_least_3}
 for _m, _a in (("mahotas", "mahotas"), ("mahotas.features", None), ("mahotas.thresholding", None),
                ("pywt", "pywt"), ("SimpleITK", "SimpleITK"), ("SimpleITK", "sitk"), ("cv2", "cv2")):
     if _a and module_available(_m):
@@ -42,6 +43,12 @@ if module_available("skimage"):
 if module_available("scipy"):
     _NS.update(ndimage=lazy_module("scipy.ndimage"), scipy=lazy_module("scipy"))
 
+def _plain(v):
+    """A subclass such as ``numpy.ma.MaskedArray`` as a plain array: ``np.clip`` keeps the subclass, and the compiled part of
+    ``morphology.h_minima`` then wrote outside its memory and ended the process."""
+    return np.asarray(v) if isinstance(v, np.ndarray) else v
+
+
 def _make(recipe, out_sort=None):
     # Vetted, agent-verified one-line recipes over our own libraries. Compiled once;
     # everything lives in `globals` so nested lambdas/comprehensions resolve np/v/a/b.
@@ -56,7 +63,7 @@ def _make(recipe, out_sort=None):
         # (Fable の敵対レビューが 5 族目として指摘)。例外はそのまま外へ出す:
         # 外側の guard が記録し、sort に合う値へ落とし、strict なら再送出する。
         g = dict(_NS)
-        g.update(v=v, a=float(a), b=float(b))
+        g.update(v=_plain(v), a=float(a), b=float(b))
         return sanitize(eval(code, g), v, out_sort)
     return fn
 
@@ -79,7 +86,7 @@ def _make_raw(recipe):
 
     def raw(v, a, b):
         g = dict(_NS)
-        g.update(v=v, a=float(a), b=float(b))
+        g.update(v=_plain(v), a=float(a), b=float(b))
         return eval(code, g)
     return raw
 
@@ -327,13 +334,13 @@ RECIPES = {
  "xsk3_area_closing": {
   "in": "image",
   "out": "image",
-  "recipe": "morphology.area_closing(np.clip(v,0,1), area_threshold=int(16+a*100))",
+  "recipe": "_at_least_3(lambda u: morphology.area_closing(u, area_threshold=int(16+a*100)), np.clip(v,0,1), True)",
   "cat": "morphology"
  },
  "xsk3_diameter_closing": {
   "in": "image",
   "out": "image",
-  "recipe": "morphology.diameter_closing(np.clip(v,0,1), diameter_threshold=4+int(a*30))",
+  "recipe": "_at_least_3(lambda u: morphology.diameter_closing(u, diameter_threshold=4+int(a*30)), np.clip(v,0,1), True)",
   "cat": "morphology"
  },
  "xsk3_corner_moravec": {
