@@ -35,6 +35,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `distance_cc_min_points` measures to the lines of the contours, not only to their corner points; for crossing contours it returns 0 and the crossing. `distance_contours_xld` has a new `mode="point_to_segment"` that does the same; its default still measures to the corner points, and the text says so.
 - `dm_locate`: the corners of a Data Matrix symbol moved outwards when the picture was blurred. The edges are measured at the steepest change now, with a filter that follows the blur. In a trial with 832 drawn symbols 767 instead of 719 were read.
 - `find_ncc_model(subpixel="interpolation")`: the position of a slanted pattern was up to 0.26 px off, because rows and columns were interpolated separately. A joint surface is fitted now.
+- Text of `ball_detect`: its `radius` is that of the pixels above the threshold, so it moves with the blur; the text says how to use it as a size.
 
 ### Defaults that changed since 1.3.4
 
