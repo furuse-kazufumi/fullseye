@@ -5,6 +5,21 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.7)
+
+### Added
+
+- Kinematics of a robot arm with joints in a row (module `armkin`; the names are provisional). Calculation only: nothing
+  is sent to a robot, and collisions and safety have to be checked separately before a real arm moves.
+  - `arm_from_dh` (the convention, standard or modified, and the units must be named), `arm_from_urdf` (opens no file that
+    the URDF refers to), `arm_preset("ur5e")`, `arm_with_tool` (length and direction of a pen).
+  - `arm_fk`: position and orientation of every joint and of the tip. `arm_jacobian`; `arm_manipulability`: how close the
+    arm is to a singular position.
+  - `arm_ik`: all answers, up to 8, for 6-joint arms with a spherical wrist or of the UR type; 10,000 poses in about 0.3 s.
+    `arm_ik_numeric`: any arm, also 7 joints and sliding joints, within the joint ranges. `arm_ik_pen`: the turn about the
+    pen is free. Where there is no answer the values are nan and the reason is given (`unreachable`, `limit`, `singular`,
+    `not_found`).
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

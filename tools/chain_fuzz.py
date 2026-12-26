@@ -4349,6 +4349,29 @@ def _fuzz_pk():
     return _FUZZ_PK
 
 
+_ARM_URDF = ('<robot name="two"><link name="a"/><link name="b"/><link name="c"/>'
+             '<joint name="j1" type="revolute"><parent link="a"/><child link="b"/><axis xyz="0 0 1"/>'
+             '<limit lower="-2" upper="2" velocity="1" effort="1"/></joint>'
+             '<joint name="j2" type="prismatic"><parent link="b"/><child link="c"/><origin xyz="0.3 0 0"/><axis xyz="1 0 0"/>'
+             '<limit lower="0" upper="0.2" velocity="1" effort="1"/></joint></robot>')
+
+
+def _b_arm(kind):
+    """腕の運動学(armkin): UR5e に 0.15 m のペン、関節は範囲の内側で乱数、姿勢は順運動学から作る(= 必ず届く)。"""
+    def build(pool, rng):
+        import armkin as AK
+        arm = AK.arm_with_tool(AK.arm_preset("ur5e"), 0.15)
+        q = np.array([0.3, -1.2, 1.5, -0.8, -1.4, 0.2]) + rng.uniform(-0.2, 0.2, 6)
+        tip = AK.arm_fk(arm, q)["tip"]
+        if kind == "dh":
+            return ([np.array([[0, 0, 0.3, 0], [0, 0, 0.2, 0]], float)],
+                    {"convention": "standard", "length_unit": "m", "angle_unit": "rad"})
+        return {"urdf": ([_ARM_URDF], {}), "preset": ([], {}), "tool": ([AK.arm_preset("ur5e"), 0.12], {}),
+                "q": ([arm, q], {}), "pose": ([arm, tip], {}),
+                "pen": ([arm, tip[None, :3, 3], tip[:3, 2]], {})}[kind]
+    return build
+
+
 def _b_pk_table(pool, rng):
     return (), {"mu": float(rng.uniform(0.01, 0.05))}
 
@@ -8651,6 +8674,9 @@ OP_ARG_BUILDERS = {
     "puck_synth_frames": _b_pk_synth, "puck_detect": _b_pk_detect, "puck_track": _b_pk_track, "puck_velocity_estimate": _b_pk_velocity,
     "puck_mu_from_decel": _b_pk_mu, "puck_restitution_from_wall": _b_pk_restitution, "fivebar_link": _b_pk_link, "fivebar_fk": _b_pk_fk,
     "fivebar_ik": _b_pk_ik, "fivebar_workspace": _b_pk_workspace, "fivebar_reach_interval": _b_pk_reach, "striker_plan": _b_pk_plan,
+    "arm_from_dh": _b_arm("dh"), "arm_from_urdf": _b_arm("urdf"), "arm_preset": _b_arm("preset"), "arm_with_tool": _b_arm("tool"),
+    "arm_fk": _b_arm("q"), "arm_jacobian": _b_arm("q"), "arm_manipulability": _b_arm("q"), "arm_ik": _b_arm("pose"),
+    "arm_ik_numeric": _b_arm("pose"), "arm_ik_pen": _b_arm("pen"),
     "fivebar_trajectory": _b_pk_traj, "puck_scene_mjcf": _b_pk_mjcf,
     "insertion_failure_table": _b_pf_none, "insertion_failure_validate": _b_pf_validate, "insertion_signature": _b_pf_signature,
     "insertion_failure_classify": _b_pf_classify, "insertion_recovery_primitive": _b_pf_primitive, "jamming_parallelogram_planar": _b_pf_parallelogram,
