@@ -543,12 +543,21 @@ def _refuse_other_op(name, op):
         raise SystemExit(exc.args[0]) from None
 
 
+class _RefusedValue(SystemExit, ValueError):
+    """One line on the terminal; still a ``ValueError`` for code that calls :func:`main` and catches it."""
+
+
+class _RefusedType(SystemExit, TypeError):
+    """One line on the terminal; still a ``TypeError`` for code that calls :func:`main` and catches it."""
+
+
 def _in_one_line(what, call, *args, **kwargs):
     """Run an entry of the facade; an input or a chain it refuses becomes one line on stderr and exit code 1, not a traceback."""
     try:
         return call(*args, **kwargs)
     except (ValueError, TypeError) as exc:
-        raise SystemExit("cannot run %s: %s" % (what, exc)) from None
+        kind = _RefusedValue if isinstance(exc, ValueError) else _RefusedType
+        raise kind("cannot run %s: %s" % (what, exc)) from None
 
 
 def _apply_nary(a, nop):
