@@ -8036,13 +8036,13 @@
    "hi": "Haar wavelet transform (``mahotas.haar``)। Image को सम (even) आकार तक काटकर transform करता है, और परिणाम के coefficient array (approximation/horizontal/vertical/diagonal हर subband मूल image जितने बड़े array में भरे हुए, Matlab जैसा in-place layout) को सीधे min-max normalise करके image के रूप में दिखाता है।"
   },
   "2d/xmh_majority": {
-   "fp": "ac1d073bcf1b",
-   "en": "Majority filter (``mahotas.majority_filter``). For a binary region, a smoothing operation that keeps a pixel as 1 only where 1s form a majority within a square neighborhood. Used to remove isolated noise and smooth jagged region boundaries.",
-   "zh": "多数表决滤波器（``mahotas.majority_filter``）。对二值区域进行平滑处理，仅在正方形邻域内1占多数时才将该像素保留为1。用于去除孤立噪声和平滑区域边界的锯齿。",
-   "tw": "多數決濾波器（``mahotas.majority_filter``）。對二值區域做平滑處理，僅在正方形鄰域內1佔多數時，才將該像素保留為1。用於去除孤立雜訊並平滑區域邊界的鋸齒。",
-   "ko": "다수결 필터(``mahotas.majority_filter``). 이진 영역에 대해 정사각형 이웃 내에서 1이 과반을 차지하는 화소만 1로 남기는 평활화. 고립된 노이즈 제거나 영역 경계의 들쭉날쭉함을 다듬는 데 사용한다.",
-   "de": "Mehrheitsfilter (``mahotas.majority_filter``). Eine Glättung für binäre Bereiche, bei der nur Pixel als 1 erhalten bleiben, bei denen die 1en innerhalb einer quadratischen Nachbarschaft die Mehrheit bilden. Wird zum Entfernen isolierten Rauschens und zum Glätten gezackter Bereichsgrenzen verwendet.",
-   "hi": "Majority filter (``mahotas.majority_filter``)। Binary region पर, square पड़ोस में 1 का बहुमत होने वाले pixels को ही 1 रखने वाली smoothing। अकेले noise हटाने और region की सीमा के दाँतेदार हिस्से चिकने करने में इस्तेमाल होता है।"
+   "fp": "70577934da3d",
+   "en": "Majority filter (``scipy.ndimage.uniform_filter`` > 0.5). For a binary region, a smoothing operation that keeps a pixel as 1 only where 1s form a majority within a square neighborhood. Used to remove isolated noise and smooth jagged region boundaries.",
+   "zh": "多数表决滤波器（``scipy.ndimage.uniform_filter`` > 0.5）。对二值区域进行平滑处理，仅在正方形邻域内1占多数时才将该像素保留为1。用于去除孤立噪声和平滑区域边界的锯齿。",
+   "tw": "多數決濾波器（``scipy.ndimage.uniform_filter`` > 0.5）。對二值區域做平滑處理，僅在正方形鄰域內1佔多數時，才將該像素保留為1。用於去除孤立雜訊並平滑區域邊界的鋸齒。",
+   "ko": "다수결 필터(``scipy.ndimage.uniform_filter`` > 0.5). 이진 영역에 대해 정사각형 이웃 내에서 1이 과반을 차지하는 화소만 1로 남기는 평활화. 고립된 노이즈 제거나 영역 경계의 들쭉날쭉함을 다듬는 데 사용한다.",
+   "de": "Mehrheitsfilter (``scipy.ndimage.uniform_filter`` > 0.5). Eine Glättung für binäre Bereiche, bei der nur Pixel als 1 erhalten bleiben, bei denen die 1en innerhalb einer quadratischen Nachbarschaft die Mehrheit bilden. Wird zum Entfernen isolierten Rauschens und zum Glätten gezackter Bereichsgrenzen verwendet.",
+   "hi": "Majority filter (``scipy.ndimage.uniform_filter`` > 0.5)। Binary region पर, square पड़ोस में 1 का बहुमत होने वाले pixels को ही 1 रखने वाली smoothing। अकेले noise हटाने और region की सीमा के दाँतेदार हिस्से चिकने करने में इस्तेमाल होता है।"
   },
   "2d/xmh_pftas": {
    "fp": "9d73794bfc1d",

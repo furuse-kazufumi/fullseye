@@ -111,7 +111,8 @@ RECIPES = {
  "xmh_majority": {
   "in": "region",
   "out": "region",
-  "recipe": "mahotas.majority_filter((v>0.5), 2*int(1+a*4)+1).astype(np.float64)",
+  # mahotas.majority_filter は使わない: 縁を必ず 0 にし、floor(N*N/2) 個(9 個中 4 個)でも「過半数」と数える。
+  "recipe": "(ndimage.uniform_filter((v>0.5).astype(np.float64), 2*int(1+a*4)+1) > 0.5).astype(np.float64)",
   "cat": "region-morphology"
  },
  "xmh_haar": {
@@ -508,10 +509,11 @@ DOCS = {
      "でのエッジ二値化に向く。"
  ),
  "xmh_majority": (
-     "多数決フィルタ(``mahotas.majority_filter``)。二値領域に対し、正方近傍内で "
+     "多数決フィルタ(``scipy.ndimage.uniform_filter`` > 0.5)。二値領域に対し、正方近傍内で "
      "1 が過半数を占める画素だけを 1 に残す平滑化。孤立ノイズの除去や領域境界の"
      "ギザギザ均しに使う。\n\n"
      "``a`` は窓サイズ(``2*int(1+a*4)+1`` で 3〜17 の奇数)を振る。``b`` は未使用。"
+     "画像の外は鏡映で補う(二値の中央値フィルタと同じ結果)。"
  ),
  "xmh_haar": (
      "Haar ウェーブレット変換(``mahotas.haar``)。画像を偶数サイズに切り詰めてから"
