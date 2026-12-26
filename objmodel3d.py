@@ -332,25 +332,33 @@ def area_object_model_3d(points) -> float:
     if mesh is not None:
         from mesh_props import mesh_area
         return mesh_area(mesh)
-    p = np.unique(_finite_pts(points, "area_object_model_3d"), axis=0)
+    p = _finite_pts(points, "area_object_model_3d")
     if len(p) < 3:
         return 0.0
     d = p - p.mean(0)
     size = float(np.abs(d).max())
+    if size == 0:
+        return 0.0                                            # 全部同じ点
     w, V = np.linalg.eigh(np.cov((d / size).T))
     if w[1] <= 1e-14 * w[2]:
         return 0.0                                            # 一直線
     q = d / size @ V
     from mesh_props import mesh_area
-    if len(p) == 3 or _one_layer(d / size, q[:, 1:], q[:, 0]):
+    sample = np.unique(_some(np.c_[d / size, q], 20000), axis=0)
+    if len(sample) <= 3 or _one_layer(sample[:, :3], sample[:, 4:], sample[:, 3]):
+        first = np.unique(d, axis=0, return_index=True)[1]    # 同じ点が 2 つあると点の間隔が 0 になる
+        d, q = d[first], q[first]
         return mesh_area((d, _layer_triangles(d / size, q[:, 1:])))
     from scipy.spatial import ConvexHull
     hull = ConvexHull(d / size)
     some = _some(d / size, 500)
     depth = np.full(len(some), -np.inf)
-    for i in range(0, len(hull.equations), 4096):
-        e = hull.equations[i:i + 4096]
-        np.maximum(depth, (some @ e[:, :3].T + e[:, 3]).max(1), out=depth)
+    if len(hull.vertices) < 0.9 * len(p):                     # ほとんどが凸包の頂点なら調べるまでもない
+        for i in range(0, len(hull.equations), 4096):
+            e = hull.equations[i:i + 4096]
+            np.maximum(depth, (some @ e[:, :3].T + e[:, 3]).max(1), out=depth)
+    else:
+        depth[:] = 0.0
     if np.mean(depth < -0.02) > 0.1:                          # 大きさの約 1 % より深い点が 1 割を超える
         import warnings
         warnings.warn("area_object_model_3d: %.0f %% of the points lie inside the convex hull, so the body is "
