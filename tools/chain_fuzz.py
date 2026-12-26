@@ -375,6 +375,7 @@ def make_generators():
         "angle": lambda rng: float(rng.uniform(0, 90)),
         "position": lambda rng: (8.0, 8.0, 8.0),
         "sdf": lambda rng: _ball_vol(rng) - 0.5,
+        "cloud": lambda rng: _cloud(np.random.default_rng(20261227)),    # 自分の乱数: 後ろの型の値をずらさない
         "gaussians": lambda rng: {"mu": _points(rng, 40), "sigma": np.full(40, 0.3),
                                   "w": np.full(40, 1.0 / 40)},
         # HALCON の complex 画像形式に対応(cx_fft の出力レイアウト = 中心 DC)
@@ -3325,6 +3326,62 @@ def _fuzz_file(name, data: bytes) -> str:
     with open(p, "wb") as f:
         f.write(data)
     return p
+
+
+def _cloud(rng, n=60):
+    """値を持つ点群: 平らな群れ 2 つ、法線・色・番号・強度つき。"""
+    p = np.vstack([rng.random((n // 2, 3)) * [1.0, 1.0, 0.05], rng.random((n - n // 2, 3)) * [0.2, 0.2, 1.0] + 3.0])
+    nrm = rng.normal(size=(n, 3))
+    return {"points": p, "normals": nrm / np.linalg.norm(nrm, axis=1)[:, None], "colors": rng.random((n, 3)),
+            "attributes": {"label": np.repeat([1, 2], [n // 2, n - n // 2]), "intensity": rng.random(n)}}
+
+
+def _gaussians(rng, n=60):
+    """gs_read の形: 平たい・長いガウスと、大きい 1 個・遠い 1 個。"""
+    q = rng.normal(size=(n, 4))
+    size = np.sort(rng.uniform(0.01, 0.2, (n, 3)), axis=1)
+    p = rng.random((n, 3))
+    size[0], p[1] = 3.0, 30.0
+    return {"xyz": p, "scale": size, "rot": q / np.linalg.norm(q, axis=1)[:, None], "rgb": rng.random((n, 3)),
+            "opacity": rng.uniform(0.0, 1.0, n)}
+
+
+def _b_gs_one(pool, rng):
+    return (_gaussians(rng),), {}
+
+
+def _b_gs_take(pool, rng):
+    return (_gaussians(rng), rng.integers(0, 60, 9)), {}
+
+
+def _b_gs_write(pool, rng):
+    return (_gaussians(rng), os.path.join(tempfile.mkdtemp(prefix="fuzz_io_"), "g.ply")), {}
+
+
+def _b_gs_select(pool, rng):
+    return (_gaussians(rng), "opacity > 0.1 and length < 1"), {}
+
+
+def _b_cloud_read(pool, rng):
+    rows = np.column_stack([rng.random((12, 3)), rng.integers(0, 3, 12)])
+    text = "VERSION 0.7\nFIELDS x y z label\nSIZE 4 4 4 4\nTYPE F F F I\nCOUNT 1 1 1 1\nWIDTH 12\nHEIGHT 1\nPOINTS 12\nDATA ascii\n"
+    return (_fuzz_file("c.pcd", (text + "".join("%.6f %.6f %.6f %d\n" % tuple(r) for r in rows)).encode("ascii")),), {}
+
+
+def _b_cloud_write(pool, rng):
+    return (_cloud(rng), os.path.join(tempfile.mkdtemp(prefix="fuzz_io_"), "c.ply")), {}
+
+
+def _b_cloud_in(pool, rng):
+    return (_cloud(rng),), {"box": (0.0, 0.0, 0.0, 0.6, 0.6, 1.0)}
+
+
+def _b_cloud_take(pool, rng):
+    return (_cloud(rng), rng.integers(0, 60, 9)), {}
+
+
+def _b_cloud_near(pool, rng):
+    return (_cloud(rng), rng.random((5, 3))), {"distance": 0.4}
 
 
 def _b_gs_read_file(pool, rng):
@@ -8590,6 +8647,10 @@ OP_ARG_BUILDERS = {
     "veiling_luminance": _b_veiling_luminance, "veil_chroma_limit": _b_veil_chroma_limit, "sight_stop_speed": _b_sight_stop_speed,
     "env_params": _b_env_params, "tone_map": _b_tone_map, "env_render": _b_env_render,
     "gs_from_world": _b_gs_from_world, "gs_update": _b_gs_update, "gs_render": _b_gs_render, "gs_render_fn": _b_gs_render_fn,
+    "gs_read": _b_gs_read_file, "gs_write": _b_gs_write, "gs_take": _b_gs_take, "gs_to_cloud": _b_gs_one,
+    "gs_features": _b_gs_one, "gs_remove_floaters": _b_gs_one, "gs_select": _b_gs_select,
+    "cloud_read": _b_cloud_read, "cloud_write": _b_cloud_write, "cloud_select_in": _b_cloud_in,
+    "cloud_select_near": _b_cloud_near, "cloud_take": _b_cloud_take,
     "gs_read_file": _b_gs_read_file, "gs_viewer_html": _b_gs_viewer_html, "gs_catalog_html": _b_gs_catalog_html, "read_bvh": _b_read_bvh, "read_events": _b_read_events,
     "events_to_frames": _b_events_to_frames,
     "humanoid_clip_mesh": _b_humanoid_clip_mesh, "world_pose_humanoid": _b_world_pose_humanoid,
@@ -9155,6 +9216,9 @@ def _is_lab(v):
 
 
 TYPE_CHECKS = {
+    # XLD 輪郭: {"shape", "cs": [(N, 2) の (row, col), ...]}。台帳から出るのは contour_select が最初(2026-12-27)
+    "contour": lambda v: isinstance(v, dict) and "shape" in v and isinstance(v.get("cs"), list)
+    and all(np.ndim(c) == 2 and np.shape(c)[1] == 2 for c in v["cs"]),
     # --- 2026-09-02 に登録した 9 台帳が持ち込んだ型の述語 ------------------
     # 述語が無いと「宣言 out=X の op が何を返しても TYPEMISS にならない」ので、
     # 検査面を増やしたつもりで増えていない状態になる。台帳が提案を持つもの
@@ -9232,6 +9296,8 @@ TYPE_CHECKS = {
                                and float(v[:, :2].min()) >= 0.0,
     # 実測でキーは mu / sigma / w(最初 "mean" と推測して書いたら
     # points_to_gaussians が TYPEMISS になった —— op ではなく述語が誤り)
+    "cloud": lambda v: isinstance(v, dict) and isinstance(v.get("attributes"), dict) and np.ndim(v.get("points")) == 2
+    and np.shape(v["points"])[1] == 3 and all(len(a) == len(v["points"]) for a in v["attributes"].values()),
     "gaussians": lambda v: isinstance(v, dict) and {"mu", "sigma", "w"} <= set(v),
     # 形態統計(2026-09-06): shapeset は形の群 (K, N, 3)、shapemodel は shape_pca の
     # 返す辞書。voxel(3 次元配列)や table(list/dict)にも当たってしまうので、
@@ -9724,7 +9790,9 @@ NONFINITE_BY_CONTRACT_LEDGER_GATE = {
 #:   * effective_z_map — 照合の範囲の外(H より軽いか Fe より重い R、L_high が小さい)の画素は NaN(docstring)。
 NONFINITE_BY_CONTRACT_DUALXRAY = {"basis_material_decompose", "r_value_map", "effective_z_map"}
 
-NONFINITE_BY_CONTRACT = {"esdf", "register_spin", "register_fpfh",
+NONFINITE_BY_CONTRACT = {"cloud_features", "cloud_groups", "gs_features", "gs_to_cloud",        # 無い値は NaN(近くに点が無い、向きが決まらない。docstring どおり)
+                         "contour_features", "line_features",     # 無い値は NaN(開いた輪郭の面積、長さ 0 の線分の向き。docstring どおり)
+                         "esdf", "register_spin", "register_fpfh",
                          "sdf_union", "sdf_intersect", "sdf_subtract",
                          "sdf_smooth_union", "sdf_offset", "mat_cond",
                          "warp_by_plane", "triangulate",

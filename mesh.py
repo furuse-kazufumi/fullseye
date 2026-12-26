@@ -676,11 +676,31 @@ def _read_ply_mesh(raw: bytes, src: str):
     return _finish_mesh(V, faces, src)
 
 
+_TOLD_LEFT_OUT: set = set()
+
+
+def _tell_left_out(op: str, names) -> None:
+    """Say once per function and set of names that a file holds values which *op* does not return."""
+    names = tuple(names)
+    if names and (op, names) not in _TOLD_LEFT_OUT:
+        _TOLD_LEFT_OUT.add((op, names))
+        import warnings
+        warnings.warn("%s: the file also holds %s%s, which are not returned; cloud_read returns every value"
+                      % (op, ", ".join(names[:8]), " and %d more" % (len(names) - 8) if len(names) > 8 else ""),
+                      stacklevel=4)
+
+
+_POINT_COLUMNS = frozenset(("x", "y", "z", "r", "g", "b", "red", "green", "blue", "diffuse_red", "diffuse_green",
+                            "diffuse_blue", "rgb", "rgba", "_"))
+
+
 def _read_ply_points(raw: bytes, src: str):
     data = _ply_data(raw, src)
     if "vertex" not in data:
         raise ValueError("%s: PLY has no 'vertex' element" % src)
-    return _ply_xyz(data["vertex"], src), _ply_rgb(data["vertex"])
+    out = _ply_xyz(data["vertex"], src), _ply_rgb(data["vertex"])
+    _tell_left_out("read_points", [c for c in data["vertex"]["scalars"] if c not in _POINT_COLUMNS])
+    return out
 
 
 # ---- XYZ / PCD (points only) ------------------------------------------------ #
@@ -953,9 +973,7 @@ def _lzf_decompress(data: bytes, expected_len: int, src: str) -> bytes:
     against the output produced so far, and the total is capped at *expected_len*,
     so a malformed stream raises ``ValueError`` rather than looping or over-reading.
 
-    Literal runs are copied by slice; only back-references iterate in Python, so a
-    very large highly-compressible cloud decompresses slowly — acceptable for the
-    import path, and bounded by ``MAX_FILE_BYTES``."""
+    Runs and back-references are copied by slice (one Python step per control byte)."""
     out = bytearray()
     ip, n = 0, len(data)
     while ip < n:
@@ -980,9 +998,11 @@ def _lzf_decompress(data: bytes, expected_len: int, src: str) -> bytes:
             ip += 1
             if ref < 0:
                 raise ValueError("%s: LZF back-reference points before the output start" % src)
-            for _ in range(length + 2):                 # min match length is 3
-                out.append(out[ref])
-                ref += 1
+            length += 2                                 # min match length is 3
+            chunk = out[ref:ref + length]
+            if len(chunk) < length:                     # it runs into what it writes: the piece repeats
+                chunk = (bytes(chunk) * (length // len(chunk) + 1))[:length]
+            out += chunk
         if len(out) > expected_len:
             raise ValueError("%s: LZF output exceeds the declared uncompressed size (%d)"
                              % (src, expected_len))
@@ -1106,6 +1126,9 @@ def read_points(path: str, with_colors: bool = False):
     ``.npz`` takes the ``xyz``/``points`` key or the sole array), and ``.stl`` /
     ``.off`` via their mesh vertices. ``.npy`` / ``.npz`` load with
     ``allow_pickle=False`` so an untrusted archive cannot execute code.
+
+    Normals, labels, intensity and other columns of a ``.ply`` or ``.pcd`` are not returned; a warning
+    names them, once. :func:`cloudio.cloud_read` returns every column.
     """
     src = str(path)
     ext = _ext(src)
@@ -1117,6 +1140,7 @@ def read_points(path: str, with_colors: bool = False):
         P, C = _read_ply_points(raw, src)
     elif ext == ".pcd":
         P, C = _read_pcd(raw, src)
+        _tell_left_out("read_points", [c for c in _pcd_header(raw, src)[0]["low"] if c not in _POINT_COLUMNS])
     elif ext == ".obj":
         P, C = _read_obj_vertices(raw, src)
     elif ext == ".stl":

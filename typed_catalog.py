@@ -207,6 +207,13 @@ PARAM_HINTS = {
 
 
 OP_PARAM_HINTS = {
+    # 条件の文(2026-12-27)。どの行も落とさない物でなく、項目の名前が要る
+    ("contour_select", "condition"): lambda rng: "length > 5 and points >= 3",
+    ("line_select", "condition"): lambda rng: "length > 0.5",
+    ("cloud_select", "condition"): lambda rng: "nearest_distance > 0 and not outlier(z, 5)",
+    ("gs_select", "condition"): lambda rng: "opacity > 0.1 and length < 5",
+    ("cloud_select_groups", "condition"): lambda rng: "points > 3",
+    ("select_rows", "condition"): lambda rng: "area > 200 and circularity > 0.8",
     # プレノプティック MLA の生成元。
     ("mla_surface", "pitch_mm"): lambda rng: 0.06,
     ("mla_surface", "radius_mm"): lambda rng: 0.12,

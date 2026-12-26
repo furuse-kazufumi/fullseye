@@ -206,6 +206,9 @@ def gs_render(gs: dict, pose, K, width: int, height: int, *, light=(0.3, -0.5, 0
     C = Σ c_i α_i T_i、T_i = Π_{j<i}(1 − α_j)、背景 = (1 − Σ α_i T_i) · sky。色は Lambert(world_camera と同じ ambient + (1 − ambient)|n·l|、
     光はカメラ系)。すべて配列演算(ガウシアン × 窓の画素の組を平らに並べ、画素 → 深さで並べて群ごとの累積和で T を出す)。
 
+    ``gs_read`` / ``gs_read_file`` の dict(``xyz`` / ``scale`` / ``rot`` / ``rgb`` / ``opacity``)もそのまま描ける。写真から作った 3DGS の
+    色は光を含んでいるので、``light`` と ``ambient`` は使わない(視点で変わる高次の色は描かない)。
+
     返り値: ``color`` (H,W,3)・``alpha`` (H,W)(= Σ α_i T_i)・``depth`` (H,W)(α で重みづけた深さ / alpha、alpha < 0.5 は NaN)・
     ``label`` (H,W)(重み最大のガウシアンのラベル、alpha < 0.5 は −1)・``n_pairs``・``n_visible``。
     fail-closed: 画像の大きさ ≤ 0、max_radius < 1、組の数が ``max_pairs`` を超える(遅すぎる描画を黙って走らせない)は ValueError。
@@ -214,6 +217,9 @@ def gs_render(gs: dict, pose, K, width: int, height: int, *, light=(0.3, -0.5, 0
     """
     if isinstance(gs, dict) and len(gs) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("gs_render: gs is empty — pass a non-empty dict")
+    if "mu" not in gs and "xyz" in gs:              # gs_read / gs_read_file の形: 色は光を含んでいるので陰影を掛けない
+        from gsviewer import _renderable
+        gs, ambient = _renderable({**gs, "mu": gs["xyz"]}), 1.0
     W, H = int(width), int(height)
     if W <= 0 or H <= 0 or int(max_radius) < 1:
         raise ValueError("gs_render: need width, height > 0 and max_radius ≥ 1")
@@ -368,6 +374,8 @@ def _gs_is_splat_ply(path) -> bool:
 
 def gs_read_file(path, *, min_opacity: float = 0.0) -> dict:
     """3D Gaussian Splatting のファイルを読み、ガウスの中心・色・不透明度・大きさ・向きを返す。
+
+    高次の色とほかの欄も残して選び・書き出すには ``gs_read`` / ``gs_select`` / ``gs_write``。
 
     対応: **INRIA 形式の .ply**(x, y, z, f_dc_0..2, opacity(logit), scale_0..2(log), rot_0..3(wxyz)。
     ``gsplat_train_native`` の出力もこれ)と **.splat**(1 個 32 バイト: 位置 3×f32、大きさ 3×f32、

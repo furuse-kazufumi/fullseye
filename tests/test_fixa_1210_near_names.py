@@ -31,6 +31,16 @@ _OP_FIND_129_TOP3.update({
     # 1.3.5: the text of separate_touching (volumes only) sends 2-D users to blob_count by name
     # 1.3.5: separate_touching(立体用)の説明が、2-D の人に blob_count を名指しで勧めるようになった
     "blob_count": ["blob_count", "blob_count_interval", "separate_touching"],
+    # 1.3.5: contour_select selects contours by conditions; it stands before blob_select (label images)
+    "select_contours": ["select_contours", "select_contours_xld", "contour_select"],
+    # 1.3.5: with line_parallel_pairs in the ledger, contour ops stand before car parking and radiative form factors
+    # 1.3.6: cloud_remove_outliers makes the word "remove" less rare; the hole ops with score 20 stand in name order now
+    "sk_remove_holes": ["sk_remove_holes", "area_holes", "connect_and_holes"],
+    # 1.3.6: with two more ops named "remove", "noise" is the rarer word: the noise ops with score 17 stand in name order
+    "remove_noise_region": ["remove_noise_region", "add_noise_distribution", "add_noise_white"],
+    # 1.3.6: contour_select has the same score as the two behind it, "select" being less rare now
+    "select_contours_xld": ["select_contours_xld", "contour_select", "hx_select_xld_point"],
+    "hx_gen_parallel_contour": ["hx_gen_parallel_contour", "gen_contour_region_xld", "gen_region_contour_xld"],
 })
 
 # Missing optional families may be filtered only when their backend is unavailable.

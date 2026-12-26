@@ -1278,6 +1278,72 @@ def _knob_builders():
         arc = np.c_[20.0 + 8.0 * np.sin(a), 20.0 + 8.0 * np.cos(a)] + 0.05 * rng.standard_normal((30, 2))
         return [{"shape": (96, 96), "cs": [full, arc, np.array([[1.0, 1.0], [2.0, 2.0]])]}], {}
 
+    def segments(pool, rng):
+        # 2026-12-27: (N, 4) line segments; the pool's matrix is a 3 x 3
+        a = rng.uniform(0.0, 60.0, (12, 4))
+        a[1] = a[0] + [5.0, 0.0, 5.0, 0.5]
+        return [a], {}
+
+    def select_segments(pool, rng):
+        return [segments(pool, rng)[0][0], "length > 20 and not outlier(length, 5)"], {}
+
+    def measured_contours(pool, rng):
+        # one circle whose ends are 0.01 px apart: close_gap only matters for such a contour
+        c = xld_circles(pool, rng)[0][0]
+        t = np.linspace(0.0, 2 * np.pi - 0.001, 60)
+        c["cs"].append(np.c_[30.0 + 10.0 * np.sin(t), 30.0 + 10.0 * np.cos(t)])
+        return [c], {}
+
+    def select_contours(pool, rng):
+        return [measured_contours(pool, rng)[0][0], "length > 5 and closed"], {}
+
+    def feature_table(pool, rng):
+        return [{"area": rng.uniform(50, 500, 30), "circularity": rng.uniform(0.3, 1.0, 30)},
+                "area > 200 and circularity > 0.8"], {}
+
+    def value_cloud(pool, rng):
+        # 2026-12-27: two groups of different density with values, and strays around them
+        n = 120
+        p = np.vstack([rng.random((n, 3)) * [1.0, 1.0, 0.05], rng.random((40, 3)) * [0.4, 0.4, 1.5] + 3.0,
+                       rng.uniform(-3.0, 8.0, (8, 3))])
+        nrm = rng.normal(size=(len(p), 3))
+        return {"points": p, "normals": nrm / np.linalg.norm(nrm, axis=1)[:, None], "colors": rng.random((len(p), 3)),
+                "attributes": {"label": np.repeat([1, 2, 3], [n, 40, 8]), "intensity": rng.random(len(p))}}
+
+    def bare_cloud(pool, rng):                     # without normals, so that slope_deg uses k
+        return {"points": value_cloud(pool, rng)["points"]}
+
+    def measure_cloud(pool, rng):
+        return [bare_cloud(pool, rng), ["slope_deg", "neighbor_distance", "neighbors"]], {"radius": 0.3}
+
+    def select_cloud(pool, rng):
+        return [bare_cloud(pool, rng), "slope_deg < 45 and neighbors >= 2 and curvature < 0.2"], {"radius": 0.3}
+
+    def stray_cloud(pool, rng):
+        return [value_cloud(pool, rng), 4.0], {}
+
+    def cloud_groups(pool, rng):
+        return [value_cloud(pool, rng), "points > 20"], {}
+
+    def gaussians(pool, rng):
+        # 2026-12-27: Gaussians with needles, faint, large and lonely ones, so that every limit has something to judge
+        n = 150
+        size = np.sort(rng.uniform(0.01, 0.05, (n, 3)), axis=1)
+        p = rng.random((n, 3))
+        size[:12] = np.outer(np.geomspace(0.1, 2.0, 12), [0.01, 0.02, 1.0])
+        p[12:24] = 1.0 + np.outer(np.geomspace(0.5, 9.0, 12), [1.0, 1.0, 1.0])
+        size[24:28] = np.outer([0.2, 0.35, 0.6, 1.0], [0.8, 0.9, 1.0])          # haze above, not a needle
+        p[24:28, 2] = 1.8
+        q = rng.normal(size=(n, 4))
+        return [{"xyz": p, "scale": size, "rot": q / np.linalg.norm(q, axis=1)[:, None], "rgb": rng.random((n, 3)),
+                 "opacity": np.r_[np.ones(40), np.geomspace(1e-3, 1.0, n - 40)[rng.permutation(n - 40)]]}], {}
+
+    def measure_gaussians(pool, rng):
+        return [gaussians(pool, rng)[0][0], ["gap", "slope_deg", "group_size"]], {"radius": 0.2}
+
+    def select_gaussians(pool, rng):
+        return [gaussians(pool, rng)[0][0], "gap > 1 and slope_deg < 60 and neighbors > 2"], {"radius": 0.2}
+
     def bracket_scene(pool, rng):
         # 2026-11-03: find_surface_pose's angle_bins / k_normals only show when the answer is not
         # exact anyway: on a scene that is the model itself every setting returns the same pose.
@@ -1306,6 +1372,11 @@ def _knob_builders():
             "iv_richardson_lucy_until": rl_until, "register_image": ghost_checker,
             "fit_circle_geometric": short_arc,
             "phase_correlation_shift": subpixel_pair,
+            "contour_features": measured_contours, "contour_select": select_contours, "line_features": segments,
+            "gs_features": measure_gaussians, "gs_select": select_gaussians, "gs_remove_floaters": gaussians,
+            "cloud_features": measure_cloud, "cloud_select": select_cloud,
+            "cloud_remove_outliers": stray_cloud, "cloud_select_groups": cloud_groups,
+            "line_select": select_segments, "line_parallel_pairs": segments, "select_rows": feature_table,
             "fit_circle_xld": xld_circles, "find_surface_pose": bracket_scene}
 
 

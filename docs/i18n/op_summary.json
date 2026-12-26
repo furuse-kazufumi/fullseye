@@ -34156,6 +34156,240 @@
    "ko": "사각형(예: 사람이 끌어 만든 범위) 안에 있거나 걸쳐 있는 다각형을 고른다.",
    "de": "Wählt die Polygone, die in einem Rechteck liegen, zum Beispiel einem aufgezogenen, oder die es berührt.",
    "hi": "वे polygons चुनता है जो किसी आयत (जैसे drag करके बनाए गए) के भीतर हैं या जिन्हें वह छूता है।"
+  },
+  "shape2d/contour_features": {
+   "fp": "933d965239d6",
+   "ja": "輪郭(XLD)を 1 本ずつ測り、長さ・面積・丸さ・向き・直線や円からのずれなどを、輪郭ごとに 1 行の表で返す。",
+   "zh": "逐条测量 XLD 轮廓，把长度、面积、圆度、方向、与直线或圆的偏差等以每条轮廓一行的表返回。",
+   "tw": "逐條測量 XLD 輪廓，把長度、面積、圓度、方向、與直線或圓的偏差等以每條輪廓一列的表傳回。",
+   "ko": "XLD 윤곽을 하나씩 측정하여 길이, 면적, 원형도, 방향, 직선이나 원에서 벗어난 정도 등을 윤곽마다 한 행인 표로 돌려준다.",
+   "de": "Misst jede Kontur einer XLD-Konturliste und liefert eine Tabelle mit einem Wert je Kontur für jedes Merkmal (Länge, Fläche, Rundheit, Richtung, Abweichung von Gerade oder Kreis).",
+   "hi": "XLD contours को एक-एक करके मापता है और लंबाई, क्षेत्रफल, गोलाई, दिशा, रेखा या वृत्त से विचलन आदि की तालिका देता है, हर contour की एक पंक्ति।"
+  },
+  "shape2d/contour_select": {
+   "fp": "e750ef42ab56",
+   "ja": "輪郭を、特徴量の条件(例 \"closed and circularity > 0.8\")で選ぶ。",
+   "zh": "按特征条件选择轮廓，例如 \"closed and circularity > 0.8\"。",
+   "tw": "依特徵條件選擇輪廓，例如 \"closed and circularity > 0.8\"。",
+   "ko": "특징 조건(예: \"closed and circularity > 0.8\")으로 윤곽을 고른다.",
+   "de": "Wählt Konturen durch Bedingungen an ihre Merkmale aus, zum Beispiel \"closed and circularity > 0.8\".",
+   "hi": "विशेषताओं की शर्त से contours चुनता है, जैसे \"closed and circularity > 0.8\"।"
+  },
+  "shape2d/line_features": {
+   "fp": "9c51e96d6afb",
+   "ja": "線分を測り、長さ・中点・向き・原点からの距離を、線分ごとに 1 つの値で返す。",
+   "zh": "测量直线段：长度、中点、方向以及到原点的距离，每条线段一个值。",
+   "tw": "測量直線段：長度、中點、方向以及到原點的距離，每條線段一個值。",
+   "ko": "선분을 측정하여 길이, 중점, 방향, 원점까지의 거리를 선분마다 하나의 값으로 돌려준다.",
+   "de": "Misst gerade Strecken: Länge, Mitte, Richtung und Abstand vom Ursprung, je Strecke ein Wert.",
+   "hi": "सीधे रेखाखंडों को मापता है: लंबाई, मध्य बिंदु, दिशा और मूल बिंदु से दूरी, हर रेखाखंड का एक मान।"
+  },
+  "shape2d/line_select": {
+   "fp": "f699639b9c0c",
+   "ja": "線分を、長さ・向き・位置の条件(例 \"length > 40 and angle_deg in [80, 100]\")で選ぶ。",
+   "zh": "按长度、方向或位置选择线段，例如 \"length > 40 and angle_deg in [80, 100]\"。",
+   "tw": "依長度、方向或位置選擇線段，例如 \"length > 40 and angle_deg in [80, 100]\"。",
+   "ko": "길이, 방향, 위치의 조건(예: \"length > 40 and angle_deg in [80, 100]\")으로 선분을 고른다.",
+   "de": "Wählt Strecken nach Länge, Richtung oder Lage aus, zum Beispiel \"length > 40 and angle_deg in [80, 100]\".",
+   "hi": "लंबाई, दिशा या स्थिति की शर्त से रेखाखंड चुनता है, जैसे \"length > 40 and angle_deg in [80, 100]\"।"
+  },
+  "shape2d/line_parallel_pairs": {
+   "fp": "f4f3bfb9e6c3",
+   "ja": "平行な線分の組を探し、間隔と、向かい合っている割合を返す。",
+   "zh": "找出相互平行的线段对，并给出间距以及并排重叠的比例。",
+   "tw": "找出相互平行的線段對，並給出間距以及並排重疊的比例。",
+   "ko": "평행한 선분의 쌍을 찾아 간격과 서로 나란히 겹치는 비율을 돌려준다.",
+   "de": "Findet die Paare paralleler Strecken mit ihrem Abstand und dem Anteil, auf dem sie nebeneinander liegen.",
+   "hi": "समानांतर रेखाखंडों के जोड़े ढूँढता है और उनकी दूरी तथा आमने-सामने होने का अनुपात देता है।"
+  },
+  "shape2d/select_rows": {
+   "fp": "6e39752c1818",
+   "ja": "表のどの行が条件を満たすか、満たさない行はなぜかを返す(領域・輪郭・点など、番号のある物なら何でも)。",
+   "zh": "返回表中哪些行满足条件，以及其余的行为什么不满足。",
+   "tw": "傳回表中哪些列滿足條件，以及其餘的列為什麼不滿足。",
+   "ko": "표의 어느 행이 조건을 만족하는지, 나머지 행은 왜 만족하지 않는지를 돌려준다.",
+   "de": "Bestimmt, welche Zeilen einer Tabelle eine Bedingung erfüllen und warum die anderen sie nicht erfüllen.",
+   "hi": "बताता है कि तालिका की कौन-सी पंक्तियाँ शर्त पूरी करती हैं और बाकी क्यों नहीं।"
+  },
+  "3d/cloud_make": {
+   "fp": "0bc3bc4ca88d",
+   "ja": "座標に、法線・色・好きな名前の点ごとの値を付けて、1 つの点群にまとめる。",
+   "zh": "把坐标与法线、颜色和任意命名的逐点数值合成一个点云。",
+   "tw": "把座標與法線、顏色和任意命名的逐點數值合成一個點雲。",
+   "ko": "좌표에 법선, 색, 원하는 이름의 점별 값을 붙여 하나의 점군으로 묶는다.",
+   "de": "Fasst Koordinaten, Normalen, Farben und beliebig benannte Werte je Punkt zu einer Punktwolke zusammen.",
+   "hi": "निर्देशांकों को normals, रंग और मनचाहे नाम वाले प्रति-बिंदु मानों के साथ एक point cloud में जोड़ता है।"
+  },
+  "3d/cloud_points": {
+   "fp": "e795f10d8cea",
+   "ja": "点群から座標だけを (N, 3) の配列で取り出す。",
+   "zh": "从点云中只取出坐标，返回 (N, 3) 数组。",
+   "tw": "從點雲中只取出座標，傳回 (N, 3) 陣列。",
+   "ko": "점군에서 좌표만 (N, 3) 배열로 꺼낸다.",
+   "de": "Liefert nur die Koordinaten einer Punktwolke als (N, 3)-Array.",
+   "hi": "point cloud से केवल निर्देशांक (N, 3) array के रूप में देता है।"
+  },
+  "3d/cloud_take": {
+   "fp": "912839ba6365",
+   "ja": "点群から指定した行を、付いている値を全部持たせたまま取り出す。",
+   "zh": "从点云中取出指定的行，并保留全部附带数值。",
+   "tw": "從點雲中取出指定的列，並保留全部附帶數值。",
+   "ko": "점군에서 지정한 행을 딸린 값을 모두 유지한 채 꺼낸다.",
+   "de": "Entnimmt einer Punktwolke bestimmte Zeilen mit allen zugehörigen Werten.",
+   "hi": "point cloud से चुनी हुई पंक्तियाँ उनके सभी मानों सहित निकालता है।"
+  },
+  "3d/cloud_merge": {
+   "fp": "34b3ebe61934",
+   "ja": "複数の点群を値ごと 1 つにまとめ、どの点群から来た点かを source に残す。",
+   "zh": "把多个点云连同数值合并为一个，并用 source 记录每个点来自哪个点云。",
+   "tw": "把多個點雲連同數值合併為一個，並用 source 記錄每個點來自哪個點雲。",
+   "ko": "여러 점군을 값과 함께 하나로 합치고, 어느 점군에서 온 점인지 source에 남긴다.",
+   "de": "Vereint mehrere Punktwolken mit allen Werten und vermerkt in source die Herkunft jedes Punktes.",
+   "hi": "कई point clouds को मानों सहित एक में मिलाता है और source में बताता है कि बिंदु कहाँ से आया।"
+  },
+  "3d/cloud_read": {
+   "fp": "f8ba3cb072ba",
+   "ja": "点群のファイル(PLY・PCD・NPZ)を、点ごとの値を 1 つも落とさずに読む。",
+   "zh": "读取点云文件（PLY、PCD、NPZ），保留每个点的全部数值。",
+   "tw": "讀取點雲檔案（PLY、PCD、NPZ），保留每個點的全部數值。",
+   "ko": "점군 파일(PLY, PCD, NPZ)을 점별 값을 하나도 빠뜨리지 않고 읽는다.",
+   "de": "Liest eine Punktwolke aus PLY, PCD oder NPZ mit allen Werten, die die Datei je Punkt enthält.",
+   "hi": "PLY, PCD या NPZ फ़ाइल से point cloud को हर बिंदु के सभी मानों सहित पढ़ता है।"
+  },
+  "3d/cloud_write": {
+   "fp": "2714f8dda853",
+   "ja": "点群を、点ごとの値を全部付けて PLY・PCD・NPZ に書く。丸まる値があれば知らせる。",
+   "zh": "把点云连同全部逐点数值写入 PLY、PCD 或 NPZ；若有数值被舍入会给出提示。",
+   "tw": "把點雲連同全部逐點數值寫入 PLY、PCD 或 NPZ；若有數值被捨入會給出提示。",
+   "ko": "점군을 점별 값과 함께 PLY, PCD, NPZ로 쓴다. 반올림되는 값이 있으면 알린다.",
+   "de": "Schreibt eine Punktwolke mit allen Werten als PLY, PCD oder NPZ und meldet, wenn dabei gerundet wird.",
+   "hi": "point cloud को सभी मानों सहित PLY, PCD या NPZ में लिखता है और कोई मान गोल हो तो बताता है।"
+  },
+  "3d/cloud_features": {
+   "fp": "ec39dd9472be",
+   "ja": "点群の点を 1 つずつ測り、高さ・傾き・曲がり・近くの点や面・物までの距離などを表で返す。",
+   "zh": "逐点测量点云，以表返回高度、坡度、曲率以及到邻点、平面或物体的距离等。",
+   "tw": "逐點測量點雲，以表傳回高度、坡度、曲率以及到鄰點、平面或物體的距離等。",
+   "ko": "점군의 점을 하나씩 측정하여 높이, 기울기, 곡률, 이웃 점이나 면, 물체까지의 거리 등을 표로 돌려준다.",
+   "de": "Misst jeden Punkt einer Punktwolke (Höhe, Neigung, Krümmung, Abstand zu Nachbarn, Flächen oder Körpern) und liefert eine Tabelle.",
+   "hi": "point cloud के हर बिंदु को मापता है और ऊँचाई, ढलान, वक्रता, पड़ोसी बिंदुओं या सतहों से दूरी आदि की तालिका देता है।"
+  },
+  "3d/cloud_select": {
+   "fp": "171baa8ea342",
+   "ja": "点群の点を、値の条件(例 \"height > 0.1 and curvature < 0.01\")で選ぶ。",
+   "zh": "按数值条件选择点云中的点，例如 \"height > 0.1 and curvature < 0.01\"。",
+   "tw": "依數值條件選擇點雲中的點，例如 \"height > 0.1 and curvature < 0.01\"。",
+   "ko": "값의 조건(예: \"height > 0.1 and curvature < 0.01\")으로 점군의 점을 고른다.",
+   "de": "Wählt Punkte durch eine Bedingung an ihre Werte aus, zum Beispiel \"height > 0.1 and curvature < 0.01\".",
+   "hi": "मानों की शर्त से बिंदु चुनता है, जैसे \"height > 0.1 and curvature < 0.01\"।"
+  },
+  "3d/cloud_remove_outliers": {
+   "fp": "f3e587d8dcd9",
+   "ja": "普通の値から大きく外れた点(浮いた点など)を、中央値と MAD で判定して取り除く。",
+   "zh": "用中位数和 MAD 判定并去除明显偏离常态的点，例如离群的孤立点。",
+   "tw": "用中位數和 MAD 判定並去除明顯偏離常態的點，例如離群的孤立點。",
+   "ko": "보통 값에서 크게 벗어난 점(떠 있는 점 등)을 중앙값과 MAD로 판정하여 제거한다.",
+   "de": "Entfernt Punkte, deren Abstand weit vom Üblichen abweicht, beurteilt nach Median und MAD.",
+   "hi": "सामान्य से बहुत अलग दूरी वाले बिंदुओं को median और MAD से पहचानकर हटाता है।"
+  },
+  "3d/cloud_select_in": {
+   "fp": "e907ecf10f88",
+   "ja": "箱・傾いた箱・球・円柱・上から見た多角形の中、または平面の片側にある点を選ぶ。",
+   "zh": "选择位于长方体、倾斜长方体、球、圆柱或俯视多边形之内，或平面一侧的点。",
+   "tw": "選擇位於長方體、傾斜長方體、球、圓柱或俯視多邊形之內，或平面一側的點。",
+   "ko": "상자, 기울어진 상자, 구, 원기둥, 위에서 본 다각형 안이나 평면의 한쪽에 있는 점을 고른다.",
+   "de": "Wählt Punkte in einem Quader, gedrehten Quader, einer Kugel, einem Zylinder oder Polygon von oben oder auf einer Seite einer Ebene.",
+   "hi": "box, झुके box, गोले, बेलन या ऊपर से देखे बहुभुज के भीतर, या समतल के एक ओर के बिंदु चुनता है।"
+  },
+  "3d/cloud_select_near": {
+   "fp": "dfd830baf9f0",
+   "ja": "点・別の点群・メッシュに近い点を、距離または個数で選ぶ。",
+   "zh": "按距离或数量选择靠近给定点、另一点云或网格的点。",
+   "tw": "依距離或數量選擇靠近給定點、另一點雲或網格的點。",
+   "ko": "주어진 점, 다른 점군, 메시에 가까운 점을 거리나 개수로 고른다.",
+   "de": "Wählt die Punkte, die gegebenen Punkten, einer anderen Punktwolke oder einem Netz nahe sind, nach Abstand oder Anzahl.",
+   "hi": "दिए गए बिंदुओं, दूसरे point cloud या mesh के पास के बिंदु दूरी या संख्या से चुनता है।"
+  },
+  "3d/cloud_groups": {
+   "fp": "1eb51f601a39",
+   "ja": "点群の塊(クラスタ)を測り、点数・大きさ・向き・平らさなどを塊ごとに 1 行の表で返す。",
+   "zh": "测量点云中的各个分组（簇），以每组一行的表返回点数、尺寸、方向、平整度等。",
+   "tw": "測量點雲中的各個分組（簇），以每組一列的表傳回點數、尺寸、方向、平整度等。",
+   "ko": "점군의 그룹(클러스터)을 측정하여 점 수, 크기, 방향, 평평함 등을 그룹마다 한 행인 표로 돌려준다.",
+   "de": "Misst die Gruppen (Cluster) einer Punktwolke und liefert eine Tabelle mit einer Zeile je Gruppe.",
+   "hi": "point cloud के समूहों (clusters) को मापता है और हर समूह की एक पंक्ति वाली तालिका देता है।"
+  },
+  "3d/cloud_select_groups": {
+   "fp": "17f6b947ab34",
+   "ja": "点群の塊(クラスタ)を、条件の文か場所の指定で丸ごと選ぶ。",
+   "zh": "按条件或指定位置整组选择点云中的分组（簇）。",
+   "tw": "依條件或指定位置整組選擇點雲中的分組（簇）。",
+   "ko": "점군의 그룹(클러스터)을 조건이나 위치 지정으로 통째로 고른다.",
+   "de": "Wählt ganze Gruppen (Cluster) einer Punktwolke durch eine Bedingung oder die Gruppen an gegebenen Orten aus.",
+   "hi": "point cloud के पूरे समूह (clusters) शर्त से या दिए गए स्थानों से चुनता है।"
+  },
+  "3d/gs_read": {
+   "fp": "d7dd6bcf89f0",
+   "ja": "3DGS のファイル(.ply / .splat)を、高次の色や回転も含めて全部の列ごと読む。",
+   "zh": "读取 3DGS 文件（.ply / .splat），保留包括高阶颜色和旋转在内的全部列。",
+   "tw": "讀取 3DGS 檔案（.ply / .splat），保留包括高階顏色和旋轉在內的全部欄位。",
+   "ko": "3DGS 파일(.ply / .splat)을 고차 색과 회전을 포함한 모든 열과 함께 읽는다.",
+   "de": "Liest eine 3DGS-Datei (.ply, .splat) mit allen Spalten, auch höheren Farbtermen und Drehungen.",
+   "hi": "3DGS फ़ाइल (.ply / .splat) को उच्च-क्रम रंग और rotation सहित सभी स्तंभों के साथ पढ़ता है।"
+  },
+  "3d/gs_write": {
+   "fp": "d2a861a676b0",
+   "ja": "3DGS を .ply(全部の列)か .splat に書く。変えていない値は同じビットで残る。",
+   "zh": "把 3DGS 写入 .ply（全部列）或 .splat；未改动的数值按原比特保留。",
+   "tw": "把 3DGS 寫入 .ply（全部欄位）或 .splat；未改動的數值按原位元保留。",
+   "ko": "3DGS를 .ply(모든 열) 또는 .splat로 쓴다. 바꾸지 않은 값은 같은 비트로 남는다.",
+   "de": "Schreibt Gaussians als .ply (alle Spalten) oder .splat; Unverändertes bleibt bitgleich.",
+   "hi": "3DGS को .ply (सभी स्तंभ) या .splat में लिखता है; न बदले मान वही bits रखते हैं।"
+  },
+  "3d/gs_take": {
+   "fp": "5f67a20b1a7d",
+   "ja": "指定したガウスを、回転・高次の色・全部の列を持たせたまま取り出す。",
+   "zh": "取出指定的高斯，并保留旋转、高阶颜色和全部列。",
+   "tw": "取出指定的高斯，並保留旋轉、高階顏色和全部欄位。",
+   "ko": "지정한 가우시안을 회전, 고차 색, 모든 열을 유지한 채 꺼낸다.",
+   "de": "Entnimmt gewählte Gaussians mit allem, was sie tragen: Drehung, höhere Farbterme, alle Spalten.",
+   "hi": "चुने हुए Gaussians को rotation, उच्च-क्रम रंग और सभी स्तंभों सहित निकालता है।"
+  },
+  "3d/gs_to_cloud": {
+   "fp": "42a6b36e6a58",
+   "ja": "3DGS の中心を、基本の色・法線・不透明度・大きさを付けた点群にする。",
+   "zh": "把 3DGS 的中心转换为带基本颜色、法线、不透明度和尺寸的点云。",
+   "tw": "把 3DGS 的中心轉換為帶基本顏色、法線、不透明度和尺寸的點雲。",
+   "ko": "3DGS의 중심을 기본 색, 법선, 불투명도, 크기가 붙은 점군으로 바꾼다.",
+   "de": "Macht aus den Mittelpunkten der Gaussians eine Punktwolke mit Grundfarbe, Normale, Deckkraft und Größe.",
+   "hi": "Gaussians के केंद्रों को मूल रंग, normal, opacity और आकार वाले point cloud में बदलता है।"
+  },
+  "3d/gs_features": {
+   "fp": "6aa4123c2cc0",
+   "ja": "ガウスを 1 個ずつ測り、大きさ・形・不透明度・色・向き・まわりとの間隔・塊を表で返す。",
+   "zh": "逐个测量高斯，以表返回尺寸、形状、不透明度、颜色、方向、间距和所属团块。",
+   "tw": "逐個測量高斯，以表傳回尺寸、形狀、不透明度、顏色、方向、間距和所屬團塊。",
+   "ko": "가우시안을 하나씩 측정하여 크기, 모양, 불투명도, 색, 방향, 간격, 덩어리를 표로 돌려준다.",
+   "de": "Misst jeden Gaussian (Größe, Form, Deckkraft, Grundfarbe, Richtung, Nachbarn, Gruppe) und liefert eine Tabelle.",
+   "hi": "हर Gaussian को मापता है: आकार, रूप, opacity, रंग, दिशा, पड़ोसी और समूह की तालिका।"
+  },
+  "3d/gs_select": {
+   "fp": "8aa15c223b29",
+   "ja": "ガウスを条件の文(例 \"opacity > 0.1 and length < 0.5 and flatness > 3\")で選ぶ。",
+   "zh": "按条件选择高斯，例如 \"opacity > 0.1 and length < 0.5 and flatness > 3\"。",
+   "tw": "依條件選擇高斯，例如 \"opacity > 0.1 and length < 0.5 and flatness > 3\"。",
+   "ko": "조건(예: \"opacity > 0.1 and length < 0.5 and flatness > 3\")으로 가우시안을 고른다.",
+   "de": "Wählt Gaussians durch eine Bedingung aus, zum Beispiel \"opacity > 0.1 and length < 0.5 and flatness > 3\".",
+   "hi": "शर्त से Gaussians चुनता है, जैसे \"opacity > 0.1 and length < 0.5 and flatness > 3\"।"
+  },
+  "3d/gs_remove_floaters": {
+   "fp": "b7aec5aa2da0",
+   "ja": "3DGS の場面に浮いたゴミ(まわりより大きすぎる物・針・孤立した粒・ほとんど見えない物)を取り除く。",
+   "zh": "去除 3DGS 场景中的漂浮物：远大于周围的、针状的、孤立的以及几乎不可见的高斯。",
+   "tw": "去除 3DGS 場景中的漂浮物：遠大於周圍的、針狀的、孤立的以及幾乎不可見的高斯。",
+   "ko": "3DGS 장면에 떠 있는 찌꺼기(주위보다 지나치게 큰 것, 바늘, 고립된 것, 거의 안 보이는 것)를 제거한다.",
+   "de": "Entfernt schwebende Gaussians: viel größer als ihre Umgebung, Nadeln, einzelne, fast unsichtbare.",
+   "hi": "दृश्य में तैरते Gaussians हटाता है: आसपास से बहुत बड़े, सुई जैसे, अकेले या लगभग अदृश्य।"
   }
  }
 }

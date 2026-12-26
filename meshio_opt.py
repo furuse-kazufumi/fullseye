@@ -892,7 +892,8 @@ def read_pcd(path: str):
     ``P`` is (N, 3) float64 from the ``x`` / ``y`` / ``z`` fields. ``attrs`` carries
     ``rgb`` (an (N,3) float64 array in [0,1]) when the cloud has either a packed
     ``rgb`` field (PCL's float-packed convention) or separate ``r`` / ``g`` / ``b``
-    fields; both are divided by 255 and clipped.
+    fields; both are divided by 255 and clipped. Other fields (normals, labels, intensity) are not
+    returned; a warning names them, once. :func:`cloudio.cloud_read` returns every field.
 
     Reference: PCL Point Cloud Data (PCD) file format.
 
@@ -938,6 +939,8 @@ def read_pcd(path: str):
         attrs["rgb"] = np.clip(dec / 255.0, 0.0, 1.0)
     elif {"r", "g", "b"} <= set(low):
         attrs["rgb"] = np.clip(np.column_stack([col("r"), col("g"), col("b")]) / 255.0, 0.0, 1.0)
+    from mesh import _POINT_COLUMNS, _tell_left_out
+    _tell_left_out("read_pcd", [f for f in low if f not in _POINT_COLUMNS])
     return P, attrs
 
 

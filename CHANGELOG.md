@@ -26,6 +26,38 @@ the model that the camera can see is scored, and a pose is rejected when the sce
 object should be. **Check `found` before you use the pose**: without the object in the scene, `R` and `t` are only the least bad
 guess. A different object whose visible part looks alike can still be reported as found. Example: `examples/find_pose_partial_view.py`.
 
+### Selecting points, contours, lines and Gaussians by conditions
+
+- Point clouds that carry their values: `cloud_make`, `cloud_take`, `cloud_merge`, `cloud_points`, `cloud_read`, `cloud_write`.
+  Normals, colours and any named value per point (label, intensity, time, ...) stay with the points through selecting, merging
+  and files. `cloud_read` takes PLY, PCD (ascii, binary, binary_compressed) and NPZ with every column; `cloud_write` tells when a
+  value is rounded, for example survey coordinates written as float32. New sort `cloud` in the ledger (provisional name).
+- New ops to select points: `cloud_select(cloud, "height > 0.1 and curvature < 0.01")` with 29 values per point in
+  `cloudsel.CLOUD_ITEMS`, `cloud_remove_outliers` (median and MAD, also group by group), `cloud_select_in` (box, tilted box,
+  sphere, cylinder, plane, polygon), `cloud_select_near` (points, cloud, mesh), and for clusters `cloud_groups` /
+  `cloud_select_groups` (0 or a negative number for "no group": the two ways of numbering are told apart, or asked for
+  with `none=`). Every answer has `index` (rows in the first cloud), `keep`, and what was dropped and why.
+  Examples: `examples_3d/select_points_by_condition.py`,
+  `examples_3d/merge_scans_and_find_dent.py`.
+- 3-D Gaussian Splatting: `gs_read` / `gs_write` keep every column (higher colour terms, rotation, columns of other programs;
+  what was not changed is written with the same bits). `gs_select(gs, "opacity > 0.1 and length < 0.5 and flatness > 3")` and
+  `gs_features` use opacity 0..1, sizes along the three axes, their ratios, base colour, direction, spacing and clumps.
+  `gs_remove_floaters` drops haze, needles, lonely and invisible Gaussians, each compared with its neighbours. `gs_take`,
+  `gs_to_cloud` (then every `cloud_...` op). Example: `examples_3d/select_gaussians.py`.
+- `gs_render` also draws the dict of `gs_read_file` / `gs_read` (before: KeyError). Its answer for `gs_from_world` is unchanged.
+- `read_points` and `read_pcd` now warn, once per kind of file, when a file has columns they leave out (normals, labels, ...),
+  and name `cloud_read`. What they return is unchanged. Reading compressed PCD is faster.
+- New ops `contour_select` and `line_select`: contours and line segments by conditions on their features, for example
+  `contour_select(contours, "closed and circularity > 0.8 and line_rms > 2")`. 45 features of a contour (length, area,
+  roundness, direction, distance from the fitted line or circle, enclosing circle, tilted rectangle, crossing itself, ...)
+  and 13 of a segment, each with unit, range and meaning in `contourfeat.CONTOUR_ITEMS` / `LINE_ITEMS`. The answer is a
+  contour list that goes on into every contour op, with the numbers of the input, what was dropped and why. A value that
+  does not exist is `nan`: an open contour has no area. Directions (`..._deg`) are degrees in (-90, 90], positive
+  counterclockwise on the screen (`blob_features` turns the other way). `contour_features` / `line_features` return the tables.
+- New op `line_parallel_pairs`: parallel segments in pairs, with distance and how far they lie side by side.
+- `select_rows` is in the ledger too; there it returns a plain dict. Example: `examples/select_contours_and_lines.py`.
+- The existing ops `select_contours`, `select_contours_xld` and `select_shape_xld` are unchanged (they count points).
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

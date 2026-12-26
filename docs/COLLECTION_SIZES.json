@@ -18,8 +18,8 @@
  "sizes": {
   "examples2d.EXAMPLES": 501,
   "examples_poc_files": 255,
-  "ops3d.OPS3D": 372,
-  "examples3d.gallery": 121,
+  "ops3d.OPS3D": 400,
+  "examples3d.gallery": 129,
   "recipes.RECIPES": 25,
   "imgio.COLORMAPS": 19,
   "comm.protocols": 23,

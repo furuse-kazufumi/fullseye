@@ -48,6 +48,9 @@ import bundle3d
 import tsdf_fusion
 import pcl_augment
 import gicp
+import cloudio
+import cloudsel
+import gssel
 import segment3d
 import pose_graph
 import normals_orient
@@ -239,7 +242,7 @@ _MOD = {"match3d": match3d, "feat_harris": feat_harris, "feat_spin": feat_spin,
         "render_ssaa": render_ssaa, "render_tonemap": render_tonemap,
         "render_beauty": render_beauty, "render3d": render3d,
         "measure3d": measure3d,
-        "annotate3d": annotate3d, "ppf": ppf}
+        "annotate3d": annotate3d, "ppf": ppf, "cloudio": cloudio, "cloudsel": cloudsel, "gssel": gssel}
 
 # 入出力の「種別」語彙(op 連結の型検査に使う):
 #   voxel / points(N,3) / mesh / depth / sdf / normals(N,3) / gaussians / image2d /
@@ -1006,6 +1009,30 @@ _CATALOG = {
         ("pc_density_equalize", "meshres", ["points"], "points", False),
         ("pc_lod_chain", "meshres", ["points"], "table", False),
         ("pc_thinning_report", "meshres", ["points", "points"], "table", False),
+    ],
+    # 2026-12-27: 値(法線・色・番号・強度…)を持ったまま運ぶ点群 = 種別 cloud(仮の名)と、条件・場所・近さで選ぶ op
+    "cloud": [
+        ("cloud_make", "cloudio", ["points"], "cloud", False),
+        ("cloud_points", "cloudio", ["cloud"], "points", False),
+        ("cloud_take", "cloudio", ["cloud", "indices"], "cloud", False),
+        ("cloud_merge", "cloudio", ["cloud", "cloud"], "cloud", False),
+        ("cloud_read", "cloudio", [], "cloud", False),
+        ("cloud_write", "cloudio", ["cloud"], "table", False),
+        ("cloud_features", "cloudsel", ["cloud"], "table", False),
+        ("cloud_select", "cloudsel", ["cloud"], "cloud", False),
+        ("cloud_remove_outliers", "cloudsel", ["cloud"], "cloud", False),
+        ("cloud_select_in", "cloudsel", ["cloud"], "cloud", False),
+        ("cloud_select_near", "cloudsel", ["cloud", "points"], "cloud", False),
+        ("cloud_groups", "cloudsel", ["cloud"], "table", False),
+        ("cloud_select_groups", "cloudsel", ["cloud"], "cloud", False),
+        # 3DGS のガウス(gs_read_file / gs_render と同じく table として運ぶ)
+        ("gs_read", "gssel", [], "table", False),
+        ("gs_write", "gssel", ["table"], "table", False),
+        ("gs_take", "gssel", ["table", "indices"], "table", False),
+        ("gs_to_cloud", "gssel", ["table"], "cloud", False),
+        ("gs_features", "gssel", ["table"], "table", False),
+        ("gs_select", "gssel", ["table"], "table", False),
+        ("gs_remove_floaters", "gssel", ["table"], "table", False),
     ],
 }
 
