@@ -77,7 +77,7 @@ def test_ctrl_adds_and_removes_one_by_one():
     model.pick(90, 15)
     seen = []
     for _ in range(4):
-        model.pick(30, 30, "toggle")
+        model.pick(30, 30, how="toggle")
         seen.append(numbers(model))
     assert seen == [[2, 4], [2, 3, 4], [1, 2, 3, 4], [1, 3, 4]]
     assert model.marked()["clicked"] == {"point": [30, 30], "labels": [2, 3, 1]}

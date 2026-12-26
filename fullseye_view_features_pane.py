@@ -542,7 +542,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def keyPressEvent(self, event):
             keys = {Key.Key_Plus: lambda: self.zoom(1.25), Key.Key_Equal: lambda: self.zoom(1.25), Key.Key_Minus: lambda: self.zoom(0.8),
                     Key.Key_0: self.fit, Key.Key_1: self.reset_zoom}
-            if self.model is not None and event.key() in keys:
+            if event.key() == Key.Key_Escape and self._band is not None:
+                self._press = self._from = self._band = None     # the rectangle is given up, the selection stays
+                self.update()
+            elif self.model is not None and event.key() in keys:
                 keys[event.key()]()
             else:
                 super().keyPressEvent(event)
@@ -553,7 +556,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         clicked = QtCore.Signal(int, str)                        # row, how: set, toggle, span, span-add
         looked = QtCore.Signal(int)
         ranged = QtCore.Signal(str, object, object, bool)        # column, low, high, True for limits
-        sorted_by = QtCore.Signal(str, bool)
+        sorted_by = QtCore.Signal(str, bool)                     # column; True (Shift) = the second column
         key_used = QtCore.Signal(str)
         hovered = QtCore.Signal(str)
 
@@ -744,8 +747,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
             pen.setRenderHint(Antialias, False)
 
         def _title(self, pen, key, x, wide):
-            sorted_, down = self.model.sorting[0] == key, self.model.sorting[1]
-            text = word(key) + (" ▼" if down else " ▲") if sorted_ else word(key)
+            model = self.model
+            place = [k and k[0] for k in (model.sorting, model.then)].index(key) if key in (model.sorting[0], model.then and model.then[0]) else -1
+            sorted_ = place >= 0
+            text = word(key) + (" ▼" if (model.sorting, model.then)[place][1] else " ▲") + ("²" if place else "") if sorted_ else word(key)
             pen.setPen(colour("accent_hi" if sorted_ else "text"))
             pen.drawText(x + 6, 2, wide - 7, self.line, LEFT, self.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, wide - 8))
 
@@ -839,7 +844,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                         self.viewport().update()
                         return
                 if key:
-                    self.sorted_by.emit(key, self.model.sorting == (key, False))
+                    self.sorted_by.emit(key, shift)
                 return
             row = self.row_at(here.y())
             if row >= 0:
@@ -911,7 +916,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             elif key in self.model.columns and self.in_bars(here, x, wide):
                 self.ranged.emit(key, None, None, bool(event.modifiers() & Mod.ShiftModifier))
             elif key:                                            # two quick clicks on a name sort twice
-                self.sorted_by.emit(key, self.model.sorting == (key, False))
+                self.sorted_by.emit(key, bool(event.modifiers() & Mod.ShiftModifier))
 
         def leaveEvent(self, event):
             super().leaveEvent(event)
@@ -968,7 +973,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             elif key in (Key.Key_Return, Key.Key_Enter) and model.anchor >= 0:
                 self.looked.emit(model.anchor)
             elif key == Key.Key_S and not ctrl:
-                self.sorted_by.emit(self.current, model.sorting == (self.current, False))
+                self.sorted_by.emit(self.current, bool(event.modifiers() & Mod.ShiftModifier))
             elif event.text() in ("[", "]") and model.anchor >= 0:       # at least, at most the value of this row
                 low, high = model.condition.span(self.current) or (None, None)
                 value = float(model.value(self.current)[model.anchor])
@@ -1011,6 +1016,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 "copy_json": self._action("Copy as JSON", None, lambda: self._copy_and_say("json")),
                 "copy_command": self._action("Copy as command", None, lambda: self._copy_and_say("command")),
                 "save": self._action("Save…", icon(QtGui, QtCore, "save"), self.save_dialog, "Ctrl+S"),
+                "gather": self._action("Selected rows first", None, lambda: self._do("gather off" if self.model.gather else "gather on"), "Ctrl+G"),
                 "numbers": self._action("Numbers in the picture", None, lambda: self._do("numbers off" if self.model.show_numbers else "numbers on")),
                 "below": self._action("Table below the picture", None, lambda: self._do("layout side" if self._is_below() else "layout below")),
                 "limits": self._action("Limits…", None, self.limits_dialog, "Ctrl+L"),
@@ -1018,7 +1024,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 "clear": self._action("Remove the condition", None, lambda: self.set_where("")),
                 "find": self._action("Condition", None, self._to_field, "Ctrl+F"),
             }
-            for name in ("only", "only_selected", "numbers", "below"):
+            for name in ("only", "only_selected", "gather", "numbers", "below"):
                 self.actions_by_name[name].setCheckable(True)
             self.bar = QtWidgets.QWidget(self)
             self.bar.setObjectName("feature_bar")
@@ -1068,7 +1074,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.table.clicked.connect(self._row_clicked)
             self.table.looked.connect(self.look)
             self.table.ranged.connect(self._ranged)
-            self.table.sorted_by.connect(self.sort_by)
+            self.table.sorted_by.connect(self.sort_step)
             self.table.hovered.connect(self._over_column)
             self.table.key_used.connect(lambda _name: self._chosen(lambda: self.model.select_rows([])))
 
@@ -1216,7 +1222,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             columns = QtGui.QAction(word("Columns"), self)
             columns.setMenu(self.columns_menu())
             return [*found, a["copy"], a["copy_picture"], a["copy_csv"], a["copy_json"], a["copy_command"], None, a["select"], a["limits"], a["clear"],
-                    None, columns, a["only"], a["only_selected"], a["numbers"], a["below"], a["fit"], a["actual_size"], None, a["save"]]
+                    None, columns, a["only"], a["only_selected"], a["gather"], a["numbers"], a["below"], a["fit"], a["actual_size"], None, a["save"]]
 
         def data(self):
             """The label image, as it was given."""
@@ -1298,6 +1304,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.table.reveal(model.anchor)
             if verb in ("where", "range"):
                 self._show_condition()
+            elif verb in ("sort", "gather"):
+                self._sorted()
             elif verb == "numbers":
                 self.canvas._texts = None
             elif verb == "layout":
@@ -1319,7 +1327,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def sort_by(self, key, down):
             self.model.sort(key, down)
+            self._sorted()
+
+        def sort_step(self, key, second=False):
+            self.model.sort_step(key, second)
+            self._sorted()
+
+        def _sorted(self):
             self._refresh()
+            if self.model.anchor >= 0 and self.model.selected[self.model.anchor]:
+                self.table.reveal(self.model.anchor)             # the selected row stays in sight
 
         def set_where(self, text):
             self.model.where(text)
@@ -1390,7 +1407,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def _picture_clicked(self, x, y, how, scale=None):
             def act():
-                row = self.model.pick(x, y, how, 4 / (scale or max(self.canvas.scale, 1e-9)))      # the hand may move a little between two clicks
+                row = self.model.pick(x, y, how=how, near=4 / (scale or max(self.canvas.scale, 1e-9)))      # the hand may move a little between two clicks
                 if row >= 0:
                     self.table.reveal(row)
             self._chosen(act)
@@ -1524,7 +1541,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def _refresh(self):
             """Draw what has changed in the model."""
-            for name, on in (("only", self.model.only is True), ("only_selected", self.model.only == "selected"), ("numbers", self.model.show_numbers), ("below", self._is_below())):
+            for name, on in (("only", self.model.only is True), ("only_selected", self.model.only == "selected"), ("gather", self.model.gather), ("numbers", self.model.show_numbers), ("below", self._is_below())):
                 self.actions_by_name[name].setChecked(on)
             self._show_counts()
             self.table.refresh()
@@ -1563,7 +1580,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     parts.append(" ".join(filter(None, ("%s: %s" % (name, word(key)),
                                                         model.text(key, float(model.value(key)[row])), self.table.unit(key).strip("[]")))))
             chosen = int(model.selected.sum())
-            if chosen:
+            if chosen or model.frame is not None:                # "0 selected" after a rectangle that meets nothing
                 parts.append(word("%s selected") % chosen)
             parts += ["%d × %d" % (model.shape[1], model.shape[0]), "%.4g %%" % (self.canvas.pixel_scale() * 100), *model.dropped]
             self.status.emit("   ·   ".join(parts))

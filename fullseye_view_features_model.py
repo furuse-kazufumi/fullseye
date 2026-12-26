@@ -8,8 +8,9 @@ in the window is a method here, and ``run`` takes the same as one line of text::
     where area > 200 and circularity > 0.8      condition; "where" alone removes it
     range area 200 800                          the part of the condition for one column ("range area" removes it)
     limits area 200..800, circularity 0.8..     pass or fail; "limits" alone removes them
-    select 3, 7 | select + 9 | select passing | select none | select x,y,width,height
-    sort area desc                              or asc; "sort number" is the order of the numbers
+    select area 10,20,300,200 touch             regions in a rectangle (x, y, width, height); without touch only whole ones; + area adds
+    sort area desc, length asc | sort none      up to two columns; gather on: selected rows first
+    select 3, 7 | select + 9 | select passing | select none
     columns shape                               overview, shape, position, grey, moments, all, or names; "columns + mean", "columns - mean"
     only on                                     hide the regions that fail the condition (off: pale)
     only selected                               hide the regions that are not selected
@@ -33,6 +34,8 @@ import unicodedata
 import numpy as np
 
 from fullseye_view_features_measure import COLOUR, COLUMNS, decode, encode, layers_of, measure, regions_at, top_of
+
+from fullseye_view_select import RULES, Picking
 
 KIND = "features"
 HELP = (__doc__ or "").partition("::\n\n")[2].replace("\n    ", "\n").strip()  # the commands, as text
@@ -442,7 +445,7 @@ def unknown_column(name, keys):
 # --------------------------------------------------------------------------- #
 # the model
 # --------------------------------------------------------------------------- #
-class FeatureModel:
+class FeatureModel(Picking):
     """The table and everything that is chosen in it. Rows are counted 0..n-1 in here; regions are called by their number in the label image."""
 
     def __init__(self, item, old=None, index=None):
@@ -470,8 +473,6 @@ class FeatureModel:
         self._pixels = {k: table[rows[k]] for k in self.keys}    # lengths in pixels: what the picture needs
         if self.layers is not None:                              # what is seen from above: the smallest region of each pixel
             self.index = top_of(self.layers, self._pixels["area"])
-        self.picked = None                                       # the last click: {"point", "hits": rows, "place": which of them}
-        self.by_person = False                                   # did the person choose what is selected now?
         self._units = {}
         self._hist, self._foot = {}, {}
         self.names = {**{k: k for k in self.keys}, "number": "number"}
@@ -484,8 +485,9 @@ class FeatureModel:
         self.revision = 0                                        # counts every change: a drawing made for another one is old
         self.columns = [k for k in SETS["overview"] if k in self._pixels]
         self.sorting = ("number", False)
-        self.selected = np.zeros(self.count, bool)
-        self.anchor = -1                                         # the row of the last click or key
+        self.then = None                                         # a second column for rows that are equal in the first one: (key, down)
+        self.gather = False                                      # selected rows first
+        self.start_picking()
         self.only, self.show_numbers, self.layout = False, True, "auto"
         self.wanted_view = "fit", None
         self.condition, self.passing = Condition("", self.names), np.ones(self.count, bool)
@@ -520,7 +522,9 @@ class FeatureModel:
         if old.sorting[0] in self.keys or old.sorting[0] in ("number", "verdict"):
             self.sorting = old.sorting
         self.only, self.show_numbers, self.layout = old.only, old.show_numbers, old.layout
-        self.by_person = old.by_person
+        self.by_person, self.rule, self.gather = old.by_person, old.rule, old.gather
+        if old.then and old.then[0] in (*self.keys, "number", "verdict"):
+            self.then = old.then
         chosen = old.numbers[old.selected]
         self.selected = np.isin(self.numbers, chosen) if len(chosen) else self.selected
         if (self.unit, self.scale == 1) != (old.unit, old.scale == 1) and (old.condition or old.limits):
@@ -583,14 +587,20 @@ class FeatureModel:
     def order(self):
         """The rows from the top to the bottom of the table."""
         if self._order is None:
-            key, down = self.sorting
-            if key == "number":
-                order = np.arange(self.count)[::-1 if down else 1]
-            else:
-                values = self.value(key).astype(np.float64)
+            order = np.arange(self.count)
+            for key, down in filter(None, (self.then, self.sorting)):      # the last one counts most; what is equal keeps its order: by number
+                if key == "number":
+                    order = np.sort(order)[::-1 if down else 1]
+                    continue
+                values = self.value(key).astype(np.float64)[order]
                 lost = np.isnan(values)                          # regions without a value are last, in both directions
-                order = np.argsort(np.where(lost, np.inf, -values if down else values), kind="stable")
-                order = np.concatenate([order[~lost[order]], order[lost[order]]]) if lost.any() else order
+                order = order[np.argsort(np.where(lost, np.inf, -values if down else values), kind="stable")]
+                if lost.any():
+                    gone = np.isnan(self.value(key).astype(np.float64)[order])
+                    order = np.concatenate([order[~gone], order[gone]])
+            if self.gather and self.selected.any():
+                chosen = self.selected[order]
+                order = np.concatenate([order[chosen], order[~chosen]])
             if self.only == "selected":
                 order = order[self.selected[order]] if self.selected.any() else order      # nothing selected: all, not an empty table
             elif self.only:
@@ -619,24 +629,15 @@ class FeatureModel:
         """The rows of all regions at a pixel, the smallest first."""
         return regions_at(self.index[None] if self.layers is None else self.layers, self._pixels["area"], x, y)
 
-    def pick(self, x, y, how="set", near=0):
-        """A click on the picture; the row of the region it means, or -1. A further click at the same place (at most *near* pixels away)
-        means the next larger region there, after the largest the smallest again. *how*: set or toggle (Ctrl)."""
-        hits, last = self.hits(x, y), self.picked
-        again = (last is not None and hits and hits == last["hits"] and max(abs(x - last["point"][0]), abs(y - last["point"][1])) <= near
-                 and (how == "toggle" or self.selected[hits[last["place"]]]))
-        place = (last["place"] + 1) % len(hits) if again else 0
-        self.select_rows(hits[place:place + 1], how if hits else "set" if how == "set" else "add")
-        self.picked = {"point": last["point"] if again else (int(x), int(y)), "hits": hits, "place": place}
-        return hits[place] if hits else -1
-
-    def find(self, number):
-        """The row of a region by its number."""
-        at = int(np.searchsorted(self.numbers, number)) if self.count else 0
-        if at >= self.count or self.numbers[at] != number:
-            raise ValueError("there is no region %s%s" % (number, "; the numbers go from %d to %d" % (self.numbers[0], self.numbers[-1])
-                                                          if self.count else ": the picture has no regions"))
-        return at
+    def inside(self, box, rule):
+        """Which regions lie whole in a rectangle of the picture (x, y, width, height in pixels), or touch it."""
+        x, y, wide, high = box
+        left, top, w, h = (self._pixels[k] for k in ("box_x", "box_y", "box_w", "box_h"))
+        whole = (left >= x) & (top >= y) & (left + w <= x + wide) & (top + h <= y + high)
+        if rule == "inside" or not self.count:
+            return whole
+        part = (slice(None), slice(max(0, y), max(0, y + high)), slice(max(0, x), max(0, x + wide)))
+        return np.bincount((self.index[None] if self.layers is None else self.layers)[part].ravel(), minlength=self.count + 1)[1:] > 0
 
     def usual_side(self):
         """The side of a square as large as the median region, in pixels."""
@@ -688,12 +689,31 @@ class FeatureModel:
         """A column that comes back takes its place in the usual order, unless the person has chosen another one."""
         return self.columns.index(key) if key in self.columns and self.columns != sorted(self.columns, key=self.keys.index) else self.keys.index(key)
 
-    def sort(self, key, down=False):
-        key = str(key).strip()
-        if key not in ("number", "verdict"):
-            key = self._key(key)
-        self.sorting = (key, bool(down))
+    def selection_moves(self):
+        return self.only == "selected" or self.gather
+
+    def sort(self, key, down=False, then=None):
+        """Sort the rows; *then* = (key, down) for rows that are equal. The numbers of the regions stay what they are."""
+        pairs = [(k if k in ("number", "verdict") else self._key(k), bool(d)) for k, d in ((str(key).strip(), down), *([then] if then else []))]
+        self.sorting, self.then = pairs[0], pairs[1] if len(pairs) > 1 else None
         self._changed(True)
+
+    def sort_step(self, key, second=False):
+        """A click on the name of a column: largest first, smallest first, as it was. *second* (Shift): the same for the second column."""
+        old = self.then if second else self.sorting
+        first = key in ("number", "verdict")                     # these begin with the smallest: 1, 2, 3 and the failed ones
+        steps = [first is False, first]
+        now = steps.index(old[1]) + 1 if old and old[0] == key and (key != "number" or second) else 1 if key == "number" and old and old[0] == key else 0
+        new = (key, steps[now]) if now < 2 else None
+        if second and self.sorting[0] not in ("number", key):
+            self.then = new
+        else:
+            self.sorting, self.then = new or ("number", False), None
+        self._changed(True)
+
+    def sort_text(self):
+        """The order in words: ``area desc, length asc``."""
+        return ", ".join("%s %s" % (k, "desc" if d else "asc") for k, d in filter(None, (self.sorting, self.then))) + (", selected first" if self.gather else "")
 
     def where(self, text=""):
         """Set the condition; an empty text removes it. ``ValueError`` says what is wrong, and the old condition stays."""
@@ -741,23 +761,6 @@ class FeatureModel:
         key = self._key(key)
         self.set_limits({**{k: v for k, v in self.limits.items() if k != key}, **({} if low is None and high is None else {key: (low, high)})})
 
-    def select(self, numbers=(), how="set"):
-        """Select regions by their numbers. *how*: set, add, remove or toggle."""
-        numbers = [numbers] if isinstance(numbers, (int, np.integer)) else list(numbers)
-        self.select_rows([self.find(int(n)) for n in numbers], how)
-
-    def select_rows(self, rows, how="set"):
-        """The same for rows (0..n-1); a bool array counts as well."""
-        if how not in ("set", "add", "remove", "toggle"):
-            raise ValueError("how is set, add, remove or toggle, not %r" % (how,))
-        rows = np.asarray(rows)
-        chosen = rows if rows.dtype == bool else np.isin(np.arange(self.count), rows) if len(rows) > 50 else _marks(rows, self.count)
-        self.selected = {"set": chosen, "add": self.selected | chosen, "remove": self.selected & ~chosen, "toggle": self.selected ^ chosen}[how].copy()
-        if rows.dtype != bool and len(rows):
-            self.anchor = int(rows[-1])
-        self.picked = None
-        self._changed(self.only == "selected")
-
     def select_span(self, row, how="set"):
         """From the last clicked row to this one, in the order of the table (Shift + click)."""
         order = self.order
@@ -772,10 +775,10 @@ class FeatureModel:
     def select_passing(self):
         self.select_rows(self.passing)
 
-    def select_area(self, x, y, width, height, how="set"):
-        """All regions whose centre lies in a rectangle of the picture (pixels), as drawn with Shift + drag."""
-        cx, cy = self._pixels["x"], self._pixels["y"]
-        self.select_rows((cx >= x - 0.5) & (cx < x + width - 0.5) & (cy >= y - 0.5) & (cy < y + height - 0.5), how)
+    def select_area(self, x, y, width, height, how="set", rule=None):
+        """All regions in a rectangle of the picture (pixels), as drawn with the mouse. *rule*: inside (whole regions only) or touch."""
+        left, top = math.floor(x), math.floor(y)
+        return self.select_frame((left, top, math.ceil(x + width) - left, math.ceil(y + height) - top), how, rule)
 
     # -- what the table shows around the rows ------------------------------------------ #
     def counts(self):
@@ -860,7 +863,7 @@ class FeatureModel:
         self.wanted_view = text, at
 
     # -- one line of text ----------------------------------------------------------------- #
-    COMMANDS = ("where", "range", "limits", "select", "sort", "columns", "only", "numbers", "look", "zoom", "layout")
+    COMMANDS = ("where", "range", "limits", "select", "sort", "columns", "only", "gather", "rule", "numbers", "look", "zoom", "layout")
 
     def run(self, text):
         """Do what one line says (see the top of this module) and answer with one sentence."""
@@ -879,10 +882,21 @@ class FeatureModel:
         elif verb == "select":
             self._select_text(rest)
         elif verb == "sort":
-            words = rest.casefold().split()
-            if not words or len(words) > 2 or len(words) == 2 and words[1] not in ("asc", "desc", "up", "down"):
-                raise ValueError("sort takes a column and asc or desc: sort area desc")
-            self.sort(words[0], words[-1] in ("desc", "down"))
+            if rest.casefold() in ("none", "off"):
+                rest = "number"
+            pairs = [p.split() for p in rest.casefold().replace(":", " ").split(",")]
+            if len(pairs) > 2 or any(not p or len(p) > 2 or len(p) == 2 and p[1] not in ("asc", "desc", "up", "down") for p in pairs):
+                raise ValueError("sort takes one or two columns, each with asc or desc: sort area desc, length asc; sort none")
+            pairs = [(p[0], p[-1] in ("desc", "down")) for p in pairs]
+            self.sort(*pairs[0], then=pairs[1] if pairs[1:] else None)
+        elif verb == "gather":
+            self.gather = _switch(rest)
+            self._changed(True)
+        elif verb == "rule":
+            if rest.casefold() not in RULES:
+                raise ValueError("rule is inside (whole regions) or touch, not %r" % rest)
+            self.rule = rest.casefold()
+            self._changed()
         elif verb == "columns":
             sign, names = (rest[0], rest[1:]) if rest[:1] in ("+", "-") else ("", rest)
             keys = self._keys(names)
@@ -920,9 +934,10 @@ class FeatureModel:
             return self.select_rows([])
         if word == "failed":
             return self.select_rows(~self.good)
-        area = re.fullmatch(r"(?:area\s+)?(-?\d+)\s*,\s*(-?\d+)\s*,\s*(\d+)\s*,\s*(\d+)", word) if word.startswith("area") else None
+        area = re.fullmatch(r"([+-]?)\s*area\s+(-?\d+)[\s,]+(-?\d+)[\s,]+(\d+)[\s,]+(\d+)(?:\s+(inside|touch))?", word)
         if area:
-            return self.select_area(*map(int, area.groups()))
+            sign, *box, rule = area.groups()
+            return self.select_area(*map(int, box), {"+": "add", "-": "remove"}.get(sign, "set"), rule)
         how = {"+": "add", "-": "remove"}.get(word[:1], "set")
         return self.select([_whole(w) for w in re.split(r"[\s,;]+", word.lstrip("+- ")) if w], how)
 
@@ -932,7 +947,7 @@ class FeatureModel:
         height, width = self.shape
         return {"size": [width, height], "room": [width + max(width, round(1.2 * height)), height], "type": "%d regions" % self.count, "note": self.sentence(), "counts": counts,
                 "columns": list(self.columns), "units": {k: self.unit_of(k) for k in self.columns if self.unit_of(k)},
-                "sort": "%s %s" % (self.sorting[0], "desc" if self.sorting[1] else "asc"),
+                "sort": self.sort_text(),
                 **({"where": str(self.condition)} if self.condition else {}), **({"limits": self.limits_text()} if self.limits else {}),
                 "repeat": self.repeat()}
 
@@ -963,24 +978,15 @@ class FeatureModel:
         """What the person has selected, in the words of the service: a point or an area, and what is there."""
         rows = np.flatnonzero(self.selected)
         if not len(rows):
-            return None
+            return self.selection_facts() if self.frame is not None else None
         if len(rows) == 1:
             i = int(rows[0])
             facts = ["%s %s%s" % (k, self.text(k, float(self.value(k)[i])), " " + self.unit_of(k) if self.unit_of(k) else "") for k in self.columns[:4]]
-            return {**self._chosen_numbers(rows), "point": [round(float(self._pixels["x"][i])), round(float(self._pixels["y"][i]))],
+            return {**self.selection_facts(), "point": [round(float(self._pixels["x"][i])), round(float(self._pixels["y"][i]))],
                     "value": "region %d: %s" % (self.numbers[i], ", ".join(facts))}
         x, y = self._pixels["box_x"][rows], self._pixels["box_y"][rows]
         right, bottom = (x + self._pixels["box_w"][rows]).max(), (y + self._pixels["box_h"][rows]).max()
-        return {**self._chosen_numbers(rows), "area": [int(x.min()), int(y.min()), int(right - x.min()), int(bottom - y.min())], "value": "regions %s" % self.selection_text()}
-
-    def _chosen_numbers(self, rows, most=200):
-        """The selected numbers, who chose them, and all regions at the last click."""
-        out = {"labels": self.numbers[rows[:most]].tolist(), "by": "person" if self.by_person else "program"}
-        if len(rows) > most:
-            out["labels_total"] = len(rows)
-        if self.picked is not None and self.picked["hits"]:
-            out["clicked"] = {"point": list(self.picked["point"]), "labels": self.numbers[self.picked["hits"]].tolist()}
-        return out
+        return {**self.selection_facts(), "area": [int(x.min()), int(y.min()), int(right - x.min()), int(bottom - y.min())], "value": "regions %s" % self.selection_text()}
 
     def limits_text(self):
         return ", ".join("%s %s..%s" % (k, "" if low == -math.inf else number_text(low), "" if high == math.inf else number_text(high))
@@ -1167,13 +1173,6 @@ def _switch(value):
 
 def _only(value):
     return "selected" if str(value).strip().casefold() == "selected" else _switch(value)
-
-
-def _marks(rows, count):
-    marks = np.zeros(count, bool)
-    if len(rows):
-        marks[np.asarray(rows, np.int64)] = True
-    return marks
 
 
 def _plain(value):

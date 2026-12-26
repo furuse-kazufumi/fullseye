@@ -1410,9 +1410,11 @@ def window_lines(facts, full=True):
         rest = {"name": facts.get("name"), **held, "number": facts.get("number"), "file": facts.get("file"), "kind": facts.get("kind"), **numbers, **zoom, "data": facts.get("data") or facts.get("content") or " ".join(filter(None, ("x".join(map(str, facts.get("picture") or ())), facts.get("type")))),
                 "note": facts.get("note"),
                 "source": facts.get("source") if facts.get("source") != facts.get("file") else None, "result": facts.get("result")}
+        rest["sort"] = facts.get("sort")
         mark = facts.get("marked") or {}
         rest.update(marked=",".join(map(str, mark.get("area") or mark.get("point") or ())), value=mark.get("value"), selected=mark.get("words"),
                     **{"labels": ",".join(map(str, mark.get("labels", ()))), "labels_by": mark.get("by"),
+                       "frame": ",".join(map(str, mark.get("frame", ()))), "frame_rule": mark.get("frame_rule"),
                        "clicked": ",".join(map(str, mark["clicked"]["point"])) if mark.get("clicked") else None,
                        "clicked_labels": ",".join(map(str, mark["clicked"]["labels"])) if mark.get("clicked") else None})
     else:
@@ -1545,6 +1547,7 @@ def show_parser(prog="fullseye show"):
                         help="whole numbers are names of objects: one colour each; with numbers: the table of features, with these regions only")
     parser.add_argument("--kind", metavar="KIND", help="what it is, when the value or the file does not say it: %s; 3-D also as points, mesh, "
                         "height, depth, volume" % ", ".join(KINDS))
+    parser.add_argument("--sort", metavar="COLUMN:desc", help="table of features: the order of the rows, area:desc or area:desc,length:asc")
     parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="an option of this kind; may be repeated")
     from fullseye_view3d import OPTIONS
     add_colour_options(parser)
@@ -1621,7 +1624,7 @@ def cli_show(argv, prog="fullseye show"):
                 names.append(name)
             answer = show(file, args.title, window=name, place=None if several else args.place, screen=args.screen, zoom=args.zoom, at=args.at,
                           area=args.area, labels=args.labels, kind=args.kind,
-                          **{**{k: getattr(args, k) for k in ("view", "up", "spacing", "exaggerate", "origin", "lut", "range")}, **settings(args.set), **words})
+                          **{**{k: getattr(args, k) for k in ("view", "up", "spacing", "exaggerate", "origin", "lut", "range")}, "order": args.sort, **settings(args.set), **words})
             good = good and bool(answer)
         if several and good:
             answer = Answer(answer, **{k: v for k, v in _side_by_side(names, args.screen).items() if k != "done"})

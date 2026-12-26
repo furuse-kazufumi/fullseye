@@ -154,9 +154,9 @@ def test_shift_drag_sets_limits(pane):
 
 def test_click_on_name_sorts(pane):
     _, x = head_box(pane, "area")
-    for down in (False, True):
+    for order in (("area", True), ("area", False), ("number", False)):
         QTest.mouseClick(pane.table.viewport(), Left, No, QtCore.QPoint(x + 10, 8))
-        assert pane.model.sorting == ("area", down)
+        assert pane.model.sorting == order
 
 
 def test_typed_condition_works_at_once(pane):
@@ -198,7 +198,7 @@ def test_keys_in_the_table(pane):
     assert chosen(pane) == []
     QTest.keyClick(view, Qt.Key.Key_Right)
     QTest.keyClick(view, Qt.Key.Key_S)
-    assert pane.model.sorting == (pane.model.columns[1], False)
+    assert pane.model.sorting == (pane.model.columns[1], True)
 
 
 def test_bracket_keys_take_the_value_of_the_row(pane):

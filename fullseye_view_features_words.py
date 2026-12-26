@@ -67,6 +67,7 @@ WORDS = {
     "fail": ("fail", "不合格", "不合格", "不合格", "불합격", "Ausschuss", "rejet"),
     "%s pass, %s fail": ("%s pass, %s fail", "合格 %s、不合格 %s", "合格 %s，不合格 %s", "合格 %s，不合格 %s", "합격 %s, 불합격 %s", "%s gut, %s Ausschuss",
                          "%s bons, %s rejetés"),
+    "Selected rows first": ("Selected rows first", "選んだ行を上に集める", "选中的行排在最前", "選取的列排在最前", "선택한 행을 위로", "Ausgewählte Zeilen zuerst", "Lignes sélectionnées d'abord"),
     "Only selected regions": ("Only selected regions", "選んだ領域だけを表示", "只显示选中的区域", "只顯示選取的區域", "선택한 영역만 표시", "Nur ausgewählte Regionen",
                               "Seulement les régions sélectionnées"),
     "Region {number} ({place} of {all} here)": (
