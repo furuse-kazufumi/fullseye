@@ -90,7 +90,7 @@ def _winding_indicator(gp, normals, size, sigma, idx, method="exact"):
 
     軽量近似ゆえ: 単位法線を面積重みなしで splat するので内側の値は 1 ちょうどではなく
     サンプル密度依存の定数になる。よって winding 場をパーセンタイルで [0,1] へ正規化してから
-    iso 抜きする。fftconvolve 'same' の偶数格子パリティで最大 ~0.5voxel の等値面ずれが乗り得る。
+    iso 抜きする。
     """
     n = np.asarray(normals, dtype=np.float64)
     if n.shape != gp.shape:
@@ -105,7 +105,9 @@ def _winding_indicator(gp, normals, size, sigma, idx, method="exact"):
     ijk = (idx[:, 0], idx[:, 1], idx[:, 2])
 
     # winding カーネル K(u) = −u/|u|³(中心=原点は特異点 → 0)
-    c0 = size // 2
+    # 'same' は full の (size-1)//2 番目から切り出すので、核の中心もそこに置く
+    # (size//2 だと偶数の size で面が全軸 +1 voxel ずれる)。
+    c0 = (size - 1) // 2
     ax = np.arange(size) - c0
     vz, vy, vx = np.meshgrid(ax, ax, ax, indexing="ij")
     r3 = np.power((vz * vz + vy * vy + vx * vx).astype(np.float64), 1.5)

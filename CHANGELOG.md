@@ -49,6 +49,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `reconst3d_from_fundamental_matrix`: same fault, the points often came out behind the camera or mirrored. The text says that lengths are in units of the camera distance.
 - `refine_surface_model_pose` with a start pose returned only the small correction, not the pose. The start pose is included now, and `init_t` may be given alone.
 - `volume_object_model_3d_relative_to_plane`: points in the plane count, so a box that stands on the plane has its volume. Ground around the object is left out with a warning. A cloud that crosses the plane gives a warning with the volume cut at the plane; the returned number is still the hull of the points above.
+- `poisson_lite`: for an even grid size the surface was moved by about one voxel along all three axes.
 
 ### Defaults that changed since 1.3.4
 
@@ -93,6 +94,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `reconst3d_from_fundamental_matrix`, right results of 1500 simulated pairs | 392 | 1485 |
 | `refine_surface_model_pose(model, scene, R, t)` with the exact start pose | identity and 0 | `R` and `t` |
 | `volume_object_model_3d_relative_to_plane`, a box given by its corners standing on the plane | 0 | its volume |
+| `poisson_lite` with an even grid size, offset of the surface | 0.98 voxel per axis | 0.02 voxel |
 
 ## 1.3.4 — 2026-12-26
 
