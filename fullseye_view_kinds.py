@@ -25,6 +25,7 @@ class Kind(NamedTuple):
 #: Asked in this order; "picture" is the last because it refuses with a sentence what it cannot read.
 KINDS = {
     "diagram": Kind("fullseye_diagram_model", "fullseye_diagram_pane"),
+    "lens": Kind("fullseye_view_lens_model", "fullseye_view_lens_pane"),
     "3d": Kind("fullseye_view3d", "fullseye_view3d"),
     **{kind: Kind("fullseye_view_text", "fullseye_view_text") for kind in ("text", "table", "number", "graph")},
     "chart": Kind("fullseye_view_chart_model", "fullseye_view_chart_pane", asked=False),
