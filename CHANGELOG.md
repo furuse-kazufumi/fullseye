@@ -16,6 +16,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `order_spectrum` and `envelope_spectrum`: the last line (the highest order or frequency) was twice too large.
 - `spectral_kurtosis`: `noise_sigma` was the variance formula used as a standard deviation and ignored the overlap of the frames, so weak signs of a damaged bearing were called noise. It now agrees with the scatter measured on simulated noise. It is the limit for one line; the largest of many lines of pure noise reaches a few times it.
 - `radial_power_spectrum` (also inside `learn_features`): a pattern was put one bin too low. Signatures stored by `learn_features` must be computed again before comparing.
+- `radial_power_spectrum`: the frequency axis was right for square pictures only. The number of bins changes for the others; pass `nbins` to fix it.
 
 ### Defaults that changed since 1.3.4
 
@@ -28,6 +29,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `order_spectrum`, a vibration of amplitude 1 at the highest order | 2.0 | 1.0 |
 | `spectral_kurtosis`, `noise_sigma` for 509 frames with the default window (measured on noise: 0.102) | 0.177 | 0.104 |
 | `radial_power_spectrum`, peak for stripes every 8 pixels, 256 x 256 | 0.1211 | 0.1250 |
+| `radial_power_spectrum`, peak for 0.0625 cycles per pixel along the long side of 128 x 512 | 0.243 | 0.0625 |
+| `radial_power_spectrum`, number of bins for 128 x 512 | 264 | 363 |
 
 ## 1.3.4 — 2026-12-26
 
