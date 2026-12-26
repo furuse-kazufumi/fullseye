@@ -247,7 +247,14 @@ def inpainting_mcf(image, region, iterations=300, dt=0.1):
 
 
 def inpainting_texture(image, region, patch=5, iterations=1):
-    """テクスチャ合成インペイント(近傍既知パッチのコピー)(inpainting_texture)。"""
+    """穴の各画素を **最も近い既知の 1 画素** の値で埋める(inpainting_texture)。
+
+    テクスチャの合成(パッチの照合とコピー)は行わないので、模様は続かない。``patch`` と ``iterations`` は
+    使わない(互換のために残す)。既定以外の値を渡すと RuntimeWarning。"""
+    if patch != 5 or iterations != 1:
+        import warnings
+        warnings.warn("inpainting_texture: patch and iterations have no effect; each pixel is filled with "
+                      "the nearest known pixel, no texture is synthesised", RuntimeWarning, stacklevel=2)
     im = _img(image).copy(); m = np.asarray(region, bool)
     from scipy.ndimage import distance_transform_edt
     idx = distance_transform_edt(m, return_distances=False, return_indices=True)

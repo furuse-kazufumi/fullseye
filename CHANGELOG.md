@@ -67,6 +67,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `select_matching_lines`: lines at 179 and 1 degree counted as 178 degrees apart.
 - `crop_rectangle2`: with half lengths that are no multiples of 0.5 the piece lay up to half a pixel beside the wanted place.
 - `final_genuine2.area_object_model_3d`: a flat plate had the area 0; it has the area of both sides now, the limit of a thin plate.
+- `tile_channels(mode="vertical")` works, another word is refused. `inpainting_texture` warns when `patch` or `iterations` are given: they do nothing, no texture is made. `gen_spherical_mosaic` warns that the result is flat.
 
 ### Defaults that changed since 1.3.4
 
@@ -130,6 +131,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `select_matching_lines`, two nearly horizontal lines 2 degrees apart | different | match |
 | `crop_rectangle2` with half lengths of 5.4, distance from the centre | 0.4 pixels | 0 |
 | `final_genuine2.area_object_model_3d`, a flat plate of 2 x 3 | 0 | 12 |
+| `tile_channels(mode="vertical")` | row by row | column by column |
 
 ## 1.3.4 — 2026-12-26
 

@@ -79,7 +79,12 @@ def interleave_channels(image, order=None) -> np.ndarray:
 
 
 def tile_channels(image, num_columns=1, mode="horizontal") -> np.ndarray:
-    """多チャネルを 1 枚のグレー画像へタイル配置(tile_channels)。"""
+    """多チャネルを 1 枚のグレー画像へタイル配置(tile_channels)。
+
+    ``mode``: ``"horizontal"``(既定)= 行ごとに左から右へ並べる、``"vertical"`` = 列ごとに上から下へ。
+    """
+    if mode not in ("horizontal", "vertical"):
+        raise ValueError("tile_channels: mode must be 'horizontal' or 'vertical', got %r" % (mode,))
     ch = decompose_channels(image)
     n = len(ch)
     ncol = max(1, int(num_columns))
@@ -87,7 +92,7 @@ def tile_channels(image, num_columns=1, mode="horizontal") -> np.ndarray:
     h, w = ch[0].shape
     canvas = np.zeros((nrow * h, ncol * w))
     for k, c in enumerate(ch):
-        r, cc = divmod(k, ncol)
+        r, cc = divmod(k, ncol) if mode == "horizontal" else divmod(k, nrow)[::-1]
         canvas[r * h:(r + 1) * h, cc * w:(cc + 1) * w] = c
     return canvas
 

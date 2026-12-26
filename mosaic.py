@@ -196,12 +196,18 @@ def gen_bundle_adjusted_mosaic(images, matches, out_shape=None):
 
 
 def gen_spherical_mosaic(images, homographies, out_shape=None):
-    """球面パノラマ座標でモザイク合成(簡易: 円筒投影近似)(gen_spherical_mosaic)。"""
+    """**平面の** モザイク合成(gen_spherical_mosaic)。球面・円筒への投影は未実装で、RuntimeWarning を出す。
+
+    球面へ張るにはカメラの内部行列と回転が要り、ホモグラフィだけからは決まらない。結果は
+    :func:`gen_projective_mosaic` と同じ。"""
+    import warnings
+    warnings.warn("gen_spherical_mosaic: no spherical or cylindrical projection is done; the result is the "
+                  "planar mosaic of gen_projective_mosaic", RuntimeWarning, stacklevel=2)
     return gen_projective_mosaic(images, homographies, out_shape)
 
 
 def gen_cube_map_mosaic(images, out_shape=None):
-    """6 面をキューブマップ配置でタイル(gen_cube_map_mosaic)。"""
+    """6 面をキューブマップ配置でタイル(gen_cube_map_mosaic)。``out_shape`` は使わない(大きさは面の 3 x 4 倍)。"""
     imgs = [np.asarray(im, float) for im in images][:6]
     h, w = imgs[0].shape
     canvas = np.zeros((3 * h, 4 * w))
