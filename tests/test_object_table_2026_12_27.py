@@ -143,6 +143,28 @@ def test_angles_are_degrees_counter_clockwise():
         assert all("HALCON" in objitems.item_text(n, lang) and "_deg" in objitems.item_text(n, lang) for n in ("phi", "orientation"))
 
 
+@pytest.mark.parametrize("deg", [30, -30, 75, 45])
+def test_every_angle_of_a_turned_rectangle_has_the_same_sign(deg):
+    t = math.radians(deg)
+    y, x = np.mgrid[:241, :241] - 120.0
+    along, across = x * math.cos(t) - y * math.sin(t), x * math.sin(t) + y * math.cos(t)
+    form = (abs(along) <= 80) & (abs(across) <= 25)
+    tip = form | ((along > 0) & (along <= 100) & (abs(across) <= 3))             # a thin end in the direction *deg*
+    table = fs.object_table([form, tip], image=np.ones(form.shape), features="shape phi orientation rect2_phi phi_gray")
+    items = [n for n in table["columns"] if objitems.ITEMS.get(n) and objitems.ITEMS[n].period]
+    assert set(items) == {"orientation_deg", "direction_deg", "rect_angle_deg", "phi", "orientation", "rect2_phi", "phi_gray"}
+    for name in items:
+        values = table[name] if name.endswith("_deg") else np.degrees(table[name])
+        if name in ("direction_deg", "orientation"):
+            assert np.isnan(values[0])                       # both ends are alike
+            values = values[1:]
+        assert values[0] == pytest.approx(deg, abs=0.6), name
+    # the formula that HALCON prints for elliptic_axis: Phi = -0.5 atan2(2 M11, M02 - M20)
+    r, c = np.nonzero(form)
+    r, c = r - r.mean(), c - c.mean()
+    assert table["phi"][0] == pytest.approx(-0.5 * math.atan2(2 * (r * c).sum(), (c * c).sum() - (r * r).sum()), rel=1e-9)
+
+
 def test_a_condition_understands_halcon_s_names_of_the_place():
     lab = _scene(12)
     ours = fs.object_select(lab, "row_min >= 20 and col_max < 90 and col > 5")
