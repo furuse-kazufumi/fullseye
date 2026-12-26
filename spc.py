@@ -1298,7 +1298,11 @@ def gum_expanded(table, u="u", sensitivity="sensitivity", dof="dof", level=0.95,
         nu_used = float("inf")
         k = float(_st.norm.ppf(0.5 * (1.0 + level)))
     else:
-        nu_used = float(np.floor(nu_eff))
+        # 整数になるはずの nu_eff が丸めで 14.999999999999998 になることがある。
+        # 相対 1e-12 以内に整数があればその整数、無ければ切り捨て(1e-12 を足してから
+        # 切り捨てると、1e12 を超える自由度が元の値より大きくなる)。
+        nearest = float(np.rint(nu_eff))
+        nu_used = nearest if abs(nu_eff - nearest) <= 1e-12 * nu_eff else float(np.floor(nu_eff))
         if nu_used < 1.0:
             raise ValueError(
                 "%s: the effective degrees of freedom came out below 1 (%.3f). No "
