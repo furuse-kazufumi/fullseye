@@ -9,7 +9,7 @@ in the window is a method here, and ``run`` takes the same as one line of text::
     range area 200 800                          the part of the condition for one column ("range area" removes it)
     limits area 200..800, circularity 0.8..     pass or fail; "limits" alone removes them
     select area 10,20,300,200 touch             regions in a rectangle (x, y, width, height); without touch only whole ones; + area adds
-    sort area desc, length asc | sort none      up to two columns; gather on: selected rows first
+    sort area desc, rect_length asc | sort none up to two columns; gather on: selected rows first
     select 3, 7 | select + 9 | select passing | select none
     columns shape                               overview, shape, position, grey, moments, all, or names; "columns + mean", "columns - mean"
     only on                                     hide the regions that fail the condition (off: pale)
@@ -48,7 +48,7 @@ MAX_REGIONS = 2_000_000
 MAX_PIXELS = 100_000_000
 BINS = 32
 SETS = {
-    "overview": ("area", "length", "width", "orientation", "circularity", "solidity", "holes", "mean", "contrast"),
+    "overview": ("area", "rect_length", "rect_width", "orientation_deg", "circularity", "solidity", "holes", "mean", "contrast"),
     "shape": tuple(k for k, c in COLUMNS.items() if c.group == "shape"),
     "position": tuple(k for k, c in COLUMNS.items() if c.group == "position"),
     "grey": tuple(k for k, c in COLUMNS.items() if c.group == "grey"),
@@ -57,6 +57,8 @@ SETS = {
 }
 OPTIONS = ("image", "scale", "unit", "where", "limits", "columns", "order", "only", "select", "numbers", "regions")
 NUMBERS, DRAWN = ("auto", "on", "off"), ("outline", "fill", "off")      # the numbers in the picture; how the regions are drawn
+#: Names that other tables give to something else (the width of the upright box, a direction in radians): never taken for a column here.
+MEANT = {"length": "rect_length", "width": "rect_width", "orientation": "orientation_deg", "rect_angle": "rect_angle_deg", "compactness": "circularity"}
 SAVES = (".csv", ".tsv", ".json", ".png")
 
 
@@ -444,6 +446,8 @@ def unknown_column(name, keys):
         if COLUMNS[name].group == "grey":
             return "%s needs a %spicture: give one with image=" % (name, "colour " if name in COLOUR else "")
         return "%s is not in this table" % name
+    if str(name).casefold() in MEANT:
+        return "there is no column %s; did you mean %s?" % (name, MEANT[str(name).casefold()])
     near = difflib.get_close_matches(str(name).casefold(), keys, 3, 0.5)
     return "there is no column %s; %s" % (name, "did you mean %s?" % " or ".join(near) if near else "the columns are %s" % ", ".join(keys))
 
@@ -485,7 +489,7 @@ class FeatureModel(Picking):
         from fullseye_view_features_words import WORDS
         for key in COLUMNS:                                      # 面積 > 200 is understood as well
             for name in WORDS[key]:
-                if name.isidentifier() and key in self._pixels:
+                if name.isidentifier() and key in self._pixels and name.casefold() not in MEANT:
                     self.names.setdefault(unicodedata.normalize("NFKC", name).casefold(), key)
         self.dropped = []                                        # what could not be kept from the old table, in words
         self.revision = 0                                        # counts every change: a drawing made for another one is old
@@ -723,7 +727,7 @@ class FeatureModel(Picking):
         self._changed(True)
 
     def sort_text(self):
-        """The order in words: ``area desc, length asc``."""
+        """The order in words: ``area desc, rect_length asc``."""
         return ", ".join("%s %s" % (k, "desc" if d else "asc") for k, d in filter(None, (self.sorting, self.then))) + (", selected first" if self.gather else "")
 
     def where(self, text=""):
@@ -902,7 +906,7 @@ class FeatureModel(Picking):
                 rest = "number"
             pairs = [p.split() for p in rest.casefold().replace(":", " ").split(",")]
             if len(pairs) > 2 or any(not p or len(p) > 2 or len(p) == 2 and p[1] not in ("asc", "desc", "up", "down") for p in pairs):
-                raise ValueError("sort takes one or two columns, each with asc or desc: sort area desc, length asc; sort none")
+                raise ValueError("sort takes one or two columns, each with asc or desc: sort area desc, rect_length asc; sort none")
             pairs = [(p[0], p[-1] in ("desc", "down")) for p in pairs]
             self.sort(*pairs[0], then=pairs[1] if pairs[1:] else None)
         elif verb == "gather":
@@ -980,7 +984,7 @@ class FeatureModel(Picking):
         """What the window says, for an AI model."""
         if not self.count:
             return "The picture (%d x %d pixels) has no regions." % (self.shape[1], self.shape[0])
-        counts, first = self.counts(), next((k for k in self.columns if k in ("area", "length", "mean")), self.columns[0])
+        counts, first = self.counts(), next((k for k in self.columns if k in ("area", "rect_length", "mean")), self.columns[0])
         parts = ["%d region%s" % (self.count, "" if self.count == 1 else "s")]
         if self.condition:
             parts.append("%d of %d meet %s" % (counts["passing"], self.count, self.condition))

@@ -27,31 +27,31 @@ class Column(NamedTuple):
     whole: bool                                                  # a count: shown without decimals (positions only in pixels)
     source: str                                                  # whose definition in Fullseye
     text: str                                                    # the definition in one sentence
+    least: int = 1                                               # regions with fewer pixels have no value, as in object_table
 
 
-def _c(key, group, power, source, text, unit="", whole=False):
-    return Column(key, group, power, unit, whole, source, text)
+def _c(key, group, power, source, text, unit="", whole=False, least=1):
+    return Column(key, group, power, unit, whole, source, text, least)
 
 
 #: Coordinates: the centre of the first pixel is 0, x to the right, y down. Angles: counter-clockwise from the x axis, -90 < a <= 90.
 COLUMNS = {c.key: c for c in (
     _c("area", "shape", 2, "blob2d.blob_features", "number of pixels", whole=True),
-    _c("length", "shape", 1, "realrun.hull.smallest_rectangle2", "long side of the smallest rotated box"),
-    _c("width", "shape", 1, "realrun.hull.smallest_rectangle2", "short side of the smallest rotated box"),
-    _c("orientation", "shape", 0, "realrun.region.moments", "main axis of the second moments, counter-clockwise from the x axis", "°"),
-    _c("perimeter", "shape", 1, "blob2d.blob_features", "length of the outline by the formula of Crofton in 4 directions, holes included"),
-    _c("circularity", "shape", 0, "blob2d.blob_features", "4 pi area / perimeter^2, at most 1"),
-    _c("compactness", "shape", 0, "backends_auto._halcon_compactness", "perimeter^2 / (4 pi area), at least 1, with the perimeter of this table"),
+    _c("rect_length", "shape", 1, "realrun.hull.smallest_rectangle2", "long side of the smallest rotated box", least=3),
+    _c("rect_width", "shape", 1, "realrun.hull.smallest_rectangle2", "short side of the smallest rotated box", least=3),
+    _c("orientation_deg", "shape", 0, "realrun.region.moments", "main axis of the second moments, counter-clockwise from the x axis", "°", least=3),
+    _c("perimeter", "shape", 1, "blob2d.blob_features", "length of the outline by the formula of Crofton in 4 directions, holes included", least=3),
+    _c("circularity", "shape", 0, "blob2d.blob_features", "4 pi area / perimeter^2, at most 1", least=9),
     _c("convexity", "shape", 0, "realrun.hull.convexity", "area / area of the convex hull of the pixel squares"),
-    _c("solidity", "shape", 0, "blob2d.blob_features", "area / number of pixels whose centres lie in the convex hull of the pixel centres"),
+    _c("solidity", "shape", 0, "blob2d.blob_features", "area / number of pixels whose centres lie in the convex hull of the pixel centres", least=3),
     _c("holes", "shape", 0, "blob2d.blob_features", "number of holes (background joined over 4 neighbours)", whole=True),
     _c("euler", "shape", 0, "realrun.region.euler_number", "number of parts minus number of holes (region joined over 8 neighbours)", whole=True),
-    _c("feret_max", "shape", 1, "realrun.hull.diameter", "largest distance of two points of the region (pixel corners)"),
-    _c("feret_min", "shape", 1, "", "smallest distance of two parallel lines that hold the region (pixel corners)"),
-    _c("major", "shape", 1, "blob2d.blob_features", "long axis of the ellipse with the same second moments"),
-    _c("minor", "shape", 1, "blob2d.blob_features", "short axis of the ellipse with the same second moments"),
-    _c("eccentricity", "shape", 0, "blob2d.blob_features", "eccentricity of that ellipse: 0 circle, 1 line"),
-    _c("extent", "shape", 0, "blob2d.blob_features", "area / area of the upright box"),
+    _c("feret_max", "shape", 1, "realrun.hull.diameter", "largest distance of two points of the region (pixel corners)", least=3),
+    _c("feret_min", "shape", 1, "", "smallest distance of two parallel lines that hold the region (pixel corners)", least=3),
+    _c("major", "shape", 1, "blob2d.blob_features", "long axis of the ellipse with the same second moments", least=3),
+    _c("minor", "shape", 1, "blob2d.blob_features", "short axis of the ellipse with the same second moments", least=3),
+    _c("eccentricity", "shape", 0, "blob2d.blob_features", "eccentricity of that ellipse: 0 circle, 1 line", least=3),
+    _c("extent", "shape", 0, "blob2d.blob_features", "area / area of the upright box", least=3),
     _c("equiv_diameter", "shape", 1, "blob2d.blob_features", "diameter of the circle with the same area"),
     _c("x", "position", 1, "blob2d.blob_features", "centre of gravity, to the right"),
     _c("y", "position", 1, "blob2d.blob_features", "centre of gravity, down"),
@@ -61,7 +61,7 @@ COLUMNS = {c.key: c for c in (
     _c("box_h", "position", 1, "blob2d.blob_features", "height of the upright box", whole=True),
     _c("rect_x", "position", 1, "realrun.hull.smallest_rectangle2", "centre of the smallest rotated box, to the right"),
     _c("rect_y", "position", 1, "realrun.hull.smallest_rectangle2", "centre of the smallest rotated box, down"),
-    _c("rect_angle", "position", 0, "realrun.hull.smallest_rectangle2", "long side of the smallest rotated box, counter-clockwise from the x axis", "°"),
+    _c("rect_angle_deg", "position", 0, "realrun.hull.smallest_rectangle2", "long side of the smallest rotated box, counter-clockwise from the x axis", "°", least=3),
     _c("border", "position", 0, "blob2d.blob_features", "1 when the region touches the border of the picture: it may be cut", whole=True),
     _c("mean", "grey", 0, "image_gray.gray_features", "mean grey value", "grey"),
     _c("min", "grey", 0, "image_gray.gray_features", "smallest grey value", "grey"),
@@ -74,8 +74,8 @@ COLUMNS = {c.key: c for c in (
     _c("mu_xx", "moments", 4, "realrun.shape.central_moments", "second central moment along x (mu02 there)"),
     _c("mu_xy", "moments", 4, "realrun.shape.central_moments", "mixed second central moment, y down (mu11 there)"),
     _c("mu_yy", "moments", 4, "realrun.shape.central_moments", "second central moment along y (mu20 there)"),
-    _c("hu1", "moments", 0, "realrun.shape.hu_moments", "first invariant of Hu"),
-    _c("hu2", "moments", 0, "realrun.shape.hu_moments", "second invariant of Hu"),
+    _c("hu1", "moments", 0, "", "first invariant of Hu, from the centres of the pixels", least=3),
+    _c("hu2", "moments", 0, "", "second invariant of Hu, from the centres of the pixels", least=3),
 )}
 COLOUR = ("red", "green", "blue")
 
@@ -255,7 +255,7 @@ def _boxes(count, sides):
     h[place], x[place] = hl, xl
     place = (offset + corners - 1)[rr] - (np.arange(len(rr)) - (np.cumsum(nr) - nr)[rr])
     h[place], x[place] = hr, xr                                  # down the left side, up the right side
-    out = {k: np.full(count, np.nan) for k in ("length", "width", "rect_x", "rect_y", "rect_angle", "feret_max", "feret_min")}
+    out = {k: np.full(count, np.nan) for k in ("rect_length", "rect_width", "rect_x", "rect_y", "rect_angle_deg", "feret_max", "feret_min")}
     for number in np.unique(corners):
         all_of = np.flatnonzero(corners == number)
         for start in range(0, len(all_of), max(1, 2_000_000 // int(number) ** 2)):
@@ -277,8 +277,10 @@ def _boxes(count, sides):
             swap = high_ > wide_
             out["rect_y"][group], out["rect_x"][group] = uy * ma - uz * mc, uz * ma + uy * mc
             dy, dx = np.where(swap, -uz, uy), np.where(swap, uy, uz)
-            out["rect_angle"][group] = _half_turn(np.degrees(np.arctan2(-dy, dx)))
-            out["length"][group], out["width"][group] = np.maximum(wide_, high_), np.minimum(wide_, high_)
+            angle = _half_turn(np.degrees(np.arctan2(-dy, dx)))
+            long_, short = np.maximum(wide_, high_), np.minimum(wide_, high_)
+            out["rect_angle_deg"][group] = np.where(long_ - short > 1e-9 * long_, angle, np.nan)      # a square has no long side
+            out["rect_length"][group], out["rect_width"][group] = long_, short
             out["feret_min"][group] = high.min(1)
             apart = (y[:, :, None] - y[:, None, :]) ** 2 + (z[:, :, None] - z[:, None, :]) ** 2
             out["feret_max"][group] = np.sqrt(apart.max((1, 2)))
@@ -397,22 +399,26 @@ def _shape_all(index, runs, joined):
     inside = np.bincount(which, np.maximum(_row_ends(*dots[1], False)[1] - begin + 1, 0), minlength=n)
     height, width = index.shape
     out = {
-        "area": area, "perimeter": perimeter, "circularity": np.minimum(round_, 1), "compactness": np.maximum(1 / round_, 1),
-        "orientation": _half_turn(np.degrees(0.5 * np.arctan2(-2 * vxy, vxx - vyy))),
+        "area": area, "perimeter": perimeter, "circularity": np.minimum(round_, 1),
+        "orientation_deg": np.where(root > 1e-9 * np.maximum(big - 1 / 12, 1e-300), _half_turn(np.degrees(0.5 * np.arctan2(-2 * vxy, vxx - vyy))), np.nan),
         "convexity": area / hull, "solidity": np.where(flat, 1.0, area / np.maximum(inside, 1)), "holes": parts - euler, "euler": euler,
         "major": 4 * np.sqrt(big), "minor": 4 * np.sqrt(small), "eccentricity": np.sqrt(np.maximum(1 - small / big, 0)),
         "extent": area / ((bottom - top + 1) * (right - left)), "equiv_diameter": 2 * np.sqrt(area / math.pi),
         "x": cx + left, "y": cy + top, "box_x": left, "box_y": top, "box_w": right - left, "box_h": bottom - top + 1,
         "border": (top == 0) | (left == 0) | (bottom == height - 1) | (right == width),
-        "mu_xx": mxx, "mu_xy": mxy, "mu_yy": myy, "hu1": (vxx + vyy) / area, "hu2": ((vxx - vyy) ** 2 + 4 * vxy ** 2) / area ** 2,
+        "mu_xx": mxx, "mu_xy": mxy, "mu_yy": myy, "hu1": (vxx + vyy - 1 / 6) / area, "hu2": ((vxx - vyy) ** 2 + 4 * vxy ** 2) / area ** 2,
     }
-    for key in ("circularity", "compactness"):                   # a line of pixels is neither round nor compact: there is no value
-        out[key] = np.where(flat, np.nan, out[key])
-    for key in ("orientation", "eccentricity"):                  # one pixel has no direction
-        out[key] = np.where(area == 1, np.nan, out[key])
     out.update(_boxes(n, solid))
     out["rect_x"] += left - 0.5                                  # corners of pixels -> centres of pixels
     out["rect_y"] += top - 0.5
+    wide, high = (right - left).astype(np.float64), (bottom - top + 1).astype(np.float64)
+    upright = wide * high <= out["rect_length"] * out["rect_width"] * (1 + 1e-9)      # the upright box is as small: it is the answer
+    for key, value in (("rect_length", np.maximum(wide, high)), ("rect_width", np.minimum(wide, high)), ("rect_x", (left + right - 1) / 2),
+                       ("rect_y", (top + bottom) / 2), ("rect_angle_deg", np.where(wide > high, 0.0, np.where(high > wide, 90.0, np.nan)))):
+        out[key] = np.where(upright, value, out[key])
+    for key, column in COLUMNS.items():                          # too small to tell
+        if column.least > 1:
+            out[key] = np.where(area < column.least, np.nan, out[key])
     return out
 
 

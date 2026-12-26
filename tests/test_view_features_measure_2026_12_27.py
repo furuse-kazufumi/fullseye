@@ -27,9 +27,8 @@ def test_shape_like_blob2d(seed):
     for key in ("area", "perimeter", "circularity", "solidity", "holes", "major", "minor", "eccentricity", "extent", "equiv_diameter"):
         good = ~np.isnan(mine[key])
         np.testing.assert_allclose(mine[key][good], np.asarray(theirs[key])[good], atol=1e-7, err_msg=key)
-        line = [np.linalg.matrix_rank(p - p.mean(0)) < 2 for p in (np.argwhere(labels == k + 1) for k in range(len(good)))]
-        none = {"circularity": line, "eccentricity": theirs["area"] == 1}.get(key, np.zeros(len(good), bool))
-        np.testing.assert_array_equal(~good, none, err_msg=key)  # no value exactly where the shape does not decide it
+        least = {"area": 1, "holes": 1, "equiv_diameter": 1, "circularity": 9}.get(key, 3)
+        np.testing.assert_array_equal(~good, theirs["area"] < least, err_msg=key)      # no value exactly where a region is too small to tell
     np.testing.assert_allclose(mine["x"], theirs["col"], atol=1e-9)
     np.testing.assert_allclose(mine["y"], theirs["row"], atol=1e-9)
     np.testing.assert_array_equal(mine["box_w"], theirs["bbox_c1"] - theirs["bbox_c0"])
@@ -40,13 +39,14 @@ def test_shape_like_blob2d(seed):
 def test_shape_like_realrun(seed):
     labels, picture = made(seed)
     mine, regions = measure(labels, int(labels.max()), picture), family.from_labels(labels)
+    big = mine["area"] >= 3                                      # fewer pixels have no box
     np.testing.assert_allclose(mine["convexity"], hull.convexity(regions, family="each"), atol=1e-9)
-    np.testing.assert_allclose(mine["feret_max"], [d["length"] for d in hull.diameter(regions, family="each")], atol=1e-9)
+    np.testing.assert_allclose(mine["feret_max"][big], [d["length"] for d, g in zip(hull.diameter(regions, family="each"), big) if g], atol=1e-9)
     boxes = hull.smallest_rectangle2(regions, family="each")     # two boxes may be equally small: the area is what is defined
-    np.testing.assert_allclose(mine["length"] * mine["width"], [4 * b["half_lengths"][0] * b["half_lengths"][1] for b in boxes], atol=1e-6)
+    np.testing.assert_allclose(mine["rect_length"][big] * mine["rect_width"][big], [4 * b["half_lengths"][0] * b["half_lengths"][1] for b, g in zip(boxes, big) if g], atol=1e-6)
     np.testing.assert_array_equal(mine["euler"], [region.euler_number(r) for r in regions])
     np.testing.assert_allclose(mine["mu_xx"], shape.central_moments(regions, family="each")["mu02"], atol=1e-6)
-    np.testing.assert_allclose(mine["hu1"], shape.hu_moments(regions, family="each")[:, 0], atol=1e-9)
+    np.testing.assert_allclose(mine["hu1"][big], (shape.hu_moments(regions, family="each")[:, 0] - 1 / (6 * mine["area"]))[big], atol=1e-9)
 
 
 def test_grey_like_image_gray():
@@ -62,9 +62,9 @@ def test_known_shapes(scene):
     index = np.searchsorted([0, 3, 7, 9, 12], scene[0])
     found = measure(index.astype(np.int32), 4, scene[1])
     assert found["area"][:3].tolist() == [200, 300, 16]
-    assert found["length"][:3].tolist() == [20, 30, 4] and found["width"][:3].tolist() == [10, 10, 4]
+    assert found["rect_length"][:3].tolist() == [20, 30, 4] and found["rect_width"][:3].tolist() == [10, 10, 4]
     assert found["holes"].tolist() == [0, 0, 0, 1] and found["euler"].tolist() == [1, 1, 1, 0]
-    assert abs(found["orientation"][0]) < 1e-9 and abs(found["orientation"][1]) == pytest.approx(90)
+    assert abs(found["orientation_deg"][0]) < 1e-9 and abs(found["orientation_deg"][1]) == pytest.approx(90)
     assert found["contrast"].tolist() == [80, 130, 180, 230]
 
 
@@ -72,7 +72,7 @@ def test_orientation_turns_against_the_clock():
     labels = np.zeros((60, 60), np.int32)
     for i in range(40):
         labels[50 - i, 8 + i:12 + i] = 1                         # rises to the right
-    assert 40 < measure(labels, 1)["orientation"][0] < 50
+    assert 40 < measure(labels, 1)["orientation_deg"][0] < 50
 
 
 def test_colour_means():

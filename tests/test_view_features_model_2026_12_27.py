@@ -38,7 +38,7 @@ def test_mask_is_split_into_parts():
 
 @pytest.mark.parametrize("text, passing", [
     ("area > 200 and circularity > 0.5", [7, 12]), ("area >= 200", [3, 7, 12]), ("16 < area < 300", [3]), ("not area > 200", [3, 9]),
-    ("length / width > 1.5", [3, 7]), ("holes == 1 or area < 20", [9, 12]), ("abs(orientation) > 45", [7]), ("面積 ≥ 300", [7, 12]), ("number > 7", [9, 12]), ("", [3, 7, 9, 12])])
+    ("rect_length / rect_width > 1.5", [3, 7]), ("holes == 1 or area < 20", [9, 12]), ("abs(orientation_deg) > 45", [7]), ("面積 ≥ 300", [7, 12]), ("number > 7", [9, 12]), ("", [3, 7, 9, 12])])
 def test_conditions(model, text, passing):
     model.where(text)
     assert model.numbers[model.passing].tolist() == passing
@@ -98,7 +98,7 @@ def test_histogram_counts(model):
 
 def test_units_and_scale(scene):
     model = F.FeatureModel.from_labels(scene[0], scale="0.5", unit="mm")
-    assert model.value("area")[0] == 50 and model.value("length")[0] == 10 and model.value("circularity")[0] <= 1
+    assert model.value("area")[0] == 50 and model.value("rect_length")[0] == 10 and model.value("circularity")[0] <= 1
     assert model.unit_of("area") == "mm²" and "area [mm²]" in model.to_text().splitlines()[0]
 
 
@@ -122,7 +122,7 @@ def test_run_refuses_with_a_reason(model, text):
 
 def test_repeat_gives_the_same_on_the_next_picture(model, scene):
     model.where("area > 100 and mean < 200")
-    model.set_limits("length ..25")
+    model.set_limits("rect_length ..25")
     space = {}
     exec(model.repeat("python").replace("fullseye.show", "show"), {"labels": scene[0], "picture": scene[1], "show": lambda x, kind, options: space.update(x=x, **options)})
     again = F.FeatureModel.from_labels(space.pop("x"), **space)

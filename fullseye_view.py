@@ -1550,7 +1550,7 @@ def show_parser(prog="fullseye show"):
                         "height, depth, volume" % ", ".join(KINDS))
     parser.add_argument("--features", metavar="NAMES", help="table of features: which ones, area,circularity,mean or a set: overview, shape, position, grey, moments, all")
     parser.add_argument("--numbers", choices=("auto", "on", "off"), help="table of features: the numbers of the regions in the picture")
-    parser.add_argument("--sort", metavar="COLUMN:desc", help="table of features: the order of the rows, area:desc or area:desc,length:asc")
+    parser.add_argument("--sort", metavar="COLUMN:desc", help="table of features: the order of the rows, area:desc or area:desc,rect_length:asc")
     parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="an option of this kind; may be repeated")
     from fullseye_view3d import OPTIONS
     add_colour_options(parser)

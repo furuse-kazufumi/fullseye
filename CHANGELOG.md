@@ -187,7 +187,7 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
   unless it says `select 5 anyway`. A picture window with the same file and size is linked as well.
 - Tools for regions beside the six buttons of the table of features: move, select by a click, select with a rectangle (Esc goes back), whole or touched regions, remove the
   selection. Other windows do not have them. By command: `select area 10,20,300,200 touch`, `tool frame`. A narrow window folds them into "…".
-- The table of features sorts by a click on a name (largest first, smallest first, as it was), Shift + click adds a second column, `--sort area:desc,length:asc`
+- The table of features sorts by a click on a name (largest first, smallest first, as it was), Shift + click adds a second column, `--sort area:desc,rect_length:asc`
   does it by command. Values that are missing stay last; copies and files have the order that is seen.
 - `--features area,circularity` (or a set: `shape`, `grey`, `all`) says which features the table shows. A program does not change features that the person has
   chosen unless it says `columns area anyway`; the status line says when the table is sorted by a hidden column.
@@ -196,8 +196,10 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 - The window for features takes up to 2 million regions (500,000 before), also of one pixel each. Where regions are smaller than a point of the screen
   it shows how dense they are, without outlines, and says so; no single pixel is lost. Copying and saving a long table goes on beside the window, Esc gives
   it up. `fullseye windows` lists the first 20 selected numbers and how many there are (200 before).
-- A region of one pixel has no orientation and no eccentricity, and pixels on one line have no circularity and no compactness: the table of regions shows a
-  dash. Such rows come last when sorted, do not meet a condition on that feature, and the line at the foot says how many they are. Area, position, size and
+- The names of the features in conditions, commands and files are `rect_length`, `rect_width`, `orientation_deg` and `rect_angle_deg` (counter-clockwise from the
+  x axis); the headings stay Length, Width and Orientation. `width` or `length` in a condition is answered with the name that is meant.
+- A region of fewer than 3 pixels has no perimeter, no box, no axes and no direction, one of fewer than 9 pixels no circularity, and a square or a disc has no
+  direction: the table of regions shows a dash. Such rows come last when sorted, do not meet a condition on that feature, and the line at the foot says how many they are. Area, position, size and
   grey values are given. A million regions of one pixel are measured four times faster.
 - The numbers of the regions in the picture are automatic now: each has room, a small region gets it beside it with a line, and the line at the foot says how
   many are shown. A button (N), the right-click menu, `numbers auto|on|off` and `--numbers` set the same; up to 20 selected regions and the one under the
