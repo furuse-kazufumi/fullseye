@@ -213,28 +213,42 @@ def uncalibrated_photometric_stereo(images, method="exact"):
 
 
 def sfs_pentland(image, slant=0.0, tilt=0.0):
-    """Pentland の線形化 Shape-from-Shading で高さ場を復元(sfs_pentland)。"""
+    """Pentland の線形化 Shape-from-Shading で高さ場を復元(sfs_pentland)。
+
+    ``slant`` は光源の天頂角、``tilt`` は光源のある方位角 [rad](0 = +列、pi/2 = +行。``hx_shade_height_field`` と
+    同じ)。高さは観察側が正。線形化した像 ``I = cos(slant) - sin(slant)*(cos(tilt)*dz/dx + sin(tilt)*dz/dy)`` を
+    解く。Pentland の論文は勾配の符号が逆の式で書くので、その式で作った像には符号を反転する。
+    光に直交する向きの起伏は像に現れないので 0 とする。``slant`` = 0(既定)では像が高さの 1 次を
+    含まず解けない: RuntimeWarning を出し、平均を引いた像をそのまま返す(高さではない)。
+    """
     im = np.asarray(image, float)
     H, W = im.shape
     wx = 2 * np.pi * np.fft.fftfreq(W)[None, :]
     wy = 2 * np.pi * np.fft.fftfreq(H)[:, None]
+    ss = np.sin(slant)
+    if not abs(ss) > 1e-6:
+        import warnings
+        warnings.warn("sfs_pentland: slant=%r (light along the viewing axis) leaves no first-order shading to "
+                      "invert; the result is the picture and no height. Pass the slant of the light source in "
+                      "radians" % (slant,), RuntimeWarning, stacklevel=2)
     F = np.fft.fft2(im)
-    cs, ss = np.cos(slant), np.sin(slant)
-    denom = (-1j * wx * ss * np.cos(tilt) - 1j * wy * ss * np.sin(tilt) + cs)
-    denom = np.where(np.abs(denom) < 1e-6, 1e-6, denom)
-    Z = F / denom
-    Z[0, 0] = 0.0
+    # cos(slant) は像の平均(直流)にだけ入る定数で、分母の項ではない
+    denom = -1j * wx * ss * np.cos(tilt) - 1j * wy * ss * np.sin(tilt)
+    if not abs(ss) > 1e-6:
+        denom = np.full_like(denom, np.cos(slant)); denom[0, 0] = 0.0          # the picture without its mean
+    seen = np.abs(denom) >= 1e-6
+    Z = np.where(seen, F / np.where(seen, denom, 1.0), 0.0)
     z = np.fft.ifft2(Z).real
     return z - z.min()
 
 
 def sfs_orig_lr(image, **kw):
-    """Shape-from-Shading(原法 linear、sfs_orig_lr)。Pentland 実装を共用。"""
+    """Shape-from-Shading(原法 linear、sfs_orig_lr)。Pentland 実装を共用(``slant`` は必須)。"""
     return sfs_pentland(image, kw.get("slant", 0.0), kw.get("tilt", 0.0))
 
 
 def sfs_mod_lr(image, **kw):
-    """Shape-from-Shading(改良 linear、sfs_mod_lr)。Pentland 実装を共用。"""
+    """Shape-from-Shading(改良 linear、sfs_mod_lr)。Pentland 実装を共用(``slant`` は必須)。"""
     return sfs_pentland(image, kw.get("slant", 0.0), kw.get("tilt", 0.0))
 
 
