@@ -23,6 +23,7 @@ in the window is a method here, and ``run`` takes the same as one line of text::
 from __future__ import annotations
 
 import ast
+import copy
 import csv
 import difflib
 import io
@@ -41,7 +42,7 @@ from fullseye_view_select import RULES, Picking
 
 KIND = "features"
 HELP = (__doc__ or "").partition("::\n\n")[2].replace("\n    ", "\n").strip()  # the commands, as text
-MAX_REGIONS = 500_000
+MAX_REGIONS = 2_000_000
 MAX_PIXELS = 100_000_000
 BINS = 32
 SETS = {
@@ -1041,6 +1042,21 @@ class FeatureModel(Picking):
     def heads(self, columns=None):
         return [k + (" [%s]" % self.unit_of(k) if self.unit_of(k) else "") for k in (columns or self.columns)]
 
+    def apart(self, stop):
+        """A copy that another thread may write to a file while this one changes. *stop* is asked now and then and may raise."""
+        twin = copy.copy(self)
+        twin.selected, twin._stop = self.selected.copy(), stop
+        return twin
+
+    _stop = None
+    STEP = 20_000                                                # rows between two questions whether to go on
+
+    def _parts(self, chosen):
+        for start in range(0, len(chosen), self.STEP):
+            if self._stop is not None:
+                self._stop(start / len(chosen))
+            yield chosen[start:start + self.STEP]
+
     def to_text(self, separator=",", rows="passing", columns=None, decimal="."):
         """CSV (or with a tab what spreadsheets take from the clipboard). *rows*: passing, selected (all passing when none is) or all.
         *columns*: names or a set; those of the table when left out. Numbers have full precision, regions without a value an empty cell."""
@@ -1049,22 +1065,24 @@ class FeatureModel(Picking):
         space = io.StringIO(newline="")
         writer = csv.writer(space, delimiter=separator, lineterminator="\r\n" if separator == "\t" else "\n")
         writer.writerow(["number"] + (["result"] if self.limits else []) + self.heads(columns))
-        parts = [list(map(str, self.numbers[chosen].tolist()))]
-        if self.limits:
-            parts.append(np.where(self.good[chosen], "pass", "fail").tolist())
-        for key in columns:
-            texts = ["" if v != v else "%.10g" % v for v in self.value(key)[chosen].tolist()]
-            parts.append([t.replace(".", decimal) for t in texts] if decimal != "." else texts)
-        writer.writerows(zip(*parts))
+        values = {key: self.value(key) for key in columns}
+        for some in self._parts(chosen):
+            parts = [list(map(str, self.numbers[some].tolist()))]
+            if self.limits:
+                parts.append(np.where(self.good[some], "pass", "fail").tolist())
+            for key in columns:
+                texts = ["" if v != v else "%.10g" % v for v in values[key][some].tolist()]
+                parts.append([t.replace(".", decimal) for t in texts] if decimal != "." else texts)
+            writer.writerows(zip(*parts))
         return space.getvalue()
 
     def to_json(self, rows="passing", columns=None):
         columns = self._keys(columns) if columns is not None else self.columns
-        chosen = self._chosen(rows).tolist()
+        chosen = self._chosen(rows)
         facts = {"kind": KIND, "picture": [self.shape[1], self.shape[0]], "scale": self.scale, "unit": self.unit, "counts": self.counts(),
                  "where": str(self.condition), "limits": {k: [None if math.isinf(v) else v for v in pair] for k, pair in self.limits.items()},
                  "units": {k: self.unit_of(k) for k in columns}, "statistics": {k: self.statistics(k) for k in columns},
-                 "regions": [self.row(i, columns) for i in chosen]}
+                 "regions": [self.row(i, columns) for some in self._parts(chosen) for i in some.tolist()]}
         return json.dumps(facts, ensure_ascii=False, allow_nan=False)
 
     def save(self, path, rows="passing", columns=None):

@@ -63,6 +63,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   chosen unless it says `columns area anyway`; the status line says when the table is sorted by a hidden column.
 - Histograms have no gaps that the picture does not have: the bars of the chart, of the colour bar, of the table of features and of the values in Studio begin
   between two steps of the values, also for 8, 10, 12 or 16 bit pictures that were divided to 0..1.
+- The window for features takes up to 2 million regions (500,000 before), also of one pixel each. Where regions are smaller than a point of the screen
+  it shows how dense they are, without outlines, and says so; no single pixel is lost. Copying and saving a long table goes on beside the window, Esc gives
+  it up. `fullseye windows` lists the first 20 selected numbers and how many there are (200 before).
 - One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
 - The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
 

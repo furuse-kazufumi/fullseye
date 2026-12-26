@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import math
 import os
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -166,6 +169,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def __init__(self, parent=None):
             super().__init__(parent)
             self.model, self.mode, self.scale, self.middle = None, "fit", 1.0, (0.0, 0.0)
+            self.dense, self._cells = False, None                # regions smaller than a point of the screen are drawn as a density
             self.cursor = self.meant = None                      # (x, y) under the mouse; of the right click whose menu is open
             self._press = self._from = self._band = None
             self._levels, self._cross = [], (0, None)
@@ -300,7 +304,13 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 cols = np.clip(np.floor((np.arange(x0, x1) + 0.5 - left) / self.scale).astype(np.int64), 0, width - 1)
                 rows = np.clip(np.floor((np.arange(y0, y1) + 0.5 - top) / self.scale).astype(np.int64), 0, height - 1)
                 model = self.model
-                tiny = model.count and model.usual_side() * self.scale < 5
+                tiny = bool(model.count and model.usual_side() * self.scale < 5)
+                self.dense, self._cover = tiny, None
+                if tiny and self.scale < 1:                      # several pixels under one point of the screen: none may be lost
+                    self._cells = (np.clip(np.floor((np.arange(x0, x1) - left) / self.scale).astype(np.int64), 0, width - 1),
+                                   np.clip(np.floor((np.arange(y0, y1) - top) / self.scale).astype(np.int64), 0, height - 1))
+                else:
+                    self._cells = None
                 layers = [model.index] if model.layers is None else model.layers
                 self._sample = x0, y0, [self._outlined(layer[rows[:, None], cols], tiny) for layer in layers]
             return self._sample
@@ -331,6 +341,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 x, y, layers = sample
                 state = np.zeros(model.count + 1, np.uint8)
                 state[1:] = model.states() + 4 * model.selected
+                if self._cells is not None:
+                    pixels = self._density(state)
+                    image = QtGui.QImage(pixels.data, pixels.shape[1], pixels.shape[0], pixels.strides[0], QtGui.QImage.Format.Format_ARGB32_Premultiplied)
+                    self._over = model.revision, x, y, image, pixels
+                    return self._over
                 if model.layers is not None:
                     image = self._stacked(layers, state)
                     self._over = model.revision, x, y, image, None
@@ -339,11 +354,53 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 code = state[seen]
                 code |= place
                 if model.selected.any():                         # a selected region gets a thicker outline
-                    code[self._thick((code & 12) == 12)] = 13
+                    edge = (code & 12) == 12
+                    thick = self._thick(edge)
+                    if model.usual_side() * self.scale < 24:     # a small region must stay visible inside its outline
+                        thick &= edge | ((code & 4) == 0)
+                    code[thick] = 13
                 pixels = overlay_colours[code]
                 image = QtGui.QImage(pixels.data, pixels.shape[1], pixels.shape[0], pixels.strides[0], QtGui.QImage.Format.Format_ARGB32_Premultiplied)
                 self._over = model.revision, x, y, image, pixels             # the picture uses the memory of the array
             return self._over
+
+        def _density(self, state):
+            """The colours where regions are smaller than a point of the screen: the more of the point they cover, the stronger. Selected regions
+            come first, then those that pass; not one single pixel is lost."""
+            cols, rows = self._cells
+            height, width = self.model.shape
+            end_col, end_row = min(width, int(math.ceil(cols[-1] + 1 / self.scale))), min(height, int(math.ceil(rows[-1] + 1 / self.scale)))
+            rank = np.array([0, 3, 1, 2, 0, 6, 4, 5], np.uint8)[state]      # the state in the order of what must be seen
+            back = np.array([0, 2, 3, 1, 6, 7, 5], np.uint8)
+            across = cols - cols[0]
+            ends = np.append(rows, end_row)
+            fresh = self._cover is None                          # the cover is the same as long as the picture does not move
+
+            def part(first):
+                """Some lines of the screen."""
+                last = min(first + 64, len(rows))
+                down = rows[first:last] - rows[first]
+                here = slice(rows[first], ends[last]), slice(cols[0], end_col)
+                layers = [self.model.index] if self.model.layers is None else self.model.layers
+                seen = rank[layers[0][here]]
+                for layer in layers[1:]:
+                    np.maximum(seen, rank[layer[here]], out=seen)
+                top = np.maximum.reduceat(np.maximum.reduceat(seen, down, 0), across, 1)
+                if not fresh:
+                    return top, None
+                cover = np.add.reduceat(np.add.reduceat((seen > 0).view(np.uint8), down, 0, dtype=np.uint16), across, 1, dtype=np.float32)
+                cover /= np.outer(np.diff(np.append(down, seen.shape[0])).clip(1), np.diff(np.append(across, seen.shape[1])).clip(1))
+                return top, np.where(cover > 0, 90 + 165 * np.minimum(cover, 1), 0).astype(np.uint8)
+            with ThreadPoolExecutor(4) as pool:
+                parts = list(pool.map(part, range(0, len(rows), 64)))
+            most = np.concatenate([p[0] for p in parts])
+            if fresh:
+                self._cover = np.concatenate([p[1] for p in parts])
+            strength = self._cover
+            pixels = overlay_colours[back[most] | 32]
+            parts = pixels.view(np.uint8).reshape(*pixels.shape, 4)
+            np.copyto(parts, (parts.astype(np.uint16) * strength[..., None] // 255).astype(np.uint8))
+            return pixels
 
         @staticmethod
         def _thick(chosen):
@@ -1297,16 +1354,21 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     return data
                 to_clipboard(QtGui, content)
                 return word("copied")
+            self._to_clipboard(what, self._text_of(what, model))
+            return word("copied")
+
+        def _text_of(self, what, model):
             if what == "rows":                                   # a spreadsheet reads 1.5 as a date where the comma is the decimal sign
-                text = model.to_text("\t", "selected", decimal=QtCore.QLocale.system().decimalPoint())
-            elif what == "csv":
-                text = model.to_text(",", "selected")
-            elif what == "json":
-                text = model.to_json("selected")
-            elif what == "command":
-                text = model.repeat()
-            else:
-                raise ValueError("copy takes %s, not %r" % (", ".join(self.COPIES), what))
+                return model.to_text("\t", "selected", decimal=QtCore.QLocale.system().decimalPoint())
+            if what == "csv":
+                return model.to_text(",", "selected")
+            if what == "json":
+                return model.to_json("selected")
+            if what == "command":
+                return model.repeat()
+            raise ValueError("copy takes %s, not %r" % (", ".join(self.COPIES), what))
+
+        def _to_clipboard(self, what, text):
             form = {"csv": "text/csv", "json": "application/json"}.get(what)
 
             def written():
@@ -1315,13 +1377,13 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     data.setData(form, text.encode("utf-8"))
                 return data
             to_clipboard(QtGui, written)
-            return word("copied")
 
         def save(self, path):
             """.csv, .tsv and .json: the regions that meet the condition; .png: the picture with the numbered outlines at full size."""
             self._need().save(path)
 
         def release(self):
+            self.give_up()
             self.model = self.canvas.model = self.table.model = None
             self.canvas._levels = []
             self.canvas._forget()
@@ -1551,13 +1613,70 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.dialog = dialog
             dialog.open()
 
+        LONG = 50_000                                            # so many rows are written beside the window, which goes on
+
+        def _apart(self, make, done, failed):
+            """Do *make(model)* in another thread, then *done(result)* here. Esc gives it up."""
+            self.give_up()
+            state = {"share": 0.0, "stop": False}
+
+            def stop(share):
+                state["share"] = share
+                time.sleep(0.001)                                # the window gets its turn
+                if state["stop"]:
+                    raise InterruptedError(word("given up"))
+
+            def run():
+                try:
+                    state["result"] = make(model)
+                except Exception as exc:                         # noqa: BLE001 - told below
+                    state["error"] = exc
+
+            def look():
+                if thread.is_alive():
+                    self.said.emit(word("working: %d %% (Esc gives up)") % (100 * state["share"]))
+                    return
+                clock.stop()
+                clock.deleteLater()
+                if self._job is state:
+                    self._job = None
+                failed(state["error"]) if "error" in state else done(state["result"])
+            model, thread, clock = self.model.apart(stop), threading.Thread(target=run, daemon=True), QtCore.QTimer(self)
+            clock.timeout.connect(look)
+            self._job = state
+            thread.start()
+            clock.start(100)
+            look()
+
+        _job = None
+
+        def keyPressEvent(self, event):
+            if event.key() == Key.Key_Escape and self.give_up():
+                return
+            super().keyPressEvent(event)
+
+        def give_up(self):
+            """Stop writing a long table. False when nothing is being written."""
+            job, self._job = self._job, None
+            if job is not None:
+                job["stop"] = True
+            return job is not None
+
         def _copy_and_say(self, what):
+            if what in ("rows", "csv", "json") and self.model is not None and self.model.count > self.LONG:
+                self._apart(lambda model: self._text_of(what, model), lambda text: (self._to_clipboard(what, text), self.said.emit(word("copied"))),
+                            lambda exc: self.said.emit(word("not copied: %s") % (str(exc) or type(exc).__name__)))
+                return
             try:
                 self.said.emit(self.copy(what))
             except Exception as exc:                             # noqa: BLE001 - the person gets the reason, the window stays
                 self.said.emit(word("not copied: %s") % (str(exc) or type(exc).__name__))
 
         def _save_and_say(self, path):
+            if self.model is not None and self.model.count > self.LONG and not str(path).lower().endswith(".png"):
+                self._apart(lambda model: model.save(path), lambda _: self.said.emit(word("saved: %s") % os.path.basename(path)),
+                            lambda exc: self.said.emit(word("not saved: %s") % (str(exc) or type(exc).__name__)))
+                return
             try:
                 self.save(path)
             except Exception as exc:                             # noqa: BLE001 - the person gets the reason, the window stays
@@ -1646,6 +1765,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     key = model.columns[0]
                     parts.append(" ".join(filter(None, ("%s: %s" % (name, word(key)),
                                                         model.text(key, float(model.value(key)[row])), self.table.unit(key).strip("[]")))))
+            if self.canvas.dense and model.count:
+                parts.append(word("outlines appear when zoomed in"))
             chosen = int(model.selected.sum())
             if chosen or model.frame is not None:                # "0 selected" after a rectangle that meets nothing
                 parts.append(word("%s selected") % chosen)
