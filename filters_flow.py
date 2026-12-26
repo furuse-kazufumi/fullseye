@@ -222,10 +222,11 @@ def convol_channels(image, filter_mask):
 def inpainting_aniso(image, region, iterations=200, kappa=0.1, gamma=0.2):
     """異方性拡散(Perona-Malik)で欠損領域を修復(inpainting_aniso)。
     region=True の画素を周囲からエッジ保存拡散で埋める。"""
+    from backends_physics import _shift           # 縁は複製(反対側の縁を混ぜない)
     im = _img(image).copy(); m = np.asarray(region, bool)
     for _ in range(int(iterations)):
-        dn = np.roll(im, -1, 0) - im; ds = np.roll(im, 1, 0) - im
-        de = np.roll(im, -1, 1) - im; dw = np.roll(im, 1, 1) - im
+        dn = _shift(im, 1, 0) - im; ds = _shift(im, -1, 0) - im
+        de = _shift(im, 0, 1) - im; dw = _shift(im, 0, -1) - im
         cn = np.exp(-(dn / kappa) ** 2); cs = np.exp(-(ds / kappa) ** 2)
         ce = np.exp(-(de / kappa) ** 2); cw = np.exp(-(dw / kappa) ** 2)
         upd = gamma * (cn * dn + cs * ds + ce * de + cw * dw)
@@ -236,9 +237,9 @@ def inpainting_aniso(image, region, iterations=200, kappa=0.1, gamma=0.2):
 def inpainting_ct(image, region, iterations=300):
     """コヒーレンス輸送に近い等方拡散インペイント(inpainting_ct)。
     穴を Laplace 拡散で埋める(境界条件保持)。"""
+    from filters_freq import _neighbour_mean
     im = _img(image).copy(); m = np.asarray(region, bool)
     for _ in range(int(iterations)):
-        avg = 0.25 * (np.roll(im, 1, 0) + np.roll(im, -1, 0)
-                      + np.roll(im, 1, 1) + np.roll(im, -1, 1))
+        avg = _neighbour_mean(im)
         im = np.where(m, avg, im)
     return im

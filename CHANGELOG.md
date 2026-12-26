@@ -26,6 +26,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `resample`: when the new length is not a whole number, the samples were spread over the whole record and drifted up to half a sample towards its end. They now lie at multiples of `1 / new_rate`; such a call takes about 3 times as long. Whole ratios are unchanged.
 - `three_frame_difference`: the text gave another formula than the program (and the class) uses. No result changes.
 - `wiener_filter` and `wiener_filter_ni`: the sharpened picture was moved by the size of the blur (minus one pixel), so it was worse than the blurred one. It stays in place now.
+- `harmonic_interpolation`, `inpainting_aniso`, `inpainting_ct`, `inpainting_ced`, `inpainting_mcf`: a hole at the border of the picture was filled partly from the opposite border.
 
 ### Defaults that changed since 1.3.4
 
@@ -49,6 +50,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `write_video("x.gif", fps=60)` / `fps=15`, stored rate | 100 / 16.7 | 50 (with a warning) / 14.3 |
 | `dsp.resample`, a burst of 1000 samples from 44100 to 48000 Hz, largest error | 0.035 | below 1e-7 |
 | `wiener_filter`, object at column 34, blur 9 pixels long | at column 26 | at column 34 |
+| `harmonic_interpolation`, a hole at the left border of a grey 0.5 picture with a white right border | up to 0.91 | 0.5 |
 
 ## 1.3.4 — 2026-12-26
 

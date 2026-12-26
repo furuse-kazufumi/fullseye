@@ -10,6 +10,7 @@ import math
 import numpy as np
 
 from backend_safe import require_int_param, require_positive_finite
+from backends_physics import _shift
 
 
 def _img(a):
@@ -307,14 +308,18 @@ def wiener_filter(image, psf, noise=0.01):
     return np.fft.ifft2(G * W).real
 
 
+def _neighbour_mean(im):
+    """上下左右 4 画素の平均。画像の外は縁の画素で代える(``np.roll`` だと反対側の縁が混ざる)。"""
+    return 0.25 * (_shift(im, -1, 0) + _shift(im, 1, 0) + _shift(im, 0, -1) + _shift(im, 0, 1))
+
+
 def harmonic_interpolation(image, region):
     """穴(region=True)を Laplace 方程式(調和関数)で埋める(harmonic_interpolation)。"""
     im = _img(image).copy(); m = np.broadcast_to(np.asarray(region, bool), im.shape)
     if not m.any():
         return im
     for _ in range(500):
-        avg = 0.25 * (np.roll(im, 1, 0) + np.roll(im, -1, 0)
-                      + np.roll(im, 1, 1) + np.roll(im, -1, 1))
+        avg = _neighbour_mean(im)
         new = np.where(m, avg, im)
         if np.abs(new - im)[m].max() < 1e-6:
             im = new; break

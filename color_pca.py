@@ -203,14 +203,14 @@ def inpainting_ced(image, region, iterations=300, sigma=1.0):
     現在のコヒーレンス項は平滑化勾配を使わない。``sigma`` は入力検証のために残す。
     """
     from scipy.ndimage import gaussian_filter
+    from filters_freq import _neighbour_mean
     im = _img(image).copy(); m = np.asarray(region, bool); count = int(iterations)
     if count:
         # 空配列なら畳み込みを行わず、従来と同じ sigma の正規化・検証だけを通せる。
         gaussian_filter(np.empty((0,) * im.ndim), sigma)
     for _ in range(count):
         # 勾配に直交する方向へ優先拡散(等値線方向)
-        lap_perp = (np.roll(im, 1, 0) + np.roll(im, -1, 0) + np.roll(im, 1, 1) + np.roll(im, -1, 1)
-                    - 4 * im)
+        lap_perp = 4 * _neighbour_mean(im) - 4 * im
         im = np.where(m, im + 0.2 * lap_perp, im)
     return im
 
@@ -218,13 +218,13 @@ def inpainting_ced(image, region, iterations=300, sigma=1.0):
 def inpainting_mcf(image, region, iterations=300, dt=0.1):
     """平均曲率流(Mean Curvature Flow)インペイント(inpainting_mcf)。
     穴を調和充填で初期化してから曲率流で等値線を滑らかにする(数値安定化)。"""
+    from filters_freq import _neighbour_mean
     im = _img(image).copy(); m = np.broadcast_to(np.asarray(region, bool), im.shape)
     if not m.any():
         return im
     # 調和(Laplace)事前充填で sharp 初期不連続を除去
     for _ in range(400):
-        avg = 0.25 * (np.roll(im, 1, 0) + np.roll(im, -1, 0)
-                      + np.roll(im, 1, 1) + np.roll(im, -1, 1))
+        avg = _neighbour_mean(im)
         new = np.where(m, avg, im)
         if np.abs(new - im)[m].max() < 1e-6:
             im = new; break
