@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""Everyday questions to the search of ops: show a picture, read or save a file, close a window. Standard library only.
+"""Everyday questions to the search of ops: show a picture, a table or text, read or save a file, close a window. Standard library only.
 
 "PNG を表示する", "view the result" and "Fenster schliessen" ask for no image processing, and the ranking by words answers them with
 ops that happen to share a word. Here such a question is recognised as a whole: when every word of it is a verb of showing, reading or
@@ -19,7 +19,7 @@ WORDS = {
         显示 查看 看看 看 展示 预览 顯示 檢視 預覽
         표시하기 표시해 표시 보여주세요 보여줘 보여주기 보여 보기 볼래 보고싶어 띄우기 띄워줘 띄워
         दिखाएँ दिखाएं दिखाओ दिखाना दिखाइए दिखा देखें देखना देखो प्रदर्शित प्रदर्शन""",
-    "put": "plot put bring 出す 出して 映す 映して 出力して見せて 放 放在",                 # they show only together with a picture or a window
+    "put": "plot put bring 出す 出して 出したい 映す 映して 出力して見せて 放 放在",                 # they show only together with a picture or a window
     "read": """load loads loading read reads reading import laden lade einlesen lesen
         読み込む 読み込んで 読み込み 読込 読む 読んで 読み取る ロードする ロードして ロード
         读取 加载 读入 载入 导入 讀取 載入 讀入 匯入 읽기 읽어줘 읽어 불러오기 불러와줘 불러와 로드 पढ़ें पढ़ना पढ़ो लोड""",
@@ -38,9 +38,14 @@ WORDS = {
         file files bild bilder ergebnis ergebnisse foto fotos datei dateien grafik
         画像ファイル 処理結果 画像 写真 イメージ 結果 出力 ファイル 絵 図
         图像文件 图像 图片 影像 照片 图 结果 文件 圖像 圖片 圖 結果 檔案 이미지 영상 사진 그림 결과 파일 छवि चित्र तस्वीर परिणाम नतीजा इमेज फ़ाइल फाइल""",
+    "content": """table tables csv tsv text texts markdown graph graphs chart charts curve curves number numbers value values report reports dashboard
+        tabelle tabellen texte zahl zahlen wert werte graphen diagramm diagramme kurve kurven bericht
+        表 テーブル 文字 文章 テキスト グラフ チャート 曲線 数値 数字 値 レポート 報告 ダッシュボード
+        表格 文本 图表 曲线 数值 数字 报告 仪表板 圖表 數值 數字 報告 儀表板
+        표 테이블 텍스트 글자 그래프 차트 곡선 숫자 수치 값 보고서 대시보드 तालिका टेबल पाठ टेक्स्ट ग्राफ़ ग्राफ चार्ट संख्या मान रिपोर्ट डैशबोर्ड""",
     "": """a an the my this that these those it its them me us you i we of in on at to into onto for from with as by and then now again please
         how can could would do does is are be want like need user person human python cv2 cv plt matplotlib opencv pil mcp fullseye
-        screen monitor desktop new another all both two before after left right one ones first last every everything
+        screen monitor desktop new another all both two before after left right one ones first last every everything large big 大きく 大きな
         der die das den dem des ein eine einen mir uns bitte im am auf in und wie kann ich man alle zwei bildschirm
         ください 下さい する して したい した です ます たい 方法 やり方 には どう どうやって 教えて 欲しい ほしい 人 ユーザー ユーザ 画面 新しい
         すべて 全て 全部 両方 二つ 2つ 前後 左 右 上 下 前 後 枚 つ 個 番 を が の に へ で と は も や
@@ -49,6 +54,7 @@ WORDS = {
         को का की के में पर से और करें करना करो कर दें दो मुझे हमें स्क्रीन सभी सब कृपया कैसे""",
 }
 _FILE = re.compile(r"[^\s\"'「」]+\.(?:png|jpe?g|tiff?|bmp|gif|webp|npy)(?![0-9a-z])")
+_COLUMNS = re.compile(r"[^\s\"'「」]+\.(?:csv|tsv|md|txt|dat)(?![0-9a-z])")
 _LETTER = "0-9a-zß-ÿ_"
 _ALWAYS = {**dict.fromkeys(("並べて表示する", "並べて表示", "並べて見せて", "并排显示", "並排顯示"), "beside show"),
            "imread": "read picture", "imwrite": "save picture", "imsave": "save picture", "destroyallwindows": "change window",
@@ -84,7 +90,7 @@ def kinds(query):
         found.update(words[match.group()])
         return " "
 
-    text = _FILE.sub(" png ", unicodedata.normalize("NFKC", str(query)).casefold().replace("ß", "ss"))
+    text = _COLUMNS.sub(" csv ", _FILE.sub(" png ", unicodedata.normalize("NFKC", str(query)).casefold().replace("ß", "ss")))
     if re.search("移[動动](?:窓|窗|視窗|ウィンドウ|ウインドウ)", text):          # a moving window (filter), not a window to be moved
         return set()
     rest = pattern.sub(take, re.sub(r"(?<![%s])w?\d+(?![%s])" % (_LETTER, _LETTER), " ", text))
@@ -94,9 +100,13 @@ def kinds(query):
 
 
 def doors(query):
-    """The functions that answer *query*, the best one first: ``show_image``, ``windows``, ``read_image``, ``write_image``."""
+    """The functions that answer *query*, the best one first: ``show_image``, ``show``, ``windows``, ``read_image``, ``write_image``."""
     found = kinds(query)
     picture, window, show = "picture" in found, "window" in found, "show" in found
+    if "content" in found:                                       # a table, text, a number, a graph; "read text" is another question
+        if "change" in found or not (show or found & {"put", "beside"}) or found & {"read", "save", "open"}:
+            return ["windows", "show"] if window and "change" in found and not found & {"read", "save", "open"} else []
+        return ["show"] + (["show_image"] if picture else []) + (["windows"] if window or "beside" in found else [])
     if "beside" in found:
         return ["show_image", "windows"] if picture or show else ["windows", "show_image"]
     if "change" in found:
@@ -137,6 +147,21 @@ ABOUT = {
         {"python": 'fullseye.show(a, window="before", place="left"); fullseye.show(b, window="after", place="right")',
          "mcp": 'fullseye_show(handle=<a>, window="before", place="left"), then fullseye_show(handle=<b>, window="after", place="right")',
          "cli": "fullseye show a.png b.png; or fullseye show a.png --window before --place left"}),
+    "show": (
+        "window", None, None,
+        {"ja": "文字(Markdown、色)、表、数、グラフを窓に出して人に見せる。人はそこからコピーできる(表は Excel のセルになる)。",
+         "en": "Show text (Markdown, colours), a table, a number or a graph to the person in a window, from which it can be copied.",
+         "zh": "在窗口中向用户显示文字(Markdown、颜色)、表格、数值或图表,用户可以从窗口中复制。",
+         "tw": "在視窗中向使用者顯示文字(Markdown、顏色)、表格、數值或圖表,使用者可以從視窗中複製。",
+         "ko": "텍스트(Markdown, 색), 표, 숫자, 그래프를 창에 띄워 사용자에게 보여준다. 사용자는 창에서 복사할 수 있다.",
+         "de": "Zeigt Text (Markdown, Farben), eine Tabelle, eine Zahl oder einen Graphen in einem Fenster; von dort lässt es sich kopieren.",
+         "hi": "टेक्स्ट (Markdown, रंग), तालिका, संख्या या ग्राफ़ को विंडो में दिखाता है; वहाँ से उसे कॉपी किया जा सकता है।"},
+        {"python": 'fullseye.show(table=rows) or fullseye.show("grains.csv"); the same with text="...", number=3.02 or graph=[3, 5, 4]',
+         "mcp": 'fullseye_show(table=<rows or handle>); the same with text="...", number=3.02 or graph=[3, 5, 4]',
+         "cli": "fullseye show grains.csv; fullseye show report.md; fullseye show --number 3.02; fullseye show --graph 3,5,4"},
+        {"python": 'fullseye.show(img, place="left"); fullseye.show(table=rows, place="right")',
+         "mcp": 'fullseye_show(handle=<picture>, place="left"), then fullseye_show(table=<rows or handle>, place="right")',
+         "cli": "fullseye show photo.png --place left; fullseye show grains.csv --place right"}),
     "windows": (
         "window", None, None,
         {"ja": "開いている窓の一覧、移動、整列(左右に並べる)、倍率、保存、閉じる。",

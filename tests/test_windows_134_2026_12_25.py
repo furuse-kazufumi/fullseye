@@ -139,7 +139,8 @@ def test_a_pinned_window_takes_pictures_but_is_neither_moved_nor_closed(person):
     course.add(3.0, "blob_count")
     answer = course.done()
     assert answer["window"] == "W1" and np.array_equal(view.windows("W1"), picture(2))
-    assert answer["windows"][0]["number"] == "blob_count = 3" and rects(answer) == {"main": before}
+    assert answer["windows"][0]["number"] == "blob_count = 3" and rects(answer)["main"] == before
+    view.windows("close", "number")                              # the number stands in a window of its own too
 
     for call in (lambda: view.show(picture(3), place="right"), lambda: view.windows("place", "main", "right"),
                  lambda: view.windows("place", "W1", (100, 100, 300, 300)), lambda: view.windows("tile"), lambda: view.windows("tile", ["W1"]),
@@ -485,7 +486,7 @@ def test_a_counted_number_stands_in_the_window(person, tmp_path, monkeypatch, ca
     assert person.does(line)[0] is False
     monkeypatch.setattr(sys, "argv", ["fullseye", "apply", "blob_count", "window:main", "--show"])
     assert not imgevolve.main()
-    assert "it stands in the window" in capsys.readouterr().out
+    assert "The result is in window W2: main number - blob_count (4)" in capsys.readouterr().out      # and in large figures beside it
     assert person.does(line) == [True, "blob_count = 4"]
     assert view.windows()["windows"][0]["number"] == "blob_count = 4" and "\nW1.number=blob_count = 4" in str(view.windows())
     person.does("windows[1].turn_to(0)")                         # it belongs to the picture in which it was counted

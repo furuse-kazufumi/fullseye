@@ -230,7 +230,7 @@ retrieval 無しでは使えない)。
 | `fullseye_apply` |  | ハンドルに op を 1 つ。出力ハンドル + 数値統計 + 判定 + 劣化台帳。`channel_mode="split"` で、color ハンドルに灰色用の op を色ごとに掛ける(画像は color のまま、数は [R, G, B])。色どうしの比が消える op では `cautions` がそう言う |
 | `fullseye_pipeline` | ✓ | op を順に。段ごとに記録、型連鎖は走らせる前に検査、strict は失敗段で停止 |
 | `fullseye_inspect` | ✓ | ハンドルの数値統計 + 判定(+ 小図) |
-| `fullseye_show` | ✓ | 絵を人の画面の窓に出す。`handle` か `path`(読める場所は `fullseye_load_image` と同じ)。`window` で名前、`place` で場所。下の「人の画面に出す」 |
+| `fullseye_show` | ✓ | 絵、文字、表、数、グラフを人の画面の窓に出す。絵は `handle` か `path`(読める場所は `fullseye_load_image` と同じ)、ほかは `text` `table` `number` `graph`。`window` で名前、`place` で場所。下の「人の画面に出す」 |
 | `fullseye_windows` | ✓ | 出した窓の一覧・移動・手前に出す・整列・拡大・コピー・保存・改名・閉じる。`action` を省くと一覧 |
 | `fullseye_fix_text` |  | 画像の中の文字を「本当はこう書いてあるべき文字列」に合わせて直す。行ごとに `{text, bbox}`、`mode=repair_flagged`(床を超えた字だけ置換、正しい字に触らない)/ `rewrite_line`(行を丸ごと同じ書体で描き直す)。直した画像はハンドル + 全解像度 PNG、報告に `status` / `reason_code` / `mismatch`(typo か unrelated = 元の字が指示と無関係な疑い)。検証を通らない置換は元に戻す |
 | `fullseye_import_json` |  | 型付きの値を **JSON 封筒で引数に受け取り**、以後の op が使えるハンドルにする。`json`(文字列)か `envelope`(オブジェクト)のどちらか一方。配列 sort(image / color / region / points / matrix …)はハンドルに、feature / contour / table は値を返す。壊れた封筒・未知 sort は `-32602` |
@@ -284,6 +284,8 @@ op台帳 `MCP_PHYSICAL_PARAMS` から列挙され、現在は14 opである。�
 {"name":"fullseye_load_image","arguments":{"path":"scene.png","show":true}}
 {"name":"fullseye_pipeline","arguments":{"handle":"fullseye://img/<16 hex>","stages":[{"op":"median"}],"show":true}}
 {"name":"fullseye_show","arguments":{"handle":"fullseye://img/<16 hex>","window":"before","place":"left"}}
+{"name":"fullseye_show","arguments":{"text":"37 個のうち **5 個**が <span style=\"color:red\">大きすぎる</span>"}}
+{"name":"fullseye_show","arguments":{"table":{"rows":[{"grain":1,"area":812.4},{"grain":2,"area":640}],"units":{"area":"px"},"limits":{"area":[200,800]}}}}
 {"name":"fullseye_windows","arguments":{"action":"close","window":"before"}}
 ```
 
@@ -296,6 +298,9 @@ op台帳 `MCP_PHYSICAL_PARAMS` から列挙され、現在は14 opである。�
 - 窓はキーボードの入力先を取らない。開いている窓の絵が替わっても、窓の場所と前後の順はそのまま。
   ほかの窓に隠れている時は答えにそう出るので、`action=front` で手前に出す。
 - `fullseye_pipeline` の `show="steps"` は、途中の段も順に同じ窓へ出す。
+- 文字(Markdown、色)、表、数、グラフも窓に出せる。`text` `table` `number` `graph` のどれか 1 つを渡す。窓は種類ごとに別で
+  (名前も `text` `table` `number` `graph`)、絵の横に表が並ぶ。`limits` の外の値には印と NG の字が付く。`append=true` で中身に足す。
+  `show=true` の処理の最後の結果が表、数、数の列なら、それも自分の窓に出る。人は Ctrl+C か右クリックでコピーできる(表は Excel のセルになる)。
 - 答えの最後に、この会話の窓の一覧が付く。番号 `W1` は同じ会話では使い回さない。窓は番号・名前・題のどれでも指せる。
 
 ```ini

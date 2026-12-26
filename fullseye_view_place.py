@@ -169,8 +169,8 @@ def sides(free, rect):
 
 
 def seen(content, size, scale=1.0):
-    """How large a picture of *content* = (width, height) pixels is seen in a window of *size* (the zoom of "fit")."""
-    width, height = content if content and min(content) > 0 else (4, 3)
+    """How large a picture of *content* = (width, height, ...) pixels is seen in a window of *size* (the zoom of "fit")."""
+    width, height = content[:2] if content and min(content) > 0 else (4, 3)
     return min(max(1.0, size[0] - CHROME[0] * scale) / width, max(1.0, size[1] - CHROME[1] * scale) / height)
 
 
@@ -267,7 +267,7 @@ def stepped(area, taken, scale=1.0):
 
 
 def wanted_size(content, screen):
-    """Outer size of a new window for a picture of *content* = (width, height) pixels, or ``None``.
+    """Outer size of a new window for a picture of *content* = (width, height) pixels, or ``None``. A third number: the largest zoom.
 
     Small pictures are enlarged up to three times, large ones take at most 46 % of the free width, so that
     a second window finds room beside the first.
@@ -279,7 +279,7 @@ def wanted_size(content, screen):
         return int(min(640 * scale, most[0])), int(min(520 * scale, most[1]))
     chrome = CHROME[0] * scale, CHROME[1] * scale
     room = max(1.0, most[0] - chrome[0]), max(1.0, most[1] - chrome[1])
-    zoom = min(room[0] / content[0], room[1] / content[1], 3.0 * scale)
+    zoom = min(room[0] / content[0], room[1] / content[1], (content[2] if len(content) > 2 else 3.0) * scale)
     width, height = content[0] * zoom + chrome[0], content[1] * zoom + chrome[1]
     low = min(420 * scale, most[0]), min(320 * scale, most[1])
     return int(min(max(width, low[0]), most[0])), int(min(max(height, low[1]), most[1]))

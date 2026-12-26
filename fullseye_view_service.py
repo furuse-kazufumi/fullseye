@@ -308,6 +308,17 @@ class WindowsDesktop(QtDesktop):
 # --------------------------------------------------------------------------- #
 # the service
 # --------------------------------------------------------------------------- #
+def shortened(text, end):
+    """The first *end* characters of a line and "...", never half of a number: "column: 18" for 186.5 would be wrong."""
+    start = text.rfind(" ", 0, max(end, 0)) + 1                  # the word in which it ends
+    word = text[start:].split(" ")[0]
+    if start < end < start + len(word):                          # inside of it
+        if not any(c.isdigit() for c in word):
+            return text[:end] + "\u2026"
+        end = start
+    return text[:max(end, 0)].rstrip(" \u00b7") + " \u2026"
+
+
 def same_item(one, other):
     """The same picture with the same words."""
     import numpy as np
@@ -437,8 +448,28 @@ def serve(endpoint):
             if kind not in fullseye_view.KINDS:
                 raise ValueError("this viewer does not know content of the kind %r" % (kind,))
             module = __import__(fullseye_view.KINDS[kind][1])
-            pane_classes[kind] = module.pane_class(QtWidgets, QtGui, QtCore)
+            make = getattr(module, kind + "_pane", None) or module.pane_class      # a module with several kinds has text_pane, table_pane ...
+            pane_classes[kind] = make(QtWidgets, QtGui, QtCore)
         return pane_classes[kind]
+
+    class Line(QtWidgets.QLabel):
+        """The line at the bottom of a window; when it is too long, the end is left out and the whole is in the tooltip."""
+        whole = ""
+
+        def setText(self, text):
+            self.whole = text
+            self.fit()
+
+        def resizeEvent(self, event):
+            super().resizeEvent(event)
+            self.fit()
+
+        def fit(self):
+            text, room, metrics = self.whole, max(1, self.width() - 16), self.fontMetrics()
+            if metrics.horizontalAdvance(text) > room:
+                text = shortened(text, len(metrics.elidedText(text, Qt.TextElideMode.ElideRight, room)) - 1)
+            self.setToolTip(self.whole if text != self.whole else "")
+            super().setText(text)
 
     class Strip(QtWidgets.QListWidget):
         """The last results as small pictures: click one, or use the arrow keys."""
@@ -548,7 +579,7 @@ def serve(endpoint):
             self.mark_line.hide()
             self.strip = Strip(body)
             self.strip.chosen.connect(self.turn_to)
-            self.line = QtWidgets.QLabel(body)
+            self.line = Line(body)
             self.line.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self.line.setMinimumWidth(1)
             self.badge = QtWidgets.QLabel(body)
@@ -698,6 +729,9 @@ def serve(endpoint):
             had to go for it, and why."""
             old = self.pane
             self.use_pane(item["kind"])
+            grows = bool(item["meta"].get("append") and self.results and self.results[-1]["item"]["kind"] == item["kind"])
+            if grows:                                            # added to the last result, which stays one result
+                item = self.pane.join(self.results[-1]["item"], item)
             try:
                 self.pane.set_content(item, serial, keep=old is self.pane)
             except Exception:
@@ -705,6 +739,10 @@ def serve(endpoint):
                     self.turn_to(self.index)
                 raise
             size = sum(a.nbytes for a in item["arrays"])
+            if grows:
+                last = self.results.pop()
+                title = title or last["title"]
+                self.strip.takeItem(len(self.results))
             for index, old in enumerate(self.results):           # the same picture with the same title stays one: it moves to the end
                 if old["title"] == title and same_item(old["item"], item):
                     del self.results[index]
@@ -716,6 +754,7 @@ def serve(endpoint):
             look = QtGui.QIcon(small)
             look.addPixmap(small, QtGui.QIcon.Mode.Selected)     # the chosen one keeps its own colours
             self.strip.add_result(look, item["label"] or title or "")
+            self.fit_strip()
             dropped, why = 0, ""
             while len(self.results) > 1 and (len(self.results) > KEEP or sum(r["bytes"] for r in self.results) > KEEP_BYTES):
                 why = ("a window keeps the last %d pictures" % KEEP if len(self.results) > KEEP
@@ -824,9 +863,14 @@ def serve(endpoint):
             self.dialog = dialog
             dialog.open()
 
+        def fit_strip(self):
+            """The strip needs a tall window; anything but a picture needs none as long as it is alone in its window."""
+            alone = len(self.results) < 2 and getattr(self.pane, "kind", "picture") != "picture"
+            self.strip.setVisible(self.height() >= 330 + BAR and not alone)
+
         def resizeEvent(self, event):
             super().resizeEvent(event)
-            self.strip.setVisible(self.height() >= 330 + BAR)
+            self.fit_strip()
 
         def closeEvent(self, event):
             event.accept()
@@ -844,7 +888,7 @@ def serve(endpoint):
         # -- facts ---------------------------------------------------------------------- #
         def size_seen(self):
             """Width and height of what it shows, for a window in which that is seen large."""
-            return self.pane.describe().get("size")
+            return self.pane.wish() if hasattr(self.pane, "wish") else self.pane.describe().get("size")
 
         def moved(self):
             """Has the person moved or resized the window since the last call that placed it? (*asked* is ``None`` while it settles.)"""
@@ -1141,7 +1185,7 @@ def serve(endpoint):
                 meta = window.results[window.index]["item"]["meta"]
                 return {"dtype": array.dtype.str, "shape": list(array.shape), "bytes": array.nbytes, "bool": bool(meta.get("bool")),
                         "window": "W%d" % window.number, "name": window.name, "shows": window.what, "source": meta.get("source"),
-                        "file": meta.get("path"), "stamp": meta.get("stamp"),
+                        "file": meta.get("path"), "stamp": meta.get("stamp"), "kind": window.pane.kind,
                         "labels": bool(meta.get("labels")), "body": array.tobytes()}
             if action == "ready":
                 conversation.keepers.add(header)
@@ -1314,6 +1358,8 @@ def serve(endpoint):
                 self.waiting.remove(job)
                 if "error" not in answer:
                     answer.update(window="W%d" % window.number, name=window.name, new_window=job["fresh"])
+                    if answer.get("shown") and window.pane is not None and window.pane.describe().get("content"):
+                        answer["content"] = window.pane.describe()["content"]      # after append=True: the whole, not the piece that came
                     if job.get("remark"):
                         answer["remark"] = job["remark"]
                     answer.update(job["left"])

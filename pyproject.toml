@@ -229,7 +229,7 @@ py-modules = ["numpy_compat", "pharmaparticle", "splinecoef",
   "pocviewer",
   # fullseye_view*: the window that shows a picture or result (fullseye.show, fullseye show FILE, MCP fullseye_show).
   "fullseye_view", "fullseye_view_owner", "fullseye_view_place", "fullseye_view_source", "fullseye_view_widget", "fullseye_view_service",
-  "fullseye_view_terminal",
+  "fullseye_view_terminal", "fullseye_view_text",
   "fullseye_view_words", "opsdisplay",
   # realdata: 実写サンプルの取り口(2026-09-08 追加)。examples/poc_real_*.py が
   # import する。ライブラリ本体は使わないが、**wheel から落ちると PoC が

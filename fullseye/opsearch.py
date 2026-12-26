@@ -2082,7 +2082,7 @@ def _everyday_rows(query: str, surface: str, lang: str, score: float) -> list[di
 
 
 #: MCP の道具: 見せる・読む・保存する問いの次の一手。
-_EVERYDAY_TOOLS = {"show_image": "fullseye_show", "windows": "fullseye_windows", "read_image": "fullseye_load_image",
+_EVERYDAY_TOOLS = {"show_image": "fullseye_show", "show": "fullseye_show", "windows": "fullseye_windows", "read_image": "fullseye_load_image",
                    "write_image": "fullseye_windows"}
 
 

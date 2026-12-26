@@ -174,6 +174,20 @@ _PLACE = {"type": "string", "maxLength": 80,
 _SHOW_ARGS = {"show": _SHOW,
               "window": {"type": "string", "maxLength": 80, "description": "見せる窓の名前(fullseye_show と同じ)"},
               "place": {"type": "string", "maxLength": 80, "description": "見せる窓の場所(left、right など)"}}
+#: 絵のほかに見せられる物(中身の書き方と検査は fullseye_view_text)。単位や限度は値の中に書くのが形で、値の横に書いても通る。
+_CONTENT = {
+    "text": {"type": "string",
+             "description": "文字を色つきで見せる。Markdown(# 見出し、**太字**、- 箇条書き、`コード`、| 表 |)、"
+                            "<span style=\"color:red\">色</span>、ANSI の色、ただの文"},
+    "table": {"description": "表を見せる。行 [{\"grain\": 1, \"area\": 812.4}, ...]、列 {\"grain\": [1, 2], \"area\": [812.4, 640]}、表のハンドル、"
+                             "CSV のファイル。単位と限度: {\"rows\": [...], \"units\": {\"area\": \"px\"}, \"limits\": {\"area\": [0, 800]}}"
+                             "(限度の外の行に NG の印が付く)"},
+    "number": {"description": "1 つか数個の値を大きな字で見せる。3.02、または {\"name\": \"Width\", \"value\": 3.02, \"unit\": \"mm\", "
+                              "\"limits\": [2.95, 3.05]}、またはその列"},
+    "graph": {"description": "グラフを見せる。[3, 5, 4]、{\"before\": [3, 5, 4], \"after\": [2, 2, 1]}、または {\"x\": [0, 1, 2], \"y\": [3, 5, 4], "
+                             "\"style\": \"line\", \"xlabel\": \"time [s]\"}。style は line、steps、bars、histogram、points"},
+    "append": {"type": "boolean", "description": "true = 窓の中身に足す(文字は末尾、表は行、線は点)。省くと入れ替え"},
+}
 _SCREEN = {"type": "integer", "minimum": 1, "description": "画面の番号(fullseye_windows の一覧に出る)"}
 _ZOOM = {"type": "string", "maxLength": 20, "description": "fit(全体)、1:1(実寸)、または倍率(4 など)"}
 _AT = {"oneOf": [{"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}, {"type": "string", "enum": ["here"]}],
@@ -382,15 +396,19 @@ TOOLS: dict[str, dict] = {
     },
     "fullseye_show": {
         "description": (
-            "絵を人の画面の窓に表示する(show, display, view)。人に見えるのは、これか show=true で出した絵だけ。"
-            "handle(前の結果)か path(画像ファイル。読める場所は fullseye_load_image と同じ)のどちらかを渡す。"
-            "window を省くと同じ窓(main)の絵が入れ替わる。並べる時は window に名前、place に left や right を渡す。"
+            "絵(handle か path)、文字、表、数、グラフを人の画面の窓に表示する(show): "
+            "text=\"**5** NG\"、table=[{\"a\": 1}]、number=3.02、graph=[3, 5, 4]。"
+            "人に見えるのは、これか show=true で出した物だけ。1 回に 1 つ。"
+            "handle は前の結果(絵のほか、表・数・数の列でもよい)、path は画像か .csv、.md、.txt のファイル(読める場所は fullseye_load_image と同じ)。"
+            "window を省くと絵は main、ほかは text、table、number、graph という窓に出て、次に出した物と入れ替わる。"
+            "並べる時は window に名前、place に left や right を渡す。"
             "窓は会話が終わるまで残り、終わると自分で閉じる。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "handle": _HANDLE,
-                "path": {"type": "string", "maxLength": 1024, "description": "画像ファイル"},
+                "path": {"type": "string", "maxLength": 1024, "description": "画像ファイル(または .csv .md .txt)"},
+                **_CONTENT,
                 "window": _WINDOW, "place": _PLACE, "screen": _SCREEN,
                 "title": {"type": "string", "maxLength": 200, "description": "窓の題(省ける)"},
                 "zoom": _ZOOM, "at": _AT, "area": _AREA,
@@ -415,9 +433,10 @@ TOOLS: dict[str, dict] = {
                                           "rename で client とすると、この会話の名前(窓の題の先頭)を変える"},
                 "place": _PLACE, "screen": _SCREEN, "zoom": _ZOOM, "at": _AT, "area": _AREA,
                 "name": {"type": "string", "maxLength": 40, "description": "rename の新しい名前"},
-                "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png)"},
-                "what": {"type": "string", "enum": ["picture", "visible", "value"],
-                         "description": "copy の中身: 絵の全体、見えている所、印の画素の位置と値"},
+                "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png、表は .csv も、文字は .md .txt も)"},
+                "what": {"type": "string", "enum": ["picture", "visible", "value", "light", "cells", "tsv", "table", "markdown", "csv", "text", "plain"],
+                         "description": "copy の中身。絵: picture(全体)、visible(見えている所)、value(印の画素の位置と値)。"
+                                        "表: cells(Excel)、tsv、table(Word)、markdown、csv。文字: text(色つき)、plain。どれも picture か light(明るい色の絵)"},
                 "on": {"type": "boolean", "description": "front: true でいつも手前、false でやめる"},
             },
             "additionalProperties": False,
@@ -1520,6 +1539,8 @@ def _load_image(a: dict, store: HandleStore, course=None) -> dict:
     handle = _window_handle(a["path"], store, "color" if a.get("color") else "image")
     if handle != a["path"]:                                      # path="window:before": その窓の絵
         meta, arr = store.get(handle)
+        if meta["sort"] in ("signal", "matrix"):
+            raise ArgError("%s shows no picture. Its numbers have the handle %s (%s, %s)" % (a["path"], handle, meta["sort"], " x ".join(map(str, arr.shape))))
         result = _image_result(a, store, meta, arr, *_describe(meta, arr))
         view = arr
     else:
@@ -4061,7 +4082,8 @@ _PICTURE_SORTS = frozenset({"image", "image2d", "color", "rgb", "rgbimage", "rgb
 INSTRUCTIONS = (
     "Search the Fullseye catalog before selecting and calling image operators. "
     "The person sees only what you show: pass show=true to fullseye_load_image, fullseye_apply or fullseye_pipeline, or call "
-    "fullseye_show(handle). fullseye_windows lists, arranges, saves and closes the windows. For an image file that you have "
+    "fullseye_show(handle=...), fullseye_show(text=...), (table=...), (number=...) or (graph=...). "
+    "fullseye_windows lists, arranges, saves and closes the windows. For an image file that you have "
     "written yourself, also with cv2 or matplotlib, run in the shell: fullseye show out.png")
 _MYSELF: dict | None = None
 _READY = False
@@ -4114,8 +4136,16 @@ def _plain_view_args(name: str, args: Any) -> Any:
     if name not in _SHOWING_TOOLS | _WINDOW_TOOLS or not isinstance(args, dict):
         return args
     import fullseye_view
-    keys = {"show", "window", "place", "screen", "zoom", "at", "area", "title", "name", "what", "action"}
+    keys = {"show", "window", "place", "screen", "zoom", "at", "area", "title", "name", "what", "action", *_CONTENT}
     a = {k: v for k, v in args.items() if v is not None or k not in keys}
+    if name == "fullseye_show":
+        import fullseye_view_text
+        try:
+            a = fullseye_view_text.fold(a)                       # units=... の横書きも通す
+        except ValueError as exc:
+            raise ArgError(str(exc)) from None
+        if isinstance(a.get("append"), str):
+            a["append"] = a["append"].strip().lower() in ("true", "yes", "1", "on")
     if isinstance(a.get("show"), str):
         word = a["show"].strip().lower()
         a["show"] = {"true": True, "yes": True, "on": True, "1": True, "result": True, "": False, "false": False, "no": False,
@@ -4284,6 +4314,8 @@ def _window_handle(value, store: HandleStore, want: str | None = None, said: lis
             return store.put(value, sort=want, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
     except (ValueError, fullseye_view.ViewError) as exc:
         raise ArgError(str(exc)) from None
+    if facts.get("kind") in ("text", "table", "number", "graph"):   # the numbers of a table or a graph are no picture
+        return store.put(array, sort="signal" if array.ndim == 1 else "matrix", provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
     sort = ("labels" if facts.get("labels") else "region" if array.dtype.kind == "b" else "image" if array.ndim == 2
             else {3: "color", 4: "rgba"}.get(array.shape[2], "any"))
     return store.put(array, sort=sort, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
@@ -4330,9 +4362,14 @@ def _windows_as_handles(a: dict, store: HandleStore, name: str = "") -> tuple[di
 
 
 def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
-    """fullseye_show: ハンドルの絵か画像ファイルを窓に出す。"""
+    """fullseye_show: ハンドルの絵か画像ファイル、または文字・表・数・グラフを窓に出す。"""
     import fullseye_view
+    import fullseye_view_text
     from .handles import PREFIX
+    if any(a.get(k) is not None for k in fullseye_view_text.KINDS):
+        if a.get("handle") is not None or a.get("path") is not None:
+            raise ArgError("fullseye_show shows one thing in one call: call it once for each, they get windows of their own")
+        return _show_content(a, store, max_structured_bytes)
     handle, path = a.get("handle"), a.get("path")
     if path is None and handle is not None and not handle.startswith(PREFIX):
         handle, path = None, handle                             # 小さい模型は handle と path を取り違える
@@ -4342,9 +4379,12 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
             handle, path = path, None
     if (handle is None) == (path is None):
         last = next(reversed(store._meta), None)
-        raise ArgError("fullseye_show needs %s: handle (a result) or path (an image file)%s" % (
+        raise ArgError("fullseye_show needs %s: handle (a result) or path (an image file), or text, table, number or graph%s" % (
             "one of the two" if handle is None else "only one of the two", ". The last result is %s" % last if last else ""))
     _check_view_words(a, computes=False)
+    ending = os.path.splitext(path)[1].lower() if path is not None else ""
+    if ending in fullseye_view_text.TABLE_FILES + fullseye_view_text.TEXT_FILES:
+        return _show_content(dict(a, path=None, **{"table" if ending in fullseye_view_text.TABLE_FILES else "text": path}), store, max_structured_bytes)
     note = ""
     if path is not None:
         return _show_file(a, path, store, max_structured_bytes)
@@ -4352,6 +4392,9 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
         meta, value = store.get(handle)
         rank = fullseye_view.picture_rank(value)
         if not rank or rank == 1 and meta["sort"] not in _PICTURE_SORTS:
+            kind = fullseye_view_text.of_result(value, meta["sort"])   # 表、数、数の列、文字
+            if kind is not None:
+                return _show_content(dict(a, handle=None, title=a.get("title") or _provenance_label(meta), **{kind: meta["handle"]}), store, max_structured_bytes)
             raise ArgError("%s holds no picture (sort=%s%s): show the picture that it was computed from" % (
                 meta["handle"], meta["sort"], ", shape=%s" % (meta["shape"],) if meta.get("shape") else ""))
     try:
@@ -4408,6 +4451,22 @@ def _show_result(answer, meta: dict | None, note: str, store: HandleStore, max_s
     return tool_result(text, structured, max_structured_bytes=max_structured_bytes)
 
 
+def _show_content(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
+    """fullseye_show の文字・表・数・グラフ: 値そのもの、ハンドル、開いてあるフォルダのファイルのどれでもよい。"""
+    import fullseye_view
+    import fullseye_view_text as content
+    _check_view_words(a)
+    try:
+        kind, value, options = content.from_call(
+            a, handle=lambda h: store.get(h)[1], path=lambda p: store._check_path(p, (*content.TABLE_FILES, *content.TEXT_FILES, ".json")))
+        answer = fullseye_view.show(title=a.get("title") or None, append=bool(a.get("append")), server=_myself(), **{kind: value}, **options,
+                                    **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at")})
+    except (OSError, TypeError, ValueError) as exc:
+        raise ArgError(str(exc)) from None
+    answer.update(_shown_facts(answer, store))
+    return tool_result(str(answer), dict(answer), max_structured_bytes=max_structured_bytes)
+
+
 def _save_path(path: str | None, store: HandleStore) -> str:
     """fullseye_windows(action="save") の書き先: 人が開けたフォルダの中だけ。この会話が書いた物でないファイルは上書きしない。"""
     from .handles import IMAGE_EXT, SAMPLE_DIR
@@ -4423,8 +4482,9 @@ def _save_path(path: str | None, store: HandleStore) -> str:
         raise ArgError("this is no file name for saving: %s" % _json_value(path)) from None
     if not any(os.path.normcase(real).startswith(os.path.normcase(r).rstrip("\\/") + os.sep) for r in roots):
         raise ArgError("saving is possible only inside the folders in FULLSEYE_MCP_ROOT; a name such as result.png goes there")
-    if os.path.splitext(real)[1].lower() not in (*IMAGE_EXT, ".ini"):
-        raise ArgError("the file name ends in %s (a picture) or .ini (the list of the windows), not %s"
+    endings = (*IMAGE_EXT, ".csv", ".tsv", ".md", ".txt", ".ini")   # 表と文字の窓、窓の一覧。合わない組み合わせは窓が断る
+    if os.path.splitext(real)[1].lower() not in endings:
+        raise ArgError("the file name ends in %s (a picture), .csv .tsv .md (a table), .md .txt (a text) or .ini (the list of the windows), not %s"
                        % (" ".join(IMAGE_EXT), _json_value(os.path.basename(real))))
     if os.path.lexists(real) and os.path.normcase(real) not in store.saved:
         stem, ext = os.path.splitext(real)
@@ -4583,7 +4643,7 @@ def _profile_tool_names(profile: str) -> set[str]:
 MINIMAL_HIDDEN_ARGS: dict[str, tuple[str, ...]] = {
     "fullseye_pipeline": ("device", "parity_check", "dry_run", "assume_cuda", "window", "place"),
     "fullseye_load_image": ("window", "place"),
-    "fullseye_show": ("screen", "title", "at", "area"),
+    "fullseye_show": ("screen", "title", "at", "area", "append"),
     "fullseye_windows": ("screen", "at", "area", "what"),
     "fullseye_find_ops": ("lang", "executable_only"),
     "fullseye_op_cards": ("budget_tokens",)}
@@ -5313,7 +5373,7 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             runnable.add((edge["op"], "×".join(inputs), output))
             if edge["op"] not in overloaded:
                 runnable.add(edge["op"])
-        runnable.update(("show_image", "windows", "read_image", "write_image"))     # answered by tools of this server, see next_call
+        runnable.update(("show_image", "show", "windows", "read_image", "write_image"))     # answered by tools of this server, see next_call
 
         def row_runnable(row):
             return row["name"] in runnable or (row["name"], row.get("in_sort"), row.get("out_sort")) in runnable
