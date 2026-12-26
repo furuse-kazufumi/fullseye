@@ -31,7 +31,7 @@ def test_show_change_look(desk, tmp_path):
 
 def test_pictures_still_work_beside_it():
     assert view.show(np.zeros((40, 60), np.uint8), window="picture")["shown"] is True
-    with pytest.raises(ValueError, match="no commands of its own"):
+    with pytest.raises(ValueError, match="is no command here"):
         view.windows("do", "picture", what="undo")
     assert view.show(np.zeros((40, 60), np.uint8), window="lens")["shown"] is True       # another kind in the same window
 

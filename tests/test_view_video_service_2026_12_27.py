@@ -31,7 +31,7 @@ def test_new_content_keeps_the_frame(steady):
 def test_a_picture_is_still_a_picture():
     import numpy as np
     V.show(np.zeros((40, 50), np.uint8), window="pic")
-    with pytest.raises(ValueError, match="no commands of its own"):
+    with pytest.raises(ValueError, match="is no command here"):
         V.windows("do", "pic", what="play")
 
 

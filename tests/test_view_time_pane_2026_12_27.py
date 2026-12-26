@@ -83,7 +83,9 @@ def names(pane):
 # ---- the mouse in the drawing ---------------------------------------------------- #
 def test_hover_tells_the_bar(pane):
     pane.chart.show_range()
-    QTest.mouseMove(pane.chart, middle_of(pane.chart, "median"))
+    at = QtCore.QPointF(middle_of(pane.chart, "median"))         # sent to the chart itself: a window of an earlier test may lie above it
+    QtWidgets.QApplication.sendEvent(pane.chart, QtGui.QMouseEvent(QtCore.QEvent.Type.MouseMove, at, QtCore.QPointF(pane.chart.mapToGlobal(at)),
+                                                                   QtCore.Qt.MouseButton.NoButton, QtCore.Qt.MouseButton.NoButton, NONE))
     assert pane.said_last[-1].startswith("median   ·   61.8 ms   ·   run 4") and "computing 75 %" in pane.said_last[-1]
     QtWidgets.QApplication.sendEvent(pane.chart, QtCore.QEvent(QtCore.QEvent.Type.Leave))
     assert "median of 7 runs" in pane.said_last[-1]
