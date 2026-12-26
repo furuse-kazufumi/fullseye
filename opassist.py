@@ -1736,22 +1736,15 @@ def find(query: str, limit: int = 20) -> list[dict]:
 def _with_next_call(rows: list) -> list:
     """R087 SEARCH-CALL: give each row ``next_call``, a one-line Python call that runs the op (``fullseye.apply(img,
     'median_image')``), the same skeleton that ``fullseye.search_ops`` gives, so a caller can run an answer without
-    reading the op's card first. A row the search index does not know keeps no ``next_call``."""
+    reading the op's card first. The skeleton comes from the op graph and cards alone (R087 SEARCH-FAST: reading
+    the search index for it made the first ``op_find`` of a process take 2.5 s instead of 0.5 s)."""
     try:
         from fullseye import opsearch as S
-        ix = S.load_index()
-        by_name = ix.get("_rows_by_name")
-        if by_name is None:
-            by_name = ix["_rows_by_name"] = {r["n"]: r for r in ix["rows"]}
     except Exception:  # noqa: BLE001 - the skeleton is a help, never a reason to fail the search
         return rows
     for h in rows:
-        r = by_name.get(h["op"])
-        if r is None:
-            continue
         try:
-            h["next_call"] = S._python_next_call_skeleton(
-                {"name": h["op"], "in_sort": S.normalize_sort(r.get("i")), "out_sort": S.normalize_sort(r.get("o"))})
+            h["next_call"] = S._python_next_call_skeleton({"name": h["op"]})
         except Exception:  # noqa: BLE001
             continue
     return rows
