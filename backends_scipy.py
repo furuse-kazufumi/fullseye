@@ -52,16 +52,28 @@ def _chamfer_dist(v, a, b):
     return _norm(ndimage.distance_transform_cdt(m, metric="taxicab").astype(np.float64))
 
 
+def _spline_values(c):
+    """Values at the pixels of the cubic B-spline with the coefficients ``c`` ([1 4 1]/6 along both axes).
+
+    ``scipy.signal.cspline2d`` returns coefficients, not the smoothed picture: fine patterns are too strong in them.
+    Written as ``c`` plus a sixth of the second difference, so a plain picture keeps every bit.
+    The border repeats the edge pixel (``reflect``), as the coefficients of ``cspline2d`` do.
+    """
+    for axis in (0, 1):
+        c = c + ndimage.correlate1d(c, [1.0, -2.0, 1.0], axis=axis, mode="reflect") / 6.0
+    return c
+
+
 def _cspline_smooth(sig, x, lam):
     """``scipy.signal.cspline2d``. On a small picture its sum for the mirrored border does not converge and it raises;
     only then the mirrored border is laid out in the array, which needs no such sum to be long."""
     try:
-        return sig.cspline2d(x, lam)
+        return _spline_values(sig.cspline2d(x, lam))
     except ValueError:
         if np.ndim(x) != 2:                                      # a colour picture is refused as before: only two axes have a border
             raise
         m = 32
-        return sig.cspline2d(np.pad(x, m, mode="symmetric"), lam)[m:-m, m:-m]
+        return _spline_values(sig.cspline2d(np.pad(x, m, mode="symmetric"), lam))[m:-m, m:-m]
 
 
 #: lambda で定義された op の説明（lambda に docstring は書けない）。
