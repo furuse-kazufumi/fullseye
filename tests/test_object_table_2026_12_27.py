@@ -420,6 +420,16 @@ def test_the_command_does_not_take_a_photo_for_labels(tmp_path, capsys):
     assert len(r["labels"]) == int(blob_label(_scene(2) > 0).max()) and any("a mask" in n for n in r["notes"])
 
 
+def test_the_mcp_server_takes_conditions_and_nothing_else_in_their_place():
+    from fullseye.mcp.server import _check_isolated_param
+    row = {"name": "where", "kind": "text", "required": True}
+    good = ["area > 200 and circularity > 0.8", "area in [100, 500] or not (row <= 3)", "area > 50 then top(circularity, 3)", "like(7, 10%, area)"]
+    assert [_check_isolated_param("object_select", row, text) for text in good] == [None] * 4
+    bad = ["__import__('os')", "area > 1; row", "area >", "area > 1" + " and area > 1" * 60, "../x", 5, None, ["area > 1"], "(" * 90 + "a>1" + ")" * 90]
+    assert [b for b in bad if _check_isolated_param("object_select", row, b) is None] == []
+    assert _check_isolated_param("blob_select", {"name": "feature", "kind": "text"}, "area > 200") is not None       # only there
+
+
 def test_runs_and_pixels_are_the_same_region():
     lab = _scene(29)
     runs = objruns.regions_as_runs(lab, "test")

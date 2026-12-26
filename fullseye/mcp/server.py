@@ -1801,7 +1801,7 @@ def _isolated_limits() -> dict:
 _TEXT_NUMERIC_KINDS = {"text_or_number": "number", "text_or_int": "int"}
 
 #: 出力の NaN が op の説明どおりの値である台帳 op(R077-MCP)。ray_fan: ケラレた光線の行は NaN
-_NAN_IS_A_VALUE_OPS = frozenset({"ray_fan"})
+_NAN_IS_A_VALUE_OPS = frozenset({"ray_fan", "object_table", "object_select"})  # object_*: a region too small for the item, with the reason
 
 #: 台帳の kind では op が受ける形を書ききれない引数(R077-MCP)。text は知らない照準の名前を通し、text_or_list は厚みつきの
 #: 層の列と {"R": r} を断る。形はここで持ち、kind が何であっても op と引数の名前で引く。
@@ -1810,6 +1810,10 @@ _NAN_IS_A_VALUE_OPS = frozenset({"ray_fan"})
 _AIM_PARAMS = frozenset({("spot_stats", "aim"), ("spot_diagram", "aim"), ("ray_fan", "aim"), ("ray_bundle", "aim"),
                          ("opd_samples", "aim")})
 _AIM_MODES = ("paraxial", "stop")
+#: 条件の文(object_select の where)は短い名前の規則にない < > [ ] ! を使う。使える文字と長さを決め、文としても自前の読み取り
+#: (selectcond。eval は使わない)で読めた物だけを通す / A condition needs < > [ ] !: limited characters and length, and it must parse.
+_CONDITION_PARAMS = frozenset({("object_select", "where")})
+_CONDITION_RX = __import__("re").compile(r"[A-Za-z0-9_ .,+\-*%()\[\]<>=!]{1,400}")
 _COATING_PARAMS = frozenset({("surface_reflectance", "coating"), ("ghost_analysis", "coatings"),
                              ("ghost_image", "coatings")})
 _COATING_FORMS = ('None, "bare", a material name (a quarter-wave layer, e.g. "MGF2"), a layer list '
@@ -1871,6 +1875,16 @@ def _check_isolated_param(op: str, row: dict, value) -> str | None:
             return None
         return "%s must be %s%s" % (name, _COATING_FORMS,
                                     ", or {record index: one of these}" if row.get("name") == "coatings" else "")
+    if (op, row.get("name")) in _CONDITION_PARAMS:
+        if not isinstance(value, str) or not _CONDITION_RX.fullmatch(value):
+            return ('%s must be a condition as text, e.g. "area > 200 and circularity > 0.8" (names, numbers, < <= > >= == !=, in [a, b], '
+                    "and, or, not, parentheses; at most 400 characters)" % name)
+        import selectcond
+        try:
+            selectcond.condition(value)
+        except ValueError as e:
+            return "%s: %s" % (name, str(e)[:300])
+        return None
     if value is None:
         if row.get("required") or row.get("default", None) is not None:
             return "%s must not be null (omit it to use the default %r)" % (name, row.get("default"))

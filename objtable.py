@@ -943,7 +943,7 @@ def _sort_name(sort, job):
 # --------------------------------------------------------------------------------------------------------------------- #
 # The four functions                                                                                                     #
 # --------------------------------------------------------------------------------------------------------------------- #
-def object_table(regions: Any, image: Any = None, features: Any = None, spacing: Any = None, only: Any = None,
+def object_table(regions: Any, image: Any = None, features: str | list[str] | None = None, spacing: Any = None, only: Any = None,
                  sort: str | None = None, pattern: Any = None) -> dict:
     """Measure every region of a picture or a volume: one row per region, one column per item, from area to texture.
 
@@ -1063,7 +1063,7 @@ def _have(labels) -> str:
     return "none" if not len(labels) else "%d regions, %d to %d" % (len(labels), labels.min(), labels.max())
 
 
-def object_select(regions: Any, where: Any, image: Any = None, features: Any = None, spacing: Any = None, only: Any = None,
+def object_select(regions: Any, where: str | dict, image: Any = None, features: str | list[str] | None = None, spacing: Any = None, only: Any = None,
                   sort: str | None = None, pattern: Any = None, renumber: bool = False, reasons: int = 100) -> dict:
     """Keep the regions that satisfy a condition on any of their features, such as ``"area > 200 and circularity > 0.8"``.
 
@@ -1234,7 +1234,7 @@ def object_items(group: str | None = None, lang: str = "en", ndim: int | None = 
             "halcon": [i.halcon for i in row], "definition": [item_text(n, lang) for n in names]}
 
 
-def object_suggest(regions: Any, good: Any, bad: Any, image: Any = None, features: Any = None, spacing: Any = None,
+def object_suggest(regions: Any, good: Any, bad: Any, image: Any = None, features: str | list[str] | None = None, spacing: Any = None,
                    terms: int = 3) -> dict:
     """Propose a condition for :func:`object_select` that keeps the good samples and drops the bad ones.
 

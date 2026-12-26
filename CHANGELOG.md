@@ -23,6 +23,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - A million regions of one pixel: the basic items in about 0.3 s, a choice by area and place in 0.6 s, with no more than ten times the memory of
   the label image.
 - New command `fullseye objects labels.png --where "area > 200" --at x,y --area x,y,w,h --sort=-area --table t.csv --out kept.png`.
+- Over MCP `object_select` takes the condition as text; it is limited to 400 characters of a fixed set and must parse before the op starts. The
+  picture for the grey, colour and texture items cannot be passed there yet.
 - `polygon_select_in` looks at the boxes of the polygons first: 10,000 polygons in 0.05 s instead of about 1 s. Same answers.
 - Descriptions only: `line_orientation` returns -pi to pi, from the first point to the second (it said half of that), `blob_features` and
   `vol_region_props` say what their numbers are worth for one or two pixels, `select_shape` and `blob_select` name `object_select` for several
