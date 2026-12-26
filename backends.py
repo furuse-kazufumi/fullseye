@@ -19,7 +19,7 @@ import os
 
 import numpy as np
 
-from backend_safe import _reflect_padded, signed01
+from backend_safe import _reflect_padded, _zero_if_plain, signed01
 from lazy_optional import lazy_module, module_available
 
 # The generator reads this declaration without importing optional packages.
@@ -947,10 +947,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             # blobness sensitivity beta (b=0.5 -> 0.5 = the skimage default, so
             # the (0.5, 0.5) default output is unchanged).
             ("sk_frangi", "texture", "lines_gauss", IMAGE, IMAGE,
-             lambda v, a, b: norm(filters.frangi(v, sigmas=range(1, 2 + int(round(a * 4))),
-                                                 beta=0.15 + 0.7 * b))),
+             lambda v, a, b: norm(_zero_if_plain(lambda u: filters.frangi(
+                 u, sigmas=range(1, 2 + int(round(a * 4))), beta=0.15 + 0.7 * b), v))),
             ("sk_meijering", "texture", "lines_gauss", IMAGE, IMAGE,
-             lambda v, a, b: norm(filters.meijering(v, sigmas=range(1, 4)))),
+             lambda v, a, b: norm(_zero_if_plain(lambda u: filters.meijering(u, sigmas=range(1, 4)), v))),
             ("sk_hessian", "texture", "lines_gauss", IMAGE, IMAGE,
              lambda v, a, b: norm(_hessian_response(v))),
             ("sk_dog", "edges", "diff_of_gauss", IMAGE, IMAGE,

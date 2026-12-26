@@ -21,7 +21,7 @@ from lazy_optional import lazy_module, module_available
 # 2 つの optional 実装族を、この backend の契約として明示する。
 OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
 
-from backend_safe import _reflect_padded, signed01
+from backend_safe import _reflect_padded, _zero_if_plain, signed01
 from lazy_scipy import ndimage
 
 
@@ -316,7 +316,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("xsk_blob_doh", "features", "", IMAGE, FEATURE, _blob("doh")),
             ("xsk_orb_count", "features", "", IMAGE, FEATURE, _orb_count),
             ("xsk_meijering", "texture", "", IMAGE, IMAGE,
-             lambda v, a, b: _norm(filters.meijering(np.clip(v, 0, 1), sigmas=range(1, 4)))),
+             lambda v, a, b: _norm(_zero_if_plain(lambda u: filters.meijering(u, sigmas=range(1, 4)), np.clip(v, 0, 1)))),
             ("xsk_sato", "texture", "", IMAGE, IMAGE,
              lambda v, a, b: _norm(filters.sato(np.clip(v, 0, 1), sigmas=range(1, 4)))),
         ]

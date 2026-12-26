@@ -455,6 +455,21 @@ def _reflect_padded(fn, x, sigma=1.0, extra=3):
     return np.asarray(out)[crop]
 
 
+#: [0,1] の画像で「平ら」とみなす幅。16-bit の 1 階調 (1.5e-5) より 4 桁小さく、丸め (1e-16) より 7 桁大きい。
+PLAIN_RANGE = 1e-9
+
+
+def _zero_if_plain(fn, x):
+    """平らな画像には 0 を返し、それ以外は ``fn(x)``。
+
+    skimage の frangi / meijering は応答を内部で最大値で割るので、丸めだけの画像でも応答が 1 に
+    なる。出力を見ても区別できないため、入力の幅で判定する。"""
+    x = np.asarray(x, np.float64)
+    if x.size and float(np.ptp(x)) <= PLAIN_RANGE:
+        return np.zeros_like(x)
+    return fn(x)
+
+
 def signed01(x):
     """Map a SIGNED filter response to [0,1] with the zero-crossing at 0.5.
 

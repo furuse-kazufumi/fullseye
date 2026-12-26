@@ -35,7 +35,7 @@ import numpy as np
 
 from fslib import FsValueError
 
-from backend_safe import gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
+from backend_safe import PLAIN_RANGE, gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
 from lazy_scipy import ndimage
 import gausskern
 from lazy_optional import lazy_module, module_available
@@ -452,7 +452,7 @@ def _sh_lut(p):
             return np.interp(x.ravel(), (edges[:-1] + edges[1:]) / 2, cdf).reshape(x.shape)
         if kind == "rescale":
             lo, hi = float(x.min()), float(x.max())
-            return (x - lo) / (hi - lo) if hi > lo else x
+            return (x - lo) / (hi - lo) if hi - lo > PLAIN_RANGE else x
         if kind == "illuminate":
             sm = ndimage.gaussian_filter(x, 3 + 12 * a)
             return np.clip(x + (0.3 + 0.7 * b) * (x - sm), 0, 1)

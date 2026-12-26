@@ -34,6 +34,7 @@ from native_filters import _try_native_filter
 import splinecoef
 
 from fslib import FsValueError
+from backend_safe import PLAIN_RANGE
 
 IMAGE, REGION, FEATURE, ANY = "image", "region", "feature", "any"
 CONTOUR, MATCH = "contour", "match"   # XLD subpixel contours / template-match result
@@ -781,6 +782,16 @@ def _structure_tensor(x, sigma, rho):
 _ST_FLOOR = 1e-6
 
 
+def _st_floor(x, tr):
+    """跡がこれ以下なら向き無し。画像内の最大に対する下限と、画像の明るさに対する丸めの下限の大きいほう。
+
+    画像全体が一様だと最大の跡も丸め屑なので、画像内の相対だけでは屑が残る。勾配の 2 乗なので
+    ``PLAIN_RANGE`` も 2 乗。明るさに比例するので、画像を定数倍しても判定は変わらない。"""
+    scale = float(np.max(tr)) if tr.size else 0.0
+    dust = (PLAIN_RANGE * float(np.max(np.abs(x)))) ** 2 if x.size else 0.0
+    return max(np.finfo(np.float64).tiny, _ST_FLOOR * scale, dust)
+
+
 def _st_orientation(v, a, b):
     """局所の**縞の走る向き**(構造テンソルの主軸)を ``[0,1]`` に写して返す。
 
@@ -810,8 +821,7 @@ HALCON に対応する単体 op は無い。"""
     d = jxx - jyy
     mag = np.sqrt(d * d + 4.0 * jxy * jxy)          # lambda1 - lambda2
     tr = jxx + jyy                                   # lambda1 + lambda2
-    scale = float(np.max(tr)) if tr.size else 0.0
-    weak = mag <= max(np.finfo(np.float64).tiny, _ST_FLOOR * scale)
+    weak = mag <= _st_floor(x, tr)
     th = 0.5 * np.arctan2(2.0 * jxy, d)              # 勾配の主軸 (-pi/2, pi/2]
     th = th + 0.5 * np.pi                            # 縞の向き = 勾配に直交
     return np.where(weak, 0.5, (th / np.pi) % 1.0)
@@ -843,8 +853,7 @@ def _st_coherence(v, a, b):
     d = jxx - jyy
     mag = np.sqrt(d * d + 4.0 * jxy * jxy)
     tr = jxx + jyy
-    scale = float(np.max(tr)) if tr.size else 0.0
-    floor = max(np.finfo(np.float64).tiny, _ST_FLOOR * scale)
+    floor = _st_floor(x, tr)
     return np.where(tr <= floor, 0.0, mag / np.maximum(tr, floor))
 
 

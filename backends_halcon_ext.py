@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import PLAIN_RANGE
 from lazy_scipy import ndimage
 
 
@@ -25,7 +26,9 @@ def _grid(shape):
 def _norm01(v):
     v = np.asarray(v, dtype=np.float64)
     lo, hi = float(v.min()), float(v.max())
-    return (v - lo) / (hi - lo) if hi > lo else np.zeros_like(v)
+    # 幅が丸め誤差しか無い応答は平ら。引き伸ばすと雑音が全振幅の模様になる
+    plain = hi - lo <= PLAIN_RANGE * max(1.0, abs(lo), abs(hi))
+    return np.zeros_like(v) if plain else (v - lo) / (hi - lo)
 
 
 # ── Regions 生成(fn(v,a,b) -> 二値 region。v.shape を画布に、a/b を幾何パラメータに)──── #
