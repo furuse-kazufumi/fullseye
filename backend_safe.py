@@ -656,6 +656,9 @@ def sanitize(out, v, out_sort=None):
     additionally forced onto the {0,1} contract by `region01`.
     """
     out = _finite(out, v, out_sort)
+    # float32 で計算するライブラリ(SimpleITK / cv2)の画像を、約束の float64 に揃える(値は変わらない)。
+    if out_sort in ("image", "region") and isinstance(out, np.ndarray) and out.dtype == np.float32:
+        out = out.astype(np.float64)
     return region01(out) if out_sort == "region" else out
 
 
