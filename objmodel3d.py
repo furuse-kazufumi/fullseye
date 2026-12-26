@@ -278,19 +278,85 @@ def simplify_object_model_3d(points, voxel=0.05):
     return out
 
 
-def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
-    """平面 (a,b,c,d) より上の点群体積を凸包で近似(volume_object_model_3d_relative_to_plane)。"""
+def _hull_volume(p) -> float:
+    """凸包の体積。4 点未満・平らな点群は 0。"""
     from scipy.spatial import ConvexHull
-    p = _pts(points)
-    a, b, c, d = plane; nrm = np.array([a, b, c], float)
-    signed = (p @ nrm + d) / _plane_normal_norm(nrm, "volume_object_model_3d_relative_to_plane")
-    above = p[signed > 0]
-    if len(above) < 4:
+    if len(p) < 4:
         return 0.0
     try:
-        return float(ConvexHull(above).volume)
+        return float(ConvexHull(p).volume)
     except Exception:
         return 0.0
+
+
+def _cut_hull_volume(p, signed) -> float:
+    """点群全体の凸包を平面(``signed`` = 0)で切った、上側の体積。"""
+    from scipy.spatial import ConvexHull
+    try:
+        s = ConvexHull(p).simplices
+    except Exception:
+        return 0.0
+    e = np.vstack([s[:, [0, 1]], s[:, [1, 2]], s[:, [2, 0]]])
+    e = np.vstack([e, e[:, ::-1]])
+    e = e[(signed[e[:, 0]] > 0) & (signed[e[:, 1]] < 0)]      # 平面をまたぐ辺(上の端が先)
+    a, b = signed[e[:, 0], None], signed[e[:, 1], None]
+    cut = p[e[:, 0]] + (p[e[:, 1]] - p[e[:, 0]]) * (a / (a - b))
+    return _hull_volume(np.vstack([p[signed >= 0], cut]))
+
+
+def _all_on_outline(q, nrm, tol) -> bool:
+    """平面内の点 ``q`` がすべて自分たちの凸な輪郭の上にある(内側に点が無い)か。"""
+    from scipy.spatial import ConvexHull
+    q = (q - q.mean(0)) @ np.linalg.svd(nrm[None])[2][1:].T
+    try:
+        edges = ConvexHull(q).equations
+    except Exception:
+        return True
+    d = np.full(len(q), -np.inf)
+    for e in edges:                                           # 辺ごと: 大きな地面でもメモリを使わない
+        np.maximum(d, q @ e[:2] + e[2], out=d)
+    return bool(d.min() >= -max(4 * tol, 1e-9 * float(np.ptp(q))))
+
+
+def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
+    """平面 (a,b,c,d) より上の点群体積を凸包で近似(volume_object_model_3d_relative_to_plane)。
+
+    平面の上と**平面に載った点**(入力の型の丸め誤差の範囲を含む)の凸包の体積。平面に載った点が物体の真下より
+    大きく広がり、その輪郭の内側にも点があるとき(周りの地面の点など)は、それを除いた値を返し ``UserWarning``
+    を出す。輪郭の角だけなら(角錐台の頂点など)物体の底面として数える。平面の下にも点がある場合、
+    平面と最も低い上側の点の間は含まれない。物体全体の凸包を平面で切った体積と 1 % を超えて違うときは、
+    両方の値を ``UserWarning`` で知らせる(返り値は上側の点の凸包のまま)。
+    """
+    p = _pts(points)
+    a, b, c, d = plane; nrm = np.array([a, b, c], float)
+    n = _plane_normal_norm(nrm, "volume_object_model_3d_relative_to_plane")
+    signed = (p @ nrm + d) / n
+    # 平面に載った点の符号は丸めで決まるので、座標の大きさに対する相対量で 0 とみなす
+    # float32 の点群は座標そのものが 6e-8 で丸められている
+    dt = np.asarray(points).dtype
+    rel = max(1e-12, 4 * float(np.finfo(dt).eps)) if dt.kind == "f" else 1e-12
+    tol = rel * max(float(np.abs(p).max(initial=0.0)), abs(float(d)) / n)
+    signed = np.where(np.abs(signed) <= tol, 0.0, signed)
+    import warnings
+    up = signed > 0
+    volume = _hull_volume(p[signed >= 0])
+    if up.any() and (signed == 0).any():
+        # 平面に載った点が物体の底面か、周りの地面かは点だけでは決まらない: 真下の柱より大きく
+        # はみ出すときは地面の疑いがあるので数えず、両方の値を知らせる
+        column = _hull_volume(np.vstack([p[up], p[up] - signed[up, None] * nrm / n]))
+        if volume > 1.5 * column and not _all_on_outline(p[signed == 0], nrm / n, tol):
+            above = _hull_volume(p[up])
+            warnings.warn("volume_object_model_3d_relative_to_plane: points in the plane reach far beyond "
+                          "the points above it (ground around the object?). Returned: volume without them "
+                          "= %g; with them it is %g." % (above, volume), UserWarning, stacklevel=2)
+            volume = above
+    if up.any() and (signed < 0).any():
+        cut = _cut_hull_volume(p, signed)
+        if abs(cut - volume) > 0.01 * cut:
+            warnings.warn("volume_object_model_3d_relative_to_plane: the cloud crosses the plane. "
+                          "Returned: hull of the points above it = %g. The convex body of all points, "
+                          "cut at the plane, has %g." % (volume, cut), UserWarning, stacklevel=2)
+    return volume
 
 
 def segment_object_model_3d(points, max_distance=0.1):

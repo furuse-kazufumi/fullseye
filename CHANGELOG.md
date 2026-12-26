@@ -48,6 +48,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `vector_to_rel_pose` and `match_rel_pose_ransac`: two images allow four camera poses, and the first was returned without a check. The one with the points in front of both cameras is returned now. Points without a baseline are refused.
 - `reconst3d_from_fundamental_matrix`: same fault, the points often came out behind the camera or mirrored. The text says that lengths are in units of the camera distance.
 - `refine_surface_model_pose` with a start pose returned only the small correction, not the pose. The start pose is included now, and `init_t` may be given alone.
+- `volume_object_model_3d_relative_to_plane`: points in the plane count, so a box that stands on the plane has its volume. Ground around the object is left out with a warning. A cloud that crosses the plane gives a warning with the volume cut at the plane; the returned number is still the hull of the points above.
 
 ### Defaults that changed since 1.3.4
 
@@ -91,6 +92,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `vector_to_rel_pose`, right poses of 1400 simulated camera pairs | 303 | 1383 |
 | `reconst3d_from_fundamental_matrix`, right results of 1500 simulated pairs | 392 | 1485 |
 | `refine_surface_model_pose(model, scene, R, t)` with the exact start pose | identity and 0 | `R` and `t` |
+| `volume_object_model_3d_relative_to_plane`, a box given by its corners standing on the plane | 0 | its volume |
 
 ## 1.3.4 — 2026-12-26
 
