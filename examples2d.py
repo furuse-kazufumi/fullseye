@@ -1031,6 +1031,14 @@ EXAMPLES = [
      "summary": "硬貨の写真の輪郭を threshold_sub_pix で取り、contour_select に \"closed and area > 500 and circularity > 0.8\" と渡して "
                 "硬貨だけを残す(落ちた輪郭には理由が付く)。描いた板の輪郭の辺を線分にし、line_select で水平な長い辺を、"
                 "line_parallel_pairs と select_rows で幅 40 px の平行な組を選び、寸法を真値と比べる。"},
+    {"id": "camera_click_to_grasp", "task": "geometry", "data": "synthetic",
+     "name": "画像の部品をクリックして、立体の位置と向きを出す",
+     "summary": "ゆがみのある深度カメラの画像を作り、1 画素から部品の番号を読む。view_region_to_points で上の面の"
+                "位置と向きを出し、view_points_to_pixels で画像へ写し直して確かめる。view_ray_hits で奥の部品も選ぶ。"},
+    {"id": "find_pose_partial_view", "task": "geometry", "data": "synthetic",
+     "name": "片側しか見えない部品の位置と向きを点群から探す",
+     "summary": "ピン付きの板を、箱と床と隠す板のある点群から find_surface_pose で探す。カメラの位置を viewpoint で渡し、"
+                "真値と比べる。板の無い場面では found が False になる。"},
     {"id": "group_parts", "task": "analysis", "data": "synthetic",
      "name": "部品を形と色で自動で組に分け、組ごとに色を塗る(種類の数は教えない)",
      "summary": "描いた 54 個の部品(座金・鋼のピン・真鍮のピン・ナットと、はぐれ 1 個)を blob_features で測り、group_density で "

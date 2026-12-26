@@ -1347,6 +1347,21 @@ def _knob_builders():
     def select_gaussians(pool, rng):
         return [gaussians(pool, rng)[0][0], "gap > 1 and slope_deg < 60 and neighbors > 2"], {"radius": 0.2}
 
+    def noisy_camera(pool, rng):                   # clicks about 2 px beside, so that tol_px decides
+        import chain_fuzz
+        import opscamview
+        a, kw = chain_fuzz._CAMVIEW_ENTRIES["camera_convention_find"](pool, rng)
+        assert "camera_convention_find" in opscamview.NAMES
+        return [*a[:3], np.asarray(a[3]) + [2.0, 0.0]], dict(kw)
+
+    def lit_view(pool, rng):                       # without light the ambient share has nothing to do
+        import chain_fuzz
+        a, kw = chain_fuzz._CAMVIEW_ENTRIES["view_render"](pool, rng)
+        return list(a), {**kw, "light": (0.3, 0.4, 1.0)}
+
+    def round_shape(pool, rng):                    # n is the number of parts of a circle; a box has none
+        return [{"cylinder": {"center": (0, 0, 0), "axis": (0, 0, 1), "radius": 1.0, "height": 2.0}}], {}
+
     def parts_table(pool, rng, n=60):
         # 2026-12-27: three kinds of parts with an angle, so that scale, weights, periods and seed all have something to do
         kind = np.arange(n) % 3
@@ -1406,7 +1421,8 @@ def _knob_builders():
             "line_select": select_segments, "line_parallel_pairs": segments, "select_rows": feature_table,
             "group_kmeans": grouped(k=5), "group_mixture": crowded, "group_count": grouped(),
             "group_density": grouped(radius=0.15, min_rows=4), "group_assign": assigned, "group_labelimage": painted,
-            "group_pixels": shades,
+            "group_pixels": shades, "camera_convention_find": noisy_camera, "view_render": lit_view,
+            "mesh_from_shape": round_shape,
             "fit_circle_xld": xld_circles, "find_surface_pose": bracket_scene}
 
 

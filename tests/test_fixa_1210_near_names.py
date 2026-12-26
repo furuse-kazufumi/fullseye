@@ -43,6 +43,17 @@ _OP_FIND_129_TOP3.update({
     # 1.3.6: contour_select has the same score as the two behind it, "select" being less rare now
     "select_contours_xld": ["select_contours_xld", "contour_select", "hx_select_xld_point"],
     "hx_gen_parallel_contour": ["hx_gen_parallel_contour", "gen_contour_region_xld", "gen_region_contour_xld"],
+    # 1.3.6: 67 new ops share the words find, region, point, select, image, contour, so each of these words counts a little
+    # less; the exact name is still first, and neighbours a point or two apart changed places.
+    # 1.3.6: 新しい 67 本が find・region・point などの語を使い、その語の重みが少し下がった。先頭は同じで、1〜2 点差の隣が入れ替わった。
+    "scale_select_std": ["scale_select_std", "select_shape_std", "local_std"],
+    "sk_find_contours": ["sk_find_contours", "sk_find_boundaries", "camera_convention_find"],
+    "sk_find_boundaries": ["sk_find_boundaries", "sk_find_contours", "camera_convention_find"],
+    "gauss_image": ["gauss_image", "gauss_filter", "crlb_gaussian"],
+    "points_harris_binomial": ["points_harris_binomial", "binomial_filter", "cv_corner_harris"],
+    "closest_point_transform": ["closest_point_transform", "dual_quat_trans_point_3d", "close_contours_xld"],
+    "zoom_region": ["zoom_region", "zoom_inset", "zoom_image_factor"],
+    "it_region_to_bin": ["it_region_to_bin", "bin_threshold", "plane_polygon_to_region"],
 })
 
 # Missing optional families may be filtered only when their backend is unavailable.

@@ -601,6 +601,8 @@ _TEXT_PARAM_KINDS = {
     ("gs_features", "names"): "text_or_list",
     **{(op, "names"): "text_or_list" for op in ("group_kmeans", "group_density", "group_mixture", "group_count")},
     ("object_select", "where"): "text",
+    ("camera_model", "unit"): "text",
+    ("view_render", "light"): "text_or_list",
     **{("lens_file_drawing", name): "text" for name in ("source", "title", "path")},
 }
 

@@ -35,6 +35,23 @@ _NEW_IN_1_3_5 = frozenset((
 ))
 
 
+_NEW_IN_1_3_6 = frozenset((
+    "camera_convention_find", "camera_conventions", "camera_model", "camera_pose_convert", "cloud_features",
+    "cloud_groups", "cloud_make", "cloud_merge", "cloud_points", "cloud_read", "cloud_remove_outliers",
+    "cloud_select", "cloud_select_groups", "cloud_select_in", "cloud_select_near", "cloud_take", "cloud_write",
+    "contour_features", "contour_select", "group_assign", "group_count", "group_density", "group_kmeans",
+    "group_label_convert", "group_labelimage", "group_mixture", "group_pixels", "gs_features", "gs_read",
+    "gs_remove_floaters", "gs_select", "gs_take", "gs_to_cloud", "gs_write", "line_features", "line_parallel_pairs",
+    "line_select", "mesh_cut_by_plane", "mesh_extrude_polygon", "mesh_from_shape", "mesh_revolve_polygon",
+    "mesh_shadow_region", "object_items", "object_select", "object_suggest", "object_table", "plane_frame",
+    "plane_points_to_polygon", "plane_points_to_xy", "plane_polygon_to_points", "plane_polygon_to_region",
+    "plane_region_to_polygon", "plane_xy_to_points", "select_rows", "view_box_to_floor", "view_carry_to_faces",
+    "view_carry_to_image", "view_carry_to_points", "view_pixels_to_points", "view_pixels_to_rays",
+    "view_point_uncertainty", "view_points_to_pixels", "view_ray_hits", "view_region_to_points", "view_render",
+    "view_visible_points", "view_visible_share",
+))
+
+
 def _requires_fingerprint(rows):
     payload = "\n".join(
         "%s\t%s" % (row["name"], json.dumps(row.get("requires", []), separators=(",", ":")))
@@ -86,13 +103,19 @@ def test_lazy_import_preserves_all_operator_requires():
     _assert_missing_ops_need_an_unavailable_backend(missing)
     if not missing:
         # Retain the measured full-install pins. 完全環境では従来の固定値も守る。
-        assert len(rows) == 3871
+        assert len(rows) == 3938
         assert sum(bool(row.get("requires")) for row in rows) == 469
         assert _requires_fingerprint(rows) == (
+            "7484c9a44e8e4310b781063a4b759770707269323f03fefe04a42abf72e65de1"
+        )
+        # The operators of 1.3.5 without the 67 of 1.3.6: still what was measured then. 1.3.5 までの分は前の値のまま。
+        before = [row for row in rows if row["name"] not in _NEW_IN_1_3_6]
+        assert len(before) == 3871
+        assert _requires_fingerprint(before) == (
             "8c6ce7739c050f86365b034309174680ae5925b6559dcecb1bf891db1bdac791"
         )
         # The operators of 1.3.4 without the 15 of 1.3.5: still what was measured then. 1.3.4 までの分は前の値のまま。
-        before = [row for row in rows if row["name"] not in _NEW_IN_1_3_5]
+        before = [row for row in rows if row["name"] not in _NEW_IN_1_3_5 | _NEW_IN_1_3_6]
         assert len(before) == 3856
         assert _requires_fingerprint(before) == (
             "a0789b57734e9ec20d7cdca2f71f07bff1c16efe4abf0b3b3eb3b717f68d3f92"
