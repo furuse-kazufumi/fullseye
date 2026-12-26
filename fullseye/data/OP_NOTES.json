@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 3856,
- "n_notes": 3862,
+ "n_ops": 3863,
+ "n_notes": 3869,
  "notes": {
   "vol_dilate": [
    {
@@ -40882,6 +40882,76 @@
     "in": "image2d × pairs × pairs",
     "out": "image2d",
     "path": "docs/ops/shape2d/morph/warp_tps_image.md"
+   }
+  ],
+  "annotate_shapes": [
+   {
+    "op": "annotate_shapes",
+    "dim": "shape2d",
+    "category": "recognition",
+    "in": "image2d × shapetable",
+    "out": "rgbimage",
+    "path": "docs/ops/shape2d/recognition/annotate_shapes.md"
+   }
+  ],
+  "annotate_shapes_layout": [
+   {
+    "op": "annotate_shapes_layout",
+    "dim": "shape2d",
+    "category": "recognition",
+    "in": "shapetable",
+    "out": "table",
+    "path": "docs/ops/shape2d/recognition/annotate_shapes_layout.md"
+   }
+  ],
+  "detect_shapes": [
+   {
+    "op": "detect_shapes",
+    "dim": "shape2d",
+    "category": "recognition",
+    "in": "image2d",
+    "out": "shapetable",
+    "path": "docs/ops/shape2d/recognition/detect_shapes.md"
+   }
+  ],
+  "shapes_drawing": [
+   {
+    "op": "shapes_drawing",
+    "dim": "shape2d",
+    "category": "recognition",
+    "in": "shapetable",
+    "out": "table",
+    "path": "docs/ops/shape2d/recognition/shapes_drawing.md"
+   }
+  ],
+  "shapes_image": [
+   {
+    "op": "shapes_image",
+    "dim": "shape2d",
+    "category": "recognition",
+    "in": "shapetable",
+    "out": "image2d",
+    "path": "docs/ops/shape2d/recognition/shapes_image.md"
+   }
+  ],
+  "shapes_relations": [
+   {
+    "op": "shapes_relations",
+    "dim": "shape2d",
+    "category": "recognition",
+    "in": "shapetable",
+    "out": "shapetable",
+    "path": "docs/ops/shape2d/recognition/shapes_relations.md"
+   }
+  ],
+  "shapes_text": [
+   {
+    "op": "shapes_text",
+    "dim": "shape2d",
+    "category": "recognition",
+    "in": "shapetable",
+    "out": "text",
+    "path": "docs/ops/shape2d/recognition/shapes_text.md"
    }
   ],
   "signed_surface_distance": [

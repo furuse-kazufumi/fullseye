@@ -115,7 +115,7 @@ lang: zh-CN
 | `validated-public-real-data` | 使用公开实测数据的示例在检查中实际运行 | 10 |
 | `validated-hardware` | 已在实机上验证(仅在接受外部报告时) | 0 |
 
-509 个示例中,检查实际运行的有 504 个。
+511 个示例中,检查实际运行的有 506 个。
 
 ### 各版本的算子数
 
@@ -562,11 +562,11 @@ lang: zh-CN
 
 ## 查找算子
 
-共有 **3,862 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
+共有 **3,869 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
 
-**实测覆盖**: 演化算子 947/947、类型化台账 2892/2892、单行门面 `fullseye.<名称>` 775/1634 —— **门面侧仅覆盖一半**。
+**实测覆盖**: 演化算子 947/947、类型化台账 2899/2899、单行门面 `fullseye.<名称>` 775/1637 —— **门面侧仅覆盖一半**。
 
-**内容实测**: 3862 篇中，附有可运行示例的 **3823** 篇(39 篇没有)，用法说明 120 字以上的 **3670** 篇(192 篇仅一行)。结构(调用形式、类型、可衔接算子)3862 篇全有。
+**内容实测**: 3869 篇中，附有可运行示例的 **3829** 篇(40 篇没有)，用法说明 120 字以上的 **3677** 篇(192 篇仅一行)。结构(调用形式、类型、可衔接算子)3869 篇全有。
 
 | 维度 | 算子数 | 入口 |
 |---|---:|---|
@@ -592,6 +592,7 @@ lang: zh-CN
 | `fileio` | 28 | [INDEX](ops/fileio/INDEX.md) |
 | `acoustics` | 27 | [INDEX](ops/acoustics/INDEX.md) · [guide](ops/acoustics/guides/acoustic_condition_monitoring.md) |
 | `dem` | 25 | [INDEX](ops/dem/INDEX.md) · [guide](ops/dem/guides/dem_terrain_analysis.md) |
+| `shape2d` | 24 | [INDEX](ops/shape2d/INDEX.md) · [guide](ops/shape2d/guides/shape_description_2d.md) |
 | `printpath` | 23 | [INDEX](ops/printpath/INDEX.md) · [guide](ops/printpath/guides/printpath.md) |
 | `flyvision` | 22 | [INDEX](ops/flyvision/INDEX.md) · [guide](ops/flyvision/guides/fly_vision.md) |
 | `graph` | 20 | [INDEX](ops/graph/INDEX.md) |
@@ -601,7 +602,6 @@ lang: zh-CN
 | `lightfield` | 17 | [INDEX](ops/lightfield/INDEX.md) · [guide](ops/lightfield/guides/lightfield_depth.md) |
 | `measure1d` | 17 | [INDEX](ops/measure1d/INDEX.md) · [guide](ops/measure1d/guides/subpixel_measuring.md) |
 | `photon` | 17 | [INDEX](ops/photon/INDEX.md) · [guide](ops/photon/guides/photon_timeresolved.md) |
-| `shape2d` | 17 | [INDEX](ops/shape2d/INDEX.md) · [guide](ops/shape2d/guides/shape_description_2d.md) |
 | `imgforensics` | 16 | [INDEX](ops/imgforensics/INDEX.md) |
 | `shapestat` | 16 | [INDEX](ops/shapestat/INDEX.md) · [guide](ops/shapestat/guides/shape_statistics.md) |
 | `videostream` | 16 | [INDEX](ops/videostream/INDEX.md) · [guide](ops/videostream/guides/video_streaming.md) |
@@ -891,7 +891,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## 文档地图 — 共 359 篇
 
-完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 3,862 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
+完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 3,869 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
 
 **Getting started**(13)
 

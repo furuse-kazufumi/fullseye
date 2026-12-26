@@ -5,14 +5,14 @@
 数え方: 入力は **全入力**(`in_sorts`)。「入口から届く」は、入口の型(台帳に `entry` がある型)と引数だけで値を作る op から始め、**全入力がそろった op** の出力を足していく不動点。「終端へ届く」は、受ける op をたどって `terminal` の型に行けること。
 
 ```
-型 104(うち any 1) / 入口として数える型 30 / 終端として数える型 13
-分類: a 5 / b 10 / c 6 / d 10 / ok 73
+型 105(うち any 1) / 入口として数える型 30 / 終端として数える型 13
+分類: a 5 / b 10 / c 6 / d 10 / ok 74
 
 全入力で数える(この表の基準):
   行き止まり 0(理由なし 0) / 入口なし 1(理由なし 0)
-  入口から届かない 0 / 終端へ届かない 0 / 細い型(産 or 受 <= 2) 50
+  入口から届かない 0 / 終端へ届かない 0 / 細い型(産 or 受 <= 2) 51
 参考: 第 1 入力だけ・image から(最初の数え方):
-  行き止まり 1 / 入口なし 0 / image から届かない 14 / 細い型 54
+  行き止まり 1 / 入口なし 0 / image から届かない 14 / 細い型 55
 ```
 
 ## 分類の意味
@@ -88,7 +88,7 @@
 | `hessian` | b | 2 | 2 |  |  | hessian_determinant(det H、-> voxel)と hessian_vesselness(Frangi 1998、-> voxel)を足した。2026-11-05: 産み手が torch の hessian3d だけで、素の pip install(torch なし)では受け手 2 本に入力が届かなかったので、numpy と scipy だけの産み手 reprconv.voxel_to_hessian(voxel -> hessian、ガウス微分の尺度 sigma、sigma=0 は hessian3d と同じ 3 タップ核)を足した。 | hessian3d の 6 成分を受ける op が 0(行き止まり)。vol_frangi / vol_hessian_blobness は体積から自分で Hessian を作るので、与えられた Hessian からは何も計算できなかった。 | match3d.hessian3d の返り(list の torch 6 本)を実測。grep 'hessian\/frangi\/vessel\/eigen' を op 名・HALCON 名で引いた(sk_hessian / xsk_hessian_eig は 2-D の image -> image)。 |
 | `histcube` | ok | 1 | 1 |  |  | none | dToF の到達時刻ヒストグラム立方体。dtof_cube_simulate が作り dtof_cube_depth が受ける(実機の入口は SPAD 装置)。 | backends_typed の TYPE_TO_SORT コメント(histcube を既定語彙から外した理由)。 |
 | `image` | ok | 460 | 571 | カメラの取り込み(acquire の normalised 画像)と画像ファイル。2-D レジストリの起点。 | 人が見る絵としての出口(Studio・図)。 | none | 2-D レジストリの (H,W) float [0,1]。台帳の image2d と同じ物(alias)。 | SORT_ALIASES(tools/gen_op_facets.py / studio_search.py / tools/gen_capabilities_index.py)で image2d -> image。 |
-| `image2d` | a | 279 | 429 | 台帳側の画像の入口(合成・ファイル)。 | 台帳側の絵の出口(図・Studio・ファイルに書き出す画像)。 | none | 2-D レジストリの image と同じ (H,W) float。名前が 2 つあるのは 2 つの登録面(レジストリと型つき台帳)の歴史で、境界ごとに alias で同一視される(TYPE_TO_SORT['image2d'] = 'image')。値の契約の差: image は [0,1]、image2d は値域を持たない(実測値の画像)ので、改名でまとめると契約が崩れる。直さない(揺れとして記録)。 | backends_typed.TYPE_TO_SORT、api._RANGE_CONTRACT_SORTS = {image, color}。 |
+| `image2d` | a | 280 | 431 | 台帳側の画像の入口(合成・ファイル)。 | 台帳側の絵の出口(図・Studio・ファイルに書き出す画像)。 | none | 2-D レジストリの image と同じ (H,W) float。名前が 2 つあるのは 2 つの登録面(レジストリと型つき台帳)の歴史で、境界ごとに alias で同一視される(TYPE_TO_SORT['image2d'] = 'image')。値の契約の差: image は [0,1]、image2d は値域を持たない(実測値の画像)ので、改名でまとめると契約が崩れる。直さない(揺れとして記録)。 | backends_typed.TYPE_TO_SORT、api._RANGE_CONTRACT_SORTS = {image, color}。 |
 | `images` | ok | 20 | 44 | 多フレームの取り込み(同じ視点の束)。 |  | none | 同じ視点の画像の束 (N,H,W)。産 19 / 受 37。 | tools/gen_op_facets.py ACQUIRABLE['images'](多フレームの取り込み)。 |
 | `indices` | ok | 10 | 4 |  |  | none | 整数の添字。labels との往復、select_points、この版で indices_to_positions が出口に加わった。 | reprconv.indices_to_labels。 |
 | `jones` | b | 2 | 2 |  |  | jones_state(azimuth_deg, ellipticity_deg, amplitude) -> jones を足した。stokes_from_jones の符号の約束に合わせ、stokes_analyze で方位角と楕円率が戻る(実測 10 度 / -15 度が 1e-15 で戻る)。 | Jones ベクトル(長さ 2 の複素 (Ex, Ey))を作れるのは jones_apply だけで、その jones_apply 自身が jones を入力に取る —— 最初の 1 本を作る op が無く、入口から届かなかった(jones_element が作るのは 2x2 の行列 = cimage で、ベクトルではない)。 | optics.jones_apply / jones_element / stokes_from_jones の docstring を読み、grep 'jones' を op 名で引いた。opsoptics のコメント『jones — 長さ 2 固定の complex 1-D』。 |
@@ -124,7 +124,7 @@
 | `rgb` | ok | 58 | 36 | 台帳の描画・合成(gfx2d)の色画像。 | 人が見る色の絵(gfx2d の合成結果・図)。 | none | (H,W,3) の色(符号化を特定しない 3 チャネル)。rgbimage と分けた理由は opsimgmetrics.NEW_SORTS(L* が 32.53 でなく 5.72 と静かに出る実測)。 | opsimgmetrics.NEW_SORTS['rgb']。 |
 | `rgba` | ok | 11 | 7 |  | 合成した絵(ストレート α)。 | none | (H,W,4) ストレート α。rgba_premul と分けた理由は opsgfx2d の docstring。 | opsgfx2d の docstring(rgba / rgba_premul を分けた理由)。 |
 | `rgba_premul` | ok | 2 | 2 |  |  | none | 乗算済み α。premultiply / unpremultiply の往復で閉じる。 | opsgfx2d の premultiply / unpremultiply / alpha_composite_premul。 |
-| `rgbimage` | ok | 42 | 40 |  | 線形 RGB の絵(断面・可視化の出口、Studio で見せる)。 | none | 線形 RGB (H,W,3)。pointmap / normalmap と同形だが意味が違うので分けた(opsspecular のコメント)。 | TYPE_TO_SORT['rgbimage']。 |
+| `rgbimage` | ok | 43 | 40 |  | 線形 RGB の絵(断面・可視化の出口、Studio で見せる)。 | none | 線形 RGB (H,W,3)。pointmap / normalmap と同形だが意味が違うので分けた(opsspecular のコメント)。 | TYPE_TO_SORT['rgbimage']。 |
 | `rgbvideo` | ok | 8 | 4 |  | 展示と Studio へ渡す色動画(opsconngraph の docstring『受ける op は無い(出口)』)。 | none | (F,H,W,3) の色動画。受ける op は無く、展示と Studio へ渡す出口。 | opsconngraph の docstring『rgbvideo』。 |
 | `rgbvolume` | ok | 3 | 2 |  |  | none | 色つき体積。断面・MPR の rgbimage が出口。 | opsvolcolor(vol_label_slice_rgb / vol_label_mpr_rgb が受ける)。 |
 | `rle_region` | ok | 5 | 7 |  |  | none | ランレングスの 3-D 領域。産 5 / 受 7。 | ops3d rle_region。 |
@@ -135,6 +135,7 @@
 | `sdf` | ok | 17 | 9 |  |  | none | 符号つき距離場の体積。産 17 / 受 9。 | TYPE_TO_SORT['sdf'] = 'volume'(TYPE_ALIAS_LEDGER に理由つき)。 |
 | `shapemodel` | ok | 1 | 5 |  |  | none | 形の PCA モデル。shapeset から作り、5 op が受ける。shapeset が入口なので届く。 | shapestats.shape_pca。 |
 | `shapeset` | d | 2 | 3 | 対応の取れた点集合の群 (K,N,3)。いまの作り手は shape_synth_family()(合成)だけで、実データは外から来る。 |  | none | 統計的形状モデルの入力。点の対応(landmark)が前提なので、ばらばらの点群から勝手には作れない。 | shapestats.shape_synth_family / generalized_procrustes の docstring。 |
+| `shapetable` | ok | 2 | 6 |  |  | none | 画像から認識した形と関係の表。shapes_image / shapes_text / annotate_shapes / annotate_shapes_layout / shapes_drawing / shapes_relations の 6 出口。 | detect_shapes(image2d)。 |
 | `shift` | ok | 2 | 1 |  |  | none | 整数の 3-D 平行移動。vector との往復。 | reprconv.shift_to_vector。 |
 | `signal` | ok | 164 | 310 | センサ・音声の時系列(ファイル・取り込み)。 |  | none | 1-D 配列(プロファイル・スペクトル・センサ系列)。産 161 / 受 306。 | ops.SIGNAL、ops1d の docstring(1-D データの源流 3 つ)。 |
 | `simmodel` | d | 2 | 5 | simcal_model() が op の鎖とノブ(単位・範囲・雑音)の宣言から作る順モデル。 |  | none | シミュレーションの模型は設計から組むものなので入口が正しい。simcal_observe(simmodel, images)で実測と結びつく。 | simcal.simcal_model の docstring。 |
@@ -144,8 +145,8 @@
 | `stokes` | ok | 3 | 2 |  |  | none | Stokes ベクトル。mueller_apply / stokes_analyze が受ける。 | opsoptics / opsspecular。 |
 | `sweep` | d | 2 | 3 | 掃引軸に沿って標本化した強度(白色干渉・クロマティック共焦点)。作り手は *_simulate の合成だけで、実機の分光器・z 走査の出力が入口。 |  | none | 掃引信号は計測器が出すもの。合成の作り手が入口として正しい。 | opsinterferometry のコメント『sweep — 掃引軸に沿って標本化した非負の 1-D 強度』。 |
 | `synapse_table` | b | 1 | 1 |  |  | synapse_table_from_table(table, pre, post, count) -> synapse_table を足した(id が 0 以上の整数であることを確かめる)。 | graph_from_synapses が受けるのに作る op が 0(入口なし)。コネクトームは CSV で来るので table から作れるのが自然。 | grep 'synapse' を op 名で引き、作り手 0。opsfileio.table_read_csv(text -> table)はある。 |
-| `table` | c | 1288 | 533 | CSV / 設定の表(table_read_csv、引数だけで作る表)。 | 報告書・測定結果の表(列名 -> 配列)。 | none | 産 1166 / 受 482。最も多い終端。dict を返す op の欄を次の op へ渡すつなぎが無かったので、この版で table_field_image2d / _signal / _matrix / _measurement を足した(vx_sobel3x3 -> vx_magnitude、swt_map -> text_candidates、flow_from_depth_motion -> ttc_from_flow、label_extent の width)。 | opsfileio table_read_csv / table_write_csv。 |
-| `text` | c | 13 | 29 | ファイルの中身(CSV・OBJ・XYZ の文字列)。 | 書き出す文字列(CSV・G-code・報告)。 | none | 文字列。読み込みの入口であり書き出しの終端。 | opsfileio(*_read_* は text を受け、table_write_csv は text を返す)。 |
+| `table` | c | 1290 | 533 | CSV / 設定の表(table_read_csv、引数だけで作る表)。 | 報告書・測定結果の表(列名 -> 配列)。 | none | 産 1166 / 受 482。最も多い終端。dict を返す op の欄を次の op へ渡すつなぎが無かったので、この版で table_field_image2d / _signal / _matrix / _measurement を足した(vx_sobel3x3 -> vx_magnitude、swt_map -> text_candidates、flow_from_depth_motion -> ttc_from_flow、label_extent の width)。 | opsfileio table_read_csv / table_write_csv。 |
+| `text` | c | 14 | 29 | ファイルの中身(CSV・OBJ・XYZ の文字列)。 | 書き出す文字列(CSV・G-code・報告)。 | none | 文字列。読み込みの入口であり書き出しの終端。 | opsfileio(*_read_* は text を受け、table_write_csv は text を返す)。 |
 | `tokens` | b | 8 | 10 | LLM の活性(Q / K / V の (T, d) 行列)。外のモデルから来る。 |  | tokens_to_matrix(-> matrix)を足した。出る側は一般の行列でよい(mat_cond などが掛かる)。逆向き matrix -> tokens は軸の順を確かめられないので足さない。 | 注意機構の演算族の値。入口は外(d)で正しいが、出口が 1 つも無かった: tokens と attnmap を受ける op は全部 tokens か attnmap を返すので、表・測定値・絵のどれにも出られなかった(終端へ届かない)。 | opsllmcore の _CATALOG 10 op の出力を全部見た。tokens を matrix と分けた理由は opsllmcore の docstring(入る側で転置が黙って通る)。 |
 | `transport_plan` | ok | 2 | 2 |  |  | none | 最適輸送の計画。apply_transport / transport_cost が受ける。 | opscolortransport。 |
 | `vector` | ok | 7 | 14 |  |  | none | 小さな実ベクトル。shift との往復ほか。 | reprconv.vector_to_shift。 |

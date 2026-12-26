@@ -1754,21 +1754,21 @@
           "b": 0.5
         }
       ],
-      "when": "Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks.",
+      "when": "Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter.",
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
         "line": 178
       },
-      "when_ja": "厚み計測 — 棒状部品の主軸に沿った太さ(px)を測り、リブ幅・溶接ビード幅の検査に使う",
+      "when_ja": "厚み計測 — 棒状部品の太さを、中に入る最大の円の直径(px)で測る。幅が奇数画素なら 1 px 大きい。1 px の差が問題にならないリブ幅・溶接ビード幅の検査に使う",
       "index_text": {
-        "ja": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. 厚み計測 — 棒状部品の主軸に沿った太さ(px)を測り、リブ幅・溶接ビード幅の検査に使う 大津の判別分析法（Otsu's method）による自動しきい値処理。HALCON の ``binary_threshold``（Segment an image using binary thresholding.）に相当。 領域の太さ [px] の近似値 ``2 × 最大内接円半径``(``distance_transform_edt`` の最大値の 2 倍)。 画像の外は背景とみなす(縁に接する領域も、画像を広げたときと同じ太さ。全面の 60x80 は 60)。",
-        "en": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. Automatic thresholding using Otsu's method. Equivalent to HALCON's ``binary_threshold`` (Segment an image using binary thresholding.). An approximation of a region's thickness in pixels, ``2 × largest inscribed radius`` (twice the maximum of ``distance_transform_edt``). Outside the image is treated as background (a region touching the border also gets the same thickness as when the image is enlarged; a full 60x80 gives 60).",
-        "zh": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. 使用大津法（Otsu's method）进行的自动阈值处理。相当于 HALCON 的 ``binary_threshold``（Segment an image using binary thresholding.）。 区域粗细 [px] 的近似值 ``2 × 最大内切圆半径``（``distance_transform_edt`` 最大值的 2 倍）。图像外视为背景（接触边缘的区域也与扩大图像时的粗细相同。全满的 60x80 为 60）。",
-        "tw": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. 使用大津法（Otsu's method）進行的自動閾值處理。相當於 HALCON 的 ``binary_threshold``（Segment an image using binary thresholding.）。 區域粗細 [px] 的近似值 ``2 × 最大內切圓半徑``（``distance_transform_edt`` 最大值的 2 倍）。影像外視為背景（接觸邊緣的區域也與擴大影像時的粗細相同。全滿的 60x80 為 60）。",
-        "ko": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. 오츠 방법(Otsu's method)에 의한 자동 임계값 처리. HALCON의 ``binary_threshold``(Segment an image using binary thresholding.)에 해당한다. 영역 두께 [px] 의 근삿값 ``2 × 최대 내접원 반지름``(``distance_transform_edt`` 최댓값의 2 배). 영상 밖은 배경으로 간주한다(가장자리에 닿는 영역도 영상을 넓혔을 때와 같은 두께. 전면인 60x80은 60).",
-        "de": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. Automatische Schwellenwertbildung mittels Otsu-Verfahren (Otsu's method). Entspricht HALCONs ``binary_threshold`` (Segment an image using binary thresholding.). Eine Näherung der Dicke einer Region in Pixeln, ``2 × größter Inkreisradius`` (das Doppelte des Maximums von ``distance_transform_edt``). Das Bildäußere gilt als Hintergrund (auch eine Region, die den Rand berührt, hat dieselbe Dicke wie bei vergrößertem Bild; ein volles 60x80 ergibt 60).",
-        "hi": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px) from the region's thickness profile along its main axis (px). Use for rib / web / weld-seam width checks. Otsu की discriminant analysis method (Otsu's method) से automatic thresholding। HALCON के ``binary_threshold`` (Segment an image using binary thresholding.) के समकक्ष है। Region की मोटाई का pixels में अनुमान, ``2 × सबसे बड़ी inscribed radius`` (``distance_transform_edt`` के अधिकतम का दोगुना)। Image के बाहर को background माना जाता है (किनारे को छूने वाले region की मोटाई भी वही होती है जो image को बड़ा करने पर होती; पूरा भरा 60x80 का मान 60 है)।"
+        "ja": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. 厚み計測 — 棒状部品の太さを、中に入る最大の円の直径(px)で測る。幅が奇数画素なら 1 px 大きい。1 px の差が問題にならないリブ幅・溶接ビード幅の検査に使う 大津の判別分析法（Otsu's method）による自動しきい値処理。HALCON の ``binary_threshold``（Segment an image using binary thresholding.）に相当。 領域の太さ [px] の近似値 ``2 × 最大内接円半径``(``distance_transform_edt`` の最大値の 2 倍)。 画像の外は背景とみなす(縁に接する領域も、画像を広げたときと同じ太さ。全面の 60x80 は 60)。 幅が奇数画素の領域では 1 画素大きい(幅 3 で 4、幅 10 で 10)。",
+        "en": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. Automatic thresholding using Otsu's method. Equivalent to HALCON's ``binary_threshold`` (Segment an image using binary thresholding.). An approximation of a region's thickness in pixels, ``2 × largest inscribed radius`` (twice the maximum of ``distance_transform_edt``). Outside the image is treated as background (a region touching the border also gets the same thickness as when the image is enlarged; a full 60x80 gives 60). When the width is an odd number of pixels the result is 1 pixel too large (width 3 gives 4, width 10 gives 10).",
+        "zh": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. 使用大津法（Otsu's method）进行的自动阈值处理。相当于 HALCON 的 ``binary_threshold``（Segment an image using binary thresholding.）。 区域粗细 [px] 的近似值 ``2 × 最大内切圆半径``（``distance_transform_edt`` 最大值的 2 倍）。图像外视为背景（接触边缘的区域也与扩大图像时的粗细相同。全满的 60x80 为 60）。 当宽度为奇数像素时，结果会大 1 像素（宽 3 得 4，宽 10 得 10）。",
+        "tw": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. 使用大津法（Otsu's method）進行的自動閾值處理。相當於 HALCON 的 ``binary_threshold``（Segment an image using binary thresholding.）。 區域粗細 [px] 的近似值 ``2 × 最大內切圓半徑``（``distance_transform_edt`` 最大值的 2 倍）。影像外視為背景（接觸邊緣的區域也與擴大影像時的粗細相同。全滿的 60x80 為 60）。 當寬度為奇數像素時，結果會大 1 像素（寬 3 得 4，寬 10 得 10）。",
+        "ko": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. 오츠 방법(Otsu's method)에 의한 자동 임계값 처리. HALCON의 ``binary_threshold``(Segment an image using binary thresholding.)에 해당한다. 영역 두께 [px] 의 근삿값 ``2 × 최대 내접원 반지름``(``distance_transform_edt`` 최댓값의 2 배). 영상 밖은 배경으로 간주한다(가장자리에 닿는 영역도 영상을 넓혔을 때와 같은 두께. 전면인 60x80은 60). 폭이 홀수 픽셀이면 결과가 1픽셀 크다(폭 3은 4, 폭 10은 10).",
+        "de": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. Automatische Schwellenwertbildung mittels Otsu-Verfahren (Otsu's method). Entspricht HALCONs ``binary_threshold`` (Segment an image using binary thresholding.). Eine Näherung der Dicke einer Region in Pixeln, ``2 × größter Inkreisradius`` (das Doppelte des Maximums von ``distance_transform_edt``). Das Bildäußere gilt als Hintergrund (auch eine Region, die den Rand berührt, hat dieselbe Dicke wie bei vergrößertem Bild; ein volles 60x80 ergibt 60). Bei einer Breite mit ungerader Pixelzahl ist das Ergebnis 1 Pixel zu groß (Breite 3 ergibt 4, Breite 10 ergibt 10).",
+        "hi": "Measure — wall thickness of a bar-shaped part measure measurement 2d Regions Thickness of a rotated bar (width 10 / 14 px): twice the radius of the largest circle that fits inside, one number for the whole region (px; 1 px too large when the width is an odd number of pixels). Use for rib / web / weld-seam checks where 1 px does not matter. Otsu की discriminant analysis method (Otsu's method) से automatic thresholding। HALCON के ``binary_threshold`` (Segment an image using binary thresholding.) के समकक्ष है। Region की मोटाई का pixels में अनुमान, ``2 × सबसे बड़ी inscribed radius`` (``distance_transform_edt`` के अधिकतम का दोगुना)। Image के बाहर को background माना जाता है (किनारे को छूने वाले region की मोटाई भी वही होती है जो image को बड़ा करने पर होती; पूरा भरा 60x80 का मान 60 है)। जब चौड़ाई pixels की विषम संख्या हो तो परिणाम 1 pixel ज़्यादा आता है (चौड़ाई 3 पर 4, चौड़ाई 10 पर 10)।"
       }
     },
     {
@@ -1811,7 +1811,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 184
+        "line": 185
       },
       "when_ja": "形状検査 — 星形ブラケット・コネクタの腕の本数を細線化の端点数で数える",
       "index_text": {
@@ -1854,7 +1854,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 194
+        "line": 195
       },
       "when_ja": "前処理 — 二値画像の小さなゴミ・ほこりを除去してから、本物の部品だけを数える",
       "index_text": {
@@ -1897,7 +1897,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 201
+        "line": 202
       },
       "when_ja": "欠陥検査 — 明るい表面の黒い凹み・ピンホールをブラックトップハットで抽出し個数を数える",
       "index_text": {
@@ -1940,7 +1940,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 208
+        "line": 209
       },
       "when_ja": "欠陥検査 — 周辺減光のある背景から明るい粒子・はんだボールをトップハットで抽出し数える",
       "index_text": {
@@ -1978,7 +1978,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 218
+        "line": 219
       },
       "when_ja": "ブロブ計数 — LoG のスケール空間で明るい丸い点・細胞・ペレットを二値化なしで数える",
       "index_text": {
@@ -2016,7 +2016,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 224
+        "line": 225
       },
       "when_ja": "円検出 — ハフ変換で円形の穴を検出し、その個数を数える",
       "index_text": {
@@ -2054,7 +2054,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 231
+        "line": 232
       },
       "when_ja": "コーナー計数 — 四角い部品の角を検出して数え、角欠けを判定する",
       "index_text": {
@@ -2097,7 +2097,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 237
+        "line": 238
       },
       "when_ja": "エッジ位置計測 — 勾配の列方向投影プロファイルの最大から縦エッジの位置(px)を求める",
       "index_text": {
@@ -2140,7 +2140,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 244
+        "line": 245
       },
       "when_ja": "エッジ位置計測 — 1 行の濃度プロファイルを平滑化・微分し、立ち上がりエッジの位置を求める",
       "index_text": {
@@ -2178,7 +2178,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 254
+        "line": 255
       },
       "when_ja": "サブピクセルエッジ計測 — キャリパ(測定線)に沿ってエッジ位置をサブピクセル精度で求める",
       "index_text": {
@@ -2216,7 +2216,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 261
+        "line": 262
       },
       "when_ja": "エッジペア計数 — 測定線を横切る明るいバー・コネクタのピン・IC リードの本数を数える",
       "index_text": {
@@ -2254,7 +2254,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 267
+        "line": 268
       },
       "when_ja": "エッジ計数 — 測定線に沿ったサブピクセルのエッジ点を検出し、その数を数える",
       "index_text": {
@@ -2292,7 +2292,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 275
+        "line": 276
       },
       "when_ja": "サブピクセル面積計測 — 等濃度線の輪郭から円形部品の面積と重心を高精度に求める",
       "index_text": {
@@ -2330,7 +2330,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 283
+        "line": 284
       },
       "when_ja": "直径計測 — サブピクセル輪郭の最大距離として部品の直径(px)を測る",
       "index_text": {
@@ -2368,7 +2368,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 289
+        "line": 290
       },
       "when_ja": "半径計測 — サブピクセル輪郭に楕円を当てはめて半径を求め、長短径の差で楕円度も見る",
       "index_text": {
@@ -2416,7 +2416,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 297
+        "line": 298
       },
       "when_ja": "角度計測 — サブピクセルのエッジ点に直線を当てはめ、直線エッジの傾き角度を求める",
       "index_text": {
@@ -2454,7 +2454,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 304
+        "line": 305
       },
       "when_ja": "姿勢計測 — 棒状部品のサブピクセル輪郭の主成分から向き(角度)を求める",
       "index_text": {
@@ -2492,7 +2492,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 310
+        "line": 311
       },
       "when_ja": "向き計測 — 棒のサブピクセル輪郭に楕円を当て、長軸の角(画面上で反時計回り)/180 を読む",
       "index_text": {
@@ -2530,7 +2530,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 317
+        "line": 318
       },
       "when_ja": "向き計測 — 棒のサブピクセル輪郭の楕円パラメータ Phi(領域版 elliptic_axis と同じ向き)",
       "index_text": {
@@ -2573,7 +2573,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 324
+        "line": 325
       },
       "when_ja": "周長計測 — 平滑化してサブピクセルエッジ(1 画素幅・曲線に沿って並ぶ)を取り、輪郭長 = 2πr を測る",
       "index_text": {
@@ -2611,7 +2611,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 332
+        "line": 333
       },
       "when_ja": "傷検査 — リッジ検出の中心線モード(b>=0.75)で傷の中心線を取り、その長さ(px)を測る",
       "index_text": {
@@ -2649,7 +2649,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 343
+        "line": 344
       },
       "when_ja": "中心位置計測 — レーザースポット・基準マークの中心をサブピクセル(0.01 px 以下)で求める",
       "index_text": {
@@ -2687,7 +2687,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 353
+        "line": 354
       },
       "when_ja": "テンプレート照合(正規化相互相関) — 基準マークの位置とスコアを求め、位置決めに使う",
       "index_text": {
@@ -2725,7 +2725,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 361
+        "line": 362
       },
       "when_ja": "形状ベースマッチング — 回転した部品をテンプレートで探し、位置と回転角を求める",
       "index_text": {
@@ -2773,7 +2773,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 372
+        "line": 373
       },
       "when_ja": "色による抽出 — HSV の彩度で色付き部品を切り出し、同じ明るさの灰色の物と区別する",
       "index_text": {
@@ -2816,7 +2816,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 379
+        "line": 380
       },
       "when_ja": "色による抽出 — 青チャネルのしきい値で青い部品だけを選び、面積を求める",
       "index_text": {
@@ -2859,7 +2859,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 387
+        "line": 388
       },
       "when_ja": "画像回転 — 画像を指定角度回転し、部品の姿勢角が同じだけ変わることを確認",
       "index_text": {
@@ -2902,7 +2902,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 395
+        "line": 396
       },
       "when_ja": "画像拡大縮小 — 中心まわりにズームし、部品面積が倍率の 2 乗で変わることを確認",
       "index_text": {
@@ -2945,7 +2945,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 401
+        "line": 402
       },
       "when_ja": "画像反転 — 上下反転(鏡像)で逆さ取付けのカメラやミラー光学系の画像を直す",
       "index_text": {
@@ -2983,7 +2983,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 407
+        "line": 408
       },
       "when_ja": "リング半径計測 — 極座標展開した画像の半径方向プロファイルのピークからリングの半径を求める",
       "index_text": {
@@ -3026,7 +3026,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 416
+        "line": 417
       },
       "when_ja": "前処理(修復) — 白飛びした線状のキズ・欠損列をインペイントで埋め、正しい面積を測る",
       "index_text": {
@@ -3069,7 +3069,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 423
+        "line": 424
       },
       "when_ja": "ぼけ復元 — ピンぼけ画像を Richardson-Lucy 逆畳み込みで鮮明にしてから面積を測る",
       "index_text": {
@@ -3112,7 +3112,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 433
+        "line": 434
       },
       "when_ja": "周期ノイズ除去 — モアレ・電源ノイズの縞を FFT ローパスで消してから二値化・面積計測",
       "index_text": {
@@ -3160,7 +3160,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 443
+        "line": 444
       },
       "when_ja": "ピッチ計測 — 縞・織物・ローレットの周期を投影プロファイルのゼロ交差数から求める",
       "index_text": {
@@ -3198,7 +3198,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 451
+        "line": 452
       },
       "when_ja": "方向計測 — 構造テンソルで縞・ヘアライン加工の筋目の向き(角度)を求める",
       "index_text": {
@@ -3246,7 +3246,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 462
+        "line": 463
       },
       "when_ja": "傷検査 — ヘアライン金属の暗い傷をトップハットで浮かせ、最大の傷の長さ(px)を測る",
       "index_text": {
@@ -3294,7 +3294,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 469
+        "line": 470
       },
       "when_ja": "汚れ検査 — 織物の周期模様を FFT で除き、黒い汚れ・異物のしみを抽出して数える",
       "index_text": {
@@ -3332,7 +3332,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 478
+        "line": 479
       },
       "when_ja": "バーコード読取 — バイラテラルで印刷ノイズをならし、1 次元バーコードのバー本数を数える",
       "index_text": {
@@ -3370,7 +3370,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 485
+        "line": 486
       },
       "when_ja": "文字の二値化 — 陰影のある紙の黒い文字を平均−k·σ しきい値で抽出し、文字数を数える",
       "index_text": {
@@ -3422,7 +3422,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 495
+        "line": 496
       },
       "when_ja": "良品比較検査 — 良品の基準画像との差分をしきい値処理し、欠陥の個数を数える",
       "index_text": {
@@ -3469,7 +3469,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 506
+        "line": 507
       },
       "when_ja": "フラットフィールド補正 — 白基準画像で割って照明ムラ・周辺減光を除き、面積を測る",
       "index_text": {
@@ -3516,7 +3516,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 516
+        "line": 517
       },
       "when_ja": "背景差分 — 部品のない背景画像を差し引いて部品だけを残し、面積を求める",
       "index_text": {
@@ -3563,7 +3563,7 @@
       "image": null,
       "source": {
         "path": "fullseye/recipebook/book_2d.py",
-        "line": 525
+        "line": 526
       },
       "when_ja": "欠け検査 — 基準形状(CAD)との領域差で欠け・欠損部分の面積(px²)を求める",
       "index_text": {
@@ -11693,9 +11693,9 @@
     },
     {
       "source": "docs/**/*.md",
-      "found": 4472,
+      "found": 4479,
       "included": 0,
-      "excluded": 4472,
+      "excluded": 4479,
       "reason": "Documentation contains prose and snippets, not a statically unambiguous inventory of MCP stages."
     }
   ]

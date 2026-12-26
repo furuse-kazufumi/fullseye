@@ -5,7 +5,7 @@ category: drawing
 in: table
 out: text
 gpu: なし
-examples: [poc_optics_drawings]
+examples: [poc_optics_drawings, shape_recognition_redraw]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.4  # fullseye lib version this note was generated for
@@ -52,6 +52,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
 - [poc_optics_drawings](../../../../examples/poc_optics_drawings.py) — `py -3.11 examples/poc_optics_drawings.py`
+- [shape_recognition_redraw](../../../../examples/shape_recognition_redraw.py) — `py -3.11 examples/shape_recognition_redraw.py`
 
 ## 型が繋がる次の op(`text` を入力に取れる)
 

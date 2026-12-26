@@ -36,7 +36,14 @@ canary of the whole linalg family.
 
 ``cond == 1`` for an orthogonal/orthonormal matrix (the best possible);
 ``inf`` (returned, not raised — the question "how conditioned is it?" has
-that honest answer) for an exactly singular one. A solve against *A* loses
+that honest answer) for a singular one, taken as ``s_min <= 4 * eps * s_max``.
+A regular matrix whose condition number is above about 1.1e15 gives ``inf``
+too: ``diag(1, 1e-16)`` is regular, with condition number 1e16, and gives
+``inf``. In general an ``s_min`` that small is rounding, and its value (so a
+finite ``cond``) changed with the LAPACK build. The rule
+of ``numpy.linalg.matrix_rank`` (``max(m, n) * eps``) would cut regular
+matrices of a few hundred rows whose condition number is still known to
+several digits (a 512 x 512 matrix at 1e13). A solve against *A* loses
 roughly ``log10(cond(A))`` significant digits (Golub & Van Loan §2.6):
 
   * ``cond ~ 1e3``  — comfortable, ~13 digits survive.

@@ -118,7 +118,7 @@ permalink: /
 | `validated-public-real-data` | 公開の実測データを使う例が門で走る | 10 |
 | `validated-hardware` | 実機で検証(外部の報告を受理したときだけ) | 0 |
 
-例 509 本のうち、門が実際に走らせるもの 504 本。
+例 511 本のうち、門が実際に走らせるもの 506 本。
 
 ### 版ごとの op の数
 
@@ -565,11 +565,11 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 ## オペレータを探す
 
-**3,862 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
+**3,869 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
 
-**網羅の実測**: 進化 op 947/947、型つき台帳 2892/2892、1 行ファサード `fullseye.<名前>` 775/1634。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
+**網羅の実測**: 進化 op 947/947、型つき台帳 2899/2899、1 行ファサード `fullseye.<名前>` 775/1637。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
 
-**ノートの中身の実測**: 3862 本のうち、実行できる例が付いているのは **3823 本**(39 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3670 本**(192 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 3862 本すべてにある。
+**ノートの中身の実測**: 3869 本のうち、実行できる例が付いているのは **3829 本**(40 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3677 本**(192 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 3869 本すべてにある。
 
 | 次元 | op 数 | 入口 |
 |---|---:|---|
@@ -595,6 +595,7 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 | `fileio` | 28 | [INDEX](ops/fileio/INDEX.md) |
 | `acoustics` — 音響 | 27 | [INDEX](ops/acoustics/INDEX.md) · [ガイド](ops/acoustics/guides/acoustic_condition_monitoring.md) |
 | `dem` — 地形 | 25 | [INDEX](ops/dem/INDEX.md) · [ガイド](ops/dem/guides/dem_terrain_analysis.md) |
+| `shape2d` — 2-D の形の記述とワープ | 24 | [INDEX](ops/shape2d/INDEX.md) · [ガイド](ops/shape2d/guides/shape_description_2d.md) |
 | `printpath` | 23 | [INDEX](ops/printpath/INDEX.md) · [ガイド](ops/printpath/guides/printpath.md) |
 | `flyvision` | 22 | [INDEX](ops/flyvision/INDEX.md) · [ガイド](ops/flyvision/guides/fly_vision.md) |
 | `graph` | 20 | [INDEX](ops/graph/INDEX.md) |
@@ -604,7 +605,6 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 | `lightfield` — ライトフィールド | 17 | [INDEX](ops/lightfield/INDEX.md) · [ガイド](ops/lightfield/guides/lightfield_depth.md) |
 | `measure1d` — サブピクセル計測 | 17 | [INDEX](ops/measure1d/INDEX.md) · [ガイド](ops/measure1d/guides/subpixel_measuring.md) |
 | `photon` — 光子計数 / dToF | 17 | [INDEX](ops/photon/INDEX.md) · [ガイド](ops/photon/guides/photon_timeresolved.md) |
-| `shape2d` — 2-D の形の記述とワープ | 17 | [INDEX](ops/shape2d/INDEX.md) · [ガイド](ops/shape2d/guides/shape_description_2d.md) |
 | `imgforensics` — 改ざん検出 | 16 | [INDEX](ops/imgforensics/INDEX.md) |
 | `shapestat` — 形態統計 | 16 | [INDEX](ops/shapestat/INDEX.md) · [ガイド](ops/shapestat/guides/shape_statistics.md) |
 | `videostream` — 動画ストリーム | 16 | [INDEX](ops/videostream/INDEX.md) · [ガイド](ops/videostream/guides/video_streaming.md) |
@@ -880,7 +880,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## ドキュメント地図 — 全 359 本
 
-**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 3,862 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
+**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 3,869 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
 
 **はじめに・使い方**(13)
 

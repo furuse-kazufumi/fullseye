@@ -1,0 +1,33 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">shapes_relations — SHAPE2D <code style="color:#22d3bf">recognition</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">shapetable</code> → <code style="color:#22d3bf">shapetable</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.shapes_relations(table, tol_px=0.5)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import shapefeat; shapefeat.shapes_relations(table, tol_px=0.5)</code>、台帳から引くなら <code style="color:#22d3bf">opsshape2d.get(&quot;shapes_relations&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>形の表(shapetable)に、形どうしの関係を付け直して返す(同じ寸法・同心・等間隔・平行・対称など)。</p>
+<p>Re-derive the relations between the shapes of a table and return a new table. <code style="color:#22d3bf">detect_shapes</code> calls this already; call it again to change the tolerance or after editing rows by hand. 行の <code style="color:#22d3bf">size</code> は形の値(<code style="color:#22d3bf">r</code>・ <code style="color:#22d3bf">l1</code> …)から出し直す(手で直した寸法は <code style="color:#22d3bf">size_sd</code> が None になる)。</p>
+<p>関係 / relations (<code style="color:#22d3bf">table[&quot;relations&quot;]</code>、長さは表の <code style="color:#22d3bf">unit</code>、位置は画素):</p>
+<p><code style="color:#22d3bf">equal_size</code>        同じ型で寸法が等しい組。<code style="color:#22d3bf">value</code>(平均)・<code style="color:#22d3bf">spread</code>(最大 − 最小)</p>
+<p><code style="color:#22d3bf">concentric</code>        円・楕円・円弧の中心が一致。<code style="color:#22d3bf">same_center</code> は長方形・長穴を含む組</p>
+<p><code style="color:#22d3bf">equal_spacing</code>     同じ寸法の形が 1 列に等間隔(3 個以上、<code style="color:#22d3bf">members</code> は並び順)。<code style="color:#22d3bf">pitch</code>・<code style="color:#22d3bf">angle_deg</code></p>
+<p><code style="color:#22d3bf">grid</code>              同じ寸法の形が nx × ny の格子。<code style="color:#22d3bf">pitch_x</code>・<code style="color:#22d3bf">pitch_y</code>・<code style="color:#22d3bf">angle_deg</code></p>
+<p><code style="color:#22d3bf">circular_pattern</code>  同じ寸法の形が円周に等角度で 1 周。<code style="color:#22d3bf">pitch_diameter</code>・<code style="color:#22d3bf">step_deg</code>・<code style="color:#22d3bf">cx</code>・<code style="color:#22d3bf">cy</code></p>
+<p><code style="color:#22d3bf">parallel</code>・<code style="color:#22d3bf">perpendicular</code>  直線・長方形・長穴の向き(長方形は長い辺の向き、正方形は両方)</p>
+<p><code style="color:#22d3bf">mirror_symmetry</code>   閉じた形の全部が互いに写る軸。<code style="color:#22d3bf">axes</code>(cx, cy, angle_deg, max_dev_px)</p>
+<p>許容差は画素で 1 つだけ: 位置と寸法は <code style="color:#22d3bf">tol_px</code> 以内、向きは短い方の長さの両端のずれが <code style="color:#22d3bf">tol_px</code> 以内(上限 2°)。格子・等間隔・対称は位置の誤差が両側から入るので 2 倍まで許す。表の <code style="color:#22d3bf">edge_noise_px</code> が大きい時は許容差をその 4 倍まで広げ、使った値を <code style="color:#22d3bf">relation_tol_px</code> に書く。<b>関係は許容差の中で一致したという測定であって、設計の意図ではない</b> —— 差は <code style="color:#22d3bf">spread</code>・<code style="color:#22d3bf">max_dev_*</code> で確かめられる。<code style="color:#22d3bf">profile</code> と <code style="color:#22d3bf">polygon</code> の辺は平行・直交の対象にしない(辺は <code style="color:#22d3bf">segments</code> にある)。</p>
+<p>Raises: ValueError(表でない、<code style="color:#22d3bf">tol_px</code> が正でない)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d ファミリ ガイド</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• (まだありません)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">shapetable</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:shapes_image">shapes_image</a> · <a style="color:#22d3bf" href="opshape2d:shapes_text">shapes_text</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes_layout">annotate_shapes_layout</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes">annotate_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_drawing">shapes_drawing</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">recognition</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:detect_shapes">detect_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_image">shapes_image</a> · <a style="color:#22d3bf" href="opshape2d:shapes_text">shapes_text</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes_layout">annotate_shapes_layout</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes">annotate_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_drawing">shapes_drawing</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: shapefeat.py — SHAPE2D operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -6,7 +6,7 @@ in: image
 out: image
 halcon: gray_tophat
 gpu: あり(gray_tophat)
-examples: [degenerate_inputs, example_scratch_width, gallery2d_morphology, mcp_task_score, poc_search_sweep_width]
+examples: [degenerate_inputs, example_scratch_width, gallery2d_morphology, mcp_task_score, poc_search_sweep_width, run_tiled_large_image]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.4  # fullseye lib version this note was generated for
@@ -74,6 +74,7 @@ tophat 0.35 0.50
 - [gallery2d_morphology](../../../../examples/gallery2d_morphology.py) — `py -3.11 examples/gallery2d_morphology.py`
 - [mcp_task_score](../../../../examples/mcp_task_score.py) — `py -3.11 examples/mcp_task_score.py`
 - [poc_search_sweep_width](../../../../examples/poc_search_sweep_width.py) — `py -3.11 examples/poc_search_sweep_width.py`
+- [run_tiled_large_image](../../../../examples/run_tiled_large_image.py) — `py -3.11 examples/run_tiled_large_image.py`
 
 ## 型が繋がる次の op(`image` を入力に取れる)
 

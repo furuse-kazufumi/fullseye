@@ -1,0 +1,33 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">shapes_text — SHAPE2D <code style="color:#22d3bf">recognition</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">shapetable</code> → <code style="color:#22d3bf">text</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.shapes_text(table, digits=2)</code> (die Implementierung direkt: <code style="color:#22d3bf">import shapedraw; shapedraw.shapes_text(table, digits=2)</code>; aus dem Register: <code style="color:#22d3bf">opsshape2d.get(&quot;shapes_text&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Macht aus der Formentabelle kurzen Text, eine Form je Zeile und zuletzt die Beziehungen, zur Übergabe an ein kleines LLM.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>One line per shape, then the relations; the coordinates needed to redraw the figure are all kept. 位置は画素、<code style="color:#22d3bf">size</code> 相当の寸法は表の単位で、先頭の行に座標の約束と縮尺を書く。確かさや残差は、<code style="color:#22d3bf">low</code> の行の理由だけを <code style="color:#22d3bf">?</code> の後に残し、ほかは省く。</p>
+<p>書き方 / grammar::</p>
+<p>C1 circle c=110.35,72.99 r=15.00 in=R1 fill=0.15</p>
+<p>R1 rounded_rectangle c=300.00,200.00 half=250.00,150.00 angle=5.00 corner=12.00 fill=0.8</p>
+<p>R2 rectangle c=139.50,99.50 half=99.50,59.50 angle=0.00 fill=1 stroke=0</p>
+<p>P1 polygon 200.00,100.00 260.00,100.00 230.00,150.00</p>
+<p>F1 profile M 100.00,34.17 L 100.00,125.83 A r=50.00 c=80.00,80.00 cw 100.00,34.17 Z</p>
+<p>= grid C1 C2 C3 C4 nx=2 ny=2 pitch_x=400.00 pitch_y=220.00</p>
+<p><code style="color:#22d3bf">stroke</code> は線で描いた形・線の線の明るさ(位置と寸法は線の中心)。<code style="color:#22d3bf">M</code> は始点、<code style="color:#22d3bf">L</code> は直線の終点、<code style="color:#22d3bf">A</code> は円弧(半径・中心・cw = 画面で時計回り / ccw・終点)、<code style="color:#22d3bf">P</code> は折れ線の点、<code style="color:#22d3bf">Z</code> は閉じる。*digits* は小数の桁(明るさは有効 3 桁)。</p>
+<p>Raises: ValueError(表でない、行の欄が足りない、digits が負)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">Leitfaden zur Familie shape_description_2d</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:shape_recognition_redraw">shape_recognition_redraw</a> — <code style="color:#22d3bf">py -3.11 examples/shape_recognition_redraw.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">text</code> als Eingabe)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">recognition</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:detect_shapes">detect_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_relations">shapes_relations</a> · <a style="color:#22d3bf" href="opshape2d:shapes_image">shapes_image</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes_layout">annotate_shapes_layout</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes">annotate_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_drawing">shapes_drawing</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: shapedraw.py — SHAPE2D Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -6,7 +6,7 @@ in: region
 out: feature
 halcon: count_obj
 gpu: 鎖の中だけ(lbl_count_obj)
-examples: [gallery2d_features, mcp_task_score]
+examples: [gallery2d_features, mcp_task_score, run_tiled_large_image]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.4  # fullseye lib version this note was generated for
@@ -64,6 +64,7 @@ count_obj 0.50 0.50
 
 - [gallery2d_features](../../../../examples/gallery2d_features.py) — `py -3.11 examples/gallery2d_features.py`
 - [mcp_task_score](../../../../examples/mcp_task_score.py) — `py -3.11 examples/mcp_task_score.py`
+- [run_tiled_large_image](../../../../examples/run_tiled_large_image.py) — `py -3.11 examples/run_tiled_large_image.py`
 
 ## 型が繋がる次の op(`feature` を入力に取れる)
 

@@ -52,7 +52,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 ## 型が繋がる次の op(`image2d` を入力に取れる)
 
-[warp_tps_image](warp_tps_image.md) · [warp_piecewise_affine](warp_piecewise_affine.md) · [morph](morph.md) · [morph_sequence](morph_sequence.md)
+[warp_tps_image](warp_tps_image.md) · [warp_piecewise_affine](warp_piecewise_affine.md) · [morph](morph.md) · [morph_sequence](morph_sequence.md) · [detect_shapes](../recognition/detect_shapes.md) · [annotate_shapes](../recognition/annotate_shapes.md)
 
 ## 同カテゴリ(`morph`)
 

@@ -172,6 +172,7 @@ python -m fullseye guide --for-llm
 - `fullseye_op_help`
 - `fullseye_pipeline`
 - `fullseye_plan`
+- `fullseye_run_tiled`
 - `fullseye_score_pipeline`
 - `fullseye_search_ops`
 - `fullseye_show`

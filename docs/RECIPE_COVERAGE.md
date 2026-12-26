@@ -79,7 +79,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | residue | 5 | 1 | 1 |
 | roughness | 9 | 5 | 8 |
 | segmentation | 59 | 4 | 4 |
-| shape2d | 17 | 2 | 5 |
+| shape2d | 24 | 2 | 5 |
 | shapestat | 16 | 2 | 5 |
 | simcal | 10 | 1 | 4 |
 | spc | 41 | 4 | 6 |

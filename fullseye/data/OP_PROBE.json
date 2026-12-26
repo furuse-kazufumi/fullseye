@@ -1,4 +1,4 @@
-{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 3862, "ops": [
+{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 3869, "ops": [
 {"name":"a3_distribution","status":"not_in_registry","in_sort":"points","out_sort":"descriptor","reason":"not executable by fullseye.apply"},
 {"name":"aabb","status":"not_in_registry","in_sort":"points","out_sort":"primitive","reason":"not executable by fullseye.apply"},
 {"name":"abbe_number","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -118,6 +118,8 @@
 {"name":"annotate_panel_label","status":"not_in_registry","in_sort":"image","out_sort":"image","reason":"not executable by fullseye.apply"},
 {"name":"annotate_scale_bar","status":"not_in_registry","in_sort":"image","out_sort":"image","reason":"not executable by fullseye.apply"},
 {"name":"annotate_scale_bar_layout","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"annotate_shapes","status":"not_in_registry","in_sort":"image2d × shapetable","out_sort":"rgbimage","reason":"not executable by fullseye.apply"},
+{"name":"annotate_shapes_layout","status":"not_in_registry","in_sort":"shapetable","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"annotate_table","status":"not_in_registry","in_sort":"image2d × text","out_sort":"image","reason":"not executable by fullseye.apply"},
 {"name":"annotate_table_layout","status":"not_in_registry","in_sort":"text","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"annotate_text_path","status":"not_in_registry","in_sort":"image2d × text","out_sort":"image","reason":"not executable by fullseye.apply"},
@@ -684,6 +686,7 @@
 {"name":"detect_obstacles","status":"not_in_registry","in_sort":"depth","out_sort":"region","reason":"not executable by fullseye.apply"},
 {"name":"detect_reflection_symmetry","status":"not_in_registry","in_sort":"points","out_sort":"primitive","reason":"not executable by fullseye.apply"},
 {"name":"detect_rotational_symmetry","status":"not_in_registry","in_sort":"points","out_sort":"primitive","reason":"not executable by fullseye.apply"},
+{"name":"detect_shapes","status":"not_in_registry","in_sort":"image","out_sort":"shapetable","reason":"not executable by fullseye.apply"},
 {"name":"detector_calibrate","status":"not_in_registry","in_sort":"image2d × signal × table","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"detector_two_theta","status":"not_in_registry","in_sort":"any × table","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"deviation_image","status":"ok","in_sort":"image","out_sort":"image","probe_input":"op_probe.sample_input('image', structured=True)"},
@@ -2815,6 +2818,10 @@
 {"name":"shape_synthesize","status":"not_in_registry","in_sort":"shapemodel","out_sort":"points","reason":"not executable by fullseye.apply"},
 {"name":"shape_trans","status":"ok","in_sort":"region","out_sort":"region","probe_input":"op_probe.sample_input('region', structured=True)"},
 {"name":"shape_trans_xld","status":"ok","in_sort":"contour","out_sort":"contour","probe_input":"op_probe.sample_input('contour', structured=True)"},
+{"name":"shapes_drawing","status":"not_in_registry","in_sort":"shapetable","out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"shapes_image","status":"not_in_registry","in_sort":"shapetable","out_sort":"image","reason":"not executable by fullseye.apply"},
+{"name":"shapes_relations","status":"not_in_registry","in_sort":"shapetable","out_sort":"shapetable","reason":"not executable by fullseye.apply"},
+{"name":"shapes_text","status":"not_in_registry","in_sort":"shapetable","out_sort":"text","reason":"not executable by fullseye.apply"},
 {"name":"sheen_shade","status":"not_in_registry","in_sort":"normalmap","out_sort":"image","reason":"not executable by fullseye.apply"},
 {"name":"shepp_logan_3d","status":"not_in_registry","in_sort":null,"out_sort":"voxel","reason":"not executable by fullseye.apply"},
 {"name":"shift_to_vector","status":"not_in_registry","in_sort":"shift","out_sort":"vector","reason":"not executable by fullseye.apply"},

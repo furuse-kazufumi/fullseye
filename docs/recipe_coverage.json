@@ -396,7 +396,7 @@
   },
   {
    "family": "shape2d",
-   "ops": 17,
+   "ops": 24,
    "recipes": 2,
    "ops_used": 5
   },
