@@ -13,6 +13,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `optical_flow_mg` read motions too small, by a third for a shift of 6 pixels, because it stopped after 100 sweeps before the motion had spread. It now solves the same equations to the end (conjugate gradients, at most about twice the time). `tol=None` gives the old result. `find_local_deformable_model`, `find_planar_uncalib_deformable_model`, `scene_flow_uncalib` and `scene_flow_calib` use it too.
 - `octave_spectrum`: a tone exactly on the edge of two bands was in neither (1 kHz with `fraction=4` read as silence). It is counted once now.
 - `stft(scaling="density")`: the rows for frequency 0 and for half the sample rate were twice too large; they have no mirrored half. `istft` undoes it, also for a transform stored by an older version.
+- `order_spectrum` and `envelope_spectrum`: the last line (the highest order or frequency) was twice too large.
 
 ### Defaults that changed since 1.3.4
 
@@ -22,6 +23,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `optical_flow_mg`, a texture of 256 x 256 moved by 6 pixels, median | 4.4 | 6.0 |
 | `octave_spectrum(fraction=4)`, power of a 1 kHz sine of amplitude 1 | 0 | 0.5 |
 | `stft(scaling="density")`, power of a constant signal of 1 | 1.67 | 1.00 |
+| `order_spectrum`, a vibration of amplitude 1 at the highest order | 2.0 | 1.0 |
 
 ## 1.3.4 — 2026-12-26
 

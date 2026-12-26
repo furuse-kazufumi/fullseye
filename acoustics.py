@@ -1085,8 +1085,8 @@ def envelope_spectrum(x, rate, low, high, order=4, n_peaks=5):
     candidate band when there is no prior knowledge of the resonance.
 
     The envelope's mean is removed before the transform (otherwise a large DC
-    line dominates every plot), amplitudes are single-sided (``2/N``), and DC is
-    excluded from peak picking.
+    line dominates every plot), amplitudes are single-sided (``2/N``; ``1/N`` for the
+    Nyquist bin of an even record), and DC is excluded from peak picking.
 
     Returns a dict: ``freqs``, ``magnitude``, ``peak_freq``, ``peak_amplitude``,
     ``peak_freqs`` / ``peak_amplitudes`` (the ``n_peaks`` largest, descending),
@@ -1177,6 +1177,8 @@ def envelope_spectrum(x, rate, low, high, order=4, n_peaks=5):
     e = env - env_mean
     n = e.size
     mag = np.abs(np.fft.rfft(e)) * (2.0 / n)
+    if n % 2 == 0:
+        mag[-1] *= 0.5                           # Nyquist has no mirrored partner: 1/N
     freqs = np.fft.rfftfreq(n, d=1.0 / fs)
     body = mag.copy()
     body[0] = 0.0                                # DC removed already; never a peak
@@ -1733,7 +1735,8 @@ def order_spectrum(x, rate, rpm, samples_per_rev=64, revolutions=None,
     on a bin. The default is the largest whole number available; pass
     ``revolutions`` when the order you care about is fractional.
 
-    Returns a dict: ``orders``, ``magnitude`` (single-sided, ``2/N``),
+    Returns a dict: ``orders``, ``magnitude`` (single-sided, ``2/N``; ``1/N``
+    at the angular Nyquist ``samples_per_rev/2``),
     ``peak_order``, ``peak_amplitude``, ``peak_orders`` / ``peak_amplitudes``,
     ``resolution_order``, ``whole_revolutions``, ``samples_per_rev``,
     ``mean_rpm``, ``max_order``.
@@ -1786,6 +1789,8 @@ def order_spectrum(x, rate, rpm, samples_per_rev=64, revolutions=None,
     y = ang["signal"][:n]
     y = y - y.mean()
     mag = np.abs(np.fft.rfft(y)) * (2.0 / n)
+    if n % 2 == 0:
+        mag[-1] *= 0.5                           # Nyquist has no mirrored partner: 1/N
     orders = np.arange(mag.size, dtype=np.float64) / float(whole)
     if max_order is not None:
         mo = _positive(max_order, "max_order")
