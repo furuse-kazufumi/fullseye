@@ -769,8 +769,8 @@ def _select_label_at(lab: np.ndarray, r: int, c: int, tol: float, pick, op: str)
     return _select_at(lab.shape, numbers, lambda k: lab == k, r, c, tol, pick, op)
 
 
-def blob_select_at(labels: Any, *, x: Optional[float] = None, y: Optional[float] = None, row: Optional[float] = None,
-                   col: Optional[float] = None, tol: float = 0.0, pick: Any = "smallest") -> dict:
+def blob_select_at(labels: Any, *, x: float | None = None, y: float | None = None, row: float | None = None,
+                   col: float | None = None, tol: float = 0.0, pick: Any = "smallest") -> dict:
     """Choose the object of a label image that lies under a point, for example the one a person clicked.
 
     A point on the background gives ``found=False`` and an empty mask: the nearest object is not guessed, unless *tol* allows a
@@ -806,8 +806,8 @@ def blob_select_at(labels: Any, *, x: Optional[float] = None, y: Optional[float]
     return _select_label_at(lab, r, c, _finite(tol, "tol", "blob_select_at", low=0.0), pick, "blob_select_at")
 
 
-def region_select_at(region: Any, *, x: Optional[float] = None, y: Optional[float] = None, row: Optional[float] = None,
-                     col: Optional[float] = None, tol: float = 0.0, pick: Any = "smallest",
+def region_select_at(region: Any, *, x: float | None = None, y: float | None = None, row: float | None = None,
+                     col: float | None = None, tol: float = 0.0, pick: Any = "smallest",
                      connectivity: int = 8) -> dict:
     """Choose the region that lies under a point, for example the one a person clicked, from a mask or a list of regions that may overlap.
 

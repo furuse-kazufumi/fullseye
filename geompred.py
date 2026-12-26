@@ -215,6 +215,7 @@ def points_in_polygon(points_xy, polygon_xy, rule: str = "evenodd", tol: float =
     -------
     int or ndarray
         +1, 0 or -1; an ``int`` for one point, an integer array ``(N,)`` for many. ``result >= 0`` counts the border as inside.
+        Empty input (``points_xy`` with 0 points) returns an empty array (reason: no point was asked about).
 
     The same answer comes from adding up the angles from corner to corner as seen from the point, each brought to ±180 degrees
     with :func:`angle_wrap`: ±360 inside, 0 outside. This op needs no angles and is therefore faster and exact.
@@ -314,6 +315,7 @@ def polygon_select_at(polygons_xy, *, x: float | None = None, y: float | None = 
         first among equals (with *tol*: the nearest first); ``chosen``, the list of the picked ones; ``index``, the first of
         them (``None`` when there is none), and ``polygon``, as it was given; its ``distance``, 0 when it contains the point,
         and its ``area``.
+        Empty input (``polygons_xy`` with 0 polygons) returns ``found=False`` (reason: nothing contains the point).
 
     ``hx_select_xld_point`` answers another question: it takes the point as fractions 0..1 of the image and tests the box around
     each contour, not the contour.
@@ -442,6 +444,7 @@ def polygon_select_in(polygons_xy, area, how: str = "inside", rule: str = "eveno
     dict
         ``found``; ``indices`` and ``chosen``, the same list of places in the list (from 0), in rising order; ``polygons``, the
         chosen ones as they were given.
+        Empty input (``polygons_xy`` with 0 polygons) returns ``found=False`` (reason: nothing lies in the area).
     """
     op = "polygon_select_in"
     inside = _how(how, op)
@@ -483,6 +486,7 @@ def angle_wrap(angle, ref: float = 0.0, period: float | None = None, unit: str =
     -------
     float or ndarray
         A ``float`` for one angle, otherwise a float64 array. NaN and infinity are refused.
+        Empty input (``angle`` with 0 elements) returns an empty array (reason: a column of a table may have no rows).
 
     The signed shortest way from angle *a* to angle *b* is ``angle_wrap(b - a)``: from 350 to 10 degrees it is 20, not -340.
     Added up from corner to corner of a polygon as seen from a point, these differences give ±360 inside and 0 outside;
