@@ -15,7 +15,7 @@ def _masked(value):
 
 ENTRANCES = {
     "apply": lambda x, policy: api.apply(x, "otsu", on_error=policy),
-    "region op": lambda x, policy: api.apply(x, "connection", on_error=policy),
+    "region op": lambda x, policy: api.apply(x, "select_largest", on_error=policy),
     "two inputs": lambda x, policy: api.apply([np.zeros((32, 32)), x], "add_image", on_error=policy),
     "pipeline": lambda x, policy: api.run_pipeline(x, [("median", 0.5, 0.5), ("otsu", 0.5, 0.5)], on_error=policy),
 }
