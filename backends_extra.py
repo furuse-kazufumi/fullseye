@@ -103,16 +103,16 @@ DOCS = {
         "Meijering neuriteness フィルタ。skimage.filters.meijering をスケール\n"
         "sigma=1,2,3 の 3 段で適用し、細い曲線状構造(血管・神経突起など)を強調する\n"
         "(ヘッセ行列の固有値から尾根らしさを計算する点は Frangi 系と同様だが、\n"
-        "Meijering は分岐点にも強く応答する)。**暗い線だけ**に応答する(``black_ridges=True``)。\n"
-        "明るい線は先に ``invert`` で反転する。\n\n"
+        "Meijering は分岐点にも強く応答する)。\n\n"
+        "**暗い線だけ**に応答する(``black_ridges=True``)。明るい線は先に ``invert`` で反転する。\n"
         "``a``, ``b`` は未使用(sigma は固定)。出力は ``_norm`` で最大絶対値を 1 に\n"
         "正規化した符号なし強度画像。",
     "xsk_sato":
         "Sato tubeness フィルタ。skimage.filters.sato をスケール sigma=1,2,3 の 3 段で\n"
         "適用し、管状構造(血管など)を強調する。ヘッセ行列の固有値比から線状/管状\n"
         "らしさを計算する点は ``xsk_meijering`` と同系だが、応答の重み付けが異なり\n"
-        "分岐点には Meijering ほど強く応答しない。**暗い線だけ**に応答する(``black_ridges=True``)。\n"
-        "明るい線は先に ``invert`` で反転する。\n\n"
+        "分岐点には Meijering ほど強く応答しない。\n\n"
+        "**暗い線だけ**に応答する(``black_ridges=True``)。明るい線は先に ``invert`` で反転する。\n"
         "``a``, ``b`` は未使用(sigma は固定)。出力は ``_norm`` で正規化した符号なし\n"
         "強度画像。",
 }

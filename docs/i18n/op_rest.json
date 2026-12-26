@@ -4588,13 +4588,13 @@
    "hi": "HALCON के `thinning`(Remove the result of a hit-or-miss operation from a region.) के बराबर। implementation ``morphology.thin(binm(v))`` है। a, b उपयोग नहीं होते। sk_skeleton / sk_medial के साथ 3 प्रकार की thinning साथ रखी गई है, ताकि लक्ष्य आकार के अनुकूल वाली चुनी जा सके।"
   },
   "2d/sk_remove_holes": {
-   "fp": "45535e92e19d",
-   "en": "Corresponds to HALCON's `fill_up`(Fill up holes in regions.) (approximation; the HALCON version fills all holes, while this one has an area filter). The implementation is ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` — a sweeps the upper area limit of holes to fill over 8-68 pixels. b is unused.",
-   "zh": "相当于 HALCON 的 `fill_up`(Fill up holes in regions.)（近似。HALCON 版填充所有孔，而这里带有面积过滤）。实现为 ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` —— a 把要填充的孔的面积上限在 8〜68 像素之间调节。b 未使用。",
-   "tw": "相當於 HALCON 的 `fill_up`(Fill up holes in regions.)（近似。HALCON 版填補所有孔，而這裡帶有面積過濾）。實作為 ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` —— a 把要填補的孔的面積上限在 8〜68 像素之間調整。b 未使用。",
-   "ko": "HALCON의 `fill_up`(Fill up holes in regions.)에 상당(근사. HALCON 판은 모든 구멍을 메우지만, 이쪽은 면적 필터가 붙어 있다). 구현은 ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` —— a는 메울 구멍의 면적 상한을 8〜68 화소로 바꾼다. b는 사용하지 않는다.",
-   "de": "Entspricht HALCONs `fill_up`(Fill up holes in regions.) (Näherung; die HALCON-Version füllt alle Löcher, diese hat einen Flächenfilter). Die Implementierung ist ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` - a variiert die Flächenobergrenze der zu füllenden Löcher über 8-68 Pixel. b wird nicht verwendet.",
-   "hi": "HALCON के `fill_up`(Fill up holes in regions.) के बराबर (approximation; HALCON version सभी छेद भरता है, जबकि इसमें area filter है)। implementation ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` है — a भरे जाने वाले छेदों की area की ऊपरी सीमा को 8-68 pixel पर बदलता है। b उपयोग नहीं होता।"
+   "fp": "3a2f1c08293c",
+   "en": "Corresponds to HALCON's `fill_up`(Fill up holes in regions.) (approximation; the HALCON version fills all holes, while this one has an area filter). The implementation is ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` — a sweeps the upper area limit of holes to fill over 8-68 pixels. b is unused. With scikit-image 0.25 or older a hole of exactly the limit stays.",
+   "zh": "相当于 HALCON 的 `fill_up`(Fill up holes in regions.)（近似。HALCON 版填充所有孔，而这里带有面积过滤）。实现为 ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` —— a 把要填充的孔的面积上限在 8〜68 像素之间调节。b 未使用。scikit-image 0.25 及更早版本中,面积正好等于上限的孔会保留。",
+   "tw": "相當於 HALCON 的 `fill_up`(Fill up holes in regions.)（近似。HALCON 版填補所有孔，而這裡帶有面積過濾）。實作為 ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` —— a 把要填補的孔的面積上限在 8〜68 像素之間調整。b 未使用。scikit-image 0.25 及更早版本中,面積正好等於上限的孔會保留。",
+   "ko": "HALCON의 `fill_up`(Fill up holes in regions.)에 상당(근사. HALCON 판은 모든 구멍을 메우지만, 이쪽은 면적 필터가 붙어 있다). 구현은 ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` —— a는 메울 구멍의 면적 상한을 8〜68 화소로 바꾼다. b는 사용하지 않는다. scikit-image 0.25 이전에서는 면적이 상한과 정확히 같은 구멍은 남는다.",
+   "de": "Entspricht HALCONs `fill_up`(Fill up holes in regions.) (Näherung; die HALCON-Version füllt alle Löcher, diese hat einen Flächenfilter). Die Implementierung ist ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` - a variiert die Flächenobergrenze der zu füllenden Löcher über 8-68 Pixel. b wird nicht verwendet. Mit scikit-image 0.25 oder älter bleibt ein Loch von genau der Grenzfläche stehen.",
+   "hi": "HALCON के `fill_up`(Fill up holes in regions.) के बराबर (approximation; HALCON version सभी छेद भरता है, जबकि इसमें area filter है)। implementation ``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` है — a भरे जाने वाले छेदों की area की ऊपरी सीमा को 8-68 pixel पर बदलता है। b उपयोग नहीं होता। scikit-image 0.25 या पुराने में ठीक सीमा के बराबर क्षेत्रफल का छेद बना रहता है।"
   },
   "2d/sk_euler": {
    "fp": "0181e0f644a9",
@@ -6415,7 +6415,7 @@
    "hi": "skimage.feature.ORB से detection और description करता है, और वास्तव में पहचाने गए keypoints की\nसंख्या लौटाता है (feature आउटपुट)।\n\n``a`` माँगी गई अधिकतम keypoints संख्या ``n_keypoints`` को 50-450 की range में\nबदलता है (यह ऊपरी सीमा है; image में contrast या संरचना कम होने पर वास्तविक संख्या\nइससे कम होती है)। ``b`` उपयोग नहीं होता। texture की समृद्धि और feature point घनत्व के\nसंकेतक के रूप में उपयोगी। एक भी keypoint न मिले तो परिणाम 0 होता है।"
   },
   "2d/xsk_meijering": {
-   "fp": "1de3fa19c755",
+   "fp": "855a5660ddbb",
    "en": "``a``, ``b`` are unused (sigma is fixed). The output is normalised by ``_norm`` to a maximum absolute value of 1:\nan unsigned intensity image. **It answers to dark lines only** (``black_ridges=True``); turn bright lines with ``invert`` first.",
    "zh": "``a``、``b`` 未使用(sigma 固定)。输出是用 ``_norm`` 将最大绝对值归一化为 1 的\n无符号强度图像。**只对暗线有响应**(``black_ridges=True``);亮线请先用 ``invert`` 反转。",
    "tw": "``a``、``b`` 未使用(sigma 固定)。輸出是以 ``_norm`` 將最大絕對值正規化為 1 的\n無正負號強度影像。**只對暗線有響應**(``black_ridges=True``);亮線請先用 ``invert`` 反轉。",
@@ -6424,7 +6424,7 @@
    "hi": "``a``, ``b`` उपयोग नहीं होते (sigma स्थिर है)। आउटपुट ``_norm`` से अधिकतम absolute value को 1 पर\nnormalise की गई unsigned intensity image है। **केवल गहरी रेखाओं पर प्रतिक्रिया देता है** (``black_ridges=True``); चमकीली रेखाओं को पहले ``invert`` से उलटें।"
   },
   "2d/xsk_sato": {
-   "fp": "63b0b1c8746d",
+   "fp": "60104d7cc1a2",
    "en": "``a``, ``b`` are unused (sigma is fixed). The output is normalised by ``_norm``: an unsigned\nintensity image. **It answers to dark lines only** (``black_ridges=True``); turn bright lines with ``invert`` first.",
    "zh": "``a``、``b`` 未使用(sigma 固定)。输出是用 ``_norm`` 归一化的无符号\n强度图像。**只对暗线有响应**(``black_ridges=True``);亮线请先用 ``invert`` 反转。",
    "tw": "``a``、``b`` 未使用(sigma 固定)。輸出是以 ``_norm`` 正規化的無正負號\n強度影像。**只對暗線有響應**(``black_ridges=True``);亮線請先用 ``invert`` 反轉。",
@@ -6703,13 +6703,13 @@
    "hi": "``a``, ``b`` उपयोग नहीं होते। 2026-09-02 का माप: 54 आयामों का औसत लेने पर, normalise किए गए histogram के स्वभाव के कारण यह लगभग केवल पूर्णांक/54 वाले मान लेता है, और 12 प्रकार की images (4 sizes x 3 सामग्री) पर केवल 2 अलग-अलग मान मिले (व्यवहार में एक स्थिरांक)। variance लेने पर distribution का फैलाव बना रहता है और हर image के साथ बदलता है, इसलिए यहाँ variance अपनाया गया है।"
   },
   "2d/xmh_majority": {
-   "fp": "f3bee76dbee8",
-   "en": "``a`` sweeps the window size (an odd number 3-17 via ``2*int(1+a*4)+1``). ``b`` is unused.",
-   "zh": "``a`` 调节窗口大小(由 ``2*int(1+a*4)+1`` 得到 3~17 的奇数)。``b`` 未使用。",
-   "tw": "``a`` 調整視窗大小(由 ``2*int(1+a*4)+1`` 得到 3~17 的奇數)。``b`` 未使用。",
-   "ko": "``a``는 창 크기(``2*int(1+a*4)+1``로 3~17의 홀수)를 바꾼다. ``b``는 사용하지 않는다.",
-   "de": "``a`` variiert die Fenstergröße (ungerade Zahl 3-17 über ``2*int(1+a*4)+1``). ``b`` wird nicht verwendet.",
-   "hi": "``a`` window size (``2*int(1+a*4)+1`` से 3-17 की विषम संख्या) को बदलता है। ``b`` उपयोग नहीं होता।"
+   "fp": "26752e31e747",
+   "en": "``a`` sweeps the window size (an odd number 3-17 via ``2*int(1+a*4)+1``). ``b`` is unused. Outside the picture it is mirrored (the same result as a binary median filter).",
+   "zh": "``a`` 调节窗口大小(由 ``2*int(1+a*4)+1`` 得到 3~17 的奇数)。``b`` 未使用。图像之外用镜像补齐(与二值中值滤波结果相同)。",
+   "tw": "``a`` 調整視窗大小(由 ``2*int(1+a*4)+1`` 得到 3~17 的奇數)。``b`` 未使用。影像之外以鏡射補齊(與二值中值濾波結果相同)。",
+   "ko": "``a``는 창 크기(``2*int(1+a*4)+1``로 3~17의 홀수)를 바꾼다. ``b``는 사용하지 않는다. 영상 바깥은 거울 반사로 채운다(이진 중앙값 필터와 같은 결과).",
+   "de": "``a`` variiert die Fenstergröße (ungerade Zahl 3-17 über ``2*int(1+a*4)+1``). ``b`` wird nicht verwendet. Außerhalb des Bildes wird gespiegelt (dasselbe Ergebnis wie ein binärer Medianfilter).",
+   "hi": "``a`` window size (``2*int(1+a*4)+1`` से 3-17 की विषम संख्या) को बदलता है। ``b`` उपयोग नहीं होता। Image के बाहर दर्पण-प्रतिबिंब से भरा जाता है (binary median filter जैसा ही परिणाम)।"
   },
   "2d/xmh_haar": {
    "fp": "5daee606ccd1",

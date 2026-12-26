@@ -642,7 +642,9 @@ def point_spectrum(positions, extent=None, n_freq=2048, f_max=None,
 
 
 def resample(x, rate, new_rate):
-    """Resample a signal to *new_rate* (Fourier method) -> ``(samples, new_rate)``.
+    """Resample a signal to *new_rate* (Fourier method).
+
+    Returns ``(samples, new_rate)``.
 
     Sample ``k`` is the band-limited signal at time ``k / new_rate``, also when
     ``len(x) * new_rate / rate`` is not a whole number (the length is then rounded).
