@@ -44,6 +44,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `fit_line`, `fit_ellipse` and the parabola fit in `measure` return +90 degrees for a vertical axis, never -90, like the other fits of the module.
 - `hand_eye_calibration`: the text names the direction of the two pose lists, and a warning is given when the poses do not fit the model, for example because the camera poses are inverted. The result is unchanged.
 - Union, intersection, difference and symmetric difference of closed contours work on whole pixels. The text says so now, and a warning is given when a contour changes its area by more than 10 % that way; a strip thinner than a pixel can vanish.
+- `write_volume` wrote an empty file, and replaced an existing one by it, when the name ended in `.NPY` or `.NPZ` in capitals. The data is written now.
 
 ### Defaults that changed since 1.3.4
 
@@ -83,6 +84,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `line_orientation`, a horizontal line given from right to left | 180 degrees (as pi) | 0 |
 | `get_region_thickness`, strips 1 / 3 / 5 px wide | 2 / 4 / 6 px | 1 / 3 / 5 px |
 | `fit_line`, `angle_deg` of a vertical line | -90 or +90, by rounding | +90 |
+| `write_volume("scan.NPY", v)` | a file of 0 bytes, no error | the volume |
 
 ## 1.3.4 — 2026-12-26
 

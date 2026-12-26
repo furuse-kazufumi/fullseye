@@ -673,9 +673,10 @@ def write_volume(path: str, vol, meta: Optional["VolumeMeta"] = None) -> None:
     elif suf in TIFF_FORMATS:
         _write_tiff(p, v)
     elif suf == ".npy":
-        defs_io.atomic_write(p, lambda tmp: np.save(tmp, v))
+        # suffix: NumPy appends a second one to a temporary name ending in ".NPY" and leaves it empty
+        defs_io.atomic_write(p, lambda tmp: np.save(tmp, v), suffix=".npy")
     elif suf == ".npz":
-        defs_io.atomic_write(p, lambda tmp: np.savez(tmp, volume=v))
+        defs_io.atomic_write(p, lambda tmp: np.savez(tmp, volume=v), suffix=".npz")
     elif suf in DICOM_FORMATS:
         raise ValueError("%s: DICOM series writing is out of scope for write_volume — "
                          "write NIfTI / NRRD / MetaImage instead" % p)
