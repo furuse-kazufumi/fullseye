@@ -123,7 +123,30 @@ def test_rel_invar_is_halcons_printed_formula():
     m = R.moments_2nd_invar(X)
     r = R.moments_2nd_rel_invar(X)
     assert r["PHI1"] == pytest.approx(m["M20"] + m["M02"])
-    assert r["PHI2"] == pytest.approx((m["M20"] + m["M02"]) ** 2 + m["M11"] ** 2)
+    assert r["PHI2"] == pytest.approx((m["M20"] - m["M02"]) ** 2 + 4 * m["M11"] ** 2)
+
+
+def test_rel_invar_does_not_change_when_the_region_is_turned():
+    y, x = np.mgrid[:601, :601] - 300.0
+    got = []
+    for deg in (0, 17, 45, 90):
+        t = np.radians(deg)
+        u, v = x * np.cos(t) + y * np.sin(t), y * np.cos(t) - x * np.sin(t)
+        got.append(R.moments_2nd_rel_invar(RunSet.from_dense((abs(u) < 220) & (abs(v) < 60))))
+    # a solid rectangle a x b: M20 - M02 = (a / b - b / a) / 12
+    truth = ((440 / 120 - 120 / 440) / 12) ** 2
+    assert [g["PHI2"] for g in got] == pytest.approx([truth] * 4, rel=0.02)
+    assert [g["PHI1"] for g in got] == pytest.approx([(440 / 120 + 120 / 440) / 12] * 4, rel=0.02)
+
+
+def test_rel_invar_is_the_answer_of_object_table():
+    import fullseye as fs
+    m = _mask(9, 14)
+    t = fs.object_table([m], features="moments_phi1 moments_phi2 moments_m21_invar area")
+    r = R.moments_2nd_rel_invar(RunSet.from_dense(m), sampling="pixels")
+    assert (t["moments_phi1"][0], t["moments_phi2"][0]) == pytest.approx((r["PHI1"], r["PHI2"]), rel=1e-9)
+    third = R.moments_3rd_invar(RunSet.from_dense(m), sampling="pixels")["M21"]
+    assert t["moments_m21_invar"][0] == pytest.approx(third / t["area"][0] ** 0.5, rel=1e-9)
 
 
 def test_scaling_keeps_the_invariants_with_area_sampling():

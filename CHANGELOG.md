@@ -30,6 +30,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   `vol_region_props` say what their numbers are worth for one or two pixels, `select_shape` and `blob_select` name `object_select` for several
   features. Example: `examples/object_table_select.py`. Nothing that existed answers differently.
 
+### `realrun.moments_2nd_rel_invar`: `PHI2` corrected (the answer changes)
+
+- `PHI2` is now `(M20 - M02)**2 + 4 * M11**2`, which stays the same when the region is turned, as an invariant must. It was
+  `(M20 + M02)**2 + M11**2`, the formula that HALCON's reference printed up to version 12; from version 13 on it prints the one used now.
+  Limits set on the old value have to be chosen again. `PHI1` and all other answers are unchanged. The description of `moments_3rd_invar` now says
+  that it divides by `F**2.5` (independent of the size) where HALCON's reference prints `F**3`.
+
 ### A click in a window chooses a region, and the table shows only this one
 
 - New ops `blob_select_at` (label image), `region_select_at` (mask or list of regions) and `polygon_select_at` (polygons or contours):
