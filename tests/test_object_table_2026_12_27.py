@@ -156,9 +156,13 @@ def test_overlapping_regions_are_measured_with_all_their_pixels():
     b[15:35, 15:35] = True
     both = fs.object_table([a, b], features="area row holes solidity")
     assert both["area"].tolist() == [400, 400] and both["label"].tolist() == [1, 2]
-    for form in (np.stack([a, b]), fs.realrun.RunFamily.from_masks([a, b]) if hasattr(getattr(fs, "realrun", None), "RunFamily")
-                 and hasattr(fs.realrun.RunFamily, "from_masks") else [a, b]):
-        assert fs.object_table(form, features="area")["area"].tolist() == [400, 400]
+    import realrun
+    family = realrun.RunFamily.from_runsets([realrun.RunSet.from_dense(m) for m in (a, b)])
+    for form in (np.stack([a, b]), family):
+        t = fs.object_table(form, features="area row holes solidity")
+        assert [t[n].tolist() for n in t["columns"]] == [both[n].tolist() for n in both["columns"]]
+    left = fs.object_select(family, "row > 20")
+    assert left["labels"].tolist() == [2] and fs.object_table(left["regions"], features="row")["row"].tolist() == [24.5]
     kept = fs.object_select([a, b], "row < 20")["regions"]
     assert len(kept) == 1 and np.array_equal(kept[0], a)
 
