@@ -173,6 +173,14 @@ def _centre_and_scale(p: np.ndarray, what: str):
     return mx, my, xc, yc, scale
 
 
+def _plus_90(ang: float) -> float:
+    """[-90, 90) に畳んだ軸の角の下端だけを +90 に移し、(-90, 90] にする。
+
+    垂直な軸が丸めで -90 と +90 に分かれないよう、:func:`_half_turn_angle` と同じ 1e-9 度の幅で
+    寄せる。それ以外の角は 1 ビットも変えない(_half_turn_angle に替えると最後の桁が動く)。"""
+    return 90.0 if ang + 90.0 < 1e-9 else ang
+
+
 def fit_line(points) -> dict:
     """Total-least-squares line fit to (row, col) points — orthogonal regression via
     SVD, minimising the perpendicular distance (unlike y-on-x regression, it is
@@ -190,7 +198,7 @@ def fit_line(points) -> dict:
     dx, dy = float(vt[0, 0]), float(vt[0, 1])          # unit direction (col, row)
     resid = (x - mx) * (-dy) + (y - my) * dx           # signed perpendicular distance
     ang = np.degrees(np.arctan2(dy, dx))
-    ang = ((ang + 90.0) % 180.0) - 90.0                # direction is a line, not a ray
+    ang = _plus_90(((ang + 90.0) % 180.0) - 90.0)      # direction is a line, not a ray
     return {"cy": my, "cx": mx, "dy": dy, "dx": dx,
             "angle_deg": float(ang), "rms": float(np.sqrt(np.mean(resid ** 2)))}
 
@@ -303,7 +311,7 @@ def fit_curve_principal_axis(points, degree: int = 2,
     fitted_xy = center + fitted_local @ vt
     slope = np.polyval(np.polyder(coef), local[:, 0])
     geometric = (local[:, 1] - fitted_local[:, 1]) / np.sqrt(1.0 + slope * slope)
-    angle = float(((np.degrees(np.arctan2(vt[0, 1], vt[0, 0])) + 90) % 180) - 90)
+    angle = _plus_90(float(((np.degrees(np.arctan2(vt[0, 1], vt[0, 0])) + 90) % 180) - 90))
     return {"angle_deg": angle, "centroid": center[::-1].copy(),
             "coefficients": coef, "axes": vt, "local_points": local,
             "fitted_points": fitted_xy[:, ::-1],
@@ -365,7 +373,7 @@ def fit_ellipse(points) -> dict:
     ra, rb = float(axes[imaj]), float(axes[1 - imaj])
     vmaj = vec[:, imaj]                                # (x, y) direction of the major axis
     ang = np.degrees(np.arctan2(float(vmaj[1]), float(vmaj[0])))
-    ang = ((ang + 90.0) % 180.0) - 90.0
+    ang = _plus_90(((ang + 90.0) % 180.0) - 90.0)
     x0, y0 = mx + sc * float(u0), my + sc * float(v0)
     # (u, v) = ((x-mx)/sc, (y-my)/sc) の 2 次曲線を sc² 倍して元の座標の係数へ戻す。
     coef = np.array([

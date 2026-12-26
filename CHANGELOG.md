@@ -41,6 +41,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `get_region_thickness`: a strip with an odd width was reported one pixel too thick. Up to 3 times slower when the region fills a large picture.
 - Text of `find_caltab`: the centres come from the thresholded pixels and are good to about 0.05 to 0.1 px (at most 0.3 px); the text names a finer way.
 - Text of `vector_to_proj_hom_mat2d_distortion`: it does not estimate a lens distortion, and its `kappa` is always 0.
+- `fit_line`, `fit_ellipse` and the parabola fit in `measure` return +90 degrees for a vertical axis, never -90, like the other fits of the module.
 
 ### Defaults that changed since 1.3.4
 
@@ -79,6 +80,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `hough_line_trans_dir`, votes more than half a cell from their line | 2137 of 3000 | 0 of 3000 |
 | `line_orientation`, a horizontal line given from right to left | 180 degrees (as pi) | 0 |
 | `get_region_thickness`, strips 1 / 3 / 5 px wide | 2 / 4 / 6 px | 1 / 3 / 5 px |
+| `fit_line`, `angle_deg` of a vertical line | -90 or +90, by rounding | +90 |
 
 ## 1.3.4 — 2026-12-26
 
