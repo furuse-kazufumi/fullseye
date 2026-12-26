@@ -45,6 +45,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `sk_wavelet`: a picture without noise (plain, a ramp, drawn shapes) caused an error; it comes back unchanged now.
 - `polar_trans_image`, `tf_log_polar`: a few samples at the outer radius were mixed with black.
 - `polar_trans_image_inv` (and the version for regions): it took the nearest pixel and gave jagged edges; it interpolates like the forward operator now.
+- `xsk3_is_low_contrast`: the limit was twice as high as stated, because the library takes a picture as -1 to 1.
 
 ### Defaults that changed since 1.3.4
 
@@ -86,6 +87,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `sk_wavelet` on a plain picture | error, or the fallback | the picture |
 | `polar_trans_image` on a plain picture that is wider than high | a few dark pixels | plain |
 | `polar_trans_image_inv` | nearest pixel | bilinear |
+| `xsk3_is_low_contrast(a=1)`, a picture using 0.8 of the range (limit 0.45) | low contrast | not low |
 
 ## 1.3.4 — 2026-12-26
 

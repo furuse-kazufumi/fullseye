@@ -364,7 +364,8 @@ RECIPES = {
  "xsk3_is_low_contrast": {
   "in": "image",
   "out": "feature",
-  "recipe": "np.float64(float(exposure.is_low_contrast(np.clip(v,0,1), fraction_threshold=0.05+0.4*a)))",
+  # skimage は float の全レンジを -1..1(幅 2)とみなす。[0,1](幅 1)に対する割合にするため 2 で割る。
+  "recipe": "np.float64(float(exposure.is_low_contrast(np.clip(v,0,1), fraction_threshold=(0.05+0.4*a)/2)))",
   "cat": "features"
  },
  "xsk3_estimate_sigma": {
