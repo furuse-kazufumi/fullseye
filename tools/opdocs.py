@@ -116,6 +116,9 @@ LEDGER_DIMS = {
                 "module": "fullseye_view", "family": "picture_window"},
     "cadmap": {"registry": "opscadmap", "table": "OPSCADMAP",
                "module": "cadmap", "family": "cad_surface_mapping"},
+    # 2026-12-27: カメラの目で見た 2-D と 3-D の往復(名前は仮、opscamview.PROVISIONAL)。
+    "camview": {"registry": "opscamview", "table": "OPSCAMVIEW",
+                "module": "camview", "family": "camera_view"},
     "annotate": {"registry": "opsannotate", "table": "OPSANNOTATE",
                  "module": "annotate", "family": "figure_annotation"},
     "gfx2d": {"registry": "opsgfx2d", "table": "OPSGFX2D",

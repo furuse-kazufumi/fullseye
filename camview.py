@@ -85,7 +85,7 @@ def _inv(T):
 
 
 def camera_pose_convert(pose, from_axes=None, from_direction=None, to_axes="opencv", to_direction="world_to_camera"):
-    """カメラの姿勢 (4,4) を、ある決まりから別の決まりへ書き換える / rewrite a camera pose in another convention.
+    """カメラの姿勢 (4,4) を、ある決まりから別の決まりへ書き換える。
 
     ``from_axes`` / ``to_axes``: ``"opencv"``・``"opengl"``・``"ros"``(モジュールの説明を参照)。
     ``from_direction`` / ``to_direction``: ``"world_to_camera"``・``"camera_to_world"``。
@@ -145,7 +145,7 @@ class CameraModel:
 
 
 def camera_model(K, size, pose=None, *, axes=None, direction=None, dist=None, pixel_center="integer", unit=None):
-    """カメラ 1 個を作る / build one camera: K, image size, pose with its convention, lens distortion.
+    """カメラ 1 個を、内部行列・画像の大きさ・姿勢とその決まり・レンズのゆがみから作る。
 
     ``K`` (3,3) [画素]、``size = (width, height)``、``pose`` = 4x4・3x4・``(R, t)``。姿勢を渡す時は ``axes``
     (``"opencv"`` / ``"opengl"`` / ``"ros"``)と ``direction``(``"world_to_camera"`` / ``"camera_to_world"``)を必ず言う。
@@ -205,7 +205,7 @@ def _need_cam(cam, op) -> CameraModel:
 
 
 def camera_convention_find(pose, K, points, uv, *, dist=None, tol_px=2.0) -> dict:
-    """姿勢の数字がどの決まりかを、点と画素の組から見つける / which convention is this pose in?
+    """姿勢の数字がどの決まりかを、点と画素の組から見つける。
 
     ``points`` (N,3) 世界の点と、それが写っている画素 ``uv`` (N,2)(列, 行)を渡す。3 組の軸 × 2 つの向きの 6 通りで
     写し、ずれの中央値を比べる。返り値: ``axes``・``direction``(決まらなければ None)、``error_px``、``table``(6 通り、
@@ -269,7 +269,7 @@ _CONVENTIONS = (
 
 
 def camera_conventions() -> list:
-    """今ある投影・描画の関数がどの決まりかの表(dict の list) / the convention each existing function uses.
+    """今ある投影・描画の関数がどの決まりかの表(dict の list)。
 
     各行: ``function``・``axes``・``direction``・``pixel_order``(``"uv"`` = 列, 行 / ``"row_col"``)・``note``。
     :class:`CameraModel` の ``pose(axes, direction)`` にこの 2 つを渡せば、その関数に渡す 4x4 になる。
@@ -615,7 +615,7 @@ def _cast_prim(kind, p, o, d):
 # B. 3-D -> 2-D                                                                #
 # --------------------------------------------------------------------------- #
 def view_points_to_pixels(cam, points) -> dict:
-    """世界の点 (N,3) をカメラの画素へ / world points to pixels, with the reason when a point is not in the picture.
+    """世界の点 (N,3) をカメラの画素へ。
 
     返り値(どれも N 個、並びは入力のまま): ``uv`` (N,2) = (列, 行)、``depth`` = 光軸の向きの距離(後ろは負)、``in_front``、
     ``in_lens``(ゆがみの式が使える範囲。強い樽型では外の点が式の折り返しで画像の中へ戻って見えるので分ける)、``in_image``
@@ -665,7 +665,7 @@ def _splat(cam, r):
 
 
 def view_render(cam, objects, *, light=None, ambient=0.35, background=(0.0, 0.0, 0.0)) -> dict:
-    """物の並びをカメラで見て、色・深さ・番号・法線・3-D 座標を同じ画素の並びで返す / everything a camera sees, per pixel.
+    """物の並びをカメラで見て、色・深さ・番号・法線・3-D 座標を同じ画素の並びで返す。
 
     ``objects`` は dict の list。1 つの dict に次のどれか 1 つ: ``"mesh": (V, F)``(``color`` 1 色か面ごと、``vertex_color``)/
     ``"points": (N,3)``(``color``、``normals``、``radius_px`` = 1.5)/ ``"gs"``: 3DGS の dict(:func:`gsplatnp.gs_from_world`)/
@@ -796,7 +796,7 @@ def view_render(cam, objects, *, light=None, ambient=0.35, background=(0.0, 0.0,
 # C. 2-D -> 3-D                                                                #
 # --------------------------------------------------------------------------- #
 def view_pixels_to_rays(cam, uv) -> dict:
-    """画素 (N,2)(列, 行)→ 世界の視線 / viewing rays of pixels, in the world.
+    """画素 (N,2)(列, 行)→ 世界の視線。
 
     返り値: ``origin`` (3,)(カメラの位置)、``direction`` (N,3)(長さ 1)、``per_depth`` (N,3)(深さ 1 あたりの進み。
     ``origin + depth * per_depth`` がその深さの点)、``ok``(ゆがみの式で戻せず視線が決まらない画素は False、値は NaN)、
@@ -820,7 +820,7 @@ def _depth_image(cam, depth, op):
 
 
 def view_pixels_to_points(cam, uv, depth, *, depth_kind="z", sample="nearest") -> dict:
-    """画素と深さ → 世界の点 / pixels with depth to world points.
+    """画素と深さ(深さ画像か、画素ごとの値)から、世界の座標の点を求める。
 
     ``uv`` (N,2) = (列, 行)、小数でよい。``depth``: N 個の深さ、深さ画像 (H,W)、または :func:`view_render` の返り値。
     0・負・NaN・inf の深さは「測れていない」。``depth_kind``: ``"z"``(光軸の向きの距離、深度カメラと描画の決まり)か
@@ -869,7 +869,7 @@ def view_pixels_to_points(cam, uv, depth, *, depth_kind="z", sample="nearest") -
 
 
 def view_ray_hits(cam, uv, objects) -> dict:
-    """画素の視線が当たる所を、手前から順に**全部**返す / every hit of the viewing ray of each pixel, nearest first.
+    """画素の視線が当たる所を、手前から順に**全部**返す。
 
     ``uv`` (N,2) = (列, 行)。``objects`` は :func:`view_render` と同じ(``"gs"`` だけは面が無いので断る。描いた深さを
     :func:`view_pixels_to_points` に渡す)。隠れた物も、裏側の面も返す。同じ所をもう一度クリックして奥の物へ移るには、
@@ -972,7 +972,7 @@ def _fill_polygon(xy, shape):
 
 def view_region_to_points(cam, view, *, mask=None, box_xyxy=None, contour_xy=None, contour_rc=None, fill=True,
                           object_id=None, one_surface=False, at_xy=None, depth_sd=None) -> dict:
-    """画像の領域・矩形・輪郭 → その中に見えている 3-D の点の組と、その位置・向き / the 3-D points seen in a 2-D region.
+    """画像の領域・矩形・輪郭 → その中に見えている 3-D の点の組と、その位置・向き。
 
     ``view``: :func:`view_render` の返り値か、深さ画像 (H,W)(深度カメラのものも可)。範囲は 1 つだけ選ぶ:
     ``mask`` (H,W) / ``box_xyxy`` = (列0, 行0, 列1, 行1)、両端の画素を含む / ``contour_xy`` (N,2) = (列, 行) か
@@ -986,7 +986,8 @@ def view_region_to_points(cam, view, *, mask=None, box_xyxy=None, contour_xy=Non
     ``one_surface=True``: 範囲の中の平らな面 1 枚だけを残す。箱の上の面と側面のように、同じ物の 2 つの面を分けるのに使う。
     ``at_xy`` = (列, 行) を渡すとその画素を含む面、渡さなければ一番広い面。1/深さは平らな面の上で画素の一次式になる事を使い、
     3x3 画素の平均のずれで分けるので、雑音より小さい段差の縁の画素も落とせる。``depth_sd``: 深さの雑音の標準偏差。None なら
-    隣の画素との差から見積もる。
+    隣の画素との差から見積もる。雑音が隣の面との 1 画素あたりの段差より大きい時は、縁で 1〜2 画素ぶん広く残る。段差の 3 倍ほどに
+    なると面を取り違える事がある(``frame`` の ``extent``・``flatness`` で気づける)。
 
     ``frame``: 見えている面を 1 枚の平らな板とみなした時の位置と向き。``center``、``axes`` (3,3)(行 = 長い向き、短い向き、
     カメラの側を向く法線の右手系)、``extent``(長い向き・短い向きの幅)、
@@ -1181,7 +1182,7 @@ def _surface_frame(X, d, depth, cam):
 
 
 def view_box_to_floor(cam, box_xyxy, floor_point=(0.0, 0.0, 0.0), floor_normal=(0.0, 0.0, 1.0)) -> dict:
-    """検出の矩形 → 床の上の位置と大きさ / where a detected thing stands on the floor, and how big it is.
+    """検出の矩形から、物が立つ床の上の位置と、その幅・高さを求める。
 
     ``box_xyxy`` (N,4) か (4,) = (列0, 行0, 列1, 行1)、物の縁の位置。床は ``floor_point`` を通り ``floor_normal`` を上とする平面。
 
@@ -1256,7 +1257,7 @@ VISIBLE_STATES = ("visible", "hidden", "outside the picture", "behind the camera
 
 
 def view_visible_points(cam, points, depth, *, tol=None, normals=None) -> dict:
-    """世界の点が、この深さ画像のカメラから見えているか / is each point seen, hidden, or outside the picture?
+    """世界の点が、この深さ画像のカメラから見えているか。
 
     ``depth``: (H,W) の深さ画像か :func:`view_render` の返り値(場面の全部の物を入れたもの)。``tol``: 点の深さと画像の深さの差を
     同じ面とみなす幅 [世界の単位]。None なら点の深さの 0.5 %。斜めの面では 1 画素の中でも深さが変わるので、隣の画素との差
@@ -1372,7 +1373,7 @@ def _carried(kind, item, value, weight, n, empty):
 
 
 def view_carry_to_points(views, points, *, tol=None, normals=None) -> dict:
-    """画像の番号か色を、点群の点へ運ぶ(何枚でも)/ carry image labels or colours to 3-D points, from any number of views.
+    """画像の番号か色を、点群の点へ運ぶ(何枚でも)。
 
     ``views``: ``[(camera, image, depth), ...]``。``image`` は番号の画像(整数 (H,W)、番号は 0 以上)か色の画像 (H,W,3)
     (0..1、uint8 は 255 で割る)。``depth`` はそのカメラの深さ画像。深さが要るのは、隠れた点に手前の物の番号を付けないため
@@ -1411,7 +1412,7 @@ def view_carry_to_points(views, points, *, tol=None, normals=None) -> dict:
 
 
 def view_carry_to_faces(views, V, F, *, tol=None) -> dict:
-    """画像の番号か色を、メッシュの面へ運ぶ / carry image labels or colours to the faces of a mesh.
+    """画像の番号か色を、何枚でもまとめて、メッシュの面 1 枚ずつへ運ぶ。
 
     ``views``・``tol``・決まり方は :func:`view_carry_to_points` と同じ。画像ごとに、その面が写っていて手前に何も無い画素の
     多数決(色は平均)で 1 票を作り、画像の間で多数決する。1 画素にも満たない面は、重心が見えていればその画素で票を作る。
@@ -1471,7 +1472,7 @@ def view_carry_to_faces(views, V, F, *, tol=None) -> dict:
 
 
 def view_carry_to_image(cam, depth, views, *, tol=None) -> dict:
-    """ほかのカメラの画像の番号か色を、このカメラの画素へ運ぶ / carry labels or colours into another camera's picture.
+    """ほかのカメラの画像の番号か色を、このカメラの画素へ運ぶ。
 
     ``cam``・``depth``: 行き先のカメラと、その深さ画像。各画素が見ている 3-D の点を求め、:func:`view_carry_to_points` で
     ``views``(元の画像)から番号を集める。元の画像から隠れている所には付けない。3-D の物・面・点の番号をそのまま画像に
@@ -1519,7 +1520,7 @@ def _corners(r):
 
 
 def view_visible_share(cam, objects) -> dict:
-    """物ごとに、どれだけ見えているか / how much of each object the camera sees, and what hides the rest.
+    """物ごとに、見えている・隠れている・画面の外の割合と、何に隠されているかを出す。
 
     ``objects`` は :func:`view_render` と同じ。物を 1 つだけで描いた時の画素(画面の外まで広げて数える)を全体とし、それを
     見えている・他の物に隠れている・画面の外、の 3 つに分ける。画素で数えるので「カメラから見た面積」の割合で、裏側の面は
@@ -1608,7 +1609,7 @@ def view_visible_share(cam, objects) -> dict:
 # --------------------------------------------------------------------------- #
 def view_point_uncertainty(cam, uv, depth=None, *, plane=None, pixel_sd=0.0, depth_sd=0.0, focal_sd=0.0, center_sd=0.0,
                            rotation_sd=0.0, position_sd=0.0) -> dict:
-    """画素から出した 3-D の位置の誤差を、大きさと向きで / the error of a 3-D position made from a pixel, with its direction.
+    """画素から出した 3-D の位置の誤差を、大きさと向きで。
 
     点は ``uv`` (N,2) と ``depth`` (N 個、光軸の向き) から、または ``plane=(point, normal)`` との交点(床の上の位置など)から出す。
     どちらか 1 つを渡す。誤差はどれも標準偏差で、互いに独立とみなす:

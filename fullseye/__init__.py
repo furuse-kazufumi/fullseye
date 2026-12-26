@@ -1575,33 +1575,11 @@ __all__ += [
 ]
 
 # What a camera sees of a 3-D scene, and back from its pixels to 3-D (camview; the conventions are written there).
-from camview import (  # noqa: E402
-    CameraModel, camera_model, camera_pose_convert, camera_convention_find, camera_conventions, view_points_to_pixels, view_render,
-    view_pixels_to_rays, view_pixels_to_points, view_ray_hits, view_region_to_points, view_box_to_floor,
-    view_visible_points, view_carry_to_points, view_carry_to_faces, view_carry_to_image,
-    view_visible_share, view_point_uncertainty,
-)
+# The names are provisional and read from one place, opscamview.NAMES.
+from opscamview import public as _camview_public  # noqa: E402
 
-__all__ += [
-    "CameraModel",
-    "camera_model",
-    "camera_pose_convert",
-    "camera_convention_find",
-    "camera_conventions",
-    "view_points_to_pixels",
-    "view_render",
-    "view_pixels_to_rays",
-    "view_pixels_to_points",
-    "view_ray_hits",
-    "view_region_to_points",
-    "view_box_to_floor",
-    "view_visible_points",
-    "view_carry_to_points",
-    "view_carry_to_faces",
-    "view_carry_to_image",
-    "view_visible_share",
-    "view_point_uncertainty",
-]
+globals().update(_camview_public())
+__all__ += list(_camview_public())
 
 # The person at the screen: show(img) or show("out.png") opens a window, windows() lists, moves and closes them.
 from fullseye_view import show, show_image, windows  # noqa: E402

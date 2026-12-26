@@ -479,6 +479,8 @@ def make_generators():
         # 閉凸包 / 直方体 / 開いた平面パッチの 3 種を混ぜる(理由は _mesh の
         # docstring)
         "mesh": _mesh,
+        # カメラ 1 個(camview.CameraModel)。型の名前は仮で opscamview.CAMERA_KIND から読む。
+        __import__("opscamview").CAMERA_KIND: lambda rng: _cam_view()[0],
         # labels は **2-D 画像と 3-D volume の 2 種を混ぜる**。既存 7 producers は
         # 3-D (D,H,W) か 1-D (N,) しか産まず**2-D のラベル画像を産む op が 1 つも
         # 無い**(実測)ので 2-D の種は必須。一方 3-D を種に置かないと
@@ -8187,7 +8189,57 @@ def _b_vial_moving_track(pool, rng):
     return (frames,), {"threshold": 0.2, "min_area_px": 2}
 
 
+# --- camview(2026-12-27): 24x32 の小さい画像で、箱・床・深さをその場で描いて渡す --- #
+def _cam_view(eye=(3.0, -2.0, 1.5)):
+    import camview
+    import render3d
+    cam = camview.camera_model([[30.0, 0, 15.5], [0, 30.0, 11.5], [0, 0, 1.0]], (32, 24), render3d.look_at(eye, (0.0, 0.0, 0.0)),
+                               axes="opengl", direction="world_to_camera")
+    return cam, camview.view_render(cam, [{"box": {"center": (0, 0, 0), "size": (1, 1, 1)}, "id": 4}])
+
+
+def _cam_mesh():
+    V = np.array([[x, y, z] for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)])
+    return V, np.array([[0, 1, 3], [0, 3, 2], [4, 7, 5], [4, 6, 7], [0, 5, 1], [0, 4, 5], [2, 3, 7], [2, 7, 6]])
+
+
+def _cam_convention(pool, rng):
+    import camview
+    cam = _cam_view()[0]
+    P = rng.uniform(-0.5, 0.5, (8, 3))
+    return (cam.pose("opengl", "camera_to_world"), cam.K, P, camview.view_points_to_pixels(cam, P)["uv"]), {}
+
+
+def _cam_views():
+    return [(c, v["object_id"], v["depth"]) for c, v in (_cam_view(), _cam_view((-2.0, 3.0, 1.0)))]
+
+
+def _cam_uv(rng):
+    return rng.uniform((8, 6), (24, 18), (6, 2))
+
+
+_CAMVIEW_ENTRIES = {
+    "camera_model": lambda pool, rng: ((_cam_view()[0].K, (32, 24), np.eye(4)), {"axes": "opencv", "direction": "world_to_camera"}),
+    "camera_pose_convert": lambda pool, rng: ((_cam_view()[0].pose("opengl", "world_to_camera"), "opengl", "world_to_camera"), {}),
+    "camera_convention_find": _cam_convention,
+    "view_points_to_pixels": lambda pool, rng: ((_cam_view()[0], rng.uniform(-0.5, 0.5, (8, 3))), {}),
+    "view_render": lambda pool, rng: ((_cam_view()[0], _cam_mesh()), {}),
+    "view_visible_points": lambda pool, rng: ((_cam_view()[0], rng.uniform(-0.5, 0.5, (8, 3)), _cam_view()[1]["depth"]), {}),
+    "view_visible_share": lambda pool, rng: ((_cam_view()[0], _cam_mesh()), {}),
+    "view_pixels_to_rays": lambda pool, rng: ((_cam_view()[0], _cam_uv(rng)), {}),
+    "view_pixels_to_points": lambda pool, rng: ((_cam_view()[0], _cam_uv(rng), _cam_view()[1]["depth"]), {}),
+    "view_ray_hits": lambda pool, rng: ((_cam_view()[0], _cam_uv(rng), _cam_mesh()), {}),
+    "view_region_to_points": lambda pool, rng: ((_cam_view()[0], _cam_view()[1]["depth"]), {"box_xyxy": (8, 6, 24, 18)}),
+    "view_box_to_floor": lambda pool, rng: ((_cam_view()[0], np.array([[10.0, 6.0, 20.0, 18.0]])), {"floor_point": (0, 0, -0.5)}),
+    "view_point_uncertainty": lambda pool, rng: ((_cam_view()[0], _cam_uv(rng), 3.0), {"depth_sd": 0.01, "pixel_sd": 0.5}),
+    "view_carry_to_points": lambda pool, rng: ((_cam_views(), rng.uniform(-0.5, 0.5, (8, 3))), {}),
+    "view_carry_to_faces": lambda pool, rng: ((_cam_views(), *_cam_mesh()), {}),
+    "view_carry_to_image": lambda pool, rng: ((_cam_view()[0], _cam_view()[1]["depth"], _cam_views()[1:]), {}),
+}
+
+
 OP_ARG_BUILDERS = {
+    **{__import__("opscamview").NAMES[k]: v for k, v in _CAMVIEW_ENTRIES.items()},
     **_MV_BUILDERS,
     "archive_probe": lambda pool, rng: ((_archive_probe_payload(),), {}),
     "archive_list": lambda pool, rng: ((_archive_probe_payload(),), {}),
@@ -9137,6 +9189,7 @@ def _is_lab(v):
 
 
 TYPE_CHECKS = {
+    __import__("opscamview").CAMERA_KIND: lambda v: type(v).__name__ == "CameraModel",
     # --- 2026-09-02 に登録した 9 台帳が持ち込んだ型の述語 ------------------
     # 述語が無いと「宣言 out=X の op が何を返しても TYPEMISS にならない」ので、
     # 検査面を増やしたつもりで増えていない状態になる。台帳が提案を持つもの

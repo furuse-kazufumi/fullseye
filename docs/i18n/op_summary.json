@@ -12904,6 +12904,159 @@
    "de": "IDs der von dieser Kamera **tatsächlich sichtbaren** Flächen (aufsteigend, ``indices``-Sort).",
    "hi": "इस camera से **वास्तव में दिखने वाले** face के ID (आरोही क्रम, ``indices`` sort)।"
   },
+  "camview/camera_model": {
+   "fp": "2cf8c80637f6",
+   "en": "Builds one camera from the intrinsic matrix, picture size, pose with its convention, and lens distortion.",
+   "zh": "由内参矩阵、图像尺寸、带约定的位姿和镜头畸变创建一个相机。",
+   "tw": "由內部參數矩陣、影像尺寸、帶慣例的位姿和鏡頭畸變建立一個相機。",
+   "ko": "내부 행렬·영상 크기·규약을 밝힌 자세·렌즈 왜곡으로 카메라 한 대를 만듭니다.",
+   "de": "Erzeugt eine Kamera aus Kameramatrix, Bildgröße, Pose samt Konvention und Linsenverzeichnung.",
+   "hi": "intrinsic matrix, image के आकार, convention सहित pose और lens distortion से एक camera बनाता है।"
+  },
+  "camview/camera_pose_convert": {
+   "fp": "493d0ba2496f",
+   "en": "Rewrites a camera pose (4,4) from one convention into another.",
+   "zh": "把相机位姿 (4,4) 从一种约定改写为另一种约定。",
+   "tw": "把相機位姿 (4,4) 從一種慣例改寫為另一種慣例。",
+   "ko": "카메라 자세 (4,4)를 한 규약에서 다른 규약으로 바꿔 씁니다.",
+   "de": "Schreibt eine Kamerapose (4,4) von einer Konvention in eine andere um.",
+   "hi": "camera pose (4,4) को एक convention से दूसरे convention में बदलता है।"
+  },
+  "camview/camera_convention_find": {
+   "fp": "bd6d950bbb7e",
+   "en": "Finds which convention the numbers of a pose are in, from points and their pixels.",
+   "zh": "由点与像素的对应关系找出位姿数值采用的是哪种约定。",
+   "tw": "由點與像素的對應關係找出位姿數值採用的是哪種慣例。",
+   "ko": "점과 화소의 짝으로 자세의 숫자가 어느 규약인지 찾습니다.",
+   "de": "Findet aus Punkten und ihren Pixeln heraus, in welcher Konvention die Zahlen einer Pose stehen.",
+   "hi": "points और उनके pixels की जोड़ियों से पता लगाता है कि pose के अंक किस convention में हैं।"
+  },
+  "camview/camera_conventions": {
+   "fp": "9321985a27c4",
+   "en": "Table (list of dict) of the convention each existing projection and drawing function uses.",
+   "zh": "现有投影与绘制函数各自采用哪种约定的表(dict 的 list)。",
+   "tw": "現有投影與繪製函式各自採用哪種慣例的表(dict 的 list)。",
+   "ko": "기존의 투영·그리기 함수가 각각 어느 규약을 쓰는지의 표(dict의 list).",
+   "de": "Tabelle (list von dict): welche Konvention jede vorhandene Projektions- und Zeichenfunktion benutzt.",
+   "hi": "मौजूदा projection और drawing functions कौन सा convention इस्तेमाल करते हैं, इसकी तालिका (dict की list)।"
+  },
+  "camview/view_points_to_pixels": {
+   "fp": "79dde3c7c193",
+   "en": "World points (N,3) to camera pixels.",
+   "zh": "把世界坐标点 (N,3) 投到相机像素。",
+   "tw": "把世界座標點 (N,3) 投到相機像素。",
+   "ko": "세계의 점 (N,3)을 카메라의 화소로 옮깁니다.",
+   "de": "Weltpunkte (N,3) auf Kamerapixel abbilden.",
+   "hi": "world points (N,3) को camera के pixels पर ले जाता है।"
+  },
+  "camview/view_render": {
+   "fp": "e8f6321e5e1b",
+   "en": "Looks at a list of objects with a camera and returns colour, depth, numbers, normals and 3-D coordinates on the same pixels.",
+   "zh": "用相机观察一组物体,以相同的像素排列返回颜色、深度、编号、法线和 3-D 坐标。",
+   "tw": "用相機觀察一組物體,以相同的像素排列傳回顏色、深度、編號、法線和 3-D 座標。",
+   "ko": "물체들을 카메라로 보고 색·깊이·번호·법선·3-D 좌표를 같은 화소 배열로 돌려줍니다.",
+   "de": "Betrachtet eine Liste von Objekten mit einer Kamera und liefert Farbe, Tiefe, Nummern, Normalen und 3-D-Koordinaten auf denselben Pixeln.",
+   "hi": "objects की सूची को camera से देखकर रंग, गहराई, संख्या, normal और 3-D निर्देशांक एक ही pixel क्रम में लौटाता है।"
+  },
+  "camview/view_visible_points": {
+   "fp": "91f2838d67ef",
+   "en": "Tells whether world points are seen by the camera of this depth image.",
+   "zh": "判断世界坐标点能否被该深度图的相机看到。",
+   "tw": "判斷世界座標點能否被該深度圖的相機看到。",
+   "ko": "세계의 점이 이 깊이 영상의 카메라에서 보이는지 알려줍니다.",
+   "de": "Sagt, ob Weltpunkte von der Kamera dieses Tiefenbilds gesehen werden.",
+   "hi": "बताता है कि world points इस depth image के camera से दिखते हैं या नहीं।"
+  },
+  "camview/view_visible_share": {
+   "fp": "dfe0dafca9cb",
+   "en": "For each object, the share that is seen, hidden or outside the picture, and what hides it.",
+   "zh": "对每个物体给出可见、被遮挡、画面外的比例,以及被什么遮挡。",
+   "tw": "對每個物體給出可見、被遮蔽、畫面外的比例,以及被什麼遮蔽。",
+   "ko": "물체마다 보이는·가려진·화면 밖의 비율과 무엇에 가려졌는지를 냅니다.",
+   "de": "Für jedes Objekt der sichtbare, verdeckte und außerhalb des Bildes liegende Anteil und was es verdeckt.",
+   "hi": "हर object का दिखता, छिपा और image से बाहर का अनुपात, और उसे क्या छिपाता है।"
+  },
+  "camview/view_pixels_to_rays": {
+   "fp": "7b607e5018b8",
+   "en": "Pixels (N,2) (column, row) to viewing rays in the world.",
+   "zh": "像素 (N,2)(列, 行)→ 世界坐标中的视线。",
+   "tw": "像素 (N,2)(欄, 列)→ 世界座標中的視線。",
+   "ko": "화소 (N,2)(열, 행) → 세계의 시선.",
+   "de": "Pixel (N,2) (Spalte, Zeile) zu Sehstrahlen in der Welt.",
+   "hi": "pixels (N,2) (column, row) → world में दृष्टि-किरणें।"
+  },
+  "camview/view_pixels_to_points": {
+   "fp": "67955f6fb644",
+   "en": "Finds world points from pixels and depth (a depth image or one value per pixel).",
+   "zh": "由像素和深度(深度图或逐像素的值)求世界坐标点。",
+   "tw": "由像素和深度(深度圖或逐像素的值)求世界座標點。",
+   "ko": "화소와 깊이(깊이 영상 또는 화소별 값)에서 세계 좌표의 점을 구합니다.",
+   "de": "Bestimmt Weltpunkte aus Pixeln und Tiefe (Tiefenbild oder ein Wert je Pixel).",
+   "hi": "pixels और depth (depth image या हर pixel का मान) से world points निकालता है।"
+  },
+  "camview/view_ray_hits": {
+   "fp": "6c7d24a599a4",
+   "en": "Returns **every** place the viewing ray of a pixel hits, nearest first.",
+   "zh": "按由近到远的顺序返回像素视线命中的**所有**位置。",
+   "tw": "依由近到遠的順序傳回像素視線命中的**所有**位置。",
+   "ko": "화소의 시선이 닿는 곳을 가까운 순서로 **모두** 돌려줍니다.",
+   "de": "Liefert **alle** Stellen, die der Sehstrahl eines Pixels trifft, die nächste zuerst.",
+   "hi": "pixel की दृष्टि-किरण जहाँ-जहाँ टकराती है, वे **सभी** स्थान पास से दूर के क्रम में लौटाता है।"
+  },
+  "camview/view_region_to_points": {
+   "fp": "6b44c04bbb50",
+   "en": "Region, rectangle or contour of an image to the 3-D points seen in it, with their position and direction.",
+   "zh": "图像的区域、矩形或轮廓 → 其中可见的 3-D 点集及其位置和朝向。",
+   "tw": "影像的區域、矩形或輪廓 → 其中可見的 3-D 點集及其位置和朝向。",
+   "ko": "영상의 영역·사각형·윤곽 → 그 안에 보이는 3-D 점들과 그 위치·방향.",
+   "de": "Bereich, Rechteck oder Kontur eines Bildes zu den darin sichtbaren 3-D-Punkten mit Lage und Richtung.",
+   "hi": "image का region, rectangle या contour → उसमें दिखने वाले 3-D points और उनकी स्थिति व दिशा।"
+  },
+  "camview/view_box_to_floor": {
+   "fp": "ddc1fd28483b",
+   "en": "From a detection rectangle, the place on the floor where the thing stands, and its width and height.",
+   "zh": "由检测矩形求物体在地面上的站立位置及其宽度和高度。",
+   "tw": "由偵測矩形求物體在地面上的站立位置及其寬度和高度。",
+   "ko": "검출 사각형에서 물체가 선 바닥 위의 위치와 폭·높이를 구합니다.",
+   "de": "Aus einem Erkennungsrechteck die Standposition auf dem Boden sowie Breite und Höhe.",
+   "hi": "detection rectangle से फ़र्श पर वह स्थान जहाँ वस्तु खड़ी है, और उसकी चौड़ाई व ऊँचाई।"
+  },
+  "camview/view_point_uncertainty": {
+   "fp": "69e3e838059f",
+   "en": "The error of a 3-D position made from a pixel, with its size and direction.",
+   "zh": "由像素求得的 3-D 位置的误差,给出大小和方向。",
+   "tw": "由像素求得的 3-D 位置的誤差,給出大小和方向。",
+   "ko": "화소에서 구한 3-D 위치의 오차를 크기와 방향으로 냅니다.",
+   "de": "Der Fehler einer aus einem Pixel gewonnenen 3-D-Position, mit Größe und Richtung.",
+   "hi": "pixel से निकाली गई 3-D स्थिति की त्रुटि, आकार और दिशा सहित।"
+  },
+  "camview/view_carry_to_points": {
+   "fp": "65f6b6dc5de9",
+   "en": "Carries numbers or colours of images (any number of them) to the points of a point cloud.",
+   "zh": "把图像(张数不限)的编号或颜色传到点云的点上。",
+   "tw": "把影像(張數不限)的編號或顏色傳到點雲的點上。",
+   "ko": "영상(몇 장이든)의 번호나 색을 점군의 점으로 옮깁니다.",
+   "de": "Überträgt Nummern oder Farben aus beliebig vielen Bildern auf die Punkte einer Punktwolke.",
+   "hi": "images (कितनी भी) की संख्याएँ या रंग point cloud के points तक ले जाता है।"
+  },
+  "camview/view_carry_to_faces": {
+   "fp": "ca1ed096455f",
+   "en": "Carries numbers or colours from any number of images to each face of a mesh.",
+   "zh": "把任意张图像的编号或颜色传到网格的每个面上。",
+   "tw": "把任意張影像的編號或顏色傳到網格的每個面上。",
+   "ko": "여러 장의 영상에서 번호나 색을 메시의 면 하나하나로 옮깁니다.",
+   "de": "Überträgt Nummern oder Farben aus beliebig vielen Bildern auf jede Fläche eines Netzes.",
+   "hi": "कितनी भी images से संख्याएँ या रंग mesh के हर face तक ले जाता है।"
+  },
+  "camview/view_carry_to_image": {
+   "fp": "9c9b0836462c",
+   "en": "Carries numbers or colours of other cameras' images to the pixels of this camera.",
+   "zh": "把其他相机图像的编号或颜色传到本相机的像素上。",
+   "tw": "把其他相機影像的編號或顏色傳到本相機的像素上。",
+   "ko": "다른 카메라 영상의 번호나 색을 이 카메라의 화소로 옮깁니다.",
+   "de": "Überträgt Nummern oder Farben aus Bildern anderer Kameras auf die Pixel dieser Kamera.",
+   "hi": "दूसरे cameras की images की संख्याएँ या रंग इस camera के pixels तक ले जाता है।"
+  },
   "colortransport/apply_transport": {
    "fp": "3662a5569575",
    "en": "Pull ``target_values`` back onto the source points through a transport plan (the barycentric map).",

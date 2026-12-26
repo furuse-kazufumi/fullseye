@@ -1042,6 +1042,8 @@ def catalog():
         # (profile_synth_naca4)が閉形式の翼型をプールへ入れるので、
         # 関数データしか無いプールでも実際に走る。
         ("opsprofile", "OPSPROFILE", "profile"),
+        # 2026-12-27: カメラと画像の往復。型 camera の作り手は camera_model だけなので、種も置く(chain_fuzz)。
+        ("opscamview", "OPSCAMVIEW", "camview"),
         # 2026-09-06: 形態統計。左右非対称性の PoC が「群で比べる層が無い」と
         # 出したので新設。族の入口 shape_synth_family が (K,N,3) をプールへ
         # 入れるので、shapeset / shapemodel のプールが空にならない。

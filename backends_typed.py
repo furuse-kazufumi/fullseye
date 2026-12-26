@@ -139,6 +139,8 @@ TYPE_TO_SORT = {
 #: 単位に合う種を渡す仕組みができたら外してよい(その時は `opassist` の
 #: 単位ベース種と同じ考え方で `chain_fuzz` 側に種を足すのが筋)。
 _OP_BRIDGE_SKIP = {
+    # 姿勢の 4x4 を書き換える op。元の軸と向きを言わないと断るのが役目で、画像を姿勢とは読めない(名前は仮なので台帳から)
+    __import__("opscamview").NAMES["camera_pose_convert"],
     # 面を**作る**側の op は画像を 1 枚受け取らない(窓の指定だけで描く)
     "cplx_plane_grid",
     "cplx_rational_field",

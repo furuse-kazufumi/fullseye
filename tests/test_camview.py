@@ -246,3 +246,20 @@ def test_no_convention_or_two_are_not_guessed():
     uv = P[:, :2] / P[:, 2:] * [K[0, 0], K[1, 1]] + K[:2, 2]
     r = cv.camera_convention_find(np.eye(4), K, P, uv)
     assert r["axes"] is None and "more than one" in r["reason"]
+
+
+def test_ledger_reads_every_name_from_one_place(monkeypatch):
+    """The names are provisional: one table renames the operator in the ledger and in the package."""
+    import fullseye
+    import opscamview as ledger
+    import typed_catalog
+    assert set(ledger.NAMES) == set(cv.__all__) - {"CAMERA_AXES", "POSE_DIRECTIONS", "VISIBLE_STATES"} and not ledger.missing()
+    assert len(ledger.OPSCAMVIEW) == 17 == len(ledger.NAMES) - 1
+    assert all(m["provisional"] is True for m in ledger.OPSCAMVIEW.values())
+    assert all(getattr(fullseye, new) is getattr(cv, old) for old, new in ledger.NAMES.items())
+    here = [r[0] for r in typed_catalog.catalog() if r[1] == "camview"]
+    assert sorted(here) == sorted(ledger.OPSCAMVIEW)
+    monkeypatch.setitem(ledger.NAMES, "view_render", "another_name")
+    table = ledger._build()
+    assert table["another_name"]["func"] is cv.view_render and "view_render" not in table
+    assert ledger.public()["another_name"] is cv.view_render
