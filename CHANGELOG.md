@@ -26,6 +26,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Sub-pixel positions can change in the last bits. On images with flat steps, where the old rounding broke ties,
   points can move or appear. `tools/subpix_36_diff.py` prints the before/after table.
 
+### `tb_mat_cond` (`mathops.mat_cond`): `inf` for every singular matrix, not only the exactly singular ones
+
+- A smallest singular value at most `4 * eps` times the largest now counts as zero. Before, a rank-deficient
+  matrix got a rounding-sized one, and the finite answer (from 1e18 to 1e275 here) changed with the LAPACK build;
+  a constant 0.3 matrix gave `inf` and a constant 1/3 matrix 2.8e275.
+- A regular matrix with a condition number above about 1.1e15 (`1 / (4 * eps)`) now gives `inf` too. For example
+  `diag(1, 1e-16)` is regular with condition number 1e16; 1.3.2 returned 1e16, now it is `inf`.
+- Matrices with a condition number below that give the same answer as in 1.3.2, also
+  when they are large (the `max(m, n) * eps` rule of `numpy.linalg.matrix_rank` would cut a 512 x 512 matrix at
+  8.9e12). `tools/mat_cond_rank_diff.py` prints the before/after table.
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design
