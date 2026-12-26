@@ -7,6 +7,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased (1.3.5)
 
+### Defaults that changed since 1.3.4
+
+| call | 1.3.4 | now |
+|---|---|---|
+| `tb_mat_cond`, `mathops.mat_cond` on a singular matrix whose smallest singular value is only rounding | a finite number, from 1e18 to 1e275 | `inf` |
+| the same on a regular matrix with a condition number above about 1.1e15 | the number | `inf` |
+| `sp_local_max_sub_pix`, `sp_local_min_sub_pix`, `sp_saddle_points_sub_pix`, `sp_critical_points_sub_pix` | positions depend on the CPU in the last bits | one answer; on images with flat steps points can move or appear |
+
 ### Shapes of one picture: recognise, redraw, annotate and draw
 
 - New ops `detect_shapes` and `shapes_relations` (module `shapefeat`). `detect_shapes(image)` finds circles, ellipses,
@@ -32,8 +40,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   matrix got a rounding-sized one, and the finite answer (from 1e18 to 1e275 here) changed with the LAPACK build;
   a constant 0.3 matrix gave `inf` and a constant 1/3 matrix 2.8e275.
 - A regular matrix with a condition number above about 1.1e15 (`1 / (4 * eps)`) now gives `inf` too. For example
-  `diag(1, 1e-16)` is regular with condition number 1e16; 1.3.2 returned 1e16, now it is `inf`.
-- Matrices with a condition number below that give the same answer as in 1.3.2, also
+  `diag(1, 1e-16)` is regular with condition number 1e16; 1.3.4 returned 1e16, now it is `inf`.
+- Matrices with a condition number below that give the same answer as in 1.3.4, also
   when they are large (the `max(m, n) * eps` rule of `numpy.linalg.matrix_rank` would cut a 512 x 512 matrix at
   8.9e12). `tools/mat_cond_rank_diff.py` prints the before/after table.
 
