@@ -1711,6 +1711,8 @@ def serve(endpoint):
             if self.warm or any(c.windows for c in self.conversations.values()):
                 return
             self.warm = True
+            for kind in fullseye_view.KINDS:                     # their modules are then there when the first content comes
+                pane_class(kind)
             import numpy as np
             from PIL import PngImagePlugin  # noqa: F401 - for save and copy
             window = Window(Conversation("", "Fullseye", COLORS[0]), "main", 0)

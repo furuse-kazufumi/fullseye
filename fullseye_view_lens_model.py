@@ -331,7 +331,7 @@ class LensModel:
             raise ValueError("a surface is dragged to move or to bend it, not to %s" % how)
         if how == "bend" and abs(at[1]) < 1e-9:
             raise ValueError("a surface is bent at a height above the axis, not on it")
-        self.first                                               # the comparison is there before the lens moves
+        _ = self.first                                             # the comparison is there before the lens moves
         self._hold = {"i": i, "how": how, "at": (float(at[0]), float(at[1])), "state": self.now}
         self.selection = ("surface", i)
 

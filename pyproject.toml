@@ -240,6 +240,9 @@ py-modules = ["numpy_compat", "pharmaparticle", "splinecoef",
   # fullseye_view_lens_*: a lens with its light paths, whose surfaces can be moved and bent.
   "fullseye_view_lens_data", "fullseye_view_lens_draw", "fullseye_view_lens_model", "fullseye_view_lens_pane", "fullseye_view_lens_result",
   "fullseye_view_lens_trace", "fullseye_view_lens_words",
+  # fullseye_view_video_*: films and sequences; fullseye_view_video_work is also started as a process of its own.
+  "fullseye_view_video_engine", "fullseye_view_video_model", "fullseye_view_video_pane", "fullseye_view_video_sheet", "fullseye_view_video_source",
+  "fullseye_view_video_words", "fullseye_view_video_work",
   # realdata: 実写サンプルの取り口(2026-09-08 追加)。examples/poc_real_*.py が
   # import する。ライブラリ本体は使わないが、**wheel から落ちると PoC が
   # 動かない** —— core CI の packaging 門が実際に捕まえた。

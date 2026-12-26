@@ -4552,9 +4552,13 @@ def _save_path(path: str | None, store: HandleStore) -> str:
         raise ArgError("this is no file name for saving: %s" % _json_value(path)) from None
     if not any(os.path.normcase(real).startswith(os.path.normcase(r).rstrip("\\/") + os.sep) for r in roots):
         raise ArgError("saving is possible only inside the folders in FULLSEYE_MCP_ROOT; a name such as result.png goes there")
-    endings = (*IMAGE_EXT, ".csv", ".tsv", ".md", ".txt", ".ini")   # 表と文字の窓、窓の一覧。合わない組み合わせは窓が断る
+    if "%" in os.path.basename(real):                            # name_%04d.png would write files that nobody has checked
+        raise ArgError("a file name without %% is needed here, not %s" % _json_value(os.path.basename(real)))
+    # 表と文字、図とグラフ、レンズ、動画の窓、窓の一覧。合わない組み合わせは窓が断る
+    endings = (*IMAGE_EXT, ".csv", ".tsv", ".md", ".txt", ".ini", ".svg", ".pdf", ".json", ".zmx", ".gif", ".mp4", ".avi")
     if os.path.splitext(real)[1].lower() not in endings:
-        raise ArgError("the file name ends in %s (a picture), .csv .tsv .md (a table), .md .txt (a text) or .ini (the list of the windows), not %s"
+        raise ArgError("the file name ends in %s (a picture), .csv .tsv .md (a table), .md .txt (a text), .svg .pdf .json (a drawing), .zmx (a lens), .gif .mp4 .avi "
+                       "(a film) or .ini (the list of the windows), not %s"
                        % (" ".join(IMAGE_EXT), _json_value(os.path.basename(real))))
     if os.path.lexists(real) and os.path.normcase(real) not in store.saved:
         stem, ext = os.path.splitext(real)

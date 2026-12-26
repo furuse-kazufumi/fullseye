@@ -33,7 +33,7 @@ def test_the_model_needs_no_qt():
     {"surfaces": [{"R": 1e300, "t": 1e300, "n": 1.5}]}, {"surfaces": [{"R": 10.0, "t": 1.0, "n": 1.5}], "stop": 7}])
 def test_wrong_input_gives_a_sentence(value):
     with pytest.raises((ValueError, TypeError, FileNotFoundError)) as info:
-        LensModel(value).result
+        assert LensModel(value).result is None
     assert len(str(info.value)) > 10 and "\n" not in str(info.value).strip()
 
 
