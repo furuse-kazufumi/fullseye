@@ -30,13 +30,21 @@ def _local_dft_allocation_bytes(shape, factor: int) -> int:
 
 
 def convol_fft(image, filter_mask):
-    """FFT による線形畳み込み(convol_fft/convol_image)。"""
+    """FFT による線形畳み込み(convol_fft)。
+
+    :func:`convol_image` と違う点が 2 つある(奇数のカーネルで縁から離れた画素では一致する)。
+    画像の外は 0 とみなすので縁が暗くなる(``convol_image`` は鏡映)。偶数 n のカーネルの原点は
+    添字 n/2 - 1(``convol_image`` は n/2)なので、結果が 1 画素ずれる。
+    """
     from scipy.signal import fftconvolve
     return fftconvolve(_img(image), _img(filter_mask), mode="same")
 
 
 def convol_image(image, filter_mask):
-    """空間畳み込み(convol_image)。"""
+    """空間畳み込み(convol_image)。画像の外は鏡映、偶数 n のカーネルの原点は添字 n/2。
+
+    :func:`convol_fft` とは縁の扱いと偶数カーネルの原点が違う。
+    """
     from scipy.ndimage import convolve
     return convolve(_img(image), _img(filter_mask), mode="reflect")
 
