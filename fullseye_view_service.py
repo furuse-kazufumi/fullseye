@@ -1215,10 +1215,10 @@ def serve(endpoint):
                 if header.get("exact") and not any(plain(w.name) == plain(name) for w in conversation.windows.values()):
                     raise ValueError("no window is called %s" % name)
                 window = conversation.named(name) if header.get("exact") else self.pick(conversation, name, single=True)[0]
-                arrays = window.pane.data()
+                arrays, sort = window.pane.data(), getattr(window.pane, "sort", None)      # a method of this name is not a type
                 meta = window.results[window.index]["item"]["meta"]
                 return {"arrays": [[a.dtype.str, list(a.shape)] for a in arrays], "bytes": sum(a.nbytes for a in arrays),
-                        "bool": bool(meta.get("bool")), "sort": getattr(window.pane, "sort", None),
+                        "bool": bool(meta.get("bool")), "sort": sort if isinstance(sort, str) else None,
                         "window": "W%d" % window.number, "name": window.name, "shows": window.what, "source": meta.get("source"),
                         "file": meta.get("path"), "stamp": meta.get("stamp"), "kind": window.pane.kind,
                         "labels": bool(meta.get("labels")), "body": b"".join(a.tobytes() for a in arrays)}

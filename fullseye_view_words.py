@@ -46,6 +46,16 @@ WORDS = {
     "solid": """3d 3-d ply stl obj pcd las laz glb gltf pointcloud pointclouds mesh meshes heightmap punktwolke punktwolken höhenkarte tiefenkarte 3d-modell
         点群データ 点群 メッシュ 立体 3次元 三次元 高さマップ ハイトマップ 深度マップ 深度画像 距離画像
         点云 网格 三维 高度图 深度图 點雲 網格 三維 高度圖 深度圖 포인트클라우드 점군 메쉬 3차원 입체 높이맵 깊이맵 मेश""",
+    "drawing": """diagram diagrams flowchart flowcharts mermaid uml sequence-diagram state-diagram block-diagram timing-chart timing-diagram
+        ablaufdiagramm blockdiagramm zeitdiagramm sequenzdiagramm
+        フローチャート ブロック図 シーケンス図 状態遷移図 状態図 タイミングチャート タイミング図 構成図 流れ図 ダイアグラム
+        流程图 框图 时序图 状态图 流程圖 方塊圖 時序圖 狀態圖 순서도 블록도 시퀀스다이어그램 상태도 타이밍차트 다이어그램 आरेख फ़्लोचार्ट""",
+    "film": """video videos movie movies film filme mp4 avi 動画 ビデオ 映像 ムービー 视频 影片 錄影 동영상 비디오 वीडियो""",
+    "optics": """lightpath light-path raypath ray-path zmx strahlengang 光路図 光路 レンズ断面図 光路图 光路圖 광로도 광로 प्रकाश-पथ""",
+    "colours": """false-colour false-color pseudocolor pseudocolour pseudo-color colormap colourmap colorbar falschfarben farbskala
+        疑似カラー 擬似カラー カラーマップ カラーバー 伪彩色 伪彩 偽彩色 偽彩 의사색상 의사컬러 컬러맵 컬러바 कलरमैप कलरबार""",
+    "timing": """processing-time cycle-time runtime rechenzeit taktzeit laufzeit 処理時間 計算時間 実行時間 サイクルタイム タクトタイム
+        处理时间 计算时间 运行时间 處理時間 計算時間 執行時間 처리시간 계산시간 실행시간 प्रसंस्करण-समय""",
     "": """a an the my this that these those it its them me us you i we of in on at to into onto for from with as by and then now again please
         how can could would do does is are be want like need user person human python cv2 cv plt matplotlib opencv pil mcp fullseye
         screen monitor desktop new another all both two before after left right one ones first last every everything large big 大きく 大きな
@@ -63,7 +73,12 @@ _LETTER = "0-9a-zß-ÿ_"
 _ALWAYS = {**dict.fromkeys(("並べて表示する", "並べて表示", "並べて見せて", "并排显示", "並排顯示"), "beside show"),
            "imread": "read picture", "imwrite": "save picture", "imsave": "save picture", "destroyallwindows": "change window",
            "destroywindow": "change window", "namedwindow": "show window", "side by side": "beside", "next to each other": "beside",
-           "look at": "show", **dict.fromkeys(("point cloud", "point clouds", "height map", "depth map", "depth image", "포인트 클라우드"), "solid")}
+           "look at": "show", **dict.fromkeys(("point cloud", "point clouds", "height map", "depth map", "depth image", "포인트 클라우드"), "solid"),
+           **dict.fromkeys(("flow chart", "sequence diagram", "state diagram", "block diagram", "timing chart", "timing diagram"), "drawing"),
+           **dict.fromkeys(("light path", "light paths", "optical path", "ray path"), "optics"),
+           **dict.fromkeys(("false colour", "false colours", "false color", "false colors", "pseudo color", "pseudo colour", "color map",
+                            "colour map", "color bar", "colour bar"), "colours"),
+           **dict.fromkeys(("processing time", "processing times", "cycle time", "cycle times"), "timing")}
 
 
 def _table():
@@ -112,6 +127,11 @@ def doors(query):
         if not found & {"show", "put", "open", "beside"} or found & {"read", "save", "change"}:
             return []
         return ["show 3d", "windows"] if window or "beside" in found else ["show 3d"]
+    special = [k for k in ("drawing", "film", "optics", "colours", "timing") if k in found]
+    if special:
+        if not found & {"show", "put", "open", "beside"} or found & {"read", "save", "change"}:
+            return []
+        return ["show " + special[0]] + (["windows"] if window or "beside" in found else [])
     if "content" in found:                                       # a table, text, a number, a graph; "read text" is another question
         if "change" in found or not (show or found & {"put", "beside"}) or found & {"read", "save", "open"}:
             return ["windows", "show"] if window and "change" in found and not found & {"read", "save", "open"} else []
@@ -184,6 +204,36 @@ ABOUT = {
         {"python": 'fullseye.show("part.ply", view="top"); fullseye.show(P, kind="points", unit="mm"); kind="height" or "depth" for a 2-D array',
          "mcp": 'fullseye_show(path="part.ply", view="top") or fullseye_show(handle=<handle>, kind="points"); kind="depth" for a depth picture',
          "cli": "fullseye show part.ply --view top --unit mm; a depth picture: fullseye show depth.png --kind depth"}),
+    "show drawing": (
+        "window", None, None,
+        {'ja': '図(フローチャート・シーケンス図・状態遷移図・ブロック図・タイミングチャート)を窓に出す。検索・段送り・SVG/PDF/Mermaid への保存ができる。', 'en': 'Show a diagram (flow chart, sequence, states, blocks, timing chart) in a window: search, go step by step, save as SVG, PDF or Mermaid.', 'zh': '在窗口中显示图(流程图、时序图、状态图、框图),可搜索、逐步查看、保存为 SVG/PDF/Mermaid。', 'tw': '在視窗中顯示圖(流程圖、時序圖、狀態圖、方塊圖),可搜尋、逐步檢視、儲存為 SVG/PDF/Mermaid。', 'ko': '다이어그램(순서도, 시퀀스, 상태, 블록, 타이밍 차트)을 창에 띄운다. 검색, 단계 이동, SVG/PDF/Mermaid 저장이 된다.', 'de': 'Zeigt ein Diagramm (Ablauf, Sequenz, Zustände, Blöcke, Zeitdiagramm) in einem Fenster: suchen, schrittweise gehen, als SVG, PDF oder Mermaid speichern.', 'hi': 'आरेख (फ़्लोचार्ट, क्रम, अवस्था, ब्लॉक, समय चार्ट) को विंडो में दिखाता है; SVG, PDF या Mermaid में सहेजें।'},
+        {"python": 'fullseye.show("flow.json", kind="diagram") or fullseye.show(fullseye.Drawing(...))',
+         "mcp": 'fullseye_show(path="flow.json", kind="diagram")',
+         "cli": 'fullseye show flow.json --kind diagram'}),
+    "show film": (
+        "window", None, None,
+        {'ja': '動画・連番画像・フレームの列を窓に出す。1 コマずつ送り、処理(op)とコマごとの値の曲線を付けられる。', 'en': 'Show a film or a sequence of pictures in a window: frame by frame, with a processing and a curve of its values.', 'zh': '在窗口中显示视频或图像序列:逐帧查看,可附加处理和每帧数值曲线。', 'tw': '在視窗中顯示影片或影像序列:逐格檢視,可附加處理和每格數值曲線。', 'ko': '동영상이나 연속 이미지를 창에 띄운다. 한 프레임씩 넘기고 처리와 값의 곡선을 붙일 수 있다.', 'de': 'Zeigt einen Film oder eine Bildfolge in einem Fenster: Bild für Bild, mit einer Verarbeitung und einer Kurve der Werte.', 'hi': 'वीडियो या चित्रों का क्रम विंडो में दिखाता है: एक-एक फ़्रेम, प्रक्रिया और मानों के वक्र के साथ।'},
+        {"python": 'fullseye.show("line.mp4", op="gaussian | threshold", curve="mean")',
+         "mcp": 'fullseye_show(path="line.npy", kind="video", options={"curve": "mean"})',
+         "cli": 'fullseye show line.mp4 --set curve=mean'}),
+    "show optics": (
+        "window", None, None,
+        {'ja': 'レンズと光路を窓に出す(.zmx も)。面の曲率・間隔・絞りをマウスか命令で変えると、光線と収差がその場で変わる。', 'en': 'Show a lens with its light paths in a window (.zmx, too); rays and aberrations follow when a surface is changed by mouse or command.', 'zh': '在窗口中显示镜头及光路(也支持 .zmx);用鼠标或命令更改表面时,光线和像差随之变化。', 'tw': '在視窗中顯示鏡頭及光路(也支援 .zmx);用滑鼠或命令更改表面時,光線和像差隨之變化。', 'ko': '렌즈와 광로를 창에 띄운다(.zmx 포함). 면을 바꾸면 광선과 수차가 바로 바뀐다.', 'de': 'Zeigt ein Objektiv mit seinem Strahlengang in einem Fenster (auch .zmx); Strahlen und Fehler folgen jeder Änderung einer Fläche.', 'hi': 'लेंस और प्रकाश पथ को विंडो में दिखाता है (.zmx भी); सतह बदलने पर किरणें तुरंत बदलती हैं।'},
+        {"python": 'fullseye.show("triplet.zmx")',
+         "mcp": 'fullseye_show(path="triplet.zmx"), then fullseye_windows(action="do", window="lens", what="set S1 radius 23")',
+         "cli": 'fullseye show triplet.zmx'}),
+    "show colours": (
+        "window", None, None,
+        {'ja': '画像を疑似カラーで見せ、目盛りとヒストグラムの付いた色の帯を横に出す。数値は変えない。帯の両端はマウスで動かせる。', 'en': 'Show a picture in false colours with a colour bar (ticks, histogram) beside it; the numbers stay, the ends of the bar can be dragged.', 'zh': '以伪彩色显示图像,旁边带有刻度和直方图的色条;数值不变,可拖动色条两端。', 'tw': '以偽彩色顯示影像,旁邊帶有刻度和直方圖的色條;數值不變,可拖曳色條兩端。', 'ko': '이미지를 의사 색상으로 보여주고 옆에 눈금과 히스토그램이 있는 색 막대를 붙인다. 값은 그대로다.', 'de': 'Zeigt ein Bild in Falschfarben mit einer Farbskala (Werte, Histogramm) daneben; die Zahlen bleiben, die Enden der Skala lassen sich ziehen.', 'hi': 'चित्र को कृत्रिम रंगों में रंग-पट्टी के साथ दिखाता है; संख्याएँ नहीं बदलतीं।'},
+        {"python": 'fullseye.show(height, lut="turbo", range=(0, 2.5), unit="mm")',
+         "mcp": 'fullseye_show(handle=<handle>, options={"lut": "turbo", "range": "0,2.5"}); lut="turbo" also on fullseye_apply',
+         "cli": 'fullseye show height.tif --lut turbo --range 0,2.5'}),
+    "show timing": (
+        "window", None, None,
+        {'ja': '処理時間を測って窓に出す(段ごと・繰り返し・p99・上限との合否)。1 回でも超えたら不合格にもできる。', 'en': 'Measure a computation and show its times in a window: by step, repeated, p99, pass or fail against a limit (one run over it can be enough to fail).', 'zh': '测量处理时间并在窗口中显示:按步骤、重复、p99、与上限比较是否合格。', 'tw': '測量處理時間並在視窗中顯示:按步驟、重複、p99、與上限比較是否合格。', 'ko': '처리 시간을 재어 창에 보여준다: 단계별, 반복, p99, 한도 합격 여부.', 'de': 'Misst eine Berechnung und zeigt die Zeiten in einem Fenster: je Schritt, wiederholt, p99, bestanden oder nicht gegen eine Grenze.', 'hi': 'गणना का समय मापकर विंडो में दिखाता है: चरणवार, दोहराव, p99, सीमा के साथ पास या फेल।'},
+        {"python": 'cycles = fullseye.Cycles(limit="33ms"); with cycles.work(): ...; cycles.tick(); fullseye.show(cycles)',
+         "mcp": 'fullseye_apply(handle=<handle>, op="median", timing=true)',
+         "cli": 'fullseye apply median in.png --time --limit 20ms --timeline --show'}),
     "windows": (
         "window", None, None,
         {"ja": "開いている窓の一覧、移動、整列(左右に並べる)、倍率、保存、閉じる。",

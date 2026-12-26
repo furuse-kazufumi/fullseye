@@ -12,6 +12,7 @@ This module is light on purpose (standard library; NumPy and Pillow only when a 
 from __future__ import annotations
 
 import json
+import numbers
 import os
 import re
 import sys
@@ -859,6 +860,8 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     Answer
         True when the picture is really on the screen; ``str()`` says it in a sentence, with the windows that are open now.
     """
+    if number is None and kind in (None, "number") and isinstance(x, numbers.Real) and not isinstance(x, bool):
+        x, number = None, x                                      # show(3.02) is show(number=3.02)
     if isinstance(x, Answer):
         raise TypeError("this is the answer of an earlier show, not a picture")
     if window is not None:

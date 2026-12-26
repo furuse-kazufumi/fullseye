@@ -1579,6 +1579,13 @@ from fullseye_view import show, show_image, windows  # noqa: E402
 
 __all__ += ["show", "show_image", "windows"]
 
+# What a window can take beside arrays and files: one type for every drawing (diagrams, charts, light paths, colour bars; docs/DRAWING_FORMAT.md),
+# and the clock of live processing (show(cycles) opens the times, show(img, timing=cycles) puts them below the picture).
+from fullseye_diagram_format import Drawing, as_drawing  # noqa: E402
+from fullseye_time import Cycles  # noqa: E402
+
+__all__ += ["Cycles", "Drawing", "as_drawing"]
+
 # 名前の当て推量への案内(外部 AI レビュー N223): `fullseye.Engine` / `fullseye.Graph` / `fullseye.op_info` は
 #   存在したことがない(公開名は FullseyeEngine / FullseyeGraph、op の情報は op_assist / op_find)。
 #   別名(alias)は足さない —— 同じものに名前が 2 つ出来るので。代わりに AttributeError の文面で本名を案内する。
