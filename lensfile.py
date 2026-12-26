@@ -2012,6 +2012,9 @@ def _surfaces_from_system(system, template, op, *, float_by_stop_size):
         where = "surface %d" % (i + 1)
         base = dict(tpl[i + 1]) if tpl else {"index": i + 1, "diam": 0.0, "diam_type": 0, "comment": "",
                                              "curv_solve": None, "pzup": None, "aperture": None}
+        if s.get("zernike_sag"):
+            raise ValueError("%s: %s: the surface irregularity (zernike_sag) has no line in a sequential prescription; "
+                             "remove it before writing" % (op, where))
         if s["mirror"]:
             direction = -direction
             glass = {"kind": "mirror", "name": "MIRROR"}
@@ -2269,7 +2272,7 @@ def lens_file_write(prescription=None, system=None, path=None, encoding: str = "
     Refused: a beamsplitter surface, a per-surface decenter / tilt (put a break
     around it), a tilted image or object plane, a return across an odd number of
     reflections or one that would need a negative thickness. A coaxial
-    ``raytrace.lens_system`` with tilted / decentred surfaces is still refused.
+    ``raytrace.lens_system`` with tilted / decentred surfaces or a surface irregularity (``zernike_sag``) is refused.
 
     A *system* (or a prescription's system) that carries ``configurations`` is written as a multi-
     configuration file: configuration 1 as the surface blocks, then ``MNUM`` and one row per varying
