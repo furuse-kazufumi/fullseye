@@ -61,6 +61,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   does it by command. Values that are missing stay last; copies and files have the order that is seen.
 - `--features area,circularity` (or a set: `shape`, `grey`, `all`) says which features the table shows. A program does not change features that the person has
   chosen unless it says `columns area anyway`; the status line says when the table is sorted by a hidden column.
+- Histograms have no gaps that the picture does not have: the bars of the chart, of the colour bar, of the table of features and of the values in Studio begin
+  between two steps of the values, also for 8, 10, 12 or 16 bit pictures that were divided to 0..1.
 - One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
 - The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
 

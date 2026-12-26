@@ -36,6 +36,7 @@ import numpy as np
 
 from fullseye_view_features_measure import COLOUR, COLUMNS, decode, encode, layers_of, measure, regions_at, top_of
 
+from fullseye_view_levels import bar_borders
 from fullseye_view_select import RULES, Picking
 
 KIND = "features"
@@ -811,18 +812,23 @@ class FeatureModel(Picking):
             used = values[good]
             low, high = (float(used.min()), float(used.max())) if len(used) else (0.0, 0.0)
             log = low > 0 and high > 50 * float(np.median(used))
-            facts = {"low": low, "high": high, "log": log}
+            facts = {"low": low, "high": high, "log": log, "left": low, "right": high, "bars": BINS}
+            steps = used / self.factor(key) if key in COLUMNS else used
+            if high > low and not log and np.abs(steps - np.rint(steps)).max() < 1e-6:      # counts: each bar holds equally many whole numbers
+                edges = bar_borders(round(float(steps.min())), round(float(steps.max())), BINS) * self.factor(key)
+                facts.update(left=float(edges[0]), right=float(edges[-1]), bars=len(edges) - 1)
+            left, right, bars = facts["left"], facts["right"], facts["bars"]
             where = np.full(self.count, BINS, np.uint8)
             if high > low:
-                part = (np.log(used / low) / math.log(high / low)) if log else used / (high - low) - low / (high - low)
-                where[good] = np.minimum(np.maximum(part, 0) * BINS, BINS - 1)
+                part = (np.log(used / low) / math.log(high / low)) if log else used / (right - left) - left / (right - left)
+                where[good] = np.minimum(np.maximum(part, 0) * bars, bars - 1)
             elif len(used):
                 where[good] = BINS // 2
-            facts.update(where=where, all=np.bincount(where, minlength=BINS + 1)[:BINS])
+            facts.update(where=where, all=np.bincount(where, minlength=BINS + 1)[:bars if high > low else BINS])
             self._hist[key] = facts
         facts = self._hist[key]
         if facts.get("stamp") is not self.passing:
-            facts["passing"] = facts["all"] if self.passing.all() else np.bincount(facts["where"] + (BINS + 1) * self.passing, minlength=2 * BINS + 2)[BINS + 1:-1]
+            facts["passing"] = facts["all"] if self.passing.all() else np.bincount(facts["where"] + (BINS + 1) * self.passing, minlength=2 * BINS + 2)[BINS + 1:BINS + 1 + len(facts["all"])]
             facts["stamp"] = self.passing
         return facts
 
@@ -831,7 +837,7 @@ class FeatureModel(Picking):
         facts = self.histogram(key)
         if part <= 0 or part >= 1 or facts["high"] <= facts["low"]:
             return None
-        low, high = facts["low"], facts["high"]
+        low, high = facts["left"], facts["right"]
         value = low * (high / low) ** part if facts["log"] else low + (high - low) * part
         step = value * math.log(high / low) / 200 if facts["log"] else (high - low) / 200
         digits = -math.floor(math.log10(abs(step))) if step else 0
@@ -841,7 +847,7 @@ class FeatureModel(Picking):
     def part_of(self, key, value):
         """The reverse of :meth:`value_at`: where a value stands, 0..1."""
         facts = self.histogram(key)
-        low, high = facts["low"], facts["high"]
+        low, high = facts["left"], facts["right"]
         if not math.isfinite(value):
             return 0.0 if value < 0 else 1.0
         if high <= low:

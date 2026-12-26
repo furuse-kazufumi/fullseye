@@ -14,6 +14,8 @@ import re
 
 import numpy as np
 
+import fullseye_view_levels
+
 COUNT = 256
 #: name -> (group, what the group is for). ``even``: equal steps of the value look equally large, and the brightness only rises, so it can be read without
 #: seeing red and green apart and on a grey printer (measured in the tests). turbo shows more detail, but neither is true of it.
@@ -197,7 +199,11 @@ def histogram(array, covered, bins=128):
     good = array[np.isfinite(array)] if array.dtype.kind == "f" else array
     if good.size > 2_000_000:
         good = good.reshape(-1)[::good.size // 1_000_000]
-    return np.histogram(good.astype(np.float64), bins=bins, range=covered)[0]
+    counts, edges = fullseye_view_levels.histogram(good, bins, *covered)
+    if len(counts) == bins:
+        return counts
+    middles = covered[0] + (np.arange(bins) + 0.5) / bins * (covered[1] - covered[0])
+    return counts[np.clip(np.searchsorted(edges, middles, "right") - 1, 0, len(counts) - 1)]      # fewer values than places: broader bars
 
 
 WIDTH = 108
