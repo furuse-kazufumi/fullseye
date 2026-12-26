@@ -172,7 +172,14 @@ def gen_sin_bandpass(shape, freq_low, freq_high):
 
 
 def gen_std_bandpass(shape, freq_low, freq_high, order=2):
-    """Butterworth 型の帯域通過マスク(gen_std_bandpass)。**DC は左上 [0, 0]**(``apply_bandpass`` の既定 ``dc="corner"``)。"""
+    """Butterworth 型の帯域通過マスク(gen_std_bandpass)。**DC は左上 [0, 0]**(``apply_bandpass`` の既定 ``dc="corner"``)。
+
+    中心 D0 = (freq_low + freq_high)/2、幅 W = freq_high − freq_low の Gonzalez & Woods の式(帯域阻止フィルタ
+    1/(1 + (D W/(D² − D0²))^(2 order)) を 1 から引いたもの)。利得は D0 で 1、DC で 0。利得 0.5 の周波数は
+    √(D0² + W²/4) ± W/2 で、**freq_low / freq_high ちょうどではなく少し高い側**(帯域が狭いほど一致する。
+    0.05–0.20 なら 0.071 と 0.221 cycles/px)。両端 a, b でちょうど 0.5 にするには
+    freq_low = √(a b) − (b − a)/2、freq_high = √(a b) + (b − a)/2 を渡す。
+    """
     H, W = shape
     fy = np.fft.fftfreq(H)[:, None]; fx = np.fft.fftfreq(W)[None, :]
     r = np.sqrt(fx ** 2 + fy ** 2) + 1e-12

@@ -20,6 +20,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `read_envi`: every unit other than micrometres was taken as nanometres. Wavenumber, GHz, MHz, angstrom, mm, cm and m are converted, the band widths too. For a unit it does not know, or a value that cannot be converted, the picture is returned without wavelengths and with a warning.
 - `gum_expanded`: 15 degrees of freedom could come out as 14.999999999999998 and be cut to 14, which made the stated uncertainty slightly too large.
 - `crlb_gaussian`: the best possible accuracy depended on the unit of `x`; in metres it was wrong or refused for features of a micrometre.
+- `gen_std_bandpass`: the text says which formula it is (Butterworth, Gonzalez & Woods) and at which frequencies the gain is one half; these are not exactly `freq_low` and `freq_high`. No result changes.
 
 ### Defaults that changed since 1.3.4
 
