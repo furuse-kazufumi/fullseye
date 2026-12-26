@@ -42,6 +42,9 @@ _BOP_SYMMETRY_ATOL = 2e-5  # public models_info transforms are rounded to ~6 dec
 _HYPOTHESIS_REFINEMENT_MULTIPLIER = 8
 _ACCUMULATOR_PEAK_MULTIPLIER = 8
 _DEFAULT_INLIER_DISTANCE_STEPS = 2.0
+_VOTE_POINTS = 1000         # find_surface_pose: 点がこれより多い側は、投票の前に間引く
+_VOTE_POINTS_KEPT = 500     # 間引いた後のモデルの点の下限(薄い形で点が足りなくならないように)
+_REFINE_POINTS = 2000       # 最後の ICP に使うモデルの点の上限
 
 
 def _validated_rotation(value, name="R"):
@@ -475,6 +478,12 @@ def surface_match(model: dict, scene_points, scene_normals=None,
     (``estimate_normals(S, viewpoint=cam)``)を渡しても、成功はほぼ 0(30 試行で 1 回)。
     法線の向きではなく、片側視で点対特徴の表が合わないことが効いている。床は事前に
     ``remove_ground`` 等で除くこと。"""
+    return _surface_match(model, scene_points, scene_normals, ref_fraction, topk, refine, k_normals, seed)
+
+
+def _surface_match(model, scene_points, scene_normals=None, ref_fraction=0.3, topk=5, refine=True,
+                   k_normals=16, seed=0, both_signs=False):
+    """:func:`surface_match` の中身。``both_signs`` は渡した法線を裏返した組でも投票する。"""
     from registration import icp, apply_transform
     from scipy.spatial import cKDTree
 
@@ -493,7 +502,7 @@ def surface_match(model: dict, scene_points, scene_normals=None,
         sign_choices = (1.0, -1.0)
     else:
         SN = np.asarray(scene_normals, np.float64)
-        sign_choices = (1.0,)
+        sign_choices = (1.0, -1.0) if both_signs else (1.0,)
     S, SN, dropped_scene_normal_rows = _drop_undefined_ppf_normals(
         S, SN, "scene_normals")
     dropped_model_normal_rows = int(model.get("dropped_normal_rows", 0))
@@ -601,6 +610,68 @@ def _vote_hypotheses(S, SN, refs, tree, diameter, model, dist_step, ab, M, two_p
     return hypotheses
 
 
+def _thin_with_normals(P, N, cell):
+    """一辺 ``cell`` のマスごとに、平均にいちばん近い点を 1 つ残す(点も法線も平均しない: 角の法線を壊さない)。"""
+    _, group = np.unique(np.floor((P - P.min(axis=0)) / cell).astype(np.int64), axis=0, return_inverse=True)
+    group = np.asarray(group).ravel()
+    count = np.bincount(group)
+    mean = np.stack([np.bincount(group, weights=P[:, k]) for k in range(3)], axis=1) / count[:, None]
+    order = np.lexsort((((P - mean[group]) ** 2).sum(axis=1), group))
+    keep = np.sort(order[np.r_[0, np.cumsum(count)[:-1]]])
+    return P[keep], N[keep]
+
+
+def _match_dense(model_points, scene_points, model_normals, scene_normals, dist_step, angle_bins,
+                 k_normals, **kw):
+    """点の多い組: 法線は全部の点で求め、投票は間引いた点で行い、最後の ICP と当てはまりは元の点で測る。"""
+    from normals_orient import estimate_oriented_normals
+    from registration import apply_transform, icp
+    from scipy.spatial import cKDTree
+
+    clouds = []
+    for name, points, normals in (("points", model_points, model_normals), ("scene_points", scene_points, scene_normals)):
+        P = np.asarray(points, np.float64)
+        if P.ndim != 2 or P.shape[1] != 3:
+            raise ValueError("%s must be (N, 3)" % name)
+        if not np.isfinite(P).all():
+            raise ValueError("%s must contain only finite values" % name)
+        N = estimate_oriented_normals(P, k=k_normals) if normals is None else np.asarray(normals, np.float64)
+        clouds.append(_drop_undefined_ppf_normals(P, N, name + " normals"))
+    (M, MN, model_dropped), (S, SN, scene_dropped) = clouds
+    step = _invariant_diameter(M) / 20.0 if dist_step is None else dist_step
+    if not (np.isfinite(step) and step > 0):
+        raise ValueError("dist_step must be a positive finite number")
+    # 間引くマスは距離の刻みから始め、モデルに十分な点が残るまで細かくする。場面も同じマスで間引く
+    cell, few_m = float(step), (M, MN)
+    enough = min(_VOTE_POINTS_KEPT, len(M))
+    for _ in range(12):
+        few_m = _thin_with_normals(M, MN, cell)
+        if len(few_m[0]) >= enough:
+            break
+        cell *= 0.8
+    else:
+        few_m = (M, MN)
+    if len(M) <= _VOTE_POINTS:
+        few_m = (M, MN)
+    few_s = _thin_with_normals(S, SN, cell) if len(S) > _VOTE_POINTS else (S, SN)
+    model = ppf_model(few_m[0], few_m[1], dist_step=step, angle_bins=angle_bins, k_normals=k_normals)
+    # 票の少ない投票は順位が入れ替わりやすいので、詰める仮説を 2 倍にする(実測 72 組: 70 → 72 組が正解)
+    kw = {**kw, "topk": 2 * max(1, int(kw.get("topk", 5)))}
+    out = _surface_match(model, few_s[0], few_s[1], k_normals=k_normals, both_signs=scene_normals is None, **kw)
+    out["dropped_model_normal_rows"], out["dropped_scene_normal_rows"] = model_dropped, scene_dropped
+    if not np.isfinite(out["rmse"]):
+        return out
+    # 元の点で詰め直す。モデルは決まった乱数で 2000 点まで(姿勢の精度には足り、時間が点の数で伸びない)
+    some = M if len(M) <= _REFINE_POINTS else M[np.random.default_rng(0).choice(len(M), _REFINE_POINTS, replace=False)]
+    if kw.get("refine", True):
+        out["R"], out["t"], _, out["rmse"] = icp(some, S, init=(out["R"], out["t"]), trim=0.2)
+    d = cKDTree(S).query(apply_transform(some, out["R"], out["t"]))[0]
+    if not kw.get("refine", True):
+        out["rmse"] = float(np.sqrt(np.mean(d * d)))
+    out["rmse"], out["inlier_fraction"] = float(out["rmse"]), float((d <= 2.0 * step).mean())
+    return out
+
+
 def find_surface_pose(model_points, scene_points, model_normals=None,
                       scene_normals=None, dist_step: float = None,
                       angle_bins: int = 30, k_normals: int = 16, **kw) -> dict:
@@ -636,6 +707,9 @@ def find_surface_pose(model_points, scene_points, model_normals=None,
         raise ValueError("find_surface_pose: model_points is empty — pass at least 5 (x, y, z) points")
     if np.asarray(scene_points).size == 0:
         raise ValueError("find_surface_pose: scene_points is empty — pass the scene cloud")
+    if max(len(model_points), len(scene_points)) > _VOTE_POINTS:
+        return _match_dense(model_points, scene_points, model_normals, scene_normals, dist_step,
+                            angle_bins, k_normals, **kw)
     model = ppf_model(model_points, model_normals, dist_step=dist_step,
                       angle_bins=angle_bins, k_normals=k_normals)
     return surface_match(model, scene_points, scene_normals, k_normals=k_normals, **kw)
