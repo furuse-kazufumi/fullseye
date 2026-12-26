@@ -11,13 +11,16 @@ from __future__ import annotations
 
 import argparse
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
 
-from armkin import arm_fk, arm_preset, arm_with_tool
-from armpath import arm_clearance, arm_path, arm_path_error, arm_writing_path
-from strokefont import text_strokes
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from armkin import arm_fk, arm_preset, arm_with_tool  # noqa: E402
+from armpath import arm_clearance, arm_path, arm_path_error, arm_writing_path  # noqa: E402
+from strokefont import text_strokes  # noqa: E402
 
 SHEET = (0.42, 0.297)                                  # A3, m
 TILT_DEG = 20.0
