@@ -55,6 +55,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `smallest_box3` and `smallest_sphere3`: fixed limits stopped the search for small clouds, for example a part of some micrometres given in metres.
 - `em_mrc_read`: `meta` has the start index of the grid (`nstart`) and the cell angles (`cell_angles`). A cell that is not right-angled gives a warning, because the voxel size alone does not place it.
 - Saving to a name with `.NPY` or `.NPZ` in capitals (`carla_scene_save`, point clouds in `mesh`, `PrecisionUnion.save`, the G1 session) writes to that name. It wrote to `name.NPZ.npz`.
+- `elevation_map` with `bounds`: points outside are left out. They were moved into the border cells.
 
 ### Defaults that changed since 1.3.4
 
@@ -102,6 +103,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `poisson_lite` with an even grid size, offset of the surface | 0.98 voxel per axis | 0.02 voxel |
 | `alpha_shape_mesh`, order of the corners in a triangle | ascending numbers, mixed directions | outwards |
 | `smallest_box3`, `smallest_sphere3` of a cloud about 1e-6 in size | box up to twice the volume | same as for size 1, scaled |
+| `elevation_map(points, bounds=...)`, points outside the bounds | counted in the border cells | left out |
 
 ## 1.3.4 — 2026-12-26
 
