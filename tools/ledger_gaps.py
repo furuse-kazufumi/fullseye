@@ -338,6 +338,9 @@ KNOB_EXEMPT = {
     # tests/test_posetree.py::test_the_rotation_tolerance_only_accepts_or_refuses。
     ("frame_pose", "rotation_tol"):
         "acceptance bound: changing it only accepts or refuses a rounded matrix; an accepted pose is unchanged",
+    # posefit(2026-12-27): 同上。試験は tests/test_posefit.py::test_pairs_must_be_of_one_moment。
+    ("frame_hand_eye", "time_tol"):
+        "acceptance bound: changing it only accepts or refuses pairs of different moments; the answer is unchanged",
     ("recover_pose", "planar_tol"):
         "acceptance bound: changing it only accepts or rejects a near-planar pair; "
         "an accepted pose is unchanged",

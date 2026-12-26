@@ -285,7 +285,8 @@ def test_pairs_must_be_of_one_moment():
     kw = dict(camera="camera", mounted_on="hand", unit="mm")
     with pytest.raises(ValueError, match="not of one moment.*0.02 s apart"):
         pf.frame_hand_eye(hands, boards, **kw)
-    assert pf.frame_hand_eye(hands, boards, time_tol=0.05, **kw)["n_free"] == 6
+    a, b = (pf.frame_hand_eye(hands, boards, time_tol=tol, **kw) for tol in (0.05, 5.0))
+    assert a["n_free"] == 6 and np.array_equal(a["matrix"], b["matrix"])          # 受けた答えは変わらない
 
 
 def test_a_residual_far_above_the_stated_error_is_said():
