@@ -2599,7 +2599,8 @@ def voxel_to_mesh(vol, iso=0.5):
 
     - ``iso``: 等値面のレベル。**入力の値域の外だと skimage が ValueError** を出す(全 0 の
     volume で iso=0.5 など)。個数密度なら 0.5、SDF なら 0.0 を渡す。
-    - 境界に接する等値面は開いたまま(端で閉じない)。
+    - 境界に接する等値面は開いたまま(端で閉じない)。負の値の無い volume(占有・密度)で中身が端に触れていれば
+      ``UserWarning`` で知らせる。閉じた面が要るなら ``np.pad(vol, 1)`` を渡し、頂点から 1 を引く。
     - ★**巻き順は内向き**。そのまま ``mesh_volume`` に渡すと**普通の中身のある形でも
     負**になる(実測: 1000 voxel の立方体で -985.67)。体積が欲しいだけなら
     ``abs()``、向きを揃えたいなら ``faces[:, ::-1]`` で巻き直す。
@@ -2608,7 +2609,13 @@ def voxel_to_mesh(vol, iso=0.5):
     ``boundary_vertices`` / ``mesh_edge_stats`` で計測。
     """
     from skimage import measure
-    v, f, n, _ = measure.marching_cubes(np.asarray(vol, np.float64), level=iso)
+    a = np.asarray(vol, np.float64)
+    v, f, n, _ = measure.marching_cubes(a, level=iso)
+    if a.min() >= 0 and any((np.take(a, k, axis=ax) > iso).any() for ax in range(3) for k in (0, -1)):
+        import warnings
+        warnings.warn("voxel_to_mesh: the solid touches the edge of the volume, so the mesh is open there and its "
+                      "area and volume are too small. For a closed mesh pass np.pad(vol, 1) and subtract 1 from "
+                      "the vertices.", UserWarning, stacklevel=2)
     return v, f, n
 
 
