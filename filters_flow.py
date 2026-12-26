@@ -219,9 +219,8 @@ def convol_channels(image, filter_mask):
     return np.stack([convolve(im[..., c], k, mode="reflect") for c in range(im.shape[-1])], axis=-1)
 
 
-def inpainting_aniso(image, region, iterations=200, kappa=0.1, gamma=0.2):
-    """異方性拡散(Perona-Malik)で欠損領域を修復(inpainting_aniso)。
-    region=True の画素を周囲からエッジ保存拡散で埋める。"""
+def _aniso_diffuse(image, region, iterations, kappa, gamma):
+    """region=True の画素だけを Perona-Malik 拡散で進める(``image`` の穴の中身から出発)。"""
     from backends_physics import _shift           # 縁は複製(反対側の縁を混ぜない)
     im = _img(image).copy(); m = np.asarray(region, bool)
     for _ in range(int(iterations)):
@@ -232,6 +231,26 @@ def inpainting_aniso(image, region, iterations=200, kappa=0.1, gamma=0.2):
         upd = gamma * (cn * dn + cs * ds + ce * de + cw * dw)
         im = np.where(m, im + upd, im)
     return im
+
+
+def inpainting_aniso(image, region, iterations=200, kappa=0.1, gamma=0.2):
+    """異方性拡散(Perona-Malik)で欠損領域を修復(inpainting_aniso)。
+    region=True の画素を周囲からエッジ保存拡散で埋める。
+
+    穴はまず調和補間(``harmonic_interpolation``)で埋め、そこから ``iterations`` 回拡散する。穴に残っていた値から
+    出発すると、周囲との差が ``kappa`` より十分大きいとき伝導率 exp(-(d/kappa)^2) がほぼ 0 で、何も流れ込まない。"""
+    from filters_freq import harmonic_interpolation
+    im = _img(image); m = np.broadcast_to(np.asarray(region, bool), im.shape)
+    fill = harmonic_interpolation(im, m)
+    if not m.any():
+        return fill
+    out = _aniso_diffuse(fill, m, iterations, kappa, gamma)
+    # 元の中身が周囲に近く、そこから出発しても同じ答え(差 1e-3 以下)になる呼び出しは、従来の値をそのまま返す。
+    if np.abs(im - fill)[m].max() <= 3 * kappa:
+        same = _aniso_diffuse(im, m, iterations, kappa, gamma)
+        if np.abs(same - out).max() <= 1e-3:
+            return same
+    return out
 
 
 def inpainting_ct(image, region, iterations=300):
