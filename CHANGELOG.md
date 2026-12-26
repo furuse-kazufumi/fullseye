@@ -65,6 +65,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - A picture that is plain up to rounding (differences near 1e-16) was stretched to a pattern of full contrast by `hx_nonmax_dir`, `hx_shade_height_field`, `hx_disparity_to_xyz`, `hx_fit_surface1`, `hx_fit_surface2`, `hx_detect_edge_segments`, `scale_image_max`, `sk_frangi`, `sk_meijering`, `xsk_meijering`, `xsk3_corner_moravec`, `structure_tensor_coherence` and `structure_tensor_orientation`. A range up to 1e-9 counts as plain; a step of a 16-bit picture is 15,000 times larger.
 - `sfs_pentland`, `sfs_orig_lr`, `sfs_mod_lr`: a constant that belongs only to the mean brightness was part of the divisor, so the relief had little to do with the surface. It is recovered to 3 % on test surfaces now. With `slant=0`, the default, a picture holds no height of first order: the result is as before, with a warning.
 - `select_matching_lines`: lines at 179 and 1 degree counted as 178 degrees apart.
+- `crop_rectangle2`: with half lengths that are no multiples of 0.5 the piece lay up to half a pixel beside the wanted place.
 
 ### Defaults that changed since 1.3.4
 
@@ -126,6 +127,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | these 13 operators on a plain picture with rounding errors | a pattern from 0 to 1 | plain |
 | `sfs_pentland`, `sfs_orig_lr`, `sfs_mod_lr` with a given `slant` | not the height | the height |
 | `select_matching_lines`, two nearly horizontal lines 2 degrees apart | different | match |
+| `crop_rectangle2` with half lengths of 5.4, distance from the centre | 0.4 pixels | 0 |
 
 ## 1.3.4 — 2026-12-26
 
