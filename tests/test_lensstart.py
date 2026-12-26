@@ -233,7 +233,9 @@ def test_the_format_names_are_those_of_the_table():
     for name in L.SENSOR_FORMATS:
         for text in (name, name + '"', name + " inch"):
             r = go(sensor_format=text, field_mm=100.0, working_distance_mm=300.0)
-            assert r["paraxial"]["image_circle_mm"] in optscene._FORMATS.values()
+            table = {k.rstrip('"'): v for k, v in optscene._FORMATS.items()}[name]
+            # Python 3.12 rounds sum() another way: 43.300000000000004 for the 43.3 of the table
+            assert r["paraxial"]["image_circle_mm"] == pytest.approx(table, rel=1e-12)
 
 
 def test_a_client_can_send_the_format_and_pairs_through_mcp(tmp_path):
