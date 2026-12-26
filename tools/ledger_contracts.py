@@ -1287,7 +1287,11 @@ def _knob_builders():
         return [np.repeat(np.repeat(np.arange(12).reshape(3, 4), 5, 0), 5, 1), 1 + np.arange(11) % 3], {}
 
     def shades(pool, rng):
-        return [rng.random((24, 30, 3))], {"k": 4}
+        # colours without groups: different starts end in different answers
+        return [rng.random((24, 30, 3))], {"k": 9}
+
+    def crowded(pool, rng):
+        return [np.random.default_rng(11).random((400, 3))], {"k": 6}
 
     def bracket_scene(pool, rng):
         # 2026-11-03: find_surface_pose's angle_bins / k_normals only show when the answer is not
@@ -1319,7 +1323,7 @@ def _knob_builders():
             "phase_correlation_shift": subpixel_pair,
             "contour_features": measured_contours, "contour_select": select_contours, "line_features": segments,
             "line_select": select_segments, "line_parallel_pairs": segments, "select_rows": feature_table,
-            "group_kmeans": grouped(k=5), "group_mixture": grouped(k=3), "group_count": grouped(),
+            "group_kmeans": grouped(k=5), "group_mixture": crowded, "group_count": grouped(),
             "group_density": grouped(radius=0.15, min_rows=4), "group_assign": assigned, "group_labelimage": painted,
             "group_pixels": shades,
             "fit_circle_xld": xld_circles, "find_surface_pose": bracket_scene}

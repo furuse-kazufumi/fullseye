@@ -22,7 +22,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   groups made before. `group_pixels(image, k)`: pixels by colour as a label image. `group_labelimage(labels, groups)`:
   groups of regions back into the picture. `group_label_convert`: between "0 is none" (label images) and "-1 is none"
   (`euclidean_cluster`, point clouds).
-- A million points in 8 groups take 1 to 4 s with k-means and 2 to 6 s by density, with at most 0.8 GB more memory.
+- A million points in 8 groups took 1 to 4 s with k-means and 1 to 6 s by density, with at most 0.8 GB more memory.
   `docs/GROUPING.md` lists the older ops that make groups and what each is for. Example: `examples/group_parts.py`.
 
 ### Selecting with conditions

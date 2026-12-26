@@ -850,7 +850,7 @@ def group_mixture(table: Any, k: int, *, names: Union[str, Iterable[str], None] 
     e, v = np.linalg.eigh(np.cov(y.T, bias=True).reshape(d, d))
     turned = (y @ v) / np.sqrt(np.maximum(e, 1e-6 * max(float(e.max()), 1e-300)))
     kinds = [y, turned] + [turned[:, [j]] for j in range(d)]
-    for i in range(max(starts, min(len(kinds), 6)) if k > 1 else 1):
+    for i in range(starts if k > 1 else 1):
         space = kinds[i % len(kinds)]
         lab = _lloyd(space, _spread_start(space, k, rng), 50)[0]
         size = np.bincount(lab, minlength=k)
@@ -1186,6 +1186,8 @@ def group_labelimage(labels: Any, groups: Any, *, ids: Optional[Sequence[int]] =
         raise ValueError("%s: groups must be one whole number per region (or the answer of a group_ function)" % op)
     if number.size and (int(number.min()) < 0 or int(number.max()) > np.iinfo(np.int32).max):
         raise ValueError("%s: group numbers start at 0 for none; group_label_convert changes -1 for none" % op)
+    if not lab.size:
+        return np.zeros(lab.shape, np.int32)
     kind, at = np.unique(lab, return_inverse=True)
     if ids is None:
         ids = kind[kind != 0]
@@ -1216,7 +1218,8 @@ def group_label_convert(labels: Any, to: str = "cloud") -> np.ndarray:
     Parameters
     ----------
     labels : array of int
-        Group numbers, of any shape. An empty input returns an empty array (reason: a cloud may be empty).
+        Group numbers, of any shape. An empty input (``labels`` with no numbers) returns an empty array
+        (reason: a cloud may be empty).
     to : str
         ``"cloud"``: from 0 / 1.. to -1 / 0.. . ``"image"``: from -1 / 0.. to 0 / 1.. .
 
