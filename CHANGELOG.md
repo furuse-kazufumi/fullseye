@@ -62,6 +62,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `reconstruct_surface_structured_light`: the second half of a fringe is used; its pixels came back without a depth. A warning is given when the depth jumps by more than half a period, because the fringe number is not known. `decode_structured_light_pattern` says that its phase is wrapped.
 - `find_surface_model_image`, `refine_surface_model_pose_image`: new `cx`, `cy` for the principal point. Without them pixel (0, 0) is assumed as before, with a warning, because the pose is then wrong for a normal camera picture.
 - `edges_object_model_3d` and `prepare_object_model_3d` with fewer points than `k` use all points as neighbours. The first returned every point as an edge, the second the normal (0, 0, 1). One or two points have no normal and are refused.
+- Mesh functions refuse a vertex number that is not whole. `mesh_write_ply`, `geodesic_mesh`, `point_in_convex_polytope`, `mesh_orientation_consistent`, `mesh_signed_volume` and `world_add` read 1.9 as 1.
 
 ### Defaults that changed since 1.3.4
 
@@ -115,6 +116,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `reconstruct_surface_structured_light`, pixels with a disparity of half to one period | no depth | depth |
 | `edges_object_model_3d`, up to `k` (12) points in a plane | all points are edges | none |
 | `prepare_object_model_3d`, fewer than `k` (8) points | normal (0, 0, 1) | the normal of the points; 1 or 2 points refused |
+| face numbers such as 1.9 in six mesh functions | cut to 1 | refused |
 
 ## 1.3.4 — 2026-12-26
 

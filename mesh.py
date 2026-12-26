@@ -187,6 +187,9 @@ def _finite_points(P, what: str, src: str) -> np.ndarray:
 def _integer_faces(values, what: str, src: str) -> np.ndarray:
     """Coerce face indices only after rejecting bool, non-finite, and fractional values."""
     A = np.asarray(values)
+    if A.dtype.kind == "O" and all(isinstance(v, (int, np.integer)) and not isinstance(v, bool)
+                                   for v in A.flat):
+        A = A.astype(np.int64)                # whole numbers in an object array (tables, mixed lists)
     if A.dtype.kind in "iu":
         return A.astype(np.int64, copy=False)
     if A.dtype.kind == "f":

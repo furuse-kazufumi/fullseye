@@ -168,7 +168,8 @@ def point_in_convex_polytope(pt, verts, faces) -> int:
     ``faces`` (M,3 indices). Face winding need not be supplied: the interior side
     of each face is fixed by the polytope's centroid. Returns +1 / 0 / -1."""
     V = np.asarray(verts, dtype=np.float64)
-    F = np.asarray(faces, dtype=np.int64)
+    from mesh import _integer_faces
+    F = _integer_faces(faces, "faces", "point_in_convex_polytope")
     if V.ndim != 2 or V.shape[1] != 3:
         raise ValueError("verts must be (N,3)")
     if F.ndim != 2 or F.shape[1] != 3:
@@ -230,7 +231,8 @@ def mesh_orientation_consistent(faces):
     ``(ok, bad_edges)``; ``bad_edges`` lists ``(u, v)`` edges that are either
     traversed the same way by two faces (an orientation flip) or shared by more
     than two faces (non-manifold). Topological — no coordinates needed."""
-    F = np.asarray(faces, dtype=np.int64)
+    from mesh import _integer_faces
+    F = _integer_faces(faces, "faces", "mesh_orientation_consistent")
     if F.ndim != 2 or F.shape[1] != 3:
         raise ValueError("faces must be (M,3) vertex indices")
     directed = {}                                      # (u,v) -> count

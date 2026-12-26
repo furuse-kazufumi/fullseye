@@ -433,7 +433,7 @@ def _ply_table(value, op: str):
     vertices = _mesh._finite_points(value["vertices"], "vertices", op)
     if vertices.shape[0] == 0:
         raise ValueError(f"{op}: vertices must not be empty")
-    faces = np.asarray(value.get("faces", np.zeros((0, 3), np.int64)), dtype=np.int64)
+    faces = _mesh._integer_faces(value.get("faces", np.zeros((0, 3), np.int64)), "faces", op)
     if faces.size == 0:
         faces = np.zeros((0, 3), np.int64)
     if faces.ndim != 2 or faces.shape[1] != 3:
