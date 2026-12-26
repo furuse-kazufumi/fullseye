@@ -66,6 +66,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `sfs_pentland`, `sfs_orig_lr`, `sfs_mod_lr`: a constant that belongs only to the mean brightness was part of the divisor, so the relief had little to do with the surface. It is recovered to 3 % on test surfaces now. With `slant=0`, the default, a picture holds no height of first order: the result is as before, with a warning.
 - `select_matching_lines`: lines at 179 and 1 degree counted as 178 degrees apart.
 - `crop_rectangle2`: with half lengths that are no multiples of 0.5 the piece lay up to half a pixel beside the wanted place.
+- `final_genuine2.area_object_model_3d`: a flat plate had the area 0; it has the area of both sides now, the limit of a thin plate.
 
 ### Defaults that changed since 1.3.4
 
@@ -128,6 +129,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `sfs_pentland`, `sfs_orig_lr`, `sfs_mod_lr` with a given `slant` | not the height | the height |
 | `select_matching_lines`, two nearly horizontal lines 2 degrees apart | different | match |
 | `crop_rectangle2` with half lengths of 5.4, distance from the centre | 0.4 pixels | 0 |
+| `final_genuine2.area_object_model_3d`, a flat plate of 2 x 3 | 0 | 12 |
 
 ## 1.3.4 — 2026-12-26
 
