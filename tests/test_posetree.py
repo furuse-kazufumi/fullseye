@@ -90,6 +90,16 @@ def test_matrices_that_are_not_a_pose():
     assert rounded @ rounded.T == pytest.approx(np.eye(3), abs=1e-14)
 
 
+def test_the_rotation_tolerance_only_accepts_or_refuses():
+    coarse = PART.copy()
+    coarse[:3, :3] = np.round(PART[:3, :3], 2)                 # 小数 2 桁まで丸めた行列
+    with pytest.raises(ValueError, match="not a rotation"):
+        link(coarse, "part", "camera")
+    a, b = (link(coarse, "part", "camera", rotation_tol=t)["matrix"] for t in (0.02, 0.04))
+    assert np.array_equal(a, b)
+    assert np.abs(a[:3, :3] - PART[:3, :3]).max() < 0.01
+
+
 def test_gimbal_lock_is_refused_on_the_way_out():
     p = link(T([0, 90, 20], [0, 0, 0]), "a", "b")
     with pytest.raises(ValueError, match="gimbal"):
