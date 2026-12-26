@@ -5597,13 +5597,13 @@
    "hi": "Otsu की discriminant analysis method (Otsu's method) से global threshold binarisation। Class के बीच variance को अधिकतम करने वाला threshold अपने आप चुनता है और पूरी image को foreground/background में बाँटता है।"
   },
   "2d/sk_remove_holes": {
-   "fp": "baf92f557878",
-   "en": "Small hole filling. Fills only the background holes inside the foreground region whose area is below a threshold -- larger holes (intentional openings) are left as is.",
-   "zh": "小孔洞填充。仅将前景区域内部背景孔(洞)中面积小于阈值的部分填平 —— 较大的孔洞(有意的开口)则保留。",
-   "tw": "小孔洞填補。僅將前景區域內部背景孔(洞)中面積小於閾值的部分填滿 —— 較大的孔洞(有意的開口)則予以保留。",
-   "ko": "작은 구멍 메우기. 전경 영역 내부에 있는 배경 구멍(홀) 중 면적이 임계값 미만인 것만 채운다 —— 큰 구멍(의도된 개구부)은 남겨둔다.",
-   "de": "Kleine Löcher füllen. Füllt nur die Hintergrundlöcher innerhalb der Vordergrundregion, deren Fläche unter einem Schwellenwert liegt -- größere Löcher (beabsichtigte Öffnungen) bleiben erhalten.",
-   "hi": "छोटे छेद भरता है। Foreground region के अंदर background के छेदों में से केवल उन्हें भरता है जिनका क्षेत्रफल threshold से कम है —— बड़े छेद (जानबूझकर बनाए गए खुले हिस्से) बने रहते हैं।"
+   "fp": "240578b24cee",
+   "en": "Small hole filling. Fills only the background holes inside the foreground region whose area is at most a threshold (the threshold itself included) -- larger holes (intentional openings) are left as is.",
+   "zh": "小孔洞填充。仅将前景区域内部背景孔(洞)中面积不大于阈值(含等于)的部分填平 —— 较大的孔洞(有意的开口)则保留。",
+   "tw": "小孔洞填補。僅將前景區域內部背景孔(洞)中面積不大於閾值(含等於)的部分填滿 —— 較大的孔洞(有意的開口)則予以保留。",
+   "ko": "작은 구멍 메우기. 전경 영역 내부에 있는 배경 구멍(홀) 중 면적이 임계값 이하(같은 것 포함)인 것만 채운다 —— 큰 구멍(의도된 개구부)은 남겨둔다.",
+   "de": "Kleine Löcher füllen. Füllt nur die Hintergrundlöcher innerhalb der Vordergrundregion, deren Fläche höchstens einen Schwellenwert erreicht (der Wert selbst eingeschlossen) -- größere Löcher (beabsichtigte Öffnungen) bleiben erhalten.",
+   "hi": "छोटे छेद भरता है। Foreground region के अंदर background के छेदों में से केवल उन्हें भरता है जिनका क्षेत्रफल threshold के बराबर या कम है —— बड़े छेद (जानबूझकर बनाए गए खुले हिस्से) बने रहते हैं।"
   },
   "2d/sk_rolling_ball": {
    "fp": "1e1e21ea1e7b",
