@@ -12,6 +12,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `lens_file_write(system=...)`: a lens whose object is at a finite distance and whose last thickness is left open came back from the file focused for an object at infinity, that is, as another lens. The file now holds the distance to the image of the actual object. An afocal system is written with a last thickness of 0 instead of infinity, which the reader refused. An object in the front focal plane has no image distance; writing it is refused with that reason.
 - `lens_file_write`: a system with both `image_mm` and a number as last thickness was written with the thickness, although every trace puts the image at `image_mm`. The file now holds `image_mm`. When `image_mm` and a thickness solve of the last surface name two different planes, writing is refused.
 - `lens_file_write` refuses a surface irregularity (`zernike_sag`), for which the file has no line. It was left out without a word.
+- `lens_file_write`: a catalogue glass with an altered index (an index offset from a tolerance run or melt data, or other Sellmeier constants under a catalogue name) was written as the plain catalogue glass. It is now written as a model glass of its n_d and V_d. When neither that model nor the catalogue name is within 1e-4 of the index at every wavelength of the file, writing is refused. A small edit of a model glass is kept too when an existing file is the template. Catalogue glasses give the same text as before.
 
 ### Defaults that changed since 1.3.4
 
@@ -20,6 +21,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `lens_file_write`, last distance of a biconvex lens (radii 60 mm, 5 mm N-BK7), object at 200 mm, last `t` open | 57.21 mm | 81.50 mm |
 | `lens_file_write`, last distance of a system with last `t` 50 mm and `image_mm` 58 | 50 mm | 58 mm |
 | `lens_file_write`, a system with `zernike_sag` | written without it | refused |
+| `lens_file_write`, N-BK7 with an index offset of +0.002, index after reading | 1.5168 | 1.5188 |
+| `lens_file_write`, an altered glass that a model glass cannot follow within 1e-4 | written as the catalogue glass | refused |
 
 ## 1.3.4 — 2026-12-26
 

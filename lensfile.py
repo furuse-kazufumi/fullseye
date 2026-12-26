@@ -1763,8 +1763,75 @@ def _g(v):
     return r[:-2] if r.endswith(".0") else r
 
 
-def _glass_from_medium(med, op, where):
-    """A raytrace medium -> a glass record for the writer (None for air)."""
+_MODEL_GLASS_TOL = 1e-4          # largest index error (at the file's wavelengths) of an altered glass written as a model
+
+
+def _altered_glass(med, op, where, wls):
+    """Model-glass record of a named medium whose index is no longer the one its name stands for, else None.
+
+    A reader resolves a name to the catalogue curve, so an index offset (tolerancing, melt data) or other Sellmeier
+    constants under a catalogue name would be lost. The (n_d, V_d) model is exact at the d line; when it misses the
+    medium by more than the plain catalogue name does (a tiny offset), the name is kept; when the closer of the two is off
+    by more than ``_MODEL_GLASS_TOL`` at one of the wavelengths *wls* the write is refused.
+    """
+    def n_at(m, *lines):
+        return [RT.refractive_index(m, w) for w in lines]
+    lines = (RT.WL_F, RT.WL_D, RT.WL_C)
+    if not isinstance(med, dict):
+        return None
+    if "material" in med:
+        if float(med.get("offset", 0.0)) == 0.0:
+            return None
+    elif "sellmeier" in med:
+        try:
+            ref = RT.glass_catalog(med.get("name", ""))
+        except ValueError:
+            return None                                          # no catalogue name: refused by the caller
+        try:
+            if max(abs(a - b) for a, b in zip(n_at(med, *lines), n_at(ref, *lines))) <= 1e-6:
+                try:                                             # the same in the visible: also at the file's wavelengths?
+                    if max((abs(a - b) for a, b in zip(n_at(med, *wls), n_at(ref, *wls))), default=0.0) <= 1e-6:
+                        return None
+                except ValueError:
+                    return None                                  # outside the data of the glass: nothing to compare
+        except ValueError:
+            pass                                                 # not comparable: treat it as another glass
+    elif not ("A" in med and "nd" in med) or abs(n_at(med, RT.WL_D)[0] - float(med["nd"])) <= 1e-9:
+        return None
+    try:
+        nf, nd, nc = n_at(med, *lines)
+        vd = (nd - 1.0) / (nf - nc)
+        err = max((abs(a - b) for a, b in zip(n_at((nd, vd), *wls), n_at(med, *wls))), default=0.0)
+    except (ValueError, ZeroDivisionError):
+        err = INF
+    ref = dict(med, offset=0.0) if "material" in med else RT.glass_catalog(med["name"]) if "sellmeier" in med else None
+    if ref is not None and wls:
+        try:
+            if max(abs(a - b) for a, b in zip(n_at(ref, *wls), n_at(med, *wls))) <= min(err, _MODEL_GLASS_TOL):
+                return None                                      # a tiny offset: the catalogue name is the closer record
+        except ValueError:
+            pass
+    if not err <= _MODEL_GLASS_TOL:
+        raise ValueError("%s: %s: the index of %r differs from the catalogue glass of that name, and an (n_d, V_d) model "
+                         "glass does not follow it at the wavelengths of the file (error %.2g > %g); write the catalogue "
+                         "glass, or give an (n_d, V_d) medium" % (op, where, med.get("name"), err, _MODEL_GLASS_TOL))
+    return {"kind": "model", "name": "___BLANK", "nd": nd, "vd": vd}
+
+
+def _same_glass(new, old):
+    """True when the file's own record *old* still describes the medium written as *new*."""
+    if new["kind"] != old["kind"] or new["name"] != old.get("name"):
+        return False
+    if new["kind"] == "model":                                   # the numbers are the glass: any edit counts
+        return new["nd"] == old.get("nd") and new["vd"] == old.get("vd")
+    return abs(old.get("nd", 0) - new["nd"]) < 5e-4
+
+
+def _glass_from_medium(med, op, where, wls=()):
+    """A raytrace medium -> a glass record for the writer (None for air). *wls*: the file's wavelengths (um)."""
+    altered = _altered_glass(med, op, where, wls)
+    if altered is not None:
+        return altered
     if isinstance(med, (int, float, np.floating, np.integer)) and not isinstance(med, bool):
         n = float(med)
         if n == 1.0:
@@ -1803,7 +1870,7 @@ def _file_breaks(b, direction):
     return [(d, a, 0 if b["order"] == "xyz" else 1)]
 
 
-def _surfaces_from_nc(system, template, op):
+def _surfaces_from_nc(system, template, op, wls=()):
     """Geometry of a ``raytrace3d.noncoaxial_system`` -> file-level surfaces (coordinate breaks included)."""
     recs = system["records"]
     if tuple(system["image_tilt"]) != (0.0, 0.0) or tuple(system["object_tilt"]) != (0.0, 0.0):
@@ -1817,7 +1884,7 @@ def _surfaces_from_nc(system, template, op):
             d = -d
     obj = {"index": 0, "type": "STANDARD", "curv": 0.0, "disz": system["object_mm"], "conic": 0.0, "diam": 0.0,
            "diam_type": 0, "stop": False, "comment": "", "parm": {}, "aperture": None, "curv_solve": None,
-           "pzup": None, "ppar": [], "glass": _glass_from_medium(system["index_object_arg"], op, "object")}
+           "pzup": None, "ppar": [], "glass": _glass_from_medium(system["index_object_arg"], op, "object", wls)}
     out = [obj]
 
     def blank(typ):
@@ -1846,7 +1913,7 @@ def _surfaces_from_nc(system, template, op):
             sf["conic"] = float(r["k"])
             sf["disz"] = _z(float(t_trace) * post)
             sf["glass"] = ({"kind": "mirror", "name": "MIRROR"} if r["reflect"]
-                           else _glass_from_medium(r["n"], op, where))
+                           else _glass_from_medium(r["n"], op, where, wls))
             if k == system["stop"]:
                 sf["stop"] = True
                 sf["diam"] = float(r["ap"])             # the stop's semi-diameter (FLOA reads it back)
@@ -1905,8 +1972,7 @@ def _keep_extras(new, old):
     if old.get("aperture") and new.get("aperture"):
         sf["aperture"] = dict(new["aperture"], kind=old["aperture"]["kind"])
     og, ng = old.get("glass"), new.get("glass")
-    if og and ng and og.get("kind") in ("name", "model", "code") and ng["kind"] == og["kind"] \
-            and og.get("name") == ng["name"] and abs(og.get("nd", 0) - ng["nd"]) < 5e-4:
+    if og and ng and og.get("kind") in ("name", "model", "code") and _same_glass(ng, og):
         sf["glass"] = og
     if old.get("curv_solve") is not None and new["curv"] == old.get("curv"):
         sf["curv_solve"] = old["curv_solve"]
@@ -1984,10 +2050,10 @@ def _prescription_from_system(system):
             "surfaces": None, "system": system, "solves": [], "approximate": False, "noncoaxial": False}
 
 
-def _surfaces_from_system(system, template, op, *, float_by_stop_size):
+def _surfaces_from_system(system, template, op, *, float_by_stop_size, wls=()):
     """Geometry of an (edited) lens_system -> file-level surfaces, keeping the template's extras."""
     if _is_nc(system):
-        return _surfaces_from_nc(system, template, op)
+        return _surfaces_from_nc(system, template, op, wls)
     RT._check_system(system)
     system = RT._solved(system)
     lens = system["surfaces"]
@@ -2003,7 +2069,7 @@ def _surfaces_from_system(system, template, op, *, float_by_stop_size):
     out = []
     obj = {"index": 0, "type": "STANDARD", "curv": 0.0, "disz": system["object_mm"], "conic": 0.0, "diam": 0.0,
            "diam_type": 0, "stop": False, "comment": "", "parm": {}, "aperture": None, "curv_solve": None,
-           "pzup": None, "glass": _glass_from_medium(system["index_object"], op, "object")}
+           "pzup": None, "glass": _glass_from_medium(system["index_object"], op, "object", wls)}
     if tpl:
         obj = dict(tpl[0], disz=system["object_mm"])
     out.append(obj)
@@ -2019,10 +2085,9 @@ def _surfaces_from_system(system, template, op, *, float_by_stop_size):
             direction = -direction
             glass = {"kind": "mirror", "name": "MIRROR"}
         else:
-            glass = _glass_from_medium(s["n"], op, where)
+            glass = _glass_from_medium(s["n"], op, where, wls)
             old = base.get("glass")
-            if old and glass and old.get("kind") in ("name", "model", "code") and glass["kind"] == old["kind"] \
-                    and old.get("name") == glass["name"] and abs(old.get("nd", 0) - glass["nd"]) < 5e-4:
+            if old and glass and old.get("kind") in ("name", "model", "code") and _same_glass(glass, old):
                 glass = old                                     # unchanged: keep the file's own record
         if s["decenter"] != (0.0, 0.0) or s["tilt"] != (0.0, 0.0):
             raise ValueError("%s: %s: tilted / decentred surfaces cannot be written as a coaxial prescription" %
@@ -2265,7 +2330,9 @@ def lens_file_write(prescription=None, system=None, path=None, encoding: str = "
     design programs save). Media: an ``(n_d, V_d)`` pair or a plain index becomes
     a model glass, a catalogue name or ``.agf`` record its name with n_d / V_d
     on the line; a custom Sellmeier medium without a catalogue name is refused
-    (a reader could not resolve it). *system* may also be a
+    (a reader could not resolve it). A named glass whose index was altered (an offset, other Sellmeier
+    constants) is written as the model glass of its n_d / V_d, or refused when both that model and the
+    unaltered catalogue glass miss its index by more than 1e-4 at a wavelength of the file. *system* may also be a
     ``raytrace3d.noncoaxial_system`` (the prescription is then optional): its break
     and return elements become ``COORDBRK`` surfaces (order flag 0 / 1 for the
     tracer's "xyz" / "zyx" breaks), an entrance-pupil diameter is recomputed from the stop radius.
@@ -2305,7 +2372,8 @@ def lens_file_write(prescription=None, system=None, path=None, encoding: str = "
         system = LC.lens_with_configuration(sys_in, 0)            # one configuration: a plain single-config file
     dropped = []
     if system is not None:
-        surfs = _surfaces_from_system(system, p["surfaces"], op, float_by_stop_size=p["aperture"]["type"] == "FLOA")
+        surfs = _surfaces_from_system(system, p["surfaces"], op, float_by_stop_size=p["aperture"]["type"] == "FLOA",
+                                      wls=[w["um"] for w in p["wavelengths"]])
         for a, b in zip(p["surfaces"] or [], surfs):
             if a.get("curv_solve") and not b.get("curv_solve"):
                 dropped.append({"surface": a["index"], "what": "curvature solve"})
