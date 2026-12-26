@@ -19,6 +19,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `radial_power_spectrum`: the frequency axis was right for square pictures only. The number of bins changes for the others; pass `nbins` to fix it.
 - `read_envi`: every unit other than micrometres was taken as nanometres. Wavenumber, GHz, MHz, angstrom, mm, cm and m are converted, the band widths too. For a unit it does not know, or a value that cannot be converted, the picture is returned without wavelengths and with a warning.
 - `gum_expanded`: 15 degrees of freedom could come out as 14.999999999999998 and be cut to 14, which made the stated uncertainty slightly too large.
+- `crlb_gaussian`: the best possible accuracy depended on the unit of `x`; in metres it was wrong or refused for features of a micrometre.
 
 ### Defaults that changed since 1.3.4
 
@@ -36,6 +37,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `read_envi`, a band at 20000 1/cm (`Wavenumber`) | 20000 nm | 500 nm |
 | `read_envi`, a unit that is no wavelength (`Index`) | taken as nm | no wavelengths, a warning |
 | `gum_expanded`, one component with 15 degrees of freedom, `dof_used` | 14 | 15 |
+| `crlb_gaussian`, a peak of width 1e-6 | refused | the same bound as for width 1, in the unit of `x` |
 
 ## 1.3.4 — 2026-12-26
 
