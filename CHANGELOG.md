@@ -40,6 +40,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `line_orientation` returns an angle above -90 and up to +90 degrees, whichever end of the line comes first, as its text says. For a line from right to left it returned the direction (up to 180 degrees).
 - `get_region_thickness`: a strip with an odd width was reported one pixel too thick. Up to 3 times slower when the region fills a large picture.
 - Text of `find_caltab`: the centres come from the thresholded pixels and are good to about 0.05 to 0.1 px (at most 0.3 px); the text names a finer way.
+- Text of `vector_to_proj_hom_mat2d_distortion`: it does not estimate a lens distortion, and its `kappa` is always 0.
 
 ### Defaults that changed since 1.3.4
 

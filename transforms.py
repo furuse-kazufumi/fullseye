@@ -588,7 +588,13 @@ def gen_image_warp_map(hom_mat2d, shape):
 
 
 def vector_to_proj_hom_mat2d_distortion(src_points, dst_points):
-    """歪み込みで射影変換を推定(歪みは小と仮定し DLT)(vector_to_proj_hom_mat2d_distortion)。"""
+    """射影変換を推定する。**レンズ歪みは推定しない**(vector_to_proj_hom_mat2d_distortion)。
+
+    歪みは小さいと仮定して無視し、``vector_to_proj_hom_mat2d`` と同じ DLT を解く。返り値の
+    ``kappa`` は推定値ではなく仮定の値で、常に 0.0。歪みのある点ではその分が ``H`` に入る
+    (k1 = -0.2、f = 800 px、640x480 で最大 7 px)。歪みを測るなら ``camera_calibration_lm`` で
+    内部パラメータと一緒に求め、点の歪みを戻してから ``vector_to_proj_hom_mat2d`` に渡す。
+    Lens distortion is NOT estimated: ``kappa`` is always 0.0."""
     H = vector_to_proj_hom_mat2d(src_points, dst_points)
     return {"H": H, "kappa": 0.0}
 
