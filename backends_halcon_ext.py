@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import numpy as np
+import tilestat as _tilestat
 from lazy_scipy import ndimage
 
 
@@ -24,7 +25,7 @@ def _grid(shape):
 
 def _norm01(v):
     v = np.asarray(v, dtype=np.float64)
-    lo, hi = float(v.min()), float(v.max())
+    lo, hi = _tilestat.minmax(v)
     return (v - lo) / (hi - lo) if hi > lo else np.zeros_like(v)
 
 
@@ -391,7 +392,7 @@ def _char_threshold(v, a, b):
     ``local_threshold`` を使う。明るい文字を取りたい場合は先に画像を反転する(この op は下側しか選ばない)。
     """
     k = 0.2 + 1.8 * a
-    thr = float(v.mean()) - k * float(v.std())
+    thr = _tilestat.mean(v) - k * _tilestat.std(v)
     return (v < thr - _FLAT_TOL).astype(np.float64)
 
 
@@ -421,7 +422,7 @@ def _histo_to_thresh(v, a, b):
     その場合の谷はピークと裾の間の最小値になり、意図と違う位置で切れる(単峰のガウス雑音画像で大半が前景になる
     実測あり)。双峰性がはっきりした画像向け。分散基準で決めたいときは ``otsu``、局所的なら ``dyn_threshold``。
     """
-    hist, edges = np.histogram(v.ravel(), bins=64, range=(0.0, 1.0))
+    hist, edges = _tilestat.histogram(v, 64, (0.0, 1.0))
     hs = ndimage.gaussian_filter1d(hist.astype(float), 1.5)
     # 2 つの主ピーク間の最小値(谷)を閾値に
     peaks = np.argsort(hs)[::-1]
@@ -914,7 +915,7 @@ def _lowlands(v, a, b):
     """
     size = 3 + int(a * 6)
     mn = ndimage.minimum_filter(v, size=size, mode="reflect")
-    return ((v <= mn + 1e-6) & (v < float(v.mean()) - _FLAT_TOL)).astype(np.float64)
+    return ((v <= mn + 1e-6) & (v < _tilestat.mean(v) - _FLAT_TOL)).astype(np.float64)
 
 
 def _plateaus_center(v, a, b):

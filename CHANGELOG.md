@@ -181,6 +181,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Fixed
 
+- `xsitk_curv_aniso_diff` could end the whole Python process on a picture without pixels, such as an empty crop. The 14
+  `xsitk_*` operators now report an empty picture like other failed calls and do not pass it to SimpleITK.
 - `prepare_vol_probe` with `spline_orders` keeps a copy of the volume. Before, a later write to the array
   changed the linear probes but not the cubic ones. The copy costs the memory of one volume.
 
@@ -191,6 +193,23 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   macOS) they stand at the right end of that row as in 1.3.4.
 - "Always in front" has a new drawing, an arrow up to a line, in the title bar and in the row. The two sheets of 1.3.4 looked like "copy".
 - Changed default: the title bar of an image window has the dark colour of the row below it, also when Windows is set to light.
+
+### `run_tiled`: operators and pipelines on pictures that do not fit in memory
+
+- `fullseye.run_tiled("wafer.tif", ["gaussian", "sobel_mag", "otsu"], out="edges.tif", memory_limit=256 * 2**20)` reads the
+  picture in overlapping parts, runs the operators on them and writes the result. The result has the same bits as
+  `run_pipeline` on the whole picture. Files: `.tif` and `.npy`; arrays: anything with `shape`, `dtype` and slicing (NumPy
+  memmap, zarr, h5py). Colour pictures run with `channel_mode="split"`.
+- 265 operators can do it: filters, morphology, edges, thresholds, point operations. Operators that divide by the maximum
+  of the picture, or need its mean or histogram, collect that number in an extra pass first. All others (connected
+  components, distances, watersheds, Fourier transforms, geometry ...) are refused before anything is written, with the
+  reason and an alternative; `fullseye.tile_info(name)` tells it beforehand.
+- The classification is data (`tile_data.py`), measured by `tools/measure_tiling.py` and measured again by the tests. An
+  operator that is not in it, or whose implementation comes from another module, is refused.
+- An output file gets its name only when it is complete.
+- Shell: `fullseye pipeline big.tif edges.tif --ops gaussian,otsu --memory-limit 256`, also `fullseye apply`. MCP: the new
+  tool `fullseye_run_tiled`; `fullseye_load_image` names it when a picture is too large.
+- Example: `examples/run_tiled_large_image.py`. No default changed.
 
 ## 1.3.4 — 2026-12-26
 

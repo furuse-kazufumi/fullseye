@@ -33,6 +33,7 @@ import numpy as np
 from lazy_scipy import ndimage
 
 import fsthreads
+import tilestat as _tilestat
 
 _EPS = 1e-3
 
@@ -301,8 +302,8 @@ def dc_local_contrast_norm(v, a, b):
     """
     img = _img(v)
     w = _win(a)
-    mu = ndimage.uniform_filter(img, size=w, mode="reflect")
-    var = ndimage.uniform_filter(img * img, size=w, mode="reflect") - mu * mu
+    mu = _tilestat.uniform_filter(img, size=w, mode="reflect")
+    var = _tilestat.uniform_filter(img * img, size=w, mode="reflect") - mu * mu
     sd = np.sqrt(np.maximum(var, 0.0))
     floor = 0.02 + 0.18 * float(b)
     hp = (img - mu) / (sd + floor)

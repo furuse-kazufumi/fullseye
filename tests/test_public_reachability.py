@@ -60,6 +60,8 @@ _INTERNAL = {
     # jacobian_stats (1), plus accel.prepare_host_input and
     # gpu_route.cpu_fallback_reason, are implementation-only helpers.
     "accel_reflect": 2, "geometry_validation": 5, "jacobian_stats": 1,
+    # 1.3.5: tilestat は op が画像全体の数(最大・平均・ヒストグラム)を run_tiled に聞くための内部層。
+    "tilestat": 13,
     # 2026-11-25: arrayguard は op 入力の検査だけを担う内部層 3 本。
     "arrayguard": 3,
     # 2026-11-12 safe_xml(fix/safe-xml-parse-2026-11-12): XML を DOCTYPE・実体の増幅なしで読む内部の層 4 本。
@@ -602,11 +604,14 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-25 同じ枝の審査の直し: 1732 → 1748(+16)。窓のプロセスを確かめる・落ちた後を言う・窓を入力にするための内側の部品で、
 #   owner 2、service 1、source 2、widget 1、fullseye_view 10(公開の入口は show / show_image / windows のまま)。
 # 2026-12-25 再検査の直し: 1748 → 1749(+1)。owner の without_copies(Git Bash が作る自分の写しを端末と数えない内側の部品)。
-#   (窓の種類の枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 1749
-# 2026-12-27 feat/windows-135(窓の種類と図の型): 1749 → 2096(+347、この機械の実測)。上の _INTERNAL に足した 25 モジュールと、
+# 1.3.5 run_tiled: 1749 → 1762(+13)。内部層 tilestat(公開の入口は run_tiled / tile_info / TilingError)。
+#   (窓の種類の枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 1762
+# 2026-12-27 feat/windows-135(窓の種類と図の型): 1749 → 2088(+339、この機械の実測)。上の _INTERNAL に足した 25 モジュールと、
 #   fullseye_diagram_format・fullseye_time・fullseye_view_chart_*・fullseye_view_colours・fullseye_view_video_source などの内側の
 #   部品(型・読み書き・描画)。op ではない。公開に足したのは Drawing / as_drawing / Cycles。
-_HIDDEN_FUNCTIONS_TODAY = 2096
+#   両方を入れた木: 1762 + 339 = 2101。
+# 2026-12-27 feat/windows-135 の続き(段の揃ったヒストグラム・項目を選ぶ一覧): +8。
+_HIDDEN_FUNCTIONS_TODAY = 2109
 
 
 def _hidden_total():

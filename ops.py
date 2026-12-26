@@ -30,6 +30,7 @@ import numpy as np
 from lazy_scipy import ndimage
 import normalized_threshold as _normalized_threshold
 import gausskern
+import tilestat as _tilestat
 from native_filters import _try_native_filter
 import splinecoef
 
@@ -151,7 +152,7 @@ def _require_finite_image(v, operator: str) -> None:
 def _norm(x):
     if np.size(x) == 0:                        # ★2026-09-20: 0 要素で np.max が生の numpy 文を出す(入口の門の同族)
         return x
-    mx = float(np.max(np.abs(x)))
+    mx = _tilestat.absmax(x)
     return x / mx if mx > 1e-8 else x
 
 
@@ -169,7 +170,7 @@ def _norm(x):
 def _log_dc_free(x, sigma):
     """直流を抜いてから LoG を掛ける。``x`` の平均は零和作用素の出力に寄与しない。"""
     x = np.asarray(x, np.float64)
-    return ndimage.gaussian_laplace(x - float(np.mean(x)), sigma)
+    return ndimage.gaussian_laplace(x - _tilestat.mean(x), sigma)
 
 
 def _shift_edge(x, dy, dx):
@@ -192,7 +193,7 @@ def _signed01(x):
     """Map a signed response to [0,1] with the zero-crossing at 0.5 (preserves the
     negative half that a plain _norm→[-1,1] would lose to the pipeline's clip)."""
     x = np.asarray(x, np.float64)
-    m = float(np.max(np.abs(x))) if x.size else 0.0
+    m = _tilestat.absmax(x) if x.size else 0.0
     return np.clip(x / (2 * m) + 0.5, 0, 1) if m > 1e-8 else np.full_like(x, 0.5)
 
 
@@ -223,7 +224,7 @@ def _mean_box(v, a, b):
     native = _try_native_filter("mean_box", v, a, b)
     if native is not None:
         return native
-    return ndimage.uniform_filter(v, size=_k(a), mode=_border(b))
+    return _tilestat.uniform_filter(v, size=_k(a), mode=_border(b))
 
 
 def _mean_box_wh(v, a, b):
@@ -238,7 +239,7 @@ NaN を含む画像では NaN がその画素を参照する平均窓の出力�
     """
     width = 1 + 2 * min(7, int(8 * np.clip(a, 0.0, 1.0)))
     height = 1 + 2 * min(7, int(8 * np.clip(b, 0.0, 1.0)))
-    return ndimage.uniform_filter(v, size=(height, width), mode="reflect")
+    return _tilestat.uniform_filter(v, size=(height, width), mode="reflect")
 def _median(v, a, b):
     """メディアン（中央値）フィルタ。HALCON の ``median_image``（Compute a median filter with various masks.）に相当。
 
@@ -381,7 +382,7 @@ def _edge_transition_width(v, a, b):
     gyb = np.diff(x, axis=0, prepend=x[:1, :])
     grad = np.hypot(np.maximum(np.abs(gxf), np.abs(gxb)),
                     np.maximum(np.abs(gyf), np.abs(gyb)))
-    scale = float(np.ptp(x))
+    scale = _tilestat.ptp(x)
     if scale < 1e-6:                                   # 平坦な画像に端は無い
         return np.zeros_like(x)
     t = float(np.clip(b, 0.0, 1.0))
@@ -457,8 +458,7 @@ def _equalize(v, a, b):
 
 ``a``, ``b`` は未使用。``[0,1]`` を 256 ビンに分けたヒストグラムの累積分布関数（CDF）を求め、各画素値をその CDF で置き換えることで、出力のヒストグラムがほぼ一様になるよう引き伸ばす。コントラストが低い（値域が狭い）画像を見やすくするのに使う。全画素が同一値の画像には引き伸ばす階調が無いので、そのまま返す。"""
     x = np.asarray(v, np.float64)
-    lo = float(np.nanmin(x)) if x.size else 0.0
-    hi = float(np.nanmax(x)) if x.size else 1.0
+    lo, hi = _tilestat.nanminmax(x) if x.size else (0.0, 1.0)
     # [0,1] の外を clip すると CDF が全部 1 になり、平坦化が恒等に化ける
     # (0..255 の float を渡すと出力が一様に 1.0)。範囲外のときだけ実データの
     # 範囲でビンを張る —— [0,1] 内の入力に対する結果は**一切変えない**。
@@ -466,9 +466,9 @@ def _equalize(v, a, b):
         span = (lo, hi) if hi > lo else (lo, lo + 1.0)
     else:
         x = np.clip(x, 0, 1); span = (0.0, 1.0)
-    if x.size and x.min() == x.max():                          # one grey value has no contrast to spread
+    if x.size and lo == hi and x.min() == x.max():             # one grey value has no contrast to spread
         return x.copy()
-    hist, edges = np.histogram(x, 256, span)
+    hist, edges = _tilestat.histogram(x, 256, span)
     cdf = np.cumsum(hist).astype(np.float64); cdf = cdf / cdf[-1] if cdf[-1] > 0 else cdf
     return np.interp(x.ravel(), (edges[:-1] + edges[1:]) / 2, cdf).reshape(x.shape)
 
@@ -666,14 +666,14 @@ docstring が自ら認めている限界)。この op は切る前に「そも�
     x = np.asarray(v, np.float64)
     win = (9, 15, 25, 41)[min(3, int(float(np.clip(a, 0.0, 1.0)) * 4))]
     size = (win, win)
-    m1 = ndimage.uniform_filter(x, size=size, mode="reflect")
-    m2 = ndimage.uniform_filter(x * x, size=size, mode="reflect")
-    m3 = ndimage.uniform_filter(x ** 3, size=size, mode="reflect")
-    m4 = ndimage.uniform_filter(x ** 4, size=size, mode="reflect")
+    m1 = _tilestat.uniform_filter(x, size=size, mode="reflect")
+    m2 = _tilestat.uniform_filter(x * x, size=size, mode="reflect")
+    m3 = _tilestat.uniform_filter(x ** 3, size=size, mode="reflect")
+    m4 = _tilestat.uniform_filter(x ** 4, size=size, mode="reflect")
     var = np.maximum(m2 - m1 * m1, 0.0)
     mu3 = m3 - 3.0 * m1 * m2 + 2.0 * m1 ** 3
     mu4 = m4 - 4.0 * m1 * m3 + 6.0 * m1 * m1 * m2 - 3.0 * m1 ** 4
-    scale = float(np.ptp(x))
+    scale = _tilestat.ptp(x)
     # ★相対床だけでは足りない: 一様面 + 丸め屑では**値域そのものが屑**なので、
     #   相対床も屑まで下がってしまう。絶対床 1e-5(画像は [0,1] 契約)を併せる。
     sd = max(1e-5, 0.25 * float(np.clip(b, 0.0, 1.0)) * scale)
@@ -697,8 +697,8 @@ def _std_filter(v, a, b):
     # 一様 0.50 では 0.0)。GPU 経路 ``accel.py:_std_filter`` は既にこれを閾値で
     # 回避していたが、CPU 経路は直っていなかった。定数を引けば一様画像で厳密に
     # 0 になるので、閾値を置くより素性が良い。
-    v0 = np.asarray(v, np.float64) - float(np.mean(v))
-    m = ndimage.uniform_filter(v0, k); m2 = ndimage.uniform_filter(v0 * v0, k)
+    v0 = np.asarray(v, np.float64) - _tilestat.mean(v)
+    m = _tilestat.uniform_filter(v0, k); m2 = _tilestat.uniform_filter(v0 * v0, k)
     return _norm(np.sqrt(np.maximum(m2 - m * m, 0.0)))
 
 
@@ -727,9 +727,9 @@ def _local_std(v, a, b):
     w, h = _k(a), _k(b)
     x = np.asarray(v, np.float64)
     # 平均を引いてから分散を取る(`_std_filter` と同じ理由 —— 桁落ちで一様面に偽分散が残る)
-    x0 = x - float(np.mean(x))
-    m = ndimage.uniform_filter(x0, size=(h, w))
-    m2 = ndimage.uniform_filter(x0 * x0, size=(h, w))
+    x0 = x - _tilestat.mean(x)
+    m = _tilestat.uniform_filter(x0, size=(h, w))
+    m2 = _tilestat.uniform_filter(x0 * x0, size=(h, w))
     n = w * h
     var = np.maximum(m2 - m * m, 0.0) * (n / (n - 1.0))
     return np.sqrt(var) / _c4(n)
@@ -785,7 +785,7 @@ HALCON に対応する単体 op は無い。"""
     d = jxx - jyy
     mag = np.sqrt(d * d + 4.0 * jxy * jxy)          # lambda1 - lambda2
     tr = jxx + jyy                                   # lambda1 + lambda2
-    scale = float(np.max(tr)) if tr.size else 0.0
+    scale = _tilestat.amax(tr) if tr.size else 0.0
     weak = mag <= max(np.finfo(np.float64).tiny, _ST_FLOOR * scale)
     th = 0.5 * np.arctan2(2.0 * jxy, d)              # 勾配の主軸 (-pi/2, pi/2]
     th = th + 0.5 * np.pi                            # 縞の向き = 勾配に直交
@@ -818,7 +818,7 @@ def _st_coherence(v, a, b):
     d = jxx - jyy
     mag = np.sqrt(d * d + 4.0 * jxy * jxy)
     tr = jxx + jyy
-    scale = float(np.max(tr)) if tr.size else 0.0
+    scale = _tilestat.amax(tr) if tr.size else 0.0
     floor = max(np.finfo(np.float64).tiny, _ST_FLOOR * scale)
     return np.where(tr <= floor, 0.0, mag / np.maximum(tr, floor))
 
@@ -879,9 +879,9 @@ def _local_thickness(v, a, b):
 def _local_std_k(x, k):
     """窓 ``k x k`` の不偏な局所標準偏差(`_local_std` の中身を窓だけで呼べる形)。"""
     x0 = np.asarray(x, np.float64)
-    x0 = x0 - float(np.mean(x0))
-    m = ndimage.uniform_filter(x0, size=k)
-    m2 = ndimage.uniform_filter(x0 * x0, size=k)
+    x0 = x0 - _tilestat.mean(x0)
+    m = _tilestat.uniform_filter(x0, size=k)
+    m2 = _tilestat.uniform_filter(x0 * x0, size=k)
     n = k * k
     var = np.maximum(m2 - m * m, 0.0) * (n / (n - 1.0))
     return np.sqrt(var) / _c4(n)
@@ -922,7 +922,8 @@ def _scale_select_std(v, a, b):
         ok = alive & (nlo <= nhi)
         out = s.copy() if out is None else np.where(ok, s, out)
         lo, hi, alive = np.where(ok, nlo, lo), np.where(ok, nhi, hi), ok
-        if not alive.any():
+        # In a tiled run all tiles must ask for the same statistics; going on changes no pixel.
+        if not alive.any() and not _tilestat.in_tile():
             break
     return out
 
@@ -1321,7 +1322,7 @@ ptp がたまたま ``Δ`` になるだけで条件を満たしてしまうた�
     one_step = np.clip(1.0 - np.abs(ptp / delta - 1.0), 0.0, 1.0)
     hot = np.where(on_ladder, one_step, 0.0)
     # 3. まばらであること —— 広い窓の半分以上が反応していたら段差ではない
-    dense = ndimage.uniform_filter(hot, size=3 * k)
+    dense = _tilestat.uniform_filter(hot, size=3 * k)
     return np.clip(hot * np.clip(2.0 * (1.0 - dense), 0.0, 1.0), 0.0, 1.0)
 
 
@@ -1521,8 +1522,7 @@ def _otsu(v, a, b):
         raise ValueError("otsu: no finite pixel in the input (all NaN/inf) — a threshold is undefined; "
                          "mask or fill the NaN first (e.g. np.nan_to_num) or check np.isfinite(img).any()")
     finite = np.isfinite(x)
-    lo = float(x[finite].min()) if x.size else 0.0
-    hi = float(x[finite].max()) if x.size else 1.0
+    lo, hi = _tilestat.minmax(x if finite.all() else x[finite]) if x.size else (0.0, 1.0)
     # [0,1] の外を clip すると**判別の対象そのものが潰れる**。0..255 の float
     # (8 bit 相当)を渡すと全画素が 1 に飽和し、「全画素が前景」が返っていた
     # (2026-09-06 実測: 正解との IoU が 1.0000 -> 0.2578。警告も例外も無し)。
@@ -1534,7 +1534,7 @@ def _otsu(v, a, b):
     if not hi > lo:
         return (x > 0).astype(np.float64)
     x = (x - lo) / (hi - lo)
-    hist, edges = np.histogram(x, 256, (0.0, 1.0))
+    hist, edges = _tilestat.histogram(x, 256, (0.0, 1.0))
     p = hist.astype(np.float64) / max(1, hist.sum()); omega = np.cumsum(p)
     mids = (edges[:-1] + edges[1:]) / 2; mu = np.cumsum(p * mids); mu_t = mu[-1]
     den = omega * (1 - omega); sb = np.where(den > 1e-12, (mu_t * omega - mu) ** 2 / np.maximum(den, 1e-12), 0.0)
@@ -1567,7 +1567,7 @@ _FLAT_TOL = 1e-9
 
 def _dyn_threshold(v, a, b):
     _require_finite_image(v, "dyn_threshold")
-    return (v - ndimage.uniform_filter(v, size=_k(a))
+    return (v - _tilestat.uniform_filter(v, size=_k(a))
             > (b - 0.5) * 0.4 + _FLAT_TOL).astype(np.float64)
 
 

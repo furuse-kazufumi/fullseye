@@ -556,6 +556,32 @@ TOOLS: dict[str, dict] = {
             "additionalProperties": False,
         },
     },
+    "fullseye_run_tiled": {
+        "description": (
+            "メモリに載らない大きな画像ファイル(fullseye_load_image が断る物、約 100 メガ画素以上)に op を順に掛け、"
+            "分けて読み書きして新しいファイルに書く。答えは画像全体を処理したときと同じビット。入力は .tif/.tiff/.npy、"
+            "出力は .tif/.npy、ハンドルは使わない。できるのはフィルタ・形態学・エッジ・しきい値など。ほかの op は、"
+            "書く前に理由と代わりを添えて断る。普通の大きさの画像は fullseye_load_image と fullseye_pipeline で。"),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "maxLength": 1024},
+                "out": {"type": "string", "maxLength": 1024, "description": "新しいファイル(例: result.tif)"},
+                "stages": {"type": "array", "minItems": 1, "maxItems": MAX_PROGRAM_STAGES, "items": {
+                    "type": "object",
+                    "properties": {
+                        "op": {"type": "string", "maxLength": 120},
+                        "a": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+                        "b": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+                    },
+                    "required": ["op"], "additionalProperties": False}},
+                "channel_mode": {"type": "string", "enum": ["split"], "description": "カラー画像: 色ごとに別々に走らせる"},
+                "memory_mib": {"type": "integer", "minimum": 16, "maximum": 65536, "description": "使うメモリの上限(MiB、既定 256)"},
+            },
+            "required": ["path", "out", "stages"],
+            "additionalProperties": False,
+        },
+    },
     "fullseye_fix_text": {
         "description": (
             "画像の中の文字を「本当はこう書いてあるべき文字列」に合わせて直す(生成 AI が出した"
@@ -1592,7 +1618,8 @@ def _load_image(a: dict, store: HandleStore, course=None) -> dict:
                 raise
             raise ArgError("%s. This limit is for pictures to compute with: %s. To show the file to the person in full: "
                            "fullseye_show(path=...)" % (exc, "without color=true (grey) it needs a third of it" if a.get("color")
-                                                        or a.get("force_color") else "make the picture smaller first")) from None
+                                                        or a.get("force_color") else "make the picture smaller first, or run the operators on "
+                                                        "the file part by part with fullseye_run_tiled")) from None
         named = next((r["path"] for r in store.samples() if r["name"] == a["path"]), a["path"])
         if not a.get("color") and not a.get("force_color") and np.ndim(arr) == 2 and _colour_file(named, store):
             result["structuredContent"]["note"] = _GREY_NOTE
@@ -4566,6 +4593,27 @@ def _show_result(answer, meta: dict | None, note: str, store: HandleStore, max_s
     return tool_result(text, structured, max_structured_bytes=max_structured_bytes)
 
 
+def _run_tiled(a: dict, store: HandleStore) -> dict:
+    """fullseye_run_tiled: a file in, a file out, never the whole picture in memory."""
+    import fullseye
+    source = store._check_path(a["path"], _TILED_EXT)
+    out = _save_path(a["out"], store, _TILED_EXT)
+    stages = [(s["op"], s.get("a", 0.5), s.get("b", 0.5)) for s in a["stages"]]
+    try:
+        fullseye.run_tiled(source, stages, out=out, channel_mode=a.get("channel_mode"),
+                           memory_limit=a.get("memory_mib", 256) * 2 ** 20)
+    except (ValueError, TypeError, KeyError, RuntimeError, OSError) as exc:
+        return _tool_error("not done, nothing was written: %s" % store.safe_exception_detail(exc))
+    store.saved.add(os.path.normcase(out))
+    shown = store.display_path(out)
+    return tool_result("wrote %s: %s" % (shown, " -> ".join(s[0] for s in stages)),
+                       {"out": shown, "bytes": os.path.getsize(out), "stages": [list(s) for s in stages]})
+
+
+#: Files that ``fullseye_run_tiled`` can read and write in parts.
+_TILED_EXT = (".tif", ".tiff", ".npy")
+
+
 def _show_content(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
     """fullseye_show の文字・表・数・グラフ: 値そのもの、ハンドル、開いてあるフォルダのファイルのどれでもよい。"""
     import fullseye_view
@@ -4582,7 +4630,7 @@ def _show_content(a: dict, store: HandleStore, max_structured_bytes: int | None 
     return tool_result(str(answer), dict(answer), max_structured_bytes=max_structured_bytes)
 
 
-def _save_path(path: str | None, store: HandleStore) -> str:
+def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None) -> str:
     """fullseye_windows(action="save") の書き先: 人が開けたフォルダの中だけ。この会話が書いた物でないファイルは上書きしない。"""
     from .handles import IMAGE_EXT, SAMPLE_DIR
     if not path or not path.strip():
@@ -4601,7 +4649,10 @@ def _save_path(path: str | None, store: HandleStore) -> str:
         raise ArgError("a file name without %% is needed here, not %s" % _json_value(os.path.basename(real)))
     # 表と文字、図とグラフ、レンズ、動画の窓、窓の一覧。合わない組み合わせは窓が断る
     endings = (*IMAGE_EXT, ".csv", ".tsv", ".md", ".txt", ".ini", ".svg", ".pdf", ".json", ".zmx", ".gif", ".mp4", ".avi")
-    if os.path.splitext(real)[1].lower() not in endings:
+    if kinds is not None:
+        if os.path.splitext(real)[1].lower() not in kinds:
+            raise ArgError("the file name ends in %s, not %s" % (" ".join(kinds), _json_value(os.path.basename(real))))
+    elif os.path.splitext(real)[1].lower() not in endings:
         raise ArgError("the file name ends in %s (a picture), .csv .tsv .md (a table), .md .txt (a text), .svg .pdf .json (a drawing), .zmx (a lens), .gif .mp4 .avi "
                        "(a film) or .ini (the list of the windows), not %s"
                        % (" ".join(IMAGE_EXT), _json_value(os.path.basename(real))))
@@ -5761,6 +5812,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             return _load_stack(a, store)
         if name == "fullseye_inspect":
             return _inspect(a, store, max_structured_bytes=max_structured_bytes)
+        if name == "fullseye_run_tiled":
+            return _run_tiled(a, store)
         if name == "fullseye_fix_text":
             return _tell_unseen(_fix_text(a, store), store)
         if name == "fullseye_import_json":

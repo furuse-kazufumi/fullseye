@@ -613,6 +613,30 @@ def _apply_show(a):
     return cli_show([a.inp] + ["--%s=%s" % (k, v) for k, v in (("window", window), ("place", a.place), ("screen", a.screen)) if v])
 
 
+def _add_memory_limit(p):
+    p.add_argument("--memory-limit", type=int, default=None, metavar="MIB",
+                   help="for a picture that does not fit in memory: run in tiles within this many MiB (256 is plenty), "
+                        "from a .tif/.npy file into a .tif/.npy file; same bits as without it, or a refusal")
+
+
+def _run_tiled(a, stages):
+    """``--memory-limit``: a file in, a file out, never the whole picture in memory."""
+    import api as _api
+    import fullseye_time_cli
+    if not a.out:
+        a.usage_error("--memory-limit needs an output file (.tif or .npy)")
+    if a.show is not None:
+        raise SystemExit("--memory-limit does not go with --show: the picture is never in memory as a whole")
+    if fullseye_time_cli.asked(a):
+        raise SystemExit("--memory-limit does not go with --time and its limits: times are measured with the picture in memory")
+    try:
+        _api.run_tiled(a.inp, stages, out=a.out, channel_mode=a.channel_mode, memory_limit=a.memory_limit * 2 ** 20)
+    except (ValueError, TypeError, OSError) as exc:
+        raise SystemExit(str(exc)) from None
+    print("tiled %s%s" % (" -> ".join(s[0] for s in stages), _where(a)))
+    return 0
+
+
 def cmd_apply(a):
     import fullseye_time_cli
     if fullseye_time_cli.asked(a) and (a.op == "show_image" or a.input2):
@@ -632,6 +656,8 @@ def cmd_apply(a):
     if a.input2:
         raise SystemExit("%r takes one input; --input2 is for the n-ary ops (see: %s ops --search nary)"
                          % (op.name, _prog()))
+    if a.memory_limit is not None:
+        return _run_tiled(a, [(op.name, a.a, a.b)])
     course = _course(a)
     if course is None and not a.out and op.out_sort != "feature":
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
@@ -691,6 +717,8 @@ def cmd_pipeline(a):
         if op is not _api._SHOW_OP:
             _refuse_other_op(nm, op)
         resolved.append(op)
+    if a.memory_limit is not None:
+        return _run_tiled(a, [(op.name, a.a, a.b) for op in resolved])
     computing = [op for op in resolved if op is not _api._SHOW_OP]
     course = _course(a)
     if course is None and not a.out and len(computing) == len(resolved) and computing[-1].out_sort != "feature":
@@ -1229,6 +1257,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
                    help="second input for an n-ary op: apply add_image a.png out.png --input2 b.png")
     _add_show(p)
     _add_channel_mode(p)
+    _add_memory_limit(p)
     fullseye_time_cli.add_time_options(p)
     p.set_defaults(fn=cmd_apply)
 
@@ -1239,6 +1268,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     p.add_argument("--a", type=float, default=0.5); p.add_argument("--b", type=float, default=0.5)
     _add_show(p)
     _add_channel_mode(p)
+    _add_memory_limit(p)
     fullseye_time_cli.add_time_options(p)
     p.set_defaults(fn=cmd_pipeline)
 
