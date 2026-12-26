@@ -322,6 +322,24 @@ def _tell(course, a):
         print(answer)
 
 
+def _with_times(a):
+    """The command, and after it the line with the times when they were asked for (exit code 4: slower than --limit)."""
+    code = a.fn(a)
+    if code or getattr(a, "report", None) is None:
+        return code
+    import fullseye_time_cli
+    return fullseye_time_cli.finish(a)
+
+
+def _clock(a):
+    """The clock of ``apply`` and ``pipeline``; it measures nothing unless an option such as --time asks for it."""
+    import fullseye_time_cli
+    try:
+        return fullseye_time_cli.start(a)
+    except (OSError, ValueError) as exc:
+        a.usage_error(str(exc))
+
+
 def _where(a):
     return " -> %s" % a.out if a.out else ""
 
@@ -552,6 +570,9 @@ def _apply_show(a):
 
 
 def cmd_apply(a):
+    import fullseye_time_cli
+    if fullseye_time_cli.asked(a) and (a.op == "show_image" or a.input2):
+        raise SystemExit("times are measured for operators with one input, not for %s" % a.op)
     if a.op == "show_image":                       # shows its picture; with a file name it also hands it on unchanged
         return _apply_show(a)
     ops = _load_registry()
@@ -570,12 +591,19 @@ def cmd_apply(a):
     course = _course(a)
     if course is None and not a.out and op.out_sort != "feature":
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
-    v = _imread(a.inp, _input_sort(a, op.in_sort))
+    clock = _clock(a)
+    with clock.step("read", "read"):
+        v = _imread(a.inp, _input_sort(a, op.in_sort))
     # ★2026-11-05(敵対的検証 C1 の兄弟): 以前は生の ops.RT を呼び、apply の入口の契約(ノブの有限性・
     #   0..1 の範囲、空・次元、extra_checks、fallback の guard と台帳)を飛ばしていた —— `--a 5` / `--a nan`
     #   が黙って通った。n 項の枝(_apply_nary)と同じく api.apply を on_error="raise" で通す(CLI は fail-closed)。
     import api as _api
-    out = _api.apply(v, op.name, a.a, a.b, on_error="raise", show=course, channel_mode=a.channel_mode)
+    if clock:
+        import fullseye_time_cli
+        out = fullseye_time_cli.run(a, clock, v, [(op.name, a.a, a.b)], course=course, compute=lambda: _api.apply(
+            v, op.name, a.a, a.b, on_error="raise", channel_mode=a.channel_mode))
+    else:
+        out = _api.apply(v, op.name, a.a, a.b, on_error="raise", show=course, channel_mode=a.channel_mode)
     if a.channel_mode is not None and isinstance(out, list):
         print("%s %s = %s" % (op.out_sort, op.halcon or op.name, _channel_values(out)))
         a.out = None                               # one value per channel is not written to an image file
@@ -620,12 +648,22 @@ def cmd_pipeline(a):
     course = _course(a)
     if course is None and not a.out and len(computing) == len(resolved) and computing[-1].out_sort != "feature":
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
-    v = _imread(a.inp, _input_sort(a, computing[0].in_sort if computing else "color"))
+    clock = _clock(a)
+    if clock and len(computing) < len(resolved):
+        raise SystemExit("times are measured without show_image in the chain: use --show steps")
+    with clock.step("read", "read"):
+        v = _imread(a.inp, _input_sort(a, computing[0].in_sort if computing else "color"))
     # ★2026-11-05(敵対的検証 C1 の兄弟): 段ごとに生の ops.RT を呼んでいたので、型連鎖
     #   (gaussian,vol_gaussian)もノブも検査されなかった。run_pipeline(何も走らせる前に型連鎖とノブを
     #   検査する)を on_error="raise" で通す。
-    v = _api.run_pipeline(v, [(op.name, a.a, a.b) for op in resolved], on_error="raise", show=course,
-                          channel_mode=a.channel_mode)
+    stages = [(op.name, a.a, a.b) for op in resolved]
+    if clock:
+        import fullseye_time_cli
+        picture = v
+        v = fullseye_time_cli.run(a, clock, picture, stages, course=course, single=a.channel_mode is not None, compute=lambda: _api.run_pipeline(
+            picture, stages, on_error="raise", channel_mode=a.channel_mode))
+    else:
+        v = _api.run_pipeline(v, stages, on_error="raise", show=course, channel_mode=a.channel_mode)
     if isinstance(v, np.ndarray):
         if a.out:
             _imwrite(a.out, v)
@@ -1135,6 +1173,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     first_run.add_arguments(p)
     p.set_defaults(fn=first_run.show)
 
+    import fullseye_time_cli
     p = sub.add_parser("apply", help="apply one operator to an image (n-ary ops such as add_image: add --input2)")
     p.add_argument("op"); p.add_argument("inp", help="image file, or window:NAME for the picture that a window shows")
     p.add_argument("out", nargs="?", default=None, help="image file to write (may be left out with --show), or window:NAME")
@@ -1143,6 +1182,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
                    help="second input for an n-ary op: apply add_image a.png out.png --input2 b.png")
     _add_show(p)
     _add_channel_mode(p)
+    fullseye_time_cli.add_time_options(p)
     p.set_defaults(fn=cmd_apply)
 
     p = sub.add_parser("pipeline", help="apply a comma-separated op sequence")
@@ -1152,6 +1192,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     p.add_argument("--a", type=float, default=0.5); p.add_argument("--b", type=float, default=0.5)
     _add_show(p)
     _add_channel_mode(p)
+    fullseye_time_cli.add_time_options(p)
     p.set_defaults(fn=cmd_pipeline)
 
     # `show`, `view` and `windows` are answered in main() before the operators are loaded; here they are listed for --help.
@@ -1266,10 +1307,10 @@ def _main() -> int:
     argv = ["--show=result" if w == "--show" and argv[i + 1:i + 2] not in (["steps"], ["result"]) else w for i, w in enumerate(argv)]
     a = _argument_parser(argv[0]).parse_args(argv)
     if getattr(a, "channel_mode", None) is None:
-        return a.fn(a)
+        return _with_times(a)
     from api import ChannelModeError
     try:
-        return a.fn(a)
+        return _with_times(a)
     except ChannelModeError as e:                    # a request without an answer, not a crash: one line, rc 1
         raise SystemExit(str(e)) from None
 

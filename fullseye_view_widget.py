@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
+import fullseye_time_widget
 import studio_theme
 
 # --------------------------------------------------------------------------- #
@@ -653,6 +654,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 "save": self._action("Save image…", "Save image…", "save", self.save_dialog, "Ctrl+S"),
                 "copy_visible": self._action("Copy what is visible", "Copy what is visible", None, lambda: self._copy_and_say("visible")),
                 "copy_value": self._action("Copy position and value", "Copy position and value", None, lambda: self._copy_and_say("value")),
+                "rate": fullseye_time_widget.rate_action(self, QtGui),
             }
             self.file_name = "picture.png"
 
@@ -743,7 +745,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def menu_actions(self):
             a = self.actions_by_name
-            return [a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], None, a["copy"], a["copy_visible"], a["copy_value"], None, a["save"]]
+            return [a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], None, a["copy"], a["copy_visible"], a["copy_value"], None, a["save"]] + (
+                [None, a["rate"]] if self.canvas.picture is not None and self.canvas.picture.meta.get("timing") else [])
 
         def data(self):
             return [self.canvas.picture.array] if self.canvas.picture is not None else []
@@ -851,6 +854,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 return
             parts = ["%d × %d" % (picture.width, picture.height), str(picture.meta.get("type", "")),
                      "%.4g %%" % (self.canvas.pixel_scale() * 100)]
+            if picture.meta.get("timing"):
+                parts.insert(0, fullseye_time_widget.time_text(picture.meta["timing"]))
             if self.canvas.cursor is not None:                   # first in the line: a narrow window cuts it at the end
                 x, y = self.canvas.cursor
                 parts.insert(0, "x=%d, y=%d: %s" % (x, y, picture.value(x, y)))

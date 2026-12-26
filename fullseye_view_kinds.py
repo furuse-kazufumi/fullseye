@@ -24,6 +24,7 @@ class Kind(NamedTuple):
 
 #: Asked in this order; "picture" is the last because it refuses with a sentence what it cannot read.
 KINDS = {
+    "timing": Kind("fullseye_time", "fullseye_time_pane"),
     "diagram": Kind("fullseye_diagram_model", "fullseye_diagram_pane"),
     "video": Kind("fullseye_view_video_model", "fullseye_view_video_pane"),
     "lens": Kind("fullseye_view_lens_model", "fullseye_view_lens_pane"),
@@ -34,7 +35,7 @@ KINDS = {
     "picture": Kind("fullseye_view_source", "fullseye_view_widget"),
 }
 #: Other words for a kind. The word itself is handed to ``pack``, so that "mesh" and "height" can mean different things in one kind.
-ALIASES = {"image": "picture", "feature": "features", "regions": "features", "film": "video", "movie": "video",
+ALIASES = {"image": "picture", "feature": "features", "regions": "features", "film": "video", "times": "timing", "movie": "video",
            **dict.fromkeys(("histogram", "profile", "joint", "scatter"), "chart"), "3-d": "3d", **dict.fromkeys(("points", "mesh", "height", "depth", "volume"), "3d")}
 
 

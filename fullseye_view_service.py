@@ -421,6 +421,7 @@ def serve(endpoint):
         os.environ["QT_QPA_PLATFORM"] = "xcb;wayland"            # only through XWayland can a program say where its windows go
     from PySide6 import QtCore, QtGui, QtNetwork, QtWidgets
 
+    import fullseye_time_widget
     import fullseye_view
     import studio_theme
     from fullseye_view import CLIENT_WORDS, RESERVED, good_client, good_name, plain, window_number, window_words
@@ -486,6 +487,7 @@ def serve(endpoint):
 
         def __init__(self, parent):
             super().__init__(parent)
+            self.timed = False
             self.setViewMode(QtWidgets.QListView.ViewMode.IconMode)
             self.setFlow(QtWidgets.QListView.Flow.LeftToRight)
             self.setMovement(QtWidgets.QListView.Movement.Static)
@@ -509,8 +511,17 @@ def serve(endpoint):
                 "QListWidget::item:selected {{ background: {hover}; color: {text}; border: 1px solid {accent}; }}").replace("@", str(grid.height() - 4)))
             self.itemClicked.connect(lambda item: self.chosen.emit(self.row(item)))
 
-        def add_result(self, icon, label):
-            """One more small picture with its label on at most two lines. What does not fit is cut in the middle: steps differ at the end."""
+        def add_result(self, icon, label, time=""):
+            """One more small picture with its label on at most two lines. What does not fit is cut in the middle: steps differ at the end.
+            *time*: how long this step took, on a line of its own; the strip grows by it once."""
+            if time and not self.timed:
+                self.timed, more = True, self.fontMetrics().lineSpacing()
+                self.setGridSize(self.gridSize() + QtCore.QSize(0, more))
+                self.setFixedHeight(self.height() + more)
+                self.setStyleSheet(self.styleSheet().replace("height: %dpx" % (self.gridSize().height() - more - 4),
+                                                             "height: %dpx" % (self.gridSize().height() - 4)))
+                for index in range(self.count()):
+                    self.item(index).setSizeHint(self.gridSize() - QtCore.QSize(4, 2))
             metrics, width = self.fontMetrics(), self.gridSize().width() - 14
             first, rest = "", label
             if metrics.horizontalAdvance(label) > width:
@@ -518,7 +529,7 @@ def serve(endpoint):
                 fits = [n for n in range(1, len(pieces)) if metrics.horizontalAdvance(glue.join(pieces[:n])) <= width]
                 if fits:
                     first, rest = glue.join(pieces[:fits[-1]]) + "\n", glue.join(pieces[fits[-1]:])
-            entry = QtWidgets.QListWidgetItem(icon, first + metrics.elidedText(rest, Qt.TextElideMode.ElideMiddle, width))
+            entry = QtWidgets.QListWidgetItem(icon, first + metrics.elidedText(rest, Qt.TextElideMode.ElideMiddle, width) + (time and "\n" + time))
             entry.setToolTip(label)
             entry.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
             entry.setSizeHint(self.gridSize() - QtCore.QSize(4, 2))
@@ -601,6 +612,9 @@ def serve(endpoint):
             row.setSpacing(0)
             row.addWidget(self.badge)
             row.addWidget(self.line, 1)
+            self.times = fullseye_time_widget.row_class(QtWidgets, QtGui, QtCore)(body)
+            self.times.chosen.connect(self.turn_to_step)
+            self.box.addWidget(self.times)
             self.box.addWidget(self.strip)
             self.box.addWidget(foot)
             self.setCentralWidget(body)
@@ -760,7 +774,7 @@ def serve(endpoint):
             small = QtGui.QPixmap.fromImage(picture)
             look = QtGui.QIcon(small)
             look.addPixmap(small, QtGui.QIcon.Mode.Selected)     # the chosen one keeps its own colours
-            self.strip.add_result(look, item["label"] or title or "")
+            self.strip.add_result(look, item["label"] or title or "", fullseye_time_widget.step_text(item["meta"].get("timing")))
             self.fit_strip()
             dropped, why = 0, ""
             while len(self.results) > 1 and (len(self.results) > KEEP or sum(r["bytes"] for r in self.results) > KEEP_BYTES):
@@ -788,6 +802,16 @@ def serve(endpoint):
             if result["title"] and label and label != result["title"]:
                 self.what = "%s - %s" % (result["title"], label)
             self.name_it(self.name)
+            timing = result["item"]["meta"].get("timing") or {}  # the last picture of a run knows the times of all its steps
+            last = next((r for r in reversed(self.results) if r["run"] and r["run"] == result["run"]), result)
+            self.times.set(last["item"]["meta"].get("timing"), timing.get("step"))
+
+        def turn_to_step(self, step):
+            """A click on the bar of the times: the picture of this step, when the window still has it."""
+            run = self.results[self.index]["run"] if self.results else None
+            for index, result in enumerate(self.results):
+                if run and result["run"] == run and (result["item"]["meta"].get("timing") or {}).get("step") == step:
+                    self.turn_to(index)
 
         def measured(self):
             """The number that was counted in the picture in the window ("blob_count = 17"), or ``""``."""
@@ -1195,6 +1219,11 @@ def serve(endpoint):
                         "window": "W%d" % window.number, "name": window.name, "shows": window.what, "source": meta.get("source"),
                         "file": meta.get("path"), "stamp": meta.get("stamp"), "kind": window.pane.kind,
                         "labels": bool(meta.get("labels")), "body": b"".join(a.tobytes() for a in arrays)}
+            if action == "busy":                                 # long work of the caller: its time runs in the open window
+                window, worker = conversation.find(header.get("window") or "main"), header.get("worker")
+                if window is not None:
+                    window.times.busy(header.get("work") or {}, (lambda: owners.alive(worker)) if worker else None)
+                return {"ok": window is not None}
             if action == "ready":
                 conversation.keepers.add(header)
                 QtCore.QTimer.singleShot(0, self.warm_up)

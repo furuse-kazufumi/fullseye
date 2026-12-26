@@ -37,6 +37,7 @@ from typing import Any
 import numpy as np
 
 from json_safety import MAX_JSON_DEPTH, _json_depth as json_depth, reject_duplicate_keys
+import fullseye_time
 import fullseye_view_kinds
 from fssystem import MAX_PROGRAM_STAGES, get_system, pipeline_stage_limit_message
 
@@ -172,6 +173,7 @@ _PLACE = {"type": "string", "maxLength": 80,
           "description": "窓の場所: left right top bottom top-left top-right bottom-left bottom-right center full、"
                          "または \"x,y,幅,高さ\"(画素、または画面の割合 0〜1)"}
 #: 計算と同じ呼び出しで見せる時の 3 つ(詳しい書き方は fullseye_show に)。
+_TIMING = {"type": "boolean", "description": "true: 計算の時間を段ごとに返す(初回は cold、次から warm)"}
 _SHOW_ARGS = {"show": _SHOW,
               "window": {"type": "string", "maxLength": 80, "description": "見せる窓の名前(fullseye_show と同じ)"},
               "place": {"type": "string", "maxLength": 80, "description": "見せる窓の場所(left、right など)"}}
@@ -488,6 +490,7 @@ TOOLS: dict[str, dict] = {
                 "channel_mode": {"type":"string","enum":["split"], "description": (
                     "color ハンドルに灰色用の op を掛ける: 色ごとに別々に走らせる(画像は重ね、数は [R, G, B])")},
                 "vision": _VISION,
+                "timing": _TIMING,
                 **_SHOW_ARGS,
             },
             # ★2026-11-15(独立レビュー): 入力の無い台帳 op も handle を必須にしていて、docs/MCP.md の
@@ -543,6 +546,7 @@ TOOLS: dict[str, dict] = {
                     },
                     "description": "[{op, params?, inputs?}, …]。入力の無いopだけならhandle不要",
                 },
+                "timing": _TIMING,
                 **_SHOW_ARGS,
             },
             "required": ["stages"],
@@ -2950,6 +2954,15 @@ def _reemit_redacted_fallback_warnings(records, roots):
             pass
 
 
+def _timed_picture(a, store):
+    """The input of a tool call, for its size and type beside the time; ``None`` when it has none."""
+    try:
+        value = store.get(a["handle"])[1]
+    except (KeyError, HandleError):
+        return None
+    return value if hasattr(value, "shape") else None
+
+
 def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, roots=(), channel_mode=None):
     """1 op を走らせる。strict で失敗したら (None, degraded, err)。"""
     import backend_safe
@@ -2974,8 +2987,9 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
                     original_showwarning(message, category, filename, lineno, file, line)
 
             warnings.showwarning = capture_warning
-            out = fullseye.apply(arr, op.name, ka, kb, device=device,
-                                on_error=("fallback" if allow else "raise"), channel_mode=channel_mode)
+            with fullseye_time.step(op.name):
+                out = fullseye.apply(arr, op.name, ka, kb, device=device,
+                                     on_error=("fallback" if allow else "raise"), channel_mode=channel_mode)
     except Exception as exc:                                    # noqa: BLE001
         _reemit_redacted_fallback_warnings(warning_records, roots)
         degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
@@ -3641,7 +3655,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                         elif dsort in _LABEL_SORTS:
                             item = _integral_labels(item)
                         data_args.append(item)
-                out, isolated_info = _run_isolated_stage(edge, data_args, call_params)
+                with fullseye_time.step(edge["op"]):
+                    out, isolated_info = _run_isolated_stage(edge, data_args, call_params)
                 if edge["output"] in _SEQUENCE_SORTS:
                     out = _stack_sequence(out, edge["op"])
             elif executor["kind"]=="identity":                      # show_image: the picture goes on unchanged
@@ -3678,10 +3693,11 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                                           "device":stage_decision["device"] if stage_device == "cuda" else "cpu",
                                           "path":stage_decision.get("path") if stage_device == "cuda" else "cpu",
                                           "reason":stage_decision.get("reason")})
-                    out=fullseye.apply(incoming, executor["alias"], float(normalized_spec["a"]),
-                                       float(normalized_spec["b"]),
-                                       device=(stage_device if len(args) == 1 else "cpu"),
-                                       on_error="raise", template=stage_template)
+                    with fullseye_time.step(edge["op"]):
+                        out=fullseye.apply(incoming, executor["alias"], float(normalized_spec["a"]),
+                                           float(normalized_spec["b"]),
+                                           device=(stage_device if len(args) == 1 else "cpu"),
+                                           on_error="raise", template=stage_template)
                     if gpu_effective and stage_device == "cuda" and parity_check and len(args) == 1 \
                             and isinstance(out, np.ndarray):
                         cpu=fullseye.apply(incoming,executor["alias"],float(normalized_spec["a"]),
@@ -3693,7 +3709,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             else:
                 fn=getattr(importlib.import_module(executor["module"]),executor["callable"])
                 args=_python_stage_inputs(args, normalized_spec.get("in_sorts") or edge["inputs"], edge["op"])
-                out=fn(*args,**params)
+                with fullseye_time.step(edge["op"]):
+                    out=fn(*args,**params)
         except Exception as exc:  # noqa: BLE001
             failed.add("stage:%d"%i)
             reason = "execution_failed"
@@ -4715,10 +4732,10 @@ def _profile_tool_names(profile: str) -> set[str]:
 # 2026-11-13: op_cards の budget_tokens を schema に足した(ハンドラは読むのに渡せなかった)分も同じ扱い。
 # 2026-12-25: 窓の 2 道具を足した。読み込みと pipeline では show だけを見せ、窓の名前と場所は fullseye_show に書かせる。
 MINIMAL_HIDDEN_ARGS: dict[str, tuple[str, ...]] = {
-    "fullseye_pipeline": ("device", "parity_check", "dry_run", "assume_cuda", "window", "place"),
+    "fullseye_pipeline": ("device", "parity_check", "dry_run", "assume_cuda", "window", "place", "timing"),
     "fullseye_load_image": ("window", "place"),
-    "fullseye_show": ("screen", "title", "at", "area", "append", "options"),
-    "fullseye_windows": ("screen", "at", "area", "what", "pivot"),
+    "fullseye_show": ("screen", "title", "at", "area", "append", "options", "view", "zoom"),
+    "fullseye_windows": ("screen", "at", "area", "view", "pivot", "on"),
     "fullseye_find_ops": ("lang", "executable_only"),
     "fullseye_op_cards": ("budget_tokens",)}
 
@@ -5686,10 +5703,11 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             course = _course(a)
             if name == "fullseye_load_image":
                 result = _load_image(a, store, course)
-            elif name == "fullseye_apply":
-                result = _apply(a, cat, store, max_structured_bytes=max_structured_bytes, course=course)
             else:
-                result = _pipeline(a, cat, store, max_structured_bytes=max_structured_bytes, course=course)
+                run = _apply if name == "fullseye_apply" else _pipeline
+                with fullseye_time.tool_call(a.pop("timing", False) is True) as call:       # measures nothing when it is not asked for
+                    result = call.attach(run(a, cat, store, max_structured_bytes=max_structured_bytes, course=course),
+                                         picture=_timed_picture(a, store), room=max_structured_bytes)
             result = _tell_unseen(result, store) if course is None else _with_shown(result, course, store)
             if said:
                 result["content"][0]["text"] += "\nNote: %s." % "; ".join(said)

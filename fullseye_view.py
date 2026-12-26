@@ -800,7 +800,7 @@ def _title_of(item, value):
 
 def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None, at=None, area=None, labels=False, kind=None,
          label=None, source=None, file=None, server=None, run=None, text=None, table=None, number=None, graph=None, append=False,
-         sort=None, options=None, **words):
+         sort=None, options=None, timing=None, **words):
     """Show a picture, a text, a table, a number, a graph or 3-D content to the person: in a window that stays open while you go on.
 
 
@@ -831,6 +831,8 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
         "fit", "1:1" or a factor; the position (x, y) that comes to the middle ("here": the mark that the person has set); or the part (x, y, width, height) of the picture to show.
     labels : bool
         Whole numbers are names of objects: each gets its own colour.
+    timing : number, dict, Report or Cycles, optional
+        How long the computation took (milliseconds, or what ``fullseye_time`` has measured), for the status line.
     text : str, optional
         Markdown (headings, **bold**, lists, code, small tables), ``<span style="color:red">``, ANSI colours or plain text; also a
         ``.md``, ``.txt`` or ``.log`` file. ``format`` = "markdown", "plain" or "ansi" when it is taken wrongly.
@@ -882,6 +884,9 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
         item["meta"]["source"] = str(source or path)
     if file and not path:
         item["meta"]["file"] = str(file)
+    if timing is not None and item["kind"] == "picture":
+        from fullseye_time import wire
+        item["meta"]["timing"] = wire(timing)
     if zoom is not None or at is not None or area is not None:
         from fullseye_view_widget import _zoom
         if zoom is not None and item["kind"] == "picture":
