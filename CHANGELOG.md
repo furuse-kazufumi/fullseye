@@ -21,16 +21,19 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     `arm_ik_numeric`: any arm, also 7 joints and sliding joints, within the joint ranges. `arm_ik_pen`: the turn about the
     pen is free. Where there is no answer the values are nan and the reason is given (`unreachable`, `limit`, `singular`,
     `not_found`).
-    `arm_ik_numeric` returns every answer within the tolerances and says in `smallest` how near it is to a singular position.
+    `arm_ik_numeric` and `arm_ik_pen` return every answer within the tolerances and say in `smallest` how near it is to a
+    singular position.
   - `arm_path`: joint angles over time for a pen along a path. The branch is chosen for the whole path at once; angles go on
     past 180 degrees instead of jumping by 360; points that cannot be reached, or lie near a singular position, are named.
     With `start_rad` it begins where the arm stands, full turns included, and `start_move_rad` says what is left to move.
+    Full turns are counted up to four to either side; `turns_capped` names the joints whose range goes further.
     Joint speed is limited, acceleration is not.
   - `text_strokes`: characters as lines (ASCII from the Hershey fonts, built in; others thinned from a font file you give),
     `arm_writing_path`: lines on a tilted sheet with the lifts of the pen, `arm_path_error`: how far the drawn line is
     from the wanted one in mm, also between the points, `arm_clearance`: does the arm go through the sheet, the floor or
     itself (simple rods; the radii of the UR5e are provisional). Pairs of parts whose distance never changes are listed
-    apart, and what stands on the floor has to be named (`mounted`).
+    apart, what stands on the floor has to be named (`mounted`), and `self_complete` is False when a pair could not be
+    compared in every row.
   - Example: `examples/arm_writes_text.py`, a UR5e writes a word on a tilted sheet.
 
 ## 1.3.5 — 2026-12-27

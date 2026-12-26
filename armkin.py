@@ -891,7 +891,8 @@ def arm_ik_pen(arm: dict, points_m, direction, *, rolls: int = 36, near_rad=None
     to -160), and the turn about the pen that the arm has there is among those tried. Without it the angles are those of
     :func:`arm_ik`, in (-180, 180] degrees where the range allows. ``roll_rad`` (K) is the turn of each
     candidate, counted from an arbitrary but fixed direction (N x K if ``near_rad`` and one ``direction`` per point are
-    given); nan for the search.
+    given); nan for the search. ``smallest`` is how near ``q_rad`` is to a singular position for a pen (smallest singular value
+    of ``"axis"`` in :func:`arm_ik_numeric`; 0 = a direction of motion is lost): an answer near one is given, so look at it.
     """
     _check_arm(arm)
     P = _finite("points_m", points_m)
@@ -944,8 +945,13 @@ def arm_ik_pen(arm: dict, points_m, direction, *, rolls: int = 36, near_rad=None
             _, J = _task_rows(_jacobian(axes, tip, arm["prismatic"]), tip, tip, "axis", _char_length(arm))
             score[good] = np.linalg.svd(J, compute_uv=False)[:, -1]
     best = cand[np.arange(N), np.argmax(score, axis=1)]
-    out = {"q_rad": best, "ok": good.any(axis=1), "why": why, "candidates_rad": cand}
+    small, found = np.full(N, np.nan), good.any(axis=1)
+    if found.any():
+        axes, _, tip = _forward(arm, best[found])
+        _, J = _task_rows(_jacobian(axes, tip, arm["prismatic"]), tip, tip, "axis", _char_length(arm))
+        small[found] = np.linalg.svd(J, compute_uv=False)[:, max(_rank(arm, "axis"), 1) - 1]
+    out = {"q_rad": best, "ok": found, "why": why, "smallest": small, "candidates_rad": cand}
     if one:
-        out = {"q_rad": best[0], "ok": bool(good.any()), "why": str(why[0]), "candidates_rad": cand[0]}
+        out = {"q_rad": best[0], "ok": bool(found[0]), "why": str(why[0]), "smallest": float(small[0]), "candidates_rad": cand[0]}
     out["roll_rad"] = roll
     return out

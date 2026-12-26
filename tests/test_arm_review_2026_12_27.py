@@ -395,8 +395,8 @@ def test_2_04_the_answer_is_the_one_of_the_full_search():
         C = AK.arm_ik_pen(arm, P, (0, 0, -1), rolls=2)["candidates_rad"]
         node = np.where(np.isnan(C[:, :, 0]), np.inf, 0.0)
         for start in (None, C[0][np.flatnonzero(np.isfinite(node[0]))[0]]):
-            lazy, i = AP._with_turns(arm, C, node, 0.6, np.ones(6), start)
-            full, j = AP._with_turns(arm, C, node, 0.6, np.ones(6), start, follow=range(6))
+            lazy, i, _ = AP._with_turns(arm, C, node, 0.6, np.ones(6), start)
+            full, j, _ = AP._with_turns(arm, C, node, 0.6, np.ones(6), start, follow=range(6))
             assert (lazy is None) == (full is None)
             if full is not None:
                 met += 1
@@ -435,3 +435,71 @@ def test_2_08_mounted_none_is_nothing():
     assert a == b
     with pytest.raises(ValueError, match="mounted"):
         AP.arm_clearance(_pen(), Q, floor_z_m=0.0, mounted=3)
+
+
+# ---------------------------------------------------------------- 3 回目(3 件)
+def test_r3_1_the_pen_answer_says_how_near_a_singular_position_is():
+    """直す前: 答えに smallest が無く、肘が伸び切った 5 軸の答えが知らせなしの ok。"""
+    h = math.pi / 2
+    five = AK.arm_from_dh([(0, .3, 0, h), (0, 0, .4, 0), (0, 0, .3, 0), (0, 0, 0, h), (0, .1, 0, 0)],
+                          convention="standard", length_unit="m", angle_unit="rad")
+    for elbow, near in ((0.0, True), (1.0, False)):
+        T = AK.arm_fk(five, [.3, .5, elbow, .8, .1])["tip"]
+        k = AK.arm_ik_pen(five, T[:3, 3], T[:3, 2])
+        assert k["ok"] and isinstance(k["smallest"], float) and (k["smallest"] < 1e-3) == near
+    arm = _pen()                                       # the closed form too: one per point, nan without an answer
+    P, d = _line(arm, Q)
+    P = np.concatenate([P, [[9.0, 0, 0]]])
+    for start in (None, Q):
+        k = AK.arm_ik_pen(arm, P, d, near_rad=start)
+        assert k["smallest"].shape == (len(P),) and np.isnan(k["smallest"][-1])
+        for q, s in zip(k["q_rad"][:-1], k["smallest"][:-1]):    # independently: the pen direction and the tip, by differences
+            def task(x):
+                T = AK.arm_fk(arm, x)["tip"]
+                return np.concatenate([T[:3, 3] / AK._char_length(arm), T[:3, 2]])
+            J = np.stack([(task(q + e) - task(q - e)) / 2e-6 for e in 1e-6 * np.eye(6)], 1)
+            assert s == pytest.approx(np.linalg.svd(J, compute_uv=False)[4], abs=1e-8)
+
+
+def test_r3_2_self_says_when_not_everything_was_compared():
+    """直す前: 一部の行だけ外れた組があっても pairs は「全部見た」と読めた。"""
+    d = math.pi / 2
+    slide = AK.arm_from_dh([(0, 0, 0, 90), (0, 0, 0, 90), (0, 0, .45, 0)], convention="standard", length_unit="m",
+                           angle_unit="deg", prismatic=[False, True, False], limits=[(-180, 180), (0, .6), (-180, 180)])
+    c = AP.arm_clearance(slide, [[0, .5, d], [0, .05, -d]], radius_m=.03)
+    assert c["self_complete"] is False and c["pairs"]["left_out_in_some_rows"] == 1
+    assert c["left_out"] == [{"parts": ("joint 2 - 3", "joint 3 - 4"), "rows": 1}]
+    c = AP.arm_clearance(slide, [[0, .5, d]], radius_m=.03)
+    assert c["self_complete"] is True and c["pairs"]["left_out_in_some_rows"] == 0
+    short = AK.arm_from_dh([(0, 0, .5, 0), (0, 0, .5, 0), (0, 0, .09, 0)], convention="standard", length_unit="m",
+                           angle_unit="rad")
+    c = AP.arm_clearance(short, [0, 0, math.pi], radius_m=.05)
+    assert c["self"]["gap_m"] > 0 and c["self_complete"] is False
+    assert c["pairs"]["left_out"] == 1 and c["pairs"]["left_out_in_some_rows"] == 0
+
+
+def test_r3_3_the_path_says_when_full_turns_were_counted_only_to_four():
+    """直す前: ±3600 度の関節が 1800 度にある時、1 回転よけいに戻る事が黙っていた。"""
+    def arm(j1):
+        return AK.arm_with_tool(AK.arm_from_dh(
+            [(0, .1625, 0, 90), (0, 0, -.425, 0), (0, 0, -.3922, 0), (0, .1333, 0, 90), (0, .0997, 0, -90), (0, .0996, 0, 0)],
+            convention="standard", length_unit="m", angle_unit="deg",
+            limits=[(-j1, j1), (-360, 360), (-160, 160), (-360, 360), (-360, 360), (-185, 185)]), .15)
+    wide, narrow = arm(3600), arm(720)
+    rng, seen = np.random.default_rng(1), 0
+    for _ in range(40):
+        q = rng.uniform(-2.5, 2.5, 6)
+        q[0] = D(1800) + rng.uniform(-1, 1)
+        q[5] = rng.choice([-1, 1]) * rng.uniform(2.9, 3.2)
+        T = AK.arm_fk(wide, q)["tip"]
+        s = rng.normal(size=3)
+        P = T[:3, 3] + np.linspace(0, 1, 40)[:, None] * s * .3 / np.linalg.norm(s)
+        r = AP.arm_path(wide, P, T[:3, 2], rolls=2, start_rad=q)
+        assert r["turns_capped"].shape == (6,) and not r["turns_capped"][1:].any()
+        if r["ok"] and abs(r["start_move_rad"][0]) > 6:
+            assert r["turns_capped"][0]
+            seen += 1
+        q[0] -= D(1800)
+        assert not AP.arm_path(narrow, P, T[:3, 2], rolls=2, start_rad=q)["turns_capped"].any()
+    assert seen
+    assert "four" in AP.arm_path.__doc__ and "turns_capped" in AP.arm_path.__doc__

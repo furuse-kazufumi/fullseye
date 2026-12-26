@@ -115,14 +115,14 @@ def test_full_turns_as_part_of_the_search_agree_with_the_cheap_way():
     w = np.ones(6)
     pick, _ = AP._cheapest(arm, C, node, 0.5, w)
     q, misfit = AP._unroll(arm, C[np.arange(60), pick])
-    (pick2, q2), _ = AP._with_turns(arm, C, node, 0.5, w)
+    (pick2, q2), _, _ = AP._with_turns(arm, C, node, 0.5, w)
     assert misfit == []
     assert np.sum(np.diff(q2, axis=0) ** 2) == pytest.approx(np.sum(np.diff(q, axis=0) ** 2), rel=1e-9)
     assert AK.arm_fk(arm, q2)["within_limits"].all()
     # one joint cannot turn as far as the cheap answer wants: the other way has to be found, or none
     tight = dict(arm, limits=arm["limits"].copy())
     tight["limits"][0] = q[:, 0].min() + 0.5, q[:, 0].min() + 0.5 + 2 * math.pi
-    got, _ = AP._with_turns(tight, C, node, 0.5, w)
+    got, _, _ = AP._with_turns(tight, C, node, 0.5, w)
     if got is not None:
         assert AK.arm_fk(tight, got[1])["within_limits"].all() and np.abs(np.diff(got[1], axis=0)).max() <= 0.5
 

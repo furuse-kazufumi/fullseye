@@ -155,7 +155,8 @@ def _with_turns(arm, C, node, jump, w, start=None, follow=()):
     All joints at once would need 3 to 5 states each, multiplied. So only the joints ``follow`` are counted; the others may
     turn as they like, which can only make a path cheaper. If the best path then fits into the ranges of the others too, it
     is the best of all; if not, the joints that wind out are counted as well and the search is repeated. A joint without
-    limits is never counted; a joint limited on one side is followed for four turns.
+    limits is never counted. Four turns to either side are counted; the last value returned marks the joints that were counted
+    and whose range goes further.
     """
     turning = ~arm["prismatic"]
     lo, hi = arm["limits"][:, 0], arm["limits"][:, 1]
@@ -167,8 +168,9 @@ def _with_turns(arm, C, node, jump, w, start=None, follow=()):
         kept = np.array([j in follow for j in range(arm["n"])])
         G, first, last = _turn_states(arm, kept)
         pick, turns, stop = _count_turns(arm, C, node, jump, w, start, kept, G, first, last)
+        capped = kept & ((lo < _TWO_PI * first - math.pi - 1e-9) | (hi > _TWO_PI * last + math.pi + 1e-9))
         if pick is None:
-            return None, stop
+            return None, stop, capped
         q = C[np.arange(len(C)), pick]
         steps = np.concatenate([np.zeros((1, arm["n"]), int),
                                 -np.cumsum(np.where(turning, np.round(np.diff(q, axis=0) / _TWO_PI), 0).astype(int), axis=0)])
@@ -188,7 +190,7 @@ def _with_turns(arm, C, node, jump, w, start=None, follow=()):
                 k = fits[0]
             turns[:, j] = steps[:, j] + k
         if not more:
-            return (pick, q + _TWO_PI * turns), -1
+            return (pick, q + _TWO_PI * turns), -1, capped
         follow |= more
 
 
@@ -279,6 +281,10 @@ def arm_path(arm: dict, points_m, direction, *, rolls: int = 24, tip_speed_m_s: 
     200). ``start_move_rad`` (n) is what is left to move before the first point, for example -2 pi where a joint has to be
     turned back by one turn because the path would leave its range; look at it before anything moves. It is None without
     ``start_rad``. That first motion itself is not planned, timed or checked.
+
+    Where the shortest path would leave a range, full turns are counted, but only up to four to either side of 0. For a joint
+    whose range goes further (a cable drum of +-10 turns, or a range open on one side) ``turns_capped`` (n) is then True: the
+    answer is valid, yet one with less motion, or one at all where ``ok`` is False, may lie beyond. False = nothing was cut.
     """
     _check_arm(arm)
     P = _finite("points_m", points_m)
@@ -298,7 +304,7 @@ def arm_path(arm: dict, points_m, direction, *, rolls: int = 24, tip_speed_m_s: 
     known = np.isfinite(arm["speed"])
     w = np.where(known, 1.0 / np.where(known, arm["speed"], 1.0), 1.0 / math.pi) ** 2
     out = {"ok": False, "q_rad": np.full((N, n), np.nan), "time_s": np.full(N, np.nan), "problems": [], "points_m": P,
-           "start_move_rad": None,
+           "start_move_rad": None, "turns_capped": np.zeros(n, bool),
            "direction": _unit("direction", direction)}
     closed = "why" not in _structure(arm)
     if closed:
@@ -329,7 +335,7 @@ def arm_path(arm: dict, points_m, direction, *, rolls: int = 24, tip_speed_m_s: 
         if misfit:
             if start is not None:                      # the turns are counted there, so take the estimate out again
                 node[0] -= _KEEP * np.nan_to_num(((_nearest_turns(arm, C[0], start) - start) ** 2) @ w, nan=0.0)
-            pick, stop = _with_turns(arm, C, node, jump, w, start, misfit)
+            pick, stop, out["turns_capped"] = _with_turns(arm, C, node, jump, w, start, misfit)
             if pick is not None:
                 pick, q = pick
     if pick is None:
@@ -484,7 +490,9 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     Returned: per check (``floor``, ``sheet``, ``self``) a dict with ``gap_m``, ``index`` (row of ``q_rad``) and ``parts``;
     None where nothing was asked or no pair can change; ``fixed`` (list of ``parts``, ``gap_m``), ``left_out``
     (list of ``parts``, ``rows``), ``parts`` (names of all rods), ``mounted`` and ``pairs``: how many pairs were ``compared``,
-    ``fixed`` and ``left_out`` in every row, together ``all``. A coarse look with rounded rod ends, tested only at the given rows: no cables, no
+    ``fixed`` and ``left_out`` in every row, together ``all``; ``left_out_in_some_rows`` counts those among the first two that
+    were not compared everywhere. ``self_complete`` is False as soon as any pair is missing in any row: the gap in ``self`` is
+    then not that of the whole arm. A coarse look with rounded rod ends, tested only at the given rows: no cables, no
     gripper, no other object. It does not replace the collision check of the real cell.
     """
     q = _check_q(_check_arm(arm), q_rad)[0]
@@ -529,7 +537,7 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     if unknown:
         raise ValueError("arm_clearance: mounted names %s; the parts are %s" % (unknown, [rod[0] for rod in rods]))
     every, rods = rods, [(name, a[:n_q], b[:n_q], r) for name, a, b, r in rods]
-    out = {"floor": None, "sheet": None, "self": None, "fixed": [], "left_out": [], "mounted": mounted,
+    out = {"floor": None, "sheet": None, "self": None, "self_complete": True, "fixed": [], "left_out": [], "mounted": mounted,
            "parts": tuple(rod[0] for rod in rods)}
     if floor_z_m is not None:
         z = float(_finite("floor_z_m", floor_z_m, ()))
@@ -567,7 +575,9 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     if rows:
         out["self"] = least(rows)
     lost = sum(x["rows"] == n_q for x in out["left_out"])
-    out["pairs"] = {"compared": len(rows), "fixed": len(out["fixed"]), "left_out": lost, "all": len(every) * (len(every) - 1) // 2}
+    out["self_complete"] = not out["left_out"]
+    out["pairs"] = {"compared": len(rows), "fixed": len(out["fixed"]), "left_out": lost, "all": len(every) * (len(every) - 1) // 2,
+                    "left_out_in_some_rows": len(out["left_out"]) - lost}
     return out
 
 
