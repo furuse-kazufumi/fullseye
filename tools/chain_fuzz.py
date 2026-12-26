@@ -4377,6 +4377,9 @@ def _b_arm(kind):
                 return [arm, w["points_m"], w["direction"]], {"rolls": 4}
             qs = AP.arm_path(arm, w["points_m"], w["direction"], rolls=4)["q_rad"]
             return ([arm, qs, w["points_m"]], {}) if kind == "error" else ([arm, qs], {"floor_z_m": 0.0})
+        if kind == "reach":
+            many = AK.arm_fk(arm, q + rng.uniform(-0.3, 0.3, (5, 6)))["tip"]
+            return [arm, many, "margin_deg > 5 then top(smallest, 3)"], {"floor_z_m": 0.0, "mounted": ("base",)}
         return {"urdf": ([_ARM_URDF], {}), "text": (["Fe", 0.02], {}), "preset": ([], {}), "tool": ([AK.arm_preset("ur5e"), 0.12], {}),
                 "q": ([arm, q], {}), "pose": ([arm, tip], {}),
                 "pen": ([arm, tip[None, :3, 3], tip[:3, 2]], {})}[kind]
@@ -8689,6 +8692,7 @@ OP_ARG_BUILDERS = {
     "arm_fk": _b_arm("q"), "arm_jacobian": _b_arm("q"), "arm_manipulability": _b_arm("q"), "arm_ik": _b_arm("pose"),
     "arm_ik_numeric": _b_arm("pose"), "arm_ik_pen": _b_arm("pen"), "text_strokes": _b_arm("text"), "arm_writing_path": _b_arm("sheet"),
     "arm_path": _b_arm("path"), "arm_path_error": _b_arm("error"), "arm_clearance": _b_arm("clear"),
+    "arm_reach": _b_arm("reach"),
     "fivebar_trajectory": _b_pk_traj, "puck_scene_mjcf": _b_pk_mjcf,
     "insertion_failure_table": _b_pf_none, "insertion_failure_validate": _b_pf_validate, "insertion_signature": _b_pf_signature,
     "insertion_failure_classify": _b_pf_classify, "insertion_recovery_primitive": _b_pf_primitive, "jamming_parallelogram_planar": _b_pf_parallelogram,

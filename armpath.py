@@ -495,6 +495,17 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     then not that of the whole arm. A coarse look with rounded rod ends, tested only at the given rows: no cables, no
     gripper, no other object. It does not replace the collision check of the real cell.
     """
+    rows, out, _ = _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted)
+    for key, found in rows.items():
+        if found:
+            g, i, parts = min(((float(np.nanmin(v)), int(np.nanargmin(v)), p) for v, p in found), key=lambda x: x[0])
+            out[key] = {"gap_m": g, "index": i, "parts": parts}
+    return out
+
+
+def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted):
+    """The gaps behind :func:`arm_clearance`: per check a list of (gap in every row, what); its answer without them;
+    and the rows in which a pair of parts could not be compared."""
     q = _check_q(_check_arm(arm), q_rad)[0]
     r_tool = _positive("tool_radius_m", tool_radius_m)
     if not len(q):
@@ -525,9 +536,6 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     if np.linalg.norm(arm["tool"][:3, 3]) > 1e-9:
         rods.append(("tool", links[:, -1, :3, 3], tip[:, :3, 3], r_tool))
 
-    def least(rows):
-        g, i, parts = min(((float(np.nanmin(v)), int(np.nanargmin(v)), p) for v, p in rows), key=lambda x: x[0])
-        return {"gap_m": g, "index": i, "parts": parts}
     if mounted is None or isinstance(mounted, str):
         mounted = () if mounted is None else (mounted,)
     if not isinstance(mounted, (tuple, list, set, frozenset)):
@@ -539,10 +547,10 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     every, rods = rods, [(name, a[:n_q], b[:n_q], r) for name, a, b, r in rods]
     out = {"floor": None, "sheet": None, "self": None, "self_complete": True, "fixed": [], "left_out": [], "mounted": mounted,
            "parts": tuple(rod[0] for rod in rods)}
+    found = {"floor": [], "sheet": [], "self": []}
     if floor_z_m is not None:
         z = float(_finite("floor_z_m", floor_z_m, ()))
-        rows = [(np.minimum(a[:, 2], b[:, 2]) - r - z, name) for name, a, b, r in rods if name not in mounted]
-        out["floor"] = least(rows) if rows else None
+        found["floor"] = [(np.minimum(a[:, 2], b[:, 2]) - r - z, name) for name, a, b, r in rods if name not in mounted]
     if (sheet_pose is None) != (sheet_size_m is None):
         raise ValueError("sheet_pose and sheet_size_m belong together")
     if sheet_pose is not None:
@@ -550,19 +558,18 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
         S = _finite("sheet_size_m", sheet_size_m, (2, 2))
         if not (S[:, 0] < S[:, 1]).all():
             raise ValueError("sheet_size_m must be ((x0, x1), (y0, y1)) with x0 < x1 and y0 < y1")
-        rows = []
         f = np.linspace(0, 1, 101)[None, :, None]
         for name, a, b, r in rods[:n_arm]:
             L = ((a[:, None] + (b - a)[:, None] * f) - H[:3, 3]) @ H[:3, :3]
             side = np.stack([np.maximum(np.maximum(S[k, 0] - L[..., k], L[..., k] - S[k, 1]), 0) for k in (0, 1)], -1)
             gap = np.sqrt(np.sum(side ** 2, -1) + L[..., 2] ** 2).min(axis=1)
             through = ((side.max(-1) == 0) & (L[..., 2] < 0)).any(axis=1) & ((side.max(-1) == 0) & (L[..., 2] > 0)).any(axis=1)
-            rows.append((np.where(through, 0.0, gap) - r, name))
-        out["sheet"] = least(rows)
-    rows = []
+            found["sheet"].append((np.where(through, 0.0, gap) - r, name))
+    rows, cut = found["self"], np.zeros(n_q, bool)
     for i, (m, a, b, r) in enumerate(every):
         for k, c, d, s in every[i + 1:]:
             gap = _pair(a, b, c, d, r + s)
+            cut |= np.isnan(gap[:n_q])
             gone = int(np.isnan(gap[:n_q]).sum())
             if gone:
                 out["left_out"].append({"parts": (m, k), "rows": gone})
@@ -572,13 +579,11 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
                 out["fixed"].append({"parts": (m, k), "gap_m": float(np.nanmin(gap) - r - s)})
             else:
                 rows.append((gap[:n_q] - r - s, (m, k)))
-    if rows:
-        out["self"] = least(rows)
     lost = sum(x["rows"] == n_q for x in out["left_out"])
     out["self_complete"] = not out["left_out"]
     out["pairs"] = {"compared": len(rows), "fixed": len(out["fixed"]), "left_out": lost, "all": len(every) * (len(every) - 1) // 2,
                     "left_out_in_some_rows": len(out["left_out"]) - lost}
-    return out
+    return found, out, cut
 
 
 def _pair(a, b, c, d, seam: float):

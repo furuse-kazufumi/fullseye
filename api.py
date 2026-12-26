@@ -755,6 +755,7 @@ from pegsim import (  # noqa: E402,F401
 )
 import armkin  # noqa: E402  (関節が一列に並ぶ腕の運動学: DH・URDF・順/逆・ヤコビ行列。台帳は opsdrive "armkin")
 import armpath  # noqa: E402  (線 → 関節角の列、書いた線の誤差、貫通の確認。台帳は opsdrive "armkin")
+import armreach  # noqa: E402  (候補の姿勢の一覧 → 届くか・余裕・すき間の表。台帳は opsdrive "armkin")
 import strokefont  # noqa: E402  (線だけの文字: Hershey と、書体の細線化。台帳は opsdrive "armkin")
 import puck  # noqa: E402  (エアホッケーのパック追跡・予測・打ち返し: 閉形式と外部シムの台で、学習なし。台帳は opsdrive "puck")
 from puck import (  # noqa: E402,F401

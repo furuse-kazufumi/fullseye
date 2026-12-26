@@ -5,6 +5,16 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.8)
+
+### Added
+
+- **Which poses can the arm take up** (new module `armreach`, provisional name).
+  - `arm_reach`: many wanted poses (places to grip, for example) in one table: reachable or why not, nearness to a singular
+    position, room to the ends of the joint ranges, gaps to the floor, a sheet and the arm itself. Conditions as in
+    `object_select`: `"gap_m > 0.02 and margin_deg > 10 then top(score, 5)"`. The condition is asked of every answer of a pose
+    (elbow up, elbow down), not only of the first one. The numbers of the poses stay, and what was not looked at is said.
+
 ## Unreleased (1.3.7)
 
 ### Added
