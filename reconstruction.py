@@ -360,8 +360,13 @@ def reconst3d_from_fundamental_matrix(pts1, pts2, K):
 
 
 def decode_structured_light_pattern(phase_images, periods):
-    """位相シフト構造化光の画像列から絶対位相(=対応)を復号(decode_structured_light_pattern)。
-    phase_images: N 枚の等間隔位相シフト画像。"""
+    """位相シフト構造化光の画像列から**折り返した位相** [-π, π] を復号(decode_structured_light_pattern)。
+
+    phase_images: N 枚の等間隔位相シフト画像。返る位相は縞 1 本ごとに同じ値へ戻るので、**絶対位相
+    (=対応)ではない**: 1 つの周期の縞だけからは、何本目の縞かは決まらない。``periods`` は計算に使わない
+    (呼び出しの互換のため残す)。絶対位相が要るときは ``fringe`` の位相接続か、複数周期の撮影を使う。
+
+    Returns the **wrapped** phase; the fringe number cannot be known from one period."""
     imgs = np.stack([np.asarray(im, float) for im in phase_images], axis=0)
     N = imgs.shape[0]
     k = np.arange(N)
@@ -465,8 +470,23 @@ def select_grayvalues_from_channels(image_stack, index_image):
 
 
 def reconstruct_surface_structured_light(phase_images, periods, focal=500.0, baseline=0.1):
-    """構造化光の位相復号 → 視差 → 3D サーフェス復元(reconstruct_surface_structured_light)。"""
+    """構造化光の位相復号 → 視差 → 3D サーフェス復元(reconstruct_surface_structured_light)。
+
+    ``視差 = 位相 / 2π × 周期``(位相は [0, 2π) で読む)。位相は折り返しているので、**位相がそのまま視差を表し、
+    視差が全画素で 1 周期より小さい**ときだけ正しい。隣の画素との差が半周期を超える所があれば、折り返しか深さの
+    段差なので ``UserWarning`` を出す(画像全体が同じ縞の番号だけずれた場合は検出できない)。縞の本数をまたぐ
+    場合は、位相接続した視差を ``reconstruct_surface_stereo`` に渡す。
+    """
     phase = decode_structured_light_pattern(phase_images, periods)
     period = periods if np.isscalar(periods) else periods[0]
     disparity = phase / (2 * np.pi) * period
+    # 視差は正なので、負の位相(π を超えた分)は 1 周期を足した値。0 とみなす幅は reconstruct_surface_stereo と同じ
+    disparity = np.where(disparity < -1e-6, disparity + period, disparity)
+    jumps = sum(int((np.abs(np.diff(disparity, axis=k)) > 0.5 * abs(period)).sum()) for k in (0, 1))
+    if jumps:
+        import warnings
+        warnings.warn("reconstruct_surface_structured_light: the disparity jumps by more than half a period "
+                      "between neighbouring pixels at %d places. If it exceeds one period the phase is wrapped "
+                      "and these depths are wrong: unwrap it and pass the disparity to "
+                      "reconstruct_surface_stereo" % jumps, UserWarning, stacklevel=2)
     return reconstruct_surface_stereo(disparity, focal, baseline)

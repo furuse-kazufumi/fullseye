@@ -59,6 +59,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `paint_xld`, `project_shape_model_3d`, `render_object_model_3d`: points outside the picture and behind the camera are not drawn. They appeared at the border or in the picture.
 - `find_deformable_surface_model`, `find_surface_model_image`: the result has `found`, which is False when fewer than `min_score` of the model points fit. `min_score` had no effect. The best pose is still returned.
 - `distance_object_model_3d` returns infinity when a cloud is empty; it returned 0, which means contact.
+- `reconstruct_surface_structured_light`: the second half of a fringe is used; its pixels came back without a depth. A warning is given when the depth jumps by more than half a period, because the fringe number is not known. `decode_structured_light_pattern` says that its phase is wrapped.
 
 ### Defaults that changed since 1.3.4
 
@@ -109,6 +110,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `elevation_map(points, bounds=...)`, points outside the bounds | counted in the border cells | left out |
 | `paint_xld`, `project_shape_model_3d`, `render_object_model_3d`, points outside the picture or behind the camera | drawn | not drawn |
 | `distance_object_model_3d` with an empty cloud | 0 | infinity |
+| `reconstruct_surface_structured_light`, pixels with a disparity of half to one period | no depth | depth |
 
 ## 1.3.4 — 2026-12-26
 
