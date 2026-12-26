@@ -131,3 +131,11 @@ def test_a_picture_that_is_looked_at_closely_stays(person):  # noqa: F811
     for side in rows.LIST_SIDES:
         pick(person, "list " + side)
         assert person.does(at) == pytest.approx(before, abs=1), side
+
+
+def test_only_the_picture_that_is_shown_is_filled(person):  # noqa: F811
+    show(person, 3)
+    colours = ("[windows[1].strip.viewport().grab().toImage().pixelColor(windows[1].strip.visualItemRect(windows[1].strip.item(i)).topLeft() "
+               "+ QtCore.QPoint(6, 60)).name() for i in range(3)]")
+    first, second, shown = person.does(colours)
+    assert first == second != shown

@@ -15,6 +15,7 @@ LIST_SHOWS = ("auto", "always", "near")                          # auto: when th
 GAIN = 10                                                        # the longer side of the picture must grow by so many pixels before the row moves
 EDGE, AWAY = 16, 12                                              # the row comes this close to its edge; it stays until the mouse is this far off it
 LINE = 4                                                         # what is seen of a hidden row
+WAIT = 150                                                       # ms at the edge before something comes
 LEAVE, PEEK, TOUCH, NEWS = 500, 2000, 4000, 1500                 # ms: after the mouse has left; in a new window; after a touch; a new hidden picture
 
 #: How each kind of window decides. "picture": by the proportions of what it shows (its pane has ``shown``); "shape": by those of the window.

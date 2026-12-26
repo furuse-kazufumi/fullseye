@@ -28,7 +28,7 @@ def pick(person, *names):  # noqa: F811
     person.does("[[windows[1].choices[tuple(n.split()) if ' ' in n else ('buttons', n)].trigger() for n in %r], %s] and None" % (names, WAIT % 30))
 
 
-def mouse(person, x, y, wait=30):  # noqa: F811
+def mouse(person, x, y, wait=250):  # noqa: F811
     person.does("[QtGui.QCursor.setPos(windows[1].mapToGlobal(QtCore.QPoint(%d, %d))), %s] and None" % (x, y, WAIT % wait))
 
 
@@ -321,3 +321,22 @@ def test_the_words_exist_in_every_language():
     for text in ("View", "Window", "Buttons", "Buttons: automatic side", "Buttons: on top", "Buttons: at the bottom", "Buttons: at the left", "Buttons: at the right",
                  "Always show the buttons", "Hide the buttons (they come at the edge)", "Go to the buttons"):
         assert len(widget._WORDS[text]) == 6 and all(widget._WORDS[text])
+
+
+def test_picking_at_the_edge_is_not_disturbed(person):  # noqa: F811
+    view.show(picture(300, 400))
+    size(person, 520, 500)
+    mouse(person, 260, 200)
+    pick(person, "top", "near")
+    person.does(WAIT % 2700 + " and None")
+    seen = "windows[1].bar.isVisible()"
+    step = "QtTest.QTest.mouseMove(windows[1].windowHandle(), QtCore.QPoint(260, %d)), QtTest.QTest.qWait(%d), "
+    assert person.does("[" + step % (8, 40) + step % (200, 300) + seen + "][-1]") is False      # only passing
+    move = ("[QtWidgets.QApplication.sendEvent(windows[1].windowHandle(), QtGui.QMouseEvent(QtCore.QEvent.Type.MouseMove, QtCore.QPointF(200, 8), QtCore.QPointF(200, 8), "
+            "QtCore.Qt.MouseButton.NoButton, QtCore.Qt.MouseButton.NoButton, QtCore.Qt.KeyboardModifier.%s)), QtTest.QTest.qWait(300), " + seen + "][-1]")
+    assert person.does(move % "ControlModifier") is False and person.does(move % "ShiftModifier") is False
+    click = "[QtTest.QTest.mouseClick(windows[1].windowHandle(), QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.KeyboardModifier.NoModifier, QtCore.QPoint(200, 9)), QtTest.QTest.qWait(300)] and None"
+    person.does(click)
+    assert person.does(seen) is False and person.does(move % "NoModifier") is False      # the next region at the edge
+    person.does("[" + step % (200, 60) + "None][-1]")
+    assert person.does(move % "NoModifier") is True              # the mouse was away: the edge works again

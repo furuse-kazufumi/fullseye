@@ -567,6 +567,7 @@ def serve(endpoint):
             self.setStyleSheet(studio_theme.fill(
                 "QListWidget {{ background: {chrome}; border: none; border-radius: 0; padding: 0; }}"
                 "QListWidget::item {{ height: @px; padding: 2px; color: {muted}; }}"
+                "QListWidget::item:hover {{ background: {chrome}; color: {text}; }}"          # filled is only the one that is shown
                 "QListWidget::item:selected {{ background: {hover}; color: {text}; border: 1px solid {accent}; }}").replace("@", str(grid.height() - 4)))
             self.itemClicked.connect(lambda item: self.chosen.emit(self.row(item)))
 
@@ -624,6 +625,8 @@ def serve(endpoint):
             self.trace.setToolTip(name)
             self.trace.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             self.trace.hide()
+            self.coming = QtCore.QTimer(self, singleShot=True, interval=rows.WAIT)      # not for a mouse that only passes, or that clicks at once
+            self.coming.timeout.connect(self.come)
             self.leaving = QtCore.QTimer(self, singleShot=True, interval=rows.LEAVE)
             self.leaving.timeout.connect(self.leave)
             self.dark = QtCore.QTimer(self, singleShot=True, interval=rows.NEWS)
@@ -673,6 +676,7 @@ def serve(endpoint):
 
         def go(self):
             self.near, self.until = False, 0.0
+            self.coming.stop()
             if self.hides:
                 self.thing.hide()
                 self.window.show_signs()
@@ -743,6 +747,7 @@ def serve(endpoint):
                 layout.setSpacing(0)
             self.side, self.hides, self.decided = "top", False, None      # where the buttons are; do they hide; for what that was decided
             self.needs = 0, 0                                    # the length of a row and of a column with all buttons
+            self.picking = False                                 # a click in the content at an edge: what hides there does not come
             self.pressed = None                                  # where a button of the mouse went down in the content
             letters = QtGui.QFont(self.font())
             letters.setPixelSize(11)
@@ -1121,17 +1126,23 @@ def serve(endpoint):
                 self.signs.raise_()
             self.signs.setVisible(seen)
 
-        def point(self, spot):
-            """The mouse is at this place of the window. What stands at the same edge comes and stays together."""
+        def point(self, spot, busy=False):
+            """The mouse is at this place of the window. What stands at the same edge comes and stays together. *busy*: with Ctrl or Shift the
+            person picks something in the content; that goes on beside the edge too, and after a click there until the mouse has left the edge."""
             for side in {slide.side for slide in self.slides if slide.hides}:
                 both = [slide for slide in self.slides if slide.hides and slide.side == side]
                 near = any(slide.edge(spot) or slide.out() and self.place_of(slide).adjusted(-rows.AWAY, -rows.AWAY, rows.AWAY, rows.AWAY).contains(spot) for slide in both)
                 for slide in both:
                     slide.near = near
-                    if near:
+                    if not near or busy or self.picking:
+                        slide.coming.stop()
+                    elif not slide.out() and not slide.coming.isActive():
+                        slide.coming.start()
+                    if near and slide.out():
                         slide.come()
                     elif slide.out() and not slide.leaving.isActive():
                         slide.leaving.start(rows.LEAVE)
+            self.picking = self.picking and any(slide.near for slide in self.slides)
 
         def place_of(self, slide):
             return QtCore.QRect(slide.thing.mapTo(self, QtCore.QPoint(0, 0)), slide.thing.size())
@@ -1154,13 +1165,16 @@ def serve(endpoint):
                 spot = event.position().toPoint()
                 if sort == Type.MouseButtonPress:
                     self.pressed = None if any(s.out() and self.place_of(s).contains(spot) for s in self.slides) else event.position()
+                    self.picking = self.pressed is not None and self.pane.rect().contains(self.pane.mapFrom(self, spot))
+                    for slide in self.slides:
+                        slide.coming.stop()
                 elif sort == Type.MouseMove and event.buttons() != Qt.MouseButton.NoButton:
                     if self.pressed is not None and (event.position() - self.pressed).manhattanLength() > 4:
                         for slide in self.slides:                # a rectangle or a picture is being drawn along
                             if slide.out():
                                 slide.go()
                 else:
-                    self.point(spot)
+                    self.point(spot, bool(event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)))
 
         def watch_mouse(self):
             """The window of the system sees every movement, also over parts that ask for none. Only while something hides."""

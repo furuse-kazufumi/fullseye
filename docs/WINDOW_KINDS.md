@@ -107,8 +107,8 @@ The automatic side is top or left, never bottom or right:
 - All other kinds (`RULES` in `fullseye_view_tools.py`): the rule of the panels of Fullseye Studio, from the shape of the room.
 - Left is not taken when the column would have to fold buttons that fit into a row.
 
-What is hidden leaves a thin line at its edge. It comes over the content: size, place and scale of the content stay. It comes with the mouse at the edge (not while a
-button of the mouse is held), with Tab for the buttons, with the arrow keys for the small pictures, and with a touch. It goes half a second after the mouse has left. At
+What is hidden leaves a thin line at its edge. It comes over the content: size, place and scale of the content stay. It comes when the mouse stays at the edge for 0.15 s (not while a
+button of the mouse, Ctrl or Shift is held, and after a click there only when the mouse has left the edge once), with Tab for the buttons, with the arrow keys for the small pictures, and with a touch. It goes half a second after the mouse has left. At
 the same edge the small pictures are outside and the buttons inside of them, and both come together. A new result lights the line of hidden small pictures and opens
 nothing. A pin or "always in front" that is on stays visible as a small sign.
 
