@@ -109,6 +109,17 @@ def pane(height):
     one.close()
 
 
+def test_the_picture_follows_while_the_strip_is_still_moving(pane):
+    """Movements that come faster than the timer must not put the drawing off until the hand stops."""
+    from PySide6.QtTest import QTest
+    seen = set()
+    for step in range(100):
+        pane._recolour(range=(0, 1.5 + step / 100))
+        QTest.qWait(4)
+        seen.add(id(pane.canvas.picture))
+    assert len(seen) > 5
+
+
 def test_the_strip_beside_the_picture(pane, height):
     from PySide6 import QtCore
     from PySide6.QtCore import Qt
