@@ -642,13 +642,29 @@ def point_spectrum(positions, extent=None, n_freq=2048, f_max=None,
 
 
 def resample(x, rate, new_rate):
-    """Resample a signal to *new_rate* (Fourier method)."""
-    from scipy.signal import resample as _rs
+    """Resample a signal to *new_rate* (Fourier method) -> ``(samples, new_rate)``.
+
+    Sample ``k`` is the band-limited signal at time ``k / new_rate``, also when
+    ``len(x) * new_rate / rate`` is not a whole number (the length is then rounded).
+    The record is treated as periodic, so its two ends influence each other.
+    """
+    from scipy.signal import czt, resample as _rs
     rate = require_positive_finite(rate, "rate", "resample")
     new_rate = require_positive_finite(new_rate, "new_rate", "resample")
     x = _require_finite(x)
-    n = int(round(len(x) * new_rate / rate))
-    return _rs(x, max(1, n)), new_rate
+    exact = len(x) * new_rate / rate
+    n = max(1, int(round(exact)))
+    if abs(exact - n) <= 1e-12 * n:                  # n samples span the record exactly
+        return _rs(x, n), new_rate
+    # scipy's resample spreads n samples over the whole record, i.e. at the rate
+    # n * rate / len(x). Evaluate the same Fourier series at k / new_rate instead.
+    X = np.fft.rfft(x)
+    X = X[:np.searchsorted(np.arange(X.size) * (rate / len(x)), 0.5 * new_rate)]
+    X[1:] *= 2.0
+    if len(x) % 2 == 0 and X.size == len(x) // 2 + 1:
+        X[-1] *= 0.5                                 # Nyquist has no mirrored partner
+    y = czt(X, m=n, w=np.exp(2j * np.pi * rate / (new_rate * len(x))))
+    return y.real / len(x), new_rate
 
 
 def _round_keep(v, decimals, sig):

@@ -23,6 +23,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `gen_std_bandpass`: the text says which formula it is (Butterworth, Gonzalez & Woods) and at which frequencies the gain is one half; these are not exactly `freq_low` and `freq_high`. No result changes.
 - `noise_distribution_mean`: the noise from a few pictures of the same scene was read too small, by almost half for two pictures. One picture alone says nothing about noise and is refused (it gave 0).
 - GIF files (`write_video`, `video_write_gif` and the renderers): a GIF stores the time of a picture in 1/100 s, and the rest was cut off, so 60 pictures per second played as 100. The nearest possible rate is stored, with a warning when it is more than 15 % off. The default 30 is unchanged.
+- `resample`: when the new length is not a whole number, the samples were spread over the whole record and drifted up to half a sample towards its end. They now lie at multiples of `1 / new_rate`; such a call takes about 3 times as long. Whole ratios are unchanged.
 
 ### Defaults that changed since 1.3.4
 
@@ -44,6 +45,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `noise_distribution_mean`, noise 0.1, 2 / 5 / 20 pictures | 0.056 / 0.084 / 0.096 | 0.100 |
 | `noise_distribution_mean`, one picture | 0 | refused |
 | `write_video("x.gif", fps=60)` / `fps=15`, stored rate | 100 / 16.7 | 50 (with a warning) / 14.3 |
+| `dsp.resample`, a burst of 1000 samples from 44100 to 48000 Hz, largest error | 0.035 | below 1e-7 |
 
 ## 1.3.4 — 2026-12-26
 
