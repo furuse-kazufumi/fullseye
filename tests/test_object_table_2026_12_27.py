@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """object_table / object_select / object_items / object_suggest: truth by formula, by other libraries, and at both ends of the size range."""
+import gc
 import json
 import math
 import os
@@ -209,8 +210,9 @@ def test_what_a_pixel_cannot_have_is_nan_with_the_reason_never_0_or_1():
     assert [n for n in t["columns"] if t[n].dtype.kind == "f" and np.isinf(t[n]).any()] == []
 
 
-@pytest.mark.parametrize("nothing", [np.zeros((8, 8), np.int32), np.zeros((0, 0), np.int32), [], np.zeros((0, 8, 8), bool), np.zeros((3, 8, 8), np.int32)],
-                         ids=["blank", "no pixel", "empty list", "no mask", "blank volume"])
+@pytest.mark.parametrize("nothing", [np.zeros((8, 8), np.int32), np.zeros((0, 0), np.int32), [], np.zeros((0, 8, 8), bool), np.zeros((3, 8, 8), np.int32),
+                                     [np.zeros((8, 8), bool)] * 2],
+                         ids=["blank", "no pixel", "empty list", "no mask", "blank volume", "empty masks"])
 def test_no_region_gives_an_empty_table_and_an_empty_choice_with_a_word(nothing):
     volume = isinstance(nothing, np.ndarray) and nothing.ndim == 3 and nothing.dtype != bool
     t = fs.object_table(nothing)
@@ -246,6 +248,34 @@ def test_a_million_single_pixels_are_measured_and_chosen_without_a_loop():
     finally:
         tracemalloc.stop()
     assert peak < 10 * lab.nbytes + 3e7                 # one full-size mask per region would be 10^6 times the picture
+
+
+def test_the_whole_default_table_needs_little_more_than_its_answer():
+    lab = _million()
+    fs.object_table(lab[:20, :20])
+    gc.collect()
+    gc.disable()                                        # what only the collector would free counts too
+    tracemalloc.start()
+    try:
+        t = fs.object_table(lab)
+        held, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+        gc.enable()
+    answer = sum(t[n].nbytes for n in t["columns"])
+    assert held < 1.2 * answer
+    assert peak < answer + 5 * lab.nbytes + 3e7
+
+
+def test_a_long_job_is_announced_once_for_all_portions(monkeypatch):
+    lab = _scene(31, size=200, count=60)
+    monkeypatch.setattr(objtable, "_PORTION", 40)
+    monkeypatch.setattr(objtable, "_HEAVY_SECONDS", 0.0)
+    ticks = iter(range(10 ** 9))
+    monkeypatch.setattr(objtable.time, "perf_counter", lambda: float(next(ticks)))
+    with pytest.warns(UserWarning, match="region by region") as said:
+        fs.object_table(lab, features="inner_width inner_height")
+    assert len(said) == 1
 
 
 def test_single_pixels_next_to_a_huge_region():

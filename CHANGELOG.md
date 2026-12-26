@@ -21,7 +21,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - New op `object_items`: name, unit, range and meaning of every item in seven languages. New op `object_suggest`: a condition from good and bad
   samples, which says how often one as good is found by chance.
 - A million regions of one pixel: the basic items in about 0.3 s, a choice by area and place in 0.6 s, with no more than ten times the memory of
-  the label image.
+  the label image. The default table (47 columns) takes 2 s; its peak is the answer itself plus about three times the image.
 - New command `fullseye objects labels.png --where "area > 200" --at x,y --area x,y,w,h --sort=-area --table t.csv --out kept.png`.
 - Over MCP `object_select` takes the condition as text; it is limited to 400 characters of a fixed set and must parse before the op starts. The
   picture for the grey, colour and texture items cannot be passed there yet.

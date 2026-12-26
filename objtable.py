@@ -27,7 +27,7 @@ from objruns import RegionRuns, _next, regions_as_runs
 __all__ = ["object_table", "object_select", "object_items", "object_suggest"]
 
 _HEAVY_SECONDS = 10.0
-_PORTION = 200000
+_PORTION = 25000
 _SHUFFLES = 199
 
 
@@ -52,7 +52,7 @@ class _Job:
             a = self.once("grey", lambda: self.image[..., :3].astype(np.float64) @ np.array([0.299, 0.587, 0.114]))
         return a
 
-    def once(self, name: str, make):
+    def once(self, name, make):
         if name not in self.kept:
             self.kept[name] = make()
         return self.kept[name]
@@ -358,7 +358,8 @@ def _one_by_one(j, names, measure, easy=None):
         todo = np.flatnonzero(~done)
     ends = np.append(r.first[1:], len(r.elem)) if r.n else r.first
     seen: dict = {}
-    begun, told = time.perf_counter(), False
+    clock = j.once(("clock", *names), lambda: {"spent": 0.0, "count": 0, "told": False})             # one for all portions
+    begun = time.perf_counter() - clock["spent"]
     for count, i in enumerate(todo.tolist()):
         a, e = int(r.first[i]), int(ends[i])
         rows, low, high = r.y[a:e] - b["y0"][i], r.start[a:e] - b["x0"][i], r.end[a:e] - b["x0"][i]
@@ -366,14 +367,15 @@ def _one_by_one(j, names, measure, easy=None):
         if key not in seen:
             seen[key] = measure(rows, low, high)
         out[:, i] = seen[key]
-        if not told and not count % 16:
+        if not clock["told"] and not count % 16:
             spent = time.perf_counter() - begun
-            need = spent / (count + 1) * len(todo) * j.share
+            need = spent / (clock["count"] + count + 1) * len(todo) * j.share
             if spent > 0.5 and need > _HEAVY_SECONDS:
                 warnings.warn("%s: %s are measured region by region; %d regions will take about %d seconds. Choose regions first "
                               "(only=, or a condition on area) or leave these items out" % (
                                   j.op, " / ".join(names), round(len(todo) * j.share), round(need)), stacklevel=2)
-                told = True
+                clock["told"] = True
+    clock["spent"], clock["count"] = time.perf_counter() - begun, clock["count"] + len(todo)
     return dict(zip(names, out))
 
 
@@ -790,18 +792,19 @@ def _wanted(features: Any, job: _Job) -> list:
 
 
 def _in_portions(job: _Job):
-    """The job in portions of some 200,000 runs, so that only the answer grows with the number of regions."""
+    """The job in portions of some 25,000 runs, so that only the answer grows with the number of regions."""
     r = job.r
     ends = np.append(r.first[1:], len(r.elem))
     lo = 0
     while True:
         hi = max(lo + 1, int(np.searchsorted(ends, (r.first[lo] if r.n else 0) + _PORTION, "right"))) if r.n else 0
         if lo == 0 and hi == r.n and r.start.dtype == np.int64:
-            yield job
+            yield job, slice(None)
             return
         part = _Job(r.cut(lo, hi), job.image, job.spacing, job.pattern, job.op)
         part.notes, part.kept, part.share = job.notes, job.kept, r.n / max(1, hi - lo)
-        yield part
+        yield part, slice(lo, hi)
+        del part
         lo = hi
         if lo >= r.n:
             return
@@ -824,11 +827,26 @@ def _measure_raw(job: _Job, names: list) -> dict:
     return raw
 
 
+def _measure_all(job: _Job, names: list) -> dict:
+    """The raw columns, each an array of its own, filled portion by portion: only one portion exists twice."""
+    raw: dict = {}
+    for part, at in _in_portions(job):
+        found = _measure_raw(part, names)
+        del part
+        for n in names:
+            v = np.asarray(found.pop(n))
+            if n not in raw:
+                raw[n] = np.empty(job.r.n, v.dtype)
+            elif raw[n].dtype != v.dtype:                      # texts of another length
+                raw[n] = raw[n].astype(np.promote_types(raw[n].dtype, v.dtype))
+            raw[n][at] = v
+    return raw
+
+
 def _measure(job: _Job, names: Iterable) -> tuple:
     """Columns (in the asked unit) and why values are missing: ``{name: [(reason, yes/no per region)]}``."""
     names = list(dict.fromkeys(names))
-    parts = [_measure_raw(p, names) for p in _in_portions(job)]
-    raw = parts[0] if len(parts) == 1 else {n: np.concatenate([p.pop(n) for p in parts]) for n in names}
+    raw = _measure_all(job, names)
     s = 1.0 if job.spacing is None or job.r.ndim == 3 else job.spacing[-1]        # the 3-D functions have used it already
     cols, lost, few = {}, {}, {}
     for n in names:
@@ -840,11 +858,11 @@ def _measure(job: _Job, names: Iterable) -> tuple:
             empty = ~np.isfinite(v)
             small = few[item.least]
             if item.least > 1 and small.any():
-                v = np.where(small, np.nan, v)
+                v[small] = np.nan
                 lost[n] = [("fewer than %d pixels: too small to tell" % item.least, small)]
             empty &= ~small
             if empty.any():
-                v = np.where(empty, np.nan, v)
+                v[empty] = np.nan
                 lost.setdefault(n, []).append((item.why or "not defined for this region", empty))
         elif v.dtype.kind == "U" and item.least > 1:
             small = few[item.least]

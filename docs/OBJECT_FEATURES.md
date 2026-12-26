@@ -75,10 +75,10 @@ HALCON, so this table compares definitions, not numbers or speed. Every feature 
 | [`moments_m12`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd.html) | `moments_m12` | same |
 | [`moments_m03`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd.html) | `moments_m03` | same |
 | [`moments_m30`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd.html) | `moments_m30` | same |
-| [`moments_m21_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd_invar.html) | `moments_m21_invar` | same |
-| [`moments_m12_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd_invar.html) | `moments_m12_invar` | same |
-| [`moments_m03_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd_invar.html) | `moments_m03_invar` | same |
-| [`moments_m30_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd_invar.html) | `moments_m30_invar` | same |
+| [`moments_m21_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd_invar.html) | `moments_m21_invar` | same; divided by area^3 as printed there, so it still changes with the size; `realrun.moments_3rd_invar` does not |
+| [`moments_m12_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd_invar.html) | `moments_m12_invar` | same; divided by area^3 as printed there, so it still changes with the size; `realrun.moments_3rd_invar` does not |
+| [`moments_m03_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd_invar.html) | `moments_m03_invar` | same; divided by area^3 as printed there, so it still changes with the size; `realrun.moments_3rd_invar` does not |
+| [`moments_m30_invar`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_3rd_invar.html) | `moments_m30_invar` | same; divided by area^3 as printed there, so it still changes with the size; `realrun.moments_3rd_invar` does not |
 | [`moments_i1`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_central.html) | `moments_i1` | same |
 | [`moments_i2`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_central.html) | `moments_i2` | same |
 | [`moments_i3`](https://www.mvtec.com/doc/halcon/2505/en/moments_region_central.html) | `moments_i3` | same |
@@ -499,43 +499,46 @@ properties and ours for the same ten; OpenCV's `connectedComponentsWithStats` al
 
 | regions | picture | OpenCV: area, box, centre (labels it too) | ours: the same | scikit-image: 10 properties | ours: the same |
 |---|---|---|---|---|---|
-| 101 | 130 x 130 | 0.0001 s | 0.0012 s | 0.08 s | 0.004 s |
-| 10226 | 1300 x 1300 | 0.0071 s | 0.0170 s | 6.17 s | 0.104 s |
-| 102105 | 4110 x 4110 | 0.0712 s | 0.1868 s | 60.42 s | 1.251 s |
+| 101 | 130 x 130 | 0.0001 s | 0.0019 s | 0.10 s | 0.004 s |
+| 10226 | 1300 x 1300 | 0.0098 s | 0.0214 s | 7.72 s | 0.110 s |
+| 102105 | 4110 x 4110 | 0.0995 s | 0.2098 s | 77.66 s | 1.154 s |
 
 | items | 10226 grains | 1,000,000 single pixels |
 |---|---|---|
-| `area` `row` `col` `bbox_r0` `bbox_c0` `bbox_r1` `bbox_c1` `width` `height` `ratio` `extent` `touches_border` `equiv_diameter` | 0.016 s | 0.32 s |
-| `perimeter` `circularity` | 0.029 s | 0.32 s |
-| `contlength` `compactness` | 0.042 s | 0.37 s |
-| `holes` `area_holes` `connect_num` `euler_number` | 0.039 s | 0.31 s |
-| `major` `minor` `elongation` `angle` `angle_deg` `eccentricity` `ra` `rb` `phi` `anisometry` `bulkiness` `struct_factor` | 0.020 s | 0.51 s |
-| `solidity` `circularity_farthest` `max_diameter` `feret_max` `orientation` | 0.065 s | 0.84 s |
-| `feret_min` `rect_length` `rect_width` `rect_angle_deg` `rect_row` `rect_col` `rect_fill` `rect2_len1` `rect2_len2` `rect2_phi` | 0.069 s | 0.98 s |
-| `outer_radius` `outer_row` `outer_col` | 0.063 s | 0.40 s |
-| `dist_mean` `dist_deviation` `roundness` `num_sides` | 0.060 s | 0.45 s |
-| `inner_radius` `inner_row` `inner_col` | 0.086 s | 0.76 s |
-| `rectangularity` | 0.117 s | 2.14 s |
-| `inner_width` `inner_height` | 2.877 s | 0.27 s |
-| `thickness_mean` `thickness_max` | 2.948 s | 2.06 s |
-| `moments_m11` `moments_m20` `moments_m02` `moments_ia` `moments_ib` `moments_m21` `moments_m12` `moments_m03` `moments_m30` `moments_m11_invar` `moments_m20_invar` `moments_m02_invar` `moments_m21_invar` `moments_m12_invar` `moments_m03_invar` `moments_m30_invar` `moments_phi1` `moments_phi2` `moments_i1` `moments_i2` `moments_i3` `moments_i4` `moments_psi1` `moments_psi2` `moments_psi3` `moments_psi4` `hu1` `hu2` `hu3` `hu4` `hu5` `hu6` `hu7` | 0.029 s | 1.09 s |
-| `mean_gray` `deviation_gray` `min_gray` `max_gray` `sum_gray` | 0.040 s | 0.29 s |
-| `p05_gray` `p25_gray` `median_gray` `p75_gray` `p95_gray` | 0.084 s | 0.58 s |
-| `entropy_gray` `anisotropy_gray` | 0.061 s | 0.37 s |
-| `fuzzy_entropy` `fuzzy_perimeter` | 0.083 s | 0.41 s |
-| `row_gray` `col_gray` `ra_gray` `rb_gray` `phi_gray` `alpha_gray` `beta_gray` `plane_deviation` `moments_row_gray` `moments_col_gray` | 0.068 s | 0.68 s |
-| `texture_energy` `texture_contrast` `texture_correlation` `texture_homogeneity` | 0.212 s | 0.90 s |
-| `mean_r` `mean_g` `mean_b` `deviation_r` `deviation_g` `deviation_b` | 0.049 s | 0.35 s |
-| `hue` `saturation` `hue_spread` | 0.064 s | 0.35 s |
-| `pattern_distance_center` `pattern_overlap` `pattern_overlap_share` | 0.027 s | 0.32 s |
-| `pattern_distance` `pattern_distance_max` | 0.139 s | 0.56 s |
-| `pattern_fits` `pattern_covers` | 0.402 s | 2.05 s |
+| `area` `row` `col` `bbox_r0` `bbox_c0` `bbox_r1` `bbox_c1` `width` `height` `ratio` `extent` `touches_border` `equiv_diameter` | 0.025 s | 0.32 s |
+| `perimeter` `circularity` | 0.040 s | 0.31 s |
+| `contlength` `compactness` | 0.054 s | 0.31 s |
+| `holes` `area_holes` `connect_num` `euler_number` | 0.043 s | 0.28 s |
+| `major` `minor` `elongation` `angle` `angle_deg` `eccentricity` `ra` `rb` `phi` `anisometry` `bulkiness` `struct_factor` | 0.024 s | 0.38 s |
+| `solidity` `circularity_farthest` `max_diameter` `feret_max` `orientation` | 0.087 s | 0.51 s |
+| `feret_min` `rect_length` `rect_width` `rect_angle_deg` `rect_row` `rect_col` `rect_fill` `rect2_len1` `rect2_len2` `rect2_phi` | 0.098 s | 0.59 s |
+| `outer_radius` `outer_row` `outer_col` | 0.062 s | 0.28 s |
+| `dist_mean` `dist_deviation` `roundness` `num_sides` | 0.062 s | 0.34 s |
+| `inner_radius` `inner_row` `inner_col` | 0.094 s | 0.71 s |
+| `rectangularity` | 0.130 s | 0.76 s |
+| `inner_width` `inner_height` | 2.471 s | 0.25 s |
+| `thickness_mean` `thickness_max` | 4.403 s | 2.68 s |
+| `moments_m11` `moments_m20` `moments_m02` `moments_ia` `moments_ib` `moments_m21` `moments_m12` `moments_m03` `moments_m30` `moments_m11_invar` `moments_m20_invar` `moments_m02_invar` `moments_m21_invar` `moments_m12_invar` `moments_m03_invar` `moments_m30_invar` `moments_phi1` `moments_phi2` `moments_i1` `moments_i2` `moments_i3` `moments_i4` `moments_psi1` `moments_psi2` `moments_psi3` `moments_psi4` `hu1` `hu2` `hu3` `hu4` `hu5` `hu6` `hu7` | 0.040 s | 0.66 s |
+| `mean_gray` `deviation_gray` `min_gray` `max_gray` `sum_gray` | 0.035 s | 0.26 s |
+| `p05_gray` `p25_gray` `median_gray` `p75_gray` `p95_gray` | 0.091 s | 0.42 s |
+| `entropy_gray` `anisotropy_gray` | 0.054 s | 0.33 s |
+| `fuzzy_entropy` `fuzzy_perimeter` | 0.077 s | 0.34 s |
+| `row_gray` `col_gray` `ra_gray` `rb_gray` `phi_gray` `alpha_gray` `beta_gray` `plane_deviation` `moments_row_gray` `moments_col_gray` | 0.064 s | 0.45 s |
+| `texture_energy` `texture_contrast` `texture_correlation` `texture_homogeneity` | 0.153 s | 0.52 s |
+| `mean_r` `mean_g` `mean_b` `deviation_r` `deviation_g` `deviation_b` | 0.053 s | 0.27 s |
+| `hue` `saturation` `hue_spread` | 0.067 s | 0.31 s |
+| `pattern_distance_center` `pattern_overlap` `pattern_overlap_share` | 0.040 s | 0.48 s |
+| `pattern_distance` `pattern_distance_max` | 0.157 s | 0.85 s |
+| `pattern_fits` `pattern_covers` | 0.552 s | 2.99 s |
 
-- 1,000,000 single pixels, basic: 0.28 s, extra memory 8.7 x the label image
-- 1,000,000 single pixels, basic and shape: 3.70 s, extra memory 48.5 x the label image
-- 1,000,000 single pixels, basic, sorted by row: 0.33 s, extra memory 8.7 x the label image
+- 1,000,000 single pixels, basic: 0.23 s, extra memory 7.1 x the label image
+- 1,000,000 single pixels, basic and shape: 2.02 s, extra memory 26.7 x the label image
+- 1,000,000 single pixels, basic, sorted by row: 0.29 s, extra memory 8.1 x the label image
 - 1,000,000 single pixels, select area and place: 0.57 s, extra memory 9.2 x the label image
-- 1,000,000 single pixels, select by roundness (no value in any): 0.34 s, extra memory 5.9 x the label image
+- 1,000,000 single pixels, select by roundness (no value in any): 0.27 s, extra memory 5.9 x the label image
+
+The extra memory contains the answer. For basic and shape the 47 columns alone are 23.6 times this picture (four pixels per region, eight bytes per value);
+the work itself adds about three. Ask for fewer items, or use `object_select`, when memory is short.
 
 `inner_width`, `inner_height`, `thickness_*`, `pattern_fits` and `pattern_covers` go region by region and are only computed when named; when that will take
 more than ten seconds a warning says so.

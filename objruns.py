@@ -212,12 +212,17 @@ class RegionRuns:
         elem, _, _, low, high, _ = self._enclosed
         return np.bincount(elem, high - low, self.n).astype(np.int64)
 
-    @cached_property
+    @property
     def filled(self) -> "RegionRuns":
         """The regions without their holes."""
+        whole = self._without_holes
+        return self if whole is None else whole              # not kept as an attribute: a ring to itself would hold the memory
+
+    @cached_property
+    def _without_holes(self) -> "RegionRuns | None":
         elem, z, y, low, high, _ = self._enclosed
         if not len(elem):
-            return self
+            return None
         e, z, y = (np.concatenate(v) for v in ((self.elem, elem), (self.z, z), (self.y, y)))
         return _joined(self.ndim, self.shape, self.labels, e, z, y, np.concatenate([self.start, low]), np.concatenate([self.end, high]))
 
@@ -511,6 +516,8 @@ def _from_family(family: Any, op: str) -> RegionRuns:
 def _packed(ndim, shape, place, z, y, start, end) -> RegionRuns:
     """Regions of a list: the number is the place in the list from 1; a region without a pixel gets no row."""
     there, elem = np.unique(place, return_inverse=True)
+    if not len(place):
+        return RegionRuns(ndim, shape, place, place, z, y, start, end)
     return _joined(ndim, shape, there + 1, elem.reshape(-1).astype(np.int64), z, y, start, end)
 
 
