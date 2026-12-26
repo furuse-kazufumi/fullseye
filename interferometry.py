@@ -183,6 +183,8 @@ indistinguishable from being right and the input is refused instead.
 from __future__ import annotations
 
 import numpy as np
+from argcheck import bool_flag as _bool, seed_int as _seed
+from arrayform import size_of as _size_of
 
 __all__ = [
     "csi_signal_simulate", "csi_stack_simulate", "chromatic_confocal_simulate",
@@ -288,45 +290,6 @@ def _count(v, name: str, lo: int, hi: int) -> int:
                          "mistyped exponent fails instead of allocating "
                          "gigabytes)" % (name, lo, hi, n))
     return n
-
-
-def _seed(v, name: str = "seed") -> int:
-    """A non-negative integer seed. There is no ``None`` — determinism is a rule
-    here (the chain fuzzer rejects non-deterministic ops)."""
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
-        raise ValueError("%s must be a non-negative int (determinism is a "
-                         "contract in this module — there is no seed=None), "
-                         "got %r" % (name, type(v).__name__))
-    n = int(v)
-    if n < 0:
-        raise ValueError("%s must be >= 0, got %d" % (name, n))
-    return n
-
-
-def _bool(v, name: str) -> bool:
-    if not isinstance(v, (bool, np.bool_)):
-        raise ValueError("%s must be a bool, got %r (a truthy string or a 0/1 "
-                         "int would hide a mis-wired flag)"
-                         % (name, type(v).__name__))
-    return bool(v)
-
-
-def _size_of(a) -> int:
-    """Element count of *a* **without** promoting it to float64 first.
-
-    The order matters and is the whole point of this helper. Checking a size cap
-    after ``np.ascontiguousarray(a, dtype=np.float64)`` does not prevent the
-    allocation it exists to prevent — the promotion of a 2^25-element uint8 array
-    has already claimed 256 MB by the time the cap is consulted. So the cap is
-    read off the *shape* and the caller applies it before any coercion.
-    """
-    shp = getattr(a, "shape", None)
-    if shp is None:
-        shp = np.shape(a)                      # lists / tuples / scalars
-    n = 1
-    for d in shp:
-        n *= int(d)
-    return n if shp else 1
 
 
 def _as_float_array(a, name: str, cap: int, op: str) -> np.ndarray:

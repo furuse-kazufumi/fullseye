@@ -38,6 +38,7 @@ fullseye の ``dsp`` には帯域通過・スペクトル・ピークはあっ�
 from __future__ import annotations
 
 import numpy as np
+from argcheck import positive_finite as _positive
 
 __all__ = ["psd_welch", "whiten_by_psd", "chirp_newtonian", "chirp_mass_from_track",
            "matched_filter_snr", "optimal_snr", "coincidence_delay"]
@@ -57,11 +58,6 @@ _MAX_SAMPLES = 1 << 26
 # --------------------------------------------------------------------------- #
 # 入口の検査(fail-closed)                                                     #
 # --------------------------------------------------------------------------- #
-def _positive(v, name: str, op: str) -> float:
-    f = float(v)
-    if not np.isfinite(f) or f <= 0.0:
-        raise ValueError("%s: %s must be a positive finite number, got %r" % (op, name, v))
-    return f
 
 
 def _as_signal(x, name: str, op: str, min_len: int = 2) -> np.ndarray:

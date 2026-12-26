@@ -87,6 +87,7 @@ from lazy_scipy import lazy_module
 csgraph = lazy_module("scipy.sparse.csgraph")
 
 import segeval
+from argcheck import number_in_interval as _num
 
 __all__ = [
     "MAX_PIXELS", "MAX_BRUTE_PIXELS",
@@ -125,18 +126,6 @@ def _image(x, name: str, op: str, min_side: int = 1) -> np.ndarray:
     if not np.isfinite(a).all():
         raise ValueError("%s: %s has non-finite values" % (op, name))
     return a
-
-
-def _num(v, name: str, op: str, lo: float = -math.inf, hi: float = math.inf, lo_open: bool = False) -> float:
-    if isinstance(v, bool):
-        raise ValueError("%s: %s must be a number (got bool)" % (op, name))
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a number (got %r)" % (op, name, v)) from None
-    if not math.isfinite(f) or f < lo or f > hi or (lo_open and f == lo):
-        raise ValueError("%s: %s must be finite and in %s%g, %g] (got %r)" % (op, name, "(" if lo_open else "[", lo, hi, v))
-    return f
 
 
 def _int(v, name: str, op: str, lo: int = 1, hi: int = 10 ** 9) -> int:

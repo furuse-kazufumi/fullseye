@@ -123,6 +123,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import integer_in as _count, real_number as _num
 
 __all__ = [
     "chromatic_confocal_probe", "confocal_axial_response", "chromatic_confocal_spectrum",
@@ -155,35 +156,6 @@ _MAX_POINTS = 1 << 16
 # --------------------------------------------------------------------------- #
 # fail-closed helpers                                                          #
 # --------------------------------------------------------------------------- #
-def _num(v, name, op, positive=False, nonneg=False, lo=None, hi=None):
-    if isinstance(v, (bool, np.bool_)) or isinstance(v, (str, bytes)) or v is None:
-        raise ValueError("%s: %s must be a real number, got %r" % (op, name, v))
-    if isinstance(v, (complex, np.complexfloating)):
-        raise ValueError("%s: %s is complex — a real quantity was expected" % (op, name))
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a real number, got %r" % (op, name, type(v).__name__)) from None
-    if not math.isfinite(f):
-        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
-    if positive and f <= 0.0:
-        raise ValueError("%s: %s must be > 0, got %r" % (op, name, v))
-    if nonneg and f < 0.0:
-        raise ValueError("%s: %s must be >= 0, got %r" % (op, name, v))
-    if lo is not None and f < lo:
-        raise ValueError("%s: %s must be >= %g, got %r" % (op, name, lo, v))
-    if hi is not None and f > hi:
-        raise ValueError("%s: %s must be <= %g, got %r" % (op, name, hi, v))
-    return f
-
-
-def _count(v, name, op, lo, hi):
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
-        raise ValueError("%s: %s must be an integer, got %r" % (op, name, v))
-    v = int(v)
-    if not lo <= v <= hi:
-        raise ValueError("%s: %s must lie in [%d, %d], got %d" % (op, name, lo, hi, v))
-    return v
 
 
 def _curve(c, name, op, lo_nm=None, hi_nm=None):

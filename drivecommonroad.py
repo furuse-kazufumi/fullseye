@@ -77,6 +77,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+from argcheck import finite_or_not_number as _finite
 
 __all__ = [
     "cr_read", "cr_route", "ks_step", "cr_drive", "cr_drive_sweep", "cr_feasible", "cr_collision", "cr_solution_xml",
@@ -107,14 +108,6 @@ _INPUT_TOL = 1e-9
 
 # ----------------------------------------------------------------------------------------------------------------------
 # 検査(fail-closed)
-def _finite(v, name: str, op: str) -> float:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a finite number, got %r" % (op, name, v))
-    if not math.isfinite(f):
-        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
-    return f
 
 
 def _positive(v, name: str, op: str) -> float:

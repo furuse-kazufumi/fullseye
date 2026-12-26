@@ -45,6 +45,7 @@ from typing import Dict, List, Sequence, Tuple
 import numpy as np
 from backend_safe import require_int_param
 from lazy_scipy import ndimage as ndi
+from argcheck import finite_must_be as _finite
 
 __all__ = [
     "MAX_WORLD_PIXELS", "MAX_OBJECTS",
@@ -76,16 +77,6 @@ def _count(n, name: str, op: str, lo: int = 1, hi: int = MAX_OBJECTS) -> int:
     if not (lo <= k <= hi):
         raise ValueError("%s: %s must be in [%d, %d] (got %d)" % (op, name, lo, hi, k))
     return k
-
-
-def _finite(v, name: str, op: str) -> float:
-    try:
-        x = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a number (got %r)" % (op, name, v)) from None
-    if not math.isfinite(x):
-        raise ValueError("%s: %s must be finite (got %r)" % (op, name, v))
-    return x
 
 
 def _unit(v, name: str, op: str, lo: float = 0.0, hi: float = 1.0, closed_hi: bool = True) -> float:

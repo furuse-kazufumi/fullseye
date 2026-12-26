@@ -128,6 +128,8 @@ from __future__ import annotations
 import warnings
 
 import numpy as np
+from argcheck import count_in_powers as _count
+from arrayform import float_array_unmasked as _as_float_array
 
 __all__ = [
     "thin_lens", "abcd_matrix", "abcd_trace", "depth_of_field",
@@ -251,35 +253,6 @@ def _nonzero(v, name: str, why: str) -> float:
     if f == 0.0:
         raise ValueError("%s must not be 0 — %s" % (name, why))
     return f
-
-
-def _count(v, name: str, lo: int, hi: int) -> int:
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
-        raise ValueError("%s must be an int, got %r" % (name, type(v).__name__))
-    n = int(v)
-    if n < lo or n > hi:
-        raise ValueError("%s must be in [%d, %d], got %d (the cap is there so a "
-                         "mistyped exponent fails instead of allocating "
-                         "gigabytes)" % (name, lo, hi, n))
-    return n
-
-
-def _as_float_array(a, name: str) -> np.ndarray:
-    """Coerce to float64, refusing the two silent-truncation traps."""
-    if np.ma.is_masked(a):
-        raise ValueError("%s is a masked array with masked (invalid) entries — "
-                         "coercion would strip the mask and use the raw values "
-                         "underneath; fill or drop them explicitly" % (name,))
-    if np.iscomplexobj(a):
-        raise ValueError("%s is complex — coercion to float64 would silently "
-                         "discard the imaginary part; take .real/.imag/abs() "
-                         "explicitly" % (name,))
-    arr = np.ascontiguousarray(a, dtype=np.float64)
-    if not np.isfinite(arr).all():
-        n = int((~np.isfinite(arr)).sum())
-        raise ValueError("%s has %d non-finite value(s) (NaN/Inf) — refusing"
-                         % (name, n))
-    return arr
 
 
 def _as_complex_array(a, name: str) -> np.ndarray:

@@ -76,6 +76,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import positive_as_float as _positive
 
 __all__ = [
     "course_crank", "course_s_curve", "course_turnaround", "course_slope", "course_intersection",
@@ -90,11 +91,6 @@ _POSE_KEYS = ("entry", "exit", "signal_poses")                      # (…, 3) �
 
 
 # ---- 引数検査(fail-closed) ------------------------------------------------------------------------
-def _positive(v, name: str, op: str) -> float:
-    v = float(v)
-    if not (np.isfinite(v) and v > 0):
-        raise ValueError("%s: %s must be a positive finite number, got %r" % (op, name, v))
-    return v
 
 
 def _nonneg(v, name: str, op: str) -> float:
