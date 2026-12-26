@@ -539,6 +539,7 @@ def tolerance_monte_carlo(system, table, criteria, compensators=None, trials=100
     reasons = {}
     worst_score = -INF
     worst_trial = None
+    limited = any("max" in s or "min" in s for s in criteria["criteria"].values())
     for j in range(trials):
         try:
             cur = system
@@ -554,13 +555,18 @@ def tolerance_monte_carlo(system, table, criteria, compensators=None, trials=100
             scores = []
             for k, v in vals.items():
                 spec = criteria["criteria"][k]
-                scores.append(v - spec["max"] if "max" in spec else
-                              spec["min"] - v if "min" in spec else
-                              abs(v - nominal[k]))
-            score = max(scores)
+                over = ([v - spec["max"]] if "max" in spec else []) + ([spec["min"] - v] if "min" in spec else [])
+                if not over and limited:           # a criterion without a limit has no vote beside one with a limit
+                    continue
+                if not over:                       # no limits at all: more spot / wavefront error / distortion, less MTF
+                    d = v - nominal[k]
+                    over = [d if k in ("rms_spot", "wavefront_rms") else -d if k == "mtf" else
+                            abs(v) if k == "distortion" else abs(d)]
+                scores.append(max(over))
+            score = float(max(scores))
             if score > worst_score:
-                worst_score = float(score)
-                worst_trial = {"index": j, "score": worst_score, "values": dict(vals),
+                worst_score = score
+                worst_trial = {"index": j, "score": score, "values": dict(vals),
                                "prescription": copy.deepcopy(cur), "draws":
                                {r["id"]: float(drawmap[r["id"]][j]) for r in rows}}
         except (ValueError, FloatingPointError, np.linalg.LinAlgError) as exc:

@@ -14,6 +14,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `lens_file_write` refuses a surface irregularity (`zernike_sag`), for which the file has no line. It was left out without a word.
 - `lens_file_write`: a catalogue glass with an altered index (an index offset from a tolerance run or melt data, or other Sellmeier constants under a catalogue name) was written as the plain catalogue glass. It is now written as a model glass of its n_d and V_d. When neither that model nor the catalogue name is within 1e-4 of the index at every wavelength of the file, writing is refused. A small edit of a model glass is kept too when an existing file is the template. Catalogue glasses give the same text as before.
 - `tolerance_monte_carlo`: `worst` of a criterion was always its largest value, which for the contrast (MTF) is the best one. With limits it is now the value farthest outside them; without limits the largest spot, wavefront error or absolute distortion, the lowest MTF, and the focal length or back focus farthest from nominal. `worst` of a compensator is the longest travel, with its sign. `tolerance_analysis` and the GPU version return the focal length farthest from nominal as `worst`. Yield, mean and percentiles are unchanged. Compare `worst` values of older reports with care.
+- `tolerance_monte_carlo`: `worst_trial` looked at the upper limit only when a criterion had two, so it could show a lens that passes. Both limits count now. A criterion without limits has no say beside one with limits.
 
 ### Defaults that changed since 1.3.4
 
@@ -26,6 +27,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `lens_file_write`, an altered glass that a model glass cannot follow within 1e-4 | written as the catalogue glass | refused |
 | `tolerance_monte_carlo`, `worst` MTF at 20 cycles/mm of a singlet with 2 % radius tolerance (40 trials, limit at least 0.1) | 0.811 (the best) | 0.007 (the worst) |
 | `tolerance_analysis`, `worst` focal length | the longest | the one farthest from nominal |
+| `tolerance_monte_carlo`, focal length of `worst_trial` with limits 99.9 to 105 mm (3 % radius tolerance, 60 trials) | 102.97 mm (passes) | 97.03 mm (fails) |
 
 ## 1.3.4 — 2026-12-26
 
