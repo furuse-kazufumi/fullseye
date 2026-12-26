@@ -522,9 +522,8 @@ def test_seeds_reject_a_non_positive_h():
 def test_split_separates_two_touching_discs():
     """★融合した塊が 2 つに戻ること。**面積の偏りも数字で押さえる**。
 
-    分水嶺は重なりの部分を距離で分けるので、大きいほうが損をして小さい
-    ほうが得をする。実測 1149 / 680(真値 1257 / 613)—— これは算法の
-    定義どおりで、誤差ではない。
+    2 つの円の面積は 1257 / 613、和集合は 1829。分水嶺は 1243 / 586(skimage の watershed と
+    同じ)。2026-12-25 までは番号の大きいラベルが境界を取り続け、1149 / 680 だった。
     """
     m, area_a, area_b = _two_touching_discs()
     lab = B.blob_label(m)
@@ -535,12 +534,11 @@ def test_split_separates_two_touching_discs():
     f = B.blob_features(parts)
     assert f["n"] == 2
     got = np.sort(np.asarray(f["area"]))[::-1]
-    assert got[0] == pytest.approx(1149, abs=30), got
-    assert got[1] == pytest.approx(680, abs=30), got
+    assert got[0] == pytest.approx(1243, abs=5), got
+    assert got[1] == pytest.approx(586, abs=5), got
     # 総面積は保存する(割っただけで画素を捨てていない)
     assert float(got.sum()) == float(m.sum())
-    # 大きい側が損をして小さい側が得をする向き
-    assert got[0] < area_a and got[1] > area_b
+    assert got[0] <= area_a and got[1] <= area_b
 
 
 def test_split_leaves_alone_a_blob_with_no_seed():
@@ -591,7 +589,8 @@ def test_the_per_component_reconstruction_matches_the_global_one():
         img |= (yy - r0) ** 2 + (xx - c0) ** 2 <= rng.integers(4, 9) ** 2
     d = B.blob_distance(img)
     mine = B.blob_seeds(d, 2.0) > 0
-    naive = (d - B._reconstruct_by_dilation(d - 2.0, d)) > 0
+    whole = B._reconstruct_by_dilation(d - 2.0 * (1.0 - 1e-9), d)
+    naive = (d > np.maximum(whole, 0)) & (whole - B._reconstruct_by_dilation(whole - 1e-9, whole) > 0)
     assert np.array_equal(mine, naive), int((mine != naive).sum())
 
 

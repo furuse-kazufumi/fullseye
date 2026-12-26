@@ -182,11 +182,14 @@ def icon(QtGui, QtCore, name, colour=None, px=40):
         p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((7.5, 3.5), (12.5, 3.5), (12, 9), (14.5, 11.5), (5.5, 11.5), (8, 9))])
         p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
         line(10, 11.5, 10, 17)
-    elif name in ("front", "front_off"):                         # the filled sheet lies in front; not: only outlines
-        for c in ((4, 4, 12, 4), (4, 4, 4, 11), (12, 4, 12, 5), (4, 11, 5, 11)):
-            line(*c)
-        p.setBrush(ink if name == "front" else QtCore.Qt.BrushStyle.NoBrush)
-        rect(8, 8, 8.5, 8.5, 1.0)
+    elif name in ("front", "front_off"):                         # up to the top edge; two sheets would look like "copy"
+        line(4, 3.5, 16, 3.5)
+        if name == "front":                                      # on: a broad filled arrow; not: a thin one of lines
+            p.setBrush(ink)
+            p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((10, 6.5), (16, 12), (12.5, 12), (12.5, 16.5), (7.5, 16.5), (7.5, 12), (4, 12))])
+        else:
+            for c in ((10, 7, 10, 16.5), (10, 7, 5.5, 11.5), (10, 7, 14.5, 11.5)):
+                line(*c)
         p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
     elif name == "left":
         line(12.5, 5, 7, 10)

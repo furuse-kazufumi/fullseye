@@ -3028,7 +3028,8 @@ def drawing_svg(drawing):
     W, H = (x1 - x0), (y1 - y0)
     out = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<svg xmlns="http://www.w3.org/2000/svg" width="%smm" height="%smm" viewBox="%s %s %s %s" '
-           'data-scale="%s" data-units="mm">' % (_f(W * s), _f(H * s), _f(x0), _f(-y1), _f(W), _f(H), _f(s)),
+           'data-scale="%s" data-units="%s">' % (_f(W * s), _f(H * s), _f(x0), _f(-y1), _f(W), _f(H), _f(s),
+                                              _esc(str(drawing.get("units", "mm")))),
            "<title>%s</title>" % _esc(str(drawing.get("name", "drawing"))),
            '<rect x="%s" y="%s" width="%s" height="%s" fill="#ffffff"/>' % (_f(x0), _f(-y1), _f(W), _f(H))]
     by_layer = {}

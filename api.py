@@ -1955,7 +1955,21 @@ def _resolve(name: str):
             "CLI: `fullseye has %s` (in a checkout: `py -3.11 imgevolve.py has %s`)"
             % (name, name, name) + _did_you_mean(name)
         )
+    _refuse_other_op(name, op)
     return op
+
+
+def _refuse_other_op(name, op) -> None:
+    """Refuse *name* when it would run *op* here although a typed operator has exactly this name.
+
+    ``measure_pairs`` as a HALCON name is an op that counts pairs; ``op_run("measure_pairs", ...)`` measures widths. A caller who read the
+    description of the second one got 1.0 from ``apply`` instead of 80 pixels. The count keeps its own name, ``m1_measure_pairs``.
+    """
+    if op.name != name and (_shipped_index().get(name) or {}).get("tier") == "ledger":
+        raise UnknownOperatorError(
+            "%r is a typed-ledger operator with its own inputs, not an op for apply or a pipeline: fullseye.op_run(%r, <inputs>); "
+            "fullseye.op_assist(%r) shows its inputs. For %s that apply gave under this name up to 1.3.3, write %r"
+            % (name, name, name, "the number" if op.out_sort == "feature" else "the result", op.name))
 
 
 #: 登録はされているが、その環境に無い optional 依存を要する op が投げる(fail-closed)。本体は backend_safe。
@@ -2177,6 +2191,7 @@ def _coerce_input(v, op):
         return a.astype(np.float64)                  # mask already; only the dtype is off
     if a.dtype.kind in "fiu":
         if _needs_binarise(a):
+            _warn_if_labels_are_lost(a, op.name)
             return (a.astype(np.float64) > 0.5).astype(np.float64)
         if a.dtype.kind in "iu":
             return a.astype(np.float64)              # int/uint {0,1} mask -> float64 (same values)
@@ -2851,6 +2866,30 @@ def _annotate_raw(e, name, v) -> None:
         pass
 
 
+def _warn_if_labels_are_lost(a, name, what="picture"):
+    """Say it when the 0.5 limit of a mask op drops part of a *label* picture (0, 1/26, 2/26, ...).
+
+    Reading such a picture as a mask keeps only the labels above one half: 26 parts were counted as 13. A label picture is told from a
+    grey one by its flat areas: among the neighbours that are at or below the limit, nearly all have the same value.
+    ラベルの絵を 2 値の絵として読むと、値が 0.5 以下のラベルが消える。黙って半分だけ数えないように言う。
+    """
+    a = np.asarray(a)
+    if a.ndim != 2 or a.dtype.kind != "f" or a.size == 0:
+        return
+    left, right = a[:, :-1], a[:, 1:]
+    low = (left > 0) & (right > 0) & (np.minimum(left, right) <= 0.5)
+    pairs = int(np.count_nonzero(low))
+    if pairs == 0 or np.count_nonzero(left[low] == right[low]) < 0.9 * pairs:
+        return
+    levels = np.unique(a[a > 0])
+    lost = int(np.count_nonzero(levels <= 0.5))
+    if levels.size < 2 or levels[-1] > 1.0:
+        return
+    _bs._notice(name, "this looks like a label picture (%d different values above 0). It is read as a mask with the limit 0.5, so the areas "
+                      "with the %d values up to 0.5 are missing from the result. Use the mask from before the labelling, or make one: "
+                      "labels > 0." % (levels.size, lost))
+
+
 def _guard_input(v, op, policy):
     channel_axis = _check_channel_axis(v, op)
     volume_axis = _check_image_volume_axis(v, op)
@@ -2859,6 +2898,8 @@ def _guard_input(v, op, policy):
     range_error = _check_input_range(v, op) if err is None else None
     err = err or range_error or volume_axis or color_axis
     if err is None:
+        if op.in_sort in ("image", "color") and op.name != "abs_image":
+            _bs._warn_if_0_255(op.name, v)
         return
     # 1.3.x: 後から見つかった op は raise でも警告だけ(空・型の誤りは今までどおり拒否)。
     # Ops found later only warn, also under "raise"; an empty or mistyped input is still refused.
@@ -3043,6 +3084,23 @@ def _reject_untyped(v, op_or_sort) -> None:
             % (name, sort, a.dtype))
 
 
+def _plain_layout(v):
+    """The same numbers in a layout that every compiled library takes: native byte order and writeable.
+
+    A big-endian array (FITS, MRC, some TIFF) or a read-only one (``np.load(mmap_mode="r")``, ``np.frombuffer``, ``np.broadcast_to``) was
+    refused by ``sk_lbp``, ``sk_nlm``, ``sk_area_opening`` and others, and the default policy then returned the input as the result.
+    A masked array in which nothing is masked becomes a plain array. Everything else is returned as it is, without a copy.
+    ビッグエンディアン・読み取り専用の配列は、値はそのままで普通の並びに写す。
+    """
+    if not isinstance(v, np.ndarray) or v.dtype.kind not in "biufc":
+        return v
+    if isinstance(v, np.ma.MaskedArray) and not np.ma.is_masked(v):
+        v = np.asarray(v)
+    if not v.dtype.isnative:
+        return v.astype(v.dtype.newbyteorder("="))
+    return v if v.flags.writeable else np.array(v)
+
+
 def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
     """Bring an integer/bool image onto the float64 [0,1] contract, or refuse it.
 
@@ -3055,6 +3113,8 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
     """
     in_sort = op.in_sort if in_sort is None else in_sort
     name = op.name if name is None else name
+    _refuse_masked(v, name)
+    v = _plain_layout(v)
     if in_sort not in _DTYPE_CONTRACT_SORTS:
         return v
     a = v if isinstance(v, np.ndarray) else None
@@ -3685,6 +3745,7 @@ def _check_template(template, name, policy, allow_nonfinite=False):
     if op is None:
         return template
     t = _unwrap_image(template)
+    _refuse_masked(t, "%s (template)" % name)
     if not allow_nonfinite:
         _refuse_nonfinite(t, "%s (template)" % name)
     t = np.asarray(t)
@@ -3831,6 +3892,11 @@ def _refuse_nonfinite(image, name):
     もっともらしい答え**を返していた(NaN 282・+inf 392)。受け入れでも拒否でもない第 3 の
     状態なので、生の実装は触らず入口で止める。知った上で渡すなら ``allow_nonfinite=True``。
     """
+    # numpy's min() and max() leave masked entries out, but the ops compute with the data under the mask
+    if isinstance(image, (list, tuple)):
+        image = [np.asarray(x) if isinstance(x, np.ma.MaskedArray) else x for x in image]
+    elif isinstance(image, np.ma.MaskedArray):
+        image = np.asarray(image)
     hit = _nonfinite_leaf(image)
     if hit is None:
         return
@@ -3839,6 +3905,20 @@ def _refuse_nonfinite(image, name):
         "np.isfinite), or pass allow_nonfinite=True to hand the array to the op unchanged -- its "
         "answer is then whatever the implementation does with NaN (docs/NAN_INPUT_AUDIT.md)"
         % (name, hit))
+
+
+def _refuse_masked(image, name):
+    """Refuse a ``numpy.ma.MaskedArray`` with masked entries under every ``on_error``; an empty mask is no obstacle.
+
+    No op knows about masks: the data under the mask went into the result without a word.
+    マスクを読む op は無く、隠したはずの値がそのまま計算に入っていた。黙って使わず入口で断る。
+    """
+    for x in image if isinstance(image, (list, tuple)) else (image,):
+        if isinstance(x, np.ma.MaskedArray) and np.ma.is_masked(x):
+            raise _FsValueError(
+                "%s: the input is a masked array with %d of %d entries masked. The operators do not know masks and would use the hidden "
+                "values. Pass x.filled(value) with a value of your choice, or np.asarray(x) to use the hidden values"
+                % (name, int(np.ma.count_masked(x)), x.size))
 
 
 class _NaryInput(NamedTuple):
@@ -3856,6 +3936,8 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
         #   n 項だけが剥がさず「got a scalar Image」の TypeError だった。入力ごとに同じ剥がし方
         #   (非有限の検査より前 —— Image の中身も検査する)。
         image = [_unwrap_image(x) for x in image]
+    if nop is not None or find_op(name) is not None:
+        _refuse_masked(image, name)
     if not allow_nonfinite and (nop is not None or find_op(name) is not None):
         _refuse_nonfinite(image, name)          # a known op only: an unknown name keeps its own error below
     if nop is not None:                                  # n-ary tier: needs a LIST of inputs
@@ -4094,9 +4176,8 @@ def _check_chain_sorts(ops_, where: str = "run_pipeline", stage_offset=0) -> Non
         if cur is not None and not _engine._compatible(cur, op.in_sort):
             raise ValueError(
                 "%s: type mismatch at stage %d (%s): it takes %r but stage %d (%s) outputs %r "
-                "-- the chain was refused before any stage ran; insert an op that converts "
-                "%s -> %s between them" % (where, i, op.name, op.in_sort, i - 1, prev, cur,
-                                            cur, op.in_sort))
+                "-- the chain was refused before any stage ran; %s"
+                % (where, i, op.name, op.in_sort, i - 1, prev, cur, _engine._chain_remedy(cur, op.in_sort, op.name)))
         cur = _engine._thread_sort(cur, op)
         prev = op.name
 
@@ -4129,6 +4210,7 @@ def _prepare_pipeline(image, stages, a, b, policy, stage_offset=0):
             raise type(exc)("stage %d (%r): %s" % (stage, name, exc)) from exc
         checked.append((name, sa, sb))
     if ops_:
+        _refuse_masked(image, ops_[0].name)
         try:
             _refuse_nonfinite(image, ops_[0].name)   # the entry value, once (stage outputs are sanitised by the guard)
         except Exception:
@@ -4145,6 +4227,7 @@ def _pipeline_entry(v, op, coerce, policy):
 
     :func:`_pipeline_steps` の ``entry=True`` と ``FullseyeEngine.run_cached`` が共有する 1 本 ——
     run_cached はキャッシュに当たっても毎回ここを通す(2026-11-05 敵対的検証 C6)。"""
+    _refuse_masked(v, op.name)
     _reject_untyped(v, op)
     v = _coerce_input(v, op) if coerce else v
     v = _contract_dtype(v, op, policy)

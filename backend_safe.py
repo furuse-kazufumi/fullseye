@@ -289,6 +289,41 @@ def _notice(name, text) -> None:
         warnings.warn("fullseye: %r: %s" % (key, text), FullseyeFallbackWarning, stacklevel=3)
 
 
+def _picture_0_1(img):
+    """An 8-bit or 16-bit picture on the scale 0..1 (float64); any other array as it is.
+
+    For functions that draw on a picture: a camera picture of 0..255 was clipped to white. A picture of zeros and ones is a mask and
+    keeps its values.
+    """
+    a = np.asarray(img)
+    if a.dtype in (np.uint8, np.uint16) and a.size and int(a.max()) > 1:
+        return a.astype(np.float64) / float(np.iinfo(a.dtype).max)
+    return img
+
+
+def _warn_if_0_255(name, a) -> None:
+    """Warn once per *name* when a picture is clearly not on the 0..1 scale; the values stay as they are.
+
+    A picture of 0..255 is computed without an error, but every fixed limit (a threshold, a clip to white) then means something else.
+    A sample of about 4,000 values decides whether to look closer, so the check costs microseconds on a good picture. Not meant: values
+    a little above 1, negative values, and maps such as a depth in millimetres with fractions up to 64.
+    0..255 の絵は止まらずに計算されるが、固定のしきい値や白の上限の意味が変わる。直し方を 1 回だけ言い、値は変えない。
+    """
+    a = np.asarray(a)
+    if a.dtype.kind not in "fiu" or a.size == 0 or not _WARN_ONCE or str(name) in _NOTICED:
+        return
+    sample = a.reshape(-1)[::max(1, a.size // 4096)]
+    if not float(sample.max()) > 2.0:                       # also False for NaN, which other checks report
+        return
+    low, top = float(a.min()), float(a.max())
+    whole = bool(np.all(sample == np.floor(sample)))
+    if low < 0.0 or not (top <= 255.5 and (whole or top > 64.0) or whole and top <= 65535.0):
+        return
+    full = 255 if top <= 255.5 else 65535
+    _notice(name, "the values of this picture go up to %g, but Fullseye expects 0 to 1, so the result is probably not what you want. "
+                  "If these are grey or colour values, divide by %d first: image / %d.0. Nothing was rescaled." % (top, full, full))
+
+
 def _is_dtype_conversion(error) -> bool:
     """True for the ledger text of a lossless-by-contract input dtype conversion (``api._contract_dtype``).
 
@@ -410,6 +445,23 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
     w.__fullseye_guarded__ = True
     return w
 
+
+
+def _at_least_3(fn, v, closing=False):
+    """Run the opening (or closing) *fn* on *v*; a side of 1 or 2 is filled up to 3 pixels and cut off again.
+
+    The max-tree operators of scikit-image (area and diameter opening / closing) fail on a side below 3 ("invalid entry in coordinates
+    array", "index 201 is out of bounds"). The added pixels are darker than the whole picture (brighter for a closing), so they belong to
+    none of its components. A picture that is too small as a whole becomes 0 (1 for a closing), as scikit-image does it for larger sides.
+    Other pictures go to *fn* as they are.
+    """
+    v = np.asarray(v)
+    if v.ndim != 2 or v.size == 0 or min(v.shape) >= 3:
+        return fn(v)
+    h, w = v.shape
+    low, high = v.min(), v.max()
+    out = fn(np.pad(v, ((0, max(0, 3 - h)), (0, max(0, 3 - w))), constant_values=high + 1 if closing else low - 1))[:h, :w]
+    return np.where(out > high, 1.0, out) if closing else np.where(out < low, 0.0, out)
 
 
 def require_finite(x, what):

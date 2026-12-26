@@ -1699,6 +1699,11 @@ EXAMPLES = [
      "summary": "from_xld で (row,col) 点列を取り、invariants の回転/拡大/移動/始点不変を 1e-9 で確かめ、"
                 "add_frame_corners + 2 種のワープで恒等・平行移動・1 点の着地・面積比 1.25^2 を検算する。"
                 "(row,col) のまま渡す座標順の事故が例外なく黙って外れることも示す。"},
+    {"id": "shape_recognition_redraw", "task": "shape_descriptors", "data": "synthetic",
+     "name": "画像から形と関係を読み、その表だけから同じ図・注記・図面(SVG/DXF)を作る",
+     "summary": "1 枚の帯板(穴 5・長穴 2)から detect_shapes で寸法を 0.01 mm、ピッチを 0.005 mm 以内で戻し、"
+                "shapes_image で描き直して元の画像と引き算し、shapes_text・annotate_shapes・shapes_drawing へ"
+                "同じ表を渡す。注記の重なり 0 と、DXF から読み戻した穴の位置まで検算する。"},
     {"id": "blob_split_tour", "task": "blob_analysis", "data": "synthetic",
      "name": "融合した 2 円板を距離変換 → h-maxima の種 → 分水嶺で割る(閉形式で検算)",
      "summary": "blob_distance の中心値=半径、blob_seeds の種を h-maxima 閉形式と画素単位で照合、"

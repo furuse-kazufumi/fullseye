@@ -5,7 +5,39 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.3.5 — unreleased
+## Unreleased (1.3.5)
+
+### Defaults that changed since 1.3.4
+
+| call | 1.3.4 | now |
+|---|---|---|
+| `tb_mat_cond`, `mathops.mat_cond` on a singular matrix whose smallest singular value is only rounding | a finite number, from 1e18 to 1e275 | `inf` |
+| the same on a regular matrix with a condition number above about 1.1e15 | the number | `inf` |
+| `sp_local_max_sub_pix`, `sp_local_min_sub_pix`, `sp_saddle_points_sub_pix`, `sp_critical_points_sub_pix` | positions depend on the CPU in the last bits | one answer; on images with flat steps points can move or appear |
+| `sp_plateaus` / `sp_lowlands_center` on images above 200,000 pixels, such as a photograph of 512 x 512: number of points | 0 / 0 | 3812 / 1 |
+| `lens_file_read`: a .zmx file of a 50.0 mm triplet that was cut off after `SURF 4` | a lens of 198.9 mm | refused |
+| `apply`, `run_pipeline`: a masked array with masked entries (mean grey value of valid pixels 0.2) | the mask was ignored (0.55) | refused |
+| `read_volume`: a .nii or .nii.gz file that was cut off | the missing part filled with 0 | refused |
+| `read_raster`, `read_wav`, `read_audio`, `read_mesh` (ASCII STL), `read_las`: a file that was cut off | read in part, for some files | refused |
+| `read_image` with OpenCV: a colour TIFF of 16 or 32 bits that stores its channels one after another | other values with every read | the values of the file |
+| `read_image` without OpenCV, 16-bit grey file with values up to 4000: largest value | 1.0 (93 % white) | 0.0610 |
+| `annotate_scale_bar`, `arrow`, `overlay_mask` and other drawing functions on a `uint8` picture of 128 | 1.0 (white) | 0.502 |
+| the same on a `uint16` picture of 32767 | 1.0 (white) | 0.500 |
+| `apply(image, "measure_pairs")`, `apply(image, "measure_pos")`, also in pipelines | the result of `m1_measure_pairs` / `m1_measure_pos` | refused |
+| `blob_seeds`, `h=3`, a side peak 1 above its saddle: seeds | 2 | 1 |
+| `blob_seeds`, `h=2`, 100 random pairs of touching discs: pairs with a wrong number of seeds | 40 | 0 |
+| `blob_split`, two equal discs of radius 28 at a distance of 52: areas | 2284 / 2569 | 2437 / 2416 |
+| `lines_gauss` with `b >= 0.75`: largest distance of a point from a straight line 2 to 5 pixels wide | 6.0 px (bright line), 4.0 px (dark line) | 0.13 px |
+| the same, bright line 80.8 px long and 2 px wide: number of lines, total length | 2, 183.1 px | 1, 80.8 px |
+| `shaded_relief`, `colorize_height` with the default light from the north-west: mean brightness of steep north-west slopes of a terrain model | 0.38 | 0.92 |
+| `fit_circle3`, `fit_sphere3`, circles of `apply_metrology_model`: arc of 91 degrees, true diameter 325.20 | 324.28 | 325.20 |
+| the same on half circles with 20 % outliers, true diameter 200: mean error of the diameter | 3.0 | 5.0 |
+| the same: time for 60 points / 100,000 points | 0.15 ms / 12 to 17 ms | 0.3 to 0.8 ms / 65 to 80 ms |
+| `pod_hitmiss_fit`, ten inspectors of NASA/TM-20220013822: mean `a90_95_lr` (published 0.212) | 0.202 | 0.211 |
+| `cooc_feature_matrix`: energy | 0.199 (the square root) | 0.040 |
+| `read_image` and the command line without OpenCV: grey TIFF of unsigned 32 or signed 16 bits, largest error (white = 1) | 1.0 | 0 |
+| the command line without OpenCV: grey float TIFF with values from 0 to 1 | black or white only | the values of the file |
+| the command line with OpenCV: grey TIFF of signed 16 bits | -1 to 1 | 0 to 1, as `read_image` |
 
 ### Windows for more than pictures
 
@@ -26,7 +58,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
 - The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
 
-### 変わった既定 / changed defaults
+### Defaults of the windows that changed since 1.3.4
 
 - `apply` and `pipeline` with `--show`: a number at the end also opens a window of its own.
 - `show` refuses an option that the kind does not have (it was ignored).
@@ -34,6 +66,109 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - A `.json` file that holds a drawing opens as a diagram and not as a table.
 - `fullseye.show(3.02)` shows the number (it was a `TypeError`).
 - MCP: `what` of `fullseye_windows` is free text; the minimal profile no longer lists `zoom` and `view` of `fullseye_show`.
+
+### Shapes of one picture: recognise, redraw, annotate and draw
+
+- New ops `detect_shapes` and `shapes_relations` (module `shapefeat`). `detect_shapes(image)` finds circles, ellipses,
+  rectangles with or without rounded corners, slots, polygons and open paths, and returns one table with their sizes
+  in pixels, or in millimetres when the scale is given. The table also holds the relations, such as equal diameters,
+  pitches and bolt circles. `shapes_relations` works the relations out again after the table is edited.
+- New ops `shapes_image`, `shapes_text`, `annotate_shapes`, `annotate_shapes_layout` and `shapes_drawing` (module
+  `shapedraw`) work from that table alone. They redraw the picture, describe it in text, write names and sizes on the
+  picture, and make a dimensioned drawing for `drawing_svg` and `drawing_dxf`.
+- Example: `examples/shape_recognition_redraw.py`.
+
+### `sp_local_max_sub_pix`, `sp_local_min_sub_pix`, `sp_saddle_points_sub_pix`, `sp_critical_points_sub_pix`: the same points on every CPU
+
+- The 3x3 quadratic fit used `np.linalg.pinv`, whose rounding depends on the LAPACK build, and applied it as a
+  matrix product, which BLAS sums in an order of its own. It now uses the exact matrix of 36ths that `pinv`
+  approximates, sums the integer weights times the samples in a fixed order and divides by 36 at the end.
+- Sub-pixel positions can change in the last bits. On images with flat steps, where the old rounding broke ties,
+  points can move or appear. `tools/subpix_36_diff.py` prints the before/after table.
+
+### `tb_mat_cond` (`mathops.mat_cond`): `inf` for every singular matrix, not only the exactly singular ones
+
+- A smallest singular value at most `4 * eps` times the largest now counts as zero. Before, a rank-deficient
+  matrix got a rounding-sized one, and the finite answer (from 1e18 to 1e275 here) changed with the LAPACK build;
+  a constant 0.3 matrix gave `inf` and a constant 1/3 matrix 2.8e275.
+- A regular matrix with a condition number above about 1.1e15 (`1 / (4 * eps)`) now gives `inf` too. For example
+  `diag(1, 1e-16)` is regular with condition number 1e16; 1.3.4 returned 1e16, now it is `inf`.
+- Matrices with a condition number below that give the same answer as in 1.3.4, also
+  when they are large (the `max(m, n) * eps` rule of `numpy.linalg.matrix_rank` would cut a 512 x 512 matrix at
+  8.9e12). `tools/mat_cond_rank_diff.py` prints the before/after table.
+
+### Faults that an AI met as a new user
+
+- 16-bit grey pictures are read correctly without OpenCV, as in a plain `pip install fullseye`. `read_image`, the MCP loader
+  and the reader of bytes clipped them to white; they now divide by 65535, as with OpenCV.
+- Functions that draw on a picture (`annotate_scale_bar`, `arrow`, `overlay_mask`, `compare_frame`, `draw_line` and the others)
+  take `uint8` and `uint16` pictures on their full scale. They clipped them to white. Masks of zeros and ones and float
+  pictures are drawn as before.
+- `blob_seeds` gives a seed only to a peak that stands `h` above its saddle, and `blob_split` no longer favours the higher
+  label number. Both now agree with the definitions and with scikit-image. Counts and areas of touching objects change.
+- `apply`, pipelines and the command line refuse the names `measure_pairs` and `measure_pos`. These are operators for `op_run`;
+  under their HALCON name another operator ran. Its own names, `m1_measure_pairs` and `m1_measure_pos`, work as before.
+- New warnings, once per operator, without a change of a result: a float picture of 0..255 (divide by 255), and a label
+  picture that is read as a mask and loses the labels up to 0.5.
+- The search (`search_ops`, MCP, Studio) understands everyday requests in English and Japanese in any word form, and finds
+  public functions such as `inspect_batch` by name. The MCP help tool answers for every operator; in the installed package it
+  failed for 888 of 3,854. `fullseye has` lists the typed operator of a name too.
+- Refused inputs and chains end the command line in one line instead of a traceback. The unit of a parameter such as
+  `mm_per_px` is shown as mm/px. The texts of `separate_touching` (volumes only) and `get_region_thickness` (1 px too large for
+  an odd width) say so.
+
+### `lines_gauss`, centre-line mode (`b >= 0.75`): the points lie on the line
+
+- Points at the ends of a line could lie several pixels beside it, and a bright line came back as the two flanks next
+  to it. Dark and bright lines are now both traced along their centre. Points without a line centre and pieces of fewer
+  than 5 points are left out, so pictures with much texture give fewer and shorter lines.
+- The strength threshold `a` is shared by dark and bright lines, relative to the strongest of either kind.
+- The default mode (`b = 0.5`) gives the same answer as before.
+
+### Four corrections found with measured data
+
+- `shaded_relief`, `colorize_height`: the light came from the wrong side. With the default azimuth 315
+  (north-west) the south-east slopes were lit and a hill looked like a hole. On a real terrain model
+  the steep north-west slopes go from a mean brightness of 0.38 to 0.92, and the result equals
+  `dem_hillshade(method="central")` to 2e-15. Every picture that is not flat changes.
+- `fit_circle3`, `fit_sphere3` and the circle of `apply_metrology_model`: the radius came out too small on
+  a short, noisy arc or cap. The algebraic (Kåsa) result now only starts a geometric least-squares fit.
+  On the 90 NIST circle and sphere sets the largest diameter error goes from 1.02 mm to 4e-8 mm (an arc of
+  91 degrees, diameter 325.20: 324.28 before). Full circles hardly change. With outliers the fit is not
+  robust, before or after; on half circles with 20 % outliers the mean diameter error (true diameter 200)
+  grows from 3.0 to 5.0: use a RANSAC fit there. On an arc of 10 degrees the radius can now come out far
+  too large, where it used to come out far too small. A fit of 60 points takes 0.3 to 0.8 ms instead of
+  0.15 ms, 100,000 points 65 to 80 ms instead of 12 to 17.
+- `pod_hitmiss_fit`: the likelihood-ratio bound `a90_95_lr` was too small on small samples. It now uses the
+  critical value chi2_1(level) (3.841 at 95 %) instead of chi2_1(2 level - 1) (2.706). In simulations it is at
+  or above the true a90 in 95.6 % of the data sets with 60 flaws (92.1 % before) and 96.9 % with 300 (94.6 %).
+  The ten inspectors of NASA/TM-20220013822 give a mean of 0.211 (0.202 before; published 0.212). The Wald
+  bound `a90_95` (0.193 there) and the signal-response fits (`pod_from_ahat`) do not change.
+- `cooc_feature_matrix` returned the square root of the energy. It now returns the angular second moment (the
+  sum of squares), as its description says and as HALCON defines Energy: 0.199 becomes 0.040. Every value but
+  0 and 1 is squared, so set thresholds again; the square root of the new value is the old one.
+
+### New warnings, results unchanged
+
+- `camera_calibration` warns when the points show lens distortion, which its closed form ignores, and
+  returns the size of the smooth misfit as `systematic_residual_px`. On Zhang's published data it is 1.05 px
+  (fx 872 against the published 832.5). No warning on 2,565 simulated sets without distortion.
+- `icp_point2plane` without `trim` warns when more than 5 % of the source points end far from the destination,
+  and suggests a `trim`. It warns on all four pairs of the Stanford bunny scans tried (11.55 degrees off for
+  the worst, 0.35 with the suggested value) and on none of 45 pairs that overlap fully.
+
+### Fixed
+
+- `prepare_vol_probe` with `spline_orders` keeps a copy of the volume. Before, a later write to the array
+  changed the linear probes but not the cubic ones. The copy costs the memory of one volume.
+
+### Image windows on Windows 11: pin and "always in front" stand in the title bar
+
+- The two switches stand left of minimize, with ON or OFF beside the drawing. The buttons of Windows, its title and its behaviour stay.
+  The tools of the picture stay in the thin row. Where the title bar cannot take them (narrow window, Windows 10, high contrast, Linux,
+  macOS) they stand at the right end of that row as in 1.3.4.
+- "Always in front" has a new drawing, an arrow up to a line, in the title bar and in the row. The two sheets of 1.3.4 looked like "copy".
+- Changed default: the title bar of an image window has the dark colour of the row below it, also when Windows is set to light.
 
 ## 1.3.4 — 2026-12-26
 

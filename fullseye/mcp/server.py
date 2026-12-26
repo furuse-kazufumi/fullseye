@@ -1429,11 +1429,34 @@ def _everyday_first(r: dict) -> None:
 
 def _help_text(h: dict) -> str:
     if not h["found"]:
-        return "%s: %s。近い名前: %s" % (h["name"], h["reason"], h["nearest"])
+        if h.get("variants"):                      # the name exists, only the type is open: name the types
+            return "%s: %s。版: %s" % (h["name"], h["reason"], ", ".join(
+                "%s → %s" % (v["in_sort"], v["out_sort"]) for v in h["variants"]))
+        return "%s: %s。近い名前: %s" % (h["name"], h["reason"], h.get("nearest") or [])
     head = "# %s  [%s]  %s → %s\n(本文 %d 文字、%s、出典 %s。図 %d 枚は resource_link)\n\n" % (
         h["name"], "+".join(h["sources"]), h["in_sort"], h["out_sort"],
         h["body_chars"], h["body_format"] or "本文なし", h["body_source"] or "-", len(h["figures"]))
     return head + (h["body"] or "(この op にはノートも Studio ヘルプも無い)")
+
+
+def _help_of_every_variant(h: dict, cat, max_structured_bytes) -> dict:
+    """One name, several typed operators (``fill_holes``: region or depth): the help of each of them.
+
+    The tool takes only a name, so a refusal would leave the caller without a next step."""
+    pages = [cat.help(h["name"], in_sort=v["in_sort"], out_sort=v["out_sort"]) for v in h["variants"]]
+    pages = [p for p in pages if p["found"]]
+    if not pages:
+        return _tool_error(_help_text(h))
+    texts, seen = [], set()
+    for page in pages:
+        same = page["body_source"] is not None and page["body_source"] in seen
+        texts.append(_help_text(dict(page, body="(本文は上と同じ / same text as above)") if same else page))
+        seen.add(page["body_source"])
+    figures = {f["path"]: f for page in pages for f in page["figures"]}
+    structured = {"found": True, "name": h["name"],
+                  "variants": [{k: v for k, v in page.items() if k != "body"} for page in pages]}
+    return tool_result("%s: 型の違う op が %d 個ある。全部を示す。\n\n" % (h["name"], len(pages)) + "\n\n".join(texts), structured,
+                       links=[_figure_link(f) for f in figures.values()], max_structured_bytes=max_structured_bytes)
 
 
 def _public_source(source: str) -> str:
@@ -5671,6 +5694,15 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                 else _tool_error(text, r))
     if name == "fullseye_op_help":
         h = cat.help(a["name"])
+        if not h["found"] and h.get("variants"):
+            return _help_of_every_variant(h, cat, max_structured_bytes)
+        if not h.get("body"):
+            from fullseye import taskwords
+            function = taskwords.function_row(a["name"], "en", "mcp") if not h.get("in_sort") else None
+            if function is not None:                       # exists, but is no operator: say how it is called, not an empty page
+                return tool_result("%s is a Python function, not an operator. %s\n%s" % (a["name"], function["summary"], function["next_call"]),
+                                   {"found": True, "name": a["name"], "kind": "function", "summary": function["summary"],
+                                    "next_call": function["next_call"]}, max_structured_bytes=max_structured_bytes)
         if not h["found"]:
             return _tool_error(_help_text(h))
         links = [_figure_link(f) for f in h["figures"]]

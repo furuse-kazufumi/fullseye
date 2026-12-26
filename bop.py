@@ -431,6 +431,9 @@ def read_bop_results_csv(path) -> list[BOPPoseEstimate]:
             raise ValueError(f"BOP CSV header must be {','.join(_CSV_FIELDS)}")
         rows = []
         for line, row in enumerate(reader, 2):
+            absent = [name for name in _CSV_FIELDS if row[name] is None]
+            if absent:
+                raise ValueError(f"read_bop_results_csv: {source} line {line} has no value for {', '.join(absent)}; the row is cut off")
             try:
                 rows.append(BOPPoseEstimate(
                     scene_id=int(row["scene_id"]),
@@ -442,7 +445,7 @@ def read_bop_results_csv(path) -> list[BOPPoseEstimate]:
                     time=float(row["time"]),
                 ))
             except (TypeError, ValueError) as exc:
-                raise ValueError(f"invalid BOP CSV line {line}: {exc}") from exc
+                raise ValueError(f"read_bop_results_csv: invalid BOP CSV line {line} in {source}: {exc}") from exc
     # Reuse the writer's cross-row timing invariant without touching disk.
     times = {}
     for row in rows:

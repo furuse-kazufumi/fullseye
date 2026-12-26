@@ -558,7 +558,9 @@ class Catalog:
                     if (in_sort is None or v.in_sort == in_sort)
                     and (out_sort is None or v.out_sort == out_sort)]
         if in_sort is None and out_sort is None and len(selected) > 1:
-            noted = [v for v in selected if v.note_paths]
+            # note_refs も見る: wheel にはノート本文(note_paths)が無く、checkout では選べる版が wheel では選べなかった。
+            # A wheel ships note_refs only, so reading them makes both layouts pick the same variant.
+            noted = [v for v in selected if v.note_paths or v.note_refs]
             if len(noted) == 1:
                 selected = noted
         if len(selected) != 1:

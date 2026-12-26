@@ -102,8 +102,16 @@ class PreparedVolProbe:
 
 
 def prepare_vol_probe(vol, spline_orders=()):
-    """Validate a volume once and prepare coefficients reused by line probes."""
-    v = _require_volume(vol, "vol").view()
+    """Validate a volume once and prepare coefficients reused by line probes.
+
+    With *spline_orders*, the prepared volume is a snapshot that does not follow later writes to *vol*: a float64
+    contiguous input used to be kept by reference while the coefficients were computed once, so after the caller
+    changed the array the linear probes read the new values and the spline probes the old (R080 VOLPROBE-STALE).
+    Without spline orders nothing is cached, and the volume is still shared with *vol* (no copy)."""
+    v = _require_volume(vol, "vol")
+    if spline_orders and not isinstance(vol, PreparedVolProbe) and np.shares_memory(v, np.asarray(vol)):
+        v = v.copy()
+    v = v.view()
     v.flags.writeable = False
     orders = tuple(_exact_int(o, "spline_order") for o in spline_orders)
     if any(o < 2 or o > 5 for o in orders):

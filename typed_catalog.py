@@ -467,6 +467,9 @@ OP_PARAM_HINTS = {
     ("annotate_inset_layout", "src_rect"): lambda rng: (2, 2, 6, 6),
     ("annotate_inset_layout", "margin"): lambda rng: 2,
     ("annotate_text_path", "path"): lambda rng: [(7.0, 25.0), (27.0, 7.0)],
+    # 2026-12-24: 形の表(shapetable)の注記。32x32 の画像には文字の置き場が無いので余白を足す
+    ("annotate_shapes", "margin"): lambda rng: 60, ("annotate_shapes", "font_size"): lambda rng: 9,
+    ("annotate_shapes_layout", "margin"): lambda rng: 60,
     ("annotate_text_path", "font_size"): lambda rng: 5,
     ("annotate_text_path_layout", "path"): lambda rng: [(7.0, 25.0), (27.0, 7.0)],
     ("annotate_text_path_layout", "font_size"): lambda rng: 5,

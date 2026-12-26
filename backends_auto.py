@@ -1554,39 +1554,63 @@ def _link_chains(mask, min_len=3):
     return chains
 
 
-def _steger_refine(pts, x, sigma):
-    """線の中心線の点を、Steger(1998)の式でサブピクセルの線の中心へ寄せる。
+def _steger_refine(pts, derivatives, sign, reach):
+    """線の点を、Steger(1998)の式でサブピクセルの線の中心へ動かす。``(点, 中心があったか)`` を返す。
 
-    ガウス微分のヘッセ行列の |固有値| 最大の固有ベクトル n(線に直交)に沿って、輝度の 2 次近似が
-    極値を取る位置 ``t = -(n·∇g) / (nᵀ H n)`` へ動かす(HALCON ``lines_gauss`` の中心線と同じ考え方)。
-    ``|t| > 1.5`` の点(極値が隣の画素より外)は画素中心のまま残す(Steger は自分の画素の外 ``|t| > 0.5`` を
-    捨てるが、細線化の画素は中心から 1 画素ずれることがあるので 1.5 まで寄せ、点は減らさない)。
-    ``pts`` は整数画素の (行, 列)。
+    ガウス微分のヘッセ行列の |固有値| 最大の固有ベクトル n(線に直交)に沿って、輝度の 2 次近似が極値を取る位置
+    ``t = -(n·∇g) / (nᵀ H n)`` へ、1 画素ずつ、動かなくなるまで進める(HALCON ``lines_gauss`` の中心線と同じ考え方)。
+    中心が無いのは、``reach`` 画素以内で止まらない点と、曲率の符号が *sign*(暗い線 +1、明るい線 -1)と違う点:
+    細線化が帯の角へ伸ばした枝や、明るい線の両脇に出る偽の「暗い線」がこれに当たる。
+    ``derivatives`` = (gr, gc, hrr, hcc, hrc)。
     """
-    pts = np.asarray(pts, np.float64)
-    if pts.size == 0:
-        return pts
-    gr = ndimage.gaussian_filter(x, sigma, order=(1, 0))
-    gc = ndimage.gaussian_filter(x, sigma, order=(0, 1))
-    hrr = ndimage.gaussian_filter(x, sigma, order=(2, 0))
-    hcc = ndimage.gaussian_filter(x, sigma, order=(0, 2))
-    hrc = ndimage.gaussian_filter(x, sigma, order=(1, 1))
-    ri = np.clip(pts[:, 0].astype(int), 0, x.shape[0] - 1)
-    ci = np.clip(pts[:, 1].astype(int), 0, x.shape[1] - 1)
-    a, c, b = hrr[ri, ci], hcc[ri, ci], hrc[ri, ci]
-    # 2x2 対称行列 [[a, b], [b, c]] の固有値 m ± d。角 0.5·atan2(2b, a - c)(行軸から)は m + d の方向。
-    ang = 0.5 * np.arctan2(2.0 * b, a - c)
-    m = 0.5 * (a + c)
-    d = np.hypot(0.5 * (a - c), b)
-    ang = np.where(np.abs(m - d) > np.abs(m + d), ang + np.pi / 2.0, ang)
-    nr, nc = np.cos(ang), np.sin(ang)
-    den = a * nr * nr + 2.0 * b * nr * nc + c * nc * nc
-    num = gr[ri, ci] * nr + gc[ri, ci] * nc
-    ok = np.abs(den) > 1e-12
-    t = np.zeros_like(num)
-    t[ok] = -num[ok] / den[ok]
-    t = np.where(np.isfinite(t) & (np.abs(t) <= 1.5), t, 0.0)
-    return np.stack([pts[:, 0] + t * nr, pts[:, 1] + t * nc], 1)
+    start = np.asarray(pts, np.float64)
+    q = start.copy()
+    settled = np.zeros(len(q), bool)
+    lam = np.zeros(len(q))
+    for _ in range(12):
+        gr, gc, a, c, b = (ndimage.map_coordinates(f, q.T, order=1, mode="nearest") for f in derivatives)
+        # 2x2 対称行列 [[a, b], [b, c]] の固有値 m ± d。角 0.5·atan2(2b, a - c)(行軸から)は m + d の方向。
+        ang = 0.5 * np.arctan2(2.0 * b, a - c)
+        m = 0.5 * (a + c)
+        d = np.hypot(0.5 * (a - c), b)
+        minus = np.abs(m - d) > np.abs(m + d)
+        ang = np.where(minus, ang + np.pi / 2.0, ang)
+        lam = np.where(minus, m - d, m + d)
+        n = np.stack([np.cos(ang), np.sin(ang)], 1)
+        curved = np.abs(lam) > 1e-9
+        t = np.where(curved, -(gr * n[:, 0] + gc * n[:, 1]) / np.where(curved, lam, 1.0), np.inf)
+        settled = np.abs(t) < 0.05
+        q = q + np.clip(t, -1.0, 1.0)[:, None] * n
+    return q, settled & (lam * sign > 0) & (np.hypot(*(q - start).T) <= reach)
+
+
+def _centre_lines(x, a):
+    """暗い線と明るい線の中心線(``lines_gauss`` の ``b >= 0.75``)。1 本 = 線に沿って並んだ (行, 列) の配列。
+
+    極性ごとに Frangi の帯を細線化して繋ぎ、帯の幅に合わせた σ(半幅 / √3、最小 1.5 px)で線の中心へ寄せ、
+    中心のある点が 5 個以上続く所だけを返す。しきい値は 2 つの極性に共通(強い方の最大値に対する割合)。
+    """
+    ridges = [skfilters.frangi(x, sigmas=range(1, 4), black_ridges=dark) for dark in (True, False)]
+    top = max(float(np.max(r)) for r in ridges)
+    if not top > 1e-8:                                   # _norm と同じ床: 平らな絵の丸めを線にしない
+        return []
+    derivatives = {}
+    out = []
+    for ridge, sign in zip(ridges, (1.0, -1.0)):
+        band = ridge / top > 0.1 + 0.4 * a
+        half = ndimage.distance_transform_edt(band)
+        for chain in _link_chains(_skeletonize(band)):
+            i = chain.astype(int)
+            w = float(np.median(half[i[:, 0], i[:, 1]]))
+            sigma = max(1.5, float(np.ceil(4.0 * w / np.sqrt(3.0))) / 4.0)
+            if sigma not in derivatives:
+                derivatives[sigma] = [ndimage.gaussian_filter(x, sigma, order=o)
+                                      for o in ((1, 0), (0, 1), (2, 0), (0, 2), (1, 1))]
+            pts, ok = _steger_refine(chain, derivatives[sigma], sign, w + 1.0)
+            for run in np.split(np.arange(len(pts)), np.flatnonzero(np.diff(ok.astype(int))) + 1):
+                if ok[run[0]] and len(run) >= 5:
+                    out.append(pts[run])
+    return out
 
 
 def _sh_xld(p):
@@ -1636,16 +1660,12 @@ def _sh_xld(p):
         if kind == "lines_gauss":
             _require_dep(_HAS_SK, "skimage", "ridge filter = skimage.filters.frangi")
             x = np.asarray(v, np.float64)
+            if b >= 0.75:
+                # ★2026-11-03 追加(既定 b = 0.5 は 1 ビットも変わらない): **中心線**モード。length_xld がそのまま線の長さになる。
+                # ★2026-12-27: 端の点が線から最大 6 px 外れ、明るい線は両脇の 2 本に出ていた。極性ごとに中心を求める。
+                return {"shape": x.shape, "cs": _centre_lines(x, a)}
             r = _norm(skfilters.frangi(x, sigmas=range(1, 4)))
             band = r > (0.1 + 0.4 * a)
-            if b >= 0.75:
-                # ★2026-11-03 追加(既定 b = 0.5 は 1 ビットも変わらない): **中心線**モード。
-                #   帯を細線化して線に沿って並べ、各点を Steger の式で線の中心へサブピクセルで
-                #   寄せる(HALCON lines_gauss の「線の中心線」に当たる量)。
-                #   length_xld がそのまま線の長さになる(既定モードの帯の画素では 2.9 倍に出る)。
-                sk = _skeletonize(band)
-                cs = [_steger_refine(c, x, 1.5) for c in _link_chains(sk)]
-                return {"shape": x.shape, "cs": cs}
             lab, n = ndimage.label(band, structure=np.ones((3, 3)))
             cs = [np.stack(np.where(lab == i), 1).astype(np.float64) for i in range(1, n + 1)]
             return {"shape": x.shape, "cs": [c for c in cs if len(c) >= 3]}
@@ -1831,9 +1851,9 @@ def _sh_cooc(p):
         #   従来どおり 0 度だけなので、**既存の結果は 1 ビットも変わらない**。
         #   効くかどうかは a(共起距離)で変わる(poc_real_texture_invariance
         #   の節 6、実写 3 素材): 等方な素材には短中距離で効き、異方な brick には
-        #   距離 4 でだけ効く(振れ幅/分解能 3.13 -> 1.54)。距離 1 では brick は
-        #   逆に悪化(0.30 -> 0.56)。★根っこは距離を伸ばすと分解能そのものが
-        #   0.0328 -> 0.0122 と潰れること。
+        #   距離 4 ではっきり効く(振れ幅/分解能 12.78 -> 6.18)。距離 1 では brick は
+        #   逆に悪化(0.98 -> 1.90)。★根っこは距離を伸ばすと分解能そのものが
+        #   0.0119 -> 0.0033 と潰れること。
         angles = [0.0, np.pi / 4, np.pi / 2, 3 * np.pi / 4] if b >= 0.75 else [0.0]
         glcm = _graycomatrix(xq, distances=[1 + int(a * 3)], angles=angles,
                              levels=lv, symmetric=True, normed=True)
@@ -2150,7 +2170,7 @@ SEED: list[tuple] = [
     ("edges_sub_pix", "contour", IMG, CON, "xld", {"kind": "edges_sub_pix"},
      'サブピクセル精度のエッジ輪郭抽出。勾配とその法線方向(``gradient_\nnormals``)を求め、非極大抑制(Canny と同じ、法線方向の両隣より強い画素だけ)で\n1 画素幅に細らせ、しきい値(``0.15+0.5*a``、最大勾配で正規化した強度)を超える画素を\n**曲線に沿って並べた輪郭**に繋ぎ(分岐点で別の輪郭に分ける。閉じたエッジは始点で閉じる)、\n放物線当てはめで各点を法線方向にサブピクセル位置へ精密化する(``subpixel_\nrefine_edges``、``ops`` 側の同名 op と共有する実装 ―― 2026-09-02 修正で\n真の意味でサブピクセルになった。旧実装は整数画素座標をそのまま返して\nいた)。HALCON の ``edges_sub_pix``（Extract sub-pixel precise edges using\nDeriche, Lanser, Shen, or Canny filters.）に相当。\n\n点は輪郭ごとに**曲線に沿った順**(隣り合う点の距離は約 1 px)なので、``length_xld`` は\nエッジの長さ、``area_center_xld`` / ``circularity_xld`` は閉じたエッジの囲む形を測れる\n(r = 18 px の円板で length_xld 約 113 px = 2πr)。\n\n★2026-11-03 まで、しきい値を超えた幅 2〜3 px の**帯**の画素を**ラスタ順**のまま 1 輪郭に\nしていた —— 同じ円板で length_xld が 2508 px(点の並びが行ごとに往復していた)。\n点の向きに依らない量(直線当てはめ ``fit_line_contour_xld`` など)は以前と同じ値に近い。\n\n``a`` がエッジ強度のしきい値を振る。``b`` は未使用。\n\nRaises:\n    FsValueError: NaN / inf を含む画像。'),
     ("lines_gauss", "contour", IMG, CON, "xld", {"kind": "lines_gauss"},
-     '線状構造(リッジ)検出。``skimage.filters.frangi``(血管様のリッジ強調\nフィルタ)の応答をしきい値(``0.1+0.4*a``)で二値化し、連結成分を輪郭点群\nとして返す。HALCON の ``lines_gauss``（Detect lines and their width.）が\n本来行う「線の中心線+幅の推定」ではなく、リッジ強調画像のしきい値化に\n単純化している(線幅の情報は返らない近似)。\n\n★既定(``b < 0.75``)の輪郭は**しきい値を超えた帯の画素の集合を np.where のラスタ順に\n並べたもの**で、線に沿って並んでいない —— ``length_xld`` などの点の順序に依る量は\n意味を持たない(幅 2 px・長さ 40 / 60 px の傷で length_xld 117 / 177 px)。線の長さ・\n形を測るなら ``b >= 0.75`` の**中心線モード**を使う: 帯を細線化して線に沿って並べ、各点を\nSteger(1998)の式(σ = 1.5 px のガウス微分、ヘッセ行列の法線方向に輝度の極値へ)で\nサブピクセルの線の中心へ寄せる(HALCON の中心線に当たる。線幅はやはり返らない。\n端は細線化で線幅の半分ほど縮む)。\n\n``a`` がリッジ検出のしきい値を振る。``b >= 0.75`` で中心線モード(既定 0.5 は帯の画素)。scikit-image が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。\n\n**極性も返さない**(2026-09-15 実測): 明るい地の暗線(0.6 の地に 0.1、幅 2 px)と\n暗い地の明線(0.6 の地に 1.0)を同じ ``a`` で通すと、どちらも輪郭が出て\n(a=0.5 で 3 本 / 280 点と 3 本 / 276 点)返り値からは区別できない。暗線だけが\n要るなら ``bothat``(白トップハット ``tophat`` は暗線に 0 を返す)、明線だけなら\n``tophat`` を先に掛ける。**幅を測る道は別の op**: 線に直交する測定線を\n``gen_measure_rectangle2`` で張って ``measure_pairs``(measure1d 族)で両縁を取る。\nただし幅 1〜3 px はその op の危険域(エッジ間距離 / PSF 幅 < 3.09 で大きい側に\n偏る)なので、画素以下の幅は輝度欠損の積分で測る(``examples/example_scratch_width.py``、\n``poc_crack_width``)。使い分けの表は 2d/guides/gallery2d_contour_measure.md。'),
+     '線状構造(リッジ)検出。``skimage.filters.frangi``(血管様のリッジ強調\nフィルタ)の応答をしきい値(``0.1+0.4*a``)で二値化し、連結成分を輪郭点群\nとして返す。HALCON の ``lines_gauss``（Detect lines and their width.）が\n本来行う「線の中心線+幅の推定」ではなく、リッジ強調画像のしきい値化に\n単純化している(線幅の情報は返らない近似)。\n\n★既定(``b < 0.75``)の輪郭は**しきい値を超えた帯の画素の集合を np.where のラスタ順に\n並べたもの**で、線に沿って並んでいない —— ``length_xld`` などの点の順序に依る量は\n意味を持たない(幅 2 px・長さ 40 / 60 px の傷で length_xld 117 / 177 px)。線の長さ・\n形を測るなら ``b >= 0.75`` の**中心線モード**を使う: 暗い線と明るい線の\nどちらも、帯を細線化して線に沿って並べ、各点を Steger(1998)の式(線の幅に合わせた σ の\nガウス微分、ヘッセ行列の法線方向に輝度の極値へ)でサブピクセルの線の中心へ寄せる。\n中心の無い点と 5 点に満たない切れ端は返さない(HALCON の中心線に当たる。線幅はやはり返らない)。\n\n``a`` がリッジ検出のしきい値を振る。``b >= 0.75`` で中心線モード(既定 0.5 は帯の画素)。scikit-image が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。\n\n**極性も返さない**(2026-09-15 実測): 明るい地の暗線(0.6 の地に 0.1、幅 2 px)と\n暗い地の明線(0.6 の地に 1.0)を同じ ``a`` で通すと、どちらも輪郭が出て\n(a=0.5 で 3 本 / 280 点と 3 本 / 276 点)返り値からは区別できない。暗線だけが\n要るなら ``bothat``(白トップハット ``tophat`` は暗線に 0 を返す)、明線だけなら\n``tophat`` を先に掛ける。**幅を測る道は別の op**: 線に直交する測定線を\n``gen_measure_rectangle2`` で張って ``measure_pairs``(measure1d 族)で両縁を取る。\nただし幅 1〜3 px はその op の危険域(エッジ間距離 / PSF 幅 < 3.09 で大きい側に\n偏る)なので、画素以下の幅は輝度欠損の積分で測る(``examples/example_scratch_width.py``、\n``poc_crack_width``)。使い分けの表は 2d/guides/gallery2d_contour_measure.md。'),
     ("select_contours_xld", "contour", CON, CON, "xld", {"kind": "select_contours"},
      '既存の輪郭(XLD contour)集合から、点数が閾値(``3+40*a``)以上のものだけ\nを残すフィルタ。HALCON の ``select_contours_xld``（Select XLD contours\naccording to several features.）は面積・円形度など任意の特徴で選別できる\n汎用演算子だが、この代役では点数(長さの代理指標)による足切り 1 種類に\n固定している(近似)。\n\n``a`` が点数のしきい値を振る。``b`` は未使用。'),
     ("smooth_contours_xld", "contour", CON, CON, "xld", {"kind": "smooth_contours"},
@@ -2172,8 +2192,8 @@ SEED: list[tuple] = [
     ("moments_region_2nd_invar", "features", REG, FEA, "region_feat", {"alias_of": "moments_region_2nd"},
      '非推奨の互換別名。``moments_region_2nd`` をそのまま呼ぶので返り値は同一である。\n``moments_region_2nd_invar`` は 2.0 で削除予定で、呼ぶたびに ``DeprecationWarning``\nを出す。移行先は ``moments_region_2nd``。\n\nHALCON では両名は別の複数値演算子だが、この repo の 1 スカラー化では量が潰れて\n同一になった。docs/KNOWN_ISSUES.md §52。\n\n``a``, ``b`` は未使用。'),
     # Haralick texture (image -> feature)
-    ("cooc_feature_matrix", "texture", IMG, FEA, "cooc", {"prop": "energy"},
-     'グレーレベル共起行列(GLCM、``skimage.feature.graycomatrix``、16 階調\nに量子化、距離 ``1+3*a``、角度 0°)から Haralick テクスチャ特徴量\n``energy``(角二次モーメント、行列の値の集中度=テクスチャの均一性)を計算\nする。HALCON の ``cooc_feature_matrix``（Calculate gray value features\nfrom a co-occurrence matrix.）に相当(HALCON は複数の特徴量・複数角度を\n同時に返せるが、ここでは energy・角度 0° 固定に単純化)。\n\n``a`` が共起を取る画素間距離を 1〜4 の範囲で振る。\u2605``b >= 0.75`` で **0/45/90/135 度の 4 方向を平均**する(既定 ``b=0.5`` は従来どおり 0 度だけなので、既存の結果は 1 ビットも変わらない)。\n\n実写テクスチャ(brick / grass / gravel)を回して測ると(``poc_real_texture_invariance`` の節 6)、**効くかどうかは距離 ``a`` で変わる**:\n\n* まず ``a`` を伸ばすと**素材どうしの分解能そのものが潰れる**(0.0328 -> 0.0122、2.7 分の 1)。異方な brick の振れ幅は分解能の **0.30 -> 3.13 倍**へ膨らむ。\n* 4 方向平均は**等方な素材には短中距離で効く**(grass 0.23 -> 0.12、gravel 0.20 -> 0.11)。\n* 異方な brick には**距離 4 でだけ効き**(3.13 -> 1.54)、**距離 1 では逆に悪化する**(0.30 -> 0.56)。\n* 距離 4 まで来ると等方な grass すら改善しない(0.17 -> 0.19)—— 分解能が潰れたあとは平均しても取り返せない。\n\n**長い距離で使うときは、平均を掛ける前に素材がまだ分かれているかを確かめること。**なお「取り違えの回数」で測ると手順(補間の次数・切り出し方・角度の刻み)に敏感で、比(振れ幅 / 分解能)のほうが安定する。'),
+    ("cooc_feature_matrix", "texture", IMG, FEA, "cooc", {"prop": "ASM"},
+     'グレーレベル共起行列(GLCM、``skimage.feature.graycomatrix``、16 階調\nに量子化、距離 ``1+3*a``、角度 0°)から Haralick テクスチャ特徴量\n``energy``(角二次モーメント Σ P²、行列の値の集中度=テクスチャの均一性)を計算\nする。HALCON の ``cooc_feature_matrix``（Calculate gray value features\nfrom a co-occurrence matrix.）に相当(HALCON は複数の特徴量・複数角度を\n同時に返せるが、ここでは energy・角度 0° 固定に単純化)。\n\n値は HALCON の Energy と同じ二乗和で、``skimage`` の ``graycoprops`` の ``energy``(この平方根)ではない。1.3.4 までは平方根を返していた。\n\n``a`` が共起を取る画素間距離を 1〜4 の範囲で振る。\u2605``b >= 0.75`` で **0/45/90/135 度の 4 方向を平均**する(既定 ``b=0.5`` は 0 度だけ)。\n\n実写テクスチャ(brick / grass / gravel)を回して測ると(``poc_real_texture_invariance`` の節 6)、**効くかどうかは距離 ``a`` で変わる**:\n\n* まず ``a`` を伸ばすと**素材どうしの分解能そのものが潰れる**(0.0119 -> 0.0033、3.7 分の 1)。異方な brick の振れ幅は分解能の **0.98 -> 12.78 倍**へ膨らむ。\n* 4 方向平均は**等方な素材には短中距離で効く**(grass 0.21 -> 0.11、gravel 0.22 -> 0.12)。\n* 異方な brick には**距離 4 ではっきり効き**(12.78 -> 6.18)、**距離 1 では逆に悪化する**(0.98 -> 1.90)。\n* 距離 4 まで来ると等方な grass すら改善しない(0.16 -> 0.18)—— 分解能が潰れたあとは平均しても取り返せない。\n\n**長い距離で使うときは、平均を掛ける前に素材がまだ分かれているかを確かめること。**なお「取り違えの回数」で測ると手順(補間の次数・切り出し方・角度の刻み)に敏感で、比(振れ幅 / 分解能)のほうが安定する。'),
     # windowed histogram equalisation
     ("equ_histo_image_rect", "gray", IMG, IMG, "lut", {"kind": "equalize_local"},
      'ブロック単位のヒストグラム平坦化。画像を ``nb x nb``(``nb=2+4*a``)\n個のブロックに分割し(割り切れない辺は幅が 1 画素違うブロックになる)、各ブロックごとに独立して(64 ビンの)ヒストグラム\n平坦化を行う ―― 局所的な照明ムラに対して ``equ_histo_image``(画像全体を\n一括処理)より頑健だが、ブロック境界に段差(ブロックアーティファクト)が\n出ることがある。全画素が同じ値のブロックはそのまま残す。HALCON の ``equ_histo_image_rect``（Histogram\nlinearization within a rectangluar mask.）に相当。\n\n``a`` がブロック分割数を 2〜6 の範囲で振る。``b`` は未使用。'),
@@ -2273,7 +2293,7 @@ SEED: list[tuple] = [
     ("junctions_skeleton", "region", REG, REG, "region_trans", {"kind": "junctions_skeleton"},
      '骨格化した領域のうち、3x3 近傍に 3 つ以上の骨格画素を持つ画素(分岐点・\n交差点)だけを残す。骨格の端点(``pruning`` が削る対象)ではなく、枝分かれ\nする結節点を検出する。HALCON の ``junctions_skeleton``（Find junctions and\nend points in a skeleton.）に相当(HALCON は端点も同時に返すが、ここでは\n分岐点のみを検出する近似)。\n\n``a``, ``b`` は未使用。'),
     ("get_region_thickness", "features", REG, FEA, "region_feat", {"metric": "thickness"},
-     '領域の太さ [px] の近似値 ``2 × 最大内接円半径``(``distance_transform_edt`` の最大値の 2 倍)。\n画像の外は背景とみなす(縁に接する領域も、画像を広げたときと同じ太さ。全面の 60x80 は 60)。\n\nHALCON の ``get_region_thickness``（Access the thickness of a region along the main axis.）が定義する\n「主軸に沿った太さのプロファイル」とは異なり、方向を問わないグローバルな最大内接半径\nだけを見る単純化(主軸方向の情報は失われる)。\n\n★2026-09-26 まで画像の最大辺長で割っていて、厚みが画像の長辺の半分を超える領域は\n全部 1.0 に頭打ちしていた(30x70 の矩形で 0.1500、いまは 30.0)。\n``docs/hardening/dimensional-features-were-normalised.md``。\n\n``a``, ``b`` は未使用。'),
+     '領域の太さ [px] の近似値 ``2 × 最大内接円半径``(``distance_transform_edt`` の最大値の 2 倍)。\n画像の外は背景とみなす(縁に接する領域も、画像を広げたときと同じ太さ。全面の 60x80 は 60)。\n幅が奇数画素の領域では 1 画素大きい(幅 3 で 4、幅 10 で 10)。\n\nHALCON の ``get_region_thickness``（Access the thickness of a region along the main axis.）が定義する\n「主軸に沿った太さのプロファイル」とは異なり、方向を問わないグローバルな最大内接半径\nだけを見る単純化(主軸方向の情報は失われる)。\n\n★2026-09-26 まで画像の最大辺長で割っていて、厚みが画像の長辺の半分を超える領域は\n全部 1.0 に頭打ちしていた(30x70 の矩形で 0.1500、いまは 30.0)。\n``docs/hardening/dimensional-features-were-normalised.md``。\n\n``a``, ``b`` は未使用。'),
 ]
 
 
