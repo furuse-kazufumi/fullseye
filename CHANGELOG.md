@@ -24,6 +24,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `solid_angle_light`: the points of the disc source all faced the centre of the part, so a wide cone was too bright. They face along the axis of the light now, and the irradiance is pi L sin²(a).
 - `fiber_mode_field_diameter`: for a very weakly guiding fibre (V below about 0.75) the search stopped at 40 core radii; it follows the spread of the field now. Below V of about 0.45 the function refuses instead of returning 40 or failing with an IndexError.
 - `lens_file_read` reads an even asphere with a flat base and a conic constant; the constant has no effect on a flat base, and the report says that it was not used. Before, the file was refused.
+- A lens of an infrared material whose data do not reach the visible lines, such as ZnSe or an infrared glass of an `.agf` catalogue, can be built, traced, written, read and drawn. Only its two colour sums in `seidel_coefficients` are not a number, the lens file holds 0 for the Abbe number, and a drawing shows a dash. Before, building it was refused.
 
 ### Defaults that changed since 1.3.4
 

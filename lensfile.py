@@ -758,12 +758,17 @@ def _resolve_glass(g, where, user_cat, rep, allow_partial, op, nd_tol=5e-4):
                 rep.notes.append("%s: %s is not in the material table under that exact name; the table's alias "
                                  "points to %s, a different glass, so it was not used" % (where, name, alias))
     if medium is not None:
-        n_here = RT.refractive_index(medium, RT.WL_D)
-        if nd > 1.0 and abs(n_here - nd) > nd_tol:
+        try:
+            n_here = RT.refractive_index(medium, RT.WL_D)
+        except ValueError:                                    # an infrared glass: no d line to check the file against
+            n_here = None
+            rep.notes.append("%s: glass %s from the %s has no index at the d line; the n_d of the file was not checked"
+                             % (where, name, src))
+        if n_here is not None and nd > 1.0 and abs(n_here - nd) > nd_tol:
             raise ValueError("%s: %s: glass %s from the %s has n_d %.5f but the file says %.5f (|diff| > %g) — a "
                              "different glass of the same name; put the right .agf in glass_dir" %
                              (op, where, name, src, n_here, nd, nd_tol))
-        return medium, {"kind": "name", "name": name, "nd": nd if nd > 1.0 else n_here, "vd": vd,
+        return medium, {"kind": "name", "name": name, "nd": nd if nd > 1.0 else n_here or 0.0, "vd": vd,
                         "source": src}, False
     if nd >= 1.0 and vd > 0.0:
         msg = ("glass %s is in no catalogue (Fullseye's material table%s); with allow_partial=True it is replaced "
@@ -1845,16 +1850,13 @@ def _glass_from_medium(med, op, where, wls=()):
     if isinstance(med, (tuple, list)) and len(med) == 2:
         return {"kind": "model", "name": "___BLANK", "nd": float(med[0]), "vd": float(med[1])}
     if isinstance(med, str):
-        nd = RT.refractive_index(med, RT.WL_D)
-        nf, nc = RT.refractive_index(med, RT.WL_F), RT.refractive_index(med, RT.WL_C)
-        return {"kind": "name", "name": RT.glass_catalog(med).get("name", med), "nd": nd,
-                "vd": (nd - 1.0) / (nf - nc) if nf > nc else 0.0}
+        nd, vd = _catalogue_nd_vd(med)
+        return {"kind": "name", "name": RT.glass_catalog(med).get("name", med), "nd": nd, "vd": vd}
     if isinstance(med, dict) and "material" in med:
         m = med["material"]
         name = m["name"] if isinstance(m, dict) else str(m)
-        nd = RT.refractive_index(med, RT.WL_D)
-        nf, nc = RT.refractive_index(med, RT.WL_F), RT.refractive_index(med, RT.WL_C)
-        return {"kind": "name", "name": name, "nd": nd, "vd": (nd - 1.0) / (nf - nc) if nf > nc else 0.0}
+        nd, vd = _catalogue_nd_vd(med)
+        return {"kind": "name", "name": name, "nd": nd, "vd": vd}
     if isinstance(med, dict) and "A" in med and "nd" in med:
         return {"kind": "model", "name": "___BLANK", "nd": float(med["nd"]), "vd": float(med["vd"])}
     if isinstance(med, dict) and "sellmeier" in med:
@@ -1865,6 +1867,19 @@ def _glass_from_medium(med, op, where, wls=()):
                              "give it a catalogue name or an (n_d, V_d) model" % (op, where, med.get("name"))) from None
         return _glass_from_medium(med["name"], op, where)
     raise ValueError("%s: %s: medium %r cannot be written as a GLAS record" % (op, where, med))
+
+
+def _catalogue_nd_vd(med):
+    """n_d and V_d for the GLAS line of a named glass; 0 ("not given") where its data do not reach the line."""
+    try:
+        nd = RT.refractive_index(med, RT.WL_D)
+    except ValueError:
+        return 0.0, 0.0
+    try:
+        nf, nc = RT.refractive_index(med, RT.WL_F), RT.refractive_index(med, RT.WL_C)
+    except ValueError:
+        return nd, 0.0
+    return nd, (nd - 1.0) / (nf - nc) if nf > nc else 0.0
 
 
 def _file_breaks(b, direction):

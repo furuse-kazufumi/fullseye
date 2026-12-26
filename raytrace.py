@@ -375,7 +375,14 @@ def refractive_index(medium, wavelength_um=WL_D):
 
 
 def _dispersion(medium):
-    """``n_F - n_C`` of *medium* (0 for a dispersion-free index)."""
+    """``n_F - n_C`` of *medium* (0 for a dispersion-free index, None when its data do not reach the F and C lines)."""
+    if isinstance(medium, str):
+        medium = glass_catalog(medium)
+    if isinstance(medium, dict) and "material" in medium:
+        try:
+            return refractive_index(medium, WL_F) - refractive_index(medium, WL_C)
+        except ValueError:
+            return None                                      # an infrared material: the lens itself needs no F / C index
     if isinstance(medium, str) or (isinstance(medium, dict) and ("sellmeier" in medium or "material" in medium)):
         return refractive_index(medium, WL_F) - refractive_index(medium, WL_C)
     if isinstance(medium, dict) and "A" in medium:
@@ -2350,7 +2357,8 @@ def seidel_coefficients(system, field=None):
         if surf[i]["mirror"]:
             ddn = math.copysign(0.0, n[i + 1])
         else:
-            next_ratio = surf[i]["dn"] / abs(n[i + 1])
+            # 可視の F・C 線の屈折率が無い赤外材料: 色の項だけ NaN にする。 / No F/C data: only C_L and C_T are NaN.
+            next_ratio = (math.nan if surf[i]["dn"] is None else surf[i]["dn"]) / abs(n[i + 1])
             ddn = next_ratio - dispersion_ratio
             dispersion_ratio = next_ratio
         SI = -A * A * ym[i] * dun

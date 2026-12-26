@@ -727,8 +727,10 @@ def lens_section_drawing(system, fields=None, rays=3, lead_mm=None, edge_margin_
 
 
 def _nd_vd(medium):
-    """媒質の n_d と ν_d = (n_d − 1)/(n_F − n_C)。分散の無い媒質は ν_d = inf。"""
+    """媒質の n_d と ν_d = (n_d − 1)/(n_F − n_C)。分散の無い媒質は ν_d = inf、F・C 線のデータが無い赤外材料は NaN。"""
     nd = RT.refractive_index(medium, RT.WL_D)
+    if RT._dispersion(medium) is None:
+        return float(nd), math.nan
     nF = RT.refractive_index(medium, RT.WL_F)
     nC = RT.refractive_index(medium, RT.WL_C)
     vd = (nd - 1.0) / (nF - nC) if nF - nC > 0.0 else math.inf
