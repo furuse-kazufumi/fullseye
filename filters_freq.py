@@ -287,13 +287,18 @@ def gen_savitzky_golay_filter(size=5, order=2, deriv=0):
 
 
 def wiener_filter(image, psf, noise=0.01):
-    """Wiener デコンボリューション(wiener_filter)。"""
+    """Wiener デコンボリューション(wiener_filter)。
+
+    ``psf`` は中央 ``((h-1)/2, (w-1)/2)`` を原点とする小さな核(``gen_psf_motion`` / ``gen_psf_defocus`` の並び)。
+    結果は入力と同じ位置に出る(偶数寸法の核は中央が画素の間にあるので、そのぶん半画素ずれる)。
+    """
     im = _img(image); h = _img(psf)
     if h.size == 0:
         raise ValueError("wiener_filter: psf must not be empty")
     H = np.fft.fft2(h, s=im.shape)
-    row_phase = np.exp(-2j * np.pi * np.fft.fftfreq(im.shape[0]) * ((h.shape[0] - 1) / 2))
-    col_phase = np.exp(-2j * np.pi * np.fft.fftfreq(im.shape[1]) * ((h.shape[1] - 1) / 2))
+    # 核は [0, 0] から置かれるので、中央を原点へ**戻す**位相は正の符号(負だと同じだけ先へ送り、像がずれる)。
+    row_phase = np.exp(2j * np.pi * np.fft.fftfreq(im.shape[0]) * ((h.shape[0] - 1) / 2))
+    col_phase = np.exp(2j * np.pi * np.fft.fftfreq(im.shape[1]) * ((h.shape[1] - 1) / 2))
     H *= row_phase[:, None]
     H *= col_phase[None, :]
     Hn = H

@@ -25,6 +25,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - GIF files (`write_video`, `video_write_gif` and the renderers): a GIF stores the time of a picture in 1/100 s, and the rest was cut off, so 60 pictures per second played as 100. The nearest possible rate is stored, with a warning when it is more than 15 % off. The default 30 is unchanged.
 - `resample`: when the new length is not a whole number, the samples were spread over the whole record and drifted up to half a sample towards its end. They now lie at multiples of `1 / new_rate`; such a call takes about 3 times as long. Whole ratios are unchanged.
 - `three_frame_difference`: the text gave another formula than the program (and the class) uses. No result changes.
+- `wiener_filter` and `wiener_filter_ni`: the sharpened picture was moved by the size of the blur (minus one pixel), so it was worse than the blurred one. It stays in place now.
 
 ### Defaults that changed since 1.3.4
 
@@ -47,6 +48,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `noise_distribution_mean`, one picture | 0 | refused |
 | `write_video("x.gif", fps=60)` / `fps=15`, stored rate | 100 / 16.7 | 50 (with a warning) / 14.3 |
 | `dsp.resample`, a burst of 1000 samples from 44100 to 48000 Hz, largest error | 0.035 | below 1e-7 |
+| `wiener_filter`, object at column 34, blur 9 pixels long | at column 26 | at column 34 |
 
 ## 1.3.4 — 2026-12-26
 
