@@ -7,6 +7,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+### The camera's view: from 3-D to the picture and back (`camview`, names provisional)
+
+- `camera_model` holds one camera: intrinsics, lens distortion, picture size and pose. A pose is only accepted together with its convention (`axes`: OpenCV, OpenGL or ROS; `direction`: world to camera or camera to world). `camera_pose_convert` rewrites a pose, `camera_convention_find` finds the convention from points and their pixels, and `camera_conventions` lists which convention 19 existing functions use.
+- `view_render` draws meshes, points, Gaussian splats and basic shapes at once and returns colour, depth, object number, face number, normal and 3-D position on the same pixels, also for a camera with lens distortion. A floor that passes under the camera is not lost.
+- `view_points_to_pixels` tells a point behind the camera, beyond the range of the distortion formula and outside the picture apart.
+- `view_pixels_to_points`, `view_pixels_to_rays`, `view_region_to_points` and `view_box_to_floor` go from pixels, regions, contours and detection boxes to 3-D. What has no answer is NaN with a reason.
+- `view_ray_hits` returns every surface a pixel looks through, nearest first, with object and face number.
+- Example `camera_click_to_grasp.py`: click a part, get its position and direction, draw them back on the picture.
+
 ### Faults found by an outside review: optics, measuring, 3-D data
 
 - `lens_file_write(system=...)`: a lens whose object is at a finite distance and whose last thickness is left open came back from the file focused for an object at infinity, that is, as another lens. The file now holds the distance to the image of the actual object. An afocal system is written with a last thickness of 0 instead of infinity, which the reader refused. An object in the front focal plane has no image distance; writing it is refused with that reason.

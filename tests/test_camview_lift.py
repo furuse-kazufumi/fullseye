@@ -194,3 +194,14 @@ def test_box_to_floor(lens):
     assert np.isnan(r["height"][3]) and "height unknown" in r["reason"][3] and np.isfinite(r["foot"][3]).all()
     low = cv.view_box_to_floor(cam, (x0, y0, x1, y1), floor_point=(0, 0, 3))
     assert "not above" in low["reason"][0]
+
+
+def test_example_click_to_grasp():
+    import importlib.util
+    import pathlib
+    path = pathlib.Path(__file__).resolve().parents[1] / "examples" / "camera_click_to_grasp.py"
+    spec = importlib.util.spec_from_file_location("camera_click_to_grasp", path)
+    ex = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ex)
+    r = ex.main()
+    assert r["shift_mm"] < 2 and r["angle_deg"] < 1 and r["order"] == [10, 30, 1]
