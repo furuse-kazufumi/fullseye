@@ -40,6 +40,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `ph_coherence_enhancing_diffusion`, `ph_total_variation_flow`: brightness ran in and out at the border of the picture and left dark or bright spots there. The mean brightness is kept now.
 - `xcv_watershed_markers`: every picture got a false line round its border, because OpenCV marks the frame whatever the content.
 - `xsk_struct_coherence`: the value, already between 0 and 1, was divided by the largest value of the picture, so the same pattern got another value beside other content.
+- `xwt_directional_detail`: the marking lay up to one pixel beside the edge; at half the resolution up to 0.6 pixels remain.
 
 ### Defaults that changed since 1.3.4
 
@@ -76,6 +77,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `ph_coherence_enhancing_diffusion`, `ph_total_variation_flow`, pixels near the border | spots | as if the picture were mirrored |
 | `xcv_watershed_markers` on a plain 64 x 64 picture, marked pixels | 252 | 0 |
 | `xsk_struct_coherence`, two crossed waves of amplitude 0.2 and 0.12 | 0.778 | 0.471 |
+| `xwt_directional_detail`, mean distance of the marking from a step | +0.71 pixels | -0.29 pixels |
 
 ## 1.3.4 — 2026-12-26
 

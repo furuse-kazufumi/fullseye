@@ -189,7 +189,8 @@ RECIPES = {
  "xwt_directional_detail": {
   "in": "image",
   "out": "image",
-  "recipe": "(lambda cH,cV,cD:(lambda d:np.clip(np.kron(np.abs(d)/(np.abs(d).max()+1e-12),np.ones((2,2)))[:v.shape[0],:v.shape[1]],0,1))([cH,cV,cD][min(2,int(b*3))]))(*pywt.dwt2(np.clip(v,0,1),'db2')[1])",
+  # 係数 k は画素 2k-2..2k+1(db2 の 4 タップ)から出る。中心は 2k-0.5 なので、2x2 の塊は 1 画素戻して置く。
+  "recipe": "(lambda cH,cV,cD:(lambda d:np.clip(np.kron(np.abs(d)/(np.abs(d).max()+1e-12),np.ones((2,2)))[1:1+v.shape[0],1:1+v.shape[1]],0,1))([cH,cV,cD][min(2,int(b*3))]))(*pywt.dwt2(np.clip(v,0,1),'db2')[1])",
   "cat": "edges"
  },
  "xwt_packet_entropy": {
