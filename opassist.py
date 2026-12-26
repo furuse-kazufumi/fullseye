@@ -175,6 +175,7 @@ _CHOICE_LITERAL = {
     ("polygon_select_in", "rule"): ("evenodd", "winding"),
     ("polygon_select_in", "how"): ("inside", "touch"),
     ("blob_select_in", "how"): ("inside", "touch"),
+    ("object_items", "lang"): ("en", "ja", "zh", "tw", "ko", "de", "hi"),
     ("region_select_in", "how"): ("inside", "touch"),
     ("angle_wrap", "unit"): ("deg", "rad"),
     ("select_rows", "missing"): ("drop", "keep", "error"),
@@ -596,6 +597,7 @@ _TEXT_PARAM_KINDS = {
     ("cloud_groups", "names"): "text_or_list",
     ("gs_features", "names"): "text_or_list",
     **{(op, "names"): "text_or_list" for op in ("group_kmeans", "group_density", "group_mixture", "group_count")},
+    ("object_select", "where"): "text",
     **{("lens_file_drawing", name): "text" for name in ("source", "title", "path")},
 }
 

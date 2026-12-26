@@ -76,6 +76,39 @@ guess. A different object whose visible part looks alike can still be reported a
 - A million points in 8 groups took 1 to 4 s with k-means and 1 to 6 s by density, with at most 0.8 GB more memory.
   `docs/GROUPING.md` lists the older ops that make groups and what each is for. Example: `examples/group_parts.py`.
 
+### Every feature of every region in one table, and the choice by any of them
+
+- New op `object_table(regions, image=..., features=...)`: one row per region, 175 items in the groups basic, shape, moments, gray, color, texture
+  and pattern, for label images, label volumes and lists of regions that may overlap. Every feature of HALCON's `select_shape`,
+  `select_gray`, `select_shape_proto` and `select_shape_std` has a counterpart; `docs/OBJECT_FEATURES.md` compares the definitions, shows
+  the errors against formulas by size, and the times.
+- Angles are in degrees, counter-clockwise, 0 to the right (`orientation_deg`, `direction_deg`, `rect_angle_deg`); the box is `row_min`, `row_max`,
+  `col_min`, `col_max`. HALCON's names in radians are there when named, and a condition understands `row1`, `column2`. `contrast_gray` is the
+  difference to the background up to 3 pixels around.
+- A value that a region cannot have (the roundness of one pixel) is missing with a reason, never 0 or 1. Without `spacing` the table says that it
+  is in pixels.
+- New op `object_select(regions, "area > 200 and circularity > 0.8")`: ranges, `and` / `or` / `not` / parentheses, steps, the n largest, the most
+  similar to a region, outliers. The numbers of the regions stay, every dropped region has its reason, unknown names are refused with the
+  closest ones. Only what the condition needs is measured.
+- New op `object_items`: name, unit, range and meaning of every item in seven languages. New op `object_suggest`: a condition from good and bad
+  samples, which says how often one as good is found by chance.
+- A million regions of one pixel: the basic items in about 0.3 s, a choice by area and place in 0.6 s, with no more than ten times the memory of
+  the label image. The default table (49 columns) takes 2 s; its peak is the answer itself plus about three times the image.
+- New command `fullseye objects labels.png --where "area > 200" --at x,y --area x,y,w,h --sort=-area --table t.csv --out kept.png`.
+- Over MCP `object_select` takes the condition as text; it is limited to 400 characters of a fixed set and must parse before the op starts. The
+  picture for the grey, colour and texture items cannot be passed there yet.
+- `polygon_select_in` looks at the boxes of the polygons first: 10,000 polygons in 0.05 s instead of about 1 s. Same answers.
+- Descriptions only: `blob_features` and
+  `vol_region_props` say what their numbers are worth for one or two pixels, `select_shape` and `blob_select` name `object_select` for several
+  features. Example: `examples/object_table_select.py`. Nothing that existed answers differently.
+
+### `realrun.moments_2nd_rel_invar`: `PHI2` corrected (the answer changes)
+
+- `PHI2` is now `(M20 - M02)**2 + 4 * M11**2`, which stays the same when the region is turned, as an invariant must. It was
+  `(M20 + M02)**2 + M11**2`, the formula that HALCON's reference printed up to version 12; from version 13 on it prints the one used now.
+  Limits set on the old value have to be chosen again. `PHI1` and all other answers are unchanged. The description of `moments_3rd_invar` now says
+  that it divides by `F**2.5` (independent of the size) where HALCON's reference prints `F**3`.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

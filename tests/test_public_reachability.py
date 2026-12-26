@@ -55,6 +55,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: 違うので名前照合では届かないが、op 経由では毎回走っている)、例の登録簿。
 #: 数字は不可視な関数の本数で、増減しても意図的なら書き換えてよい。
 _INTERNAL = {
+    # 2026-12-27 領域の特徴量の表(公開の入口は object_table / object_select / object_items / object_suggest)の内側の 2 層:
+    # objruns = 領域を行ごとの区間で持つ、objitems = 項目の辞書(object_items がそのまま返す)。
+    "objruns": 2, "objitems": 2,
     "accel_bridge": 9, "accel_vol": 3,
     # 2026-12-07 1.2.6: geometry_validation (5), accel_reflect (2), and
     # jacobian_stats (1), plus accel.prepare_host_input and
@@ -622,7 +625,8 @@ def test_pending_exposure_shrinks_when_fixed():
 #   条件の組み立ての部品。公開の入口は select_rows / condition_names / ConditionError。
 # 2026-12-27: 2148 → 2150(+2)。内側の部品 backend_safe.is_plain(平らな画像の判定)と video.gif_delay_ms(GIF の 1 コマの時間)。
 # 2026-12-27 窓の追い(項目を選ぶ・領域の道具): 2150 → 2158(+8)。内側の部品。
-_HIDDEN_FUNCTIONS_TODAY = 2158
+# 2026-12-27 領域の特徴量の表: 2158 → 2162(+4)。objruns の RegionRuns / regions_as_runs、objitems の Item / item_text(内側の層)。
+_HIDDEN_FUNCTIONS_TODAY = 2162
 
 
 def _hidden_total():

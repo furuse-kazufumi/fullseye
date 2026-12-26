@@ -425,6 +425,8 @@ def blob_features(labels: Any, spacing: float = 1.0, only: Any = None) -> dict:
       **HALCON の ``circularity`` は
       「面積 / 最遠点を半径とする円の面積」で別物**なので、値を突き合わせる
       ときは定義を確かめること。
+    * **1 画素・2 画素の物体の形の値は意味を持たない。** 1 画素は周長 2.68・円形度 1・向き 0・離心率 0・充填 1、2 画素は
+      円形度 1 を返す(決まらない事を示さない)。決まらない値を ``nan`` と理由で返すのは :func:`objtable.object_table`。
     * ``touches_border`` が True の物体は、面積も周長も**切れた分だけ小さい**。
       数える前に捨てるか、真値の側も同じ規約で数えること。
 
@@ -628,6 +630,8 @@ def blob_select(labels: Any, feature: str, vmin: Optional[float] = None,
         ``int32`` のラベル画像。**残った物体は 1..k の連番**になる
         (元の番号は残さない)。元の番号が要るなら
         ``blob_features(labels)["label"]`` を先に取っておくこと。
+
+    複数の項目を and / or で組む時と、番号を変えたくない時は :func:`objtable.object_select`。
     """
     if feature not in FEATURE_KEYS:
         raise ValueError(

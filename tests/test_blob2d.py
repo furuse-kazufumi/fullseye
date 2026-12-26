@@ -412,11 +412,12 @@ def test_nan_pixels_are_background_not_foreground():
 # 6. 台帳と公開経路                                                            #
 # --------------------------------------------------------------------------- #
 def test_the_ledger_lists_every_op_and_nothing_is_missing():
+    import objtable
     import opsblob
 
     assert opsblob.missing() == []
     assert set(opsblob.OPSBLOB) == set(B.__all__) - {"FEATURE_KEYS", "CONNECTIVITIES", "COUNT_STATUSES",
-                                                     "PEAK_NOISE", "PEAK_AMBIGUOUS", "PEAK_SURE"}
+                                                     "PEAK_NOISE", "PEAK_AMBIGUOUS", "PEAK_SURE"} | set(objtable.__all__)
 
 
 def test_every_op_is_reachable_from_the_public_tier():
@@ -432,7 +433,7 @@ def test_the_typed_catalog_declares_the_family():
     import typed_catalog as tc
 
     rows = [r for r in tc.catalog() if r[1] == "blob"]
-    assert len(rows) == 15          # 2026-10-18 blob_count_interval で 10 → 11、2026-12-27 点・矩形で選ぶ 4 本で 15
+    assert len(rows) == 19          # 2026-10-18 blob_count_interval で 10 → 11、2026-12-27 点・矩形で選ぶ 4 本で 15、特徴量の表の 4 本で 19
     assert {r[3] for r in rows} == {"labels2d", "table", "mask", "rgb", "image2d"}
 
 

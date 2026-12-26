@@ -322,6 +322,9 @@ OP_PARAM_HINTS = {
     ("blob_region", "index"): lambda rng: 1,
     # 矩形で選ぶ op(2026-12-27): area は (x, y, 幅, 高さ)
     ("blob_select_in", "area"): lambda rng: (0, 0, 40, 40),
+    ("object_select", "where"): lambda rng: "area > 20 and extent > 0.3",
+    ("object_suggest", "good"): lambda rng: [1],
+    ("object_suggest", "bad"): lambda rng: [2],
     ("region_select_in", "area"): lambda rng: (0, 0, 40, 40),
     ("polygon_select_in", "area"): lambda rng: (-100, -100, 200, 200),
     # blob_seeds の `h` に既定は無い(絶対値でなければ意味を持たないので、

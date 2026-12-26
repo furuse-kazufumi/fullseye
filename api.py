@@ -1196,6 +1196,7 @@ from grouping import (  # noqa: E402,F401
     group_kmeans, group_density, group_mixture, group_count, group_assign, group_pixels, group_labelimage,
     group_label_convert,
 )
+from objtable import object_table, object_select, object_items, object_suggest  # noqa: E402,F401  (features of regions, and the choice by them)
 import selectcond  # noqa: E402  (conditions on a table of named values)
 from selectcond import select_rows, condition_names, ConditionError  # noqa: E402,F401  (which rows of a table stay)
 from shapematch import pyr_down, image_pyramid  # noqa: E402,F401
@@ -1221,6 +1222,7 @@ __all__ = [
     "cloud_groups", "cloud_select_groups",
     "grouping", "group_kmeans", "group_density", "group_mixture", "group_count", "group_assign", "group_pixels",
     "group_labelimage", "group_label_convert",
+    "object_table", "object_select", "object_items", "object_suggest",
     "selectcond", "select_rows", "condition_names", "ConditionError",
     "apply", "run_pipeline", "find_op", "list_ops", "op_names",
     "run_tiled", "tile_info", "TilingError",
