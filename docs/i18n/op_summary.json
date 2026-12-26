@@ -5246,13 +5246,13 @@
    "hi": "Contour का convex hull (``cv2.convexHull``) निकालकर contour रूप में ही लौटाता है (``shape_trans`` का contour संस्करण)। HALCON के ``shape_trans_xld`` (Transform the shape of contours or polygons.) के कई transform modes में से केवल 1 प्रकार, convex hull, implement करता है (सन्निकटन)।"
   },
   "2d/sigma_image": {
-   "fp": "13c81f91a13e",
-   "en": "Non-linear smoothing via a sigma filter. It averages only the neighboring pixels close to the center pixel value (``|x-mean|<σ``) -- near edges, tones from the opposite side are not mixed into the average, so this results in noise removal that preserves edges better than a mean filter. Equivalent to HALCON's ``sigma_image`` (Non-linear smoothing with the sigma filter.).",
-   "zh": "通过 sigma 滤波器实现的非线性平滑。仅对与中心像素值接近(``|x-mean|<σ``)的邻域像素取平均 —— 在边缘附近,对侧的灰阶不会混入平均值,因此比均值滤波更能在去噪的同时保留边缘。相当于 HALCON 的 ``sigma_image``(Non-linear smoothing with the sigma filter.)。",
-   "tw": "透過 sigma 濾波器實現的非線性平滑。僅對與中心像素值接近(``|x-mean|<σ``)的鄰域像素取平均 —— 在邊緣附近,對側的階調不會混入平均值,因此比均值濾波更能在去雜訊的同時保留邊緣。相當於 HALCON 的 ``sigma_image``(Non-linear smoothing with the sigma filter.)。",
-   "ko": "시그마 필터에 의한 비선형 평활화. 중심 화소값에 가까운(``|x-mean|<σ``) 근방 화소만을 평균한다 -- 에지 부근에서는 반대쪽 계조가 평균에 섞이지 않으므로, 평균 필터보다 에지를 보존하기 쉬운 노이즈 제거가 된다. HALCON의 ``sigma_image``(Non-linear smoothing with the sigma filter.)에 해당한다.",
-   "de": "Nichtlineare Glättung durch einen Sigma-Filter. Es wird nur über benachbarte Pixel gemittelt, die dem Wert des Zentralpixels nahe sind (``|x-mean|<σ``) -- in der Nähe von Kanten mischen sich Tonwerte der gegenüberliegenden Seite nicht in den Mittelwert, wodurch eine Rauschunterdrückung entsteht, die Kanten besser erhält als ein Mittelwertfilter. Entspricht HALCONs ``sigma_image`` (Non-linear smoothing with the sigma filter.).",
-   "hi": "Sigma filter से non-linear smoothing। केवल उन पड़ोसी pixels का औसत लेता है जो केंद्र pixel के मान के करीब हैं (``|x-mean|<σ``) ―― edge के पास दूसरी तरफ़ के tones औसत में नहीं मिलते, इसलिए यह mean filter से ज़्यादा edges बचाने वाला noise removal है। HALCON के ``sigma_image`` (Non-linear smoothing with the sigma filter.) के समकक्ष है।"
+   "fp": "b4b1d79dd9cf",
+   "en": "Non-linear smoothing via a sigma filter. It averages only the neighboring pixels close to the center pixel value (``|x-center|<σ``) -- near edges, tones from the opposite side are not mixed into the average, so this results in noise removal that preserves edges better than a mean filter. Equivalent to HALCON's ``sigma_image`` (Non-linear smoothing with the sigma filter.).",
+   "zh": "通过 sigma 滤波器实现的非线性平滑。仅对与中心像素值接近(``|x-center|<σ``)的邻域像素取平均 —— 在边缘附近,对侧的灰阶不会混入平均值,因此比均值滤波更能在去噪的同时保留边缘。相当于 HALCON 的 ``sigma_image``(Non-linear smoothing with the sigma filter.)。",
+   "tw": "透過 sigma 濾波器實現的非線性平滑。僅對與中心像素值接近(``|x-center|<σ``)的鄰域像素取平均 —— 在邊緣附近,對側的階調不會混入平均值,因此比均值濾波更能在去雜訊的同時保留邊緣。相當於 HALCON 的 ``sigma_image``(Non-linear smoothing with the sigma filter.)。",
+   "ko": "시그마 필터에 의한 비선형 평활화. 중심 화소값에 가까운(``|x-center|<σ``) 근방 화소만을 평균한다 -- 에지 부근에서는 반대쪽 계조가 평균에 섞이지 않으므로, 평균 필터보다 에지를 보존하기 쉬운 노이즈 제거가 된다. HALCON의 ``sigma_image``(Non-linear smoothing with the sigma filter.)에 해당한다.",
+   "de": "Nichtlineare Glättung durch einen Sigma-Filter. Es wird nur über benachbarte Pixel gemittelt, die dem Wert des Zentralpixels nahe sind (``|x-center|<σ``) -- in der Nähe von Kanten mischen sich Tonwerte der gegenüberliegenden Seite nicht in den Mittelwert, wodurch eine Rauschunterdrückung entsteht, die Kanten besser erhält als ein Mittelwertfilter. Entspricht HALCONs ``sigma_image`` (Non-linear smoothing with the sigma filter.).",
+   "hi": "Sigma filter से non-linear smoothing। केवल उन पड़ोसी pixels का औसत लेता है जो केंद्र pixel के मान के करीब हैं (``|x-center|<σ``) ―― edge के पास दूसरी तरफ़ के tones औसत में नहीं मिलते, इसलिए यह mean filter से ज़्यादा edges बचाने वाला noise removal है। HALCON के ``sigma_image`` (Non-linear smoothing with the sigma filter.) के समकक्ष है।"
   },
   "2d/sigmoid": {
    "fp": "95f40bf23d07",

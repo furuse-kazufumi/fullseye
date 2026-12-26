@@ -75,7 +75,7 @@ AUTO_SPECS = [{'halcon': 'tan_image',
   'in_sort': 'image',
   'out_sort': 'image',
   'shape': 'rank',
-  'params': {'kind': 'sigma'},
+  'params': {'kind': 'sigma_mean'},
   'doc': 'シグマフィルタ（sigma filter, Lee 型）によるノイズ抑制。窓内平均値との差が閾値（0.05〜0.4、b '
          'で振る）未満の画素だけを使って再平均化し、極端に外れた画素（ソルト&ペッパー雑音など）の影響を除く。該当画素が窓内に無ければ元の値をそのまま返す。a が窓サイズを '
          '3/5/7/9 に振る。\n'

@@ -556,13 +556,26 @@ def _sh_rank(p):
             return ndimage.percentile_filter(x, int(5 + 90 * b), size=k)
         if kind == "range":
             return _norm(ndimage.maximum_filter(x, k) - ndimage.minimum_filter(x, k))
-        if kind == "sigma":
+        if kind in ("sigma", "sigma_mean"):          # sigma_mean = eliminate_sp: 窓の平均から外れた画素を除いて平均
             m = ndimage.uniform_filter(x, k)
             sig = 0.05 + 0.35 * b
             near = np.abs(x - m) < sig
             sm = ndimage.uniform_filter(np.where(near, x, 0.0), k)
             cnt = ndimage.uniform_filter(near.astype(np.float64), k)
-            return np.where(cnt > 1e-6, sm / np.maximum(cnt, 1e-6), x)
+            out = np.where(cnt > 1e-6, sm / np.maximum(cnt, 1e-6), x)
+            if kind == "sigma_mean":
+                return out
+            # sigma_image(Lee): 比べる相手は窓の**中心画素**。窓の平均と比べると縁の向こうの画素が混ざる。
+            p = np.pad(x, k // 2, mode="symmetric")
+            total, count = np.zeros_like(x), np.zeros_like(x)
+            for i in range(k):
+                for j in range(k):
+                    w = p[i:i + x.shape[0], j:j + x.shape[1]]
+                    near = np.abs(w - x) < sig
+                    total += np.where(near, w, 0.0)
+                    count += near
+            lee = np.where(count > 0, total / np.maximum(count, 1.0), x)
+            return np.where(np.abs(out - lee) <= 1e-12, out, lee)      # 同じ値の画素は従来のビット列のまま
         if kind == "trimmed_mean":
             lo = ndimage.percentile_filter(x, 20, size=k)
             hi = ndimage.percentile_filter(x, 80, size=k)
@@ -1952,7 +1965,7 @@ SEED: list[tuple] = [
     ("rank_rect", "rank", IMG, IMG, "rank", {"kind": "rank"},
      '実装は ``rank_image`` と同一(``kind: "rank"``、正方窓のパーセンタイル\nフィルタ)。HALCON では ``rank_image``(任意マスク)と ``rank_rect``(矩形\nマスク限定)は別演算子だが、この代役ではどちらも同じ正方窓実装を指す。\nHALCON の ``rank_rect``（Compute a rank filter with rectangular masks.）\nの代役。\n\n``a`` が窓の一辺、``b`` がパーセンタイル(5〜95%)を振る。両方が使われる。'),
     ("sigma_image", "smoothing", IMG, IMG, "rank", {"kind": "sigma"},
-     'シグマフィルタによる非線形平滑化。中心画素値に近い(``|x-mean|<σ``)\n近傍画素だけを平均する ―― エッジ付近では反対側の階調が平均に混ざらないため、\n平均フィルタよりエッジを保ちやすいノイズ除去になる。HALCON の\n``sigma_image``（Non-linear smoothing with the sigma filter.）に相当。\n\n``a`` が窓の一辺を ``{3,5,7,9}`` で振る(内部の平均計算にも使う)。``b`` が\n許容帯域(シグマ、0.05〜0.4)を振る。両方が使われる。近傍がすべて帯域外の\n画素は元の値のまま残る。'),
+     'シグマフィルタによる非線形平滑化。窓の中心画素値に近い(``|x-中心|<σ``)\n近傍画素だけを平均する ―― エッジ付近では反対側の階調が平均に混ざらないため、\n平均フィルタよりエッジを保ちやすいノイズ除去になる。HALCON の\n``sigma_image``（Non-linear smoothing with the sigma filter.）に相当。\n\n``a`` が窓の一辺を ``{3,5,7,9}`` で振る(内部の平均計算にも使う)。``b`` が\n許容帯域(シグマ、0.05〜0.4)を振る。両方が使われる。近傍がすべて帯域外の\n画素は元の値のまま残る。'),
     ("trimmed_mean", "rank", IMG, IMG, "rank", {"kind": "trimmed_mean"},
      '20 パーセンタイルと 80 パーセンタイルのフィルタ結果の平均を返すことで\nトリム平均を近似する。外れ値(最小・最大側)の影響を除いた平均に近い値になる\nが、真の「中央 60% を平均する」トリム平均とは計算方法が異なる近似である点に\n注意。HALCON の ``trimmed_mean``（Smooth an image with an arbitrary rank\nmask.）の代役。\n\n``a`` が窓の一辺を ``{3,5,7,9}`` で振る。``b`` は未使用(トリム比率は 20/80\nに固定)。'),
     # ---- Morphology: gray -------------------------------------------------

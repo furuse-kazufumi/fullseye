@@ -33,6 +33,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `tm_radon_forward` with fewer views than rows: the views were spread so that the rows belonged to other angles than the reconstruction assumes, and the object moved. With 8 views an error of up to 3 pixels remains.
 - `harmonic_interpolation`, `inpainting_ct`, `inpainting_ced`, `inpainting_mcf`: in holes wider than about 15 pixels part of the old content stayed. The hole is now filled to the end. For `inpainting_ct` and `inpainting_ced` this is the new default `iterations=None`; a number gives the old result, with a warning when the hole is not finished.
 - `iv_gradient_inpaint`: the window was not filled to the end, the less the larger the picture.
+- `sigma_image`: neighbours were compared with the mean of the window and not with its centre pixel, so a sharp edge was smeared over the window. It keeps the edge now. It takes about 5 times as long (14 to 71 ms for 512 x 512). `eliminate_sp`, which used the same code to remove single wrong pixels, is unchanged.
 
 ### Defaults that changed since 1.3.4
 
@@ -63,6 +64,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `tm_radon_forward` with 13 views, then `tm_fbp_reconstruct`, object at (64, 102) | (59.8, 100.7) | within 1 pixel |
 | `harmonic_interpolation`, `inpainting_ct`, `inpainting_ced`, `inpainting_mcf`, a hole of 56 x 56 in a linear ramp, largest error | 0.37 to 0.52 | below 0.001 |
 | `iv_gradient_inpaint(a=1)` on a linear ramp of 256 x 256, largest error | 0.17 | below 0.001 |
+| `sigma_image` on a step from 0 to 1, values next to the step | 0.33, 0.67 | 0, 1 |
 
 ## 1.3.4 — 2026-12-26
 
