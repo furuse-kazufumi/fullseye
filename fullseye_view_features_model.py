@@ -489,6 +489,7 @@ class FeatureModel(Picking):
         self.then = None                                         # a second column for rows that are equal in the first one: (key, down)
         self.gather = False                                      # selected rows first
         self.start_picking()
+        self.columns_by_person = False                           # did the person choose the features?
         self.only, self.show_numbers, self.layout = False, True, "auto"
         self.wanted_view = "fit", None
         self.condition, self.passing = Condition("", self.names), np.ones(self.count, bool)
@@ -524,6 +525,7 @@ class FeatureModel(Picking):
             self.sorting = old.sorting
         self.only, self.show_numbers, self.layout = old.only, old.show_numbers, old.layout
         self.by_person, self.rule, self.gather = old.by_person, old.rule, old.gather
+        self.columns_by_person = old.columns_by_person
         if old.then and old.then[0] in (*self.keys, "number", "verdict"):
             self.then = old.then
         chosen = old.numbers[old.selected]

@@ -94,6 +94,9 @@ WORDS = {
                               "Aucune région sélectionnée"),
     "Zoom in": ("Zoom in", "拡大", "放大", "放大", "확대", "Vergrößern", "Agrandir"),
     "Zoom out": ("Zoom out", "縮小", "缩小", "縮小", "축소", "Verkleinern", "Réduire"),
+    "sorted by {name}, which is hidden": (
+        "sorted by {name}, which is hidden", "隠れている列 {name} で並べ替え中", "按隐藏的列 {name} 排序", "依隱藏的欄 {name} 排序", "숨긴 열 {name} 기준 정렬",
+        "sortiert nach {name} (ausgeblendet)", "trié par {name} (masquée)"),
     "Selected rows first": ("Selected rows first", "選んだ行を上に集める", "选中的行排在最前", "選取的列排在最前", "선택한 행을 위로", "Ausgewählte Zeilen zuerst", "Lignes sélectionnées d'abord"),
     "Only selected regions": ("Only selected regions", "選んだ領域だけを表示", "只显示选中的区域", "只顯示選取的區域", "선택한 영역만 표시", "Nur ausgewählte Regionen",
                               "Seulement les régions sélectionnées"),

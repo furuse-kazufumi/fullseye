@@ -25,7 +25,7 @@ def test_show_do_and_look(desk):
     listed = str(view.windows("list", "t"))
     assert ".kind=features" in listed
     assert (view.windows("t") == two()).all()
-    assert len(np.unique(desk.look("t")[0])) > 20
+    assert (desk.look("t")[0] == (224, 64, 251)).all(2).sum() > 100      # the outline of the selected region
     assert "circularity" in view.windows("do", "t", what="help")["answer"]["commands"]
 
 

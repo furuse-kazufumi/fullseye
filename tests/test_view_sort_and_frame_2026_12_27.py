@@ -123,3 +123,35 @@ def test_command_and_list(desk, tmp_path, capsys):
     assert view.cli(["windows", "list", "s"]) == 0
     out = capsys.readouterr().out
     assert ".sort=area desc, number desc" in out and ".labels=1,2" in out and ".frame=0,0,20,12" in out and ".frame_rule=inside" in out
+
+
+def test_features_chosen_by_the_person_stay(pane):
+    from fullseye_view_features_words import word
+    pane.command("columns area,circularity")
+    assert pane.model.columns == ["area", "circularity"]
+    pane.command("sort area desc")
+    said = []
+    pane.status.connect(said.append)
+    pane._toggle_column("area")                                  # the entry of the menu
+    assert pane.model.columns == ["circularity"] and rows(pane.model)[0] == 12
+    assert word("sorted by {name}, which is hidden").format(name=word("area") + " ▼") in said[-1]
+    with pytest.raises(ValueError, match="the person has chosen the features circularity"):
+        pane.command("columns area")
+    pane.set_content(pack(blocks(5, 6), kind="features", columns="area"), 9)
+    assert pane.model.columns == ["circularity"] and pane.model.sorting == ("area", True)
+    pane.command("columns area anyway")
+    assert pane.model.columns == ["area"]
+
+
+def test_features_on_the_command_line(desk, tmp_path):
+    from PIL import Image
+    Image.fromarray(blocks(9, 10).astype(np.uint8)).save(tmp_path / "l.png")
+    assert view.cli(["show", str(tmp_path / "l.png"), "--labels", "--features", "circularity,area", "--window", "f"]) == 0
+    assert view.windows("list", "f")["windows"][0]["columns"] == ["circularity", "area"]
+
+
+def test_the_menu_is_the_person(pane):
+    pane._do("columns shape")
+    before = list(pane.model.columns)
+    pane._do("columns - %s" % before[0])                         # "Hide this column"
+    assert pane.model.columns == before[1:] and pane.model.columns_by_person

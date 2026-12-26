@@ -19,7 +19,7 @@ from fullseye_view_widget import _numbers, _with_text, _zoom, cross, eight_bit, 
 
 LOOK_LEAST = 24                                                  # a region smaller than this on the screen is enlarged when it is looked at
 NUMBERS_MOST = 400                                               # numbers drawn in one picture
-ASKED = ("where", "limits", "columns", "sort", "only", "select")      # wishes of a call: they count once
+ASKED = ("where", "limits", "columns", "order", "only", "select")      # wishes of a call: they count once
 
 
 def _argb(rgb, alpha):
@@ -1142,6 +1142,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             kept = self.model if keep and self.model is not None and self.model.by_person and self.model.selected.any() else None
             if kept is not None and wanted["meta"].get("select") not in (None, ""):
                 wanted = {**wanted, "meta": {k: v for k, v in wanted["meta"].items() if k != "select"}}
+            if keep and self.model is not None and self.model.columns_by_person and wanted["meta"].get("columns"):
+                wanted = {**wanted, "meta": {k: v for k, v in wanted["meta"].items() if k != "columns"}}
             model = FeatureModel(wanted, self.model if keep else None)
             if kept is not None and "select" in item["meta"] and "select" not in wanted["meta"] and fresh:
                 model.dropped.append("the selection of the person stays: %s" % (model.selection_text() or "none of it is in the new picture"))
@@ -1340,7 +1342,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     raise ValueError("the person has selected %s in this window: ask before you change it, then say \"%s anyway\""
                                      % (model.selection_text(), " ".join(filter(None, (verb, rest)))))
                 text = "%s %s" % (verb, rest)
+            elif verb == "columns":                              # nor the features that the person has chosen
+                anyway = rest.casefold().split()[-1:] == ["anyway"]
+                rest = rest.strip()[:-6].strip() if anyway else rest.strip()
+                if model.columns_by_person and not anyway:
+                    raise ValueError("the person has chosen the features %s: ask before you change them, then say \"columns %s anyway\"" % (", ".join(model.columns), rest))
+                text = "columns %s" % rest
             answer = model.run(text)
+            if verb == "columns":
+                model.columns_by_person = False
             if verb in ("select", "look"):
                 model.by_person = False
             if verb == "look":
@@ -1367,8 +1377,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return self.model
 
         def _do(self, text):
+            """What a button or a menu entry does: the person may always change what the person has chosen."""
+            columns = text.startswith("columns")
             try:
-                self.command(text)
+                self.command(text + " anyway" if columns else text)
+                self.model.columns_by_person = self.model.columns_by_person or columns
             except ValueError as exc:
                 self.said.emit(str(exc))
 
@@ -1509,6 +1522,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def _toggle_column(self, key):
             self.model.toggle_column(key)
+            self.model.columns_by_person = True
             self._refresh()
 
         def _columns_menu(self):
@@ -1635,6 +1649,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             chosen = int(model.selected.sum())
             if chosen or model.frame is not None:                # "0 selected" after a rectangle that meets nothing
                 parts.append(word("%s selected") % chosen)
+            for key, down in filter(None, (model.sorting, model.then)):
+                if key in model.keys and key not in model.columns:       # its arrow cannot be seen
+                    parts.append(word("sorted by {name}, which is hidden").format(name=word(key) + (" ▼" if down else " ▲")))
             parts += ["%d × %d" % (model.shape[1], model.shape[0]), "%.4g %%" % (self.canvas.pixel_scale() * 100), *model.dropped]
             self.status.emit("   ·   ".join(parts))
             self.view_changed.emit()

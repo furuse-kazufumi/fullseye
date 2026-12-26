@@ -59,6 +59,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   selection. Other windows do not have them. By command: `select area 10,20,300,200 touch`, `tool frame`. A narrow window folds them into "…".
 - The table of features sorts by a click on a name (largest first, smallest first, as it was), Shift + click adds a second column, `--sort area:desc,length:asc`
   does it by command. Values that are missing stay last; copies and files have the order that is seen.
+- `--features area,circularity` (or a set: `shape`, `grey`, `all`) says which features the table shows. A program does not change features that the person has
+  chosen unless it says `columns area anyway`; the status line says when the table is sorted by a hidden column.
 - One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
 - The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
 
