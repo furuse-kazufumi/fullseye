@@ -28,7 +28,8 @@ import formula_set
 import formula_tree
 from formula_tree import FormulaError
 
-__all__ = ["FormulaError", "formula_image", "formula_svg", "formula_mathml", "write_formula_docx", "write_formula_pptx", "write_formula_html"]
+__all__ = ["FormulaError", "formula_image", "formula_svg", "formula_mathml", "formula_values", "result_latex", "annotate_formula", "annotate_formula_layout",
+           "write_formula_docx", "write_formula_pptx", "write_formula_html"]
 
 
 def _colour(color):
@@ -118,6 +119,237 @@ def formula_mathml(latex, display=True):
     True
     """
     return formula_tree.mathml(formula_tree.parse(latex), bool(display))
+
+
+def formula_values(latex, values, unit="", digits=4, answer=None, units=True):
+    """式に測った値を入れて、式・値を入れた式・答えの 3 段にする。
+
+    Parameters
+    ----------
+    latex : str
+        式。``C = \\frac{4\\pi A}{P^2}`` のように = は 1 つまで(無くてもよい)。
+    values : dict
+        記号(LaTeX)-> 値。値は数、``(値, 誤差)``、または ``{"value", "error", "unit", "name", "from"}``。``from`` は
+        どこで測ったかの覚え書き ``{"op": ..., "window": ..., "region": ...}``(数式の窓が出す)。誤差は標準不確かさ(1 σ)。
+    unit : str
+        答えの単位(``"mm"`` ``"px^2"`` ``"m/s"`` ``"deg"`` ``"%"``)。書くだけで換算はしない。ただし ``deg`` と ``%`` は数(π/180 と 1/100)なので計算に入る。
+    digits : int
+        誤差の無い数を見せる桁数(有効数字、1 から 15)。
+    answer : float or (float, float) or None
+        答えを外で計算した時の値(と誤差)。None なら式を計算する。総和や行列のように、ここで計算しない式には要る。
+    units : bool
+        値を入れた式の中にも単位を書くか。
+
+    Returns
+    -------
+    dict
+        ``formula`` ``substituted`` ``answer``(それぞれ単独で使える LaTeX)、``latex``(3 段を = でそろえた 1 つの式)、
+        ``text``(答えだけ、普通の字)、``value``(丸める前の答え)、``error``(無ければ None)、``unit``、
+        ``symbols``(記号・名前・値・単位・出どころの表)、``packages``(LaTeX で要る package)、``notes``(丸めと誤差の扱いの説明)。
+
+    Raises
+    ------
+    FormulaError
+        値の無い記号、式に無い記号、1 つに読めない式(``a/b c``、底の無い ``\\log``)、0 で割る式など。黙って推測しない。
+
+    Notes
+    -----
+    答えは丸める前の値から出す。見えている数で計算し直すと最後の桁がずれる事がある。``±`` は誤差を渡した時だけ付き、
+    答えの誤差は 1 次の伝播(記号どうしは独立)。誤差は 1 桁か 2 桁(Particle Data Group の決まり)、値は誤差と同じ位まで。
+
+    Examples
+    --------
+    >>> import formula
+    >>> r = formula.formula_values(r"C = \\frac{4\\pi A}{P^2}", {"A": (812.4, 1.5), "P": (103.7, 0.3)})
+    >>> r["text"], r["answer"]
+    ('0.949 ± 0.006', 'C = 0.949 \\\\pm 0.006')
+    >>> formula.formula_values("d = 2r", {"r": {"value": 1.25, "unit": "mm"}}, unit="mm")["substituted"]
+    'd = 2 \\\\times 1.25 \\\\, \\\\mathrm{mm}'
+    """
+    import formula_fill
+    f = formula_fill.Filled(latex, values, unit, "", digits, answer, units)
+    first, second, third = f.lines()
+    whole = f.aligned()
+    return {"formula": first, "substituted": second, "answer": third, "latex": whole, "text": f.plain, "value": float(f.value), "error": f.error, "unit": f.unit,
+            "symbols": f.table(), "packages": formula_tree.packages(formula_tree.parse(whole)), "notes": list(f.notes)}
+
+
+def result_latex(value, kind=None, digits=4, names=("x", "y"), errors=None, columns=None, units=None):
+    """ほかの op の結果を LaTeX の文字列にする。当てはめた線・円・平面・多項式は式に、行列と姿勢は行列に、特徴量は表(tabular)に。
+
+    Parameters
+    ----------
+    value : dict, tuple, list or array
+        結果そのもの。:func:`measure.fit_line` と :func:`measure.fit_circle` の dict、:func:`match3d.fit_plane_3d` の組、``numpy.polyfit`` の係数
+        (次数の高い方から)、2 次元の行列、:func:`camera.solve_pnp` の ``(R, t, 誤差)``、``apply_metrology_model`` の並び、``blob_features`` の dict。
+    kind : str or None
+        ``line`` ``circle`` ``plane`` ``polynomial`` ``matrix`` ``pose`` ``metrology`` ``table``。None なら形から決める(1 次元の係数は決められないので断る)。
+    digits : int
+        有効数字の桁数(1 から 15)。
+    names : (str, str)
+        横と縦の記号。x は列、y は行(下向き)。
+    errors : sequence or None
+        多項式の係数の誤差(係数と同じ並び)。渡した時だけ ``±`` が付く。
+    columns, units : sequence, dict
+        表に入れる列の名前と、列ごとの単位。表のほかでは使えない。
+
+    Returns
+    -------
+    dict
+        ``latex``、``kind``、``packages``(要る package。表は LaTeX だけで足りるので空)。
+
+    Notes
+    -----
+    行列と表は列ごとに小数点以下の桁をそろえる。行列で、その列の最大の 1e-13 倍より小さい要素は計算の丸め屑とみなし 0 と書く。
+    表の字(列の名前、文字の列)は全部逃がすので、``\\`` や ``%`` が入っていても命令として働かない。
+
+    Examples
+    --------
+    >>> import formula
+    >>> formula.result_latex({"cy": 11.0, "cx": 5.0, "dy": 0.8, "dx": 1.6, "rms": 0.0})["latex"]
+    'y = 0.5 x + 8.5'
+    >>> formula.result_latex([1.5, 0, -2.25], kind="polynomial")["latex"]
+    'y = 1.5 x^{2} - 2.25'
+    >>> print(formula.result_latex({"label": [1, 2], "area": [812.4, 97.25]}, units={"area": "px^2"})["latex"])
+    \\begin{tabular}{rr}
+    \\hline
+    label & area [$\\mathrm{px}^{2}$] \\\\
+    \\hline
+    $1$ & $812.40$ \\\\
+    $2$ & $97.25$ \\\\
+    \\hline
+    \\end{tabular}
+    """
+    import formula_results
+    text, kind = formula_results.result(value, kind, digits, names, errors, columns, units)
+    if kind == "table":
+        return {"latex": text, "kind": kind, "packages": ["CJK"] if any(ord(c) > 0x2E7F for c in text) else []}
+    return {"latex": text, "kind": kind, "packages": formula_tree.packages(formula_tree.parse(text))}
+
+
+# --------------------------------------------------------------------------- #
+# On a picture
+# --------------------------------------------------------------------------- #
+def _placed(latex, xy, anchor, font_size, pad, outline, font_path):
+    from annotate import _anchor_origin, _num, _pt
+    pad, outline = int(_num(pad, "pad", lo=0, hi=1000)), float(_num(outline, "outline", lo=0, hi=20))
+    x, y = _pt(xy, "xy")
+    margin = int(np.ceil(outline))
+    cover, base = formula_set.raster(formula_set.typeset(latex, font_size, font_path), margin)
+    h, w = cover.shape
+    x0, y0 = _anchor_origin(anchor, int(round(x)), int(round(y)), w + 2 * pad, h + 2 * pad)
+    place = {"rect": (int(x0), int(y0), w + 2 * pad, h + 2 * pad), "ink_rect": (int(x0) + pad + margin, int(y0) + pad + margin, w - 2 * margin, h - 2 * margin),
+             "baseline": int(y0) + pad + int(base)}
+    return cover, (int(x0) + pad, int(y0) + pad), place
+
+
+def annotate_formula_layout(latex, xy, anchor="lt", font_size=20, pad=6, outline=0, font_path=None):
+    """:func:`annotate_formula` が描く場所を、描かずに返す。
+
+    Returns
+    -------
+    dict
+        ``rect`` = 板と空きを含む ``(x, y, w, h)``、``ink_rect`` = 字だけの矩形、``baseline`` = 式の基線の行。横の文字と高さをそろえるのに使う。
+
+    Examples
+    --------
+    >>> import formula
+    >>> lay = formula.annotate_formula_layout("E = mc^2", (100, 50), anchor="cm")
+    >>> x, y, w, h = lay["rect"]
+    >>> abs(x + w / 2 - 100) <= 1 and abs(y + h / 2 - 50) <= 1
+    True
+    """
+    return _placed(latex, xy, anchor, font_size, pad, outline, font_path)[2]
+
+
+def annotate_formula(img, latex, xy, anchor="lt", font_size=20, color="neutral", text_color=None, box_color=None, box_alpha=0.72, pad=6, border=0,
+                     border_color=None, outline=0, outline_color=None, font_path=None, scheme="okabe_ito", min_contrast=None, style=None):
+    """画像の上に数式を置く。引数の並びは :func:`annotate.annotate_table` と同じ(字の代わりに LaTeX)。
+
+    Parameters
+    ----------
+    img : (H, W) or (H, W, C)
+        画像。写しに描いて返す。
+    latex : str
+        式(モジュールの説明の一覧)。値を入れた式は :func:`formula_values` の ``latex`` をそのまま渡せる。
+    xy : (x, y)
+        置く場所(画素)。``anchor`` の 2 字が、矩形のどこをそこへ合わせるかを決める(``lt`` = 左上、``cm`` = 真ん中、``rb`` = 右下)。
+    font_size : float
+        字の大きさ(em、画素)。
+    color : str or sequence
+        板と枠の色の役割名。
+    text_color, box_color, border_color, outline_color
+        字・板・枠・縁取りの色。None なら、字は板の上で読める方の明暗、縁取りは字と反対の明暗を選ぶ。
+    box_alpha : float
+        板の濃さ。0 で板なし。
+    outline : float
+        字の縁取りの太さ(画素、0 から 20)。板なしで写真の上に置く時に使う。
+    min_contrast : float or None
+        字と地の明るさの比の下限。None なら :mod:`annotate` の既定。割ると例外(読めない式を黙って置かない)。
+
+    Raises
+    ------
+    ValueError
+        画像からはみ出す時、読めない明るさの時。
+
+    Examples
+    --------
+    >>> import numpy as np, formula
+    >>> out = formula.annotate_formula(np.zeros((80, 200)), r"C = \\frac{4\\pi A}{P^2}", (10, 10))
+    >>> out.shape, bool(out.max() > 0.9)
+    ((80, 200), True)
+    """
+    import annotate as an
+    a = an._prep(img)
+    limit = float(an.DEFAULT_MIN_CONTRAST if min_contrast is None else an._num(min_contrast, "min_contrast", lo=0))
+    strength = float(an._num(box_alpha, "box_alpha", lo=0, hi=1))
+    border = int(an._num(border, "border", lo=0, integer=True))
+    if style is not None and not border:
+        raise ValueError("style= belongs to the border; give border=1 or more")
+    cover, (x, y), place = _placed(latex, xy, anchor, font_size, pad, outline, font_path)
+    rect = place["rect"]
+    an._check_inside(a, rect, "rect", "the formula")
+    rx, ry, rw, rh = rect
+    if strength > 0:
+        plate = np.zeros(a.shape[:2])
+        plate[ry:ry + rh, rx:rx + rw] = 1.0
+        a = an._blend(a, plate, an._channel_color(a, an._rgb(an._PLATE_RGB if box_color is None else box_color, scheme), scheme), strength)
+    ink = None if text_color is None else an._rgb(text_color, scheme)
+    here = (slice(y, y + cover.shape[0]), slice(x, x + cover.shape[1]))
+    if outline > 0:
+        under = an._under_rgb(a, rect)
+        if ink is None:
+            ink = max((an._rgb(an._INK_RGB, scheme), an._rgb(an._PLATE_RGB, scheme)), key=lambda c: an._contrast_ratio(c, under))
+        edge = an._rgb(outline_color, scheme) if outline_color is not None else \
+            max((an._rgb(an._INK_RGB, scheme), an._rgb(an._PLATE_RGB, scheme)), key=lambda c: an._contrast_ratio(c, ink))
+        if an._contrast_ratio(ink, edge) < limit:
+            raise ValueError("the text and its outline have contrast %.2f (minimum %g): choose another outline_color" % (an._contrast_ratio(ink, edge), limit))
+        weight = np.zeros(a.shape[:2])
+        weight[here] = _thicker(cover, float(outline))
+        a = an._blend(a, weight, an._channel_color(a, edge, scheme))
+    else:
+        ink = an._pick_ink(a, rect, ink, limit, scheme, "formula")
+    weight = np.zeros(a.shape[:2])
+    weight[here] = cover
+    a = an._blend(a, weight, an._channel_color(a, ink, scheme))
+    if border:
+        corners = [(rx, ry), (rx + rw - 1, ry), (rx + rw - 1, ry + rh - 1), (rx, ry + rh - 1)]
+        edge = an._rgb(color if border_color is None else border_color, scheme)
+        a = an.imagedraw.draw_polyline(a, corners, color=an._channel_color(a, edge, scheme), closed=True, **an._style(style, border))
+    return a
+
+
+def _thicker(cover, radius):
+    """被覆を半径 *radius* の円で太らせる。円の縁の画素は、かかる割合だけ薄くする。"""
+    n, out = int(np.ceil(radius)), cover.copy()
+    for dy in range(-n, n + 1):
+        for dx in range(-n, n + 1):
+            weight = min(1.0, radius + 1.0 - float(np.hypot(dy, dx)))
+            if weight > 0 and (dy or dx):
+                h, w = cover.shape
+                to = out[max(0, dy):h + min(0, dy), max(0, dx):w + min(0, dx)]
+                np.maximum(to, weight * cover[max(0, -dy):h + min(0, -dy), max(0, -dx):w + min(0, -dx)], out=to)
+    return out
 
 
 def write_formula_docx(path, formulas, title="", pictures=False, font_path=None):
