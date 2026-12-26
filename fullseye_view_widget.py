@@ -40,7 +40,22 @@ _WORDS = {
     "Pin: it stays here until you close it": (
         "ピン留め: 自分で閉じるまでここに残ります", "固定: 在您关闭之前一直留在这里", "釘選: 在您關閉之前一直留在這裡", "고정: 직접 닫을 때까지 여기에 남음",
         "Anheften: bleibt hier, bis Sie es schließen", "पिन: जब तक आप बंद न करें, यहीं रहेगी"),
-    "More tools": ("ほかの道具", "更多工具", "更多工具", "도구 더 보기", "Weitere Werkzeuge", "और औज़ार"),
+    "Menu": ("メニュー", "菜单", "選單", "메뉴", "Menü", "मेन्यू"),
+    "Everything that this window can do, with names and keys": (
+        "この窓でできる事の全部。名前とキーつき", "此窗口的全部功能, 附名称和按键", "此視窗的全部功能, 附名稱和按鍵", "이 창에서 할 수 있는 모든 것, 이름과 키 포함",
+        "Alles, was dieses Fenster kann, mit Namen und Tasten", "यह विंडो जो कुछ कर सकती है, नाम और कुंजियों के साथ"),
+    "Select": ("選ぶ", "选择", "選取", "선택", "Auswählen", "चुनें"),
+    "Table": ("表", "表格", "表格", "표", "Tabelle", "तालिका"),
+    "Chart": ("グラフ", "图表", "圖表", "그래프", "Diagramm", "चार्ट"),
+    "3-D view": ("3D の表示", "三维视图", "三維檢視", "3D 보기", "3-D-Ansicht", "3-D दृश्य"),
+    "Text": ("文字", "文本", "文字", "텍스트", "Text", "पाठ"),
+    "Film": ("動画", "视频", "影片", "동영상", "Film", "वीडियो"),
+    "Lens": ("レンズ", "镜头", "鏡頭", "렌즈", "Objektiv", "लेंस"),
+    "More": ("そのほか", "更多", "更多", "더 보기", "Mehr", "और"),
+    "Copy and save": ("コピーと保存", "复制和保存", "複製與儲存", "복사와 저장", "Kopieren und speichern", "कॉपी और सहेजें"),
+    "Arrange the windows side by side": ("窓を並べる", "并排排列窗口", "並排排列視窗", "창을 나란히 정렬", "Fenster nebeneinander anordnen", "विंडो साथ-साथ रखें"),
+    "Keys and mouse": ("キーとマウスの一覧", "按键和鼠标", "按鍵與滑鼠", "키와 마우스", "Tasten und Maus", "कुंजियाँ और माउस"),
+    "wheel": ("ホイール", "滚轮", "滾輪", "휠", "Mausrad", "व्हील"),
     "Always in front": ("いつも手前に表示", "始终置顶", "永遠在最上層", "항상 위에", "Immer im Vordergrund", "हमेशा सबसे आगे"),
     "mark: %s. The AI knows it as \"here\" (Esc removes it)": (
         "印: %s。AI には「ここ」で伝わります(Esc で消す)", "标记: %s。对 AI 说“这里”即指此处(Esc 清除)", "標記: %s。對 AI 說「這裡」即指此處(Esc 清除)",
@@ -218,6 +233,9 @@ def icon(QtGui, QtCore, name, colour=None, px=40):
     elif name in ("whole", "touch"):                             # a rectangle with a disc inside, or a disc over its edge
         rect(3, 5, 10 if name == "touch" else 14, 10, 0.6)
         ring(*((7.2, 7.2, 5.6, 5.6) if name == "whole" else (9.5, 6.5, 7, 7)), True)
+    elif name == "menu":
+        for y in (5, 10, 15):
+            line(3, y, 17, y)
     elif name == "layers":                                       # an outline and a filled region
         ring(3, 3, 9, 9)
         p.setBrush(ink)

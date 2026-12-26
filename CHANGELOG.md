@@ -69,6 +69,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - The numbers of the regions in the picture are automatic now: each has room, a small region gets it beside it with a line, and the line at the foot says how
   many are shown. A button (N), the right-click menu, `numbers auto|on|off` and `--numbers` set the same; the selected region and the one under the mouse
   always have theirs. `regions outline|fill|off` (O) changes how the regions are drawn.
+- Every window begins with a menu button (three lines, F10): all that the window can do, with names, drawings, keys and checks, from the same actions as the
+  buttons and the right mouse button. The row of buttons is shorter: zooming in and out, removing the selection and the scales of the histogram are in the menu.
+  It takes the place of "…" in narrow windows, where the tool in use stays visible.
 - One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
 - The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
 

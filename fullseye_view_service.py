@@ -65,6 +65,13 @@ WRAPPER_SECONDS = 20                                             # an unknown pr
 GRACE_SECONDS = 10 * 60                                          # an MCP server has ended, its AI client goes on: it may start the server again
 EMPTY_SECONDS = 20                                               # no window is open: a next picture soon meets a running process
 STAY_SECONDS = 1                                                 # the process waits this long after the last conversation
+#: The menu of a window, by the names of the actions of its pane: (title, names). Names that start with copy or save stand under "Copy and save", all
+#: others under the word for the kind of window. A new action of a pane is in the menu by itself.
+MENU = (("View", ("fit", "actual_size", "actual", "zoom_in", "zoom_out", "larger", "smaller", "wrap", "numbers", "regions", "below", "wireframe", "first_person")),
+        ("Select", ("tool_move", "tool_pick", "tool_frame", "rule", "select", "unselect")))
+OWN = {"features": "Table", "table": "Table", "chart": "Chart", "3d": "3-D view", "text": "Text", "graph": "Chart", "video": "Film", "lens": "Lens"}
+#: Not in the row of buttons: the wheel does it, or it is used seldom. They are in the menu.
+SELDOM = ("zoom_in", "zoom_out", "unselect", "log", "cumulative", "threshold")
 BAR = 30                                                         # height of the row with the buttons, above the picture
 FIRST_SECONDS = 30                                               # a window may take this long to draw (busy PC, first start, fonts)
 HIDDEN_SECONDS = 4                                               # it has drawn, but Windows does not show it: then the answer says so
@@ -597,7 +604,7 @@ def serve(endpoint):
             self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
             self.results, self.index = [], -1
             self.former = []                                     # names that the person has replaced: the AI still says them
-            self.pane, self.tools, self.selectors, self.more = None, None, None, None
+            self.pane, self.tools, self.selectors = None, None, None
             self.serial_shown = 0                                # last serial that has really been drawn
             self.asked, self.aim = None, None                    # rectangle after the last change made by a call; the one it aims at
             self.wish = (None, None)                             # place (parsed) and screen that the last call asked for
@@ -624,6 +631,13 @@ def serve(endpoint):
                 " QToolButton:checked:hover {{ background: {accent_hi}; border-color: {accent_hi}; color: {chrome}; }}"))
             self.bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             self.bar.customContextMenuRequested.connect(lambda at: self.menu_at(self.pane.mapFromGlobal(self.bar.mapToGlobal(at))))
+            self.menu_action = QtGui.QAction(icon(QtGui, QtCore, "menu"), tr("Menu"), self)
+            self.menu_action.setToolTip("%s (F10)\n%s" % (tr("Menu"), tr("Everything that this window can do, with names and keys")))
+            self.menu_action.setShortcut(QtGui.QKeySequence("F10"))
+            self.menu_action.triggered.connect(self.open_menu)
+            self.addAction(self.menu_action)
+            self.main = self.group([self.menu_action])
+            self.main.move(3, 3)
             self.switches = self.group([self.pin, self.always_front], 58)      # room for the word OFF: no change of width when switched
             self.busy = False
             self.over = QtWidgets.QWidget(self, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint
@@ -762,21 +776,13 @@ def serve(endpoint):
             if self.tools is not None:
                 self.tools.deleteLater()
                 self.selectors.deleteLater()
-            self.tools = self.group(pane.tool_actions())
             choices = pane.select_actions() if hasattr(pane, "select_actions") else []       # only where there are regions
-            self.selectors = self.group(choices, line=True)
-            self.more = QtWidgets.QToolButton(self.selectors)    # in a narrow window the same tools as a menu
-            self.more.setText("…")
-            self.more.setAccessibleName(tr("More tools"))
-            self.more.setToolTip(tr("More tools"))
-            self.more.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            self.more.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-            self.more.setStyleSheet("QToolButton { padding: 0; } QToolButton::menu-indicator { image: none; width: 0; }")
+            self.tools = self.group([a for a in pane.tool_actions() if self.name_of(a) not in SELDOM])
+            self.selectors = self.group([a for a in choices if self.name_of(a) not in SELDOM], line=True)
             self.selectors_width = self.selectors.sizeHint().width()
-            menu = QtWidgets.QMenu(self.more)
-            menu.addActions(choices)
-            self.more.setMenu(menu)
-            self.more.setGeometry(4, 0, 24, 24)
+            for action in choices:
+                if action.actionGroup() is not None:             # a narrow window shows only the tool in use
+                    action.toggled.connect(self.arrange_bar)
             self.arrange_bar()
 
         def group(self, actions, width=24, height=24, line=False):
@@ -828,27 +834,30 @@ def serve(endpoint):
             if room is not None:
                 desktop.lay(self.over, room, self)
 
-        def arrange_bar(self):
-            """What acts on the picture stands at the left, what acts on the window at the right: the pin and "always in
-            front", below the buttons of the system. In a narrow window the last tools go; they are in the menu, too."""
+        def arrange_bar(self, _on=None):
+            """The menu first, in every window; then what acts on the picture; at the right what acts on the window: the pin and "always in
+            front", below the buttons of the system. What has no room in a narrow window is in the menu. The tool that dragging uses now is
+            seen as long as anything is."""
             left = max(0, self.bar.width() - (0 if self.switches.isHidden() else self.switches.width()))
             self.switches.move(left, 3)
-            if self.tools is not None:
-                buttons = self.tools.findChildren(QtWidgets.QToolButton)
-                room = max(0, min(len(buttons), (left - 9) // 26))         # one is 24 wide, with 2 between two of them
-                for number, button in enumerate(buttons):
-                    button.setVisible(number < room)
-                self.tools.setGeometry(3, 3, 26 * room, 24)
-                self.tools.setVisible(room > 0)
-                chosen = [b for b in self.selectors.findChildren(QtWidgets.QToolButton) if b is not self.more]
-                free = left - 6 - 26 * room
-                whole = bool(chosen) and room == len(buttons) and self.selectors_width <= free
-                rest = bool(chosen) and not whole and room == len(buttons) and free >= 30
-                for button in chosen:
-                    button.setVisible(whole)
-                self.more.setVisible(rest)
-                self.selectors.setGeometry(5 + 26 * room, 3, self.selectors_width if whole else 30, 24)
-                self.selectors.setVisible(whole or rest)
+            if self.tools is None:
+                return
+            self.main.setVisible(left >= 30)
+            free, x = left - 34, 31
+            chosen = self.selectors.findChildren(QtWidgets.QToolButton)
+            buttons = self.tools.findChildren(QtWidgets.QToolButton)
+            whole = bool(chosen) and self.selectors_width + 26 * len(buttons) + 2 <= free
+            now = [b for b in chosen if b.isChecked() and b.defaultAction().actionGroup() is not None]
+            rest = 32 if now and not whole and free >= 32 else 0
+            room = max(0, min(len(buttons), (free - rest - (self.selectors_width if whole else 0)) // 26))      # one is 24 wide, with 2 between two of them
+            for number, button in enumerate(buttons):
+                button.setVisible(number < room)
+            self.tools.setGeometry(x, 3, 26 * room, 24)
+            self.tools.setVisible(room > 0)
+            for button in chosen:
+                button.setVisible(whole or bool(rest) and button in now)
+            self.selectors.setGeometry(x + 2 + 26 * room, 3, self.selectors_width if whole else 34, 24)
+            self.selectors.setVisible(whole or bool(rest))
 
         def painted(self, serial):
             self.serial_shown = serial
@@ -974,16 +983,112 @@ def serve(endpoint):
             for action in self.pane.menu_actions():
                 menu.addSeparator() if action is None else menu.addAction(action)
             menu.addSeparator()
+            self.window_menu(menu)
+            self.menu = menu
+            menu.popup(self.pane.mapToGlobal(position))
+
+        def name_of(self, action):
+            """The name under which a pane knows its action, or ""."""
+            for table in (getattr(self.pane, "actions_by_name", None), getattr(self.pane, "actions", None)):
+                for name, one in table.items() if isinstance(table, dict) else ():
+                    if one is action:
+                        return name
+            return ""
+
+        def sections(self):
+            """``[(title, [action or None])]``: all that the pane offers in its row, its tools and the menu of the right mouse button, each once."""
+            pane, seen = self.pane, set()
+            own, groups, saving = OWN.get(pane.kind, "More"), {title: [] for title, _ in MENU}, []
+            groups[own] = []
+            given = [*pane.tool_actions(), None, *(pane.select_actions() if hasattr(pane, "select_actions") else ()), None, *pane.menu_actions()]
+            for action in given:
+                if action is None:
+                    if groups[own] and groups[own][-1] is not None:
+                        groups[own].append(None)
+                    continue
+                if id(action) in seen or action.isSeparator():
+                    continue
+                seen.add(id(action))
+                name = self.name_of(action)
+                title = next((t for t, names in MENU if name in names), own)
+                (saving if name.startswith(("copy", "save")) else groups[title]).append(action)
+            found = [(title, actions) for title, actions in (*groups.items(), ("Copy and save", saving))]
+            return [(t, a[:-1] if a and a[-1] is None else a) for t, a in found if any(x is not None for x in a)]
+
+        def window_menu(self, menu):
+            """What every window can do with itself."""
             menu.addAction(self.pin)
             menu.addAction(self.always_front)
+            if len(self.conversation.windows) > 1:
+                menu.addAction(tr("Arrange the windows side by side"), self.side_by_side)
             menu.addSeparator()
             menu.addAction(tr("Rename"), self.rename_dialog)
             menu.addAction(tr("Rename the conversation"), lambda: self.rename_dialog(True))
             menu.addAction(tr("Close"), self.close)
             if len(self.conversation.windows) > 1:
                 menu.addAction(tr("Close all windows"), lambda: [w.close() for w in list(self.conversation.windows.values())])
+
+        def side_by_side(self):
+            """What the AI model gets with "tile". What it has not been told yet about closed windows stays for its next call."""
+            told = self.conversation.closed
+            self.conversation.closed = []
+            try:
+                service.change(self.conversation, {"action": "tile", "window": "all"})
+            except ValueError as exc:
+                self.say(str(exc))
+            self.conversation.closed = told
+
+        def open_menu(self):
+            """The menu behind the three lines: the same actions as the buttons and the right mouse button, with names, keys and checks."""
+            if self.pane is None:
+                return
+            menu = QtWidgets.QMenu(self)
+            menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            menu.setAccessibleName(tr("Menu"))
+            menu.setStyleSheet(studio_theme.fill("QMenu::icon:checked {{ background: {accent}; border-radius: 3px; }}"))      # on: as on the button
+            deep = []
+            for title, actions in self.sections():
+                part = menu.addMenu(tr(title))
+                for action in actions:
+                    if action is None:
+                        part.addSeparator()
+                    elif action.menu() is not None:              # not a third level: it stands in the menu itself
+                        deep.append(action)
+                    else:
+                        part.addAction(action)
+                if part.isEmpty():
+                    menu.removeAction(part.menuAction())
+            menu.addActions(deep)
+            menu.addSeparator()
+            self.window_menu(menu.addMenu(tr("Window")))
+            menu.addAction(tr("Keys and mouse"), self.show_keys)
+            menu.popup(self.main.mapToGlobal(QtCore.QPoint(0, self.main.height() + 2)))
+            menu.setActiveAction(menu.actions()[0])
             self.menu = menu
-            menu.popup(self.pane.mapToGlobal(position))
+
+        def show_keys(self):
+            """A sheet over the window with all its keys. Esc or a click closes it."""
+            rows = [(a.shortcut().toString(QtGui.QKeySequence.SequenceFormat.NativeText), a.text()) for _, actions in self.sections() for a in actions
+                    if a is not None and not a.shortcut().isEmpty()]
+            rows += [("F10", tr("Menu")), (tr("wheel"), tr("Zoom in") + " / " + tr("Zoom out"))]
+            sheet = QtWidgets.QFrame(self, Qt.WindowType.Popup)
+            sheet.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            sheet.setObjectName("keys")
+            sheet.setAccessibleName(tr("Keys and mouse"))
+            sheet.setStyleSheet(studio_theme.fill("#keys {{ background: {chrome}; border: 1px solid {line}; }} QLabel {{ background: transparent; }}"))
+            grid = QtWidgets.QGridLayout(sheet)
+            grid.setHorizontalSpacing(14)
+            grid.setVerticalSpacing(3)
+            half = max(12, (len(rows) + 1) // 2)
+            for i, (key, text) in enumerate(rows):
+                for column, words in enumerate((key, text)):
+                    label = QtWidgets.QLabel(words)
+                    label.setTextFormat(Qt.TextFormat.PlainText)
+                    grid.addWidget(label, i % half, column + 2 * (i // half))
+            sheet.adjustSize()
+            sheet.move(self.main.mapToGlobal(QtCore.QPoint(0, self.main.height() + 2)))
+            sheet.show()
+            self.sheet = sheet
 
         def rename_dialog(self, client=False):
             """The person gives the window (*client*: the whole conversation) another name. No nested event loop: the agent may close
