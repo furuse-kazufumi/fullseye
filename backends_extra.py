@@ -454,7 +454,9 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             _, markers = cv2.connectedComponents(sure_fg.astype(np.uint8))
             markers = markers + 1
             markers[unknown == 255] = 0
-            markers = cv2.watershed(img, markers)
+            # cv2.watershed は画像の外枠を中身に関係なく -1 にする。1 画素広げて渡し、その枠だけ切り捨てる。
+            img = cv2.copyMakeBorder(img, 1, 1, 1, 1, cv2.BORDER_REPLICATE)
+            markers = cv2.watershed(img, np.pad(markers, 1, mode="edge"))[1:-1, 1:-1]
             return (markers == -1).astype(np.float64)
 
         def _orb_cv(v, a, b):
