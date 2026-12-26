@@ -385,9 +385,13 @@ _KINDS = {
                "affine Momentinvariante I{} nach Flusser und Suk, nicht normiert", "Flusser और Suk का एफ़ाइन अपरिवर्ती I{}, बिना मापन"),
     "affine_scaled": ("{}: the same for any stretched, sheared or turned copy", "{}。伸ばす・ずらす・回しても同じ", "{};拉伸、剪切或旋转后不变", "{};拉伸、剪切或旋轉後不變",
                       "{}; 늘이거나 기울이거나 돌려도 같음", "{}: gleich für jede gestreckte, gescherte oder gedrehte Kopie", "{}; खींचने, तिरछा करने या घुमाने पर भी समान"),
-    "hu": ("invariant number {} of Hu: the same when moved, turned or scaled", "Hu の不変量の {} 番。動かす・回す・拡大しても同じ", "Hu 的第 {} 个不变矩;平移、旋转、缩放后不变",
-           "Hu 的第 {} 個不變矩;平移、旋轉、縮放後不變", "Hu의 {}번째 불변량; 옮기거나 돌리거나 확대해도 같음", "Invariante Nummer {} von Hu: gleich beim Verschieben, Drehen, Skalieren",
-           "Hu का अपरिवर्ती क्रमांक {}; खिसकाने, घुमाने या मापन पर समान"),
+    "hu": ("invariant number {} of Hu: the same when moved, turned or scaled; from the pixel centres",
+           "Hu の不変量の {} 番。動かす・回す・拡大しても同じ。画素の中心で計算",
+           "Hu 的第 {} 个不变矩;平移、旋转、缩放后不变；按像素中心计算",
+           "Hu 的第 {} 個不變矩;平移、旋轉、縮放後不變；按像素中心計算",
+           "Hu의 {}번째 불변량; 옮기거나 돌리거나 확대해도 같음; 화소 중심으로 계산",
+           "Invariante Nummer {} von Hu: gleich beim Verschieben, Drehen, Skalieren; aus den Pixelmitten",
+           "Hu का अपरिवर्ती क्रमांक {}; खिसकाने, घुमाने या मापन पर समान; pixel के केंद्रों से"),
 }
 _EIGEN = {"ia": ("larger eigenvalue", "大きい固有値", "较大特征值", "較大特徵值", "큰 고윳값", "größerer Eigenwert", "बड़ा अभिलक्षणिक मान"),
           "ib": ("smaller eigenvalue", "小さい固有値", "较小特征值", "較小特徵值", "작은 고윳값", "kleinerer Eigenwert", "छोटा अभिलक्षणिक मान")}

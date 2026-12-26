@@ -117,6 +117,17 @@ def test_items_shared_with_blob_features_have_its_values():
     assert checked > 1000
 
 
+def test_hu_s_invariants_are_those_of_opencv():
+    cv2 = pytest.importorskip("cv2")
+    lab = _scene(4)
+    t = fs.object_table(lab, features="area hu1 hu2 hu3 hu4 hu5 hu6 hu7")
+    big = [i for i in range(t["n"]) if t["area"][i] >= 3]
+    assert len(big) > 5
+    ours = [[t["hu%d" % k][i] for k in range(1, 8)] for i in big]
+    theirs = [cv2.HuMoments(cv2.moments((lab == t["label"][i]).astype(np.uint8), binaryImage=True)).ravel() for i in big]
+    np.testing.assert_allclose(ours, theirs, rtol=1e-7, atol=1e-12)
+
+
 def test_grey_and_colour_items_are_the_statistics_of_the_pixels():
     lab = _scene(3)
     rng = np.random.default_rng(0)

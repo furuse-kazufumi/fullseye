@@ -265,13 +265,13 @@ value where a region is too small, colour and texture items, percentiles, and un
 | `moments_psi2` | moments | 2 | - | 3 | moments_i2 / area^10: the same for any stretched, sheared or turned copy |
 | `moments_psi3` | moments | 2 | - | 3 | moments_i3 / area^7: the same for any stretched, sheared or turned copy |
 | `moments_psi4` | moments | 2 | - | 3 | moments_i4 / area^11: the same for any stretched, sheared or turned copy |
-| `hu1` | moments | 2 | - | 3 | invariant number 1 of Hu: the same when moved, turned or scaled |
-| `hu2` | moments | 2 | - | 3 | invariant number 2 of Hu: the same when moved, turned or scaled |
-| `hu3` | moments | 2 | - | 3 | invariant number 3 of Hu: the same when moved, turned or scaled |
-| `hu4` | moments | 2 | - | 3 | invariant number 4 of Hu: the same when moved, turned or scaled |
-| `hu5` | moments | 2 | - | 3 | invariant number 5 of Hu: the same when moved, turned or scaled |
-| `hu6` | moments | 2 | - | 3 | invariant number 6 of Hu: the same when moved, turned or scaled |
-| `hu7` | moments | 2 | - | 3 | invariant number 7 of Hu: the same when moved, turned or scaled |
+| `hu1` | moments | 2 | - | 3 | invariant number 1 of Hu: the same when moved, turned or scaled; from the pixel centres |
+| `hu2` | moments | 2 | - | 3 | invariant number 2 of Hu: the same when moved, turned or scaled; from the pixel centres |
+| `hu3` | moments | 2 | - | 3 | invariant number 3 of Hu: the same when moved, turned or scaled; from the pixel centres |
+| `hu4` | moments | 2 | - | 3 | invariant number 4 of Hu: the same when moved, turned or scaled; from the pixel centres |
+| `hu5` | moments | 2 | - | 3 | invariant number 5 of Hu: the same when moved, turned or scaled; from the pixel centres |
+| `hu6` | moments | 2 | - | 3 | invariant number 6 of Hu: the same when moved, turned or scaled; from the pixel centres |
+| `hu7` | moments | 2 | - | 3 | invariant number 7 of Hu: the same when moved, turned or scaled; from the pixel centres |
 | `mean_gray` | gray | 2, 3 | grey value | 1 | mean grey value |
 | `deviation_gray` | gray | 2, 3 | grey value | 2 | standard deviation of the grey values |
 | `min_gray` | gray | 2, 3 | grey value | 1 | smallest grey value |

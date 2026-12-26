@@ -436,8 +436,9 @@ def _moments(j):
             + u03 ** 2 * u20 ** 3)
     for i, (v, power) in enumerate(((one, 4), (two, 10), (three, 7), (four, 11)), 1):
         out["moments_i%d" % i], out["moments_psi%d" % i] = v, v / a ** power
-    # Hu's seven, x the column and y the row, each pixel a square as in realrun.hu_moments
-    n20, n02, n11 = (u02 + a / 12) / a ** 2, (u20 + a / 12) / a ** 2, u11 / a ** 2
+    # Hu's seven from the pixel centres, x the column and y the row, as OpenCV and the existing moments_hu have them (scikit-image swaps
+    # the axes: its 7th has the other sign; realrun.hu_moments takes pixels as squares: 1 / (6 area) more in the first)
+    n20, n02, n11 = u02 / a ** 2, u20 / a ** 2, u11 / a ** 2
     n30, n03, n21, n12 = (v / a ** 2.5 for v in (u03, u30, u12, u21))
     p, q, f, g = n30 + n12, n21 + n03, n30 - 3 * n12, 3 * n21 - n03
     out["hu1"], out["hu2"], out["hu3"], out["hu4"] = n20 + n02, (n20 - n02) ** 2 + 4 * n11 ** 2, f * f + g * g, p * p + q * q
