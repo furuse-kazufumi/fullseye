@@ -130,10 +130,17 @@ def _speeds(name: str, value: Any, n: int, scale: np.ndarray) -> np.ndarray:
     return a * scale
 
 
-def _make(name, pre, post, prismatic, limits, speed, convention, ignored=()) -> dict:
+def _make(name, pre, post, prismatic, limits, speed, convention, ignored=(), base_pose=None) -> dict:
     n = len(prismatic)
+    base = np.eye(4) if base_pose is None else _check_poses("base_pose", base_pose)[0]
+    if base_pose is not None:
+        if len(base) != 1:
+            raise ValueError("base_pose must be one 4 x 4 matrix")
+        base = base[0]
+        pre = [base @ pre[0], *pre[1:]]
     return {"name": str(name), "n": n, "pre": np.asarray(pre, float), "post": np.asarray(post, float),
             "prismatic": np.asarray(prismatic, bool), "limits": limits, "speed": speed, "tool": np.eye(4),
+            "base": base, "speed_unknown": (),
             "joint_names": tuple("joint%d" % (i + 1) for i in range(n)), "convention": convention,
             "length_unit": "m", "angle_unit": "rad", "ignored": tuple(ignored)}
 
@@ -168,7 +175,7 @@ def _check_poses(name: str, T: Any) -> tuple[np.ndarray, bool]:
 
 # ---------------------------------------------------------------- the model
 def arm_from_dh(rows, *, convention: str, length_unit: str, angle_unit: str, prismatic=None, limits=None,
-                speed=None, name: str = "arm") -> dict:
+                speed=None, base_pose=None, name: str = "arm") -> dict:
     """Robot arm from a table of Denavit-Hartenberg parameters, one row ``(theta_offset, d, a, alpha)`` per joint.
 
     ``convention`` has no default because the same numbers give another arm under the other one:
@@ -179,7 +186,9 @@ def arm_from_dh(rows, *, convention: str, length_unit: str, angle_unit: str, pri
 
     ``length_unit`` is ``"m"`` or ``"mm"``, ``angle_unit`` ``"rad"`` or ``"deg"``; both must be given and also apply to
     ``limits`` (rows lower, upper) and ``speed`` (per second). ``prismatic`` marks sliding joints, whose value is added
-    to ``d``. Without ``limits`` a joint is unlimited. The result is in metres and radians.
+    to ``d``. Without ``limits`` a joint is unlimited. ``base_pose`` (4 x 4, metres) says where the
+    base stands in the world, for example on a tilted plate or under a ceiling; every pose is then in the world frame.
+    The result is in metres and radians.
     """
     if convention not in ("standard", "modified"):
         raise ValueError("convention must be 'standard' or 'modified' (the same table means another arm), got %r"
@@ -202,17 +211,21 @@ def arm_from_dh(rows, *, convention: str, length_unit: str, angle_unit: str, pri
         post.append(turn @ bend if convention == "standard" else turn)
     scale = np.where(slide, L, A)
     return _make(name, pre, post, slide, _limits("limits", limits, n, scale), _speeds("speed", speed, n, scale),
-                 "dh_" + convention)
+                 "dh_" + convention, base_pose=base_pose)
 
 
-def arm_from_urdf(xml, *, base_link: str | None = None, tip_link: str | None = None) -> dict:
+def arm_from_urdf(xml, *, base_link: str | None = None, tip_link: str | None = None, base_pose=None) -> dict:
     """Robot arm from a URDF: the joints in a row between two links (``revolute``, ``continuous``, ``prismatic``, ``fixed``).
 
     A ``str`` is the XML text itself; pass ``pathlib.Path`` for a file. DOCTYPE and entities are refused, and nothing the
     file refers to is opened: mesh and texture names are only listed under ``ignored``, and a file with ``xacro`` or
     ``include`` elements is refused (expand it first). Lengths are metres and angles radians, as URDF defines them.
     Without ``base_link`` the root is used; without ``tip_link`` the tree must have a single end, otherwise the ends are
-    named in the error. Mimic, planar and floating joints on the way are refused.
+    named in the error. Mimic, planar and floating joints on the way are refused. ``base_pose`` places the base link in
+    the world.
+
+    A ``<limit>`` whose ``velocity`` is 0 or missing is taken as "not stated": the speed of that joint is then unlimited, a
+    ``UserWarning`` names it and ``speed_unknown`` lists it. Set ``arm["speed"]`` before trusting the times of a path.
     """
     from safe_xml import safe_xml_parse
     root = safe_xml_parse(xml, op="arm_from_urdf")
@@ -265,7 +278,7 @@ def arm_from_urdf(xml, *, base_link: str | None = None, tip_link: str | None = N
         link = up
     if base_link is not None and link != base_link:
         raise ValueError("arm_from_urdf: %r is not on the way from the root to %r" % (base_link, tip_link))
-    pre, post, slide, lim, spd, names = [], [], [], [], [], []
+    pre, post, slide, lim, spd, names, unknown = [], [], [], [], [], [], []
     held = np.eye(4)                                   # fixed joints since the last moving one
     for j in reversed(chain):
         kind, label = j.get("type"), j.get("name")
@@ -289,12 +302,14 @@ def arm_from_urdf(xml, *, base_link: str | None = None, tip_link: str | None = N
         if e is None and kind != "continuous":
             raise ValueError("arm_from_urdf: joint %r has no <limit>; URDF requires it" % label)
         try:
-            v = float(e.get("velocity", "inf")) if e is not None else np.inf
+            v = float(e.get("velocity", "0")) if e is not None else np.inf
             lo, hi = (-np.inf, np.inf) if kind == "continuous" else (float(e.get("lower", 0)), float(e.get("upper", 0)))
         except ValueError:
             raise ValueError("arm_from_urdf: the limit of joint %r is not a number" % label) from None
         lim.append((lo, hi))
-        spd.append(v if v != 0 else np.inf)            # 0 is written for "not stated"
+        if v == 0:                                     # written for "not stated"
+            unknown.append(label)
+        spd.append(v if v != 0 else np.inf)
         names.append(label)
     if not pre:
         raise ValueError("arm_from_urdf: no moving joint between the two links")
@@ -302,26 +317,38 @@ def arm_from_urdf(xml, *, base_link: str | None = None, tip_link: str | None = N
     n = len(pre)
     one = np.ones(n)
     arm = _make(root.get("name", "arm"), pre, post, slide, _limits("arm_from_urdf: limit", lim, n, one),
-                _speeds("arm_from_urdf: velocity", spd, n, one), "urdf", ignored)
-    arm["joint_names"] = tuple(names)
+                _speeds("arm_from_urdf: velocity", spd, n, one), "urdf", ignored, base_pose)
+    arm["joint_names"], arm["speed_unknown"] = tuple(names), tuple(unknown)
+    if unknown:
+        import warnings
+        warnings.warn("arm_from_urdf: joint %s has velocity 0 or none in its limit; its speed is taken as unlimited"
+                      % ", ".join(repr(k) for k in unknown), UserWarning, stacklevel=2)
     return arm
 
 
-def arm_preset(model: str = "ur5e") -> dict:
+def arm_preset(model: str = "ur5e", *, elbow_deg: float = 160.0, base_pose=None) -> dict:
     """Robot arm of a real type from the published figures of its maker: ``"ur5e"`` (Universal Robots, 6 joints).
 
     DH parameters: the nominal values in the maker's article "DH Parameters for calculations of kinematics and
-    dynamics" (universal-robots.com). Joint range +-360 degrees and 180 degrees/s: UR5e user manual, as quoted in the
-    maker's ROS 2 description, which itself narrows the elbow to +-180 degrees for its path planners.
+    dynamics" (universal-robots.com). 180 degrees/s for every joint. The range is +-360 degrees, except for the elbow,
+    where the maker's manuals differ: +-160 degrees in the one for SW 10.12.1, +-360 degrees in the one for SW 5.21 (page
+    "Technical Specifications UR5e" of each). The narrower one is used; ``elbow_deg=360`` gives the older figure. Which one
+    holds for your arm is written in the manual that came with it. ``base_pose`` places the base in the world.
+
     ``body`` holds cylinders with **provisional** radii for :func:`armpath.arm_clearance`. A delivered arm has its own calibrated values, which differ from the nominal ones; read them from the controller
     when tenths of a millimetre matter.
     """
     if model != "ur5e":
         raise ValueError("model must be 'ur5e', got %r; use arm_from_dh or arm_from_urdf for others" % (model,))
+    elbow = _positive("elbow_deg", elbow_deg)
+    if elbow > 360:
+        raise ValueError("elbow_deg must be at most 360, got %r" % (elbow_deg,))
+    limits = np.tile([-_TWO_PI, _TWO_PI], (6, 1))
+    limits[2] = -math.radians(elbow), math.radians(elbow)
     h = math.pi / 2
     arm = arm_from_dh([(0, 0.1625, 0, h), (0, 0, -0.425, 0), (0, 0, -0.3922, 0), (0, 0.1333, 0, h),
                         (0, 0.0997, 0, -h), (0, 0.0996, 0, 0)], convention="standard", length_unit="m",
-                       angle_unit="rad", limits=[(-_TWO_PI, _TWO_PI)] * 6, speed=[math.pi] * 6, name="UR5e")
+                       angle_unit="rad", limits=limits, speed=[math.pi] * 6, base_pose=base_pose, name="UR5e")
     # (link the body moves with, 0 = the base; start; end; radius), in the frame of that link. The side offsets 138 mm and
     # 7 mm are the maker's (ur_description, config/ur5e/visual_parameters.yaml); all radii are PROVISIONAL, not from its CAD.
     arm["body"] = (("base", 0, (0, 0, 0), (0, 0, 0.1625), 0.06), ("shoulder", 1, (0, 0, 0), (0, 0, 0.138), 0.06),
@@ -420,14 +447,28 @@ def _char_length(arm: dict) -> float:
     return r if 0 < r < np.inf else 1.0
 
 
+def _rank(arm: dict, task: str = "pose") -> int:
+    """Number of independent directions the tip of this arm can move in at all (3 for an arm that stays in a plane)."""
+    lim, slide, L = arm["limits"], arm["prismatic"], _char_length(arm)
+    lo = np.where(np.isfinite(lim[:, 0]), lim[:, 0], np.where(slide, -L, -math.pi))
+    hi = np.where(np.isfinite(lim[:, 1]), lim[:, 1], np.where(slide, L, math.pi))
+    q = np.random.default_rng(0).uniform(np.minimum(lo, hi), np.maximum(lo, hi), (12, arm["n"]))
+    axes, _, tip = _forward(arm, q)
+    _, J = _task_rows(_jacobian(axes, tip, slide), tip, tip, task, L)
+    return int(np.sum(np.linalg.svd(J, compute_uv=False) > 1e-9, axis=1).max())
+
+
 def arm_manipulability(arm: dict, q_rad) -> dict:
     """How close a robot arm is to a singular position, where some direction of motion is lost.
 
     From the singular values of the Jacobian, with its three rows of speed divided by ``length_m`` (the stretched length
     of the arm) so that metres and radians can be compared: ``smallest`` (0 = singular), ``condition`` (largest /
     smallest, inf when singular), ``manipulability`` (their product, Yoshikawa's measure) and ``lost_motion`` (6: the
-    direction, speed then turning, that is hardest to move in). An arm with fewer than 6 joints is measured in the
-    directions it has.
+    direction, speed then turning, that is hardest to move in).
+
+    Only the directions the arm has at all are measured: 6 for most, 3 for an arm that stays in a plane, never more than
+    joints. Their number is found from a few other positions of the same arm, so a singular position does not hide it.
+    ``motions`` (r x 6, unit rows: speed in units of ``length_m``, then turning) says which directions were measured here.
     """
     q, one = _check_q(_check_arm(arm), q_rad)
     axes, _, tip = _forward(arm, q)
@@ -436,10 +477,12 @@ def arm_manipulability(arm: dict, q_rad) -> dict:
     J[:, :3] /= L
     U, s, _ = np.linalg.svd(J, full_matrices=False)
     s = np.where(s < 1e-14 * np.maximum(s[:, :1], 1e-300), 0.0, s)
+    k = max(_rank(arm), 1)
+    U, s = U[:, :, :k], s[:, :k]
     with np.errstate(divide="ignore", invalid="ignore"):
         cond = np.where(s[:, -1] > 0, s[:, 0] / s[:, -1], np.inf)
     out = {"smallest": s[:, -1], "condition": cond, "manipulability": s.prod(axis=1), "lost_motion": U[:, :, -1],
-           "singular_values": s}
+           "singular_values": s, "motions": np.swapaxes(U, 1, 2)}
     out = {k: (v[0] if v.ndim > 1 else float(v[0])) if one else v for k, v in out.items()}
     out["length_m"] = L
     return out
@@ -622,7 +665,10 @@ def arm_ik(arm: dict, tip_pose, *, singular_tol: float = 1e-6) -> dict:
     A pose at a singular position has no answer here: there two branches fall together or a joint can take any value.
     ``singular_tol`` (sine of the angle, or length / arm length) says how near counts. Angles are given in
     (-180, 180] degrees, moved by a full turn where only that lies in the range; with a range wider than a full turn
-    further answers differ by 360 degrees. Every answer is put through :func:`arm_fk` before it is returned.
+    (+-360 degrees of a UR5e) the same position is also reached with any joint 360 degrees further, as long as that lies in
+    the range; those answers are **not** listed. The angles here can therefore be a full turn away from where the arm stands:
+    use :func:`arm_ik_pen` with ``near_rad`` or ``armpath.arm_path`` with ``start_rad``, which take the turns into account.
+    Every answer is put through :func:`arm_fk` before it is returned.
     """
     _check_arm(arm)
     T, one = _check_poses("tip_pose", tip_pose)
@@ -732,7 +778,7 @@ def arm_ik_numeric(arm: dict, tip_pose, *, task: str = "pose", start_rad=None, s
 
     An answer is given only when the tip is within ``pos_tol_m`` and ``ang_tol_rad``. Otherwise ``q_rad`` is nan and
     ``why`` is ``unreachable`` (further than the stretched arm), ``limit`` (found only outside the ranges), ``singular``
-    (found, but a direction of motion is lost there: smallest singular value below ``singular_tol``) or ``not_found``.
+    (every answer found is one where a direction of motion is lost: smallest singular value below ``singular_tol``) or ``not_found``.
     ``not_found`` is no proof that no answer exists. ``error_m`` and ``error_rad`` are those of the best try, in every
     case. ``(N, 4, 4)`` poses are solved one after another, each starting from the answer before it.
     """
@@ -753,10 +799,7 @@ def arm_ik_numeric(arm: dict, tip_pose, *, task: str = "pose", start_rad=None, s
     rng = np.random.default_rng(seed)
     draw = rng.uniform(lo, hi, size=(int(starts), n))
     first = 0.5 * (lo + hi) if start_rad is None else _finite("start_rad", start_rad, (n,))
-    probe = draw[:8]
-    axes, _, tip = _forward(arm, probe)
-    _, Jt = _task_rows(_jacobian(axes, tip, slide), tip, tip, task, L)
-    rank = int(max(np.sum(np.linalg.svd(Jt, compute_uv=False) > 1e-9, axis=1)))   # directions the arm has at all
+    rank = _rank(arm, task)                            # directions the arm has at all
     wide = np.where(slide[:, None], lim, [-np.inf, np.inf])
     reach, origin = _reach(arm), arm["pre"][0][:3, 3]
     N = len(T)
@@ -765,22 +808,34 @@ def arm_ik_numeric(arm: dict, tip_pose, *, task: str = "pose", start_rad=None, s
         x0 = draw.copy()
         x0[0] = first
         far = float(np.linalg.norm(T[i, :3, 3] - origin)) > reach * (1 + 1e-9) + pos_tol
-        q, e, J = _descend(arm, T[i], x0[:1], task, lim, L, pos_tol, ang_tol, iterations)
-        d, a = _errors(e, L)
-        good = (d <= pos_tol) & (a <= ang_tol)
-        if not good.any() and not far and starts > 1:
-            q, e, J = _descend(arm, T[i], x0, task, lim, L, pos_tol, ang_tol, iterations)
-            d, a = _errors(e, L)
-            good = (d <= pos_tol) & (a <= ang_tol)
-        k = int(np.argmin(np.where(good, 0.0, 1.0) * 1e9 + d / L + a))
-        err[i] = d[k], a[k]
-        if good[k]:
-            s = np.linalg.svd(J[k], compute_uv=False)
-            if rank == 0 or s[rank - 1] < s_tol:
-                why[i] = "singular"
-                continue
-            out_q[i], why[i] = q[k], "ok"
-            first = q[k]
+        hit, lost = None, False
+        best = np.inf
+        for x in (x0[:1], x0[1:]):                     # the given start alone, then the others
+            while len(x) and hit is None:
+                q, e, J = _descend(arm, T[i], x, task, lim, L, pos_tol, ang_tol, iterations)
+                d, a = _errors(e, L)
+                k = int(np.argmin(d / L + a))
+                if not lost and d[k] / L + a[k] < best:
+                    best, err[i] = d[k] / L + a[k], (d[k], a[k])
+                good = (d <= pos_tol) & (a <= ang_tol)
+                if not good.any():
+                    break
+                s = np.linalg.svd(J, compute_uv=False)[:, rank - 1] if rank else np.zeros(len(q))
+                # beside a singular position an angle can be off by the root of the error that is left; that is no way out
+                fine = good & (s >= np.maximum(s_tol, 3.0 * np.sqrt(d / L + a)))
+                if fine.any():
+                    hit = int(np.argmin(np.where(fine, d / L + a, np.inf)))
+                    out_q[i], err[i], why[i] = q[hit], (d[hit], a[hit]), "ok"
+                    first = q[hit]
+                else:                                  # only singular ones so far: the other starts go on
+                    lost, err[i] = True, (d[k], a[k])
+                    x = q[~good]
+            if hit is not None or far:
+                break
+        if hit is not None:
+            continue
+        if lost:
+            why[i] = "singular"
         elif far:
             why[i] = "unreachable"
         else:
@@ -798,6 +853,20 @@ def arm_ik_numeric(arm: dict, tip_pose, *, task: str = "pose", start_rad=None, s
     return out
 
 
+def _nearest_turns(arm: dict, q: np.ndarray, near: np.ndarray) -> np.ndarray:
+    """The same positions with every turning joint moved by full turns as near to ``near`` as its range allows."""
+    lo, hi = arm["limits"][:, 0], arm["limits"][:, 1]
+    a, b = np.ceil((lo - q) / _TWO_PI - 1e-9), np.floor((hi - q) / _TWO_PI + 1e-9)
+    k = np.clip(np.round((near - q) / _TWO_PI), a, np.maximum(a, b))
+    return np.where(arm["prismatic"], q, q + _TWO_PI * k)
+
+
+def _roll_at(arm: dict, q: np.ndarray, R: np.ndarray) -> float:
+    """Turn about the pen, counted from the frame ``R``, that the arm has at ``q``."""
+    A = R.T @ _forward(arm, q[None])[2][0, :3, :3]
+    return math.atan2(A[1, 0] - A[0, 1], A[0, 0] + A[1, 1])
+
+
 def arm_ik_pen(arm: dict, points_m, direction, *, rolls: int = 36, near_rad=None) -> dict:
     """Inverse kinematics for a pen: the tip at each point, the pen along ``direction``, turned about itself as it likes.
 
@@ -807,7 +876,10 @@ def arm_ik_pen(arm: dict, points_m, direction, *, rolls: int = 36, near_rad=None
 
     Returned per point: ``q_rad`` (n; nan without an answer) and ``why``, and all ``candidates_rad`` (K x n, nan where
     there is none), from which a path can choose. ``q_rad`` is the candidate nearest to ``near_rad`` (largest joint
-    difference) if that is given, else the one furthest from a singular position. ``roll_rad`` (K) is the turn of each
+    difference) if that is given, else the one furthest from a singular position. With ``near_rad`` every candidate is
+    given with the full turns that bring it nearest within the ranges (a joint at 200 degrees stays there and is not moved
+    to -160), and the turn about the pen that the arm has there is among those tried. Without it the angles are those of
+    :func:`arm_ik`, in (-180, 180] degrees where the range allows. ``roll_rad`` (K) is the turn of each
     candidate, counted from an arbitrary but fixed direction; nan for the search.
     """
     _check_arm(arm)
@@ -815,6 +887,8 @@ def arm_ik_pen(arm: dict, points_m, direction, *, rolls: int = 36, near_rad=None
     if P.ndim not in (1, 2) or P.shape[-1] != 3:
         raise ValueError("points_m must be (3,) or (N, 3), got %s" % (P.shape,))
     one, P = P.ndim == 1, np.atleast_2d(P)
+    if not len(P):
+        raise ValueError("points_m has no points")
     D = _finite("direction", direction)
     if D.shape not in ((3,), P.shape):
         raise ValueError("direction must be (3,) or one vector per point, got %s" % (D.shape,))
@@ -834,10 +908,14 @@ def arm_ik_pen(arm: dict, points_m, direction, *, rolls: int = 36, near_rad=None
         cand, roll, why = r["q_rad"][:, None], np.array([np.nan]), r["why"]
     else:
         turn = np.arange(rolls) * (_TWO_PI / rolls)
+        if near is not None:
+            turn = turn + _roll_at(arm, near, G[0, :3, :3])
         every = G[:, None] @ np.stack([_hom(_rz(a)) for a in turn])
         r = arm_ik(arm, every.reshape(-1, 4, 4))
         cand, roll = r["q_rad"].reshape(N, -1, n), np.repeat(turn, 8)
         why = _why(np.vectorize(REASONS.index, otypes=[int])(r["reason"]).reshape(N, -1))
+    if near is not None:
+        cand = _nearest_turns(arm, cand, near)
     good = ~np.isnan(cand[:, :, 0])
     score = np.full(good.shape, -np.inf)
     if good.any():

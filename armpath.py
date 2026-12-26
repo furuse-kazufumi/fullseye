@@ -18,7 +18,7 @@ import math
 import numpy as np
 
 from armkin import (_TWO_PI, _char_length, _check_arm, _check_poses, _check_q, _finite, _forward, _hom, _jacobian,
-                    _positive, _rz, _structure, _unit, _z_to, arm_ik, arm_ik_numeric)
+                    _nearest_turns, _positive, _rank, _roll_at, _rz, _structure, _unit, _z_to, arm_ik, arm_ik_numeric)
 
 __all__ = ["arm_writing_path", "arm_path", "arm_path_error", "arm_clearance"]
 PROVISIONAL = tuple(__all__)
@@ -88,7 +88,7 @@ def _smallest(arm: dict, q: np.ndarray) -> np.ndarray:
         axes, _, tip = _forward(arm, q[good])
         J = _jacobian(axes, tip, arm["prismatic"])
         J[:, :3] /= _char_length(arm)
-        out[good] = np.linalg.svd(J, compute_uv=False)[:, min(6, arm["n"]) - 1]
+        out[good] = np.linalg.svd(J, compute_uv=False)[:, max(_rank(arm), 1) - 1]
     return out
 
 
@@ -118,10 +118,15 @@ def _cheapest(arm, C, node, jump, w):
     return pick, -1
 
 
-def _unroll(arm, q):
-    """Continuous angles, each joint moved by whole turns into its range (nearest to the middle); None if it never fits."""
+def _unroll(arm, q, start=None):
+    """Continuous angles, each joint moved by whole turns into its range: nearest to ``start`` at the first point, else to
+    the middle. Also the joints that do not fit that way."""
     turning = ~arm["prismatic"]
     q = np.concatenate([q[:1], q[:1] + np.cumsum(_wrap(np.diff(q, axis=0), turning), axis=0)])
+    if start is not None:
+        q = q + (_nearest_turns(arm, q[0], start) - q[0])
+        out = (q.min(axis=0) < arm["limits"][:, 0] - 1e-9) | (q.max(axis=0) > arm["limits"][:, 1] + 1e-9)
+        return q, [int(j) for j in np.flatnonzero(out & turning)]
     lo, hi = arm["limits"][:, 0], arm["limits"][:, 1]
     misfit = []
     for j in np.flatnonzero(turning):
@@ -134,37 +139,49 @@ def _unroll(arm, q):
     return q, misfit
 
 
-def _with_turns(arm, C, node, jump, w):
-    """The same programme with the number of full turns as part of the state; used only where the cheap one winds out."""
+def _with_turns(arm, C, node, jump, w, start=None):
+    """The same programme with the number of full turns as part of the state; used only where the cheap one winds out.
+
+    A joint without limits needs no such state, it may turn on for ever; a joint limited on one side is followed for four
+    turns."""
     M, K, n = C.shape
     turning = ~arm["prismatic"]
     lo, hi = arm["limits"][:, 0], arm["limits"][:, 1]
-    digits = [np.arange(-1, 2) if turning[j] and np.isfinite(lo[j]) and np.isfinite(hi[j]) else np.zeros(1, int)
-              for j in range(n)]
-    G = np.stack(np.meshgrid(*digits, indexing="ij"), -1).reshape(-1, n)
-    size = np.array([len(d) for d in digits])
+    free = turning & ~np.isfinite(lo) & ~np.isfinite(hi)
+    kept = turning & ~free
+    C = np.where(kept, math.pi - np.mod(math.pi - C, _TWO_PI), C)
+    first = [max(math.ceil((lo[j] - math.pi) / _TWO_PI), -4) if kept[j] and np.isfinite(lo[j]) else -4 * int(kept[j])
+             for j in range(n)]
+    last = [min(math.floor((hi[j] + math.pi) / _TWO_PI), 4) if kept[j] and np.isfinite(hi[j]) else 4 * int(kept[j])
+            for j in range(n)]
+    first, last = np.minimum(first, last), np.maximum(first, last)
+    G = np.stack(np.meshgrid(*[np.arange(a, b + 1) for a, b in zip(first, last)], indexing="ij"), -1).reshape(-1, n)
+    size = last - first + 1
     stride = np.array([int(np.prod(size[j + 1:])) for j in range(n)])
-    half = np.where(size == 3, 1, 0)
     T = len(G)
 
-    def room(i, cand):
-        q = C[i][cand][:, None] + _TWO_PI * G[None]
-        return ((q >= lo - 1e-9) & (q <= hi + 1e-9) | (size == 1) & ~np.isfinite(lo)).all(axis=2)
-    idx = np.arange(K)
-    cost = np.where(room(0, idx), node[0][:, None], np.inf)
+    def room(i):
+        q = C[i][:, None] + _TWO_PI * G[None]
+        return (((q >= lo - 1e-9) & (q <= hi + 1e-9)) | ~kept).all(axis=2)
+    cost = np.where(room(0), node[0][:, None], np.inf)
+    if start is not None:
+        d = C[0][:, None] + _TWO_PI * G[None] - start
+        d = np.where(free, d - _TWO_PI * np.round(d / _TWO_PI), d)
+        cost = np.where(np.isfinite(cost), cost + _KEEP * ((d * d) @ w), np.inf)
     back = []
     for i in range(1, M):
         a, b = (np.flatnonzero(np.isfinite(v)) for v in (cost.min(axis=1), node[i]))
         raw = C[i][b][:, None] - C[i - 1][a][None]
         turns = np.where(turning, np.round(raw / _TWO_PI), 0).astype(int)
         d = np.abs(raw - _TWO_PI * turns)
+        turns[..., free] = 0
         eb, ea = np.nonzero(d.max(axis=2) <= jump)
         new = np.full((K, T), np.inf)
         frm = np.full((K, T), -1, np.int64)
         for x, y in zip(eb, ea):                       # q_b + 2 pi g_b must continue q_a + 2 pi g_a: g_b = g_a - turns
             g = G - turns[x, y]
-            fits = (np.abs(g) <= half).all(axis=1)
-            to = (g[fits] + half) @ stride
+            fits = ((g >= first) & (g <= last)).all(axis=1)
+            to = (g[fits] - first) @ stride
             c = cost[a[y], fits] + float((d[x, y] ** 2) @ w)
             row = new[b[x]]
             hit = c < row[to]
@@ -172,7 +189,7 @@ def _with_turns(arm, C, node, jump, w):
             frm[b[x], to[hit]] = a[y] * T + np.flatnonzero(fits)[hit]
         new += node[i][:, None]
         new[~np.isfinite(node[i])] = np.inf
-        new[~room(i, idx)] = np.inf
+        new[~room(i)] = np.inf
         if not np.isfinite(new).any():
             return None, i
         cost = new
@@ -185,7 +202,15 @@ def _with_turns(arm, C, node, jump, w):
         out[i] = C[i, pick[i]] + _TWO_PI * G[t]
         if i:
             s = int(back[i - 1].reshape(-1)[s])
+    if free.any():
+        q = out[:, free]
+        q = np.concatenate([q[:1], q[:1] + np.cumsum(_wrap(np.diff(q, axis=0), True), axis=0)])
+        out[:, free] = q if start is None else q + _TWO_PI * np.round((start[free] - q[0]) / _TWO_PI)
     return (pick, out), -1
+
+
+#: Weight of staying at ``start_rad`` against the motion along the path: it decides first, the path only between equals.
+_KEEP = 1e6
 
 
 def arm_path(arm: dict, points_m, direction, *, rolls: int = 24, tip_speed_m_s: float = 0.05, speed_scale: float = 1.0,
@@ -208,7 +233,12 @@ def arm_path(arm: dict, points_m, direction, *, rolls: int = 24, tip_speed_m_s: 
     ``time_s`` keeps the tip at ``tip_speed_m_s`` or slower and each joint within ``speed_scale`` of its speed limit;
     ``slowed`` marks the steps where a joint and not the tip sets the pace. Acceleration is **not** limited. Further:
     ``joint_speed`` (N - 1 x n), ``speed_ratio`` (n, largest share of the limit), ``roll_rad``, ``smallest`` (per point).
-    ``start_rad`` pulls the first point towards a given position of the arm.
+
+    ``start_rad`` is where the arm stands. The path then begins at the answer nearest to it from which the whole path can be
+    followed, full turns included: if the pen is already at the first point, exactly there (a joint at 200 degrees stays at
+    200). ``start_move_rad`` (n) is what is left to move before the first point, for example -2 pi where a joint has to be
+    turned back by one turn because the path would leave its range; look at it before anything moves. It is None without
+    ``start_rad``. That first motion itself is not planned, timed or checked.
     """
     _check_arm(arm)
     P = _finite("points_m", points_m)
@@ -228,10 +258,13 @@ def arm_path(arm: dict, points_m, direction, *, rolls: int = 24, tip_speed_m_s: 
     known = np.isfinite(arm["speed"])
     w = np.where(known, 1.0 / np.where(known, arm["speed"], 1.0), 1.0 / math.pi) ** 2
     out = {"ok": False, "q_rad": np.full((N, n), np.nan), "time_s": np.full(N, np.nan), "problems": [], "points_m": P,
+           "start_move_rad": None,
            "direction": _unit("direction", direction)}
     closed = "why" not in _structure(arm)
     if closed:
         turn = np.arange(rolls) * (_TWO_PI / rolls)
+        if start is not None:                          # the turn about the pen that the arm has now is one of them
+            turn = turn + _roll_at(arm, start, H[0, :3, :3])
         r = arm_ik(arm, (H[:, None] @ np.stack([_hom(_rz(a)) for a in turn])).reshape(-1, 4, 4))
         C = r["q_rad"].reshape(N, rolls * 8, n)
         reason = r["reason"].reshape(N, -1)
@@ -248,13 +281,15 @@ def arm_path(arm: dict, points_m, direction, *, rolls: int = 24, tip_speed_m_s: 
     with np.errstate(invalid="ignore", divide="ignore"):
         node = np.where(alive, 1e-6 * (near / np.maximum(small, 1e-12)) ** 2 + np.where(small < near, 10.0, 0.0), np.inf)
     if start is not None:
-        node[0] += np.nan_to_num((_wrap(C[0] - start, turning) ** 2) @ w, nan=np.inf)
+        node[0] += _KEEP * np.nan_to_num(((_nearest_turns(arm, C[0], start) - start) ** 2) @ w, nan=np.inf)
     pick, stop = _cheapest(arm, C, node, jump, w)
     q = None
     if pick is not None:
-        q, misfit = _unroll(arm, C[np.arange(N), pick])
+        q, misfit = _unroll(arm, C[np.arange(N), pick], start)
         if misfit:
-            pick, stop = _with_turns(arm, C, node, jump, w)
+            if start is not None:                      # the turns are counted there, so take the estimate out again
+                node[0] -= _KEEP * np.nan_to_num(((_nearest_turns(arm, C[0], start) - start) ** 2) @ w, nan=0.0)
+            pick, stop = _with_turns(arm, C, node, jump, w, start)
             if pick is not None:
                 pick, q = pick
     if pick is None:
@@ -263,7 +298,7 @@ def arm_path(arm: dict, points_m, direction, *, rolls: int = 24, tip_speed_m_s: 
     roll = np.full(N, np.nan)
     if closed:
         roll = np.unwrap(turn[pick // 8])
-        q, roll = _smooth_roll(arm, H, q, pick % 8, roll, near)
+        q, roll = _smooth_roll(arm, H, q, roll, near, start)
     small = _smallest(arm, q)
     out["problems"] = [{"index": int(i), "why": "near_singular"} for i in np.flatnonzero(small < near)]
     dq = np.diff(q, axis=0)
@@ -272,12 +307,14 @@ def arm_path(arm: dict, points_m, direction, *, rolls: int = 24, tip_speed_m_s: 
     by_joint = (np.abs(dq) / (scale * arm["speed"])).max(axis=1)
     dt = np.maximum(np.maximum(by_tip, by_joint), 1e-6)
     v = dq / dt[:, None]
+    if start is not None:
+        out["start_move_rad"] = q[0] - start
     out.update(ok=True, q_rad=q, time_s=np.concatenate([[0.0], np.cumsum(dt)]), slowed=by_joint > by_tip, joint_speed=v,
                speed_ratio=(np.abs(v) / arm["speed"]).max(axis=0), roll_rad=roll, smallest=small)
     return out
 
 
-def _smooth_roll(arm, H, q, branch, roll, near):
+def _smooth_roll(arm, H, q, roll, near, start):
     """The turn about the pen was chosen from a grid; spread its steps over the path and solve again on the same branch."""
     if np.ptp(roll) == 0:
         return q, roll
@@ -286,6 +323,8 @@ def _smooth_roll(arm, H, q, branch, roll, near):
     before = _smallest(arm, q).min()
     for sigma in (40.0, 15.0, 5.0):
         r = gaussian_filter1d(roll, sigma, mode="nearest")
+        if start is not None:                          # the first point stays where it was chosen
+            r += (roll[0] - r[0]) * np.exp(-np.arange(len(r)) / sigma)
         G = H.copy()
         c, s = np.cos(r)[:, None], np.sin(r)[:, None]
         G[:, :3, 0], G[:, :3, 1] = H[:, :3, 0] * c + H[:, :3, 1] * s, H[:, :3, 1] * c - H[:, :3, 0] * s
@@ -295,7 +334,7 @@ def _smooth_roll(arm, H, q, branch, roll, near):
         k = np.argmin(d, axis=1)
         if not np.isfinite(d[np.arange(len(q)), k]).all():
             continue
-        new, misfit = _unroll(arm, a[np.arange(len(q)), k])
+        new, misfit = _unroll(arm, a[np.arange(len(q)), k], None if start is None else q[0])
         step_new, step_old = (np.abs(np.diff(x, axis=0)).max() for x in (new, q))
         if not misfit and step_new <= step_old and _smallest(arm, new).min() >= min(near, before):
             return new, r
@@ -359,7 +398,8 @@ def arm_path_error(arm: dict, q_rad, points_m, *, pen_down=None, paper_pose=None
            "worst_index": int(np.argmax(inside.max(axis=1))), "tip_m": tip}
     if paper_pose is not None:
         H = _check_poses("paper_pose", paper_pose)[0][0]
-        z = (tip[step] - H[:3, 3]) @ H[:3, 2] * 1e3
+        ends = _forward(arm, q[on])[2][:, :3, 3]       # the last point of a stroke belongs to no step
+        z = np.concatenate([(tip[step].reshape(-1, 3) - H[:3, 3]) @ H[:3, 2], (ends - H[:3, 3]) @ H[:3, 2]]) * 1e3
         out["above_mm"], out["below_mm"] = float(max(z.max(), 0.0)), float(max(-z.min(), 0.0))
     return out
 
@@ -382,22 +422,39 @@ def _segments(a, b, c, d) -> np.ndarray:
 
 
 def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: float = 0.005,
-                  radius_m=None) -> dict:
+                  radius_m=None, mounted=()) -> dict:
     """Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through.
 
     The rods are ``arm["body"]`` (``arm_preset``; the radii there are provisional) or, with ``radius_m``, the lines
     between the joints with that radius. ``floor_z_m`` is a level plane that the base stands on. ``sheet_pose`` (4 x 4, z
     out of the sheet, as in :func:`arm_writing_path`) and ``sheet_size_m`` ((x0, x1), (y0, y1)) give a flat rectangle; the
-    tool is left out there, since its tip has to touch it. Rods that share a joint are not compared.
+    tool is left out there, since its tip has to touch it. ``mounted`` names the rods that stand on the floor by design and are
+    not compared with it, for example ``("base",)``, or ``("joint 1 - 2",)`` with ``radius_m``; nothing is left out without
+    being named, so an arm that is bolted to the floor shows a negative gap until you say so.
+
+    ``self`` is the smallest gap between two parts whose distance changes with the position of the arm. Pairs with a
+    distance that never changes (found from random positions within the ranges) cannot collide by moving; they are listed in
+    ``fixed`` with their gap. Of two rods that share a joint
+    the piece within the sum of their radii from it is left out, as they overlap there by design; the rest is compared, so
+    a link that folds back onto its neighbour (less than about 60 degrees between them) shows.
 
     Returned: per check (``floor``, ``sheet``, ``self``) a dict with ``gap_m``, ``index`` (row of ``q_rad``) and ``parts``;
-    None where nothing was asked. A coarse look with rounded rod ends, tested only at the given rows: no cables, no
+    None where nothing was asked or no pair can change; ``fixed`` (list of ``parts``, ``gap_m``) and ``mounted``. A coarse look with rounded rod ends, tested only at the given rows: no cables, no
     gripper, no other object. It does not replace the collision check of the real cell.
     """
     q = _check_q(_check_arm(arm), q_rad)[0]
     r_tool = _positive("tool_radius_m", tool_radius_m)
+    if not len(q):
+        raise ValueError("arm_clearance: q_rad has no rows")
+    # further positions, only to tell which pairs of parts can come nearer to each other at all
+    lim, slide, L = arm["limits"], arm["prismatic"], _char_length(arm)
+    lo = np.where(np.isfinite(lim[:, 0]), lim[:, 0], np.where(slide, -L, -math.pi))
+    hi = np.where(np.isfinite(lim[:, 1]), lim[:, 1], np.where(slide, L, math.pi))
+    more = np.random.default_rng(0).uniform(np.minimum(lo, hi), np.maximum(lo, hi), (200, arm["n"]))
+    n_q = len(q)
+    q = np.concatenate([q, more])
     axes, links, tip = _forward(arm, q)
-    frames = np.concatenate([np.tile(np.eye(4), (len(q), 1, 1, 1)), links], axis=1)
+    frames = np.concatenate([np.tile(np.asarray(arm.get("base", np.eye(4))), (len(q), 1, 1, 1)), links], axis=1)
     rods = []
     if radius_m is not None:
         r = _positive("radius_m", radius_m)
@@ -411,17 +468,23 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
             rods.append((name, F[:, :3, :3] @ np.array(a, float) + F[:, :3, 3], F[:, :3, :3] @ np.array(b, float) + F[:, :3, 3], r))
     else:
         raise ValueError("arm_clearance: this arm has no body; give radius_m, the thickness of its links")
-    n_arm = len(rods)
+    n_arm, size = len(rods), _char_length(arm)
     if np.linalg.norm(arm["tool"][:3, 3]) > 1e-9:
         rods.append(("tool", links[:, -1, :3, 3], tip[:, :3, 3], r_tool))
 
     def least(rows):
         g, i, parts = min(((float(v.min()), int(np.argmin(v)), p) for v, p in rows), key=lambda x: x[0])
         return {"gap_m": g, "index": i, "parts": parts}
-    out = {"floor": None, "sheet": None, "self": None}
+    mounted = (mounted,) if isinstance(mounted, str) else tuple(mounted)
+    unknown = [m for m in mounted if m not in [rod[0] for rod in rods]]
+    if unknown:
+        raise ValueError("arm_clearance: mounted names %s; the parts are %s" % (unknown, [rod[0] for rod in rods]))
+    every, rods = rods, [(name, a[:n_q], b[:n_q], r) for name, a, b, r in rods]
+    out = {"floor": None, "sheet": None, "self": None, "fixed": [], "mounted": mounted}
     if floor_z_m is not None:
         z = float(_finite("floor_z_m", floor_z_m, ()))
-        out["floor"] = least([(np.minimum(a[:, 2], b[:, 2]) - r - z, name) for name, a, b, r in rods[1 if arm.get("body") and radius_m is None else 0:]])
+        rows = [(np.minimum(a[:, 2], b[:, 2]) - r - z, name) for name, a, b, r in rods if name not in mounted]
+        out["floor"] = least(rows) if rows else None
     if (sheet_pose is None) != (sheet_size_m is None):
         raise ValueError("sheet_pose and sheet_size_m belong together")
     if sheet_pose is not None:
@@ -438,8 +501,31 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
             through = ((side.max(-1) == 0) & (L[..., 2] < 0)).any(axis=1) & ((side.max(-1) == 0) & (L[..., 2] > 0)).any(axis=1)
             rows.append((np.where(through, 0.0, gap) - r, name))
         out["sheet"] = least(rows)
-    rows = [(_segments(a, b, c, d) - r - s, (m, k)) for i, (m, a, b, r) in enumerate(rods) for k, c, d, s in rods[i + 2:]
-            if radius_m is None or min(np.linalg.norm(b - c, axis=1).min(), np.linalg.norm(a - d, axis=1).min()) > 1e-9]
+    rows = []
+    for i, (m, a, b, r) in enumerate(every):
+        for k, c, d, s in every[i + 1:]:
+            gap = _pair(a, b, c, d, r + s)
+            if gap is None:
+                continue
+            if np.ptp(gap) < 1e-7 * size:
+                out["fixed"].append({"parts": (m, k), "gap_m": float(gap[0] - r - s)})
+            else:
+                rows.append((gap[:n_q] - r - s, (m, k)))
     if rows:
         out["self"] = least(rows)
     return out
+
+
+def _pair(a, b, c, d, seam: float):
+    """Distance of two rods over all positions; if they always share an end, without the piece ``seam`` long at that end
+    (None if nothing is left of one of them)."""
+    for p, p2 in ((a, b), (b, a)):
+        for o, o2 in ((c, d), (d, c)):
+            if np.linalg.norm(p - o, axis=1).max() > 1e-9:
+                continue
+            u, v = p2 - p, o2 - o
+            lu, lv = np.linalg.norm(u, axis=1), np.linalg.norm(v, axis=1)
+            if min(lu.min(), lv.min()) <= seam:
+                return None
+            return _segments(p + u * (seam / lu)[:, None], p2, o + v * (seam / lv)[:, None], o2)
+    return _segments(a, b, c, d)

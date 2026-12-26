@@ -117,7 +117,7 @@ def test_manipulability_sees_the_singular_positions_of_ur5e():
         assert AK.arm_manipulability(arm, q)["smallest"] < 1e-9
 
 
-@pytest.mark.parametrize("make,tool", [(AK.arm_preset, (0.3, 0, 1)), (_puma, (0, 0, 1))])
+@pytest.mark.parametrize("make,tool", [(lambda: AK.arm_preset(elbow_deg=360), (0.3, 0, 1)), (_puma, (0, 0, 1))])
 def test_ten_thousand_poses_there_and_back(make, tool):
     arm = AK.arm_with_tool(make(), 0.15, direction=tool)
     q = np.random.default_rng(3).uniform(-math.pi, math.pi, (10000, 6))

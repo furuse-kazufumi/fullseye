@@ -197,9 +197,9 @@ def test_distance_of_two_rods():
 def test_going_through_the_floor_a_sheet_and_itself_is_seen():
     arm = _pen()
     up = np.radians([0, -90, 0, 0, 0, 0.0])
-    r = AP.arm_clearance(arm, up, floor_z_m=0.0)
+    r = AP.arm_clearance(arm, up, floor_z_m=0.0, mounted=("base",))
     assert r["floor"]["gap_m"] > 0 and r["self"]["gap_m"] > 0 and r["sheet"] is None
-    assert AP.arm_clearance(arm, np.radians([0, 20, 0, 0, 0, 0.0]), floor_z_m=0.0)["floor"]["gap_m"] < 0
+    assert AP.arm_clearance(arm, np.radians([0, 20, 0, 0, 0, 0.0]), floor_z_m=0.0, mounted="base")["floor"]["gap_m"] < 0
     H = np.eye(4)
     H[2, 3] = 0.35                                                     # a sheet through the upper arm
     s = AP.arm_clearance(arm, up, sheet_pose=H, sheet_size_m=((-1, 1), (-1, 1)))["sheet"]
