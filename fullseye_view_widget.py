@@ -218,6 +218,16 @@ def icon(QtGui, QtCore, name, colour=None, px=40):
     elif name in ("whole", "touch"):                             # a rectangle with a disc inside, or a disc over its edge
         rect(3, 5, 10 if name == "touch" else 14, 10, 0.6)
         ring(*((7.2, 7.2, 5.6, 5.6) if name == "whole" else (9.5, 6.5, 7, 7)), True)
+    elif name == "layers":                                       # an outline and a filled region
+        ring(3, 3, 9, 9)
+        p.setBrush(ink)
+        rect(9.5, 9.5, 7, 7, 1)
+        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    elif name == "number":                                       # the sign for numbers
+        line(8, 4, 6.5, 16)
+        line(13.5, 4, 12, 16)
+        line(4.5, 8, 16, 8)
+        line(4, 12.5, 15.5, 12.5)
     elif name == "clear":                                        # a cross in a ring
         ring(3.5, 3.5, 13, 13)
         line(7.5, 7.5, 12.5, 12.5)

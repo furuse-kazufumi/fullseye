@@ -1548,6 +1548,7 @@ def show_parser(prog="fullseye show"):
     parser.add_argument("--kind", metavar="KIND", help="what it is, when the value or the file does not say it: %s; 3-D also as points, mesh, "
                         "height, depth, volume" % ", ".join(KINDS))
     parser.add_argument("--features", metavar="NAMES", help="table of features: which ones, area,circularity,mean or a set: overview, shape, position, grey, moments, all")
+    parser.add_argument("--numbers", choices=("auto", "on", "off"), help="table of features: the numbers of the regions in the picture")
     parser.add_argument("--sort", metavar="COLUMN:desc", help="table of features: the order of the rows, area:desc or area:desc,length:asc")
     parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="an option of this kind; may be repeated")
     from fullseye_view3d import OPTIONS
@@ -1625,7 +1626,7 @@ def cli_show(argv, prog="fullseye show"):
                 names.append(name)
             answer = show(file, args.title, window=name, place=None if several else args.place, screen=args.screen, zoom=args.zoom, at=args.at,
                           area=args.area, labels=args.labels, kind=args.kind or ("features" if args.features else None),
-                          **{**{k: getattr(args, k) for k in ("view", "up", "spacing", "exaggerate", "origin", "lut", "range")}, "order": args.sort, **({"columns": args.features} if args.features else {}), **settings(args.set), **words})
+                          **{**{k: getattr(args, k) for k in ("view", "up", "spacing", "exaggerate", "origin", "lut", "range")}, "order": args.sort, "numbers": args.numbers, **({"columns": args.features} if args.features else {}), **settings(args.set), **words})
             good = good and bool(answer)
         if several and good:
             answer = Answer(answer, **{k: v for k, v in _side_by_side(names, args.screen).items() if k != "done"})

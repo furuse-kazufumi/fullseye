@@ -107,7 +107,7 @@ def test_run_does_what_the_mouse_does(model):
                         ("select area 0,0,40,30", lambda: model.numbers[model.selected].tolist() == [3]), ("sort area desc", lambda: model.numbers[model.order].tolist()[1:] == [7, 3, 9]),
                         ("columns shape", lambda: model.columns == [k for k in F.SETS["shape"] if k in model.keys]), ("columns area, mean", lambda: model.columns == ["area", "mean"]),
                         ("columns + holes", lambda: model.columns[-1] == "holes"), ("columns - mean", lambda: "mean" not in model.columns),
-                        ("range area 100 350", lambda: model.counts()["passing"] == 2), ("only on", lambda: len(model.order) == 2), ("numbers off", lambda: not model.show_numbers),
+                        ("range area 100 350", lambda: model.counts()["passing"] == 2), ("only on", lambda: len(model.order) == 2), ("numbers off", lambda: model.show_numbers == "off"),
                         ("limits area 250..", lambda: model.good.sum() == 2), ("layout below", lambda: model.layout == "below"), ("look 7", lambda: model.numbers[model.anchor] == 7),
                         ("zoom 4 120,80", lambda: model.wanted_view == ("4", (120, 80)))):
         assert model.run(text).endswith("."), text

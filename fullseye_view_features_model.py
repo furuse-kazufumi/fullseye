@@ -14,7 +14,8 @@ in the window is a method here, and ``run`` takes the same as one line of text::
     columns shape                               overview, shape, position, grey, moments, all, or names; "columns + mean", "columns - mean"
     only on                                     hide the regions that fail the condition (off: pale)
     only selected                               hide the regions that are not selected
-    numbers off                                 the numbers in the picture
+    numbers auto                                the numbers in the picture: auto (those with room), on (all), off (only the selected ones)
+    regions outline                             how the regions are drawn: outline, fill or off (only the selected ones)
     tool frame                                  what dragging does: move, pick or frame; rule touch: a rectangle takes all that it touches
     look 7                                      bring region 7 to the middle of the picture
     zoom 4 120,80                               fit, 1:1, in, out or a factor, and the pixel for the middle
@@ -53,7 +54,8 @@ SETS = {
     "moments": tuple(k for k, c in COLUMNS.items() if c.group == "moments"),
     "all": tuple(COLUMNS),
 }
-OPTIONS = ("image", "scale", "unit", "where", "limits", "columns", "order", "only", "select")
+OPTIONS = ("image", "scale", "unit", "where", "limits", "columns", "order", "only", "select", "numbers", "regions")
+NUMBERS, DRAWN = ("auto", "on", "off"), ("outline", "fill", "off")      # the numbers in the picture; how the regions are drawn
 SAVES = (".csv", ".tsv", ".json", ".png")
 
 
@@ -492,7 +494,7 @@ class FeatureModel(Picking):
         self.gather = False                                      # selected rows first
         self.start_picking()
         self.columns_by_person = False                           # did the person choose the features?
-        self.only, self.show_numbers, self.layout = False, True, "auto"
+        self.only, self.show_numbers, self.drawn, self.layout = False, "auto", "outline", "auto"
         self.wanted_view = "fit", None
         self.condition, self.passing = Condition("", self.names), np.ones(self.count, bool)
         self.limits, self.good = {}, np.ones(self.count, bool)
@@ -507,11 +509,12 @@ class FeatureModel(Picking):
         return cls(make_item(labels, image=image, **options))
 
     def apply_options(self, options, strict=True):
-        """What the call asked for: where, limits, columns, order, only, select."""
+        """What the call asked for: where, limits, columns, order, only, select, numbers, regions."""
         for key, act in (("columns", self.set_columns), ("where", self.where), ("limits", self.set_limits),
                          ("order", lambda v: self.run("sort %s" % v if isinstance(v, str) else "sort %s" % " ".join(map(str, v)))),
                          ("select", lambda v: self.run("select %s" % v) if isinstance(v, str) else self.select(v)),
-                         ("only", lambda v: self.set_only(_only(v)))):
+                         ("only", lambda v: self.set_only(_only(v))),
+                         ("numbers", lambda v: self.run("numbers %s" % {True: "on", False: "off"}.get(v, v))), ("regions", lambda v: self.run("regions %s" % v))):
             if options.get(key) not in (None, ""):
                 try:
                     act(options[key])
@@ -525,7 +528,7 @@ class FeatureModel(Picking):
         self.columns = [k for k in old.columns if k in self._pixels] or self.columns
         if old.sorting[0] in self.keys or old.sorting[0] in ("number", "verdict"):
             self.sorting = old.sorting
-        self.only, self.show_numbers, self.layout = old.only, old.show_numbers, old.layout
+        self.only, self.show_numbers, self.drawn, self.layout = old.only, old.show_numbers, old.drawn, old.layout
         self.by_person, self.rule, self.gather = old.by_person, old.rule, old.gather
         self.columns_by_person = old.columns_by_person
         if old.then and old.then[0] in (*self.keys, "number", "verdict"):
@@ -873,7 +876,7 @@ class FeatureModel(Picking):
         self.wanted_view = text, at
 
     # -- one line of text ----------------------------------------------------------------- #
-    COMMANDS = ("where", "range", "limits", "select", "sort", "columns", "only", "gather", "rule", "numbers", "look", "zoom", "layout")
+    COMMANDS = ("where", "range", "limits", "select", "sort", "columns", "only", "gather", "rule", "numbers", "regions", "look", "zoom", "layout")
 
     def run(self, text):
         """Do what one line says (see the top of this module) and answer with one sentence."""
@@ -918,7 +921,10 @@ class FeatureModel(Picking):
         elif verb == "only":
             self.set_only(_only(rest))
         elif verb == "numbers":
-            self.show_numbers = _switch(rest)
+            self.show_numbers = _one_of("numbers", {"yes": "on", "true": "on", "no": "off", "false": "off", "": "on"}.get(rest.lower(), rest), NUMBERS)
+            self._changed()
+        elif verb == "regions":
+            self.drawn = _one_of("regions", rest, DRAWN)
             self._changed()
         elif verb == "look":
             self.select([_whole(rest)])
@@ -957,7 +963,7 @@ class FeatureModel(Picking):
         height, width = self.shape
         return {"size": [width, height], "room": [width + max(width, round(1.2 * height)), height], "type": "%d regions" % self.count, "note": self.sentence(), "counts": counts,
                 "columns": list(self.columns), "units": {k: self.unit_of(k) for k in self.columns if self.unit_of(k)},
-                "sort": self.sort_text(),
+                "sort": self.sort_text(), "numbers": self.show_numbers, "regions": self.drawn,
                 **({"where": str(self.condition)} if self.condition else {}), **({"limits": self.limits_text()} if self.limits else {}),
                 "repeat": self.repeat()}
 
@@ -1130,13 +1136,13 @@ class FeatureModel(Picking):
         for mark in marks:                                       # last: a selected region is seen whole, also below others
             base[mark] = SELECTED_COLOUR
         picture = Image.fromarray(base)
-        if self.show_numbers and self.count:
+        if self.count and (self.show_numbers != "off" or self.selected.any()):
             pen, size = ImageDraw.Draw(picture), max(12, min(base.shape[:2]) // 60)
             font = ImageFont.load_default(size)
             for i in np.argsort(-self._pixels["area"], kind="stable")[:2000].tolist():
                 x, y, wide, high = (v * times for v in self.box(i))
                 text = str(self.numbers[i])
-                if pen.textlength(text, font) < wide and size < high:
+                if (self.show_numbers != "off" or self.selected[i]) and pen.textlength(text, font) < wide and size < high:
                     pen.text(((self._pixels["x"][i] + 0.5) * times, (self._pixels["y"][i] + 0.5) * times), text, "white" if self.passing[i] else "#d0d0d0",
                              font, "mm", stroke_width=2, stroke_fill="black")
         return picture
@@ -1187,6 +1193,12 @@ def _whole(text):
     if not re.fullmatch(r"\d{1,18}", str(text)):
         raise ValueError("a region is called by its number, not by %r; also: passing, failed, all, none, area x,y,width,height" % text)
     return int(text)
+
+
+def _one_of(name, value, words):
+    if str(value).strip().casefold() not in words:
+        raise ValueError("%s takes %s, not %r" % (name, " or ".join(words), value))
+    return str(value).strip().casefold()
 
 
 def _switch(value):

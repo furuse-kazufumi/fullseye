@@ -491,7 +491,7 @@ def test_the_window_says_what_the_mark_is_and_here_means_it(person):
     assert not where[0] <= where[2] <= where[0] + where[1], where
 
 
-REGIONS = ("move", "move_on", "pick", "pick_on", "frame", "frame_on", "whole", "touch", "clear")
+REGIONS = ("move", "move_on", "pick", "pick_on", "frame", "frame_on", "whole", "touch", "clear", "number", "layers")
 
 
 def test_no_two_buttons_look_alike_at_100_percent(pane):  # noqa: F811

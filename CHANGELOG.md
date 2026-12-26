@@ -66,6 +66,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - The window for features takes up to 2 million regions (500,000 before), also of one pixel each. Where regions are smaller than a point of the screen
   it shows how dense they are, without outlines, and says so; no single pixel is lost. Copying and saving a long table goes on beside the window, Esc gives
   it up. `fullseye windows` lists the first 20 selected numbers and how many there are (200 before).
+- The numbers of the regions in the picture are automatic now: each has room, a small region gets it beside it with a line, and the line at the foot says how
+  many are shown. A button (N), the right-click menu, `numbers auto|on|off` and `--numbers` set the same; the selected region and the one under the mouse
+  always have theirs. `regions outline|fill|off` (O) changes how the regions are drawn.
 - One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
 - The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
 
