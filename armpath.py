@@ -17,6 +17,7 @@ import math
 
 import numpy as np
 
+from armcell import _check_things, _segments, _to_thing
 from armkin import (_TWO_PI, _char_length, _check_arm, _check_poses, _check_q, _finite, _forward, _hom, _jacobian,
                     _nearest_turns, _positive, _rank, _roll_at, _rz, _structure, _unit, _z_to, arm_ik, arm_ik_numeric)
 
@@ -451,24 +452,8 @@ def arm_path_error(arm: dict, q_rad, points_m, *, pen_down=None, paper_pose=None
 
 
 # ---------------------------------------------------------------- does the arm go through something
-def _segments(a, b, c, d) -> np.ndarray:
-    """Distance between the segments a-b and c-d (last axis 3)."""
-    u, v, r = b - a, d - c, a - c
-
-    def dot(x, y):
-        return np.sum(x * y, axis=-1)
-    A, E, F, B, Cc = dot(u, u), dot(v, v), dot(v, r), dot(u, v), dot(u, r)
-    A, E = np.maximum(A, 1e-18), np.maximum(E, 1e-18)
-    den = A * E - B * B
-    s = np.where(den > 1e-12 * A * E, np.clip((B * F - Cc * E) / np.maximum(den, 1e-300), 0, 1), 0.0)
-    t = (B * s + F) / E
-    s = np.where(t < 0, np.clip(-Cc / A, 0, 1), np.where(t > 1, np.clip((B - Cc) / A, 0, 1), s))
-    t = np.clip(t, 0, 1)
-    return np.linalg.norm(r + s[..., None] * u - t[..., None] * v, axis=-1)
-
-
 def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: float = 0.005,
-                  radius_m=None, mounted=()) -> dict:
+                  radius_m=None, mounted=(), things=None, leave_out=()) -> dict:
     """Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through.
 
     The rods are ``arm["body"]`` (``arm_preset``; the radii there are provisional) or, with ``radius_m``, the lines
@@ -487,23 +472,41 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     than that piece, nothing is left to compare in this row; the pair is then named in ``left_out`` with the number of
     ``rows`` it concerns (a sliding joint changes that from row to row).
 
-    Returned: per check (``floor``, ``sheet``, ``self``) a dict with ``gap_m``, ``index`` (row of ``q_rad``) and ``parts``;
+    ``things`` are the other things in the cell, a mapping of names to boxes, planes, clouds of points or triangles::
+
+        {"table": {"plane": T}, "carton": {"box": (0.3, 0.2, 0.1), "pose": T},            # T at the centre of the box
+         "scan": {"points": P, "radius_m": 0.003}, "guard": {"vertices": V, "faces": F}}
+
+    All parts are compared with all of them, the tool too; ``leave_out`` names pairs that touch by design, such as
+    ``(("base", "table"),)``. Per thing the answer is in ``each``. A gap is the distance of the middle line of the rod less its
+    radius; where that line itself is in something solid it is minus the radius, so it is no depth. For points it may be up to
+    0.01 mm too large. ``notes`` says what the things do not tell: a cloud nothing about the space between and behind its points,
+    an open surface nothing about its inside. Grippers and carried parts are added by :func:`armcell.arm_with_rods`.
+
+    Returned: per check (``floor``, ``sheet``, ``self``, ``things``) a dict with ``gap_m``, ``index`` (row of ``q_rad``) and ``parts``;
     None where nothing was asked or no pair can change; ``fixed`` (list of ``parts``, ``gap_m``), ``left_out``
     (list of ``parts``, ``rows``), ``parts`` (names of all rods), ``mounted`` and ``pairs``: how many pairs were ``compared``,
     ``fixed`` and ``left_out`` in every row, together ``all``; ``left_out_in_some_rows`` counts those among the first two that
     were not compared everywhere. ``self_complete`` is False as soon as any pair is missing in any row: the gap in ``self`` is
     then not that of the whole arm. A coarse look with rounded rod ends, tested only at the given rows: no cables, no
-    gripper, no other object. It does not replace the collision check of the real cell.
+    gripper, no other object than those named, nothing between the rows. It does not replace the collision check of the real cell.
     """
-    rows, out, _ = _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted)
+    rows, out, _ = _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted, things,
+                             leave_out)
     for key, found in rows.items():
         if found:
             g, i, parts = min(((float(np.nanmin(v)), int(np.nanargmin(v)), p) for v, p in found), key=lambda x: x[0])
             out[key] = {"gap_m": g, "index": i, "parts": parts}
+    for name in out["each"]:
+        found = [(v, p[0]) for v, p in rows["things"] if p[1] == name]
+        if found:
+            g, i, part = min(((float(v.min()), int(v.argmin()), p) for v, p in found), key=lambda x: x[0])
+            out["each"][name] = {"gap_m": g, "index": i, "part": part}
     return out
 
 
-def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted):
+def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted, things=None,
+              leave_out=()):
     """The gaps behind :func:`arm_clearance`: per check a list of (gap in every row, what); its answer without them;
     and the rows in which a pair of parts could not be compared."""
     q = _check_q(_check_arm(arm), q_rad)[0]
@@ -547,7 +550,21 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
     every, rods = rods, [(name, a[:n_q], b[:n_q], r) for name, a, b, r in rods]
     out = {"floor": None, "sheet": None, "self": None, "self_complete": True, "fixed": [], "left_out": [], "mounted": mounted,
            "parts": tuple(rod[0] for rod in rods)}
-    found = {"floor": [], "sheet": [], "self": []}
+    found = {"floor": [], "sheet": [], "self": [], "things": []}
+    out.update(things=None, each={}, leave_out=(), notes=[])
+    if things is None and len(leave_out):
+        raise ValueError("arm_clearance: leave_out names pairs of a part and a thing, but there are no things")
+    if things is not None:
+        things, out["notes"] = _check_things(things)
+        if isinstance(leave_out, str) or not all(isinstance(p, (tuple, list)) and len(p) == 2 for p in leave_out):
+            raise ValueError("arm_clearance: leave_out must be pairs (part, thing), got %r" % (leave_out,))
+        skip = {tuple(p) for p in leave_out}
+        wrong = [p for p in skip if p[0] not in out["parts"] or p[1] not in things]
+        if wrong:
+            raise ValueError("arm_clearance: leave_out names %s; the parts are %s, the things %s" % (wrong, out["parts"], tuple(things)))
+        out["leave_out"], out["each"] = tuple(sorted(skip)), dict.fromkeys(things)
+        found["things"] = [(_to_thing(a, b, x) - r, (name, key)) for key, x in things.items() for name, a, b, r in rods
+                           if (name, key) not in skip]
     if floor_z_m is not None:
         z = float(_finite("floor_z_m", floor_z_m, ()))
         found["floor"] = [(np.minimum(a[:, 2], b[:, 2]) - r - z, name) for name, a, b, r in rods if name not in mounted]

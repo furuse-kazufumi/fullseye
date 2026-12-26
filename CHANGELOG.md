@@ -14,6 +14,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     position, room to the ends of the joint ranges, gaps to the floor, a sheet and the arm itself. Conditions as in
     `object_select`: `"gap_m > 0.02 and margin_deg > 10 then top(score, 5)"`. The condition is asked of every answer of a pose
     (elbow up, elbow down), not only of the first one. The numbers of the poses stay, and what was not looked at is said.
+  - `arm_clearance` and `arm_reach` take `things=`: boxes, planes, clouds of points and triangles around the arm (new module
+    `armcell`). The gaps are exact for boxes, planes and triangles; a rod wholly inside a closed surface counts as inside. What a
+    cloud or an open surface does not tell is in `notes`, pairs that may touch are named in `leave_out`.
+  - `arm_with_rods`: a gripper or a carried part as thick rods that move with the tip.
 
 ## Unreleased (1.3.7)
 

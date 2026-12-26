@@ -20,6 +20,7 @@ import numpy as np
 import selectcond
 from armkin import (_char_length, _check_arm, _check_poses, _finite, _forward, _jacobian, _nearest_turns, _rank,
                     _structure, _task_rows, arm_ik, arm_ik_numeric, arm_ik_pen)
+from armcell import _check_things
 from armpath import _gap_rows
 
 __all__ = ["arm_reach"]
@@ -135,7 +136,7 @@ def _sort_key(name, cols, n):
 
 def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str = "-smallest", values=None, start_rad=None,
               rolls: int = 12, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: float = 0.005,
-              radius_m=None, mounted=(), reasons: int = 100) -> dict:
+              radius_m=None, mounted=(), things=None, leave_out=(), reasons: int = 100) -> dict:
     """Which of many poses can the arm take up, how well, and why not the others: one table, a condition, the best first.
 
     Parameters
@@ -158,7 +159,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
     start_rad : (n,), optional
         Where the arm stands. Every answer is then given with the full turns nearest to it, and ``move_deg`` is the largest
         turn of a joint to get there.
-    floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted
+    floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted, things, leave_out
         As in ``arm_clearance``. Without a ``body`` in the arm and without ``radius_m`` no gap is computed and ``notes`` says so.
     reasons : int
         For so many of the dropped poses the reason is put into words.
@@ -173,7 +174,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
 
         Columns: ``reachable``, ``why`` (``ok``, ``unreachable``, ``limit``, ``singular``, ``not_found``), ``answers`` (how many),
         ``smallest`` (smallest singular value of the task, 0 = singular), ``margin_deg`` and ``margin_joint`` (room to the nearest
-        end of a joint range, and of which joint), ``move_deg``; ``floor_m``, ``sheet_m``, ``self_m``, their least ``gap_m`` (negative =
+        end of a joint range, and of which joint), ``move_deg``; ``floor_m``, ``sheet_m``, ``self_m``, ``things_m``, their least ``gap_m`` (negative =
         goes through), ``gap_between`` (which parts) and ``gap_complete`` (False: a pair of parts could not be compared). Sliding
         joints have ``margin_m``, ``margin_slide`` and ``move_m``.
 
@@ -219,11 +220,14 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
             raise ValueError("%s: values[%r] must hold one value per pose (%d), got shape %s" % (op, k, N, a.shape))
         own[k] = a
     body = bool(arm.get("body")) or radius_m is not None
-    if not body and (floor_z_m is not None or sheet_pose is not None or sheet_size_m is not None):
+    if not body and (things is not None or floor_z_m is not None or sheet_pose is not None or sheet_size_m is not None):
         raise ValueError("%s: this arm has no body; give radius_m, the thickness of its links, for the gaps" % op)
 
+    if things is not None:
+        things = _check_things(things)[0]              # once, not for every call
+
     def gaps(q):
-        return _gap_rows(arm, q, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted)
+        return _gap_rows(arm, q, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted, things, leave_out)
     pose, q, why, which = _answers(arm, T, task, int(rolls), near)
     # with no answer at all the columns are still needed, for their names; one row that is thrown away
     empty = not len(pose)
@@ -305,6 +309,10 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
     kept = np.lexsort((np.arange(N), _sort_key(sort, table, N), through))
     kept = kept[keep[kept]]
 
+    if things is None:
+        notes.append("no other things in the cell were given (things)")
+    else:
+        notes += things.notes + ["left out as asked: %s - %s" % tuple(p) for p in leave_out]
     if not body:
         notes.append("gaps were not looked at: the arm has no body; give radius_m")
     else:
