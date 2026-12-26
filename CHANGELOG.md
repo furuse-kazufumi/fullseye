@@ -5,6 +5,18 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+### Faults found by an outside review: signals, statistics, segmentation, tomography, wrapped libraries
+
+- `msa_gauge_rr`: `pct_tolerance` was six times too small, so an unfit gauge could pass. It now compares the study variation, 6 standard deviations, with the full tolerance (upper minus lower limit), as AIAG MSA defines it; the usual 10 % and 30 % limits belong to this number. Two published examples are reproduced: 22.68 % (Minitab, tolerance 8) and 18.793 % (Statgraphics, tolerance 10). Check reports made with `tolerance=` again. Anyone who passed `tolerance / 6` to make up for it must pass the tolerance itself.
+
+### Defaults that changed since 1.3.4
+
+| call | 1.3.4 | now |
+|---|---|---|
+| `msa_gauge_rr(table, tolerance=8)`, `pct_tolerance` for the 90 AIAG readings | 3.78 % | 22.68 % (every value times 6) |
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design
