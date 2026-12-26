@@ -380,6 +380,14 @@ def sp_distribution(p_salt=0.05, p_pepper=0.05, n=256):
 
 
 def noise_distribution_mean(images):
-    """複数観測から画素ごとノイズ標準偏差の平均を推定(noise_distribution_mean)。"""
+    """複数観測から画素ごとノイズ標準偏差の平均を推定(noise_distribution_mean)。
+
+    同じ場面の画像が 2 枚以上要る(1 枚ではばらつきが定義されない → ValueError)。少ない枚数の標本標準偏差は
+    真の値より小さく出るので、不偏分散(n − 1)を使い、正規分布の係数 c4(n) = E[s]/σ で割って戻す。
+    """
     stack = np.stack([np.asarray(im, float) for im in images], axis=0)
-    return float(stack.std(axis=0).mean())
+    n = stack.shape[0]
+    if n < 2:
+        raise ValueError("noise_distribution_mean: at least 2 images of the same scene are needed, got %d" % n)
+    c4 = math.sqrt(2.0 / (n - 1)) * math.exp(math.lgamma(n / 2.0) - math.lgamma((n - 1) / 2.0))
+    return float(stack.std(axis=0, ddof=1).mean() / c4)

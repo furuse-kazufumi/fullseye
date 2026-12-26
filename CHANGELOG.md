@@ -21,6 +21,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `gum_expanded`: 15 degrees of freedom could come out as 14.999999999999998 and be cut to 14, which made the stated uncertainty slightly too large.
 - `crlb_gaussian`: the best possible accuracy depended on the unit of `x`; in metres it was wrong or refused for features of a micrometre.
 - `gen_std_bandpass`: the text says which formula it is (Butterworth, Gonzalez & Woods) and at which frequencies the gain is one half; these are not exactly `freq_low` and `freq_high`. No result changes.
+- `noise_distribution_mean`: the noise from a few pictures of the same scene was read too small, by almost half for two pictures. One picture alone says nothing about noise and is refused (it gave 0).
 
 ### Defaults that changed since 1.3.4
 
@@ -39,6 +40,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `read_envi`, a unit that is no wavelength (`Index`) | taken as nm | no wavelengths, a warning |
 | `gum_expanded`, one component with 15 degrees of freedom, `dof_used` | 14 | 15 |
 | `crlb_gaussian`, a peak of width 1e-6 | refused | the same bound as for width 1, in the unit of `x` |
+| `noise_distribution_mean`, noise 0.1, 2 / 5 / 20 pictures | 0.056 / 0.084 / 0.096 | 0.100 |
+| `noise_distribution_mean`, one picture | 0 | refused |
 
 ## 1.3.4 — 2026-12-26
 
