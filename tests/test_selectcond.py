@@ -217,6 +217,7 @@ def test_checks_hold_the_answer_of_every_comparison():
     got = [(c["step"], c["condition"], c["answer"].tolist()) for c in r.checks]
     assert got == [(1, "area > 200", [0, 1, 1, 1]), (1, "closed", [1, 0, 1, 1]),
                    (1, "circularity > 0.8", [1, 1, 0, -1]), (2, "top(area, 1)", [0, 0, 0, 0])]
+    assert len(r.checks) == 4
     assert all(c["answer"].dtype == np.int8 for c in r.checks)
     c = S.top("area", 1)                               # the same condition object twice, asked of different rows
     r = S.select_rows(TABLE, S.condition("area < 900").then(c).then(c))

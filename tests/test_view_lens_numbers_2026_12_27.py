@@ -213,11 +213,13 @@ def test_light_from_the_image_side_goes_the_same_way_back():
     m.set_side("image")
     back = m.ray_info(2, 1, 11)
     heights = {s["surface"]: s["height"] for s in there["surfaces"]}
+    assert len(back["surfaces"]) == len(there["surfaces"]) == 3
     for s in back["surfaces"]:
         assert s["height"] == pytest.approx(heights[s["surface"]], abs=2e-2)        # another colour of the chief ray would be a little beside
     main_there = LensModel(m).ray_info(2, 2, 11)
     main_back = m.ray_info(2, 2, 11)
     assert main_back["path"] == pytest.approx(main_there["path"], abs=1e-8)
+    assert len(main_there["surfaces"]) == len(main_back["surfaces"]) == 3
     for a, b in zip(main_there["surfaces"], reversed(main_back["surfaces"])):
         assert a["surface"] == b["surface"] and a["height"] == pytest.approx(b["height"], abs=1e-8)
     assert main_back["image_height"] == pytest.approx(6.0, abs=1e-7)

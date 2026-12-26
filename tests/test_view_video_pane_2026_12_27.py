@@ -196,6 +196,7 @@ def test_it_never_takes_the_focus(app, stack):
     pane.set_content(M.pack(stack, play=True), 1)
     spin(app, seconds=0.3)
     assert app.focusWidget() is not pane and not pane.canvas.hasFocus()
+    assert len(pane.findChildren(QtWidgets.QToolButton)) >= 3
     assert all(b.focusPolicy() == Qt.FocusPolicy.NoFocus for b in pane.findChildren(QtWidgets.QToolButton))
     pane.release(), pane.close(), other.close()
 

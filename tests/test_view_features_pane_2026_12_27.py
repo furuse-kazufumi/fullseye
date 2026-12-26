@@ -278,6 +278,7 @@ def test_nothing_covers_or_overlaps(pane, app, size):
     pane.resize(*size)
     app.processEvents()
     boxes = [w.geometry() for w in (*pane.buttons.values(), pane.field, pane.count) if w.isVisible()]
+    assert len(boxes) >= 2
     assert not any(a.intersects(b) for i, a in enumerate(boxes) for b in boxes[i + 1:])
     assert not pane.canvas.geometry().intersects(pane.table.geometry())
     assert not pane.grab().isNull()

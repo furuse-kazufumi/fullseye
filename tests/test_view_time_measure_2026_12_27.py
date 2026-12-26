@@ -166,6 +166,7 @@ def test_steps_in_threads_overlap_and_the_whole_is_not_their_sum():
     [t.join() for t in threads]
     report = clock.report(first=True)
     assert 50 <= report.data["compute"]["first"] < 120 and len(report.data["steps"]) == 4 and report.trace["lanes"] == 4
+    assert len(report.data["steps"]) == 4
     assert all((s["computing"] or 0) < 0.3 for s in report.data["steps"])            # they have waited, not computed
 
 
@@ -390,6 +391,7 @@ def test_every_word_that_is_asked_for_is_in_the_table():
     for name in ("fullseye_time_pane.py", "fullseye_time_widget.py"):
         with open(os.path.join(HERE, name), encoding="utf-8") as file:
             asked = re.findall(r'\btr\("([^"]+)"(?: if [^)]*? else "([^"]+)")?\)', file.read())
+        assert len(asked) >= 3, name
         for word in filter(None, (w for pair in asked for w in pair)):
             assert word in WORDS or word == "%%s × %s than before", word
 

@@ -362,7 +362,9 @@ def test_csv_holds_the_exact_counts_and_no_formulas(tmp_path):
     model.save(str(tmp_path / "a.csv"))
     with open(tmp_path / "a.csv", encoding="utf-8-sig", newline="") as f:
         rows = list(csv.reader(f))
-    assert not any(cell.startswith("=") for row in rows for cell in row)
+    cells = [cell for row in rows for cell in row]
+    assert len(cells) > 400
+    assert not any(cell.startswith("=") for cell in cells)
     counts = {int(float(r[0])): int(float(r[-1])) for r in rows if len(r) >= 2 and r[0].isdigit() and r[-1].isdigit()}
     assert all(counts.get(v, 0) == n for v, n in zip(*np.unique(GREY, return_counts=True)))
 

@@ -929,10 +929,11 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             skimage はその成分の 0 でない係数の中央値から雑音を推定する。1 つも無いと空の中央値 = NaN になり、
             全画素が NaN になっていた(一様・傾斜・偶数画素に揃った四角形など)。
             """
-            import pywt                               # denoise_wavelet 自身が要る(新しい依存ではない)
-            if not pywt.dwt2(v, "db1")[1][2].any():
-                return v
-            return restoration.denoise_wavelet(v)
+            import warnings
+            with warnings.catch_warnings():           # 空の中央値の警告。答えの NaN で見分ける
+                warnings.filterwarnings("ignore", category=RuntimeWarning)
+                out = restoration.denoise_wavelet(v)
+            return v if np.isnan(out).any() and np.isfinite(v).all() else out
 
         def _u8s(v):
             return _u8(v)                     # 2026-09-06: 飽和の穴を 1 か所へ

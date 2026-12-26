@@ -118,7 +118,9 @@ def test_every_form_stays_in_its_box(form):
 @pytest.mark.parametrize("points", [[[0, 0], [0, 0]], [[0, 0], [2, 0]], [[0, 0], [50, 0], [50, 0], [50, 40]]])
 def test_ends_of_lines_with_little_room(end, points):
     paths = fmt.line_paths(Line("l", points, head=end, tail=end))
-    assert all(math.isfinite(v) for _s, c in paths for step in c for v in step[1:])
+    numbers = [v for _s, c in paths for step in c for v in step[1:]]
+    assert len(numbers) >= 4
+    assert all(math.isfinite(v) for v in numbers)
 
 
 # -- pack -------------------------------------------------------------------------------- #

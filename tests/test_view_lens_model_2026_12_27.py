@@ -200,9 +200,11 @@ def test_equal_scales_and_the_warning(size):
     (x0, y0), (x1, y1) = f.px(0, 0), f.px(1, 1)
     assert x1 - x0 == pytest.approx(y0 - y1)
     text = [o[3] for o in draw.section(m, *size) if o[0] == "text"]
+    assert text
     assert not any("NOT equal" in t for t in text)
     m.set_stretch(3)
-    assert any("NOT equal" in o[3] for o in draw.section(m, *size) if o[0] == "text")
+    text = [o[3] for o in draw.section(m, *size) if o[0] == "text"]
+    assert text and any("NOT equal" in t for t in text)
     f = draw.Frame(m, *size)
     assert f.mm(*f.px(3.0, 2.0)) == pytest.approx((3.0, 2.0))
 
@@ -324,6 +326,7 @@ def test_labels_do_not_overlap():
             names = [(o[1], draw.text_width(o[3], o[5], o[7]), o[3]) for o in draw.section(m, width, 500) if o[0] == "text" and o[2] == frame.names - 10 and o[3].startswith("S")]
             names.sort()
             assert "S5" in [n[2] for n in names]
+            assert len(names) >= 2
             assert all(b[0] - a[0] >= (a[1] + b[1]) / 2 - 0.5 for a, b in zip(names, names[1:]))
             assert names[0][0] - names[0][1] / 2 >= -1 and names[-1][0] + names[-1][1] / 2 <= width + 1
 

@@ -281,6 +281,7 @@ def test_nothing_covers_anything(pane, app, size):
     app.processEvents()
     parts = [p for p in (pane.head, pane.canvas, pane.tabs, pane.spots, pane.curves, pane.table, pane.values) if p.isVisible()]
     assert pane.canvas in parts and pane.head in parts
+    assert len(parts) >= 2
     for i, a in enumerate(parts):
         assert pane.rect().contains(a.geometry()) or size == (200, 150)
         for b in parts[i + 1:]:
