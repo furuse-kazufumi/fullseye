@@ -214,6 +214,7 @@ OP_PARAM_HINTS = {
     ("gs_select", "condition"): lambda rng: "opacity > 0.1 and length < 5",
     ("cloud_select_groups", "condition"): lambda rng: "points > 3",
     ("select_rows", "condition"): lambda rng: "area > 200 and circularity > 0.8",
+    **{(op, "k"): lambda rng: 2 for op in ("group_kmeans", "group_mixture", "group_pixels")},
     # プレノプティック MLA の生成元。
     ("mla_surface", "pitch_mm"): lambda rng: 0.06,
     ("mla_surface", "radius_mm"): lambda rng: 0.12,

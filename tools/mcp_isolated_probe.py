@@ -68,6 +68,13 @@ EXAMPLES: dict[str, dict] = {
     "cloud_groups": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}], "kwargs": {}},
     "cloud_select_near": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}, [[0.0, 0.0, 0.0]]], "kwargs": {"distance": 2.0}},
     "cloud_take": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}, [0, 2]]},
+    **{op: {"args": [{"area": [120, 300, 125, 310, 118, 305], "circularity": [0.9, 0.4, 0.88, 0.42, 0.91, 0.41]}], "kwargs": kw}
+       for op, kw in (("group_kmeans", {"k": 2}), ("group_mixture", {"k": 2}), ("group_count", {}),
+                      ("group_density", {"radius": 0.3, "min_rows": 2}))},
+    "group_assign": {"args": [{"method": "kmeans", "centers": [[0.0], [10.0]], "reach": [1.0, 1.0],
+                               "form": {"names": ["area"], "scales": {"area": 1.0}, "weights": {"area": 1.0},
+                                        "periods": {"area": 0.0}, "shift": {"area": 0.0}}}, {"area": [0.4, 9.0]}]},
+    "group_labelimage": {"args": [[[1, 1, 0], [0, 2, 2], [3, 0, 0]], [1, 2, 1]]},
     "bottle_image": {"kwargs": {"radius_mm": 30.0, "wall_mm": 2.0, "height_mm": 120.0, "fill_fraction": 0.6,
                                 "n_glass": 1.52, "n_liquid": 1.333, "pixel_pitch_um": 200.0}},
     "pixel_to_world": {"args": [46.3], "kwargs": {"mm_per_px": 0.02}},

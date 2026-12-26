@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """opsshape2d —— 2-D の形を**記述して写す** op の統一レジストリ。
 
-実体は 6 モジュール(4 カテゴリ):
+実体は 7 モジュール(5 カテゴリ):
 
 * ``fourierdesc.py`` —— 閉輪郭の楕円フーリエ記述子(EFD)。形を有限個の係数に
   畳んで、回転・平行移動・始点・(任意で)大きさに不変な形で比べる。
@@ -11,6 +11,7 @@
   その関係を読んで 1 つの表(``shapetable``)にし、その表だけから画像・文字・寸法つきの
   注記・図面を描く(2026-12-24)。
 * ``contourfeat.py`` / ``selectcond.py`` —— 輪郭と線分を 1 本ごとに測り、条件の文で選ぶ。
+* ``grouping.py`` —— 表の行(点・領域・画素)を自動で組に分ける。名前は仮(provisional)。
 
 ## なぜ台帳を足したか(2026-09-06)
 
@@ -32,13 +33,14 @@
 """
 import contourfeat
 import fourierdesc
+import grouping
 import imagemorph
 import selectcond
 import shapedraw
 import shapefeat
 
-_MOD = {"contourfeat": contourfeat, "selectcond": selectcond, "fourierdesc": fourierdesc, "imagemorph": imagemorph,
-        "shapefeat": shapefeat, "shapedraw": shapedraw}
+_MOD = {"contourfeat": contourfeat, "selectcond": selectcond, "grouping": grouping,
+        "fourierdesc": fourierdesc, "imagemorph": imagemorph, "shapefeat": shapefeat, "shapedraw": shapedraw}
 
 # --------------------------------------------------------------------------- #
 # 型語彙: 新語は 2 つ(``efdmodel``、``shapetable``)。その判断の記録。
@@ -100,6 +102,18 @@ _CATALOG = {
         ("line_select", "contourfeat", ["matrix"], "table"),
         ("line_parallel_pairs", "contourfeat", ["matrix"], "table"),
         ("select_rows", "selectcond", ["table"], "table"),
+    ],
+    # 組に分ける(2026-12-27、名前は仮)—— 行に番号のある表なら何でも(点の座標・領域の特徴量・色)。答えは行ごとの番号の入った
+    # 表なので select_rows へそのまま渡る。番号は 1 から、0 = どの組でもない。点群の流儀(-1 が無し)とは group_label_convert で行き来。
+    "group": [
+        ("group_kmeans", "grouping", ["table"], "table"),
+        ("group_density", "grouping", ["table"], "table"),
+        ("group_mixture", "grouping", ["table"], "table"),
+        ("group_count", "grouping", ["table"], "table"),
+        ("group_assign", "grouping", ["table", "table"], "table"),
+        ("group_pixels", "grouping", ["rgbimage"], "labels2d"),
+        ("group_labelimage", "grouping", ["labels2d", "labels"], "labels2d"),
+        ("group_label_convert", "grouping", ["labels"], "labels"),
     ],
     # 変形 —— 対応点で画像を写す。
     "morph": [

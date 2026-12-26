@@ -1344,6 +1344,30 @@ def _knob_builders():
     def select_gaussians(pool, rng):
         return [gaussians(pool, rng)[0][0], "gap > 1 and slope_deg < 60 and neighbors > 2"], {"radius": 0.2}
 
+    def parts_table(pool, rng, n=60):
+        # 2026-12-27: three kinds of parts with an angle, so that scale, weights, periods and seed all have something to do
+        kind = np.arange(n) % 3
+        return {"area": np.array([100.0, 300.0, 320.0])[kind] + rng.normal(0, 40, n),
+                "circularity": np.array([0.9, 0.5, 0.8])[kind] + rng.normal(0, 0.1, n)}
+
+    def grouped(**kw):
+        return lambda pool, rng: ([parts_table(pool, rng)], kw)
+
+    def assigned(pool, rng):
+        import grouping
+        t = parts_table(pool, rng)
+        return [grouping.group_kmeans(t, 3), {k: 1.5 * v for k, v in t.items()}], {}
+
+    def painted(pool, rng):
+        return [np.repeat(np.repeat(np.arange(12).reshape(3, 4), 5, 0), 5, 1), 1 + np.arange(11) % 3], {}
+
+    def shades(pool, rng):
+        # colours without groups: different starts end in different answers
+        return [rng.random((24, 30, 3))], {"k": 9}
+
+    def crowded(pool, rng):
+        return [np.random.default_rng(11).random((400, 3))], {"k": 6}
+
     def bracket_scene(pool, rng):
         # 2026-11-03: find_surface_pose's angle_bins / k_normals only show when the answer is not
         # exact anyway: on a scene that is the model itself every setting returns the same pose.
@@ -1377,6 +1401,9 @@ def _knob_builders():
             "cloud_features": measure_cloud, "cloud_select": select_cloud,
             "cloud_remove_outliers": stray_cloud, "cloud_select_groups": cloud_groups,
             "line_select": select_segments, "line_parallel_pairs": segments, "select_rows": feature_table,
+            "group_kmeans": grouped(k=5), "group_mixture": crowded, "group_count": grouped(),
+            "group_density": grouped(radius=0.15, min_rows=4), "group_assign": assigned, "group_labelimage": painted,
+            "group_pixels": shades,
             "fit_circle_xld": xld_circles, "find_surface_pose": bracket_scene}
 
 

@@ -33,6 +33,8 @@ _OP_FIND_129_TOP3.update({
     "blob_count": ["blob_count", "blob_count_interval", "separate_touching"],
     # 1.3.5: contour_select selects contours by conditions; it stands before blob_select (label images)
     "select_contours": ["select_contours", "select_contours_xld", "contour_select"],
+    # 1.3.6: group_kmeans (rows of a table) stands next to the k-means of the grey values
+    "sg_kmeans_intensity": ["sg_kmeans_intensity", "group_kmeans", "intensity"],
     # 1.3.5: with line_parallel_pairs in the ledger, contour ops stand before car parking and radiative form factors
     # 1.3.6: cloud_remove_outliers makes the word "remove" less rare; the hole ops with score 20 stand in name order now
     "sk_remove_holes": ["sk_remove_holes", "area_holes", "connect_and_holes"],

@@ -1191,6 +1191,11 @@ from cloudsel import (  # noqa: E402,F401
     cloud_features, cloud_select, cloud_remove_outliers, cloud_select_in, cloud_select_near,
     cloud_groups, cloud_select_groups,
 )
+import grouping  # noqa: E402  (rows of a table into groups: k-means, density, mixture)
+from grouping import (  # noqa: E402,F401
+    group_kmeans, group_density, group_mixture, group_count, group_assign, group_pixels, group_labelimage,
+    group_label_convert,
+)
 import selectcond  # noqa: E402  (conditions on a table of named values)
 from selectcond import select_rows, condition_names, ConditionError  # noqa: E402,F401  (which rows of a table stay)
 from shapematch import pyr_down, image_pyramid  # noqa: E402,F401
@@ -1214,6 +1219,8 @@ __all__ = [
     "gssel", "gs_read", "gs_write", "gs_take", "gs_to_cloud", "gs_features", "gs_select", "gs_remove_floaters",
     "cloudsel", "cloud_features", "cloud_select", "cloud_remove_outliers", "cloud_select_in", "cloud_select_near",
     "cloud_groups", "cloud_select_groups",
+    "grouping", "group_kmeans", "group_density", "group_mixture", "group_count", "group_assign", "group_pixels",
+    "group_labelimage", "group_label_convert",
     "selectcond", "select_rows", "condition_names", "ConditionError",
     "apply", "run_pipeline", "find_op", "list_ops", "op_names",
     "run_tiled", "tile_info", "TilingError",
