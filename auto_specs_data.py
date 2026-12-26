@@ -190,7 +190,7 @@ AUTO_SPECS = [{'halcon': 'tan_image',
   'out_sort': 'image',
   'shape': 'geom',
   'params': {'kind': 'polar'},
-  'doc': '画像全体を極座標（半径・角度）表現へ変換する（``cv2.warpPolar``、順方向・線形補間）。中心は画像中心固定、半径の最大値は ``min(h,w)/2``。a, b '
+  'doc': '画像全体を極座標表現（行 = 角度、画面上で時計回り。列 = 半径）へ変換する（``cv2.warpPolar``、順方向・線形補間）。中心は画像中心固定、半径の最大値は ``min(h,w)/2``。a, b '
          'は未使用（同じ ``_sh_geom`` の ``polar`` 分岐を ``polar_trans_image`` と共有）。\n'
          '\n'
          'HALCON の '

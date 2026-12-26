@@ -37,10 +37,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         return (np.clip(np.asarray(v, np.float64), 0, 1) * 255).astype(np.uint8)
 
     def _logpolar(v, a, b):
-        """対数極座標変換（ログポーラー変換）で画像を (半径, 角度) 平面に写像する。
+        """対数極座標変換（ログポーラー変換）で画像を (行 = 角度, 列 = 対数半径) の平面に写像する。
 
         ``cv2.warpPolar`` の ``WARP_POLAR_LOG`` モードを使う。中心は画像中心、最大
-        半径は ``min(H, W)/2``。出力の行方向が対数半径、列方向が角度に対応する。
+        半径は ``min(H, W)/2``。出力の行番号が角度、列番号が対数半径（``tf_log_polar`` は逆で、行が対数半径）。
         ``a``, ``b`` は未使用。拡大縮小・回転を新しい画像上の平行移動に変換できる
         ため、テンプレートマッチングの前処理（Fourier-Mellin 変換の要素技術）として
         使われる。HALCON に対応する単一オペレータは無い。
