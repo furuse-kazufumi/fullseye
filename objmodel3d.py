@@ -63,16 +63,47 @@ def convex_hull_object_model_3d(points) -> np.ndarray:
 
 
 def moments_object_model_3d(points):
-    """3D 点群の重心と共分散(2 次中心モーメント)を返す(moments_object_model_3d)。"""
-    p = _pts(points)
+    """3D 点群の重心と共分散(2 次中心モーメント)を返す(moments_object_model_3d)。NaN・inf の点は ValueError。"""
+    p = _finite_pts(points, "moments_object_model_3d")
     c = p.mean(0)
     cov = np.cov((p - c).T)
     return {"centroid": c, "covariance": cov}
 
 
+def _farthest_pair(p) -> float:
+    """最遠の 2 点の距離(厳密)。メモリは点の数に比例し、組の数では増えない。
+
+    全部の点を含む球の中心を原点、半径を r とする。距離 L 以上の相手 b は ``|a + b|^2 <= 4 r^2 - L^2`` を
+    満たすので、点 a の真向かい ``-a`` の近くだけを調べればよい。
+    """
+    from scipy.spatial import cKDTree
+    from measure3d import smallest_sphere3
+    ball = smallest_sphere3(p)
+    q = p - ball["center"]
+    radius = float(np.linalg.norm(q, axis=1).max())
+    tree = cKDTree(q)
+    best = float(np.linalg.norm(q - q[tree.query(-q)[1]], axis=1).max())
+    for start in np.random.default_rng(0).integers(len(q), size=4):   # 遠い点をたどって下限を上げる
+        a = q[int(np.linalg.norm(q - q[start], axis=1).argmax())]
+        best = max(best, float(np.linalg.norm(q - a, axis=1).max()))
+    near = np.sqrt(max(4.0 * radius ** 2 - best ** 2, 0.0)) + 1e-9 * radius
+    for a in np.array_split(q[tree.indices], len(q) // 32 + 1):   # 木の順 = 近い点どうしの組
+        a = a[np.linalg.norm(a, axis=1) >= best - radius * (1 + 1e-9)]
+        if len(a) == 0:
+            continue
+        mid = a.mean(0)                                       # この組の相手は -mid のまわりにいる
+        b = q[tree.query_ball_point(-mid, near + float(np.linalg.norm(a - mid, axis=1).max()))]
+        for part in np.array_split(b, len(b) // 4096 + 1):
+            if len(part):
+                best = max(best, float(np.sqrt(((a[:, None] - part[None]) ** 2).sum(2).max())))
+    return best
+
+
 def max_diameter_object_model_3d(points) -> float:
-    """点群の最大差し渡し径(convex 包上で最遠 2 点、max_diameter_object_model_3d)。"""
-    p = _pts(points)
+    """点群の最大差し渡し径(convex 包上で最遠 2 点、max_diameter_object_model_3d)。
+
+    厳密。2 点未満は 0。NaN・inf の点は ValueError。"""
+    p = _finite_pts(points, "max_diameter_object_model_3d")
     if len(p) < 2:
         return 0.0
     try:
@@ -80,6 +111,8 @@ def max_diameter_object_model_3d(points) -> float:
         p = p[ConvexHull(p).vertices]
     except Exception:
         pass
+    if len(p) > 3000:
+        return _farthest_pair(p)
     from scipy.spatial.distance import pdist
     return float(pdist(p).max())
 

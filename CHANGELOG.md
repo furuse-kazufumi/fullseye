@@ -5,6 +5,15 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.6)
+
+### Defaults that changed since 1.3.5
+
+| call | 1.3.5 | now |
+|---|---|---|
+| `max_diameter_object_model_3d`, 100,000 points on a sphere | out of memory | the exact answer, in 2 s |
+| `max_diameter_object_model_3d`, `moments_object_model_3d` with a NaN or infinite point | NaN | refused, with the number of such points |
+
 ## Unreleased (1.3.5)
 
 ### Defaults that changed since 1.3.4
