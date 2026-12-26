@@ -49,6 +49,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `xsp_cspline_smooth`: it returned the coefficients of the spline and not the smoothed picture; fine patterns came out too strong.
 - Ten operators that wrap SimpleITK and OpenCV returned `float32`; `apply` promises `float64`. The values are the same.
 - `sk_rolling_ball`: the ball was as high in grey values as it is wide in pixels, a needle on a picture from 0 to 1, so the objects were removed together with the background. The height is counted in 1/255 now, as for 8-bit pictures. **Thresholds behind this operator must be set again**; the shipped recipe for scratches on hairline metal uses 0.305 in place of 0.12. The operator is no longer offered for tiles, because the ball reaches further than the overlap.
+- `sk_sauvola`, `var_threshold`: the same page gave another result as a float picture than as 8 bits, because the library takes a float picture as -1 to 1. Half the grey range is 0.5 now. On test pages weak ink is found better, strong ink very slightly worse.
 
 ### Defaults that changed since 1.3.4
 
@@ -94,6 +95,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `xsp_cspline_smooth`, strength left of a fine pattern | 0.545 | 0.455 |
 | ten operators that wrap SimpleITK and OpenCV, number type of the result | `float32` | `float64` |
 | `sk_rolling_ball(a=1)`, a disc of height 0.6 and radius 10 | 0.00 | 0.59 |
+| `sk_sauvola`, `var_threshold`, constant R of the formula (0.2 to 3 % of the pixels change) | 1.0 | 0.5 |
 
 ## 1.3.4 — 2026-12-26
 

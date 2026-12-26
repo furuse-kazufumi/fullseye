@@ -1114,13 +1114,13 @@
    "hi": "HALCON के `binary_threshold` के समकक्ष है (एक सन्निकटन)। Implementation ``v > filters.threshold_yen(v)`` है —— a, b उपयोग नहीं होते। इसका उद्देश्य एक ही image पर Otsu/Li/Yen को साथ-साथ आज़माकर वह चुनना है जो ज़्यादा स्थिर threshold दे।"
   },
   "2d/sk_sauvola": {
-   "fp": "78d0534f167a",
-   "en": "Corresponds to HALCON's `var_threshold` (Threshold an image by local mean and standard deviation analysis.). The implementation is ``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3)`` —— a sweeps the size of the local window over 3–15 (odd) (the smaller, the more robust to uneven illumination, but the computation becomes finer-grained and also more sensitive to noise). b is unused. The k, r parameters stay at skimage's defaults.",
-   "zh": "相当于 HALCON 的 `var_threshold`(Threshold an image by local mean and standard deviation analysis.)。实现为 ``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3)`` —— a 将局部窗口的大小在 3～15(奇数)范围内调节(越小越能抵抗光照不均，但计算更细，对噪声也更敏感)。b 未使用。k、r 参数保持 skimage 的默认值。",
-   "tw": "相當於 HALCON 的 `var_threshold`(Threshold an image by local mean and standard deviation analysis.)。實作為 ``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3)`` —— a 將局部視窗的大小在 3～15(奇數)範圍內調整(越小越能抵抗照明不均，但計算更細，對雜訊也更敏感)。b 未使用。k、r 參數維持 skimage 的預設值。",
-   "ko": "HALCON의 `var_threshold`(Threshold an image by local mean and standard deviation analysis.)에 해당한다. 구현은 ``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3)`` —— a는 국소 창의 크기를 3~15(홀수)로 바꾼다(작을수록 조명 불균일에 강하지만 계산이 세밀해져 잡음에도 민감하다). b는 사용하지 않는다. k, r 파라미터는 skimage의 기본값 그대로.",
-   "de": "Entspricht HALCONs `var_threshold` (Threshold an image by local mean and standard deviation analysis.). Die Implementierung ist ``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3)`` —— a variiert die Größe des lokalen Fensters über 3–15 (ungerade) (je kleiner, desto robuster gegen ungleichmäßige Beleuchtung, aber die Berechnung wird feinkörniger und auch rauschempfindlicher). b wird nicht verwendet. Die Parameter k, r bleiben auf den Standardwerten von skimage.",
-   "hi": "HALCON के `var_threshold` (Threshold an image by local mean and standard deviation analysis.) के समकक्ष है। Implementation ``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3)`` है —— a स्थानीय window के आकार को 3–15 (विषम) पर sweep करता है (जितना छोटा, असमान रोशनी के प्रति उतना मज़बूत, लेकिन गणना ज़्यादा बारीक होती है और noise के प्रति भी ज़्यादा संवेदनशील)। b उपयोग नहीं होता। k, r parameters skimage के defaults पर रहते हैं।"
+   "fp": "ec270a04bfa2",
+   "en": "Corresponds to HALCON's `var_threshold` (Threshold an image by local mean and standard deviation analysis.). The implementation is ``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3, r=0.5)`` —— a sweeps the size of the local window over 3–15 (odd) (the smaller, the more robust to uneven illumination, but the computation becomes finer-grained and also more sensitive to noise). b is unused. k stays at skimage's default 0.2. R is half the grey range (0.5, which is 128 for 8 bits) —— skimage's default takes float pictures as -1 to 1 and would give 1.0.",
+   "zh": "相当于 HALCON 的 `var_threshold`(Threshold an image by local mean and standard deviation analysis.)。实现为 ``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3, r=0.5)`` —— a 将局部窗口的大小在 3～15(奇数)范围内调节(越小越能抵抗光照不均，但计算更细，对噪声也更敏感)。b 未使用。k 保持 skimage 的默认值 0.2。R 为灰度范围的一半(0.5,相当于 8 bit 的 128)—— skimage 的默认会把 float 视为 -1〜1,得到 1.0。",
+   "tw": "相當於 HALCON 的 `var_threshold`(Threshold an image by local mean and standard deviation analysis.)。實作為 ``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3, r=0.5)`` —— a 將局部視窗的大小在 3～15(奇數)範圍內調整(越小越能抵抗照明不均，但計算更細，對雜訊也更敏感)。b 未使用。k 維持 skimage 的預設值 0.2。R 為灰階範圍的一半(0.5,相當於 8 bit 的 128)—— skimage 的預設會把 float 視為 -1〜1,得到 1.0。",
+   "ko": "HALCON의 `var_threshold`(Threshold an image by local mean and standard deviation analysis.)에 해당한다. 구현은 ``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3, r=0.5)`` —— a는 국소 창의 크기를 3~15(홀수)로 바꾼다(작을수록 조명 불균일에 강하지만 계산이 세밀해져 잡음에도 민감하다). b는 사용하지 않는다. k는 skimage의 기본값 0.2 그대로. R은 계조 폭의 절반(0.5, 8 bit의 128에 해당) —— skimage의 기본은 float를 -1~1로 보아 1.0이 된다.",
+   "de": "Entspricht HALCONs `var_threshold` (Threshold an image by local mean and standard deviation analysis.). Die Implementierung ist ``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3, r=0.5)`` —— a variiert die Größe des lokalen Fensters über 3–15 (ungerade) (je kleiner, desto robuster gegen ungleichmäßige Beleuchtung, aber die Berechnung wird feinkörniger und auch rauschempfindlicher). b wird nicht verwendet. k bleibt auf dem Standardwert 0.2 von skimage. R ist der halbe Grauwertbereich (0.5, bei 8 Bit 128) —— der Standard von skimage nimmt float-Bilder als -1 bis 1 und ergäbe 1.0.",
+   "hi": "HALCON के `var_threshold` (Threshold an image by local mean and standard deviation analysis.) के समकक्ष है। Implementation ``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3, r=0.5)`` है —— a स्थानीय window के आकार को 3–15 (विषम) पर sweep करता है (जितना छोटा, असमान रोशनी के प्रति उतना मज़बूत, लेकिन गणना ज़्यादा बारीक होती है और noise के प्रति भी ज़्यादा संवेदनशील)। b उपयोग नहीं होता। k skimage के default 0.2 पर रहता है। R gray range का आधा है (0.5, यानी 8 bit का 128) —— skimage का default float को -1 से 1 मानता है और 1.0 देता है।"
   },
   "2d/sk_niblack": {
    "fp": "14c45a8eb8a1",
@@ -1780,13 +1780,13 @@
    "hi": "``a`` स्थानीय mean के window size को, और ``b`` offset (threshold को\nकितना ऊपर या नीचे खिसकाया जाए) को sweep करता है। दोनों उपयोग होते हैं।\n\n?????:\n    FsValueError: image ??? NaN / inf ????? ???"
   },
   "2d/var_threshold": {
-   "fp": "4dcc70dc7493",
-   "en": "``a`` sweeps the size of the local window. ``b`` is unused (Sauvola's k, r are fixed at skimage's\ndefaults).",
-   "zh": "``a`` 调节局部窗口的大小。``b`` 未使用(Sauvola 的 k、r 固定为 skimage 的\n默认值)。",
-   "tw": "``a`` 調整局部視窗的大小。``b`` 未使用(Sauvola 的 k、r 固定為 skimage 的\n預設值)。",
-   "ko": "``a``가 국소 창의 크기를 바꾼다. ``b``는 사용하지 않는다(Sauvola의 k, r은 skimage의\n기본값으로 고정).",
-   "de": "``a`` variiert die Größe des lokalen Fensters. ``b`` wird nicht verwendet (Sauvolas k, r sind auf die\nStandardwerte von skimage fixiert).",
-   "hi": "``a`` स्थानीय window के आकार को sweep करता है। ``b`` उपयोग नहीं होता (Sauvola के k, r skimage के\ndefaults पर स्थिर हैं)।"
+   "fp": "3a83c87c6829",
+   "en": "``a`` sweeps the size of the local window. ``b`` is unused (Sauvola's k is fixed at skimage's default 0.2,\nR at half the grey range = 0.5).",
+   "zh": "``a`` 调节局部窗口的大小。``b`` 未使用(Sauvola 的 k 固定为 skimage 的默认值 0.2,\nR 固定为灰度范围的一半 = 0.5)。",
+   "tw": "``a`` 調整局部視窗的大小。``b`` 未使用(Sauvola 的 k 固定為 skimage 的預設值 0.2,\nR 固定為灰階範圍的一半 = 0.5)。",
+   "ko": "``a``가 국소 창의 크기를 바꾼다. ``b``는 사용하지 않는다(Sauvola의 k는 skimage의 기본값 0.2,\nR은 계조 폭의 절반 = 0.5로 고정).",
+   "de": "``a`` variiert die Größe des lokalen Fensters. ``b`` wird nicht verwendet (Sauvolas k ist auf den Standardwert 0.2 von skimage fixiert,\nR auf den halben Grauwertbereich = 0.5).",
+   "hi": "``a`` स्थानीय window के आकार को sweep करता है। ``b`` उपयोग नहीं होता (Sauvola का k skimage के default 0.2 पर,\nR gray range के आधे = 0.5 पर स्थिर है)।"
   },
   "2d/local_threshold": {
    "fp": "33bf9c720d22",

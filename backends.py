@@ -254,9 +254,10 @@ DOCS: dict[str, str] = {
         "(文字抽出)向けに設計されている。\n\n"
         "HALCON の `var_threshold`(Threshold an image by local mean and standard "
         "deviation analysis.)に相当。実装は "
-        "``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3)`` —— a は"
+        "``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3, r=0.5)`` —— a は"
         "局所窓のサイズを 3〜15(奇数)に振る(小さいほど照明ムラに強いが計算が細かく"
-        "ノイズにも敏感)。b は未使用。k, r パラメータは skimage の既定値のまま。"
+        "ノイズにも敏感)。b は未使用。k は skimage の既定値 0.2。R は階調幅の半分"
+        "(8 bit の 128 に当たる 0.5)—— skimage の既定は float を -1〜1 とみなし 1.0 になる。"
     ),
     "sk_niblack": (
         "Niblack の局所適応しきい値。Sauvola と同じく局所平均・標準偏差から"
@@ -972,7 +973,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_yen", "segmentation", "binary_threshold", IMAGE, REGION,
              lambda v, a, b: (v > filters.threshold_yen(v)).astype(np.float64)),
             ("sk_sauvola", "segmentation", "var_threshold", IMAGE, REGION,
-             lambda v, a, b: (v > filters.threshold_sauvola(v, window_size=2 * int(a * 6) + 3)).astype(np.float64)),
+             lambda v, a, b: (v > filters.threshold_sauvola(
+                 v, window_size=2 * int(a * 6) + 3, r=0.5)).astype(np.float64)),   # R = 階調幅の半分([0,1] なので 0.5)
             ("sk_niblack", "segmentation", "var_threshold", IMAGE, REGION,
              lambda v, a, b: (v > filters.threshold_niblack(v, window_size=2 * int(a * 6) + 3)).astype(np.float64)),
             ("sk_canny", "segmentation", "edges_image", IMAGE, REGION,

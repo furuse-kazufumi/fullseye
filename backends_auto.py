@@ -1057,7 +1057,7 @@ def _sh_threshold(p):
             return _core_otsu(v, a, b)
         if method == "sauvola":
             _require_dep(_HAS_SK, "skimage", "skimage.filters.threshold_sauvola (integral-image mean/std, Cython)")
-            return (x > skfilters.threshold_sauvola(x, window_size=2 * int(a * 6) + 3)).astype(np.float64)
+            return (x > skfilters.threshold_sauvola(x, window_size=2 * int(a * 6) + 3, r=0.5)).astype(np.float64)
         if method == "dyn":
             return (x - ndimage.uniform_filter(x, _k(a))
                     > (b - 0.5) * 0.4 + _FLAT_TOL).astype(np.float64)
@@ -2079,7 +2079,7 @@ SEED: list[tuple] = [
     ("dyn_threshold", "segmentation", IMG, REG, "threshold", {"method": "dyn"},
      '局所しきい値処理。局所平均(窓一辺 ``_k(a)`` の ``uniform_filter``)に\nオフセット ``(b-0.5)*0.4`` を加えたものをしきい値として使う ―― 照明ムラの\nある画像でも局所的なコントラストで前景を抽出できる。HALCON の\n``dyn_threshold``（Segment an image using a local threshold.）に相当。\n\n``a`` が局所平均の窓サイズを、``b`` がオフセット(しきい値を上下に振る量)\nを振る。両方が使われる。\n\nRaises:\n    FsValueError: NaN / inf を含む画像。'),
     ("var_threshold", "segmentation", IMG, REG, "threshold", {"method": "sauvola"},
-     'Sauvola の局所適応的二値化(``skimage.filters.threshold_sauvola``、\n窓サイズ ``2*int(a*6)+3``)。局所平均と局所標準偏差の両方を使ってしきい値\nを決めるため、``dyn_threshold`` より照明ムラや低コントラスト文書に強い。\nHALCON の ``var_threshold``（Threshold an image by local mean and standard\ndeviation analysis.）に相当する近似(定式化は似た発想だが Sauvola の式と\nHALCON の式は係数が異なる ―― 同一の数値結果にはならない)。\n\n``a`` が局所窓のサイズを振る。``b`` は未使用(Sauvola の k, r は skimage の\n既定値に固定)。'),
+     'Sauvola の局所適応的二値化(``skimage.filters.threshold_sauvola``、\n窓サイズ ``2*int(a*6)+3``)。局所平均と局所標準偏差の両方を使ってしきい値\nを決めるため、``dyn_threshold`` より照明ムラや低コントラスト文書に強い。\nHALCON の ``var_threshold``（Threshold an image by local mean and standard\ndeviation analysis.）に相当する近似(定式化は似た発想だが Sauvola の式と\nHALCON の式は係数が異なる ―― 同一の数値結果にはならない)。\n\n``a`` が局所窓のサイズを振る。``b`` は未使用(k は skimage の既定値 0.2、\nR は階調幅 [0,1] の半分 0.5 = 8 bit の 128 に固定)。'),
     ("local_threshold", "segmentation", IMG, REG, "threshold", {"method": "local_gauss"},
      '局所ガウス平滑化+オフセットによるしきい値処理(``gaussian_filter(x,\n1+3*a)`` にオフセット ``(b-0.5)*0.3`` を加えたものがしきい値)。\n``dyn_threshold`` と似た発想だが、局所平均を矩形窓でなくガウシアンで\n求める点が異なる。HALCON の ``local_threshold``（Segment an image using\nlocal thresholding.）に相当。\n\n``a`` が平滑化のシグマを、``b`` がオフセットを振る。両方が使われる。'),
     ("hysteresis_threshold", "segmentation", IMG, REG, "threshold", {"method": "hysteresis"},
