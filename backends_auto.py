@@ -566,16 +566,25 @@ def _sh_rank(p):
             if kind == "sigma_mean":
                 return out
             # sigma_image(Lee): 比べる相手は窓の**中心画素**。窓の平均と比べると縁の向こうの画素が混ざる。
-            p = np.pad(x, k // 2, mode="symmetric")
-            total, count = np.zeros_like(x), np.zeros_like(x)
-            for i in range(k):
-                for j in range(k):
-                    w = p[i:i + x.shape[0], j:j + x.shape[1]]
-                    near = np.abs(w - x) < sig
-                    total += np.where(near, w, 0.0)
-                    count += near
-            lee = np.where(count > 0, total / np.maximum(count, 1.0), x)
-            return np.where(np.abs(out - lee) <= 1e-12, out, lee)      # 同じ値の画素は従来のビット列のまま
+            # 32 行ずつの帯(キャッシュに収まる)で、一時配列を使い回す。
+            p = np.pad(x, [(k // 2, k // 2)] * 2 + [(0, 0)] * (x.ndim - 2), mode="symmetric")
+            lee = np.empty_like(x)
+            for top in range(0, x.shape[0], 32):
+                centre = x[top:top + 32]
+                rows = centre.shape[0]
+                total, count, d = np.zeros_like(centre), np.zeros_like(centre), np.empty_like(centre)
+                near = np.empty(centre.shape, bool)
+                for i in range(k):
+                    for j in range(k):
+                        w = p[top + i:top + i + rows, j:j + x.shape[1]]
+                        np.subtract(w, centre, out=d)
+                        np.abs(d, out=d)
+                        np.less(d, sig, out=near)
+                        np.multiply(w, near, out=d)
+                        total += d
+                        count += near
+                lee[top:top + rows] = np.where(count > 0, total / np.maximum(count, 1.0), centre)
+            return np.where(np.abs(out - lee) <= 1e-12 * np.abs(x).max(), out, lee)      # 同じ値の画素は従来のビット列のまま
         if kind == "trimmed_mean":
             lo = ndimage.percentile_filter(x, 20, size=k)
             hi = ndimage.percentile_filter(x, 80, size=k)

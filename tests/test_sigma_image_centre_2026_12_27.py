@@ -38,3 +38,25 @@ def test_eliminate_sp_still_removes_a_spike():
     x = np.full((21, 21), 0.5)
     x[10, 10] = 1.0
     assert abs(fs.apply(x, "eliminate_sp", a=0.5, b=0.0)[10, 10] - 0.5) < 0.02
+
+
+def test_bands_do_not_show_and_colours_stay_apart():
+    import warnings
+
+    import numpy as np
+
+    import fullseye as fs
+    x = np.random.default_rng(5).random((70, 41, 3))
+    grey = [np.asarray(fs.apply(x[..., c], "sigma_image", 0.5, 0.5, on_error="raise")) for c in range(3)]
+    p, sig = np.pad(x[..., 0], 3, mode="symmetric"), 0.05 + 0.35 * 0.5
+    k = 7
+    want = np.empty((70, 41))
+    for r in range(70):
+        for c in range(41):
+            w = p[r:r + k, c:c + k]
+            want[r, c] = w[np.abs(w - x[r, c, 0]) < sig].mean()
+    assert np.abs(grey[0] - want).max() < 1e-12
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        colour = np.asarray(fs.apply(x, "sigma_image", 0.5, 0.5))
+    assert np.abs(colour - np.stack(grey, -1)).max() < 1e-12
