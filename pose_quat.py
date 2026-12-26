@@ -306,17 +306,80 @@ def pose_average(poses):
     return quat_to_pose(qm, *t)
 
 
-def convert_pose_type(pose, order="xyz"):
-    """pose の並びを返す(genuine な型変換の簡易版=恒等で type タグを付す)。"""
-    return {"pose": np.asarray(pose, float), "type": order}
+#: 回転 3 つの数の型。HALCON の名前と、R の作り方。
+_POSE_TYPES = {
+    "xyz": "abg",                                             # この台帳の並び = HALCON の 'abg'
+    "abg": "abg",                                             # R = Rz(rz) · Ry(ry) · Rx(rx)
+    "gba": "gba",                                             # R = Rx(rx) · Ry(ry) · Rz(rz)
+    "rodriguez": "rodriguez",                                 # 軸の向き、長さ = tan(回転角 / 2)
+}
+
+
+def _pose_type(name, fn):
+    if not isinstance(name, str) or name not in _POSE_TYPES:
+        raise ValueError("%s: cannot convert the pose type %r; the types are 'xyz' (the same as 'abg': R = Rz Ry Rx), "
+                         "'gba' (R = Rx Ry Rz) and 'rodriguez' (axis times tan of half the angle)" % (fn, name))
+    return _POSE_TYPES[name]
+
+
+def convert_pose_type(pose, order="xyz", from_order=None):
+    """pose の回転 3 つの数を、別の型の数に書き直す(表す剛体変換は変えない)。
+
+    HALCON の ``convert_pose_type`` の、いまも勧められている 3 つの型(並進は ``p' = R p + t`` のまま):
+
+    * ``"abg"`` — ``R = Rz(rz) · Ry(ry) · Rx(rx)``。ほかの ``pose_*`` 関数の型。``"xyz"`` は同じ物の別名
+    * ``"gba"`` — ``R = Rx(rx) · Ry(ry) · Rz(rz)``。HALCON の ``create_pose`` の既定
+    * ``"rodriguez"`` — 回転軸の向きのベクトルで、長さが ``tan(回転角 / 2)``。180° は表せないので断る
+
+    ``pose`` の型は ``from_order``(既定 ``"xyz"``)。この関数の答えの辞書をそのまま渡せば、その ``type`` を読む。
+    角はラジアン(HALCON の pose は度なので、先に ``np.radians`` で直す)。``"R(p-T)"`` と
+    ``"coordinate_system"`` の型には対応しない。
+
+    返り値: ``{"pose": 6 個の数, "type": order}``。``"abg"`` でない答えを ``pose_compose`` などに渡さないこと。
+
+    Rewrites the three rotation numbers of a pose in another type; the rigid motion stays the same.
+    """
+    fn = "convert_pose_type"
+    if isinstance(pose, dict):
+        if "pose" not in pose or "type" not in pose:
+            raise ValueError("%s: a dict must be an answer of convert_pose_type ('pose' and 'type')" % fn)
+        if from_order is not None and _pose_type(from_order, fn) != _pose_type(pose["type"], fn):
+            raise ValueError("%s: the dict says its type is %r, not %r" % (fn, pose["type"], from_order))
+        from_order, pose = pose["type"], pose["pose"]
+    source, target = _pose_type("xyz" if from_order is None else from_order, fn), _pose_type(order, fn)
+    if np.ndim(pose) == 2 and source != "abg":
+        raise ValueError("%s: a matrix has no pose type, so leave from_order out" % fn)
+    p = _as_pose(pose, fn)
+    if not np.all(np.isfinite(p)):
+        raise ValueError("%s: pose must be finite" % fn)
+    if source == target:
+        return {"pose": p, "type": order}
+    if source == "abg":
+        R = _pose_to_R(p, fn)
+    elif source == "gba":                                     # Rx Ry Rz = (Rz(-rz) Ry(-ry) Rx(-rx))ᵀ
+        R = _pose_to_R(np.r_[p[:3], -p[3:6]], fn).T
+    else:
+        R = quat_to_hom_mat3d(np.r_[1.0, p[3:6]])[:3, :3]      # (1, 軸·tan) は四元数の cos 倍
+    if target == "abg":
+        r = np.array(_R_to_euler(R))
+    elif target == "gba":
+        r = -np.array(_R_to_euler(R.T))
+    else:
+        q = _mat_to_quat(R)
+        if abs(q[0]) < 1e-9:
+            raise ValueError("%s: a turn of 180 deg has no 'rodriguez' form (tan 90 deg)" % fn)
+        r = q[1:] / q[0]
+    return {"pose": np.r_[p[:3], r + 0.0], "type": order}
 
 
 def get_pose_type(pose):
-    """pose の型を返す。この実装の pose は常に ``"point_3d_and_euler_xyz"``(並進 + 角)。
+    """pose の型を返す。数の並びだけの pose は常に ``"point_3d_and_euler_xyz"``(並進 + 角)。
 
-    HALCON の ``get_pose_type`` に合わせた口で、回転の順は ``R = Rz·Ry·Rx``(角はラジアン)。
-    引数の中身は見ない(どの pose を渡しても同じ文字列)。
+    回転の順は ``R = Rz·Ry·Rx``(HALCON の ``'abg'``、角はラジアン)。数の並びからは型を見分けられないので、
+    中身は見ない。:func:`convert_pose_type` の答えの辞書を渡せば、その ``type`` を返す。
     """
+    if isinstance(pose, dict) and "type" in pose:
+        return pose["type"]
     return "point_3d_and_euler_xyz"
 
 
