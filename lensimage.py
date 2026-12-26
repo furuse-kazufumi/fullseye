@@ -488,19 +488,27 @@ def distortion_map(system, image_size=(256, 256), pixel_pitch_um=5.5, fields=Non
 # --------------------------------------------------------------------------- #
 # rendering
 # --------------------------------------------------------------------------- #
-def _relative_illumination(system, para, fields, obj_inf, rings=6):
+def _relative_illumination(system, para, fields, obj_inf, rings=None):
     """Traced transmission (valid-ray fraction, normalised to the axis) x cos^4.
 
     The fraction is an area only if every ray stands for the same area of the pupil: ring k of 6k rays is then the
     middle of its annulus, and the last ring sits half a ring width inside the rim. On the rim itself (fill 1) the
     outer ring is lost to rounding or to the sag of the stop surface as soon as the field is not zero.
+
+    Six rings show whether a surface cuts the beam at all. If one does, a whole ring comes or goes with a small change
+    of the field (up to 0.19 of the axis value), so the fractions are taken again on a square grid of about 2800 rays
+    (within 0.03 of a dense trace). *rings* fixes the number of rings instead.
     """
-    fill = rings / (rings + 0.5)
+    def fractions(n, kind="hexapolar"):
+        return [float(RT.ray_bundle(system, field=f, rings=n, pupil_fill=n / (n + 0.5), kind=kind)["valid"].mean())
+                for f in fields]
+
+    part = fractions(6 if rings is None else rings)
+    if rings is None and min(part, default=1.0) < 1.0:
+        part = fractions(30, "grid")
     base = None
     out = []
-    for f in fields:
-        b = RT.ray_bundle(system, field=f, rings=rings, pupil_fill=fill)
-        frac = float(b["valid"].mean())
+    for f, frac in zip(fields, part):
         if base is None:
             base = frac if frac > 0 else 1.0
         cos4 = math.cos(math.radians(f)) ** 4 if obj_inf else 1.0
@@ -658,7 +666,7 @@ def render_through_lens(image, system, pixel_pitch_um=5.5, field_of_view=None, z
     rotated to the tile azimuth), blended with bilinear (tent) weights so
     seams vanish; (c) relative illumination: ``"traced"`` = fraction of the
     field's ray bundle that reaches the image (vignetting, from
-    :func:`raytrace.ray_bundle`) normalised to the axis, times cos⁴ (obliquity,
+    :func:`raytrace.ray_bundle`; within 0.03 for a lens that cuts the beam) normalised to the axis, times cos⁴ (obliquity,
     objects at infinity only), ``"cos4"`` = the classic law alone, ``"none"``;
     (d) sensor, when *noise* is ``True`` or a dict ``{"full_well": 20000,
     "read_e": 3.0, "bits": 12, "exposure": 1.0, "dark_e": 0.0}``: electrons =
