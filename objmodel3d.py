@@ -83,11 +83,16 @@ def max_diameter_object_model_3d(points) -> float:
 
 
 def smallest_sphere_object_model_3d(points):
-    """最小包含球の近似(中心=重心、半径=最遠点、smallest_sphere_object_model_3d)。"""
-    p = _pts(points)
-    c = p.mean(0)
-    r = float(np.sqrt(((p - c) ** 2).sum(1)).max()) if len(p) else 0.0
-    return {"center": c, "radius": r}
+    """全部の点を含む最小の球(smallest_sphere_object_model_3d)。``{"center", "radius"}``。
+
+    厳密解(``measure3d.smallest_sphere3``)。空の点群は中心 NaN・半径 0。NaN・inf の点は ValueError。
+    """
+    p = _finite_pts(points, "smallest_sphere_object_model_3d")
+    if len(p) == 0:
+        return {"center": np.full(3, np.nan), "radius": 0.0}
+    from measure3d import smallest_sphere3
+    ball = smallest_sphere3(p)
+    return {"center": ball["center"], "radius": ball["r"]}
 
 
 def distance_object_model_3d(points_a, points_b) -> float:
@@ -188,6 +193,14 @@ def projective_trans_object_model_3d(points, H=None) -> np.ndarray:
     hom = np.column_stack([p, np.ones(len(p))]) @ H.T
     w = hom[:, 3:4]
     return hom[:, :3] / np.where(np.abs(w) < 1e-12, 1.0, w)
+
+
+def _finite_pts(points, op):
+    p = _pts(points)
+    if not np.isfinite(p).all():
+        raise ValueError("%s: %d of %d points have NaN or inf; remove them first"
+                         % (op, int((~np.isfinite(p).all(1)).sum()), len(p)))
+    return p
 
 
 def area_object_model_3d(points) -> float:

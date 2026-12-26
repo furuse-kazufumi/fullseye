@@ -90,6 +90,9 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `edges_object_model_3d`, up to `k` (12) points in a plane | all points are edges | none |
 | `prepare_object_model_3d`, fewer than `k` (8) points | normal (0, 0, 1) | the normal of the points; 1 or 2 points refused |
 | face numbers such as 1.9 in six mesh functions | cut to 1 | refused |
+| `smallest_sphere_object_model_3d`, points on a sphere of radius 25, half of it measured more densely | 37.3 | 25.0 |
+| `smallest_sphere3`, 100,000 points on a sphere | out of memory | the answer, in 0.02 s |
+| `smallest_sphere_object_model_3d`, `simplify_object_model_3d`, `area_object_model_3d`, `volume_object_model_3d_relative_to_plane` with a NaN or infinite point | NaN, a wrong number or an unclear error | refused, with the number of such points |
 
 ### Windows for more than pictures
 

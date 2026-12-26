@@ -489,29 +489,28 @@ def _welzl3(P, R, slack=1e-9):
 
 def smallest_sphere3(points) -> dict:
     """Minimum enclosing sphere of ``(depth, row, col)`` points (Welzl's exact algorithm).
-    Welzl runs on the convex hull. Returns ``center`` (``cd/cr/cc``) and radius
+    Welzl runs on a small set of the outermost points. Returns ``center`` (``cd/cr/cc``) and radius
     ``r`` — the smallest sphere that contains every point. This is the 3-D
     ``smallest_circle``; its radius is strictly below the AABB-diagonal sphere on
     any non-spherical set, and equals the true radius for points on a sphere.
     Raises ``ValueError`` on empty input."""
-    import sys
-    from scipy.spatial import ConvexHull
     p = _as_points3(points, 1, "points")
     if len(p) <= 2:
         c, r = _sphere_through([row for row in p])
         return {**_center_keys(np.asarray(c, float)), "r": float(r)}
-    try:
-        pts = p[np.unique(ConvexHull(p).simplices)]   # min sphere is set by hull pts
-    except Exception:
-        pts = p                                       # coplanar/collinear: use all
-    rng = np.random.default_rng(0)
-    idx = rng.permutation(len(pts))
-    P = [pts[i] for i in idx]
-    old = sys.getrecursionlimit()
-    slack = 1e-9 * min(1.0, float(np.ptp(pts, axis=0).max()))   # small clouds: relative to their size
-    try:
-        sys.setrecursionlimit(max(old, len(P) + 100))
-        c, r = _welzl3(P, [], slack)
-    finally:
-        sys.setrecursionlimit(old)
-    return {**_center_keys(np.asarray(c, float)), "r": float(r)}
+    # Solve for a few points, add the point that sticks out most, repeat: at most four points set the
+    # sphere, so the set stays small and the memory does not grow with the cloud.
+    origin = 0.5 * (p.min(axis=0) + p.max(axis=0))
+    q = p - origin
+    slack = 1e-9 * min(1.0, float(np.ptp(q, axis=0).max()))    # small clouds: relative to their size
+    core = list(dict.fromkeys(int(k) for k in np.r_[q.argmin(axis=0), q.argmax(axis=0)]))
+    c, r = np.zeros(3), 0.0
+    for _ in range(200):
+        c, r = _welzl3([q[k] for k in core], [], slack)
+        d = np.linalg.norm(q - c, axis=1)
+        k = int(d.argmax())
+        if d[k] <= r * (1.0 + 1e-9) + slack or k in core:
+            break
+        core.append(k)
+    r = max(float(r), float(np.linalg.norm(q - c, axis=1).max()))
+    return {**_center_keys(np.asarray(c, float) + origin), "r": r}

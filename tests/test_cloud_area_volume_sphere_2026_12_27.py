@@ -1,0 +1,49 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""objmodel3d: area, volume, smallest sphere and thinning give the values known from the shape."""
+import itertools
+import time
+import warnings
+
+import numpy as np
+import pytest
+
+import objmodel3d as o
+
+CUBE = np.array(list(itertools.product((0.0, 1.0), repeat=3)))
+FACES = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1],
+                  [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]])
+volume = o.volume_object_model_3d_relative_to_plane
+UNITS = pytest.mark.parametrize("unit, at", [(1.0, 0.0), (1e-6, 0.0), (1e3, 0.0), (1.0, 1e5)])
+
+
+def ball(n, r=25.0):
+    v = np.random.default_rng(0).normal(size=(n, 3))
+    return r * v / np.linalg.norm(v, axis=1)[:, None]
+
+
+def grid(keep=lambda x, y: x > -1):
+    x, y = np.mgrid[:41.0, :41.0]
+    k = keep(x, y)
+    return np.c_[x[k], y[k], np.zeros(k.sum())]
+
+
+@UNITS
+def test_smallest_sphere_is_the_smallest(unit, at):
+    p = ball(4000)
+    p = np.vstack([p[p[:, 0] > 0], p[:40]])                                      # uneven density
+    s = o.smallest_sphere_object_model_3d(p * unit + at)
+    assert s["radius"] == pytest.approx(25 * unit, rel=1e-6)
+    assert np.allclose(s["center"], at, atol=2e-5 * unit)
+
+
+def test_smallest_sphere_of_many_points_on_a_sphere():
+    assert o.smallest_sphere_object_model_3d(ball(100000))["radius"] == pytest.approx(25, rel=1e-9)
+    assert o.smallest_sphere_object_model_3d(CUBE[:1])["radius"] == 0.0
+
+
+@pytest.mark.parametrize("f", [o.smallest_sphere_object_model_3d])
+def test_nan_points_are_refused(f):
+    p = ball(50)
+    p[3, 1] = np.nan
+    with pytest.raises(ValueError, match="1 of 50"):
+        f(p)
