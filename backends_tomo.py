@@ -223,7 +223,12 @@ def tm_radon_forward(v, a, b):
     ``tm_fbp_reconstruct`` / ``tm_sart_reconstruct`` / ``tm_backproject_unfiltered``
     assume, so the natural chain forward -> inverse round-trips at default knobs).
     Uses ``skimage.transform.radon`` when available, else the NumPy
-    rotate-and-sum Radon transform."""
+    rotate-and-sum Radon transform.
+
+    For H != W the diagonal of the slice is squeezed into the W columns. The
+    inverse ops cannot see that (they read one column as one pixel), so the object
+    would come back at another place and size. Pad the slice to a square first
+    when the sinogram is to be reconstructed."""
     x = _img(v)
     H, W = x.shape[:2]
     if H < 3 or W < 3:
