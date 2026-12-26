@@ -1177,6 +1177,11 @@ import contourfeat  # noqa: E402  (contours and line segments: measured one by o
 from contourfeat import (  # noqa: E402,F401
     contour_features, contour_select, line_features, line_select, line_parallel_pairs,
 )
+import grouping  # noqa: E402  (rows of a table into groups: k-means, density, mixture)
+from grouping import (  # noqa: E402,F401
+    group_kmeans, group_density, group_mixture, group_count, group_assign, group_pixels, group_labelimage,
+    group_label_convert,
+)
 import selectcond  # noqa: E402  (conditions on a table of named values)
 from selectcond import select_rows, condition_names, ConditionError  # noqa: E402,F401  (which rows of a table stay)
 from shapematch import pyr_down, image_pyramid  # noqa: E402,F401
@@ -1194,6 +1199,8 @@ __all__ = [
     "is_delaunay_2d", "mesh_orientation_consistent",
     "PrecisionUnion",
     "contourfeat", "contour_features", "contour_select", "line_features", "line_select", "line_parallel_pairs",
+    "grouping", "group_kmeans", "group_density", "group_mixture", "group_count", "group_assign", "group_pixels",
+    "group_labelimage", "group_label_convert",
     "selectcond", "select_rows", "condition_names", "ConditionError",
     "apply", "run_pipeline", "find_op", "list_ops", "op_names",
     "categories", "read_image", "write_image", "RT", "REGISTRY", "version",

@@ -34075,6 +34075,78 @@
    "ko": "표의 어느 행이 조건을 만족하는지, 나머지 행은 왜 만족하지 않는지를 돌려준다.",
    "de": "Bestimmt, welche Zeilen einer Tabelle eine Bedingung erfüllen und warum die anderen sie nicht erfüllen.",
    "hi": "बताता है कि तालिका की कौन-सी पंक्तियाँ शर्त पूरी करती हैं और बाकी क्यों नहीं।"
+  },
+  "shape2d/group_kmeans": {
+   "fp": "d1a31fdef1f4",
+   "ja": "表の行(点・領域・色)を、k 個の中心のまわりの k 組に分ける(k-means)。",
+   "zh": "把表的行（点、区域、颜色）按 k 个中心分成 k 组（k-means）。",
+   "tw": "把表的列（點、區域、顏色）按 k 個中心分成 k 組（k-means）。",
+   "ko": "표의 행(점, 영역, 색)을 k개의 중심 주위의 k개 그룹으로 나눈다(k-means).",
+   "de": "Teilt die Zeilen einer Tabelle (Punkte, Regionen, Farben) in k Gruppen um k Zentren (k-Means).",
+   "hi": "तालिका की पंक्तियों (बिंदु, क्षेत्र, रंग) को k केंद्रों के आसपास k समूहों में बाँटता है (k-means)।"
+  },
+  "shape2d/group_density": {
+   "fp": "d5e3c8137a03",
+   "ja": "表の行の中から、込み合っている所を形を問わず組として見つけ、離れた行は組に入れない(DBSCAN)。",
+   "zh": "在表的行中找出任意形状的密集群，把零散的行排除在外（DBSCAN）。",
+   "tw": "在表的列中找出任意形狀的密集群，把零散的列排除在外（DBSCAN）。",
+   "ko": "표의 행 가운데 모양에 상관없이 밀집된 무리를 찾고, 떨어진 행은 그룹에 넣지 않는다(DBSCAN).",
+   "de": "Findet dichte Ansammlungen beliebiger Form unter den Zeilen einer Tabelle und lässt vereinzelte Zeilen aus (DBSCAN).",
+   "hi": "तालिका की पंक्तियों में किसी भी आकार के घने समूह ढूँढता है और बिखरी पंक्तियों को बाहर रखता है (DBSCAN)।"
+  },
+  "shape2d/group_mixture": {
+   "fp": "7827adbec7a7",
+   "ja": "表の行を k 組に分ける。細長い組・傾いた組・重なる組も扱える(混合正規分布)。",
+   "zh": "把表的行分成 k 组，组可以细长、倾斜或相互重叠（混合正态分布）。",
+   "tw": "把表的列分成 k 組，組可以細長、傾斜或相互重疊（混合常態分布）。",
+   "ko": "표의 행을 k개 그룹으로 나눈다. 길쭉하거나 기울거나 겹치는 그룹도 다룬다(혼합 정규 분포).",
+   "de": "Teilt die Zeilen einer Tabelle in k Gruppen, die lang, geneigt oder überlappend sein dürfen (Mischung von Normalverteilungen).",
+   "hi": "तालिका की पंक्तियों को k समूहों में बाँटता है, जो लंबे, झुके या एक-दूसरे पर चढ़े हो सकते हैं (सामान्य बंटनों का मिश्रण)।"
+  },
+  "shape2d/group_count": {
+   "fp": "709fc8d3ac74",
+   "ja": "表の行がいくつの組に分かれるかを答える。はっきりしない時は 0 を返す。",
+   "zh": "回答表的行分成几组；不清楚时返回 0。",
+   "tw": "回答表的列分成幾組；不清楚時傳回 0。",
+   "ko": "표의 행이 몇 개의 그룹을 이루는지 답한다. 분명하지 않으면 0을 돌려준다.",
+   "de": "Wie viele Gruppen bilden die Zeilen einer Tabelle? Eine Zahl, oder 0, wenn das nicht klar ist.",
+   "hi": "तालिका की पंक्तियाँ कितने समूह बनाती हैं, यह बताता है; स्पष्ट न हो तो 0 देता है।"
+  },
+  "shape2d/group_assign": {
+   "fp": "d594136e7318",
+   "ja": "前に作った組へ、同じ中心と尺度で新しい行を割り当てる。",
+   "zh": "用同样的中心和尺度，把新的行归入先前建立的组。",
+   "tw": "用同樣的中心和尺度，把新的列歸入先前建立的組。",
+   "ko": "이전에 만든 그룹에 같은 중심과 척도로 새 행을 배정한다.",
+   "de": "Ordnet neue Zeilen früher gebildeten Gruppen zu, mit denselben Zentren und Maßstäben.",
+   "hi": "नई पंक्तियों को पहले बने समूहों में, उन्हीं केंद्रों और पैमानों से, रखता है।"
+  },
+  "shape2d/group_pixels": {
+   "fp": "7c2e9c9f9645",
+   "ja": "画像の画素を色の近さで k 組に分け、ラベル画像で返す(k-means)。",
+   "zh": "按颜色相近程度把图像像素分成 k 组，返回标签图像（k-means）。",
+   "tw": "按顏色相近程度把影像像素分成 k 組，傳回標籤影像（k-means）。",
+   "ko": "이미지의 화소를 비슷한 색끼리 k개 그룹으로 나누어 라벨 이미지로 돌려준다(k-means).",
+   "de": "Teilt die Pixel eines Bildes nach ähnlicher Farbe in k Gruppen und liefert ein Labelbild (k-Means).",
+   "hi": "चित्र के पिक्सेल को मिलते-जुलते रंग के k समूहों में बाँटकर लेबल चित्र देता है (k-means)।"
+  },
+  "shape2d/group_labelimage": {
+   "fp": "6db582c173f8",
+   "ja": "領域の組を画像へ塗り戻し、組ごとに 1 つの番号を持つラベル画像にする。",
+   "zh": "把区域的分组涂回图像，得到每组一个编号的标签图像。",
+   "tw": "把區域的分組塗回影像，得到每組一個編號的標籤影像。",
+   "ko": "영역의 그룹을 이미지에 다시 칠해 그룹마다 하나의 번호를 갖는 라벨 이미지로 만든다.",
+   "de": "Malt die Gruppen von Regionen zurück ins Bild: ein Labelbild mit einer Nummer je Gruppe.",
+   "hi": "क्षेत्रों के समूहों को चित्र में वापस भरता है: हर समूह की एक संख्या वाला लेबल चित्र।"
+  },
+  "shape2d/group_label_convert": {
+   "fp": "cc9e2af76f12",
+   "ja": "組の番号の付け方を、ラベル画像(0 = 組なし)と点群(-1 = 組なし)の間で変える。",
+   "zh": "在标签图像（0 表示无组）与点云（-1 表示无组）之间转换组的编号方式。",
+   "tw": "在標籤影像（0 表示無組）與點雲（-1 表示無組）之間轉換組的編號方式。",
+   "ko": "그룹 번호 매기는 방식을 라벨 이미지(0 = 없음)와 점군(-1 = 없음) 사이에서 바꾼다.",
+   "de": "Wechselt die Nummerierung von Gruppen zwischen Labelbildern (0 heißt keine) und Punktwolken (-1 heißt keine).",
+   "hi": "समूहों की संख्या-पद्धति को लेबल चित्र (0 = कोई नहीं) और बिंदु-मेघ (-1 = कोई नहीं) के बीच बदलता है।"
   }
  }
 }

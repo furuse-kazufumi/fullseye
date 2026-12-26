@@ -211,6 +211,7 @@ OP_PARAM_HINTS = {
     ("contour_select", "condition"): lambda rng: "length > 5 and points >= 3",
     ("line_select", "condition"): lambda rng: "length > 0.5",
     ("select_rows", "condition"): lambda rng: "area > 200 and circularity > 0.8",
+    **{(op, "k"): lambda rng: 2 for op in ("group_kmeans", "group_mixture", "group_pixels")},
     # プレノプティック MLA の生成元。
     ("mla_surface", "pitch_mm"): lambda rng: 0.06,
     ("mla_surface", "radius_mm"): lambda rng: 0.12,

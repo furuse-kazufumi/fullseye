@@ -7,6 +7,24 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+### Groups found by themselves (1.3.6; the names are provisional)
+
+- New ops that put the rows of a table into groups: points by coordinates, colour or normals, regions and contours by their
+  features, anything with numbers. `group_kmeans(table, k)` for round groups, `group_mixture(table, k)` for long, tilted or
+  overlapping ones, `group_density(table)` for crowds of any shape without saying how many (stray rows get no group; a
+  radius that is not given is found and returned). Module `grouping`, NumPy and SciPy only.
+- The answer holds one number per row, from 1 with the largest group first and 0 for none, so it goes into `select_rows`;
+  a table of the groups (size, means, spreads); how sure each row is; and why a row has no group. The order of the rows does
+  not change the answer, and `seed` fixes the random starts.
+- Columns of different units are divided by a width each. The numbers are in `scales` of the answer and can be given;
+  coordinates alone are used as they are. Angles go round; an angle whose period is not known is refused.
+- `group_count(table)`: how many groups there are, or "unclear" with the reason. `group_assign(groups, table)`: new rows into
+  groups made before. `group_pixels(image, k)`: pixels by colour as a label image. `group_labelimage(labels, groups)`:
+  groups of regions back into the picture. `group_label_convert`: between "0 is none" (label images) and "-1 is none"
+  (`euclidean_cluster`, point clouds).
+- A million points in 8 groups take 1 to 4 s with k-means and 2 to 6 s by density, with at most 0.8 GB more memory.
+  `docs/GROUPING.md` lists the older ops that make groups and what each is for. Example: `examples/group_parts.py`.
+
 ### Selecting with conditions
 
 - `fullseye.select_rows(table, "area > 200 and circularity > 0.8")`: which rows of a table (feature name → one value per

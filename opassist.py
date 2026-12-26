@@ -171,6 +171,8 @@ _CHOICE_SOURCES = {
 #: **手書きの列挙**(モジュール定数が無いもの)。docstring に列挙されている値を写した。
 _CHOICE_LITERAL = {
     ("select_rows", "missing"): ("drop", "keep", "error"),
+    ("group_pixels", "colors"): ("lab", "rgb"),
+    ("group_label_convert", "to"): ("image", "cloud"),
     ("contour_select", "missing"): ("drop", "keep", "error"),
     ("line_select", "missing"): ("drop", "keep", "error"),
     ("fresnel_dielectric", "polarization"): ("unpolarized", "s", "p"),
@@ -568,6 +570,7 @@ _TEXT_PARAM_KINDS = {
     ("ghost_image", "coatings"): "text_or_list",
     ("contour_features", "names"): "text_or_list",
     ("line_features", "names"): "text_or_list",
+    **{(op, "names"): "text_or_list" for op in ("group_kmeans", "group_density", "group_mixture", "group_count")},
     **{("lens_file_drawing", name): "text" for name in ("source", "title", "path")},
 }
 

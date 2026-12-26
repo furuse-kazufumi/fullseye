@@ -1026,6 +1026,11 @@ EXAMPLES = [
      "summary": "硬貨の写真の輪郭を threshold_sub_pix で取り、contour_select に \"closed and area > 500 and circularity > 0.8\" と渡して "
                 "硬貨だけを残す(落ちた輪郭には理由が付く)。描いた板の輪郭の辺を線分にし、line_select で水平な長い辺を、"
                 "line_parallel_pairs と select_rows で幅 40 px の平行な組を選び、寸法を真値と比べる。"},
+    {"id": "group_parts", "task": "analysis", "data": "synthetic",
+     "name": "部品を形と色で自動で組に分け、組ごとに色を塗る(種類の数は教えない)",
+     "summary": "描いた 54 個の部品(座金・鋼のピン・真鍮のピン・ナットと、はぐれ 1 個)を blob_features で測り、group_density で "
+                "4 種類に分ける。はぐれた 1 個は組なしになり、理由が付く。group_count で数を確かめ、group_kmeans でも同じ組になる事を、"
+                "描いた時の種類と比べる。group_labelimage で組ごとに塗り戻す。"},
     {"id": "fit_circle_xld_bore", "task": "analysis", "data": "synthetic",
      "name": "穴の位置と半径を XLD 輪郭から読む(fit_circle_xld)",
      "summary": "新 op `fit_circle_xld`(HALCON fit_circle_contour_xld の Row / Column / Radius)の呼び出し例。被覆率で描いた円板(中心 (50.3, 44.6)、半径 20.5 px)を threshold_sub_pix で輪郭にし、輪郭ごとに幾何距離(既定)と代数法で円を当てる。中心は 0.05 px、半径は 0.15 px 以内で真値に戻る(半径の 0.08 px の偏りは輪郭抽出の側)。60° の短い円弧でも幾何法は半径を 1 px 以内に保つ。"},

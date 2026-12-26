@@ -30,6 +30,8 @@ _OP_FIND_129_TOP3.update({
     "compactness": ["compactness", "compactness_xld", "r3_region_features"],
     # 1.3.5: contour_select selects contours by conditions; it stands before blob_select (label images)
     "select_contours": ["select_contours", "select_contours_xld", "contour_select"],
+    # 1.3.6: group_kmeans (rows of a table) stands next to the k-means of the grey values
+    "sg_kmeans_intensity": ["sg_kmeans_intensity", "group_kmeans", "intensity"],
     # 1.3.5: with line_parallel_pairs in the ledger, contour ops stand before car parking and radiative form factors
     "hx_gen_parallel_contour": ["hx_gen_parallel_contour", "gen_contour_region_xld", "gen_region_contour_xld"],
 })
