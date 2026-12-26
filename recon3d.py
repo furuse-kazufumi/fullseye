@@ -90,7 +90,7 @@ def _winding_indicator(gp, normals, size, sigma, idx, method="exact"):
 
     軽量近似ゆえ: 単位法線を面積重みなしで splat するので内側の値は 1 ちょうどではなく
     サンプル密度依存の定数になる。よって winding 場をパーセンタイルで [0,1] へ正規化してから
-    iso 抜きする。fftconvolve 'same' の偶数格子パリティで最大 ~0.5voxel の等値面ずれが乗り得る。
+    iso 抜きする。
     """
     n = np.asarray(normals, dtype=np.float64)
     if n.shape != gp.shape:
@@ -105,7 +105,9 @@ def _winding_indicator(gp, normals, size, sigma, idx, method="exact"):
     ijk = (idx[:, 0], idx[:, 1], idx[:, 2])
 
     # winding カーネル K(u) = −u/|u|³(中心=原点は特異点 → 0)
-    c0 = size // 2
+    # 'same' は full の (size-1)//2 番目から切り出すので、核の中心もそこに置く
+    # (size//2 だと偶数の size で面が全軸 +1 voxel ずれる)。
+    c0 = (size - 1) // 2
     ax = np.arange(size) - c0
     vz, vy, vx = np.meshgrid(ax, ax, ax, indexing="ij")
     r3 = np.power((vz * vz + vy * vy + vx * vx).astype(np.float64), 1.5)
@@ -289,11 +291,13 @@ def _circumradii(P, simplices):
     return R
 
 
-def _alpha_boundary_faces(P, alpha):
+def _alpha_boundary_faces(P, alpha, oriented=False):
     """alpha-complex の**境界三角形**(ちょうど 1 個の残存四面体に属す面)を points index で返す。
 
     Delaunay 四面体のうち外接球半径 < 1/alpha を残し、その 4 面を数え上げて出現回数 1 の面
     (= 内部で共有されない外皮)を境界とする。返り値 (B,3) の頂点 index(points を参照)。
+    番号は面ごとに昇順(向きは持たない)。``oriented=True`` なら同じ行の順のまま、巻き順を外向き
+    (残した四面体の反対側)にする。
     """
     alpha = require_positive_finite(alpha, "alpha", "alpha_shape")
     if len(P) < 4:
@@ -316,16 +320,26 @@ def _alpha_boundary_faces(P, alpha):
     # neighbors[:, j] は頂点 j の反対面を共有する四面体。隣が無いか、
     # 隣の四面体が alpha 閾値で落ちた面だけが境界になる。
     kept_ids = np.flatnonzero(keep)
-    boundary = []
+    boundary, inner_vertex = [], []
     for opposite, cols in enumerate(((1, 2, 3), (0, 2, 3), (0, 1, 3), (0, 1, 2))):
         neigh = tri.neighbors[kept_ids, opposite]
         exposed = (neigh < 0) | ~keep[np.maximum(neigh, 0)]
         if exposed.any():
             boundary.append(np.sort(simp[kept_ids[exposed]][:, cols], axis=1))
+            inner_vertex.append(simp[kept_ids[exposed], opposite])
     if not boundary:
         return np.zeros((0, 3), dtype=np.int64)
     # 従来の np.unique と同じ正準化・辞書順を保つ。
-    return np.unique(np.concatenate(boundary), axis=0).astype(np.int64)
+    faces, first = np.unique(np.concatenate(boundary), axis=0, return_index=True)
+    faces = faces.astype(np.int64)
+    if not oriented:
+        return faces
+    # 昇順に並べると面の向きが失われるので、四面体の残りの頂点の側を向く面を裏返す。
+    a, b, c = P[faces[:, 0]], P[faces[:, 1]], P[faces[:, 2]]
+    inward = np.einsum("ij,ij->i", np.cross(b - a, c - a),
+                       P[np.concatenate(inner_vertex)[first]] - a) > 0
+    faces[inward] = faces[inward][:, [0, 2, 1]]
+    return faces
 
 
 def alpha_shape_boundary(points, alpha):
@@ -370,10 +384,11 @@ def alpha_shape_mesh(points, alpha):
     vertices : numpy.ndarray (V,3) float64
         境界に使われた入力点(詰め直し済み)。
     faces : numpy.ndarray (F,3) int64
-        vertices を参照する三角形インデックス。境界が無ければ (0,3)/(0,3)。
+        vertices を参照する三角形インデックス。境界が無ければ (0,3)/(0,3)。巻き順は外向き
+        (閉じた面の符号つき体積は正)。
     """
     P = _as_points(points)
-    boundary = _alpha_boundary_faces(P, alpha)
+    boundary = _alpha_boundary_faces(P, alpha, oriented=True)
     if len(boundary) == 0:
         return np.zeros((0, 3), dtype=np.float64), np.zeros((0, 3), dtype=np.int64)
     used = np.unique(boundary)

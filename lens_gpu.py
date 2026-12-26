@@ -1291,7 +1291,10 @@ def spectral_transmission(lens, field=None, rings=6, pupil_fill=1.0, image_mm=No
             rp = ((n1 * ct - n2 * ci) / (n1 * ct + n2 * ci)) ** 2
             state["logF"] = state["logF"] + torch.log(torch.nan_to_num(1.0 - 0.5 * (rs + rp), nan=1.0).clamp(min=1e-300))
 
-    b = bundle_batch(lens, field=field, rings=rings, pupil_fill=pupil_fill, image_mm=image_mm, visitor=visit)
+    # Each ray stands for the middle of its own patch of the pupil (ring k of an annulus), so the last ring sits half a
+    # ring width inside the rim: on the rim itself, rounding or the sag of the stop decides whether a ray is lost.
+    b = bundle_batch(lens, field=field, rings=rings, pupil_fill=pupil_fill * rings / (rings + 0.5), image_mm=image_mm,
+                     visitor=visit)
     v = b["valid"]
     m = v.to(lens.dtype)
     Tf = torch.exp(state["logF"]) * m
@@ -1468,13 +1471,14 @@ def tolerance_monte_carlo(system, tolerances=None, trials=1000, seed=0, field=No
     split = run_split(dev, trials, per_design, one, chunk=chunk)
     ok = ~failed
 
-    def dist(v):
+    def dist(v, nominal=None):
         if len(v) == 0:
             return {"mean": INF, "std": INF, "p5": INF, "p95": INF, "worst": INF}
         return {"mean": float(v.mean()), "std": float(v.std()), "p5": float(np.percentile(v, 5)),
-                "p95": float(np.percentile(v, 95)), "worst": float(v.max())}
+                "p95": float(np.percentile(v, 95)),
+                "worst": float(v.max() if nominal is None else v[int(np.argmax(np.abs(v - nominal)))])}
 
-    return {"efl": dist(efl[ok]), "rms_spot": dist(rms[ok, 0]), "efl_trial": efl, "rms_trial": rms[:, 0],
+    return {"efl": dist(efl[ok], RT.paraxial_trace(system)["efl"]), "rms_spot": dist(rms[ok, 0]), "efl_trial": efl, "rms_trial": rms[:, 0],
             "rms_spot_w": rms[:, 1:] if len(wls) > 1 else None, "failed_trial": failed, "failed": int(failed.sum()),
             "trials": trials, "seed": int(seed), "compensator": used, "tolerances": d["tolerances"], "device": dev,
             "chunk": split["smallest_chunk"], "split": split, "rays_per_design": R, "wavelengths_um": wls}

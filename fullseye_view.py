@@ -12,6 +12,7 @@ This module is light on purpose (standard library; NumPy and Pillow only when a 
 from __future__ import annotations
 
 import json
+import math
 import numbers
 import os
 import re
@@ -1154,7 +1155,7 @@ def window_data(window=None, server=None, exact=False):
         raise ValueError(("there is no window %s: no window is open" % window if window else "no window is open") + (": " + reason if reason else ""))
     arrays, body, at = [], answer.pop("body", b""), 0
     for dtype, shape in answer.pop("arrays"):
-        arrays.append(np.frombuffer(body, np.dtype(dtype), int(np.prod(shape)), at).reshape(shape).copy())
+        arrays.append(np.frombuffer(body, np.dtype(dtype), math.prod(shape), at).reshape(shape).copy())
         at += arrays[-1].nbytes
     if len(arrays) > 1:
         return tuple(arrays), answer

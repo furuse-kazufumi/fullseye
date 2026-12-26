@@ -187,6 +187,9 @@ def _finite_points(P, what: str, src: str) -> np.ndarray:
 def _integer_faces(values, what: str, src: str) -> np.ndarray:
     """Coerce face indices only after rejecting bool, non-finite, and fractional values."""
     A = np.asarray(values)
+    if A.dtype.kind == "O" and all(isinstance(v, (int, np.integer)) and not isinstance(v, bool)
+                                   for v in A.flat):
+        A = A.astype(np.int64)                # whole numbers in an object array (tables, mixed lists)
     if A.dtype.kind in "iu":
         return A.astype(np.int64, copy=False)
     if A.dtype.kind == "f":
@@ -1298,10 +1301,12 @@ def _points_array(P: np.ndarray, C):
 
 def _write_npy_points(src: str, P: np.ndarray, C, as_npz: bool) -> None:
     arr = _points_array(P, C)
-    if as_npz:
-        np.savez(src, points=arr)
-    else:
-        np.save(src, arr)
+    # an open file, not a path: NumPy adds a second suffix to "a.NPZ" / "a.NPY"
+    with open(src, "wb") as f:
+        if as_npz:
+            np.savez(f, points=arr)
+        else:
+            np.save(f, arr)
 
 
 def _write_xyz_points(src: str, P: np.ndarray, C) -> None:

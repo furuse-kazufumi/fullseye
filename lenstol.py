@@ -13,6 +13,11 @@ surface.  The sag is the
 unit-RMS pupil polynomial ``(x*x-y*y)/sqrt(1/6)`` scaled so its peak-to-valley
 is the requested sag.  Refraction therefore sees the perturbed surface, not a
 post-hoc score correction.
+
+``group_tilt_deg`` turns its surfaces as one rigid body about the vertex of the
+first surface of the group; the surfaces outside the group and the image plane
+stay in place. For another pivot at a distance ``h`` behind that vertex add a
+``group_decenter_mm`` of ``h`` times the angle (in radians).
 """
 from __future__ import annotations
 
@@ -120,12 +125,21 @@ def _normalise_row(system, row, number):
     return out
 
 
+def _row_target(row):
+    """What a normalised row varies: kind, surfaces and, for the kinds that have a direction, the axis."""
+    kind = row["kind"]
+    directed = "decenter" in kind or "tilt" in kind or kind == "wedge_arcmin"
+    return kind, tuple(sorted(row.get("surfaces", [row.get("surface")]))), row["axis"] if directed else None
+
+
 def tolerance_table(system, defaults=None, overrides=None):
     """Build validated tolerance rows, one independent manufacturing variable per row.
 
     ``defaults`` maps tolerance kinds to magnitudes and expands them over every
     applicable surface. ``overrides`` is a sequence of explicit row dicts; an
-    override with the same ``kind``/target/axis replaces the generated row.
+    override with the same ``kind``/target/axis replaces the generated row,
+    whatever its ``id``; an override with the ``id`` of an earlier row replaces that row.
+    (The axis counts only for the kinds that have one: decentre, tilt, wedge.)
     Radius power fringes use ``delta_R/R = wavelength/(2*abs(sag_edge))`` at
     the clear semi-aperture, the standard test-plate power-fringe formula.
     """
@@ -166,11 +180,13 @@ def tolerance_table(system, defaults=None, overrides=None):
     if overrides is not None:
         if not isinstance(overrides, (list, tuple)):
             raise ValueError("overrides must be a sequence of rows")
+        generated = [_normalise_row(system, r, j) for j, r in enumerate(raw)]
+        own = []
         for item in overrides:
-            nr = _normalise_row(system, item, len(raw))
-            raw = [r for j, r in enumerate(raw)
-                   if _normalise_row(system, r, j)["id"] != nr["id"]]
-            raw.append(nr)
+            nr = _normalise_row(system, item, len(generated) + len(own))
+            generated = [r for r in generated if r["id"] != nr["id"] and _row_target(r) != _row_target(nr)]
+            own = [r for r in own if r["id"] != nr["id"]] + [nr]
+        raw = generated + own
     rows = [_normalise_row(system, r, i) for i, r in enumerate(raw)]
     ids = [r["id"] for r in rows]
     if len(ids) != len(set(ids)):
@@ -249,6 +265,48 @@ def _radius_from_fringes(s, fringes, wavelength_um=0.546074):
     return R * (1.0 + fringes * pct_per_fringe / 100.0)
 
 
+def _tilt_group(system, surf, idx, tilt_axis, value):
+    """Turn the surfaces *idx* of *surf* (edited in place) by *value* degrees as one rigid body.
+
+    The pivot is the vertex of the first surface of the group. A vertex behind it moves sideways (its decentre) and
+    along the axis (the thicknesses around it, so that everything outside the group stays where it is). Returns the
+    system's ``image_mm``, corrected in the same way when the group holds the last surface.
+    """
+    R = RT._rot(value, 0.0) if tilt_axis == 0 else RT._rot(0.0, value)
+    n = len(surf)
+    z = [RT._vertex_z(system, i) for i in range(n)]
+    first = min(idx)
+    pivot = np.array([*surf[first]["decenter"], z[first]])
+    dz = np.zeros(n + 1)                                     # the last entry is the image plane: it does not move
+    for i in idx:
+        s = surf[i]
+        move = (R - np.eye(3)) @ (np.array([*s["decenter"], z[i]]) - pivot)
+        ax, ay = s["tilt"]
+        if tilt_axis == 0:                                   # surface frame = Rx(ax) Ry(ay): a turn about x adds up
+            s["tilt"] = (ax + value, ay)
+        elif ax == 0.0:
+            s["tilt"] = (ax, ay + value)
+        else:
+            nx, ny, nz = (R @ RT._rot(ax, ay))[:, 2]
+            s["tilt"] = (math.degrees(math.atan2(-ny, nz)), math.degrees(math.asin(max(-1.0, min(1.0, nx)))))
+        s["decenter"] = (s["decenter"][0] + float(move[0]), s["decenter"][1] + float(move[1]))
+        dz[i] = move[2]
+    image_mm = system["image_mm"]
+    sense = 1.0
+    for i, s in enumerate(surf):
+        sense = -sense if s["mirror"] else sense
+        change = sense * float(dz[i + 1] - dz[i])
+        if change == 0.0:
+            continue
+        if s["t"] is not None:
+            s["t"] += change
+            if s["t"] < 0:
+                raise ValueError("group_tilt_deg makes surface %d thickness negative" % i)
+        if i == n - 1 and image_mm is not None:
+            image_mm += change
+    return image_mm
+
+
 def _apply_row(system, row, value):
     """Apply one signed row value; used by sensitivity gates as a second construction path."""
     surf = [dict(s) for s in system["surfaces"]]
@@ -257,6 +315,8 @@ def _apply_row(system, row, value):
     axis = 0 if row.get("axis", "y") == "x" else 1
     # A rotation about x steers in y, and a rotation about y steers in x.
     tilt_axis = 0 if row.get("axis", "y") == "y" else 1
+    if kind == "group_tilt_deg":
+        return _rebuild(dict(system, image_mm=_tilt_group(system, surf, idx, tilt_axis, value)), surf)
     for i in idx:
         s = surf[i]
         if kind == "radius_pct":
@@ -274,14 +334,15 @@ def _apply_row(system, row, value):
             s["n"] = (nd, vd * (1.0 + value / 100.0))
         elif kind in ("decenter_mm", "group_decenter_mm"):
             q = list(s["decenter"]); q[axis] += value; s["decenter"] = tuple(q)
-        elif kind in ("tilt_deg", "group_tilt_deg"):
+        elif kind == "tilt_deg":
             q = list(s["tilt"]); q[tilt_axis] += value; s["tilt"] = tuple(q)
         elif kind == "wedge_arcmin":
             q = list(s["tilt"]); q[tilt_axis] += value / 60.0; s["tilt"] = tuple(q)
         elif kind == "irregularity_fringes":
             # Full surface support lives in raytrace's anisotropic sag extension.
             q = list(s.get("zernike_sag", (0.0, 0.0)))
-            q[0] += value * system["wavelength_um"] * 1e-3 / 2.0
+            # a0 (x^2 - y^2) runs from -a0 to +a0: half of the peak-to-valley sag, which is lambda/2 per fringe
+            q[0] += value * system["wavelength_um"] * 1e-3 / 4.0
             s["zernike_sag"] = tuple(q)
     return _rebuild(system, surf)
 
@@ -296,6 +357,21 @@ def _distribution_variance(distribution, tolerance, sigma):
     a = tol / sig
     z = math.erf(a / math.sqrt(2.0))
     return sig * sig * (1.0 - 2.0 * a * math.exp(-0.5 * a * a) / math.sqrt(2.0 * math.pi) / z)
+
+
+def _distribution_square_variance(distribution, tolerance, sigma):
+    """Variance of the *square* of a drawn value, ``E[x^4] - E[x^2]^2`` (see :func:`_distribution_variance`)."""
+    m2 = _distribution_variance(distribution, tolerance, sigma)
+    tol = float(tolerance)
+    sig = tol / 3.0 if sigma is None else float(sigma)
+    if distribution == "uniform":
+        return tol ** 4 / 5.0 - m2 * m2
+    if distribution == "normal":
+        return 2.0 * sig ** 4
+    a = tol / sig
+    z = math.erf(a / math.sqrt(2.0))
+    m4 = sig * sig * (3.0 * m2 - 2.0 * sig * sig * a ** 3 * math.exp(-0.5 * a * a) / math.sqrt(2.0 * math.pi) / z)
+    return m4 - m2 * m2
 
 
 def _row_seed(seed, row_id):
@@ -465,7 +541,23 @@ def _wilson(success, total, z=1.959963984540054):
     return max(0.0, cen - rad), min(1.0, cen + rad)
 
 
-def _stats(a, histogram_bins=20):
+def _badness(name, spec, nominal):
+    """How bad a value of criterion *name* is (larger = worse), as a function for :func:`_stats`.
+
+    With limits: how far it is outside the nearest one. Without: a larger spot or wavefront error, a lower MTF, and
+    a larger absolute distortion, and for focal length and back focus (no good direction) the distance from *nominal*.
+    """
+    def f(a):
+        miss = ([a - spec["max"]] if "max" in spec else []) + ([spec["min"] - a] if "min" in spec else [])
+        if miss:
+            return np.max(miss, axis=0)
+        if name in ("rms_spot", "wavefront_rms"):
+            return a
+        return -a if name == "mtf" else np.abs(a) if name == "distortion" else np.abs(a - nominal)
+    return f
+
+
+def _stats(a, histogram_bins=20, badness=None):
     a = np.asarray(a, float)
     if a.size == 0:
         return {"mean": INF, "std": INF, "percentiles": {str(p): INF for p in PERCENTILES},
@@ -483,7 +575,7 @@ def _stats(a, histogram_bins=20):
         counts, edges = np.histogram(a, bins=histogram_bins, range=(low, high))
     return {"mean": float(a.mean()), "std": float(a.std()),
             "percentiles": {str(p): float(np.percentile(a, p)) for p in PERCENTILES},
-            "worst": float(a.max()),
+            "worst": float(a.max() if badness is None else a[int(np.argmax(badness(a)))]),
             "histogram": {"edges": edges.tolist(), "counts": counts.astype(int).tolist()}}
 
 
@@ -497,6 +589,9 @@ def tolerance_monte_carlo(system, table, criteria, compensators=None, trials=100
     """Run deterministic fail-closed Monte Carlo and report yield with Wilson 95 % bounds.
 
     ``histogram_bins`` is the exact number of bins used for every non-empty sample set.
+    ``worst`` of a criterion is the value farthest outside its limits (or closest to them); without limits the largest
+    spot / wavefront error / absolute distortion, the lowest MTF, the focal length or back focus farthest from nominal. ``worst``
+    of a compensator is the longest travel, with its sign.
     Raises: ValueError if ``histogram_bins`` is not an integer in 1..10000.
     """
     RT._check_system(system)
@@ -520,6 +615,7 @@ def tolerance_monte_carlo(system, table, criteria, compensators=None, trials=100
     reasons = {}
     worst_score = -INF
     worst_trial = None
+    limited = any("max" in s or "min" in s for s in criteria["criteria"].values())
     for j in range(trials):
         try:
             cur = system
@@ -535,23 +631,29 @@ def tolerance_monte_carlo(system, table, criteria, compensators=None, trials=100
             scores = []
             for k, v in vals.items():
                 spec = criteria["criteria"][k]
-                scores.append(v - spec["max"] if "max" in spec else
-                              spec["min"] - v if "min" in spec else
-                              abs(v - nominal[k]))
-            score = max(scores)
+                over = ([v - spec["max"]] if "max" in spec else []) + ([spec["min"] - v] if "min" in spec else [])
+                if not over and limited:           # a criterion without a limit has no vote beside one with a limit
+                    continue
+                if not over:                       # no limits at all: more spot / wavefront error / distortion, less MTF
+                    d = v - nominal[k]
+                    over = [d if k in ("rms_spot", "wavefront_rms") else -d if k == "mtf" else
+                            abs(v) if k == "distortion" else abs(d)]
+                scores.append(max(over))
+            score = float(max(scores))
             if score > worst_score:
-                worst_score = float(score)
-                worst_trial = {"index": j, "score": worst_score, "values": dict(vals),
+                worst_score = score
+                worst_trial = {"index": j, "score": score, "values": dict(vals),
                                "prescription": copy.deepcopy(cur), "draws":
                                {r["id"]: float(drawmap[r["id"]][j]) for r in rows}}
         except (ValueError, FloatingPointError, np.linalg.LinAlgError) as exc:
             reason = str(exc) or type(exc).__name__
             reasons[reason] = reasons.get(reason, 0) + 1
-    result = {"nominal": nominal, "criteria": {k: _stats(v, histogram_bins) for k, v in samples.items()},
+    result = {"nominal": nominal, "criteria": {
+                  k: _stats(v, histogram_bins, _badness(k, criteria["criteria"][k], nominal[k])) for k, v in samples.items()},
               "yield": passed / trials, "yield_wilson95": _wilson(passed, trials),
               "passed": passed, "trials": trials, "failed_trials": trials - len(next(iter(samples.values()))),
               "failure_reasons": reasons, "seed": int(seed), "table": rows,
-              "compensator_travel": {k: _stats(v, histogram_bins) for k, v in travels.items()},
+              "compensator_travel": {k: _stats(v, histogram_bins, np.abs) for k, v in travels.items()},
               "worst_trial": worst_trial}
     if _return_draws:
         result["draws"] = drawmap
@@ -559,12 +661,21 @@ def tolerance_monte_carlo(system, table, criteria, compensators=None, trials=100
 
 
 def tolerance_sensitivity(system, table, criteria, compensators=None, allowed_degradation=None):
-    """Central differences, distribution-aware linear RSS, and inverse tolerances."""
+    """Central differences, distribution-aware RSS, and inverse tolerances.
+
+    ``derivative`` is the central difference. It cancels for a criterion that changes the same way on both sides (a
+    tilt or decentre on axis, any parameter at best focus). Where that common change is the larger part, the criterion
+    is listed in the row's ``quadratic``, its ``std_contribution`` is that of ``y = a x^2`` with ``a`` the coefficient
+    given there (plus the linear part), its inverse tolerance solves ``|b| T + |a| T^2 = allowed`` and
+    ``inverse_is_linear_estimate`` is False.
+    """
     RT._check_system(system)
     rows = [_normalise_row(system, r, i) for i, r in enumerate(table)]
     nominal = _evaluate(system, criteria)
     out = []
     rss2 = {k: 0.0 for k in nominal}
+    # the reference of the two-sided change is the nominal lens after the same compensation as the perturbed ones
+    base = nominal if compensators is None else _evaluate(_compensate(system, nominal, criteria, compensators)[0], criteria)
     for row in rows:
         vals = []
         for sign in (-1.0, 1.0):
@@ -574,6 +685,13 @@ def tolerance_sensitivity(system, table, criteria, compensators=None, allowed_de
         deriv = {k: (vals[1][k] - vals[0][k]) / (2.0 * row["tolerance"]) for k in nominal}
         variance = _distribution_variance(row["distribution"], row["tolerance"], row["sigma"])
         contribution = {k: abs(deriv[k]) * math.sqrt(variance) for k in nominal}
+        quad = {}
+        for k in nominal:
+            change, even = RT._two_sided_change(vals[0][k], base[k], vals[1][k])
+            if even:
+                quad[k] = change / row["tolerance"] ** 2
+                contribution[k] = math.sqrt(contribution[k] ** 2 + quad[k] ** 2 * _distribution_square_variance(
+                    row["distribution"], row["tolerance"], row["sigma"]))
         for k in nominal:
             rss2[k] += contribution[k] ** 2
         inv = {}
@@ -581,11 +699,17 @@ def tolerance_sensitivity(system, table, criteria, compensators=None, allowed_de
             for k, allowed in allowed_degradation.items():
                 if k not in nominal:
                     raise ValueError("inverse_sensitivity: unknown criterion %r" % k)
+                if k in quad:
+                    b, a = abs(deriv[k]), abs(quad[k])
+                    y = _finite(allowed, "allowed degradation", nonneg=True)
+                    inv[k] = 2.0 * y / (b + math.sqrt(b * b + 4.0 * a * y)) if y > 0 else 0.0
+                    continue
                 inv[k] = INF if deriv[k] == 0 else abs(_finite(allowed, "allowed degradation", nonneg=True) / deriv[k])
         out.append({"id": row["id"], "kind": row["kind"], "surface": row.get("surface"),
                     "surfaces": row.get("surfaces"), "minus": vals[0], "plus": vals[1],
                     "derivative": deriv, "std_contribution": contribution,
-                    "inverse_sensitivity": inv, "inverse_is_linear_estimate": True})
+                    "inverse_sensitivity": inv, "inverse_is_linear_estimate": not any(k in quad for k in inv),
+                    "quadratic": quad})
     drivers = sorted(out, key=lambda q: (-max(q["std_contribution"].values()), q["id"]))
     return {"nominal": nominal, "rows": out, "rss_std": {k: math.sqrt(v) for k, v in rss2.items()},
             "drivers": drivers}

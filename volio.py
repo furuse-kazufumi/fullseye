@@ -690,7 +690,17 @@ def _checked_geometry(meta: "VolumeMeta", src: str):
 
 def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> None:
     sitk = _sitk()
-    img = sitk.GetImageFromArray(np.ascontiguousarray(vol))   # (D,H,W) -> image, depth=D
+    # ITK has no bool, no 16-bit float and no foreign byte order; these conversions are exact
+    if vol.dtype.kind == "b":
+        vol = vol.astype(np.uint8)
+    elif vol.dtype.kind == "f" and vol.dtype.itemsize == 2:
+        vol = vol.astype(np.float32)
+    vol = vol.astype(vol.dtype.newbyteorder("="), copy=False)
+    try:
+        img = sitk.GetImageFromArray(np.ascontiguousarray(vol))   # (D,H,W) -> image, depth=D
+    except TypeError:
+        raise ValueError("%s: dtype %s cannot be written to this format — use bool, an 8..64-bit integer, "
+                         "float16, float32 or float64" % (path, vol.dtype)) from None
     if meta is not None:
         sp, o, d = _checked_geometry(meta, str(path))         # sp = (sz, sy, sx)
         img.SetSpacing((float(sp[2]), float(sp[1]), float(sp[0])))   # -> ITK (sx, sy, sz)
@@ -737,7 +747,8 @@ def write_volume(path: str, vol, meta: Optional["VolumeMeta"] = None) -> None:
     ``.npz`` save the array with NumPy (the ``.npz`` key is ``"volume"``).
 
     The array is written in its own dtype (RGB / multi-component volumes are not
-    supported). DICOM *series* writing and headerless raw writing are intentionally
+    supported), except that the SimpleITK formats store ``bool`` as ``uint8`` and ``float16``
+    as ``float32``; no value changes. DICOM *series* writing and headerless raw writing are intentionally
     out of scope (they need per-slice tags / an external sidecar) and raise
     ``ValueError``. A non-finite voxel is refused, and so is a ``meta`` whose spacing is not three
     finite positive values, whose origin is not three finite values or whose direction is not a
@@ -759,9 +770,10 @@ def write_volume(path: str, vol, meta: Optional["VolumeMeta"] = None) -> None:
     elif suf in TIFF_FORMATS:
         _write_tiff(p, v)
     elif suf == ".npy":
-        defs_io.atomic_write(p, lambda tmp: np.save(tmp, v))
+        # suffix: NumPy appends a second one to a temporary name ending in ".NPY" and leaves it empty
+        defs_io.atomic_write(p, lambda tmp: np.save(tmp, v), suffix=".npy")
     elif suf == ".npz":
-        defs_io.atomic_write(p, lambda tmp: np.savez(tmp, volume=v))
+        defs_io.atomic_write(p, lambda tmp: np.savez(tmp, volume=v), suffix=".npz")
     elif suf in DICOM_FORMATS:
         raise ValueError("%s: DICOM series writing is out of scope for write_volume — "
                          "write NIfTI / NRRD / MetaImage instead" % p)

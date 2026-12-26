@@ -2573,13 +2573,13 @@
    "hi": "Region के convex hull को भरे हुए region के रूप में लौटाता है (``skimage.morphology.convex_hull_image``)। a, b इस्तेमाल नहीं होते। ``shape_trans`` (convex hull में shape बदलने वाला seed op) जैसा ही implementation।"
   },
   "2d/get_region_thickness": {
-   "fp": "52ed24fb559d",
-   "en": "An approximation of a region's thickness in pixels, ``2 × largest inscribed radius`` (twice the maximum of ``distance_transform_edt``). Outside the image is treated as background (a region touching the border also gets the same thickness as when the image is enlarged; a full 60x80 gives 60). When the width is an odd number of pixels the result is 1 pixel too large (width 3 gives 4, width 10 gives 10).",
-   "zh": "区域粗细 [px] 的近似值 ``2 × 最大内切圆半径``（``distance_transform_edt`` 最大值的 2 倍）。图像外视为背景（接触边缘的区域也与扩大图像时的粗细相同。全满的 60x80 为 60）。 当宽度为奇数像素时，结果会大 1 像素（宽 3 得 4，宽 10 得 10）。",
-   "tw": "區域粗細 [px] 的近似值 ``2 × 最大內切圓半徑``（``distance_transform_edt`` 最大值的 2 倍）。影像外視為背景（接觸邊緣的區域也與擴大影像時的粗細相同。全滿的 60x80 為 60）。 當寬度為奇數像素時，結果會大 1 像素（寬 3 得 4，寬 10 得 10）。",
-   "ko": "영역 두께 [px] 의 근삿값 ``2 × 최대 내접원 반지름``(``distance_transform_edt`` 최댓값의 2 배). 영상 밖은 배경으로 간주한다(가장자리에 닿는 영역도 영상을 넓혔을 때와 같은 두께. 전면인 60x80은 60). 폭이 홀수 픽셀이면 결과가 1픽셀 크다(폭 3은 4, 폭 10은 10).",
-   "de": "Eine Näherung der Dicke einer Region in Pixeln, ``2 × größter Inkreisradius`` (das Doppelte des Maximums von ``distance_transform_edt``). Das Bildäußere gilt als Hintergrund (auch eine Region, die den Rand berührt, hat dieselbe Dicke wie bei vergrößertem Bild; ein volles 60x80 ergibt 60). Bei einer Breite mit ungerader Pixelzahl ist das Ergebnis 1 Pixel zu groß (Breite 3 ergibt 4, Breite 10 ergibt 10).",
-   "hi": "Region की मोटाई का pixels में अनुमान, ``2 × सबसे बड़ी inscribed radius`` (``distance_transform_edt`` के अधिकतम का दोगुना)। Image के बाहर को background माना जाता है (किनारे को छूने वाले region की मोटाई भी वही होती है जो image को बड़ा करने पर होती; पूरा भरा 60x80 का मान 60 है)। जब चौड़ाई pixels की विषम संख्या हो तो परिणाम 1 pixel ज़्यादा आता है (चौड़ाई 3 पर 4, चौड़ाई 10 पर 10)।"
+   "fp": "46f2e6f42c1c",
+   "en": "An approximation of a region's thickness in pixels, ``2 × largest inscribed radius`` (the maximum of ``distance_transform_edt`` on the region enlarged twice in both directions). For a strip parallel to an axis it equals the width in pixels, odd or even. Outside the image is treated as background (a region touching the border also gets the same thickness as when the image is enlarged; a full 60x80 gives 60).",
+   "zh": "区域粗细 [px] 的近似值 ``2 × 最大内切圆半径``（把区域在横竖方向各放大 2 倍后 ``distance_transform_edt`` 的最大值）。与坐标轴平行的条带，结果等于宽度的像素数（奇数偶数都一样）。图像外视为背景（接触边缘的区域也与扩大图像时的粗细相同。全满的 60x80 为 60）。",
+   "tw": "區域粗細 [px] 的近似值 ``2 × 最大內切圓半徑``（把區域在橫豎方向各放大 2 倍後 ``distance_transform_edt`` 的最大值）。與座標軸平行的條帶，結果等於寬度的像素數（奇數偶數都一樣）。影像外視為背景（接觸邊緣的區域也與擴大影像時的粗細相同。全滿的 60x80 為 60）。",
+   "ko": "영역 두께 [px] 의 근삿값 ``2 × 최대 내접원 반지름``(영역을 가로세로 2 배로 확대한 뒤의 ``distance_transform_edt`` 최댓값). 축에 평행한 띠에서는 폭의 픽셀 수와 같다(홀수든 짝수든). 영상 밖은 배경으로 간주한다(가장자리에 닿는 영역도 영상을 넓혔을 때와 같은 두께. 전면인 60x80은 60).",
+   "de": "Eine Näherung der Dicke einer Region in Pixeln, ``2 × größter Inkreisradius`` (das Maximum von ``distance_transform_edt`` auf der in beiden Richtungen verdoppelten Region). Bei einem achsparallelen Streifen ist es die Breite in Pixeln, ob gerade oder ungerade. Das Bildäußere gilt als Hintergrund (auch eine Region, die den Rand berührt, hat dieselbe Dicke wie bei vergrößertem Bild; ein volles 60x80 ergibt 60).",
+   "hi": "Region की मोटाई का pixels में अनुमान, ``2 × सबसे बड़ी inscribed radius`` (दोनों दिशाओं में दोगुने किए गए region पर ``distance_transform_edt`` का अधिकतम)। अक्ष के समांतर पट्टी में यह चौड़ाई के pixels के बराबर होता है (विषम हो या सम)। Image के बाहर को background माना जाता है (किनारे को छूने वाले region की मोटाई भी वही होती है जो image को बड़ा करने पर होती; पूरा भरा 60x80 का मान 60 है)।"
   },
   "2d/gopen": {
    "fp": "e3016c160604",
@@ -32529,13 +32529,13 @@
    "hi": "नियत fail-closed Monte Carlo और Wilson 95% yield interval दें -> dict।"
   },
   "optics/tolerance_sensitivity": {
-   "fp": "79ab71d117fe",
-   "ja": "中央差分、分布を反映した線形 RSS、逆公差を求める -> dict。",
-   "zh": "计算中心差分、考虑分布的线性 RSS 和反向公差 -> 字典。",
-   "tw": "計算中央差分、考慮分布的線性 RSS 與反向公差 -> 字典。",
-   "ko": "중앙 차분, 분포를 반영한 선형 RSS와 역공차를 구한다 -> dict.",
-   "de": "Zentrale Differenzen, verteilungsabhängiges lineares RSS und inverse Toleranzen -> dict.",
-   "hi": "central difference, distribution-aware linear RSS और inverse tolerance निकालें -> dict।"
+   "fp": "1922734a8126",
+   "ja": "中央差分、分布を反映した RSS、逆公差を求める -> dict。",
+   "zh": "计算中心差分、考虑分布的 RSS 和反向公差 -> 字典。",
+   "tw": "計算中央差分、考慮分布的 RSS 與反向公差 -> 字典。",
+   "ko": "중앙 차분, 분포를 반영한 RSS와 역공차를 구한다 -> dict.",
+   "de": "Zentrale Differenzen, verteilungsabhängiges RSS und inverse Toleranzen -> dict.",
+   "hi": "central difference, distribution-aware RSS और inverse tolerance निकालें -> dict।"
   },
   "optics/tolerance_report": {
    "fp": "f50a26a71a70",

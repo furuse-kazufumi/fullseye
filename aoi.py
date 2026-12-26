@@ -332,13 +332,40 @@ def _shift_fourier(img: np.ndarray, dy: float, dx: float) -> np.ndarray:
     return np.real(np.fft.ifft2(np.fft.fft2(img) * ramp))
 
 
+def _refine_shift(fa, mov, win, shifts, region, ups, lim) -> np.ndarray:
+    """位相相関の副画素のずれを、信号のある周波数に重みを置いて詰め直す。
+
+    全白色化した相関の山は、信号の無い(折り返し・雑音だけの)周波数にも同じ 1 票を
+    与えるので、本当の副画素のずれでは最大 1/4 px 整数の側へ引かれる。山を細かく読む段だけ
+    :func:`filters_freq.phase_correlation_shift` の既定と同じ ``|R|^0.5`` の白色化にする。
+
+    ``mov`` を今の推定で戻してから窓を掛け、残ったずれを測って足す。残りが 0 なら推定は
+    そのまま(``np.roll`` や Fourier のずらしで既に正しい答えは 1 ビットも変わらない)。
+    戻してから測るので、画面に固定された窓が答えを 0 へ引くこともない。
+    """
+    centre = float(region // 2)
+    for _ in range(5):
+        back = _shift_fourier(mov, -float(shifts[0]), -float(shifts[1]))
+        prod = np.fft.fft2((back - back.mean()) * win) * np.conj(fa)
+        mag = np.abs(prod)
+        prod = np.divide(prod, np.sqrt(mag), out=np.zeros_like(prod), where=mag > 1e-12)
+        fine = np.abs(_upsampled_dft(np.conj(prod), region, ups, np.array([centre, centre])))
+        step = (np.array(np.unravel_index(int(np.argmax(fine)), fine.shape)) - centre) / ups
+        if not step.any() or np.any(np.abs(shifts + step) > lim):
+            break
+        shifts = shifts + step
+    return shifts
+
+
 def register_image(reference, moving, upsample=20, method="phase", window="hann",
                    max_shift=None, ambiguity_ratio=DEFAULT_AMBIGUITY_RATIO,
                    residual_tolerance=DEFAULT_RESIDUAL_TOLERANCE):
     """検査画像を基準画像へ合わせる平行移動を、合っていないと分かる量つきで返す。→ dict。
 
     相関面(既定は位相相関)の山を整数画素で見つけ、その近傍を上標本 DFT で
-    ``1/upsample`` 画素まで詰める。返りは dict 1 つで、**並進だけでなく「その答えが
+    ``1/upsample`` 画素まで詰める。``method="phase"`` では、そのあと白色化を弱めた相関で
+    残りのずれを測り直す(全白色化のままだと実写の副画素のずれで最大 1/4 px 偏る)。
+    返りは dict 1 つで、**並進だけでなく「その答えが
     どれくらい当てになるか」を必ず一緒に返す**。
 
     符号の約束: ``moving(y, x) ≈ reference(y - dy, x - dx)``。つまり ``moving`` は
@@ -361,7 +388,9 @@ def register_image(reference, moving, upsample=20, method="phase", window="hann"
     倍率 1.10               0.6767      0.5205        0.0968    **False**
     =====================  ==========  ============  ========  ============
 
-    副画素の並進は ``upsample=20`` で**誤差 0.0000 px**(上の 2 例とも真値と一致)。
+    副画素の並進は ``upsample=20`` で**誤差 0.0000 px**(上の 2 例とも真値と一致)。ただし
+    これは Fourier 補間でずらした画像の話で、物体が本当に動いた画像では刻み 1/20 px 前後の
+    誤差が残る(面積積分で描いた矩形の 20 通りのずれで最大 0.03 px)。
     数字は ``tests/test_aoi.py`` が固定している。**黙って「いちばん近い平行移動」を
     成功として返さない**ための量がこの ``residual`` で、返り値を見ずに ``dy``/``dx`` だけ
     使うと回転 2 度を「ずれ 0.14 px」として飲み込む(上の表の 4 行目)。
@@ -439,6 +468,7 @@ def register_image(reference, moving, upsample=20, method="phase", window="hann"
 
     a = ref - ref.mean()
     b = mov - mov.mean()
+    win = 1.0
     if window == "hann":
         win = _hann2d(ref.shape)
         a = a * win
@@ -485,6 +515,8 @@ def register_image(reference, moving, upsample=20, method="phase", window="hann"
         fine = np.abs(np.conj(fine))
         fine_idx = np.unravel_index(int(np.argmax(fine)), fine.shape)
         shifts = coarse + (np.array(fine_idx, dtype=np.float64) - dftshift) / ups
+        if method == "phase":
+            shifts = _refine_shift(fa, mov, win, shifts, region, ups, lim)
     dy, dx = float(shifts[0]), float(shifts[1])
 
     # 残差 —— **合っていないことが分かる量**。moving を (-dy, -dx) 戻して基準と比べる。

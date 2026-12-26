@@ -91,8 +91,8 @@ def closed_form_gates(system):
     a, b = RT.opd_samples(system, size=65), RT.opd_samples(pert, size=65)
     valid = a[3] & b[3]
     got = float(np.std(b[2][valid] - a[2][valid]))
-    want = (system["surfaces"][0]["n_value"] - system["index_object"]) / (2 * math.sqrt(6))
-    gate("1 fringe の非点不整の実光線 OPD RMS = (n'-n)/(2 sqrt(6)) (2 %)",
+    want = (system["surfaces"][0]["n_value"] - system["index_object"]) / (4 * math.sqrt(6))
+    gate("1 fringe (sag の P-V = λ/2) の非点不整の実光線 OPD RMS = (n'-n)/(4 sqrt(6)) (2 %)",
          abs(got / want - 1) < 0.02, "%.6f / %.6f waves" % (got, want))
     NUMBERS.update(irregularity_actual=got, irregularity_closed=want)
 

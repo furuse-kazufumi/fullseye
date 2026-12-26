@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import os
-from xml.sax.saxutils import escape
+from html import escape
 
 import numpy as np
 
@@ -25,7 +25,7 @@ class Svg:
                       '<rect width="100%%" height="100%%" fill="%s"/>' % PAPER]
 
     def text(self, x, y, words, size=15, colour=INK, anchor="start"):
-        self.parts.append('<text x="%.1f" y="%.1f" font-size="%d" fill="%s" text-anchor="%s">%s</text>' % (x, y, size, colour, anchor, escape(words)))
+        self.parts.append('<text x="%.1f" y="%.1f" font-size="%d" fill="%s" text-anchor="%s">%s</text>' % (x, y, size, colour, anchor, escape(words, quote=False)))
 
     def line(self, points, colour, width=1.0):
         self.parts.append('<polyline fill="none" stroke="%s" stroke-width="%.1f" stroke-linejoin="round" points="%s"/>'

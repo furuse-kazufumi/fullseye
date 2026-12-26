@@ -9,8 +9,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Defaults that changed since 1.3.4
 
+**Change your code here:** if you passed `-phi` to `get_rectangle_pose` to make up for its direction, pass `phi` now. The angle is
+clockwise on the screen, as in the other rectangle functions; with `-phi` the pose is turned to the wrong side.
+
 | call | 1.3.4 | now |
 |---|---|---|
+| `get_rectangle_pose`, direction of `phi` | counterclockwise on the screen (not documented) | clockwise, as in the other rectangle functions |
 | `tb_mat_cond`, `mathops.mat_cond` on a singular matrix whose smallest singular value is only rounding | a finite number, from 1e18 to 1e275 | `inf` |
 | the same on a regular matrix with a condition number above about 1.1e15 | the number | `inf` |
 | `sp_local_max_sub_pix`, `sp_local_min_sub_pix`, `sp_saddle_points_sub_pix`, `sp_critical_points_sub_pix` | positions depend on the CPU in the last bits | one answer; on images with flat steps points can move or appear |
@@ -38,6 +42,54 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `read_image` and the command line without OpenCV: grey TIFF of unsigned 32 or signed 16 bits, largest error (white = 1) | 1.0 | 0 |
 | the command line without OpenCV: grey float TIFF with values from 0 to 1 | black or white only | the values of the file |
 | the command line with OpenCV: grey TIFF of signed 16 bits | -1 to 1 | 0 to 1, as `read_image` |
+| `lens_file_write`, last distance of a biconvex lens (radii 60 mm, 5 mm N-BK7), object at 200 mm, last `t` open | 57.21 mm | 81.50 mm |
+| `lens_file_write`, last distance of a system with last `t` 50 mm and `image_mm` 58 | 50 mm | 58 mm |
+| `lens_file_write`, a system with `zernike_sag` | written without it | refused |
+| `lens_file_write`, N-BK7 with an index offset of +0.002, index after reading | 1.5168 | 1.5188 |
+| `lens_file_write`, an altered glass that a model glass cannot follow within 1e-4 | written as the catalogue glass | refused |
+| `tolerance_monte_carlo`, `worst` MTF at 20 cycles/mm of a singlet with 2 % radius tolerance (40 trials, limit at least 0.1) | 0.811 (the best) | 0.007 (the worst) |
+| `tolerance_analysis`, `worst` focal length | the longest | the one farthest from nominal |
+| `tolerance_monte_carlo`, focal length of `worst_trial` with limits 99.9 to 105 mm (3 % radius tolerance, 60 trials) | 102.97 mm (passes) | 97.03 mm (fails) |
+| `tolerance_analysis`, `d_rms_spot` for a tilt or a decentre with the object on axis | 0 | the mean growth of the two sides |
+| `tolerance_sensitivity`, allowed tilt of the flat rear of an f/12 singlet for 1 um more spot | unlimited | about 1.15 degrees |
+| tolerance row `irregularity_fringes` = 1, peak-to-valley wavefront error of an N-BK7 surface | 0.51 waves | 0.26 waves |
+| tolerance row `group_tilt_deg` = 1 on a 20 mm thick lens (radii 50 mm, n = 1.5), height of the axial ray at the image | -0.070 mm | -0.209 mm |
+| `tolerance_table`, default 1 % radius tolerance and an override of 0.1 % with its own `id` for the same surface | two rows, 1.0 and 0.1 | one row, 0.1 |
+| `trace_sensor_rays`, miss of the returned ray on a lens with `a2` = 1e-3 / `odd` = (0, 1e-4) | 0.0031 / 0.00033 mm | below 1e-9 mm |
+| `itof_multipath_separate`, a wall at 9 m seen with 8 frequencies from 20 to 90 MHz | 7.64 m | 9.00 m |
+| `irradiance_map` under `solid_angle_light`, half angle 10 / 30 / 60 degrees, L = 1 | 0.0955 / 0.842 / 3.142 | 0.0947 / 0.785 / 2.356 |
+| `fiber_mode_field_diameter`, core radius 1 um, V = 0.6 / 0.7 | 40 / 40 um | 363.8 / 83.2 um |
+| `fiber_mode_field_diameter`, V = 0.4 | 40 um | refused |
+| `render_through_lens`, a white wall 2.8 mm off axis through a lens that cuts no light, relative to the centre | 0.843 | 0.993 |
+| `bokeh_shape`, vignetting factor of a lens that cuts no light | 0.958 | 1.0 |
+| `apply_metrology_model`, mean error of the sides of an 80 x 40 px rectangle at noise 0.1 (contrast 1) | +0.45 px | below 0.05 px |
+| `gen_contour_polygon_rounded_xld`, corner of a square with radius 10 | straight cut, up to 2.9 px off the arc | arc |
+| `gen_contour_polygon_rounded_xld`, two arcs longer than their common edge | crossing outline | refused |
+| `register_image`, median error of a shift by a part of a pixel (noise 1 %) | 0.19 px | 0.05 px |
+| `elliptic_axis_xld`, `orientation_xld` for a rectangle given by its four corners | arbitrary | from the area moments: 2/sqrt(3) times the half sides, along the long side |
+| distance to an empty region or contour (eight functions of `geometry2d`) | 0 (reads as contact) | infinity |
+| `distance_cc_min_points`, two long straight contours 2 px apart with corner points 30 px apart | 30.07 px | 2 px |
+| `dm_locate`, corner error of a symbol with 6 px modules and 0.9 px blur | up to about 0.5 px | below 0.12 px |
+| `find_ncc_model(subpixel="interpolation")`, largest error for a slanted spot | 0.24 px | 0.06 px |
+| `hough_line_trans_dir`, votes more than half a cell from their line | 2137 of 3000 | 0 of 3000 |
+| `line_orientation`, a horizontal line given from right to left | 180 degrees (as pi) | 0 |
+| `get_region_thickness`, strips 1 / 3 / 5 px wide | 2 / 4 / 6 px | 1 / 3 / 5 px |
+| `fit_line`, `angle_deg` of a vertical line | -90 or +90, by rounding | +90 |
+| `write_volume("scan.NPY", v)` | a file of 0 bytes, no error | the volume |
+| `vector_to_rel_pose`, right poses of 1400 simulated camera pairs | 303 | 1383 |
+| `reconst3d_from_fundamental_matrix`, right results of 1500 simulated pairs | 392 | 1485 |
+| `refine_surface_model_pose(model, scene, R, t)` with the exact start pose | identity and 0 | `R` and `t` |
+| `volume_object_model_3d_relative_to_plane`, a box given by its corners standing on the plane | 0 | its volume |
+| `poisson_lite` with an even grid size, offset of the surface | 0.98 voxel per axis | 0.02 voxel |
+| `alpha_shape_mesh`, order of the corners in a triangle | ascending numbers, mixed directions | outwards |
+| `smallest_box3`, `smallest_sphere3` of a cloud about 1e-6 in size | box up to twice the volume | same as for size 1, scaled |
+| `elevation_map(points, bounds=...)`, points outside the bounds | counted in the border cells | left out |
+| `paint_xld`, `project_shape_model_3d`, `render_object_model_3d`, points outside the picture or behind the camera | drawn | not drawn |
+| `distance_object_model_3d` with an empty cloud | 0 | infinity |
+| `reconstruct_surface_structured_light`, pixels with a disparity of half to one period | no depth | depth |
+| `edges_object_model_3d`, up to `k` (12) points in a plane | all points are edges | none |
+| `prepare_object_model_3d`, fewer than `k` (8) points | normal (0, 0, 1) | the normal of the points; 1 or 2 points refused |
+| face numbers such as 1.9 in six mesh functions | cut to 1 | refused |
 
 ### Windows for more than pictures
 
@@ -120,8 +172,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   public functions such as `inspect_batch` by name. The MCP help tool answers for every operator; in the installed package it
   failed for 888 of 3,854. `fullseye has` lists the typed operator of a name too.
 - Refused inputs and chains end the command line in one line instead of a traceback. The unit of a parameter such as
-  `mm_per_px` is shown as mm/px. The texts of `separate_touching` (volumes only) and `get_region_thickness` (1 px too large for
-  an odd width) say so.
+  `mm_per_px` is shown as mm/px. The text of `separate_touching` says that it is for volumes only.
 
 ### `lines_gauss`, centre-line mode (`b >= 0.75`): the points lie on the line
 
@@ -194,6 +245,64 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Shell: `fullseye pipeline big.tif edges.tif --ops gaussian,otsu --memory-limit 256`, also `fullseye apply`. MCP: the new
   tool `fullseye_run_tiled`; `fullseye_load_image` names it when a picture is too large.
 - Example: `examples/run_tiled_large_image.py`. No default changed.
+
+### Faults found by an outside review: optics, measuring, 3-D data
+
+- `lens_file_write(system=...)`: a lens whose object is at a finite distance and whose last thickness is left open came back from the file focused for an object at infinity, that is, as another lens. The file now holds the distance to the image of the actual object. An afocal system is written with a last thickness of 0 instead of infinity, which the reader refused. An object in the front focal plane has no image distance; writing it is refused with that reason.
+- `lens_file_write`: a system with both `image_mm` and a number as last thickness was written with the thickness, although every trace puts the image at `image_mm`. The file now holds `image_mm`. When `image_mm` and a thickness solve of the last surface name two different planes, writing is refused.
+- `lens_file_write` refuses a surface irregularity (`zernike_sag`), for which the file has no line. It was left out without a word.
+- `lens_file_write`: a catalogue glass with an altered index (an index offset from a tolerance run or melt data, or other Sellmeier constants under a catalogue name) was written as the plain catalogue glass. It is now written as a model glass of its n_d and V_d. When neither that model nor the catalogue name is within 1e-4 of the index at every wavelength of the file, writing is refused. A small edit of a model glass is kept too when an existing file is the template. Catalogue glasses give the same text as before.
+- `tolerance_monte_carlo`: `worst` of a criterion was always its largest value, which for the contrast (MTF) is the best one. With limits it is now the value farthest outside them; without limits the largest spot, wavefront error or absolute distortion, the lowest MTF, and the focal length or back focus farthest from nominal. `worst` of a compensator is the longest travel, with its sign. `tolerance_analysis` and the GPU version return the focal length farthest from nominal as `worst`. Yield, mean and percentiles are unchanged. Compare `worst` values of older reports with care.
+- `tolerance_monte_carlo`: `worst_trial` looked at the upper limit only when a criterion had two, so it could show a lens that passes. Both limits count now. A criterion without limits has no say beside one with limits.
+- `tolerance_analysis` and `tolerance_sensitivity`: a tilt or decentre on the axis enlarges the spot the same way in both directions, and half the difference of the two sides is zero, so these errors looked harmless and the allowed tilt unlimited. Where the common change of both sides is the larger part, it is reported instead: new key `quadratic` in the rows, and the spread and the allowed tolerance follow the quadratic law. Near the switch between the two laws the spread can be up to about 30 % low.
+- Tolerance row `irregularity_fringes`: one fringe is half a wavelength of peak-to-valley sag, as the text says (and ISO 10110-5); the surface was given twice that. The example `poc_lens_tolerancing` had the doubled size in its own check and is corrected too.
+- Tolerance row `group_tilt_deg` turns the group as one rigid body about the vertex of its first surface. Before, every surface turned about its own vertex and the later ones stayed on the axis. The surfaces outside the group and the image plane stay in place.
+- `tolerance_table`: an entry of `overrides` with an `id` of its own now replaces the generated row of the same kind, surface and axis, as the text says. Before, both stayed and both were applied.
+- `trace_sensor_rays`, `render_scene_through_lens` and the plenoptic camera trace from the sensor back into the scene; that trace left out the r² term (`a2`), the odd terms (`odd`) and the irregularity (`zernike_sag`) of a surface and so showed a slightly different lens. The incidence-angle operand RAID left out the irregularity. Lenses without these terms give the same bits as before.
+- `itof_multipath_separate`: with an even number of frequencies, a path beyond half the coarse range came out one quarter of the mean modulation wavelength too near or too far. An odd number of frequencies and near paths were right and give the same bits as before.
+- `solid_angle_light`: the points of the disc source all faced the centre of the part, so a wide cone was too bright. They face along the axis of the light now, and the irradiance is pi L sin²(a).
+- `fiber_mode_field_diameter`: for a very weakly guiding fibre (V below about 0.75) the search stopped at 40 core radii; it follows the spread of the field now. Below V of about 0.45 the function refuses instead of returning 40 or failing with an IndexError.
+- `lens_file_read` reads an even asphere with a flat base and a conic constant; the constant has no effect on a flat base, and the report says that it was not used. Before, the file was refused.
+- A lens of an infrared material whose data do not reach the visible lines, such as ZnSe or an infrared glass of an `.agf` catalogue, can be built, traced, written, read and drawn. Only its two colour sums in `seidel_coefficients` are not a number, the lens file holds 0 for the Abbe number, and a drawing shows a dash. Before, building it was refused.
+- `render_through_lens` with the default `illumination="traced"`: the picture was about 15 % too dark everywhere except at the very centre, because the test rays on the rim of the stop were lost to rounding as soon as the field was not zero. The rays now stand for equal areas inside the rim. The same rays in the point sources of `render_scene_through_lens`, in `bokeh_shape` and in the GPU function `spectral_transmission` are corrected too. `bokeh_shape` takes about 2.5 times longer (10 instead of 4 ms).
+- `apply_metrology_model`, rectangles: the measured edge points were enclosed by the smallest rectangle around all of them, so the sides grew with the noise and a square with few points could come back turned by 45 degrees. The rectangle is now fitted by least squares, starting from the nominal one. At least one edge point on each of the four sides is needed. `fit_rectangle2_lsq` takes a start rectangle (`init`).
+- `get_rectangle_pose`: `phi` turned the other way than in every other rectangle function of the package. It is clockwise on the screen now, like the angle of `gen_rectangle2_contour_xld` and `fit_rectangle2`, and the text says so. If you passed `-phi` to make up for it, pass `phi` now.
+- `gen_contour_polygon_rounded_xld`: the corners are arcs of the given radius now; they were straight cuts. A radius that does not fit the edges is refused.
+- `register_image` with the default method was up to 0.25 px off for a real shift by a part of a pixel and still reported `consistent=True`. The remainder is measured again with less whitening. The call takes about twice as long.
+- `elliptic_axis_xld` and `orientation_xld`: an outline with fewer than five different points, such as a rectangle given by its four corners, does not determine a fitted ellipse, and the result was arbitrary (a half axis of 701 instead of 46 px in one case). The ellipse with the same area moments is used for such outlines. Points that enclose no area are refused.
+- The distance functions `distance_rr_min`, `distance_lr`, `distance_sr`, `distance_lc`, `distance_cc`, `distance_cc_min`, `distance_cc_min_points` and `distance_contours_xld` return infinity when a region or contour is empty. They returned 0, which means contact. `distance_rr_min_dil` always did so.
+- `distance_cc_min_points` measures to the lines of the contours, not only to their corner points; for crossing contours it returns 0 and the crossing. `distance_contours_xld` has a new `mode="point_to_segment"` that does the same; its default still measures to the corner points, and the text says so.
+- `dm_locate`: the corners of a Data Matrix symbol moved outwards when the picture was blurred. The edges are measured at the steepest change now, with a filter that follows the blur. In a trial with 832 drawn symbols 767 instead of 719 were read.
+- `find_ncc_model(subpixel="interpolation")`: the position of a slanted pattern was up to 0.26 px off, because rows and columns were interpolated separately. A joint surface is fitted now.
+- Text of `ball_detect`: its `radius` is that of the pixels above the threshold, so it moves with the blur; the text says how to use it as a size.
+- `hough_line_trans_dir`: a vote goes to the nearest cell. It went to the cell below, on average half a cell off the angle and distance that the cell stands for.
+- `line_orientation` returns an angle above -90 and up to +90 degrees, whichever end of the line comes first, as its text says. For a line from right to left it returned the direction (up to 180 degrees).
+- `get_region_thickness`: a strip with an odd width was reported one pixel too thick. Up to 3 times slower when the region fills a large picture.
+- Text of `find_caltab`: the centres come from the thresholded pixels and are good to about 0.05 to 0.1 px (at most 0.3 px); the text names a finer way.
+- Text of `vector_to_proj_hom_mat2d_distortion`: it does not estimate a lens distortion, and its `kappa` is always 0.
+- `fit_line`, `fit_ellipse` and the parabola fit in `measure` return +90 degrees for a vertical axis, never -90, like the other fits of the module.
+- `hand_eye_calibration`: the text names the direction of the two pose lists, and a warning is given when the poses do not fit the model, for example because the camera poses are inverted. The result is unchanged.
+- Union, intersection, difference and symmetric difference of closed contours work on whole pixels. The text says so now, and a warning is given when a contour changes its area by more than 10 % that way; a strip thinner than a pixel can vanish.
+- `write_volume` wrote an empty file, and replaced an existing one by it, when the name ended in `.NPY` or `.NPZ` in capitals. The data is written now.
+- `vector_to_rel_pose` and `match_rel_pose_ransac`: two images allow four camera poses, and the first was returned without a check. The one with the points in front of both cameras is returned now. Points without a baseline are refused.
+- `reconst3d_from_fundamental_matrix`: same fault, the points often came out behind the camera or mirrored. The text says that lengths are in units of the camera distance.
+- `refine_surface_model_pose` with a start pose returned only the small correction, not the pose. The start pose is included now, and `init_t` may be given alone.
+- `volume_object_model_3d_relative_to_plane`: points in the plane count, so a box that stands on the plane has its volume. Ground around the object is left out with a warning. A cloud that crosses the plane gives a warning with the volume cut at the plane; the returned number is still the hull of the points above.
+- `poisson_lite`: for an even grid size the surface was moved by about one voxel along all three axes.
+- `alpha_shape_mesh`: all triangles face outwards now. They were mixed, so the signed volume and shading were wrong.
+- `fill_holes`: two holes that share a corner are both closed. One was left open or closed wrongly.
+- `smallest_box3` and `smallest_sphere3`: fixed limits stopped the search for small clouds, for example a part of some micrometres given in metres.
+- `em_mrc_read`: `meta` has the start index of the grid (`nstart`) and the cell angles (`cell_angles`). A cell that is not right-angled gives a warning, because the voxel size alone does not place it.
+- Saving to a name with `.NPY` or `.NPZ` in capitals (`carla_scene_save`, point clouds in `mesh`, `PrecisionUnion.save`, the G1 session) writes to that name. It wrote to `name.NPZ.npz`.
+- `elevation_map` with `bounds`: points outside are left out. They were moved into the border cells.
+- `paint_xld`, `project_shape_model_3d`, `render_object_model_3d`: points outside the picture and behind the camera are not drawn. They appeared at the border or in the picture.
+- `find_deformable_surface_model`, `find_surface_model_image`: the result has `found`, which is False when fewer than `min_score` of the model points fit. `min_score` had no effect. The best pose is still returned.
+- `distance_object_model_3d` returns infinity when a cloud is empty; it returned 0, which means contact.
+- `reconstruct_surface_structured_light`: the second half of a fringe is used; its pixels came back without a depth. A warning is given when the depth jumps by more than half a period, because the fringe number is not known. `decode_structured_light_pattern` says that its phase is wrapped.
+- `find_surface_model_image`, `refine_surface_model_pose_image`: new `cx`, `cy` for the principal point. Without them pixel (0, 0) is assumed as before, with a warning, because the pose is then wrong for a normal camera picture.
+- `edges_object_model_3d` and `prepare_object_model_3d` with fewer points than `k` use all points as neighbours. The first returned every point as an edge, the second the normal (0, 0, 1). One or two points have no normal and are refused.
+- Mesh functions refuse a vertex number that is not whole. `mesh_write_ply`, `geodesic_mesh`, `point_in_convex_polytope`, `mesh_orientation_consistent`, `mesh_signed_volume` and `world_add` read 1.9 as 1.
+- `write_volume` to NIfTI, NRRD and MetaImage accepts `bool` (stored as uint8), `float16` (stored as float32) and arrays in the other byte order. The values do not change. Other types are refused with the list of those that work.
 
 ## 1.3.4 — 2026-12-26
 
