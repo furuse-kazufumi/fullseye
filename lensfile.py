@@ -1991,6 +1991,14 @@ def _surfaces_from_system(system, template, op, *, float_by_stop_size):
     RT._check_system(system)
     system = RT._solved(system)
     lens = system["surfaces"]
+    img = system["image_mm"]
+    if img is not None and lens[-1]["t"] is not None and lens[-1]["t"] != img:
+        # every trace puts the image at image_mm when it is set; the file has only the last thickness to say so
+        if (lens[-1].get("solve") or {}).get("target") != "t":
+            lens = lens[:-1] + [dict(lens[-1], t=img)]
+        elif abs(lens[-1]["t"] - img) > 1e-9 * max(1.0, abs(img)):    # rounding between two ways to the same plane is no conflict
+            raise ValueError("%s: image_mm (%.6g mm) and the thickness solve of the last surface (%.6g mm) name two image "
+                             "planes; remove one of them" % (op, img, lens[-1]["t"]))
     tpl = template if (template is not None and len(template) == len(lens) + 2) else None
     out = []
     obj = {"index": 0, "type": "STANDARD", "curv": 0.0, "disz": system["object_mm"], "conic": 0.0, "diam": 0.0,
