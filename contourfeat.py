@@ -72,7 +72,7 @@ CONTOUR_ITEMS: dict[str, dict] = _items(
     ("major", "px", 0, math.inf, "area", _CLOSED + ", or area 0",
      "long axis (whole length) of the ellipse with the same second moments", None),
     ("minor", "px", 0, math.inf, "area", _CLOSED + ", or area 0", "short axis of the same ellipse", None),
-    ("angle_deg", "deg", -90, 90, "area", _CLOSED + ", area 0, or " + _ROUND,
+    ("orientation_deg", "deg", -90, 90, "area", _CLOSED + ", area 0, or " + _ROUND,
      "direction of the long axis, counterclockwise from the right", None),
     ("eccentricity", "-", 0, 1, "area", _CLOSED + ", or area 0", "sqrt(1 - minor^2 / major^2)", None),
     ("elongation", "-", 1, math.inf, "area", _CLOSED + ", or area 0", "major / minor", "anisometry"),
@@ -138,11 +138,13 @@ _BOX_WORDS = {"row1": "row_min", "row2": "row_max", "column1": "col_min", "colum
 _LINE_WORDS = {"row1": "row_min, or row_start for the first end", "row2": "row_max, or row_end for the second end"}
 _LINE_WORDS.update({k: v.replace("row", "col") for a, v in list(_LINE_WORDS.items())
                     for k in ("col" + a[3:], "column" + a[3:])})
+_LINE_WORDS.update(dict.fromkeys(("phi", "angle", "orientation", "orientation_deg", "direction"), "angle_deg"))
 
 #: Other words for a feature: what the message about an unknown name suggests.
 _OTHER_WORDS = {"contlength": "length", "contour_length": "length", "perimeter": "length", "column": "col",
                 "column_points": "col_points", **_BOX_WORDS, "ratio": "height, width or rect_length, rect_width", "ra": "major (whole axis)",
-                "rb": "minor (whole axis)", "phi": "angle_deg", "angle": "angle_deg", "orientation": "angle_deg",
+                "rb": "minor (whole axis)", "phi": "orientation_deg", "angle": "orientation_deg", "orientation": "orientation_deg",
+                "angle_deg": "orientation_deg",
                 "direction": "line_angle_deg", "maximum_extent": "max_diameter", "curvature": "line_mean, line_rms",
                 "open": "not closed", "convexity": "solidity", "rectangularity": "rect_fill",
                 "anisometry": "elongation", "struct_factor": "structure", "rect2_phi": "rect_angle_deg",
@@ -267,7 +269,7 @@ class _One:
             out.update(major=major, minor=minor, eccentricity=math.sqrt(1.0 - small / big), elongation=major / minor,
                        bulkiness=bulk, structure=major / minor * bulk - 1.0)
             if root > 1e-9 * (xx + yy):
-                out["angle_deg"] = _angle(math.sin(0.5 * math.atan2(2 * xy, xx - yy)),
+                out["orientation_deg"] = _angle(math.sin(0.5 * math.atan2(2 * xy, xx - yy)),
                                           math.cos(0.5 * math.atan2(2 * xy, xx - yy)))
         return out
 

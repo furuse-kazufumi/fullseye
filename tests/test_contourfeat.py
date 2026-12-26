@@ -38,7 +38,7 @@ def test_rectangle_by_hand():
     want = {"points": 5, "length": 100, "gap": 0, "closed": True, "row_points": 20, "col_points": 25, "row_min": 10,
             "row_max": 30, "col_min": 10, "col_max": 40, "height": 20, "width": 30, "border_distance": 10, "area": 600,
             "row": 20, "col": 25, "equiv_diameter": 2 * np.sqrt(600 / np.pi), "major": 4 * 30 / np.sqrt(12),
-            "minor": 4 * 20 / np.sqrt(12), "angle_deg": 0, "eccentricity": np.sqrt(1 - 4 / 9), "elongation": 1.5,
+            "minor": 4 * 20 / np.sqrt(12), "orientation_deg": 0, "eccentricity": np.sqrt(1 - 4 / 9), "elongation": 1.5,
             "bulkiness": np.pi / 3, "structure": np.pi / 2 - 1, "circularity": 4 * np.pi * 600 / 100 ** 2,
             "compactness": 100 ** 2 / (4 * np.pi * 600), "disc_share": 600 / (np.pi * (15 ** 2 + 10 ** 2)),
             "solidity": 1, "extent": 1, "max_diameter": np.hypot(20, 30), "outer_radius": np.hypot(20, 30) / 2,
@@ -84,12 +84,12 @@ def test_two_rectangles_of_the_same_least_area_give_the_longer_one():
 def test_ellipse_and_circle_equal_their_formulas():
     f = {k: v[0] for k, v in C.contour_features(X.gen_ellipse_contour_xld(50, 60, 0.5, 30, 10, n=20001)).items()}
     assert (f["area"], f["major"], f["minor"]) == pytest.approx((np.pi * 300, 60, 20), rel=1e-6)
-    assert f["angle_deg"] == pytest.approx(-np.degrees(0.5), abs=1e-6)      # it falls to the right
+    assert f["orientation_deg"] == pytest.approx(-np.degrees(0.5), abs=1e-6)      # it falls to the right
     assert (f["bulkiness"], f["disc_share"], f["outer_radius"]) == pytest.approx((1, 1 / 3, 30), rel=1e-6)
     f = {k: v[0] for k, v in C.contour_features(X.gen_circle_contour_xld(50, 60, 20, n=20001)).items()}
     assert (f["circularity"], f["compactness"], f["disc_share"]) == pytest.approx((1, 1, 1), rel=1e-6)
     assert (f["circle_row"], f["circle_col"], f["circle_radius"], f["outer_radius"]) == pytest.approx((50, 60, 20, 20))
-    assert np.isnan(f["angle_deg"]) and np.isnan(f["line_angle_deg"])      # a circle has no direction
+    assert np.isnan(f["orientation_deg"]) and np.isnan(f["line_angle_deg"])      # a circle has no direction
 
 
 def test_enclosing_shapes_equal_brute_force():
@@ -233,7 +233,7 @@ def test_counterclockwise_on_the_screen_is_positive():
     assert C.line_select(segs, "angle_deg in [30, 60]")["index"].tolist() == [0, 1]
     assert C.line_select(segs, "angle_deg in [130, 140]")["index"].tolist() == [2]                     # -45 = 135
     rising = one([(20, 0), (0, 20), (2, 22), (22, 2), (20, 0)])
-    for name in ("angle_deg", "rect_angle_deg"):
+    for name in ("orientation_deg", "rect_angle_deg"):
         assert rising[name] == pytest.approx(45, abs=1e-9)
     assert one([(20, 0), (0, 20)])["line_angle_deg"] == pytest.approx(45, abs=1e-9)
     for items in (C.CONTOUR_ITEMS, C.LINE_ITEMS):
@@ -291,7 +291,9 @@ def test_parallel_pairs():
 @pytest.mark.parametrize("call, words", [
     (lambda: C.contour_features([RECT]), "XLD contour"), (lambda: C.contour_features(xld(RECT), "aera"), "area"),
     (lambda: C.contour_select(xld(RECT), "contlength > 3"), r"\(here: length\)"),
-    (lambda: C.contour_select(xld(RECT), "orientation < 3"), r"\(here: angle_deg\)"),
+    (lambda: C.contour_select(xld(RECT), "orientation < 3"), r"\(here: orientation_deg\)"),
+    (lambda: C.contour_select(xld(RECT), "angle_deg < 3"), r"\(here: orientation_deg\)"),
+    (lambda: C.line_select([(0, 0, 3, 4)], "orientation_deg < 3"), r"\(here: angle_deg\)"),
     (lambda: C.contour_select(xld(RECT), "area >"), "expected a name"),
     (lambda: C.contour_select({**xld(RECT), "index": [1, 2]}, "area > 1"), "2 entries for 1"),
     (lambda: C.contour_features({"cs": [[(0, 0, 0)]]}), r"\(N, 2\)"),
