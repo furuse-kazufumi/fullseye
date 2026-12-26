@@ -5,6 +5,17 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.6)
+
+### Defaults that changed since 1.3.5
+
+| call | 1.3.5 | now |
+|---|---|---|
+| `max_diameter_object_model_3d`, 100,000 points on a sphere | out of memory | the exact answer, in 2 s |
+| `max_diameter_object_model_3d`, `moments_object_model_3d` with a NaN or infinite point | NaN | refused, with the number of such points |
+| `find_surface_pose`, model and scene of 2,000 points | 142 s | 2 s; above 1,000 points the vote uses a thinned cloud and the last refinement all points of the scene |
+| `curve3d_tube_mesh(closed=True)` | the last ring missed the first, and could be turned against it | the rings are the same points; the turn is spread along the curve |
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
