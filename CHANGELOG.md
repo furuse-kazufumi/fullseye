@@ -17,6 +17,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `spectral_kurtosis`: `noise_sigma` was the variance formula used as a standard deviation and ignored the overlap of the frames, so weak signs of a damaged bearing were called noise. It now agrees with the scatter measured on simulated noise. It is the limit for one line; the largest of many lines of pure noise reaches a few times it.
 - `radial_power_spectrum` (also inside `learn_features`): a pattern was put one bin too low. Signatures stored by `learn_features` must be computed again before comparing.
 - `radial_power_spectrum`: the frequency axis was right for square pictures only. The number of bins changes for the others; pass `nbins` to fix it.
+- `read_envi`: every unit other than micrometres was taken as nanometres. Wavenumber, GHz, MHz, angstrom, mm, cm and m are converted, the band widths too. For a unit it does not know, or a value that cannot be converted, the picture is returned without wavelengths and with a warning.
 
 ### Defaults that changed since 1.3.4
 
@@ -31,6 +32,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `radial_power_spectrum`, peak for stripes every 8 pixels, 256 x 256 | 0.1211 | 0.1250 |
 | `radial_power_spectrum`, peak for 0.0625 cycles per pixel along the long side of 128 x 512 | 0.243 | 0.0625 |
 | `radial_power_spectrum`, number of bins for 128 x 512 | 264 | 363 |
+| `read_envi`, a band at 20000 1/cm (`Wavenumber`) | 20000 nm | 500 nm |
+| `read_envi`, a unit that is no wavelength (`Index`) | taken as nm | no wavelengths, a warning |
 
 ## 1.3.4 — 2026-12-26
 

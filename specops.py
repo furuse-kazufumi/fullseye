@@ -100,6 +100,8 @@ it never returns partially parsed garbage.
 from __future__ import annotations
 
 import os
+import re
+import warnings
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -327,12 +329,42 @@ def _envi_data_path(hdr_path: str, src: str) -> str:
                      % (src, ", ".join(os.path.basename(t) for t in tried[:8])))
 
 
-def _wavelength_scale(params: dict) -> float:
-    """Factor converting the header's wavelength units to **nanometres**."""
+def _wavelength_units(params: dict, src: str):
+    """How the header's ``wavelength units`` become **nanometres**: ``(kind, factor)``.
+
+    ``("length", f)``: ``nm = f * value``. ``("inverse", c)``: ``nm = c / value``
+    (wavenumber in 1/cm, frequency in GHz / MHz). ``(None, None)``: the numbers are not
+    a wavelength this reader knows; warned about, never passed on as nm.
+    """
     units = str(params.get("wavelength units", "")).strip().lower()
-    if "micro" in units or units in ("um", "µm", "microns", "micrometer", "micrometre"):
-        return 1000.0
-    return 1.0                                          # nm / unspecified -> assume nm
+    if "micro" in units or units in ("um", "\u00b5m", "\u03bcm"):
+        return "length", 1000.0
+    # "(nm)", "wavelength [nm]", ... : "nm" as a word of its own. Unspecified -> assume nm.
+    if not units or "nano" in units or re.search(r"(?<![a-z0-9])nm(?![a-z0-9^/-])", units):
+        return "length", 1.0
+    if units.startswith(("angstrom", "\u00e5ngstr")):
+        return "length", 0.1
+    if units in ("millimeters", "millimetres", "mm"):
+        return "length", 1e6
+    if units in ("centimeters", "centimetres", "cm"):
+        return "length", 1e7
+    if units in ("meters", "metres", "m"):
+        return "length", 1e9
+    if units.startswith("wavenumber") or units in ("cm-1", "cm^-1", "1/cm"):
+        return "inverse", 1e7
+    if units == "ghz":
+        return "inverse", 299792458.0                   # c [m/s] / 1e9 Hz in nm
+    if units == "mhz":
+        return "inverse", 299792458.0e3
+    if units == "unknown":
+        warnings.warn("%s: ENVI wavelength units are 'Unknown'; the wavelengths are taken "
+                      "as nanometres" % src, UserWarning, stacklevel=4)
+        return "length", 1.0
+    if "wavelength" in params or "fwhm" in params:
+        warnings.warn("%s: ENVI wavelength units %r are not a wavelength unit this reader "
+                      "converts; wavelengths_nm and fwhm are left out"
+                      % (src, params["wavelength units"]), UserWarning, stacklevel=4)
+    return None, None
 
 
 # --------------------------------------------------------------------------- #
@@ -344,7 +376,11 @@ def read_envi(hdr_path: str):
     *cube* is ``(H, W, B)`` in the file's native scalar type (values are exact —
     integer cubes stay integer, float cubes stay float; the spectral ops coerce to
     float64 internally). *meta* is a :class:`BandMeta` with whatever the header
-    carried (wavelengths converted to nm).
+    carried (wavelengths converted to nm). ``wavelength units`` may be a length
+    (Nanometers, Micrometers, Angstroms, ...), Wavenumber (1/cm), GHz or MHz; ``fwhm`` is
+    converted with them. No unit given means nm; ``Unknown`` is taken as nm with a warning;
+    for any other word, or values that cannot be converted, the wavelengths are left out
+    (``None``) with a warning; the cube is returned all the same.
 
     The ASCII ``.hdr`` supplies ``samples`` (W), ``lines`` (H), ``bands`` (B),
     ``data type``, ``interleave`` (BSQ / BIL / BIP), ``byte order`` (0 = little,
@@ -425,11 +461,22 @@ def read_envi(hdr_path: str):
 
 def _meta_from_params(params: dict, B: int, src: str) -> BandMeta:
     wl = names = fwhm = bad = None
+    kind, factor = _wavelength_units(params, src)
     if "wavelength" in params:
         wl = _floats_or_raise(_brace_items(params["wavelength"]), "wavelength", src)
         if wl.size != B:
             raise ValueError("%s: ENVI has %d wavelengths for %d bands" % (src, wl.size, B))
-        wl = wl * _wavelength_scale(params)
+        centre = wl                                      # as written, for the FWHM below
+        if kind == "inverse":
+            if (wl > 0).all():
+                wl = factor / wl
+            else:                                        # the cube itself is still readable
+                warnings.warn("%s: ENVI wavelengths in %s must be positive to be converted; "
+                              "wavelengths_nm and fwhm are left out"
+                              % (src, params["wavelength units"]), UserWarning, stacklevel=3)
+                wl = None
+        else:
+            wl = wl * factor if kind else None
     if "band names" in params:
         names = _brace_items(params["band names"])
         if len(names) != B:
@@ -438,7 +485,19 @@ def _meta_from_params(params: dict, B: int, src: str) -> BandMeta:
         fwhm = _floats_or_raise(_brace_items(params["fwhm"]), "fwhm", src)
         if fwhm.size != B:
             raise ValueError("%s: ENVI has %d fwhm values for %d bands" % (src, fwhm.size, B))
-        fwhm = fwhm * _wavelength_scale(params)
+        if kind == "inverse":
+            # A width in 1/cm or Hz is a width in nm only at a known centre: the distance
+            # between the wavelengths of the two half-maximum points.
+            if wl is not None and (np.abs(fwhm) < 2.0 * centre).all():
+                fwhm = factor * fwhm / (centre ** 2 - 0.25 * fwhm ** 2)
+            else:
+                if wl is not None or "wavelength" not in params:   # else: warned above
+                    warnings.warn("%s: ENVI fwhm in %s cannot be converted to nm without a band "
+                                  "centre larger than half of it; fwhm is left out"
+                                  % (src, params["wavelength units"]), UserWarning, stacklevel=3)
+                fwhm = None
+        else:
+            fwhm = fwhm * factor if kind else None
     if "bbl" in params:
         bbl = _floats_or_raise(_brace_items(params["bbl"]), "bbl", src)
         if bbl.size != B:
