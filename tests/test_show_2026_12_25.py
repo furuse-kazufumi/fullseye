@@ -157,7 +157,7 @@ def test_the_window_shows_the_picture_and_the_next_one_replaces_it(desk, tmp_pat
     course.add(picture(2), "median a=0.2")
     course.add(3.0, "blob_count")
     text = str(course.done())
-    assert "W1: main - step 1: median a=0.2" in text and "step 2: blob_count gives a number" in text
+    assert "W1: main - step 1: median a=0.2" in text and "W2: number - step 2: blob_count (3)" in text      # the number has a window of its own
     assert view.windows("close", "all") and view.windows()["windows"] == []
 
 

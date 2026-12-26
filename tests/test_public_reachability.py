@@ -237,8 +237,17 @@ _INTERNAL = {
     #   fullseye.show_image(op)・`fullseye show`・`fullseye windows`・MCP の fullseye_show と fullseye_windows で、
     #   下の 7 つはその内側の部品(op ではない): 誰の会話か(owner)・窓の場所の計算(place)・人が打つ窓を探す(terminal)・
     #   窓を持つプロセス(service)・絵の読み取り(source)・絵を描く部分(widget)・検索の言葉(words)。
-    "fullseye_view_owner": 13, "fullseye_view_place": 17, "fullseye_view_service": 9, "fullseye_view_source": 9,
+    "fullseye_view_owner": 13, "fullseye_view_place": 17, "fullseye_view_service": 10, "fullseye_view_source": 9,
     "fullseye_view_terminal": 1, "fullseye_view_widget": 10, "fullseye_view_words": 3,
+    # ★2026-12-27(feat/windows-135): 窓の種類(表・文字・数・グラフ、3-D の立方体、図、特徴量、分布、レンズ、動画、処理時間、色の帯)。
+    #   利用者の入口は fullseye.show / windows / Drawing / as_drawing / Cycles と `fullseye show`・`windows`・`chart`。下はその内側の部品。
+    "fullseye_view_text": 47, "fullseye_view_kinds": 5, "fullseye_diagram_model": 9, "fullseye_diagram_pane": 4,
+    "fullseye_view_select": 2, "fullseye_view_features_measure": 10, "fullseye_view_features_model": 11, "fullseye_view_features_pane": 1,
+    "fullseye_view_features_words": 2, "fullseye_view_chart_pane": 3, "fullseye_view_chart_words": 4, "fullseye_view_lens_model": 3,
+    "fullseye_view_lens_pane": 3, "fullseye_view_lens_result": 3, "fullseye_view_lens_trace": 8, "fullseye_view_lens_words": 2,
+    "fullseye_view_video_engine": 2, "fullseye_view_video_model": 4, "fullseye_view_video_pane": 2, "fullseye_view_video_sheet": 3,
+    "fullseye_view_video_words": 2, "fullseye_view_video_work": 11, "fullseye_time_cli": 5, "fullseye_time_widget": 6,
+    "fullseye_time_words": 1, "fullseye_view_cube": 4,
 }
 
 #: **出すべきなのに出ていない**。ここは減らしていく側の台帳です。
@@ -596,7 +605,12 @@ def test_pending_exposure_shrinks_when_fixed():
 #   owner 2、service 1、source 2、widget 1、fullseye_view 10(公開の入口は show / show_image / windows のまま)。
 # 2026-12-25 再検査の直し: 1748 → 1749(+1)。owner の without_copies(Git Bash が作る自分の写しを端末と数えない内側の部品)。
 # 1.3.5 run_tiled: 1749 → 1762(+13)。内部層 tilestat(公開の入口は run_tiled / tile_info / TilingError)。
-_HIDDEN_FUNCTIONS_TODAY = 1762
+#   (窓の種類の枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 1762
+# 2026-12-27 feat/windows-135(窓の種類と図の型): 1749 → 2088(+339、この機械の実測)。上の _INTERNAL に足した 25 モジュールと、
+#   fullseye_diagram_format・fullseye_time・fullseye_view_chart_*・fullseye_view_colours・fullseye_view_video_source などの内側の
+#   部品(型・読み書き・描画)。op ではない。公開に足したのは Drawing / as_drawing / Cycles。
+#   両方を入れた木: 1762 + 339 = 2101。
+_HIDDEN_FUNCTIONS_TODAY = 2101
 
 
 def _hidden_total():

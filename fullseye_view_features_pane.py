@@ -1,0 +1,1665 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""The feature window: the picture with numbered outlines and the table of its regions, each following the other.
+
+Qt is handed in by the caller, as in ``fullseye_view_widget``; :func:`pane_class` returns the pane, whose methods are those of
+``fullseye_view_service.PANE``. All that is chosen lives in ``FeatureModel``; this module only draws it and turns the mouse and the keys
+into calls of its methods. Table and picture are painted here and not built from items: with 100,000 regions only what is visible costs time.
+"""
+from __future__ import annotations
+
+import math
+import os
+
+import numpy as np
+
+import studio_theme
+from fullseye_view_features_model import HELP, KIND, SELECTED_COLOUR, SETS, FeatureModel
+from fullseye_view_features_words import word
+from fullseye_view_widget import _numbers, _with_text, _zoom, cross, eight_bit, icon, qimage, to_clipboard
+
+LOOK_LEAST = 24                                                  # a region smaller than this on the screen is enlarged when it is looked at
+NUMBERS_MOST = 400                                               # numbers drawn in one picture
+ASKED = ("where", "limits", "columns", "order", "only", "select")      # wishes of a call: they count once
+
+
+def _argb(rgb, alpha):
+    """One premultiplied pixel of a QImage."""
+    r, g, b = (round(v * alpha / 255) for v in rgb)
+    return alpha << 24 | r << 16 | g << 8 | b
+
+
+def _palette():
+    """What each pixel of the overlay means: state (0..3) + 4 selected + 8 outline + 16 beside an outline + 32 region too small for an outline."""
+    table = np.zeros(64, np.uint32)
+    passes, pale, fails = (86, 182, 232), (176, 176, 176), (240, 100, 106)          # light colours: they are read on any picture
+    for small in (0, 32):
+        table[small + 1] = _argb(passes, 150) if small else 0
+        table[small + 2] = _argb((128, 128, 128), 165)
+        table[small + 3] = _argb(fails, 170 if small else 45)
+        for state in range(4):
+            table[small + 4 + state] = _argb(SELECTED_COLOUR, 220) if small and state else table[small + state]
+            table[small + 8 + state] = _argb((passes, passes, pale, fails)[state], 150 if state == 2 else 255)
+            table[small + 12 + state] = _argb(SELECTED_COLOUR, 255)
+            table[small + 16 + state] = table[small + 20 + state] = _argb((0, 0, 0), 110)
+    return table
+
+
+def _halved(old):
+    """Means of 2 x 2 pixels in 8 bit: at most one grey level off, and much quicker than with wider numbers."""
+    old = old[:old.shape[0] // 2 * 2, :old.shape[1] // 2 * 2]
+    rows = (old[::2] >> 1) + (old[1::2] >> 1) + (old[::2] & old[1::2] & 1)
+    return np.ascontiguousarray((rows[:, ::2] >> 1) + (rows[:, 1::2] >> 1) + (rows[:, ::2] & rows[:, 1::2] & 1))
+
+
+def pane_class(QtWidgets, QtGui, QtCore):
+    """The class of the pane for features (built once per process)."""
+    Qt = QtCore.Qt
+    Align, Key, Mod, Mouse = Qt.AlignmentFlag, Qt.Key, Qt.KeyboardModifier, Qt.MouseButton
+    Smooth, Antialias = QtGui.QPainter.RenderHint.SmoothPixmapTransform, QtGui.QPainter.RenderHint.Antialiasing
+    LEFT, RIGHT = int(Align.AlignLeft | Align.AlignVCenter), int(Align.AlignRight | Align.AlignVCenter)
+    overlay_colours = _palette()
+    stacked_colours = overlay_colours.copy()                     # regions that overlap have a thin colour inside: where two lie it is stronger
+    stacked_colours[1], stacked_colours[4:8] = _argb((86, 182, 232), 40), _argb(SELECTED_COLOUR, 60)
+    magenta = QtGui.QColor(*SELECTED_COLOUR)
+    shared = {}                                                  # the model shown last: the thumbnail needs not decode it again
+
+    def colour(role, alpha=255):
+        made = QtGui.QColor(studio_theme.colour(role))
+        made.setAlpha(alpha)
+        return made
+
+    def alive(thing):
+        import shiboken6
+        return shiboken6.isValid(thing)
+
+    class Mark(QtWidgets.QGraphicsItem):
+        """The selected regions on the picture of another window: a thin colour inside and the whole outline."""
+
+        def __init__(self, link):
+            super().__init__()
+            self.link, self.made, self.parts = link, None, []
+            self.setZValue(50)
+
+        def boundingRect(self):
+            height, width = self.link.pane.model.shape if self.link.pane.model is not None else (1, 1)
+            return QtCore.QRectF(0, 0, width, height)
+
+        def paint(self, painter, option, widget=None):
+            model = self.link.pane.model
+            if model is None or not self.link.fits() or not model.selected.any():
+                return
+            if self.made != (id(model), model.revision):
+                self.made, self.parts = (id(model), model.revision), [outline(model, row) for row in np.flatnonzero(model.selected)[:200].tolist()]
+            pen = QtGui.QPen(magenta, 2.5)
+            pen.setCosmetic(True)
+            painter.setPen(pen)
+            for (x, y), lines, pixels in self.parts:
+                image = QtGui.QImage(pixels.data, pixels.shape[1], pixels.shape[0], pixels.strides[0], QtGui.QImage.Format.Format_ARGB32_Premultiplied)
+                painter.drawImage(QtCore.QPointF(x, y), image)
+                painter.drawLines(lines)
+
+    def outline(model, row):
+        """``(place, lines, colours)`` of one region in pixels of the picture; a region below others counts whole."""
+        x, y, wide, high = model.box(row)
+        part = slice(y, y + high), slice(x, x + wide)
+        mask = np.zeros((high + 2, wide + 2), bool)
+        for layer in [model.index] if model.layers is None else model.layers:
+            mask[1:-1, 1:-1] |= layer[part] == row + 1
+        lines = []
+        for edge, flat in ((mask[1:] != mask[:-1], True), (mask[:, 1:] != mask[:, :-1], False)):
+            steps = np.diff(np.pad(edge if flat else edge.T, ((0, 0), (1, 1))).astype(np.int8), axis=1)      # neighbouring pieces become one line
+            for (at, a), b in zip(np.argwhere(steps == 1).tolist(), np.argwhere(steps == -1)[:, 1].tolist()):
+                a, b = a - 1, b - 1
+                lines.append(QtCore.QLineF(x + a, y + at, x + b, y + at) if flat else QtCore.QLineF(x + at, y + a, x + at, y + b))
+        return (x, y), lines, np.where(mask[1:-1, 1:-1], np.uint32(_argb(SELECTED_COLOUR, 60)), np.uint32(0)).astype(np.uint32)
+
+    class Link(QtCore.QObject):
+        """Between the table and the pane of a picture window: a click there selects here, what is selected here is outlined there.
+        It rests while the other window shows a picture of another size. Nothing in the picture pane changes."""
+
+        def __init__(self, pane, picture_pane):
+            super().__init__(pane)
+            self.pane, self.canvas, self.press = pane, picture_pane.canvas, None
+            self.mark = Mark(self)
+            self.canvas.scene().addItem(self.mark)
+            self.canvas.viewport().installEventFilter(self)
+
+        def fits(self):
+            """Is the picture there as large as the one the regions belong to?"""
+            picture, model = self.canvas.picture, self.pane.model
+            return picture is not None and model is not None and (picture.height, picture.width) == tuple(model.shape)
+
+        def unlink(self):
+            if alive(self.canvas):
+                self.canvas.viewport().removeEventFilter(self)
+                if self.mark.scene() is not None:
+                    self.mark.scene().removeItem(self.mark)
+                self.canvas.viewport().update()
+
+        def update(self):
+            if alive(self.canvas):
+                self.mark.prepareGeometryChange()
+                self.canvas.viewport().update()
+
+        def eventFilter(self, thing, event):
+            kind, kinds = event.type(), QtCore.QEvent.Type
+            if kind == kinds.MouseButtonPress and event.button() == Mouse.LeftButton:
+                self.press = event.position().toPoint()
+            elif kind == kinds.MouseButtonRelease and event.button() == Mouse.LeftButton and self.press is not None:
+                here, start, self.press = event.position().toPoint(), self.press, None
+                if self.fits() and (here - start).manhattanLength() <= 4 and not event.modifiers() & (Mod.ShiftModifier | Mod.AltModifier):
+                    spot = self.canvas.mapToScene(here)
+                    self.pane._picture_clicked(math.floor(spot.x()), math.floor(spot.y()), "toggle" if event.modifiers() & Mod.ControlModifier else "set",
+                                               max(1e-9, self.canvas.transform().m11()))
+            return False                                         # the picture window does with the click what it always does
+
+    class Canvas(QtWidgets.QWidget):
+        """The picture. Wheel: zoom at the mouse; drag: move; click: select a region; Shift + drag: all in a rectangle; double click: whole picture."""
+
+        painted = QtCore.Signal()
+        view_changed = QtCore.Signal()
+        clicked = QtCore.Signal(int, int, str)                   # pixel, how: set or toggle; -1, -1 outside of the picture
+        framed = QtCore.Signal(object, str)
+        escaped = QtCore.Signal()                                # Esc: back to the tool that moves the picture
+        tool = "move"                                            # move, pick or frame: what dragging does
+
+        def __init__(self, parent=None):
+            super().__init__(parent)
+            self.model, self.mode, self.scale, self.middle = None, "fit", 1.0, (0.0, 0.0)
+            self.cursor = self.meant = None                      # (x, y) under the mouse; of the right click whose menu is open
+            self._press = self._from = self._band = None
+            self._levels, self._cross = [], (0, None)
+            self._rough = False                                  # while the picture moves on a dense screen, half of its pixels are enough
+            self._still = QtCore.QTimer(self, singleShot=True, interval=120)
+            self._still.timeout.connect(self._sharpen)
+            self._forget()
+            self.setMouseTracking(True)
+            self.setMinimumSize(100, 60)
+            self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+            self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
+
+        def viewport(self):
+            """The service photographs the drawing area of a pane under this name."""
+            return self
+
+        def _forget(self):
+            """What was drawn for another place of the picture."""
+            self._ground = self._sample = self._over = self._texts = None
+
+        # -- content -------------------------------------------------------------------- #
+        def set_model(self, model, keep):
+            same = self.model is not None and self.model.shape == model.shape
+            self.model, self.cursor, self._levels = model, None, [model.grey8()]
+            self._forget()
+            if not (same and keep) or self.mode == "fit":
+                self.fit()
+            self.update()
+
+        def level(self, scale):
+            """A copy with about one pixel for each pixel of the screen: fine structures do not flicker."""
+            step = 0
+            while scale < 0.5 and min(self._levels[step].shape[:2]) > 3:
+                scale, step = scale * 2, step + 1
+                if step == len(self._levels):
+                    self._levels.append(_halved(self._levels[-1]))
+            return self._levels[step], step
+
+        # -- place ------------------------------------------------------------------------ #
+        def pixel_scale(self):
+            return self.scale * self.devicePixelRatioF()
+
+        def fit(self):
+            if self.model is None:
+                return
+            height, width = self.model.shape
+            self.scale = max(1e-4, min((self.width() - 8) / width, (self.height() - 8) / height, 64.0))
+            self.middle, self.mode = (width / 2, height / 2), "fit"
+            self._moved()
+
+        def set_scale(self, scale, mode="free", at=None):
+            """*scale* in logical pixels per pixel of the picture; the point *at* of the widget stays where it is."""
+            height, width = self.model.shape
+            scale = min(256.0, max(min(0.02, 32.0 / max(width, height)), scale))
+            if at is not None:
+                x, y = self.to_picture(at)
+                self.middle = x - (at.x() - self.width() / 2) / scale, y - (at.y() - self.height() / 2) / scale
+            self.scale, self.mode = scale, mode
+            self._moved()
+
+        def zoom(self, factor, at=None):
+            self.set_scale(self.scale * factor, at=at)
+
+        def reset_zoom(self):
+            self.set_scale(1 / self.devicePixelRatioF(), "1:1")
+
+        def show_area(self, x, y, width, height):
+            self.middle = x + width / 2, y + height / 2
+            self.set_scale(min(self.width() / width, self.height() / height))
+
+        def center(self, x, y):
+            self.middle = x, y
+            if self.mode == "fit":
+                self.mode = "free"
+            self._moved()
+
+        def look(self, row):
+            """Bring a region into the middle. When the whole picture is visible and the region large enough, it is only marked."""
+            x, y, width, height = self.model.box(row)
+            if max(width, height) * self.scale < LOOK_LEAST:
+                self.middle = x + width / 2, y + height / 2
+                self.set_scale(min(min(self.width(), self.height()) / 5 / max(width, height), 24.0))
+            elif self.mode != "fit":
+                if max(width * self.scale / self.width(), height * self.scale / self.height()) > 1:
+                    self.scale = min(self.width() / width, self.height() / height) * 0.8
+                self.center(x + width / 2, y + height / 2)
+
+        def _moved(self):
+            """The picture stays in sight: there is no empty border at a side where it is larger than the window."""
+            height, width = self.model.shape
+            half = self.width() / 2 / self.scale, self.height() / 2 / self.scale
+            self.middle = tuple(size / 2 if 2 * h >= size else min(size - h, max(h, m)) for m, size, h in zip(self.middle, (width, height), half))
+            self._forget()
+            self._rough = self.devicePixelRatioF() >= 1.5 and self.width() * self.height() > 500_000
+            if self._rough:
+                self._still.start()
+            self.update()
+            self.view_changed.emit()
+
+        def _sharpen(self):
+            self._rough, self._ground = False, None
+            self.update()
+
+        def to_picture(self, point):
+            return self.middle[0] + (point.x() - self.width() / 2) / self.scale, self.middle[1] + (point.y() - self.height() / 2) / self.scale
+
+        def to_widget(self, x, y):
+            return (x - self.middle[0]) * self.scale + self.width() / 2, (y - self.middle[1]) * self.scale + self.height() / 2
+
+        def visible(self):
+            height, width = self.model.shape
+            x0, y0 = self.to_picture(QtCore.QPointF(0, 0))
+            x1, y1 = self.to_picture(QtCore.QPointF(self.width(), self.height()))
+            x0, y0 = max(0.0, x0), max(0.0, y0)
+            return x0, y0, min(width, x1) - x0, min(height, y1) - y0
+
+        def resizeEvent(self, event):
+            super().resizeEvent(event)
+            if self.model is not None:
+                self.fit() if self.mode == "fit" else self._moved()
+
+        # -- drawing ------------------------------------------------------------------------ #
+        def _regions(self):
+            """The regions under each logical pixel of the widget, and what is an outline there. Made again only when the picture moves."""
+            if self._sample is None:
+                height, width = self.model.shape
+                (left, top), (right, bottom) = self.to_widget(0, 0), self.to_widget(width, height)
+                x0, y0 = max(0, math.floor(left)), max(0, math.floor(top))
+                x1, y1 = min(self.width(), math.ceil(right)), min(self.height(), math.ceil(bottom))
+                if x1 <= x0 or y1 <= y0:
+                    return None
+                cols = np.clip(np.floor((np.arange(x0, x1) + 0.5 - left) / self.scale).astype(np.int64), 0, width - 1)
+                rows = np.clip(np.floor((np.arange(y0, y1) + 0.5 - top) / self.scale).astype(np.int64), 0, height - 1)
+                model = self.model
+                tiny = model.count and model.usual_side() * self.scale < 5
+                layers = [model.index] if model.layers is None else model.layers
+                self._sample = x0, y0, [self._outlined(layer[rows[:, None], cols], tiny) for layer in layers]
+            return self._sample
+
+        @staticmethod
+        def _outlined(seen, tiny):
+            place = np.full(seen.shape, 32 if tiny else 0, np.uint8)
+            if not tiny:
+                other = np.zeros(seen.shape, bool)
+                down, across = seen[1:] != seen[:-1], seen[:, 1:] != seen[:, :-1]
+                other[1:] |= down
+                other[:-1] |= down
+                other[:, 1:] |= across
+                other[:, :-1] |= across
+                other[[0, -1]] = True
+                other[:, [0, -1]] = True
+                inside = seen > 0
+                place[other & inside] = 8
+                place[1:-1, 1:-1][other[1:-1, 1:-1] & ~inside[1:-1, 1:-1]] = 16
+            return seen, place
+
+        def overlay(self):
+            """The outlines with the state of the regions: pale, outside of the limits, selected."""
+            model, sample = self.model, self._regions()
+            if sample is None or not model.count:
+                return None
+            if self._over is None or self._over[0] != model.revision:
+                x, y, layers = sample
+                state = np.zeros(model.count + 1, np.uint8)
+                state[1:] = model.states() + 4 * model.selected
+                if model.layers is not None:
+                    image = self._stacked(layers, state)
+                    self._over = model.revision, x, y, image, None
+                    return self._over
+                seen, place = layers[0]
+                code = state[seen]
+                code |= place
+                if model.selected.any():                         # a selected region gets a thicker outline
+                    code[self._thick((code & 12) == 12)] = 13
+                pixels = overlay_colours[code]
+                image = QtGui.QImage(pixels.data, pixels.shape[1], pixels.shape[0], pixels.strides[0], QtGui.QImage.Format.Format_ARGB32_Premultiplied)
+                self._over = model.revision, x, y, image, pixels             # the picture uses the memory of the array
+            return self._over
+
+        @staticmethod
+        def _thick(chosen):
+            thick = chosen.copy()
+            thick[1:] |= chosen[:-1]
+            thick[:-1] |= chosen[1:]
+            thick[:, 1:] |= chosen[:, :-1]
+            thick[:, :-1] |= chosen[:, 1:]
+            return thick
+
+        def _stacked(self, layers, state):
+            """The overlay for regions that overlap: thin colours on top of each other, and last the selected ones with their whole outline."""
+            shape = layers[0][0].shape
+            image = QtGui.QImage(shape[1], shape[0], QtGui.QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(0)
+            codes, chosen = [], []
+            for seen, place in layers:
+                code = state[seen] | place
+                mine = (state[seen] & 4) > 0
+                codes.append(np.where(mine, 0, code))
+                if mine.any():
+                    top = np.where(mine, code, 0).astype(np.uint8)
+                    top[self._thick((top & 12) == 12)] = 13
+                    chosen.append(top)
+            with QtGui.QPainter(image) as brush:
+                for code in codes + chosen:
+                    pixels = stacked_colours[code]
+                    brush.drawImage(0, 0, QtGui.QImage(pixels.data, shape[1], shape[0], pixels.strides[0], image.format()))
+            return image
+
+        def numbers(self):
+            """``[(row, x, y, text, width)]``: the numbers that have room, those of large regions first."""
+            if self._texts is None:
+                model, sample, found = self.model, self._regions(), []
+                if sample is not None and model.count and model.show_numbers:
+                    seen = np.flatnonzero(sum(np.bincount(s.ravel(), minlength=model.count + 1) for s, _ in sample[2])[1:])
+                    metrics = self.fontMetrics()
+                    digit, high = metrics.horizontalAdvance("0"), metrics.ascent()
+                    wide = np.ceil(np.log10(model.numbers[seen] + 1)) * digit + 4
+                    box_w, box_h = model.pixels("box_w")[seen] * self.scale, model.pixels("box_h")[seen] * self.scale
+                    beside = (box_w < wide) | (box_h < high + 2)
+                    order = np.argsort(-box_w * box_h, kind="stable")[:NUMBERS_MOST]
+                    taken = np.zeros((self.height() // 4 + 2, self.width() // 4 + 2), bool)
+                    for k in order.tolist():
+                        if beside[k] and len(seen) > 60:
+                            continue
+                        row = int(seen[k])
+                        x, y = self.to_widget(model.pixels("x")[row] + 0.5, model.pixels("y")[row] + 0.5)
+                        x = x + box_w[k] / 2 + wide[k] / 2 + 2 if beside[k] else x
+                        area = (slice(max(0, int(y - high / 2) // 4), max(0, int(y + high / 2) // 4 + 1)),
+                                slice(max(0, int(x - wide[k] / 2) // 4), max(0, int(x + wide[k] / 2) // 4 + 1)))
+                        if (not taken[area].size or taken[area].any() or not wide[k] / 2 <= x <= self.width() - wide[k] / 2
+                                or not high / 2 <= y <= self.height() - high / 2):
+                            continue
+                        taken[area] = True
+                        found.append((row, x, y, str(model.numbers[row]), float(wide[k])))
+                self._texts = found
+            return self._texts
+
+        def ground(self):
+            """The picture as it lies on the screen: a new condition needs only a new overlay."""
+            if self._ground is None:
+                height, width = self.model.shape
+                x0, y0, wide, high = self.visible()
+                ratio, (left, top) = 1.0 if self._rough else self.devicePixelRatioF(), self.to_widget(0, 0)
+                ground = QtGui.QImage(self.size() * ratio, QtGui.QImage.Format.Format_RGB32)
+                ground.setDevicePixelRatio(ratio)
+                ground.fill(colour("surround"))
+                if wide > 0 and high > 0:
+                    level, step = self.level(self.scale * ratio)
+                    part = 2 ** step
+                    size = part * self.scale
+                    c0, r0 = min(int(x0 // part), level.shape[1] - 1), min(int(y0 // part), level.shape[0] - 1)
+                    c1, r1 = min(level.shape[1], math.ceil((x0 + wide) / part) + 1), min(level.shape[0], math.ceil((y0 + high) / part) + 1)
+                    image = qimage(QtGui, level[r0:r1, c0:c1])
+                    with QtGui.QPainter(ground) as brush:
+                        brush.setRenderHint(Smooth, self.scale * ratio < 1)
+                        brush.setClipRect(QtCore.QRectF(left, top, width * self.scale, height * self.scale))
+                        brush.drawImage(QtCore.QRectF(left + c0 * size, top + r0 * size, (c1 - c0) * size, (r1 - r0) * size), image)
+                self._ground = ground
+            return self._ground
+
+        def paintEvent(self, event):
+            with QtGui.QPainter(self) as pen:
+                if self.model is None:
+                    pen.fillRect(self.rect(), colour("surround"))
+                else:
+                    pen.drawImage(0, 0, self.ground())
+                    over = self.overlay()
+                    if over is not None:
+                        pen.drawImage(over[1], over[2], over[3])
+                    self._draw_marks(pen)
+            self.painted.emit()
+
+        def _draw_marks(self, pen):
+            model, rows = self.model, np.flatnonzero(self.model.selected)
+            if len(rows) <= 200:                                 # small regions need a ring to be found
+                pen.setRenderHint(Antialias, True)
+                pen.setPen(QtGui.QPen(magenta, 2))
+                for row in rows.tolist():
+                    x, y, width, height = model.box(row)
+                    if max(width, height) * self.scale < 14:
+                        pen.drawEllipse(QtCore.QPointF(*self.to_widget(x + width / 2, y + height / 2)), 9, 9)
+                pen.setRenderHint(Antialias, False)
+            high = self.fontMetrics().ascent() + 1
+            for row, x, y, text, wide in self.numbers():
+                box, passes, chosen = QtCore.QRectF(x - wide / 2, y - high / 2, wide, high), model.passing[row], model.selected[row]
+                pen.fillRect(box, magenta if chosen else QtGui.QColor(0, 0, 0, 165 if passes else 90))
+                pen.setPen(QtGui.QColor("black") if chosen else QtGui.QColor("white") if passes else QtGui.QColor(215, 215, 215))
+                pen.drawText(box, int(Align.AlignCenter), text)
+            if self._band is not None:
+                pen.setPen(QtGui.QPen(magenta, 1, Qt.PenStyle.DashLine))
+                pen.drawRect(QtCore.QRect(self._press, self._band).normalized())
+
+        # -- mouse and keys -------------------------------------------------------------------- #
+        def point_at(self, position):
+            """Remember the pixel of the picture under a position of the widget."""
+            self.cursor = None
+            if self.model is not None and position is not None and self.rect().contains(position):
+                x, y = (math.floor(v) for v in self.to_picture(position))
+                if 0 <= x < self.model.shape[1] and 0 <= y < self.model.shape[0]:
+                    self.cursor = (x, y)
+            if self._from is not None:
+                self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            elif self.cursor is not None:
+                ratio = self.devicePixelRatioF()
+                if self._cross[0] != ratio:
+                    self._cross = ratio, cross(QtGui, QtCore, ratio)
+                self.setCursor(self._cross[1])
+            else:
+                self.unsetCursor()
+
+        def mousePressEvent(self, event):
+            if self.model is None or event.button() != Mouse.LeftButton:
+                return
+            self._press = event.position().toPoint()
+            if event.modifiers() & Mod.ShiftModifier or self.tool == "frame":
+                self._band = self._press
+
+        def mouseMoveEvent(self, event):
+            if self.model is None:
+                return
+            here = event.position().toPoint()
+            if self._band is not None:
+                self._band = here
+                self.update()
+            elif self._press is not None and event.buttons() & Mouse.LeftButton:
+                if self._from is None and (here - self._press).manhattanLength() > 4:
+                    self._from = self._press, self.middle
+                if self._from is not None and self.mode != "fit" and self.tool == "move":
+                    start, middle = self._from
+                    self.middle = middle[0] - (here.x() - start.x()) / self.scale, middle[1] - (here.y() - start.y()) / self.scale
+                    self.mode = "free"
+                    self._moved()
+            self.point_at(here)
+            self.view_changed.emit()
+
+        def mouseReleaseEvent(self, event):
+            here, press, band, dragged = event.position().toPoint(), self._press, self._band, self._from is not None
+            self._press = self._from = self._band = None
+            if self.model is None or press is None or event.button() != Mouse.LeftButton:
+                return
+            more = bool(event.modifiers() & Mod.ControlModifier)
+            self.point_at(here)
+            if band is not None and (here - press).manhattanLength() > 4:
+                (x0, y0), (x1, y1) = self.to_picture(press), self.to_picture(here)
+                self.framed.emit((min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)), "add" if more else "set")
+            elif not dragged:
+                self.clicked.emit(*(self.cursor or (-1, -1)), "toggle" if more or event.modifiers() & Mod.ShiftModifier else "set")
+            self.update()
+
+        def mouseDoubleClickEvent(self, event):
+            if self.model is not None and event.button() == Mouse.LeftButton:
+                self.point_at(event.position().toPoint())
+                if self.cursor and len(self.model.hits(*self.cursor)) > 1:
+                    self.mousePressEvent(event)                  # two quick clicks on regions that overlap: the second means the next one
+                else:
+                    self.fit()
+
+        def leaveEvent(self, event):
+            super().leaveEvent(event)
+            self.cursor = None
+            self.view_changed.emit()
+
+        def wheelEvent(self, event):
+            step = event.angleDelta().y() or event.pixelDelta().y()
+            if step and self.model is not None:
+                self.zoom(1.25 ** max(-4.0, min(4.0, step / 120)), event.position())
+            event.accept()
+
+        def event(self, event):
+            if (event.type() == QtCore.QEvent.Type.NativeGesture and self.model is not None
+                    and event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture):
+                self.zoom(math.exp(event.value()), event.position())
+                return True
+            return super().event(event)
+
+        def keyPressEvent(self, event):
+            keys = {Key.Key_Plus: lambda: self.zoom(1.25), Key.Key_Equal: lambda: self.zoom(1.25), Key.Key_Minus: lambda: self.zoom(0.8),
+                    Key.Key_0: self.fit, Key.Key_1: self.reset_zoom}
+            if event.key() == Key.Key_Escape and self._band is not None:
+                self._press = self._from = self._band = None     # the rectangle is given up, the selection stays
+                self.update()
+            elif event.key() == Key.Key_Escape and self.tool != "move":
+                self.escaped.emit()
+            elif self.model is not None and event.key() in keys:
+                keys[event.key()]()
+            else:
+                super().keyPressEvent(event)
+
+    class Table(QtWidgets.QAbstractScrollArea):
+        """The table: head with name, unit and histogram, rows, foot with the statistics. Number and result stay when it is moved sideways."""
+
+        clicked = QtCore.Signal(int, str)                        # row, how: set, toggle, span, span-add
+        looked = QtCore.Signal(int)
+        ranged = QtCore.Signal(str, object, object, bool)        # column, low, high, True for limits
+        sorted_by = QtCore.Signal(str, bool)                     # column; True (Shift) = the second column
+        key_used = QtCore.Signal(str)
+        hovered = QtCore.Signal(str)
+
+        def __init__(self, parent=None):
+            super().__init__(parent)
+            self.model, self.current, self.meant = None, "", ""   # current: the column that the keys mean; meant: that of the last right click
+            self._drag = self._hover = None
+            self._end = -1                                       # the moving end of a selection made with Shift and the arrow keys
+            self._widths, self._stretch = {}, 1.0
+            self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+            self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            self.setMinimumSize(150, 90)
+            self.viewport().setMouseTracking(True)
+            self.viewport().setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
+            self.horizontalScrollBar().valueChanged.connect(lambda _: self.viewport().update())
+            self.verticalScrollBar().valueChanged.connect(lambda _: self.viewport().update())
+            self.setAccessibleName(word("Columns"))
+
+        # -- measures ------------------------------------------------------------------------- #
+        def set_model(self, model):
+            self.model, self._widths, self._drag, self._end = model, {}, None, -1
+            self.refresh()
+
+        def refresh(self):
+            """The number of rows or columns may have changed."""
+            if self.model is not None and self.current not in self.model.columns:
+                self.current = self.model.columns[0]
+            self._measure()
+            self.viewport().update()
+
+        def _measure(self):
+            metrics = self.fontMetrics()
+            self.line = metrics.height()
+            self.row_height = studio_theme.row_height(self.line)
+            self.small = self.viewport().height() < 15 * self.row_height
+            self.bars = 16 if self.small else 30
+            self.head = 2 * self.line + self.bars + 10
+            self.foot = (2 if self.small else 4) * (self.line + 1) + 6
+            self.words = not self.small and self.viewport().width() > 420      # the result as a word beside its sign
+            if self.model is None:
+                return
+            texts = [str(self.model.numbers[-1]) if self.model.count else "0", word("number") + " ▲", *self._foot_names()]
+            self.number_width = max(map(metrics.horizontalAdvance, texts)) + 14
+            self.verdict_width = 0
+            if self.model.limits:
+                self.verdict_width = max(metrics.horizontalAdvance(word("verdict") + " ▲") + 12,
+                                         *(metrics.horizontalAdvance(word(k)) + 30 if self.words else 24 for k in ("pass", "fail")))
+            self.frozen = self.number_width + self.verdict_width
+            page = max(1, self.viewport().width() - self.frozen)
+            body = max(1, self.viewport().height() - self.head - self.foot)
+            self._stretch, used = 1.0, 0                         # the columns that fit fill the width: none is cut before the table is moved
+            widths = [self.column_width(k) for k in self.model.columns]
+            for wide in widths:
+                if used + wide > page:
+                    self._stretch = page / used if used and page / used < 1.3 else 1.0
+                    break
+                used += wide
+            for bar, total, part, step in ((self.horizontalScrollBar(), sum(map(self.column_width, self.model.columns)), page, 40),
+                                           (self.verticalScrollBar(), len(self.model.order) * self.row_height, body, self.row_height)):
+                bar.setPageStep(part)
+                bar.setSingleStep(step)
+                bar.setRange(0, max(0, total - part))
+
+        def _foot_names(self):
+            if self.small:
+                return [word("foot_mean"), word("foot_min").rstrip(".") + "–" + word("foot_max").rstrip(".")]
+            return [word(k) for k in ("foot_mean", "foot_deviation", "foot_min", "foot_max")]
+
+        def column_width(self, key):
+            stamp = key, self.small
+            if stamp not in self._widths:
+                facts, metrics = self.model.histogram(key), self.fontMetrics()
+                low, high = (self.model.text(key, v) for v in (facts["low"], facts["high"]))
+                texts = [low + "–" + high if self.small else max(low, high, key=len), word(key) + " ▲", self.unit(key) + (" log" if facts["log"] else "")]
+                self._widths[stamp] = min(210, max(64, *map(metrics.horizontalAdvance, texts)) + 14)
+            return int(self._widths[stamp] * self._stretch)
+
+        def unit(self, key):
+            unit = self.model.unit_of(key)
+            unit = word(unit) if unit == "grey" else unit
+            return "[%s]" % unit if unit else ""
+
+        def places(self):
+            """``[(column, x, width)]`` of the columns that are visible."""
+            x, found = self.frozen - self.horizontalScrollBar().value(), []
+            for key in self.model.columns:
+                wide = self.column_width(key)
+                if x + wide > self.frozen and x < self.viewport().width():
+                    found.append((key, x, wide))
+                x += wide
+            return found
+
+        def bars_of(self, x, wide):
+            """The rectangle of the histogram in the head of a column."""
+            return QtCore.QRect(x + 6, 2 * self.line + 5, wide - 12, self.bars)
+
+        def resizeEvent(self, event):
+            super().resizeEvent(event)
+            self._measure()
+
+        def changeEvent(self, event):
+            super().changeEvent(event)
+            if event.type() in (QtCore.QEvent.Type.FontChange, QtCore.QEvent.Type.StyleChange):
+                self._widths = {}
+                self._measure()
+
+        # -- drawing ------------------------------------------------------------------------------ #
+        def paintEvent(self, event):
+            with QtGui.QPainter(self.viewport()) as pen:
+                area = self.viewport().rect()
+                pen.fillRect(area, colour("bg2"))
+                if self.model is None:
+                    return
+                self._columns, bottom = self.places(), area.height() - self.foot
+                body = QtCore.QRect(0, self.head, area.width(), bottom - self.head)
+                right = QtCore.QRect(self.frozen, 0, max(0, area.width() - self.frozen), area.height())
+                self._draw_rows(pen, body, right)
+                pen.setClipping(False)
+                pen.fillRect(0, 0, area.width(), self.head, colour("chrome"))
+                pen.fillRect(0, bottom, area.width(), self.foot, colour("chrome"))
+                pen.setClipRect(right)
+                for key, x, wide in self._columns:
+                    self._draw_head(pen, key, x, wide)
+                    pen.setPen(colour("text"))
+                    for k, text in enumerate(self.foot_texts(key)):
+                        pen.drawText(x + 3, bottom + 4 + k * (self.line + 1), wide - 10, self.line, RIGHT, text)
+                pen.setClipping(False)
+                self._title(pen, "number", 0, self.number_width)
+                if self.verdict_width:
+                    self._title(pen, "verdict", self.number_width, self.verdict_width)
+                pen.setPen(colour("muted"))
+                for k, name in enumerate(self._foot_names()):
+                    pen.drawText(6, bottom + 4 + k * (self.line + 1), self.frozen - 9, self.line, LEFT, name)
+                pen.setPen(colour("line"))
+                pen.drawLine(0, self.head - 1, area.width(), self.head - 1)
+                pen.drawLine(0, bottom, area.width(), bottom)
+                pen.drawLine(self.frozen - 1, 0, self.frozen - 1, area.height())
+
+        def _draw_rows(self, pen, body, right):
+            model, order, top = self.model, self.model.order, self.verticalScrollBar().value()
+            pen.setClipRect(body)
+            if not len(order):
+                pen.setPen(colour("muted"))
+                pen.drawText(body.adjusted(8, 6, -8, -6), int(Align.AlignHCenter | Align.AlignTop | Qt.TextFlag.TextWordWrap),
+                             word("no regions" if not model.count else "nothing passes"))
+                return
+            high, wide = self.row_height, body.width()
+            first, last = top // high, min(len(order), (top + body.height()) // high + 1)
+            rows = order[first:last]
+            passing, chosen, good = model.passing[rows].tolist(), model.selected[rows].tolist(), model.good[rows].tolist()
+            ink = {(p, s): colour("accent_ink" if s else "text" if p else "off") for p in (True, False) for s in (True, False)}
+            ys = [self.head + (first + k) * high - top for k in range(len(rows))]
+            for k, y in enumerate(ys):
+                if chosen[k]:
+                    pen.fillRect(0, y, wide, high, colour("accent"))
+                elif (first + k) % 2:
+                    pen.fillRect(0, y, wide, high, colour("bg1"))
+            pen.setClipRect(right.intersected(body))
+            for key, x, width in self._columns:
+                limit = model.limits.get(key)
+                for k, number in enumerate(model.value(key)[rows].tolist()):
+                    tone = ink[passing[k], chosen[k]]
+                    if limit and not limit[0] <= number <= limit[1] and not chosen[k]:
+                        pen.fillRect(x + 1, ys[k] + 1, width - 2, high - 2, colour("err", 45 if passing[k] else 20))
+                        tone = colour("text") if passing[k] else tone
+                    pen.setPen(tone)
+                    pen.drawText(x, ys[k], width - 7, high, RIGHT, model.text(key, number))
+            pen.setClipRect(body)
+            for k, number in enumerate(model.numbers[rows].tolist()):
+                pen.setPen(ink[passing[k], chosen[k]])
+                pen.drawText(0, ys[k], self.number_width - 7, high, RIGHT, str(number))
+                if self.verdict_width:
+                    tone = ink[passing[k], chosen[k]] if chosen[k] or not passing[k] else colour("ok" if good[k] else "err")
+                    self._draw_sign(pen, self.number_width + 6, ys[k] + high / 2, good[k], tone)
+                    if self.words:
+                        pen.setPen(tone)
+                        pen.drawText(self.number_width + 22, ys[k], self.verdict_width - 24, high, LEFT, word("pass" if good[k] else "fail"))
+                if rows[k] == model.anchor and self.hasFocus():
+                    pen.setPen(QtGui.QPen(colour("accent_ink" if chosen[k] else "accent_hi"), 1, Qt.PenStyle.DotLine))
+                    pen.drawRect(0, ys[k], wide - 1, high - 1)
+
+        def _draw_sign(self, pen, x, y, good, tone):
+            """A tick or a cross: the result is told by shape as well as by colour."""
+            pen.setRenderHint(Antialias, True)
+            pen.setPen(QtGui.QPen(tone, 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            for a, b, c, d in ((0, 0, 4, 4), (4, 4, 11, -5)) if good else ((1, -4, 9, 4), (9, -4, 1, 4)):
+                pen.drawLine(QtCore.QPointF(x + a, y + b), QtCore.QPointF(x + c, y + d))
+            pen.setRenderHint(Antialias, False)
+
+        def _title(self, pen, key, x, wide):
+            model = self.model
+            place = [k and k[0] for k in (model.sorting, model.then)].index(key) if key in (model.sorting[0], model.then and model.then[0]) else -1
+            sorted_ = place >= 0
+            text = word(key) + (" ▼" if (model.sorting, model.then)[place][1] else " ▲") + ("²" if place else "") if sorted_ else word(key)
+            pen.setPen(colour("accent_hi" if sorted_ else "text"))
+            pen.drawText(x + 6, 2, wide - 7, self.line, LEFT, self.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, wide - 8))
+
+        def _draw_head(self, pen, key, x, wide):
+            model = self.model
+            self._title(pen, key, x, wide)
+            box, facts, condition, limit = self.bars_of(x, wide), model.histogram(key), model.condition.span(key), model.limits.get(key)
+            pen.setPen(colour("muted"))
+            pen.drawText(x + 6, 2 + self.line, wide - 12, self.line, LEFT, self.unit(key))
+            if facts["log"]:
+                pen.drawText(x + 6, 2 + self.line, wide - 12, self.line, RIGHT, "log")
+            pen.fillRect(box, colour("bg1"))
+            count, top = len(facts["all"]), max(1, int(facts["all"].max()))
+            for k, pair in enumerate(zip(facts["all"].tolist(), facts["passing"].tolist())):
+                left, end = (box.left() + i * box.width() // count for i in (k, k + 1))
+                for number, tone in zip(pair, (colour("off", 110), colour("accent"))):
+                    if number:                                   # as high as the root of the number: single regions stay visible
+                        high = max(1, round(math.sqrt(number / top) * (box.height() - 1)))
+                        pen.fillRect(left, box.bottom() + 1 - high, max(1, end - left - (end - left > 3)), high, tone)
+            if condition:
+                low, high = (box.left() + round(model.part_of(key, v) * (box.width() - 1)) for v in condition)
+                pen.fillRect(box.left(), box.top(), low - box.left(), box.height(), colour("bg0", 150))
+                pen.fillRect(high + 1, box.top(), box.right() - high, box.height(), colour("bg0", 150))
+                pen.fillRect(low, box.top() - 1, 2, box.height() + 2, colour("text"))
+                pen.fillRect(high - 1, box.top() - 1, 2, box.height() + 2, colour("text"))
+            if limit:
+                pen.setPen(QtGui.QPen(colour("err"), 2, Qt.PenStyle.DotLine))
+                for v in filter(math.isfinite, limit):
+                    at = box.left() + round(model.part_of(key, v) * (box.width() - 1))
+                    pen.drawLine(at, box.top(), at, box.bottom())
+            if key == self.current and self.hasFocus():
+                pen.fillRect(x + 2, 0, wide - 4, 2, colour("accent_hi"))
+
+        def foot_texts(self, key):
+            model, facts = self.model, self.model.statistics(key)
+            mean, deviation, low, high = (model.text(key, facts[k]) for k in ("mean", "deviation", "min", "max"))
+            if facts["n"] and model.decimals(key) == 0:          # the mean of whole numbers is none
+                mean, deviation = ("%.4g" % facts[k] if abs(facts[k]) < 1e4 else "%.0f" % facts[k] for k in ("mean", "deviation"))
+            return [mean, low + "–" + high] if self.small else [mean, deviation, low, high]
+
+        # -- places ----------------------------------------------------------------------------------- #
+        def row_at(self, y):
+            """The region in the row at a height of the widget, or -1."""
+            if not self.head <= y < self.viewport().height() - self.foot:
+                return -1
+            place = (y - self.head + self.verticalScrollBar().value()) // self.row_height
+            return int(self.model.order[place]) if place < len(self.model.order) else -1
+
+        def column_at(self, x):
+            if x < self.number_width:
+                return "number", 0, self.number_width
+            if x < self.frozen:
+                return "verdict", self.number_width, self.verdict_width
+            return next(((k, a, w) for k, a, w in self.places() if a <= x < a + w), ("", 0, 0))
+
+        def in_bars(self, here, x, wide):
+            return self.bars_of(x, wide).top() - 2 <= here.y() < self.head
+
+        def reveal(self, row):
+            """Bring a row into sight."""
+            place = np.flatnonzero(self.model.order == row)
+            if len(place):
+                bar, y = self.verticalScrollBar(), int(place[0]) * self.row_height
+                if y < bar.value() or y + self.row_height > bar.value() + bar.pageStep():
+                    bar.setValue(y - (bar.pageStep() - self.row_height) // 2)
+
+        def reveal_column(self, key):
+            bar, x = self.horizontalScrollBar(), 0
+            for other in self.model.columns:
+                if other == key:
+                    bar.setValue(min(max(bar.value(), x + self.column_width(key) - bar.pageStep()), x))
+                x += self.column_width(other)
+
+        # -- mouse --------------------------------------------------------------------------------------- #
+        def mousePressEvent(self, event):
+            if self.model is None:
+                return
+            here = event.position().toPoint()
+            key, x, wide = self.column_at(here.x())
+            if event.button() == Mouse.RightButton:
+                self.meant = key if key in self.model.columns else ""
+                return
+            if event.button() != Mouse.LeftButton:
+                return
+            shift, ctrl = bool(event.modifiers() & Mod.ShiftModifier), bool(event.modifiers() & Mod.ControlModifier)
+            if here.y() < self.head:
+                if key in self.model.columns:
+                    self.current = key
+                    if self.in_bars(here, x, wide):
+                        self._begin_drag(key, self.bars_of(x, wide), here.x(), shift)
+                        self.viewport().update()
+                        return
+                if key:
+                    self.sorted_by.emit(key, shift)
+                return
+            row = self.row_at(here.y())
+            if row >= 0:
+                self._end = -1
+                self._drag = {"rows": row} if not ctrl else None
+                self.clicked.emit(row, "span-add" if shift and ctrl else "span" if shift else "toggle" if ctrl else "set")
+
+        def _begin_drag(self, key, box, x, limits):
+            self._drag = {"key": key, "box": box, "limits": limits, "start": x, "fixed": None}
+            span = self.model.limits.get(key) if limits else self.model.condition.span(key)
+            if span:                                             # an edge that is there already is moved, the other one stays
+                edges = [box.left() + self.model.part_of(key, v) * (box.width() - 1) for v in span]
+                near = min((0, 1), key=lambda i: abs(edges[i] - x))
+                if abs(edges[near] - x) <= 5:
+                    self._drag["fixed"] = span[1 - near], 1 - near
+
+        def _drag_to(self, x):
+            """Report the span between the start of the drag and the mouse. A side at the end of the histogram stays open."""
+            drag, model = self._drag, self.model
+            key, box = drag["key"], drag["box"]
+
+            def value(at):
+                part = (at - box.left() + 0.5) / box.width()
+                found = model.value_at(key, part)
+                return found if found is not None else -math.inf if part <= 0.5 else math.inf
+            if drag["fixed"] is None:
+                ends = sorted((value(drag["start"]), value(x)))
+            else:
+                other, side = drag["fixed"]
+                here = value(x)
+                ends = sorted((other, here)) if math.isfinite(other) else [here, math.inf] if side else [-math.inf, here]
+            low, high = ends
+            if low == high and math.isinf(low):                  # out at one end: nothing is left to choose there
+                low, high = -math.inf, math.inf
+            self.ranged.emit(key, None if low == -math.inf else low, None if high == math.inf else high, drag["limits"])
+
+        def mouseMoveEvent(self, event):
+            if self.model is None:
+                return
+            here = event.position().toPoint()
+            if self._drag is not None and event.buttons() & Mouse.LeftButton:
+                if "rows" in self._drag:
+                    row = self.row_at(here.y())
+                    if row >= 0 and row != self._drag["rows"]:
+                        self._drag["rows"] = row
+                        self.clicked.emit(row, "span")
+                elif "moved" in self._drag or abs(here.x() - self._drag["start"]) > 2:
+                    self._drag["moved"] = True
+                    self._drag_to(here.x())
+                return
+            key, x, wide = self.column_at(here.x()) if here.y() < self.head else ("", 0, 0)
+            over = key in self.model.columns and self.in_bars(here, x, wide)
+            self.viewport().setCursor(Qt.CursorShape.SplitHCursor if over else Qt.CursorShape.ArrowCursor)
+            if key != self._hover:
+                self._hover = key
+                self.hovered.emit(key)
+
+        def mouseReleaseEvent(self, event):
+            self._drag = None
+
+        def mouseDoubleClickEvent(self, event):
+            if self.model is None or event.button() != Mouse.LeftButton:
+                return
+            here = event.position().toPoint()
+            key, x, wide = self.column_at(here.x())
+            if here.y() >= self.head:
+                if self.row_at(here.y()) >= 0:
+                    self.looked.emit(self.row_at(here.y()))
+            elif key in self.model.columns and self.in_bars(here, x, wide):
+                self.ranged.emit(key, None, None, bool(event.modifiers() & Mod.ShiftModifier))
+            elif key:                                            # two quick clicks on a name sort twice
+                self.sorted_by.emit(key, bool(event.modifiers() & Mod.ShiftModifier))
+
+        def leaveEvent(self, event):
+            super().leaveEvent(event)
+            self._hover = None
+            self.hovered.emit("")
+
+        def wheelEvent(self, event):
+            if event.modifiers() & Mod.ShiftModifier:
+                bar = self.horizontalScrollBar()
+                bar.setValue(bar.value() - (event.angleDelta().y() or event.angleDelta().x()) // 2)
+                event.accept()
+            else:
+                super().wheelEvent(event)
+
+        # -- keys ------------------------------------------------------------------------------------------- #
+        def event(self, event):
+            if (event.type() == QtCore.QEvent.Type.ShortcutOverride and event.key() in (Key.Key_Left, Key.Key_Right)
+                    and not event.modifiers() & (Mod.AltModifier | Mod.ControlModifier)):
+                event.accept()                                   # the window would turn to another result; Alt + arrow still does
+                return True
+            return super().event(event)
+
+        def focusInEvent(self, event):
+            super().focusInEvent(event)
+            self.viewport().update()
+
+        def focusOutEvent(self, event):
+            super().focusOutEvent(event)
+            self.viewport().update()
+
+        def keyPressEvent(self, event):
+            model, key = self.model, event.key()
+            if model is None:
+                super().keyPressEvent(event)
+                return
+            order = model.order
+            shift, ctrl = bool(event.modifiers() & Mod.ShiftModifier), bool(event.modifiers() & Mod.ControlModifier)
+            page = max(1, self.verticalScrollBar().pageStep() // self.row_height - 1)
+            steps = {Key.Key_Up: -1, Key.Key_Down: 1, Key.Key_PageUp: -page, Key.Key_PageDown: page, Key.Key_Home: -len(order), Key.Key_End: len(order)}
+            if key in steps and len(order):
+                at = np.flatnonzero(order == (self._end if shift and self._end >= 0 else model.anchor))
+                place = int(at[0]) + steps[key] if len(at) else len(order) - 1 if key == Key.Key_End else 0
+                row = int(order[min(len(order) - 1, max(0, place))])
+                self._end = row if shift else -1
+                self.clicked.emit(row, "span" if shift else "set")
+            elif key in (Key.Key_Left, Key.Key_Right):
+                place = model.columns.index(self.current) + (1 if key == Key.Key_Right else -1)
+                self.current = model.columns[min(len(model.columns) - 1, max(0, place))]
+                self.reveal_column(self.current)
+                self.viewport().update()
+                self.hovered.emit(self.current)
+            elif key == Key.Key_Space and model.anchor >= 0:
+                self.clicked.emit(model.anchor, "toggle")
+            elif key in (Key.Key_Return, Key.Key_Enter) and model.anchor >= 0:
+                self.looked.emit(model.anchor)
+            elif key == Key.Key_S and not ctrl:
+                self.sorted_by.emit(self.current, bool(event.modifiers() & Mod.ShiftModifier))
+            elif event.text() in ("[", "]") and model.anchor >= 0:       # at least, at most the value of this row
+                low, high = model.condition.span(self.current) or (None, None)
+                value = float(model.value(self.current)[model.anchor])
+                self.ranged.emit(self.current, *((value, high) if event.text() == "[" else (low, value)), False)
+            elif key in (Key.Key_Delete, Key.Key_Backspace):
+                self.ranged.emit(self.current, None, None, False)
+            elif key == Key.Key_Escape:
+                self.key_used.emit("escape")
+            else:
+                super().keyPressEvent(event)
+
+    class FeaturePane(QtWidgets.QWidget):
+        """Picture and table side by side or one below the other; the methods are those of ``fullseye_view_service.PANE``."""
+
+        kind = KIND
+        COMMANDS = HELP or ", ".join(FeatureModel.COMMANDS)
+        COPIES = ("rows", "picture", "csv", "json", "command")
+        painted = QtCore.Signal(int)
+        status = QtCore.Signal(str)
+        view_changed = QtCore.Signal()
+        said = QtCore.Signal(str)
+        selected = QtCore.Signal(list)                           # the numbers of the regions that the person has selected
+        condition_changed = QtCore.Signal(str)
+
+        def __init__(self, parent=None):
+            super().__init__(parent)
+            self.model, self.serial, self.newest, self.file_name = None, 0, -1, "features.csv"
+            self.link = None                                     # with the window that shows the picture
+            self._error, self._share = "", {}                    # part of the picture, as the person has set it for each direction
+            self.canvas, self.table = Canvas(self), Table(self)
+            self.actions_by_name = {
+                "fit": self._action("Fit to window", icon(QtGui, QtCore, "fit"), self.canvas.fit, "Ctrl+0"),
+                "zoom_in": self._action("Zoom in", icon(QtGui, QtCore, "zin"), lambda: self.canvas.zoom(1.25), "Ctrl++"),
+                "zoom_out": self._action("Zoom out", icon(QtGui, QtCore, "zout"), lambda: self.canvas.zoom(0.8), "Ctrl+-"),
+                "actual_size": self._action("Actual size (1:1)", icon(QtGui, QtCore, "actual"), self.canvas.reset_zoom, "Ctrl+Alt+1"),
+                "columns": self._action("Columns", self._icon("columns"), self._columns_menu, "Ctrl+K"),
+                "only": self._action("Only regions that meet the condition", self._icon("only"), lambda: self._do("only off" if self.model.only is True else "only on"), "Ctrl+H"),
+                "only_selected": self._action("Only selected regions", None, lambda: self._do("only off" if self.model.only == "selected" else "only selected"), "Ctrl+J"),
+                "copy": self._action("Copy rows", icon(QtGui, QtCore, "copy"), lambda: self._copy_and_say("rows"), "Ctrl+C"),
+                "copy_picture": self._action("Copy as picture", None, lambda: self._copy_and_say("picture"), "Ctrl+Shift+C"),
+                "copy_csv": self._action("Copy as CSV", None, lambda: self._copy_and_say("csv")),
+                "copy_json": self._action("Copy as JSON", None, lambda: self._copy_and_say("json")),
+                "copy_command": self._action("Copy as command", None, lambda: self._copy_and_say("command")),
+                "save": self._action("Save…", icon(QtGui, QtCore, "save"), self.save_dialog, "Ctrl+S"),
+                "gather": self._action("Selected rows first", None, lambda: self._do("gather off" if self.model.gather else "gather on"), "Ctrl+G"),
+                "numbers": self._action("Numbers in the picture", None, lambda: self._do("numbers off" if self.model.show_numbers else "numbers on")),
+                "below": self._action("Table below the picture", None, lambda: self._do("layout side" if self._is_below() else "layout below")),
+                "limits": self._action("Limits…", None, self.limits_dialog, "Ctrl+L"),
+                "select": self._action("Select all that meet the condition", None, lambda: self._chosen(self.model.select_passing), "Ctrl+A"),
+                "clear": self._action("Remove the condition", None, lambda: self.set_where("")),
+                "find": self._action("Condition", None, self._to_field, "Ctrl+F"),
+            }
+            self.tools = QtGui.QActionGroup(self)
+            for name, text, picture, key in (("move", "Move the picture", "move", "V"), ("pick", "Select regions by a click", "pick", "C"),
+                                             ("frame", "Select regions with a rectangle", "frame", "R")):
+                action = self.actions_by_name["tool_" + name] = self._action(text, self._two(picture), lambda n=name: self.use_tool(n), key)
+                action.setCheckable(True)
+                action.setChecked(name == "move")
+                self.tools.addAction(action)
+            self.actions_by_name["rule"] = self._action("Rectangle: whole regions only", icon(QtGui, QtCore, "whole"),
+                                                        lambda: self._do("rule inside" if self.model.rule == "touch" else "rule touch"), "T")
+            self.actions_by_name["rule"].setProperty("words", max(word("Whole"), word("Touching"), key=len))      # the button keeps one width
+            self.actions_by_name["rule"].setIconText(word("Whole"))
+            self.actions_by_name["unselect"] = self._action("Remove the selection", icon(QtGui, QtCore, "clear"),
+                                                            lambda: self._chosen(lambda: self.model.select_rows([])), "Ctrl+D")
+            for name, text in (("tool_move", "Drag moves the picture; a click selects"), ("tool_pick", "Click again for the next region below; Ctrl adds"),
+                               ("tool_frame", "Drag a rectangle; Ctrl adds; Esc goes back"), ("rule", "Changes what a rectangle takes"),
+                               ("unselect", "No region is selected")):
+                action = self.actions_by_name[name]
+                action.setToolTip("%s\n%s" % (action.toolTip(), word(text)))
+            for name in ("only", "only_selected", "gather", "numbers", "below"):
+                self.actions_by_name[name].setCheckable(True)
+            self.bar = QtWidgets.QWidget(self)
+            self.bar.setObjectName("feature_bar")
+            self.bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+            self.bar.setStyleSheet(studio_theme.fill("#feature_bar {{ background: {chrome}; border-bottom: 1px solid {line}; }} QLabel {{ background: transparent; }}"))
+            row = QtWidgets.QHBoxLayout(self.bar)
+            row.setContentsMargins(6, 4, 8, 4)
+            row.setSpacing(4)
+            self.buttons = {}
+            for name in ("columns", "only"):
+                button = self.buttons[name] = QtWidgets.QToolButton(self.bar)
+                button.setDefaultAction(self.actions_by_name[name])
+                button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+                button.setProperty("iconOnly", True)
+                button.setIconSize(QtCore.QSize(16, 16))
+                button.setFixedSize(26, 26)
+                button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                button.setAccessibleName(self.actions_by_name[name].text())
+                row.addWidget(button)
+            self.field = QtWidgets.QLineEdit(self.bar)
+            self.field.setPlaceholderText(word("condition example"))
+            self.field.setAccessibleName(word("Condition"))
+            self.field.setMinimumWidth(80)
+            self.field.textEdited.connect(self._typed)
+            self.field.installEventFilter(self)
+            self.count = QtWidgets.QLabel(self.bar)
+            self.count.setTextFormat(Qt.TextFormat.PlainText)
+            row.addWidget(self.field, 1)
+            row.addWidget(self.count)
+            self.split = QtWidgets.QSplitter(Qt.Orientation.Horizontal, self)
+            self.split.setHandleWidth(5)
+            self.split.setChildrenCollapsible(False)
+            self.split.addWidget(self.canvas)
+            self.split.addWidget(self.table)
+            self.split.splitterMoved.connect(self._split_moved)
+            layout = QtWidgets.QVBoxLayout(self)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(0)
+            layout.addWidget(self.bar)
+            layout.addWidget(self.split, 1)
+            self.setFocusProxy(self.table)
+            self.table.setFocus()                                # inside of the window only; without it the field would have the keys
+            self.canvas.painted.connect(lambda: self.painted.emit(self.serial))
+            self.canvas.view_changed.connect(self._say_where)
+            self.canvas.clicked.connect(self._picture_clicked)
+            self.canvas.escaped.connect(lambda: self.use_tool("move"))
+            self.canvas.framed.connect(lambda area, how: self._chosen(lambda: self.model.select_area(*area, how)))
+            self.table.clicked.connect(self._row_clicked)
+            self.table.looked.connect(self.look)
+            self.table.ranged.connect(self._ranged)
+            self.table.sorted_by.connect(self.sort_step)
+            self.table.hovered.connect(self._over_column)
+            self.table.key_used.connect(lambda _name: self.use_tool("move") if self.canvas.tool != "move" else
+                                        self._chosen(lambda: self.model.select_rows([])))
+
+        def _action(self, text, picture, run, *keys):
+            action = QtGui.QAction(word(text), self)
+            action.setToolTip(word(text) + (" (%s)" % keys[0] if keys else ""))
+            if picture is not None:
+                action.setIcon(picture)
+            if keys:
+                action.setShortcuts([QtGui.QKeySequence(k) for k in keys])
+                action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            action.triggered.connect(lambda _checked=False: self.model is not None and run())
+            self.addAction(action)
+            return action
+
+        def _icon(self, name):
+            """Two signs that the viewer has not, on its grid of 20 x 20."""
+            pixmap = QtGui.QPixmap(80, 80)
+            pixmap.setDevicePixelRatio(2)
+            pixmap.fill(Qt.GlobalColor.transparent)
+            with QtGui.QPainter(pixmap) as pen:
+                pen.setRenderHint(Antialias, True)
+                pen.scale(2, 2)
+                pen.setPen(QtGui.QPen(colour("text"), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+                if name == "columns":
+                    pen.drawRoundedRect(QtCore.QRectF(4, 4, 12, 12), 1.2, 1.2)
+                    for line in ((8, 8, 8, 16), (12, 8, 12, 16), (4, 8, 16, 8)):
+                        pen.drawLine(*line)
+                else:
+                    pen.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(*p) for p in ((4, 4.5), (16, 4.5), (11.5, 10), (11.5, 16), (8.5, 14), (8.5, 10))]))
+            return QtGui.QIcon(pixmap)
+
+        # -- what every pane offers -------------------------------------------------------------------- #
+        def set_content(self, item, serial, keep=True):
+            """Show a table. With *keep* zoom, selection, sorting, columns and condition stay where they still make sense. What the call has
+            asked for counts once, for a new table; going back to an older one changes nothing that the person has chosen since."""
+            fresh = serial > self.newest
+            wanted = item if fresh else {**item, "meta": {k: v for k, v in item["meta"].items() if k not in ASKED}}
+            kept = self.model if keep and self.model is not None and self.model.by_person and self.model.selected.any() else None
+            if kept is not None and wanted["meta"].get("select") not in (None, ""):
+                wanted = {**wanted, "meta": {k: v for k, v in wanted["meta"].items() if k != "select"}}
+            if keep and self.model is not None and self.model.columns_by_person and wanted["meta"].get("columns"):
+                wanted = {**wanted, "meta": {k: v for k, v in wanted["meta"].items() if k != "columns"}}
+            model = FeatureModel(wanted, self.model if keep else None)
+            if kept is not None and "select" in item["meta"] and "select" not in wanted["meta"] and fresh:
+                model.dropped.append("the selection of the person stays: %s" % (model.selection_text() or "none of it is in the new picture"))
+            model.by_person = model.by_person and bool(model.selected.any())
+            self.model, self.serial, self.newest, self._error = model, serial, max(serial, self.newest), ""
+            shared["model"] = item["arrays"][0], model
+            self._direct()
+            self.canvas.set_model(model, keep)
+            self.table.set_model(model)
+            self._show_condition()
+            self._refresh()
+
+        def follow(self, picture_pane):
+            """Link the table with the pane of a picture window; ``None`` ends the link."""
+            if self.link is not None:
+                self.link.unlink()
+                self.link = None
+            if picture_pane is not None and hasattr(getattr(picture_pane, "canvas", None), "scene") and hasattr(picture_pane.canvas, "picture"):
+                self.link = Link(self, picture_pane)
+                self.link.update()
+
+        def describe(self):
+            return self.model.describe() if self.model is not None else {}
+
+        def wish(self):
+            """The size in which the picture and the table are seen well, for a new window."""
+            return self.describe().get("room")
+
+        def view(self):
+            if self.model is None:
+                return {}
+            x, y, width, height = self.canvas.visible()
+            return {"zoom": round(self.canvas.pixel_scale(), 3), "mode": self.canvas.mode,
+                    "area": [int(x), int(y), int(math.ceil(width)), int(math.ceil(height))]}
+
+        def set_view(self, zoom=None, at=None, area=None):
+            """As in the pane for pictures: "fit", "1:1", a factor, "in", "out"; the pixel that comes to the middle; the part to show."""
+            model, canvas = self._need(), self.canvas
+            size = (model.shape[1], model.shape[0])
+            if area is not None:
+                box = _numbers(area, 4, "area is x, y, width, height in pixels of the picture (%d x %d)" % size)
+                if max(box) <= 1:
+                    box = [v * size[i % 2] for i, v in enumerate(box)]
+                x, y = max(0.0, box[0]), max(0.0, box[1])
+                right, bottom = min(size[0], box[0] + box[2]), min(size[1], box[1] + box[3])
+                if right - x <= 0 or bottom - y <= 0:
+                    raise ValueError("this area is outside of the picture, which has %d x %d pixels" % size)
+                canvas.show_area(x, y, right - x, bottom - y)
+            if zoom is not None:
+                scale = _zoom(zoom)
+                if scale == "fit":
+                    canvas.fit()
+                elif scale == "1:1":
+                    canvas.reset_zoom()
+                elif isinstance(scale, tuple):
+                    canvas.zoom(scale[0])
+                else:
+                    canvas.set_scale(scale / canvas.devicePixelRatioF())
+            if at is not None:
+                point = _numbers(at, 2, "at is x, y in pixels of the picture (%d x %d)" % size)
+                if max(point) <= 1 and any(v != int(v) for v in point):
+                    point = [point[0] * size[0], point[1] * size[1]]
+                if not (0 <= point[0] <= size[0] and 0 <= point[1] <= size[1]):
+                    raise ValueError("this position is outside of the picture, which has %d x %d pixels" % size)
+                if zoom is None and area is None and canvas.mode == "fit":
+                    canvas.zoom(4)
+                canvas.center(*point)
+
+        @staticmethod
+        def thumbnail(item, width, height):
+            known = shared.get("model")
+            model = known[1] if known and known[0] is item["arrays"][0] else FeatureModel(
+                {**item, "meta": {k: v for k, v in item["meta"].items() if k not in ASKED}})
+            step = max(1, min(model.shape[0] // (3 * height), model.shape[1] // (3 * width)))
+            inside = model.index[::step, ::step] > 0
+            if model.picture is None:
+                small = np.where(inside, np.uint8(190), np.uint8(50))
+            else:
+                small = eight_bit(np.ascontiguousarray(model.picture[::step, ::step]), {k: v for k, v in model.meta.items() if k != "labels"})
+            small = np.repeat(small[:, :, None], 3, 2) if small.ndim == 2 else small[:, :, :3].copy()
+            small[inside] = small[inside] // 2 + np.array([43, 91, 116], np.uint8)
+            return qimage(QtGui, small).scaled(width, height, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+
+        def tool_actions(self):
+            """The same six as over a picture; those for the table stand in the bar of this pane."""
+            return [self.actions_by_name[n] for n in ("fit", "actual_size", "zoom_in", "zoom_out", "copy", "save")]
+
+        def select_actions(self):
+            """The tools for regions: the window sets them behind a thin line, and folds them away first when it is narrow."""
+            return [self.actions_by_name[n] for n in ("tool_move", "tool_pick", "tool_frame", "rule", "unselect")]
+
+        def use_tool(self, name):
+            """What dragging in the picture does: move, pick or frame."""
+            if name not in ("move", "pick", "frame"):
+                raise ValueError("tool is move, pick or frame, not %r" % (name,))
+            self.canvas.tool = name
+            self.canvas.setCursor({"move": Qt.CursorShape.OpenHandCursor, "pick": Qt.CursorShape.PointingHandCursor, "frame": Qt.CursorShape.CrossCursor}[name])
+            self.actions_by_name["tool_" + name].setChecked(True)
+
+        def _two(self, name):
+            """The drawing of a tool, and the filled one, dark on the bright button, for when it is on."""
+            look = icon(QtGui, QtCore, name)
+            look.addPixmap(icon(QtGui, QtCore, name + "_on", studio_theme.colour("chrome")).pixmap(40, 40), QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.On)
+            return look
+
+        def menu_actions(self):
+            a, model, key, found = self.actions_by_name, self.model, self._meant_column(), []
+            if model is None:
+                return []
+            if key:
+                def make(text, run):
+                    action = QtGui.QAction("%s: %s" % (word(key), word(text)), self)
+                    action.triggered.connect(lambda _checked=False: run())
+                    found.append(action)
+                make("Sort: smallest first", lambda: self.sort_by(key, False))
+                make("Sort: largest first", lambda: self.sort_by(key, True))
+                if model.condition.span(key):
+                    make("Remove the condition on this column", lambda: self._ranged(key, None, None, False))
+                if len(model.columns) > 1:
+                    make("Hide this column", lambda: self._do("columns - %s" % key))
+                found.append(None)
+            columns = QtGui.QAction(word("Columns"), self)
+            columns.setMenu(self.columns_menu())
+            return [*found, a["copy"], a["copy_picture"], a["copy_csv"], a["copy_json"], a["copy_command"], None, a["select"], a["limits"], a["clear"],
+                    None, columns, a["only"], a["only_selected"], a["gather"], a["numbers"], a["below"], a["fit"], a["actual_size"], None, a["save"]]
+
+        def data(self):
+            """The label image, as it was given."""
+            if self.model is None:
+                return []
+            labels = self.model.labels()
+            return [labels.astype(np.int32) if labels.max(initial=0) < 2 ** 31 else labels]
+
+        def marked(self):
+            return self.model.marked() if self.model is not None else None
+
+        def copy(self, what=None):
+            """Write the clipboard and return the note for the person. *what*: rows (for spreadsheets), picture, csv, json or command."""
+            model, what = self._need(), what or "rows"
+            if what == "picture":
+                image = self.grab().toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32)
+                png = QtCore.QBuffer()
+                png.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
+                image.save(png, "PNG")
+
+                def content():
+                    data = QtCore.QMimeData()
+                    data.setImageData(image)
+                    data.setData("image/png", png.data())
+                    data.setData('application/x-qt-windows-mime;value="PNG"', png.data())
+                    return data
+                to_clipboard(QtGui, content)
+                return word("copied")
+            if what == "rows":                                   # a spreadsheet reads 1.5 as a date where the comma is the decimal sign
+                text = model.to_text("\t", "selected", decimal=QtCore.QLocale.system().decimalPoint())
+            elif what == "csv":
+                text = model.to_text(",", "selected")
+            elif what == "json":
+                text = model.to_json("selected")
+            elif what == "command":
+                text = model.repeat()
+            else:
+                raise ValueError("copy takes %s, not %r" % (", ".join(self.COPIES), what))
+            form = {"csv": "text/csv", "json": "application/json"}.get(what)
+
+            def written():
+                data = _with_text(QtCore, text)
+                if form:
+                    data.setData(form, text.encode("utf-8"))
+                return data
+            to_clipboard(QtGui, written)
+            return word("copied")
+
+        def save(self, path):
+            """.csv, .tsv and .json: the regions that meet the condition; .png: the picture with the numbered outlines at full size."""
+            self._need().save(path)
+
+        def release(self):
+            self.model = self.canvas.model = self.table.model = None
+            self.canvas._levels = []
+            self.canvas._forget()
+            shared.clear()
+
+        def command(self, text):
+            """One line of text as in ``FeatureModel.run``; the answer is one sentence. For a command or an AI model."""
+            model, text = self._need(), text if isinstance(text, str) else " ".join(text)
+            verb, _, rest = text.strip().partition(" ")
+            verb = verb.casefold()
+            if verb == "tool":
+                self.use_tool(rest.strip().casefold())
+                return "The tool is %s." % self.canvas.tool
+            if verb in ("select", "look"):                       # what the person has selected is not changed without a word
+                anyway = rest.casefold().split()[-1:] == ["anyway"]
+                rest = rest.strip()[:-6].strip() if anyway else rest.strip()
+                if model.by_person and model.selected.any() and not anyway:
+                    raise ValueError("the person has selected %s in this window: ask before you change it, then say \"%s anyway\""
+                                     % (model.selection_text(), " ".join(filter(None, (verb, rest)))))
+                text = "%s %s" % (verb, rest)
+            elif verb == "columns":                              # nor the features that the person has chosen
+                anyway = rest.casefold().split()[-1:] == ["anyway"]
+                rest = rest.strip()[:-6].strip() if anyway else rest.strip()
+                if model.columns_by_person and not anyway:
+                    raise ValueError("the person has chosen the features %s: ask before you change them, then say \"columns %s anyway\"" % (", ".join(model.columns), rest))
+                text = "columns %s" % rest
+            answer = model.run(text)
+            if verb == "columns":
+                model.columns_by_person = False
+            if verb in ("select", "look"):
+                model.by_person = False
+            if verb == "look":
+                self.canvas.look(model.anchor)
+            elif verb == "zoom":
+                self.set_view(*model.wanted_view)
+            if verb in ("look", "select") and model.anchor >= 0 and model.selected[model.anchor]:
+                self.table.reveal(model.anchor)
+            if verb in ("where", "range"):
+                self._show_condition()
+            elif verb in ("sort", "gather"):
+                self._sorted()
+            elif verb == "numbers":
+                self.canvas._texts = None
+            elif verb == "layout":
+                self._direct()
+            self._refresh()
+            return answer
+
+        # -- actions of the person ---------------------------------------------------------------------- #
+        def _need(self):
+            if self.model is None:
+                raise ValueError("the window is empty")
+            return self.model
+
+        def _do(self, text):
+            """What a button or a menu entry does: the person may always change what the person has chosen."""
+            columns = text.startswith("columns")
+            try:
+                self.command(text + " anyway" if columns else text)
+                self.model.columns_by_person = self.model.columns_by_person or columns
+            except ValueError as exc:
+                self.said.emit(str(exc))
+
+        def sort_by(self, key, down):
+            self.model.sort(key, down)
+            self._sorted()
+
+        def sort_step(self, key, second=False):
+            self.model.sort_step(key, second)
+            self._sorted()
+
+        def _sorted(self):
+            self._refresh()
+            if self.model.anchor >= 0 and self.model.selected[self.model.anchor]:
+                self.table.reveal(self.model.anchor)             # the selected row stays in sight
+
+        def set_where(self, text):
+            self.model.where(text)
+            self._show_condition()
+            self._refresh()
+            self.condition_changed.emit(str(self.model.condition))
+
+        def _typed(self, text):
+            """The condition works while it is being typed. As long as it is not complete the last one stays, and the line below says why."""
+            if self.model is None:
+                return
+            try:
+                self.model.where(text)
+            except ValueError as exc:
+                self._error = str(exc)
+                self._mark_field(True)
+                self.status.emit(self._error)
+                return
+            self._error = ""
+            self._mark_field(False)
+            self._refresh()
+            self.condition_changed.emit(str(self.model.condition))
+
+        def _mark_field(self, wrong):
+            style = studio_theme.fill("QLineEdit {{ border: 1px solid {err}; }}") if wrong else ""
+            if self.field.styleSheet() != style:
+                self.field.setStyleSheet(style)
+
+        def _show_condition(self):
+            text = str(self.model.condition)
+            if self.field.text() != text:
+                self.field.setText(text)
+                self.field.setCursorPosition(0)
+            self._error = ""
+            self._mark_field(False)
+
+        def _ranged(self, key, low, high, limits):
+            try:
+                if limits:
+                    self.model.set_limit(key, low, high)
+                else:
+                    self.model.set_range(key, low, high)
+                    self._show_condition()
+            except ValueError as exc:
+                self.said.emit(str(exc))
+                return
+            self._refresh()
+            if not limits:
+                self.condition_changed.emit(str(self.model.condition))
+
+        def _row_clicked(self, row, how):
+            def act():
+                if how.startswith("span"):
+                    self.model.select_span(row, "add" if how == "span-add" else "set")
+                else:
+                    self.model.select_rows([row], how)
+                self.table.reveal(row)
+                if self.model.selected[row]:
+                    self.canvas.look(row)
+            self._chosen(act)
+
+        def look(self, row):
+            def act():
+                self.model.select_rows([row])
+                self.canvas.look(row)
+                self.table.reveal(row)
+            self._chosen(act)
+
+        def _picture_clicked(self, x, y, how, scale=None):
+            def act():
+                row = self.model.pick(x, y, how=how, near=4 / (scale or max(self.canvas.scale, 1e-9)))      # the hand may move a little between two clicks
+                if row >= 0:
+                    self.table.reveal(row)
+            self._chosen(act)
+
+        def _chosen(self, act):
+            act()
+            self.model.by_person = bool(self.model.selected.any())
+            self._refresh()
+            self.selected.emit(self.model.numbers[self.model.selected].tolist())
+
+        def _to_field(self):
+            self.field.setFocus(Qt.FocusReason.ShortcutFocusReason)
+            self.field.selectAll()
+
+        def eventFilter(self, thing, event):
+            if thing is self.field:
+                if event.type() == QtCore.QEvent.Type.ShortcutOverride and event.key() in (Key.Key_Left, Key.Key_Right):
+                    event.accept()                               # the cursor in the text, not the next result of the window
+                    return True
+                if event.type() == QtCore.QEvent.Type.KeyPress and event.key() in (Key.Key_Escape, Key.Key_Return, Key.Key_Enter):
+                    if self._error and event.key() != Key.Key_Escape:
+                        return True                              # not complete: the person stays in the field
+                    if self.model is not None:
+                        self._show_condition()
+                        self._say_where()
+                    self.table.setFocus(Qt.FocusReason.OtherFocusReason)
+                    return True
+            return super().eventFilter(thing, event)
+
+        # -- columns and limits ----------------------------------------------------------------------------- #
+        def _meant_column(self):
+            key, self.table.meant = self.table.meant, ""
+            return key if self.model is not None and key in self.model.columns else ""
+
+        def columns_menu(self):
+            menu, model = QtWidgets.QMenu(self), self.model
+            sets = {n: [k for k in SETS[n] if k in model.keys] for n in SETS}
+            for name, keys in sets.items():
+                if keys:
+                    action = menu.addAction(word("greys" if name == "grey" else name), lambda n=name: self._do("columns %s" % n))
+                    action.setCheckable(True)
+                    action.setChecked(model.columns == keys)
+            menu.addSeparator()
+            for name in ("shape", "position", "grey", "moments"):
+                if sets[name]:
+                    part = menu.addMenu(word("greys" if name == "grey" else name) + "…")
+                    for key in sets[name]:
+                        action = part.addAction(" ".join(filter(None, (word(key), self.table.unit(key)))), lambda k=key: self._toggle_column(k))
+                        action.setCheckable(True)
+                        action.setChecked(key in model.columns)
+            return menu
+
+        def _toggle_column(self, key):
+            self.model.toggle_column(key)
+            self.model.columns_by_person = True
+            self._refresh()
+
+        def _columns_menu(self):
+            self.menu, button = self.columns_menu(), self.buttons["columns"]
+            self.menu.popup(button.mapToGlobal(QtCore.QPoint(0, button.height())))
+
+        def limits_dialog(self):
+            """The limits as text. No nested event loop: the agent may close the window meanwhile."""
+            dialog = QtWidgets.QInputDialog(self.window())
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            dialog.setWindowTitle(word("Limits…").rstrip("…"))
+            dialog.setLabelText(word("limits help"))
+            dialog.setTextValue(self.model.limits_text())
+            dialog.textValueSelected.connect(lambda text: self.model is not None and self._do("limits %s" % text))
+            self.dialog = dialog
+            dialog.open()
+
+        def save_dialog(self):
+            """Ask for a file name without blocking the viewer."""
+            dialog = QtWidgets.QFileDialog(self.window(), word("Save…").rstrip("…"), os.path.splitext(self.file_name)[0] + ".csv",
+                                           "CSV (*.csv);;TSV (*.tsv);;JSON (*.json);;PNG (*.png)")
+            dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptMode.AcceptSave)
+            dialog.setDefaultSuffix("csv")
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            dialog.fileSelected.connect(self._save_and_say)
+            self.dialog = dialog
+            dialog.open()
+
+        def _copy_and_say(self, what):
+            try:
+                self.said.emit(self.copy(what))
+            except Exception as exc:                             # noqa: BLE001 - the person gets the reason, the window stays
+                self.said.emit(word("not copied: %s") % (str(exc) or type(exc).__name__))
+
+        def _save_and_say(self, path):
+            try:
+                self.save(path)
+            except Exception as exc:                             # noqa: BLE001 - the person gets the reason, the window stays
+                self.said.emit(word("not saved: %s") % (str(exc) or type(exc).__name__))
+            else:
+                self.said.emit(word("saved: %s") % os.path.basename(path))
+
+        # -- layout and lines --------------------------------------------------------------------------------- #
+        def _is_below(self):
+            return self.split.orientation() == Qt.Orientation.Vertical
+
+        def _direct(self):
+            """Table beside the picture in a wide window, below it in a high one, or where it was asked to be."""
+            wish = self.model.layout if self.model is not None else "auto"
+            width, height = self.width(), self.height() - self.bar.sizeHint().height()
+            side = wish == "side" or wish == "auto" and width >= 1.2 * height
+            way = Qt.Orientation.Horizontal if side else Qt.Orientation.Vertical
+            if self.split.orientation() != way:
+                self.split.setOrientation(way)
+            share, total = self._share.get(way, 0.40 if side and width < 600 else 0.45), max(2, width if side else height)
+            self.split.setSizes([round(total * share), total - round(total * share)])
+
+        def _split_moved(self, *_):
+            sizes = self.split.sizes()
+            self._share[self.split.orientation()] = sizes[0] / max(1, sum(sizes))
+
+        def resizeEvent(self, event):
+            super().resizeEvent(event)
+            self._direct()
+            if self.model is not None:
+                self._show_counts()
+
+        def _show_counts(self):
+            model = self.model
+            counts = model.counts()
+            text = word("%s of %s") % (counts["passing"], counts["regions"])
+            if model.limits and self.width() >= 720:
+                text += "   ·   " + word("%s pass, %s fail") % (counts["regions"] - counts["failed_limits"], counts["failed_limits"])
+            self.count.setText(text)
+
+        def _refresh(self):
+            """Draw what has changed in the model."""
+            touch, rule = self.model.rule == "touch", self.actions_by_name["rule"]
+            text = word("Rectangle: also regions that it touches" if touch else "Rectangle: whole regions only")
+            if rule.text() != text or not rule.property("words"):
+                rule.setText(text)
+                rule.setIcon(icon(QtGui, QtCore, "touch" if touch else "whole"))
+                rule.setToolTip("%s (T)\n%s" % (text, word("Changes what a rectangle takes")))
+            rule.setIconText(word("Touching" if touch else "Whole"))
+            self.actions_by_name["unselect"].setEnabled(bool(self.model.selected.any()))
+            for name, on in (("only", self.model.only is True), ("only_selected", self.model.only == "selected"), ("gather", self.model.gather), ("numbers", self.model.show_numbers), ("below", self._is_below())):
+                self.actions_by_name[name].setChecked(on)
+            self._show_counts()
+            self.table.refresh()
+            self.canvas.update()
+            if self.link is not None:
+                self.link.update()
+            self._say_where()
+
+        def _over_column(self, key):
+            if self.model is None or self._error:
+                return
+            if key in self.model.keys:
+                self.status.emit("%s (%s)   ·   %s" % (word(key), key, word("head help")))
+            else:
+                self._say_where()
+
+        def _say_where(self):
+            """The line at the foot of the window: pixel and region under the mouse first, a narrow window cuts it at the end."""
+            model, cursor, parts = self.model, self.canvas.cursor, []
+            if model is None:
+                return
+            if self._error:
+                self.status.emit(self._error)
+                return
+            if cursor is not None:
+                parts.append("x=%d, y=%d%s" % (*cursor, ": " + self._pixel(*cursor) if model.picture is not None else ""))
+                hits, last = model.hits(*cursor), model.picked
+                row = hits[0] if hits else -1
+                if hits and last is not None and hits == last["hits"]:
+                    row = hits[last["place"]]
+                if row >= 0:
+                    name = "%s %d" % (word("region"), model.numbers[row])
+                    if len(hits) > 1:
+                        name = word("Region {number} ({place} of {all} here)").format(number=model.numbers[row], place=hits.index(row) + 1, all=len(hits))
+                    key = model.columns[0]
+                    parts.append(" ".join(filter(None, ("%s: %s" % (name, word(key)),
+                                                        model.text(key, float(model.value(key)[row])), self.table.unit(key).strip("[]")))))
+            chosen = int(model.selected.sum())
+            if chosen or model.frame is not None:                # "0 selected" after a rectangle that meets nothing
+                parts.append(word("%s selected") % chosen)
+            for key, down in filter(None, (model.sorting, model.then)):
+                if key in model.keys and key not in model.columns:       # its arrow cannot be seen
+                    parts.append(word("sorted by {name}, which is hidden").format(name=word(key) + (" ▼" if down else " ▲")))
+            parts += ["%d × %d" % (model.shape[1], model.shape[0]), "%.4g %%" % (self.canvas.pixel_scale() * 100), *model.dropped]
+            self.status.emit("   ·   ".join(parts))
+            self.view_changed.emit()
+
+        def _pixel(self, x, y):
+            number = self.model.picture[y, x]
+            whole = self.model.picture.dtype.kind in "ui"
+            texts = ["%d" % v if whole else "%.5g" % float(v) for v in np.atleast_1d(number)]
+            return texts[0] if len(texts) == 1 else "(%s)" % ", ".join(texts)
+
+    return FeaturePane

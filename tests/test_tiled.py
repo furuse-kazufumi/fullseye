@@ -301,7 +301,8 @@ def test_command_line(tmp_path, monkeypatch):
     assert not main(["pipeline", src, out, "--ops", "gaussian,sobel_mag", "--memory-limit", "64"])
     assert np.array_equal(np.load(out), run_pipeline(v, "gaussian,sobel_mag"))
     assert not main(["apply", "gaussian", src, plain, "--memory-limit", "64"])
-    for bad, match in ((["apply", "watersheds", src, out], "Instead"), (["apply", "gaussian", src, "o.png"], ".npy")):
+    for bad, match in ((["apply", "watersheds", src, out], "Instead"), (["apply", "gaussian", src, "o.png"], ".npy"),
+                       (["apply", "gaussian", src, out, "--time"], "times")):
         with pytest.raises(SystemExit, match=match):
             main(bad + ["--memory-limit", "64"])
 

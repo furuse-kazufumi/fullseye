@@ -1,0 +1,760 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""Read moving pictures frame by frame: video files, animated pictures, image sequences, stacks of numbers. No Qt.
+
+Every reader has the same few things: ``count``, ``times`` (seconds of each frame, from 0), ``duration``, ``size`` (width, height, upright),
+``kind`` (type of the numbers), ``note`` and ``read(n, cancelled)``. ``read(n)`` returns exactly frame *n* in the order in which the frames are
+shown, also with a variable frame rate. OpenCV alone cannot do that: it computes the position from the mean rate, and with a variable
+rate frame 150 may be frame 175. Therefore the times of all frames come from the file itself (:func:`mp4_index`: only the table of an MP4
+or MOV; :func:`packet_index`: the packets, without decoding), a seek is checked by the time of the picture that really came, and corrected.
+"""
+from __future__ import annotations
+
+import glob
+import math
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import time
+
+import numpy as np
+
+VIDEO = (".mp4", ".mov", ".m4v", ".3gp", ".avi", ".mkv", ".webm", ".mpg", ".mpeg", ".ts", ".mts", ".m2ts", ".wmv", ".flv", ".ogv", ".mjpeg", ".mjpg")
+BOXED = (".mp4", ".mov", ".m4v", ".3gp")                         # ISO base media: the table of the frames can be read directly
+MOVING = (".gif", ".webp", ".tif", ".tiff", ".png", ".apng")     # may hold several pictures
+STILL = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp", ".npy", ".pgm", ".ppm")
+STILL_RATE = 10.0                                                # pictures per second when the source does not say it
+MAX_FRAMES = 20_000_000
+INSTALL = "pip install opencv-python-headless, or: pip install imageio imageio-ffmpeg"
+
+
+class Cancelled(Exception):
+    """A newer request makes this one useless."""
+
+
+def _never():
+    return False
+
+
+def _cv2():
+    """OpenCV when it is installed (``FULLSEYE_VIDEO_READER=ffmpeg`` or ``none`` leaves it out for reading files)."""
+    try:
+        import cv2
+        return cv2
+    except ImportError:
+        return None
+
+
+def ffmpeg_program():
+    """The ffmpeg that comes with imageio, else one on the PATH, else ``None``."""
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:                                            # noqa: BLE001 - not installed, or installed without its program
+        return shutil.which("ffmpeg")
+
+
+def missing():
+    """What reads video files here, and what is missing: ``(name or None, sentence)``."""
+    asked = os.environ.get("FULLSEYE_VIDEO_READER", "").strip().lower()
+    if asked in ("", "opencv", "cv2") and _cv2() is not None:
+        return "opencv", ""
+    if asked in ("", "ffmpeg", "imageio") and ffmpeg_program():
+        return "ffmpeg", ""
+    return None, ("video files need OpenCV or imageio with ffmpeg, and neither is installed. %s. Animated GIF, WebP and TIFF, "
+                  "image sequences and arrays work without them" % INSTALL)
+
+
+# --------------------------------------------------------------------------- #
+# the times of the frames
+# --------------------------------------------------------------------------- #
+def _boxes(data, start=0, end=None):
+    end = len(data) if end is None else end
+    while start + 8 <= end:
+        size, name = struct.unpack_from(">I4s", data, start)
+        head = 8
+        if size == 1 and start + 16 <= end:
+            size, head = struct.unpack_from(">Q", data, start + 8)[0], 16
+        elif size == 0:
+            size = end - start
+        if size < head or start + size > end:
+            return
+        yield name, start + head, start + size
+        start += size
+
+
+def _child(data, span, *names):
+    for name in names:
+        span = next(((a, b) for n, a, b in _boxes(data, *span) if n == name), None)
+        if span is None:
+            return None
+    return span
+
+
+def _movie_table(path):
+    with open(path, "rb") as file:
+        end, at = os.fstat(file.fileno()).st_size, 0
+        while at + 8 <= end:
+            file.seek(at)
+            head = file.read(16)
+            if len(head) < 8:
+                return None
+            size, name = struct.unpack(">I4s", head[:8])
+            skip = 8
+            if size == 1 and len(head) == 16:
+                size, skip = struct.unpack(">Q", head[8:])[0], 16
+            elif size == 0:
+                size = end - at
+            if size < skip or not name.strip().isalnum() and at == 0:
+                return None
+            if name == b"moov":
+                if size > 512 << 20:
+                    return None
+                file.seek(at + skip)
+                return file.read(size - skip)
+            at += size
+    return None
+
+
+def mp4_index(path):
+    """``{"times", "keys", "turn"}`` from the table of an MP4 or MOV, or ``None`` when it has none that is complete (fragments, damage).
+
+    Reads a few MB also for a film of hours. *times*: seconds in the order of showing, from 0; *keys*: frames that can be decoded alone;
+    *turn*: degrees clockwise by which the pictures must be turned to stand upright (the rotation flag of phones)."""
+    try:
+        data = _movie_table(path)
+        if data is None or _child(data, (0, len(data)), b"mvex") is not None:
+            return None
+        found = [t for n, a, b in _boxes(data) if n == b"trak" for t in [_track(data, (a, b))] if t]
+    except (OSError, struct.error, ValueError, IndexError, MemoryError):
+        return None
+    return max(found, key=lambda t: len(t["times"]), default=None)
+
+
+def _track(data, trak):
+    handler = _child(data, trak, b"mdia", b"hdlr")
+    if handler is None or data[handler[0] + 8:handler[0] + 12] != b"vide":
+        return None
+    movie = _child(data, (0, len(data)), b"mvhd")[0]
+    movie_rate = struct.unpack_from(">I", data, movie + (20 if data[movie] == 1 else 12))[0]
+    media = _child(data, trak, b"mdia", b"mdhd")[0]
+    rate = struct.unpack_from(">I", data, media + (20 if data[media] == 1 else 12))[0]
+    table = _child(data, trak, b"mdia", b"minf", b"stbl")
+
+    def numbers(name, columns, skip=8, kind=">i8"):
+        span = _child(data, table, name)
+        if span is None:
+            return None
+        count = struct.unpack_from(">I", data, span[0] + skip - 4)[0]
+        if count * columns * 4 > span[1] - span[0] - skip:
+            raise ValueError("damaged table")
+        return np.frombuffer(data, ">u4", count * columns, span[0] + skip).reshape(count, columns).astype(np.int64)
+    steps = numbers(b"stts", 2)
+    if steps is None or not len(steps) or not rate:
+        return None
+    count = int(steps[:, 0].sum())
+    if not 0 < count <= MAX_FRAMES:
+        return None
+    lengths = np.repeat(steps[:, 1], steps[:, 0])
+    stamps = np.concatenate(([0], np.cumsum(lengths)[:-1]))
+    shifts = numbers(b"ctts", 2)
+    if shifts is not None and len(shifts):
+        shift = np.repeat(np.where(shifts[:, 1] >= 1 << 31, shifts[:, 1] - (1 << 32), shifts[:, 1]), shifts[:, 0])
+        stamps[:len(shift)] += shift[:count]
+    first, last = None, None
+    edits = _child(data, trak, b"edts", b"elst")
+    if edits is not None:
+        wide, number = data[edits[0]] == 1, struct.unpack_from(">I", data, edits[0] + 4)[0]
+        form = ">Qq" if wide else ">Ii"
+        step = struct.calcsize(form) + 4
+        parts = [struct.unpack_from(form, data, edits[0] + 8 + i * step) for i in range(number)]
+        parts = [p for p in parts if p[1] >= 0]                  # an empty edit only shifts the whole film
+        if len(parts) > 1:
+            return None                                          # cut without copying: the packets tell the truth
+        if parts:
+            first = parts[0][1]
+            last = first + parts[0][0] * rate / movie_rate if parts[0][0] and movie_rate else None
+    order = np.argsort(stamps, kind="stable")
+    keys = numbers(b"stss", 1)
+    key = np.ones(count, bool) if keys is None else np.isin(np.arange(1, count + 1), keys[:, 0])
+    shown, key = stamps[order], key[order]
+    good = np.ones(count, bool)
+    if first is not None:
+        good &= shown >= first
+        if last is not None:
+            good &= shown < last
+    if not good.any():
+        return None
+    shown, key = shown[good], key[good]
+    head = _child(data, trak, b"tkhd")[0]
+    matrix = struct.unpack_from(">4i", data, head + (52 if data[head] == 1 else 40)), struct.unpack_from(">2i", data, head + (52 if data[head] == 1 else 40) + 12)
+    a, b = matrix[0][0], matrix[0][1]
+    turn = int(round(math.degrees(math.atan2(b, a)) / 90.0)) * 90 % 360 if a or b else 0
+    length = float(np.median(np.diff(shown))) if len(shown) > 1 else float(lengths[-1])
+    return {"times": (shown - shown[0]) / rate, "keys": np.flatnonzero(key), "turn": turn, "duration": float(shown[-1] - shown[0] + max(length, 1)) / rate}
+
+
+def _from_stamps(stamps, key):
+    stamps = np.asarray(stamps, np.float64)
+    order = np.argsort(stamps, kind="stable")
+    times = stamps[order] - stamps[order[0]]
+    if len(times) > 1 and not np.all(np.diff(times) > 0):        # no usable times in the file: a constant rate takes their place
+        return None
+    length = float(np.median(np.diff(times))) if len(times) > 1 else 1 / STILL_RATE
+    return {"times": times, "keys": np.flatnonzero(np.asarray(key, bool)[order]), "turn": 0, "duration": float(times[-1]) + length}
+
+
+def packet_index(path, cancelled=_never):
+    """As :func:`mp4_index` for every other container: OpenCV hands out the packets with their times, nothing is decoded."""
+    cv2 = _cv2()
+    film = cv2.VideoCapture(path, cv2.CAP_FFMPEG)
+    try:
+        if not film.isOpened() or not film.set(cv2.CAP_PROP_FORMAT, -1):
+            return None
+        stamps, key = [], []
+        while film.grab():
+            if len(stamps) % 256 == 0 and cancelled():
+                raise Cancelled
+            stamps.append(film.get(cv2.CAP_PROP_POS_MSEC) / 1000.0)
+            key.append(film.get(cv2.CAP_PROP_LRF_HAS_KEY_FRAME) > 0)
+        return _from_stamps(stamps, key) if stamps else None
+    finally:
+        film.release()
+
+
+# --------------------------------------------------------------------------- #
+# readers
+# --------------------------------------------------------------------------- #
+class Reader:
+    """What all readers share."""
+
+    count, duration, turn, note, name = 0, 0.0, 0, "", ""
+    keys = None
+    passed = (0, 0.0)                                            # frames that the last read had to go through, and the seconds for it
+
+    def _timing(self, times, duration):
+        self.times, self.duration = np.asarray(times, np.float64), float(duration)
+        self.count = len(self.times)
+
+    def _constant(self, count, rate):
+        rate = rate if rate and math.isfinite(rate) and 0 < rate < 1e6 else STILL_RATE
+        self._timing(np.arange(count) / rate, count / rate)
+
+    def check(self, n):
+        if not 0 <= n < self.count:
+            raise IndexError("frame %d does not exist: the frames are 0 to %d" % (n, self.count - 1))
+
+    def close(self):
+        pass
+
+
+class CvReader(Reader):
+    """Video files through OpenCV."""
+
+    name = "OpenCV"
+
+    def __init__(self, path, index=True, cancelled=_never):
+        self.cv2, self.path = _cv2(), path
+        self._open()
+        cv2, film = self.cv2, self.film
+        flag = getattr(cv2, "CAP_PROP_ORIENTATION_META", None)
+        turn = int(round((film.get(flag) if flag is not None else 0) / 90.0)) * 90 % 360
+        width, height = int(film.get(cv2.CAP_PROP_FRAME_WIDTH)), int(film.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        told, rate = film.get(cv2.CAP_PROP_FRAME_COUNT), film.get(cv2.CAP_PROP_FPS)
+        self.at, self.last, self.start = -1, None, None          # frame decoded last, its picture, the time of frame 0 in the file
+        found = mp4_index(path) if path.lower().endswith(BOXED) else None
+        self.exact = found is not None
+        if found is None and index:
+            found = packet_index(path, cancelled)
+            self.exact = found is not None
+        if found:
+            self._timing(found["times"], found["duration"])
+            self.keys = found["keys"]
+            turn = turn or found["turn"]
+        else:
+            self._constant(max(1, int(told)) if 0 < told < MAX_FRAMES else 1, rate)
+            self.note = "" if not index else "the file does not tell the times of its frames: a constant rate is assumed"
+        self.turn = turn
+        self.size = (height, width) if turn in (90, 270) else (width, height)
+        self.kind = "uint8"
+
+    def _open(self):
+        cv2 = self.cv2
+        self.film = cv2.VideoCapture(self.path, cv2.CAP_FFMPEG)
+        if not self.film.isOpened():
+            self.film = cv2.VideoCapture(self.path)
+        if not self.film.isOpened():
+            raise ValueError("%s cannot be read as a video: OpenCV %s does not know its format, or the file is damaged" % (self.path, cv2.__version__))
+        if hasattr(cv2, "CAP_PROP_ORIENTATION_AUTO"):
+            self.film.set(cv2.CAP_PROP_ORIENTATION_AUTO, 0)      # turned here, in the same way for every version
+        self.at, self.last = -1, None
+
+    def _grab(self):
+        """One picture further; ``self.at`` is then the number that the time of this picture has."""
+        if not self.film.grab():
+            return False
+        now = self.film.get(self.cv2.CAP_PROP_POS_MSEC) / 1000.0
+        self.last = None
+        if not self.exact:
+            self.at += 1
+            return True
+        if self.start is None:
+            self.start = now if self.at == -1 else 0.0
+        self.at = self._number(now - self.start)
+        return True
+
+    def _number(self, time):
+        i = int(np.searchsorted(self.times, time))
+        if i > 0 and (i == self.count or time - self.times[i - 1] < self.times[i] - time):
+            i -= 1
+        return i
+
+    def _forward(self, n, cancelled):
+        first, start = self.at, time.perf_counter()
+        while self.at < n:
+            if cancelled():
+                raise Cancelled
+            before = self.at
+            if not self._grab():
+                raise ValueError("frame %d cannot be decoded: the file ends or is damaged after frame %d" % (n, before))
+            if self.at < before:                                 # a time that runs backwards: count instead
+                self.at = before + 1
+        self.passed = (n - first, time.perf_counter() - start)
+
+    def _near(self, n):
+        """Is it quicker to go on from here than to jump? A jump begins at the key frame before frame n - 16 (OpenCV wants that)."""
+        if self.at > n:
+            return False
+        if self.keys is None or not len(self.keys):
+            return n - self.at < 100
+        place = int(np.searchsorted(self.keys, max(0, n - 16), side="right")) - 1
+        return self.at >= (self.keys[place] if place >= 0 else 0)
+
+    def read(self, n, cancelled=_never):
+        self.check(n)
+        if self.start is None:
+            self._grab() or self._broken()
+        if not self._near(n):
+            self._jump(n, cancelled)
+        self._forward(n, cancelled)
+        if self.at != n:                                         # two frames with one time, or a jump that went wrong
+            self._open()
+            self._forward(n, cancelled)
+            if self.at != n:
+                raise ValueError("frame %d is missing in the file: the next one is frame %d" % (n, self.at))
+        if self.last is None:
+            good, picture = self.film.retrieve()
+            if not good or picture is None:
+                raise ValueError("frame %d cannot be decoded" % n)
+            cv2 = self.cv2
+            picture = cv2.cvtColor(picture, cv2.COLOR_BGR2RGB if picture.ndim == 3 and picture.shape[2] == 3 else cv2.COLOR_GRAY2RGB)
+            how = {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}.get(self.turn)
+            self.last = picture if how is None else cv2.rotate(picture, how)
+        return self.last
+
+    def _broken(self):
+        raise ValueError("%s holds no picture that can be decoded" % self.path)
+
+    def _jump(self, n, cancelled):
+        for margin in (0, 2, 12, 60, 250):
+            if cancelled():
+                raise Cancelled
+            goal = max(0, n - margin)
+            if goal == 0:
+                break
+            if self.film.set(self.cv2.CAP_PROP_POS_MSEC, (self.start + self.times[goal]) * 1000.0) and self._grab() and self.at <= n:
+                return
+        self._open()                                             # from the beginning: slow, but always right
+        self._forward(0, cancelled)
+
+    def close(self):
+        self.film.release()
+
+
+class FfmpegReader(Reader):
+    """Video files through the ffmpeg program of imageio (or one on the PATH): one process that writes pictures into a pipe."""
+
+    name = "ffmpeg"
+
+    def __init__(self, path, index=True, cancelled=_never):
+        self.path, self.program, self.pipe, self.at, self.last = path, ffmpeg_program(), None, -1, None
+        head = self._run("-i", path, "-map", "0:v:0", "-frames:v", "1", "-f", "image2pipe", "-c:v", "ppm", "-")
+        size = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", head)    # upright: ffmpeg turns the pictures by itself
+        if not size:
+            raise ValueError("%s cannot be read as a video: ffmpeg does not know its format, or the file is damaged" % path)
+        self.size, self.kind = (int(size[1]), int(size[2])), "uint8"
+        found = mp4_index(path) if path.lower().endswith(BOXED) else None
+        lead = self._packets(path, "-frames:v", "1")
+        self.lead = lead[0][0] if lead else 0.0                  # the sound may begin before the picture
+        if found is None and index:
+            lines = self._packets(path)
+            found = _from_stamps([t for t, _k in lines], [k for _t, k in lines]) if lines else None
+        self.exact = found is not None
+        if found:
+            self._timing(found["times"], found["duration"])
+            self.keys = found["keys"]
+        else:
+            self._constant(1, None)
+            self.note = "the file does not tell the times of its frames: only the first one is shown" if index else ""
+
+    def _run(self, *words):
+        return subprocess.run([self.program, "-v", "error", "-nostdin", *words], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, **_quiet()).stdout
+
+    def _packets(self, path, *more):
+        text = self._run("-i", path, "-map", "0:v:0", "-c", "copy", *more, "-f", "framecrc", "-").decode("ascii", "replace")
+        base = re.search(r"#tb 0: (\d+)/(\d+)", text)
+        unit = int(base[1]) / int(base[2]) if base else 1.0
+        lines = [line.split(",") for line in text.splitlines() if line and line[0] != "#"]
+        return [(int(p[2]) * unit, not any("F=" in q for q in p[6:])) for p in lines if len(p) >= 6]
+
+    def read(self, n, cancelled=_never):
+        self.check(n)
+        if self.last is not None and self.at == n:
+            return self.last
+        width, height = self.size
+        if self.pipe is None or not self.at < n <= self.at + 40:
+            self.close()
+            before = self.times[n] - self.times[n - 1] if n else 0.0
+            jump = ["-ss", "%.6f" % (self.lead + self.times[n] - before / 2)] if n else []
+            self.pipe = subprocess.Popen([self.program, "-v", "error", "-nostdin", *jump, "-i", self.path, "-map", "0:v:0", "-fps_mode", "passthrough",
+                                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                         stderr=subprocess.DEVNULL, bufsize=0, **_quiet())
+            self.at = n - 1
+        first, start = self.at, time.perf_counter()
+        while self.at < n:
+            if cancelled():
+                raise Cancelled
+            picture = np.empty(width * height * 3, np.uint8)
+            space, got = memoryview(picture), 0
+            while got < len(space):
+                more = self.pipe.stdout.readinto(space[got:])
+                if not more:
+                    raise ValueError("frame %d cannot be decoded: the file ends or is damaged after frame %d" % (n, self.at))
+                got += more
+            self.at += 1
+        self.passed = (n - first, time.perf_counter() - start)
+        self.last = picture.reshape(height, width, 3)
+        return self.last
+
+    def close(self):
+        if self.pipe is not None:
+            self.pipe.kill()
+            self.pipe.stdout.close()
+            self.pipe.wait()
+            self.pipe = None
+        self.at, self.last = -1, None
+
+
+def _quiet():
+    return {"creationflags": 0x08000000} if os.name == "nt" else {}  # no black console window
+
+
+def _pillow_array(im):
+    """The numbers of a Pillow picture: 8 bit grey, RGB or RGBA; 16 bit and float stay as they are."""
+    if im.mode in ("P", "PA", "LA", "La"):
+        im = im.convert("RGBA" if "transparency" in im.info or im.mode != "P" else "RGB")
+    elif im.mode not in ("1", "L", "RGB", "RGBA", "F", "I") and not im.mode.startswith("I;16"):
+        im = im.convert("RGB")
+    array = np.array(im)
+    return array.astype(np.uint16, copy=False) if im.mode.startswith("I;16") else array
+
+
+class PillowReader(Reader):
+    """Animated GIF, WebP and PNG, and TIFF with several pages."""
+
+    name = "Pillow"
+
+    def __init__(self, path, rate=None, index=True, cancelled=_never):
+        from PIL import Image
+        Image.MAX_IMAGE_PIXELS = None
+        self.im, self.path = Image.open(path), path
+        self.size = self.im.size
+        count = getattr(self.im, "n_frames", 1)
+        first = self.read(0)
+        self.kind = str(first.dtype)
+        times = None
+        if index and not rate and not path.lower().endswith((".tif", ".tiff")):
+            lengths = []
+            for n in range(count):
+                if cancelled():
+                    raise Cancelled
+                self.im.seek(n)
+                self.im.load()                                   # WebP tells the length only then
+                lengths.append(float(self.im.info.get("duration") or 100.0) / 1000.0)
+            ends = np.cumsum(lengths)
+            times = np.concatenate(([0.0], ends[:-1]))
+        if times is None:
+            self._constant(count, rate)
+        else:
+            self._timing(times, ends[-1])
+
+    def read(self, n, cancelled=_never):
+        if self.count:
+            self.check(n)
+        try:
+            if n < self.im.tell() and self.im.format == "PNG":   # Pillow loses count of the parts when it goes back in an animated PNG
+                from PIL import Image
+                self.im.close()
+                self.im = Image.open(self.path)
+            self.im.seek(n)
+            return _pillow_array(self.im)
+        except (EOFError, OSError, SyntaxError) as exc:
+            raise ValueError("frame %d of %s cannot be read: %s" % (n, self.path, exc)) from None
+
+    def close(self):
+        self.im.close()
+
+
+class FilesReader(Reader):
+    """One picture file per frame."""
+
+    name = "files"
+
+    def __init__(self, paths, rate=None):
+        self.paths = list(paths)
+        self._constant(len(self.paths), rate)
+        first = self._load(0)
+        self.size, self.kind = (first.shape[1], first.shape[0]), str(first.dtype)
+
+    def _load(self, n):
+        path = self.paths[n]
+        try:
+            if path.lower().endswith(".npy"):
+                return frame_shape(np.load(path, allow_pickle=False), "frame %d (%s)" % (n, path))
+            from PIL import Image, ImageOps
+            Image.MAX_IMAGE_PIXELS = None
+            with Image.open(path) as im:
+                return _pillow_array(ImageOps.exif_transpose(im))
+        except (OSError, ValueError, SyntaxError) as exc:
+            raise ValueError("frame %d cannot be read: %s" % (n, exc)) from None
+
+    def read(self, n, cancelled=_never):
+        self.check(n)
+        array = self._load(n)
+        if (array.shape[1], array.shape[0]) != self.size:
+            raise ValueError("frame %d has %d x %d pixels, the first one %d x %d" % (n, array.shape[1], array.shape[0], *self.size))
+        return array
+
+
+class ArrayReader(Reader):
+    """A stack of numbers (time, height, width) or (time, height, width, channels), in memory or mapped from an .npy file."""
+
+    name = "array"
+
+    def __init__(self, array, rate=None, times=None):
+        self.array = stack_shape(array)
+        if times is None:
+            self._constant(len(self.array), rate)
+        else:
+            times = np.asarray(times, np.float64)
+            if times.shape != (len(self.array),) or not np.isfinite(times).all() or (np.diff(times) <= 0).any():
+                raise ValueError("times needs %d rising numbers in seconds, one for each frame" % len(self.array))
+            self._timing(times - times[0], times[-1] - times[0] + (np.median(np.diff(times)) if len(times) > 1 else 1 / STILL_RATE))
+        self.size, self.kind = (self.array.shape[2], self.array.shape[1]), str(self.array.dtype)
+
+    def read(self, n, cancelled=_never):
+        self.check(n)
+        return np.asarray(self.array[n])
+
+
+class NpyReader(ArrayReader):
+    """The stack in an .npy file. The file is open only while one frame is read: a file that stays mapped could not be written anew on Windows."""
+
+    def __init__(self, path, rate=None, times=None):
+        self.path = path
+        super().__init__(np.load(path, mmap_mode="r", allow_pickle=False), rate, times)
+        self.shape, self.array = self.array.shape, None
+
+    def read(self, n, cancelled=_never):
+        self.check(n)
+        stack = stack_shape(np.load(self.path, mmap_mode="r", allow_pickle=False))
+        if stack.shape != self.shape:
+            raise ValueError("%s has changed: %s, not %s" % (self.path, "x".join(map(str, stack.shape)), "x".join(map(str, self.shape))))
+        return np.array(stack[n])
+
+
+def frame_shape(array, what):
+    if array.dtype.kind not in "buif":
+        raise ValueError("%s holds %s, and numbers are needed" % (what, array.dtype))
+    if array.ndim == 3 and array.shape[2] == 1:
+        array = array[:, :, 0]
+    if array.size == 0 or array.ndim != 2 and not (array.ndim == 3 and array.shape[2] in (3, 4)):
+        raise ValueError("%s has the shape %s; expected (height, width) or (height, width, 3)" % (what, "x".join(map(str, array.shape))))
+    return array
+
+
+def stack_shape(array):
+    """Check a stack: errors say what was expected."""
+    shape = "x".join(map(str, array.shape)) or "one number"
+    if array.dtype.kind not in "buif":
+        raise ValueError("an array of %s is no sequence of pictures: numbers or bool are needed" % array.dtype)
+    if array.size == 0:
+        raise ValueError("the array is empty (%s): there is no frame to show" % shape)
+    if array.ndim not in (3, 4) or array.ndim == 4 and array.shape[3] not in (1, 3, 4):
+        raise ValueError("an array of %s is no sequence of pictures: expected (time, height, width) or (time, height, width, channels) with 1, 3 or 4 "
+                         "channels" % shape)
+    return array[..., 0] if array.ndim == 4 and array.shape[3] == 1 else array
+
+
+# --------------------------------------------------------------------------- #
+# which reader
+# --------------------------------------------------------------------------- #
+def _natural(name):
+    return [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", name)]
+
+
+def files_of(value):
+    """The picture files meant by a folder, a pattern (``shots/*.png``, ``shot_%04d.png``) or a list, in the order of their numbers."""
+    if isinstance(value, (list, tuple)):
+        paths = [os.path.abspath(os.path.expanduser(os.fspath(v))) for v in value]
+        gone = [p for p in paths if not os.path.isfile(p)]
+        if gone:
+            raise FileNotFoundError("no file %s (%d of %d files are missing)" % (gone[0], len(gone), len(paths)))
+        return paths
+    path = os.path.abspath(os.path.expanduser(os.fspath(value)))
+    if os.path.isdir(path):
+        found = [os.path.join(path, n) for n in os.listdir(path) if n.lower().endswith(STILL)]
+        what = "the folder %s holds no pictures (%s)" % (path, ", ".join(STILL))
+    else:
+        found, what = glob.glob(re.sub(r"%0?\d*d", "[0-9]*", path)), "no file fits %s" % path
+        found = [f for f in found if f.lower().endswith(STILL)]
+    if not found:
+        raise FileNotFoundError(what)
+    return sorted(found, key=lambda p: _natural(os.path.basename(p)))
+
+
+def is_pattern(path):
+    return not os.path.exists(path) and bool(re.search(r"[*?]|%0?\d*d", os.path.basename(path)))
+
+
+def open_source(source, index=True, cancelled=_never):
+    """The reader for ``{"sort": "video" | "moving" | "files" | "npy", "path" or "paths", "rate"}``. *index* false: only what the first
+    picture needs (quick); true: exact times of all frames."""
+    sort, rate = source["sort"], source.get("rate")
+    if sort == "files":
+        return FilesReader(source["paths"], rate)
+    if sort == "npy":
+        return NpyReader(source["path"], rate, source.get("times"))
+    if sort == "moving":
+        return PillowReader(source["path"], rate, index, cancelled)
+    name, why = missing()
+    if name is None:
+        raise ValueError(why)
+    return (CvReader if name == "opencv" else FfmpegReader)(source["path"], index, cancelled)
+
+
+# --------------------------------------------------------------------------- #
+# numbers of a frame
+# --------------------------------------------------------------------------- #
+def resized(array, size):
+    """*array* made smaller to *size* (width, height), every pixel being the mean of those it stands for."""
+    height, width = array.shape[:2]
+    wide, high = max(1, int(size[0])), max(1, int(size[1]))
+    if wide >= width and high >= height:
+        return array
+    cv2 = _cv2() if "cv2" in sys.modules or os.environ.get("FULLSEYE_VIDEO_CHILD") else None
+    if array.dtype == bool:
+        array = array.astype(np.uint8) * 255
+    if cv2 is not None and array.dtype in (np.uint8, np.uint16, np.float32, np.float64):
+        part = min(width / wide, height / high)
+        if part >= 2 and part - int(part) > 0.01:      # whole steps are many times quicker; the small rest is interpolated
+            array = cv2.resize(array, (max(wide, width // int(part)), max(high, height // int(part))), interpolation=cv2.INTER_AREA)
+            return cv2.resize(array, (wide, high), interpolation=cv2.INTER_LINEAR)
+        return cv2.resize(array, (wide, high), interpolation=cv2.INTER_AREA)
+    if array.dtype == np.uint8:
+        from PIL import Image
+        return np.asarray(Image.fromarray(array).resize((wide, high), Image.Resampling.BOX, reducing_gap=1.01))
+    rows, columns = np.arange(high) * height // high, np.arange(wide) * width // wide
+    rest = np.add.reduceat(np.add.reduceat(array.astype(np.float64), rows, 0), columns, 1)
+    area = np.diff(np.append(rows, height))[:, None] * np.diff(np.append(columns, width))[None, :]
+    return rest / (area[..., None] if array.ndim == 3 else area)
+
+
+def value_range(array):
+    """``(low, high)`` for black and white: 8 bit and 0..1 as they are, everything else from the smallest to the largest number."""
+    if array.dtype == bool:
+        return 0.0, 1.0
+    if array.dtype == np.uint8:
+        return 0.0, 255.0
+    colour = array[..., :3] if array.ndim == 3 and array.shape[2] == 4 else array
+    low, high = float(colour.min()), float(colour.max())
+    if not (math.isfinite(low) and math.isfinite(high)):         # NaN or infinite numbers: look only at the others
+        good = colour[np.isfinite(colour)]
+        if good.size == 0:
+            return 0.0, 1.0
+        low, high = float(good.min()), float(good.max())
+    if array.dtype.kind == "f" and low >= -1e-6 and high <= 1 + 1e-6:
+        return 0.0, 1.0
+    room = max(1.0, abs(low) * 1e-3)                             # one number everywhere is grey, also when it is a huge one
+    return (low, high) if high > low else (low - room, high + room)
+
+
+def eight_bit(array, low, high):
+    """What is drawn: uint8, grey or RGB. NaN and infinite numbers are black; transparent parts lie on light grey."""
+    if array.dtype == bool:
+        array, low, high = array.astype(np.uint8), 0.0, 1.0
+    if array.ndim == 3 and array.shape[2] == 4:
+        colour, full = array[..., :3], 255.0 if array.dtype == np.uint8 else max(1.0, high)
+        part = np.clip(array[..., 3:].astype(np.float32) / full, 0, 1)
+        return (eight_bit(colour, low, high) * part + 208 * (1 - part)).astype(np.uint8)
+    if array.dtype == np.uint8 and (low, high) == (0.0, 255.0):
+        return array
+    values = array.astype(np.float64 if array.dtype.itemsize > 4 or abs(high) > 1e30 or abs(low) > 1e30 else np.float32)
+    half = 0.5 if abs(high) > 1e300 or abs(low) > 1e300 else 1.0  # the difference itself would be infinite
+    with np.errstate(all="ignore"):
+        values = (values * half - low * half) * (255.0 / ((high * half - low * half) or 1.0))
+        values = np.where(np.isfinite(values), values, 0.0)
+    return np.clip(np.rint(values), 0, 255).astype(np.uint8)
+
+
+def grey(array):
+    """Grey as the reader of files makes it (the same rounding for 8 bit)."""
+    if array.ndim == 2:
+        return array
+    colour = array[..., :3]
+    if array.dtype in (np.uint8, np.uint16):
+        cv2 = _cv2()
+        if cv2 is not None:
+            return cv2.cvtColor(np.ascontiguousarray(colour), cv2.COLOR_RGB2GRAY)
+        if array.dtype == np.uint8:
+            from PIL import Image
+            return np.asarray(Image.fromarray(np.ascontiguousarray(colour)).convert("L"))
+    return colour @ np.array([0.299, 0.587, 0.114])
+
+
+def mean_grey(array):
+    cv2 = _cv2()
+    if array.dtype == np.uint8 and cv2 is not None:
+        parts = cv2.mean(array)[:3]
+    elif array.ndim == 3:
+        parts = [float(array[..., c].mean(dtype=np.float64)) for c in range(3)]
+    else:
+        good = array[np.isfinite(array)] if array.dtype.kind == "f" else array
+        return float(good.mean(dtype=np.float64)) if good.size else math.nan
+    return float(parts[0] if array.ndim == 2 else 0.299 * parts[0] + 0.587 * parts[1] + 0.114 * parts[2])
+
+
+def difference(array, before):
+    """Mean absolute difference to the frame before, over all pixels and channels."""
+    if before is None or before.shape != array.shape:
+        return math.nan
+    cv2 = _cv2()
+    if array.dtype == np.uint8 and cv2 is not None:
+        parts = cv2.mean(cv2.absdiff(array, before))
+        return float(np.mean(parts[:array.shape[2] if array.ndim == 3 else 1]))
+    if array.dtype.kind in "ub":
+        return float(np.abs(array.astype(np.int64) - before.astype(np.int64)).mean())
+    return float(np.abs(array.astype(np.float64) - before.astype(np.float64)).mean())
+
+
+def objects(array, low, high):
+    """Number of connected parts (8 neighbours) that are brighter than the middle between black and white."""
+    mask = np.ascontiguousarray(grey(array) > (low + high) / 2).astype(np.uint8)
+    cv2 = _cv2()
+    if cv2 is not None:
+        return float(cv2.connectedComponents(mask, connectivity=8)[0] - 1)
+    from scipy import ndimage
+    return float(ndimage.label(mask, np.ones((3, 3)))[1])

@@ -28,7 +28,7 @@ def _show_command() -> None:
     import sys
 
     words = list(getattr(sys, "orig_argv", None) or [])
-    if sys.argv[:1] != ["-m"] or sys.argv[1:2] not in (["show"], ["view"], ["windows"]) or "-m" not in words:
+    if sys.argv[:1] != ["-m"] or sys.argv[1:2] not in (["show"], ["view"], ["windows"], ["chart"]) or "-m" not in words:
         return
     if words[words.index("-m") + 1:] != ["fullseye"] + sys.argv[1:]:
         return                                             # a script of its own that only has these words as arguments
@@ -1580,6 +1580,13 @@ __all__ += [
 from fullseye_view import show, show_image, windows  # noqa: E402
 
 __all__ += ["show", "show_image", "windows"]
+
+# What a window can take beside arrays and files: one type for every drawing (diagrams, charts, light paths, colour bars; docs/DRAWING_FORMAT.md),
+# and the clock of live processing (show(cycles) opens the times, show(img, timing=cycles) puts them below the picture).
+from fullseye_diagram_format import Drawing, as_drawing  # noqa: E402
+from fullseye_time import Cycles  # noqa: E402
+
+__all__ += ["Cycles", "Drawing", "as_drawing"]
 
 # 名前の当て推量への案内(外部 AI レビュー N223): `fullseye.Engine` / `fullseye.Graph` / `fullseye.op_info` は
 #   存在したことがない(公開名は FullseyeEngine / FullseyeGraph、op の情報は op_assist / op_find)。

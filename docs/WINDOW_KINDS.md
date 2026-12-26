@@ -1,0 +1,68 @@
+# The kinds of windows, and how to add one
+
+`fullseye.show(value)`, `fullseye show FILE` and the MCP tool `fullseye_show` open the same windows. One program holds them all
+(`fullseye_view_service`). What is inside a window is its **kind**. The table `KINDS` in `fullseye_view_kinds.py` is the one place where a kind is added.
+
+| Kind | Opens by itself for | Named with | Example |
+|---|---|---|---|
+| picture | arrays, picture files | `picture` | `fullseye show height.tif --lut turbo --range 0,2.5` |
+| text, table, number, graph | `.md` `.txt`, `.csv`, a single number | the same words | `fullseye show grains.csv --limits area=200:800` |
+| 3d | `.ply` `.stl` `.obj` ... | `points` `mesh` `height` `depth` `volume` | `fullseye show height.npy --kind height --lut turbo` |
+| diagram | a `Drawing` ([format](DRAWING_FORMAT.md)) | `diagram` | `fullseye show flow.json` |
+| lens | `.zmx`, `.lens.json` | `lens` | `fullseye show triplet.zmx` |
+| video | film files, animated GIF, arrays (time, height, width, 3) | `video` | `fullseye show line.mp4 --set op=gaussian --set curve=mean` |
+| timing | `fullseye.Cycles`, `.timing.json` | `timing` | `fullseye show live.timing.json --set limit=20ms --set rule=every` |
+| chart | never by itself | `histogram` `profile` `joint` `scatter` | `fullseye show coins.png --kind histogram` |
+| features | never by itself | `features` | `fullseye show mask.png --kind features` |
+
+## What is the same for all kinds
+
+- **Window**: name, place, tile, pin, always in front, list, title, zoom, copy, save, close. No kind does any of this itself.
+- **Options**: `show(value, lut="turbo")`, `show(value, options={"lut": "turbo"})` and `--set lut=turbo` are the same. An option that the kind does not
+  have is refused with a sentence that names the kind it belongs to.
+- **Commands**: what the mouse can do in a window can also be said: `fullseye windows do NAME WORDS`, `fullseye.windows("do", NAME, what="...")`,
+  `fullseye_windows(action="do", window=NAME, what="...")`. `what="help"` lists the words. A command never reads or writes a file; the action
+  `save` does, because only there the MCP server checks the folder.
+- **Drawings**: diagrams, charts, light paths and the colour bar all become one type, `fullseye.Drawing`.
+
+## Regions that overlap
+
+`fullseye.show([mask1, mask2, ...], kind="features")` takes masks or contours (N x 2, row and column) that may lie on top of each other; their numbers are
+their places in the list, from 1. A click means the smallest region at that place, the next click there the next larger one; with the same area the smaller number is
+first. The status line says which one it is, for example "Region 7 (1 of 3 here)". `windows()` gives `marked`: `labels` (selected), `by` (person or program)
+and `clicked` with all regions at that point. The commands `select 3,7`, `select + 9` and `only selected` do the same by words. `frame` is the last rectangle in pixels of the picture, `frame_rule` says inside or touch. After the person
+has selected something, `select` needs `anyway` at its end: ask first.
+
+A picture window is linked with the table when it shows the same file (`image=`), or when it is named with `source="window:NAME"`, and
+only while its picture has the size of the regions.
+
+## Add a kind
+
+A kind is two modules. The first needs no Qt and makes a message out of the value; the second draws it.
+
+```python
+# fullseye_view_swatch.py
+import numpy as np
+
+OPTIONS = ("colour",)
+
+
+def pack(value, kind=None, sort=None, labels=False, append=False, title="", colour="#ff8800"):
+    if kind != "swatch":                 # None = "not mine": the next kind is asked
+        return None
+    return {"kind": "swatch", "label": "", "meta": {"colour": colour}, "arrays": [np.zeros(1)]}
+```
+
+```python
+# in fullseye_view_kinds.KINDS, before "picture"
+"swatch": Kind("fullseye_view_swatch", "fullseye_view_swatch_pane", asked=False),
+```
+
+The second module has `pane_class(QtWidgets, QtGui, QtCore)`. It returns a widget class with the attributes `kind` and `COPIES`, the signals `painted(int)`,
+`status(str)`, `said(str)`, `view_changed()` and the methods `set_content`, `describe`, `view`, `set_view`, `tool_actions`, `menu_actions`, `data`,
+`marked`, `copy`, `save`, `release`. `PANE` in `fullseye_view_service.py` says what each of them does. Optional: `command(text)` with `COMMANDS` for
+the action `do`, `wish()` for the size of a new window, `follow(pane)` for a link with another window.
+
+- `asked=False` means: chosen only when it is named, or by an option that no other kind has.
+- Add the modules to `py-modules` in `pyproject.toml`.
+- `tests/test_view_kinds_2026_12_27.py` runs its rules on every entry of the table, also on a new one.

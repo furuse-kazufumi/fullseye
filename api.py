@@ -3674,10 +3674,11 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
         course = _course(show)
         out = apply(image, name, a, b, coerce, device, on_error, template, fast, allow_nonfinite, execution_context, audit_sink,
                     channel_mode=channel_mode)
-        several = isinstance(image, (list, tuple)) and find_op(name) is None
+        op = find_op(name)
+        several = isinstance(image, (list, tuple)) and op is None
         for i, x in enumerate(image if several else [image], 1):
-            course.add(_unwrap_image(x), "input %d" % i if several else "input")
-        course.add(out, _stage_label(name, a, b))
+            course.add(_unwrap_image(x), "input %d" % i if several else "input", sort=getattr(op, "in_sort", None))
+        course.add(out, _stage_label(name, a, b), sort=getattr(op, "out_sort", None))
         course.done()
         return out
     if _validation_enabled(execution_context):
@@ -4470,10 +4471,10 @@ def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast
 
     v = image
     if course is not None:
-        course.add(image, "input")
-    for stage, v in zip(full, _pipeline_steps(image, full, ops_, coerce, policy, _fast_on(fast), course=course)):
+        course.add(image, "input", sort=getattr(ops_[0], "in_sort", None) if ops_ else None)
+    for stage, op, v in zip(full, ops_, _pipeline_steps(image, full, ops_, coerce, policy, _fast_on(fast), course=course)):
         if course is not None and stage[0] != _SHOW:
-            course.add(v, _stage_label(*stage))
+            course.add(v, _stage_label(*stage), sort=getattr(op, "out_sort", None))
     if course is not None:
         course.done()
     return v

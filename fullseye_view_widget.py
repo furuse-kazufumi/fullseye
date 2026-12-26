@@ -17,6 +17,8 @@ from pathlib import Path
 
 import numpy as np
 
+import fullseye_time_widget
+import fullseye_view_colours
 import studio_theme
 
 # --------------------------------------------------------------------------- #
@@ -38,6 +40,7 @@ _WORDS = {
     "Pin: it stays here until you close it": (
         "ピン留め: 自分で閉じるまでここに残ります", "固定: 在您关闭之前一直留在这里", "釘選: 在您關閉之前一直留在這裡", "고정: 직접 닫을 때까지 여기에 남음",
         "Anheften: bleibt hier, bis Sie es schließen", "पिन: जब तक आप बंद न करें, यहीं रहेगी"),
+    "More tools": ("ほかの道具", "更多工具", "更多工具", "도구 더 보기", "Weitere Werkzeuge", "और औज़ार"),
     "Always in front": ("いつも手前に表示", "始终置顶", "永遠在最上層", "항상 위에", "Immer im Vordergrund", "हमेशा सबसे आगे"),
     "mark: %s. The AI knows it as \"here\" (Esc removes it)": (
         "印: %s。AI には「ここ」で伝わります(Esc で消す)", "标记: %s。对 AI 说“这里”即指此处(Esc 清除)", "標記: %s。對 AI 說「這裡」即指此處(Esc 清除)",
@@ -126,7 +129,8 @@ def tr_note(note):
 # icons (the drawings of Studio on their 20 x 20 grid)
 # --------------------------------------------------------------------------- #
 def icon(QtGui, QtCore, name, colour=None, px=40):
-    """A line icon in the style of Studio: fit, actual, zin, zout, save, copy, pin, pin_off, front, front_off, left, right."""
+    """A line icon in the style of Studio: fit, actual, zin, zout, save, copy, pin, pin_off, front, front_off, left, right;
+    for regions move, pick, frame (each with _on: filled), whole, touch, clear."""
     pm = QtGui.QPixmap(px * 2, px * 2)
     pm.setDevicePixelRatio(2)
     pm.fill(QtCore.Qt.GlobalColor.transparent)
@@ -189,6 +193,35 @@ def icon(QtGui, QtCore, name, colour=None, px=40):
             for c in ((10, 7, 10, 16.5), (10, 7, 5.5, 11.5), (10, 7, 14.5, 11.5)):
                 line(*c)
         p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    elif name in ("move", "move_on"):                            # four arrows
+        p.setBrush(ink if name == "move_on" else QtCore.Qt.BrushStyle.NoBrush)
+        for turn in range(4):
+            p.save()
+            p.translate(10 * s, 10 * s)
+            p.rotate(90 * turn)
+            line(0, 0, 0, -4)
+            p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((0, -7.5), (2.4, -4.6), (-2.4, -4.6))])
+            p.restore()
+        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    elif name in ("pick", "pick_on"):                            # the arrow of the mouse
+        p.setBrush(ink if name == "pick_on" else QtCore.Qt.BrushStyle.NoBrush)
+        p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((5, 3), (5, 15), (8.2, 12.2), (10.6, 17), (12.8, 16), (10.5, 11.3), (14.8, 11))])
+        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    elif name in ("frame", "frame_on"):                          # a broad dashed rectangle; on: filled
+        if name == "frame_on":
+            p.fillRect(QtCore.QRectF(5 * s, 7 * s, 10 * s, 6 * s), ink)
+        for a in (2.5, 8.5, 14.5):
+            for y in (4.5, 15.5):
+                line(a, y, a + 3, y)
+        for x in (2.5, 17.5):
+            line(x, 8.5, x, 11.5)
+    elif name in ("whole", "touch"):                             # a rectangle with a disc inside, or a disc over its edge
+        rect(3, 5, 10 if name == "touch" else 14, 10, 0.6)
+        ring(*((7.2, 7.2, 5.6, 5.6) if name == "whole" else (9.5, 6.5, 7, 7)), True)
+    elif name == "clear":                                        # a cross in a ring
+        ring(3.5, 3.5, 13, 13)
+        line(7.5, 7.5, 12.5, 12.5)
+        line(12.5, 7.5, 7.5, 12.5)
     elif name == "left":
         line(12.5, 5, 7, 10)
         line(7, 10, 12.5, 15)
@@ -216,6 +249,9 @@ def _label_colours(count=1024):
 
 def eight_bit(array, meta):
     """(H, W) or (H, W, 3 or 4) uint8 as shown, from the numbers and ``low`` / ``high`` of the item."""
+    if meta.get("colours") and array.ndim == 2:
+        from fullseye_view_colours import coloured
+        return coloured(array, meta["colours"])
     if meta.get("labels") and array.ndim == 2:
         table = _label_colours()
         numbers = array.astype(np.int64)
@@ -636,14 +672,22 @@ def pane_class(QtWidgets, QtGui, QtCore):
         status = QtCore.Signal(str)
         view_changed = QtCore.Signal()
         said = QtCore.Signal(str)
+        recoloured = QtCore.Signal()
 
         def __init__(self, parent=None):
             super().__init__(parent)
             self.canvas = RasterCanvas(self)
             self.serial = 0
-            layout = QtWidgets.QVBoxLayout(self)
+            layout = QtWidgets.QHBoxLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
-            layout.addWidget(self.canvas)
+            layout.setSpacing(0)
+            layout.addWidget(self.canvas, 1)
+            self.strip = fullseye_view_colours.strip_class(QtWidgets, QtGui, QtCore)(self)       # the colour bar: beside the picture, never over it
+            self.strip.changed.connect(lambda more: self._recolour(**more))
+            layout.addWidget(self.strip)
+            self.chosen = None                                   # false colours that somebody has set in this window: they stay for the next picture
+            self._later = QtCore.QTimer(self, singleShot=True, interval=15)
+            self._later.timeout.connect(self._redraw)
             self.setFocusProxy(self.canvas)
             self.canvas.drawn.connect(lambda: self.painted.emit(self.serial))
             self.canvas.view_changed.connect(self._view_changed)
@@ -656,7 +700,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 "save": self._action("Save image…", "Save image…", "save", self.save_dialog, "Ctrl+S"),
                 "copy_visible": self._action("Copy what is visible", "Copy what is visible", None, lambda: self._copy_and_say("visible")),
                 "copy_value": self._action("Copy position and value", "Copy position and value", None, lambda: self._copy_and_say("value")),
+                "rate": fullseye_time_widget.rate_action(self, QtGui),
+                "colours": self._action("False colours", "False colours", None, lambda: None),
+                "save_shown": self._action("Save as shown…", "Save as shown…", None, lambda: self.save_dialog(shown=True)),
             }
+            for name, words in (("colours", "False colours"), ("save_shown", "Save as shown…")):
+                self.actions_by_name[name].setText(fullseye_view_colours.tr(words))
+            self.colour_menu = QtWidgets.QMenu(self)
+            self.colour_menu.aboutToShow.connect(self._fill_colours)
+            self.actions_by_name["colours"].setMenu(self.colour_menu)
             self.file_name = "picture.png"
 
         def _action(self, text, tip, picture, run, *keys):
@@ -673,8 +725,60 @@ def pane_class(QtWidgets, QtGui, QtCore):
         # -- what every pane offers ----------------------------------------------------- #
         def set_content(self, item, serial, keep=True):
             self.serial = serial
+            if self.chosen and not item["meta"].get("colours") and not item["meta"].get("labels") and item["arrays"][0].ndim == 2:
+                item = dict(item, meta=dict(item["meta"], colours=self.chosen))
             self.canvas.set_picture(Picture(item), keep)
+            self.strip.set(item["arrays"][0], item["meta"].get("colours"))
             self._view_changed()
+
+        # -- false colours --------------------------------------------------------------- #
+        COMMANDS = fullseye_view_colours.COMMANDS
+
+        def command(self, text):
+            """The colours, as text (``lut turbo; range 0,2.5``)."""
+            picture = self.canvas.picture
+            if picture is None:
+                raise ValueError("the window is empty")
+            how = fullseye_view_colours.command(text, picture.array, picture.meta.get("colours"))
+            if how != picture.meta.get("colours"):
+                self._use(how)
+                self._redraw()
+            return fullseye_view_colours.sentence(how)
+
+        def _use(self, how):
+            picture = self.canvas.picture
+            self.chosen = how
+            picture.meta = dict(picture.meta, colours=how)
+            picture.item = dict(picture.item, meta=picture.meta)
+            self.strip.set(picture.array, how)
+            self.recoloured.emit()
+
+        def title_note(self):
+            picture = self.canvas.picture
+            how = picture.meta.get("colours") if picture is not None else None
+            return fullseye_view_colours.tr("colours assigned: %s") % how["lut"] if how else ""
+
+        def _recolour(self, **more):
+            """From the mouse: the bar follows at once, the picture as fast as it can be computed."""
+            picture = self.canvas.picture
+            if picture is None:
+                return
+            try:
+                self._use(fullseye_view_colours.settings(picture.array, old=picture.meta.get("colours"), **more))
+            except ValueError as exc:
+                self.said.emit(str(exc))
+                return
+            self._later.start()
+
+        def _redraw(self):
+            if self.canvas.picture is not None:
+                self.canvas.set_picture(Picture(self.canvas.picture.item), True)
+                self._view_changed()
+
+        def _fill_colours(self):
+            self.colour_menu.clear()
+            picture = self.canvas.picture
+            fullseye_view_colours.fill_menu(self.colour_menu, picture and picture.meta.get("colours"), self._recolour, QtGui, QtCore)
 
         def describe(self):
             picture = self.canvas.picture
@@ -683,6 +787,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             facts = {"size": [picture.width, picture.height], "type": picture.meta.get("type", str(picture.array.dtype))}
             if picture.meta.get("note"):
                 facts["note"] = picture.meta["note"]
+            if picture.meta.get("colours"):
+                facts["colours"] = fullseye_view_colours.sentence(picture.meta["colours"])
             return facts
 
         def view(self):
@@ -746,7 +852,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def menu_actions(self):
             a = self.actions_by_name
-            return [a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], None, a["copy"], a["copy_visible"], a["copy_value"], None, a["save"]]
+            picture = self.canvas.picture
+            false = [None, a["colours"]] if picture is not None and picture.array.ndim == 2 else []
+            shown = [a["save_shown"]] if picture is not None and picture.meta.get("colours") else []
+            return [a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], *false, None, a["copy"], a["copy_visible"], a["copy_value"],
+                    None, a["save"], *shown] + ([None, a["rate"]] if self.canvas.picture is not None and self.canvas.picture.meta.get("timing") else [])
 
         def data(self):
             return [self.canvas.picture.array] if self.canvas.picture is not None else []
@@ -772,7 +882,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if what in ("picture", "visible"):
                 image = picture.levels[0]
                 if what == "visible":
-                    image = self.canvas.viewport().grab().toImage()
+                    image = (self if picture.meta.get("colours") else self.canvas.viewport()).grab().toImage()
+                elif picture.meta.get("colours"):                # colours mean nothing without their bar
+                    image = qimage(QtGui, fullseye_view_colours.with_bar(picture.array, picture.meta["colours"]))
                 flat = image
                 if image.hasAlphaChannel():                      # programs that know no transparency get white, not black
                     flat = QtGui.QImage(image.size(), QtGui.QImage.Format.Format_RGB32)
@@ -813,19 +925,25 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return "x=%d y=%d value=%s" % (*point, picture.value(*point))
 
         def save(self, path):
-            """Write the picture: the numbers themselves where the format can hold them, else as shown."""
+            """Write the picture: the numbers themselves where the format can hold them, else as shown. False colours belong to the window and not to
+            the numbers: only a name such as ``height.shown.png`` writes them, together with their bar."""
             picture = self.canvas.picture
             if picture is None:
                 raise ValueError("the window is empty")
-            save_picture(picture.array, picture.meta, path)
+            colours = picture.meta.get("colours")
+            if colours and os.path.splitext(os.fspath(path))[0].lower().endswith(".shown"):
+                save_picture(fullseye_view_colours.with_bar(picture.array, colours), {"low": 0, "high": 255}, path)
+                return
+            save_picture(picture.array, {k: v for k, v in picture.meta.items() if k != "colours"}, path)
 
         def release(self):
             self.canvas.picture = None
 
         # -- for the window ------------------------------------------------------------- #
-        def save_dialog(self):
+        def save_dialog(self, shown=False):
             """Ask for a file name without blocking the viewer (no nested event loop)."""
-            dialog = QtWidgets.QFileDialog(self.window(), tr("Save image…").rstrip("…"), self.file_name,
+            dialog = QtWidgets.QFileDialog(self.window(), tr("Save image…").rstrip("…"),
+                                           ".shown".join(os.path.splitext(self.file_name)) if shown else self.file_name,
                                            "PNG (*.png);;TIFF (*.tif *.tiff);;JPEG (*.jpg *.jpeg);;BMP (*.bmp);;WebP (*.webp);;NumPy (*.npy)")
             dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptMode.AcceptSave)
             dialog.setDefaultSuffix("png")
@@ -854,11 +972,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 return
             parts = ["%d × %d" % (picture.width, picture.height), str(picture.meta.get("type", "")),
                      "%.4g %%" % (self.canvas.pixel_scale() * 100)]
+            if picture.meta.get("timing"):
+                parts.insert(0, fullseye_time_widget.time_text(picture.meta["timing"]))
             if self.canvas.cursor is not None:                   # first in the line: a narrow window cuts it at the end
                 x, y = self.canvas.cursor
                 parts.insert(0, "x=%d, y=%d: %s" % (x, y, picture.value(x, y)))
             if picture.meta.get("note"):
                 parts.append(tr_note(picture.meta["note"]))
+            if picture.meta.get("colours"):
+                self.strip.mark(float(picture.array[self.canvas.cursor[::-1]]) if self.canvas.cursor is not None else None)
+                parts.append(fullseye_view_colours.tr("colours assigned: %s") % picture.meta["colours"]["lut"])
             self.status.emit("   ·   ".join(p for p in parts if p))
             self.view_changed.emit()
 

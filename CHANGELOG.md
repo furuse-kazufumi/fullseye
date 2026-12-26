@@ -39,6 +39,40 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | the command line without OpenCV: grey float TIFF with values from 0 to 1 | black or white only | the values of the file |
 | the command line with OpenCV: grey TIFF of signed 16 bits | -1 to 1 | 0 to 1, as `read_image` |
 
+### Windows for more than pictures
+
+- `fullseye.show`, `fullseye show FILE` and the MCP tool `fullseye_show` also open text, tables, numbers with limits, graphs, 3-D content with a viewing
+  cube, diagrams, lenses with their light paths, films, distributions of a picture (`--kind histogram`), regions with their features and processing
+  times. All follow the same rules for name, place, copying and saving; `docs/WINDOW_KINDS.md` lists them.
+- `fullseye windows do NAME WORDS` (MCP: `action="do"`) does in a window what the mouse can do there; `help` lists the words.
+- False colours: `--lut turbo --range 0,2.5` for `show`, `apply` and `pipeline`, `lut` and `range` in Python and MCP. A bar beside the picture shows the
+  colours, values, unit and histogram; its two ends can be dragged. Values outside the range and NaN have colours of their own. The
+  numbers and saved files stay as they are; a name such as `a.shown.png` saves the coloured picture with its bar.
+- `fullseye apply OP in.png --time --limit 20ms --show` measures the computation. The criterion is written beside the result: 99 % of the runs keep the
+  limit (below 100 runs: every one), or `--rule every`: one run over it fails. A missed limit gives the exit code 4. MCP: `timing=true`.
+- The table of features and the picture belong together: a click on a region selects its row and moves the table there, a row outlines its region; Ctrl adds
+  and removes. Regions may lie on top of each other (a list of masks or contours, a contour dictionary, a bool array (regions, height, width)): further
+  clicks at the same place go from the smallest region to the largest, and the selected one is outlined whole. `--labels 3,7` shows only these regions;
+  `fullseye windows` lists the selected numbers and all regions at the last click. A program does not change what the person has selected
+  unless it says `select 5 anyway`. A picture window with the same file and size is linked as well.
+- Tools for regions beside the six buttons of the table of features: move, select by a click, select with a rectangle (Esc goes back), whole or touched regions, remove the
+  selection. Other windows do not have them. By command: `select area 10,20,300,200 touch`, `tool frame`. A narrow window folds them into "…".
+- The table of features sorts by a click on a name (largest first, smallest first, as it was), Shift + click adds a second column, `--sort area:desc,length:asc`
+  does it by command. Values that are missing stay last; copies and files have the order that is seen.
+- `--features area,circularity` (or a set: `shape`, `grey`, `all`) says which features the table shows. A program does not change features that the person has
+  chosen unless it says `columns area anyway`; the status line says when the table is sorted by a hidden column.
+- One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
+- The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
+
+### Defaults of the windows that changed since 1.3.4
+
+- `apply` and `pipeline` with `--show`: a number at the end also opens a window of its own.
+- `show` refuses an option that the kind does not have (it was ignored).
+- The words along the top of a 3-D window (front, back, ...) are replaced by the viewing cube.
+- A `.json` file that holds a drawing opens as a diagram and not as a table.
+- `fullseye.show(3.02)` shows the number (it was a `TypeError`).
+- MCP: `what` of `fullseye_windows` is free text; the minimal profile no longer lists `zoom` and `view` of `fullseye_show`.
+
 ### Shapes of one picture: recognise, redraw, annotate and draw
 
 - New ops `detect_shapes` and `shapes_relations` (module `shapefeat`). `detect_shapes(image)` finds circles, ellipses,

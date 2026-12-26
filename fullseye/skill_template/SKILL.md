@@ -171,6 +171,11 @@ The person sees only what you show; a saved file or a handle is not on the scree
 - Python: `fullseye.show(img, "noise removed")` takes a path, an array or the result of an op.
 - MCP: pass `show=true` to `fullseye_load_image`, `fullseye_apply` or `fullseye_pipeline`, or call
   `fullseye_show` with the handle.
+- Text (Markdown, colours), tables, numbers and graphs have windows too, so a report or a dashboard needs no browser page:
+  `fullseye show report.md`, `fullseye show grains.csv --limits area=200:800`, `fullseye show --graph 3,5,4`;
+  in Python `fullseye.show(text="**5** of 37 are too large")`, `fullseye.show(table=rows, limits={"area": [200, 800]})`,
+  `fullseye.show(number=3.02, unit="mm", limits=[2.95, 3.05])`, `fullseye.show(graph={"before": a, "after": b})`;
+  over MCP `text`, `table`, `number` or `graph` in `fullseye_show`. The person can copy each of them, a table as cells for Excel.
 
 The next picture replaces the one in the window. Two pictures side by side get names and places:
 `fullseye show photo.png --window before --place left`, then

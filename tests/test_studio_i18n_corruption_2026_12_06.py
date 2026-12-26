@@ -80,7 +80,7 @@ def _problems(value, source_key=None, path="root", is_key=False):
 def test_all_studio_translation_json_has_no_replacement_or_corrupted_question_marks():
     """Scan all translation strings / 全翻訳文字列を走査し、文字化けを拒否する。"""
     files = sorted(ASSETS.rglob("*.json"))
-    assert len(files) == 7
+    assert len(files) == 8
     scanned = 0
     problems = []
     for path in files:
