@@ -267,22 +267,10 @@ def points_sojka(image, sigma=1.0, thresh_rel=0.01, max_points=500):
 
 # ── 凸包表面積(3D Object Model)────────────────────────────────────────────── #
 def area_object_model_3d(points):
-    """3D 点群の凸包表面積を返す(area_object_model_3d)。
-    凸物体では厳密。非凸では凸包近似(過小)であることに注意。
+    """面を持つ物は三角形の面積の和、点群は表面積の推定を返す(area_object_model_3d)。
 
-    1 つの平面に載る点群の凸包は厚さ 0 の板で、表と裏の両面を数える(薄い板の厚さ -> 0 の極限)。
-    片面だけの面積は ``objmodel3d.area_object_model_3d``。一直線・1 点は 0。"""
-    from scipy.spatial import ConvexHull, QhullError
-    p = np.asarray(points, float).reshape(-1, 3)
-    if len(p) < 3:
-        return 0.0
-    if len(p) > 3:
-        try:
-            return float(ConvexHull(p).area)
-        except QhullError:                     # 厚さが無い: 点の載る平面の中で測る
-            pass
-    d = p - p.mean(axis=0)
-    _, s, axes = np.linalg.svd(d, full_matrices=False)
-    if s[1] <= 1e-12 * s[0]:
-        return 0.0
-    return 2.0 * float(ConvexHull(d @ axes[:2].T).volume)      # 2-D の volume = 面積
+    中身と決まりは ``objmodel3d.area_object_model_3d`` と同じ(平らな点群は片面の面積。1.3.4 までは 0)。
+    閉じた薄い物は、厚さが差し渡しの約 1e-6 倍以下になると 1 枚の面とみなされ、答えが表裏の和から片面へ半分になる。
+    そのような物は面のある入力で渡すこと。"""
+    from objmodel3d import area_object_model_3d as area
+    return area(points)

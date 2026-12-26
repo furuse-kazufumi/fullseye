@@ -2158,7 +2158,6 @@
     "gauss_image",
     "gen_measure_rectangle2",
     "gray_opening_rect",
-    "identity",
     "log_image",
     "measure_pairs",
     "measure_pos",

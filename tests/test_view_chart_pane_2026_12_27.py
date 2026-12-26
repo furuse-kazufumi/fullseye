@@ -11,6 +11,12 @@ from _demo_chart import drag, hover, mouse, settle               # noqa: E402
 from _view_desk import empty_clipboard                       # noqa: E402, F401
 
 
+@pytest.fixture(autouse=True)
+def english(monkeypatch):
+    """The words of the window in English, for these tests only (set at import, it reached every other test of the process)."""
+    monkeypatch.setenv("FULLSEYE_LANG", "en")
+
+
 @pytest.fixture(scope="module")
 def app():
     from PySide6 import QtWidgets

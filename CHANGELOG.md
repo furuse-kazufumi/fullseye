@@ -144,7 +144,6 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `bundle_adjust_mosaic`, pictures without a pair to the first one | no movement | placed through their neighbours |
 | `sp_lowlands_center`, `sp_plateaus` on a picture of 500 x 520 | nothing | the spots |
 | `hx_nonmax_dir`, a slanted edge | a thick band | thin, like a straight one |
-| `get_region_polygon` | all outline pixels, sorted by angle | corners in the order of the outline |
 | `gen_grid_rectification_map`, last rows and columns | 0 | the measured place |
 | `exhaustive_match_mg`, an object that touches the lower or right edge | found elsewhere | found |
 | `moving_average(window=5)` on 4 frames, frames averaged | 4 | 3 |
@@ -153,11 +152,22 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `sfs_pentland`, `sfs_orig_lr`, `sfs_mod_lr` with a given `slant` | not the height | the height |
 | `select_matching_lines`, two nearly horizontal lines 2 degrees apart | different | match |
 | `crop_rectangle2` with half lengths of 5.4, distance from the centre | 0.4 pixels | 0 |
-| `final_genuine2.area_object_model_3d`, a flat plate of 2 x 3 | 0 | 12 |
 | `tile_channels(mode="vertical")` | row by row | column by column |
 | these four operators on a picture of 1 x 100 | error, or the fallback | computed |
 | `tile_images_offset` with a negative offset | error or wrong place | the visible part |
 | `classify_image_class_gmm(thresh=...)` | no effect | unlikely pixels are -1 |
+| `smallest_sphere_object_model_3d`, points on a sphere of radius 25, half of it measured more densely | 37.3 | 25.0 |
+| `smallest_sphere3`, 100,000 points on a sphere | out of memory | the answer, in 0.02 s |
+| `smallest_sphere_object_model_3d`, `simplify_object_model_3d`, `area_object_model_3d`, `volume_object_model_3d_relative_to_plane` with a NaN or infinite point | NaN, a wrong number or an unclear error | refused, with the number of such points |
+| `area_object_model_3d` (`objmodel3d`), 10,000 points on a sphere of radius 25 | 107252 | 7849 (true 7854) |
+| `area_object_model_3d` (HALCON name), a flat sheet of 100 x 100 | 0 | 10000 (one side) |
+| `area_object_model_3d`, vertices with faces | not possible | the sum of the triangles |
+| `volume_object_model_3d_relative_to_plane`, only the top of an L, 7399 mm2 and 20 mm above the plane | 0 | 148280 mm3 (true 147980), and a warning |
+| `volume_object_model_3d_relative_to_plane`, vertices with faces | not possible | the volume between the faces and the plane |
+| `get_region_polygon`, a U-shaped region, a ring or two parts | border pixels sorted by angle, one tangled line; `tolerance` had no effect | the outline of the largest part with `tolerance` applied, and a warning for holes and other parts |
+| `mesh_volume`, `voxelize_solid` with an open mesh | a number without a word | the same number and a warning |
+| the function behind the HALCON names `smallest_bounding_box_object_model_3d`, `register_object_model_3d_pair`, `register_object_model_3d_global`, `fit_primitives_object_model_3d` | `pcseg.obb` (not the smallest), `registration.icp` (needs a start), `registration.point_to_plane_icp` (one pair), `pcseg.fit_plane_ransac` | `measure3d.smallest_box3`, `feat_shot.register_shot`, `pose_graph.optimize_pose_graph`, `ransac_fit.ransac_plane` |
+| `voxel_to_mesh`, a solid that touches the edge of the volume | an open mesh without a word | the same mesh and a warning |
 
 ### Windows for more than pictures
 
@@ -303,6 +313,7 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 
 ### Fixed
 
+- The public site: about 6,500 links from the pages of the operators to their example programs were broken; they open the file on GitHub now.
 - `xsitk_curv_aniso_diff` could end the whole Python process on a picture without pixels, such as an empty crop. The 14
   `xsitk_*` operators now report an empty picture like other failed calls and do not pass it to SimpleITK.
 - `prepare_vol_probe` with `spline_orders` keeps a copy of the volume. Before, a later write to the array
@@ -484,7 +495,7 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 - `sfs_pentland`, `sfs_orig_lr`, `sfs_mod_lr`: a constant that belongs only to the mean brightness was part of the divisor, so the relief had little to do with the surface. Without noise it is recovered to 10 % on periodic test surfaces now; with noise of 1 % of the brightness two hills under slanted light correlate with the truth by 0.92. Relief at right angles to the light does not show in the picture and is not recovered. With `slant=0`, the default, a picture holds no height of first order: the result is as before, with a warning.
 - `select_matching_lines`: lines at 179 and 1 degree counted as 178 degrees apart.
 - `crop_rectangle2`: with half lengths that are no multiples of 0.5 the piece lay up to half a pixel beside the wanted place.
-- `final_genuine2.area_object_model_3d`: a flat plate had the area 0; it has the area of both sides now, the limit of a thin plate.
+- `final_genuine2.area_object_model_3d`: a flat plate had the area 0; it has the area of one side now, as in `objmodel3d`. A closed body thinner than about a millionth of its size counts as flat, which halves its area: pass it with faces.
 - `tile_channels(mode="vertical")` works, another word is refused. `inpainting_texture` warns when `patch` or `iterations` are given: they do nothing, no texture is made. `gen_spherical_mosaic` warns that the result is flat.
 - `sk_area_opening`, `xsk2_diameter_opening`, `xsk3_area_closing`, `xsk3_diameter_closing`: pictures one or two pixels high or wide, as from a line camera, were an error.
 - `tile_images_offset`: a picture partly beyond the upper or left edge was an error or landed at the wrong place; its visible part is shown now.
