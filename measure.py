@@ -3,6 +3,7 @@ geometry, the "measure" tools a vision IDE provides. Points are (row, col)."""
 from __future__ import annotations
 
 import numpy as np
+from geompred import angle_wrap
 from backend_safe import require_int_param
 
 __all__ = ["line_profile", "distance", "angle", "profile_stats",
@@ -32,9 +33,13 @@ def distance(p0, p1) -> float:
     return float(np.hypot(p1[0] - p0[0], p1[1] - p0[1]))
 
 
-def angle(p0, p1) -> float:
-    """Angle of the segment p0 -> p1 in degrees (image y downward), in (-180, 180]."""
-    return float(np.degrees(np.arctan2(p1[0] - p0[0], p1[1] - p0[1])))
+def angle(p0, p1, ref=None) -> float:
+    """Angle of the segment p0 -> p1 in degrees (image y downward), in (-180, 180].
+
+    With *ref*, a reference angle in degrees, the same direction is given in ``[ref - 180, ref + 180)`` (``angle_wrap``).
+    """
+    a = float(np.degrees(np.arctan2(p1[0] - p0[0], p1[1] - p0[1])))
+    return a if ref is None else angle_wrap(a, ref)
 
 
 def profile_stats(prof) -> dict:

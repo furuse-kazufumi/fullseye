@@ -71,6 +71,7 @@ from fractions import Fraction
 import numpy as np
 
 import residue
+from geompred import _wrap_low
 
 __all__ = [
     "itof_capture",
@@ -208,7 +209,7 @@ def _corr(x, wf):
 
 
 def _wrap(x):
-    return np.mod(x + np.pi, 2.0 * np.pi) - np.pi
+    return _wrap_low(x, 2.0 * np.pi)
 
 
 def _block_mean(a, s):

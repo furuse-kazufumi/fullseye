@@ -27,6 +27,7 @@ derived from any product).
 from __future__ import annotations
 
 import numpy as np
+from geompred import angle_wrap
 from lazy_scipy import ndimage
 
 __all__ = [
@@ -252,9 +253,13 @@ def flow_magnitude(u, v) -> np.ndarray:
     return np.hypot(np.asarray(u, np.float64), np.asarray(v, np.float64))
 
 
-def flow_angle(u, v) -> np.ndarray:
-    """Per-pixel motion direction ``atan2(v, u)`` in radians, range (-pi, pi]."""
-    return np.arctan2(np.asarray(v, np.float64), np.asarray(u, np.float64))
+def flow_angle(u, v, ref=None) -> np.ndarray:
+    """Per-pixel motion direction ``atan2(v, u)`` in radians, range (-pi, pi].
+
+    With *ref*, a reference angle in radians, the same directions are given in ``[ref - pi, ref + pi)`` (``angle_wrap``).
+    """
+    a = np.arctan2(np.asarray(v, np.float64), np.asarray(u, np.float64))
+    return a if ref is None else angle_wrap(a, ref, unit="rad")
 
 
 def track_points(prev, nxt, points, method="dense", **flow_kwargs):
