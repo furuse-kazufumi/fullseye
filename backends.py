@@ -547,7 +547,8 @@ DOCS: dict[str, str] = {
         "均一に散らばっている(情報量が多い/コントラストが豊富)ことを示す。\n\n"
         "HALCON の `entropy_gray`(Determine the entropy and anisotropy of "
         "images.)に相当(近似。異方性は計算しない)。実装は "
-        "``measure.shannon_entropy(v)``(既定の底 2、単位はビット)。a, b は未使用。"
+        "``measure.shannon_entropy`` を 256 階調(8 bit)に直した画像へ当てたもの(底 2、単位は"
+        "ビット、0〜8)。``entropy_gray`` は 64 階調で最大値 6 bit で割った値。a, b は未使用。"
     ),
     "sk_blur_effect": (
         "ぼけ具合の推定(1 スカラー特徴量)。画像を意図的に少し再ぼかしして、元と"
@@ -1059,7 +1060,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_find_boundaries", "region", "boundary", REGION, REGION,
              lambda v, a, b: segmentation.find_boundaries(binm(v)).astype(np.float64)),
             ("sk_entropy_feat", "features", "entropy_gray", IMAGE, FEATURE,
-             lambda v, a, b: np.float64(measure.shannon_entropy(v))),
+             # shannon_entropy は値の種類ごとに数える。float のままだと画素数の対数(log2 N)になるので 256 階調で数える。
+             lambda v, a, b: np.float64(measure.shannon_entropy(_u8s(v)))),
             ("sk_blur_effect", "features", "", IMAGE, FEATURE,
              lambda v, a, b: np.float64(measure.blur_effect(_require_pixels(v, "sk_blur_effect")))),
         ]

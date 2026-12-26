@@ -52,6 +52,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `sk_sauvola`, `var_threshold`: the same page gave another result as a float picture than as 8 bits, because the library takes a float picture as -1 to 1. Half the grey range is 0.5 now. On test pages weak ink is found better, strong ink very slightly worse.
 - `trans_from_rgb`, `trans_to_rgb`: the text gives the scale of the hue (one turn is 0 to 180/255, as in OpenCV) and how to convert it; no result changes. `color_rule_mask` closed the circle of hues at 1 in place of 180/255, so a rule centred on red missed reds just below 360 degrees; the default rules are unchanged.
 - `xwt_mra_component`: pictures whose sides are not multiples of 8 were refused; they are extended by reflection and cut back. The text had the order of the levels the wrong way round: level 1 is the coarsest.
+- `sk_entropy_feat`: in a filtered or computed picture every value is different, so the result was only the logarithm of the number of pixels. It is counted on 256 grey levels now (0 to 8 bits); pictures from 8-bit files keep their value. It takes longer for them (8 to 51 ms for 1.5 million pixels).
 
 ### Defaults that changed since 1.3.4
 
@@ -100,6 +101,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `sk_sauvola`, `var_threshold`, constant R of the formula (0.2 to 3 % of the pixels change) | 1.0 | 0.5 |
 | `color_rule_mask` with a rule centred on hue 0, a red at 358 degrees | not matched | matched |
 | `xwt_mra_component` on a picture 500 pixels wide | error, or the fallback | computed |
+| `sk_entropy_feat` of the camera photograph after a blur | 18.0 | 7.07 |
 
 ## 1.3.4 — 2026-12-26
 

@@ -4696,13 +4696,13 @@
    "hi": "HALCON के `boundary`(Reduce a region to its boundary.) के बराबर। implementation ``segmentation.find_boundaries(binm(v))`` है। a, b उपयोग नहीं होते — connectivity default 1 है, mode default 'thick' है (सीमा के दोनों ओर 1-1 pixel वाली मोटी सीमा)।"
   },
   "2d/sk_entropy_feat": {
-   "fp": "9ecb79321840",
-   "en": "Corresponds to HALCON's `entropy_gray`(Determine the entropy and anisotropy of images.) (approximation; anisotropy is not computed). The implementation is ``measure.shannon_entropy(v)`` (default base 2, unit bits). a, b are unused.",
-   "zh": "相当于 HALCON 的 `entropy_gray`(Determine the entropy and anisotropy of images.)（近似。不计算各向异性）。实现为 ``measure.shannon_entropy(v)``（默认底数 2，单位为比特）。a、b 未使用。",
-   "tw": "相當於 HALCON 的 `entropy_gray`(Determine the entropy and anisotropy of images.)（近似。不計算異向性）。實作為 ``measure.shannon_entropy(v)``（預設底數 2，單位為位元）。a、b 未使用。",
-   "ko": "HALCON의 `entropy_gray`(Determine the entropy and anisotropy of images.)에 상당(근사. 이방성은 계산하지 않는다). 구현은 ``measure.shannon_entropy(v)``(기본 밑 2, 단위는 비트). a, b는 사용하지 않는다.",
-   "de": "Entspricht HALCONs `entropy_gray`(Determine the entropy and anisotropy of images.) (Näherung; die Anisotropie wird nicht berechnet). Die Implementierung ist ``measure.shannon_entropy(v)`` (Standardbasis 2, Einheit Bit). a, b werden nicht verwendet.",
-   "hi": "HALCON के `entropy_gray`(Determine the entropy and anisotropy of images.) के बराबर (approximation; anisotropy नहीं निकाली जाती)। implementation ``measure.shannon_entropy(v)`` है (default base 2, इकाई bit)। a, b उपयोग नहीं होते।"
+   "fp": "f5b23827566d",
+   "en": "Corresponds to HALCON's `entropy_gray`(Determine the entropy and anisotropy of images.) (approximation; anisotropy is not computed). The implementation is ``measure.shannon_entropy`` of the picture brought to 256 grey levels (8 bit) (base 2, in bits, 0 to 8). ``entropy_gray`` uses 64 levels and divides by the largest value, 6 bits. a, b are unused.",
+   "zh": "相当于 HALCON 的 `entropy_gray`(Determine the entropy and anisotropy of images.)（近似。不计算各向异性）。实现为 先把图像化为 256 级灰度（8 bit）再用 ``measure.shannon_entropy``（底数 2，单位为比特，0〜8）。``entropy_gray`` 使用 64 级并除以最大值 6 比特。a、b 未使用。",
+   "tw": "相當於 HALCON 的 `entropy_gray`(Determine the entropy and anisotropy of images.)（近似。不計算異向性）。實作為 先把影像化為 256 階灰度（8 bit）再用 ``measure.shannon_entropy``（底數 2，單位為位元，0〜8）。``entropy_gray`` 使用 64 階並除以最大值 6 位元。a、b 未使用。",
+   "ko": "HALCON의 `entropy_gray`(Determine the entropy and anisotropy of images.)에 상당(근사. 이방성은 계산하지 않는다). 구현은 영상을 256 계조(8 bit)로 바꾼 뒤 ``measure.shannon_entropy``를 적용한 것(밑 2, 단위는 비트, 0~8). ``entropy_gray``는 64 계조로 세어 최댓값 6 bit로 나눈 값. a, b는 사용하지 않는다.",
+   "de": "Entspricht HALCONs `entropy_gray`(Determine the entropy and anisotropy of images.) (Näherung; die Anisotropie wird nicht berechnet). Die Implementierung ist ``measure.shannon_entropy`` des auf 256 Graustufen (8 Bit) gebrachten Bildes (Basis 2, in Bit, 0 bis 8). ``entropy_gray`` zählt 64 Stufen und teilt durch den Höchstwert 6 Bit. a, b werden nicht verwendet.",
+   "hi": "HALCON के `entropy_gray`(Determine the entropy and anisotropy of images.) के बराबर (approximation; anisotropy नहीं निकाली जाती)। implementation 256 gray levels (8 bit) में बदली गई image पर ``measure.shannon_entropy`` है (base 2, इकाई bit, 0 से 8)। ``entropy_gray`` 64 levels गिनता है और अधिकतम मान 6 bit से भाग देता है। a, b उपयोग नहीं होते।"
   },
   "2d/sk_blur_effect": {
    "fp": "6e53e349ee30",
