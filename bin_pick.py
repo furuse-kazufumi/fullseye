@@ -24,6 +24,7 @@ from __future__ import annotations
 import os
 
 import numpy as np
+from video import gif_delay_ms
 
 #: MuJoCo Menagerie の置き場。**配布物にローカル絶対パスを焼き込まない**
 #: (環境ごとに違うものを既定値にすると、他人の手元では黙って落ちる)。
@@ -268,7 +269,7 @@ def render_bin_pick_gif(out_gif, *, n_cubes=8, n_picks=3, seed=1, width=680, hei
         idx = np.linspace(0, len(frames) - 1, int(max_gif_frames)).round().astype(int)
         frames = [frames[i] for i in idx]
     frames[0].save(out_gif, save_all=True, append_images=frames[1:],
-                   duration=int(1000 / max(1, fps)), loop=0)
+                   duration=gif_delay_ms(max(1, fps)), loop=0)
     log(f"bin pick GIF: {len(frames)} frames -> {out_gif} | "
         f"cubes={n_cubes} attempts={n_picks} picked={picked}")
     return {"gif": out_gif, "frames": len(frames), "n_cubes": n_cubes,

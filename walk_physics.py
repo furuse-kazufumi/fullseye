@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 
 import numpy as np
+from video import gif_delay_ms
 
 #: Unitree Go2 の scene.xml。**配布物にローカル絶対パスを焼き込まない** ——
 #: `MUJOCO_MENAGERIE` が指す Menagerie の中から組み立てる。
@@ -216,7 +217,7 @@ def run_walk_physics(out_gif="out/walk_physics.gif", *, terrain="rolling", roll_
     pr = (round(min(pitches), 1), round(max(pitches), 1))
     rr = (round(min(rolls), 1), round(max(rolls), 1))
     frames[0].save(out_gif, save_all=True, append_images=frames[1:],
-                   duration=int(1000 / max(1, fps)), loop=0)
+                   duration=gif_delay_ms(max(1, fps)), loop=0)
 
     # telemetry panel — proof the motion is dynamic (height bobs, body tilts)
     png = os.path.splitext(out_gif)[0] + "_telemetry.png"
@@ -309,7 +310,7 @@ def run_jump_physics(out_gif="out/jump_physics.gif", *, terrain="flat", width=64
     fig.tight_layout(); fig.savefig(png, dpi=115, facecolor=bg); plt.close(fig)
 
     frames[0].save(out_gif, save_all=True, append_images=frames[1:],
-                   duration=int(1000 / max(1, fps)), loop=0)
+                   duration=gif_delay_ms(max(1, fps)), loop=0)
     log(f"jump physics: {out_gif} (+{os.path.basename(png)}) | peak_z={peak:.3f} "
         f"jump_height={jump_h*100:.0f}cm airtime={airtime:.2f}s (0-contact flight)")
     return {"gif": out_gif, "telemetry": png, "peak_z": peak, "jump_height_m": jump_h,
@@ -406,7 +407,7 @@ def run_hurdle_physics(out_gif="out/hurdle_physics.gif", *, barrier_h=0.20, barr
     ax.legend(facecolor=bg, edgecolor="#2c313f", labelcolor=fgc, fontsize=9)
     fig.tight_layout(); fig.savefig(png, dpi=115, facecolor=bg); plt.close(fig)
     frames[0].save(out_gif, save_all=True, append_images=frames[1:],
-                   duration=int(1000 / max(1, fps)), loop=0)
+                   duration=gif_delay_ms(max(1, fps)), loop=0)
     log(f"hurdle physics: {out_gif} (+{os.path.basename(png)}) | barrier={barrier_h*100:.0f}cm "
         f"final_x={float(d.qpos[0]):.2f} peak_z={peak:.2f} cleared={cleared} upright={upright}")
     return {"gif": out_gif, "telemetry": png, "barrier_h": barrier_h, "cleared": bool(cleared),
@@ -537,7 +538,7 @@ def run_route_planning(out_gif="out/route_planning.gif", *, max_s=60.0, freq=1.8
     fig.tight_layout(); fig.savefig(png, dpi=115, facecolor=bg); plt.close(fig)
     if imgs:
         imgs[0].save(out_gif, save_all=True, append_images=imgs[1:],
-                     duration=int(1000 / max(1, fps)), loop=0)
+                     duration=gif_delay_ms(max(1, fps)), loop=0)
     log(f"route planning: {out_gif} (+{os.path.basename(png)}) | reached={reached} "
         f"final_gap={reached_d:.2f}m obstacles={len(obstacles)}")
     return {"gif": out_gif, "plan": png, "reached_goal": reached, "final_gap_m": reached_d,
@@ -600,7 +601,7 @@ def run_figure8(out_gif="out/figure8.gif", *, sizes=(3.0, 5.0), freq=1.3, width=
     fig.tight_layout(); fig.savefig(png, dpi=115, facecolor=bg); plt.close(fig)
     if frames:
         frames[0].save(out_gif, save_all=True, append_images=frames[1:],
-                       duration=int(1000 / max(1, fps)), loop=0)
+                       duration=gif_delay_ms(max(1, fps)), loop=0)
     spans = {round(a, 2): round(float(np.ptp(p[:, 0]) + np.ptp(p[:, 1])), 2) for a, p in tracks.items() if len(p)}
     log(f"figure-8: {out_gif} (+{os.path.basename(png)}) | sizes={list(tracks)} track_spans={spans}")
     return {"gif": out_gif, "tracks": png, "sizes": list(tracks), "track_spans": spans}
@@ -680,7 +681,7 @@ def run_long_route(out_gif="out/long_route.gif", *, target_m=100.0, max_s=360.0,
     ax.legend(facecolor=bg, edgecolor="#2c313f", labelcolor=fgc, fontsize=9)
     fig.tight_layout(); fig.savefig(png, dpi=115, facecolor=bg); plt.close(fig)
     frames[0].save(out_gif, save_all=True, append_images=frames[1:],
-                   duration=int(1000 / max(1, fps)), loop=0)
+                   duration=gif_delay_ms(max(1, fps)), loop=0)
     log(f"long route: {out_gif} (+{os.path.basename(png)}) | travelled={travelled:.1f}m "
         f"in {sim_t:.0f}s sim ({travelled/max(sim_t,1e-6):.2f}m/s) reached_{target_m:.0f}m={reached} upright={upright}")
     return {"gif": out_gif, "telemetry": png, "distance_m": travelled, "sim_s": sim_t,
