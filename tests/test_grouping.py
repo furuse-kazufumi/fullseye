@@ -133,7 +133,7 @@ def test_units_are_brought_together_in_sight():
     r = G.group_kmeans(t, 2, periods={"turn_deg": 180})
     assert _same(big, r["label"]) and r["count"] == 2
     assert r["scales"]["area"] > 500 and r["scales"]["circularity"] < 0.6 and r["scales"]["turn_deg"] == 90
-    assert any("scales" in n for n in r["notes"])
+    assert "scales" in " ".join(r["notes"])
     raw = G.group_kmeans(t, 2, periods={"turn_deg": 180}, scale="none", weights={"area": 2})
     assert set(raw["scales"].values()) == {1.0} and raw["weights"]["area"] == 2.0
     again = G.group_kmeans(t, 2, periods={"turn_deg": 180}, scale=r["scales"])
@@ -291,9 +291,12 @@ def test_density_equals_scikit_learn(name, x, radius, need):
     assert np.array_equal(g["label"] == 0, s.labels_ == -1)
     if core.any():
         assert _same(g["label"][core], s.labels_[core])
+    wrong = []
     for i in np.flatnonzero(~core & (g["label"] > 0)):                         # a row at the edge joins the nearest core row
         d = np.sqrt(((x[core] - x[i]) ** 2).sum(1))
-        assert g["label"][i] in g["label"][core][d <= d.min() + 1e-9]
+        if g["label"][i] not in g["label"][core][d <= d.min() + 1e-9]:
+            wrong.append(i)
+    assert not wrong
 
 
 def test_many_rows_need_little_memory():
