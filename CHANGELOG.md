@@ -23,6 +23,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `itof_multipath_separate`: with an even number of frequencies, a path beyond half the coarse range came out one quarter of the mean modulation wavelength too near or too far. An odd number of frequencies and near paths were right and give the same bits as before.
 - `solid_angle_light`: the points of the disc source all faced the centre of the part, so a wide cone was too bright. They face along the axis of the light now, and the irradiance is pi L sin²(a).
 - `fiber_mode_field_diameter`: for a very weakly guiding fibre (V below about 0.75) the search stopped at 40 core radii; it follows the spread of the field now. Below V of about 0.45 the function refuses instead of returning 40 or failing with an IndexError.
+- `lens_file_read` reads an even asphere with a flat base and a conic constant; the constant has no effect on a flat base, and the report says that it was not used. Before, the file was refused.
 
 ### Defaults that changed since 1.3.4
 

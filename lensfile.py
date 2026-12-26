@@ -1121,6 +1121,11 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
                 asph.pop()
             if asph:
                 rec["asph"] = tuple(asph)
+                if rec["R"] == INF and rec["k"] != 0.0:
+                    # c r^2/(1 + sqrt(1 - (1+k) c^2 r^2)) is 0 for c = 0 whatever k is; lens_system refuses the pair
+                    rec["k"] = 0.0
+                    rep.notes.append("%s: the conic constant %g has no effect on a flat base and was not used" %
+                                     (where, sf["conic"]))
             if sf["parm"].get(1, 0.0) != 0.0:
                 rec["a2"] = sf["parm"][1]
         elif sf["type"] == "ODDASPH":
