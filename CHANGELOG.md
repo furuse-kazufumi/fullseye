@@ -21,6 +21,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `tolerance_table`: an entry of `overrides` with an `id` of its own now replaces the generated row of the same kind, surface and axis, as the text says. Before, both stayed and both were applied.
 - `trace_sensor_rays`, `render_scene_through_lens` and the plenoptic camera trace from the sensor back into the scene; that trace left out the r² term (`a2`), the odd terms (`odd`) and the irregularity (`zernike_sag`) of a surface and so showed a slightly different lens. The incidence-angle operand RAID left out the irregularity. Lenses without these terms give the same bits as before.
 - `itof_multipath_separate`: with an even number of frequencies, a path beyond half the coarse range came out one quarter of the mean modulation wavelength too near or too far. An odd number of frequencies and near paths were right and give the same bits as before.
+- `solid_angle_light`: the points of the disc source all faced the centre of the part, so a wide cone was too bright. They face along the axis of the light now, and the irradiance is pi L sin²(a).
 
 ### Defaults that changed since 1.3.4
 
@@ -41,6 +42,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `tolerance_table`, default 1 % radius tolerance and an override of 0.1 % with its own `id` for the same surface | two rows, 1.0 and 0.1 | one row, 0.1 |
 | `trace_sensor_rays`, miss of the returned ray on a lens with `a2` = 1e-3 / `odd` = (0, 1e-4) | 0.0031 / 0.00033 mm | below 1e-9 mm |
 | `itof_multipath_separate`, a wall at 9 m seen with 8 frequencies from 20 to 90 MHz | 7.64 m | 9.00 m |
+| `irradiance_map` under `solid_angle_light`, half angle 10 / 30 / 60 degrees, L = 1 | 0.0955 / 0.842 / 3.142 | 0.0947 / 0.785 / 2.356 |
 
 ## 1.3.4 — 2026-12-26
 
