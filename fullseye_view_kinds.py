@@ -27,10 +27,11 @@ KINDS = {
     "diagram": Kind("fullseye_diagram_model", "fullseye_diagram_pane"),
     "3d": Kind("fullseye_view3d", "fullseye_view3d"),
     **{kind: Kind("fullseye_view_text", "fullseye_view_text") for kind in ("text", "table", "number", "graph")},
+    "features": Kind("fullseye_view_features_model", "fullseye_view_features_pane", asked=False),
     "picture": Kind("fullseye_view_source", "fullseye_view_widget"),
 }
 #: Other words for a kind. The word itself is handed to ``pack``, so that "mesh" and "height" can mean different things in one kind.
-ALIASES = {"image": "picture", "3-d": "3d", **dict.fromkeys(("points", "mesh", "height", "depth", "volume"), "3d")}
+ALIASES = {"image": "picture", "feature": "features", "regions": "features", "3-d": "3d", **dict.fromkeys(("points", "mesh", "height", "depth", "volume"), "3d")}
 
 
 def options_of(name):
@@ -48,6 +49,12 @@ def _wrong(name, option):
         " (%s belongs to %s: say it with kind=)" % (option, ", ".join(owners)) if owners else "")
 
 
+def _own(name, options):
+    """Is one of the *options* known to the kind *name* alone?"""
+    others = {o for other in KINDS if other != name for o in options_of(other)}
+    return any(o in options_of(name) and o not in others for o in options)
+
+
 def pack(value, kind=None, *, sort=None, labels=False, append=False, title="", **options):
     """The item for *value*, or ``None`` when no kind can show it. ``ValueError`` names an unknown kind or option.
 
@@ -57,7 +64,7 @@ def pack(value, kind=None, *, sort=None, labels=False, append=False, title="", *
     word = str(kind).strip().casefold() if kind is not None else None
     name = ALIASES.get(word, word)
     if word is not None and name not in KINDS:
-        raise ValueError("unknown kind %r: use %s" % (kind, ", ".join([*KINDS, *(a for a in ALIASES if a not in ("image", "3-d"))])))
+        raise ValueError("unknown kind %r: use %s" % (kind, ", ".join([*KINDS, *(a for a, k in ALIASES.items() if k == "3d" and a != "3-d")])))
     names, unfit = [name] if name else list(KINDS), None
     guessed = {}
     for name in names:
@@ -71,9 +78,9 @@ def pack(value, kind=None, *, sort=None, labels=False, append=False, title="", *
         if strange:
             if word is not None:
                 raise ValueError(_wrong(name, strange[0]))
-            unfit = unfit or (name, strange[0])
+            unfit = unfit or strange[0]
             continue
-        if word is None and not (KINDS[name].asked or options):
+        if word is None and not KINDS[name].asked and not _own(name, options):
             continue
         if append and name not in ("text", "table", "number", "graph"):
             raise ValueError("append adds to a text, a table or a graph, not to a %s" % name)
@@ -84,7 +91,9 @@ def pack(value, kind=None, *, sort=None, labels=False, append=False, title="", *
         if item is not None:
             return item
     if unfit:
-        raise ValueError(_wrong(*unfit))
+        owners = [k for k in KINDS if unfit in options_of(k)]
+        raise ValueError("%s is an option of %s: say it with kind=, or leave it out" % (unfit, ", ".join(owners)) if owners else
+                         "unknown option %r; each kind has its own: %s" % (unfit, "; ".join("%s (%s)" % (k, ", ".join(options_of(k))) for k in KINDS if options_of(k))))
     return None
 
 

@@ -18,9 +18,15 @@ def desk():
 
 @pytest.fixture(scope="module", autouse=True)
 def empty_clipboard():
-    """PySide 6.11 crashes at its end when the clipboard of the platform "offscreen" is full (that of the desktop is never touched)."""
-    yield
+    """English words; and PySide 6.11 crashes at its end when the clipboard of the platform "offscreen" is full (that of the desktop is
+    never touched)."""
+    pytest.importorskip("PySide6.QtWidgets")
     from PySide6 import QtGui
+
+    import fullseye_view_widget
+    before, fullseye_view_widget._language = fullseye_view_widget._language, "en"
+    yield
+    fullseye_view_widget._language = before
     app = QtGui.QGuiApplication.instance()
     if app is not None and app.platformName() == "offscreen":
         app.clipboard().clear()

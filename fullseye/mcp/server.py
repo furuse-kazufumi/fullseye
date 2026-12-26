@@ -4335,6 +4335,8 @@ def _window_handle(value, store: HandleStore, want: str | None = None, said: lis
         return store.put(array, sort=facts["sort"], provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
     if facts.get("kind") in ("text", "table", "number", "graph"):   # the numbers of a table or a graph are no picture
         return store.put(array, sort="signal" if array.ndim == 1 else "matrix", provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
+    if array.ndim < 2:
+        raise ArgError("the window %s shows a %s, which holds no picture" % (facts["window"], facts.get("kind")))
     sort = ("labels" if facts.get("labels") else "region" if array.dtype.kind == "b" else "image" if array.ndim == 2
             else {3: "color", 4: "rgba"}.get(array.shape[2], "any"))
     return store.put(array, sort=sort, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
