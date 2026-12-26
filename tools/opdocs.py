@@ -1572,6 +1572,10 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
             lines.append(T("> この op の説明はまだ訳がありません。原文をそのまま載せます。", lang))
             lines.append("")
             lines.append(rec["doc"])
+        import formula_ops
+        if name in formula_ops.OP_FORMULAS:                    # 式の表を持つ op: 組んだ式と、記号がどの引数か
+            found = formula_ops.op_formula(name)
+            lines += ["", "$$" + found["latex"] + "$$", "", " · ".join("`%s` = `%s`" % (s.replace("\\", ""), v) for s, v in found["symbols"].items()), ""]
         # **実測で確定した事実**は docstring と別枠で、読み手の言語で出す。
         # docstring に混ぜると「原文のままです」の断りに巻き込まれる。
         for _fl in render_facts(rec.get("measured"), lang):
@@ -2428,11 +2432,20 @@ def _prose_margins(lines):
     return marg
 
 
-def md_to_html(md: str, lang: str = "ja") -> str:
+def _math_source(source: str, lang: str) -> str:
+    """組めない式: 原文を見出しつきの枠で出す。"""
+    return (f'<p style="color:{_MUTE};font-size:11px;margin:6px 0 0 0">{_html.escape(T("数式(LaTeX)(ソース):", lang))}</p>'
+            f'<pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:{_CODE}">' + _html.escape(source) + "</pre>")
+
+
+def md_to_html(md: str, lang: str = "ja", math: str = "svg") -> str:
     """Convert the controlled Markdown subset we emit into Studio's inline-styled HTML.
 
     ``lang`` は**枠の文言**(図の種類・ボタン・Mermaid/数式のラベル)の言語。本文は
     呼び出し側が ``lang`` で組み立てた Markdown をそのまま使う。
+
+    ``math`` は ``$$...$$`` と ```` ```math ```` の出し方: ``"svg"``(QTextBrowser でも見える線の絵)か ``"mathml"``
+    (ブラウザだけ)。組めない式と日本語の字を含む式は、今まで通り原文を枠に入れて出す。
 
     ★段落: Markdown と同じく**空行が段落の区切り**で、段落内の改行は 1 つの ``<p>``
     につなぐ(2026-10-07 まで docstring の折り返し 1 行ごとに ``<p>`` を出しており、
@@ -2473,8 +2486,20 @@ def md_to_html(md: str, lang: str = "ja") -> str:
         flush()
         para.update(kind=kind, text=text, indent=indent, open=open_, lines=1)
 
+    dollars = None                                       # $$ の中にいる間は、式の行の並び
     for idx, line in enumerate(lines):
         st = line.strip()
+        if not in_code and (dollars is not None or st.startswith("$$")):
+            if dollars is None:
+                flush()
+                dollars, st = [], st[2:]
+            ends = st.endswith("$$")
+            dollars.append(st[:-2] if ends else st)
+            if ends or idx == len(lines) - 1:
+                source, dollars = "\n".join(dollars).strip(), None
+                import formula_ops
+                out.append(formula_ops.formula_html(source, math) or _math_source(source, lang))
+            continue
         if st.startswith("```"):
             flush()
             if in_code:
@@ -2499,9 +2524,14 @@ def md_to_html(md: str, lang: str = "ja") -> str:
                     in_code = False
                     code_lang = ""
                     continue
-                if code_lang in ("mermaid", "math"):
-                    kind = (T("Mermaid 図(ソース):", lang) if code_lang == "mermaid"
-                            else T("数式(LaTeX)(ソース):", lang))
+                if code_lang == "math":
+                    import formula_ops
+                    source = "\n".join(code_buf)
+                    out.append(formula_ops.formula_html(source, math) or _math_source(source, lang))
+                    code_buf, in_code, code_lang = [], False, ""
+                    continue
+                if code_lang == "mermaid":
+                    kind = T("Mermaid 図(ソース):", lang)
                     label = (f'<p style="color:{_MUTE};font-size:11px;margin:6px 0 0 0">'
                              f'{_html.escape(kind)}</p>')
                 out.append(label + f'<pre style="background:#12141b;border:1px solid #2c313f;'

@@ -201,7 +201,7 @@ def test_structure_survives_joining():
 # 枠の文言(ボタン・ラベル・図の種類)は読み手の言語で                              #
 # --------------------------------------------------------------------------- #
 def test_fixed_ui_labels_follow_the_page_language():
-    md = "```program\ngaussian(0.5,0.5)\n```\n```mermaid\ngraph LR\n```\n```math\nx\n```"
+    md = "```program\ngaussian(0.5,0.5)\n```\n```mermaid\ngraph LR\n```\n```math\n\\unknown{x}\n```"
     tbl = OD._i18n()
     for lang in ("en", "zh", "ko", "de"):
         got = OD.md_to_html(md, lang=lang)

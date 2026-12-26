@@ -250,6 +250,10 @@ _INTERNAL = {
     "fullseye_view_video_engine": 2, "fullseye_view_video_model": 4, "fullseye_view_video_pane": 2, "fullseye_view_video_sheet": 3,
     "fullseye_view_video_words": 2, "fullseye_view_video_work": 11, "fullseye_time_cli": 5, "fullseye_time_widget": 6,
     "fullseye_time_words": 1, "fullseye_view_cube": 4,
+    # ★2026-12-27(feat/formula): 数式を組む部品。利用者の入口は台帳の formula_* / annotate_formula / result_latex / op_formula、
+    #   `import formula` の write_formula_docx など、fullseye.show(kind="formula")。下はその内側(読む・組む・値を入れる・書く・窓)。
+    "formula_fill": 7, "formula_report": 5, "formula_results": 1, "formula_set": 13, "formula_tree": 12,
+    "fullseye_view_formula_model": 11, "fullseye_view_formula_pane": 1,
 }
 
 #: **出すべきなのに出ていない**。ここは減らしていく側の台帳です。
@@ -622,7 +626,10 @@ def test_pending_exposure_shrinks_when_fixed():
 #   条件の組み立ての部品。公開の入口は select_rows / condition_names / ConditionError。
 # 2026-12-27: 2148 → 2150(+2)。内側の部品 backend_safe.is_plain(平らな画像の判定)と video.gif_delay_ms(GIF の 1 コマの時間)。
 # 2026-12-27 窓の追い(項目を選ぶ・領域の道具): 2150 → 2158(+8)。内側の部品。
-_HIDDEN_FUNCTIONS_TODAY = 2158
+#   (数式の枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 2158
+# 2026-12-27 feat/formula(数式を組む・値を入れる・窓、この機械の実測): 2158 → 2212(+54)。上の _INTERNAL に足した 7 モジュールの 50、
+#   formula の write_formula_docx / pptx / html(ファイルを書くので台帳に載せず import formula で呼ぶ)の 3、formula_ops.formula_html の 1。
+_HIDDEN_FUNCTIONS_TODAY = 2212
 
 
 def _hidden_total():

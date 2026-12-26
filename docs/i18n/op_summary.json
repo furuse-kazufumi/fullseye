@@ -27191,6 +27191,78 @@
    "de": "Gibt eine table (dict) zurück: die Spalten- und Zeilenpositionen, an denen ein tabulatorgetrennter String als **Tabelle** platziert wird.",
    "hi": "table (dict) लौटाता है: tab से अलग की गई string को **table** के रूप में रखने के लिए column और row की position।"
   },
+  "annotate/annotate_formula": {
+   "fp": "9476b8cb7eef",
+   "en": "Put a formula on a picture. The arguments are in the order of :func:`annotate.annotate_table` (LaTeX in place of the text).",
+   "zh": "在图像上放置公式。参数顺序与 :func:`annotate.annotate_table` 相同(文字换成 LaTeX)。",
+   "tw": "在圖像上放置公式。引數順序與 :func:`annotate.annotate_table` 相同(文字換成 LaTeX)。",
+   "ko": "그림 위에 수식을 놓는다. 인수 순서는 :func:`annotate.annotate_table` 과 같다(글자 대신 LaTeX).",
+   "de": "Eine Formel auf ein Bild setzen. Die Argumente stehen wie bei :func:`annotate.annotate_table` (LaTeX statt Text).",
+   "hi": "चित्र पर सूत्र रखता है। तर्कों का क्रम :func:`annotate.annotate_table` जैसा है (पाठ की जगह LaTeX)।"
+  },
+  "annotate/annotate_formula_layout": {
+   "fp": "2f3a3e2d6ec3",
+   "en": "Return the place where :func:`annotate_formula` draws, without drawing.",
+   "zh": "只返回 :func:`annotate_formula` 绘制的位置,不绘制。",
+   "tw": "只回傳 :func:`annotate_formula` 繪製的位置,不繪製。",
+   "ko": ":func:`annotate_formula` 가 그릴 위치를 그리지 않고 돌려준다.",
+   "de": "Gibt den Ort zurück, an dem :func:`annotate_formula` zeichnet, ohne zu zeichnen.",
+   "hi": ":func:`annotate_formula` जहाँ बनाएगा वह स्थान लौटाता है, बनाए बिना।"
+  },
+  "annotate/formula_image": {
+   "fp": "178e60df40ea",
+   "en": "Turn a formula into a picture. The ground is transparent.",
+   "zh": "把公式变成图像。背景透明。",
+   "tw": "把公式變成圖像。背景透明。",
+   "ko": "수식을 그림으로 만든다. 배경은 투명하다.",
+   "de": "Eine Formel als Bild. Der Hintergrund ist durchsichtig.",
+   "hi": "सूत्र को चित्र में बदलता है। पृष्ठभूमि पारदर्शी है।"
+  },
+  "annotate/formula_values": {
+   "fp": "c7ee76021628",
+   "en": "Put measured values into a formula and make three steps: the formula, the formula with its values, and the answer.",
+   "zh": "把测得的数值代入公式,分成三步:公式、代入数值的式子、答案。",
+   "tw": "把測得的數值代入公式,分成三步:公式、代入數值的式子、答案。",
+   "ko": "측정한 값을 식에 넣어 세 단계로 만든다: 식, 값을 넣은 식, 답.",
+   "de": "Gemessene Werte in eine Formel einsetzen, in drei Schritten: Formel, Formel mit Werten, Ergebnis.",
+   "hi": "मापे गए मान सूत्र में रखकर तीन चरण बनाता है: सूत्र, मानों वाला सूत्र, उत्तर।"
+  },
+  "annotate/result_latex": {
+   "fp": "8374fcdf4daf",
+   "en": "Turn the result of another op into LaTeX: fitted lines, circles, planes and polynomials as formulas, matrices and poses as matrices, features as a table (tabular).",
+   "zh": "把其他 op 的结果变成 LaTeX 字符串:拟合的直线、圆、平面、多项式写成公式,矩阵和位姿写成矩阵,特征量写成表(tabular)。",
+   "tw": "把其他 op 的結果變成 LaTeX 字串:擬合的直線、圓、平面、多項式寫成公式,矩陣和位姿寫成矩陣,特徵量寫成表(tabular)。",
+   "ko": "다른 op의 결과를 LaTeX 문자열로 만든다: 맞춘 직선, 원, 평면, 다항식은 식으로, 행렬과 자세는 행렬로, 특징량은 표(tabular)로.",
+   "de": "Das Ergebnis eines anderen Op als LaTeX: angepasste Geraden, Kreise, Ebenen und Polynome als Formel, Matrizen und Posen als Matrix, Merkmale als Tabelle (tabular).",
+   "hi": "दूसरे op के परिणाम को LaTeX बनाता है: फ़िट की गई रेखा, वृत्त, तल और बहुपद सूत्र के रूप में, मैट्रिक्स और पोज़ मैट्रिक्स के रूप में, विशेषताएँ तालिका (tabular) के रूप में।"
+  },
+  "annotate/formula_svg": {
+   "fp": "681e60546a3d",
+   "en": "Turn a formula into an SVG string. All letters are outlines (path), so the viewer needs no font and it stays smooth when enlarged.",
+   "zh": "把公式变成 SVG 字符串。所有字都是轮廓(path),查看方不需要字体,放大也平滑。",
+   "tw": "把公式變成 SVG 字串。所有字都是輪廓(path),檢視方不需要字型,放大也平滑。",
+   "ko": "수식을 SVG 문자열로 만든다. 글자가 모두 윤곽선(path)이라 보는 쪽에 글꼴이 필요 없고 확대해도 매끄럽다.",
+   "de": "Eine Formel als SVG-Text. Alle Zeichen sind Umrisse (path): keine Schrift nötig, auch vergrößert glatt.",
+   "hi": "सूत्र को SVG पाठ बनाता है। सभी अक्षर रेखाएँ (path) हैं, इसलिए फ़ॉन्ट नहीं चाहिए और बड़ा करने पर भी चिकना रहता है।"
+  },
+  "annotate/formula_mathml": {
+   "fp": "b9d6cf1e0313",
+   "en": "Turn a formula into a ``<math>`` element (MathML) for HTML. ``display=False`` is the form for inside a sentence.",
+   "zh": "把公式变成可放入 HTML 的 ``<math>`` 元素(MathML)字符串。``display=False`` 是放在句子中的形式。",
+   "tw": "把公式變成可放入 HTML 的 ``<math>`` 元素(MathML)字串。``display=False`` 是放在句子中的形式。",
+   "ko": "수식을 HTML에 넣을 ``<math>`` 요소(MathML) 문자열로 만든다. ``display=False`` 는 문장 안에 넣는 형태.",
+   "de": "Eine Formel als ``<math>``-Element (MathML) für HTML. ``display=False`` ist die Form im Satz.",
+   "hi": "सूत्र को HTML के लिए ``<math>`` तत्व (MathML) बनाता है। ``display=False`` वाक्य के भीतर का रूप है।"
+  },
+  "annotate/op_formula": {
+   "fp": "89b0d3185c87",
+   "en": "Return the formula of an op as LaTeX, with a table of which argument each symbol is and the packages it needs.",
+   "zh": "以 LaTeX 返回 op 说明中的公式(附各符号对应哪个参数的表和所需的宏包)。",
+   "tw": "以 LaTeX 回傳 op 說明中的公式(附各符號對應哪個引數的表和所需的套件)。",
+   "ko": "op 설명의 수식을 LaTeX로 돌려준다(각 기호가 어느 인수인지의 표와 필요한 패키지 포함).",
+   "de": "Gibt die Formel eines Op als LaTeX zurück, mit der Zuordnung der Zeichen zu den Argumenten und den nötigen Paketen.",
+   "hi": "op का सूत्र LaTeX में लौटाता है, साथ में कौन-सा चिह्न कौन-सा तर्क है इसकी तालिका और ज़रूरी पैकेज।"
+  },
   "annotate/annotate_table": {
    "fp": "6e869c7b439c",
    "en": "Returns an image (image2d): draws a tab-separated string as a **table** (with a semi-transparent backing panel).",

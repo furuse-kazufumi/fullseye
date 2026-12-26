@@ -26,9 +26,10 @@ import numpy as np
 import formula_report
 import formula_set
 import formula_tree
+from formula_ops import op_formula
 from formula_tree import FormulaError
 
-__all__ = ["FormulaError", "formula_image", "formula_svg", "formula_mathml", "formula_values", "result_latex", "annotate_formula", "annotate_formula_layout",
+__all__ = ["FormulaError", "formula_image", "formula_svg", "formula_mathml", "formula_values", "result_latex", "op_formula", "annotate_formula", "annotate_formula_layout",
            "write_formula_docx", "write_formula_pptx", "write_formula_html"]
 
 

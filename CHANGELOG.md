@@ -5,6 +5,22 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.8)
+
+### Added
+
+- **Formulas (provisional: names and arguments may change).** `formula` typesets a part of LaTeX without TeX and without a font to install.
+  - `formula_image`, `formula_svg`, `formula_mathml`: a picture with a transparent ground, outlines, MathML.
+  - `formula_values`: the formula, the formula with the measured numbers, and the answer with unit and error. The answer comes from the values before
+    rounding; `±` appears only when an error was given.
+  - `annotate_formula`, `annotate_formula_layout`: a formula on a picture.
+  - `result_latex`: fitted lines, circles, planes, polynomials, matrices, poses, metrology results and tables of features as LaTeX.
+  - `write_formula_docx`, `write_formula_pptx`, `write_formula_html`: files with equations that can be edited.
+  - A window: `fullseye.show(r"E = mc^2", kind="formula")`, `fullseye show "E = mc^2" --kind formula`, and the MCP tool `fullseye_show`.
+  - Help pages typeset `$$...$$`; ten operations have their formula (`formula.op_formula`), and a test compares it with what the operation returns.
+- Not yet tried: opening the files in Word and PowerPoint, pasting into Word, and a real TeX.
+- The glyphs come from STIX Two Math (SIL Open Font License 1.1).
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

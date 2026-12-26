@@ -643,7 +643,7 @@ def svg(box, pad=4.0, color="#000000", background=None, title=""):
     """The formula as an SVG picture made of outlines only: no font is needed to show it."""
     from html import escape
     left, top, width, height = frame(box, pad)
-    ground = '<rect width="100%%" height="100%%" fill="%s"/>' % escape(background, quote=True) if background else ""
+    ground = '<rect width="%d" height="%d" fill="%s"/>' % (width, height, escape(background, quote=True)) if background else ""      # 100% は Qt が 100 と読む
     paths = "".join('<path d="%s"/>' % d for d in (mark_path(m, left, top) for m in box.marks) if d)
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img"><title>%s</title>%s<g fill="%s">%s</g></svg>'
             % (width, height, width, height, escape(title), ground, escape(color, quote=True), paths))
