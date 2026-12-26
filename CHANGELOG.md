@@ -57,6 +57,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `bundle_adjust_mosaic`, `gen_bundle_adjusted_mosaic`: only pictures with a direct pair to the first one were placed, all others stayed on top of it. They are joined through the pair with the most agreeing points now; a picture without any connection is refused. It is still no simultaneous adjustment, and the help says so. It takes longer, because all pairs are fitted.
 - `sp_lowlands_center`, `sp_plateaus`: above 200,000 pixels (about 450 x 450) nothing was ever found. The limit is gone and both are much faster (3.5 to 0.06 s at 256 x 256); smaller pictures keep their values.
 - `hx_nonmax_dir`, `hx_detect_edge_segments`: slanted edges stayed thick, because the neighbours for 45 and 135 degrees were exchanged; the help described it as a limitation. `hx_detect_edge_segments` finds slanted lines better.
+- `get_region_polygon`: the points were sorted by their angle round the centre, a zigzag for every shape with a bay, and `tolerance` did nothing. The outline is followed now and thinned by `tolerance`. Of several separate parts the largest is returned, with a warning.
 
 ### Defaults that changed since 1.3.4
 
@@ -110,6 +111,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `bundle_adjust_mosaic`, pictures without a pair to the first one | no movement | placed through their neighbours |
 | `sp_lowlands_center`, `sp_plateaus` on a picture of 500 x 520 | nothing | the spots |
 | `hx_nonmax_dir`, a slanted edge | a thick band | thin, like a straight one |
+| `get_region_polygon` | all outline pixels, sorted by angle | corners in the order of the outline |
 
 ## 1.3.4 — 2026-12-26
 

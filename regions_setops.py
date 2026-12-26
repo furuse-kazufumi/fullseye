@@ -210,14 +210,22 @@ def get_region_runs(region):
 
 
 def get_region_polygon(region, tolerance=1.5):
-    """領域外形の多角形近似頂点を返す(get_region_polygon)。"""
-    from scipy.ndimage import binary_erosion
+    """領域外形の多角形近似頂点を、輪郭に沿った順で返す(get_region_polygon)。
+
+    外側の境界画素(中心の (row, col))を追跡し、``tolerance`` [px] の Douglas-Peucker で間引く。
+    先頭の点は末尾に繰り返さない。穴は見ない。8 近傍で離れた成分が複数あれば最大の成分だけを返し、
+    RuntimeWarning を出す(1 本の多角形では表せない)。
+    """
+    from scipy.ndimage import label
+    from backends_auto import _moore_boundaries
+    from backends_xldgeom import _dp
     r = _r(region)
-    border = r & ~binary_erosion(r)
-    rs, cs = np.where(border)
-    if rs.size == 0:
+    lab, n = label(r, structure=np.ones((3, 3), bool))
+    if n == 0:
         return np.zeros((0, 2))
-    pts = np.column_stack([rs, cs]).astype(float)
-    c = pts.mean(0)
-    ang = np.arctan2(pts[:, 0] - c[0], pts[:, 1] - c[1])
-    return pts[np.argsort(ang)]
+    if n > 1:
+        import warnings
+        warnings.warn("get_region_polygon: the region has %d separate parts; only the largest is "
+                      "returned" % n, RuntimeWarning, stacklevel=2)
+        r = lab == 1 + int(np.argmax(np.bincount(lab.ravel())[1:]))
+    return _dp(_moore_boundaries(r)[0], float(tolerance))[:-1]
