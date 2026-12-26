@@ -109,8 +109,6 @@ KNOWN_FALLS_BACK_ON_EDGE: dict = {
     "img_to_monogenic": (BY_DESIGN, frozenset({"tiny4"}),
         "4x4 画像には波長 9 px 前後の帯域に入る空間周波数が無い(monogenic_signal の明示拒否)。"
         "2026-10-07 まで knob a=0 が波長 2 px(ナイキスト)へ写り全入力で拒否していた —— 写しを 3〜15 px に直した"),
-    "sk_wavelet": (BACKEND, frozenset({"const0", "const1", "const_mid"}),
-        "skimage.denoise_wavelet が分散 0 の定数画像で全画素 NaN を返す(source=output)"),
     "tb_alpha_shape_boundary": (BY_DESIGN, frozenset({"coincident", "collinear", "plane_only", "single"}),
         "退化点群(共面・共線・一致・1 点)は Qhull が四面体分割できず拒否"),
     "tb_bandpass": (BY_DESIGN, frozenset({"tiny2"}),
@@ -214,8 +212,6 @@ KNOWN_FALLS_BACK_ON_EDGE: dict = {
         "定数画像から種(seed)が作れない"),
     "xsp_savgol": (BACKEND, frozenset({"tiny4"}),
         "savgol の窓長が 4 画素を超える"),
-    "xwt_mra_component": (BACKEND, frozenset({"tiny4"}),
-        "pywt MRA の分解段数が 4x4 画像に足りない"),
 }
 
 #: ★2026-10-24: kornia 0.9 未満の環境でだけ **全入力で理由つきで断る** op。
