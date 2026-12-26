@@ -266,18 +266,18 @@ def exhaustive_match_mg(image, template, metric="sad"):
     """マルチグリッド全探索テンプレートマッチ(粗密で高速化)(exhaustive_match_mg)。"""
     from scipy.ndimage import zoom
     im = _img(image); t = _img(template)
+    if t.shape[0] > im.shape[0] or t.shape[1] > im.shape[1]:
+        return None                                # 縮小の丸めで粗レベルだけ収まることがある
     # 粗レベルで候補、細レベルで精緻化
     best = None
     for scale in (0.5, 1.0):
         i2 = zoom(im, scale, order=1); t2 = zoom(t, scale, order=1)
         H, W = i2.shape; th, tw = t2.shape
-        if H <= th or W <= tw:
+        if H < th or W < tw:
             continue
-        rr = range(0, H - th, 1) if scale == 1.0 and best else range(0, H - th)
-        cr = range(0, W - tw)
         best_local = None
-        for r in range(0, H - th):
-            for c in range(0, W - tw):
+        for r in range(0, H - th + 1):             # 最後の位置 H - th も含む
+            for c in range(0, W - tw + 1):
                 patch = i2[r:r + th, c:c + tw]
                 d = np.abs(patch - t2).sum() if metric == "sad" else ((patch - t2) ** 2).sum()
                 if best_local is None or d < best_local[0]:
