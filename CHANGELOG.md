@@ -125,6 +125,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `prepare_vol_probe` with `spline_orders` keeps a copy of the volume. Before, a later write to the array
   changed the linear probes but not the cubic ones. The copy costs the memory of one volume.
 
+### Image windows on Windows 11: pin and "always in front" stand in the title bar
+
+- The two switches stand left of minimize, with ON or OFF beside the drawing. The buttons of Windows, its title and its behaviour stay.
+  The tools of the picture stay in the thin row. Where the title bar cannot take them (narrow window, Windows 10, high contrast, Linux,
+  macOS) they stand at the right end of that row as in 1.3.4.
+- "Always in front" has a new drawing, an arrow up to a line, in the title bar and in the row. The two sheets of 1.3.4 looked like "copy".
+- Changed default: the title bar of an image window has the dark colour of the row below it, also when Windows is set to light.
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design

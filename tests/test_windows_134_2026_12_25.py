@@ -349,6 +349,80 @@ def test_in_front_never_takes_the_keyboard_and_no_call_ends_it():
     assert all(flags & 0x0013 == 0x0013 for _, flags in calls)   # neither moved nor resized nor activated
 
 
+def _title_desktop(**facts):
+    """The Windows side of the title bar with an invented system: what it answers and what it is told."""
+    import ctypes
+    if os.name != "nt":
+        pytest.skip("the title bar is used on Windows only")
+    from ctypes import wintypes
+    facts = dict(dict(contrast=0, visible=True, iconic=False, refused=0, zoomed=False, dpi=192, before=None, topmost=False), **facts)
+    calls = []
+
+    def settings(_, size, space, __):
+        ctypes.cast(space, ctypes.POINTER(ctypes.c_uint32))[1] = facts["contrast"]
+
+    def attribute(handle, number, space, size):                  # the buttons of the system: 292 wide, 57 high, at the right
+        ctypes.cast(space, ctypes.POINTER(wintypes.RECT))[0] = wintypes.RECT(facts["width"] - 304, 0, facts["width"] - 12, 57)
+        return 0
+    desktop = object.__new__(service.WindowsDesktop)
+    from PySide6 import QtGui
+    desktop.QtGui, desktop.c, desktop.w = QtGui, ctypes, wintypes
+    desktop._frame = lambda handle: (SimpleNamespace(left=1000, top=100),) * 2
+    desktop.user = SimpleNamespace(
+        SystemParametersInfoW=settings, IsWindowVisible=lambda h: facts["visible"], IsIconic=lambda h: facts["iconic"],
+        IsZoomed=lambda h: facts["zoomed"], GetDpiForWindow=lambda h: facts["dpi"], GetSystemMetricsForDpi=lambda n, dpi: {33: 8, 92: 5}[n],
+        GetWindow=SimpleNamespace(), GetWindowLongW=lambda h, n: 8 if facts["topmost"] else 0,
+        SetWindowPos=lambda *a: calls.append((a[0], getattr(a[1], "value", a[1]), a[-1])))
+
+    class Before:                                                # GetWindow gets argtypes, so a lambda in a namespace does as well
+        def __call__(self, handle, which):
+            assert which == 3
+            return facts["before"]
+    desktop.user.GetWindow = Before()
+    desktop.dwm = SimpleNamespace(DwmSetWindowAttribute=lambda *a: facts["refused"], DwmGetWindowAttribute=attribute)
+    return desktop, calls
+
+
+def test_the_title_bar_has_room_or_the_switches_stay_in_the_row():
+    window = SimpleNamespace(winId=lambda: 7)
+    assert _title_desktop(width=1426)[0].title_room(window, 120) == (1000 + 1122 - 240, 100, 240, 57)
+    assert _title_desktop(width=1426, zoomed=True)[0].title_room(window, 120) == (1882, 113, 240, 44)       # 13 are off the screen
+    assert _title_desktop(width=1426, dpi=96)[0].title_room(window, 120)[2] == 120
+    for why in (dict(contrast=1), dict(visible=False), dict(iconic=True), dict(refused=-1), dict(width=700)):
+        assert _title_desktop(**dict(dict(width=1426), **why))[0].title_room(window, 120) is None, why
+
+
+def test_the_switches_in_the_title_bar_change_no_order_and_take_no_keyboard():
+    over, window, rect = SimpleNamespace(winId=lambda: 8), SimpleNamespace(winId=lambda: 7), (1, 2, 3, 4)
+    for facts, after in ((dict(before=8), None), (dict(before=5), 5), (dict(before=None, topmost=True), -1), (dict(before=None), 0)):
+        desktop, calls = _title_desktop(width=1426, **facts)
+        desktop.lay(over, rect, window)
+        (handle, place, flags), = calls
+        assert handle == 8 and (place or 0) & 0xFFFFFFFF == (after or 0) & 0xFFFFFFFF, facts
+        assert flags & 0x0210 == 0x0210 and bool(flags & 0x0004) is (facts["before"] == 8)       # not activated, owner order as it was
+
+
+def test_the_same_switches_stand_in_the_title_bar_or_in_the_row(person):
+    view.show(picture(), place=(0, 0, 500, 400))
+    state = ("(lambda w: [w.over.isVisible(), w.switches.isVisible(), [b.text() for b in w.over.findChildren(QtWidgets.QToolButton)], "
+             "sum(b.isVisible() for b in w.tools.findChildren(QtWidgets.QToolButton))])(windows[1])")
+    room = "[setattr(service.QtDesktop, 'title_room', lambda *a: %s), setattr(service.QtDesktop, 'lay', lambda *a: None, ), windows[1].use_title()] and None"
+    assert person.does(state) == [False, True, ["OFF", "OFF"], 6]
+    person.does(room % "(300, 0, 120, 30)")
+    assert person.does(state) == [True, False, ["OFF", "OFF"], 6]
+    person.does("QtTest.QTest.mouseClick(windows[1].over.findChildren(QtWidgets.QToolButton)[0], QtCore.Qt.MouseButton.LeftButton)")
+    facts = view.windows()["windows"][0]
+    assert facts["pinned"] is True and facts["clicked_last"] is True and person.does(state)[2] == ["ON", "OFF"]
+    assert view.windows("close", "all")["left_pinned"] == ["W1: main"]
+    person.does("windows[1].resize(200, 300)")
+    narrow = person.does(state)[3]
+    person.does(room % "None")
+    assert person.does(state)[:3] == [False, True, ["ON", "OFF"]] and person.does(state)[3] < narrow
+    person.does(room % "(300, 0, 120, 30)")
+    person.does("windows[1].close()")
+    assert person.does("[w for w in QtWidgets.QApplication.topLevelWidgets() if w.isVisible()] == []") is True
+
+
 # --------------------------------------------------------------------------- #
 # 3. the mark
 # --------------------------------------------------------------------------- #
@@ -412,6 +486,23 @@ def test_the_window_says_what_the_mark_is_and_here_means_it(person):
     where = person.does("(lambda w, c: [w.mark_line.y(), w.mark_line.height(), c.viewport().mapTo(w.centralWidget(), "
                         "c.mapFromScene(1.5, 46.5)).y()])(windows[1], windows[1].pane.canvas)")
     assert not where[0] <= where[2] <= where[0] + where[1], where
+
+
+def test_no_two_buttons_look_alike_at_100_percent(pane):  # noqa: F811
+    """In 1.3.4 "always in front" was two sheets, like "copy". Compared at 16 x 16 pixels; a shift of one pixel makes no difference."""
+    QtGui, QtCore, marks = pane.QtGui, pane.QtCore, {}
+    for name in ("fit", "actual", "zin", "zout", "copy", "save", "pin", "pin_off", "front", "front_off"):
+        image = widget.icon(QtGui, QtCore, name).pixmap(16, 16).toImage().convertToFormat(QtGui.QImage.Format.Format_ARGB32)
+        marks[name] = np.array([[image.pixelColor(x, y).alphaF() for x in range(image.width())] for y in range(image.height())])
+
+    def alike(a, b):
+        moved = [np.roll(b, (y, x), (0, 1)) for y in (-1, 0, 1) for x in (-1, 0, 1)]
+        return max(np.minimum(a, m).sum() / np.maximum(a, m).sum() for m in moved)
+    for switch in ("pin", "pin_off", "front", "front_off"):
+        assert marks[switch].sum() > 10
+        for other in marks:
+            if other.split("_")[0] != switch.split("_")[0]:
+                assert alike(marks[switch], marks[other]) < 0.6, (switch, other)
 
 
 def test_the_new_words_exist_in_every_language():
