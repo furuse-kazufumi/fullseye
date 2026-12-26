@@ -21,9 +21,9 @@ place and keeps its marks. `of` names the element that this one is a part of; a 
 | Object | Fields (usual value) |
 |---|---|
 | drawing | `kind` flow, sequence, state, timing, block, other · `title` · `elements` · `steps` · `axis` · `signals` |
-| shape | `x y w h` · `form` rect, round, pill, ellipse, diamond, hexagon, cylinder, polygon (rect) · `points` for polygon only · `role` (node) · `fill` `stroke` (by role) · `width` (1.5) · `dash` solid, dash, dot · `of` |
-| line | `points` [[x, y], ...], two or more · `source` `target` ids · `head` `tail` none, arrow, open, triangle, dot, circle, cross (none) · `curve` straight, smooth · `role` (plain) · `stroke` · `width` (1.5) · `dash` · `of` |
-| text | `x y` (y = middle of the height) · `text`, `\n` breaks the line · `size` (14) · `anchor` start, middle, end (middle) · `bold` `mono` (false) · `width` = most that it may take, a longer text gets smaller (0 = no limit) · `back` = paper behind it, for words on a line (false) · `role` · `color` · `of` |
+| shape | `x y w h` · `form` rect, round, pill, ellipse, diamond, hexagon, cylinder, polygon (rect) · `points` for polygon only · `role` (node) · `fill` `stroke` (by role) · `width` (1.5) · `dash` solid, dash, dot · `alpha` of the fill, 0 to 1 (1) · `image` = a PNG file as base64 text, for the form rect · `of` |
+| line | `points` [[x, y], ...], two or more · `source` `target` ids · `head` `tail` none, arrow, open, triangle, dot, circle, cross (none) · `curve` straight, smooth · `role` (plain) · `stroke` · `width` (1.5) · `dash` · `alpha` (1) · `of` |
+| text | `x y` (y = middle of the height) · `text`, `\n` breaks the line · `size` (14) · `anchor` start, middle, end (middle) · `bold` `mono` (false) · `width` = most that it may take, a longer text gets smaller (0 = no limit) · `back` = paper behind it, for words on a line (false) · `turn` = read upwards (false) · `role` · `color` · `of` |
 | step | `ids` · `text` |
 | axis | time `t0`..`t1` at `x0`..`x1`; the cursor runs from `y0` to `y1` · `unit` |
 | signal | `id` of the element that draws it · `name` · `times` (never going back) · `levels`, as many: number, text or null = not known. `levels[i]` holds from `times[i]` on |
@@ -35,3 +35,7 @@ Limits: 50,000 elements, numbers within ±10,000,000 and finite, a text up to 4,
 noticed; a field of your own begins with `x-`. A reader refuses another `version`.
 
 `text_width(text, size, bold, mono)` estimates a width without a font, for layouts.
+
+One type for the whole package: `as_drawing(value)` turns into it a `Drawing`, its dict or JSON, any object with a method `to_drawing()`, and the
+lens and set-up drawings of `optdraw`. `fullseye.show` asks it for every value, so a function that returns one of these has a window, PNG, SVG, PDF, search
+and marks without further work. A chart saves itself as `.json` in this format, too.

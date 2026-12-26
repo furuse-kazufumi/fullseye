@@ -1159,7 +1159,8 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     sub.add_parser("show", aliases=["view"], add_help=False, parents=[show_parser()],
                    help="show a picture file in a window (returns at once, the window stays)")
     sub.add_parser("windows", add_help=False, parents=[windows_parser()],
-                   help="the windows of this conversation: list, place, front, tile, zoom, copy, save, rename, close")
+                   help="the windows of this conversation: list, place, front, tile, zoom, copy, save, rename, close, do")
+    sub.add_parser("chart", add_help=False, help="histogram, hue, profile or scatter of a picture, linked with its window (fullseye chart --help)")
 
     p = sub.add_parser("run", help="run a saved pipeline (JSON or ops string) via FullseyeEngine")
     p.add_argument("pipeline", help="a pipeline .json (Studio 'Save pipeline') or a comma-separated ops string")
@@ -1276,7 +1277,7 @@ def _main() -> int:
 def main() -> int:
     """CLI の入口で起動例外を案内へ変え、元の traceback も残す。 / Explain startup failures without hiding tracebacks."""
     try:
-        if sys.argv[1:2] in (["show"], ["view"], ["windows"]):       # answers at once: no operator is needed
+        if sys.argv[1:2] in (["show"], ["view"], ["windows"], ["chart"]):       # answers at once: no operator is needed
             from fullseye_view import cli
             return cli(sys.argv[1:])
         return _main()

@@ -30,6 +30,7 @@ ROLES = ("node", "group", "accent", "ok", "warn", "error", "note", "muted", "pla
 MAX_ELEMENTS = 50_000
 MAX_NUMBER = 1e7
 MAX_TEXT = 4000
+MAX_IMAGE = 32 << 20                                             # characters of one picture
 
 #: What a role looks like: (fill, line, text). "ground" is the paper; the marks are those of the window.
 LOOKS = {
@@ -66,6 +67,8 @@ class Shape:
     width: float = 1.5
     dash: str = "solid"
     of: str = ""                                                 # the element that this one is a part of
+    alpha: float = 1.0                                           # how much of the fill covers what is below it, 0 ... 1
+    image: str = ""                                              # a picture in the box of a rect: a PNG file as base64 text
 
 
 @dataclass(slots=True)
@@ -83,6 +86,7 @@ class Line:
     width: float = 1.5
     dash: str = "solid"
     of: str = ""
+    alpha: float = 1.0
 
 
 @dataclass(slots=True)
@@ -101,6 +105,7 @@ class Text:
     width: float = 0.0                                           # the most that it may take; a longer text gets smaller. 0 = no limit
     back: bool = False                                           # with the colour of the paper behind it (a word on a line)
     of: str = ""
+    turn: bool = False                                           # read upwards, as beside an upright axis
 
 
 @dataclass(slots=True)
@@ -327,9 +332,11 @@ def check(drawing):
             _string(e.text, where, "text")
             _choice(e.anchor, ANCHORS, where, "anchor")
             _color(e.color, where, "color")
-            e.bold, e.mono, e.back = e.bold is True, e.mono is True, e.back is True
+            e.bold, e.mono, e.back, e.turn = e.bold is True, e.mono is True, e.back is True, e.turn is True
             continue
-        e.width = _number(e.width, where, "width", 0)
+        e.width, e.alpha = _number(e.width, where, "width", 0), _number(e.alpha, where, "alpha", 0)
+        if e.alpha > 1:
+            raise DrawingError("%s: alpha must be from 0 to 1, got %g" % (where, e.alpha))
         _choice(e.dash, DASHES, where, "dash")
         _color(e.stroke, where, "stroke")
         if cls is Shape:
@@ -344,6 +351,9 @@ def check(drawing):
                 e.w, e.h = _number(e.w, where, "w", 0), _number(e.h, where, "h", 0)
                 if e.points:
                     raise DrawingError("%s: points belong to the form polygon only" % where)
+            if e.image != "":
+                if e.form != "rect" or not isinstance(e.image, str) or not e.image.startswith("iVBORw0KGgo") or len(e.image) > MAX_IMAGE:
+                    raise DrawingError("%s: image must be a PNG file as base64 text of at most %d MB, in a rect" % (where, MAX_IMAGE >> 20))
         else:
             e.points = _points(e.points, where, 2)
             _choice(e.head, ENDS, where, "head")
@@ -573,6 +583,12 @@ def text_fit(e, width=None):
 
 def text_box(e, width=None):
     """(x, y, w, h) of a text; *width* is the measured one at the size asked for, else an estimate."""
+    x, y, w, h = text_level(e, width)
+    return (e.x + y - e.y, e.y - (x - e.x) - w, h, w) if e.turn else (x, y, w, h)
+
+
+def text_level(e, width=None):
+    """The same for the text before it is turned upwards around (e.x, e.y)."""
     size = text_fit(e, width)
     w = (text_width(e.text, e.size, e.bold, e.mono) if width is None else width) * size / e.size
     h = (e.text.count("\n") + 1) * size * LINE_HEIGHT
@@ -661,13 +677,17 @@ def svg(drawing, theme="light", look=None, extra=(), size=None):
         one, two = colors(e, colours, grey)
         out.append('<g data-id="%s"%s>' % (_xml(e.id), ' data-of="%s"' % _xml(e.of) if e.of else ""))
         if type(e) is Text:
-            size_, (tx, ty, tw, th) = text_fit(e), text_box(e)
+            size_, (tx, ty, tw, th) = text_fit(e), text_level(e)
+            if e.turn:
+                out.append('<g transform="rotate(-90 %.7g %.7g)">' % (e.x, e.y))
             if e.back:
                 out.append('<rect x="%.7g" y="%.7g" width="%.6g" height="%.6g" fill="%s"/>' % (tx - 3, ty, tw + 6, th, one))
             for i, line in enumerate(e.text.split("\n")):
                 out.append('<text x="%.7g" y="%.7g" font-family="%s" font-size="%.5g"%s text-anchor="%s" fill="%s" xml:space="preserve">%s</text>' % (
                     e.x, ty + (i + 0.5) * size_ * LINE_HEIGHT + size_ * 0.35, MONO if e.mono else SANS, size_,
                     ' font-weight="600"' if e.bold else "", e.anchor, two, _xml(line)))
+            if e.turn:
+                out.append("</g>")
         else:
             paths = shape_paths(e) if type(e) is Shape else line_paths(e)
             if mark:
@@ -679,7 +699,12 @@ def svg(drawing, theme="light", look=None, extra=(), size=None):
                 line = ' stroke="%s" stroke-width="%.4g" stroke-linejoin="round"' % (two, e.width) if two != "none" and e.width and sort != "solid" else ""
                 if dash and i == 0 and line:
                     line += ' stroke-dasharray="%g %g"' % dash
+                if e.alpha < 1:
+                    line += ' %s="%.4g"' % ("fill-opacity" if type(e) is Shape else "opacity", e.alpha)
                 out.append('<path d="%s" fill="%s"%s/>' % (_d(commands), fill, line))
+            if type(e) is Shape and e.image:
+                out.append('<image x="%.8g" y="%.8g" width="%.8g" height="%.8g" preserveAspectRatio="none"%s href="data:image/png;base64,%s"/>' % (
+                    e.x, e.y, e.w, e.h, ' opacity="0.3"' if grey else "", e.image))
         out.append("</g>")
     return "\n".join([*out, *extra, "</svg>"]) + "\n"
 

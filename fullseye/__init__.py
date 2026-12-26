@@ -28,7 +28,7 @@ def _show_command() -> None:
     import sys
 
     words = list(getattr(sys, "orig_argv", None) or [])
-    if sys.argv[:1] != ["-m"] or sys.argv[1:2] not in (["show"], ["view"], ["windows"]) or "-m" not in words:
+    if sys.argv[:1] != ["-m"] or sys.argv[1:2] not in (["show"], ["view"], ["windows"], ["chart"]) or "-m" not in words:
         return
     if words[words.index("-m") + 1:] != ["fullseye"] + sys.argv[1:]:
         return                                             # a script of its own that only has these words as arguments

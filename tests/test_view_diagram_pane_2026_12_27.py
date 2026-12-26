@@ -385,3 +385,38 @@ def test_released_pane_is_quiet(pane):
     p.canvas.repaint()
     with pytest.raises(ValueError, match="empty"):
         p.command("fit")
+
+
+def test_clear_colours_upright_words_and_pictures_look_the_same_everywhere(pane):
+    """Alpha, turned words and a picture in a shape: the window (Qt) and the file (Pillow) agree, and SVG names them."""
+    import base64
+    import io
+
+    from PIL import Image
+
+    from fullseye_diagram_model import DiagramModel
+    space = io.BytesIO()
+    Image.fromarray(np.dstack([np.full((8, 8), v, np.uint8) for v in (200, 30, 40)])).save(space, "PNG")
+    d = Drawing(elements=[
+        Shape("below", 0, 0, 200, 100, fill="#ffffff", stroke="none", width=0),
+        Shape("half", 20, 20, 60, 60, fill="#0000ff", alpha=0.5, stroke="none", width=0),
+        Line("thin", [[0, 90], [200, 90]], stroke="#000000", width=6, alpha=0.25),
+        Shape("photo", 120, 20, 40, 40, fill="none", stroke="none", width=0, image=base64.b64encode(space.getvalue()).decode("ascii")),
+        Text("up", 185, 50, "IIIIIIII", 16, turn=True, color="#000000")])
+    p = pane(d)
+    qt = p.image(1.0, "light").convertToFormat(QtGui.QImage.Format.Format_RGB888)
+    seen = np.frombuffer(qt.constBits(), np.uint8).reshape(qt.height(), qt.bytesPerLine())[:, :qt.width() * 3].reshape(qt.height(), qt.width(), 3).astype(int)
+    file = np.asarray(DiagramModel(d).picture(1.0).convert("RGB")).astype(int)
+    for name, image, one in (("window", seen, p.model), ("file", file, DiagramModel(d))):
+        x, y = (round(-v) for v in one.bounds[:2])
+        assert np.abs(image[y + 50, x + 50] - (128, 128, 255)).max() <= 2, name
+        assert np.abs(image[y + 90, x + 100] - (191, 191, 191)).max() <= 2, name
+        assert np.abs(image[y + 40, x + 140] - (200, 30, 40)).max() <= 2
+        dark = np.argwhere(image[y + 5:y + 80, x + 165:x + 200].max(axis=2) < 140)
+        assert len(dark) and np.ptp(dark[:, 0]) > 2 * np.ptp(dark[:, 1])       # the word is higher than wide
+    text = d.to_svg()
+    assert 'fill-opacity="0.5"' in text and "rotate(-90 185 50)" in text and "data:image/png;base64," in text
+    with pytest.raises(ValueError, match="alpha must be"):
+        Drawing(elements=[Shape("a", alpha=2.0)]).to_json()
+    with pytest.raises(ValueError, match="image must be a PNG"):
+        Drawing(elements=[Shape("a", image="file:///etc/passwd")]).to_json()

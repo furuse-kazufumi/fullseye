@@ -1084,6 +1084,9 @@ def _dashed(line, on, off):
 
 
 def _pillow(model, scale, theme, marks, most):
+    import base64
+    import io
+
     from PIL import Image, ImageDraw
     if theme not in fmt.LOOKS:
         raise ValueError("theme is dark or light, not %r" % (theme,))
@@ -1115,13 +1118,27 @@ def _pillow(model, scale, theme, marks, most):
         one, two = fmt.colors(e, colours, grey)
         if type(e) is Text:
             real = max(_font(e.size * s).getlength(line) for line in e.text.split("\n")) / s
-            letters, (tx, ty, tw, th) = fmt.text_fit(e, real), fmt.text_box(e, real)
+            letters, (tx, ty, tw, th) = fmt.text_fit(e, real), fmt.text_level(e, real)
+            if e.turn:
+                if letters * scale >= 2:
+                    part = Image.new("L", (max(1, math.ceil((tw + 4) * s)), max(1, math.ceil(th * s))))
+                    ImageDraw.Draw(part).multiline_text((part.width / 2, part.height / 2), fmt._BAD.sub("\ufffd", e.text), 255, _font(letters * s), "mm")
+                    bx, by, bw, bh = fmt.text_box(e, real)
+                    part = part.transpose(Image.Transpose.ROTATE_90)
+                    image.paste(two, (round((bx + bw / 2 - x0) * s - part.width / 2), round((by + bh / 2 - y0) * s - part.height / 2)), part)
+                continue
             if e.back:
                 pen.rectangle([*scaled([(tx - 3, ty)])[0], *scaled([(tx + tw + 3, ty + th)])[0]], one)
             for i, line in enumerate(e.text.split("\n")):
                 write_text(e.x, ty + (i + 0.5) * letters * fmt.LINE_HEIGHT, fmt._BAD.sub("\ufffd", line), letters, two, {"start": "lm", "middle": "mm", "end": "rm"}[e.anchor])
             continue
         paths = fmt.shape_paths(e) if type(e) is Shape else fmt.line_paths(e)
+        below = None
+        if e.alpha < 1:                                          # drawn on a copy, which then covers its part only
+            box, margin = fmt.box(e), 2 * e.width + 12
+            corner = scaled([(box[0] - margin, box[1] - margin), (box[0] + box[2] + margin, box[1] + box[3] + margin)])
+            area = [min(size_, max(0, int(v))) for v, size_ in zip(corner[0], image.size)] + [max(0, min(size_, int(v) + 1)) for v, size_ in zip(corner[1], image.size)]
+            below = image.crop(area) if area[2] > area[0] and area[3] > area[1] else None
         for i, (sort, commands) in enumerate(paths):
             lines = fmt.flat(commands)
             if mark and i == 0:
@@ -1134,6 +1151,12 @@ def _pillow(model, scale, theme, marks, most):
                 if two != "none" and e.width and sort != "solid":
                     for part in _dashed(line, *fmt.DASH[e.dash]) if e.dash != "solid" and i == 0 else [line]:
                         stroke(part, two, e.width)
+        if below is not None:
+            image.paste(Image.blend(below, image.crop(area), e.alpha), area[:2])
+        if type(e) is Shape and e.image and e.w and e.h:
+            with Image.open(io.BytesIO(base64.b64decode(e.image))) as inside:
+                inside = inside.convert("RGBA").resize((max(1, round(e.w * s)), max(1, round(e.h * s))), Image.Resampling.BILINEAR)
+            image.paste(inside, tuple(round(v) for v in scaled([(e.x, e.y)])[0]), inside)
     if marks and model.drawing.axis:
         a = model.drawing.axis
         for x, words, side in model.cursor_labels():

@@ -164,7 +164,7 @@ def _scene_class(QtGui, QtCore):
             # lines that run only across and upright: very thin ones need no smooth edges, and drawing them so takes a tenth of the time
             self.square = [type(e) is Line and e.curve == "straight" and e.dash == "solid" and all(a[0] == b[0] or a[1] == b[1] for a, b in zip(e.points, e.points[1:]))
                            for e in model.elements]
-            self.corners = {}                                    # index -> polygon of such a line
+            self.corners, self.pictures = {}, {}                 # index -> polygon of such a line; index -> picture in a shape
             b = model.boxes                                      # for "what is in this part": with thick lines, arrow heads and marks
             more = np.array([(0 if type(e) is Text else e.width) + 12 for e in model.elements], float).reshape(-1, 1)
             self.low, self.high = b[:, :2] - more, b[:, :2] + b[:, 2:] + more
@@ -173,9 +173,15 @@ def _scene_class(QtGui, QtCore):
             """Paths, or laid out words, of an element: made when it is first large enough to be seen."""
             if self._items[i] is None:
                 e = self.model.elements[i]
-                self._items[i] = self._words(e, self.model.boxes[i]) if type(e) is Text else [
+                self._items[i] = self._words(e, fmt.text_level(e, measure(e))) if type(e) is Text else [
                     (sort, path_of(c)) for sort, c in (fmt.shape_paths(e) if type(e) is Shape else fmt.line_paths(e))]
             return self._items[i]
+
+        def inside_picture(self, i):
+            """The picture in a shape, read once."""
+            if i not in self.pictures:
+                self.pictures[i] = QtGui.QImage.fromData(QtCore.QByteArray.fromBase64(self.model.elements[i].image.encode("ascii")), "PNG")
+            return self.pictures[i]
 
         @staticmethod
         def _words(e, b):
@@ -225,9 +231,12 @@ def _scene_class(QtGui, QtCore):
                         if one != "none":
                             p.fillRect(QRectF(x - 3, y, w + 6, h), QtGui.QColor(one))
                         if e.text.strip():
-                            tiny.setdefault(two, []).append(QRectF(x, y + h * 0.38, w, h * 0.24))
+                            tiny.setdefault(two, []).append(QRectF(x + w * 0.38, y, w * 0.24, h) if e.turn else QRectF(x, y + h * 0.38, w, h * 0.24))
                         continue
                     font, factor, letters, area = get(i)
+                    if e.turn:
+                        p.save()
+                        self._upwards(p, e)
                     if one != "none":
                         p.fillRect(area, QtGui.QColor(one))
                     if two not in pens:
@@ -246,6 +255,9 @@ def _scene_class(QtGui, QtCore):
                             p.drawText(QPointF(left, base), line)
                         else:
                             p.drawStaticText(QPointF(left, top), static)
+                    if e.turn:
+                        p.restore()
+                        now_brush = None
                     continue
                 if mark:
                     color = QtGui.QColor(mark)
@@ -268,6 +280,11 @@ def _scene_class(QtGui, QtCore):
                     if e.width * scale < 0.3:                    # the arrow heads are smaller than a pixel or two
                         continue
                     skip = 1                                     # only the signs at its ends are left to draw
+                if e.alpha < 1:
+                    now_pen = now_brush = None
+                    p.save()
+                    if type(e) is Line:
+                        p.setOpacity(p.opacity() * e.alpha)
                 key = (two, e.width, e.dash)
                 if key not in pens:
                     pens[key] = pens[key, 0] = NONE
@@ -282,8 +299,13 @@ def _scene_class(QtGui, QtCore):
                         continue
                     pen = NONE if sort == "solid" else pens[key] if n == 0 else pens[key, 0]
                     paint = one if sort in ("both", "ground") else two if sort == "solid" else "none"
+                    if e.alpha < 1 and type(e) is Shape and paint != "none":
+                        paint = paint, e.alpha
                     if paint not in brushes:
-                        brushes[paint] = QtGui.QBrush(QtGui.QColor(paint))
+                        color = QtGui.QColor(paint if isinstance(paint, str) else paint[0])
+                        if not isinstance(paint, str):
+                            color.setAlphaF(e.alpha)
+                        brushes[paint] = QtGui.QBrush(color)
                     if pen is not now_pen:
                         p.setPen(pen)
                         now_pen = pen
@@ -291,6 +313,15 @@ def _scene_class(QtGui, QtCore):
                         now_brush = brushes[paint]
                         p.setBrush(now_brush)
                     p.drawPath(path)
+                if e.alpha < 1:
+                    p.restore()
+                    now_pen = now_brush = None
+                if type(e) is Shape and e.image:
+                    p.save()
+                    p.setRenderHint(p.RenderHint.SmoothPixmapTransform, True)
+                    p.setOpacity(p.opacity() * (0.3 if one != (e.fill or self.colours[e.role][0]) else 1.0))
+                    p.drawImage(QRectF(e.x, e.y, e.w, e.h), self.inside_picture(i))
+                    p.restore()
             p.setPen(NONE)
             for color, areas in tiny.items():
                 color = QtGui.QColor(color)
@@ -340,6 +371,13 @@ def _scene_class(QtGui, QtCore):
                 p.translate(-dx * back, -dy * back)
 
         @staticmethod
+        def _upwards(p, e):
+            """From here on *p* writes upwards from the place of the text *e*."""
+            p.translate(e.x, e.y)
+            p.rotate(-90)
+            p.translate(-e.x, -e.y)
+
+        @staticmethod
         def _moving(p, e, item, how, one, two, scale):
             sort, value = how
             pen = QtGui.QPen(QtGui.QColor(two), max(1 if type(e) is Text else e.width, 0.75 / scale)) if two != "none" else NONE
@@ -352,6 +390,10 @@ def _scene_class(QtGui, QtCore):
             p.setOpacity(value) if sort == "new" else p.setTransform(value, True)
             if type(e) is Text:
                 font, factor, letters, area = item
+                if e.turn:
+                    p.translate(e.x, e.y)
+                    p.rotate(-90)
+                    p.translate(-e.x, -e.y)
                 if one != "none":
                     p.fillRect(area, QtGui.QColor(one))
                 p.setPen(pen)

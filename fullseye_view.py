@@ -819,7 +819,7 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     title : str, optional
         Text for the title of the window.
     window : str, optional
-        Name of the window. Left out it is "main" for a picture, and "text", "table", "number" or "graph" for the others, so that a
+        Name of the window. Left out it is "main" for a picture and 3-D, and the name of the kind ("table", "diagram", ...) for the others, so that a
         table stands beside its picture. Every name is a window of its own: ``show(a, window="before", place="left")``,
         ``show(b, window="after", place="right")``. The title bar shows number and name ("W2: before"); both work here.
     place : str or four numbers, optional
@@ -900,7 +900,7 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     reason = why_not()
     if reason:
         return Answer(facts, shown=False, reason=reason)
-    if not window and item["kind"] in ("text", "table", "number", "graph"):
+    if not window and item["kind"] not in ("picture", "3d"):
         window = item["kind"]                                    # a table does not push the picture away that it was measured on
     header = {"do": "show", "owner": _owner(), "window": window or "main", "title": title, "place": _plain(place),
               "screen": screen, "zoom": zoom, "at": _plain(at), "area": _plain(area), "server": server, "run": run,
@@ -1388,7 +1388,7 @@ def window_lines(facts, full=True):
     if facts.get("mode") == "free" and facts.get("area"):
         zoom["area"] = ",".join(map(str, facts["area"]))
     if facts.get("view"):                                        # 3-D: from where, and the point in the middle when it is not all of it
-        zoom.update(view=facts["view"], at=",".join("%g" % v for v in facts["at"]) if facts.get("mode") == "free" else None, pivot=facts.get("pivot"))
+        zoom.update(view=facts["view"], at=",".join("%g" % v for v in facts["at"]) if facts.get("mode") == "free" and facts.get("at") else None, pivot=facts.get("pivot"))
     held = {key: "yes" for key in ("pinned", "front") if facts.get(key)}
     state = [text for key, text in (("minimized", "minimized"), ("moved_by_person", "moved by the person")) if facts.get(key)]
     if full:
@@ -1670,11 +1670,14 @@ def cli_windows(argv, prog="fullseye windows"):
 
 
 def cli(argv):
-    """The commands of this module: ``show``, ``view`` (a second name) and ``windows``. ``None`` when *argv* is another command."""
+    """The commands of this module: ``show``, ``view`` (a second name), ``windows`` and ``chart``. ``None`` when *argv* is another command."""
     if argv[:1] in (["show"], ["view"]):
         return cli_show(argv[1:], "fullseye " + argv[0])
     if argv[:1] == ["windows"]:
         return cli_windows(argv[1:])
+    if argv[:1] == ["chart"]:
+        import fullseye_view_chart_model
+        return fullseye_view_chart_model.cli(argv[1:])
     return None
 
 

@@ -45,6 +45,8 @@ save(path)                            write what is shown
 command(words) -> str or dict         optional: a text, or a list of words, does what the mouse can do; the answer is one sentence, or facts with
                                       the sentence in "done". ValueError says what was expected. It must not read or write files.
                                       ``COMMANDS`` (class attribute or of the pane): the text that "help" gives
+wish() -> (width, height)             optional: the size in which the content is seen well, for a new window
+follow(pane or None)                  optional: the content was made from the window with this pane (a chart of a picture); link the two
 data() -> [array, ...]                what was given to the window, at full depth (``window:NAME`` as a source hands on all of them);
                                       ``sort`` (optional attribute) is the type that Fullseye's operations have for it
 marked() -> dict or None              what the person has marked: {"point": [x, y], "value": ...} or {"area": [x, y, width, height]}
@@ -636,7 +638,7 @@ def serve(endpoint):
         def tell_mark(self):
             """The line that says what the cross is for. It gives way when the mark is where it stands."""
             mark = self.pane.marked() if self.pane is not None else None
-            if not mark:
+            if not mark or not (mark.get("area") or mark.get("point")):      # the selection in a chart is said by the chart itself
                 self.mark_line.hide()
                 return
             where = mark.get("area") or mark["point"]
@@ -1334,6 +1336,9 @@ def serve(endpoint):
             try:
                 if any(header.get(k) is not None for k in ("zoom", "at", "area")):
                     window.pane.set_view(header.get("zoom"), header.get("at"), header.get("area"))
+                source = fullseye_view.source_window(item["meta"].get("source"))
+                if source and hasattr(window.pane, "follow"):
+                    window.pane.follow(getattr(conversation.find(source), "pane", None))
             except ValueError as exc:
                 job["remark"] = str(exc)
             self.waiting.append(job)
