@@ -52,7 +52,9 @@ def gen_cylinder_object_model_3d(radius: float = 1.0, height: float = 2.0, n: in
 
 # ── 3D モデル解析 ───────────────────────────────────────────────────────────── #
 def convex_hull_object_model_3d(points) -> np.ndarray:
-    """3D 凸包の頂点を返す(convex_hull_object_model_3d)。"""
+    """3D 凸包の頂点を返す(convex_hull_object_model_3d)。
+    返すのは頂点だけ。面も要るときは ``meshrepair.convex_hull``。
+    """
     from scipy.spatial import ConvexHull
     p = _pts(points)
     if len(p) < 4:
@@ -117,7 +119,9 @@ def union_object_model_3d(points_a, points_b) -> np.ndarray:
 
 
 def smooth_object_model_3d(points, k: int = 8) -> np.ndarray:
-    """各点を k 近傍の重心へ移動して平滑化(smooth_object_model_3d)。"""
+    """各点を k 近傍の重心へ移動して平滑化(smooth_object_model_3d)。
+    近傍の平均なので、曲がった面は内側へ縮む。縮みを抑えるには ``pcl_filter.mls_smooth``。
+    """
     from scipy.spatial import cKDTree
     p = _pts(points)
     if len(p) <= k:
@@ -174,7 +178,10 @@ def intersect_plane_object_model_3d(points, plane=(0.0, 0.0, 1.0, 0.0), tol: flo
 
 
 def triangulate_object_model_3d(points):
-    """主平面へ投影して Delaunay 三角形分割(triangulate_object_model_3d)。三角形頂点 index を返す。"""
+    """主平面へ投影して Delaunay 三角形分割(triangulate_object_model_3d)。三角形頂点 index を返す。
+    1 枚の面(地形・板の片面)向け。球や箱のような閉じた物は上下が重なって正しい面にならないので、
+    法線を付けて ``recon3d.poisson_lite`` を使う。
+    """
     from scipy.spatial import Delaunay
     p = _pts(points)
     if len(p) < 4:
@@ -387,7 +394,9 @@ def select_object_model_3d(points, axis=2, lo=-np.inf, hi=np.inf):
 
 
 def simplify_object_model_3d(points, voxel=0.05):
-    """ボクセルグリッド平均で点群を簡約(simplify_object_model_3d)。"""
+    """ボクセルグリッド平均で点群を簡約(simplify_object_model_3d)。
+    点を間引くだけ。形を保って面を減らすには ``meshrepair.decimate_qem``。
+    """
     if not float(voxel) > 0:
         raise ValueError("simplify_object_model_3d: voxel must be greater than 0, got %r" % (voxel,))
     p = _finite_pts(points, "simplify_object_model_3d")

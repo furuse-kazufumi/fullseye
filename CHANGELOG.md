@@ -100,6 +100,7 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `volume_object_model_3d_relative_to_plane`, vertices with faces | not possible | the volume between the faces and the plane |
 | `get_region_polygon`, a U-shaped region, a ring or two parts | border pixels sorted by angle, one tangled line; `tolerance` had no effect | the outline of the largest part with `tolerance` applied, and a warning for holes and other parts |
 | `mesh_volume`, `voxelize_solid` with an open mesh | a number without a word | the same number and a warning |
+| the function behind the HALCON names `smallest_bounding_box_object_model_3d`, `register_object_model_3d_pair`, `register_object_model_3d_global`, `fit_primitives_object_model_3d` | `pcseg.obb` (not the smallest), `registration.icp` (needs a start), `registration.point_to_plane_icp` (one pair), `pcseg.fit_plane_ransac` | `measure3d.smallest_box3`, `feat_shot.register_shot`, `pose_graph.optimize_pose_graph`, `ransac_fit.ransac_plane` |
 | `voxel_to_mesh`, a solid that touches the edge of the volume | an open mesh without a word | the same mesh and a warning |
 
 ### Windows for more than pictures
