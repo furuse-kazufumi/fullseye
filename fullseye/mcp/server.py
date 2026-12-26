@@ -176,7 +176,10 @@ _PLACE = {"type": "string", "maxLength": 80,
 _TIMING = {"type": "boolean", "description": "true: 計算の時間を段ごとに返す(初回は cold、次から warm)"}
 _SHOW_ARGS = {"show": _SHOW,
               "window": {"type": "string", "maxLength": 80, "description": "見せる窓の名前(fullseye_show と同じ)"},
-              "place": {"type": "string", "maxLength": 80, "description": "見せる窓の場所(left、right など)"}}
+              "place": {"type": "string", "maxLength": 80, "description": "見せる窓の場所(left、right など)"},
+              "lut": {"type": "string", "maxLength": 20,
+                      "description": "見せる絵に擬似カラーと色の帯を付ける(数値は変えない): viridis cividis inferno gray turbo coolwarm(0 が中央) twilight(角度) auto"},
+              "range": {"type": "string", "maxLength": 60, "description": "lut の両端の値 \"0,2.5\" か \"2%,98%\""}}
 #: 絵のほかに見せられる物(中身の書き方と検査は fullseye_view_text)。単位や限度は値の中に書くのが形で、値の横に書いても通る。
 _CONTENT = {
     "text": {"type": "string",
@@ -419,7 +422,7 @@ TOOLS: dict[str, dict] = {
                 "zoom": _ZOOM, "at": _AT, "area": _AREA, "view": _VIEW,
                 "kind": {"type": "string", "maxLength": 20,
                          "description": "値やファイルから分からない時の種類: 点群は points、高さは height、深度の絵は depth"},
-                "options": {"type": "object", "description": "その種類の設定。3-D: unit、up(z y x camera)、spacing \"x,y,z\"、exaggerate、origin(upper lower)"},
+                "options": {"type": "object", "description": "その種類の設定。3-D: unit、up(z y x camera)、spacing \"x,y,z\"、exaggerate、origin(upper lower)。絵: lut \"turbo\"、range \"0,2.5\"、unit、steps"},
             },
             "additionalProperties": False,
         },
@@ -4225,13 +4228,14 @@ def _course(a: dict):
     """見せることを頼まれた呼び出しの :class:`fullseye_view.Steps`。頼まれていなければ None(窓の名前か場所を書いたら、頼まれている)。
 
     段 ``show_image`` を持つ pipeline は、その段の絵だけを見せる(``show`` も書けば結果も)。"""
-    asked = bool(a.get("show") or a.get("show") is None and (a.get("window") or a.get("place")))
+    asked = bool(a.get("show") or a.get("show") is None and (a.get("window") or a.get("place") or a.get("lut") or a.get("range")))
     inside = any(isinstance(s, dict) and s.get("op") == "show_image" for s in a.get("stages") or ()) and not a.get("dry_run")
     if not (asked or inside):
         return None
     import fullseye_view
     _check_view_words(a)
-    course = fullseye_view.Steps(a.get("show") or True, window=a.get("window"), place=a.get("place"), server=_myself())
+    course = fullseye_view.Steps(a.get("show") or True, window=a.get("window"), place=a.get("place"), server=_myself(),
+                                 colours={"lut": a.get("lut"), "range": a.get("range")})
     course.asked = asked
     return course
 
@@ -4732,8 +4736,8 @@ def _profile_tool_names(profile: str) -> set[str]:
 # 2026-11-13: op_cards の budget_tokens を schema に足した(ハンドラは読むのに渡せなかった)分も同じ扱い。
 # 2026-12-25: 窓の 2 道具を足した。読み込みと pipeline では show だけを見せ、窓の名前と場所は fullseye_show に書かせる。
 MINIMAL_HIDDEN_ARGS: dict[str, tuple[str, ...]] = {
-    "fullseye_pipeline": ("device", "parity_check", "dry_run", "assume_cuda", "window", "place", "timing"),
-    "fullseye_load_image": ("window", "place"),
+    "fullseye_pipeline": ("device", "parity_check", "dry_run", "assume_cuda", "window", "place", "timing", "lut", "range"),
+    "fullseye_load_image": ("window", "place", "lut", "range"),
     "fullseye_show": ("screen", "title", "at", "area", "append", "options", "view", "zoom"),
     "fullseye_windows": ("screen", "at", "area", "view", "pivot", "on"),
     "fullseye_find_ops": ("lang", "executable_only"),

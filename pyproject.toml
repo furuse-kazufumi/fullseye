@@ -243,6 +243,8 @@ py-modules = ["numpy_compat", "pharmaparticle", "splinecoef",
   # fullseye_view_video_*: films and sequences; fullseye_view_video_work is also started as a process of its own.
   "fullseye_view_video_engine", "fullseye_view_video_model", "fullseye_view_video_pane", "fullseye_view_video_sheet", "fullseye_view_video_source",
   "fullseye_view_video_words", "fullseye_view_video_work",
+  # fullseye_view_colours: false colours and the colour bar beside a picture.
+  "fullseye_view_colours",
   # fullseye_time*: how long a computation takes: measuring, the options of the commands, the window "timing".
   "fullseye_time", "fullseye_time_cli", "fullseye_time_pane", "fullseye_time_widget", "fullseye_time_words",
   # realdata: 実写サンプルの取り口(2026-09-08 追加)。examples/poc_real_*.py が

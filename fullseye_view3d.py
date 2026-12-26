@@ -62,6 +62,8 @@ OPTIONS = {
     "labels": "true: the values are the numbers of groups, each gets its own colour",
     "limits": "(low, high): the values at the two ends of the colour scale",
     "cmap": "name of the colour scale: viridis, turbo, gray, ...",
+    "lut": "the same as cmap, as for pictures",
+    "range": "the same as limits, as for pictures: 0,2.5",
     "dot": "size of a point in pixels",
     "level": "value at which the surface of a volume lies",
 }
@@ -485,6 +487,11 @@ def pack(value, *, kind=None, sort=None, append=False, title="", **options):
     wrong = sorted(set(options) - set(OPTIONS))
     if wrong:
         raise ValueError("%s is not known for 3-D; possible are: %s" % (", ".join(wrong), ", ".join(OPTIONS)))
+    for name, same in (("lut", "cmap"), ("range", "limits")):    # the words of the picture window mean the same here
+        if name in options:
+            options[same] = options.pop(name)
+    if options.get("cmap") == "auto":
+        del options["cmap"]
     options["view"], roll = upright(options.get("view"))
     y, p = direction(options["view"], options.get("yaw"), options.get("pitch"))
     options.update({k: _from_text(options[k]) for k in ("spacing", "limits") if k in options})

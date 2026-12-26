@@ -1005,13 +1005,14 @@ class Steps:
 
     PAUSE = 0.12                                                 # seconds that a step can at least be seen
 
-    def __init__(self, show=True, title=None, window=None, place=None, screen=None, server=None, speak=False):
+    def __init__(self, show=True, title=None, window=None, place=None, screen=None, server=None, speak=False, colours=None):
         word = plain(show) if isinstance(show, str) else "result" if show else ""
         if word not in ("steps", "step", "all", "result", "true", "yes", "on", "1", "last"):
             raise ValueError('show is true (the result) or "steps" (every step in the same window), not %r' % (show,))
         self.every, self.speak = word in ("steps", "step", "all"), speak
         self.options = {"title": title, "window": window, "place": place, "screen": screen, "server": server,
                         "run": "%d-%d" % (os.getpid(), time.time_ns()) if self.every else None}
+        self.colours = {k: v for k, v in (colours or {}).items() if v is not None}      # false colours for every picture with one number per pixel
         self.count, self.seen, self.missing, self.answer, self.last, self.other = 0, 0, [], None, 0.0, None
         self.names, self.result, self.rank = [], None, 0
         self.numbers, self.former = [], None                     # numbers measured in the last picture; that picture as it was shown
@@ -1062,7 +1063,8 @@ class Steps:
             if self.numbers:
                 value = pack(value, labels=options.get("labels", False))
                 value["meta"]["number"] = ", ".join(self.numbers)
-            answer = show(value, label=text, **dict(self.options, **options))
+            one = picture_rank(value, options.get("sort")) and getattr(value, "ndim", 0) == 2
+            answer = show(value, label=text, options=self.colours if one and self.colours else None, **dict(self.options, **options))
         except TypeError:
             self.missing.append("%s gives %s, no picture" % (text, _called(value)))
             return
@@ -1510,6 +1512,13 @@ def add_show_options(parser):
     parser.add_argument("--screen", type=int, metavar="N", help="number of the screen")
 
 
+def add_colour_options(parser):
+    """``--lut`` and ``--range``: false colours with a bar beside the picture. The numbers stay as they are."""
+    parser.add_argument("--lut", metavar="NAME", help="false colours: viridis, cividis, inferno, gray (even steps), turbo (vivid), coolwarm (around zero), "
+                        "twilight (angles) or auto")
+    parser.add_argument("--range", metavar="LOW,HIGH", help="values at the two ends of the colours: 0,2.5 or percentiles 2%%,98%%")
+
+
 def show_parser(prog="fullseye show"):
     import argparse
     parser = argparse.ArgumentParser(prog=prog, description="Show a picture, a text, a table, a number or a graph in a window. The command returns at once; the window stays, "
@@ -1527,6 +1536,7 @@ def show_parser(prog="fullseye show"):
                         "height, depth, volume" % ", ".join(KINDS))
     parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="an option of this kind; may be repeated")
     from fullseye_view3d import OPTIONS
+    add_colour_options(parser)
     for name in ("view", "up", "spacing", "exaggerate", "origin"):
         parser.add_argument("--" + name, metavar="...", help="3-D: " + OPTIONS[name])
     parser.add_argument("--json", action="store_true", help="answer as JSON")
@@ -1589,7 +1599,7 @@ def cli_show(argv, prog="fullseye show"):
                 names.append(name)
             answer = show(file, args.title, window=name, place=None if several else args.place, screen=args.screen, zoom=args.zoom, at=args.at,
                           area=args.area, labels=args.labels, kind=args.kind,
-                          **{**{k: getattr(args, k) for k in ("view", "up", "spacing", "exaggerate", "origin")}, **settings(args.set), **words})
+                          **{**{k: getattr(args, k) for k in ("view", "up", "spacing", "exaggerate", "origin", "lut", "range")}, **settings(args.set), **words})
             good = good and bool(answer)
         if several and good:
             answer = Answer(answer, **{k: v for k, v in _side_by_side(names, args.screen).items() if k != "done"})

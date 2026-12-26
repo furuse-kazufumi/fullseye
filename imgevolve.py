@@ -270,11 +270,12 @@ def _imwrite(path, v):
 # ---- the result: a file, a window, or both ---------------------------------- #
 def _add_show(p):
     """``--show`` and the options of the window for a command that computes a picture."""
-    from fullseye_view import add_show_options
+    from fullseye_view import add_colour_options, add_show_options
     p.add_argument("--show", nargs="?", const="result", choices=("result", "steps"),
                    help="show the result in a window; `--show steps` shows every step in the same window, one after the other"
                         " / 結果を窓に出す(steps = 途中の画像も順に)")
     add_show_options(p)
+    add_colour_options(p)
     p.set_defaults(usage_error=p.error)
 
 
@@ -294,7 +295,7 @@ def _course(a, title=None):
     out = source_window(a.out) if a.out else None
     if out is not None:
         a.window, a.out = a.window or out, None
-    elif not (a.show or a.window or a.place or a.screen):
+    elif not (a.show or a.window or a.place or a.screen or a.lut or a.range):
         return None
     try:
         if a.place:
@@ -305,7 +306,7 @@ def _course(a, title=None):
             a.window = target("window:" + sources.pop(), must=True)
         else:
             a.window = target(a.window)
-        return Steps(a.show or "result", title=title, window=a.window, place=a.place, screen=a.screen)
+        return Steps(a.show or "result", title=title, window=a.window, place=a.place, screen=a.screen, colours={"lut": a.lut, "range": a.range})
     except (ValueError, ViewError) as exc:
         a.usage_error(str(exc))
 

@@ -695,6 +695,8 @@ def serve(endpoint):
             pane.status.connect(self.line.setText)
             pane.said.connect(self.say)
             pane.view_changed.connect(self.tell_mark)
+            if hasattr(pane, "recoloured"):                      # the title says that the colours are assigned
+                pane.recoloured.connect(lambda: self.name_it(self.name))
             pane.installEventFilter(self)
             pane.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             pane.customContextMenuRequested.connect(self.menu_at)
@@ -826,7 +828,8 @@ def serve(endpoint):
 
         def words(self):
             """What the title says after the number: "before - scene.png"."""
-            return window_words({"name": self.name, "shows": self.what})
+            words, note = window_words({"name": self.name, "shows": self.what}), getattr(self.pane, "title_note", None)
+            return "%s (%s)" % (words, note()) if note is not None and note() else words
 
         def called(self):
             return "[%s] W%d: %s" % (self.conversation.name, self.number, self.words())
