@@ -95,7 +95,7 @@ def radial_power_spectrum(img, nbins: int | None = None):
     rmax = float(r.max()) if r.size else 0.0
     nb = nbins or (int(rmax) + 1)
     nb = max(2, nb)
-    rb = np.zeros_like(r, dtype=np.int64) if rmax <= 0 else (r / rmax * (nb - 1)).astype(np.int64)
+    rb = np.zeros_like(r, dtype=np.int64) if rmax <= 0 else np.rint(r / rmax * (nb - 1)).astype(np.int64)   # nearest: `freqs` are bin centres
     power = np.bincount(rb.ravel(), P.ravel(), minlength=nb)[:nb]
     count = np.bincount(rb.ravel(), minlength=nb)[:nb]
     power = power / np.maximum(count, 1)
