@@ -34075,6 +34075,123 @@
    "ko": "표의 어느 행이 조건을 만족하는지, 나머지 행은 왜 만족하지 않는지를 돌려준다.",
    "de": "Bestimmt, welche Zeilen einer Tabelle eine Bedingung erfüllen und warum die anderen sie nicht erfüllen.",
    "hi": "बताता है कि तालिका की कौन-सी पंक्तियाँ शर्त पूरी करती हैं और बाकी क्यों नहीं।"
+  },
+  "3d/cloud_make": {
+   "fp": "0bc3bc4ca88d",
+   "ja": "座標に、法線・色・好きな名前の点ごとの値を付けて、1 つの点群にまとめる。",
+   "zh": "把坐标与法线、颜色和任意命名的逐点数值合成一个点云。",
+   "tw": "把座標與法線、顏色和任意命名的逐點數值合成一個點雲。",
+   "ko": "좌표에 법선, 색, 원하는 이름의 점별 값을 붙여 하나의 점군으로 묶는다.",
+   "de": "Fasst Koordinaten, Normalen, Farben und beliebig benannte Werte je Punkt zu einer Punktwolke zusammen.",
+   "hi": "निर्देशांकों को normals, रंग और मनचाहे नाम वाले प्रति-बिंदु मानों के साथ एक point cloud में जोड़ता है।"
+  },
+  "3d/cloud_points": {
+   "fp": "e795f10d8cea",
+   "ja": "点群から座標だけを (N, 3) の配列で取り出す。",
+   "zh": "从点云中只取出坐标，返回 (N, 3) 数组。",
+   "tw": "從點雲中只取出座標，傳回 (N, 3) 陣列。",
+   "ko": "점군에서 좌표만 (N, 3) 배열로 꺼낸다.",
+   "de": "Liefert nur die Koordinaten einer Punktwolke als (N, 3)-Array.",
+   "hi": "point cloud से केवल निर्देशांक (N, 3) array के रूप में देता है।"
+  },
+  "3d/cloud_take": {
+   "fp": "912839ba6365",
+   "ja": "点群から指定した行を、付いている値を全部持たせたまま取り出す。",
+   "zh": "从点云中取出指定的行，并保留全部附带数值。",
+   "tw": "從點雲中取出指定的列，並保留全部附帶數值。",
+   "ko": "점군에서 지정한 행을 딸린 값을 모두 유지한 채 꺼낸다.",
+   "de": "Entnimmt einer Punktwolke bestimmte Zeilen mit allen zugehörigen Werten.",
+   "hi": "point cloud से चुनी हुई पंक्तियाँ उनके सभी मानों सहित निकालता है।"
+  },
+  "3d/cloud_merge": {
+   "fp": "34b3ebe61934",
+   "ja": "複数の点群を値ごと 1 つにまとめ、どの点群から来た点かを source に残す。",
+   "zh": "把多个点云连同数值合并为一个，并用 source 记录每个点来自哪个点云。",
+   "tw": "把多個點雲連同數值合併為一個，並用 source 記錄每個點來自哪個點雲。",
+   "ko": "여러 점군을 값과 함께 하나로 합치고, 어느 점군에서 온 점인지 source에 남긴다.",
+   "de": "Vereint mehrere Punktwolken mit allen Werten und vermerkt in source die Herkunft jedes Punktes.",
+   "hi": "कई point clouds को मानों सहित एक में मिलाता है और source में बताता है कि बिंदु कहाँ से आया।"
+  },
+  "3d/cloud_read": {
+   "fp": "f8ba3cb072ba",
+   "ja": "点群のファイル(PLY・PCD・NPZ)を、点ごとの値を 1 つも落とさずに読む。",
+   "zh": "读取点云文件（PLY、PCD、NPZ），保留每个点的全部数值。",
+   "tw": "讀取點雲檔案（PLY、PCD、NPZ），保留每個點的全部數值。",
+   "ko": "점군 파일(PLY, PCD, NPZ)을 점별 값을 하나도 빠뜨리지 않고 읽는다.",
+   "de": "Liest eine Punktwolke aus PLY, PCD oder NPZ mit allen Werten, die die Datei je Punkt enthält.",
+   "hi": "PLY, PCD या NPZ फ़ाइल से point cloud को हर बिंदु के सभी मानों सहित पढ़ता है।"
+  },
+  "3d/cloud_write": {
+   "fp": "2714f8dda853",
+   "ja": "点群を、点ごとの値を全部付けて PLY・PCD・NPZ に書く。丸まる値があれば知らせる。",
+   "zh": "把点云连同全部逐点数值写入 PLY、PCD 或 NPZ；若有数值被舍入会给出提示。",
+   "tw": "把點雲連同全部逐點數值寫入 PLY、PCD 或 NPZ；若有數值被捨入會給出提示。",
+   "ko": "점군을 점별 값과 함께 PLY, PCD, NPZ로 쓴다. 반올림되는 값이 있으면 알린다.",
+   "de": "Schreibt eine Punktwolke mit allen Werten als PLY, PCD oder NPZ und meldet, wenn dabei gerundet wird.",
+   "hi": "point cloud को सभी मानों सहित PLY, PCD या NPZ में लिखता है और कोई मान गोल हो तो बताता है।"
+  },
+  "3d/cloud_features": {
+   "fp": "ec39dd9472be",
+   "ja": "点群の点を 1 つずつ測り、高さ・傾き・曲がり・近くの点や面・物までの距離などを表で返す。",
+   "zh": "逐点测量点云，以表返回高度、坡度、曲率以及到邻点、平面或物体的距离等。",
+   "tw": "逐點測量點雲，以表傳回高度、坡度、曲率以及到鄰點、平面或物體的距離等。",
+   "ko": "점군의 점을 하나씩 측정하여 높이, 기울기, 곡률, 이웃 점이나 면, 물체까지의 거리 등을 표로 돌려준다.",
+   "de": "Misst jeden Punkt einer Punktwolke (Höhe, Neigung, Krümmung, Abstand zu Nachbarn, Flächen oder Körpern) und liefert eine Tabelle.",
+   "hi": "point cloud के हर बिंदु को मापता है और ऊँचाई, ढलान, वक्रता, पड़ोसी बिंदुओं या सतहों से दूरी आदि की तालिका देता है।"
+  },
+  "3d/cloud_select": {
+   "fp": "171baa8ea342",
+   "ja": "点群の点を、値の条件(例 \"height > 0.1 and curvature < 0.01\")で選ぶ。",
+   "zh": "按数值条件选择点云中的点，例如 \"height > 0.1 and curvature < 0.01\"。",
+   "tw": "依數值條件選擇點雲中的點，例如 \"height > 0.1 and curvature < 0.01\"。",
+   "ko": "값의 조건(예: \"height > 0.1 and curvature < 0.01\")으로 점군의 점을 고른다.",
+   "de": "Wählt Punkte durch eine Bedingung an ihre Werte aus, zum Beispiel \"height > 0.1 and curvature < 0.01\".",
+   "hi": "मानों की शर्त से बिंदु चुनता है, जैसे \"height > 0.1 and curvature < 0.01\"।"
+  },
+  "3d/cloud_remove_outliers": {
+   "fp": "f3e587d8dcd9",
+   "ja": "普通の値から大きく外れた点(浮いた点など)を、中央値と MAD で判定して取り除く。",
+   "zh": "用中位数和 MAD 判定并去除明显偏离常态的点，例如离群的孤立点。",
+   "tw": "用中位數和 MAD 判定並去除明顯偏離常態的點，例如離群的孤立點。",
+   "ko": "보통 값에서 크게 벗어난 점(떠 있는 점 등)을 중앙값과 MAD로 판정하여 제거한다.",
+   "de": "Entfernt Punkte, deren Abstand weit vom Üblichen abweicht, beurteilt nach Median und MAD.",
+   "hi": "सामान्य से बहुत अलग दूरी वाले बिंदुओं को median और MAD से पहचानकर हटाता है।"
+  },
+  "3d/cloud_select_in": {
+   "fp": "e907ecf10f88",
+   "ja": "箱・傾いた箱・球・円柱・上から見た多角形の中、または平面の片側にある点を選ぶ。",
+   "zh": "选择位于长方体、倾斜长方体、球、圆柱或俯视多边形之内，或平面一侧的点。",
+   "tw": "選擇位於長方體、傾斜長方體、球、圓柱或俯視多邊形之內，或平面一側的點。",
+   "ko": "상자, 기울어진 상자, 구, 원기둥, 위에서 본 다각형 안이나 평면의 한쪽에 있는 점을 고른다.",
+   "de": "Wählt Punkte in einem Quader, gedrehten Quader, einer Kugel, einem Zylinder oder Polygon von oben oder auf einer Seite einer Ebene.",
+   "hi": "box, झुके box, गोले, बेलन या ऊपर से देखे बहुभुज के भीतर, या समतल के एक ओर के बिंदु चुनता है।"
+  },
+  "3d/cloud_select_near": {
+   "fp": "dfd830baf9f0",
+   "ja": "点・別の点群・メッシュに近い点を、距離または個数で選ぶ。",
+   "zh": "按距离或数量选择靠近给定点、另一点云或网格的点。",
+   "tw": "依距離或數量選擇靠近給定點、另一點雲或網格的點。",
+   "ko": "주어진 점, 다른 점군, 메시에 가까운 점을 거리나 개수로 고른다.",
+   "de": "Wählt die Punkte, die gegebenen Punkten, einer anderen Punktwolke oder einem Netz nahe sind, nach Abstand oder Anzahl.",
+   "hi": "दिए गए बिंदुओं, दूसरे point cloud या mesh के पास के बिंदु दूरी या संख्या से चुनता है।"
+  },
+  "3d/cloud_groups": {
+   "fp": "1eb51f601a39",
+   "ja": "点群の塊(クラスタ)を測り、点数・大きさ・向き・平らさなどを塊ごとに 1 行の表で返す。",
+   "zh": "测量点云中的各个分组（簇），以每组一行的表返回点数、尺寸、方向、平整度等。",
+   "tw": "測量點雲中的各個分組（簇），以每組一列的表傳回點數、尺寸、方向、平整度等。",
+   "ko": "점군의 그룹(클러스터)을 측정하여 점 수, 크기, 방향, 평평함 등을 그룹마다 한 행인 표로 돌려준다.",
+   "de": "Misst die Gruppen (Cluster) einer Punktwolke und liefert eine Tabelle mit einer Zeile je Gruppe.",
+   "hi": "point cloud के समूहों (clusters) को मापता है और हर समूह की एक पंक्ति वाली तालिका देता है।"
+  },
+  "3d/cloud_select_groups": {
+   "fp": "17f6b947ab34",
+   "ja": "点群の塊(クラスタ)を、条件の文か場所の指定で丸ごと選ぶ。",
+   "zh": "按条件或指定位置整组选择点云中的分组（簇）。",
+   "tw": "依條件或指定位置整組選擇點雲中的分組（簇）。",
+   "ko": "점군의 그룹(클러스터)을 조건이나 위치 지정으로 통째로 고른다.",
+   "de": "Wählt ganze Gruppen (Cluster) einer Punktwolke durch eine Bedingung oder die Gruppen an gegebenen Orten aus.",
+   "hi": "point cloud के पूरे समूह (clusters) शर्त से या दिए गए स्थानों से चुनता है।"
   }
  }
 }

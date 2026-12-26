@@ -15,6 +15,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   sides, over all rows or inside each group; what cannot be judged is kept and noted), steps in order (`then`). The text is read by its own parser. Row numbers stay those of the
   input, a missing value drops the row and is reported, an unknown name is refused with the closest names.
   `condition_names` lists the names a condition uses, so that only those features are computed. Module `selectcond`.
+- Point clouds that carry their values: `cloud_make`, `cloud_take`, `cloud_merge`, `cloud_points`, `cloud_read`, `cloud_write`.
+  Normals, colours and any named value per point (label, intensity, time, ...) stay with the points through selecting, merging
+  and files. `cloud_read` takes PLY, PCD (ascii, binary, binary_compressed) and NPZ with every column; `cloud_write` tells when a
+  value is rounded, for example survey coordinates written as float32. New sort `cloud` in the ledger (provisional name).
+- New ops to select points: `cloud_select(cloud, "height > 0.1 and curvature < 0.01")` with 29 values per point in
+  `cloudsel.CLOUD_ITEMS`, `cloud_remove_outliers` (median and MAD, also group by group), `cloud_select_in` (box, tilted box,
+  sphere, cylinder, plane, polygon), `cloud_select_near` (points, cloud, mesh), and for clusters `cloud_groups` /
+  `cloud_select_groups`. Every answer has `index` (rows in the first cloud), `keep`, and what was dropped and why.
+  Example: `examples_3d/select_points_by_condition.py`.
+- `read_points` and `read_pcd` now warn, once per kind of file, when a file has columns they leave out (normals, labels, ...),
+  and name `cloud_read`. What they return is unchanged. Reading compressed PCD is faster.
 - New ops `contour_select` and `line_select`: contours and line segments by conditions on their features, for example
   `contour_select(contours, "closed and circularity > 0.8 and line_rms > 2")`. 45 features of a contour (length, area,
   roundness, direction, distance from the fitted line or circle, enclosing circle, tilted rectangle, crossing itself, ...)

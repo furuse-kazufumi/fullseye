@@ -4,9 +4,9 @@
 
 | 判定 | 件数 | 意味 |
 |---|---:|---|
-| 同じ | 7 | 同じ役目を今の Fullseye か Python の書き方で果たせる |
+| 同じ | 8 | 同じ役目を今の Fullseye か Python の書き方で果たせる |
 | 近似 | 9 | 同じ役目の物はあるが、できることが少ない |
-| 無い | 6 | 役目を果たす物が無い(名前だけ同じ物を含む) |
+| 無い | 5 | 役目を果たす物が無い(名前だけ同じ物を含む) |
 | 対象外 | 5 | 専用のファイル形式の op |
 
 「頁」の欄は、個別の頁まで読んだ物がリンク、索引の 1 行だけで判定した物が「索引」。
@@ -26,8 +26,8 @@
 | `select_lines_longest` | 最も長い線分を n 本選ぶ(旧式) | 同じ | `line_select` に `"top(length, 10)"` | 1.3.5 で追加 | [頁](https://www.mvtec.com/doc/halcon/2505/en/select_lines_longest.html) |
 | `select_matching_lines` | ハフの直線(角度と距離)の候補から、領域に最もよく重なる線を順に選ぶ | 無い | — | `mosaic.select_matching_lines` は同じ名前だが別の仕事(2 組の線分から近い対を探す)。段 4 で足す | [頁](https://www.mvtec.com/doc/halcon/2505/en/select_matching_lines.html) |
 | `select_characters` | 文字の行から文字らしい塊を選ぶ(点字印字・接触の分割・かけらの連結まで 4 段) | 近似 | `select_characters`(mvtext) | うちは高さと幅を中央値と比べて落とすだけ。大きさの指定、句読点・アクセント記号、かけらの連結、接触した字の分割、小さい汚れの上限が無い | [頁](https://www.mvtec.com/doc/halcon/2505/en/select_characters.html) |
-| `select_points_object_model_3d` | 点群の点を座標・法線・近傍の数などの範囲で選ぶ | 近似 | `objmodel3d.select_points_object_model_3d`、`select_points` | うちは座標の 1 軸だけ。複数の項目、法線、近傍の距離と数、点ごとの任意の値が無い。段 4 で足す | [頁](https://www.mvtec.com/doc/halcon/2505/en/select_points_object_model_3d.html) |
-| `select_object_model_3d` | 3-D モデルの一覧から、点数・体積・外接の箱などでモデルを選ぶ | 無い | — | `objmodel3d.select_object_model_3d` は同じ名前だが、1 つの点群の点を選ぶ別の仕事。段 4 で足す | [頁](https://www.mvtec.com/doc/halcon/2505/en/select_object_model_3d.html) |
+| `select_points_object_model_3d` | 点群の点を座標・法線・近傍の数などの範囲で選ぶ | 同じ | `cloud_select`(座標・法線・色・傾き・近傍の距離と数・曲がり・面や物からの距離など 29 項目と、点に付いた任意の値) | 1.3.6 で追加。`objmodel3d.select_points_object_model_3d`・`select_points` は座標の 1 軸だけのまま | [頁](https://www.mvtec.com/doc/halcon/2505/en/select_points_object_model_3d.html) |
+| `select_object_model_3d` | 3-D モデルの一覧から、点数・体積・外接の箱などでモデルを選ぶ | 近似 | `cloud_select_groups`(1 つの点群の塊を選ぶ。点群の一覧は `cloud_merge` してから `group="source"`) | 1.3.6 で追加。メッシュの一覧(閉じたメッシュの体積・表面積)は受けない。`objmodel3d.select_object_model_3d` は同じ名前だが、1 つの点群の点を選ぶ別の仕事 | [頁](https://www.mvtec.com/doc/halcon/2505/en/select_object_model_3d.html) |
 | `select_grayvalues_from_channels` | 番号の画像に従って画素ごとにチャンネルを選ぶ | 同じ | `reconstruction.select_grayvalues_from_channels` | 範囲の外の番号は端に丸める | 索引 |
 | `select_obj` | 物の組(領域・画像・輪郭)から番号で選ぶ。番号は 1 から | 同じ | Python の添字(`items[i]`、番号は 0 から)、fscript の `select_obj` | op にはしない | [頁](https://www.mvtec.com/doc/halcon/2505/en/select_obj.html) |
 | `select_feature_set_knn` | 分類がよく当たる特徴の組を選ぶ(k 近傍) | 無い | — | 段 4 で足す(前進選択、振動つき) | [頁](https://www.mvtec.com/doc/halcon/2505/en/select_feature_set_knn.html) |

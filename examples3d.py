@@ -389,6 +389,11 @@ EXAMPLES = [
     {"id": "stereo_depth_scene", "task": "depth", "data": "synthetic",
      "name": "ステレオ視差からの多深度パッチ奥行き復元",
      "summary": "校正済みステレオ対(f*B=96)に近8/中16/遠32mの3テクスチャパッチを視差12/6/3pxで合成し、disparity_map→depth_from_disparityで復元。パッチ内部の相対誤差0.00%・near>mid>far順序も正。最良定数null63.9%・視差ゼロnull(∞)を判別的に上回る。"},
+    {"id": "select_points_by_condition", "task": "segmentation", "data": "synthetic",
+     "name": "点群から「平らで赤い、長さ 30〜50 mm の部品」を条件の文で選ぶ",
+     "summary": "傾いたトレイのスキャンから、cloud_remove_outliers で浮いた点を落とし、cloud_select に \"height > 1.5\" と渡して部品だけにし、"
+                "塊に分けて cloud_select_groups に長さ・厚み・色の条件を渡す。落ちた塊には理由が付き、色と番号を持ったまま PLY に往復できる。"
+                "置いた物の番号を真値にして、選んだ点の正しさと取りこぼしを測る。"},
     {"id": "lidar_scene_segmentation", "task": "segmentation", "data": "procedural",
      "name": "屋外LiDARシーンの地面除去→物体分割",
      "summary": "傾斜地面(~5.4度)上の4物体(球/箱/円柱/円錐)のLiDAR点群5316点を、fit_plane_ransac+height_above_planeで地面除去→euclidean_clustersで分割。検出4==K=4・重心を真物体へ全単射(最大0.128m)。地面除去なしnullは全物体癒着で1クラスタ。"},

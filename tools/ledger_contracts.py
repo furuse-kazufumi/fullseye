@@ -1269,6 +1269,30 @@ def _knob_builders():
         return [{"area": rng.uniform(50, 500, 30), "circularity": rng.uniform(0.3, 1.0, 30)},
                 "area > 200 and circularity > 0.8"], {}
 
+    def value_cloud(pool, rng):
+        # 2026-12-27: two groups of different density with values, and strays around them
+        n = 120
+        p = np.vstack([rng.random((n, 3)) * [1.0, 1.0, 0.05], rng.random((40, 3)) * [0.4, 0.4, 1.5] + 3.0,
+                       rng.uniform(-3.0, 8.0, (8, 3))])
+        nrm = rng.normal(size=(len(p), 3))
+        return {"points": p, "normals": nrm / np.linalg.norm(nrm, axis=1)[:, None], "colors": rng.random((len(p), 3)),
+                "attributes": {"label": np.repeat([0, 1, 2], [n, 40, 8]), "intensity": rng.random(len(p))}}
+
+    def bare_cloud(pool, rng):                     # without normals, so that slope_deg uses k
+        return {"points": value_cloud(pool, rng)["points"]}
+
+    def measure_cloud(pool, rng):
+        return [bare_cloud(pool, rng), ["slope_deg", "neighbor_distance", "neighbors"]], {"radius": 0.3}
+
+    def select_cloud(pool, rng):
+        return [bare_cloud(pool, rng), "slope_deg < 45 and neighbors >= 2 and curvature < 0.2"], {"radius": 0.3}
+
+    def stray_cloud(pool, rng):
+        return [value_cloud(pool, rng), 4.0], {}
+
+    def cloud_groups(pool, rng):
+        return [value_cloud(pool, rng), "points > 20"], {}
+
     def bracket_scene(pool, rng):
         # 2026-11-03: find_surface_pose's angle_bins / k_normals only show when the answer is not
         # exact anyway: on a scene that is the model itself every setting returns the same pose.
@@ -1298,6 +1322,8 @@ def _knob_builders():
             "fit_circle_geometric": short_arc,
             "phase_correlation_shift": subpixel_pair,
             "contour_features": measured_contours, "contour_select": select_contours, "line_features": segments,
+            "cloud_features": measure_cloud, "cloud_select": select_cloud,
+            "cloud_remove_outliers": stray_cloud, "cloud_select_groups": cloud_groups,
             "line_select": select_segments, "line_parallel_pairs": segments, "select_rows": feature_table,
             "fit_circle_xld": xld_circles, "find_surface_pose": bracket_scene}
 

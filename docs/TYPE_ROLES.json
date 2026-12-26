@@ -684,6 +684,13 @@
    "why": "2-D レジストリの volume と同じ (D,H,W) を台帳が voxel と呼ぶ。境界で alias される(TYPE_TO_SORT)。sdf / labels も同じ sort に畳まれるが、それは TYPE_ALIAS_LEDGER に理由つきで記録済み。直さない(揺れとして記録)。",
    "evidence": "backends_typed.TYPE_TO_SORT、docs/TYPE_ALIAS_LEDGER.json。"
   },
+  "cloud": {
+   "class": "ok",
+   "status": "none",
+   "provisional": true,
+   "why": "値(法線・色・番号・強度・元の番号)を持ったまま運ぶ点群。素の座標 points とは cloud_make / cloud_points で行き来する。名前は仮で、2.0.0 の種別の一覧で決める。",
+   "evidence": "cloudio.py、cloudsel.py。"
+  },
   "zscan": {
    "class": "ok",
    "status": "none",

@@ -1177,6 +1177,15 @@ import contourfeat  # noqa: E402  (contours and line segments: measured one by o
 from contourfeat import (  # noqa: E402,F401
     contour_features, contour_select, line_features, line_select, line_parallel_pairs,
 )
+import cloudio  # noqa: E402  (point clouds that carry their values; files with every column)
+from cloudio import (  # noqa: E402,F401
+    cloud_make, cloud_points, cloud_take, cloud_merge, cloud_read, cloud_write,
+)
+import cloudsel  # noqa: E402  (points and groups of points: measured, selected by conditions, places, nearness)
+from cloudsel import (  # noqa: E402,F401
+    cloud_features, cloud_select, cloud_remove_outliers, cloud_select_in, cloud_select_near,
+    cloud_groups, cloud_select_groups,
+)
 import selectcond  # noqa: E402  (conditions on a table of named values)
 from selectcond import select_rows, condition_names, ConditionError  # noqa: E402,F401  (which rows of a table stay)
 from shapematch import pyr_down, image_pyramid  # noqa: E402,F401
@@ -1194,6 +1203,9 @@ __all__ = [
     "is_delaunay_2d", "mesh_orientation_consistent",
     "PrecisionUnion",
     "contourfeat", "contour_features", "contour_select", "line_features", "line_select", "line_parallel_pairs",
+    "cloudio", "cloud_make", "cloud_points", "cloud_take", "cloud_merge", "cloud_read", "cloud_write",
+    "cloudsel", "cloud_features", "cloud_select", "cloud_remove_outliers", "cloud_select_in", "cloud_select_near",
+    "cloud_groups", "cloud_select_groups",
     "selectcond", "select_rows", "condition_names", "ConditionError",
     "apply", "run_pipeline", "find_op", "list_ops", "op_names",
     "categories", "read_image", "write_image", "RT", "REGISTRY", "version",
