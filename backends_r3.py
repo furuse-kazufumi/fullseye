@@ -376,7 +376,8 @@ RECIPES = {
  "xsk3_peak_local_max": {
   "in": "image",
   "out": "region",
-  "recipe": "(lambda c,z: (np.add.at(z,(c[:,0],c[:,1]),1.0), z)[1])(feature.peak_local_max(np.clip(v,0,1), min_distance=int(2+a*8)), np.zeros(np.asarray(v).shape))",
+  # skimage の既定は縁から min_distance 画素の極大を捨てる(a を上げると縁の強い極大ほど消える)。
+  "recipe": "(lambda c,z: (np.add.at(z,(c[:,0],c[:,1]),1.0), z)[1])(feature.peak_local_max(np.clip(v,0,1), min_distance=int(2+a*8), exclude_border=False), np.zeros(np.asarray(v).shape))",
   "cat": "segmentation"
  },
  "xcv3_denoise_tvl1": {

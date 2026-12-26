@@ -41,6 +41,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `xcv_watershed_markers`: every picture got a false line round its border, because OpenCV marks the frame whatever the content.
 - `xsk_struct_coherence`: the value, already between 0 and 1, was divided by the largest value of the picture, so the same pattern got another value beside other content.
 - `xwt_directional_detail`: the marking lay up to one pixel beside the edge; at half the resolution up to 0.6 pixels remain.
+- `xsk3_peak_local_max`: peaks near the border of the picture were left out, the more the larger `a`.
 
 ### Defaults that changed since 1.3.4
 
@@ -78,6 +79,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `xcv_watershed_markers` on a plain 64 x 64 picture, marked pixels | 252 | 0 |
 | `xsk_struct_coherence`, two crossed waves of amplitude 0.2 and 0.12 | 0.778 | 0.471 |
 | `xwt_directional_detail`, mean distance of the marking from a step | +0.71 pixels | -0.29 pixels |
+| `xsk3_peak_local_max` on the camera photograph, number of peaks | 1490 | 1599 |
 
 ## 1.3.4 — 2026-12-26
 
