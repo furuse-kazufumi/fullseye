@@ -20,6 +20,7 @@ import time
 
 import numpy as np
 
+from argcheck import finite_numbers as _numbers
 import fullseye_view_video_source as src
 import fullseye_view_video_work as work
 from fullseye_view_video_engine import Engine, Frame
@@ -933,18 +934,6 @@ def _speed(value):
     if not 0.1 <= number <= 8:
         raise ValueError("speed goes from 0.1 to 8, not %s" % (value,))
     return number
-
-
-def _numbers(value, count, right):
-    if isinstance(value, str):
-        value = [p for p in re.split(r"[\s,;xX()\[\]]+", value) if p]
-    try:
-        numbers = [float(v) for v in value]
-    except (TypeError, ValueError):
-        numbers = []
-    if len(numbers) != count or not all(map(math.isfinite, numbers)):
-        raise ValueError(right)
-    return numbers
 
 
 def _picture_bytes(array, ext, low, high):

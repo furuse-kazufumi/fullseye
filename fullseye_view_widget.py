@@ -20,6 +20,7 @@ import numpy as np
 import fullseye_time_widget
 import fullseye_view_colours
 import studio_theme
+from argcheck import finite_numbers as _numbers
 
 # --------------------------------------------------------------------------- #
 # words
@@ -986,18 +987,6 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.view_changed.emit()
 
     return RasterPane
-
-
-def _numbers(value, count, right):
-    if isinstance(value, str):
-        value = [p for p in re.split(r"[\s,;xX()\[\]]+", value) if p]
-    try:
-        numbers = [float(v) for v in value]
-    except (TypeError, ValueError):
-        numbers = []
-    if len(numbers) != count or not all(map(math.isfinite, numbers)):
-        raise ValueError(right)
-    return numbers
 
 
 def _zoom(value):
