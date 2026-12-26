@@ -61,7 +61,7 @@ _NOT_TILE_SAFE = frozenset({
     'fill_holes', 'sk_remove_holes', 'fill_up', 'select_shape',           # 1.0 = 全く別の結果
     'xsk2_isotropic_close', 'r3_background_seg',                          # 1.0
     'sk_lbp', 'sk_wavelet', 'xwt_lf_reconstruct', 'sk_nlm',               # 0.88 / 0.27 / 0.17 / 0.015
-    'xsk2_diameter_opening', 'xsk3_diameter_closing', 'xsk_struct_coherence',  # 0.076 / 0.073 / 0.061
+    'xsk2_diameter_opening', 'xsk3_diameter_closing',  # 0.076 / 0.073 / 0.061
     'dither_ordered', 'dither_floyd_steinberg', 'quantize_lloyd_max',     # 0.14 / 0.14 / 0.13
     'cv_nlmeans', 'xpil_unsharp_mask',    # ハロー 8 では支持長が足りない(0.0078)
     'xdog',    # 0.0205(2026-10-18 実測): ガウシアンの支持が最大 4.8 sigma(sigma 3 で 15 画素)
@@ -132,10 +132,6 @@ _NOT_TILE_SAFE_OP_REASON = {
     "structure_tensor_coherence": (
         "global_reduce",
         "same whole-image floor as structure_tensor_orientation; run once on the full image."),
-    "xsk_struct_coherence": (
-        "global_reduce",
-        "structure-tensor coherence: local derivatives followed by a whole-image "
-        "normalisation; run once on the full image."),
     "dither_ordered": (
         "global",
         "the Bayer threshold is chosen by ABSOLUTE pixel position, so a tile that does "

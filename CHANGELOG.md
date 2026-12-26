@@ -39,6 +39,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `local_bimodality`: a very weak pattern on a bright ground lost its digits to rounding. Only such places change.
 - `ph_coherence_enhancing_diffusion`, `ph_total_variation_flow`: brightness ran in and out at the border of the picture and left dark or bright spots there. The mean brightness is kept now.
 - `xcv_watershed_markers`: every picture got a false line round its border, because OpenCV marks the frame whatever the content.
+- `xsk_struct_coherence`: the value, already between 0 and 1, was divided by the largest value of the picture, so the same pattern got another value beside other content.
 
 ### Defaults that changed since 1.3.4
 
@@ -74,6 +75,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `local_bimodality(b=0)`, a random pattern of height 0.001 on 0.9, median | 0.977 | 1.000 |
 | `ph_coherence_enhancing_diffusion`, `ph_total_variation_flow`, pixels near the border | spots | as if the picture were mirrored |
 | `xcv_watershed_markers` on a plain 64 x 64 picture, marked pixels | 252 | 0 |
+| `xsk_struct_coherence`, two crossed waves of amplitude 0.2 and 0.12 | 0.778 | 0.471 |
 
 ## 1.3.4 — 2026-12-26
 

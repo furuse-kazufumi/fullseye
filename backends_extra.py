@@ -252,7 +252,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             axx, axy, ayy = _reflect_padded(
                 lambda u: feature.structure_tensor(u, sigma=0.5 + 2 * a, order="rc"), x, 0.5 + 2 * a)
             l1, l2 = feature.structure_tensor_eigenvalues([axx, axy, ayy])
-            return _norm(np.nan_to_num((l1 - l2) / (l1 + l2 + 1e-8)))
+            # 比はもともと 0..1。画像の最大値で割ると、同じ模様の値が画像の他の部分で変わる。
+            return np.nan_to_num((l1 - l2) / (l1 + l2 + 1e-8))
 
         def _hessian_eig(v, a, b):
             """ヘッセ行列の最大固有値(絶対値)によるブロブ/リッジ強度。
