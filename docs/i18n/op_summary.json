@@ -34084,6 +34084,78 @@
    "ko": "형상 표에서 치수가 들어간 도면(optdraw 의 도면 dict, table)을 만듭니다.",
    "de": "Erzeugt aus einer Formentabelle eine bemaßte Zeichnung (das Zeichnungs-dict von optdraw, table).",
    "hi": "shape table से माप सहित drawing (optdraw की drawing dict, table) बनाता है।"
+  },
+  "blob/blob_select_at": {
+   "fp": "27cfa7531301",
+   "ja": "点(人が窓でクリックした画素など)の下にある、ラベル画像の物体を選ぶ。",
+   "zh": "选择标签图像中位于某一点(例如人在窗口中点击的像素)之下的物体。",
+   "tw": "選擇標籤影像中位於某一點(例如人在視窗中點擊的像素)之下的物體。",
+   "ko": "라벨 영상에서 한 점(예: 사람이 창에서 클릭한 화소) 아래에 있는 물체를 고른다.",
+   "de": "Wählt das Objekt eines Labelbildes, das unter einem Punkt liegt, zum Beispiel unter dem Pixel, das jemand angeklickt hat.",
+   "hi": "label image में वह वस्तु चुनता है जो किसी बिंदु के नीचे है, जैसे window में click किया गया pixel।"
+  },
+  "blob/region_select_at": {
+   "fp": "7d38d4244cf6",
+   "ja": "点(人がクリックした画素など)の下にある領域を、マスク、または重なってもよい領域の一覧から選ぶ。",
+   "zh": "从掩膜或可以相互重叠的区域列表中,选择位于某一点(例如人点击的像素)之下的区域。",
+   "tw": "從遮罩或可以相互重疊的區域清單中,選擇位於某一點(例如人點擊的像素)之下的區域。",
+   "ko": "마스크 또는 서로 겹칠 수 있는 영역 목록에서 한 점(예: 사람이 클릭한 화소) 아래에 있는 영역을 고른다.",
+   "de": "Wählt aus einer Maske oder einer Liste von Regionen, die sich überlappen dürfen, die Region unter einem Punkt, zum Beispiel unter dem angeklickten.",
+   "hi": "mask से, या ऐसे regions की सूची से जो एक-दूसरे पर चढ़ सकते हैं, किसी बिंदु (जैसे click किए गए pixel) के नीचे का region चुनता है।"
+  },
+  "math/polygon_select_at": {
+   "fp": "a3990e5e74c0",
+   "ja": "点(人がクリックした所など)を含む多角形を選ぶ。",
+   "zh": "选择包含某一点(例如人点击的位置)的多边形。",
+   "tw": "選擇包含某一點(例如人點擊的位置)的多邊形。",
+   "ko": "한 점(예: 사람이 클릭한 곳)을 포함하는 다각형을 고른다.",
+   "de": "Wählt das Polygon, das einen Punkt enthält, zum Beispiel den angeklickten.",
+   "hi": "वह polygon चुनता है जिसमें कोई बिंदु (जैसे click की गई जगह) आता है।"
+  },
+  "math/points_in_polygon": {
+   "fp": "65afbda657ee",
+   "ja": "各点が多角形の内側(+1)・境の上(0)・外側(-1)のどれかを答える。",
+   "zh": "判断每个点在多边形内部(+1)、边界上(0)还是外部(-1)。",
+   "tw": "判斷每個點在多邊形內部(+1)、邊界上(0)還是外部(-1)。",
+   "ko": "각 점이 다각형의 안쪽(+1), 경계 위(0), 바깥쪽(-1) 중 어디에 있는지 답한다.",
+   "de": "Sagt für jeden Punkt, ob er in einem Polygon (+1), auf seinem Rand (0) oder außerhalb (-1) liegt.",
+   "hi": "हर बिंदु के लिए बताता है कि वह polygon के भीतर (+1), सीमा पर (0) या बाहर (-1) है।"
+  },
+  "math/angle_wrap": {
+   "fp": "7df9e6edc59a",
+   "ja": "角度を、基準の角度の両側に半周ずつの範囲へ直す。",
+   "zh": "将角度换算到以基准角为中心、两侧各半圈的范围内。",
+   "tw": "將角度換算到以基準角為中心、兩側各半圈的範圍內。",
+   "ko": "각도를 기준 각도의 양쪽으로 반 바퀴씩인 범위로 옮긴다.",
+   "de": "Bringt Winkel in den Bereich einer halben Umdrehung zu beiden Seiten eines Bezugswinkels.",
+   "hi": "कोणों को किसी संदर्भ कोण के दोनों ओर आधे-आधे चक्कर की सीमा में लाता है।"
+  },
+  "blob/blob_select_in": {
+   "fp": "358e4e3628a3",
+   "ja": "矩形(人がドラッグした範囲など)に入っている、または掛かっている、ラベル画像の物体を選ぶ。",
+   "zh": "选择标签图像中位于矩形(例如人拖出的范围)内或与之接触的物体。",
+   "tw": "選擇標籤影像中位於矩形(例如人拖曳出的範圍)內或與之接觸的物體。",
+   "ko": "라벨 영상에서 사각형(예: 사람이 끌어 만든 범위) 안에 있거나 걸쳐 있는 물체를 고른다.",
+   "de": "Wählt die Objekte eines Labelbildes, die in einem Rechteck liegen, zum Beispiel einem aufgezogenen, oder die es berührt.",
+   "hi": "label image की वे वस्तुएँ चुनता है जो किसी आयत (जैसे drag करके बनाए गए) के भीतर हैं या जिन्हें वह छूता है।"
+  },
+  "blob/region_select_in": {
+   "fp": "96ed954190fe",
+   "ja": "矩形に入っている、または掛かっている領域を、マスク、または重なってもよい領域の一覧から選ぶ。",
+   "zh": "从掩膜或可以相互重叠的区域列表中,选择位于矩形内或与之接触的区域。",
+   "tw": "從遮罩或可以相互重疊的區域清單中,選擇位於矩形內或與之接觸的區域。",
+   "ko": "마스크 또는 서로 겹칠 수 있는 영역 목록에서 사각형 안에 있거나 걸쳐 있는 영역을 고른다.",
+   "de": "Wählt aus einer Maske oder einer Liste von Regionen, die sich überlappen dürfen, die Regionen, die in einem Rechteck liegen oder die es berührt.",
+   "hi": "mask से, या ऐसे regions की सूची से जो एक-दूसरे पर चढ़ सकते हैं, वे regions चुनता है जो आयत के भीतर हैं या जिन्हें वह छूता है।"
+  },
+  "math/polygon_select_in": {
+   "fp": "651070fc40f4",
+   "ja": "矩形(人がドラッグした範囲など)に入っている、または掛かっている多角形を選ぶ。",
+   "zh": "选择位于矩形(例如人拖出的范围)内或与之接触的多边形。",
+   "tw": "選擇位於矩形(例如人拖曳出的範圍)內或與之接觸的多邊形。",
+   "ko": "사각형(예: 사람이 끌어 만든 범위) 안에 있거나 걸쳐 있는 다각형을 고른다.",
+   "de": "Wählt die Polygone, die in einem Rechteck liegen, zum Beispiel einem aufgezogenen, oder die es berührt.",
+   "hi": "वे polygons चुनता है जो किसी आयत (जैसे drag करके बनाए गए) के भीतर हैं या जिन्हें वह छूता है।"
   }
  }
 }

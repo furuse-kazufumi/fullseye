@@ -315,6 +315,26 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
   `condition_names` lists the names a condition uses, so that only those features are computed. Module `selectcond`.
 - `docs/SELECT_FAMILY.md`: the 27 `select_` operators of HALCON next to ours.
 
+### A click in a window chooses a region, and the table shows only this one
+
+- New ops `blob_select_at` (label image), `region_select_at` (mask or list of regions) and `polygon_select_at` (polygons or contours):
+  give the point as `x=, y=` or `row=, col=` and get what contains it, with its mask or polygon. `marked=x,y` of a window goes in as
+  it is. A point on nothing gives `found=False`; the nearest one is taken only within a distance `tol` that you allow.
+- Regions may overlap: a list of masks, an `(N, H, W)` bool array or a `realrun.RunFamily` keeps every region whole, and its place in
+  the list is its number. All that contain the point are named, the smallest area first; `pick` chooses the smallest (default), the
+  largest, all or the n-th.
+- New ops `blob_select_in`, `region_select_in` and `polygon_select_in` do the same with a dragged rectangle (`marked=x,y,width,height`,
+  or two corners in any order): `how="inside"` takes what lies in it completely, `how="touch"` also what it only touches. The real shape
+  counts, not the box around it. An outline drawn by hand is accepted in place of the rectangle.
+- `blob_features(labels, only=[...])` and `vol_region_props(labels, only=[...])` measure the named objects only and keep their numbers.
+  `blob_features` also takes the lists of overlapping regions above and measures each with all its pixels.
+- New op `points_in_polygon`: +1 inside, 0 on the border, -1 outside, for one point or many; concave outlines, holes, several outlines,
+  outlines that cross themselves (`rule="evenodd"` or `"winding"`), and a border width `tol`. Side tests are exact.
+- New op `angle_wrap`: angles in the range of half a turn on either side of a reference, `[ref - period/2, ref + period/2)`;
+  `period=180` for lines and axes. `angle_wrap(b - a)` is the signed shortest way from `a` to `b`.
+- `angle` (degrees) and `flow_angle` (radians) take a reference `ref`; without it the answer is the same as before.
+- Example: `examples/click_select_region.py`. Nothing that existed answers differently.
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design

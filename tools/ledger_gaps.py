@@ -269,6 +269,9 @@ KNOB_SKIP_SLOW = frozenset({
 # for accepted input.  KnobHook ignores rejected variants, so sweeping them cannot
 # establish liveness from output comparison.  Keep this list narrow and reviewed.
 KNOB_EXEMPT = {
+    ("region_select_at", "tol"):
+        "acts only when the point hits nothing (tests/test_click_select_angle_2026_12_27.py); the probe hits a region so that "
+        "connectivity shows",
     ("fit_circle_geometric", "radius_limit_factor"):
         "safety bound: changing it only accepts or rejects a line-like circle fit",
     ("archive_extract", "max_members"):

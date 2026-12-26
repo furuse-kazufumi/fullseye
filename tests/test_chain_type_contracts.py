@@ -308,18 +308,23 @@ def test_opsmath_call_returns_declared_types():
         "delaunay_triangulate": (np.random.default_rng(0).random((20, 2)),),
         "geodesic_heat": (mathgeometry.mesh_torus(2.0, 0.7, 12, 8),),
         "geodesic_heat_grid": (np.ones((16, 16), bool),),
+        "points_in_polygon": ([(1.0, 1.0), (9.0, 9.0)], [(0, 0), (4, 0), (0, 4)]),
+        "polygon_select_at": ([[(0, 0), (4, 0), (0, 4)]],),
+        "polygon_select_in": ([[(0, 0), (4, 0), (0, 4)]], (0, 0, 9, 9)),
+        "angle_wrap": ([10.0, 350.0],),
         "nurbs_curve": (np.array([[0.0, 0.0], [1.0, 2.0], [2.0, -1.0], [3.0, 1.0]]),),
         "nurbs_circle": (),
         "nurbs_surface": (np.random.default_rng(0).random((4, 4, 3)),),
         "nurbs_revolve": (np.array([[1.0, 0.0], [2.0, 1.0], [1.0, 2.0]]),),
         "mesh_torus": (),
     })
+    kwargs = {"polygon_select_at": {"x": 1, "y": 1}}      # the point is given by name only
     from tools.chain_fuzz import TYPE_CHECKS
     missing = [n for n in opsmath.OPSMATH if n not in args]
     assert not missing, f"test args missing for: {missing}"
     for name, a in args.items():
         out_t = opsmath.OPSMATH[name]["out"]
-        val = opsmath.call(name, *a)
+        val = opsmath.call(name, *a, **kwargs.get(name, {}))
         check = TYPE_CHECKS.get(out_t)
         assert check is not None, f"{name}: unknown declared type {out_t!r}"
         assert check(val), (name, out_t, type(val).__name__)

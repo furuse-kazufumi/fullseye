@@ -1607,6 +1607,13 @@ EXAMPLES = [
      "summary": "fullseye.search_ops で「エッジ検出 / edge detection / 边缘检测 / 에지 검출 / Kantenerkennung / 邊緣」"
                 "と「ノイズ除去」を 6 言語で引き、全言語で意味の合う op が上位 8 件に入ること、返った op を呼んで"
                 "段差で応答が最大・雑音の標準偏差が下がることを確かめる(grep では 0 件の言葉でも引ける)。"},
+    # -- 窓でクリックした点から領域を選ぶ(2026-12-27) ------------------------------- #
+    {"id": "click_select_region", "task": "workflow", "data": "synthetic",
+     "name": "硬貨を 1 枚クリックして、その 1 枚だけのマスクと特徴量を出す",
+     "summary": "硬貨の写真でクリックした点(marked=x,y)をそのまま blob_select_at に渡し、その硬貨だけのマスクと、"
+                "blob_features(only=...) で 1 行だけの特徴量の表を得る。向きは angle_wrap(period=180) で ±90 度に直す。"
+                "マスクからは region_select_at、枠の一覧からは polygon_select_at と points_in_polygon でも同じ答えになる。"
+                "--show --wait 60 で写真を窓に出し、本物のクリックを待つ。"},
     # -- machine-vision layout / optics ------------------------------------------ #
     {"id": "lens_design_start", "task": "optics_layout", "data": "synthetic",
      "name": "カメラと部品だけから、買うレンズと「設計が要るか」を決める",

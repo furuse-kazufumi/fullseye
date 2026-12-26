@@ -63,6 +63,12 @@ _CATALOG = {
     "select": [
         ("blob_select", "blob2d", ["labels2d"], "labels2d"),
         ("blob_select_largest", "blob2d", ["labels2d"], "labels2d"),
+        # 点(窓でクリックした画素)の下の 1 個を選ぶ。番号の列・その物体だけの領域・面積の辞書を返す(2026-12-27)。
+        ("blob_select_at", "blob2d", ["labels2d"], "table"),
+        ("region_select_at", "blob2d", ["mask"], "table"),
+        # ドラッグした矩形の中の物、または矩形に掛かる物(2026-12-27)
+        ("blob_select_in", "blob2d", ["labels2d"], "table"),
+        ("region_select_in", "blob2d", ["mask"], "table"),
     ],
     # 割る —— 触れ合って 1 個になった塊を戻す(距離 → 種 → 分水嶺)
     # `poc_cell_counting` と `poc_particle_sizing` が**揃って**挙げた穴。
