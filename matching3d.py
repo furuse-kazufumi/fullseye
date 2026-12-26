@@ -26,10 +26,14 @@ def find_deformable_surface_model(model, scene_points, scene_normals=None, min_s
     当てはまりが返るだけ。HALCON 対応の数え方では「部分対応」で、対応済みには数えない
     (``halcon_coverage.PARTIAL``)。
 
+    ``found`` は ``inlier_fraction >= min_score``(モデルの点のうちシーンに重なった割合)。``found`` が False でも
+    最良の姿勢を返す(``find_shape_model_3d`` と同じ約束)ので、姿勢を使う前に ``found`` を見ること。
+
     [Partial HALCON analogue] Rigid PPF surface matching only; deformation is not modelled.
     """
     from ppf import surface_match
     res = surface_match(model["ppf"], np.asarray(scene_points, float), scene_normals)
+    res["found"] = bool(res["inlier_fraction"] >= min_score)
     return res
 
 

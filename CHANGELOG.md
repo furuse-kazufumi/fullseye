@@ -57,6 +57,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Saving to a name with `.NPY` or `.NPZ` in capitals (`carla_scene_save`, point clouds in `mesh`, `PrecisionUnion.save`, the G1 session) writes to that name. It wrote to `name.NPZ.npz`.
 - `elevation_map` with `bounds`: points outside are left out. They were moved into the border cells.
 - `paint_xld`, `project_shape_model_3d`, `render_object_model_3d`: points outside the picture and behind the camera are not drawn. They appeared at the border or in the picture.
+- `find_deformable_surface_model`, `find_surface_model_image`: the result has `found`, which is False when fewer than `min_score` of the model points fit. `min_score` had no effect. The best pose is still returned.
 
 ### Defaults that changed since 1.3.4
 
