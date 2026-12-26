@@ -27,6 +27,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - A lens of an infrared material whose data do not reach the visible lines, such as ZnSe or an infrared glass of an `.agf` catalogue, can be built, traced, written, read and drawn. Only its two colour sums in `seidel_coefficients` are not a number, the lens file holds 0 for the Abbe number, and a drawing shows a dash. Before, building it was refused.
 - `render_through_lens` with the default `illumination="traced"`: the picture was about 15 % too dark everywhere except at the very centre, because the test rays on the rim of the stop were lost to rounding as soon as the field was not zero. The rays now stand for equal areas inside the rim. The same rays in the point sources of `render_scene_through_lens`, in `bokeh_shape` and in the GPU function `spectral_transmission` are corrected too. `bokeh_shape` takes about 2.5 times longer (10 instead of 4 ms).
 - `apply_metrology_model`, rectangles: the measured edge points were enclosed by the smallest rectangle around all of them, so the sides grew with the noise and a square with few points could come back turned by 45 degrees. The rectangle is now fitted by least squares, starting from the nominal one. At least one edge point on each of the four sides is needed. `fit_rectangle2_lsq` takes a start rectangle (`init`).
+- `get_rectangle_pose`: `phi` turned the other way than in every other rectangle function of the package. It is clockwise on the screen now, like the angle of `gen_rectangle2_contour_xld` and `fit_rectangle2`, and the text says so. If you passed `-phi` to make up for it, pass `phi` now.
 
 ### Defaults that changed since 1.3.4
 
@@ -53,6 +54,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `render_through_lens`, a white wall 2.8 mm off axis through a lens that cuts no light, relative to the centre | 0.843 | 0.993 |
 | `bokeh_shape`, vignetting factor of a lens that cuts no light | 0.958 | 1.0 |
 | `apply_metrology_model`, mean error of the sides of an 80 x 40 px rectangle at noise 0.1 (contrast 1) | +0.45 px | below 0.05 px |
+| `get_rectangle_pose`, direction of `phi` | counterclockwise on the screen (not documented) | clockwise, as in the other rectangle functions |
 
 ## 1.3.4 — 2026-12-26
 
