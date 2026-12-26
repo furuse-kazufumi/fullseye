@@ -660,14 +660,75 @@ def tolerance_monte_carlo(system, table, criteria, compensators=None, trials=100
     return result
 
 
+_INVERSE_TRIES = 24             # most systems evaluated to settle one allowed tolerance
+
+
+def _checked_inverse(change, known, start, allowed, law):
+    """Largest tolerance whose ``change(T)`` is within *allowed*: ``(T, note)``, searched from *start*.
+
+    ``change(T)`` is the larger change of the two lenses at -T and +T, or None when one of them cannot be traced;
+    *known* = ``(T, change)`` is a value already evaluated. Secant steps in log-log, kept inside the bracket. The T
+    returned was evaluated and holds the limit, unless the note (else None) says otherwise: when the rays are lost
+    before the limit is reached, ``law(T, change)`` extrapolates from the last lens that could be traced.
+    """
+    held, broken, lost, points = None, None, None, []
+    x, y = known
+    for k in range(_INVERSE_TRIES + 1):
+        if k:
+            y = change(x)
+        if y is None:
+            lost = x if lost is None else min(lost, x)
+        elif y <= allowed:
+            if held is None or x > held[0]:
+                held = (x, y)
+            if y >= allowed * (1.0 - 1e-3):
+                return x, None
+        else:
+            broken = x if broken is None else min(broken, x)
+        if y:
+            points.append((math.log(x), math.log(y)))
+        low = 0.0 if held is None else held[0]
+        high = min(INF if broken is None else broken, INF if lost is None else lost)
+        if low and high <= low * (1.05 if high == lost else 1.0 + 1e-6):
+            break
+        if k == 0:
+            x = start if low < start < high else x * (2.0 if low else 0.5)
+            continue
+        slope = 1.5                                     # between a straight line and a parabola
+        if len(points) > 1 and points[-1][0] != points[-2][0]:
+            slope = (points[-1][1] - points[-2][1]) / (points[-1][0] - points[-2][0])
+        nxt = 0.0
+        if points and 0.2 < slope < 10.0:
+            step = (math.log(allowed * (1.0 - 5e-4)) - points[-1][1]) / slope
+            nxt = math.exp(points[-1][0] + max(-7.0, min(3.0, step)))
+        if low < nxt < high:
+            x = nxt
+        else:
+            x = high / 4.0 if not low else low * 4.0 if high == INF else math.sqrt(low * high)
+    if held is None:
+        return 0.0, "no tolerance down to %.3g keeps the change within the allowed one" % high
+    if high == INF:
+        return held[0], "the change stays within the allowed one up to this tolerance; larger ones were not tried"
+    if high == lost:
+        return max(held[0], law(*held) if held[1] else start), (
+            "not checked: from %.4g on, rays are lost and the lens cannot be evaluated; extrapolated from there" % high)
+    return held[0], "a tolerance of %.6g already breaks the limit" % high
+
+
 def tolerance_sensitivity(system, table, criteria, compensators=None, allowed_degradation=None):
     """Central differences, distribution-aware RSS, and inverse tolerances.
 
     ``derivative`` is the central difference. It cancels for a criterion that changes the same way on both sides (a
     tilt or decentre on axis, any parameter at best focus). Where that common change is the larger part, the criterion
     is listed in the row's ``quadratic``, its ``std_contribution`` is that of ``y = a x^2`` with ``a`` the coefficient
-    given there (plus the linear part), its inverse tolerance solves ``|b| T + |a| T^2 = allowed`` and
-    ``inverse_is_linear_estimate`` is False.
+    given there (plus the linear part) and ``inverse_is_linear_estimate`` is False.
+
+    ``inverse_sensitivity`` (with *allowed_degradation*) is the tolerance at which the criterion changes by the allowed
+    amount. A linear row gives ``allowed / |derivative|``; it is kept when the lens at that tolerance changes by no more
+    than 5 % over the allowed amount. Otherwise, and for every row in ``quadratic``, the tolerance is searched with
+    lenses that really have it (at most 24 pairs), so the lens at the returned value holds the limit on both sides.
+    ``inverse_note`` names, per criterion, the reason when that could not be done: rays are lost before the limit is
+    reached (the value is then extrapolated), or the search ended early.
     """
     RT._check_system(system)
     rows = [_normalise_row(system, r, i) for i, r in enumerate(table)]
@@ -676,12 +737,16 @@ def tolerance_sensitivity(system, table, criteria, compensators=None, allowed_de
     rss2 = {k: 0.0 for k in nominal}
     # the reference of the two-sided change is the nominal lens after the same compensation as the perturbed ones
     base = nominal if compensators is None else _evaluate(_compensate(system, nominal, criteria, compensators)[0], criteria)
-    for row in rows:
+    def both_sides(row, size):
         vals = []
         for sign in (-1.0, 1.0):
-            cur = _apply_row(system, row, sign * row["tolerance"])
+            cur = _apply_row(system, row, sign * size)
             cur, _travel = _compensate(cur, nominal, criteria, compensators)
             vals.append(_evaluate(cur, criteria))
+        return vals
+
+    for row in rows:
+        vals = both_sides(row, row["tolerance"])
         deriv = {k: (vals[1][k] - vals[0][k]) / (2.0 * row["tolerance"]) for k in nominal}
         variance = _distribution_variance(row["distribution"], row["tolerance"], row["sigma"])
         contribution = {k: abs(deriv[k]) * math.sqrt(variance) for k in nominal}
@@ -694,21 +759,53 @@ def tolerance_sensitivity(system, table, criteria, compensators=None, allowed_de
                     row["distribution"], row["tolerance"], row["sigma"]))
         for k in nominal:
             rss2[k] += contribution[k] ** 2
-        inv = {}
+        inv, notes, linear = {}, {}, True
         if allowed_degradation:
+            def change(size, k):
+                try:
+                    return max(abs(v[k] - base[k]) for v in both_sides(row, size))
+                except (ValueError, ArithmeticError, np.linalg.LinAlgError):
+                    return None                             # this lens cannot be built or traced
+
             for k, allowed in allowed_degradation.items():
                 if k not in nominal:
                     raise ValueError("inverse_sensitivity: unknown criterion %r" % k)
-                if k in quad:
-                    b, a = abs(deriv[k]), abs(quad[k])
-                    y = _finite(allowed, "allowed degradation", nonneg=True)
-                    inv[k] = 2.0 * y / (b + math.sqrt(b * b + 4.0 * a * y)) if y > 0 else 0.0
+                y = _finite(allowed, "allowed degradation", nonneg=True)
+                if k not in quad:
+                    inv[k] = INF if deriv[k] == 0 else abs(y / deriv[k])
+                    if y == 0.0 or inv[k] == INF:
+                        continue
+                    there = change(inv[k], k)
+                    if there is None:
+                        notes[k] = "not checked: rays are lost at this tolerance; linear estimate"
+                        continue
+                    if there <= 1.05 * y:
+                        continue
+                    start = inv[k]
+                elif y == 0.0:
+                    inv[k], linear = 0.0, False
                     continue
-                inv[k] = INF if deriv[k] == 0 else abs(_finite(allowed, "allowed degradation", nonneg=True) / deriv[k])
+                else:
+                    # from the change at the row's tolerance: a spot and a wavefront error add in squares to the nominal
+                    # one, r^2 = r0^2 + (k T)^2; the others follow |b| T + |a| T^2
+                    b, a = abs(deriv[k]), abs(quad[k])
+                    start = 2.0 * y / (b + math.sqrt(b * b + 4.0 * a * y))
+                known = max(abs(v[k] - base[k]) for v in vals)
+                grows = k in ("rms_spot", "wavefront_rms") and max(v[k] for v in vals) > base[k]
+
+                def law(size, grown):
+                    return size * math.sqrt(y * (2.0 * base[k] + y) / (grown * (2.0 * base[k] + grown))) if grows else start
+
+                if grows:
+                    start = law(row["tolerance"], known)
+                inv[k], note = _checked_inverse(lambda size: change(size, k), (row["tolerance"], known), start, y, law)
+                linear = False
+                if note:
+                    notes[k] = note
         out.append({"id": row["id"], "kind": row["kind"], "surface": row.get("surface"),
                     "surfaces": row.get("surfaces"), "minus": vals[0], "plus": vals[1],
                     "derivative": deriv, "std_contribution": contribution,
-                    "inverse_sensitivity": inv, "inverse_is_linear_estimate": not any(k in quad for k in inv),
+                    "inverse_sensitivity": inv, "inverse_is_linear_estimate": linear, "inverse_note": notes,
                     "quadratic": quad})
     drivers = sorted(out, key=lambda q: (-max(q["std_contribution"].values()), q["id"]))
     return {"nominal": nominal, "rows": out, "rss_std": {k: math.sqrt(v) for k, v in rss2.items()},

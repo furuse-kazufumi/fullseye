@@ -81,8 +81,10 @@ names the path — never a partially decoded volume.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import math
+import shutil
 import tempfile
 import gzip
 import zipfile
@@ -326,13 +328,44 @@ def _check_nifti_complete(path: str) -> None:
                          "damaged or cut off" % (path, " x ".join(str(n) for n in dims[1:dims[0] + 1]), bits, need, there))
 
 
+@contextlib.contextmanager
+def _file_for_sitk(path: str):
+    """The path to give to SimpleITK so that it reads the samples of *path* and of no neighbour.
+
+    ``a.nii.gz`` を渡すと、背後の NIfTI ライブラリはヘッダだけをそこから読み、標本は拡張子を外した名前で探し直す。
+    順番は ``a.nii`` が先なので、隣に ``a.nii`` があるとその中身が黙って返る。その時だけ、隣の無いフォルダに置いて読む。
+    ``a.hdr`` の相手の ``a.img`` が無いときも ``a.nii`` / ``a.nii.gz`` に落ちるので、読まずに断る。
+    """
+    low = path.lower()
+    if low.endswith(".hdr"):
+        stem = path[:-4]
+        if not any(os.path.exists(stem + e) for e in (".img", ".IMG", ".img.gz", ".IMG.GZ")):
+            raise ValueError("%s: the image file %s.img that belongs to this header is missing" % (path, stem))
+    if not (low.endswith(".nii.gz") and any(os.path.exists(path[:-7] + e) for e in (".nii", ".NII", ".Nii"))):
+        yield path
+        return
+    with tempfile.TemporaryDirectory(prefix="fullseye-read-") as folder:
+        alone = os.path.join(folder, "volume.nii.gz")
+        try:
+            os.link(path, alone)
+        except OSError:                                      # another drive, or no hard links there
+            shutil.copyfile(path, alone)
+        yield alone
+
+
 def _read_single_sitk(path: str, src_fmt: str = "sitk", n_series: Optional[int] = None):
     """Header-first single-file read: check the voxel budget from the header, then
     decode. Used for NIfTI/NRRD/MetaImage/Analyze and single-file DICOM."""
     sitk = _sitk()
     _check_nifti_complete(str(path))
+    with _file_for_sitk(str(path)) as name:
+        return _read_named_sitk(sitk, name, path, src_fmt, n_series)
+
+
+def _read_named_sitk(sitk, name: str, path: str, src_fmt: str, n_series: Optional[int]):
+    """Read the file *name*; messages speak of *path*, the file that was asked for."""
     reader = sitk.ImageFileReader()
-    reader.SetFileName(str(path))
+    reader.SetFileName(name)
     try:
         reader.ReadImageInformation()
     except Exception as e:
@@ -711,7 +744,12 @@ def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> Non
         if side_suffix is None:
             defs_io.atomic_write(path, lambda tmp: sitk.WriteImage(img, str(tmp)))
         else:
-            final_side = os.path.splitext(str(path))[0] + side_suffix
+            stem = os.path.splitext(str(path))[0]
+            final_side = stem + side_suffix
+            # a.mhd と a.nhdr はどちらも a.raw を使う。相手のヘッダが既にあれば、その標本を上書きしない名前にする。
+            other = {".mhd": ".nhdr", ".nhdr": ".mhd"}.get(_suffix(str(path)))
+            if other and os.path.exists(stem + other) and os.path.exists(final_side):
+                final_side = str(path) + side_suffix
 
             def _write_pair(tmp_main, tmp_side):
                 sitk.WriteImage(img, str(tmp_main))

@@ -53,6 +53,7 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `tolerance_monte_carlo`, focal length of `worst_trial` with limits 99.9 to 105 mm (3 % radius tolerance, 60 trials) | 102.97 mm (passes) | 97.03 mm (fails) |
 | `tolerance_analysis`, `d_rms_spot` for a tilt or a decentre with the object on axis | 0 | the mean growth of the two sides |
 | `tolerance_sensitivity`, allowed tilt of the flat rear of an f/12 singlet for 1 um more spot | unlimited | about 1.15 degrees |
+| `tolerance_sensitivity`, allowed radius error of the rear of an f/4 plano-asphere at focus, for 2 um more spot (row tolerance 0.5 %) | 4.39 % (0.102 % in the first correction) | 0.0215 %, as an own ray trace gives |
 | tolerance row `irregularity_fringes` = 1, peak-to-valley wavefront error of an N-BK7 surface | 0.51 waves | 0.26 waves |
 | tolerance row `group_tilt_deg` = 1 on a 20 mm thick lens (radii 50 mm, n = 1.5), height of the axial ray at the image | -0.070 mm | -0.209 mm |
 | `tolerance_table`, default 1 % radius tolerance and an override of 0.1 % with its own `id` for the same surface | two rows, 1.0 and 0.1 | one row, 0.1 |
@@ -62,6 +63,7 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `fiber_mode_field_diameter`, core radius 1 um, V = 0.6 / 0.7 | 40 / 40 um | 363.8 / 83.2 um |
 | `fiber_mode_field_diameter`, V = 0.4 | 40 um | refused |
 | `render_through_lens`, a white wall 2.8 mm off axis through a lens that cuts no light, relative to the centre | 0.843 | 0.993 |
+| `render_through_lens`, a white wall 6 degrees off axis through a doublet cut by its rear surface (radii 10 and 8.5 mm), relative to the centre | 0.91 | 0.98 (true: 0.98) |
 | `bokeh_shape`, vignetting factor of a lens that cuts no light | 0.958 | 1.0 |
 | `apply_metrology_model`, mean error of the sides of an 80 x 40 px rectangle at noise 0.1 (contrast 1) | +0.45 px | below 0.05 px |
 | `gen_contour_polygon_rounded_xld`, corner of a square with radius 10 | straight cut, up to 2.9 px off the arc | arc |
@@ -77,6 +79,9 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `get_region_thickness`, strips 1 / 3 / 5 px wide | 2 / 4 / 6 px | 1 / 3 / 5 px |
 | `fit_line`, `angle_deg` of a vertical line | -90 or +90, by rounding | +90 |
 | `write_volume("scan.NPY", v)` | a file of 0 bytes, no error | the volume |
+| `write_volume("a.nhdr", v)` beside an `a.mhd` and its `a.raw` | the samples of `a.mhd` are replaced | the samples go to `a.nhdr.raw` |
+| `read_volume("a.nii.gz")` beside an `a.nii` | the samples of `a.nii` | the samples of `a.nii.gz` |
+| `read_volume("a.hdr")` without `a.img`, beside an `a.nii` | bytes of `a.nii` as samples | refused |
 | `vector_to_rel_pose`, right poses of 1400 simulated camera pairs | 303 | 1383 |
 | `reconst3d_from_fundamental_matrix`, right results of 1500 simulated pairs | 392 | 1485 |
 | `refine_surface_model_pose(model, scene, R, t)` with the exact start pose | identity and 0 | `R` and `t` |
@@ -337,6 +342,7 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 - `tolerance_monte_carlo`: `worst` of a criterion was always its largest value, which for the contrast (MTF) is the best one. With limits it is now the value farthest outside them; without limits the largest spot, wavefront error or absolute distortion, the lowest MTF, and the focal length or back focus farthest from nominal. `worst` of a compensator is the longest travel, with its sign. `tolerance_analysis` and the GPU version return the focal length farthest from nominal as `worst`. Yield, mean and percentiles are unchanged. Compare `worst` values of older reports with care.
 - `tolerance_monte_carlo`: `worst_trial` looked at the upper limit only when a criterion had two, so it could show a lens that passes. Both limits count now. A criterion without limits has no say beside one with limits.
 - `tolerance_analysis` and `tolerance_sensitivity`: a tilt or decentre on the axis enlarges the spot the same way in both directions, and half the difference of the two sides is zero, so these errors looked harmless and the allowed tilt unlimited. Where the common change of both sides is the larger part, it is reported instead: new key `quadratic` in the rows, and the spread and the allowed tolerance follow the quadratic law. Near the switch between the two laws the spread can be up to about 30 % low.
+- `tolerance_sensitivity`: the allowed tolerance near best focus was up to 5 times too large, because it was taken from one point on a parabola while the spot soon grows in a straight line. The allowed value is now tried on lenses that really have it and corrected until the limit holds on both sides. Rows with a linear effect keep the same number unless the lens misses the limit by more than 5 %. When rays are lost before the limit is reached, the value is an estimate as before, and the new key `inverse_note` says so.
 - Tolerance row `irregularity_fringes`: one fringe is half a wavelength of peak-to-valley sag, as the text says (and ISO 10110-5); the surface was given twice that. The example `poc_lens_tolerancing` had the doubled size in its own check and is corrected too.
 - Tolerance row `group_tilt_deg` turns the group as one rigid body about the vertex of its first surface. Before, every surface turned about its own vertex and the later ones stayed on the axis. The surfaces outside the group and the image plane stay in place.
 - `tolerance_table`: an entry of `overrides` with an `id` of its own now replaces the generated row of the same kind, surface and axis, as the text says. Before, both stayed and both were applied.
@@ -347,6 +353,7 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 - `lens_file_read` reads an even asphere with a flat base and a conic constant; the constant has no effect on a flat base, and the report says that it was not used. Before, the file was refused.
 - A lens of an infrared material whose data do not reach the visible lines, such as ZnSe or an infrared glass of an `.agf` catalogue, can be built, traced, written, read and drawn. Only its two colour sums in `seidel_coefficients` are not a number, the lens file holds 0 for the Abbe number, and a drawing shows a dash. Before, building it was refused.
 - `render_through_lens` with the default `illumination="traced"`: the picture was about 15 % too dark everywhere except at the very centre, because the test rays on the rim of the stop were lost to rounding as soon as the field was not zero. The rays now stand for equal areas inside the rim. The same rays in the point sources of `render_scene_through_lens`, in `bokeh_shape` and in the GPU function `spectral_transmission` are corrected too. `bokeh_shape` takes about 2.5 times longer (10 instead of 4 ms).
+- `render_through_lens`: for a lens in which a surface behind the stop cuts the beam, the brightness was up to 0.19 off and the edge could come out brighter than the centre, because six rings of rays were counted. Such a lens is now sampled with about 2800 rays per field and is within 0.04 of a dense trace. A lens that cuts no light gives the same bits.
 - `apply_metrology_model`, rectangles: the measured edge points were enclosed by the smallest rectangle around all of them, so the sides grew with the noise and a square with few points could come back turned by 45 degrees. The rectangle is now fitted by least squares, starting from the nominal one. At least one edge point on each of the four sides is needed. `fit_rectangle2_lsq` takes a start rectangle (`init`).
 - `get_rectangle_pose`: `phi` turned the other way than in every other rectangle function of the package. It is clockwise on the screen now, like the angle of `gen_rectangle2_contour_xld` and `fit_rectangle2`, and the text says so. If you passed `-phi` to make up for it, pass `phi` now.
 - `gen_contour_polygon_rounded_xld`: the corners are arcs of the given radius now; they were straight cuts. A radius that does not fit the edges is refused.
@@ -366,6 +373,8 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 - `hand_eye_calibration`: the text names the direction of the two pose lists, and a warning is given when the poses do not fit the model, for example because the camera poses are inverted. The result is unchanged.
 - Union, intersection, difference and symmetric difference of closed contours work on whole pixels. The text says so now, and a warning is given when a contour changes its area by more than 10 % that way; a strip thinner than a pixel can vanish.
 - `write_volume` wrote an empty file, and replaced an existing one by it, when the name ended in `.NPY` or `.NPZ` in capitals. The data is written now.
+- `write_volume`: writing `a.nhdr` beside an `a.mhd` (or the other way round) replaced the samples of the first, because both use `a.raw`. The second file now gets its own samples file (`a.nhdr.raw`). `read_envi` warns when several files beside the header could hold the samples, and names the one it reads.
+- `read_volume("a.nii.gz")` returned the samples of `a.nii` when both lay in one folder: the library behind it reads the header from the named file and then looks for the samples by the name without its ending. The named file is read now. For the same reason `a.hdr` without its `a.img` gave the bytes of a neighbouring `a.nii` as samples; that is refused now.
 - `vector_to_rel_pose` and `match_rel_pose_ransac`: two images allow four camera poses, and the first was returned without a check. The one with the points in front of both cameras is returned now. Points without a baseline are refused.
 - `reconst3d_from_fundamental_matrix`: same fault, the points often came out behind the camera or mirrored. The text says that lengths are in units of the camera distance.
 - `refine_surface_model_pose` with a start pose returned only the small correction, not the pose. The start pose is included now, and `init_t` may be given alone.
