@@ -34021,6 +34021,60 @@
    "ko": "이미지를 화면의 창에 표시하여 사람에게 보여 주고 같은 이미지를 그대로 반환합니다(결과 보기, PNG 열어 보기).",
    "de": "Zeigt ein Bild in einem Fenster auf dem Bildschirm und gibt dasselbe Bild unverändert weiter (Ergebnis ansehen, PNG öffnen).",
    "hi": "चित्र को स्क्रीन की विंडो में व्यक्ति को दिखाता है और वही चित्र बिना बदले लौटाता है (परिणाम देखना, PNG खोलकर देखना)।"
+  },
+  "shape2d/contour_features": {
+   "fp": "933d965239d6",
+   "ja": "輪郭(XLD)を 1 本ずつ測り、長さ・面積・丸さ・向き・直線や円からのずれなどを、輪郭ごとに 1 行の表で返す。",
+   "zh": "逐条测量 XLD 轮廓，把长度、面积、圆度、方向、与直线或圆的偏差等以每条轮廓一行的表返回。",
+   "tw": "逐條測量 XLD 輪廓，把長度、面積、圓度、方向、與直線或圓的偏差等以每條輪廓一列的表傳回。",
+   "ko": "XLD 윤곽을 하나씩 측정하여 길이, 면적, 원형도, 방향, 직선이나 원에서 벗어난 정도 등을 윤곽마다 한 행인 표로 돌려준다.",
+   "de": "Misst jede Kontur einer XLD-Konturliste und liefert eine Tabelle mit einem Wert je Kontur für jedes Merkmal (Länge, Fläche, Rundheit, Richtung, Abweichung von Gerade oder Kreis).",
+   "hi": "XLD contours को एक-एक करके मापता है और लंबाई, क्षेत्रफल, गोलाई, दिशा, रेखा या वृत्त से विचलन आदि की तालिका देता है, हर contour की एक पंक्ति।"
+  },
+  "shape2d/contour_select": {
+   "fp": "e750ef42ab56",
+   "ja": "輪郭を、特徴量の条件(例 \"closed and circularity > 0.8\")で選ぶ。",
+   "zh": "按特征条件选择轮廓，例如 \"closed and circularity > 0.8\"。",
+   "tw": "依特徵條件選擇輪廓，例如 \"closed and circularity > 0.8\"。",
+   "ko": "특징 조건(예: \"closed and circularity > 0.8\")으로 윤곽을 고른다.",
+   "de": "Wählt Konturen durch Bedingungen an ihre Merkmale aus, zum Beispiel \"closed and circularity > 0.8\".",
+   "hi": "विशेषताओं की शर्त से contours चुनता है, जैसे \"closed and circularity > 0.8\"।"
+  },
+  "shape2d/line_features": {
+   "fp": "9c51e96d6afb",
+   "ja": "線分を測り、長さ・中点・向き・原点からの距離を、線分ごとに 1 つの値で返す。",
+   "zh": "测量直线段：长度、中点、方向以及到原点的距离，每条线段一个值。",
+   "tw": "測量直線段：長度、中點、方向以及到原點的距離，每條線段一個值。",
+   "ko": "선분을 측정하여 길이, 중점, 방향, 원점까지의 거리를 선분마다 하나의 값으로 돌려준다.",
+   "de": "Misst gerade Strecken: Länge, Mitte, Richtung und Abstand vom Ursprung, je Strecke ein Wert.",
+   "hi": "सीधे रेखाखंडों को मापता है: लंबाई, मध्य बिंदु, दिशा और मूल बिंदु से दूरी, हर रेखाखंड का एक मान।"
+  },
+  "shape2d/line_select": {
+   "fp": "f699639b9c0c",
+   "ja": "線分を、長さ・向き・位置の条件(例 \"length > 40 and angle_deg in [80, 100]\")で選ぶ。",
+   "zh": "按长度、方向或位置选择线段，例如 \"length > 40 and angle_deg in [80, 100]\"。",
+   "tw": "依長度、方向或位置選擇線段，例如 \"length > 40 and angle_deg in [80, 100]\"。",
+   "ko": "길이, 방향, 위치의 조건(예: \"length > 40 and angle_deg in [80, 100]\")으로 선분을 고른다.",
+   "de": "Wählt Strecken nach Länge, Richtung oder Lage aus, zum Beispiel \"length > 40 and angle_deg in [80, 100]\".",
+   "hi": "लंबाई, दिशा या स्थिति की शर्त से रेखाखंड चुनता है, जैसे \"length > 40 and angle_deg in [80, 100]\"।"
+  },
+  "shape2d/line_parallel_pairs": {
+   "fp": "f4f3bfb9e6c3",
+   "ja": "平行な線分の組を探し、間隔と、向かい合っている割合を返す。",
+   "zh": "找出相互平行的线段对，并给出间距以及并排重叠的比例。",
+   "tw": "找出相互平行的線段對，並給出間距以及並排重疊的比例。",
+   "ko": "평행한 선분의 쌍을 찾아 간격과 서로 나란히 겹치는 비율을 돌려준다.",
+   "de": "Findet die Paare paralleler Strecken mit ihrem Abstand und dem Anteil, auf dem sie nebeneinander liegen.",
+   "hi": "समानांतर रेखाखंडों के जोड़े ढूँढता है और उनकी दूरी तथा आमने-सामने होने का अनुपात देता है।"
+  },
+  "shape2d/select_rows": {
+   "fp": "6e39752c1818",
+   "ja": "表のどの行が条件を満たすか、満たさない行はなぜかを返す(領域・輪郭・点など、番号のある物なら何でも)。",
+   "zh": "返回表中哪些行满足条件，以及其余的行为什么不满足。",
+   "tw": "傳回表中哪些列滿足條件，以及其餘的列為什麼不滿足。",
+   "ko": "표의 어느 행이 조건을 만족하는지, 나머지 행은 왜 만족하지 않는지를 돌려준다.",
+   "de": "Bestimmt, welche Zeilen einer Tabelle eine Bedingung erfüllen und warum die anderen sie nicht erfüllen.",
+   "hi": "बताता है कि तालिका की कौन-सी पंक्तियाँ शर्त पूरी करती हैं और बाकी क्यों नहीं।"
   }
  }
 }

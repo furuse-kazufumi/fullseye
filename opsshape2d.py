@@ -1,12 +1,13 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """opsshape2d —— 2-D の形を**記述して写す** op の統一レジストリ。
 
-実体は 2 モジュール(17 op / 2 カテゴリ):
+実体は 4 モジュール(3 カテゴリ):
 
 * ``fourierdesc.py`` —— 閉輪郭の楕円フーリエ記述子(EFD)。形を有限個の係数に
   畳んで、回転・平行移動・始点・(任意で)大きさに不変な形で比べる。
 * ``imagemorph.py`` —— 対応点(ランドマーク)で駆動する 2-D ワープとモーフ。
   薄板スプラインと区分アフィン。
+* ``contourfeat.py`` / ``selectcond.py`` —— 輪郭と線分を 1 本ごとに測り、条件の文で選ぶ。
 
 ## なぜ台帳を足したか(2026-09-06)
 
@@ -26,10 +27,12 @@
 ``opassist._LEDGERS`` / ``pyproject`` の py-modules。どれか 1 つ落とすと
 静かな穴になる —— この族はまさにそれで消えていた。
 """
+import contourfeat
 import fourierdesc
 import imagemorph
+import selectcond
 
-_MOD = {"fourierdesc": fourierdesc, "imagemorph": imagemorph}
+_MOD = {"contourfeat": contourfeat, "selectcond": selectcond, "fourierdesc": fourierdesc, "imagemorph": imagemorph}
 
 # --------------------------------------------------------------------------- #
 # 型語彙: **新語は 1 つだけ**(``efdmodel``)。その判断の記録。
@@ -77,6 +80,16 @@ _CATALOG = {
         ("contour_epicycle_chain", "fourierdesc", ["matrix"], "pairs"),
         ("contour_fourier_truncation_energy", "fourierdesc", ["matrix"], "table"),
     ],
+    # 測って選ぶ(2026-12-27)—— 輪郭・線分を 1 本ごとに測り、同じ書き方の条件で選ぶ。線分の一覧は (N, 4) の
+    # (row1, col1, row2, col2) = matrix。select_rows は番号のある表なら何でも(領域・点・粒も)。
+    "select": [
+        ("contour_features", "contourfeat", ["contour"], "table"),
+        ("contour_select", "contourfeat", ["contour"], "contour"),
+        ("line_features", "contourfeat", ["matrix"], "table"),
+        ("line_select", "contourfeat", ["matrix"], "table"),
+        ("line_parallel_pairs", "contourfeat", ["matrix"], "table"),
+        ("select_rows", "selectcond", ["table"], "table"),
+    ],
     # 変形 —— 対応点で画像を写す。
     "morph": [
         ("add_frame_corners", "imagemorph", ["pairs"], "pairs"),
@@ -104,10 +117,9 @@ def _build():
 
 OPSSHAPE2D = _build()
 
-#: 宣言 out 型と素の返りの橋渡し。**意図的に空** —— 13 op すべてが宣言どおりの
-#: 値を 1 つだけ返すことを実測で確認した(2026-09-06)。タプルを返す op も、
-#: 旗で返り型が変わる op もこの族には無い。
-RESULT_ADAPTERS = {}
+#: 宣言 out 型と素の返りの橋渡し。select_rows だけが型の違う物(Selection)を返すので、台帳からは同じ中身の dict にする。
+#: 他の op は宣言どおりの値を 1 つだけ返す(2026-09-06 実測)。
+RESULT_ADAPTERS = {"select_rows": lambda s: s.to_dict()}
 
 
 def list_ops(category=None):

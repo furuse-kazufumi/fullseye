@@ -1082,6 +1082,20 @@ class Selection:
                 out.append("")
         return out
 
+    def to_dict(self, max_reasons: int = 1000) -> dict:
+        """The same as plain arrays, lists and texts: what ``fullseye.ledger.select_rows`` returns.
+
+        ``reasons`` holds the texts of the first ``max_reasons`` entries of ``dropped``."""
+        checks = []
+        for c in self.checks:
+            c = dict(c)
+            if "groups" in c:
+                c["groups"] = {k: v for k, v in c["groups"].items() if v is not None}
+            checks.append(c)
+        return {"kept": self.kept, "dropped": self.dropped, "undecided": self.missing, "count": self.count,
+                "dropped_share": self.dropped_share, "names": list(self.names), "condition": self.condition,
+                "reasons": self.reasons(self.dropped[:max_reasons]), "notes": list(self.notes), "checks": checks}
+
     def __len__(self):
         return int(np.count_nonzero(self.keep))
 
@@ -1115,7 +1129,8 @@ def select_rows(table: Mapping[str, Sequence], condition: Any, *, missing: str =
     Selection
         ``kept``, ``dropped`` and ``missing`` (row numbers of the input), ``keep`` (yes/no per row), ``checks`` (the
         answers per comparison), ``dropped_share``, ``notes`` (what could not be judged) and ``reasons()`` (texts,
-        made when asked for).
+        made when asked for). Through ``fullseye.ledger.select_rows``: the plain dict of :meth:`Selection.to_dict`
+        (there the undecided rows are under ``undecided``).
 
     Examples
     --------

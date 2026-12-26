@@ -15,6 +15,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   sides, over all rows or inside each group; what cannot be judged is kept and noted), steps in order (`then`). The text is read by its own parser. Row numbers stay those of the
   input, a missing value drops the row and is reported, an unknown name is refused with the closest names.
   `condition_names` lists the names a condition uses, so that only those features are computed. Module `selectcond`.
+- New ops `contour_select` and `line_select`: contours and line segments by conditions on their features, for example
+  `contour_select(contours, "closed and circularity > 0.8 and line_rms > 2")`. 45 features of a contour (length, area,
+  roundness, direction, distance from the fitted line or circle, enclosing circle, tilted rectangle, crossing itself, ...)
+  and 9 of a segment, each with unit, range and meaning in `contourfeat.CONTOUR_ITEMS` / `LINE_ITEMS`. The answer is a
+  contour list that goes on into every contour op, with the numbers of the input, what was dropped and why. A value that
+  does not exist is `nan`: an open contour has no area. `contour_features` / `line_features` return the tables.
+- New op `line_parallel_pairs`: parallel segments in pairs, with distance and how far they lie side by side.
+- `select_rows` is in the ledger too; there it returns a plain dict. Example: `examples/select_contours_and_lines.py`.
+- The existing ops `select_contours`, `select_contours_xld` and `select_shape_xld` are unchanged (they count points).
 - `docs/SELECT_FAMILY.md`: the 27 `select_` operators of HALCON next to ours.
 
 ## 1.3.4 — 2026-12-26

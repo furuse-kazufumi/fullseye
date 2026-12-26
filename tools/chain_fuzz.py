@@ -9137,6 +9137,9 @@ def _is_lab(v):
 
 
 TYPE_CHECKS = {
+    # XLD 輪郭: {"shape", "cs": [(N, 2) の (row, col), ...]}。台帳から出るのは contour_select が最初(2026-12-27)
+    "contour": lambda v: isinstance(v, dict) and "shape" in v and isinstance(v.get("cs"), list)
+    and all(np.ndim(c) == 2 and np.shape(c)[1] == 2 for c in v["cs"]),
     # --- 2026-09-02 に登録した 9 台帳が持ち込んだ型の述語 ------------------
     # 述語が無いと「宣言 out=X の op が何を返しても TYPEMISS にならない」ので、
     # 検査面を増やしたつもりで増えていない状態になる。台帳が提案を持つもの
@@ -9703,7 +9706,8 @@ NONFINITE_BY_CONTRACT_LEDGER_GATE = {
 #:   * effective_z_map — 照合の範囲の外(H より軽いか Fe より重い R、L_high が小さい)の画素は NaN(docstring)。
 NONFINITE_BY_CONTRACT_DUALXRAY = {"basis_material_decompose", "r_value_map", "effective_z_map"}
 
-NONFINITE_BY_CONTRACT = {"esdf", "register_spin", "register_fpfh",
+NONFINITE_BY_CONTRACT = {"contour_features", "line_features",     # 無い値は NaN(開いた輪郭の面積、長さ 0 の線分の向き。docstring どおり)
+                         "esdf", "register_spin", "register_fpfh",
                          "sdf_union", "sdf_intersect", "sdf_subtract",
                          "sdf_smooth_union", "sdf_offset", "mat_cond",
                          "warp_by_plane", "triangulate",

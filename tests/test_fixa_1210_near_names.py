@@ -28,6 +28,10 @@ _OP_FIND_129_TOP3.update({
     "kirsch_dir": ["kirsch_dir", "robinson_dir", "kirsch_plate_stress"],
     # r3_region_features (it returns the compactness of 3-D regions) ties with sg_slic_superpixels
     "compactness": ["compactness", "compactness_xld", "r3_region_features"],
+    # 1.3.5: contour_select selects contours by conditions; it stands before blob_select (label images)
+    "select_contours": ["select_contours", "select_contours_xld", "contour_select"],
+    # 1.3.5: with line_parallel_pairs in the ledger, contour ops stand before car parking and radiative form factors
+    "hx_gen_parallel_contour": ["hx_gen_parallel_contour", "gen_contour_region_xld", "gen_region_contour_xld"],
 })
 
 # Missing optional families may be filtered only when their backend is unavailable.

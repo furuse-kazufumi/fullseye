@@ -55,6 +55,13 @@ CPU_ONLY = ["cpu"]
 
 #: 見本の値を自動で作れない op の、手で書いた見本(物理として意味のある値)。
 EXAMPLES: dict[str, dict] = {
+    # ★2026-12-27: 条件の文と、項目の列のある表・線分の一覧が要る
+    "select_rows": {"args": [{"area": [120, 300, 250], "circularity": [0.9, 0.85, 0.4]}],
+                    "kwargs": {"condition": "area > 200 and circularity > 0.8"}},
+    "line_features": {"args": [[[0.0, 0.0, 3.0, 4.0], [10.0, 5.0, 10.0, 25.0]]]},
+    "line_select": {"args": [[[0.0, 0.0, 3.0, 4.0], [10.0, 5.0, 10.0, 25.0]]], "kwargs": {"condition": "length > 10"}},
+    "line_parallel_pairs": {"args": [[[0.0, 0.0, 0.0, 40.0], [10.0, 20.0, 10.0, 60.0]]]},
+    "contour_select": {"kwargs": {"condition": "length > 5"}},
     "bottle_image": {"kwargs": {"radius_mm": 30.0, "wall_mm": 2.0, "height_mm": 120.0, "fill_fraction": 0.6,
                                 "n_glass": 1.52, "n_liquid": 1.333, "pixel_pitch_um": 200.0}},
     "pixel_to_world": {"args": [46.3], "kwargs": {"mm_per_px": 0.02}},

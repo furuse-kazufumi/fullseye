@@ -1246,6 +1246,29 @@ def _knob_builders():
         arc = np.c_[20.0 + 8.0 * np.sin(a), 20.0 + 8.0 * np.cos(a)] + 0.05 * rng.standard_normal((30, 2))
         return [{"shape": (96, 96), "cs": [full, arc, np.array([[1.0, 1.0], [2.0, 2.0]])]}], {}
 
+    def segments(pool, rng):
+        # 2026-12-27: (N, 4) line segments; the pool's matrix is a 3 x 3
+        a = rng.uniform(0.0, 60.0, (12, 4))
+        a[1] = a[0] + [5.0, 0.0, 5.0, 0.5]
+        return [a], {}
+
+    def select_segments(pool, rng):
+        return [segments(pool, rng)[0][0], "length > 20 and not outlier(length, 5)"], {}
+
+    def measured_contours(pool, rng):
+        # one circle whose ends are 0.01 px apart: close_gap only matters for such a contour
+        c = xld_circles(pool, rng)[0][0]
+        t = np.linspace(0.0, 2 * np.pi - 0.001, 60)
+        c["cs"].append(np.c_[30.0 + 10.0 * np.sin(t), 30.0 + 10.0 * np.cos(t)])
+        return [c], {}
+
+    def select_contours(pool, rng):
+        return [measured_contours(pool, rng)[0][0], "length > 5 and closed"], {}
+
+    def feature_table(pool, rng):
+        return [{"area": rng.uniform(50, 500, 30), "circularity": rng.uniform(0.3, 1.0, 30)},
+                "area > 200 and circularity > 0.8"], {}
+
     def bracket_scene(pool, rng):
         # 2026-11-03: find_surface_pose's angle_bins / k_normals only show when the answer is not
         # exact anyway: on a scene that is the model itself every setting returns the same pose.
@@ -1274,6 +1297,8 @@ def _knob_builders():
             "iv_richardson_lucy_until": rl_until, "register_image": ghost_checker,
             "fit_circle_geometric": short_arc,
             "phase_correlation_shift": subpixel_pair,
+            "contour_features": measured_contours, "contour_select": select_contours, "line_features": segments,
+            "line_select": select_segments, "line_parallel_pairs": segments, "select_rows": feature_table,
             "fit_circle_xld": xld_circles, "find_surface_pose": bracket_scene}
 
 

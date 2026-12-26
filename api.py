@@ -1173,6 +1173,10 @@ from morph_minkowski import dilation2  # noqa: E402,F401
 from objmodel3d import get_bounding_box_object_model_3d  # noqa: E402,F401
 from photometric import normals_to_gradients, integrate_gradients  # noqa: E402,F401
 from reconstruction import triangulate_points, rel_pose_to_essential_matrix  # noqa: E402,F401
+import contourfeat  # noqa: E402  (contours and line segments: measured one by one, selected by conditions)
+from contourfeat import (  # noqa: E402,F401
+    contour_features, contour_select, line_features, line_select, line_parallel_pairs,
+)
 import selectcond  # noqa: E402  (conditions on a table of named values)
 from selectcond import select_rows, condition_names, ConditionError  # noqa: E402,F401  (which rows of a table stay)
 from shapematch import pyr_down, image_pyramid  # noqa: E402,F401
@@ -1189,6 +1193,7 @@ __all__ = [
     "point_in_tetrahedron", "point_in_convex_polytope",
     "is_delaunay_2d", "mesh_orientation_consistent",
     "PrecisionUnion",
+    "contourfeat", "contour_features", "contour_select", "line_features", "line_select", "line_parallel_pairs",
     "selectcond", "select_rows", "condition_names", "ConditionError",
     "apply", "run_pipeline", "find_op", "list_ops", "op_names",
     "categories", "read_image", "write_image", "RT", "REGISTRY", "version",
