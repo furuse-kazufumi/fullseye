@@ -346,6 +346,10 @@ def track_moving_particles(frames, *, threshold=0.045, max_displacement_px=10.0,
     動く軌跡は常に保守的に ``"moving"`` とし、速度符号だけで粒子/気泡を
     推定しない。残留旋回では沈降粒子も画像上向きに見えるためである。
 
+    Stationary parts of more than 300 pixels are taken for the outline of the
+    vial and are **not reported**, so a scratch longer than about 300 pixels is
+    missing as well. 300 画素を超える静止成分は容器の輪郭とみなし、報告しない。
+
     Returns a table with one row per detection: ``frame``, ``track_id``,
     ``object_class``, centroid, area, and row velocity.  Input must be a finite
     non-constant ``(T,H,W)`` sequence with at least three frames.  A sequence
