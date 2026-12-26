@@ -10,8 +10,9 @@
 * :func:`line_parallel_pairs` — the pairs of parallel segments with their distance and how much they face each other.
 
 A contour is one entry of ``contour["cs"]``: an ``(N, 2)`` array of (row, col). Coordinates are pixel positions, pixel
-centres are whole numbers. Angles are in degrees from the column axis (to the right) towards the row axis (down):
-clockwise on the screen, the direction of ``blob_features``; HALCON's ``orientation_xld`` turns the other way.
+centres are whole numbers. Directions are in degrees, 0 to the right and positive counterclockwise on the screen,
+``atan2(-rows, columns)``, in (-90, 90]: a line that rises to the right has a positive one. This is the sense of
+HALCON's ``orientation_xld`` (in radians there); ``blob_features`` turns the other way.
 
 A value that does not exist is ``nan`` and never a stand-in number: an open contour has no area. ``closed`` means that
 the last point repeats the first one; ``close_gap`` allows a gap between the ends (in pixels), and ``close_gap=inf``
@@ -71,7 +72,8 @@ CONTOUR_ITEMS: dict[str, dict] = _items(
     ("major", "px", 0, math.inf, "area", _CLOSED + ", or area 0",
      "long axis (whole length) of the ellipse with the same second moments", None),
     ("minor", "px", 0, math.inf, "area", _CLOSED + ", or area 0", "short axis of the same ellipse", None),
-    ("angle_deg", "deg", 0, 180, "area", _CLOSED + ", area 0, or " + _ROUND, "direction of the long axis", None),
+    ("angle_deg", "deg", -90, 90, "area", _CLOSED + ", area 0, or " + _ROUND,
+     "direction of the long axis, counterclockwise from the right", None),
     ("eccentricity", "-", 0, 1, "area", _CLOSED + ", or area 0", "sqrt(1 - minor^2 / major^2)", None),
     ("elongation", "-", 1, math.inf, "area", _CLOSED + ", or area 0", "major / minor", "anisometry"),
     ("bulkiness", "-", 0, math.inf, "area", _CLOSED + ", or area 0", "pi * major * minor / (4 * area)", "bulkiness"),
@@ -89,11 +91,12 @@ CONTOUR_ITEMS: dict[str, dict] = _items(
     ("rect_length", "px", 0, math.inf, "rect", "no points",
      "long side (whole length) of the enclosing tilted rectangle of least area (of equal ones the longest)", None),
     ("rect_width", "px", 0, math.inf, "rect", "no points", "short side of the same rectangle", None),
-    ("rect_angle_deg", "deg", 0, 180, "rect", "no points, or " + _ROUND, "direction of its long side", None),
+    ("rect_angle_deg", "deg", -90, 90, "rect", "no points, or " + _ROUND,
+     "direction of its long side, counterclockwise from the right", None),
     ("rect_fill", "-", 0, 1, "rect", _CLOSED + ", or rectangle without area", "area / area of the tilted rectangle",
      None),
-    ("line_angle_deg", "deg", 0, 180, "line", "fewer than 2 different points, or " + _ROUND,
-     "direction of the straight line fitted to the points", None),
+    ("line_angle_deg", "deg", -90, 90, "line", "fewer than 2 different points, or " + _ROUND,
+     "direction of the straight line fitted to the points, counterclockwise from the right", None),
     ("line_mean", "px", 0, math.inf, "line", "fewer than 2 different points",
      "mean distance of the points from that line", None),
     ("line_rms", "px", 0, math.inf, "line", "fewer than 2 different points",
@@ -115,19 +118,30 @@ LINE_ITEMS: dict[str, dict] = _items(
     ("length", "px", 0, math.inf, "", None, "distance between the ends", "length"),
     ("row", "position", -math.inf, math.inf, "", None, "row of the middle", "row"),
     ("col", "position", -math.inf, math.inf, "", None, "column of the middle", "column"),
-    ("angle_deg", "deg", 0, 180, "", "length 0", "direction", None),
+    ("angle_deg", "deg", -90, 90, "", "length 0", "direction, counterclockwise from the right", None),
     ("origin_distance", "px", 0, math.inf, "", "length 0",
      "distance of the endless line through the segment from position (0, 0)", None),
-    ("row1", "position", -math.inf, math.inf, "", None, "row of the first end", None),
-    ("col1", "position", -math.inf, math.inf, "", None, "column of the first end", None),
-    ("row2", "position", -math.inf, math.inf, "", None, "row of the second end", None),
-    ("col2", "position", -math.inf, math.inf, "", None, "column of the second end", None),
+    ("row_min", "position", -math.inf, math.inf, "", None, "smallest row", None),
+    ("row_max", "position", -math.inf, math.inf, "", None, "largest row", None),
+    ("col_min", "position", -math.inf, math.inf, "", None, "smallest column", None),
+    ("col_max", "position", -math.inf, math.inf, "", None, "largest column", None),
+    ("row_start", "position", -math.inf, math.inf, "", None, "row of the first end", None),
+    ("col_start", "position", -math.inf, math.inf, "", None, "column of the first end", None),
+    ("row_end", "position", -math.inf, math.inf, "", None, "row of the second end", None),
+    ("col_end", "position", -math.inf, math.inf, "", None, "column of the second end", None),
 )
+
+#: Names of the enclosing box that a condition on contours takes as well. A segment has two ends, so ``row1`` could mean
+#: the first end there: :data:`_LINE_WORDS` asks which one is wanted.
+_BOX_WORDS = {"row1": "row_min", "row2": "row_max", "column1": "col_min", "column2": "col_max",
+              "col1": "col_min", "col2": "col_max"}
+_LINE_WORDS = {"row1": "row_min, or row_start for the first end", "row2": "row_max, or row_end for the second end"}
+_LINE_WORDS.update({k: v.replace("row", "col") for a, v in list(_LINE_WORDS.items())
+                    for k in ("col" + a[3:], "column" + a[3:])})
 
 #: Other words for a feature: what the message about an unknown name suggests.
 _OTHER_WORDS = {"contlength": "length", "contour_length": "length", "perimeter": "length", "column": "col",
-                "column_points": "col_points", "row1": "row_min", "row2": "row_max", "column1": "col_min",
-                "column2": "col_max", "ratio": "height, width or rect_length, rect_width", "ra": "major (whole axis)",
+                "column_points": "col_points", **_BOX_WORDS, "ratio": "height, width or rect_length, rect_width", "ra": "major (whole axis)",
                 "rb": "minor (whole axis)", "phi": "angle_deg", "angle": "angle_deg", "orientation": "angle_deg",
                 "direction": "line_angle_deg", "maximum_extent": "max_diameter", "curvature": "line_mean, line_rms",
                 "open": "not closed", "convexity": "solidity", "rectangularity": "rect_fill",
@@ -144,7 +158,8 @@ def _names(op, items, names):
     if lost:
         said = []
         for n in lost:
-            other = _OTHER_WORDS.get(str(n).lower())
+            word = str(n).lower()
+            other = (_LINE_WORDS.get(word) if items is LINE_ITEMS else None) or _OTHER_WORDS.get(word)
             if other is None or (other.split()[0].rstrip(",") not in items and other != "not closed"):
                 other = " / ".join(difflib.get_close_matches(str(n), list(items), 3))
             said.append("%r%s" % (n, " (here: %s)" % other if other else ""))
@@ -181,8 +196,9 @@ def _contours(op, contour):
 # Measuring one contour                                                        #
 # --------------------------------------------------------------------------- #
 def _angle(dr, dc):
-    a = math.degrees(math.atan2(dr, dc)) % 180.0
-    return 0.0 if a >= 180.0 else a
+    """Direction of an axis in degrees, counterclockwise on the screen, in (-90, 90]."""
+    a = np.degrees(np.arctan2(-np.asarray(dr, np.float64), dc))
+    return np.where(a > 90.0, a - 180.0, np.where(a <= -90.0, a + 180.0, a)) + 0.0
 
 
 class _One:
@@ -467,8 +483,10 @@ def _periods(items):
 def _pick(op, features, items, condition, missing, before, count):
     """(selection, the numbers in the first list) for an object list that may itself be a selection."""
     cond = selectcond.condition(condition)
-    names = _names(op, items, cond.names)
-    sel = selectcond.select_rows(features(names), cond, missing=missing, periods=_periods(items))
+    also = _BOX_WORDS if items is CONTOUR_ITEMS else {}
+    names = _names(op, items, [also.get(n, n) for n in cond.names])
+    table = features(names)
+    sel = selectcond.select_rows({n: table[also.get(n, n)] for n in cond.names}, cond, missing=missing, periods=_periods(items))
     index = np.arange(count, dtype=np.int64) if before is None else np.asarray(before, np.int64).reshape(-1)
     if index.size != count:
         raise ValueError("%s: 'index' has %d entries for %d objects" % (op, index.size, count))
@@ -486,9 +504,9 @@ def contour_select(contour: dict, condition: Any, *, missing: str = "drop", spac
         XLD contours ``{"shape": (H, W), "cs": [(N, 2) arrays of (row, col), ...]}``.
     condition : str
         A condition on the names of :data:`CONTOUR_ITEMS`: ``"length > 50 and line_rms < 0.5"``,
-        ``"line_angle_deg in [170, 10]"`` (angles go round at 180), ``"top(area, 3)"``,
+        ``"line_angle_deg in [-10, 10]"`` (nearly level; directions repeat after 180), ``"top(area, 3)"``,
         ``"not outlier(circle_rms, 5)"``. The language is described in :mod:`selectcond`. Only the features that it
-        names are computed.
+        names are computed. ``row1, row2, column1, column2`` are taken for ``row_min, row_max, col_min, col_max``.
     missing : str
         A contour without a value that the condition needs is dropped (``"drop"``, default), kept (``"keep"``) or
         refused (``"error"``); it is listed in ``undecided`` in any case.
@@ -556,7 +574,7 @@ def line_features(segments: Any, names: Union[str, Iterable[str], None] = None, 
     --------
         >>> t = line_features([(0, 0, 3, 4), (10, 5, 10, 25)], ["length", "angle_deg"])
         >>> t["length"].tolist(), t["angle_deg"].round(2).tolist()
-        ([5.0, 20.0], [36.87, 0.0])
+        ([5.0, 20.0], [-36.87, 0.0])
     """
     op = "line_features"
     names = _names(op, LINE_ITEMS, names)
@@ -566,13 +584,15 @@ def line_features(segments: Any, names: Union[str, Iterable[str], None] = None, 
     length = np.hypot(d[:, 0], d[:, 1])
     some = length > 0
     angle = np.full(len(a), np.nan)
-    angle[some] = np.degrees(np.arctan2(d[some, 0], d[some, 1])) % 180.0
-    angle[angle >= 180.0] = 0.0
+    angle[some] = _angle(d[some, 0], d[some, 1])
     off = np.full(len(a), np.nan)
     off[some] = np.abs(d[some, 0] * a[some, 1] - d[some, 1] * a[some, 0]) / length[some]
     every = {"length": length * spacing, "row": (a[:, 0] + a[:, 2]) / 2.0, "col": (a[:, 1] + a[:, 3]) / 2.0,
              "angle_deg": angle, "origin_distance": off * spacing,
-             "row1": a[:, 0].copy(), "col1": a[:, 1].copy(), "row2": a[:, 2].copy(), "col2": a[:, 3].copy()}
+             "row_min": np.minimum(a[:, 0], a[:, 2]), "row_max": np.maximum(a[:, 0], a[:, 2]),
+             "col_min": np.minimum(a[:, 1], a[:, 3]), "col_max": np.maximum(a[:, 1], a[:, 3]),
+             "row_start": a[:, 0].copy(), "col_start": a[:, 1].copy(), "row_end": a[:, 2].copy(),
+             "col_end": a[:, 3].copy()}
     return {n: every[n] for n in names}
 
 
@@ -585,7 +605,7 @@ def line_select(segments: Any, condition: Any, *, missing: str = "drop", spacing
         One segment per row: ``(row1, col1, row2, col2)``; or the answer of an earlier call.
     condition : str
         A condition on the names of :data:`LINE_ITEMS`, in the language of :mod:`selectcond`: ``"top(length, 10)"``
-        are the ten longest, ``"angle_deg in [175, 5]"`` the horizontal ones (directions go round at 180).
+        are the ten longest, ``"angle_deg in [-5, 5]"`` the horizontal ones (directions repeat after 180: ``[80, 100]`` is around the vertical).
     missing : str
         ``"drop"`` (default), ``"keep"`` or ``"error"``, as in :func:`contour_select`.
     spacing : float

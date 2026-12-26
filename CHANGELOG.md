@@ -18,9 +18,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - New ops `contour_select` and `line_select`: contours and line segments by conditions on their features, for example
   `contour_select(contours, "closed and circularity > 0.8 and line_rms > 2")`. 45 features of a contour (length, area,
   roundness, direction, distance from the fitted line or circle, enclosing circle, tilted rectangle, crossing itself, ...)
-  and 9 of a segment, each with unit, range and meaning in `contourfeat.CONTOUR_ITEMS` / `LINE_ITEMS`. The answer is a
+  and 13 of a segment, each with unit, range and meaning in `contourfeat.CONTOUR_ITEMS` / `LINE_ITEMS`. The answer is a
   contour list that goes on into every contour op, with the numbers of the input, what was dropped and why. A value that
-  does not exist is `nan`: an open contour has no area. `contour_features` / `line_features` return the tables.
+  does not exist is `nan`: an open contour has no area. Directions (`..._deg`) are degrees in (-90, 90], positive
+  counterclockwise on the screen (`blob_features` turns the other way). `contour_features` / `line_features` return the tables.
 - New op `line_parallel_pairs`: parallel segments in pairs, with distance and how far they lie side by side.
 - `select_rows` is in the ledger too; there it returns a plain dict. Example: `examples/select_contours_and_lines.py`.
 - The existing ops `select_contours`, `select_contours_xld` and `select_shape_xld` are unchanged (they count points).

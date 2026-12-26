@@ -39,7 +39,7 @@ def main(argv=None):
     clutter = np.random.default_rng(4).uniform(0, 300, (60, 2))
     clutter = np.hstack([clutter, clutter + np.random.default_rng(5).uniform(-40, 40, (60, 2))])
     segments = np.vstack([bar, clutter])
-    long_ones = fs.line_select(segments, "length > 100 and angle_deg in [170, 15]")     # directions go round at 180
+    long_ones = fs.line_select(segments, "length > 100 and angle_deg in [-15, 15]")     # 0 = level, positive rises
     print("long and nearly level:", long_ones["index"].tolist())
     assert long_ones["index"].tolist() == [0, 2]
 

@@ -59,7 +59,7 @@ def test_turning_and_moving_changes_only_direction_and_place(deg):
     a, b = one(c), one(turned(c, deg, (400.0, -70.0)))
     for k, item in C.CONTOUR_ITEMS.items():
         if item["period"]:
-            assert apart(b[k], a[k] + deg) < 1e-6, k
+            assert apart(b[k], a[k] - deg) < 1e-6, k
         elif item["unit"] != "position" and k not in ("height", "width", "extent", "border_distance"):
             assert b[k] == pytest.approx(a[k], rel=1e-9, abs=1e-4 if k.startswith("circle_") else 1e-7), k
     at = turned([(a["row"], a["col"])], deg, (400.0, -70.0))[0]
@@ -84,7 +84,7 @@ def test_two_rectangles_of_the_same_least_area_give_the_longer_one():
 def test_ellipse_and_circle_equal_their_formulas():
     f = {k: v[0] for k, v in C.contour_features(X.gen_ellipse_contour_xld(50, 60, 0.5, 30, 10, n=20001)).items()}
     assert (f["area"], f["major"], f["minor"]) == pytest.approx((np.pi * 300, 60, 20), rel=1e-6)
-    assert f["angle_deg"] == pytest.approx(np.degrees(0.5), abs=1e-6)       # column axis towards row axis
+    assert f["angle_deg"] == pytest.approx(-np.degrees(0.5), abs=1e-6)      # it falls to the right
     assert (f["bulkiness"], f["disc_share"], f["outer_radius"]) == pytest.approx((1, 1 / 3, 30), rel=1e-6)
     f = {k: v[0] for k, v in C.contour_features(X.gen_circle_contour_xld(50, 60, 20, n=20001)).items()}
     assert (f["circularity"], f["compactness"], f["disc_share"]) == pytest.approx((1, 1, 1), rel=1e-6)
@@ -150,7 +150,7 @@ def test_what_does_not_exist_is_nan():
     assert t["points"].tolist() == [2, 0, 1, 2, 5] and t["closed"].tolist() == [False, False, False, False, True]
     assert np.isnan(t["area"]).tolist() == [True, True, True, True, False]
     assert t["length"][[0, 2, 3]].tolist() == [5, 0, 0] and np.isnan(t["length"][1])
-    assert t["line_angle_deg"][0] == pytest.approx(36.86989764584402, rel=REL)
+    assert t["line_angle_deg"][0] == pytest.approx(-36.86989764584402, rel=REL)
     assert np.isnan(t["line_angle_deg"][1:4]).all() and np.isnan(t["circle_radius"][:4]).all()
     # a closed line there and back: an area of 0, no centre of it
     f = one([(0, 0), (0, 10), (0, 20), (0, 0)])
@@ -226,6 +226,27 @@ def test_directions_go_round():
     assert C.contour_select(c, "line_angle_deg in [175, 5]")["index"].tolist() == [0, 1, 3]
 
 
+def test_counterclockwise_on_the_screen_is_positive():
+    """Up to the right is positive for every direction, the range is (-90, 90]."""
+    segs = [(10, 0, 0, 10), (0, 10, 10, 0), (0, 0, 10, 10), (0, 0, 9, 0), (9, 0, 0, 0), (0, 0, 0, 9), (0, 9, 0, 0)]
+    assert C.line_features(segs, "angle_deg")["angle_deg"].tolist() == [45, 45, -45, 90, 90, 0, 0]
+    assert C.line_select(segs, "angle_deg in [30, 60]")["index"].tolist() == [0, 1]
+    assert C.line_select(segs, "angle_deg in [130, 140]")["index"].tolist() == [2]                     # -45 = 135
+    rising = one([(20, 0), (0, 20), (2, 22), (22, 2), (20, 0)])
+    for name in ("angle_deg", "rect_angle_deg"):
+        assert rising[name] == pytest.approx(45, abs=1e-9)
+    assert one([(20, 0), (0, 20)])["line_angle_deg"] == pytest.approx(45, abs=1e-9)
+    for items in (C.CONTOUR_ITEMS, C.LINE_ITEMS):
+        assert {(i["min"], i["max"], i["period"]) for n, i in items.items() if n.endswith("_deg")} == {(-90, 90, 180)}
+
+
+def test_other_names_of_the_box():
+    c = xld(RECT, np.asarray(RECT) + 50)
+    a, b = (C.contour_select(c, t) for t in ("row1 > 30 and column2 > 50", "row_min > 30 and col_max > 50"))
+    assert a["index"].tolist() == b["index"].tolist() == [1]
+    assert not {"row1", "column1"} & set(C.contour_features(c))
+
+
 def test_lines():
     a = np.array([(0, 0, 3, 4), (10, 5, 10, 25), (7, 7, 7, 7), (20, 3, 5, 3)], float)
     t = C.line_features(a)
@@ -236,6 +257,7 @@ def test_lines():
     r = C.line_select(a, "top(length, 2)")
     assert r["index"].tolist() == [1, 3] and np.array_equal(r["segments"], a[[1, 3]])
     assert C.line_select(r, "angle_deg == 90")["index"].tolist() == [3]
+    assert t["row_min"].tolist() == [0, 10, 7, 5] and t["row_start"].tolist() == [0, 10, 7, 20]
     assert C.line_select(a, "angle_deg >= 0")["undecided"].tolist() == [2]
     assert C.line_features(a, "length", spacing=0.1)["length"][1] == pytest.approx(2, rel=REL)
     assert C.line_select(np.zeros((0, 4)), "length > 1")["segments"].shape == (0, 4)
@@ -276,7 +298,8 @@ def test_parallel_pairs():
     (lambda: C.contour_features({"cs": [[(0, np.nan)]]}), "non-finite"),
     (lambda: C.contour_features(xld(RECT), spacing=0), "spacing"),
     (lambda: C.contour_features(xld(RECT), close_gap=-1), "close_gap"),
-    (lambda: C.line_features([(1, 2, 3)]), r"\(N, 4\)"), (lambda: C.line_select([(1, 2, 3, 4)], "row_min > 3"), "names are"),
+    (lambda: C.line_features([(1, 2, 3)]), r"\(N, 4\)"), (lambda: C.line_select([(1, 2, 3, 4)], "row_mn > 3"), "names are"),
+    (lambda: C.line_select([(1, 2, 3, 4)], "column2 > 3"), "col_max, or col_end for the second end"),
     (lambda: C.line_select({"a": 1}, "row > 3"), "'segments'"),
     (lambda: C.line_parallel_pairs([(1, 2, 3, 4)], 91), "90 degrees"),
 ])
