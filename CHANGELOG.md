@@ -75,6 +75,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - "Choose features" (Ctrl+K) in the window for features: all of them in groups with search, unit and description, the order by dragging, sets with a name. The
   choice is seen at once and stays for the next result and the next window (`windows.json` in the folder for data of the user). The names of the sets work in
   `columns NAME` and `--features NAME`, too. "Copy as CSV, all features" takes also those that are not shown.
+- A picture window that a table of regions belongs to gets the same tools: select by a click, by a rectangle, the rule, the numbers. MCP `fullseye_show` takes
+  `labels: [3, 7]` for the table of these regions.
 - One type for drawings, `fullseye.Drawing` (`docs/DRAWING_FORMAT.md`), saved as JSON, SVG, PDF or picture.
 - The searches answer "show a flow chart", "show in false colours", "show the light path", "play a film" and "show the processing time".
 

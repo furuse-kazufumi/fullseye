@@ -773,6 +773,18 @@ def serve(endpoint):
             for child in pane.findChildren(QtWidgets.QWidget):
                 child.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
             pane.show()
+            self.build_row()
+
+        def check_row(self):
+            """Has a link with a table of regions begun or ended?"""
+            if self.pane is not None:
+                wanted = bool(self.pane.select_actions()) if hasattr(self.pane, "select_actions") else False
+                if wanted != bool(self.selectors.findChildren(QtWidgets.QToolButton)):
+                    self.build_row()
+
+        def build_row(self):
+            """The buttons for what is in the window now. A picture that is linked with a table of its regions gets the tools for them, too."""
+            pane = self.pane
             if self.tools is not None:
                 self.tools.deleteLater()
                 self.selectors.deleteLater()
@@ -993,7 +1005,7 @@ def serve(endpoint):
                 for name, one in table.items() if isinstance(table, dict) else ():
                     if one is action:
                         return name
-            return ""
+            return action.objectName()                           # a tool that belongs to a linked window
 
         def sections(self):
             """``[(title, [action or None])]``: all that the pane offers in its row, its tools and the menu of the right mouse button, each once."""
@@ -1140,6 +1152,8 @@ def serve(endpoint):
                 if self.pane is not None:
                     self.pane.release()
                 self.results.clear()
+                for other in self.conversation.windows.values():
+                    other.check_row()
 
         # -- facts ---------------------------------------------------------------------- #
         def size_seen(self):
@@ -1599,6 +1613,8 @@ def serve(endpoint):
                         shown = getattr(getattr(other.pane, "canvas", None), "picture", None) if other is not window else None
                         if shown is not None and os.path.normcase(str(getattr(shown, "meta", {}).get("path") or "")) == wanted:
                             window.pane.follow(other.pane)
+                for other in conversation.windows.values():
+                    other.check_row()
             except ValueError as exc:
                 job["remark"] = str(exc)
             self.waiting.append(job)

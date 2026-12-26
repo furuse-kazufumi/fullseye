@@ -62,3 +62,16 @@ def test_ai_names_the_kind(ai):
     assert not result.get("isError") and "1 of 2 meet" in text, text
     result, text = ai.call("fullseye_windows", action="do", window="ai", what="limits area 0..200")
     assert not result.get("isError") and json.dumps(result["structuredContent"]), text
+
+
+def test_mcp_shows_the_regions_with_these_numbers(ai):
+    Image.fromarray(two().astype(np.uint8)).save(ai.root / "l.png")
+    for i, words in enumerate(({"labels": [2]}, {"options": {"labels": "2"}})):      # beside the options, too
+        result, text = ai.call("fullseye_show", path="l.png", window="n%d" % i, **words)
+        assert not result.get("isError") and "2 regions" in text, text
+        result, text = ai.call("fullseye_windows", action="do", window="n%d" % i, what="only selected")
+        assert not result.get("isError") and "selected: 2" in text, text
+    result, text = ai.call("fullseye_load_image", path="l.png")
+    handle = result["structuredContent"]["handle"]
+    with pytest.raises(Exception, match="label image"):          # a grey picture has no numbers; the two do not collide
+        ai.call("fullseye_show", handle=handle, labels=[9])

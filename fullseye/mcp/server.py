@@ -422,7 +422,7 @@ TOOLS: dict[str, dict] = {
                 "zoom": _ZOOM, "at": _AT, "area": _AREA, "view": _VIEW,
                 "kind": {"type": "string", "maxLength": 20,
                          "description": "値やファイルから分からない時の種類: 点群は points、高さは height、深度の絵は depth"},
-                "options": {"type": "object", "description": "その種類の設定。3-D: unit、up(z y x camera)、spacing \"x,y,z\"、exaggerate、origin(upper lower)。絵: lut \"turbo\"、range \"0,2.5\"、unit、steps"},
+                "options": {"type": "object", "description": "その種類の設定。3-D: unit、up(z y x camera)、spacing \"x,y,z\"、exaggerate、origin(upper lower)。絵: lut \"turbo\"、range \"0,2.5\"、unit、steps。領域の表: labels [3,7]"},
             },
             "additionalProperties": False,
         },
@@ -4206,7 +4206,7 @@ def _plain_view_args(name: str, args: Any) -> Any:
             raise ArgError('arguments.show is true (the result) or "steps" (every step in the same window), not %s'
                            % _json_value(args["show"]))
     if name == "fullseye_show":                                 # 設定を options の外に書いても通す
-        known = {o for k in fullseye_view_kinds.KINDS for o in fullseye_view_kinds.options_of(k)}
+        known = {"labels"}.union(*(fullseye_view_kinds.options_of(k) for k in fullseye_view_kinds.KINDS))      # labels: [3, 7]
         beside = {k: a.pop(k) for k in list(a) if k in known and k not in TOOLS[name]["inputSchema"]["properties"]}
         if beside and isinstance(a.get("options", {}), dict):
             a["options"] = {**beside, **a.get("options", {})}
@@ -4483,9 +4483,10 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
                 return _show_content(dict(a, handle=None, title=a.get("title") or _provenance_label(meta), **{kind: meta["handle"]}), store, max_structured_bytes)
             raise ArgError("%s holds no picture (sort=%s%s): show the picture that it was computed from" % (
                 meta["handle"], meta["sort"], ", shape=%s" % (meta["shape"],) if meta.get("shape") else ""))
+    chosen = more.pop("labels", None)                           # 番号を言われたら、その領域だけの表
     try:
         answer = fullseye_view.show(
-            value, title=a.get("title") or None, label=_provenance_label(meta), labels=meta["sort"] in _LABEL_SORTS, sort=meta["sort"],
+            value, title=a.get("title") or None, label=_provenance_label(meta), labels=meta["sort"] in _LABEL_SORTS if chosen is None else chosen, sort=meta["sort"],
             source=meta["handle"], file=_provenance_file(meta), server=_myself(),
             **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area")}, **more)
     except (OSError, TypeError, ValueError) as exc:

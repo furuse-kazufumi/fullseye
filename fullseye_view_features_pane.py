@@ -134,6 +134,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.mark = Mark(self)
             self.canvas.scene().addItem(self.mark)
             self.canvas.viewport().installEventFilter(self)
+            self.canvas.installEventFilter(self)                 # the keys
+            self.band, self.other = None, picture_pane
+            picture_pane.select_actions = lambda: pane.select_actions() if self.fits() else []      # the same tools as over the table, with one state
+            for action in pane.select_actions():
+                picture_pane.addAction(action)                   # and the same keys
 
         def fits(self):
             """Is the picture there as large as the one the regions belong to?"""
@@ -141,8 +146,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return picture is not None and model is not None and (picture.height, picture.width) == tuple(model.shape)
 
         def unlink(self):
+            self.drop_band()
+            if alive(self.other):
+                vars(self.other).pop("select_actions", None)
+                for action in self.pane.select_actions():
+                    self.other.removeAction(action)
             if alive(self.canvas):
                 self.canvas.viewport().removeEventFilter(self)
+                self.canvas.removeEventFilter(self)
                 if self.mark.scene() is not None:
                     self.mark.scene().removeItem(self.mark)
                 self.canvas.viewport().update()
@@ -152,8 +163,49 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.mark.prepareGeometryChange()
                 self.canvas.viewport().update()
 
+        def drop_band(self):
+            """The rectangle is given up."""
+            if self.band is not None and alive(self.band):
+                self.band.hide()
+                self.band.deleteLater()
+            self.band = None
+
+        def _tool(self, kind, event):
+            """What dragging does while a tool for regions is on. True: the picture window does not get the event."""
+            kinds = QtCore.QEvent.Type
+            if kind == kinds.KeyPress and event.key() == Key.Key_Escape:
+                if self.band is not None:
+                    self.drop_band()
+                    self.press = None
+                else:
+                    self.pane.use_tool("move")
+                return True
+            if kind == kinds.MouseButtonPress and event.button() == Mouse.LeftButton:
+                self.press = event.position().toPoint()
+                return True
+            if kind == kinds.MouseMove and event.buttons() & Mouse.LeftButton:
+                here = event.position().toPoint()
+                if self.press is not None and self.pane.canvas.tool == "frame" and (here - self.press).manhattanLength() > 4:
+                    if self.band is None:
+                        self.band = QtWidgets.QRubberBand(QtWidgets.QRubberBand.Shape.Rectangle, self.canvas.viewport())
+                        self.band.show()
+                    self.band.setGeometry(QtCore.QRect(self.press, here).normalized())
+                return True
+            if kind == kinds.MouseButtonRelease and event.button() == Mouse.LeftButton and self.band is not None:
+                a, b = self.canvas.mapToScene(self.press), self.canvas.mapToScene(event.position().toPoint())
+                self.drop_band()
+                self.press = None
+                self.pane.canvas.framed.emit((min(a.x(), b.x()), min(a.y(), b.y()), abs(a.x() - b.x()), abs(a.y() - b.y())),
+                                             "add" if event.modifiers() & Mod.ControlModifier else "set")
+                return True
+            return False
+
         def eventFilter(self, thing, event):
             kind, kinds = event.type(), QtCore.QEvent.Type
+            if self.pane.canvas.tool != "move" and self.fits() and (thing is not self.canvas or kind == kinds.KeyPress) and self._tool(kind, event):
+                return True
+            if thing is self.canvas:
+                return False
             if kind == kinds.MouseButtonPress and event.button() == Mouse.LeftButton:
                 self.press = event.position().toPoint()
             elif kind == kinds.MouseButtonRelease and event.button() == Mouse.LeftButton and self.press is not None:
@@ -1185,6 +1237,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 "clear": self._action("Remove the condition", None, lambda: self.set_where("")),
                 "find": self._action("Condition", None, self._to_field, "Ctrl+F"),
             }
+            for name in ("numbers", "regions"):
+                self.actions_by_name[name].setObjectName(name)
             self.tools = QtGui.QActionGroup(self)
             for name, text, picture, key in (("move", "Move the picture", "move", "V"), ("pick", "Select regions by a click", "pick", "C"),
                                              ("frame", "Select regions with a rectangle", "frame", "R")):
@@ -1204,6 +1258,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                                ("tool_frame", "Drag a rectangle; Ctrl adds; Esc goes back"), ("rule", "Changes what a rectangle takes"),
                                ("unselect", "No region is selected")):
                 action = self.actions_by_name[name]
+                action.setObjectName(name)                       # the window of a linked picture knows it by this
                 action.setToolTip("%s\n%s" % (action.toolTip(), word(text)))
             for name in ("only", "only_selected", "gather", "below"):
                 self.actions_by_name[name].setCheckable(True)
@@ -1491,6 +1546,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def release(self):
             self.give_up()
+            self.follow(None)
             self.model = self.canvas.model = self.table.model = None
             self.canvas._levels = []
             self.canvas._forget()
