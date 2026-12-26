@@ -1009,6 +1009,18 @@ def _tent(rows, cols, weights, h, w):
     return out.reshape(h, w)
 
 
+def _rim_bundle(system, **kw):
+    """``raytrace.ray_bundle`` whose outer ring really passes the rim of the stop (rays aimed at the stop itself).
+
+    Aimed at the paraxial pupil, the rim rays land a rounding error or the sag of the stop surface outside the
+    aperture and are lost although nothing vignettes. A bundle that cannot be aimed keeps the paraxial launch.
+    """
+    try:
+        return RT.ray_bundle(system, aim="stop", **kw)
+    except ValueError:
+        return RT.ray_bundle(system, **kw)
+
+
 def _source_forward(system, geo, pos, wl, rings, rel_weights=True):
     """Forward bundle of a point source at *pos* (mm, z < 0): image-plane points, ray power share and solid angle."""
     if not _axisymmetric(system):
@@ -1017,13 +1029,18 @@ def _source_forward(system, geo, pos, wl, rings, rel_weights=True):
     rho = math.hypot(pos[0], pos[1])
     az = math.atan2(pos[1], pos[0])
     sysd = _with_object(system, d_obj)
-    b = RT.ray_bundle(sysd, field=rho, rings=rings, wavelength_um=wl, image_mm=geo["image_mm"], kind="hexapolar")
+    # every ray stands for the middle of its own patch of the pupil (ring k of an annulus, the last ring half a ring
+    # width inside the rim), so no ray sits on the edge of the stop where rounding decides whether it is lost
+    b = RT.ray_bundle(sysd, field=rho, rings=rings, wavelength_um=wl, image_mm=geo["image_mm"], kind="hexapolar",
+                      pupil_fill=rings / (rings + 0.5))
     para = b["para"]
     d_ax = d_obj + para["ep_position"]
     if d_ax <= 0.0 or not math.isfinite(para["ep_radius"]):
         raise ValueError("the source is not in front of the entrance pupil (axial distance %.4g mm)" % d_ax)
     om = _solid_angle(rho, d_ax, para["ep_radius"])
-    share = _ring_weights(b["pupil"], rings)
+    share = np.full(len(b["pupil"]), 1.0 / 3.0)               # ring k: 2k h^2 / 6k rays; the centre: (h/2)^2
+    share[b["chief_index"]] = 0.25
+    share /= share.sum()
     xy = _rot2(b["image_xy"], az - 0.5 * math.pi)
     return {"xy": xy, "valid": b["valid"], "share": share, "omega_sr": om, "chief_xy": _rot2(b["chief_xy"][None, :], az - 0.5 * math.pi)[0],
             "bundle": b, "rho": rho, "azimuth": az}
@@ -1216,8 +1233,8 @@ def bokeh_shape(system, field_xy_mm=None, defocus_mm=0.5, pupil_samples=512, obj
     while 1 + 3 * (rings + 1) * (rings + 2) <= n:
         rings += 1
     img = _nominal_image_mm(system, None) + df
-    b1 = RT.ray_bundle(sysd, field=rho, rings=rings, wavelength_um=wl, image_mm=img, kind="hexapolar")
-    b0 = RT.ray_bundle(sysd, field=0.0, rings=rings, wavelength_um=wl, image_mm=img, kind="hexapolar")
+    b1 = _rim_bundle(sysd, field=rho, rings=rings, wavelength_um=wl, image_mm=img, kind="hexapolar")
+    b0 = _rim_bundle(sysd, field=0.0, rings=rings, wavelength_um=wl, image_mm=img, kind="hexapolar")
     share = _ring_weights(b1["pupil"], rings)
     v1 = b1["valid"] & np.all(np.isfinite(b1["image_xy"]), axis=1)
     v0 = b0["valid"] & np.all(np.isfinite(b0["image_xy"]), axis=1)

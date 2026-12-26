@@ -25,6 +25,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `fiber_mode_field_diameter`: for a very weakly guiding fibre (V below about 0.75) the search stopped at 40 core radii; it follows the spread of the field now. Below V of about 0.45 the function refuses instead of returning 40 or failing with an IndexError.
 - `lens_file_read` reads an even asphere with a flat base and a conic constant; the constant has no effect on a flat base, and the report says that it was not used. Before, the file was refused.
 - A lens of an infrared material whose data do not reach the visible lines, such as ZnSe or an infrared glass of an `.agf` catalogue, can be built, traced, written, read and drawn. Only its two colour sums in `seidel_coefficients` are not a number, the lens file holds 0 for the Abbe number, and a drawing shows a dash. Before, building it was refused.
+- `render_through_lens` with the default `illumination="traced"`: the picture was about 15 % too dark everywhere except at the very centre, because the test rays on the rim of the stop were lost to rounding as soon as the field was not zero. The rays now stand for equal areas inside the rim. The same rays in the point sources of `render_scene_through_lens`, in `bokeh_shape` and in the GPU function `spectral_transmission` are corrected too. `bokeh_shape` takes about 2.5 times longer (10 instead of 4 ms).
 
 ### Defaults that changed since 1.3.4
 
@@ -48,6 +49,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `irradiance_map` under `solid_angle_light`, half angle 10 / 30 / 60 degrees, L = 1 | 0.0955 / 0.842 / 3.142 | 0.0947 / 0.785 / 2.356 |
 | `fiber_mode_field_diameter`, core radius 1 um, V = 0.6 / 0.7 | 40 / 40 um | 363.8 / 83.2 um |
 | `fiber_mode_field_diameter`, V = 0.4 | 40 um | refused |
+| `render_through_lens`, a white wall 2.8 mm off axis through a lens that cuts no light, relative to the centre | 0.843 | 0.993 |
+| `bokeh_shape`, vignetting factor of a lens that cuts no light | 0.958 | 1.0 |
 
 ## 1.3.4 — 2026-12-26
 

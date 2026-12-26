@@ -1291,7 +1291,10 @@ def spectral_transmission(lens, field=None, rings=6, pupil_fill=1.0, image_mm=No
             rp = ((n1 * ct - n2 * ci) / (n1 * ct + n2 * ci)) ** 2
             state["logF"] = state["logF"] + torch.log(torch.nan_to_num(1.0 - 0.5 * (rs + rp), nan=1.0).clamp(min=1e-300))
 
-    b = bundle_batch(lens, field=field, rings=rings, pupil_fill=pupil_fill, image_mm=image_mm, visitor=visit)
+    # Each ray stands for the middle of its own patch of the pupil (ring k of an annulus), so the last ring sits half a
+    # ring width inside the rim: on the rim itself, rounding or the sag of the stop decides whether a ray is lost.
+    b = bundle_batch(lens, field=field, rings=rings, pupil_fill=pupil_fill * rings / (rings + 0.5), image_mm=image_mm,
+                     visitor=visit)
     v = b["valid"]
     m = v.to(lens.dtype)
     Tf = torch.exp(state["logF"]) * m
