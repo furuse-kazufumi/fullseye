@@ -43,13 +43,13 @@ def _answers(arm, T, task, rolls, near):
         cand, why = r["q_rad"], r["why"].astype(object)
         for i in np.flatnonzero(why == "limit"):       # which joints stand in the way
             which[int(i)] = [int(j) for j in np.flatnonzero(r["limit_joints"][i].any(axis=0))]
-        again = (r["reason"] == "singular").any(axis=1) & (why != "ok")
+        again = r["try_search"] & (why != "ok")
         if near is not None:
             cand = _nearest_turns(arm, cand, near)
     else:
         r = arm_ik_pen(arm, T[:, :3, 3], T[:, :3, 2], rolls=rolls, near_rad=near)
         cand, why = r["candidates_rad"], r["why"].astype(object)
-        again = (why == "singular") | (why == "limit")   # between the turns that were tried there may be one that fits
+        again = (why != "ok") & (r["try_search"] | (why == "limit"))   # between the turns that were tried there may be one that fits
     pose, branch = np.nonzero(~np.isnan(cand[:, :, 0]))
     q = cand[pose, branch]
     # at a singular position the closed form gives nothing; the search does, and ``smallest`` tells
@@ -184,7 +184,8 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
     From the first step on (``then``) that compares rows with each other (``top``, ``bottom``, ``nearest``, ``like``, ``outlier``) the
     condition is asked of the poses, each with the answer chosen so far.
 
-    A pose at a singular position counts as reachable, with ``smallest`` near 0. An arm without a closed form gets one answer
+    A pose at a singular position counts as reachable, with ``smallest`` near 0; such answers are searched for only where there is
+    no other. An arm without a closed form gets one answer
     per pose from a search, and ``not_found`` is then no proof. The way to the pose is not looked at, only the pose itself, and
     only the parts named above: nothing else in the cell. Not for any decision about the safety of people.
 
