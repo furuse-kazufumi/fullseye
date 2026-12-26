@@ -213,8 +213,105 @@ def _cs_pts(v):
     return np.asarray(v, float).reshape(-1, 2)
 
 
+def _cs_segments(v):
+    """contour の全線分の始点と終点 (S,2), (S,2)。fragment 同士は繋がない。1 点だけの fragment は長さ 0。"""
+    parts = [np.asarray(c, float) for c in v.get("cs", [])] if isinstance(v, dict) else [_cs_pts(v)]
+    parts = [p for p in parts if len(p)]
+    return (np.concatenate([p[:-1] if len(p) > 1 else p for p in parts], 0),
+            np.concatenate([p[1:] if len(p) > 1 else p for p in parts], 0))
+
+
+def _pieces(p0, p1):
+    """線分を平均の 2 倍以下の長さに刻む: (中心 (P,2), 元の線分の番号 (P,), 最大の半長)。
+
+    刻まないと、長い辺が 1 本あるだけで探索半径が全体を覆い、全組を調べることになる。
+    片の数は線分の数の 1.5 倍以下。"""
+    length = np.hypot(*(p1 - p0).T)
+    step = 2.0 * float(length.mean())
+    k = np.maximum(1, np.ceil(length / step)).astype(np.intp) if step > 0.0 else np.ones(len(p0), np.intp)
+    parent = np.repeat(np.arange(len(p0)), k)
+    t = (np.arange(len(parent)) - np.repeat(np.cumsum(k) - k, k) + 0.5) / k[parent]
+    return p0[parent] + t[:, None] * (p1 - p0)[parent], parent, 0.5 * float((length / k).max())
+
+
+def _near_pairs(points, radius, tree, parent, half):
+    """``points[i]`` から ``radius[i]`` 以内に来うる線分 j の組 (i, j) を小分けに返す(取りこぼし無し)。"""
+    reach = (radius + half) * (1.0 + 1e-9) + 1e-9 * float(np.abs(points).max())
+    for k in range(0, len(points), 256):
+        hits = tree.query_ball_point(points[k:k + 256], reach[k:k + 256])
+        i = np.repeat(np.arange(k, k + len(hits)), [len(h) for h in hits])
+        yield i, parent[np.concatenate([np.asarray(h, dtype=np.intp) for h in hits])]
+
+
+def _points_to_contour(a, contour, only_min=False):
+    """各点から contour の **線分** までの最短距離 (N,) と、その足 (N,2)。
+
+    ``only_min``: 全点の最小だけが要るとき。最小になりえない点は頂点までの距離(上限)のまま返す。"""
+    from scipy.spatial import cKDTree
+    p0, p1 = _cs_segments(contour)
+    b = _cs_pts(contour)
+    best, near = cKDTree(b).query(a, k=1)              # 頂点までの距離 = 上限
+    foot = b[near].copy()
+    d = p1 - p0
+    dd = np.einsum("ij,ij->i", d, d)
+    centre, parent, half = _pieces(p0, p1)
+    tree = cKDTree(centre)
+    # 片の中心までの距離も線分までの距離の上限。長い辺の途中の点で探索半径を縮める。
+    to_centre = tree.query(a, k=1)[0]
+    bound = np.minimum(best, to_centre)
+    pick = np.arange(len(a))
+    if only_min:                                       # 線分までの距離 >= 片の中心までの距離 - half
+        top = float(bound.min())
+        pick = np.flatnonzero(to_centre <= (top + half) * (1.0 + 1e-9) + 1e-9 * float(np.abs(a).max()))
+    for m, j in _near_pairs(a[pick], bound[pick], tree, parent, half):
+        i = pick[m]
+        t = np.einsum("ij,ij->i", a[i] - p0[j], d[j])
+        inside = (t > 0) & (t < dd[j])                 # 端に落ちる足は頂点なので計算済み
+        i, j, t = i[inside], j[inside], t[inside]
+        q = p0[j] + (t / dd[j])[:, None] * d[j]
+        dist = np.hypot(*(a[i] - q).T)
+        order = np.lexsort((-dist, i))                 # 点ごとに最小を最後に書く
+        i, q, dist = i[order], q[order], dist[order]
+        last = np.append(i[1:] != i[:-1], True) if len(i) else np.zeros(0, bool)
+        i, q, dist = i[last], q[last], dist[last]
+        better = dist < best[i]
+        best[i[better]] = dist[better]
+        foot[i[better]] = q[better]
+    return best, foot
+
+
+def _contour_crossing(contour1, contour2):
+    """2 contour の線分どうしが互いの内部で交差していれば、その 1 点。無ければ None。"""
+    a0, a1 = _cs_segments(contour1)
+    b0, b1 = _cs_segments(contour2)
+    mid, par_a, half_a = _pieces(a0, a1)
+    centre, par_b, half_b = _pieces(b0, b1)
+
+    def side(o, d, p):
+        return d[:, 0] * (p[:, 1] - o[:, 1]) - d[:, 1] * (p[:, 0] - o[:, 0])
+    from scipy.spatial import cKDTree
+    tree = cKDTree(centre)
+    close = tree.query(mid, k=1)[0] <= (half_a + half_b) * (1.0 + 1e-9) + 1e-9 * float(np.abs(mid).max())
+    if not close.any():
+        return None
+    mid, par_a = mid[close], par_a[close]
+    for m, j in _near_pairs(mid, np.full(len(mid), half_a), tree, par_b, half_b):
+        i = par_a[m]
+        da, db = a1[i] - a0[i], b1[j] - b0[j]
+        s0, s1 = side(b0[j], db, a0[i]), side(b0[j], db, a1[i])
+        t0, t1 = side(a0[i], da, b0[j]), side(a0[i], da, b1[j])
+        hit = np.flatnonzero((np.sign(s0) * np.sign(s1) < 0) & (np.sign(t0) * np.sign(t1) < 0))
+        if len(hit):
+            k = hit[0]
+            return a0[i[k]] + s0[k] / (s0[k] - s1[k]) * da[k]
+    return None
+
+
 def distance_cc_min(contour1, contour2) -> float:
-    """2 contour 間の最小点間距離(distance_cc_min)。"""
+    """2 contour 間の最小点間距離(distance_cc_min)。
+
+    **頂点どうし**の距離で、辺の途中は見ない。輪郭(線分)どうしの最小距離は
+    ``distance_cc_min_points``。"""
     from scipy.spatial import cKDTree
     a, b = _cs_pts(contour1), _cs_pts(contour2)
     if len(a) == 0 or len(b) == 0:
@@ -231,12 +328,21 @@ def distance_cc(contour1, contour2) -> float:
     return float(cKDTree(b).query(a, k=1)[0].mean())
 
 
-def distance_contours_xld(contour_from, contour_to) -> float:
-    """contour_from の各点から contour_to への最大距離(distance_contours_xld)。"""
+def distance_contours_xld(contour_from, contour_to, mode: str = "point_to_point") -> float:
+    """contour_from の各点から contour_to への最大距離(distance_contours_xld)。
+
+    ``mode="point_to_point"``(既定、HALCON の Mode の既定と同じ)は contour_to の **頂点** まで、
+    ``"point_to_segment"`` は **折れ線**(頂点の間の線分)までの距離。頂点の疎な輪郭では値が大きく違う。
+    ``(N,2)`` 配列は 1 本の折れ線、``dict["cs"]`` の fragment 同士は繋がない。"""
     from scipy.spatial import cKDTree
+    if mode not in ("point_to_point", "point_to_segment"):
+        raise ValueError("distance_contours_xld: mode must be 'point_to_point' or "
+                         f"'point_to_segment', got {mode!r}")
     a, b = _cs_pts(contour_from), _cs_pts(contour_to)
     if len(a) == 0 or len(b) == 0:
         return np.inf
+    if mode == "point_to_segment":
+        return float(_points_to_contour(a, contour_to)[0].max())
     return float(cKDTree(b).query(a, k=1)[0].max())
 
 
@@ -524,14 +630,24 @@ def distance_sr(a1, b1, a2, b2, region) -> float:
 
 
 def distance_cc_min_points(contour1, contour2):
-    """2 contour 間の最小距離とその最近点対を返す(distance_cc_min_points)。"""
-    from scipy.spatial import cKDTree
+    """2 contour 間の最小距離とその最近点対を返す(distance_cc_min_points)。
+
+    contour は **折れ線** として扱い、``p1`` / ``p2`` は辺の途中の点にもなる。交差すれば距離 0 で、
+    ``p1 = p2`` = 交点の 1 つ。頂点どうしの最小距離は ``distance_cc_min``。"""
     a, b = _cs_pts(contour1), _cs_pts(contour2)
     if len(a) == 0 or len(b) == 0:
         return {"distance": np.inf, "p1": None, "p2": None}
-    dist, idx = cKDTree(b).query(a, k=1)
-    k = int(np.argmin(dist))
-    return {"distance": float(dist[k]), "p1": a[k], "p2": b[idx[k]]}
+    # 交差しない線分どうしの最短は必ずどちらかの端点で起きるので、両方向を測れば足りる
+    dist, foot = _points_to_contour(a, contour2, only_min=True)
+    back, foot_back = _points_to_contour(b, contour1, only_min=True)
+    k, m = int(np.argmin(dist)), int(np.argmin(back))
+    if min(dist[k], back[m]) > 0.0:
+        cross = _contour_crossing(contour1, contour2)
+        if cross is not None:
+            return {"distance": 0.0, "p1": cross, "p2": cross.copy()}
+    if back[m] < dist[k]:
+        return {"distance": float(back[m]), "p1": foot_back[m], "p2": b[m]}
+    return {"distance": float(dist[k]), "p1": a[k], "p2": foot[k]}
 
 
 def distance_point_pluecker_line(px, py, pz, mx, my, mz, lx, ly, lz) -> float:

@@ -32,6 +32,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `register_image` with the default method was up to 0.25 px off for a real shift by a part of a pixel and still reported `consistent=True`. The remainder is measured again with less whitening. The call takes about twice as long.
 - `elliptic_axis_xld` and `orientation_xld`: an outline with fewer than five different points, such as a rectangle given by its four corners, does not determine a fitted ellipse, and the result was arbitrary (a half axis of 701 instead of 46 px in one case). The ellipse with the same area moments is used for such outlines. Points that enclose no area are refused.
 - The distance functions `distance_rr_min`, `distance_lr`, `distance_sr`, `distance_lc`, `distance_cc`, `distance_cc_min`, `distance_cc_min_points` and `distance_contours_xld` return infinity when a region or contour is empty. They returned 0, which means contact. `distance_rr_min_dil` always did so.
+- `distance_cc_min_points` measures to the lines of the contours, not only to their corner points; for crossing contours it returns 0 and the crossing. `distance_contours_xld` has a new `mode="point_to_segment"` that does the same; its default still measures to the corner points, and the text says so.
 
 ### Defaults that changed since 1.3.4
 
@@ -64,6 +65,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `register_image`, median error of a shift by a part of a pixel (noise 1 %) | 0.19 px | 0.05 px |
 | `elliptic_axis_xld`, `orientation_xld` for a rectangle given by its four corners | arbitrary | from the area moments: 2/sqrt(3) times the half sides, along the long side |
 | distance to an empty region or contour (eight functions of `geometry2d`) | 0 (reads as contact) | infinity |
+| `distance_cc_min_points`, two long straight contours 2 px apart with corner points 30 px apart | 30.07 px | 2 px |
 
 ## 1.3.4 — 2026-12-26
 
