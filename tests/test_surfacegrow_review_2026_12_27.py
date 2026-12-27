@@ -140,3 +140,16 @@ def test_surface_image_refuses(kw):
         G.surface_image(G.grow_surface("polish", (32, 32)), **kw)
     with pytest.raises(ValueError, match="grow_surface returns"):
         G.surface_image({"height_um": np.zeros((9, 9))})
+
+
+def test_paint_and_rust_are_not_lit_as_metal():
+    paint = G.grow_surface([{"part": "material", "name": "paint"}], (32, 32), 2.0)
+    im = G.surface_image(paint, light_zenith_deg=30.0)
+    assert im.mean() == pytest.approx(0.5 / math.pi * math.cos(math.radians(30.0)), rel=0.35)
+    red = G.grow_surface(["material", {"part": "film", "colour": (0.6, 0.05, 0.05)}], (32, 32), 2.0)
+    glint = G.surface_image(red, light_zenith_deg=0.0).mean((0, 1))
+    body = np.array([0.6, 0.05, 0.05]) / math.pi
+    assert np.ptp(glint - body) < 1e-9                       # the gloss on red paint is white
+    s = G.grow_surface(["material", "rust"], (256, 256), 4.0, 1)
+    m = ndimage.binary_erosion(s["defects"][0]["mask"], iterations=4)
+    assert not s["metal"][m].any() and s["reflectance"][m][:, 0].std() > 0.03

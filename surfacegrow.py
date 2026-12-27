@@ -817,16 +817,19 @@ def _p_dent(S, ctx, rng, p):
 
 def _p_rust(S, ctx, rng, p):
     op = "rust"
-    m = _spread_mask(ctx, rng, _count(p["count"], "count", op), _num(p["radius_um"], "radius_um", op, 0,
-                                                                         lo_open=True),
-                     _num(p["ragged"], "ragged", op, 0, 2))
+    rad = _num(p["radius_um"], "radius_um", op, 0, lo_open=True)
+    m = _spread_mask(ctx, rng, _count(p["count"], "count", op), rad, _num(p["ragged"], "ragged", op, 0, 2))
     pit = _num(p["pit_depth_um"], "pit_depth_um", op, 0)
     _on_image(m, op, "give a larger radius_um or count, or another seed")
     before = S["height"].copy()
     soft = _smooth(ctx, m.astype(float), 1.0)
     rough = _noise(ctx, rng, 1.5)
     S["height"] += soft * pit * (0.5 * rough - 0.5)
-    col = np.asarray(MATERIALS["rust"]["reflectance"])
+    # from orange where the patch is young (its edge, high grains) to dark brown where it is old
+    from scipy import ndimage
+    old = np.minimum(ndimage.distance_transform_edt(np.pad(m, 1, mode="edge"))[1:-1, 1:-1] * ctx.um / rad, 1.0)
+    shade = np.clip(0.25 + 0.6 * old + 0.16 * _noise(ctx, rng, 6.0) - 0.05 * rough, 0.0, 1.0)[..., None]
+    col = np.array([0.52, 0.22, 0.06]) * (1 - shade) + np.array([0.13, 0.05, 0.03]) * shade
     S["reflectance"] = S["reflectance"] * (1 - soft[..., None]) + col * soft[..., None]
     S["metal"] = S["metal"] & (soft < 0.5)
     S["roughness"] = S["roughness"] * (1 - soft) + MATERIALS["rust"]["roughness"] * soft
@@ -1020,7 +1023,8 @@ def surface_image(surface, light_zenith_deg=75.0, light_azimuth_deg=0.0, view_ze
 
     Normals from ``terrain.surface_normals``; the specular lobe from ``specularity.brdf_microfacet`` with the
     surface's reflectance as ``f0`` (per channel) and its roughness (taken in *levels* steps); plus a small diffuse
-    part. ``light_zenith_deg`` is measured from the surface normal: shallow ridges and troughs show only with the
+    part. Where the surface is not metal (paint, rust) the colour is the diffuse one, and the gloss is the white one of
+    a dielectric (``f0`` 0.04). ``light_zenith_deg`` is measured from the surface normal: shallow ridges and troughs show only with the
     light at 70 to 80 degrees from it. Azimuth counter-clockwise from +col.
     """
     import specularity
@@ -1046,6 +1050,7 @@ def surface_image(surface, light_zenith_deg=75.0, light_azimuth_deg=0.0, view_ze
         raise ValueError("%s: levels must be at least 1 (got %r)" % (op, levels))
     edges = np.quantile(rough, np.linspace(0, 1, lv + 1))
     which = np.clip(np.searchsorted(edges[1:-1], rough, side="right"), 0, lv - 1)
+    metal = np.asarray(surface["metal"], bool)
     ndl = np.clip(n @ np.asarray(light) / np.linalg.norm(light), 0.0, 1.0)
     out = np.zeros(h.shape + (3,))
     for k in range(lv):
@@ -1057,7 +1062,8 @@ def surface_image(surface, light_zenith_deg=75.0, light_azimuth_deg=0.0, view_ze
         s0 = specularity.brdf_microfacet(n, light=light, view=view, roughness=rk, f0=0.0)
         s1 = specularity.brdf_microfacet(n, light=light, view=view, roughness=rk, f0=1.0)
         for ch in range(3):
-            f0 = refl[..., ch]
-            val = (s0 + f0 * (s1 - s0)) * ndl + diffuse * f0 * ndl / math.pi
+            f0 = np.where(metal, refl[..., ch], 0.04)
+            body = np.where(metal, diffuse, 1.0) * refl[..., ch]
+            val = (s0 + f0 * (s1 - s0)) * ndl + body * ndl / math.pi
             out[..., ch] = np.where(sel, val, out[..., ch])
     return out
