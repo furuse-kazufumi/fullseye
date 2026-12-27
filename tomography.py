@@ -1831,6 +1831,14 @@ def ring_artifact_remove(sinogram, window=5, mode="median"):
     than 0.0001 and this operator has nothing to do. That is not a bug in either
     place — it is what "2 % of the signal" means when the signal is 60x larger.
 
+    A third limit follows from the method: only the part of a gain error that is
+    the same at every angle is removed. A detector bin whose gain drifts during
+    the scan leaves the drifting part in place. In one measurement, a
+    constant ring went from an error of 0.00144 to 0.00096, while a ring whose
+    strength changed during the scan stayed at 0.00098. Such rings need a
+    correction that varies with the angle (for example, the same flattening on
+    blocks of angles), which this operator does not do.
+
     :param sinogram: ``(n_angles, n_detectors)``.
     :param window: smoothing width in detector bins, an **odd** int ``3 .. n_det``.
     :param mode: ``"median"`` (robust, the default) or ``"mean"``.

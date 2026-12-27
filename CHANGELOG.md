@@ -32,6 +32,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   a healthy motor gave 85.5 (noise stays at 2.2-3.3) from a line at four times the shaft rate. Its
   docstring asks to compare `peak_freq` with the bearing's defect frequencies and the shaft
   harmonics. No value changes.
+- `ring_artifact_remove` states a third limit: only the part of a detector's gain error that is the
+  same at every angle is removed, so a ring whose strength changes during the scan stays (measured:
+  a constant ring 0.00144 to 0.00096, a changing ring 0.00098 unchanged). No value changes.
 
 ### Stereo
 
