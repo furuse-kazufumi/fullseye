@@ -55,6 +55,7 @@ def add_parser(sub) -> None:
     p.add_argument("--connectivity", type=int, choices=(4, 8), default=8, help="for a mask: do corners connect? (default 8 = yes)")
     p.add_argument("--good", type=_numbers(0, True), metavar="N,N", help="with --bad: propose a condition that keeps these regions")
     p.add_argument("--bad", type=_numbers(0, True), metavar="N,N", help="and drops these")
+    p.add_argument("--turned", action="store_true", help="with --good and --bad: the parts lie in any direction, use only items that turning does not change")
     p.add_argument("--out", default="", metavar="FILE", help="write the label image of the kept regions, numbers unchanged (.png, .tif or .npy)")
     p.add_argument("--table", default="", metavar="FILE", help="write the table (.csv, or .json)")
     p.add_argument("--limit", type=int, default=20, help="rows to print (default 20; 0 = all)")
@@ -195,7 +196,8 @@ def _list_items(a) -> int:
         print(json.dumps(_plain(found), ensure_ascii=False))
         return 0
     for i in range(found["n"]):
-        print("%-24s %-8s %-4s %-14s %s" % (found["name"][i], found["group"][i], found["ndim"][i].replace(" ", "+"), found["unit"][i], found["definition"][i]))
+        print("%-24s %-8s %-4s %-14s %-8s %s" % (found["name"][i], found["group"][i], found["ndim"][i].replace(" ", "+"), found["unit"][i],
+                                                 found["turning"][i], found["definition"][i]))
     return 0
 
 
@@ -213,6 +215,8 @@ def _run(a) -> int:
         a.usage_error("the following arguments are required: inp (a label image or mask; or --items)")
     if (a.good is None) != (a.bad is None):
         a.usage_error("--good and --bad belong together")
+    if a.turned and a.good is None:
+        a.usage_error("--turned belongs to --good and --bad")
     if a.touch and a.area is None:
         a.usage_error("--touch belongs to --area")
     notes: list = []
@@ -220,7 +224,7 @@ def _run(a) -> int:
     picture = _samples(a.image) if a.image else None
     features = a.features or None
     if a.good is not None:
-        found = object_suggest(labels, a.good, a.bad, image=picture, features=features, spacing=a.spacing)
+        found = object_suggest(labels, a.good, a.bad, image=picture, features=features, spacing=a.spacing, turned=a.turned or None)
         if a.json:
             print(json.dumps(_plain(found), ensure_ascii=False))
             return 0

@@ -8,6 +8,7 @@ proposes a condition from samples. On the command line:
     fullseye objects labels.png --where "area > 200 and circularity > 0.8" --sort=-area --table kept.csv
     fullseye objects labels.png --at 120,80
     fullseye objects mask.png --image photo.png --features "basic gray"
+    fullseye objects labels.png --good 1,2,3 --bad 7,8 --turned
 
 Conditions know ranges (`area in [100, 500]`, `not in`), `and`, `or`, `not`, parentheses, steps (`area > 50 then top(circularity, 3)`: the
 three best among those left; `area > 50 and top(circularity, 3)`: those of the three best of all that are also large), samples
@@ -249,13 +250,13 @@ value where a region is too small, colour and texture items, percentiles, and un
 | `moments_m12` | moments | 2 | px^3 | 3 | sum over the pixel centres of (row - row_c) (col - col_c)^2 |
 | `moments_m03` | moments | 2 | px^3 | 3 | sum over the pixel centres of (col - col_c)^3 |
 | `moments_m30` | moments | 2 | px^3 | 3 | sum over the pixel centres of (row - row_c)^3 |
-| `moments_m11_invar` | moments | 2 | - | 3 | moments_m11 / area^2 (area in pixels) |
-| `moments_m20_invar` | moments | 2 | - | 3 | moments_m20 / area^2 (area in pixels) |
-| `moments_m02_invar` | moments | 2 | - | 3 | moments_m02 / area^2 (area in pixels) |
-| `moments_m21_invar` | moments | 2 | - | 3 | moments_m21 / area^3 (area in pixels) |
-| `moments_m12_invar` | moments | 2 | - | 3 | moments_m12 / area^3 (area in pixels) |
-| `moments_m03_invar` | moments | 2 | - | 3 | moments_m03 / area^3 (area in pixels) |
-| `moments_m30_invar` | moments | 2 | - | 3 | moments_m30 / area^3 (area in pixels) |
+| `moments_m11_invar` | moments | 2 | - | 3 | moments_m11 / area^2 (area in pixels); the same at any size, but changes when the region is turned |
+| `moments_m20_invar` | moments | 2 | - | 3 | moments_m20 / area^2 (area in pixels); the same at any size, but changes when the region is turned |
+| `moments_m02_invar` | moments | 2 | - | 3 | moments_m02 / area^2 (area in pixels); the same at any size, but changes when the region is turned |
+| `moments_m21_invar` | moments | 2 | - | 3 | moments_m21 / area^3 (area in pixels); still changes with the size (1 / length), and when the region is turned |
+| `moments_m12_invar` | moments | 2 | - | 3 | moments_m12 / area^3 (area in pixels); still changes with the size (1 / length), and when the region is turned |
+| `moments_m03_invar` | moments | 2 | - | 3 | moments_m03 / area^3 (area in pixels); still changes with the size (1 / length), and when the region is turned |
+| `moments_m30_invar` | moments | 2 | - | 3 | moments_m30 / area^3 (area in pixels); still changes with the size (1 / length), and when the region is turned |
 | `moments_phi1` | moments | 2 | - | 3 | (m20 + m02) / area^2 |
 | `moments_phi2` | moments | 2 | - | 3 | ((m20 - m02)^2 + 4 m11^2) / area^4 |
 | `moments_i1` | moments | 2 | px^4 | 3 | affine moment invariant I1 of Flusser and Suk, not scaled |
@@ -326,6 +327,74 @@ angles in radians; they are shown when named, not by default. The older `blob_fe
 
 Places: `row_min`, `row_max`, `col_min`, `col_max` are the first and the last pixel of the region (`x_min` and so on in a volume). A condition also
 understands HALCON's `row1`, `row2`, `column1`, `column2` and `column`.
+
+## When the parts lie in different directions
+
+`object_items()` says for every item what happens when the same part is turned (column `turning`; on the command line
+`fullseye objects --items`):
+
+- `same`: the value stays. Only the pixels make it swing a little; the columns `wobble_10`, `wobble_30`, `wobble_100`, `wobble_300` say how far.
+- `turns`: the part gets another value. The column `instead` names items that say nearly the same and do not turn.
+- `follows`: a place or an angle. It moves with the part, as it should; it does not say what kind of part it is.
+
+If the parts lie in any direction, choose by items that are `same`:
+
+| changes when turned | instead |
+|---|---|
+| `width` `height` `pattern_fits` `pattern_covers` | `rect_length` `rect_width` |
+| `size_z` `size_y` `size_x` | `axis1` `axis2` `axis3` |
+| `extent` | `rect_fill` `rectangularity` |
+| `ratio` | `elongation` |
+| `inner_width` `inner_height` | `inner_radius` `thickness_max` |
+| `box_fill` | `planarity` `linearity` |
+| `moments_m11` `moments_m20` `moments_m02` | `moments_ia` `moments_ib` |
+| `moments_m21` `moments_m12` `moments_m03` `moments_m30` `moments_m21_invar` `moments_m12_invar` `moments_m03_invar` `moments_m30_invar` | `hu3` `hu4` |
+| `moments_m11_invar` `moments_m20_invar` `moments_m02_invar` | `moments_phi1` `moments_phi2` |
+| `fuzzy_perimeter` | `deviation_gray` |
+| `alpha_gray` `beta_gray` `moments_row_gray` `moments_col_gray` | `plane_deviation` `deviation_gray` |
+| `texture_energy` `texture_contrast` `texture_correlation` `texture_homogeneity` | `entropy_gray` `deviation_gray` |
+
+The names of HALCON's `moments_*_invar` mean that the size does not matter. Turning does: `moments_m20_invar` of a bar that lies is not that of the
+same bar when it stands. `moments_phi1`, `moments_phi2`, `moments_psi*` and `hu*` do not turn.
+
+How far turning and shifting alone moves the items of the kind `same` (largest minus smallest value, as a share of it; the largest of seven parts:
+rectangle, ellipse, L, triangle, bracket with a hole, pear, star; 57 pictures each, drawn from the formula, so nothing is resampled):
+
+| item | 10 px long | 30 px | 100 px | 300 px |
+|---|---|---|---|---|
+| `area` | 34 % | 13 % | 3.5 % | 1.3 % |
+| `perimeter` | 21 % | 9.2 % | 8.1 % | 7.9 % |
+| `circularity` | 45 % | 22 % | 17 % | 17 % |
+| `solidity` | 27 % | 6.2 % | 2.4 % | 0.6 % |
+| `roundness` | 19 % | 4.4 % | 2.4 % | 2.1 % |
+| `rect_length` | 28 % | 10 % | 10 % | 3.7 % |
+| `rect_width` | 52 % | 14 % | 10 % | 3.9 % |
+| `rect_fill` | 46 % | 17 % | 5.4 % | 1.9 % |
+| `elongation` | 31 % | 11 % | 2.7 % | 0.91 % |
+| `outer_radius` | 24 % | 6.9 % | 1.6 % | 0.6 % |
+| `inner_radius` | 49 % | 23 % | 5.8 % | 2 % |
+| `moments_phi1` | 30 % | 8.8 % | 2.6 % | 1.1 % |
+| `hu3` | 170 % | 38 % | 12 % | 5.8 % |
+| `mean_gray` | 5.9 % | 2 % | 0.62 % | 0.14 % |
+| `deviation_gray` | 26 % | 6 % | 1.7 % | 0.6 % |
+| `entropy_gray` | 22 % | 5.9 % | 0.58 % | 0.25 % |
+| `hue` | 7.7 % | 2.3 % | 0.99 % | 0.24 % |
+
+`python tools/object_item_turning.py` measures all items again. What to keep in mind:
+
+- Set a limit farther from the good parts than this swing. `perimeter` and `circularity` do not get better on larger parts.
+- `rect_length` and `rect_width` jump by 22 % on a triangle or a star, however large: the smallest rectangle fits them in several ways that are
+  equally small. The table leaves these two parts out for these items; take `feret_max` and `feret_min` there.
+- Texture items compare a pixel with its neighbour in steps of one pixel along rows, columns and diagonals. A texture with a direction (brushed
+  metal, print) gets another value when turned, and the diagonal step is longer than the straight one.
+- Turning a finished picture is worse than turning the part: the interpolation smooths it. On parts of 100 pixels it moved `deviation_gray` by 8 %
+  instead of 0.5 %, `plane_deviation` by 30 % instead of 1.4 %, `texture_contrast` by 94 % instead of 13 % (`--resample`).
+- In a mirrored copy everything of the kind `same` stays, except `hu7`, which changes its sign (column `mirrored`). `scaling` is the power of the
+  size in the value.
+
+`object_suggest(..., turned=True)` (`--turned` on the command line) leaves out what turns or follows. Without it all items are considered as before;
+when the good samples lie more than 10 degrees apart and the proposal uses such an item, `notes` says so. `turn_risk` names the items of the proposal
+that change, and those whose limit is closer to a sample than the swing above.
 
 ## Very small regions
 

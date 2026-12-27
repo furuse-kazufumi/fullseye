@@ -21,7 +21,7 @@ from typing import Any, Iterable, Optional
 import numpy as np
 
 import selectcond
-from objitems import GROUPS, ITEMS, LANGUAGES, item_text
+from objitems import GROUPS, ITEMS, LANGUAGES, WOBBLE, WOBBLE_SIZES, _wobble, item_text
 from objruns import RegionRuns, _next, regions_as_runs
 
 __all__ = ["object_table", "object_select", "object_items", "object_suggest"]
@@ -29,6 +29,7 @@ __all__ = ["object_table", "object_select", "object_items", "object_suggest"]
 _HEAVY_SECONDS = 10.0
 _PORTION = 25000
 _SHUFFLES = 199
+_ALIGNED = 10.0                   # degrees: samples that differ less lie the same way
 
 
 # --------------------------------------------------------------------------------------------------------------------- #
@@ -1071,6 +1072,8 @@ def object_table(regions: Any, image: Any = None, features: str | list[str] | No
     ``inner_height``, ``thickness_mean``, ``thickness_max``, ``pattern_fits``, ``pattern_covers``) are only computed when they are named,
     and a warning tells the time beforehand when it is more than ten seconds.
 
+    ``width``, ``height``, ``ratio``, ``extent`` and some others change when a part is turned: see ``turning`` in :func:`object_items`.
+
     ``circularity`` is ``4 pi area / perimeter**2`` as in ``blob_features``. HALCON's quantity of that name is ``circularity_farthest``.
 
     Examples
@@ -1300,7 +1303,12 @@ def object_items(group: str | None = None, lang: str = "en", ndim: int | None = 
     dict
         Columns of equal length: ``name``, ``group``, ``ndim`` (``"2"``, ``"3"`` or ``"2 3"``), ``unit`` ({L} is the length unit), ``range``,
         ``period`` (of an angle; 0 = does not repeat), ``least_pixels`` (smaller regions get no value), ``halcon`` (the name there when the
-        definition is the same) and ``definition``.
+        definition is the same), ``definition``, and what happens when the part lies in another direction: ``turning`` (``"same"``: only
+        the pixels make it swing a little; ``"turns"``: it gets another value, as ``width`` does; ``"follows"``: a place or an angle, it
+        moves with the part), ``instead`` (for ``"turns"``: items that say nearly the same and do not turn), ``wobble_10``, ``wobble_30``,
+        ``wobble_100``, ``wobble_300`` (for ``"same"``: how far turning and shifting alone moves the value, as a share of it, for a part so
+        many pixels long; the largest of seven measured parts, ``nan`` = no guide), ``mirrored`` (the same for a mirrored copy; ``"sign"``:
+        the value changes its sign) and ``scaling`` (a copy twice as large has 2 to this power times the value; ``nan`` = no such rule).
 
     Examples
     --------
@@ -1321,11 +1329,14 @@ def object_items(group: str | None = None, lang: str = "en", ndim: int | None = 
     return {"n": len(names), "name": names, "group": [i.group for i in row], "ndim": [" ".join(map(str, dims[n])) for n in names],
             "unit": [i.unit for i in row], "range": [i.range for i in row],
             "period": np.array([i.period or 0.0 for i in row], np.float64), "least_pixels": np.array([i.least for i in row], np.int64),
-            "halcon": [i.halcon for i in row], "definition": [item_text(n, lang) for n in names]}
+            "halcon": [i.halcon for i in row], "definition": [item_text(n, lang) for n in names], "turning": [i.turning for i in row],
+            "instead": [i.instead for i in row], **{"wobble_%d" % d: np.array([WOBBLE[n][k] if n in WOBBLE else np.nan for n in names], np.float64)
+                                                    for k, d in enumerate(WOBBLE_SIZES)},
+            "mirrored": [i.mirrored for i in row], "scaling": np.array([i.scaling for i in row], np.float64)}
 
 
 def object_suggest(regions: Any, good: Any, bad: Any, image: Any = None, features: str | list[str] | None = None, spacing: Any = None,
-                   terms: int = 3) -> dict:
+                   terms: int = 3, turned: bool | None = None) -> dict:
     """Propose a condition for :func:`object_select` that keeps the good samples and drops the bad ones.
 
     The proposal is a starting point to look at, not a finding: with few samples many items separate them by chance, and
@@ -1341,6 +1352,10 @@ def object_suggest(regions: Any, good: Any, bad: Any, image: Any = None, feature
         Items to consider; default ``basic``, ``shape`` and what the picture allows, without places and angles.
     terms : int
         At most so many items are joined with *and*.
+    turned : bool, optional
+        Do the parts lie in any direction? ``True``: items that change when a part is turned (``width``, ``extent``, places and angles, see
+        ``turning`` in :func:`object_items`) are left out. ``False``: they always lie the same way, nothing is said about turning.
+        Default: all items are considered, and ``notes`` warns when the good samples lie in different directions.
 
     Returns
     -------
@@ -1348,8 +1363,9 @@ def object_suggest(regions: Any, good: Any, bad: Any, image: Any = None, feature
         ``where`` (the condition; empty text when nothing helps), ``separable`` (does it divide all samples correctly), ``wrong`` (numbers of
         bad samples that it still keeps), ``options`` (single items that divide the samples alone, widest gap first, each with ``where``,
         ``margin`` = gap between the groups in units of their own spread, ``good`` and ``bad`` ranges), ``chance`` (how often a
-        condition as good as this is found when good and bad are mixed up at random), ``sure`` (False when that is 0.05 or more) and
-        ``notes``.
+        condition as good as this is found when good and bad are mixed up at random), ``sure`` (False when that is 0.05 or more),
+        ``turn_risk`` (item of the condition to what turning a part does to it: another value, or a swing by the pixels alone that is wider
+        than the distance between the limit and the nearest sample; empty with ``turned=False``) and ``notes``.
 
     Examples
     --------
@@ -1374,10 +1390,12 @@ def object_suggest(regions: Any, good: Any, bad: Any, image: Any = None, feature
         names = [n for n in _wanted(groups, job) if not ITEMS[n].place]
     else:
         names = _wanted(features, job)
+    notes, tests, blank = [], {}, []
+    if turned:
+        names = _unturned(names, notes)
     job = _narrow(job, np.concatenate([good, bad]), op)
     is_good = np.isin(job.r.labels, good)
     cols, lost = _measure(job, names)
-    notes, tests, blank = [], {}, []
     for n in names:
         v = cols[n]
         if v.dtype.kind not in "iufb" or ITEMS[n].period:
@@ -1407,13 +1425,70 @@ def object_suggest(regions: Any, good: Any, bad: Any, image: Any = None, feature
         notes.append("left out, because a sample has no value: %s" % ", ".join(blank))
     if left.size:
         notes.append("these items cannot divide the samples: %d of %d bad ones look like the good ones" % (left.size, bad.size))
+    risk = {} if turned is False else _turn_risk(chosen, _length(job))
+    if turned is None:
+        spread = _directions(job, is_good)
+        moving = [n for n in risk if ITEMS[n].turning != "same"]
+        if spread > _ALIGNED and moving:
+            notes.append("the good samples lie in different directions (%.0f degrees apart), and %s; turned=True leaves such items out"
+                         % (spread, "; ".join("%s %s" % (n, risk[n]) for n in moving)))
+    notes += ["%s: %s" % (n, why) for n, why in risk.items() if ITEMS[n].turning == "same"]
     if not sure:
         notes.append("not certain: with good and bad mixed up at random, a condition as good as this is found in %.0f %% of the cases (%d good, %d bad "
                      "samples, %d items); add samples and look at the result" % (100 * chance, good.size, bad.size, len(names)))
     for c in options + chosen:
         c.pop("keeps", None)
+        c.pop("limit", None)
     return {"where": where, "separable": bool(chosen) and not left.size, "wrong": job.r.labels[left], "options": options[:10],
-            "chance": chance, "sure": sure, "notes": notes}
+            "chance": chance, "sure": sure, "turn_risk": risk, "notes": notes}
+
+
+def _unturned(names: list, notes: list) -> list:
+    """The items that keep their value when the part lies in another direction; *notes* learns which ones were left out."""
+    gone = [n for n in names if ITEMS[n].turning != "same"]
+    if gone:
+        other = list(dict.fromkeys(w for n in gone for w in ITEMS[n].instead.split()))
+        notes.append("left out, because they change when a part is turned: %s%s" % (
+            ", ".join(gone), "; these do not: %s" % ", ".join(other) if other else ""))
+    return [n for n in names if n not in gone]
+
+
+def _length(job: _Job) -> float:
+    """Usual length of the regions in pixels: the longer side of their boxes."""
+    b = job.r.box
+    axes = "yx" if job.r.ndim == 2 else "zyx"
+    return float(np.median(np.max([b[k + "1"] - b[k + "0"] for k in axes], axis=0))) if job.r.n else math.nan
+
+
+def _directions(job: _Job, which) -> float:
+    """Largest angle between two of the long regions among *which*, in degrees (0 .. 90); 0 when fewer than two have a direction."""
+    if job.r.ndim != 2:
+        return 0.0
+    cols, _ = _measure(job, ["orientation_deg", "elongation"])
+    with np.errstate(invalid="ignore"):
+        angle = cols["orientation_deg"][which & (cols["elongation"] >= 1.2)]
+    angle = np.sort(angle[np.isfinite(angle)])
+    if angle.size < 2:
+        return 0.0
+    gap = np.diff(np.append(angle, angle[0] + 180.0)).max()              # the widest empty part of the half circle
+    return float(min(180.0 - gap, 90.0))
+
+
+def _turn_risk(cuts: list, size: float) -> dict:
+    """What turning a part can do to the items of a condition; *cuts* as :func:`_cut` gives them."""
+    risk = {}
+    for c in cuts:
+        item = ITEMS[c["item"]]
+        if item.turning != "same":
+            risk[c["item"]] = ("moves with the part" if item.turning == "follows" else "changes when a part is turned") + (
+                " (instead: %s)" % ", ".join(item.instead.split()) if item.instead else "")
+            continue
+        limit = c["limit"]
+        near = min(abs(limit - v) for v in (*c["good"], *c["bad"]))
+        swing = _wobble(c["item"], size) * abs(limit)
+        if near < swing:
+            risk[c["item"]] = "the limit is %.3g from the nearest sample, and turning a part of this size alone can move the value by %.3g" % (near, swing)
+    return risk
 
 
 def _divide(values, is_good, terms) -> tuple:
@@ -1458,4 +1533,4 @@ def _cut(name, g, b, width, side):
     limit = limit if low < limit < high else middle
     text = "%s %s %s" % (name, ">" if side > 0 else "<", repr(int(limit)) if limit == int(limit) else repr(float(limit)))
     return {"item": name, "where": text, "margin": float((high - low) / width), "good": (float(g.min()), float(g.max())),
-            "bad": (float(b.min()), float(b.max())), "keeps": 0}
+            "bad": (float(b.min()), float(b.max())), "keeps": 0, "limit": float(limit)}
