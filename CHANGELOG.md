@@ -63,6 +63,21 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   Writing the result is the phase `write`.
 - `fullseye objects`: `--table` and `--out` are both written or neither, and the files before stay. `--threshold` cuts a 16-bit colour picture on
   its own scale.
+| regions window, save and copy (`rows="passing"`, `"selected"`) while the table hides rows (`only`) | the rows that the table showed: failing regions among "passing", selected ones missing | the regions that the word says, whatever the table shows |
+| the same, numbers of regions from 2**63 | negative | as they are, up to 2**64 - 1 |
+| the same, `.csv`, `.tsv` and the copied rows | 10 figures | every digit that the number needs |
+| the same, `contrast` of regions that overlap | the ring held pixels of regions of other layers | without them; `nan` for a region that others enclose |
+| the same, and `show` of contours | the pixels that the line touches, too (a square from 0.75 to 2.25: 9 pixels) | the pixels whose centre lies inside or on the line (4) |
+| the same, "copy as command" and `repeat` with a scale in px | without the scale | with it, all digits |
+| the same, a bool stack of masks 3 or 4 pixels wide | refused | layers; for equal channels the size of `image` decides, without one they are a colour mask as before |
+| chart, `threshold` and `range` on numbers that are not whole | rounded to a 4,096th of the axis | the number as typed, compared with each pixel; the largest value is accepted as well |
+| the same, for the next picture in the window | a threshold ended at the largest value of the picture before | it stays open upwards |
+| the same, `hue` over less than a quarter of a degree | all hues | the step of half a degree in which it lies |
+| the same, mean, deviation, median, min and max of numbers that are not whole | from the middles of the steps, called exact | from the pixels |
+| the same, several pictures: count, statistics and command in the sentence, `threshold auto` | of the first picture | of the active one |
+| the same, `gradient` in the first and last row | half the slope | the slope to the one neighbour, as in the first and last column |
+| the same, table of a profile (`.csv`, copy) | distances with 6 decimals, edges with 4, values with 7 figures | every digit |
+| `fullseye_view_levels.histogram` with `low` and `high` | also values beside them, in the same bar | only values from `low` to `high` |
 
 ### Clouds, Gaussians and tiles: corrections
 
@@ -82,6 +97,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `neighbor_distance`, `gap`, `gs_remove_floaters`: among points at one place, a point is no longer taken for its own neighbour.
 - `group_pixels` with a mask that selects nothing gives zeros; masked pixels count as missing. `group_label_convert` takes labels up
   to 2147483647 on the way to `"cloud"`.
+
+### Windows for regions and charts: corrections
+
+- Esc while an end of a histogram is dragged brings the condition back word for word (`area > 4` came back as `area >= 4`).
+- Parts of a condition that exclude each other (`orientation_deg >= 45 and orientation_deg <= -45`) are shown as nothing, not as the span
+  round the end of the axis. "About 88 degrees" goes on at -90.
+- The board shows a condition on the `number` of a region as text; it could not be opened.
+- Zoomed out, the last row and column of a picture with an odd size are kept. Zoomed in, a region has no outline where only the window ends.
+- The zoomed 2-D histogram: cells at the border are cut, not squeezed, so that all cells stand where the axis has them.
+- The command of a profile has the size of a pixel, the units, the width, the share for edges and the channel; `fullseye chart` takes them as
+  `--per-pixel`, `--length-unit`, `--value-unit`, `--width`, `--edges`, `--channel` and `--channels`.
 
 ### Finding an object that is only partly visible
 

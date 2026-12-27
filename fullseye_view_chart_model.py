@@ -141,6 +141,7 @@ class Levels:
             self.count = max(2, top + 1)
             self.type = np.uint8 if small else np.uint16
             self.full = small or not self.offset and all(p.array.dtype == np.uint16 for p in pictures)       # the numbers are the codes
+            self.fine = False
             return
         self.grain, self.scale = 1, None                         # steps of this axis that belong to one value of the picture
         if low >= 0 and high <= 1:                               # the usual range for pictures: the same axis for all of them
@@ -150,6 +151,7 @@ class Levels:
             if scale:                                            # 8 bit as 0..1: each of the 256 values gets 16 steps of its own, and none is left empty
                 low, high = -0.5 / scale, 1 + 0.5 / scale
                 self.grain, self.scale = max(1, FINE // (scale + 1)), scale
+        self.fine = self.scale is None                           # a step holds different numbers: a typed limit can lie inside of it
         low, high = float(low), float(high)
         if low == high:
             low, high = low - max(1.0, abs(low) * 0.5), high + max(1.0, abs(high) * 0.5)
@@ -235,6 +237,20 @@ class Levels:
             b = round(b) - 1 if abs(b - round(b)) < 2e-3 and round(b) > a else math.floor(b)
         a, b = max(0, a), min(self.count - 1, b)
         return (a, b) if a <= b else None
+
+    def reach(self, low, high, kinds):
+        """The first and the last step that can hold a number from *low* to *high* (``None``: open) in pictures whose numbers have one of the
+        types *kinds*; ``None`` beside the axis. Both steps may hold other numbers as well: see :func:`_judged_pixels`."""
+        if low is not None and low > self.stop or high is not None and high < self.start:
+            return None
+        found = []
+        for limit, end in ((low, 0), (high, self.count - 1)):
+            if limit is None:
+                found.append([end])
+                continue
+            limit = min(max(float(limit), self.start), self.stop)
+            found.append([int(self.codes(np.array([limit], kind if kind.kind == "f" else np.float64))[0]) for kind in kinds])
+        return min(found[0]), max(found[1])
 
     def text(self, value, lang="en"):
         if self.whole:
@@ -368,7 +384,7 @@ class Picture:
         return codes
 
     def _gradient(self, rows, step):
-        """The slope of the grey values in value per pixel (central differences)."""
+        """The slope of the grey values in value per pixel (central differences, at the border from the one neighbour there is)."""
         ys = np.arange(*rows.indices(self.height))
         xs = np.arange(0, self.width, step)
 
@@ -391,6 +407,8 @@ class Picture:
                 gy = grey(down, slice(0, None, step)) - grey(up, slice(0, None, step))
                 right, left = np.minimum(xs + 1, self.width - 1), np.maximum(xs - 1, 0)
                 gx = grey(slice(*rows.indices(self.height)), right) - grey(slice(*rows.indices(self.height)), left)
+                gx[:, (xs == 0) | (xs == self.width - 1)] *= 2
+            gy[(ys == 0) | (ys == self.height - 1)] *= 2         # one pixel apart, not two
             return np.hypot(gx, gy) * 0.5
 
     def values(self, feature, rows, step):
@@ -573,6 +591,44 @@ def reduced(codes, table, jump=1, thick=False):
     return result
 
 
+def _within(values, low=None, high=None):
+    """``low <= value <= high`` as bool, each limit in the type of the values (0.3 means the float32 0.3 in a float32 picture)."""
+    mask = np.ones(values.shape, bool)
+    for limit, test, whole in ((low, np.greater_equal, math.ceil), (high, np.less_equal, math.floor)):
+        if limit is None:
+            continue
+        if values.dtype.kind == "f":
+            with np.errstate(over="ignore"):
+                limit = values.dtype.type(limit)
+        elif values.dtype.kind in "ui":                          # as a whole number: float64 cannot tell 2**53 from 2**53 + 1
+            limit, info = whole(limit), np.iinfo(values.dtype)
+            if not info.min <= limit <= info.max:
+                if (limit > info.max) == (test is np.greater_equal):
+                    mask[:] = False
+                continue
+        mask &= test(values, limit)
+    return mask
+
+
+def _judged_pixels(picture, channel, codes, table, ends, cut, rows=slice(None), columns=slice(None)):
+    """1 for each selected pixel of ``codes.array[rows, columns]``. The *table* decides for whole steps; in the first and the last one (*ends*) the
+    number of the pixel itself is compared with the typed limits *cut* = (low, high)."""
+    part, own = codes.array[rows, columns], codes.step
+    top, left = rows.indices(codes.array.shape[0])[0], columns.indices(codes.array.shape[1])[0]
+    result = np.empty(part.shape, np.uint8)
+
+    def lines(start):
+        some = part[start:start + 256]
+        chosen = table[some]
+        y, x = np.nonzero((chosen != 0) & ((some <= ends[0] + 1) | (some >= ends[1] - 1)))      # + 1: float32 beside float64 pictures
+        if y.size:
+            numbers = picture.raw(channel, ((y + start + top) * own)[None], ((x + left) * own)[None])[0]
+            chosen[y, x] = _within(numbers, *cut)
+        result[start:start + 256] = chosen
+    _parallel(lines, range(0, part.shape[0], 256))
+    return result
+
+
 def _number(value, what):
     try:
         number = float(value)
@@ -583,6 +639,14 @@ def _number(value, what):
     return number
 
 
+def _typed(value, what):
+    """A number as it was typed: whole numbers keep all their digits."""
+    number = _number(value, what)
+    if isinstance(value, (int, np.integer)) or isinstance(value, str) and re.fullmatch(r"\s*[+-]?\d+\s*", value):
+        return int(value)
+    return number
+
+
 def threshold(image, low=None, high=None, channel="grey"):
     """The pixels with *low* <= value <= *high* as bool, in units of the picture (8 bit: 0..255). One of the two may be left out."""
     picture = Picture(image)
@@ -590,12 +654,7 @@ def threshold(image, low=None, high=None, channel="grey"):
     values = picture.raw(channel)
     if low is None and high is None:
         raise ValueError("threshold: expected low, high or both")
-    mask = np.ones(values.shape, bool)
-    for limit, test in ((low, np.greater_equal), (high, np.less_equal)):
-        if limit is not None:
-            limit = _number(limit, "threshold")
-            mask &= test(values, values.dtype.type(limit) if values.dtype.kind == "f" else limit)
-    return mask
+    return _within(values, *(None if limit is None else _typed(limit, "threshold") for limit in (low, high)))
 
 
 def hue_range(image, start, stop, min_chroma=10.0, max_chroma=100.0):
@@ -686,6 +745,24 @@ def _regions_numpy(mask):
 # --------------------------------------------------------------------------- #
 # line profile
 # --------------------------------------------------------------------------- #
+def _statistics(values, scale, exact):
+    """What :meth:`Model.statistics` says, from the numbers themselves. *scale*: pixels of the picture for each of them."""
+    good = np.isfinite(values) if values.dtype.kind == "f" else None
+    flat = values.ravel() if good is None or good.all() else values[good]
+    if not flat.size:
+        return {"count": 0}
+    places = [(flat.size - 1) // 2, flat.size // 2]              # the median of an even number is the mean of the two in the middle
+    middle = np.partition(flat, places)[places].astype(np.float64)
+    low, high = flat.min(), flat.max()
+    far = max(abs(float(low)), abs(float(high)))
+    unit = 1.0 if 1e-150 < far < 1e150 else far or 1.0           # divided by it first: the square of 1e300 is no number any more
+    shares = flat if unit == 1.0 else flat / np.float64(unit)
+    mean, spread = float(shares.mean(dtype=np.float64)), float(shares.std(dtype=np.float64))
+    return {"count": int(round(flat.size * scale)), "min": _plain(low), "max": _plain(high), "mean": min(max(mean * unit, float(low)), float(high)),
+            "std": min(spread * unit, sys.float_info.max), "median": float(middle[0] * 0.5 + middle[1] * 0.5),
+            "left_out": int((values.size - flat.size) * scale), "exact": exact}
+
+
 def sample_line(plane, start, stop, width=1):
     """``(values, spacing)``: the numbers along a line, one per pixel of length, between the pixels linearly. *width*: mean of so many
     parallel lines. (x, y) = (0, 0) is the middle of the first pixel."""
@@ -788,6 +865,8 @@ class Model:
         self.units = {}
         self.zoomed = {}                                         # view -> what is visible; missing = everything
         self.range, self.hues, self.box = None, None, None       # codes, codes, values
+        self.typed = None, None                                  # the limits of the range as numbers; None: the border of its first or last step
+        self._shares, self._stats = OrderedDict(), {}            # selected pixels with typed limits; statistics from the numbers themselves
         self.line, self.own_line, self.line_width, self.edge_share, self.along = None, False, 1, 0.3, None
         self.grip = "low"                                        # the threshold line that the arrow keys move
         self.probe, self.pointer, self._drag = None, None, None  # pixel under the mouse in the picture; place of the mouse in the chart
@@ -810,7 +889,7 @@ class Model:
         pictures = [Picture(image, (names or [""] * len(images))[i] or ("picture %d" % (i + 1) if len(images) > 1 else ""),
                             (paths or [""] * len(images))[i] or "", planes if i == 0 else None) for i, image in enumerate(images)]
         units = check_units(units)
-        old, was = self.levels, self.selected_values() if keep and self.pictures else None
+        old, was = self.levels, self._limits() if keep and self.pictures else None
         message, levels = "", None
         try:
             levels = Levels(pictures)
@@ -825,6 +904,8 @@ class Model:
                              (min(0.0, float(found[0])), float(found[1]) if found[1] > found[0] else float(found[0]) + 1.0))
         self.pictures, self.levels, self.message, self.units = pictures, levels, message, units
         self._regions.clear()
+        self._shares.clear()
+        self._stats.clear()
         self._profile = self._sample = self._drag = self.pointer = self.probe = None
         self.active = min(self.active, len(pictures) - 1) if keep else 0
         first = self.picture
@@ -835,11 +916,12 @@ class Model:
             self.channel, self.channels = "grey", False
         if not keep or levels is None:
             self.zoomed, self.range, self.hues, self.box, self.line, self.own_line, self.along = {}, None, None, None, None, False, None
+            self.typed = None, None
         else:
             if not levels.same(old):
-                self.range = None
-                if was and old is not None:
-                    self.range = levels.between(float(was[0]), float(was[1])) if was[1] >= levels.least and was[0] <= levels.most else None
+                self.range, self.typed = None, (None, None)
+                if was and old is not None and (was[1] is None or was[1] >= levels.least) and (was[0] is None or was[0] <= levels.most):
+                    self.range, self.typed = self._range_of(*was) or (None, (None, None))
                 zoom = self.zoomed.pop("histogram", None)
                 if zoom and old is not None:
                     a, b = levels.place(old.value(zoom[0])), levels.place(old.value(zoom[1]))
@@ -886,7 +968,7 @@ class Model:
         if channel is not None:
             _channel(self.picture, channel)
             if channel != self.channel:
-                self.channel, self.range = channel, None
+                self.channel, self.range, self.typed = channel, None, (None, None)
             self._profile = None
         if channels is not None:
             if channels and not self.picture.colour:
@@ -971,7 +1053,7 @@ class Model:
         if self.levels is None:
             return None
         if self.view == "histogram" and self.range:
-            return {"kind": "range", "low": self.range[0], "high": self.range[1]}
+            return {"kind": "range", "low": self.range[0], "high": self.range[1], "cut": self._cut()}
         if self.view == "hue" and self.hues and self.picture.colour:
             return {"kind": "hue", "start": self.hues[0], "count": self.hues[1], "inner": self.hues[2], "outer": self.hues[3]}
         if self.view in ("joint", "scatter") and self.box:
@@ -988,7 +1070,49 @@ class Model:
     def selected_values(self):
         if self.range is None or self.levels is None:
             return None
-        return self.levels.low(self.range[0]), self.levels.high(self.range[1])
+        low, high = self.levels.low(self.range[0]), self.levels.high(self.range[1])
+        cut = self._cut()
+        if cut:
+            low = low if cut[0] is None else max(cut[0], _plain(self.levels.low(0)))
+            high = high if cut[1] is None else min(cut[1], _plain(self.levels.high(self.levels.count - 1)))
+        return low, high
+
+    def _cut(self):
+        """The typed limits, where they can lie inside of a step of the histogram, else ``None``."""
+        return self.typed if self.range and self.levels.fine and self.typed != (None, None) else None
+
+    def _limits(self):
+        """The range as numbers for other pictures; ``None``: open, because it reaches the end of the axis and no limit was typed."""
+        if self.range is None or self.levels is None:
+            return None
+        ends = self.range[0] > 0, self.range[1] < self.levels.count - 1
+        return tuple(typed if typed is not None else _plain(value) if closed else None
+                     for typed, value, closed in zip(self.typed, self.selected_values(), ends))
+
+    def _range_of(self, low, high):
+        """``(range, typed)`` for two numbers (``None``: open), or ``None`` when they lie beside the axis."""
+        levels = self.levels
+        if levels.fine:
+            found = levels.reach(low, high, {p.raw("grey", slice(0, 1), slice(0, 1)).dtype for p in self.pictures})
+        else:
+            found = levels.between(levels.low(0) if low is None else low, levels.high(levels.count - 1) if high is None else high)
+        return None if found is None else (found, (low, high))
+
+    def _borders(self):
+        """Where the two lines of the range stand, in codes."""
+        first, last = self.range[0], self.range[1] + 1
+        cut = self._cut() or (None, None)
+        return tuple(end if limit is None else min(max(self.levels.place(limit), first), last) for limit, end in zip(cut, (first, last)))
+
+    def _judged(self, picture, choice, table, rows=slice(None), columns=slice(None)):
+        """``(codes, table)`` for :func:`reduced`, as a function that does not touch the model."""
+        channel = self.channel if picture.colour else "grey"
+        codes = picture.get("level:" + channel if self.view == "histogram" else self._key())
+        if not choice.get("cut"):
+            return lambda: (codes.array[rows, columns], table)
+        ends, cut = (choice["low"], choice["high"]), choice["cut"]
+        taken = (table != 0).astype(np.uint8)
+        return lambda: (_judged_pixels(picture, channel, codes, taken, ends, cut, rows, columns), np.array([0, table.max()], table.dtype))
 
     def _levels(self):
         if self.levels is None:
@@ -998,21 +1122,21 @@ class Model:
     def select_range(self, low, high=None):
         """The values from *low* to *high* (both included); without *high* a threshold: everything from *low* up."""
         levels = self._levels()
-        low = _number(low, "range")
-        high = float(levels.high(levels.count - 1)) if high is None else _number(high, "range")
-        if low > high:
+        low = _typed(low, "range")
+        high = None if high is None else _typed(high, "range")
+        if high is not None and low > high:
             low, high = high, low
-        found = levels.between(low, high)
+        found = self._range_of(low, high)
         if found is None:
-            raise ValueError("range: expected values between %s and %s, got %g to %g"
-                             % (levels.text(levels.low(0)), levels.text(levels.high(levels.count - 1)), low, high))
-        self.range, self.view = found, "histogram"
+            raise ValueError("range: expected values between %s and %s, got %g%s"
+                             % (levels.text(levels.low(0)), levels.text(levels.high(levels.count - 1)), low, "" if high is None else " to %g" % high))
+        (self.range, self.typed), self.view = found, "histogram"
 
     def start_threshold(self):
         """A threshold line where the two classes of the histogram part best (Otsu)."""
         levels = self._levels()
-        codes = self.pictures[0].get("level:" + self.channel)
-        self.range = min(levels.count - 1, otsu(codes.counts[:levels.count])), levels.count - 1
+        codes = self.picture.get("level:" + (self.channel if self.picture.colour else "grey"))
+        self.range, self.typed = (min(levels.count - 1, otsu(codes.counts[:levels.count])), levels.count - 1), (None, None)
         self.view, self.grip = "histogram", "low"
 
     def select_hue(self, start, stop, min_chroma=10.0, max_chroma=100.0):
@@ -1024,10 +1148,17 @@ class Model:
         inner, outer = _number(min_chroma, "colourfulness"), _number(max_chroma, "colourfulness")
         if not (0 <= inner <= outer <= 100):
             raise ValueError("colourfulness: expected 0 to 100 per cent, the smaller one first, got %g and %g" % (inner, outer))
-        first = int(math.floor(start * 2 + 0.5)) % HUES
-        count = int(round(((stop - start) % 360) * 2)) or HUES
-        inner = min(CHROMAS - 1, max(1, math.ceil(inner / 100 * (CHROMAS - 1) - 0.01)))       # grey pixels have no hue
-        self.hues = first, min(HUES, count), inner, max(inner, math.floor(outer / 100 * (CHROMAS - 1) + 0.01))
+        wide = (stop - start) % 360
+        if 0 < wide < 0.5:                                       # narrower than a step: the one or two steps in which it lies, not the whole turn
+            first = math.floor(start * 2 + 1e-9)
+            count = max(1, math.ceil((start + wide) * 2 - 1e-9) - first)
+        else:
+            first, count = int(math.floor(start * 2 + 0.5)), int(round(wide * 2)) or HUES
+        low, high = math.ceil(inner / 100 * (CHROMAS - 1) - 0.01), math.floor(outer / 100 * (CHROMAS - 1) + 0.01)
+        if high < low:                                           # both inside of one step
+            low = high
+        low = min(CHROMAS - 1, max(1, low))                      # grey pixels have no hue
+        self.hues = first % HUES, min(HUES, count), low, max(low, high)
         self.view = "hue"
 
     def select_box(self, x_low, x_high, y_low, y_high):
@@ -1049,7 +1180,7 @@ class Model:
     def clear(self):
         """No selection in the current view."""
         if self.view == "histogram":
-            self.range = None
+            self.range, self.typed = None, (None, None)
         elif self.view == "hue":
             self.hues = None
         elif self.view == "profile":
@@ -1085,7 +1216,15 @@ class Model:
         if table is None:
             return None
         codes = picture.get("level:" + (self.channel if picture.colour else "grey") if self.view == "histogram" else self._key())
-        return float(codes.counts[table[:codes.counts.size] != 0].sum()) / codes.total
+        choice = self._choice()
+        if choice is None or not choice.get("cut"):
+            return float(codes.counts[table[:codes.counts.size] != 0].sum()) / codes.total
+        key = id(picture), id(codes), self.channel, *choice.values()
+        if key not in self._shares:
+            self._shares[key] = int(np.count_nonzero(self._judged(picture, choice, table)()[0])), codes      # *codes* stays alive: its id is the key
+            while len(self._shares) > 4 * MAX_PICTURES:
+                self._shares.popitem(last=False)
+        return self._shares[key][0] / codes.total
 
     def mask(self, picture=None, step=1, area=None, thick=False, ink=None):
         """The selected pixels as bool, (0 or 1) at every *step*-th pixel of *area* (x0, y0, x1, y1). *thick*: a block of step x step pixels
@@ -1102,16 +1241,20 @@ class Model:
         jump = step // own
         if ink is not None:
             table = table.astype(np.uint32) * np.uint32(ink)
-        return reduced(codes.array[y0 // own:-(-y1 // own), x0 // own:-(-x1 // own)], table, jump, thick)
+        part = self._judged(picture, self._choice(), table, slice(y0 // own, -(-y1 // own)), slice(x0 // own, -(-x1 // own)))
+        return reduced(*part(), jump, thick)
 
     def count_job(self):
         """``(key, function)`` that counts the regions of the current selection without touching the model, or ``None`` when that is known."""
-        picture = self.pictures[0] if self.view == "histogram" else self.picture
+        picture = self.picture
         key, table = self._region_key(picture), self.selection_table()
         if key is None or key in self._regions:
             return None
         codes = picture.get(self._key() if self.view != "histogram" or picture.colour else "level:grey")
-        return None if codes.step > 1 else (key, lambda: count_regions(reduced(codes.array, table, 1, False)))
+        if codes.step > 1:
+            return None
+        part = self._judged(picture, self._choice(), table)
+        return key, lambda: count_regions(reduced(*part(), 1, False))
 
     def mask_job(self, step, area):
         """A function that makes the *thick* :meth:`mask` without touching the model."""
@@ -1120,7 +1263,8 @@ class Model:
         if table is None or codes.step > 1:
             return None
         x0, y0, x1, y1 = area
-        return lambda: reduced(codes.array[y0:y1, x0:x1], table, step, True)
+        part = self._judged(self.picture, self._choice(), table, slice(y0, y1), slice(x0, x1))
+        return lambda: reduced(*part(), step, True)
 
     def _region_key(self, picture):
         choice = self._choice()
@@ -1157,7 +1301,7 @@ class Model:
             return self._along_facts() if self.along else None
         if choice is None:
             return None
-        picture = self.pictures[0] if self.view == "histogram" else self.picture
+        picture = self.picture                                   # the active one, as :meth:`mask`; *shares* has all of them
         table = table_for(choice)
         share = self.share(picture, table)
         codes = picture.get(self._key() if self.view != "histogram" or picture.colour else "level:grey")
@@ -1188,10 +1332,17 @@ class Model:
         return facts
 
     def statistics(self, picture=None, channel=None):
-        """Number of values, smallest, largest, mean, standard deviation and median, from the counts."""
+        """Number of values, smallest, largest, mean, standard deviation and median: from the counts where each number has its own, else from the
+        numbers themselves. ``exact``: all pixels were used (a large picture has a first look at some of them)."""
         picture, channel = picture or self.picture, channel or (self.channel if (picture or self.picture).colour else "grey")
         levels = self._levels()
         codes = picture.get("level:" + channel)
+        if not levels.whole:
+            key = id(picture), channel, codes.step
+            if key not in self._stats:
+                self._stats[key] = _statistics(picture.raw(channel, slice(None, None, codes.step), slice(None, None, codes.step)),
+                                               self._scale(codes, picture), codes.step == 1)
+            return dict(self._stats[key])
         counts = codes.counts[:levels.count].astype(np.float64)
         total = counts.sum()
         if not total:
@@ -1782,8 +1933,10 @@ class Model:
             top = max(1.0, float(part.max()))
             image = _ramp(np.log1p(part) / math.log1p(top), look.dark)
             image[..., 3] = np.where(part > 0, 255, 0)
-            left, right, low, high = max(x, px(i0)), min(x + w, px(i1)), min(y + h, py(j0)), max(y, py(j1))
-            scene.image(left, high, right - left, low - high, image[::-1], smooth=(right - left) * self.frame["ratio"] < 4 * image.shape[1])
+            smooth = w / (a1 - a0) * gx * self.frame["ratio"] < 4
+            for r0, r1, low, high in _cells(np.append(np.arange(j0, j1, gy), j1), b0, b1):
+                for c0, c1, left, right in _cells(np.append(np.arange(i0, i1, gx), i1), a0, a1):
+                    scene.image(px(left), py(high), px(right) - px(left), py(low) - py(high), image[r0:r1, c0:c1][::-1], smooth=smooth)
             if bar > em * 2:
                 bx = x + w + em
                 scene.image(bx, y, em * 0.8, h, _ramp(np.linspace(1, 0, 128)[:, None], look.dark))
@@ -2021,7 +2174,7 @@ class Model:
         x, y, w, h = frame["plot"]
         em, px = look.em, frame["px"]
         if self.range:
-            a, b = px(self.range[0]), px(self.range[1] + 1)
+            a, b = (px(v) for v in self._borders())
             left, right = max(x, a), min(x + w, b)
             if right > left:
                 scene.rect(left, y, right - left, h, look.mark, 0.13)
@@ -2185,7 +2338,7 @@ class Model:
             return None
         near = []
         if self.view == "histogram" and self.range:
-            near = [(abs(frame["px"](self.range[0]) - x), "low"), (abs(frame["px"](self.range[1] + 1) - x), "high")]
+            near = [(abs(frame["px"](v) - x), name) for v, name in zip(self._borders(), ("low", "high"))]
         elif self.view == "profile" and self.along:
             near = [(abs(frame["px"](self.along[0]) - x), "low"), (abs(frame["px"](self.along[1]) - x), "high")]
         elif self.view in ("joint", "scatter"):
@@ -2229,7 +2382,7 @@ class Model:
             return False
         self._drag = {"part": "pan" if pan else part, "from": (x, y), "far": False,
                       "place": self._hue_at(x, y) if self.view == "hue" else self._place(x, y), "seen": self.visible() if self.view != "hue" else None,
-                      "before": (self.range, self.hues, self.box, self.along), "choice": self._choice(), "turn": 0.0,
+                      "before": (self.range, self.hues, self.box, self.along, self.typed), "choice": self._choice(), "turn": 0.0,
                       "group": self.frame.get("group", 1)}
         if part in ("low", "high"):
             self.grip = part
@@ -2244,12 +2397,12 @@ class Model:
         if not d["far"] and math.hypot(x - d["from"][0], y - d["from"][1]) < 3:
             return False
         d["far"] = True
-        before = self.range, self.hues, self.box, self.along, dict(self.zoomed)
+        before = self.range, self.hues, self.box, self.along, self.typed, dict(self.zoomed)
         if d["part"] == "pan":
             self._pan(x, y, d)
         else:
             {"histogram": self._drag_range, "hue": self._drag_hue, "profile": self._drag_along}.get(self.view, self._drag_box)(x, y, d)
-        return before != (self.range, self.hues, self.box, self.along, self.zoomed)
+        return before != (self.range, self.hues, self.box, self.along, self.typed, self.zoomed)
 
     def _pan(self, x, y, d):
         _px, _py, pw, ph = self.frame["plot"]
@@ -2272,11 +2425,14 @@ class Model:
                 edge += -1 if d["part"] == "low" else 1
             self.grip = "low" if edge < fixed else "high"
             low, high = min(edge, fixed), max(edge, fixed) - 1
+            typed = d["before"][4]                               # the line that stays keeps the number that was typed for it
+            self.typed = (None, None) if self.grip != d["part"] else (None, typed[1]) if self.grip == "low" else (typed[0], None)
         else:
             group = d["group"]                                   # whole bars, so that a line never cuts one
             a, b = sorted((d["place"][0], here))
             low, high = int(a // group) * group, int(b // group) * group + group - 1
             self.grip = "high" if here >= d["place"][0] else "low"
+            self.typed = None, None
         low, high = min(top, max(0, low)), max(0, min(top, high))
         self.range = min(low, high), max(low, high)
 
@@ -2337,7 +2493,7 @@ class Model:
             return False
         if not d["far"] and d["part"] == "plot":
             self.clear()
-        return d["before"] != (self.range, self.hues, self.box, self.along)
+        return d["before"] != (self.range, self.hues, self.box, self.along, self.typed)
 
     def dragging(self):
         return self._drag is not None
@@ -2347,9 +2503,9 @@ class Model:
         if self.view == "histogram" and self.range:
             low, high = self.range
             if self.grip == "low":
-                low = min(high, max(0, low + steps))
+                low, self.typed = min(high, max(0, low + steps)), (None, self.typed[1])
             else:
-                high = max(low, min(self.levels.count - 1, high + steps))
+                high, self.typed = max(low, min(self.levels.count - 1, high + steps)), (self.typed[0], None)
             self.range = low, high
         elif self.view == "hue" and self.hues:
             self.hues = ((self.hues[0] + steps) % HUES, *self.hues[1:])
@@ -2370,23 +2526,36 @@ class Model:
         """``{"shell": ..., "python": ...}``: what repeats the selection exactly, or ``{}``. The words IN and OUT stand for files that are not known."""
         choice = self._choice()
         if self.view == "profile" and self.levels is not None:
-            numbers = " ".join("%g" % v for end in self.line for v in end)
+            numbers = [_exact(v) for end in self.line for v in end]
             source = _quoted(self.picture.path or "IN.png")
-            return {"shell": "fullseye chart %s --view profile --line %s" % (source, numbers),
-                    "python": "fullseye.show(chart(image, view='profile', line=(%s)))" % numbers.replace(" ", ", ")}
+            shell, python = [], []
+            channel = self.channel if self.picture.colour else "grey"
+            for there, option, name, value in ((self.line_width != 1, "--width", "line_width", self.line_width),
+                                               (self.edge_share != 0.3, "--edges", "edge_share", self.edge_share),
+                                               (channel != "grey", "--channel", "channel", channel), (self.channels, "--channels", "channels", True)):
+                if there:
+                    shell.append(option if value is True else "%s %s" % (option, value))
+                    python.append(", %s=%r" % (name, value))
+            if self.units:
+                shell += ["%s %s" % (option, _exact(self.units[key]) if key == "per_pixel" else _quoted(self.units[key].replace('"', "''")))
+                          for key, option in (("per_pixel", "--per-pixel"), ("length", "--length-unit"), ("value", "--value-unit")) if key in self.units]
+                python.append(", units=%r" % (self.units,))
+            return {"shell": " ".join(["fullseye chart %s --view profile --line %s" % (source, " ".join(numbers)), *shell]),
+                    "python": "fullseye.show(chart(image, view='profile', line=(%s)%s))" % (", ".join(numbers), "".join(python))}
         if choice is None:
             return {}
-        picture = self.pictures[0] if self.view == "histogram" else self.picture
+        picture = self.picture
         source, target = _quoted(picture.path or "IN.png"), "OUT.png"
         module = "fullseye_view_chart_model"
         if choice["kind"] == "range":
             low, high = (_plain(v) for v in self.selected_values())
             channel = self.channel if picture.colour else "grey"
             shell, python = [], []
-            if self.range[0] > 0:
+            cut = self._cut() or (None, None)
+            if self.range[0] > 0 or cut[0] is not None and low > self.levels.least:
                 shell.append("--low %s" % _exact(low))
                 python.append("low=%s" % _exact(low))
-            if self.range[1] < self.levels.count - 1 or not shell:
+            if self.range[1] < self.levels.count - 1 or cut[1] is not None and high < self.levels.most or not shell:
                 shell.append("--high %s" % _exact(high))
                 python.append("high=%s" % _exact(high))
             if channel != "grey":
@@ -2418,7 +2587,7 @@ class Model:
 
     def _operator(self, picture):
         """Can the operator ``threshold`` (value > a, 0..1) do exactly this? Only for grey pictures of 8 or 16 bit with an open upper end."""
-        return (picture.array.dtype in (np.uint8, np.uint16) and not picture.colour and self.range[0] > 0
+        return (picture.array.dtype in (np.uint8, np.uint16) and self.levels.whole and not picture.colour and self.range[0] > 0
                 and self.levels.high(self.range[1]) >= limits(picture.array)[1] and not picture.path.lower().endswith((".npy", ".pfm")))
 
     def command(self):
@@ -2433,7 +2602,7 @@ class Model:
             return "%s: %s." % (name, word(self.message))
         text, facts = name, self.selection()
         if self.view == "histogram":
-            stats = self.statistics(self.pictures[0])
+            stats = self.statistics()
             if stats["count"]:
                 text += ": %s from %s to %s, mean %.5g, median %.5g" % (self.channel, self.levels.text(stats["min"]), self.levels.text(stats["max"]),
                                                                         stats["mean"], stats["median"])
@@ -2513,9 +2682,9 @@ class Model:
             profile = self.profile()
             names = [" ".join(filter(None, (c["name"] if len(self.pictures) > 1 else "", c["channel"]))) for c in profile["curves"]]
             values = np.column_stack([c["values"] for c in profile["curves"]])
-            rows = [["distance " + profile["unit"], *names]] + [[round(i * profile["spacing"], 6), *(float("%.7g" % v) for v in row)] for i, row in enumerate(values)]
+            rows = [["distance " + profile["unit"], *names]] + [[i * profile["spacing"], *map(float, row)] for i, row in enumerate(values)]
             return rows + [[], ["edge at " + profile["unit"], "direction", "to the next"]] + [
-                [round(e["at"], 4), "up" if e["rise"] else "down", round(e["next"], 4) if "next" in e else ""] for e in profile["edges"]]
+                [e["at"], "up" if e["rise"] else "down", e.get("next", "")] for e in profile["edges"]]
         if self.view in DRAWINGS:
             raise ValueError("this chart has no table of numbers: save it as PNG or SVG")
         codes = self.picture.get(self._key())
@@ -2807,6 +2976,19 @@ def _axis_ticks(axis, a, b, most):
     return ticks(axis.value(a), high, most, whole=axis.whole)
 
 
+def _cells(borders, low, high):
+    """``[(first, end, from, to)]``: runs of cells that are equally wide between *low* and *high*, the longest first. A cell that the border of the
+    plot cuts is a run of its own: it is cut there, and the others stay where the axis has them."""
+    ends = np.clip(np.asarray(borders, np.float64), low, high)
+    wide, runs, first = np.diff(ends), [], 0
+    for i in range(1, len(wide) + 1):
+        if i == len(wide) or abs(wide[i] - wide[first]) > 1e-9:
+            if wide[first] > 1e-9:
+                runs.append((first, i, float(ends[first]), float(ends[i])))
+            first = i
+    return sorted(runs, key=lambda run: run[0] - run[1])
+
+
 def _moved(shape, dx, dy):
     kind = shape[0]
     if kind in ("line", "area"):
@@ -2946,16 +3128,25 @@ def cli(argv, prog="fullseye chart"):
         parser.add_argument("files", nargs="+", metavar="FILE", help="one picture, or several for a comparison")
         parser.add_argument("--view", choices=(*VIEWS, *DRAWINGS), default="histogram")
         parser.add_argument("--line", nargs=4, type=float, metavar=("X0", "Y0", "X1", "Y1"))
+        parser.add_argument("--width", type=int, metavar="PIXELS", help="profile: mean of so many parallel lines")
+        parser.add_argument("--edges", type=float, metavar="SHARE", help="profile: edges from this share of the steepest one, 0 to 1")
+        parser.add_argument("--channel", choices=CHANNELS)
+        parser.add_argument("--channels", action="store_true", default=None, help="red, green and blue as curves of their own")
+        parser.add_argument("--per-pixel", type=float, metavar="SIZE", help="size of a pixel, with --length-unit")
+        parser.add_argument("--length-unit", metavar="UNIT", help="unit of the size of a pixel, such as mm")
+        parser.add_argument("--value-unit", metavar="UNIT", help="unit of the values, such as DN")
         parser.add_argument("--log", action="store_true", default=None)
         parser.add_argument("--save", metavar="FILE", help="write PNG, SVG or CSV and open no window")
         args = parser.parse_args(argv)
+        units = {k: v for k, v in (("value", args.value_unit), ("length", args.length_unit), ("per_pixel", args.per_pixel)) if v is not None}
+        more = {"units": units, "line_width": args.width, "edge_share": args.edges, "channel": args.channel, "channels": args.channels}
         if args.save:
             found = [_source(f) for f in args.files]
-            model = Model([f[0] for f in found], [f[1] for f in found], [f[2] for f in found], view=args.view, line=args.line, log=args.log)
+            model = Model([f[0] for f in found], [f[1] for f in found], [f[2] for f in found], view=args.view, line=args.line, log=args.log, **more)
             print(model.sentence() + "\nsaved: " + model.save(args.save))
             return 0
         import fullseye_view
-        item = chart(args.files if len(args.files) > 1 else args.files[0], view=args.view, line=args.line, log=args.log)
+        item = chart(args.files if len(args.files) > 1 else args.files[0], view=args.view, line=args.line, log=args.log, **more)
         fullseye_view.show(args.files[0], window="main", place="left")
         answer = fullseye_view.show(item, window="chart", place="right", source="window:main")
         print(answer)

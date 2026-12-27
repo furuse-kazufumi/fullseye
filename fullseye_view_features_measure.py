@@ -103,8 +103,38 @@ def decode(values, lengths, shape):
 # --------------------------------------------------------------------------- #
 # regions that lie on top of each other
 # --------------------------------------------------------------------------- #
+def _filled(contour, shape):
+    """The pixels of a picture of *shape* whose centre lies inside of a closed contour (N x 2 points: row, column) or on its line, as bool.
+    Where the contour crosses itself a point is inside when a ray from it meets the line an odd number of times."""
+    height, width = shape
+    y, x = np.asarray(contour, np.float64).T
+    y2, x2 = np.roll(y, -1), np.roll(x, -1)
+    reach = 1e-9                                                 # a corner at 2.9999999999 is meant to be on the pixel 3
+    top = np.clip(np.ceil(np.minimum(y, y2) - reach), 0, height).astype(np.int64)
+    end = np.clip(np.floor(np.maximum(y, y2) + reach) + 1, 0, height).astype(np.int64)
+    times = np.where(y == y2, 0, np.maximum(end - top, 0))
+    edge = np.repeat(np.arange(len(y)), times)
+    row = np.arange(len(edge)) - np.repeat(np.cumsum(times) - times, times) + np.repeat(top, times)
+    share = np.clip((row - y[edge]) / (y2 - y)[edge], 0, 1)
+    at = x[edge] + share * (x2 - x)[edge]
+    inner = (row >= np.minimum(y, y2)[edge]) & (row < np.maximum(y, y2)[edge])      # each corner counts for one of its two edges
+    order = np.lexsort((at[inner], row[inner]))
+    crossing, line = at[inner][order], row[inner][order]
+    near, flat = np.abs(at - np.rint(at)) <= reach, np.flatnonzero((y == y2) & (np.abs(y - np.rint(y)) <= reach) & (y > -0.5) & (y < height - 0.5))
+    rows = np.concatenate([line[::2], row[near], np.rint(y[flat]).astype(np.int64)])
+    first = np.concatenate([crossing[::2], at[near], np.minimum(x, x2)[flat]])
+    last = np.concatenate([crossing[1::2], at[near], np.maximum(x, x2)[flat]])
+    first = np.clip(np.ceil(first - reach), 0, width).astype(np.int64)
+    last = np.clip(np.floor(last + reach) + 1, 0, width).astype(np.int64)
+    good = last > first
+    change = np.bincount(rows[good] * (width + 1) + first[good], minlength=height * (width + 1))
+    change = change - np.bincount(rows[good] * (width + 1) + last[good], minlength=height * (width + 1))
+    return np.cumsum(change.reshape(height, width + 1), axis=1)[:, :width] > 0
+
+
 def layers_of(regions, shape=None):
-    """``(layers, numbers)`` for a list of regions that may overlap: masks (H, W), or contours as N x 2 points (row, column).
+    """``(layers, numbers)`` for a list of regions that may overlap: masks (H, W), or contours as N x 2 points (row, column):
+    of a contour the pixels whose centre lies inside or on the line (:func:`_filled`).
 
     ``layers`` is (L, H, W): each layer holds regions that do not touch the same pixel, counted 1..n over all layers. ``numbers`` are
     the places in the list, from 1; an empty region has no entry. *shape* is needed when there are only contours."""
@@ -118,10 +148,7 @@ def layers_of(regions, shape=None):
         if region.ndim == 2 and region.shape == tuple(shape) and (region.dtype == bool or region.dtype.kind in "ui" and region.max(initial=0) in (0, 1, 255)):
             mask = region != 0
         elif region.ndim == 2 and region.shape[1] == 2 and region.dtype.kind in "fiu" and len(region) >= 3 and np.isfinite(region).all():
-            from PIL import Image, ImageDraw
-            image = Image.new("1", (shape[1], shape[0]))
-            ImageDraw.Draw(image).polygon([(float(x), float(y)) for y, x in region], fill=1, outline=1)
-            mask = np.asarray(image, bool)
+            mask = _filled(region, tuple(shape))
         else:
             raise ValueError("region %d of the list is neither a mask of %d x %d pixels (0 and 1) nor a contour of at least 3 points (row, column)"
                              % (number, shape[1], shape[0]))
@@ -471,9 +498,12 @@ def _channel(grey, runs, only_mean=False):
     return {"mean": mean, "min": low, "max": high, "deviation": deviation}
 
 
-def _around(index, grey, count):
+def _around(index, grey, count, taken=None):
     """Mean of the grey values in the ring of ``RING`` pixels around each region. A pixel near two regions belongs to the nearer one,
-    at the same distance to the one with the smaller number."""
+    at the same distance to the one with the smaller number. *taken*: pixels of regions that are not in *index* (of other layers); they
+    are left out like those of the regions that are."""
+    if taken is not None:
+        index = np.where(taken & (index == 0), -1, index)
     padded = np.pad(index, 1, constant_values=-1)                # -1: outside of the picture
     wide, flat = padded.shape[1], padded.ravel()
     inside = padded[1:-1, 1:-1]
@@ -513,10 +543,11 @@ def _marked(at, size):
 # --------------------------------------------------------------------------- #
 # all
 # --------------------------------------------------------------------------- #
-def measure(index, count, picture=None, joined=False, runs=None):
+def measure(index, count, picture=None, joined=False, runs=None, taken=None):
     """``{key: float64 array}`` for the regions 1..*count* of *index* (every number occurs), lengths in pixels.
 
     *picture*: (H, W) or (H, W, 3 or 4) for the grey values. *joined*: every region is known to be one part (it comes from a mask).
+    *taken*: where regions lie that are not in *index*, as bool: no background for the contrast.
     """
     runs = runs or Runs(*encode(index), index.shape, count)
     if not count:
@@ -526,7 +557,7 @@ def measure(index, count, picture=None, joined=False, runs=None):
     if picture is not None:
         grey = grey_of(picture)
         out.update(_channel(grey, runs))
-        out["contrast"] = out["mean"] - _around(index, grey, count)
+        out["contrast"] = out["mean"] - _around(index, grey, count, taken)
         if picture.ndim == 3:
             for channel, key in enumerate(COLOUR):
                 out[key] = _channel(picture[:, :, channel], runs, only_mean=True)["mean"]
