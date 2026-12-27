@@ -2,17 +2,7 @@
 
 /// Python's `round` on a float: halves go to the even neighbour.
 fn py_round(x: f64) -> i64 {
-    let floor = x.floor();
-    let frac = x - floor;
-    if frac > 0.5 {
-        (floor + 1.0) as i64
-    } else if frac < 0.5 {
-        floor as i64
-    } else if (floor as i64) % 2 == 0 {
-        floor as i64
-    } else {
-        (floor + 1.0) as i64
-    }
+    x.round_ties_even() as i64
 }
 
 /// Shock filter: `1 + round(a * 9)` steps of
