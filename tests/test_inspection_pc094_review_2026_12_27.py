@@ -93,28 +93,32 @@ def _model(n, seed=0):
 
 @pytest.mark.parametrize("n, k", [(2, 3.0), (3, 5.0), (10, 10.0), (10, 40.0), (2, 40.0)])
 @pytest.mark.parametrize("op", [I.compare_variation_model, I.compare_ext_variation_model])
-def test_a_band_wider_than_the_image_is_named_and_widen_false_finds_the_hole(op, n, k):
+def test_a_band_wider_than_the_image_is_named_and_the_default_finds_the_hole(op, n, k):
     m, im = _model(n)
     with pytest.warns(RuntimeWarning, match="no defect can be flagged"):
-        assert op(im, m, k)[15:25, 20:30].mean() < 0.5
+        assert op(im, m, k, widen=True)[15:25, 20:30].mean() < 0.5
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         old = np.abs(im - m["mean"]) > k * m["std"] + 1e-6
         if op is I.compare_ext_variation_model:
             old &= np.abs(im - m["mean"]) > 0.05
-        assert np.array_equal(op(im, m, k, widen=False), old.astype(float))
+        assert np.array_equal(op(im, m, k), old.astype(float))          # the default is k std
     assert old[15:25, 20:30].mean() > 0.9
 
 
 def test_few_good_images_are_named_and_enough_are_not():
     m, im = _model(3)
     with pytest.warns(RuntimeWarning, match="only 3 good images"):
-        I.compare_variation_model(im, m)
-    for n in (5, 10, 30):
+        I.compare_variation_model(im, m, widen=True)
+    for n in (3, 9):
+        with pytest.warns(RuntimeWarning, match="%d good images are too few" % n):
+            I.compare_variation_model(im, _model(n)[0])
+    for n in (10, 30):
         m, im = _model(n)
         with warnings.catch_warnings():
             warnings.simplefilter("error")
             assert I.compare_variation_model(im, m)[15:25, 20:30].all()
+            assert I.compare_variation_model(im, m, widen=True)[15:25, 20:30].all()
 
 
 def test_the_module_imports_without_docstrings():

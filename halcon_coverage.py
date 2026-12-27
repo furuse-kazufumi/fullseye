@@ -69,7 +69,7 @@ PARTIAL = {
         "no bead appearance model"),
     "apply_bead_inspection_model": (
         "final_genuine.apply_bead_inspection_model",
-        "reads the bead across the path at every pixel: 'missing', 'offset' (the path point lies outside the bead), and 'narrow' / 'wide' with width_tol",
+        "reads the bead across the path at every pixel: 'missing', 'offset' (the path point lies outside the bead), and 'narrow' / 'wide' with width_tol; the verdict is 'unsure' where bead and ground cannot be told apart",
         "no overflow class; the width is not judged next to sharp corners; a bead off centre by less than half its width is not reported"),
     "find_box_3d": (
         "objmodel3d.find_box_3d",

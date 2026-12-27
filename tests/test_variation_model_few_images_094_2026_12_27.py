@@ -1,5 +1,5 @@
-"""compare_variation_model widens the band for a model of few good images, so that k keeps its false rate
-(R094 item 2; the answers changed, see CHANGELOG)."""
+"""compare_variation_model with widen=True widens the band for a model of few good images, so that k keeps its false
+rate (R094 item 2)."""
 import math
 import warnings
 
@@ -18,7 +18,7 @@ def _rate(n, k=3.0, runs=30):
         m = I.create_variation_model([0.5 + rng.normal(0, 0.01, (H, W)) for _ in range(n)])
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            flagged += I.compare_variation_model(0.5 + rng.normal(0, 0.01, (H, W)), m, k).sum()
+            flagged += I.compare_variation_model(0.5 + rng.normal(0, 0.01, (H, W)), m, k, widen=True).sum()
     return flagged / (runs * H * W)
 
 

@@ -30,12 +30,9 @@ def create_bead_inspection_model(reference_path, width=5.0, tol=0.3):
             "width": float(width), "tol": float(tol)}
 
 
-def _bead_cross_sections(im, pts, normals, reach, thresh, light):
-    """Bead runs across the path: for each point, the run of ``inside`` samples along the normal that comes nearest to
-    the point (within ``reach``), as (found, centre offset, width) with the edges placed where the intensity crosses the
-    threshold (linear between samples, 0.25 px apart)."""
+def _section_samples(im, pts, normals, off):
+    """The image along the normals at the offsets ``off`` (linear), and which samples lie outside the image."""
     H, W = im.shape
-    off = np.arange(-reach, reach + 1e-9, 0.25)
     rr = pts[:, :1] + normals[:, :1] * off[None, :]
     cc = pts[:, 1:] + normals[:, 1:] * off[None, :]
     r0 = np.clip(np.floor(rr).astype(int), 0, H - 2)
@@ -44,7 +41,34 @@ def _bead_cross_sections(im, pts, normals, reach, thresh, light):
     fc = np.clip(cc - c0, 0.0, 1.0)
     v = ((1 - fr) * (1 - fc) * im[r0, c0] + (1 - fr) * fc * im[r0, c0 + 1]
          + fr * (1 - fc) * im[r0 + 1, c0] + fr * fc * im[r0 + 1, c0 + 1])
-    outside_img = (rr < 0) | (rr > H - 1) | (cc < 0) | (cc > W - 1)
+    return v, (rr < 0) | (rr > H - 1) | (cc < 0) | (cc > W - 1)
+
+
+def _bead_contrast(im, pts, normals, w, light):
+    """How far the bead stands out of the ground right beside it, at each point: the mean over the bead's width minus the
+    mean of the ground on the two sides, and minus the darker side only (both the best over shifts up to ``w / 2``)."""
+    off = np.arange(-2.5 * w - 1.0, 2.5 * w + 1.0 + 1e-9, 0.25)
+    v, outside = _section_samples(im, pts, normals, off)
+    v = np.where(outside, np.nan, v if light else -v)
+    both = np.full(len(pts), -np.inf)
+    one = np.full(len(pts), -np.inf)
+    for shift in np.linspace(-0.5 * w, 0.5 * w, 7):
+        d = off - shift
+        mid = np.mean(v[:, np.abs(d) <= max(0.5 * w - 1.0, 0.25)], axis=1)
+        left = np.mean(v[:, (d >= -w - 1.0) & (d <= -0.5 * w - 1.0)], axis=1)
+        right = np.mean(v[:, (d <= w + 1.0) & (d >= 0.5 * w + 1.0)], axis=1)
+        both = np.fmax(both, mid - 0.5 * (left + right))
+        one = np.fmax(one, mid - np.minimum(left, right))
+    return both, one
+
+
+def _bead_cross_sections(im, pts, normals, reach, thresh, light):
+    """Bead runs across the path: for each point, the run of ``inside`` samples along the normal that comes nearest to
+    the point (within ``reach``), as (found, centre offset, width) with the edges placed where the intensity crosses the
+    threshold (linear between samples, 0.25 px apart). The fourth answer is the number of ends of the section (0, 1, 2)
+    that the run reaches without an edge."""
+    off = np.arange(-reach, reach + 1e-9, 0.25)
+    v, outside_img = _section_samples(im, pts, normals, off)
     s = (v > thresh if light else v < thresh) & ~outside_img
 
     def edge(o0, o1, v0, v1):                                  # where the intensity crosses thresh between two samples
@@ -53,6 +77,7 @@ def _bead_cross_sections(im, pts, normals, reach, thresh, light):
     found = np.zeros(len(pts), bool)
     centre = np.full(len(pts), np.nan)
     width = np.zeros(len(pts))
+    open_ends = np.zeros(len(pts), int)
     for i in range(len(pts)):
         idx = np.flatnonzero(s[i])
         if idx.size == 0:
@@ -69,7 +94,37 @@ def _bead_cross_sections(im, pts, normals, reach, thresh, light):
         found[i] = True
         centre[i] = 0.5 * (lo + hi)
         width[i] = hi - lo
-    return found, centre, width
+        open_ends[i] = int(a == 0) + int(b == len(off) - 1)
+    return found, centre, width, open_ends
+
+
+def _bead_unsure(im, path, normals, corner, w, tol, light, found, near, open_ends, lit_ground):
+    """The points where the threshold cannot tell bead from ground.
+
+    Such a point has no edge at an end of its section, or lies on a path whose ground is partly on the bead side of the
+    threshold. It is cleared when the bead stands out of the ground right beside it by enough of what it does at the
+    points with both edges (their median)."""
+    inside = found & (near <= tol)
+    blind = inside & (open_ends > 0)
+    blind &= ~(corner & (open_ends < 2))                       # the other leg at a corner
+    if blind.any() and len(path) > 1:                          # another part of the path runs over the point
+        s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(path, axis=0).T))])
+        for i in np.flatnonzero(blind):
+            other = np.abs(s - s[i]) > 2.0 * w + 2.0
+            if other.any() and np.min(np.hypot(*(path[other] - path[i]).T)) <= w + tol:
+                blind[i] = False
+    if not (blind.any() or lit_ground):
+        return blind
+    sure = inside & (open_ends == 0)
+    both, one = _bead_contrast(im, path, normals, w, light)
+    ref = one[sure & np.isfinite(one)]
+    if ref.size < max(w, 0.1 * len(path)):
+        return blind                                           # nothing to compare with
+    level = float(np.median(ref))
+    spread = 1.4826 * float(np.median(np.abs(ref - level)))
+    if not level > 5.0 * spread:
+        return blind | sure                                    # the points with edges do not agree: no bead to go by
+    return (blind & ~(both >= 0.6 * level)) | (sure & ~corner & ~(one >= 0.5 * level))
 
 
 def _dense_path(path, step=1.0):
@@ -126,6 +181,12 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     しない: ``width_tol`` が無い時の細り・太り、はみ出しの区別。HALCON 対応の数え方では「部分対応」で、
     対応済みには数えない(``halcon_coverage.PARTIAL``)。
 
+    **判定は** ``verdict``: ``"defect"``(欠陥あり)、``"unsure"``(欠陥は無いが、ビードか地か決められない点がある)、``"ok"``。
+    ``ok`` は ``verdict == "ok"`` の時だけ True。決められない点は ``unsure`` に ``row``・``column``・``reason`` で返す:
+    断面の端までしきい値を越えたままでビードの端が見えない点か、経路の近くの地がしきい値を越えている時に、すぐ両脇の地より
+    十分に明るく(暗く)ない点。両端の見える点と比べて両脇の地から十分に浮いていれば、照明のむらがあっても ``ok`` にする。
+    ビードのすぐ脇(``width`` の 1.5 倍以内)に同じ明るさの物がある所も ``unsure`` になりうる。
+
     **当てにならない条件は** ``notes`` **に書く**: 経路の近くの地がしきい値を越えている(照明のむらか明暗の
     逆で、途切れがビードに見える)、経路の点の間が ``width`` より広い(直線で結んだ所を見る。曲がったビードでは
     良品でも欠けに出る)、幅を測っていない。``checked`` は確かめた種類の一覧。点の無い経路は ValueError。
@@ -156,14 +217,35 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     if len(path) > 1:
         normals, no_width = _path_normals(path, max(w, 4.0))
     else:
-        normals, no_width = np.array([[1.0, 0.0]]), np.array([True])        # one point has no direction
+        normals, no_width = np.array([[1.0, 0.0]]), np.array([True])        # one point has no direction:
+        trial = [_bead_cross_sections(im, path, q, 1.5 * w + tol, float(thresh), polarity == "light")
+                 for q in (normals, normals[:, ::-1])]                      # take the one with the narrower bead
+        if trial[1][0][0] and (not trial[0][0][0] or trial[1][2][0] < trial[0][2][0]):
+            normals = normals[:, ::-1]
     # far enough to see the whole of a bead whose near edge is just within reach (w/2 + tol) of the point
-    found, centre, width = _bead_cross_sections(im, path, normals, 1.5 * w + tol + (wt or 0.0), float(thresh),
+    found, centre, width, open_ends = _bead_cross_sections(im, path, normals, 1.5 * w + tol + (wt or 0.0), float(thresh),
                                                 polarity == "light")
+    # the ground near the path: pixels between 1 and 2 widths from the path
+    line = np.zeros(im.shape, bool)
+    on_line = _dense_path(path, 0.5) if len(path) > 1 else path
+    rr = np.clip(np.rint(on_line[:, 0]).astype(int), 0, im.shape[0] - 1)
+    cc = np.clip(np.rint(on_line[:, 1]).astype(int), 0, im.shape[1] - 1)
+    line[rr, cc] = True
+    dpath = distance_transform_edt(~line)
+    ring = (dpath >= w) & (dpath <= 2 * w)
+    lit = float(m[ring].mean()) if ring.any() else 0.0
+    # how far the point lies outside the bead (0 or less inside)
+    outside = np.where(found, np.abs(np.where(found, centre, 0.0)) - width / 2, np.inf)
+    blind = _bead_unsure(im, path, normals, no_width, w, tol, polarity == "light", found, outside, open_ends, lit > 0.05)
+    no_width = no_width | (open_ends > 0) & (found & (width < 2 * w))        # an end of the bead is not seen
     defects = []
-    for (row, col), f, ce, wd, nw in zip(path, found, centre, width, no_width):
-        near = abs(ce) - wd / 2 if f else np.inf              # how far the point lies outside the bead (0 inside)
-        if not f or near > w / 2 + tol:
+    unsure = []
+    for (row, col), f, ce, wd, nw, near, bl, oe in zip(path, found, centre, width, no_width, outside, blind, open_ends):
+        if bl:
+            unsure.append({"row": float(row), "column": float(col),
+                           "reason": "no edge of the bead in the section" if oe else "ground as bright as the bead"
+                           if polarity == "light" else "ground as dark as the bead"})
+        elif not f or near > w / 2 + tol:
             defects.append({"row": float(row), "column": float(col), "type": "missing"})
         elif near > tol:
             defects.append({"row": float(row), "column": float(col), "type": "offset", "offset_px": float(ce)})
@@ -181,23 +263,25 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     if wt is not None and no_width.any():
         notes.append("the width is not judged at %d of %d points (next to a sharp corner, or a path of one point)"
                      % (int(no_width.sum()), len(path)))
-    # the ground near the path: pixels between 1 and 2 widths from the path
-    line = np.zeros(im.shape, bool)
-    on_line = _dense_path(path, 0.5) if len(path) > 1 else path
-    rr = np.clip(np.rint(on_line[:, 0]).astype(int), 0, im.shape[0] - 1)
-    cc = np.clip(np.rint(on_line[:, 1]).astype(int), 0, im.shape[1] - 1)
-    line[rr, cc] = True
-    dpath = distance_transform_edt(~line)
-    ring = (dpath >= w) & (dpath <= 2 * w)
-    if ring.any():
-        frac = float(m[ring].mean())
-        if frac > 0.05:
-            notes.append("%.0f %% of the ground near the path (1 to 2 widths away) is on the bead side of thresh "
-                         "(uneven light, or polarity=%r is wrong); a gap there reads as bead" % (100 * frac, polarity))
+    if lit > 0.05:
+        notes.append("%.0f %% of the ground near the path (1 to 2 widths away) is on the bead side of thresh "
+                     "(uneven light, or polarity=%r is wrong)" % (100 * lit, polarity))
+    if unsure:
+        a, b = unsure[0], unsure[-1]
+        notes.append("bead and ground cannot be told apart at %d of %d points, from (%.0f, %.0f) to (%.0f, %.0f): %s; a gap "
+                     "there would not be seen. Make the light even, or put thresh halfway between the bead and the "
+                     "brightest ground beside it (now %g)"
+                     % (len(unsure), len(path), a["row"], a["column"], b["row"], b["column"], a["reason"], thresh)
+                     if polarity == "light" else
+                     "bead and ground cannot be told apart at %d of %d points, from (%.0f, %.0f) to (%.0f, %.0f): %s; a gap "
+                     "there would not be seen. Make the light even, or put thresh halfway between the bead and the "
+                     "darkest ground beside it (now %g)"
+                     % (len(unsure), len(path), a["row"], a["column"], b["row"], b["column"], a["reason"], thresh))
     if wt is None:
         notes.append("the width is not measured (pass width_tol to report narrow and wide)")
+    verdict = "defect" if defects else "unsure" if unsure else "ok"
     return {"defects": defects, "num_defects": len(defects),
-            "ok": len(defects) == 0, "checked": checked, "notes": notes}
+            "ok": verdict == "ok", "verdict": verdict, "unsure": unsure, "checked": checked, "notes": notes}
 
 
 def create_texture_inspection_model(reference_images, patch=8):

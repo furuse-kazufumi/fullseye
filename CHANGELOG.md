@@ -19,9 +19,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   between bead and ground), gaps between sparse path points and a bead beside the path are now defects**; before, a 4 px gap
   in a 6 px bead passed. Between path points the line is straight, so a curved bead given by a few far points may now read
   as missing (`notes` says so). A path without points is a ValueError; it answered "ok".
-- `compare_variation_model`, `compare_ext_variation_model`: the band is wider when the model has few good images, so that `k`
-  keeps its rate of false pixels. **Small defects are missed more often in exchange**: with 3 good images the band is 27 times
-  the stored deviation at `k = 3` (was 3), with 10 it is 4.5, with 30 it is 3.4. `widen=False` gives the masks of before.
+- `apply_bead_inspection_model` now also returns `verdict` (`"ok"`, `"defect"`, `"unsure"`), and **`ok` is False when bead and
+  ground cannot be told apart** at some point; `unsure` lists those points with the reason, `notes` says what to do. Before,
+  a 12 px gap in light rising by 0.5 or 0.8 across the image passed (24 of 24 drawn beads, `thresh` 0.3); none does now.
+  The cost: good beads are now unsure, 24 of 24, when the light clips the image at 1 (rise 0.8), and whenever the ground is
+  above `thresh` along the whole path (a 0..255 image with `thresh` 0.3, for example). In unclipped light rising by 0.3,
+  0.5 or 0.8, 0 of 24 good beads are unsure, because each point is compared with the ground right beside it.
 
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 
@@ -73,8 +76,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   bead beside the path by 4 px: ok before, `offset` now (by 7 px: `missing` both); bead ending 5 px short of
   the path's end: ok before, found now; a crossing bead over a 10 px gap: ok before, found now. A good bead
   passes both ways. Defect lists are longer (one entry per pixel of the path).
-- A gap on ground lit above `thresh` is still not seen; `notes` says so (a `thresh` above the lit ground
-  finds it).
+- A gap on ground lit above `thresh` gives the verdict `unsure` (a `thresh` above the lit ground finds it).
 
 ### Variation model: the cases that flag the whole image are warned about
 
@@ -88,18 +90,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   are flagged. The docstrings give the numbers above and say to decide on the size of the flagged blobs,
   not on any flagged pixel. The masks are the same as before.
 
-### Variation model: k keeps its false rate with few good images (default answers change)
+### Variation model: `widen=True` keeps the false rate of k with few good images
 
-- `compare_variation_model` and `compare_ext_variation_model` widen the band for a model that records how
-  many good images it was made from (`n`, from `create_variation_model`): the prediction interval
-  `t_{n-1}` quantile x sqrt(1 + 1/n) on the sample standard deviation, at the same two-sided false rate
-  as `k` standard deviations of a known normal spread. At `k = 3` the band is 27.2 / 4.53 / 3.39 times the
-  stored standard deviation for 3 / 10 / 30 images (was 3). A model without `n` gives the masks of before.
-- Before and after on the synthetic part (noise 0.01, 20 runs each): pixels flagged on a good part with
-  3 / 10 / 30 good images 16.7 / 2.36 / 0.68 % before, 0.27 / 0.26 / 0.26 % now (3 sigma is 0.27 %). A
-  2 x 2 px dark spot of 0.1 is found in 20 / 20 / 20 runs before and 13 / 20 / 20 now: with 3 good images
-  the band is wide and small defects are missed, as the statistics say. A 1 px shift of a good part flags
-  3.3 % (was 5.4 %), 10 % more light 55 % (was 64 %).
+- `compare_variation_model` and `compare_ext_variation_model` take `widen=True`: for a model that records how many good images
+  it was made from (`n`, from `create_variation_model`), the band becomes the prediction interval, `t_{n-1}` quantile x
+  sqrt(1 + 1/n) on the sample standard deviation, at the two-sided false rate of `k` standard deviations of a known normal
+  spread. At `k = 3` it is 27.2 / 4.53 / 3.39 times the stored standard deviation for 3 / 10 / 30 images. Good parts with
+  normal noise are then flagged at 0.27 % of the pixels instead of 16.8 / 2.4 / 0.7 %.
+- **The default stays `k` std, with the same masks as before**, because the wider band misses real defects (next section). With
+  fewer than 10 good images the default now gives a RuntimeWarning.
 
 ### Bead inspection and variation model: checked again on other drawings and on photographs
 
@@ -111,14 +110,19 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `width_tol` called good beads "wide" on a path in whole pixels (up to 9 points of an arc at `width_tol=1`), next to a
   right-angled corner and at repeated points. The direction is now taken over one bead width, repeated points are dropped, and
   next to a sharp corner the width is not judged (`notes` gives the number of points).
-- Variation model with few images or a large `k` (2 images at `k = 3`, 3 at `k = 5`, 10 at `k = 10`): the band was wider than the
-  whole brightness, and a hole through the part passed without a word. Both compare functions now warn, and also when the
-  band is more than 3 times `k` std (4 images or fewer at `k = 3`). New `widen=False`. `python -OO` could not import the module.
-- Photographs with real defects (VisA, 3 products, a sixth of the size, shifted into place, 60 defective and 40 good each),
-  before and now: pixels flagged on good parts with 3 / 10 / 30 good images 16 to 29 / 2.9 to 15 / 1.2 to 13 % and 0.3 to 2.3 /
-  0.7 to 9.0 / 0.7 to 11 %; defects covered to a fifth or more 77 to 98 / 58 to 87 / 57 to 86 % and 1 to 42 / 34 to 84 / 50 to 84 %.
-  **With 3 good images most real defects are now missed**; take 10, better 30.
-- Noise with heavy tails keeps more false pixels than `k` says (Laplace and t with 4 degrees of freedom: 1.5 % with 30 images,
+- `widen=True` with few images or a large `k` (2 images at `k = 3`, 3 at `k = 5`, 10 at `k = 10`) gives a band wider than the whole
+  brightness, and a hole through the part passes: both compare functions warn, and also when the band is more than 3 times
+  `k` std (4 images or fewer at `k = 3`). `python -OO` imports the module.
+- Photographs with real defects (VisA: pcb1, pcb4, cashew; a sixth of the size, shifted into place, 60 defective and 40 good
+  each, `k = 3`; lowest to highest of the three products, in %):
+
+  | good images | flagged on good parts, default / `widen=True` | defects covered to a fifth | defective parts missed (no blob of 20 px) |
+  |---|---|---|---|
+  | 3 | 16 to 29 / 0.3 to 2.3 | 77 to 98 / 1 to 42 | 0 / 0 to 79 |
+  | 10 | 2.9 to 15 / 0.7 to 9.0 | 58 to 87 / 34 to 84 | 0 / 0 to 16 |
+  | 30 | 1.2 to 13 / 0.7 to 11 | 57 to 86 / 50 to 84 | 0 to 7 / 0 to 16 |
+
+- With `widen=True`, noise with heavy tails keeps more false pixels than `k` says (Laplace and t with 4 degrees of freedom: 1.5 % with 30 images,
   where 0.27 % is meant).
 
 ### Colour from a spectrum

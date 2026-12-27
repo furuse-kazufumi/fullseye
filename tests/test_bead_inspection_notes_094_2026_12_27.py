@@ -31,7 +31,7 @@ def test_uneven_light_and_a_dark_bead_are_named():
     pytest.importorskip("scipy.ndimage")
     m = F.create_bead_inspection_model(DENSE, 6.0, 0.3)
     r = F.apply_bead_inspection_model(m, _render(6.0, gap=(120, 132), shade=0.3))
-    assert r["ok"] and any("ground near the path" in n for n in r["notes"])        # the gap reads as bead: said so
+    assert not r["ok"] and any("ground near the path" in n for n in r["notes"])
     r = F.apply_bead_inspection_model(m, _render(6.0, gap=(80, 92), bright=0.1, ground=0.9))
     assert not r["ok"] and any("100 % of the ground" in n for n in r["notes"])
     r = F.apply_bead_inspection_model(m, _render(6.0, gap=(80, 92), bright=0.1, ground=0.9), polarity="dark")

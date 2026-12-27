@@ -37,9 +37,9 @@ def test_a_bead_beside_the_path_is_an_offset_and_one_off_it_is_missing():
     assert {d["type"] for d in r["defects"]} == {"missing"} and r["num_defects"] == 161
 
 
-def test_a_gap_on_a_ground_lit_above_thresh_is_still_named_not_found():
+def test_a_gap_on_a_ground_lit_above_thresh_is_never_ok():
     m = F.create_bead_inspection_model(DENSE, 6.0, 0.3)
     r = F.apply_bead_inspection_model(m, _render(6.0, gap=(120, 132), shade=0.3))
-    assert r["ok"] and any("ground near the path" in n for n in r["notes"])
+    assert not r["ok"] and r["verdict"] in ("unsure", "defect")
     r = F.apply_bead_inspection_model(m, _render(6.0, gap=(120, 132), shade=0.3), thresh=0.5)
     assert not r["ok"]                                                     # a threshold above the lit ground finds it
