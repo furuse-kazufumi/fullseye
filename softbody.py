@@ -518,7 +518,8 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
     of the part that sticks is right within 1 to 10 %, the friction curve within 9 to 17 %, and the sideways movement is 22 to 28 % larger
     than the formula (Cattaneo-Mindlin).  That formula is for an endless body; the difference shrinks with the size of the contact
     (sideways stiffness 0.79, 0.88 and 0.93 of the formula at a/R = 0.10, 0.05 and 0.025; drawn on to a/R = 0: 0.97), so we suppose, but have not
-    proved, that the finite size is the main cause.  Some 3 % stay unexplained.
+    proved, that the finite size is the main cause.  Some 3 % stay unexplained, and the mesh is not the reason: shorter edges (a/5 instead of
+    a/3, at a/R = 0.05) give 0.86 instead of 0.88, further from the formula.
 
     A body much longer than thick (more than about 50 times) is slow and needs many load steps here.  For strings, cables and thin
     rods a rod model is the right tool, not a solid mesh.
