@@ -80,19 +80,20 @@ PARTS = {
     "impacts": {"coverage": 0.98, "ball_radius_um": 200.0, "depth_um": 3.0, "depth_sigma": 0.3, "bumps": False,
                 "roughen": 0.1},
     "spread": {"name": "patch", "count": 3, "radius_um": 150.0, "ragged": 0.4},
-    "weave": {"pitch_um": 400.0, "depth_um": 40.0, "angle_deg": 30.0, "flat": 0.3},
+    "weave": {"pitch_um": 400.0, "depth_um": 40.0, "angle_deg": 30.0, "flat": 0.3, "round_um": 0.0, "crush": 0.0},
     "weld_ripples": {"width_um": 1200.0, "height_um": 300.0, "ripple_pitch_um": 250.0, "ripple_um": 20.0,
-                     "angle_deg": 0.0, "offset_frac": 0.0, "tint": 1.0},
+                     "angle_deg": 0.0, "offset_frac": 0.0, "tint": 1.0, "irregular": 0.0},
     "pores": {"count_per_mm2": 2.0, "radius_um": 20.0, "radius_sigma": 0.5, "depth_frac": 0.8, "defect": False},
     "crack": {"length_um": 600.0, "width_um": 3.0, "depth_um": 15.0, "angle_deg": 60.0, "wander": 0.06,
               "branches": 2, "defect": True},
     "film": {"thickness_um": 20.0, "smooth_um": 30.0, "colour": (0.30, 0.38, 0.55), "roughness": 0.35,
-             "drips": 0, "hole": ""},
+             "drips": 0, "hole": "", "orange_peel_um": 0.0, "orange_peel_wavelength_um": 800.0, "grain_um": 0.0},
     "plateau": {"cut_frac": 0.4},
     # defects
     "scratch": {"length_um": 800.0, "width_um": 8.0, "depth_um": 1.0, "angle_deg": 20.0, "wander": 0.05},
     "dent": {"ball_radius_um": 1500.0, "depth_um": 15.0, "center_frac": (0.5, 0.5), "flatten": 0.5, "rim": 0.1},
-    "rust": {"count": 2, "radius_um": 200.0, "ragged": 0.5, "pit_depth_um": 3.0},
+    "rust": {"count": 2, "radius_um": 200.0, "ragged": 0.5, "pit_depth_um": 3.0, "grain_um": 3.0, "rim_um": 1.0,
+             "bleed_um": 40.0},
     "peel": {"count": 1, "radius_um": 250.0, "ragged": 0.4, "thickness_um": 20.0,
              "colour": (0.55, 0.12, 0.10)},
 }
@@ -128,10 +129,12 @@ RECIPES = {
     "weld": [{"part": "material", "name": "steel"}, {"part": "waviness", "sq_um": 0.4, "corr_um": 300.0},
              {"part": "grooves", "count_per_mm2": 60.0, "length_um": 600.0, "width_um": 5.0, "depth_um": 0.5,
               "angle_deg": 90.0, "spread_deg": 25.0},
-             {"part": "weld_ripples"}],
-    "knurl": [{"part": "material", "name": "brass"}, {"part": "weave", "pitch_um": 400.0, "depth_um": 40.0}],
+             {"part": "weld_ripples", "irregular": 1.0}],
+    "knurl": [{"part": "material", "name": "brass"},
+              {"part": "weave", "pitch_um": 400.0, "depth_um": 40.0, "flat": 0.1, "round_um": 15.0, "crush": 0.2}],
     "painted": [{"part": "material", "name": "steel"}, {"part": "waviness", "sq_um": 0.3, "corr_um": 200.0},
-                {"part": "film", "thickness_um": 30.0, "smooth_um": 40.0}],
+                {"part": "film", "thickness_um": 30.0, "smooth_um": 40.0, "orange_peel_um": 0.6,
+                 "orange_peel_wavelength_um": 800.0, "grain_um": 0.04}],
 }
 
 
@@ -385,6 +388,14 @@ def _periodic_dist(ctx, r0, c0):
 def _noise(ctx, rng, corr_px):
     n = _blur_fft(rng.normal(size=(ctx.H, ctx.W)), corr_px)
     return n / (n.std() + 1e-300)
+
+
+def _noise0(ctx, rng, corr_px):
+    """As _noise, with mean 0: for a correlation length near the grid's size the mean of _noise is large."""
+    n = _blur_fft(rng.normal(size=(ctx.H, ctx.W)), corr_px)
+    n = n - n.mean()
+    sd = n.std()
+    return n / sd if sd > 1e-9 else np.zeros_like(n)     # longer than the grid: no change within it
 
 
 # ---- parts ---------------------------------------------------------------------------------------------------------
@@ -742,6 +753,8 @@ def _p_weave(S, ctx, rng, p):
     depth = _num(p["depth_um"], "depth_um", op, 0)
     a = math.radians(_num(p["angle_deg"], "angle_deg", op))
     flat = _num(p["flat"], "flat", op, 0, 0.9)
+    rnd = _num(p["round_um"], "round_um", op, 0)
+    crush = _num(p["crush"], "crush", op, 0, 1)
     Y, X = np.meshgrid(ctx.y, ctx.x, indexing="ij")
     z = np.full((ctx.H, ctx.W), np.inf)
     for s in (1, -1):
@@ -750,6 +763,13 @@ def _p_weave(S, ctx, rng, p):
         pitch_s = pt
         ph = np.abs((u / pitch_s) % 1.0 - 0.5) * 2               # 0 at the groove centre line, 1 halfway between
         z = np.minimum(z, depth * np.minimum(ph / (1 - flat), 1.0))
+    if crush > 0:
+        # the tops pressed down unevenly as the wheel rolls: a level that wanders over a few pitches
+        lvl = depth * (1.0 - crush * np.clip(0.5 + 0.35 * _noise0(ctx, rng, 1.5 * pitch / ctx.um), 0.0, 1.0))
+        z = np.minimum(z, lvl)
+    if rnd > 0:
+        # a worn wheel: corners, edges and groove bottoms rounded over round_um
+        z = _smooth(ctx, z, rnd / ctx.um / 2.0)
     S["height"] += z - z.mean()
 
 
@@ -762,16 +782,36 @@ def _p_weld_ripples(S, ctx, rng, p):
     th = math.radians(_num(p["angle_deg"], "angle_deg", op))
     off = _num(p["offset_frac"], "offset_frac", op, -0.5, 0.5)
     tint = _num(p["tint"], "tint", op, 0, 1)
+    irr = _num(p["irregular"], "irregular", op, 0, 3)
     Y, X = np.meshgrid(ctx.y, ctx.x, indexing="ij")
     cy, cx = (0.5 + off) * ctx.H * ctx.um, 0.5 * ctx.W * ctx.um
     s = (X - cx) * math.cos(th) - (Y - cy) * math.sin(th)          # along the bead
     a = (X - cx) * math.sin(th) + (Y - cy) * math.cos(th)          # across
-    q = np.clip(1 - (2 * a / W_) ** 2, 0, None)
     jitter = _blur_fft(rng.normal(size=(1, 512)), 4.0)[0]
     jitter = 0.15 * pitch * jitter / (np.abs(jitter).max() + 1e-300)
-    sj = s + np.interp(s, np.linspace(s.min(), s.max(), 512), jitter)
+    grid = np.linspace(s.min(), s.max(), 512)
+    sj = s + np.interp(s, grid, jitter)
+    amp = 1.0
+    if irr > 0:
+        # a hand or a wandering torch: the bead wanders and swells, its toes are ragged, ripples come unevenly
+        def along(corr_um, scale):
+            n = _blur_fft(rng.normal(size=(1, 512)), max(corr_um / max(np.ptp(grid), 1e-9) * 512, 1.0))[0]
+            n = n - n.mean()
+            sd = n.std()
+            if sd < 1e-9:                     # a wander longer than the view: none within it
+                return np.zeros_like(s)
+            return np.interp(s, grid, scale * n / sd)
+        a = a - along(1.5 * W_, irr * 0.06 * W_)
+        width = W_ * (1.0 + along(1.0 * W_, irr * 0.07))
+        sj = sj + along(2.0 * pitch, irr * 0.25 * pitch)
+        amp = np.clip(1.0 + along(3.0 * pitch, irr * 0.3), 0.2, None)
+        toe = _noise0(ctx, rng, max(0.05 * W_ / ctx.um, 1.0)) * irr * 0.03 * W_
+        W_eff = np.maximum(width + toe, 0.2 * W_)
+    else:
+        W_eff = W_
+    q = np.clip(1 - (2 * a / W_eff) ** 2, 0, None)
     phase = (sj + 2.0 * a * a / W_) / pitch                        # crescents pointing along the bead
-    S["height"] += hb * np.sqrt(q) + ra * np.sqrt(q) * np.cos(2 * np.pi * phase)
+    S["height"] += hb * np.sqrt(q) + amp * ra * np.sqrt(q) * np.cos(2 * np.pi * phase)
     if tint > 0:
         band = np.exp(-((np.abs(a) - 0.75 * W_) / (0.35 * W_)) ** 2) * tint
         straw = np.array([0.75, 0.60, 0.30])
@@ -864,7 +904,21 @@ def _p_film(S, ctx, rng, p):
             raise ValueError("%s: hole %r is not a mask made by an earlier spread (have: %s)"
                              % (op, hole, ", ".join(sorted(S["masks"])) or "none"))
         soft = 1.0 - _soft_edge(S["margins"][hole])
+    op_um = _num(p["orange_peel_um"], "orange_peel_um", op, 0)
+    op_wl = _num(p["orange_peel_wavelength_um"], "orange_peel_wavelength_um", op, 0, lo_open=True)
+    gr_um = _num(p["grain_um"], "grain_um", op, 0)
+    tex = 0.0
+    if op_um > 0:
+        # orange peel: the spray drops levelled only part way, a bumpy skin about op_wl between bumps
+        tex = tex + op_um * _noise0(ctx, rng, max(op_wl / ctx.um / 4.0, 1.0))
+    if gr_um > 0:
+        # pigment and filler grains just under the skin
+        tex = tex + gr_um * _noise0(ctx, rng, max(1.5 / ctx.um, 0.6))
+    coat = coat + tex
     S["height"] = under + (coat - under) * soft
+    if gr_um > 0:
+        # the grains show a little in the colour too (a few % in brightness)
+        col = col[None, None, :] * (1.0 + 0.04 * np.clip(tex / (gr_um + op_um), -3, 3))[..., None]
     S["reflectance"] = S["reflectance"] * (1 - soft[..., None]) + col * soft[..., None]
     S["metal"] = S["metal"] & (soft < 0.5)
     S["roughness"] = S["roughness"] * (1 - soft) + rough * soft
@@ -937,9 +991,12 @@ def _p_rust(S, ctx, rng, p):
     m, margin = _spread_mask(ctx, rng, _count(p["count"], "count", op), rad, _num(p["ragged"], "ragged", op, 0, 2))
     pit = _num(p["pit_depth_um"], "pit_depth_um", op, 0)
     _on_image(m, op, "give a larger radius_um or count, or another seed")
+    gr = _num(p["grain_um"], "grain_um", op, 0, lo_open=True)
+    rim = _num(p["rim_um"], "rim_um", op, 0)
+    bleed = _num(p["bleed_um"], "bleed_um", op, 0)
     before = S["height"].copy()
     soft = _soft_edge(margin, 2.0)
-    rough = _noise(ctx, rng, 1.5)
+    rough = _noise(ctx, rng, max(0.5 * gr / ctx.um, 0.5))
     S["height"] += soft * pit * (0.5 * rough - 0.5)
     # from orange where the patch is young (its edge, high grains) to dark brown where it is old
     from scipy import ndimage
@@ -948,7 +1005,18 @@ def _p_rust(S, ctx, rng, p):
     old = np.minimum(ndimage.distance_transform_edt(around)[pr:-pr, pc:-pc] * ctx.um / rad, 1.0)
     shade = np.clip(0.25 + 0.6 * old + 0.16 * _noise(ctx, rng, 6.0) - 0.05 * rough, 0.0, 1.0)[..., None]
     col = np.array([0.52, 0.22, 0.06]) * (1 - shade) + np.array([0.13, 0.05, 0.03]) * shade
-    S["reflectance"] = S["reflectance"] * (1 - soft[..., None]) + col * soft[..., None]
+    if rim > 0:
+        # the oxide swells where it grows into the metal: a raised, broken rim along the edge
+        w = max(0.06 * rad, 2.0 * ctx.um) / ctx.um
+        S["height"] += rim * np.exp(-(margin / w) ** 2) * np.clip(0.7 + 0.5 * _noise0(ctx, rng, w), 0, None)
+    stain = soft
+    if bleed > 0:
+        # brown run-off and stain around the patch, fading over bleed_um; colour only, not part of the defect
+        b = bleed / ctx.um
+        halo = np.where(m, 1.0, np.exp(np.minimum(margin, 0.0) / b) * np.clip(0.6 + 0.4 * _noise0(ctx, rng, b / 3),
+                                                                              0.0, 1.0))
+        stain = np.maximum(soft, 0.6 * halo)
+    S["reflectance"] = S["reflectance"] * (1 - stain[..., None]) + col * stain[..., None]
     S["metal"] = S["metal"] & (soft < 0.5)
     S["roughness"] = S["roughness"] * (1 - soft) + MATERIALS["rust"]["roughness"] * soft
     lng, wid, pieces = _patch_size(ctx, m)

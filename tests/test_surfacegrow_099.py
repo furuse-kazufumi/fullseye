@@ -91,3 +91,41 @@ def _bead_width_cv(h):
         on = np.nonzero(col > 0.15 * col.max())[0]
         w.append(on.max() - on.min())
     return float(np.std(w) / np.mean(w))
+
+
+def test_the_weld_bead_wanders_unless_asked_not_to():
+    straight = G.grow_surface([{"part": "weld_ripples"}], (480, 480), 4.0, seed=2)["height_um"]
+    hand = G.grow_surface([{"part": "weld_ripples", "irregular": 1.0}], (480, 480), 4.0, seed=2)["height_um"]
+    assert _bead_width_cv(straight) < 0.01 < 0.05 < _bead_width_cv(hand)
+
+
+def test_knurl_tops_are_rounded_and_pressed_unevenly():
+    sharp = G.grow_surface([{"part": "weave", "flat": 0.1}], (200, 200), 4.0, seed=2)["height_um"]
+    worn = G.grow_surface([{"part": "weave", "flat": 0.1, "round_um": 30.0, "crush": 0.2}], (200, 200), 4.0,
+                          seed=2)["height_um"]
+    curv = lambda h: np.percentile(np.abs(np.diff(h, 2, axis=0)), 99)
+    assert curv(worn) < 0.5 * curv(sharp)              # no sharp corners
+    def tops(h):
+        p = np.pad(h, 3, mode="edge")
+        mx = np.max(np.stack([p[i:i + h.shape[0], j:j + h.shape[1]] for i in range(7) for j in range(7)]), axis=0)
+        return h[(h == mx) & (h > np.median(h))]
+    assert np.std(tops(worn)) > 2 * np.std(tops(sharp)) + 0.5   # pressed down by different amounts
+
+
+def test_paint_has_orange_peel_and_grain():
+    plain = G.grow_surface([{"part": "film"}], (256, 256), 2.0, seed=2)
+    peel = G.grow_surface([{"part": "film", "orange_peel_um": 0.6, "grain_um": 0.04}], (256, 256), 2.0, seed=2)
+    assert peel["height_um"].std() > plain["height_um"].std() + 0.3
+    assert peel["reflectance"][..., 1].std() > 10 * plain["reflectance"][..., 1].std() + 1e-4
+
+
+def test_rust_rim_and_stain_leave_the_truth_alone():
+    s = G.grow_surface(["turning", {"part": "rust", "count": 1}], (256, 256), 2.0, seed=3)
+    base = G.grow_surface(["turning", {"part": "rust", "count": 1, "rim_um": 0.0, "bleed_um": 0.0}], (256, 256),
+                          2.0, seed=3)
+    m = s["defects"][-1]["mask"]
+    assert np.array_equal(m, base["defects"][-1]["mask"])
+    out = ~m
+    assert np.mean(np.any(s["reflectance"] != base["reflectance"], axis=2)[out]) > 0.02   # stain outside
+    dh = s["height_um"] - base["height_um"]
+    assert dh[m].max() > 0.5                                                             # a raised rim
