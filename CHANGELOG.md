@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.3.8 — 2027-01-03
 
+In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.
+
 ### New: soft bodies (rubber, foam, silicone)
 
 Five functions in the 3-D ledger, category `soft_body`. Lengths in mm, forces in N, pressures in MPa. They need scipy. The names are provisional.
@@ -164,6 +166,19 @@ the same direction one full turn apart is offered when that one rests.
 
 ### Defaults that changed since 1.3.7
 
+Whoever uses one of these gets another answer from the same call. Details are below the table or in the section of the function.
+
+| function | what is different now |
+|---|---|
+| `apply_bead_inspection_model` | gaps and a bead beside the path are defects; `ok` is False when it cannot tell (`verdict` `"unsure"`), also where the bead cannot be read |
+| `create_variation_model`, `varmodel_fit` | equal samples have spread 0; `varmodel_fit(spread="std")` refuses them |
+| `compare_variation_model`, `compare_ext_variation_model` | the masks are the same; the warning "no defect can be flagged" comes only where it is true |
+| `varmodel_score(align="translate")` | the whole overlap is scored; a ValueError when nothing can be |
+| `apply_texture_inspection_model` | a pixel that cannot be read is a defect, not clean |
+| `sk_sauvola` | `b` above 0.5 widens the window |
+| `spc_capability` | equal readings are refused, or give a Ppk of None |
+| `optimize_pose_graph`, `pose_graph_residuals`, `mean_edge_error`, `fit_cone`, `camera_calibration_lm`, `stereo_calibration_lm` | only with the compiled core: the last digits |
+
 - `sk_sauvola`: `b` was unused; above 0.5 it now widens the window of `a` by `1 + 12 (b - 0.5)`, odd, up to 105 px. **Whoever
   passed `b` above 0.5 gets another answer**, and on a picture whose shorter side is below the window a ValueError with the
   sizes (`a = 1, b = 1` needs 105 px). At or below 0.5, the default included, the answer is the same to the last bit. A
@@ -184,8 +199,7 @@ the same direction one full turn apart is offered when that one rests.
   it was 0: a dead patch of the sensor over a defect of 48 pixels answered "no difference" without a word.
   `create_variation_model` also warns when a good photo has such pixels. Without NaN the answers are the same to the last bit.
 - `apply_bead_inspection_model` with `width_tol`: **where the bead runs into the border of the image or into unreadable pixels, the
-  width is not measurable and the point is `unsure`**; before, the part in view was taken for the whole, and a 12 px bead cut
-  to 6 px passed as a 6 px bead. When the part in view is too wide already it is still `wide`. Good beads without ground in
+  width is not measurable and the point is `unsure`**. When the part in view is too wide already it is still `wide`. Good beads without ground in
   view on both sides are now `unsure` too. Unreadable pixels (NaN, infinite) where the bead has to be are `unsure`, with or
   without `width_tol`; they were `missing`. The new key `num_unmeasured` counts the points that were not decided or whose
   width was not measured.
@@ -204,11 +218,6 @@ the same direction one full turn apart is offered when that one rests.
 - `apply_texture_inspection_model`: a pixel that is NaN or infinite, or has one in its window, is True in `defects` and NaN in
   `anomaly_map`; `num_unseen` and a RuntimeWarning give the number. Before, one such pixel turned the map to NaN far around it and
   all of that came back clean. `create_texture_inspection_model` refuses a reference image with such pixels.
-- `do_ocv_simple` compares two more things. `apart`: **a little ink in another place, such as the dot of a dotted 0, the foot of
-  a 1 or the bar of a G, now makes the character `unsure` or `defect`**; an O passed for a dotted 0. `outside`: ink too far from
-  the character to be compared with it is `unsure`; it was ignored. Look-alike characters in 12 fonts, 70 px high: 14 of 736
-  wrong ones are `ok`, before 29 (1.9 and 3.9 %; 95 % upper limits 3.0 and 5.3 %); right ones `ok` 1,277 of 1,328, before 1,280.
-  The 14 are pairs that the font draws nearly alike (I and l in Arial and Calibri, 0 and O in Georgia, l and 1 in Times).
 
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 
@@ -310,6 +319,11 @@ the same direction one full turn apart is offered when that one rests.
 - Share answered ok, 14 drawn characters about 70 px high, 1 / 5 training images: good prints 99 / 100 %; another character, a
   missing square of 20 % of the height, strokes 2 px thinner or 3 px thicker, contrast 0.6 and below, no ink 0 %. **Not reliably
   seen**: a missing square of 10 % (40 / 66 %), strokes 1 px thinner (60 / 59 %) or 2 px thicker (6 / 20 %), blur of 1 px (31 / 97 %).
+- `do_ocv_simple` also compares two things for ink in the wrong place. `apart`: **a little ink in another place, such as the dot of a dotted 0, the foot of
+  a 1 or the bar of a G, makes the character `unsure` or `defect`**. `outside`: ink too far from
+  the character to be compared with it is `unsure`. Look-alike characters in 12 fonts, 70 px high: 14 of 736
+  wrong ones are `ok` (1.9 %; 95 % upper limit 3.0 %); right ones `ok` 1,277 of 1,328.
+  The 14 are pairs that the font draws nearly alike (I and l in Arial and Calibri, 0 and O in Georgia, l and 1 in Times).
 - On photographs of real prints: good label digits are ok, other digits are not; good dot-matrix characters come out unsure as
   often as ok, and a worn digit with thin white streaks and a partly faded one passed as ok.
 - `apply_bead_inspection_model` on two photographs of sound welds answers `defect`: the welds are hardly brighter than the metal.
@@ -416,43 +430,14 @@ the same direction one full turn apart is offered when that one rests.
     the parts on the imaging in 5 of 1960 runs. With one golden part far from the threshold a change of the parts is
     `unknown`. The reject rate estimated for a moved imaging stands beside the counted one, and a contradiction is
     said (`estimate_agrees`).
-  - A log cut off at its end is a valid chain: keep the last hash elsewhere and pass `last_hash`.
-  - Alarms more than 1000 parts apart are told as separate changes, the latest one: a drift so small that it alarms only
-    now and then is dated late (0.5 sigma at autocorrelation 0.5: median 1000 parts late).
-  - `previous=` goes on from the last call, also from its `carry` and `audit` kept as JSON: lots of any size give the
-    same answer as one long series (state, since when, cause, counted rejects). Another threshold or version is refused.
-  - A constant stream beside the score is named and not watched; the score is.
-- New module `inspectdrift` (numpy only). Not yet in the op ledger. `drift_baseline` learns a period accepted as good
-  (the score, and streams such as brightness or focus); `drift_monitor` says `stable` / `drifting` / `stop` per part,
-  since when, in which stream, what the threshold now does, the cause where it can be told, and an audit line;
-  `drift_audit_check` checks a log of such lines.
-  - The false alarms are asked for as an interval: `false_alarm_every=100000` parts by default, shared among all that
-    is watched (level and spread of each stream, the reject rate, a frozen signal). Scores need not be normal: they
-    are followed as normal scores of their ranks, with limits simulated from the baseline itself.
-  - Measured on lines that did not change (baseline 500 and 2000, 60 runs of 20 000 parts each): 55 in 13.9 million parts for
-    independent scores (normal, heavy-tailed, skewed, 40 % and 70 % exactly 0, 2 % defects); autocorrelation 0.5:
-    11 in 2.3 million parts; 0.8: 15 in 2.3 million parts; 0.95: 56 in 1.7 million parts (the baseline's `notes` say it is less sure).
-  - A day's swing or shift change that the baseline does not contain whole stops the line; learn whole cycles.
-  - Steps at autocorrelation 0 are stopped after a median of 364 (0.5 sigma), 29 (1 sigma) and 7 parts (2 sigma), at
-    0.5 after 229 (1 sigma) and 17 (2 sigma). A drift of 0.1 sigma per 1000 parts takes about 4200 parts, with
-    `lam=0.02` about 2400. The start is right for a step and late for a slow drift.
-  - Scores of independent sign whose size comes in calm and restless stretches: 225 stops in 2.4 million unchanged
-    parts at one asked in 10 000 (240 allowed; 17 226 before this was simulated). `lam` near 1 leaves the EWMA without
-    memory: it cannot stop at a rare interval then, and `notes` says so.
-  - The cause is `imaging` or `parts` only with golden shots that carry the score, are precise enough and, for `parts`,
-    reach near the threshold: shoot a usual part and one near the threshold (`golden={"score": 2-D, one row per part}`).
-    Otherwise `unknown`. In simulated changes of one known cause, the imaging was blamed on the parts in 0 of 1920 and
-    the parts on the imaging in 5 of 1960 runs. With one golden part far from the threshold a change of the parts is
-    `unknown`. The reject rate estimated for a moved imaging stands beside the counted one, and a contradiction is
-    said (`estimate_agrees`).
-  - A log cut off at its end is a valid chain: keep the last hash elsewhere and pass `last_hash`.
-  - Alarms more than 1000 parts apart are told as separate changes, the latest one: a drift so small that it alarms only
-    now and then is dated late (0.5 sigma at autocorrelation 0.5: median 1000 parts late).
-  - `previous=` goes on from the last call, also from its `carry` and `audit` kept as JSON: lots of any size give the
-    same answer as one long series (state, since when, cause, counted rejects). Another threshold or version is refused.
-  - A constant stream beside the score is named and not watched; the score is.
   - One of several golden parts whose shots never varied is named and left out; the shifts of the others are told, and `parts` has
-    None at its place. Before, it took the shift and the cause of all of them away.
+    None at its place.
+  - A log cut off at its end is a valid chain: keep the last hash elsewhere and pass `last_hash`.
+  - Alarms more than 1000 parts apart are told as separate changes, the latest one: a drift so small that it alarms only
+    now and then is dated late (0.5 sigma at autocorrelation 0.5: median 1000 parts late).
+  - `previous=` goes on from the last call, also from its `carry` and `audit` kept as JSON: lots of any size give the
+    same answer as one long series (state, since when, cause, counted rejects). Another threshold or version is refused.
+  - A constant stream beside the score is named and not watched; the score is.
 
 ### Line defects found and measured in the image (new module `linedefects`)
 
@@ -484,7 +469,7 @@ the same direction one full turn apart is offered when that one rests.
 ### `scratch_regions`: the edge of a part is no scratch
 
 - A region where the raw image returns to the ground on one side only (a step between two gray levels) is left out of
-  `regions` and `labels`, and `notes` counts them. **Whoever used it to find steps gets none now.**
+  `regions` and `labels`, and `notes` counts them. It does not find steps.
 
 ### `scratch_regions`: counting and line score faster, results unchanged
 
@@ -570,7 +555,7 @@ Three functions in the 3-D ledger, category `part_stress`. Lengths in mm, forces
 | the plate with a hole as a solid | 5.8 % with a warning; 2.5 % with a finer mesh at the hole |
 | loads on random strips of the end of a bar (width 0.02 mm to the whole thickness): force and stress, 225 plates | force at most 0.4 % off, stress at mid-length at most 1.9 %; 95 strips that bend the plate were all refused as a plate |
 | the same on solids: force and moment, 148 meshes | at most 0.3 % off; one strip of 0.02 mm, given as a function, was not found and refused |
-| simulated pairs of photographs with a right calculation (turned up to 5 degrees, shifted, other light, other patterns) | none of 126 reported as different (true rate below about 2.4 %) |
+| simulated pairs of photographs with a right calculation (turned up to 5 degrees, shifted, other light, other patterns) | none of 240 reported as different (true rate below 1.3 %) |
 | the same plate held at half of one end only | reported, 2 to 3 times the limit |
 | the same plate with a thickness or Young's modulus that is 5 % / 10 % wrong (one pair) | 5 % not reported as a difference, but as 1.050 times the calculated strain / reported |
 
@@ -585,10 +570,6 @@ size of the stress is not checked, and the result says so. Compared with simulat
   disagree at the place that is read, the reaction forces and the outer size. A load acts on exactly the chosen part of the surface, also when that is a strip of 0.1 mm or ends in the middle of
   an element; when the loads of a plate cover only a part of the thickness, a warning says that the stress close to them is higher than the mean that a plate gives. At a sharp inner corner or a clamped end the largest stress has no limit: the value is `None`, with the reason.
   One support may select several separate places: each of them holds, also one that lies between the nodes of the mesh beside a held node.
-- `cad_compare_photo`: moves the photograph without load by the calculated displacement, measures it like the real photograph under load, and says whether a difference can be
-  seen. The limit comes from the noise and is fixed before the difference is looked at. It measures with `dic_displacement`: a turn and a shift of the part
-  are taken out first and the light is matched. The limit holds for squares of about 100 pixels that overlap by half. The result says how much of the part was not compared, because
-  the calculation does not reach it or because it could not be measured, and what no photograph can show. It also reads the result of another program (CSV with x, y, ux, uy).
 
 ### Rust inside Python functions
 
@@ -652,7 +633,7 @@ The same for functions of codes, contours, blobs, meshes and pictures (medians o
 `load` and `to_float01` turn whole numbers into 0..1 with one NumPy call and one array fewer, bit by bit as before. This is NumPy; the
 compiled core has no part in it.
 
-### Defaults that changed: fits
+### Fits with the compiled core: the last digits
 
 `optimize_pose_graph`, `pose_graph_residuals`, `mean_edge_error`, `fit_cone`, `camera_calibration_lm` and `stereo_calibration_lm` use the
 compiled core when it is there. A solver stops where the error no longer falls, so the last digits of the answer move, about as much as when the points or edges are given in another order. The rule is now: at most 1/1024 of the spread that the noise

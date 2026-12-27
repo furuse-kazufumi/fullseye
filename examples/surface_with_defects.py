@@ -34,7 +34,8 @@ def main():
     print("明るさのばらつき: 光が筋を横切る %.2f、筋に沿う %.2f" % (across.std() / across.mean(), along.std() / along.mean()))
     assert [d["kind"] for d in s["defects"]] == ["scratch", "dent"]
 
-    # 3. 自分の種類: 部品と数の並び。使える部品と引数は surface_parts() にある
+    # 3. 自分の種類: 部品と数の並び。使える部品と引数は surface_parts()、出来合いの種類は surface_recipes() にある
+    print("名前の付いた種類:", ", ".join(sorted(L.surface_recipes())))
     print("部品:", ", ".join(sorted(L.surface_parts())))
     mine = [{"part": "material", "name": "brass"},
             {"part": "grooves", "count_per_mm2": 200, "length_um": 900, "angle_deg": 45, "spread_deg": 2},
