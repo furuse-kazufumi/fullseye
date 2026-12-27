@@ -42,7 +42,7 @@ The same for functions of codes, contours, blobs, meshes and pictures (medians o
 | `opening_seg` | 1.03 to 1.22 | 0.56 to 0.62 | 0.55 to 0.58 |
 | `dither_floyd_steinberg` | 0.09 to 0.11 | 0.01 to 0.02 | 0.01 |
 | `sg_kmeans_intensity` | 0.21 to 0.22 | 0.15 to 0.17 | 0.12 to 0.20 |
-| `phase_unwrap` | 0.05 | 0.05 | 0.12 |
+| `phase_unwrap` | 0.05 | 0.05 to 0.10 (up to 256x256) | 0.12 to 0.32 (up to 1024x1024) |
 | `tf_radon_sinogram` | 0.44 | 0.29 | 0.38 to 0.39 |
 | `signal_to_img` | 0.71 to 0.76 | 0.34 to 0.36 | 0.03 to 0.04 |
 | `draw_polyline` | Python (5 points) | 0.04 to 0.05 (200) | 0.07 (3000) |
@@ -52,10 +52,10 @@ The same for functions of codes, contours, blobs, meshes and pictures (medians o
 | `r2_inner_rectangle1` | 0.56 to 0.58 | 0.15 to 0.16 | 0.14 to 0.15 |
 | `f2_shock` | 0.30 to 0.37 | 0.36 to 0.37 | 0.26 to 0.28 |
 
-- `optimize_pose_graph`: 0.02 to 0.12. `fit_cone`: 0.47 to 0.93.
-- `gray_histo`, `gray_histo_range`, `camera_calibration_lm` and `stereo_calibration_lm` use the core too; their times are not measured
-  independently yet. The counts and borders of the histograms are the same.
-- Without the core too: whole numbers of a file become 0..1 with one array fewer, bit by bit as before.
+- `optimize_pose_graph`: 0.02 to 0.12. `fit_cone`: 0.42 to 0.93. `iv_gradient_inpaint`: 0.01 to 0.51, least for large pictures.
+- `camera_calibration_lm` and `stereo_calibration_lm`: 0.19 to 0.41 for 3 to 8 views, 0.55 to 0.84 for 24 to 32 views. Boards nearly flat
+  to the picture take longer than before, 1.04 to 1.21.
+- `gray_histo` and `gray_histo_range`: 0.16 to 0.87, with the same counts and borders.
 - `render_symbol`: 0.14 to 0.22 for large symbols, and the peak of memory falls from 115 to 184 MB to 4 to 7 MB; the same picture bit by bit.
 - `xg_gen_polygons` is not faster for dense points with whole-number
   coordinates, and `opening_seg` is not faster for very small pictures.
@@ -63,6 +63,11 @@ The same for functions of codes, contours, blobs, meshes and pictures (medians o
 - `estimate_normals` is not faster for points on a grid or repeated points (1.01 to 1.02).
 - `apply_metrology_model`: the edge points differ by 9e-15 pixels at most. Where they lie badly for the fit (a small picture, a shape
   near its border), the fit makes more of that: up to 1e-8 of the value in `params`.
+
+### Reading pictures
+
+`load` and `to_float01` turn whole numbers into 0..1 with one NumPy call and one array fewer, bit by bit as before. This is NumPy; the
+compiled core has no part in it.
 
 ### Defaults that changed: fits
 
@@ -81,8 +86,8 @@ before. Examples:
 | cone seen over 0.6 rad, a coordinate of the tip | 0.983873 | 0.983878 | 0.16 |
 
 Calibration: `iterations` can differ too (29 before, 24 now in the second row). Views that hardly determine the camera (nearly flat to
-the picture) are fitted again in Python from the start, so the same problems are refused as before, with the same digits, but a little
-slower.
+the picture) are fitted again in Python from the start, so the same problems are refused as before, with the same digits, but take
+1.04 to 1.21 times as long.
 
 `fit_torus` keeps Python: the core saves about a quarter of the time only, and where the points allow two answers it can end in the other
 one (4 of 48 hard problems). `FULLSEYE_KERNELS_BACKEND=native` uses the core.

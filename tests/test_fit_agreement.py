@@ -61,6 +61,42 @@ def test_one_fit_that_ended_elsewhere_does_not_widen_the_spread():
             spread_of_runs(wrong)
 
 
+@pytest.mark.parametrize("change", [
+    {"cost_other": -1.0}, {"cost_other": -np.inf}, {"cost_reference": -1.0, "cost_other": -1.0}, {"cost_reference": 1.7976931348623157e308,
+     "cost_other": np.inf}, {"cost_floor": np.nan}, {"cost_floor": -1.0}, {"size": [np.inf, 1.0], "other": [1e40, 1.0]},
+    {"size": 1e6, "other": [0.4001, 1.0], "spread": [0.0, 0.0]}, {"size": np.nan}, {"size": -1.0}, {"spread": [-0.2, 0.14]},
+    {"spread": [0.01, np.inf]}, {"spread": [1e300, 0.1], "other": [9.0, 1.0]}, {"spread": [np.nan, 0.1]}, {"other": [np.nan, 1.0]},
+    {"other": [0.4, np.inf]}, {"other": [0.4 + 0.01j, 1.0]}, {"other": ["0.4", "1.0"]},
+    {"reference": [2 ** 53, 1], "other": [2 ** 53 + 1, 1], "spread": [0.0, 0.0]}, {"reference": [3, 1], "other": [3.0 + 1e-12, 1.0]},
+])
+def test_input_that_cannot_be_right_is_never_the_same(change):
+    case = {"reference": [0.4, 1.0], "other": [0.4, 1.0], "spread": [0.2, 0.14], "size": 1.0, **COSTS}
+    assert compare_fits(**case)["same"]
+    try:
+        verdict = compare_fits(**{**case, **change})
+    except ValueError:
+        return
+    assert verdict["same"] is False
+
+
+@pytest.mark.parametrize("parts", [(10, 10), (7, 13), (4, 16), (7, 7, 6), (5, 5, 5, 5)])
+def test_fits_that_end_in_several_places_have_no_spread(parts):
+    rng = np.random.default_rng(6)
+    runs = np.concatenate([4096.0 * k + rng.normal(1, 0.01, n) for k, n in enumerate(parts)])
+    spread = spread_of_runs(np.c_[runs, rng.normal(0, 1, len(runs))])
+    assert np.isnan(spread[0]) and np.isfinite(spread[1])
+    assert not compare_fits([1.0], [1.5], spread[:1], size=1, **COSTS)["same"]
+    assert np.isnan(spread_of_runs([[1.0], [1.1], [np.inf], [1.2]])[0])
+
+
+def test_fits_that_end_in_one_place_keep_their_spread():
+    rng = np.random.default_rng(7)
+    for count in (12, 15, 20):
+        assert np.isnan(spread_of_runs(rng.normal(3, 0.1, (count, 20000)))).mean() < 1e-4
+        assert np.isnan(spread_of_runs(rng.standard_t(3, (count, 20000)))).mean() < 1e-4
+    assert spread_of_runs(np.ones((12, 1)))[0] == 0.0
+
+
 def test_the_spread_from_the_jacobian_is_that_of_many_runs():
     rng = np.random.default_rng(0)
     x = np.linspace(0, 1, 50)
