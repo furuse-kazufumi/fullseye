@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 import dropshape
+import liquidvessel
 import scalartransport
 import shallowwater
 
@@ -79,3 +80,84 @@ def test_a_sink_that_takes_exactly_what_there_is_is_still_answered():
         t = float(rng.uniform(0.5, 9.0))
         r = scalartransport.scalar_transport_2d(c, (0, 0), 0.0, 0.1, t, -c / t, n_frames=3, dt_s=t / 37)
         assert np.abs(r["frames"][-1]).max() < 1e-12 * c.max()
+
+
+# ---- liquidvessel: draining a vessel whose cross-section bends or steps ---------------------------------------------
+def _drain_truth(hh, aa, h0, c, h):
+    """Time for the level to fall from h0 to h and the volume out, by antiderivatives over the rows of the table (exact)."""
+    t = v = 0.0
+    for h1, h2, a1, a2 in zip(hh[:-1], hh[1:], aa[:-1], aa[1:]):
+        lo, hi = max(h1, h), min(h2, h0)
+        if hi > lo:
+            m = (a2 - a1) / (h2 - h1)
+            k = a1 - m * h1                                         # A = k + m h;  dt = A / (c sqrt(h)) dh
+            t += (2 * k * (math.sqrt(hi) - math.sqrt(lo)) + 2 * m / 3 * (hi ** 1.5 - lo ** 1.5)) / c
+            v += k * (hi - lo) + m / 2 * (hi * hi - lo * lo)
+    return t, v
+
+
+@pytest.mark.parametrize("as_function", [False, True])
+def test_a_shoulder_in_the_table_drains_on_time_and_the_level_never_rises(as_function):
+    rng = np.random.default_rng(11)
+    for _ in range(12):
+        n = int(rng.integers(2, 8))
+        hh = np.concatenate([[0.0], np.cumsum(10.0 ** rng.uniform(-3, -0.5, n))])
+        aa = 10.0 ** rng.uniform(-2.5, 0, n + 1)
+        h0 = hh[-1]
+        c = 0.61 * 1e-4 * math.sqrt(2 * 9.80665)
+        levels = np.sort(rng.uniform(0, h0, 20))[::-1]
+        ts, vs = np.transpose([_drain_truth(hh, aa, h0, c, h) for h in levels])
+        area = (lambda h, x=hh, y=aa: np.interp(h, x, y)) if as_function else (hh, aa)
+        r = liquidvessel.tank_drain(ts, h0, 1e-4, area)
+        assert r["drain_time_s"] == pytest.approx(_drain_truth(hh, aa, h0, c, 0.0)[0], rel=1e-8 if as_function else 1e-12)
+        assert np.abs(r["height_m"] - levels).max() < (1e-8 if as_function else 1e-12) * h0
+        assert np.allclose(r["volume_out_m3"], vs, rtol=1e-8, atol=1e-8 * vs.max())
+        many = liquidvessel.tank_drain(np.linspace(0, 1.1 * ts[-1], 3000), h0, 1e-4, area)
+        assert abs(many["height_m"][0] - h0) < 1e-15 and np.all(np.diff(many["height_m"]) <= 0) and np.all(np.diff(many["volume_out_m3"]) >= 0)
+
+
+def test_a_stepped_vessel_given_as_a_function():
+    f = lambda h: np.where(h > 0.137, 0.2, 0.01)                    # a wide tank on a narrow pipe
+    c = 0.61 * 1e-4 * math.sqrt(2 * 9.80665)
+    t_wide = 2 * 0.2 * (math.sqrt(0.3) - math.sqrt(0.137)) / c
+    t_all = t_wide + 2 * 0.01 * math.sqrt(0.137) / c
+    r = liquidvessel.tank_drain([t_wide], 0.3, 1e-4, f)
+    assert r["drain_time_s"] == pytest.approx(t_all, rel=1e-10) and r["height_m"][0] == pytest.approx(0.137, rel=1e-9)
+    assert r["volume_out_m3"][0] == pytest.approx(0.2 * (0.3 - 0.137), rel=1e-9)
+
+
+@pytest.mark.parametrize("step", [0.2, 0.01])
+def test_the_first_pour_is_the_moment_the_surface_meets_the_lip(step):
+    onset = math.degrees(math.atan((0.09 - 0.07) / 0.15)) / 5.0
+    for t in ([onset + 0.015], [0.0, 1.0, 8.0]):
+        r = liquidvessel.pour_from_tilt(t, 0.30, 0.12, 0.09, 0.07, 5.0, max_step_s=step)
+        assert r["first_pour_s"] == pytest.approx(onset, abs=1e-9)
+
+
+# ---- liquidvessel: the period of a damped slosh ---------------------------------------------------------------------
+def _slosh(n, dt, period, zeta, phase):
+    w = 2 * math.pi / period / math.sqrt(1 - zeta ** 2)
+    t = np.arange(n) * dt
+    return 0.2 + 3e-3 * np.exp(-zeta * w * t) * np.cos(2 * math.pi / period * t + phase)
+
+
+@pytest.mark.parametrize("zeta", [0.02, 0.4, 0.6])
+def test_the_period_scatters_as_much_as_it_says(zeta):
+    rng = np.random.default_rng(3)
+    clean = _slosh(180, 0.025, 1.0, zeta, 5.76)
+    got = [liquidvessel.slosh_period_fit(clean + rng.normal(0, 2e-5, clean.size), 0.025) for _ in range(150)]
+    pulls = [(g["period_s"] - 1.0) / g["period_std_s"] for g in got]
+    assert 0.85 < np.std(pulls) < 1.15 and abs(np.mean(pulls)) < 0.3
+
+
+@pytest.mark.parametrize("zeta", [0.0, 0.1, 0.4, 0.6])
+def test_a_clean_damped_record_of_more_than_one_period_is_read(zeta):
+    for k in range(12):
+        f = liquidvessel.slosh_period_fit(_slosh(180, 0.025, 1.0, zeta, k * math.pi / 6), 0.025)
+        assert f["period_s"] == pytest.approx(1.0, rel=1e-6) and f["damping_ratio"] == pytest.approx(zeta, abs=1e-6)
+
+
+def test_less_than_one_period_is_still_refused():
+    for k in range(12):
+        with pytest.raises(ValueError, match="less than one period"):
+            liquidvessel.slosh_period_fit(_slosh(180, 0.025, 6.0, 0.05, k * math.pi / 6), 0.025)

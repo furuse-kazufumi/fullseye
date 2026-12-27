@@ -178,7 +178,8 @@ the same direction one full turn apart is offered when that one rests.
   a warning when it is off: a pattern of 1 to 2 px reads up to 43 % too small with optical flow (Lucas-Kanade). The method
   `"hs"` gives the same answer for pictures of 0..1 and 0..255 (within `bos_measure`). 30 K over room air, 0.12 px largest shift: the dip of -0.1118 kg/m^3 is measured back within
   2 % with optical flow and within 15 % with PIV (16 px windows smooth it).
-- `tank_drain`, `pour_from_tilt`, `slosh_modes`, `slosh_period_fit`: against scipy, the level to 3e-10 m, the poured volume to
+- `tank_drain`, `pour_from_tilt`, `slosh_modes`, `slosh_period_fit`: a vessel given as a table drains exactly (300 random ones: times and levels
+  within 1e-11), one given as a function to about 1e-9; the poured volume to
   4e-9, the zeros of J_m' to 1e-10 up to the 100th.
 
 ### Smoke, gas and mist in a flow (`scalartransport`)
