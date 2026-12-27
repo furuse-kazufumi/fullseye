@@ -15,6 +15,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   unlike all samples (also in an item the model does not use), is unknown with the reason (`why`) and does not pass. Samples far from their kind are named. The names are provisional.
 - It warns when the good parts can be told apart by when they were pictured: the model may then have learned the light instead of the fault. The errors
   without grey and colour items stand beside it.
+- `part=` keeps pictures of the same part together in the trials. `object_judge` tells when a whole table is shifted against the samples.
 - With good parts only, `mt_space` and `mt_limit` stay the way. When to use which, with results on 13 tables of real parts: `docs/OBJECT_FEATURES.md`,
   "Learning from good and bad samples". Example: `examples/learn_good_bad.py`.
 

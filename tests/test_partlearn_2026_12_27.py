@@ -305,3 +305,47 @@ def test_units_and_pandas():
     want = pl.object_judge(m, t)["verdict"].tolist()
     pd = pytest.importorskip("pandas")
     assert pl.object_judge(pl.object_learn(pd.DataFrame(t), g, b), pd.DataFrame(t))["verdict"].tolist() == want
+
+
+# ------------------------------------------------------------------------------------------------ review 1 of object_learn
+def test_a_shift_of_the_whole_table_is_told_and_no_shift_is_not():
+    x, y = _two(30, 100, 60)
+    m = _learn(x, y)
+    fresh = _two(31, 40, 4)[0]
+    assert "shifted as a whole" in " | ".join(pl.object_judge(m, _table(fresh - 1.0))["notes"])
+    said = ["shifted as a whole" in " | ".join(pl.object_judge(m, _table(_two(300 + k, 40, 4)[0])).get("notes", ())) for k in range(40)]
+    assert sum(said) <= 2
+
+
+def test_pictures_of_the_same_part_are_held_back_together():
+    r = np.random.default_rng(0)
+    which = np.repeat(np.arange(40), 6)
+    x = r.normal(size=(40, 6))[which] + 0.05 * r.normal(size=(240, 6))
+    y = (which >= 20).astype(np.int64)                                     # good and bad without any meaning
+    a, b = _learn(x, y, repeats=1), _learn(x, y, repeats=1, part=which)
+    assert b["held_back"]["error"] >= 40 > a["held_back"]["error"] + 5
+    assert "part=..." in " | ".join(a["notes"]) and "part=..." not in " | ".join(b["notes"])
+    said = [pl._alike(_two(400 + k, 60, 1)[0]) for k in range(20)]
+    assert sum(said) <= 1
+    with pytest.raises(ValueError, match="different good and"):
+        _learn(x, y, part=which // 10)
+
+
+def test_a_part_off_to_the_other_side_is_mostly_not_good():
+    x, y = _two(32, 100, 60)
+    m = _learn(x, y)
+    fresh = _two(33, 4000, 1)[0][:4000]
+    away = fresh.copy()
+    away[:, 0] -= 4 / math.sqrt(2)
+    away[:, 1] += 4 / math.sqrt(2)
+    assert np.mean(pl.object_judge(m, _table(away))["verdict"] == "good") <= 0.4
+    assert np.mean(pl.object_judge(m, _table(fresh))["verdict"] == "unknown") <= 0.05
+
+
+def test_the_day_and_the_light_are_told():
+    x, y = _two(34, 60, 40)
+    names = ["mean_gray", "deviation_gray"] + ["x%d" % j for j in range(8)]
+    said = " | ".join(_learn(x, y, names=names, taken=np.arange(100))["notes"])
+    assert "all bad samples were taken after all good ones" in said and "lives on the light" in said
+    said = " | ".join(_learn(x, y, taken=np.random.default_rng(0).permutation(100))["notes"])
+    assert "all bad samples were taken" not in said and "lives on the light" not in said

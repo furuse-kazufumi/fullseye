@@ -495,6 +495,12 @@ converged. Dropped good / missed bad on parts held back from every choice, in pe
 - `"normal"` takes about 1 s for 1000 parts and 30 items, `"few"` 20 to 60 s.
 - Two normal distributions whose best limit is known (2.3 / 2.3): with 60 good and 30 bad samples both ways told 4.0 / 4.5, and new parts gave 3.6 / 3.4.
 
+- **Unknown** (`why` says it): a value is missing; the part is unlike all samples; an item that the model does not use or that never varied is far off; or the
+  part lies farther from the bad samples than any good one did. A shift of 4 standard deviations to that other side is no longer mostly `good`.
+- **Several pictures of one part**: pass its number as `part`. Otherwise the same part is learned and tried, and the errors told are far too good.
+- **A later table that is shifted as a whole** (light, scale, batch): `notes` of `object_judge` says so from 10 parts called good on, when they lie more than half
+  a standard deviation to one side. A smaller shift is not told, and can still let more bad parts pass.
+
 **The light instead of the fault.** In VisA the first half of the good pictures can be told from the second half with an AUC of 0.71 to 0.94, where 0.5 would be
 right: the features also hold how the pictures were taken. Good and bad parts were not pictured in turn, so some of the 9 / 10 above may be the light. Without
 grey and colour items the error doubles, from 9 to 19 %; how much of that is fault and how much is light, these pictures cannot tell. `object_learn` makes both
