@@ -1762,7 +1762,7 @@ EXAMPLES = [
     {"id": "blob_split_tour", "task": "blob_analysis", "data": "synthetic",
      "name": "融合した 2 円板を距離変換 → h-maxima の種 → 分水嶺で割る(閉形式で検算)",
      "summary": "blob_distance の中心値=半径、blob_seeds の種を h-maxima 閉形式と画素単位で照合、"
-                "blob_split の 4 領域・前景保存を確かめる。h より低い塊には種が立たない事と、"
+                "blob_split の 4 領域・前景保存を確かめる。h より低い塊にも種が立つ点と、"
                 "割れ目が番号の大きい種の側へ食い込む偏りを隠さず印字する。"},
     {"id": "poc_rotation_invariance_audit", "task": "shape_descriptors", "data": "real",
      "name": "「回転しても同じ」と言える量はどれか(実写の硬貨を 72 角度で監査)",
