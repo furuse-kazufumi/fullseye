@@ -161,3 +161,42 @@ def test_surface_image():
     turned = G.grow_surface("turning", (64, 64), 2.0)
     im2 = G.surface_image(turned, light_zenith_deg=75.0)
     assert np.all(np.isfinite(im2)) and im2.mean(-1).std() > 0
+
+
+def test_a_dent_keeps_the_marks_and_raises_its_edge():
+    base = G.grow_surface("turning", (160, 160), 2.0, seed=4)["height_um"]
+    s = G.grow_surface(["turning", {"part": "dent", "ball_radius_um": 400.0, "depth_um": 4.0, "flatten": 0.5}],
+                       (160, 160), 2.0, seed=4)
+    m = s["defects"][-1]["mask"]
+    diff = s["height_um"] - base
+    assert diff[m].min() == pytest.approx(-4.0, rel=0.25)
+    hp = lambda h: h - G._blur_fft(h, 3.0)
+    inner = m & np.roll(m, 6, 0) & np.roll(m, -6, 0) & np.roll(m, 6, 1) & np.roll(m, -6, 1)
+    kept = np.std(hp(s["height_um"])[inner]) / np.std(hp(base)[inner])
+    assert 0.3 < kept < 1.1                          # the turning marks are still there, squashed somewhat
+    # flatten 0: the dent is only added, the same over any marks
+    d0 = [G.grow_surface(["turning", {"part": "dent", "ball_radius_um": 400.0, "depth_um": 4.0, "flatten": 0.0}],
+                         (160, 160), 2.0, seed=sd)["height_um"]
+          - G.grow_surface("turning", (160, 160), 2.0, seed=sd)["height_um"] for sd in (4, 5)]
+    assert np.allclose(d0[0], d0[1], atol=1e-9)
+    ring = (~m) & (np.roll(m, 4, 0) | np.roll(m, -4, 0) | np.roll(m, 4, 1) | np.roll(m, -4, 1))
+    assert diff[ring].mean() > 0                     # the edge is raised a little
+
+
+def test_a_peeled_edge_does_not_ripple():
+    s = G.grow_surface(["painted", {"part": "peel", "radius_um": 100.0}], (160, 160), 2.0, seed=3)
+    m = s["masks"]["peel"]
+    far = m.copy()
+    for _ in range(4):
+        far = far | np.roll(far, 1, 0) | np.roll(far, -1, 0) | np.roll(far, 1, 1) | np.roll(far, -1, 1)
+    film = G.grow_surface(["painted"], (160, 160), 2.0, seed=3)["height_um"]
+    assert np.abs(s["height_um"] - film)[~far].max() < 1e-9   # 4 px away from the edge the coating is untouched
+
+
+def test_chip_scratches_are_modest():
+    s = G.grow_surface([{"part": "tool_marks", "angle_deg": 90.0, "pass_jitter_um": 0.0, "chatter_um": 0.0,
+                         "wear_um": 0.0}], (128, 400), 1.0, seed=2)
+    clean = G.grow_surface([{"part": "tool_marks", "angle_deg": 90.0, "pass_jitter_um": 0.0, "chatter_um": 0.0,
+                             "wear_um": 0.0, "chips": 0}], (128, 400), 1.0, seed=2)
+    crest = [c for c in s["checks"] if c["part"] == "tool_marks"][0]["formula"]
+    assert np.abs(s["height_um"] - clean["height_um"]).max() < 0.25 * crest

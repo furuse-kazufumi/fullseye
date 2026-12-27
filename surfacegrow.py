@@ -75,7 +75,7 @@ PARTS = {
                 "depth_sigma": 0.5, "angle_deg": 0.0, "spread_deg": 3.0, "wander": 0.0, "roughen": 0.0},
     "tool_marks": {"pattern": "straight", "feed_um": 100.0, "nose_radius_um": 800.0, "angle_deg": 0.0,
                    "cutter_radius_um": 5000.0, "center_frac": (0.5, -0.5), "pass_jitter_um": 0.15,
-                   "chatter_um": 0.05, "chatter_wavelength_um": 300.0, "wear_um": 0.08, "chips": 3},
+                   "chatter_um": 0.05, "chatter_wavelength_um": 300.0, "wear_um": 0.08, "chips": 1},
     "impacts": {"coverage": 0.98, "ball_radius_um": 200.0, "depth_um": 3.0, "depth_sigma": 0.3, "bumps": False,
                 "roughen": 0.1},
     "spread": {"name": "patch", "count": 3, "radius_um": 150.0, "ragged": 0.4},
@@ -90,7 +90,7 @@ PARTS = {
     "plateau": {"cut_frac": 0.4},
     # defects
     "scratch": {"length_um": 800.0, "width_um": 8.0, "depth_um": 1.0, "angle_deg": 20.0, "wander": 0.05},
-    "dent": {"ball_radius_um": 1500.0, "depth_um": 15.0, "center_frac": (0.5, 0.5)},
+    "dent": {"ball_radius_um": 1500.0, "depth_um": 15.0, "center_frac": (0.5, 0.5), "flatten": 0.5, "rim": 0.1},
     "rust": {"count": 2, "radius_um": 200.0, "ragged": 0.5, "pit_depth_um": 3.0},
     "peel": {"count": 1, "radius_um": 250.0, "ragged": 0.4, "thickness_um": 20.0,
              "colour": (0.55, 0.12, 0.10)},
@@ -539,9 +539,10 @@ def _p_tool_marks(S, ctx, rng, p):
                         "feed_um": f})
     nch = _count(p["chips"], "chips", op)
     if nch:
-        paths, _ = _groove_paths(ctx, rng, nch, 6 * f, 0.5, 0.3 * (r - math.sqrt(r * r - f * f / 4.0)) + 0.2, 0.5,
-                                 math.degrees(th), 20.0, 0.01, 2.0)
-        S["height"] -= _draw_paths(ctx, paths, 2.0)
+        crest = r - math.sqrt(r * r - f * f / 4.0)
+        w_px = max(1.0, 2.0 / ctx.um)                 # a chip scratch is about 2 µm wide
+        paths, _ = _groove_paths(ctx, rng, nch, 6 * f, 0.5, 0.1 * crest, 0.5, math.degrees(th), 20.0, 0.01, w_px)
+        S["height"] -= _draw_paths(ctx, paths, w_px)
 
 
 def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0):
@@ -609,22 +610,30 @@ def _p_impacts(S, ctx, rng, p):
 
 
 def _spread_mask(ctx, rng, count, radius_um, ragged):
-    mask = np.zeros((ctx.H, ctx.W), bool)
+    """(mask, margin): the patches, and how far inside each pixel is (px, negative outside), a smooth field."""
     rad = radius_um / ctx.um
     noise = _noise(ctx, rng, max(rad / 6.0, 1.0))
+    margin = np.full((ctx.H, ctx.W), -np.inf)
     for _ in range(int(count)):
         d = _periodic_dist(ctx, rng.uniform(0, ctx.H), rng.uniform(0, ctx.W))
-        mask |= d < rad * (1.0 + ragged * noise)
-    return mask
+        margin = np.maximum(margin, rad * (1.0 + ragged * noise) - d)
+    return margin > 0, margin
+
+
+def _soft_edge(margin, edge_px=2.0):
+    """0 outside, 1 inside, a smoothstep over *edge_px* across the edge (no ringing, no pixel steps)."""
+    t = np.clip(margin / edge_px + 0.5, 0.0, 1.0)
+    return t * t * (3 - 2 * t)
 
 
 def _p_spread(S, ctx, rng, p):
     op = "spread"
-    m = _spread_mask(ctx, rng, _count(p["count"], "count", op), _num(p["radius_um"], "radius_um", op, 0),
-                     _num(p["ragged"], "ragged", op, 0, 2))
+    m, margin = _spread_mask(ctx, rng, _count(p["count"], "count", op), _num(p["radius_um"], "radius_um", op, 0),
+                             _num(p["ragged"], "ragged", op, 0, 2))
     if not isinstance(p["name"], str):
         raise ValueError("%s: name must be text (got %r)" % (op, p["name"]))
     S["masks"][p["name"]] = m
+    S["margins"][p["name"]] = margin
 
 
 def _p_weave(S, ctx, rng, p):
@@ -749,13 +758,12 @@ def _p_film(S, ctx, rng, p):
     S["under"] = {"height": under, "reflectance": S["reflectance"].copy(), "roughness": S["roughness"].copy(),
                   "metal": S["metal"].copy(), "defects": len(S["defects"])}
     coat = _smooth(ctx, under, sm / ctx.um) + th
-    keep = np.ones((ctx.H, ctx.W), bool)
+    soft = np.ones((ctx.H, ctx.W))
     if hole:
         if hole not in S["masks"]:
             raise ValueError("%s: hole %r is not a mask made by an earlier spread (have: %s)"
                              % (op, hole, ", ".join(sorted(S["masks"])) or "none"))
-        keep = ~S["masks"][hole]
-    soft = _smooth(ctx, keep.astype(float), 0.7)
+        soft = 1.0 - _soft_edge(S["margins"][hole])
     S["height"] = under + (coat - under) * soft
     S["reflectance"] = S["reflectance"] * (1 - soft[..., None]) + col * soft[..., None]
     S["metal"] = S["metal"] & (soft < 0.5)
@@ -801,29 +809,36 @@ def _p_scratch(S, ctx, rng, p):
 
 
 def _p_dent(S, ctx, rng, p):
+    """A dent pressed into the surface: the marks stay (pressed down, squashed by *flatten* at the bottom), the
+    edge bends smoothly and rises a little (*rim* of the depth)."""
     op = "dent"
     R = _num(p["ball_radius_um"], "ball_radius_um", op, 0, lo_open=True)
     d = min(_num(p["depth_um"], "depth_um", op, 0, lo_open=True), R)
+    fl = _num(p["flatten"], "flatten", op, 0, 1)
+    rim = _num(p["rim"], "rim", op, 0, 1)
     cy, cx = _vec(p["center_frac"], 2, "center_frac", op)
     a = math.sqrt(2 * R * d - d * d)
     rc, cc = float(cy) * ctx.H, float(cx) * ctx.W
     dist = _periodic_dist(ctx, rc - 0.5, cc - 0.5) * ctx.um
-    ref = float(S["height"][int(rc) % ctx.H, int(cc) % ctx.W])
-    cap = ref - d + (R - np.sqrt(np.maximum(R * R - dist * dist, 0.0)))
-    inside = dist < a
+    u = np.clip(dist / a, 0.0, None)
+    inside = u < 1
     _on_image(inside, op, "center_frac is (row, column) as a share of the shape, and the dent is %.3g um wide" % (2 * a))
-    S["height"] = np.where(inside, np.minimum(S["height"], cap), S["height"])
+    bowl = np.where(inside, (1 - u * u) ** 2, 0.0)                  # smooth, flat at the rim
+    lip = rim * d * np.exp(-((u - 1.0) / 0.25) ** 2)                # the raised edge
+    h = S["height"]
+    detail = h - _smooth(ctx, h, max(a / ctx.um / 4.0, 1.0))
+    S["height"] = h - fl * bowl * detail - d * bowl + lip
     S["defects"].append({"kind": "dent", "mask": inside, "length_um": 2 * a, "width_um": 2 * a, "depth_um": d})
 
 
 def _p_rust(S, ctx, rng, p):
     op = "rust"
     rad = _num(p["radius_um"], "radius_um", op, 0, lo_open=True)
-    m = _spread_mask(ctx, rng, _count(p["count"], "count", op), rad, _num(p["ragged"], "ragged", op, 0, 2))
+    m, margin = _spread_mask(ctx, rng, _count(p["count"], "count", op), rad, _num(p["ragged"], "ragged", op, 0, 2))
     pit = _num(p["pit_depth_um"], "pit_depth_um", op, 0)
     _on_image(m, op, "give a larger radius_um or count, or another seed")
     before = S["height"].copy()
-    soft = _smooth(ctx, m.astype(float), 1.0)
+    soft = _soft_edge(margin, 2.0)
     rough = _noise(ctx, rng, 1.5)
     S["height"] += soft * pit * (0.5 * rough - 0.5)
     # from orange where the patch is young (its edge, high grains) to dark brown where it is old
@@ -843,15 +858,16 @@ def _p_rust(S, ctx, rng, p):
 def _p_peel(S, ctx, rng, p):
     op = "peel"
     th = _num(p["thickness_um"], "thickness_um", op, 0)
-    m = _spread_mask(ctx, rng, _count(p["count"], "count", op), _num(p["radius_um"], "radius_um", op, 0,
-                                                                         lo_open=True),
-                     _num(p["ragged"], "ragged", op, 0, 2))
+    m, margin = _spread_mask(ctx, rng, _count(p["count"], "count", op), _num(p["radius_um"], "radius_um", op, 0,
+                                                                                 lo_open=True),
+                             _num(p["ragged"], "ragged", op, 0, 2))
     _on_image(m, op, "give a larger radius_um or count, or another seed")
     S["masks"]["peel"] = m
+    S["margins"]["peel"] = margin
     if "under" in S:
-        # take the coating of the earlier film off inside the patch, with an edge one pixel soft
+        # take the coating of the earlier film off inside the patch, with a smooth edge 2 px wide
         U = S["under"]
-        soft = _smooth(ctx, m.astype(float), 0.7)
+        soft = _soft_edge(margin)
         th = float(np.median((S["height"] - U["height"])[~m])) if (~m).any() else th
         S["height"] = S["height"] * (1 - soft) + U["height"] * soft
         S["reflectance"] = S["reflectance"] * (1 - soft[..., None]) + U["reflectance"] * soft[..., None]
@@ -1002,7 +1018,7 @@ def grow_surface(recipe, shape=(512, 512), um_per_px=2.0, seed=0, overrides=None
                                  % (op, part, "" if p.get("pattern") is None else " " + p["pattern"]))
     ctx = _Ctx((H, W), um, bool(tileable))
     S = {"height": np.zeros((H, W)), "reflectance": np.empty((H, W, 3)), "roughness": np.empty((H, W)),
-         "metal": np.empty((H, W), bool), "defects": [], "masks": {}, "checks": []}
+         "metal": np.empty((H, W), bool), "defects": [], "masks": {}, "margins": {}, "checks": []}
     m = MATERIALS["steel"]
     S["reflectance"][:] = m["reflectance"]
     S["metal"][:] = True

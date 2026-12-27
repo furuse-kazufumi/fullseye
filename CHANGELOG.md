@@ -50,6 +50,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   back, and for a flow that is not free of divergence. Example: `examples/gas_leak_ventilation.py`.
 
 ### Industrial surfaces and their defects, grown from how they are made (`surfacegrow`)
+  - A dent keeps the marks under it (squashed by `flatten`, default 0.5, at the bottom), bends smoothly at its
+    edge and rises a little there (`rim`, default 0.1 of the depth); a spread patch, rust and a peeled coating
+    have an edge that is a smoothstep 2 px wide; one chip scratch per cutting step by default, 2 µm wide and a
+    tenth of the crest height deep (was 3, deeper).
 
 - `grow_surface`: a surface from a recipe, a list of steps that can be saved as JSON: polish, hairline, turning, milling, shot
   blast, rolled, cast, weld, knurl, paint, and the defects scratch, dent, crack, rust and peel. Gives the height in µm, colour,
