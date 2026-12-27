@@ -126,6 +126,12 @@ keep what overlaps it, what lies completely in it, or what does not overlap it. 
 A region that only stands beside the area, without a common pixel, does not overlap it. In a label image regions never overlap each other; with masks or lists of regions that
 do, every region is counted with all its pixels. The numbers are those of `object_table(regions, pattern=mask)`, and `object_select` takes the same condition.
 
+### The next picture
+
+A condition, the limits, the selection and the order stay for the next result of the same kind: without a name, with a name that differs only in its number (`part_01`,
+`part_02`), or over the same picture. For other things (`screws`, then `pills`) they are removed; the line below names what was removed, and going back to the earlier result
+brings it again. "Keep the condition for every new picture" in the menu, or `hold on`, keeps them always.
+
 ### The span in a histogram
 
 | Mouse | What it does |

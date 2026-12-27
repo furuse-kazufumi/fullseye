@@ -732,8 +732,9 @@ def serve(endpoint):
             self.what = ""
             self.by_call = False                                 # closed by a call, not by the person
             self.outlived = False                                # its conversation has ended while it was pinned: only the person closes it
-            self.pin = self.switch("Pin: it stays here until you close it", "pin")
-            self.always_front = self.switch("Always in front", "front")
+            self.pin = self.switch("Pin: it stays here until you close it", "pin", "Pin")
+            self.pin.toggled.connect(lambda _on: self.sign())
+            self.always_front = self.switch("Always in front", "front", "Front")
             self.always_front.toggled.connect(lambda on: desktop.keep_front(self, on))
             body = QtWidgets.QWidget(self)
             self.box = QtWidgets.QVBoxLayout(body)
@@ -760,7 +761,7 @@ def serve(endpoint):
             letters.setPixelSize(11)
             letters.setBold(True)
             letters = QtGui.QFontMetrics(letters)
-            self.word_size = max(24, letters.horizontalAdvance("OFF") + 8), 16 + letters.height() + 5      # in a column ON and OFF stand below the drawing
+            self.word_size = max(24, max(letters.horizontalAdvance(tr(w)) for w in ("Pin", "Front")) + 8), 16 + letters.height() + 5      # in a column ON and OFF stand below the drawing
             self.column = max(BAR, self.word_size[0] + 4)
             self.bar = QtWidgets.QWidget(self.stage)             # a row of its own: buttons cover nothing that is drawn in the picture
             self.bar.setObjectName("view_bar")
@@ -789,7 +790,7 @@ def serve(endpoint):
             self.main = self.group([self.menu_action])
             self.main.move(3, 3)
             self.keeper = self.group([self.keep_row])
-            self.switches = self.group([self.veil, self.pin, self.always_front], 58)      # room for the word OFF: no change of width when switched
+            self.switches = self.group([self.veil, self.pin, self.always_front], max(58, self.word_size[0] + 16))      # room for the name: no change of width when switched
             self.eye = self.switches.findChildren(QtWidgets.QToolButton)[0]        # it goes first when there is little room
             self.busy = False
             self.over = QtWidgets.QWidget(self, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint
@@ -877,7 +878,8 @@ def serve(endpoint):
             QtGui.QShortcut(QtGui.QKeySequence("Ctrl+W"), self, self.close)
 
         # -- the switches: a call may set both, but only the person takes the pin out --------- #
-        def switch(self, text, picture):
+        def switch(self, text, picture, short):
+            """A switch with its name: two buttons that only say OFF do not tell which is which. On: filled, and another drawing."""
             action = QtGui.QAction(tr(text), self, checkable=True)
             action.setToolTip(tr(text))
             look = icon(QtGui, QtCore, picture + "_off")         # another drawing when it is on, dark on a filled button, and the word
@@ -885,8 +887,7 @@ def serve(endpoint):
             look.addPixmap(chosen, QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.On)
             action.setIcon(look)
             action.setIconVisibleInMenu(False)                   # there it has a check mark
-            action.setIconText("OFF")
-            action.toggled.connect(lambda on: action.setIconText("ON" if on else "OFF"))
+            action.setIconText(tr(short))
             return action
 
         # -- what lies over the content --------------------------------------------------- #
@@ -1003,6 +1004,12 @@ def serve(endpoint):
             if carried:
                 self.pane.hidden = self.pane.hidden | carried
             self.heed()
+
+        def sign(self):
+            """The icon in the title bar and the task bar: with an arrow in the target while the window is pinned."""
+            talk = self.conversation
+            if talk is not None:
+                self.setWindowIcon(talk.pinned_icon() if self.pinned() else talk.icon)
 
         def pinned(self):
             return self.pin.isChecked()
@@ -1565,6 +1572,7 @@ def serve(endpoint):
             grows = bool(item["meta"].get("append") and self.results and self.results[-1]["item"]["kind"] == item["kind"])
             if grows:                                            # added to the last result, which stays one result
                 item = self.pane.join(self.results[-1]["item"], item)
+            self.pane.called = item["label"] or title or ""
             try:
                 self.pane.set_content(item, serial, keep=old is self.pane)
             except Exception:
@@ -1653,6 +1661,7 @@ def serve(endpoint):
                 return
             result = self.results[index]
             self.use_pane(result["item"]["kind"])
+            self.pane.called = result["item"]["label"] or result["title"] or ""
             self.pane.set_content(result["item"], result["serial"], keep=True)
             self.carry()
             self._now(index)
@@ -1918,16 +1927,25 @@ def serve(endpoint):
             self.count, self.clicked, self.keepers = 0, None, Keepers()   # a number is not used again in the same conversation
             self.callers = set()                                 # what its client is called, without a number: the next one takes over
             self.name, self.color, self.known = name, color, known        # known: the client has told its name, or somebody has given it
-            sign = app.windowIcon().pixmap(64, 64)
-            if not sign.isNull():
+            self.icon, self._pinned_icon = QtGui.QIcon(), None
+            for size in (16, 20, 24, 32, 40, 48, 64, 128, 256):  # each size from its own drawing
+                sign = app.windowIcon().pixmap(QtCore.QSize(size, size), 1.0)
+                if sign.isNull():
+                    continue
                 pen = QtGui.QPainter(sign)
                 pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-                pen.setPen(QtGui.QPen(QtGui.QColor("white"), 3))
-                pen.setBrush(QtGui.QColor(color))
                 side = sign.width() / sign.devicePixelRatio()
+                pen.setPen(QtGui.QPen(QtGui.QColor("white"), max(1.0, side * 0.047)))
+                pen.setBrush(QtGui.QColor(color))
                 pen.drawEllipse(QtCore.QRectF(side * 0.56, side * 0.56, side * 0.4, side * 0.4))
                 pen.end()
-            self.icon = QtGui.QIcon(sign)
+                self.icon.addPixmap(sign)
+
+        def pinned_icon(self):
+            if self._pinned_icon is None:                        # drawn when the first window is pinned
+                from fullseye_view_arrow import pinned_icon
+                self._pinned_icon = pinned_icon(QtGui, QtCore, self.icon)
+            return self._pinned_icon
 
         def call_it(self, name):
             self.name, self.known = name, True

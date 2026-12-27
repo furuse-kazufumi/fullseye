@@ -107,8 +107,8 @@ def test_the_row_turns_with_the_window_and_with_the_picture(person):  # noqa: F8
         assert all(a[0] + a[1] <= b[0] for a, b in zip(boxes, boxes[1:])) and boxes[-1][0] + boxes[-1][1] <= bar[3]
         assert len(boxes) == 9
         assert all(x >= 0 and x + wide <= bar[2] for _, _, x, wide in boxes)
-    fits = "[[b.text(), b.fontMetrics().horizontalAdvance('OFF') <= b.width() - 4] for b in windows[1].switches.findChildren(QtWidgets.QToolButton)]"
-    assert person.does(fits)[1:] == [["OFF", True]] * 2
+    fits = "[[b.text(), b.fontMetrics().horizontalAdvance(b.text()) <= b.width() - 4] for b in windows[1].switches.findChildren(QtWidgets.QToolButton)]"
+    assert person.does(fits)[1:] == [["Pin", True], ["Front", True]]
     size(person, 420, 200)                                       # too low for a column: buttons are folded away, the menu and the switches stay
     pick(person, "left")
     assert person.does("[windows[1].main.isVisible() or windows[1].bar.height() < 110, windows[1].switches.isVisible()]") == [True, True]

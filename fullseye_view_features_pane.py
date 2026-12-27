@@ -34,6 +34,11 @@ NUMBER_WORDS = {"auto": "numbers auto", "on": "numbers on", "off": "numbers off"
 DRAWN_WORDS = {"outline": "regions outline", "fill": "regions fill", "off": "regions off"}
 
 
+def percent(scale):
+    """12800 % and 53.12 %, never 1.28e+04 %."""
+    return ("%.0f %%" if scale >= 10 else "%.4g %%") % (scale * 100)
+
+
 def _next(states, now):
     return states[(states.index(now) + 1) % len(states)]
 
@@ -44,10 +49,10 @@ def _argb(rgb, alpha):
     return alpha << 24 | r << 16 | g << 8 | b
 
 
-def _palette():
+def _palette(passes=(86, 182, 232)):
     """What each pixel of the overlay means: state (0..3) + 4 selected + 8 outline + 16 beside an outline + 32 region too small for an outline."""
     table = np.zeros(64, np.uint32)
-    passes, pale, fails = (86, 182, 232), (176, 176, 176), (240, 100, 106)          # light colours: they are read on any picture
+    pale, fails = (176, 176, 176), (240, 100, 106)          # light colours: they are read on any picture
     for small in (0, 32):
         table[small + 1] = _argb(passes, 150) if small else 0
         table[small + 2] = _argb((128, 128, 128), 165)
@@ -56,7 +61,7 @@ def _palette():
             table[small + 4 + state] = _argb(SELECTED_COLOUR, 220) if small and state else table[small + state]
             table[small + 8 + state] = _argb((passes, passes, pale, fails)[state], 150 if state == 2 else 255)
             table[small + 12 + state] = _argb(SELECTED_COLOUR, 255)
-            table[small + 16 + state] = table[small + 20 + state] = _argb((0, 0, 0), 110)
+            table[small + 16 + state] = table[small + 20 + state] = _argb((0, 0, 0), 170)
     return table
 
 
@@ -73,9 +78,17 @@ def pane_class(QtWidgets, QtGui, QtCore):
     Align, Key, Mod, Mouse = Qt.AlignmentFlag, Qt.Key, Qt.KeyboardModifier, Qt.MouseButton
     Smooth, Antialias = QtGui.QPainter.RenderHint.SmoothPixmapTransform, QtGui.QPainter.RenderHint.Antialiasing
     LEFT, RIGHT = int(Align.AlignLeft | Align.AlignVCenter), int(Align.AlignRight | Align.AlignVCenter)
-    overlay_colours = _palette()
-    stacked_colours = overlay_colours.copy()                     # regions that overlap have a thin colour inside: where two lie it is stronger
-    stacked_colours[1], stacked_colours[4:8] = _argb((86, 182, 232), 40), _argb(SELECTED_COLOUR, 60)
+    palettes = {}
+
+    def colours_of(mark, stacked=False):
+        """The table of colours for outlines of this colour."""
+        if (mark, stacked) not in palettes:
+            table = _palette(mark)
+            if stacked:                                          # regions that overlap have a thin colour inside: where two lie it is stronger
+                table[1], table[4:8] = _argb(mark, 40), _argb(SELECTED_COLOUR, 60)
+            palettes[mark, stacked] = table
+        return palettes[mark, stacked]
+
     magenta = QtGui.QColor(*SELECTED_COLOUR)
     shared = {}                                                  # the model shown last: the thumbnail needs not decode it again
 
@@ -435,7 +448,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     if model.usual_side() * self.scale < 24:     # a small region must stay visible inside its outline
                         thick &= edge | ((code & 4) == 0)
                     code[thick] = 13
-                pixels = overlay_colours[code]
+                pixels = colours_of(model.mark)[code]
                 image = QtGui.QImage(pixels.data, pixels.shape[1], pixels.shape[0], pixels.strides[0], QtGui.QImage.Format.Format_ARGB32_Premultiplied)
                 self._over = model.revision, x, y, image, pixels             # the picture uses the memory of the array
             return self._over
@@ -486,7 +499,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if fresh:
                 self._cover = np.concatenate([p[1] for p in parts])
             strength = self._cover
-            pixels = overlay_colours[back[most] | 32]
+            pixels = colours_of(self.model.mark)[back[most] | 32]
             parts = pixels.view(np.uint8).reshape(*pixels.shape, 4)
             np.copyto(parts, (parts.astype(np.uint16) * strength[..., None] // 255).astype(np.uint8))
             return pixels
@@ -517,7 +530,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     chosen.append(top)
             with QtGui.QPainter(image) as brush:
                 for code in codes + chosen:
-                    pixels = stacked_colours[code]
+                    pixels = colours_of(self.model.mark, True)[code]
                     brush.drawImage(0, 0, QtGui.QImage(pixels.data, shape[1], shape[0], pixels.strides[0], image.format()))
             return image
 
@@ -579,7 +592,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     return None
                 area = (slice(int(y - high / 2) // 4, int(y + high / 2) // 4 + 1), slice(int(x - wide / 2) // 4, int(x + wide / 2) // 4 + 1))
                 return None if taken[area].any() or apart and full[area].any() else area
-            if box_w >= wide + 6 and box_h >= high + 6:          # a rim of the region stays visible around it
+            if box_w >= wide + 6 and box_h >= high + 6 and (not beside or model.pixels("area")[row] * self.scale ** 2 >= 3 * wide * high):          # a rim of the region stays visible around it
                 a = min(max(x, wide / 2), max(wide / 2, self.width() - wide / 2))      # at the edge of the window it moves inwards
                 b = min(max(y, high / 2), max(high / 2, self.height() - high / 2))
                 area = room(a, b, False)
@@ -1331,6 +1344,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def __init__(self, parent=None):
             super().__init__(parent)
             self.model, self.serial, self.newest, self.file_name = None, 0, -1, "features.csv"
+            self._left = {}                                      # serial of a table -> what was chosen in it when it was left
             self.link = None                                     # with the window that shows the picture
             self._before_off = {}
             self._error, self._share = "", {}                    # part of the picture, as the person has set it for each direction
@@ -1350,6 +1364,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 "copy_json": self._action("Copy as JSON", None, lambda: self._copy_and_say("json")),
                 "copy_command": self._action("Copy as command", None, lambda: self._copy_and_say("command")),
                 "save": self._action("Save…", icon(QtGui, QtCore, "save"), self.save_dialog, "Ctrl+S"),
+                "hold": self._action("Hold the condition", None, lambda: self._do("hold off" if self.model.hold else "hold on")),
                 "gather": self._action("Selected rows first", None, lambda: self._do("gather off" if self.model.gather else "gather on"), "Ctrl+G"),
                 "numbers": self._action("Numbers in the picture", icon(QtGui, QtCore, "number"), lambda: self._do("numbers %s" % _next(NUMBERS, self.model.show_numbers)), "N"),
                 "regions": self._action("Regions in the picture", icon(QtGui, QtCore, "layers"),
@@ -1389,7 +1404,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 action = self.actions_by_name[name]
                 action.setObjectName(name)                       # the window of a linked picture knows it by this
                 action.setToolTip("%s\n%s" % (action.toolTip(), word(text)))
-            for name in ("only", "only_selected", "gather", "below", "board", "names", "head_names"):
+            for name in ("only", "only_selected", "gather", "hold", "below", "board", "names", "head_names"):
                 self.actions_by_name[name].setCheckable(True)
             self.bar = QtWidgets.QWidget(self)
             self.bar.setObjectName("feature_bar")
@@ -1520,7 +1535,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 wanted = {**wanted, "meta": {k: v for k, v in wanted["meta"].items() if k != "select"}}
             if keep and self.model is not None and self.model.columns_by_person and wanted["meta"].get("columns"):
                 wanted = {**wanted, "meta": {k: v for k, v in wanted["meta"].items() if k != "columns"}}
-            model = FeatureModel(wanted, self.model if keep else None)
+            wanted = {**wanted, "meta": {**wanted["meta"], "called": self.called}}
+            old = self.model if keep else None
+            if old is not None and self.serial != serial:
+                self._left[self.serial] = old.remains()
+                self._left = dict(list(self._left.items())[-50:])
+            model = FeatureModel(wanted, old)
+            if model.set_aside and serial in self._left:         # back to things seen before: with what was chosen for them
+                self._left[serial].hold = old.hold
+                model = FeatureModel(wanted, self._left[serial])
             if self.model is None and not wanted["meta"].get("columns"):           # a new window begins with what the person has chosen last
                 mine = [k for k in fullseye_view_choice.choices()["columns"] if k in model.keys]
                 if mine:
@@ -1536,6 +1559,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.table.set_model(model)
             self._show_condition()
             self._refresh()
+
+        called = ""                                              # the name of what is shown, from the window
 
         def follow(self, picture_pane):
             """Link the table with the pane of a picture window; ``None`` ends the link."""
@@ -1712,7 +1737,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 found.append(None)
             columns = QtGui.QAction(word("Columns"), self)
             columns.setMenu(self.columns_menu())
-            return [*found, a["copy"], a["copy_picture"], a["copy_csv"], a["copy_csv_all"], a["copy_json"], a["copy_command"], None, a["board"], a["names"], a["select"], a["limits"], a["clear"],
+            return [*found, a["copy"], a["copy_picture"], a["copy_csv"], a["copy_csv_all"], a["copy_json"], a["copy_command"], None, a["board"], a["names"], a["select"], a["limits"], a["hold"], a["clear"],
                     self._pattern_menu(), a["keep_sample"], a["drop_sample"], a["no_samples"],
                     None, columns, a["head_names"], a["only"], a["only_selected"], a["gather"], a["numbers"], a["regions"], a["below"], a["fit"], a["actual_size"], None, a["save"]]
 
@@ -2368,7 +2393,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 action.setIconText(word(words[now]))
                 action.setToolTip("%s (%s)\n%s" % (action.text(), action.shortcut().toString(), " → ".join(word(w) for w in words.values())))
             self.actions_by_name["unselect"].setEnabled(bool(self.model.selected.any()))
-            for name, on in (("only", self.model.only is True), ("only_selected", self.model.only == "selected"), ("gather", self.model.gather), ("below", self._is_below()),
+            for name, on in (("only", self.model.only is True), ("only_selected", self.model.only == "selected"), ("gather", self.model.gather), ("hold", self.model.hold), ("below", self._is_below()),
                              ("board", self.board_open), ("names", self.names_open), ("head_names", self.table.keys_shown)):
                 self.actions_by_name[name].setChecked(on)
             self._show_counts()
@@ -2423,7 +2448,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             for key, down in filter(None, (model.sorting, model.then)):
                 if key in model.keys and key not in model.columns:       # its arrow cannot be seen
                     parts.append(word("sorted by {name}, which is hidden").format(name=word(key) + (" ▼" if down else " ▲")))
-            parts += ["%d × %d" % (model.shape[1], model.shape[0]), "%.4g %%" % (self.canvas.pixel_scale() * 100), *model.dropped]
+            if model.hold:
+                parts.append(word("condition held"))
+            if model.set_aside:
+                parts.append(word("other things than {name}, removed: {what}").format(name=model.set_aside[0], what=", ".join(word("lost " + k) for k in model.set_aside[1])))
+            parts += ["%d × %d" % (model.shape[1], model.shape[0]), percent(self.canvas.pixel_scale()), *model.dropped]
             self.status.emit("   ·   ".join(parts))
             self.view_changed.emit()
 

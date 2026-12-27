@@ -7,6 +7,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased (1.3.7)
 
+### Defaults that changed since 1.3.6
+
+| window | 1.3.6 | now |
+|---|---|---|
+| regions, a result with another name (`screws`, then `pills`) in the same window | condition, limits, selection and order stay | they are removed, and the line below says so; going back brings them again. `part_01`, `part_02` count as the same kind, and so does another result over the same picture. "Keep the condition for every new picture" (`hold on`) keeps them always |
+| regions over a colour picture | outlines always light blue | the one of four colours that is found least in the picture; the dark rim is stronger |
+| numbers of small regions | on the region when its box is large enough | beside it, with a line, unless the region itself is at least three times as large as the number |
+| `lut gray`, values outside of the range | neon green and blue | orange-red and a quiet blue |
+| buttons for pin and always in front | OFF, OFF | their names; filled and with another drawing when they are on |
+
 ### Choose regions by overlap
 
 Regions window: right mouse button, "Choose by overlap". Keep the regions that overlap the selected ones, a rectangle, a circle or an outline drawn in the picture; those
@@ -15,8 +25,15 @@ that lie completely in it; or those that do not overlap it. The table shows the 
 The same from programs: `windows("do", NAME, what="pattern rect 10,20,300,200 overlap")` and the option `pattern=` of `show`. The field takes 枠に重なる物 and "inside the area".
 Details: `docs/WINDOW_KINDS.md`.
 
+### A pinned window has an arrow in its icon
+
+The target of Fullseye in the title bar and in the task bar gets a red arrow while the window is pinned.
+
 ### Fixed
 
+- The zoom of a picture was written as 1.28e+04 %; now 12800 %.
+- When the program for the windows ended at once, the message said that it had not answered in 60 seconds. It gives the time and the exit code now.
+- False colours for a colour picture: the message says how its brightness can be changed.
 - The table of regions inside a program with its own dark colours, without the style of Fullseye: buttons and lines of text were black on dark. The windows of
   `show` were not affected.
 

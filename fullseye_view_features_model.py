@@ -35,6 +35,7 @@ import math
 import os
 import re
 import unicodedata
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -327,6 +328,9 @@ class FeatureModel(Picking):
             if key in self._pixels and folded(item) not in MEANT:
                 self.names.setdefault(folded(item), key)
         self.pattern = None                                      # the reference area: {"shapes", "text", "mask"}
+        self.hold = False                                        # the condition also for other things: a line of tests with one condition
+        self.called = str(meta.get("called") or "")
+        self.set_aside = None                                    # what other things have left behind: (their name, ["condition", "order" ...])
         self.dropped = []                                        # what could not be kept from the old table, in words
         self.revision = 0                                        # counts every change: a drawing made for another one is old
         self.columns = [k for k in SETS["overview"] if k in self._pixels]
@@ -366,7 +370,41 @@ class FeatureModel(Picking):
                         raise
                     self.dropped.append(str(exc))
 
+    #: What another table under the same name takes over; :meth:`remains` holds it without the pictures.
+    CARRIED = ("columns", "sorting", "then", "only", "show_numbers", "drawn", "layout", "unmarked", "by_person", "rule", "gather", "columns_by_person", "board", "samples", "limits",
+               "unit", "scale", "shape", "hold", "called")
+
+    def remains(self):
+        """The choices in this table, small enough to be kept for the time when somebody goes back to it."""
+        chosen = self.numbers[self.selected].copy()
+        return SimpleNamespace(**{k: getattr(self, k) for k in self.CARRIED}, condition=str(self.condition), numbers=chosen, selected=np.ones(len(chosen), bool),
+                               pattern=self.pattern and {"text": self.pattern["text"]}, picture=None)
+
+    def other_things(self, old):
+        """Does this table show other things than *old*? The names tell it, without their numbers: part_01 and part_02 are the same kind, screws and
+        pills are not. Without names, or over the same picture (another step of the same work), it is the same kind."""
+        if self.picture is not None and old.picture is not None and np.array_equal(self.picture, old.picture):
+            return False
+        now, before = (re.sub(r"[\W\d_]+", "", m.called).casefold() for m in (self, old))
+        return bool(now and before and now != before)
+
+    def _look_only(self, old):
+        """Of other things only the way of showing them is kept: a condition for screws says nothing about pills."""
+        self.columns = [k for k in old.columns if k in self._pixels] or self.columns
+        self.show_numbers, self.drawn, self.layout, self.columns_by_person = old.show_numbers, old.drawn, old.layout, old.columns_by_person
+        lost = [name for name, there in (("condition", str(old.condition)), ("limits", old.limits), ("area", old.pattern), ("selection", old.selected.any()),
+                                         ("order", old.sorting != ("number", False)), ("samples", old.samples)) if there]
+        if lost:
+            self.set_aside = old.called, lost
+
     def _inherit(self, old):
+        self.hold = old.hold
+        if not old.hold and self.other_things(old):
+            self._look_only(old)
+        else:
+            self._take_over(old)
+
+    def _take_over(self, old):
         """New data under the same name: selection by number, columns, sorting, condition and limits stay where they still mean something."""
         self.columns = [k for k in old.columns if k in self._pixels] or self.columns
         if old.sorting[0] in self.keys or old.sorting[0] in ("number", "verdict"):
@@ -822,7 +860,7 @@ class FeatureModel(Picking):
         self.wanted_view = text, at
 
     # -- one line of text ----------------------------------------------------------------- #
-    COMMANDS = ("where", "pattern", "names", "range", "limits", "select", "sort", "columns", "only", "gather", "rule", "numbers", "regions", "look", "zoom", "layout")
+    COMMANDS = ("where", "pattern", "names", "range", "limits", "select", "sort", "columns", "only", "gather", "hold", "rule", "numbers", "regions", "look", "zoom", "layout")
 
     def run(self, text):
         """Do what one line says (see the top of this module) and answer with one sentence."""
@@ -868,6 +906,9 @@ class FeatureModel(Picking):
         elif verb == "gather":
             self.gather = _switch(rest)
             self._changed(True)
+        elif verb == "hold":
+            self.hold = _switch(rest)
+            self._changed(False)
         elif verb == "rule":
             if rest.casefold() not in RULES:
                 raise ValueError("rule is inside (whole regions) or touch, not %r" % rest)
@@ -1107,8 +1148,8 @@ class FeatureModel(Picking):
             base = np.where((state == 2)[:, :, None], base // 4 + 130, base).astype(np.uint8)
             if self.layers is not None:                          # where regions overlap the colour is stronger
                 inside = state == 1
-                base[inside] = (base[inside] * 0.8 + np.array(STATE_COLOURS[1]) * 0.2).astype(np.uint8)
-            for code, colour in enumerate(STATE_COLOURS):
+                base[inside] = (base[inside] * 0.8 + np.array(self.mark) * 0.2).astype(np.uint8)
+            for code, colour in enumerate((STATE_COLOURS[0], self.mark, *STATE_COLOURS[2:])):
                 base[edge & (state == code) & (index > 0)] = colour
             marks.append(edge & chosen[index])
         for mark in marks:                                       # last: a selected region is seen whole, also below others
@@ -1131,6 +1172,13 @@ class FeatureModel(Picking):
         """The selected regions, as far as they are marked in the picture."""
         return np.zeros(self.count, bool) if self.unmarked else self.selected
 
+    @property
+    def mark(self):
+        """The colour of the outlines: the usual blue, or in a colour picture the one that is found least in it, so that it is not lost there."""
+        if "mark" not in self._hist:
+            self._hist["mark"] = mark_for(self.picture)
+        return self._hist["mark"]
+
     def states(self):
         """One code per region: 1 meets the condition, 2 does not (pale), 3 meets it but lies outside of the limits."""
         return np.where(self.passing, np.where(self.good, 1, 3), 2).astype(np.uint8)
@@ -1141,6 +1189,31 @@ class FeatureModel(Picking):
             return np.where(self.index > 0, np.uint8(150), np.uint8(40))
         from fullseye_view_widget import eight_bit
         return eight_bit(self.picture, {k: v for k, v in self.meta.items() if k != "labels"})
+
+
+#: Colours for outlines. Magenta is what is selected, red what lies outside of the limits.
+MARKS = ((86, 182, 232), (255, 214, 10), (60, 235, 90), (255, 140, 0))
+
+
+def _lab(rgb):
+    v = np.asarray(rgb, float) / 255
+    v = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+    x = v @ np.array([[0.4124, 0.2126, 0.0193], [0.3576, 0.7152, 0.1192], [0.1805, 0.0722, 0.9505]]) / np.array([0.9505, 1.0, 1.089])
+    f = np.where(x > 0.008856, np.cbrt(x), 7.787 * x + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def mark_for(picture):
+    """The colour of ``MARKS`` that the fewest pixels come near to (CIELAB); the blue stays unless another one is clearly better."""
+    if picture is None or picture.ndim != 3 or picture.shape[2] < 3 or not picture.size:
+        return MARKS[0]
+    step = max(1, int(math.sqrt(picture.shape[0] * picture.shape[1] / 20000)))
+    part = picture[::step, ::step, :3].reshape(-1, 3)
+    top = float(np.iinfo(part.dtype).max) if part.dtype.kind in "ui" else 1.0
+    seen = _lab(np.clip(np.nan_to_num(part.astype(float) / top), 0, 1) * 255)
+    near = [float(np.mean(np.clip(1 - np.linalg.norm(seen - _lab(c), axis=1) / 60, 0, 1))) for c in MARKS]
+    best = int(np.argmin(near))
+    return MARKS[best] if near[best] < near[0] - 0.02 else MARKS[0]
 
 
 STATE_COLOURS = ((0, 0, 0), (86, 182, 232), (150, 150, 150), (240, 100, 106))       # background, passes, pale, outside of the limits
