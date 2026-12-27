@@ -232,6 +232,25 @@ def _fourier_shift(img, dr, dc):
     return np.fft.ifft2(spectrum).real[p:p + h, p:p + w]
 
 
+def _trim_unseen(use, offsets):
+    """Set to False, in place, the pixels of ``use`` (model grid) that some image moved by one of ``offsets`` does not show.
+
+    ``_fourier_shift(img, -dr, -dc)`` reads the image at ``row + dr``: rows with ``row + dr`` outside the image wrap round
+    from the other side. A shift by a fraction of a pixel also mixes in the wrapped neighbour, so one more pixel goes on
+    both sides then. Each axis and each side on its own: a shift to the right hides columns on one side only."""
+    for axis, size in enumerate(use.shape):
+        for d in np.atleast_2d(offsets)[:, axis]:
+            whole = abs(d - round(d)) < 1e-9
+            d = float(round(d)) if whole else float(d)
+            low, high = (0.0, size - 1.0) if whole else (1.0, size - 2.0)
+            at = np.arange(size) + d
+            gone = (at < low) | (at > high)
+            if axis == 0:
+                use[gone, :] = False
+            else:
+                use[:, gone] = False
+
+
 def _offsets_against(ref, a):
     offs = np.zeros((a.shape[0], 2))
     psr = np.zeros(a.shape[0])
@@ -533,12 +552,7 @@ def varmodel_fit(stack, spread="moderated", far=1e-3, align="check", max_misalig
         if (mag > tol).any():
             raise ValueError("%s: residual misalignment after registration is %.2f px (> %g); the "
                              "samples differ by more than a translation" % (op, mag.max(), tol))
-        b = int(math.ceil(np.abs(registered).max())) + 1
-        if np.abs(registered).max() > 0:
-            valid[:b, :] = False
-            valid[-b:, :] = False
-            valid[:, :b] = False
-            valid[:, -b:] = False
+        _trim_unseen(valid, registered)
     use = valid & m
     if not use.any():
         raise ValueError("%s: no valid pixel left (mask / registered border)" % op)
@@ -652,8 +666,13 @@ def varmodel_score(image, model, mask=None, align="check"):
     ``varmodel_alignment`` and returned as ``offset``. ``align="check"`` REFUSES an image
     displaced by more than the model's ``max_misalign_px``; ``align="translate"`` registers it
     to the model by a Fourier shift, computes z in model coordinates and maps ``z`` /
-    ``exceed`` back onto the image grid by the rounded offset (the wrapped border is invalid),
-    so the maps line up with masks drawn on the original image. ``mask`` is on the image grid.
+    ``exceed`` back onto the image grid by the rounded offset (the pixels outside the overlap of
+    image and model are invalid, on the side the shift hides), so the maps line up with masks
+    drawn on the original image. ``mask`` is on the image grid.
+
+    ``n_unseen`` is the number of pixels asked for (the mask, or the whole image) that were NOT
+    scored: read it together with ``n_exceed``, which says nothing about them. With a ``mask`` a
+    ``RuntimeWarning`` gives it too; when no pixel asked for can be scored, a ``ValueError``.
 
     Raises ``ValueError`` when ``image`` is empty / not 2-D / non-finite, its shape differs
     from the model, ``model`` lacks the fitted keys, ``mask`` has the wrong shape, ``align`` is
@@ -696,13 +715,8 @@ def varmodel_score(image, model, mask=None, align="check"):
             raise ValueError("%s: the image is displaced by %.1f px (> a quarter of the image)" % (op, mag))
         work = _fourier_shift(img, -rr0, -cc0)
         ir, ic = int(round(rr0)), int(round(cc0))
-        b = int(math.ceil(mag)) + 1
-        if mag > 0:
-            use = use.copy()
-            use[:b, :] = False
-            use[-b:, :] = False
-            use[:, :b] = False
-            use[:, -b:] = False
+        use = use.copy()
+        _trim_unseen(use, (rr0, cc0))
     z = np.zeros_like(img)
     z[use] = (work[use] - center[use]) / spread[use]
     if ir or ic:                                          # 模型の座標 → 画像の座標(整数の並進)
@@ -711,8 +725,20 @@ def varmodel_score(image, model, mask=None, align="check"):
         mm = np.asarray(mask)
         if mm.shape != img.shape:
             raise ValueError("%s: mask %s must match the image %s" % (op, mm.shape, img.shape))
-        use = use & mm.astype(bool)
+        asked = mm.astype(bool)
+        use = use & asked
         z = np.where(use, z, 0.0)
+    else:
+        asked = np.ones(img.shape, dtype=bool)
+    n_unseen = int(np.count_nonzero(asked & ~use))
+    if not use.any():
+        raise ValueError("%s: none of the %d pixels asked for can be scored (offset (%.2f, %.2f) px; the mask is empty, or it "
+                         "lies outside the model's valid pixels or outside the overlap of image and model)"
+                         % (op, int(asked.sum()), rr0, cc0))
+    if mask is not None and n_unseen:
+        warnings.warn("varmodel_score: %d of the %d pixels of the mask were not inspected (outside the model's valid pixels, "
+                      "or outside the overlap of image and model); n_exceed says nothing about them"
+                      % (n_unseen, int(asked.sum())), RuntimeWarning, stacklevel=2)
     exceed = use & (np.abs(z) > k)
     from scipy import ndimage as ndi                       # noqa: PLC0415
     lab, nreg = ndi.label(exceed, structure=np.ones((3, 3), dtype=int))
@@ -747,7 +773,7 @@ def varmodel_score(image, model, mask=None, align="check"):
                       "the model on images taken in these conditions." % (trend, far, ne, far * nv),
                       RuntimeWarning, stacklevel=2)
     return {"z": z, "exceed": exceed, "regions": regions, "n_regions": int(nreg),
-            "n_exceed": ne, "n_valid": nv, "k": k, "far": far,
+            "n_exceed": ne, "n_valid": nv, "n_unseen": n_unseen, "k": k, "far": far,
             "expected_false": far * nv, "count_pvalue": pval, "offset": off, "align": align, "valid": use,
             "max_abs_z": float(np.abs(z).max()) if nv else 0.0, "z_trend": trend}
 
@@ -787,13 +813,8 @@ def _calibration_z_valid(image, model):
         raise ValueError("varmodel_score: the image is displaced by %.1f px (> a quarter of the image)" % mag)
     work = _fourier_shift(img, -rr0, -cc0)
     ir, ic = int(round(rr0)), int(round(cc0))
-    b = int(math.ceil(mag)) + 1
-    if mag > 0:
-        use = use.copy()
-        use[:b, :] = False
-        use[-b:, :] = False
-        use[:, :b] = False
-        use[:, -b:] = False
+    use = use.copy()
+    _trim_unseen(use, (rr0, cc0))
     z = np.zeros_like(img)
     z[use] = (work[use] - center[use]) / spread[use]
     if ir or ic:

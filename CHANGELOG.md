@@ -166,6 +166,11 @@ the same direction one full turn apart is offered when that one rests.
   view on both sides are now `unsure` too. Unreadable pixels (NaN, infinite) where the bead has to be are `unsure`, with or
   without `width_tol`; they were `missing`. The new key `num_unmeasured` counts the points that were not decided or whose
   width was not measured.
+- `varmodel_score` with `align="translate"`: **every pixel in the overlap of image and model is scored.** Before, the largest
+  shift was cut off on all four sides, so a mask near the border lost its pixels and a real defect there came back as 0
+  flags. Registered images now have more `n_valid`; `varmodel_fit` and `varmodel_calibrate` count the same way. The new key
+  `n_unseen` is the number of pixels asked for but not scored. **When no pixel asked for can be scored it is a ValueError**
+  (it was 0 flags with p = 1), and a mask that is partly not scored gives a RuntimeWarning.
 
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 
