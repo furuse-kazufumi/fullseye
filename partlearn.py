@@ -41,6 +41,7 @@ _PENALTY = (0.6, 0.35, 0.2, 0.12, 0.07, 0.04, 0.025, 0.015, 0.008, 0.004, 0.002,
 _STEPS = 100
 _EXACT = 1e-6
 _MOST_ITEMS = {"normal": 400, "few": 200}
+_RIDGE = 1e-4                     # variance (of standardised items) taken where the samples have none within either kind
 _UNUSED = (4.0, 1.25)             # an item that is not in use: unknown beyond so many spreads, and so many times as far as the farthest sample
 _SERIES = 0.65                    # AUC from which early and late good parts count as different
 
@@ -48,12 +49,18 @@ _SERIES = 0.65                    # AUC from which early and late good parts cou
 # --------------------------------------------------------------------------------------------------------------------- #
 # The two ways of learning, on standardised items                                                                       #
 # --------------------------------------------------------------------------------------------------------------------- #
+def _no_scatter(common: np.ndarray) -> bool:
+    return bool(np.trace(common) <= 1e-12 * len(common))
+
+
 def _normal_fit(z: np.ndarray, y: np.ndarray, own: float, shrink: float) -> list:
     """(mean, covariance) for good and bad. *own* 0: one common covariance, 1: one for each kind. Unbiased (divisor n - 1)."""
     mean = [z[y == k].mean(0) for k in (0, 1)]
     dev = [z[y == k] - mean[k] for k in (0, 1)]
     each = [d.T @ d for d in dev]
     common = (each[0] + each[1]) / (len(z) - 2)
+    if _no_scatter(common):                                                # every item is the same within each kind, as with a yes-no gauge
+        common, each = _RIDGE * np.eye(len(common)), [_RIDGE * np.eye(len(common)) * (len(d) - 1) for d in dev]
     out = []
     for k in (0, 1):
         c = (1 - own) * common + own * each[k] / (len(dev[k]) - 1)
@@ -223,6 +230,8 @@ class _Learned:
         s = trials[settings.index(best[1])]
         kept = s[(y == 0) & (s < best[2])]                                  # as far on the other side as no good part went: not good, unknown
         self.lowest = float(min(kept.min(), kept.mean() - 3 * kept.std()) - best[2]) if len(kept) > 1 else -math.inf
+        if len(kept) > 1 and np.ptp(kept) <= 1e-9 * np.abs(kept).max():     # all the same but for rounding: leave room for rounding
+            self.lowest -= 1e-6 * (1 + float(np.abs(kept).max()))
         return best[1], float(best[2])
 
     def _learn_normal(self, z, y, inner, cost):
@@ -273,7 +282,8 @@ class _Learned:
         for k in np.unique(inner):
             far[inner == k] = _nearest(_normal_fit(u[inner != k], y[inner != k], own, shrink), u[inner == k])
         self.kinds = _normal_fit(u, y, own, shrink)
-        return float(far.max())
+        still = np.concatenate([u[y == k] - u[y == k].mean(0) for k in (0, 1)])
+        return max(float(far.max()), 1.0 if _no_scatter(still.T @ still / (len(y) - 2)) else 0.0)
 
     def _learn_usual(self, x, y):
         """Middle and spread, item by item, of the samples that the model calls good: what the good parts of a later table should look like."""
@@ -336,6 +346,7 @@ def _auc(score, y) -> float:
 def _try(x, y, names, periods, method, cost, most_missing, op, folds, repeats, order=False, steps=(), same=None) -> dict:
     """Everything learned again without a part of the samples and tried on that part, *repeats* times over."""
     from scipy import stats
+    one = np.arange(len(y)) if same is None else np.unique(same, return_inverse=True)[1]
     scores, errors, aucs = np.full((repeats, len(y)), np.nan), [], []
     fall, used, settings = np.zeros(len(names)), np.zeros(len(names)), []
     for r in range(repeats):
@@ -363,30 +374,45 @@ def _try(x, y, names, periods, method, cost, most_missing, op, folds, repeats, o
 
     def width(v):                                                          # corrected for the shared samples: Nadeau and Bengio 2003
         return float(stats.t.ppf(0.975, count - 1) * math.sqrt(np.nanvar(v, ddof=1) * (1 / count + 1 / (folds - 1))))
-    good, bad = scores[:, y == 0], scores[:, y == 1]
 
-    def at_most(wrong):                                                    # exact binomial bound: no error among 30 parts still allows 10 %
-        n, k = wrong.shape[1], math.ceil(wrong.sum(1).mean())
+    def by_part(what, kind):                                               # a part counts once, with the share of its pictures
+        at = np.unique(one[y == kind], return_inverse=True)[1]
+        views = np.bincount(at)
+        return np.array([np.bincount(at, w) / views for w in what[:, y == kind].astype(float)])
+
+    def at_most(share):                                                    # exact binomial bound: no error among 30 parts still allows 10 %
+        n, k = share.shape[1], math.ceil(share.sum(1).mean() - 1e-9)
         return 100.0 if k >= n else float(100 * stats.beta.ppf(0.95, k + 1, n - k))
-    return {"dropped": float(100 * (good >= 0).mean()), "missed": float(100 * (bad < 0).mean()), "dropped_at_most": at_most(good >= 0),
-            "missed_at_most": at_most(bad < 0), "unknown_good": float(100 * np.isnan(good).mean()),
-            "unknown_bad": float(100 * np.isnan(bad).mean()), "error": float(np.mean(errors)), "width": width(errors), "auc": float(np.nanmean(aucs)), "auc_width": width(aucs),
+    dropped, missed = by_part(scores >= 0, 0), by_part(scores < 0, 1)
+    lost, blank = by_part(np.isnan(scores), 0), by_part(np.isnan(scores), 1)
+    return {"dropped": float(100 * dropped.mean()), "missed": float(100 * missed.mean()), "dropped_at_most": at_most(dropped),
+            "missed_at_most": at_most(missed), "unknown_good": float(100 * lost.mean()), "unknown_bad": float(100 * blank.mean()),
+            "good_parts": dropped.shape[1], "bad_parts": missed.shape[1],
+            "error": float(50 * (dropped.mean() + lost.mean() + missed.mean())), "width": width(errors), "auc": float(np.nanmean(aucs)), "auc_width": width(aucs),
             "folds": folds, "repeats": repeats, "settings": settings, "_scores": scores, "_fall": fall / count, "_used": used / count}
 
 
-def _series(x, y, names, periods, most_missing, op, place) -> Optional[dict]:
+def _series(x, y, names, periods, most_missing, op, place, same=None) -> Optional[dict]:
     """Can the first half of the good parts be told from the second half? They should be alike."""
     g = np.flatnonzero(y == 0)
     g = g[np.argsort(place[g], kind="stable")]
-    if len(g) < 4 * _LEAST:
+    one = np.arange(len(g)) if same is None else np.unique(same[g], return_inverse=True)[1]
+    if one.max() + 1 < 4 * _LEAST:                                         # parts, not pictures
         return None
-    half = (np.arange(len(g)) >= len(g) // 2).astype(np.int64)
+    turn = np.empty(one.max() + 1, np.int64)                               # the parts in the order of their middle picture; one part lies in one half
+    turn[np.argsort(np.bincount(one, np.arange(len(g))) / np.bincount(one), kind="stable")] = np.arange(len(turn))
+    half = (turn[one] >= len(turn) // 2).astype(np.int64)
     try:
-        t = _try(x[g], half, names, periods, "normal", 1.0, most_missing, op, 5, 1)
+        t = _try(x[g], half, names, periods, "normal", 1.0, most_missing, op, 5, 1, same=None if same is None else one)
     except ValueError:
         return None
     from scipy import stats
     s = t["_scores"][0]
+    if same is not None:                                                   # one value for each part: pictures of one part are no evidence of their own
+        seen = np.isfinite(s)
+        with np.errstate(invalid="ignore"):
+            s = np.bincount(one[seen], s[seen], len(turn)) / np.bincount(one[seen], minlength=len(turn))
+        half = (turn >= len(turn) // 2).astype(np.int64)
     ok = np.isfinite(s)
     p = float(stats.mannwhitneyu(s[ok & (half == 1)], s[ok & (half == 0)], alternative="greater").pvalue)
     return {"auc": t["auc"], "p_value": p, "differ": bool(t["auc"] >= _SERIES and p < 0.01)}
@@ -437,7 +463,8 @@ def object_learn(table: dict, good: list[int], bad: list[int], items: str | list
         ``model`` (for :func:`object_judge`), ``items`` (in use), ``order`` (all items tried, the most useful first: ``item``, ``fall`` = by how much the AUC falls
         on held-back parts when its values are mixed up, ``steady`` = share of the trials that used it), ``setting`` (what was chosen inside),
         ``held_back``: ``dropped`` and ``missed`` in percent, ``dropped_at_most`` and ``missed_at_most`` (what so few samples allow at most, at 95 %: no miss
-        among 30 bad parts still allows 10 %), ``unknown_good`` and ``unknown_bad`` in percent, ``error`` (mean of the good parts
+        among 30 bad parts still allows 10 %; with *part* these are parts, not pictures: each part counts once, with the share of its pictures judged
+        wrong, in all rates and limits here; ``good_parts`` and ``bad_parts`` say how many there were), ``unknown_good`` and ``unknown_bad`` in percent, ``error`` (mean of the good parts
         that do not pass, unknown ones included, and the bad ones that do) with its ``width`` (95 % of the cases lie within ± that; two ways differ only when
         their difference is wider; near 0 without errors, then read ``missed_at_most``), ``auc`` with ``auc_width``, ``settings`` (of each trial), ``dropped_good`` and ``missed_bad`` (numbers of the parts judged wrong in at least half of the repeats); ``without_tone`` (the same without
         the items in *tone*, or None), ``series`` (``auc`` with which the first half of the good parts can be told from the second, ``p_value``,
@@ -503,7 +530,7 @@ def object_learn(table: dict, good: list[int], bad: list[int], items: str | list
     scores, fall, used = held.pop("_scores"), held.pop("_fall"), held.pop("_used")
     for key, kind, wrong in (("dropped_good", 0, scores >= 0), ("missed_bad", 1, scores < 0)):
         held[key] = t.labels[rows[(y == kind) & (wrong.mean(0) >= 0.5)]]
-    series = _series(x, y, t.names, t.periods, most_missing, op, place[rows])
+    series = _series(x, y, t.names, t.periods, most_missing, op, place[rows], same)
     plain, light = None, _tone(tone, t, op)
     rest = [j for j, n in enumerate(t.names) if n not in light]
     if light and rest:
