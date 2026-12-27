@@ -247,6 +247,16 @@ def arm_from_urdf(xml, *, base_link: str | None = None, tip_link: str | None = N
         if e.get("filename"):
             ignored.append(e.get("filename"))
 
+    for tag in ("link", "joint"):                      # one name, one meaning
+        names = [e.get("name") for e in root.findall(tag)]
+        if not all(names) or len(set(names)) < len(names):
+            raise ValueError("arm_from_urdf: every <%s> needs a name of its own; not so: %s" % (
+                tag, sorted({str(k) for k in names if not k or names.count(k) > 1})))
+    for j in root.findall("joint"):
+        for tag in ("origin", "parent", "child", "axis", "limit", "mimic"):
+            if len(j.findall(tag)) > 1:
+                raise ValueError("arm_from_urdf: joint %r has more than one <%s>" % (j.get("name"), tag))
+
     def vec(e, key, default):
         text = None if e is None else e.get(key)
         if text is None:
@@ -330,6 +340,7 @@ def arm_from_urdf(xml, *, base_link: str | None = None, tip_link: str | None = N
                 _speeds("arm_from_urdf: velocity", spd, n, one), "urdf", ignored, base_pose)
     arm["joint_names"], arm["speed_unknown"] = tuple(names), tuple(unknown)
     arm["base_link"], arm["tip_link"] = link, tip_link
+    arm["link_names"] = tuple(e.get("name") for e in root.findall("link"))
     arm["unread"], arm["suspect"] = _urdf_unread(root, used, on_way), tuple(suspect)
     if suspect:
         import warnings
@@ -367,6 +378,7 @@ def _urdf_unread(root, used: set, on_way: set) -> tuple:
     """Names of all elements and attributes of a URDF that :func:`arm_from_urdf` does not use."""
     known = {"parent": {"link"}, "child": {"link"}, "origin": {"xyz", "rpy"}, "axis": {"xyz"}, "limit": {"lower", "upper", "velocity"}}
     out = ["robot@%s" % k for k in root.attrib if k not in ("name", "version")]
+    out += ["robot: text %r" % t.strip()[:40] for t in (root.text, *(e.tail for e in root)) if t and t.strip()]
     for e in root:
         if not isinstance(e.tag, str):
             continue

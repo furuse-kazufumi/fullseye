@@ -217,15 +217,18 @@ def test_wrong_units_in_a_scene_are_said(monkeypatch):
 
 
 def test_what_the_scene_reader_does_not_understand_is_named_or_refused():
+    here = {"position": {"x": 0, "y": 0, "z": 0}, "orientation": {"x": 0, "y": 0, "z": 0, "w": 1}}
+    zeros = {**here, "orientation": {"x": 0, "y": 0, "z": 0, "w": 0}}
+
     def scene(**o):
-        return {"world": {"collision_objects": [{"id": "a", "header": {"frame_id": "world"}, "pose": {"orientation": {"w": 1}}, **o}]}}
-    cyl = scene(primitives=[{"type": 3, "dimensions": [.4, .1]}, {"type": 1, "dimensions": [1, 1, 1]}], primitive_poses=[{}, {"position": {"x": 3}}])
+        return {"world": {"collision_objects": [{"id": "a", "header": {"frame_id": "world"}, "pose": here, **o}]}}
+    cyl = scene(primitives=[{"type": 3, "dimensions": [.4, .1]}, {"type": 1, "dimensions": [1, 1, 1]}], primitive_poses=[here, zeros])
     r = M.arm_scene_read(cyl)
     assert set(r["things"]) == {"a/1", "a/2"} and any("prism" in n for n in r["notes"]) and any("all zeros" in n for n in r["notes"])
     V = np.asarray(r["things"]["a/1"]["vertices"])[:64]
     edge = (V + np.roll(V, -1, axis=0)) / 2            # the flat sides lie on the cylinder, not inside it
     assert np.hypot(edge[:, 0], edge[:, 1]).min() == pytest.approx(.1) and np.ptp(np.asarray(r["things"]["a/1"]["vertices"])[:, 2]) == pytest.approx(.4)
-    r = M.arm_scene_read({**scene(primitives=[{"type": 4, "dimensions": [1, 1]}], primitive_poses=[{}], subframe_names=["x"], type={"key": "k"}),
+    r = M.arm_scene_read({**scene(primitives=[{"type": 4, "dimensions": [1, 1]}], primitive_poses=[here], subframe_names=["x"], type={"key": "k"}),
                           "link_padding": [{"link_name": "x", "padding": .1}], "object_colors": []})
     assert r["things"] == {} and [u.split(" (")[0] for u in r["unread"]] == ["link_padding", "a: subframe_names", "a: type", "a primitives[0]: type 4", "a: it has no shape that is read"]
     assert "frame" in M.arm_scene_read(scene(header={"frame_id": "camera"}))["unread"][0] and "operation" in M.arm_scene_read(scene(operation=1))["unread"][0]
@@ -237,7 +240,7 @@ def test_what_the_scene_reader_does_not_understand_is_named_or_refused():
 
 
 def test_a_plane_of_the_message_is_turned_and_moved_right():
-    r = M.arm_scene_read({"world": {"collision_objects": [{"id": "p", "planes": [{"coef": [0, 2, 0, -1]}], "plane_poses": [{"position": {"y": .1}, "orientation": {"w": 1}}]}]}})
+    r = M.arm_scene_read({"world": {"collision_objects": [{"id": "p", "planes": [{"coef": [0, 2, 0, -1]}], "plane_poses": [{"position": {"x": 0, "y": .1, "z": 0}, "orientation": {"x": 0, "y": 0, "z": 0, "w": 1}}]}]}})
     T = r["things"]["p"]["plane"]                      # 2 y - 1 = 0, moved by 0.1
     assert T[:3, 2] == pytest.approx([0, 1, 0]) and T[1, 3] == pytest.approx(.6) and any("thin" in n for n in r["notes"])
 

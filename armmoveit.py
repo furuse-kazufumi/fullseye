@@ -30,11 +30,11 @@ _SIDES = 64                                            # of the prism that stand
 
 # ---------------------------------------------------------------- names and numbers
 def _namer(taken=()):
-    """Names that XML, ROS and tf take, each once."""
+    """Names that are used once each. Names of a file are kept as they are (``keep``); others get only what ROS and tf take everywhere."""
     used = set(taken)
 
-    def name(text: str) -> str:
-        base = re.sub(r"\W", "_", str(text), flags=re.ASCII) or "part"
+    def name(text: str, keep: bool = False) -> str:
+        base = str(text) if keep else re.sub(r"\W", "_", str(text), flags=re.ASCII) or "part"
         out, k = base, 2
         while out in used:
             out, k = "%s_%d" % (base, k), k + 1
@@ -71,14 +71,25 @@ def _pose_to(T: np.ndarray) -> dict:
     return {"position": dict(zip("xyz", map(float, T[:3, 3]))), "orientation": dict(zip("xyzw", map(float, q)))}
 
 
-def _pose_from(what: str, pose, notes: list) -> np.ndarray:
+def _pose_from(what: str, pose, notes: list, missing: str = "") -> np.ndarray:
+    """A geometry_msgs/Pose. A part that is not there has the value a new message has, and is noted; unknown and half filled ones are refused."""
     from scipy.spatial.transform import Rotation
     if pose is None:
+        if missing:
+            notes.append("%s: %s" % (what, missing))
         return np.eye(4)
     pose = _map(what, pose)
-    at, turn = _map(what, pose.get("position") or {}), _map(what, pose.get("orientation") or {})
-    p = _finite(what + " position", [at.get(k, 0.0) for k in "xyz"], (3,))
-    q = _finite(what + " orientation", [turn.get(k, 0.0) for k in "xyzw"], (4,))
+    if set(pose) - {"position", "orientation"}:
+        raise ValueError("%s: a pose has position and orientation, not %s" % (what, ", ".join(sorted(map(str, set(pose) - {"position", "orientation"})))))
+    p, q = np.zeros(3), np.array([0.0, 0, 0, 1])
+    if pose.get("position") is None:
+        notes.append("%s: no position is given; taken as 0, 0, 0" % what)
+    else:
+        p = _xyz(what + " position", pose["position"], notes=notes)
+    if pose.get("orientation") is None:
+        notes.append("%s: no orientation is given; taken as not turned" % what)
+    else:
+        q = _xyz(what + " orientation", pose["orientation"], "xyzw", notes)
     n = float(np.linalg.norm(q))
     if n == 0:                                         # a message that was never filled in; MoveIt takes it as "not turned" too
         notes.append("%s: the orientation is all zeros; taken as not turned" % what)
@@ -86,6 +97,49 @@ def _pose_from(what: str, pose, notes: list) -> np.ndarray:
     if abs(n - 1) > 1e-3:
         raise ValueError("%s: the orientation is no unit quaternion x, y, z, w (length %.6g)" % (what, n))
     return _hom(Rotation.from_quat(q / n).as_matrix(), p)
+
+
+def _numbers(what: str, x, n: int | None = None) -> np.ndarray:
+    """A list of finite numbers. Text and true/false are no numbers, whatever numpy makes of them."""
+    x = _list(what, x)
+    if any(isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating)) for v in x):
+        raise ValueError("%s must be numbers, got %s" % (what, str(list(x))[:80]))
+    if n is not None and len(x) != n:
+        raise ValueError("%s must be %d numbers, got %d" % (what, n, len(x)))
+    return _finite(what, np.array(x, float))
+
+
+def _xyz(what: str, x, keys: str = "xyz", notes: list | None = None) -> np.ndarray:
+    """The fields x, y, z (w). With ``notes`` a missing one has the value of a new message (0, w 1), and is noted; else it is refused."""
+    x = _map(what, x)
+    lost = [k for k in keys if k not in x]
+    if lost and notes is not None and not set(x) - set(keys):
+        notes.append("%s: %s not given; taken as in a new message (0, w 1)" % (what, ", ".join(lost)))
+        x = {**{k: float(k == "w") for k in lost}, **x}
+    if set(x) != set(keys):
+        raise ValueError("%s must have the fields %s, got %s" % (what, ", ".join(keys), ", ".join(map(str, x)) or "none"))
+    return _numbers(what, [x[k] for k in keys])
+
+
+def _true(what: str, x) -> bool:
+    """A bool of a message: true, false, 0 or 1. The text "false" would count as true elsewhere."""
+    if isinstance(x, (bool, np.bool_)) or isinstance(x, (int, np.integer)) and x in (0, 1):
+        return bool(x)
+    raise ValueError("%s must be true or false, got %r" % (what, x))
+
+
+def _names(what: str, x) -> tuple:
+    x = tuple(_list(what, x))
+    if any(not isinstance(k, str) or not k for k in x):
+        raise ValueError("%s must be names, got %s" % (what, x))
+    return x
+
+
+def _once(what: str, names) -> tuple:
+    twice = sorted({k for k in names if names.count(k) > 1})
+    if twice:
+        raise ValueError("%s: %s is there more than once" % (what, ", ".join(twice)))
+    return names
 
 
 def _map(what: str, x) -> Mapping:
@@ -105,16 +159,25 @@ def _list(what: str, x) -> Sequence:
 
 # ---------------------------------------------------------------- the arm as links and joints
 def _links(arm: dict) -> dict:
-    """Link names: ``frames`` base, one per joint, flange, tip; ``parts`` part -> link; ``joints``; ``fixed`` = never compared pairs."""
-    name = _namer()
-    world, base = name("world"), name(arm.get("base_link", "base_link"))
-    moving = [name("link_%d" % (i + 1)) for i in range(arm["n"])]
-    flange, tip = name(arm.get("tip_link", "flange")), name("tip")
+    """Link names: ``frames`` base, one per joint, flange, tip; ``parts`` part -> link; ``joints``; ``fixed`` = never compared pairs;
+    ``renamed`` = names that had to be changed."""
+    read = "tip_link" in arm                           # its names are those of a file and stay; what is added gives way
+    name, joint, renamed = _namer(), _namer(), {}
+    base, flange = name(arm.get("base_link", "base_link"), read), name(arm.get("tip_link", "flange"), read)
+
+    def new(text, what):
+        out = name(text)
+        if out != text:
+            renamed[what] = out
+        return out
+    world = new("world", "world around the base")
+    moving = [new("link_%d" % (i + 1), "link %d" % (i + 1)) for i in range(arm["n"])]
+    tip = new("tip", "tip of the tool")
     mine = {base: [], **{k: [] for k in moving}}
     parts, hand = {"tool": tip}, []
     for rod in arm.get("body") or ():
         if rod[0] in arm.get("rods", ()):
-            parts[rod[0]] = name(rod[0])
+            parts[rod[0]] = new(rod[0], rod[0])
             hand.append(parts[rod[0]])
             mine[parts[rod[0]]] = [rod]
         else:
@@ -124,9 +187,9 @@ def _links(arm: dict) -> dict:
     fixed = [(a, b, "Adjacent") for a, b in zip(row, row[1:])]
     last = [moving[-1], *hand]
     fixed += [(a, b, "Adjacent") for i, a in enumerate(last) for b in last[i + 1:]]
-    joint = _namer()
+    joints = [joint(k, True) for k in _once("the joint names of the arm", tuple(map(str, arm["joint_names"])))]
     return {"world": world, "base": base, "moving": moving, "flange": flange, "tip": tip, "parts": parts, "mine": mine, "hand": hand,
-            "fixed": fixed, "joints": [joint(k) for k in arm["joint_names"]], "joint_namer": joint}
+            "fixed": fixed, "joints": joints, "joint_namer": joint, "renamed": renamed}
 
 
 def _geometry(rods, place: np.ndarray) -> list:
@@ -145,6 +208,10 @@ def _geometry(rods, place: np.ndarray) -> list:
     return out
 
 
+def _renamed(k: dict) -> list:
+    return ["%s: its link is called %s" % x for x in k["renamed"].items()]
+
+
 def arm_urdf_write(arm: dict, *, states=None) -> dict:
     """The arm as the text of a URDF, with an SRDF that names the group and the pairs of links not to be compared.
 
@@ -157,8 +224,9 @@ def arm_urdf_write(arm: dict, *, states=None) -> dict:
     MoveIt knows only whole links, so pairs of rods on neighbours that ``arm_clearance`` does compare are lost there. ``states`` is a mapping
     name -> joint values in rad (named positions such as "home").
 
-    Returned: ``urdf``, ``srdf``, ``links`` (part -> link), ``joint_names`` (letters outside A-Z, a-z, 0-9 and _ become _) and ``notes``: what the
-    files do not say. What the arm holds is no part of them; see :func:`arm_scene_write`. They describe where things are, not the
+    Returned: ``urdf``, ``srdf``, ``links`` (part -> link), ``joint_names``, ``notes`` (what the files do not say) and ``renamed``. Joint names, and the base and
+    tip links of an arm that was read from a file, keep their names. What is added gets a free name of letters, digits and _; where that is not the
+    name it had, ``renamed`` has both. What the arm holds is no part of them; see :func:`arm_scene_write`. They describe where things are, not the
     dynamics (no masses), and carry no safety function; a real arm needs the files of its maker and its own calibration."""
     _check_arm(arm)
     k = _links(arm)
@@ -167,15 +235,16 @@ def arm_urdf_write(arm: dict, *, states=None) -> dict:
         notes.append("the arm has no thickness (body): the links have no collision shape, so everything looks free")
     if arm.get("attached"):
         notes.append("held, not written here: %s (arm_scene_write)" % ", ".join(arm["attached"]))
-    robot = _quoted(_namer()(arm.get("name", "arm")))
-    out = ['<?xml version="1.0"?>', "<!-- lengths in m, angles in rad -->", "<robot name=%s>" % robot, '  <link name="%s"/>' % k["world"]]
+    notes += _renamed(k)
+    robot = _quoted(str(arm.get("name", "arm")))
+    out = ['<?xml version="1.0"?>', "<!-- lengths in m, angles in rad -->", "<robot name=%s>" % robot, "  <link name=%s/>" % _quoted(k["world"])]
 
     def link(name, rods=(), place=np.eye(4)):
         shape = _geometry(rods, place)
-        out.extend(['  <link name="%s">' % name, *shape, "  </link>"] if shape else ['  <link name="%s"/>' % name])
+        out.extend(["  <link name=%s>" % _quoted(name), *shape, "  </link>"] if shape else ["  <link name=%s/>" % _quoted(name)])
 
     def joint(name, kind, parent, child, T, more=()):
-        out.extend(['  <joint name="%s" type="%s">' % (name, kind), '    <parent link="%s"/>' % parent, '    <child link="%s"/>' % child,
+        out.extend(['  <joint name=%s type="%s">' % (_quoted(name), kind), "    <parent link=%s/>" % _quoted(parent), "    <child link=%s/>" % _quoted(child),
                     '    <origin xyz="%s" rpy="%s"/>' % (_row(T[:3, 3]), _row(_rpy(T[:3, :3]))), *more, "  </joint>"])
 
     fix = k["joint_namer"]
@@ -209,13 +278,14 @@ def arm_urdf_write(arm: dict, *, states=None) -> dict:
     out.append("</robot>")
 
     s = ['<?xml version="1.0"?>', "<robot name=%s>" % robot, '  <group name="arm">',
-         '    <chain base_link="%s" tip_link="%s"/>' % (k["base"], k["tip"]), "  </group>"]
+         "    <chain base_link=%s tip_link=%s/>" % (_quoted(k["base"]), _quoted(k["tip"])), "  </group>"]
     for name, q in (states or {}).items():
         q = _finite("states[%r]" % name, q, (arm["n"],))
         s += ['  <group_state name=%s group="arm">' % _quoted(str(name)),
-              *('    <joint name="%s" value="%r"/>' % (j, float(v)) for j, v in zip(k["joints"], q)), "  </group_state>"]
-    s += ['  <disable_collisions link1="%s" link2="%s" reason="%s"/>' % p for p in k["fixed"]] + ["</robot>"]
-    return {"urdf": "\n".join(out) + "\n", "srdf": "\n".join(s) + "\n", "links": k["parts"], "joint_names": tuple(k["joints"]), "notes": notes}
+              *('    <joint name=%s value="%r"/>' % (_quoted(j), float(v)) for j, v in zip(k["joints"], q)), "  </group_state>"]
+    s += ["  <disable_collisions link1=%s link2=%s reason=%s/>" % tuple(map(_quoted, p)) for p in k["fixed"]] + ["</robot>"]
+    return {"urdf": "\n".join(out) + "\n", "srdf": "\n".join(s) + "\n", "links": k["parts"], "joint_names": tuple(k["joints"]), "renamed": k["renamed"],
+            "notes": notes}
 
 
 def arm_srdf_read(xml) -> dict:
@@ -241,46 +311,56 @@ def arm_srdf_read(xml) -> dict:
     def rest(e, where, known, children=()):
         out["unread"] += ["%s@%s" % (where, k) for k in e.attrib if k not in known]
         out["unread"] += ["%s/%s" % (where, c.tag) for c in e if c.tag not in children]
+        out["unread"] += ["%s: text %r" % (where, t.strip()[:40]) for t in (e.text, *(c.tail for c in e)) if t and t.strip()]
 
+    def put(into, key, x, what):
+        if key in into:
+            raise ValueError("arm_srdf_read: %s %r is there more than once" % (what, key))
+        into[key] = x
+        return x
+
+    inside = {"chain": ("base_link", "tip_link"), "joint": ("name",), "link": ("name",), "group": ("name",)}
     rest(root, "robot", ("name", "version"), ("group", "group_state", "end_effector", "virtual_joint", "passive_joint", "disable_collisions"))
     for e in root:
         if e.tag == "group":
             name, = need(e, "name")
-            g = out["groups"].setdefault(name, {"chains": [], "joints": [], "links": [], "groups": []})
-            rest(e, "group %s" % name, ("name",), ("chain", "joint", "link", "group"))
+            g = put(out["groups"], name, {"chains": [], "joints": [], "links": [], "groups": []}, "group")
+            rest(e, "group %s" % name, ("name",), tuple(inside))
             for c in e:
-                if c.tag == "chain":
-                    g["chains"].append(need(c, "base_link", "tip_link"))
-                elif c.tag in ("joint", "link", "group"):
-                    g[c.tag + "s"] += need(c, "name")
+                if c.tag in inside:
+                    x = need(c, *inside[c.tag])
+                    rest(c, "group %s/%s %s" % (name, c.tag, x[-1]), inside[c.tag])
+                    g[c.tag + "s"].append(x if c.tag == "chain" else x[0])
         elif e.tag == "group_state":
             group, name = need(e, "group", "name")
             rest(e, "group_state %s" % name, ("name", "group"), ("joint",))
-            at = out["states"].setdefault((group, name), {})
+            at = put(out["states"], (group, name), {}, "group_state")
             for c in e.findall("joint"):
                 j, value = need(c, "name", "value")
+                rest(c, "group_state %s/joint %s" % (name, j), ("name", "value"))
                 try:
                     v = [float(x) for x in value.split()]
                 except ValueError:
                     v = []
                 if not v or not np.isfinite(v).all():
                     raise ValueError("arm_srdf_read: state %r: the value %r of joint %r is no number" % (name, value, j))
-                at[j] = v[0] if len(v) == 1 else tuple(v)
+                put(at, j, v[0] if len(v) == 1 else tuple(v), "in state %r the joint" % name)
                 if max(map(abs, v)) > 2 * _TWO_PI:
                     out["suspect"].append("state %s, joint %s: %s is more than two turns in rad; is it in degrees?" % (name, j, value))
         elif e.tag == "end_effector":
-            name, = need(e, "name")
-            out["end_effectors"][name] = {k: e.get(k) for k in ("parent_link", "group", "parent_group")}
+            name, *_ = need(e, "name", "parent_link", "group")
+            put(out["end_effectors"], name, {k: e.get(k) for k in ("parent_link", "group", "parent_group")}, "end_effector")
             rest(e, "end_effector %s" % name, ("name", "parent_link", "group", "parent_group"))
         elif e.tag == "virtual_joint":
-            name, = need(e, "name")
-            out["virtual_joints"][name] = {k: e.get(k) for k in ("type", "parent_frame", "child_link")}
+            name, *_ = need(e, "name", "type", "parent_frame", "child_link")
+            put(out["virtual_joints"], name, {k: e.get(k) for k in ("type", "parent_frame", "child_link")}, "virtual_joint")
             rest(e, "virtual_joint %s" % name, ("name", "type", "parent_frame", "child_link"))
         elif e.tag == "passive_joint":
             out["passive_joints"] += need(e, "name")
-            rest(e, "passive_joint", ("name",))
+            rest(e, "passive_joint %s" % e.get("name"), ("name",))
         elif e.tag == "disable_collisions":
-            out["disabled"].append((*need(e, "link1", "link2"), e.get("reason", "")))
+            pair = need(e, "link1", "link2")
+            out["disabled"].append((*pair, e.get("reason", "")))
             rest(e, "disable_collisions", ("link1", "link2", "reason"))
     out["unread"] = tuple(dict.fromkeys(out["unread"]))
     return {**out, **{k: tuple(out[k]) for k in ("passive_joints", "disabled", "suspect")}}
@@ -344,10 +424,21 @@ def arm_scene_write(arm: dict, things=None, q_rad=None, *, leave_out=(), frame: 
         raise ValueError("arm_scene_write: frame must be the name of a frame, got %r" % (frame,))
     k, own = _links(arm), "tip_link" not in arm
     notes, objects, held, pairs = [], [], [], set()
-    all_links = [*k["mine"], *(() if not own else (k["flange"], k["tip"]))]
-    clash = [n for n in (*things, *arm.get("attached", ())) if n in all_links]
+    all_links = [*k["mine"], k["flange"], k["tip"]] if own else list(arm.get("link_names", (k["base"], k["flange"])))
+    clash = [n for n in (*things, *arm.get("attached", ())) if n in (*all_links, k["world"] if own else "world", frame)]
+    if own:
+        notes += _renamed(k)
+        if frame not in (*all_links, k["world"]):
+            notes.append("the frame %r is no link of arm_urdf_write; MoveIt has to know where it is" % frame)
+    else:
+        placed = not np.allclose(arm.get("base", np.eye(4)), np.eye(4), rtol=0, atol=1e-12)
+        if frame == k["base"] and placed:
+            raise ValueError("arm_scene_write: the arm has a base_pose, so its things are given in the world and not as seen from %r" % frame)
+        if frame not in all_links:
+            notes.append("the frame %r is no link of the file; MoveIt has to know where the link %r is in it%s" % (
+                frame, k["base"], " (base_pose, which the file does not have)" if placed else ""))
     if clash:
-        raise ValueError("arm_scene_write: %s: a thing and a link have the same name; MoveIt cannot tell them apart" % ", ".join(clash))
+        raise ValueError("arm_scene_write: %s: a thing and a link or frame have the same name; MoveIt cannot tell them apart" % ", ".join(clash))
     for name, x in things.items():
         o, said = _object(name, x, frame)
         objects.append(o)
@@ -395,10 +486,10 @@ def arm_scene_write(arm: dict, things=None, q_rad=None, *, leave_out=(), frame: 
              "attached_collision_objects": held, "is_diff": True}
     if q_rad is not None:
         q = _finite("q_rad", q_rad, (arm["n"],))
-        state["joint_state"].update(name=list(k["joints"]) if own else list(arm["joint_names"]), position=q.tolist())
+        state["joint_state"].update(name=list(k["joints"]), position=q.tolist())
     elif held:
         notes.append("no q_rad: the held part goes to wherever the robot stands")
-    return {"type": _SCENE, "msg": {"name": "fullseye", "robot_model_name": _namer()(arm.get("name", "arm")) if own else arm["name"], "robot_state": state,
+    return {"type": _SCENE, "msg": {"name": "fullseye", "robot_model_name": str(arm.get("name", "arm")), "robot_state": state,
                       "allowed_collision_matrix": acm, "world": {"collision_objects": objects}, "is_diff": True}, "notes": notes}
 
 
@@ -415,25 +506,32 @@ def _prism(what: str, dims) -> dict:
     return {"vertices": V, "faces": F}
 
 
-def _shapes(o: Mapping, what: str, notes: list, unread: list) -> list:
+def _shapes(o: Mapping, what: str, notes: list, unread: list, rest) -> list:
     """The shapes of a CollisionObject as pairs (thing without its place, its place in the object)."""
     out = []
     balls: dict = {}
     for kind in ("primitives", "meshes", "planes"):
         shapes = _list("%s %s" % (what, kind), o.get(kind))
         poses = _list("%s poses" % what, o.get(kind[:-1] + "_poses" if kind != "meshes" else "mesh_poses"))
-        if len(poses) not in (0, len(shapes)):
+        if len(poses) != len(shapes) and (len(poses) or len(shapes) > 1):
             raise ValueError("%s: %d %s but %d poses" % (what, len(shapes), kind, len(poses)))
         for i, s in enumerate(shapes):
             tag = "%s %s[%d]" % (what, kind, i)
-            s, T = _map(tag, s), _pose_from(tag, poses[i] if len(poses) else None, notes)
+            s, T = _map(tag, s), _pose_from(tag, poses[i] if len(poses) else None, notes, "no pose is given; taken at the place of the object")
             if kind == "meshes":
-                V = [[_map(tag, v).get(c) for c in "xyz"] for v in _list(tag, s.get("vertices"))]
-                F = [_map(tag, f).get("vertex_indices") for f in _list(tag, s.get("triangles"))]
-                V = _finite(tag + " vertices", V)
-                out.append(({"vertices": V, "faces": np.asarray(F)}, T))
+                rest(tag, s, "mesh")
+                V = [_xyz(tag + " vertex", v) for v in _list(tag, s.get("vertices"))]
+                F = [_map(tag, f) for f in _list(tag, s.get("triangles"))]
+                for f in F:
+                    rest(tag + " triangle", f, "triangle")
+                F = [_list(tag, f.get("vertex_indices")) for f in F]
+                if not V or not F or any(len(f) != 3 or any(isinstance(n, (bool, np.bool_)) or not isinstance(n, (int, np.integer)) or not 0 <= n < len(V)
+                                                            for n in f) for f in F):
+                    raise ValueError("%s: it needs vertices, and triangles of three vertex_indices from 0 to %d" % (tag, len(V) - 1))
+                out.append(({"vertices": np.array(V), "faces": np.array(F, int)}, T))
             elif kind == "planes":
-                c = _finite(tag + " coef", s.get("coef"), (4,))
+                rest(tag, s, "plane")
+                c = _numbers(tag + " coef", s.get("coef"), 4)
                 n = float(np.linalg.norm(c[:3]))
                 if n < 1e-12:
                     raise ValueError("%s: the normal is zero" % tag)
@@ -441,9 +539,12 @@ def _shapes(o: Mapping, what: str, notes: list, unread: list) -> list:
                 notes.append("%s: MoveIt means a thin plane; here everything below it is solid" % tag)
                 out.append(({"plane": None}, T @ _hom(_z_to(c[:3] / n), -c[3] * c[:3] / n ** 2)))
             else:
-                size = _finite(tag + " dimensions", s.get("dimensions"))
+                rest(tag, s, "primitive")
+                size = _numbers(tag + " dimensions", s.get("dimensions"))
                 kinds = {_BOX: 3, _SPHERE: 1, _CYLINDER: 2}
-                if s.get("type") not in kinds:
+                if isinstance(s.get("type"), (bool, np.bool_)) or not isinstance(s.get("type"), (int, np.integer)):
+                    raise ValueError("%s: type must be a whole number (1 box, 2 sphere, 3 cylinder), got %r" % (tag, s.get("type")))
+                if s["type"] not in kinds:
                     unread.append("%s: type %r (box, sphere and cylinder are read)" % (tag, s.get("type")))
                     continue
                 if size.shape != (kinds[s["type"]],) or not (size > 0).all():
@@ -473,7 +574,12 @@ _READ = {"scene": {"name", "robot_model_name", "robot_state", "allowed_collision
          "robot_state": {"joint_state", "attached_collision_objects", "is_diff"}, "joint_state": {"header", "name", "position"},
          "world": {"collision_objects"}, "acm": {"entry_names", "entry_values"},
          "object": {"header", "id", "pose", "primitives", "primitive_poses", "meshes", "mesh_poses", "planes", "plane_poses", "operation"},
-         "attached": {"link_name", "object", "touch_links"}}
+         "attached": {"link_name", "object", "touch_links"}, "header": {"frame_id"}, "mesh": {"vertices", "triangles"}, "triangle": {"vertex_indices"},
+         "entry": {"enabled"}, "plane": {"coef"}, "primitive": {"type", "dimensions"}}
+#: The other fields of the messages. They are named when they are filled in; a field that is in neither list always is.
+_ELSE = {"scene": {"fixed_frame_transforms", "link_padding", "link_scale", "object_colors"}, "robot_state": {"multi_dof_joint_state"},
+         "joint_state": {"velocity", "effort"}, "world": {"octomap"}, "acm": {"default_entry_names", "default_entry_values"},
+         "object": {"type", "subframe_names", "subframe_poses"}, "attached": {"weight", "detach_posture"}, "header": {"stamp"}, "primitive": {"polygon"}}
 
 
 def _filled(x) -> bool:
@@ -499,7 +605,11 @@ def arm_scene_read(scene, *, frame: str = "world") -> dict:
 
     Objects in another frame than ``frame`` are named in ``unread``, not placed by guess: something that is there would then be missing, so look at
     ``unread`` before a gap is believed. Cylinders become prisms round them; cones and octomaps are not read. Values that look like mm or degrees are
-    named in ``notes``."""
+    named in ``notes``.
+
+    Refused, since any reading would be a guess: text or a number other than 0 and 1 where true or false belongs, text where a number belongs, names
+    that are there twice, a pose with other fields than position (x, y, z) and orientation (x, y, z, w). What is missing of a pose, or the frame,
+    has the value of a new message (0, w 1, ``frame``); ``notes`` says so."""
     scene = _map("arm_scene_read: scene", scene)
     if "msg" in scene:
         if scene.get("type", _SCENE) not in (_SCENE, "moveit_msgs/PlanningScene"):
@@ -508,19 +618,27 @@ def arm_scene_read(scene, *, frame: str = "world") -> dict:
     unread, notes = [], []
 
     def rest(what, x, kind):
-        unread.extend("%s: %s" % (what, k) if what else str(k) for k, v in x.items() if k not in _READ[kind] and _filled(v))
+        unread.extend("%s: %s" % (what, k) if what else str(k) for k, v in x.items()
+                      if k not in _READ[kind] and (k not in _ELSE.get(kind, ()) or _filled(v)))
 
     def objects(o, what, home):
         rest(what, o, "object")
-        head = _map(what, o.get("header") or {}).get("frame_id") or home
-        if head != home:
+        head = o.get("header")
+        head = {} if head is None else _map(what + " header", head)
+        rest(what + " header", head, "header")
+        head = head.get("frame_id", "")
+        if not isinstance(head, str):
+            raise ValueError("arm_scene_read: %s: frame_id must be a name, got %r" % (what, head))
+        if not head and home == frame:
+            notes.append("%s: it names no frame; taken as given in %r" % (what, frame))
+        elif head != home:
             unread.append("%s: it is given in the frame %r, not %r" % (what, head, home))
             return []
-        if o.get("operation") not in (None, 0, b"\x00", "\x00"):
+        if isinstance(o.get("operation"), bool) or o.get("operation") not in (None, 0, b"\x00", "\x00"):
             unread.append("%s: operation %r (only ADD = 0 is read)" % (what, o["operation"]))
             return []
-        T = _pose_from(what, o.get("pose"), notes)
-        some = _shapes(o, what, notes, unread)
+        T = _pose_from(what, o.get("pose"), notes, "no pose is given; taken at the origin of %r" % home)
+        some = _shapes(o, what, notes, unread, rest)
         if not some:
             unread.append("%s: it has no shape that is read" % what)
         big = [v for s, P in some for v in (np.abs(P[:3, 3]).max(), np.max(s.get("box", 0)), s.get("radius_m", 0),
@@ -539,7 +657,9 @@ def arm_scene_read(scene, *, frame: str = "world") -> dict:
         return name
 
     rest("", scene, "scene")
-    world, state = (_map(k, scene.get(k) or {}) for k in ("world", "robot_state"))
+    world, state, acm = (_map(k, {} if scene.get(k) is None else scene[k]) for k in ("world", "robot_state", "allowed_collision_matrix"))
+    for what, x in (("is_diff", scene), ("robot_state is_diff", state)):
+        _true(what, x.get("is_diff", False))
     rest("world", world, "world")
     rest("robot_state", state, "robot_state")
     things, attached = {}, {}
@@ -556,10 +676,11 @@ def arm_scene_read(scene, *, frame: str = "world") -> dict:
             put(things, key, _placed(s, T))
     for a in _list("attached_collision_objects", state.get("attached_collision_objects")):
         a = _map("attached object", a)
-        o, link = _map("attached object", a.get("object") or {}), a.get("link_name")
+        o, link = _map("attached object", a.get("object")), a.get("link_name")
         name = ident(o, "an attached object")
-        if not link:
+        if not isinstance(link, str) or not link:
             raise ValueError("arm_scene_read: attached object %r names no link" % name)
+        touch = _names("%s touch_links" % name, a.get("touch_links"))
         rest(name, a, "attached")
         for key, s, T in named(name, objects(o, name, link)):
             if "plane" in s:
@@ -567,20 +688,26 @@ def arm_scene_read(scene, *, frame: str = "world") -> dict:
                 continue
             if "box" not in s:
                 s, T = _placed(s, T), np.eye(4)
-            put(attached, key, {"shape": s, "pose": T, "link": link, "touch": tuple(_list(name, a.get("touch_links")))})
-    joints = _map("joint_state", state.get("joint_state") or {})
+            put(attached, key, {"shape": s, "pose": T, "link": link, "touch": touch})
+    joints = _map("joint_state", {} if state.get("joint_state") is None else state["joint_state"])
     rest("joint_state", joints, "joint_state")
-    names, q = tuple(_list("joint names", joints.get("name"))), _list("joint positions", joints.get("position"))
+    if joints.get("header"):
+        rest("joint_state header", _map("joint_state header", joints["header"]), "header")
+    names, q = _once("arm_scene_read: joint_state", _names("joint names", joints.get("name"))), _numbers("joint positions", joints.get("position"))
     if len(names) != len(q):
         raise ValueError("arm_scene_read: %d joint names but %d positions" % (len(names), len(q)))
-    q = _finite("joint positions", q) if names else None
+    q = q if names else None
     if names and np.abs(q).max() > 2 * _TWO_PI:
         notes.append("joint positions of more than two turns (%s); are they in degrees? The message is in rad" % ", ".join(
             n for n, v in zip(names, q) if abs(v) > 2 * _TWO_PI))
-    acm = _map("allowed_collision_matrix", scene.get("allowed_collision_matrix") or {})
     rest("allowed_collision_matrix", acm, "acm")
-    who = _list("entry_names", acm.get("entry_names"))
-    rows = [_list("enabled", _map("entry", r).get("enabled")) for r in _list("entry_values", acm.get("entry_values"))]
+    who = _once("arm_scene_read: entry_names", _names("entry_names", acm.get("entry_names")))
+    for v in _list("default_entry_values", acm.get("default_entry_values")):
+        _true("default_entry_values", v)
+    rows = []
+    for x in _list("entry_values", acm.get("entry_values")):
+        rest("allowed_collision_matrix entry", _map("entry", x), "entry")
+        rows.append([_true("allowed_collision_matrix enabled", v) for v in _list("enabled", x.get("enabled"))])
     if len(rows) != len(who) or any(len(r) != len(who) for r in rows):
         raise ValueError("arm_scene_read: the allowed_collision_matrix is not square with one row per name")
     ok = np.array(rows, bool).reshape(len(who), len(who))
