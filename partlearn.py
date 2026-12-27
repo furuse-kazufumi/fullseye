@@ -27,7 +27,7 @@ from typing import Any, Mapping, Optional
 import numpy as np
 
 from mtmethod import _least_loss, _positive, _share, _Table
-from mtmethod import _middle_angle, _unwrap
+from mtmethod import _as_mapping, _middle_angle, _said_of_suspects, _same_units, _suspects, _unwrap, _wide
 from mvclass import _log_gauss
 from objitems import ITEMS
 
@@ -156,11 +156,11 @@ def _folds(y: np.ndarray, k: int, seed: int) -> np.ndarray:
 class _Learned:
     """A model from the rows *x* (nan = missing) with y 0 good, 1 bad. Nothing outside these rows is looked at."""
 
-    def __init__(self, x, y, names, periods, method, cost, most_missing, op, seed=0):
+    def __init__(self, x, y, names, periods, method, cost, most_missing, op, seed=0, steps=()):
         self.op, self.method, self.left_out = op, method, {}
         n = len(x)
         gone = np.isnan(x).sum(0)
-        centre, keep = np.zeros(len(names)), []
+        centre, keep, self.watch = np.zeros(len(names)), [], {}
         for j, name in enumerate(names):
             v = x[np.isfinite(x[:, j]), j]
             if len(v) < 2 or gone[j] > max(1, most_missing * n):
@@ -171,12 +171,17 @@ class _Learned:
                 if agree < 0.5:
                     self.left_out[name] = "the parts lie in every direction: the angle has no middle"
                     continue
-            elif np.ptp(v) <= 1e-9 * max(np.abs(v).max(), 1e-300):
+            straight = _unwrap(v, centre[j], periods[name]) if periods[name] else v
+            low, high = _wide(straight, name in steps)
+            if not (periods[name] and high - low >= periods[name]):
+                self.watch[name] = {"low": low, "high": high, "period": float(periods[name])}
+            if not periods[name] and np.ptp(v) <= 1e-9 * max(np.abs(v).max(), 1e-300):
                 self.left_out[name] = "the same in all parts"
                 continue
             keep.append(j)
         if not keep:
             raise ValueError("%s: no item is left: %s" % (op, "; ".join("%s (%s)" % i for i in self.left_out.items())))
+        self.at_all = list(names)
         self.at, self.names = np.array(keep), [names[j] for j in keep]
         self.centre, self.period = centre[keep], np.array([periods[k] for k in self.names])
         s = self._straight(x)
@@ -190,6 +195,8 @@ class _Learned:
         inner = _folds(y, min(5, int((y == 0).sum()), int((y == 1).sum())), seed)
         getattr(self, "_learn_" + method)(z, y, inner, cost)
         self.reach = self._learn_reach(z, y, inner)
+        used = {self.names[j] for j in self.used}
+        self.watch = {n: w for n, w in self.watch.items() if n not in used}
 
     def _straight(self, x):
         s = np.array(x[:, self.at], np.float64)
@@ -274,11 +281,20 @@ class _Learned:
         """Score (nan where unknown) and reach (above 1: outside what was learned; nan: a value is missing)."""
         z = self.rows(x)
         need = np.isfinite(z[:, self.used]).all(1)
+        self.why = np.where(need, "", "a value is missing").astype(object)
         z = np.where(np.isfinite(z), z, 0.0)                               # items that are not in use may be missing
         score, reach = np.full(len(z), np.nan), np.full(len(z), np.nan)
         if need.any():
             reach[need] = _nearest(self.kinds, z[need][:, self.used]) / self.reach if self.kinds is not None else 0.0
             inside = need & (np.nan_to_num(reach, nan=np.inf) <= 1)
+            self.why[need & ~inside] = "unlike all samples"
+            for n, w in self.watch.items():                                # items the model does not use: nobody else would look
+                v = x[:, self.at_all.index(n)]
+                v = _unwrap(v, (w["low"] + w["high"]) / 2, w["period"]) if w["period"] else v
+                with np.errstate(invalid="ignore"):
+                    far = inside & ((v < w["low"]) | (v > w["high"]))
+                self.why[far] = "%s is far from all samples, and the model does not use it" % n
+                inside &= ~far
             if inside.any():
                 score[inside] = self.score(z[inside])
         return score, reach
@@ -298,7 +314,7 @@ def _auc(score, y) -> float:
     return float((rankdata(score)[y == 1].sum() - m * (m + 1) / 2) / (n * m))
 
 
-def _try(x, y, names, periods, method, cost, most_missing, op, folds, repeats, order=False) -> dict:
+def _try(x, y, names, periods, method, cost, most_missing, op, folds, repeats, order=False, steps=()) -> dict:
     """Everything learned again without a part of the samples and tried on that part, *repeats* times over."""
     from scipy import stats
     scores, errors, aucs = np.full((repeats, len(y)), np.nan), [], []
@@ -307,7 +323,7 @@ def _try(x, y, names, periods, method, cost, most_missing, op, folds, repeats, o
         f = _folds(y, folds, 100 + r)
         for k in range(folds):
             a, b = f != k, f == k
-            m = _Learned(x[a], y[a], names, periods, method, cost, most_missing, op, seed=r)
+            m = _Learned(x[a], y[a], names, periods, method, cost, most_missing, op, seed=r, steps=steps)
             s = scores[r, b] = m.judge(x[b])[0]
             settings.append(m.setting)
             g, h = s[y[b] == 0], s[y[b] == 1]
@@ -403,7 +419,8 @@ def object_learn(table: dict, good: list[int], bad: list[int], items: str | list
         that do not pass, unknown ones included, and the bad ones that do) with its ``width`` (95 % of the cases lie within ± that; two ways differ only when
         their difference is wider; near 0 without errors, then read ``missed_at_most``), ``auc`` with ``auc_width``, ``settings`` (of each trial), ``dropped_good`` and ``missed_bad`` (numbers of the parts judged wrong in at least half of the repeats); ``without_tone`` (the same without
         the items in *tone*, or None), ``series`` (``auc`` with which the first half of the good parts can be told from the second, ``p_value``,
-        ``differ``), ``convergence`` (``iterations``, ``residual``, ``converged``), ``left_out`` and ``notes``. An empty input raises ``ValueError``.
+        ``differ``), ``convergence`` (``iterations``, ``residual``, ``converged``), ``suspects`` (``good``,
+        ``bad``: samples far from the others of their kind, as in :func:`mt_space`; none is removed), ``left_out`` and ``notes``. An empty input raises ``ValueError``.
 
     Notes
     -----
@@ -422,6 +439,7 @@ def object_learn(table: dict, good: list[int], bad: list[int], items: str | list
     ['good', 'bad', 'unknown']
     """
     op = "object_learn"
+    table = _as_mapping(table, op)
     if method not in _MOST_ITEMS:
         raise ValueError("%s: method must be 'normal' or 'few', got %r" % (op, method))
     for name, v, low, high in (("folds", folds, 2, 20), ("repeats", repeats, 1, 50)):
@@ -445,8 +463,8 @@ def object_learn(table: dict, good: list[int], bad: list[int], items: str | list
     notes = t.notes + t.choice_note(g, b)
     folds = int(min(folds, len(g), len(b)))
     args = method, cost, most_missing, op
-    m = _Learned(x, y, t.names, t.periods, *args)
-    held = _try(x, y, t.names, t.periods, *args, folds, int(repeats), order=True)
+    m = _Learned(x, y, t.names, t.periods, *args, steps=t.whole)
+    held = _try(x, y, t.names, t.periods, *args, folds, int(repeats), order=True, steps=t.whole)
     scores, fall, used = held.pop("_scores"), held.pop("_fall"), held.pop("_used")
     for key, kind, wrong in (("dropped_good", 0, scores >= 0), ("missed_bad", 1, scores < 0)):
         held[key] = t.labels[rows[(y == kind) & (wrong.mean(0) >= 0.5)]]
@@ -455,10 +473,24 @@ def object_learn(table: dict, good: list[int], bad: list[int], items: str | list
     rest = [j for j, n in enumerate(t.names) if n not in light]
     if light and rest:
         try:
-            plain = _try(x[:, rest], y, [t.names[j] for j in rest], t.periods, *args, folds, int(repeats))
+            plain = _try(x[:, rest], y, [t.names[j] for j in rest], t.periods, *args, folds, int(repeats), steps=t.whole)
             plain = {k: v for k, v in plain.items() if not k.startswith("_") and k != "settings"}
         except ValueError:
             notes.append("the items that do not depend on the light are too few or too poor for a trial of their own")
+    who = {}
+    for kind, r in (("good", g), ("bad", b)):
+        z = m.rows(t.x[r])
+        full = np.isfinite(z).all(1)
+        who[kind] = _suspects(z[full], t.labels[r][full], m.names)
+        if kind == "good":
+            notes += _said_of_suspects(who[kind], len(r))
+        elif len(who[kind]["label"]):
+            notes.append("%d of the %d bad samples lie far from the other bad ones (%s): another kind of fault, or not bad at all; look at them"
+                         % (len(who[kind]["label"]), len(r), ", ".join(map(str, who[kind]["label"][:12].tolist()))))
+    unseen = [n for n in m.watch if n not in m.left_out]
+    if unseen:
+        notes.append("the model does not use %s: a fault that shows only there is noticed only when the value is far from all samples (then unknown)"
+                     % ", ".join(unseen))
     if m.left_out:
         notes.append("left out: " + "; ".join("%s: %s" % i for i in m.left_out.items()))
     if not held["auc"] - held["auc_width"] > 0.5:
@@ -478,9 +510,10 @@ def object_learn(table: dict, good: list[int], bad: list[int], items: str | list
         notes.append("no item is in use: the model gives every part the same answer")
     ranked = np.argsort(-fall, kind="stable")
     model = {"kind": "object_learn", "method": method, "names": m.names, "at_mean": m.centre, "periods": m.period, "mean": m.mean, "std": m.std,
-             "used": m.used, "limit": m.limit, "reach": m.reach, "kinds": m.kinds, "fit": m.model, "scale": getattr(m, "scale", None)}
+             "used": m.used, "limit": m.limit, "reach": m.reach, "kinds": m.kinds, "fit": m.model, "scale": getattr(m, "scale", None),
+             "watch": m.watch, "units": dict(t.units)}
     return {"model": model, "items": [m.names[j] for j in m.used], "order": {"item": [t.names[j] for j in ranked], "fall": fall[ranked], "steady": used[ranked]},
-            "setting": m.setting, "held_back": held, "without_tone": plain, "series": series, "convergence": m.convergence, "left_out": m.left_out,
+            "setting": m.setting, "held_back": held, "without_tone": plain, "series": series, "convergence": m.convergence, "suspects": who, "left_out": m.left_out,
             "notes": list(dict.fromkeys(notes + t.direction_note(g, [m.names[j] for j in m.used], turned)))}
 
 
@@ -522,7 +555,7 @@ def object_judge(model: dict, table: dict) -> dict:
     dict
         The table with the columns ``verdict`` (``"good"``, ``"bad"``, ``"unknown"``), ``bad_score`` (below 0 good, from 0 bad, ``nan`` when unknown, so that
         ``select_rows(answer, "bad_score < 0")`` keeps the good ones only) and ``reach`` (distance from the nearer kind as a share of the farthest one seen
-        while learning; above 1 the part is unlike all samples and therefore unknown, ``nan``: a value is missing). An empty input raises ``ValueError``.
+        while learning; above 1 the part is unlike all samples and therefore unknown, ``nan``: a value is missing) and ``why`` (the reason for an unknown, else empty). An empty input raises ``ValueError``.
 
     Examples
     --------
@@ -541,28 +574,38 @@ def object_judge(model: dict, table: dict) -> dict:
         m.op, m.method, m.names, m.used = op, d["method"], list(d["names"]), np.asarray(d["used"], np.int64)
         m.centre, m.period, m.mean, m.std = (np.asarray(d[k], np.float64) for k in ("at_mean", "periods", "mean", "std"))
         m.limit, m.reach, m.kinds, m.model, m.scale = float(d["limit"]), float(d["reach"]), d["kinds"], d["fit"], d["scale"]
+        m.watch, learned = {n: {k: float(w[k]) for k in ("low", "high", "period")} for n, w in d["watch"].items()}, dict(d["units"])
         sizes = {len(m.names), len(m.centre), len(m.period), len(m.mean), len(m.std)}
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, AttributeError):
         raise ValueError("%s: the model is damaged" % op) from None
     if len(sizes) != 1 or not (m.std > 0).all() or (len(m.used) and not 0 <= m.used.min() <= m.used.max() < len(m.names)):
         raise ValueError("%s: the model is damaged: its parts do not fit together" % op)
-    if not isinstance(table, Mapping):
-        raise ValueError("%s: the table must be a mapping name -> values" % op)
+    table = _as_mapping(table, op)
     needed = [m.names[j] for j in m.used]
     lacking = [n for n in needed if n not in table]
     if lacking:
         raise ValueError("%s: the table has no column %s, which the model uses" % (op, ", ".join(map(repr, lacking))))
-    present = [n for n in m.names if n in table]
-    t = _Table(op, table, present, {n: p for n, p in zip(m.names, m.period) if p and n in present}, exact=True)
-    x = np.full((len(t.x), len(m.names)), np.nan)
-    for j, n in enumerate(m.names):
-        if n in t.names:
-            x[:, j] = t.x[:, t.names.index(n)]
+    m.at_all = m.names + [n for n in m.watch if n not in m.names]
+    present = [n for n in m.at_all if n in table]
+    period = {**{n: w["period"] for n, w in m.watch.items()}, **dict(zip(m.names, m.period))}
+    if present:
+        t = _Table(op, table, present, {n: period[n] for n in present if period[n]}, exact=True)
+        _same_units(op, learned, t.units)
+        rows = len(t.x)
+    else:                                                                  # a model that uses nothing
+        rows = max((len(v) for v in table.values() if np.ndim(v) == 1), default=0)
+    x = np.full((rows, len(m.at_all)), np.nan)
+    for k, n in enumerate(m.at_all):
+        if n in present:
+            x[:, k] = t.x[:, t.names.index(n)]
     m.at = np.arange(len(m.names))
     score, reach = m.judge(x)
     verdict = np.where(np.isnan(score), "unknown", np.where(score < 0, "good", "bad"))
-    out = {k: v for k, v in table.items() if k not in ("verdict", "bad_score", "reach")}
+    out = {k: v for k, v in table.items() if k not in ("verdict", "bad_score", "reach", "why")}
     if "columns" in out:
-        out["columns"] = [c for c in out["columns"] if c not in ("verdict", "bad_score", "reach")] + ["verdict", "bad_score", "reach"]
-    out.update(verdict=verdict, bad_score=score, reach=reach)
+        out["columns"] = [c for c in out["columns"] if c not in ("verdict", "bad_score", "reach", "why")] + ["verdict", "bad_score", "reach", "why"]
+    out.update(verdict=verdict, bad_score=score, reach=reach, why=m.why)
+    blind = [n for n in m.watch if n not in table]
+    if blind:
+        out["notes"] = [*out.get("notes", ()), "not in this table, so nobody looks whether they are far off: %s" % ", ".join(blind)]
     return out

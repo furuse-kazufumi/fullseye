@@ -266,3 +266,42 @@ def test_a_damaged_model_is_refused():
                 {**m, "used": np.array([99])}):
         with pytest.raises(ValueError, match="object_judge"):
             pl.object_judge(bad, t)
+
+
+# ------------------------------------------------------------------------------------------------ the holes found in the Mahalanobis-Taguchi review
+def test_wrong_samples_of_either_kind_are_named():
+    x, y = _two(20, 60, 40)
+    x[3] = [0, 0, 6, -6, 0, 0, 0, 0, 0, 0]
+    x[70] = [0, 0, 0, 0, 0, 0, 7, -7, 0, 0]
+    m = _learn(x, y)
+    assert 4 in m["suspects"]["good"]["label"] and 71 in m["suspects"]["bad"]["label"]
+    said = " | ".join(m["notes"])
+    assert "good samples lie far from the others" in said and "bad samples lie far from the other bad ones" in said
+
+
+def test_an_item_the_model_does_not_use_still_makes_a_part_unknown():
+    x, y = _two(9, 100, 60)
+    x = np.c_[x[:, :2], np.random.default_rng(0).normal(size=160), np.ones(160)]
+    names = ["a", "b", "noise", "thick"]
+    m = _learn(x, y, method="few", names=names)
+    assert "noise" not in m["items"] and "thick" in m["left_out"]
+    middle = x[y == 0].mean(0)
+    new = np.repeat(middle[None], 3, 0)
+    new[1, 2] = 14.0
+    new[2, 3] = 0.5
+    t = pl.object_judge(m, _table(new, names))
+    assert t["verdict"].tolist() == ["good", "unknown", "unknown"] and t["why"][0] == ""
+    assert t["why"][1].startswith("noise is far") and t["why"][2].startswith("thick is far")
+    assert "does not use noise" in " | ".join(m["notes"])
+
+
+def test_units_and_pandas():
+    x, y = _two(21, 40, 30)
+    t = _table(x)
+    g, b = range(1, 41), range(41, 71)
+    m = pl.object_learn({**t, "units": {"x0": "mm"}}, g, b)
+    with pytest.raises(ValueError, match="x0 in mm, now in px"):
+        pl.object_judge(m, {**t, "units": {"x0": "px"}})
+    want = pl.object_judge(m, t)["verdict"].tolist()
+    pd = pytest.importorskip("pandas")
+    assert pl.object_judge(pl.object_learn(pd.DataFrame(t), g, b), pd.DataFrame(t))["verdict"].tolist() == want
