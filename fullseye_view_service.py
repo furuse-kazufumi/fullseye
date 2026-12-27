@@ -549,15 +549,15 @@ def serve(endpoint):
 
         def __init__(self, parent):
             super().__init__(parent)
-            self.timed = False
+            self.lines = 0                                       # of the longest label that has been here
             self.setViewMode(QtWidgets.QListView.ViewMode.IconMode)
             self.down = False                                    # a column beside the picture instead of a row
             self.setMovement(QtWidgets.QListView.Movement.Static)
             self.setWrapping(False)
             self.setIconSize(self.SIZE)
             self.ensurePolished()
-            metrics = self.fontMetrics()                         # two lines: "median a=0.2 b=0.5" and "median a=0.8 b=0.5" differ inside
-            grid = QtCore.QSize(max(112, metrics.horizontalAdvance("step 10: median") + 18), self.SIZE.height() + 2 * metrics.lineSpacing() + 14)
+            metrics = self.fontMetrics()
+            grid = QtCore.QSize(max(112, metrics.horizontalAdvance("step 10: median") + 18), self.high(0))
             self.setGridSize(grid)
             self.setUniformItemSizes(True)
             self.setWordWrap(False)
@@ -586,17 +586,25 @@ def serve(endpoint):
         def across(self, down):
             return (self.gridSize().width() if down else self.gridSize().height()) + 4
 
+        def high(self, lines):
+            """The height of one small picture with so many lines below it."""
+            return self.SIZE.height() + lines * self.fontMetrics().lineSpacing() + 14
+
+        def hold(self, lines):
+            """Room for so many lines below every picture."""
+            old, self.lines = self.gridSize().height(), lines
+            if self.high(lines) == old:
+                return
+            self.setGridSize(QtCore.QSize(self.gridSize().width(), self.high(lines)))
+            self.lie(self.down)
+            self.setStyleSheet(self.styleSheet().replace("height: %dpx" % (old - 4), "height: %dpx" % (self.high(lines) - 4)))
+            for index in range(self.count()):
+                self.item(index).setSizeHint(self.gridSize() - QtCore.QSize(4, 2))
+
         def add_result(self, icon, label, time=""):
             """One more small picture with its label on at most two lines. What does not fit is cut in the middle: steps differ at the end.
-            *time*: how long this step took, on a line of its own; the strip grows by it once."""
-            if time and not self.timed:
-                self.timed, more = True, self.fontMetrics().lineSpacing()
-                self.setGridSize(self.gridSize() + QtCore.QSize(0, more))
-                self.lie(self.down)
-                self.setStyleSheet(self.styleSheet().replace("height: %dpx" % (self.gridSize().height() - more - 4),
-                                                             "height: %dpx" % (self.gridSize().height() - 4)))
-                for index in range(self.count()):
-                    self.item(index).setSizeHint(self.gridSize() - QtCore.QSize(4, 2))
+            *time*: how long this step took, on a line of its own. The strip is as high as the longest label needs: it grows with one, and becomes low
+            again only when it is empty, so that the picture above does not jump with every result."""
             metrics, width = self.fontMetrics(), self.gridSize().width() - 14
             first, rest = "", label
             if metrics.horizontalAdvance(label) > width:
@@ -604,7 +612,11 @@ def serve(endpoint):
                 fits = [n for n in range(1, len(pieces)) if metrics.horizontalAdvance(glue.join(pieces[:n])) <= width]
                 if fits:
                     first, rest = glue.join(pieces[:fits[-1]]) + "\n", glue.join(pieces[fits[-1]:])
-            entry = QtWidgets.QListWidgetItem(icon, first + metrics.elidedText(rest, Qt.TextElideMode.ElideMiddle, width) + (time and "\n" + time))
+            text = first + metrics.elidedText(rest, Qt.TextElideMode.ElideMiddle, width) + (time and "\n" + time)
+            text = text.strip("\n")                              # only a time, without a label
+            needed = text.count("\n") + 1 if text else 0
+            self.hold(max(needed, self.lines) if self.count() else needed)
+            entry = QtWidgets.QListWidgetItem(icon, text)
             entry.setToolTip(label)
             entry.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
             entry.setSizeHint(self.gridSize() - QtCore.QSize(4, 2))

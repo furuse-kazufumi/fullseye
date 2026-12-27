@@ -15,6 +15,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | regions over a colour picture | outlines always light blue | the one of four colours that is found least in the picture; the dark rim is stronger |
 | numbers of small regions | on the region when its box is large enough | beside it, with a line, unless the region itself is at least three times as large as the number |
 | `lut gray`, values outside of the range | neon green and blue | orange-red and a quiet blue |
+| the row of small pictures | room for two lines of text, also without any | as high as the longest label (none, one or two lines, and one for a time); it grows when needed and does not shrink until it is empty |
 | buttons for pin and always in front | OFF, OFF | their names; filled and with another drawing when they are on |
 
 ### Choose regions by overlap
