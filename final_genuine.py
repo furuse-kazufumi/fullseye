@@ -402,6 +402,10 @@ _OCV_LIMITS = {
     "blur": (float(np.log(1.7)), float(np.log(2.5))),          # width of the edges
     "contrast": (float(np.log(1.35)), float(np.log(2.0))),     # ink against ground
     "piece": (0.35, 0.8),                                      # largest missing or extra piece, in stroke widths squared
+    "apart": (0.04, 0.10),                                     # how far a missing or extra bit of ink lies from the
+                                                               # other character's ink, in character heights (50 px at least)
+    "outside": (1.0, 1e6),                                     # ink too far from the character to be compared with it, in
+                                                               # smallest areas that count (4 px at least): never ok
 }
 
 
@@ -451,7 +455,7 @@ def _ocv_edge_width(a):
 def _ocv_compare(pat, ref, contrast_ratio, floor):
     """The deviations of ``_OCV_LIMITS`` between two characters (scaled to 0 .. 1), the pattern aligned to ``ref``."""
     from glyphops import glyph_distance, stroke_thickness
-    from scipy.ndimage import distance_transform_edt, label
+    from scipy.ndimage import distance_transform_edt, label, maximum
     a0, a1, b0, b1 = _ocv_box(ref)
     h, w = a1 - a0, b1 - b0
     pad = max(4, int(round(0.15 * max(h, w))))
@@ -494,18 +498,35 @@ def _ocv_compare(pat, ref, contrast_ratio, floor):
     union = float(np.sum(mp | mr))
     stroke = max(stroke_thickness(mr), 1.0)
     reach = max(1.0, 0.25 * stroke)                            # differences along an edge are weight, not pieces
-    piece = 0.0
+    # ink of the pattern that the frame of the comparison does not show
+    lab, n = label(pat > 0.5)
+    q = np.argwhere(lab) - mid
+    s, k = np.sin(np.deg2rad(best[1])), np.cos(np.deg2rad(best[1]))
+    q = np.column_stack([k * q[:, 0] + s * q[:, 1], k * q[:, 1] - s * q[:, 0]]) / best[2]
+    q += 0.5 * (np.array(shape) - 1) + [rm[0] + best[3], rm[1] + best[4]]
+    out = np.any((q < 0) | (q > np.array(shape) - 1), axis=1)
+    outside = float(np.bincount(lab[lab > 0][out]).max()) / best[2] ** 2 if out.any() else 0.0
+    piece = apart = 0.0
+    speck = max(4.0, 0.0008 * h * h)                           # smaller than this is noise of the print
     for x, y in ((mr, mp), (mp, mr)):
-        far = x & (distance_transform_edt(~y) > reach) if y.any() else x
+        away = distance_transform_edt(~y) if y.any() else np.full(y.shape, float(h))
+        far = x & (away > reach)
         lab, n = label(far)
         if n:
             piece = max(piece, float(np.bincount(lab.ravel())[1:].max()) / stroke ** 2)
+        # a dot inside a 0, the foot of a 1, the bar of a G: little ink, but far from any ink of the other character
+        lab, n = label(x & (away > 1.0))
+        if n:
+            area = np.bincount(lab.ravel())[1:]
+            depth = np.asarray(maximum(away, lab, np.arange(1, n + 1)))
+            if (area >= speck).any():
+                apart = max(apart, float(depth[area >= speck].max()) / max(h, 50.0))
     return {"shape": glyph_distance(R, P) / floor if mp.any() else np.inf,
             "ink": abs(float(np.log(max(float(mp.sum()), 1.0) / float(mr.sum())))),
             "overlap": 1.0 - both / max(union, 1.0),
             "blur": max(0.0, float(np.log(_ocv_edge_width(P) * best[2] / _ocv_edge_width(R)))),
             "contrast": abs(float(np.log(contrast_ratio))),
-            "piece": piece}
+            "piece": piece, "apart": apart, "outside": outside / speck}
 
 
 def _ocv_against(glyph, value, prints, contrast, limits):
@@ -546,11 +567,14 @@ def _ocv_prepare(images, light):
 def do_ocv_simple(pattern, model, *, polarity="light"):
     """[部分対応] 印字 1 文字を ``create_ocv_proj`` の見本と比べ、良・不良・分からない を返す(do_ocv_simple)。
 
-    する: 切り出した 1 文字を見本に合わせ、6 つの量で比べる。``pattern`` は 1 文字だけを切り出した 2-D の絵(8 × 8 以上、縁は地)。``polarity`` は字が地より明るければ ``"light"``、
-    暗ければ ``"dark"``。位置・6 度までの傾き・大きさ(0.75〜1.35 倍)を合わせてから、最も近い見本との違いを 6 つ測る:
+    する: 切り出した 1 文字を見本に合わせ、8 つの量で比べる。``pattern`` は 1 文字だけを切り出した 2-D の絵(8 × 8 以上、縁は地)。``polarity`` は字が地より明るければ ``"light"``、
+    暗ければ ``"dark"``。位置・6 度までの傾き・大きさ(0.75〜1.35 倍)を合わせてから、最も近い見本との違いを 8 つ測る:
 
     - ``shape``: 骨格どうしの距離(``glyphops.glyph_distance``)を、同じ見本を軽くぼかし・太らせ・細らせ・傾けた時の床で割った値
     - ``ink``: インクの量の比、``overlap``: 重ならない割合、``piece``: 欠けた(余った)一番大きい塊、線の太さの 2 乗が 1
+    - ``outside``: 字から離れすぎていて比べられないインク(隣の字の切れ端・汚れ)。1 を超えると unsure
+    - ``apart``: 余った(欠けた)インクが相手のインクからどれだけ離れているか、字の高さ(50 画素以上)が 1。点つきの 0 の点、
+      1 の足、G の横棒のように、小さくても別の所にあるインクを見る(4 画素か高さの 2 乗の 0.08 % より小さい点は雑音とみなす)
     - ``blur``: 縁のぼけ幅の比、``contrast``: 地に対する濃さの比(比は対数で持つ)
 
     返り値は ``verdict``(``"ok"``・``"defect"``・``"unsure"``)、``ok``(verdict が ok の時だけ True)、``quality``(1 = 見本どおり、
@@ -561,6 +585,10 @@ def do_ocv_simple(pattern, model, *, polarity="light"):
     良品(傾き 2 度、大きさ ±10 %、太さ ±0.5 画素、濃さ 0.8〜1.1、雑音 0.03)99 → 100。欠け 20 % 以上、細り 2 画素以上、太り 3 画素、
     濃さ 0.6 以下、別の字、白紙は 0。**見逃しうる物**: 欠け 10 % 40 → 66、細り 1 画素 60 → 59、太り 2 画素 6 → 20、
     ぼけ 1 画素 31 → 97・2 画素 0 → 7、4 画素の点が 6 つ 1 → 3。見本を増やすほど良の幅は広がる。
+    (ここまでは ``apart`` を足す前の数。)**似た字**(0/点つき 0/斜線つき 0/O、1/I/l、8/B、5/S、6/G、2/Z、C/G、Q/O、E/F、P/R、
+    Windows の書体 12 種、高さ約 70 画素)で別の字を ok とした数は 736 のうち 29 → 14(3.9 → 1.9 %、95 % の上限 5.3 → 3.0 %)、
+    良い字の ok は 1328 のうち 1280 → 1277。**残る 14 は書体が 2 つをほぼ同じ形に描く組**(Arial・Calibri の I と l、Georgia の 0 と O、
+    Times の l と 1)で、絵からは決められない。高さ約 25 画素では 312 のうち 15 → 11 で、似た字の確かめには小さすぎる。
     実物の印字の写真 2 枚で 1 回: ラベルの良い字は ok、別の字は defect か unsure。点の集まりで書く印字は点の位置が
     ずれるので良い字も unsure になりやすく、かすれて薄く残った字や細い白い筋は ok になることがあった。
     しない: 文字の切り出し、字の読み取り、HALCON の射影のモデルと適応の指定。HALCON 対応の数え方では「部分対応」(``halcon_coverage.PARTIAL``)。
@@ -590,8 +618,11 @@ def do_ocv_simple(pattern, model, *, polarity="light"):
         share = {k: d[k] / limits[k][0] for k in names}
     else:
         verdict = "ok"
+    reason = max(names, key=lambda k: share[k])
+    if reason == "apart" and share["piece"] > 1.0:
+        reason = "piece"                                       # a large piece lies apart as well; say the plainer thing
     return {"verdict": verdict, "ok": verdict == "ok", "quality": max(0.0, 1.0 - max(d[k] / limits[k][1] for k in names)),
-            "reason": max(names, key=lambda k: share[k]), "measures": d, "limits": limits, "notes": notes}
+            "reason": reason, "measures": d, "limits": limits, "notes": notes}
 
 
 # ── Segmentation: GMM 分類 ──────────────────────────────────────────────────── #

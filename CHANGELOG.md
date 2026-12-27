@@ -181,6 +181,11 @@ the same direction one full turn apart is offered when that one rests.
 - `apply_texture_inspection_model`: a pixel that is NaN or infinite, or has one in its window, is True in `defects` and NaN in
   `anomaly_map`; `num_unseen` and a RuntimeWarning give the number. Before, one such pixel turned the map to NaN far around it and
   all of that came back clean. `create_texture_inspection_model` refuses a reference image with such pixels.
+- `do_ocv_simple` compares two more things. `apart`: **a little ink in another place, such as the dot of a dotted 0, the foot of
+  a 1 or the bar of a G, now makes the character `unsure` or `defect`**; an O passed for a dotted 0. `outside`: ink too far from
+  the character to be compared with it is `unsure`; it was ignored. Look-alike characters in 12 fonts, 70 px high: 14 of 736
+  wrong ones are `ok`, before 29 (1.9 and 3.9 %; 95 % upper limits 3.0 and 5.3 %); right ones `ok` 1,277 of 1,328, before 1,280.
+  The 14 are pairs that the font draws nearly alike (I and l in Arial and Calibri, 0 and O in Georgia, l and 1 in Times).
 
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 
