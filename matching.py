@@ -94,6 +94,13 @@ def _ncc_exact_windows(out, img, t0, coordinates, h, w, *, local_scale=False):
     """Recompute selected Pearson scores with a scale local to each window."""
     if not len(coordinates):
         return
+    import native_kernels
+    # the kernel looks at the whole picture first: not worth it for a few windows or a large picture
+    if not local_scale and img.dtype == np.float64 and img.size <= 2 * len(coordinates) * h * w and img.size < 65536:
+        done = native_kernels.try_lists("window_scores", [img, t0, coordinates], (*img.shape, h, w), len(coordinates), bits=False)
+        if done is not None:
+            out[coordinates[:, 0], coordinates[:, 1]] = done
+            return
     windows = sliding_window_view(img, (h, w))
     bytes_per_window = h * w * np.dtype(np.float64).itemsize
     block_size = max(1, (64 * 1024**2) // (4 * bytes_per_window))

@@ -29,6 +29,11 @@ def _cubic_coefficients_reflect(x, axes=None):
     is constant, and its coefficient is the sample itself.
     """
     c = np.array(x, dtype=np.float64)
+    import native_kernels
+    if c.ndim == 2 and (axes is None or tuple(axes) == (0, 1)):
+        done = native_kernels.try_picture("cubic_coefficients", c, ())
+        if done is not None:
+            return done
     for axis in (range(c.ndim) if axes is None else axes):
         n = c.shape[axis]
         if n == 1:

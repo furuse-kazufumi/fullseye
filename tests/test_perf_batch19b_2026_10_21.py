@@ -60,7 +60,8 @@ def _original_sample(img, a, offset01, band):
     return acc / len(offsets)
 
 
-def test_100_banded_sample_batches_offsets_bit_identically():
+def test_100_banded_sample_batches_offsets_bit_identically(monkeypatch):
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "python")      # the kernel has its own test, within 2.3e-10
     for shape, angle, offset, band in [((31, 47), .13, .5, 1.0),
                                         ((48, 29), .81, .17, 3.4),
                                         ((9, 7), .5, 1.0, 12.0)]:

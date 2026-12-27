@@ -511,6 +511,10 @@ EXCLUDED = {
     "tools/op_search_bench.py": (
         "Scores the search of operators; it writes only the --json file the user names. --mark-reviewed records a review by a person "
         "(docs/SEARCH_TABLES.md), so running it here would pass new operators unseen."),
+    # ---- 2026-12-27: the C header of the kernels / 核の C の口のヘッダー ----
+    "tools/gen_kernels_header.py": (
+        "Its only input is rust/fullseye_kernels_capi/src/lib.rs, which no generator writes; "
+        "tests/test_native_kernels.py compares the header with it. Run it after a change of that file."),
     # ---- 2026-12-15: realrun の機種依存ベンチ / machine-dependent realrun benches ----
     "tools/bench_realrun.py": (
         "Machine- and load-dependent benchmark; optional native and first-version builds are inputs, "

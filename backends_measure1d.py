@@ -124,6 +124,25 @@ def _sample(img, a, offset01, band=0.0):
     ``tmin``, ``ds``) so a fractional profile index maps back to (row, col), or
     None when the clipped segment is shorter than 2 px.
     """
+    known, samp = _native_sample(img, a, offset01, band)
+    return samp if known else _python_sample(img, a, offset01, band)
+
+
+def _native_sample(img, a, offset01, band=0.0):
+    """(True, the answer of ``_sample`` from the Rust kernel), or (False, None) when it gives none."""
+    H, W = img.shape
+    import native_kernels
+    done = native_kernels.try_lists("line_profile", [img], (H, W, a, offset01, band), 10 + H + W, bits=False)
+    if done is None:
+        return False, None
+    if not done[0]:
+        return True, None
+    return True, {"prof": done[8:8 + int(done[1])].copy(), "c0": done[2:4].copy(), "d": done[4:6].copy(), "tmin": float(done[6]),
+                  "ds": float(done[7])}
+
+
+def _python_sample(img, a, offset01, band=0.0):
+    """``_sample`` in Python, the reference."""
     H, W = img.shape
     theta = float(np.clip(a, 0.0, 1.0)) * np.pi
     d = np.array([np.sin(theta), np.cos(theta)], np.float64)   # (dr, dc), unit
@@ -182,12 +201,25 @@ def _merge_peaks(edges):
     return [tuple(e) for e in merged]
 
 
+def _native_edges(prof):
+    """``_profile_edges`` from the Rust kernel, or None; it gives none when rounding decides which edges there are."""
+    import native_kernels
+    done = native_kernels.try_lists("profile_edges", [prof], (), 1 + 3 * prof.size, bits=False) if prof.size > 1 else None
+    return None if done is None else [tuple(e) for e in done[1:1 + 3 * int(done[0])].reshape(-1, 3).tolist()]
+
+
 def _profile_edges(prof):
     """Sub-pixel edges of a 1-D profile: (pos_index, amplitude, sign) list.
 
     ``sign`` = +1 rising (dark->bright), -1 falling (bright->dark).
     """
     p = np.asarray(prof, np.float64)
+    edges = _native_edges(p)
+    return _python_edges(p) if edges is None else edges
+
+
+def _python_edges(p):
+    """``_profile_edges`` in Python, the reference."""
     if p.size >= 3:
         p = ndimage.gaussian_filter1d(p, _SMOOTH_SIGMA, mode="nearest")
     g = np.gradient(p)
@@ -200,6 +232,26 @@ def _profile_edges(prof):
             delta = float(np.clip(delta, -1.0, 1.0))
             out.append((i + delta, float(ag[i]), 1.0 if g[i] >= 0.0 else -1.0))
     return _merge_peaks(out)
+
+
+def _line_edges(img, a, level, least=0.0):
+    """The profile along the centred line and its edges. ``level(strongest)`` is the amplitude an edge must have in the
+    calling function: with an edge that close to it (or to ``least``) that only rounding decides, all comes from Python."""
+    known, samp = _native_sample(img, a, 0.5)
+    if known and samp is None:
+        return None, []
+    edges = _native_edges(samp["prof"]) if known else None
+    if edges:
+        top = max(range(len(edges)), key=lambda i: edges[i][1])
+        strongest = edges[top][1]
+        limit = level(strongest)
+        near = 2.3e-10 * strongest
+        if any(abs(e[1] - limit) <= near and i != top for i, e in enumerate(edges)) or abs(strongest - least) <= near:
+            edges = None
+    if edges is not None:
+        return samp, edges
+    samp = _python_sample(img, a, 0.5)
+    return samp, [] if samp is None else _python_edges(samp["prof"])
 
 
 def _index_to_rc(samp, idx):
@@ -250,10 +302,9 @@ def m1_measure_pos(v, a, b):
     img = _as_image(v)
     if img is None:
         return _empty_contour(v)
-    samp = _sample(img, a, 0.5)
+    samp, edges = _line_edges(img, a, lambda top: max(1e-6, float(np.clip(b, 0.0, 1.0)) * top), 1e-6)
     if samp is None:
         return _empty_contour(v)
-    edges = _profile_edges(samp["prof"])
     if not edges:
         return _points_dict(img.shape, [])
     gmax = max(e[1] for e in edges)
@@ -271,6 +322,8 @@ def m1_measure_thresh(v, a, b):
     if samp is None:
         return np.float64(0.0)
     level = float(np.clip(b, 0.0, 1.0))
+    if np.any(np.abs(samp["prof"] - level) <= 2.3e-10):           # only rounding tells above from below
+        samp = _python_sample(img, a, 0.5)
     sgn = np.sign(samp["prof"] - level)
     nz = sgn[sgn != 0.0]
     if nz.size < 2:
@@ -283,10 +336,9 @@ def m1_measure_pairs(v, a, b):
     img = _as_image(v)
     if img is None:
         return np.float64(0.0)
-    samp = _sample(img, a, 0.5)
+    samp, edges = _line_edges(img, a, lambda top: max(1e-6, float(np.clip(b, 0.0, 1.0)) * top), 1e-6)
     if samp is None:
         return np.float64(0.0)
-    edges = _profile_edges(samp["prof"])
     if len(edges) < 2:
         return np.float64(0.0)
     gmax = max(e[1] for e in edges)
@@ -308,10 +360,10 @@ def m1_fuzzy_measure_pos(v, a, b):
     img = _as_image(v)
     if img is None:
         return _empty_contour(v)
-    samp = _sample(img, a, 0.5)
+    # the membership (amp - 0.05 top) / (0.95 top) reaches b at this amplitude
+    samp, edges = _line_edges(img, a, lambda top: (0.05 + 0.95 * float(np.clip(b, 0.0, 1.0))) * top)
     if samp is None:
         return _empty_contour(v)
-    edges = _profile_edges(samp["prof"])
     if not edges:
         return _points_dict(img.shape, [])
     gmax = max(e[1] for e in edges)

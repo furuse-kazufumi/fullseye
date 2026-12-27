@@ -10,6 +10,7 @@ name = "fullseye_native"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+fullseye_kernels = { path = "../fullseye_kernels" }
 numpy = "0.30"
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py311"] }
 rayon = "1.11"

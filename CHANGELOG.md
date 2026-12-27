@@ -480,6 +480,91 @@ A support holds nodes of the mesh, so its ends can lie half an edge length off. 
 of a plate or 1/24 of an edge of a solid can be missed; a box has no such limit. Thin sheet as a solid needs very many elements. Places within 20 pixels of an edge of the part or of the picture are not compared with the photograph; the largest stress is often there. Without a measured load the
 size of the stress is not checked, and the result says so. Compared with simulated photographs only.
 
+### Rust inside Python functions
+
+Some functions now run their inner loops in Rust when the compiled core `fullseye_native` is there. Without it, or when the Rust
+code declines, the Python code runs as before; `FULLSEYE_KERNELS_BACKEND=python` asks for Python. `native_routes()` shows which one ran.
+Python stays the reference: real numbers agree within 2.3e-10 of the largest value, whole numbers and labels exactly. When two
+edges are equally strong within rounding, the measuring functions take the choice of Python.
+
+Time of the whole public function, as a part of the time of the Python code (one thread; an independent measurement):
+
+| function | small | medium | large |
+|---|---|---|---|
+| `voxel_downsample` | 0.17 to 0.20 (5 to 100 points) | 0.10 (1000) | 0.08 (20000) |
+| `remove_statistical_outliers`, `statistical_outlier_removal` | 0.50 (20) | 0.48 to 0.54 (1000) | 0.49 to 0.50 (20000) |
+| `estimate_normals`, scattered points | 0.81 (20) | 0.84 (1000) | 0.78 (20000) |
+| `disparity_sgm` | 0.17 (21x16) | 0.25 (85x64) | 0.42 (341x256) |
+| `census_transform` | 0.15 (21x16) | 0.40 (85x64) | 0.13 (853x640) |
+| `features_sift` | 0.75 (21x16) | 0.36 (85x64) | 0.37 (341x256) |
+| `blob_features` | 0.21 (21x16) | 0.07 (85x64) | 0.02 (853x640) |
+
+The same for functions of codes, contours, blobs, meshes and pictures (medians of an independent measurement; 8-bit and real input):
+
+| function | small | medium | large |
+|---|---|---|---|
+| `xg_gen_polygons` | 0.42 to 0.57 | 0.23 to 0.87 | 0.32 to 1.05 |
+| `hough_line_trans_dir` | 0.24 to 0.25 | 0.08 | 0.10 |
+| `mesh_displace_fbm` | 0.83 | 0.67 | 0.69 |
+| `voxelize_solid` | 0.11 | 0.17 | 0.06 |
+| `level_set_reinit` | 0.34 to 0.36 | 0.41 to 0.51 | 0.32 to 0.33 |
+| `nurbs_surface` | 0.67 | 0.37 | 0.83 |
+| `blob_split` | 0.51 to 0.52 | 0.32 to 0.37 | 0.11 to 0.12 |
+| `blob_seeds` | 0.36 to 0.39 | 0.27 to 0.29 | 0.02 |
+| `qr_encode` | 0.28 | 0.37 | 0.69 |
+| `opening_seg` | 1.03 to 1.22 | 0.56 to 0.62 | 0.55 to 0.58 |
+| `dither_floyd_steinberg` | 0.09 to 0.11 | 0.01 to 0.02 | 0.01 |
+| `sg_kmeans_intensity` | 0.21 to 0.22 | 0.15 to 0.17 | 0.12 to 0.20 |
+| `phase_unwrap` | 0.05 | 0.05 to 0.10 (up to 256x256) | 0.12 to 0.32 (up to 1024x1024) |
+| `tf_radon_sinogram` | 0.44 | 0.29 | 0.38 to 0.39 |
+| `signal_to_img` | 0.71 to 0.76 | 0.34 to 0.36 | 0.03 to 0.04 |
+| `draw_polyline` | Python (5 points) | 0.04 to 0.05 (200) | 0.07 (3000) |
+| `r2_smallest_circle` | 0.40 | 0.09 to 0.10 | 0.01 |
+| `r2_smallest_rectangle2` | 0.41 to 0.42 | 0.10 | 0.01 |
+| `deform_tps` | 0.69 to 0.71 | 0.17 to 0.20 | 0.14 to 0.16 |
+| `r2_inner_rectangle1` | 0.56 to 0.58 | 0.15 to 0.16 | 0.14 to 0.15 |
+| `f2_shock` | 0.30 to 0.37 | 0.36 to 0.37 | 0.26 to 0.28 |
+
+- `optimize_pose_graph`: 0.02 to 0.12. `fit_cone`: 0.42 to 0.93. `iv_gradient_inpaint`: 0.01 to 0.51, least for large pictures.
+- `camera_calibration_lm` and `stereo_calibration_lm`: 0.19 to 0.41 for 3 to 8 views, 0.55 to 0.84 for 24 to 32 views. Boards nearly flat
+  to the picture take longer than before, 1.04 to 1.21.
+- `gray_histo` and `gray_histo_range`: 0.16 to 0.87, with the same counts and borders.
+- `render_symbol`: 0.14 to 0.22 for large symbols, and the peak of memory falls from 115 to 184 MB to 4 to 7 MB; the same picture bit by bit.
+- `xg_gen_polygons` is not faster for dense points with whole-number
+  coordinates, and `opening_seg` is not faster for very small pictures.
+- A compiled core that is installed but does not fit (another version) gives one `RuntimeWarning`; `fullseye doctor` names the reason.
+- `estimate_normals` is not faster for points on a grid or repeated points (1.01 to 1.02).
+- `apply_metrology_model`: the edge points differ by 9e-15 pixels at most. Where they lie badly for the fit (a small picture, a shape
+  near its border), the fit makes more of that: up to 1e-8 of the value in `params`.
+
+### Reading pictures
+
+`load` and `to_float01` turn whole numbers into 0..1 with one NumPy call and one array fewer, bit by bit as before. This is NumPy; the
+compiled core has no part in it.
+
+### Defaults that changed: fits
+
+`optimize_pose_graph`, `pose_graph_residuals`, `mean_edge_error`, `fit_cone`, `camera_calibration_lm` and `stereo_calibration_lm` use the
+compiled core when it is there. A solver stops where the error no longer falls, so the last digits of the answer move, about as much as when the points or edges are given in another order. The rule is now: at most 1/1024 of the spread that the noise
+of the data gives the answer, and no larger residual (`tests/fit_agreement.py`). `FULLSEYE_KERNELS_BACKEND=python` gives the digits of
+before. Examples:
+
+| fit | before | now | spread from the noise |
+|---|---|---|---|
+| pose graph with loops, one coordinate | 0.02579213395 | 0.02579213703 | 0.007 |
+| calibration, 8 views of 63 points, `fx` | 903.8807476521 | 903.8807476543 | 0.64 |
+| the same, the first distortion term | -0.196246237293 | -0.196246237164 | 0.009 |
+| calibration, 4 views of 20 points, the first distortion term | -0.172287551 | -0.172287530 | 0.1 |
+| cone, a coordinate of the tip | 3.001897005 | 3.001897006 | 0.004 |
+| cone seen over 0.6 rad, a coordinate of the tip | 0.983873 | 0.983878 | 0.16 |
+
+Calibration: `iterations` can differ too (29 before, 24 now in the second row). Views that hardly determine the camera (nearly flat to
+the picture) are fitted again in Python from the start, so the same problems are refused as before, with the same digits, but take
+1.04 to 1.21 times as long.
+
+`fit_torus` keeps Python: the core saves about a quarter of the time only, and where the points allow two answers it can end in the other
+one (4 of 48 hard problems). `FULLSEYE_KERNELS_BACKEND=native` uses the core.
+
 ## 1.3.7 — 2027-01-01
 
 ### `patchdist_score`: a picture on another pixel scale is refused

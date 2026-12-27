@@ -91,7 +91,8 @@ def test_oriented_normals_build_one_tree_and_are_bit_identical(monkeypatch):
     points = rng.normal(size=(800, 3))
     expected = normals_orient.orient_normals(
         points, normals_orient.estimate_normals(points, k=16), k=16)
-    real = normals_orient.cKDTree
+    import native_kernels
+    real = native_kernels.near_points                # the one place where the tree is built and searched
     calls = 0
 
     def counted(*args, **kwargs):
@@ -99,7 +100,7 @@ def test_oriented_normals_build_one_tree_and_are_bit_identical(monkeypatch):
         calls += 1
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(normals_orient, "cKDTree", counted)
+    monkeypatch.setattr(native_kernels, "near_points", counted)
     got = normals_orient.estimate_oriented_normals(points, k=16)
     assert calls == 1
     assert np.array_equal(got, expected)

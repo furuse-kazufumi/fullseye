@@ -89,6 +89,8 @@ from backend_safe import require_int_param
 from geompred import _area_ring, _clicked, _finite, _how, _is_box, _pick, points_in_polygon
 from lazy_scipy import ndimage
 
+import native_kernels
+
 __all__ = [
     "blob_label", "blob_features", "blob_select", "blob_select_largest",
     "blob_region", "blob_boundaries", "blob_overlay",
@@ -356,6 +358,11 @@ def _monotone_chain(pts: np.ndarray) -> np.ndarray:
     用途では Qhull の起動費が支配的になる。``blob_features`` 全体では
     100.4 ms → 33.6 ms。
     """
+    import native_kernels
+    if pts.dtype == np.float64 and pts.ndim == 2 and pts.shape[1] == 2:
+        done = native_kernels.try_lists("hull", [pts], (), 1 + 4 * len(pts))
+        if done is not None:
+            return done[1:1 + 2 * int(done[0])].reshape(-1, 2).copy()
     p = np.unique(pts, axis=0)           # 辞書順に整列もされる
     if p.shape[0] < 3:
         return p
@@ -388,6 +395,43 @@ def _chosen_labels(only: Any, present: np.ndarray, op: str) -> set:
         have = f"1..{int(present.max())} ({len(present)} labels)" if len(present) else "none"
         raise ValueError(f"{op}: only names labels that are not in the image: {missing[:10]}; there are {have}")
     return chosen
+
+
+def _native_shapes(lab, highest: int, several, source_labels, chosen):
+    """The measurements of all regions by the native kernel, or ``None`` (then the Python loop measures them)."""
+    if several is None:
+        if chosen is not None and source_labels is not None:
+            chosen = np.searchsorted(source_labels, sorted(chosen)) + 1
+        return native_kernels.try_label_shapes(lab, highest, chosen)
+    runs = (several.elem, several.row, several.start, several.end)
+    if chosen is not None:
+        keep = np.isin(several.elem + 1, list(chosen))
+        runs = tuple(a[keep] for a in runs)
+    return native_kernels.try_run_shapes(*runs, several.shape)
+
+
+def _features_of(table, source_labels, sp: float, shape, from_zero: bool, out: dict) -> dict:
+    """The columns of :func:`blob_features` from the table of the native kernel."""
+    number, r0, c0, r1, c1, count, holes, _, hull = table[0].T
+    row, col, _, _, _, perimeter, major, minor, angle, eccentricity = table[1].T
+    area = count.astype(np.float64)
+    if from_zero:
+        number = number + 1
+    elif source_labels is not None:
+        number = source_labels[number - 1]
+    columns = {
+        "label": number, "area": area * sp * sp, "row": row, "col": col, "bbox_r0": r0, "bbox_c0": c0, "bbox_r1": r1, "bbox_c1": c1,
+        "perimeter": perimeter * sp, "equiv_diameter": 2.0 * np.sqrt(area / math.pi) * sp, "major": major * sp, "minor": minor * sp,
+        "angle": angle, "eccentricity": eccentricity,
+        "circularity": np.minimum(1.0, 4.0 * math.pi * area / (perimeter * perimeter)),
+        "extent": area / ((r1 - r0) * (c1 - c0)).astype(np.float64), "solidity": area / hull, "holes": holes,
+        "touches_border": (r0 == 0) | (c0 == 0) | (r1 == shape[0]) | (c1 == shape[1]),
+    }
+    whole = {"label", "holes", "bbox_r0", "bbox_c0", "bbox_r1", "bbox_c1"}
+    for k in FEATURE_KEYS:
+        out[k] = np.array(columns[k], bool if k == "touches_border" else np.int32 if k in whole else np.float64)
+    out["n"] = len(area)
+    return out
 
 
 def blob_features(labels: Any, spacing: float = 1.0, only: Any = None) -> dict:
@@ -475,6 +519,10 @@ def blob_features(labels: Any, spacing: float = 1.0, only: Any = None) -> dict:
             out[k] = np.zeros(0, np.int32)
         out["touches_border"] = np.zeros(0, bool)
         return out
+
+    table = _native_shapes(lab, n, several, source_labels, chosen)
+    if table is not None:
+        return _features_of(table, source_labels, sp, (h, w), several is not None, out)
 
     objs = ndimage.find_objects(lab) if several is None else [None] * several.count
     cols: dict = {k: [] for k in FEATURE_KEYS}
@@ -584,6 +632,10 @@ def _selection_feature(lab: np.ndarray, feature: str, spacing: float):
     output_labels = labels if source_labels is None else source_labels[labels - 1]
     if feature == "area":
         return output_labels, counts[labels].astype(np.float64) * spacing * spacing
+    if len(labels):
+        table = native_kernels.try_label_shapes(dense, max_label)
+        if table is not None:
+            return output_labels, _features_of(table, source_labels, spacing, lab.shape, False, {})[feature]
     if feature == "touches_border":
         h, w = lab.shape
         boxes = ndimage.find_objects(dense)
@@ -1118,6 +1170,10 @@ def _reconstruct_by_dilation(seed: np.ndarray, mask: np.ndarray,
         structure = ndimage.generate_binary_structure(2, 2)
     corners = bool(structure[0, 0])
     out = np.minimum(seed, mask).copy()
+    if structure.all() and out.dtype == np.float64:
+        found = native_kernels.try_lists("rebuild_peaks", [seed, mask], out.shape, out.shape)
+        if found is not None:
+            return found
 
     def sweep(f, m):
         for order in (range(1, f.shape[0]), range(f.shape[0] - 2, -1, -1)):
@@ -1225,6 +1281,9 @@ def _flood_from_the_top(local: np.ndarray, allowed: np.ndarray, f: np.ndarray) -
             grown = _flood_from_the_top(np.where(given > 0, 0, local), allowed, f)
             return np.where(given > 0, given, grown)
     height, width = local.shape
+    found = native_kernels.try_lists("flood_down", [local, allowed, f], [height, width], (height, width))
+    if found is not None:
+        return found.astype(np.int64)
     row = width + 2                                  # one pixel of border, so that no neighbour needs a range check
     free = (np.pad(allowed, 1) & (np.pad(local, 1) == 0)).ravel().tolist()
     lab = np.pad(local, 1).ravel().tolist()

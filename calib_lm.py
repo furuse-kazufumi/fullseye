@@ -40,12 +40,14 @@ mapped over the image, and which next pose would shrink it most.
 """
 from __future__ import annotations
 
+import copy
 import math
 
 import numpy as np
 
 import calib as _calib
 import camera as _camera
+import native_kernels
 from jacobian_stats import scaled_jacobian_covariance
 
 _DIST_MODELS = {"none": (), "k1": (0,), "k1k2": (0, 1), "k1k2p1p2": (0, 1, 2, 3),
@@ -139,12 +141,12 @@ def _skew(v):
                      np.stack([-v[:, 1], v[:, 0], z], -1)], 1)
 
 
-def _proj(Xc, intr, dist, jac=True):
+def _proj(Xc, intr, dist, jac=True, native=True):
     """カメラ座標の点 → 画素 (u, v) と、内部・歪み・点への微分。
 
     Project camera-frame points with the Brown-Conrady model. Returns ``uv (N,2)`` and, if ``jac``,
     ``J_intr (N,2,4/5)`` (fx, fy, cx, cy[, skew]), ``J_dist (N,2,5)``
-    (k1, k2, p1, p2, k3), ``J_X (N,2,3)``."""
+    (k1, k2, p1, p2, k3), ``J_X (N,2,3)``. ``native=False`` keeps the last bits of the Python code."""
     intr = tuple(float(v) for v in intr)
     if len(intr) == 4:
         fx, fy, cx, cy = intr
@@ -153,6 +155,10 @@ def _proj(Xc, intr, dist, jac=True):
         fx, fy, cx, cy, skew = intr
     else:
         raise ValueError("_proj: intr must be (fx, fy, cx, cy[, skew])")
+    if native:
+        done = native_kernels.try_project_points(Xc, intr, dist, jac)
+        if done is not None:
+            return done
     k1, k2, p1, p2, k3 = dist
     X, Y, Z = Xc[:, 0], Xc[:, 1], Xc[:, 2]
     x, y = X / Z, Y / Z
@@ -223,6 +229,9 @@ def _pattern(p, op):
 
 def _undistort_norm(xd, yd, dist, iters=30):
     """歪んだ正規化座標 → 理想の正規化座標(固定点反復)。Fixed-point inverse of the distortion."""
+    done = native_kernels.try_undistort_points(xd, yd, dist, iters)
+    if done is not None:
+        return done
     k1, k2, p1, p2, k3 = dist
     x, y = xd.copy(), yd.copy()
     for _ in range(iters):
@@ -541,6 +550,9 @@ def _homography(obj, uv):
 class _Problem:
     """LM の問題: カメラ 1〜2 台・板の姿勢 n・(ステレオなら)相対姿勢。"""
 
+    native = True                                         # False: the Python code alone
+    used_native = False
+
     def __init__(self, obj, views, cams, poses, rel, free_dist, fix_intr):
         self.obj3 = np.column_stack([obj, np.zeros(len(obj))])
         self.views = views                                # [cam][view] -> (N,2) (u,v)
@@ -559,6 +571,10 @@ class _Problem:
         return self.ncam * self.n_cam_params() + 6 * len(self.poses) + (6 if self.rel is not None else 0)
 
     def residual_jac(self, want_jac=True):
+        done = native_kernels.try_calibration_residuals(self, want_jac) if self.native else None
+        if done is not None:
+            self.used_native = True
+            return done
         nc = self.n_cam_params()
         P = self.n_params()
         res, rows = [], []
@@ -574,10 +590,10 @@ class _Problem:
                 if np.any(Xc[:, 2] <= 0):
                     raise ValueError("a board point went behind the camera during refinement")
                 if not want_jac:
-                    uv = _proj(Xc, intr, dist, jac=False)
+                    uv = _proj(Xc, intr, dist, jac=False, native=False)
                     res.append((uv - self.views[c][i]).reshape(-1))
                     continue
-                uv, Ji, Jd, JX = _proj(Xc, intr, dist)
+                uv, Ji, Jd, JX = _proj(Xc, intr, dist, native=False)
                 res.append((uv - self.views[c][i]).reshape(-1))
                 J = np.zeros((len(Xc), 2, P))
                 if nc:
@@ -723,6 +739,37 @@ def _problem_parameter_names(prob):
     return names
 
 
+def _well_determined(J):
+    """Whether the covariance of a fit is far from singular / 共分散の「特異」の判定が丸めに左右されないか。
+
+    ``numpy.linalg.inv`` finds a singular ``J.T @ J`` by luck of rounding once the smallest singular value of the
+    normalized ``J`` is about 1e-8 of the largest. The bound here is 1e-6 (1e-12 for the eigenvalues)."""
+    scale = np.linalg.norm(J, axis=0)
+    if not (np.isfinite(scale).all() and (scale > 0).all()):
+        return False
+    Jn = J / scale
+    size = np.linalg.eigvalsh(Jn.T @ Jn)
+    return bool(size[0] > 1e-12 * size[-1])
+
+
+def _solve(start, stages, max_iter):
+    """``_lm`` with each set of free distortion terms in turn: (problem, residuals, J, iterations of each, converged).
+
+    A fit with the native residuals that the data hardly determine is done again in Python from the start, so that
+    the native core does not change which problems are refused / 決まりにくい題は初めから Python でやり直す。"""
+    for native in (True, False):
+        prob = copy.copy(start)
+        prob.native = native
+        its = []
+        for free in stages:
+            prob.free_dist = free
+            prob, r, J, it, conv = _lm(prob, max_iter)
+            its.append(it)
+        if not prob.used_native or _well_determined(J):
+            break
+    return prob, r, J, its, conv
+
+
 def _pack_result(prob, r, J):
     """残差の分散 σ² = |r|²/(m − P) と、単位正規化した共分散を返す。"""
     P = prob.n_params()
@@ -784,9 +831,7 @@ def camera_calibration_lm(object_points, image_points_list, dist_model="k1k2p1p2
     K, poses, init = _init_mono(obj, uv, image_shape, op)
     prob = _Problem(obj, [uv], [[np.array([K[0, 0], K[1, 1], K[0, 2], K[1, 2]]), np.zeros(5)]], poses, None,
                     (), False)
-    prob, _, _, it0, _ = _lm(prob, mi)                    # 歪みなしで粗く / first without distortion
-    prob.free_dist = free
-    prob, r, J, it, conv = _lm(prob, mi)
+    prob, r, J, (it0, it), conv = _solve(prob, ((), free), mi)      # 歪みなしで粗く / first without distortion
     sigma2, cov, dof = _pack_result(prob, r, J)
     intr, dist = prob.cams[0]
     names = list(_INTR_NAMES) + list(_DIST_NAMES)
@@ -880,7 +925,7 @@ def stereo_calibration_lm(object_points, image_points_left, image_points_right, 
     cams = [[np.array([KL[0, 0], KL[1, 1], KL[0, 2], KL[1, 2]]), _dist(cl["dist"], op)],
             [np.array([KR[0, 0], KR[1, 1], KR[0, 2], KR[1, 2]]), _dist(cr["dist"], op)]]
     prob = _Problem(obj, [uvL, uvR], cams, posesL, (R0, T0), free, bool(fix_intrinsics))
-    prob, r, J, it, conv = _lm(prob, mi)
+    prob, r, J, (it,), conv = _solve(prob, (free,), mi)
     sigma2, cov, _dof = _pack_result(prob, r, J)
     n = len(uvL) * len(obj) * 2
     rL, rR = r[:n].reshape(-1, 2), r[n:].reshape(-1, 2)

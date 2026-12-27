@@ -68,6 +68,7 @@ from __future__ import annotations
 import math
 from typing import Dict, List, Optional, Tuple
 
+import native_kernels
 import numpy as np
 
 import arrayguard as _arrayguard
@@ -611,6 +612,11 @@ def _cen_solve(r, mu, u0, px0, py0, n_inner):
     ub = u.copy()
     px, py = px0.copy(), py0.copy()
     tau = sig = 0.35
+    import native_kernels
+    done = native_kernels.try_lists("convex_region", [r, u, px, py], (*u.shape, mu, n_inner), (3, *u.shape))
+    if done is not None:
+        u, px, py = done
+        n_inner = 0
     for _ in range(n_inner):
         dx, dy = _fwd(ub)
         px = np.clip(px + sig * dx, -mu, mu)
@@ -769,6 +775,10 @@ _P2 = [np.eye(3, dtype=bool), np.array([[0, 1, 0]] * 3, dtype=bool), np.flipud(n
 
 def _si(u: np.ndarray) -> np.ndarray:
     """SI 作用素 = 4 本の線分の構造要素での収縮の最大(sup of inf)。"""
+    import native_kernels
+    done = native_kernels.try_lists("curve_erode", [u], u.shape, u.shape)
+    if done is not None:
+        return done != 0
     out = np.zeros(u.shape, bool)
     assert len(_P2) > 0
     for P in _P2:
@@ -778,6 +788,10 @@ def _si(u: np.ndarray) -> np.ndarray:
 
 def _is(u: np.ndarray) -> np.ndarray:
     """IS 作用素 = 4 本の線分の構造要素での膨張の最小(inf of sup)。"""
+    import native_kernels
+    done = native_kernels.try_lists("curve_dilate", [u], u.shape, u.shape)
+    if done is not None:
+        return done != 0
     out = np.ones(u.shape, bool)
     assert len(_P2) > 0
     for P in _P2:
@@ -902,6 +916,9 @@ def morph_geodesic_ac(gimage, init, *, n_iter: int = 100, smoothing: int = 1, th
 # ───────────────────────────── 6. 再初期化 ─────────────────────────────
 def _godunov(phi: np.ndarray, sgn: np.ndarray) -> np.ndarray:
     """Godunov の風上で |∇φ|(h = 1、縁は複製)。sgn > 0 と < 0 で風上の向きが逆。"""
+    found = native_kernels.try_lists("upwind_slope", [phi, sgn], phi.shape, phi.shape, bits=False)
+    if found is not None:
+        return found
     p = np.pad(phi, 1, mode="edge")
     a = phi - p[1:-1, :-2]      # D−x
     b = p[1:-1, 2:] - phi       # D+x
@@ -1072,6 +1089,10 @@ def drle_evolve(image, init, *, mu: Optional[float] = None, lambda_: float = 5.0
 # ───────────────────────────── 8. 平均曲率流 ─────────────────────────────
 def _area_from_phi(phi: np.ndarray) -> float:
     """φ の内側の面積の亜画素の見積り: 画素ごとに clip(0.5 − φ/|∇φ|, 0, 1)(界面が画素の中を直線で横切る近似)。"""
+    import native_kernels
+    done = native_kernels.try_lists("level_set_area", [phi], phi.shape, 1, bits=False)
+    if done is not None:
+        return float(done[0])
     gy, gx = np.gradient(phi)
     s = np.maximum(np.hypot(gx, gy), 1e-12)
     return float(np.clip(0.5 - phi / s, 0.0, 1.0).sum())

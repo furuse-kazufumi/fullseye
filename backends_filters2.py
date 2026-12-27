@@ -29,6 +29,7 @@ finite, and fail-soft (never raises on the canonical battery).
 """
 from __future__ import annotations
 
+import native_kernels
 import numpy as np
 import tilestat as _tilestat
 from lazy_scipy import ndimage
@@ -102,6 +103,10 @@ def f2_shock(v, a, b):
     x = _img(v)
     if x.size < 4:
         return x
+    if x.ndim == 2:
+        found = native_kernels.try_lists("shock", [x], [*x.shape, float(a)], x.shape)
+        if found is not None:
+            return found
     steps = 1 + int(round(float(a) * 9))          # 1..10
     for _ in range(steps):
         lap = ndimage.laplace(x)

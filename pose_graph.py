@@ -12,6 +12,7 @@ GT 検証 = ループ状の合成姿勢 + オドメトリ/ループ閉じ制約 
 
 用途: LiDAR/visual SLAM の姿勢グラフ、マルチセンサ較正、軌跡最適化(Physical AI の空間認識 back-end)。
 """
+import native_kernels
 import numpy as np
 from lazy_optional import lazy_attribute
 
@@ -72,9 +73,26 @@ def _edge_residual(pose_i, pose_j, rvec_meas, t_meas, w_rot, w_trans):
     return np.concatenate([R_to_rvec(Rerr) * np.sqrt(w_rot), terr * np.sqrt(w_trans)])
 
 
+def _native_residuals(poses, edges):
+    """The residuals from the native core, or None: the Python code below words the errors and knows the rare cases."""
+    try:
+        table = [(e[0], e[1], *e[2], *e[3], e[4] if len(e) > 4 else 1.0, e[5] if len(e) > 5 else 1.0) for e in edges]
+        table = np.array(table, dtype=np.float64)
+    except (TypeError, ValueError, IndexError, KeyError):
+        return None
+    if table.ndim != 2 or table.shape[1] != 10 or not (table[:, :2] == np.floor(table[:, :2])).all():
+        return None
+    return native_kernels.try_lists("graph_edges", [poses, table[:, 0], table[:, 1], table[:, 2:8], table[:, 8:]], [],
+                                    6 * len(table), bits=False)
+
+
 def pose_graph_residuals(poses, edges):
     """全エッジの残差を連結(6*E,)。poses (N,6)=[rvec|t]、edges=[(i,j,rvec_meas,t_meas,[w_rot,w_trans]),...]。"""
     poses = np.asarray(poses, float).reshape(-1, 6)
+    edges = list(edges)
+    found = _native_residuals(poses, edges)
+    if found is not None:
+        return found
     res = []
     for e in edges:
         i, j, rvec_meas, t_meas = e[0], e[1], e[2], e[3]

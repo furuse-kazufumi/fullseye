@@ -76,6 +76,7 @@ Provenance (public papers)
 """
 from __future__ import annotations
 
+import native_kernels
 import numpy as np
 
 __all__ = [
@@ -399,6 +400,9 @@ def phase_unwrap(wrapped, method: str = "herraez") -> np.ndarray:
     if Hh == 1 or Ww == 1:
         return np.unwrap(phi, axis=1 if Hh == 1 else 0)
 
+    found = native_kernels.try_lists("unwrap_phase", [phi], phi.shape, phi.shape, bits=False)
+    if found is not None:
+        return found
     R = _herraez_reliability(phi)
     flat_phi = phi.ravel()
     Rf = R.ravel()

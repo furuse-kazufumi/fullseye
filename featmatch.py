@@ -411,6 +411,10 @@ def _orientations(gimg, y, x, sigma_oct):
     if y1 <= y0 or x1 <= x0:
         return []
     p = gimg[y0 - 1:y1 + 2, x0 - 1:x1 + 2]
+    import native_kernels
+    done = native_kernels.try_lists("gradient_peaks", [p], (*p.shape, y - y0 + 1, x - x0 + 1, sigma_oct), 37, bits=False)
+    if done is not None:
+        return done[1:1 + int(done[0])].tolist()
     gx = p[1:-1, 2:] - p[1:-1, :-2]
     gy = p[2:, 1:-1] - p[:-2, 1:-1]
     yy, xx = np.mgrid[y0:y1 + 1, x0:x1 + 1]
@@ -441,6 +445,12 @@ def _sift_descriptor(gimg, y, x, angle, sigma_oct):
     hw = 3.0 * sigma_oct
     rad = int(round(hw * math.sqrt(2) * (d + 1) * 0.5))
     rad = min(rad, int(math.hypot(H, W)))
+    import native_kernels
+    top, left = max(0, y - rad - 1), max(0, x - rad - 1)                    # the kernel sees the part around the point
+    part = gimg[top:y + rad + 2, left:x + rad + 2]
+    done = native_kernels.try_lists("gradient_descriptor", [part], (*part.shape, y - top, x - left, angle, sigma_oct), 128, bits=False)
+    if done is not None:
+        return done.astype(np.float32) if done.any() else None
     cos_t, sin_t = math.cos(angle) / hw, math.sin(angle) / hw
     yi, xi = np.mgrid[-rad:rad + 1, -rad:rad + 1]
     py, px = y + yi, x + xi

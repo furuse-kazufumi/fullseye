@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import warnings
 from copy import deepcopy
 from functools import cache, lru_cache
 from importlib import import_module, metadata
@@ -96,6 +97,10 @@ def _load_native():
                     _native_result = (module, "native package and contract versions match")
             except Exception as error:  # noqa: BLE001 - optional core / オプションの核
                 _native_result = (None, f"native unavailable: {type(error).__name__}: {error}")
+            if _native_result[0] is None:
+                warnings.warn("The compiled core fullseye_native is installed but not used, so the slower Python code runs (%s). "
+                              "Install the versions that belong together: python -m pip install --upgrade \"fullseye[native]\". "
+                              "FULLSEYE_KERNELS_BACKEND=python silences this." % _native_result[1], RuntimeWarning, stacklevel=2)
         return _native_result
 
 
@@ -111,6 +116,16 @@ def _explicit_native():
     if not _native_candidate():
         return None, _unavailable_reason()
     return _load_native()
+
+
+def _core_in_use() -> tuple[bool, str]:
+    """``(installed but not used, one line about the compiled core)`` for the doctor / 診断のための 1 行。"""
+    if not _native_discoverable():
+        return False, "not installed"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        module, reason = _load_native()
+    return module is None, reason
 
 
 def _native_status() -> dict[str, Any]:

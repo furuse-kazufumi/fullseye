@@ -32,7 +32,6 @@ def estimate_normals(points, k: int = 16, viewpoint=None) -> np.ndarray:
     Points whose local neighbourhood is collinear are returned as NaN rows only;
     callers that consume a normal field must leave those points unassigned. If no
     point has a defined normal, a ``ValueError`` is raised."""
-    from scipy.spatial import cKDTree
 
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
@@ -45,7 +44,8 @@ def estimate_normals(points, k: int = 16, viewpoint=None) -> np.ndarray:
     if n < 3:
         raise ValueError("estimate_normals needs at least 3 points")
     kk = int(min(max(3, k), n))
-    _, idx = cKDTree(P).query(P, k=kk)
+    import native_kernels
+    _, idx = native_kernels.near_points(P, kk)
     if kk == 1:                                   # degenerate: only one point
         idx = idx.reshape(n, 1)
     nb = P[idx]                                   # (N, k, 3)
@@ -92,6 +92,10 @@ def voxel_downsample(points, voxel: float = 0.05) -> np.ndarray:
                          "drop them first, e.g. P[np.isfinite(P).all(1)]" % (bad, P.shape[0]))
     if P.shape[0] == 0:
         return P.copy()
+    import native_kernels
+    done = native_kernels.try_thin_points(P, P.min(0), vox)
+    if done is not None:
+        return done
     keys = np.floor((P - P.min(0)) / vox).astype(np.int64)
     _, inv = np.unique(keys, axis=0, return_inverse=True)
     inv = inv.ravel()
@@ -108,7 +112,6 @@ def remove_statistical_outliers(points, k: int = 16, std_ratio: float = 2.0):
     outlier (greater than ``mean + std_ratio*std`` over all points). Cleans stray
     stereo/depth points before registration or normal estimation. Returns
     ``(filtered, keep)`` — the surviving (M, 3) points and the boolean keep mask."""
-    from scipy.spatial import cKDTree
 
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
@@ -121,7 +124,8 @@ def remove_statistical_outliers(points, k: int = 16, std_ratio: float = 2.0):
     if n < 3:
         return P.copy(), np.ones(n, bool)
     kk = int(min(max(1, k), n - 1))
-    d, _ = cKDTree(P).query(P, k=kk + 1)          # +1: the first neighbour is self (d=0)
+    import native_kernels
+    d = native_kernels.near_points(P, kk + 1, numbers=False)          # +1: the first neighbour is self (d=0)
     mean_d = d[:, 1:].mean(axis=1)
     thr = float(mean_d.mean() + ratio * mean_d.std())
     keep = mean_d <= thr
@@ -152,6 +156,10 @@ def _spfh(P, N, idx, bins):
     """Simplified Point Feature Histogram per point: bin the Darboux-frame angles
     (alpha, phi, theta) between a point and each neighbour into ``bins`` bins each."""
     M = P.shape[0]
+    import native_kernels
+    done = native_kernels.try_lists("point_features", [P, N, idx], (idx.shape[1], bins), (M, 3 * bins))
+    if done is not None:
+        return done
     out = np.zeros((M, 3 * bins))
     ea = np.linspace(-1.0, 1.0, bins + 1)
     et = np.linspace(-np.pi, np.pi, bins + 1)
@@ -224,7 +232,6 @@ def fpfh(points, normals=None, k: int = 16, bins: int = 11):
     one. Use ``normals_orient.orient_normals`` on an existing field, or
     ``estimate_normals(points, viewpoint=...)`` when you know the sensor
     position (a viewpoint rotates with the cloud, so that is invariant too)."""
-    from scipy.spatial import cKDTree
 
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
@@ -238,7 +245,8 @@ def fpfh(points, normals=None, k: int = 16, bins: int = 11):
         from normals_orient import estimate_oriented_normals
         N = estimate_oriented_normals(P, k=k)
     kk = int(min(k + 1, P.shape[0]))
-    dist, idx = cKDTree(P).query(P, k=kk)
+    import native_kernels
+    dist, idx = native_kernels.near_points(P, kk)
     if kk == 1:
         dist, idx = dist.reshape(-1, 1), idx.reshape(-1, 1)
     spfh = _spfh(P, N, idx, bins)

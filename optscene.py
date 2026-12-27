@@ -2326,6 +2326,11 @@ def defocus_blur(image, depth_mm, camera, f_number: float = 5.6,
 
 def _gauss_blur(a, sigma):
     """分離可能ガウスぼかし(依存を増やさないので自前。端は反射で埋める)。"""
+    import native_kernels
+    if a.ndim == 2:
+        done = native_kernels.try_lists("mirror_blur", [a], (*a.shape, sigma), a.shape, bits=False)
+        if done is not None:
+            return done
     r = max(int(3.0 * sigma), 1)
     x = np.arange(-r, r + 1, dtype=np.float64)
     k = np.exp(-0.5 * (x / sigma) ** 2)

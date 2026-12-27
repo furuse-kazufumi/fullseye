@@ -113,6 +113,10 @@ def it_crop_part(v, a, b):
     centred on the middle of the image also when the sizes are odd and even
     (it may then start between two pixels)."""
     x = _img(v)
+    import native_kernels
+    done = native_kernels.try_picture("it_crop_part", x, (a, b), bits=False)
+    if done is not None:
+        return done
     H, W = x.shape[:2]
     frac = float(np.clip(a, 0.05, 1.0))
     ch = max(1, int(round(H * frac)))

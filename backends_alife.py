@@ -202,6 +202,10 @@ def alife_gray_scott(v, a, b):
     feed = 0.02 + 0.06 * a
     kill = 0.05 + 0.02 * b
     steps = 8 + int(a * 20)
+    import native_kernels
+    done = native_kernels.try_picture("gray_scott", x, (feed, kill, steps))
+    if done is not None:
+        return np.clip(_norm01(done), 0.0, 1.0)
     u = 1.0 - 0.5 * x                       # substrate, depleted where v is seeded
     w = 0.25 + 0.5 * x                      # autocatalyst seeded from the image
     w = np.where(x > 1e-9, w, 0.0)
@@ -228,6 +232,10 @@ def alife_turing(v, a, b):
     x = _img(v)
     a = _knob(a)
     b = _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("alife_turing", x, (a, b), bits=False)
+    if done is not None:
+        return done
     d_a, d_h = 0.02, 0.15 + 1.05 * a
     rho, rho0, mu_a, mu_h = 0.05, 0.01, 0.10, 0.12
     dt = 0.1
@@ -266,6 +274,10 @@ def alife_life_step(v, a, b):
     x = _img(v)
     a = _knob(a)
     b = _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("alife_life_step", x, (a, b), bits=False)
+    if done is not None:
+        return done
     born, surv = _LIFE_RULES[min(int(a * len(_LIFE_RULES)), len(_LIFE_RULES) - 1)]
     gens = 1 + int(b * 9)
     cell = (x > 0.5).astype(np.float64)
@@ -295,6 +307,10 @@ def alife_cyclic_ca(v, a, b):
     x = _img(v)
     a = _knob(a)
     b = _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("alife_cyclic_ca", x, (a, b), bits=False)
+    if done is not None:
+        return done
     n_states = 3 + int(a * 9)
     steps = 1 + int(b * 15)
     s = np.clip((x * n_states).astype(np.int64), 0, n_states - 1)
@@ -353,6 +369,10 @@ def alife_curvature_flow(v, a, b):
     x = _img(v)
     steps = 1 + int(_knob(a) * 29)
     dt = 0.05 + 0.2 * _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("curvature_flow", x, (steps, dt))
+    if done is not None:
+        return done
     im = x
     for _ in range(steps):
         ix = 0.5 * (_shift(im, 0, -1) - _shift(im, 0, 1))
@@ -386,6 +406,10 @@ def alife_dla(v, a, b):
     x = _img(v)
     a = _knob(a)
     b = _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("alife_dla", x, (a, b), bits=False)
+    if done is not None:
+        return done
     mx = float(x.max())
     if mx <= 1e-9:                          # no bright pixel: nothing nucleates
         return np.zeros(x.shape, np.float64)
@@ -439,6 +463,10 @@ def alife_reaction_bz(v, a, b):
     x = _img(v)
     a = _knob(a)
     b = _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("alife_reaction_bz", x, (a, b), bits=False)
+    if done is not None:
+        return done
     thr = 1 + int(a * 3)                    # 1..4 excited neighbours to fire
     steps = 1 + int(b * 20)
     s = np.where(x > 2.0 / 3.0, 1, np.where(x > 1.0 / 3.0, 2, 0)).astype(np.int64)

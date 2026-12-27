@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import warnings
 
+import native_kernels
 import numpy as np
 from lazy_scipy import ndimage
 from lazy_optional import lazy_attribute, module_available
@@ -199,6 +200,9 @@ def sg_kmeans_intensity(v, a, b):
     k = 2 + int(round(_knob(a) * 4))
     if x.size < k or float(np.ptp(x)) < 1e-6:
         return np.zeros(g.shape, np.float64)
+    found = native_kernels.try_lists("grey_classes", [g], [*g.shape, a], g.shape)
+    if found is not None:
+        return found
     cents = np.percentile(x, np.linspace(5.0, 95.0, k))
     labels = np.zeros(x.shape, dtype=np.int64)
     for _ in range(100):
