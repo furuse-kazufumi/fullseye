@@ -260,6 +260,18 @@ def test_ritter_and_sph_dam_break():
     assert np.all(np.isfinite(few["h"])) and abs(few["h"][0].max() - 0.1) < 0.01
 
 
+def test_dam_break_keeps_still_water_momentum_and_converges():
+    # kappa 1.3 (the default before) left the depth 0.34 % and the momentum 2.26 % too large at every number of particles
+    err = []
+    for n in (100, 200, 400):
+        r = S.sph_dam_break_1d(h0=0.1, length=1.0, n_particles=n, t_end=0.2, n_out=1)
+        x, h, u = r["x"][-1], r["h"][-1], r["u"][-1]
+        assert h[n // 4] == pytest.approx(0.1, rel=1e-6)                    # water the wave has not reached
+        assert np.sum(u) * 0.1 / n == pytest.approx(0.5 * 9.81 * 0.1 ** 2 * 0.2, rel=1e-9)     # what the wall pushed
+        err.append(np.mean(np.abs(h - S.ritter_dam_break(x, 0.2, 0.1)["h"])) / 0.1)
+    assert err[1] < 0.65 * err[0] and err[2] < 0.65 * err[1] and err[2] < 0.0015
+
+
 def test_misuse_raises_and_outputs_are_meaningful():
     assert _raises(lambda: S.sph_kernel(1.0, 0.0))
     assert _raises(lambda: S.sph_kernel(-1.0, 1.0))
