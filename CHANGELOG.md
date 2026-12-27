@@ -36,9 +36,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     memory: it cannot stop at a rare interval then, and `notes` says so.
   - The cause is `imaging` or `parts` only with golden shots that carry the score, are precise enough and, for `parts`,
     reach near the threshold: shoot a usual part and one near the threshold (`golden={"score": 2-D, one row per part}`).
-    Otherwise `unknown`. On 1080 simulated changes with one known cause, none was put down to the other one. The reject rate estimated for a moved imaging stands beside the counted one, and a contradiction is
+    Otherwise `unknown`. In simulated changes of one known cause, the imaging was blamed on the parts in 0 of 1920 and
+    the parts on the imaging in 5 of 1960 runs. With one golden part far from the threshold a change of the parts is
+    `unknown`. The reject rate estimated for a moved imaging stands beside the counted one, and a contradiction is
     said (`estimate_agrees`).
   - A log cut off at its end is a valid chain: keep the last hash elsewhere and pass `last_hash`.
+  - Alarms more than 1000 parts apart are told as separate changes, the latest one: a drift so small that it alarms only
+    now and then is dated late (0.5 sigma at autocorrelation 0.5: median 1000 parts late).
   - `previous=` goes on from the last call, also from its `carry` and `audit` kept as JSON: lots of any size give the
     same answer as one long series (state, since when, cause, counted rejects). Another threshold or version is refused.
   - A constant stream beside the score is named and not watched; the score is.
