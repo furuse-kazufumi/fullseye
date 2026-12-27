@@ -271,4 +271,6 @@ NOTES_JA = {
     "Measure — sub-pixel vibration amplitude from video (phase-based)": "振動計測(動画) — 位相ベースでカメラ映像から非接触でサブピクセルの振動振幅を求める",
     "Inspect — magnify a small vibration in video (motion magnification)": "動きの拡大 — 機械・構造物の小さな振動を動画上で拡大して見えるようにする",
     "Measure — vibration SNR in a frequency band of a video": "振動の SN 比 — 動画の画素ごとの時間スペクトルで、指定周波数帯の振動とノイズの比(dB)を求める",
+    "Robot — where the camera on the hand is, seen from the robot base (tree of frames)":
+        "ロボットの手に付けたカメラの位置(座標系の木) — 手の姿勢(四元数+位置)とカメラの取り付け(4×4 行列)を名前と単位つきでつなぎ、土台から見たカメラの位置を求める",
 }

@@ -121,6 +121,21 @@ def _frac_delay(x, s):
     return np.fft.irfft(X * np.exp(-2j * np.pi * f * s), len(x))
 
 
+def nw_hand_and_camera(variant: int):
+    """A robot hand turned about z over its base (mm, quaternion wxyz) and a camera mounted beside it.
+
+    Truth = the camera in the base, by hand: x = tx + a cos θ − b sin θ, y = ty + a sin θ + b cos θ, z = tz + c.
+    """
+    theta = math.radians(90.0 if variant == 0 else -35.0)
+    tx, ty, tz = (100.0, 200.0, 300.0) if variant == 0 else (420.0, -80.0, 250.0)
+    a, b, c = 60.0, 15.0, 40.0
+    hand = np.array([math.cos(theta / 2), 0.0, 0.0, math.sin(theta / 2), tx, ty, tz])
+    mount = np.eye(4)
+    mount[:3, 3] = a, b, c
+    return {"value": hand, "aux": {"mount": mount},
+            "truth": {"x": tx + a * math.cos(theta) - b * math.sin(theta), "y": ty + a * math.sin(theta) + b * math.cos(theta), "z": tz + c}}
+
+
 def nw_mic_pair(variant: int):
     """Broadband source at a known bearing θ, two mics d = 0.2 m apart, 48 kHz, c = 343 m/s.
 
@@ -373,7 +388,7 @@ SAMPLES = {
     "nw_offcentre_ring": nw_offcentre_ring, "nw_grey_spheres": nw_grey_spheres, "nw_mic_pair": nw_mic_pair,
     "nw_feed_marks": nw_feed_marks, "nw_grating": nw_grating, "nw_bracket_scene": nw_bracket_scene,
     "nw_probe_sphere": nw_probe_sphere, "nw_shifted_pair": nw_shifted_pair, "nw_ean13_label": nw_ean13_label,
-    "nw_stereo_shift": nw_stereo_shift,
+    "nw_stereo_shift": nw_stereo_shift, "nw_hand_and_camera": nw_hand_and_camera,
 }
 
 
@@ -381,6 +396,20 @@ SAMPLES = {
 # recipes
 # =================================================================================================
 RECIPES = [
+    # ------------------------------------------------ 1.3.7: coordinate frames of a robot cell
+    {"name": "Robot — where the camera on the hand is, seen from the robot base (tree of frames)",
+     "family": "posetree", "task": "measure", "task_class": "sensing", "halcon": None,
+     "input_sort": "matrix", "sample": "nw_hand_and_camera",
+     "stages": [{"op": "frame_pose", "kw": {"of": "hand", "seen_from": "base", "layout": "quaternion_translation",
+                                            "quaternion": "wxyz", "unit": "mm"}},
+                {"op": "frame_pose", "args": ["$aux.mount"], "kw": {"of": "camera", "seen_from": "hand", "layout": "matrix", "unit": "mm"}},
+                {"op": "frame_tree", "args": [["$s1", "$s2"]], "kw": {"unit": "mm"}},
+                {"op": "frame_lookup", "kw": {"of": "camera", "seen_from": "base"}}],
+     "expect": [{"get": ["matrix", 0, 3], "approx": "x", "atol": 1e-9}, {"get": ["matrix", 1, 3], "approx": "y", "atol": 1e-9},
+                {"get": ["matrix", 2, 3], "approx": "z", "atol": 1e-9}],
+     "note": "The robot reports its hand as a quaternion and a position; the camera is bolted to the hand (a 4x4 matrix). Each pose "
+             "says of what, seen from where and in which unit; the tree chains them, so no matrix is multiplied in the wrong order. "
+             "Gate: the same position from the plane rotation written out by hand."},
     # ------------------------------------------------ 1.3.6: planes, solids and calibrated views
     {"name": "Measure — volume of a flat part from its picture (region, outline with holes, solid)",
      "family": "planeconv", "task": "measure", "task_class": "measurement", "halcon": None,
