@@ -37,6 +37,8 @@ import math
 import numpy as np
 
 _KINDS = ("translation", "rotation", "vibration")
+#: Optional standard deviations, as the estimates give them; rs_correct turns them into a position error.
+_SD_KEYS = {"translation": {"velocity_sd_px_s"}, "rotation": {"omega_sd_deg_s"}, "vibration": {"displacement_sd_px"}}
 
 
 def _image(a, op):
@@ -73,7 +75,7 @@ def _motions(motion, shape, op):
         need = {"translation": {"velocity_px_s"}, "rotation": {"omega_deg_s"},
                 "vibration": {"amplitude_px", "frequency_hz"}}[k]
         allowed = need | {"kind"} | ({"center_rc"} if k == "rotation" else set()) | (
-            {"phase_deg"} if k == "vibration" else set())
+            {"phase_deg"} if k == "vibration" else set()) | _SD_KEYS[k]
         if not need <= set(m) or not set(m) <= allowed:
             raise ValueError("%s: %s takes %s (got %s)" % (op, k, ", ".join(sorted(allowed - {"kind"})),
                                                            ", ".join(sorted(set(m) - {"kind"}))))
@@ -87,8 +89,34 @@ def _motions(motion, shape, op):
             q["a"] = _pair(m["amplitude_px"], "amplitude_px", op)
             q["f"] = _pos(m["frequency_hz"], "frequency_hz", op)
             q["p"] = math.radians(_finite(m.get("phase_deg", 0.0), "phase_deg", op))
+        sd = next(iter(_SD_KEYS[k]))
+        if m.get(sd) is not None:
+            q["sd"] = (np.radians([_finite(m[sd], sd, op)] * 2) if k == "rotation" else _pair(m[sd], sd, op))
+            if np.any(q["sd"] < 0):
+                raise ValueError("%s: %s must not be negative (got %r)" % (op, sd, m[sd]))
         out.append(q)
     return out
+
+
+def _error_parts(ms, t, r, c, scale):
+    """How far a point lands off (px): per unit share of error in the speed, the turn rate and the amplitude; per
+    unit share of error in the line time; and for the standard deviations written in the motions."""
+    share = sd = 0.0
+    for m in ms:
+        vr, vc = _rate([m], t, r, c, scale)
+        if m["kind"] == "vibration":
+            dr, dc = _disp([m], t, r, c, scale)
+            share = share + dr ** 2 + dc ** 2
+            if "sd" in m:
+                sd = sd + np.sum(m["sd"] ** 2) * scale ** 2
+        else:
+            share = share + (vr ** 2 + vc ** 2) * t ** 2
+            if "sd" in m and m["kind"] == "rotation":
+                sd = sd + (m["sd"][0] * t) ** 2 * ((r - m["c"][0]) ** 2 + (c - m["c"][1]) ** 2)
+            elif "sd" in m:
+                sd = sd + np.sum(m["sd"] ** 2) * (scale * t) ** 2
+    vr, vc = _rate(ms, t, r, c, scale)
+    return np.sqrt(share), np.hypot(vr, vc) * np.abs(t), np.sqrt(sd + 0.0 * t)
 
 
 def _finite(v, name, op):
@@ -225,20 +253,30 @@ def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, de
 
 
 def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, depth_ref=None,
-               depth_tolerance_px=0.5, iterations=60, read_from="top"):
+               depth_tolerance_px=0.5, iterations=60, read_from="top",
+               motion_error=0.0, line_time_error=0.0):
     """Take the rolling-shutter distortion of *motion* out of *image* -> dict.
 
     ``image``: the picture as read, row r at ``(r - reference_row) * line_time_s``. ``depth`` (optional, the
     picture's own pixels): the translation and vibration of a point scale with ``depth_ref / depth``.
     *read_from*: ``"top"`` or ``"bottom"``, the row read first (``"bottom"``: a camera mounted upside down whose
     picture was turned back). A sensor turned by 90 degrees reads columns: turn the picture first.
+    A wrong speed or a wrong line time cannot be seen in one picture, so the result always says what it would
+    cost: ``error_per_percent_px`` has the largest shift left by 1 % of error in the motion (speed, turn rate,
+    amplitude) and by 1 % in the line time. Give the uncertainties as shares (``motion_error=0.05`` is 5 %,
+    ``line_time_error`` alike) and ``position_error_px`` is the shift per pixel they leave (both together as the
+    root of the sum of squares, with the standard deviations that the estimates write into the motion). It covers
+    these errors only, not a motion of another kind.
     Returns ``image`` (the picture as if taken all at once at the reference row's time; NaN where flags is 1),
     ``flags`` (0 corrected, 1 not seen, 2 depends on depth, see the module), ``row_read`` (the row each pixel came
-    from), ``displacement_px`` (row, col: how far each pixel was moved back), ``notes`` and ``checked``.
+    from), ``displacement_px`` (row, col: how far each pixel was moved back), ``error_per_percent_px``,
+    ``position_error_px`` ((H, W), or None when no uncertainty was given), ``notes`` and ``checked``.
     """
     op = "rs_correct"
     x, H, W, lt, ref, ms, scale = _setup(image, motion, line_time_s, reference_row, depth, depth_ref, op, read_from)
     tol = _pos(depth_tolerance_px, "depth_tolerance_px", op)
+    e_motion = _pos(motion_error, "motion_error", op, allow_zero=True)
+    e_time = _pos(line_time_error, "line_time_error", op, allow_zero=True)
     by_row = _by_row(ms, scale)
     pr, pc = np.ogrid[0:H, 0:W]
     pr, pc = pr.astype(np.float64), pc.astype(np.float64)
@@ -264,6 +302,8 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
     resid = np.abs(pr + dr - r)
     # rows fold where a point's row moves about one row per row time: d(row)/d(row read) = 1 - d(dr)/dt * lt
     fold = 1.0 - _rate(ms, t, pr, pc, sc)[0] * lt
+    per_motion, per_time, from_sd = _error_parts(ms, t, pr, pc, sc)
+    per_motion, per_time, from_sd = (np.broadcast_to(v, (H, W)) for v in (per_motion, per_time, from_sd))
     if by_row:
         pc = np.arange(W, dtype=np.float64)[None, :]
         r, dr, dc, resid, fold = (np.broadcast_to(v, (H, W)) for v in (r, dr, dc, resid, fold))
@@ -289,9 +329,21 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
     elif any(m["kind"] in ("translation", "vibration") for m in ms):
         notes.append("without depth every point is taken to move alike: true for a part moving on a conveyor seen "
                      "face on; a camera moving past things at different depths moves near ones more")
+    ok = flags != 1
+    percent = {"motion": 0.01 * float(per_motion[ok].max()) if ok.any() else float("nan"),
+               "line_time": 0.01 * float(per_time[ok].max()) if ok.any() else float("nan")}
+    known = e_motion > 0 or e_time > 0 or any("sd" in m for m in ms)
+    error = np.sqrt((e_motion * per_motion) ** 2 + (e_time * per_time) ** 2 + from_sd ** 2) if known else None
+    if ok.any():
+        notes.append("a wrong motion or line time does not show in the picture: every 1 %% of error in the motion "
+                     "leaves up to %.3g px, every 1 %% in the line time up to %.3g px%s"
+                     % (percent["motion"], percent["line_time"],
+                        "; with the uncertainties given, up to %.3g px (position_error_px)" % float(error[ok].max())
+                        if known else " (give motion_error and line_time_error to get it per pixel)"))
     out = np.where((flags == 1)[..., None] if out.ndim == 3 else flags == 1, np.nan, out)
     return {"image": out, "flags": flags, "row_read": np.where(bad, np.nan, r),
-            "displacement_px": np.stack([dr, dc]), "notes": notes,
+            "displacement_px": np.stack([dr, dc]), "error_per_percent_px": percent, "position_error_px": error,
+            "notes": notes,
             "checked": ["row r read at (r - %g) * %g s; %s; fixed point, largest misfit of the row read %.2g px"
                         % (ref, lt, ", ".join(m["kind"] for m in ms), float(resid[~bad].max()) if (~bad).any()
                            else float("nan"))]}

@@ -185,3 +185,33 @@ def test_a_picture_read_from_the_bottom_is_the_mirrored_case(motion):
         assert cen(d) == pytest.approx((row, 40 - v[1] * (row - (H - 1) / 2) * LT), abs=0.05)
     with pytest.raises(ValueError, match="read_from"):
         R.rs_correct(img, motion, LT, read_from="left")
+
+
+@pytest.mark.parametrize("motion", MOTIONS)
+def test_the_error_of_a_wrong_motion_or_line_time_is_told(motion):
+    # move the dots' grid of the frame by the motion as given and as it really was; the difference is the truth
+    img = _texture(7)
+    e = 0.03                                                      # first order: a vibration bends at 10 %
+    wrong = dict(motion)
+    for k in ("velocity_px_s", "omega_deg_s", "amplitude_px"):
+        if k in wrong:
+            wrong[k] = tuple((1 + e) * np.array(wrong[k])) if k != "omega_deg_s" else (1 + e) * wrong[k]
+    c = R.rs_correct(img, motion, LT, motion_error=e)
+    both = (c["flags"] == 0)
+    for other, told, key in ((R.rs_correct(img, wrong, LT), c["position_error_px"], "motion"),
+                             (R.rs_correct(img, motion, LT * (1 + e)),
+                              R.rs_correct(img, motion, LT, line_time_error=e)["position_error_px"], "line_time")):
+        ok = both & (other["flags"] == 0)
+        true = np.hypot(*(other["displacement_px"] - c["displacement_px"]))
+        assert np.max(np.abs(true - told)[ok]) < 0.12 * told[ok].max() + 1e-6
+        assert told[ok].max() == pytest.approx(true[ok].max(), rel=0.12)
+        assert c["error_per_percent_px"][key] == pytest.approx(told[both].max() / 3, rel=1e-6)
+    assert any("does not show in the picture" in n for n in R.rs_correct(img, motion, LT)["notes"])
+    assert R.rs_correct(img, motion, LT)["position_error_px"] is None
+
+
+def test_the_deviation_written_in_a_motion_becomes_a_position_error():
+    c = R.rs_correct(_texture(8), {"kind": "translation", "velocity_px_s": (0.0, 1500.0), "velocity_sd_px_s": (0.0, 30.0)}, LT)
+    assert c["position_error_px"][0, 40] == pytest.approx(30.0 * (H - 1) / 2 * LT, rel=1e-9)
+    with pytest.raises(ValueError, match="negative"):
+        R.rs_correct(_texture(8), {"kind": "rotation", "omega_deg_s": 3.0, "omega_sd_deg_s": -1.0}, LT)
