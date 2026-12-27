@@ -257,13 +257,16 @@ DOCS: dict[str, str] = {
         "deviation analysis.)に相当。実装は "
         "``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3, r=0.5)`` —— a は"
         "局所窓のサイズを 3〜15(奇数)に振る(小さいほど照明ムラに強いが計算が細かく"
-        "ノイズにも敏感)。b は未使用。k は skimage の既定値 0.2。R は階調幅の半分"
+        "ノイズにも敏感)。b は 0.5(既定)以下なら使わず、0.5 を超えると窓を 1 + 12 (b − 0.5) 倍に広げる"
+        "(奇数に揃える。b = 1 で 7 倍、a = 1 なら 105 px)。広げた窓が画像の短い辺より大きい時は断る。"
+        "k は skimage の既定値 0.2。R は階調幅の半分"
         "(8 bit の 128 に当たる 0.5)—— skimage の既定は float を -1〜1 とみなし 1.0 になる。\n\n"
-        "**窓は最大 15 px**(R087 の 11 件の 06): Sauvola と Pietikäinen(2000)は線の太さより十分大きい窓を前提に"
-        "している。太さ 2〜18 px の線を描いた作り物の頁(照明の傾きと雑音つき)で、インクの F 値は窓 9(a = 0.5)で"
-        "78.4、窓 15(a = 1)で 92.1、窓 51 なら 99.9。18 px の線ではインクの 35〜60 % が抜ける。太い線や"
-        "大きな文字には向かない —— 線の太さが窓の半分を超えるなら、``clahe`` などで照明を揃えてから大域の"
-        "しきい値にするか、scikit-image の ``threshold_sauvola`` を大きな ``window_size`` で直接使う。"
+        "**a だけなら窓は最大 15 px**(R087 の 11 件の 06): Sauvola と Pietikäinen(2000)は線の太さより十分大きい窓を"
+        "前提にしている。太さ 2〜18 px の線を描いた作り物の頁(照明の傾きと雑音つき)で、インクの F 値は窓 9(a = 0.5)で"
+        "78.4、窓 15(a = 1)で 92.1、窓 51 なら 99.9。18 px の線ではインクの 35〜60 % が抜ける。線の太さが窓の半分を"
+        "超えるなら b で窓を広げる: 同じ頁で a = 1 のまま b = 0.6(窓 33)・0.75(61)・1(105)の F は 99.9・99.9・99.7"
+        "(numpy で書いた同じ式で測った値。scikit-image の ``threshold_sauvola`` を大きな ``window_size`` で直接"
+        "使っても同じ)。"
     ),
     "sk_niblack": (
         "Niblack の局所適応しきい値。Sauvola と同じく局所平均・標準偏差から"
@@ -858,6 +861,27 @@ def _hessian_response(v):
     return np.where(y >= 1.0, 0.0, y)
 
 
+def _sk_sauvola(filters, v, a, b):
+    """sk_sauvola: Sauvola's threshold through scikit-image (R087 item 06).
+
+    ``a`` sets the window 3..15 px (odd) as before. ``b`` above 0.5 (the default) widens it, up to 7 times at ``b = 1``
+    (``a = 1`` then gives 105 px), for strokes thicker than half a 15 px window; ``b`` at or below 0.5 keeps the
+    window of ``a`` and the answer of before to the last bit. A widened window larger than the image is refused with
+    the sizes, since its local mean and spread would then come mostly from the mirrored border.
+    """
+    base = 2 * int(a * 6) + 3
+    if b <= 0.5:
+        win = base
+    else:
+        win = int(round(base * (1.0 + 12.0 * (min(float(b), 1.0) - 0.5))))
+        win += 1 - win % 2                                 # odd, so that the window has a centre pixel
+        h, w = np.shape(v)[:2]
+        if win > min(h, w):
+            raise ValueError(f"sk_sauvola: the window of {win} px (a={a}, b={b}) is larger than the image "
+                             f"({h} x {w}); lower b or a")
+    return (v > filters.threshold_sauvola(v, window_size=win, r=0.5)).astype(np.float64)   # R = 階調幅の半分(0.5)
+
+
 def _gabor_real(filters, v, frequency):
     """Convolution with the real Gabor kernel of ``skimage`` less its mean, the mirrored border laid out in the array.
 
@@ -997,8 +1021,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_yen", "segmentation", "binary_threshold", IMAGE, REGION,
              lambda v, a, b: (v > _tilestat.histogram_threshold(filters.threshold_yen, v)).astype(np.float64)),
             ("sk_sauvola", "segmentation", "var_threshold", IMAGE, REGION,
-             lambda v, a, b: (v > filters.threshold_sauvola(
-                 v, window_size=2 * int(a * 6) + 3, r=0.5)).astype(np.float64)),   # R = 階調幅の半分([0,1] なので 0.5)
+             lambda v, a, b: _sk_sauvola(filters, v, a, b)),
             ("sk_niblack", "segmentation", "var_threshold", IMAGE, REGION,
              lambda v, a, b: (v > filters.threshold_niblack(v, window_size=2 * int(a * 6) + 3)).astype(np.float64)),
             ("sk_canny", "segmentation", "edges_image", IMAGE, REGION,
