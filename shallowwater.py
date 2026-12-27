@@ -239,9 +239,13 @@ def _run(op, h0, b, qr, qc, g, dx, T, closed, order, dt_s, nf, dry):
     h, qr, qc = h0.copy(), qr.copy(), qc.copy()
     t, steps, out_total, clipped, cmax = 0.0, 0, 0.0, 0.0, 0.0
     area = dx * dx
-    in_total, slow, on_steep = 0.0, 0.0, 0.0
+    in_total = 0.0
     steep = _slope(b, dx) > _SLOPE_WARN
     echo = None if closed else _Echo(h, qr, qc, dry)
+    # the start is judged too, also when no frame is asked for at t = 0
+    start = float(h.sum()) * area
+    slow = _short_wave_error(h, b, g, dx, dry)
+    on_steep = _steep_share(h, qr, qc, steep, dry)
     for i, tn in enumerate(times):
         while t < tn * (1 - 1e-14) and tn - t > 1e-15 * max(T, 1.0):
             rate = _speed(h, qr, qc, g, dx, dry)
@@ -281,7 +285,7 @@ def _run(op, h0, b, qr, qc, g, dx, T, closed, order, dt_s, nf, dry):
         vol[i] = float(h.sum()) * area
         slow = max(slow, _short_wave_error(h, b, g, dx, dry))
         on_steep = max(on_steep, _steep_share(h, qr, qc, steep, dry))
-    return {"depth_m": depth, "velocity_m_s": vel, "times_s": times, "volume_m3": vol, "out_m3": out_total,
+    return {"depth_m": depth, "velocity_m_s": vel, "times_s": times, "volume_m3": vol, "start_m3": start, "out_m3": out_total,
             "clipped_m3": clipped, "n_steps": steps, "courant_max": cmax, "in_m3": in_total, "short_wave_error": slow,
             "steep_share": on_steep, "open_border_echo": 0.0 if echo is None else echo.part()}
 
@@ -303,10 +307,10 @@ def shallow_water_2d(depth_m, cell_size_m, duration_s, bed_m=None, velocity_m_s=
     Returns ``depth_m`` (n_frames, H, W), ``velocity_m_s`` (n_frames, 2, H, W), ``surface_m`` (bed + depth, so the
     bed itself where dry), ``times_s``, ``conserved`` (``volume_m3`` per frame; ``out_m3`` the net volume out through an open
     border, of which ``in_m3`` came in; ``clipped_m3`` added when rounding set negative depths to 0; ``balance_m3`` = end - start + out -
-    clipped, which is rounding),
+    clipped, which is rounding; the start is the depth given, whatever frames are asked for),
     ``n_steps``, ``courant_max``, ``units`` and, with ``refinement``, ``refinement`` (``l1_depth_m`` per frame between
     this grid and the fine grid averaged back, and the fine grid's ``n_steps``). ``short_wave_error``, ``steep_share`` and ``open_border_echo`` (each 0 to 1) tell how far
-    the run is from what these equations describe, taken at the frames (the last one at every step).
+    the run is from what these equations describe, taken at the start and at the frames (the last one at every step).
 
     Shallow water means waves much longer than the depth, a gentle bed and no friction, viscosity or surface tension.
     Warns (RuntimeWarning) when real waves would be more than 5 % slower than here because they are short against the depth,
@@ -357,7 +361,7 @@ def shallow_water_2d(depth_m, cell_size_m, duration_s, bed_m=None, velocity_m_s=
            "surface_m": res["depth_m"] + b, "times_s": res["times_s"],
            "conserved": {"volume_m3": vol, "out_m3": res["out_m3"], "in_m3": res["in_m3"],
                          "clipped_m3": res["clipped_m3"],
-                         "balance_m3": float(vol[-1] - vol[0] + res["out_m3"] - res["clipped_m3"])},
+                         "balance_m3": float(vol[-1] - res["start_m3"] + res["out_m3"] - res["clipped_m3"])},
            "n_steps": res["n_steps"], "courant_max": res["courant_max"], "short_wave_error": res["short_wave_error"],
            "steep_share": res["steep_share"], "open_border_echo": res["open_border_echo"],
            "units": {"depth_m": "m", "velocity_m_s": "m/s", "surface_m": "m", "times_s": "s", "volume_m3": "m^3"}}
