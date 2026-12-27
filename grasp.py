@@ -824,9 +824,96 @@ def _second_surface(over, tol, noise):
     return None
 
 
+def _camera_view(view, op):
+    """``view`` を ``見る関数(点 (n,3)) -> (その点までの深さ, 同じ向きに見えた面の深さ, 許し)`` にする。面が無ければ深さは NaN。
+
+    ``view`` は、カメラの位置 (3,)(見えた面は点群そのものから作る)か、辞書 ``{"depth", "K", "pose"}``。
+    """
+    if not isinstance(view, dict):
+        eye = np.asarray(view, dtype=np.float64)
+        if eye.shape != (3,) or not np.all(np.isfinite(eye)):
+            raise ValueError("%s: view must be the position (x, y, z) of the camera in the frame of the cloud, or a dict with "
+                             "depth and K" % op)
+
+        def make(P):
+            from scipy.spatial import cKDTree
+
+            ray = P - eye
+            far = np.linalg.norm(ray, axis=1)
+            ray, far = ray[far > 0] / far[far > 0][:, None], far[far > 0]
+            if far.size < 8:
+                raise ValueError("%s: the cloud has too few points to tell what the camera at view saw" % op)
+            tree = cKDTree(ray)
+            some = ray[np.linspace(0, far.size - 1, min(far.size, 2000)).astype(int)]
+            # 6 番目に近い点までの角の 1.5 倍に点が無ければ、そこは測れていない
+            step = 1.5 * float(np.median(tree.query(some, k=min(7, far.size))[0][:, -1]))
+
+            def look(X):
+                d = X - eye
+                r = np.linalg.norm(d, axis=1)
+                gap, near = tree.query(d / np.maximum(r, 1e-300)[:, None], k=min(4, far.size), distance_upper_bound=step)
+                seen = np.where(np.isfinite(gap), np.append(far, np.inf)[near], np.inf).min(axis=1)
+                return r, np.where(np.isfinite(seen), seen, np.nan)
+            return look
+        return make
+
+    extra = set(view) - {"depth", "K", "pose"}
+    if extra or "depth" not in view or "K" not in view:
+        raise ValueError("%s: a view dict has depth, K and optionally pose%s" % (op, "; not %s" % sorted(extra) if extra else ""))
+    Z, K = np.asarray(view["depth"], dtype=np.float64), np.asarray(view["K"], dtype=np.float64)
+    pose = np.eye(4) if view.get("pose") is None else np.asarray(view["pose"], dtype=np.float64)
+    if Z.ndim != 2 or K.shape != (3, 3) or not np.all(np.isfinite(K)):
+        raise ValueError("%s: view needs a 2-D depth image and a 3x3 K" % op)
+    if (pose.shape != (4, 4) or not np.all(np.isfinite(pose)) or not np.allclose(pose[3], [0, 0, 0, 1])
+            or not np.allclose(pose[:3, :3] @ pose[:3, :3].T, np.eye(3), atol=1e-6) or np.linalg.det(pose[:3, :3]) < 0):
+        raise ValueError("%s: view['pose'] must be the 4x4 pose of the camera in the frame of the cloud" % op)
+
+    def make(P):
+        def look(X):
+            C = (X - pose[:3, 3]) @ pose[:3, :3]
+            seen = np.full(len(X), np.nan)
+            ahead = C[:, 2] > 0
+            h = C[ahead] @ K.T
+            col, row = np.floor(h[:, 0] / h[:, 2] + 0.5), np.floor(h[:, 1] / h[:, 2] + 0.5)
+            ok = (col >= 0) & (col < Z.shape[1]) & (row >= 0) & (row < Z.shape[0])
+            z = Z[row[ok].astype(int), col[ok].astype(int)]
+            seen[np.flatnonzero(ahead)[ok]] = np.where(np.isfinite(z) & (z > 0), z, np.nan)
+            return C[:, 2], seen
+
+        # 単位や座標の取り違えを、点群が画像の面の上に無い事で見つける
+        some = P[np.linspace(0, len(P) - 1, min(len(P), 2000)).astype(int)]
+        z, seen = look(some)
+        if not np.any(np.abs(z - seen) <= 0.05 * np.abs(z)):
+            raise ValueError("%s: no point of the cloud lies on the surface in view['depth']; compare their units, and pass "
+                             "view['pose'] when the cloud is not in the frame of the camera" % op)
+        return look
+    return make
+
+
+def _path_seen(look, T, width, gw, ft, fl, tip, fw, start):
+    """2 本の指の通り道を格子に分け、カメラから見て「空・物がある・見えない」の割合を返す。``[指 +axis, 指 -axis]``"""
+    out_to = 0.5 * gw + ft
+    half = 0.5 * min(fw, 2.0 * width)
+    size = np.array([fl + tip, out_to - 0.5 * width - start, 2.0 * half])
+    n = np.clip(np.ceil(size / (size.max() / 16.0)), 4, 16).astype(int)       # ほぼ立方体のます
+    u = -fl + (np.arange(n[0]) + 0.5) * (fl + tip) / n[0]
+    v = 0.5 * width + start + (np.arange(n[1]) + 0.5) * (out_to - 0.5 * width - start) / n[1]
+    w = -half + (np.arange(n[2]) + 0.5) * 2 * half / n[2]
+    slack = 0.5 * float((size / n).max())            # ますの中に面があれば「物がある」
+    A = np.stack(np.meshgrid(u, v, w, indexing="ij"), axis=-1).reshape(-1, 3)
+    fingers = []
+    for side in (1.0, -1.0):
+        depth, seen = look(T[:3, 3] + (A * [1.0, side, 1.0]) @ T[:3, :3].T)
+        free = seen > depth + slack
+        there = np.abs(seen - depth) <= slack
+        fingers.append({"seen_empty": float(free.mean()), "occupied": float(there.mean()),
+                        "unseen": float(1.0 - (free | there).mean())})
+    return fingers
+
+
 def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *, finger_width=None,
                    finger_thickness: float = 0.0, tip_len=None, contact_tol=None, noise=None,
-                   nothing_there=None, details: bool = False):
+                   nothing_there=None, view=None, max_unseen=None, details: bool = False):
     """Coarse finger-sweep collision check (approximate).
 
     Models the two jaws as slabs that start ``gripper_width/2`` from the grasp centre on each side of the
@@ -890,6 +977,23 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
         Standard deviation of the points along the surface normal. Default: measured on the cloud.
     nothing_there : bool, optional
         The answer when no point lies in the space of the hand. Default ``None``.
+    view : (3,) or dict, optional
+        Where the cloud was seen from, to say how much of the finger path the camera saw. Either the position of the
+        camera in the frame of the cloud (what it saw is then rebuilt from the cloud, so pass the whole view and not a
+        cut-out), or ``{"depth": (H, W) image of Z, "K": 3x3, "pose": 4x4 pose of the camera in the frame of the cloud}``
+        (without ``pose`` the cloud is in the frame of the camera; 0 and NaN in the depth are holes). Prefer the depth
+        image: the position alone calls more places seen (by 0.1 of the path at the median on ITODD).
+    max_unseen : float, optional
+        With ``view``: answer ``None`` instead of ``True`` when more than this share (0 to 1) of the path of either finger was
+        not seen. Default: the answer does not depend on ``view``; read ``details["path"]``. There is no good value for a
+        single view, because the far side of a part is nearly always hidden. Real ITODD depth, 1780 grasps:
+
+        ==========================  ====  ====  ====  ====  ====  ====
+        max_unseen                  none  0.9   0.5   0.3   0.2   0.1
+        ==========================  ====  ====  ====  ====  ====  ====
+        wrong ``True`` (of 1393)    66    44    23    13    10    4
+        right ``True`` (of 387)     233   196   140   94    55    24
+        ==========================  ====  ====  ====  ====  ====  ====
     details : bool
         ``False`` returns ``True``/``False``/``None``. ``True`` returns a dict: ``free`` (no measured point is in the
         way), ``reason`` (empty when
@@ -897,7 +1001,10 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
         included), ``n_hits``, ``hits`` (row numbers of the points), ``overhang`` (the largest distance of a hit beyond
         its contact), ``contact_tol`` (the tolerance used: yours, or 5 times the noise), ``n_within`` (points farther out
         than a contact that were not counted as hits), ``note``, ``blind_within`` (see above; ``None`` when unknown), ``noise`` (standard deviation of the cloud along its
-        surface normal; ``None`` when it was not needed or could not be measured).
+        surface normal; ``None`` when it was not needed or could not be measured), ``path`` (the shares ``seen_empty``,
+        ``occupied`` and ``unseen`` of the space the finger sweeps, within ``grasp.width`` of the centre when
+        ``finger_width`` is not given, for the finger with more of it unseen; ``None`` without
+        ``view``), ``path_fingers`` (the same for the finger on the ``+axis`` and the ``-axis`` side) and ``view_note``.
 
     This is an occupancy test in the grasp frame, **not** a full swept-volume collision model (no palm, no
     arm, no gripper CAD, and only points that were measured). Use it to prune obviously blocked grasps, not to
@@ -922,6 +1029,12 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     if nothing_there not in (None, True, False):
         raise ValueError("nothing_there must be True, False or None, got %r" % (nothing_there,))
     given = None if noise is None else length(noise, 0.0, "noise", True)
+    look = None if view is None else _camera_view(view, "collision_free")
+    if max_unseen is not None:
+        if view is None:
+            raise ValueError("max_unseen needs view: without it nobody knows what the camera could not see")
+        if not 0.0 <= float(max_unseen) <= 1.0:
+            raise ValueError("max_unseen must be a share from 0 to 1, got %r" % (max_unseen,))
     noise = given
     most = tol                                       # 自分の面かどうかを調べる範囲
 
@@ -935,6 +1048,13 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
         elif free and small:
             free, why = None, ("the whole cloud is %.3g long and the grasp is %.3g wide, so nothing was checked; compare "
                                "their units" % (small, width))
+        path = None
+        if look is not None and (details or (free and max_unseen is not None)) and P.shape[0]:
+            fingers = _path_seen(look(P), T, width, gw, ft, fl, tip, fw, min(max(tol, 0.02 * width), 0.5 * room))
+            path = max(fingers, key=lambda f: f["unseen"])
+            if free and max_unseen is not None and path["unseen"] > float(max_unseen):
+                free, why = None, ("no measured point is in the way, but the camera did not see %.0f %% of the path of a finger "
+                                   "(max_unseen %.0f %%)" % (100 * path["unseen"], 100 * float(max_unseen)))
         if not details:
             return free
         out = float(v[rows].max() - 0.5 * width) if rows.size else 0.0
@@ -952,7 +1072,11 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
                     + ("" if apart is None else "; they look like another surface %.4g away" % apart))
         return {"n_within": int(within.size), "note": note, "blind_within": None if noise is None else 2.2 * noise,
                 "free": free, "reason": why, "n_points": n_points, "n_hits": int(rows.size), "hits": rows, "overhang": out,
-                "contact_tol": tol, "noise": noise}
+                "contact_tol": tol, "noise": noise, "path": path, "path_fingers": None if path is None else fingers,
+                "view_note": ("places the camera could not see are not checked, and without view nobody knows how much of the "
+                              "finger path that is" if path is None else
+                              "the camera did not see %.0f %% of the path of a finger; what stands there is unknown"
+                              % (100 * path["unseen"]))}
 
     T = grasp_pose(grasp)
     local = (P - T[:3, 3]) @ T[:3, :3]               # columns: u=approach, v=axis, w=z

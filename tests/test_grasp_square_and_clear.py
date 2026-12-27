@@ -334,3 +334,95 @@ def test_a_curved_part_with_few_points_is_not_taken_for_two_surfaces(noise):
         g = grasp.sample_antipodal_grasps(P, n_samples=60, width_max=60)
         free = [grasp.collision_free(x, P, gripper_width=x.width + 15, finger_len=20, tip_len=8, finger_width=10) for x in g]
         assert free.count(True) >= 0.7 * len(g)
+
+
+# --- カメラから見えない所(12/27、ITODD の実物で 66 件の「空き」が全部見えない所だった) ------------------ #
+_K = np.array([[1500.0, 0, 640], [0, 1500, 480], [0, 0, 1]])
+
+
+def _seen_box(x0, near=900.0, floor=1000.0, neighbour=None):
+    """x0 を中心に幅 40 の箱(上の面が z = near)を、原点のカメラから見た深さの画像と点群。"""
+    col, row = np.meshgrid(np.arange(1280.0) + (x0 / 920 * 1500), np.arange(960.0))
+    K = _K.copy()
+    K[0, 2] -= x0 / 920 * 1500                                  # 箱が画面の中央に来るよう、画像の中心だけをずらす
+    a, b = (col - 640) / 1500, (row - 480) / 1500
+    Z = np.full(a.shape, floor)
+    side = np.where(a > 0, (x0 - 20) / np.where(a > 0, a, 1), 1e9)         # カメラに近い側の横の面
+    Z = np.where((side > near) & (side < floor) & (np.abs(b * side) <= 50), side, Z)
+    Z = np.where((np.abs(a * near - x0) <= 20) & (np.abs(b * near) <= 50), near, Z)
+    if neighbour is not None:
+        z, lo, hi = neighbour
+        Z = np.where((a * z >= x0 + lo) & (a * z <= x0 + hi) & (np.abs(b * z) <= 50) & (Z > z), z, Z)
+    r, c = np.mgrid[0:960:4, 0:1280:4]
+    P = np.stack([a[r, c] * Z[r, c], b[r, c] * Z[r, c], Z[r, c]], axis=-1).reshape(-1, 3)
+    g = grasp.Grasp(np.array([x0, 0, 920.0]), np.array([1.0, 0, 0]), np.array([0, 0, 1.0]), 40.0, 1.0,
+                    np.array([[x0 - 20, 0, 920.0], [x0 + 20, 0, 920.0]]))
+    return dict(depth=Z, K=K), P, g
+
+
+_JAW = dict(gripper_width=60, finger_len=25, tip_len=20, finger_width=10, details=True)
+
+
+def test_the_share_of_the_path_behind_the_part_is_right():
+    view, P, g = _seen_box(0.0)
+    d = grasp.collision_free(g, P, view=view, **_JAW)
+    assert d["free"] is True and d["path"]["unseen"] < 0.02 and d["path"]["seen_empty"] > 0.95
+    view, P, g = _seen_box(600.0)
+    d = grasp.collision_free(g, P, view=view, **_JAW)
+    # 答え: 遠い側の指の点 (x, z) は、z > 900 で、カメラからの線が上の面(x <= 620)を通る時に隠れる
+    rng = np.random.default_rng(0)
+    x, z = rng.uniform(620 + 0.8, 630, 200000), rng.uniform(895, 940, 200000)
+    truth = np.mean((z > 900) & (x * 900 / z <= 620))
+    assert 0.5 < truth < 1.0 and d["path"]["unseen"] == pytest.approx(truth, abs=0.06)
+    assert d["path_fingers"][1]["unseen"] < 0.05                  # カメラに近い側の指は見えている
+    assert d["free"] is True and "%.0f %%" % (100 * d["path"]["unseen"]) in d["view_note"]
+    rough = grasp.collision_free(g, P, view=(0, 0, 0), **_JAW)    # 位置だけでも、ほぼ同じ
+    assert rough["path"]["unseen"] == pytest.approx(truth, abs=0.15)
+
+
+def test_max_unseen_is_the_only_thing_that_changes_the_answer():
+    view, P, g = _seen_box(600.0)
+    plain = grasp.collision_free(g, P, **_JAW)
+    assert plain["free"] is True and plain["path"] is None and "nobody knows" in plain["view_note"]
+    assert grasp.collision_free(g, P, view=view, max_unseen=1.0, **_JAW)["free"] is True
+    d = grasp.collision_free(g, P, view=view, max_unseen=0.3, **_JAW)
+    assert d["free"] is None and "did not see" in d["reason"]
+    short = {k: v for k, v in _JAW.items() if k != "details"}
+    assert grasp.collision_free(g, P, view=view, max_unseen=0.3, **short) is None
+    view, P, g = _seen_box(0.0, neighbour=(905.0, 23.0, 40.0))    # 当たる物は、境に関わらず「当たる」のまま
+    d = grasp.collision_free(g, P, view=view, max_unseen=0.0, **_JAW)
+    assert d["free"] is False and d["path"]["occupied"] > 0
+
+
+def test_holes_and_places_outside_the_picture_are_unseen():
+    view, P, g = _seen_box(0.0)
+    Z = view["depth"].copy()
+    Z[:, 675:] = np.nan
+    assert grasp.collision_free(g, P, view=dict(depth=Z, K=view["K"]), **_JAW)["path"]["unseen"] > 0.9
+    Z = view["depth"][:, :660]
+    d = grasp.collision_free(g, P, view=dict(depth=Z, K=view["K"]), **_JAW)
+    assert d["path"]["unseen"] == 1.0 and min(f["unseen"] for f in d["path_fingers"]) < 0.05
+
+
+def test_the_pose_of_the_camera_carries_the_view_to_another_frame():
+    from scipy.spatial.transform import Rotation
+
+    view, P, g = _seen_box(600.0)
+    R, t = Rotation.from_rotvec([0.3, -0.7, 0.2]).as_matrix(), np.array([10.0, -400, 70])
+    M = np.eye(4)
+    M[:3, :3], M[:3, 3] = R, t
+    h = grasp.Grasp(R @ g.center + t, R @ g.axis, R @ g.approach, g.width, 1.0, g.contacts @ R.T + t)
+    a = grasp.collision_free(g, P, view=view, **_JAW)["path"]
+    b = grasp.collision_free(h, P @ R.T + t, view=dict(view, pose=M), **_JAW)["path"]
+    assert all(a[k] == pytest.approx(b[k], abs=0.02) for k in a)
+
+
+@pytest.mark.parametrize("bad,word", [
+    (dict(view=(0, 0)), "position"), (dict(view=dict(depth=np.ones((4, 4)))), "depth, K"), (dict(max_unseen=0.5), "needs view"),
+    (dict(view=dict(depth=np.ones((4, 4)), K=np.eye(3), Pose=1)), "Pose"),
+    (dict(view=dict(depth=np.full((960, 1280), 0.9), K=_K)), "units"), (dict(view=(0, 0, 0), max_unseen=30), "0 to 1"),
+    (dict(view=dict(depth=np.ones((4, 4)), K=_K, pose=np.ones((4, 4)))), "pose")])
+def test_a_view_that_cannot_be_right_is_refused(bad, word):
+    _, P, g = _seen_box(0.0)
+    with pytest.raises(ValueError, match=word):
+        grasp.collision_free(g, P, **_JAW, **bad)
