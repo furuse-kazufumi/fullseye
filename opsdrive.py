@@ -879,6 +879,7 @@ _CATALOG = {
         # 手先・運ぶ部品の太さを足す。周りの物は arm_clearance / arm_reach の things=(1.3.8)
         ("arm_with_rods", "armcell", ["table", "any"], "table"),
         ("arm_motion_clearance", "armplan", ["table", "matrix"], "table"),
+        ("arm_gripper_clearance", "armplan", ["table", "signal", "any"], "table"),
         ("arm_free_path", "armplan", ["table", "signal", "signal"], "table"),
     ],
     # ペグ挿入の失敗検出と回復(2026-10-04、物理シミュ × Fullseye 系列、pegsim の集大成): 先行研究(arXiv:2509.17666、ICRA 2026 予定)の VLM による

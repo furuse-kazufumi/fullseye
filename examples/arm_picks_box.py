@@ -3,8 +3,9 @@
     python examples/arm_picks_box.py                          # prints what was decided and measured
     python examples/arm_picks_box.py --seed 2 --out here      # picture and GIF (needs matplotlib and Pillow)
 
-Calculation only, nothing is sent to a robot. The arm is a Universal Robots UR5e (the maker's published figures; the thickness
-of its links is provisional). The gripper opens 85 mm, as a Robotiq 2F-85 does; its length and thickness here are assumed.
+Calculation only, nothing is sent to a robot. The arm is a Universal Robots UR5e; the rods it is made of
+enclose the maker's published surfaces. The gripper is a Robotiq 2F-85 on its coupling GRP-CPL-062, with the dimensions printed in the
+maker's manual (2F-85_2F-140_General_PDF_20210623, figures 5-1, 5-2 and 5-6); see ``robotiq_2f85`` for what is only read off them.
 The places of the boxes are taken as known; from a camera they would come with an error that has to be added to the gaps.
 On a real arm, collisions with everything in the cell and the safety functions have to be checked separately.
 """
@@ -23,10 +24,12 @@ sys.path.insert(1, str(Path(__file__).resolve().parent))
 from arm_writes_text import _rod  # noqa: E402
 from armcell import arm_with_rods  # noqa: E402
 from armkin import _nearest_turns, arm_fk, arm_ik, arm_preset, arm_with_tool  # noqa: E402
-from armplan import arm_free_path, arm_motion_clearance  # noqa: E402
+from armplan import arm_free_path, arm_gripper_clearance, arm_motion_clearance  # noqa: E402
 from armreach import arm_reach  # noqa: E402
 
-OPENING, LENGTH, FINGER = 0.085, 0.150, 0.007          # m; the last two are assumed
+OPENING = 0.085                                        # m
+LENGTH = 0.014 + 0.1493                                # m, flange to finger tips when open: coupling (16.9 less 2.9 mm), gripper
+GRASP = 0.030                                          # m, how far the pads (38 mm long) reach down the side of a box
 CLEAR = 0.005                                          # every gap on the way, m
 HOME = np.radians([200.0, -90, 90, -90, -90, 0])
 TRAY, TRAY_SIZE = np.array([0.42, 0.40]), (0.30, 0.24, 0.10)
@@ -87,17 +90,52 @@ def grips(boxes) -> tuple:
                     z = math.cos(a) * z + math.sin(a) * np.cross(z, x)
                     G = np.eye(4)
                     G[:3, :3] = np.column_stack([x, np.cross(z, x), z])
-                    G[:3, 3] = T[:3, 3] + [0, 0, max(size[2] / 2 - .035, -.0)]
+                    # the tips go forward while they close; then they are GRASP below the top
+                    G[:3, 3] = T[:3, 3] + [0, 0, size[2] / 2 - GRASP] - z * robotiq_2f85(size[k])[1]
                     poses.append(G), which.append(i), across.append(k), tilt.append(abs(lean))
     return np.array(poses), {"box": which, "side": across, "tilt": tilt, "top_mm": [round(1e3 * (boxes[i][1][2, 3] + boxes[i][0][2] / 2), 3) for i in which]}
 
 
-def gripper(arm, width: float, held=None) -> dict:
-    """The arm with a palm and two fingers ``width`` apart; ``held`` = (size along the jaws, along y, along z, centre) of the part."""
-    x = width / 2 + FINGER
-    rods = {"palm": ((-.02, 0, -.105), (.02, 0, -.105), .035)}
-    for name, s in (("finger 1", x), ("finger 2", -x)):
-        rods[name] = ((s, 0, -.075), (s, 0, .004), FINGER)
+def robotiq_2f85(width: float) -> tuple:
+    """Rods that enclose a Robotiq 2F-85 with the pads ``width`` apart, and how far its tips are beyond those of the open one, m.
+
+    Printed in the manual: opening 85 mm, height 149.3 mm open and 162.8 mm closed, width 152.4 and 126.4 mm, pads 38 x 22 x 7.8 mm,
+    body 75 mm across and 88 mm high. The axes of the links are read off figures 5-1 and 5-2 to scale, to about 0.3 mm. The pads
+    are carried by a parallelogram, so they swing on an arc: this gives both printed heights to 0.1 mm and every width between. The
+    pivot of the crank inside the body is not drawn; the one used is as far from the crank pin in both figures, to 0.3 mm.
+    """
+    pivot, link = np.array([.01265, .0614]), .0572     # (x, z) from the middle of the mounting face
+    x = width / 2 + .00735
+    pin = np.array([x, pivot[1] + math.sqrt(link ** 2 - (x - pivot[0]) ** 2)])
+    tip = pin[1] + .0444
+    top = pin + [.0179, -.0066]                        # upper pin of the outer link; its lower one is on a crank about ``crank``
+    crank, long, short = np.array([.0306, .0549]), .0442, .0230
+    d = crank - top
+    n = np.linalg.norm(d)
+    a = (long ** 2 - short ** 2 + n ** 2) / (2 * n)
+    low = top + a * d / n + math.sqrt(long ** 2 - a ** 2) * np.array([-d[1], d[0]]) / n
+    u = (low - top) / long
+    heel = low + .0042 * u + .0092 * np.array([-u[1], u[0]])
+
+    def at(p, y, side):
+        return side * p[0], y, p[1] - .1493            # seen from the tips of the open gripper
+    rods = {"gripper base": ((0, 0, -.014 - .1493), (0, 0, .0363 - .1493), .0375), "gripper body": ((-.022, 0, .062 - .1493), (.022, 0, .062 - .1493), .034)}
+    for k, side in ((1, 1), (2, -1)):
+        block = np.array([width / 2 + .0135, tip - .034])
+        rods["finger %d block" % k] = (at(block, -.010, side), at(block, .010, side), .0120)
+        for h, y in (("a", -.0055), ("b", .0055)):
+            pad = np.array([width / 2 + .0039, 0])
+            rods["finger %d pad %s" % (k, h)] = (at(pad + [0, tip - .036], y, side), at(pad + [0, tip - .0025], y, side), .0072)
+        for h, y in (("a", -.009), ("b", .009)):
+            rods["finger %d inner link %s" % (k, h)] = (at(pivot, y, side), at(pin, y, side), .0115)
+            rods["finger %d outer link %s" % (k, h)] = (at(top, y, side), at(low, y, side), .0130)
+            rods["finger %d heel %s" % (k, h)] = (at(top, y, side), at(heel, y, side), .0130)
+    return rods, tip - .1493
+
+
+def gripper(width: float, held=None) -> dict:
+    """The rods of the gripper; ``held`` = (size along the jaws, along y, along z; its turn; its centre) adds the part it holds."""
+    rods = robotiq_2f85(width)[0]
     if held is not None:                               # rods along y that enclose the part
         size, R, c = held
         cells = [max(1, math.ceil(size[k] / .02)) for k in (0, 2)]
@@ -107,7 +145,7 @@ def gripper(arm, width: float, held=None) -> dict:
                 p = [((i + .5) / cells[0] - .5) * size[0], 0, ((j + .5) / cells[1] - .5) * size[2]]
                 e = [c + R @ (np.array(p) + [0, s * size[1] / 2, 0]) for s in (-1, 1)]
                 rods["part %d.%d" % (i, j)] = (*[tuple(v) for v in e], r)
-    return arm_with_rods(arm, rods)
+    return rods
 
 
 def along(arm, q, poses) -> np.ndarray | None:
@@ -140,7 +178,7 @@ def plan(seed: int) -> dict:
     # the straight line "tool" of the arm runs between the fingers, where there is nothing
     skip = [("base", "table")]
     free = {"tool_radius_m": 1e-4}
-    wide = gripper(arm, OPENING)
+    wide = arm_with_rods(arm, gripper(OPENING))
     T, values = grips(boxes)
     asked = "gap_m > 0.003 and margin_deg > 10 and smallest > 0.03"
     table = arm_reach(wide, T, asked, sort="-smallest", values=values, start_rad=HOME, things=things,
@@ -159,48 +197,60 @@ def plan(seed: int) -> dict:
         if near["proved_m"] < .002:
             tried.append((g, "way down: %s" % (near["parts"],)))
             continue
-        there = arm_free_path(wide, HOME, down[-1], clearance_m=CLEAR, things=things, leave_out=skip, seed=seed, **free)
-        if not there["ok"]:
-            tried.append((g, "way to the box: %s" % there["why"]))
-            continue
         # the part in the frame of the tip: jaws along x, the other side along y
         R = T[g][:3, :3].T @ B[:3, :3]
         c = T[g][:3, :3].T @ (B[:3, 3] - T[g][:3, 3])
         turn = np.eye(3) if k == 0 else np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.0]])
-        full = gripper(arm, size[k], ((size[k], size[1 - k], size[2]), R @ turn, c))
+        held = gripper(size[k], ((size[k], size[1 - k], size[2]), R @ turn, c))
+        full = arm_with_rods(arm, held)
+        # the fingers close on arcs, so in eight steps; only the pads may touch the box
+        shapes = [gripper(w) for w in np.linspace(OPENING, size[k], 9)]
+        pads = [(n, names[i]) for n in shapes[0] if "pad" in n]
+        close = arm_gripper_clearance(arm, down[0], shapes, things=things, leave_out=pads)
+        if close["proved_m"] < .001:
+            tried.append((g, "closing: %s" % (close["parts"],)))
+            continue
         parts = [n for n, *_ in full["body"] if n.startswith("part")]
         rest = {n: x for n, x in things.items() if n != names[i]}
-        touch = [(p, n) for p in parts for n in ["table", *names] if n in rest and (n == "table" or abs(
-            boxes[int(n.split()[1])][1][2, 3] + boxes[int(n.split()[1])][0][2] / 2 - (B[2, 3] - size[2] / 2)) < 1e-6)]
-        lift = arm_motion_clearance(full, down, things=rest, leave_out=skip + touch, **free)
-        if lift["proved_m"] < 0:
+        level = B[2, 3] - size[2] / 2                  # what the box stands on: compared as soon as they are apart
+        under = [n for n in names if n in rest and abs(rest[n]["pose"][2, 3] + rest[n]["box"][2] / 2 - level) < 1e-6]
+        touch = [(q, n) for q in parts for n in (under if level > 1e-6 else ["table"])]
+        lift = arm_motion_clearance(full, down, things=rest, leave_out=skip, leaving=touch, **free)
+        if lift["proved_m"] < 0 or any(x["left_at"] is None or x["pressed_m"] for x in lift["leaving"]):
             tried.append((g, "lifting: %s" % (lift["parts"],)))
             continue
+        there = arm_free_path(wide, HOME, down[-1], clearance_m=CLEAR, things=things, leave_out=skip, seed=seed, **free)
+        if not there["ok"]:
+            tried.append((g, "way to the box: %s" % there["why"]))
+            continue
         # over the tray, upright as it was, in four turns
-        goals = []
+        goals, down_on = [], [(q, "table") for q in parts]
         for yaw in np.arange(4) * math.pi / 2:
             for dx in (-.07, 0, .07):
-                P = _at(TRAY[0] + dx, TRAY[1], size[2] / 2 + .010, yaw)
+                P = _at(TRAY[0] + dx, TRAY[1], size[2] / 2, yaw)
                 goals.append(P @ np.linalg.inv(B) @ T[g])
         low = arm_reach(full, np.array(goals), "gap_m > 0.003 and margin_deg > 5", start_rad=down[-1], sort="move_deg", things=rest,
-                        leave_out=skip, **free)
+                        leave_out=skip + down_on, **free)
         for m in low["poses"].tolist():
             drop = along(arm, low["q_rad"][m], lifted(goals[m], up[1:]))
             if drop is None:
                 continue
-            into = arm_motion_clearance(full, drop, things=rest, leave_out=skip, **free)
-            if into["proved_m"] < .002:
+            into = arm_motion_clearance(full, drop, things=rest, leave_out=skip, leaving=down_on, **free)      # driven the other way round
+            if into["proved_m"] < 0 or any(x["left_at"] is None or x["pressed_m"] for x in into["leaving"]):
                 continue
             put = goals[m] @ np.linalg.inv(T[g]) @ B   # where the box lies then; the fingers open and go up again
-            put[2, 3] -= .010
-            away = arm_motion_clearance(wide, drop, things={**rest, names[i]: {"box": size, "pose": put}},
+            full_tray = {**rest, names[i]: {"box": size, "pose": put}}
+            let_go = arm_gripper_clearance(arm, drop[0], shapes[::-1], things=full_tray, leave_out=pads)
+            if let_go["proved_m"] < .001:
+                continue
+            away = arm_motion_clearance(wide, drop, things=full_tray,
                                         leave_out=skip + [("tool", names[i])], **free)
             if away["proved_m"] < .001:
                 continue
             carry = arm_free_path(full, down[-1], drop[-1], clearance_m=CLEAR, things=rest, leave_out=skip, seed=seed, **free)
             if carry["ok"]:
                 return {"arm": arm, "wide": wide, "full": full, "boxes": boxes, "cell": cell, "T": T, "values": values, "table": table,
-                        "grip": g, "box": i, "tried": tried, "near": near, "lift": lift, "into": into, "away": away, "put": put, "there": there, "carry": carry,
+                        "grip": g, "box": i, "tried": tried, "near": near, "close": close, "let_go": let_go, "lift": lift, "into": into, "away": away, "put": put, "there": there, "carry": carry,
                         "down": down[::-1], "up": down, "drop": drop[::-1], "asked": asked, "touch": touch, "width": size[k]}
         tried.append((g, "no way into the tray"))
     raise SystemExit("no box can be taken: %s" % tried[:5])
@@ -218,10 +268,12 @@ def report(p: dict) -> None:
         g, p["box"], v["top_mm"][g], v["tilt"][g], ", ".join("%s %s" % (k, "%.3f" % x if isinstance(x, float) else x) for k, x in row.items())))
     for g, x in p["tried"]:
         print("  given up: grip %d, %s" % (g, x))
-    for name, r in (("to the box", p["there"]), ("down", p["near"]), ("up with the box", p["lift"]), ("over the wall", p["carry"]), ("into the tray", p["into"]), ("away, open", p["away"])):
-        print("  %-16s smallest gap %5.1f mm (%s), nowhere below %5.1f mm; asked every %.2f deg or closer, %d places" % (
-            name, r["gap_m"] * 1e3, " - ".join(r["parts"]), r["proved_m"] * 1e3, r["step_deg"], r["rows_checked"]))
-    print("  not compared while lifting: the box with what it stands on (%s)" % ", ".join(sorted({n for _, n in p["touch"]})))
+    for name, r in (("to the box", p["there"]), ("down", p["near"]), ("closing", p["close"]), ("up with the box", p["lift"]), ("over the wall", p["carry"]), ("into the tray", p["into"]), ("letting go", p["let_go"]), ("away, open", p["away"])):
+        print("  %-16s smallest gap %5.1f mm (%s), nowhere below %5.1f mm; %d places" % (
+            name, r["gap_m"] * 1e3, " - ".join(r["parts"]), r["proved_m"] * 1e3, r["rows_checked"]))
+    far = max(p["lift"]["leaving"], key=lambda x: x["left_at"])
+    print("  the box is compared with what it stood on (%s) from %.0f mm above it" % (
+        ", ".join(sorted({n for _, n in p["touch"]})), far["left_at"] * 5))
     for n in dict.fromkeys(p["there"]["notes"] + p["carry"]["notes"]):
         print("  note: " + n)
 
@@ -243,17 +295,20 @@ def _patches(size, T, step=.035):
 
 
 def story(p: dict) -> list:
-    """(joint values, holding?, has the box been let go?) for the whole job, evenly in the largest joint turn."""
+    """(joint values, 0 before / 1 holding / 2 let go, opening of the gripper) for the whole job, evenly in the largest joint turn."""
     legs = [(p["there"]["q_rad"], 0), (p["down"], 0), (p["up"], 1), (p["carry"]["q_rad"], 1), (p["drop"], 1), (p["drop"][::-1], 2)]
     out = []
     for q, state in legs:
         s = np.concatenate([[0], np.cumsum(np.abs(np.diff(q, axis=0)).max(axis=1))])
         t = np.linspace(0, s[-1], max(2, round(s[-1] / math.radians(5))))
-        out += [(np.array([np.interp(x, s, q[:, j]) for j in range(6)]), state) for x in t]
+        if state != (out[-1][1] if out else 0):        # the fingers close, or open
+            widths = np.linspace(OPENING, p["width"], 6)[::1 if state == 1 else -1]
+            out += [(q[0], state if state == 2 else 0, w) for w in widths]
+        out += [(np.array([np.interp(x, s, q[:, j]) for j in range(6)]), state, p["width"] if state == 1 else OPENING) for x in t]
     return out
 
 
-def draw_scene(ax, p: dict, q, state: int, trail=None) -> None:
+def draw_scene(ax, p: dict, q, state: int, width: float, trail=None) -> None:
     from mpl_toolkits.mplot3d.art3d import Line3DCollection, Poly3DCollection
     ax.computed_zorder = False
     floor = [[(x, y, 0), (x + .1, y, 0), (x + .1, y + .1, 0), (x, y + .1, 0)] for x in np.arange(-.2, .79, .1) for y in np.arange(-.5, .59, .1)]
@@ -264,7 +319,7 @@ def draw_scene(ax, p: dict, q, state: int, trail=None) -> None:
     def add(f, n, colour):
         F.append(f)
         C.append(np.clip(np.array(colour)[None] * (.55 + .45 * np.clip(n @ light, 0, 1))[:, None], 0, 1))
-    arm = p["full"] if state == 1 else p["wide"]
+    arm = arm_with_rods(p["arm"], gripper(width))
     k = arm_fk(arm, q)
     i, G = p["box"], p["T"][p["grip"]]
     for j, (size, T) in enumerate(p["boxes"]):
@@ -276,16 +331,17 @@ def draw_scene(ax, p: dict, q, state: int, trail=None) -> None:
             add(*_patches(x["box"], x["pose"]), (.55, .68, .80) if n == "wall" else (.45, .50, .55))
     frames = np.concatenate([np.eye(4)[None], k["link_poses"]])
     rods = [(n, frames[m][:3, :3] @ a + frames[m][:3, 3], frames[m][:3, :3] @ b + frames[m][:3, 3], r) for n, m, a, b, r in arm["body"]
-            if not n.startswith("part")]
+            if n != "tool"]
+    joints = ("shoulder side", "upper arm root", "elbow", "forearm root", "forearm end", "wrist 1", "wrist 2")
     for n, a, b, r in rods:
-        X, N = _rod(a, b, r + (.002 if n in ("elbow", "shoulder", "wrist 2") else 0))
+        X, N = _rod(a, b, r + (.002 if n in joints else 0), 20)
         m = X.mean(axis=1)
-        out = np.ones(len(X), bool)
+        out = m[:, 2] > 0
         for n2, a2, b2, r2 in rods:
             if n2 != n:
-                s = np.clip((m - a2) @ (b2 - a2) / ((b2 - a2) @ (b2 - a2)), 0, 1)[:, None]
+                s = np.clip((m - a2) @ (b2 - a2) / max((b2 - a2) @ (b2 - a2), 1e-18), 0, 1)[:, None]
                 out &= np.linalg.norm(m - a2 - s * (b2 - a2), axis=1) > r2
-        add(X[out], N[out], (.35, .55, .75) if n in ("elbow", "shoulder", "wrist 2") else (.25, .27, .30) if n[:4] in ("palm", "fing") else (.80, .82, .85))
+        add(X[out], N[out], (.35, .55, .75) if n in joints else (.60, .62, .64) if "pad" in n else (.25, .27, .30) if n[:4] in ("grip", "fing") else (.80, .82, .85))
     ax.add_collection3d(Poly3DCollection(np.concatenate(F), facecolors=np.concatenate(C), edgecolors="none", zorder=4))
     if trail is not None and len(trail) > 1:
         ax.add_collection3d(Line3DCollection(np.stack([trail[:-1], trail[1:]], 1), colors="#d1495b", lw=1.6, zorder=5))
@@ -309,11 +365,11 @@ def pictures(p: dict, font: str | None, out: Path) -> None:
         return j if font else e
     out.mkdir(parents=True, exist_ok=True)
     steps = story(p)
-    tips = arm_fk(p["arm"], np.array([q for q, _ in steps]))["tip"][:, :3, 3]
-    hold = np.flatnonzero([s == 1 for _, s in steps])
+    tips = arm_fk(p["arm"], np.array([q for q, *_ in steps]))["tip"][:, :3, 3]
+    hold = np.flatnonzero([s == 1 for _, s, _ in steps])
     t, v = p["table"], p["values"]
     fig = plt.figure(figsize=(16, 9), dpi=100, facecolor="white")
-    fig.text(.02, .945, say("ばらばらの箱から 1 つを選び、壁を越えて運ぶ(UR5e、計算だけ)", "One box out of a jumble, carried over a wall (UR5e, calculation only)"), size=21, weight="bold")
+    fig.text(.02, .945, say("ばらばらの箱から 1 つを選び、壁を越えて運ぶ(UR5e と Robotiq 2F-85、計算だけ)", "One box out of a jumble, carried over a wall (UR5e and Robotiq 2F-85, calculation only)"), size=21, weight="bold")
     fig.text(.02, .905, say("つかみ方 %d 通りのうち、届くのは %d、条件を満たすのは %d" % (len(p["T"]), t["table"]["reachable"].sum(), len(t["poses"])),
                             "%d grips: %d can be reached, %d satisfy the condition" % (len(p["T"]), t["table"]["reachable"].sum(), len(t["poses"]))), size=14, color="#444")
     top = hold[int(np.argmax(tips[hold, 2] - 10 * np.abs(tips[hold, 1] - .12)))]
@@ -334,25 +390,25 @@ def pictures(p: dict, font: str | None, out: Path) -> None:
     c.set_title(say("届くつかみ方の良し悪し", "The grips that can be reached"), loc="left", size=13)
     c.legend(frameon=False, fontsize=10, loc="lower left", bbox_to_anchor=(0, -.42), ncol=3, handletextpad=.2, columnspacing=1)
     c.spines[["top", "right"]].set_visible(False)
-    rows = [(say(*n), r) for n, r in ((("箱の上へ", "to the box"), p["there"]), (("下りる", "down"), p["near"]), (("持ち上げる", "lift"), p["lift"]),
-                                      (("壁を越える", "over the wall"), p["carry"]), (("トレーへ", "into the tray"), p["into"]), (("開いて上へ", "open, and up"), p["away"]))]
+    rows = [(say(*n), r) for n, r in ((("箱の上へ", "to the box"), p["there"]), (("下りる", "down"), p["near"]), (("指を閉じる", "close"), p["close"]), (("持ち上げる", "lift"), p["lift"]),
+                                      (("壁を越える", "over the wall"), p["carry"]), (("トレーへ", "into the tray"), p["into"]), (("指を開く", "let go"), p["let_go"]), (("上へ戻る", "up again"), p["away"]))]
     fig.text(.745, .325, say("動きごとの最小のすき間 [mm]", "Smallest gap of each motion [mm]"), size=13)
     fig.text(.985, .298, say("途中も含めた下限", "proved, all the way"), size=10, color="#555", ha="right")
     for j, (n, r) in enumerate(rows):
-        fig.text(.745, .268 - .03 * j, n, size=12)
-        fig.text(.90, .268 - .03 * j, "%.1f" % (r["gap_m"] * 1e3), size=12, ha="right")
-        fig.text(.985, .268 - .03 * j, "%.1f" % (r["proved_m"] * 1e3), size=12, ha="right")
-    fig.text(.02, .04, say("持ち上げる間、箱とその下の物は比べていない(始めは触れている)。腕とグリッパの太さ・グリッパの長さは仮の値。箱の位置は分かっている物とした。\n"
+        fig.text(.745, .270 - .0265 * j, n, size=12)
+        fig.text(.90, .270 - .0265 * j, "%.1f" % (r["gap_m"] * 1e3), size=12, ha="right")
+        fig.text(.985, .270 - .0265 * j, "%.1f" % (r["proved_m"] * 1e3), size=12, ha="right")
+    fig.text(.02, .04, say("箱と、それが乗っている物は、離れた所(3 mm)から先を比べる。腕は製造元の公開の形状、グリッパ(Robotiq 2F-85)は手引きの寸法を包む棒。箱の位置は分かっている物とした。\n"
                            "実機では、衝突と安全の確認が別に要る。",
-                           "While lifting, the box is not compared with what it stands on. Thickness of arm and gripper and the length of the gripper are assumed; the places of the boxes are taken as known.\n"
+                           "The box and what it lies on are compared once they are 3 mm apart. The rods enclose the maker's shape of the arm and the printed dimensions of the gripper (Robotiq 2F-85). The places of the boxes are taken as known.\n"
                            "A real arm needs a separate check of collisions and safety."), size=11.5, color="#333", linespacing=1.6)
     fig.savefig(out / "arm_picks_box.png")
     plt.close(fig)
     frames = []
-    for k, (q, state) in enumerate(steps):
+    for k, (q, state, width) in enumerate(steps):
         fig = plt.figure(figsize=(7.2, 5.4), dpi=100, facecolor="white")
-        draw_scene(fig.add_axes([-.05, -.05, 1.1, 1.05], projection="3d"), p, q, state, tips[hold[0]:min(k, hold[-1]) + 1] if k > hold[0] else None)
-        fig.text(.03, .93, say("UR5e(計算だけ)", "UR5e (calculation only)"), size=12)
+        draw_scene(fig.add_axes([-.05, -.05, 1.1, 1.05], projection="3d"), p, q, state, width, tips[hold[0]:min(k, hold[-1]) + 1] if k > hold[0] else None)
+        fig.text(.03, .93, say("UR5e + Robotiq 2F-85(計算だけ)", "UR5e + Robotiq 2F-85 (calculation only)"), size=12)
         fig.canvas.draw()
         frames.append(Image.fromarray(np.asarray(fig.canvas.buffer_rgba())[..., :3]))
         plt.close(fig)

@@ -2,7 +2,7 @@
 """armplan — is a whole motion of a robot arm free, also between its points, and a way round the things that stand there.
 
 :func:`arm_motion_clearance` gives the smallest gap along a motion together with a value below which it cannot fall anywhere,
-:func:`arm_free_path` looks for joint values from where the arm stands to a goal without touching anything. The things are
+:func:`arm_gripper_clearance` does the same for fingers that open or close while the arm stands still, :func:`arm_free_path` looks for joint values from where the arm stands to a goal without touching anything. The things are
 those of :mod:`armcell`, the thick rods those of ``armpath.arm_clearance``.
 
 Calculation only; nothing here moves a robot. "Free" is said of the rods and the things that were given and of nothing else.
@@ -13,14 +13,15 @@ The names in this module are provisional (:data:`PROVISIONAL`).
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 
 import numpy as np
 
-from armcell import _check_things
-from armkin import _char_length, _check_arm, _check_q, _finite, _positive
+from armcell import _check_things, _to_thing, arm_with_rods
+from armkin import _char_length, _check_arm, _check_q, _finite, _forward, _positive
 from armpath import _gap_rows
 
-__all__ = ["arm_motion_clearance", "arm_free_path"]
+__all__ = ["arm_motion_clearance", "arm_gripper_clearance", "arm_free_path"]
 PROVISIONAL = tuple(__all__)
 
 
@@ -43,6 +44,7 @@ class _Cell:
         self.pairs = [(key, p) for key in ("floor", "things", "self") for _, p in rows[key]]
         self.pairs += [("self", x["parts"]) for x in info["left_out"] if ("self", x["parts"]) not in self.pairs
                        and x["parts"] not in self.still]
+        self.off = np.zeros(len(self.pairs), bool)     # pairs that are looked at elsewhere
         self.place = {p: i for i, p in enumerate(self.pairs)}
         self.notes, self.cut = list(info["notes"]), False
         lever, link = self._levers(radius_m, slide_to)
@@ -87,14 +89,19 @@ class _Cell:
             for v, p in found:
                 G[:, self.place[key, p]] = np.where(np.isnan(v), np.inf, v)
         self.cut |= bool(cut.any())
+        G[:, self.off] = np.inf
         return G
+
+    def move(self, A, B):
+        """The most each gap can change on the straight motions A -> B."""
+        return np.abs(B - A) @ self.rate.T
 
     def edges(self, A, B, GA, GB, need=None, tol=1e-3):
         """Straight motions A -> B in joint values. The gap at two places can shrink between them only as far as the parts move;
         pieces are halved until that decides. With ``need``: is every gap at least ``need`` everywhere? Without: the smallest
         gap of all to ``tol``. Returns ok, the smallest gap seen, the limit below it, where, which pair, steps, rows."""
         E = len(A)
-        move = np.abs(B - A) @ self.rate.T
+        move = self.move(A, B)
         seen = np.minimum(GA.min(axis=1), GB.min(axis=1))
         at = np.where(GA.min(axis=1) <= GB.min(axis=1), 0.0, 1.0)
         what = np.where(at == 0, GA.argmin(axis=1), GB.argmin(axis=1))
@@ -163,7 +170,7 @@ def _whole(cell, q, tol):
 
 
 def arm_motion_clearance(arm: dict, q_rad, *, floor_z_m=None, things=None, leave_out=(), mounted=(), tool_radius_m: float = 0.005,
-                         radius_m=None, tol_m: float = 1e-3) -> dict:
+                         radius_m=None, tol_m: float = 1e-3, leaving=(), leave_gap_m: float = 0.003) -> dict:
     """Smallest gap of an arm along a whole motion, with a value it cannot fall below anywhere, also between the rows.
 
     ``q_rad`` (M x n) are joint values passed one after another, each joint going straight from row to row (as those of
@@ -175,6 +182,12 @@ def arm_motion_clearance(arm: dict, q_rad, *, floor_z_m=None, things=None, leave
     than that. ``at`` (2.25 = a quarter of the way from row 2 to row 3) and ``parts`` say where, ``step_deg`` is the largest
     turn of a joint between two neighbouring places asked, ``rows_checked`` their number, ``notes`` what was not looked at.
 
+    ``leaving`` names pairs (part, thing) that touch at the start and come apart, such as a box that is lifted off another. Such
+    a pair is not compared until its gap has reached ``leave_gap_m`` for the first time, and like any other from there on. Until
+    then it may not get closer than it was at the start: ``leaving`` in the answer has for each pair ``start_gap_m``, ``left_at`` (None =
+    never came apart), ``pressed_m`` (0 = never closer than at the start; else how much at most, to ``tol_m``) and the least ``gap_m`` and
+    ``proved_m`` after it left. For setting something down, give the motion backwards (``q_rad[::-1]``).
+
     This holds for the rods and the things given, for joints that keep to the straight motion, and in the calculation of a
     computer; a real controller may cut corners. Not for any decision about the safety of people.
     """
@@ -185,9 +198,131 @@ def arm_motion_clearance(arm: dict, q_rad, *, floor_z_m=None, things=None, leave
     cell = _cell(arm, q, floor_z_m, things, leave_out, mounted, tool_radius_m, radius_m)
     if not cell.pairs:
         raise ValueError("arm_motion_clearance: there is nothing to compare")
+    leaving = [tuple(p) for p in leaving]
+    gap = _positive("leave_gap_m", leave_gap_m)
+    wrong = [p for p in leaving if ("things", p) not in cell.place]
+    if wrong:
+        raise ValueError("arm_motion_clearance: leaving names %s; it must be pairs (part, thing) that are compared" % (wrong,))
+    own = [cell.place["things", p] for p in leaving]
+    apart = _leave(cell, q, own, tol, gap)             # before they are taken out of the rest
+    cell.off[own] = True
     out = _whole(cell, q, tol)
+    for x in apart:
+        if x["left_at"] is not None:
+            if x["gap_m"] < out["gap_m"]:
+                out.update(gap_m=x["gap_m"], at=x["at"], parts=x["parts"])
+            out["proved_m"] = min(out["proved_m"], x["proved_m"])
+    out["leaving"] = apart
     out["notes"] = _said(cell, floor_z_m, things, leave_out)
+    for x in apart:
+        if x["left_at"] is None:
+            out["notes"].append("%s - %s: never came apart, not compared" % x["parts"])
+        elif x["pressed_m"] > tol:
+            out["notes"].append("%s - %s: came up to %.1f mm closer before they came apart" % (*x["parts"], x["pressed_m"] * 1e3))
     return out
+
+
+def _leave(cell, q, own, tol, gap) -> list:
+    """Pairs that touch at the start: where they come apart, and their gap from there on. All are asked at the same places, so
+    close that no gap can change by more than ``tol`` between two of them."""
+    if not own:
+        return []
+    if len(q) < 2:
+        raise ValueError("arm_motion_clearance: leaving needs a motion, at least 2 rows")
+    move = cell.move(q[:-1], q[1:])[:, own].max(axis=1)
+    k = np.maximum(np.ceil(move / tol), 1).astype(int)
+    if k.sum() > 200_000:
+        raise ValueError("arm_motion_clearance: the motion is too long to follow the pairs in leaving at tol_m=%g; give its first "
+                         "piece alone, or a larger tol_m" % tol)
+    at = np.concatenate([i + np.arange(m) / m for i, m in enumerate(k)] + [[len(q) - 1.0]])
+    i = np.minimum(at.astype(int), len(q) - 2)
+    P = q[i] + (at - i)[:, None] * (q[i + 1] - q[i])
+    G = np.concatenate([cell.gaps(P[s:s + 4096])[:, own] for s in range(0, len(P), 4096)])
+    between = (G[:-1] + G[1:] - cell.move(P[:-1], P[1:])[:, own]) / 2
+    out = []
+    for j, c in enumerate(own):
+        g, far = G[:, j], np.flatnonzero(G[:, j] >= gap)
+        first = int(far[0]) if len(far) else len(g) - 1
+        low = min(float(g[:first + 1].min()), float(between[:first, j].min(initial=np.inf)))
+        press = float(g[0]) - low
+        x = {"parts": cell.name(c), "start_gap_m": float(g[0]), "left_at": None, "pressed_m": press if press > tol else 0.0,
+             "gap_m": math.nan, "proved_m": math.nan, "at": math.nan}
+        if len(far):
+            m = first + int(np.argmin(g[first:]))
+            x.update(left_at=float(at[first]), gap_m=float(g[m]), at=float(at[m]),
+                     proved_m=min(float(g[m]), float(between[first:, j].min(initial=np.inf))))
+        out.append(x)
+    return out
+
+
+class _Fingers(_Cell):
+    """Rods that change their shape at the tip of an arm that stands still. A row holds (start, end, radius) of every rod."""
+
+    def __init__(self, T, names, floor_z_m, things, leave_out):
+        self.T, self.floor, self.things = T, floor_z_m, things
+        self.pairs = [("floor", n) for n in names] if floor_z_m is not None else []
+        self.pairs += [("things", (n, k)) for k in things for n in names if (n, k) not in leave_out]
+        self.rod = [names.index(p if key == "floor" else p[0]) for key, p in self.pairs]
+
+    def gaps(self, q):
+        X = q.reshape(len(q), -1, 7)
+        a, b = (X[:, :, s] @ self.T[:3, :3].T + self.T[:3, 3] for s in (slice(0, 3), slice(3, 6)))
+        G = np.empty((len(q), len(self.pairs)))
+        for i, ((key, p), r) in enumerate(zip(self.pairs, self.rod)):
+            d = np.minimum(a[:, r, 2], b[:, r, 2]) - self.floor if key == "floor" else _to_thing(a[:, r], b[:, r], self.things[p[1]])
+            G[:, i] = d - X[:, r, 6]
+        return G
+
+    def move(self, A, B):
+        d = (B - A).reshape(len(A), -1, 7)
+        far = np.maximum(np.linalg.norm(d[..., :3], axis=2), np.linalg.norm(d[..., 3:6], axis=2)) + np.abs(d[..., 6])
+        return far[:, self.rod]
+
+
+def arm_gripper_clearance(arm: dict, q_rad, stages, *, floor_z_m=None, things=None, leave_out=(), tol_m: float = 1e-3) -> dict:
+    """Smallest gap of a gripper that opens or closes while the arm stands still, with a value it cannot fall below on the way.
+
+    ``q_rad`` (n) is where the arm stands. ``stages`` are the shapes of the gripper one after another, at least two, each a mapping of
+    rods as for :func:`armcell.arm_with_rods` (ends as seen from the tip) with the same names. Between two stages the ends of the rods go
+    straight; fingers that swing on an arc need so many stages that this does not matter. ``leave_out`` names the pairs that are to
+    touch, the fingers and the part they grip.
+
+    Returned as by :func:`arm_motion_clearance`: ``gap_m``, ``proved_m``, ``at`` (0.5 = half way from the first stage to the second),
+    ``parts``, ``rows_checked`` and ``notes``. The rods are compared with the floor and the things, not with each other and not with the
+    arm; ask :func:`armpath.arm_clearance` of the arm with the first and the last shape for that.
+    """
+    q = _check_q(_check_arm(arm), q_rad)[0]
+    if len(q) != 1:
+        raise ValueError("arm_gripper_clearance: the arm stands still; q_rad must be one row of %d" % arm["n"])
+    tol = _positive("tol_m", tol_m)
+    if isinstance(stages, Mapping) or len(stages) < 2:
+        raise ValueError("arm_gripper_clearance: stages must be at least two shapes of the gripper, one after another")
+    plain = {**arm, "body": [("base", 0, (0, 0, 0), (0, 0, 0), 1.0)], "tool": np.eye(4)}      # only to check the rods
+    names, rows = None, []
+    for k, stage in enumerate(stages):
+        body = arm_with_rods(plain, stage)["body"][1:]
+        names = [b[0] for b in body] if names is None else names
+        if {b[0] for b in body} != set(names):
+            raise ValueError("arm_gripper_clearance: stage %d has other rods than the first" % k)
+        at = {b[0]: b for b in body}
+        rows.append([v for n in names for v in (*at[n][2], *at[n][3], at[n][4])])
+    if floor_z_m is None and things is None:
+        raise ValueError("arm_gripper_clearance: there is nothing to compare; give things or floor_z_m")
+    checked, notes = ({}, []) if things is None else _check_things(things)
+    skip = {tuple(p) for p in leave_out}
+    wrong = [p for p in skip if len(p) != 2 or p[0] not in names or p[1] not in checked]
+    if wrong:
+        raise ValueError("arm_gripper_clearance: leave_out names %s; the rods are %s, the things %s" % (wrong, tuple(names), tuple(checked)))
+    cell = _Fingers(_forward(arm, q)[2][0], names, None if floor_z_m is None else float(_finite("floor_z_m", floor_z_m, ())), checked, skip)
+    if not cell.pairs:
+        raise ValueError("arm_gripper_clearance: every pair is left out")
+    X = np.array(rows, float)
+    G = cell.gaps(X)
+    _, seen, low, at, what, _, asked = cell.edges(X[:-1], X[1:], G[:-1], G[1:], tol=tol)
+    k = int(np.argmin(seen))
+    return {"gap_m": float(seen[k]), "proved_m": float(low.min()), "at": float(k + at[k]), "parts": cell.name(int(what[k])),
+            "rows_checked": asked + len(X), "notes": [*notes, *["left out as asked: %s - %s" % p for p in sorted(skip)],
+                                                      "the gripper was not compared with the arm and with itself"]}
 
 
 def arm_free_path(arm: dict, start_rad, goal_rad, *, clearance_m: float = 0.01, floor_z_m=None, things=None, leave_out=(), mounted=(),

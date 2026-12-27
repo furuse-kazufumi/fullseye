@@ -185,3 +185,77 @@ def test_the_example_with_boxes_holds_at_every_place(monkeypatch):
     assert all(x["gap_m"] <= 2e-5 and x["part"].startswith("part") for x in cover["each"].values())
     at = corner @ (p["put"] @ np.linalg.inv(B))[:3, :3].T + (p["put"] @ np.linalg.inv(B))[:3, 3]
     assert (np.abs(at[:, :2] - E.TRAY) < np.array(E.TRAY_SIZE[:2]) / 2).all() and at[:, 2].min() == pytest.approx(0, abs=1e-9)
+
+
+def _rise(arm, start, to, n=9):
+    """Joint values that move the tip straight from ``start`` by ``to``."""
+    T = np.tile(AK.arm_fk(arm, start)["tip"], (n, 1, 1))
+    T[:, :3, 3] += np.linspace(0, 1, n)[:, None] * np.array(to)
+    out = [np.asarray(start, float)]
+    for t in T[1:]:
+        a = AK.arm_ik(arm, t)["q_rad"]
+        a = AK._nearest_turns(arm, a[~np.isnan(a[:, 0])], out[-1])
+        out.append(a[np.argmin(np.abs(a - out[-1]).max(axis=1))])
+    return np.array(out)
+
+
+def test_a_part_that_is_lifted_is_compared_once_it_has_left():
+    q0 = D([167, -70, 100, -120, -90, 0])
+    arm = AC.arm_with_rods(_arm(), {"part": ((-.02, 0, .02), (.02, 0, .02), .02)})
+    tip = AK.arm_fk(arm, q0)["tip"][:3, 3]
+    below = {"below": {"box": (.3, .3, .1), "pose": _at(*(tip - [0, 0, .04 + .05]))}}     # the part lies on it, gap 0
+    up = _rise(arm, q0, (0, 0, .08))
+    pair = ("part", "below")
+    assert PL.arm_motion_clearance(arm, up, things=below)["gap_m"] == pytest.approx(0, abs=1e-6)
+    r = PL.arm_motion_clearance(arm, up, things=below, leaving=[pair])
+    x = r["leaving"][0]
+    assert x["parts"] == pair and x["start_gap_m"] == pytest.approx(0, abs=1e-9) and x["pressed_m"] == 0
+    assert x["gap_m"] == pytest.approx(.003, abs=1e-3) and 0 < x["left_at"] < 1 and x["proved_m"] > .0015
+    assert r["proved_m"] <= x["proved_m"] and not any("apart" in n for n in r["notes"])
+    # it comes back to the thing later: this is seen, though the pair touched at the start
+    back = np.concatenate([up, up[::-1][1:]])
+    r = PL.arm_motion_clearance(arm, back, things=below, leaving=[pair])
+    assert r["gap_m"] == pytest.approx(0, abs=1e-6) and r["parts"] == pair and r["at"] == pytest.approx(len(back) - 1)
+    # pushed down first, and never leaving
+    down = _rise(arm, q0, (0, 0, -.01))
+    r = PL.arm_motion_clearance(arm, np.concatenate([down, down[::-1][1:], up[1:]]), things=below, leaving=[pair])
+    assert r["leaving"][0]["pressed_m"] == pytest.approx(.01, abs=1.1e-3) and any("closer" in n for n in r["notes"])
+    side = _rise(arm, q0, (0, .02, 0))
+    r = PL.arm_motion_clearance(arm, side, things=below, leaving=[pair])
+    assert r["leaving"][0]["left_at"] is None and any("never came apart" in n for n in r["notes"])
+    for bad in ([("part", "x")], [("prt", "below")]):
+        with pytest.raises(ValueError, match="leaving"):
+            PL.arm_motion_clearance(arm, up, things=below, leaving=bad)
+
+
+def test_fingers_that_close_are_compared_on_the_way():
+    arm, q = _arm(), D([167, -70, 100, -120, -90, 0])
+    T = AK.arm_fk(arm, q)["tip"]
+
+    def shape(w, z=0.0):
+        return {"left": ((-w, 0, -.06), (-w, 0, z), .006), "right": ((w, 0, -.06), (w, 0, z), .006)}
+    post = {"post": {"box": (.004, .004, .02), "pose": T @ _at(.03, 0, 0)}, "part": {"box": (.03, .03, .03), "pose": T}}
+    ends = [shape(.05), shape(.0151)]
+    for s in ends:                                     # free of the post in both shapes
+        c = AP.arm_clearance(AC.arm_with_rods(arm, s), q, things={"post": post["post"]}, leave_out=[("tool", "post")])
+        assert c["each"]["post"]["gap_m"] > .005
+    r = PL.arm_gripper_clearance(arm, q, ends, things=post, leave_out=[("left", "part"), ("right", "part")])
+    assert r["gap_m"] < 0 and r["parts"] == ("right", "post") and r["at"] == pytest.approx(20 / 34.9, abs=.15)
+    assert any("not compared with the arm" in n for n in r["notes"]) and any("right - part" in n for n in r["notes"])
+    rng = np.random.default_rng(0)                     # against many shapes on the way
+    for _ in range(10):
+        a, b = ({"f": (rng.uniform(-.1, .1, 3), rng.uniform(-.1, .1, 3), rng.uniform(.005, .02))} for _ in range(2))
+        thing = {"b": {"box": rng.uniform(.01, .1, 3), "pose": _at(*(T[:3, 3] + rng.uniform(-.15, .15, 3)))}}
+        r = PL.arm_gripper_clearance(arm, q, [a, b], things=thing, floor_z_m=-.1)
+        least = np.inf
+        for s in np.linspace(0, 1, 101):
+            mix = {"f": tuple((1 - s) * np.asarray(u) + s * np.asarray(v) for u, v in zip(a["f"], b["f"]))}
+            c = AP.arm_clearance(AC.arm_with_rods(arm, {"f": (*mix["f"][:2], float(mix["f"][2]))}), q, things=thing, floor_z_m=-.1,
+                                 leave_out=[(p, "b") for p in AP.arm_clearance(arm, q)["parts"]], mounted=AP.arm_clearance(arm, q)["parts"])
+            least = min(least, c["things"]["gap_m"], c["floor"]["gap_m"])
+        assert r["proved_m"] <= least + 1e-12 and r["gap_m"] <= least + 1e-3 and r["gap_m"] - r["proved_m"] <= 1e-3 + 1e-12
+    for bad, match in ((ends[0], "two shapes"), ([ends[0], {"left": ends[1]["left"]}], "other rods")):
+        with pytest.raises(ValueError, match=match):
+            PL.arm_gripper_clearance(arm, q, bad, things=post)
+    with pytest.raises(ValueError, match="leave_out"):
+        PL.arm_gripper_clearance(arm, q, ends, things=post, leave_out=[("thumb", "part")])
