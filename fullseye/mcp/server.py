@@ -6128,7 +6128,7 @@ def demo() -> int:
         h = tool("fullseye_load_image", path=coins)["structuredContent"]["handle"]
         pipe = tool("fullseye_pipeline", handle=h,
                     stages=[{"op": "gaussian", "a": 0.3}, {"op": "otsu"}, {"op": "count_obj"}])
-        seg = pipe["structuredContent"]["handle"]
+        seg = pipe["structuredContent"]["last_array_handle"]                    # 数えた領域。handle は個数の方
         tool("fullseye_inspect", handle=seg, vision="thumb")
         # JSON で値を注入 → ハンドル → JSON で取り出す(引数で JSON / MCP でも使う)。
         env = {"fullseye_sort": "points", "version": 1,
