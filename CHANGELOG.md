@@ -49,6 +49,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   `peak_loss_estimate`, with a warning above 10 %. Warnings also for a flow into a closed wall, for smoke an open border holds
   back, and for a flow that is not free of divergence. Example: `examples/gas_leak_ventilation.py`.
 
+### Industrial surfaces and their defects, grown from how they are made (`surfacegrow`)
+
+- `grow_surface`: a surface from a recipe, a list of steps that can be saved as JSON: polish, hairline, turning, milling, shot
+  blast, rolled, cast, weld, knurl, paint, and the defects scratch, dent, crack, rust and peel. Gives the height in µm, colour,
+  roughness, and for each defect its mask, length, width and depth. `surface_parts` and `surface_recipes` list what there is;
+  a kind of your own is a list of parts. `surface_image` lights the surface from a chosen side.
+- Checked: the turned profile equals the lowest of the tool circles (crest `r - sqrt(r^2 - f^2/4)`), the shot coverage is the one
+  asked up to the edges, the waviness has the Sq and the slope of the spectrum asked. The look is a model: against measured
+  steel and aluminium samples the hairline is too steep and too even across wavelengths. Example: `examples/surface_with_defects.py`.
+
 ### Colour from a spectrum
 
 - The note of the default D65 curve gives its chromaticity and the colour differences against the CIE table.

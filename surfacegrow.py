@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """Industrial surfaces and their defects grown from how they are made: one op, the kinds are recipes (data).
 
 ``grow_surface(recipe, shape, um_per_px, seed)`` runs a recipe -- a list of steps, each a part and its numbers --
@@ -942,7 +943,7 @@ def _apply_overrides(steps, overrides, op):
 
 
 def grow_surface(recipe, shape=(512, 512), um_per_px=2.0, seed=0, overrides=None, tileable=False):
-    """Grow an industrial surface (and its defects) from a recipe -> dict.
+    """Grow an industrial surface and its defects, with their truth, from a recipe of how it is made -> dict.
 
     ``recipe``: a recipe name (:func:`surface_recipes`), a part name, a step ``{"part": name, param: value, ...}``
     or a list of these (applied in order; recipes and defects mix freely, e.g. ``["turning", {"part": "scratch"}]``).
