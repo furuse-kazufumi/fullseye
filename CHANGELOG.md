@@ -69,7 +69,7 @@ Three functions in the 3-D ledger, category `part_stress`. Lengths in mm, forces
 | bending beam, as a plate / as a solid | below 0.1 % |
 | the plate with a hole as a solid | 5.8 % with a warning; 2.5 % with a finer mesh at the hole |
 | simulated pairs of photographs with a right calculation (turned up to 5 degrees, shifted, other light, other patterns) | none of 116 reported as different (true rate below about 3 %) |
-| the same plate held at half of one end only | reported, about 5 times the limit |
+| the same plate held at half of one end only | reported, 2 to 3 times the limit |
 
 Limits: not checked: yielding, buckling, fatigue, contact and bolts, heat. No result says that a part is safe.
 Thin sheet as a solid needs very many elements. Places within 20 pixels of an edge of the part or of the picture are not compared with the photograph; the largest stress is often there. Without a measured load the
