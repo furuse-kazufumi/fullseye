@@ -1197,6 +1197,7 @@ from grouping import (  # noqa: E402,F401
     group_label_convert,
 )
 from mtmethod import mt_space, mt_distance, mt_items, mt_limit, mt_ranges, mt_optimize  # noqa: E402,F401  (Mahalanobis-Taguchi on a table of features)
+from partlearn import object_learn, object_judge  # noqa: E402,F401  (good or bad by learned features, with the errors to expect)
 from objtable import object_table, object_select, object_items, object_suggest  # noqa: E402,F401  (features of regions, and the choice by them)
 import selectcond  # noqa: E402  (conditions on a table of named values)
 from selectcond import select_rows, condition_names, ConditionError  # noqa: E402,F401  (which rows of a table stay)

@@ -741,12 +741,18 @@ def _positive(v, name, op, high=math.inf):
     return float(v)
 
 
-def _least_loss(good: np.ndarray, bad: np.ndarray, cost: float) -> tuple:
-    """Limit with the least (dropped good + cost x missed bad): keep what lies below. Of equal ones the widest gap (in the logarithm)."""
+def _least_loss(good: np.ndarray, bad: np.ndarray, cost: float, positive: bool = True) -> tuple:
+    """Limit with the least (dropped good + cost x missed bad): keep what lies below. Of equal ones the widest gap: in the logarithm for
+    distances, as it is for scores of either sign (*positive* False)."""
     v = np.unique(np.concatenate([good, bad]))
     drop = len(good) - np.searchsorted(np.sort(good), v, "right")          # limit just above v[i]
     miss = np.searchsorted(np.sort(bad), v, "right")
     loss = np.concatenate([[len(good)], drop + cost * miss])
+    if not positive:
+        ends = np.concatenate([[v[0] - 1.0], v, [v[-1] + 1.0]])
+        best = np.flatnonzero(loss <= loss.min() + 1e-9)
+        k = int(best[np.diff(ends)[best].argmax()])
+        return (float(ends[k]) + float(ends[k + 1])) / 2, float(loss[k])
     ends = np.concatenate([[v[0] / 2], v, [v[-1] * 2 or 1.0]])
     wide = np.log(np.maximum(ends[1:], 1e-300)) - np.log(np.maximum(ends[:-1], 1e-300))
     best = np.flatnonzero(loss <= loss.min() + 1e-9)

@@ -5,6 +5,19 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.8)
+
+### Learning to tell good parts from bad ones, with the errors to expect
+
+- `object_learn(table, good, bad)` learns from both kinds of samples: discriminant analysis with shrunk covariances (`method="normal"`), or a logistic
+  regression that keeps only the items it needs (`method="few"`). All settings and the limit are chosen inside the samples; the errors told are from parts
+  that were held back from every choice, with their width. `object_judge(model, table)` answers `good`, `bad` or `unknown`: a part with a missing value, or
+  unlike all samples, is unknown and does not pass. The names are provisional.
+- It warns when the good parts can be told apart by when they were pictured: the model may then have learned the light instead of the fault. The errors
+  without grey and colour items stand beside it.
+- With good parts only, `mt_space` and `mt_limit` stay the way. When to use which, with results on 13 tables of real parts: `docs/OBJECT_FEATURES.md`,
+  "Learning from good and bad samples". Example: `examples/learn_good_bad.py`.
+
 ## Unreleased (1.3.7)
 
 ### Useful features and limits from good and bad samples (Mahalanobis-Taguchi)

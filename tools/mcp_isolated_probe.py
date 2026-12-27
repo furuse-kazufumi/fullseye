@@ -78,6 +78,9 @@ EXAMPLES: dict[str, dict] = {
     **{op: {"args": [{"area": [120, 118, 125, 122, 119, 121, 124, 117, 180, 95, 170, 90], "length": [30, 32, 29, 31, 33, 28, 30, 31, 30, 33, 29, 31]}], "kwargs": kw}
        for op, kw in (("mt_space", {"good": [1, 2, 3, 4, 5, 6, 7, 8]}),
                       *((op, {"good": [1, 2, 3, 4, 5, 6, 7, 8], "bad": [9, 10, 11, 12]}) for op in ("mt_items", "mt_ranges", "mt_optimize")))},
+    "object_learn": {"args": [{"area": [float(100 + 7 * k % 23 + 40 * (k >= 12)) for k in range(24)], "length": [float(30 + 5 * k % 11) for k in range(24)]}],
+                     "kwargs": {"good": list(range(1, 13)), "bad": list(range(13, 25)), "repeats": 1}},
+    "object_judge": {"producers": ["object_learn"], "args": [None, {"area": [110.0, 150.0], "length": [32.0, 33.0]}]},
     "mt_distance": {"producers": ["mt_space"], "args": [None, {"area": [120, 150], "length": [30, 31]}]},
     "mt_limit": {"args": [[0.5, 0.8, 1.1, 0.9, 1.4, 1.2]], "kwargs": {"bad": [2.5, 4.0, 1.3]}},
     "group_labelimage": {"args": [[[1, 1, 0], [0, 2, 2], [3, 0, 0]], [1, 2, 1]]},

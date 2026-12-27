@@ -18196,6 +18196,24 @@
    "de": "Welche Merkmale gute von schlechten Teilen trennen: Gewinn im SN-Verhältnis je Merkmal, aus einem orthogonalen Feld.",
    "hi": "कौन से features अच्छे और खराब भागों को अलग करते हैं: orthogonal array से हर मद के उपयोग का SN अनुपात लाभ।"
   },
+  "spc/object_learn": {
+   "fp": "fe571d2bb1da",
+   "ja": "良品と不良品の見本から、特徴量で部品を判定する式を学び、新しい部品で見込まれる誤りも返す。",
+   "zh": "从良品与不良品样本学习按特征判定零件的方法，并给出新零件上预计的误判率。",
+   "tw": "從良品與不良品樣本學習按特徵判定零件的方法，並給出新零件上預計的誤判率。",
+   "ko": "양품과 불량품 견본에서 특징량으로 부품을 판정하는 식을 배우고, 새 부품에서 예상되는 오류도 돌려준다.",
+   "de": "Lernt aus guten und schlechten Mustern, Teile nach ihren Merkmalen zu beurteilen, und nennt die bei neuen Teilen zu erwartenden Fehler.",
+   "hi": "अच्छे और खराब नमूनों से सीखकर भागों को उनके गुणों से परखता है, और नए भागों पर अपेक्षित त्रुटियाँ भी बताता है।"
+  },
+  "spc/object_judge": {
+   "fp": "e8eee180e0d3",
+   "ja": ":func:`object_learn` が学んだ式で表の部品を判定する。良品、不良品、分からない、のどれか。",
+   "zh": "用 :func:`object_learn` 学到的方法判定表中的零件：良品、不良品或无法判断。",
+   "tw": "用 :func:`object_learn` 學到的方法判定表中的零件：良品、不良品或無法判斷。",
+   "ko": ":func:`object_learn` 이 배운 식으로 표의 부품을 판정한다: 양품, 불량품, 또는 알 수 없음.",
+   "de": "Beurteilt die Teile einer Tabelle mit dem, was :func:`object_learn` gelernt hat: gut, schlecht oder unbekannt.",
+   "hi": ":func:`object_learn` से सीखी विधि द्वारा तालिका के भागों को परखता है: अच्छा, खराब या अज्ञात।"
+  },
   "spc/mt_limit": {
    "fp": "f002ac061c73",
    "ja": "部品を落とす ``md_sq`` の境を、見逃しの損失か、失ってよい良品の割合から決める。",

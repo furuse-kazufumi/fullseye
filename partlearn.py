@@ -1,0 +1,568 @@
+# -*- coding: utf-8 -*-
+"""partlearn — learn to tell good parts from bad ones by their features, and say how far that can be trusted.
+
+* :func:`object_learn` — from samples of both kinds to a model: everything is decided inside the samples, and tried on parts that were held back.
+* :func:`object_judge` — the model on a table of new parts: ``good``, ``bad`` or ``unknown``.
+
+Which way to take:
+
+* Only good parts: :func:`mtmethod.mt_space` and :func:`mtmethod.mt_limit`. Several kinds of good parts: :func:`grouping.group_mixture` finds them.
+* Good and bad parts, a condition a person can read and move: :func:`mtmethod.mt_ranges`.
+* Good and bad parts, fewest errors: :func:`object_learn`. The Mahalanobis-Taguchi method looks only at how far a part is from the good ones; this looks
+  at the direction in which the bad ones lie as well.
+
+``method="normal"`` is discriminant analysis: a normal distribution for each kind, with covariances between a common one (linear, Fisher) and
+one for each kind (quadratic), drawn towards independence as far as the samples ask for it (Friedman 1989). It is computed directly, there is nothing to converge
+and no starting point. ``method="few"`` is logistic regression on the items and their squares with an absolute penalty, which leaves only some items in use.
+It has a single best solution whatever the start; ``convergence`` says how exactly it was reached, and an unfinished one is refused.
+
+The densities are those of :func:`mvclass.train_class_gmm`, the choice of the limit that of :mod:`mtmethod`. :func:`cropweed.fisher_lda_fit` is the linear case
+with a fixed ridge and without any trial. The names are provisional: they may change before 2.0.0.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any, Mapping, Optional
+
+import numpy as np
+
+from mtmethod import _least_loss, _positive, _share, _Table
+from mtmethod import _middle_angle, _unwrap
+from mvclass import _log_gauss
+from objitems import ITEMS
+
+__all__ = ["object_learn", "object_judge"]
+
+_LEAST = 10                       # parts of each kind
+_FAR = 30.0                       # standard deviations: farther values count as this far when learning
+_OWN = (0.0, 0.25, 0.5, 0.75, 1.0)
+_SHRINK = (0.9, 0.5, 0.2, 0.05, 0.01, 0.0)
+_PENALTY = (0.6, 0.35, 0.2, 0.12, 0.07, 0.04, 0.025, 0.015, 0.008, 0.004, 0.002, 0.001)   # of the smallest one that leaves no item
+_STEPS = 100
+_EXACT = 1e-6
+_MOST_ITEMS = {"normal": 400, "few": 200}
+_SERIES = 0.65                    # AUC from which early and late good parts count as different
+
+
+# --------------------------------------------------------------------------------------------------------------------- #
+# The two ways of learning, on standardised items                                                                       #
+# --------------------------------------------------------------------------------------------------------------------- #
+def _normal_fit(z: np.ndarray, y: np.ndarray, own: float, shrink: float) -> list:
+    """(mean, covariance) for good and bad. *own* 0: one common covariance, 1: one for each kind. Unbiased (divisor n - 1)."""
+    mean = [z[y == k].mean(0) for k in (0, 1)]
+    dev = [z[y == k] - mean[k] for k in (0, 1)]
+    each = [d.T @ d for d in dev]
+    common = (each[0] + each[1]) / (len(z) - 2)
+    out = []
+    for k in (0, 1):
+        c = (1 - own) * common + own * each[k] / (len(dev[k]) - 1)
+        out.append((mean[k], (1 - shrink) * c + shrink * np.trace(c) / len(c) * np.eye(len(c))))
+    return out
+
+
+def _normal_score(model: list, z: np.ndarray) -> np.ndarray:
+    """Logarithm of how much better the bad parts explain a row than the good ones."""
+    return _log_gauss(z, *model[1]) - _log_gauss(z, *model[0])
+
+
+def _nearest(model: list, z: np.ndarray) -> np.ndarray:
+    """Squared distance / items to the nearer kind."""
+    return np.min([np.einsum("ij,ij->i", z - m, np.linalg.solve(c, (z - m).T).T) for m, c in model], axis=0) / z.shape[1]
+
+
+def _with_squares(z: np.ndarray, scale: Optional[tuple] = None) -> tuple:
+    q = np.hstack([z, np.minimum(z * z, 100.0)])
+    if scale is None:
+        sd = q.std(0)
+        scale = q.mean(0), np.where(sd > 1e-9, sd, 1.0)
+    return (q - scale[0]) / scale[1], scale
+
+
+def _weights(y: np.ndarray) -> np.ndarray:
+    """Both kinds weigh the same in the fit; what an error costs decides the limit afterwards."""
+    w = np.where(y == 1, 0.5 / max((y == 1).sum(), 1), 0.5 / max((y == 0).sum(), 1))
+    return w / w.sum()
+
+
+def _first_penalty(q: np.ndarray, y: np.ndarray) -> float:
+    """The smallest penalty at which no item is used."""
+    w = _weights(y)
+    return float(np.abs(q.T @ (w * (y - w @ y))).max())
+
+
+def _logistic_fit(q: np.ndarray, y: np.ndarray, penalty: float, start: Optional[np.ndarray] = None) -> tuple:
+    """Weighted logistic regression with an absolute penalty: Newton steps, each solved item by item on those that can move.
+
+    Returns the coefficients (constant first) and ``iterations``, ``residual`` (largest breach of the conditions of the optimum) and ``converged``.
+    """
+    x, w = np.hstack([np.ones((len(q), 1)), q]), _weights(y)
+    r = np.full(x.shape[1], penalty)
+    r[0] = 0.0
+    b = np.zeros(x.shape[1]) if start is None else start.copy()
+
+    def loss(b):
+        e = x @ b
+        return float((w * (np.logaddexp(0, e) - y * e)).sum() + (r * np.abs(b)).sum())
+    now = loss(b)
+    for step in range(_STEPS + 1):
+        p = 1 / (1 + np.exp(-np.clip(x @ b, -500, 500)))
+        g = x.T @ (w * (p - y))
+        breach = np.where(b != 0, np.abs(g + r * np.sign(b)), np.maximum(np.abs(g) - r, 0))
+        if breach.max() < _EXACT or step == _STEPS:
+            break
+        at = np.flatnonzero((b != 0) | (breach > 0))
+        if len(at) > 300:
+            at = np.sort(at[np.argsort(-breach[at] - 1e3 * (b[at] != 0), kind="stable")[:300]])
+        xa = x[:, at]
+        h = (xa * (w * p * (1 - p))[:, None]).T @ xa
+        own = np.maximum(np.diag(h), 1e-12)
+        d, hd = np.zeros(len(at)), np.zeros(len(at))
+        for _ in range(200):
+            largest = 0.0
+            for j in range(len(at)):
+                u = b[at[j]] + d[j] - (g[at[j]] + hd[j]) / own[j]
+                move = math.copysign(max(abs(u) - r[at[j]] / own[j], 0.0), u) - b[at[j]] - d[j]
+                if move:
+                    d[j] += move
+                    hd += move * h[:, j]
+                    largest = max(largest, abs(move) * math.sqrt(own[j]))
+            if largest < 1e-9:
+                break
+        slope = float(g[at] @ d + (r[at] * (np.abs(b[at] + d) - np.abs(b[at]))).sum())
+        t = 1.0
+        while True:
+            new = b.copy()
+            new[at] += t * d
+            then = loss(new)
+            if then <= now + 1e-4 * t * slope + 1e-15 or t < 1e-10:
+                break
+            t /= 2
+        b, now = new, then
+    return b, {"iterations": step, "residual": float(breach.max()), "converged": bool(breach.max() < _EXACT)}
+
+
+# --------------------------------------------------------------------------------------------------------------------- #
+# One learning set: items, setting, limit                                                                               #
+# --------------------------------------------------------------------------------------------------------------------- #
+def _folds(y: np.ndarray, k: int, seed: int) -> np.ndarray:
+    """Number of the part each row is in; both kinds spread evenly."""
+    rng, f = np.random.default_rng(seed), np.empty(len(y), np.int64)
+    for kind in (0, 1):
+        rows = rng.permutation(np.flatnonzero(y == kind))
+        f[rows] = np.arange(len(rows)) % k
+    return f
+
+
+class _Learned:
+    """A model from the rows *x* (nan = missing) with y 0 good, 1 bad. Nothing outside these rows is looked at."""
+
+    def __init__(self, x, y, names, periods, method, cost, most_missing, op, seed=0):
+        self.op, self.method, self.left_out = op, method, {}
+        n = len(x)
+        gone = np.isnan(x).sum(0)
+        centre, keep = np.zeros(len(names)), []
+        for j, name in enumerate(names):
+            v = x[np.isfinite(x[:, j]), j]
+            if len(v) < 2 or gone[j] > max(1, most_missing * n):
+                self.left_out[name] = "%d of %d parts (%.1f %%) have no value" % (gone[j], n, 100 * gone[j] / n)
+                continue
+            if periods[name]:
+                centre[j], agree = _middle_angle(v, periods[name])
+                if agree < 0.5:
+                    self.left_out[name] = "the parts lie in every direction: the angle has no middle"
+                    continue
+            elif np.ptp(v) <= 1e-9 * max(np.abs(v).max(), 1e-300):
+                self.left_out[name] = "the same in all parts"
+                continue
+            keep.append(j)
+        if not keep:
+            raise ValueError("%s: no item is left: %s" % (op, "; ".join("%s (%s)" % i for i in self.left_out.items())))
+        self.at, self.names = np.array(keep), [names[j] for j in keep]
+        self.centre, self.period = centre[keep], np.array([periods[k] for k in self.names])
+        s = self._straight(x)
+        whole = np.isfinite(s).all(1)
+        s, y = s[whole], y[whole]
+        if min((y == 0).sum(), (y == 1).sum()) < 4:
+            raise ValueError("%s: too few parts have a value for every item (%d good, %d bad)" % (op, (y == 0).sum(), (y == 1).sum()))
+        self.mean, sd = s.mean(0), s.std(0)
+        self.std = np.where(sd > 1e-12 * np.maximum(np.abs(self.mean), 1e-300), sd, 1.0)
+        z = np.clip((s - self.mean) / self.std, -_FAR, _FAR)
+        inner = _folds(y, min(5, int((y == 0).sum()), int((y == 1).sum())), seed)
+        getattr(self, "_learn_" + method)(z, y, inner, cost)
+        self.reach = self._learn_reach(z, y, inner)
+
+    def _straight(self, x):
+        s = np.array(x[:, self.at], np.float64)
+        for j, p in enumerate(self.period):
+            if p:
+                s[:, j] = _unwrap(s[:, j], self.centre[j], p)
+        return s
+
+    def _settle(self, trials, settings, y, cost):
+        """Setting and limit with the least loss on the inner held-back parts; of equal ones the simpler, which comes first."""
+        best = None
+        for one, s in zip(settings, trials):
+            if np.isfinite(s).all():
+                limit, loss = _least_loss(s[y == 0], s[y == 1], cost, positive=False)
+                if best is None or loss < best[0] - 1e-9:
+                    best = loss, one, limit
+        if best is None:
+            raise ValueError("%s: no setting could be computed for all parts of the samples" % self.op)
+        return best[1], float(best[2])
+
+    def _learn_normal(self, z, y, inner, cost):
+        settings = [(own, shrink) for own in _OWN for shrink in _SHRINK]
+        trials = np.full((len(settings), len(y)), np.nan)
+        for k in np.unique(inner):
+            a, b = inner != k, inner == k
+            for i, (own, shrink) in enumerate(settings):
+                try:
+                    trials[i, b] = _normal_score(_normal_fit(z[a], y[a], own, shrink), z[b])
+                except (ValueError, np.linalg.LinAlgError):                # singular without shrinking: that setting is out
+                    pass
+        (own, shrink), self.limit = self._settle(trials, settings, y, cost)
+        self.model, self.used = _normal_fit(z, y, own, shrink), np.arange(z.shape[1])
+        self.setting = {"own_covariance": own, "shrink": shrink}
+        self.convergence = {"iterations": 0, "residual": 0.0, "converged": True}
+
+    def _learn_few(self, z, y, inner, cost):
+        q, self.scale = _with_squares(z)
+        trials = np.full((len(_PENALTY), len(y)), np.nan)
+        for k in np.unique(inner):
+            a, b = inner != k, inner == k
+            first, c = _first_penalty(q[a], y[a]), None
+            for i, share in enumerate(_PENALTY):
+                c, info = _logistic_fit(q[a], y[a], share * first, c)
+                if info["converged"]:
+                    trials[i, b] = c[0] + q[b] @ c[1:]
+        share, self.limit = self._settle(trials, _PENALTY, y, cost)
+        first, c = _first_penalty(q, y), None
+        for s in _PENALTY[:_PENALTY.index(share) + 1]:
+            c, info = _logistic_fit(q, y, s * first, c)
+        if not info["converged"]:
+            raise ValueError("%s: the regression did not converge in %d steps (residual %.2g, %g is asked for); fewer items or method='normal'" % (
+                self.op, info["iterations"], info["residual"], _EXACT))
+        p = z.shape[1]
+        self.model, self.convergence = c, info
+        self.used = np.flatnonzero((c[1:p + 1] != 0) | (c[p + 1:] != 0))
+        self.setting = {"penalty": share * first, "penalty_share": share}
+
+    def _learn_reach(self, z, y, inner):
+        """How far from the nearer kind the parts lie that were not used to compute it; beyond the farthest nothing was learned."""
+        if not len(self.used):
+            self.kinds = None
+            return math.inf
+        u = z[:, self.used]
+        own, shrink = (self.setting["own_covariance"], max(self.setting["shrink"], 0.01)) if self.method == "normal" else (0.0, 0.1)
+        far = np.empty(len(y))
+        for k in np.unique(inner):
+            far[inner == k] = _nearest(_normal_fit(u[inner != k], y[inner != k], own, shrink), u[inner == k])
+        self.kinds = _normal_fit(u, y, own, shrink)
+        return float(far.max())
+
+    def rows(self, x) -> np.ndarray:
+        return (self._straight(x) - self.mean) / self.std
+
+    def score(self, z) -> np.ndarray:
+        """Above 0: bad."""
+        z = np.clip(z, -_FAR, _FAR)
+        if self.method == "normal":
+            return _normal_score(self.model, z) - self.limit
+        return self.model[0] + _with_squares(z, self.scale)[0] @ self.model[1:] - self.limit
+
+    def judge(self, x) -> tuple:
+        """Score (nan where unknown) and reach (above 1: outside what was learned; nan: a value is missing)."""
+        z = self.rows(x)
+        need = np.isfinite(z[:, self.used]).all(1)
+        z = np.where(np.isfinite(z), z, 0.0)                               # items that are not in use may be missing
+        score, reach = np.full(len(z), np.nan), np.full(len(z), np.nan)
+        if need.any():
+            reach[need] = _nearest(self.kinds, z[need][:, self.used]) / self.reach if self.kinds is not None else 0.0
+            inside = need & (np.nan_to_num(reach, nan=np.inf) <= 1)
+            if inside.any():
+                score[inside] = self.score(z[inside])
+        return score, reach
+
+
+# --------------------------------------------------------------------------------------------------------------------- #
+# Trials on parts that were held back                                                                                   #
+# --------------------------------------------------------------------------------------------------------------------- #
+def _auc(score, y) -> float:
+    """Percentage of the pairs of a good and a bad part that the score puts in the right order."""
+    from scipy.stats import rankdata
+    ok = np.isfinite(score)
+    score, y = score[ok], y[ok]
+    n, m = int((y == 0).sum()), int((y == 1).sum())
+    if not n or not m:
+        return math.nan
+    return float((rankdata(score)[y == 1].sum() - m * (m + 1) / 2) / (n * m))
+
+
+def _try(x, y, names, periods, method, cost, most_missing, op, folds, repeats, order=False) -> dict:
+    """Everything learned again without a part of the samples and tried on that part, *repeats* times over."""
+    from scipy import stats
+    scores, errors, aucs = np.full((repeats, len(y)), np.nan), [], []
+    fall, used, settings = np.zeros(len(names)), np.zeros(len(names)), []
+    for r in range(repeats):
+        f = _folds(y, folds, 100 + r)
+        for k in range(folds):
+            a, b = f != k, f == k
+            m = _Learned(x[a], y[a], names, periods, method, cost, most_missing, op, seed=r)
+            s = scores[r, b] = m.judge(x[b])[0]
+            settings.append(m.setting)
+            g, h = s[y[b] == 0], s[y[b] == 1]
+            errors.append(50 * (np.mean(~(g < 0)) + np.mean(h < 0)))
+            aucs.append(_auc(s, y[b]))
+            used[m.at[m.used]] += 1
+            if order:
+                z = m.rows(x[b])
+                z = z[np.isfinite(s)]
+                z = np.where(np.isfinite(z), z, 0.0)
+                yb, rng = y[b][np.isfinite(s)], np.random.default_rng(k)
+                whole = _auc(m.score(z), yb)
+                for j in m.used:
+                    mixed = z.copy()
+                    mixed[:, j] = rng.permutation(mixed[:, j])
+                    fall[m.at[j]] += np.nan_to_num(whole - _auc(m.score(mixed), yb))
+    count = folds * repeats
+
+    def width(v):                                                          # corrected for the shared samples: Nadeau and Bengio 2003
+        return float(stats.t.ppf(0.975, count - 1) * math.sqrt(np.nanvar(v, ddof=1) * (1 / count + 1 / (folds - 1))))
+    good, bad = scores[:, y == 0], scores[:, y == 1]
+
+    def at_most(wrong):                                                    # exact binomial bound: no error among 30 parts still allows 10 %
+        n, k = wrong.shape[1], math.ceil(wrong.sum(1).mean())
+        return 100.0 if k >= n else float(100 * stats.beta.ppf(0.95, k + 1, n - k))
+    return {"dropped": float(100 * (good >= 0).mean()), "missed": float(100 * (bad < 0).mean()), "dropped_at_most": at_most(good >= 0),
+            "missed_at_most": at_most(bad < 0), "unknown_good": float(100 * np.isnan(good).mean()),
+            "unknown_bad": float(100 * np.isnan(bad).mean()), "error": float(np.mean(errors)), "width": width(errors), "auc": float(np.nanmean(aucs)), "auc_width": width(aucs),
+            "folds": folds, "repeats": repeats, "settings": settings, "_scores": scores, "_fall": fall / count, "_used": used / count}
+
+
+def _series(x, y, names, periods, most_missing, op, place) -> Optional[dict]:
+    """Can the first half of the good parts be told from the second half? They should be alike."""
+    g = np.flatnonzero(y == 0)
+    g = g[np.argsort(place[g], kind="stable")]
+    if len(g) < 4 * _LEAST:
+        return None
+    half = (np.arange(len(g)) >= len(g) // 2).astype(np.int64)
+    try:
+        t = _try(x[g], half, names, periods, "normal", 1.0, most_missing, op, 5, 1)
+    except ValueError:
+        return None
+    from scipy import stats
+    s = t["_scores"][0]
+    ok = np.isfinite(s)
+    p = float(stats.mannwhitneyu(s[ok & (half == 1)], s[ok & (half == 0)], alternative="greater").pvalue)
+    return {"auc": t["auc"], "p_value": p, "differ": bool(t["auc"] >= _SERIES and p < 0.01)}
+
+
+# --------------------------------------------------------------------------------------------------------------------- #
+# The two operators                                                                                                     #
+# --------------------------------------------------------------------------------------------------------------------- #
+def object_learn(table: dict, good: list[int], bad: list[int], items: str | list[str] | None = None, method: str = "normal", miss_cost: float = 1.0,
+                 taken: str | list | None = None, tone: str | list[str] | None = None, turned: bool | None = None, periods: dict | None = None,
+                 folds: int = 5, repeats: int = 2, most_missing: float = 0.05, most_items: int | None = None) -> dict:
+    """Learn from good and bad samples to judge parts by their features, with the errors to expect on new parts.
+
+    All settings and the limit are chosen inside the samples, by the loss ``dropped good parts + miss_cost x missed bad parts`` on parts that were
+    held back there; the errors told are from an outer round of parts that had no say in any choice.
+
+    Parameters
+    ----------
+    table : dict
+        One row per part, as :func:`object_table` gives it, or any mapping of names to columns of numbers.
+    good, bad : list of int
+        Numbers (``label``) of the samples, at least 10 of each kind.
+    items : str, list or dict, optional
+        Items to use, or the answer of :func:`mt_items`. Default: all numbers of the table without places and angles.
+    method : str
+        ``"normal"``: discriminant analysis with all items, for most cases. ``"few"``: logistic regression that keeps only the items it needs.
+    miss_cost : float
+        What a missed bad part costs, when a good part dropped costs 1.
+    taken : str or list, optional
+        When the parts were pictured: a column of the table, or one number for each row. Default: the order of the rows. See ``series``.
+    tone : str or list, optional
+        Items that depend on the light, for the second trial without them. Default: the grey and colour items of :func:`object_table`.
+    turned, periods
+        As in :func:`mt_space`.
+    folds, repeats : int
+        The samples are divided into *folds* parts, each held back once, and that *repeats* times over.
+    most_missing : float
+        An item that a larger share of the samples lacks is left out.
+    most_items : int, optional
+        With more items than this ``ValueError`` before the work begins. Default 400, for ``"few"`` 200.
+
+    Returns
+    -------
+    dict
+        ``model`` (for :func:`object_judge`), ``items`` (in use), ``order`` (all items tried, the most useful first: ``item``, ``fall`` = by how much the AUC falls
+        on held-back parts when its values are mixed up, ``steady`` = share of the trials that used it), ``setting`` (what was chosen inside),
+        ``held_back``: ``dropped`` and ``missed`` in percent, ``dropped_at_most`` and ``missed_at_most`` (what so few samples allow at most, at 95 %: no miss
+        among 30 bad parts still allows 10 %), ``unknown_good`` and ``unknown_bad`` in percent, ``error`` (mean of the good parts
+        that do not pass, unknown ones included, and the bad ones that do) with its ``width`` (95 % of the cases lie within ± that; two ways differ only when
+        their difference is wider; near 0 without errors, then read ``missed_at_most``), ``auc`` with ``auc_width``, ``settings`` (of each trial), ``dropped_good`` and ``missed_bad`` (numbers of the parts judged wrong in at least half of the repeats); ``without_tone`` (the same without
+        the items in *tone*, or None), ``series`` (``auc`` with which the first half of the good parts can be told from the second, ``p_value``,
+        ``differ``), ``convergence`` (``iterations``, ``residual``, ``converged``), ``left_out`` and ``notes``. An empty input raises ``ValueError``.
+
+    Notes
+    -----
+    Bad samples are often pictured on another day than good ones. A model can then learn the light instead of the fault, and the trials cannot see it,
+    because the parts held back come from the same pictures. ``series`` is the warning: good parts should not differ by when they were taken. Take good and
+    bad parts in turn, and trust ``without_tone`` more when it warns.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> r = np.random.default_rng(0); x = r.normal(size=(90, 3)); x[60:, 0] += 3; x[60:, 1] -= 1
+    >>> m = object_learn(dict(zip(["length", "weight", "other"], x.T)), good=range(1, 61), bad=range(61, 91))
+    >>> m["order"]["item"][0], m["held_back"]["error"] < 12
+    ('length', True)
+    >>> object_judge(m, {"length": [0.0, 3.1, 90.0], "weight": [0.1, -1.0, 0.0], "other": [0.0, 0.0, 0.0]})["verdict"].tolist()
+    ['good', 'bad', 'unknown']
+    """
+    op = "object_learn"
+    if method not in _MOST_ITEMS:
+        raise ValueError("%s: method must be 'normal' or 'few', got %r" % (op, method))
+    for name, v, low, high in (("folds", folds, 2, 20), ("repeats", repeats, 1, 50)):
+        if isinstance(v, bool) or not isinstance(v, (int, np.integer)) or not low <= v <= high:
+            raise ValueError("%s: %s must be a whole number from %d to %d, got %r" % (op, name, low, high, v))
+    t = _Table(op, table, items, periods, turned)
+    g, b = t.groups(good, bad)
+    cost, most_missing = _positive(miss_cost, "miss_cost", op), _share(most_missing, op)
+    if min(len(g), len(b)) < _LEAST:
+        raise ValueError("%s: at least %d good and %d bad parts are needed, got %d and %d; with fewer use object_suggest, with good ones only mt_space" % (
+            op, _LEAST, _LEAST, len(g), len(b)))
+    most = _MOST_ITEMS[method] if most_items is None else most_items
+    if isinstance(most, bool) or not isinstance(most, (int, np.integer)) or most < 1:
+        raise ValueError("%s: most_items must be a whole number from 1, got %r" % (op, most_items))
+    if len(t.names) > most:
+        raise ValueError("%s: %d items are more than %d (most_items); leave out what cannot matter, choose with samples of their own (items=mt_items(table, "
+                         "good[::2], bad[::2]), then the others here), or raise most_items and wait" % (op, len(t.names), most))
+    place = _places(taken, table, len(t.x), op)
+    rows = np.concatenate([g, b])
+    x, y = t.x[rows], np.r_[np.zeros(len(g), np.int64), np.ones(len(b), np.int64)]
+    notes = t.notes + t.choice_note(g, b)
+    folds = int(min(folds, len(g), len(b)))
+    args = method, cost, most_missing, op
+    m = _Learned(x, y, t.names, t.periods, *args)
+    held = _try(x, y, t.names, t.periods, *args, folds, int(repeats), order=True)
+    scores, fall, used = held.pop("_scores"), held.pop("_fall"), held.pop("_used")
+    for key, kind, wrong in (("dropped_good", 0, scores >= 0), ("missed_bad", 1, scores < 0)):
+        held[key] = t.labels[rows[(y == kind) & (wrong.mean(0) >= 0.5)]]
+    series = _series(x, y, t.names, t.periods, most_missing, op, place[rows])
+    plain, light = None, _tone(tone, t, op)
+    rest = [j for j, n in enumerate(t.names) if n not in light]
+    if light and rest:
+        try:
+            plain = _try(x[:, rest], y, [t.names[j] for j in rest], t.periods, *args, folds, int(repeats))
+            plain = {k: v for k, v in plain.items() if not k.startswith("_") and k != "settings"}
+        except ValueError:
+            notes.append("the items that do not depend on the light are too few or too poor for a trial of their own")
+    if m.left_out:
+        notes.append("left out: " + "; ".join("%s: %s" % i for i in m.left_out.items()))
+    if not held["auc"] - held["auc_width"] > 0.5:
+        notes.append("on parts held back this is not surely better than guessing (AUC %.2f ± %.2f, guessing has 0.5): these features do not tell the samples apart"
+                     % (held["auc"], held["auc_width"]))
+    if series is None:
+        notes.append("whether the pictures changed in the course of time was not looked at: that takes %d good parts" % (4 * _LEAST))
+    elif series["differ"]:
+        notes.append("the first half of the good parts%s can be told from the second half (AUC %.2f, 0.5 would be right): the features also tell how the "
+                     "pictures were taken, and the model may have learned that instead of the fault. Take good and bad parts in turn%s" % (
+                         "" if taken is not None else " in the order of the table", series["auc"],
+                         "; without grey and colour items the error is %.0f instead of %.0f %%" % (plain["error"], held["error"]) if plain else ""))
+    if held["unknown_good"] + held["unknown_bad"] > 0:
+        notes.append("%.1f %% of the good and %.1f %% of the bad parts held back are unknown: a value is missing, or they lie outside what was learned"
+                     % (held["unknown_good"], held["unknown_bad"]))
+    if not len(m.used):
+        notes.append("no item is in use: the model gives every part the same answer")
+    ranked = np.argsort(-fall, kind="stable")
+    model = {"kind": "object_learn", "method": method, "names": m.names, "at_mean": m.centre, "periods": m.period, "mean": m.mean, "std": m.std,
+             "used": m.used, "limit": m.limit, "reach": m.reach, "kinds": m.kinds, "fit": m.model, "scale": getattr(m, "scale", None)}
+    return {"model": model, "items": [m.names[j] for j in m.used], "order": {"item": [t.names[j] for j in ranked], "fall": fall[ranked], "steady": used[ranked]},
+            "setting": m.setting, "held_back": held, "without_tone": plain, "series": series, "convergence": m.convergence, "left_out": m.left_out,
+            "notes": list(dict.fromkeys(notes + t.direction_note(g, [m.names[j] for j in m.used], turned)))}
+
+
+def _places(taken, table, n, op) -> np.ndarray:
+    if taken is None:
+        return np.arange(n)
+    if isinstance(taken, str):
+        if taken not in table:
+            raise ValueError("%s: the table has no column %r (taken)" % (op, taken))
+        taken = table[taken]
+    v = np.asarray(taken)
+    if v.shape != (n,) or v.dtype.kind not in "iufbM" or (v.dtype.kind == "f" and np.isnan(v).any()):
+        raise ValueError("%s: taken needs one number or time for each of the %d rows" % (op, n))
+    return v
+
+
+def _tone(tone, t, op) -> set:
+    if tone is None:
+        return {n for n in t.names if n in ITEMS and ITEMS[n].group in ("gray", "color")}
+    names = set(tone.replace(",", " ").split() if isinstance(tone, str) else tone)
+    strange = sorted(names - set(t.names))
+    if strange:
+        raise ValueError("%s: tone names %s, not among the items in use" % (op, ", ".join(map(repr, strange))))
+    return names
+
+
+def object_judge(model: dict, table: dict) -> dict:
+    """Judge the parts of a table with what :func:`object_learn` has learned: good, bad, or unknown.
+
+    Parameters
+    ----------
+    model : dict
+        The answer of :func:`object_learn`, or its ``model``.
+    table : dict
+        One row per part, with the items the model uses.
+
+    Returns
+    -------
+    dict
+        The table with the columns ``verdict`` (``"good"``, ``"bad"``, ``"unknown"``), ``bad_score`` (below 0 good, from 0 bad, ``nan`` when unknown, so that
+        ``select_rows(answer, "bad_score < 0")`` keeps the good ones only) and ``reach`` (distance from the nearer kind as a share of the farthest one seen
+        while learning; above 1 the part is unlike all samples and therefore unknown, ``nan``: a value is missing). An empty input raises ``ValueError``.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> x = np.random.default_rng(1).normal(size=(60, 2)); x[30:] += 3
+    >>> m = object_learn({"a": x[:, 0], "b": x[:, 1]}, good=range(1, 31), bad=range(31, 61))
+    >>> object_judge(m, {"a": [0.2, 3.0, float("nan")], "b": [0.1, 3.0, 0.0]})["verdict"].tolist()
+    ['good', 'bad', 'unknown']
+    """
+    op = "object_judge"
+    d = model.get("model", model) if isinstance(model, Mapping) else None
+    if not isinstance(d, Mapping) or d.get("kind") != "object_learn":
+        raise ValueError("%s: the first argument must be the answer of object_learn" % op)
+    m = object.__new__(_Learned)
+    try:
+        m.op, m.method, m.names, m.used = op, d["method"], list(d["names"]), np.asarray(d["used"], np.int64)
+        m.centre, m.period, m.mean, m.std = (np.asarray(d[k], np.float64) for k in ("at_mean", "periods", "mean", "std"))
+        m.limit, m.reach, m.kinds, m.model, m.scale = float(d["limit"]), float(d["reach"]), d["kinds"], d["fit"], d["scale"]
+        sizes = {len(m.names), len(m.centre), len(m.period), len(m.mean), len(m.std)}
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("%s: the model is damaged" % op) from None
+    if len(sizes) != 1 or not (m.std > 0).all() or (len(m.used) and not 0 <= m.used.min() <= m.used.max() < len(m.names)):
+        raise ValueError("%s: the model is damaged: its parts do not fit together" % op)
+    if not isinstance(table, Mapping):
+        raise ValueError("%s: the table must be a mapping name -> values" % op)
+    needed = [m.names[j] for j in m.used]
+    lacking = [n for n in needed if n not in table]
+    if lacking:
+        raise ValueError("%s: the table has no column %s, which the model uses" % (op, ", ".join(map(repr, lacking))))
+    present = [n for n in m.names if n in table]
+    t = _Table(op, table, present, {n: p for n, p in zip(m.names, m.period) if p and n in present}, exact=True)
+    x = np.full((len(t.x), len(m.names)), np.nan)
+    for j, n in enumerate(m.names):
+        if n in t.names:
+            x[:, j] = t.x[:, t.names.index(n)]
+    m.at = np.arange(len(m.names))
+    score, reach = m.judge(x)
+    verdict = np.where(np.isnan(score), "unknown", np.where(score < 0, "good", "bad"))
+    out = {k: v for k, v in table.items() if k not in ("verdict", "bad_score", "reach")}
+    if "columns" in out:
+        out["columns"] = [c for c in out["columns"] if c not in ("verdict", "bad_score", "reach")] + ["verdict", "bad_score", "reach"]
+    out.update(verdict=verdict, bad_score=score, reach=reach)
+    return out

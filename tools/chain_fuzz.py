@@ -1383,6 +1383,11 @@ def _mt_table(rng):
     return dict(zip("abcd", x.T))
 
 
+def _b_object_judge(pool, rng):
+    model = __import__("partlearn").object_learn(_mt_table(rng), list(range(1, 31)), list(range(31, 41)), repeats=1)
+    return (model, _mt_table(rng)), {}
+
+
 def _b_mt_limit(pool, rng):
     good, bad = rng.chisquare(4, 40) / 4, rng.chisquare(4, 20) / 4 * 2.5
     return (good, bad), {}
@@ -8539,6 +8544,8 @@ OP_ARG_BUILDERS = {
     "mt_limit": _b_mt_limit,
     "mt_ranges": lambda pool, rng: ((_mt_table(rng), list(range(1, 31)), list(range(31, 41))), {}),
     "mt_optimize": lambda pool, rng: ((_mt_table(rng), list(range(1, 31)), list(range(31, 41))), {}),
+    "object_learn": lambda pool, rng: ((_mt_table(rng), list(range(1, 31)), list(range(31, 41))), {}),
+    "object_judge": _b_object_judge,
     "spc_mt_sn_ratio": _b_spc_mt_sn_ratio,
     "graph_degree_summary": _b_graph_adj,
     "graph_cycle3": _b_graph_adj,
@@ -9922,6 +9929,7 @@ NONFINITE_BY_CONTRACT = {"camera_convention_find",      # error_px = inf: 点が
                          "mt_distance",         # 値の欠けた行の md_sq は NaN(docstring どおり)
                          "mt_limit",            # 当てはまる分布が無い時の "F" と "fit" は NaN(docstring どおり)
                          "mt_optimize",         # 上の答えを "limit" に持つ(docstring どおり)
+                         "object_judge",        # 決められない部品の bad_score / reach は NaN(docstring どおり)
                          "object_items",        # 揺れの目安が決まらない大きさは NaN(docstring どおり)
                          "object_table",        # 小さすぎて決まらない値は NaN、理由は "missing"(docstring どおり)
                          "ken_truth",           # "radius_px" はカメラの後ろ(深度 ≤ 0)で NaN(docstring どおり)
