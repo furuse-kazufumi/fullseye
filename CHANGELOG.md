@@ -5,7 +5,33 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## Unreleased (1.3.7)
+## Unreleased (1.3.8)
+
+### New: soft bodies (rubber, foam, silicone)
+
+Five functions in the 3-D ledger, category `soft_body`. Lengths in mm, forces in N, pressures in MPa. They need scipy. The names are provisional.
+
+- `soft_solid_mesh`: fills a closed triangle surface with tetrahedra; returns the smallest angle and the volume error. `soft_box_mesh`: the same for a box.
+- `soft_material`: linear, neo-Hookean or Mooney-Rivlin constants. The source of the numbers is required.
+- `soft_equilibrium`: shape, stress and forces under supports, loads, weight and contact with a rigid plane, sphere or cylinder with friction.
+  Works up to Poisson's ratio 0.5. Every result has the force imbalance, the overlap and the friction beyond its limit.
+- `soft_grip`: a soft object between two parallel fingers: force against squeeze, contact area, and the least force that does not drop it.
+
+Measured against closed formulas:
+
+| case | difference |
+|---|---|
+| stretched or pressed rubber cube, force | below 1e-9 |
+| twisted cylinder, 330 nodes, torque | 0.06 % |
+| block on a slope, friction 0.4: angle at which it starts to slide (21.80 degrees) | held at 21.78, refused at 21.82 |
+| ball on a plate (Hertz), 5 edges per contact radius: largest pressure / pressure curve | up to 0.8 % / 4 to 5 % |
+| the same with 3 edges per contact radius | 7.5 % / 14 % |
+| pushed sideways (Cattaneo-Mindlin): radius that sticks / friction curve | 0.4 to 10 % / 9 to 17 % |
+| the same: sideways movement | 22 to 28 % larger than the formula, because the ball is not endless: a second, independent calculation gives the same and reaches the formula for small contacts |
+
+Limits: a 30 mm ball of 646 nodes squeezed by 6 mm takes 54 s on three CPU cores and overlaps the fingers by up to 0.14 mm (2.3 % of the squeeze).
+At most 30,000 nodes. No contact of a body with itself or with another soft body. Long thin bodies are slow.
+An unstable shape, a mesh that is too coarse, or a body that slips out is refused with the reason.
 
 ### Stress from speckle photographs
 
@@ -17,6 +43,58 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `stress_uncertainty` estimates component half-widths in MPa from no-load
   photographs. The [worked example](docs/pocs/dic-stress.md) starts with a user
   photo pair and checks coverage on independent synthetic loaded photos.
+
+### New: stress of a part from its shape, and a check with photographs
+
+Three functions in the 3-D ledger, category `part_stress`. Lengths in mm, forces in N, stresses in MPa. The names are provisional.
+
+- `cad_read_step`: reads a part from a STEP file, with the unit that the file declares and the outer size. Needs the optional package `cascadio` (`pip install fullseye[step]`).
+- `cad_solve_stress`: stress and displacement from shape, supports and loads. A flat part of one thickness is calculated as a plate that is loaded in its plane,
+  every other shape as a solid; the result says which. It is solved with two mesh sizes. The result has the change between them, how far the elements
+  disagree at the place that is read, the reaction forces and the outer size. At a sharp inner corner or a clamped end the largest stress has no limit: the value is `None`, with the reason.
+- `cad_compare_photo`: moves the photograph without load by the calculated displacement, measures it like the real photograph under load, and says whether a difference can be
+  seen. The limit comes from the noise and is fixed before the difference is looked at. It also reads the result of another program (CSV with x, y, ux, uy).
+
+| case, default edge length | difference from the exact stress |
+|---|---|
+| plate with a hole, 40 mm wide, hole 10 mm: stress at the hole | 0.8 % |
+| NAFEMS LE1 | 0.6 % |
+| thick cylinder under inner pressure | 0.1 % |
+| bending beam, as a plate / as a solid | below 0.1 % |
+| the plate with a hole as a solid | 5.8 % with a warning; 2.5 % with a finer mesh at the hole |
+| 12 simulated pairs of photographs with a right calculation | no difference reported |
+| the same plate held at half of one end only | reported, 3.5 times the limit |
+
+Limits: bending of a plate out of its plane is refused, unless it is asked for as a solid. Not checked: yielding, buckling, fatigue, contact and bolts, heat. No result says that a part is safe.
+Thin sheet as a solid needs very many elements. Places within 31 pixels of an edge of the part are not compared with the photograph; the largest stress is often there. Without a measured load the
+size of the stress is not checked, and the result says so. Compared with simulated photographs only.
+
+### New: cables, hoses and strings
+
+Three more functions in `soft_body`. The names are provisional.
+
+- `cable_properties`: stiffness and weight from thickness and material, or from measured values. The source is required.
+- `cable_shape`: the resting shape of a cable held at some places: bend radius, sag, slack, tension, holding forces, and contact with a floor, a desk edge or a
+  drum. It always says whether changed starting shapes came to rest in another shape.
+- `cable_stiffness_from_shape`: bending stiffness or tension from the line a camera sees. A shape alone gives ratios only, so the mass or the stiffness must
+  be known. Where the shape does not decide a value, or something else shapes the line, the value is `None` and the reason is given.
+
+| case | difference |
+|---|---|
+| large bending, buckling, twisted ring and two-point bend against formulas, 80 to 192 pieces | up to 0.1 % |
+| cable that lies on a desk and hangs 60 mm over the edge: drop | 0.08 % |
+| steel strip measured by Belendez et al., stiffness from one load, the other six loads | up to 1.6 % |
+| stiffness back from a drawn picture of a 300 mm cable, 0.4 mm per pixel | 0.3 % |
+
+Limits: no friction on the surfaces, no contact of a cable with itself, no sliding strands. Not compared with a real cable: we found no public data with both shape
+and stiffness. A stiffness is given as a 95 % range; a single value only after you
+state that nothing else hangs on the piece and that it is straight by itself (`checked_plain=True`). When a plain cable does not fit the
+line but one with a hidden weight or a natural curve does, neither is given and the answer says what to take off or check. With points too noisy to tell, a hidden
+weight above about a third of the cable's own can still make the range wrong; the answer says so with every such range. Errors of the points that go together over
+many neighbours look like a hidden weight: state them as `noise_mm`. A cable twisted so far that it would lose full turns by passing through itself is refused, and
+the same direction one full turn apart is offered when that one rests.
+
+## Unreleased (1.3.7)
 
 ### `sph_dam_break_1d`: the default `kappa` is 1.0 instead of 1.3
 
