@@ -6,7 +6,7 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{raster, Error};
+use fullseye_kernels::{flight, raster, Error};
 use numpy::{
     PyReadonlyArray1, PyReadonlyArray2, PyReadwriteArray2, PyReadwriteArray3, PyUntypedArrayMethods,
 };
@@ -81,8 +81,70 @@ fn raster_mesh(
     })
 }
 
+/// The loops of `ballistics.flight_ode` and `thrust_ode`: `state` holds position, velocity and spin and
+/// is moved by `steps` steps; `path` takes the states on the way, `ball` is
+/// (radius, mass, area, rho, g, drag, lift, lift_scale, spin_keep, thrust).
+#[pyfunction]
+#[allow(clippy::type_complexity)]
+fn ball_flight(
+    py: Python<'_>,
+    ball: (
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        Option<f64>,
+        Option<f64>,
+        Option<f64>,
+        Option<f64>,
+        Option<[f64; 3]>,
+    ),
+    state: [f64; 9],
+    h: f64,
+    steps: usize,
+    path: Option<(
+        PyReadwriteArray2<'_, f64>,
+        PyReadwriteArray2<'_, f64>,
+        Option<PyReadwriteArray2<'_, f64>>,
+    )>,
+) -> PyResult<[f64; 9]> {
+    let (radius, mass, area, rho, g, drag, lift, lift_scale, spin_keep, thrust) = ball;
+    let ball = flight::Ball {
+        radius,
+        mass,
+        area,
+        rho,
+        g,
+        drag,
+        lift,
+        lift_scale,
+        spin_keep,
+        thrust,
+    };
+    let mut state = state;
+    let mut path = path;
+    let views = match path.as_mut() {
+        None => None,
+        Some((p, v, w)) => {
+            let w = w.as_mut().map(|w| w.as_slice_mut()).transpose()?;
+            Some(flight::Path {
+                p: p.as_slice_mut()?,
+                v: v.as_slice_mut()?,
+                w,
+            })
+        }
+    };
+    let end = &mut state;
+    run(py, move |go_on| {
+        flight::fly(&ball, end, h, steps, views, go_on)
+    })?;
+    Ok(state)
+}
+
 /// Adds the kernels and the tuple of their names, `KERNELS`.
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(raster_mesh, m)?)?;
-    m.add("KERNELS", ("raster_mesh",))
+    m.add_function(wrap_pyfunction!(ball_flight, m)?)?;
+    m.add("KERNELS", ("raster_mesh", "ball_flight"))
 }

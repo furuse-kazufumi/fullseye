@@ -8,7 +8,7 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{raster, Error};
+use fullseye_kernels::{flight, raster, Error};
 
 /// The function did its work.
 pub const FSK_OK: i32 = 0;
@@ -18,6 +18,8 @@ pub const FSK_E_NULL: i32 = -1;
 pub const FSK_E_SIZE: i32 = -2;
 /// An index is out of range. Nothing was written.
 pub const FSK_E_INDEX: i32 = -3;
+/// A division by zero, or a result that is not finite. The output is unspecified.
+pub const FSK_E_NUMBER: i32 = -4;
 /// An error inside the library. The output is unspecified.
 pub const FSK_E_PANIC: i32 = -8;
 
@@ -36,6 +38,7 @@ fn code(error: Error) -> i32 {
     match error {
         Error::Length => FSK_E_SIZE,
         Error::Index => FSK_E_INDEX,
+        Error::Number => FSK_E_NUMBER,
         Error::Stopped => FSK_E_PANIC, // no function here asks to stop
     }
 }
@@ -136,5 +139,72 @@ pub unsafe extern "C" fn fsk_raster_mesh(
             };
             raster::rasterise(&mesh, &mut target, &mut || true).map_err(code)
         }
+    })
+}
+
+/// Flight of a ball with gravity, drag and the force of its spin, in steps of `h` seconds.
+///
+/// `ball`: ten numbers: radius (m), mass (kg), cross-section (m^2), density of the air (kg/m^3), gravity
+/// (m/s^2, along -z), drag coefficient (negative: the curve of a smooth sphere), lift coefficient
+/// (negative: from the ratio of spin to speed), and a constant acceleration in x, y, z.
+/// `spin_decay`: the spin falls as exp(-spin_decay * t). `state`: position, velocity and spin, nine numbers;
+/// it holds the last state afterwards. `p`, `v`, `w`: the start and every step, 3 * (steps + 1) values each;
+/// all three may be NULL when only the last state is wanted, `w` alone too.
+///
+/// # Safety
+/// Every pointer is null or valid for the stated number of values, and the outputs overlap nothing.
+#[no_mangle]
+pub unsafe extern "C" fn fsk_ball_flight(
+    ball: *const f64,
+    spin_decay: f64,
+    h: f64,
+    steps: i64,
+    state: *mut f64,
+    p: *mut f64,
+    v: *mut f64,
+    w: *mut f64,
+) -> i32 {
+    finish(|| {
+        let count = usize::try_from(steps).map_err(|_| FSK_E_SIZE)?;
+        let values = size(&[steps.checked_add(1).ok_or(FSK_E_SIZE)?, 3])?;
+        if p.is_null() != v.is_null() || (p.is_null() && !w.is_null()) {
+            return Err(FSK_E_NULL);
+        }
+        // SAFETY: the sizes are those that the caller promises.
+        let (b, state, path) = unsafe {
+            let path = if p.is_null() {
+                None
+            } else {
+                let w = if w.is_null() {
+                    None
+                } else {
+                    Some(output(w, values)?)
+                };
+                Some(flight::Path {
+                    p: output(p, values)?,
+                    v: output(v, values)?,
+                    w,
+                })
+            };
+            (input(ball, 10)?, output(state, 9)?, path)
+        };
+        let thrust = [b[7], b[8], b[9]];
+        let ball = flight::Ball {
+            radius: b[0],
+            mass: b[1],
+            area: b[2],
+            rho: b[3],
+            g: b[4],
+            drag: (b[5] >= 0.0).then_some(b[5]),
+            lift: (b[6] >= 0.0).then_some(b[6]),
+            lift_scale: None,
+            spin_keep: (spin_decay > 0.0).then(|| (-spin_decay * h).exp()),
+            thrust: (thrust != [0.0; 3]).then_some(thrust),
+        };
+        let mut end = [0.0; 9];
+        end.copy_from_slice(state);
+        flight::fly(&ball, &mut end, h, count, path, &mut || true).map_err(code)?;
+        state.copy_from_slice(&end);
+        Ok(())
     })
 }

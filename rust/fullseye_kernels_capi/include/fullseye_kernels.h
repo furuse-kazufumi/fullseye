@@ -16,6 +16,8 @@ extern "C" {
 #define FSK_E_SIZE (-2)
 /* An index is out of range. Nothing was written. */
 #define FSK_E_INDEX (-3)
+/* A division by zero, or a result that is not finite. The output is unspecified. */
+#define FSK_E_NUMBER (-4)
 /* An error inside the library. The output is unspecified. */
 #define FSK_E_PANIC (-8)
 
@@ -43,6 +45,26 @@ int32_t fsk_raster_mesh(
     double *normals,
     int64_t *face,
     double *bary);
+
+/* Flight of a ball with gravity, drag and the force of its spin, in steps of h seconds.
+ *
+ * ball: ten numbers: radius (m), mass (kg), cross-section (m^2), density of the air (kg/m^3), gravity
+ * (m/s^2, along -z), drag coefficient (negative: the curve of a smooth sphere), lift coefficient
+ * (negative: from the ratio of spin to speed), and a constant acceleration in x, y, z.
+ * spin_decay: the spin falls as exp(-spin_decay * t). state: position, velocity and spin, nine numbers;
+ * it holds the last state afterwards. p, v, w: the start and every step, 3 * (steps + 1) values each;
+ * all three may be NULL when only the last state is wanted, w alone too.
+ *
+ * Every pointer is null or valid for the stated number of values, and the outputs overlap nothing. */
+int32_t fsk_ball_flight(
+    const double *ball,
+    double spin_decay,
+    double h,
+    int64_t steps,
+    double *state,
+    double *p,
+    double *v,
+    double *w);
 
 #ifdef __cplusplus
 }

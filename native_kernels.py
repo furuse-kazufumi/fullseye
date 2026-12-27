@@ -10,6 +10,7 @@ under ``kernel:<name>``, also when another operator called the function.
 """
 from __future__ import annotations
 
+import math
 import os
 
 import numpy as np
@@ -20,6 +21,7 @@ import native_gate
 #: Least amount of work (the unit is in the comment) from which ``auto`` uses the kernel.
 MIN_WORK = {
     "raster_mesh": 1,          # triangles
+    "ball_flight": 2,          # steps
 }
 
 
@@ -77,4 +79,37 @@ def try_raster_mesh(faces, u, v, depth, face_normals, zbuf, silhouette, normals,
                 zbuf, silhouette, normals, face, bary)[0]
 
 
-__all__ = ["MIN_WORK", "try_raster_mesh"]
+def try_ball_flight(p, v, w, bp, h, steps, *, thrust=None, path=True):
+    """Runge-Kutta steps of ``ballistics``: ``(P, V, W)`` of every step, with ``path=False`` the last state.
+
+    None = run the Python loop: also for a division by zero or a result that is not finite, where Python
+    raises or returns what it always did. ``w`` is None for a flight without spin (``thrust_ode``).
+    """
+    function, mode = _kernel("ball_flight", steps)
+    if function is None:
+        return None
+    try:
+        decay = float(bp["spin_decay"]) if w is not None else 0.0
+        drag = bp["cd"]
+        ball = (float(bp["radius"]) if w is not None or isinstance(drag, str) else 0.0, float(bp["mass"]),
+                float(bp["area"]), float(bp["rho"]), float(bp["g"]),
+                None if isinstance(drag, str) else float(drag),
+                None if w is None or bp["cl"] is None else float(bp["cl"]),
+                float(bp["cl_scale"]) if w is not None and "cl_scale" in bp else None,
+                math.exp(-decay * h) if decay > 0.0 else None,
+                None if thrust is None else [float(x) for x in thrust])
+        state = [float(x) for x in (*p, *v, *(w if w is not None else (0.0, 0.0, 0.0)))]
+        h = float(h)
+    except (KeyError, TypeError, ValueError, OverflowError) as error:
+        native_filters._record("kernel:ball_flight", "python", "unusual input: %r" % (error,))
+        return None
+    out = None
+    if path:
+        out = (np.empty((steps + 1, 3)), np.empty((steps + 1, 3)), None if w is None else np.empty((steps + 1, 3)))
+    used, end = _run("ball_flight", function, mode, ball, state, h, steps, out)
+    if not used:
+        return None
+    return out if path else (np.asarray(end[:3]), np.asarray(end[3:6]), np.asarray(end[6:]))
+
+
+__all__ = ["MIN_WORK", "try_ball_flight", "try_raster_mesh"]

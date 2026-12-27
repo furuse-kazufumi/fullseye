@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod flight;
 pub mod raster;
 
 use std::fmt;
@@ -19,6 +20,8 @@ pub enum Error {
     Length,
     /// An index points outside its table. Nothing was written.
     Index,
+    /// A division by zero or a result that is not finite; Python decides what that means.
+    Number,
     /// The caller asked to stop; the output is incomplete.
     Stopped,
 }
@@ -28,6 +31,7 @@ impl fmt::Display for Error {
         f.write_str(match self {
             Error::Length => "a buffer has the wrong length",
             Error::Index => "an index is out of range",
+            Error::Number => "a division by zero or a result that is not finite",
             Error::Stopped => "stopped by the caller",
         })
     }

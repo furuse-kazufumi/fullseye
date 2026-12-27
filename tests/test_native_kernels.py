@@ -6,6 +6,7 @@ import sys
 import numpy as np
 import pytest
 
+import ballistics
 import native_filters
 import native_gate
 import native_kernels
@@ -119,6 +120,101 @@ def test_a_refused_input_goes_back_to_python(monkeypatch):
         native_kernels.try_raster_mesh(F, u, v, d, n, z, s, nn, None, None)
 
 
+# ------------------------------------------------------------------ the flight of a ball
+
+def _flights(n):
+    rng = np.random.default_rng(21)
+    for i in range(n):
+        bp = ballistics.ball_params(radius=float(rng.uniform(0.005, 0.2)), mass=float(rng.uniform(0.001, 5)),
+                                    cd=(0.4, 0.0, float(rng.uniform(0, 1)), "sphere")[i % 4],
+                                    cl=(None, 0.0, 0.3)[i % 3], rho=(1.2, 0.0, 1.1)[i % 5 % 3],
+                                    spin_decay=(0.0, 0.5)[i % 2])
+        if i % 7 == 0:
+            bp["cl_scale"] = 0.8
+        w = rng.normal(0, 200, 3) * (i % 6 != 0)
+        yield bp, rng.normal(0, 2, 3), rng.normal(0, 20, 3) * (i % 11 != 0), w, float(rng.choice([1e-3, 2e-3, 0.02]))
+
+
+def _both(monkeypatch, call):
+    """Result or exception of the native and of the Python way."""
+    out = []
+    for backend in ("auto", "python"):
+        monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
+        native_filters.clear_native_routes()
+        with np.errstate(all="ignore"):
+            try:
+                out.append(call())
+            except (ArithmeticError, ValueError, KeyError) as exc:
+                out.append((type(exc), str(exc)))
+        out.append(_last()[1] if native_filters.native_routes() else None)
+    return out
+
+
+def _equal(got, want, sphere):
+    assert got.keys() == want.keys()
+    for k in want:
+        assert got[k].dtype == want[k].dtype and got[k].shape == want[k].shape, k
+        if sphere:                                                  # powers come from two libraries
+            np.testing.assert_allclose(got[k], want[k], rtol=2.3e-10, atol=1e-12, err_msg=k)
+        else:
+            assert got[k].tobytes() == want[k].tobytes(), k
+
+
+@needs_core
+def test_flights_have_the_bits_of_python(monkeypatch):
+    used = 0
+    for bp, p, v, w, dt in _flights(160):
+        sphere = bp["cd"] == "sphere"
+        for call in (lambda: ballistics.flight_ode(p, v, w, bp, 120 * dt, dt),
+                     lambda: ballistics.flight_state_at(p, v, w, bp, 90 * dt, 60),
+                     lambda: ballistics.flight_state_at(p, v, w, bp, -20 * dt, 20),
+                     lambda: ballistics.thrust_ode(p, v, w * 0.01, bp, 120 * dt, dt),
+                     lambda: ballistics.thrust_ode(p, v, (0, 0, 0), bp, 120 * dt, dt)):
+            got, route, want, _ = _both(monkeypatch, call)
+            if isinstance(want, tuple):                             # a stiff case that Python ends with an error
+                assert route == "python" and got == want
+                continue
+            finite = all(np.isfinite(x).all() for x in want.values())
+            assert route == ("native" if finite else "python"), native_filters.native_routes()
+            used += finite
+            _equal(got, want, sphere and finite)
+    assert used > 600
+
+
+@needs_core
+def test_flights_that_python_ends_in_its_own_way(monkeypatch):
+    base = ballistics.ball_params()
+    p, v, w = (0.0, 0, 1), (3.0, 0, 1), (0.0, 50, 0)
+    cases = [
+        (lambda: ballistics.flight_ode(p, v, w, {**base, "mass": 0.0}, 0.1), "python"),
+        (lambda: ballistics.flight_ode(p, v, w, {**base, "radius": 0.0}, 0.1), "python"),
+        (lambda: ballistics.flight_ode(p, v, w, {**base, "mass": 1e-12}, 0.1), "python"),      # blows up
+        (lambda: ballistics.flight_ode(p, v, w, {k: x for k, x in base.items() if k != "area"}, 0.1), "python"),
+        (lambda: ballistics.flight_ode(p, v, w, {k: x for k, x in base.items() if k != "cl"}, 0.1), "python"),
+        (lambda: ballistics.flight_ode(p, v, w, {**base, "g": np.nan}, 0.1), "python"),
+        (lambda: ballistics.flight_ode(p, v, w, base, -1.0), None),
+        (lambda: ballistics.flight_ode(p, v, w, base, 0.0), "python"),                         # no step at all
+    ]
+    for i, (call, way) in enumerate(cases):
+        got, route, want, _ = _both(monkeypatch, call)
+        assert route == way, i
+        if isinstance(want, tuple):
+            assert got == want, i
+        else:
+            for k in want:
+                assert got[k].tobytes() == want[k].tobytes(), (i, k)
+
+
+@needs_core
+def test_a_fit_uses_the_native_flight(monkeypatch):
+    bp = ballistics.ball_params()
+    f = ballistics.flight_ode((0, 0, 1), (4, 1, 2), (0, 80, 0), bp, 0.4, 2e-3)
+    got, route, want, _ = _both(monkeypatch, lambda: ballistics.fit_aero(f["t"][::8], f["p"][::8], (0, 80, 0), bp))
+    assert route == "native" and got.keys() == want.keys()
+    for k in want:
+        np.testing.assert_array_equal(got[k], want[k], err_msg=k)
+
+
 # ------------------------------------------------------------------ without the core
 
 def test_without_a_core_python_runs_and_the_reason_is_recorded(monkeypatch):
@@ -187,3 +283,41 @@ def test_c_interface_has_the_bits_of_python():
         assert run() == 0
         for a, b in zip(want, got):
             assert a is None or a.tobytes() == b.tobytes()
+
+
+def test_c_flight_has_the_bits_of_python(monkeypatch):
+    """Set FULLSEYE_KERNELS_LIB to the built fullseye_kernels_capi library."""
+    import ctypes
+    import os
+    path = os.environ.get("FULLSEYE_KERNELS_LIB")
+    if not path:
+        pytest.skip("FULLSEYE_KERNELS_LIB is not set")
+    call = ctypes.CDLL(path).fsk_ball_flight
+    call.restype = ctypes.c_int32
+    real, long, ptr = ctypes.c_double, ctypes.c_int64, lambda x: None if x is None else x.ctypes.data_as(ctypes.c_void_p)
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "python")
+    n = 40
+    for bp, p, v, w, dt in _flights(48):
+        if "cl_scale" in bp:
+            continue
+        sphere = bp["cd"] == "sphere"
+        with np.errstate(all="ignore"):
+            try:
+                want = ballistics.flight_ode(p, v, w, bp, n * dt, dt)
+            except ArithmeticError:
+                continue
+        if not np.isfinite(want["p"]).all():
+            continue
+        ball = np.array([bp["radius"], bp["mass"], bp["area"], bp["rho"], bp["g"], -1.0 if sphere else bp["cd"],
+                         -1.0 if bp["cl"] is None else bp["cl"], 0, 0, 0])
+        state, P, V, W = np.r_[p, v, w].astype(float), *(np.full((n + 1, 3), np.nan) for _ in range(3))
+        start = state.copy()
+        assert call(ptr(ball), real(bp["spin_decay"]), real(dt), long(-1), ptr(state), ptr(P), ptr(V), ptr(W)) == -2
+        assert call(ptr(ball), real(bp["spin_decay"]), real(dt), long(n), ptr(state), ptr(P), None, ptr(W)) == -1
+        assert np.array_equal(state, start) and np.isnan(P).all()
+        assert call(ptr(ball), real(bp["spin_decay"]), real(dt), long(n), ptr(state), ptr(P), ptr(V), ptr(W)) == 0
+        _equal({"p": P, "v": V, "omega": W}, {k: want[k] for k in ("p", "v", "omega")}, sphere)
+        assert np.array_equal(state, np.r_[P[-1], V[-1], W[-1]])
+        ball[1] = 0.0
+        moving = bp["rho"] > 0
+        assert call(ptr(ball), real(0), real(dt), long(n), ptr(start), None, None, None) == (-4 if moving else 0)
