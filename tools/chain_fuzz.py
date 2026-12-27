@@ -8318,6 +8318,35 @@ def _b_soft_grip(pool, rng):
     return _soft_block(2), {"squeeze_mm": 0.5, "friction": 0.5, "steps": 2}
 
 
+def _b_plate():
+    # 部品の応力(2026-12-27): 40 x 20 x 2 mm の板を右へ引く。
+    return {"outline_mm": [(0, 0), (40, 0), (40, 20), (0, 20)], "thickness_mm": 2.0}
+
+
+def _b_cad_read_step(pool, rng):
+    import tempfile
+
+    from spikes.cad_stress.step_write import plate_step
+    p = os.path.join(tempfile.mkdtemp(prefix="cadstep_"), "plate.step")
+    plate_step(p)
+    return (p,), {}
+
+
+def _b_cad_solve(pool, rng):
+    return (_b_plate(),), {"young_mpa": 70000.0, "poisson": 0.33, "loads": [{"where": {"low_mm": (40, None, None)}, "force_n": (4000, 0, 0)}],
+                           "supports": [{"where": {"high_mm": (0, None, None)}, "move_mm": (0, 0, None)}]}
+
+
+def _b_cad_compare(pool, rng):
+    from scipy import ndimage
+    a = ndimage.gaussian_filter(rng.random((200, 240)), 1.8)
+    a = (a - a.min()) / np.ptp(a)
+    b = a + 0.01 * rng.standard_normal(a.shape)
+    x, y = np.meshgrid(np.linspace(-1, 25, 10), np.linspace(-1, 21, 8))
+    calc = {"nodes_mm": np.column_stack([x.ravel(), y.ravel()]), "displacement_mm": np.zeros((x.size, 2))}
+    return (a, b, calc), {"mm_per_px": 0.1, "origin_px": (0, 0), "noise_pairs": 4}
+
+
 def _b_cable():
     # 電線(2026-12-27): 太さ 2 mm、10 g/m を片端でつかむ。
     import softrod
@@ -9176,6 +9205,7 @@ OP_ARG_BUILDERS = {
     "convex_hull_gap": _b_hull_gap,
     "soft_solid_mesh": _b_soft_solid, "soft_box_mesh": _b_soft_box, "soft_material": _b_soft_material,
     "soft_equilibrium": _b_soft_equilibrium, "soft_grip": _b_soft_grip,
+    "cad_read_step": _b_cad_read_step, "cad_solve_stress": _b_cad_solve, "cad_compare_photo": _b_cad_compare,
     "cable_properties": _b_cable_properties, "cable_shape": _b_cable_shape, "cable_stiffness_from_shape": _b_cable_stiffness,
     "road_surface_heightmap": _b_road_surface,
     "heightmap_depth_camera": _b_heightmap_camera,
@@ -10173,6 +10203,8 @@ NONFINITE_BY_CONTRACT = {"camera_convention_find",      # error_px = inf: 点が
                          "cloud_features", "cloud_groups", "gs_features", "gs_to_cloud",        # 無い値は NaN(近くに点が無い、向きが決まらない。docstring どおり)
                          "contour_features", "line_features",     # 無い値は NaN(開いた輪郭の面積、長さ 0 の線分の向き。docstring どおり)
                          "esdf", "register_spin", "register_fpfh",
+                         "dic_displacement",    # 測れない点は u・v とも NaN で valid が偽(docstring どおり)
+                         "cad_compare_photo",   # 比べられない画素は NaN(usable が偽、docstring どおり)
                          "sdf_union", "sdf_intersect", "sdf_subtract",
                          "sdf_smooth_union", "sdf_offset", "mat_cond",
                          "warp_by_plane", "triangulate",

@@ -26,6 +26,8 @@ derived from any product).
 """
 from __future__ import annotations
 
+from functools import partial
+
 import numpy as np
 from geompred import angle_wrap
 from lazy_scipy import ndimage
@@ -50,8 +52,23 @@ def _pyr_down(a: np.ndarray) -> np.ndarray:
     return ndimage.gaussian_filter(a, 1.0, mode="nearest")[::2, ::2]
 
 
+def _region_mask(region, shape, name="region"):
+    mask = np.asarray(region)
+    if mask.shape != shape or mask.dtype.kind not in "bifu" or not np.all((mask == 0) | (mask == 1)):
+        raise ValueError(f"{name} must be a binary mask with shape {shape}")
+    return mask.astype(bool, copy=False)
+
+
+def _masked_down(image, mask):
+    # マスク外を除いた正規化畳み込み / Normalized convolution excludes the background.
+    weight = _pyr_down(mask.astype(float))
+    coarse_mask = mask[::2, ::2]
+    return np.divide(_pyr_down(image), weight, out=np.zeros_like(weight), where=coarse_mask)
+
+
 def optical_flow_lk(prev, nxt, window: int = 15, levels: int = 3,
-                    iters: int = 4, reg: float = 1e-3):
+                    iters: int = 4, reg: float = 1e-3, *, region=None,
+                    next_region=None, min_fraction: float = 0.25):
     """Dense pyramidal Lucas-Kanade flow.
 
     Parameters
@@ -66,6 +83,20 @@ def optical_flow_lk(prev, nxt, window: int = 15, levels: int = 3,
 
     Returns ``(u, v)`` float arrays of shape (H, W): ``u`` = horizontal motion,
     ``v`` = vertical motion, in pixels of the full-resolution frame.
+
+    ``region`` is the binary part mask in ``prev``; ``next_region`` is its
+    counterpart in ``nxt`` and defaults to the same mask for a stationary
+    silhouette. Supply both when the silhouette moves. The pyramid averages
+    only part pixels. The fit uses reference gradients and warped bilinear
+    samples with complete in-part support. The result is NaN outside the part,
+    where the centre cannot be sampled, or where fewer than ``min_fraction``
+    of the nominal window or insufficient two-axis texture support the fit.
+    Invalid masks or masked-path parameters raise ValueError. The usual
+    brightness-constancy and local-motion assumptions still apply.
+
+    領域を渡すと背景をピラミッド・補間・窓の計算から除く。外部、照合できない
+    中心、標本または二方向の模様が不足した点は NaN。輪郭が移動する場合は
+    両画像のマスクを渡す。領域を省くと従来の計算を使う。
     """
     P = np.asarray(prev, np.float64)
     N = np.asarray(nxt, np.float64)
@@ -73,66 +104,113 @@ def optical_flow_lk(prev, nxt, window: int = 15, levels: int = 3,
         raise ValueError("prev/nxt must be equal-shape 2-D arrays")
     if min(P.shape) < 2:
         raise ValueError("prev/nxt must be at least 2x2 (need a spatial gradient)")
-    k = max(3, int(window))
-
     pyrP = [P]
     pyrN = [N]
+    masked = region is not None
+    if not masked and next_region is not None:
+        raise ValueError("next_region requires a reference region")
+    if masked:
+        if (not np.isfinite(min_fraction) or not 0 < min_fraction <= 1
+                or not np.isfinite(reg) or reg < 0):
+            raise ValueError("min_fraction must be in (0, 1] and reg must be finite and non-negative")
+        if not np.isfinite(window) or not 3 <= window <= min(P.shape) or window % 2 != 1:
+            raise ValueError("masked flow window must be odd, at least 3, and fit the image")
+        if any(not np.isfinite(x) or x < 1 or x % 1 != 0 for x in (levels, iters)):
+            raise ValueError("masked flow levels and iters must be positive integers")
+        rp = _region_mask(region, P.shape)
+        rn = rp if next_region is None else _region_mask(next_region, N.shape, "next_region")
+        if not (np.isfinite(P[rp]).all() and np.isfinite(N[rn]).all()):
+            raise ValueError("images must be finite inside their part masks")
+        pyrRP, pyrRN = [rp], [rn]
+        pyrP[0], pyrN[0] = np.where(rp, P, 0.0), np.where(rn, N, 0.0)
+    k = max(3, int(window))
     for _ in range(max(1, int(levels)) - 1):
         if min(pyrP[-1].shape) < 16:          # stop before the window outgrows the level
             break
-        pyrP.append(_pyr_down(pyrP[-1]))
-        pyrN.append(_pyr_down(pyrN[-1]))
+        if masked:
+            if min(pyrP[-1].shape) // 2 < k:
+                break
+            pyrP.append(_masked_down(pyrP[-1], pyrRP[-1]))
+            pyrN.append(_masked_down(pyrN[-1], pyrRN[-1]))
+            pyrRP.append(pyrRP[-1][::2, ::2])
+            pyrRN.append(pyrRN[-1][::2, ::2])
+        else:
+            pyrP.append(_pyr_down(pyrP[-1]))
+            pyrN.append(_pyr_down(pyrN[-1]))
 
     u = np.zeros_like(pyrP[-1])
     v = np.zeros_like(pyrP[-1])
+    good = np.zeros_like(u, dtype=bool) if masked else None
     for lvl in range(len(pyrP) - 1, -1, -1):
         p = pyrP[lvl]
         n = pyrN[lvl]
         H, W = p.shape
-        if u.shape != p.shape:                # prolong the flow into this finer level
-            # _pyr_down decimates by 2, so a coarse pixel of displacement is 2 fine
-            # pixels: rescale the field to the finer grid and double its magnitude.
-            u = ndimage.zoom(u, (H / u.shape[0], W / u.shape[1]), order=1) * 2.0
-            v = ndimage.zoom(v, (H / v.shape[0], W / v.shape[1]), order=1) * 2.0
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float64)
+        if u.shape != p.shape:
+            if masked:
+                coarse = yy * 0.5, xx * 0.5
+                weight = _remap(good.astype(float), coarse[1], coarse[0])
+                u = _masked_prolong(u, good, coarse, weight)
+                v = _masked_prolong(v, good, coarse, weight)
+            else:
+                # _pyr_down decimates by 2, so a coarse pixel of displacement is 2 fine
+                # pixels: rescale the field to the finer grid and double its magnitude.
+                u = ndimage.zoom(u, (H / u.shape[0], W / u.shape[1]), order=1) * 2.0
+                v = ndimage.zoom(v, (H / v.shape[0], W / v.shape[1]), order=1) * 2.0
         Iy, Ix = np.gradient(p)               # template (prev) gradients — constant per level
-        Ixx0 = _box(Ix * Ix, k)
-        Iyy0 = _box(Iy * Iy, k)
-        Ixy = _box(Ix * Iy, k)
-        # Tikhonov term as a fraction of the level's mean gradient energy, so the
-        # solve is invariant to a common intensity scale of the two frames (a
-        # constant `reg` would over-damp low-contrast pairs — the [0,1] range).
-        lam = reg * float(Ixx0.mean() + Iyy0.mean()) + 1e-20
-        Ixx = Ixx0 + lam
-        Iyy = Iyy0 + lam
-        det = Ixx * Iyy - Ixy * Ixy
-        inv_xx = Iyy / det
-        inv_xy = Ixy / det
-        inv_yy = Ixx / det
+        products = Ix * Ix, Iy * Iy, Ix * Iy
+        if masked:
+            rp, rn = pyrRP[lvl], pyrRN[lvl].astype(float)
+            grad_ok = ndimage.binary_erosion(rp)
+            box = partial(ndimage.uniform_filter, size=k, mode="constant")
+        else:
+            box = partial(_box, k=k)
+            inv_xx, inv_xy, inv_yy = _lk_inverse(*(box(a) for a in products), reg)
         prev_res = np.inf
         u_prev, v_prev = u, v
-        for _ in range(max(1, int(iters))):
+        good_prev = np.zeros_like(p, dtype=bool) if masked else None
+        steps = max(1, int(iters))
+        for step in range(steps + masked):
             mapx = xx + u
             mapy = yy + v
             warped = _remap(n, mapx, mapy)   # align nxt onto prev with current flow
             It = warped - p
+            inb = (mapx >= 0) & (mapx <= W - 1) & (mapy >= 0) & (mapy <= H - 1)
+            if masked:
+                # 差分と補間に背景を含めない / Require both stencils to stay on the part.
+                centre = inb & (_remap(rn, mapx, mapy) >= 1.0 - 1e-12)
+                use = grad_ok & centre
+                It = np.where(use, It, 0.0)
+                res = float(np.sum(It * It) / max(1, np.count_nonzero(use)))
+            else:
+                res = float(np.mean(It * It))
             # monotonic-residual guard: the fixed-template iteration is not
             # globally contractive, so stop (and undo the last step) once the
             # aggregate residual stops falling instead of letting it diverge.
-            res = float(np.mean(It * It))
             if res >= prev_res:
                 u, v = u_prev, v_prev
+                good = good_prev
                 break
             prev_res = res
             u_prev, v_prev = u, v
-            Ixt = _box(Ix * It, k)
-            Iyt = _box(Iy * It, k)
+            if masked:
+                Ixx, Iyy, Ixy = (box(np.where(use, a, 0.0)) for a in products)
+                trace = Ixx + Iyy
+                det = Ixx * Iyy - Ixy * Ixy
+                good = rp & centre & (box(use.astype(float)) >= min_fraction - 1e-12)
+                good &= (trace > 0) & (det > 1e-6 * trace**2)
+                good_prev = good
+                if step == steps:
+                    break
+                inv_xx, inv_xy, inv_yy = _lk_inverse(Ixx, Iyy, Ixy, reg, good)
+                inb = good
+            Ixt = box(Ix * It)
+            Iyt = box(Iy * It)
             # solve [[Ixx,Ixy],[Ixy,Iyy]] [du,dv]^T = [-Ixt,-Iyt]
             du = -inv_xx * Ixt + inv_xy * Iyt
             dv = inv_xy * Ixt - inv_yy * Iyt
             # freeze pixels whose sample already left the frame: there the warp is
             # edge-clamped so dIt/dflow = 0 and the solve would push them out forever.
-            inb = (mapx >= 0) & (mapx <= W - 1) & (mapy >= 0) & (mapy <= H - 1)
             du = np.where(inb, du, 0.0)
             dv = np.where(inb, dv, 0.0)
             # clamp the per-step magnitude so a single high-gradient pixel cannot
@@ -141,7 +219,24 @@ def optical_flow_lk(prev, nxt, window: int = 15, levels: int = 3,
             np.clip(dv, -1.0, 1.0, out=dv)
             u = u + du
             v = v + dv
+    if masked:
+        return np.where(good, u, np.nan), np.where(good, v, np.nan)
     return u, v
+
+
+def _masked_prolong(flow, good, coarse, weight):
+    values = _remap(np.where(good, flow, 0.0), coarse[1], coarse[0])
+    return np.divide(2 * values, weight, out=np.zeros_like(weight), where=weight > 0)
+
+
+def _lk_inverse(ixx, iyy, ixy, reg, good=None):
+    # 平均勾配強度に比例する正則化 / Scale the regularizer with gradient energy.
+    lam = reg * float(ixx.mean() + iyy.mean()) + 1e-20
+    ixx, iyy = ixx + lam, iyy + lam
+    det = ixx * iyy - ixy * ixy
+    if good is not None:
+        det = np.where(good, det, 1.0)
+    return iyy / det, ixy / det, ixx / det
 
 
 _HS_AVG = np.array([[1 / 12, 1 / 6, 1 / 12],

@@ -141,10 +141,14 @@ import math
 from typing import Any, Optional
 
 import numpy as np
+from flow import _masked_down
+from imgio import ensure_gray
 from lazy_scipy import ndimage
+from photoelastic import principal_stress
 
 __all__ = [
-    "strain_from_displacement", "correlation_quality", "speckle_quality",
+    "dic_displacement", "strain_from_displacement", "correlation_quality", "speckle_quality",
+    "stress_from_strain", "stress_uncertainty",
     "STRAIN_METHODS",
 ]
 
@@ -174,7 +178,7 @@ def _odd_positive(value: Any, op: str, name: str, minimum: int = 3) -> int:
     """奇数の窓であることを確かめる。偶数は中心が半画素ずれるので拒否する。"""
     try:
         v = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(f"{op}: {name} must be an odd integer, got {value!r}")
     if v != value:
         raise ValueError(f"{op}: {name} must be an integer, got {value!r}")
@@ -204,6 +208,350 @@ def _as_component(a: Any, op: str, name: str) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 # 変位場 → ひずみ場                                                            #
 # --------------------------------------------------------------------------- #
+def _dic_mask(mask, shape, name):
+    if mask is None:
+        return np.ones(shape, dtype=bool)
+    a = np.asarray(mask)
+    if a.shape != shape or a.dtype.kind not in "bifu" or not np.all(
+            (a == 0) | (a == 1) | (a == 255)):
+        raise ValueError(f"{name} must be a binary mask (0/1 or 0/255) with shape {shape}")
+    return a != 0
+
+
+def _distance_to_edge(region):
+    """画像外も除外標本として数える / Count samples beyond the image as excluded."""
+    return ndimage.distance_transform_edt(np.pad(region, 1))[1:-1, 1:-1]
+
+
+def _window_support(region, window):
+    # 窓半径の円が入る所から窓内にある点 / Centres within reach of an inscribed window disk.
+    core = _distance_to_edge(region) > window // 2
+    return region & ndimage.maximum_filter(core, size=window, mode="constant")
+
+
+def _dic_sample(image, target, x, y, order=1):
+    coords = (y, x)
+    inside = ndimage.map_coordinates(target, coords, order=1, mode="constant") >= 1 - 1e-12
+    values = ndimage.map_coordinates(image, coords, order=order, mode="nearest", prefilter=False)
+    return values, inside
+
+
+def _dic_rigid_seed(ref, cur, part, target, match_light):
+    # 縮小像では剛体の三自由度のみを推定 / Reduced images estimate only the three rigid DOFs.
+    pyramid = [(ref, cur, part, target)]
+    while max(ref.shape) > 64 and min(ref.shape) >= 16:
+        rp, rn = part[::2, ::2], target[::2, ::2]
+        if np.count_nonzero(ndimage.binary_erosion(rp)) < 16 or rn.sum() < 16:
+            break
+        ref, cur = _masked_down(ref, part), _masked_down(cur, target)
+        pyramid.append((ref, cur, rp, rn))
+        part, target = rp, rn
+
+    angle, tx, ty = 0.0, 0.0, 0.0
+    height, width = pyramid[0][0].shape
+    for level in range(len(pyramid) - 1, -1, -1):
+        # 細かい段でも同じ回転中心を使う / Keep the same physical rotation centre at each level.
+        if level == 0 and len(pyramid) > 1:
+            break
+        p, n, rp, rn = pyramid[level]
+        step = 2**level
+        cy, cx = (height - 1) / (2 * step), (width - 1) / (2 * step)
+        iy, ix = np.gradient(p)
+        py, px = np.nonzero(ndimage.binary_erosion(rp))
+        x, y = px - cx, py - cy
+        radius = max(p.shape) / 2
+        design = np.column_stack((ix[py, px], iy[py, px],
+                                  (iy[py, px] * x - ix[py, px] * y) / radius))
+        rn = rn.astype(float)
+        for _ in range(12):
+            c, s = np.cos(angle), np.sin(angle)
+            aligned, inside = _dic_sample(n, rn, c * x - s * y + cx + tx / step,
+                                         s * x + c * y + cy + ty / step)
+            if np.count_nonzero(inside) < 16:
+                break
+            original, warped = p[py, px][inside], aligned[inside]
+            if match_light:
+                contrast = warped.std()
+                if contrast > math.sqrt(_VAR_EPS):
+                    warped = original.mean() + (warped - warped.mean()) * (original.std() / contrast)
+            shift, _, rank, _ = np.linalg.lstsq(design[inside], original - warped, rcond=None)
+            if rank < 3:
+                break
+            shift /= max(1.0, np.linalg.norm(shift))
+            tx += step * (c * shift[0] - s * shift[1])
+            ty += step * (s * shift[0] + c * shift[1])
+            angle += shift[2] / radius
+            if np.linalg.norm(shift) * step < 0.01:
+                break
+    return angle, tx, ty
+
+
+def _dic_match_light(ref, aligned, use, sigma):
+    """重なり部分で局所平均と濃淡を合わせる / Match local mean and contrast on overlap."""
+    weight = ndimage.gaussian_filter(use.astype(float), sigma, mode="constant")
+
+    def average(values):
+        return (ndimage.gaussian_filter(np.where(use, values, 0.0), sigma, mode="constant")
+                / np.maximum(weight, 1e-12))
+
+    mean_ref, mean_cur = average(ref), average(aligned)
+    var_ref = average(ref * ref) - mean_ref**2
+    var_cur = average(aligned * aligned) - mean_cur**2
+    gain = np.sqrt(np.maximum(var_ref, 0.0) / np.maximum(var_cur, _VAR_EPS))
+    scale = np.sqrt(np.maximum(var_ref, _VAR_EPS))
+    return mean_ref + gain * (aligned - mean_cur), var_cur, (ref - mean_ref) / scale
+
+
+def _dic_light_mismatch(tone, error, use, box, fraction, sigma, variance, measured):
+    """残差の空間むらと階調の曲がりを調べる / Check spatial and nonlinear residuals."""
+    # 二次項を定数・一次項から分離 / Isolate the quadratic from offset and gain.
+    def mean(value):
+        return box(np.where(use, value, 0.0)) / fraction
+
+    tone2 = tone**2
+    mt, mt2, me = mean(tone), mean(tone2), mean(error)
+    var = mt2 - mt**2
+    cov = mean(tone * tone2) - mt * mt2
+    slope = cov / np.maximum(var, _VAR_EPS)
+    quadratic = np.maximum(mean(tone2**2) - mt2**2 - slope * cov, _VAR_EPS)
+    nonlinear = (mean(tone2 * error) - mt2 * me
+                 - slope * (mean(tone * error) - mt * me)) / np.sqrt(quadratic)
+    # 局所的な反射や影は近傍の残差を同じ向きにずらす。
+    # A localized reflection or shadow shifts neighboring residuals in the same direction.
+    smooth = ndimage.gaussian_filter(error, sigma / 2, mode="constant")
+    smooth_weight = ndimage.gaussian_filter(use.astype(float), sigma / 2, mode="constant")
+    spatial = np.sqrt(np.maximum(mean((smooth / np.maximum(smooth_weight, 1e-12))**2), 0.0))
+    contrast = np.sqrt(np.maximum(variance, _VAR_EPS))
+    curvature = nonlinear / contrast
+    # 部品全体に同じ階調の曲がりが残る場合は部分的な通過を許さない。
+    # A shared tone curve invalidates the part even where individual windows have weak evidence.
+    if measured.any() and abs(np.median(curvature[measured])) > 0.02:
+        return measured
+    return measured & ((np.abs(curvature) > 0.025) | (spatial > 0.08 * contrast))
+
+
+def _dic_refine(ref, cur, part, target, window, max_passes, motion_tolerance_px, residual_limit,
+                clipping):
+    support = _window_support(part, window)
+    thin = np.any(part & ~support)
+    if not support.any() or not _window_support(target, window).any():
+        return None
+
+    ref, cur = np.where(part, ref, 0.0), np.where(target, cur, 0.0)
+    match_light = clipping is not None
+    angle, tx, ty = _dic_rigid_seed(ref, cur, part, target, match_light)
+    y, x = np.mgrid[:ref.shape[0], :ref.shape[1]].astype(float)
+    cx, cy = (ref.shape[1] - 1) / 2, (ref.shape[0] - 1) / 2
+    c, s = np.cos(angle), np.sin(angle)
+    u = (c - 1) * (x - cx) - s * (y - cy) + tx
+    v = s * (x - cx) + (c - 1) * (y - cy) + ty
+
+    # 背景の輝度は使わず補間用に最近傍の材料を延長 / Extend only part intensities for the spline.
+    if not target.all():
+        nearest = ndimage.distance_transform_edt(~target, return_distances=False, return_indices=True)
+        cur = cur[tuple(nearest)]
+    spline = ndimage.spline_filter(cur, order=5, mode="nearest")
+    target = target.astype(float)
+    grad_ok = ndimage.binary_erosion(part)
+    iy, ix = np.gradient(ref)
+    products = ix * ix, iy * iy, ix * iy
+    sigma = window / 3
+    track_clipping = match_light and any(flags.any() for flags in clipping)
+    if track_clipping:
+        ref_clip, cur_clip = clipping
+        cur_clip = cur_clip.astype(float)
+
+    def box(a):
+        return ndimage.uniform_filter(a, size=window, mode="constant")
+
+    for iteration in range(max_passes):
+        # 毎回元画像を全解像度で写す / Re-sample the original full-size image on each pass.
+        aligned, inside = _dic_sample(spline, target, x + u, y + v, order=5)
+        use = grad_ok & inside
+        fraction = box(use.astype(float))
+        safe_fraction = np.maximum(fraction, 1e-12)
+        if match_light:
+            aligned, target_variance, tone = _dic_match_light(ref, aligned, use, sigma)
+        error = np.where(use, aligned - ref, 0.0)
+        rms = np.sqrt(np.maximum(box(error * error), 0.0) / safe_fraction)
+        mean = box(np.where(use, ref, 0.0)) / safe_fraction
+        variance = box(np.where(use, ref * ref, 0.0)) / safe_fraction - mean * mean
+        a, b, cross = (box(np.where(use, q, 0.0)) for q in products)
+        det = a * b - cross**2
+        measured = support & inside & (fraction >= 0.25 - 1e-12)
+        measured &= (det > 1e-6 * (a + b)**2) & (variance > _VAR_EPS)
+        denom = np.where(measured, det, np.nan)
+        bx, by = box(ix * error), box(iy * error)
+        dx = (cross * by - b * bx) / denom
+        dy = (cross * bx - a * by) / denom
+        remaining = np.hypot(dx, dy)
+        match = measured & (rms <= residual_limit * np.sqrt(np.maximum(variance, 0.0)))
+        if match_light:
+            # 白飛びや黒つぶれの差分は明るさの変換で戻せない。
+            # A change in clipped area cannot be undone by matching exposure.
+            light_failed = measured & (~match | (target_variance <= _VAR_EPS))
+            if track_clipping:
+                warped_clip = ndimage.map_coordinates(cur_clip, (y + v, x + u),
+                                                       order=1, mode="constant", prefilter=False)
+                clipped_change = box(np.where(use, warped_clip - ref_clip, 0.0)) / safe_fraction
+                light_failed |= measured & (np.abs(clipped_change) > 0.05)
+            match &= ~light_failed
+        valid = match & (remaining <= motion_tolerance_px)
+        du, dv = c * dx - s * dy, s * dx + c * dy
+        if (iteration == max_passes - 1 or not match.any()
+                or (iteration >= 2 and np.array_equal(valid, match))):
+            break
+
+        # 滑らかな予測だけで再写像し、最後の局所補正は出力に残す。
+        # Use smooth increments for warping and keep the last local correction in the output.
+        weight = ndimage.gaussian_filter(match.astype(float), sigma, mode="constant")
+        weight = np.maximum(weight, 1e-6)
+        step_limit = np.maximum(1.0, remaining)
+        u += ndimage.gaussian_filter(np.where(match, du / step_limit, 0.0), sigma, mode="constant") / weight
+        v += ndimage.gaussian_filter(np.where(match, dv / step_limit, 0.0), sigma, mode="constant") / weight
+
+    if match_light:
+        light_failed |= _dic_light_mismatch(tone, error, use, box, safe_fraction, sigma,
+                                            variance, measured)
+        valid &= ~light_failed
+    return (np.where(valid, u + du, np.nan), np.where(valid, v + dv, np.nan),
+            np.where(measured, remaining, np.nan), np.where(measured, rms, np.nan), valid
+            ), thin, light_failed if match_light else None
+
+
+def _dic_clipped(image):
+    """撮影値の端点を検出 / Detect encoded exposure endpoints before interpolation."""
+    high = np.iinfo(image.dtype).max if image.dtype.kind in "iu" else 1.0
+    clipped = (image == 0) | (image == high)
+    return clipped.any(axis=-1) if image.ndim == 3 else clipped
+
+
+def dic_displacement(prev, nxt, window=21, *, region=None, next_region=None,
+                     max_passes=8, motion_tolerance_px=0.08, residual_limit=0.35):
+    """写真対からひずみ用の変位を求める。剛体を合わせ、全解像度で局所変位を反復する。
+
+    Estimate reference-to-target displacement for strain from equal-shape
+    grayscale images on a common intensity scale. Use odd pixel windows and
+    matching binary masks (0/1 or 0/255). Supply both masks if the outline moves.
+    Four-connected parts are paired by mutually nearest mask centroids and
+    processed independently. Use separate calls with paired masks if parts
+    can swap positions. Reject unsupported areas too narrow to contain a
+    nearby window-diameter disk.
+
+    Returns image-shaped fields u (columns), v (rows), valid, remaining_px
+    (last correction magnitude) and residual (local RMS brightness difference
+    after the smooth warp), plus English notes. Displacement includes rigid
+    motion and uniform expansion. Use Green–Lagrange strain to account for
+    finite rigid rotation. Unobservable, unmatched or unconverged displacements
+    are NaN. Diagnostics are NaN where they cannot be evaluated. A window
+    needs two-axis texture, a correction within motion_tolerance_px after at
+    most max_passes, and an RMS at most residual_limit times local reference
+    contrast (intensity standard deviation).
+
+    With a reference region, local brightness and contrast matching is on by
+    default, RGB is converted to luminance, and residual is measured after light
+    matching. The boolean lighting_failed field marks windows whose brightness
+    pattern does not match after that, including changed clipping. Blur, noise,
+    a large movement or a different part set it too. Such windows return NaN
+    displacement. A note gives the share when it exceeds 1 % of the part. Without a region the original grayscale path and
+    raw brightness residual apply.
+
+    Invalid shapes, masks or controls raise ValueError. Assumes small, smooth
+    in-plane deformation and stable focus. Repeated patterns can
+    match the wrong speckle; residual checks do not resolve camera magnification,
+    out-of-plane motion or thermal expansion.
+
+    変位は列・行の順で画素単位。4 連結領域ごとに剛体を合わせ、滑らかな
+    変位で元の像を戻して再計測する。回転と一様な伸びを含むので Green ひずみ
+    を使う。移動する輪郭には両方のマスクを渡す。細すぎる帯、模様不足、未収束
+    の点は NaN。領域指定時は RGB を輝度に変換し、窓ごとに平均輝度と濃淡を
+    合わせる。補正後の輝度残差は元画像と同じ単位。その後も明暗が合わない窓は
+    lighting_failed に印を付ける(ぼけ・雑音・大きな動き・別の部品でも付く)。
+    部品の 1 % を超えたら割合を notes に書く。領域省略時は従来どおり無補正。
+    焦点を固定し、カメラ倍率や面外運動は別に調べる。
+    """
+    p, n = (np.asarray(a) for a in (prev, nxt))
+    rgb = region is not None and p.ndim == 3 and p.shape[-1] == 3
+    if (p.shape != n.shape or (p.ndim != 2 and not rgb) or min(p.shape[:2]) < 4
+            or p.dtype.kind not in "fiu" or n.dtype.kind not in "fiu"):
+        formats = "grayscale" if region is None else "grayscale or RGB"
+        raise ValueError(f"prev and nxt must be equal-shape real {formats} images, at least 4x4")
+    clipping = None if region is None else (_dic_clipped(p), _dic_clipped(n))
+    p, n = ensure_gray(p), ensure_gray(n)
+    window = _odd_positive(_material_scalar(window, "window"), "dic_displacement", "window")
+    if window > min(p.shape):
+        raise ValueError("window must fit the image")
+    max_passes = _material_scalar(max_passes, "max_passes")
+    motion_tolerance_px = _material_scalar(motion_tolerance_px, "motion_tolerance_px")
+    residual_limit = _material_scalar(residual_limit, "residual_limit")
+    if (max_passes < 1 or max_passes % 1 != 0 or motion_tolerance_px <= 0
+            or not 0 < residual_limit < 1):
+        raise ValueError("invalid refinement controls: use positive passes and motion tolerance, "
+                         "and a residual limit in (0, 1)")
+    if region is None and next_region is not None:
+        raise ValueError("next_region requires a reference region")
+    part = _dic_mask(region, p.shape, "region")
+    target = part if next_region is None else _dic_mask(next_region, p.shape, "next_region")
+    if not (np.isfinite(p[part]).all() and np.isfinite(n[target]).all()):
+        raise ValueError("images must be finite inside their part masks")
+    labels, count = ndimage.label(part)
+    same_mask = np.array_equal(part, target)
+    next_labels, next_count = (labels, count) if same_mask else ndimage.label(target)
+    keys = ("u", "v", "remaining_px", "residual", "valid")
+    out = {k: np.full(p.shape, np.nan) for k in keys[:-1]}
+    out["valid"] = np.zeros(p.shape, dtype=bool)
+    if clipping is not None:
+        out["lighting_failed"] = np.zeros(p.shape, dtype=bool)
+    notes = []
+    if count and next_count:
+        first = ndimage.find_objects(labels)
+        second = first if same_mask else ndimage.find_objects(next_labels)
+        if not same_mask:
+            centres = np.asarray(ndimage.center_of_mass(part, labels, range(1, count + 1)))
+            next_centres = np.asarray(ndimage.center_of_mass(
+                target, next_labels, range(1, next_count + 1)))
+        for i, bounds in enumerate(first):
+            j = i
+            if not same_mask:
+                # 重心の相互最近傍だけを組にする / Use only unambiguous mutual nearest centroids.
+                distances = np.sum((next_centres - centres[i])**2, axis=1)
+                j = int(np.argmin(distances))
+                back = np.sum((centres - next_centres[j])**2, axis=1)
+                if (np.count_nonzero(distances == distances[j]) != 1
+                        or np.count_nonzero(back <= back[i]) != 1):
+                    notes.append(f"Part {i + 1}: no unique target part. Supply separately paired masks.")
+                    continue
+            roi = tuple(slice(min(a.start, b.start), max(a.stop, b.stop))
+                        for a, b in zip(bounds, second[j]))
+            rp, rn = labels[roi] == i + 1, next_labels[roi] == j + 1
+            clips = None if clipping is None else (clipping[0][roi] & rp, clipping[1][roi] & rn)
+            result = _dic_refine(p[roi], n[roi], rp, rn, window, int(max_passes),
+                                 motion_tolerance_px, residual_limit, clips)
+            if result is None:
+                notes.append(f"Part {i + 1}: too narrow for a {window} px displacement window.")
+                continue
+            fields, thin, light_failed = result
+            if thin:
+                notes.append(f"Part {i + 1}: some points are too narrow for a {window} px displacement window.")
+            for k, field in zip(keys, fields):
+                out[k][roi][rp] = field[rp]
+            if light_failed is not None:
+                out["lighting_failed"][roi][rp] = light_failed[rp]
+    else:
+        notes.append("No part available in one or both masks.")
+    # 正常な写真でも 0.1〜0.4 % には印が付く。1 % を超えた時だけ割合つきで知らせる。
+    # Sound photographs flag 0.1-0.4 % too; speak up only above 1 %, with the share.
+    failed = 0.0 if clipping is None else np.count_nonzero(out["lighting_failed"]) / max(part.sum(), 1)
+    if failed > 0.01:
+        notes.append(f"In {100 * failed:.1f} % of the part the two photographs could not be matched "
+                     "(lighting_failed). The reason is not known. Check for shadows, glare or clipping, "
+                     "a photograph out of focus, too large a movement, noise, or a different part.")
+    if np.any(part & ~out["valid"]):
+        notes.append("Invalid displacements are NaN. Check mask overlap, window support, texture, "
+                     "remaining motion and the brightness residual.")
+    return {**out, "notes": tuple(notes)}
+
+
 def _local_slope(f: np.ndarray, coord: np.ndarray, w: int) -> np.ndarray:
     """``w x w`` 窓の最小二乗で ``df/dcoord`` を出す(平面当てはめの傾き)。
 
@@ -219,8 +567,33 @@ def _local_slope(f: np.ndarray, coord: np.ndarray, w: int) -> np.ndarray:
     return np.where(var > 1e-9, (scf - sc * sf) / np.maximum(var, 1e-12), 0.0)
 
 
+def _masked_slopes(u, v, x, y, valid, window, fraction):
+    def box(a):
+        return ndimage.uniform_filter(a, window, mode="constant")
+
+    # 欠測を除いた、切片つきの二変量回帰 / Two-predictor regression with intercept.
+    cover = box(valid.astype(float))
+    inv = 1.0 / np.where(cover > 0, cover, 1.0)
+    x0, y0 = box(x * valid), box(y * valid)
+    xx = box(x * x * valid) - x0 * x0 * inv
+    xy = box(x * y * valid) - x0 * y0 * inv
+    yy = box(y * y * valid) - y0 * y0 * inv
+    det = xx * yy - xy * xy
+    good = valid & (cover >= max(fraction, 3 / window**2) - 1e-12)
+    good &= (xx > 0) & (yy > 0) & (det > 1e-12 * (xx + yy)**2)
+    divisor = np.where(good, det, np.nan)
+
+    def slopes(f):
+        mean = box(f) * inv
+        xf = box(x * f) - x0 * mean
+        yf = box(y * f) - y0 * mean
+        return (yy * xf - xy * yf) / divisor, (xx * yf - xy * xf) / divisor
+
+    return (*slopes(u), *slopes(v))
+
+
 def strain_from_displacement(u: Any, v: Any, window: int, method: str,
-                             spacing: float = 1.0,
+                             spacing: float = 1.0, *, region=None, min_fraction: float = 0.25,
                              ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """変位場からひずみ場を出す。``(exx, eyy, exy)`` を返す。
 
@@ -232,6 +605,16 @@ def strain_from_displacement(u: Any, v: Any, window: int, method: str,
       method   ``"infinitesimal"`` または ``"green"``。他は例外。
       spacing  節点の間隔 [px]。全画素の密な場なら 1.0(既定)。
                `piv_cross_correlate` の格子なら ``info["step"]``。
+      region   同形の二値マスク (0/1 または 0/255)。4 連結の領域ごとに平面を当てはめる。
+      min_fraction  領域指定時に必要な窓の有効標本率 (0, 1]。
+
+    With ``region`` (0/1 or 0/255), fit a plane using only finite displacement
+    pairs on the same four-connected part. Reject areas too narrow to contain
+    a nearby window-diameter disk.
+    Off-part or missing centres, windows with fewer than three non-collinear
+    samples or below ``min_fraction`` support, and ill-conditioned fits return
+    NaN. No reflected samples are used on this path. ``exy`` is tensor shear,
+    half the engineering shear. Without a region the original fit applies.
 
     ★ `pivops` から渡すとき —— **成分の順を間違えると静かに壊れる**
       ``flow2d`` は ``(dy, dx)`` の順。正しくは::
@@ -307,7 +690,7 @@ def strain_from_displacement(u: Any, v: Any, window: int, method: str,
       対称窓の最小二乗は 1 次のひずみ場なら厳密に返すが、曲がった場は鈍る。
       既定を置くと、選んだ覚えのないトレードオフの上で数字が出る。
 
-    ★ NaN の扱い —— 0 で埋めない
+    ★ 領域指定なしでの NaN の扱い —— 0 で埋めない
       ``u`` か ``v`` に NaN があると、その点を含む ``window x window`` の
       当てはめは定義できない。**NaN を含む窓の出力をすべて NaN** にする
       (``u``/``v`` 両方の欠測を合わせた 1 つのマスクを 3 成分に適用)。
@@ -345,7 +728,12 @@ def strain_from_displacement(u: Any, v: Any, window: int, method: str,
         raise ValueError(f"{op}: spacing must be a finite positive pitch, got {spacing!r}")
 
     valid = np.isfinite(au) & np.isfinite(av)
-    if not valid.any():
+    if region is not None:
+        if not np.isfinite(min_fraction) or not 0 < min_fraction <= 1:
+            raise ValueError(f"{op}: min_fraction must be in (0, 1]")
+        part = _dic_mask(region, au.shape, "region")
+        valid &= part
+    elif not valid.any():
         raise ValueError(f"{op}: u / v are entirely NaN or Inf; nothing to fit")
     uf = np.where(valid, au, 0.0)
     vf = np.where(valid, av, 0.0)
@@ -354,10 +742,26 @@ def strain_from_displacement(u: Any, v: Any, window: int, method: str,
     yy, xx = np.mgrid[0:ny, 0:nx].astype(np.float64)
     yy *= sp
     xx *= sp
-    ux = _local_slope(uf, xx, w)
-    uy = _local_slope(uf, yy, w)
-    vx = _local_slope(vf, xx, w)
-    vy = _local_slope(vf, yy, w)
+    if region is None:
+        ux = _local_slope(uf, xx, w)
+        uy = _local_slope(uf, yy, w)
+        vx = _local_slope(vf, xx, w)
+        vy = _local_slope(vf, yy, w)
+    else:
+        xx -= 0.5 * (nx - 1) * sp
+        yy -= 0.5 * (ny - 1) * sp
+        labels, _ = ndimage.label(part)
+        ux, uy, vx, vy = (np.full(au.shape, np.nan) for _ in range(4))
+        for i, roi in enumerate(ndimage.find_objects(labels), start=1):
+            on_part = labels[roi] == i
+            support = _window_support(on_part, w)
+            if not support.any():
+                continue
+            use = valid[roi] & support
+            slopes = _masked_slopes(np.where(use, uf[roi], 0.0), np.where(use, vf[roi], 0.0),
+                                    xx[roi], yy[roi], use, w, min_fraction)
+            for field, values in zip((ux, uy, vx, vy), slopes):
+                field[roi][on_part] = values[on_part]
 
     if method == "infinitesimal":
         exx, eyy, exy = ux, vy, 0.5 * (uy + vx)
@@ -366,7 +770,7 @@ def strain_from_displacement(u: Any, v: Any, window: int, method: str,
         eyy = vy + 0.5 * (uy * uy + vy * vy)
         exy = 0.5 * (uy + vx + ux * uy + vx * vy)
 
-    if not valid.all():
+    if region is None and not valid.all():
         # 窓の中に 1 点でも欠測があれば当てはめは定義できない。箱平均で数える。
         cover = ndimage.uniform_filter(valid.astype(np.float64), w)
         hole = cover < 1.0 - 1e-9
@@ -374,6 +778,213 @@ def strain_from_displacement(u: Any, v: Any, window: int, method: str,
         eyy = np.where(hole, np.nan, eyy)
         exy = np.where(hole, np.nan, exy)
     return exx, eyy, exy
+
+
+def _real_stress_field(value, name):
+    arr = np.asanyarray(value)
+    if not arr.size or arr.dtype.kind not in "fiu":
+        raise ValueError(f"{name} must be a non-empty real array with no infinities")
+    if np.ma.isMaskedArray(arr):
+        arr = arr.astype(np.float64, copy=False).filled(np.nan)
+    else:
+        arr = np.asarray(arr, dtype=np.float64)
+    if np.isinf(arr).any():
+        raise ValueError(f"{name} must be a non-empty real array with no infinities")
+    return arr
+
+
+def _material_scalar(value, name):
+    arr = _real_stress_field(value, name)
+    if arr.ndim or not np.isfinite(arr):
+        raise ValueError(f"{name} must be a finite real scalar")
+    return float(arr)
+
+
+def stress_from_strain(exx, eyy, exy, young_pa, poisson, mode, yield_stress_pa, *,
+                       delta_temperature_k=None, thermal_expansion_per_k=None,
+                       region=None, strain_window=None, displacement_window=None):
+    """等方線形弾性のひずみから応力変化 [Pa] と降伏超過マスクを返す。
+
+    Use dimensionless strains and a finite positive Young's modulus and yield
+    stress in Pa. ``exy`` is tensor shear (half of engineering gamma).
+    ``mode`` is required: "plane_stress" imposes sz=0 and "plane_strain"
+    imposes total ezz=0. Poisson's ratio must be in (-1, 0.5], with 0.5
+    allowed only in plane stress.
+    If supplied together, broadcastable ``delta_temperature_k`` and scalar
+    ``thermal_expansion_per_k`` remove isotropic thermal strain, including the
+    constrained out-of-plane component in plane strain.
+
+    Returns elastic trial ``sx``, ``sy``, ``sz``, ``txy``, in-plane ``s1`` >=
+    ``s2`` and 3-D ``von_mises`` and ``tresca`` (max minus min principal stress),
+    all in Pa. ``angle_deg`` points from +x towards +y in the input axes
+    (towards rows increasing for DIC). It is zero where ``isotropic`` marks an
+    undefined in-plane direction. ``yield_exceeded`` marks von Mises strictly
+    above the supplied yield stress and ``valid`` excludes those points and
+    NaNs. Use only valid values for elastic stress reporting. Yield screening
+    assumes a stress-free reference if the inputs are strain changes.
+
+    The scalar uniform_biaxial_mpa is the median of (sx + sy) / 2 over valid
+    points, expressed in MPa, or NaN if there are no valid points. The maps
+    retain that contribution. Notes explain that apparent uniform biaxial
+    stress can come from load, camera magnification or thermal expansion, and
+    flag a Young's modulus that might have been entered in MPa or GPa.
+    For 2-D maps, pass the same binary region and odd strain_window (in grid
+    nodes) used to fit the strain, and the displacement_window in the same
+    units. The returned near_edge mask flags material points within half the
+    larger window of an excluded sample (including outside the image). These estimates have less window support even in uniform
+    tension. Use nominal repeatability coverage only outside the marked band.
+
+    NaN and masked inputs propagate pointwise. Empty, infinite, complex or
+    non-broadcasting inputs and invalid material parameters raise ValueError. The small-elastic-
+    strain model estimates the surface stress change between photos. Plastic
+    deformation, pre-existing residual stress and depth profiles are outside
+    its scope.
+
+    ``exy`` はテンソルせん断（工学せん断の半分）。平面応力・平面ひずみの指定は必須。
+    温度を補正するなら温度差と線膨張係数の両方を渡す。降伏超過点の値は弾性試算値で、
+    測定値として使わない。写真対から分かるのは表面での応力変化で、既存の残留応力、
+    深さ方向の分布、塑性域の応力は得られない。
+    有効点の (sx + sy) / 2 の中央値を MPa で別に返す。倍率変化・熱膨張・等二軸
+    荷重は写真対だけでは区別できず、一様成分は応力分布にも残る。
+    ひずみの計算と同じ領域と窓、変位の窓を渡すと、画像端・穴・マスク境界から
+    大きい方の窓の半幅以内に near_edge の印を返す。一様な引張でも窓内の標本が減るため、
+    公称被覆率の半幅は印の外で使う。
+    """
+    if mode not in ("plane_stress", "plane_strain"):
+        raise ValueError("mode must be 'plane_stress' or 'plane_strain'")
+    e = _material_scalar(young_pa, "young_pa")
+    nu = _material_scalar(poisson, "poisson")
+    limit = _material_scalar(yield_stress_pa, "yield_stress_pa")
+    if e <= 0 or limit <= 0:
+        raise ValueError("young_pa and yield_stress_pa must be positive")
+    if not -1 < nu <= 0.5 or (nu == 0.5 and mode == "plane_strain"):
+        raise ValueError("poisson must be in (-1, 0.5), with 0.5 allowed only in plane stress")
+    if (delta_temperature_k is None) != (thermal_expansion_per_k is None):
+        raise ValueError("supply both delta_temperature_k and thermal_expansion_per_k")
+    fields = [_real_stress_field(a, name) for a, name in
+              ((exx, "exx"), (eyy, "eyy"), (exy, "exy"))]
+    dt, alpha = 0.0, 0.0
+    if delta_temperature_k is not None:
+        dt = _real_stress_field(delta_temperature_k, "delta_temperature_k")
+        alpha = _material_scalar(thermal_expansion_per_k, "thermal_expansion_per_k")
+    try:
+        exx, eyy, exy, dt = np.broadcast_arrays(*fields, dt)
+    except ValueError as exc:
+        raise ValueError("strain and temperature shapes must broadcast") from exc
+    if (region is None) != (strain_window is None):
+        raise ValueError("supply both region and strain_window for the edge mask")
+    if displacement_window is not None and region is None:
+        raise ValueError("displacement_window needs region and strain_window")
+    edge_map = {}
+    if region is not None:
+        window = _odd_positive(strain_window, "stress_from_strain", "strain_window")
+        if exx.ndim != 2 or window > min(exx.shape):
+            raise ValueError("strain_window must fit the 2-D stress map")
+        if displacement_window is not None:
+            window = max(window, _odd_positive(displacement_window, "stress_from_strain", "displacement_window"))
+        part = _dic_mask(region, exx.shape, "region")
+        edge_map["near_edge"] = part & (_distance_to_edge(part) <= window // 2)
+    known = np.isfinite(exx) & np.isfinite(eyy) & np.isfinite(exy) & np.isfinite(dt)
+
+    try:
+        with np.errstate(over="raise", invalid="ignore"):
+            g2 = e / (1 + nu)
+            thermal = alpha * dt
+            x, y = exx - thermal, eyy - thermal
+            txy = g2 * exy
+            if mode == "plane_stress":
+                c = e / (1 - nu**2)
+                sx, sy, sz = c * (x + nu * y), c * (y + nu * x), np.zeros_like(x)
+            else:
+                hydro = (g2 * nu / (1 - 2 * nu)) * (x + y - thermal)
+                sx, sy, sz = g2 * x + hydro, g2 * y + hydro, hydro - g2 * thermal
+            p = principal_stress(*(np.where(known, a, 0.0) for a in (sx, sy, txy)))
+            s1, s2 = p["s1"], p["s2"]
+            vm = np.hypot(np.hypot((s1 - s2) / np.sqrt(2), (s1 - sz) / np.sqrt(2)),
+                          (s2 - sz) / np.sqrt(2))
+            tresca = np.maximum(s1, sz) - np.minimum(s2, sz)
+    except FloatingPointError as exc:
+        raise ValueError("stress computation overflowed; check strain and material units") from exc
+    if not np.isfinite(vm[known]).all():
+        raise ValueError("stress computation overflowed; check strain and material units")
+    yielded = known & (vm > limit)
+    valid = known & ~yielded
+    uniform = float(np.median(sx[valid] / 2e6 + sy[valid] / 2e6)) if valid.any() else np.nan
+    notes = ["The uniform biaxial component is the median in-plane normal stress and remains "
+             "in the maps. Two photos alone cannot distinguish apparent dilation due to "
+             "magnification, thermal expansion and equal biaxial load."]
+    if e < 1e6:
+        notes.append("Young's modulus is below 1 MPa. Verify that young_pa was entered in Pa, "
+                     "rather than in MPa or GPa.")
+    if edge_map:
+        notes.append("Near-edge points have fewer samples in the strain window, even under uniform "
+                     "tension. Apply nominal uncertainty coverage only outside near_edge.")
+        if displacement_window is None:
+            notes.append("near_edge follows strain_window only. Pass displacement_window too; when it "
+                         "is the larger one, the marked band is too narrow without it.")
+    result = dict(sx=sx, sy=sy, sz=sz, txy=txy, s1=s1, s2=s2, angle_deg=p["angle_deg"],
+                  von_mises=vm, tresca=tresca)
+    return {**{name: np.where(known, val, np.nan) for name, val in result.items()},
+            "isotropic": known & p["isotropic"], "yield_exceeded": yielded,
+            "valid": valid, **edge_map, "uniform_biaxial_mpa": uniform, "notes": tuple(notes)}
+
+
+def stress_uncertainty(no_load_sx_pa, no_load_sy_pa, no_load_txy_pa, coverage=0.95, *, region=None):
+    """無荷重写真対から、応力成分ごとの誤差半幅 [MPa] を求める。
+
+    Capture at least two independent no-load exposures with the same optics,
+    illumination, texture, processing windows and representative rigid motion
+    as the loaded exposures. Run the same displacement, strain and stress
+    pipeline. Supply its signed sx, sy and txy maps in Pa, as matching H×W
+    arrays for one pair or N×H×W stacks for multiple pairs. Set invalid points
+    (including yield flags) to NaN. The optional binary region chooses the
+    calibration pixels in reference coordinates, preferably an interior area.
+
+    Returns half_width_mpa, a scalar per component, from the empirical quantile
+    of absolute apparent stress about the known no-load change of zero.
+    The rank is ceil(sample_count * coverage). Missing points count against
+    coverage, yielding NaN if there are too many. The result includes
+    valid_fraction per component, sample_count across pairs and pixels, and
+    explanatory notes. Empty inputs, shape mismatches or coverage outside
+    (0, 1) raise ValueError.
+
+    These are pooled repeatability estimates. Pixels share windows and their
+    errors are correlated. A width can under-cover near edges or sharp strain
+    gradients, and cannot account for a change in magnification, temperature
+    or lighting between calibration and measurement.
+
+    無荷重のまま本測定と同様に部品を動かして撮影し、同じ処理で sx・sy・txy
+    [Pa] を求める。欠測・降伏超過を NaN とし、真値ゼロからの絶対誤差を
+    領域・写真対で集め、成分ごとに半幅 [MPa] を返す。縁や急なひずみ勾配では
+    被覆が下がり得る。倍率・温度・照明が変わる影響はこの半幅に含まれない。
+    """
+    names = ("sx", "sy", "txy")
+    stacks = tuple(_real_stress_field(a, k) for a, k in
+                   zip((no_load_sx_pa, no_load_sy_pa, no_load_txy_pa), names))
+    shape = stacks[0].shape
+    if len(shape) not in (2, 3) or any(s.shape != shape for s in stacks):
+        raise ValueError("no-load stress components must have the same HxW or NxHxW shape")
+    mask = _dic_mask(region, shape[-2:], "region")
+    if not mask.any():
+        raise ValueError("calibration region must contain at least one pixel")
+    rate = _material_scalar(coverage, "coverage")
+    if not 0 < rate < 1:
+        raise ValueError("coverage must be in (0, 1)")
+    count = int(mask.sum()) * (shape[0] if len(shape) == 3 else 1)
+    rank = math.ceil(count * rate) - 1
+    widths, available = {}, {}
+    notes = ["Widths describe no-load repeatability. Coverage can drop near edges and steep gradients."]
+    for name, stack in zip(names, stacks):
+        errors = np.abs(stack[..., mask].ravel()) / 1e6
+        finite = np.isfinite(errors)
+        available[name] = float(finite.mean())
+        errors[~finite] = np.inf
+        errors.partition(rank)
+        widths[name] = float(errors[rank]) if np.isfinite(errors[rank]) else np.nan
+        if not np.isfinite(widths[name]):
+            notes.append(f"{name}: too many invalid calibration samples for a finite width.")
+    return {"half_width_mpa": widths, "valid_fraction": available, "sample_count": count,
+            "notes": tuple(notes)}
 
 
 # --------------------------------------------------------------------------- #

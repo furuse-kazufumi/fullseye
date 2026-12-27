@@ -1135,6 +1135,7 @@ from lenstol import (  # noqa: E402,F401
     tolerance_sensitivity, tolerance_report, tolerance_table_zmx, tolerance_table_from_zmx,
 )
 import photoelastic  # noqa: E402  (photoelasticity: stress fields, stress-optic law, polariscope images)
+from dic import dic_displacement, strain_from_displacement, stress_from_strain, stress_uncertainty  # noqa: E402
 from photoelastic import (  # noqa: E402,F401
     brazilian_disc_stress, kirsch_plate_stress, principal_stress, retardation_from_birefringence,
     photoelastic_retardation, retardation_convert, cubic_photoelastic_birefringence,
@@ -1359,6 +1360,7 @@ __all__ = [
     "per_frame", "flicker_reduce", "optical_flow_sequence",
     "pose", "pose_descriptor", "skeleton_nodes", "principal_axis",
     "flow", "optical_flow_lk", "optical_flow_hs", "warp_by_flow",
+    "dic_displacement", "strain_from_displacement", "stress_from_strain", "stress_uncertainty",
     "flow_magnitude", "flow_angle", "track_points",
     "motion", "frame_motion_energy", "dominant_motion", "flow_from_model",
     "residual_motion", "motion_segments", "motion_energy_series", "detect_events",

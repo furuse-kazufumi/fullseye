@@ -333,6 +333,10 @@ EXAMPLES = [
      "name": "机から垂れる電線の形と、カメラの絵からの曲げの固さ(新規 cable_shape・cable_stiffness_from_shape)",
      "summary": "机の端から垂れた電線は端の手前で張り出しの √2 倍だけ浮く(式と一致)。片持ちの電線の絵から中心線を取り、曲げの固さを測り返す。"
                 "隠れた重りがある時と、鎖のように垂れて固さが形に出ない時は、値を出さずに理由を返す。実物の鋼の板の測定(7 段)とも比べる。"},
+    {"id": "cad_stress_photo", "task": "metrology", "data": "synthetic",
+     "name": "部品の形から計算した応力を、写真 2 枚の測定と比べる(新規 cad_solve_stress・cad_compare_photo)",
+     "summary": "穴のあるアルミの板を引いた時の応力を形から計算し、同じ写真の測定に通して比べる。固定が正しい計算は雑音の線を超えず、"
+                "左の端を半分だけ固定した計算は見つかる。荷重の測定値が無ければ、応力の大きさは確かめられないと返る。写真は合成。"},
     {"id": "mesh_smooth", "task": "mesh_process", "data": "synthetic",
      "name": "三角形メッシュの平滑化(Laplacian/Taubin・非収縮)",
      "summary": "ノイズメッシュを接続グラフ上で平滑化。RMS 0.627→Laplacian 0.306/Taubin 0.215。Taubin は平均半径ズレ0.025で Laplacian 0.298 の約1/12=非収縮。marching cubes/スキャン後処理向け。"},
