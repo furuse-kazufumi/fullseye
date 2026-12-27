@@ -42,10 +42,11 @@ def test_the_same_joint_angles_give_the_same_tip_after_writing_and_reading(which
         arm = _arms()[which]
         w = M.arm_urdf_write(arm)
         back = AK.arm_from_urdf(w["urdf"], tip_link="tip")
-    q = np.random.default_rng(3).uniform(-1, 1, (300, arm["n"])) * np.minimum(np.abs(AK._check_arm(arm)["limits"]).min(axis=1), 3)
+    whole, again = AK._check_arm(arm), AK._check_arm(back)      # None (no limit) is infinity there
+    q = np.random.default_rng(3).uniform(-1, 1, (300, arm["n"])) * np.minimum(np.abs(whole["limits"]).min(axis=1), 3)
     assert np.allclose(AK.arm_fk(arm, q)["tip"], AK.arm_fk(back, q)["tip"], rtol=0, atol=1e-12)
-    assert np.array_equal(back["prismatic"], arm["prismatic"]) and back["limits"] == pytest.approx(arm["limits"], rel=1e-15)
-    assert back["speed"] == pytest.approx(arm["speed"]) and back["joint_names"] == w["joint_names"] and back["suspect"] == ()
+    assert np.array_equal(back["prismatic"], arm["prismatic"]) and again["limits"] == pytest.approx(whole["limits"], rel=1e-15)
+    assert again["speed"] == pytest.approx(whole["speed"]) and back["joint_names"] == w["joint_names"] and back["suspect"] == ()
     flange = AK.arm_from_urdf(w["urdf"], tip_link=arm.get("tip_link", "flange")) if which == "ur5e" else None
     if flange:
         assert np.allclose(AK.arm_fk(flange, q)["tip"], AK.arm_fk(arm, q)["link_poses"][:, -1], rtol=0, atol=1e-12)
