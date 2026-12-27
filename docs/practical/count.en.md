@@ -29,7 +29,7 @@ fullseye count photo.jpg --frame 40,30,300,250
 
 `--frame` is left, top, width, height: an object is good when at least half of its area lies in the frame. Without a rule, an object whose area is far from the others is bad.
 
-If the photo shows parts of one kind only, give a rectangle around one of them. Parts with a waist are then kept whole, and objects that differ in size from the one shown (several together, for example) are named. For inspecting parts of one kind, always give it.
+If the photo shows parts of one kind only, give a rectangle around one of them. Parts with a waist are then kept whole, and objects that differ in size from the one shown (several together, for example) are named. It is not reliable yet for parts with light and dark faces or on a scratched or stained table (section 5).
 
 ```
 fullseye count photo.jpg --one 120,80,60,40
@@ -91,7 +91,9 @@ On black cloth 72 objects stayed joined to another, there were 21 pieces too man
 
 Photos of mixed shapes always get the `mixed` warning: 82 of the black cloth photos, of which 38 had the right count. We looked for a signal that tells right photos from wrong ones and found none that is good enough. For such photos, count by eye in `answer.png`.
 
-`--one` was checked on 54 drawn pictures of 20 equal parts with a waist. With the parts apart, the error of the count is 0 % (67 to 100 % without it). Parts joined by a contact as thick as the waist are not cut, but always named by `unlike`. It has not been checked on real photos yet.
+`--one` was checked on 54 drawn pictures of 20 equal parts with a waist. With the parts apart, the error of the count is 0 % (67 to 100 % without it). Parts joined by a contact as thick as the waist are not cut, but always named by `unlike`.
+
+On real photos it helps far less. Of 27 photos with two or more equal industrial parts (ITODD), 7 had the right count without `--one` and 8 with it. Every wrong photo had some warning, but in 5 of them `unlike` was missing. The main mistakes are cutting parts at the light and dark of their surface, and counting scratches and paint on the table.
 
 Do not use it on oblique views, patterned backgrounds or objects lying on prints.
 
