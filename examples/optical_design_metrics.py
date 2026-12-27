@@ -12,7 +12,7 @@
     絞った単レンズを 8 度の視野で見ると非点収差で 2 本が割れる。
 (4) ``through_focus_mtf``: 像面を動かしたときの MTF(Hopkins の閉形式と照合)。
 (5) ``with_aiming`` / ``ray_aiming`` / ``set_vignetting``: 実光線の照準とケラレ係数。三枚玉の軸上では近軸の入射瞳へ打つと瞳の縁
-    217 本中 48 本が絞りで失われるが、絞りの点へ狙えば 0 本になる。ケラレ係数 VCY=0.3 は瞳の高さを 0.7 倍にし、
+    217 本中 48 本が近軸の半径の絞りで失われるが(読んだレンズは実際の高さで切るので 0 本)、絞りの点へ狙えば 0 本になる。ケラレ係数 VCY=0.3 は瞳の高さを 0.7 倍にし、
     ``set_vignetting`` は開口から係数を求める。
 (6) ``lens_file_drawing``: ``.zmx`` のファイルから断面図まで 1 回で。ファイルの全部の視野を 1 色ずつ描き、図の op が描く
     物と同じ図になる。書き出しは ``format="svg"`` / ``"dxf"`` か ``path``。
@@ -107,7 +107,10 @@ def main():
               % (fld, old["n_lost"], old["n_rays"], 1e3 * so["rms_radius"], new["n_lost"], 1e3 * sn["rms_radius"],
                  new["max_residual"]))
         assert new["n_lost"] == 0 and new["max_residual"] < 1e-11
-    assert RT.ray_aiming(triplet, field=0.0, aim="paraxial")["n_lost"] == 48
+    # 読んだレンズの絞りは、実際の周辺光線の高さで切る(``clip_scale``)。近軸の半径で切ると、同じ照準で外側の 48 本を失う
+    assert RT.ray_aiming(triplet, field=0.0, aim="paraxial")["n_lost"] == 0
+    tight = dict(triplet, surfaces=[{k: v for k, v in s.items() if k != "clip_scale"} for s in triplet["surfaces"]])
+    assert RT.ray_aiming(tight, field=0.0, aim="paraxial")["n_lost"] == 48
     cut = RT.ray_aiming(aimed, field=14.0, vignetting={"vcy": 0.3})
     ext = cut["stop_y"][1] - cut["stop_y"][0]
     print("ケラレ係数 VCY=0.3: 絞り上の瞳の高さは %.6f 倍(1 − VCY = 0.7)" % (ext / 2.0))
@@ -128,7 +131,8 @@ def main():
     colours = {e["layer"] for e in drawn["drawing"]["entities"] if e["layer"].startswith("RAY_F")}
     print("lens_file_drawing: %s, 視野 %d 本を %d 色、SVG %d 文字、注記 %d 行"
           % (drawn["drawing_op"], len(drawn["fields"]), len(colours), len(drawn["text"]), len(drawn["notes"])))
-    assert len(colours) == len(drawn["fields"]) == 3 and drawn["notes"] == []
+    assert len(colours) == len(drawn["fields"]) == 3
+    assert len(drawn["notes"]) == 1 and "the stop cuts at the real height" in drawn["notes"][0]      # 絞りの切り方の知らせだけ
     print("PASS")
 
 
