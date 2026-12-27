@@ -253,6 +253,24 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   - New arguments: `subgroup=5` (five consecutive measurements), `subgroup=labels` (one label per measurement) or `subgroup=1` (moving range of neighbours) gives the Cpk from the spread inside the subgroups; `within="rbar"` (mean range / d2) or `"pooled"`.
   - Checked against published numbers: the piston rings of the R package qcc, the pilot diameters of Steiner, Abraham and MacKay (Cpk 1.71, Ppk 1.32), and the example of the NIST handbook.
 
+### Defaults that changed since 1.3.6
+
+| call | 1.3.6 | now |
+|---|---|---|
+| `physarum_search.solve_physarum(mu=2)` on open floor of 61 x 61 cells, 100 steps | tubes wrong by up to 0.39 (0.0088 at 41 x 41, 3.2e-8 at 21 x 21), with nothing to tell | agrees with the dense solver |
+| `physarum_search.solve_physarum`, tubes with a conductivity that is negative or not finite, or none between source and sink | an answer without meaning | `RuntimeError` with the reason |
+| `physarum_search.solve_physarum_batch` with too few `cg_iters` | nothing to tell | a warning with the missing flow |
+
+### The slime mould solver no longer returns an unfinished solution
+
+`solve_physarum` found the pressures of every step with conjugate gradients, stopped after 1000 iterations and did not
+look whether that was enough. For `mu > 1` it was not: on open floor of 61 x 61 cells 69 of 100 steps were unfinished.
+It now factorises the sparse matrix of the part that is joined to the source, checks that the flow balances, and says
+so when it does not. The operators `physarum_route` and `graph_physarum_path` use `mu = 1`, where every step had
+converged: their tubes change by less than 2e-11. `solve_transport` (`graph_physarum_transport`,
+`physarum_transport_image`) had the same gap and has the same check; its steps had converged too, and the tubes change
+by less than 1e-8.
+
 ## Unreleased (1.3.6)
 
 ### Defaults that changed since 1.3.5

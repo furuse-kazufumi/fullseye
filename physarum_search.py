@@ -106,13 +106,16 @@ def solve_physarum(graph: Graph, source: int, sink: int, *,
 
     ``device`` の選択:
 
-    - ``"numpy"``(既定) —— 疎ラプラシアン + 共役勾配 + warm start。実測で
-      dense の 14-34 倍(``docs/GPU_OPTIMIZATION_PATTERNS.md``)。
+    - ``"numpy"``(既定) —— 疎ラプラシアンの直接解(LU)。源とつながる部分だけを解く。
+      解の残差を毎回確かめ、大きければ ``RuntimeError``。
     - ``"numpy_dense"`` —— dense な O(n^3) 参照実装。疎版の答え合わせ用。
     - ``"cpu"`` / ``"cuda"`` —— torch(GPU へ載せる前提の同一式。今は CPU ビルドのみ)。
 
-    **式はどれも同一。** ユニーク最短路では疎版と dense 版は完全一致し、等長最短路が
-    多数ある縮退では違うタイ(等価な最短路)を選ぶ。
+    **式はどれも同一。** 疎版と dense 版は丸めの範囲で一致する。
+
+    2026-12-27 まで ``"numpy"`` は共役勾配(CG)で、1000 回で打ち切られても黙って次へ進んだ。
+    ``mu > 1`` では細る管と太る管の差が開いて CG が収束せず、管の太さが違う答えになった
+    (開いた 61x61、``mu=2``、100 段で最大 0.39)。
     """
     E = len(graph.edges)
     if E == 0:
@@ -196,70 +199,91 @@ def _solve_numpy_dense(graph, source, sink, *, I0, mu, dt, max_iters, tol, D_ini
     return PhysarumResult(D, Q, it + 1, converged, history)
 
 
-def _solve_numpy_sparse(graph, source, sink, *, I0, mu, dt, max_iters, tol, D_init):
-    """疎ラプラシアン + 共役勾配 + warm start。
+def _solve_checked(A, b, scale, name, step):
+    """``A x = b``(疎・対称・正定値)を LU で解き、残差を確かめる。
 
-    GPU 調査と実測の一致した結論(``docs/GPU_OPTIMIZATION_PATTERNS.md``):
-    律速は毎反復の dense 解 O(n^3) で、per-iter の 97% を占めていた。3 つ直す:
-
-    1. **疎化** —— ラプラシアンは 4 近傍で 1 行 5 要素。dense n×n を組むのをやめ、
-       疎パターンを **1 回だけ** 作って毎反復 data だけ差し替える
-    2. **反復法(CG)** —— 縮約ラプラシアンは SPD なので共役勾配が使える。
-       直接解の O(n^3) を、疎行列ベクトル積 × 反復回数に落とす
-    3. **warm start** —— D は 1 反復で少ししか動かない(実測: 収束まで ~100 反復で
-       max|dD| が単調減少)。前反復の圧力 p を CG の初期値にすると反復が数回で済む
-       (Taming Preconditioner Drift 2602.19271 と同じ発想。ここは前解の使い回し)
+    LU が駄目なら(管の太さの桁が開いて特異に見える時)CG を試し、それでも流量の収支が ``scale`` の
+    1e-6 を超えて合わなければ ``RuntimeError``。打ち切られた答えを黙って返さない。
     """
-    from scipy.sparse import csr_matrix
-    from scipy.sparse.linalg import cg
+    from scipy.sparse.linalg import cg, splu
+
+    def miss(x):
+        return float(np.max(np.abs(A @ x - b))) if np.isfinite(x).all() else np.inf
+    try:
+        x = splu(A, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True}).solve(b)
+        left = miss(x)
+    except RuntimeError:
+        left = np.inf
+    if not left <= 1e-6 * scale:
+        x, _ = cg(A, b, rtol=1e-10, atol=0.0, maxiter=max(1000, 10 * len(b)))
+        left = miss(x)
+    if not left <= 1e-6 * scale:
+        raise RuntimeError("%s: the pressures of step %d cannot be solved: the flow misses balance by %g of %g"
+                           % (name, step, left, scale))
+    return x
+
+
+def _solve_numpy_sparse(graph, source, sink, *, I0, mu, dt, max_iters, tol, D_init):
+    """疎ラプラシアンを毎段、直接(LU)で解く。
+
+    * 縮約ラプラシアンは 4 近傍で 1 行 5 要素なので、LU の埋まりも小さい。CG は ``mu > 1`` で管の太さの
+      桁が開くと数百〜千回以上かかり(前の段の解から始めても減らない)、収束しないこともあった。
+    * 源とつながらない床は流れが無く、行列を特異にする。源のある成分だけを解き、他の圧力は 0 にする。
+      段が進んで太さが最も太い管の 1e-250 倍以下になった管(桁あふれの手前)も、切れた管として扱う。
+    """
+    from scipy.sparse import csc_matrix, csr_matrix
+    from scipy.sparse.csgraph import connected_components
 
     ii, jj, L, n = graph.edges[:, 0], graph.edges[:, 1], graph.length, graph.n
     E = len(graph.edges)
     D = np.ones(E) if D_init is None else np.asarray(D_init, float).copy()
+    b = np.zeros(n)
+    b[source] += I0
+    b[sink] -= I0
 
-    # ゲージ: p_sink = 0。sink 以外を並べ替える index を 1 回だけ作る。
-    keep = np.array([k for k in range(n) if k != sink])
-    remap = -np.ones(n, dtype=int); remap[keep] = np.arange(n - 1)
-    b = np.zeros(n); b[source] = I0; b[sink] = -I0
-    br = b[keep]
+    def wiring(open_):
+        """解く節点と、行列の (行, 列) の番号。p_sink = 0 なので sink は除く。"""
+        a, c = ii[open_], jj[open_]
+        _, label = connected_components(csr_matrix((np.ones(len(a)), (a, c)), shape=(n, n)), directed=False)
+        if label[source] != label[sink]:
+            raise RuntimeError("solve_physarum: no tube of positive conductivity joins source and sink; "
+                               "check D_init, or use a smaller mu * dt or fewer steps")
+        keep = np.flatnonzero(label == label[source])
+        keep = keep[keep != sink]
+        remap = np.full(n, -1)
+        remap[keep] = np.arange(len(keep))
+        ri, rj = remap[ii], remap[jj]
+        both, left, right = (open_ & (ri >= 0) & (rj >= 0)), (open_ & (ri >= 0)), (open_ & (rj >= 0))
+        rows = np.concatenate([ri[both], rj[both], ri[left], rj[right]])
+        cols = np.concatenate([rj[both], ri[both], ri[left], rj[right]])
+        return keep, rows, cols, both, left, right
 
-    # **疎パターンは固定**。各辺は縮約系で (ri,rj) の off-diag 2 つと
-    # (ri,ri)/(rj,rj) の diag に効く。sink に触れる辺は該当行/列が消える。
-    ri, rj = remap[ii], remap[jj]
-    rows, cols, tag = [], [], []      # tag: この (row,col) にどの辺が符号どちらで効くか
-    for e in range(E):
-        a, c = ri[e], rj[e]
-        if a >= 0 and c >= 0:
-            rows += [a, c, a, c]; cols += [c, a, a, c]; tag.append(("both", e))
-        elif a >= 0:                  # c は sink(消える列)。a の diag だけ
-            rows += [a]; cols += [a]; tag.append(("a", e))
-        elif c >= 0:
-            rows += [c]; cols += [c]; tag.append(("c", e))
-        else:
-            tag.append(("none", e))
-    rows = np.asarray(rows); cols = np.asarray(cols)
-
-    history = []; converged = False; Q = np.zeros(E)
-    p = np.zeros(n)                   # warm start 用に前反復の圧力を持ち越す
-    x0 = np.zeros(n - 1)
+    history = []
+    converged = False
+    Q = np.zeros(E)
+    open_ = None
     for it in range(max_iters):
         g = D / L
-        data = []
-        for kind, e in tag:
-            ge = g[e]
-            if kind == "both":
-                data += [-ge, -ge, ge, ge]
-            elif kind in ("a", "c"):
-                data += [ge]
-        A = csr_matrix((np.asarray(data), (rows, cols)), shape=(n - 1, n - 1))
-        pr, info = cg(A, br, x0=x0, rtol=1e-10, atol=0.0, maxiter=1000)
-        x0 = pr                       # 次反復の初期値(warm start)
-        p = np.zeros(n); p[keep] = pr
+        if not np.isfinite(g).all() or (g < 0).any():
+            raise RuntimeError("solve_physarum: a conductivity is negative or not finite; use a smaller dt or check D_init")
+        now = g > 1e-250 * g.max()
+        if open_ is None or not np.array_equal(now, open_):
+            open_ = now
+            keep, rows, cols, both, left, right = wiring(open_)
+        p = np.zeros(n)
+        if len(keep):
+            data = np.concatenate([-g[both], -g[both], g[left], g[right]])
+            A = csc_matrix((data, (rows, cols)), shape=(len(keep), len(keep)))
+            pr = _solve_checked(A, b[keep], abs(I0), "solve_physarum", it + 1)
+            p[keep] = pr
         Q = g * (p[ii] - p[jj])
         newD = D + dt * (np.abs(Q) ** mu - D)
-        d = float(np.max(np.abs(newD - D))); history.append(d); D = newD
+        d = float(np.max(np.abs(newD - D)))
+        history.append(d)
+        D = newD
         if d < tol:
-            converged = True; break
+            converged = True
+            break
     return PhysarumResult(D, Q, it + 1, converged, history)
 
 
@@ -327,7 +351,7 @@ def bfs_shortest_len(graph: Graph, source: int, sink: int) -> int:
 #   - **バッチ軸**(P9): 多数のグラフ/パラメータを 1 本の (B, ...) テンソルに畳んで
 #     1 カーネルで回す。1 個ずつ GPU に投げると起動と転送で CPU より遅い(P7 の罠)。
 #   - **warm start**(P20): 時間反復で D は少ししか動かないので、前ステップの圧力を
-#     CG の初期値にする。反復が数回で済む。
+#     CG の初期値にする。``mu > 1`` では反復は減らない(管の太さの桁が開く)。
 #   - **host 同期を出さない**(P7): 収束判定を毎反復 float() で CPU に降ろさない。
 #     固定反復数で回し、結果(最終 D)だけ最後に 1 回返す。
 def _laplacian_matvec(x, g, src, dst, free_mask):
@@ -440,7 +464,18 @@ def solve_physarum_batch(graph: Graph, sources, sinks, *, I0=1.0, mu=1.0,
                         tol=cg_tol, check_every=cg_check_every)
         Q = g * (x.index_select(1, src) - x.index_select(1, dst))
         D = D + dt * (torch.abs(Q) ** mu - D)
+    if time_steps > 0:
+        _warn_unbalanced((b - _laplacian_matvec(x, g, src, dst, free_mask)).abs().max(), I0, cg_iters)
     return D.cpu().numpy()
+
+
+def _warn_unbalanced(miss, I0, cg_iters, stacklevel=3):
+    """バッチ版は反復の数が決まっている。最後の段の流量の収支が合っていなければ知らせる。"""
+    if not float(miss) <= 1e-3 * abs(I0):
+        import warnings
+        warnings.warn("solve_physarum_batch: %d CG iterations are too few: in the last step the flow misses balance "
+                      "by %g of %g. Raise cg_iters, or use solve_physarum" % (cg_iters, float(miss), abs(I0)),
+                      RuntimeWarning, stacklevel=stacklevel)
 
 
 def _solve_batch_cudagraph(graph: Graph, sources, sinks, *, I0, mu, dt,
@@ -500,14 +535,14 @@ def _solve_batch_cudagraph(graph: Graph, sources, sinks, *, I0, mu, dt,
             rs = rs_new
         Q = g * (x.index_select(1, src) - x.index_select(1, dst))
         D_new = D + dt * (torch.abs(Q) ** mu - D)
-        return D_new, x
+        return D_new, x, (b - matvec(x, g)).abs().max()
 
     # --- warmup(副ストリーム。捕獲前に allocator/カーネルを温める)---
     s = torch.cuda.Stream()
     s.wait_stream(torch.cuda.current_stream())
     with torch.cuda.stream(s):
         for _ in range(3):
-            Dn, xn = one_step(D_buf, x_buf)
+            Dn, xn, _ = one_step(D_buf, x_buf)
             D_buf.copy_(Dn)
             x_buf.copy_(xn)
     torch.cuda.current_stream().wait_stream(s)
@@ -515,17 +550,21 @@ def _solve_batch_cudagraph(graph: Graph, sources, sinks, *, I0, mu, dt,
     # --- 捕獲(初期状態へ戻してから)---
     D_buf.copy_(D_init_t)
     x_buf.zero_()
+    miss_buf = torch.zeros((), device=dev, dtype=ftype)
     gr = torch.cuda.CUDAGraph()
     with torch.cuda.graph(gr):
-        Dn, xn = one_step(D_buf, x_buf)
+        Dn, xn, missed = one_step(D_buf, x_buf)
         D_buf.copy_(Dn)
         x_buf.copy_(xn)
+        miss_buf.copy_(missed)
 
     # --- replay(初期状態から time_steps 回)---
     D_buf.copy_(D_init_t)
     x_buf.zero_()
     for _ in range(time_steps):
         gr.replay()
+    if time_steps > 0:
+        _warn_unbalanced(miss_buf, I0, cg_iters, stacklevel=4)
     return D_buf.cpu().numpy()
 
 
@@ -809,8 +848,8 @@ def solve_transport(graph: Graph, b, *, dt: float = 0.1, max_iters: int = 5000, 
     """供給ベクトル ``b`` で粘菌方程式を回す(``solve_physarum`` の多源・多吸込への一般化)。
 
     ゲージは連結成分ごとに 1 節点(b が最小の節点)の圧力を 0 に固定する(供給の無い成分も
-    特異にならない)。``n <= dense_max_n`` は dense 解、それより大きいグラフは疎ラプラシアン +
-    共役勾配(warm start)。停止は ``max|dD| < tol``(D の収束)、または双対の隙間
+    特異にならない)。``n <= dense_max_n`` は dense 解、それより大きいグラフは疎ラプラシアンの
+    直接解(残差を毎回確かめる)。停止は ``max|dD| < tol``(D の収束)、または双対の隙間
     ``cost − bᵀp' <= gap_tol × cost``(Kantorovich–Rubinstein の下界が費用に追いついた = 費用が
     最適から相対 gap_tol 以内という証明書。最適解が一意でないと D は収束しないが圧力は収束する
     ので、この方で止まる)。Σ b = 0 と成分ごとの釣り合いは呼び出し側で確かめる。
@@ -828,14 +867,12 @@ def solve_transport(graph: Graph, b, *, dt: float = 0.1, max_iters: int = 5000, 
     ri, rj = remap[ii], remap[jj]
     dense = n <= int(dense_max_n)
     if not dense:
-        from scipy.sparse import csr_matrix
-        from scipy.sparse.linalg import cg
+        from scipy.sparse import csc_matrix
         both = (ri >= 0) & (rj >= 0)
         onlyi = (ri >= 0) & (rj < 0)
         onlyj = (ri < 0) & (rj >= 0)
         rows = np.concatenate([ri[both], rj[both], ri[both], rj[both], ri[onlyi], rj[onlyj]])
         cols = np.concatenate([rj[both], ri[both], ri[both], rj[both], ri[onlyi], rj[onlyj]])
-        x0 = np.zeros(len(keep))
     history, cost_history, dual_history = [], [], []
     converged = gap_converged = False
     check_every = 10                                  # 双対の下界は Dijkstra 1 回ぶん高いので 10 反復ごと
@@ -854,9 +891,8 @@ def solve_transport(graph: Graph, b, *, dt: float = 0.1, max_iters: int = 5000, 
         else:
             gb = g[both]
             data = np.concatenate([-gb, -gb, gb, gb, g[onlyi], g[onlyj]])
-            A = csr_matrix((data, (rows, cols)), shape=(len(keep), len(keep)))
-            pr, _info = cg(A, br, x0=x0, rtol=1e-10, atol=0.0, maxiter=1000)
-            x0 = pr
+            A = csc_matrix((data, (rows, cols)), shape=(len(keep), len(keep)))
+            pr = _solve_checked(A, br, float(np.abs(b).max()), "solve_transport", it + 1)
         p = np.zeros(n)
         p[keep] = pr
         Q = g * (p[ii] - p[jj])
