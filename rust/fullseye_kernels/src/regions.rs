@@ -34,7 +34,7 @@ pub struct Shape {
     pub holes: i64,
     /// Parts of the region, joined by edges or corners.
     pub parts: i64,
-    /// Pixels whose centre lies in the convex hull of the pixel centres; the area for a single point or line.
+    /// Pixels whose centre lies in the convex hull of the pixel centres; for a point or a line those between its two ends.
     pub hull_pixels: i64,
     /// Mean row and column.
     pub centre: [f64; 2],
@@ -264,7 +264,12 @@ fn measure(
 
     let line = rows.len() == 1 || (s.low.len() == 2 && s.low == s.high);
     let hull_pixels = if line {
-        area
+        // The pixels on the line between its two ends, also where the region has gaps.
+        let (mut a, mut b) = (bottom - 1 - top, right - 1 - left);
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        a + 1
     } else {
         along(&s.high, false) - along(&s.low, true) + bottom - top
     };
