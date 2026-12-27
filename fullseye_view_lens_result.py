@@ -17,7 +17,7 @@ class Result:
 
     ``rays``: a ``Rays`` with the index (wave * fields + field) * each + k; the first ``fan`` of each block are the rays in the drawing.
     ``dev_y`` (wave, field, k) and ``dev_x``: tangential and sagittal aberration; ``spot_x``, ``spot_y``: the spots; all relative to the chief ray of the main
-    wavelength, in mm, or in arcmin when the light leaves for infinity (``goal`` is inf). ``rms``: per field, about the centre of the spot.
+    wavelength (in both directions), in mm, or in arcmin when the light leaves for infinity (``goal`` is inf). ``rms``: per field, about the centre of the spot.
     ``semi``: free radius of every surface; ``reasons``: {(reason, surface): count}; ``trouble``: why there are no rays.
     """
 
@@ -66,10 +66,13 @@ def compute(system, fields, waves, primary, rays=21, rings=5, side="object", war
     r.z, r.signs, r.end = np.array(places), signs, sign
     ap = surf[system["stop"]]["ap"]
     size = r.size = max(float(np.ptp(r.z)), 4.0 * ap, 1e-6)
-    r.angular = bool(system.get("afocal")) or not math.isfinite(image) or abs(image) > 1e4 * size
+    distant = math.isfinite(image) and abs(image) > 1e4 * size
+    # A given distance is what it is. A focus that is found so far behind a small lens is light that leaves parallel.
+    r.angular = bool(system.get("afocal")) or not math.isfinite(image) or distant and r.auto_image and abs(image) > 1e4
+    r.distant = distant and not r.angular                        # counts as it is, but the drawing ends before it
     r.image_mm = INF if r.angular else image
     r.virtual = not r.angular and image < 0.0
-    r.shown_mm = image if not r.angular and image >= 0.0 else 0.6 * size
+    r.shown_mm = image if not r.angular and not r.distant and image >= 0.0 else 0.6 * size
     r.image_z = float(r.z[-1] + sign * (r.shown_mm if r.angular else image))
     r.end_z = float(r.z[-1] + sign * r.shown_mm)
     r.far = math.isinf(system["object_mm"])
@@ -99,7 +102,7 @@ def _trace_all(r, spot, ap, warm):
     pupil = np.concatenate([np.array([np.zeros(n), r.q]), np.array([r.qx, np.zeros(m)]), spot], axis=1)
     each = pupil.shape[1]
     wave = np.repeat(np.arange(waves_n), fields_n * each)
-    path = tracing.Path(system, r.waves, r.shown_mm)
+    path = tracing.Path(system if r.shown_mm == r.image_mm else {**system, "image_R": INF}, r.waves, r.shown_mm)
     first = float(sag(system["surfaces"][0], ap))
     r.lead = lead = max(0.15 * r.size, 1.5 * abs(first) if math.isfinite(first) else 0.0, 1.0)
     if r.side == "image":
@@ -140,7 +143,15 @@ def _from_image(path, r, lead):
         raise ValueError("the chief ray of a field does not get through the lens: light from the image side has no starting point")
     if r.angular or r.virtual:                                   # light returns under the angle under which it leaves
         return -np.degrees(np.arctan2(chief.M, chief.N))
-    return chief.y[-1]
+    return chief.y[-2] + tracing._to_plane(path, chief, r.goal, curved=False) * chief.M       # where they really cross that plane
+
+
+def _goal_distance(r, got):
+    """From the last surface along each ray to where it counts: the image, or the object for light from the image side."""
+    if "goal_mm" not in r.__dict__:
+        curved = r.side == "object" and not math.isinf(r.system.get("image_R", INF))
+        r.goal_mm = tracing._to_plane(tracing.Path(r.system, r.waves, r.goal) if curved else r.path, got, r.goal)
+    return r.goal_mm
 
 
 def _judge(r, got, each):
@@ -151,7 +162,7 @@ def _judge(r, got, each):
         if math.isinf(r.goal):
             ix, iy = (np.degrees(np.arctan2(v, got.N)) * 60.0 for v in (got.L, got.M))
         elif abs(path.image_z - (path.z[-1] + path.end * r.goal)) > 1e-12:       # the rays are drawn to another plane than the one that counts
-            t = (path.z[-1] + path.end * r.goal - got.z[-2]) / got.N
+            t = _goal_distance(r, got)
             ix, iy = got.x[-2] + t * got.L, got.y[-2] + t * got.M
         else:
             ix, iy = got.x[-1], got.y[-1]
@@ -160,12 +171,16 @@ def _judge(r, got, each):
     r.rays, r.each, r.fan = got, each, n
     r.why, r.at = got.why.reshape(shape)[:, :, :n], got.at.reshape(shape)[:, :, :n]
     r.chief_y = iy[r.primary, :, r.middle].copy()
-    reference = r.chief_y.copy()
-    for f in np.nonzero(np.isnan(reference))[0]:                 # the chief ray itself is lost: the middle of what arrives
-        some = iy[:, f][np.isfinite(iy[:, f])]
-        reference[f] = some.mean() if some.size else np.nan
-    r.dev_y, r.dev_x = iy[:, :, :n] - reference[None, :, None], ix[:, :, n:n + m]
-    r.spot_x, r.spot_y = ix[:, :, n + m:], iy[:, :, n + m:] - reference[None, :, None]
+    middle = []
+    for v in (ix, iy):
+        reference = v[r.primary, :, r.middle].copy()
+        for f in np.nonzero(np.isnan(reference))[0]:             # the chief ray itself is lost: the middle of what arrives
+            some = v[:, f][np.isfinite(v[:, f])]
+            reference[f] = some.mean() if some.size else np.nan
+        middle.append(reference[None, :, None])
+    ix, iy = ix - middle[0], iy - middle[1]
+    r.dev_y, r.dev_x = iy[:, :, :n], ix[:, :, n:n + m]
+    r.spot_x, r.spot_y = ix[:, :, n + m:], iy[:, :, n + m:]
     r.rms = []
     for f in range(shape[1]):
         x, y = (v[:, f][np.isfinite(v[:, f])] for v in (r.spot_x, r.spot_y))

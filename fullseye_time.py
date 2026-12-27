@@ -197,6 +197,19 @@ def judge(values, limit, of="compute", rule="p99"):
     return {"ms": limit, "pass": value <= limit, "over": over, "runs": len(values), "of": of, "rule": rule, "value": value}
 
 
+def _judge_entry(entry, limit, of, rule):
+    """:func:`judge` for the statistics alone, without the single runs. ``None`` when the number that decides is missing."""
+    if limit is None:
+        return None
+    rule, runs = parse_rule(rule), entry["runs"]
+    value = entry["max"] if rule == "every" else entry["p99"]
+    if value is None:
+        return None
+    low, high = entry["min"], entry["max"]
+    over = 0 if high is not None and high <= limit else runs if low is not None and low > limit else None
+    return {"ms": limit, "pass": value <= limit, "over": over, "runs": runs, "of": of, "rule": rule, "value": value}
+
+
 # --------------------------------------------------------------------------- #
 # the clock
 # --------------------------------------------------------------------------- #
@@ -513,15 +526,16 @@ class Cycles:
     def __init__(self, keep=1000, limit=None, rule="p99"):
         self.rule = parse_rule(rule)
         self.limit = parse_limit(limit) if isinstance(limit, str) else limit
-        self._cycles, self._works = deque(maxlen=max(2, int(keep))), deque(maxlen=max(2, int(keep)))
-        self._last, self._work, self.count = None, None, 0
+        self._cycles, self._works = deque(maxlen=max(2, int(keep))), deque(maxlen=max(2, int(keep)))      # the same cycles in both
+        self._last, self._work, self._open, self.count = None, None, None, 0
 
     def tick(self, now=None):
         now = _ns() if now is None else now
         if self._last is not None:
             self._cycles.append((now - self._last) / 1e6)
+            self._works.append(None if self._open is None else self._open / 1e6)
             self.count += 1
-        self._last = now
+        self._last, self._open = now, None                       # work before the first tick belongs to no whole cycle
 
     def work(self):
         return self
@@ -530,14 +544,14 @@ class Cycles:
         self._work = _ns()
 
     def __exit__(self, *_):
-        self._works.append((_ns() - self._work) / 1e6)
+        self._open = (self._open or 0) + _ns() - self._work       # it counts when its cycle is complete
         return False
 
     def values(self):
         return list(self._cycles)
 
     def numbers(self):
-        """Cycle time in milliseconds, pictures per second, and the processing inside the cycle."""
+        """Cycle time in milliseconds, pictures per second, and the processing inside the cycle (of the complete cycles in which there was any)."""
         entry = stats(self._cycles)
         if entry is None:
             return None
@@ -643,26 +657,39 @@ class Report:
         return self.line()
 
     def as_dict(self, full=False):
-        """Plain JSON, rounded to 0.1 us. *full* adds the single runs and every bar, so that :meth:`load` brings all of it back."""
-        data = _round(self.data)
+        """Plain JSON, rounded to 0.1 us except for the numbers that decide about a limit. *full* rounds nothing and adds the single runs and
+        every bar, so that :meth:`load` brings all of it back."""
+        tidy = _plain if full else _round
+        data = tidy(self.data)
         if self.earlier is not None:
-            data["comparison"] = _round(compare(self.earlier, self))
+            data["comparison"] = tidy(compare(self.earlier, self))
         if full:
-            data.update(samples=_round(self.samples), trace=_round(self.trace))
+            data.update(samples=_plain(self.samples), trace=_plain(self.trace))
         return data
 
     def judged(self, limit, rule="p99"):
-        """The same report with another limit (milliseconds; ``None`` takes it away) or another rule; it is judged by its single runs."""
-        values = self.samples or [v for v in (shown_ms(self.data["compute"])[0],) if v is not None]
-        data = dict(self.data, limit=judge(values, limit, "cycle" if self.data.get("cycles") else "compute" if self.samples else "first run", rule))
+        """The same report with another limit (milliseconds; ``None`` takes it away) or another rule. It is judged by its single runs; a report
+        that came without them by its longest run or its 99th percentile, and ``over`` is ``None`` when they do not say how many were over."""
+        entry, of = (self.data["cycles"], "cycle") if self.data.get("cycles") else (self.data["compute"], "compute")
+        if self.samples or not entry["runs"]:
+            cold = [v for v in (entry.get("first"),) if v is not None]
+            found = judge(self.samples or cold, limit, of if self.samples else "first run", rule)
+        else:
+            found = _judge_entry(entry, limit, of, rule)
+        data = dict(self.data, limit=found)
         one = Report(data, self.trace, self.samples)
         one.earlier = self.earlier
         return one
 
     def save(self, path):
-        text = json.dumps(self.as_dict(True), ensure_ascii=False, allow_nan=False)
-        with open(path, "w", encoding="utf-8") as file:
-            file.write(text)
+        """Complete or not at all: when it fails the file that was there before stays."""
+        from defs_io import write_output
+        text = json.dumps(self.as_dict(True), ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+        def write(temporary):
+            with open(temporary, "wb") as file:
+                file.write(text)
+        write_output(path, write)
 
     @classmethod
     def load(cls, source):
@@ -742,12 +769,21 @@ def limit_text(limit):
         ", %d of %d over" % (limit["over"], limit["runs"]) if limit["over"] else "")
 
 
-def _round(value):
+#: A limit is compared with these: rounded to 0.1 us they could change the verdict.
+_DECIDE = frozenset(("min", "max", "p99", "first", "ms", "value"))
+
+
+def _round(value, digits=4):
     if isinstance(value, float):
-        return round(value, 4) if math.isfinite(value) else None
+        return None if not math.isfinite(value) else value if digits is None else round(value, digits)
     if isinstance(value, dict):
-        return {str(k): _round(v) for k, v in value.items()}
-    return [_round(v) for v in value] if isinstance(value, (list, tuple)) else value
+        return {str(k): _round(v, None if k in _DECIDE else digits) for k, v in value.items()}
+    return [_round(v, digits) for v in value] if isinstance(value, (list, tuple)) else value
+
+
+def _plain(value):
+    """For JSON: every digit stays, only what JSON cannot say becomes ``None``."""
+    return _round(value, None)
 
 
 _ENTRY = ("median", "q1", "q3", "min", "mean", "max", "p99", "jitter", "first")
@@ -755,6 +791,12 @@ _ENTRY = ("median", "q1", "q3", "min", "mean", "max", "p99", "jitter", "first")
 
 def _checked_entry(entry):
     return {**{k: number(entry.get(k)) for k in _ENTRY}, "runs": int(number(entry.get("runs")) or 0)}
+
+
+def _checked_work(work):
+    if not isinstance(work, dict) or number(work.get("median")) is None:
+        return None
+    return {"median": number(work["median"]), "max": number(work.get("max")), "runs": int(number(work.get("runs")) or 0)}
 
 
 def _checked(d):
@@ -777,7 +819,7 @@ def _checked(d):
     if d.get("cycles"):
         c = d["cycles"]
         data["cycles"] = {**_checked_entry(c), "pictures_per_second": number(c.get("pictures_per_second")),
-                          "total": int(number(c.get("total")) or 0), "work": None}
+                          "total": int(number(c.get("total")) or 0), "work": _checked_work(c.get("work"))}
         if data["cycles"]["mean"] is None:
             del data["cycles"]
     return data
@@ -800,7 +842,8 @@ def _checked_trace(t):
 def clean_limit(limit):
     if not isinstance(limit, dict) or not number(limit.get("ms")):
         return None
-    return {"ms": number(limit["ms"]), "pass": bool(limit.get("pass")), "over": int(number(limit.get("over")) or 0),
+    over = number(limit.get("over"))                             # None: not known
+    return {"ms": number(limit["ms"]), "pass": bool(limit.get("pass")), "over": None if over is None else int(over),
             "runs": int(number(limit.get("runs")) or 0), "of": str(limit.get("of") or "compute")[:20],
             "rule": "every" if limit.get("rule") == "every" else "p99", "value": number(limit.get("value"))}
 
@@ -966,13 +1009,13 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", limi
     _put(meta, arrays, "now", value)
     if value.earlier is not None:
         _put(meta, arrays, "before", value.earlier)
-        meta["comparison"] = _round(compare(value.earlier, value))
+        meta["comparison"] = _plain(compare(value.earlier, value))
     return {"kind": "timing", "label": "", "meta": meta, "arrays": arrays}
 
 
 def _put(meta, arrays, who, report):
     import numpy as np
-    data = _round(report.data)
+    data = _plain(report.data)
     data["steps"] = data["steps"][:2000]                         # the message has a line of 1 MB for the words
     names = report.trace["names"][:4000]
     meta[who] = {"data": data, "names": names, "lanes": report.trace["lanes"]}
