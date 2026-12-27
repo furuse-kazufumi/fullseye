@@ -695,12 +695,8 @@ class Filled:
 
     def _hundred(self):
         """``unit="%"`` with a factor 100 in the formula would count twice. A symbol that holds 100 may be a measured number: only a note."""
-        for row in (k for k in self.right.walk() if k.kind == "row"):
-            for i, k in enumerate(row.kids):
-                percent = i + 1 < len(row.kids) and row.kids[i + 1].text == "%"
-                ten = k.kind == "script" and k.kids[0].text == "10" and k.kids[2] is not None and [n.text for n in k.kids[2].kids] == ["2"]
-                if not percent and (ten or k.kind == "num" and float(k.text) == 100):
-                    raise FormulaError("the formula has the factor 100 and the unit is %, which is 1/100 itself: leave out the 100, or write 100\\%")
+        if self._scaled(self.right, True):
+            raise FormulaError("the formula has the factor 100 and the unit is %, which is 1/100 itself: leave out the 100, or write 100\\%")
         for key, s in self.symbols.items():
             if s["value"] == 100 and not s["unit"]:
                 self.notes.append("%s is 100 and the unit of the answer is %%: if it stands for the factor 100, leave it out" % key)
@@ -737,6 +733,28 @@ class Filled:
             value = error = None
             self.notes.append("the answer was given; the formula was not computed (%s)" % exc)
         except OverflowError:
+    def _scaled(self, row, top=False):
+        """Does a factor 100 multiply the formula? A 100 below a fraction line or after / does not, nor one that is a whole numerator or a term in brackets."""
+        kids, below = formula_tree.joined_numbers(row.kids), 0                            # below: 「/ (」で始まった括弧の深さ
+        for i, k in enumerate(kids):
+            before, after = kids[i - 1] if i else None, kids[i + 1] if i + 1 < len(kids) else None
+            under = before is not None and before.text in ("/", "÷")
+            if below or under and k.cls == "open":
+                below += (_bare(k).cls == "open") - (_bare(k).cls == "close" and _bare(k).text != "!")
+                continue
+            if under:
+                continue
+            ten = k.kind == "script" and k.kids[0].text == "10" and k.kids[2] is not None and [n.text for n in k.kids[2].kids] == ["2"]
+            if (ten or k.kind == "num" and float(k.text) == 100) and (after is None or after.text != "%"):
+                opened, closed = before is not None and before.cls == "open", after is not None and _bare(after).cls == "close"
+                alone = (before is None or opened or before.text in ("+", "−")) and (after is None or closed or after.text in ("+", "−"))
+                if not alone or opened and closed or top and not opened and not closed:
+                    return True
+            base = _bare(k)
+            if base.kind == "row" and self._scaled(base, top) or base.kind in ("frac", "fence") and self._scaled(base.kids[0]):
+                return True
+        return False
+
             raise FormulaError("the answer is too large") from None
         if self.computed and not self.units:                                              # 単位を書かない式は、数だけで同じ答えになる時だけ
             try:
