@@ -77,7 +77,9 @@ def _area_function(tank_area_m2, h0, op):
 
 def tank_drain(time_s, initial_height_m, orifice_area_m2, tank_area_m2, discharge_coefficient=0.61, g_m_s2=_G,
                n_steps=200):
-    """Level and outflow of a vessel draining through a hole in its bottom (Torricelli) -> dict.
+    """底の穴から抜ける容器の、液面の高さと流れ出る量の時間変化(Torricelli の式)。
+
+    Level and outflow of a vessel draining through a hole in its bottom (Torricelli) -> dict.
 
     ``time_s``: the times to report (s, >= 0, any order). ``initial_height_m``: the level above the hole at t = 0.
     ``orifice_area_m2``: the hole. ``tank_area_m2``: the cross-section, a number (a prism), a table
@@ -88,6 +90,13 @@ def tank_drain(time_s, initial_height_m, orifice_area_m2, tank_area_m2, discharg
     Returns ``time_s``, ``height_m`` (0 after the vessel is empty), ``outflow_m3_s``, ``volume_out_m3`` (let out
     since t = 0) and ``drain_time_s``. Raises ValueError for values that are not finite or not above 0, a hole larger
     than the cross-section at the bottom, a negative time, or a table that does not cover the liquid.
+
+    Example::
+
+        import liquidvessel
+
+        r = liquidvessel.tank_drain([0.0, 10.0, 60.0], 0.3, 1e-4, 0.01)   # 30 cm of water, 1 cm2 hole, 100 cm2 tank
+        assert abs(r["height_m"][0] - 0.3) < 1e-12 and r["height_m"][2] == 0.0 and 40.0 < r["drain_time_s"] < 41.0
     """
     op = "tank_drain"
     h0 = _pos(initial_height_m, "initial_height_m", op)
@@ -177,7 +186,9 @@ def _eta_of_area(area, s, c, L):
 
 def pour_from_tilt(time_s, length_m, width_m, lip_height_m, initial_depth_m, omega_deg_s, start_deg=0.0,
                    max_deg=None, discharge_coefficient=0.62, g_m_s2=_G, max_step_s=None):
-    """Liquid poured over the front lip of a rectangular box tilted front down -> dict.
+    """四角い容器を傾けて縁から注ぐ時の、流れ出る量の時間変化(堰の式)。
+
+    Liquid poured over the front lip of a rectangular box tilted front down -> dict.
 
     The box: floor ``length_m`` long (front to back) and ``width_m`` wide, front wall ``lip_height_m`` high, back wall
     taken high enough. It holds liquid ``initial_depth_m`` deep when level and is tilted about the foot of the front
@@ -188,6 +199,14 @@ def pour_from_tilt(time_s, length_m, width_m, lip_height_m, initial_depth_m, ome
     ``outflow_m3_s``, ``volume_m3`` (still held), ``poured_m3`` and ``first_pour_s`` (NaN if it never pours).
     ``max_step_s``: the Runge-Kutta step (default a 2000th of the last time). Raises ValueError for values not finite or
     not above 0, a depth above the lip, a negative or unsorted time, or a tilt past 89 deg.
+
+    Example::
+
+        import numpy as np
+        import liquidvessel
+
+        r = liquidvessel.pour_from_tilt(np.linspace(0.0, 14.0, 29), 0.3, 0.1, 0.1, 0.06, 5.0)   # 5 degrees per second
+        assert r["poured_m3"][0] == 0.0 and np.allclose(r["poured_m3"] + r["volume_m3"], 0.3 * 0.1 * 0.06)
     """
     op = "pour_from_tilt"
     L = _pos(length_m, "length_m", op)
@@ -291,13 +310,22 @@ def _jp_zeros(m, count):
 
 
 def slosh_modes(depth_m, length_m=None, radius_m=None, n_modes=3, m=1, g_m_s2=_G):
-    """Natural sloshing periods of the liquid in a rectangular tank or an upright circular cylinder (linear) -> dict.
+    """四角い槽か円筒の中の液の、揺れの固有周期(線形の理論)。
+
+    Natural sloshing periods of the liquid in a rectangular tank or an upright circular cylinder (linear) -> dict.
 
     Give ``length_m`` (a rectangular tank, the length along the motion) or ``radius_m`` (a cylinder), not both, and the
     still ``depth_m``. For a cylinder ``m`` is the number of waves round the wall (1: the sideways modes that a sideways
     shake excites, 0: the axisymmetric ones). Returns ``period_s``, ``frequency_hz``, ``wavenumber_rad_m`` (n_modes
     each, mode 1 first), ``shallow_water_period_s`` (the limit ``k sqrt(g h)``) and ``kind``. Raises ValueError for both
     or neither size, values not above 0, or ``n_modes`` < 1.
+
+    Example::
+
+        import liquidvessel
+
+        r = liquidvessel.slosh_modes(0.1, length_m=0.5)
+        assert abs(r["period_s"][0] - 1.075) < 0.01               # the first mode of a 50 cm tank with 10 cm of water
     """
     op = "slosh_modes"
     h = _pos(depth_m, "depth_m", op)
@@ -324,7 +352,9 @@ def slosh_modes(depth_m, length_m=None, radius_m=None, n_modes=3, m=1, g_m_s2=_G
 
 
 def slosh_period_fit(height, dt_s, depth_m=None):
-    """The period, amplitude and damping of a sloshing surface from its height sampled in time -> dict.
+    """液面の高さの時系列から、揺れの周期・減衰・振幅を求める。
+
+    The period, amplitude and damping of a sloshing surface from its height sampled in time -> dict.
 
     ``height``: the surface height at one place (N,) or at several (N, P), every ``dt_s`` seconds, as read from a video
     (any length unit). The fit is a damped sine plus a constant, ``c + A exp(-zeta w t) cos(w sqrt(1 - zeta^2) t + p)``,
@@ -335,6 +365,16 @@ def slosh_period_fit(height, dt_s, depth_m=None):
     when the largest amplitude is above a tenth of the depth, where the linear periods of :func:`slosh_modes` start to
     shift). Raises ValueError for fewer than 16 samples, values that are not finite, a constant signal, or less than
     one period in the record.
+
+    Example::
+
+        import numpy as np
+        import liquidvessel
+
+        t = np.arange(600) * 0.01
+        y = 0.003 * np.exp(-0.1 * t) * np.cos(2 * np.pi * t / 0.9)
+        f = liquidvessel.slosh_period_fit(y, 0.01, depth_m=0.1)
+        assert abs(f["period_s"] - 0.9) < 1e-6 and f["linear"]
     """
     op = "slosh_period_fit"
     Y = np.asarray(height, dtype=np.float64)

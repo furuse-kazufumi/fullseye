@@ -110,7 +110,9 @@ def _volume_height_base(prof):
 
 def drop_profile(volume_ul, contact_angle_deg, surface_tension_mn_m=72.8, delta_rho_kg_m3=997.0, g_m_s2=_G,
                  n_steps=2000):
-    """Outline of a sessile drop of a given volume and contact angle -> dict.
+    """体積と接触角を決めた、台の上の滴の輪郭(重力つきの Young–Laplace の式)。
+
+    Outline of a sessile drop of a given volume and contact angle -> dict.
 
     The apex radius ``b`` is found by bisection so that the outline holds ``volume_ul`` (1 uL = 1 mm^3), then the outline
     is integrated from the apex to the contact angle with about ``n_steps`` Runge-Kutta steps (4th order; the last step
@@ -122,6 +124,14 @@ def drop_profile(volume_ul, contact_angle_deg, surface_tension_mn_m=72.8, delta_
 
     Raises ValueError for a volume, a surface tension, a density difference or a gravity that is not positive and finite,
     a contact angle outside (0, 180) degrees, or fewer than 50 steps.
+
+    Example::
+
+        import dropshape
+
+        r = dropshape.drop_profile(5.0, 90.0)                    # 5 uL of water at 90 degrees
+        print(round(r["height_mm"], 3), round(r["base_radius_mm"], 3))
+        assert abs(r["volume_ul"] - 5.0) < 1e-9
     """
     op = "drop_profile"
     vol = _finite(volume_ul, "volume_ul", op, lo=0.0, lo_open=True)
@@ -217,7 +227,9 @@ def _misfit(params, X, Z, res):
 
 def drop_shape_fit(points_rc_px, baseline, pixel_size_mm, delta_rho_kg_m3=997.0, g_m_s2=_G,
                    max_iterations=50):
-    """Contact angle, apex radius and surface tension of a sessile drop from points of its outline in an image -> dict.
+    """滴の輪郭の点から、接触角と表面張力を求める(左右対称な滴の形の当てはめ)。
+
+    Contact angle, apex radius and surface tension of a sessile drop from points of its outline in an image -> dict.
 
     ``points_rc_px`` (N, 2): points of the outline (row, col; the centre of a pixel at integer coordinates), from both sides
     of the drop and above the surface; the drop sits on the surface below the apex (rows grow downwards).
@@ -242,6 +254,17 @@ def drop_shape_fit(points_rc_px, baseline, pixel_size_mm, delta_rho_kg_m3=997.0,
 
     Raises ValueError for fewer than 8 points, points that are not finite, a baseline above the apex, a pixel size or a
     density difference that is not positive, or an outline that does not reach the baseline.
+
+    Example::
+
+        import numpy as np
+        import dropshape
+
+        r = dropshape.drop_profile(5.0, 75.0)                    # a drop whose answer is known, 0.01 mm per pixel
+        x, up = r["x_mm"] / 0.01, r["z_mm"] / 0.01
+        pts = np.vstack([np.column_stack([400.0 - up, 300.0 + s * x]) for s in (1, -1)])[::20]
+        f = dropshape.drop_shape_fit(pts, 400.0, 0.01)
+        assert abs(f["contact_angle_deg"] - 75.0) < 0.1 and abs(f["surface_tension_mn_m"] - 72.8) < 1.0
     """
     op = "drop_shape_fit"
     P = np.asarray(points_rc_px, dtype=np.float64)
@@ -382,7 +405,9 @@ def _to_baseline(P, origin, u):
 
 
 def drop_contact_angles(points_rc_px, baseline, fit_height_px=None, method="circle", order=2):
-    """Left and right contact angles from the outline near each contact point (tangent method) -> dict.
+    """滴の左右の接触角を、それぞれの側の輪郭だけから求める(接線法)。
+
+    Left and right contact angles from the outline near each contact point (tangent method) -> dict.
 
     For a drop that is not axially symmetric (a tilted stage, an uneven or contaminated surface) the two sides differ, and
     an axisymmetric fit cannot show it. Here each side is fitted on its own, on its points within ``fit_height_px`` above
@@ -401,6 +426,16 @@ def drop_contact_angles(points_rc_px, baseline, fit_height_px=None, method="circ
 
     Raises ValueError when a side has fewer than ``order + 3`` points in the fitted band, when the points are not finite,
     or for an order outside 1 to 3.
+
+    Example::
+
+        import numpy as np
+        import dropshape
+
+        t = np.radians(np.linspace(-110.0, 110.0, 400))           # a circle that meets the surface at 110 degrees
+        pts = np.column_stack([300.0 - 100.0 * (np.cos(t) - np.cos(t[0])), 200.0 + 100.0 * np.sin(t)])
+        c = dropshape.drop_contact_angles(pts, 300.0)
+        assert abs(c["left_deg"] - 110.0) < 0.1 and abs(c["right_deg"] - 110.0) < 0.1
     """
     op = "drop_contact_angles"
     P = np.asarray(points_rc_px, dtype=np.float64)
@@ -467,7 +502,9 @@ def drop_contact_angles(points_rc_px, baseline, fit_height_px=None, method="circ
 
 
 def drop_baseline_detect(outline_rc_px, min_turn_deg=20.0):
-    """The baseline of a sessile drop from the closed outline of the drop and its mirror image in the surface -> dict.
+    """滴と台への映り込みを合わせた輪郭の 2 つの角から、台の線(基準線)を見つける。
+
+    The baseline of a sessile drop from the closed outline of the drop and its mirror image in the surface -> dict.
 
     On a shiny or flat surface the camera sees the drop and its reflection, and their joint outline has a sharp corner
     at each contact point. ``outline_rc_px`` is that outline as an ordered closed curve (row, col), as a contour
@@ -481,6 +518,18 @@ def drop_baseline_detect(outline_rc_px, min_turn_deg=20.0):
     corners). Raises ValueError for fewer than 20 points, points that are not finite, an open curve
     (an outline that runs on along a dark stage), or when a side has no corner that
     turns by ``min_turn_deg``.
+
+    Example::
+
+        import numpy as np
+        import dropshape
+
+        t = np.radians(np.linspace(-60.0, 60.0, 200))              # a cap at 60 degrees and its mirror image in row 300
+        up = 100.0 * (np.cos(t) - 0.5)
+        col = 200.0 + 100.0 * np.sin(t)
+        ring = np.vstack([np.column_stack([300.0 - up, col]), np.column_stack([300.0 + up, col])[::-1]])
+        b = dropshape.drop_baseline_detect(ring)
+        assert abs(b["baseline_rc_px"][0][0] - 300.0) < 0.5 and abs(b["baseline_angle_deg"]) < 0.1
     """
     op = "drop_baseline_detect"
     P = np.asarray(outline_rc_px, dtype=np.float64)

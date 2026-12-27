@@ -31,7 +31,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ### Background-oriented schlieren (`bos`) and liquid in a vessel (`liquidvessel`)
 
 - `bos_synth`, `bos_measure`, `bos_density_from_temperature`: the shift of a background seen through air of uneven density, and
-  the density back from the shift. 30 K over room air, 0.12 px largest shift: the dip of -0.1118 kg/m^3 is measured back within
+  the density back from the shift. `shift_response` tells how much of a known shift the pattern and the method read back, with
+  a warning when it is off: a pattern of 1 to 2 px reads up to 43 % too small with optical flow (Lucas-Kanade). The method
+  `"hs"` gives the same answer for pictures of 0..1 and 0..255 (within `bos_measure`). 30 K over room air, 0.12 px largest shift: the dip of -0.1118 kg/m^3 is measured back within
   2 % with optical flow and within 15 % with PIV (16 px windows smooth it).
 - `tank_drain`, `pour_from_tilt`, `slosh_modes`, `slosh_period_fit`: against scipy, the level to 3e-10 m, the poured volume to
   4e-9, the zeros of J_m' to 1e-10 up to the 100th.

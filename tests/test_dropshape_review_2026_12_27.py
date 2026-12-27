@@ -76,11 +76,39 @@ def test_high_sloshing_modes_are_the_zeros_of_the_bessel_derivative(m, n):
 
 def test_a_background_without_a_pattern_is_said():
     pytest.importorskip("scipy.ndimage")
-    rng = np.random.default_rng(0)
-    A = rng.random((64, 64))
+    from pivops import piv_synth_particles
+    A = piv_synth_particles((64, 64), density=0.08, diameter_px=2.5, seed=0)[0]
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         bos.bos_measure(A, A, 1e-3, 0.05, 0.5, 1e-3)
     A[:32, :32] = 0.5
     with pytest.warns(UserWarning, match="no pattern"):
         bos.bos_measure(A, A, 1e-3, 0.05, 0.5, 1e-3)
+
+
+def _warm_spot(pattern):
+    r, c = np.mgrid[0:128, 0:128] - 64.0
+    rho = bos.bos_density_from_temperature(293.15 + 30.0 * np.exp(-(r ** 2 + c ** 2) / (2 * 18.0 ** 2)))
+    s = bos.bos_synth(pattern, rho, 6e-4, 0.05, 2.0, 6e-4)
+    return s["image"], rho.min() - rho[0].mean()
+
+
+@pytest.mark.parametrize("scale", [1.0, 255.0])
+def test_horn_schunck_does_not_depend_on_the_grey_range(scale):
+    """It read 0.95 of the dip on pictures of 0..1 and 12 times the dip on the same pictures of 0..100."""
+    pytest.importorskip("scipy.ndimage")
+    from pivops import piv_synth_particles
+    A = piv_synth_particles((128, 128), density=0.08, diameter_px=2.5, seed=0)[0] * scale
+    I, dip = _warm_spot(A)
+    m = bos.bos_measure(A, I, 6e-4, 0.05, 2.0, 6e-4, method="hs")
+    assert m["density_change_kg_m3"].min() == pytest.approx(dip, rel=0.1)
+
+
+def test_a_pattern_that_is_too_fine_is_said():
+    pytest.importorskip("scipy.ndimage")
+    w = np.random.default_rng(0).random((128, 128))
+    A = sum(np.roll(w, (i, j), (0, 1)) for i in range(3) for j in range(3)) / 9.0
+    I, dip = _warm_spot(A)
+    with pytest.warns(UserWarning, match="read back"):
+        m = bos.bos_measure(A, I, 6e-4, 0.05, 2.0, 6e-4)
+    assert abs(m["density_change_kg_m3"].min() / dip) < 0.8 and m["shift_response"] < 0.88

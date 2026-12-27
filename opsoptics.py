@@ -173,6 +173,8 @@ import pixelshift
 import octscan
 import itof
 import photoelastic
+import bos
+import dropshape
 import fourierptycho
 
 _MOD = {"optics": optics, "raytrace": raytrace, "lensimage": lensimage, "cavityoptics": cavityoptics, "materials": materials, "spectralrad": spectralrad, "chromconf": chromconf, "gratingspec": gratingspec, "gratinginterf": gratinginterf, "fiberoptics": fiberoptics, "temsim": temsim, "lensfile": lensfile, "lensconfig": lensconfig, "lockin": lockin, "watermedia": watermedia, "watervision": watervision, "omni360": omni360, "lensglobal": lensglobal, "lensstart": lensstart, "lensmerit": lensmerit, "lensrender": lensrender, "lenstol": lenstol, "plenoptic": plenoptic, "lenssolve": lenssolve, "filmoptics": filmoptics, "moirealign": moirealign,
@@ -180,7 +182,7 @@ _MOD = {"optics": optics, "raytrace": raytrace, "lensimage": lensimage, "cavityo
         "optdraw": optdraw,
         "lensfiledraw": lensfiledraw,
         "raytrace3d": raytrace3d,
-        "photoelastic": photoelastic,
+        "photoelastic": photoelastic, "dropshape": dropshape, "bos": bos,
         "linescan": linescan,
         "pixelshift": pixelshift,
         "octscan": octscan,
@@ -954,6 +956,17 @@ _CATALOG = {
     #   返す経路が無いので、語彙を増やす理由が無い(2026-10-13 に確かめて決めた)。
     # ★2-D の橋(tb_*)は架からない: 1 入力の op の in は image2d(sort image、_NEW_SORTS の外)
     #   か normalmap / polsweep / table(TYPE_TO_SORT に無い)。_OP_BRIDGE_SKIP 不要。
+    "liquid_shape": [  # 滴の形と接触角(dropshape、2026-12-27): Young–Laplace の輪郭 → 当てはめ・左右の接線・映り込みからの基準線
+        ("drop_profile", "dropshape", ["scalar", "scalar"], "table"),
+        ("drop_shape_fit", "dropshape", ["points", "any", "scalar"], "table"),
+        ("drop_contact_angles", "dropshape", ["points", "any"], "table"),
+        ("drop_baseline_detect", "dropshape", ["points"], "table"),
+    ],
+    "schlieren": [  # 背景のずれで空気の密度を測る(bos、2026-12-27): Gladstone–Dale の合成と、ずれ → 密度の逆算
+        ("bos_synth", "bos", ["image2d", "image2d", "scalar", "scalar", "scalar", "scalar"], "table"),
+        ("bos_measure", "bos", ["image2d", "image2d", "scalar", "scalar", "scalar", "scalar"], "table"),
+        ("bos_density_from_temperature", "bos", ["image2d"], "image2d"),
+    ],
     "photoelastic": [  # 光弾性(photoelastic、2026-10-23): 応力場の閉形式(円板の直径圧縮・Kirsch)→ 主応力 → 応力光学則
         # (等方 / 立方晶 {100} 面)→ 平面・円偏光器の縞 → 偏光カメラ 4 方位・6 強度の像 → 位相差と主軸の逆算 → 多波長の次数決定
         ("brazilian_disc_stress", "photoelastic", [], "table"),

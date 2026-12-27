@@ -219,6 +219,8 @@ py-modules = ["selectcond", "argcheck", "arrayform", "tiled", "tile_data", "tile
   "numpy_twins",
   # photoelastic: 光弾性の族(12 op、#135)。api が import するので、py-modules に無いと wheel の import fullseye ごと落ちる。
   "photoelastic",
+  # 滴の形・背景のずれ(BOS)・器の中の液体(2026-12-27)
+  "dropshape", "bos", "liquidvessel",
   # opnames: canonical op-name aliases (phase 1 of the naming cleanup, 2026-10-07). api / opassist /
   # imgevolve / the fullseye facade import it, so it must ship.
   "opnames",

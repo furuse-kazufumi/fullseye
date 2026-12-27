@@ -104,6 +104,7 @@ import grind
 import pharmaparticle
 import ozakimm
 import swarmflow
+import liquidvessel
 import pxrd
 import doseunif
 import cuttouch
@@ -172,7 +173,7 @@ _MOD = {"opsdrive": _sys.modules[__name__], "drivecourse": drivecourse, "drivewo
         "rsssafety": rsssafety, "driveterrain": driveterrain,
         "ballistics": ballistics, "balltrack": balltrack, "ballworld": ballworld, "racket": racket,
         "roadjp": roadjp,
-        "kendama": kendama, "kendamaworld": kendamaworld, "gsplatnp": gsplatnp, "gsviewer": gsviewer, "motionio": motionio, "drivehumanoid": drivehumanoid, "agvfleet": agvfleet, "carlabridge": carlabridge, "drivetown": drivetown, "drivejapan": drivejapan, "driveplateau": driveplateau, "drivecommonroad": drivecommonroad, "drivelong": drivelong, "driveenv": driveenv, "driveinf": driveinf, "drivetraffic": drivetraffic, "drivedecide": drivedecide, "drivelateral": drivelateral, "drivecrossing": drivecrossing, "drivepass": drivepass, "pegsim": pegsim, "tacsim": tacsim, "tacslip": tacslip, "tactorque": tactorque, "puck": puck, "pegfail": pegfail, "granular": granular, "tacscalib": tacscalib, "pegtactile": pegtactile, "cutting": cutting, "diabolo": diabolo, "tacdome": tacdome, "pegsym": pegsym, "polish": polish, "scoop": scoop, "grind": grind, "pharmaparticle": pharmaparticle, "ozakimm": ozakimm, "swarmflow": swarmflow, "pxrd": pxrd, "doseunif": doseunif, "cuttouch": cuttouch, "roverslip": roverslip, "polygrav": polygrav, "braidpath": braidpath, "terrain": terrain, "locomotion": locomotion, "laneops": laneops}
+        "liquidvessel": liquidvessel, "kendama": kendama, "kendamaworld": kendamaworld, "gsplatnp": gsplatnp, "gsviewer": gsviewer, "motionio": motionio, "drivehumanoid": drivehumanoid, "agvfleet": agvfleet, "carlabridge": carlabridge, "drivetown": drivetown, "drivejapan": drivejapan, "driveplateau": driveplateau, "drivecommonroad": drivecommonroad, "drivelong": drivelong, "driveenv": driveenv, "driveinf": driveinf, "drivetraffic": drivetraffic, "drivedecide": drivedecide, "drivelateral": drivelateral, "drivecrossing": drivecrossing, "drivepass": drivepass, "pegsim": pegsim, "tacsim": tacsim, "tacslip": tacslip, "tactorque": tactorque, "puck": puck, "pegfail": pegfail, "granular": granular, "tacscalib": tacscalib, "pegtactile": pegtactile, "cutting": cutting, "diabolo": diabolo, "tacdome": tacdome, "pegsym": pegsym, "polish": polish, "scoop": scoop, "grind": grind, "pharmaparticle": pharmaparticle, "ozakimm": ozakimm, "swarmflow": swarmflow, "pxrd": pxrd, "doseunif": doseunif, "cuttouch": cuttouch, "roverslip": roverslip, "polygrav": polygrav, "braidpath": braidpath, "terrain": terrain, "locomotion": locomotion, "laneops": laneops}
 
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
 _CATALOG = {
@@ -1124,6 +1125,13 @@ _CATALOG = {
         ("obstacle_fit_doublet", "swarmflow", ["table"], "table"),
         ("ritter_dam_break", "swarmflow", ["signal", "scalar", "scalar"], "table"),
         ("sph_dam_break_1d", "swarmflow", [], "table"),
+    ],
+    # 器の中の液体(liquidvessel、2026-12-27): 底の穴から抜ける・傾けて注ぐ・揺れの周期(閉形式)と、液面の時系列からの周期の読み
+    "liquid_vessel": [
+        ("tank_drain", "liquidvessel", ["signal", "scalar", "scalar", "any"], "table"),
+        ("pour_from_tilt", "liquidvessel", ["signal", "scalar", "scalar", "scalar", "scalar", "scalar"], "table"),
+        ("slosh_modes", "liquidvessel", ["scalar"], "table"),
+        ("slosh_period_fit", "liquidvessel", ["signal", "scalar"], "table"),
     ],
     # 粉末 X 線回折を測る(2026-10-05): 相・反射の一覧・幾何・プロファイル・当てはめは table(dict)、検出器像は image2d、
     # 1-D の 2θ と強度は signal、波長・径・FWHM は scalar、CIF のパス / 本文・相の list・原型の名前は any。外の真値 =

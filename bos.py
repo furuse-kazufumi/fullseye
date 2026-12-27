@@ -59,9 +59,18 @@ def _field(a, name, op, min_side=4):
 
 
 def bos_density_from_temperature(temperature_k, pressure_pa=101325.0, gas_constant_j_kg_k=_R_AIR):
-    """Density of an ideal gas (default dry air) from its temperature: ``rho = p / (R T)`` -> array in kg/m^3.
+    """温度の分布から空気の密度を求める(理想気体)。
+
+    Density of an ideal gas (default dry air) from its temperature: ``rho = p / (R T)`` -> array in kg/m^3.
 
     Raises ValueError for a temperature that is not finite or not above 0 K.
+
+    Example::
+
+        import bos
+
+        rho = bos.bos_density_from_temperature([273.15, 293.15])   # 0 and 20 degrees Celsius at 1 atm
+        assert abs(rho[1] - 1.204) < 0.001
     """
     op = "bos_density_from_temperature"
     T = np.asarray(temperature_k, dtype=np.float64)
@@ -97,7 +106,9 @@ def _cubic_sample(img, rr, cc):
 
 def bos_synth(background, density_kg_m3, object_pixel_size_m, depth_m, background_distance_m, background_pixel_size_m,
               gladstone_dale_m3_kg=_K_AIR):
-    """The image of ``background`` seen through a layer of uneven density -> dict.
+    """密度にむらのある空気を通して見た背景の画像と、背景の見かけのずれを作る(BOS の合成)。
+
+    The image of ``background`` seen through a layer of uneven density -> dict.
 
     ``background``: the reference image (H, W), as the camera sees it with no flow. ``density_kg_m3``: the density of the
     layer on the same grid (only its gradient matters). ``object_pixel_size_m``: the size of an image pixel in the plane
@@ -109,6 +120,19 @@ def bos_synth(background, density_kg_m3, object_pixel_size_m, depth_m, backgroun
     apparent shift of the pattern, the truth for a flow measurement from ``background`` to ``image``),
     ``deflection_rad`` (2, H, W) and ``max_shift_px``. Raises ValueError for arrays of different shape, values that are
     not finite, or lengths that are not above 0.
+
+    Example::
+
+        import numpy as np
+        import bos
+        import pivops
+
+        r, c = np.mgrid[0:96, 0:96] - 48.0
+        T = 293.15 + 30.0 * np.exp(-(r ** 2 + c ** 2) / (2 * 14.0 ** 2))       # a warm spot, 30 K above the room
+        rho = bos.bos_density_from_temperature(T)
+        pattern = pivops.piv_synth_particles((96, 96), density=0.08, diameter_px=2.5, seed=0)[0]
+        s = bos.bos_synth(pattern, rho, 7e-4, 0.05, 2.0, 7e-4)
+        assert s["image"].shape == (96, 96) and 0.1 < s["max_shift_px"] < 0.3
     """
     op = "bos_synth"
     B = _field(background, "background", op)
@@ -182,9 +206,37 @@ def _idct2(A):
     return _idct1(_idct1(A, 1), 0)
 
 
+def _to_pixels(f, rows, cols, H, W):
+    """A field on the grid (rows, cols) read linearly at every pixel, the border repeated."""
+    if f.shape == (H, W):
+        return f
+    g = np.stack([np.interp(np.arange(W), cols, line) for line in f])
+    return np.stack([np.interp(np.arange(H), rows, line) for line in g.T], axis=1)
+
+
+def _measure_shift(A, B, method, win):
+    """The shift (row, col) of the pattern from A to B, with the rows and columns it belongs to."""
+    if method == "piv":
+        from pivops import piv_cross_correlate
+        flow, info = piv_cross_correlate(A, B, window=win, overlap=0.75)
+        return (np.asarray(flow, dtype=np.float64), np.asarray(info["rows"], dtype=np.float64),
+                np.asarray(info["cols"], dtype=np.float64))
+    from flow import optical_flow_hs, optical_flow_lk
+    if method == "lk":
+        u, v = optical_flow_lk(A, B, window=win)
+    else:
+        # the smoothness weight of optical_flow_hs is for grey values of a fixed spread: bring any picture to it
+        k = 0.45 / max(float(np.std(A)), 1e-300)
+        u, v = optical_flow_hs(k * A, k * B)
+    return (np.stack([np.asarray(v, dtype=np.float64), np.asarray(u, dtype=np.float64)]),
+            np.arange(A.shape[0], dtype=np.float64), np.arange(A.shape[1], dtype=np.float64))
+
+
 def bos_measure(reference, distorted, object_pixel_size_m, depth_m, background_distance_m, background_pixel_size_m,
                 gladstone_dale_m3_kg=_K_AIR, method="lk", window=15):
-    """Density change of the layer from the reference and the distorted image of the background -> dict.
+    """背景の元の画像とゆがんだ画像から、間にある空気の密度の変化を求める(BOS の計測)。
+
+    Density change of the layer from the reference and the distorted image of the background -> dict.
 
     The shift of the pattern is measured with ``method``: ``"lk"`` (:func:`flow.optical_flow_lk`, ``window`` its
     window, default), ``"hs"`` (:func:`flow.optical_flow_hs`) or ``"piv"`` (:func:`pivops.piv_cross_correlate`, ``window``
@@ -193,11 +245,28 @@ def bos_measure(reference, distorted, object_pixel_size_m, depth_m, background_d
 
     Returns ``shift_rc_px`` and ``deflection_rad`` (2, h, w), ``density_change_kg_m3`` (h, w; the density minus its mean
     on the edge of the field, which is taken as the surrounding air; a BOS image fixes the density only up to a
-    constant), ``rows_px`` / ``cols_px`` (the centres of the measured grid) and ``method``. The integration assumes the
+    constant), ``rows_px`` / ``cols_px`` (the centres of the measured grid), ``method`` and ``shift_response`` (the measured shift is given to the reference and measured
+    again: the part of it that is read back, near 1 for a good pattern). The integration assumes the
     field reaches the surrounding air at the edge; a flow that leaves the field makes the edge values wrong.
-    Warns when a patch of the reference has no pattern: the shift there is taken as 0.
+    Warns when a patch of the reference has no pattern (the shift there is taken as 0) and when ``shift_response`` is below 0.88 or
+    above 1.2: a pattern of 1 to 2 px reads a third too small with ``"lk"``.
     Raises ValueError for images of different shape, values that are not finite, lengths not above 0 or an unknown
     method.
+
+    Example::
+
+        import numpy as np
+        import bos
+        import pivops
+
+        r, c = np.mgrid[0:96, 0:96] - 48.0
+        T = 293.15 + 30.0 * np.exp(-(r ** 2 + c ** 2) / (2 * 14.0 ** 2))       # a warm spot, 30 K above the room
+        rho = bos.bos_density_from_temperature(T)
+        pattern = pivops.piv_synth_particles((96, 96), density=0.08, diameter_px=2.5, seed=0)[0]
+        s = bos.bos_synth(pattern, rho, 7e-4, 0.05, 2.0, 7e-4)
+        m = bos.bos_measure(pattern, s["image"], 7e-4, 0.05, 2.0, 7e-4)
+        dip = rho.min() - rho[0].mean()
+        assert abs(m["density_change_kg_m3"].min() / dip - 1.0) < 0.1
     """
     op = "bos_measure"
     A = _field(reference, "reference", op, 16)
@@ -212,29 +281,28 @@ def bos_measure(reference, distorted, object_pixel_size_m, depth_m, background_d
     if method not in ("lk", "hs", "piv"):
         raise ValueError("%s: method must be 'lk', 'hs' or 'piv' (got %r)" % (op, method))
     H, W = A.shape
+    win = int(window)
     if method == "piv":
-        from pivops import piv_cross_correlate
         win = max(8, int(math.ceil(float(window))))
         win += win % 2
-        flow, info = piv_cross_correlate(A, Bd, window=win, overlap=0.75)
-        shift = np.asarray(flow, dtype=np.float64)
-        rows = np.asarray(info["rows"], dtype=np.float64)
-        cols = np.asarray(info["cols"], dtype=np.float64)
-        step = float(rows[1] - rows[0]) if len(rows) > 1 else float(win)
-        h_grid = pix_o * step
-    else:
-        from flow import optical_flow_hs, optical_flow_lk
-        if method == "lk":
-            u, v = optical_flow_lk(A, Bd, window=int(window))
-        else:
-            u, v = optical_flow_hs(A, Bd)
-        shift = np.stack([np.asarray(v, dtype=np.float64), np.asarray(u, dtype=np.float64)])
-        rows = np.arange(H, dtype=np.float64)
-        cols = np.arange(W, dtype=np.float64)
-        h_grid = pix_o
+    shift, rows, cols = _measure_shift(A, Bd, method, win)
+    h_grid = pix_o * (float(rows[1] - rows[0]) if method == "piv" and len(rows) > 1 else (win if method == "piv" else 1.0))
+    # the pattern is tried on a shift that is known, the one just measured: a pattern that reads too small does so again
+    rr, cc = np.mgrid[0:H, 0:W].astype(np.float64)
+    known = np.where(np.isfinite(shift), shift, 0.0)
+    if float(np.max(np.hypot(known[0], known[1]))) < 0.02:
+        known = np.stack([np.zeros(shift.shape[1:]), np.full(shift.shape[1:], 0.25)])      # nothing moved: a plain shift
+    full = np.stack([_to_pixels(k, rows, cols, H, W) for k in known])
+    trial = _measure_shift(A, _cubic_sample(A, rr - full[0], cc - full[1]), method, win)[0]
+    trial = np.where(np.isfinite(trial), trial, 0.0)
+    response = float(np.sum(trial * known) / np.sum(known * known))
+    if not 0.88 <= response <= 1.2:
+        warnings.warn("%s: a known shift of the size measured here is read back as %.2f of itself with this pattern and method %r, "
+                      "so the density change is off by about that factor. Use dots of about 2.5 px or more, a smaller window, or "
+                      "another method" % (op, response, method), stacklevel=2)
     lost = ~np.all(np.isfinite(shift), axis=0)
     # no pattern, no measurement: a flat patch of the background gives a shift of 0, which would read as still air
-    k = win if method == "piv" else int(window)
+    k = win
     small = A[: H // k * k, : W // k * k].reshape(H // k, k, W // k, k)
     flat = float(np.mean(np.ptp(small, axis=(1, 3)) <= 0.02 * np.ptp(A))) if np.ptp(A) > 0 else 1.0
     if flat > 0.0 or np.any(lost):
@@ -248,4 +316,4 @@ def bos_measure(reference, distorted, object_pixel_size_m, depth_m, background_d
     edge = np.concatenate([rho[0], rho[-1], rho[1:-1, 0], rho[1:-1, -1]])
     rho = rho - float(edge.mean())
     return {"shift_rc_px": shift, "deflection_rad": eps, "density_change_kg_m3": rho,
-            "rows_px": rows, "cols_px": cols, "method": method}
+            "rows_px": rows, "cols_px": cols, "method": method, "shift_response": response}

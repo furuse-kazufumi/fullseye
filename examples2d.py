@@ -2271,6 +2271,12 @@ EXAMPLES = [
     {"id": "poc_sheet_deformation_ffd", "task": "registration", "data": "synthetic",
      "name": "印刷したシートの変形を B-spline FFD で推定し、真値で領域ごと・成分ごとの誤差の地図を作る",
      "summary": "点の格子・文字・格子縞・縦棒だけのバーコード・余白の 5 領域を持つシートに、異物の膨らみ 2 か所 + 引き伸ばしの既知の場(最大 3.28 px)を掛ける。2 方向の模様の 3 領域の EPE の平均は register_ffd 0.025 px / 既存の demons 0.125 px / アフィンの ECC 1.226 px。★開口問題: バーコードでは dy の誤差 0.807 px が dx の 0.032 px の 25 倍。★余白の EPE 中央値 1.326 px は模様のある所の 67 倍。★格子の分解能: 波長 24 px の皺で格子 8 / 12 / 16 px の誤差 0.062 / 0.329 / 0.505 px。★曲げの罰だけだと余白で推定が 34.3 px まで暴れ(真の最大 1.5 px)、membrane_weight=0.1 で 3.6 px —— 模様のある所の精度との引き換えなので既定は曲げだけ。registration_to_flow2d → piv_flow_magnitude の最大 3.291 px(真値 3.279 px)。"},
+    {"id": "drop_contact_angle", "task": "metrology", "data": "synthetic",
+     "name": "滴の写真から接触角と表面張力を測る(濡れやすさの検査)",
+     "summary": "台に映り込みのある水滴の画像を描き、輪郭 → 台の線(滴と映り込みの角)→ 接触角(形の当てはめと左右の接線)を写真だけから読み、描いた時の答えと比べる。"},
+    {"id": "air_density_and_vessels", "task": "optics_sensing", "data": "synthetic",
+     "name": "温まった空気を背景のずれで測り、器から抜ける・注ぐ・揺れる液体を計算する",
+     "summary": "温かい空気を通した点の模様のずれ(BOS)から空気の密度の谷を測り返す。穴から抜ける時間、傾けて注いだ量、揺れの周期を求め、雑音つきの液面の高さから周期を読み返す。"},
 ]
 
 # Scripts under examples/ that are deliberately NOT in the gallery — each with the
