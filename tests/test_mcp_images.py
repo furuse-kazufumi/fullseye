@@ -419,7 +419,9 @@ def test_pipeline_records_every_stage_and_returns_the_final_handle(cat, store):
         assert "verdict" in s and "stats" in s and s["degraded"] == []
     assert sc["stages"][0]["out_sort"] == "image" and sc["stages"][1]["out_sort"] == "region"
     assert sc["stages"][2]["handle"] is None and sc["stages"][2]["value"] > 0
-    assert sc["handle"] == sc["stages"][1]["handle"], "最後の配列ハンドルが最終ハンドル"
+    # 1.3.6: handle は out_sort・output_ref・value と同じ出力(数えた数)。最後の配列は last_array_handle
+    assert sc["handle"] == sc["stages"][2]["value_handle"] == sc["outputs"][0]["handle"]
+    assert sc["last_array_handle"] == sc["stages"][1]["handle"]
     assert sc["value"] == sc["stages"][2]["value"]
     text = res["content"][0]["text"]
     assert "gaussian" in text and "otsu" in text and "count_obj" in text
