@@ -172,7 +172,7 @@ Whoever uses one of these gets another answer from the same call. Details are be
 |---|---|
 | `apply_bead_inspection_model` | gaps and a bead beside the path are defects; `ok` is False when it cannot tell (`verdict` `"unsure"`), also where the bead cannot be read |
 | `create_variation_model`, `varmodel_fit` | equal samples have spread 0; `varmodel_fit(spread="std")` refuses them |
-| `compare_variation_model`, `compare_ext_variation_model` | the masks are the same; the warning "no defect can be flagged" comes only where it is true |
+| `compare_variation_model`, `compare_ext_variation_model` | the masks are the same; a warning says when the band is so wide that no defect, or hardly one, can be flagged |
 | `varmodel_score(align="translate")` | the whole overlap is scored; a ValueError when nothing can be |
 | `apply_texture_inspection_model` | a pixel that cannot be read is a defect, not clean |
 | `sk_sauvola` | `b` above 0.5 widens the window |
@@ -211,10 +211,6 @@ Whoever uses one of these gets another answer from the same call. Details are be
 - `create_variation_model`, `varmodel_fit`: a pixel with the same value in every good image has spread exactly 0. Values such as
   0.1 gave 1e-17 from the rounding of their mean, so `varmodel_fit(spread="std")` built a model where it should refuse (now a
   ValueError that asks for `spread_floor`), and `create_variation_model` did not warn. Other pixels keep their spread to the last bit.
-- `compare_variation_model`, `compare_ext_variation_model`: the warning "no defect can be flagged" now comes only where the band
-  covers the whole range of brightness, black to full (the range of an integer photo's type; 0..1, 0..255 and so on for
-  floats). A dark model was said to be blind while it flagged every bright defect: 822 of 1,459 random models that can flag
-  something were warned about, now 0; all 541 blind ones are. The masks are the same.
 - `apply_texture_inspection_model`: a pixel that is NaN or infinite, or has one in its window, is True in `defects` and NaN in
   `anomaly_map`; `num_unseen` and a RuntimeWarning give the number. Before, one such pixel turned the map to NaN far around it and
   all of that came back clean. `create_texture_inspection_model` refuses a reference image with such pixels.
@@ -300,6 +296,10 @@ Whoever uses one of these gets another answer from the same call. Details are be
   the image is more than 3 % brighter or darker than the model overall, or when more than 10 % of the pixels
   are flagged. The docstrings give the numbers above and say to decide on the size of the flagged blobs,
   not on any flagged pixel. The masks are the same as before.
+- `compare_variation_model`, `compare_ext_variation_model`: the warning "no defect can be flagged" comes only where the band
+  covers the whole range of brightness, black to full (the range of an integer photo's type; 0..1, 0..255 and so on for
+  floats). Of 2,000 random models it was given for all 541 blind ones and
+  for none of the 1,459 that can flag something. The masks are the same.
 
 ### Variation model: `widen=True` keeps the false rate of k with few good images
 
