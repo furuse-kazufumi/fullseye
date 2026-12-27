@@ -63,6 +63,7 @@ def test_still_water_over_steep_steps_and_walls_stays_still(order):
     bed = np.random.default_rng(1).choice([0, 0.05, 0.15, 0.19, 0.5], (30, 30))
     h = np.maximum(0.0, 0.2 - bed)
     r = _quiet(h, 0.02, 0.5, bed_m=bed, order=order, n_frames=2)
+    assert np.allclose(r["surface_m"], np.maximum(bed, 0.2), atol=1e-13)          # the bed itself where dry
     assert np.abs(r["velocity_m_s"]).max() < 1e-12 and np.abs(r["depth_m"][-1] - h).max() < 1e-13
 
 

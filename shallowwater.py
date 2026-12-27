@@ -300,8 +300,8 @@ def shallow_water_2d(depth_m, cell_size_m, duration_s, bed_m=None, velocity_m_s=
     is 0 and the momentum is dropped. ``refinement``: also run on the grid with cells of half the size (the same
     start, each cell split into 4) and return the difference.
 
-    Returns ``depth_m`` (n_frames, H, W), ``velocity_m_s`` (n_frames, 2, H, W), ``surface_m`` (bed + depth, NaN
-    where dry), ``times_s``, ``conserved`` (``volume_m3`` per frame; ``out_m3`` the net volume out through an open
+    Returns ``depth_m`` (n_frames, H, W), ``velocity_m_s`` (n_frames, 2, H, W), ``surface_m`` (bed + depth, so the
+    bed itself where dry), ``times_s``, ``conserved`` (``volume_m3`` per frame; ``out_m3`` the net volume out through an open
     border, of which ``in_m3`` came in; ``clipped_m3`` added when rounding set negative depths to 0; ``balance_m3`` = end - start + out -
     clipped, which is rounding),
     ``n_steps``, ``courant_max``, ``units`` and, with ``refinement``, ``refinement`` (``l1_depth_m`` per frame between
@@ -354,7 +354,7 @@ def shallow_water_2d(depth_m, cell_size_m, duration_s, bed_m=None, velocity_m_s=
     res = _run(op, h0, b, qr, qc, g, dx, T, closed, order, dt, nf, dry)
     vol = res["volume_m3"]
     out = {"depth_m": res["depth_m"], "velocity_m_s": res["velocity_m_s"],
-           "surface_m": np.where(res["depth_m"] > dry, res["depth_m"] + b, np.nan), "times_s": res["times_s"],
+           "surface_m": res["depth_m"] + b, "times_s": res["times_s"],
            "conserved": {"volume_m3": vol, "out_m3": res["out_m3"], "in_m3": res["in_m3"],
                          "clipped_m3": res["clipped_m3"],
                          "balance_m3": float(vol[-1] - vol[0] + res["out_m3"] - res["clipped_m3"])},
