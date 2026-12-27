@@ -34,17 +34,35 @@ def test_flying_pixel_fraction_matches_real_edges_within_factor_two():
     assert .5 <= ratio <= 2.0
 
 
-def test_real_and_synthetic_corner_bias_have_same_sign_and_scale():
+def test_real_and_synthetic_corner_bias_have_the_same_scale():
     observed = _require(real.wall_corner_bias_mm())
     full = render_scene(noisy=False, multipath=True)
     direct = render_scene(noisy=False, multipath=False)
     corner = full["mpi_ratio"] > .10
     synthetic = 1000 * float(np.median((full["depth"] - direct["depth"])[corner]))
-    # Coordinate conventions differ; both bend away from their local wall
-    # after orienting the real profile from wall toward the junction.
-    assert observed < 0 and synthetic > 0
+    # A second bounce makes the path longer, so the synthetic corner reads too far (R087 item 11). The real number is
+    # the junction strip against the wall: the step of the scene plus the bias, so its sign follows where the mesh
+    # stands and says nothing about the bias (see test_wall_corner_bias_mm_is_the_step_plus_the_bias). Only the
+    # scales are compared.
+    assert synthetic > 0
     assert 10 <= abs(observed) <= 1000
     assert 5 <= abs(synthetic) <= 500
+
+
+def _made_up_capture(junction_m, wall_m, bias_mm, f_led=20e6):
+    """240 x 240: a mesh (rows 0-119), then the wall; the bias is added in rows 100-139, across the junction."""
+    d = np.full((240, 240), wall_m)
+    d[:120] = junction_m
+    d[100:140] += bias_mm / 1000
+    ph = np.repeat((d * 2 * f_led / real.C * 30000)[:, :, None], 13, 2)
+    return {"phase": ph, "amplitude": ph, "f_led": np.full(13, f_led)}
+
+
+@pytest.mark.parametrize("junction_m, bias_mm", [(1.7, 0.0), (1.7, 40.0), (1.9, -40.0), (2.1, 40.0)])
+def test_wall_corner_bias_mm_is_the_step_plus_the_bias(monkeypatch, junction_m, bias_mm):
+    # R087 item 11: the old test asserted opposite signs under the name "same sign"; this pins what the number is.
+    monkeypatch.setattr(real, "read_wall_capture", lambda: _made_up_capture(junction_m, 2.0, bias_mm))
+    assert real.wall_corner_bias_mm() == pytest.approx(1000 * (junction_m - 2.0) + bias_mm, abs=1e-6)
 
 
 def test_rendered_four_phase_data_has_positive_corner_tail():

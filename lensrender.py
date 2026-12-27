@@ -227,7 +227,7 @@ def _trace_back(system, geo, P, D, fresnel=False):
             t = np.where(bad, np.nan, t)
             Q = Pl + t[:, None] * Dl
             if s["ap"] is not None:
-                bad |= np.hypot(Q[:, 0], Q[:, 1]) > s["ap"] * (1.0 + 1e-12)
+                bad |= np.hypot(Q[:, 0], Q[:, 1]) > s["ap"] * s.get("clip_scale", 1.0) * (1.0 + 1e-12)
             nrm = RT._surface_normal(Q, c, s["k"], s["asph"], extra, astig)
             flip = np.sum(nrm * Dl, axis=1) > 0
             nrm[flip] *= -1.0

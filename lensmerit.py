@@ -1273,7 +1273,14 @@ def optimize_lens_operands(system=None, operands=None, variables: str | dict | I
         status, converged, lam = again["status"], again["converged"], again["lam"]
     for gl, i in zip(glass_log, gvars):
         gl["final"] = copy.deepcopy(cur["surfaces"][i]["n"])
+    cur = RT._refit_clip_scale(system, cur)          # fixed while the lens moved, found again for the final shape
     after = merit_evaluate(cur, operands, fl, wls, fw, ww)
+    spots = []
+    for f in fl:
+        try:
+            spots.append(RT.spot_stats(cur, field=f))
+        except ValueError:                           # no ray of this field arrives
+            spots.append(None)
     vars_out = []
     for v in varlist:
         v0, v1 = LO._get(start, v), LO._get(cur, v)
@@ -1286,4 +1293,6 @@ def optimize_lens_operands(system=None, operands=None, variables: str | dict | I
             "rejected_steps": int(rejected), "converged": bool(converged), "status": status, "variables": vars_out,
             "glass": glass_log, "dominant_after": after["dominant"],
             "violated_after": [r["label"] for r in after["table"] if r["sense"] != "eq" and not r["satisfied"]],
+            "rms_by_field": [float("nan") if q is None else float(q["rms_radius"]) for q in spots],
+            "rays_lost_by_field": [None if q is None else int(q["n_vignetted"]) for q in spots],
             "damping_final": float(lam)}

@@ -691,6 +691,7 @@ def optimize_lens(system, variables: str | dict | Iterable[str | dict] | None = 
                                          lambda: any(_bundle_lost(cur, f, w, int(rings), pupil_fill)
                                                      for f, weight in zip(fl, fw) if weight > 0.0 for w in wls))
     status = ("converged" if stationary else "stalled") if stopped else "iterations"
+    cur = RT._refit_clip_scale(system, cur)          # fixed while the lens moved, found again for the final shape
     mf = merit_function(cur, fields=fl, wavelengths=wls, rings=rings, efl_target=efl_target,
                         efl_weight=ew, field_weights=fw, pupil_fill=pupil_fill, device=device)
     names = {"c": "R%d", "t": "t%d", "k": "k%d"}

@@ -966,9 +966,19 @@ def _require_glyphs(font, text, font_path=None, levels=None):
     """``text`` が実際に描けることを確かめる。描けないなら**豆腐を出さずに例外**。
 
     組版(libraqm)が要るのに無い時の例外は、字を持つフォントを代わりに探した時だけ。渡されたフォントか最初の
-    フォントに字が全部あれば、1.3.3 と同じく組版無しで描く。
+    フォントに字が全部あれば、1.3.3 と同じく組版無しで描く —— その時は RuntimeWarning で、字がつながらず
+    並べ替えもされない事(幅もずれる: アラビア語で約 +45 %)を知らせる(R087 の 11 件の 08)。
     """
-    bad = _shaping_line(text, levels) if _layout_is_basic(font) and not _first_font_has(text, font_path) else None
+    basic = _layout_is_basic(font)
+    bad = _shaping_line(text, levels) if basic else None
+    if bad is not None and _first_font_has(text, font_path):
+        warnings.warn(
+            f"the line {bad[:24]!r} needs complex shaping (Indic, Arabic, Hebrew, Thai, ...) but Pillow lays it out "
+            "without libraqm here: the letters are drawn and measured one by one, not joined or reordered, so the "
+            "picture is not the written word and widths are off (about +45 % for Arabic, +13 % for Hindi). Install "
+            "FriBiDi so that Pillow can use libraqm (python -c \"from PIL import features; "
+            "print(features.check('raqm'))\").", RuntimeWarning, stacklevel=3)
+        bad = None
     if bad is not None:
         where = font_path or getattr(font, "path", "the selected font")
         raise ValueError(

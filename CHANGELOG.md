@@ -72,6 +72,129 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   inner-diameter capability moves down to `verified-synthetic`; the other nine stay.
   `docs/MATURITY.md` and `docs/maturity.json` need regenerating with `tools/gen_maturity.py`.
 
+### Lens files: a stop behind a lens no longer cuts the outer ring of the beam
+
+- `lens_file_read` with an entrance-pupil diameter (`ENPD`) or an F-number (`FNUM`) and the object at
+  infinity sets the stop radius through the paraxial pupil, and that radius also sets the size of the
+  beam. Behind a lens the real marginal ray meets the stop farther out, so the stop cut the outer ring
+  of the declared beam. The stop now cuts at the real marginal height (new surface key `clip_scale`,
+  the cut as a multiple of `ap`, never below 1); the beam keeps its declared size. A stop with its own
+  aperture in the file (`CLAP` / `FLAP`) cuts there; until now it cut at the paraxial radius when that was
+  smaller, for example at 9.148 mm instead of 9.8 mm. When the marginal ray does not reach the stop nothing
+  changes and the reason is in `report["notes"]`.
+- Before and after, on axis, 127 rays (`spot_stats(..., rings=6)`): a singlet with ENPD 20 and the
+  stop on its flat back, RMS 0.2351 mm with 91 rays before and 0.4546 mm with all 127 now, the
+  same as with the stop on the front. The bundled example (`ZMX_EXAMPLE`, stop cut 1.5 % wider):
+  on axis 0.005183 mm with 91 rays before, 0.004695 mm with 127 now; at 14 degrees 0.017139 mm with
+  119 rays before, 0.017300 mm with 127 now; at 20 degrees unchanged. Spot values of lens files read
+  this way change; lenses without `clip_scale` give the
+  same answers to the last bit. `trace_rays`, `lens_gpu`, `lensrender`, `raytrace3d` and the lens
+  window cut at `ap * clip_scale`; every configuration of a zoom file has its own `clip_scale`; the pupil, `aim="stop"` and the drawings use `ap` as before.
+- The scale is found on the axis. A field in which the real beam at the stop is wider still loses rays there.
+
+### Lens files: the cut at the stop for near objects, for float by stop size and after an optimisation
+
+- `lens_file_read` finds the real marginal height also when the object is at a finite distance (`ENPD`, `FNUM`). Singlet with
+  the stop on its flat back, object at 80 mm, F/2.5, on axis: RMS 2.1534 mm with 91 of 127 rays before, 2.4605 mm with 127 now.
+- With `FLOA` (the size of the stop is the system aperture) and ray aiming (`RAIM`) on in the file, the real rays are now aimed
+  at the stop (`aim="stop"`). The stop keeps its size. The same singlet, stop radius 9 mm, distant object: RMS 0.2206 mm with
+  91 rays before, 0.3721 mm with 127 now. When a field of the file, or one configuration, cannot be aimed, the rays are
+  launched as before and `report["notes"]` says so. Files with ray aiming off are read as before.
+- `optimize_lens` and `optimize_lens_operands` keep `clip_scale` while the lens moves and find it again for the final shape; an
+  aperture of the stop's own is kept. The bundled example with the default variables, on axis: 36 of 127 rays lost and RMS
+  0.000481 mm before, none lost and 0.000450 mm now. `optimize_lens_operands` also returns `rms_by_field` and
+  `rays_lost_by_field`.
+- `lens_file_write` keeps the number of the active configuration (`MNUM n active`; it was always 1, so the file opened in another
+  zoom position), and writes a `CLAP` for a stop that cuts the axial beam, so that reading it back gives the same rays.
+
+### Lens files: older vignetting rows are read
+
+- `lens_file_read` now reads the older names of the per-field vignetting factors (`ZVDX`, `ZVDY`,
+  `ZVCX`, `ZVCY`, `ZVAN`) as `VDXN` … `VANN`. They used to be listed as an unknown setting and dropped,
+  so the off-axis beam was traced without vignetting. Before and after, the bundled example with
+  `ZVDY 0 -0.1 -0.2` and `ZVCY 0 0.1 0.3` (`spot_stats(..., rings=6)`): RMS at 14 degrees 0.017300 mm
+  before, 0.014448 mm now; at 20 degrees 0.012405 mm before, 0.010600 mm now, the same as with
+  `VDYN` / `VCYN`.
+
+### Lens files: vignetting of image-height fields with a near object
+
+- With fields given as image heights (`FTYP` 2 or 3) and an object at a finite distance, the image is upside
+  down, but `lens_file_read` applied the pupil shift `VDYN` as if the object point were on the same side. The
+  wrong side of the beam was cut. The signs of `vdy` and `van` in `system["vignetting"]` now turn round for a
+  negative magnification: `VDYN 0.2` for an image height of +10 mm gave `vdy` 0.2 before and gives -0.2 now.
+  Fields given as angles or object heights are unchanged.
+
+### Lens files: a curved image surface after a mirror keeps its side
+
+- A lens file keeps one frame through a mirror, while the tracer meets the image surface in the frame of
+  the travel direction. `lens_file_read` took the image radius over unchanged, so after an odd number of
+  mirrors the image surface was bent the wrong way; it now changes sign there, and `lens_file_write`
+  turns it back. Before and after, a spherical mirror (R -200 mm) with the stop at its centre and a
+  concentric image (`CURV -0.01`), ENPD 20, 127 rays: RMS at 5 degrees 0.051690 mm before and
+  0.007702 mm now (0.007760 mm on axis, unchanged). Lenses without a mirror are not affected.
+- `raytrace.lens_system` now says how the sign of `image_R` is measured: along the light, so after an odd
+  number of mirrors it is opposite to the sign of an ordinary surface. The computation is unchanged.
+
+### Tests: the corner-bias gate of the ToF example no longer calls opposite signs "the same"
+
+- `tests/test_tof_realdata.py` asserted `observed < 0 and synthetic > 0` under the name "same sign". The real number
+  from `examples/tof_realdata.wall_corner_bias_mm` is the junction strip against the wall: the step of the scene plus
+  the bias (mesh 0.3 m nearer, bias +40 mm: -260 mm), so its sign says nothing about the bias. The gate now checks
+  the sign of the synthetic corner only and compares the scales; a new test pins what the number is.
+
+### `canny`: the docstring says how wide its lines are
+
+- `canny` has no thinning step (as documented), so a straight step edge is 4 to 5 pixels wide per row at the
+  defaults. The docstring now says so and points to `edges_image` or `sk_canny` for a one-pixel line. The answer
+  does not change.
+
+### `dist_transform_abs`: the docstring warns about the defaults
+
+- At the defaults of `apply` (`a = b = 0.5`) the op returns the city-block distance from the background to the
+  foreground, so the inside of a region is all 0 (the middle of a 9 x 9 square: 0). For the distance inside (5 there)
+  pass `b < 0.5`, and `a < 1/3` for the Euclidean one. The docstring now says so; the answer does not change.
+
+### `train_class_mlp` says whether its training had settled
+
+- The model now carries `loss`, `loss_drop_last_tenth` and `settled`, and an unsettled run warns
+  (`RuntimeWarning`): over the last tenth of the steps the loss fell by 0.5 % or more of the loss of a guess,
+  ln(classes). On made-up data with 10 classes, 32 features and 4000 rows, the default 300 steps end at a
+  loss of 0.58 to 0.62 (test accuracy 75.5 to 77.2 %), 10000 steps at 0.32 to 0.40 (82.5 to 85.8 %). The weights
+  and the default number of steps are the same as before.
+
+### Text that needs shaping, drawn without libraqm, warns
+
+- When the given (or the first) font holds the letters, text that needs shaping (Arabic, Indic, ...) is still drawn
+  letter by letter without libraqm, as in 1.3.3, and `measure_text` returns the width of the unjoined letters
+  (about +45 % for Arabic, +13 % for Hindi). This now warns (`RuntimeWarning`) with how to get libraqm; the picture
+  and the width are the same as before, and nothing is refused.
+
+### `sk_sauvola`: the docstring gives the window limit
+
+- The window is 3 to 15 px (`a`), too small for thick strokes: on a drawn page with strokes of 2 to 18 px the F
+  score of the ink is 78.4 (window 9), 92.1 (15) and 99.9 with a window of 51. The docstring now says so; the answer
+  does not change.
+
+### `varmodel_score` warns when a good image no longer fits the model as a whole
+
+- New key `z_trend`: the largest |value| at the corners of a plane fitted to z on the in-band pixels, in sigmas.
+  Above 1, and with more than three times the expected pixels out of band, the score warns (`RuntimeWarning`) that the declared false-alarm rate does not hold for this image.
+  Made-up images with the light changing across the part: at 5 % a model with `far` 0.1 % flags 5.44 % of a good
+  image, and `z_trend` is about 2.3 (below 0.08 for noise alone; a 20 x 20 px defect leaves it at 0.10). Every other
+  value is the same as before.
+
+### `wet_surface_appearance`: `n_body` for a body with a smooth surface of its own
+
+- The darkening formula is for a bare, rough or porous surface. For plastic, glaze or paint pass `n_body`, the
+  index of its surface: the diffuse part then follows Saunderson's correction with Fresnel layers. Plastic of
+  n = 1.49 at 45 degrees under 100 um of water: wet / dry 1.02 to 1.04 with `n_body=1.49`, where the formula for a
+  bare surface gives 0.52 to 0.82. Without `n_body` every value is the same as before.
+
+### Docs: your own illuminant, and what is not verified in the near-infrared bands
+
+- `spectrum_to_srgb` says how far its D65 curve is from the CIE table (up to 48.5 % at 400 to 700 nm) and that `illuminant=`
+  takes a table of your own. `material_nir_absorption` says that its bands are not verified against real spectra.
+
 ## Unreleased (1.3.6)
 
 ### Defaults that changed since 1.3.5

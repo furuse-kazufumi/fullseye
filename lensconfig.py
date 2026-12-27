@@ -42,7 +42,7 @@ import raytrace as RT
 __all__ = ["lens_configurations", "lens_with_configuration", "lens_configuration_table",
            "lens_configuration_metrics", "lens_add_configuration"]
 
-SURFACE_FIELDS = ("R", "t", "n", "k", "ap", "f", "asph", "a2", "odd", "mirror", "decenter", "tilt")
+SURFACE_FIELDS = ("R", "t", "n", "k", "ap", "clip_scale", "f", "asph", "a2", "odd", "mirror", "decenter", "tilt")
 SYSTEM_FIELDS = ("wavelength_um", "field", "stop", "object_mm", "image_mm", "aim")
 _CONFIG_KEYS = frozenset(("name", "surfaces", "system"))
 METRICS = ("efl", "bfl", "rms_spot", "geo_spot", "mtf", "encircled_energy")
