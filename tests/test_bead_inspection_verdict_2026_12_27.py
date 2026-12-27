@@ -69,3 +69,15 @@ def test_a_dark_bead_in_uneven_light():
     good, gap = 1 - _bead(P) - 0.5 * CC / W, 1 - _bead(P, gap=GAP) - 0.5 * CC / W
     assert _check(P[::15], good, 0.7, polarity="dark")["verdict"] == "ok"
     assert _check(P[::15], gap, 0.7, polarity="dark")["verdict"] != "ok"
+
+
+@pytest.mark.parametrize("step", [0.25, 0.5, 0.8])
+@pytest.mark.parametrize("part", ["whole path", "around the gap"])
+def test_a_shadow_edge_along_the_path_does_not_hide_a_gap(step, part):
+    line = np.column_stack([np.full(1200, 60.3), 20 + 0.1 * np.arange(1200)])
+    gap = _bead(line, gap=(500, 620))
+    for edge in np.arange(-6.0, 6.5, 1.0):
+        shade = step * np.clip((RR - 60.3 - edge) + 0.5, 0, 1)
+        if part != "whole path":
+            shade = shade * ((CC > 60) & (CC < 92))
+        assert not _check(line[::10], gap + shade)["ok"], edge

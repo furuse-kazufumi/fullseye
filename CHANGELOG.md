@@ -100,6 +100,19 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - **The default stays `k` std, with the same masks as before**, because the wider band misses real defects (next section). With
   fewer than 10 good images the default now gives a RuntimeWarning.
 
+### Print verification: `do_ocv_simple` compares a character with `create_ocv_proj`
+
+- `do_ocv_simple(pattern, model, polarity=...)` answers `ok`, `defect` or `unsure` with the quality, the measure that decided and
+  all measures: skeleton distance over the noise floor of the same print, amount of ink, overlap, largest missing or extra piece,
+  edge blur, contrast. The model of `create_ocv_proj` now also keeps its training images; `mean` and `std` are as before.
+- Share answered ok, 14 drawn characters about 70 px high, 1 / 5 training images: good prints 99 / 100 %; another character, a
+  missing square of 20 % of the height, strokes 2 px thinner or 3 px thicker, contrast 0.6 and below, no ink 0 %. **Not reliably
+  seen**: a missing square of 10 % (40 / 66 %), strokes 1 px thinner (60 / 59 %) or 2 px thicker (6 / 20 %), blur of 1 px (31 / 97 %).
+- On photographs of real prints: good label digits are ok, other digits are not; good dot-matrix characters come out unsure as
+  often as ok, and a worn digit with thin white streaks and a partly faded one passed as ok.
+- `apply_bead_inspection_model` on two photographs of sound welds answers `defect`: the welds are hardly brighter than the metal.
+  It is for beads that differ from the ground in brightness.
+
 ### Bead inspection and variation model: checked again on other drawings and on photographs
 
 - Bead, drawn another way (straight, slanted, arc and S; noise to 0.2, blur 1 px, uneven light 0.3; `thresh` 0.5, path

@@ -63,6 +63,10 @@ PARTIAL = {
         "final_genuine.create_ocv_proj",
         "per-pixel mean and standard-deviation template of the training images",
         "no character segmentation or projection model (HALCON OCV)"),
+    "do_ocv_simple": (
+        "final_genuine.do_ocv_simple",
+        "compares one cropped character with the training images (shape, ink, overlap, pieces, edge blur, contrast) and answers ok, defect or unsure",
+        "no character segmentation, no projection model, no choice of what to adapt"),
     "create_bead_inspection_model": (
         "final_genuine.create_bead_inspection_model",
         "stores the reference centre path, the nominal width and a tolerance",

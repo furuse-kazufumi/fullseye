@@ -187,6 +187,10 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     十分に明るく(暗く)ない点。両端の見える点と比べて両脇の地から十分に浮いていれば、照明のむらがあっても ``ok`` にする。
     ビードのすぐ脇(``width`` の 1.5 倍以内)に同じ明るさの物がある所も ``unsure`` になりうる。
 
+    確かめたのは作り物の絵(影の縁が経路に沿う場合も、途切れを ok とは言わない)。公開の溶接の写真 2 枚では、溶接の線と地の
+    明るさの差が小さく、続いた線でも ``defect`` になった。**地より一様に明るいか暗い線(接着剤など)のための op** で、
+    明るさで分かれない溶接には向かない。
+
     **当てにならない条件は** ``notes`` **に書く**: 経路の近くの地がしきい値を越えている(照明のむらか明暗の
     逆で、途切れがビードに見える)、経路の点の間が ``width`` より広い(直線で結んだ所を見る。曲がったビードでは
     良品でも欠けに出る)、幅を測っていない。``checked`` は確かめた種類の一覧。点の無い経路は ValueError。
@@ -330,14 +334,214 @@ def apply_texture_inspection_model(model, image, thresh=3.0):
 def create_ocv_proj(training_images):
     """[部分対応] 学習画像の画素ごとの平均と標準偏差のテンプレート(create_ocv_proj)。
 
-    する: 学習画像を重ねて ``{"mean", "std"}`` を返す。
-    しない: 文字の切り出し・射影のモデル(HALCON の OCV)。字の照合には ``glyphops`` を使う。HALCON 対応の
+    する: 学習画像を重ねて ``{"mean", "std", "images"}`` を返す。照合は ``do_ocv_simple``。
+    しない: 文字の切り出し・射影のモデル(HALCON の OCV)。HALCON 対応の
     数え方では「部分対応」で、対応済みには数えない(``halcon_coverage.PARTIAL``)。
 
     [Partial HALCON analogue] Mean/std template only; no character projection model.
     """
     stack = np.stack([_img(im) for im in training_images], axis=0)
-    return {"mean": stack.mean(0), "std": stack.std(0) + 1e-6}
+    return {"mean": stack.mean(0), "std": stack.std(0) + 1e-6, "images": stack}
+
+
+# measure -> (still good, defect): the deviation from 1 (ratios, as a logarithm), or the value itself
+_OCV_LIMITS = {
+    "shape": (1.15, 3.0),                                       # skeleton distance, in multiples of the floor
+    "ink": (float(np.log(1.35)), float(np.log(1.7))),          # amount of ink against the training images
+    "overlap": (0.30, 0.45),                                   # 1 - intersection over union, aligned
+    "blur": (float(np.log(1.7)), float(np.log(2.5))),          # width of the edges
+    "contrast": (float(np.log(1.35)), float(np.log(2.0))),     # ink against ground
+    "piece": (0.35, 0.8),                                      # largest missing or extra piece, in stroke widths squared
+}
+
+
+def _ocv_glyph(image, light):
+    """One printed character: grey values scaled to 0 (ground) .. 1 (ink), and the contrast; None when there is no ink."""
+    im = _img(image)
+    if im.ndim != 2 or min(im.shape) < 8 or not np.all(np.isfinite(im)):
+        raise ValueError("do_ocv_simple: a character image must be 2-D, at least 8 x 8 and finite (got shape %r)" % (im.shape,))
+    im = im if light else -im
+    rim = np.concatenate([im[0], im[-1], im[:, 0], im[:, -1]])
+    ground = float(np.median(rim))
+    noise = 1.4826 * float(np.median(np.abs(rim - ground)))
+    top = float(np.quantile(im, 0.995)) - ground
+    if not top > max(6.0 * noise, 1e-9 * max(1.0, abs(ground))):
+        return None
+    core = im[im > ground + 0.5 * top]
+    contrast = float(np.median(core)) - ground
+    return (im - ground) / contrast, contrast
+
+
+def _ocv_box(a):
+    r = np.flatnonzero(np.any(a > 0.5, axis=1))
+    c = np.flatnonzero(np.any(a > 0.5, axis=0))
+    return r[0], r[-1] + 1, c[0], c[-1] + 1
+
+
+def _ocv_warp(a, shape, centre, scale, angle=0.0, shift=(0.0, 0.0)):
+    """``a`` resampled so that ``centre`` comes to the middle of ``shape`` (``scale`` source pixels per output pixel)."""
+    from scipy.ndimage import map_coordinates
+    r, c = np.mgrid[0:shape[0], 0:shape[1]].astype(np.float64)
+    r = (r - 0.5 * (shape[0] - 1) - shift[0]) * scale
+    c = (c - 0.5 * (shape[1] - 1) - shift[1]) * scale
+    s, k = np.sin(np.deg2rad(angle)), np.cos(np.deg2rad(angle))
+    return map_coordinates(a, [centre[0] + k * r - s * c, centre[1] + s * r + k * c], order=1, mode="nearest")
+
+
+def _ocv_edge_width(a):
+    """Mean width of the edges in pixels: one over the steepest slope across them (of an image scaled to 0 .. 1)."""
+    from scipy.ndimage import binary_dilation, binary_erosion, maximum_filter
+    g = maximum_filter(np.hypot(*np.gradient(a)), size=3)
+    m = a > 0.5
+    rim = m & ~binary_erosion(m)
+    rim &= binary_dilation(~m)
+    return 1.0 / max(float(np.median(g[rim])), 1e-6) if rim.any() else np.inf
+
+
+def _ocv_compare(pat, ref, contrast_ratio, floor):
+    """The deviations of ``_OCV_LIMITS`` between two characters (scaled to 0 .. 1), the pattern aligned to ``ref``."""
+    from glyphops import glyph_distance, stroke_thickness
+    from scipy.ndimage import distance_transform_edt, label
+    a0, a1, b0, b1 = _ocv_box(ref)
+    h, w = a1 - a0, b1 - b0
+    pad = max(4, int(round(0.15 * max(h, w))))
+    shape = (h + 2 * pad, w + 2 * pad)
+    R = _ocv_warp(ref, shape, (0.5 * (a0 + a1 - 1), 0.5 * (b0 + b1 - 1)), 1.0)
+    p0, p1, q0, q1 = _ocv_box(pat)
+    size = float(np.sqrt(((p1 - p0) * (q1 - q0)) / float(h * w)))
+    size = size if 0.8 <= size <= 1.25 else 1.0                # a missing part must not be stretched to fit
+    mid = np.argwhere(pat > 0.5).mean(axis=0)
+    rm = np.argwhere(R > 0.5).mean(axis=0) - 0.5 * (np.array(shape) - 1)
+    best = (np.inf, 0.0, size, 0.0, 0.0)
+    step = max(1.0, 0.03 * h)
+
+    def cost(ang, sc, dr, dc):
+        d = _ocv_warp(pat, shape, mid, sc, ang, (rm[0] + dr, rm[1] + dc)) - R
+        return float(np.mean(d * d))
+
+    for ang in (-3.0, 0.0, 3.0):                               # coarse, then one parameter at a time
+        for sc in {size, 1.0}:
+            for dr in (-2 * step, 0.0, 2 * step):
+                for dc in (-2 * step, 0.0, 2 * step):
+                    v = cost(ang, sc, dr, dc)
+                    if v < best[0]:
+                        best = (v, ang, sc, dr, dc)
+    steps = [1.5, 0.05 * size, step, step]
+    for _ in range(6):
+        for i in range(4):
+            for sign in (-1, 1):
+                q = list(best[1:])
+                q[i] += sign * steps[i]
+                if abs(q[0]) > 6.0 or not 0.75 <= q[1] <= 1.35:
+                    continue
+                v = cost(*q)
+                if v < best[0]:
+                    best = (v, *q)
+        steps = [0.6 * s for s in steps]
+    P = _ocv_warp(pat, shape, mid, best[2], best[1], (rm[0] + best[3], rm[1] + best[4]))
+    mp, mr = P > 0.5, R > 0.5
+    both = float(np.sum(mp & mr))
+    union = float(np.sum(mp | mr))
+    stroke = max(stroke_thickness(mr), 1.0)
+    reach = max(1.0, 0.25 * stroke)                            # differences along an edge are weight, not pieces
+    piece = 0.0
+    for x, y in ((mr, mp), (mp, mr)):
+        far = x & (distance_transform_edt(~y) > reach) if y.any() else x
+        lab, n = label(far)
+        if n:
+            piece = max(piece, float(np.bincount(lab.ravel())[1:].max()) / stroke ** 2)
+    return {"shape": glyph_distance(R, P) / floor if mp.any() else np.inf,
+            "ink": abs(float(np.log(max(float(mp.sum()), 1.0) / float(mr.sum())))),
+            "overlap": 1.0 - both / max(union, 1.0),
+            "blur": max(0.0, float(np.log(_ocv_edge_width(P) * best[2] / _ocv_edge_width(R)))),
+            "contrast": abs(float(np.log(contrast_ratio))),
+            "piece": piece}
+
+
+def _ocv_against(glyph, value, prints, contrast, limits):
+    """The deviations from the training print that ``glyph`` is nearest to."""
+    out = [_ocv_compare(glyph, ref, value / contrast, floor) for ref, _, floor in prints]
+    return min(out, key=lambda d: max(d[k] / limits[k][1] for k in limits))
+
+
+def _ocv_prepare(images, light):
+    """The training prints with their noise floors, their contrast, the limits and the notes."""
+    from glyphops import _nuisance_variants, glyph_distance
+    from PIL import Image
+    prints = []
+    for i, im in enumerate(images):
+        g = _ocv_glyph(im, light)
+        if g is None:
+            raise ValueError("do_ocv_simple: training image %d shows no ink (polarity=%r)" % (i, "light" if light else "dark"))
+        clean = np.clip(g[0], 0.0, 1.0)
+        floor = float(np.quantile([glyph_distance(clean, v) for v in _nuisance_variants(clean, Image)], 0.95))
+        prints.append((g[0], g[1], max(floor, 0.015)))
+    contrast = float(np.median([p[1] for p in prints]))
+    limits = {k: list(v) for k, v in _OCV_LIMITS.items()}
+    notes = []
+    if len(prints) < 3:
+        notes.append("%d training image(s): the normal spread of the print is not known, fixed limits are used (give 5 or more)"
+                     % len(prints))
+    else:                                                      # what the good prints do among themselves is good
+        for i, (g, value, _) in enumerate(prints):
+            d = _ocv_against(g, value, prints[:i] + prints[i + 1:], contrast, _OCV_LIMITS)
+            for k in limits:
+                limits[k][0] = max(limits[k][0], min(1.1 * d[k], 0.5 * sum(_OCV_LIMITS[k])))
+            worst = max(d, key=lambda k: d[k] / _OCV_LIMITS[k][1])
+            if d[worst] > _OCV_LIMITS[worst][1]:
+                notes.append("training image %d differs from the others like a defect (%s); check that it is good" % (i, worst))
+    return prints, contrast, limits, notes
+
+
+def do_ocv_simple(pattern, model, *, polarity="light"):
+    """[部分対応] 印字 1 文字を ``create_ocv_proj`` の見本と比べ、良・不良・分からない を返す(do_ocv_simple)。
+
+    する: 切り出した 1 文字を見本に合わせ、6 つの量で比べる。``pattern`` は 1 文字だけを切り出した 2-D の絵(8 × 8 以上、縁は地)。``polarity`` は字が地より明るければ ``"light"``、
+    暗ければ ``"dark"``。位置・6 度までの傾き・大きさ(0.75〜1.35 倍)を合わせてから、最も近い見本との違いを 6 つ測る:
+
+    - ``shape``: 骨格どうしの距離(``glyphops.glyph_distance``)を、同じ見本を軽くぼかし・太らせ・細らせ・傾けた時の床で割った値
+    - ``ink``: インクの量の比、``overlap``: 重ならない割合、``piece``: 欠けた(余った)一番大きい塊、線の太さの 2 乗が 1
+    - ``blur``: 縁のぼけ幅の比、``contrast``: 地に対する濃さの比(比は対数で持つ)
+
+    返り値は ``verdict``(``"ok"``・``"defect"``・``"unsure"``)、``ok``(verdict が ok の時だけ True)、``quality``(1 = 見本どおり、
+    0 = 不良)、``reason``(一番効いた量)、``measures``、``limits``(量ごとに [良の限り, 不良の限り]。間は unsure)、``notes``。
+    見本が 3 枚以上なら、見本どうしの違いまでを良とする(良の限りを、不良の限りとの中ほどまで広げる。不良の限りは変えない)。見本は良品だけ、できれば 5 枚以上。
+
+    **測った数**(字の高さ約 70 画素・線 7〜9 画素の描いた字 14 種、見本 1 枚 → 5 枚、ok と答えた割合 %):
+    良品(傾き 2 度、大きさ ±10 %、太さ ±0.5 画素、濃さ 0.8〜1.1、雑音 0.03)99 → 100。欠け 20 % 以上、細り 2 画素以上、太り 3 画素、
+    濃さ 0.6 以下、別の字、白紙は 0。**見逃しうる物**: 欠け 10 % 40 → 66、細り 1 画素 60 → 59、太り 2 画素 6 → 20、
+    ぼけ 1 画素 31 → 97・2 画素 0 → 7、4 画素の点が 6 つ 1 → 3。見本を増やすほど良の幅は広がる。
+    実物の印字の写真 2 枚で 1 回: ラベルの良い字は ok、別の字は defect か unsure。点の集まりで書く印字は点の位置が
+    ずれるので良い字も unsure になりやすく、かすれて薄く残った字や細い白い筋は ok になることがあった。
+    しない: 文字の切り出し、字の読み取り、HALCON の射影のモデルと適応の指定。
+
+    [Partial HALCON analogue] Compares one cropped character with the training images; no segmentation, no projection model.
+    """
+    if polarity not in ("light", "dark"):
+        raise ValueError("do_ocv_simple: polarity must be 'light' or 'dark' (got %r)" % (polarity,))
+    if "images" not in model or len(model["images"]) == 0:
+        raise ValueError("do_ocv_simple: the model has no training images; make it again with create_ocv_proj")
+    light = polarity == "light"
+    ready = model.setdefault("prepared", {})                   # worked out at the first call and kept with the model
+    if polarity not in ready:
+        ready[polarity] = _ocv_prepare(model["images"], light)
+    prints, contrast, limits, notes = ready[polarity]
+    limits, notes, names = {k: list(v) for k, v in limits.items()}, list(notes), list(limits)
+    got = _ocv_glyph(pattern, light)
+    if got is None or got[1] < 0.1 * contrast:
+        return {"verdict": "defect", "ok": False, "quality": 0.0, "reason": "no ink", "measures": {}, "limits": limits,
+                "notes": notes}
+    d = _ocv_against(got[0], got[1], prints, contrast, limits)
+    share = {k: d[k] / limits[k][1] for k in names}
+    if any(d[k] > limits[k][1] for k in names):
+        verdict = "defect"
+    elif any(d[k] > limits[k][0] for k in names):
+        verdict = "unsure"
+        share = {k: d[k] / limits[k][0] for k in names}
+    else:
+        verdict = "ok"
+    return {"verdict": verdict, "ok": verdict == "ok", "quality": max(0.0, 1.0 - max(d[k] / limits[k][1] for k in names)),
+            "reason": max(names, key=lambda k: share[k]), "measures": d, "limits": limits, "notes": notes}
 
 
 # ── Segmentation: GMM 分類 ──────────────────────────────────────────────────── #
