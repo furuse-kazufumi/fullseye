@@ -329,12 +329,14 @@ Changed defaults:
 - Kinematics of a robot arm with joints in a row (module `armkin`; the names are provisional). Calculation only: nothing
   is sent to a robot, and collisions and safety have to be checked separately before a real arm moves.
   - `arm_from_dh` (the convention, standard or modified, and the units must be named), `arm_from_urdf` (opens no file that
-    the URDF refers to), `arm_preset("ur5e")`, `arm_with_tool` (length and direction of a pen).
+    the URDF refers to), `arm_preset("ur5e")`, `arm_with_tool` (length and direction of a pen, and where it starts: a tool may sit
+    beside the flange).
   - `arm_fk`: position and orientation of every joint and of the tip. `arm_jacobian`; `arm_manipulability`: how close the
     arm is to a singular position.
     `base_pose` says where the base stands. The elbow of the UR5e has the range of the newer manual, +-160 degrees;
     `elbow_deg=360` gives the older one. A URDF speed limit of 0 or none is taken as "not stated", with a warning.
-  - `arm_ik`: all answers, up to 8, for 6-joint arms with a spherical wrist or of the UR type; 10,000 poses in about 0.3 s.
+  - `arm_ik`: all answers, up to 8, for 6-joint arms with a spherical wrist or of the UR type; 10,000 poses in about 0.3 s. The
+    angles are moved by as many full turns as the joint range needs (a joint that may only stand between 744 and 746 degrees too).
     `arm_ik_numeric`: any arm, also 7 joints and sliding joints, within the joint ranges. `arm_ik_pen`: the turn about the
     pen is free. Where there is no answer the values are nan and the reason is given (`unreachable`, `limit`, `singular`,
     `not_found`); `reason_count` gives the branches for each reason, and `try_search` says when the search of
@@ -345,11 +347,14 @@ Changed defaults:
     past 180 degrees instead of jumping by 360; points that cannot be reached, or lie near a singular position, are named.
     With `start_rad` it begins where the arm stands, full turns included, and `start_move_rad` says what is left to move.
     Full turns are counted up to four to either side; `turns_capped` names the joints whose range goes further.
-    Joint speed is limited, acceleration is not.
+    Joint speed is limited, acceleration is not. The tip keeps to `tip_speed_m_s` everywhere between the points too, where it runs
+    on a curve because every joint moves evenly.
   - `text_strokes`: characters as lines (ASCII from the Hershey fonts, built in; others thinned from a font file you give),
     `arm_writing_path`: lines on a tilted sheet with the lifts of the pen, `arm_path_error`: how far the drawn line is
     from the wanted one in mm, also between the points, `arm_clearance`: does the arm go through the sheet, the floor or
-    itself (thick rods; those of the UR5e enclose the surfaces its maker publishes). Pairs of parts that cannot come nearer
+    itself (thick rods; those of the UR5e enclose the surfaces its maker publishes). A tool that starts beside the flange
+    (`offset_m`) counts from its true start, and the straight piece from the flange to there counts as a part of its own,
+    `tool mount`. Pairs of parts that cannot come nearer
     are listed apart, what stands on the floor has to be named (`mounted`), and `self_complete` is False when a pair could not be
     compared in every row. Rows outside the joint ranges are compared too and named (`rows_out_of_range`, `notes`).
   - Example: `examples/arm_writes_text.py`, a UR5e writes a word on a tilted sheet.

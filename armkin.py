@@ -417,6 +417,11 @@ def arm_with_tool(arm: dict, length_m: float, *, direction=(0.0, 0.0, 1.0), offs
 
     ``offset_m`` (where the tool starts) and ``direction`` (from there to the tip) are in the frame of the last link.
     The z axis of the tip then points along the tool, out of its tip. A tool that is already there is replaced.
+
+    ``arm["tool_start"]`` keeps where the tool starts. :func:`armpath.arm_clearance` takes the tool as a rod from there to the
+    tip, and what holds it as a second rod, ``"tool mount"``, straight from the origin of the last link (the flange) to the start:
+    a tool beside the flange does not float in the air. With ``length_m`` 0 only the tip is known, and the tool is the rod from
+    the flange to it.
     """
     _check_arm(arm)
     arm = dict(arm)
@@ -425,7 +430,9 @@ def arm_with_tool(arm: dict, length_m: float, *, direction=(0.0, 0.0, 1.0), offs
     if L < 0:
         raise ValueError("length_m must not be negative; turn direction instead")
     R = np.eye(3) if np.allclose(u, (0, 0, 1), rtol=0, atol=1e-15) else _z_to(u)
-    arm["tool"] = _hom(R, _finite("offset_m", offset_m, (3,)) + L * u)
+    start = _finite("offset_m", offset_m, (3,))
+    arm["tool"] = _hom(R, start + L * u)
+    arm["tool_start"] = start.copy() if L > 0 else np.zeros(3)
     return arm
 
 
@@ -678,17 +685,14 @@ def _closed_form(arm: dict, st: dict, T: np.ndarray, tol: float) -> tuple[np.nda
 
 
 def _into_limits(q: np.ndarray, limits: np.ndarray, turning: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Turning joints to (-pi, pi], then by a full turn into the range where that helps; and which joints stay outside."""
+    """Turning joints to (-pi, pi], then by as few full turns as bring them into the range; and which joints stay outside."""
     q = np.where(turning, math.pi - np.mod(math.pi - q, _TWO_PI), q)
     lo, hi = limits[:, 0], limits[:, 1]
-    slack = 1e-12
-    out = (q < lo - slack) | (q > hi + slack)
-    for k in (-_TWO_PI, _TWO_PI):
-        r = q + k
-        use = out & turning & (r >= lo - slack) & (r <= hi + slack)
-        q = np.where(use, r, q)
-        out = out & ~use
-    return q, out
+    lo = lo - 1e-12 * np.maximum(1.0, np.where(np.isfinite(lo), np.abs(lo), 1.0))      # far out the angles themselves are coarser
+    hi = hi + 1e-12 * np.maximum(1.0, np.where(np.isfinite(hi), np.abs(hi), 1.0))
+    first, last = np.ceil((lo - q) / _TWO_PI), np.floor((hi - q) / _TWO_PI)            # all full turns that lead into the range
+    q = np.where(turning & (first <= last), q + _TWO_PI * np.clip(0.0, first, last), q)
+    return q, (q < lo) | (q > hi)
 
 
 def _why(codes: np.ndarray) -> np.ndarray:
@@ -732,7 +736,8 @@ def arm_ik(arm: dict, tip_pose, *, singular_tol: float = 1e-6) -> dict:
 
     A pose at a singular position has no answer here: there two branches fall together or a joint can take any value.
     ``singular_tol`` (sine of the angle, or length / arm length) says how near counts. Angles are given in
-    (-180, 180] degrees, moved by a full turn where only that lies in the range; with a range wider than a full turn
+    (-180, 180] degrees, moved by as few full turns as needed where only that lies in the range (a joint with the range 744 to
+    746 degrees gets 745); with a range wider than a full turn
     (+-360 degrees of a UR5e) the same position is also reached with any joint 360 degrees further, as long as that lies in
     the range; those answers are **not** listed. The angles here can therefore be a full turn away from where the arm stands:
     use :func:`arm_ik_pen` with ``near_rad`` or ``armpath.arm_path`` with ``start_rad``, which take the turns into account.
