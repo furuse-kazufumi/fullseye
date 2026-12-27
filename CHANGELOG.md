@@ -5,6 +5,12 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.7)
+
+### Changed
+
+- Text, boxes, legends, arrows and masks drawn on a picture: only the rows and columns under the mark are computed. Every picture stays the same to the last bit.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
