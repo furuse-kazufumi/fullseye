@@ -144,8 +144,15 @@ def test_the_default_tolerance_follows_the_noise_and_still_sees_a_neighbour(name
     P = P + rng.normal(0, noise_mm * 1e-3, P.shape)
     g = grasp.sample_antipodal_grasps(P, N, n_samples=100, width_max=0.05)
     d = [grasp.collision_free(x, P, details=True, **_REAL) for x in g]
-    free = [x for x, y in zip(g, d) if y["free"]]
-    assert len(free) >= (0.6 if name == "L" else 0.85) * len(g)
+    # 雑音の 5 倍が幅の 5.5 % を超えると、点群だけでは薄い隣の板と分けられない: 測った雑音では「空き」と言わない
+    told = {} if noise_mm == 0.0 else dict(noise=noise_mm * 1e-3)
+    for x, y in zip(g, d):
+        if y["contact_tol"] > 0.0551 * x.width:
+            assert y["free"] is not True
+    known = [grasp.collision_free(x, P, **_REAL, **told) for x in g]
+    free = [x for x, y in zip(g, known) if y]
+    share = (0.6, 0.85) if noise_mm == 0.0 else (0.45, 0.7)      # 散りが雑音より大きく見える所は「不明」(角の近くなど)
+    assert len(free) >= share[name != "L"] * len(g)
     if noise_mm == 0.0:                                        # 雑音が無ければ 2 % のまま、答えも同じ
         assert [y["free"] for y in d] == [grasp.collision_free(x, P, contact_tol=0.02 * x.width, **_REAL) for x in g]
         assert all(y["contact_tol"] == 0.02 * x.width for x, y in zip(g, d))
@@ -153,17 +160,17 @@ def test_the_default_tolerance_follows_the_noise_and_still_sees_a_neighbour(name
         B, _ = _box([0, x.width / 2 + 0.013, 0], [0.03, 0.02, 0.03], 600, np.random.default_rng(2))
         T = grasp.grasp_pose(x)
         B = (B + rng.normal(0, noise_mm * 1e-3, B.shape)) @ T[:3, :3].T + T[:3, 3]
-        assert grasp.collision_free(x, np.vstack([P, B]), **_REAL) is False
+        assert grasp.collision_free(x, np.vstack([P, B]), **_REAL, **told) is False
 
 
 def test_too_much_noise_is_said_and_not_allowed():
     P, _ = _shape("box", np.random.default_rng(0), 4000)
     noisy = P + np.random.default_rng(1).normal(0, 0.001, P.shape)
     d = grasp.collision_free(_held(), noisy, details=True)     # 開きは幅の 1.2 倍 = すき間 4 mm、要る許しは約 5 mm
-    assert d["free"] is False and "too large" in d["reason"] and d["noise"] == pytest.approx(0.001, rel=0.2)
+    assert d["free"] is None and "too large" in d["reason"] and d["noise"] == pytest.approx(0.001, rel=0.2)
     blob = np.random.default_rng(0).normal(0, 0.02, (4000, 3))                 # 面の無い点の塊
     d = grasp.collision_free(_held(), blob, details=True)
-    assert d["free"] is False and "cannot be measured" in d["reason"] and d["noise"] is None
+    assert d["free"] is None and "cannot be measured" in d["reason"] and d["noise"] is None
     d = grasp.collision_free(_held(), noisy, contact_tol=0.0039, details=True)  # 自分で決めた許しは、そのまま使う
     assert d["contact_tol"] == 0.0039 and d["noise"] is None
 
@@ -197,7 +204,7 @@ def test_the_thickness_of_a_sheet_is_not_noise(gap, noise):
 
 def test_a_sheet_that_cannot_be_told_from_noise_is_said():
     noise, why = grasp._cloud_noise(_hollow(np.random.default_rng(0), 0.0002))
-    assert noise is None and "two surfaces" in why
+    assert noise is None and "surfaces so close together" in why
 
 
 def test_a_surface_nearer_than_the_tolerance_is_named():
@@ -241,3 +248,41 @@ def test_two_points_of_one_noisy_face_come_last(name):
     narrow = np.array([x.width < 0.002 for x in g])            # どの形も 6 mm より薄い所は無い
     assert narrow.any() and not narrow[: len(g) // 2].any()
     assert all(x.quality == 0 for x, y in zip(g, narrow) if y)
+
+
+# --- 2 回目の点検(12/27) --------------------------------------------------------------- #
+def _thin_scene(kind, th, gap, noise, seed, n=1500):
+    """幅 40 mm の部品(板厚 th の筒か、中身の見えない箱)と、gap だけ離れた板厚 th の板。長さは m。"""
+    rng = np.random.default_rng(seed)
+    walls = [-0.02, 0.02] + ([-0.02 + th, 0.02 - th] if kind == "tube" else [])
+    walls += [] if gap is None else [0.02 + gap, 0.02 + gap + th]
+    P = np.vstack([_wall(y, rng, n) for y in walls])
+    return P + rng.normal(0, noise, P.shape)
+
+
+@pytest.mark.parametrize("kind", ["tube", "box"])
+@pytest.mark.parametrize("noise", [0.00005, 0.0001, 0.0002, 0.0003, 0.0005])
+def test_a_thin_neighbour_is_never_passed_over_in_silence(kind, noise):
+    """直す前: 板厚 1 mm・雑音 0.2 mm・すき間 0.5 mm で 30 回中 30 回「空き」と言った。"""
+    for th in (0.0005, 0.001, 0.002, 0.003):
+        for gap in (0.0003, 0.0005, 0.001, 0.002):
+            P = _thin_scene(kind, th, gap, noise, 0)
+            d = grasp.collision_free(_held(), P, details=True, **HAND)
+            assert d["free"] is not True and d["reason"]
+
+
+def test_the_noise_you_give_is_the_noise_used():
+    d = grasp.collision_free(_held(), _thin_scene("box", 0.001, None, 0.0005, 0), noise=0.0005, details=True, **HAND)
+    assert d["free"] is True and d["noise"] == 0.0005 and d["contact_tol"] == pytest.approx(0.0025)
+    with pytest.raises(ValueError, match="noise"):
+        grasp.collision_free(_held(), _thin_scene("box", 0.001, None, 0, 0), noise=-1.0)
+
+
+def test_a_cloud_without_the_part_can_be_said_to_be_so():
+    far = _wall(0.15, np.random.default_rng(0))
+    d = grasp.collision_free(_held(), far, details=True, **HAND)
+    assert d["free"] is None and d["n_hits"] == 0 and "0 points are in the way" in d["reason"]
+    assert grasp.collision_free(_held(), far, nothing_there=True, **HAND) is True
+    assert grasp.collision_free(_held(), np.vstack([far, _wall(0.025, np.random.default_rng(1))]), nothing_there=True, **HAND) is False
+    with pytest.raises(ValueError, match="nothing_there"):
+        grasp.collision_free(_held(), far, nothing_there="yes")

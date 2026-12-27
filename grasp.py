@@ -554,7 +554,7 @@ def sample_antipodal_grasps(points, normals=None, n_samples: int = DEFAULT_N_SAM
             raise ValueError("normals has %d rows for %d points" % (Nrm.shape[0], N))
     wmax = diag if width_max is None else wmax_arg
     _, first = np.unique(P, axis=0, return_index=True)
-    if first.size < N:                               # 同じ点は 1 つに(間隔が 0 に見えて、面に垂直に直せなくなる)
+    if first.size < N:                               # 同じ点は 1 つに(間隔が 0 に見えて、面に垂直に直せなくなる)。向きの違う法線があれば最初の 1 つ
         first.sort()
         P, Nrm, N = P[first], Nrm[first], first.size
 
@@ -650,6 +650,11 @@ def grasps_from_mesh(V, F, n_surface: int = 2000, mu: float = 0.5, width_max=Non
 NOISE_MARGIN = 5.0
 #: 幅が点の雑音のこの倍に届かない候補は、同じ面の 2 点と見分けられない。
 NARROW = 6.0
+#: 接点の横の点の散りが、雑音のこの倍までなら同じ 1 枚の面とみなす(点の数による揺れは別に足す)。
+SAME_NOISE = 1.15
+#: 点群から測った雑音で広げてよい許しの幅(つかむ幅に対する割合)。これを超えると、雑音と、重なって見える薄い板とを
+#: 点群だけでは分けられない(幅 40 mm・板厚とすき間 0.3〜1 mm・雑音 0.5 mm で見逃した)。
+WIDEST_GUESS = 0.055
 _NOISE_SEEN: dict = {}
 
 
@@ -705,7 +710,7 @@ def _cloud_noise(P):
     """点群の雑音(面に垂直な向きの標準偏差)と、言えない理由。``(雑音か None, 理由)``。
 
     点を最大 400 個選び、近くの点に 2 次の面を当て、残りから標準偏差を出す。2 次なので曲がった面は雑音に
-    数えない。角が混ざった所は残りが大きく出るので、小さい側の 1/4 の所の値を使う。点が込んで
+    数えない。角が混ざった所は残りが大きく出るので、小さい側の 1/4 と 1/20 の所の値の小さい方を使う。点が込んで
     いて近くの点が雑音に埋もれる時は、面が見えるまで範囲を広げる。それでも面が見えなければ言わない。
 
     薄い板の表と裏のように近くに面が 2 枚以上あると、板の厚みが雑音に見える。1 枚だけに当てた値がずっと小さければ
@@ -743,7 +748,8 @@ def _cloud_noise(P):
         x, y, z, reach = x[use] / reach[use], y[use] / reach[use], z[use], reach[use]
         A = np.stack([np.ones_like(x), x, y, x * x, x * y, y * y], axis=2)
         left = z - np.einsum("nij,nj->ni", A, np.einsum("nij,nj->ni", np.linalg.pinv(A), z))
-        value = float(np.sqrt(np.quantile((left ** 2).sum(axis=1), 0.25) / chi2.ppf(0.25, k - 6)))
+        # 小さい側の 1/20 の値も見る: 点の多い薄い板がそばにあると、1/4 の所までその板の厚みで大きくなる
+        value = min(float(np.sqrt(np.quantile((left ** 2).sum(axis=1), q) / chi2.ppf(q, k - 6))) for q in (0.25, 0.05))
         if value <= 0.15 * float(np.median(reach)):
             sd = value
             break
@@ -755,12 +761,35 @@ def _cloud_noise(P):
         single = 1.1 * float(np.quantile(one, 0.25)) if one.size else np.inf      # 1/4 の所は 1 割ほど小さく出る
         if single < 0.5 * sd:                                  # 面が 2 枚以上: 1 枚のまわりのずれを使う
             out = (single, "")
-        elif one.size and np.median(share) > 0.8 and np.median(peak) < 2.2:
-            out = (None, "it has two surfaces so close together that noise and thickness cannot be told apart")
+        elif one.size and np.median(share) > 0.8 and np.median(peak) < 2.5:
+            out = (None, "it has surfaces so close together that noise and thickness cannot be told apart")
     if len(_NOISE_SEEN) >= 8:
         _NOISE_SEEN.clear()
     _NOISE_SEEN[key] = out
     return out
+
+
+def _face_scatter(u, w, over, limit):
+    """接点の面のまわりの散り ``(標準偏差, 点の数, 外側の余分な点の数)``。点が 30 個に届かなければ ``None``。
+
+    ``over``: 接点からの張り出し(外が正)。``limit`` までの点に 2 次の面を当てる。面の端の先にある横の面や、曲がって
+    逃げる所は内側へ遠く離れるので、内側だけは 3 倍の標準偏差で外す。外側は外さない(隣の面かもしれない)。
+    """
+    use = np.abs(over) <= limit
+    if np.count_nonzero(use) < 30:
+        return None
+    size = max(float(np.ptp(u[use])), float(np.ptp(w[use])), 1e-300)
+    x, y = u / size, w / size
+    A = np.column_stack([np.ones_like(x), x, y, x * x, x * y, y * y])
+    left, sd = over, limit
+    for _ in range(6):
+        if np.count_nonzero(use) < 30:
+            return None
+        c = np.linalg.lstsq(A[use], over[use], rcond=None)[0]
+        left = over - A @ c
+        sd = float(np.sqrt((left[use] ** 2).sum() / (np.count_nonzero(use) - 6)))
+        use = (np.abs(over) <= limit) & (left > -3.0 * sd)
+    return sd, int(np.count_nonzero(use)), left[use]
 
 
 def _second_surface(over, tol, noise):
@@ -776,11 +805,17 @@ def _second_surface(over, tol, noise):
     for i in wide:
         if o.size - (i + 1) >= 3 and i + 1 >= 3:
             return float(o[i + 1])
+    # もっと近い面: 点の並びの平均の間隔の 10 倍の空きは、1 枚の面ではまず起きない(100 点で 0.5 %)
+    near = np.flatnonzero((empty > max(10.0 * (o[-1] - o[0]) / o.size, 4.0 * noise, 1e-6 * tol)) & (o[1:] > 0.0))
+    for i in near:
+        if o.size - (i + 1) >= 8 and i + 1 >= 8:
+            return float(o[i + 1])
     return None
 
 
 def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *, finger_width=None,
-                   finger_thickness: float = 0.0, tip_len=None, contact_tol=None, details: bool = False):
+                   finger_thickness: float = 0.0, tip_len=None, contact_tol=None, noise=None,
+                   nothing_there=None, details: bool = False):
     """Coarse finger-sweep collision check (approximate).
 
     Models the two jaws as slabs that start ``gripper_width/2`` from the grasp centre on each side of the
@@ -795,12 +830,16 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     noise is measured on the cloud itself (scatter about a smooth surface through neighbouring points), so a
     clean cloud keeps the 2 %. The two sides of a thin sheet are told apart and do not count as noise. A second
     surface that stands clear of the contact but nearer than ``contact_tol`` is in the way too, unless you gave
-    ``contact_tol``; a single wire that near is missed. When the noise cannot be measured, or the tolerance would
-    reach half the width of the part or two thirds of the room up to the open finger, the grasp is not free and
-    ``reason`` says so.
+    ``contact_tol``; a single wire, or a step such as a name plate, that near is not told from it.
+
+    Noise and thin sheets that nearly touch look alike in a cloud. When points stick out and the noise cannot be
+    measured, would need more than 5.5 % of ``grasp.width``, or does not explain the scatter beside the contacts, the
+    answer is ``None`` with a ``reason``. Pass ``noise`` when you know it from the sensor; it is then used as it is,
+    so a value that is too large hides a neighbour.
 
     When no point of the cloud lies in the space of the hand, nothing was checked, and the answer is ``None``
-    (unknown), not ``True``. A cloud coarser than the finger lets a finger through between its points: compare
+    (unknown), not ``True``: a wrong unit or frame looks the same as a cloud without the part. Pass
+    ``nothing_there=True`` when you took the part out of the cloud yourself. A cloud coarser than the finger lets a finger through between its points: compare
     ``n_points`` with what you expect.
 
     Parameters (lengths in the unit of the cloud)
@@ -818,6 +857,10 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     finger_thickness : float
         Size of the open finger outwards. The default 0 does not see a neighbour that stands just outside the
         opening.
+    noise : float, optional
+        Standard deviation of the points along the surface normal. Default: measured on the cloud.
+    nothing_there : bool, optional
+        The answer when no point lies in the space of the hand. Default ``None``.
     details : bool
         ``False`` returns ``True``/``False``/``None``. ``True`` returns a dict: ``free``, ``reason`` (empty when
         free), ``n_points`` (points of the cloud in the space of the hand, the part between the fingers
@@ -845,13 +888,18 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     ft = length(finger_thickness, 0.0, "finger_thickness", True)
     tol = length(contact_tol, 0.02 * width, "contact_tol", True)
     room = 0.5 * (gw - width)                        # 物と開いた指の間(片側)
-    noise = None
+    if nothing_there not in (None, True, False):
+        raise ValueError("nothing_there must be True, False or None, got %r" % (nothing_there,))
+    given = None if noise is None else length(noise, 0.0, "noise", True)
+    noise = given
 
-    def answer(rows, why=""):
-        free = not (why or rows.size)
+    def answer(rows, why="", unsure=False):
+        free = None if unsure else not (why or rows.size)
         if free and not n_points:
-            free, why = None, ("no point of the cloud lies in the space of the hand, so nothing was checked; compare the "
-                               "unit and the frame of the cloud with those of the grasp")
+            free, why = nothing_there, ("" if nothing_there else
+                                        "0 points are in the way, but no point of the cloud lies in the space of the hand at "
+                                        "all: the cloud may be in another unit or frame, or the part was taken out of it (then "
+                                        "pass nothing_there=True)")
         elif free and small:
             free, why = None, ("the whole cloud is %.3g long and the grasp is %.3g wide, so nothing was checked; compare "
                                "their units" % (small, width))
@@ -868,8 +916,8 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
 
     T = grasp_pose(grasp)
     local = (P - T[:3, 3]) @ T[:3, :3]               # columns: u=approach, v=axis, w=z
-    u, v, w = local[:, 0], np.abs(local[:, 1]), np.abs(local[:, 2])
-    reach = (u >= -fl) & (u <= tip) & (w <= 0.5 * fw) & (v <= 0.5 * gw + ft)
+    u, v, w = local[:, 0], np.abs(local[:, 1]), local[:, 2]
+    reach = (u >= -fl) & (u <= tip) & (np.abs(w) <= 0.5 * fw) & (v <= 0.5 * gw + ft)
 
     n_points = int(np.count_nonzero(reach))
     size = float(np.ptp(P, axis=0).max()) if P.shape[0] > 1 else np.inf
@@ -887,27 +935,64 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     if contact_tol is not None:
         return answer(rows)
     over = v[reach] - 0.5 * width
-    if rows.size == 0:
-        if _second_surface(over, tol, 0.0) is None:
-            return answer(rows)
-        noise, _ = _cloud_noise(P)
-        apart = None if noise is None else _second_surface(over, tol, noise)
-        return answer(rows, "" if apart is None else beside % (apart, tol))
+    sides = [reach & side for side in (local[:, 1] > 0, local[:, 1] <= 0)]
 
-    # 当たった点が、雑音で張り出した自分の面かもしれない: 点群の雑音を測って許しを決め直す
-    noise, unsaid = _cloud_noise(P)
-    if noise is None:
-        if P.shape[0] < 50:                          # 点が少なくて雑音を言えない: 2 % のまま
-            return answer(rows)
-        return answer(rows, "%d points stick out beyond the contacts, and the noise of the cloud cannot be measured "
-                            "(%s); pass contact_tol" % (rows.size, unsaid))
-    if NOISE_MARGIN * noise > tol:
-        tol = NOISE_MARGIN * noise
-        # 許しの内側は調べられない。指までのすき間の 1/3 は残す(残りが僅かだと、隣の物を見逃す)
-        if 1.5 * tol > room or tol >= 0.5 * width:
-            return answer(rows, "the noise of the cloud, %.4g, is too large for this grasp: %.4g on each side is "
-                                "needed to tell the part from an obstacle, and there is %.4g up to the open finger "
-                                "and half the width is %.4g" % (noise, tol, room, 0.5 * width))
-        rows = in_the_way()
-    apart = None if rows.size else _second_surface(over, tol, noise)
-    return answer(rows, "" if apart is None else beside % (apart, tol))
+    def blurred(limit, noise, same=SAME_NOISE, few=0.01):
+        """接点の横の点が、雑音 1 枚分より散っているか。(散り, 言い表せない理由) か None。"""
+        faces = [_face_scatter(u[s], w[s], v[s] - 0.5 * width, limit) for s in sides]
+        seen = [f for f in faces if f is not None]
+        quiet = noise if given is not None else min([noise] + [f[0] for f in seen])
+        for sd, n, left in seen:
+            if (sd > quiet * (same + 1.5 / np.sqrt(2.0 * n))
+                    or np.count_nonzero(left > 3.0 * quiet) > 3 + few * n):
+                return sd, ""
+        return (0.0, "too few points beside a contact") if len(seen) < 2 else None
+
+    another = ("the points beside a contact scatter by %.4g, more than the noise %.4g: another surface may stand within "
+               "%.4g of the contact, too near to tell; pass noise or contact_tol if you know better")
+    if rows.size == 0:
+        apart = _second_surface(over, tol, noise or 0.0)
+        if apart is not None and noise is None:
+            noise, _ = _cloud_noise(P)
+            apart = None if noise is None else _second_surface(over, tol, noise)
+        if apart is not None:                        # 銘板のような段かもしれないほど近ければ「分からない」
+            return answer(rows, beside % (apart, tol), apart <= 0.3 * tol)
+        faces = [f for f in (_face_scatter(u[s], w[s], v[s] - 0.5 * width, tol) for s in sides) if f is not None]
+        if faces and max(f[0] for f in faces) > 0.02 * tol:      # きれいな面なら、雑音を測るまでもない
+            if noise is None:
+                noise, _ = _cloud_noise(P)
+            if noise is not None and noise > 0.02 * tol:
+                found = blurred(tol, noise, 1.4, 0.03)   # 許しは広げていないので、はっきり違う時だけ
+                if found is not None and not found[1]:
+                    return answer(rows, another % (found[0], noise, tol), True)
+        return answer(rows)
+
+    # 当たった点が、雑音で張り出した自分の面かもしれない: 雑音だと示せた時だけ、許しを広げる
+    if given is None:
+        noise, unsaid = _cloud_noise(P)
+        if noise is None:
+            if P.shape[0] < 50:                      # 点が少なくて雑音を言えない: 2 % のまま
+                return answer(rows)
+            return answer(rows, "%d points stick out beyond the contacts, and the noise of the cloud cannot be measured "
+                                "(%s); pass noise or contact_tol" % (rows.size, unsaid), True)
+    if NOISE_MARGIN * noise <= tol:
+        return answer(rows)
+    tol = NOISE_MARGIN * noise
+    if np.any(v[rows] > 0.5 * width + tol + MIN_SEPARATION):
+        return answer(in_the_way())                  # 雑音では届かない所に点がある
+    # 許しの内側は調べられない。指までのすき間の 1/3 は残す(残りが僅かだと、隣の物を見逃す)
+    if 1.5 * tol > room or tol >= 0.5 * width:
+        return answer(rows, "the noise of the cloud, %.4g, is too large for this grasp: %.4g on each side is "
+                            "needed to tell the part from an obstacle, and there is %.4g up to the open finger "
+                            "and half the width is %.4g" % (noise, tol, room, 0.5 * width), True)
+    if given is None and tol > WIDEST_GUESS * width:
+        return answer(rows, "%d points stick out by no more than the noise of the cloud, %.4g, would explain, but surfaces "
+                            "that close together look the same as noise; pass noise (what the sensor is known to give) or "
+                            "contact_tol" % (rows.size, noise), True)
+    found = blurred(tol, noise)
+    if found is not None:
+        if found[1]:
+            return answer(rows, "%d points stick out by no more than noise would (%.4g), but there are %s to tell noise from "
+                                "another surface; pass contact_tol" % (rows.size, tol, found[1]), True)
+        return answer(rows, another % (found[0], noise, tol), True)
+    return answer(np.zeros(0, np.int64))

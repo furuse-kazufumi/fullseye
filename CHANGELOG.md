@@ -27,6 +27,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `convert_pose_type` with NaN, or with several poses at once | passed through | refused |
 | `get_pose_type` of an answer of `convert_pose_type` | always `"point_3d_and_euler_xyz"` | the type the answer names |
 
+- `collision_free` could call a grasp free with a thin neighbour 0.3 to 2 mm away, because it took the thickness of the sheets for noise.
+  Where noise and a second surface cannot be told apart it now returns `None` with a reason. This is more often than before for noisy
+  clouds: pass the new `noise=` (from the sensor) or `contact_tol=`. `nothing_there=True` answers `True` when you took the part out of the cloud.
 - `solve_pnp`, `pnp_pose` and `dlt_pose` on flat or thin models: the refinement could stop at a pose that did not fit best, tens of
   degrees off. The mirrored pose is tried too, and the better one is returned. An answer that was already the best is unchanged;
   a call on a flat model takes about 3 times as long (some milliseconds).
