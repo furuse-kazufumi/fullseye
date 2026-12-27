@@ -8,7 +8,7 @@ gpu: なし
 examples: [group_parts]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # group_count — SHAPE2D `group` op
