@@ -1375,6 +1375,19 @@ def _b_spc_mt_unit_space(pool, rng):
     return (rng.normal(0.0, 1.0, size=(60, 4)),), {}
 
 
+def _mt_table(rng):
+    """Good 1..30 and bad 31..40 that overlap, moved in three columns: only then do ``miss_cost`` and ``terms`` have something to decide."""
+    x = rng.normal(0.0, 1.0, size=(40, 4))
+    x[30:, :3] += 1.3
+    x[:2, 3] = np.nan                               # 7 % of the good ones: ``most_missing`` decides
+    return dict(zip("abcd", x.T))
+
+
+def _b_mt_limit(pool, rng):
+    good, bad = rng.chisquare(4, 40) / 4, rng.chisquare(4, 20) / 4 * 2.5
+    return (good, bad), {}
+
+
 def _b_spc_mt_distance(pool, rng):
     # ★単位空間は渡さない(渡すなら 3 つ全部)。渡さない形は「データ自身から
     #   作る」訓練時の呼び方で、ファザーが最も広く回せる。
@@ -8519,6 +8532,13 @@ OP_ARG_BUILDERS = {
     "spc_hotelling_t2": _b_spc_hotelling_t2,
     "spc_mt_unit_space": _b_spc_mt_unit_space,
     "spc_mt_distance": _b_spc_mt_distance,
+    # 表の上の MT 法(2026-12-27): 良品 1..30、不良 31..40。不良は 3 列で少しずれて重なる
+    "mt_space": lambda pool, rng: ((_mt_table(rng),), {"good": list(range(1, 31))}),
+    "mt_distance": lambda pool, rng: ((__import__("mtmethod").mt_space(_mt_table(rng)), _mt_table(rng)), {}),
+    "mt_items": lambda pool, rng: ((_mt_table(rng), list(range(1, 31)), list(range(31, 41))), {}),
+    "mt_limit": _b_mt_limit,
+    "mt_ranges": lambda pool, rng: ((_mt_table(rng), list(range(1, 31)), list(range(31, 41))), {}),
+    "mt_optimize": lambda pool, rng: ((_mt_table(rng), list(range(1, 31)), list(range(31, 41))), {}),
     "spc_mt_sn_ratio": _b_spc_mt_sn_ratio,
     "graph_degree_summary": _b_graph_adj,
     "graph_cycle3": _b_graph_adj,
@@ -9899,6 +9919,9 @@ NONFINITE_BY_CONTRACT = {"camera_convention_find",      # error_px = inf: 点が
                          "ball_truth",          # "markers_uv" は球の裏側の模様が NaN(docstring どおり)
                          "reproject",           # カメラの後ろ(深度 ≤ 0)の点は NaN(docstring どおり)
                          "kalman_ca",           # "innovation" は観測の無いコマ(z が NaN)で NaN
+                         "mt_distance",         # 値の欠けた行の md_sq は NaN(docstring どおり)
+                         "mt_limit",            # 当てはまる分布が無い時の "F" と "fit" は NaN(docstring どおり)
+                         "mt_optimize",         # 上の答えを "limit" に持つ(docstring どおり)
                          "object_items",        # "wobble_*" と "scaling" だけ NaN = 目安・規則が無い(docstring どおり、列と条件は test_object_turning が固定)
                          "object_table",        # 小さすぎて決まらない値は NaN、理由は "missing"(docstring どおり)
                          "ken_truth",           # "radius_px" はカメラの後ろ(深度 ≤ 0)で NaN(docstring どおり)
