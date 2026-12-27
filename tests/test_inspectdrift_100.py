@@ -1,6 +1,9 @@
 """inspectdrift: drift of an inspection run at a fixed threshold, autocorrelation, a golden part and an audit."""
 import hashlib
 import json
+import os
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -50,13 +53,18 @@ def test_a_brightness_step_points_at_the_imaging_and_since_when():
     assert "brightness" in r["can_say"][0]
 
 
-def test_the_golden_part_tells_the_parts_from_the_imaging():
+def _two(rng, shots, shift=0.0):
+    """Two reference parts: one that scores like many parts, one near the threshold of 2.5."""
+    return {"score": np.array([[1.0], [2.4]]) + shift + rng.normal(0, 0.2, (2, shots))}
+
+
+def test_the_golden_parts_tell_the_parts_from_the_imaging():
     rng = np.random.default_rng(4)
-    b = D.drift_baseline({"score": _parts(1000, 0.02, rng)}, 2.5, golden={"score": rng.normal(1.0, 0.2, 20)})
+    b = D.drift_baseline({"score": _parts(1000, 0.02, rng)}, 2.5, golden=_two(rng, 20))
     more = {"score": _parts(400, 0.12, rng)}
-    r = D.drift_monitor(b, more, golden={"score": rng.normal(1.0, 0.2, 10)})
-    assert r["cause"] == "parts" and r["since"] is not None
-    r = D.drift_monitor(b, {"score": _parts(400, 0.02, rng) + 1.5}, golden={"score": rng.normal(2.5, 0.2, 10)})
+    r = D.drift_monitor(b, more, golden=_two(rng, 10))
+    assert r["cause"] == "parts" and r["since"] is not None and len(r["golden"]["score"]["parts"]) == 2
+    r = D.drift_monitor(b, {"score": _parts(400, 0.02, rng) + 1.5}, golden=_two(rng, 10, 1.5))
     assert r["cause"] == "imaging" and r["golden"]["score"]["moved"]
     r = D.drift_monitor(b, more)
     assert r["cause"] == "unknown" and any("golden" in c for c in r["cannot_say"])
@@ -248,3 +256,239 @@ def test_the_fingerprint_is_of_the_values_not_of_the_machine():
     x = np.array([0.0, 1.5, -2.25])
     want = hashlib.sha256(b"5:3:score" + x.astype("<f8").tobytes()).hexdigest()
     assert D._fingerprint({"score": x}) == want == D._fingerprint({"score": np.array([-0.0, 1.5, -2.25]).astype(">f8")})
+
+
+# ---- 1.3.8: one answer however the calls are cut, causes only where the golden shots reach, calibration ---------------
+def _same(whole, last, at):
+    """What a call says about the series: the same whether it saw all of it or only the parts from *at* on."""
+    assert last["state"] == whole["state"] and last["cause"] == whole["cause"]
+    assert last["cannot_say"] == whole["cannot_say"] and last["audit"]["streams_alarmed"] == whole["audit"][
+        "streams_alarmed"]
+    assert (last["since"] is None) == (whole["since"] is None)
+    assert whole["since"] is None or last["since"] + at == whole["since"]
+    assert len(whole["streams"]) == 5 and len(whole["threshold"]) >= 9
+    for k, w in whole["streams"].items():
+        v = last["streams"][k]
+        assert (v["state"], v["direction"]) == (w["state"], w["direction"]), k
+        for q in ("since", "frozen_since"):
+            assert (None if v[q] is None else v[q] + at) == w[q], (k, q)
+    for k, w in whole["threshold"].items():
+        v = last["threshold"][k]
+        assert v == w or (w != w and v != v), k
+
+
+def _chunked(b, x, cuts, whole, **kw):
+    prev, states, firsts, edges = None, [], {}, [0, *cuts, x["score"].size]
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        prev = D.drift_monitor(b, {k: v[lo:hi] for k, v in x.items()}, previous=prev, **kw)
+        states.append(prev["states"])
+        for k, v in prev["streams"].items():
+            for q in ("first_drifting", "first_stop"):
+                if v[q] is not None:
+                    firsts.setdefault((k, q), v[q] + lo)
+    assert np.array_equal(np.concatenate(states), whole["states"])
+    assert len(whole["streams"]) == 5
+    for k, v in whole["streams"].items():
+        for q in ("first_drifting", "first_stop"):
+            assert firsts.get((k, q)) == v[q], (k, q)
+    return prev, edges[-2]
+
+
+def _histories(rng):
+    """Six lines: unchanged, a step, a change that went away again, two changes far apart, frozen, more rejects."""
+    n = 3000
+    out = []
+    for kind in range(6):
+        x, br = _parts(n, 0.02, rng), 100 + rng.normal(size=n)
+        if kind == 1:
+            x[1900:] += 1.0
+        if kind == 2:
+            x[300:420] += 2.0
+        if kind == 3:
+            x[200:300] += 2.0
+            br[2300:2500] -= 2.0
+        if kind == 4:
+            br[2500:2600] = br[2500]
+        if kind == 5:
+            x[2000:] = _parts(n - 2000, 0.15, rng)
+        out.append({"score": x, "brightness": br})
+    return out
+
+
+def test_the_answer_does_not_depend_on_where_the_calls_are_cut():
+    rng = np.random.default_rng(138)
+    b = D.drift_baseline({"score": _parts(1000, 0.02, rng), "brightness": 100 + rng.normal(size=1000)}, 2.5,
+                         golden=_two(rng, 20), defect_scores=rng.normal(4, 1, 200))
+    gold = _two(rng, 10)
+    seen, done = set(), 0
+    for x in _histories(rng):
+        whole = D.drift_monitor(b, x, golden=gold)
+        seen.add((whole["cause"], whole["state"], whole["worst"]))
+        for i in range(40):
+            cuts = np.sort(rng.choice(np.arange(1, 3000), int(rng.integers(1, 25)), replace=False)).tolist()
+            last, at = _chunked(b, x, cuts, whole, golden=gold)
+            _same(whole, last, at)
+            done += 1
+    assert done == 240 and {c for c, _, _ in seen} >= {"none", "parts", "unknown"}
+
+
+def test_going_on_after_a_restart_from_plain_text_and_in_another_process():
+    rng = np.random.default_rng(139)
+    base = _parts(400, 0.05, rng)
+    x = np.concatenate([_parts(700, 0.05, rng), _parts(300, 0.05, rng) + 1.2])
+    b = D.drift_baseline({"score": base}, 2.5)
+    whole = D.drift_monitor(b, {"score": x})
+    first = D.drift_monitor(b, {"score": x[:830]})
+    kept = json.dumps({"carry": first["carry"], "audit": first["audit"]})
+    code = ("import json, sys, inspectdrift as D\nq = json.load(sys.stdin)\n"
+            "b = D.drift_baseline({'score': q['base']}, 2.5)\n"
+            "r = D.drift_monitor(b, {'score': q['x']}, previous=q['kept'])\n"
+            "print(json.dumps([r['states'].tolist(), r['since'], r['cause'], r['threshold']['reject_rate_recent'], "
+            "r['threshold']['reject_rate_if_imaging_moved']]))")
+    root = os.path.dirname(os.path.abspath(D.__file__))
+    run = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, timeout=120,
+                         input=json.dumps({"base": base.tolist(), "x": x[830:].tolist(), "kept": json.loads(kept)}))
+    assert run.returncode == 0, run.stderr
+    states, since, cause, counted, est = json.loads(run.stdout.splitlines()[-1])
+    assert states == whole["states"][830:].tolist() and since + 830 == whole["since"] and cause == whole["cause"]
+    assert [counted, est] == [whole["threshold"][k] for k in ("reject_rate_recent", "reject_rate_if_imaging_moved")]
+
+
+def test_the_recent_rejects_are_counted_over_the_calls():
+    rng = np.random.default_rng(140)
+    b = D.drift_baseline({"score": rng.normal(size=1000)}, 0.25)
+    x, r = rng.normal(size=240), None
+    for i in range(0, 240, 6):
+        r = D.drift_monitor(b, {"score": x[i:i + 6]}, previous=r)
+    assert r["threshold"]["n_recent"] == 50
+    assert r["threshold"]["reject_rate_recent"] == sum(v >= 0.25 for v in x[-50:]) / 50
+
+
+@pytest.mark.parametrize("other", [{"threshold": 0.5}, {"version": "B"}])
+def test_a_history_is_not_carried_over_to_another_threshold_or_version(other):
+    rng = np.random.default_rng(141)
+    s = {"score": rng.normal(size=500)}
+    old = {"threshold": 0.25, "version": "A"}
+    r = D.drift_monitor(D.drift_baseline(s, **old), {"score": rng.normal(size=60)})
+    b = D.drift_baseline(s, **dict(old, **other))
+    with pytest.raises(ValueError, match="another " + next(iter(other))):
+        D.drift_monitor(b, {"score": [0.75]}, previous=r)
+    fresh = D.drift_monitor(b, {"score": [0.75]}, audit_prev=r["audit"]["hash"])
+    assert D.drift_audit_check([r["audit_line"], fresh["audit_line"]])["ok"]
+    again = D.drift_baseline(s, **old, golden={"score": rng.normal(1, 0.1, 10)})     # golden shots added: same history
+    assert D.drift_monitor(again, {"score": [0.75]}, previous=r)["audit"]["continued"]
+
+
+def _restless(n, rng):
+    """Signs independent, sizes in calm and restless stretches."""
+    return rng.choice([-1.0, 1.0], n) * np.exp(0.5 * _ar(n, 0.8, rng))
+
+
+def test_no_earlier_call_changes_an_answer():
+    rng = np.random.default_rng(142)
+    s, x = {"score": _restless(1000, rng)}, {"score": 1.5 * _restless(600, rng)}
+    calls = [dict(), dict(autocorrelation=False), dict(lam=0.3), dict(window=80), dict(threshold=2.0),
+             dict(false_alarm_every=1000)]
+
+    def ask(kw):
+        kw = dict(kw)
+        r = D.drift_monitor(D.drift_baseline(s, kw.pop("threshold", 100.0)), x, **kw)
+        return [r["audit"]["hash"]] + [v["limit_stop"].tolist() for v in r["streams"].values() if "limit_stop" in v] + [
+            r["streams"]["reject_rate"]["count_stop"]]
+    fresh = []
+    for kw in calls:
+        D._SIM.clear()
+        fresh.append(ask(kw))
+    assert fresh[0][1:] != fresh[1][1:]
+    D._SIM.clear()
+    for order in (range(6), reversed(range(6))):
+        for i in order:
+            assert ask(calls[i]) == fresh[i], calls[i]
+
+
+def test_calm_and_restless_stretches_of_an_unchanged_line_do_not_stop_it():
+    """Before 1.3.8 every one of these stopped, after about 130 parts, although the promise is one in 100 000."""
+    rng = np.random.default_rng(143)
+    stopped = 0
+    for _ in range(10):
+        b = D.drift_baseline({"score": _restless(1000, rng)}, 100.0)
+        stopped += D.drift_monitor(b, {"score": _restless(1000, rng)})["worst"] == "stop"
+    assert stopped <= 1
+    x = np.concatenate([_restless(300, rng), 3 * _restless(700, rng)])
+    assert D.drift_monitor(b, {"score": x})["worst"] == "stop"
+
+
+@pytest.mark.parametrize("lam", [0.9, 1.0])
+def test_hardly_any_memory_neither_crashes_nor_breaks_the_promise(lam):
+    rng = np.random.default_rng(144)
+    b = D.drift_baseline({"score": rng.permutation(np.repeat([0.0, 1.0], 500))}, 0.5)
+    r = D.drift_monitor(b, {"score": rng.integers(0, 2, 100).astype(float)}, lam=lam)
+    assert r["states"].shape == (100,) and r["worst"] == "stable"
+    r = D.drift_monitor(b, {"score": np.ones(100)}, lam=lam)            # the other charts still watch
+    assert r["worst"] == "stop" and r["streams"]["score"]["frozen_since"] == 0
+    b = D.drift_baseline({"score": rng.normal(size=1000)}, 9.0)
+    r = D.drift_monitor(b, {"score": rng.normal(size=20000)}, lam=lam)
+    assert r["worst"] != "stop" and (lam < 1 or any("smaller lam" in q for q in r["notes"]))
+
+
+def test_a_gain_about_the_golden_score_is_not_called_a_change_of_the_parts():
+    rng = np.random.default_rng(145)
+    said = []
+    for _ in range(10):
+        s, g = rng.normal(3, 1, 1000), 1 + rng.normal(0, 0.005, 40)
+        b = D.drift_baseline({"score": s}, 3.0, golden={"score": g})
+        r = D.drift_monitor(b, {"score": 1 + 2 * (s - 1)}, golden={"score": 1 + 2 * (g - 1)}, window=1000)
+        said.append((r["worst"], r["cause"]))
+    assert said == [("stop", "unknown")] * 10
+    two = np.array([[1.0], [2.9]]) + rng.normal(0, 0.05, (2, 20))
+    b = D.drift_baseline({"score": s}, 3.0, golden={"score": two})
+    assert D.drift_monitor(b, {"score": 1 + 2 * (s - 1)}, golden={"score": 1 + 2 * (two - 1)})["cause"] == "imaging"
+
+
+def test_a_golden_brightness_alone_says_nothing_about_the_threshold():
+    rng = np.random.default_rng(146)
+    s, g = rng.normal(3, 1, 1000), 1 + rng.normal(0, 0.005, 40)
+    b = D.drift_baseline({"score": s}, 3.0, golden={"brightness": g})
+    r = D.drift_monitor(b, {"score": s}, golden={"brightness": g + 0.1})
+    assert r["state"] == "stable" and r["golden"]["brightness"]["moved"]
+    assert len(r["can_say"]) >= 1 and len(r["cannot_say"]) >= 1
+    assert not any("threshold" in c for c in r["can_say"]) and any("threshold" in c for c in r["cannot_say"])
+    r = D.drift_monitor(b, {"score": s + 1}, golden={"brightness": g + 0.1})          # the scores moved: by what?
+    assert r["worst"] == "stop" and r["cause"] == "unknown"
+
+
+def test_an_imaging_change_that_is_over_is_not_blamed_on_the_parts():
+    rng = np.random.default_rng(147)
+    b = D.drift_baseline({"score": _parts(1000, 0.02, rng)}, 2.5, golden=_two(rng, 20))
+    x = _parts(600, 0.02, rng)
+    x[100:250] += 2.0
+    r = D.drift_monitor(b, {"score": x}, golden=_two(rng, 10))
+    assert r["worst"] == "stop" and r["cause"] == "unknown" and any("is over" in q for q in r["notes"])
+
+
+def test_a_score_frozen_by_the_camera_is_not_a_change_of_the_parts():
+    rng = np.random.default_rng(148)
+    b = D.drift_baseline({"score": _parts(1000, 0.02, rng)}, 2.5, golden=_two(rng, 20))
+    x = _parts(400, 0.02, rng)
+    x[100:] = 2.0
+    r = D.drift_monitor(b, {"score": x}, golden=_two(rng, 10))
+    assert r["streams"]["score"]["frozen_since"] == 100 and r["cause"] == "unknown"
+
+
+def test_a_constant_stream_beside_the_score_does_not_stop_the_monitor():
+    rng = np.random.default_rng(149)
+    s, flat = rng.normal(size=1000), np.full(1000, 100.0)
+    b = D.drift_baseline({"score": s, "brightness": flat}, 3.0, golden={"score": 1 + rng.normal(0, 0.1, 10),
+                                                                        "brightness": np.full(10, 90.0)})
+    assert len(b["notes"]) >= 1
+    assert any("brightness" in q for q in b["notes"])
+    alone = D.drift_baseline({"score": s}, 3.0)
+    x = np.concatenate([rng.normal(size=200), rng.normal(1.5, 1, 200)])
+    r = D.drift_monitor(b, {"score": x, "brightness": flat[:400]},
+                        golden={"score": 1 + rng.normal(0, 0.1, 10), "brightness": np.full(10, 90.0)})
+    assert np.array_equal(r["states"], D.drift_monitor(alone, {"score": x})["states"]) and r["worst"] == "stop"
+    assert r["streams"]["brightness"]["state"] is None and r["golden"]["brightness"]["moved"] is None
+    assert len(r["cannot_say"]) >= 1
+    assert any("brightness" in q and "not watched" in q for q in r["cannot_say"])
+    more = D.drift_monitor(b, {"score": x[:50], "brightness": flat[:50]}, previous=r)
+    assert more["audit"]["continued"]

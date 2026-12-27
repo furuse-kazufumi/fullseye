@@ -31,11 +31,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   - Steps at autocorrelation 0 are stopped after a median of 364 (0.5 sigma), 29 (1 sigma) and 7 parts (2 sigma), at
     0.5 after 229 (1 sigma) and 17 (2 sigma). A drift of 0.1 sigma per 1000 parts takes about 4200 parts, with
     `lam=0.02` about 2400. The start is right for a step and late for a slow drift.
-  - The cause is `imaging` or `parts` only with golden shots that carry the score and are precise enough; otherwise
-    `unknown`. The reject rate estimated for a moved imaging stands beside the counted one, and a contradiction is
+  - Scores of independent sign whose size comes in calm and restless stretches: 225 stops in 2.4 million unchanged
+    parts at one asked in 10 000 (240 allowed; 17 226 before this was simulated). `lam` near 1 leaves the EWMA without
+    memory: it cannot stop at a rare interval then, and `notes` says so.
+  - The cause is `imaging` or `parts` only with golden shots that carry the score, are precise enough and, for `parts`,
+    reach near the threshold: shoot a usual part and one near the threshold (`golden={"score": 2-D, one row per part}`).
+    Otherwise `unknown`. On 1080 simulated changes with one known cause, none was put down to the other one. The reject rate estimated for a moved imaging stands beside the counted one, and a contradiction is
     said (`estimate_agrees`).
   - A log cut off at its end is a valid chain: keep the last hash elsewhere and pass `last_hash`.
-  - `previous=` goes on from the last call, so small lots give the same answer as one long series.
+  - `previous=` goes on from the last call, also from its `carry` and `audit` kept as JSON: lots of any size give the
+    same answer as one long series (state, since when, cause, counted rejects). Another threshold or version is refused.
+  - A constant stream beside the score is named and not watched; the score is.
 
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 
