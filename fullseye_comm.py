@@ -320,12 +320,52 @@ def modbus_parse_response(fc: int, pdu: bytes):
     return True                                        # write echoes -> ok
 
 
+class _NoAnswer(CommError, TimeoutError):
+    """No answer in time; still a TimeoutError for programs that caught that."""
+
+
+class _LineBroken(CommError, ConnectionError):
+    """The connection broke or could not be made; still an OSError for programs that caught that."""
+
+
+def _unknown_whether(pdu: bytes) -> str:
+    """What a request without a usable answer means: nobody knows whether a write was carried out."""
+    if pdu[0] in _KIND_FC_READ.values():
+        return "nothing was read"
+    return "it is not known whether the value was written: it may have been, or may still be"
+
+
+def _check_reply(pdu: bytes, resp: bytes) -> None:
+    """Is *resp* the answer to the request *pdu*? Function, address and value (or count) have to be those that were asked.
+
+    An answer that came late to an earlier request looks like a good one; taken for the answer to this one, a write that the
+    device refused would count as done. A refusal of this function passes; :func:`modbus_parse_response` raises it.
+    """
+    fc = pdu[0]
+    if len(resp) == 2 and resp[0] == (fc | 0x80):
+        return
+    if fc in _KIND_FC_READ.values():
+        count = struct.unpack(">H", pdu[3:5])[0]
+        n = (count + 7) // 8 if fc in (_FC_READ_COILS, _FC_READ_DISCRETE) else 2 * count
+        good = len(resp) == 2 + n and resp[0] == fc and resp[1] == n
+    else:
+        good = resp == pdu[:5]                         # a write is answered with its address and its value or count
+    if not good:
+        raise CommError("the Modbus answer %s does not belong to the request %s" % (resp[:16].hex(" "), pdu[:16].hex(" ")))
+
+
 class ModbusTcpChannel(Channel):
     """A built-in Modbus-TCP client (no third-party library).
 
     Uniform API: ``read(kind, addr, count)`` with *kind* ∈
     {"coil","discrete","holding","input"} → list; ``write(kind, addr, value)`` with
     *kind* ∈ {"coil","holding"} and *value* a bool/int or a list → True.
+
+    An answer counts only when its transaction number, unit, function, address and value are those of the request.
+    After a timeout, a broken connection or an answer that does not fit, :class:`CommError` is raised and the connection
+    is closed, so that a late answer is never taken for the next one; the next call makes a new connection by itself.
+    **A write that timed out may have been carried out**; the message says so. A refusal by the device is certain: the
+    value was not written, and the connection stays.
     """
 
     def __init__(self, host="127.0.0.1", port=502, unit=1, timeout=3.0, connect=True):
@@ -333,14 +373,17 @@ class ModbusTcpChannel(Channel):
         self.timeout = float(timeout)
         self.sock = None
         self._tid = 0
+        self._lost = False                             # closed by a failure, not by the caller: open again when needed
         if connect:
             self.open()
 
     def open(self):
         self.sock = socket.create_connection((self.host, self.port), timeout=self.timeout)
+        self._lost = False
         return self
 
     def close(self):
+        self._lost = False
         if self.sock is not None:
             try:
                 self.sock.close()
@@ -348,12 +391,37 @@ class ModbusTcpChannel(Channel):
                 self.sock = None
 
     def _transact(self, pdu: bytes) -> bytes:
+        if self.sock is None:
+            if not self._lost:
+                raise CommError("the Modbus connection is not open")
+            try:
+                self.open()
+            except OSError as e:
+                raise _LineBroken("no new Modbus connection to %s:%d, nothing was sent: %s" % (self.host, self.port, e)) from e
+        try:
+            return self._exchange(pdu)
+        except BaseException as e:                     # also Ctrl+C: an answer may still be on its way
+            self.close()
+            self._lost = True
+            text = "Modbus %s:%d: %%s; %s. The connection was closed." % (
+                self.host.replace("%", "%%"), self.port, _unknown_whether(pdu))
+            if isinstance(e, TimeoutError):            # socket.timeout is the same class since Python 3.10
+                raise _NoAnswer(text % ("no answer within %g s" % self.timeout)) from e
+            if isinstance(e, OSError) and not isinstance(e, CommError):
+                raise _LineBroken(text % e) from e
+            if isinstance(e, CommError):
+                raise CommError(text % e) from e
+            raise
+
+    def _exchange(self, pdu: bytes) -> bytes:
         self._tid = (self._tid + 1) & 0xFFFF
-        frame = struct.pack(">HHHB", self._tid, 0, len(pdu) + 1, self.unit) + pdu
-        self.sock.sendall(frame)
-        header = self._recv_exactly(7)                 # MBAP header
-        tid, proto, length, unit = struct.unpack(">HHHB", header)
+        self.sock.sendall(struct.pack(">HHHB", self._tid, 0, len(pdu) + 1, self.unit & 0xFF) + pdu)
+        tid, proto, length, unit = struct.unpack(">HHHB", self._recv_exactly(7))       # MBAP header
+        if (tid, proto, unit) != (self._tid, 0, self.unit & 0xFF) or not 3 <= length <= 254:
+            raise CommError("an answer with number %d, unit %d, length %d came to the request with number %d, unit %d"
+                            % (tid, unit, length, self._tid, self.unit & 0xFF))
         body = self._recv_exactly(length - 1)          # length counts the unit byte
+        _check_reply(pdu, body)
         return body
 
     def _recv_exactly(self, n: int) -> bytes:
@@ -457,12 +525,18 @@ class ModbusRtuChannel(Channel):
     ``close()`` instead of a serial port — an RS-485-over-Ethernet gateway, or
     :class:`ModbusRtuLoopback` for tests and dry runs. Without it the port is
     opened with ``pyserial``, whose absence is reported by name.
+
+    The answer has to repeat the unit, function, address and value of a write, and the length asked for of a read. After a
+    failure the next call first waits until the line is quiet for one *timeout* and throws away what came late. A serial
+    frame has no transaction number, so an answer to a **read** that comes even later cannot be told from the right one:
+    choose *timeout* longer than the device ever takes.
     """
 
     def __init__(self, port="COM1", baudrate=9600, unit=1, timeout=1.0,
                  transport=None, **kw):
         self.unit = int(unit)
         self.timeout = float(timeout)
+        self._late = False                             # the last request failed: its answer may still come
         if transport is not None:
             self._t = transport
             return
@@ -492,6 +566,24 @@ class ModbusRtuChannel(Channel):
         return buf
 
     def _transact(self, pdu: bytes) -> bytes:
+        if self._t is None:
+            raise CommError("the Modbus line is not open")
+        if self._late:
+            for _ in range(64):
+                if not self._t.read(256):              # nothing for one timeout: the line is quiet
+                    break
+            else:
+                raise CommError("the Modbus line does not get quiet; nothing was sent")
+        self._late = True
+        try:
+            resp = self._exchange(pdu)
+            _check_reply(pdu, resp)
+        except CommError as e:
+            raise CommError("%s; %s" % (e, _unknown_whether(pdu))) from e
+        self._late = False
+        return resp
+
+    def _exchange(self, pdu: bytes) -> bytes:
         self._t.write(modbus_rtu_frame(self.unit, pdu))
         head = self._read_exactly(2)                   # address + function code
         fc = head[1]

@@ -32,6 +32,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | the same, how a condition is written back: a span; `200 <= area <= 800` | `area >= 200 and area <= 800`; as typed | `area in [200, 800]`; `area >= 200 and area <= 800` |
 | the same, a comparison without a column (`2 > 1`), `0x10`, a comment after `#` | accepted | refused with the reason |
 | `object_select` and other conditions: `area = 3`, `area * 2 > 6` | refused | read, as `area == 3` and with `+ - * /`, `abs()` |
+| `signal_verdict`, `signal_result`: the order of the writes | from one verdict to the next, "ok" and "ng" could both be high for a moment | all lines low first, then the new one high; "ok" also goes low and high again between two good parts |
+| `signal_verdict` with a status that is not known (`"unknown"`, or not in `coils`) | `ValueError`, the "ok" of the part before stayed high | all lines low, then `ValueError` |
+| `signal_verdict`, `signal_result`: a write that fails | the error of the connection; "ok" could stay high | nothing new goes high and "ok" is set low; `DeviceError` (the first error is its `__cause__`) says when "ok" may still be high |
+| `signal_result(io, "NG")`, a Verdict, a dict, a list, NaN | the line of a good part | both lines low, then `ValueError` |
+| `signal_verdict` with another state on the line of "ok"; `signal_result` with `pass_pin == fail_pin` | accepted | all lines low, then `ValueError` |
 
 ### Finding an object that is only partly visible
 
@@ -200,6 +205,22 @@ none gave other regions than before. Details: `docs/WINDOW_KINDS.md`.
   table of tasks, in English, Japanese, Chinese, Korean and German. A choice of regions by area or circularity now answers
   `object_select` first, `select_shape` second.
 - `docs/SEARCH_TABLES.md`: how a new operator gets its words. A test names the operators that nobody has looked at.
+
+### Modbus: a late answer is no longer taken for the next one
+
+`ModbusTcpChannel` and `ModbusRtuChannel` (also behind `DigitalIO("modbus")`) took any answer for the answer to the last request.
+After a timeout a write that the device refused could count as done, and a read could return the value of another address. Now the
+answer has to fit the request. If it does not, or none comes, `CommError` is raised (after a timeout it is a `TimeoutError` too);
+over TCP the connection is closed and the next call makes a new one. The message says that a write without an answer may have been
+carried out. A read answered with too few or too many values is refused; before, it returned what there was. On a serial line the
+next call after a failure waits until the line is quiet.
+
+### The lines to a PLC
+
+`signal_verdict` and `signal_result` never show a good part and something else at once, and a verdict that is not known or a
+write that fails no longer leaves the "ok" of the part before. **In the PLC: all lines low means no verdict, not a good part**;
+two good parts in a row cannot be told apart by these lines; and when the connection breaks the last verdict stays, so the PLC
+needs its own time limit. If your program catches `CommError` or `OSError` around these calls, catch `DeviceError` too.
 
 ## 1.3.5 — 2026-12-27
 

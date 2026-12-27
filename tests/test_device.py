@@ -59,7 +59,7 @@ def test_signal_verdict_accepts_a_verdict_object_and_rejects_unknown():
     assert device.signal_verdict(io, _V()) == "ng"
     assert io.get(1) is True and io.get(0) is False
     with pytest.raises(ValueError):
-        device.signal_verdict(io, "bogus")           # unmapped -> raise, never all-low
+        device.signal_verdict(io, "bogus")           # unmapped -> all low, and raise: never quietly
     with pytest.raises(ValueError):
         device.signal_verdict(io, 123)               # not a status/Verdict
 
