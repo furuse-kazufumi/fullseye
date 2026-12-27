@@ -87,7 +87,7 @@ def main():
     shape = LG.cable_shape(wire, 300, [GRIP], elements=40, other_starts=0)["points_mm"]
     img, origin = photo(shape, rng)
     line = centre_line(img, origin)
-    m = LG.cable_stiffness_from_shape(line, mass_g_per_m=MASS, free_end=True, scale_error=0.002)
+    m = LG.cable_stiffness_from_shape(line, mass_g_per_m=MASS, free_end=True, scale_error=0.002, checked_plain=True)
     print("3. 絵 %d x %d、中心線 %d 点 → 曲げの固さ %s ± %s N mm2(入れた値 %.0f)、ずれ %.3f mm"
           % (*img.shape, len(line), "%.0f" % m["bend_nmm2"] if m["bend_nmm2"] else m["why"], "%.0f" % m["bend_error"] if m["bend_nmm2"] else "-", STIFF, m["fit_rms_mm"]))
     checks.append(m["bend_nmm2"] is not None and abs(m["bend_nmm2"] / STIFF - 1) < 0.05)
@@ -97,7 +97,7 @@ def main():
     bad = LG.cable_stiffness_from_shape(hidden[:, [0, 2]] + 0.1 * rng.normal(size=(len(hidden), 2)), mass_g_per_m=MASS, free_end=True)
     s = np.linspace(-200, 300, 101)
     chain = np.c_[150 * np.arcsinh(s / 150), np.hypot(150, s)] + 0.1 * rng.normal(size=(101, 2))
-    c = LG.cable_stiffness_from_shape(chain, mass_g_per_m=MASS)
+    c = LG.cable_stiffness_from_shape(chain, mass_g_per_m=MASS, checked_plain=True)
     print("4. 隠れた重り → 固さ %s(%s)" % (bad["bend_nmm2"], bad["why"][0][:60]))
     print("   鎖の形 → 固さ %s(上の限り %.1f N mm2)、張力 %.5f ± %.5f N(真値 %.5f)"
           % (c["bend_nmm2"], c["bend_at_most_nmm2"], c["tension_n"], c["tension_error"], 150 * w))

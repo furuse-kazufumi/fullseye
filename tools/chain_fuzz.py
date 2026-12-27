@@ -8127,7 +8127,7 @@ def _b_cable_shape(pool, rng):
 def _b_cable_stiffness(pool, rng):
     import softrod
     r = softrod.cable_shape(_b_cable(), 300.0, [{"at_mm": 0, "point_mm": (0, 0, 0), "direction": (1, 0, 0)}], elements=20, other_starts=0)
-    return (r["points_mm"],), {"mass_g_per_m": 10.0, "free_end": True}
+    return (r["points_mm"],), {"mass_g_per_m": 10.0, "free_end": True, "checked_plain": True}
 
 
 def _b_hull_gap(pool, rng):

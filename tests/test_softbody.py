@@ -326,3 +326,16 @@ def test_grip_refuses_an_empty_table():
     from softgrip import soft_grip
     with pytest.raises(ValueError, match="soft_solid_mesh"):
         soft_grip({}, rubber(density_kg_m3=1000.0), squeeze_mm=1, friction=0.5)
+
+
+def test_unlikely_units_and_unknown_keys_are_refused():
+    m = M.soft_box_mesh((10, 10, 10), (1, 1, 1))
+    base = [dict(where=near(2, 0), move_mm=(0, 0, 0))]
+    with pytest.raises(ValueError, match="m/s2"):
+        S.soft_equilibrium(m, rubber(density_kg_m3=1100.0), base, gravity_mm_s2=(0, 0, -9.81))
+    with pytest.raises(ValueError, match="g/cm3"):
+        rubber(density_kg_m3=1.1)
+    with pytest.raises(ValueError, match="rampp"):
+        S.soft_equilibrium(m, rubber(), base, [dict(where=near(2, 10), force_n=(1, 0, 0), rampp=(0, 1))])
+    with pytest.raises(ValueError, match="move_mm"):
+        S.soft_equilibrium(m, rubber(), [dict(where=near(2, 0))])

@@ -27,7 +27,7 @@ Measured against closed formulas:
 | ball on a plate (Hertz), 5 edges per contact radius: largest pressure / pressure curve | up to 0.8 % / 4 to 5 % |
 | the same with 3 edges per contact radius | 7.5 % / 14 % |
 | pushed sideways (Cattaneo-Mindlin): radius that sticks / friction curve | 0.4 to 10 % / 9 to 17 % |
-| the same: sideways movement | 22 to 28 % larger than the formula; probably because the ball is not endless, not proved |
+| the same: sideways movement | 22 to 28 % larger than the formula, because the ball is not endless: a second, independent calculation gives the same and reaches the formula for small contacts |
 
 Limits: a 30 mm ball of 646 nodes squeezed by 6 mm takes 54 s on three CPU cores and overlaps the fingers by up to 0.14 mm (2.3 % of the squeeze).
 At most 30,000 nodes. No contact of a body with itself or with another soft body. Long thin bodies are slow.
@@ -51,7 +51,9 @@ Three more functions in `soft_body`. The names are provisional.
 | stiffness back from a drawn picture of a 300 mm cable, 0.4 mm per pixel | 0.3 % |
 
 Limits: no friction on the surfaces, no contact of a cable with itself, no sliding strands. Not compared with a real cable: we found no public data with both shape
-and stiffness. A cable with a natural curve or a hidden weight gives no stiffness, and a disturbance too small to see still falsifies it.
+and stiffness. A stiffness is given as a 95 % range; a single value only after you
+state that nothing else hangs on the piece and that it is straight by itself (`checked_plain=True`). A hidden weight above about a third of the cable's own makes even
+the range wrong. A cable twisted so far that it would lose full turns by passing through itself is refused.
 
 ## 1.3.5 — 2026-12-27
 

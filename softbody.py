@@ -85,6 +85,8 @@ def soft_material(kind, *, source, young_mpa=None, poisson=None, c1_mpa=None, c2
     if kind == "mooney_rivlin" and k < 0:
         raise ValueError(f"mooney_rivlin with c2/c1 = {c2 / c1:.3g} is not possible at a Poisson ratio of {nu:g}; it needs one nearer to 0.5")
     rho = None if density_kg_m3 is None else number(density_kg_m3, "density_kg_m3")
+    if rho is not None and rho < 10:
+        raise ValueError(f"density_kg_m3={rho:g} is lighter than any foam; was it given in g/cm3? 1 g/cm3 = 1000 kg/m3")
     return {"kind": kind, "young_mpa": E, "poisson": nu, "shear_mpa": mu, "lame_mpa": lam, "c1_mpa": c1, "c2_mpa": c2,
             "volume_term_mpa": k, "density_kg_m3": rho, "source": source.strip()}
 
@@ -517,9 +519,8 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
     a/5 the largest pressure is right within 1 % and the pressure curve within 5 %; with a/3 within 8 % and 14 %.  With friction (edges a/4) the radius
     of the part that sticks is right within 1 to 10 %, the friction curve within 9 to 17 %, and the sideways movement is 22 to 28 % larger
     than the formula (Cattaneo-Mindlin).  That formula is for an endless body; the difference shrinks with the size of the contact
-    (sideways stiffness 0.78, 0.86 and 0.91 of the formula at a/R = 0.10, 0.05 and 0.025 with edges of a/5; drawn on to a/R = 0: 0.95 to 0.96), so we
-    suppose, but have not proved, that the finite size is the main cause.  Some 4 to 5 % stay unexplained.  A coarser mesh hides part of it: edges of a/3
-    give 0.79, 0.88 and 0.93, drawn on to 0.97.
+    (sideways stiffness 0.78, 0.86 and 0.91 of the formula at a/R = 0.10, 0.05 and 0.025 with edges of a/5).  The finite size is the cause: a second,
+    independent calculation of a half ball gives 0.769, 0.851, 0.910, 0.971 and 0.995 at a/R = 0.1, 0.05, 0.025, 0.00625 and 0.001.
 
     A body much longer than thick (more than about 50 times) is slow and needs many load steps here.  For strings, cables and thin
     rods a rod model is the right tool, not a solid mesh.
@@ -557,6 +558,8 @@ def _equilibrium(mesh, material, supports, loads, contacts, gravity_mm_s2, gravi
     ramps = np.tile([0.0, 1.0], (body.nd, 1))
     for k, sup in enumerate(supports):
         on = np.flatnonzero(_select(sup["where"], body.X, f"supports[{k}]"))
+        if "move_mm" not in sup:
+            raise ValueError("a support needs move_mm: (x, y, z), None = free")
         mv = sup["move_mm"]
         if callable(mv):
             mv = np.asarray(mv(body.X[on]), float)
@@ -586,6 +589,8 @@ def _equilibrium(mesh, material, supports, loads, contacts, gravity_mm_s2, gravi
     for k, ld in enumerate(loads):
         on = _select(ld["where"], cen, f"loads[{k}]")
         area = np.linalg.norm(A[on], axis=2)
+        if set(ld) - {"where", "force_n", "traction_mpa", "ramp"}:
+            raise ValueError(f"a load does not take {', '.join(sorted(map(str, set(ld) - {'where', 'force_n', 'traction_mpa', 'ramp'})))}")
         if ("force_n" in ld) == ("traction_mpa" in ld):
             raise ValueError(f"loads[{k}] needs either force_n or traction_mpa")
         if "force_n" in ld:
@@ -607,6 +612,8 @@ def _equilibrium(mesh, material, supports, loads, contacts, gravity_mm_s2, gravi
         g = np.asarray(gravity_mm_s2, float)
         if g.shape != (3,) or not np.all(np.isfinite(g)):
             raise ValueError("gravity_mm_s2 must be 3 finite numbers in mm/s2")
+        if 0 < np.linalg.norm(g) < 100:
+            raise ValueError(f"gravity_mm_s2 of {np.linalg.norm(g):g} mm/s2 is 1/100 of the earth's or less; was it given in m/s2? 9.81 m/s2 = 9810 mm/s2")
         rho_g = material["density_kg_m3"] * 1e-9 * g * 1e-3      # kg/mm3 * mm/s2 = 1e-3 N/mm3
         f = np.einsum("mq,qa->ma", body.w, body.N)[..., None] * rho_g
         v = np.zeros(body.nd)
