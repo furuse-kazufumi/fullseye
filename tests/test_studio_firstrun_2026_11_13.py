@@ -10,6 +10,7 @@ import time
 
 import numpy as np
 import pytest
+from clockkit import rounds_until
 
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -24,7 +25,7 @@ _CJK = re.compile("[\u3040-\u30ff\u4e00-\u9fff]")
 def _pump(sec=0.2):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents(); time.sleep(0.01)
 
 

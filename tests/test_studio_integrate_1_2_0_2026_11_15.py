@@ -22,11 +22,12 @@ branches are the regression tests (each failed on the merged tree before its fix
 import time
 
 import pytest
+from clockkit import rounds_until
 
 
 def _pump(app, sec=0.2):
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         app.processEvents()
         time.sleep(0.01)
 

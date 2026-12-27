@@ -18,6 +18,7 @@ import pytest
 import studio
 import defs_io
 import studio_project as sp
+from clockkit import rounds_until
 
 _CJK = re.compile("[぀-ヿ一-鿿]")
 
@@ -240,7 +241,7 @@ def test_state_key_is_stable_and_separates_folders(tmp_path):
 def _pump(sec=0.3):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
 

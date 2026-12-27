@@ -21,6 +21,7 @@ import time
 import pytest
 
 import studio
+from clockkit import rounds_until
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _CJK = re.compile("[぀-ヿ一-鿿]")
@@ -29,7 +30,7 @@ _CJK = re.compile("[぀-ヿ一-鿿]")
 def _pump(sec=0.3):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
 

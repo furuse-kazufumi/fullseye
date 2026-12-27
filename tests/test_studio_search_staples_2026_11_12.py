@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 import studio_search as ss
+from clockkit import rounds_until
 
 
 def _image():
@@ -79,7 +80,7 @@ def test_groups_are_untouched_by_staples(monkeypatch):
 def _pump(sec):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
 

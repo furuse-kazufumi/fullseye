@@ -22,6 +22,7 @@ import pytest
 
 import studio
 import studio_theme
+from clockkit import rounds_until
 
 LONG = "this message is long enough that it has to be cut at the right edge of the editor"
 
@@ -35,7 +36,7 @@ def _app():
 def _pump(sec=0.3):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
 
