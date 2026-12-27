@@ -1245,7 +1245,9 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
     final = [dict(rec, solve=rules[j]) if j in rules else rec for j, rec in enumerate(lens)]
     ikw = {}
     if img["curv"] != 0.0 and not has_cb:
-        ikw["image_R"] = 1.0 / img["curv"]
+        # R087 R04: the file keeps one frame through a mirror; the tracer intersects the image surface in the frame of
+        # the travel direction, so after an odd number of mirrors the radius changes sign (as dy, ay and az do).
+        ikw["image_R"] = direction / img["curv"]
         if img["conic"] != 0.0:
             ikw["image_k"] = img["conic"]
     if top.get("fs_afocal"):
@@ -2241,7 +2243,7 @@ def _surfaces_from_system(system, template, op, *, float_by_stop_size, wls=()):
                                       "parm": {}, "aperture": None, "curv_solve": None, "pzup": None, "glass": None}
     img["index"] = len(lens) + 1
     ri = system.get("image_R", INF)
-    img["curv"] = 0.0 if ri == INF else 1.0 / ri
+    img["curv"] = 0.0 if ri == INF else direction / ri        # back into the file's one frame (R087 R04)
     img["conic"] = float(system.get("image_k", 0.0)) if ri != INF else 0.0
     out.append(img)
     return out

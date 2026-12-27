@@ -34,6 +34,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   before, 0.014448 mm now; at 20 degrees 0.012405 mm before, 0.010600 mm now, the same as with
   `VDYN` / `VCYN`.
 
+### Lens files: a curved image surface after a mirror keeps its side
+
+- A lens file keeps one frame through a mirror, while the tracer meets the image surface in the frame of
+  the travel direction. `lens_file_read` took the image radius over unchanged, so after an odd number of
+  mirrors the image surface was bent the wrong way; it now changes sign there, and `lens_file_write`
+  turns it back. Before and after, a spherical mirror (R -200 mm) with the stop at its centre and a
+  concentric image (`CURV -0.01`), ENPD 20, 127 rays: RMS at 5 degrees 0.051690 mm before and
+  0.007702 mm now (0.007760 mm on axis, unchanged). Lenses without a mirror are not affected.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
