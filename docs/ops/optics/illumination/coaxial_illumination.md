@@ -49,6 +49,16 @@ T = 0 and the image is dark by the budget, not by the geometry),
 
 **Raises** ``ValueError``: R + A > 1, R = 0, a panel farther than the camera, unknown part.
 
+$$\eta = R ( 1 - R - A )$$
+
+η = `round_trip` · R = `reflectance` · A = `absorptance`
+
+
+$$g = \frac{( 1 - R - A )^{2} r}{R}$$
+
+g = `ghost_ratio` · R = `reflectance` · A = `absorptance` · r = `back_reflectance`
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -81,7 +91,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`illumination`)
 

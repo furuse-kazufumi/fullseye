@@ -33,12 +33,21 @@ against the peak positions of a *simulated* far field (the existing
 ``fraunhofer_pattern`` of a real grating aperture), which knows nothing about
 the grating equation.
 
+:func:`gratingspec.grating_dispersion` counts the angle of incidence the other way:
+``sin_in = -sin(alpha)`` and ``sin_out = sin(beta)`` (here both are the direction in
+which the light travels; there both are positive on the same side of the normal).
+
 Returns a ``table``: ``order``, ``sin_out``, ``angle_deg`` (NaN when
 evanescent), ``propagates``.
 
 **Raises** ``ValueError``: non-positive pitch or wavelength; ``|sin_in| > 1``;
 order 0 alone with no others (it is always the specular direction — allowed,
 but a caller asking only for it probably meant something else); non-finite input.
+
+$$\theta_{m} = \arcsin \left( \sin \theta_{i} + \frac{m \lambda}{d} \right)$$
+
+θ_m = `angle_deg` [deg] · θ_i = `arcsin(sin_in)` [rad] · m = `orders` · λ = `wavelength_nm` [nm] · d = `pitch_um` [µm]
+
 
 ## ファミリ共通の入力契約(fail-closed)
 

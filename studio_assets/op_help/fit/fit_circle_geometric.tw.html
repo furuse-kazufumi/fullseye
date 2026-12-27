@@ -6,6 +6,10 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>以幾何最小平方法對包含短圓弧的（列、欄）點擬合圓與半徑。</p>
 <p>以 Kåsa 結果初始化 Levenberg–Marquardt，最小化徑向距離。回傳圓心、半徑、幾何 RMS、迭代次數與收斂狀態；無效、共線或發散時引發 ValueError。</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n}}</code></p>
+<p>s = <code style="color:#22d3bf">rms</code> · S = <code style="color:#22d3bf">sum((hypot(points[:, 0] - return[&#x27;cy&#x27;], points[:, 1] - return[&#x27;cx&#x27;]) - return[&#x27;r&#x27;])**2)</code> · n = <code style="color:#22d3bf">len(points)</code></p>
+<p>教科書中的形式(與本 op 的計算不同):</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n - 3}}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

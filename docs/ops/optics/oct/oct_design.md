@@ -40,6 +40,11 @@ OCT の性能を**撮る前に**閉形式で(``table``): 軸分解能・深さ�
 depth_range_um, pixel_nm, dk_pixel, rolloff_6db_air_um, rolloff_6db_um, rolloff(pairs: 光路 µm, 振幅),
 snr_db / sensitivity_db, lateral_resolution_um, lateral_fwhm_um, depth_of_focus_um, …)。
 
+$$l = \frac{2 \ln 2}{\pi} \frac{\lambda^{2}}{n w}$$
+
+l = `axial_resolution_um` [µm] · λ = `center_nm` [nm] · n = `n_group` · w = `bandwidth_nm` [nm]
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -68,7 +73,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`oct`)
 

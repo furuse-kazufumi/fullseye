@@ -1,0 +1,30 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">slosh_period_fit — DRIVE <code style="color:#22d3bf">liquid_vessel</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">signal × scalar</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.slosh_period_fit(height, dt_s, depth_m=None)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import liquidvessel; liquidvessel.slosh_period_fit(height, dt_s, depth_m=None)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsdrive.get(&quot;slosh_period_fit&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>समय में मापी गई सतह की ऊँचाई से डोलने का आवर्तकाल, अवमंदन और आयाम।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>The period, amplitude and damping of a sloshing surface from its height sampled in time -&gt; dict.</p>
+<p><code style="color:#22d3bf">height</code>: the surface height at one place (N,) or at several (N, P), every <code style="color:#22d3bf">dt_s</code> seconds, as read from a video (any length unit). The fit is a damped sine plus a constant, <code style="color:#22d3bf">c + A exp(-zeta w t) cos(w sqrt(1 - zeta^2) t + p)</code>, started from the peak of the spectrum and refined by Gauss-Newton on all places together (one frequency and one damping, an amplitude and a phase per place). Returns <code style="color:#22d3bf">period_s</code> with <code style="color:#22d3bf">period_std_s</code> (from the residual and the covariance), <code style="color:#22d3bf">damping_ratio</code>, <code style="color:#22d3bf">amplitude</code> (per place, same unit as <code style="color:#22d3bf">height</code>), <code style="color:#22d3bf">rms_residual</code>, <code style="color:#22d3bf">cycles</code> (periods covered), and, with <code style="color:#22d3bf">depth_m</code> (in the unit of <code style="color:#22d3bf">height</code>), <code style="color:#22d3bf">amplitude_to_depth</code> and <code style="color:#22d3bf">linear</code> (False when the largest amplitude is above a tenth of the depth, where the linear periods of <code style="color:#22d3bf">slosh_modes</code> start to shift). Raises ValueError for fewer than 16 samples, values that are not finite, a constant signal, or less than one period in the record.</p>
+<p>Example::</p>
+<p>import numpy as np</p>
+<p>import liquidvessel</p>
+<p>t = np.arange(600) * 0.01</p>
+<p>y = 0.003 * np.exp(-0.1 * t) * np.cos(2 * np.pi * t / 0.9)</p>
+<p>f = liquidvessel.slosh_period_fit(y, 0.01, depth_m=0.1)</p>
+<p>assert abs(f[&quot;period_s&quot;] - 0.9) &lt; 1e-6 and f[&quot;linear&quot;]</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:air_density_and_vessels">air_density_and_vessels</a> — <code style="color:#22d3bf">py -3.11 examples/air_density_and_vessels.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">liquid_vessel</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:tank_drain">tank_drain</a> · <a style="color:#22d3bf" href="opdrive:pour_from_tilt">pour_from_tilt</a> · <a style="color:#22d3bf" href="opdrive:slosh_modes">slosh_modes</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: liquidvessel.py — DRIVE operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

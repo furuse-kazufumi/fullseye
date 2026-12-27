@@ -23,6 +23,12 @@
 <p>The returned <code style="color:#22d3bf">interaction_pooled</code> / <code style="color:#22d3bf">interaction_p</code> / <code style="color:#22d3bf">pool_alpha</code> <b>always record which one was used</b>. Switching silently would make the same tool return different numbers for the same process, with the reason left nowhere in the output.</p>
 <p>★ Measured (the standard&#x27;s example, 90 points of 10 parts x 3 operators x 3 trials): keeping the interaction gives EV = 0.214435, pooling gives EV = 0.199933 -- <b>a 7.3 % difference</b>. The choice is decided by a p value threshold, so the model jumps when the data move slightly. In this example <code style="color:#22d3bf">F = 0.4337 / p = 0.9741</code>, i.e. the interaction has no effect at all, so the standard publishes the pooled side as its published value (this implementation reproduces that value to 3e-7).</p>
 <p>★ Exact relations usable as a gate: <code style="color:#22d3bf">TV^2 == GRR^2 + PV^2</code> and <code style="color:#22d3bf">GRR^2 == EV^2 + AV^2</code> (the definitions themselves), the contributions summing to 100 %, and <b>with 1 operator, EV matches the mean of the per-cell sample variances exactly</b> (numpy becomes the ground truth).</p>
+<p><code class="formula">n = 1.41 \frac{V}{G}</code></p>
+<p>n = <code style="color:#22d3bf">ndc</code> · V = <code style="color:#22d3bf">return[&#x27;sigma&#x27;][3]</code> · G = <code style="color:#22d3bf">return[&#x27;sigma&#x27;][2]</code></p>
+<p><code class="formula">g = \frac{G}{T}</code></p>
+<p>g = <code style="color:#22d3bf">pct_grr</code> [%] · G = <code style="color:#22d3bf">return[&#x27;sigma&#x27;][2]</code> · T = <code style="color:#22d3bf">return[&#x27;sigma&#x27;][4]</code></p>
+<p>Textbook form (this op computes something different):</p>
+<p><code class="formula">n = \left\lfloor \sqrt{2} \frac{V}{G} \right\rfloor</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
 <p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
@@ -30,7 +36,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_measurement_system_analysis">poc_measurement_system_analysis</a> — <code style="color:#22d3bf">py -3.11 examples/poc_measurement_system_analysis.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">table</code> as input)</h3>
-<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_bias_linearity">msa_bias_linearity</a></p>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_learn">object_learn</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">msa</code>)</h3>
 <p><a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_bias_linearity">msa_bias_linearity</a> · <a style="color:#22d3bf" href="opspc:msa_attribute_agreement">msa_attribute_agreement</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

@@ -46,6 +46,24 @@ on the standardised matrix the covariance *is* the correlation, so
 positive definite (apart from exact zero rows/columns emitted for flat
 features), a non-positive entry in ``std``, or non-finite input.
 
+$$D = \sqrt{\frac{Q}{p}}$$
+
+この式が成り立つのは次の時だけ: `mean is None`
+
+D = `md` · Q = `((data[0] - average(data, 0)) / sqrt(var(data, 0, ddof=1))) @ inv(corrcoef(data, rowvar=False)) @ ((data[0] - average(data, 0)) / sqrt(var(data, 0, ddof=1)))` · p = `shape(data)[1]`
+
+
+$$D = \sqrt{\frac{Q}{p}}$$
+
+この式が成り立つのは次の時だけ: `mean is not None`
+
+D = `md` · Q = `((data[0] - mean) / std) @ inv_corr @ ((data[0] - mean) / std)` · p = `len(mean)`
+
+教科書の形(この op の計算とは違う):
+
+$$D = \sqrt{Q}$$
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
@@ -59,7 +77,7 @@ features), a non-positive entry in ``std``, or non-finite input.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[mt_space](mt_space.md) · [mt_distance](mt_distance.md) · [mt_items](mt_items.md) · [mt_limit](mt_limit.md) · [mt_ranges](mt_ranges.md) · [mt_optimize](mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md)
+[mt_space](mt_space.md) · [mt_distance](mt_distance.md) · [mt_items](mt_items.md) · [mt_limit](mt_limit.md) · [mt_ranges](mt_ranges.md) · [mt_optimize](mt_optimize.md) · [object_learn](../learn/object_learn.md) · [object_judge](../learn/object_judge.md)
 
 ## 同カテゴリ(`mt`)
 

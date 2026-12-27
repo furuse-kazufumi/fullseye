@@ -67,6 +67,15 @@ clipped to 1.0」、返り値の表明 ``Compactness >= 1.0 || Compactness == 0`
 
 ``a``, ``b`` は未使用。
 
+$$C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)$$
+
+v の中で一番大きいひと続きの塊についての値
+
+C = `return` · P = `perimeter(v)` [px] · A = `area(v)` [px^2]
+
+- `perimeter`: その輪郭の長さ
+- `area`: 一番大きい塊の画素の数
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_features ファミリ ガイド](../guides/gallery2d_features.md)

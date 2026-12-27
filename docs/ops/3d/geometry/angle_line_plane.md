@@ -27,6 +27,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 用途: 穴軸と基準面の直角度、``intersect_line_plane`` の前の平行判定(0 に近いと交点が遠くへ
 飛ぶ)。
 
+$$\varphi = \arcsin \frac{\left| s \right|}{a b}$$
+
+φ = `return` [deg] · s = `dot(d, n)` · a = `norm(d)` · b = `norm(n)`
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

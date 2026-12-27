@@ -7,6 +7,8 @@
 <p>직선(방향 d)과 평면(법선 n)이 이루는 각(도).</p>
 <p><code style="color:#22d3bf">90 − arccos(|d̂·n̂|)</code>를 도로 반환한다(float). 값은 <b>[0, 90]</b>, 0 = 직선이 평면에 평행, 90 = 수직. <code style="color:#22d3bf">d</code>, <code style="color:#22d3bf">n</code>은 수치의 2 또는 3 벡터(길이는 상관없음), 차원 혼재는 ValueError. 영벡터는 0이 반환된다.</p>
 <p>용도: 구멍 축과 기준면의 직각도, <code style="color:#22d3bf">intersect_line_plane</code> 전의 평행 판정(0에 가까우면 교점이 멀리날아간다).</p>
+<p><code class="formula">\varphi = \arcsin \frac{\left| s \right|}{a b}</code></p>
+<p>φ = <code style="color:#22d3bf">return</code> [deg] · s = <code style="color:#22d3bf">dot(d, n)</code> · a = <code style="color:#22d3bf">norm(d)</code> · b = <code style="color:#22d3bf">norm(n)</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
 <p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
 <p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>

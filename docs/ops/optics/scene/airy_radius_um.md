@@ -25,6 +25,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 どちらが大きいか。F5.6・550 nm なら 3.76 µm で、3.45 µm 画素とほぼ同じ ――
 つまりそこから先は絞っても分解能は上がらない。
 
+$$r = 1.22 \lambda N$$
+
+r = `return` [µm] · λ = `wavelength_nm` [nm] · N = `f_number`
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -61,7 +66,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`measurement` を入力に取れる)
 
-—
+[grow_surface](../grown_surface/grow_surface.md)
 
 ## 同カテゴリ(`scene`)
 

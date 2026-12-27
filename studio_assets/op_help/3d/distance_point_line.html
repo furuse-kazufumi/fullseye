@@ -8,6 +8,8 @@
 <p>点から直線(通過点と方向)までの垂直距離を返す(2-D / 3-D 共通)。</p>
 <p><code style="color:#22d3bf">w = p − line_pt</code> の、方向 <code style="color:#22d3bf">d̂</code> に直交する成分の長さ <code style="color:#22d3bf">|w − (w·d̂)d̂|</code> を float で返す(<code style="color:#22d3bf">d</code> は内部で単位化。2-D/3-D 共通)。<code style="color:#22d3bf">p</code>, <code style="color:#22d3bf">line_pt</code>, <code style="color:#22d3bf">d</code> は数値の 2 または 3 ベクトル、次元の混在は ValueError。<code style="color:#22d3bf">d</code> が零ベクトルなら <code style="color:#22d3bf">|w|</code> がそのまま返る。単位は入力座標の単位。</p>
 <p>用途: <code style="color:#22d3bf">fit_line_3d</code> の軸からの偏心、<code style="color:#22d3bf">line_from_2points</code> の線に対する点群のばらつき(1 点ずつ)。</p>
+<p><code class="formula">h = \frac{\sqrt{c_{x}^{2} + c_{y}^{2} + c_{z}^{2}}}{\sqrt{d_{x}^{2} + d_{y}^{2} + d_{z}^{2}}}</code></p>
+<p>h = <code style="color:#22d3bf">return</code> · c_x = <code style="color:#22d3bf">cross(p - line_pt, d)[0]</code> · c_y = <code style="color:#22d3bf">cross(p - line_pt, d)[1]</code> · c_z = <code style="color:#22d3bf">cross(p - line_pt, d)[2]</code> · d_x = <code style="color:#22d3bf">d[0]</code> · d_y = <code style="color:#22d3bf">d[1]</code> · d_z = <code style="color:#22d3bf">d[2]</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
 <p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
 <p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>

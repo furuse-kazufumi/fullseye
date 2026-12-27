@@ -6,6 +6,10 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>짧은 원호를 포함한 (행, 열) 점에 기하 최소제곱 원과 반경을 맞춥니다.</p>
 <p>Kåsa 초기값에서 Levenberg–Marquardt로 반경 거리를 최소화합니다. 중심, 반경, 기하 RMS, 반복 횟수와 수렴 여부를 반환하며 잘못되거나 공선이거나 발산한 입력은 ValueError입니다.</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n}}</code></p>
+<p>s = <code style="color:#22d3bf">rms</code> · S = <code style="color:#22d3bf">sum((hypot(points[:, 0] - return[&#x27;cy&#x27;], points[:, 1] - return[&#x27;cx&#x27;]) - return[&#x27;r&#x27;])**2)</code> · n = <code style="color:#22d3bf">len(points)</code></p>
+<p>교과서의 형태(이 op 의 계산과는 다름):</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n - 3}}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
 <p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
 <p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>

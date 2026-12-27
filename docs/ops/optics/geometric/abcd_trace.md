@@ -43,6 +43,16 @@ holds NaN/Inf, or has a determinant of 0 (a system that collapses every ray
 to a point is not a ray-transfer matrix); non-finite *height_mm* /
 *angle_mrad*; a result that overflowed float64.
 
+$$y_{2} = A y_{1} + B \theta_{1}$$
+
+y_2 = `height_mm` [mm] · A = `matrix[0][0]` · y_1 = `height_mm` [mm] · B = `matrix[0][1]` [mm] · θ_1 = `angle_mrad` [mrad]
+
+
+$$\theta_{2} = C y_{1} + D \theta_{1}$$
+
+θ_2 = `angle_mrad` [mrad] · C = `matrix[1][0]` [1/mm] · y_1 = `height_mm` [mm] · D = `matrix[1][1]` · θ_1 = `angle_mrad` [mrad]
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -71,7 +81,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`geometric`)
 

@@ -53,7 +53,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`lightfield` を入力に取れる)
 
-[plenoptic_refocus_depth](plenoptic_refocus_depth.md)
+[grow_surface](../grown_surface/grow_surface.md) · [plenoptic_refocus_depth](plenoptic_refocus_depth.md)
 
 ## 同カテゴリ(`plenoptic`)
 

@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">drift_baseline — SPC <code style="color:#22d3bf">drift</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">table × scalar</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.drift_baseline(streams, threshold, *, version=&#x27;&#x27;, golden=None, defect_scores=None)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import inspectdrift; inspectdrift.drift_baseline(streams, threshold, *, version=&#x27;&#x27;, golden=None, defect_scores=None)</code>、台帳から引くなら <code style="color:#22d3bf">opsspc.get(&quot;drift_baseline&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>Learn a period of an inspection that was accepted as good, as the baseline for <code style="color:#22d3bf">drift_monitor</code>.</p>
+<p><code style="color:#22d3bf">streams</code>: dict of name -&gt; 1-D values of one length (30 or more; 500 or more for the promised false-alarm interval, and whole days or shifts if the line swings with them), with <code style="color:#22d3bf">&quot;score&quot;</code> (higher = more defective, a part is rejected at <code style="color:#22d3bf">score &gt;= threshold</code>) and any others (<code style="color:#22d3bf">&quot;brightness&quot;</code>, <code style="color:#22d3bf">&quot;focus&quot;</code>...). <code style="color:#22d3bf">golden</code>: the same kind of dict for a reference part shot during the period (5 or more shots, 20 are better; <code style="color:#22d3bf">&quot;score&quot;</code> among them lets the cause be told), or for several of them: a 2-D array, one row per part, the same order later. Take one that scores like the usual parts and one that scores near the threshold: with none near the threshold, <code style="color:#22d3bf">drift_monitor</code> never says that the parts changed. <code style="color:#22d3bf">defect_scores</code>: scores of parts known to be defective, from the same time and setup (for the miss rate). <code style="color:#22d3bf">version</code>: text to keep in the audit record (the model or recipe version).</p>
+<p>A stream other than the score that does not vary at all has no scale to judge changes by: it is kept, named in <code style="color:#22d3bf">notes</code> and not watched. A score that does not vary is refused. <code style="color:#22d3bf">notes</code> also says where the baseline is weak:</p>
+<p>strong autocorrelation, few independent values, slow swings within it.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• (まだありません)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_learn">object_learn</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">drift</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:drift_monitor">drift_monitor</a> · <a style="color:#22d3bf" href="opspc:drift_audit_check">drift_audit_check</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: inspectdrift.py — SPC operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -81,7 +81,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`cimage` を入力に取れる)
 
-[angular_spectrum_propagate](angular_spectrum_propagate.md) · [jones_apply](../polarization/jones_apply.md)
+[angular_spectrum_propagate](angular_spectrum_propagate.md) · [grow_surface](../grown_surface/grow_surface.md) · [jones_apply](../polarization/jones_apply.md)
 
 ## 同カテゴリ(`wave`)
 

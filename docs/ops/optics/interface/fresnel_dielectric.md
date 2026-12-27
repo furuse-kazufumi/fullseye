@@ -33,6 +33,34 @@ Brewster 角で p 偏光が 0(1e-15 未満)、臨界角超で 1.0。
 
 空の入力(``cos_i`` が 0 要素)は ValueError。
 
+$$R = \frac{1}{2} \left( \left( \frac{n_{1} c_{i} - n_{2} c_{t}}{n_{1} c_{i} + n_{2} c_{t}} \right)^{2} + \left( \frac{n_{1} c_{t} - n_{2} c_{i}}{n_{1} c_{t} + n_{2} c_{i}} \right)^{2} \right)$$
+
+この式が成り立つのは次の時だけ: `polarization == 'unpolarized' and n1 * sqrt(1 - cos_i**2) <= n2`
+
+R = `return` · n_1 = `n1` · n_2 = `n2` · c_i = `abs(cos_i)` · c_t = `sqrt(1 - (n1 / n2)**2 * (1 - cos_i**2))`
+
+
+$$R = \left( \frac{n_{1} c_{i} - n_{2} c_{t}}{n_{1} c_{i} + n_{2} c_{t}} \right)^{2}$$
+
+この式が成り立つのは次の時だけ: `polarization == 's' and n1 * sqrt(1 - cos_i**2) <= n2`
+
+R = `return` · n_1 = `n1` · n_2 = `n2` · c_i = `abs(cos_i)` · c_t = `sqrt(1 - (n1 / n2)**2 * (1 - cos_i**2))`
+
+
+$$R = \left( \frac{n_{1} c_{t} - n_{2} c_{i}}{n_{1} c_{t} + n_{2} c_{i}} \right)^{2}$$
+
+この式が成り立つのは次の時だけ: `polarization == 'p' and n1 * sqrt(1 - cos_i**2) <= n2`
+
+R = `return` · n_1 = `n1` · n_2 = `n2` · c_i = `abs(cos_i)` · c_t = `sqrt(1 - (n1 / n2)**2 * (1 - cos_i**2))`
+
+
+$$R = 1$$
+
+この式が成り立つのは次の時だけ: `n1 * sqrt(1 - cos_i**2) > n2`
+
+R = `return`
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):

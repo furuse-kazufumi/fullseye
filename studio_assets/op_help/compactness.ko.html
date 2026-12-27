@@ -17,6 +17,11 @@
 <p>HALCON과 마찬가지로 <code style="color:#22d3bf">max(1, C)</code>로 <b>아래에서</b> 자른다(화소 근사로 1을 밑돌 수 있기 때문. HALCON 23.11의 <code style="color:#22d3bf">compactness</code> 설명: 「C = max(1, C′)」「The value of C is clipped to 1.0」, 반환값의 표명 <code style="color:#22d3bf">Compactness &gt;= 1.0 || Compactness == 0</code>). 반지름 3~6의 원판은 1.0이 된다. 영역이 비어 있으면 0.</p>
 <p>★2026-11-05(적대적 검증 제2차 P2)까지 이 설명은 「여기서는 자르지 않는다」라고쓰여 있었다 —— 구현은 2026-09-26부터 HALCON의 <code style="color:#22d3bf">max(1, C)</code>였고, 설명문만이그 이전의 방침 그대로 남아 있었다.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
+<p><code class="formula">C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)</code></p>
+<p>v 안에서 가장 큰 연결 덩어리에 대한 값</p>
+<p>C = <code style="color:#22d3bf">return</code> · P = <code style="color:#22d3bf">perimeter(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">perimeter</code>: 그 윤곽의 길이</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: 가장 큰 연결 덩어리의 화소 수</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

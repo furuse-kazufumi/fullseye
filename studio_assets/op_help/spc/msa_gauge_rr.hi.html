@@ -23,6 +23,12 @@
 <p>लौटाए गए <code style="color:#22d3bf">interaction_pooled</code> / <code style="color:#22d3bf">interaction_p</code> / <code style="color:#22d3bf">pool_alpha</code> में <b>कौन-सा इस्तेमाल हुआ, यह हमेशा दर्ज होता है</b>। चुपचाप बदलने पर एक ही tool एक ही process के लिए अलग-अलग अंक लौटाएगा, और उसका कारण output में कहीं नहीं बचेगा।</p>
 <p>★ measured (standard का example, 10 part x 3 operator x 3 बार के 90 point): interaction रखने पर EV = 0.214435, pool करने पर EV = 0.199933 -- <b>7.3 % का अंतर</b>। चुनाव p value के threshold से तय होता है, इसलिए data ज़रा-सा हिले तो model उछल जाता है। इस example में <code style="color:#22d3bf">F = 0.4337 / p = 0.9741</code> है, यानी interaction का कोई असर नहीं, इसलिए standard pool किए गए पक्ष को published value बनाता है (यह implementation उस मान को 3e-7 तक reproduce करता है)।</p>
 <p>★ gate के रूप में इस्तेमाल होने वाले सटीक संबंध: <code style="color:#22d3bf">TV^2 == GRR^2 + PV^2</code> और <code style="color:#22d3bf">GRR^2 == EV^2 + AV^2</code> (परिभाषा ही), contribution का योग 100 %, और <b>operator 1 होने पर EV हर cell के sample variance के औसत से बिल्कुल मेल खाता है</b> (numpy ground truth बनता है)।</p>
+<p><code class="formula">n = 1.41 \frac{V}{G}</code></p>
+<p>n = <code style="color:#22d3bf">ndc</code> · V = <code style="color:#22d3bf">return[&#x27;sigma&#x27;][3]</code> · G = <code style="color:#22d3bf">return[&#x27;sigma&#x27;][2]</code></p>
+<p><code class="formula">g = \frac{G}{T}</code></p>
+<p>g = <code style="color:#22d3bf">pct_grr</code> [%] · G = <code style="color:#22d3bf">return[&#x27;sigma&#x27;][2]</code> · T = <code style="color:#22d3bf">return[&#x27;sigma&#x27;][4]</code></p>
+<p>पाठ्यपुस्तक का रूप (यह op अलग गणना करता है):</p>
+<p><code class="formula">n = \left\lfloor \sqrt{2} \frac{V}{G} \right\rfloor</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
@@ -30,7 +36,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_measurement_system_analysis">poc_measurement_system_analysis</a> — <code style="color:#22d3bf">py -3.11 examples/poc_measurement_system_analysis.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
-<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_bias_linearity">msa_bias_linearity</a></p>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_learn">object_learn</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">msa</code>)</h3>
 <p><a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_bias_linearity">msa_bias_linearity</a> · <a style="color:#22d3bf" href="opspc:msa_attribute_agreement">msa_attribute_agreement</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

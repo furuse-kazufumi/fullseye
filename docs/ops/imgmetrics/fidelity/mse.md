@@ -32,6 +32,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 
 平方根が要るなら ``rmse``。まとめて測るなら ``compare_images``。
 
+$$E = \frac{S}{n}$$
+
+E = `return` · S = `sum((a - b)**2)` · n = `size(a)`
+
+
 ## 詳しい使い方ガイド
 
 - [image_difference_metrics ファミリ ガイド](../guides/image_difference_metrics.md)

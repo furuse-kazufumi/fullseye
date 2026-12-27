@@ -13,6 +13,11 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Konvexität <code style="color:#22d3bf">Fläche / Fläche der konvexen Hülle</code> (je näher an 1, desto näher an einer konvexen Form). Das Verhältnis von <code style="color:#22d3bf">area</code> zu <code style="color:#22d3bf">area_convex</code> aus <code style="color:#22d3bf">skimage.measure.regionprops</code>. Entspricht HALCONs <code style="color:#22d3bf">convexity</code> (Shape factor for the convexity of a region.).</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
+<p><code class="formula">C = \frac{A}{A_{c}}</code></p>
+<p>für das größte zusammenhängende Stück in v</p>
+<p>C = <code style="color:#22d3bf">return</code> · A = <code style="color:#22d3bf">area(v)</code> [px^2] · A_c = <code style="color:#22d3bf">hull_area(v)</code> [px^2]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: Pixelzahl des größten zusammenhängenden Stücks</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">hull_area</code>: Pixelzahl seiner konvexen Hülle</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

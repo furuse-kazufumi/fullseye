@@ -1,4 +1,4 @@
-# ANNOTATE operator help — 51 ops in 8 categories
+# ANNOTATE operator help — 59 ops in 9 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/annotate/<category>/<op>.md` を走査。
 
@@ -15,6 +15,10 @@
 ### compose (3)
 
 [compare_frame](compose/compare_frame.md) · [panel_grid](compose/panel_grid.md) · [zoom_inset](compose/zoom_inset.md)
+
+### formula (8)
+
+[annotate_formula](formula/annotate_formula.md) · [annotate_formula_layout](formula/annotate_formula_layout.md) · [formula_image](formula/formula_image.md) · [formula_mathml](formula/formula_mathml.md) · [formula_svg](formula/formula_svg.md) · [formula_values](formula/formula_values.md) · [op_formula](formula/op_formula.md) · [result_latex](formula/result_latex.md)
 
 ### furniture (3)
 

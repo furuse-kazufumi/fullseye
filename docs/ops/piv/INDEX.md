@@ -1,4 +1,4 @@
-# PIV operator help — 29 ops in 7 categories
+# PIV operator help — 32 ops in 7 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/piv/<category>/<op>.md` を走査。
 
@@ -20,9 +20,9 @@
 
 [piv_divergence](field/piv_divergence.md) · [piv_flow_magnitude](field/piv_flow_magnitude.md) · [piv_q_criterion](field/piv_q_criterion.md) · [piv_strain_rate](field/piv_strain_rate.md) · [piv_swirling_strength](field/piv_swirling_strength.md) · [piv_to_velocity](field/piv_to_velocity.md) · [piv_velocity_gradient](field/piv_velocity_gradient.md) · [piv_vorticity](field/piv_vorticity.md)
 
-### solid (3)
+### solid (6)
 
-[correlation_quality](solid/correlation_quality.md) · [speckle_quality](solid/speckle_quality.md) · [strain_from_displacement](solid/strain_from_displacement.md)
+[correlation_quality](solid/correlation_quality.md) · [dic_displacement](solid/dic_displacement.md) · [speckle_quality](solid/speckle_quality.md) · [strain_from_displacement](solid/strain_from_displacement.md) · [stress_from_strain](solid/stress_from_strain.md) · [stress_uncertainty](solid/stress_uncertainty.md)
 
 ### synth (3)
 

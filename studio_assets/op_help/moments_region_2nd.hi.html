@@ -15,6 +15,11 @@
 <p>★2026-09-26 तक यह <code style="color:#22d3bf">min(1, ...)</code> पर रुक जाता था -- लंबे-पतले आकारों (चौड़ाई 4, लंबाई 80 या अधिक) में <b>सब 1.0</b> हो जाता था, यानी आकार अलग होने पर भी वही संख्या लौटती थी। मान की सीमा [0,1] feature के contract का हिस्सा नहीं है (<code style="color:#22d3bf">docs/hardening/features-saturated-at-one.md</code>)।</p>
 <p>moments_region_2nd_invar ?? op ?? deprecated alias ??, ??? ??? ?????? ??, DeprecationWarning ???? ?? ?? 2.0 ??? ?????? HALCON operator ?? ???? ?? ??? ??? ???? docs/KNOWN_ISSUES.md ?52?</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
+<p><code class="formula">\eta = \frac{\mu_{20} + \mu_{02}}{A^{2}}</code></p>
+<p>v के सबसे बड़े जुड़े हुए टुकड़े का मान</p>
+<p>η = <code style="color:#22d3bf">return</code> · μ_20 = <code style="color:#22d3bf">central_moment(v, 2, 0)</code> [px^4] · μ_02 = <code style="color:#22d3bf">central_moment(v, 0, 2)</code> [px^4] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">central_moment</code>: हर पिक्सेल के (पंक्ति - औसत पंक्ति)^p (स्तंभ - औसत स्तंभ)^q का योग</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: सबसे बड़े जुड़े टुकड़े के पिक्सेल की संख्या</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

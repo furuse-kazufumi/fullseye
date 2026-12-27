@@ -9,6 +9,9 @@
 <p style="margin:2px 0 2px 12px">• 반환값: Python의 <code style="color:#22d3bf">float</code>. 입력이 <code style="color:#22d3bf">[0, 1]</code>의 float이면 값도 <code style="color:#22d3bf">[0, 1]</code>, uint8 이면 0~255의 척도. &quot;평균해서 몇 계조 어긋나 있는가&quot;로 읽을 수 있다.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">data_range</code>에 의존하지 않는 날것의 양이므로, 척도가 다른 2쌍의 rmse를 나란히 놓아도비교가 되지 않는다. 정규화한 지표가 필요하면 <code style="color:#22d3bf">psnr</code> 또는 <code style="color:#22d3bf">ssim</code>.</p>
 <p style="margin:2px 0 2px 12px">• 깊이, CT, 재투영 등 &quot;화소값 = 물리량&quot;인 경우에는, 그 물리 단위 그 자체가 된다.</p>
+<p><code class="formula">e = \sqrt{E}</code></p>
+<p>e = <code style="color:#22d3bf">return</code> · E = <code style="color:#22d3bf">mse(a, b)</code></p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">mse</code>: 차의 제곱의 평균</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideimgmetrics:image_difference_metrics">image_difference_metrics 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

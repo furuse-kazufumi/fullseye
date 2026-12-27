@@ -14,6 +14,10 @@
 <p>真円度 <code style="color:#22d3bf">1 - σ/μ</code>。<code style="color:#22d3bf">μ</code> と <code style="color:#22d3bf">σ</code> は<b>重心から輪郭画素までの距離</b>の平均と標準偏差で、距離が一様なほど(= 真円に近いほど)1 に近い。HALCON の <code style="color:#22d3bf">roundness</code>（Shape factors from contour.）<b>と同じ式</b>。</p>
 <p>★2026-09-26 まで <code style="color:#22d3bf">4・面積/(π・長軸長²)</code> という別の量を返していた(16x64 の矩形で 0.239 対 0.577)。<code style="color:#22d3bf">circularity</code> が「面積が最大距離の円をどれだけ埋めるか」を見るのに対し、こちらは<b>縁の凸凹</b>を見る。</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
+<p><code class="formula">R = 1 - \frac{\sigma}{\mu}</code></p>
+<p>v の中で一番大きいひと続きの塊についての値</p>
+<p>R = <code style="color:#22d3bf">return</code> · σ = <code style="color:#22d3bf">std(edge_distances(v))</code> [px] · μ = <code style="color:#22d3bf">mean(edge_distances(v))</code> [px]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">edge_distances</code>: 重心から縁の画素それぞれまでの距離</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

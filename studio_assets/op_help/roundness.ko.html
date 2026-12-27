@@ -14,6 +14,10 @@
 <p>진원도 <code style="color:#22d3bf">1 - σ/μ</code>. <code style="color:#22d3bf">μ</code>와 <code style="color:#22d3bf">σ</code>는 <b>무게중심에서 윤곽 화소까지의 거리</b>의 평균과 표준편차이며, 거리가 균일할수록(정원에 가까울수록) 1에 가깝다. HALCON의 <code style="color:#22d3bf">roundness</code>(Shape factors from contour.)와 <b>같은 식</b>이다.</p>
 <p>★2026-09-26까지 <code style="color:#22d3bf">4·면적/(π·장축길이²)</code>라는 다른 양을 반환하고 있었다(16x64 직사각형에서 0.239 대 0.577). <code style="color:#22d3bf">circularity</code>가 「면적이 최대 거리의 원을얼마나 채우는가」를 보는 데 비해, 이쪽은 <b>가장자리의 요철</b>을 본다.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
+<p><code class="formula">R = 1 - \frac{\sigma}{\mu}</code></p>
+<p>v 안에서 가장 큰 연결 덩어리에 대한 값</p>
+<p>R = <code style="color:#22d3bf">return</code> · σ = <code style="color:#22d3bf">std(edge_distances(v))</code> [px] · μ = <code style="color:#22d3bf">mean(edge_distances(v))</code> [px]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">edge_distances</code>: 무게중심에서 각 가장자리 화소까지의 거리</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

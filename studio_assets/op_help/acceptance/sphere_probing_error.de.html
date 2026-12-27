@@ -11,6 +11,13 @@
 <p>返す <code style="color:#22d3bf">dict</code>: <code style="color:#22d3bf">pf</code>、<code style="color:#22d3bf">ps</code>、<code style="color:#22d3bf">diameter</code>、<code style="color:#22d3bf">radius</code>、<code style="color:#22d3bf">center</code> (3,)、<code style="color:#22d3bf">residual_rms</code>、<code style="color:#22d3bf">n_points</code>、<code style="color:#22d3bf">n_used</code>、<code style="color:#22d3bf">n_excluded</code>、<code style="color:#22d3bf">exclude_fraction</code>、<code style="color:#22d3bf">calibrated_diameter</code>。単位は入力の点の単位のまま。</p>
 <p>限界: 球冠しか見えない点群(片側から撮った球)では半径と中心が相関し、PS は雑音に敏感になる(見えている角度が小さいほど)。<code style="color:#22d3bf">residual_rms</code> が雑音の目安。</p>
 <p><b>Raises</b> <code style="color:#22d3bf">ValueError</code>: 点が (N, 3) でない・10 点未満・非有限、同一平面上(球が定まらない)、<code style="color:#22d3bf">calibrated_diameter</code> が正でない、<code style="color:#22d3bf">exclude_fraction</code> が [0, 0.05] の外。</p>
+<p><code class="formula">P_{F} = r_{m a x} - r_{m i n}</code></p>
+<p>für die Punkte, die bleiben, nachdem die floor(exclude_fraction n) von der ersten Anpassung am weitesten entfernten Punkte entfernt und neu angepasst wurde</p>
+<p>P_F = <code style="color:#22d3bf">pf</code> · r_max = <code style="color:#22d3bf">amax(sqrt(sum((kept(points, exclude_fraction) - return[&#x27;center&#x27;])**2, axis=1)))</code> · r_min = <code style="color:#22d3bf">amin(sqrt(sum((kept(points, exclude_fraction) - return[&#x27;center&#x27;])**2, axis=1)))</code></p>
+<p><code class="formula">P_{S} = D - D_{c}</code></p>
+<p>für die Punkte, die bleiben, nachdem die floor(exclude_fraction n) von der ersten Anpassung am weitesten entfernten Punkte entfernt und neu angepasst wurde</p>
+<p>P_S = <code style="color:#22d3bf">ps</code> · D = <code style="color:#22d3bf">return[&#x27;diameter&#x27;]</code> · D_c = <code style="color:#22d3bf">calibrated_diameter</code></p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">kept</code>: die Punkte, die nach dem Entfernen bleiben</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideacceptance:optical_3d_acceptance">Leitfaden zur Familie optical_3d_acceptance</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

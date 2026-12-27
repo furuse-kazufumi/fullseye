@@ -56,6 +56,31 @@ Paraxial, thin, and blur-circle based: it ignores diffraction, which for
 small apertures becomes the real resolution limit — compare with
 :func:`mtf_diffraction` before trusting an ``N = 22`` calculation.
 
+$$H = \frac{f^{2}}{N c} + f$$
+
+H = `hyperfocal_mm` [mm] · f = `focal_mm` [mm] · N = `f_number` · c = `coc_mm` [mm]
+
+
+$$s_{n} = \frac{s ( H - f )}{H + s - 2 f}$$
+
+s_n = `near_mm` [mm] · s = `subject_mm` [mm] · H = `return['hyperfocal_mm']` [mm] · f = `focal_mm` [mm]
+
+
+$$s_{f} = \frac{s ( H - f )}{H - s}$$
+
+この式が成り立つのは次の時だけ: `subject_mm < hyperfocal(focal_mm, f_number, coc_mm * 1000)`
+
+s_f = `far_mm` [mm] · s = `subject_mm` [mm] · H = `return['hyperfocal_mm']` [mm] · f = `focal_mm` [mm]
+
+
+$$s_{f} = \infty$$
+
+この式が成り立つのは次の時だけ: `subject_mm >= hyperfocal(focal_mm, f_number, coc_mm * 1000)`
+
+s_f = `far_mm` [mm]
+
+- `hyperfocal`: 焦点距離(mm)・F 値・許容錯乱円(µm)から決まる過焦点距離(mm)
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -86,7 +111,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`geometric`)
 

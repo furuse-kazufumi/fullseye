@@ -102,7 +102,7 @@
   },
   {
    "family": "3d",
-   "ops": 400,
+   "ops": 411,
    "recipes": 26,
    "ops_used": 38
   },
@@ -120,7 +120,7 @@
   },
   {
    "family": "annotate",
-   "ops": 51,
+   "ops": 59,
    "recipes": 2,
    "ops_used": 4
   },
@@ -168,7 +168,7 @@
   },
   {
    "family": "colortransport",
-   "ops": 11,
+   "ops": 13,
    "recipes": 2,
    "ops_used": 3
   },
@@ -198,7 +198,7 @@
   },
   {
    "family": "drive",
-   "ops": 765,
+   "ops": 786,
    "recipes": 10,
    "ops_used": 15
   },
@@ -330,7 +330,7 @@
   },
   {
    "family": "optics",
-   "ops": 508,
+   "ops": 519,
    "recipes": 14,
    "ops_used": 37
   },
@@ -348,7 +348,7 @@
   },
   {
    "family": "piv",
-   "ops": 29,
+   "ops": 32,
    "recipes": 4,
    "ops_used": 8
   },
@@ -438,7 +438,7 @@
   },
   {
    "family": "spc",
-   "ops": 47,
+   "ops": 56,
    "recipes": 4,
    "ops_used": 6
   },

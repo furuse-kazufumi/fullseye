@@ -7,6 +7,14 @@
 <p>2 枚の画像のピーク信号対雑音比(PSNR、単位 dB)を返す。</p>
 <p>完全に一致する 2 枚では <b><code style="color:#22d3bf">inf</code></b> を返す(0 除算を黙って回避するために小さな値を足したりしない ―― それは「非常に良い一致」を有限の数値に化かし、平均を取ったときに嘘になる)。</p>
 <p><code style="color:#22d3bf">data_range</code> の決め方は <code style="color:#22d3bf">data_range_of</code> を参照。</p>
+<p><code class="formula">P = 10 \log_{10} \frac{R^{2}}{E}</code></p>
+<p>この式が成り立つのは次の時だけ: <code style="color:#22d3bf">mse(a, b) &gt; 0</code></p>
+<p>P = <code style="color:#22d3bf">return</code> [dB] · R = <code style="color:#22d3bf">data_range or type_range(a)</code> · E = <code style="color:#22d3bf">mse(a, b)</code></p>
+<p><code class="formula">P = \infty</code></p>
+<p>この式が成り立つのは次の時だけ: <code style="color:#22d3bf">mse(a, b) == 0</code></p>
+<p>P = <code style="color:#22d3bf">return</code> [dB]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">type_range</code>: 数の型の幅: uint8 は 255、uint16 は 65535、bool と 0 から 1 の実数は 1</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">mse</code>: 差の二乗の平均</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideimgmetrics:image_difference_metrics">image_difference_metrics ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

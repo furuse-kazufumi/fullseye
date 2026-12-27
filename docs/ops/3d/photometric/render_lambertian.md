@@ -33,6 +33,15 @@ version: 1.3.7  # fullseye lib version this note was generated for
 
 空の入力(``normals`` が 0 要素)は ValueError。
 
+$$I = \rho \left( \max ( 0 , c ) + a \right)$$
+
+I = `return` · ρ = `albedo` · c = `dot(normals, light) / norm(light)` · a = `ambient`
+
+教科書の形(この op の計算とは違う):
+
+$$I = \rho \max ( 0 , c )$$
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

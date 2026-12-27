@@ -69,7 +69,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`jones` を入力に取れる)
 
-[stokes_from_jones](stokes_from_jones.md)
+[grow_surface](../grown_surface/grow_surface.md) · [stokes_from_jones](stokes_from_jones.md)
 
 ## 同カテゴリ(`polarization`)
 

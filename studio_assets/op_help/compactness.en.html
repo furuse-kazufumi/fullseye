@@ -17,6 +17,11 @@
 <p>As in HALCON, it clips <b>from below</b> with <code style="color:#22d3bf">max(1, C)</code> (because the pixel approximation can fall below 1. HALCON 23.11&#x27;s description of <code style="color:#22d3bf">compactness</code>: &quot;C = max(1, C′)&quot;, &quot;The value of C is clipped to 1.0&quot;, and the return-value assertion <code style="color:#22d3bf">Compactness &gt;= 1.0 || Compactness == 0</code>). Discs of radius 3 to 6 give 1.0. If the region is empty, 0.</p>
 <p>★Until 2026-11-05 (adversarial verification, round 2, P2), this description said &quot;it is not clipped here&quot; -- the implementation had used HALCON&#x27;s <code style="color:#22d3bf">max(1, C)</code> since 2026-09-26, and only the description text had remained at the earlier policy.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
+<p><code class="formula">C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)</code></p>
+<p>of the largest connected piece in v</p>
+<p>C = <code style="color:#22d3bf">return</code> · P = <code style="color:#22d3bf">perimeter(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">perimeter</code>: length of its outline</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: number of pixels of the largest connected piece</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

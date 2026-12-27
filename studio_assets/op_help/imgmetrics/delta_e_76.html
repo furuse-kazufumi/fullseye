@@ -11,6 +11,8 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">lab1</code>, <code style="color:#22d3bf">lab2</code>: 最後の軸が 3 の配列。形は numpy の規則でブロードキャストする(1 色 <code style="color:#22d3bf">(3,)</code> と画像 <code style="color:#22d3bf">(H, W, 3)</code> の組も可)。<code style="color:#22d3bf">rgb_to_lab</code> の出力を渡す。</p>
 <p style="margin:2px 0 2px 12px">• 返り値: 最後の軸を落とした形の float64(画像なら <code style="color:#22d3bf">(H, W)</code>)。0 が同一色。目安として 1 前後が判別閾、2.3 が JND と言われるが、この式では色相・彩度によって同じ数値でも見え方が違う。</p>
 <p style="margin:2px 0 2px 12px">• 失敗(<code style="color:#22d3bf">MetricContractError</code>): どちらかの最後の軸が 3 でない。値の有限性は検査しない(NaN はそのまま伝播する)。</p>
+<p><code class="formula">E = \sqrt{( L_{1} - L_{2} )^{2} + ( a_{1} - a_{2} )^{2} + ( b_{1} - b_{2} )^{2}}</code></p>
+<p>E = <code style="color:#22d3bf">return</code> · L_1 = <code style="color:#22d3bf">lab1[0]</code> · L_2 = <code style="color:#22d3bf">lab2[0]</code> · a_1 = <code style="color:#22d3bf">lab1[1]</code> · a_2 = <code style="color:#22d3bf">lab2[1]</code> · b_1 = <code style="color:#22d3bf">lab1[2]</code> · b_2 = <code style="color:#22d3bf">lab2[2]</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideimgmetrics:image_difference_metrics">image_difference_metrics ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識ガイド(この op の手前にある物理・規約)</h3>

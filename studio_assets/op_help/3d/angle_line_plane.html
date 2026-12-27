@@ -7,6 +7,8 @@
 <p>直線(方向 d)と平面(法線 n)のなす角(度)。</p>
 <p><code style="color:#22d3bf">90 − arccos(|d̂·n̂|)</code> を度で返す(float)。値は <b>[0, 90]</b>、0 = 直線が平面に平行、90 = 垂直。<code style="color:#22d3bf">d</code>, <code style="color:#22d3bf">n</code> は数値の 2 または 3 ベクトル(長さは問わない)、次元の混在は ValueError。零ベクトルは 0 が返る。</p>
 <p>用途: 穴軸と基準面の直角度、<code style="color:#22d3bf">intersect_line_plane</code> の前の平行判定(0 に近いと交点が遠くへ飛ぶ)。</p>
+<p><code class="formula">\varphi = \arcsin \frac{\left| s \right|}{a b}</code></p>
+<p>φ = <code style="color:#22d3bf">return</code> [deg] · s = <code style="color:#22d3bf">dot(d, n)</code> · a = <code style="color:#22d3bf">norm(d)</code> · b = <code style="color:#22d3bf">norm(n)</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
 <p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
 <p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>

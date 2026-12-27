@@ -1,0 +1,31 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">white_balance — COLORTRANSPORT <code style="color:#22d3bf">white_balance</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">rgbimage × table</code> → <code style="color:#22d3bf">rgbimage</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.white_balance(rgb, illuminant, *, encoding=None, card_value=None, full_scale=None, return_info=False)</code> (die Implementierung direkt: <code style="color:#22d3bf">import colorconstancy; colorconstancy.white_balance(rgb, illuminant, *, encoding=None, card_value=None, full_scale=None, return_info=False)</code>; aus dem Register: <code style="color:#22d3bf">opscolortransport.get(&quot;white_balance&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Entfernt die Farbe des Lichts aus einem Bild, in linearem Licht gerechnet.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>*illuminant*: linear RGB, or the dict of <code style="color:#22d3bf">illuminant_estimate</code>. Each channel of the linear image is divided by the light scaled to green = 1, clipped to [0, 1] and encoded back.</p>
+<p><code style="color:#22d3bf">encoding</code> defaults to the estimate&#x27;s, or to <code style="color:#22d3bf">&quot;srgb&quot;</code> for a light given as 3 values.</p>
+<p>The green channel is left as it is, so a change of the exposure stays (0.7 times the light: Delta E 2000 about 8). <code style="color:#22d3bf">card_value=</code> (linear, the card&#x27;s reflectance, 0.18 for an 18 % card) takes it out as well: the image is scaled so that the card of the estimate comes out at that value. It needs an estimate from a reference.</p>
+<p><b>Clipped pixels</b> have lost their colour, however good the card is: those at the sensor&#x27;s end in the picture (0.98, or the <code style="color:#22d3bf">saturation=</code> and <code style="color:#22d3bf">clip_levels</code> of the estimate) and those that go above 1 when the light is taken out. Over 0.1 % of the pixels give a UserWarning with their number and place. <code style="color:#22d3bf">return_info=True</code> returns <code style="color:#22d3bf">(image, info)</code>:</p>
+<p><code style="color:#22d3bf">info[&quot;clipped&quot;]</code> as in <code style="color:#22d3bf">illuminant_estimate</code> (any number of pixels) and <code style="color:#22d3bf">info[&quot;clipped_mask&quot;]</code>, (H, W), so that <code style="color:#22d3bf">info[&quot;clipped_mask&quot;][part].any()</code> says whether a part can be judged.</p>
+<p><code style="color:#22d3bf">full_scale</code> is the value that stands for 1 (see <code style="color:#22d3bf">illuminant_estimate</code>); it goes along with the estimate.</p>
+<p>An estimate whose <code style="color:#22d3bf">for_pass_fail</code> is False gives a UserWarning with the reason: the picture may look right, a part&#x27;s colour cannot be judged on it. Mixed light found by several cards is refused.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Hintergrundwissen (Physik und Konventionen hinter diesem Operator)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecolortransport:colorimetry">colorimetry</a> — Farbmetrik und Spektren — Farbe ist nur durch Spektrum × Lichtart × Beobachter bestimmt</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:color_inspection_under_changing_light">color_inspection_under_changing_light</a> — <code style="color:#22d3bf">py -3.11 examples/color_inspection_under_changing_light.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_white_balance">poc_white_balance</a> — <code style="color:#22d3bf">py -3.11 examples/poc_white_balance.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">rgbimage</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opcolortransport:color_transfer">color_transfer</a> · <a style="color:#22d3bf" href="opcolortransport:illuminant_estimate">illuminant_estimate</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">white_balance</code>)</h3>
+<p><a style="color:#22d3bf" href="opcolortransport:illuminant_estimate">illuminant_estimate</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: colorconstancy.py — COLORTRANSPORT Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

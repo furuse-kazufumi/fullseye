@@ -48,6 +48,16 @@ and images at infinity (a collimator, not an imaging conjugate).
 Paraxial and thin: no aberration, no principal-plane separation. HALCON has
 no equivalent (its camera model starts after the lens, at the projection).
 
+$$b = \frac{a f}{a - f}$$
+
+b = `image_mm` [mm] · a = `object_mm` [mm] · f = `focal_mm` [mm]
+
+
+$$m = \frac{f}{f - a}$$
+
+m = `magnification` · f = `focal_mm` [mm] · a = `object_mm` [mm]
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -77,7 +87,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`geometric`)
 

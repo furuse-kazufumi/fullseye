@@ -19,6 +19,18 @@
 <p>HALCON の <code style="color:#22d3bf">eccentricity</code>（Shape features derived from the ellipse parameters.）<b>と同じ 3 値・同じ式</b>。3 つとも無次元なので正規化していない。</p>
 <p>★2026-09-26 まで skimage の離心率 <code style="color:#22d3bf">sqrt(1-(b/a)²)</code> という<b>3 つのどれでもない量</b>を 1 スカラーで返していた(円で 0.0 対 HALCON の 1.0、4x80 の棒で 0.999 対 20.65)。1 スカラーでは 3 値を表せないため、<code style="color:#22d3bf">area_center</code> と同じ <code style="color:#22d3bf">match</code> ソートに変えた。<code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>。</p>
 <p>領域が空のときは円の値 <code style="color:#22d3bf">(1, 1, 0)</code> を返す fail-soft 仕様(成分数は入力で変わらない)。<code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
+<p><code class="formula">S = \frac{\pi a^{2}}{A} - 1</code></p>
+<p>v の中で一番大きいひと続きの塊についての値</p>
+<p>S = <code style="color:#22d3bf">return[2]</code> · a = <code style="color:#22d3bf">half_major(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>
+<p><code class="formula">A_{n} = \frac{a}{b}</code></p>
+<p>v の中で一番大きいひと続きの塊についての値</p>
+<p>A_n = <code style="color:#22d3bf">return[0]</code> · a = <code style="color:#22d3bf">half_major(v)</code> [px] · b = <code style="color:#22d3bf">half_minor(v)</code> [px]</p>
+<p><code class="formula">B = \frac{\pi a b}{A}</code></p>
+<p>v の中で一番大きいひと続きの塊についての値</p>
+<p>B = <code style="color:#22d3bf">return[1]</code> · a = <code style="color:#22d3bf">half_major(v)</code> [px] · b = <code style="color:#22d3bf">half_minor(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">half_major</code>: 2 次モーメントが同じ楕円の長い方の半径</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: 一番大きい塊の画素の数</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">half_minor</code>: 2 次モーメントが同じ楕円の短い方の半径</p>
 <p><b>同じ語幹の別の op</b>: <code style="color:#22d3bf">xg_eccentricity</code> は入出力の型が違う別の処理で、名前が似ているだけ(<code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features ファミリ ガイド</a></p>

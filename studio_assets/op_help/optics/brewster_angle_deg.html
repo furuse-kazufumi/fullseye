@@ -6,6 +6,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>Brewster 角 [deg] = atan(n2/n1)。この角度で p 偏光の反射が厳密に 0 になる。</p>
 <p>偏光板でガラスの映り込みが消える角度そのもの。<code style="color:#22d3bf">fresnel_dielectric(..., &quot;p&quot;)</code> にこの角度の cos を渡すと 0 が返る(テストで 1e-15 未満を確認)。</p>
+<p><code class="formula">\theta_{B} = \arctan \frac{n_{2}}{n_{1}}</code></p>
+<p>θ_B = <code style="color:#22d3bf">return</code> [deg] · n_1 = <code style="color:#22d3bf">n1</code> · n_2 = <code style="color:#22d3bf">n2</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">ファミリ共通の入力契約(fail-closed)</h3>
 <p>optics の全 op は入力を検証してから計算する(黙って通さない):</p>
 <p style="margin:2px 0 2px 12px">• <b>単位は引数名に埋め込む</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。mm と µm の取り違えは crash ではなく「もっともらしく間違った答え」なので、名前で防ぐ。大きさから単位を推測する処理は一切しない。</p>
@@ -25,7 +27,7 @@
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:example_polarization_metal">example_polarization_metal</a> — <code style="color:#22d3bf">py -3.11 examples/example_polarization_metal.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:glass_and_mirror_optics">glass_and_mirror_optics</a> — <code style="color:#22d3bf">py -3.11 examples/glass_and_mirror_optics.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">measurement</code> を入力に取れる)</h3>
-<p>—</p>
+<p><a style="color:#22d3bf" href="opoptics:grow_surface">grow_surface</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">interface</code>)</h3>
 <p><a style="color:#22d3bf" href="opoptics:fresnel_dielectric">fresnel_dielectric</a> · <a style="color:#22d3bf" href="opoptics:fresnel_conductor">fresnel_conductor</a> · <a style="color:#22d3bf" href="opoptics:critical_angle_deg">critical_angle_deg</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

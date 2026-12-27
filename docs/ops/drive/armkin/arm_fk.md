@@ -5,7 +5,7 @@ category: armkin
 in: table × signal
 out: table
 gpu: なし
-examples: [arm_writes_text]
+examples: [arm_carries_bar, arm_picks_box, arm_to_moveit, arm_writes_text]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.7  # fullseye lib version this note was generated for
@@ -35,6 +35,9 @@ Values outside the range are computed all the same and only marked.
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [arm_carries_bar](../../../../examples/arm_carries_bar.py) — `py -3.11 examples/arm_carries_bar.py`
+- [arm_picks_box](../../../../examples/arm_picks_box.py) — `py -3.11 examples/arm_picks_box.py`
+- [arm_to_moveit](../../../../examples/arm_to_moveit.py) — `py -3.11 examples/arm_to_moveit.py`
 - [arm_writes_text](../../../../examples/arm_writes_text.py) — `py -3.11 examples/arm_writes_text.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)

@@ -1,0 +1,61 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cad_compare_photo — 3D <code style="color:#22d3bf">part_stress</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">image2d × image2d × table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, origin_px, region=None, still_photos=None, measured_load_n=None, y_up=False, noise_pairs=8, seed=0) -&gt; &#x27;dict&#x27;</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import cadphoto; cadphoto.cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, origin_px, region=None, still_photos=None, measured_load_n=None, y_up=False, noise_pairs=8, seed=0) -&gt; &#x27;dict&#x27;</code>, 원장에서 가져오려면 <code style="color:#22d3bf">ops3d.get(&quot;cad_compare_photo&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p>계산한 변위로 하중 전 사진을 움직여 실물 사진과 같은 측정을 거쳐 비교하고, 잡음에서 정한 한계로 사진에서 보이는 차이가 있는지 답한다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p>Compare a stress calculation with photographs of the real part before and under load, both through the same measurement.</p>
+<p>The photograph without load is moved by the calculated displacement and then measured like the real one (<code style="color:#22d3bf">fullseye.dic_displacement</code>), so that the errors of the measurement are on both sides.  Shift and turn of the camera or the part are taken out first, as a real turn; brightness and contrast are matched.  The limit above which a difference counts as seen comes from unloaded photographs or from repeated noise <b>before</b> the real difference is looked at; it cannot be set by the caller.  Of 126 simulated pairs with a right calculation (turned up to 5 degrees, shifted by up to 12 pixels, other light and patterns) none was reported, so the rate of false reports is below about 2.4 %; <code style="color:#22d3bf">strain_ratio</code> was off by up to 1.5 %.</p>
+<p>★A difference that is not seen is not a proof: wrong supports far from the picture leave no trace in it, factors of load, Young&#x27;s modulus and thickness can cancel, and the largest stress at an edge lies where the measurement cannot look (20 pixels from the edge of the part and of the picture).</p>
+<p>Args:</p>
+<p>photo_before: grey picture without load.  The part needs a fine random pattern.</p>
+<p>photo_after: grey picture under load, same camera and size.</p>
+<p>calculation: result of <code style="color:#22d3bf">cad_solve_stress</code>, or <code style="color:#22d3bf">{&quot;nodes_mm&quot;: (n, 2 or 3), &quot;displacement_mm&quot;: (n, 2 or 3)}</code>, or a CSV file of any other program</p>
+<p>with the columns <code style="color:#22d3bf">x, y, ux, uy</code> (<code style="color:#22d3bf">z</code> too for a solid: the face with the largest z is the seen one), in mm.</p>
+<p>mm_per_px: size of a pixel on the part.</p>
+<p>origin_px: <code style="color:#22d3bf">(column, row)</code> of the calculation&#x27;s point (0, 0) in the picture.</p>
+<p>region: true where the part is in <code style="color:#22d3bf">photo_before</code>.  Default: everywhere inside the calculation; when that comes without <code style="color:#22d3bf">elements</code>, holes are filled, so give it</p>
+<p>when there are holes.  Without it a part that is larger than the calculation is not noticed.</p>
+<p>Where the part is in <code style="color:#22d3bf">photo_after</code> is found from the calculation and the movement.</p>
+<p>still_photos: at least 3 more pictures without load; the best source of the limit, because they hold the real noise.  Without them noise of the</p>
+<p>strength found in the pictures is added <code style="color:#22d3bf">noise_pairs</code> times.</p>
+<p>measured_load_n: the force read from the machine.  Without it the size of the stress is not checked, whatever the picture shows.</p>
+<p>y_up: true when y of the calculation runs up in the picture.</p>
+<p>noise_pairs: repetitions for the limit without still photographs, at least 4.</p>
+<p>seed: start of the random numbers.</p>
+<p>Returns:</p>
+<p><code style="color:#22d3bf">difference_seen</code> (bool) and <code style="color:#22d3bf">answer</code> (the same in words, with the share of the part it holds for); <code style="color:#22d3bf">largest_difference</code> and <code style="color:#22d3bf">limit</code> (in units of the noise of a square of about 100 x 100 pixels), <code style="color:#22d3bf">limit_from</code>, <code style="color:#22d3bf">limit_samples</code>; <code style="color:#22d3bf">squares</code> (3, rows,</p>
+<p>columns: xx, yy, xy; each is half a square further than the one before); <code style="color:#22d3bf">strain_photo</code>, <code style="color:#22d3bf">strain_calculation</code>, <code style="color:#22d3bf">strain_difference</code> (3, rows, columns; NaN where <code style="color:#22d3bf">usable</code> is false), <code style="color:#22d3bf">usable</code> (pixels that may be</p>
+<p>compared), <code style="color:#22d3bf">measured_share</code> (how much of the part inside its edges was compared; the part is <code style="color:#22d3bf">region</code>, whether the calculation reaches it or not),</p>
+<p><code style="color:#22d3bf">outside_share</code> (how much of it has no calculation), <code style="color:#22d3bf">not_compared</code> (those pixels), <code style="color:#22d3bf">noise_strain</code> (3, for one pixel), <code style="color:#22d3bf">smallest_strain</code> (3: the</p>
+<p>mean difference over one square that reaches the limit); <code style="color:#22d3bf">strain_ratio</code> (photo / calculation; NaN when the calculated strain is too small to tell) with <code style="color:#22d3bf">strain_ratio_noise</code>; <code style="color:#22d3bf">stress_photo_mpa</code>, <code style="color:#22d3bf">stress_calculation_mpa</code></p>
+<p>and <code style="color:#22d3bf">stress_difference_mpa</code> (von Mises in plane stress, when the calculation brings <code style="color:#22d3bf">young_mpa</code> and <code style="color:#22d3bf">poisson</code>); <code style="color:#22d3bf">stress_size_checked</code> and <code style="color:#22d3bf">stress_size_reason</code>;</p>
+<p><code style="color:#22d3bf">load_ratio</code>; <code style="color:#22d3bf">shift_px</code>, <code style="color:#22d3bf">turn_deg</code>; <code style="color:#22d3bf">notes</code>.</p>
+<p>Raises:</p>
+<p>ValueError: pictures of different size, a calculation that does not reach the picture, photographs that do not match each other, fewer than 3 still photographs, or no usable place left.</p>
+<p>呼び出し例 / call example::</p>
+<p>import numpy as np</p>
+<p>import cadphoto</p>
+<p>from scipy import ndimage</p>
+<p>rng = np.random.default_rng(0)</p>
+<p>a = ndimage.gaussian_filter(rng.random((300, 400)), 1.8)</p>
+<p>a = (a - a.min()) / np.ptp(a)</p>
+<p>b = ndimage.shift(a, (0.3, 0.2), order=5, mode=&quot;mirror&quot;)                       # moved, not strained</p>
+<p>x, y = np.meshgrid(np.linspace(-1, 21, 12), np.linspace(-1, 16, 9))</p>
+<p>still = {&quot;nodes_mm&quot;: np.column_stack([x.ravel(), y.ravel()]), &quot;displacement_mm&quot;: np.zeros((x.size, 2))}</p>
+<p>r = cadphoto.cad_compare_photo(a + 0.01 * rng.standard_normal(a.shape), b + 0.01 * rng.standard_normal(a.shape), still, mm_per_px=0.05, origin_px=(0, 0), noise_pairs=4)</p>
+<p>assert not r[&quot;difference_seen&quot;] and not r[&quot;stress_size_checked&quot;]</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:cad_stress_photo">cad_stress_photo</a> — <code style="color:#22d3bf">py -3.11 examples_3d/cad_stress_photo.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">table</code> 를 입력으로 받는 것)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a> · <a style="color:#22d3bf" href="op3d:mesh_select_lod">mesh_select_lod</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">part_stress</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:cad_read_step">cad_read_step</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: cadphoto.py — 3D 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

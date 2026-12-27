@@ -39,6 +39,15 @@ version: 1.3.7  # fullseye lib version this note was generated for
 
 ``a``, ``b`` は未使用。
 
+$$r = \frac{A_{f} - A}{A_{f}}$$
+
+v の中で一番大きいひと続きの塊についての値
+
+r = `return` · A_f = `filled_area(v)` [px^2] · A = `area(v)` [px^2]
+
+- `filled_area`: 穴を埋めた時の画素の数
+- `area`: 一番大きい塊の画素の数
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_features ファミリ ガイド](../guides/gallery2d_features.md)

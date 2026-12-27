@@ -1,0 +1,65 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cable_shape — 3D <code style="color:#22d3bf">soft_body</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cable_shape(cable, length_mm, holds, *, gravity=(0.0, 0.0, -1.0), forces=(), natural_radius_mm=None, natural_axis=(1.0, 0.0, 0.0), guess_mm=None, surfaces=(), elements=80, steps=20, other_starts=6) -&gt; &#x27;dict&#x27;</code> (to call the implementation directly, <code style="color:#22d3bf">import softrod; softrod.cable_shape(cable, length_mm, holds, *, gravity=(0.0, 0.0, -1.0), forces=(), natural_radius_mm=None, natural_axis=(1.0, 0.0, 0.0), guess_mm=None, surfaces=(), elements=80, steps=20, other_starts=6) -&gt; &#x27;dict&#x27;</code>; from the registry, <code style="color:#22d3bf">ops3d.get(&quot;cable_shape&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
+<p>Find the resting shape of a cable, hose or string held at several places and return bend radius, sag, tension and holding forces.</p>
+<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
+<p>The resting shape of a cable, hose or rod that is held at some places.</p>
+<p>Args:</p>
+<p>cable: result of <code style="color:#22d3bf">cable_properties</code>.</p>
+<p>length_mm: length between the first and the last point, without load.</p>
+<p>holds: a list of <code style="color:#22d3bf">{&quot;at_mm&quot;: s, &quot;point_mm&quot;: (x, y, z), &quot;direction&quot;: (x, y, z), &quot;twist_deg&quot;: a}</code>; <code style="color:#22d3bf">s</code> is the distance along the cable from its</p>
+<p>start.  Without <code style="color:#22d3bf">direction</code> the cable can turn there like in an eye; without <code style="color:#22d3bf">point_mm</code> only the direction is held.</p>
+<p>With <code style="color:#22d3bf">direction</code> the cable is gripped.  <code style="color:#22d3bf">twist_deg</code> turns the grip about the cable, measured from the first grip carried over</p>
+<p>the shortest way; without it the cable may spin in that grip (the first grip always holds the spin).</p>
+<p>gravity: direction of gravity, <code style="color:#22d3bf">None</code> for none.</p>
+<p>forces: a list of <code style="color:#22d3bf">{&quot;at_mm&quot;: s, &quot;force_n&quot;: (x, y, z)}</code>, for example a weight or a connector.</p>
+<p>natural_radius_mm: the cable is curved with this radius when nothing holds it (from the drum); <code style="color:#22d3bf">natural_axis</code> is the axis of that curve in the</p>
+<p>first grip&#x27;s own frame (third axis = along the cable).</p>
+<p>guess_mm: points of a rough shape (M, 3) from start to end.  A long loose cable can rest in several shapes; this picks the one nearby.</p>
+<p>surfaces: things the cable cannot enter, without friction: <code style="color:#22d3bf">{&quot;shape&quot;: &quot;plane&quot;, &quot;point_mm&quot;, &quot;normal&quot;}</code> (floor, wall),</p>
+<p><code style="color:#22d3bf">{&quot;shape&quot;: &quot;desk&quot;, &quot;point_mm&quot;, &quot;up&quot;, &quot;out&quot;, &quot;edge_radius_mm&quot;}</code> (a table top that ends at an edge; the point is on the edge, <code style="color:#22d3bf">out</code> points away</p>
+<p>from the table), <code style="color:#22d3bf">{&quot;shape&quot;: &quot;drum&quot;, &quot;point_mm&quot;, &quot;axis&quot;, &quot;radius_mm&quot;}</code> (pipe, reel, bending jig).  Points and holds are the middle line of</p>
+<p>the cable: a cable lying on a floor has its line half a diameter above it.</p>
+<p>elements: pieces of the first pass; the second pass has twice as many, and the difference gives the error estimate.</p>
+<p>steps: steps in which the holds go to their places.</p>
+<p>other_starts: from how many changed shapes (0 to 6: turned about the line between the ends, pushed sideways, with a loop) the search is</p>
+<p>repeated to see whether the cable can rest in another shape too.</p>
+<p>Returns:</p>
+<p><code style="color:#22d3bf">points_mm (N,3)</code>, <code style="color:#22d3bf">along_mm</code> (distance from the start), <code style="color:#22d3bf">directions (N,3)</code>, <code style="color:#22d3bf">curvature_per_mm</code> (N, 1 / bend radius, 0 where straight),</p>
+<p><code style="color:#22d3bf">min_bend_radius_mm</code> (<code style="color:#22d3bf">None</code> for a straight cable) with <code style="color:#22d3bf">min_bend_radius_at_mm</code> and <code style="color:#22d3bf">radius_kept</code> (<code style="color:#22d3bf">None</code> without a limit in <code style="color:#22d3bf">cable</code>), <code style="color:#22d3bf">max_bend_moment_nmm</code>,</p>
+<p><code style="color:#22d3bf">tension_n</code> (one per piece, negative = pushed), <code style="color:#22d3bf">twist_deg</code> (total turn about itself), <code style="color:#22d3bf">sag_mm</code> (largest distance below the line from first to last point, along</p>
+<p>gravity), <code style="color:#22d3bf">slack_mm</code> (length minus the distance between the ends), <code style="color:#22d3bf">hold_force_n</code> and <code style="color:#22d3bf">hold_moment_nmm</code> (what every hold does to the cable, in the order the</p>
+<p>holds were given, at <code style="color:#22d3bf">hold_at_mm</code>), <code style="color:#22d3bf">closest_mm</code> (how near the cable comes to itself, <code style="color:#22d3bf">None</code> = never near) and <code style="color:#22d3bf">touches_itself</code>, <code style="color:#22d3bf">not_modelled</code>,</p>
+<p><code style="color:#22d3bf">force_imbalance_n</code>, <code style="color:#22d3bf">shape_error_mm</code> and <code style="color:#22d3bf">min_radius_error_mm</code> (estimates from the two passes), <code style="color:#22d3bf">energy_nmm</code>, <code style="color:#22d3bf">stable</code> (always true: shapes that</p>
+<p>would jump away are left on the way).</p>
+<p><code style="color:#22d3bf">contacts</code>: one table per surface with <code style="color:#22d3bf">force_n</code> (on the cable), <code style="color:#22d3bf">from_mm</code> and <code style="color:#22d3bf">to_mm</code> (first and last place that touches), <code style="color:#22d3bf">places_mm</code>,</p>
+<p><code style="color:#22d3bf">place_force_n</code> and <code style="color:#22d3bf">overlap_mm</code>.</p>
+<p><code style="color:#22d3bf">other_shapes</code>: <code style="color:#22d3bf">found</code> (how many different resting shapes the changed starts fell into), <code style="color:#22d3bf">tried</code>, <code style="color:#22d3bf">points_mm</code> and <code style="color:#22d3bf">extra_energy_nmm</code> of each (energy</p>
+<p>above this shape; 0 = just as good, for example a column that buckles to the other side; negative = the other one is lower),</p>
+<p><code style="color:#22d3bf">not_settled</code> (starts without a result),</p>
+<p><code style="color:#22d3bf">out_of_reach</code> (shapes with other full turns between two grips), <code style="color:#22d3bf">this_is_lowest</code> (<code style="color:#22d3bf">None</code> = not looked for) and <code style="color:#22d3bf">note</code> in words.</p>
+<p>Not finding another shape is no proof that there is none.</p>
+<p>Raises:</p>
+<p>ValueError: the cable loses full turns between two grips (it coils up and would pass through itself), nothing holds the cable, a hold outside it, the holds are further apart than the cable is long, or no resting shape is found.</p>
+<p>Not in the model: friction on the surfaces, contact of the cable with itself, and the strands of a real cable, which slide on each other (a stranded cable is softer when bent far, and does not spring back fully).  The point of a contact is known to about half a cable or one piece length, whichever is larger.  Checked against closed formulas; a thin steel strip measured by others (Belendez et al.) is met within 1.6 %.  Not compared with a real cable.</p>
+<p>A cable that only lies on a desk and hangs over the edge lifts off behind the edge over about 1.4 times the overhang and drops nearly twice as far as one that is clamped at the edge.</p>
+<p>呼び出し例 / call example::</p>
+<p>import softrod</p>
+<p>wire = softrod.cable_properties(source=&quot;example value&quot;, diameter_mm=2, bend_nmm2=5000, mass_g_per_m=10)</p>
+<p>r = softrod.cable_shape(wire, 200, [{&quot;at_mm&quot;: 0, &quot;point_mm&quot;: (0, 0, 0), &quot;direction&quot;: (1, 0, 0)}], elements=20, other_starts=2)</p>
+<p>assert 0 &lt; -r[&quot;points_mm&quot;][-1, 2] &lt; 200 and r[&quot;other_shapes&quot;][&quot;found&quot;] == 0</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
+<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:cable_stiffness_camera">cable_stiffness_camera</a> — <code style="color:#22d3bf">py -3.11 examples_3d/cable_stiffness_camera.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">table</code> as input)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a> · <a style="color:#22d3bf" href="op3d:cad_compare_photo">cad_compare_photo</a> · <a style="color:#22d3bf" href="op3d:mesh_select_lod">mesh_select_lod</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">soft_body</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:soft_solid_mesh">soft_solid_mesh</a> · <a style="color:#22d3bf" href="op3d:soft_box_mesh">soft_box_mesh</a> · <a style="color:#22d3bf" href="op3d:soft_material">soft_material</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_properties">cable_properties</a> · <a style="color:#22d3bf" href="op3d:cable_stiffness_from_shape">cable_stiffness_from_shape</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: softrod.py — 3D operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -84,6 +84,20 @@ EV = 0.214435、プールすると EV = 0.199933 —— **7.3 % 違う**。選�
 (定義そのもの)、寄与率の合計 100 %、そして**測定者が 1 人のときの EV は
 升目ごとの標本分散の平均に厳密に一致する**(numpy が真値になる)。
 
+$$n = 1.41 \frac{V}{G}$$
+
+n = `ndc` · V = `return['sigma'][3]` · G = `return['sigma'][2]`
+
+
+$$g = \frac{G}{T}$$
+
+g = `pct_grr` [%] · G = `return['sigma'][2]` · T = `return['sigma'][4]`
+
+教科書の形(この op の計算とは違う):
+
+$$n = \left\lfloor \sqrt{2} \frac{V}{G} \right\rfloor$$
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
@@ -96,7 +110,7 @@ EV = 0.214435、プールすると EV = 0.199933 —— **7.3 % 違う**。選�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [msa_anova_table](msa_anova_table.md) · [msa_bias_linearity](msa_bias_linearity.md)
+[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [object_learn](../learn/object_learn.md) · [object_judge](../learn/object_judge.md)
 
 ## 同カテゴリ(`msa`)
 

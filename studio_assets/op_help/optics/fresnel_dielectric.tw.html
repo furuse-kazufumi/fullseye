@@ -11,6 +11,18 @@
 <p>回傳值：反射率 R(與 cos_i 同形，0–1)。超過臨界角的入射為<b>嚴格的 1.0</b>(全反射)。</p>
 <p>驗算(由測試固定)：垂直入射時 ((n1−n2)/(n1+n2))²(air→BK7 = 0.04)，Brewster 角時 p 偏振為 0(小於 1e-15)，超過臨界角時為 1.0。穿透率為 1 − R(無吸收的界面，能量守恆)。</p>
 <p>空輸入(<code style="color:#22d3bf">cos_i</code> 為 0 個元素)會引發 <code style="color:#22d3bf">ValueError</code>。</p>
+<p><code class="formula">R = \frac{1}{2} \left( \left( \frac{n_{1} c_{i} - n_{2} c_{t}}{n_{1} c_{i} + n_{2} c_{t}} \right)^{2} + \left( \frac{n_{1} c_{t} - n_{2} c_{i}}{n_{1} c_{t} + n_{2} c_{i}} \right)^{2} \right)</code></p>
+<p>此公式僅在以下條件下成立: <code style="color:#22d3bf">polarization == &#x27;unpolarized&#x27; and n1 * sqrt(1 - cos_i**2) &lt;= n2</code></p>
+<p>R = <code style="color:#22d3bf">return</code> · n_1 = <code style="color:#22d3bf">n1</code> · n_2 = <code style="color:#22d3bf">n2</code> · c_i = <code style="color:#22d3bf">abs(cos_i)</code> · c_t = <code style="color:#22d3bf">sqrt(1 - (n1 / n2)**2 * (1 - cos_i**2))</code></p>
+<p><code class="formula">R = \left( \frac{n_{1} c_{i} - n_{2} c_{t}}{n_{1} c_{i} + n_{2} c_{t}} \right)^{2}</code></p>
+<p>此公式僅在以下條件下成立: <code style="color:#22d3bf">polarization == &#x27;s&#x27; and n1 * sqrt(1 - cos_i**2) &lt;= n2</code></p>
+<p>R = <code style="color:#22d3bf">return</code> · n_1 = <code style="color:#22d3bf">n1</code> · n_2 = <code style="color:#22d3bf">n2</code> · c_i = <code style="color:#22d3bf">abs(cos_i)</code> · c_t = <code style="color:#22d3bf">sqrt(1 - (n1 / n2)**2 * (1 - cos_i**2))</code></p>
+<p><code class="formula">R = \left( \frac{n_{1} c_{t} - n_{2} c_{i}}{n_{1} c_{t} + n_{2} c_{i}} \right)^{2}</code></p>
+<p>此公式僅在以下條件下成立: <code style="color:#22d3bf">polarization == &#x27;p&#x27; and n1 * sqrt(1 - cos_i**2) &lt;= n2</code></p>
+<p>R = <code style="color:#22d3bf">return</code> · n_1 = <code style="color:#22d3bf">n1</code> · n_2 = <code style="color:#22d3bf">n2</code> · c_i = <code style="color:#22d3bf">abs(cos_i)</code> · c_t = <code style="color:#22d3bf">sqrt(1 - (n1 / n2)**2 * (1 - cos_i**2))</code></p>
+<p><code class="formula">R = 1</code></p>
+<p>此公式僅在以下條件下成立: <code style="color:#22d3bf">n1 * sqrt(1 - cos_i**2) &gt; n2</code></p>
+<p>R = <code style="color:#22d3bf">return</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">該族通用的輸入契約(fail-closed)</h3>
 <p>optics 的每個運算子都先檢驗輸入再計算(不讓任何東西無聲通過):</p>
 <p style="margin:2px 0 2px 12px">• <b>單位寫進參數名</b> —— <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。把 mm 和 µm 弄混不會當掉,而是給出「看似合理卻是錯的答案」,所以用命名來防。這裡絕不從數值大小去猜單位。</p>

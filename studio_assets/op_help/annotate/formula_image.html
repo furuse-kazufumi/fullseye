@@ -1,0 +1,48 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">formula_image — ANNOTATE <code style="color:#22d3bf">formula</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">text</code> → <code style="color:#22d3bf">rgba</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.formula_image(latex, font_size=32, color=(0.0, 0.0, 0.0), background=None, pad=4, font_path=None)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import formula; formula.formula_image(latex, font_size=32, color=(0.0, 0.0, 0.0), background=None, pad=4, font_path=None)</code>、台帳から引くなら <code style="color:#22d3bf">opsannotate.get(&quot;formula_image&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>数式(LaTeX の文字列)を、地が透明な絵(rgba)にする。TeX も書体の導入も要らない。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>latex : str</p>
+<p>式。LaTeX の書き方の部分集合(モジュールの説明の一覧)。<code style="color:#22d3bf">$</code> は付けない。</p>
+<p>font_size : float</p>
+<p>字の大きさ(em、画素)。1 から 2000。</p>
+<p>color : str or sequence</p>
+<p>字の色。<code style="color:#22d3bf">annotate</code> と同じ役割名(<code style="color:#22d3bf">&quot;emphasis&quot;</code> など)か、0 から 1 の RGB。</p>
+<p>background : str or sequence or None</p>
+<p>背景の色。None なら透ける。</p>
+<p>pad : float</p>
+<p>まわりの空き(画素)。</p>
+<p>font_path : str or None</p>
+<p>組み込みの字に無い字(日本語など)に使う書体のファイル。None なら手元の書体を探す。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>(H, W, 4) float64</p>
+<p>RGB と不透明度、0 から 1。RGB は不透明度を掛けていない値。画素の不透明度は、字の線がその画素を覆う面積の割合。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Raises</h4>
+<p>FormulaError</p>
+<p>読めない式(場所と近い候補を言う)、書体に無い字、4,000 万画素を超える絵。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import formula</p>
+<p>&gt;&gt;&gt; rgba = formula.formula_image(r&quot;x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}&quot;, font_size=40)</p>
+<p>&gt;&gt;&gt; rgba.shape[2], float(rgba[0, 0, 3]), float(rgba[..., 3].max())</p>
+<p>(4, 0.0, 1.0)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:figure_annotation">figure_annotation ファミリ ガイド</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識ガイド(この op の手前にある物理・規約)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:dataset_conventions">dataset_conventions</a> — 学習データセット規約の知識 — COCO / YOLO / VOC と外観検査での落とし穴</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• (まだありません)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">rgba</code> を入力に取れる)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">formula</code>)</h3>
+<p><a style="color:#22d3bf" href="opannotate:formula_svg">formula_svg</a> · <a style="color:#22d3bf" href="opannotate:formula_mathml">formula_mathml</a> · <a style="color:#22d3bf" href="opannotate:op_formula">op_formula</a> · <a style="color:#22d3bf" href="opannotate:formula_values">formula_values</a> · <a style="color:#22d3bf" href="opannotate:annotate_formula_layout">annotate_formula_layout</a> · <a style="color:#22d3bf" href="opannotate:annotate_formula">annotate_formula</a> · <a style="color:#22d3bf" href="opannotate:result_latex">result_latex</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: formula.py — ANNOTATE operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

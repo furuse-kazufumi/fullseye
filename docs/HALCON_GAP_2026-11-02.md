@@ -5,9 +5,9 @@
 | 分類 | 件数 |
 |---|---:|
 | 対応あり(op の公開面) | 519 |
-| 対応あり(モジュール関数のみ) | 495 |
+| 対応あり(モジュール関数のみ) | 496 |
 | 別名で実装済み(対応付け漏れ) | 47 |
-| 未実装で作るべき | 83 |
+| 未実装で作るべき | 82 |
 | 対象外(理由つき) | 1169 |
 | 合計 | 2313 |
 
@@ -33,7 +33,7 @@
 | Identification | 27 | 1 | 0 | 3 | 23 |
 | Image | 102 | 83 | 1 | 0 | 18 |
 | Image Source | 11 | 0 | 0 | 0 | 11 |
-| Inspection | 43 | 8 | 1 | 8 | 26 |
+| Inspection | 43 | 9 | 1 | 7 | 26 |
 | Legacy | 110 | 26 | 0 | 19 | 65 |
 | Matching | 95 | 38 | 0 | 7 | 50 |
 | Matrix | 57 | 46 | 0 | 0 | 11 |
@@ -127,10 +127,9 @@
 - `trainf_ocr_class_mlp`(OCR)— 字の学習
 - `trainf_ocr_class_svm`(OCR)— 同上
 
-### 優先度 3(20 件)
+### 優先度 3(19 件)
 
 - `combine_roads_xld`(XLD)— 航空写真の道路の線と縁の統合
-- `do_ocv_simple`(Inspection)— 同上
 - `expand_line`(Legacy)— 線の周りの領域の成長
 - `fitting`(Legacy)— 旧来の形態学の適合
 - `gen_struct_elements`(Legacy)— 旧来の構造要素の生成

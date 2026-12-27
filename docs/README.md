@@ -118,7 +118,7 @@ permalink: /
 | `validated-public-real-data` | 公開の実測データを使う例が門で走る | 9 |
 | `validated-hardware` | 実機で検証(外部の報告を受理したときだけ) | 0 |
 
-例 522 本のうち、門が実際に走らせるもの 517 本。
+例 534 本のうち、門が実際に走らせるもの 529 本。
 
 ### 版ごとの op の数
 
@@ -160,6 +160,7 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 <table class="vent">
 <tr>
 <td align="center" width="25%"><a href="pocs/"><img src="assets/img/fullseye_256.png" alt="" width="160" height="160" loading="lazy"><br><b>PoC の事例を一覧で見る</b></a></td>
+<td align="center" width="25%"><a href="pocs/#poc_dic_stress"><img src="articles/assets/poc/poc_dic_stress/stress.png" alt="" width="160" height="160" loading="lazy"><br><b>写真対で穴あき板の表面応力変化を測る</b></a></td>
 </tr>
 </table>
 
@@ -565,33 +566,33 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 ## オペレータを探す
 
-**3,971 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
+**4,036 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
 
-**網羅の実測**: 進化 op 947/947、型つき台帳 3001/3001、1 行ファサード `fullseye.<名前>` 858/1759。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
+**網羅の実測**: 進化 op 947/947、型つき台帳 3066/3066、1 行ファサード `fullseye.<名前>` 864/1765。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
 
-**ノートの中身の実測**: 3971 本のうち、実行できる例が付いているのは **3888 本**(83 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3781 本**(190 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 3971 本すべてにある。
+**ノートの中身の実測**: 4036 本のうち、実行できる例が付いているのは **3939 本**(97 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3844 本**(192 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4036 本すべてにある。
 
 | 次元 | op 数 | 入口 |
 |---|---:|---|
 | `2d` — 進化する 2-D op(`fullseye.op.<名前>`) | 964 | [INDEX](ops/2d/INDEX.md) |
-| `drive` | 765 | [INDEX](ops/drive/INDEX.md) |
-| `optics` — レンズ・収差・光線追跡・照明設計 | 508 | [INDEX](ops/optics/INDEX.md) · [ガイド](ops/optics/guides/optics_imaging.md) |
-| `3d` — 点群 / メッシュ / 体積 / SDF / 6-DoF | 400 | [INDEX](ops/3d/INDEX.md) |
+| `drive` | 786 | [INDEX](ops/drive/INDEX.md) |
+| `optics` — レンズ・収差・光線追跡・照明設計 | 519 | [INDEX](ops/optics/INDEX.md) · [ガイド](ops/optics/guides/optics_imaging.md) |
+| `3d` — 点群 / メッシュ / 体積 / SDF / 6-DoF | 411 | [INDEX](ops/3d/INDEX.md) |
 | `math` — 数値・線形代数 | 119 | [INDEX](ops/math/INDEX.md) · [ガイド](ops/math/guides/math_metrology.md) |
 | `reprconv` — 表現の橋渡し(型と型のあいだ) | 63 | [INDEX](ops/reprconv/INDEX.md) |
+| `annotate` — 図注(軸・凡例・注記) | 59 | [INDEX](ops/annotate/INDEX.md) · [ガイド](ops/annotate/guides/figure_annotation.md) |
 | `segmentation` | 59 | [INDEX](ops/segmentation/INDEX.md) · [ガイド](ops/segmentation/guides/halcon_segmentation.md) |
-| `annotate` — 図注(軸・凡例・注記) | 51 | [INDEX](ops/annotate/INDEX.md) · [ガイド](ops/annotate/guides/figure_annotation.md) |
+| `spc` | 56 | [INDEX](ops/spc/INDEX.md) |
 | `oned` | 49 | [INDEX](ops/oned/INDEX.md) |
 | `mv` | 47 | [INDEX](ops/mv/INDEX.md) · [ガイド](ops/mv/guides/machine_vision_classics.md) |
-| `spc` | 47 | [INDEX](ops/spc/INDEX.md) |
 | `gfx2d` — 描画 | 44 | [INDEX](ops/gfx2d/INDEX.md) |
 | `tomography` — 断層 | 44 | [INDEX](ops/tomography/INDEX.md) |
 | `generative` | 42 | [INDEX](ops/generative/INDEX.md) · [ガイド](ops/generative/guides/generative_art.md) |
 | `imgmetrics` — 画質の指標 | 42 | [INDEX](ops/imgmetrics/INDEX.md) · [ガイド](ops/imgmetrics/guides/image_difference_metrics.md) |
 | `shape2d` — 2-D の形の記述とワープ | 38 | [INDEX](ops/shape2d/INDEX.md) · [ガイド](ops/shape2d/guides/shape_description_2d.md) |
 | `symbol` | 33 | [INDEX](ops/symbol/INDEX.md) · [ガイド](ops/symbol/guides/symbol_reading.md) |
+| `piv` — 粒子画像流速測定 + DIC | 32 | [INDEX](ops/piv/INDEX.md) · [ガイド](ops/piv/guides/piv_displacement.md) |
 | `calib` | 29 | [INDEX](ops/calib/INDEX.md) · [ガイド](ops/calib/guides/camera_calibration.md) |
-| `piv` — 粒子画像流速測定 + DIC | 29 | [INDEX](ops/piv/INDEX.md) · [ガイド](ops/piv/guides/piv_displacement.md) |
 | `conngraph` | 28 | [INDEX](ops/conngraph/INDEX.md) · [ガイド](ops/conngraph/guides/conngraph.md) |
 | `fileio` | 28 | [INDEX](ops/fileio/INDEX.md) |
 | `acoustics` — 音響 | 27 | [INDEX](ops/acoustics/INDEX.md) · [ガイド](ops/acoustics/guides/acoustic_condition_monitoring.md) |
@@ -613,9 +614,9 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 | `astrostack` — 天体スタック | 14 | [INDEX](ops/astrostack/INDEX.md) |
 | `emproof` | 14 | [INDEX](ops/emproof/INDEX.md) · [ガイド](ops/emproof/guides/emproof.md) |
 | `live4d` | 14 | [INDEX](ops/live4d/INDEX.md) · [ガイド](ops/live4d/guides/live4d.md) |
+| `colortransport` — 色の輸送 | 13 | [INDEX](ops/colortransport/INDEX.md) |
 | `matchreg` | 12 | [INDEX](ops/matchreg/INDEX.md) · [ガイド](ops/matchreg/guides/matching_registration.md) |
 | `profile` — 断面形状 | 12 | [INDEX](ops/profile/INDEX.md) · [ガイド](ops/profile/guides/profile_metrology.md) |
-| `colortransport` — 色の輸送 | 11 | [INDEX](ops/colortransport/INDEX.md) |
 | `volcolor` — 体積の色 | 11 | [INDEX](ops/volcolor/INDEX.md) |
 | `llmcore` | 10 | [INDEX](ops/llmcore/INDEX.md) · [ガイド](ops/llmcore/guides/llmcore.md) |
 | `simcal` | 10 | [INDEX](ops/simcal/INDEX.md) · [ガイド](ops/simcal/guides/sim_to_real_calibration.md) |
@@ -882,9 +883,9 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## ドキュメント地図 — 全 366 本
+## ドキュメント地図 — 全 371 本
 
-**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 3,971 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
+**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,036 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
 
 **はじめに・使い方**(13)
 
@@ -1027,7 +1028,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) |
 
-**そのほか**(280)
+**そのほか**(285)
 
 | 文書 | 内容 |
 |---|---|
@@ -1291,8 +1292,13 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`perf/op_time_ranking_2026-11-02.md`](perf/op_time_ranking_2026-11-02.md) | Op time ranking — 2026-11-02 |
 | [`perf/pipeline_routes.md`](perf/pipeline_routes.md) | レシピの GPU 経路(生成物) |
 | [`poc_compendial_particle_microscopy_quality.md`](poc_compendial_particle_microscopy_quality.md) | 顕微鏡粒径 PoC の質の門 |
+| [`pocs/dic-stress.md`](pocs/dic-stress.md) | スペックル写真対から表面応力の変化を求める / Surface stress change from a speckle photo pair |
 | [`pocs/en/index.md`](pocs/en/index.md) | PoC Cases |
 | [`pocs/index.md`](pocs/index.md) | PoC の事例 |
+| [`practical/count.en.md`](practical/count.en.md) | Count and sort: from one photo to the count, the sizes, good or bad, and a report |
+| [`practical/count.md`](practical/count.md) | 数えて分ける: 写真 1 枚から、数・大きさ・合否・報告書まで |
+| [`practical/size.en.md`](practical/size.en.md) | Measure and judge: compare with a master, get mm and a verdict |
+| [`practical/size.md`](practical/size.md) | 寸法を測って合否: 見本と比べて、mm と判定まで |
 | [`view2026/about.md`](view2026/about.md) | Fullseye |
 | [`view2026/de/index.md`](view2026/de/index.md) | ViEW2026-Präsentation — Fullseye |
 | [`view2026/de/more.md`](view2026/de/more.md) | Zusatzseite: weitere PoCs — ViEW2026 |

@@ -98,6 +98,20 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/fullseye_kernels@1.3.5",
+      "name": "fullseye_kernels",
+      "version": "1.3.5",
+      "purl": "pkg:cargo/fullseye_kernels@1.3.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/fullseye_native@1.3.7",
       "name": "fullseye_native",
       "version": "1.3.7",
@@ -491,8 +505,13 @@
   ],
   "dependencies": [
     {
+      "ref": "pkg:cargo/fullseye_kernels@1.3.5",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:cargo/fullseye_native@1.3.7",
       "dependsOn": [
+        "pkg:cargo/fullseye_kernels@1.3.5",
         "pkg:cargo/numpy@0.30.0",
         "pkg:cargo/pyo3@0.30.1",
         "pkg:cargo/rayon@1.12.0",

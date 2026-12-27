@@ -8,6 +8,12 @@
 <p>수직 입사에서 ((n1−n2)/(n1+n2))²(air→glass=0.04). 임계각 초과에서 1.0(전반사). 투명체 렌더/검사에.</p>
 <p><code style="color:#22d3bf">cos_i</code>는 입사각의 코사인(실수 스칼라. 배열·None은 ValueError). 부호는 버린다(<code style="color:#22d3bf">|cos_i|</code>). <code style="color:#22d3bf">eta1</code>은 입사 측, <code style="color:#22d3bf">eta2</code>는 투과 측의 굴절률. s 편광 <code style="color:#22d3bf">rs</code>와 p 편광 <code style="color:#22d3bf">rp</code>의 평균을 float로반환한다(<b>[0, 1]</b>). Brewster 각에서는 <code style="color:#22d3bf">rp = 0</code>이 되지만 평균은 0이 되지 않는다. <code style="color:#22d3bf">cos_i = 0</code>(스치듯입사)에서 1.0. 투과율은 <code style="color:#22d3bf">1 −</code> 반사율(흡수 없음).</p>
 <p>용도: <code style="color:#22d3bf">refract</code>로 굴절시킨 광선의 가중치, 투명체의 휘도 예측.</p>
+<p><code class="formula">R = \frac{1}{2} \left( \left( \frac{n_{1} c_{i} - n_{2} c_{t}}{n_{1} c_{i} + n_{2} c_{t}} \right)^{2} + \left( \frac{n_{1} c_{t} - n_{2} c_{i}}{n_{1} c_{t} + n_{2} c_{i}} \right)^{2} \right)</code></p>
+<p>이 식이 성립하는 조건: <code style="color:#22d3bf">eta1 * sqrt(1 - cos_i**2) &lt;= eta2</code></p>
+<p>R = <code style="color:#22d3bf">return</code> · n_1 = <code style="color:#22d3bf">eta1</code> · n_2 = <code style="color:#22d3bf">eta2</code> · c_i = <code style="color:#22d3bf">abs(cos_i)</code> · c_t = <code style="color:#22d3bf">sqrt(1 - (eta1 / eta2)**2 * (1 - cos_i**2))</code></p>
+<p><code class="formula">R = 1</code></p>
+<p>이 식이 성립하는 조건: <code style="color:#22d3bf">eta1 * sqrt(1 - cos_i**2) &gt; eta2</code></p>
+<p>R = <code style="color:#22d3bf">return</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
 <p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
 <p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>

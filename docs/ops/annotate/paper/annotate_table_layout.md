@@ -102,7 +102,7 @@ Examples
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-—
+[formula_values](../formula/formula_values.md) · [result_latex](../formula/result_latex.md)
 
 ## 同カテゴリ(`paper`)
 

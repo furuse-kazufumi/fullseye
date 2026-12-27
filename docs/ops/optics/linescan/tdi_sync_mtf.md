@@ -38,6 +38,20 @@ TDI は電荷を 1 ライン周期に 1 行ずつ送り、被写体も同じだ�
 
 **Raises** ``ValueError``: 周波数が負・非有限・1-D でない / 段数が範囲外 / |ε| > 0.5 / |θ| > 30°。
 
+$$M = \left| \frac{\sin ( \pi \nu N s )}{\pi \nu N s} \right|$$
+
+この式が成り立つのは次の時だけ: `1 + sync_error != cos(radians(yaw_deg))`
+
+M = `mtf_scan[-1]` · ν = `return['frequency'][-1]` · N = `stages` · s = `1 + sync_error - cos(radians(yaw_deg))`
+
+
+$$M = 1$$
+
+この式が成り立つのは次の時だけ: `1 + sync_error == cos(radians(yaw_deg))`
+
+M = `mtf_scan[-1]`
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -66,7 +80,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`linescan`)
 

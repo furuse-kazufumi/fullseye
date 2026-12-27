@@ -6,6 +6,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>入射角(度)→ 折射角(度)。n1 sinθi = n2 sinθt。超過臨界角為 NaN(全反射)。</p>
 <p>以度回傳 <code style="color:#22d3bf">θt = arcsin((eta1/eta2)·sin θi)</code>(float)。<code style="color:#22d3bf">theta_i_deg</code> 為實數純量(陣列、None 則 ValueError)。正負號被保留(負的入射角得到負的折射角)。<code style="color:#22d3bf">|(eta1/eta2) sin θi| &gt; 1</code> 時為 <code style="color:#22d3bf">nan</code>(全反射。僅在 <code style="color:#22d3bf">eta1 &gt; eta2</code> 時發生)。臨界角為 <code style="color:#22d3bf">degrees(arcsin(eta2/eta1))</code>。<code style="color:#22d3bf">eta1 == eta2</code> 時為入射角本身。以向量彎折時用 <code style="color:#22d3bf">refract</code>(批次用 <code style="color:#22d3bf">glassmirror.refract_rays</code>。<code style="color:#22d3bf">refract</code> 只要有 1 條 TIR,整個批次就是 <code style="color:#22d3bf">None</code>),反射率用 <code style="color:#22d3bf">fresnel_reflectance(cos(radians(θi)))</code>。<b>沒有將角度陣列一次彎折的入口</b> —— 像聲學那樣不用折射率而用速度思考時,傳入 <code style="color:#22d3bf">eta = 1/c</code>(n ∝ 1/c)。</p>
+<p><code class="formula">\theta_{t} = \arcsin \frac{n_{1} \sin \theta_{i}}{n_{2}}</code></p>
+<p>θ_t = <code style="color:#22d3bf">return</code> [deg] · θ_i = <code style="color:#22d3bf">theta_i_deg</code> [deg] · n_1 = <code style="color:#22d3bf">eta1</code> · n_2 = <code style="color:#22d3bf">eta2</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

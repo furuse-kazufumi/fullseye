@@ -30,6 +30,15 @@ relative to the point-cloud span; an exceeded bound is reported as
 ``ValueError`` instead of returning a line-like, effectively infinite
 circle. Non-finite, collinear, or fewer than three points are also rejected.
 
+$$s = \sqrt{\frac{S}{n}}$$
+
+s = `rms` · S = `sum((hypot(points[:, 0] - return['cy'], points[:, 1] - return['cx']) - return['r'])**2)` · n = `len(points)`
+
+教科書の形(この op の計算とは違う):
+
+$$s = \sqrt{\frac{S}{n - 3}}$$
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

@@ -36,6 +36,12 @@ apex_deg: 頂角 A [deg]。glass: `raytrace.glass_catalog` の硝材名、また
 
 空の入力(``wavelength_nm`` が 0 要素)は ValueError。
 
+$$D = 2 \arcsin \left( n \sin \frac{A}{2} \right) - A$$
+
+D = `return` [deg] · n = `refractive_index(glass, wavelength_nm)` · A = `apex_deg` [deg]
+
+- `refractive_index`: その波長でのガラスの屈折率。数を渡した時はその数
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):

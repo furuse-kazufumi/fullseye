@@ -168,6 +168,7 @@ python -m fullseye guide --for-llm
 - `fullseye_load_stack`
 - `fullseye_load_template`
 - `fullseye_make_task`
+- `fullseye_measure_size`
 - `fullseye_op_cards`
 - `fullseye_op_help`
 - `fullseye_pipeline`

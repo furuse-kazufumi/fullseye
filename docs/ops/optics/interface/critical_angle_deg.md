@@ -38,6 +38,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 ``fresnel_dielectric`` に臨界角以上の ``cos_i`` を渡した場合の挙動はそちらを参照。
 Brewster 角(p 偏光の反射が 0 になる角)は ``brewster_angle_deg``。
 
+$$\theta_{c} = \arcsin \frac{n_{2}}{n_{1}}$$
+
+θ_c = `return` [deg] · n_1 = `n1` · n_2 = `n2`
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -66,7 +71,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`measurement` を入力に取れる)
 
-—
+[grow_surface](../grown_surface/grow_surface.md)
 
 ## 同カテゴリ(`interface`)
 

@@ -24,6 +24,11 @@ Brewster 角 [deg] = atan(n2/n1)。この角度で p 偏光の反射が厳密に
 偏光板でガラスの映り込みが消える角度そのもの。`fresnel_dielectric(..., "p")` に
 この角度の cos を渡すと 0 が返る(テストで 1e-15 未満を確認)。
 
+$$\theta_{B} = \arctan \frac{n_{2}}{n_{1}}$$
+
+θ_B = `return` [deg] · n_1 = `n1` · n_2 = `n2`
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -53,7 +58,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`measurement` を入力に取れる)
 
-—
+[grow_surface](../grown_surface/grow_surface.md)
 
 ## 同カテゴリ(`interface`)
 

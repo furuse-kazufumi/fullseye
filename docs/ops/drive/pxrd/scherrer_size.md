@@ -28,6 +28,24 @@ Scherrer の式は **体積で重みを付けた柱の長さ** の目安で、�
 
 Raises ValueError: ``fwhm <= instrumental_fwhm``(装置より細い山 = 径が決まらない)、非正の値、綴り違い。
 
+$$L = \frac{K \lambda}{\sqrt{\beta^{2} - \beta_{0}^{2}} \cos \theta}$$
+
+この式が成り立つのは次の時だけ: `combine == 'gauss'`
+
+L = `return` [Å] · K = `K` · λ = `wavelength` [Å] · β = `fwhm` [deg] · β_0 = `instrumental_fwhm` [deg] · θ = `two_theta / 2` [deg]
+
+
+$$L = \frac{K \lambda}{( \beta - \beta_{0} ) \cos \theta}$$
+
+この式が成り立つのは次の時だけ: `combine == 'lorentz'`
+
+L = `return` [Å] · K = `K` · λ = `wavelength` [Å] · β = `fwhm` [deg] · β_0 = `instrumental_fwhm` [deg] · θ = `two_theta / 2` [deg]
+
+教科書の形(この op の計算とは違う):
+
+$$L = \frac{K \lambda}{\beta \cos \theta}$$
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

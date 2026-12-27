@@ -34,6 +34,11 @@ CIE76 色差 ―― Lab 空間のユークリッド距離。
 - 失敗(``MetricContractError``): どちらかの最後の軸が 3 でない。値の有限性は
   検査しない(NaN はそのまま伝播する)。
 
+$$E = \sqrt{( L_{1} - L_{2} )^{2} + ( a_{1} - a_{2} )^{2} + ( b_{1} - b_{2} )^{2}}$$
+
+E = `return` · L_1 = `lab1[0]` · L_2 = `lab2[0]` · a_1 = `lab1[1]` · a_2 = `lab2[1]` · b_1 = `lab1[2]` · b_2 = `lab2[2]`
+
+
 ## 詳しい使い方ガイド
 
 - [image_difference_metrics ファミリ ガイド](../guides/image_difference_metrics.md)

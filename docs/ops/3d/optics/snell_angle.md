@@ -30,6 +30,11 @@ None は ValueError)。符号は保たれる(負の入射角は負の屈折角)�
 ``fresnel_reflectance(cos(radians(θi)))``。**角度を配列でまとめて曲げる口は無い** ——
 音響のように屈折率でなく速度で考える場合は ``eta = 1/c`` を渡す(n ∝ 1/c)。
 
+$$\theta_{t} = \arcsin \frac{n_{1} \sin \theta_{i}}{n_{2}}$$
+
+θ_t = `return` [deg] · θ_i = `theta_i_deg` [deg] · n_1 = `eta1` · n_2 = `eta2`
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

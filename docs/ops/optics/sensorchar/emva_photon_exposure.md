@@ -27,6 +27,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 
 **Raises** ``ValueError``: 放射照度が負・非有限 / A・t_exp・λ が正でない。
 
+$$\mu_{p} = \frac{E A t \lambda}{h c}$$
+
+μ_p = `return` · E = `irradiance` [µW/cm^2] · A = `area_um2` [µm^2] · t = `t_exp_ms` [ms] · λ = `wavelength_um` [µm] · h = `6.6260755e-34` [J s] · c = `2.99792458e8` [m/s]
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):

@@ -28,6 +28,10 @@
 <p>= 4πL/c、<code style="color:#22d3bf">mode_number</code> = 2L/λ(共振の次数、参考値)。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
 <p>aLIGO の既定値で F ≈ 445、FSR 37.5 kHz、線幅 84 Hz、極 42 Hz、循環光量 ≈ 280 倍(入力鏡の透過 1.4 % に対して)。<code style="color:#22d3bf">linewidth_hz</code> と <code style="color:#22d3bf">pole_hz</code> は Airy 関数の半値を <b>厳密に</b>与える(<code style="color:#22d3bf">asin</code> 形)ので、<code style="color:#22d3bf">tests</code> では透過曲線を細かく標本化して半値の交点を独立に探し、この値と突き合わせる。</p>
+<p><code class="formula">F = \frac{\pi \sqrt{r_{1} r_{2}}}{1 - r_{1} r_{2}}</code></p>
+<p>F = <code style="color:#22d3bf">finesse</code> · r_1 = <code style="color:#22d3bf">return[&#x27;r1&#x27;]</code> · r_2 = <code style="color:#22d3bf">return[&#x27;r2&#x27;]</code></p>
+<p><code class="formula">\nu_{F} = \frac{c}{2 L}</code></p>
+<p>ν_F = <code style="color:#22d3bf">fsr_hz</code> [Hz] · c = <code style="color:#22d3bf">299792458.0</code> [m/s] · L = <code style="color:#22d3bf">length_m</code> [m]</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">패밀리 공통 입력 계약(fail-closed)</h3>
 <p>optics 의 모든 연산자는 입력을 검증한 뒤에 계산합니다(조용히 통과시키지 않습니다):</p>
 <p style="margin:2px 0 2px 12px">• <b>단위는 인자 이름에 넣습니다</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>. mm 와 µm 를 혼동하면 crash 가 아니라 「그럴듯하게 틀린 답」이 나오므로 이름으로 막습니다. 크기로 단위를 추측하는 처리는 일절 하지 않습니다.</p>
@@ -46,7 +50,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_gw_detector_pseudo_simulation">poc_gw_detector_pseudo_simulation</a> — <code style="color:#22d3bf">py -3.11 examples/poc_gw_detector_pseudo_simulation.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">table</code> 를 입력으로 받는 것)</h3>
-<p><a style="color:#22d3bf" href="opoptics:abcd_matrix">abcd_matrix</a> · <a style="color:#22d3bf" href="opoptics:wavefront_stats">wavefront_stats</a> · <a style="color:#22d3bf" href="opoptics:sfr_from_edge">sfr_from_edge</a> · <a style="color:#22d3bf" href="opoptics:paraxial_trace">paraxial_trace</a> · <a style="color:#22d3bf" href="opoptics:seidel_coefficients">seidel_coefficients</a> · <a style="color:#22d3bf" href="opoptics:spot_stats">spot_stats</a> · <a style="color:#22d3bf" href="opoptics:tolerance_analysis">tolerance_analysis</a> · <a style="color:#22d3bf" href="opoptics:wavefront_from_opd">wavefront_from_opd</a></p>
+<p><a style="color:#22d3bf" href="opoptics:abcd_matrix">abcd_matrix</a> · <a style="color:#22d3bf" href="opoptics:wavefront_stats">wavefront_stats</a> · <a style="color:#22d3bf" href="opoptics:sfr_from_edge">sfr_from_edge</a> · <a style="color:#22d3bf" href="opoptics:grow_surface">grow_surface</a> · <a style="color:#22d3bf" href="opoptics:surface_image">surface_image</a> · <a style="color:#22d3bf" href="opoptics:paraxial_trace">paraxial_trace</a> · <a style="color:#22d3bf" href="opoptics:seidel_coefficients">seidel_coefficients</a> · <a style="color:#22d3bf" href="opoptics:spot_stats">spot_stats</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">cavity</code>)</h3>
 <p><a style="color:#22d3bf" href="opoptics:cavity_strain_transfer">cavity_strain_transfer</a> · <a style="color:#22d3bf" href="opoptics:michelson_dc_readout">michelson_dc_readout</a> · <a style="color:#22d3bf" href="opoptics:pdh_error_signal">pdh_error_signal</a> · <a style="color:#22d3bf" href="opoptics:quantum_noise_budget">quantum_noise_budget</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

@@ -23,6 +23,8 @@ version: 1.3.7  # fullseye lib version this note was generated for
 
 groove_density_per_mm: 溝の密度 G [本/mm]。溝の間隔は d = 1/G。
 wavelength_nm: 波長 λ。incidence_deg: 入射角 α(法線から、Palmer の符号)。order: 次数 m(0 は拒否)。
+:func:`mathops.wave_grating_orders` とは入射角の符号が逆: ``sin_in = −sin α``、``sin_out = sin β``(あちらは光の進む向き、
+こちらは法線から同じ側が正)。
 focal_length_mm: カメラ(結像側)の焦点距離 f(線分散に使う)。
 illuminated_width_mm: 照らされた格子の幅 W(分散方向)。溝の数 N = W/d。
 
@@ -39,6 +41,21 @@ illuminated_width_mm: 照らされた格子の幅 W(分散方向)。溝の数 N 
 * ``overlaps`` —— 同じ β へ出る他の次数の波長 (m', λ' = mλ/m')(迷光の次数。λ' は 50 nm 以上のみ)。
 
 **Raises** ``ValueError``: 0 次、伝わらない次数、非正の密度・波長・焦点距離・幅、|α| ≥ 90°。
+
+$$\beta = \arcsin ( m G \lambda - \sin \alpha )$$
+
+β = `beta_deg` [deg] · m = `order` · G = `groove_density_per_mm` [1/mm] · λ = `wavelength_nm` [nm] · α = `incidence_deg` [deg]
+
+
+$$P = \frac{\cos \beta}{\left| m \right| G f}$$
+
+P = `reciprocal_linear_dispersion_nm_per_mm` [nm/mm] · β = `return['beta_deg']` [deg] · m = `order` · G = `groove_density_per_mm` [1/mm] · f = `focal_length_mm` [mm]
+
+
+$$R = \left| m \right| G W$$
+
+R = `resolving_power` · m = `order` · G = `groove_density_per_mm` [1/mm] · W = `illuminated_width_mm` [mm]
+
 
 ## ファミリ共通の入力契約(fail-closed)
 
@@ -68,7 +85,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`spectrometer`)
 

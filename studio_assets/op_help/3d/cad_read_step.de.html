@@ -1,0 +1,35 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cad_read_step — 3D <code style="color:#22d3bf">part_stress</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">keine</code> → <code style="color:#22d3bf">table</code> (ein Operator, der allein durch seine Argumente bestimmt ist — er nimmt kein Bild und keine Daten entgegen)</p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cad_read_step(path, *, tolerance_mm=0.01) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import cadstress; cadstress.cad_read_step(path, *, tolerance_mm=0.01) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">ops3d.get(&quot;cad_read_step&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Liest ein Bauteil aus einer STEP-Datei als Dreiecke in mm und gibt die in der Datei angegebene Einheit und die Außenmaße mit zurück.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size.</p>
+<p>Needs the optional package <code style="color:#22d3bf">cascadio</code> (<code style="color:#22d3bf">pip install cascadio</code>).  Curved faces become flat triangles that stay within <code style="color:#22d3bf">tolerance_mm</code>. ★Compare <code style="color:#22d3bf">size_mm</code> with the drawing.  A file whose unit is wrong gives a part that is 1000 times too large or too small, and the stress under a load in MPa then still looks right; only the size and the displacement show the mistake.</p>
+<p>Args:</p>
+<p>path: a <code style="color:#22d3bf">.step</code> or <code style="color:#22d3bf">.stp</code> file.  A file with several bodies is read as one shape.</p>
+<p>tolerance_mm: largest distance between a curved face and its triangles.</p>
+<p>Returns:</p>
+<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">unit_in_file</code> (<code style="color:#22d3bf">None</code> when the file names none; mm is</p>
+<p>then assumed), <code style="color:#22d3bf">bodies</code> (separate closed pieces), <code style="color:#22d3bf">warnings</code> and <code style="color:#22d3bf">source</code>.  <code style="color:#22d3bf">cad_solve_stress</code> takes the table as its shape.</p>
+<p>Raises:</p>
+<p>ImportError: <code style="color:#22d3bf">cascadio</code> is not installed; the message says how to install it.</p>
+<p>ValueError: the file is missing or not a STEP file, it cannot be converted, or it holds no surface.</p>
+<p>呼び出し例 / call example::</p>
+<p>import cadstress</p>
+<p>part = cadstress.cad_read_step(&quot;bracket.step&quot;)</p>
+<p>print(part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])           # compare with the drawing before anything else</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• (noch keine)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a> · <a style="color:#22d3bf" href="op3d:cad_compare_photo">cad_compare_photo</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">part_stress</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a> · <a style="color:#22d3bf" href="op3d:cad_compare_photo">cad_compare_photo</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: cadstress.py — 3D Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

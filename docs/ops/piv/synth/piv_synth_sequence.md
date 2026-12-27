@@ -63,7 +63,7 @@ Returns:
 
 ## 型が繋がる次の op(`images` を入力に取れる)
 
-[piv_ensemble_correlate](../estimate/piv_ensemble_correlate.md) · [piv_time_statistics](../assess/piv_time_statistics.md)
+[piv_ensemble_correlate](../estimate/piv_ensemble_correlate.md) · [stress_uncertainty](../solid/stress_uncertainty.md) · [piv_time_statistics](../assess/piv_time_statistics.md)
 
 ## 同カテゴリ(`synth`)
 

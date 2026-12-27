@@ -54,6 +54,30 @@ parameters.）**と同じ 3 値・同じ式**。3 つとも無次元なので正
 領域が空のときは円の値 ``(1, 1, 0)`` を返す fail-soft 仕様(成分数は入力で
 変わらない)。``a``, ``b`` は未使用。
 
+$$S = \frac{\pi a^{2}}{A} - 1$$
+
+v の中で一番大きいひと続きの塊についての値
+
+S = `return[2]` · a = `half_major(v)` [px] · A = `area(v)` [px^2]
+
+
+$$A_{n} = \frac{a}{b}$$
+
+v の中で一番大きいひと続きの塊についての値
+
+A_n = `return[0]` · a = `half_major(v)` [px] · b = `half_minor(v)` [px]
+
+
+$$B = \frac{\pi a b}{A}$$
+
+v の中で一番大きいひと続きの塊についての値
+
+B = `return[1]` · a = `half_major(v)` [px] · b = `half_minor(v)` [px] · A = `area(v)` [px^2]
+
+- `half_major`: 2 次モーメントが同じ楕円の長い方の半径
+- `area`: 一番大きい塊の画素の数
+- `half_minor`: 2 次モーメントが同じ楕円の短い方の半径
+
 **同じ語幹の別の op**: `xg_eccentricity` は入出力の型が違う別の処理で、名前が似ているだけ(`docs/IMPL_DIFFERENTIAL.md`)。
 
 ## 詳しい使い方ガイド

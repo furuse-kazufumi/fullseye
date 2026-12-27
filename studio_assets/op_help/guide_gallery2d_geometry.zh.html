@@ -123,7 +123,7 @@ print(&quot;PASS&quot;)</pre>
 <p>族の *全 op* を契約(有限・型・決定性)+ 既知効果(GT + beat-the-null)で検証する完全版は <code style="color:#22d3bf">examples/gallery2d_geometry.py</code>(<code style="color:#22d3bf">py -3.11 examples/gallery2d_geometry.py</code>)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">数式(必要な op のみ)</h3>
 <p><b>回転・アフィン写像</b>(<code style="color:#22d3bf">rotate_image</code> / <code style="color:#22d3bf">affine_trans_image</code> / <code style="color:#22d3bf">affine_warp</code>)— 出力画素 <code style="color:#22d3bf">p</code> を逆写像 <code style="color:#22d3bf">M^{-1}</code> で入力座標へ引き戻して補間する。回転角は <code style="color:#22d3bf">θ = -45° + 90°a</code>(アフィンは <code style="color:#22d3bf">-20°+40°a</code>):</p>
-<p>$$M(\theta)=\begin{pmatrix}\cos\theta &amp; -\sin\theta\\ \sin\theta &amp; \cos\theta\end{pmatrix},\qquad M_{\text{affine}}=\begin{pmatrix}\cos\theta &amp; -\sin\theta+(b-0.5)\cdot0.4\\ \sin\theta &amp; \cos\theta\end{pmatrix}$$</p>
+<p><code class="formula">M(\theta)=\begin{pmatrix}\cos\theta &amp; -\sin\theta\\ \sin\theta &amp; \cos\theta\end{pmatrix},\qquad M_{\text{affine}}=\begin{pmatrix}\cos\theta &amp; -\sin\theta+(b-0.5)\cdot0.4\\ \sin\theta &amp; \cos\theta\end{pmatrix}</code></p>
 <p><b>シューレース面積</b>(<code style="color:#22d3bf">xg_area_center</code>)— 閉多角形 $\{(x_i,y_i)\}$ について $A=\tfrac12\left|\sum_i \left(x_i y_{i+1}-x_{i+1}y_i\right)\right|$。</p>
 <p><b>主軸方位・中心モーメント</b>(<code style="color:#22d3bf">xg_orientation</code> / <code style="color:#22d3bf">xg_moments</code>)— 点集合の 2 次中心モーメント $\mu_{20},\mu_{02},\mu_{11}$ から共分散行列を作り、その主固有ベクトルの角度が方位:</p>
 <p>$\theta=\operatorname{atan2}(v_y,v_x)\bmod 180^\circ$。<code style="color:#22d3bf">xg_moments</code> はトレース $\mu_{20}+\mu_{02}$(回転不変)を返す。</p>

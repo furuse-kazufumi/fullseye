@@ -383,7 +383,7 @@
       "top_3": [
         "Preprocess — colour transfer of a product photo to a reference look",
         "Sense — horizon line a camera sees from a DEM",
-        "Inspect — perceptual colour difference ΔE*ab against a reference colour"
+        "Preprocess — raw Bayer ISP: black level, demosaic, gray-world white balance"
       ],
       "family_hit": true,
       "op_hit": true
@@ -950,9 +950,9 @@
     },
     {
       "source": "examples/poc_*.py",
-      "found": 318,
+      "found": 319,
       "included": 0,
-      "excluded": 318,
+      "excluded": 319,
       "reason": "PoC programs are arbitrary Python; a linear MCP pipeline cannot be extracted statically without guessing."
     },
     {
@@ -964,9 +964,9 @@
     },
     {
       "source": "docs/**/*.md",
-      "found": 4592,
+      "found": 4662,
       "included": 0,
-      "excluded": 4592,
+      "excluded": 4662,
       "reason": "Documentation contains prose and snippets, not a statically unambiguous inventory of MCP stages."
     }
   ]

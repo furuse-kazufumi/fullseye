@@ -30,6 +30,10 @@
 <p style="margin:2px 0 2px 12px">• 不是一维 / 少于 8 点 / 含 NaN 或 Inf。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_sampling</code> 小于 1,或每个区间少于 4 点。</p>
 <p style="margin:2px 0 2px 12px">• 轮廓完全平坦(Rq=0)。</p>
+<p><code class="formula">R_{s k} = \frac{m_{3}}{R_{q}^{3}}</code></p>
+<p>R_sk = <code style="color:#22d3bf">Rsk</code> · m_3 = <code style="color:#22d3bf">mean((p - mean(p))**3)</code> · R_q = <code style="color:#22d3bf">return[&#x27;Rq&#x27;]</code></p>
+<p><code class="formula">R_{k u} = \frac{m_{4}}{R_{q}^{4}}</code></p>
+<p>R_ku = <code style="color:#22d3bf">Rku</code> · m_4 = <code style="color:#22d3bf">mean((p - mean(p))**4)</code> · R_q = <code style="color:#22d3bf">return[&#x27;Rq&#x27;]</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideroughness:surface_roughness">surface_roughness 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

@@ -1,0 +1,61 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cad_solve_stress — 3D <code style="color:#22d3bf">part_stress</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cad_solve_stress(shape, *, young_mpa, poisson, supports, loads=(), thickness_mm=None, mm_per_px=None, method=&#x27;auto&#x27;, edge_mm=None, refine=(), read_at_mm=None) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import cadstress; cadstress.cad_solve_stress(shape, *, young_mpa, poisson, supports, loads=(), thickness_mm=None, mm_per_px=None, method=&#x27;auto&#x27;, edge_mm=None, refine=(), read_at_mm=None) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">ops3d.get(&quot;cad_solve_stress&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Berechnet Spannung und Verschiebung eines Bauteils aus Form, Lagerung und Last und gibt stets ein Maß für die Grobheit des Netzes, die Auflagerkräfte und die Außenmaße mit zurück (kein Urteil über die Sicherheit).</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>Calculate stress and displacement of an elastic part from its shape, supports and loads, with the numbers to judge the result by.</p>
+<p>A flat part of one thickness (up to a quarter of its width) that is loaded in its plane is calculated as a plate (plane stress); every other shape as a solid.  <code style="color:#22d3bf">method</code> and <code style="color:#22d3bf">method_reason</code> in the result say which.  A flat part whose loads or supports would bend it (a push out of its plane, a pull on one face, a moment across the thickness) is calculated as a solid too; an outline or a picture, which has no solid, is refused then.  The part is calculated twice, coarse and fine; the answer is the fine one, and <code style="color:#22d3bf">change_percent</code> says how far it moved.</p>
+<p>Args:</p>
+<p>shape: result of <code style="color:#22d3bf">cad_read_step</code>; or <code style="color:#22d3bf">(vertices, triangles)</code> in mm of a closed surface; or <code style="color:#22d3bf">{&quot;outline_mm&quot;: (N, 2) points, &quot;holes_mm&quot;: [points, ...], &quot;thickness_mm&quot;: t}</code>; or a true/false picture of the part with <code style="color:#22d3bf">mm_per_px</code> and <code style="color:#22d3bf">thickness_mm</code> (then x runs to the</p>
+<p>right and y <b>down</b>, and the centre of the first pixel is 0, 0; an outline from pixels is known to about half a pixel).</p>
+<p>young_mpa: Young&#x27;s modulus, MPa (steel about 210000, aluminium about 70000).</p>
+<p>poisson: Poisson&#x27;s ratio, 0 to below 0.5.</p>
+<p>supports: a list of <code style="color:#22d3bf">{&quot;where&quot;: place, &quot;move_mm&quot;: (x, y, z)}</code>; <code style="color:#22d3bf">None</code> leaves a direction free.  <code style="color:#22d3bf">place</code> is a box <code style="color:#22d3bf">{&quot;low_mm&quot;: (x, y, z), &quot;high_mm&quot;: (x, y, z)}</code> (<code style="color:#22d3bf">None</code> = no limit) or a function of the positions <code style="color:#22d3bf">(n, 3)</code> that returns true or false.  A support holds the nodes</p>
+<p>of the mesh in its place (one between the nodes the nearest node), so its ends can lie half an edge off.</p>
+<p>loads: a list of <code style="color:#22d3bf">{&quot;where&quot;: place}</code> with one of <code style="color:#22d3bf">&quot;force_n&quot;: (x, y, z)</code> (total, spread evenly), <code style="color:#22d3bf">&quot;traction_mpa&quot;: (x, y, z)</code> or</p>
+<p><code style="color:#22d3bf">&quot;pressure_mpa&quot;: p</code> (pushes against the surface).  A plate is loaded at its rim and in its holes; when a</p>
+<p>closed surface was given, also on its flat faces, if both are pulled alike.  A stress acts on exactly the chosen part of the surface, also where that ends in the</p>
+<p>middle of an element.  Beside a chosen side, strips narrower than 0.1 % of the part are taken as the tolerance of the limit and carry nothing.  A box may be as</p>
+<p>narrow as it likes; a function is asked at places 1/133 of the thickness (a solid: 1/24 of an edge of the mesh) apart, and what is smaller can be missed.</p>
+<p>thickness_mm: thickness, for an outline or a picture.</p>
+<p>mm_per_px: size of a pixel, for a picture.</p>
+<p>method: <code style="color:#22d3bf">&quot;auto&quot;</code>, <code style="color:#22d3bf">&quot;plane&quot;</code> or <code style="color:#22d3bf">&quot;solid&quot;</code>.</p>
+<p>edge_mm: edge length of the coarse mesh; the fine one has 0.6 of it (a plate) or is finer around the largest stress (a solid).  Default from the size of the part.</p>
+<p>refine: places with shorter edges, <code style="color:#22d3bf">[{&quot;center_mm&quot;: (x, y, z), &quot;radius_mm&quot;: r, &quot;edge_mm&quot;: e}]</code>.</p>
+<p>read_at_mm: <code style="color:#22d3bf">(k, 3)</code> points where the stress is wanted; a point outside the part is moved to the nearest place of the mesh</p>
+<p>(<code style="color:#22d3bf">at_mm</code>, <code style="color:#22d3bf">distance_mm</code> from the point that was asked for).</p>
+<p>Returns:</p>
+<p><code style="color:#22d3bf">method</code>, <code style="color:#22d3bf">method_reason</code>; <code style="color:#22d3bf">size_mm</code>, <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">thickness_mm</code>; <code style="color:#22d3bf">nodes_mm (n,3)</code>, <code style="color:#22d3bf">elements</code>, <code style="color:#22d3bf">displacement_mm (n,3)</code>, <code style="color:#22d3bf">stress_mpa (n,3,3)</code>, <code style="color:#22d3bf">von_mises_mpa (n)</code> (means at the nodes), <code style="color:#22d3bf">disagreement_mpa (n)</code> (largest minus smallest von Mises stress among the elements that</p>
+<p>meet at the node: the sign of a coarse mesh); <code style="color:#22d3bf">peak</code> (<code style="color:#22d3bf">von_mises_mpa</code>, <code style="color:#22d3bf">at_mm</code>, <code style="color:#22d3bf">disagreement_percent</code>, <code style="color:#22d3bf">change_percent</code>; at a</p>
+<p>sharp inner corner, an end of a support or a clamped place the value has no limit: it is <code style="color:#22d3bf">None</code>, with <code style="color:#22d3bf">undetermined</code> = the reason and</p>
+<p><code style="color:#22d3bf">highest_away_mpa</code> = the largest value more than <code style="color:#22d3bf">away_mm</code> from such places); <code style="color:#22d3bf">read</code> (one table for each point of <code style="color:#22d3bf">read_at_mm</code>); <code style="color:#22d3bf">largest_displacement_mm</code>;</p>
+<p><code style="color:#22d3bf">reactions_n</code> (one row for each support), <code style="color:#22d3bf">load_n</code>, <code style="color:#22d3bf">force_imbalance_n</code>, <code style="color:#22d3bf">torque_imbalance_nmm</code>; <code style="color:#22d3bf">young_mpa</code>, <code style="color:#22d3bf">poisson</code>; <code style="color:#22d3bf">coarse</code>; <code style="color:#22d3bf">warnings</code> (also when the loads</p>
+<p>cover only a part of the thickness: a plate gives the mean through the thickness, the stress close to such a load is higher);</p>
+<p><code style="color:#22d3bf">not_checked</code> (what this calculation cannot tell).</p>
+<p>Measured against the exact stress with the default edge length: as a plate, hole 0.8 %, thick cylinder 0.1 %, NAFEMS LE1 0.6 %, bending beam below 0.1 %, each in under a second.  As a solid, beam below 0.1 % (3 s); thin plate with a hole 5.8 % (60 s, with a warning), 2.5 % with <code style="color:#22d3bf">refine</code>.</p>
+<p>Raises:</p>
+<p>ValueError: a part that can still move as a whole, separate parts, an open surface, a load or movement out of the plane of a plate, a place</p>
+<p>that selects nothing, strains above 5 %, or a wall that the mesh cannot fill.</p>
+<p>呼び出し例 / call example::</p>
+<p>import cadstress</p>
+<p>plate = {&quot;outline_mm&quot;: [(0, 0), (100, 0), (100, 40), (0, 40)], &quot;thickness_mm&quot;: 4}</p>
+<p>r = cadstress.cad_solve_stress(plate, young_mpa=70000, poisson=0.33,</p>
+<p>supports=[{&quot;where&quot;: {&quot;high_mm&quot;: (0, None, None)}, &quot;move_mm&quot;: (0, None, None)},      # the left end slides</p>
+<p>{&quot;where&quot;: {&quot;high_mm&quot;: (0, 0, None)}, &quot;move_mm&quot;: (None, 0, None)}],</p>
+<p>loads=[{&quot;where&quot;: {&quot;low_mm&quot;: (100, None, None)}, &quot;force_n&quot;: (16000, 0, 0)}])</p>
+<p>assert abs(r[&quot;peak&quot;][&quot;von_mises_mpa&quot;] - 100) &lt; 0.01 and r[&quot;method&quot;] == &quot;plane_stress&quot;</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:cad_stress_photo">cad_stress_photo</a> — <code style="color:#22d3bf">py -3.11 examples_3d/cad_stress_photo.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_compare_photo">cad_compare_photo</a> · <a style="color:#22d3bf" href="op3d:mesh_select_lod">mesh_select_lod</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">part_stress</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:cad_read_step">cad_read_step</a> · <a style="color:#22d3bf" href="op3d:cad_compare_photo">cad_compare_photo</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: cadstress.py — 3D Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

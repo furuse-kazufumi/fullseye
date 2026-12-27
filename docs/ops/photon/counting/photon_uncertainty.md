@@ -40,6 +40,20 @@ negative *zero_floor*, and — instead of returning ``inf`` —
 ``relative=True`` with any pixel at 0 after the floor (that is the division
 ``1/sqrt(0)``; pass ``zero_floor > 0`` to say what a zero should mean).
 
+$$u = \sqrt{\max ( n , n_{0} )}$$
+
+この式が成り立つのは次の時だけ: `relative == False`
+
+u = `return` · n = `counts` · n_0 = `zero_floor`
+
+
+$$u = \frac{1}{\sqrt{\max ( n , n_{0} )}}$$
+
+この式が成り立つのは次の時だけ: `relative == True`
+
+u = `return` · n = `counts` · n_0 = `zero_floor`
+
+
 ## 詳しい使い方ガイド
 
 - [photon_timeresolved ファミリ ガイド](../guides/photon_timeresolved.md)

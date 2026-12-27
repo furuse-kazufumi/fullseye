@@ -1,0 +1,22 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">thacker_bowl — DRIVE <code style="color:#22d3bf">shallow_water</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">any × scalar × scalar × scalar × scalar × scalar</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.thacker_bowl(shape, cell_size_m, t_s, h0_m, a_m, eta_m, gravity_m_s2=9.81)</code>(要直接呼叫實作,<code style="color:#22d3bf">import shallowwater; shallowwater.thacker_bowl(shape, cell_size_m, t_s, h0_m, a_m, eta_m, gravity_m_s2=9.81)</code>;從台帳取用則 <code style="color:#22d3bf">opsdrive.get(&quot;thacker_bowl&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>拋物面碗中擺動水面的 Thacker 精確解:水岸線會移動,用於檢驗計算。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>The bowl <code style="color:#22d3bf">b = -h0 (1 - r^2 / a^2)</code> is centred on the grid (<code style="color:#22d3bf">r</code> from the centre of the grid, cell centres at integer multiples of <code style="color:#22d3bf">cell_size_m</code>). The water surface is a plane that swings round the bowl with <code style="color:#22d3bf">omega = sqrt(2 g h0) / a</code>: <code style="color:#22d3bf">surface = eta h0 / a^2 (2 x cos(omega t) + 2 y sin(omega t) - eta)</code>, <code style="color:#22d3bf">x</code> along columns and <code style="color:#22d3bf">y</code> along rows from the centre; the depth is <code style="color:#22d3bf">max(0, surface - b)</code> and the velocity, where wet, <code style="color:#22d3bf">(v_row, v_col) = eta omega (cos(omega t), -sin(omega t))</code>. Returns <code style="color:#22d3bf">bed_m</code>, <code style="color:#22d3bf">depth_m</code>, <code style="color:#22d3bf">velocity_m_s</code> (2, H, W), <code style="color:#22d3bf">period_s</code> and <code style="color:#22d3bf">omega_rad_s</code>.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• (尚無)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">shallow_water</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:shallow_water_2d">shallow_water_2d</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: shallowwater.py — DRIVE 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

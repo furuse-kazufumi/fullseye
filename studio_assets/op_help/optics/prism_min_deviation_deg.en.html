@@ -14,6 +14,9 @@
 <p>Returns: minimum deviation δ_min = 2·asin(n·sin(A/2)) − A (Hecht §5.5). Wavelengths with n·sin(A/2) &gt; 1 cannot exit (total internal reflection), so NaN.</p>
 <p>Cross-check: for N-BK7 with A=60°, δ_min ≈ 38.6° at the d line (587.6 nm), and the difference between the F line (486.1) and the C line (656.3) (angular dispersion) goes <b>in the direction expected from the Abbe number</b> (shorter wavelengths bend more).</p>
 <p>Empty input (<code style="color:#22d3bf">wavelength_nm</code> with 0 elements) raises <code style="color:#22d3bf">ValueError</code>.</p>
+<p><code class="formula">D = 2 \arcsin \left( n \sin \frac{A}{2} \right) - A</code></p>
+<p>D = <code style="color:#22d3bf">return</code> [deg] · n = <code style="color:#22d3bf">refractive_index(glass, wavelength_nm)</code> · A = <code style="color:#22d3bf">apex_deg</code> [deg]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">refractive_index</code>: index of the glass at that wavelength; a number is used as it is</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Family-wide input contract (fail-closed)</h3>
 <p>Every optics op validates its input before computing (nothing slips through silently):</p>
 <p style="margin:2px 0 2px 12px">• <b>Units are baked into the argument name</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>. Confusing mm with µm does not crash; it yields a plausible-looking wrong answer, so the name prevents it. Nothing here guesses the unit from the magnitude.</p>

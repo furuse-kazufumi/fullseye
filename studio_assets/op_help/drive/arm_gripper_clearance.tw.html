@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">arm_gripper_clearance — DRIVE <code style="color:#22d3bf">armkin</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">table × signal × any</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.arm_gripper_clearance(arm: &#x27;dict&#x27;, q_rad, stages, *, floor_z_m=None, things=None, leave_out=(), tol_m: &#x27;float&#x27; = 0.001) -&gt; &#x27;dict&#x27;</code>(要直接呼叫實作,<code style="color:#22d3bf">import armplan; armplan.arm_gripper_clearance(arm: &#x27;dict&#x27;, q_rad, stages, *, floor_z_m=None, things=None, leave_out=(), tol_m: &#x27;float&#x27; = 0.001) -&gt; &#x27;dict&#x27;</code>;從台帳取用則 <code style="color:#22d3bf">opsdrive.get(&quot;arm_gripper_clearance&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>機械臂靜止、夾爪開合過程中的最小間隙，以及途中不會低於的值。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p><code style="color:#22d3bf">q_rad</code> (n) is where the arm stands. <code style="color:#22d3bf">stages</code> are the shapes of the gripper one after another, at least two, each a mapping of rods as for <code style="color:#22d3bf">armcell.arm_with_rods</code> (ends as seen from the tip) with the same names. Between two stages the ends of the rods go straight; fingers that swing on an arc need so many stages that this does not matter. <code style="color:#22d3bf">leave_out</code> names the pairs that are to touch, the fingers and the part they grip.</p>
+<p>Returned as by <code style="color:#22d3bf">arm_motion_clearance</code>: <code style="color:#22d3bf">gap_m</code>, <code style="color:#22d3bf">proved_m</code>, <code style="color:#22d3bf">at</code> (0.5 = half way from the first stage to the second), <code style="color:#22d3bf">parts</code>, <code style="color:#22d3bf">rows_checked</code> and <code style="color:#22d3bf">notes</code>. The rods are compared with the floor and the things, not with each other and not with the arm; ask <code style="color:#22d3bf">armpath.arm_clearance</code> of the arm with the first and the last shape for that.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:arm_picks_box">arm_picks_box</a> — <code style="color:#22d3bf">py -3.11 examples/arm_picks_box.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">armkin</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:arm_from_dh">arm_from_dh</a> · <a style="color:#22d3bf" href="opdrive:arm_from_urdf">arm_from_urdf</a> · <a style="color:#22d3bf" href="opdrive:arm_preset">arm_preset</a> · <a style="color:#22d3bf" href="opdrive:arm_with_tool">arm_with_tool</a> · <a style="color:#22d3bf" href="opdrive:arm_fk">arm_fk</a> · <a style="color:#22d3bf" href="opdrive:arm_jacobian">arm_jacobian</a> · <a style="color:#22d3bf" href="opdrive:arm_manipulability">arm_manipulability</a> · <a style="color:#22d3bf" href="opdrive:arm_ik">arm_ik</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: armplan.py — DRIVE 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -137,17 +137,17 @@ print(&quot;PASS&quot;)</pre>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">数式(必要な op のみ)</h3>
 <p><b>Otsu(<code style="color:#22d3bf">otsu</code> / <code style="color:#22d3bf">binary_threshold</code> / <code style="color:#22d3bf">sk_otsu</code> / <code style="color:#22d3bf">cv_otsu</code>)</b> — しきい値 $t$ で二分したときの</p>
 <p>クラス間分散を最大化する:</p>
-<p>$$ t^\star = \arg\max_{t}\; \sigma_B^2(t),\qquad \sigma_B^2(t) = \omega_0(t)\,\omega_1(t)\,\bigl[\mu_0(t) - \mu_1(t)\bigr]^2 $$</p>
+<p><code class="formula">t^\star = \arg\max_{t}\; \sigma_B^2(t),\qquad \sigma_B^2(t) = \omega_0(t)\,\omega_1(t)\,\bigl[\mu_0(t) - \mu_1(t)\bigr]^2</code></p>
 <p>ここで $\omega_0(t)=\sum_{i\le t} p_i$ は背景の画素比率、$\mu_0,\mu_1$ は各クラスの平均輝度。実装は等価な形 $\sigma_B^2(t) = \dfrac{\bigl[\mu_T\,\omega(t) - \mu(t)\bigr]^2}{\omega(t)\,\bigl(1-\omega(t)\bigr)}$ を全 $t$ で評価して最大の $t$ を選ぶ。</p>
 <p><b>固定/適応しきい値</b> — 前景領域は集合として定義される。固定 <code style="color:#22d3bf">threshold</code>:</p>
-<p>$$ R = \{\,x : v(x) &gt; a\,\} $$</p>
+<p><code class="formula">R = \{\,x : v(x) &gt; a\,\}</code></p>
 <p>局所適応(<code style="color:#22d3bf">dyn_threshold</code> / <code style="color:#22d3bf">cv_adaptive_mean</code>)は局所平均 $\bar v_W$ に対する差分:</p>
-<p>$$ R = \{\,x : v(x) &gt; (\bar v_W * v)(x) + c\,\} $$</p>
+<p><code class="formula">R = \{\,x : v(x) &gt; (\bar v_W * v)(x) + c\,\}</code></p>
 <p><b>Sauvola / Niblack(<code style="color:#22d3bf">sk_sauvola</code> / <code style="color:#22d3bf">sk_niblack</code> / <code style="color:#22d3bf">var_threshold</code>)</b> — 窓ごとの平均 $m(x)$ と標準偏差 $s(x)$ から局所しきい値を作る:</p>
-<p>$$ T_{\text{Niblack}}(x) = m(x) + k\,s(x),\qquad T_{\text{Sauvola}}(x) = m(x)\left[\,1 + k\left(\frac{s(x)}{R} - 1\right)\right] $$</p>
+<p><code class="formula">T_{\text{Niblack}}(x) = m(x) + k\,s(x),\qquad T_{\text{Sauvola}}(x) = m(x)\left[\,1 + k\left(\frac{s(x)}{R} - 1\right)\right]</code></p>
 <p>$R$ は標準偏差のダイナミックレンジ。照明ムラのある文書で大域 Otsu より頑健。</p>
 <p><b>Canny / LoG(<code style="color:#22d3bf">canny</code> / <code style="color:#22d3bf">zero_crossing</code>)</b> — ガウス平滑後の勾配強度をしきい、あるいはガウス・ラプラシアンのゼロ交差を取る:</p>
-<p>$$ g = \bigl\lVert \nabla (G_\sigma * I) \bigr\rVert,\quad R=\{x: g(x)&gt;\tau\}; \qquad \text{zero-crossing of }\; \nabla^2 (G_\sigma * I) $$</p>
+<p><code class="formula">g = \bigl\lVert \nabla (G_\sigma * I) \bigr\rVert,\quad R=\{x: g(x)&gt;\tau\}; \qquad \text{zero-crossing of }\; \nabla^2 (G_\sigma * I)</code></p>
 <p><b>ヒステリシス(<code style="color:#22d3bf">hysteresis_threshold</code> / <code style="color:#22d3bf">sk_hysteresis</code>)</b> — 2 つのしきい値 $t_\text{low}&lt;t_\text{high}$。$v&gt;t_\text{high}$ の種を残し、そこから $v&gt;t_\text{low}$ で連結する画素だけを前景に加える(弱いエッジの断片化を防ぐ)。</p>
 <p><b>Normalized cut(<code style="color:#22d3bf">sg_normalized_cut_2</code>)</b> — 親和行列 $W$、次数対角行列 $D$ の一般化固有問題 $(D-W)\,y = \lambda\,D\,y$ の第 2 固有ベクトル(Fiedler ベクトル)を中央値でしきって 2 分割する(Shi &amp; Malik)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">サンプルデータ</h3>

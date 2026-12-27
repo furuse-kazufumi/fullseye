@@ -8,6 +8,16 @@
 <p>&gt; 以下の詳細説明は原文のままです —— 要約と見出しは訳出済み。</p>
 <p>The plane is centred on the axis, *size_mm* = (height, width) in mm sampled on *shape* = (rows, cols); +y is up (row 0 is the top). *height* (optional, same shape as the map, mm) tilts each pixel&#x27;s normal to that of a relief surface — a dent or a bump then shows as the irradiance it actually receives. *z_mm* shifts the plane (a thick part&#x27;s top face). *facing* <code style="color:#22d3bf">&quot;up&quot;</code> (+z, toward the camera) or <code style="color:#22d3bf">&quot;down&quot;</code> — the face a backlight illuminates (what the camera sees through the part&#x27;s apertures).</p>
 <p>Closed forms: an isotropic point source (<code style="color:#22d3bf">cos_exponent=0</code>) at height h gives <code style="color:#22d3bf">E = I0 cos³θ / h²</code>; a Lambertian emitter (<code style="color:#22d3bf">cos_exponent=1</code>) pointing down gives the cos⁴ law <code style="color:#22d3bf">E = I0 cos⁴θ / h²</code>.</p>
+<p><code class="formula">E = \frac{I \left( \max ( 0 , \cos \theta_{e} ) \right)^{m} \max ( 0 , \cos \theta_{i} )}{d^{2}}</code></p>
+<p>この式が成り立つのは次の時だけ: <code style="color:#22d3bf">len(light[&#x27;emitters&#x27;]) == 1</code></p>
+<p>E = <code style="color:#22d3bf">return[0, 0]</code> · I = <code style="color:#22d3bf">light[&#x27;intensity&#x27;]</code> · m = <code style="color:#22d3bf">light[&#x27;cos_exponent&#x27;]</code> · d = <code style="color:#22d3bf">norm(surface_point(size_mm, shape, height, z_mm) - light[&#x27;emitters&#x27;][0])</code> · θ_e = <code style="color:#22d3bf">angle_of(surface_point(size_mm, shape, height, z_mm) - light[&#x27;emitters&#x27;][0], light[&#x27;directions&#x27;][0])</code> [rad] · θ_i = <code style="color:#22d3bf">angle_of(light[&#x27;emitters&#x27;][0] - surface_point(size_mm, shape, height, z_mm), surface_normal(size_mm, shape, height, facing))</code> [rad]</p>
+<p><code class="formula">E = I S</code></p>
+<p>この式が成り立つのは次の時だけ: <code style="color:#22d3bf">len(light[&#x27;emitters&#x27;]) &gt; 1</code></p>
+<p>E = <code style="color:#22d3bf">return[0, 0]</code> · I = <code style="color:#22d3bf">light[&#x27;intensity&#x27;]</code> · S = <code style="color:#22d3bf">sum_over_emitters(light, surface_point(size_mm, shape, height, z_mm), surface_normal(size_mm, shape, height, facing))</code></p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">surface_point</code>: その画素の部品の上の位置(ここでは最初の画素)</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">angle_of</code>: 2 つの向きのなす角</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">surface_normal</code>: その画素での部品の法線</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">sum_over_emitters</code>: 光源 1 つ分の項 max(0, cos θ_e)^m max(0, cos θ_i) / d^2 の、全部の光源についての和</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">ファミリ共通の入力契約(fail-closed)</h3>
 <p>optics の全 op は入力を検証してから計算する(黙って通さない):</p>
 <p style="margin:2px 0 2px 12px">• <b>単位は引数名に埋め込む</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。mm と µm の取り違えは crash ではなく「もっともらしく間違った答え」なので、名前で防ぐ。大きさから単位を推測する処理は一切しない。</p>

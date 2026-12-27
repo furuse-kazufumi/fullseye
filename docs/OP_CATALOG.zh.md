@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(513 例)
+### 2-D 图像/信号/几何(524 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -33,12 +33,16 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `precision_union_volume` — op:(没有 op 笔记链接到此例) `py -3.11 examples/precision_union_volume.py`
 - `quickstart` — op: `bilateral`, `blob_count`, `contours_to_region`, `edges_sub_pix`, `gaussian`, `median`, `otsu`, `remove_small`, `select_contours` `py -3.11 examples/quickstart.py`
 - `find_ops_by_meaning` — op: `cv_median`, `cv_nlmeans`, `edges_image`, `gray_opening_rect`, `hx_detect_edge_segments`, `median`, `median_image`, `otsu`, `ph_total_variation_flow`, `prewitt_mag`, `remove_noise_region`, `roberts`(另有 16 个) `py -3.11 examples/find_ops_by_meaning.py`
+- `learn_good_bad` — op: `object_judge`, `object_learn`, `object_table` `py -3.11 examples/learn_good_bad.py`
 - `mt_good_bad` — op: `mt_distance`, `mt_optimize`, `object_table`, `select_rows` `py -3.11 examples/mt_good_bad.py`
 - `object_table_select` — op: `blob_label`, `fill_holes`, `object_select`, `object_suggest`, `object_table`, `otsu` `py -3.11 examples/object_table_select.py`
 - `bridges_to_other_tools` — op: `object_table` `py -3.11 examples/bridges_to_other_tools.py`
 - `inspection_result_to_factory` — op:(没有 op 笔记链接到此例) `py -3.11 examples/inspection_result_to_factory.py`
 - `robot_frames_error` — op: `frame_from_marks`, `frame_hand_eye`, `frame_lookup`, `frame_pose`, `frame_pose_as`, `frame_tree` `py -3.11 examples/robot_frames_error.py`
 - `arm_writes_text` — op: `arm_clearance`, `arm_fk`, `arm_path`, `arm_path_error`, `arm_preset`, `arm_with_tool`, `arm_writing_path`, `quantize`, `text_strokes` `py -3.11 examples/arm_writes_text.py`
+- `arm_picks_box` — op: `arm_fk`, `arm_free_path`, `arm_gripper_clearance`, `arm_ik`, `arm_motion_clearance`, `arm_preset`, `arm_reach`, `arm_with_rods`, `arm_with_tool`, `quantize` `py -3.11 examples/arm_picks_box.py`
+- `arm_carries_bar` — op: `arm_clearance`, `arm_fk`, `arm_free_path`, `arm_grasp`, `arm_ik`, `arm_motion_clearance`, `arm_preset`, `arm_release`, `arm_with_rods`, `arm_with_tool`, `quantize` `py -3.11 examples/arm_carries_bar.py`
+- `arm_to_moveit` — op: `arm_attach`, `arm_clearance`, `arm_fk`, `arm_from_urdf`, `arm_grasp`, `arm_preset`, `arm_scene_read`, `arm_scene_write`, `arm_srdf_read`, `arm_urdf_write`, `arm_with_rods`, `arm_with_tool` `py -3.11 examples/arm_to_moveit.py`
 - `click_select_region` — op: `angle_wrap`, `blob_features`, `blob_label`, `blob_select_at`, `blob_select_in`, `fill_holes`, `otsu`, `points_in_polygon`, `polygon_select_at`, `region_select_at` `py -3.11 examples/click_select_region.py`
 - `aoi_frontend_tour` — op: `flat_field_correct`, `register_image`, `tiled_map` `py -3.11 examples/aoi_frontend_tour.py`
 
@@ -131,6 +135,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_livestock_body_volume` — op: `erosion_circle`, `text_box` `py -3.11 examples/poc_livestock_body_volume.py`
 - `poc_thermal_radiometry` — op: `beer_lambert_transmittance`, `interp_linear`, `mat_eigh`, `noise_sigma`, `photon_uncertainty`, `poly_fit`, `rms`, `stat_correlation`, `stat_covariance`, `stat_describe`, `stat_histogram` `py -3.11 examples/poc_thermal_radiometry.py`
 - `poc_geodetic_height_frames` — op: `datum_tilt_check`, `dem_aspect`, `dem_datum_shift_3param`, `dem_earth_curvature_drop`, `dem_ecef_to_geodetic`, `dem_enu_from_geodetic`, `dem_flow_direction`, `dem_geodetic_from_enu`, `dem_geodetic_to_ecef`, `dem_geoid_height`, `dem_height_frame_convert`, `dem_slope`(另有 3 个) `py -3.11 examples/poc_geodetic_height_frames.py`
+- `drop_contact_angle` — op: `drop_baseline_detect`, `drop_contact_angles`, `drop_profile`, `drop_shape_fit` `py -3.11 examples/drop_contact_angle.py`
 
 **morphing**
 - `image_morph` — op: `blend`, `morph`, `morph_sequence` `py -3.11 examples/image_morph.py`
@@ -313,7 +318,8 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 **color**
 - `raw_to_display_isp` — op: `awb_gains`, `brightness_contrast`, `color_correction_matrix`, `hue_saturation`, `lens_shading_correct`, `lens_shading_gain`, `raw_apply_gains`, `raw_black_level`, `raw_dead_pixel_correct`, `raw_dead_pixel_mask`, `raw_demosaic_bilinear` `py -3.11 examples/raw_to_display_isp.py`
-- `poc_white_balance` — op: `delta_e_map`, `gauss_filter`, `illuminant_from_dichromatic_planes`, `laplace`, `linear_to_srgb`, `mean_image`, `prewitt_amp`, `roberts`, `sobel_amp`, `spectrum_to_srgb` `py -3.11 examples/poc_white_balance.py`
+- `poc_white_balance` — op: `delta_e_map`, `gauss_filter`, `illuminant_estimate`, `illuminant_from_dichromatic_planes`, `laplace`, `linear_to_srgb`, `mean_image`, `prewitt_amp`, `roberts`, `sobel_amp`, `spectrum_to_srgb`, `white_balance` `py -3.11 examples/poc_white_balance.py`
+- `color_inspection_under_changing_light` — op: `delta_e_2000`, `difference`, `illuminant_estimate`, `linear_to_srgb`, `rgb_to_lab`, `white_balance` `py -3.11 examples/color_inspection_under_changing_light.py`
 
 **separation**
 - `poc_polarization_specular` — op: `ellipse`, `fresnel_conductor`, `fresnel_dielectric`, `measure_text`, `mueller_apply`, `mueller_element`, `ocr_font`, `polarization_dolp_map`, `polarization_render`, `polarization_separate`, `polarization_stokes`, `polarization_stokes_map`(另有 2 个) `py -3.11 examples/poc_polarization_specular.py`
@@ -375,6 +381,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_illumination_cone_vs_na` — op: `blast_normals`, `metal_mirror_rgb`, `micro_normals`, `solid_angle_boundaries`, `solid_angle_brightness`, `solid_angle_light`, `solid_angle_render`, `solid_angle_sweep`, `text_box` `py -3.11 examples/poc_illumination_cone_vs_na.py`
 - `poc_hdr_glossy_metal_inspection` — op: `camera_response_debevec`, `camera_response_linear`, `camera_response_robertson`, `exposure_fusion_mertens`, `hdr_dynamic_range`, `hdr_exposure_series_simulate`, `hdr_merge`, `hdr_radiance_error` `py -3.11 examples/poc_hdr_glossy_metal_inspection.py`
 - `poc_sam_hybrid_bonding_voids` — op: `acoustic_interface_coefficients`, `acoustic_material_table`, `echo_phase_polarity`, `pod_ahat_fit`, `pod_false_call`, `pod_from_ahat`, `pulse_echo_ascan`, `sam_cscan`, `sam_frequency_tradeoff` `py -3.11 examples/poc_sam_hybrid_bonding_voids.py`
+- `surface_with_defects` — op: `grow_surface`, `surface_image`, `surface_parts` `py -3.11 examples/surface_with_defects.py`
 
 **registration**
 - `poc_reproducible_icp` — op: `cross_covariance_reproducible`, `fp64_emulation_probe`, `kabsch_reproducible`, `matmul_ozaki`, `matmul_reproducible`, `ozaki_error_bound` `py -3.11 examples/poc_reproducible_icp.py`
@@ -457,6 +464,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `annotate_gallery` — op: `arc`, `arrow`, `axes_frame`, `axes_transform`, `color_bar`, `compare_frame`, `crosshair`, `data_to_pixel`, `ellipse`, `filled_polygon`, `grid_lines`, `label_points`(另有 13 个) `py -3.11 examples/annotate_gallery.py`
 - `paper_figure` — op: `annotate_angle`, `annotate_angle_layout`, `annotate_colorbar`, `annotate_dimension`, `annotate_dimension_layout`, `annotate_figure_grid`, `annotate_figure_grid_layout`, `annotate_inset`, `annotate_inset_layout`, `annotate_leader`, `annotate_leader_layout`, `annotate_legend`(另有 7 个) `py -3.11 examples/paper_figure.py`
 - `gfx2d_scene` — op: `alpha_composite`, `alpha_composite_premul`, `blend_mode`, `bloom`, `chromatic_aberration`, `color_grade`, `color_lut`, `difference`, `dither`, `film_grain`, `layer_stack`, `light_mask`(另有 21 个) `py -3.11 examples/gfx2d_scene.py`
+- `measured_formula_report` — op: `annotate_formula`, `annotate_formula_layout`, `blob_features`, `circularity`, `formula_values`, `result_latex` `py -3.11 examples/measured_formula_report.py`
 - `annotate_paper_tour` — op: `annotate_invert`, `annotate_invert_path`, `annotate_invert_visibility`, `annotate_panel_label`, `annotate_table`, `annotate_table_layout`, `annotate_text_path`, `annotate_text_path_layout`, `axes_frame`, `axes_transform`, `measure_text`, `panel_grid`(另有 2 个) `py -3.11 examples/annotate_paper_tour.py`
 
 **signal_processing**
@@ -561,6 +569,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_nir_silicon_transmission` — op: `bandpass_spectrum`, `blackbody_spectrum`, `camera_rays`, `cie_illuminant_a`, `defocus_from_shift`, `energy_to_photons`, `gaussian`, `layout_capture`, `led_spectrum`, `lens_spec`, `light_spec`, `material_optical_constants`(另有 15 个) `py -3.11 examples/poc_nir_silicon_transmission.py`
 - `poc_material_optical_library` — op: `abbe_number`, `acoustic_impedance_mismatch`, `chromatic_shift`, `fresnel_conductor`, `glass`, `glass_catalog`, `glass_map`, `lens_system`, `material_absorption`, `material_acoustic`, `material_dispersion`, `material_extinction`(另有 19 个) `py -3.11 examples/poc_material_optical_library.py`
 - `poc_dual_energy_xray` — op: `basis_decomposition_crlb`, `basis_material_decompose`, `dual_energy_separability`, `dual_kvp_channels`, `ellipse`, `material_effective_z`, `material_from_sellmeier`, `material_xray_attenuation`, `material_xray_constants`, `photon_counting_channels`, `xray_beam_quality`, `xray_channel_projection`(另有 1 个) `py -3.11 examples/poc_dual_energy_xray.py`
+- `tank_spill_bund` — op: `shallow_water_2d` `py -3.11 examples/tank_spill_bund.py`
+- `gas_leak_ventilation` — op: `scalar_transport_2d` `py -3.11 examples/gas_leak_ventilation.py`
+- `air_density_and_vessels` — op: `bos_density_from_temperature`, `bos_measure`, `bos_synth`, `piv_synth_particles`, `pour_from_tilt`, `slosh_modes`, `slosh_period_fit`, `tank_drain` `py -3.11 examples/air_density_and_vessels.py`
 
 **appearance**
 - `appearance_structural_colour` — op: `cie_xyz_from_wavelength`, `grating_rgb`, `grating_wavelengths`, `spectrum_to_srgb`, `thin_film_reflectance`, `thin_film_rgb`, `ward_anisotropic` `py -3.11 examples/appearance_structural_colour.py`
@@ -628,7 +639,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 **space**
 - `poc_star_tracker` — op:(没有 op 笔记链接到此例) `py -3.11 examples/poc_star_tracker.py`
 
-### 3-D 点云/体数据/曲面(129 例)
+### 3-D 点云/体数据/曲面(132 例)
 
 **registration**
 - `cad_to_scan` — op:(没有 op 笔记链接到此例) `py -3.11 examples_3d/cad_to_scan.py`
@@ -662,6 +673,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `oriented_bounding_box` — op: `fit_box3`, `smallest_box3`, `smallest_box3_axis` `py -3.11 examples_3d/oriented_bounding_box.py`
 - `hull_bounds` — op: `aabb`, `convex_hull`, `mesh_volume`, `min_enclosing_sphere`, `obb` `py -3.11 examples_3d/hull_bounds.py`
 - `convex_hull_gap_clearance` — op: `convex_hull_gap`, `distance_segment_segment`, `hausdorff_distance`, `radius_outlier_removal` `py -3.11 examples_3d/convex_hull_gap_clearance.py`
+- `cad_stress_photo` — op: `cad_compare_photo`, `cad_solve_stress` `py -3.11 examples_3d/cad_stress_photo.py`
 - `gear_metrology` — op: `box_sdf`, `grid_coords`, `sdf_intersect`, `sdf_union`, `sphere_sdf` `py -3.11 examples_3d/gear_metrology.py`
 - `merge_scans_and_find_dent` — op: `cloud_features`, `cloud_make`, `cloud_merge`, `cloud_points`, `cloud_select`, `cloud_select_in`, `cloud_select_near`, `cloud_take` `py -3.11 examples_3d/merge_scans_and_find_dent.py`
 - `cylinder_axis_metrology` — op: `estimate_normals` `py -3.11 examples_3d/cylinder_axis_metrology.py`
@@ -789,6 +801,10 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 **representation**
 - `transforms_repr` — op: `depth_to_points`, `extract_surface_points`, `fuse_to_voxel`, `gaussians_to_voxel`, `integrate`, `mesh_to_voxel`, `register_cross`, `sdf_to_occupancy`, `signed_distance_field`, `to_points`, `tsdf_from_depth`, `voxel_to_mips` `py -3.11 examples_3d/transforms_repr.py`
 
+**robotics**
+- `soft_ball_grip` — op: `soft_box_mesh`, `soft_equilibrium`, `soft_grip`, `soft_material`, `soft_solid_mesh` `py -3.11 examples_3d/soft_ball_grip.py`
+- `cable_stiffness_camera` — op: `cable_properties`, `cable_shape`, `cable_stiffness_from_shape` `py -3.11 examples_3d/cable_stiffness_camera.py`
+
 **mesh_process**
 - `mesh_smooth` — op: `laplacian_smooth`, `taubin_smooth`, `voxel_to_mesh` `py -3.11 examples_3d/mesh_smooth.py`
 - `mesh_decimate` — op: `boundary_vertices`, `decimate_qem`, `mesh_to_points` `py -3.11 examples_3d/mesh_decimate.py`
@@ -884,9 +900,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 964 · **3d** 400 · **fit** 4 · **math** 119 · **optics** 508 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 47 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 765 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 29 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 964 · **3d** 411 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 56 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 786 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -1113,7 +1129,7 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `area_frac` (halcon: `area_center`) `region → feature` GPU: 仅在链中(lbl_area_frac) — 返回区域所占像素比例（面积占比）的特征量。与 HALCON 的 ``area_center``（Area and center of regions.）不同，只返回面积而不计算重心（仅对应其部分功能）。 · 示例: `gallery2d_features`, `shape_factors_closed_form`, `threshold_family_agreement`
 - `area_holes` (halcon: `area_holes`) `region → feature` GPU: 仅在链中(lbl_area_holes) — 区域内孔洞所占的面积比 ``(填补孔洞后的面积 - 原始面积) / 填补孔洞后的面积``。越接近 0 表示孔洞越少,越接近 1 表示是大部分为孔洞的极端形状。相当于 HALCON 的 ``area_holes``(Compute the area of holes of regions.)。 · 示例: `gallery2d_features`
 - `blob_count` (halcon: `count_obj`) `region → feature` GPU: 仅在链中(lbl_blob_count) — 区域中连通成分的个数(HALCON `count_obj`)。 · 示例: `gallery2d_features`, `mcp_task_score`, `poc_real_coin_metrology`, `quickstart`
-- `circularity` (halcon: `circularity`) `region → feature` GPU: 仅在链中(lbl_circularity) — 圆形度 ``min(1, 面积 /(π·max²))``,``max`` 是**从重心到轮廓像素的最大距离**。圆为 1,越细长或有大的凸起/孔洞则越小。存在多个连通分量时只评估面积最大的一个。与 HALCON 的 ``circularity``(Shape factor for the circularity (similarity to a circle) of a region.)**是同一个公式**。 · 示例: `gallery2d_features`, `poc_cell_counting`, `poc_particle_sizing`, `poc_rotation_invariance_audit`, `select_contours_and_lines`, `shape_factors_closed_form`
+- `circularity` (halcon: `circularity`) `region → feature` GPU: 仅在链中(lbl_circularity) — 圆形度 ``min(1, 面积 /(π·max²))``,``max`` 是**从重心到轮廓像素的最大距离**。圆为 1,越细长或有大的凸起/孔洞则越小。存在多个连通分量时只评估面积最大的一个。与 HALCON 的 ``circularity``(Shape factor for the circularity (similarity to a circle) of a region.)**是同一个公式**。 · 示例: `gallery2d_features`, `measured_formula_report`, `poc_cell_counting`, `poc_particle_sizing`, `poc_rotation_invariance_audit`, `select_contours_and_lines`, `shape_factors_closed_form`
 - `circularity_xld` (halcon: `circularity_xld`) `contour → feature` GPU: 无 — 对最大的轮廓,用鞋带公式的面积 ``F`` 和从**所围面积的重心**到轮廓点的最大距离 ``max`` 计算 ``min(1, F/(π·max²))``(区域版 ``circularity`` 的轮廓版)。与 HALCON 的 ``circularity_xld``(Shape factor for the circularity (similarity to a circle) of contours or polygons.)**是同一个公式**。 · 示例: `gallery2d_features`
 - `compactness` (halcon: `compactness`) `region → feature` GPU: 仅在链中(lbl_compactness) — 紧凑度 ``max(1, 周长² / (4π·面积))``。圆为 1，越细长/越粗糙/孔洞越多则越大，**没有上限**。与 HALCON 的 ``compactness``（Shape factor for the compactness of a region.）是同一个量。 · 示例: `gallery2d_features`, `shape_factors_closed_form`
 - `compactness_xld` (halcon: `compactness_xld`) `contour → feature` GPU: 无 — 对最大的轮廓计算紧凑度 ``max(1, 周长²/(4π·面积))``(区域版 ``compactness`` 的轮廓版)。圆为 1,越细长/越粗糙则越大,**没有上限**。与 HALCON 的 ``compactness_xld``(Shape factor for the compactness of contours or polygons.)**是同一个公式**。 · 示例: `gallery2d_features`
@@ -1441,7 +1457,7 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `bit_and` (halcon: `bit_and`) `image × image → image` GPU: 有(许可列表) — 2 幅图像的按位 AND。相当于 HALCON 的 ``bit_and``。★先量化为 8bit 整数再运算，然后除以 255 还原，因此**浮点灰度会丢失**(0.501 与 0.503 变为同一值)。``a``, ``b`` 未使用。 · 示例: `gallery_nary_image_algebra`
 - `bit_or` (halcon: `bit_or`) `image × image → image` GPU: 仅在链中(许可列表) — 2 幅图像的按位 OR。相当于 HALCON 的 ``bit_or``。★与 ``bit_and`` 一样先量化到 8bit 再运算，因此灰度会降级。``a``, ``b`` 未使用。 · 示例: `gallery_nary_image_algebra`
 - `convol_image` (halcon: `convol_image`) `image × image → image` GPU: 无 — 以第 2 个输入作为滤波掩模进行卷积。相当于 HALCON 的 ``convol_image``。★与 HALCON 一样按**相关**(按掩模原样叠加)计算 —— scipy 的 ``convolve`` 会翻转掩模，因此若掩模不对称，图像会向相反方向偏移。掩模可以比图像小(不要求形状一致)，按绝对值之和 + 1e-8 相除归一化(避免总和为 0 的掩模使除法发散；因此输出相对小 1e-8)，边界用 ``reflect``。``a``, ``b`` 未使用。 · 示例: `gallery_nary_image_algebra`
-- `difference` (halcon: `difference`) `region × region → region` GPU: 无 — 2 个区域的差集(属于第 1 个而不属于第 2 个的像素)。相当于 HALCON 的 ``difference``。**顺序有意义**(交换减数与被减数会得到不同结果)。``a``, ``b`` 未使用。 · 示例: `gallery_nary_image_algebra`, `gfx2d_scene`, `poc_granular_heap_repose`, `poc_powder_scoop_pour`, `poc_pxrd_phase_peel`
+- `difference` (halcon: `difference`) `region × region → region` GPU: 无 — 2 个区域的差集(属于第 1 个而不属于第 2 个的像素)。相当于 HALCON 的 ``difference``。**顺序有意义**(交换减数与被减数会得到不同结果)。``a``, ``b`` 未使用。 · 示例: `color_inspection_under_changing_light`, `gallery_nary_image_algebra`, `gfx2d_scene`, `poc_granular_heap_repose`, `poc_powder_scoop_pour`, `poc_pxrd_phase_peel`
 - `div_image` (halcon: `div_image`) `image × image → image` GPU: 仅在链中(许可列表) — 将 2 幅图像逐像素相除。相当于 HALCON 的 ``div_image``。``out = clip(I1 / max(I2, 1e-3) * (0.1 + 0.9a), 0, 1)`` —— 为避免除以零，分母设下限 ``1e-3``(在该处商最多变为 1000 倍并饱和)。``b`` 未使用。 · 示例: `gallery_nary_image_algebra`
 - `intersection` (halcon: `intersection`) `region × region → region` GPU: 无 — 2 个区域的交集(同时属于两者的像素)。相当于 HALCON 的 ``intersection``。输入以 ``> 0.5`` 二值化。``a``, ``b`` 未使用。 · 示例: `gallery_nary_image_algebra`, `poc_battery_electrode_tortuosity`, `poc_connectome_across_decades`, `poc_connectome_across_worms`, `poc_driving_crossing`, `poc_driving_japan_town`, `poc_driving_pass`, `poc_driving_school`, `poc_driving_town`, `poc_real_sem_metal_layer`, `poc_worm_neurites_grow`
 - `max_image` (halcon: `max_image`) `image × image → image` GPU: 无 — 2 幅图像的逐像素最大值。相当于 HALCON 的 ``max_image``。``a``, ``b`` 未使用。保留较亮者，因此用于多重曝光的合成或缺损的填补。 · 示例: `gallery_nary_image_algebra`
@@ -1954,7 +1970,7 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `xg_orientation` (halcon: `orientation_points_xld`) `contour → feature` GPU: 无 — 主轴方向 [度],折叠到 [0,180) 并除以 180。 · 示例: `gallery2d_geometry`
 - `xg_regress_contours` `contour → feature` GPU: 无 — 全最小二乘直线残差 RMS = sqrt(协方差较小的特征值)。 · 示例: `gallery2d_geometry`, `poc_screw_thread_metrology`
 
-### 3d (400 ops / 69 categories)
+### 3d (411 ops / 71 categories)
 
 点云、体数据、网格与深度的 op(`ops3d.OPS3D`)。作为函数调用。
 
@@ -2254,6 +2270,11 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `refract` `vector × normals → normals` GPU: 无 — Snell 折射(向量形式)。d=入射(朝向面),n=入射侧外法线,折射率 eta1→eta2。 · 示例: `snell_refraction`
 - `snell_angle` `measurement → measurement` GPU: 无 — 入射角(度)→ 折射角(度)。n1 sinθi = n2 sinθt。超过临界角为 NaN(全反射)。 · 示例: `snell_refraction`
 
+#### 3d / part_stress (3)
+- `cad_compare_photo` `image2d × image2d × table → table` GPU: 无 — 按计算出的位移移动加载前的照片,用与实物照片相同的测量进行比较,并以由噪声确定的界限回答照片中是否能看出差异。 · 示例: `cad_stress_photo`
+- `cad_read_step` `无输入 → table` GPU: 无 — 从 STEP 文件读取零件,得到以 mm 为单位的三角形形状,并附上文件声明的单位和外形尺寸。 · 示例: 无
+- `cad_solve_stress` `table → table` GPU: 无 — 根据零件的形状、固定和载荷计算应力与位移,并始终附上网格粗细的指标、反力和外形尺寸(不判断是否“安全”)。 · 示例: `cad_stress_photo`
+
 #### 3d / photometric (4)
 - `integrate_normals` `normalmap → image2d` GPU: 无 — 法线场 → 高度场 z,用 Frankot-Chellappa 积分。→ z HxW(常数项自由,以均值 0 为基准)。 · 示例: `photometric_stereo`
 - `photometric_stereo` (halcon: `photometric_stereo`) `images → normalmap` GPU: 有(许可列表) — Lambert 光度立体:由已知光源方向的 N 张图恢复法线与反照率。→ (normals HxWx3, albedo HxW)。 · 示例: `photometric_stereo`
@@ -2417,6 +2438,16 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `describe` `points → descriptor` GPU: 无 — 把 D2 + A3 + extent 串接成的全局形状描述子。 · 示例: `denoise_evolution`, `shape_desc_pose`, `shape_retrieval`
 - `extent_signature` `points → descriptor` GPU: 无 — 沿 PCA 主轴(协方差特征向量)方向展布的比值。 · 示例: `shape_desc_pose`
 - `shape_distance` `descriptor × descriptor → measurement` GPU: 无 — 两个描述子之间的距离。越小形状越相似。 · 示例: `moment_invariants`, `shape_desc_pose`, `shape_retrieval`
+
+#### 3d / soft_body (8)
+- `cable_properties` `无输入 → table` GPU: 无 — 根据粗细与材料值或实测值,把电线、软管、细绳的弯曲、扭转、拉伸刚度和重量整理成表。 · 示例: `cable_stiffness_camera`
+- `cable_shape` `table → table` GPU: 无 — 求出在若干处被固定的电线、软管或细绳静止时的形状,返回弯曲半径、下垂量、张力和固定处的力。 · 示例: `cable_stiffness_camera`
+- `cable_stiffness_from_shape` `points → table` GPU: 无 — 根据相机拍到的电线线形反求弯曲刚度或张力;仅凭形状无法确定时不给出数值。 · 示例: `cable_stiffness_camera`
+- `soft_box_mesh` `无输入 → table` GPU: 无 — 生成长方体的规则四面体网格(软体计算用网格)。 · 示例: `soft_ball_grip`
+- `soft_equilibrium` `table × table → table` GPU: 无 — 求软体在支撑、载荷、自重以及与刚性物体接触下的平衡,返回形状、应力和力。 · 示例: `soft_ball_grip`
+- `soft_grip` `table × table → table` GPU: 无 — 用两根平行手指夹住软物体,返回压缩量、夹持力以及不掉落所需的最小力。 · 示例: `soft_ball_grip`
+- `soft_material` `无输入 → table` GPU: 无 — 将软材料的常数连同出处整理成表(线性、neo-Hookean、Mooney-Rivlin)。 · 示例: `soft_ball_grip`
+- `soft_solid_mesh` `mesh → table` GPU: 无 — 用四面体填充封闭三角面的内部,并一并返回质量数值(软体计算用网格)。 · 示例: `soft_ball_grip`
 
 #### 3d / space_carving (4)
 - `carve` `images → voxel` GPU: 无 — 把 bounds 离散成 res^3 体素,保留投影落在所有轮廓内的体素(空间雕刻)。 · 示例: `space_carving`
@@ -2653,7 +2684,7 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `wave_nodal_lines` `matrix → mask` GPU: 无 — 带符号的场改变符号的位置 —— 以掩膜返回节集。 · 示例: `poc_beats_fringes_and_screens`
 - `wave_two_slit` `无输入 → image2d` GPU: 无 — 屏幕上的双缝干涉 —— 由物理构建,而非套用条纹公式。 · 示例: `poc_beats_fringes_and_screens`
 
-### optics (508 ops / 56 categories)
+### optics (519 ops / 59 categories)
 
 位于镜头之上、像素之下的层。几何光学(薄透镜成像、ABCD 光线传递、景深、cos⁴ 渐晕)/ 波动光学(Airy 图样、角谱传播、Fraunhofer 衍射、高斯光束)/ 成像质量(PSF→MTF、衍射极限 MTF、Zernike 波前统计)/ 偏振(Jones、Stokes、Mueller)/ 材料物性表(matprop)、光纤(fiber)、传感器特性(sensorchar)、全局光传输等。
 
@@ -2778,6 +2809,12 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `talbot_carpet` `无输入 → table` GPU: 无 — 塔尔博特地毯:以衍射级次之和的闭式给出二值光栅(π 相位 / π/2 相位 / 吸收)后方的强度 I(x, z)。 · 示例: `grating_interferometry`, `poc_grating_interferometry`
 - `talbot_grating_design` `无输入 → table` GPU: 无 — 光栅干涉仪的几何:第 1 光栅自成像的距离(分数塔尔博特距离)、条纹与分析光栅的周期、源光栅的周期(闭式)。 · 示例: `grating_interferometry`, `poc_grating_interferometry`
 - `talbot_source_visibility` `无输入 → table` GPU: 无 — 光源尺寸与源光栅(Lau 条件)使条纹可见度降低为多少倍(闭式,非相干叠加)。 · 示例: `grating_interferometry`, `poc_grating_interferometry`
+
+#### optics / grown_surface (4)
+- `grow_surface` `any → table` GPU: 无 — 按加工方式的配方生成工业表面及其缺陷,并给出缺陷的真值(掩模、长度、宽度、深度)。 · 示例: `surface_with_defects`
+- `surface_image` `table → rgbimage` GPU: 无 — 为生成的表面打光,得到 (H, W, 3) 的线性亮度图像(未做色调映射)。 · 示例: `surface_with_defects`
+- `surface_parts` `无输入 → table` GPU: 无 — 表面配方可用的部件及其默认参数(副本)。 · 示例: `surface_with_defects`
+- `surface_recipes` `无输入 → table` GPU: 无 — 已命名的表面配方(副本,均可存为 JSON)。
 
 #### optics / hdr (8)
 - `camera_response_debevec` `images → table` GPU: 无 — 用 Debevec 与 Malik 的最小二乘由曝光序列求相机的逆响应(``table``)。 · 示例: `poc_hdr_glossy_metal_inspection`
@@ -2928,6 +2965,12 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `tdi_snr` `无输入 → table` GPU: 无 — TDI 每个级数 N 的信噪比(``table``)—— 把 EMVA 1288 的线性模型按级数放大。 · 示例: `poc_tdi_linescan`
 - `tdi_sync_mtf` `无输入 → table` GPU: 无 — TDI 同步误差和偏航(斜行)造成的模糊的 MTF(闭式解,``table``)。 · 示例: `poc_tdi_linescan`
 
+#### optics / liquid_shape (4)
+- `drop_baseline_detect` `points → table` GPU: 无 — 由液滴与其倒影之间的两个角点找出台面线(基线)。 · 示例: `drop_contact_angle`
+- `drop_contact_angles` `points × any → table` GPU: 无 — 分别由液滴轮廓的左侧和右侧求左右接触角(切线法)。 · 示例: `drop_contact_angle`
+- `drop_profile` `scalar × scalar → table` GPU: 无 — 给定体积和接触角时平面上液滴的轮廓(含重力的 Young–Laplace 方程)。 · 示例: `drop_contact_angle`
+- `drop_shape_fit` `points × any × scalar → table` GPU: 无 — 由液滴轮廓上的点求接触角和表面张力(拟合轴对称液滴形状)。 · 示例: `drop_contact_angle`
+
 #### optics / lockin (9)
 - `lockin_amplitude` `video → image2d` GPU: 无 — 每个像素中跟随参考信号的成分的幅值图 A -> (H, W) 图像。 · 示例: `poc_lockin_imaging`
 - `lockin_demodulate` `video → table` GPU: 无 — 将图像序列对正弦参考逐像素进行正交解调 -> 映射字典。 · 示例: `poc_lockin_imaging`
@@ -3049,7 +3092,7 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### optics / photoelastic (12)
 - `brazilian_disc_stress` `无输入 → table` GPU: 无 — 径向受压圆盘(巴西圆盘)平面应力 σx、σy、τxy 的闭式解 → dict。 · 示例: `photoelastic_roundtrip`, `poc_photoelasticity`
 - `cubic_photoelastic_birefringence` `image2d × image2d × image2d → table` GPU: 无 — 立方晶体 {100} 面(如 Si 晶圆)的应力双折射 Δn 与慢轴 → dict。 · 示例: `photoelastic_roundtrip`
-- `kirsch_plate_stress` `无输入 → table` GPU: 无 — 含孔无限大板单轴拉伸(Kirsch 解)的 σx、σy、τxy 及极坐标分量闭式解 → dict。 · 示例: `photoelastic_roundtrip`
+- `kirsch_plate_stress` `无输入 → table` GPU: 无 — 含孔无限大板单轴拉伸(Kirsch 解)的 σx、σy、τxy 及极坐标分量闭式解 → dict。 · 示例: `photoelastic_roundtrip`, `poc_dic_stress`
 - `photoelastic_phase_estimate` `polsweep → table` GPU: 无 — 由偏振图像以闭式反求相位延迟 δ 与主轴 θ → dict。 · 示例: `photoelastic_roundtrip`, `poc_photoelasticity`
 - `photoelastic_polarization_images` `image2d → polsweep` GPU: 无 — 以偏振相机(0/45/90/135 度)或六强度偏振计拍摄圆偏振光照明下试样的图像 → (K, H, W)。 · 示例: `photoelastic_roundtrip`, `poc_photoelasticity`
 - `photoelastic_retardation` `image2d → table` GPU: 无 — 各向同性材料的应力光学定律 δ = 2π t C (σ1−σ2)/λ → dict(rad、nm、条纹级数与材料条纹值)。 · 示例: `photoelastic_roundtrip`, `poc_photoelasticity`
@@ -3143,6 +3186,11 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `surface_finish` `table → table` GPU: 无 — 在零件表面刻出**加工纹路**(车纹、拉丝、滚花、喷砂、磨削纹)。 · 示例: `virtual_machine_vision`
 - `trace_rays` `table × points × points → table` GPU: 无 — 发射一束光线并返回第一个交点(渲染器赖以构建的公开算子)。 · 示例: `anim3d_lens_aberrations`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_solves_afocal`, `poc_noncoaxial_optics`, `poc_plenoptic_camera`, `poc_pocket_interreflection`, `poc_telecentric_metrology`, `studio_raytrace_scene`
 - `vision_layout` `table × table × table → table` GPU: 无 — 把传感器、镜头、照明、场景绑成一体,并以**闭式返回导出量**。 · 示例: `poc_nir_silicon_transmission`, `poc_optics_drawings`, `vision_layout_from_catalog`
+
+#### optics / schlieren (3)
+- `bos_density_from_temperature` `image2d → image2d` GPU: 无 — 由温度分布求空气密度(理想气体)。 · 示例: `air_density_and_vessels`
+- `bos_measure` `image2d × image2d × scalar × scalar × scalar × scalar → table` GPU: 无 — 由背景的原始图像和变形图像求其间空气的密度变化(BOS 测量)。 · 示例: `air_density_and_vessels`
+- `bos_synth` `image2d × image2d × scalar × scalar × scalar × scalar → table` GPU: 无 — 生成透过密度不均匀的空气看到的背景图像及背景的表观位移(BOS 合成)。 · 示例: `air_density_and_vessels`
 
 #### optics / sensorchar (19)
 - `emva_bspline_regression` `signal × signal → table` GPU: 有(许可列表) — 三次 B 样条的最小二乘拟合及其斜率(General 6.6 节,式 44〜49)。 · 示例: `poc_emva1288_in_camera_processing`
@@ -3557,7 +3605,7 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### flyvision / tuning (1)
 - `fly_dsi` `signal → table` GPU: 无 — 由方向调谐响应求方向选择性指数与偏好方向。 · 示例: `poc_fly_vision`
 
-### spc (47 ops / 11 categories)
+### spc (56 ops / 14 categories)
 
 #### spc / anomaly_eval (7)
 - `anomaly_image_auroc` `signal × signal → table` GPU: 无 — 由每张图像的异常分数与良/不良标签计算图像级 AUROC(``table``)。 · 示例: `anomaly_eval_metrics`, `poc_ai_built_inspection_scored`, `poc_good_sample_variation_model`, `poc_patch_anomaly`
@@ -3584,6 +3632,21 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### spc / chart (1)
 - `spc_xbar_r` `matrix → table` GPU: 无 — 由子组测量得到的 Shewhart Xbar-R 控制图。 · 示例: `poc_spc`
+
+#### spc / drift (3)
+- `drift_audit_check` `any → table` GPU: 无 — 检查 ``drift_monitor`` 的记录中是否有被更改、遗漏、添加或调换的行。
+- `drift_baseline` `table × scalar → table` GPU: 无 — 把一段被认可为良好的检查期间学习为 ``drift_monitor`` 的基线。
+- `drift_monitor` `table × table → table` GPU: 无 — 对照基线监视阈值固定的在线检查:是否漂移、从何时开始、漂移的是哪个量。
+
+#### spc / learn (2)
+- `object_judge` `table × table → table` GPU: 无 — 用 :func:`object_learn` 学到的方法判定表中的零件：良品、不良品或无法判断。 · 示例: `learn_good_bad`
+- `object_learn` `table → table` GPU: 无 — 从良品与不良品样本学习按特征判定零件的方法，并给出新零件上预计的误判率。 · 示例: `learn_good_bad`
+
+#### spc / line_defect (4)
+- `line_defects` `image2d → table` GPU: 无 — 找出划痕、裂纹等线状缺陷并逐条测量:两端、长度、宽度、对比度和方向,均带误差范围。
+- `line_reference` `video → table` GPU: 无 — 从良品图像学习表面的样子,作为 ``line_defects`` 的 ``reference``。
+- `scratch_reference` `video → table` GPU: 无 — 从良品图像学习背景的样子,作为 ``scratch_regions`` 的 ``reference``。
+- `scratch_regions` `image2d → table` GPU: 无 — 把细的暗线或亮线(划痕、裂纹、纤维)作为区域找出,阈值由每幅图像可接受的误检区域数决定。
 
 #### spc / msa (4)
 - `msa_anova_table` `table → table` GPU: 无 — 交叉双因子设计(零件 x 测量者 x 重复)的方差分析表(``table``)。 · 示例: `poc_measurement_system_analysis`
@@ -3722,7 +3785,7 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### vx / suppress (1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: 无 — 非极大值抑制(3.39 节)。像素 (x, y) 仅当在窗口内**对前面的邻居(上方各行以及同一行左侧)≥、对后面的邻居 >** 时才保留(REQ-0337)。平坦峰顶只保留 1 个像素正是由于这种不对称。*mask* 的非零像素不参与比较，原样保留 (也不用于其他像素的比较，REQ-0336)。被抑制的像素在 U8 时为 0，S16 时为 INT16_MIN(REQ-0335)。超出窗口的邻居不比较。 · 示例: `gallery_openvx_spec_values`
 
-### drive (765 ops / 58 categories)
+### drive (786 ops / 61 categories)
 
 名字是驾驶，内容却是**物理仿真与机器人 PoC 的台账**: 除驾驶(赛道、交通、决策、CARLA / CommonRoad)外，触觉(tac*)、peg-in-hole(peg*)、抛光(polish)、磨削(grind)、切削(cutting)、粉体(granular / scoop)、粉末 X 射线衍射(pxrd)、球类(ball / puck)等作为类别共存其中。请按类别名查找。
 
@@ -3741,20 +3804,32 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `vda5050_order` `table → table` GPU: 无 — 将 1 台车的计划(格子序列)转换为 VDA 5050 的 order(dict)。去除等待，以格子中心为节点。 · 示例: `poc_agv_fleet`
 - `warehouse_grid` `无输入 → any` GPU: 无 — 由货架行与通道构成的仓库网格(True = 可行驶)。 · 示例: `poc_agv_fleet`
 
-#### drive / armkin (15)
-- `arm_clearance` `table × matrix → table` GPU: 无 — 把机械臂视为粗杆时，它与纸面、地面及自身之间的最小间隙；负值表示穿透。 · 示例: `arm_writes_text`
-- `arm_fk` `table × signal → table` GPU: 无 — 机械臂的正运动学：每个关节和工具末端的位置与姿态。 · 示例: `arm_writes_text`
+#### drive / armkin (27)
+- `arm_attach` `table × any × any × matrix → table` GPU: 无 — 机械臂持有的零件（长方体、点云或曲面）：随末端一起运动，并像机械臂自身一样参与比较。 · 示例: `arm_to_moveit`
+- `arm_clearance` `table × matrix → table` GPU: 无 — 把机械臂视为粗杆时，它与纸面、地面及自身之间的最小间隙；负值表示穿透。 · 示例: `arm_carries_bar`, `arm_to_moveit`, `arm_writes_text`
+- `arm_fk` `table × signal → table` GPU: 无 — 机械臂的正运动学：每个关节和工具末端的位置与姿态。 · 示例: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
+- `arm_free_path` `table × signal × signal → table` GPU: 无 — 寻找从当前姿态到目标、不碰到周围物体的关节值序列；找到时，整段运动都已验证。 · 示例: `arm_carries_bar`, `arm_picks_box`
 - `arm_from_dh` `matrix → table` GPU: 无 — 由 Denavit-Hartenberg 参数表建立机械臂，每个关节一行 ``(theta_offset, d, a, alpha)``。
-- `arm_from_urdf` `any → table` GPU: 无 — 从 URDF 读取机械臂：两个连杆之间依次相连的关节（``revolute``、``continuous``、``prismatic``、``fixed``）。
-- `arm_ik` `table × matrix → table` GPU: 无 — 解析逆运动学：求出使工具末端到达给定位姿的全部关节角（最多 8 组）。
+- `arm_from_urdf` `any → table` GPU: 无 — 从 URDF 读取机械臂：两个连杆之间依次相连的关节（``revolute``、``continuous``、``prismatic``、``fixed``）。 · 示例: `arm_to_moveit`
+- `arm_grasp` `table × any × any × signal → table` GPU: 无 — 抓取的瞬间：单元中的一个物体在原位变为机械臂的一部分。 · 示例: `arm_carries_bar`, `arm_to_moveit`
+- `arm_gripper_clearance` `table × signal × any → table` GPU: 无 — 机械臂静止、夹爪开合过程中的最小间隙，以及途中不会低于的值。 · 示例: `arm_picks_box`
+- `arm_ik` `table × matrix → table` GPU: 无 — 解析逆运动学：求出使工具末端到达给定位姿的全部关节角（最多 8 组）。 · 示例: `arm_carries_bar`, `arm_picks_box`
 - `arm_ik_numeric` `table × matrix → table` GPU: 无 — 用搜索求逆运动学，适用于任意串联机械臂（7 个关节、移动关节）：给出一组关节值，或无解。
 - `arm_ik_pen` `table × points × vector → table` GPU: 无 — 用于笔的逆运动学：笔尖到达每个点，笔沿 ``direction``，绕自身轴的转角不限。
 - `arm_jacobian` `table × signal → matrix` GPU: 无 — 工具末端的雅可比矩阵，6 x n：由关节速度得到末端速度（第 0-2 行，m/s）和转动速度（第 3-5 行，rad/s）。
 - `arm_manipulability` `table × signal → table` GPU: 无 — 机械臂离奇异位形有多近；在奇异位形上会失去某个运动方向。
+- `arm_motion_clearance` `table × matrix → table` GPU: 无 — 机械臂整个运动过程中的最小间隙，以及在任何位置（包括各行之间）都不会低于的值。 · 示例: `arm_carries_bar`, `arm_picks_box`
 - `arm_path` `table × points × vector → table` GPU: 无 — 笔沿路径运动时各关节角随时间的变化：对整条路径一次性选择逆解分支。 · 示例: `arm_writes_text`
 - `arm_path_error` `table × matrix × points → table` GPU: 无 — 所画的线与目标线相差多少毫米：把关节角代回正运动学后测量。 · 示例: `arm_writes_text`
-- `arm_preset` `无输入 → table` GPU: 无 — 按厂家公布的数值建立实际型号的机械臂：``"ur5e"``（Universal Robots，6 个关节）。 · 示例: `arm_writes_text`
-- `arm_with_tool` `table × scalar → table` GPU: 无 — 给同一机械臂装上笔或其他直形工具：末端移到 ``offset_m + length_m * direction``。 · 示例: `arm_writes_text`
+- `arm_preset` `无输入 → table` GPU: 无 — 按厂家公布的数值建立实际型号的机械臂：``"ur5e"``（Universal Robots，6 个关节）。 · 示例: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
+- `arm_reach` `table × matrix → table` GPU: 无 — 众多位姿中机械臂能到达哪些、余量多大、其余为何不行：一张表、一个条件、最好的在前。 · 示例: `arm_picks_box`
+- `arm_release` `table × any × any × signal → table` GPU: 无 — 松开的瞬间：机械臂持有的零件在所到之处重新成为单元中的物体。 · 示例: `arm_carries_bar`
+- `arm_scene_read` `table → table` GPU: 无 — 读取 ``PlanningScene`` 消息（字典，例如来自 ``json.load``），得到供 ``arm_clearance`` 使用的 ``things`` 和持有的零件。 · 示例: `arm_to_moveit`
+- `arm_scene_write` `table → table` GPU: 无 — 把机械臂周围的物体和它持有的零件写成 MoveIt ``PlanningScene`` 消息的字段（只含普通数值的字典）。 · 示例: `arm_to_moveit`
+- `arm_srdf_read` `any → table` GPU: 无 — 读取 SRDF 对机器人的描述：规划组、命名姿态、末端执行器以及不比较的连杆对。 · 示例: `arm_to_moveit`
+- `arm_urdf_write` `table → table` GPU: 无 — 以 URDF 文本写出机械臂，并附带写明规划组和不需比较的连杆对的 SRDF。 · 示例: `arm_to_moveit`
+- `arm_with_rods` `table × any → table` GPU: 无 — 把夹爪或搬运中的零件作为随末端移动的粗杆加到机械臂上；只用于间隙计算，不影响运动学。 · 示例: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`
+- `arm_with_tool` `table × scalar → table` GPU: 无 — 给同一机械臂装上笔或其他直形工具：末端移到 ``offset_m + length_m * direction``。 · 示例: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
 - `arm_writing_path` `any × matrix → table` GPU: 无 — 在纸面上描线的笔尖空间路径，笔画之间抬笔。 · 示例: `arm_writes_text`
 - `text_strokes` `any × scalar → table` GPU: 无 — 供笔使用的一行文字笔画：以米为单位的折线，x 向右，y 从基线向上。 · 示例: `arm_writes_text`
 
@@ -4152,6 +4227,12 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `ray_box_ranges` `points × points → signal` GPU: 无 — 从原点 ``origin`` 沿方向 ``dirs (...,3)`` 的射线进入轴对齐盒为止的距离(slab 法)。 · 示例: `gallery_drive_city_terrain`
 - `ray_plane_range` `points × points → signal` GPU: 无 — 从原点 ``origin`` 沿方向 ``dirs (...,3)`` 的射线到达平面 ``ax+by+cz+d=0`` 为止的距离。 · 示例: `poc_table_tennis_bounce`
 
+#### drive / liquid_vessel (4)
+- `pour_from_tilt` `signal × scalar × scalar × scalar × scalar × scalar → table` GPU: 无 — 倾斜矩形容器倾倒时越过边缘的流量随时间的变化(堰流公式)。 · 示例: `air_density_and_vessels`
+- `slosh_modes` `scalar → table` GPU: 无 — 矩形槽或直立圆筒中液体晃动的固有周期(线性理论)。 · 示例: `air_density_and_vessels`
+- `slosh_period_fit` `signal × scalar → table` GPU: 无 — 由液面高度的时间序列求晃动的周期、阻尼和振幅。 · 示例: `air_density_and_vessels`
+- `tank_drain` `signal × scalar × scalar × any → table` GPU: 无 — 容器经底部小孔排液时液面高度和流量随时间的变化(Torricelli 公式)。 · 示例: `air_density_and_vessels`
+
 #### drive / locomotion (12)
 - `capture_margin` `vector × vector × scalar × points → measurement` GPU: 无 — LIPM 捕获点到支撑集合的有符号距离(0 步可捕获性)。 · 示例: `walking_ops_tour`
 - `com_from_silhouette` `mask → keypoints` GPU: 无 — 二值轮廓的质心(形心),以图像坐标 ``(row, col)`` 表示。在没有完整质量模型时作为身体 COM 投影的廉价代理(evis/hillco 姿态)。空掩码返回 ``(nan, nan)``。 · 示例: `consumer_hillco`, `walking_ops_tour`
@@ -4421,6 +4502,15 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `tilt_wedge_retained` `scalar × scalar × scalar × scalar → table` GPU: 无 — 在口部无壁的容器(底长 ``L``，后壁垂直于底面且足够高)中以深度 ``h0`` 平铺的粉体，口部朝下倾斜 θ 时残留的量(2 维截面，准静态，**自行推导**)。 · 示例: `poc_powder_scoop_pour`
 - `tilted_surface_read` `image2d × scalar × scalar × scalar × scalar → table` GPU: 无 — 从倾斜容器的侧视图像(覆盖率)读取容器内残留粉体的截面积及后部平坦面的高度。 · 示例: `poc_powder_scoop_pour`
 - `two_view_volume` `image2d × image2d × scalar → table` GPU: 无 — 由 2 个正交方向的侧视图像求体积 —— 以每行的 2 条弦 ``W_a``、``W_b`` 为轴的椭圆之和 ``V = Σ f π (W_a/2)(W_b/2) pitch³``。 · 示例: `poc_powder_scoop_pour`
+
+#### drive / shallow_water (2)
+- `shallow_water_2d` `image2d × scalar × scalar → table` GPU: 无 — 二维网格上床面之上的浅水流动:溢流、溃坝和晃动,可有干地以及开放或封闭的边界。 · 示例: `tank_spill_bund`
+- `thacker_bowl` `any × scalar × scalar × scalar × scalar × scalar → table` GPU: 无 — 抛物面碗中摆动水面的 Thacker 精确解:水岸线会移动,用于检验计算。
+
+#### drive / smoke_transport (3)
+- `gaussian_puff` `any × scalar × any × scalar → any` GPU: 无 — 二维或三维网格上的高斯烟团:一次释放量扩散后的精确分布,可作初始状态或真值。
+- `scalar_transport_2d` `image2d × any × scalar × scalar × scalar → table` GPU: 无 — 二维网格上由给定流动携带并因扩散而散开的烟、气体或雾,可设源和开放或封闭的边界。 · 示例: `gas_leak_ventilation`
+- `scalar_transport_3d` `voxel × any × scalar × scalar × scalar → table` GPU: 无 — 三维网格上由给定流动携带并因扩散而散开的烟、气体或雾,可设源和开放或封闭的边界。
 
 #### drive / swarmflow (12)
 - `obstacle_fit_doublet` `table → table` GPU: 无 — 将圆柱绕流的势流 u − i v = U (1 − R²/(z − z_c)²) 拟合到速度场(实现 2，2 维非线性最小二乘)。 · 示例: `poc_swarm_obstacle_from_flow`
@@ -4925,12 +5015,22 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `frame_lookup` `table → table` GPU: 无 — 沿着树求出从坐标系 `seen_from` 看到的坐标系 `of` 的位姿,并给出总误差和影响最大的位姿。 · 示例: `robot_frames_error`
 - `frame_tree` `table → table` GPU: 无 — 把一组位姿合成一棵可按名称追踪的坐标系树。 · 示例: `robot_frames_error`
 
-### annotate (51 ops / 8 categories)
+### annotate (59 ops / 9 categories)
 
 #### annotate / compose (3)
 - `compare_frame` `image2d × image2d → image2d` GPU: 有(许可列表) — 把两张图并排,在交界处放**分隔线**与**标签**。 · 示例: `annotate_gallery`
 - `panel_grid` `image2d → image2d` GPU: 仅在链中(许可列表) — 把面板排成网格,并在每个框下铺一条标签带(montage / 印相表)。 · 示例: `annotate_gallery`, `annotate_paper_tour`
 - `zoom_inset` `image2d → image2d` GPU: 有(许可列表) — 放大嵌入图 —— 在原图上加**框**与**引出线**。 · 示例: `annotate_gallery`, `poc_diabolo_model_and_vision`, `poc_food_cutting_measure`
+
+#### annotate / formula (8)
+- `annotate_formula` `image2d × text → image2d` GPU: 无 — 在图像上放置公式。参数顺序与 :func:`annotate.annotate_table` 相同(文字换成 LaTeX)。 · 示例: `measured_formula_report`
+- `annotate_formula_layout` `text → table` GPU: 无 — 只返回 :func:`annotate_formula` 绘制的位置,不绘制。 · 示例: `measured_formula_report`
+- `formula_image` `text → rgba` GPU: 无 — 把公式(LaTeX 字符串)变成背景透明的图像(rgba)。不需要安装 TeX 或字体。
+- `formula_mathml` `text → text` GPU: 无 — 把公式变成可放入 HTML 的 ``<math>`` 元素(MathML)字符串。``display=False`` 是放在句子中的形式。
+- `formula_svg` `text → text` GPU: 无 — 把公式变成 SVG 字符串。所有字都是轮廓(path),查看方不需要字体,放大也平滑。
+- `formula_values` `text × table → table` GPU: 无 — 把测得的数值代入公式,分成三步:公式、代入数值的式子、答案。 · 示例: `measured_formula_report`
+- `op_formula` `text → table` GPU: 无 — 以 LaTeX 返回 op 说明中的公式(附各符号对应哪个参数的表和所需的宏包)。
+- `result_latex` `table → table` GPU: 无 — 把其他 op 的结果变成 LaTeX 字符串:拟合的直线、圆、平面、多项式写成公式,矩阵和位姿写成矩阵,特征量写成表(tabular)。 · 示例: `measured_formula_report`
 
 #### annotate / furniture (3)
 - `color_bar` `image2d × lut → image2d` GPU: 有(许可列表) — LUT 的图例(色条),带最小值、最大值、单位标注。 · 示例: `annotate_gallery`, `poc_cad_scan_deviation`, `poc_ct_void_morphology`, `poc_dem_terrain`, `poc_interferometry_step`, `poc_lidar_terrain_change`, `poc_lightfield_depth`, `poc_multibeam_bathymetry`, `poc_pv_thermal_survey`, `poc_sem_tem_same_particle`, `poc_simcal_thin_film`, `poc_stockpile_volume`, `poc_thermography_ndt`
@@ -4950,7 +5050,7 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `annotate_colorbar` `image2d × image2d → image2d` GPU: 有(许可列表) — 返回图像(image2d):用 LUT 给标量场上色并叠加,附上色条。 · 示例: `paper_figure`, `poc_thin_film_reflectometry`
 - `annotate_dimension` `image2d → image2d` GPU: 有(许可列表) — 返回图像(image2d):尺寸线(两端箭头 + 尺寸界线 + 数值与单位)。 · 示例: `paper_figure`
 - `annotate_dimension_layout` `无输入 → table` GPU: 无 — 返回表(dict):以闭式确定尺寸线的几何(尺寸线、界线、文字位置)。 · 示例: `paper_figure`
-- `annotate_figure_grid` `images → image2d` GPU: 有(许可列表) — 返回图像(image2d):把图像 + 标题排成一张图(边距一致,带面板字母)。 · 示例: `paper_figure`, `poc_compendial_particle_microscopy`, `poc_flybrain_pointcloud`, `poc_itof_multifreq`, `poc_pixel_shift`
+- `annotate_figure_grid` `images → image2d` GPU: 有(许可列表) — 返回图像(image2d):把图像 + 标题排成一张图(边距一致,带面板字母)。 · 示例: `paper_figure`, `poc_compendial_particle_microscopy`, `poc_dic_stress`, `poc_flybrain_pointcloud`, `poc_itof_multifreq`, `poc_pixel_shift`
 - `annotate_figure_grid_layout` `无输入 → table` GPU: 无 — 返回表(dict):以闭式给出多面板图的排版(单元格、面板、标题带的矩形)。 · 示例: `paper_figure`
 - `annotate_inset` `image2d → image2d` GPU: 无 — 返回图像(image2d):在角落嵌入原框的放大图,并用线连接对应的角。 · 示例: `paper_figure`, `poc_real_defect_floor`
 - `annotate_inset_layout` `无输入 → table` GPU: 无 — 返回表(dict):以闭式确定放大嵌入图的位置与倍率。 · 示例: `paper_figure`
@@ -4991,8 +5091,8 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `rounded_rect` `image2d → image2d` GPU: 有(许可列表) — 圆角矩形(``fill=True`` 时填充)。用作衬底或外框。 · 示例: `annotate_gallery`, `poc_machine_condition_fusion`
 
 #### annotate / text (2)
-- `measure_text` `text → table` GPU: 无 — 在**画之前**先测量文字。放不下就折行或缩小,再不行就抛异常。 · 示例: `annotate_gallery`, `annotate_paper_tour`, `poc_diabolo_model_and_vision`, `poc_interferometry_step`, `poc_nir_silicon_transmission`, `poc_polarization_specular`, `poc_shape_from_polarization`
-- `text_box` `image2d × text → image2d` GPU: 仅在链中(许可列表) — 带衬底(半透明板)的文字。**溢出不静默裁切,而是抛异常**。 · 示例: `anim3d_lens_aberrations`, `annotate_gallery`, `annotate_paper_tour`, `drawlist_deferred`, `poc_active_contours`, `poc_agv_fleet`, `poc_air_hockey_intercept`, `poc_ball_bounce`, `poc_beam_modal_video`, `poc_cad_scan_deviation`, `poc_camera_calibration`, `poc_camera_shake_deblur`, `poc_chromatic_confocal`, `poc_code_matching_breakdown`, `poc_connectome_across_worms`, `poc_crack_width_timeseries`, `poc_ct_void_morphology`, `poc_dehazing`, `poc_dem_terrain`, `poc_dense_bubble_count`, `poc_diabolo_model_and_vision`, `poc_dic_strain`, `poc_driving_crossing`, `poc_driving_decisions`, `poc_driving_endless_map`, `poc_driving_lateral`, `poc_driving_longitudinal`, `poc_driving_pass`, `poc_driving_school`, `poc_driving_traffic`, `poc_driving_weather`, `poc_emva1288_sensor`, `poc_eye_to_brain`, `poc_flybrain_pointcloud`, `poc_focus_stacking`, `poc_food_cutting_measure`, `poc_granular_heap_repose`, `poc_graph_hierarchy_segmentation`, `poc_hyperspectral_foreign_matter`, `poc_illumination_cone_vs_na`, `poc_interferometry_step`, `poc_kendama`, `poc_leak_localization`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lidar_terrain_change`, `poc_livestock_body_volume`, `poc_machine_condition_fusion`, `poc_malecns_activity_wave`, `poc_material_optical_library`, `poc_measurement_system_analysis`, `poc_mesh_quality_repair`, `poc_moire_alignment`, `poc_motion_magnification`, `poc_multibeam_bathymetry`, `poc_nir_silicon_transmission`, `poc_noncoaxial_optics`, `poc_panorama_drift`, `poc_particle_tracking`, `poc_peg_failure_recovery`, `poc_peg_insertion_tactile`, `poc_phase_measuring_deflectometry`, `poc_photoelasticity`, `poc_pixel_shift`, `poc_polarization_specular`, `poc_powder_scoop_pour`, `poc_print_warpage_risk`, `poc_pxrd_phase_peel`, `poc_real_sem_metal_layer`, `poc_real_tless_6dof`, `poc_registration_basin`, `poc_river_surface_velocity`, `poc_rotation_invariance_audit`, `poc_rover_slip_risk_path`, `poc_segmentation_gauntlet`, `poc_sem_tem_same_particle`, `poc_simcal_pixel_shift`, `poc_simcal_telecentric`, `poc_simcal_thin_film`, `poc_spectrometer_illumination`, `poc_stockpile_volume`, `poc_strain_history`, `poc_structure_4d_deterioration`, `poc_superresolution_limits`, `poc_swarm_obstacle_from_flow`, `poc_table_tennis_bounce`, `poc_table_tennis_rally_loop`, `poc_table_tennis_spin`, `poc_tacscalib_sphere_lut`, `poc_telecentric_metrology`, `poc_tem_ctf_thon_rings`, `poc_template_tracking`, `poc_thin_film_reflectometry`, `poc_threshold_transfer_after_normalization`, `poc_timelapse_growth`, `poc_traffic_counting`, `poc_ttc_rss`, `poc_vial_particle_pod`, `poc_video_physics_consistency`, `poc_world_terrain`, `poc_wound_area_tracking`, `poc_xyt_event_surface`, `poc_zebra_stripes_fly_eye`
+- `measure_text` `text → table` GPU: 无 — 在**画之前**先测量文字。放不下就折行或缩小,再不行就抛异常。 · 示例: `annotate_gallery`, `annotate_paper_tour`, `poc_diabolo_model_and_vision`, `poc_dic_stress`, `poc_interferometry_step`, `poc_nir_silicon_transmission`, `poc_polarization_specular`, `poc_shape_from_polarization`
+- `text_box` `image2d × text → image2d` GPU: 仅在链中(许可列表) — 带衬底(半透明板)的文字。**溢出不静默裁切,而是抛异常**。 · 示例: `anim3d_lens_aberrations`, `annotate_gallery`, `annotate_paper_tour`, `drawlist_deferred`, `poc_active_contours`, `poc_agv_fleet`, `poc_air_hockey_intercept`, `poc_ball_bounce`, `poc_beam_modal_video`, `poc_cad_scan_deviation`, `poc_camera_calibration`, `poc_camera_shake_deblur`, `poc_chromatic_confocal`, `poc_code_matching_breakdown`, `poc_connectome_across_worms`, `poc_crack_width_timeseries`, `poc_ct_void_morphology`, `poc_dehazing`, `poc_dem_terrain`, `poc_dense_bubble_count`, `poc_diabolo_model_and_vision`, `poc_dic_strain`, `poc_dic_stress`, `poc_driving_crossing`, `poc_driving_decisions`, `poc_driving_endless_map`, `poc_driving_lateral`, `poc_driving_longitudinal`, `poc_driving_pass`, `poc_driving_school`, `poc_driving_traffic`, `poc_driving_weather`, `poc_emva1288_sensor`, `poc_eye_to_brain`, `poc_flybrain_pointcloud`, `poc_focus_stacking`, `poc_food_cutting_measure`, `poc_granular_heap_repose`, `poc_graph_hierarchy_segmentation`, `poc_hyperspectral_foreign_matter`, `poc_illumination_cone_vs_na`, `poc_interferometry_step`, `poc_kendama`, `poc_leak_localization`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lidar_terrain_change`, `poc_livestock_body_volume`, `poc_machine_condition_fusion`, `poc_malecns_activity_wave`, `poc_material_optical_library`, `poc_measurement_system_analysis`, `poc_mesh_quality_repair`, `poc_moire_alignment`, `poc_motion_magnification`, `poc_multibeam_bathymetry`, `poc_nir_silicon_transmission`, `poc_noncoaxial_optics`, `poc_panorama_drift`, `poc_particle_tracking`, `poc_peg_failure_recovery`, `poc_peg_insertion_tactile`, `poc_phase_measuring_deflectometry`, `poc_photoelasticity`, `poc_pixel_shift`, `poc_polarization_specular`, `poc_powder_scoop_pour`, `poc_print_warpage_risk`, `poc_pxrd_phase_peel`, `poc_real_sem_metal_layer`, `poc_real_tless_6dof`, `poc_registration_basin`, `poc_river_surface_velocity`, `poc_rotation_invariance_audit`, `poc_rover_slip_risk_path`, `poc_segmentation_gauntlet`, `poc_sem_tem_same_particle`, `poc_simcal_pixel_shift`, `poc_simcal_telecentric`, `poc_simcal_thin_film`, `poc_spectrometer_illumination`, `poc_stockpile_volume`, `poc_strain_history`, `poc_structure_4d_deterioration`, `poc_superresolution_limits`, `poc_swarm_obstacle_from_flow`, `poc_table_tennis_bounce`, `poc_table_tennis_rally_loop`, `poc_table_tennis_spin`, `poc_tacscalib_sphere_lut`, `poc_telecentric_metrology`, `poc_tem_ctf_thon_rings`, `poc_template_tracking`, `poc_thin_film_reflectometry`, `poc_threshold_transfer_after_normalization`, `poc_timelapse_growth`, `poc_traffic_counting`, `poc_ttc_rss`, `poc_vial_particle_pod`, `poc_video_physics_consistency`, `poc_world_terrain`, `poc_wound_area_tracking`, `poc_xyt_event_surface`, `poc_zebra_stripes_fly_eye`
 
 ### gfx2d (44 ops / 9 categories)
 
@@ -5000,7 +5100,7 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `viewport` `rgb → rgb` GPU: 无 — 裁出 ``(x, y, width, height)`` 的矩形并按 ``scale`` 重采样。 · 示例: `gfx2d_scene`, `omni360_roundtrip`
 
 #### gfx2d / colorspace (2)
-- `linear_to_srgb` `rgb → rgb` GPU: 有(许可列表) — 把线性光转回 sRGB 编码。:func:`srgb_to_linear` 的精确逆。 · 示例: `gfx2d_scene`, `poc_leaf_disease_area`, `poc_pigment_unmixing`, `poc_white_balance`
+- `linear_to_srgb` `rgb → rgb` GPU: 有(许可列表) — 把线性光转回 sRGB 编码。:func:`srgb_to_linear` 的精确逆。 · 示例: `color_inspection_under_changing_light`, `gfx2d_scene`, `poc_leaf_disease_area`, `poc_pigment_unmixing`, `poc_white_balance`
 - `srgb_to_linear` `rgb → rgb` GPU: 有(许可列表) — 把 sRGB 编码的值转为线性光(IEC 61966-2-1)。 · 示例: `gfx2d_scene`, `poc_leaf_disease_area`, `poc_mixed_case_depalletizing`
 
 #### gfx2d / composite (6)
@@ -5416,13 +5516,13 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 ### imgmetrics (42 ops / 8 categories)
 
 #### imgmetrics / colordiff (3)
-- `delta_e_2000` `lab × lab → image2d` GPU: 无 — CIEDE2000 色差(CIE 142-2001)。 · 示例: `image_quality_metrics`
+- `delta_e_2000` `lab × lab → image2d` GPU: 无 — CIEDE2000 色差(CIE 142-2001)。 · 示例: `color_inspection_under_changing_light`, `image_quality_metrics`
 - `delta_e_76` `lab × lab → image2d` GPU: 无 — CIE76 色差 —— Lab 空间中的欧几里得距离。 · 示例: `image_quality_metrics`
 - `delta_e_map` `rgbimage × rgbimage → image2d` GPU: 无 — 两张 **sRGB 图像**逐像素的色差图。 · 示例: `color_transport`, `image_quality_metrics`, `poc_colormap_readability`, `poc_pigment_unmixing`, `poc_white_balance`
 
 #### imgmetrics / colorspace (4)
 - `lab_to_rgb` `lab → rgbimage` GPU: 有(许可列表) — CIE L\*a\*b\* → sRGB ``[0, 1]``。**超出色域的颜色会被截断**,因此与 ``rgb_to_lab`` 的往返只在色域内一致(有测试固定)。 · 示例: `image_quality_metrics`
-- `rgb_to_lab` `rgbimage → lab` GPU: 无 — sRGB → CIE L\*a\*b\*(D65)。测 ΔE 之前的一步。 · 示例: `image_quality_metrics`, `poc_colormap_readability`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_solder_fillet_aoi`
+- `rgb_to_lab` `rgbimage → lab` GPU: 无 — sRGB → CIE L\*a\*b\*(D65)。测 ΔE 之前的一步。 · 示例: `color_inspection_under_changing_light`, `image_quality_metrics`, `poc_colormap_readability`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_solder_fillet_aoi`
 - `rgb_to_xyz` `rgbimage → rgb` GPU: 无 — sRGB(``(..., 3)``)→ CIE XYZ。先去掉传递函数,再乘矩阵。 · 示例: `image_quality_metrics`
 - `xyz_to_lab` `rgb → lab` GPU: 有(许可列表) — CIE XYZ → CIE 1976 L\*a\*b\*。默认白点为 D65 2°。 · 示例: `image_quality_metrics`
 
@@ -5526,7 +5626,7 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `lowpass` `signal → signal` GPU: 无 — 巴特沃斯低通(scipy，零相位,二阶节(second-order sections))。*cutoff* 必须在 ``(0, rate/2)`` 之内；超出奈奎斯特的截止频率会抛出异常，而不是让信号直接通过。对零相位 filtfilt 而言过短的信号同样抛出异常(消息中写明确切的最小长度)，而不是悄悄返回未滤波的信号。 · 示例: `degenerate_inputs`, `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
 - `peak_subbin` `signal × indices → signal` GPU: 无 — 样本**之间**的峰位置——过 3 点拟合曲线的顶点。 · 示例: `poc_multibeam_bathymetry`, `poc_print_registration`, `poc_web_roll_periodicity`
 - `point_spectrum` `positions → table` GPU: 无 — **事件位置**的周期图——缺陷、冲击、计数、到达。 · 示例: `poc_web_roll_periodicity`, `type_connectivity_tour`
-- `quantize` `signal → signal` GPU: 无 — 给出误差模型的标量量化器(可选抖动)。 · 示例: `arm_writes_text`, `poc_cold_chain_excursion`, `poc_solar_el_inspection`
+- `quantize` `signal → signal` GPU: 无 — 给出误差模型的标量量化器(可选抖动)。 · 示例: `arm_carries_bar`, `arm_picks_box`, `arm_writes_text`, `poc_cold_chain_excursion`, `poc_solar_el_inspection`
 - `resample` `signal → signal` GPU: 有(许可列表) — 把信号重采样到 *new_rate*(傅里叶法)。 · 示例: `poc_driving_school`
 - `rms` `signal → measurement` GPU: 无 — RMS 电平。对整个信号为标量；给定 *frame* 时为逐帧数组(随时间变化的振动/能量包络)。 · 示例: `lens_design_demo`, `lightfield_depth`, `poc_battery_electrode_breathing`, `poc_bilateral_asymmetry`, `poc_bump_coplanarity`, `poc_cad_scan_deviation`, `poc_calipers_under_illusion`, `poc_camera_calibration`, `poc_cd_spin_joint`, `poc_dimensional_inspection`, `poc_exoplanet_transit`, `poc_fabric_defect`, `poc_focus_stacking`, `poc_fourier_ptychography`, `poc_lens_solves_afocal`, `poc_panorama_drift`, `poc_print_registration`, `poc_river_surface_velocity`, `poc_screw_thread_metrology`, `poc_shape_from_polarization`, `poc_solar_limb_darkening`, `poc_strain_history`, `poc_surface_roughness`, `poc_symmetry_restoration`, `poc_table_tennis_bounce`, `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_thermal_radiometry`, `poc_weld_bead_profile`, `profile_shape_inspection`
 - `signal_features` `signal → table` GPU: 无 — 用于异常检测的紧凑声学/振动特征向量：``rms``、``peak``、``crest_factor``、``zcr``、``spectral_centroid``(Hz)、``peak_freq``(Hz)、``bandwidth``(Hz)。全部有限——含 NaN / Inf 的样本会抛出 ``ValueError``，而不是产生 NaN 特征(自 2026-10-12 起空信号亦然；此前返回零)。 · 示例: `gallery_oned_audio_funct`
@@ -5534,7 +5634,7 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `spectrum` `signal → pairs` GPU: 有(许可列表) — 原始单边幅度谱 -> ``(freqs, magnitude)``(``np.fft.rfft``)。 · 示例: `acoustic_condition_monitoring`, `anim3d_lens_aberrations`, `poc_bearing_diagnosis`, `poc_gear_tooth_metrology`, `poc_machine_condition_fusion`, `poc_pipe_wall_loss`, `poc_recycling_sorting`, `poc_thin_film_reflectometry`, `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `zero_crossing_rate` `signal → measurement` GPU: 无 — 相邻样本中符号改变的比例——廉价的音高/噪声程度线索。 · 示例: `gallery_oned_audio_funct`, `gallery_spectrum_signal_bridge`
 
-### colortransport (11 ops / 4 categories)
+### colortransport (13 ops / 5 categories)
 
 #### colortransport / blend (1)
 - `poisson_blend` `image2d × image2d × mask → image2d` GPU: 无 — 搬运梯度场的无缝合成(Pérez, Gangnet & Blake, SIGGRAPH 2003)。 · 示例: `color_transport`
@@ -5554,6 +5654,10 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `sinkhorn_divergence` `signal × signal × matrix → scalar` GPU: 无 — **去偏**的 Sinkhorn 距离(Genevay, Peyré & Cuturi, AISTATS 2018)。 · 示例: `color_transport`
 - `transport_plan_1d` `signal × signal → transport_plan` GPU: 无 — 一维精确输运计划(西北角法则)。返回 ``(n, m)`` 质量矩阵。 · 示例: `color_transport`
 - `wasserstein_1d` `signal × signal → scalar` GPU: 无 — 一维 p-Wasserstein 距离。**精确解**。 · 示例: `color_transport`, `poc_physarum_transport`
+
+#### colortransport / white_balance (2)
+- `illuminant_estimate` `rgbimage → table` GPU: 无 — 从灰卡或场景估计图像中光源的颜色,并说明是否足以用于合格判定。 · 示例: `color_inspection_under_changing_light`, `poc_white_balance`
+- `white_balance` `rgbimage × table → rgbimage` GPU: 无 — 在线性光中去除图像里光源的颜色。 · 示例: `color_inspection_under_changing_light`, `poc_white_balance`
 
 ### imgforensics (16 ops / 7 categories)
 
@@ -5793,7 +5897,7 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `line_select` `matrix → table` GPU: 无 — 按长度、方向或位置选择线段，例如 "length > 40 and angle_deg in [80, 100]"。 · 示例: `select_contours_and_lines`
 - `select_rows` `table → table` GPU: 无 — 返回表中哪些行满足条件，以及其余的行为什么不满足。 · 示例: `mt_good_bad`, `select_contours_and_lines`
 
-### piv (29 ops / 7 categories)
+### piv (32 ops / 7 categories)
 
 #### piv / assess (4)
 - `piv_error_stats` `flow2d × flow2d → table` GPU: 无 — 与真值之差的分解。**将偏差与离散分开**返回。 · 示例: `piv_field_analysis_tour`, `piv_flow_from_particles`, `poc_river_surface_velocity`, `poc_strain_history`
@@ -5817,14 +5921,17 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `piv_velocity_gradient` `flow2d → table` GPU: 无 — 一并返回速度梯度张量的各分量及由其导出的量。 · 示例: `piv_field_analysis_tour`
 - `piv_vorticity` `flow2d → image2d` GPU: 无 — 涡量 ``d(dx)/dy - d(dy)/dx``。**逆时针为正**(在图像坐标中的定义)。 · 示例: `piv_flow_from_particles`, `poc_tactile_dipole_torque`, `poc_what_a_picture_cannot_check`
 
-#### piv / solid (3)
+#### piv / solid (6)
 - `correlation_quality` `image2d × image2d × flow2d → image2d` GPU: 无 — 逐点返回给定位移场**吻合程度**的 ZNCC 图。 · 示例: `piv_field_analysis_tour`
+- `dic_displacement` `image2d × image2d → table` GPU: 无 — 先对齐刚体运动，再以全分辨率迭代细化局部位移，用于计算应变。 · 示例: `poc_dic_stress`
 - `speckle_quality` `image2d → table` GPU: 无 — 用 4 个数字返回所拍摄的散斑是否适合 DIC。 · 示例: `piv_field_analysis_tour`
-- `strain_from_displacement` `image2d × image2d → image2d` GPU: 有(许可列表) — 由位移场求应变场。返回 ``(exx, eyy, exy)``。 · 示例: `poc_dic_strain`
+- `strain_from_displacement` `image2d × image2d → image2d` GPU: 有(许可列表) — 由位移场求应变场。返回 ``(exx, eyy, exy)``。 · 示例: `poc_dic_strain`, `poc_dic_stress`
+- `stress_from_strain` `image2d × image2d × image2d → table` GPU: 无 — 将应变换算为各向同性弹性应力变化（Pa），并标记超过屈服应力的位置。 · 示例: `poc_dic_stress`
+- `stress_uncertainty` `images × images × images → table` GPU: 无 — 用无载荷照片对估计各应力分量的误差半宽（MPa）。 · 示例: `poc_dic_stress`
 
 #### piv / synth (3)
 - `piv_synth_pair` `无输入 → image2d` GPU: 无 — 生成具有已知位移场的图像对。返回 ``(image_a, image_b, truth)``。 · 示例: `piv_field_analysis_tour`, `piv_flow_from_particles`, `poc_strain_history`
-- `piv_synth_particles` `无输入 → image2d` GPU: 无 — 生成 1 张撒布了示踪粒子的图像。返回 ``(image, positions)``。 · 示例: `piv_field_analysis_tour`
+- `piv_synth_particles` `无输入 → image2d` GPU: 无 — 生成 1 张撒布了示踪粒子的图像。返回 ``(image, positions)``。 · 示例: `air_density_and_vessels`, `piv_field_analysis_tour`
 - `piv_synth_sequence` `无输入 → images` GPU: 无 — 同一批粒子被反复移动而得到的图像序列。返回 ``(frames, truth)``。 · 示例: `piv_field_analysis_tour`
 
 #### piv / validate (2)
@@ -5849,9 +5956,9 @@ _共 3971 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `blob_region` `labels2d → mask` GPU: 无 — 将 1 个物体提取为二值区域(bool)。``index`` **从 1 开始**。 · 示例: `poc_gear_tooth_metrology`, `poc_particle_sizing`
 
 #### blob / measure (3)
-- `blob_features` `labels2d → table` GPU: 无 — 将每个物体的形状特征量以**每个键 1 个数组**的形式返回。 · 示例: `click_select_region`, `group_parts`, `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
+- `blob_features` `labels2d → table` GPU: 无 — 将每个物体的形状特征量以**每个键 1 个数组**的形式返回。 · 示例: `click_select_region`, `group_parts`, `measured_formula_report`, `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
 - `object_items` `无输入 → table` GPU: 无 — :func:`object_table` 所测量项目的词典：每一项的含义、单位、范围和给出数值的最小尺寸。
-- `object_table` `labels2d → table` GPU: 无 — 测量图像或体数据中的每个区域：每行一个区域，每列一个项目，从面积到纹理。 · 示例: `bridges_to_other_tools`, `mt_good_bad`, `object_table_select`
+- `object_table` `labels2d → table` GPU: 无 — 测量图像或体数据中的每个区域：每行一个区域，每列一个项目，从面积到纹理。 · 示例: `bridges_to_other_tools`, `learn_good_bad`, `mt_good_bad`, `object_table_select`
 
 #### blob / select (8)
 - `blob_select` `labels2d → labels2d` GPU: 无 — 只保留特征量落在 ``[vmin, vmax]`` 内的物体(**编号从 1 开始重新分配**)。 · 示例: `poc_particle_sizing`, `poc_pipe_wall_loss`, `poc_pv_thermal_survey`, `poc_solar_el_inspection`, `poc_weld_radiograph_porosity`

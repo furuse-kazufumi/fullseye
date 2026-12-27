@@ -14,6 +14,8 @@
 <p>Ground truth (closed form, <code style="color:#22d3bf">tests/test_optics.py</code>): <code style="color:#22d3bf">shift = 8 lambda N^2</code> is exactly one wave; the function is linear in *shift_um* and inverse in *wavelength_um* and in <code style="color:#22d3bf">N^2</code> (checked at two of each). At <code style="color:#22d3bf">N = 1.5</code>, <code style="color:#22d3bf">lambda = 0.55 um</code> (a cephalopod-scale <code style="color:#22d3bf">f/1.5</code> eye) a 250 um focus shift is 25.3 waves.</p>
 <p><b>Raises</b> <code style="color:#22d3bf">ValueError</code>: non-finite *shift_um*; non-positive or non-finite *wavelength_um* / *f_number*.</p>
 <p>Paraxial: <code style="color:#22d3bf">W20 = shift/(8 N^2)</code> is the small-angle expansion of the exact <code style="color:#22d3bf">shift * (1 - cos theta)</code> sag; at <code style="color:#22d3bf">f/1.5</code> (<code style="color:#22d3bf">sin theta = 1/3</code>) the exact edge value is about 2.9 % above the paraxial one — the number is a *defocus convention*, not a high-NA wavefront.</p>
+<p><code class="formula">W = \frac{\delta}{8 \lambda N^{2}}</code></p>
+<p>W = <code style="color:#22d3bf">return</code> · δ = <code style="color:#22d3bf">shift_um</code> [µm] · λ = <code style="color:#22d3bf">wavelength_um</code> [µm] · N = <code style="color:#22d3bf">f_number</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">ファミリ共通の入力契約(fail-closed)</h3>
 <p>optics の全 op は入力を検証してから計算する(黙って通さない):</p>
 <p style="margin:2px 0 2px 12px">• <b>単位は引数名に埋め込む</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。mm と µm の取り違えは crash ではなく「もっともらしく間違った答え」なので、名前で防ぐ。大きさから単位を推測する処理は一切しない。</p>
@@ -33,7 +35,7 @@
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:optics_imaging">optics_imaging</a> — <code style="color:#22d3bf">py -3.11 examples/optics_imaging.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_nir_silicon_transmission">poc_nir_silicon_transmission</a> — <code style="color:#22d3bf">py -3.11 examples/poc_nir_silicon_transmission.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">measurement</code> を入力に取れる)</h3>
-<p>—</p>
+<p><a style="color:#22d3bf" href="opoptics:grow_surface">grow_surface</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">wave</code>)</h3>
 <p><a style="color:#22d3bf" href="opoptics:airy_pattern">airy_pattern</a> · <a style="color:#22d3bf" href="opoptics:angular_spectrum_propagate">angular_spectrum_propagate</a> · <a style="color:#22d3bf" href="opoptics:fraunhofer_pattern">fraunhofer_pattern</a> · <a style="color:#22d3bf" href="opoptics:fourier_plane_filter">fourier_plane_filter</a> · <a style="color:#22d3bf" href="opoptics:four_f_filter">four_f_filter</a> · <a style="color:#22d3bf" href="opoptics:gaussian_beam">gaussian_beam</a> · <a style="color:#22d3bf" href="opoptics:pupil_psf">pupil_psf</a> · <a style="color:#22d3bf" href="opoptics:pupil_blur">pupil_blur</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

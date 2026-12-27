@@ -8,6 +8,12 @@
 <p>垂直入射時為 ((n1−n2)/(n1+n2))²(air→glass=0.04)。超過臨界角為 1.0(全反射)。用於透明體算繪/檢測。</p>
 <p><code style="color:#22d3bf">cos_i</code> 為入射角的餘弦(實數純量。陣列、None 則 ValueError)。正負號被捨棄(<code style="color:#22d3bf">|cos_i|</code>)。<code style="color:#22d3bf">eta1</code> 為入射側、<code style="color:#22d3bf">eta2</code> 為穿透側的折射率。以 float 回傳 s 偏振 <code style="color:#22d3bf">rs</code> 與 p 偏振 <code style="color:#22d3bf">rp</code> 的平均(<b>[0, 1]</b>)。在 Brewster 角處 <code style="color:#22d3bf">rp = 0</code>,但平均不為 0。<code style="color:#22d3bf">cos_i = 0</code>(掠入射)時為 1.0。穿透率為 <code style="color:#22d3bf">1 −</code> 反射率(無吸收)。</p>
 <p>用途: 經 <code style="color:#22d3bf">refract</code> 彎折的光線的權重,透明體的輝度預測。</p>
+<p><code class="formula">R = \frac{1}{2} \left( \left( \frac{n_{1} c_{i} - n_{2} c_{t}}{n_{1} c_{i} + n_{2} c_{t}} \right)^{2} + \left( \frac{n_{1} c_{t} - n_{2} c_{i}}{n_{1} c_{t} + n_{2} c_{i}} \right)^{2} \right)</code></p>
+<p>此公式僅在以下條件下成立: <code style="color:#22d3bf">eta1 * sqrt(1 - cos_i**2) &lt;= eta2</code></p>
+<p>R = <code style="color:#22d3bf">return</code> · n_1 = <code style="color:#22d3bf">eta1</code> · n_2 = <code style="color:#22d3bf">eta2</code> · c_i = <code style="color:#22d3bf">abs(cos_i)</code> · c_t = <code style="color:#22d3bf">sqrt(1 - (eta1 / eta2)**2 * (1 - cos_i**2))</code></p>
+<p><code class="formula">R = 1</code></p>
+<p>此公式僅在以下條件下成立: <code style="color:#22d3bf">eta1 * sqrt(1 - cos_i**2) &gt; eta2</code></p>
+<p>R = <code style="color:#22d3bf">return</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

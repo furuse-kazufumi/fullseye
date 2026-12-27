@@ -1,0 +1,62 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">soft_equilibrium — 3D <code style="color:#22d3bf">soft_body</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table × table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), gravity_mm_s2=None, gravity_ramp=(0.0, 1.0), steps=1, max_stress_jump=0.35, tol=1e-09) -&gt; &#x27;dict&#x27;</code> (to call the implementation directly, <code style="color:#22d3bf">import softbody; softbody.soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), gravity_mm_s2=None, gravity_ramp=(0.0, 1.0), steps=1, max_stress_jump=0.35, tol=1e-09) -&gt; &#x27;dict&#x27;</code>; from the registry, <code style="color:#22d3bf">ops3d.get(&quot;soft_equilibrium&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
+<p>Balance a soft body under supports, loads, weight and contact with rigid shapes, and return its shape, stress and forces.</p>
+<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
+<p>The equilibrium of a soft body that is held in places and loaded.</p>
+<p>Args:</p>
+<p>mesh: result of <code style="color:#22d3bf">soft_solid_mesh</code> or <code style="color:#22d3bf">soft_box_mesh</code> (<code style="color:#22d3bf">nodes</code> in mm, <code style="color:#22d3bf">tets</code>).</p>
+<p>material: result of <code style="color:#22d3bf">soft_material</code>.</p>
+<p>supports: a list of <code style="color:#22d3bf">{&quot;where&quot;: place, &quot;move_mm&quot;: (x, y, z)}</code>.  <code style="color:#22d3bf">place</code> is a box <code style="color:#22d3bf">{&quot;low_mm&quot;: (x, y, z), &quot;high_mm&quot;: (x, y, z)}</code> in the</p>
+<p>undeformed body (<code style="color:#22d3bf">None</code> = no limit there; one of the two may be left out), or a function of the positions that returns true for the nodes that are held; a number moves</p>
+<p>them that far, <code style="color:#22d3bf">None</code> leaves the direction free (no friction).  <code style="color:#22d3bf">move_mm</code> may be a function <code style="color:#22d3bf">positions -&gt; (n, 3)</code> with NaN for free.</p>
+<p>loads: a list of <code style="color:#22d3bf">{&quot;where&quot;: place, &quot;force_n&quot;: (x, y, z)}</code>: a total force spread evenly over the outside triangles whose centre is</p>
+<p>selected; or <code style="color:#22d3bf">&quot;traction_mpa&quot;</code>: a triple or a function <code style="color:#22d3bf">(positions, normals) -&gt; (n, 3)</code>.  Both keep their direction and</p>
+<p>refer to the undeformed area.</p>
+<p>gravity_mm_s2: acceleration <code style="color:#22d3bf">(x, y, z)</code> in mm/s2, for example <code style="color:#22d3bf">(0, 0, -9806.65)</code>; needs <code style="color:#22d3bf">density_kg_m3</code>.</p>
+<p>contacts: rigid shapes that the body cannot enter: <code style="color:#22d3bf">{&quot;shape&quot;: &quot;plane&quot;, &quot;point_mm&quot;, &quot;normal&quot;, &quot;friction&quot;}</code> (the body is on the side the</p>
+<p>normal points to), <code style="color:#22d3bf">{&quot;shape&quot;: &quot;sphere&quot;, &quot;point_mm&quot;, &quot;radius_mm&quot;, &quot;friction&quot;}</code> or <code style="color:#22d3bf">{&quot;shape&quot;: &quot;cylinder&quot;, &quot;point_mm&quot;, &quot;axis&quot;, &quot;radius_mm&quot;, &quot;friction&quot;}</code>; <code style="color:#22d3bf">&quot;move&quot;: [{&quot;by_mm&quot;: (x, y, z), &quot;ramp&quot;: (start, end)}, ...]</code> moves the shape.  With friction the order of the</p>
+<p>loads matters: give loads, supports and movements a <code style="color:#22d3bf">&quot;ramp&quot;</code> <code style="color:#22d3bf">(start, end)</code> between 0 and 1 (default the whole way).</p>
+<p>gravity_ramp: the same for gravity, for example <code style="color:#22d3bf">(0.5, 1)</code> to squeeze first and let go of the table later.</p>
+<p>steps: number of load steps to start with; more are taken when Newton&#x27;s method needs them.</p>
+<p>max_stress_jump: refuse the answer when the stress differs between neighbouring elements by more than this fraction (the mesh is too coarse).</p>
+<p>tol: relative force imbalance at which Newton&#x27;s method stops.</p>
+<p>Returns:</p>
+<p><code style="color:#22d3bf">nodes_mm (N,3)</code> deformed corner nodes, <code style="color:#22d3bf">surface</code> <code style="color:#22d3bf">(nodes, triangles)</code> deformed, <code style="color:#22d3bf">displacement_mm</code>, <code style="color:#22d3bf">stress_mpa (N,3,3)</code></p>
+<p>(Cauchy, averaged at the nodes), <code style="color:#22d3bf">von_mises_mpa</code>, <code style="color:#22d3bf">pressure_mpa</code> (mean of the three normal stresses with a minus sign),</p>
+<p><code style="color:#22d3bf">reactions_n (n_supports,3)</code> = force of every support on the body, and the numbers to trust it by:</p>
+<p><code style="color:#22d3bf">force_imbalance_n</code> (supports + loads + weight, should be 0), <code style="color:#22d3bf">torque_imbalance_nmm</code>, <code style="color:#22d3bf">stress_jump</code> (fraction),</p>
+<p><code style="color:#22d3bf">contacts</code> (one table each: <code style="color:#22d3bf">force_n</code> on the body, <code style="color:#22d3bf">normal_n</code>, <code style="color:#22d3bf">along_n</code>, <code style="color:#22d3bf">area_mm2</code> with <code style="color:#22d3bf">area_uncertainty_mm2</code>,</p>
+<p><code style="color:#22d3bf">max_pressure_mpa</code>, <code style="color:#22d3bf">pressure_mpa</code> / <code style="color:#22d3bf">traction_mpa</code> / <code style="color:#22d3bf">sticks</code> at <code style="color:#22d3bf">nodes</code>, <code style="color:#22d3bf">stick_share</code>, <code style="color:#22d3bf">penetration_mm</code> = deepest overlap</p>
+<p>anywhere, <code style="color:#22d3bf">cone_excess</code> = largest friction beyond friction x pressure, as a fraction of the largest pressure),</p>
+<p><code style="color:#22d3bf">history</code> (after each load step: time, deformed nodes, and force and area of every contact), <code style="color:#22d3bf">volume_ratio</code> (min, mean, max), <code style="color:#22d3bf">energy_nmm</code>, <code style="color:#22d3bf">newton_iterations</code>, <code style="color:#22d3bf">load_steps</code>, <code style="color:#22d3bf">stable</code>, <code style="color:#22d3bf">material</code>.</p>
+<p>Measured: 3 s for 650 nodes and 18 s for 1,900 nodes (10 % compression in one step, no contact).</p>
+<p>How good the contact is (rubber half ball of 10 mm radius on a plate, against the closed formulas; <code style="color:#22d3bf">a</code> = contact radius): with edges of a/5 the largest pressure is right within 1 % and the pressure curve within 5 %; with a/3 within 8 % and 14 %.  With friction (edges a/4) the radius of the part that sticks is right within 1 to 10 %, the friction curve within 9 to 17 %, and the sideways movement is 22 to 28 % larger than the formula (Cattaneo-Mindlin).  That formula is for an endless body; the difference shrinks with the size of the contact (sideways stiffness 0.78, 0.86 and 0.91 of the formula at a/R = 0.10, 0.05 and 0.025 with edges of a/5).  The finite size is the cause: a second, independent calculation of a half ball gives 0.769, 0.851, 0.910, 0.971 and 0.995 at a/R = 0.1, 0.05, 0.025, 0.00625 and 0.001.</p>
+<p>A body much longer than thick (more than about 50 times) is slow and needs many load steps here.  For strings, cables and thin rods a rod model is the right tool, not a solid mesh.</p>
+<p>Raises:</p>
+<p>ValueError: the body is not held, a load is missing data, no convergence, a folded element, an unstable equilibrium, a mesh that is</p>
+<p>too coarse, or strains above 5 % with the <code style="color:#22d3bf">linear</code> material.</p>
+<p>呼び出し例 / call example::</p>
+<p>import softbody, softmesh</p>
+<p>block = softmesh.soft_box_mesh((10, 10, 10), (2, 2, 2))</p>
+<p>rubber = softbody.soft_material(&quot;neo_hookean&quot;, young_mpa=1.0, poisson=0.5, source=&quot;example value&quot;)</p>
+<p>r = softbody.soft_equilibrium(block, rubber,</p>
+<p>supports=[{&quot;where&quot;: {&quot;high_mm&quot;: (None, None, 0)}, &quot;move_mm&quot;: (0, 0, 0)},      # the bottom is glued</p>
+<p>{&quot;where&quot;: {&quot;low_mm&quot;: (None, None, 10)}, &quot;move_mm&quot;: (0, 0, -1)}],    # the top is pressed by 1 mm</p>
+<p>max_stress_jump=1.0)</p>
+<p>assert r[&quot;reactions_n&quot;][0, 2] &gt; 10 and r[&quot;force_imbalance_n&quot;] &lt; 1e-6                                       # N</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
+<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:soft_ball_grip">soft_ball_grip</a> — <code style="color:#22d3bf">py -3.11 examples_3d/soft_ball_grip.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">table</code> as input)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a> · <a style="color:#22d3bf" href="op3d:cad_compare_photo">cad_compare_photo</a> · <a style="color:#22d3bf" href="op3d:mesh_select_lod">mesh_select_lod</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">soft_body</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:soft_solid_mesh">soft_solid_mesh</a> · <a style="color:#22d3bf" href="op3d:soft_box_mesh">soft_box_mesh</a> · <a style="color:#22d3bf" href="op3d:soft_material">soft_material</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_properties">cable_properties</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cable_stiffness_from_shape">cable_stiffness_from_shape</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: softbody.py — 3D operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -7,6 +7,14 @@
 <p>Gibt das Spitzen-Signal-Rausch-Verhältnis (PSNR, in dB) zweier Bilder zurück.</p>
 <p>Für 2 exakt gleiche Bilder wird <b><code style="color:#22d3bf">inf</code></b> zurückgegeben (es wird kein kleiner Wert addiert, um die Division durch 0 stillschweigend zu umgehen -- das würde &quot;eine sehr gute Übereinstimmung&quot; in eine endliche Zahl verwandeln und beim Mitteln lügen).</p>
 <p>Zur Wahl von <code style="color:#22d3bf">data_range</code> siehe <code style="color:#22d3bf">data_range_of</code>.</p>
+<p><code class="formula">P = 10 \log_{10} \frac{R^{2}}{E}</code></p>
+<p>Diese Formel gilt nur, wenn <code style="color:#22d3bf">mse(a, b) &gt; 0</code></p>
+<p>P = <code style="color:#22d3bf">return</code> [dB] · R = <code style="color:#22d3bf">data_range or type_range(a)</code> · E = <code style="color:#22d3bf">mse(a, b)</code></p>
+<p><code class="formula">P = \infty</code></p>
+<p>Diese Formel gilt nur, wenn <code style="color:#22d3bf">mse(a, b) == 0</code></p>
+<p>P = <code style="color:#22d3bf">return</code> [dB]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">type_range</code>: Umfang des Zahlentyps: 255 für uint8, 65535 für uint16, 1 für bool und für Zahlen von 0 bis 1</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">mse</code>: Mittel der quadrierten Differenzen</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideimgmetrics:image_difference_metrics">Leitfaden zur Familie image_difference_metrics</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

@@ -29,6 +29,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 用途: ``fit_line_3d`` の軸からの偏心、``line_from_2points`` の線に対する点群のばらつき
 (1 点ずつ)。
 
+$$h = \frac{\sqrt{c_{x}^{2} + c_{y}^{2} + c_{z}^{2}}}{\sqrt{d_{x}^{2} + d_{y}^{2} + d_{z}^{2}}}$$
+
+h = `return` · c_x = `cross(p - line_pt, d)[0]` · c_y = `cross(p - line_pt, d)[1]` · c_z = `cross(p - line_pt, d)[2]` · d_x = `d[0]` · d_y = `d[1]` · d_z = `d[2]`
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

@@ -14,6 +14,15 @@
 <p>円形度 <code style="color:#22d3bf">min(1, 面積 /(π・max²))</code>。<code style="color:#22d3bf">max</code> は<b>重心から輪郭画素までの最大距離</b> で、円なら 1、細長い形や大きな出っ張り・穴があるほど小さい。連結成分が複数ある場合は最大面積のものだけを評価する。HALCON の <code style="color:#22d3bf">circularity</code>（Shape factor for the circularity (similarity to a circle) of a region.）<b>と同じ式</b>。</p>
 <p>★2026-09-26 まで等周比 <code style="color:#22d3bf">4π・面積/周囲長²</code> という<b>別の量</b>を返していた。名前は HALCON から借りているのに数が違うので、HALCON のレシピを移してきた人が同じしきい値で違う判定を得ていた(正方形で 0.826 対 0.670 と<b>順序まで変わる</b>)。<code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>。</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
+<p><code class="formula">C = \min \left( 1 , \frac{A}{\pi d^{2}} \right)</code></p>
+<p>v の中で一番大きいひと続きの塊についての値</p>
+<p>C = <code style="color:#22d3bf">return</code> · A = <code style="color:#22d3bf">area(v)</code> [px^2] · d = <code style="color:#22d3bf">farthest(v)</code> [px]</p>
+<p>教科書の形(この op の計算とは違う):</p>
+<p><code class="formula">C = \frac{4 \pi A}{P^{2}}</code></p>
+<p>P = <code style="color:#22d3bf">perimeter(v)</code> [px]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: 一番大きい塊の画素の数</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">farthest</code>: 重心から一番遠い縁の画素までの距離</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">perimeter</code>: その輪郭の長さ</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
@@ -26,6 +35,7 @@
 circularity 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:threshold%200.50%200.50%0Acircularity%200.50%200.50">▸ このパイプラインを読み込む</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:threshold%200.50%200.50%0Acircularity%200.50%200.50">読み込んで実行</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_features">gallery2d_features</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_features.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:measured_formula_report">measured_formula_report</a> — <code style="color:#22d3bf">py -3.11 examples/measured_formula_report.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_cell_counting">poc_cell_counting</a> — <code style="color:#22d3bf">py -3.11 examples/poc_cell_counting.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_particle_sizing">poc_particle_sizing</a> — <code style="color:#22d3bf">py -3.11 examples/poc_particle_sizing.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_rotation_invariance_audit">poc_rotation_invariance_audit</a> — <code style="color:#22d3bf">py -3.11 examples/poc_rotation_invariance_audit.py</code></p>

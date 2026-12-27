@@ -7,6 +7,14 @@
 <p>Kristallitgröße [Å] nach der Scherrer-Gleichung (<code style="color:#22d3bf">L = K λ / (β cos θ)</code>).</p>
 <p><code style="color:#22d3bf">fwhm</code> und <code style="color:#22d3bf">instrumental_fwhm</code> sind Halbwertsbreiten in 2θ [deg], <code style="color:#22d3bf">two_theta</code> [deg], <code style="color:#22d3bf">wavelength</code> [Å]. Die Probenverbreiterung β ist bei <code style="color:#22d3bf">combine=&quot;gauss&quot;</code> <code style="color:#22d3bf">sqrt(fwhm² − inst²)</code>, bei <code style="color:#22d3bf">&quot;lorentz&quot;</code> <code style="color:#22d3bf">fwhm − inst</code>. Werden Arrays übergeben, kommen Arrays zurück. Die Scherrer-Gleichung ist ein Richtwert für die <b>volumengewichtete Säulenlänge</b> und unterscheidet keine Verzerrungsverbreiterung (proportional zu tan θ) — bei Verdacht auf Verzerrung die Abhängigkeit von tan θ über mehrere Peaks betrachten, wie bei Williamson–Hall.</p>
 <p>Raises ValueError: <code style="color:#22d3bf">fwhm &lt;= instrumental_fwhm</code> (Peak schmaler als das Gerät = Größe nicht bestimmbar), nicht positive Werte, Tippfehler.</p>
+<p><code class="formula">L = \frac{K \lambda}{\sqrt{\beta^{2} - \beta_{0}^{2}} \cos \theta}</code></p>
+<p>Diese Formel gilt nur, wenn <code style="color:#22d3bf">combine == &#x27;gauss&#x27;</code></p>
+<p>L = <code style="color:#22d3bf">return</code> [Å] · K = <code style="color:#22d3bf">K</code> · λ = <code style="color:#22d3bf">wavelength</code> [Å] · β = <code style="color:#22d3bf">fwhm</code> [deg] · β_0 = <code style="color:#22d3bf">instrumental_fwhm</code> [deg] · θ = <code style="color:#22d3bf">two_theta / 2</code> [deg]</p>
+<p><code class="formula">L = \frac{K \lambda}{( \beta - \beta_{0} ) \cos \theta}</code></p>
+<p>Diese Formel gilt nur, wenn <code style="color:#22d3bf">combine == &#x27;lorentz&#x27;</code></p>
+<p>L = <code style="color:#22d3bf">return</code> [Å] · K = <code style="color:#22d3bf">K</code> · λ = <code style="color:#22d3bf">wavelength</code> [Å] · β = <code style="color:#22d3bf">fwhm</code> [deg] · β_0 = <code style="color:#22d3bf">instrumental_fwhm</code> [deg] · θ = <code style="color:#22d3bf">two_theta / 2</code> [deg]</p>
+<p>Lehrbuchform (dieser Op rechnet anders):</p>
+<p><code class="formula">L = \frac{K \lambda}{\beta \cos \theta}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

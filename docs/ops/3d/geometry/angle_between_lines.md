@@ -27,6 +27,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 用途: ``fit_line_3d`` / ``line_from_2points`` の方向同士の平行度・直角度チェック(0 に近いほど
 平行、90 に近いほど直交)。
 
+$$\varphi = \arccos \frac{\left| s \right|}{l_{1} l_{2}}$$
+
+φ = `return` [deg] · s = `dot(d1, d2)` · l_1 = `norm(d1)` · l_2 = `norm(d2)`
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

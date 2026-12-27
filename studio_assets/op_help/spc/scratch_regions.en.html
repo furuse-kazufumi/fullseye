@@ -1,0 +1,43 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">scratch_regions — SPC <code style="color:#22d3bf">line_defect</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.scratch_regions(image, false_per_image=0.1, *, polarity=&#x27;dark&#x27;, reference=None, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), background_px=8.0, n_directions=None, segments=4, kth=None)</code> (to call the implementation directly, <code style="color:#22d3bf">import scratches; scratches.scratch_regions(image, false_per_image=0.1, *, polarity=&#x27;dark&#x27;, reference=None, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), background_px=8.0, n_directions=None, segments=4, kth=None)</code>; from the registry, <code style="color:#22d3bf">opsspc.get(&quot;scratch_regions&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
+<p>Find thin dark or light lines (scratches, cracks, fibres) as regions, with the threshold set by the number of false regions accepted per image.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>image : 2-D array of gray levels (finite).</p>
+<p>false_per_image : the false regions accepted in an image like this one, &gt; 0.</p>
+<p>polarity : <code style="color:#22d3bf">&quot;dark&quot;</code>, <code style="color:#22d3bf">&quot;light&quot;</code> or <code style="color:#22d3bf">&quot;both&quot;</code>.</p>
+<p>reference : good images of the same size and setup (one, or a list or an array of several); the way this op</p>
+<p>is meant to be used. Their mean spectrum whitens the background of every image before the line sums, and</p>
+<p>the threshold is where the good images give <code style="color:#22d3bf">false_per_image</code> regions each. Without it the threshold is</p>
+<p>estimated from the opposite polarity of the image itself (with <code style="color:#22d3bf">&quot;both&quot;</code>, the polarity with fewer</p>
+<p>regions), which fails on backgrounds whose light and dark sides differ (glints); the result says so then.</p>
+<p>widths_px : the line widths looked for; each gives a smoothing scale <code style="color:#22d3bf">max(0.7, w / 2)</code>.</p>
+<p>lengths_px : the line lengths summed over (the shortest line found is about the shortest length).</p>
+<p>background_px : sigma of the Gaussian whose result is taken as the background (lighting, shading).</p>
+<p>n_directions : directions over 180 degrees; default <code style="color:#22d3bf">max(8, round(max(lengths_px) / 2))</code>.</p>
+<p>segments : each line is cut into this many sections; <code style="color:#22d3bf">kth</code> : the score is <code style="color:#22d3bf">segments</code> times the k-th</p>
+<p>smallest section sum (default <code style="color:#22d3bf">segments // 2</code>), so a line must be strong in most sections: a spot or a</p>
+<p>glint fills one or two, a scratch all of them. <code style="color:#22d3bf">kth=1</code> asks for all sections (a broken line is missed).</p>
+<p>Returns a dict:</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">labels</code>: int32 image, 0 = nothing, 1..n = the regions in <code style="color:#22d3bf">regions</code>;</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">regions</code>: list of dicts with <code style="color:#22d3bf">label</code>, <code style="color:#22d3bf">polarity</code>, <code style="color:#22d3bf">center_rc_px</code>, <code style="color:#22d3bf">length_px</code> (extent along the main axis), <code style="color:#22d3bf">angle_deg</code>, <code style="color:#22d3bf">depth_px</code> (contrast x width, gray levels x px, read across the line), <code style="color:#22d3bf">width_px</code> and <code style="color:#22d3bf">contrast</code> (NaN under 3.5 px), <code style="color:#22d3bf">area_px</code>, <code style="color:#22d3bf">score_z</code>, <code style="color:#22d3bf">expected_false</code> (false regions per image expected at this score or more), <code style="color:#22d3bf">confidence</code> (<code style="color:#22d3bf">exp(-expected_false)</code>), <code style="color:#22d3bf">strength_vs_background</code> (the score over that of the strongest background line expected in one image) and <code style="color:#22d3bf">note</code>;</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">score_z</code>: float32 image of the largest z (of the polarity asked; <code style="color:#22d3bf">&quot;both&quot;</code>: the larger of the two);</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">threshold_z</code>: the threshold chosen;</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">notes</code>: list of strings (streaks along one direction, a threshold that cannot be trusted, how many regions were left out because they are the edge between two gray levels and not a scratch);</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">checked</code>: what was looked at.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
+<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
+<p style="margin:2px 0 2px 12px">• The canonical algorithm (author, year) and its uses are named in the <b>family usage guide</b> above.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
+<p style="margin:2px 0 2px 12px">• (none yet)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">table</code> as input)</h3>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_learn">object_learn</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">line_defect</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:scratch_reference">scratch_reference</a> · <a style="color:#22d3bf" href="opspc:line_reference">line_reference</a> · <a style="color:#22d3bf" href="opspc:line_defects">line_defects</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: scratches.py — SPC operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

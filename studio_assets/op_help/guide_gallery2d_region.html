@@ -157,14 +157,14 @@ print(&quot;PASS&quot;)</pre>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">数式(必要な op のみ)</h3>
 <p>領域 $A \subseteq \mathbb{Z}^2$(前景画素の集合)、構造要素 $B$ とする。</p>
 <p>モルフォロジー(Minkowski 演算)。収縮・膨張・開・閉:</p>
-<p>$$A \ominus B = \{\,z : B_z \subseteq A\,\}, \qquad A \oplus B = \{\,z : B_z \cap A \neq \varnothing\,\}$$</p>
-<p>$$A \circ B = (A \ominus B) \oplus B, \qquad A \bullet B = (A \oplus B) \ominus B$$</p>
+<p><code class="formula">A \ominus B = \{\,z : B_z \subseteq A\,\}, \qquad A \oplus B = \{\,z : B_z \cap A \neq \varnothing\,\}</code></p>
+<p><code class="formula">A \circ B = (A \ominus B) \oplus B, \qquad A \bullet B = (A \oplus B) \ominus B</code></p>
 <p>境界(<code style="color:#22d3bf">boundary</code> / <code style="color:#22d3bf">region_boundary</code>)は領域から収縮を引いた薄い縁:</p>
-<p>$$\partial A = A \setminus (A \ominus B)$$</p>
+<p><code class="formula">\partial A = A \setminus (A \ominus B)</code></p>
 <p>距離変換。<code style="color:#22d3bf">distance_transform</code> は前景各点から<b>背景</b>までのユークリッド距離、<code style="color:#22d3bf">closest_point_transform</code> は各点から<b>最も近い前景</b>までの距離(= 補集合の距離変換):</p>
-<p>$$D_A(p) = \min_{q \notin A} \lVert p - q \rVert, \qquad D^{\ast}_A(p) = \min_{q \in A} \lVert p - q \rVert$$</p>
+<p><code class="formula">D_A(p) = \min_{q \notin A} \lVert p - q \rVert, \qquad D^{\ast}_A(p) = \min_{q \in A} \lVert p - q \rVert</code></p>
 <p>コンパクトネス(<code style="color:#22d3bf">r3_region_features</code> の <code style="color:#22d3bf">a≥0.5</code>)。周囲長 $P$、面積 $A$ に対し(理想的な円で 1、細長いほど大):</p>
-<p>$$C = \frac{P^2}{4\pi A}$$</p>
+<p><code class="formula">C = \frac{P^2}{4\pi A}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">サンプルデータ</h3>
 <p>この族のデバッグには <b>二値化しやすい形状画像</b>が便利です。詳細は <code style="color:#22d3bf">../../SAMPLES.md</code> を参照。<code style="color:#22d3bf">import sample_images; sample_images.load(&quot;blobs&quot;)</code>(合成ブロブ、穴埋め/成分選別に好適)や <code style="color:#22d3bf">sample_images.load(&quot;coins&quot;)</code>(skimage.data、BSD/public。しきい値→モルフォロジー整形の題材)を <code style="color:#22d3bf">fullseye.apply(img, &quot;otsu&quot;)</code> などで二値化してから領域 op を試せます。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考文献(正典)</h3>

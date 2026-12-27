@@ -8,6 +8,12 @@
 <p>Bei senkrechtem Einfall ((n1−n2)/(n1+n2))² (air→glass=0.04). Jenseits des Grenzwinkels 1.0 (Totalreflexion). Für Rendering/Prüfung transparenter Körper.</p>
 <p><code style="color:#22d3bf">cos_i</code> ist der Kosinus des Einfallswinkels (reeller Skalar; Arrays und None lösen ValueError aus). Das Vorzeichen wird verworfen (<code style="color:#22d3bf">|cos_i|</code>). <code style="color:#22d3bf">eta1</code> ist der Brechungsindex der Einfallsseite, <code style="color:#22d3bf">eta2</code> der der Transmissionsseite. Gibt den Mittelwert aus s-Polarisation <code style="color:#22d3bf">rs</code> und p-Polarisation <code style="color:#22d3bf">rp</code> als float zurück (<b>[0, 1]</b>). Beim Brewster-Winkel ist <code style="color:#22d3bf">rp = 0</code>, der Mittelwert wird aber nicht 0. <code style="color:#22d3bf">cos_i = 0</code> (streifender Einfall) ergibt 1.0. Der Transmissionsgrad ist <code style="color:#22d3bf">1 −</code> Reflexionsgrad (keine Absorption).</p>
 <p>Verwendung: Gewichte von mit <code style="color:#22d3bf">refract</code> gebrochenen Strahlen, Vorhersage der Leuchtdichte transparenter Körper.</p>
+<p><code class="formula">R = \frac{1}{2} \left( \left( \frac{n_{1} c_{i} - n_{2} c_{t}}{n_{1} c_{i} + n_{2} c_{t}} \right)^{2} + \left( \frac{n_{1} c_{t} - n_{2} c_{i}}{n_{1} c_{t} + n_{2} c_{i}} \right)^{2} \right)</code></p>
+<p>Diese Formel gilt nur, wenn <code style="color:#22d3bf">eta1 * sqrt(1 - cos_i**2) &lt;= eta2</code></p>
+<p>R = <code style="color:#22d3bf">return</code> · n_1 = <code style="color:#22d3bf">eta1</code> · n_2 = <code style="color:#22d3bf">eta2</code> · c_i = <code style="color:#22d3bf">abs(cos_i)</code> · c_t = <code style="color:#22d3bf">sqrt(1 - (eta1 / eta2)**2 * (1 - cos_i**2))</code></p>
+<p><code class="formula">R = 1</code></p>
+<p>Diese Formel gilt nur, wenn <code style="color:#22d3bf">eta1 * sqrt(1 - cos_i**2) &gt; eta2</code></p>
+<p>R = <code style="color:#22d3bf">return</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

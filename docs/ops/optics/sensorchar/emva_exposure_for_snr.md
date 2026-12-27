@@ -25,6 +25,11 @@ SNR = 1 で絶対感度しきい値 μ_p.min(式 26)に一致する。返り値:
 
 **Raises** ``ValueError``: SNR が正でない(式 25 は SNR² で割る)/ η が (0, 1] の外 / σ_d・σ_q² が負 / K が正でない。
 
+$$\mu_{p} = \frac{S^{2}}{2 \eta} \left( 1 + \sqrt{1 + \frac{4 \left( \sigma_{d}^{2} + \frac{\sigma_{q}^{2}}{K^{2}} \right)}{S^{2}}} \right)$$
+
+μ_p = `return` · S = `snr` · η = `eta` · σ_d = `sigma_d` · σ_q = `sqrt(sigma_q2)` · K = `K`
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):

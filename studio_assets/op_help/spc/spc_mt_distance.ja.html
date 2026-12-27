@@ -12,6 +12,14 @@
 <p>Relationship to <code style="color:#22d3bf">spc_hotelling_t2</code> (used as the oracle in the tests):</p>
 <p>on the standardised matrix the covariance *is* the correlation, so <code style="color:#22d3bf">md**2 == t2 / p</code> exactly for the same data.</p>
 <p><b>Raises</b> <code style="color:#22d3bf">ValueError</code>: a non-2-D / empty *data*, a non-positive <code style="color:#22d3bf">threshold</code>, a unit space given only in part, a <code style="color:#22d3bf">mean</code> / <code style="color:#22d3bf">std</code> / <code style="color:#22d3bf">inv_corr</code> whose shape disagrees with <code style="color:#22d3bf">p</code> or which is not symmetric positive definite (apart from exact zero rows/columns emitted for flat features), a non-positive entry in <code style="color:#22d3bf">std</code>, or non-finite input.</p>
+<p><code class="formula">D = \sqrt{\frac{Q}{p}}</code></p>
+<p>この式が成り立つのは次の時だけ: <code style="color:#22d3bf">mean is None</code></p>
+<p>D = <code style="color:#22d3bf">md</code> · Q = <code style="color:#22d3bf">((data[0] - average(data, 0)) / sqrt(var(data, 0, ddof=1))) @ inv(corrcoef(data, rowvar=False)) @ ((data[0] - average(data, 0)) / sqrt(var(data, 0, ddof=1)))</code> · p = <code style="color:#22d3bf">shape(data)[1]</code></p>
+<p><code class="formula">D = \sqrt{\frac{Q}{p}}</code></p>
+<p>この式が成り立つのは次の時だけ: <code style="color:#22d3bf">mean is not None</code></p>
+<p>D = <code style="color:#22d3bf">md</code> · Q = <code style="color:#22d3bf">((data[0] - mean) / std) @ inv_corr @ ((data[0] - mean) / std)</code> · p = <code style="color:#22d3bf">len(mean)</code></p>
+<p>教科書の形(この op の計算とは違う):</p>
+<p><code class="formula">D = \sqrt{Q}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
 <p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
 <p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
@@ -20,7 +28,7 @@
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_mt_hidden_fault">poc_mt_hidden_fault</a> — <code style="color:#22d3bf">py -3.11 examples/poc_mt_hidden_fault.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_spc">poc_spc</a> — <code style="color:#22d3bf">py -3.11 examples/poc_spc.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
-<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_gauge_rr">msa_gauge_rr</a></p>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_learn">object_learn</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">mt</code>)</h3>
 <p><a style="color:#22d3bf" href="opspc:spc_mt_unit_space">spc_mt_unit_space</a> · <a style="color:#22d3bf" href="opspc:spc_mt_sn_ratio">spc_mt_sn_ratio</a> · <a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

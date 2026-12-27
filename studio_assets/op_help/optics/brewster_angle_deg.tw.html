@@ -6,6 +6,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>布魯斯特角 [deg] = atan(n2/n1)。在該角度 p 偏振的反射嚴格為 0。</p>
 <p>正是用偏光片消除玻璃反光的那個角度。將此角度的 cos 傳給 <code style="color:#22d3bf">fresnel_dielectric(..., &quot;p&quot;)</code> 會回傳 0(測試中確認小於 1e-15)。</p>
+<p><code class="formula">\theta_{B} = \arctan \frac{n_{2}}{n_{1}}</code></p>
+<p>θ_B = <code style="color:#22d3bf">return</code> [deg] · n_1 = <code style="color:#22d3bf">n1</code> · n_2 = <code style="color:#22d3bf">n2</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">該族通用的輸入契約(fail-closed)</h3>
 <p>optics 的每個運算子都先檢驗輸入再計算(不讓任何東西無聲通過):</p>
 <p style="margin:2px 0 2px 12px">• <b>單位寫進參數名</b> —— <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。把 mm 和 µm 弄混不會當掉,而是給出「看似合理卻是錯的答案」,所以用命名來防。這裡絕不從數值大小去猜單位。</p>
@@ -25,7 +27,7 @@
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:example_polarization_metal">example_polarization_metal</a> — <code style="color:#22d3bf">py -3.11 examples/example_polarization_metal.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:glass_and_mirror_optics">glass_and_mirror_optics</a> — <code style="color:#22d3bf">py -3.11 examples/glass_and_mirror_optics.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">measurement</code> 作為輸入)</h3>
-<p>—</p>
+<p><a style="color:#22d3bf" href="opoptics:grow_surface">grow_surface</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">interface</code>)</h3>
 <p><a style="color:#22d3bf" href="opoptics:fresnel_dielectric">fresnel_dielectric</a> · <a style="color:#22d3bf" href="opoptics:fresnel_conductor">fresnel_conductor</a> · <a style="color:#22d3bf" href="opoptics:critical_angle_deg">critical_angle_deg</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

@@ -7,6 +7,10 @@
 <p><code style="color:#22d3bf">(depth, row, col)</code> points पर least-squares 3-D plane fit।</p>
 <p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
 <p>The fit is the plane through the centroid whose normal is the smallest principal axis (minimises the sum of squared point-to-plane distances). Returns <code style="color:#22d3bf">center</code> (<code style="color:#22d3bf">cd/cr/cc</code>), a unit <code style="color:#22d3bf">normal</code> (depth, row, col), and the RMS point-to-plane residual. Raises <code style="color:#22d3bf">ValueError</code> on &lt; 3 points or a collinear set (the normal is undefined).</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n}}</code></p>
+<p>s = <code style="color:#22d3bf">rms</code> · S = <code style="color:#22d3bf">sum(((points - return[&#x27;center&#x27;]) @ return[&#x27;normal&#x27;])**2)</code> · n = <code style="color:#22d3bf">len(points)</code></p>
+<p>पाठ्यपुस्तक का रूप (यह op अलग गणना करता है):</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n - 3}}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

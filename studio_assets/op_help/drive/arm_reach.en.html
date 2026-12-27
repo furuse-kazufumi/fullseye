@@ -1,0 +1,65 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">arm_reach — DRIVE <code style="color:#22d3bf">armkin</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table × matrix</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.arm_reach(arm: &#x27;dict&#x27;, tip_pose, where=None, *, task: &#x27;str&#x27; = &#x27;pose&#x27;, sort: &#x27;str&#x27; = &#x27;-smallest&#x27;, values=None, start_rad=None, rolls: &#x27;int&#x27; = 12, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: &#x27;float&#x27; = 0.005, radius_m=None, mounted=(), things=None, leave_out=(), reasons: &#x27;int&#x27; = 100) -&gt; &#x27;dict&#x27;</code> (to call the implementation directly, <code style="color:#22d3bf">import armreach; armreach.arm_reach(arm: &#x27;dict&#x27;, tip_pose, where=None, *, task: &#x27;str&#x27; = &#x27;pose&#x27;, sort: &#x27;str&#x27; = &#x27;-smallest&#x27;, values=None, start_rad=None, rolls: &#x27;int&#x27; = 12, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: &#x27;float&#x27; = 0.005, radius_m=None, mounted=(), things=None, leave_out=(), reasons: &#x27;int&#x27; = 100) -&gt; &#x27;dict&#x27;</code>; from the registry, <code style="color:#22d3bf">opsdrive.get(&quot;arm_reach&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
+<p>Which of many poses can the arm take up, how well, and why not the others: one table, a condition, the best first.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>arm : dict</p>
+<p>From <code style="color:#22d3bf">arm_preset</code>, <code style="color:#22d3bf">arm_from_urdf</code> or <code style="color:#22d3bf">arm_from_dh</code>, with the tool (<code style="color:#22d3bf">arm_with_tool</code>).</p>
+<p>tip_pose : (N, 4, 4) or (4, 4)</p>
+<p>Wanted poses of the tip, as seen from the frame in which the base of the arm is given, z pointing out of the tool.</p>
+<p><code style="color:#22d3bf">grasp_pose</code> has its approach along x and the jaws along y; <code style="color:#22d3bf">grasp_pose(g)[:, [1, 2, 0, 3]]</code> is the same with the</p>
+<p>approach along z and the jaws along x.</p>
+<p>where : str or mapping, optional</p>
+<p>Condition over the columns, in the language of <code style="color:#22d3bf">object_select</code>: <code style="color:#22d3bf">&quot;smallest &gt; 0.05 and margin_deg &gt; 10 and gap_m &gt; 0.02&quot;</code>,</p>
+<p><code style="color:#22d3bf">&quot;gap_m &gt; 0.02 then top(score, 5)&quot;</code>. Without it every reachable pose is kept, also one whose gap is negative.</p>
+<p>task : str</p>
+<p><code style="color:#22d3bf">&quot;pose&quot;</code>, or <code style="color:#22d3bf">&quot;axis&quot;</code>: turning about z of the tip is free (a suction cup, a pen); <code style="color:#22d3bf">rolls</code> turns are tried.</p>
+<p>sort : str</p>
+<p>The column to sort by, <code style="color:#22d3bf">&quot;-&quot;</code> in front = large first. It decides the order and which answer of a pose is shown.</p>
+<p>values : mapping, optional</p>
+<p>Columns of your own, one value per pose, such as <code style="color:#22d3bf">{&quot;score&quot;: [...]}</code>; for <code style="color:#22d3bf">where</code> and <code style="color:#22d3bf">sort</code>.</p>
+<p>start_rad : (n,), optional</p>
+<p>Where the arm stands. Every answer is then given with the full turns nearest to it, and <code style="color:#22d3bf">move_deg</code> is the largest</p>
+<p>turn of a joint to get there.</p>
+<p>floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted, things, leave_out</p>
+<p>As in <code style="color:#22d3bf">arm_clearance</code>. Without a <code style="color:#22d3bf">body</code> in the arm and without <code style="color:#22d3bf">radius_m</code> no gap is computed and <code style="color:#22d3bf">notes</code> says so.</p>
+<p>reasons : int</p>
+<p>For so many of the dropped poses the reason is put into words.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">found</code>, <code style="color:#22d3bf">poses</code> (numbers of the kept poses, best first), <code style="color:#22d3bf">best</code> (the first, or None), <code style="color:#22d3bf">q_rad</code> (N x n, nan where</p>
+<p>there is no answer) and <code style="color:#22d3bf">table</code>, both with one row per wanted pose in the order given, so that <code style="color:#22d3bf">q_rad[best]</code> belongs to</p>
+<p><code style="color:#22d3bf">tip_pose[best]</code>. Further <code style="color:#22d3bf">dropped</code>, <code style="color:#22d3bf">undecided</code> (dropped as a value was missing), <code style="color:#22d3bf">reasons</code> (number to words),</p>
+<p><code style="color:#22d3bf">units</code>, <code style="color:#22d3bf">condition</code> and <code style="color:#22d3bf">notes</code>: what was <b>not</b> looked at.</p>
+<p>Columns: <code style="color:#22d3bf">reachable</code>, <code style="color:#22d3bf">why</code> (<code style="color:#22d3bf">ok</code>, <code style="color:#22d3bf">unreachable</code>, <code style="color:#22d3bf">limit</code>, <code style="color:#22d3bf">singular</code>, <code style="color:#22d3bf">not_found</code>), <code style="color:#22d3bf">answers</code> (how many),</p>
+<p><code style="color:#22d3bf">smallest</code> (smallest singular value of the task, 0 = singular), <code style="color:#22d3bf">margin_deg</code> and <code style="color:#22d3bf">margin_joint</code> (room to the nearest</p>
+<p>end of a joint range, and of which joint), <code style="color:#22d3bf">move_deg</code>; <code style="color:#22d3bf">floor_m</code>, <code style="color:#22d3bf">sheet_m</code>, <code style="color:#22d3bf">self_m</code>, <code style="color:#22d3bf">things_m</code>, their least <code style="color:#22d3bf">gap_m</code> (negative =</p>
+<p>goes through), <code style="color:#22d3bf">gap_between</code> (which parts) and <code style="color:#22d3bf">gap_complete</code> (False: a pair of parts could not be compared). Sliding</p>
+<p>joints have <code style="color:#22d3bf">margin_m</code>, <code style="color:#22d3bf">margin_slide</code> and <code style="color:#22d3bf">move_m</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
+<p>A pose without an answer is never kept. A pose often has several answers (elbow up or down). The condition is asked of <b>every</b> answer, and a pose stays if one of them satisfies it; shown is the best of those by <code style="color:#22d3bf">sort</code>, with answers that go through something behind all others. From the first step on (<code style="color:#22d3bf">then</code>) that compares rows with each other (<code style="color:#22d3bf">top</code>, <code style="color:#22d3bf">bottom</code>, <code style="color:#22d3bf">nearest</code>, <code style="color:#22d3bf">like</code>, <code style="color:#22d3bf">outlier</code>) the condition is asked of the poses, each with the answer chosen so far.</p>
+<p>A pose at a singular position counts as reachable, with <code style="color:#22d3bf">smallest</code> near 0; such answers are searched for only where there is no other. An arm without a closed form gets one answer per pose from a search, and <code style="color:#22d3bf">not_found</code> is then no proof. The way to the pose is not looked at, only the pose itself, and only the parts named above: nothing else in the cell. Not for any decision about the safety of people.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import numpy as np</p>
+<p>&gt;&gt;&gt; import fullseye as fs</p>
+<p>&gt;&gt;&gt; T = np.tile(np.diag([1.0, -1.0, -1.0, 1.0]), (3, 1, 1))      # straight down</p>
+<p>&gt;&gt;&gt; T[:, :3, 3] = [[0.4, 0.2, 0.1], [0.5, 0.0, 0.2], [1.5, 0.0, 0.2]]</p>
+<p>&gt;&gt;&gt; r = fs.ledger.arm_reach(fs.ledger.arm_preset(&quot;ur5e&quot;), T, &quot;margin_deg &gt; 20&quot;, sort=&quot;-gap_m&quot;)</p>
+<p>&gt;&gt;&gt; sorted(r[&quot;poses&quot;].tolist()), r[&quot;reasons&quot;][2].split(&quot;:&quot;)[0]</p>
+<p>([0, 1], &#x27;unreachable&#x27;)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
+<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
+<p style="margin:2px 0 2px 12px">• The canonical algorithm (author, year) and its uses are named in the <b>family usage guide</b> above.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:arm_picks_box">arm_picks_box</a> — <code style="color:#22d3bf">py -3.11 examples/arm_picks_box.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">table</code> as input)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">armkin</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:arm_from_dh">arm_from_dh</a> · <a style="color:#22d3bf" href="opdrive:arm_from_urdf">arm_from_urdf</a> · <a style="color:#22d3bf" href="opdrive:arm_preset">arm_preset</a> · <a style="color:#22d3bf" href="opdrive:arm_with_tool">arm_with_tool</a> · <a style="color:#22d3bf" href="opdrive:arm_fk">arm_fk</a> · <a style="color:#22d3bf" href="opdrive:arm_jacobian">arm_jacobian</a> · <a style="color:#22d3bf" href="opdrive:arm_manipulability">arm_manipulability</a> · <a style="color:#22d3bf" href="opdrive:arm_ik">arm_ik</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: armreach.py — DRIVE operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

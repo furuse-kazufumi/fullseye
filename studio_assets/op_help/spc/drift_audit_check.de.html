@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">drift_audit_check — SPC <code style="color:#22d3bf">drift</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">any</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.drift_audit_check(lines, *, last_hash=None)</code> (die Implementierung direkt: <code style="color:#22d3bf">import inspectdrift; inspectdrift.drift_audit_check(lines, *, last_hash=None)</code>; aus dem Register: <code style="color:#22d3bf">opsspc.get(&quot;drift_audit_check&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Prüft das Protokoll von <code style="color:#22d3bf">drift_monitor</code> auf geänderte, fehlende, hinzugefügte oder vertauschte Zeilen.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p><code style="color:#22d3bf">lines</code>: the <code style="color:#22d3bf">audit_line</code> texts. Returns a dict with <code style="color:#22d3bf">ok</code> (True / False), <code style="color:#22d3bf">first_bad</code> (index or None), <code style="color:#22d3bf">n</code>, <code style="color:#22d3bf">last_hash</code> and <code style="color:#22d3bf">says</code>.</p>
+<p>Finds a line that was changed, left out, added or swapped. A log cut off at its end is still a valid chain: that is found only with <code style="color:#22d3bf">last_hash</code>, the hash of the last record kept somewhere else. The hashes have no key, so somebody who rewrites every line from one on is found only by <code style="color:#22d3bf">last_hash</code> too.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• (noch keine)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_learn">object_learn</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">drift</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:drift_baseline">drift_baseline</a> · <a style="color:#22d3bf" href="opspc:drift_monitor">drift_monitor</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: inspectdrift.py — SPC Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

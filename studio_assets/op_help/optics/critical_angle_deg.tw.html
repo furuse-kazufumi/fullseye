@@ -13,6 +13,8 @@
 <p style="margin:2px 0 2px 12px">• 回傳值：float [deg]，<code style="color:#22d3bf">(0, 90)</code>。</p>
 <p style="margin:2px 0 2px 12px">• 不含波長依賴。若要計入色散來評估，請傳入由玻璃材料的 Sellmeier 求得的 <code style="color:#22d3bf">n1</code>(<code style="color:#22d3bf">prism_min_deviation_deg</code> 在內部就是這樣做的)。</p>
 <p>向 <code style="color:#22d3bf">fresnel_dielectric</code> 傳入臨界角以上的 <code style="color:#22d3bf">cos_i</code> 時的行為請參見該函式。Brewster 角(p 偏振的反射為 0 的角度)見 <code style="color:#22d3bf">brewster_angle_deg</code>。</p>
+<p><code class="formula">\theta_{c} = \arcsin \frac{n_{2}}{n_{1}}</code></p>
+<p>θ_c = <code style="color:#22d3bf">return</code> [deg] · n_1 = <code style="color:#22d3bf">n1</code> · n_2 = <code style="color:#22d3bf">n2</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">該族通用的輸入契約(fail-closed)</h3>
 <p>optics 的每個運算子都先檢驗輸入再計算(不讓任何東西無聲通過):</p>
 <p style="margin:2px 0 2px 12px">• <b>單位寫進參數名</b> —— <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。把 mm 和 µm 弄混不會當掉,而是給出「看似合理卻是錯的答案」,所以用命名來防。這裡絕不從數值大小去猜單位。</p>
@@ -31,7 +33,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:glass_and_mirror_optics">glass_and_mirror_optics</a> — <code style="color:#22d3bf">py -3.11 examples/glass_and_mirror_optics.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">measurement</code> 作為輸入)</h3>
-<p>—</p>
+<p><a style="color:#22d3bf" href="opoptics:grow_surface">grow_surface</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">interface</code>)</h3>
 <p><a style="color:#22d3bf" href="opoptics:fresnel_dielectric">fresnel_dielectric</a> · <a style="color:#22d3bf" href="opoptics:fresnel_conductor">fresnel_conductor</a> · <a style="color:#22d3bf" href="opoptics:brewster_angle_deg">brewster_angle_deg</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

@@ -58,7 +58,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`depth` を入力に取れる)
 
-[itof_capture](../itof/itof_capture.md) · [itof_flying_pixel_mask](../itof/itof_flying_pixel_mask.md)
+[grow_surface](../grown_surface/grow_surface.md) · [itof_capture](../itof/itof_capture.md) · [itof_flying_pixel_mask](../itof/itof_flying_pixel_mask.md)
 
 ## 同カテゴリ(`light_section`)
 

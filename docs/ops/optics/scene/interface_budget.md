@@ -36,6 +36,20 @@ version: 1.3.7  # fullseye lib version this note was generated for
 既定の ``efficiency=0.85`` では実効 42.5 Gbit/s = 5.3125 GB/s となり、
 8 bit・16k ラインセンサなら帯域上限は約 332 kHz。
 
+$$F = \frac{G}{w h b}$$
+
+この式が成り立つのは次の時だけ: `line_scan == False`
+
+F = `max_fps` · G = `return['gbps'] * 1e9` · w = `sensor['width']` · h = `sensor['height']` · b = `sensor['bit_depth']`
+
+
+$$F = \frac{G}{w b}$$
+
+この式が成り立つのは次の時だけ: `line_scan == True`
+
+F = `max_fps` · G = `return['gbps'] * 1e9` · w = `sensor['width']` · b = `sensor['bit_depth']`
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -72,7 +86,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`scene`)
 

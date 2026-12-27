@@ -50,6 +50,25 @@ r=+1 の等しい 2 成分が nu になるのと一致)。自由度の違う成�
 取る —— 安全側(k を大きく)に倒す本実装の規則であって、規格の式ではない。
 相関がすべて 0(または単位行列)なら群は全部 1 成分で、従来の式と同じ値になる。
 
+$$U = k u_{c}$$
+
+U = `expanded` · k = `return['coverage_factor']` · u_c = `return['u_combined']`
+
+
+$$u_{c} = \sqrt{S}$$
+
+この式が成り立つのは次の時だけ: `correlation is None`
+
+u_c = `u_combined` · S = `sum((table[sensitivity] * table[u])**2)`
+
+
+$$u_{c} = \sqrt{S}$$
+
+この式が成り立つのは次の時だけ: `correlation is not None`
+
+u_c = `u_combined` · S = `(table[sensitivity] * table[u]) @ correlation @ (table[sensitivity] * table[u])`
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
@@ -63,7 +82,7 @@ r=+1 の等しい 2 成分が nu になるのと一致)。自由度の違う成�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md)
+[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [object_learn](../learn/object_learn.md) · [object_judge](../learn/object_judge.md)
 
 ## 同カテゴリ(`uncertainty`)
 

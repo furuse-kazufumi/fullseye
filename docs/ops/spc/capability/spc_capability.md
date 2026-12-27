@@ -60,6 +60,30 @@ process is centred (``mu`` at the spec midpoint) — pinned in the tests.
 standard deviation (a constant series has no capability to report), both *sigma*
 and *subgroup*, or subgroups from which no spread follows.
 
+$$C_{p k} = \min \left( \frac{U - \mu}{3 \sigma} , \frac{\mu - L}{3 \sigma} \right)$$
+
+σ: 渡した sigma。subgroup を渡した時は群の中の広がり。どちらも無い時は全部の値の標準偏差(n - 1)
+
+C_pk = `cpk` · U = `usl` · L = `lsl` · μ = `mean(signal)` · σ = `return['std']`
+
+
+$$C_{p} = \frac{U - L}{6 \sigma}$$
+
+σ: 渡した sigma。subgroup を渡した時は群の中の広がり。どちらも無い時は全部の値の標準偏差(n - 1)
+
+C_p = `cp` · U = `usl` · L = `lsl` · σ = `return['std']`
+
+
+$$P_{p k} = \min \left( \frac{U - \mu}{3 s} , \frac{\mu - L}{3 s} \right)$$
+
+P_pk = `ppk` · U = `usl` · L = `lsl` · μ = `mean(signal)` · s = `std(signal, ddof=1)`
+
+
+$$P_{p} = \frac{U - L}{6 s}$$
+
+P_p = `pp` · U = `usl` · L = `lsl` · s = `std(signal, ddof=1)`
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
@@ -72,7 +96,7 @@ and *subgroup*, or subgroups from which no spread follows.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md)
+[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [object_learn](../learn/object_learn.md) · [object_judge](../learn/object_judge.md)
 
 ## 同カテゴリ(`capability`)
 

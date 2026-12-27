@@ -71,6 +71,16 @@ fail-closed
   * ``n_sampling`` が 1 未満、または区間あたり 4 点未満になる。
   * 断面が完全に平坦(Rq=0)。
 
+$$R_{s k} = \frac{m_{3}}{R_{q}^{3}}$$
+
+R_sk = `Rsk` · m_3 = `mean((p - mean(p))**3)` · R_q = `return['Rq']`
+
+
+$$R_{k u} = \frac{m_{4}}{R_{q}^{4}}$$
+
+R_ku = `Rku` · m_4 = `mean((p - mean(p))**4)` · R_q = `return['Rq']`
+
+
 ## 詳しい使い方ガイド
 
 - [surface_roughness ファミリ ガイド](../guides/surface_roughness.md)

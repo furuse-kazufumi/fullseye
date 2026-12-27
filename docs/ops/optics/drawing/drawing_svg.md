@@ -56,7 +56,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`text` を入力に取れる)
 
-[tolerance_table_from_zmx](../tolerancing/tolerance_table_from_zmx.md) · [svg_entities](svg_entities.md) · [dxf_entities](dxf_entities.md)
+[grow_surface](../grown_surface/grow_surface.md) · [tolerance_table_from_zmx](../tolerancing/tolerance_table_from_zmx.md) · [svg_entities](svg_entities.md) · [dxf_entities](dxf_entities.md)
 
 ## 同カテゴリ(`drawing`)
 

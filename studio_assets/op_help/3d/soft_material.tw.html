@@ -1,0 +1,33 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">soft_material — 3D <code style="color:#22d3bf">soft_body</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">無</code> → <code style="color:#22d3bf">table</code>(僅由參數決定的運算子 —— 不接受影像或資料輸入)</p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.soft_material(kind, *, source, young_mpa=None, poisson=None, c1_mpa=None, c2_mpa=None, density_kg_m3=None) -&gt; &#x27;dict&#x27;</code>(要直接呼叫實作,<code style="color:#22d3bf">import softbody; softbody.soft_material(kind, *, source, young_mpa=None, poisson=None, c1_mpa=None, c2_mpa=None, density_kg_m3=None) -&gt; &#x27;dict&#x27;</code>;從台帳取用則 <code style="color:#22d3bf">ops3d.get(&quot;soft_material&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>將軟材料的常數連同出處整理成表(線性、neo-Hookean、Mooney-Rivlin)。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>The constants of a soft material, with where they come from.</p>
+<p>Args:</p>
+<p>kind: <code style="color:#22d3bf">&quot;linear&quot;</code> (small strain only), <code style="color:#22d3bf">&quot;neo_hookean&quot;</code> or <code style="color:#22d3bf">&quot;mooney_rivlin&quot;</code>.</p>
+<p>source: where the numbers come from (data sheet, paper, own test).  Required, returned with every result.</p>
+<p>young_mpa: Young&#x27;s modulus in MPa (1 MPa = 1 N/mm2 = 1e6 Pa); for <code style="color:#22d3bf">linear</code> and <code style="color:#22d3bf">neo_hookean</code>.</p>
+<p>poisson: Poisson&#x27;s ratio, 0 to 0.5.  0.5 = the volume does not change.  Required: rubber is near 0.5, foam near 0. c1_mpa, c2_mpa: the two constants of <code style="color:#22d3bf">mooney_rivlin</code> (shear modulus = 2 (c1 + c2)).</p>
+<p>density_kg_m3: needed only when gravity acts.</p>
+<p>Returns:</p>
+<p>A table with the inputs and <code style="color:#22d3bf">shear_mpa</code>, <code style="color:#22d3bf">lame_mpa</code> (infinite at Poisson ratio 0.5).</p>
+<p>Raises:</p>
+<p>ValueError: a missing or impossible constant, no source, or a modulus that looks as if it was given in Pa.</p>
+<p>呼び出し例 / call example::</p>
+<p>import softbody rubber = softbody.soft_material(&quot;neo_hookean&quot;, young_mpa=1.0, poisson=0.5, density_kg_m3=1100, source=&quot;own tensile test&quot;) assert abs(rubber[&quot;shear_mpa&quot;] - 1 / 3) &lt; 1e-12</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:soft_ball_grip">soft_ball_grip</a> — <code style="color:#22d3bf">py -3.11 examples_3d/soft_ball_grip.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a> · <a style="color:#22d3bf" href="op3d:cad_compare_photo">cad_compare_photo</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">soft_body</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:soft_solid_mesh">soft_solid_mesh</a> · <a style="color:#22d3bf" href="op3d:soft_box_mesh">soft_box_mesh</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_properties">cable_properties</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cable_stiffness_from_shape">cable_stiffness_from_shape</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: softbody.py — 3D 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

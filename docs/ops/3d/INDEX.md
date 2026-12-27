@@ -1,4 +1,4 @@
-# 3D operator help — 400 ops in 69 categories
+# 3D operator help — 411 ops in 71 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/3d/<category>/<op>.md` を走査。
 
@@ -161,6 +161,10 @@
 
 [fresnel_reflectance](optics/fresnel_reflectance.md) · [normal_from_reflection](optics/normal_from_reflection.md) · [reflect](optics/reflect.md) · [refract](optics/refract.md) · [snell_angle](optics/snell_angle.md)
 
+### part_stress (3)
+
+[cad_compare_photo](part_stress/cad_compare_photo.md) · [cad_read_step](part_stress/cad_read_step.md) · [cad_solve_stress](part_stress/cad_solve_stress.md)
+
 ### photometric (4)
 
 [integrate_normals](photometric/integrate_normals.md) · [photometric_stereo](photometric/photometric_stereo.md) · [render_lambertian](photometric/render_lambertian.md) · [surface_normals](photometric/surface_normals.md)
@@ -244,6 +248,10 @@
 ### shape_descriptor (5)
 
 [a3_distribution](shape_descriptor/a3_distribution.md) · [d2_distribution](shape_descriptor/d2_distribution.md) · [describe](shape_descriptor/describe.md) · [extent_signature](shape_descriptor/extent_signature.md) · [shape_distance](shape_descriptor/shape_distance.md)
+
+### soft_body (8)
+
+[cable_properties](soft_body/cable_properties.md) · [cable_shape](soft_body/cable_shape.md) · [cable_stiffness_from_shape](soft_body/cable_stiffness_from_shape.md) · [soft_box_mesh](soft_body/soft_box_mesh.md) · [soft_equilibrium](soft_body/soft_equilibrium.md) · [soft_grip](soft_body/soft_grip.md) · [soft_material](soft_body/soft_material.md) · [soft_solid_mesh](soft_body/soft_solid_mesh.md)
 
 ### space_carving (4)
 

@@ -5,7 +5,7 @@ category: colorspace
 in: rgb
 out: rgb
 gpu: あり(許可リスト)
-examples: [gfx2d_scene, poc_leaf_disease_area, poc_pigment_unmixing, poc_white_balance]
+examples: [color_inspection_under_changing_light, gfx2d_scene, poc_leaf_disease_area, poc_pigment_unmixing, poc_white_balance]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.7  # fullseye lib version this note was generated for
@@ -48,6 +48,7 @@ Linear light back to sRGB encoding. Exact inverse of :func:`srgb_to_linear`.
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [color_inspection_under_changing_light](../../../../examples/color_inspection_under_changing_light.py) — `py -3.11 examples/color_inspection_under_changing_light.py`
 - [gfx2d_scene](../../../../examples/gfx2d_scene.py) — `py -3.11 examples/gfx2d_scene.py`
 - [poc_leaf_disease_area](../../../../examples/poc_leaf_disease_area.py) — `py -3.11 examples/poc_leaf_disease_area.py`
 - [poc_pigment_unmixing](../../../../examples/poc_pigment_unmixing.py) — `py -3.11 examples/poc_pigment_unmixing.py`

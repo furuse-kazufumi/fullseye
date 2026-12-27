@@ -33,6 +33,14 @@ refitting once. Definition as described in Carfagni et al. 2019 for VDI/VDE 2634
 **Raises** ``ValueError``: 点が (N, 3) でない・10 点未満・非有限、共線(法線が定まらない)、
 ``exclude_fraction`` が [0, 0.05] の外。
 
+$$F = d_{m a x} - d_{m i n}$$
+
+最初の当てはめから遠い順に floor(exclude_fraction n) 点を外し、当てはめ直した残りの点についての値
+
+F = `f` · d_max = `amax((kept(points, exclude_fraction) - return['center']) @ return['normal'])` · d_min = `amin((kept(points, exclude_fraction) - return['center']) @ return['normal'])`
+
+- `kept`: 外した後に残った点
+
 ## 詳しい使い方ガイド
 
 - [optical_3d_acceptance ファミリ ガイド](../guides/optical_3d_acceptance.md)

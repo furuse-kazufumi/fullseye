@@ -1,0 +1,28 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">dic_displacement — PIV <code style="color:#22d3bf">solid</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image2d × image2d</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.dic_displacement(prev, nxt, window=21, *, region=None, next_region=None, max_passes=8, motion_tolerance_px=0.08, residual_limit=0.35)</code> (to call the implementation directly, <code style="color:#22d3bf">import dic; dic.dic_displacement(prev, nxt, window=21, *, region=None, next_region=None, max_passes=8, motion_tolerance_px=0.08, residual_limit=0.35)</code>; from the registry, <code style="color:#22d3bf">opspiv.get(&quot;dic_displacement&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
+<p>Measure displacement for strain by aligning rigid motion and iteratively refining local displacement at full resolution.</p>
+<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
+<p>Estimate reference-to-target displacement for strain from equal-shape grayscale images on a common intensity scale. Use odd pixel windows and matching binary masks (0/1 or 0/255). Supply both masks if the outline moves. Four-connected parts are paired by mutually nearest mask centroids and processed independently. Use separate calls with paired masks if parts can swap positions. Reject unsupported areas too narrow to contain a nearby window-diameter disk.</p>
+<p>Returns image-shaped fields u (columns), v (rows), valid, remaining_px (last correction magnitude) and residual (local RMS brightness difference after the smooth warp), plus English notes. Displacement includes rigid motion and uniform expansion. Use Green–Lagrange strain to account for finite rigid rotation. Unobservable, unmatched or unconverged displacements are NaN. Diagnostics are NaN where they cannot be evaluated. A window needs two-axis texture, a correction within motion_tolerance_px after at most max_passes, and an RMS at most residual_limit times local reference contrast (intensity standard deviation).</p>
+<p>With a reference region, local brightness and contrast matching is on by default, RGB is converted to luminance, and residual is measured after light matching. The boolean lighting_failed field marks windows whose brightness pattern does not match after that, including changed clipping. Blur, noise, a large movement or a different part set it too. Such windows return NaN displacement. A note gives the share when it exceeds 1 % of the part. Without a region the original grayscale path and raw brightness residual apply.</p>
+<p>Invalid shapes, masks or controls raise ValueError. Assumes small, smooth in-plane deformation and stable focus. Repeated patterns can match the wrong speckle; residual checks do not resolve camera magnification, out-of-plane motion or thermal expansion.</p>
+<p>変位は列・行の順で画素単位。4 連結領域ごとに剛体を合わせ、滑らかな変位で元の像を戻して再計測する。回転と一様な伸びを含むので Green ひずみを使う。移動する輪郭には両方のマスクを渡す。細すぎる帯、模様不足、未収束の点は NaN。領域指定時は RGB を輝度に変換し、窓ごとに平均輝度と濃淡を合わせる。補正後の輝度残差は元画像と同じ単位。その後も明暗が合わない窓は lighting_failed に印を付ける(ぼけ・雑音・大きな動き・別の部品でも付く)。部品の 1 % を超えたら割合を notes に書く。領域省略時は従来どおり無補正。焦点を固定し、カメラ倍率や面外運動は別に調べる。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidepiv:piv_displacement">piv_displacement family guide</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
+<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
+<p style="margin:2px 0 2px 12px">• The canonical algorithm (author, year) and its uses are named in the <b>family usage guide</b> above.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_dic_stress">poc_dic_stress</a> — <code style="color:#22d3bf">py -3.11 examples/poc_dic_stress.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">table</code> as input)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">solid</code>)</h3>
+<p><a style="color:#22d3bf" href="oppiv:strain_from_displacement">strain_from_displacement</a> · <a style="color:#22d3bf" href="oppiv:stress_from_strain">stress_from_strain</a> · <a style="color:#22d3bf" href="oppiv:stress_uncertainty">stress_uncertainty</a> · <a style="color:#22d3bf" href="oppiv:correlation_quality">correlation_quality</a> · <a style="color:#22d3bf" href="oppiv:speckle_quality">speckle_quality</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: dic.py — PIV operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -55,6 +55,11 @@ Paraxial: ``W20 = shift/(8 N^2)`` is the small-angle expansion of the exact
 edge value is about 2.9 % above the paraxial one — the number is a *defocus
 convention*, not a high-NA wavefront.
 
+$$W = \frac{\delta}{8 \lambda N^{2}}$$
+
+W = `return` · δ = `shift_um` [µm] · λ = `wavelength_um` [µm] · N = `f_number`
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -84,7 +89,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`measurement` を入力に取れる)
 
-—
+[grow_surface](../grown_surface/grow_surface.md)
 
 ## 同カテゴリ(`wave`)
 

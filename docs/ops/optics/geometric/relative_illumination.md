@@ -48,6 +48,11 @@ This is the *natural* falloff only. Mechanical vignetting (a stop clipping
 the oblique beam) is a separate, lens-specific effect that no closed form
 covers — measure it with a flat field.
 
+$$E = ( \cos \theta )^{p}$$
+
+E = `return[-1, 1]` · θ = `half_angle_deg` [deg] · p = `exponent`
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -79,7 +84,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`pairs` を入力に取れる)
 
-[mtf50](../imaging/mtf50.md) · [energy_to_photons](../spectral/energy_to_photons.md) · [spectral_product](../spectral/spectral_product.md) · [spectral_integral](../spectral/spectral_integral.md) · [spectral_integral_table](../spectral/spectral_integral_table.md) · [spectral_stats](../spectral/spectral_stats.md) · [kubelka_munk_reflectance](../spectral/kubelka_munk_reflectance.md) · [hyperspectral_capture](../spectral/hyperspectral_capture.md)
+[mtf50](../imaging/mtf50.md) · [grow_surface](../grown_surface/grow_surface.md) · [energy_to_photons](../spectral/energy_to_photons.md) · [spectral_product](../spectral/spectral_product.md) · [spectral_integral](../spectral/spectral_integral.md) · [spectral_integral_table](../spectral/spectral_integral_table.md) · [spectral_stats](../spectral/spectral_stats.md) · [kubelka_munk_reflectance](../spectral/kubelka_munk_reflectance.md)
 
 ## 同カテゴリ(`geometric`)
 

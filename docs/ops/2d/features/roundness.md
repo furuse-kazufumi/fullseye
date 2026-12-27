@@ -43,6 +43,14 @@ version: 1.3.7  # fullseye lib version this note was generated for
 
 ``a``, ``b`` は未使用。
 
+$$R = 1 - \frac{\sigma}{\mu}$$
+
+v の中で一番大きいひと続きの塊についての値
+
+R = `return` · σ = `std(edge_distances(v))` [px] · μ = `mean(edge_distances(v))` [px]
+
+- `edge_distances`: 重心から縁の画素それぞれまでの距離
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_features ファミリ ガイド](../guides/gallery2d_features.md)

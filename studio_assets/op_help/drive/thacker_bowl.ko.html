@@ -1,0 +1,22 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">thacker_bowl — DRIVE <code style="color:#22d3bf">shallow_water</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">any × scalar × scalar × scalar × scalar × scalar</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.thacker_bowl(shape, cell_size_m, t_s, h0_m, a_m, eta_m, gravity_m_s2=9.81)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import shallowwater; shallowwater.thacker_bowl(shape, cell_size_m, t_s, h0_m, a_m, eta_m, gravity_m_s2=9.81)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsdrive.get(&quot;thacker_bowl&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p>포물면 그릇 안에서 흔들리는 물의 Thacker 엄밀해: 물가가 움직이며, 계산을 검증하는 데 사용.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p>The bowl <code style="color:#22d3bf">b = -h0 (1 - r^2 / a^2)</code> is centred on the grid (<code style="color:#22d3bf">r</code> from the centre of the grid, cell centres at integer multiples of <code style="color:#22d3bf">cell_size_m</code>). The water surface is a plane that swings round the bowl with <code style="color:#22d3bf">omega = sqrt(2 g h0) / a</code>: <code style="color:#22d3bf">surface = eta h0 / a^2 (2 x cos(omega t) + 2 y sin(omega t) - eta)</code>, <code style="color:#22d3bf">x</code> along columns and <code style="color:#22d3bf">y</code> along rows from the centre; the depth is <code style="color:#22d3bf">max(0, surface - b)</code> and the velocity, where wet, <code style="color:#22d3bf">(v_row, v_col) = eta omega (cos(omega t), -sin(omega t))</code>. Returns <code style="color:#22d3bf">bed_m</code>, <code style="color:#22d3bf">depth_m</code>, <code style="color:#22d3bf">velocity_m_s</code> (2, H, W), <code style="color:#22d3bf">period_s</code> and <code style="color:#22d3bf">omega_rad_s</code>.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<p style="margin:2px 0 2px 12px">• 알고리즘의 정전(저자·연도)과 용도는 위의 <b>패밀리 사용 가이드</b>에 적혀 있습니다.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• (아직 없음)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">table</code> 를 입력으로 받는 것)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">shallow_water</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:shallow_water_2d">shallow_water_2d</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: shallowwater.py — DRIVE 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

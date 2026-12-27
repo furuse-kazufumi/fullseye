@@ -1,0 +1,44 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">op_formula — ANNOTATE <code style="color:#22d3bf">formula</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">text</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.op_formula(op, arguments=None)</code>(要直接呼叫實作,<code style="color:#22d3bf">import formula; formula.op_formula(op, arguments=None)</code>;從台帳取用則 <code style="color:#22d3bf">opsannotate.get(&quot;op_formula&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>以 LaTeX 回傳 op 說明中的公式(附各符號對應哪個引數的表和所需的套件)。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>op : str</p>
+<p>op の名前。式を持つ op はまだ一部だけ(<code style="color:#22d3bf">OP_FORMULAS</code>)。</p>
+<p>arguments : dict or None</p>
+<p>op に渡した引数。引数で計算が変わる op では、その引数で成り立つ式だけを返す(省いた引数は op の既定値と見なす)。</p>
+<p><code style="color:#22d3bf">None</code> なら全部の枝を、既定の枝を先にして返す。渡した引数だけでは決まらない枝も残す。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">latex</code>(式。条件や断りがあれば、すぐ下の行に書く。窓・LaTeX・報告書のどこへ渡しても付いて行く)、<code style="color:#22d3bf">formula</code>(式だけ)、</p>
+<p><code style="color:#22d3bf">when</code>(成り立つ条件。いつでも成り立つなら空の字)、<code style="color:#22d3bf">note</code>(断り。無ければ空の字)、</p>
+<p><code style="color:#22d3bf">symbols</code>(記号 -&gt; <code style="color:#22d3bf">{&quot;is&quot;, &quot;unit&quot;, &quot;plain&quot;, &quot;means&quot;}</code>: 引数か返り値の名前、その単位、字だけの記号、<code style="color:#22d3bf">is</code> に出てくる言葉の説明)、</p>
+<p><code style="color:#22d3bf">packages</code>(要る package)、<code style="color:#22d3bf">textbook</code>(op の計算が教科書の式と違う時だけ、教科書の形。同じなら空の字)、<code style="color:#22d3bf">textbook_symbols</code>(その形だけに出る記号)、</p>
+<p><code style="color:#22d3bf">more</code>(同じ op のほかの答えの式と、ほかの引数での式。<code style="color:#22d3bf">latex</code> から <code style="color:#22d3bf">packages</code> までの表の並び。無ければ空)。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import formula</p>
+<p>&gt;&gt;&gt; formula.op_formula(&quot;beer_lambert_transmittance&quot;)[&quot;latex&quot;]</p>
+<p>&#x27;T = e^{- \\sigma L}&#x27;</p>
+<p>&gt;&gt;&gt; formula.op_formula(&quot;photon_uncertainty&quot;, {&quot;relative&quot;: True})[&quot;formula&quot;]</p>
+<p>&#x27;u = \\frac{1}{\\sqrt{\\max ( n, n_{0} )}}&#x27;</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:figure_annotation">figure_annotation 族使用指南</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識指南(該運算子背後的物理與規範)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:dataset_conventions">dataset_conventions</a> — 訓練資料集規範知識 —— COCO / YOLO / VOC 及外觀檢測中的陷阱</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• (尚無)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="opannotate:formula_values">formula_values</a> · <a style="color:#22d3bf" href="opannotate:result_latex">result_latex</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">formula</code>)</h3>
+<p><a style="color:#22d3bf" href="opannotate:formula_image">formula_image</a> · <a style="color:#22d3bf" href="opannotate:formula_svg">formula_svg</a> · <a style="color:#22d3bf" href="opannotate:formula_mathml">formula_mathml</a> · <a style="color:#22d3bf" href="opannotate:formula_values">formula_values</a> · <a style="color:#22d3bf" href="opannotate:annotate_formula_layout">annotate_formula_layout</a> · <a style="color:#22d3bf" href="opannotate:annotate_formula">annotate_formula</a> · <a style="color:#22d3bf" href="opannotate:result_latex">result_latex</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: formula.py — ANNOTATE 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

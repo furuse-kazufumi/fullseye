@@ -66,7 +66,7 @@ ndarray
 
 ## 型が繋がる次の op(`rgbimage` を入力に取れる)
 
-—
+[illuminant_estimate](../white_balance/illuminant_estimate.md) · [white_balance](../white_balance/white_balance.md)
 
 ## 同カテゴリ(`matching`)
 

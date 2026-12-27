@@ -39,6 +39,15 @@ measure.regionprops`` の ``area`` と ``area_convex`` の比。HALCON の
 
 ``a``, ``b`` は未使用。
 
+$$C = \frac{A}{A_{c}}$$
+
+v の中で一番大きいひと続きの塊についての値
+
+C = `return` · A = `area(v)` [px^2] · A_c = `hull_area(v)` [px^2]
+
+- `area`: 一番大きい塊の画素の数
+- `hull_area`: その凸包の画素の数
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_features ファミリ ガイド](../guides/gallery2d_features.md)

@@ -27,6 +27,11 @@ ValueError。``a == b`` か ``c == b`` だと零ベクトルの内積 0 で 90 �
 内積は [−1,1] に clip するので数値誤差で NaN にはならない。
 用途: 曲げ角・関節角の計測、``fit_line_3d`` で得た 2 直線の交点まわりの角度。
 
+$$\varphi = \arccos \frac{s}{l_{1} l_{2}}$$
+
+φ = `return` [deg] · s = `dot(a - b, c - b)` · l_1 = `norm(a - b)` · l_2 = `norm(c - b)`
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

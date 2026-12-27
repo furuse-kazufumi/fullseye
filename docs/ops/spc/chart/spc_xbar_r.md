@@ -40,6 +40,21 @@ empty). The constants are fixed by ``n``: for ``n=5`` they are exactly
 **Raises** ``ValueError``: a non-2-D / empty *subgroups*, a subgroup size
 outside ``[2, 10]``, or non-finite / mislabelled input.
 
+$$U = m + A_{2} R$$
+
+U = `xbar_ucl` · m = `mean(subgroups)` · A_2 = `return['a2']` · R = `mean(ptp(subgroups, axis=1))`
+
+
+$$L = m - A_{2} R$$
+
+L = `xbar_lcl` · m = `mean(subgroups)` · A_2 = `return['a2']` · R = `mean(ptp(subgroups, axis=1))`
+
+
+$$U_{R} = D_{4} R$$
+
+U_R = `r_ucl` · D_4 = `return['d4']` · R = `mean(ptp(subgroups, axis=1))`
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
@@ -52,7 +67,7 @@ outside ``[2, 10]``, or non-finite / mislabelled input.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md)
+[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [object_learn](../learn/object_learn.md) · [object_judge](../learn/object_judge.md)
 
 ## 同カテゴリ(`chart`)
 

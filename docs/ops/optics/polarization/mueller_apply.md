@@ -95,7 +95,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`stokes` を入力に取れる)
 
-[stokes_analyze](stokes_analyze.md)
+[grow_surface](../grown_surface/grow_surface.md) · [stokes_analyze](stokes_analyze.md)
 
 ## 同カテゴリ(`polarization`)
 

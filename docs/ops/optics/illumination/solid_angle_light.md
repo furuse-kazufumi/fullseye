@@ -36,10 +36,31 @@ then see a near-field disc, not the far-field cone).
 
 Returns the light dict (``kind = "solid_angle"``) with ``solid_angle`` =
 ``{half_angle_deg, tilt_deg, azimuth_deg, radiance, axis, solid_angle_sr,
-projected_solid_angle_sr}``; ``solid_angle_sr = 2π(1 − cos α)`` and the
+projected_solid_angle_sr, part_projected_solid_angle_sr}``; ``solid_angle_sr = 2π(1 − cos α)`` and the
 projected solid angle ``π sin²α`` is the irradiance a surface facing the
-cone receives per unit radiance. Fails closed (``ValueError``) when the
+cone receives per unit radiance. The part itself is tilted from the cone
+by *tilt_deg* and receives ``part_projected_solid_angle_sr = π sin²α cos(tilt)``
+per unit radiance, the value :func:`irradiance_map` finds below the light. Fails closed (``ValueError``) when the
 cone would reach below the part plane (``half_angle + tilt > 90``).
+
+$$\Omega = 2 \pi ( 1 - \cos \alpha )$$
+
+Ω = `solid_angle['solid_angle_sr']` [sr] · α = `half_angle_deg` [deg]
+
+
+$$\Omega_{p} = \pi ( \sin \alpha )^{2}$$
+
+灯に正対した面についての値
+
+Ω_p = `solid_angle['projected_solid_angle_sr']` [sr] · α = `half_angle_deg` [deg]
+
+
+$$\Omega_{n} = \pi ( \sin \alpha )^{2} \cos \tau$$
+
+部品の面についての値。面の法線は灯の軸から tilt_deg だけ傾く
+
+Ω_n = `solid_angle['part_projected_solid_angle_sr']` [sr] · α = `half_angle_deg` [deg] · τ = `tilt_deg` [deg]
+
 
 ## ファミリ共通の入力契約(fail-closed)
 
@@ -73,7 +94,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`illumination`)
 

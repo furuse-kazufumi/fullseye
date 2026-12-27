@@ -49,6 +49,20 @@ non-positive *focal_px* / *baseline* / *min_slope*. A negative or non-finite
 
 Empty input (``slope`` with 0 elements) raises ``ValueError``.
 
+$$Z = \frac{f B}{\left| s \right|}$$
+
+この式が成り立つのは次の時だけ: `abs(slope) >= min_slope`
+
+Z = `return` · f = `focal_px` · B = `baseline` · s = `slope`
+
+
+$$Z = Z_{0}$$
+
+この式が成り立つのは次の時だけ: `abs(slope) < min_slope`
+
+Z = `return` · Z_0 = `far_depth`
+
+
 ## 詳しい使い方ガイド
 
 - [lightfield_depth ファミリ ガイド](../guides/lightfield_depth.md)

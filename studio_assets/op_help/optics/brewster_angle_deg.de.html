@@ -6,6 +6,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Brewster-Winkel [Grad] = atan(n2/n1) — bei diesem Winkel ist die p-polarisierte Reflexion exakt null.</p>
 <p>Genau der Winkel, bei dem ein Polarisationsfilter Spiegelungen auf Glas verschwinden lässt. Übergibt man den cos dieses Winkels an <code style="color:#22d3bf">fresnel_dielectric(..., &quot;p&quot;)</code>, wird 0 zurückgegeben (in Tests unter 1e-15 geprüft).</p>
+<p><code class="formula">\theta_{B} = \arctan \frac{n_{2}}{n_{1}}</code></p>
+<p>θ_B = <code style="color:#22d3bf">return</code> [deg] · n_1 = <code style="color:#22d3bf">n1</code> · n_2 = <code style="color:#22d3bf">n2</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Familienweiter Eingabevertrag (fail-closed)</h3>
 <p>Jeder optics-Operator prüft seine Eingabe vor der Berechnung (nichts rutscht stillschweigend durch):</p>
 <p style="margin:2px 0 2px 12px">• <b>Einheiten stecken im Argumentnamen</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>. Eine Verwechslung von mm und µm stürzt nicht ab, sondern liefert eine plausibel aussehende falsche Antwort; der Name verhindert das. Aus der Größenordnung wird nie auf die Einheit geschlossen.</p>
@@ -25,7 +27,7 @@
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:example_polarization_metal">example_polarization_metal</a> — <code style="color:#22d3bf">py -3.11 examples/example_polarization_metal.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:glass_and_mirror_optics">glass_and_mirror_optics</a> — <code style="color:#22d3bf">py -3.11 examples/glass_and_mirror_optics.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">measurement</code> als Eingabe)</h3>
-<p>—</p>
+<p><a style="color:#22d3bf" href="opoptics:grow_surface">grow_surface</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">interface</code>)</h3>
 <p><a style="color:#22d3bf" href="opoptics:fresnel_dielectric">fresnel_dielectric</a> · <a style="color:#22d3bf" href="opoptics:fresnel_conductor">fresnel_conductor</a> · <a style="color:#22d3bf" href="opoptics:critical_angle_deg">critical_angle_deg</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

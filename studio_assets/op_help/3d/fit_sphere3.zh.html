@@ -7,6 +7,10 @@
 <p>对 <code style="color:#22d3bf">(depth, row, col)</code> 点做几何最小二乘球拟合。</p>
 <p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
 <p>The algebraic (Kåsa) solution of <code style="color:#22d3bf">|P|^2 = 2 P·c + (r^2 - |c|^2)</code> is refined to the smallest sum of squared radial distances, which keeps the radius right when the points cover only a cap of the sphere. Exact for points on a sphere. Like every least-squares fit it follows outliers (<code style="color:#22d3bf">ransac_sphere</code> does not). Returns <code style="color:#22d3bf">center</code> (<code style="color:#22d3bf">cd/cr/cc</code>), radius <code style="color:#22d3bf">r</code>, and the RMS radial residual. Raises <code style="color:#22d3bf">ValueError</code> on &lt; 4 points or a coplanar set (no finite sphere).</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n}}</code></p>
+<p>s = <code style="color:#22d3bf">rms</code> · S = <code style="color:#22d3bf">sum((sqrt(sum((points - return[&#x27;center&#x27;])**2, axis=1)) - return[&#x27;r&#x27;])**2)</code> · n = <code style="color:#22d3bf">len(points)</code></p>
+<p>教科书中的形式(与本 op 的计算不同):</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n - 4}}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>

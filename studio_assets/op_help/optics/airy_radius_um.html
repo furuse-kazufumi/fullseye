@@ -6,6 +6,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>エアリーディスクの第 1 暗環までの半径 [µm] = 1.22 · λ · N(閉じた式)。</p>
 <p>微細な欠陥が「写るか」を決めるのは画素数ではなく、この回折の広がりと画素ピッチのどちらが大きいか。F5.6・550 nm なら 3.76 µm で、3.45 µm 画素とほぼ同じ ―― つまりそこから先は絞っても分解能は上がらない。</p>
+<p><code class="formula">r = 1.22 \lambda N</code></p>
+<p>r = <code style="color:#22d3bf">return</code> [µm] · λ = <code style="color:#22d3bf">wavelength_nm</code> [nm] · N = <code style="color:#22d3bf">f_number</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">ファミリ共通の入力契約(fail-closed)</h3>
 <p>optics の全 op は入力を検証してから計算する(黙って通さない):</p>
 <p style="margin:2px 0 2px 12px">• <b>単位は引数名に埋め込む</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。mm と µm の取り違えは crash ではなく「もっともらしく間違った答え」なので、名前で防ぐ。大きさから単位を推測する処理は一切しない。</p>
@@ -30,7 +32,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:vision_layout_from_catalog">vision_layout_from_catalog</a> — <code style="color:#22d3bf">py -3.11 examples/vision_layout_from_catalog.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">measurement</code> を入力に取れる)</h3>
-<p>—</p>
+<p><a style="color:#22d3bf" href="opoptics:grow_surface">grow_surface</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">scene</code>)</h3>
 <p><a style="color:#22d3bf" href="opoptics:scene_material">scene_material</a> · <a style="color:#22d3bf" href="opoptics:scene_plane">scene_plane</a> · <a style="color:#22d3bf" href="opoptics:scene_sphere">scene_sphere</a> · <a style="color:#22d3bf" href="opoptics:scene_box">scene_box</a> · <a style="color:#22d3bf" href="opoptics:scene_cylinder">scene_cylinder</a> · <a style="color:#22d3bf" href="opoptics:surface_defect">surface_defect</a> · <a style="color:#22d3bf" href="opoptics:surface_finish">surface_finish</a> · <a style="color:#22d3bf" href="opoptics:random_defects">random_defects</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

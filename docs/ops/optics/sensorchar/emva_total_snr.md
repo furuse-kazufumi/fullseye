@@ -27,6 +27,11 @@ SNR_total = η μ_p / √(σ²_d + DSNU²_1288 + σ²_q/K² + η μ_p + PRNU²_1
 
 **Raises** ``ValueError``: μ_p が負 / η が (0, 1] の外 / σ_d・DSNU・PRNU・σ_q² が負 / K が正でない。
 
+$$S = \frac{\eta \mu_{p}}{\sqrt{\sigma_{d}^{2} + D^{2} + \frac{\sigma_{q}^{2}}{K^{2}} + \eta \mu_{p} + ( P \eta \mu_{p} )^{2}}}$$
+
+S = `return[0, 2]` · η = `eta` · μ_p = `mu_p` · σ_d = `sigma_d` · D = `dsnu_e` · P = `prnu` · σ_q = `sqrt(sigma_q2)` · K = `K`
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -55,7 +60,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`matrix` を入力に取れる)
 
-[abcd_trace](../geometric/abcd_trace.md) · [emva_filter_distortion](emva_filter_distortion.md) · [mueller_apply](../polarization/mueller_apply.md) · [mueller_checks](../polarization/mueller_checks.md) · [equirect_rotate](../omni360/equirect_rotate.md) · [pixel_shift_capture](../pixelshift/pixel_shift_capture.md) · [pixel_shift_merge](../pixelshift/pixel_shift_merge.md) · [pixel_shift_motion_mask](../pixelshift/pixel_shift_motion_mask.md)
+[abcd_trace](../geometric/abcd_trace.md) · [emva_filter_distortion](emva_filter_distortion.md) · [grow_surface](../grown_surface/grow_surface.md) · [mueller_apply](../polarization/mueller_apply.md) · [mueller_checks](../polarization/mueller_checks.md) · [equirect_rotate](../omni360/equirect_rotate.md) · [pixel_shift_capture](../pixelshift/pixel_shift_capture.md) · [pixel_shift_merge](../pixelshift/pixel_shift_merge.md)
 
 ## 同カテゴリ(`sensorchar`)
 

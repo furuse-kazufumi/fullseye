@@ -61,15 +61,15 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3751,
+    "executable": 3801,
     "reasons": {
-      "python_signature": 2786,
+      "python_signature": 2836,
       "registry": 964
     },
     "not_executable_reasons": {
       "generic_algorithm_layer_run_by_api.run_algo": 3,
       "python_signature_has_fewer_inputs_than_graph": 1,
-      "unknown_input_or_output_sort": 214
+      "unknown_input_or_output_sort": 229
     }
   },
   "sources": {
@@ -415,9 +415,9 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 3969,
-    "conversion_pairs": 445,
-    "conversion_edge_incidence": 2646
+    "edges": 4034,
+    "conversion_pairs": 446,
+    "conversion_edge_incidence": 2744
   },
   "nodes": [
     {
@@ -842,8 +842,8 @@
       "sort": "image",
       "container": "dense_array",
       "size_hint": "input-dependent",
-      "produced_by": 739,
-      "consumed_by": 1116,
+      "produced_by": 741,
+      "consumed_by": 1133,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -953,7 +953,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 97,
-      "consumed_by": 284,
+      "consumed_by": 287,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -986,7 +986,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 26,
-      "consumed_by": 56,
+      "consumed_by": 57,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1074,7 +1074,7 @@
       "container": "sparse_set",
       "size_hint": "input-dependent",
       "produced_by": 87,
-      "consumed_by": 325,
+      "consumed_by": 329,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1205,7 +1205,7 @@
       "sort": "rgba",
       "container": "structured_value",
       "size_hint": "input-dependent",
-      "produced_by": 11,
+      "produced_by": 12,
       "consumed_by": 9,
       "generator": true,
       "type_check": true,
@@ -1227,8 +1227,8 @@
       "sort": "rgbimage",
       "container": "dense_array",
       "size_hint": "input-dependent",
-      "produced_by": 43,
-      "consumed_by": 51,
+      "produced_by": 45,
+      "consumed_by": 53,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1294,7 +1294,7 @@
       "container": "scalar",
       "size_hint": "input-dependent",
       "produced_by": 93,
-      "consumed_by": 408,
+      "consumed_by": 444,
       "generator": false,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1327,7 +1327,7 @@
       "container": "dense_array",
       "size_hint": "input-dependent",
       "produced_by": 61,
-      "consumed_by": 111,
+      "consumed_by": 116,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1393,7 +1393,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 166,
-      "consumed_by": 433,
+      "consumed_by": 441,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1480,8 +1480,8 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1367,
-      "consumed_by": 658,
+      "produced_by": 1424,
+      "consumed_by": 686,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1491,8 +1491,8 @@
       "sort": "text",
       "container": "structured_value",
       "size_hint": "input-dependent",
-      "produced_by": 14,
-      "consumed_by": 28,
+      "produced_by": 16,
+      "consumed_by": 35,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1524,8 +1524,8 @@
       "sort": "unknown",
       "container": "structured_value",
       "size_hint": "input-dependent",
-      "produced_by": 106,
-      "consumed_by": 181,
+      "produced_by": 107,
+      "consumed_by": 200,
       "generator": false,
       "type_check": false,
       "choose_when": "undocumented",
@@ -1569,7 +1569,7 @@
       "container": "dense_array",
       "size_hint": "input-dependent",
       "produced_by": 74,
-      "consumed_by": 125,
+      "consumed_by": 126,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -32890,6 +32890,1118 @@
       "source_ref": "S00001"
     },
     {
+      "op": "soft_solid_mesh",
+      "inputs": [
+        "mesh"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "softmesh",
+        "callable": "soft_solid_mesh"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "softmesh",
+        "callable": "soft_solid_mesh"
+      },
+      "parameter_schema": [
+        {
+          "name": "edge_mm",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "feature_angle_deg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 30.0
+        },
+        {
+          "name": "min_dihedral_deg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 5.0
+        },
+        {
+          "name": "max_volume_error",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.03
+        },
+        {
+          "name": "curved",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": true
+        },
+        {
+          "name": "refine",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "seed",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "soft_box_mesh",
+      "inputs": [],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "source",
+      "consumes_input": false,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "softmesh",
+        "callable": "soft_box_mesh"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "softmesh",
+        "callable": "soft_box_mesh"
+      },
+      "parameter_schema": [
+        {
+          "name": "size_mm",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "divisions",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "soft_material",
+      "inputs": [],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "source",
+      "consumes_input": false,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "softbody",
+        "callable": "soft_material"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "softbody",
+        "callable": "soft_material"
+      },
+      "parameter_schema": [
+        {
+          "name": "kind",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "source",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "young_mpa",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "poisson",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "c1_mpa",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "c2_mpa",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "density_kg_m3",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: source",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "soft_equilibrium",
+      "inputs": [
+        "table",
+        "table"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "input_roles": [
+        "mesh",
+        "material"
+      ],
+      "runtime_target": {
+        "module": "softbody",
+        "callable": "soft_equilibrium"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "softbody",
+        "callable": "soft_equilibrium"
+      },
+      "parameter_schema": [
+        {
+          "name": "supports",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "loads",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "contacts",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "gravity_mm_s2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "gravity_ramp",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "name": "steps",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1
+        },
+        {
+          "name": "max_stress_jump",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.35
+        },
+        {
+          "name": "tol",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1e-09
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "soft_grip",
+      "inputs": [
+        "table",
+        "table"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "input_roles": [
+        "mesh",
+        "material"
+      ],
+      "runtime_target": {
+        "module": "softgrip",
+        "callable": "soft_grip"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "softgrip",
+        "callable": "soft_grip"
+      },
+      "parameter_schema": [
+        {
+          "name": "squeeze_mm",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "friction",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "axis",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "gravity_mm_s2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            0.0,
+            0.0,
+            -9806.65
+          ]
+        },
+        {
+          "name": "steps",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 4
+        },
+        {
+          "name": "max_stress_jump",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.35
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "cable_properties",
+      "inputs": [],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "source",
+      "consumes_input": false,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "softrod",
+        "callable": "cable_properties"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "softrod",
+        "callable": "cable_properties"
+      },
+      "parameter_schema": [
+        {
+          "name": "source",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "diameter_mm",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "inner_diameter_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "young_mpa",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "poisson",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.4
+        },
+        {
+          "name": "bend_nmm2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "twist_nmm2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "axial_n",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "mass_g_per_m",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "min_bend_radius_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: source",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "cable_shape",
+      "inputs": [
+        "table"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "softrod",
+        "callable": "cable_shape"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "softrod",
+        "callable": "cable_shape"
+      },
+      "parameter_schema": [
+        {
+          "name": "length_mm",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "holds",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "gravity",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            0.0,
+            0.0,
+            -1.0
+          ]
+        },
+        {
+          "name": "forces",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "natural_radius_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "natural_axis",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "guess_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "surfaces",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "elements",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 80
+        },
+        {
+          "name": "steps",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 20
+        },
+        {
+          "name": "other_starts",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 6
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "cable_stiffness_from_shape",
+      "inputs": [
+        "points"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "softrod",
+        "callable": "cable_stiffness_from_shape"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "softrod",
+        "callable": "cable_stiffness_from_shape"
+      },
+      "parameter_schema": [
+        {
+          "name": "mass_g_per_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "bend_nmm2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "gravity",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "down"
+        },
+        {
+          "name": "free_end",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        },
+        {
+          "name": "end_load_n",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "noise_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "scale_error",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "end_error_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "checked_plain",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        },
+        {
+          "name": "max_error",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.25
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "cad_read_step",
+      "inputs": [],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "source",
+      "consumes_input": false,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "cadstress",
+        "callable": "cad_read_step"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "cadstress",
+        "callable": "cad_read_step"
+      },
+      "parameter_schema": [
+        {
+          "name": "path",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "tolerance_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.01
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: path",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "cad_solve_stress",
+      "inputs": [
+        "table"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "cadstress",
+        "callable": "cad_solve_stress"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "cadstress",
+        "callable": "cad_solve_stress"
+      },
+      "parameter_schema": [
+        {
+          "name": "young_mpa",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "poisson",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "supports",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "loads",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "thickness_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "mm_per_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "method",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "auto"
+        },
+        {
+          "name": "edge_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "refine",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "read_at_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "cad_compare_photo",
+      "inputs": [
+        "image",
+        "image",
+        "table"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "input_roles": [
+        "photo_before",
+        "photo_after",
+        "calculation"
+      ],
+      "runtime_target": {
+        "module": "cadphoto",
+        "callable": "cad_compare_photo"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "cadphoto",
+        "callable": "cad_compare_photo"
+      },
+      "parameter_schema": [
+        {
+          "name": "mm_per_px",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "origin_px",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "region",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "still_photos",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "measured_load_n",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "y_up",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        },
+        {
+          "name": "noise_pairs",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 8
+        },
+        {
+          "name": "seed",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
       "op": "laplacian_smooth",
       "inputs": [
         "mesh"
@@ -59636,6 +60748,212 @@
           "verified_through_mcp_pipeline"
         ]
       },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00006"
+    },
+    {
+      "op": "grow_surface",
+      "inputs": [
+        "unknown"
+      ],
+      "output": "table",
+      "category": "optics",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00006"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00006"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "surfacegrow",
+        "callable": "grow_surface"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00006"
+    },
+    {
+      "op": "surface_image",
+      "inputs": [
+        "table"
+      ],
+      "output": "rgbimage",
+      "category": "optics",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00006"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00006"
+        }
+      ],
+      "runtime_target": {
+        "module": "surfacegrow",
+        "callable": "surface_image"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "surfacegrow",
+        "callable": "surface_image"
+      },
+      "parameter_schema": [
+        {
+          "name": "light_zenith_deg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 75.0
+        },
+        {
+          "name": "light_azimuth_deg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "view_zenith_deg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "diffuse",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.05
+        },
+        {
+          "name": "levels",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 8
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00006"
+    },
+    {
+      "op": "surface_parts",
+      "inputs": [],
+      "output": "table",
+      "category": "optics",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "source",
+      "consumes_input": false,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00006"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00006"
+        }
+      ],
+      "runtime_target": {
+        "module": "surfacegrow",
+        "callable": "surface_parts"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "surfacegrow",
+        "callable": "surface_parts"
+      },
+      "parameter_schema": [],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00006"
+    },
+    {
+      "op": "surface_recipes",
+      "inputs": [],
+      "output": "table",
+      "category": "optics",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "source",
+      "consumes_input": false,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00006"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00006"
+        }
+      ],
+      "runtime_target": {
+        "module": "surfacegrow",
+        "callable": "surface_recipes"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "surfacegrow",
+        "callable": "surface_recipes"
+      },
+      "parameter_schema": [],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
       "bundle_semantics": "unknown",
       "source_ref": "S00006"
     },
@@ -99017,6 +100335,431 @@
       "source_ref": "S00006"
     },
     {
+      "op": "drop_profile",
+      "inputs": [
+        "scalar",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "optics",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00006"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00006"
+        }
+      ],
+      "input_roles": [
+        "volume_ul",
+        "contact_angle_deg"
+      ],
+      "runtime_target": {
+        "module": "dropshape",
+        "callable": "drop_profile"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "dropshape",
+        "callable": "drop_profile"
+      },
+      "parameter_schema": [
+        {
+          "name": "surface_tension_mn_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 72.8
+        },
+        {
+          "name": "delta_rho_kg_m3",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 997.0
+        },
+        {
+          "name": "g_m_s2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 9.80665
+        },
+        {
+          "name": "n_steps",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 2000
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00006"
+    },
+    {
+      "op": "drop_shape_fit",
+      "inputs": [
+        "points",
+        "unknown",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "optics",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00006"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00006"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "dropshape",
+        "callable": "drop_shape_fit"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00006"
+    },
+    {
+      "op": "drop_contact_angles",
+      "inputs": [
+        "points",
+        "unknown"
+      ],
+      "output": "table",
+      "category": "optics",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00006"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00006"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "dropshape",
+        "callable": "drop_contact_angles"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00006"
+    },
+    {
+      "op": "drop_baseline_detect",
+      "inputs": [
+        "points"
+      ],
+      "output": "table",
+      "category": "optics",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00006"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00006"
+        }
+      ],
+      "runtime_target": {
+        "module": "dropshape",
+        "callable": "drop_baseline_detect"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "dropshape",
+        "callable": "drop_baseline_detect"
+      },
+      "parameter_schema": [
+        {
+          "name": "min_turn_deg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 20.0
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00006"
+    },
+    {
+      "op": "bos_synth",
+      "inputs": [
+        "image",
+        "image",
+        "scalar",
+        "scalar",
+        "scalar",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "optics",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00006"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00006"
+        }
+      ],
+      "input_roles": [
+        "background",
+        "density_kg_m3",
+        "object_pixel_size_m",
+        "depth_m",
+        "background_distance_m",
+        "background_pixel_size_m"
+      ],
+      "runtime_target": {
+        "module": "bos",
+        "callable": "bos_synth"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "bos",
+        "callable": "bos_synth"
+      },
+      "parameter_schema": [
+        {
+          "name": "gladstone_dale_m3_kg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.000226
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00006"
+    },
+    {
+      "op": "bos_measure",
+      "inputs": [
+        "image",
+        "image",
+        "scalar",
+        "scalar",
+        "scalar",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "optics",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00006"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00006"
+        }
+      ],
+      "input_roles": [
+        "reference",
+        "distorted",
+        "object_pixel_size_m",
+        "depth_m",
+        "background_distance_m",
+        "background_pixel_size_m"
+      ],
+      "runtime_target": {
+        "module": "bos",
+        "callable": "bos_measure"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "bos",
+        "callable": "bos_measure"
+      },
+      "parameter_schema": [
+        {
+          "name": "gladstone_dale_m3_kg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.000226
+        },
+        {
+          "name": "method",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "lk"
+        },
+        {
+          "name": "window",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 15
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00006"
+    },
+    {
+      "op": "bos_density_from_temperature",
+      "inputs": [
+        "image"
+      ],
+      "output": "image",
+      "category": "optics",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00006"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00006"
+        }
+      ],
+      "runtime_target": {
+        "module": "bos",
+        "callable": "bos_density_from_temperature"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "bos",
+        "callable": "bos_density_from_temperature"
+      },
+      "parameter_schema": [
+        {
+          "name": "pressure_pa",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 101325.0
+        },
+        {
+          "name": "gas_constant_j_kg_k",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 287.05
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00006"
+    },
+    {
       "op": "brazilian_disc_stress",
       "inputs": [],
       "output": "table",
@@ -120751,6 +122494,915 @@
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
       "mcp_probe": "unsupported_value",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "object_learn",
+      "inputs": [
+        "table"
+      ],
+      "output": "table",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "runtime_target": {
+        "module": "partlearn",
+        "callable": "object_learn"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "partlearn",
+        "callable": "object_learn"
+      },
+      "parameter_schema": [
+        {
+          "name": "good",
+          "type": "list[int]",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "bad",
+          "type": "list[int]",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "items",
+          "type": "str | list[str] | None",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "method",
+          "type": "str",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "normal"
+        },
+        {
+          "name": "miss_cost",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1.0
+        },
+        {
+          "name": "taken",
+          "type": "str | list | None",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "part",
+          "type": "str | list | None",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "tone",
+          "type": "str | list[str] | None",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "turned",
+          "type": "bool | None",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "periods",
+          "type": "dict | None",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "folds",
+          "type": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 5
+        },
+        {
+          "name": "repeats",
+          "type": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 2
+        },
+        {
+          "name": "most_missing",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.05
+        },
+        {
+          "name": "most_items",
+          "type": "int | None",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "object_judge",
+      "inputs": [
+        "table",
+        "table"
+      ],
+      "output": "table",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "input_roles": [
+        "model",
+        "table"
+      ],
+      "runtime_target": {
+        "module": "partlearn",
+        "callable": "object_judge"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "partlearn",
+        "callable": "object_judge"
+      },
+      "parameter_schema": [],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "drift_baseline",
+      "inputs": [
+        "table",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "runtime_target": {
+        "module": "inspectdrift",
+        "callable": "drift_baseline"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "inspectdrift",
+        "callable": "drift_baseline"
+      },
+      "parameter_schema": [
+        {
+          "name": "version",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": ""
+        },
+        {
+          "name": "golden",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "defect_scores",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "drift_monitor",
+      "inputs": [
+        "table",
+        "table"
+      ],
+      "output": "table",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "input_roles": [
+        "baseline",
+        "streams"
+      ],
+      "runtime_target": {
+        "module": "inspectdrift",
+        "callable": "drift_monitor"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "inspectdrift",
+        "callable": "drift_monitor"
+      },
+      "parameter_schema": [
+        {
+          "name": "golden",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "lam",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.1
+        },
+        {
+          "name": "false_alarm_every",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 100000
+        },
+        {
+          "name": "warn_every",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "window",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 50
+        },
+        {
+          "name": "at",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "audit_prev",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "previous",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "allow_missing",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        },
+        {
+          "name": "autocorrelation",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": true
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "drift_audit_check",
+      "inputs": [
+        "unknown"
+      ],
+      "output": "table",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "inspectdrift",
+        "callable": "drift_audit_check"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "scratch_reference",
+      "inputs": [
+        "seq<image>"
+      ],
+      "output": "table",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "runtime_target": {
+        "module": "scratches",
+        "callable": "scratch_reference"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "scratches",
+        "callable": "scratch_reference"
+      },
+      "parameter_schema": [
+        {
+          "name": "widths_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            1.0,
+            3.0
+          ]
+        },
+        {
+          "name": "lengths_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            16,
+            32,
+            64
+          ]
+        },
+        {
+          "name": "background_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 8.0
+        },
+        {
+          "name": "n_directions",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "segments",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 4
+        },
+        {
+          "name": "kth",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "stack_global",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "scratch_regions",
+      "inputs": [
+        "image"
+      ],
+      "output": "table",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "runtime_target": {
+        "module": "scratches",
+        "callable": "scratch_regions"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "scratches",
+        "callable": "scratch_regions"
+      },
+      "parameter_schema": [
+        {
+          "name": "false_per_image",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.1
+        },
+        {
+          "name": "polarity",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "dark"
+        },
+        {
+          "name": "reference",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "widths_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            1.0,
+            3.0
+          ]
+        },
+        {
+          "name": "lengths_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            16,
+            32,
+            64
+          ]
+        },
+        {
+          "name": "background_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 8.0
+        },
+        {
+          "name": "n_directions",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "segments",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 4
+        },
+        {
+          "name": "kth",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "line_reference",
+      "inputs": [
+        "seq<image>"
+      ],
+      "output": "table",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "runtime_target": {
+        "module": "linedefects",
+        "callable": "line_reference"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "linedefects",
+        "callable": "line_reference"
+      },
+      "parameter_schema": [
+        {
+          "name": "widths_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            1.0,
+            3.0
+          ]
+        },
+        {
+          "name": "lengths_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            16,
+            32,
+            64
+          ]
+        },
+        {
+          "name": "background_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 8.0
+        },
+        {
+          "name": "n_directions",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "segments",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 4
+        },
+        {
+          "name": "kth",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "stack_global",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "line_defects",
+      "inputs": [
+        "image"
+      ],
+      "output": "table",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "runtime_target": {
+        "module": "linedefects",
+        "callable": "line_defects"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "linedefects",
+        "callable": "line_defects"
+      },
+      "parameter_schema": [
+        {
+          "name": "false_per_image",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.1
+        },
+        {
+          "name": "score_map",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "threshold",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "reference",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "polarity",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "both"
+        },
+        {
+          "name": "region",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "min_length_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "max_width_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 24.0
+        },
+        {
+          "name": "widths_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            1.0,
+            3.0
+          ]
+        },
+        {
+          "name": "lengths_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            16,
+            32,
+            64
+          ]
+        },
+        {
+          "name": "background_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 8.0
+        },
+        {
+          "name": "n_directions",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "segments",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 4
+        },
+        {
+          "name": "kth",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
       "bundle_semantics": "unknown",
       "source_ref": "S00016"
     },
@@ -165757,11 +168409,958 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
+        },
+        {
+          "name": "things",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "leave_out",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
         }
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
       "mcp_probe": "sample_run_failed",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "arm_reach",
+      "inputs": [
+        "table",
+        "matrix"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "runtime_target": {
+        "module": "armreach",
+        "callable": "arm_reach"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "armreach",
+        "callable": "arm_reach"
+      },
+      "parameter_schema": [
+        {
+          "name": "where",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "task",
+          "type": "str",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "pose"
+        },
+        {
+          "name": "sort",
+          "type": "str",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "-smallest"
+        },
+        {
+          "name": "values",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "start_rad",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "rolls",
+          "type": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 12
+        },
+        {
+          "name": "floor_z_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "sheet_pose",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "sheet_size_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "tool_radius_m",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.005
+        },
+        {
+          "name": "radius_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "mounted",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "things",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "leave_out",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "reasons",
+          "type": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 100
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "arm_with_rods",
+      "inputs": [
+        "table",
+        "unknown"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "armcell",
+        "callable": "arm_with_rods"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "arm_attach",
+      "inputs": [
+        "table",
+        "unknown",
+        "unknown",
+        "matrix"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "input_roles": [
+        "arm",
+        "name",
+        "shape",
+        "pose"
+      ],
+      "runtime_target": {
+        "module": "armcell",
+        "callable": "arm_attach"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "arm_grasp",
+      "inputs": [
+        "table",
+        "unknown",
+        "unknown",
+        "signal"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "input_roles": [
+        "arm",
+        "things",
+        "name",
+        "q_rad"
+      ],
+      "runtime_target": {
+        "module": "armcell",
+        "callable": "arm_grasp"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "arm_release",
+      "inputs": [
+        "table",
+        "unknown",
+        "unknown",
+        "signal"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "input_roles": [
+        "arm",
+        "things",
+        "name",
+        "q_rad"
+      ],
+      "runtime_target": {
+        "module": "armcell",
+        "callable": "arm_release"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "arm_motion_clearance",
+      "inputs": [
+        "table",
+        "matrix"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "runtime_target": {
+        "module": "armplan",
+        "callable": "arm_motion_clearance"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "armplan",
+        "callable": "arm_motion_clearance"
+      },
+      "parameter_schema": [
+        {
+          "name": "floor_z_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "things",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "leave_out",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "mounted",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "tool_radius_m",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.005
+        },
+        {
+          "name": "radius_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "tol_m",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.001
+        },
+        {
+          "name": "leaving",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "leave_gap_m",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.003
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "arm_gripper_clearance",
+      "inputs": [
+        "table",
+        "signal",
+        "unknown"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "armplan",
+        "callable": "arm_gripper_clearance"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "arm_free_path",
+      "inputs": [
+        "table",
+        "signal",
+        "signal"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "input_roles": [
+        "arm",
+        "start_rad",
+        "goal_rad"
+      ],
+      "runtime_target": {
+        "module": "armplan",
+        "callable": "arm_free_path"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "armplan",
+        "callable": "arm_free_path"
+      },
+      "parameter_schema": [
+        {
+          "name": "clearance_m",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.01
+        },
+        {
+          "name": "floor_z_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "things",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "leave_out",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "mounted",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "tool_radius_m",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.005
+        },
+        {
+          "name": "radius_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "step_deg",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 2.0
+        },
+        {
+          "name": "max_nodes",
+          "type": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 4000
+        },
+        {
+          "name": "max_rows",
+          "type": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 100000
+        },
+        {
+          "name": "max_s",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 300.0
+        },
+        {
+          "name": "seed",
+          "type": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "arm_urdf_write",
+      "inputs": [
+        "table"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "runtime_target": {
+        "module": "armmoveit",
+        "callable": "arm_urdf_write"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "armmoveit",
+        "callable": "arm_urdf_write"
+      },
+      "parameter_schema": [
+        {
+          "name": "states",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "tool_radius_m",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.005
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "arm_srdf_read",
+      "inputs": [
+        "unknown"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "armmoveit",
+        "callable": "arm_srdf_read"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "arm_scene_write",
+      "inputs": [
+        "table"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "runtime_target": {
+        "module": "armmoveit",
+        "callable": "arm_scene_write"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "armmoveit",
+        "callable": "arm_scene_write"
+      },
+      "parameter_schema": [
+        {
+          "name": "things",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "q_rad",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "leave_out",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "frame",
+          "type": "str",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "world"
+        },
+        {
+          "name": "tool_radius_m",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.005
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "arm_scene_read",
+      "inputs": [
+        "table"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "runtime_target": {
+        "module": "armmoveit",
+        "callable": "arm_scene_read"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "armmoveit",
+        "callable": "arm_scene_read"
+      },
+      "parameter_schema": [
+        {
+          "name": "frame",
+          "type": "str",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "world"
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -181861,6 +185460,651 @@
           "verified_through_mcp_pipeline"
         ]
       },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "scalar_transport_2d",
+      "inputs": [
+        "image",
+        "unknown",
+        "scalar",
+        "scalar",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "input_roles": [
+        "concentration",
+        "velocity_m_s",
+        "diffusivity_m2_s",
+        "cell_size_m",
+        "duration_s"
+      ],
+      "runtime_target": {
+        "module": "scalartransport",
+        "callable": "scalar_transport_2d"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: source",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "scalar_transport_3d",
+      "inputs": [
+        "voxel",
+        "unknown",
+        "scalar",
+        "scalar",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "input_roles": [
+        "concentration",
+        "velocity_m_s",
+        "diffusivity_m2_s",
+        "cell_size_m",
+        "duration_s"
+      ],
+      "runtime_target": {
+        "module": "scalartransport",
+        "callable": "scalar_transport_3d"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: source",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "gaussian_puff",
+      "inputs": [
+        "unknown",
+        "scalar",
+        "unknown",
+        "scalar"
+      ],
+      "output": "unknown",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "input_roles": [
+        "shape",
+        "cell_size_m",
+        "centre_m",
+        "sigma_m"
+      ],
+      "runtime_target": {
+        "module": "scalartransport",
+        "callable": "gaussian_puff"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "shallow_water_2d",
+      "inputs": [
+        "image",
+        "scalar",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "input_roles": [
+        "depth_m",
+        "cell_size_m",
+        "duration_s"
+      ],
+      "runtime_target": {
+        "module": "shallowwater",
+        "callable": "shallow_water_2d"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "shallowwater",
+        "callable": "shallow_water_2d"
+      },
+      "parameter_schema": [
+        {
+          "name": "bed_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "velocity_m_s",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "boundary",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "closed"
+        },
+        {
+          "name": "order",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 2
+        },
+        {
+          "name": "gravity_m_s2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 9.81
+        },
+        {
+          "name": "dt_s",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "n_frames",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 11
+        },
+        {
+          "name": "dry_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1e-06
+        },
+        {
+          "name": "refinement",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "thacker_bowl",
+      "inputs": [
+        "unknown",
+        "scalar",
+        "scalar",
+        "scalar",
+        "scalar",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "input_roles": [
+        "shape",
+        "cell_size_m",
+        "t_s",
+        "h0_m",
+        "a_m",
+        "eta_m"
+      ],
+      "runtime_target": {
+        "module": "shallowwater",
+        "callable": "thacker_bowl"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "tank_drain",
+      "inputs": [
+        "signal",
+        "scalar",
+        "scalar",
+        "unknown"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "input_roles": [
+        "time_s",
+        "initial_height_m",
+        "orifice_area_m2",
+        "tank_area_m2"
+      ],
+      "runtime_target": {
+        "module": "liquidvessel",
+        "callable": "tank_drain"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "pour_from_tilt",
+      "inputs": [
+        "signal",
+        "scalar",
+        "scalar",
+        "scalar",
+        "scalar",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "input_roles": [
+        "time_s",
+        "length_m",
+        "width_m",
+        "lip_height_m",
+        "initial_depth_m",
+        "omega_deg_s"
+      ],
+      "runtime_target": {
+        "module": "liquidvessel",
+        "callable": "pour_from_tilt"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "liquidvessel",
+        "callable": "pour_from_tilt"
+      },
+      "parameter_schema": [
+        {
+          "name": "start_deg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "max_deg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "discharge_coefficient",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.62
+        },
+        {
+          "name": "g_m_s2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 9.80665
+        },
+        {
+          "name": "max_step_s",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "slosh_modes",
+      "inputs": [
+        "scalar"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "runtime_target": {
+        "module": "liquidvessel",
+        "callable": "slosh_modes"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "liquidvessel",
+        "callable": "slosh_modes"
+      },
+      "parameter_schema": [
+        {
+          "name": "length_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "radius_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "n_modes",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 3
+        },
+        {
+          "name": "m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1
+        },
+        {
+          "name": "g_m_s2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 9.80665
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "slosh_period_fit",
+      "inputs": [
+        "signal",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "runtime_target": {
+        "module": "liquidvessel",
+        "callable": "slosh_period_fit"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "liquidvessel",
+        "callable": "slosh_period_fit"
+      },
+      "parameter_schema": [
+        {
+          "name": "depth_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -225512,6 +229756,701 @@
       "source_ref": "S00038"
     },
     {
+      "op": "formula_image",
+      "inputs": [
+        "text"
+      ],
+      "output": "rgba",
+      "category": "annotate",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00038"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00038"
+        }
+      ],
+      "runtime_target": {
+        "module": "formula",
+        "callable": "formula_image"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "formula",
+        "callable": "formula_image"
+      },
+      "parameter_schema": [
+        {
+          "name": "font_size",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 32
+        },
+        {
+          "name": "color",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "background",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "pad",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 4
+        },
+        {
+          "name": "font_path",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: font_path",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00038"
+    },
+    {
+      "op": "formula_svg",
+      "inputs": [
+        "text"
+      ],
+      "output": "text",
+      "category": "annotate",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00038"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00038"
+        }
+      ],
+      "runtime_target": {
+        "module": "formula",
+        "callable": "formula_svg"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "formula",
+        "callable": "formula_svg"
+      },
+      "parameter_schema": [
+        {
+          "name": "font_size",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 32
+        },
+        {
+          "name": "color",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "background",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "pad",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 4
+        },
+        {
+          "name": "font_path",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: font_path",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00038"
+    },
+    {
+      "op": "formula_mathml",
+      "inputs": [
+        "text"
+      ],
+      "output": "text",
+      "category": "annotate",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00038"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00038"
+        }
+      ],
+      "runtime_target": {
+        "module": "formula",
+        "callable": "formula_mathml"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "formula",
+        "callable": "formula_mathml"
+      },
+      "parameter_schema": [
+        {
+          "name": "display",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": true
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00038"
+    },
+    {
+      "op": "op_formula",
+      "inputs": [
+        "text"
+      ],
+      "output": "table",
+      "category": "annotate",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00038"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00038"
+        }
+      ],
+      "runtime_target": {
+        "module": "formula_ops",
+        "callable": "op_formula"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "formula_ops",
+        "callable": "op_formula"
+      },
+      "parameter_schema": [
+        {
+          "name": "arguments",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00038"
+    },
+    {
+      "op": "formula_values",
+      "inputs": [
+        "text",
+        "table"
+      ],
+      "output": "table",
+      "category": "annotate",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00038"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00038"
+        }
+      ],
+      "runtime_target": {
+        "module": "formula",
+        "callable": "formula_values"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "formula",
+        "callable": "formula_values"
+      },
+      "parameter_schema": [
+        {
+          "name": "unit",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": ""
+        },
+        {
+          "name": "digits",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 4
+        },
+        {
+          "name": "answer",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "units",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": true
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00038"
+    },
+    {
+      "op": "annotate_formula_layout",
+      "inputs": [
+        "text"
+      ],
+      "output": "table",
+      "category": "annotate",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00038"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00038"
+        }
+      ],
+      "runtime_target": {
+        "module": "formula",
+        "callable": "annotate_formula_layout"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "formula",
+        "callable": "annotate_formula_layout"
+      },
+      "parameter_schema": [
+        {
+          "name": "xy",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "anchor",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "lt"
+        },
+        {
+          "name": "font_size",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 20
+        },
+        {
+          "name": "pad",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 6
+        },
+        {
+          "name": "outline",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0
+        },
+        {
+          "name": "font_path",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: font_path",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00038"
+    },
+    {
+      "op": "annotate_formula",
+      "inputs": [
+        "image",
+        "text"
+      ],
+      "output": "image",
+      "category": "annotate",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00038"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00038"
+        }
+      ],
+      "runtime_target": {
+        "module": "formula",
+        "callable": "annotate_formula"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "formula",
+        "callable": "annotate_formula"
+      },
+      "parameter_schema": [
+        {
+          "name": "xy",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "anchor",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "lt"
+        },
+        {
+          "name": "font_size",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 20
+        },
+        {
+          "name": "color",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "neutral"
+        },
+        {
+          "name": "text_color",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "box_color",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "box_alpha",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.72
+        },
+        {
+          "name": "pad",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 6
+        },
+        {
+          "name": "border",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0
+        },
+        {
+          "name": "border_color",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "outline",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0
+        },
+        {
+          "name": "outline_color",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "font_path",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "scheme",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "okabe_ito"
+        },
+        {
+          "name": "min_contrast",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "style",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: font_path",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00038"
+    },
+    {
+      "op": "result_latex",
+      "inputs": [
+        "table"
+      ],
+      "output": "table",
+      "category": "annotate",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00038"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00038"
+        }
+      ],
+      "runtime_target": {
+        "module": "formula",
+        "callable": "result_latex"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "formula",
+        "callable": "result_latex"
+      },
+      "parameter_schema": [
+        {
+          "name": "kind",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "digits",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 4
+        },
+        {
+          "name": "names",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            "x",
+            "y"
+          ]
+        },
+        {
+          "name": "errors",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "columns",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "units",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00038"
+    },
+    {
       "op": "srgb_to_linear",
       "inputs": [
         "rgb"
@@ -233677,6 +238616,209 @@
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
       "mcp_probe": "output_type_differs_from_declared",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00041"
+    },
+    {
+      "op": "illuminant_estimate",
+      "inputs": [
+        "rgbimage"
+      ],
+      "output": "table",
+      "category": "colortransport",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00041"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00041"
+        }
+      ],
+      "runtime_target": {
+        "module": "colorconstancy",
+        "callable": "illuminant_estimate"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "colorconstancy",
+        "callable": "illuminant_estimate"
+      },
+      "parameter_schema": [
+        {
+          "name": "method",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "reference",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "encoding",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "srgb"
+        },
+        {
+          "name": "p",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 6.0
+        },
+        {
+          "name": "sigma",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1.0
+        },
+        {
+          "name": "percentile",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 99.0
+        },
+        {
+          "name": "saturation",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.98
+        },
+        {
+          "name": "mask",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "tiles",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 4
+        },
+        {
+          "name": "mixed_deg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 3.0
+        },
+        {
+          "name": "full_scale",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00041"
+    },
+    {
+      "op": "white_balance",
+      "inputs": [
+        "rgbimage",
+        "table"
+      ],
+      "output": "rgbimage",
+      "category": "colortransport",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00041"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00041"
+        }
+      ],
+      "runtime_target": {
+        "module": "colorconstancy",
+        "callable": "white_balance"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "colorconstancy",
+        "callable": "white_balance"
+      },
+      "parameter_schema": [
+        {
+          "name": "encoding",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "card_value",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "full_scale",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "return_info",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
       "bundle_semantics": "unknown",
       "source_ref": "S00041"
     },
@@ -252465,6 +257607,100 @@
       "source_ref": "S00054"
     },
     {
+      "op": "dic_displacement",
+      "inputs": [
+        "image",
+        "image"
+      ],
+      "output": "table",
+      "category": "piv",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00054"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00054"
+        }
+      ],
+      "input_roles": [
+        "prev",
+        "nxt"
+      ],
+      "runtime_target": {
+        "module": "dic",
+        "callable": "dic_displacement"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "dic",
+        "callable": "dic_displacement"
+      },
+      "parameter_schema": [
+        {
+          "name": "window",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 21
+        },
+        {
+          "name": "region",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "next_region",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "max_passes",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 8
+        },
+        {
+          "name": "motion_tolerance_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.08
+        },
+        {
+          "name": "residual_limit",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.35
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00054"
+    },
+    {
       "op": "strain_from_displacement",
       "inputs": [
         "image",
@@ -252525,12 +257761,208 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": 1.0
+        },
+        {
+          "name": "region",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "min_fraction",
+          "type": "float",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.25
         }
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
       "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
+      "source_ref": "S00054"
+    },
+    {
+      "op": "stress_from_strain",
+      "inputs": [
+        "image",
+        "image",
+        "image"
+      ],
+      "output": "table",
+      "category": "piv",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00054"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00054"
+        }
+      ],
+      "input_roles": [
+        "exx",
+        "eyy",
+        "exy"
+      ],
+      "runtime_target": {
+        "module": "dic",
+        "callable": "stress_from_strain"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "dic",
+        "callable": "stress_from_strain"
+      },
+      "parameter_schema": [
+        {
+          "name": "young_pa",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "poisson",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "mode",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "yield_stress_pa",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "delta_temperature_k",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "thermal_expansion_per_k",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "region",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "strain_window",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "displacement_window",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00054"
+    },
+    {
+      "op": "stress_uncertainty",
+      "inputs": [
+        "seq<image>",
+        "seq<image>",
+        "seq<image>"
+      ],
+      "output": "table",
+      "category": "piv",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00054"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00054"
+        }
+      ],
+      "input_roles": [
+        "no_load_sx_pa",
+        "no_load_sy_pa",
+        "no_load_txy_pa"
+      ],
+      "runtime_target": {
+        "module": "dic",
+        "callable": "stress_uncertainty"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "dic",
+        "callable": "stress_uncertainty"
+      },
+      "parameter_schema": [
+        {
+          "name": "coverage",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.95
+        },
+        {
+          "name": "region",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "stack_global",
       "source_ref": "S00054"
     },
     {

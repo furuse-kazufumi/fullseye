@@ -39,6 +39,21 @@ for VDI/VDE 2634 Part 2 — the normative text is not reproduced; this is not a 
 **Raises** ``ValueError``: 点が (N, 3) でない・10 点未満・非有限、同一平面上(球が定まらない)、
 ``calibrated_diameter`` が正でない、``exclude_fraction`` が [0, 0.05] の外。
 
+$$P_{F} = r_{m a x} - r_{m i n}$$
+
+最初の当てはめから遠い順に floor(exclude_fraction n) 点を外し、当てはめ直した残りの点についての値
+
+P_F = `pf` · r_max = `amax(sqrt(sum((kept(points, exclude_fraction) - return['center'])**2, axis=1)))` · r_min = `amin(sqrt(sum((kept(points, exclude_fraction) - return['center'])**2, axis=1)))`
+
+
+$$P_{S} = D - D_{c}$$
+
+最初の当てはめから遠い順に floor(exclude_fraction n) 点を外し、当てはめ直した残りの点についての値
+
+P_S = `ps` · D = `return['diameter']` · D_c = `calibrated_diameter`
+
+- `kept`: 外した後に残った点
+
 ## 詳しい使い方ガイド
 
 - [optical_3d_acceptance ファミリ ガイド](../guides/optical_3d_acceptance.md)

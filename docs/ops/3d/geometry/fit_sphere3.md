@@ -28,6 +28,15 @@ fit it follows outliers (``ransac_sphere`` does not). Returns
 ``center`` (``cd/cr/cc``), radius ``r``, and the RMS radial residual. Raises
 ``ValueError`` on < 4 points or a coplanar set (no finite sphere).
 
+$$s = \sqrt{\frac{S}{n}}$$
+
+s = `rms` · S = `sum((sqrt(sum((points - return['center'])**2, axis=1)) - return['r'])**2)` · n = `len(points)`
+
+教科書の形(この op の計算とは違う):
+
+$$s = \sqrt{\frac{S}{n - 4}}$$
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

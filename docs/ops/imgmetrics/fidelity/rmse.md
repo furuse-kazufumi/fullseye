@@ -30,6 +30,12 @@ version: 1.3.7  # fullseye lib version this note was generated for
   比較にならない。正規化した指標が要るなら ``psnr`` か ``ssim``。
 - 深度・CT・再投影など「画素値 = 物理量」の場面では、その物理単位そのものになる。
 
+$$e = \sqrt{E}$$
+
+e = `return` · E = `mse(a, b)`
+
+- `mse`: 差の二乗の平均
+
 ## 詳しい使い方ガイド
 
 - [image_difference_metrics ファミリ ガイド](../guides/image_difference_metrics.md)

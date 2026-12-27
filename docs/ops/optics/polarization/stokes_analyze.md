@@ -67,6 +67,16 @@ above 1 — which is how you find out a Mueller matrix was not physical), or
 has ``S0 == 0`` (no light at all: every ratio would be 0/0, and "the
 polarisation of darkness" is not a question with an answer).
 
+$$p = \frac{\sqrt{s_{1}^{2} + s_{2}^{2} + s_{3}^{2}}}{s_{0}}$$
+
+p = `dop` · s_0 = `stokes[0]` · s_1 = `stokes[1]` · s_2 = `stokes[2]` · s_3 = `stokes[3]`
+
+
+$$p_{l} = \frac{\sqrt{s_{1}^{2} + s_{2}^{2}}}{s_{0}}$$
+
+p_l = `dolp` · s_0 = `stokes[0]` · s_1 = `stokes[1]` · s_2 = `stokes[2]`
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -98,7 +108,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`polarization`)
 

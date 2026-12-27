@@ -7,6 +7,8 @@
 <p>直線(方向 d)與平面(法線 n)之間的角(度)。</p>
 <p>以度回傳 <code style="color:#22d3bf">90 − arccos(|d̂·n̂|)</code>(float)。值在 <b>[0, 90]</b> 內,0 = 直線與平面平行,90 = 垂直。<code style="color:#22d3bf">d</code>, <code style="color:#22d3bf">n</code> 為數值的 2 或 3 維向量(長度不限),維度混用則 ValueError。零向量回傳 0。</p>
 <p>用途: 孔軸與基準面的垂直度,<code style="color:#22d3bf">intersect_line_plane</code> 之前的平行判定(接近 0 時交點會飛到遠處)。</p>
+<p><code class="formula">\varphi = \arcsin \frac{\left| s \right|}{a b}</code></p>
+<p>φ = <code style="color:#22d3bf">return</code> [deg] · s = <code style="color:#22d3bf">dot(d, n)</code> · a = <code style="color:#22d3bf">norm(d)</code> · b = <code style="color:#22d3bf">norm(n)</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

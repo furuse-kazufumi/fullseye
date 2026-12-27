@@ -17,6 +17,11 @@
 <p>与 HALCON 相同，用 <code style="color:#22d3bf">max(1, C)</code> <b>从下方</b>截断（因为像素近似可能低于 1。HALCON 23.11 中 <code style="color:#22d3bf">compactness</code> 的说明：“C = max(1, C′)”“The value of C is clipped to 1.0”，返回值的断言 <code style="color:#22d3bf">Compactness &gt;= 1.0 || Compactness == 0</code>）。半径 3〜6 的圆盘为 1.0。区域为空时为 0。</p>
 <p>★2026-11-05（对抗性验证 第 2 轮 P2）之前，本说明写的是“这里不截断” —— 实现自 2026-09-26 起就是 HALCON 的 <code style="color:#22d3bf">max(1, C)</code>，只有说明文字还停留在之前的方针。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p><code class="formula">C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)</code></p>
+<p>针对 v 中最大的连通块</p>
+<p>C = <code style="color:#22d3bf">return</code> · P = <code style="color:#22d3bf">perimeter(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">perimeter</code>: 其轮廓的长度</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: 最大连通块的像素数</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

@@ -22,6 +22,12 @@
 <p>回傳的 <code style="color:#22d3bf">interaction_pooled</code> / <code style="color:#22d3bf">interaction_p</code> / <code style="color:#22d3bf">pool_alpha</code> 中<b>必定記錄用了哪一種</b>。若默默切換,同一工具對同一製程會回傳不同的數字, 而其原因在輸出中無處可尋。</p>
 <p>★實測(標準的例題,10 零件 x 3 量測者 x 3 次共 90 點): 保留交互作用時 EV = 0.214435,合併時 EV = 0.199933 —— <b>相差 7.3 %</b>。選擇由 p 值的閾值決定,所以資料稍有變動模型就會跳變。此例題中 <code style="color:#22d3bf">F = 0.4337 / p = 0.9741</code>,交互作用完全沒有作用,因此標準以合併一側作為公開值(本實作以 3e-7 重現該值)。</p>
 <p>★可作為門檻的嚴格關係: <code style="color:#22d3bf">TV^2 == GRR^2 + PV^2</code> 與 <code style="color:#22d3bf">GRR^2 == EV^2 + AV^2</code> (即定義本身)、貢獻率合計 100 %,以及<b>量測者為 1 人時的 EV 嚴格等於各格子樣本變異數的平均</b>(numpy 成為真值)。</p>
+<p><code class="formula">n = 1.41 \frac{V}{G}</code></p>
+<p>n = <code style="color:#22d3bf">ndc</code> · V = <code style="color:#22d3bf">return[&#x27;sigma&#x27;][3]</code> · G = <code style="color:#22d3bf">return[&#x27;sigma&#x27;][2]</code></p>
+<p><code class="formula">g = \frac{G}{T}</code></p>
+<p>g = <code style="color:#22d3bf">pct_grr</code> [%] · G = <code style="color:#22d3bf">return[&#x27;sigma&#x27;][2]</code> · T = <code style="color:#22d3bf">return[&#x27;sigma&#x27;][4]</code></p>
+<p>教科書中的形式(與本 op 的計算不同):</p>
+<p><code class="formula">n = \left\lfloor \sqrt{2} \frac{V}{G} \right\rfloor</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
@@ -29,7 +35,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_measurement_system_analysis">poc_measurement_system_analysis</a> — <code style="color:#22d3bf">py -3.11 examples/poc_measurement_system_analysis.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
-<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_bias_linearity">msa_bias_linearity</a></p>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_learn">object_learn</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">msa</code>)</h3>
 <p><a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_bias_linearity">msa_bias_linearity</a> · <a style="color:#22d3bf" href="opspc:msa_attribute_agreement">msa_attribute_agreement</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

@@ -123,13 +123,13 @@ assert set(np.unique(seg)) &lt;= {0.0, 1.0} and 0.0 &lt; seg.mean() &lt; 0.5
 print(&quot;PASS&quot;)</pre>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">数式（必要な op のみ）</h3>
 <p>一次微分の勾配強度（<code style="color:#22d3bf">sobel_amp</code>/<code style="color:#22d3bf">prewitt_mag</code>/<code style="color:#22d3bf">cv_scharr</code> ほか、実装は最大絶対値で [0,1] に正規化）:</p>
-<p>$$g = \sqrt{G_x^2 + G_y^2}, \qquad \hat g = \frac{g}{\max|g|}$$</p>
+<p><code class="formula">g = \sqrt{G_x^2 + G_y^2}, \qquad \hat g = \frac{g}{\max|g|}</code></p>
 <p>勾配の向き（<code style="color:#22d3bf">grad_dir</code>/<code style="color:#22d3bf">sobel_dir</code>、角度を [0,1] に写像）:</p>
-<p>$$\theta = \frac{\operatorname{atan2}(G_y, G_x) + \pi}{2\pi} \in [0,1]$$</p>
+<p><code class="formula">\theta = \frac{\operatorname{atan2}(G_y, G_x) + \pi}{2\pi} \in [0,1]</code></p>
 <p>Laplacian of Gaussian（<code style="color:#22d3bf">log</code>/<code style="color:#22d3bf">laplace_of_gauss</code>）と Difference of Gaussians 近似（<code style="color:#22d3bf">dog</code>/<code style="color:#22d3bf">diff_of_gauss</code>）:</p>
-<p>$$\mathrm{LoG}_\sigma(I) = \nabla^2\!\big(G_\sigma * I\big), \qquad \mathrm{DoG} = \big|\,G_{\sigma_1}*I - G_{\sigma_2}*I\,\big|,\ \ \sigma_1&lt;\sigma_2$$</p>
+<p><code class="formula">\mathrm{LoG}_\sigma(I) = \nabla^2\!\big(G_\sigma * I\big), \qquad \mathrm{DoG} = \big|\,G_{\sigma_1}*I - G_{\sigma_2}*I\,\big|,\ \ \sigma_1&lt;\sigma_2</code></p>
 <p>Harris/Förstner のコーナー判定に使う構造テンソル（<code style="color:#22d3bf">corner_response</code>。$M$ は勾配積をガウス窓 $w$ で平滑した 2×2 行列、$k=0.04$）:</p>
-<p>$$M = \begin{bmatrix} \langle G_x^2\rangle_w &amp; \langle G_x G_y\rangle_w \\ \langle G_x G_y\rangle_w &amp; \langle G_y^2\rangle_w \end{bmatrix}, \qquad R = \det(M) - k\,\operatorname{tr}(M)^2$$</p>
+<p><code class="formula">M = \begin{bmatrix} \langle G_x^2\rangle_w &amp; \langle G_x G_y\rangle_w \\ \langle G_x G_y\rangle_w &amp; \langle G_y^2\rangle_w \end{bmatrix}, \qquad R = \det(M) - k\,\operatorname{tr}(M)^2</code></p>
 <p>Shi–Tomasi（<code style="color:#22d3bf">cv_min_eigen</code>/<code style="color:#22d3bf">xkor_gftt</code>）は同じ $M$ の最小固有値 $\min(\lambda_1,\lambda_2)$ をコーナー強度に使う。<code style="color:#22d3bf">edges_color</code> は各チャンネルの勾配から作る構造テンソルの最大固有値の平方根（Di Zenzo カラー勾配）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">サンプルデータ</h3>
 <p>デバッグ用の 2-D 画像源は <code style="color:#22d3bf">../../SAMPLES.md</code> 参照。この族は輪郭・角のはっきりした画像が向く: 合成の <code style="color:#22d3bf">shapes</code>・<code style="color:#22d3bf">checker_noisy</code>（明確な段差と角）、<code style="color:#22d3bf">skimage.data</code> の <code style="color:#22d3bf">coins</code>・<code style="color:#22d3bf">camera</code>（自然なエッジと特徴点）。取得は <code style="color:#22d3bf">import sample_images; sample_images.load(&quot;shapes&quot;)</code>（外部 DL 不要）。</p>

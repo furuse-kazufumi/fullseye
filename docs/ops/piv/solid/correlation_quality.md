@@ -109,11 +109,11 @@ fail-closed
 
 ## 型が繋がる次の op(`image2d` を入力に取れる)
 
-[piv_cross_correlate](../estimate/piv_cross_correlate.md) · [piv_multipass](../estimate/piv_multipass.md) · [piv_deform_pass](../estimate/piv_deform_pass.md) · [strain_from_displacement](strain_from_displacement.md) · [speckle_quality](speckle_quality.md)
+[piv_cross_correlate](../estimate/piv_cross_correlate.md) · [piv_multipass](../estimate/piv_multipass.md) · [piv_deform_pass](../estimate/piv_deform_pass.md) · [dic_displacement](dic_displacement.md) · [strain_from_displacement](strain_from_displacement.md) · [stress_from_strain](stress_from_strain.md) · [speckle_quality](speckle_quality.md)
 
 ## 同カテゴリ(`solid`)
 
-[strain_from_displacement](strain_from_displacement.md) · [speckle_quality](speckle_quality.md)
+[dic_displacement](dic_displacement.md) · [strain_from_displacement](strain_from_displacement.md) · [stress_from_strain](stress_from_strain.md) · [stress_uncertainty](stress_uncertainty.md) · [speckle_quality](speckle_quality.md)
 
 ---
 *Provenance: dic.py — PIV operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

@@ -59,7 +59,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`video` を入力に取れる)
 
-[lockin_demodulate](lockin_demodulate.md) · [lockin_amplitude](lockin_amplitude.md) · [lockin_phase](lockin_phase.md) · [lockin_separate](lockin_separate.md) · [pixel_shift_merge](../pixelshift/pixel_shift_merge.md) · [pixel_shift_motion_mask](../pixelshift/pixel_shift_motion_mask.md)
+[grow_surface](../grown_surface/grow_surface.md) · [lockin_demodulate](lockin_demodulate.md) · [lockin_amplitude](lockin_amplitude.md) · [lockin_phase](lockin_phase.md) · [lockin_separate](lockin_separate.md) · [pixel_shift_merge](../pixelshift/pixel_shift_merge.md) · [pixel_shift_motion_mask](../pixelshift/pixel_shift_motion_mask.md)
 
 ## 同カテゴリ(`lockin`)
 

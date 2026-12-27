@@ -8,6 +8,12 @@
 <p>लंबवत incidence पर ((n1−n2)/(n1+n2))² (air→glass=0.04)। critical angle से अधिक पर 1.0 (total internal reflection)। transparent वस्तुओं के rendering/inspection के लिए।</p>
 <p><code style="color:#22d3bf">cos_i</code> angle of incidence का cosine है (वास्तविक scalar; array या None पर ValueError)। sign छोड़ दिया जाता है (<code style="color:#22d3bf">|cos_i|</code>)। <code style="color:#22d3bf">eta1</code> incident side का, <code style="color:#22d3bf">eta2</code> transmitted side का refractive index है। s polarization <code style="color:#22d3bf">rs</code> और p polarization <code style="color:#22d3bf">rp</code> का औसत float में लौटाता है (<b>[0, 1]</b>)। Brewster angle पर <code style="color:#22d3bf">rp = 0</code> होता है, पर औसत 0 नहीं होता। <code style="color:#22d3bf">cos_i = 0</code> (grazing incidence) पर 1.0। transmittance <code style="color:#22d3bf">1 −</code> reflectance है (absorption नहीं)।</p>
 <p>उपयोग: <code style="color:#22d3bf">refract</code> से मोड़ी गई ray के weight, transparent वस्तुओं की luminance का अनुमान।</p>
+<p><code class="formula">R = \frac{1}{2} \left( \left( \frac{n_{1} c_{i} - n_{2} c_{t}}{n_{1} c_{i} + n_{2} c_{t}} \right)^{2} + \left( \frac{n_{1} c_{t} - n_{2} c_{i}}{n_{1} c_{t} + n_{2} c_{i}} \right)^{2} \right)</code></p>
+<p>यह सूत्र केवल तब लागू है जब <code style="color:#22d3bf">eta1 * sqrt(1 - cos_i**2) &lt;= eta2</code></p>
+<p>R = <code style="color:#22d3bf">return</code> · n_1 = <code style="color:#22d3bf">eta1</code> · n_2 = <code style="color:#22d3bf">eta2</code> · c_i = <code style="color:#22d3bf">abs(cos_i)</code> · c_t = <code style="color:#22d3bf">sqrt(1 - (eta1 / eta2)**2 * (1 - cos_i**2))</code></p>
+<p><code class="formula">R = 1</code></p>
+<p>यह सूत्र केवल तब लागू है जब <code style="color:#22d3bf">eta1 * sqrt(1 - cos_i**2) &gt; eta2</code></p>
+<p>R = <code style="color:#22d3bf">return</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

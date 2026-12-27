@@ -19,7 +19,13 @@ version: 1.3.7  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Estimate white-balance gains ``(g_R, g_G, g_B)`` with ``g_G = 1``.
+Estimate white-balance gains ``(g_R, g_G, g_B)`` with ``g_G = 1`` (white balance, colour / color
+constancy without a reference).
+
+The statistics are taken on the values as given: pass linear RGB. On sRGB values the gains are those of the
+encoded image, not of the light. :mod:`colorconstancy` (``illuminant_estimate``, ``white_balance``) linearises
+first, takes a grey card or a white part (``method="reference"``), adds shades-of-gray and gray-edge, and
+leaves out saturated pixels and says when the light looks mixed.
 
 ``method="gray_world"``: the scene averages to grey, so ``g_c = mean_G /
 mean_c`` (Buchsbaum, 1980). ``method="white_patch"``: the brightest

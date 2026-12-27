@@ -34,6 +34,21 @@ version: 1.3.7  # fullseye lib version this note was generated for
 失敗する(2-D は平行な場合しか通らない)。3-D で使うこと。単位は入力座標の単位。
 用途: 2 本の軸(``fit_line_3d``)の同軸度、穴ピッチ。
 
+$$h = \frac{\left| s \right|}{c}$$
+
+この式が成り立つのは次の時だけ: `not parallel(d1, d2)`
+
+h = `return` · s = `dot(p2 - p1, cross(d1, d2))` · c = `norm(cross(d1, d2))`
+
+
+$$h = \frac{a}{l}$$
+
+この式が成り立つのは次の時だけ: `parallel(d1, d2)`
+
+h = `return` · a = `norm(cross(p2 - p1, d1))` · l = `norm(d1)`
+
+- `parallel`: 2 つの向きのなす角の正弦が 1e-9 より小さい
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

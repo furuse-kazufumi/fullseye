@@ -22,6 +22,11 @@
 <p>HALCON と同じく <code style="color:#22d3bf">max(1, C)</code> と<b>下で</b>切る(画素近似で 1 を下回りうるため。HALCON 23.11 の <code style="color:#22d3bf">compactness</code> の説明: 「C = max(1, C′)」「The value of C is clipped to 1.0」、返り値の表明 <code style="color:#22d3bf">Compactness &gt;= 1.0 || Compactness == 0</code>)。半径 3〜6 の円板は 1.0 になる。領域が空なら 0。</p>
 <p>★2026-11-05(敵対的検証 第 2 巡 P2)まで、この説明は「ここでは切らない」と書いていた —— 実装は 2026-09-26 から HALCON の <code style="color:#22d3bf">max(1, C)</code> で、説明文だけがその前の方針のまま残っていた。</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
+<p><code class="formula">C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)</code></p>
+<p>v の中で一番大きいひと続きの塊についての値</p>
+<p>C = <code style="color:#22d3bf">return</code> · P = <code style="color:#22d3bf">perimeter(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">perimeter</code>: その輪郭の長さ</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: 一番大きい塊の画素の数</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

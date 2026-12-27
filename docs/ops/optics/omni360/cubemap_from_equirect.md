@@ -49,7 +49,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`rgbvideo` を入力に取れる)
 
-[equirect_from_cubemap](equirect_from_cubemap.md) · [video360_viewport_track](video360_viewport_track.md)
+[grow_surface](../grown_surface/grow_surface.md) · [equirect_from_cubemap](equirect_from_cubemap.md) · [video360_viewport_track](video360_viewport_track.md)
 
 ## 同カテゴリ(`omni360`)
 

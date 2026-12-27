@@ -146,18 +146,18 @@ for name in (&quot;bilateral&quot;, &quot;sigma_image&quot;, &quot;anisotropic_d
 print(&quot;PASS&quot;)</pre>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">数式(必要な op のみ)</h3>
 <p><b>Gaussian(<code style="color:#22d3bf">gaussian</code>, <code style="color:#22d3bf">gauss_filter</code>)</b> — 分離 Gaussian カーネルとの畳み込み。σ はつまみ <code style="color:#22d3bf">a</code> で決まる($\sigma = 0.3 + 2.7a$)。</p>
-<p>$$G_\sigma(x,y)=\frac{1}{2\pi\sigma^2}\exp\!\left(-\frac{x^2+y^2}{2\sigma^2}\right),\qquad I&#x27;=G_\sigma * I$$</p>
+<p><code class="formula">G_\sigma(x,y)=\frac{1}{2\pi\sigma^2}\exp\!\left(-\frac{x^2+y^2}{2\sigma^2}\right),\qquad I&#x27;=G_\sigma * I</code></p>
 <p><b>Bilateral(<code style="color:#22d3bf">bilateral</code>)</b> — 空間の近さと輝度の近さの積を重みにする(エッジを跨いだ平均を避ける)。</p>
-<p>$$I&#x27;(p)=\frac{1}{W_p}\sum_{q\in\Omega} \exp\!\left(-\frac{\lVert p-q\rVert^2}{2\sigma_s^2}\right)\exp\!\left(-\frac{(I(p)-I(q))^2}{2\sigma_r^2}\right) I(q)$$</p>
+<p><code class="formula">I&#x27;(p)=\frac{1}{W_p}\sum_{q\in\Omega} \exp\!\left(-\frac{\lVert p-q\rVert^2}{2\sigma_s^2}\right)\exp\!\left(-\frac{(I(p)-I(q))^2}{2\sigma_r^2}\right) I(q)</code></p>
 <p>ここで $\sigma_s$ は空間つまみ <code style="color:#22d3bf">a</code>、$\sigma_r$ は値域つまみ <code style="color:#22d3bf">b</code>、$W_p$ は重みの総和。</p>
 <p><b>Unsharp mask(<code style="color:#22d3bf">unsharp</code>)</b> — 元画像に「元 − ぼかし」(高域)を足し戻す。$\text{amount}=1.5a$、マスクの $\sigma=0.5+1.5b$。</p>
-<p>$$I&#x27; = I + \text{amount}\,\bigl(I - G_\sigma * I\bigr)$$</p>
+<p><code class="formula">I&#x27; = I + \text{amount}\,\bigl(I - G_\sigma * I\bigr)</code></p>
 <p><b>σ フィルタ(<code style="color:#22d3bf">sigma_image</code>, <code style="color:#22d3bf">eliminate_sp</code>)</b> — 局所平均 $\mu$ から $\pm\sigma$ 以内の近傍だけで平均を取る(外れ値を混ぜない、Lee 1983)。</p>
-<p>$$I&#x27;(p)=\frac{\sum_{q:\,|I(q)-\mu(p)|&lt;\sigma} I(q)}{\#\{q:\,|I(q)-\mu(p)|&lt;\sigma\}}$$</p>
+<p><code class="formula">I&#x27;(p)=\frac{\sum_{q:\,|I(q)-\mu(p)|&lt;\sigma} I(q)}{\#\{q:\,|I(q)-\mu(p)|&lt;\sigma\}}</code></p>
 <p><b>Perona-Malik 異方性拡散(<code style="color:#22d3bf">anisotropic_diffusion</code>)</b> — 伝導率 $c$ を勾配で抑え、エッジを保ちながら平坦部だけ拡散させる反復 PDE($K$ はつまみ <code style="color:#22d3bf">b</code>)。</p>
-<p>$$\frac{\partial u}{\partial t}=\operatorname{div}\!\bigl(c(\lVert\nabla u\rVert)\,\nabla u\bigr),\qquad c(s)=\exp\!\left(-\left(\frac{s}{K}\right)^2\right)$$</p>
+<p><code class="formula">\frac{\partial u}{\partial t}=\operatorname{div}\!\bigl(c(\lVert\nabla u\rVert)\,\nabla u\bigr),\qquad c(s)=\exp\!\left(-\left(\frac{s}{K}\right)^2\right)</code></p>
 <p><b>Richardson-Lucy 逆畳み込み(<code style="color:#22d3bf">iv_richardson_lucy</code>)</b> — 観測 $d=\text{psf}\otimes u$ を満たすよう推定 $u$ を乗算的に更新(反復数はつまみ <code style="color:#22d3bf">a</code>)。</p>
-<p>$$u^{(t+1)} = u^{(t)}\cdot\left(\text{psf}^{\!*} \otimes \frac{d}{\text{psf}\otimes u^{(t)}}\right)$$</p>
+<p><code class="formula">u^{(t+1)} = u^{(t)}\cdot\left(\text{psf}^{\!*} \otimes \frac{d}{\text{psf}\otimes u^{(t)}}\right)</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">サンプルデータ</h3>
 <p>デバッグ・動作確認には <code style="color:#22d3bf">../../SAMPLES.md</code> の 2-D 画像源が使えます(外部 DL 不要)。合成の <code style="color:#22d3bf">checker_noisy</code> / <code style="color:#22d3bf">blobs</code>(<code style="color:#22d3bf">import sample_images; sample_images.load(&quot;checker_noisy&quot;)</code>)は平滑化・ランク除去の効果を見るのに向き、<code style="color:#22d3bf">skimage.data</code> の <code style="color:#22d3bf">coins</code> / <code style="color:#22d3bf">camera</code>(BSD/public domain)はエッジ保存や先鋭化・復元(逆畳み込み・inpaint)の題材になります。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考文献(正典)</h3>

@@ -1,0 +1,26 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">stress_uncertainty — PIV <code style="color:#22d3bf">solid</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">images × images × images</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.stress_uncertainty(no_load_sx_pa, no_load_sy_pa, no_load_txy_pa, coverage=0.95, *, region=None)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import dic; dic.stress_uncertainty(no_load_sx_pa, no_load_sy_pa, no_load_txy_pa, coverage=0.95, *, region=None)</code>、台帳から引くなら <code style="color:#22d3bf">opspiv.get(&quot;stress_uncertainty&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>無荷重写真対から、応力成分ごとの誤差半幅 [MPa] を求める。</p>
+<p>Capture at least two independent no-load exposures with the same optics, illumination, texture, processing windows and representative rigid motion as the loaded exposures. Run the same displacement, strain and stress pipeline. Supply its signed sx, sy and txy maps in Pa, as matching H×W arrays for one pair or N×H×W stacks for multiple pairs. Set invalid points (including yield flags) to NaN. The optional binary region chooses the calibration pixels in reference coordinates, preferably an interior area.</p>
+<p>Returns half_width_mpa, a scalar per component, from the empirical quantile of absolute apparent stress about the known no-load change of zero. The rank is ceil(sample_count * coverage). Missing points count against coverage, yielding NaN if there are too many. The result includes valid_fraction per component, sample_count across pairs and pixels, and explanatory notes. Empty inputs, shape mismatches or coverage outside (0, 1) raise ValueError.</p>
+<p>These are pooled repeatability estimates. Pixels share windows and their errors are correlated. A width can under-cover near edges or sharp strain gradients, and cannot account for a change in magnification, temperature or lighting between calibration and measurement.</p>
+<p>無荷重のまま本測定と同様に部品を動かして撮影し、同じ処理で sx・sy・txy [Pa] を求める。欠測・降伏超過を NaN とし、真値ゼロからの絶対誤差を領域・写真対で集め、成分ごとに半幅 [MPa] を返す。縁や急なひずみ勾配では被覆が下がり得る。倍率・温度・照明が変わる影響はこの半幅に含まれない。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidepiv:piv_displacement">piv_displacement ファミリ ガイド</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_dic_stress">poc_dic_stress</a> — <code style="color:#22d3bf">py -3.11 examples/poc_dic_stress.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">solid</code>)</h3>
+<p><a style="color:#22d3bf" href="oppiv:dic_displacement">dic_displacement</a> · <a style="color:#22d3bf" href="oppiv:strain_from_displacement">strain_from_displacement</a> · <a style="color:#22d3bf" href="oppiv:stress_from_strain">stress_from_strain</a> · <a style="color:#22d3bf" href="oppiv:correlation_quality">correlation_quality</a> · <a style="color:#22d3bf" href="oppiv:speckle_quality">speckle_quality</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: dic.py — PIV operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

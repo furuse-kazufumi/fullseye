@@ -14,6 +14,10 @@
 <p>Roundness <code style="color:#22d3bf">1 - σ/μ</code>। <code style="color:#22d3bf">μ</code> और <code style="color:#22d3bf">σ</code> <b>centroid से contour pixels तक की दूरी</b> का mean और standard deviation हैं; दूरी जितनी एकसमान (= सही वृत्त के जितना करीब), मान 1 के उतना करीब। HALCON के <code style="color:#22d3bf">roundness</code> (Shape factors from contour.) <b>वाला ही सूत्र</b> है।</p>
 <p>★2026-09-26 तक यह <code style="color:#22d3bf">4·area/(π·major_axis_length²)</code> नाम की एक अलग मात्रा लौटाता था (16x64 के rectangle पर 0.239 बनाम 0.577)। जहाँ <code style="color:#22d3bf">circularity</code> यह देखता है कि &quot;क्षेत्रफल अधिकतम दूरी वाले circle को कितना भरता है&quot;, वहीं यह <b>किनारे के उतार-चढ़ाव</b> को देखता है।</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
+<p><code class="formula">R = 1 - \frac{\sigma}{\mu}</code></p>
+<p>v के सबसे बड़े जुड़े हुए टुकड़े का मान</p>
+<p>R = <code style="color:#22d3bf">return</code> · σ = <code style="color:#22d3bf">std(edge_distances(v))</code> [px] · μ = <code style="color:#22d3bf">mean(edge_distances(v))</code> [px]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">edge_distances</code>: गुरुत्व केंद्र से हर किनारे के पिक्सेल तक की दूरियाँ</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

@@ -28,6 +28,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 
 拒否(``ValueError``): ``p_min`` または ``confidence`` が有限な (0, 1) 外。
 
+$$n = \left\lceil \frac{\ln ( 1 - C )}{\ln p} \right\rceil$$
+
+n = `return` · C = `confidence` · p = `p_min`
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
@@ -40,7 +45,7 @@ version: 1.3.7  # fullseye lib version this note was generated for
 
 ## 型が繋がる次の op(`scalar` を入力に取れる)
 
-—
+[drift_baseline](../drift/drift_baseline.md) · [drift_audit_check](../drift/drift_audit_check.md)
 
 ## 同カテゴリ(`pod`)
 
