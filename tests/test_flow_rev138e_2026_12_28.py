@@ -181,3 +181,29 @@ def test_a_cutting_profile_is_the_envelope_of_its_circles(ratio):
     assert np.abs((got - got.min()) - (want - want.min())).max() < 1e-9
     check = [c for c in s["checks"] if c["part"] == "tool_marks"][0]
     assert check["measured"] == pytest.approx(check["formula"], rel=1e-6)
+
+
+@pytest.mark.parametrize("angle", [0.0, 90.0, 30.0, 45.0, -20.0, 117.0, 200.0])
+def test_chatter_wraps_at_any_angle(angle):
+    """The seam is as smooth as the inside: the step over it is the one a smooth surface makes."""
+    step = dict(_CLEAN, angle_deg=angle, feed_um=60.0, nose_radius_um=400.0, chatter_um=2.0, chatter_wavelength_um=90.0,
+                pass_jitter_um=0.4)
+    s = surfacegrow.grow_surface([step], (150, 210), 2.0, seed=4, tileable=True)["height_um"]
+    for ax in (0, 1):
+        z = np.moveaxis(s, ax, 0)
+        inner = np.abs(np.diff(z, axis=0)).max()
+        assert np.abs(z[0] - z[-1]).max() <= 1.05 * inner
+
+
+def test_oblique_chatter_that_fits_the_tile_keeps_its_wavelength_and_its_size():
+    p = 64.0 / math.sqrt(2.0)                                       # both translations of the tile move it by whole periods
+    step = dict(_CLEAN, angle_deg=45.0, feed_um=p, nose_radius_um=300.0, chatter_um=0.7, chatter_wavelength_um=p)
+    s = surfacegrow.grow_surface([step], (64, 64), 1.0, seed=2, tileable=True)["height_um"]
+    y, x = np.mgrid[0:64, 0:64].astype(float)
+    t, u = (x - y) / math.sqrt(2.0), (x + y) / math.sqrt(2.0)
+    d = u - p * np.round(u / p)
+    left = s - (300.0 - np.sqrt(300.0 ** 2 - d * d))                # what is left is the wave along the marks (one phase)
+    M = np.column_stack([np.ones(t.size), np.cos(2 * math.pi * t / p).ravel(), np.sin(2 * math.pi * t / p).ravel()])
+    keep = np.abs(d).ravel() < 0.4 * p                              # away from the crests, where the neighbour is lower
+    coef, *_ = np.linalg.lstsq(M[keep], left.ravel()[keep], rcond=None)
+    assert np.abs(M[keep] @ coef - left.ravel()[keep]).max() < 1e-9 and math.hypot(*coef[1:]) == pytest.approx(0.7, rel=1e-9)

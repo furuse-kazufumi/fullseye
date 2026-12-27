@@ -366,6 +366,15 @@ def _snap(ctx, th, f):
     return th2, f2, max(1, math.gcd(abs(m), abs(n)))
 
 
+def _bezout(m, n):
+    """Whole numbers (a, b) with ``a m + b n = gcd(|m|, |n|)``."""
+    a0, b0, r0, a1, b1, r1 = 1, 0, m, 0, 1, n
+    while r1:
+        q = r0 // r1
+        a0, b0, r0, a1, b1, r1 = a1, b1, r1, a0 - q * a1, b0 - q * b1, r0 - q * r1
+    return (a0, b0) if r0 >= 0 else (-a0, -b0)
+
+
 def _p_material(S, ctx, rng, p):
     name = p["name"]
     if not isinstance(name, str) or name not in MATERIALS:
@@ -480,13 +489,6 @@ def _p_tool_marks(S, ctx, rng, p):
         # marks run along angle th; the feed is across them
         if ctx.tileable:
             th, f, _ = _snap(ctx, th, f)
-            axis = abs(math.sin(th)) < 1e-12 or abs(math.cos(th)) < 1e-12
-            if ca > 0 and not axis:
-                raise ValueError("%s: with tileable, chatter needs marks along the rows or the columns (angle_deg a "
-                                 "multiple of 90); give chatter_um=0 for other angles" % op)
-            if ca > 0:
-                Lt = ctx.W * ctx.um if abs(math.sin(th)) < 1e-12 else ctx.H * ctx.um
-                cl = Lt / max(1, round(Lt / cl))
             if f >= 2 * r:
                 raise ValueError("%s: the feed snapped for tileable, %g, is not below twice nose_radius_um %g"
                                  % (op, f, r))
@@ -507,11 +509,19 @@ def _p_tool_marks(S, ctx, rng, p):
     if f < 2 * ctx.um:
         warnings.warn("tool_marks: the feed %g um is below 2 pixels of %g um; the grid cannot show the marks and what it "
                       "shows is a false pattern" % (f, ctx.um), UserWarning, stacklevel=4)
-    npass = 100000
+    npass, shift = 100000, 0.0
     if ctx.tileable and pat == "straight":
         # the passes over one period of the grid, so pass k and pass k + npass are the same pass
         Wu, Hu = ctx.W * ctx.um, ctx.H * ctx.um
-        npass = max(1, math.gcd(abs(round(Wu * math.sin(th) / f)), abs(round(Hu * math.cos(th) / f))))
+        m, n = round(Wu * math.sin(th) / f), round(Hu * math.cos(th) / f)        # passes over the width and the height
+        npass = max(1, math.gcd(abs(m), abs(n)))
+        if ca > 0:
+            # a mark comes back to itself after Wu Hu / (f npass) along it (the width or the height for marks along the
+            # rows or the columns): whole waves fit in that. Pass k + npass is pass k moved over by a widths and b heights
+            Lt = Wu * Hu / (f * npass)
+            cl = Lt / max(1, round(Lt / cl))
+            a, b = _bezout(m, n)
+            shift = round((a * Wu * math.cos(th) - b * Hu * math.sin(th)) / cl, 9)
     jit = rng.normal(0, js, npass) if js > 0 else np.zeros(npass)
     pha = rng.uniform(0, 2 * np.pi, npass)
     wear_x = np.linspace(-1.5 * f, 1.5 * f, 257)
@@ -524,7 +534,10 @@ def _p_tool_marks(S, ctx, rng, p):
     def chatter(kk, tt):
         if ca == 0:
             return 0.0
-        return ca * np.sin(2 * np.pi * tt / cl + pha[(kk.astype(np.int64)) % pha.size])
+        phase = pha[(kk.astype(np.int64)) % pha.size]
+        if shift:
+            phase = phase - 2 * np.pi * ((shift * np.floor(kk / npass)) % 1.0)
+        return ca * np.sin(2 * np.pi * tt / cl + phase)
 
     def wear(d):
         return np.interp(d, wear_x, wear_y)
