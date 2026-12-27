@@ -635,7 +635,8 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-27 重ねて出す物: 2184 → 2186(+2)。fullseye_view_overlays(read と Overlays)。入口は show(overlays=…) と windows("overlays")。内側の部品。
 # 2026-12-27 領域の表の条件を組み立てる板・名前の一覧・ヒストグラムのつまみ: 2186 → 2228(+42)。fullseye_view_conditions(窓なし)、fullseye_view_spoken(普段の言葉)と
 #   fullseye_view_features_board(描く側)。入口は show と windows("do", ..., what="where …" / "names")。内側の部品。
-_HIDDEN_FUNCTIONS_TODAY = 2228
+#   2026-12-27 opsposetree 5(台帳の決まりの名前 call / get / info / missing と、facade が名前を 1 か所から読む public): 2228 → 2233。
+_HIDDEN_FUNCTIONS_TODAY = 2233
 
 
 def _hidden_total():

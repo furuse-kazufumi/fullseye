@@ -8399,10 +8399,65 @@ _SOLIDCONV_ENTRIES = {
 }
 
 
+def _posetree_pose(rng, of="part", seen_from="camera"):
+    import posetree
+    from scipy.spatial.transform import Rotation
+    T = np.eye(4)
+    T[:3, :3] = Rotation.from_rotvec(rng.normal(size=3)).as_matrix()
+    T[:3, 3] = rng.normal(size=3)
+    return posetree.frame_pose(T, of=of, seen_from=seen_from, layout="matrix", unit="m", sd_axis_length=0.001,
+                               sd_axis_deg=0.1)
+
+
+def _posetree_tree(rng):
+    import posetree
+    return posetree.frame_tree([_posetree_pose(rng), _posetree_pose(rng, "camera", "base")], unit="mm")
+
+
+def _posefit_marks(rng):
+    """立方体の角 8 つを 300 mm 先に置いた画像の点(雑音 0.1 画素)。"""
+    from scipy.spatial.transform import Rotation
+    P = np.stack(np.meshgrid([-20.0, 20.0], [-20.0, 20.0], [-20.0, 20.0]), -1).reshape(-1, 3)
+    K = np.array([[900.0, 0.0, 320.0], [0.0, 900.0, 240.0], [0.0, 0.0, 1.0]])
+    h = (P @ Rotation.from_rotvec(0.4 * rng.normal(size=3)).as_matrix().T + [5.0, -8.0, 300.0]) @ K.T
+    return P, h[:, :2] / h[:, 2:] + rng.normal(0, 0.1, (8, 2)), K
+
+
+def _posefit_pairs(rng, n=8):
+    """手先のカメラ 1 台と固定の板。腕の姿勢 n 個と、そのときカメラから見た板(雑音 0.1 mm・0.05 度)。"""
+    import posetree
+    from scipy.spatial.transform import Rotation
+
+    def rigid(turn, move):
+        T = np.eye(4)
+        T[:3, :3], T[:3, 3] = Rotation.from_rotvec(turn).as_matrix(), move
+        return T
+
+    X, W = rigid([0.1, 0.0, 1.5], [30.0, -20.0, 80.0]), rigid([0.0, 0.0, 0.2], [600.0, 0.0, 0.0])
+    hands = [rigid(rng.uniform(-0.6, 0.6, 3), rng.uniform(-100, 100, 3)) for _ in range(n)]
+    boards = [rigid(0.001 * rng.normal(size=3), 0.1 * rng.normal(size=3)) @ np.linalg.inv(h @ X) @ W for h in hands]
+    kw = {"layout": "matrix", "unit": "mm"}
+    return ([posetree.frame_pose(h, of="hand", seen_from="base", **kw) for h in hands],
+            [posetree.frame_pose(b, of="board", seen_from="camera", **kw) for b in boards])
+
+
+_POSETREE_ENTRIES = {
+    "frame_pose": lambda pool, rng: ((_posetree_pose(rng)["matrix"],),
+                                     {"of": "part", "seen_from": "camera", "layout": "matrix", "unit": "m"}),
+    "frame_pose_as": lambda pool, rng: ((_posetree_pose(rng), "matrix"), {"unit": "mm"}),
+    "frame_tree": lambda pool, rng: (([_posetree_pose(rng), _posetree_pose(rng, "camera", "base")],), {"unit": "mm"}),
+    "frame_lookup": lambda pool, rng: ((_posetree_tree(rng),), {"of": "part", "seen_from": "base"}),
+    "frame_from_marks": lambda pool, rng: (_posefit_marks(rng), {"uv_order": "column_row", "of": "part",
+                                                                 "seen_from": "camera", "unit": "mm"}),
+    "frame_hand_eye": lambda pool, rng: (_posefit_pairs(rng), {"camera": "camera", "mounted_on": "hand", "unit": "mm"}),
+}
+
+
 OP_ARG_BUILDERS = {
     **{__import__("opssolidconv").NAMES[k]: v for k, v in _SOLIDCONV_ENTRIES.items()},
     **{__import__("opsplaneconv").NAMES[k]: v for k, v in _PLANECONV_ENTRIES.items()},
     **{__import__("opscamview").NAMES[k]: v for k, v in _CAMVIEW_ENTRIES.items()},
+    **{__import__("opsposetree").NAMES[k]: v for k, v in _POSETREE_ENTRIES.items()},
     **_MV_BUILDERS,
     "archive_probe": lambda pool, rng: ((_archive_probe_payload(),), {}),
     "archive_list": lambda pool, rng: ((_archive_probe_payload(),), {}),

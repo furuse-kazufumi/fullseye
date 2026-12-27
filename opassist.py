@@ -82,6 +82,8 @@ _LEDGERS = (
     # 2026-12-27: カメラの目で見た 2-D と 3-D の往復。新しい型 camera(仮の名前、opscamview.CAMERA_KIND)。
     ("opscamview", "OPSCAMVIEW"), ("opsplaneconv", "OPSPLANECONV"),
     ("opssolidconv", "OPSSOLIDCONV"),
+    # 2026-12-27: 名前のある座標の木(名前は仮、opsposetree.PROVISIONAL)。新しい型は無い。
+    ("opsposetree", "OPSPOSETREE"),
     ("opsfileio", "OPSFILEIO"),
     # 2026-12-25: what a person sees on the screen (show_image). No new type word.
     ("opsdisplay", "OPSDISPLAY"),

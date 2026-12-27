@@ -34828,6 +34828,60 @@
    "ko": "그룹 번호 매기는 방식을 라벨 이미지(0 = 없음)와 점군(-1 = 없음) 사이에서 바꾼다.",
    "de": "Wechselt die Nummerierung von Gruppen zwischen Labelbildern (0 heißt keine) und Punktwolken (-1 heißt keine).",
    "hi": "समूहों की संख्या-पद्धति को लेबल चित्र (0 = कोई नहीं) और बिंदु-मेघ (-1 = कोई नहीं) के बीच बदलता है।"
+  },
+  "posetree/frame_pose": {
+   "fp": "36a25f5c369c",
+   "en": "Turns one pose into a dict of fixed form, once you say which frame it is seen from, how the numbers are written and in which unit.",
+   "zh": "说明是哪个坐标系、从哪里看、数字的写法和单位后,把一个位姿变成固定形式的字典。",
+   "tw": "說明是哪個座標系、從哪裡看、數字的寫法和單位後,把一個位姿變成固定形式的字典。",
+   "ko": "어느 좌표계를 어디에서 본 것인지, 숫자를 쓰는 방식과 단위를 말하면 자세 하나를 정해진 형태의 사전으로 만듭니다.",
+   "de": "Macht aus einer Pose ein Dict in fester Form; anzugeben sind das Koordinatensystem, von wo es gesehen wird, die Schreibweise und die Einheit.",
+   "hi": "एक pose को तय रूप के dict में बदलता है; बताना होता है कि कौन-सा frame कहाँ से देखा गया, अंक कैसे लिखे हैं और इकाई क्या है।"
+  },
+  "posetree/frame_pose_as": {
+   "fp": "e3611fdabbcf",
+   "en": "Writes a pose out as the numbers another program expects (matrix, quaternion or six values).",
+   "zh": "把位姿写成其他程序所用的数字(矩阵、四元数或 6 个数)。",
+   "tw": "把位姿寫成其他程式所用的數字(矩陣、四元數或 6 個數)。",
+   "ko": "자세를 다른 프로그램이 쓰는 숫자(행렬, 쿼터니언, 6개 값)로 씁니다.",
+   "de": "Schreibt eine Pose als die Zahlen, die ein anderes Programm erwartet (Matrix, Quaternion oder sechs Werte).",
+   "hi": "pose को दूसरे program की लिखावट के अंकों में देता है (matrix, quaternion या छह मान)।"
+  },
+  "posetree/frame_tree": {
+   "fp": "8b795ad1b5b7",
+   "en": "Joins poses into a tree of coordinate frames that can be followed by name.",
+   "zh": "把一组位姿合成一棵可按名称追踪的坐标系树。",
+   "tw": "把一組位姿合成一棵可按名稱追蹤的座標系樹。",
+   "ko": "여러 자세를 이름으로 따라갈 수 있는 좌표계 트리로 묶습니다.",
+   "de": "Verbindet Posen zu einem Baum von Koordinatensystemen, dem man nach Namen folgen kann.",
+   "hi": "कई poses को coordinate frames के ऐसे tree में जोड़ता है जिस पर नाम से चला जा सके।"
+  },
+  "posetree/frame_lookup": {
+   "fp": "91b4b74282e7",
+   "en": "Gives the pose of frame `of` seen from frame `seen_from` by following the tree, with the total error and the pose that adds most to it.",
+   "zh": "沿着树求出从坐标系 `seen_from` 看到的坐标系 `of` 的位姿,并给出总误差和影响最大的位姿。",
+   "tw": "沿著樹求出從座標系 `seen_from` 看到的座標系 `of` 的位姿,並給出總誤差和影響最大的位姿。",
+   "ko": "트리를 따라가 좌표계 `seen_from`에서 본 좌표계 `of`의 자세를 구하고, 오차의 합계와 가장 크게 영향을 주는 자세도 알려 줍니다.",
+   "de": "Liefert die Pose des Koordinatensystems `of`, gesehen von `seen_from`, entlang des Baums, mit dem Gesamtfehler und der Pose, die am meisten dazu beiträgt.",
+   "hi": "tree पर चलकर frame `seen_from` से देखे गए frame `of` का pose देता है, साथ में कुल त्रुटि और सबसे ज़्यादा असर वाला pose।"
+  },
+  "posetree/frame_from_marks": {
+   "fp": "139f424d78ee",
+   "en": "Finds the pose of a part from marks of known shape and their points in one picture, with the residual and the covariance.",
+   "zh": "根据形状已知的标记点及其图像点求出零件的位姿,并给出残差和协方差。",
+   "tw": "根據形狀已知的標記點及其影像點求出零件的位姿,並給出殘差和共變異數。",
+   "ko": "모양을 아는 표시점과 그 화상점으로 부품의 자세를 구하고, 잔차와 공분산도 줍니다.",
+   "de": "Bestimmt die Pose eines Teils aus Marken bekannter Form und ihren Bildpunkten, mit Residuum und Kovarianz.",
+   "hi": "ज्ञात आकार के निशानों और चित्र में उनके points से पुर्ज़े का pose निकालता है, residual और covariance के साथ।"
+  },
+  "posetree/frame_hand_eye": {
+   "fp": "c9232587a3be",
+   "en": "Finds where the camera is mounted (hand-eye calibration) with the residuals and the covariance, for a camera on the hand or a fixed one.",
+   "zh": "求出相机的安装位置(手眼标定),并给出残差和协方差;相机装在手上或固定均可。",
+   "tw": "求出相機的安裝位置(手眼校正),並給出殘差和共變異數;相機裝在手上或固定均可。",
+   "ko": "카메라의 장착 위치(핸드아이 보정)를 잔차와 공분산과 함께 구합니다. 손에 단 카메라와 고정 카메라 모두 됩니다.",
+   "de": "Bestimmt, wo die Kamera montiert ist (Hand-Auge-Kalibrierung), mit Residuen und Kovarianz, für eine Kamera an der Hand oder eine feste.",
+   "hi": "camera कहाँ लगा है (hand-eye calibration) यह residuals और covariance के साथ निकालता है; camera हाथ पर हो या स्थिर, दोनों के लिए।"
   }
  }
 }
