@@ -320,6 +320,17 @@ KNOB_EXEMPT = {
     # hull3d(2026-11-15): Wolfe's minimum-norm point reaches the exact corral in a few steps, so the
     # stopping rules do not move a converged answer. tol also sets the contact threshold (gap <= tol);
     # tests/test_convex_hull_gap.py shows it live on a 1e-10 gap.
+    # soft bodies (2026-12-27)
+    ("soft_equilibrium", "max_stress_jump"):
+        "acceptance limit: it refuses a mesh that is too coarse and never changes an answer (tests/test_softbody.py)",
+    ("soft_equilibrium", "tol"):
+        "stopping tolerance of Newton's method, which converges quadratically: the answer moves by rounding only",
+    ("soft_grip", "max_stress_jump"):
+        "acceptance limit, as in soft_equilibrium",
+    ("soft_solid_mesh", "feature_angle_deg"):
+        "the probe meshes a cube, whose edges all bend by 90 degrees; tests/test_softbody.py shows it live on a cylinder",
+    ("soft_solid_mesh", "max_volume_error"):
+        "acceptance limit: a cube is met exactly; tests/test_softbody.py shows it refuses a coarse cylinder",
     ("convex_hull_gap", "tol"):
         "stopping tolerance / contact threshold: the probe's 0.25 gap converges exactly at any tol",
     ("convex_hull_gap", "max_iter"):

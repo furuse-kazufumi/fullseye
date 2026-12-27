@@ -65,6 +65,8 @@ def soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gra
         raise ValueError("friction must be above 0: without friction two fingers cannot hold anything")
     if not isinstance(material, dict) or material.get("density_kg_m3") is None:
         raise ValueError("the material needs density_kg_m3 for the weight")
+    if not isinstance(mesh, dict) or "nodes" not in mesh or "tets" not in mesh:
+        raise ValueError("mesh must be the result of soft_solid_mesh or soft_box_mesh (a table with nodes and tets)")
     X = np.asarray(mesh["nodes"], float)
     P = np.concatenate([X, np.asarray(mesh.get("curved_points", np.zeros((0, 3))), float).reshape(-1, 3)])
     lo, hi = (P @ a).min(), (P @ a).max()

@@ -296,3 +296,32 @@ def test_mixed_up_tables_are_refused():
         S.soft_equilibrium(rubber(), m, [dict(where=near(2, 0), move_mm=(0, 0, 0))])
     with pytest.raises(ValueError):
         S.soft_equilibrium(m, m, [dict(where=near(2, 0), move_mm=(0, 0, 0))])
+
+
+def _cylinder_surface(n=64):
+    t, i = np.arange(n) * 2 * np.pi / n, np.arange(n)
+    c, j = np.c_[5 * np.cos(t), 5 * np.sin(t)], (i + 1) % n
+    V = np.r_[np.c_[c, 0 * t], np.c_[c, 0 * t + 10], [[0, 0, 0], [0, 0, 10]]]
+    return V, np.r_[np.c_[i, j, n + j], np.c_[i, n + j, n + i], np.c_[0 * i + 2 * n, j, i], np.c_[0 * i + 2 * n + 1, n + i, n + j]]
+
+
+def test_limits_and_feature_angle_do_something():
+    s = _cylinder_surface()
+    kept = M.soft_solid_mesh(s, 2.5)
+    rim = lambda m: np.abs(np.linalg.norm(m["nodes"][np.abs(m["nodes"][:, 2]) < 1e-9][:, :2], axis=1) - 5).min()
+    assert rim(kept) < 0.01                                          # corners on the sharp rim
+    with pytest.raises(ValueError):                                  # rim not kept: volume lost or triangles folded over it
+        lost = M.soft_solid_mesh(s, 2.5, feature_angle_deg=120.0)
+        if abs(lost["quality"]["volume_error"]) > abs(kept["quality"]["volume_error"]):
+            raise ValueError("a worse mesh without the rim")
+    with pytest.raises(ValueError, match="volume"):
+        M.soft_solid_mesh(s, 2.5, max_volume_error=1e-7)
+    m = M.soft_box_mesh((10, 10, 10), (1, 1, 1))
+    with pytest.raises(ValueError, match="stress"):
+        S.soft_equilibrium(m, rubber(), [dict(where=near(2, 0), move_mm=(0, 0, 0)), dict(where=near(2, 10), move_mm=(0, 0, -1))], max_stress_jump=1e-3)
+
+
+def test_grip_refuses_an_empty_table():
+    from softgrip import soft_grip
+    with pytest.raises(ValueError, match="soft_solid_mesh"):
+        soft_grip({}, rubber(density_kg_m3=1000.0), squeeze_mm=1, friction=0.5)
