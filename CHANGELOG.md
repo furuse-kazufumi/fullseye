@@ -5,6 +5,32 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.9 — unreleased
+
+### New: `depth_complete`, holes in a depth image filled, with an uncertainty per pixel
+
+`depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16, step_mm=None, align_px=1, ...)`, 3-D ledger.
+Every pixel is flagged: 0 measured (kept as given), 1 filled (value and uncertainty in mm), 2 unknown (NaN, with the reason).
+`fill_holes` fills across steps and gives no uncertainty; it is unchanged.
+
+- The uncertainty holds the noise, what a bent surface adds to the plane, and what is left beyond that. The noise given is compared with the scatter of the measured pixels; a disagreement is said in `notes`.
+- Measured pixels that stand alone in depth are kept, marked in `stray` and not used for filling.
+- At a step a pixel is filled only from pixels like it in the image; without an image, or if that does not settle it, it is unknown.
+
+Measured on synthetic scenes: 7 shapes x 5 patterns of holes x 4 kinds of noise, 140 combinations, 180 x 180, 0.5 mm noise, 2 pictures each.
+
+| | filled | within 1 | within 2 | beyond 3 uncertainties |
+|---|---|---|---|---|
+| with an image | 89.0 % | 80.1 % | 98.0 % | 0.12 % (one combination above 1 %: 1.6 %) |
+| the same, `noise_mm` given twice too large | 97.5 % | 93.4 % | 99.6 % | 0.05 % (two above 1 %: 3.1 and 1.6 %) |
+
+Limits:
+
+- Without an image, a part that lies wholly inside a hole (a rod, the ground behind an opening) leaves no trace in the depth. In such scenes 24 to 51 % of the filled pixels were beyond 3 uncertainties. The same holds where the image shows no edge at the step.
+- An image shifted by 1, 2 or 3 pixels against the depth: 0.4, 0.7 and 1.4 % beyond 3 uncertainties.
+- Real depth images with readings hidden on purpose: 0 to 0.4 % beyond 3 uncertainties, up to 1.0 % for round holes in the Kinect images of LM-O. Lengths of a part measured over 10 % of the readings were short or long by 3 mm of 55 and 6 to 14 mm of 200: measure on `flag == 0`.
+- 1280 x 1024: 6 to 8 s, up to 0.6 GB.
+
 ## 1.3.8 — 2027-01-03
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.

@@ -8362,6 +8362,13 @@ def _b_soft_solid(pool, rng):
     return (_soft_block()[0]["surface"], 4.0), {}
 
 
+def _b_depth_complete(pool, rng):
+    # 深度補完(2026-12-28): 傾いた面 600 mm、4 割だけ測れた 40x40。雑音 0.5 mm は必須の引数。
+    y, x = np.mgrid[0:40, 0:40]
+    z = 600.0 + 0.3 * x + 0.5 * rng.normal(size=x.shape)
+    return (np.where(rng.random(x.shape) < 0.4, z, np.nan),), {"noise_mm": 0.5}
+
+
 def _b_soft_box(pool, rng):
     return ((10.0, 10.0, 10.0), (2, 2, 2)), {}
 
@@ -9278,7 +9285,7 @@ OP_ARG_BUILDERS = {
     "foot_slip_metrics": _b_walk_slip, "footstep_plan": _b_walk_footsteps,
     "static_contact_force_lp": _b_walk_contact_lp,
     "convex_hull_gap": _b_hull_gap,
-    "soft_solid_mesh": _b_soft_solid, "soft_box_mesh": _b_soft_box, "soft_material": _b_soft_material,
+    "soft_solid_mesh": _b_soft_solid, "soft_box_mesh": _b_soft_box, "depth_complete": _b_depth_complete, "soft_material": _b_soft_material,
     "soft_equilibrium": _b_soft_equilibrium, "soft_grip": _b_soft_grip,
     "cad_read_step": _b_cad_read_step, "cad_solve_stress": _b_cad_solve, "cad_compare_photo": _b_cad_compare,
     "cable_properties": _b_cable_properties, "cable_shape": _b_cable_shape, "cable_stiffness_from_shape": _b_cable_stiffness,

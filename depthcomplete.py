@@ -255,7 +255,7 @@ def _unlike(img, mf, s, pix, S):
 
 def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.0, step_mm=None, min_samples=8.0,
                    guide_sigma=None, max_scale_px=None, align_px=1):
-    """Fill the holes of *depth* (mm) with an uncertainty per pixel -> dict (see the module).
+    """Fill the holes of a depth image (mm) and say per pixel how sure each filled value is, or that it is unknown.
 
     ``depth``: (H, W) in mm; NaN, inf and, if given, the value ``invalid`` (e.g. 0) are holes. ``image``: an
     optional (H, W) or (H, W, C) image aligned with the depth to within ``align_px`` pixels (whole number; near an
