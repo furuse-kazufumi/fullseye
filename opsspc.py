@@ -52,12 +52,13 @@ Usage:
     opsspc.get("spc_xbar_r")(subgroups)
 """
 import anomaly_patch
+import mtmethod
 import anomeval
 import pod
 import spc
 import varmodel
 
-_MOD = {"spc": spc, "pod": pod, "anomeval": anomeval, "varmodel": varmodel, "anomaly_patch": anomaly_patch}
+_MOD = {"spc": spc, "pod": pod, "anomeval": anomeval, "varmodel": varmodel, "anomaly_patch": anomaly_patch, "mtmethod": mtmethod}
 
 # --------------------------------------------------------------------------
 # Type vocabulary: no new word is coined (it all fits the existing pool).
@@ -96,6 +97,13 @@ _CATALOG = {
         ("spc_mt_distance", "spc", ["matrix"], "table"),
         # 項目選択の採点。異常標本の距離(1 次元)を受けて SN 比を返す。
         ("spc_mt_sn_ratio", "spc", ["signal"], "table"),
+        # 特徴量の表(object_table)の上の MT 法。単位空間 → 距離の列 → 項目の利得 → 境 → 列ごとの範囲 → 全部(2026-12-27、名前は仮)
+        ("mt_space", "mtmethod", ["table"], "table"),
+        ("mt_distance", "mtmethod", ["table", "table"], "table"),
+        ("mt_items", "mtmethod", ["table"], "table"),
+        ("mt_limit", "mtmethod", ["table"], "table"),
+        ("mt_ranges", "mtmethod", ["table"], "table"),
+        ("mt_optimize", "mtmethod", ["table"], "table"),
     ],
     # 測定システム解析。入力は「1 行 = 1 回の測定」の表(部品 / 測定者 / 値)で、
     # 返りも表 —— 新しい型の語は 1 つも要らない。

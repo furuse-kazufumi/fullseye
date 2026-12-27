@@ -1465,8 +1465,12 @@ def _directions(job: _Job, which) -> float:
     if job.r.ndim != 2:
         return 0.0
     cols, _ = _measure(job, ["orientation_deg", "elongation"])
+    return _spread_of_angles(cols["orientation_deg"][which], cols["elongation"][which])
+
+
+def _spread_of_angles(angle, elongation) -> float:
     with np.errstate(invalid="ignore"):
-        angle = cols["orientation_deg"][which & (cols["elongation"] >= 1.2)]
+        angle = angle[elongation >= 1.2]
     angle = np.sort(angle[np.isfinite(angle)])
     if angle.size < 2:
         return 0.0
@@ -1522,15 +1526,23 @@ def _own_spread(g, b) -> float:
     return max(max(dev, default=0.0), 0.01 * size, 1e-300)
 
 
+def _limit_between(low: float, high: float, middle: Optional[float] = None) -> float:
+    """A number with few digits between two samples, near their middle."""
+    middle = (low + high) / 2 if middle is None else middle
+    limit = round(middle, max(0, 1 - int(math.floor(math.log10(high - low)))))
+    return float(limit if low < limit < high else middle)
+
+
+def _limit_text(limit: float) -> str:
+    return repr(int(limit)) if limit == int(limit) else repr(float(limit))
+
+
 def _cut(name, g, b, width, side):
     """Limit in the middle of the gap between the good ones and the bad ones below (*side* 1) or above (-1) them."""
     low, high = (b.max(), g.min()) if side > 0 else (g.max(), b.min())
     if high <= low:
         return None
-    middle = (low + high) / 2
-    digits = max(0, 1 - int(math.floor(math.log10(high - low))))
-    limit = round(middle, digits)
-    limit = limit if low < limit < high else middle
-    text = "%s %s %s" % (name, ">" if side > 0 else "<", repr(int(limit)) if limit == int(limit) else repr(float(limit)))
+    limit = _limit_between(low, high)
+    text = "%s %s %s" % (name, ">" if side > 0 else "<", _limit_text(limit))
     return {"item": name, "where": text, "margin": float((high - low) / width), "good": (float(g.min()), float(g.max())),
             "bad": (float(b.min()), float(b.max())), "keeps": 0, "limit": float(limit)}

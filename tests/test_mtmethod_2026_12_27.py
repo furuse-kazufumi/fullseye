@@ -1,0 +1,291 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""The Mahalanobis-Taguchi method on tables: published numbers, scipy, exhaustive search, and parts whose truth is known."""
+import json
+import math
+import os
+
+import numpy as np
+import pytest
+from scipy import stats
+
+import mtmethod as mt
+import spc
+from doe import OA_PUBLISHED
+from selectcond import select_rows
+
+REL = 2.3e-10
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "mt_us7043401.json"), encoding="utf-8") as f:
+    LIVER = json.load(f)
+
+
+def _table(x, names=None):
+    return dict(zip(names or ["x%d" % j for j in range(x.shape[1])], x.T))
+
+
+def _parts(seed, ng, nb, shift=2.0):
+    """Ten items, each pair correlated 0.5; bad parts are moved in x0 (up) and x1 (down) only."""
+    r = np.random.default_rng(seed)
+    x = r.normal(size=(ng + nb, 10)) @ np.linalg.cholesky(0.5 * np.ones((10, 10)) + 0.5 * np.eye(10)).T
+    x[ng:, 0] += shift
+    x[ng:, 1] -= shift
+    return x, list(range(1, ng + 1)), list(range(ng + 1, ng + nb + 1))
+
+
+# ------------------------------------------------------------------------------------------------ published numbers
+def test_the_published_gains_follow_from_the_published_runs():
+    plan = mt._regular_array(5)[:, :17]
+    for runs in (LIVER["run_sn"], LIVER["run_sn_adjoint"]):
+        sn = np.array(runs)
+        with_it = np.array([sn[c].mean() for c in plan.T])
+        gain = with_it - np.array([sn[~c].mean() for c in plan.T])
+        assert np.abs(gain - LIVER["gain"]).max() < 0.0016          # printed with three decimals
+    assert np.abs(np.array([np.array(LIVER["run_sn"])[c].mean() for c in plan.T]) - LIVER["level1"]).max() < 0.0011
+
+
+def test_the_published_inverse_and_the_distances_by_the_adjoint_matrix():
+    corr, inverse = np.array(LIVER["corr"]), np.array(LIVER["inverse"])
+    assert np.abs(np.linalg.inv(corr) - inverse).max() < 0.11 and np.abs(inverse).max() > 16          # the correlation has three decimals
+    assert np.linalg.det(corr) == pytest.approx(LIVER["determinant"], rel=0.01)
+    assert np.array(LIVER["abnormal_md"]) * LIVER["determinant"] == pytest.approx(np.array(LIVER["abnormal_mda"]), abs=6e-6)
+
+
+def test_the_mean_of_the_unit_space_is_the_published_one():
+    s = mt.mt_space(_table(np.random.default_rng(0).normal(size=(200, 17))))
+    assert s["md_sq_mean"] == pytest.approx(199 / 200, rel=REL) and round(s["md_sq_mean"], 3) == LIVER["normal_mean"]
+
+
+def test_the_larger_arrays_continue_the_published_ones():
+    for name, k in (("L4", 2), ("L8", 3), ("L16", 4)):
+        assert np.array_equal(mt._regular_array(k), np.array(OA_PUBLISHED[name]["rows"]) == 1)
+    a = np.where(mt._regular_array(6), 1, -1)
+    assert np.array_equal(a.T @ a, 64 * np.eye(63))
+    assert [mt._two_level(p)[0] for p in (1, 2, 3, 4, 5, 8, 9, 16, 17, 32)] == ["L4", "L4", "L8", "L8", "L16", "L16", "L32", "L32", "L64", "L64"]
+
+
+def test_a_pair_is_not_credited_to_a_third_item():
+    for p in (2, 3, 4, 7, 13, 30):
+        a = np.where(mt._two_level(p)[1], 1, -1)
+        assert a.shape[1] == p and np.array_equal(a.T @ a, len(a) * np.eye(p))
+        mixed = 0
+        for i in range(p):
+            for j in range(i):
+                mixed += int(np.abs(a[:, i] * a[:, j] @ np.delete(a, (i, j), 1)).sum())
+        assert mixed == 0
+    r = np.random.default_rng(13)
+    x = r.normal(size=(120, 4))
+    x[:, 1] = 0.98 * x[:, 0] + 0.1 * x[:, 1]
+    x[80:, 1] += 0.7 * r.choice([-1, 1], 40)
+    f = mt.mt_items(_table(x), range(1, 81), range(81, 121))
+    assert set(f["item"][:2]) == {"x0", "x1"} and f["gain"][1] > f["gain"][2] + 3
+
+
+# ------------------------------------------------------------------------------------------------ independent computations
+def test_the_distance_is_that_of_scipy_and_of_spc():
+    from scipy.spatial.distance import mahalanobis
+    x, good, bad = _parts(1, 50, 10)
+    s = mt.mt_space(_table(x), good)
+    d = mt.mt_distance(s, _table(x))["md_sq"]
+    inv = np.linalg.inv(np.cov(x[:50], rowvar=False))
+    assert d == pytest.approx([mahalanobis(v, x[:50].mean(0), inv) ** 2 / 10 for v in x], rel=1e-9)
+    old = spc.spc_mt_unit_space(x[:50])
+    assert d == pytest.approx(spc.spc_mt_distance(x, old["mean"], old["std"], old["inv_corr"])["md_sq"], rel=REL)
+
+
+def test_a_good_part_is_measured_by_the_others():
+    x = np.random.default_rng(2).normal(size=(40, 5))
+    s = mt.mt_space(_table(x))
+    want = []
+    for i in range(40):
+        y = np.delete(x, i, 0)
+        d = x[i] - y.mean(0)
+        want.append(d @ np.linalg.inv(np.cov(y, rowvar=False)) @ d / 5)
+    assert s["md_sq_new"] == pytest.approx(want, rel=1e-9) and s["md_sq_new"].mean() > s["md_sq_mean"]
+
+
+def test_the_shrinking_is_that_of_ledoit_and_wolf():
+    cov = pytest.importorskip("sklearn.covariance")
+    x = np.random.default_rng(3).normal(size=(20, 12)) @ np.linalg.cholesky(0.5 * np.ones((12, 12)) + 0.5 * np.eye(12)).T
+    s = mt.mt_space(_table(x))
+    assert s["shrink"] == pytest.approx(cov.ledoit_wolf_shrinkage((x - x.mean(0)) / x.std(0), assume_centered=True), rel=1e-9)
+    assert len(s["notes"]) >= 1
+    assert any("few" in n for n in s["notes"])
+
+
+def test_the_share_of_good_parts_dropped_is_the_one_asked_for():
+    r = np.random.default_rng(4)
+    lost = []
+    for _ in range(40):
+        s = mt.mt_space(_table(r.normal(size=(30, 6))))
+        limit = mt.mt_limit(s, allowed=0.05)
+        assert limit["by"] in ("F", "largest good part") and limit["limit"] >= limit["F"] == pytest.approx((900 - 1) / (30 * 24) * stats.f.ppf(0.95, 6, 24), rel=1e-9)
+        lost.append((mt.mt_distance(s, _table(r.normal(size=(1000, 6))))["md_sq"] >= limit["F"]).mean())
+    assert np.mean(lost) == pytest.approx(0.05, abs=0.012)
+    skew = mt.mt_space(_table(np.exp(1.2 * r.normal(size=(60, 6)))))
+    bad_fit = mt.mt_limit(skew)
+    assert bad_fit["fit"]["p_value"] < 0.05 and any("do not follow the distribution" in n for n in bad_fit["notes"])
+
+
+def test_the_box_is_the_best_box_or_nearly():
+    miss = []
+    for k in range(60):
+        r = np.random.default_rng(k)
+        x, cost, good = np.r_[r.normal(size=(8, 2)), r.normal(size=(6, 2)) * 2 + 0.5], (0.5, 1, 3)[k % 3], np.arange(14) < 8
+        w, best = np.where(good, 1.0, -cost), 0.0
+        v, u = np.sort(x[:, 0]), np.sort(x[:, 1])
+        spans = [[(c >= q[a]) & (c <= q[b]) for a in range(14) for b in range(a, 14)] for c, q in ((x[:, 0], v), (x[:, 1], u))]
+        best = max(best, (np.array(spans[0], float) * w @ np.array(spans[1], float).T).max())
+        s = mt._Sorted(x, good, cost)
+        miss.append(best - w[mt._inside(x, mt._ends(s, mt._box(s, 3)))].sum())
+    assert min(miss) > -1e-9 and np.mean(np.array(miss) > 1e-9) <= 0.05
+
+
+# ------------------------------------------------------------------------------------------------ parts whose truth is known
+def test_the_two_items_that_matter_are_found_among_ten():
+    other = []
+    for seed in range(15):
+        x, good, bad = _parts(seed, 60, 20)
+        f = mt.mt_items(_table(x), good, bad)
+        assert {"x0", "x1"} <= set(f["use"][:2]) and f["array"] == "L32" and f["sn_use"] > f["sn_all"]
+        other.append(len(f["use"]) - 2)
+    assert np.mean(other) < 2.5                                  # of eight; they are correlated with the two
+
+
+def test_the_samples_held_back_tell_how_new_parts_will_do():
+    told, true = [], []
+    for seed in range(8):
+        x, good, bad = _parts(seed, 100, 50)
+        o = mt.mt_optimize(_table(x), good, bad)
+        new, g, b = _parts(1000 + seed, 4000, 4000)
+        t = mt.mt_distance(o["space"], _table(new))
+        for kind, keep in (("md", select_rows(t, o["where_md"]).keep), ("box", select_rows(t, o["where"]).keep)):
+            w = o["compare"]["held_back"][kind]
+            told.append(len(w["dropped_good"]) / 100 + len(w["missed_bad"]) / 50)
+            true.append((~keep[:4000]).mean() + keep[4000:].mean())
+        assert o["chance"] < 1e-6
+    assert np.mean(told) == pytest.approx(np.mean(true), abs=0.05)
+    assert np.mean(true[::2]) < 0.7 * np.mean(true[1::2]) and np.mean(true[::2]) < 0.20          # best possible: 0.046
+
+
+def test_the_limits_come_near_the_true_best_ones():
+    r = np.random.default_rng(5)
+    x = np.r_[r.normal(size=(2000, 3)), r.normal(size=(2000, 3)) + [3, 0, 0]]
+    q = mt.mt_ranges(_table(x[:, :3]), range(1, 2001), range(2001, 4001), terms=1)
+    assert list(q["ranges"]) == ["x0"] and q["ranges"]["x0"][0] is None and q["ranges"]["x0"][1] == pytest.approx(1.5, abs=0.2)
+    dear = mt.mt_ranges(_table(x[:, :3]), range(1, 2001), range(2001, 4001), terms=1, miss_cost=10)
+    assert dear["ranges"]["x0"][1] == pytest.approx(1.5 - math.log(10) / 3, abs=0.25)
+
+
+def test_a_pair_that_does_not_fit_together_needs_the_distance():
+    r = np.random.default_rng(6)
+    a = r.normal(size=(120, 2))
+    a[:, 1] = 0.95 * a[:, 0] + 0.3 * a[:, 1]
+    a[80:, 1] -= 2.2 * np.sign(a[80:, 0])
+    o = mt.mt_optimize({"length": a[:, 0], "weight": a[:, 1]}, range(1, 81), range(81, 121))
+    assert set(o["items"]["use"]) == {"length", "weight"} and o["advice"] == "md"
+    w = o["compare"]["held_back"]
+    assert len(w["md"]["missed_bad"]) + len(w["md"]["dropped_good"]) < 0.5 * (len(w["box"]["missed_bad"]) + len(w["box"]["dropped_good"]))
+    assert len(o["compare"]["samples"]["extra_dropped"]) + len(o["compare"]["samples"]["extra_missed"]) > 5
+
+
+def test_samples_without_a_difference_are_said_to_have_none():
+    said = []
+    for seed in range(10):
+        x = np.random.default_rng(seed).normal(size=(40, 12))
+        o = mt.mt_optimize(_table(x), range(1, 21), range(21, 41))
+        said.append((o["advice"] == "none" or o["chance"] > 0.05, o["ranges"]["sure"]))
+    assert np.mean([a for a, _ in said]) >= 0.9 and np.mean([b for _, b in said]) <= 0.2
+
+
+def test_good_parts_of_two_kinds_are_noticed_and_the_weakness_is_real():
+    r = np.random.default_rng(7)
+    x = r.normal(size=(60, 3))
+    x[:30, 0] += 10
+    s = mt.mt_space(_table(x))
+    assert len(s["notes"]) >= 1
+    assert any("two separate groups" in n for n in s["notes"])
+    between = {"x0": [5.0], "x1": [0.0], "x2": [0.0]}
+    assert mt.mt_distance(s, between)["md_sq"][0] < 1 < 5 < mt.mt_distance(mt.mt_space(_table(x), range(1, 31)), between)["md_sq"][0]
+    quiet = [mt.mt_space(_table(f(np.random.default_rng(k).normal(size=(60, 8)))))["notes"] for k in range(20) for f in (np.asarray, np.exp)]
+    assert not any("separate groups" in n for q in quiet for n in q)
+
+
+# ------------------------------------------------------------------------------------------------ difficult items
+def test_difficult_items_leave_with_a_reason():
+    r = np.random.default_rng(8)
+    a, c = r.normal(size=80), r.normal(size=80)
+    gap = c.copy()
+    gap[:40] = np.nan
+    one = r.normal(size=80)
+    one[5] = np.nan
+    t = {"a": a, "twice": 2 * a + 1e-4 * c, "c": c, "sum": a + c, "holes": np.zeros(80), "gap": gap, "one": one, "turn": r.uniform(0, 360, 80)}
+    s = mt.mt_space(t, periods={"turn": 360})
+    assert s["items"] == ["a", "c", "one"] and s["n"] == 79 and s["constant"] == {"holes": 0.0}
+    assert [w in s["left_out"][n] for n, w in (("twice", "same as a"), ("sum", "follows"), ("holes", "value 0"), ("gap", "40 of 80"), ("turn", "every direction"))] == [True] * 5
+    d = mt.mt_distance(s, t)
+    assert np.flatnonzero(np.isnan(d["md_sq"])).tolist() == [5] and d["md_item"][5] is None and d["missing"]["md_sq"][0]["labels"].tolist() == [6]
+    with pytest.raises(ValueError, match="without shrink"):
+        mt.mt_space(_table(r.normal(size=(8, 10))), shrink=0)
+    with pytest.raises(ValueError, match="at least 5 good"):
+        mt.mt_space(t, good=[1, 2, 3])
+
+
+def test_an_angle_goes_round():
+    r = np.random.default_rng(9)
+    turn = (180 + 3 * r.normal(size=70) + 180) % 360 - 180
+    t = {"turn": turn, "size": r.normal(size=70)}
+    s = mt.mt_space(t, periods={"turn": 360})
+    d = mt.mt_distance(s, {"turn": [179.0, -179.0, 0.0], "size": [0.0] * 3})["md_sq"]
+    assert d[0] < 1 and d[1] < 1 and d[2] > 500
+    t["turn"] = np.r_[turn, 150.0, 155.0, -150.0, -160.0]
+    t["size"] = np.r_[t["size"], 0.0, 0.1, 0.2, 0.3]
+    q = mt.mt_ranges(t, range(1, 71), range(71, 75), periods={"turn": 360})
+    low, high = q["ranges"]["turn"]
+    assert 155 < low < 180 and -180 < high < -160
+    assert select_rows(t, q["where"], periods=q["periods"]).kept.tolist() == list(range(70))
+
+
+def test_only_good_parts_say_only_what_is_usual():
+    x, good, _ = _parts(10, 80, 1)
+    o = mt.mt_optimize(_table(x), good)
+    assert o["items"] is None and o["advice"] == "good only" and o["compare"]["samples"]["box"]["missed_bad"] is None and math.isnan(o["limit"]["missed_bad"])
+    assert len(o["ranges"]["ranges"]) == 10 and any("not known" in n for n in o["notes"])
+    new = np.random.default_rng(11).normal(size=(20000, 10)) @ np.linalg.cholesky(0.5 * np.ones((10, 10)) + 0.5 * np.eye(10)).T
+    assert 0 < (~select_rows(_table(new), o["where"]).keep).mean() < 0.02
+
+
+def test_a_share_that_the_ranges_cannot_use_is_told():
+    x, good, bad = _parts(0, 40, 20)
+    for call in (mt.mt_ranges, lambda *a, **k: mt.mt_optimize(*a, **k)["ranges"]):
+        assert "allowed is not used" in " ".join(call(_table(x), good, bad, allowed=0.05)["notes"])
+        assert "allowed is not used" not in " ".join(call(_table(x), good, bad)["notes"])
+    wide, narrow = (mt.mt_ranges(_table(x), good, allowed=a)["ranges"]["x0"] for a in (0.001, 0.3))
+    assert wide[0] < narrow[0] < narrow[1] < wide[1]
+
+
+def test_the_way_from_a_label_image():
+    from objtable import object_select, object_table
+    lab, r = np.zeros((40, 30 * 40), np.int32), np.random.default_rng(12)
+    for k in range(40):
+        h, w = (int(v) for v in r.integers(10, 16, 2)) if k < 28 else (int(r.integers(10, 16)), int(r.integers(20, 26)))
+        lab[5:5 + h, 30 * k + 1:30 * k + 1 + w] = k + 1
+        if k in (30, 31, 32):
+            lab[7:9, 30 * k + 4:30 * k + 6] = 0
+    good, bad = range(1, 29), range(29, 41)
+    t = object_table(lab, features="width height holes orientation_deg row")
+    o = mt.mt_optimize(t, good, bad)
+    assert object_select(lab, o["where"])["labels"].tolist() == list(good)
+    assert "row" not in o["ranges"]["histograms"] and "holes" in o["space"]["constant"] and o["ranges"]["turn_risk"].get("width", "").startswith("changes")
+    assert "width" not in mt.mt_optimize(object_table(lab, features="area width holes"), good, bad, turned=True)["ranges"]["histograms"]
+    h = o["ranges"]["histograms"]["width"]
+    assert h["good"].sum() == 28 and h["bad"].sum() == 12 and h["high"] == o["ranges"]["ranges"]["width"][1]
+
+
+def test_wrong_calls_are_refused():
+    x, good, bad = _parts(0, 20, 5)
+    t = _table(x)
+    for call, word in ((lambda: mt.mt_items(t, good, [20]), "as good and as bad"), (lambda: mt.mt_items(t, good, [99]), "not in the table"),
+                       (lambda: mt.mt_space(t, items="nothing"), "no column"), (lambda: mt.mt_ranges(t, good, bad, miss_cost=0), "miss_cost"),
+                       (lambda: mt.mt_limit([]), "no distance"), (lambda: mt.mt_distance({}, t), "answer of mt_space"),
+                       (lambda: mt.mt_space({"a": ["x", "y"]}), "no item"), (lambda: mt.mt_optimize(t, good, []), "bad is empty")):
+        with pytest.raises(ValueError, match=word):
+            call()

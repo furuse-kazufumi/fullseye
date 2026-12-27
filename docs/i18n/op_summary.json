@@ -18169,6 +18169,60 @@
    "de": "Beobachtungen gegen einen Einheitsraum der MT-Methode bewerten.",
    "hi": "observations को MT-method unit space के सापेक्ष score करता है।"
   },
+  "spc/mt_space": {
+   "fp": "ac084acc0177",
+   "ja": "MT 法の単位空間: 良品の特徴量の平均・ばらつき・相関。",
+   "zh": "MT 法的单位空间：良品特征的平均值、离散程度和相关性。",
+   "tw": "MT 法的單位空間：良品特徵的平均值、離散程度和相關性。",
+   "ko": "MT법의 단위 공간: 양품 특징량의 평균·퍼짐·상관.",
+   "de": "Der Einheitsraum der MT-Methode: Mittelwert, Streuung und Korrelation der Merkmale guter Teile.",
+   "hi": "MT विधि का unit space: अच्छे भागों के features का औसत, फैलाव और सहसंबंध।"
+  },
+  "spc/mt_distance": {
+   "fp": "5af36ce2081e",
+   "ja": "部品の表に、単位空間からのマハラノビス距離の列 ``md_sq`` を足して返す。",
+   "zh": "在零件表中加上到单位空间的马氏距离列 ``md_sq`` 并返回。",
+   "tw": "在零件表中加上到單位空間的馬氏距離欄 ``md_sq`` 並傳回。",
+   "ko": "부품 표에 단위 공간까지의 마할라노비스 거리 열 ``md_sq`` 를 더해 돌려준다.",
+   "de": "Die Tabelle mit dem Mahalanobis-Abstand jedes Teils vom Einheitsraum als weiterer Spalte ``md_sq``.",
+   "hi": "भागों की तालिका में unit space से Mahalanobis दूरी का स्तंभ ``md_sq`` जोड़कर लौटाता है।"
+  },
+  "spc/mt_items": {
+   "fp": "05fcabb6222d",
+   "ja": "良品と不良品を分ける特徴量はどれか: 直交表で、各項目を使った時の SN 比の利得を出す。",
+   "zh": "哪些特征能区分良品与不良品：用正交表求使用每一项时 SN 比的增益。",
+   "tw": "哪些特徵能區分良品與不良品：用直交表求使用每一項時 SN 比的增益。",
+   "ko": "양품과 불량품을 가르는 특징량은 무엇인가: 직교표로 각 항목을 쓸 때의 SN비 이득을 구한다.",
+   "de": "Welche Merkmale gute von schlechten Teilen trennen: Gewinn im SN-Verhältnis je Merkmal, aus einem orthogonalen Feld.",
+   "hi": "कौन से features अच्छे और खराब भागों को अलग करते हैं: orthogonal array से हर मद के उपयोग का SN अनुपात लाभ।"
+  },
+  "spc/mt_limit": {
+   "fp": "f002ac061c73",
+   "ja": "部品を落とす ``md_sq`` の境を、見逃しの損失か、失ってよい良品の割合から決める。",
+   "zh": "根据漏检不良品的损失或允许丢弃的良品比例，确定剔除零件的 ``md_sq`` 界限。",
+   "tw": "根據漏檢不良品的損失或允許丟棄的良品比例，決定剔除零件的 ``md_sq`` 界限。",
+   "ko": "부품을 버리는 ``md_sq`` 의 한계를, 놓친 불량의 손실이나 잃어도 되는 양품의 비율로 정한다.",
+   "de": "Die Grenze von ``md_sq``, ab der ein Teil verworfen wird, aus den Kosten eines übersehenen schlechten Teils oder dem erlaubten Anteil guter.",
+   "hi": "``md_sq`` की वह सीमा जिसके ऊपर भाग हटाया जाता है: छूटे खराब भाग की लागत या खोने योग्य अच्छे भागों के हिस्से से।"
+  },
+  "spc/mt_ranges": {
+   "fp": "f309a5b70f45",
+   "ja": "良品と不良品の見本で損失が最小になる、特徴量ごとの下限と上限を、:func:`object_select` の条件として返す。",
+   "zh": "求使良品与不良品样本损失最小的各特征上下限，作为 :func:`object_select` 的条件返回。",
+   "tw": "求使良品與不良品樣本損失最小的各特徵上下限，作為 :func:`object_select` 的條件傳回。",
+   "ko": "양품과 불량품 견본에서 손실이 가장 작은 특징량별 하한과 상한을 :func:`object_select` 의 조건으로 돌려준다.",
+   "de": "Untere und obere Grenze einzelner Merkmale mit dem kleinsten Verlust an guten und schlechten Mustern, als Bedingung für :func:`object_select`.",
+   "hi": "अच्छे और खराब नमूनों पर सबसे कम हानि देने वाली हर feature की निचली और ऊपरी सीमा, :func:`object_select` की शर्त के रूप में।"
+  },
+  "spc/mt_optimize": {
+   "fp": "b107d39bce5f",
+   "ja": "良品と不良品の見本から条件まで: 効く特徴量、距離の境、範囲と、それぞれの間違いの数。",
+   "zh": "从良品与不良品样本到条件：有用的特征、距离界限、范围，以及各自的错误数。",
+   "tw": "從良品與不良品樣本到條件：有用的特徵、距離界限、範圍，以及各自的錯誤數。",
+   "ko": "양품과 불량품 견본에서 조건까지: 쓸모 있는 특징량, 거리의 한계, 범위와 각각의 틀린 수.",
+   "de": "Von guten und schlechten Mustern zur Bedingung: nützliche Merkmale, Grenze des Abstands, Bereiche und die Fehler von beiden.",
+   "hi": "अच्छे और खराब नमूनों से शर्त तक: उपयोगी features, दूरी की सीमा, ranges, और हर एक की गलतियाँ।"
+  },
   "spc/spc_mt_sn_ratio": {
    "fp": "b11c9e94fcfa",
    "ja": "異常標本の距離から望大特性の SN 比(dB)を出す —— 項目選択の採点。",

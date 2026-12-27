@@ -396,6 +396,38 @@ rectangle, ellipse, L, triangle, bracket with a hole, pear, star; 57 pictures ea
 when the good samples lie more than 10 degrees apart and the proposal uses such an item, `notes` says so. `turn_risk` names the items of the proposal
 that change, and those whose limit is closer to a sample than the swing above.
 
+## Limits from samples
+
+| | takes | drops good samples | sees combinations | good for |
+|---|---|---|---|---|
+| `object_suggest` | regions | never | no | a few samples that one to three limits tell apart |
+| `mt_ranges` | table | when that is cheaper (`miss_cost`) | no | many samples that overlap, plain limits wanted |
+| `mt_space`, `mt_distance`: `md_sq < limit` | table | as `mt_limit` is told | yes | features that belong together (long *and* light); at least 3 good parts per feature |
+
+`mt_optimize` does the last two and compares them:
+
+    t = fs.object_table(labels, features="area width height solidity mean_gray", image=photo)
+    o = fs.mt_optimize(t, good=[1, 2, ...], bad=[40, 41, ...], miss_cost=5)
+    o["advice"]                              # "box" or "md"
+    fs.object_select(labels, o["where"])     # the box
+    fs.select_rows(o["table"], o["where_md"])   # the distance
+
+Read `o["compare"]["held_back"]`, not `["samples"]`: the first counts parts that were not used for the limits. Tried on ten features, each pair correlated
+0.5, two of them shifted by 2 standard deviations in opposite directions, with 60 good and 30 bad samples (mean of 20 trials; 40,000 new parts each):
+
+| | dropped good / missed bad on the samples | held back | new parts |
+|---|---|---|---|
+| distance | 3 % / 8 % | 6 % / 13 % | 4 % / 11 % |
+| ranges | 4 % / 7 % | 7 % / 18 % | 9 % / 15 % |
+
+The best possible there is 2.3 % / 2.3 %. Limits of the method:
+
+- Good parts of two kinds: one unit space spans both, and a part between them passes. `notes` says so when hardly any good part lies between.
+- The gains are about the bad samples given. A fault that is not among them has no say, and a feature it needs may be dropped.
+- A feature that is constant among the good parts (no holes) cannot be in the distance; `mt_ranges` can use it.
+- Some useless features get a gain: about 1 of the 8 in the trial above, more with more than about 30 features. The two that matter were always found.
+- With good samples only, the share of good parts dropped can be set. Which features matter and what passes cannot be known.
+
 ## Very small regions
 
 A region of one pixel has an area, a place and a box, but no roundness, no direction and no hull worth the name. `object_table` gives `nan` with the
