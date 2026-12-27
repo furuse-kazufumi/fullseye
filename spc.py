@@ -308,6 +308,11 @@ def _mean_range_factor(n):
     return float(np.sum(1.0 - f ** n - (1.0 - f) ** n) * (x[1] - x[0]))
 
 
+def _only_rounding(x) -> bool:
+    """Do the values differ by nothing but the rounding of the arithmetic (16 steps of a double)? Then there is no spread to speak of."""
+    return bool(np.ptp(x) <= 16 * np.finfo(np.float64).eps * np.abs(x).max())
+
+
 def _within_sigma(x, subgroup, within, op):
     """The standard deviation inside the subgroups of *x*, and how it was found."""
     if within not in ("rbar", "pooled"):
@@ -318,7 +323,7 @@ def _within_sigma(x, subgroup, within, op):
         if n == 1:
             if within == "pooled":
                 raise ValueError("%s: subgroup=1 has no spread inside a subgroup to pool; use within='rbar' (the moving range)" % op)
-            return float(np.abs(np.diff(x)).mean()) / _mean_range_factor(2), "moving_range"
+            return 0.0 if _only_rounding(x) else float(np.abs(np.diff(x)).mean()) / _mean_range_factor(2), "moving_range"
         if x.size % n:
             raise ValueError("%s: %d measurements do not divide into subgroups of %d; pass one label per measurement for subgroups of different sizes" % (op, x.size, n))
         groups = list(x.reshape(-1, n))
@@ -330,6 +335,7 @@ def _within_sigma(x, subgroup, within, op):
         names, which = np.unique(label.astype(str) if label.dtype.kind == "O" else label, return_inverse=True)
         groups = [x[which.ravel() == k] for k in range(len(names))]
     sizes = [g.size for g in groups]
+    groups = [np.zeros(g.size) if _only_rounding(g) else g for g in groups]      # only the spread inside is used from here on
     if within == "pooled":
         dof = x.size - len(groups)
         if dof < 1:
@@ -347,7 +353,9 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
     """Process capability indices Cp and Cpk from measurements and spec limits.
 
     ``signal`` is a 1-D series of individual measurements; ``lsl`` / ``usl`` are the
-    lower / upper specification limits (``lsl < usl``). With the sample mean ``mu``::
+    lower / upper specification limits (``lsl < usl``). Pass ``None`` for the one that a
+    one-sided specification does not have: ``cpk`` and ``ppk`` then use the distance to the
+    other limit, and ``cp``, ``pp`` and ``midpoint`` are None, because there is no width. With the sample mean ``mu``::
 
         cp  = (USL - LSL) / (6 std)            cpk = min(USL - mu, mu - LSL) / (3 std)
         pp  = (USL - LSL) / (6 std_overall)    ppk = min(USL - mu, mu - LSL) / (3 std_overall)
@@ -379,9 +387,10 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
     limits and midpoint. ``Cpk <= Cp`` always, with equality exactly when the
     process is centred (``mu`` at the spec midpoint) — pinned in the tests.
     ``pp`` and ``ppk`` are None when all measurements are equal and *sigma* is given.
+    Measurements that differ only by the rounding of the arithmetic (16 steps of a double) count as equal.
 
     **Raises** ``ValueError``: a non-1-D / empty *signal*, fewer than two points
-    (no spread to estimate), ``lsl >= usl``, non-finite limits, a non-positive
+    (no spread to estimate), ``lsl >= usl``, no limit at all, non-finite limits, a non-positive
     standard deviation (a constant series has no capability to report), both *sigma*
     and *subgroup*, or subgroups from which no spread follows.
     """
@@ -390,13 +399,16 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
     if x.size < 2:
         raise ValueError("%s: need at least 2 measurements to estimate spread, got "
                          "%d" % (op, x.size))
+    if lsl is None and usl is None:
+        raise ValueError("%s: give at least one specification limit, lsl or usl" % op)
     for nm, v in (("lsl", lsl), ("usl", usl)):
-        if not np.isfinite(v):
-            raise ValueError("%s: %s must be finite, got %r" % (op, nm, v))
-    if not (lsl < usl):
+        if v is not None and not np.isfinite(v):
+            raise ValueError("%s: %s must be finite, or None when there is no such limit, got %r" % (op, nm, v))
+    both = lsl is not None and usl is not None
+    if both and not (lsl < usl):
         raise ValueError("%s: need lsl < usl, got lsl=%r usl=%r" % (op, lsl, usl))
     mu = float(x.mean())
-    overall, inside = float(x.std(ddof=1)), None
+    overall, inside = 0.0 if _only_rounding(x) else float(x.std(ddof=1)), None
     if sigma is not None and subgroup is not None:
         raise ValueError("%s: pass sigma or subgroup, not both" % op)
     if subgroup is not None:
@@ -416,11 +428,11 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
         raise ValueError("%s: standard deviation is %r — a constant process has no "
                          "capability to report (Cp/Cpk would divide by zero)"
                          % (op, sd))
-    room = min(usl - mu, mu - lsl)
-    return {"mean": mu, "std": sd, "cp": (usl - lsl) / (6.0 * sd), "cpk": room / (3.0 * sd),
-            "lsl": float(lsl), "usl": float(usl),
-            "midpoint": 0.5 * (float(lsl) + float(usl)),
-            "pp": (usl - lsl) / (6.0 * overall) if overall > 0 else None,
+    room = min(([] if usl is None else [usl - mu]) + ([] if lsl is None else [mu - lsl]))
+    return {"mean": mu, "std": sd, "cp": (usl - lsl) / (6.0 * sd) if both else None, "cpk": room / (3.0 * sd),
+            "lsl": None if lsl is None else float(lsl), "usl": None if usl is None else float(usl),
+            "midpoint": 0.5 * (float(lsl) + float(usl)) if both else None,
+            "pp": (usl - lsl) / (6.0 * overall) if both and overall > 0 else None,
             "ppk": room / (3.0 * overall) if overall > 0 else None,
             "sigma_kind": kind, "sigma_method": method, "std_within": inside, "std_overall": overall, "note": note}
 

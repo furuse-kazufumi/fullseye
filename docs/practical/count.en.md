@@ -43,7 +43,7 @@ r = count.run("photo.jpg", accept="circularity > 0.85", out="result")
 print(r["count"], r["good"], r["bad"], r["cut"], [w["code"] for w in r["warnings"]])
 ```
 
-For an AI, pass the stages in `pipeline.json` to the MCP tool `fullseye_pipeline`. It gets the same regions and the same rule; what was "not judged" stands there in `notes`. Only the `--frame` rule cannot be passed through MCP yet.
+For an AI, pass the stages in `pipeline.json` to the MCP tool `fullseye_pipeline`. It gets the same regions. The step that sorts good from bad is included only where that step alone gives the answer of `run` (`"judged": true`; what was "not judged" stands in `notes`). With a condition on holes, and where the second look (uneven light, a filled hole, objects that may be several) changed the answer for any object, the file says `"judged": false` and the stages end with counting and measuring: the `labels` of the last stage are all objects, not the good ones. Take good and bad from `verdict` in the same file or from the report. The values were measured in this photo; for another one run `fullseye count` again. Only the `--frame` rule cannot be passed through MCP yet.
 
 ## 3. Read the result
 
@@ -75,6 +75,7 @@ Lengths are in pixels. Give the size of one pixel, such as `--spacing 0.05 --uni
 | `mixed` | shapes or sizes differ, so the count cannot be confirmed | count by eye in `answer.png`; avoid overlap |
 | `unlike` | differs in size from the one shown with `--one` | several together or another thing: look at these numbers |
 | `holes` | holes in objects and gaps between them are mixed | `--set holes=fill` or `keep` |
+| `filled` | an object has a hole or dark place that the others have not, and was measured with it filled | to look at holes, `--set holes=keep`, or ask for `holes == 0` |
 | `dropped` | small ones were taken for dirt | lower `--set min_area` if they are objects |
 | `cut` | an object is cut by the edge | get everything in the photo |
 
@@ -118,6 +119,23 @@ Drawn discs (radius 20 pixels, 40 discs, 6 pictures each):
 | sizes vary by ±40 %, some touching | 12 % (with a warning) | 1.04 |
 
 The outline lies 0.2 to 0.4 pixels outside the middle of the edge. So diameters come out about 0.6 to 0.8 pixels too large, and areas 4 % too large at a radius of 20 pixels and 9 % at 7 pixels. That is fine for comparing and sorting, but not for dimensional inspection: use the ops that start with `measure_` for that.
+
+### Bad parts with a hole, and uneven light
+
+With `holes`, `area_holes` or `euler_number` in the condition, or with `--set holes=keep`, no hole is filled before the measurement. An object with a dark place that may be a small hole, or one close to the edge, is "unclear" when the number cannot be told. When the condition does not ask for holes, an object that passes only with a hole filled that the others have not is "unclear". In uneven light every object is also measured at the brightness of its own surroundings; where the two answers differ it is "unclear", or, when only the size is judged, the second answer counts. With a condition on holes, or where the second look changed an answer, `pipeline.json` has no step that sorts good from bad.
+
+Drawn round parts (radius 16 to 24 px, blur sigma 0.4 to 1.1, noise 0 to 0.03); "before" is the version before the review of 1.3.8.
+
+| kind of fault | bad parts that passed (before → now) | good parts called bad or unclear (before → now) |
+|---|---|---|
+| hole of radius 1.5 to 3.5 px, condition `holes == 0` | 162/162 → 0/162 | 0/212 → 0/212 |
+| hole of radius 4 to 12 px, same condition | 87/144 → 0/144 | 0/244 → 0/244 |
+| hole with 0.7 to 2.5 px of wall to the edge, same condition | 313/313 → 2/309 | 0/583 → 0/568 |
+| washer without its hole, condition `holes == 1` | 0/130 → 0/130 | 122/247 → 0/247 |
+| size off by 6 to 15 %, no condition, even light | 3/35 → 3/35 | 4/370 → 4/370 |
+| the same, uneven light | 5/46 → 0/46 | 5/335 → 6/335 (5 of them unclear) |
+
+A hole with a wall of 1 px or less can look like a chip in the edge (blur sigma 1: 9 of 24 still passed with 0.7 px of wall, 2 of 24 with 1 px). Holes of a radius below 1.5 px were not tried. To look for small holes, take the parts larger in the photo.
 
 ## 6. How it works
 

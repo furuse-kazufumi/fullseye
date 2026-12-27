@@ -69,6 +69,10 @@ the same direction one full turn apart is offered when that one rests.
 - `part=` keeps pictures of the same part together in the trials. `object_judge` tells when a whole table is shifted against the samples.
 - With good parts only, `mt_space` and `mt_limit` stay the way. When to use which, with results on 13 tables of real parts: `docs/OBJECT_FEATURES.md`,
   "Learning from good and bad samples". Example: `examples/learn_good_bad.py`.
+- With `part=`, all rates and limits in `held_back` count each part once, with the share of its pictures judged wrong. Ten bad parts with 20 pictures
+  each and no miss: at most 25.9 %. `good_parts` and `bad_parts` say how many there were. The look for a change with time counts parts as well.
+- `error` is the mean of the shares of all good and all bad parts, whatever the sizes of the folds. A yes-no item that is the same in all good and
+  different in all bad samples can be learned.
 
 ### Added
 
@@ -424,6 +428,11 @@ the same direction one full turn apart is offered when that one rests.
   185 of 702 verdicts were wrong before, 2 of 369 now. U is a little larger for flat parts too.
 - `fullseye size`: value ± U is compared with the one interval that `tol`, `min` and `max` leave together. A second, wider tolerance no longer turns
   unknown into NG, and a size that lies outside with all of its U is NG also when U is wider than the tolerance. Limits that leave no size are refused.
+- A condition on `holes`, `area_holes` or `euler_number`, or `--set holes=keep`, sees every hole. A part with a dark place that may be a small hole or one
+  close to the edge is "unclear", and so is one that passes only with a hole filled that the others have not. In uneven light every object is measured
+  at the brightness of its surroundings as well. Drawn parts, bad ones that passed and the limits: `docs/practical/count.md`, section 5.
+- `pipeline.json` has the step that sorts good from bad only where that step alone gives the answer of `fullseye count` (`judged`). Otherwise it ends
+  with counting and measuring, and the answers stand in `verdict`.
 
 ### Faster in 1.3.8
 
@@ -564,6 +573,21 @@ the picture) are fitted again in Python from the start, so the same problems are
 
 `fit_torus` keeps Python: the core saves about a quarter of the time only, and where the points allow two answers it can end in the other
 one (4 of 48 hard problems). `FULLSEYE_KERNELS_BACKEND=native` uses the core.
+
+### `spc_capability`: one limit, and readings that are all equal
+
+- `lsl` or `usl` may be `None`: `cpk` and `ppk` use the distance to the other limit; `cp`, `pp` and `midpoint` are None. Before: `TypeError`.
+- Readings that differ only by the rounding of the arithmetic count as equal, in a subgroup too. `[0.1, 0.1, 0.1]` gave a Ppk of 1.96e15; now it is refused,
+  or with `sigma=` the Ppk is None.
+
+### `blob_seeds`: no seed for a piece that is lower than `h`
+
+- A piece whose highest value is below `h` became one large seed, all of it. It now gets none, as `h` ("stands at least `h` high") says. Two separate
+  discs of radius 4 and 16 px at `h=8`: 2 seeds before, 1 now. Whoever counts the seeds gets fewer when such pieces are in the picture; for one object
+  per piece, count the labels of `blob_split`.
+- `blob_split` cuts the pieces as before: it keeps a piece without a seed whole. Its numbers may be in another order. On 400 random pictures the seeds
+  changed in 167, all with a piece lower than `h`; the pieces after the cut were the same pixels in all 400.
+- Another watershed that gets these seeds as markers may leave such a piece without a label.
 
 ## 1.3.7 — 2027-01-01
 
