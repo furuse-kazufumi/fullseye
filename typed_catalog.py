@@ -313,6 +313,12 @@ OP_PARAM_HINTS = {
     # 束縛しないとファザーからは永久に未実行になるので、ここで名指しする。
     ("strain_from_displacement", "window"): lambda rng: 9,
     ("strain_from_displacement", "method"): lambda rng: "green",
+    # 小さい弾性ひずみの探針用材料 / Material and coverage for the small probe fixtures.
+    ("stress_from_strain", "young_pa"): lambda rng: 70e9,
+    ("stress_from_strain", "poisson"): lambda rng: 0.33,
+    ("stress_from_strain", "mode"): lambda rng: "plane_stress",
+    ("stress_from_strain", "yield_stress_pa"): lambda rng: 350e6,
+    ("stress_uncertainty", "coverage"): lambda rng: 0.5,
     # blob 族(2026-09-06)。`blob_select` は「両端とも None なら拒否」なので
     # 束縛しないと**毎回例外**で終わり、カバレッジ表では「呼べたが失敗」に
     # なる。面積の下限だけを与えて、種の 3 物体のうち小さい棒が落ちる値にする。

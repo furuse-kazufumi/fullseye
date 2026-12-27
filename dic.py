@@ -141,10 +141,13 @@ import math
 from typing import Any, Optional
 
 import numpy as np
+from flow import _region_mask
 from lazy_scipy import ndimage
+from photoelastic import principal_stress
 
 __all__ = [
     "strain_from_displacement", "correlation_quality", "speckle_quality",
+    "stress_from_strain", "stress_uncertainty",
     "STRAIN_METHODS",
 ]
 
@@ -219,8 +222,33 @@ def _local_slope(f: np.ndarray, coord: np.ndarray, w: int) -> np.ndarray:
     return np.where(var > 1e-9, (scf - sc * sf) / np.maximum(var, 1e-12), 0.0)
 
 
+def _masked_slopes(u, v, x, y, valid, window, fraction):
+    def box(a):
+        return ndimage.uniform_filter(a, window, mode="constant")
+
+    # 欠測を除いた、切片つきの二変量回帰 / Two-predictor regression with intercept.
+    cover = box(valid.astype(float))
+    inv = 1.0 / np.where(cover > 0, cover, 1.0)
+    x0, y0 = box(x * valid), box(y * valid)
+    xx = box(x * x * valid) - x0 * x0 * inv
+    xy = box(x * y * valid) - x0 * y0 * inv
+    yy = box(y * y * valid) - y0 * y0 * inv
+    det = xx * yy - xy * xy
+    good = valid & (cover >= max(fraction, 3 / window**2) - 1e-12)
+    good &= (xx > 0) & (yy > 0) & (det > 1e-12 * (xx + yy)**2)
+    divisor = np.where(good, det, np.nan)
+
+    def slopes(f):
+        mean = box(f) * inv
+        xf = box(x * f) - x0 * mean
+        yf = box(y * f) - y0 * mean
+        return (yy * xf - xy * yf) / divisor, (xx * yf - xy * xf) / divisor
+
+    return (*slopes(u), *slopes(v))
+
+
 def strain_from_displacement(u: Any, v: Any, window: int, method: str,
-                             spacing: float = 1.0,
+                             spacing: float = 1.0, *, region=None, min_fraction: float = 0.25,
                              ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """変位場からひずみ場を出す。``(exx, eyy, exy)`` を返す。
 
@@ -232,6 +260,14 @@ def strain_from_displacement(u: Any, v: Any, window: int, method: str,
       method   ``"infinitesimal"`` または ``"green"``。他は例外。
       spacing  節点の間隔 [px]。全画素の密な場なら 1.0(既定)。
                `piv_cross_correlate` の格子なら ``info["step"]``。
+      region   同形の二値マスク。領域内の有限な変位だけで平面を当てはめる。
+      min_fraction  領域指定時に必要な窓の有効標本率 (0, 1]。
+
+    With ``region``, fit a plane using only finite displacement pairs on the part.
+    Off-part or missing centres, windows with fewer than three non-collinear
+    samples or below ``min_fraction`` support, and ill-conditioned fits return
+    NaN. No reflected samples are used on this path. ``exy`` is tensor shear,
+    half the engineering shear. Without a region the original fit applies.
 
     ★ `pivops` から渡すとき —— **成分の順を間違えると静かに壊れる**
       ``flow2d`` は ``(dy, dx)`` の順。正しくは::
@@ -307,7 +343,7 @@ def strain_from_displacement(u: Any, v: Any, window: int, method: str,
       対称窓の最小二乗は 1 次のひずみ場なら厳密に返すが、曲がった場は鈍る。
       既定を置くと、選んだ覚えのないトレードオフの上で数字が出る。
 
-    ★ NaN の扱い —— 0 で埋めない
+    ★ 領域指定なしでの NaN の扱い —— 0 で埋めない
       ``u`` か ``v`` に NaN があると、その点を含む ``window x window`` の
       当てはめは定義できない。**NaN を含む窓の出力をすべて NaN** にする
       (``u``/``v`` 両方の欠測を合わせた 1 つのマスクを 3 成分に適用)。
@@ -345,7 +381,11 @@ def strain_from_displacement(u: Any, v: Any, window: int, method: str,
         raise ValueError(f"{op}: spacing must be a finite positive pitch, got {spacing!r}")
 
     valid = np.isfinite(au) & np.isfinite(av)
-    if not valid.any():
+    if region is not None:
+        if not np.isfinite(min_fraction) or not 0 < min_fraction <= 1:
+            raise ValueError(f"{op}: min_fraction must be in (0, 1]")
+        valid &= _region_mask(region, au.shape)
+    elif not valid.any():
         raise ValueError(f"{op}: u / v are entirely NaN or Inf; nothing to fit")
     uf = np.where(valid, au, 0.0)
     vf = np.where(valid, av, 0.0)
@@ -354,10 +394,15 @@ def strain_from_displacement(u: Any, v: Any, window: int, method: str,
     yy, xx = np.mgrid[0:ny, 0:nx].astype(np.float64)
     yy *= sp
     xx *= sp
-    ux = _local_slope(uf, xx, w)
-    uy = _local_slope(uf, yy, w)
-    vx = _local_slope(vf, xx, w)
-    vy = _local_slope(vf, yy, w)
+    if region is None:
+        ux = _local_slope(uf, xx, w)
+        uy = _local_slope(uf, yy, w)
+        vx = _local_slope(vf, xx, w)
+        vy = _local_slope(vf, yy, w)
+    else:
+        xx -= 0.5 * (nx - 1) * sp
+        yy -= 0.5 * (ny - 1) * sp
+        ux, uy, vx, vy = _masked_slopes(uf, vf, xx, yy, valid, w, min_fraction)
 
     if method == "infinitesimal":
         exx, eyy, exy = ux, vy, 0.5 * (uy + vx)
@@ -366,7 +411,7 @@ def strain_from_displacement(u: Any, v: Any, window: int, method: str,
         eyy = vy + 0.5 * (uy * uy + vy * vy)
         exy = 0.5 * (uy + vx + ux * uy + vx * vy)
 
-    if not valid.all():
+    if region is None and not valid.all():
         # 窓の中に 1 点でも欠測があれば当てはめは定義できない。箱平均で数える。
         cover = ndimage.uniform_filter(valid.astype(np.float64), w)
         hole = cover < 1.0 - 1e-9
@@ -374,6 +419,143 @@ def strain_from_displacement(u: Any, v: Any, window: int, method: str,
         eyy = np.where(hole, np.nan, eyy)
         exy = np.where(hole, np.nan, exy)
     return exx, eyy, exy
+
+
+def _real_stress_field(value, name):
+    arr = np.asarray(value)
+    if not arr.size or arr.dtype.kind not in "fiu" or np.isinf(arr).any():
+        raise ValueError(f"{name} must be a non-empty real array with no infinities")
+    return arr.astype(np.float64, copy=False)
+
+
+def _material_scalar(value, name):
+    arr = _real_stress_field(value, name)
+    if arr.ndim or not np.isfinite(arr):
+        raise ValueError(f"{name} must be a finite real scalar")
+    return float(arr)
+
+
+def stress_from_strain(exx, eyy, exy, young_pa, poisson, mode, yield_stress_pa, *,
+                       delta_temperature_k=None, thermal_expansion_per_k=None):
+    """等方線形弾性のひずみから応力変化 [Pa] と降伏超過マスクを返す。
+
+    Use dimensionless strains and a finite positive Young's modulus and yield
+    stress in Pa. ``exy`` is tensor shear (half of engineering gamma).
+    ``mode`` is required: "plane_stress" imposes sz=0 and "plane_strain"
+    imposes total ezz=0. Poisson's ratio must be in (-1, 0.5).
+    If supplied together, broadcastable ``delta_temperature_k`` and scalar
+    ``thermal_expansion_per_k`` remove isotropic thermal strain, including the
+    constrained out-of-plane component in plane strain.
+
+    Returns elastic trial ``sx``, ``sy``, ``sz``, ``txy``, in-plane ``s1`` >=
+    ``s2`` and 3-D ``von_mises`` and ``tresca`` (max minus min principal stress),
+    all in Pa. ``angle_deg`` points from +x towards +y in the input axes
+    (towards rows increasing for DIC). It is zero where ``isotropic`` marks an
+    undefined in-plane direction. ``yield_exceeded`` marks von Mises strictly
+    above the supplied yield stress and ``valid`` excludes those points and
+    NaNs. Use only valid values for elastic stress reporting. Yield screening
+    assumes a stress-free reference if the inputs are strain changes.
+
+    NaN inputs propagate pointwise. Empty, infinite, complex, non-broadcasting
+    inputs or invalid material parameters raise ValueError. The small-elastic-
+    strain model estimates the surface stress change between photos. Plastic
+    deformation, pre-existing residual stress and depth profiles are outside
+    its scope.
+
+    ``exy`` はテンソルせん断（工学せん断の半分）。平面応力・平面ひずみの指定は必須。
+    温度を補正するなら温度差と線膨張係数の両方を渡す。降伏超過点の値は弾性試算値で、
+    測定値として使わない。写真対から分かるのは表面での応力変化で、既存の残留応力、
+    深さ方向の分布、塑性域の応力は得られない。
+    """
+    if mode not in ("plane_stress", "plane_strain"):
+        raise ValueError("mode must be 'plane_stress' or 'plane_strain'")
+    e = _material_scalar(young_pa, "young_pa")
+    nu = _material_scalar(poisson, "poisson")
+    limit = _material_scalar(yield_stress_pa, "yield_stress_pa")
+    if e <= 0 or limit <= 0 or not -1 < nu < 0.5:
+        raise ValueError("young_pa and yield_stress_pa must be positive and poisson in (-1, 0.5)")
+    if (delta_temperature_k is None) != (thermal_expansion_per_k is None):
+        raise ValueError("supply both delta_temperature_k and thermal_expansion_per_k")
+    fields = [_real_stress_field(a, name) for a, name in
+              ((exx, "exx"), (eyy, "eyy"), (exy, "exy"))]
+    dt, alpha = 0.0, 0.0
+    if delta_temperature_k is not None:
+        dt = _real_stress_field(delta_temperature_k, "delta_temperature_k")
+        alpha = _material_scalar(thermal_expansion_per_k, "thermal_expansion_per_k")
+    try:
+        exx, eyy, exy, dt = np.broadcast_arrays(*fields, dt)
+    except ValueError as exc:
+        raise ValueError("strain and temperature shapes must broadcast") from exc
+    known = np.isfinite(exx) & np.isfinite(eyy) & np.isfinite(exy) & np.isfinite(dt)
+
+    try:
+        with np.errstate(over="raise", invalid="ignore"):
+            g2 = e / (1 + nu)
+            thermal = alpha * dt
+            x, y = exx - thermal, eyy - thermal
+            txy = g2 * exy
+            if mode == "plane_stress":
+                c = e / (1 - nu**2)
+                sx, sy, sz = c * (x + nu * y), c * (y + nu * x), np.zeros_like(x)
+            else:
+                hydro = (g2 * nu / (1 - 2 * nu)) * (x + y - thermal)
+                sx, sy, sz = g2 * x + hydro, g2 * y + hydro, hydro - g2 * thermal
+            p = principal_stress(*(np.where(known, a, 0.0) for a in (sx, sy, txy)))
+            s1, s2 = p["s1"], p["s2"]
+            vm = np.hypot(np.hypot((s1 - s2) / np.sqrt(2), (s1 - sz) / np.sqrt(2)),
+                          (s2 - sz) / np.sqrt(2))
+            tresca = np.maximum(s1, sz) - np.minimum(s2, sz)
+    except FloatingPointError as exc:
+        raise ValueError("stress computation overflowed; check strain and material units") from exc
+    if not np.isfinite(vm[known]).all():
+        raise ValueError("stress computation overflowed; check strain and material units")
+    yielded = known & (vm > limit)
+    result = dict(sx=sx, sy=sy, sz=sz, txy=txy, s1=s1, s2=s2, angle_deg=p["angle_deg"],
+                  von_mises=vm, tresca=tresca)
+    return {**{name: np.where(known, val, np.nan) for name, val in result.items()},
+            "isotropic": known & p["isotropic"], "yield_exceeded": yielded,
+            "valid": known & ~yielded}
+
+
+def stress_uncertainty(stress_samples_pa, stress_truth_pa, coverage):
+    """雑音を変えた校正試行から、点ごとの応力誤差区間の半幅 [MPa] を返す。
+
+    Provide independent calibration estimates of a scalar stress component
+    or invariant in Pa, stacked on the first axis, and matching known truth
+    with exactly the remaining shape. Re-run the same complete DIC pipeline
+    with representative camera noise, masks and windows for each estimate.
+    Treat invalid estimates (including yield flags) as NaN.
+
+    Returns a symmetric interval half-width in MPa for a new estimate.
+    With n calibration trials the rank is ceil((n+1)*coverage) in the
+    ordered absolute errors. Missing estimates count as infinite errors.
+    A rank with no finite bound, or missing truth, returns NaN. Too few
+    trials for the requested coverage, invalid shapes, and coverage outside
+    (0, 1) raise ValueError. Exchangeable calibration and future trials give
+    marginal coverage at a fixed point (counting a missing bound as
+    unbounded). There is no simultaneous image-wide guarantee or transfer
+    to other noise, textures, geometries or processing windows.
+
+    真値既知の同条件で雑音を変え、窓を含む処理全体を毎回やり直す。降伏超過や
+    欠測を NaN とし、有限な幅を決められない点も NaN。被覆率は各点について
+    交換可能な試行間で成り立つ。画像全体の同時被覆や別条件への移行は保証しない。
+    """
+    samples = _real_stress_field(stress_samples_pa, "stress_samples_pa")
+    truth = _real_stress_field(stress_truth_pa, "stress_truth_pa")
+    if samples.ndim != truth.ndim + 1 or samples.shape[1:] != truth.shape:
+        raise ValueError("stress_samples_pa must stack trials with exactly the truth shape")
+    rate = _material_scalar(coverage, "coverage")
+    if not 0 < rate < 1:
+        raise ValueError("coverage must be in (0, 1)")
+    rank = math.ceil((samples.shape[0] + 1) * rate)
+    if rank > samples.shape[0]:
+        raise ValueError("too few calibration trials for the requested coverage")
+    # 差の桁あふれを避ける / Convert to MPa before subtracting extreme values.
+    errors = np.abs(samples / 1e6 - truth / 1e6)
+    errors[np.isnan(errors)] = np.inf
+    errors.partition(rank - 1, axis=0)
+    bound = errors[rank - 1]
+    return np.where(np.isfinite(bound), bound, np.nan)
 
 
 # --------------------------------------------------------------------------- #

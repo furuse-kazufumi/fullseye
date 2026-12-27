@@ -28772,6 +28772,24 @@
    "de": "Berechnet das Verzerrungsfeld aus einem Verschiebungsfeld. Gibt ``(exx, eyy, exy)`` zurück.",
    "hi": "displacement field से strain field निकालता है। ``(exx, eyy, exy)`` लौटाता है।"
   },
+  "piv/stress_from_strain": {
+   "fp": "42bf2ad186b2",
+   "en": "Convert strain to isotropic elastic stress change in Pa and flag points above yield.",
+   "zh": "将应变换算为各向同性弹性应力变化（Pa），并标记超过屈服应力的位置。",
+   "tw": "將應變換算為各向同性彈性應力變化（Pa），並標記超過降伏應力的位置。",
+   "ko": "변형률을 등방성 탄성 응력 변화(Pa)로 변환하고 항복 응력을 넘는 점을 표시한다.",
+   "de": "Berechnet aus der Dehnung die isotrope elastische Spannungsänderung in Pa und markiert Punkte oberhalb der Streckgrenze.",
+   "hi": "विकृति से समदैशिक प्रत्यास्थ प्रतिबल में बदलाव (Pa) निकालता है और पराभव सीमा पार करने वाले बिंदुओं को चिह्नित करता है।"
+  },
+  "piv/stress_uncertainty": {
+   "fp": "e5f8e58c2dc3",
+   "en": "Estimate a pointwise stress-error interval half-width in MPa from calibration trials with varied noise.",
+   "zh": "根据采用不同噪声样本的校准试验，估计各点应力误差区间的半宽（MPa）。",
+   "tw": "根據採用不同雜訊樣本的校正試驗，估計各點應力誤差區間的半寬（MPa）。",
+   "ko": "잡음 표본을 바꾼 교정 시험에서 각 점의 응력 오차 구간 반폭(MPa)을 추정한다.",
+   "de": "Schätzt aus Kalibrierversuchen mit variiertem Rauschen die punktweise Halbbreite des Spannungsfehlerintervalls in MPa.",
+   "hi": "अलग-अलग शोर वाले अंशांकन परीक्षणों से हर बिंदु पर प्रतिबल त्रुटि के अंतराल की आधी चौड़ाई (MPa) का अनुमान लगाता है।"
+  },
   "piv/correlation_quality": {
    "fp": "db9db32d7cc1",
    "en": "A ZNCC map that returns, point by point, **how well** a given displacement field matches.",

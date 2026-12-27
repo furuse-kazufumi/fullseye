@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """opspiv —— 粒子画像流速測定(PIV)op の統一レジストリ。
 
-実体は ``pivops.py``(26 op)と ``dic.py``(3 op)—— 計 29 op / 7 カテゴリ。
+実体は ``pivops.py`` と ``dic.py``。 / Implementations live in ``pivops.py`` and ``dic.py``.
 台帳の役目は 3 つ:
 docs/ops へノートを出す・連鎖ファザーに食わせる・宣言型と素の返りを橋渡しする。
 
@@ -115,6 +115,8 @@ _CATALOG = {
     #     `zncc >= 0.8` で切ると RMS が 1.9122 → 0.0036 px(**537 倍**)。
     "solid": [
         ("strain_from_displacement", "dic", ["image2d", "image2d"], "image2d"),
+        ("stress_from_strain", "dic", ["image2d", "image2d", "image2d"], "table"),
+        ("stress_uncertainty", "dic", ["images", "image2d"], "image2d"),
         ("correlation_quality", "dic", ["image2d", "image2d", "flow2d"], "image2d"),
         ("speckle_quality", "dic", ["image2d"], "table"),
     ],

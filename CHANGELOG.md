@@ -7,6 +7,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased (1.3.7)
 
+### Stress from speckle photographs
+
+- `stress_from_strain` converts tensor strain to elastic stress change in plane stress
+  or plane strain, with optional thermal correction and a von Mises yield flag.
+- `optical_flow_lk` and `strain_from_displacement` accept part masks. On the synthetic
+  Kirsch plate, mean signed von Mises error at 10–31 px from the hole fell from
+  +34.1 MPa to +8.3 MPa. Mean absolute error was 14.8 MPa after masking.
+- `stress_uncertainty` gives pointwise calibration interval half-widths in MPa.
+  The [worked example](docs/pocs/dic-stress.md) checks coverage on held-out noise
+  realizations and shows the effect of rigid rotation on strain.
+
 ### `sph_dam_break_1d`: the default `kappa` is 1.0 instead of 1.3
 
 - With evenly spaced particles the kernel sums to exactly 1 for a whole-number `kappa`, and to 1.0034 for 1.3. That made still

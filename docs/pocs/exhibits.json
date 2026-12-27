@@ -18,5 +18,20 @@
     "ja": "まだ登録された PoC の事例はありません。新しい PoC はこの台帳に追加してください。",
     "en": "No PoC cases are registered yet. Add a new case to this ledger."
   },
-  "exhibits": []
+  "exhibits": [
+    {
+      "id": "poc_dic_stress",
+      "added": "2026-12-27",
+      "category": "DIC",
+      "title": {
+        "ja": "写真対で穴あき板の表面応力変化を測る",
+        "en": "Measure surface stress change from a photo pair"
+      },
+      "summary": {
+        "ja": "穴あき板のスペックル像から応力を推定し、Kirsch 解、雑音による区間、無荷重回転と照合する。",
+        "en": "Estimate stress from speckle images of a plate with a hole, check it against Kirsch’s solution, and test uncertainty and rigid rotation."
+      },
+      "media_path": "articles/assets/poc/poc_dic_stress/stress.png"
+    }
+  ]
 }
