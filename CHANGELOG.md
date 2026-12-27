@@ -59,18 +59,6 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `cloud_read` of a text file with 4, 5 or more than 6 columns | the further columns were lost | attributes `column_4`, ... |
 | `cloud_write` to `.pcd` with normals in float64 | rounded to float32 without a word | the same, and `notes` says so; `double=True` keeps them |
 | `lens_file_write` with a `system` and no `prescription` from a file, the object in a glass | the index at one wavelength | the glass itself; a medium that no line of the file can hold is refused, as for the other surfaces |
-
-### Lens window, times and `fullseye objects`: corrections
-
-- Lens window: two files with the same content are two lenses; each keeps its own edits and its own protected original. A saved `.zmx` or
-  `.lens.json` keeps the weights of the wavelengths and fields and the comments of the file.
-- Lens window: glass in front of the lens has its own index at every wavelength. A given sensor distance stays finite however small the lens
-  is. Rays from the image side end at the object. Spots and sagittal curves are measured from the chief ray in both directions.
-- Times: a saved report is judged as before it was saved; one without its single runs by its 99th percentile or longest run. The work of a
-  live cycle counts when the cycle is complete, all its pieces together. `--timing` and `--compare` refuse a file that is also the picture.
-  Writing the result is the phase `write`.
-- `fullseye objects`: `--table` and `--out` are both written or neither, and the files before stay. `--threshold` cuts a 16-bit colour picture on
-  its own scale.
 | regions window, save and copy (`rows="passing"`, `"selected"`) while the table hides rows (`only`) | the rows that the table showed: failing regions among "passing", selected ones missing | the regions that the word says, whatever the table shows |
 | the same, numbers of regions from 2**63 | negative | as they are, up to 2**64 - 1 |
 | the same, `.csv`, `.tsv` and the copied rows | 10 figures | every digit that the number needs |
@@ -100,6 +88,18 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | film window, `times=` with picture files or a TIFF / with a video file | ignored | used / refused, a video file has its own times |
 | the same, `describe` during a jump | number and failure of the frame before | left out, `picture_of` names the frame still on the screen |
 | the same, 16 bit colour TIFF; uint32 TIFF above 2147483647 | 8 bit; negative | 16 bit (with OpenCV); the numbers as they are |
+
+### Lens window, times and `fullseye objects`: corrections
+
+- Lens window: two files with the same content are two lenses; each keeps its own edits and its own protected original. A saved `.zmx` or
+  `.lens.json` keeps the weights of the wavelengths and fields and the comments of the file.
+- Lens window: glass in front of the lens has its own index at every wavelength. A given sensor distance stays finite however small the lens
+  is. Rays from the image side end at the object. Spots and sagittal curves are measured from the chief ray in both directions.
+- Times: a saved report is judged as before it was saved; one without its single runs by its 99th percentile or longest run. The work of a
+  live cycle counts when the cycle is complete, all its pieces together. `--timing` and `--compare` refuse a file that is also the picture.
+  Writing the result is the phase `write`.
+- `fullseye objects`: `--table` and `--out` are both written or neither, and the files before stay. `--threshold` cuts a 16-bit colour picture on
+  its own scale.
 
 ### Films: corrections
 
@@ -2768,7 +2768,6 @@ MinGW-w64 gcc 16.1.0 から利用例をビルド・実行して Python と照合
   MinGW-w64 gcc でビルド・実行し、Python と照合することを書いた(CI の行は版を書かない。版つきの確認は手元 1 台の
   実測の行)。
 
-
 ### 直し — Studio: Program 欄の文面を丸ごと入れ替えるときに、まれに落ちる(2026-12-02)
 
 - Program 欄の文面を丸ごと入れ替える間(Qt が文書を空にしている途中)に、エラーの印や選んだ行の色付けを
@@ -4391,7 +4390,6 @@ minor を上げる理由(CONTRIBUTING.md「Versioning」): Python 3.10 の終了
 - ViEW2026: 2-D 展示 175 本に story GIF(ja/en)。
 - MCP 経由で LLM が課題を解く e2e 測定器(20 課題 × 3 回、判定は LLM を使わない。`tools/mcp_agent_eval.py`)。
 
-
 ### 追加 — 光弾性の族(応力場 → 縞 → 偏光像 → 位相差と主軸)
 
 - 新モジュール `photoelastic`(opsoptics のカテゴリ `photoelastic`、12 op)。単位は SI、位相差は rad・nm・縞次数を並べて返し、mm を m に・nm を m に・表の ×10⁻⁷ MPa⁻¹ を Pa⁻¹ に渡す取り違えは ValueError で拒否する。
@@ -4549,12 +4547,10 @@ pyproject の制約は `kornia>=0.7`(上限なし)で、CI は最新(0.9.0)、�
 
 - `documentation checks`(docs だけの変更で全数スイートの代わりに走るジョブ、0.8.0 の CI 高速化で追加)は core だけの install で `tests/test_capabilities.py` などを走らせていたため、skimage/opencv/pywt の op・PIL・openpyxl が無い環境で「実在しない op」として落ちた。docs だけの PR が初めて来た 2026-10-23(#123)まで一度も走っておらず、赤であることに気づけなかった。全数スイートと同じ任意依存を入れる。同じ理由で CJK フォント(能力ノートの例が日本語を描く)も全数スイートと同じものを入れる。
 
-
 ### 契約変更 — 非有限な入力は入口で拒否する(fail-closed)
 
 - `fullseye.apply` と `run_pipeline` は、浮動小数の配列入力(画像・体積・点・信号、n 項 op の入力リストの各要素、XLD や表の数値の葉)に NaN か ±inf が 1 つでもあると、`on_error` に依らず `FsValueError("<op>: input contains NaN or infinity")` で止める。非有限入力の実測監査(`docs/NAN_INPUT_AUDIT.md`)で 431 op が NaN / +inf を黙って有限のもっともらしい答えに変えていたため(受け入れでも拒否でもない第 3 の状態)。整数・bool の配列は NaN を持てないので検査しない。生の実装は変えていない。知った上で op に渡すときの逃げ道は `apply(..., allow_nonfinite=True)` だけ(pipeline には無い)。
 - 監査ツール `tools/audit_nan_inputs.py` に包み紙(`fullseye.apply`)経由の結果表と、生の実測を使い回して包み紙だけ計り直す `--wrapper-only` を足した。門 `tests/test_nonfinite_input_refused_2026_10_23.py` が台帳の包み紙経路で silent_finite が 0 であること(適用可能な全 op が FsValueError で拒否)を固定する。
-
 
 - docstring/code 監査第2波の69行(68 op)を文書修正69件、コード修正0件、誤検出0件として整合した。
 - docstring と実装の食い違い(監査 2026-10-18)第 3 波: 確信度 low の 75 行(71 op)を探針で再現し、説明 58・コード 12(road_row_distance / csi_design / jitter / lateral_offset / random_dropout / random_rotation / pc_lod_chain / plateau_parse ほか: 空入力・境界値・非整数・複素入力の拒否と別名の切断)・偽陽性 2 を整理、6 言語の訳も追随。
@@ -7988,7 +7984,6 @@ PoC そのものは `examples/poc_*.py` にあり、**53 本すべてが `PASS` 
   門は `tests/test_example_figures.py`(13 件。実際の PoC を**別プロセスで
   2 回**走らせて、環境変数の有無で出力が変わり、どちらも exit 0 であることまで見る)。
 
-
 * ★**`mueller_apply` が画像に効くようになった**。``(..., 4, 4)`` と
   ``(..., 4)`` を broadcast で受ける(``(H,W,4,4) x (4,)`` も
   ``(4,4) x (H,W,4)`` も可)。それまでは 4x4 と 4 ベクトル 1 組しか通らず、
@@ -8038,7 +8033,6 @@ PoC そのものは `examples/poc_*.py` にあり、**53 本すべてが `PASS` 
   点は部分一致より必ず下なので**既存の並び順は変わらない**。
   当たらない問い合わせが空のままであることも門にしてある
   (`tests/test_opassist.py` の 6 件)。
-
 
 * **`fullseye.op`** —— 進化する 2-D op 882 個を属性で呼ぶ入口。それまで
   `dir(fullseye)` の 1092 名前と**3 つしか重ならず**、補完でも `op_find` でも
