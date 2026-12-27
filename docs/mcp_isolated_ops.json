@@ -18,13 +18,13 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1647,
-  "refused": 1177,
+  "allowed": 1653,
+  "refused": 1171,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
    "io_parameter": 127,
-   "mcp_pipeline_failed": 18,
+   "mcp_pipeline_failed": 12,
    "memory_limit": 3,
    "no_sample_input": 32,
    "nonfinite_output": 23,
@@ -5526,6 +5526,152 @@
       "inputs": [
        "have:image"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "bos_measure": {
+   "ledger": [
+    "opsoptics",
+    "OPSOPTICS"
+   ],
+   "key": "bos_measure",
+   "data": [
+    {
+     "name": "reference",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "distorted",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "object_pixel_size_m",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "depth_m",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "background_distance_m",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "background_pixel_size_m",
+     "sort": "scalar",
+     "literal": true
+    }
+   ],
+   "params": [
+    {
+     "name": "gladstone_dale_m3_kg",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.000226
+    },
+    {
+     "name": "method",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "lk"
+    },
+    {
+     "name": "window",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 15
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "bos_measure",
+      "inputs": [
+       "have:image",
+       "have:image"
+      ],
+      "params": {
+       "object_pixel_size_m": 0.001,
+       "depth_m": 0.05,
+       "background_distance_m": 0.5,
+       "background_pixel_size_m": 0.001
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "bos_synth": {
+   "ledger": [
+    "opsoptics",
+    "OPSOPTICS"
+   ],
+   "key": "bos_synth",
+   "data": [
+    {
+     "name": "background",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "density_kg_m3",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "object_pixel_size_m",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "depth_m",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "background_distance_m",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "background_pixel_size_m",
+     "sort": "scalar",
+     "literal": true
+    }
+   ],
+   "params": [
+    {
+     "name": "gladstone_dale_m3_kg",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.000226
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "bos_synth",
+      "inputs": [
+       "have:image",
+       "have:image"
+      ],
+      "params": {
+       "object_pixel_size_m": 0.001,
+       "depth_m": 0.05,
+       "background_distance_m": 0.5,
+       "background_pixel_size_m": 0.001
+      }
      }
     ]
    },
@@ -18481,6 +18627,62 @@
        "have:points",
        "stage:1"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "drift_baseline": {
+   "ledger": [
+    "opsspc",
+    "OPSSPC"
+   ],
+   "key": "drift_baseline",
+   "data": [
+    {
+     "name": "streams",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "threshold",
+     "sort": "scalar",
+     "literal": true
+    }
+   ],
+   "params": [
+    {
+     "name": "version",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": ""
+    },
+    {
+     "name": "golden",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "defect_scores",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "drift_baseline",
+      "inputs": [
+       "have:table"
+      ],
+      "params": {
+       "threshold": 3.5
+      }
      }
     ]
    },
@@ -57979,6 +58181,101 @@
    },
    "array_params": []
   },
+  "pour_from_tilt": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "pour_from_tilt",
+   "data": [
+    {
+     "name": "time_s",
+     "sort": "signal",
+     "literal": false
+    },
+    {
+     "name": "length_m",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "width_m",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "lip_height_m",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "initial_depth_m",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "omega_deg_s",
+     "sort": "scalar",
+     "literal": true
+    }
+   ],
+   "params": [
+    {
+     "name": "start_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": 0.0
+    },
+    {
+     "name": "max_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": null
+    },
+    {
+     "name": "discharge_coefficient",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.62
+    },
+    {
+     "name": "g_m_s2",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 9.80665
+    },
+    {
+     "name": "max_step_s",
+     "kind": "number",
+     "required": false,
+     "unit": "s",
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "pour_from_tilt",
+      "inputs": [
+       "have:signal"
+      ],
+      "params": {
+       "length_m": 0.3,
+       "width_m": 0.1,
+       "lip_height_m": 0.1,
+       "initial_depth_m": 0.06,
+       "omega_deg_s": 4.1848084366072715,
+       "max_step_s": 0.05
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "powder_flowability_class": {
    "ledger": [
     "opsdrive",
@@ -70847,6 +71144,111 @@
    },
    "array_params": []
   },
+  "shallow_water_2d": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "shallow_water_2d",
+   "data": [
+    {
+     "name": "depth_m",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "cell_size_m",
+     "sort": "scalar",
+     "literal": true
+    },
+    {
+     "name": "duration_s",
+     "sort": "scalar",
+     "literal": true
+    }
+   ],
+   "params": [
+    {
+     "name": "bed_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "velocity_m_s",
+     "kind": "number",
+     "required": false,
+     "unit": "s",
+     "default": null
+    },
+    {
+     "name": "boundary",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "closed"
+    },
+    {
+     "name": "order",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 2
+    },
+    {
+     "name": "gravity_m_s2",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 9.81
+    },
+    {
+     "name": "dt_s",
+     "kind": "number",
+     "required": false,
+     "unit": "s",
+     "default": null
+    },
+    {
+     "name": "n_frames",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 11
+    },
+    {
+     "name": "dry_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1e-06
+    },
+    {
+     "name": "refinement",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "shallow_water_2d",
+      "inputs": [
+       "have:image"
+      ],
+      "params": {
+       "cell_size_m": 0.05,
+       "duration_s": 0.3,
+       "n_frames": 2
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "shape_distance": {
    "ledger": [
     "ops3d",
@@ -73834,6 +74236,48 @@
       "params": {
        "depth_m": 0.32574160991429807,
        "length_m": 0.5
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "slosh_period_fit": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "slosh_period_fit",
+   "data": [
+    {
+     "name": "height",
+     "sort": "signal",
+     "literal": false
+    },
+    {
+     "name": "dt_s",
+     "sort": "scalar",
+     "literal": true
+    }
+   ],
+   "params": [
+    {
+     "name": "depth_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "slosh_period_fit",
+      "inputs": [
+       "have:signal"
+      ],
+      "params": {
+       "dt_s": 0.02
       }
      }
     ]
@@ -91988,8 +92432,6 @@
   "beverloo_rate": "sample_run_failed",
   "binocular_distance_ms": "nonfinite_output",
   "bokeh_shape": "sample_run_failed",
-  "bos_measure": "mcp_pipeline_failed",
-  "bos_synth": "mcp_pipeline_failed",
   "bottle_background_map": "sample_run_failed",
   "bottle_fit_from_pattern": "sample_run_failed",
   "bounce": "sample_run_failed",
@@ -92172,7 +92614,6 @@
   "drawing_dxf": "sample_run_failed",
   "drawing_raster": "sample_run_failed",
   "drawing_svg": "sample_run_failed",
-  "drift_baseline": "mcp_pipeline_failed",
   "drop_profile": "sample_run_failed",
   "dtof_cube_depth": "no_sample_input",
   "dtof_cube_simulate": "sample_run_failed",
@@ -92685,7 +93126,6 @@
   "polygon_offset": "sample_run_failed",
   "polygon_two_point_depth": "sample_run_failed",
   "pose_nms_symmetry": "sample_run_failed",
-  "pour_from_tilt": "mcp_pipeline_failed",
   "pour_scene_mjcf": "sample_run_failed",
   "powder_reflections": "sample_run_failed",
   "powerlaw_linear_contact": "sample_run_failed",
@@ -92833,7 +93273,6 @@
   "sfp_render": "sample_run_failed",
   "sfr_from_edge": "sample_run_failed",
   "shadow_raycast": "sample_run_failed",
-  "shallow_water_2d": "mcp_pipeline_failed",
   "shape_reconstruct": "sample_run_failed",
   "shapes_drawing": "sample_run_failed",
   "shot_descriptor": "sample_run_failed",
@@ -92854,7 +93293,6 @@
   "skyline_extract": "sample_run_failed",
   "slice_thickness_profile": "sample_run_failed",
   "slope_to_curvature": "sample_run_failed",
-  "slosh_period_fit": "mcp_pipeline_failed",
   "sobel3d": "unsupported_value",
   "soft_box_mesh": "sample_run_failed",
   "soft_equilibrium": "mcp_pipeline_failed",

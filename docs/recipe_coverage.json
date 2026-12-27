@@ -44,8 +44,8 @@
    "XLD": 10
   },
   "runner": {
-   "mcp": 132,
-   "python": 149
+   "mcp": 133,
+   "python": 148
   },
   "truth_gated": 257,
   "type_cuts_total": 0,
@@ -2172,7 +2172,7 @@
    "family": "blob",
    "task_class": "inspection",
    "halcon": "Regions",
-   "runner": "python",
+   "runner": "mcp",
    "stages": 2,
    "ops": [
     "otsu",

@@ -2698,7 +2698,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                        "detail": pipeline_stage_limit_message(len(stages), max_stages)})
     graph_edges = _normalized_graph_edges(cat)
 
-    def graph_edge_for_variant(name, input_sort, input_sorts=None):
+    def graph_edge_for_variant(name, input_sort, input_sorts=None, params=()):
         all_candidates = list(graph_edges.get(name, ()))
 
         def sort_matches(expected, actual):
@@ -2706,9 +2706,15 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
 
         def edge_matches(edge):
             if input_sorts is not None:
-                return (len(input_sorts) == len(edge["inputs"])
+                wanted = edge["inputs"]
+                if len(input_sorts) != len(wanted) and _is_isolated(edge):
+                    # a number that the call gives by name in params is not among the references
+                    executor = edge["executor"]
+                    by_name = {n for n in executor.get("literal_inputs", []) if n in params}
+                    wanted = [s for n, s in zip(executor.get("data_names", []), wanted) if n not in by_name]
+                return (len(input_sorts) == len(wanted)
                         and all(sort_matches(expected, actual)
-                                for expected, actual in zip(edge["inputs"], input_sorts)))
+                                for expected, actual in zip(wanted, input_sorts)))
             if input_sort is None:
                 return True
             actual = normalize_sort(input_sort)
@@ -2812,7 +2818,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                 resolved_sorts.append(normalize_sort(meta["sort"]))
             if len(resolved_sorts) == len(refs):
                 input_sorts = resolved_sorts
-        edge = graph_edge_for_variant(name, cur, input_sorts)
+        edge = graph_edge_for_variant(name, cur, input_sorts, spec.get("params") or {})
         isolated = _is_isolated(edge)
         literal_names = []
         expected_inputs = list(edge["inputs"]) if edge else []

@@ -3683,7 +3683,7 @@
       "family": "blob",
       "task_class": "inspection",
       "halcon": "Regions",
-      "runner": "python",
+      "runner": "mcp",
       "input_sort": "image",
       "output_sort": "table",
       "stages": [
