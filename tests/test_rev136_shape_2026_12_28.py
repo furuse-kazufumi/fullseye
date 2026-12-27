@@ -231,26 +231,26 @@ def _exact(P, H, W):
 
 
 def _random_outline(rng, n):
-    a = np.sort(rng.uniform(0, 2 * math.pi, n))
+    a = np.zeros(n)
+    while np.max(np.diff(np.append(a, a[0] + 2 * math.pi))) > 3.0:       # round its centre, so it never crosses itself
+        a = np.sort(rng.uniform(0, 2 * math.pi, n))
     r = rng.uniform(0.6, 7.0, n)
     P = rng.uniform(1, 9, 2) + np.column_stack([r * np.cos(a), r * np.sin(a)])
-    return [tuple(p) for p in (np.round(P * 2) / 2 if rng.random() < 0.3 else P).tolist()]      # some along pixel sides
+    return [tuple(p) for p in (np.round(P * 2) / 2 if n < 5 and rng.random() < 0.5 else P).tolist()]      # some along pixel sides
 
 
 def test_the_area_in_every_pixel_is_that_of_the_cut_polygon():
     rng = np.random.default_rng(11)
     worst = 0.0
-    for k in range(1000):
+    for _ in range(1200):
         P = _random_outline(rng, int(rng.integers(3, 9)))
-        if np.max(np.diff(np.sort(np.arctan2(*(np.array(P) - np.mean(P, 0)).T)))) > 3.0 or _area(P) < 0.2:
-            P = [(1.3, 1.1), (8.2 + k % 7 / 9, 2.4), (5.5, 9.7 - k % 5 / 7)]
         worst = max(worst, float(np.max(np.abs(D._cover(np.array(P + P[:1]), 11, 12) - np.minimum(_exact(P, 11, 12), 1.0)))))
     assert worst < 1e-9
 
 
 def test_overlapping_nested_and_touching_shapes_against_the_cut_polygons():
     rng = np.random.default_rng(12)
-    for k in range(150):
+    for k in range(300):
         x, y = rng.uniform(5, 7, 2)
         big = [(x - 4, y - 4), (x + 4, y - 4), (x + 4, y + 4), (x - 4, y + 4)]
         d = [(0, 0), (2, 0.5), (5, 1)][k % 3]                                # hole / hole that touches a side / overlap
