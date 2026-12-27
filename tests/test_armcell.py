@@ -48,7 +48,7 @@ def test_box_against_a_finely_cut_rod_and_against_its_triangles():
         assert (got <= cut + 1e-12).all() and (got >= cut - step).all()
         V = (CORNERS * size) @ T[:3, :3].T + T[:3, 3]
         mesh = AC._check_things({"x": {"vertices": V, "faces": FACES}})[0]["x"]
-        assert mesh["closed"]
+        assert [how for how, _ in mesh["solid"]] == ["turned"]
         assert np.allclose(AC._to_thing(a, b, mesh), got, atol=1e-9)
         assert k > 0 or ((got == 0).any() and (got > 0.1).any())
 
@@ -164,3 +164,48 @@ def test_refused():
     for rods in ({}, {"tool": ((0, 0, 0), (0, 0, 1), .1)}, {"x": ((0, 0, 0), .1)}, {"x": ((0, 0, 0), (0, 0, 1), -1)}):
         with pytest.raises(ValueError):
             AC.arm_with_rods(arm, rods)
+
+
+# ---------------------------------------------------------------- 4 回目の点検(REPORT_4.md)、番号は同じ
+def test_r4_3_inside_is_found_however_the_faces_are_turned():
+    V, F = CORNERS * .3, np.asarray(FACES)
+    p = np.random.default_rng(0).uniform(-.3, .3, (400, 3))
+    truth = (np.abs(p) < .15).all(axis=1)
+    mixed = F.copy()
+    mixed[::3] = mixed[::3, ::-1]
+    for faces in (F, F[:, ::-1], mixed, np.concatenate([F, F]), np.concatenate([F, F[:, ::-1]]), np.concatenate([mixed, F])):
+        t, notes = AC._check_things({"x": {"vertices": V, "faces": faces}})
+        d = AC._to_thing(p, p + 1e-4, t["x"])
+        assert ((d == 0) >= truth).all() and (d[(np.abs(p) > .151).any(axis=1)] > 0).all() and notes == []
+    far = np.array([.3, 0, 0])
+    two = np.concatenate([V, V + far])                 # two boxes side by side; the wall between them is there twice
+    for faces, sure in ((np.concatenate([F, F + 8]), True), (np.concatenate([F, F[:, ::-1], F + 8, F[:, ::-1] + 8]), False)):
+        t, notes = AC._check_things({"x": {"vertices": two, "faces": faces}})
+        d = AC._to_thing(np.concatenate([p, p + far]), np.concatenate([p, p + far]) + 1e-5, t["x"])
+        assert (d[np.concatenate([truth, truth])] == 0).all() and (notes == []) == sure
+        if not sure:
+            assert "cannot be told" in notes[0]
+    # one box within another, turned the other way: a hollow or a mistake
+    t, notes = AC._check_things({"x": {"vertices": np.concatenate([V, V / 3]), "faces": np.concatenate([F, F[:, ::-1] + 8])}})
+    assert "opposite ways" in notes[0] and AC._to_thing(np.zeros((1, 3)), np.full((1, 3), 1e-3), t["x"])[0] == 0
+    for faces in (F[:-1], np.concatenate([F[:-1], F[:-1, ::-1]])):      # open, also when given from both sides
+        t, notes = AC._check_things({"x": {"vertices": V, "faces": faces}})
+        assert "not closed" in notes[0] and AC._to_thing(np.zeros((1, 3)), np.full((1, 3), 1e-3), t["x"])[0] > .1
+
+
+def test_r4_7_millimetres_are_noticed():
+    arm, q = AK.arm_preset(), np.radians([0, -90, 90, -90, -90, 0])
+    T = np.eye(4)
+    T[:3, 3] = 400, 0, 50
+    for thing in ({"box": (300, 200, 100), "pose": T}, {"points": [[400, 0, 50]]}, {"plane": T}, {"vertices": CORNERS * 300, "faces": FACES}):
+        said = any("not mm" in n for n in AP.arm_clearance(arm, q, things={"x": thing})["notes"])
+        assert said is ("plane" not in thing)          # a plane 50 m below is not far beyond the reach
+    U = np.eye(4)
+    U[:3, 3] = .4, 0, .05
+    assert AP.arm_clearance(arm, q, things={"x": {"box": (.3, .2, .1), "pose": U}})["notes"] == []
+
+
+def test_r4_10_a_tool_put_on_after_the_rods_is_warned_about():
+    held = AC.arm_with_rods(AK.arm_preset(), {"finger": ((0, 0, 0), (0, 0, .05), .01)})
+    with pytest.warns(UserWarning, match="finger"):
+        AK.arm_with_tool(held, .3)

@@ -32,6 +32,7 @@ The names in this module are provisional (:data:`PROVISIONAL`): they may change 
 from __future__ import annotations
 
 import math
+import warnings
 from typing import Any
 
 import numpy as np
@@ -400,6 +401,9 @@ def arm_with_tool(arm: dict, length_m: float, *, direction=(0.0, 0.0, 1.0), offs
     L = float(_finite("length_m", length_m, ()))
     if L < 0:
         raise ValueError("length_m must not be negative; turn direction instead")
+    if arm.get("rods"):
+        warnings.warn("arm_with_tool: the parts %s were placed by arm_with_rods as seen from the tip before; they stay there and do not "
+                      "move to the new tip. Call arm_with_tool first." % ", ".join(arm["rods"]), stacklevel=2)
     R = np.eye(3) if np.allclose(u, (0, 0, 1), rtol=0, atol=1e-15) else _z_to(u)
     arm["tool"] = _hom(R, _finite("offset_m", offset_m, (3,)) + L * u)
     return arm

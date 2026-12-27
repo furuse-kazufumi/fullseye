@@ -13,52 +13,72 @@ The names in this module are provisional (:data:`PROVISIONAL`).
 from __future__ import annotations
 
 import math
+import time
 from collections.abc import Mapping
 
 import numpy as np
 
 from armcell import _check_things, _to_thing, arm_with_rods
 from armkin import _char_length, _check_arm, _check_q, _finite, _forward, _positive
-from armpath import _gap_rows
+from armpath import _gap_rows, _outside, _spread
 
 __all__ = ["arm_motion_clearance", "arm_gripper_clearance", "arm_free_path"]
 PROVISIONAL = tuple(__all__)
+
+
+class _Stop(Exception):
+    """The search has used up what it was allowed: ``max_rows`` or ``max_s``."""
 
 
 class _Cell:
     """Gaps of one arm among fixed things, one column per pair, and how fast each can shrink.
 
     When joint j moves by dq, no place on a rod moves further than its largest distance from the axis times dq. Summed over the
-    joints between the two partners this is the most the gap can change; ``rate`` (pairs x joints) holds these distances.
+    joints between the two partners this is the most the gap can change; ``rate`` (pairs x joints) holds these distances. A joint
+    that slides between the two moves the rod away from the axis: this is added from where the motion really goes (``slides``).
     """
 
-    def __init__(self, arm, floor_z_m, things, leave_out, mounted, tool_radius_m, radius_m, slide_to):
+    def __init__(self, arm, floor_z_m, things, leave_out, mounted, tool_radius_m, radius_m, q):
         self.arm, self.args = arm, (floor_z_m, None, None, tool_radius_m, radius_m, mounted,
                                     None if things is None else _check_things(things)[0], leave_out)
         lim, slide, L = arm["limits"], arm["prismatic"], _char_length(arm)
         lo = np.where(np.isfinite(lim[:, 0]), lim[:, 0], np.where(slide, -L, -math.pi))
         hi = np.where(np.isfinite(lim[:, 1]), lim[:, 1], np.where(slide, L, math.pi))
-        some = np.random.default_rng(0).uniform(np.minimum(lo, hi), np.maximum(lo, hi), (50, arm["n"]))
-        rows, info, _ = _gap_rows(arm, some, *self.args)
+        lo, hi = np.minimum(np.minimum(lo, hi), q.min(axis=0)), np.maximum(np.maximum(lo, hi), q.max(axis=0))
+        rows, info, _ = _gap_rows(arm, np.concatenate([q[:1], _spread(lo, hi, 50)]), *self.args)
         self.still = {x["parts"] for x in info["fixed"]}
+        self.known = (self.still, info["seams"])
         self.pairs = [(key, p) for key in ("floor", "things", "self") for _, p in rows[key]]
         self.pairs += [("self", x["parts"]) for x in info["left_out"] if ("self", x["parts"]) not in self.pairs
                        and x["parts"] not in self.still]
+        self.loose = bool(slide.any() or info["left_out"])      # may a rod be too short to be compared?
+        self.limits, self.unseen = (np.inf, np.inf), {}
+        self.asked = 0
         self.off = np.zeros(len(self.pairs), bool)     # pairs that are looked at elsewhere
         self.place = {p: i for i, p in enumerate(self.pairs)}
-        self.notes, self.cut = list(info["notes"]), False
-        lever, link = self._levers(radius_m, slide_to)
+        self.notes = [x for x in info["notes"] if "outside the joint ranges" not in x]
+        rows_out = np.flatnonzero(((q < lim[:, 0] - 1e-9) | (q > lim[:, 1] + 1e-9)).any(axis=1))
+        if len(rows_out):
+            self.notes.append(_outside(lim, q, rows_out))
+        if info["mounted"]:
+            self.notes.append("not compared with the floor, as asked (mounted): " + ", ".join(info["mounted"]))
+        lever, link = self._levers(radius_m)
         near = 1 if radius_m is not None else 0        # there the root of a rod belongs to the link before
-        self.rate = np.zeros((len(self.pairs), arm["n"]))
+        n = arm["n"]
+        self.rate, self.slides = np.zeros((len(self.pairs), n)), np.zeros((len(self.pairs), n, n))
         for i, (key, p) in enumerate(self.pairs):
             if key == "self":
                 far = max(p, key=lambda x: link[x])
                 first = max(min(link[x] for x in p) - near, 0)
-                self.rate[i, first:] = lever[far][first:]
             else:
-                self.rate[i] = lever[p if key == "floor" else p[0]]
+                far, first = p if key == "floor" else p[0], 0
+            self.rate[i, first:] = lever[far][first:]
+            for j in range(first, link[far]):          # turning joint j moves what slides out beyond it
+                if not slide[j]:
+                    self.slides[i, j, j + 1:link[far]] = slide[j + 1:link[far]]
+        self.slides = self.slides if self.slides.any() else None
 
-    def _levers(self, radius_m, slide_to):
+    def _levers(self, radius_m):
         arm, n = self.arm, self.arm["n"]
         pre, post = (np.stack([np.asarray(x) for x in arm[k]])[:, :3, 3] for k in ("pre", "post"))
         size = np.linalg.norm
@@ -77,58 +97,93 @@ class _Cell:
                 if arm["prismatic"][j]:
                     r[j] = 1.0
                     continue
-                r[j] = x + size(post[j, :2]) + sum(size(post[i]) + size(pre[i]) + slide_to[i] for i in range(j + 1, k))
+                r[j] = x + size(post[j, :2]) + sum(size(post[i]) + size(pre[i]) for i in range(j + 1, k))
             lever[name] = r
         return lever, {name: k for name, (k, _) in ends.items()}
 
-    def gaps(self, q):
-        """(rows x pairs); inf where a pair cannot be compared, which is remembered in ``cut``."""
-        rows, info, cut = _gap_rows(self.arm, q, *self.args, still=self.still)
+    def full(self, q):
+        """(rows x pairs) gaps, and where a rod was too short (0 = nowhere, 1 / 2 = the first / second rod, 3 = both)."""
+        self.asked += len(q)
+        if self.asked > self.limits[0]:
+            raise _Stop("max_rows")
+        if time.monotonic() > self.limits[1]:
+            raise _Stop("max_s")
+        rows, _, short = _gap_rows(self.arm, q, *self.args, known=self.known)
         G = np.full((len(q), len(self.pairs)), np.inf)
         for key, found in rows.items():
             for v, p in found:
-                G[:, self.place[key, p]] = np.where(np.isnan(v), np.inf, v)
-        self.cut |= bool(cut.any())
-        G[:, self.off] = np.inf
-        return G
+                G[:, self.place[key, p]] = v
+        S = np.zeros(G.shape, np.uint8)
+        for p, few in short.items():
+            S[:, self.place["self", p]] = few
+        G[:, self.off], S[:, self.off] = np.inf, 0
+        return G, S
+
+    def gaps(self, q):
+        """(rows x pairs); inf where a pair cannot be compared."""
+        G, S = self.full(q)
+        return np.where(S > 0, np.inf, G) if self.loose else G
 
     def move(self, A, B):
         """The most each gap can change on the straight motions A -> B."""
-        return np.abs(B - A) @ self.rate.T
+        d = np.abs(B - A)
+        out = d @ self.rate.T
+        if self.slides is not None:
+            out += np.einsum("ej,pji,ei->ep", d, self.slides, np.maximum(np.abs(A), np.abs(B)))
+        return out
 
     def edges(self, A, B, GA, GB, need=None, tol=1e-3):
         """Straight motions A -> B in joint values. The gap at two places can shrink between them only as far as the parts move;
         pieces are halved until that decides. With ``need``: is every gap at least ``need`` everywhere? Without: the smallest
-        gap of all to ``tol``. Returns ok, the smallest gap seen, the limit below it, where, which pair, steps, rows."""
+        gap of all to ``tol``. A rod that is too short at both ends of a piece is too short all along it (its length has no maximum
+        in between): there the pair is not compared, and ``unseen`` keeps where. Returns ok, the smallest gap seen, the limit below it, where, which pair, steps, rows."""
         E = len(A)
         move = self.move(A, B)
-        seen = np.minimum(GA.min(axis=1), GB.min(axis=1))
-        at = np.where(GA.min(axis=1) <= GB.min(axis=1), 0.0, 1.0)
-        what = np.where(at == 0, GA.argmin(axis=1), GB.argmin(axis=1))
+        s0 = s1 = np.zeros((E, 0), np.uint8)
+        if self.loose:
+            (GA, s0), (GB, s1) = self.full(A), self.full(B)
+            VA, VB = np.where(s0 > 0, np.inf, GA), np.where(s1 > 0, np.inf, GB)
+        else:
+            VA, VB = GA, GB
+        seen = np.minimum(VA.min(axis=1), VB.min(axis=1))
+        at = np.where(VA.min(axis=1) <= VB.min(axis=1), 0.0, 1.0)
+        what = np.where(at == 0, VA.argmin(axis=1), VB.argmin(axis=1))
         low, step, asked = np.full(E, np.inf), np.zeros(E), 0
         e, t0, t1, g0, g1 = np.arange(E), np.zeros(E), np.ones(E), GA, GB
         while len(e):
-            least = ((g0 + g1 - move[e] * (t1 - t0)[:, None]) / 2).min(axis=1)
+            least = (g0 + g1 - move[e] * (t1 - t0)[:, None]) / 2
+            if self.loose:
+                gone = (s0 & s1) > 0
+                least[gone] = np.inf
+                some = least.min(axis=1)               # pieces that are not halved again: what is short at one end counts for all of it
+                last = some >= (seen.min() - tol if need is None else need)
+                for i, c in zip(*np.nonzero(gone | ((s0 | s1) > 0) & last[:, None])):
+                    x = self.unseen.setdefault(c, [np.inf, -np.inf])
+                    x[0], x[1] = min(x[0], e[i] + t0[i]), max(x[1], e[i] + t1[i])
+            least = least.min(axis=1)
             if need is None:
                 go = least < seen.min() - tol
             else:
                 go = (least < need) & (seen[e] >= need)
             np.minimum.at(low, e[~go], least[~go])
             np.maximum.at(step, e[~go], (t1 - t0)[~go])
-            e, t0, t1, g0, g1 = e[go], t0[go], t1[go], g0[go], g1[go]
+            e, t0, t1, g0, g1, s0, s1 = (x[go] for x in (e, t0, t1, g0, g1, s0, s1))
             if not len(e):
                 break
             tm = 0.5 * (t0 + t1)
-            gm = np.concatenate([self.gaps(A[e[k:k + 4096]] + tm[k:k + 4096, None] * (B - A)[e[k:k + 4096]])
-                                 for k in range(0, len(e), 4096)])
+            gm, sm = (np.concatenate(x) for x in zip(*(self.full(A[e[k:k + 4096]] + tm[k:k + 4096, None] * (B - A)[e[k:k + 4096]])
+                                                       for k in range(0, len(e), 4096))))
+            sm = sm if self.loose else np.zeros((len(e), 0), np.uint8)
             asked += len(e)
-            m = gm.min(axis=1)
+            clear = np.where(sm > 0, np.inf, gm) if self.loose else gm
+            m = clear.min(axis=1)
             for i in np.argsort(-m, kind="stable"):    # the smallest last
                 if m[i] < seen[e[i]]:
-                    seen[e[i]], at[e[i]], what[e[i]] = m[i], tm[i], gm[i].argmin()
+                    seen[e[i]], at[e[i]], what[e[i]] = m[i], tm[i], clear[i].argmin()
             if need is not None:                       # at a place that was asked a little more is wanted: this ends the halving
                 seen[e[m < need + tol]] = np.minimum(seen[e[m < need + tol]], np.nextafter(need, -np.inf))
-            e, t0, t1, g0, g1 = (np.concatenate(x) for x in ((e, e), (t0, tm), (tm, t1), (g0, gm), (gm, g1)))
+            e, t0, t1, g0, g1, s0, s1 = (np.concatenate(x) for x in (
+                (e, e), (t0, tm), (tm, t1), (g0, gm), (gm, g1), (s0, sm), (sm, s1)))
         return (seen >= need if need is not None else None), seen, np.minimum(low, seen), at, what, step, asked
 
     def name(self, i):
@@ -139,34 +194,45 @@ class _Cell:
 def _cell(arm, q, floor_z_m, things, leave_out, mounted, tool_radius_m, radius_m):
     if not arm.get("body") and radius_m is None:
         raise ValueError("this arm has no body; give radius_m, the thickness of its links")
-    lim = np.abs(arm["limits"]).max(axis=1)
-    far = np.where(np.isfinite(lim), lim, np.abs(q).max(axis=0))
-    return _Cell(arm, floor_z_m, things, leave_out, mounted, tool_radius_m, radius_m,
-                 np.where(arm["prismatic"], np.maximum(far, np.abs(q).max(axis=0)), 0.0))
+    return _Cell(arm, floor_z_m, things, leave_out, mounted, tool_radius_m, radius_m, q)
 
 
 def _said(cell, floor_z_m, things, leave_out):
     notes = []
-    if floor_z_m is None and not any("plane" in x for x in (things or {}).values()):
+    level = any(abs(np.asarray(x["plane"], float)[2, 2]) > .7 for x in (things or {}).values() if "plane" in x)     # no wall
+    if floor_z_m is None and not level:
         notes.append("no floor was given (floor_z_m)")
     if things is None:
         notes.append("no other things in the cell were given (things)")
-    if cell.cut:
-        notes.append("not every pair of parts of the arm could be compared everywhere (see left_out of arm_clearance)")
+    if cell.unseen:
+        notes.append("not compared everywhere, as a rod is too short there next to its joint (left_out): " + ", ".join(
+            "%s - %s" % cell.name(c) for c in sorted(cell.unseen)))
     return notes + cell.notes + ["left out as asked: %s - %s" % tuple(p) for p in leave_out]
+
+
+def _left(cell) -> dict:
+    """What was not compared: pairs, and the first and last place (as ``at``) where that was so."""
+    return {"complete": not cell.unseen, "left_out": [{"parts": cell.name(c), "from": float(x[0]), "to": float(x[1])}
+                                                      for c, x in sorted(cell.unseen.items())]}
 
 
 def _whole(cell, q, tol):
     """Smallest gap of a motion through the rows ``q`` and the value it cannot fall below."""
+    cell.unseen = {}
     G = np.concatenate([cell.gaps(q[k:k + 4096]) for k in range(0, len(q), 4096)])
     if len(q) == 1:
         g = float(G.min())
-        return {"gap_m": g, "proved_m": g, "at": 0.0, "parts": cell.name(int(G.argmin())), "step_deg": 0.0, "rows_checked": 1}
+        for c in np.flatnonzero(cell.full(q)[1][0]) if cell.loose else ():
+            cell.unseen[c] = [0.0, 0.0]
+        return {"gap_m": g, "proved_m": g, "at": 0.0, "parts": cell.name(int(G.argmin())), "step_deg": 0.0, "rows_checked": 1, **_left(cell)}
     _, seen, low, at, what, step, asked = cell.edges(q[:-1], q[1:], G[:-1], G[1:], tol=tol)
     k = int(np.argmin(seen))
+    if not np.isfinite(seen[k]):                       # no pair could be compared anywhere
+        return {"gap_m": math.nan, "proved_m": math.nan, "at": math.nan, "parts": None, "step_deg": math.nan, "rows_checked": asked + len(q), **_left(cell)}
     turn = np.where(cell.arm["prismatic"], 0.0, np.abs(np.diff(q, axis=0))).max(axis=1)
     return {"gap_m": float(seen[k]), "proved_m": float(low.min()), "at": float(k + at[k]), "parts": cell.name(int(what[k])),
-            "step_deg": float(np.degrees((turn * step).max())), "rows_checked": asked + len(q)}
+            "step_deg": float(np.degrees((turn * step).max())), "rows_checked": asked + len(q),
+            **_left(cell)}
 
 
 def arm_motion_clearance(arm: dict, q_rad, *, floor_z_m=None, things=None, leave_out=(), mounted=(), tool_radius_m: float = 0.005,
@@ -181,6 +247,8 @@ def arm_motion_clearance(arm: dict, q_rad, *, floor_z_m=None, things=None, leave
     ``tol_m`` smaller: what the parts can still move between two places is taken off, so no place of the motion has a smaller gap
     than that. ``at`` (2.25 = a quarter of the way from row 2 to row 3) and ``parts`` say where, ``step_deg`` is the largest
     turn of a joint between two neighbouring places asked, ``rows_checked`` their number, ``notes`` what was not looked at.
+    ``complete`` is False when a pair of parts could not be compared somewhere, as a rod next to a sliding joint was too short there;
+    ``left_out`` lists these pairs with the places ``from`` and ``to`` (as ``at``) between which that was so.
 
     ``leaving`` names pairs (part, thing) that touch at the start and come apart, such as a box that is lifted off another. Such
     a pair is not compared until its gap has reached ``leave_gap_m`` for the first time, and like any other from there on. Until
@@ -225,7 +293,7 @@ def arm_motion_clearance(arm: dict, q_rad, *, floor_z_m=None, things=None, leave
 def _leave(cell, q, own, tol, gap) -> list:
     """Pairs that touch at the start: where they come apart, and their gap from there on. All are asked at the same places, so
     close that no gap can change by more than ``tol`` between two of them."""
-    if not own:
+    if not len(own):
         return []
     if len(q) < 2:
         raise ValueError("arm_motion_clearance: leaving needs a motion, at least 2 rows")
@@ -260,18 +328,19 @@ class _Fingers(_Cell):
 
     def __init__(self, T, names, floor_z_m, things, leave_out):
         self.T, self.floor, self.things = T, floor_z_m, things
+        self.loose, self.unseen = False, {}
         self.pairs = [("floor", n) for n in names] if floor_z_m is not None else []
         self.pairs += [("things", (n, k)) for k in things for n in names if (n, k) not in leave_out]
         self.rod = [names.index(p if key == "floor" else p[0]) for key, p in self.pairs]
 
-    def gaps(self, q):
+    def full(self, q):
         X = q.reshape(len(q), -1, 7)
         a, b = (X[:, :, s] @ self.T[:3, :3].T + self.T[:3, 3] for s in (slice(0, 3), slice(3, 6)))
         G = np.empty((len(q), len(self.pairs)))
         for i, ((key, p), r) in enumerate(zip(self.pairs, self.rod)):
             d = np.minimum(a[:, r, 2], b[:, r, 2]) - self.floor if key == "floor" else _to_thing(a[:, r], b[:, r], self.things[p[1]])
             G[:, i] = d - X[:, r, 6]
-        return G
+        return G, np.zeros((len(q), 0), np.uint8)
 
     def move(self, A, B):
         d = (B - A).reshape(len(A), -1, 7)
@@ -326,7 +395,8 @@ def arm_gripper_clearance(arm: dict, q_rad, stages, *, floor_z_m=None, things=No
 
 
 def arm_free_path(arm: dict, start_rad, goal_rad, *, clearance_m: float = 0.01, floor_z_m=None, things=None, leave_out=(), mounted=(),
-                  tool_radius_m: float = 0.005, radius_m=None, step_deg: float = 2.0, max_nodes: int = 4000, seed: int = 0) -> dict:
+                  tool_radius_m: float = 0.005, radius_m=None, step_deg: float = 2.0, max_nodes: int = 4000,
+                  max_rows: int = 100_000, max_s: float = 300.0, seed: int = 0) -> dict:
     """Joint values from where the arm stands to a goal, without touching the things around: looked for, and proved if found.
 
     ``goal_rad`` is ``(n,)`` or several goals ``(K, n)``, for example the answers for several places to grip; the cheapest one that is
@@ -335,11 +405,19 @@ def arm_free_path(arm: dict, start_rad, goal_rad, *, clearance_m: float = 0.01, 
     ``arm_clearance``.
 
     ``ok`` True: every gap is at least ``clearance_m`` during the whole motion, also between the rows (``proved_m``; see
-    :func:`arm_motion_clearance`). ``q_rad`` (M x n) are the rows, at most ``step_deg`` apart, ``corners`` the rows where the
-    direction changes, ``goal`` the number of the goal reached; further ``gap_m``, ``at``, ``parts``, ``rows_checked``, ``nodes`` and ``notes``.
+    :func:`arm_motion_clearance`); a start that is nearer than that is the one exception, see below. ``q_rad`` (M x n) are the rows, at most ``step_deg`` apart, ``corners`` the rows where the
+    direction changes, ``goal`` the number of the goal reached; further ``gap_m``, ``at``, ``parts``, ``rows_checked``, ``nodes``, ``notes``, and ``complete``
+    / ``left_out`` as for a motion: a pair that could not be compared does not make ``ok`` False.
 
-    ``ok`` False: ``why`` is ``start`` or ``goal`` (nearer than ``clearance_m`` to something there, or outside the joint ranges; ``parts`` and
-    ``gap_m`` say what), or ``not_found``: **no proof that there is none**, try more ``max_nodes`` or another ``seed``. Goals are taken
+    Where the arm stands nearer to something than ``clearance_m``, but does not touch it, the first piece may only lead away from it: the
+    pairs that are too near never come nearer than at the start (to 0.1 mm) until they have ``clearance_m``, and have it from there on.
+    ``start_gap_m`` is the gap at the start, ``clear_from`` (as ``at``) where the last of them is far enough; ``gap_m`` and ``proved_m`` speak of what follows.
+
+    ``ok`` False: ``why`` is ``start`` (touches something, no straight way off it was found, or outside the joint ranges) or ``goal`` (nearer
+    than ``clearance_m`` or outside the ranges; ``parts`` and ``gap_m`` say what), or ``not_found``: **no proof that there is none**, try more ``max_nodes``
+    or another ``seed``; or ``max_rows`` / ``max_s``: the search was stopped before it was through. ``max_rows`` limits the positions that are asked, so
+    the same input still gives the same answer. ``max_s`` (seconds) is only a safety net: if it stops the search the answer depends on the
+    speed of the computer. The last look at a path that was found is not cut short, so the call can take a little longer. Goals are taken
     as they are, without other full turns. There is no timing: joint speed and acceleration, and the stop at every corner, are
     left to whoever moves the arm.
     """
@@ -350,67 +428,157 @@ def arm_free_path(arm: dict, start_rad, goal_rad, *, clearance_m: float = 0.01, 
     if goals.ndim != 2 or goals.shape[1] != n or not len(goals):
         raise ValueError("goal_rad must be (%d,) or (K, %d), got %s" % (n, n, np.shape(goal_rad)))
     clear, fine = _positive("clearance_m", clearance_m), math.radians(_positive("step_deg", step_deg))
-    for key, v, low in (("max_nodes", max_nodes, 1), ("seed", seed, 0)):
+    for key, v, low in (("max_nodes", max_nodes, 1), ("max_rows", max_rows, 1), ("seed", seed, 0)):
         if isinstance(v, bool) or not isinstance(v, (int, np.integer)) or v < low:
             raise ValueError("%s must be a whole number of at least %d, got %r" % (key, low, v))
+    end_s = _positive("max_s", max_s)
     ends = np.concatenate([start[None], goals])
     cell = _cell(arm, ends, floor_z_m, things, leave_out, mounted, tool_radius_m, radius_m)
     if not cell.pairs:
         raise ValueError("arm_free_path: there is nothing to compare")
-    tol = min(1e-3, clear / 4)
     G = cell.gaps(ends)
     inside = ((ends >= lim[:, 0] - 1e-9) & (ends <= lim[:, 1] + 1e-9)).all(axis=1)
     fine_end = inside & (G.min(axis=1) >= clear)
+    # the search asks for a little more than ``clear``; an end with less to spare than that must not be shut out by it
+    tol = min(1e-3, clear / 4)
+    if fine_end.any():
+        tol = float(np.clip((G[fine_end].min(axis=1).min() - clear) / 3, min(1e-5, tol), tol))
     out = {"ok": False, "why": "not_found", "q_rad": np.full((0, n), np.nan), "corners": np.zeros(0, int), "goal": None,
-           "gap_m": math.nan, "proved_m": math.nan, "at": math.nan, "parts": None, "step_deg": math.nan, "rows_checked": len(ends), "nodes": 0}
+           "gap_m": math.nan, "proved_m": math.nan, "at": math.nan, "parts": None, "start_gap_m": float(G[0].min()), "clear_from": math.nan,
+           "step_deg": math.nan, "complete": False, "left_out": [], "rows_checked": 0, "nodes": 0}
+    more = []
 
-    def done():
-        out["notes"] = _said(cell, floor_z_m, things, leave_out)
+    def done(**kw):
+        out.update(kw, rows_checked=cell.asked)
+        out["notes"] = _said(cell, floor_z_m, things, leave_out) + more
         return out
-    if not fine_end[0] or not fine_end[1:].any():
-        k = 0 if not fine_end[0] else 1 + int(np.argmax(np.where(inside[1:], G[1:].min(axis=1), -np.inf)))
-        out.update(why="start" if k == 0 else "goal", gap_m=float(G[k].min()),
-                   parts=cell.name(int(G[k].argmin())) if inside[k] else ("outside the joint ranges",))
-        return done()
+    off = not fine_end[0] and inside[0] and G[0].min() > 0      # too near at the start, but not touching
+    if not (fine_end[0] or off) or not fine_end[1:].any():
+        k = 0 if not (fine_end[0] or off) else 1 + int(np.argmax(np.where(inside[1:], G[1:].min(axis=1), -np.inf)))
+        return done(why="start" if k == 0 else "goal", gap_m=float(G[k].min()),
+                    parts=cell.name(int(G[k].argmin())) if inside[k] else ("outside the joint ranges",))
     scale = np.where(slide, 1.0 / _char_length(arm), 1.0)
 
     def far(a, b):
         return np.linalg.norm((a - b) * scale, axis=-1)
-    number = np.flatnonzero(fine_end)                  # 0 = start, then the goals that are free
-    X, GX = ends[number], G[number]
-    K = len(X) - 1
 
-    def ask(i, j):
-        r = cell.edges(X[i], X[j], GX[i], GX[j], need=clear, tol=tol)
-        out["rows_checked"] += r[-1]
-        return r[0]
-    direct = ask(np.zeros(K, int), np.arange(1, K + 1))
-    way = None
-    if direct.any():
-        k = np.flatnonzero(direct)
-        way = [0, 1 + int(k[np.argmin(far(X[0], X[1 + k]))])]
-    else:
-        way, X, GX = _net(cell, X, GX, K, ask_with=lambda *a: cell.edges(*a, need=clear, tol=tol), far=far, clear=clear + tol,
-                          max_nodes=int(max_nodes), rng=np.random.default_rng(seed), scale=scale, out=out)
-        if way is None:
-            return done()
-    goal = int(number[way[-1]]) - 1
-    P, GP = _shorten(cell, X[way], GX[way], clear, tol, far, np.random.default_rng([seed, 1]), out)
+    def ask(a, b, ga, gb):
+        return cell.edges(a, b, ga, gb, need=clear, tol=tol)
+    number = np.flatnonzero(fine_end[1:])              # the goals that are free
+    X, GX = ends[1:][number], G[1:][number]
+    K = len(X)
+    cell.limits = (cell.asked + int(max_rows), time.monotonic() + end_s)
+    leg = None
+    try:
+        first, gfirst = start, G[0]
+        if off:
+            leg = _escape(cell, start, G[0], X, clear, tol, scale, np.random.default_rng([seed, 2]))
+            if leg is None:
+                more.append("the arm stands too near to something and no straight way off it was found")
+                return done(why="start", gap_m=float(G[0].min()), parts=cell.name(int(G[0].argmin())))
+            first, gfirst = leg, cell.gaps(leg[None])[0]
+        X, GX = np.concatenate([first[None], X]), np.concatenate([gfirst[None], GX])
+        direct = ask(np.repeat(X[:1], K, 0), X[1:], np.repeat(GX[:1], K, 0), GX[1:])[0]
+        if direct.any():
+            k = np.flatnonzero(direct)
+            way = [0, 1 + int(k[np.argmin(far(X[0], X[1 + k]))])]
+        else:
+            way, X, GX = _net(cell, X, GX, K, ask_with=ask, far=far, clear=clear + tol,
+                              max_nodes=int(max_nodes), rng=np.random.default_rng(seed), scale=scale, out=out)
+            if way is None:
+                return done()
+    except _Stop as e:
+        more.append("the search was stopped by %s before it was through" % e)
+        return done(why=str(e))
+    goal = int(number[way[-1] - 1])
+    P, GP, stopped = _shorten(cell, X[way], GX[way], clear, tol, far, np.random.default_rng([seed, 1]))
+    if stopped:
+        more.append("the path was not shortened to the end: stopped by %s" % stopped)
+    cell.limits = (np.inf, np.inf)
+    if leg is not None:
+        P = np.concatenate([start[None], P])
     rows, corners = [P[:1]], [0]
     for a, b in zip(P[:-1], P[1:]):
         k = max(1, math.ceil(float((np.abs(b - a) * scale).max()) / fine - 1e-9))
         rows.append(a + (b - a) * (np.arange(1, k + 1) / k)[:, None])
         corners.append(corners[-1] + k)
     q = np.concatenate(rows)
-    asked = out["rows_checked"]
-    out.update(_whole(cell, q, tol))
-    out["rows_checked"] += asked
-    out.update(ok=True, why="ok", q_rad=q, corners=np.array(corners[1:-1], int), goal=goal)
-    if out["proved_m"] < clear:                        # the last look allows ``tol`` below the smallest gap; ask for the limit itself
-        G = cell.gaps(q)
-        r = cell.edges(q[:-1], q[1:], G[:-1], G[1:], need=clear * (1 - 1e-9), tol=tol)
-        out["proved_m"] = float(r[2].min())
-    return done()
+    cut = corners[1] if leg is not None else 0
+
+    def look(q, shift):
+        r, unseen = _whole(cell, q, tol), cell.unseen
+        if r["proved_m"] < clear and len(q) > 1:       # that look allows ``tol`` below the smallest gap; ask for the limit itself
+            g = cell.gaps(q)
+            r["proved_m"] = float(cell.edges(q[:-1], q[1:], g[:-1], g[1:], need=clear * (1 - 1e-9), tol=tol)[2].min())
+        r["at"] += shift
+        return r, {c: [x[0] + shift, x[1] + shift] for c, x in unseen.items()}
+    r, unseen = look(q[cut:], cut)
+    out["clear_from"] = 0.0
+    if leg is not None:
+        near = np.flatnonzero(G[0] < clear)
+        apart = _leave(cell, q[:cut + 1], near, min(tol, 1e-4), clear + min(tol, 1e-4))
+        cell.off[near] = True
+        r2, unseen2 = look(q[:cut + 1], 0)
+        cell.off[near] = False
+        out["clear_from"] = max(x["left_at"] for x in apart)
+        for c, x in unseen2.items():
+            y = unseen.get(c, x)
+            unseen[c] = [min(x[0], y[0]), max(x[1], y[1])]
+        for x in (r2, *apart):
+            if x["gap_m"] < r["gap_m"]:
+                r.update({k: x[k] for k in ("gap_m", "at", "parts")})
+            r["proved_m"] = min(r["proved_m"], x["proved_m"])
+        r["step_deg"] = max(r["step_deg"], r2["step_deg"])
+    cell.unseen = unseen
+    r.update(_left(cell))
+    if r["proved_m"] < clear * (1 - 1e-6):             # never say ok to what was not shown
+        more.append("a path was found, but its clearance could not be shown")
+        return done()
+    out.update(r)
+    return done(ok=True, why="ok", q_rad=q, corners=np.array(corners[1:-1], int), goal=goal)
+
+
+def _escape(cell, x0, g0, goals, clear, tol, scale, rng):
+    """The end of a straight motion that leads away from everything nearer than ``clear`` and keeps ``clear`` to the rest, or None."""
+    near = np.flatnonzero(g0 < clear)
+    fine, lim = min(tol, 1e-4), cell.arm["limits"]
+
+    def good(x1):
+        Q = x0 + np.linspace(0, 1, 33)[:, None] * (x1 - x0)
+        g = cell.gaps(Q)
+        away = np.logical_or.accumulate(g[:, near] >= clear + fine, axis=0)
+        if not np.where(away, g[:, near] >= clear, g[:, near] >= g0[near] - fine).all():
+            return False                               # a quick look first
+        cell.off[near] = True
+        try:
+            G = cell.gaps(Q[[0, -1]])
+            if G.min() < clear or not cell.edges(Q[:1], Q[-1:], G[:1], G[1:], need=clear, tol=fine)[0][0]:
+                return False
+        finally:
+            cell.off[near] = False
+        if cell.move(x0[None], x1[None])[0, near].max() / fine > 150_000:
+            return False
+        return all(x["left_at"] is not None and not x["pressed_m"] and x["proved_m"] >= clear
+                   for x in _leave(cell, np.stack([x0, x1]), near, fine, clear + fine))
+    for x in goals[np.argsort(np.linalg.norm((goals - x0) * scale, axis=1), kind="stable")]:
+        if good(x):
+            return x
+    n, h = len(x0), 1e-3
+    step = np.eye(n) * h / scale
+    slope = (cell.gaps(x0 + step)[:, near] - cell.gaps(x0 - step)[:, near]) / (2 * h)       # joints x pairs
+    up = slope @ np.exp(-(g0[near] - g0[near].min()) / max(clear, 1e-6))
+    ways = np.concatenate([[up], (goals - x0) * scale, slope.T, up + rng.normal(size=(60, n)) * np.linalg.norm(up) / math.sqrt(n), rng.normal(size=(60, n))])
+    size = np.linalg.norm(ways, axis=1, keepdims=True)
+    ways = (ways / np.where(size > 0, size, 1.0))[size[:, 0] > 0]
+    ways = ways[(ways @ slope).min(axis=1) > -1e-6]    # not towards any of them
+    for length in (.02, .05, .1, .2, .4, .8):
+        E = np.clip(x0 + length * ways / scale, lim[:, 0], lim[:, 1])
+        if not len(E):
+            return None
+        for x in E[cell.gaps(E).min(axis=1) >= clear + 3 * tol][:12]:
+            if good(x):
+                return x
+    return None
 
 
 def _net(cell, X, GX, K, ask_with, far, clear, max_nodes, rng, scale, out, neighbours=12):
@@ -435,7 +603,6 @@ def _net(cell, X, GX, K, ask_with, far, clear, max_nodes, rng, scale, out, neigh
             to = X[rng.integers(1, K + 1, m // 3)]
             new[:m // 3] = np.clip(X[0] + t * (to - X[0]) + rng.normal(0, 0.5, (m // 3, len(lo))) / scale, lo, hi)
             g = cell.gaps(new)
-            out["rows_checked"] += m
             good = np.flatnonzero(g.min(axis=1) >= clear)[:want]
             X, GX = np.concatenate([X, new[good]]), np.concatenate([GX, g[good]])
             want -= len(good)
@@ -467,7 +634,6 @@ def _net(cell, X, GX, K, ask_with, far, clear, max_nodes, rng, scale, out, neigh
                 return way, X, GX
             a, b = np.array(new).T
             r = ask_with(X[a], X[b], GX[a], GX[b])
-            out["rows_checked"] += r[-1]
             for e, ok in zip(new, r[0].tolist()):
                 known[e] = ok
                 alive[row[e]] &= ok
@@ -476,8 +642,8 @@ def _net(cell, X, GX, K, ask_with, far, clear, max_nodes, rng, scale, out, neigh
         size = min(2 * size, max_nodes)
 
 
-def _shorten(cell, P, GP, clear, tol, far, rng, out, rounds=40, tries=24):
-    """Cut corners at random: two places on the way are joined straight where that is free."""
+def _shorten(cell, P, GP, clear, tol, far, rng, rounds=40, tries=24):
+    """Cut corners at random: two places on the way are joined straight where that is free. Also: what stopped it, or None."""
     idle = 0
     for _ in range(rounds):
         if len(P) < 3 or idle >= 8:
@@ -494,9 +660,11 @@ def _shorten(cell, P, GP, clear, tol, far, rng, out, rounds=40, tries=24):
         if not len(go):
             idle += 1
             continue
-        G = cell.gaps(Y[go].reshape(-1, P.shape[1])).reshape(len(go), 2, -1)
-        ok = cell.edges(Y[go, 0], Y[go, 1], G[:, 0], G[:, 1], need=clear, tol=tol)
-        out["rows_checked"] += ok[-1] + 2 * len(go)
+        try:
+            G = cell.gaps(Y[go].reshape(-1, P.shape[1])).reshape(len(go), 2, -1)
+            ok = cell.edges(Y[go, 0], Y[go, 1], G[:, 0], G[:, 1], need=clear, tol=tol)
+        except _Stop as e:
+            return P, GP, str(e)
         win = np.flatnonzero(ok[0])
         if not len(win):
             idle += 1
@@ -510,4 +678,4 @@ def _shorten(cell, P, GP, clear, tol, far, rng, out, rounds=40, tries=24):
         keep = np.concatenate([[True], far(P[1:], P[:-1]) > 1e-12])
         keep[-1] = True
         P, GP = P[keep], GP[keep]
-    return P, GP
+    return P, GP, None

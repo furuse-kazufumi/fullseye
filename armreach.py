@@ -20,7 +20,7 @@ import numpy as np
 import selectcond
 from armkin import (_char_length, _check_arm, _check_poses, _finite, _forward, _jacobian, _nearest_turns, _rank,
                     _structure, _task_rows, arm_ik, arm_ik_numeric, arm_ik_pen)
-from armcell import _check_things
+from armcell import _check_things, _units
 from armpath import _gap_rows
 
 __all__ = ["arm_reach"]
@@ -312,7 +312,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
     if things is None:
         notes.append("no other things in the cell were given (things)")
     else:
-        notes += things.notes + ["left out as asked: %s - %s" % tuple(p) for p in leave_out]
+        notes += things.notes + _units(arm, things) + ["left out as asked: %s - %s" % tuple(p) for p in leave_out]
     if not body:
         notes.append("gaps were not looked at: the arm has no body; give radius_m")
     else:

@@ -17,7 +17,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   - `arm_clearance` and `arm_reach` take `things=`: boxes, planes, clouds of points and triangles around the arm (new module
     `armcell`). The gaps are exact for boxes, planes and triangles; a rod wholly inside a closed surface counts as inside. What a
     cloud or an open surface does not tell is in `notes`, pairs that may touch are named in `leave_out`.
-  - `arm_with_rods`: a gripper or a carried part as thick rods that move with the tip.
+  - `arm_with_rods`: a gripper or a carried part as thick rods that move with the tip. Put the tool on first (`arm_with_tool`).
+  - Things much larger or further away than the arm are named in `notes`: most likely they are in mm.
   - `arm_motion_clearance` (new module `armplan`): the smallest gap along a whole motion and a value it cannot fall below, also
     between the rows: what the parts can still move between two places that were asked is taken off.
     `leaving=` names pairs that touch at the start, a box and what it lies on: they are compared from the place where they have come
@@ -25,6 +26,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   - `arm_gripper_clearance`: the same for fingers that open or close while the arm stands still.
   - `arm_free_path`: joint values from where the arm stands to a goal, or the cheapest of several, round the things in the way.
     What is found holds between the rows too; `not_found` is no proof that there is none. The same `seed` gives the same path.
+    `max_rows` limits the search, `max_s` is a safety net; `why` says which of them stopped it. An arm that stands too near to
+    something may leave it, but only away from it: `start_gap_m`, `clear_from`.
   - Example: `examples/arm_picks_box.py`, a UR5e with a Robotiq 2F-85 takes one box out of a jumble and carries it
     over a wall into a tray.
 
@@ -57,7 +60,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     from the wanted one in mm, also between the points, `arm_clearance`: does the arm go through the sheet, the floor or
     itself (thick rods; those of the UR5e enclose the surfaces its maker publishes). Pairs of parts that cannot come nearer
     are listed apart, what stands on the floor has to be named (`mounted`), and `self_complete` is False when a pair could not be
-    compared in every row.
+    compared in every row. Rows outside the joint ranges are compared too and named (`rows_out_of_range`, `notes`).
   - Example: `examples/arm_writes_text.py`, a UR5e writes a word on a tilted sheet.
 
 ## 1.3.5 — 2026-12-27

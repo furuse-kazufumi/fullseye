@@ -2,6 +2,8 @@
 """道の途中のすき間と、ぶつからない道筋: 細かく刻んだ独立の計算(arm_clearance)と比べる。"""
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -55,7 +57,7 @@ def test_no_gap_shrinks_faster_than_the_rate_says():
         cell = PL._cell(arm, np.concatenate([a, a + d]), 0.0, kw["things"], (), (), .005, radius)
         A, B = cell.gaps(a), cell.gaps(a + d)
         both = np.isfinite(A) & np.isfinite(B)
-        change, most = np.abs(np.where(both, A, 0) - np.where(both, B, 0)), np.abs(d) @ cell.rate.T
+        change, most = np.abs(np.where(both, A, 0) - np.where(both, B, 0)), cell.move(a, a + d)
         assert (change <= most + 1.1e-5).all()          # 0.01 mm: the accuracy for points
         tight = max(tight, (change[most > 1e-3] / most[most > 1e-3]).max())
     assert tight > 0.5                                 # and it is not idly large
@@ -171,11 +173,24 @@ def test_the_example_with_boxes_holds_at_every_place(monkeypatch):
     rest = {n: x for n, x in every.items() if n != mine}
     put = {**rest, mine: {"box": p["boxes"][p["box"]][0], "pose": p["put"]}}
     base, tool = [("base", "table")], [("tool", n) for n in names]
+    down_on = [(n, "table") for n in {a for a, _ in p["touch"]}]
     for arm, q, things, skip, r in ((p["wide"], p["there"]["q_rad"], every, base, p["there"]), (p["wide"], p["down"], every, base + tool, p["near"]),
                                     (p["full"], p["up"], rest, base + p["touch"], p["lift"]), (p["full"], p["carry"]["q_rad"], rest, base, p["carry"]),
-                                    (p["full"], p["drop"], rest, base, p["into"]), (p["wide"], p["drop"], put, base + [("tool", mine)], p["away"])):
+                                    (p["full"], p["drop"], rest, base + down_on, p["into"]), (p["wide"], p["drop"], put, base + [("tool", mine)], p["away"])):
         least = _least(arm, _dense(q, .01), things=things, leave_out=skip, tool_radius_m=1e-4)
         assert least >= r["proved_m"] > 0 and least >= r["gap_m"] - 1e-3
+    for q, skip, r in ((p["up"], p["touch"], p["lift"]), (p["drop"][::-1], down_on, p["into"])):      # the box and what it lies on, on their own
+        alone = {n: rest[n] for _, n in skip}
+        only = {**p["full"], "body": [b for b in p["full"]["body"] if b[0].startswith("part")]}
+        far = np.array([AP.arm_clearance(only, y, things=alone, tool_radius_m=1e-4, leave_out=[("tool", n) for n in alone])["things"]["gap_m"]
+                        for y in _dense(q, .004)])
+        k = int(np.argmax(far >= .003 + 1e-3))
+        assert k > 0 and far[k:].min() >= r["proved_m"] and far[:k].min() >= far[0] - 1e-3
+    for q, r, things in ((p["down"][-1], p["close"], every), (p["drop"][0], p["let_go"], put)):
+        for w in np.linspace(E.OPENING, p["width"], 12):       # exact shapes on the way, not the straight pieces between eight
+            c = AP.arm_clearance(AC.arm_with_rods(p["arm"], E.gripper(w)), q, things=things, tool_radius_m=1e-4, leave_out=base + tool + [
+                (n, mine) for n in E.gripper(w) if "pad" in n])
+            assert c["things"]["gap_m"] >= r["proved_m"] - 1e-4 and c["self"]["gap_m"] > 0
     # the legs follow each other without a jump, and the box is wholly inside its rods and in the tray
     for a, b in ((p["there"]["q_rad"], p["down"]), (p["up"], p["carry"]["q_rad"]), (p["carry"]["q_rad"], p["drop"])):
         assert np.allclose(a[-1], b[0], atol=1e-9)
@@ -259,3 +274,125 @@ def test_fingers_that_close_are_compared_on_the_way():
             PL.arm_gripper_clearance(arm, q, bad, things=post)
     with pytest.raises(ValueError, match="leave_out"):
         PL.arm_gripper_clearance(arm, q, ends, things=post, leave_out=[("thumb", "part")])
+
+
+def test_the_gripper_of_the_example_has_the_printed_dimensions(monkeypatch):
+    """手引き(2F-85_2F-140_General_PDF_20210623)の図 5-1・5-2 の数字: 開いて 149.3 mm・幅 152.4、閉じて 162.8・126.4。"""
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "examples"))
+    import arm_picks_box as E
+    for width, height, wide in ((.085, 149.3, 152.4), (0, 162.8, 126.4)):
+        rods, more = E.robotiq_2f85(width)
+        assert 149.3 + 1e3 * more == pytest.approx(height, abs=.15)
+        pads = [r for n, r in rods.items() if "pad" in n]
+        ends = np.array([[a, b] for a, b, _ in rods.values()])
+        r = np.array([r for *_, r in rods.values()])[:, None]
+        assert wide <= 2e3 * (np.abs(ends[..., 0]) + r).max() < wide + 12       # enclosed, by less than 6 mm on each side
+        assert height <= 1e3 * (ends[..., 2] + r).max() + 149.3 < height + 6 and min(abs(a[0]) for a, *_ in pads) > width / 2
+
+
+# ---------------------------------------------------------------- 4 回目の点検(REPORT_4.md)、番号は同じ
+def test_r4_1_a_slide_without_limits_is_never_said_to_be_free_when_it_is_not():
+    arm = AK.arm_from_dh([(0, .2, 0, 90), (90, 0, 0, 90), (0, 0, 0, 0)], convention="standard", length_unit="m", angle_unit="deg",
+                         prismatic=[False, False, True])
+    arm["body"] = [("carriage", 3, (0, 0, 0), (0, 0, .02), .02)]
+    wall = [[r * math.cos(.6), r * math.sin(.6), z] for r in np.arange(.12, .6, .04) for z in np.arange(-.6, 1, .04)]
+    for seed in (4, 18, 36, 54):                       # these went through something
+        g = np.random.default_rng(seed)
+        balls = []
+        for _ in range(60):
+            v = g.normal(size=3)
+            v /= np.linalg.norm(v)
+            balls.append(v * g.uniform(.65, 1.4) + [0, 0, .2])
+        things = {"wall": {"points": wall, "radius_m": .03}, "balls": {"points": balls, "radius_m": .05}}
+        r = PL.arm_free_path(arm, [0, 0, .3], [1.2, 0, .3], things=things, clearance_m=.005, seed=seed, max_nodes=400)
+        assert r["ok"] and r["proved_m"] >= .005 * (1 - 1e-6)
+        assert _least(arm, _dense(r["q_rad"]), things=things) >= r["proved_m"]
+
+
+def test_r4_2_a_rod_that_is_too_short_at_the_ends_is_compared_in_between():
+    arm = AK.arm_from_dh([(0, 0, 0, 90), (0, 0, 0, 90), (0, 0, .45, 0)], convention="standard", length_unit="m", angle_unit="deg",
+                         prismatic=[False, True, False], limits=[(-180, 180), (0, .6), (-180, 180)])
+    pair = ("joint 2 - 3", "joint 3 - 4")
+    q = np.array([[0, .03, math.radians(-170)], [0, .45, math.radians(80)]])
+    r = PL.arm_motion_clearance(arm, q, radius_m=.03)
+    assert r["gap_m"] == pytest.approx(-.06, abs=1e-3) and r["proved_m"] <= -.06
+    assert r["complete"] is False and r["left_out"][0]["parts"] == pair and r["left_out"][0]["from"] == 0 and 0 < r["left_out"][0]["to"] < .3
+    rng = np.random.default_rng(3)
+    for _ in range(40):
+        q = rng.uniform([-3, 0, -3], [3, .6, 3], (2, 3))
+        r = PL.arm_motion_clearance(arm, q, radius_m=.03)
+        c = AP.arm_clearance(arm, q[0] + np.linspace(0, 1, 2001)[:, None] * (q[1] - q[0]), radius_m=.03)
+        assert c["self"] is None or r["proved_m"] <= c["self"]["gap_m"] + 1e-12
+        assert not r["complete"] or c["self_complete"]        # what was left out is said
+        f = PL.arm_free_path(arm, q[0], q[1], radius_m=.03, clearance_m=.01, max_nodes=400)
+        if f["ok"]:
+            c = AP.arm_clearance(arm, _dense(f["q_rad"][math.ceil(f["clear_from"]):]), radius_m=.03)
+            assert f["proved_m"] >= .01 * (1 - 1e-6) and (c["self"] is None or c["self"]["gap_m"] >= f["proved_m"] - 1e-12)
+    still = PL.arm_motion_clearance(arm, [[0, .01, 0], [1, .02, 1]], radius_m=.03)       # never long enough
+    assert math.isnan(still["proved_m"]) and still["complete"] is False
+
+
+def test_r4_4_a_motion_that_leaves_the_joint_ranges_is_compared_and_named():
+    arm = AK.arm_from_dh([(0, 0, 0, 0), (0, 0, 0, 0)], convention="standard", length_unit="m", angle_unit="deg", limits=[(-180, 180), (-80, 80)])
+    arm["body"] = [("post", 1, (.1, 0, 0), (.5, 0, 0), .02), ("lever", 2, (0, 0, .03), (-.5, 0, .03), .02)]
+    r = PL.arm_motion_clearance(arm, [[0, 0], [0, math.pi]], floor_z_m=-1.0)
+    assert r["proved_m"] <= -.01 and r["parts"] == ("post", "lever") and any("outside the joint ranges" in n for n in r["notes"])
+
+
+def _up_from_a_box(spare):
+    arm, q0 = AK.arm_with_tool(AK.arm_preset(), .15), D([0, -90, 90, -90, -90, 0])
+    T = AK.arm_fk(arm, q0)["tip"]
+    U = T.copy()
+    U[2, 3] += .1
+    g = AK.arm_ik(arm, U)
+    g = AK._nearest_turns(arm, g["q_rad"][g["ok"]], q0)
+    # the tool is 5 mm thick; ``spare`` is what is left of the gap
+    box = {"b": {"box": (.1, .1, .1), "pose": _at(*(T[:3, 3] - [0, 0, .05 + .005 + spare]))}}
+    return arm, q0, g[np.abs(g - q0).max(axis=1).argmin()], {"things": box, "floor_z_m": 0.0, "mounted": "base"}
+
+
+def test_r4_5_a_start_with_little_or_too_little_room_may_be_left():
+    for spare in (.0051, .0053, .0060):                # just enough: refused before
+        arm, a, b, kw = _up_from_a_box(spare)
+        r = PL.arm_free_path(arm, a, b, clearance_m=.005, **kw)
+        assert r["ok"] and r["proved_m"] >= .005 * (1 - 1e-6) and r["clear_from"] == 0 and r["start_gap_m"] == pytest.approx(spare)
+        assert PL.arm_free_path(arm, b, a, clearance_m=.005, **kw)["ok"]
+    for spare in (.0004, .003):                        # too little: only away from it
+        arm, a, b, kw = _up_from_a_box(spare)
+        r = PL.arm_free_path(arm, a, b, clearance_m=.005, **kw)
+        assert r["ok"] and r["start_gap_m"] == pytest.approx(spare) and 0 < r["clear_from"] < len(r["q_rad"]) - 1
+        assert r["proved_m"] >= .005 * (1 - 1e-6)
+        q = r["q_rad"]
+        t = np.linspace(0, len(q) - 1, 3000)
+        g = np.array([AP.arm_clearance(arm, x[None], **kw)["things"]["gap_m"] for x in
+                      np.stack([np.interp(t[:400], np.arange(len(q)), q[:, j]) for j in range(6)], 1)])
+        assert g.min() >= spare - 1.1e-4 and (g[t[:400] >= r["clear_from"]] >= .005).all()
+        # downwards there is no way
+        assert PL.arm_free_path(arm, b, a, clearance_m=.005, **kw)["why"] == "goal"
+    arm, a, b, kw = _up_from_a_box(-.001)
+    assert PL.arm_free_path(arm, a, b, clearance_m=.005, **kw)["why"] == "start"
+
+
+def test_r4_6_the_search_can_be_limited():
+    flat = AK.arm_from_dh([(0, 0, .5, 0), (0, 0, .3, 0)], convention="standard", length_unit="m", angle_unit="rad", limits=[(-3, 3)] * 2)
+    post = {"post": {"box": (.05, .05, .5), "pose": _at(.4 * math.cos(1.0), .4 * math.sin(1.0), 0)}}
+    kw = dict(things=post, radius_m=.02, max_nodes=300)
+    assert PL.arm_free_path(flat, [0, 1], [2, 1], **kw)["why"] == "not_found"
+    r = PL.arm_free_path(flat, [0, 1], [2, 1], max_rows=100, **kw)
+    assert r["why"] == "max_rows" and not r["ok"] and len(r["q_rad"]) == 0 and any("stopped by max_rows" in n for n in r["notes"])
+    assert PL.arm_free_path(flat, [0, 1], [2, 1], max_s=1e-9, **kw)["why"] == "max_s"
+    for bad in ({"max_rows": 0}, {"max_s": 0}):
+        with pytest.raises(ValueError):
+            PL.arm_free_path(flat, [0, 1], [2, 1], things=post, radius_m=.02, **bad)
+
+
+def test_r4_8_and_9_the_notes_say_what_was_not_compared():
+    arm, q = _arm(), D([0, -90, 90, -90, -90, 0])
+    wall, level = np.eye(4), np.eye(4)
+    wall[:3, :3], wall[0, 3] = [[0, 0, -1], [0, 1, 0], [1, 0, 0]], .9
+    assert any("no floor" in n for n in PL.arm_motion_clearance(arm, q, things={"wall": {"plane": wall}})["notes"])
+    assert not any("no floor" in n for n in PL.arm_motion_clearance(arm, q, things={"table": {"plane": level}})["notes"])
+    parts = AP.arm_clearance(arm, q)["parts"]
+    notes = PL.arm_motion_clearance(arm, q, things={}, floor_z_m=0.0, mounted=parts)["notes"]
+    assert any("mounted" in n and "forearm" in n for n in notes)

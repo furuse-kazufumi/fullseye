@@ -630,3 +630,17 @@ def test_neighbours_named_apart_never_touch():
         assert (AP._segments(*ends) > rods[m][3] + rods[k][3]).all(), (m, k)
     c = AP.arm_clearance(AK.arm_preset("ur5e"), Q)
     assert set(c["apart"]) == set(arm["apart"]) and tuple(c["self"]["parts"]) not in arm["apart"]
+
+
+def test_r4_4_rows_outside_the_joint_ranges_are_named_and_compared():
+    """4 回目の 4: 範囲の外の行を黙って受け取っていた。"""
+    arm = AK.arm_from_dh([(0, 0, 0, 0), (0, 0, 0, 0)], convention="standard", length_unit="m", angle_unit="deg", limits=[(-180, 180), (-80, 80)])
+    arm["body"] = [("post", 1, (.1, 0, 0), (.5, 0, 0), .02), ("lever", 2, (0, 0, .03), (-.5, 0, .03), .02)]
+    c = AP.arm_clearance(arm, [[0, 0], [0, math.pi]])
+    assert c["self"]["gap_m"] == pytest.approx(-.01) and c["rows_out_of_range"] == (1,)
+    assert "joint 2, first in row 1" in c["notes"][0]
+    c = AP.arm_clearance(arm, [[0, 0], [0, 1]])
+    assert c["rows_out_of_range"] == () and c["notes"] == []
+    # a pair that comes nearer only at the very end of a range is no pair with a fixed distance
+    arm["limits"] = np.radians([(-180, 180), (-80, 90.5)])
+    assert ("post", "lever") not in [x["parts"] for x in AP.arm_clearance(arm, [[0, 0]])["fixed"]]

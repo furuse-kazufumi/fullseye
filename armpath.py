@@ -17,7 +17,7 @@ import math
 
 import numpy as np
 
-from armcell import _check_things, _segments, _to_box, _to_thing
+from armcell import _units, _check_things, _segments, _to_box, _to_thing
 from armkin import (_TWO_PI, _char_length, _check_arm, _check_poses, _check_q, _finite, _forward, _hom, _jacobian,
                     _nearest_turns, _positive, _rank, _roll_at, _rz, _structure, _unit, _z_to, arm_ik, arm_ik_numeric)
 
@@ -487,11 +487,13 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     (list of ``parts``, ``rows``), ``parts`` (names of all rods), ``mounted`` and ``pairs``: how many pairs were ``compared``,
     ``fixed``, ``apart`` and ``left_out`` in every row, together ``all``; ``left_out_in_some_rows`` counts those among the first that
     were not compared everywhere. ``self_complete`` is False as soon as any pair is missing in any row: the gap in ``self`` is
-    then not that of the whole arm. A coarse look with rounded rod ends, tested only at the given rows: no cables, no
+    then not that of the whole arm. ``rows_out_of_range`` are the rows the arm cannot take up because a joint would leave its range;
+    they are compared all the same, and ``notes`` says so. A coarse look with rounded rod ends, tested only at the given rows: no cables, no
     gripper, no other object than those named, nothing between the rows. It does not replace the collision check of the real cell.
     """
     rows, out, _ = _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted, things,
                              leave_out)
+    del out["seams"]                                   # only for armplan
     for key, found in rows.items():
         if found:
             g, i, parts = min(((float(np.nanmin(v)), int(np.nanargmin(v)), p) for v, p in found), key=lambda x: x[0])
@@ -505,9 +507,11 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
 
 
 def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted, things=None,
-              leave_out=(), still=None):
+              leave_out=(), known=None):
     """The gaps behind :func:`arm_clearance`: per check a list of (gap in every row, what); its answer without them;
-    and the rows in which a pair of parts could not be compared."""
+    and the rows in which a pair of parts could not be compared. With ``known`` (the pairs with a fixed distance, the seams), as found
+    before for the whole ranges: no gap is nan; a rod shorter than its seam counts with its far end, and the third answer says for
+    each pair in which rows this was so (1 = the first rod, 2 = the second, 3 = both)."""
     q = _check_q(_check_arm(arm), q_rad)[0]
     r_tool = _positive("tool_radius_m", tool_radius_m)
     if not len(q):
@@ -516,7 +520,9 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
     lim, slide, L = arm["limits"], arm["prismatic"], _char_length(arm)
     lo = np.where(np.isfinite(lim[:, 0]), lim[:, 0], np.where(slide, -L, -math.pi))
     hi = np.where(np.isfinite(lim[:, 1]), lim[:, 1], np.where(slide, L, math.pi))
-    more = np.random.default_rng(0).uniform(np.minimum(lo, hi), np.maximum(lo, hi), (200 if still is None else 0, arm["n"]))   # ``still``: these pairs are known
+    lo, hi = np.minimum(np.minimum(lo, hi), q.min(axis=0)), np.maximum(np.maximum(lo, hi), q.max(axis=0))    # rows may be outside
+    more = _spread(lo, hi, 200) if known is None else np.empty((0, arm["n"]))
+    outside = np.flatnonzero(((q < lim[:, 0] - 1e-9) | (q > lim[:, 1] + 1e-9)).any(axis=1))
     n_q = len(q)
     q = np.concatenate([q, more])
     axes, links, tip = _forward(arm, q)
@@ -548,13 +554,17 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
         raise ValueError("arm_clearance: mounted names %s; the parts are %s" % (unknown, [rod[0] for rod in rods]))
     every, rods = rods, [(name, a[:n_q], b[:n_q], r) for name, a, b, r in rods]
     out = {"floor": None, "sheet": None, "self": None, "self_complete": True, "fixed": [], "left_out": [], "mounted": mounted,
-           "parts": tuple(rod[0] for rod in rods)}
+           "parts": tuple(rod[0] for rod in rods), "rows_out_of_range": tuple(outside.tolist()), "notes": []}
+    if len(outside):
+        out["notes"].append(_outside(lim, q[:n_q], outside))
     found = {"floor": [], "sheet": [], "self": [], "things": []}
-    out.update(things=None, each={}, leave_out=(), notes=[])
+    out.update(things=None, each={}, leave_out=())
     if things is None and len(leave_out):
         raise ValueError("arm_clearance: leave_out names pairs of a part and a thing, but there are no things")
     if things is not None:
-        things, out["notes"] = _check_things(things)
+        things, said = _check_things(things)
+        if known is None:
+            out["notes"] += said + _units(arm, things)
         if isinstance(leave_out, str) or not all(isinstance(p, (tuple, list)) and len(p) == 2 for p in leave_out):
             raise ValueError("arm_clearance: leave_out must be pairs (part, thing), got %r" % (leave_out,))
         skip = {tuple(p) for p in leave_out}
@@ -580,41 +590,71 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
         H[:3, 3] += H[:3, :2] @ S.mean(axis=1)         # a box without thickness, at the centre of the sheet
         flat = np.append((S[:, 1] - S[:, 0]) / 2, 0.0)
         found["sheet"] = [(_to_box(a, b, H, flat) - r, name) for name, a, b, r in rods[:n_arm]]
-    rows, cut = found["self"], np.zeros(n_q, bool)
+    rows, cut, seams, short = found["self"], np.zeros(n_q, bool), {}, {}
     for i, (m, a, b, r) in enumerate(every):
         for k, c, d, s in every[i + 1:]:
-            if still is not None and (m, k) in still:
+            if (m, k) in apart or known is not None and (m, k) in known[0]:
                 continue
-            if (m, k) in apart:
+            seam = _seam(a, b, c, d) if known is None else known[1][m, k]
+            gap, few = _pair(a, b, c, d, r + s, seam)
+            if known is not None:
+                rows.append((gap - r - s, (m, k)))
+                if few.any():
+                    short[m, k] = few
                 continue
-            gap = _pair(a, b, c, d, r + s)
+            seams[m, k] = seam
+            gap[few > 0] = np.nan
             cut |= np.isnan(gap[:n_q])
             gone = int(np.isnan(gap[:n_q]).sum())
             if gone:
                 out["left_out"].append({"parts": (m, k), "rows": gone})
             if gone == n_q:
                 continue
-            if still is None and np.nanmax(gap) - np.nanmin(gap) < 1e-7 * size:
+            if np.nanmax(gap) - np.nanmin(gap) < 1e-7 * size:
                 out["fixed"].append({"parts": (m, k), "gap_m": float(np.nanmin(gap) - r - s)})
             else:
                 rows.append((gap[:n_q] - r - s, (m, k)))
+    if known is not None:
+        return found, out, short
     lost = sum(x["rows"] == n_q for x in out["left_out"])
     out["self_complete"] = not out["left_out"]
     out["pairs"] = {"compared": len(rows), "fixed": len(out["fixed"]), "apart": len(apart), "left_out": lost, "all": len(every) * (len(every) - 1) // 2,
                     "left_out_in_some_rows": len(out["left_out"]) - lost}
+    out["seams"] = seams
     return found, out, cut
 
 
-def _pair(a, b, c, d, seam: float):
-    """Distance of two rods over all positions; if they always share an end, without the piece ``seam`` long at that end
-    (nan in the rows where nothing is left of one of them)."""
-    for p, p2 in ((a, b), (b, a)):
-        for o, o2 in ((c, d), (d, c)):
-            if np.linalg.norm(p - o, axis=1).max() > 1e-9:
-                continue
-            u, v = p2 - p, o2 - o
-            lu, lv = np.linalg.norm(u, axis=1), np.linalg.norm(v, axis=1)
-            left = (lu > seam) & (lv > seam)
-            f, g = (np.where(left, seam / np.where(left, x, 1.0), 0.0)[:, None] for x in (lu, lv))
-            return np.where(left, _segments(p + u * f, p2, o + v * g, o2), np.nan)
-    return _segments(a, b, c, d)
+def _spread(lo, hi, n: int) -> np.ndarray:
+    """Joint values anywhere within the ranges, and some with one joint at the end of its range."""
+    rng = np.random.default_rng(0)
+    out = rng.uniform(lo, hi, (n + 8 * len(lo), len(lo)))
+    for j in range(len(lo)):
+        out[n + 8 * j:n + 8 * j + 4, j], out[n + 8 * j + 4:n + 8 * j + 8, j] = lo[j], hi[j]
+    return out
+
+
+def _outside(lim, q, rows) -> str:
+    joints = np.flatnonzero(((q < lim[:, 0] - 1e-9) | (q > lim[:, 1] + 1e-9)).any(axis=0)) + 1
+    return "%d of %d rows are outside the joint ranges (joint %s, first in row %d); they are compared all the same" % (
+        len(rows), len(q), ", ".join(map(str, joints)), rows[0])
+
+
+def _seam(a, b, c, d):
+    """Which ends of two rods are always at the same place: (end of the first, end of the second), or None."""
+    for i, p in enumerate((a, b)):
+        for k, o in enumerate((c, d)):
+            if np.linalg.norm(p - o, axis=1).max() <= 1e-9:
+                return i, k
+    return None
+
+
+def _pair(a, b, c, d, length: float, seam):
+    """Distance of two rods over all positions; with a ``seam``, without the piece ``length`` long at that end. A rod that is no longer
+    than that counts with its far end; the second answer names these rows (1 = the first rod, 2 = the second, 3 = both)."""
+    if seam is None:
+        return _segments(a, b, c, d), np.zeros(len(a), np.uint8)
+    (p, p2), (o, o2) = ((a, b) if seam[0] == 0 else (b, a)), ((c, d) if seam[1] == 0 else (d, c))
+    u, v = p2 - p, o2 - o
+    lu, lv = np.linalg.norm(u, axis=1), np.linalg.norm(v, axis=1)
+    f, g = (np.where(x > length, length / np.maximum(x, 1e-300), 1.0)[:, None] for x in (lu, lv))
+    return _segments(p + u * f, p2, o + v * g, o2), ((lu <= length) + 2 * (lv <= length)).astype(np.uint8)

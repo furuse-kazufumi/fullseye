@@ -21,7 +21,7 @@ from collections.abc import Mapping
 
 import numpy as np
 
-from armkin import _check_arm, _check_poses, _finite, _positive
+from armkin import _char_length, _check_arm, _check_poses, _finite, _positive
 
 __all__ = ["arm_with_rods"]
 PROVISIONAL = tuple(__all__)
@@ -36,7 +36,8 @@ def arm_with_rods(arm: dict, rods) -> dict:
     ``rods`` is a mapping name -> ``(start, end, radius_m)`` with both ends as seen from the **tip** (z out of the tool, m), for
     example ``{"left finger": ((0.04, 0, -0.08), (0.04, 0, 0), 0.01)}``. A ball is a rod with equal ends. The arm needs a
     ``body``. A box is covered by several rods; they have to enclose it, as only they are looked at. Rods that move together are
-    listed under ``fixed`` in ``arm_clearance``, not compared. Returned is a new arm.
+    listed under ``fixed`` in ``arm_clearance``, not compared. Returned is a new arm. Put the tool on first (``arm_with_tool``): the rods stay
+    where they are when the tip is moved later.
     """
     _check_arm(arm)
     if not arm.get("body"):
@@ -53,7 +54,7 @@ def arm_with_rods(arm: dict, rods) -> dict:
         ends = np.stack([_finite("the ends of %r" % name, x, (3,)) for x in rod[:2]])
         ends = ends @ arm["tool"][:3, :3].T + arm["tool"][:3, 3]
         more.append((name, arm["n"], tuple(ends[0].tolist()), tuple(ends[1].tolist()), _positive("the radius of %r" % name, rod[2])))
-    return {**arm, "body": [*arm["body"], *more]}
+    return {**arm, "body": [*arm["body"], *more], "rods": (*arm.get("rods", ()), *rods)}
 
 
 # ---------------------------------------------------------------- distances of rods (their middle lines a-b)
@@ -161,6 +162,109 @@ def _winding(p, tri):
     return out
 
 
+def _crossed(p, tri):
+    """Is one of six rays from each point crossed by an odd number of triangles? Needs no order of the corners. For a surface without
+    gaps all six agree; for one that cannot be told they may not, and "inside" is then the safe answer."""
+    out = np.zeros(len(p), bool)
+    e1, e2 = tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
+    step = max(1, int(2e6) // len(tri))
+    for u in ((.5377, .8339, .1247), (-.6532, .2719, .7067), (.2113, -.5839, .7838)):      # along no edge that is likely
+        h = np.cross(u, e2)
+        det = np.sum(e1 * h, axis=1)
+        f = np.where(np.abs(det) > 1e-300, 1 / np.where(det == 0, 1.0, det), 0.0)
+        for k in range(0, len(p), step):
+            s = p[k:k + step, None] - tri[None, :, 0]
+            x = f * np.sum(s * h, axis=2)
+            c = np.cross(s, e1)
+            y = f * (c @ np.array(u))
+            t = f * np.sum(c * e2, axis=2)
+            hit = (f != 0) & (x >= 0) & (y >= 0) & (x + y <= 1)
+            for way in (t > 0, t < 0):
+                out[k:k + step] |= (hit & way).sum(axis=1) % 2 == 1
+    return out
+
+
+def _solid(F, tri) -> tuple[list, list]:
+    """The closed parts of a surface, each as ("turned", triangles) or ("any", triangles), and what cannot be told of its inside.
+
+    Triangles with the same corners are taken once, however they are turned: faces given from both sides, or twice. What hangs
+    together by its edges is a part. It has an inside if no edge is left over. If all its faces are turned alike the winding number
+    tells what is inside, else the number of faces on the way out."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    good = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 2] != F[:, 0])
+    F, tri = F[good], tri[good]
+    if not len(F):
+        return [], ["the surface has no area, so there is no inside"]
+    order = np.argsort(F, axis=1)
+    side = np.where(((order[:, 1] - order[:, 0]) % 3) == 1, 1, -1)     # turned like its sorted corners, or the other way
+    _, first, same = np.unique(np.sort(F, axis=1), axis=0, return_index=True, return_inverse=True)
+    net = np.bincount(same.reshape(-1), side, len(first)) != 0         # 0: as often from one side as from the other
+    F, tri = F[first], tri[first]
+    E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]).astype(np.int64)
+    of = np.tile(np.arange(len(F)), 3)
+    way = np.where(E[:, 0] < E[:, 1], 1, -1)
+    edge = np.unique(np.sort(E, axis=1), axis=0, return_inverse=True)[1].reshape(-1)
+    n = edge.max() + 1
+    N, part = connected_components(coo_matrix((np.ones(len(of)), (of, len(F) + edge)), shape=(len(F) + n,) * 2), directed=False)
+    part = part[:len(F)]
+    out, said, open_, odd, turned = [], [], False, False, []
+
+    def used(keep):                                    # per edge: how many triangles, and do their directions cancel
+        k = keep[of]
+        return np.bincount(edge[k], minlength=n), np.bincount(edge[k], way[k], n)
+    for c in np.unique(part):
+        mine = part == c
+        count, sum_ = used(mine)
+        if (count == 1).any():
+            open_ = True
+            continue
+        if not (count % 2).any():
+            alike = not sum_.any()
+            out.append(("turned" if alike else "any", tri[mine]))
+        else:                                          # walls between chambers, given from both sides, may be left out ...
+            skin = mine & net
+            count, sum_ = used(skin)
+            if skin.any() and not sum_.any() and (np.abs(_winding(tri[mine & ~net].mean(axis=1), tri[skin])) > 0.5).all():
+                alike = True
+                out.append(("turned", tri[skin]))
+            else:                                      # ... if what remains goes round them
+                odd, alike = True, False
+                out.append(("any", tri[mine]))
+        if alike:
+            x = out[-1][1]
+            x = x - x[0, 0]
+            turned.append((np.sign(np.sum(x[:, 0] * np.cross(x[:, 1], x[:, 2]))), x.min(axis=(0, 1)) + out[-1][1][0, 0], x.max(axis=(0, 1)) + out[-1][1][0, 0]))
+    if open_:
+        said.append("the surface is not closed, so its inside is not known" if not out else
+                    "a part of the surface is not closed, so the inside of that part is not known")
+    if odd:
+        said.append("faces meet so that inside and outside cannot be told for certain; places that may be inside count as inside")
+    if any(s != t and (a <= d).all() and (c <= b).all() for i, (s, a, b) in enumerate(turned) for t, c, d in turned[i + 1:]):
+        said.append("closed parts that are turned opposite ways overlap: a hollow, or faces turned by mistake; both count as solid")
+    return out, said
+
+
+def _units(arm, things) -> list:
+    """Notes on things whose size or place does not fit the length of the arm: most likely mm instead of m."""
+    reach, base = _char_length(arm), np.asarray(arm.get("base", np.eye(4)))[:3, 3]
+    out = []
+    for name, x in things.items():
+        if x["kind"] == "box":
+            size, away = 2 * x["half"].max(), np.linalg.norm(x["pose"][:3, 3] - base) - np.linalg.norm(x["half"])
+        elif x["kind"] == "plane":
+            size, away = 0.0, abs((x["pose"][:3, 3] - base) @ x["pose"][:3, 2])
+        else:
+            P = x["tree"].data if x["kind"] == "points" else x["tri"].reshape(-1, 3)
+            size, away = max(np.ptp(P, axis=0).max(), 2 * x.get("radius", 0.0)), np.linalg.norm(np.clip(base, P.min(axis=0), P.max(axis=0)) - base)
+        if max(size, away) > 50 * reach:
+            out.append("%s: %.3g m large, %.3g m away, but the arm reaches about %.2g m; lengths are in metres, not mm" % (name, size, max(away, 0), reach))
+    for name, _, a, b, r in arm.get("body") or ():
+        if max(np.linalg.norm(a), np.linalg.norm(b), r) > 50 * reach:
+            out.append("%s: this part is much larger than the arm, which reaches about %.2g m; lengths are in metres, not mm" % (name, reach))
+    return out
+
+
 def _to_mesh(a, b, thing):
     """Distance of segments to triangles; 0 inside a closed surface."""
     tri, tree, mid, rad = thing["tri"], thing["tree"], thing["mid"], thing["rad"]
@@ -188,11 +292,12 @@ def _to_mesh(a, b, thing):
         for g in range(0, len(i), 400_000):
             j = slice(g, g + 400_000)
             np.minimum.at(out, rod[i[j]], _to_triangle(p[i[j]], p[i[j]] + u[i[j]], tri[f[j]]))
-    if thing["closed"]:                                # a rod that crosses nothing is inside with both ends or with none
-        lo, hi = tri.min(axis=(0, 1)), tri.max(axis=(0, 1))
+    for how, part in thing["solid"]:                   # a rod that crosses nothing is inside with both ends or with none
+        lo, hi = part.min(axis=(0, 1)), part.max(axis=(0, 1))
         ask = np.flatnonzero((out > 0) & (a >= lo).all(1) & (a <= hi).all(1))
         if len(ask):
-            out[ask[np.abs(_winding(a[ask], tri)) > 0.5]] = 0.0
+            inside = np.abs(_winding(a[ask], part)) > 0.5 if how == "turned" else _crossed(a[ask], part)
+            out[ask[inside]] = 0.0
     return out
 
 
@@ -241,17 +346,11 @@ def _check_things(things) -> tuple[dict, list]:
             if F.min() < 0 or F.max() >= len(V):
                 raise ValueError("things[%r]: faces speak of vertices that do not exist" % name)
             tri = V[F]
-            # closed: every edge is used as often in one direction as in the other (equal corners count as one)
-            G = np.unique(V, axis=0, return_inverse=True)[1].reshape(-1)[F]
-            E = np.concatenate([G[:, [0, 1]], G[:, [1, 2]], G[:, [2, 0]]]).astype(np.int64)
-            E = E[E[:, 0] != E[:, 1]]
-            key, back = E[:, 0] * len(V) + E[:, 1], E[:, 1] * len(V) + E[:, 0]
-            closed = bool(len(E)) and np.array_equal(np.sort(key), np.sort(back))
             mid = tri.mean(axis=1)
-            out[name] = {"kind": "mesh", "tri": tri, "closed": closed, "mid": mid, "tree": cKDTree(mid),
+            solid, said = _solid(np.unique(V, axis=0, return_inverse=True)[1].reshape(-1)[F], tri)
+            out[name] = {"kind": "mesh", "tri": tri, "solid": solid, "mid": mid, "tree": cKDTree(mid),
                          "rad": np.linalg.norm(tri - mid[:, None], axis=2).max(axis=1)}
-            if not closed:
-                out.notes.append("%s: the surface is not closed (or its faces are not turned alike), so its inside is not known" % name)
+            out.notes += ["%s: %s" % (name, x) for x in said]
     return out, out.notes
 
 
