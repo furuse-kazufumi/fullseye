@@ -30,6 +30,7 @@ _KEYS = ("n", "columns", "units", "spacing", "missing", "notes")
 _UNKNOWN = "unknown"
 _XLSX_ROWS = 1_048_575                                          # below the header, a limit of the format
 _DATES = ("s", "ms", "us", "ns")                               # the steps of time that numpy and pandas share
+_OLD_KINDS = {"b": "bool", "i": "int64", "u": "uint64", "f": "float64", "U": "str"}      # how the first files named the types; they had no gap in a text
 _WHOLE = re.compile(r"[+-]?[0-9]+\Z")
 _TIME = re.compile(r"-?\d{4,}-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d(?:\.\d{1,9})?)?)?\Z")
 _WORDS = {"true": True, "false": False, "1": True, "0": False, "1.0": True, "0.0": False}
@@ -211,6 +212,7 @@ def _together(cols, units, missing, spacing, notes) -> dict:
 
 def _type(name) -> Optional[np.dtype]:
     """The type that a file names, None when it is not one of a table."""
+    name = _OLD_KINDS.get(name, name) if isinstance(name, str) else None
     if name == "str":
         return np.dtype("U1")
     if not isinstance(name, str) or not re.fullmatch(r"bool|u?int(8|16|32|64)|float(16|32|64)|datetime64\[(s|ms|us|ns)\]", name):
@@ -317,6 +319,8 @@ def _restored(name, values, kind, record, notes, guess):
     """A column of a file: in the type it had when it was written, else as *guess* reads it."""
     want = _type(kind)
     if want is not None:
+        if want.kind == "U" and kind in _OLD_KINDS:
+            return np.array(["" if v is None else str(v) for v in values], dtype=str) if values else np.zeros(0, "U1")
         if want.kind == "U":
             return _texts(name, [v if v is None or isinstance(v, str) else str(v) for v in values], record, notes)
         a = _cast(values, want)
@@ -608,10 +612,13 @@ def table_open(path: str) -> dict:
         return _open_csv(op, path)
     if kind != ".xlsx":
         raise ValueError("%s: the file name must end in .xlsx or .csv, got %r" % (op, path))
-    book = _openpyxl(op).load_workbook(path, read_only=True, data_only=True)
+    book, plain = _workbook(op, path)
     try:
+        if plain:                                                                             # but table_save itself writes as Excel does, and says how many rows
+            plain = not any(r[:1] == ("rows",) for s in book.worksheets[1:] if s.title == "notes" for r in s.iter_rows(values_only=True))
+
         def rows_of(sheet, **more):
-            return (tuple(_unescaped(v) for v in r) for r in sheet.iter_rows(values_only=True, **more))
+            return (tuple(v if plain else _unescaped(v) for v in r) for r in sheet.iter_rows(values_only=True, **more))
         first = rows_of(book.worksheets[0])
         names = list(next(first, ()))
         while names and names[-1] is None:
@@ -652,9 +659,47 @@ def table_open(path: str) -> dict:
     return _finished(op, cols, {n: about[n][1] for n in names if n in about}, missing, spacing, notes)
 
 
+def _workbook(op, path):
+    """The workbook with its texts as they stand in the file, and whether they are plain there.
+
+    Excel writes a character that XML cannot hold as _xHHHH_, and the text "_x0041_" as "_x005F_x0041_" (ECMA-376, ST_Xstring); so do LibreOffice and
+    XlsxWriter. openpyxl writes every text as it is, and reads the texts that a workbook shares half decoded: "_x0041_" may be either one then."""
+    _openpyxl(op)
+    from openpyxl.cell.text import Text
+    from openpyxl.reader.excel import ExcelReader
+    from openpyxl.xml.constants import ARC_APP, SHARED_STRINGS, SHEET_MAIN_NS
+    from openpyxl.xml.functions import fromstring, iterparse
+
+    class Reader(ExcelReader):
+        plain = False
+
+        def read_strings(self):
+            if ARC_APP in self.valid_files:
+                said = {e.tag.rpartition("}")[2]: e.text or "" for e in fromstring(self.archive.read(ARC_APP))}
+                name = said.get("Application", "")
+                self.plain = "openpyxl" in name.lower() or name == "Microsoft Excel" and bool(re.fullmatch(r"[23]\.\d{1,2}", said.get("AppVersion", "")))
+            if self.plain:
+                return super().read_strings()
+            part = self.package.find(SHARED_STRINGS)
+            if part is not None:
+                with self.archive.open(part.PartName[1:]) as src:
+                    for _, node in iterparse(src):
+                        if node.tag == "{%s}si" % SHEET_MAIN_NS:
+                            self.shared_strings.append(Text.from_tree(node).content)
+                            node.clear()
+
+    reader = Reader(path, read_only=True, data_only=True)
+    try:
+        reader.read()
+    except BaseException:
+        reader.archive.close()
+        raise
+    return reader.wb, reader.plain
+
+
 def _unescaped(v):
-    """Excel writes a character that XML cannot hold as _xHHHH_, and openpyxl leaves it so."""
-    return re.sub("_x([0-9A-Fa-f]{4})_", lambda m: chr(int(m.group(1), 16)), v) if isinstance(v, str) and "_x" in v else v
+    """A text of a workbook with its _xHHHH_ as characters; half of a pair (D800 to DFFF) is none and stays."""
+    return re.sub("_x((?![dD][89a-fA-F])[0-9A-Fa-f]{4})_", lambda m: chr(int(m.group(1), 16)), v) if isinstance(v, str) and "_x" in v else v
 
 
 def _guess_cells(name, values, notes):

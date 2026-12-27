@@ -332,6 +332,21 @@ def _read_image(op, m, notes):
     return {"image": picture_from(a, colors={"m": "gray"}.get(enc[0], enc.rstrip("0123456789")), top=top, alpha="drop")}
 
 
+def _value_names(counts):
+    """``{field: names of its values}`` for the fields with several values: ``name_0``, ``name_1``, ... with more ``_`` when another field is called so.
+
+    It depends on the names and counts alone. The order in the message and the places in the point may change from one driver to the next, and a name must
+    not mean another field then."""
+    taken, out = {n for n, c in counts.items() if c == 1}, {}
+    for name in sorted(n for n, c in counts.items() if c > 1):
+        join = "_"
+        while not taken.isdisjoint("%s%s%d" % (name, join, i) for i in range(counts[name])):
+            join += "_"
+        out[name] = ["%s%s%d" % (name, join, i) for i in range(counts[name])]
+        taken.update(out[name])
+    return out
+
+
 def _read_cloud(op, m, notes):
     from cloudio import cloud_make
     h, w, step, row = (int(m[k]) for k in ("height", "width", "point_step", "row_step"))
@@ -340,7 +355,7 @@ def _read_cloud(op, m, notes):
         raise ValueError("%s: %d x %d points of %d bytes do not fit %d bytes of data" % (op, h, w, step, len(data)))
     raw = np.frombuffer(data, np.uint8).reshape(h, row)[:, :w * step].reshape(h * w, step)
     cols, seen = {}, set()
-    single = {str(f["name"]) for f in m["fields"] if int(f["count"]) <= 1}                # their names are taken, wherever they stand in the message
+    called = _value_names({str(f["name"]): min(max(int(f["count"]), 1), step + 1) for f in m["fields"]})      # more than step is refused below
     for f in m["fields"]:
         name, at, code, count = str(f["name"]), int(f["offset"]), int(f["datatype"]), int(f["count"])
         if code not in _FIELDS:
@@ -354,12 +369,9 @@ def _read_cloud(op, m, notes):
         if count == 1:
             cols[name] = v[:, 0]
             continue
-        join = "_"
-        while any("%s%s%d" % (name, join, i) in single or "%s%s%d" % (name, join, i) in cols for i in range(count)):
-            join += "_"
-        if join != "_":
-            notes.append("the values of the field %r are called %s%s0, ... here, as another field has the plain name" % (name, name, join))
-        cols.update({"%s%s%d" % (name, join, i): v[:, i] for i in range(count)})
+        if called[name][0] != name + "_0":
+            notes.append("the values of the field %r are called %s, ... here, as another field has the plain name" % (name, called[name][0]))
+        cols.update(zip(called[name], v.T))
     if not {"x", "y", "z"} <= set(cols):
         raise ValueError("%s: the cloud has no x, y, z, only %s" % (op, ", ".join(cols) or "nothing"))
     xyz = np.column_stack([cols.pop(n) for n in "xyz"]).astype(np.float64)

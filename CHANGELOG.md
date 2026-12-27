@@ -319,12 +319,15 @@ middle there is always one form of Fullseye. What a format cannot hold is refuse
   64 bits with gaps are not rounded, a missing yes/no is not 0, an empty text is not a missing one, a row without any value stays a row, and times
   (`datetime64`) and all digits of a number are kept in Excel as well. A gap in a column of whole numbers, yes/no or text is a masked value
   (`None` in `tolist()`). In a CSV file of another program, numbers with zeros in front are read as text, and a note says so.
+  Texts such as `AB_x0041_CD` come back from workbooks of Excel, LibreOffice and XlsxWriter, which write them as `AB_x005F_x0041_CD`, and from those of
+  openpyxl and pandas, which write them as they are.
 - `annotation_make`, `annotation_labels`, `annotations_write`, `annotations_read`: regions with classes as COCO, YOLO and CVAT files.
   COCO and CVAT keep every pixel, holes and overlaps included (compared with `pycocotools` and the mask code of the CVAT SDK).
   For YOLO, pictures whose names are one file on this disk (`part.png` and `PART.png` on Windows) are refused; one would overwrite the other.
 - `ros_message`, `ros_value`, `ros_text`, `ros_from_text`: Image, depth, PointCloud2, PoseStamped and JointTrajectory without ROS, as
   dicts and as the text of `rosbridge_server`. Units have to be said and become metres and radians (compared with the binary form of `rosbags`).
   A depth below 0 is read as "no value" and counted in `notes`; a time whose `nanosec` is a second or more is refused.
+  The attributes of a cloud have the same names whatever the order of the fields in the message.
 - `examples/bridges_to_other_tools.py`; the table of conventions is in `docs/INTEGRATION.md`.
 
 ### Results of an inspection for the factory's systems (the names are provisional)
@@ -341,6 +344,8 @@ middle there is always one form of Fullseye. What a format cannot hold is refuse
 - A stored result is deleted only when it was confirmed itself. One with a number that was already passed, for example copied from the folder of another
   PC, is set aside and said, not taken for sent.
 - A failed write (full disk, locked file) does not turn the numbers back after a restart, and no result is confirmed under two numbers.
+  The last confirmed number is kept twice (`sent.json`, `copy_of_sent.json`). When one is damaged, the other is used; when neither can be read, the sender
+  does not start and says what to do. So no two results get one number. A new folder begins at 1 as before.
 - `ResultSender` connects to the address that you gave and to nothing else: a proxy from the environment (`mqtt_proxy`, `all_proxy`, ...) or a default of
   PySocks is not used, and there is no argument for one.
 

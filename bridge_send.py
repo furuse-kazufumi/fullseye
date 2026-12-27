@@ -42,6 +42,7 @@ _log = logging.getLogger("fullseye.send")
 _PORTS = {"mqtt": 1883, "mqtts": 8883, "opc.tcp": 4840}
 _WAITS = (0.5, 1, 2, 5, 10, 30, 60)
 _NAME = re.compile(r"r_(\d{20})_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.json\Z")     # running number, id of the result
+_MARKS = ("sent.json", "copy_of_sent.json")                                      # the last number that was confirmed, twice
 _TRIES = 3                                                                    # so often the first in the row may fail before the next one is tried
 
 
@@ -225,8 +226,10 @@ class ResultSender:
     stays in the folder as ``bad_...``, is not counted as sent, is written to the log, and ``status()["set_aside"]`` counts it. It does not hold up the
     others. The same happens to a file whose number was already passed, for example one copied from another folder: sent now, an old result would come
     after a newer one. **A result is deleted only when the other side has confirmed this very result.** The folder also holds ``sent.json`` (the last
-    number that was confirmed) and ``address.json``: leave them there. When ``sent.json`` cannot be written (a full disk, a locked file), the file of the
-    last confirmed result stays as ``sent_...`` until it can: it keeps the number, so that a restart does not use it again.
+    number that was confirmed), its copy ``copy_of_sent.json`` and ``address.json``: leave them there. When ``sent.json`` cannot be written (a full disk, a
+    locked file), the file of the last confirmed result stays as ``sent_...`` until it can: it keeps the number, so that a restart does not use it again.
+    When one of the two copies is damaged, the other one is used. When neither can be read, the sender does not start (``ValueError``, which says what to
+    do): numbers that begin at 1 again would name two results.
 
     Examples
     --------
@@ -358,22 +361,7 @@ class ResultSender:
 
     def _recover(self):
         """Go on where the last sender with this folder stopped: the next number, and what is confirmed but still there."""
-        self._upto = 0
-        not_sent: list = []
-        confirmed: list = []
-        try:
-            with open(os.path.join(self.outbox, "sent.json"), encoding="utf-8") as f:
-                mark = json.load(f)
-            upto, lists = mark["sequence"], (mark["not_sent"], mark["confirmed"])
-            if type(upto) is not int or not 0 <= upto < 10 ** 18 or not all(isinstance(x, list) for x in lists):
-                raise ValueError("not a file of this sender")
-            self._upto, (not_sent, confirmed) = upto, lists
-        except FileNotFoundError:
-            pass
-        except OSError as exc:                                                    # held by another program: to start at 1 again would be wrong for good
-            raise ValueError("ResultSender: sent.json in %s cannot be read now (%s), and with it the last number; try again" % (self.outbox, exc)) from exc
-        except (ValueError, KeyError, TypeError) as exc:
-            _log.warning("%s cannot be read (%s): a result that was confirmed may be sent again, and the numbers may start again", self.outbox, exc)
+        self._upto, not_sent, confirmed = self._read_marks()
         names = os.listdir(self.outbox)
         self._kept = {n for n in names if n.startswith("sent_") and _NAME.match(n[5:])}
         self._upto = max([self._upto] + [int(_NAME.match(n[5:]).group(1)) for n in self._kept])
@@ -394,6 +382,44 @@ class ResultSender:
         except OSError as exc:
             _log.warning("%s: %s", self.outbox, exc)
 
+    def _read_marks(self):
+        """(last number, not sent, confirmed) from sent.json and its copy. Both are written before a confirmed result is deleted, so either one is enough.
+        When there is something, but nothing that can be read, the last number is not known: to start at 1 would give a number twice."""
+        good, bad, gone = [], [], []
+        for name in _MARKS:
+            try:
+                with open(os.path.join(self.outbox, name), encoding="utf-8") as f:
+                    mark = json.load(f)
+                upto, lists = mark["sequence"], (mark.get("not_sent", []), mark.get("confirmed", []))      # the number alone is enough
+                if type(upto) is not int or not 0 <= upto < 10 ** 18 or not all(isinstance(x, list) for x in lists):
+                    raise ValueError("not a file of this sender")
+                good.append((upto, len(mark), *lists))
+            except FileNotFoundError:
+                gone.append(name)
+            except OSError as exc:                                                # held by another program
+                raise ValueError("ResultSender: %s in %s cannot be read now (%s), and with it the last number; try again" % (name, self.outbox, exc)) from exc
+            except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as exc:
+                bad.append("%s (%s)" % (name, exc))
+        if not good and not bad:                                                  # nothing was confirmed yet
+            return 0, [], []
+        if not good:
+            known = [int(m.group(1)) for m in (_NAME.match(re.sub(r"^(sent_|(bad_)+)", "", n)) for n in os.listdir(self.outbox)) if m]
+            raise ValueError(
+                "ResultSender: the last number that was confirmed cannot be read any more in %s: %s. To start at 1 again would give the numbers of earlier "
+                "results to other ones. Do one of these: (1) take another, empty folder as outbox=; its numbers begin at 1, and what waits here stays here. "
+                "(2) Look up the highest delivery.sequence that the receiver has, and write it into sent.json in this folder, in place of N: "
+                '{"sequence": N}. Results with a higher number that wait here are then sent.%s'
+                % (self.outbox, "; ".join(bad), " The highest number in this folder is %d." % max(known) if known else ""))
+        upto, _, *lists = max(good, key=lambda m: m[:2])                          # the same number: the one with the lists, else sent.json, which is written first
+        if bad:
+            _log.warning("%s: %s cannot be read; the other copy is used, the last number is %d", self.outbox, "; ".join(bad), upto)
+        if bad or gone:
+            try:
+                self._store_marks(upto, *lists)
+            except OSError as exc:
+                _log.warning("%s: %s", self.outbox, exc)
+        return (upto, *lists)
+
     def _passed(self, name):
         return ("number %d was already passed (%d), and nothing says that this result was confirmed; perhaps it was copied from another folder"
                 % (int(_NAME.match(name).group(1)), self._upto))
@@ -402,7 +428,11 @@ class ResultSender:
         return sorted(f for f in os.listdir(self.outbox) if f.startswith("r_") and f.endswith(".json") and f not in self._done and f not in self._not_sent)
 
     def _mark(self):
-        self._store("sent.json", json.dumps({"sequence": self._upto, "confirmed": sorted(self._done), "not_sent": sorted(self._not_sent)}))
+        self._store_marks(self._upto, sorted(self._not_sent), sorted(self._done))
+
+    def _store_marks(self, upto, not_sent, confirmed):
+        for name in _MARKS:                                                       # one after the other: a stop in between leaves one that is whole
+            self._store(name, json.dumps({"sequence": upto, "confirmed": confirmed, "not_sent": not_sent}))
 
     def _tidy(self):
         """Remove what is confirmed, but only once its number is written down: a restart would use the number again for another result. When that cannot be
