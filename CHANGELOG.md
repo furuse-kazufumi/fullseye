@@ -10,11 +10,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ### The search for operators answers everyday words
 
 - `search_ops`, `op_find`, `fullseye_find_ops` and the search of Studio read everyday words in seven languages:
-  `fullseye/data/PLAIN_WORDS.json` adds the technical words to a question (ぼけた → deblur). On 111 everyday questions the right
-  operator is first for 62 % (32 % in 1.3.5, 19 % in 1.3.4) and among the first five for 90 % (58 %, 45 %). These questions were in view
-  while the table was written, so expect less on others.
+  `fullseye/data/PLAIN_WORDS.json` adds the technical words to a question (ぼけた → deblur). On the 111 everyday questions that were in
+  view while the tables were written, `search_ops` puts the right operator first for 62 % (32 % in 1.3.5) and among the first five for
+  90 % (58 %). On 359 other questions, kept closed and scored once, it did not improve: first for 52 % (53 % in 1.3.5, 60 % in 1.3.4),
+  among the first five for 72 % (71 %, 72 %).
 - `op_find` no longer comes back empty when no name matches: it adds the answers of `search_ops`, marked `match = "meaning"`, and
-  every row has `next_call`, one line of Python. Such a question takes longer than before.
+  every row has `next_call`, one line of Python. On the closed questions the right operator is among the first five for 46 % (20 % in
+  1.3.5), and none comes back empty (44 % did). Such a question takes about twice as long (0.13 s against 0.07 s).
 - `fullseye_find_ops` returns five operators at `limit=5` when there is no recipe (it returned three).
 - The new operators of 1.3.5 and 1.3.6 (clouds, splats, groups, tables and choice of regions, cameras, planes, solids, shapes) are in the
   table of tasks, in English, Japanese, Chinese, Korean and German. A choice of regions by area or circularity now answers
