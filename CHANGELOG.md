@@ -321,6 +321,8 @@ the same direction one full turn apart is offered when that one rests.
 - **Clipped parts are said.** A well read light does not bring back a colour that was cut off: the result counts and places the
   pixels clipped in the picture and those that go above 1 (`clipped`), `white_balance` warns above 0.1 % of the pixels, and
   `return_info=True` gives their mask.
+  Below full scale a pile at the largest value counts as clipped when other pixels come up close to it or another channel stops at the
+  same value; else it may be one even surface, is not counted, and `not_checked` names the value and the number of pixels.
 - The card itself is checked for a second light in a pattern as fine as the shadows of slats, for a channel that stops at one
   value below full scale, and for being too dark to read; a black card among several no longer hides that the others disagree,
   in any order of the labels. On 600 drawn pictures each: a low cap passed without a word 0 times, fine shadows 9 times (each time

@@ -362,7 +362,7 @@ def _flat_top(x, lin, look, saturation, step, encoding, levels):
         o = [i for i in range(3) if i != c]
         q = li[at[:, c]]
         if levels is None:
-            if min(len(np.unique(q[:, i])) for i in o) >= 4:
+            if min(len(np.unique(q[:, i])) for i in o) >= 4 and _cut_off(x, c, top):
                 out.append("RGB"[c])
             continue
         n, level = len(px), float(q[0, c])
@@ -381,11 +381,23 @@ def _flat_top(x, lin, look, saturation, step, encoding, levels):
     return out
 
 
+def _cut_off(x, c, top):
+    """Whether what piles up at the largest value *top* of channel *c* looks cut off, and is not one surface with that
+    value: other pixels come up to within 5 % of it (1 % of the pile or more, as the noise and the shading of a clipped
+    surface leave them), or another channel stops at the same value."""
+    v = x[..., c]
+    pile = np.count_nonzero(v >= top[c])
+    twin = any(top[i] == top[c] and 5 * np.count_nonzero(x[..., i] >= top[i]) >= pile for i in range(3) if i != c)
+    return bool(twin or np.count_nonzero(v >= 0.95 * top[c]) - pile >= max(3, 0.01 * pile))
+
+
 def _clip_levels(x, saturation, step):
     """The value at which each channel of the image counts as clipped: *saturation*, or below it the channel's largest
     value when many pixels (0.1 %, 9 or more) of different colours pile up there, 4 times what a code holds on average on
-    the 4 codes below it: no surface does that."""
-    out = np.full(3, float(saturation))
+    the 4 codes below it, and they look cut off (``_cut_off``) -> (the three values, {channel: (value, pixels)} of those
+    that pile up and do not: a surface of one even colour does that as well)."""
+    out, open_ = np.full(3, float(saturation)), {}
+    tops = x.max(axis=(0, 1))
     for c in range(3):
         top = x[..., c].max()
         if 0 < top < saturation:
@@ -393,8 +405,11 @@ def _clip_levels(x, saturation, step):
             below = 0 if step == 0 else np.count_nonzero(x[..., c] >= top - 4.5 * step) - len(q)
             if len(q) >= max(9, 1e-3 * x.shape[0] * x.shape[1], below):
                 if min(len(np.unique(q[:, i])) for i in range(3) if i != c) >= 4:
-                    out[c] = top
-    return out
+                    if _cut_off(x, c, tops):
+                        out[c] = top
+                    else:
+                        open_[c] = (float(top), len(q))
+    return out, open_
 
 
 def _clip_info(x, lin, light, k, levels):
@@ -481,8 +496,9 @@ def illuminant_estimate(rgb, method=None, *, reference=None, encoding="srgb", p=
     raw = np.asarray(rgb)
     step = _code_step(raw, x, full_scale)
     grey = method == "reference"                         # each card by itself: two cards may be under two lights
-    levels = _clip_levels(x, float(saturation), step)
-    seen = [_flat_top(x, lin, look & (ref_lab == v), float(saturation), step, encoding, levels) for v in labels] if grey \
+    levels, piles = _clip_levels(x, float(saturation), step)
+    low = np.array([piles[c][0] if c in piles else levels[c] for c in range(3)])      # on a grey card a pile needs no more proof
+    seen = [_flat_top(x, lin, look & (ref_lab == v), float(saturation), step, encoding, low) for v in labels] if grey \
         else [_flat_top(x, lin, look, float(saturation), step, encoding, None)]
     flat = [c for c in "RGB" if any(c in f for f in seen)]
     if flat:
@@ -608,6 +624,11 @@ def illuminant_estimate(rgb, method=None, *, reference=None, encoding="srgb", p=
         not_checked.append("the full scale: " + unsure)
     for c in flat:
         levels["RGB".index(c)] = x[..., "RGB".index(c)].max()
+    for c, (v, n) in piles.items():
+        if "RGB"[c] not in flat:
+            not_checked.append("whether channel %s is clipped at %.3f, below saturation=%g: %d pixels have exactly this value "
+                               "and none is a little darker, which one even surface shows as well. They are not counted as "
+                               "clipped; if the camera stops there, give saturation=%.3f" % ("RGB"[c], v, saturation, n, v))
     clip = _clip_info(x, lin, e, 1.0, levels)[0]
     if clip["input"]["count"] or clip["output"]["count"]:
         not_checked.append("the parts' own colours: %d pixels of the image are clipped (%d in the picture, %d go above 1 "

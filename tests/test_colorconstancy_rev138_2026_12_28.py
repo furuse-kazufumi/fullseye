@@ -245,3 +245,41 @@ def test_full_scale_refusals(bad):
     lin, card = _scene(8, WARM)
     with pytest.raises(ValueError, match="full_scale"):
         C.illuminant_estimate(np.rint(255 * _enc(lin)).astype(np.uint8), reference=card, full_scale=bad)
+
+
+# ---- one even surface is not a clipped one
+
+@pytest.mark.parametrize("red, seed", [(0.61, 1), (0.73, 2), (0.56, 3)])
+def test_a_surface_of_one_even_red_is_not_taken_for_clipped(red, seed):
+    rng = np.random.default_rng(seed)
+    refl, card = rng.uniform(0.11, 0.27, (38, 62, 3)), np.zeros((38, 62), int)
+    card[1:11, 2:19], card[2:12, 29:51] = 1, 2
+    refl[card > 0] = rng.uniform(0.13, 0.22, (np.count_nonzero(card), 1))
+    refl[16:, 9:51, 0] = red
+    light = np.array([1.14, 1.0, 0.94])
+    r = C.illuminant_estimate(refl * light, reference=card, encoding="linear")
+    (out, info), said = _balance(refl * light, r, return_info=True)
+    assert r["for_pass_fail"] and r["clipped"]["count"] == 0 and not info["clipped_mask"].any() and said == ""
+    assert np.allclose(out, refl, rtol=0, atol=1e-12)
+    assert any("one even surface" in q and "924 pixels" in q for q in r["not_checked"])      # what cannot be told is said
+
+
+def test_the_same_surface_clipped_with_its_noise_is_still_counted():
+    rng = np.random.default_rng(4)
+    refl, card = rng.uniform(0.11, 0.27, (38, 62, 3)), np.zeros((38, 62), bool)
+    card[1:11, 2:19] = True
+    refl[card] = 0.18
+    refl[16:, 9:51, 0] = 0.7 + rng.normal(0, 0.01, (22, 42))
+    img = np.minimum(refl, 0.695)
+    r = C.illuminant_estimate(img, reference=card, encoding="linear")
+    assert r["clip_levels"][0] == 0.695 and r["clipped"]["input"]["by_channel"][0] == (img[..., 0] == 0.695).sum() > 400
+
+
+def test_all_channels_that_stop_at_one_value_are_counted():
+    refl, card = _parts()
+    refl[:, 24:] = (0.7, 0.7, 0.7)
+    low = np.random.default_rng(6).uniform(0.2, 0.5, (36, 24))
+    for c in range(3):                                   # in each third another channel is below the cap
+        refl[c::3, 24:, c] = low[c::3]
+    r = C.illuminant_estimate(refl, reference=card, encoding="linear")
+    assert (r["clip_levels"] == 0.7).all()
