@@ -150,3 +150,16 @@ def test_a_large_photo_gives_the_same_answer():
     small, big = c.run(picture, accept=RULE), c.run(large, accept=RULE)
     assert big["count"] == small["count"] == 24
     assert sum(big["table"]["area"]) == pytest.approx(k * k * sum(small["table"]["area"]), rel=0.03)
+
+
+def test_the_shadows_beside_bright_parts_are_not_the_parts():
+    y, x = np.mgrid[:240, :330].astype(float)
+    photo = 0.38 + 0.05 * (x / 330) - 0.05 * (y / 240)
+    for i in range(3):
+        for j in range(4):
+            away = np.hypot(y - 55 - 65 * i, x - 55 - 72 * j)
+            shade = np.hypot(y - 62 - 65 * i, x - 60 - 72 * j)
+            photo = np.where(shade < 24, 0.14, photo)
+            photo = np.where(away < 22, 0.85, photo)
+    r = c.run(np.clip(photo + np.random.default_rng(4).normal(0, 0.01, photo.shape), 0, 1))
+    assert r["values"]["objects"] == "bright" and r["count"] == 12

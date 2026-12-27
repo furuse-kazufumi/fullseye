@@ -196,20 +196,22 @@ def decide(have: dict, fixed: dict) -> tuple[dict, list[dict], dict]:
     def flattened(x):
         return fs.apply(fs.ledger.background_flatten(x, degree=2), "scale_image_max")
 
-    def flat(x):
-        return flattened(x) if v["flatten"] else x
-    as_is, after = _separation(g), max(_separation(flattened(g)), _separation(flattened(1 - g)))
+    # The flattening cuts off the side that it makes negative. With shadows beside bright objects, the picture of the shadows then looks
+    # cleaner than that of the objects. So where the photo itself is clear, its own bright and dark decide the side.
+    as_is, sides = _separation(g), {"bright": g, "dark": 1 - g}
+    if as_is > 0.75:
+        sides.pop("dark" if first[edge].mean() < 0.5 else "bright")
+    after = max(_separation(flattened(x)) for x in sides.values())
     settle("flatten", uneven > 0.15 and after > as_is + 0.02,
            "背景の明るさは場所で、物と背景の差の %.0f %% 動く。物と背景の分かれ方は、そのまま %.2f、均すと %.2f(よくなる時だけ均す)" % (100 * uneven, as_is, after),
            "the background drifts by %.0f %% of the step to the objects; the two are apart by %.2f as it is, %.2f flattened (done only if better)" % (100 * uneven, as_is, after))
-    v["side"] = "bright"
-    s = flat(g)
-    up = fs.apply(s, "otsu") > 0
+    v["side"], s = "bright", g
+    up = first
     if v["flatten"]:
-        s2 = flat(1 - g)
-        up2 = fs.apply(s2, "otsu") > 0
-        if up2.mean() < up.mean():
-            v["side"], s, up = "dark", s2, up2
+        tried = {side: flattened(x) for side, x in sides.items()}
+        ups = {side: fs.apply(x, "otsu") > 0 for side, x in tried.items()}
+        v["side"] = min(ups, key=lambda side: ups[side].mean())
+        s, up = tried[v["side"]], ups[v["side"]]
     level, low, high, moved = _best_level(s, up, (up[edge].mean() < 0.5) if "objects" not in fixed else fixed["objects"] == v["side"])
     settle("level", round(float(level), 4), "輪郭が一番はっきりする明るさ(均した後の 0〜1)" + ("。物の中の濃淡でなく外形に合わせて背景寄りに取った" if moved else ""),
            "the level where the outline lies on the steepest edges (0 to 1, after the flattening)" + (

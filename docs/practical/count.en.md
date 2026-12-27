@@ -75,14 +75,14 @@ Measured on photos with known answers (2026-12-27). "Silent" is the number of ph
 | Photos | Number | Objects found correctly | Photos with the right count | Silent |
 |---|---|---|---|---|
 | electrical parts, black cloth, nearly from above (T-LESS) | 108 | 86.5 % | 49 | 0 |
-| electrical parts, black cloth, oblique (T-LESS) | 36 | 31 % | 1 | 0 |
-| electrical parts, wooden board and others (T-LESS) | 33 | 37 % | 1 | 0 |
+| electrical parts, black cloth, oblique (T-LESS) | 36 | 30 % | 2 | 0 |
+| electrical parts, wooden board and others (T-LESS) | 33 | 44 % | 3 | 0 |
 | cell nuclei, dense (BBBC039) | 40 | 81 % | 0 | 0 |
 | one tablet on a printed surface (pills) | 45 | 23 % | 16 | 0 |
 
 On black cloth the misses are mostly parts that overlap: two parts lying on each other are counted as one. A part with a waist may also be cut into several.
 
-All 49 photos with the right count had a warning, too. With parts of mixed sizes and shapes a warning does not tell right from wrong, so always look at `answer.png`. With objects of one kind (the sample, coins) there is no warning when the answer is right.
+All T-LESS photos with the right count had a warning, too. With parts of mixed sizes and shapes a warning does not tell right from wrong, so always look at `answer.png`. With objects of one kind (the sample, coins) there is no warning when the answer is right.
 
 Do not use it on oblique views, patterned backgrounds or objects lying on prints.
 
