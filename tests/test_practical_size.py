@@ -118,6 +118,7 @@ def lit(seed, hole=0.0, lamp=30.0, blur=1.0, gain=1.0, zoom=1.0, tilt=0.0, at=No
     """A plate with two holes (80 and 50 px) whose chamfer shines on the side of the lamp, laid down a little differently each time.
 
     ``hole`` = how much larger both holes are, in px. The true size is the inner edge of the chamfer."""
+    from scipy import ndimage
     rng = np.random.default_rng(seed)
     dx, dy = rng.uniform(-6, 6, 2) if at is None else at
     n, im, L = 4, np.zeros((360, 520)), np.radians(lamp)
@@ -270,7 +271,7 @@ def test_an_estimate_shows_no_uncertainty(tmp_path, capsys):
 def test_the_differences_from_the_master_are_numbers_with_a_limit(master):
     r = size.run(lit(20, hole=0.3), wanted(), master=master)
     checks = size.plain(r)["items"][0]["checks"]
-    assert set(checks) == {"light", "focus", "tilt", "place", "turn", "edge"} and all(0 <= q["value"] < q["limit"] for q in checks.values())
+    assert set(checks) == {"light", "focus", "tilt", "place", "turn", "edge", "form"} and all(0 <= q["value"] < q["limit"] for q in checks.values())
     row = size.check_rows(r, "ja")[0]
     assert "明るさの違い [段差の %]" in row and "限り: 傾きの違い" in row
 
@@ -387,3 +388,62 @@ def test_items_as_windows_writes_them(tmp_path):
         size.read_items(tmp_path / "bad.json")
     with pytest.raises(ValueError, match="no such file"):
         size.read_items(tmp_path / "none.json")
+
+
+# ---- the second review ----
+
+def chamfered(seed, band=0.3, chamfer=2.0, half=None, slot=40.0):
+    """A dark plate before a light ground with a hole (r = 40) and a slot; the chamfer has its own brightness, on one half its own again."""
+    rng = np.random.default_rng(seed)
+    dx, dy = rng.uniform(-3, 3, 2) if seed else (0.0, 0.0)
+    y, x = np.mgrid[:360, :520].astype(float)
+    u, v = x - 260 - dx, y - 180 - dy
+    look = np.where(u < -110, half, band) if half is not None else np.full(u.shape, band)
+
+    def cover(d):
+        return np.clip(0.5 - d, 0, 1)
+    out = np.maximum(np.abs(u) - 220, np.abs(v) - 140)
+    d = np.maximum.reduce([out, 40 - np.hypot(u + 110, v), np.minimum(slot / 2 - np.abs(u - 100), 60 - np.abs(v))])
+    a, b = cover(d), cover(d + chamfer)
+    im = 0.82 * (1 - a) + 0.2 * b + look * (a - b)
+    return np.clip(ndimage.gaussian_filter(im, 0.9) + rng.normal(0, 0.008, im.shape), 0, 1)
+
+
+SLOT = [{"name": "hole", "circle": [150, 180, 40], "master": 8.0, "u_master": 0.001, "nominal": 8.0, "tol": 0.2},
+        {"name": "slot", "across": [340, 180, 380, 180], "master": 4.0, "u_master": 0.001, "nominal": 4.0, "tol": 0.2}]
+
+
+def test_a_chamfer_that_looks_different_is_in_u_or_not_judged():
+    master = [chamfered(i) for i in range(5)]
+    same = size.run(chamfered(20), SLOT, master=master)["items"]
+    assert all(c["verdict"] == "OK" and c["U"] < 0.05 and c["checks"]["form"][0] < c["checks"]["form"][1] for c in same.values())
+    stopped, reasons = 0, ""
+    for k, look in enumerate(({"band": 0.34}, {"band": 0.45}, {"band": 0.7}, {"band": 0.05}, {"half": 0.6}, {"band": 0.5, "chamfer": 1.4})):
+        for name, c in size.run(chamfered(30 + k, **look), SLOT, master=master)["items"].items():
+            if c["verdict"] == "unknown":
+                stopped += 1
+                reasons += c["reason"]
+            else:
+                assert abs(c["value"] - {"hole": 8.0, "slot": 4.0}[name]) < c["U"] + 0.01, (look, name)
+    assert stopped >= 8 and "look like that of the master" in reasons
+
+
+def test_a_clean_slot_and_a_line_over_a_corner_are_no_dirt():
+    items = [SLOT[1],
+             {"name": "edge", "across": [40, 60, 480, 60], "master": 44.0, "u_master": 0.001, "nominal": 44.0, "tol": 1.0}]
+    master = [chamfered(i) for i in range(5)]                             # the line of "edge" runs 15 px over the corner at y = 40
+    for seed in range(40, 46):
+        r = size.run(chamfered(seed), items, master=master)["items"]
+        assert not [c["reason"] for c in r.values() if "piece of the edge" in c["reason"]]
+
+
+def test_the_form_of_an_edge_with_a_wider_chamfer_is_allowed_by_its_tolerance():
+    t = np.arange(-70, 71) * 0.1
+
+    def edge(width, height=0.2):
+        from scipy.special import erf
+        return height * (1 + erf(t / 1.5)) / 2 + (1 - height) * (1 + erf((t - width) / 1.5)) / 2
+    assert size._unlike(edge(2.0), edge(2.0)) < 1e-9 and size._unlike(edge(3.5), edge(2.0)) > size.FORM
+    plain, allowed = size._unlike(edge(3.5), edge(2.0)), size._unlike(edge(3.5), edge(2.0), 1.6)
+    assert allowed < 0.5 * plain                                       # the width is allowed for
+    assert size._unlike(edge(2.0, 0.6), edge(2.0), 0.3) > 0.5 * size._unlike(edge(2.0, 0.6), edge(2.0))      # another brightness is not

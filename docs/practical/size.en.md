@@ -11,6 +11,8 @@ pip install fullseye
 fullseye size --lang en
 ```
 
+> **Decide first.** Sizes longer than 25 mm with a tolerance of ±0.1 mm or less **need 4 round marks on the fixture** (section 4). Without them a slight move of the camera cannot be told from another size, and most answers are "unknown".
+
 ## 1. Take the photos
 
 - **Fix** the camera, the lamp and the table. Do not move them in between.
@@ -55,7 +57,7 @@ A part thicker than the master has its edges nearer to the camera and looks larg
 
 Without them every verdict carries "(differences in chamfer and thickness were not looked at)"; with one of the two, the other is named. Use such an OK only when the part has been checked in another way.
 
-## 4. Put marks on the fixture (recommended)
+## 4. Put marks on the fixture (required above 25 mm with ±0.1 mm or less)
 
 When the camera moves a little, a photo alone cannot tell a nearer camera from a larger part, and more answers are unknown. Put at least 4 round marks on the fixture, around the part, and give their places. They must lie at the height of the edges that are measured (see below for the error when they do not).
 
@@ -114,6 +116,14 @@ U covers 95 %. The table names its largest part:
 | `edge form` | from `--edge-tol` | a narrower tolerance of the chamfer |
 | `lens` | distortion of the lens and another place | the same place as the master, `--lens` |
 | `height` | from `--height-tol`, added to U in full | a camera farther away, a telecentric lens |
+
+**When it says "the edge does not look like that of the master".** The brightness across the edge is compared with the master. When only the chamfer is brighter, one side shines, or the finish differs, the edge seems to lie elsewhere even though the photo as a whole is as bright as before. A small difference is added to U; above the limit nothing is judged. Then:
+
+1. Put the lamp back to where it was for the master, and take master and part again one after the other.
+2. Focus as for the master.
+3. When finish or chamfer of the part differ, use a master with the finish of the part. When only the width of the chamfer differs, give its tolerance with `--edge-tol`.
+
+On parts whose chamfer shines, a small difference of its width (about 0.04 mm) is not found. Give it with `--edge-tol`.
 
 How far brightness, focus, tilt (roundness), place, turn and the bumps of the edge are from the master is given in numbers beside their limits (a table in the report, `checks` in `result.json`). Above a limit nothing is judged, nor with a single photo of the master.
 

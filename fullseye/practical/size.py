@@ -41,6 +41,9 @@ EDGE = 0.05        # px, half width: what is left of the bias of one edge on a s
 STILL = 5e-5       # share of the size: what a fixed camera may move without a trace in the photo (15 um nearer at 300 mm)
 LENS = 3.0         # %: distortion at the corner of the photo that is allowed for when ``lens`` is not given
 SHIFT, TURN = 0.05, 15.0                   # share of the longer side, degrees: a part that lies farther from the place of the master is not judged
+FORM = 0.03        # share of the step: when the brightness across an edge differs more from that of the master, the edge is not judged
+SLIP = 60.0        # px: an edge whose form differs by a share d of the step may lie up to 60 d elsewhere (345 drawn edges with other chamfers)
+NEAR = 9.0         # px: once an edge is found, only this far beside it is searched, so that the next edge is not taken for dirt
 RIM = 0.5          # px: a stretch of an edge that lies farther off its circle or line than that of the master is dirt or a chip
 CORR = 3.0         # px: neighbouring edge points share the noise of the blur, so only one point in this length counts
 OVAL = 0.006       # long over short axis - 1 of a circle: more is a tilt (about 6 degrees) or a hole that is not round
@@ -85,6 +88,86 @@ def _ways(image, points, normals, r=None):
         rise.append(float(np.median(t[k][np.abs(g[:, k]).argmax(1)])))
     low, mid, high = cross(0.35), cross(0.5), cross(0.65)
     return np.array([rise[1] - rise[0], rise[2] - rise[0], mid, (low + high) / 2 - mid])
+
+
+def _ring(fit):
+    """Places every px along a fitted circle, the normals there, and where they are (0 to 1)."""
+    n = max(24, int(2 * np.pi * fit["r"]))
+    a = (np.arange(n) + 0.5) / n
+    v = np.stack([np.sin(2 * np.pi * a - np.pi), np.cos(2 * np.pi * a - np.pi)], 1)
+    return (fit["cy"], fit["cx"]) + fit["r"] * v, v, a
+
+
+def _goes_on(image, mid, direction, normal, at, inside):
+    """Whether the same edge is there at each place ``at`` (px along the line): the step of the places ``inside``, within 2 px of the line."""
+    from scipy import ndimage
+    t = np.arange(-6.0, 6.5, 0.5)
+    q = mid + at[:, None, None] * direction + t[:, None] * normal
+    a = ndimage.gaussian_filter(ndimage.map_coordinates(image, [q[..., 0], q[..., 1]], order=1, mode="constant", cval=np.nan), (2.0, 1.0), mode="nearest")
+    step = np.nan_to_num(np.abs(np.gradient(a, axis=1)))
+    usual = np.nanmedian(a[inside, -1] - a[inside, 0])
+    return (np.abs((a[:, -1] - a[:, 0]) / usual - 1) < 0.25) & (np.abs(t[step.argmax(1)]) <= 2.0)
+
+
+def _row(image, p, mid, direction, normal):
+    """The same along a fitted line: as far as its points go, and farther on both sides (to three times the length) while the same edge goes on."""
+    s = (p - mid) @ direction
+    core, more = (s.min(), s.max()), max(np.ptp(s), 30.0)
+    at = np.arange(core[0] - more, core[1] + more + 1.0)
+    inside = (at >= core[0]) & (at <= core[1])
+    same = _goes_on(image, mid, direction, normal, at, inside)
+    first, last = int(np.nonzero(inside)[0][0]), int(np.nonzero(inside)[0][-1])
+    while first > 0 and same[first - 1]:
+        first -= 1
+    while last < len(at) - 1 and same[last + 1]:
+        last += 1
+    first, last = first + (3 if first and first < np.nonzero(inside)[0][0] - 3 else 0), last - (3 if last > np.nonzero(inside)[0][-1] + 3 else 0)      # not into a corner
+    at = at[first:last + 1]
+    return mid + at[:, None] * direction, np.repeat(normal[None], len(at), 0), (np.arange(len(at)) + 0.5) / len(at)
+
+
+def _shape(image, points, normals, where, groups, r=None):
+    """The form of the edge, first the whole of it, then in ``groups`` pieces (``where`` from 0 to 1): the brightness across it, every 0.1 px
+    from the measured edge, from 0 on one side to 1 on the other."""
+    from scipy import ndimage
+    half = 7.0 if r is None else float(np.clip(0.6 * r, 3.0, 7.0))
+    t = np.arange(-70, 71) * 0.1
+    at = points[:, :, None] + normals[:, :, None] * np.clip(t, -half, half)
+    lines, n = ndimage.map_coordinates(image, [at[:, 0], at[:, 1]], order=1, mode="nearest"), int(round((8.0 - half) * 10)) + 5
+    k, out = np.clip((np.asarray(where) * groups).astype(int), 0, groups - 1), np.full((groups + 1, len(t)), np.nan)
+    for g in range(groups + 1):
+        v = np.sort(lines if g == 0 else lines[k == g - 1], 0)
+        if len(v) >= 5:
+            q = v[len(v) // 5:len(v) - len(v) // 5].mean(0)           # without the highest and lowest fifth: dirt, a glint
+            a, b = q[:n].mean(), q[-n:].mean()
+            if abs(b - a) > 1e-6:
+                out[g] = ndimage.gaussian_filter1d((q - a) / (b - a), 5.0)
+    return out
+
+
+def _unlike(p, q, more=0.0) -> float:
+    """How far the form ``p`` of an edge is from ``q`` (share of the step) once they lie on each other: 0 = the same edge. Blur is made alike
+    only as far as the focus wanders from photo to photo (0.45 px), for a chamfer that vanishes looks just like a better focus.
+    ``more`` (px): a chamfer that much wider or narrower is still the same: ``q`` is pulled apart, or pushed together, at any one place."""
+    from scipy import ndimage
+    if not (np.isfinite(p).all() and np.isfinite(q).all()):
+        return np.nan
+    t = np.arange(len(p), dtype=float)
+    forms = [q]
+    if more > 0:
+        for cut in range(30, 111, 8):
+            for wide in np.linspace(-10 * more, 10 * more, 7):
+                forms.append(np.interp(np.where(t < cut, t, np.maximum(t - wide, cut)), t, q))
+    best, at = np.inf, np.arange(len(t))
+    moved = np.array([p[np.clip(at + d, 0, len(t) - 1)] for d in range(-25, 26)])
+    for f in forms:
+        near = moved[((moved - f) ** 2).sum(1).argmin()] - f
+        slope, bend = ndimage.gaussian_filter1d(f, 2.0, order=1), ndimage.gaussian_filter1d(f, 2.0, order=2)      # a little shift, a little blur
+        c = np.linalg.lstsq(np.c_[slope, bend], near, rcond=None)[0]
+        blur = float(np.clip(c[1], -10.0, 10.0))                       # half of (4.5 x 0.1 px) squared
+        shift = c[0] if blur == c[1] else slope @ (near - blur * bend) / (slope @ slope)
+        best = min(best, float(np.abs(near - shift * slope - blur * bend).max()))
+    return best
 
 
 def _edges(image, kind, shape, reach):
@@ -166,20 +249,21 @@ def _circle(image, x, y, r, outer=False):
         if np.hypot(*(now - given)[:2]) > given[2] or not 0.5 < r / given[2] < 2:
             raise ValueError("no circle of this size was found near the given place")
         if moved < 0.3:
-            return _circle_once(image, x, y, r)
+            return _circle_once(image, x, y, r, reach=float(np.clip(0.35 * r, 4.0, NEAR)))
     raise ValueError("the edge near the given circle is no circle")
 
 
-def _pieces(where, off, n=24):
-    """Median distance from the fitted edge in each of ``n`` pieces; ``where`` runs from 0 to 1 along the edge."""
+def _pieces(where, off, length):
+    """Median distance from the fitted edge in each piece (up to 24, two points or more in each); ``where`` runs from 0 to 1 along the edge."""
+    n = int(np.clip(np.clip(length / 2, 16, 400) // 2, 4, 24))
     k = np.clip((np.asarray(where) * n).astype(int), 0, n - 1)
     return np.array([np.median(off[k == i]) if np.any(k == i) else np.nan for i in range(n)])
 
 
-def _circle_once(image, x, y, r, strict=True, p=None):
+def _circle_once(image, x, y, r, strict=True, p=None, reach=None):
     """Centre and radius from the edge points; the points far from the circle (dirt, a glint) are left out."""
     if p is None:
-        got, _ = _edges(image, "circle", (y, x, r), max(4.0, 0.35 * r))
+        got, _ = _edges(image, "circle", (y, x, r), reach or max(4.0, 0.35 * r))
         p = np.asarray(got["edge_points"], float).reshape(-1, 2)
         if got["params"] is None or len(p) < 8:
             raise ValueError("no closed edge was found near the given circle")
@@ -192,7 +276,7 @@ def _circle_once(image, x, y, r, strict=True, p=None):
             break
         p = p[keep]
     q = every - (fit["cy"], fit["cx"])
-    pieces = _pieces((np.arctan2(q[:, 0], q[:, 1]) + np.pi) / (2 * np.pi), np.hypot(*q.T) - fit["r"])
+    pieces = _pieces((np.arctan2(q[:, 0], q[:, 1]) + np.pi) / (2 * np.pi), np.hypot(*q.T) - fit["r"], 2 * np.pi * r)
     a = np.arctan2(p[:, 0] - fit["cy"], p[:, 1] - fit["cx"])
     seen = len(np.unique(np.floor((a + np.pi) / (2 * np.pi) * 24).astype(int) % 24)) / 24
     if strict and seen < 0.75:
@@ -202,7 +286,7 @@ def _circle_once(image, x, y, r, strict=True, p=None):
     bend = min(((width / 2.563) ** 2 + 1.0) / (2 * fit["r"]), 0.2 * fit["r"])       # sigma^2 / 2r, sigma = blur of the photo and of the op
     return {"points": p + bend * normals, "centre": (float(fit["cy"]), float(fit["cx"])), "r": float(fit["r"] + bend), "rms": float(np.std(d)), "pieces": pieces,
             "normals": normals, "width": width, "levels": levels, "n": max(3.0, 2 * np.pi * fit["r"] * seen / CORR), "bend": float(bend),
-            "ways": _ways(image, p, normals, fit["r"]) if strict else None}
+            "form": _shape(image, *_ring(fit), 4, fit["r"]) if strict else None, "ways": _ways(image, p, normals, fit["r"]) if strict else None}
 
 
 def _line(image, at, along, length, reach):
@@ -212,6 +296,19 @@ def _line(image, at, along, length, reach):
     p = np.asarray(got["edge_points"], float).reshape(-1, 2)
     if got["params"] is None or len(p) < 6:
         raise ValueError("no straight edge was found near one end")
+    if reach > NEAR:                                                   # once more, only near what was found
+        mid, direction = np.median(p, 0), np.linalg.svd(p - np.median(p, 0))[2][0]
+        direction = direction * (1.0 if direction @ along > 0 else -1.0)
+        if direction @ along > 0.9:
+            return _line(image, at + ((mid - at) @ (n := np.array([-direction[1], direction[0]]))) * n, direction, length, NEAR)
+    else:                                                              # the ends where the edge has stopped (a corner of the part) are left out
+        normal, where = np.array([-along[1], along[0]]), np.arange(-length / 2, length / 2 + 0.5)
+        good = np.nonzero(_goes_on(image, at + np.median((p - at) @ normal) * normal, along, normal, where, np.ones(len(where), bool)))[0]
+        if len(good) and where[good[-1]] - where[good[0]] >= max(8.0, 0.4 * length):
+            low, high = (where[good[0]] + (4 if good[0] > 2 else 0), where[good[-1]] - (4 if good[-1] < len(where) - 3 else 0))
+            inner = ((p - at) @ along >= low) & ((p - at) @ along <= high)
+            if inner.sum() >= 6:
+                p, at, length = p[inner], at + (low + high) / 2 * along, high - low
     every = p
     for _ in range(3):
         mid = p.mean(0)
@@ -223,10 +320,10 @@ def _line(image, at, along, length, reach):
         if keep.all() or keep.sum() < 6:
             break
         p = p[keep]
-    pieces = _pieces((every - at) @ direction / length + 0.5, (every - mid) @ normal)
+    pieces = _pieces((every - at) @ direction / length + 0.5, (every - mid) @ normal, length)
     width, *levels = _profile(image, p, np.repeat(normal[None], len(p), 0))
     return {"points": p, "rms": float(np.std(d)), "n": max(3.0, length / CORR), "pieces": pieces, "width": width, "levels": levels,
-            "ways": _ways(image, p, np.repeat(normal[None], len(p), 0))}
+            "form": _shape(image, *_row(image, p, mid, direction, normal), 2), "ways": _ways(image, p, np.repeat(normal[None], len(p), 0))}
 
 
 def _board(scale):
@@ -512,13 +609,40 @@ def _sight(c):
     return {"ways": np.concatenate([q["ways"] for q in v]), "levels": np.concatenate([q["levels"] for q in v]), "width": c["width"]} if "ways" in v[0] else None
 
 
+def _forms(c, all_items) -> list:
+    """The forms of the edges an item rests on, one array for each edge."""
+    return [q["form"] for q in (c["sides"] if "sides" in c else [all_items[k] for k in c["of"]] if "of" in c else [c])]
+
+
+def _form_change(c, now, olds, more) -> tuple:
+    """(largest difference of the form of the edges from the master, its limit, how many px the size may be wrong by it)."""
+    mine, theirs = _forms(c, now), [_forms(q, b) for q, b in olds]
+    worst, limit, px = 0.0, 0.0, 0.0
+    for i, part in enumerate(mine):
+        forms = np.array([q[i] for q in theirs])
+        rest = [forms[np.arange(len(forms)) != k].mean(0) for k in range(len(forms))] if len(forms) > 2 else []
+        own = np.array([[_unlike(forms[k, g], rest[k][g]) for g in range(len(part))] for k in range(len(rest))] or [[0.0] * len(part)])
+        far = np.array([_unlike(part[g], forms[:, g].mean(0), more) for g in range(len(part))])
+        shift = []
+        for d, usual, least in ((far[:1], own[:, :1], FORM), (far[1:], own[:, 1:], 1.5 * FORM)):      # the whole edge; its pieces, which are noisier
+            usual = max(0.3 * least, float(np.nanmax(usual, initial=0.0)))
+            d = np.where(np.isfinite(d), d, 1.0 if least == FORM else 0.0)
+            most = max(least, 1.3 * usual)
+            if not limit or d.max() / most > worst / limit:
+                worst, limit = float(d.max()), most
+            shift.append(float(np.maximum(0, SLIP * (d - 0.5 * usual if least == FORM else d - 1.2 * usual)).mean()))
+        px += (1 if "sides" in c or "of" in c else 2) * max(shift)
+    return worst, limit, px
+
+
 def known_px(before, name) -> float:
     return float(np.mean([q[name]["value"] for q in before]))
 
 
-def _bumps(c) -> np.ndarray:
-    """The edge in pieces (24 round a circle, 24 along each side): how far each lies off, px, nan where no edge was found."""
-    return np.concatenate([q["pieces"] for q in (c["sides"] if "sides" in c else [c])])
+def _bumps(c, n=None) -> np.ndarray:
+    """The edge in pieces (``n`` round a circle or along each side): how far each lies off, px, nan where no edge was found."""
+    every = [q["pieces"] for q in (c["sides"] if "sides" in c else [c])]
+    return np.concatenate([q[np.arange(n or len(q)) * len(q) // (n or len(q))] for q in every])
 
 
 def _against(source, items, masters, edge_tol=None, anchor=None, height_tol=None, distance=None, lens=None) -> dict:
@@ -632,6 +756,8 @@ def _against(source, items, masters, edge_tol=None, anchor=None, height_tol=None
         if mine:
             ways = np.abs(mine["ways"] - np.mean([q["ways"] for q in theirs], 0))
             other = float(ways.reshape(-1, len(ways) // len(c.get("sides", [0]))).max(1).sum()) * (1 if "sides" in c else 2)
+        form = _form_change(c, now, [(q, b) for q, b in zip(old, before)], 0.0 if edge_tol is None else float(edge_tol) / k)
+        other = max(other, form[2])
         view = moved * size
         if not np.isfinite(view):
             c["reason"] = "whether the camera stayed where it was could not be told from the photos"
@@ -654,7 +780,7 @@ def _against(source, items, masters, edge_tol=None, anchor=None, height_tol=None
         if height_tol is not None:                                     # all parts of a lot may be thicker: this goes one way, so it is added in full
             c["u_parts"]["height"] = c["value"] * float(height_tol) / (float(distance) - float(height_tol))
             c["U"] += c["u_parts"]["height"]
-        c["checks"], why = {"place": off[0], "turn": off[1]}, ""
+        c["checks"], why = {"place": off[0], "turn": off[1], "form": (100 * form[0], 100 * form[1])}, ""
         if off[0][0] > off[0][1] or off[1][0] > off[1][1]:
             why = "the part does not lie where the master lay (%.0f px, %.1f degrees away): put it in the same place" % (off[0][0], off[1][0])
         if mine:                                                       # was the photo taken as those of the master?
@@ -663,17 +789,19 @@ def _against(source, items, masters, edge_tol=None, anchor=None, height_tol=None
             # what the photos of the master differ among themselves is allowed, three times
             light = 100 * np.abs(mine["levels"] - level).max() / step
             c["checks"]["light"] = (light, max(25.0, 300 * np.max(np.std([q["levels"] for q in theirs], 0, ddof=1)) / step))
-            c["checks"]["focus"] = (abs(mine["width"] - width), max(0.7, 0.3 * width, 3 * np.std([q["width"] for q in theirs], ddof=1)))
-            mean, bumps = np.nanmean([_bumps(q) for q in old] + [np.zeros(len(_bumps(c)))], 0) * (n + 1) / n, _bumps(c)
-            own = max(float(np.nanmax(np.abs(_bumps(q) - mean), initial=0)) for q in old)
-            gone = np.isnan(bumps) & ~np.any([np.isnan(_bumps(q)) for q in old], 0)
+            c["checks"]["focus"] = (abs(mine["width"] - width), max(0.7, 0.3 * width, 3 * np.std([q["width"] for q in theirs], ddof=1)) + (0.0 if edge_tol is None else float(edge_tol) / k))
+            fine = min(len(v["pieces"]) for q in [c, *old] for v in (q["sides"] if "sides" in q else [q]))      # a size at the border of two numbers of pieces
+            bumps, theirs_too = _bumps(c, fine), np.array([_bumps(q, fine) for q in old])
+            mean = np.where(np.isfinite(theirs_too), theirs_too, 0).sum(0) / np.maximum(np.isfinite(theirs_too).sum(0), 1)
+            own = float(np.nanmax(np.abs(theirs_too - mean), initial=0))
+            gone = np.isnan(bumps) & ~np.isnan(theirs_too).any(0)
             rough = float(np.nanmax(np.abs(bumps - mean), initial=0))
             c["checks"]["edge"] = (rough, max(RIM, 1.5 * own))
             if light > c["checks"]["light"][1]:
                 why = why or "the light is not that of the master (brightness beside the edge moved by %.0f %% of the step)" % light
             elif c["checks"]["focus"][0] > c["checks"]["focus"][1]:
                 why = why or "the focus is not that of the master (edge %.1f px wide, master %.1f px)" % (mine["width"], width)
-            elif rough > c["checks"]["edge"][1] or gone.sum() > 1:
+            elif form[0] <= form[1] and rough > c["checks"]["edge"][1] or rough > 3 or np.any(gone & np.roll(gone, 1)):
                 why = why or "a piece of the edge is not where it should be (%.1f px off, %d pieces without an edge): dirt or a chip, wipe it and take the photo again" % (rough, gone.sum())
         if "oval_xy" in c:
             usual = np.array([q["oval_xy"] for q in old])
@@ -681,6 +809,9 @@ def _against(source, items, masters, edge_tol=None, anchor=None, height_tol=None
             c["checks"]["tilt"] = (100 * turn, 100 * max(OVAL, 4 * c["noise_oval"], 3 * float(np.hypot(*usual.std(0, ddof=1)))))
             if turn > c["checks"]["tilt"][1] / 100:
                 why = why or "more oval than the master by %.1f %%: the part or the camera is tilted, or it is not round" % (100 * turn)
+        if form[0] > form[1]:
+            why = why or ("the edge does not look like that of the master (%.1f %% of the step, allowed %.1f): other light, focus, finish or chamfer. "
+                          "Take master and part under the same light, or give the tolerance of the chamfer (edge_tol)") % (100 * form[0], 100 * form[1])
         if "u_master" not in it:
             why = "how sure the size of the master is was not given: add u_master, the standard uncertainty from its certificate"
         if why:
@@ -689,6 +820,11 @@ def _against(source, items, masters, edge_tol=None, anchor=None, height_tol=None
         _limits(c)
     verdicts = [c["verdict"] for c in out.values()]
     whole = "NG" if "NG" in verdicts else "unknown" if "unknown" in verdicts else "OK" if "OK" in verdicts else "not judged"
+    if edge_tol is None and any(v in ("OK", "NG") for v in verdicts):
+        notes.append("without edge_tol a wider or narrower chamfer can give a wrong OK or NG: give its tolerance (--edge-tol 0.1)")
+    long = [it["name"] for it in items if not marks and it.get("nominal", 0) > 25 and it.get("tol", 1) <= 0.1]
+    if long:
+        notes.append("%s: longer than 25 mm with a tolerance of 0.1 mm or less needs marks on the fixture (anchor)" % ", ".join(long))
     left_out = [k for k, c in out.items() if c["verdict"] == "not judged"]
     if left_out and whole != "not judged":
         notes.append("no tolerance, so not part of the verdict: %s" % ", ".join(left_out))
@@ -702,7 +838,7 @@ UNSEEN = {"edgeheight": ("面取りと厚みの違いは見ていない", "diffe
 WORDS = {"OK": ("OK", "OK"), "NG": ("NG", "NG"), "unknown": ("決められない", "unknown"), "not judged": ("判定していない", "not judged")}
 
 
-CHECKS = {"place": ("置き場所の違い [px]", "place [px]"), "turn": ("回りの違い [度]", "turn [degrees]"), "edge": ("縁のでこぼこ [px]", "bumps of the edge [px]"), "light": ("明るさの違い [段差の %]", "light [% of the step]"), "focus": ("ピントの違い [縁の幅 px]", "focus [px of edge width]"), "tilt": ("傾きの違い [丸さ %]", "tilt [% oval]")}
+CHECKS = {"form": ("縁の見え方の違い [段差の %]", "form of the edge [% of the step]"), "place": ("置き場所の違い [px]", "place [px]"), "turn": ("回りの違い [度]", "turn [degrees]"), "edge": ("縁のでこぼこ [px]", "bumps of the edge [px]"), "light": ("明るさの違い [段差の %]", "light [% of the step]"), "focus": ("ピントの違い [縁の幅 px]", "focus [px of edge width]"), "tilt": ("傾きの違い [丸さ %]", "tilt [% oval]")}
 PARTS = {"repetition": "置き直しのばらつき", "master": "見本の校正", "scale": "1 画素の mm", "sight": "縁の見え方", "view": "カメラの動き", "edge form": "面取りの公差", "height": "厚みの公差",
          "noise": "ノイズ", "edge": "縁の位置", "light": "光", "tilt": "傾き", "lens": "レンズの歪み", "the part": "部品の写真", "a photo of the master": "見本の写真"}
 #: what is said while measuring -> the same in Japanese; a test looks that no sentence is missing
@@ -837,6 +973,12 @@ JA = {
         "カメラが動いていないかを、写真から確かめられない",
     "one photo of the master does not show how much a reading scatters: place it again for each photo, at least 5":
         "見本 1 枚では、読みのばらつきが分からない。置き直して 5 枚以上撮る",
+    "the edge does not look like that of the master (%.1f %% of the step, allowed %.1f): other light, focus, finish or chamfer. Take master and part under the same light, or give the tolerance of the chamfer (edge_tol)":
+        "縁の見え方が見本と違う(照明・ピント・仕上げ・面取り。違い {0} %、限り {1} %)。見本と部品を同じ照明で撮り直す。面取りの公差があれば --edge-tol で渡す",
+    "without edge_tol a wider or narrower chamfer can give a wrong OK or NG: give its tolerance (--edge-tol 0.1)":
+        "面取りの幅が見本と違うと、OK / NG を間違える事がある。図面の公差を --edge-tol 0.1 のように渡す",
+    "%s: longer than 25 mm with a tolerance of 0.1 mm or less needs marks on the fixture (anchor)":
+        "{0}: 25 mm より長く公差が ±0.1 mm 以下の寸法には、治具の目印(--anchor)が要る",
     "how sure the size of the master is was not given: add u_master, the standard uncertainty from its certificate":
         "見本の寸法がどれだけ確かかが渡されていない。校正証明書の標準不確かさ u_master を足す",
     "the light is not that of the master (brightness beside the edge moved by %.0f %% of the step)":
